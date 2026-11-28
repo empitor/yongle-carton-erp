@@ -4,4 +4,6 @@
 
 ## 未发布
 
-暂时没有。
+### 内部整理
+
+- 保护真实数据的钩子的四份测试（`tests/checks/claude-hooks*.test.mjs`）只在 Windows 上跑：钩子只在开发机上用、按 Windows 的路径写法判断，在服务器打包目录里跑 Linux 全套测试时整份跳过（0.9.6 发布时其中两条在 Linux 上没过）。

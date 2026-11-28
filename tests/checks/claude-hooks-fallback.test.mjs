@@ -3,7 +3,7 @@
 //   临时目录来的照常。② Antigravity 参数名认不出的，看着像路径的字符串都当路径判。③ 回不了“先问”的（Codex、Antigravity）改成拦，
 //   Codex 自己会问的前缀不出声；Claude Code 前缀清单认不出的变形写法由挡板问。④ 跑脚本文件时扫脚本内容（shell 全文、代码只看写死的）。
 // 只喂字符串，或在系统临时目录里建虚构的目录和脚本、起钩子进程喂虚构输入，不碰真的东西。
-import { test } from 'node:test';
+import { test as runTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempDisposableSync, realpathSync, writeFileSync } from 'node:fs';
@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { readToolCall } from '../../.claude/hooks/hook-input.mjs';
 import { deliverable, judge } from '../../.claude/hooks/protect-real-data.mjs';
 
+// 钩子只在 Windows 开发机上用、按 Windows 的路径写法判断：别的系统上（服务器打包目录里跑 Linux 全套测试时）整份跳过
+const test = process.platform === 'win32' ? runTest : runTest.skip;
 const root = 'C:\\Users\\虚构用户\\Desktop\\纸箱厂管理软件';
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const scratch = 'C:/Users/虚构用户/AppData/Local/Temp/claude/x/scratchpad';

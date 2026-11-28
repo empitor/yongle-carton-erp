@@ -1,6 +1,6 @@
 // 三家共用的保护钩子（.claude/hooks/）：保留原有的拦截范围，验证各工具的输入和进程输出；Antigravity 按共用清单判出要确认的拦下并说明；
 // 文件变长提醒经 Claude Code 和 Codex 的 PostToolUse 输出；Claude Code 的 permissions.ask 和 Codex 的 ask-before.rules 两份命令审批清单逐项一致。
-import { test } from 'node:test';
+import { test as runTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -11,6 +11,8 @@ import { readToolCall } from '../../.claude/hooks/hook-input.mjs';
 import { judge } from '../../.claude/hooks/protect-real-data.mjs';
 import { readAskRules } from '../../.claude/hooks/rules.mjs';
 
+// 钩子只在 Windows 开发机上用、按 Windows 的路径写法判断：别的系统上（服务器打包目录里跑 Linux 全套测试时）整份跳过
+const test = process.platform === 'win32' ? runTest : runTest.skip;
 const root = 'C:\\Users\\虚构用户\\Desktop\\纸箱厂管理软件';
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const hookScript = (base, name) => join(base, '.claude', 'hooks', name + '.mjs');

@@ -1,7 +1,7 @@
 // 三家共用挡板里由 AGENTS.md 规矩变来的几条：启动正式服务、真实数据维护、直接跑测试、登记豁免、
 // 本机受保护目录、定下不许改的文件（拦）；连正式实例、停正式实例、连真实模型、改检查的配置（先问）。
 // 后半是补上的漏拦写法（8.3 短名、浏览器批量和脚本、命令行写入、裸写目录名等）和平时要用的命令照旧放行。
-import { test } from 'node:test';
+import { test as runTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { readToolCall } from '../../.claude/hooks/hook-input.mjs';
 import { judge } from '../../.claude/hooks/protect-real-data.mjs';
 
+// 钩子只在 Windows 开发机上用、按 Windows 的路径写法判断：别的系统上（服务器打包目录里跑 Linux 全套测试时）整份跳过
+const test = process.platform === 'win32' ? runTest : runTest.skip;
 const root = 'C:\\Users\\虚构用户\\Desktop\\纸箱厂管理软件';
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const localApp = 'C:\\Users\\虚构用户\\AppData\\Local\\';
