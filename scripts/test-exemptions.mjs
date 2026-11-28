@@ -18,6 +18,10 @@ export const slowTests = {
   'tests/checks/module-boundaries.test.ts': {
     模块之间只按规定的方向引用: '首次扫描并解析 server/、shared/、src/ 全部源码的语法树并建立引用缓存，快不了',
   },
+  'tests/checks/module-test-entries.test.ts': {
+    '测试引登记了的模块只走 index.ts，本模块测试登记过才能引内部':
+      '要解析 tests/ 下全部文件的引用，贴着 1 秒的线：机器快时不到 1 秒，慢时单独跑 1.0–1.2 秒',
+  },
   'tests/core/backup-restore.test.ts': {
     '版本记录不完整、结构被改过的备份，即使清单哈希正确也拒绝恢复，不改目标目录；备份时不比结构':
       '3 种被改过的库每种做 3 次完整校验（直接校验、恢复前校验、备份口径校验）共 9 次，每次都对整库比对标准结构，单独跑 1.4 秒左右',

@@ -1,4 +1,4 @@
-// 登录和账号权限：未登录一律 401、账号级别和权限、只读和出纳能做什么、停用和改密、哈希存储、本机模式重启要重登。虚构账号。
+// 登录和账号权限：未登录一律 401、账号级别和权限、只读和出纳能做什么、停用和改密、哈希存储、本机模式带了“自动登录”也只管 8 小时、本机模式重启要重登。虚构账号。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -11,9 +11,10 @@ import { Store, count, one, rows } from '../../server/core/index.js';
 import { AuthManager } from '../../server/accounts/index.js';
 import { levelGrant } from '../../server/accounts/account-db.js';
 import { accountLevels } from '../../shared/core/accounts.js';
+import { HOUR_MS } from '../../shared/core/index.js';
 import { AssistantToolRegistry } from '../../server/assistant/tool-registry.js';
 import { financeOnlyAccount, financeOnlyApiAllowed } from '../../shared/core/account-scope.js';
-import { cookieOf, startHttp, stateActor, testAdmin } from '../support/http-fixture.js';
+import { cookieOf, setCookieOf, startHttp, stateActor, testAdmin } from '../support/http-fixture.js';
 import { orderBasics } from '../support/stack-fixture.js';
 import { hashGate } from './hash-gate.js';
 import { HashQueue } from '../../server/accounts/hash-queue.js';
@@ -365,6 +366,42 @@ test('账号库存的是加盐哈希；登录 Cookie 是 HttpOnly、SameSite=Str
     assert.match(row.password_hash, /^[0-9a-f]{128}$/);
     assert.ok(!JSON.stringify(await (await h.send('/auth/state', undefined, cookieOf(r))).json()).includes('password'));
     assert.equal((await h.send('/auth/setup', { name: '另一个管理员', password: 'Fictional-admin-456' })).status, 409);
+  } finally {
+    await h.close();
+    store.close();
+  }
+});
+
+test('登录正文的“自动登录”不是真假值：回 400，不发会话', async () => {
+  const store = new Store(':memory:'),
+    h = await startHttp(store);
+  try {
+    for (const keepSignedIn of ['yes', 1, null]) {
+      const r = await h.send('/auth/login', { ...testAdmin, keepSignedIn });
+      assert.equal(r.status, 400, JSON.stringify(keepSignedIn));
+      assert.equal(r.headers.get('set-cookie'), null, '没发会话');
+    }
+  } finally {
+    await h.close();
+    store.close();
+  }
+});
+
+test('本机模式带了“自动登录”的勾也只管 8 小时（本机管理员的全权限不放长）：Cookie 8 小时，过 8 小时要重登', async () => {
+  const clock = { now: Date.now() },
+    store = new Store(':memory:'),
+    h = await startHttp(store, { auth: new AuthManager(':memory:', () => clock.now) });
+  const signedInAs = async (cookie: string) => stateActor(await bodyOf(await h.send('/auth/state', undefined, cookie)))?.name;
+  try {
+    const kept = await h.send('/auth/login', { ...testAdmin, keepSignedIn: true });
+    assert.equal(kept.status, 200, '带了勾不报错');
+    assert.match(setCookieOf(kept), new RegExp('; Max-Age=' + (8 * HOUR_MS) / 1000 + ';'));
+    const cookie = cookieOf(kept),
+      signedInAt = clock.now;
+    clock.now = signedInAt + 8 * HOUR_MS - 1;
+    assert.equal(await signedInAs(cookie), testAdmin.name, '8 小时内还在');
+    clock.now = signedInAt + 8 * HOUR_MS + 1;
+    assert.equal(await signedInAs(cookie), undefined, '过 8 小时失效');
   } finally {
     await h.close();
     store.close();

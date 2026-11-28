@@ -1,4 +1,4 @@
-// 账号流程：登录页版式、申请账号、管理员审批、改级别要确认、退出换账号、忘记密码、重置密码（临时密码）强制改密、手机菜单。虚构数据。
+// 账号流程：登录页版式、“自动登录”的勾（只在从域名打开时有）、申请账号、管理员审批、改级别要确认、退出换账号、忘记密码、重置密码（临时密码）强制改密、手机菜单。虚构数据。
 // 只动这里新建的账号，不改种子账号的密码，其他流程还要用。
 import { readFileSync } from 'node:fs';
 import { BASE, SERVER_SOURCE, SP, openChrome } from './lib.mjs';
@@ -15,11 +15,45 @@ let shots = 0;
 const shot = (label) => page.screenshot({ path: `${SP}/a${String(++shots).padStart(2, '0')}-${label}.png` });
 const card = page.locator('.login-card');
 const dialog = () => page.locator('[role="dialog"][aria-modal="true"]').last();
-const fillLogin = async (name, password) => {
-  await page.locator('.login-screen input').nth(0).fill(name);
-  await page.locator('.login-screen input').nth(1).fill(password);
-  await card.getByRole('button', { name: '登录', exact: true }).click();
+const fillLogin = async (name, password, pg = page) => {
+  await pg.locator('.login-screen input').nth(0).fill(name);
+  await pg.locator('.login-screen input').nth(1).fill(password);
+  await pg.locator('.login-card').getByRole('button', { name: '登录', exact: true }).click();
 };
+// 模拟从域名访问：带转发头（和 flow-filing.mjs 一样）。“自动登录”的勾只在从域名打开时有，本机打开没有
+const DOMAIN = { extraHTTPHeaders: { 'X-Forwarded-For': '203.0.113.9' } };
+// “N 天内自动登录”的勾（天数只在 shared/core/account-input.ts 写，这里不写死）
+const keepBox = (pg = page) => pg.locator('.login-card').getByRole('checkbox', { name: /^\d+ 天内自动登录$/ });
+/** 登录 Cookie 还有几小时到期 */
+const sessionHours = async (ctx = context) => {
+  const session = (await ctx.cookies()).find((c) => c.name.endsWith('erp_session'));
+  return session ? (session.expires * 1000 - Date.now()) / 3600_000 : 0;
+};
+/** 勾选框、输入框、登录按钮左边差几像素 */
+const keepOffset = (pg) =>
+  pg.evaluate(() => {
+    const left = (s) => document.querySelector(s)?.getBoundingClientRect().left ?? NaN;
+    const edges = [left('.login-card .login-keep input'), left('.login-card form input'), left('.login-card form button.primary')];
+    return Math.max(...edges) - Math.min(...edges);
+  });
+/** 登录表单的几段间距：标签到输入框、字段之间、密码框到按钮，有勾时密码框到勾、勾到按钮各一段 */
+const loginGaps = (pg) =>
+  pg.evaluate(() => {
+    const r = (e) => e.getBoundingClientRect();
+    const labels = [...document.querySelectorAll('.login-card form label')];
+    const [a, b] = labels;
+    const submit = document.querySelector('.login-card form button.primary');
+    const keep = document.querySelector('.login-card .login-keep');
+    return {
+      labelToInput: r(a.querySelector('input')).top - (r(a).top + 16),
+      fieldToField: r(b).top - r(a).bottom,
+      fieldToButton: r(submit).top - r(b).bottom,
+      // 密码框和登录按钮之间夹着“自动登录”那一行，两段各量一次
+      fieldToKeep: keep ? r(keep).top - r(b).bottom : NaN,
+      keepToButton: keep ? r(submit).top - r(keep).bottom : NaN,
+      sameWidth: Math.abs(r(a.querySelector('input')).width - r(submit).width) < 1,
+    };
+  });
 const openMenu = async () => {
   await page.locator('.oi-account').click();
   await page.locator('.account-menu').waitFor();
@@ -47,21 +81,12 @@ const favicon = await page.evaluate(async () => {
 if (!favicon) fail('标签页图标加载失败');
 
 // 版式：标签和输入框、字段之间、输入框和按钮之间都要有间距
-const gaps = await page.evaluate(() => {
-  const r = (e) => e.getBoundingClientRect();
-  const labels = [...document.querySelectorAll('.login-card form label')];
-  const [a, b] = labels;
-  const submit = document.querySelector('.login-card form button.primary');
-  return {
-    labelToInput: r(a.querySelector('input')).top - (r(a).top + 16),
-    fieldToField: r(b).top - r(a).bottom,
-    fieldToButton: r(submit).top - r(b).bottom,
-    sameWidth: Math.abs(r(a.querySelector('input')).width - r(submit).width) < 1,
-  };
-});
+const gaps = await loginGaps(page);
 if (gaps.fieldToField < 12) fail('字段之间太挤 ' + gaps.fieldToField);
 if (gaps.fieldToButton < 12) fail('输入框和按钮太挤 ' + gaps.fieldToButton);
 if (!gaps.sameWidth) fail('输入框和按钮不一样宽');
+// 本机打开（单机版、服务器本机）没有“自动登录”的勾：本机管理员的全权限不放长（从域名打开的在文件最后查）
+if (await keepBox().count()) fail('本机打开的登录页不该有“自动登录”的勾');
 console.log('登录页版式 ok');
 
 // 短密码也只说“用户名或密码错误”，显示密码按钮能切换
@@ -174,6 +199,9 @@ if (/Fictional-|password/i.test(stored)) fail('本地存储里有密码');
 await card.getByRole('button', { name: '使用其他账号' }).click();
 await fillLogin(newName, newPassword);
 await page.locator('.shell').waitFor();
+// 本机打开没有勾，登录 Cookie 照旧 8 小时
+const plainHours = await sessionHours();
+if (!(plainHours > 7 && plainHours <= 8)) fail('本机打开登录，登录 Cookie 不是 8 小时：' + plainHours);
 const viewer = await page.locator('.oi-account').innerText();
 if (!viewer.includes(newName) || !viewer.includes('只读')) fail('只读账号右上角显示不对：' + viewer);
 await openMenu();
@@ -310,6 +338,7 @@ const sizes = await p.evaluate(() => {
 if (sizes.font !== '16px') fail('手机输入框字号不是 16px，iPhone 会自动放大：' + sizes.font);
 if (sizes.height < 44) fail('手机输入框太矮：' + sizes.height);
 if (sizes.wide > 391) fail('手机登录页超出屏幕：' + sizes.wide);
+if (await keepBox(p).count()) fail('手机本机打开的登录页不该有“自动登录”的勾');
 await p.locator('.login-screen input').nth(0).fill(adminName);
 await p.locator('.login-screen input').nth(1).fill(adminPassword);
 await p.locator('.login-screen input').nth(1).press('Enter');
@@ -350,3 +379,45 @@ else console.log('手机账号菜单 ok');
 const phoneErrors = [...new Set(phone.consoleErrors)].filter((e) => !/status of (401|403|404|422|503)/.test(e));
 if (phoneErrors.length) fail('手机控制台报错 ' + phoneErrors.join(' | ').slice(0, 300));
 await phone.context.close();
+
+// 从域名打开：有“N 天内自动登录”的勾，默认不勾，和输入框、按钮左边齐、上下不挤；勾上登录请求带上；
+// 退出后再打开不勾，不勾登录的照旧 8 小时。没有勾就报错，后面几条没法查。
+// 这个实例没开部署模式（server.mts 只给页面补“从域名进来”的登录状态），服务端仍按本机入口只给 8 小时，
+// 所以这里只查页面把勾带给了服务端；勾了真管 7 天（Cookie 有效期、库里的到期）由 tests/core/deployment.test.ts 守
+const domain = await openChrome({ width: 1440, height: 900, ...DOMAIN });
+const d = domain.page;
+await d.goto(BASE);
+await d.locator('.login-card').waitFor();
+if (!(await keepBox(d).count())) fail('从域名打开的登录页没有“自动登录”的勾');
+else {
+  if (await keepBox(d).isChecked()) fail('“自动登录”默认就勾上了');
+  const domainGaps = await loginGaps(d);
+  if (!(domainGaps.fieldToKeep >= 12)) fail('密码框和“自动登录”那一行太挤 ' + domainGaps.fieldToKeep);
+  if (!(domainGaps.keepToButton >= 12)) fail('“自动登录”那一行和登录按钮太挤 ' + domainGaps.keepToButton);
+  const offset = await keepOffset(d);
+  if (!(offset < 1)) fail('“自动登录”的勾和输入框、按钮左边不齐 ' + offset);
+  await keepBox(d).check();
+  const keptLogin = d.waitForRequest((r) => r.url().endsWith('/api/auth/login'));
+  await fillLogin(adminName, adminPassword, d);
+  if ((await keptLogin).postDataJSON().keepSignedIn !== true) fail('勾了“自动登录”，登录请求没带上');
+  await d.locator('.shell').waitFor();
+  await d.locator('.oi-account').click();
+  await d.locator('.account-menu').getByRole('menuitem', { name: '退出登录' }).click();
+  await d.locator('.login-card .login-account', { hasText: adminName }).click();
+  if (await keepBox(d).isChecked()) fail('上次勾过“自动登录”，这次打开又是勾上的');
+  await fillLogin(adminName, adminPassword, d);
+  await d.locator('.shell').waitFor();
+  const domainPlain = await sessionHours(domain.context);
+  if (!(domainPlain > 7 && domainPlain <= 8)) fail('没勾“自动登录”，登录 Cookie 不是 8 小时：' + domainPlain);
+  console.log('从域名打开的自动登录 ok');
+}
+await domain.context.close();
+const domainPhone = await openChrome({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true, ...DOMAIN });
+await domainPhone.page.goto(BASE);
+await domainPhone.page.locator('.login-card').waitFor();
+if (!(await keepBox(domainPhone.page).count())) fail('手机从域名打开的登录页没有“自动登录”的勾');
+else {
+  const phoneOffset = await keepOffset(domainPhone.page);
+  if (!(phoneOffset < 1)) fail('手机上“自动登录”的勾和输入框、按钮左边不齐 ' + phoneOffset);
+}
+await domainPhone.context.close();

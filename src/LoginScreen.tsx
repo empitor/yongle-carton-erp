@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { KEEP_SIGNED_IN_DAYS } from '../shared/core/index';
 import { forgetAccount, lastUsedLabel, readRecentAccounts, rememberAccount, type RecentAccount } from './recent-accounts';
 import { PasswordField, type AuthState } from './ui/index';
 import { authPost } from './auth-api';
@@ -47,12 +48,18 @@ export default function LoginScreen({ auth }: { auth: AuthState }) {
       // 登录表单在下面
       break;
   }
+  // “自动登录”只给从域名打开的；本机入口（单机版、服务器本机）登录的最高管理员是本机管理员，服务端也不给长会话
+  const canKeep = auth.proxyAccess === true;
   return (
     <LoginCard subtitle="登录管理系统">
       <form
         className="auth-form"
         onSubmit={form.submit(async () => {
-          await authPost('login', auth.csrf, { name: form.name, password: form.password });
+          await authPost('login', auth.csrf, {
+            name: form.name,
+            password: form.password,
+            keepSignedIn: canKeep && form.keepSignedIn,
+          });
           rememberAccount(localStorage, form.name.trim());
           location.reload();
         })}
@@ -65,6 +72,16 @@ export default function LoginScreen({ auth }: { auth: AuthState }) {
           autoComplete="current-password"
           autoFocus={!!form.name}
         />
+        {canKeep && (
+          <label className="adm-check login-keep">
+            <input
+              type="checkbox"
+              checked={form.keepSignedIn}
+              onChange={(e) => form.setKeepSignedIn(e.currentTarget.checked)}
+            />
+            {KEEP_SIGNED_IN_DAYS} 天内自动登录
+          </label>
+        )}
         <LoginAlert text={form.error} />
         <button className="primary" disabled={form.busy}>
           {form.busy ? '正在登录…' : '登录'}
