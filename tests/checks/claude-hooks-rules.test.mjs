@@ -118,11 +118,16 @@ test('新加配置库的基线快照可以写', () => {
   assert.equal(decision(claude('Write', { file_path: fresh }, repo)), 'allow');
 });
 
-test('改检查的配置先问人，读不问', () => {
+test('改检查的配置和模块基线先问人，读不问', () => {
   const result = claude('Edit', { file_path: join(repo, 'eslint.config.js') }, repo);
   assert.equal(decision(result), 'ask');
   assert.match(result.reason, /eslint\.config\.js/);
   assert.equal(decision(agy('edit_file', { Path: join(repo, 'knip.json') })), 'ask');
+  for (const name of ['own-tables', 'core-clean', 'own-apis', 'exports']) {
+    const base = join(repo, 'tests', 'checks', 'module-baseline', name + '.json');
+    assert.equal(decision(claude('Edit', { file_path: base }, repo)), 'ask', name);
+    assert.equal(decision(claude('Read', { file_path: base }, repo)), 'allow', name);
+  }
   assert.equal(decision(claude('Read', { file_path: join(repo, 'eslint.config.js') }, repo)), 'allow');
   assert.equal(decision(claude('Edit', { file_path: join(repo, 'scripts', 'test-exemptions.mjs') }, repo)), 'allow');
 });

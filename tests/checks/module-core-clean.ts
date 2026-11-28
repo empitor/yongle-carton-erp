@@ -1,4 +1,6 @@
 // 基础不放业务（检查名 core-clean）：查 server/core/ 和 shared/core/（含 server/core/schema/）里的业务表名和业务结构。
+// 查哪些按目录定，终态登记给了别的模块、还没搬走的文件照样查，违规一律记在“基础”。取字段在 module-core-clean-fields.ts，
+// 收窄（pick/omit 去掉字段）只在证明得了时做，证明在 module-core-clean-proof.ts。
 // - 拦什么：字符串、模板文字段、对象键里按整词出现的非基础表名；导出的 type、interface、zod 结构、const、function、class、enum
 //   名字按驼峰和下划线拆词后含别的模块名词；导出的 type、interface、zod 对象结构（含经本地别名、嵌套、数组、pick/omit、export default 组成的）里字段名含别的模块名词。
 // - 为什么：基础是所有模块都依赖的最底层，放进业务表名或业务结构会让全项目被迫跟着业务一起变。
@@ -8,10 +10,14 @@
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import type { Violation } from './module-baseline.js';
-import { finalModuleOf, tableOwner, tableOwners, tablePrefixOwners } from './module-map.js';
+import { fieldExtractor, type FieldRef } from './module-core-clean-fields.js';
+import { unwrapValue } from './module-core-clean-proof.js';
+import { tableOwner, tableOwners, tablePrefixOwners } from './module-map.js';
 import { files, isCode, scriptKind } from './module-refs.js';
 
 export const CORE_DIRS = ['server/core', 'shared/core'] as const;
+/** 这两个目录所在的模块：违规记在它名下，不按文件的终态模块记 */
+const CORE_MODULE = '基础';
 
 /** 别的模块的名词（一个模块一组，空格分开；自动同时认常见英语复数） */
 export const businessNouns: { module: string; words: string }[] = [
@@ -75,6 +81,22 @@ export const notBusiness: NotBusiness[] = [
     field: 'verifyPassword',
     why: '请求身份接口由基础定义、装配把账号的实现传进来（低层定义接口、高层登记）',
   },
+  // 用户定留在基础的两份账号文件：逐个名字登记，不整份放过，新加的名字和结构里的业务字段照样查
+  ...[
+    // 账号申请的种类（accountRequestKinds、AccountRequestKind）不是权限和级别，不放行：第 1 批跟账号走
+    'FinancePermission', 'financePermissions', 'accountLevels', 'AccountLevel', 'accountLevelNames',
+  ].map((name) => ({
+    file: 'shared/core/accounts.ts',
+    kind: '结构' as const,
+    name,
+    why: '用户定：留在基础。accounts.ts 是权限和级别的叫法，基础判权限要用',
+  })),
+  ...['financeOnlyAccount', 'financeOnlyApiAllowed', 'financeOnlyToolAllowed', 'financeOnlyPageAllowed'].map((name) => ({
+    file: 'shared/core/account-scope.ts',
+    kind: '结构' as const,
+    name,
+    why: '用户定：留在基础。account-scope.ts 是财务专用账号的范围，助手、装配、财务、业务总览在用',
+  })),
 ];
 
 const pluralForm = (w: string) =>
@@ -91,7 +113,7 @@ function nonCoreTableOwner(word: string): string | undefined {
   const lower = word.toLowerCase();
   if (!exactTables.has(lower) && !tablePrefixes.some((p) => lower.startsWith(p) && lower.length > p.length)) return undefined;
   const owner = tableOwner(lower, 'final');
-  return owner && owner !== '基础' ? owner : undefined;
+  return owner && owner !== CORE_MODULE ? owner : undefined;
 }
 
 /** 名字按驼峰和下划线拆成小写词 */
@@ -135,235 +157,10 @@ function objectKeyIdentifier(n: ts.Node): ts.Identifier | undefined {
   return member && ts.isObjectLiteralExpression(n.parent) && ts.isIdentifier(n.name) ? n.name : undefined;
 }
 
-// ---- 结构字段提取（type / interface / zod 对象结构，含本地别名、嵌套、pick/omit、默认导出） ----
-
-type FieldRef = { decl: string; field: string; owner: string; top?: string };
-const ZOD_OBJECT_METHODS = new Set(['object', 'strictObject', 'looseObject', 'extend']);
-const ZOD_WRAP_METHODS = new Set([
-  'array', 'optional', 'nullable', 'nullish', 'default', 'prefault', 'catch', 'readonly',
-  'refine', 'superRefine', 'transform', 'preprocess', 'pipe', 'describe', 'meta', 'brand',
-  'partial', 'required', 'deepPartial', 'passthrough', 'strict', 'strip', 'catchall',
-  'merge', 'and', 'or', 'union', 'discriminatedUnion', 'intersection', 'tuple', 'record', 'lazy', 'check', 'overwrite',
-]);
-const propNameText = (name: ts.PropertyName): string | undefined =>
-  ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNoSubstitutionTemplateLiteral(name) ? name.text : undefined;
-const unwrapExpr = (e: ts.Expression): ts.Expression =>
-  ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isSatisfiesExpression(e) ? unwrapExpr(e.expression) : e;
-
-type Symbols = { types: Map<string, ts.TypeAliasDeclaration | ts.InterfaceDeclaration>; vars: Map<string, ts.Expression>; funcs: Set<string> };
-
-function collectSymbols(source: ts.SourceFile): Symbols {
-  const types = new Map<string, ts.TypeAliasDeclaration | ts.InterfaceDeclaration>();
-  const vars = new Map<string, ts.Expression>();
-  const funcs = new Set<string>();
-  for (const stmt of source.statements) {
-    if (ts.isTypeAliasDeclaration(stmt) || ts.isInterfaceDeclaration(stmt)) types.set(stmt.name.text, stmt);
-    else if (ts.isFunctionDeclaration(stmt) && stmt.name) funcs.add(stmt.name.text);
-    else if (ts.isVariableStatement(stmt))
-      for (const d of stmt.declarationList.declarations) if (ts.isIdentifier(d.name) && d.initializer) vars.set(d.name.text, d.initializer);
-  }
-  return { types, vars, funcs };
-}
-
-function isZodExpr(raw: ts.Expression, s: Symbols, seen = new Set<string>()): boolean {
-  const e = unwrapExpr(raw);
-  if (ts.isIdentifier(e)) {
-    if (e.text === 'z') return true;
-    if (seen.has(e.text)) return false;
-    seen.add(e.text);
-    const init = s.vars.get(e.text);
-    return init ? isZodExpr(init, s, seen) : false;
-  }
-  if (ts.isPropertyAccessExpression(e)) return isZodExpr(e.expression, s, seen);
-  if (!ts.isCallExpression(e)) return false;
-  if (isZodExpr(e.expression, s, seen)) return true;
-  const fn = ts.isIdentifier(e.expression) && (s.funcs.has(e.expression.text) || s.vars.has(e.expression.text));
-  return fn && e.arguments.some((a) => isZodExpr(a, s, new Set(seen)));
-}
-
-function pushField(out: FieldRef[], decl: string, field: string, top?: string) {
-  const owner = ownerByNoun(field);
-  if (owner) out.push({ decl, field, owner, top });
-}
-
-/** 从 .pick({...}) / .omit({...}) 的参数对象提取值为真的键集合；看不出时返回 undefined */
-function maskKeys(raw: ts.Expression, s: Symbols, seen = new Set<string>()): Set<string> | undefined {
-  const e = unwrapExpr(raw);
-  if (ts.isIdentifier(e)) {
-    if (seen.has(e.text)) return undefined;
-    seen.add(e.text);
-    const init = s.vars.get(e.text);
-    return init ? maskKeys(init, s, seen) : undefined;
-  }
-  if (!ts.isObjectLiteralExpression(e)) return undefined;
-  const keys = new Set<string>();
-  for (const p of e.properties) {
-    if (ts.isPropertyAssignment(p)) {
-      const k = propNameText(p.name);
-      if (!k) return undefined;
-      if (unwrapExpr(p.initializer).kind !== ts.SyntaxKind.FalseKeyword) keys.add(k);
-    } else if (ts.isShorthandPropertyAssignment(p)) keys.add(p.name.text);
-    else if (ts.isSpreadAssignment(p)) {
-      const sub = maskKeys(p.expression, s, seen);
-      if (!sub) return undefined;
-      for (const k of sub) keys.add(k);
-    } else return undefined;
-  }
-  return keys;
-}
-
-/** 从 Pick<T, 'a' | 'b'> / Omit<T, 'a'> 的键类型提取字符串字面量集合 */
-function typeLiteralKeys(n: ts.TypeNode): Set<string> | undefined {
-  if (ts.isParenthesizedTypeNode(n)) return typeLiteralKeys(n.type);
-  if (ts.isLiteralTypeNode(n) && ts.isStringLiteral(n.literal)) return new Set([n.literal.text]);
-  if (!ts.isUnionTypeNode(n)) return undefined;
-  const keys = new Set<string>();
-  for (const t of n.types) {
-    const sub = typeLiteralKeys(t);
-    if (!sub) return undefined;
-    for (const k of sub) keys.add(k);
-  }
-  return keys;
-}
-
-function applyPickOmit(out: FieldRef[], method: 'pick' | 'omit', keys: Set<string> | undefined, decl: string): FieldRef[] {
-  if (!keys) return out;
-  if (method === 'omit') return out.filter((r) => r.top === undefined || !keys.has(r.top));
-  const kept = out.filter((r) => r.top !== undefined && keys.has(r.top));
-  for (const k of keys) if (!kept.some((r) => r.top === k && r.field === k)) pushField(kept, decl, k, k);
-  return kept;
-}
-
-/** 从 zod 对象/嵌套/别名表达式收集命中的业务字段 */
-function zodFieldWalker(s: Symbols) {
-  const fromShape = (raw: ts.Expression, decl: string, seen: Set<string>): FieldRef[] => {
-    const e = unwrapExpr(raw);
-    if (ts.isIdentifier(e)) {
-      if (seen.has('shape:' + e.text)) return [];
-      seen.add('shape:' + e.text);
-      const init = s.vars.get(e.text);
-      return init ? fromShape(init, e.text, seen) : [];
-    }
-    if (!ts.isObjectLiteralExpression(e)) return [];
-    const out: FieldRef[] = [];
-    for (const p of e.properties) {
-      if (ts.isPropertyAssignment(p)) {
-        const k = propNameText(p.name);
-        if (k) pushField(out, decl, k, k);
-        for (const r of fromZod(p.initializer, decl, seen)) out.push(k ? { ...r, top: k } : r);
-      } else if (ts.isShorthandPropertyAssignment(p)) pushField(out, decl, p.name.text, p.name.text);
-      else if (ts.isSpreadAssignment(p)) out.push(...fromShape(p.expression, decl, seen));
-    }
-    return out;
-  };
-  const fromCall = (e: ts.CallExpression, decl: string, seen: Set<string>): FieldRef[] => {
-    if (!ts.isPropertyAccessExpression(e.expression))
-      return ts.isIdentifier(e.expression) ? e.arguments.flatMap((a) => fromZod(a, decl, seen)) : [];
-    const m = e.expression.name.text;
-    const out = fromZod(e.expression.expression, decl, seen);
-    if ((m === 'pick' || m === 'omit') && e.arguments[0]) return applyPickOmit(out, m, maskKeys(e.arguments[0], s), decl);
-    if (ZOD_OBJECT_METHODS.has(m) && e.arguments[0]) out.push(...fromShape(e.arguments[0], decl, seen));
-    else if (ZOD_WRAP_METHODS.has(m)) for (const a of e.arguments) out.push(...fromZod(a, decl, seen));
-    return out;
-  };
-  const fromZod = (raw: ts.Expression, decl: string, seen: Set<string>): FieldRef[] => {
-    const e = unwrapExpr(raw);
-    if (ts.isIdentifier(e)) {
-      if (seen.has('var:' + e.text)) return [];
-      seen.add('var:' + e.text);
-      const init = s.vars.get(e.text);
-      return init ? fromZod(init, e.text, seen) : [];
-    }
-    if (ts.isArrayLiteralExpression(e)) return e.elements.flatMap((el) => fromZod(el, decl, seen));
-    if ((ts.isArrowFunction(e) || ts.isFunctionExpression(e)) && !ts.isBlock(e.body)) return fromZod(e.body, decl, seen);
-    return ts.isCallExpression(e) ? fromCall(e, decl, seen) : [];
-  };
-  return { fromZod, fromShape };
-}
-
-/** 从 type / interface（含本地别名、继承、Pick/Omit、typeof zod）收集命中的业务字段 */
-function typeFieldWalker(s: Symbols, fromZod: (raw: ts.Expression, decl: string, seen: Set<string>) => FieldRef[]) {
-  const fromMembers = (members: ts.NodeArray<ts.TypeElement>, decl: string, seen: Set<string>): FieldRef[] => {
-    const out: FieldRef[] = [];
-    for (const m of members) {
-      if (ts.isPropertySignature(m)) {
-        const k = propNameText(m.name);
-        if (k) pushField(out, decl, k, k);
-        if (m.type) for (const r of fromType(m.type, decl, seen)) out.push(k ? { ...r, top: k } : r);
-      } else if (ts.isMethodSignature(m)) {
-        const k = propNameText(m.name);
-        if (k) pushField(out, decl, k, k);
-      }
-    }
-    return out;
-  };
-  const fromTypeDecl = (d: ts.TypeAliasDeclaration | ts.InterfaceDeclaration, seen: Set<string>): FieldRef[] => {
-    if (ts.isTypeAliasDeclaration(d)) return fromType(d.type, d.name.text, seen);
-    const base = (d.heritageClauses ?? []).flatMap((hc) =>
-      hc.types.flatMap((expr) => {
-        if (!ts.isIdentifier(expr.expression) || seen.has('type:' + expr.expression.text)) return [];
-        seen.add('type:' + expr.expression.text);
-        const target = s.types.get(expr.expression.text);
-        return target ? fromTypeDecl(target, seen) : [];
-      }),
-    );
-    return [...base, ...fromMembers(d.members, d.name.text, seen)];
-  };
-  const fromTypeRef = (n: ts.TypeReferenceNode, decl: string, seen: Set<string>): FieldRef[] => {
-    const id = ts.isIdentifier(n.typeName) ? n.typeName.text : undefined;
-    if ((id === 'Pick' || id === 'Omit') && n.typeArguments && n.typeArguments.length >= 2)
-      return applyPickOmit(fromType(n.typeArguments[0], decl, seen), id === 'Pick' ? 'pick' : 'omit', typeLiteralKeys(n.typeArguments[1]), decl);
-    const ref = id && !seen.has('type:' + id) ? s.types.get(id) : undefined;
-    if (ref && id) seen.add('type:' + id);
-    return [...(ref ? fromTypeDecl(ref, seen) : []), ...(n.typeArguments ?? []).flatMap((ta) => fromType(ta, decl, seen))];
-  };
-  const fromTypeQuery = (n: ts.TypeQueryNode, seen: Set<string>): FieldRef[] => {
-    if (!ts.isIdentifier(n.exprName) || seen.has('var:' + n.exprName.text)) return [];
-    seen.add('var:' + n.exprName.text);
-    const init = s.vars.get(n.exprName.text);
-    return init && isZodExpr(init, s) ? fromZod(init, n.exprName.text, seen) : [];
-  };
-  const fromType = (n: ts.TypeNode, decl: string, seen: Set<string>): FieldRef[] => {
-    if (ts.isTypeLiteralNode(n)) return fromMembers(n.members, decl, seen);
-    if (ts.isIntersectionTypeNode(n) || ts.isUnionTypeNode(n)) return n.types.flatMap((t) => fromType(t, decl, seen));
-    if (ts.isParenthesizedTypeNode(n)) return fromType(n.type, decl, seen);
-    if (ts.isArrayTypeNode(n)) return fromType(n.elementType, decl, seen);
-    if (ts.isTypeOperatorNode(n)) return n.operator === ts.SyntaxKind.KeyOfKeyword ? [] : fromType(n.type, decl, seen);
-    if (ts.isTupleTypeNode(n)) return n.elements.flatMap((el) => fromType(ts.isNamedTupleMember(el) ? el.type : el, decl, seen));
-    if (ts.isMappedTypeNode(n)) return n.type ? fromType(n.type, decl, seen) : [];
-    if (ts.isTypeReferenceNode(n)) return fromTypeRef(n, decl, seen);
-    return ts.isTypeQueryNode(n) ? fromTypeQuery(n, seen) : [];
-  };
-  return { fromTypeDecl, fromType };
-}
-
-function fieldExtractor(s: Symbols) {
-  const { fromZod, fromShape } = zodFieldWalker(s);
-  const { fromTypeDecl, fromType } = typeFieldWalker(s, fromZod);
-  const fromNamed = (localName: string): FieldRef[] => {
-    const typeDecl = s.types.get(localName);
-    if (typeDecl) return fromTypeDecl(typeDecl, new Set(['type:' + localName]));
-    const init = s.vars.get(localName);
-    return init && isZodExpr(init, s) ? fromZod(init, localName, new Set(['var:' + localName])) : [];
-  };
-  const fromExpr = (expr: ts.Expression): FieldRef[] => {
-    const out: FieldRef[] = [];
-    let cur = expr;
-    while (ts.isParenthesizedExpression(cur) || ts.isAsExpression(cur) || ts.isSatisfiesExpression(cur)) {
-      if (ts.isAsExpression(cur) || ts.isSatisfiesExpression(cur)) out.push(...fromType(cur.type, 'default', new Set()));
-      cur = cur.expression;
-    }
-    if (isZodExpr(cur, s)) out.push(...fromZod(cur, 'default', new Set()));
-    else if (ts.isObjectLiteralExpression(cur)) out.push(...fromShape(cur, 'default', new Set()));
-    return out;
-  };
-  return { fromNamed, fromExpr };
-}
-
 // ---- 单文件与全项目扫描 ----
 
 type ExportEntry = { name: string; localName?: string; expr?: ts.Expression; pos: number };
-type ScanCtx = { file: string; source: ts.SourceFile; moduleName: string; ignored: readonly NotBusiness[]; used: Set<NotBusiness> };
+type ScanCtx = { file: string; source: ts.SourceFile; ignored: readonly NotBusiness[]; used: Set<NotBusiness> };
 
 const boundIds = (name: ts.BindingName): ts.Identifier[] =>
   ts.isIdentifier(name) ? [name] : name.elements.flatMap((e) => (ts.isBindingElement(e) ? boundIds(e.name) : []));
@@ -373,7 +170,7 @@ const hasExport = (n: ts.Statement) =>
 /** 本文件声明并导出的名字（含本地 export { a }、改名重导出、export default 表达式）；原样转发的重导出由源头定义文件报 */
 function exportedEntries(n: ts.Statement, source: ts.SourceFile): ExportEntry[] {
   if (ts.isExportAssignment(n) && !n.isExportEquals) {
-    const unwrapped = unwrapExpr(n.expression);
+    const unwrapped = unwrapValue(n.expression);
     return [{ name: 'default', localName: ts.isIdentifier(unwrapped) ? unwrapped.text : undefined, expr: n.expression, pos: n.getStart(source) }];
   }
   if (hasExport(n)) {
@@ -388,7 +185,12 @@ function exportedEntries(n: ts.Statement, source: ts.SourceFile): ExportEntry[] 
   }
   if (!ts.isExportDeclaration(n) || !n.exportClause || !ts.isNamedExports(n.exportClause)) return [];
   if (!n.moduleSpecifier)
-    return n.exportClause.elements.map((e) => ({ name: e.name.text, localName: (e.propertyName ?? e.name).text, pos: e.name.getStart(source) }));
+    return n.exportClause.elements.map((e) => {
+      const local = e.propertyName ?? e.name;
+      // export { x as default } 和 export default x 是一回事，字段按同样的办法取
+      const expr = e.name.text === 'default' && ts.isIdentifier(local) ? local : undefined;
+      return { name: e.name.text, localName: local.text, expr, pos: e.name.getStart(source) };
+    });
   return n.exportClause.elements
     .filter((e) => e.propertyName && e.propertyName.text !== e.name.text)
     .map((e) => ({ name: e.name.text, pos: e.name.getStart(source) }));
@@ -403,7 +205,7 @@ function tableHitsInSource(c: ScanCtx): Violation[] {
       const lower = m[0].toLowerCase();
       const skip = c.ignored.find((item) => item.file === c.file && item.kind === '表名' && item.name === lower);
       if (skip) c.used.add(skip);
-      else out.push({ module: c.moduleName, file: c.file, line: lineAt(c.source, baseOffset + (m.index ?? 0)), what: '表名 ' + lower + '（' + owner + '）' });
+      else out.push({ module: CORE_MODULE, file: c.file, line: lineAt(c.source, baseOffset + (m.index ?? 0)), what: '表名 ' + lower + '（' + owner + '）' });
     }
   };
   const visit = (n: ts.Node) => {
@@ -423,17 +225,19 @@ function tableHitsInSource(c: ScanCtx): Violation[] {
 function ownerFromFields(c: ScanCtx, exportName: string, fields: FieldRef[]): string | undefined {
   let firstOwner: string | undefined;
   for (const ref of fields) {
+    const owner = ownerByNoun(ref.field);
+    if (!owner) continue;
     const skip = c.ignored.find(
       (i) => i.file === c.file && i.kind === '结构' && i.field === ref.field && (i.name === exportName || i.name === ref.decl),
     );
     if (skip) c.used.add(skip);
-    else if (!firstOwner) firstOwner = ref.owner;
+    else if (!firstOwner) firstOwner = owner;
   }
   return firstOwner;
 }
 
 function structureHitsInSource(c: ScanCtx): Violation[] {
-  const { fromNamed, fromExpr } = fieldExtractor(collectSymbols(c.source));
+  const { fromNamed, fromExpr } = fieldExtractor(c.source);
   const seen = new Set<string>();
   const out: Violation[] = [];
   for (const stmt of c.source.statements) {
@@ -445,7 +249,7 @@ function structureHitsInSource(c: ScanCtx): Violation[] {
       if (skip) c.used.add(skip);
       const fields = entry.expr ? fromExpr(entry.expr) : entry.localName ? fromNamed(entry.localName) : [];
       const owner = nameOwner && !skip ? nameOwner : ownerFromFields(c, entry.name, fields);
-      if (owner) out.push({ module: c.moduleName, file: c.file, line: lineAt(c.source, entry.pos), what: '结构 ' + entry.name + '（' + owner + '）' });
+      if (owner) out.push({ module: CORE_MODULE, file: c.file, line: lineAt(c.source, entry.pos), what: '结构 ' + entry.name + '（' + owner + '）' });
     }
   }
   return out;
@@ -457,7 +261,6 @@ function analyzeFile(file: string, text: string, ignored: readonly NotBusiness[]
   const ctx: ScanCtx = {
     file,
     source: ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(file)),
-    moduleName: finalModuleOf(file)?.name ?? '基础',
     ignored,
     used: new Set(),
   };

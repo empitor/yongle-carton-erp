@@ -42,7 +42,7 @@ const LOCKED = [
     reason: 'eslint-suppressions.json 已清空，不许往里登记：报错就改代码（docs/架构/代码检查.md“检查是防火墙”）。',
   },
 ];
-/** 检查的配置（相对项目根目录，小写）：改它可能放宽或关掉自动检查，要用户同意 */
+/** 检查的配置和模块修复基线（相对项目根目录，小写）：改它可能放宽或关掉自动检查，要用户同意 */
 const CHECK_CONFIGS = [
   'eslint.config.js',
   'scripts/eslint-local-rules.mjs',
@@ -51,6 +51,10 @@ const CHECK_CONFIGS = [
   'knip.json',
   'scripts/complexity-baseline.json',
   'scripts/check.mjs',
+  'tests/checks/module-baseline/own-tables.json',
+  'tests/checks/module-baseline/core-clean.json',
+  'tests/checks/module-baseline/own-apis.json',
+  'tests/checks/module-baseline/exports.json',
 ];
 /**
  * 正式实例的地址（真实数据），只在用户要求时只读查看：127.x.x.x 的各种简写、localhost、0、0.0.0.0、方括号里的 IPv6

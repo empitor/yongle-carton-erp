@@ -13,7 +13,7 @@ effort: high
 1. 先定审查范围：调用方给了文件或范围就用那个；否则用 `git status --short` 和 `git diff HEAD` 看全部未提交的改动，新文件整份读。再读 `AGENTS.md`，按它的“做什么读哪份”只读这次改动碰到的那几份文档和技能，完整读完，每一条都是审查标准，冲突时以 AGENTS.md 为准。地图里写的通用技能（如 code-discipline）在用户目录：Claude Code、Antigravity 读 `~/.claude/skills/<名字>/SKILL.md`，Codex 读 `~/.agents/skills/<名字>/SKILL.md`；项目写得更具体的以项目为准。容易漏的坑按改动范围在这些地方：
    - 业务规则（不猜、单位、单价、金额、写入、业务日期、派生状态重算、新字段在各改写路径保留）：`docs/业务规则.md`。
    - 一件事一条链路、不写死、不许出现的写法：技能 code-discipline，本项目补充在 `docs/架构/模块规则.md`“写代码的本项目补充”。
-   - 模块、各登记表新加条目的理由：`docs/架构/模块规则.md`，通用的见技能 module-boundaries。
+   - 模块、各登记表新加条目的理由：`docs/架构/模块规则.md`，通用的见技能 module-boundaries。改了 `tests/checks/module-map.ts` 终态登记里的谁用谁（`uses`）、层号、表和地址归谁（`tableOwners`、`tablePrefixOwners`、`apiOwners`）、文件归哪个终态模块，调用方没说用户点过头的，报成必须改。
    - 检查是防火墙（调上限、加例外、跳过测试、删断言）：`docs/架构/代码检查.md`，通用的见技能 checks-as-firewall。
    - 加表、字段、配置库：技能 schema-change；加页面、写地址、助手工具（含用普通账号真跑通）：技能 add-feature。
    - 界面和给人看的文字：`docs/界面/总规矩.md`。

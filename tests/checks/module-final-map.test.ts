@@ -5,7 +5,7 @@
  * 为什么：按终态查的几条检查（module-own-*）照这份登记判主人，登记错了，查出来的基线跟着错。
  * 被拦了先想：多半是 module-map.ts 的登记没跟上代码（加了文件、目录、表、地址），改登记；
  * 模块有哪些、谁用谁、表和地址归谁要改的，是改终态，先问用户（docs/计划/模块修复.md）。
- * 例外登记在本文件的 sameLayerUses。
+ * 例外：多登记的地址前缀和上一级不是同一个主人、又没写进它主人的 pages 时，原因写在 module-map.ts 那一条的 note。
  */
 import assert from 'node:assert/strict';
 import { existsSync, statSync } from 'node:fs';
@@ -26,12 +26,6 @@ type Registry = {
 const real: Registry = { modules: finalModules, tables: tableOwners, prefixes: tablePrefixOwners, apis: apiOwners };
 const currentNames = modules.map((m) => m.name);
 
-/**
- * 同层之间的用法：终态图第 2 层的三个业务模块是从下往上一个用一个。只许用表里排在自己前面的（所以不会成循环），
- * 别的同层用法都拦。
- */
-const sameLayerUses = ['采购库存 → 客户产品订单', '单据流转 → 客户产品订单', '单据流转 → 采购库存'];
-
 const repeated = (kind: string, names: string[]) =>
   [...new Set(names.filter((n, i) => names.indexOf(n) !== i))].map((n) => kind + ' ' + n + ' 登记了不止一次，只留一处');
 
@@ -49,34 +43,18 @@ function duplicateProblems(r: Registry) {
   ];
 }
 
-/** 这一条是不是靠 sameLayerUses 放行的同层引用 */
-function passesAsSameLayer(r: Registry, from: FinalModule, use: string, allowed: string[]) {
-  const at = r.modules.findIndex((m) => m.name === use);
-  const sameLayer = from.name !== '装配' && at >= 0 && r.modules[at].layer === from.layer;
-  return sameLayer && at < r.modules.indexOf(from) && allowed.includes(from.name + ' → ' + use);
-}
-
-/** 一个模块用另一个模块行不行；行就返回 undefined */
-function useProblem(r: Registry, from: FinalModule, use: string, allowed: string[]) {
-  const at = r.modules.findIndex((m) => m.name === use);
+/** 一个模块用另一个模块行不行；行就返回 undefined。只许往层号更低的用，所以不会成循环 */
+function useProblem(r: Registry, from: FinalModule, use: string) {
+  const to = r.modules.find((m) => m.name === use);
   const label = from.name + ' → ' + use;
   if (use === '*') return from.name === '装配' ? undefined : label + '：只有装配能写 *，写出用到的模块';
-  if (at < 0) return label + '：终态里没有这个模块';
+  if (!to) return label + '：终态里没有这个模块';
   if (use === '基础') return label + '：每个模块都用基础，uses 里不写';
-  const to = r.modules[at];
-  if (from.name === '装配' || to.layer < from.layer || passesAsSameLayer(r, from, use, allowed)) return undefined;
+  if (from.name === '装配' || to.layer < from.layer) return undefined;
   return label + '：只能用层号更低的模块（' + from.layer + ' 层用了 ' + to.layer + ' 层）';
 }
 
-function useProblems(r: Registry, allowed = sameLayerUses) {
-  const used = new Set(
-    r.modules.flatMap((m) => m.uses.filter((u) => passesAsSameLayer(r, m, u, allowed)).map((u) => m.name + ' → ' + u)),
-  );
-  return [
-    ...r.modules.flatMap((m) => m.uses.flatMap((u) => useProblem(r, m, u, allowed) ?? [])),
-    ...allowed.filter((label) => !used.has(label)).map((label) => label + '：没有靠它放行的同层引用了，从 sameLayerUses 删掉'),
-  ];
-}
+const useProblems = (r: Registry) => r.modules.flatMap((m) => m.uses.flatMap((u) => useProblem(r, m, u) ?? []));
 
 function ownerProblems(r: Registry, current = currentNames) {
   const finals = new Set(r.modules.map((m) => m.name));
@@ -95,7 +73,7 @@ function ownerProblems(r: Registry, current = currentNames) {
   });
 }
 
-/** 终态图写“无”表的模块不能登记表 */
+/** finalModules 里 tableNote 写“无”表的模块不能登记表 */
 function noTableProblems(r: Registry) {
   const none = new Set(r.modules.filter((m) => m.tableNote.startsWith('无')).map((m) => m.name));
   return [...r.tables.map((o) => ({ what: o.tables, owner: o.owner })), ...r.prefixes.map((o) => ({ what: o.prefix, owner: o.owner }))]
@@ -124,7 +102,7 @@ function addressProblems(r: Registry) {
       .filter((p) => o.prefix.startsWith(p.prefix + '/'))
       .sort((a, b) => b.prefix.length - a.prefix.length)[0];
     if (parent?.owner === o.owner) return [];
-    return [o.prefix + '（' + o.owner + '）：终态图没写给它，和上一级前缀的主人也不同，要么写进它的 pages，要么加 note 说明'];
+    return [o.prefix + '（' + o.owner + '）：module-map.ts 的 finalModules 里它的 pages 没写这个前缀，和上一级前缀的主人也不同，要么写进 pages，要么加 note 说明'];
   });
   return [...missing, ...unwritten];
 }
@@ -165,28 +143,21 @@ test('终态里模块、表、表前缀、地址前缀、路径都只登记一�
   assertBlocked(duplicateProblems(bad), ['模块 甲', '表 t1 登记', '表前缀 fin_', '表 fin_x 已经按前缀', '地址前缀 /a', '路径 server/a/']);
 });
 
-test('终态里只用层号更低的模块，同层的只有登记过的几条', () => {
+test('终态里只用层号更低的模块', () => {
   assert.deepEqual(useProblems(real), []);
   const bad = registry({
     modules: [
       sample('基础', 0),
-      sample('甲', 1, { uses: ['丙', '没有的', '基础', '*'] }),
-      sample('乙', 1, { uses: ['甲'] }),
-      sample('丙', 2),
-      sample('装配', 3, { uses: ['*'] }),
+      sample('账号', 1, { uses: ['没有的', '基础', '*'] }),
+      // 同一层的不能互用
+      sample('收件箱', 1, { uses: ['账号'] }),
+      // 往上用
+      sample('客户产品订单', 2, { uses: ['采购库存'] }),
+      sample('采购库存', 3, { uses: ['客户产品订单', '收件箱'] }),
+      sample('装配', 8, { uses: ['*'] }),
     ],
   });
-  assertBlocked(useProblems(bad, []), ['甲 → 丙', '甲 → 没有的', '甲 → 基础', '甲 → *', '乙 → 甲']);
-  // 同层的例外只认排在前面的（反过来登记也拦，免得成循环），没放行任何引用的例外要删
-  const pair = registry({ modules: [sample('甲', 1, { uses: ['乙'] }), sample('乙', 1, { uses: ['甲'] })] });
-  assertBlocked(useProblems(pair, ['甲 → 乙', '乙 → 甲', '乙 → 丙']), [
-    '甲 → 乙：只能用层号更低', '甲 → 乙：没有靠它放行', '乙 → 丙：没有靠它放行',
-  ]);
-  // 依赖还在，但已经不是同层了（用的一方挪到了上一层），例外同样过期
-  const moved = registry({
-    modules: [sample('客户产品订单', 2), sample('采购库存', 3, { uses: ['客户产品订单'] })],
-  });
-  assertBlocked(useProblems(moved, ['采购库存 → 客户产品订单']), ['采购库存 → 客户产品订单：没有靠它放行']);
+  assertBlocked(useProblems(bad), ['账号 → 没有的', '账号 → 基础', '账号 → *', '收件箱 → 账号', '客户产品订单 → 采购库存']);
 });
 
 test('表和地址的主人是终态模块，现在的主人是模块表里的模块', () => {
@@ -252,6 +223,12 @@ test('按终态和现状取主人：最长的路径、最具体的前缀算数�
     ['server/flow/stock/stock-views.ts', '采购库存'],
     ['server/flow/rules/service.ts', '单据流转'],
     ['src/admin/BotCard.tsx', '收件箱'],
+    ['src/import/InboxPage.tsx', '收件箱'],
+    ['src/import/InboxOrderDialog.tsx', '识别导入'],
+    // 共用-基础里账号的几份归账号，账号类型和权限范围仍归基础
+    ['shared/core/account-input.ts', '账号'],
+    ['shared/core/accounts.ts', '基础'],
+    ['shared/core/account-scope.ts', '基础'],
     ['src/admin/RecordTable.tsx', '数据管理'],
     // 混着几家的目录里逐个登记的文件盖过目录的主人
     ['src/records/PurchasesPage.tsx', '采购库存'],

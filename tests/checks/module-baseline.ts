@@ -4,7 +4,8 @@
 // - 修好了的（基线里有、现在没了）：也失败，提示跑 npm run modules:baseline -- --update 把基线改小，免得以后再长回去。
 // - counts（出口表用）：每个模块一个数，只许变小；变小了同样要更新基线。
 // 更新（--update）只许改小、删掉已经没了的，不加新的、不改大；基线文件缺了就报错，不按现在的重建。
-// 第一次登记一条新检查才用 --init <检查名> 按现在的生成：文件已经有了、或者这份基线已经提交进 git（只是被删了）都报错。
+// 第一次登记一条新检查才用 --init <检查名> 按现在的生成：文件已经有了、或者这份基线已经进了 main（只是被删了）都报错；分支上做一批时，合进 main 之前还能重建。
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 /** 一条不合规：module 是按哪张模块表算出来的那个模块，what 写清违反什么（不带行号） */
@@ -56,9 +57,14 @@ export function compareCounts(now: Record<string, number>, base: Record<string, 
 export function readBaseline(check: string): Baseline {
   const path = baselinePath(check);
   if (!existsSync(path))
-    throw new Error(path + ' 不见了：已经提交过的用 git checkout HEAD -- ' + path + ' 找回；第一次登记这条检查才跑 npm run modules:baseline -- --init ' + check);
-  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
-  if (!isBaseline(parsed)) throw new Error(path + ' 的格式不对：要 { entries: [{ module, file, line, what }], counts?: { 模块: 个数 } }');
+    throw new Error(path + ' 不见了：提交过的用 git checkout HEAD -- ' + path + ' 找回；第一次登记这条检查才跑 npm run modules:baseline -- --init ' + check);
+  return parseBaseline(readFileSync(path, 'utf8'), path);
+}
+
+/** 基线文件的文字 → 基线；格式不对报错（where 写是哪个文件、哪个提交里的） */
+export function parseBaseline(text: string, where: string): Baseline {
+  const parsed: unknown = JSON.parse(text);
+  if (!isBaseline(parsed)) throw new Error(where + ' 的格式不对：要 { entries: [{ module, file, line, what }], counts?: { 模块: 个数 } }');
   return parsed;
 }
 
@@ -109,6 +115,73 @@ export function nextBaseline(
   return shrunkBaseline(base, now, counts);
 }
 
+/** 主线（main、origin/main）上这份基线的样子：登记过（带内容）、确实没有、读不出来 */
+export type TrustedBaseline = { ref: string } & (
+  | { state: 'present'; baseline: Baseline }
+  | { state: 'absent' }
+  | { state: 'unreadable'; why: string }
+);
+
+/** 主线：基线进了它就算登记过了。在分支上做一批时，合进主线之前还能用 --init 重建 */
+const MAIN_REFS = ['main', 'origin/main'] as const;
+const FULL_REFS: Record<(typeof MAIN_REFS)[number], string> = { main: 'refs/heads/main', 'origin/main': 'refs/remotes/origin/main' };
+/** git show-ref --exists 的退出码：2 是这条引用确实没有；0 是有；别的（引用损坏、git 出错）都算读不出来 */
+const REF_MISSING = 2;
+
+const gitRaw = (args: string[], cwd?: string) =>
+  execFileSync('git', ['--no-replace-objects', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const gitError = (e: unknown) => (e instanceof Error ? e.message.split('\n')[0] : String(e));
+
+/** 有哪几条主线，各指向哪个提交（禁用替换对象）：逐条问，确实没有的跳过，损坏或读不出来的整个报错 */
+export function mainCommits(cwd?: string): { ref: string; commit: string }[] {
+  return MAIN_REFS.flatMap((ref) => {
+    try {
+      gitRaw(['show-ref', '--exists', FULL_REFS[ref]], cwd);
+    } catch (e) {
+      if (typeof e === 'object' && e !== null && 'status' in e && e.status === REF_MISSING) return [];
+      throw new Error('读主线引用 ' + ref + ' 失败（' + gitError(e) + '），确认不了主线上登记的基线');
+    }
+    return [{ ref, commit: gitRaw(['rev-parse', '--verify', FULL_REFS[ref] + '^{commit}'], cwd).trim() }];
+  });
+}
+
+/** 一条主线上的这份基线（禁用 git replace 替换对象）：ls-tree 成功且没列出来才算“确实没有”，读失败、格式不对都算读不出来 */
+export function trustedAt({ ref, commit }: { ref: string; commit: string }, path: string, cwd?: string): TrustedBaseline {
+  try {
+    if (!gitRaw(['ls-tree', '--name-only', commit, '--', path], cwd).trim()) return { ref, state: 'absent' };
+    return { ref, state: 'present', baseline: parseBaseline(gitRaw(['show', commit + ':' + path], cwd), ref + ':' + path) };
+  } catch (e) {
+    return { ref, state: 'unreadable', why: gitError(e) };
+  }
+}
+
+const unreadable = (check: string, t: { ref: string; why: string }) =>
+  baselinePath(check) + '：读 ' + t.ref + ' 里的这份失败（' + t.why + '），确认不了主线上登记的是什么';
+
+/** --init 只在每条主线上都确实没有这份基线时才许：登记过的、读不出来的、一条主线都找不到的都报（读不出来不当成没有） */
+export function initProblems(check: string, trusted: TrustedBaseline[]): string[] {
+  if (!trusted.length) return [baselinePath(check) + '：找不到 main，确认不了是不是第一次登记'];
+  return trusted.flatMap((t) => {
+    if (t.state === 'present') return [baselinePath(check) + ' 已经在 ' + t.ref + ' 里，不是第一次登记：修好了用 --update 改小'];
+    return t.state === 'unreadable' ? [unreadable(check, t)] : [];
+  });
+}
+
+/** 工作区的基线不许比主线上登记过的宽：不加新键、同一个键条数不涨、出口个数不涨（防止连基线一起改大） */
+export function trustedProblems(check: string, working: Baseline, trusted: TrustedBaseline[]): string[] {
+  if (!trusted.length) return [baselinePath(check) + '：找不到 main，没法和主线上登记的基线比'];
+  return trusted.flatMap((t) => {
+    if (t.state === 'absent') return [];
+    if (t.state === 'unreadable') return [unreadable(check, t)];
+    const fresh = compareEntries(working.entries, t.baseline.entries).fresh;
+    const grown = compareCounts(working.counts ?? {}, t.baseline.counts ?? {}).grown;
+    return [
+      ...fresh.map((v) => '比 ' + t.ref + ' 里登记的多出：' + show(v) + '。基线只许变小，改代码，不改基线'),
+      ...grown.map((s) => '出口个数比 ' + t.ref + ' 里登记的大：' + s + '。只许变小'),
+    ];
+  });
+}
+
 /** 只改小的新基线：每个键取现在和基线里条数少的那个（行号用现在的），不加新键；counts 取两边小的 */
 export function shrunkBaseline(base: Baseline, now: Violation[], counts?: Record<string, number>): Baseline {
   const b = grouped(base.entries);
@@ -122,6 +195,20 @@ export function shrunkBaseline(base: Baseline, now: Violation[], counts?: Record
 }
 
 const sortedCounts = (c: Record<string, number>) => Object.fromEntries(Object.entries(c).sort(([a], [b]) => a.localeCompare(b)));
+
+/** 解析 scripts/module-baseline.ts 的命令行参数：缺检查名、互斥或多余参数在扫描和写入前即报错 */
+export type BaselineAction = { mode: 'check' } | { mode: 'update' } | { mode: 'init'; check: string };
+export function parseBaselineArgs(argv: readonly string[], validChecks: readonly string[]): BaselineAction {
+  if (!argv.length) return { mode: 'check' };
+  if (argv.length === 1 && argv[0] === '--update') return { mode: 'update' };
+  if (argv[0] === '--init') {
+    const check = argv[1];
+    if (argv.length !== 2 || !check || !validChecks.includes(check))
+      throw new Error('--init 后面必须写且只写一条检查的名字：' + validChecks.join('、'));
+    return { mode: 'init', check };
+  }
+  throw new Error('不认的参数：' + argv.join(' ') + '（只支持无参数、--update 或 --init <检查名>）');
+}
 
 /** 写基线：一条一行，改动看得清 */
 export function writeBaseline(check: string, baseline: Baseline) {

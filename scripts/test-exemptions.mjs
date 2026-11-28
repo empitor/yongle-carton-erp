@@ -18,6 +18,12 @@ export const slowTests = {
   'tests/checks/module-own-apis.test.ts': {
     '页面只请求自己终态模块的地址：和基线一致，没有新增、也没有已修好未更新的条目':
       '和 module-api-owners 同一套取地址的办法：要为前端 src/ 与 shared/ 全部源码建立 TypeScript 类型程序并扫描全部前端接口引用，快不了',
+    '页面请求地址按终态判定：跨模块必拦，自己模块、财务封装、外部地址与页面跳转不误报':
+      '和 module-api-owners 的样例那条一样：单独跑时要自己建 TypeScript 类型程序再叠加样例重建 overlay 程序逐条分析，快不了',
+  },
+  'tests/checks/module-own-tables.test.ts': {
+    '服务端每个文件的 SQL 只碰自己终态模块的表，存量只许变少（和基线比）':
+      '要解析 server/ 全部约 520 个文件的 SQL，逐条语句算 WITH 作用域、跨文件追片段来源和财务拼表的类型证明，单独跑 1.1–1.2 秒，快不了',
   },
   'tests/checks/module-exports.test.ts': {
     '出口里没人用的名字和每个模块的出口个数只许变少（和基线比）':

@@ -1,5 +1,5 @@
 /**
- * 按终态检查：页面只请求自己模块的地址（docs/计划/模块终态图.md“页面只请求自己模块的地址”）。
+ * 按终态检查：页面只请求自己模块的地址（终态登记在 tests/checks/module-map.ts 的 finalModules、apiOwners）。
  * 拦什么：src/ 下每个文件（含基础 src/ui/、装配 src/ 根目录与 src/mobile/）发出的后端请求，
  * 地址的终态主人（tests/checks/module-map.ts 的 apiOwner(path, 'final')）不是文件所属终态模块就记一条。
  * 没登记主人的地址不在这里报（tests/checks/module-api-owners.test.ts 已经拦）。

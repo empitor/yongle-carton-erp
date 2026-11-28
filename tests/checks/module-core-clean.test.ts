@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { baselineProblems } from './module-baseline.js';
+import { typeCases } from './module-core-clean-cases.js';
 import {
   coreCleanInFile,
   notBusiness,
@@ -14,6 +15,8 @@ import {
   scanCoreClean,
   type NotBusiness,
 } from './module-core-clean.js';
+import { zodCases } from './module-core-clean-zod-cases.js';
+import { finalModuleOf } from './module-map.js';
 
 const SERVER = 'server/core/sample.ts';
 const SHARED = 'shared/core/sample.ts';
@@ -151,29 +154,6 @@ test('回归：基础自己的表、注释、非整词、模块路径、未导�
   assert.deepEqual(coreCleanInFile(SERVER, code), []);
 });
 
-test('回归：.pick/.omit 与 Pick/Omit 按真正导出的字段算，不误报已删掉的业务字段', () => {
-  const code = [
-    'const raw = z.object({ customerId: z.number(), id: z.number(), item: z.object({ productId: z.number() }) });',
-    'export const pickedSafe = raw.pick({ id: true });',
-    'export const omittedSafe = raw.omit({ customerId: true, item: true });',
-    'export const pickedBiz = raw.pick({ customerId: true });',
-    'export const pickedNestedBiz = raw.pick({ item: true });',
-    'export const omittedStillBiz = raw.omit({ customerId: true });',
-    'export const omittedThenExtended = raw.omit({ customerId: true, item: true }).extend({ supplierId: z.number() });',
-    'type RawType = { customerId: number; id: number; nested: { orderId: number } };',
-    "export type SafePickType = Pick<RawType, 'id'>;",
-    "export type SafeOmitType = Omit<RawType, 'customerId' | 'nested'>;",
-    "export type BizPickType = Pick<RawType, 'nested'>;",
-  ].join('\n');
-  assert.deepEqual(coreCleanInFile(SHARED, code), [
-    { module: '基础', file: SHARED, line: 4, what: '结构 pickedBiz（客户产品订单）' },
-    { module: '基础', file: SHARED, line: 5, what: '结构 pickedNestedBiz（客户产品订单）' },
-    { module: '基础', file: SHARED, line: 6, what: '结构 omittedStillBiz（客户产品订单）' },
-    { module: '基础', file: SHARED, line: 7, what: '结构 omittedThenExtended（采购库存）' },
-    { module: '基础', file: SHARED, line: 11, what: '结构 BizPickType（客户产品订单）' },
-  ]);
-});
-
 test('回归：export default 的 zod 结构、对象类型和对象字面量含业务字段被拦，通用字段不误报', () => {
   assert.deepEqual(
     coreCleanInFile(SHARED, 'export default z.object({ customerId: z.number() });'),
@@ -184,13 +164,65 @@ test('回归：export default 的 zod 结构、对象类型和对象字面量含
     [{ module: '基础', file: SHARED, line: 1, what: '结构 default（客户产品订单）' }],
   );
   assert.deepEqual(
-    coreCleanInFile(SHARED, 'const raw = z.object({ customerId: z.number(), id: z.number() });\nexport default raw.pick({ id: true });'),
+    coreCleanInFile(SHARED, "import { z } from 'zod';\nconst raw = z.object({ customerId: z.number(), id: z.number() });\nexport default raw.pick({ id: true });"),
     [],
   );
   assert.deepEqual(
     coreCleanInFile(SHARED, 'export default ({ id: 1 } as { id: number; name: string });'),
     [],
   );
+});
+
+// 取字段那几组的样例：类型的在 module-core-clean-cases.ts，zod 的（.pick/.omit、掩码）在 module-core-clean-zod-cases.ts
+for (const { title, samples } of [...typeCases, ...zodCases])
+  test(title, () => {
+    for (const { code, hits } of samples)
+      assert.deepEqual(
+        coreCleanInFile(SHARED, code.join('\n')),
+        hits.map(([line, name, owner = '客户产品订单']) => ({ module: '基础', file: SHARED, line, what: '结构 ' + name + '（' + owner + '）' })),
+        code.join('\n'),
+      );
+  });
+
+test('回归：默认导出经本地别名，和直接写 export default { … } 一个结果', () => {
+  const hit = (line: number) => [{ module: '基础', file: SHARED, line, what: '结构 default（客户产品订单）' }];
+  assert.deepEqual(coreCleanInFile(SHARED, 'export default { customerId: 1 };'), hit(1));
+  assert.deepEqual(coreCleanInFile(SHARED, 'const payload = { customerId: 1 };\nexport default payload;'), hit(2));
+  assert.deepEqual(coreCleanInFile(SHARED, 'const a = { customerId: 1 };\nconst b = a;\nexport default (b as const);'), hit(3));
+  assert.deepEqual(coreCleanInFile(SHARED, 'const payload = {} as { orderId: number };\nexport default payload;'), hit(2));
+  assert.deepEqual(coreCleanInFile(SHARED, 'const payload = { customerId: 1 };\nexport { payload as default };'), hit(2));
+  assert.deepEqual(coreCleanInFile(SHARED, 'interface Payload { customerId: number }\nexport default Payload;'), hit(2));
+  assert.deepEqual(coreCleanInFile(SHARED, 'const payload = { id: 1 };\nexport default payload;'), []);
+  assert.deepEqual(coreCleanInFile(SHARED, 'const a = b;\nconst b = a;\nexport default a;'), []);
+});
+
+test('回归：用户定留在基础的账号两份按名字放行，换个文件、同文件的新名字和业务字段照样拦', () => {
+  const kept = {
+    'shared/core/accounts.ts':
+      'FinancePermission financePermissions accountLevels AccountLevel accountLevelNames',
+    'shared/core/account-scope.ts': 'financeOnlyAccount financeOnlyApiAllowed financeOnlyToolAllowed financeOnlyPageAllowed',
+  };
+  for (const [file, names] of Object.entries(kept))
+    assert.deepEqual(coreCleanInFile(file, names.split(' ').map((n) => 'export const ' + n + ' = 1;').join('\n')), []);
+  const file = 'shared/core/accounts.ts';
+  const added = 'export const accountHints = 1;\nexport type AccountLevel = { customerId: number };\nexport const accountRequestKinds = 1;';
+  assert.deepEqual(coreCleanInFile(file, added), [
+    { module: '基础', file, line: 1, what: '结构 accountHints（账号）' },
+    { module: '基础', file, line: 2, what: '结构 AccountLevel（客户产品订单）' },
+    { module: '基础', file, line: 3, what: '结构 accountRequestKinds（账号）' },
+  ]);
+  assert.deepEqual(coreCleanInFile(SHARED, 'export const accountLevels = 1;'), [
+    { module: '基础', file: SHARED, line: 1, what: '结构 accountLevels（账号）' },
+  ]);
+});
+
+test('回归：终态归别的模块、但还在 shared/core/ 下的文件照样查，module 写基础', () => {
+  const file = 'shared/core/account-api.ts';
+  assert.equal(finalModuleOf(file)?.name, '账号', '样例要一个终态归别的模块的文件；它搬走以后换一个');
+  assert.deepEqual(coreCleanInFile(file, "export const passwordHint = 'ok';\nconst table = 'users';"), [
+    { module: '基础', file, line: 1, what: '结构 passwordHint（账号）' },
+    { module: '基础', file, line: 2, what: '表名 users（账号）' },
+  ]);
 });
 
 test('回归：notBusiness 登记的误报（含按字段窄放行）放行，同结构新增真业务字段仍拦，不再命中时过期检查失败', () => {
