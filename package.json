@@ -26,6 +26,7 @@
     "lint:css": "stylelint \"src/**/*.css\"",
     "knip": "knip --no-progress",
     "lint:ratchet": "node scripts/complexity-ratchet.mjs",
+    "modules:baseline": "tsx scripts/module-baseline.ts",
     "dup": "jscpd",
     "mutation": "stryker run",
     "check": "node scripts/check.mjs",

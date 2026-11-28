@@ -1,15 +1,15 @@
 // 生成 docs/生成/模块表.md：全部照 tests/checks/module-map.ts 写（模块、目录、能用谁、分层、说明、守规则的检查），
-// 服务端模块之间的依赖图按 allow 去掉能顺着走到的边画出来。
+// 服务端模块之间的依赖图按 allow 去掉能顺着走到的边画出来。“终态”一节照同一份的 finalModules 写。
 import { existsSync, readdirSync } from 'node:fs';
-import { canUse, lazyEntries, moduleChecks, modules, type ModuleRule } from '../../tests/checks/module-map.js';
+import { canUse, finalModules, lazyEntries, moduleChecks, modules, type ModuleRule } from '../../tests/checks/module-map.js';
 import { code, docHeader, table } from './markdown.js';
 
 export const MODULE_DOC = 'docs/生成/模块表.md';
 
 const HEADER = docHeader(
   '模块表',
-  '加文件、目录、跨模块引用时，查每个模块管什么、目录在哪、能用哪些模块、模块里怎么分层，以及守模块规则的检查',
-  '全部来自 `tests/checks/module-map.ts`（模块的 `what`、`layerNote` 和 `moduleChecks` 是写给这份的说明）。' +
+  '加文件、目录、跨模块引用时，查每个模块管什么、目录在哪、能用哪些模块、模块里怎么分层，以及守模块规则的检查；做模块修复时查终态',
+  '全部来自 `tests/checks/module-map.ts`（模块的 `what`、`layerNote`，终态的 `tableNote`、`pages`、`change` 和 `moduleChecks` 是写给这份的说明）。' +
     '改了那份就跑 `npm run docs:gen`；`tests/checks/docs-generated.test.ts` 核对这份是不是最新。五条规则和怎么用这张表，相关的见 `docs/架构/模块规则.md`。',
 );
 
@@ -66,6 +66,30 @@ function layerTable() {
   );
 }
 
+/** 终态的“用谁”：不用别的模块写 —，装配的 * 是全部 */
+const usesText = (uses: string[]) => (uses.length ? uses.map((name) => (name === '*' ? '全部' : name)).join('、') : '—');
+
+/** 模块修复要改成的样子 */
+function finalTable() {
+  return [
+    '模块修复（`docs/计划/模块修复.md`）要改成的样子，不是现状；上面几节和按现状查的检查不照这张。',
+    '从下往上排，上层只用下层；每个模块都用基础，“用谁”里不写，只写直接用的。“现在的目录”是现在哪些目录、文件归它。',
+    '',
+    ...table(
+      ['层', '模块', '管的表', '页面和地址', '用谁', '和现在比', '现在的目录'],
+      finalModules.map((m) => [
+        String(m.layer),
+        m.name,
+        m.tableNote,
+        m.pages,
+        usesText(m.uses),
+        m.change,
+        m.paths.map(code).join('、'),
+      ]),
+    ),
+  ];
+}
+
 /** 守模块规则的检查：登记的文件要在，tests/checks/ 下 module- 开头的检查都要登记 */
 function checkTable() {
   const listed = new Set(moduleChecks.map((check) => check.file));
@@ -111,6 +135,9 @@ export function moduleDoc() {
     '各模块的 `pages.ts` 之外另立的按需加载入口：',
     '',
     ...table(['入口', '为什么'], lazyEntries.map((entry) => [code(entry.file), entry.why])),
+    '## 终态',
+    '',
+    ...finalTable(),
     '## 守模块规则的检查',
     '',
     ...checkTable(),

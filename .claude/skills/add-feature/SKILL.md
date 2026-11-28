@@ -26,7 +26,7 @@ description: 加功能时照着一步步做：加页面、写地址（post、put
 
 - 每个写地址登记成一条业务动作、只属于一条：在 `shared/assistant/ui-actions.ts`（账号、助手、设置、数据管理在 `ui-actions-system.ts`）写明哪种记录、什么动词、按钮文字、写地址和预览地址、服务函数、助手命令。
 - 前端只由一个 `*-api.ts` 发；同一种记录的同一个动词已有动作就用它，不另开地址。
-- 新地址前缀登记在 `tests/checks/module-api-owners.test.ts` 的 `apiOwners`。
+- 新地址前缀登记在 `tests/checks/module-map.ts` 的 `apiOwners`。
 
 ## 4. 助手工具
 

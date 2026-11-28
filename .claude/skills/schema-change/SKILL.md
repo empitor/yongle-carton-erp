@@ -21,7 +21,7 @@ description: 改数据库结构时照着一步步做：业务库加表、加字�
 
 ## 新表另做
 
-- 在 `tests/checks/module-table-owners.test.ts` 登记归哪个模块；新的后端地址前缀登记在 `tests/checks/module-api-owners.test.ts`。
+- 在 `tests/checks/module-map.ts` 的 `tableOwners` 登记归哪个模块；新的后端地址前缀登记在同一份的 `apiOwners`。
 - 在所属模块的 `deletion.ts` 登记删除和初始化规则：不登记的表删除时被拒、初始化测试会拦。新表的外键在删除引擎里要有处理。
 
 ## 枚举列

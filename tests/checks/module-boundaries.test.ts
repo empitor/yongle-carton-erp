@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { all, canUse, covers, exportSources, inModules, isCode, isEntry, isLazyEntry, layerOf, lazyEntries, matchOf, moduleOf, modules, refsOf, tools, type Ref, type Rule } from './module-map.js';
+import { canUse, covers, isEntry, isLazyEntry, layerOf, lazyEntries, matchOf, moduleOf, modules, type Rule } from './module-map.js';
+import { all, exportSources, inModules, isCode, refsOf, tools, type Ref } from './module-refs.js';
 
 /** 登记过的例外：from 文件 → to 文件（或目录前缀），每条写明为什么不能按规则来。 */
 const exceptions: { from: string; to: string; why: string }[] = [];

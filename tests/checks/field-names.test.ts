@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import ts from 'typescript';
-import { all, scriptKind } from './module-map.js';
+import { all, scriptKind } from './module-refs.js';
 import { rows } from '../../server/core/index.js';
 import { fieldName, fieldTables } from '../../shared/core/index.js';
 

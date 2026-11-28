@@ -4,38 +4,16 @@
  *   例外只有 tableWriteExceptions 登记的几处，各写明原因。
  * - 读：顺着代码依赖读（能引用哪个模块，就能读它的表），没有逆着读的例外。
  *   财务更严：SQL 只读自己的 fin_ 表和审计表，业务数据（连 customers、orders、record_lifecycle）一律经只读窗口拿。
- * - 新建的表要在这里登记属于哪个模块；登记了却没人建的表也拦。
+ * - 新建的表要在 tests/checks/module-map.ts 的 tableOwners 登记属于哪个模块（这里按现在的主人查）；登记了却没人建的表也拦。
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import ts from 'typescript';
-import { all, ownerModule, scriptKind } from './module-map.js';
+import { ownerModule, tableOwner, tableOwners } from './module-map.js';
+import { all } from './module-refs.js';
+import { financeDynamicReads, sqlFacts, type Facts } from './module-sql.js';
 
-const tableOwnerList: [module: string, tables: string][] = [
-  ['基础', 'business_audit schema_migrations operation_requests number_sequences record_lifecycle permanent_record_deletions'],
-  ['账号', 'users auth_events auth_sessions account_requests'],
-  // 出错记录库（单独的 logs/problems.sqlite，server/core/diagnostics/problem-log.ts）
-  ['基础', 'recent_problems'],
-  ['采购库存', 'suppliers purchases purchase_lines stock_items stock_movements stock_movement_revisions order_batches order_batch_purchases'],
-  // flow_ 开头的都归单据流转
-  ['单据流转', 'purchase_returns'],
-  ['客户产品订单', 'customers customer_sites products orders order_lines product_marks mark_files'],
-  ['识别导入', 'import_executions inbox_files inbox_items workspaces recognition_failures bots'],
-  // 导出记录（文件内容和交付状态）、单据模板设置；订货批次的 export_id 指向导出记录，采购库存只存编号不读这张表
-  ['单据导出', 'document_exports document_template_settings'],
-  ['AI接入', 'prompt_settings ai_settings'],
-  // assistant_ 开头的都归助手
-  ['助手', 'tool_settings tool_settings_revision'],
-];
-/** SQLite 自己的自增计数表：只有升级执行器（server/core/schema/upgrade.ts）在重建表以后把计数补回去，业务代码只读 */
-const sqliteSequence = 'sqlite_sequence';
-const tableOwnerMap = new Map(tableOwnerList.flatMap(([m, list]) => list.split(' ').map((t) => [t, m] as const)));
-const tableOwner = (t: string) =>
-  t === sqliteSequence
-    ? '基础'
-    : tableOwnerMap.get(t) ??
-      (t.startsWith('fin_') ? '财务' : t.startsWith('flow_') ? '单据流转' : t.startsWith('assistant_') ? '助手' : undefined);
+/** 现在的主人（登记在 module-map.ts） */
+const ownerNow = (t: string) => tableOwner(t, 'now');
 
 // 删除记录、初始化也不例外：各模块登记自己的删除、初始化规则（server/core/records/deletion-rules.ts），
 // 删除引擎、初始化只调登记的规则
@@ -56,13 +34,6 @@ const tableWriteExceptions: { path: string; why: string }[] = [
  */
 const financeSqlPath = 'server/finance/';
 const financeReadable = (table: string) => table.startsWith('fin_') || table === 'business_audit';
-const financeDynamicReads: { file: string; splice: string; why: string }[] = [
-  { file: 'server/finance/base/query.ts', splice: 'table', why: 'row() 按编号取财务表的一行：表名参数的类型 FinanceIdTable 只收 fin_ 开头、有 id 列的表，业务表编译不过' },
-  { file: 'server/finance/parties/deposits-interest.ts', splice: 'effectiveInterest', why: '本文件的 SQL 片段：有效的压款利息（fin_ 表）' },
-  { file: 'server/finance/parties/obligation-sql.ts', splice: 'allocations', why: '本文件的 SQL 片段：往来的核销（fin_ 表）' },
-  { file: 'server/finance/cash/invoice-matching.ts', splice: 'snapshotLines', why: 'events/source-snapshot.ts 的片段：事件快照明细的 json_each' },
-  { file: 'server/finance/reports/overview.ts', splice: 'snapshotLines', why: 'events/source-snapshot.ts 的片段：事件快照明细的 json_each' },
-];
 
 /** 只读的目录：里面一处写 SQL 都不许有，自己模块的表也不许写。财务从业务拿数据的窗口（docs/功能/财务取数和补扫.md“财务从哪拿业务数据”） */
 const readOnlyPaths = ['server/flow/finance-facts/'];
@@ -98,162 +69,11 @@ const auditReaders: { file: string; why: string }[] = [
 const assistantReadExceptions: { table: string; why: string }[] = [];
 const sqliteOwn = (t: string) => t.startsWith('pragma_') || t === 'json_each';
 
-type Facts = {
-  writes: { table: string; line: number }[];
-  dynamicWrites: number[];
-  reads: { table: string; line: number }[];
-  /** 表名位置是拼进来的读：拼进来的是什么（表达式开头的名字） */
-  dynamicReads: { splice: string; line: number }[];
-  /** 交给读写库函数（one、many、count、exists、prepare、exec）的 SQL 不是本文件写的（别处导入的、参数传进来的、函数算出来的） */
-  foreignSql: { sql: string; line: number }[];
-  creates: string[];
-};
-
-/** FROM 后的表清单到这里结束：括号外遇到这些词 */
-const fromListEnd = /\s+(?:where|join|inner|left|right|cross|full|natural|outer|group|order|limit|having|union|except|intersect|window|on|using|returning|select)\b/iy;
-/** 看一项开头的多少个字就够认出表名（空白、库名、引号、表名） */
-const ITEM_HEAD = 200;
-/** 一项开头的表名，带库名（main.t、"main"."t"）的取点后面的 */
-const qualifiedTable = /^(?:["`[]?[a-z_][a-z0-9_]*["`\]]?\s*\.\s*)?["`[]?([a-z_][a-z0-9_]*)/i;
-
-/** FROM 后面那段表清单（从 from 起，到括号外的右括号、分号、WHERE、JOIN 这类词为止），按括号外的逗号切开，给每一项的起点 */
-function fromList(sql: string, from: number): number[] {
-  const starts = [from];
-  let depth = 0;
-  for (let i = from; i < sql.length; i++) {
-    const c = sql[i];
-    if (depth === 0 && (c === ')' || c === ';')) break;
-    if (depth === 0 && /\s/.test(c)) {
-      fromListEnd.lastIndex = i;
-      if (fromListEnd.test(sql)) break;
-    }
-    if (c === '(') depth++;
-    else if (c === ')') depth--;
-    else if (c === ',' && depth === 0) starts.push(i + 1);
-  }
-  return starts;
-}
-
-/**
- * 一段 SQL 读的表：JOIN 后的那一项、FROM 后逗号分开的每一项（FROM a x, b y），带库名的取表名（main.t）；
- * 括号开头的子查询由它里面的 FROM 自己取。表名位置是拼进来的（\u0001），记下拼进来的是什么（splices 里同位置的名字）。
- */
-function sqlReads(sql: string, splices: readonly string[]) {
-  const tables: string[] = [];
-  const dynamic: string[] = [];
-  const item = (at: number) => {
-    const p = sql.slice(at, at + ITEM_HEAD).trimStart();
-    if (/^["`[]?\u0001/.test(p)) dynamic.push(splices[sql.slice(0, sql.indexOf('\u0001', at)).split('\u0001').length - 1] ?? '?');
-    const m = qualifiedTable.exec(p);
-    if (m) tables.push(m[1].toLowerCase());
-  };
-  for (const m of sql.matchAll(/\bjoin\s+/gi)) item(m.index + m[0].length);
-  for (const m of sql.matchAll(/\bfrom\s+/gi)) fromList(sql, m.index + m[0].length).forEach(item);
-  return { tables, dynamic };
-}
-const isPlus = (n: ts.Node): n is ts.BinaryExpression => ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.PlusToken;
-/** 字符串的 .concat(…)：接在本文件写出来的 SQL 文字后面的才算（数组的 concat 不算） */
-const isConcat = (n: ts.Node): n is ts.CallExpression & { expression: ts.PropertyAccessExpression } =>
-  ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'concat' && writtenSql(n.expression.expression);
-/** 本文件里写出来的 SQL 文字：字面量、模板、+ 拼接（有一段是写出来的）、字符串的 concat、两边都是这些的 ?: */
-function writtenSql(n: ts.Expression): boolean {
-  if (ts.isParenthesizedExpression(n)) return writtenSql(n.expression);
-  if (ts.isStringLiteralLike(n) || ts.isTemplateExpression(n)) return true;
-  if (isPlus(n)) return writtenSql(n.left) || writtenSql(n.right);
-  if (ts.isConditionalExpression(n)) return writtenSql(n.whenTrue) && writtenSql(n.whenFalse);
-  return isConcat(n);
-}
-/** 读写库的函数和 SQL 是第几个参数：server/core 的 one、many 第 3 个，count、exists 第 2 个（按引入时的原名认，改了名也认） */
-const SQL_ARG: Record<string, number> = { one: 2, many: 2, count: 1, exists: 1 };
-/**
- * 交给读写库函数的 SQL 不是本文件写的：one、many、count、exists 和库连接（…db）的 prepare、exec，SQL 参数既不是写出来的文字，
- * 也不是本文件里用写出来的文字定义的常量（别处导入的 SQL、参数传进来的、函数算出来的）。这种读看不出读的是谁的表。
- */
-function foreignSql(source: ts.SourceFile): Facts['foreignSql'] {
-  const helpers = new Map<string, number>(),
-    written = new Set<string>(),
-    found: Facts['foreignSql'] = [];
-  const collect = (n: ts.Node): void => {
-    if (ts.isImportSpecifier(n) && Object.hasOwn(SQL_ARG, (n.propertyName ?? n.name).text)) helpers.set(n.name.text, SQL_ARG[(n.propertyName ?? n.name).text]);
-    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && writtenSql(n.initializer)) written.add(n.name.text);
-    ts.forEachChild(n, collect);
-  };
-  const sqlAt = (callee: ts.Expression) => {
-    if (ts.isIdentifier(callee)) return helpers.get(callee.text);
-    const onDb = ts.isPropertyAccessExpression(callee) && /\bdb$/.test(callee.expression.getText(source));
-    return onDb && ['prepare', 'exec'].includes(callee.name.text) ? 0 : undefined;
-  };
-  const check = (n: ts.Node): void => {
-    const at = ts.isCallExpression(n) ? sqlAt(n.expression) : undefined;
-    const arg = at === undefined || !ts.isCallExpression(n) ? undefined : n.arguments[at];
-    if (arg && !writtenSql(arg) && !(ts.isIdentifier(arg) && written.has(arg.text)))
-      found.push({ sql: arg.getText(source), line: source.getLineAndCharacterOfPosition(arg.getStart(source)).line + 1 });
-    ts.forEachChild(n, check);
-  };
-  collect(source);
-  check(source);
-  return found;
-}
-const factsCache = new Map<string, Facts>();
-/**
- * 取一个文件里的 SQL 读写（text 不给就读文件并记住结果）。只看字符串，不看注释；不分大小写（update、Update、UPDATE 一样）。
- * `+` 拼接、模板字符串先合成一段，拼进来的变量部分记作 \u0001，所以
- * (x ? 'INSERT OR IGNORE' : 'INSERT') + ' INTO 表' 认得出写的是“表”，'UPDATE ' + quote(t) + ' SET' 认得出表名是拼出来的。
- * 表名带引号（"t"、`t`、[t]）也认。
- */
-function sqlFacts(f: string, text?: string): Facts {
-  const cached = text === undefined ? factsCache.get(f) : undefined;
-  if (cached) return cached;
-  const source = ts.createSourceFile(f, text ?? readFileSync(f, 'utf8'), ts.ScriptTarget.Latest, true, scriptKind(f));
-  const strings: { text: string; line: number; splices: string[] }[] = [];
-  const lineOf = (n: ts.Node) => source.getLineAndCharacterOfPosition(n.getStart(source)).line + 1;
-  const templateText = (n: ts.TemplateExpression) => n.head.text + n.templateSpans.map((s) => '\u0001' + s.literal.text).join('');
-  /** 拼进来的是什么：表达式开头的名字（snapshotLines('e.snapshot') 记 snapshotLines，this.t 记 this.t） */
-  const spliceName = (e: ts.Node) => /^[\w.$]+/.exec(e.getText(source))?.[0] ?? '?';
-  const chain = (n: ts.Expression, parts: string[], rest: ts.Node[]) => {
-    if (isPlus(n)) chain(n.left, parts, rest), chain(n.right, parts, rest);
-    else if (isConcat(n)) [n.expression.expression, ...n.arguments].forEach((a) => chain(a, parts, rest));
-    else if (ts.isParenthesizedExpression(n) && (isPlus(n.expression) || isConcat(n.expression))) chain(n.expression, parts, rest);
-    else if (ts.isStringLiteralLike(n)) parts.push(n.text);
-    else if (ts.isTemplateExpression(n)) parts.push(templateText(n)), n.templateSpans.forEach((s) => rest.push(s.expression));
-    else parts.push('\u0001'), rest.push(n);
-  };
-  const visit = (n: ts.Node): void => {
-    if (isPlus(n) || isConcat(n)) {
-      const parts: string[] = [], rest: ts.Node[] = [];
-      chain(n, parts, rest);
-      strings.push({ text: parts.join(''), line: lineOf(n), splices: rest.map(spliceName) });
-      return rest.forEach(visit);
-    }
-    if (ts.isStringLiteralLike(n)) strings.push({ text: n.text, line: lineOf(n), splices: [] });
-    else if (ts.isTemplateExpression(n))
-      strings.push({ text: templateText(n), line: lineOf(n), splices: n.templateSpans.map((s) => spliceName(s.expression)) });
-    ts.forEachChild(n, visit);
-  };
-  visit(source);
-  const name = '["`\\[]?([a-z_][a-z0-9_]*)';
-  // ON UPDATE CASCADE、DO UPDATE SET 这类不是写表
-  const notTable = new Set(['set', 'cascade', 'restrict', 'no']);
-  const facts: Facts = { writes: [], dynamicWrites: [], reads: [], dynamicReads: [], foreignSql: foreignSql(source), creates: [] };
-  for (const s of strings) {
-    for (const m of s.text.matchAll(new RegExp('\\b(?:into|update(?:\\s+or\\s+\\w+)?|delete\\s+from|drop\\s+(?:table|view)(?:\\s+if\\s+exists)?|alter\\s+table)\\s+' + name, 'gi')))
-      if (!notTable.has(m[1].toLowerCase())) facts.writes.push({ table: m[1].toLowerCase(), line: s.line });
-    if (/\b(?:into|update|delete\s+from|drop\s+table(?:\s+if\s+exists)?|alter\s+table)\s*["`[]?\u0001/i.test(s.text)) facts.dynamicWrites.push(s.line);
-    const read = sqlReads(s.text, s.splices);
-    for (const table of read.tables) facts.reads.push({ table, line: s.line });
-    for (const splice of read.dynamic) facts.dynamicReads.push({ splice, line: s.line });
-    for (const m of s.text.matchAll(new RegExp('\\bcreate\\s+(?:temp(?:orary)?\\s+)?(?:table|view)\\s+(?:if\\s+not\\s+exists\\s+)?' + name, 'gi')))
-      facts.creates.push(m[1].toLowerCase());
-  }
-  if (text === undefined) factsCache.set(f, facts);
-  return facts;
-}
-
 /** 财务文件的读：只许 fin_ 表和 business_audit；拼表名的读只许登记过的文件 */
 function financeReadViolations(f: string, facts: Facts) {
   const bad: string[] = [];
   for (const r of facts.reads) {
-    const owner = tableOwner(r.table);
+    const owner = ownerNow(r.table);
     if (owner && !financeReadable(r.table)) bad.push(f + ':' + r.line + '（财务）读 ' + r.table + '（' + owner + '）：财务的 SQL 只读 fin_ 表和 business_audit，业务数据在 server/flow/finance-facts/ 加只读函数、经 financeFacts 拿');
   }
   for (const d of facts.dynamicReads)
@@ -272,14 +92,14 @@ function sqlViolations(f: string, facts = sqlFacts(f)) {
       bad.push(f + ':' + line + '：只读目录里写了库。这里只给数据，要改数据调表主人模块的服务');
   if (!writeAny) for (const line of facts.dynamicWrites) bad.push(f + ':' + line + '：表名是拼出来的写入，看不出写的是谁的表。把表名写成字面量，或改调表主人模块的接口');
   for (const w of facts.writes) {
-    const owner = tableOwner(w.table);
-    if (!owner) bad.push(f + ':' + w.line + '：写了没登记的表 ' + w.table + '。在本文件的 tableOwnerList 登记它归哪个模块');
+    const owner = ownerNow(w.table);
+    if (!owner) bad.push(f + ':' + w.line + '：写了没登记的表 ' + w.table + '。在 tests/checks/module-map.ts 的 tableOwners 登记它归哪个模块');
     else if (owner !== mod.name && !writeAny) bad.push(f + ':' + w.line + '（' + mod.name + '）写 ' + w.table + '（' + owner + '）：表只由主人写，改调' + owner + '的接口去写');
   }
   if (f.startsWith(financeSqlPath)) bad.push(...financeReadViolations(f, facts));
   if (f.startsWith('server/core/schema/') || mod.allow.includes('*')) return bad;
   for (const r of facts.reads) {
-    const owner = tableOwner(r.table);
+    const owner = ownerNow(r.table);
     if (!owner || owner === mod.name || mod.allow.includes(owner)) continue;
     bad.push(f + ':' + r.line + '（' + mod.name + '）逆着读 ' + r.table + '（' + owner + '）：只顺着依赖读，改成由' + owner + '的接口给数据（调用方传进来、低层定义接口高层登记）');
   }
@@ -296,8 +116,9 @@ test('数据库表只由主人写，读只顺着代码依赖读，财务的 SQL 
 
 test('建的每张表都登记了主人，登记的每张表都还有人建（业务库和各配置库）', () => {
   const created = new Set(serverFiles.flatMap((f) => sqlFacts(f).creates));
-  assert.deepEqual([...created].filter((t) => !tableOwner(t)), [], '新表要登记属于哪个模块');
-  assert.deepEqual([...tableOwnerMap.keys()].filter((t) => !created.has(t)), [], '没人建的表要从登记里删掉');
+  assert.deepEqual([...created].filter((t) => !ownerNow(t)), [], '新表要登记属于哪个模块');
+  const listed = tableOwners.flatMap((o) => o.tables.split(' '));
+  assert.deepEqual(listed.filter((t) => !created.has(t)), [], '没人建的表要从 module-map.ts 的 tableOwners 删掉');
 });
 
 test('只许一个文件写的表：采购明细只由 operations/ledger/ledger.ts 写，单据只由 flow/documents/document-store.ts 写', () => {
@@ -391,6 +212,7 @@ test('回归：SQL 读写检查不分大小写，认得出带引号的表名、�
     "db.prepare('SELECT * FROM fin_events WHERE id IN (SELECT a FROM fin_vouchers v, stock_items s)')",
     'db.prepare(`SELECT id FROM ${table} WHERE id=?`)',
     "db.prepare('SELECT e.id FROM fin_events e, ' + other + ' o')",
+    "db.prepare('WITH customers AS (SELECT 1 AS id) SELECT id FROM customers; SELECT id FROM customers;')",
   ])
     assert.ok(sqlCheck('server/finance/sample.ts', s).some((x) => x.includes('（财务）读')), '财务里应拦住：' + s);
   for (const s of [
@@ -429,8 +251,8 @@ function assistantReadViolations(f: string, facts = sqlFacts(f)) {
   for (const s of facts.foreignSql)
     bad.push(f + ':' + s.line + '：交给读库函数的 SQL（' + s.sql + '）不是本文件写的，看不出读的是谁的表。助手的 SQL 写在本文件里且只读自己的表，业务数据调各模块的读函数');
   for (const r of facts.reads)
-    if (tableOwner(r.table) !== '助手' && !sqliteOwn(r.table) && !assistantReadExceptions.some((e) => e.table === r.table))
-      bad.push(f + ':' + r.line + '：助手直接读了 ' + r.table + '（' + (tableOwner(r.table) ?? '没登记') + '）。助手只读自己的表，业务数据调表主人模块的读函数或服务');
+    if (ownerNow(r.table) !== '助手' && !sqliteOwn(r.table) && !assistantReadExceptions.some((e) => e.table === r.table))
+      bad.push(f + ':' + r.line + '：助手直接读了 ' + r.table + '（' + (ownerNow(r.table) ?? '没登记') + '）。助手只读自己的表，业务数据调表主人模块的读函数或服务');
   return bad;
 }
 

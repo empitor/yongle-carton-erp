@@ -2,12 +2,12 @@
  * 测试也只走模块的入口：tests/ 下的文件引用登记了的模块，只许引它的 index.ts；
  * 只有测模块内部件（入口不导出的类、常量）的“本模块测试”登记进 moduleTests 并写明原因，才能直接引内部文件。
  * 这样模块内部怎么拆、怎么改名，只牵动它自己的测试；别的测试按入口测，换了实现也不用跟着改。
- * 认的引用：import、export ... from、import()、require（tests/checks/module-map.ts 的 refsOf）；字符串里写的路径不算。
+ * 认的引用：import、export ... from、import()、require（tests/checks/module-refs.ts 的 refsOf）；字符串里写的路径不算。
  */
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { files, isCode, refsOf } from './module-map.js';
+import { files, isCode, refsOf } from './module-refs.js';
 
 type ModuleTests = { module: string; dir: string; own: { file: string; why: string }[] };
 

@@ -1,9 +1,7 @@
-// 模块表和取引用的解析器：每个文件属于哪个模块、能用哪些模块，一个文件引用了哪些项目文件。
+// 模块表：每个文件属于哪个模块、能用哪些模块。取引用的解析器在 module-refs.ts。
 // docs/生成/模块表.md 由 npm run docs:gen 从这里生成（模块的 what、layerNote 和 moduleChecks 是写给它的说明），改了这里重新生成。
 // 守规则的检查和各拦什么登记在下面的 moduleChecks。
-import { readdirSync, readFileSync, existsSync } from 'node:fs';
-import { posix } from 'node:path';
-import ts from 'typescript';
+// 后半部分是模块修复的终态（模块、表的主人、地址前缀的主人），和现状并存。
 
 /** 模块里的一层：paths 写法和模块的一样（目录带末尾斜杠，单个文件写全名） */
 export type Layer = { name: string; paths: string[] };
@@ -174,32 +172,20 @@ export const modules: ModuleRule[] = [
 /** 守模块规则的检查和各拦什么（写进生成的模块表）；tests/checks/ 下 module- 开头的检查都要登记在这里 */
 export const moduleChecks: { file: string; blocks: string }[] = [
   { file: 'tests/checks/module-boundaries.test.ts', blocks: '只往下用、只走 `index.ts`、没有循环、模块内的层' },
-  { file: 'tests/checks/module-api-owners.test.ts', blocks: '前端只请求能用的模块的地址；地址前缀归属 `apiOwners`' },
-  { file: 'tests/checks/module-table-owners.test.ts', blocks: '表只由主人写，表的主人 `tableOwnerList`' },
+  { file: 'tests/checks/module-api-owners.test.ts', blocks: '前端只请求能用的模块的地址；地址前缀归属 `apiOwners`（取现在的主人）' },
+  { file: 'tests/checks/module-table-owners.test.ts', blocks: '表只由主人写，表的主人 `tableOwners`、`tablePrefixOwners`（取现在的主人）' },
   { file: 'tests/checks/css-modules.test.ts', blocks: '样式只用本模块和能用的模块的类名、本层和下层的' },
   { file: 'tests/checks/module-narrow-refs.test.ts', blocks: '财务经 `financeFacts` 读业务；订单服务调用 `updateProduct`，同一保存点同步成品库存' },
   { file: 'tests/checks/module-test-entries.test.ts', blocks: '测试只经入口引模块' },
   { file: 'tests/checks/module-names.test.ts', blocks: '登记用的模块名和模块表一致' },
+  { file: 'tests/checks/module-final-map.test.ts', blocks: '终态登记自己对得上：只往下用、没有循环、每张表和每个地址前缀一个主人、每个文件都落进终态的模块' },
+  { file: 'tests/checks/module-own-tables.test.ts', blocks: '按终态：SQL 只碰自己模块的表，往下读也不行（基线只许变小）' },
+  { file: 'tests/checks/module-core-clean.test.ts', blocks: '按终态：基础和共用-基础里没有别的模块的表名和业务结构（基线只许变小）' },
+  { file: 'tests/checks/module-own-apis.test.ts', blocks: '按终态：页面只请求自己模块的地址（基线只许变小）' },
+  { file: 'tests/checks/module-exports.test.ts', blocks: '出口表：每个模块对外导出哪些名字、各被谁用，生成 `docs/生成/出口表.md`；没人用的报错、出口个数只许变小（基线）' },
+  { file: 'tests/checks/module-baseline.test.ts', blocks: '基线工具自己：新出现的、修好没改小的都报，更新只改小，已有的基线缺了不重建' },
 ];
 
-/** 目录下的全部文件（跳过 node_modules），路径用正斜杠、从项目根目录写起 */
-export const files = (dir: string): string[] =>
-  existsSync(dir)
-    ? readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-        e.isDirectory() ? (e.name === 'node_modules' ? [] : files(dir + '/' + e.name)) : [dir + '/' + e.name],
-      )
-    : [];
-/** 源码：TypeScript 和 JavaScript 都算（server/import/parse-worker.mjs 这类 .mjs 也是模块代码），类型声明不算 */
-export const isCode = (f: string) => /\.(ts|tsx|mts|cts|js|mjs|cjs|jsx)$/.test(f) && !/\.d\.[cm]?ts$/.test(f);
-/** 模块代码：server、shared、src 下的全部源码 */
-export const all = ['server', 'shared', 'src'].flatMap(files).filter(isCode);
-/** 工具：scripts/ 下的脚本和根目录的配置文件，不属于模块，但引用模块时也查 */
-export const tools = [...files('scripts'), ...readdirSync('.').filter((f) => /\.config\.[cm]?[jt]s$/.test(f))].filter(isCode);
-/** 能被引用到的项目文件（含样式、数据等非代码文件），解析引用时用 */
-const projectFiles = new Set([
-  ...['server', 'shared', 'src', 'scripts', 'tests'].flatMap(files),
-  ...readdirSync('.', { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name),
-]);
 /** 模块表、层表里的一项路径管不管这个文件：目录按前缀，单个文件要全名相同 */
 export const covers = (p: string, f: string) => (p.endsWith('/') ? f.startsWith(p) : f === p);
 /** 文件按最长前缀落到的那一项：模块和它登记的路径；不在任何模块的路径下（tests、根目录的配置）是 undefined */
@@ -227,7 +213,6 @@ export const ownerModule = (f: string): Rule => {
   if (!m) throw new Error(f + ' 没有登记进 tests/checks/module-map.ts 的模块表');
   return m;
 };
-export const inModules = (f: string) => /^(server|shared|src)\//.test(f);
 /**
  * pages.ts 之外另立的按需加载入口：别的模块只用页面里的一小段、不该连带下载整套页面时才登记，写明理由。
  * 和 pages.ts 一样只许 import()、只列自己模块的东西。
@@ -245,223 +230,225 @@ export const lazyEntries: { file: string; why: string }[] = [
 export const isLazyEntry = (t: string) => /^src\/[a-z]+\/pages\.ts$/.test(t) || lazyEntries.some((e) => e.file === t);
 /** 模块的对外接口文件：index.ts，按需加载的入口 */
 export const isEntry = (t: string) => /^(server|shared|src)\/[a-z]+\/(index|pages)\.ts$/.test(t) || isLazyEntry(t);
-/** 引用写法里 ? 和后面的部分（Vite 的 ?no-inline、?url 这类）不是文件名，解析时去掉；引用里照原样记 */
-const withoutQuery = (spec: string) => spec.replace(/\?.*$/, '');
-/** 相对路径 → 项目里的文件（.js 写法对应 .ts 源文件，目录对应 index.ts）；找不到返回 null */
-export const resolve = (from: string, spec: string) => {
-  const raw = posix.normalize(posix.join(posix.dirname(from), withoutQuery(spec))).replace(/\/$/, '');
-  const stem = raw.replace(/\.(js|mjs|cjs|jsx)$/, '');
-  return (
-    [raw, stem + '.ts', stem + '.tsx', stem + '.mts', stem + '.cts', raw + '.ts', raw + '.tsx', raw + '/index.ts', raw + '/index.tsx'].find((c) =>
-      projectFiles.has(c),
-    ) ?? null
-  );
-};
-export const scriptKind = (f: string) =>
-  f.endsWith('.tsx') ? ts.ScriptKind.TSX : /\.(js|mjs|cjs|jsx)$/.test(f) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
 
+// ---------- 终态：模块修复（docs/计划/模块修复.md）要改成的样子 ----------
+// 和上面的现状并存：现有检查按现状查（表和地址的主人取 now ?? owner），按终态查的检查取 owner；
+// module-final-map.test.ts 查这里自己对得上。
+
+/** 终态的一个模块，按从下往上排；tableNote、pages、change 写进生成的模块表 */
+export type FinalModule = {
+  name: string;
+  layer: number;
+  /** 直接用的模块，不写基础（每个模块都用基础）；装配写 ['*'] */
+  uses: string[];
+  tableNote: string;
+  pages: string;
+  change: string;
+  /** 现在的哪些目录、文件归它（写法同 modules，最长前缀；还没搬的目录先登记给终态的主人） */
+  paths: string[];
+};
+// src 里几个混着几家页面的目录：整目录先给一家，看名字和内容只属于另一家的文件逐个登记给那一家；
+// 同时做着几家事的留在目录的主人下，用“混放，第 8 批拆”的注释点名。
+/** 同一个目录下的几个文件 */
+const inDir = (dir: string, names: string) => names.split(' ').map((n) => dir + n);
+const businessThree = ['客户产品订单', '采购库存', '单据流转'];
+
+export const finalModules: FinalModule[] = [
+  { name: '基础', layer: 0, uses: [], tableNote: '审计、取号、归档标记、升级记录、防重复提交、出错记录',
+    pages: '公共件（按钮、表格、请求、插槽、事件）；`/diagnostics`',
+    change: '业务名词搬走；地址叫法、取号用的表改由模块登记；前端-基础并进来',
+    paths: ['server/core/', 'shared/core/', 'src/ui/'] },
+  { name: '账号', layer: 1, uses: [], tableNote: '账号、会话、登录记录、申请',
+    pages: '账号管理；`/auth`', change: '账号管理页从前端-管理搬回',
+    paths: ['server/accounts/', ...inDir('src/admin/', 'AccountDetail.tsx AccountDialogs.tsx AccountManagement.tsx'),
+      ...inDir('src/admin/', 'AccountTables.tsx account-api.ts account-confirms.ts useAccounts.ts accounts.css')] },
+  { name: 'AI接入', layer: 1, uses: [], tableNote: 'AI 设置、提示词',
+    pages: '模型和提示词设置；`/ai/settings`、`/ai/prompt-modules`',
+    change: '设置页搬回；提示词清单改由使用方登记',
+    paths: ['server/ai/', 'shared/ai/',
+      ...inDir('src/admin/', 'AiKeyParts.tsx AiSettingsPage.tsx AiSettingsSections.tsx PromptEditor.tsx'),
+      ...inDir('src/admin/', 'PromptSettingsPage.tsx ai-settings-words.ts ai-settings.css prompts.css'),
+      ...inDir('src/admin/', 'useAiSettings.ts usePromptPresets.ts settings-api.ts')] },
+  { name: '系统资料', layer: 1, uses: [], tableNote: '无', pages: '使用说明；`/guide`', change: '不变',
+    paths: ['server/system/', 'shared/system/', 'src/system/'] },
+  { name: '收件箱', layer: 1, uses: [], tableNote: '收件箱消息、文件、机器人设置',
+    pages: '收件箱页、消息接入设置；`/inbox`', change: '新：从识别导入拆出',
+    paths: ['server/inbox/', ...inDir('shared/import/', 'inbox.ts inbox-api.ts'),
+      ...inDir('src/import/', 'InboxDetail.tsx InboxFilters.tsx InboxOrderDialog.tsx InboxPage.tsx'),
+      ...inDir('src/import/', 'InboxPasteDialog.tsx InboxRowActions.tsx InboxTable.tsx inbox-api.ts'),
+      ...inDir('src/import/', 'inbox.css useInboxList.ts'),
+      ...inDir('src/admin/', 'BotCard.tsx ChannelSettings.tsx channels.css')] },
+  { name: '删除归档', layer: 1, uses: [], tableNote: '无（用基础的归档标记）',
+    pages: '归档页、各处删除窗；`/deletions`、`/<档案>/batch`',
+    change: '变通用引擎：能不能删、能不能归档、删完重算由表的主人登记',
+    paths: ['server/lifecycle/', 'shared/business/lifecycle/', 'src/records/TrashPage.tsx',
+      ...inDir('src/recordkit/', 'DatabaseDeleteDialog.tsx DeletionImpact.tsx deletion-impact.ts deletion-retry.ts'),
+      'src/recordkit/lifecycle.ts'] },
+  { name: '客户产品订单', layer: 2, uses: ['删除归档'], tableNote: '客户、厂区、产品、订单、订单明细、唛头',
+    pages: '订单、客户、产品页，唛头；`/customers`、`/products`、`/orders`、`/marks`',
+    change: '订单服务并进来，保存入口只剩一个；结构从共用-基础搬回',
+    // shared/business/index.ts 是共用-业务的入口，第 9 批拆掉，先挂在最下面的业务模块
+    // 混放，第 8 批拆：src/editors/editor-api.ts；src/recordkit/ 的 catalog-api.ts、useCatalog.ts、record-api.ts、
+    // record-meta.ts、launch.ts、kit.css、sales.css、index.ts
+    paths: ['server/sales/', 'server/orders/', 'shared/business/sales/', 'shared/business/orders/',
+      'shared/business/index.ts', 'src/editors/', 'src/marks/', 'src/recordkit/',
+      ...inDir('src/records/', 'Chain.tsx OrderDetail.tsx PartyProductDetails.tsx RelatedOrderList.tsx'),
+      ...inDir('src/records/', 'KindRecords.tsx RecordEditors.tsx RecordsToolbar.tsx'),
+      ...inDir('src/records/', 'useRecordLists.ts useListFilters.ts')] },
+  { name: '采购库存', layer: 2, uses: ['客户产品订单', '删除归档'],
+    tableNote: '供应商、采购单、采购明细、库存品、流水、订货单',
+    pages: '采购单、供应商页，仓储页的库存；`/suppliers`、`/purchases`、`/warehouse`、`/order-batches`',
+    change: '地址、完整视图、保存入口从单据流转搬回',
+    // 混放，第 8 批拆：src/warehouse/ 的 warehouse.css、warehouse-2.css
+    paths: ['server/operations/', 'server/flow/stock/', 'server/flow/stock-router.ts', 'shared/business/operations/',
+      ...inDir('shared/business/flow/', 'stock-flow-api.ts stock-flow-views.ts'), 'src/operations/', 'src/warehouse/',
+      'src/editors/SupplierEditor.tsx', 'src/recordkit/stock-lookup.ts',
+      ...inDir('src/records/', 'PurchasesPage.tsx purchase-page-data.ts PurchaseDetails.tsx PurchasingDetails.tsx'),
+      ...inDir('src/records/', 'SuppliersPage.tsx StockPage.tsx MovementsPage.tsx OperationsSummary.tsx'),
+      ...inDir('src/records/', 'RecordPageBody.tsx page-state.tsx useRecordPage.ts useOperationsEditor.tsx')] },
+  { name: '单据流转', layer: 2, uses: ['客户产品订单', '采购库存', '删除归档'], tableNote: '单据、单据关联、原件、采购退货',
+    pages: '生产管理，仓储页的到货和送货；`/flow`', change: '只管单据',
+    paths: ['server/flow/', 'shared/business/flow/', 'src/flow/', 'src/recordkit/quantity.ts',
+      ...inDir('src/warehouse/', 'DeliveryPlanDialog.tsx DeliveryPlanGroup.tsx DeliveryPlanNotes.tsx delivery-plan.ts'),
+      ...inDir('src/warehouse/', 'ReadyToShip.tsx BatchReceiveDialog.tsx PendingBatches.tsx WarehouseHeading.tsx'),
+      ...inDir('src/warehouse/', 'WarehouseRecords.tsx WarehouseTable.tsx warehouse-list.ts'),
+      ...inDir('src/warehouse/', 'useWarehouseData.ts useWarehouseList.ts useWarehouseView.ts')] },
+  { name: '识别导入', layer: 3, uses: ['AI接入', '收件箱', '客户产品订单', '单据流转'],
+    tableNote: '识别工作区、导入记录、识别失败记录',
+    pages: 'AI 导入页、到货页的识别；`/ai/imports`、`/flow/sources`', change: '正式导入走客户产品订单的保存入口',
+    paths: ['server/import/', 'shared/import/', 'src/import/'] },
+  { name: '业务总览', layer: 3, uses: businessThree, tableNote: '无',
+    pages: '今日页、关联记录、修改历史；`/business`、`/dashboard`', change: '名称、计数问主人，不直接查表',
+    // 混放，第 8 批拆（都在 src/records/）：BulkActions.tsx、BusinessRecords.tsx、OperationsPage.tsx、RecordPages.tsx、
+    // RecordPanel.tsx、RecordSelectionBar.tsx、RecordTable.tsx、SortHead.tsx、list-api.ts、order-production.ts、
+    // order-step.ts、record-action-lists.ts、record-columns.tsx、record-dialogs.tsx、record-filters.ts、record-rows.ts、
+    // useRecordActions.tsx、useRecordSelection.ts、records.css、records-2.css、index.ts、pages.ts
+    paths: ['server/overview/', 'shared/business/overview/', 'src/records/', 'src/recordkit/RecordContext.tsx'] },
+  { name: '单据导出', layer: 3, uses: businessThree, tableNote: '导出记录、模板设置',
+    pages: '导出窗、模板设置；`/documents`', change: '两处重复合掉',
+    paths: ['server/documents/', 'shared/documents/', 'src/documents/'] },
+  { name: '财务取数', layer: 3, uses: businessThree, tableNote: '无', pages: '无，只给财务',
+    change: '新：从单据流转搬出，把业务的状态、编码翻成财务叫法',
+    paths: ['server/flow/finance-facts/'] },
+  { name: '财务', layer: 4, uses: ['财务取数'], tableNote: '`fin_` 开头的表',
+    pages: '财务各页；`/finance`', change: '只认财务取数一个门',
+    paths: ['server/finance/', 'shared/finance/', 'src/finance/'] },
+  { name: '数据管理', layer: 4, uses: [...businessThree, '业务总览', '识别导入', '删除归档'], tableNote: '无',
+    pages: '数据管理、初始化；`/management`', change: '基本不变',
+    paths: ['server/admin/', 'shared/admin/', 'src/admin/',
+      'server/overview/module-records.ts', 'shared/business/overview/data-management-templates.ts'] },
+  { name: '助手', layer: 5, uses: [...businessThree, '财务', '单据导出', '识别导入', '数据管理', '系统资料', 'AI接入'],
+    tableNote: '助手会话、记忆、工具设置', pages: '助手面板；`/assistant`', change: '基本不变',
+    paths: ['server/assistant/', 'shared/assistant/', 'src/assistant/'] },
+  { name: '装配', layer: 6, uses: ['*'], tableNote: '无', pages: '导航、登录页、设置总页、插槽装配；`/health`',
+    change: '前端-装配并进来', paths: ['server/', 'src/', 'src/mobile/'] },
+];
+
+/** 主人：owner 是终态的；now 是现在的主人，和终态不同才写（按现状查的检查取 now ?? owner） */
+type Owned = { owner: string; now?: string; note?: string };
+const ownerAt = (o: Owned, when: 'final' | 'now') => (when === 'now' ? (o.now ?? o.owner) : o.owner);
+
+/** 表的主人（tables 空格分开）；整个前缀归一家的写在 tablePrefixOwners */
+export const tableOwners: (Owned & { tables: string })[] = [
+  { owner: '基础', tables: 'business_audit schema_migrations operation_requests number_sequences' },
+  { owner: '基础', tables: 'record_lifecycle permanent_record_deletions' },
+  // 出错记录库（单独的 logs/problems.sqlite，server/core/diagnostics/problem-log.ts）
+  { owner: '基础', tables: 'recent_problems' },
+  { owner: '账号', tables: 'users auth_events auth_sessions account_requests' },
+  { owner: '采购库存', tables: 'suppliers purchases purchase_lines stock_items stock_movements' },
+  { owner: '采购库存', tables: 'stock_movement_revisions order_batches order_batch_purchases' },
+  // flow_ 开头的都归单据流转
+  { owner: '单据流转', tables: 'purchase_returns' },
+  { owner: '客户产品订单', tables: 'customers customer_sites products orders order_lines product_marks mark_files' },
+  { owner: '识别导入', tables: 'import_executions workspaces recognition_failures' },
+  { owner: '收件箱', now: '识别导入', tables: 'inbox_files inbox_items bots' },
+  // 导出记录（文件内容和交付状态）、单据模板设置；订货批次的 export_id 指向导出记录，采购库存只存编号不读这张表
+  { owner: '单据导出', tables: 'document_exports document_template_settings' },
+  { owner: 'AI接入', tables: 'prompt_settings ai_settings' },
+  // assistant_ 开头的都归助手
+  { owner: '助手', tables: 'tool_settings tool_settings_revision' },
+];
+export const tablePrefixOwners: (Owned & { prefix: string })[] = [
+  { prefix: 'fin_', owner: '财务' }, { prefix: 'flow_', owner: '单据流转' },
+  { prefix: 'assistant_', owner: '助手' },
+];
+
+/** 后端地址前缀的主人（最具体的前缀算数，见 apiOwner） */
+export const apiOwners: (Owned & { prefix: string })[] = [
+  { prefix: '/auth', owner: '账号' },
+  // 页面报错上报进出错记录库（server/core/diagnostics/page-problems.ts）
+  { prefix: '/diagnostics', owner: '基础' },
+  // 使用手册（server/system/user-manual.ts），“使用说明”页读
+  { prefix: '/guide', owner: '系统资料' },
+  { prefix: '/business', owner: '业务总览' }, { prefix: '/dashboard', owner: '业务总览' },
+  { prefix: '/customers', owner: '客户产品订单', now: '订单服务' },
+  { prefix: '/products', owner: '客户产品订单', now: '订单服务' },
+  { prefix: '/orders', owner: '客户产品订单', now: '订单服务' },
+  // 产品详情里的唛头由客户产品订单挂路由。
+  { prefix: '/marks', owner: '客户产品订单' }, { prefix: '/products/:id/marks', owner: '客户产品订单' },
+  { prefix: '/suppliers', owner: '采购库存' },
+  // 采购单、库存品和流水、订货单（含登记到货）回答带单据的内容，现在在单据流转（server/flow/stock-router.ts）
+  { prefix: '/purchases', owner: '采购库存', now: '单据流转' },
+  { prefix: '/warehouse', owner: '采购库存', now: '单据流转' },
+  { prefix: '/order-batches', owner: '采购库存', now: '单据流转' },
+  { prefix: '/flow', owner: '单据流转' },
+  // 删除（server/lifecycle/deletion-router.ts）和六类档案的批量归档、恢复（server/lifecycle/lifecycle-router.ts）在删除归档
+  { prefix: '/deletions', owner: '删除归档' },
+  { prefix: '/customers/batch', owner: '删除归档' }, { prefix: '/products/batch', owner: '删除归档' },
+  { prefix: '/orders/batch', owner: '删除归档' }, { prefix: '/suppliers/batch', owner: '删除归档' },
+  { prefix: '/purchases/batch', owner: '删除归档' }, { prefix: '/stock_items/batch', owner: '删除归档' },
+  // 送货单原件的上传、列表、读识别结果、AI 识别在识别导入；看原件文件在单据流转（原件表归单据流转）
+  { prefix: '/flow/sources', owner: '识别导入' },
+  { prefix: '/flow/sources/:id/file', owner: '单据流转', note: '终态图没写，待用户定' },
+  { prefix: '/documents', owner: '单据导出' }, { prefix: '/finance', owner: '财务' },
+  { prefix: '/ai/imports', owner: '识别导入' },
+  { prefix: '/inbox', owner: '收件箱', now: '识别导入' },
+  { prefix: '/ai/settings', owner: 'AI接入' }, { prefix: '/ai/prompt-modules', owner: 'AI接入' },
+  { prefix: '/management', owner: '数据管理' },
+  // 健康检查（server/app.ts 内联，启动脚本和 shared/core/account-scope.ts 用）；前端模块都不该请求它
+  { prefix: '/health', owner: '装配' },
+  { prefix: '/assistant', owner: '助手' },
+];
+
+/** 装配的这两项只管根目录的文件（现状同样，module-boundaries.test.ts 查）；src/mobile/ 单独登记着 */
+const rootOnly = ['server/', 'src/'];
 /**
- * 一处引用。how：
- * - import：import、export ... from、import('x').类型（静态）
- * - import()、require：加载目标是能算出来的字符串（字面量、模板、拼接、同文件的 const）
- * - url：new URL('相对路径', import.meta.url) 指向代码文件（比如起 worker）
- * - path：脚本里写的项目路径 'server/xxx.ts'（起子进程、拼路径）
- * target：解析到的项目文件；null 是相对路径找不到文件。unresolved：加载目标算不出来，记下原文。
- * names：import { a, b } 引进来的名字、export { a, b } from 转出去的名字（都按对方导出的名字），import('x').A 的 A。
+ * 文件按最长前缀落到的终态模块；server/、src/ 下没登记的子目录是 undefined，不会悄悄变成装配。
+ * list 只有回归样例会换。
  */
-export type Ref = {
-  spec: string;
-  target: string | null;
-  how: 'import' | 'import()' | 'require' | 'url' | 'path';
-  typeOnly: boolean;
-  line: number;
-  unresolved?: string;
-  names?: string[];
+export const finalModuleOf = (f: string, list = finalModules): FinalModule | undefined =>
+  list
+    .flatMap((m) => m.paths.map((p) => ({ m, p })))
+    .filter(({ p }) => covers(p, f) && (!rootOnly.includes(p) || f.split('/').length === 2))
+    .sort((a, b) => b.p.length - a.p.length)[0]?.m;
+/** 表的主人；没登记是 undefined */
+export const tableOwner = (t: string, when: 'final' | 'now'): string | undefined => {
+  // SQLite 自己的自增计数表：只有升级执行器（server/core/schema/upgrade.ts）在重建表以后把计数补回去，业务代码只读
+  if (t === 'sqlite_sequence') return '基础';
+  const found =
+    tableOwners.find((o) => o.tables.split(' ').includes(t)) ?? tablePrefixOwners.find((o) => t.startsWith(o.prefix));
+  return found && ownerAt(found, when);
 };
-const parsed = new Map<string, Ref[]>();
-
+type ApiOwners = typeof apiOwners;
+/** 现状的比法：前缀逐字比，取最长的。现状检查照它判；换成按段比会让原来拦住的地址放行 */
+const literalMatch = (path: string, owners: ApiOwners) =>
+  owners
+    .filter(({ prefix: p }) => path === p || path.startsWith(p + '/') || path.startsWith(p + '?'))
+    .sort((a, b) => b.prefix.length - a.prefix.length)[0];
 /**
- * 同一文件里只声明过一次、也没有同名参数或解构变量遮住的 const（算加载目标时可以代进去），
- * 和 createRequire 造出来的 require（换了名字也认）
+ * 终态的比法：按地址段比，前缀里 :参数 的段配任何一段（字面编号、:id 都算），其余逐字相同；
+ * 配上几个取最具体的：段数多的，一样多时逐字相同的段多的。
  */
-function declarations(source: ts.SourceFile) {
-  const consts = new Map<string, ts.Expression | null>();
-  const requireNames = new Set(['require']);
-  const collect = (n: ts.Node) => {
-    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name)) {
-      const init = n.initializer;
-      const isConst = !!(ts.getCombinedNodeFlags(n) & ts.NodeFlags.Const);
-      consts.set(n.name.text, consts.has(n.name.text) || !isConst || !init ? null : init);
-      if (init && ts.isCallExpression(init) && ts.isIdentifier(init.expression) && init.expression.text === 'createRequire')
-        requireNames.add(n.name.text);
-    } else if ((ts.isParameter(n) || ts.isBindingElement(n)) && ts.isIdentifier(n.name)) consts.set(n.name.text, null);
-    ts.forEachChild(n, collect);
-  };
-  collect(source);
-  return { consts, requireNames };
-}
-
-/** 算加载目标的字符串：字面量、模板、拼接、同文件的 const；算不出来是 null */
-const evaluator = (consts: Map<string, ts.Expression | null>) => {
-  const evaluate = (n: ts.Expression, depth = 0): string | null => {
-    if (depth > 8) return null;
-    if (ts.isStringLiteralLike(n)) return n.text;
-    if (ts.isParenthesizedExpression(n) || ts.isAsExpression(n)) return evaluate(n.expression, depth + 1);
-    if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-      const a = evaluate(n.left, depth + 1);
-      const b = a === null ? null : evaluate(n.right, depth + 1);
-      return a === null || b === null ? null : a + b;
-    }
-    if (ts.isTemplateExpression(n)) {
-      let s = n.head.text;
-      for (const span of n.templateSpans) {
-        const v = evaluate(span.expression, depth + 1);
-        if (v === null) return null;
-        s += v + span.literal.text;
-      }
-      return s;
-    }
-    if (ts.isIdentifier(n)) {
-      const init = consts.get(n.text);
-      return init ? evaluate(init, depth + 1) : null;
-    }
-    return null;
-  };
-  return evaluate;
+const segmentMatch = (path: string, owners: ApiOwners) => {
+  const got = path.split('?')[0].split('/');
+  const literals = (want: string[]) => want.filter((s) => !s.startsWith(':')).length;
+  return owners
+    .map((o) => ({ o, want: o.prefix.split('/') }))
+    .filter(({ want }) => want.every((s, i) => got[i] === s || (s.startsWith(':') && !!got[i])))
+    .sort((a, b) => b.want.length - a.want.length || literals(b.want) - literals(a.want))[0]?.o;
 };
-
-const isImportMetaUrl = (n: ts.Node | undefined) =>
-  !!n && ts.isPropertyAccessExpression(n) && ts.isMetaProperty(n.expression) && n.name.text === 'url';
-
-/** 记一处引用要的东西；fromRoot：spec 是从项目根目录写的路径 */
-type Found = { spec: string; how: Ref['how']; typeOnly: boolean; at: ts.Node; fromRoot?: boolean; names?: string[] };
-/** 一个文件的取引用过程：记引用、记算不出来的加载目标、算字符串 */
-type Collector = {
-  source: ts.SourceFile;
-  requireNames: Set<string>;
-  evaluate: (n: ts.Expression) => string | null;
-  add: (found: Found) => void;
-  unresolved: (how: Ref['how'], at: ts.Node, expr: ts.Node) => void;
+/** 请求地址的主人；没登记是 undefined。now、final 比法不同，见上面两个函数；owners 只有回归样例会换 */
+export const apiOwner = (path: string, when: 'final' | 'now', owners = apiOwners): string | undefined => {
+  const found = (when === 'now' ? literalMatch : segmentMatch)(path, owners);
+  return found && ownerAt(found, when);
 };
-
-function collector(f: string, source: ts.SourceFile, out: Ref[]): Collector {
-  const { consts, requireNames } = declarations(source);
-  const lineOf = (at: ts.Node) => source.getLineAndCharacterOfPosition(at.getStart(source)).line + 1;
-  return {
-    source,
-    requireNames,
-    evaluate: evaluator(consts),
-    add: ({ spec, how, typeOnly, at, fromRoot = false, names }) =>
-      void out.push({
-        spec,
-        target: fromRoot ? (projectFiles.has(spec) ? spec : null) : resolve(f, spec),
-        how,
-        typeOnly,
-        line: lineOf(at),
-        ...(names ? { names } : {}),
-      }),
-    unresolved: (how, at, expr) =>
-      void out.push({ spec: '', target: null, how, typeOnly: false, line: lineOf(at), unresolved: expr.getText(source) }),
-  };
-}
-
-/** import 语句：只引类型（import type，或者引的名字全是 type）算类型引用；记下引进来的名字 */
-function importRef(n: ts.ImportDeclaration, spec: string, c: Collector) {
-  const clause = n.importClause;
-  const named = clause?.namedBindings && ts.isNamedImports(clause.namedBindings) ? clause.namedBindings.elements : null;
-  const typeOnly =
-    !!clause &&
-    (clause.phaseModifier === ts.SyntaxKind.TypeKeyword || (!clause.name && !!named && named.length > 0 && named.every((e) => e.isTypeOnly)));
-  const names = named?.map((e) => (e.propertyName || e.name).text);
-  if (spec.startsWith('.')) c.add({ spec, how: 'import', typeOnly, at: n, names });
-}
-/** import、export ... from、import('x').类型：静态引用；认出来返回 true */
-function staticRef(n: ts.Node, c: Collector) {
-  if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier)) {
-    importRef(n, n.moduleSpecifier.text, c);
-    return true;
-  }
-  if (ts.isExportDeclaration(n) && n.moduleSpecifier && ts.isStringLiteral(n.moduleSpecifier)) {
-    // export { a, b as c } from：记下按对方导出的名字（a、b）；export * 不记
-    const clause = n.exportClause;
-    const names = clause && ts.isNamedExports(clause) ? clause.elements.map((e) => (e.propertyName || e.name).text) : undefined;
-    if (n.moduleSpecifier.text.startsWith('.')) c.add({ spec: n.moduleSpecifier.text, how: 'import', typeOnly: n.isTypeOnly, at: n, names });
-    return true;
-  }
-  if (ts.isImportTypeNode(n) && ts.isLiteralTypeNode(n.argument) && ts.isStringLiteral(n.argument.literal)) {
-    const names = n.qualifier ? [n.qualifier.getText(c.source).split('.')[0]] : undefined;
-    if (n.argument.literal.text.startsWith('.')) c.add({ spec: n.argument.literal.text, how: 'import', typeOnly: true, at: n, names });
-    return true;
-  }
-  return false;
-}
-
-/** 加载目标：相对路径算项目文件；包名、node: 内置是外部依赖，不管；绝对路径、file: 地址看不出是项目里的哪个文件，算看不出来 */
-function load(c: Collector, how: Ref['how'], at: ts.Node, arg: ts.Expression | undefined) {
-  if (!arg) return;
-  const spec = c.evaluate(arg);
-  if (spec === null || /^(\/|file:|[a-zA-Z]:[\\/])/.test(spec)) c.unresolved(how, at, arg);
-  else if (spec.startsWith('.')) c.add({ spec, how, typeOnly: false, at });
-}
-const isRequireCall = (n: ts.CallExpression, requireNames: Set<string>) =>
-  (ts.isIdentifier(n.expression) && requireNames.has(n.expression.text)) ||
-  (ts.isPropertyAccessExpression(n.expression) &&
-    ts.isIdentifier(n.expression.expression) &&
-    requireNames.has(n.expression.expression.text) &&
-    n.expression.name.text === 'resolve');
-
-/** import()、require、new URL(…, import.meta.url)：运行时加载；认出来返回 true */
-function dynamicRef(n: ts.Node, c: Collector) {
-  if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword) {
-    load(c, 'import()', n, n.arguments[0]);
-    return true;
-  }
-  if (ts.isCallExpression(n) && isRequireCall(n, c.requireNames)) {
-    load(c, 'require', n, n.arguments[0]);
-    return true;
-  }
-  const target = ts.isNewExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'URL' ? n.arguments : undefined;
-  if (!target || !isImportMetaUrl(target[1])) return false;
-  // 文件地址：指向代码文件的算引用（比如起 worker），指向目录、模型、数据等资源的不算
-  const spec = c.evaluate(target[0]);
-  if (spec === null) c.unresolved('url', n, target[0]);
-  else if (isCode(withoutQuery(spec))) c.add({ spec, how: 'url', typeOnly: false, at: n });
-  return true;
-}
-
-/** 脚本里按项目路径写的文件（起子进程、拼路径），从项目根目录算 */
-function projectPathRef(n: ts.Node, c: Collector) {
-  if (!ts.isStringLiteralLike(n) || !/^(server|shared|src)\/[\w./-]+\.(ts|tsx|mts|cts|js|mjs|cjs|jsx)$/.test(n.text)) return;
-  const parent = n.parent;
-  const isSpecifier = (ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent)) && parent.moduleSpecifier === n;
-  if (!isSpecifier) c.add({ spec: n.text, how: 'path', typeOnly: false, at: n, fromRoot: true });
-}
-
-/** 入口文件 export { a, b as c } from './x' 转出去的名字 → 来源文件（c 对应 x）；别的模块经入口引的名字按来源文件算层 */
-export function exportSources(entry: string, text?: string): Map<string, string> {
-  const source = ts.createSourceFile(entry, text ?? readFileSync(entry, 'utf8'), ts.ScriptTarget.Latest, true, scriptKind(entry));
-  const out = new Map<string, string>();
-  for (const n of source.statements) {
-    if (!ts.isExportDeclaration(n) || !n.moduleSpecifier || !ts.isStringLiteral(n.moduleSpecifier)) continue;
-    const target = resolve(entry, n.moduleSpecifier.text);
-    if (target && n.exportClause && ts.isNamedExports(n.exportClause))
-      for (const e of n.exportClause.elements) out.set(e.name.text, target);
-  }
-  return out;
-}
-
-/** 用 TypeScript 自己的解析器取一个文件的全部引用（text 不给就读文件并记住结果；回归测试直接喂样例） */
-export function refsOf(f: string, text?: string): Ref[] {
-  const cached = text === undefined ? parsed.get(f) : undefined;
-  if (cached) return cached;
-  const source = ts.createSourceFile(f, text ?? readFileSync(f, 'utf8'), ts.ScriptTarget.Latest, true, scriptKind(f));
-  const out: Ref[] = [];
-  const c = collector(f, source, out);
-  const visit = (n: ts.Node) => {
-    if (!staticRef(n, c) && !dynamicRef(n, c)) projectPathRef(n, c);
-    ts.forEachChild(n, visit);
-  };
-  visit(source);
-  if (text === undefined) parsed.set(f, out);
-  return out;
-}

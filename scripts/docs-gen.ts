@@ -19,7 +19,7 @@ try {
   const { generatedDocs } = await import('./docs-gen/generated-docs.js');
   for (const doc of generatedDocs()) {
     mkdirSync(dirname(doc.path), { recursive: true });
-    writeFileSync(doc.path, doc.text);
+    writeFileSync(doc.path, doc.text());
     console.log('已生成：' + doc.path);
   }
 } finally {

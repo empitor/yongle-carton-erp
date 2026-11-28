@@ -7,7 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { all } from './module-map.js';
+import { all } from './module-refs.js';
 import { statusWrites } from './feature-links-scan.js';
 
 /** 哪张表、改成什么状态（单据表按状态值；别的表的 UPDATE 语句记成“语句”；状态是变量的记成“（变量）”）、哪些文件能写、为什么 */

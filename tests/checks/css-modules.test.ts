@@ -11,7 +11,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
-import { all, canUse, files, layerOf, matchOf, ownerModule, scriptKind, type Rule } from './module-map.js';
+import { canUse, layerOf, matchOf, ownerModule, type Rule } from './module-map.js';
+import { all, files, scriptKind } from './module-refs.js';
 
 /** 全站公共的类名：哪个模块写都归基础。动态拼出来的（tone-success、span-2 这种）按前缀算。 */
 const PUBLIC_CLASSES = ['danger', 'link', 'link-button', 'line-card', 'form-inline', 'form-error', 'form-alert', 'sr-only', 'button', 'empty'];

@@ -2,7 +2,7 @@
 // 前端的按钮文字、前端哪个文件发了哪个写地址、服务端把单据改成哪种状态的写法。都只读源码的语法树，不加载业务代码。
 import ts from 'typescript';
 import { readFileSync } from 'node:fs';
-import { all, resolve, scriptKind } from './module-map.js';
+import { all, resolve, scriptKind } from './module-refs.js';
 import type { ApiRef } from './module-boundaries-api.js';
 
 const parsed = new Map<string, ts.SourceFile>();

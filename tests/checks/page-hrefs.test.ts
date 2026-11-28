@@ -29,7 +29,7 @@ import {
   withPageQuery,
   withPageTab,
 } from '../../shared/core/index.js';
-import { files, isCode } from './module-map.js';
+import { files, isCode } from './module-refs.js';
 
 const PAGES_FILE = 'shared/core/pages.ts';
 const sortedIds = [...pageIds].sort((a, b) => b.length - a.length);

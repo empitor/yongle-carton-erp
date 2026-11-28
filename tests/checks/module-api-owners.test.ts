@@ -1,44 +1,17 @@
 /**
  * 前端请求后端接口也按模块管：每个前端模块只能请求自己对应的后端模块和它能用的后端模块的地址。
  * 要用别的模块的数据，走 src/ui/slots.tsx 里的服务接口（由那个模块实现、src/slots.ts 装配），不直接请求它的地址。
- * 地址归哪个后端模块按前缀登记（最长前缀算数）；新加的后端地址没登记会被拦下，登记了却没有路由的也拦。
+ * 地址归哪个后端模块按前缀登记在 tests/checks/module-map.ts 的 apiOwners（最长前缀算数，这里按现在的主人查）；
+ * 新加的后端地址没登记会被拦下，登记了却没有路由的也拦。
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { all, ownerModule } from './module-map.js';
+import { apiOwner, apiOwners, ownerModule } from './module-map.js';
+import { all } from './module-refs.js';
 import { apiScanner } from './module-boundaries-api.js';
 import { hasRouteUnder } from './server-routes.js';
 
-const apiOwners: [prefix: string, module: string][] = [
-  ['/auth', '账号'],
-  // 页面报错上报进出错记录库（server/core/diagnostics/page-problems.ts）
-  ['/diagnostics', '基础'],
-  // 使用手册（server/system/user-manual.ts），“使用说明”页读
-  ['/guide', '系统资料'],
-  ['/business', '业务总览'], ['/dashboard', '业务总览'],
-  ['/customers', '订单服务'], ['/products', '订单服务'], ['/orders', '订单服务'],
-  // 产品详情里的唛头由客户产品订单挂路由。
-  ['/marks', '客户产品订单'], ['/products/:id/marks', '客户产品订单'],
-  ['/suppliers', '采购库存'],
-  // 采购单、库存品和流水、订货单（含登记到货）回答带单据的内容，在单据流转（server/flow/stock-router.ts）
-  ['/purchases', '单据流转'], ['/warehouse', '单据流转'], ['/order-batches', '单据流转'],
-  ['/flow', '单据流转'],
-  // 删除（server/lifecycle/deletion-router.ts）和六类档案的批量归档、恢复（server/lifecycle/lifecycle-router.ts）在删除归档
-  ['/deletions', '删除归档'],
-  ['/customers/batch', '删除归档'], ['/products/batch', '删除归档'], ['/orders/batch', '删除归档'],
-  ['/suppliers/batch', '删除归档'], ['/purchases/batch', '删除归档'], ['/stock_items/batch', '删除归档'],
-  // 送货单原件的上传、列表、读识别结果、AI 识别在识别导入；看原件文件在单据流转（原件表归单据流转）
-  ['/flow/sources', '识别导入'], ['/flow/sources/:id/file', '单据流转'],
-  ['/documents', '单据导出'],
-  ['/finance', '财务'],
-  ['/ai/imports', '识别导入'], ['/inbox', '识别导入'],
-  ['/ai/settings', 'AI接入'], ['/ai/prompt-modules', 'AI接入'],
-  ['/management', '数据管理'],
-  // 健康检查（server/app.ts 内联，启动脚本和 shared/core/account-scope.ts 用）；前端模块都不该请求它
-  ['/health', '装配'],
-  ['/assistant', '助手'],
-];
 const apiAllow: Record<string, string[]> = {
   // 每个页面的登录状态和凭证刷新都由前端基础读 /auth/state。
   '前端-基础': ['基础', '账号'],
@@ -51,12 +24,10 @@ const apiAllow: Record<string, string[]> = {
   '前端-管理': ['基础', '账号', 'AI接入', '识别导入', '数据管理'],
   '前端-助手': ['基础', '账号', '助手'],
 };
-const apiOwner = (path: string) =>
-  apiOwners
-    .filter(([p]) => path === p || path.startsWith(p + '/') || path.startsWith(p + '?'))
-    .sort((a, b) => b[0].length - a[0].length)[0]?.[1];
+/** 现在的主人（登记在 module-map.ts） */
+const ownerNow = (path: string) => apiOwner(path, 'now');
 
-/* 前端请求地址的回归样例：每条一个虚构文件名（磁盘上没有），expect 是取出来的地址，violation 是按 apiOwner、apiAllow 该判的结果 */
+/* 前端请求地址的回归样例：每条一个虚构文件名（磁盘上没有），expect 是取出来的地址，violation 是按现在的主人和 apiAllow 该判的结果 */
 type ApiSample = { name: string; file: string; code: string; expect: string[]; violation?: '没登记' | '越界' };
 
 let apiProbeCount = 0;
@@ -185,7 +156,7 @@ export const Probe = () => <p>/api/customers 是业务的地址</p>;`,
   },
 ];
 
-const api = apiScanner(apiOwners.map(([prefix]) => prefix));
+const api = apiScanner(apiOwners.map((o) => o.prefix));
 test('前端每个模块只请求自己和能用的后端模块的接口，别的模块的数据走插槽里的服务接口', () => {
   // 地址怎么取见 apiRefs 的说明：先存变量、三元、拼接、经参数传给封装、财务封装补 /finance 都算，请求函数里没登记的开头也报。
   // src 按模块查：没登记的报“没登记”，登记了但这个模块不能用的报越界。
@@ -196,8 +167,8 @@ test('前端每个模块只请求自己和能用的后端模块的接口，别�
   for (const f of all.filter((x) => /^(src|shared)\/.*\.tsx?$/.test(x))) {
     const from = ownerModule(f).name;
     for (const r of api.refs(f, readFileSync(f, 'utf8'))) {
-      const owner = apiOwner(r.path);
-      if (!owner) bad.push(f + ':' + r.line + '：' + r.path + ' 没登记属于哪个后端模块（' + r.via + '），在本文件的 apiOwners 按前缀登记');
+      const owner = ownerNow(r.path);
+      if (!owner) bad.push(f + ':' + r.line + '：' + r.path + ' 没登记属于哪个后端模块（' + r.via + '），在 tests/checks/module-map.ts 的 apiOwners 按前缀登记');
       else if (f.startsWith('src/') && from !== '前端-装配' && !apiAllow[from]?.includes(owner))
         bad.push(
           f + ':' + r.line + '（' + from + '）→ ' + r.path + '（' + owner + '，' + r.via + '）：' + from + '不能请求' + owner +
@@ -215,7 +186,7 @@ test('前端请求地址的取法：该拦的拦住，外部地址、页面跳�
     const from = ownerModule(s.file).name;
     const verdicts = new Set(
       got[i]
-        .map((r) => apiOwner(r.path))
+        .map((r) => ownerNow(r.path))
         .map((owner) => (!owner ? '没登记' : apiAllow[from]?.includes(owner) ? '' : '越界'))
         .filter(Boolean),
     );
@@ -226,12 +197,12 @@ test('前端请求地址的取法：该拦的拦住，外部地址、页面跳�
 
 test('登记的每个地址前缀在服务端都还挂着路由，前端模块的可用表只写登记过的模块', () => {
   assert.deepEqual(
-    apiOwners.filter(([p]) => !hasRouteUnder('/api' + p)).map(([p]) => p + '：服务端已经没有这个前缀的路由，从 apiOwners 删掉或改成现在的前缀'),
+    apiOwners.filter((o) => !hasRouteUnder('/api' + o.prefix)).map((o) => o.prefix + '：服务端已经没有这个前缀的路由，从 module-map.ts 的 apiOwners 删掉或改成现在的前缀'),
     [],
   );
-  const owners = new Set(apiOwners.map(([, m]) => m));
+  const owners = new Set(apiOwners.map((o) => o.now ?? o.owner));
   assert.deepEqual(
-    Object.values(apiAllow).flat().filter((m) => !owners.has(m)).map((m) => m + '：apiOwners 里没有这个模块，从 apiAllow 删掉或先在 apiOwners 登记它的前缀'),
+    Object.values(apiAllow).flat().filter((m) => !owners.has(m)).map((m) => m + '：module-map.ts 的 apiOwners 里没有现在归这个模块的前缀，从本文件的 apiAllow 删掉或先在那里登记它的前缀'),
     [],
   );
 });

@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import ts from 'typescript';
-import { all, moduleOf, refsOf, scriptKind, tools, type Ref } from './module-map.js';
+import { moduleOf } from './module-map.js';
+import { all, refsOf, scriptKind, tools, type Ref } from './module-refs.js';
 
 /** 一个文件 export 出来的声明名（export const、function、type、interface、class、enum） */
 const declaredExports = (file: string) =>

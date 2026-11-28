@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-import { all, scriptKind } from './module-map.js';
+import { all, scriptKind } from './module-refs.js';
 
 const OVERLAY_ROLES = new Set(['dialog', 'alertdialog', 'menu']);
 /** 渲染弹层却不用登记的文件和原因（现在没有） */

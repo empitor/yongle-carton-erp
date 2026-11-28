@@ -15,6 +15,18 @@ export const slowTests = {
     '前端请求地址的取法：该拦的拦住，外部地址、页面跳转、静态资源、注释不算':
       '需在公共类型程序上叠加 20 余条回归样例重建 overlay TypeScript 程序并逐条分析，快不了',
   },
+  'tests/checks/module-own-apis.test.ts': {
+    '页面只请求自己终态模块的地址：和基线一致，没有新增、也没有已修好未更新的条目':
+      '和 module-api-owners 同一套取地址的办法：要为前端 src/ 与 shared/ 全部源码建立 TypeScript 类型程序并扫描全部前端接口引用，快不了',
+  },
+  'tests/checks/module-exports.test.ts': {
+    '出口里没人用的名字和每个模块的出口个数只许变少（和基线比）':
+      '要读并解析 server/、shared/、src/、scripts/、tests/ 全部源码（约 1900 个文件）取每处引用用了出口的哪些名字，快不了',
+  },
+  'tests/checks/docs-generated.test.ts': {
+    'docs/生成/出口表.md 和代码重新生成的一字不差':
+      '要真生成一遍出口表（同上，解析全部源码算每个出口被谁用）再逐字比，快不了',
+  },
   'tests/checks/module-boundaries.test.ts': {
     模块之间只按规定的方向引用: '首次扫描并解析 server/、shared/、src/ 全部源码的语法树并建立引用缓存，快不了',
   },

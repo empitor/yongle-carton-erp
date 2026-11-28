@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { all } from './module-map.js';
+import { all } from './module-refs.js';
 import { apiScanner } from './module-boundaries-api.js';
 import { serverRouteList } from './server-routes.js';
 import { writeSenders } from './feature-links-scan.js';

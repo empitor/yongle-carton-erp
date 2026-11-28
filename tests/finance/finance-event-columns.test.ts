@@ -14,7 +14,7 @@ import { FinanceEventVouchers } from '../../server/finance/events/event-voucher.
 import { FinanceEvents } from '../../server/finance/events/events.js';
 import { readSnapshot } from '../../server/finance/events/source-snapshot.js';
 import { deliveryDoc, arrivalDoc, event, maker, newSettings, physical, postDrafts, setDoc } from './finance-fixture.js';
-import { all } from '../checks/module-map.js';
+import { all } from '../checks/module-refs.js';
 
 const OWNER = 'server/finance/events/event-columns.ts';
 /** 快照和从快照取出来的列 */
