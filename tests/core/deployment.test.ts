@@ -9,6 +9,7 @@ import { AuthManager } from '../../server/accounts/index.js';
 import { Store, readDeployment } from '../../server/core/index.js';
 import { AiSettingsManager } from '../../server/ai/settings-manager.js';
 import { AssistantManager } from '../../server/assistant/manager.js';
+import { DAY_MS, HOUR_MS, KEEP_SIGNED_IN_DAYS } from '../../shared/core/index.js';
 import { assistantDeps } from '../support/assistant-fixture.js';
 import { fakeDeepSeek, testProtector } from '../support/fake-deepseek.js';
 import { cookieOf, setCookieOf, startProxied, stateActor, userList, type AppOptions } from '../support/http-fixture.js';
@@ -271,6 +272,52 @@ test('部署模式的会话：退出、停用、8 小时到期都让它失效', 
     const later = await s.remoteLogin();
     s.clock.now += 8 * 3600_000 + 1;
     assert.equal(await s.remoteActor(later), null, '到期');
+  } finally {
+    await s.close();
+  }
+});
+
+test('部署模式勾了“自动登录”：Cookie 管 7 天，重启后从账号库读回的会话也到 7 天才失效；没勾的 Cookie 照旧 8 小时', async () => {
+  const s = await deployed();
+  const { p } = s;
+  const maxAge = (ms: number) => new RegExp('; Max-Age=' + ms / 1000 + ';');
+  try {
+    const plain = await p.call(p.proxyPort, '/auth/login', { headers: p.remote, body: owner });
+    assert.match(setCookieOf(plain), maxAge(8 * HOUR_MS));
+    const kept = await p.call(p.proxyPort, '/auth/login', { headers: p.remote, body: { ...owner, keepSignedIn: true } });
+    assert.match(setCookieOf(kept), maxAge(KEEP_SIGNED_IN_DAYS * DAY_MS));
+    const cookie = cookieOf(kept),
+      signedInAt = s.clock.now;
+    // 同一个进程里看的是内存里的到期：过了平常的 8 小时还登录着
+    s.clock.now += 8 * HOUR_MS + 1;
+    assert.equal((await s.remoteActor(cookie))?.name, owner.name, '8 小时后还登录着');
+    // 重启后从账号库读回：库里存的到期也是 7 天（没勾的 8 小时到期由上面“退出、停用、8 小时到期”那条守）
+    s.p.restart();
+    s.clock.now = signedInAt + KEEP_SIGNED_IN_DAYS * DAY_MS - 1;
+    assert.equal((await s.remoteActor(cookie))?.name, owner.name, '快到 7 天还登录着');
+    s.clock.now += 2;
+    assert.equal(await s.remoteActor(cookie), null, '7 天到期');
+  } finally {
+    await s.close();
+  }
+});
+
+test('部署模式从本机端口（维护通道）登录：带了“自动登录”的勾也只管 8 小时（本机管理员的全权限不放长）', async () => {
+  const s = await deployed();
+  const { p } = s;
+  const localActor = async (cookie: string) => stateActor((await p.call(p.localPort, '/auth/state', { cookie })).value);
+  try {
+    const kept = await p.call(p.localPort, '/auth/login', { body: { ...owner, keepSignedIn: true } });
+    assert.equal(kept.code, 200, '带了勾不报错');
+    assert.match(setCookieOf(kept), new RegExp('; Max-Age=' + (8 * HOUR_MS) / 1000 + ';'));
+    const cookie = cookieOf(kept),
+      signedInAt = s.clock.now;
+    // 重启后从账号库读回：库里存的到期也是 8 小时
+    s.p.restart();
+    s.clock.now = signedInAt + 8 * HOUR_MS - 1;
+    assert.equal((await localActor(cookie))?.name, owner.name, '8 小时内还在');
+    s.clock.now += 2;
+    assert.equal(await localActor(cookie), null, '过 8 小时失效');
   } finally {
     await s.close();
   }

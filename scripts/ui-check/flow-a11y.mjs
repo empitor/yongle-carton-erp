@@ -10,7 +10,6 @@ if (hostname !== '127.0.0.1' || Number(port) < 3201) throw new Error('用 npm ru
 
 const { context, page } = await openChrome({ width: 1440, height: 900, colorScheme: 'light', reducedMotion: 'reduce' });
 page.setDefaultTimeout(10000);
-await login(page);
 
 const dialog = dialogOf(page);
 const panel = page.locator('.detail-panel');
@@ -117,6 +116,17 @@ async function dismissDialog() {
   await dialog.waitFor({ state: 'hidden' });
 }
 
+// 登录页在登录之前查两种样子：本机打开的（没有“自动登录”的勾），和从域名打开的（带转发头，有这个勾）；之后的场景都要先登录
+await scan('登录页', async () => {
+  await page.goto(BASE);
+  await page.locator('.login-card form').waitFor();
+});
+await scan('登录页（从域名打开）', async () => {
+  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': '203.0.113.9' });
+  await page.goto(BASE);
+  await page.getByRole('checkbox', { name: /天内自动登录$/ }).waitFor();
+}, () => page.setExtraHTTPHeaders({}));
+await login(page);
 await scan('今日', () => visit('#dashboard', '.td-groups'));
 await scan('订单', () => visit('#orders', orderRows));
 await scan('仓库', () => visit('#warehouse', orderRows));

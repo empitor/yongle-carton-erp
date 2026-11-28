@@ -1,7 +1,15 @@
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import type { Request } from 'express';
 import type { z } from 'zod';
-import { DAY_MS, HOUR_MS, MINUTE_MS, loginSchema, passwordHint, setupSchema } from '../../shared/core/index.js';
+import {
+  DAY_MS,
+  HOUR_MS,
+  KEEP_SIGNED_IN_DAYS,
+  MINUTE_MS,
+  loginSchema,
+  passwordHint,
+  setupSchema,
+} from '../../shared/core/index.js';
 import { accountPermissions, accountRows, levelGrant } from './account-db.js';
 import type { AuthRoute, AuthRoutesHost } from './auth-router.js';
 import { proxyIngress, refuse, type RouteReply, one, LOG_ONCE_MS, retryMinutes } from '../core/index.js';
@@ -18,7 +26,9 @@ import { sessionCookie } from './session-cookie.js';
 /** 会话几小时有效；会话令牌的随机字节数 */
 const SESSION_HOURS = 8,
   SESSION_TOKEN_BYTES = 32;
-const SESSION_LIFETIME = SESSION_HOURS * HOUR_MS;
+/** 会话从登录起管多久：平常 8 小时，从域名登录、勾了“自动登录”的 KEEP_SIGNED_IN_DAYS 天；固定到期，不续 */
+const SESSION_LIFETIME = SESSION_HOURS * HOUR_MS,
+  KEEP_SIGNED_IN_LIFETIME = KEEP_SIGNED_IN_DAYS * DAY_MS;
 /**
  * 登录限频：同一网段同一账号名、同一网段、同一账号名跨网段（只算从域名来的）各几次，
  * 前两条按 5 分钟窗口算，跨网段的按 15 分钟
@@ -92,8 +102,8 @@ async function verifyLogin(auth: AuthRoutesHost, name: string, password: string,
   return user;
 }
 
-/** 建会话、写 Cookie，返回给页面的账号 */
-function openSession(auth: AuthRoutesHost, req: Request, reply: RouteReply, user: UserRow) {
+/** 建会话、写 Cookie，返回给页面的账号；lifetime 是这次会话管多久（库里、内存里的到期和 Cookie 有效期都用它） */
+function openSession(auth: AuthRoutesHost, req: Request, reply: RouteReply, user: UserRow, lifetime: number) {
   const token = randomBytes(SESSION_TOKEN_BYTES).toString('hex'),
     actor = {
       id: user.id,
@@ -103,14 +113,14 @@ function openSession(auth: AuthRoutesHost, req: Request, reply: RouteReply, user
       ...(user.must_change_password ? { mustChangePassword: true } : {}),
     };
   const key = createHash('sha256').update(token).digest('hex');
-  const expires = auth.now() + SESSION_LIFETIME;
+  const expires = auth.now() + lifetime;
   if (auth.options.deployment) {
     auth.pruneSessions();
     auth.db.prepare('INSERT INTO auth_sessions(token_hash,user_id,expires) VALUES(?,?,?)').run(key, actor.id, expires);
   }
   auth.sessions.set(key, { userId: actor.id, expires });
   const cookie = sessionCookie(req, auth.options.deployment);
-  reply.cookie(cookie.name, token, { ...cookie.options, maxAge: SESSION_LIFETIME });
+  reply.cookie(cookie.name, token, { ...cookie.options, maxAge: lifetime });
   loginEvent(auth, actor.id, 'login');
   return actor;
 }
@@ -156,7 +166,11 @@ async function signIn(auth: AuthRoutesHost, { setup, body, req, reply }: SignIn)
   // 能用原密码登录，说明之前的“忘记密码”申请已经不需要了。
   if (!user.must_change_password)
     auth.db.prepare("DELETE FROM account_requests WHERE kind='reset' AND name=?").run(user.name);
-  return { actor: openSession(auth, req, reply, user) };
+  // “自动登录”只给从域名进来的：本机入口（单机版、维护通道）登录的最高管理员是本机管理员，一直全权限，
+  // 这层权限不能从 8 小时放大到好几天，所以本机入口带了勾也照平常时长（不报错，登录页在本机入口也不显示这个勾）。
+  // 建首个管理员的正文没有这个勾，也照平常时长
+  const keep = fromDomain && 'keepSignedIn' in v && v.keepSignedIn;
+  return { actor: openSession(auth, req, reply, user, keep ? KEEP_SIGNED_IN_LIFETIME : SESSION_LIFETIME) };
 }
 
 export function loginRoutes(on: AuthRoute, auth: AuthRoutesHost) {

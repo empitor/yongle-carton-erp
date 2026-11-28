@@ -17,13 +17,23 @@ const accountName = z.string().trim().min(1).max(ACCOUNT_NAME_MAX);
 const enteredPassword = z.string().min(1).max(PASSWORD_MAX_LENGTH);
 /** 申请账号时的说明最多几个字（填错时的提示也说这个数） */
 export const ACCOUNT_NOTE_MAX = 200;
+/** 从域名登录时勾了“自动登录”，这次会话管几天（登录页的勾选文字也说这个数）；本机入口没有这个勾 */
+export const KEEP_SIGNED_IN_DAYS = 7;
 
 /** 不收任何字段的正文（退出超级管理员模式、发临时密码、拒绝申请） */
 export const emptyBodySchema = z.strictObject({});
 /** 建首个管理员 */
 export const setupSchema = z.strictObject({ name: accountName, password: newPassword });
-/** 登录：密码不查规则和长度，长度提示放在建号和改密，登录只回答“对”或“错” */
-export const loginSchema = z.strictObject({ name: accountName, password: enteredPassword });
+/**
+ * 登录：密码不查规则和长度，长度提示放在建号和改密，登录只回答“对”或“错”；
+ * keepSignedIn 是登录页勾了“自动登录”：从域名登录的这次会话管 KEEP_SIGNED_IN_DAYS 天；
+ * 本机入口（单机版、维护通道）登录的不显示这个勾，带了服务端也照 8 小时（本机管理员的全权限不放长）
+ */
+export const loginSchema = z.strictObject({
+  name: accountName,
+  password: enteredPassword,
+  keepSignedIn: z.boolean().default(false),
+});
 /** 改自己的密码：当前密码和新密码 */
 export const passwordChangeSchema = z.strictObject({ current: enteredPassword, password: newPassword });
 /** 进超级管理员模式：验本人密码 */

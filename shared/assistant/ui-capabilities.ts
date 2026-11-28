@@ -1,4 +1,4 @@
-import { pageHref } from '../core/index.js';
+import { KEEP_SIGNED_IN_DAYS, pageHref } from '../core/index.js';
 
 /** 用户业务能力与真实人工入口。技术编排不单独生成业务按钮。新增工具必须纳入覆盖检查。 */
 export const uiCapabilities = [
@@ -252,7 +252,10 @@ export const uiCapabilities = [
     id: 'accounts',
     name: '账号与登录',
     page: pageHref('accounts'),
-    entry: '登录页的登录、申请账号、忘记密码；右上角账号菜单的修改密码、退出登录、超级管理员模式；账号管理页新建账号、审批申请、重置密码、停用（只给有账号管理权限的）',
+    entry:
+      '登录页的登录（从域名访问时可勾“' +
+      KEEP_SIGNED_IN_DAYS +
+      ' 天内自动登录”，单机版和服务器本机上没有）、申请账号、忘记密码；右上角账号菜单的修改密码、退出登录、超级管理员模式；账号管理页新建账号、审批申请、重置密码、停用（只给有账号管理权限的）',
     api: ['/api/auth/login', '/api/auth/users', '/api/auth/requests'],
     tools: [],
     kind: 'business',

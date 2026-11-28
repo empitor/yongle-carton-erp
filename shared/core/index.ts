@@ -2,7 +2,7 @@
 export { financeOnlyAccount, financeOnlyApiAllowed, financeOnlyPageAllowed, financeOnlyToolAllowed } from './account-scope.js';
 export { accountLevelNames, accountLevels, accountRequestKinds, financePermissions, permissionNames, userRoles } from './accounts.js';
 export type { AccountLevel, FinancePermission, Permission, UserRole } from './accounts.js';
-export { ACCOUNT_NOTE_MAX, accountApplySchema, accountCreateSchema, accountUpdateSchema, emptyBodySchema, loginSchema, passwordChangeSchema, passwordForgotSchema, requestApproveSchema, setupSchema, superModeEnterSchema } from './account-input.js';
+export { ACCOUNT_NOTE_MAX, KEEP_SIGNED_IN_DAYS, accountApplySchema, accountCreateSchema, accountUpdateSchema, emptyBodySchema, loginSchema, passwordChangeSchema, passwordForgotSchema, requestApproveSchema, setupSchema, superModeEnterSchema } from './account-input.js';
 export type { AccountApi, AccountRequestView, AccountView, FilingRecords } from './account-api.js';
 export { PROBLEM_TEXT, pageProblemsSchema } from './diagnostics-api.js';
 export type { DiagnosticsApi } from './diagnostics-api.js';

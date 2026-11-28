@@ -239,14 +239,17 @@ const app = createApp(f.store, { auth, assistant, imports: f.imports, execution:
 // 只有这个隔离实例有：界面实测往模型替身里排好下一次的回复（比如让助手提出删除方案），再在页面上点确认卡片
 const { createServer } = await import('node:http');
 /**
- * 模拟从域名访问（--remote，或请求带转发头）时给登录状态补一个虚构备案号，看页面底部的备案号（scripts/ui-check/flow-filing.mjs）。
+ * 模拟从域名访问（--remote，或请求带转发头）时给登录状态补上“从域名进来”才有的两样：虚构备案号（看页面底部的备案号，
+ * scripts/ui-check/flow-filing.mjs）和 proxyAccess（登录页据此显示“自动登录”的勾，scripts/ui-check/flow-account.mjs）。
  * 真实服务只在部署模式的域名入口带出（server/accounts/auth-router.ts，tests/core/deployment.test.ts 守着）；这个实例没开部署模式，在这里补。
+ * 只补页面看到的登录状态：服务端仍按本机入口办，勾了“自动登录”也只给 8 小时，真给 7 天由 tests/core/deployment.test.ts 守。
  */
 const FAKE_FILING = { icp: '虚构ICP备00000000号' };
-function withFakeFiling(res: import('node:http').ServerResponse) {
+function asFromDomain(res: import('node:http').ServerResponse) {
   const end = res.end.bind(res);
   res.end = ((chunk: unknown) => {
-    const body = JSON.stringify({ ...z.record(z.string(), z.unknown()).parse(JSON.parse(String(chunk))), filing: FAKE_FILING });
+    const state = z.record(z.string(), z.unknown()).parse(JSON.parse(String(chunk)));
+    const body = JSON.stringify({ ...state, filing: FAKE_FILING, proxyAccess: true });
     res.setHeader('content-length', Buffer.byteLength(body));
     return end(body);
   }) as typeof res.end;
@@ -268,7 +271,7 @@ const server = createServer((req, res) => {
     });
     return;
   }
-  if ((remote || hasProxyHeaders(req)) && req.method === 'GET' && req.url === '/api/auth/state') withFakeFiling(res);
+  if ((remote || hasProxyHeaders(req)) && req.method === 'GET' && req.url === '/api/auth/state') asFromDomain(res);
   app(req, res);
 }).listen(port, '127.0.0.1', () => {
   if (real) {

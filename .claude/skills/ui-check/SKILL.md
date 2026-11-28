@@ -16,6 +16,7 @@ description: 改完界面后在真实浏览器里看效果：起虚构数据的�
 | 再起一个 | 上面任一条加 `--port <端口>` | 自定 |
 
 - 在后台起（Claude Code 用 Bash 工具的 `run_in_background`，别的工具用各自跑后台命令的办法），等输出 `READY` 那一行或接口 `/api/auth/state` 能连上再继续。
+- “从域名访问”不是真的部署模式：只关掉本机管理员，再给页面拿到的登录状态补虚构备案号和 `proxyAccess`（`--remote` 或请求带转发头时，`scripts/ui-check/server.mts` 的 `asFromDomain`），所以登录页有“自动登录”的勾，但服务端仍按本机入口办（Cookie 叫 `erp_session`，勾了也只给 8 小时）。真从域名进来才有的行为只由 `tests/core/deployment.test.ts` 守。
 - 数据是 `scripts/ui-check/server.mts` 造的虚构数据，账号也在那里（虚构管理员、虚构业务员、虚构出纳、只读的虚构只读），每次启动都是全新的。
 - 前端源码改了会自动重建，刷新页面即可；**改了 server/、shared/ 要重启预览**，否则会报“接口不存在”或看到旧行为。
 - 做过的操作会改掉预览里的数据（比如库存被送货用掉），要干净数据就重启。

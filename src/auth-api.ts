@@ -8,11 +8,12 @@ const account = call<AccountApi>();
  * 登录页的请求（还没登录，带的是登录页拿到的页面凭证）。登录失败是正常的 401，这里不通知回登录页；
  * 网关错误页读不出 JSON 时说服务暂时不可用。网断时 request 已经换成中文“连不上服务器，请检查网络后再试。”；
  * 服务器正忙时停一下自动再试一次，第二次还忙才显示（retryWhenBusy），按钮一直是“正在……”。
+ * 正文按接口表（AccountApi）核对，字段写错编译不过。
  */
-export async function authPost(
-  path: 'setup' | 'login' | 'apply' | 'forgot',
+export async function authPost<P extends 'setup' | 'login' | 'apply' | 'forgot'>(
+  path: P,
   csrf: string,
-  body: unknown,
+  body: AccountApi[`POST /auth/${P}`]['body'],
 ): Promise<void> {
   const response = await retryWhenBusy(() =>
     request('/api/auth/' + path, {
