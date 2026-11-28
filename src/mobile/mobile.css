@@ -47,7 +47,7 @@
     font-size: var(--text-md);
   }
   /* 地址、备注、加工要求这类长字段手机上不占行，点开详情看。
-     按类名 m-long 隐藏（src/records/BusinessRecords.tsx 里标在这几格上），不按列的序号：列一调整，按序号会藏错列
+     按类名 m-long 隐藏（src/records/record-columns.tsx 里标在这几格上），不按列的序号：列一调整，按序号会藏错列
      （原来采购单的“金额”、订单的“进度”就是这样被藏掉的）。m-hide 由手机卡片脚本按“空值”开关，不能拿来标。 */
   .business-records table.m-cards td.m-long {
     display: none !important;

@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "甬勒ERP",
   "mainBinaryName": "甬勒ERP",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "identifier": "cn.nbyongle.erp.desktop",
   "app": {
     "withGlobalTauri": false,

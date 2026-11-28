@@ -176,7 +176,7 @@ function useYieldSide({ open, launcherHidden, phone, moving, dock, left, top }: 
 }
 
 /**
- * 缩到详情面板旁边时，给页面一个标记：详情面板往左让出小人露出的那一条（src/ui/areas/admin.css）。
+ * 缩到详情面板旁边时，给页面一个标记：详情面板往左让出小人露出的那一条（src/assistant/window.css）。
  * 露多宽、鼠标移上去探出多少由这里设成变量，CSS 只读变量，两边不会对不上
  */
 function usePanelYieldMark(yieldSide: YieldSideState) {

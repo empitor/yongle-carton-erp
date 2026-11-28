@@ -6,8 +6,8 @@ import { arrivalLineSchema, arrivalSchema, deliverySchema, productionSchema, tas
 /*
  * 库里的单据：flow_documents.document 这一列 JSON。等于录入规则（physical-flow.ts）整理出来的内容，加上服务端写进去的字段
  * （确认人、流水号、取消撤销记录、更正关系、出库送达记录、名称快照、到货和送货明细的补全）。单据流转读写单据内容只走这里：
- * 读的时候 server/flow/read.ts 的 storedContent 把 flowDocumentSchema 交给 parseStoredJson（server/core，不合结构报服务端错误），
- * 写之前 server/flow/document-store.ts 用 flowDocumentContent 按同一份结构再查一遍。
+ * 读的时候 server/flow/documents/read.ts 的 storedContent 把 flowDocumentSchema 交给 parseStoredJson（server/core，不合结构报服务端错误），
+ * 写之前 server/flow/documents/document-store.ts 用 flowDocumentContent 按同一份结构再查一遍。
  *
  * 结构用 strictObject：库里有、这里没写的字段直接报错，不悄悄丢掉（z.object 会丢，读、改、写一圈就把字段弄丢了）。
  * 从录入规则的 shape 派生，去掉只在录入时成立的校验：数量可以是 0（到货更正把一行改成 0、删掉没发的行以前的数），
