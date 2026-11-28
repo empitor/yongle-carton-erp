@@ -1,11 +1,11 @@
 /* 列表版式：页头、统计、筛选条、表格、分页、空状态（第 5 份）：这几条要压过排在前面的别的文件里同特异性的写法，所以单独成份、排在后面。顺序见 src/main.tsx */
-:root[data-ui='refined'] .list-filters :is(select, input) {
+.list-filters :is(select, input) {
   height: 32px;
   min-height: 32px;
 }
 
 /* —— 列表：白色圆角卡片，表头不填色，行之间一条淡线 —— */
-:root[data-ui='refined'] main .panel {
+main .panel {
   border: 0;
   border-radius: var(--r-panel);
   background: var(--surface);
@@ -14,9 +14,9 @@
 }
 /* 窗口里的列表（数据管理）和页面上的同一个样子：下面几条在 main 之外另写一句 .management-dialog-body，
    不用 :is() 合并，免得页面上那句的优先级跟着变 */
-:root[data-ui='refined'] main .panel table th,
-:root[data-ui='refined'] main .unified-table-region table th,
-:root[data-ui='refined'] .management-dialog-body .unified-table-region table th {
+main .panel table th,
+main .unified-table-region table th,
+.management-dialog-body .unified-table-region table th {
   height: 34px;
   padding: 0 var(--space-md);
   background: var(--surface);
@@ -26,76 +26,76 @@
   font-weight: 500;
 }
 /* 表头那一行压深一档、下面一条实线（只是 thead 里的；财务表每行开头那格也是 th，不跟着变） */
-:root[data-ui='refined'] main :is(.panel, .unified-table-region) table thead th,
-:root[data-ui='refined'] .management-dialog-body .unified-table-region table thead th {
+main :is(.panel, .unified-table-region) table thead th,
+.management-dialog-body .unified-table-region table thead th {
   border-bottom-color: var(--rule-head);
   background: var(--surface-muted);
   font-weight: 600;
 }
-:root[data-ui='refined'] main .panel table td {
+main .panel table td {
   height: 40px;
   padding: 0 var(--space-md);
   border-bottom: 0.5px solid var(--sep);
 }
-:root[data-ui='refined'] main .panel tbody tr:last-child td {
+main .panel tbody tr:last-child td {
   border-bottom: 0;
 }
-:root[data-ui='refined'] main .panel tbody tr {
+main .panel tbody tr {
   transition: background 0.12s var(--ease);
 }
-:root[data-ui='refined'] main .panel tbody tr.record-row:hover td {
+main .panel tbody tr.record-row:hover td {
   background: var(--surface-hover);
 }
-:root[data-ui='refined'] .table-scroll-hint {
+.table-scroll-hint {
   display: none;
 }
-:root[data-ui='refined'] .pager {
+.pager {
   border-top: 0.5px solid var(--sep);
 }
 
-:root[data-ui='refined'] .business-records .unified-table-region > table > tbody > tr > td:last-child:not([colspan]) {
+.business-records .unified-table-region > table > tbody > tr > td:last-child:not([colspan]) {
   background: var(--surface);
   box-shadow: inset 0.5px 0 0 var(--sep);
 }
-:root[data-ui='refined'] .business-records .unified-table-region > table > thead > tr > th {
+.business-records .unified-table-region > table > thead > tr > th {
   background: var(--surface-muted);
   font-weight: 600;
 }
 
 /* —— 状态标签：胶囊形 —— */
-:root[data-ui='refined'] .status-chip {
+.status-chip {
   height: 22px;
-  padding: 0 9px;
+  padding: 0 var(--space-sm);
   border-radius: var(--r-pill);
   font-weight: 500;
 }
 /* 不在卡片里的列表表格（账号、收件箱、流水、财务、窗口里的数据管理等）也放进白色圆角卡片 */
-:root[data-ui='refined'] main .unified-table-region:not(.panel > *),
-:root[data-ui='refined'] .management-dialog-body .unified-table-region {
+main .unified-table-region:not(.panel > *),
+.management-dialog-body .unified-table-region {
   border: 0;
   border-radius: var(--r-panel);
   background: var(--surface);
   box-shadow: var(--card-shadow);
 }
-:root[data-ui='refined'] main .unified-table-region table td,
-:root[data-ui='refined'] .management-dialog-body .unified-table-region table td {
+main .unified-table-region table td,
+.management-dialog-body .unified-table-region table td {
   border-bottom: 0.5px solid var(--sep);
 }
-:root[data-ui='refined'] main .unified-table-region tbody tr:last-child td,
-:root[data-ui='refined'] .management-dialog-body .unified-table-region tbody tr:last-child td {
+main .unified-table-region tbody tr:last-child td,
+.management-dialog-body .unified-table-region tbody tr:last-child td {
   border-bottom: 0;
 }
-:root[data-ui='refined'] main .unified-table-region tbody tr:hover td,
-:root[data-ui='refined'] .management-dialog-body .unified-table-region tbody tr:hover td {
+main .unified-table-region tbody tr:hover td,
+.management-dialog-body .unified-table-region tbody tr:hover td {
   background: var(--surface-hover);
 }
 /* 列表选中的行（右边详情开着的那一行）：全站只这一处。最后一格是冻结的操作列，底色写死成卡片色，
    选中时要跟着换，不然选中条在右边断开 */
-:root[data-ui='refined'] main :is(.panel tbody tr.record-row, .unified-table-region tbody tr).selected td,
-:root[data-ui='refined'] .business-records .unified-table-region > table > tbody > tr.selected > td:last-child:not([colspan]) {
+main :is(.panel tbody tr.record-row, .unified-table-region tbody tr).selected td,
+.business-records .unified-table-region > table > tbody > tr.selected > td:last-child:not([colspan]) {
   background: var(--selected-bg);
 }
-:root[data-ui='refined'] main :is(.panel tbody tr.record-row, .unified-table-region tbody tr).selected td:first-child {
+main :is(.panel tbody tr.record-row, .unified-table-region tbody tr).selected td:first-child {
   box-shadow: inset 3px 0 0 var(--teal);
 }
 
@@ -104,7 +104,6 @@
   position: relative;
   flex: none;
 }
-:root[data-ui='refined'] .filter-popover-toggle,
 .filter-popover-toggle {
   display: inline-flex;
   align-items: center;
@@ -117,9 +116,6 @@
   color: var(--ink);
   font-size: var(--text-sm);
   font-weight: 500;
-}
-.filter-popover-toggle.has-active {
-  color: var(--teal);
 }
 .filter-popover-panel {
   position: absolute;
@@ -138,7 +134,7 @@
 }
 .filter-popover-fields {
   display: grid;
-  gap: 10px;
+  gap: var(--space-sm);
 }
 .filter-popover-fields > * {
   min-width: 0;
@@ -167,9 +163,9 @@
   }
 }
 
-/* 灰色状态标签（待确认、待订货、待送货）要看得见底色：精致版式里 --surface-muted 和页面底色一样 */
-:root[data-ui='refined'] .status-chip.tone-neutral,
-:root[data-ui='refined'] .status-chip:not([class*='tone-']) {
+/* 灰色状态标签（待确认、待订货、待送货）要看得见底色：--surface-muted 和页面底色一样 */
+.status-chip.tone-neutral,
+.status-chip:not([class*='tone-']) {
   background: var(--fill-1);
   color: var(--ink);
 }

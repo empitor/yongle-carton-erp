@@ -52,7 +52,7 @@
     max-width: 100%;
   }
 }
-:root[data-ui='refined'] .section-heading .record-view-tabs button {
+.section-heading .record-view-tabs button {
   min-height: 28px;
   padding: 0 var(--space-md);
   border: 0;
@@ -63,10 +63,10 @@
   font-weight: 500;
   box-shadow: none;
 }
-:root[data-ui='refined'] main .panel > .section-heading {
-  padding: 10px 14px;
+main .panel > .section-heading {
+  padding: var(--space-sm) var(--space-md);
   border-bottom: 0.5px solid var(--sep);
 }
-:root[data-ui='refined'] .detail-panel-body .receipt-history td > strong {
+.detail-panel-body .receipt-history td > strong {
   white-space: nowrap;
 }

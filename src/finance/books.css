@@ -150,7 +150,7 @@
   grid-template-columns: 64px minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--space-md);
-  padding: 10px var(--space-md);
+  padding: var(--space-sm) var(--space-md);
   border-bottom: 1px solid var(--border);
   font-size: var(--text-md);
 }

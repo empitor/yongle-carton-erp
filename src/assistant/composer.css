@@ -5,7 +5,7 @@
    只用固定高度、flex 贴底和脚本量 scrollHeight，不用 field-sizing（Safari、火狐还不支持） */
 .ga-compose {
   --ga-row: 40px;
-  padding: 10px var(--space-md);
+  padding: var(--space-sm) var(--space-md);
   display: flex;
   align-items: flex-end;
   gap: var(--space-sm);
@@ -17,7 +17,7 @@
   min-height: var(--ga-row);
   max-height: 100px;
   flex: 1;
-  padding-block: 9px;
+  padding-block: var(--space-sm);
   font-size: var(--text-sm);
   line-height: 20px;
 }
@@ -42,17 +42,12 @@
 }
 .ga-compose button > svg {
   height: 20px;
-  flex: 0 0 20px;
-}
-.ga-compose button:focus-visible {
-  outline: 2px solid var(--teal);
-  outline-offset: 2px;
 }
 .ga-error {
   color: var(--danger);
   font-size: var(--text-xs);
   margin: 0;
-  padding: 7px var(--space-md);
+  padding: var(--space-xs) var(--space-md);
   overflow-wrap: anywhere;
   max-height: 70px;
   overflow: auto;
@@ -76,18 +71,18 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-sm);
   margin: 0;
-  padding: 0 var(--space-md) 7px;
+  padding: 0 var(--space-md) var(--space-xs);
   font-size: var(--text-xs);
   color: var(--muted);
 }
 .ga-context {
   display: flex;
-  gap: 5px;
+  gap: var(--space-2xs);
   justify-content: space-between;
   align-items: center;
-  padding: 7px var(--space-md);
+  padding: var(--space-xs) var(--space-md);
   font-size: var(--text-xs);
   border-top: 1px solid var(--border);
   background: var(--surface-muted);

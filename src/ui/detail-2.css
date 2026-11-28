@@ -1,6 +1,6 @@
 /* 右侧详情面板和详情里的分节、事实、明细表（第 2 份）：这几条要压过排在前面的别的文件里同特异性的写法，所以单独成份、排在后面。顺序见 src/main.tsx */
 @media (max-width: 700px) {
-  .detail-panel button {
+  .detail-panel button:where(:not(:is(.page-actions, .record-actions, .editor-footer-actions, .ed-section > header, .detail-panel-head, .modal-head, .list-filters, .management-dialog-body) *)) {
     min-height: 44px;
   }
   .detail-panel input:not([type='checkbox']):not([type='radio']),
@@ -26,7 +26,6 @@
     z-index: var(--z-floating);
   }
   .detail-panel-head .icon-button {
-    width: 44px;
     height: 44px;
   }
 }
@@ -38,8 +37,6 @@
 }
 .detail-panel-titles .detail-panel-kicker {
   display: block;
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
   line-height: 16px;
 }
 .detail-panel-titles h2 {
@@ -53,9 +50,6 @@
 .detail-panel-subtitle {
   flex: none;
   font-size: var(--text-sm);
-}
-.detail-panel-head:has(+ .detail-panel-subtitle) {
-  border-bottom: 0;
 }
 
 /* 一行操作 */
@@ -71,9 +65,11 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2xs);
+  font-size: var(--text-sm);
+}
+.record-actions > .button-link {
   min-height: 28px;
   padding: var(--space-3xs) var(--space-md);
-  font-size: var(--text-sm);
 }
 .record-actions .more-menu {
   margin-left: auto;
@@ -82,10 +78,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-control);
   cursor: pointer;
   list-style: none;
 }

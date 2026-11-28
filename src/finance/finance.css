@@ -155,11 +155,10 @@
 .fin-nav-track a.selected {
   background: var(--input-bg);
   color: var(--ink);
-  box-shadow: var(--segment-shadow);
 }
-.fin-nav-track a:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+/* 键盘聚焦时让 elements-3.css 的光圈显出来 */
+.fin-nav-track a.selected:where(:not(:focus-visible)) {
+  box-shadow: var(--segment-shadow);
 }
 /* 打开右侧详情时（1280 宽只剩 600 左右）页签收紧左右留白，8 个还排得下一行，不把“财务设置”挤到第二行 */
 @container fin-nav (max-width: 680px) {
@@ -192,7 +191,7 @@
 /* 分节卡片：白色圆角卡片里一个小标题，右边放这节自己的条件或次要操作 */
 .fin-section {
   min-width: 0;
-  padding: var(--space-md) 14px;
+  padding: var(--space-md) var(--space-md);
 }
 .fin-section-head {
   display: flex;
@@ -258,8 +257,8 @@ details.fin-fold > .fin-section-extra {
   }
 }
 /* 卡片里的列表不再套一层卡片，也不要通用列表的最小高度 */
-:root[data-ui='refined'] main .fin-section .panel,
-:root[data-ui='refined'] main .fin-section .unified-table-region {
+main .fin-section .panel,
+main .fin-section .unified-table-region {
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -284,7 +283,7 @@ details.fin-fold > .fin-section-extra {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-sm) var(--space-lg);
-  padding: var(--space-sm) var(--space-md) 10px;
+  padding: var(--space-sm) var(--space-md) var(--space-sm);
   border-top: 0.5px solid var(--sep, var(--border));
 }
 .fin-tax-card {
@@ -315,13 +314,13 @@ details.fin-fold > .fin-section-extra {
     margin-left: 0;
   }
   .fin-section {
-    padding: 10px var(--space-md);
+    padding: var(--space-sm) var(--space-md);
   }
   .fin-section-extra {
     margin-left: 0;
   }
   .fin-overview-foot {
-    padding: var(--space-sm) var(--space-2xs) 10px;
+    padding: var(--space-sm) var(--space-2xs) var(--space-sm);
   }
 }
 
@@ -331,11 +330,11 @@ details.fin-fold > .fin-section-extra {
 }
 
 /* 分节右上角的导出链接和按钮一个样子 */
-:root[data-ui='refined'] .fin-section-extra a.button {
+.fin-section-extra a.button {
   display: inline-flex;
   align-items: center;
   min-height: 32px;
-  padding: 0 14px;
+  padding: 0 var(--button-pad-x);
   border: 0;
   border-radius: var(--r-control);
   background: var(--fill-1);
@@ -344,7 +343,7 @@ details.fin-fold > .fin-section-extra {
   font-weight: 500;
   text-decoration: none;
 }
-:root[data-ui='refined'] .fin-section-extra a.button:hover {
+.fin-section-extra a.button:hover {
   background: var(--fill-2);
 }
 

@@ -29,7 +29,7 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--space-sm);
-  padding: var(--space-md) 14px 10px;
+  padding: var(--space-md) var(--space-md) var(--space-sm);
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
@@ -42,12 +42,12 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 10px 14px var(--space-md);
+  padding: var(--space-sm) var(--space-md) var(--space-md);
   background: var(--surface);
 }
 /* 和页面删除窗口一样分块：汇总、清单各节、说明之间留出间距 */
 .ga-review-body > p[role='status'] {
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-sm);
   font-size: var(--text-sm);
   line-height: 1.6;
 }
@@ -68,7 +68,7 @@
   display: grid;
   gap: var(--space-xs);
   margin-top: var(--space-md);
-  padding-top: 10px;
+  padding-top: var(--space-sm);
   border-top: 1px solid var(--border);
   color: var(--muted);
 }
@@ -90,7 +90,7 @@
   margin-top: var(--space-xs);
 }
 .ga-review label.ga-review-policy {
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-sm);
 }
 .ga-review-policy > select {
   display: block;
@@ -100,7 +100,7 @@
 /* “不执行”在左、窄；确认在右、占满剩下的宽度 */
 .ga-review-actions {
   flex: none;
-  padding: 10px 14px var(--space-md);
+  padding: var(--space-sm) var(--space-md) var(--space-md);
   border-top: 1px solid var(--border);
   background: var(--surface);
   display: flex;
@@ -116,13 +116,13 @@
 .ga-changes {
   display: grid;
   gap: var(--space-sm);
-  margin-top: 10px;
+  margin-top: var(--space-sm);
 }
 .ga-changes > div {
   display: grid;
   gap: var(--space-2xs);
   border-bottom: 1px solid var(--border);
-  padding-bottom: 9px;
+  padding-bottom: var(--space-sm);
 }
 /* 每一项“字段：改之前 → 改之后”（新建只有内容），说法和修改历史同一套 */
 .ga-changes > div > span {

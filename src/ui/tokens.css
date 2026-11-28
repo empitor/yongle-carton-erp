@@ -19,6 +19,9 @@
 }
 body {
   margin: 0;
+  background: var(--page-bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -31,44 +34,12 @@ html {
   scrollbar-color: var(--border-strong) var(--page-bg);
 }
 
-/* ---- 设计系统 ---- */
-/* 语义化外观变量：同一组件在浅色和深色下保持一致的层级与操作含义。 */
-:root[data-theme='dark'] {
-  --focus-ring: #7f9fdc;
-  --teal: #86a9ea;
-  --accent-hover: #a3bff0;
-  --accent-soft: #24334d;
-  --accent-ink: #9cbbef;
-  --on-accent: #0f1a2e;
-  --kraft: #cc9c5e;
-  --kraft-deep: #b4884c;
-  --danger: #f09a8e;
-  --danger-fill: #b9483c;
-  --danger-hover: #c8574a;
-  --danger-soft: #45261f;
-  --danger-border: #6e3b32;
-  --warning: #eac462;
-  --warning-soft: #3b3117;
-  --warning-border: #6b5a2e;
-  --success: #7fcb9d;
-  --info: #7fc9da;
-  --info-soft: #1b363c;
-  --purple: #cba9f7;
-  --purple-soft: #3a2952;
-  --overlay: #000000a0;
-  --shadow: 0 12px 32px rgb(0 0 0 / 0.5);
-  --shadow-sm: 0 4px 12px rgb(0 0 0 / 0.35);
-  --sidebar-ink: #cfc8b9;
-  --sidebar-selected: #34302a;
-  --sidebar-active-ink: #f3eddf;
-}
-
-/* 基础 */
-/*
- * 单据流转台：设计系统与外壳。最后加载，统一覆盖旧样式。
- * 字号只用 12/13/14/16/20/24；圆角只用 4/8；间距基于 4；阴影只给悬浮层。
- * 牛皮纸色只用于品牌点缀，不表示状态；紫色只表示 AI 产生的内容。
- */
+/* ---- 设计系统：颜色、线、阴影、字体，浅色一块（:root）、深色一块（:root[data-theme='dark']） ----
+   浅色是“米纸留白”：整个面是一张米色的纸，卡片是纸上用细线框出的一栏（不靠白底和阴影浮起来）；
+   白色只留给“正在用”的地方：要填的格子、选中的行、选中的页签和分段、侧栏当前页；墨水蓝只给主按钮和链接。
+   控件有手感：实心主按钮、填充色的次要按钮、分段控件，按下轻微缩小，弹窗和详情有过渡。
+   牛皮纸色只用于品牌点缀，不表示状态；紫色只表示 AI 产生的内容。
+   换主题只改这两块，页面里只引用变量。 */
 :root {
   color: var(--ink);
   background: var(--page-bg);
@@ -109,53 +80,6 @@ html {
   line-height: 1.5;
   font-family: var(--font-sans);
   --assistant-w: 0px;
-}
-
-@media (max-width: 1439px) {
-  :root {
-    --sidebar-w: 168px;
-  }
-}
-
-@media (max-width: 1023px) {
-  :root {
-    --sidebar-w: 0px;
-  }
-}
-
-/* AI 助手停靠：占据右侧一列，内容、详情面板和弹窗都让开。窄屏改为覆盖，不推内容。 */
-
-@media (min-width: 1024px) {
-  html[data-assistant-dock='on'] {
-    --assistant-w: 380px;
-  }
-  html[data-assistant-dock='wide'] {
-    --assistant-w: 720px;
-  }
-}
-
-@media print {
-  html[data-assistant-dock] {
-    --assistant-w: 0px;
-  }
-}
-
-@media (max-width: 700px) {
-  :root {
-    --topbar-h: 52px;
-    --tabbar-h: 56px;
-  }
-}
-/* 右下角悬浮的小甬小勒不挡详情最后一行：正文末尾留出位置，可以滚上来 */
-
-/* ===================================================================
-   精致版式：<html data-ui="refined">（index.html）全站启用。
-   浅色是“米纸留白”：整个面是一张米色的纸，卡片是纸上用细线框出的一栏（不靠白底和阴影浮起来）；
-   白色只留给“正在用”的地方：要填的格子、选中的行、选中的页签和分段、侧栏当前页；墨水蓝只给主按钮和链接。
-   控件有手感：实心主按钮、填充色的次要按钮、分段控件，按下轻微缩小，弹窗和详情有过渡。
-   换主题只改这份文件：颜色、线、阴影都在下面两块（浅色、深色），页面里只引用变量。
-   =================================================================== */
-:root[data-ui='refined'] {
   --page-bg: #eee7d6;
   --surface: #f6f1e3;
   --input-bg: #fffdf8;
@@ -212,7 +136,34 @@ html {
 }
 /* 深色“墨纸留光”：同一张纸到了晚上。纸是带一点暖的墨色，字是米色；明暗次序和浅色一样
    （侧栏 < 页面底 < 卡片 < 要填的格子 < 正在用的），浅色里“白的”在这里是“亮一档的”。没写的变量和浅色同一个写法。 */
-:root[data-ui='refined'][data-theme='dark'] {
+:root[data-theme='dark'] {
+  --focus-ring: #7f9fdc;
+  --teal: #86a9ea;
+  --accent-hover: #a3bff0;
+  --accent-soft: #24334d;
+  --accent-ink: #9cbbef;
+  --on-accent: #0f1a2e;
+  --kraft: #cc9c5e;
+  --kraft-deep: #b4884c;
+  --danger: #f09a8e;
+  --danger-fill: #b9483c;
+  --danger-hover: #c8574a;
+  --danger-soft: #45261f;
+  --danger-border: #6e3b32;
+  --warning: #eac462;
+  --warning-soft: #3b3117;
+  --warning-border: #6b5a2e;
+  --success: #7fcb9d;
+  --info: #7fc9da;
+  --info-soft: #1b363c;
+  --purple: #cba9f7;
+  --purple-soft: #3a2952;
+  --overlay: #000000a0;
+  --shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+  --shadow-sm: 0 4px 12px rgb(0 0 0 / 0.35);
+  --sidebar-ink: #cfc8b9;
+  --sidebar-selected: #34302a;
+  --sidebar-active-ink: #f3eddf;
   --sidebar-bg: #191714;
   --page-bg: #1f1d19;
   --surface-muted: #1f1d19;
@@ -248,19 +199,50 @@ html {
   --rule-field-hover: rgb(237 230 215 / 0.32);
 }
 
-/* —— 外壳 —— */
-:root[data-ui='refined'] body {
-  background: var(--page-bg);
-  color: var(--ink);
-  -webkit-font-smoothing: antialiased;
+@media (max-width: 1439px) {
+  :root {
+    --sidebar-w: 168px;
+  }
 }
+
+@media (max-width: 1023px) {
+  :root {
+    --sidebar-w: 0px;
+  }
+}
+
+/* AI 助手停靠：占据右侧一列，内容、详情面板和弹窗都让开。窄屏改为覆盖，不推内容。 */
+
+@media (min-width: 1024px) {
+  html[data-assistant-dock='on'] {
+    --assistant-w: 380px;
+  }
+  html[data-assistant-dock='wide'] {
+    --assistant-w: 720px;
+  }
+}
+
+@media print {
+  html[data-assistant-dock] {
+    --assistant-w: 0px;
+  }
+}
+
+@media (max-width: 700px) {
+  :root {
+    --topbar-h: 52px;
+    --tabbar-h: 56px;
+  }
+}
+/* 右下角悬浮的小甬小勒不挡详情最后一行：正文末尾留出位置，可以滚上来 */
+
 /* 字体用在哪：标题用宋体；表格格子、详情的字段值、详情标题下那一行、列表统计是数据，数字和字母用宋体、等宽对齐。
    别的模块自己的标题和数据块（今日页、订单进度、侧栏抬头）在各自的样式里引同一组变量。
    数据格这条特异性为 0：哪里自己定了字体（单据样张、等宽的密码）照它自己的。 */
-:root[data-ui='refined'] :is(.page-title h1, .modal-head h2, .detail-panel-titles h2, .panel > header h2) {
+:is(.page-title h1, .modal-head h2, .detail-panel-titles h2, .panel > header h2) {
   font-family: var(--font-serif);
 }
-:root[data-ui='refined'] :is(.record-section > header h3, .ed-section > header h3) {
+:is(.record-section > header h3, .ed-section > header h3) {
   font-family: var(--font-serif);
 }
 :where(td, dd, .detail-panel-subtitle, .list-summary) {
@@ -272,9 +254,9 @@ html {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-ui='refined'] *,
-  :root[data-ui='refined'] *::before,
-  :root[data-ui='refined'] *::after {
+  *,
+  *::before,
+  *::after {
     animation: none !important;
     transition: none !important;
   }
@@ -289,10 +271,11 @@ html {
   --text-lg: 16px;
   --text-xl: 20px;
   --text-2xl: 24px;
-  /* 圆角：控件、卡片、胶囊、内层在精致版式里定义；另有小圆角和圆形 */
+  /* 圆角：控件、卡片、胶囊、内层在上面浅色那块里定义（深色不另写）；另有小圆角和圆形 */
   --r-small: 4px;
   --r-circle: 50%;
-  /* 间距：margin、padding、gap 用这八档；负的写 calc(-1 * var(--space-…)) */
+  /* 间距：margin、padding、gap 用这八档，另有大块空白用的 32；负的写 calc(-1 * var(--space-…))。
+     不在档上的写在文件最后“间距：不在八档上的”那块（stylelint.config.mjs、tests/checks/ui-kit.test.ts 查） */
   --space-3xs: 2px;
   --space-2xs: 4px;
   --space-xs: 6px;
@@ -301,6 +284,7 @@ html {
   --space-lg: 16px;
   --space-xl: 20px;
   --space-2xl: 24px;
+  --space-3xl: 32px;
   /* 层级：从低到高 */
   --z-above: 1; /* 同一块内容里往上叠一层：冻结的表头、操作列、吸底的保存栏 */
   --z-above-2: 2;
@@ -371,4 +355,29 @@ html {
   --yl-y-ink-dark: #1b2a55;
   --yl-y-mouth: #ffd7c8;
   --yl-l-ink-base: #4a2f12;
+}
+
+/* ---- 间距：不在八档上的（tests/checks/ui-kit.test.ts 登记着，只许变少；要加先问） ----
+   对齐的一族：几处靠同一个数对齐，改要一起改，所以不归到八档；留位置的：给别的东西让出地方，按用途起名。 */
+:root {
+  /* 对齐的一族 */
+  --gutter-detail: 14px; /* 详情卡片左右留白：卡片、字段行、表格首尾格，表格伸出卡片的 -14 和 +28 */
+  --gutter-dialog: 18px; /* 窗口左右留白：标题栏、正文、底栏 */
+  --button-pad-x: 14px; /* 按钮左右留白（做成按钮样子的链接一样） */
+  --field-pad-y: 5px; /* 输入框上下留白：加上下各 1px 边框和按钮一样 32 高 */
+  --aii-line-indent: 34px; /* AI 导入明细第二行和名称对齐：格子 8 + 行号 20 + 间隔 6 */
+  /* 留位置的 */
+  --search-icon-room: 35px; /* 搜索框左边放放大镜 */
+  --password-toggle-room: 40px; /* 密码框右边放“显示”按钮 */
+  --launcher-room: 112px; /* 页面底下给右下角的小甬小勒让位 */
+  --launcher-room-detail: 104px; /* 详情底下给小甬小勒让位 */
+  --launcher-room-footer: 116px; /* AI 导入底栏右边给小甬小勒让位 */
+  --selection-bar-room: 72px; /* 列表底下给勾选后的操作条让位 */
+  --oi-selection-bar-room: 64px; /* 批量导入底下给操作条让位 */
+  --oi-selection-bar-room-phone: 96px; /* 同上，手机上操作条在底部导航上面 */
+  --palette-top: 72px; /* 命令面板离窗口顶 */
+  --empty-pad-y: 65px; /* 列表空状态的上下 */
+  --preview-empty-margin: 40px; /* 附件预览“预览不了”那段说明的上下 */
+  --paper-gap: 4mm; /* 单据样张各块之间（照纸面） */
+  --paper-list-indent: 1.6em; /* 单据样张条款的缩进 */
 }

@@ -12,7 +12,7 @@
 
 @media (max-width: 700px) {
   /* 手机卡片表格里“没有记录”那一格不受行高 40px 限制，否则说明文字被卡片裁掉 */
-  :root[data-ui='refined'] main .fin-page table.m-cards td.m-plain {
+  main .fin-page table.m-cards td.m-plain {
     height: auto;
   }
 }
@@ -23,7 +23,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3xs) var(--space-md);
-    padding: 10px 14px;
+    padding: var(--space-sm) var(--space-md);
   }
   .business-records table.m-cards tr.record-row > td {
     flex: 0 1 auto;
@@ -57,12 +57,12 @@
 @media (max-width: 700px) {
 
   /* 列表卡片：一条两三行高，字段之间不画线 */
-  :root[data-ui='refined'] main table.m-cards:is(.flow-table, .op-flow-table, .movement-summary-table) td {
+  main table.m-cards:is(.flow-table, .op-flow-table, .movement-summary-table) td {
     height: auto;
     padding: 0;
     border-bottom: 0;
   }
-  :root[data-ui='refined'] main table.m-cards:is(.flow-table, .op-flow-table, .movement-summary-table) tr {
+  main table.m-cards:is(.flow-table, .op-flow-table, .movement-summary-table) tr {
     height: auto;
     border-bottom: 0.5px solid var(--sep, var(--border));
   }
@@ -149,6 +149,9 @@
     background: var(--input-bg);
     color: var(--ink);
     font-weight: 600;
+  }
+  /* 键盘聚焦时让 elements-3.css 的光圈显出来 */
+  .mobile-subnav button.selected:where(:not(:focus-visible)) {
     box-shadow: var(--segment-shadow);
   }
 
@@ -192,7 +195,7 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--space-3xs) var(--space-md);
-    padding: 10px var(--space-md);
+    padding: var(--space-sm) var(--space-md);
   }
   table.m-cards td {
     position: static !important;
@@ -241,8 +244,8 @@
 
 @media (max-width: 700px) {
   /* 手机卡片里的格子：不要表格的固定行高和分隔线，“没有记录”这类提示不被裁掉 */
-  :root[data-ui='refined'] main .panel table.m-cards td,
-  :root[data-ui='refined'] table.m-cards td {
+  main .panel table.m-cards td,
+  table.m-cards td {
     height: auto;
     border-bottom: 0;
   }
@@ -250,24 +253,24 @@
      一条明细左右缩进和分节的左右留白（14px）一样，字段和分节标题从同一条左边起，只在下面一条线；
      格子里的补充小字放不下就换行，不挤成几列。
      明细行不画悬停底色：手指点开详情后“悬停”会留在点的位置，最后一条的方角底色会从分节的圆角下面露出一条边 */
-  :root[data-ui='refined'] :is(.detail-panel-body, .management-dialog-body) .record-section table.m-cards tr {
-    padding-inline: 14px;
+  :is(.detail-panel-body, .management-dialog-body) .record-section table.m-cards tr {
+    padding-inline: var(--gutter-detail);
     background: transparent;
   }
-  :root[data-ui='refined'] :is(.detail-panel-body, .management-dialog-body) .record-section table.m-cards :is(th, td) {
+  :is(.detail-panel-body, .management-dialog-body) .record-section table.m-cards :is(th, td) {
     flex-wrap: wrap;
     padding: 0;
     border-top: 0;
   }
   /* 分节里自带留白、不贴分节边的输入小表（补税率，finance/flow/ResolveTax.tsx 的 .line-table）：行不再缩进，
      和本节说明从同一条左边起；每格占一行、框占满，金额、税率、口径三个框一样宽 */
-  :root[data-ui='refined'] :is(.detail-panel-body, .management-dialog-body) .record-section .line-table table.m-cards tr {
+  :is(.detail-panel-body, .management-dialog-body) .record-section .line-table table.m-cards tr {
     padding-inline: 0;
   }
-  :root[data-ui='refined'] .record-section .line-table table.m-cards td:not(.m-title) {
+  .record-section .line-table table.m-cards td:not(.m-title) {
     flex: 1 0 100%;
   }
-  :root[data-ui='refined'] .record-section .line-table table.m-cards td :is(input, select) {
+  .record-section .line-table table.m-cards td :is(input, select) {
     width: 100%;
   }
 }
@@ -286,7 +289,7 @@
     text-overflow: ellipsis;
   }
   /* 格子左右留白从 12 收到 8，七八列省下五六十像素 */
-  :root[data-ui='refined'] .unified-table-region > table:not(.m-cards) > :is(thead, tbody) > tr > :is(th, td) {
+  .unified-table-region > table:not(.m-cards) > :is(thead, tbody) > tr > :is(th, td) {
     padding-inline: var(--space-sm);
   }
 }

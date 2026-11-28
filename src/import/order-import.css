@@ -1,25 +1,16 @@
 /* AI 导入工作区：文件栏、原件、单据 */
-.order-import button.danger {
-  background: var(--danger-fill);
-  border-color: var(--danger-fill);
-  color: var(--on-danger);
-}
-.order-import button.danger:hover:not(:disabled) {
-  background: var(--danger-hover);
-  color: var(--on-danger);
-}
-.order-import .primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-}
 .oi-file-row:not(.active):hover {
   background: var(--surface-hover);
 }
 .order-import button {
   border-radius: var(--r-small);
   font-size: var(--text-xs);
-  gap: 5px;
-  padding: 5px 10px;
+  gap: var(--space-2xs);
   border: 1px solid var(--oi-border);
+}
+/* 只放图标的按钮用 dialogs.css 给图标按钮的左右留白 */
+.order-import button:where(:not(:has(> svg:only-child))) {
+  padding: var(--space-2xs) var(--space-sm);
 }
 .order-import button:disabled {
   opacity: 0.45;
@@ -34,7 +25,7 @@
   font-size: var(--text-sm);
   border: 1px solid var(--oi-border);
   border-radius: var(--r-small);
-  padding: var(--space-xs) 7px;
+  padding: var(--space-xs) var(--space-xs);
   line-height: 1.4;
 }
 .order-import input:focus,
@@ -50,7 +41,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  margin: 5px 0 0;
+  margin: var(--space-2xs) 0 0;
   font-size: var(--text-xs);
   color: var(--oi-muted);
 }
@@ -59,7 +50,7 @@
   color: var(--ink);
 }
 .oi-workspace-head > div:last-child {
-  gap: 7px;
+  gap: var(--space-xs);
 }
 .oi-file-list {
   flex-shrink: 0;
@@ -70,7 +61,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: var(--space-sm) 11px;
+  padding: var(--space-sm) var(--space-md);
   border-bottom: 1px solid var(--oi-border);
   background: var(--surface);
   font-size: var(--text-sm);
@@ -89,7 +80,7 @@
   max-width: 100%;
 }
 .oi-file-row small {
-  margin-top: 3px;
+  margin-top: var(--space-3xs);
 }
 .oi-file-row.pending > div {
   flex: 1;
@@ -111,7 +102,7 @@
   color: var(--oi-teal);
 }
 .oi-preview-tools {
-  padding: 5px 7px;
+  padding: var(--space-2xs) var(--space-xs);
   display: flex;
   align-items: center;
   gap: var(--space-2xs);
@@ -127,14 +118,17 @@
   overflow: hidden;
 }
 .oi-preview-tools button {
-  padding: 3px;
   min-height: 24px;
   border: 0;
+}
+/* 只放图标的按钮用 dialogs.css 给图标按钮的左右留白 */
+.oi-preview-tools button:where(:not(:has(> svg:only-child))) {
+  padding: var(--space-3xs);
 }
 .oi-preview-tools select {
   max-width: 70px;
   font-size: var(--text-xs);
-  padding: 3px;
+  padding: var(--space-3xs);
 }
 .oi-preview-content {
   flex: 1;
@@ -190,12 +184,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .order-import * {
-    animation: none !important;
-  }
-}
-
 /* 批量导入：每份文件一张卡片 */
 .sales-batch-card {
   display: grid;
@@ -243,12 +231,12 @@
 
 /* 勾选文件后的操作条浮在底部，正文让出位置 */
 .order-import:has(> .selection-bar) {
-  padding-bottom: 64px;
+  padding-bottom: var(--oi-selection-bar-room);
 }
 
 @media (max-width: 700px) {
   .order-import:has(> .selection-bar) {
-    padding-bottom: 96px;
+    padding-bottom: var(--oi-selection-bar-room-phone);
   }
 }
 .oi-workspace-head h1,
@@ -308,7 +296,7 @@
 .oi-left {
   min-height: 0;
   flex-direction: column;
-  gap: 9px;
+  gap: var(--space-sm);
   display: contents;
 }
 .oi-left .oi-file-list,
@@ -374,7 +362,6 @@
   padding: var(--space-3xs) 0;
   border: 0;
   background: none;
-  box-shadow: none;
   text-align: left;
 }
 .oi-file-select b,

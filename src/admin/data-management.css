@@ -9,7 +9,7 @@
   margin: 0;
 }
 /* 工具栏和下面的间距由 .adm-data 的 gap 给，不再加工具栏自己的下边距 */
-:root[data-ui='refined'] .adm-data > .list-toolbar {
+.adm-data > .list-toolbar {
   margin-bottom: 0;
 }
 .adm-data-tool {
@@ -53,15 +53,9 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2xs);
-  min-height: 28px;
-  padding: var(--space-3xs) var(--space-md);
-  font-size: var(--text-sm);
 }
 .adm-data-bulk .adm-data-clear {
   margin-left: auto;
-  border-color: transparent;
-  background: none;
-  color: var(--text-secondary);
 }
 /* 记录列表：卡片、表头、分隔线、悬停和别处的列表共用（src/ui/list-layout-5.css 认窗口里的 .unified-table-region），
    这里只放数据管理自己的：窗口里限高、表头吸顶、行高和留白、勾上的行用选中底色（docs/界面/样式和主题.md“选中”）、勾选列和“更多”列宽 */
@@ -80,8 +74,8 @@
   height: 40px;
   padding: 0 var(--space-md);
 }
-/* 勾上的行压过列表共用的悬停底色（list-layout-5.css 那句带 :root[data-ui] 和 .management-dialog-body，这里同样带上才排得过） */
-:root[data-ui='refined'] .management-dialog-body .adm-data-table tbody tr:has(> td > input:checked) td,
+/* 勾上的行压过列表共用的悬停底色（list-layout-5.css 那句带 .management-dialog-body，这里同样带上才排得过） */
+.management-dialog-body .adm-data-table tbody tr:has(> td > input:checked) td,
 .adm-data-table tbody tr:has(> td > input:checked) td {
   background: var(--selected-bg);
 }
@@ -99,10 +93,6 @@
 .adm-data-more {
   width: 44px;
   text-align: right;
-}
-.adm-data-more .more-menu > summary {
-  width: 28px;
-  height: 28px;
 }
 /* 四个角的格子跟着卡片圆角：手机上表格区域不裁切（list-layout-3.css 放开了 overflow），方角的表头会露出卡片外 */
 .adm-data-table thead th:first-child {
@@ -145,8 +135,10 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2xs);
+}
+.adm-data-array .line-card > header button:where(:not(.primary, .secondary, .icon-button, .danger, .danger-solid)) {
   min-height: 28px;
-  padding: var(--space-3xs) 10px;
+  padding: var(--space-3xs) var(--space-sm);
   font-size: var(--text-sm);
 }
 .adm-data-add {

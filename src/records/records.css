@@ -39,7 +39,7 @@
 
 .filter-bar {
   display: flex;
-  gap: 10px;
+  gap: var(--space-sm);
   align-items: center;
   margin-bottom: var(--space-xl);
   flex-wrap: wrap;
@@ -48,7 +48,7 @@
   max-width: 230px;
   min-width: 120px;
   font-size: var(--text-xs);
-  padding: var(--space-sm) 10px;
+  padding: var(--space-sm) var(--space-sm);
 }
 
 @media (max-width: 950px) {
@@ -71,7 +71,7 @@
 }
 .quantity-groups {
   display: flex;
-  gap: var(--space-sm) 18px;
+  gap: var(--space-sm) var(--space-lg);
   flex-wrap: wrap;
 }
 .quantity-groups > span {
@@ -174,13 +174,10 @@
 }
 .list-toolbar-check input[type='checkbox'] {
   width: auto;
-  height: auto;
-  min-height: 0;
   margin: 0;
 }
 
 /* ---------- 列表表头：点表头排序 ---------- */
-:root[data-ui='refined'] .business-records th > button.th-sort,
 .business-records th > button.th-sort {
   display: inline-flex;
   align-items: center;
@@ -199,7 +196,6 @@
   color: var(--text-secondary);
   opacity: 0.6;
 }
-.business-records th > button.th-sort.is-active,
 .business-records th > button.th-sort.is-active svg {
   color: var(--ink);
   opacity: 1;
@@ -221,7 +217,7 @@
   align-items: baseline;
   gap: var(--space-sm);
   margin: 0;
-  padding: 10px var(--space-md);
+  padding: var(--space-sm) var(--space-md);
   border-radius: var(--r-control);
   background: var(--accent-soft);
   color: var(--ink);
@@ -235,8 +231,8 @@
   font-weight: 600;
 }
 
-/* 待确认、待订货这类灰色状态要有底色：精致版式里浅灰底和页面底色一样，看起来像没有标签 */
-:root[data-ui='refined'] :is(.detail-panel-head, .business-records, .sales-order-links, .rb-docs) .status-chip.tone-neutral {
+/* 待确认、待订货这类灰色状态要有底色：浅灰底（--surface-muted）和页面底色一样，看起来像没有标签 */
+:is(.detail-panel-head, .business-records, .sales-order-links, .rb-docs) .status-chip.tone-neutral {
   background: var(--fill-1);
   color: var(--ink);
 }
@@ -350,7 +346,7 @@
 
 /* ---- 库存品详情：最近流水 ---- */
 .pur-movements li {
-  gap: 10px;
+  gap: var(--space-sm);
 }
 .pur-movement-type {
   flex: none;
@@ -436,7 +432,7 @@
 }
 /* 归档：页签一行 */
 .recycle-heading {
-  padding: 0 0 18px;
+  padding: 0 0 var(--space-lg);
   margin: 0 0 var(--space-sm);
   display: flex;
   flex-wrap: wrap;

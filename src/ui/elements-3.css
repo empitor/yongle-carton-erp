@@ -1,34 +1,24 @@
 /* 其余公共件：标题、链接、页脚、提示、状态标签、Markdown 等（第 3 份）：这几条要压过排在前面的别的文件里同特异性的写法，所以单独成份、排在后面；另有几条“更多”菜单、可搜索下拉、勾选后的操作条的写法也要排在这个位置，一起放在这里。顺序见 src/main.tsx */
-:root[data-ui='refined'] :is(button, a, input, select, textarea, summary):focus-visible {
+:is(button, a, input, select, textarea, summary):focus-visible {
   outline: none;
   box-shadow: var(--ring);
 }
-:root[data-ui='refined'] .more-menu-list > :is(button, a) {
+/* 没写类名的按钮悬停（按钮本身的样子在 buttons.css） */
+button:hover:not(:disabled) {
+  background: var(--fill-2);
+}
+/* 主按钮这类和“筛选”的边框在 buttons-3.css、list-layout-5.css（宽 0），这里只管没写类名的 */
+button:where(:not(.primary, .secondary, .icon-button, .danger, .danger-solid, .filter-popover-toggle)):hover:not(:disabled) {
+  border-color: transparent;
+}
+/* “更多”菜单项：和上面通用的悬停同特异性，排在它后面才压得过 */
+.more-menu-list > :is(button, a) {
   min-height: 30px;
   border-radius: var(--r-small);
   background: transparent;
 }
-:root[data-ui='refined'] .more-menu-list > :is(button, a):hover {
+.more-menu-list > :is(button, a):hover {
   background: var(--fill-1);
-}
-
-/* 精致版式：其余没写类名的按钮也换成灰色填充（特异性最低，各区域自己写了样式的按钮不受影响） */
-:where(:root[data-ui='refined']) button {
-  min-height: 32px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--r-control);
-  background: var(--fill-1);
-  color: var(--ink);
-  font-weight: 500;
-  box-shadow: none;
-  transition:
-    background 0.15s var(--ease),
-    transform 0.12s var(--ease);
-}
-:where(:root[data-ui='refined']) button:hover:not(:disabled) {
-  background: var(--fill-2);
-  border-color: transparent;
 }
 
 /* —— 单号、日期这类短内容不从中间断开 ——

@@ -1,7 +1,6 @@
 /* “更多”菜单、可搜索下拉、勾选后的操作条（第 2 份）：这几条要压过排在前面的别的文件里同特异性的写法，所以单独成份、排在后面。顺序见 src/main.tsx */
 /* 详情的“更多”写上字、做成灰色按钮：删除、撤销、归档都在里面，只有一个淡淡的“⋯”时用户找不到 */
-.more-menu > summary.more-menu-text,
-:root[data-ui='refined'] .more-menu > summary.more-menu-text {
+.more-menu > summary.more-menu-text {
   width: auto;
   min-height: 32px;
   height: 32px;
@@ -12,19 +11,18 @@
   font-size: var(--text-sm);
   font-weight: 500;
 }
-:root[data-ui='refined'] .more-menu > summary.more-menu-text:hover,
-:root[data-ui='refined'] .more-menu[open] > summary.more-menu-text {
+.more-menu > summary.more-menu-text:hover,
+.more-menu[open] > summary.more-menu-text {
   background: var(--fill-2);
 }
 
 /* ===== 全站公共件（docs/界面/公共件.md） ===== */
 
 /* “更多”菜单：危险项红色、和普通项之间有分隔线；固定定位，弹窗里也不会被裁掉 */
-:root[data-ui='refined'] .more-menu-list :is(button, a).danger-text,
 .more-menu-list :is(button, a).danger-text {
   color: var(--danger);
 }
-:root[data-ui='refined'] .more-menu-list :is(button, a).danger-text:hover:not(:disabled) {
+.more-menu-list :is(button, a).danger-text:hover:not(:disabled) {
   background: var(--danger-soft);
 }
 .more-menu-sep {
@@ -74,7 +72,6 @@
   align-items: center;
   gap: var(--space-sm);
 }
-:root[data-ui='refined'] .selection-bar button.selection-clear,
 .selection-bar button.selection-clear {
   min-height: 32px;
   padding: 0 var(--space-sm);
@@ -82,9 +79,6 @@
   background: transparent;
   color: var(--text-secondary, var(--muted));
   font-size: var(--text-sm);
-}
-.selection-bar .more-menu > summary.more-menu-text {
-  height: 32px;
 }
 
 @media (max-width: 700px) {
@@ -100,9 +94,9 @@
   }
 }
 /* “更多”菜单项：不吃页头按钮的通用内边距，按钮和链接左对齐 */
-:root[data-ui='refined'] .more-menu-list > :is(button, a) {
+.more-menu-list > :is(button, a) {
   justify-content: flex-start;
-  padding: 0 10px;
+  padding: 0 var(--space-sm);
   font-weight: 400;
   text-align: left;
 }

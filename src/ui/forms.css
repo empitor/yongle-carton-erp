@@ -5,7 +5,7 @@ textarea {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: var(--space-xs);
   min-width: 0;
 }
 .field > span {
@@ -18,11 +18,11 @@ textarea {
 .dimensions {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 15px;
+  gap: var(--space-lg);
 }
 @media (max-width: 700px) {
   .dimensions {
-    gap: 10px;
+    gap: var(--space-sm);
   }
   .field > span {
     font-size: var(--text-xs);
@@ -75,7 +75,7 @@ textarea {
   width: 100%;
   accent-color: var(--teal);
   border-radius: var(--r-control);
-  padding: 5px var(--space-sm);
+  padding: var(--field-pad-y) var(--space-sm);
   border-color: var(--border-strong);
 }
 input::placeholder,
@@ -86,4 +86,15 @@ textarea::placeholder {
 select:not([multiple]):not([size]) {
   padding-top: 0 !important;
   padding-bottom: 0 !important;
+}
+/* 编辑窗的一节（ui/Editor.tsx 的 FormSection）：窗口里的卡片样子在 dialogs.css，同特异性排在它前面 */
+.ed-section {
+  padding: var(--space-lg) 0 0;
+  margin-top: var(--space-lg);
+  border-top: 1px solid var(--border);
+}
+.ed-section:first-child {
+  padding-top: 0;
+  margin-top: 0;
+  border-top: 0;
 }

@@ -28,8 +28,10 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2xs);
+}
+.adm-prompt-list > header button:where(:not(.primary, .secondary, .icon-button, .danger, .danger-solid)) {
   min-height: 28px;
-  padding: var(--space-3xs) 10px;
+  padding: var(--space-3xs) var(--space-sm);
   font-size: var(--text-sm);
 }
 .adm-prompt-list ul {
@@ -97,7 +99,7 @@
 }
 .adm-prompt-refresh {
   min-height: 28px;
-  padding: var(--space-3xs) 10px;
+  padding: var(--space-3xs) var(--space-sm);
   font-size: var(--text-sm);
 }
 .adm-prompt-layout {
@@ -169,10 +171,7 @@
 }
 .adm-prompt-entry > header .icon-button {
   flex: none;
-  width: 28px;
-  min-height: 28px;
   height: 28px;
-  padding: 0;
 }
 .adm-prompt-order {
   display: inline-flex;
@@ -242,16 +241,8 @@
 .adm-prompt-entry > header .more-menu {
   flex: none;
 }
-.adm-prompt-entry > header .more-menu > summary {
-  width: 28px;
-  height: 28px;
-}
 .adm-prompt-editor > header > .more-menu {
   align-self: flex-end;
-}
-.adm-prompt-save > .more-menu > summary {
-  width: 32px;
-  height: 32px;
 }
 
 @media (max-width: 700px) {

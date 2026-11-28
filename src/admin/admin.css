@@ -36,7 +36,7 @@
   width: 100%;
   min-height: 32px;
   margin: 0;
-  padding-right: 40px;
+  padding-right: var(--password-toggle-room);
   color: var(--ink);
   font-size: var(--text-md);
   font-weight: 400;

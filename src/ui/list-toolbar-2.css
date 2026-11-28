@@ -12,7 +12,7 @@
     display: none;
   }
 }
-:root[data-ui='refined'] .list-search > div {
+.list-search > div {
   border: 0;
   border-radius: var(--r-control);
   background: var(--field-bg);

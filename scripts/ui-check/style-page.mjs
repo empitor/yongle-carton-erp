@@ -1,5 +1,29 @@
 // 样式比对在页面里跑的两段（style-compare.mjs 用 page.evaluate 带进页面）：取每个元素的计算样式和位置大小、
 // 记下哪些样式规则命中过。page.evaluate 只带过去函数本身，所以用到的小函数都写在函数里面，不能引用这个文件里别的东西。
+// 和版式有关的计算样式（宽高用元素的位置大小，另记）
+// prettier-ignore
+export const PROPS = [
+  'display', 'position', 'top', 'right', 'bottom', 'left', 'z-index', 'float', 'clear', 'box-sizing', 'margin-top',
+  'margin-right', 'margin-bottom', 'margin-left', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+  'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width', 'border-top-style',
+  'border-right-style', 'border-bottom-style', 'border-left-style', 'border-top-color', 'border-right-color',
+  'border-bottom-color', 'border-left-color', 'border-top-left-radius', 'border-top-right-radius',
+  'border-bottom-left-radius', 'border-bottom-right-radius', 'min-width', 'max-width', 'min-height', 'max-height',
+  'flex-direction', 'flex-wrap', 'flex-grow', 'flex-shrink', 'flex-basis', 'order', 'justify-content', 'justify-items',
+  'align-items', 'align-self', 'align-content', 'row-gap', 'column-gap', 'grid-template-columns', 'grid-template-rows',
+  'grid-column-start', 'grid-column-end', 'grid-row-start', 'grid-row-end', 'grid-auto-flow', 'overflow-x',
+  'overflow-y', 'visibility', 'opacity', 'transform', 'container-type', 'font-family', 'font-size', 'font-weight',
+  'font-style', 'line-height', 'letter-spacing', 'font-variant-numeric', 'text-align', 'text-transform',
+  'text-decoration-line', 'text-overflow', 'white-space', 'word-break', 'overflow-wrap', 'vertical-align', 'color',
+  'background-color', 'background-image', 'box-shadow', 'outline-style', 'outline-width', 'outline-color', 'cursor',
+  'list-style-type', 'table-layout', 'border-collapse', 'object-fit', 'filter', 'backdrop-filter', 'fill', 'stroke',
+];
+// prettier-ignore
+export const PSEUDO_PROPS = [
+  'content', 'display', 'position', 'top', 'left', 'width', 'height', 'color', 'background-color', 'border-top-width',
+  'border-left-width', 'border-bottom-width', 'border-top-color', 'border-left-color', 'font-size', 'transform',
+];
+
 export function snapshotInPage({ props, pseudoProps, ignore }) {
   const skip = new Set([
     'SCRIPT',

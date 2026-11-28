@@ -27,7 +27,7 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: var(--space-sm) var(--space-md);
-    padding: 10px 0;
+    padding: var(--space-sm) 0;
     border-bottom: 1px solid var(--border);
   }
   .pb-tasks td,

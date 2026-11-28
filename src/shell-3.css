@@ -1,13 +1,13 @@
 /* 外壳：侧栏、导航、主区域、提示条（第 3 份）：这几条要压过排在前面的别的文件里同特异性的写法，所以单独成份、排在后面；另有几条设置总页的页签的写法也要排在这个位置，一起放在这里。顺序见 src/main.tsx */
-:root[data-ui='refined'] .ai-settings-tabs {
+.ai-settings-tabs {
   gap: var(--space-2xs);
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
-:root[data-ui='refined'] .record-view-tabs.fin-tabs button,
-:root[data-ui='refined'] .ai-settings-tabs button {
+.record-view-tabs.fin-tabs button,
+.ai-settings-tabs button {
   min-height: 30px;
   height: 30px;
   padding: 0 var(--space-md);
@@ -19,22 +19,22 @@
   font-weight: 500;
   box-shadow: none;
 }
-:root[data-ui='refined'] .record-view-tabs.fin-tabs button:hover:not(:disabled, .selected) {
+.record-view-tabs.fin-tabs button:hover:not(:disabled, .selected) {
   background: var(--fill-1);
   color: var(--ink);
 }
-:root[data-ui='refined'] .ai-settings-tabs button:hover:not(:disabled, .selected, [aria-selected='true']) {
+.ai-settings-tabs button:hover:not(:disabled, .selected, [aria-selected='true']) {
   background: var(--fill-1);
   color: var(--ink);
 }
-:root[data-ui='refined'] .record-view-tabs.fin-tabs button.selected,
-:root[data-ui='refined'] .ai-settings-tabs button:is(.selected, [aria-selected='true']) {
+.record-view-tabs.fin-tabs button.selected,
+.ai-settings-tabs button:is(.selected, [aria-selected='true']) {
   background: var(--input-bg);
   color: var(--ink);
   box-shadow: var(--segment-shadow);
 }
 /* 底部提示：靠左贴着侧栏，长句子换行，不被推出屏幕 */
-:root[data-ui='refined'] .toast {
+.toast {
   transform: none;
   max-width: min(560px, calc(100vw - var(--sidebar-w) - var(--assistant-w) - 32px));
   border-radius: var(--r-panel);

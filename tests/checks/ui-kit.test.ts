@@ -58,6 +58,106 @@ test('字号、圆角变量只用规定档位', () => {
   assert.deepEqual(radii, ['--r-circle', '--r-control', '--r-inner', '--r-panel', '--r-pill', '--r-small']);
 });
 
+// 间距不在八档上的：tokens.css 最后“间距：不在八档上的”那块起名，并且登记在这里。名单只许变少——
+// 新加要改这里（审的人看得见、先问用户），那块删掉一个这里也要删。写死的数由 stylelint 拦（npm run lint:css）。
+const spacingExceptions: Record<string, string> = {
+  '--gutter-detail': '14px',
+  '--gutter-dialog': '18px',
+  '--button-pad-x': '14px',
+  '--field-pad-y': '5px',
+  '--aii-line-indent': '34px',
+  '--search-icon-room': '35px',
+  '--password-toggle-room': '40px',
+  '--launcher-room': '112px',
+  '--launcher-room-detail': '104px',
+  '--launcher-room-footer': '116px',
+  '--selection-bar-room': '72px',
+  '--oi-selection-bar-room': '64px',
+  '--oi-selection-bar-room-phone': '96px',
+  '--palette-top': '72px',
+  '--empty-pad-y': '65px',
+  '--preview-empty-margin': '40px',
+  '--paper-gap': '4mm',
+  '--paper-list-indent': '1.6em',
+};
+const cssVars = (text: string) =>
+  Object.fromEntries([...text.matchAll(/(--[\w-]+):\s*([^\s;][^;]*);/g)].map((m) => [m[1], m[2].trim()]));
+const cssFiles = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? cssFiles(dir + '/' + e.name) : e.name.endsWith('.css') ? [dir + '/' + e.name] : [],
+  );
+/** src 下每份样式去掉注释后的文字 */
+const cssTexts = () =>
+  cssFiles('src').map((file) => ({ file, text: readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));
+// 间距属性里可以直接写的版式宽度：主区域给侧栏、助手让位（src/shell.css）。也只许变少，用不上了就删
+const layoutWidths = ['--sidebar-w', '--assistant-w'];
+
+test('间距只用八档和登记过的不在档上的变量，登记的只许变少、都还用得上', () => {
+  const css = readFileSync('src/ui/tokens.css', 'utf8');
+  const tiers = Object.fromEntries(Object.entries(cssVars(css)).filter(([k]) => k.startsWith('--space-')));
+  assert.deepEqual(tiers, {
+    '--space-3xs': '2px',
+    '--space-2xs': '4px',
+    '--space-xs': '6px',
+    '--space-sm': '8px',
+    '--space-md': '12px',
+    '--space-lg': '16px',
+    '--space-xl': '20px',
+    '--space-2xl': '24px',
+    '--space-3xl': '32px',
+  });
+  const at = css.indexOf('/* ---- 间距：不在八档上的');
+  assert.ok(at >= 0, 'src/ui/tokens.css 里要有“间距：不在八档上的”那一块');
+  assert.deepEqual(cssVars(css.slice(at, css.indexOf('\n}', at))), spacingExceptions);
+  // 间距属性里直接写的变量（不在 calc() 这类函数里面的）只能是八档、登记过的，或上面那两个版式宽度
+  const allowed = new Set([...Object.keys(tiers), ...Object.keys(spacingExceptions), ...layoutWidths]);
+  const wrong: string[] = [];
+  const direct = new Set<string>();
+  const texts = cssTexts().filter((t) => t.file !== 'src/ui/tokens.css');
+  for (const { file, text } of texts) {
+    for (const m of text.matchAll(/[{;\s]((?:margin|padding)(?:-[a-z]+)*|(?:row-|column-)?gap)\s*:\s*([^\s;{}][^;{}]*)/g)) {
+      let value = m[2];
+      for (let before = ''; before !== value; ) {
+        before = value;
+        value = value.replace(/\b(?!var\()[a-z-]+\((?:[^()]|var\([^()]*\))*\)/g, '');
+      }
+      for (const v of value.matchAll(/var\((--[\w-]+)/g)) {
+        direct.add(v[1]);
+        if (!allowed.has(v[1])) wrong.push(`${file}：${m[1]}: ${m[2].trim()}（${v[1]} 不是间距档位，也没登记）`);
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
+  // 登记表要会过期：登记了却没人用的，删掉
+  const unused = [
+    ...Object.keys(spacingExceptions).filter((k) => !texts.some((t) => t.text.includes(`var(${k})`))),
+    ...layoutWidths.filter((k) => !direct.has(k)),
+  ];
+  assert.deepEqual(unused, [], '登记了没人用（tokens.css 以外一处都没有），从 tokens.css 和这份名单里删掉');
+});
+
+test('“放按钮的地方”这份名单几处一致：以 src/shell-2.css 为准，别处抄的只少点名不了的那两个', () => {
+  const sorted = (list: string) => list.split(',').map((s) => s.trim()).sort();
+  // 按内容认名单：一对括号里同时点了 .record-actions 和 .modal-head 的就是一份（不管第一项是什么、怎么排）
+  const lists: { file: string; items: string[] }[] = [];
+  for (const { file, text } of cssTexts())
+    for (const m of text.matchAll(/\(([^()]*)\)/g)) {
+      const items = sorted(m[1]);
+      if (items.includes('.record-actions') && items.includes('.modal-head')) lists.push({ file, items });
+    }
+  const shell = lists.filter((l) => l.file === 'src/shell-2.css');
+  assert.ok(shell.length >= 1, 'src/shell-2.css 里找不到“放按钮的地方”那份名单');
+  for (const l of shell) assert.deepEqual(l.items, shell[0].items, 'src/shell-2.css 里几条的名单不一样');
+  const expected = shell[0].items.filter((s) => s !== '.topbar-right' && s !== '.section-heading');
+  const copies = lists.filter((l) => l.file !== 'src/shell-2.css');
+  for (const l of copies) assert.deepEqual(l.items, expected, l.file + ' 抄的名单和 src/shell-2.css 对不上，一起改');
+  assert.deepEqual(
+    [...new Set(copies.map((l) => l.file))].sort(),
+    ['src/flow/flow-list.css', 'src/ui/detail-2.css', 'src/ui/elements-2.css'],
+    '抄名单的地方多了或少了：改 src/shell-2.css 那段注释和这里',
+  );
+});
+
 test('可搜索下拉未选择时才要求必填，已选值显示名称', () => {
   const options = [{ value: '1', label: '虚构客户甲' }];
   const empty = renderToStaticMarkup(

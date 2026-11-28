@@ -13,29 +13,25 @@
   padding: var(--space-sm) var(--space-md);
   font-weight: 400;
 }
-.fin-compare tbody tr:last-child td,
-.fin-compare tbody tr:last-child th {
+.fin-compare tbody tr:last-child td {
   border-bottom: 0;
 }
 .fin-compare button.fin-amount {
   all: unset;
   cursor: pointer;
-  font-size: var(--text-lg);
+  min-height: 26px;
+  padding: 0 var(--space-sm);
+  background: transparent;
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
-  color: var(--teal);
+  color: var(--accent-ink);
   text-decoration: underline dotted;
   text-underline-offset: 4px;
 }
 .fin-compare button.fin-amount:hover {
-  color: var(--teal);
   text-decoration: underline;
 }
-.fin-compare button.fin-amount:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
 .fin-compare button.fin-amount[aria-pressed='true'] {
-  color: var(--teal);
   font-weight: 600;
 }
 .fin-compare .fin-profit {
@@ -99,10 +95,6 @@
 .fin-todo button.link-button:hover {
   text-decoration: underline;
 }
-.fin-todo button.link-button:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
 /* 财务卡片内容多少就占多高，不要通用列表的最小高度 */
 .fin-card.business-records,
 .fin-card.business-records .unified-table-region,
@@ -122,9 +114,6 @@
   .fin-compare thead th:first-child,
   .fin-compare tbody th {
     width: 44px;
-  }
-  .fin-compare thead th:first-child {
-    font-size: 0;
   }
   .fin-compare tbody th {
     font-size: var(--text-sm);
@@ -148,13 +137,13 @@
   flex-wrap: wrap;
   gap: var(--space-sm);
 }
-:root[data-ui='refined'] main .fin-extras button.fin-extra,
+main .fin-extras button.fin-extra,
 .fin-extras button.fin-extra {
   display: inline-flex;
   align-items: baseline;
   gap: var(--space-xs);
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--space-sm);
   border: 0;
   border-radius: var(--r-pill);
   background: var(--fill-1);
