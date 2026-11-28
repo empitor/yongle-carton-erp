@@ -106,7 +106,8 @@ test('产品源码只有登记过的几个文件', () => {
 });
 
 test('只有入口用 mod 声明核心里的文件，都不 include 外部内容', () => {
-  const modsOf = (name) => code(source(name)).split('\n').filter((line) => /^\s*(pub\s+)?mod\s+\w+\s*;/.test(line));
+  // 按 \r?\n 分行：检出的文件可能是 CRLF 换行，行尾多一个 \r 会对不上
+  const modsOf = (name) => code(source(name)).split(/\r?\n/).filter((line) => /^\s*(pub\s+)?mod\s+\w+\s*;/.test(line));
   assert.deepEqual(modsOf('lib'), MODULES.filter((m) => m !== 'lib').sort().map((m) => `mod ${m};`));
   for (const name of MODULES.filter((m) => m !== 'lib')) assert.deepEqual(modsOf(name), [], name);
   const lines = SOURCES.flatMap((f) => code(read(join(tauriDir, f))).split('\n'));
@@ -232,6 +233,27 @@ test('不开任何 IPC 权限：各份配置、打包覆盖项、构建脚本、
   for (const file of SOURCES) {
     assert.doesNotMatch(code(read(join(tauriDir, file))), /add_capability|invoke_handler|generate_handler/, file);
   }
+});
+
+// 记住密码交给 WebView2 自己（它默认关着）：主窗口建好就打开、设完读回核对；外壳只开这个开关，不经手密码
+test('主窗口建好后打开 WebView2 自己的密码保存', () => {
+  const window = code(source('window'));
+  const build = /pub fn build_main[\s\S]*?\n\}/.exec(window)?.[0] ?? '';
+  assert.match(build, /save_passwords\(&window\)/, 'build_main 没调 save_passwords');
+  assert.match(window, /\.SetIsPasswordAutosaveEnabled\(true\)/);
+  assert.match(window, /\.IsPasswordAutosaveEnabled\(&mut/, '设完没读回核对');
+});
+
+// 主窗口藏着建好、加载完才露出来：WebView2 要跟着设看不见、看得见，不然一直当自己没显示过，
+// 登录后的“保存密码？”提示没有归属窗口、摆到屏幕左上角外面（实测过）
+test('主窗口藏着建时 WebView2 也设成看不见，露出来时设成看得见', () => {
+  const window = code(source('window'));
+  const build = /pub fn build_main[\s\S]*?\n\}/.exec(window)?.[0] ?? '';
+  const show = /\nfn show\([\s\S]*?\n\}/.exec(window)?.[0] ?? '';
+  assert.match(build, /\.visible\(false\)/, '主窗口不再藏着建了：这条检查跟着改');
+  assert.match(build, /webview_visible\(&window, false\)/, 'build_main 没把 WebView2 设成看不见');
+  assert.match(show, /\.show\(\)[\s\S]*webview_visible\(window, true\)/, 'show 露出窗口后没把 WebView2 设成看得见');
+  assert.match(window, /\.SetIsVisible\(visible\)/);
 });
 
 test('编进程序的权限一条都没有（tauri-build 生成的权限清单是空的）', () => {

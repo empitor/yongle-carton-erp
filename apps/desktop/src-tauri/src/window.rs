@@ -9,6 +9,10 @@ use tauri::{
     AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
 };
 use tauri_plugin_opener::OpenerExt;
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    ICoreWebView2Controller, ICoreWebView2Settings4,
+};
+use windows_core::{Interface, BOOL};
 
 use crate::config::AppConfig;
 use crate::loading::{self, Next, Outcome};
@@ -41,7 +45,60 @@ pub fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     loading::watch(&window, move |url, outcome| {
         after_load(&handle, url.as_ref(), outcome)
     })?;
+    // 开不了只是不问保存密码：记一笔，程序照常起来
+    report(app, "打开密码保存", save_passwords(&window));
+    webview_visible(&window, false);
     Ok(window)
+}
+
+/// 告诉 WebView2 主窗口现在看不看得见：建好时（窗口还藏着）设成看不见，露出来（show）时设成看得见。
+/// 窗口藏着建、之后只显示窗口的话，WebView2 一直当自己没显示过，登录后的“保存密码？”提示
+/// 没有归属窗口、摆到屏幕左上角外面；再设一次看得见就摆在主窗口右上角。设失败只记日志
+fn webview_visible(window: &WebviewWindow, visible: bool) {
+    let app = window.app_handle().clone();
+    let result = window.with_webview(move |webview| {
+        // SAFETY: controller 是 Tauri 交来的、活着的 WebView2
+        let result = unsafe { webview.controller().SetIsVisible(visible) };
+        report(&app, "设置网页可见", result);
+    });
+    report(window.app_handle(), "设置网页可见", result);
+}
+
+/// 打开 WebView2 自己的密码保存（和 Edge 一样：登录后问要不要保存，下次打开自动填上；
+/// 存在这台电脑这个 Windows 账号下）。外壳只开这个开关，不经手密码。
+/// WebView2 默认关着；同一个配置（profile）的窗口共用这个值、设了马上生效，所以网页弹出的新窗口不用另设。
+/// 在主线程上调时立刻设好（建好主窗口后马上调，登录页还没出来）
+fn save_passwords(window: &WebviewWindow) -> tauri::Result<()> {
+    let app = window.app_handle().clone();
+    window.with_webview(move |webview| {
+        let result = autosave_outcome(enable_autosave(&webview.controller()));
+        report(&app, "打开密码保存", result);
+    })
+}
+
+/// 设成开着，再读回来
+fn enable_autosave(controller: &ICoreWebView2Controller) -> windows_core::Result<bool> {
+    let mut on = BOOL::default();
+    // SAFETY: controller 是 Tauri 交来的、活着的 WebView2；出参是局部变量。
+    // 这个开关在第四版设置接口上（运行库太旧没有就报错、记日志）
+    unsafe {
+        let settings = controller
+            .CoreWebView2()?
+            .Settings()?
+            .cast::<ICoreWebView2Settings4>()?;
+        settings.SetIsPasswordAutosaveEnabled(true)?;
+        settings.IsPasswordAutosaveEnabled(&mut on)?;
+    }
+    Ok(on.as_bool())
+}
+
+/// 读回开着才算成功；读回关着、设或读出错都要记日志
+fn autosave_outcome(read_back: windows_core::Result<bool>) -> Result<(), String> {
+    match read_back {
+        Ok(true) => Ok(()),
+        Ok(false) => Err("设了以后读回来还是关着".into()),
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 fn after_load(app: &AppHandle, url: Option<&Url>, outcome: Outcome) {
@@ -193,6 +250,7 @@ pub fn show_main(app: &AppHandle) {
 fn show(app: &AppHandle, window: &WebviewWindow) {
     report(app, "恢复窗口", window.unminimize());
     report(app, "显示窗口", window.show());
+    webview_visible(window, true);
     report(app, "切到前台", window.set_focus());
 }
 
@@ -203,5 +261,26 @@ pub fn hide_on_close(window: &Window, event: &WindowEvent) {
             api.prevent_close();
             report(window.app_handle(), "收进托盘", window.hide());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn password_saving_counts_as_on_only_when_it_reads_back_on() {
+        assert_eq!(autosave_outcome(Ok(true)), Ok(()));
+        assert_eq!(
+            autosave_outcome(Ok(false)),
+            Err("设了以后读回来还是关着".into())
+        );
+        // 运行库太旧、没有第四版设置接口时 cast 报 E_NOINTERFACE
+        let missing =
+            windows_core::Error::from_hresult(windows_core::HRESULT(0x8000_4002_u32 as i32));
+        assert_eq!(
+            autosave_outcome(Err(missing.clone())),
+            Err(missing.to_string())
+        );
     }
 }
