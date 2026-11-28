@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { readCatalog, type CatalogLists } from '../recordkit/catalog-api';
-import { SelectionBar } from '../ui/index';
+import { SelectionBar, useLoad } from '../ui/index';
 import { today } from '../../shared/core/index';
 import { isPhoneNow } from '../ui/index';
 import { quantityString, quantityUnits } from '../../shared/core/index';
@@ -84,28 +84,22 @@ function shippable(orders: Orders, items: Items) {
   return rows.sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate));
 }
 
-/** 读还没发完的订单和成品库存品；业务变了（revision）重读，勾选清空 */
+const noOrders: Orders = [],
+  noItems: Items = [];
+
+/**
+ * 读还没发完的订单和成品库存品；业务变了（revision）重读，读完之前照常显示上一次的，新的到了勾选才清空。
+ * 读不到就留着上一次的（第一次就没读到则不显示“可发货”这一块）：它只是送货页上方的快捷入口，
+ * 页头“安排送货”打开的窗口自己读、读不到会说原因。
+ */
 function useShipData(revision: number) {
-  const [orders, setOrders] = useState<Orders>([]),
-    [items, setItems] = useState<Items>([]),
-    [checked, setChecked] = useState<string[]>([]);
-  useEffect(() => {
-    let active = true;
-    readCatalog(['pendingOrders', 'finishedItems'])
-      .then(({ pendingOrders: o, finishedItems: i }) => {
-        if (active) {
-          setOrders(o);
-          setItems(i);
-          setChecked([]);
-        }
-      })
-      // 读不到就不显示“可发货”这一块：它只是送货页上方的快捷入口，页头“安排送货”打开的窗口自己读、读不到会说原因
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [revision]);
-  return { orders, items, checked, setChecked };
+  const { data } = useLoad('ready-to-ship', () => readCatalog(['pendingOrders', 'finishedItems']), revision);
+  // 勾选记着是对哪一份数据勾的：重读到新的一份就不算数
+  const [picked, setPicked] = useState<{ of: typeof data; keys: string[] }>({ of: null, keys: [] });
+  const keysFor = (p: typeof picked) => (p.of === data ? p.keys : []);
+  const setChecked = (next: (keys: string[]) => string[]) => setPicked((p) => ({ of: data, keys: next(keysFor(p)) }));
+  const checked = keysFor(picked);
+  return { orders: data?.pendingOrders ?? noOrders, items: data?.finishedItems ?? noItems, checked, setChecked };
 }
 
 // 默认摊开几行：手机上少一点，下面的送货单不被挤到第二屏以外
@@ -192,7 +186,7 @@ export default function ReadyToShip({ revision, create }: Props) {
             );
           },
         }}
-        onClear={() => setChecked([])}
+        onClear={() => setChecked(() => [])}
       />
     </section>
   );

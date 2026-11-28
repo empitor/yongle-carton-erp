@@ -20,7 +20,7 @@ const batchFields = (module: string, chosen: ListedRecord[]) => [
 ];
 
 /**
- * 选中几条以后出现的一排操作：归档、恢复、批量修改、删除、取消选择；
+ * 选中几条以后出现的一排操作：归档、恢复、批量修改、删除、清除选择；
  * 点了“批量修改”下面再出一行：选字段、填新值，“核对并批量保存”先弹确认窗（由数据管理窗口弹）。
  */
 export default function BulkBar({
@@ -71,7 +71,7 @@ export default function BulkBar({
           删除
         </button>
         <button className="adm-data-clear" onClick={clear}>
-          取消选择
+          清除选择
         </button>
       </div>
       {batch && (

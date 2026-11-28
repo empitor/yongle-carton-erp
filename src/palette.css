@@ -5,7 +5,7 @@
   z-index: var(--z-palette);
   display: flex;
   justify-content: center;
-  padding-top: 72px;
+  padding-top: var(--palette-top);
   background: var(--overlay);
 }
 .palette {
@@ -26,9 +26,6 @@
   border-bottom: 1px solid var(--border);
   border-radius: 0;
   font-size: var(--text-md);
-}
-.palette input:focus-visible {
-  outline: none;
 }
 .palette-list {
   overflow: auto;

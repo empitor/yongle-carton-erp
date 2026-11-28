@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DetailPanel, ActionBar, Facts, Hint, Section, notify, useAction } from '../../ui/index';
+import { DetailPanel, ActionBar, Facts, FormMessage, Hint, Section, notify, useAction } from '../../ui/index';
 import { pageHref, today } from '../../../shared/core/index';
 import { useAccountNames } from '../editor';
 import { useSourceVoucher } from '../source-voucher';
@@ -69,7 +69,7 @@ export default function ExpensePanel({
           />
         }
       >
-        {action.error && <Hint tone="danger">{action.error}</Hint>}
+        <FormMessage>{action.error}</FormMessage>
         {row.status === 'rejected' && <Hint tone="warning">已退回，改好后重新提交审批。</Hint>}
         {row.status === 'approved' && <Hint>付款前，这张费用单的凭证要先记账。</Hint>}
         <Section title="基本信息">

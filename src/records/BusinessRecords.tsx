@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { compareRecords, type RecordSort } from '../../shared/core/index';
 import { type RecordEntity } from '../../shared/business/index';
 import { canEditBusiness, useAuthState, LIST_PAGE_SIZE } from '../ui/index';
-import { Hint, Pagination } from '../ui/index';
+import { FormMessage, Hint, Pagination } from '../ui/index';
 import RecordTable from './RecordTable';
 import RecordSelectionBar from './RecordSelectionBar';
 import RecordPanel from './RecordPanel';
@@ -183,11 +183,14 @@ export default function BusinessRecords<E extends RecordEntity>({
   return (
     <section className="panel business-records" data-entity={entity}>
       <h2 className="sr-only">{noun.noun}列表</h2>
-      {s.message && (
-        <Hint tone={s.message.tone} role="alert">
-          {s.message.text}
-        </Hint>
-      )}
+      {s.message &&
+        (s.message.tone === 'danger' ? (
+          <FormMessage>{s.message.text}</FormMessage>
+        ) : (
+          <Hint tone={s.message.tone} role="alert">
+            {s.message.text}
+          </Hint>
+        ))}
       <RecordTable
         entity={entity}
         noun={noun.noun}

@@ -53,7 +53,7 @@ export type { StockBatchesResponse, StockBatchView } from './flow/stock-batches.
 export { deliveryBlockers, deliveryCandidates, pendingByOrderLine, planOrderDelivery, selectedStockUnits, specificationMismatch, specificationMismatchText, stockByProduct } from './flow/warehouse-delivery.js';
 export { deliveryPlan, deliverySiteSnapshot, openOrder, overOrderLines } from './flow/delivery-plan.js';
 export type { PlanPreset } from './flow/delivery-plan.js';
-export type { Listed, ProductDetailRecord, ProductListRow, RecordsApi } from './orders/records-api.js';
+export type { Listed, ProductDetailRecord, RecordsApi } from './orders/records-api.js';
 export { customerQuerySchema, orderQuerySchema, productQuerySchema } from './orders/record-queries.js';
 export { orderInRange, orderMatches, orderStatusMatches } from './orders/order-filter.js';
 export { DELETION_MAX_RECORDS, deletionRequestSchema, deletionResultSchema, deletionSelection, impactRowSchema, inventoryPolicies } from './lifecycle/deletion-request.js';

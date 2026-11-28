@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { specLine } from '../../shared/business/index';
 import { DetailPanel } from '../ui/index';
-import { ActionBar, Hint, StatusChip } from '../ui/index';
+import { ActionBar, FormMessage, StatusChip } from '../ui/index';
 import { purchasingDetails } from './PurchasingDetails';
 import { orderDisplayStatus } from '../../shared/core/index';
 import { type RecordEntity } from '../../shared/business/index';
@@ -166,9 +166,7 @@ export default function RecordPanel<E extends RecordEntity>({
       next={next}
     >
       {actions.related.error && !['orders', 'purchases'].includes(entity) && (
-        <Hint tone="danger" role="alert">
-          {actions.related.error}
-        </Hint>
+        <FormMessage>{actions.related.error}</FormMessage>
       )}
       {bodies[entity](row, { correctReceipt, related: actions.related })}
       {actions.dialogs}

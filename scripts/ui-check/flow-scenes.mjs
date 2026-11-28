@@ -6,7 +6,7 @@
 // - 派生凭证的撤回、红字冲销：保证金、票据、资产处置、坏账、费用报销各打开一次（没记账的撤回到底）
 // - 入过账的送货单被删、被更正：业务单据里同一张单据的几条挨着，被替代的说明和按钮；其他支出详情的科目名
 // 种子是虚构数据；脚本只走公开接口（财务的服务不对脚本开放）。
-import { call as callOn, checkConsole, fail, go, login, openChrome } from './lib.mjs';
+import { businessDay, call as callOn, checkConsole, fail, go, login, openChrome } from './lib.mjs';
 import { financeKit, period, shotsDir as out, today } from './finance-kit.mjs';
 const { context, page, consoleErrors } = await openChrome({ width: 1440, height: 900 });
 await login(page);
@@ -203,7 +203,7 @@ const withdrawWith = async (label) => {
     else log('  这笔保证金没有退回、转抵记录');
   }
   // 没记账的票据：撤回收票，票据成“已作废”
-  const note = await fin('POST', '/notes', { kind: 'receivable', partyId: party, number: 'XN-' + Date.now(), bank: '虚构银行', date: today, dueDate: today.slice(0, 8) + '28', amount: 30000, allocations: [] });
+  const note = await fin('POST', '/notes', { kind: 'receivable', partyId: party, number: 'XN-' + Date.now(), bank: '虚构银行', date: today, dueDate: businessDay(30), amount: 30000, allocations: [] });
   if (note.error) fail('造票据失败：' + note.error);
   else if (await openMore('#finance-cash?tab=notes', '', note.number || '虚构银行', '撤回')) {
     await shot('source-note-withdraw');
@@ -351,7 +351,8 @@ const withdrawWith = async (label) => {
     }
     await go(page, '#finance-ledger?tab=events');
     await page.getByLabel('单据状态').selectOption('');
-    await page.locator('.fin-table tbody tr.record-row').first().waitFor();
+    // 等“全部”的列表换上来再读：只等第一行，会读到切换前那份只列差异的表
+    await page.locator('.fin-table tbody tr.record-row', { hasText: d.number }).nth(1).waitFor({ timeout: 8000 }).catch(() => {});
     const rows = await page.locator('.fin-table tbody tr.record-row').allInnerTexts();
     const numberOf = (text) => text.match(/[A-Z]{2,}-\d{8}-\d+/)?.[0];
     const places = new Map();

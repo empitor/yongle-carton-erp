@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useState } from 'react';
 import { pageParams, type Customer, type Order, type Product } from '../../shared/core/index';
-import { emit, listen, readOnlyNotice } from '../ui/index';
-import { readRecord } from '../recordkit/record-api';
+import { emit, readOnlyNotice } from '../ui/index';
 
 // 编辑窗点了才用，按需加载
 const CustomerEditor = lazy(() => import('../editors/CustomerEditor'));
@@ -15,29 +14,6 @@ export type RecordEditor =
   | { kind: 'orders'; value?: Order; preset?: { customerId?: number; productIds?: number[] } }
   | null;
 
-type OpenEditor = NonNullable<RecordEditor>;
-
-/** 按主键重读开着的这一条（订单、客户、产品） */
-async function reread(current: OpenEditor, id: number): Promise<OpenEditor> {
-  switch (current.kind) {
-    case 'orders':
-      return { kind: 'orders', value: await readRecord('orders', id) };
-    case 'customers':
-      return { kind: 'customers', value: await readRecord('customers', id) };
-    case 'products':
-      return { kind: 'products', value: await readRecord('products', id) };
-  }
-}
-
-/** 还开着同一条才换成重读到的内容（订单窗原来带的预填照旧） */
-function withFresh(latest: RecordEditor, fresh: OpenEditor): RecordEditor {
-  if (!latest || latest.value?.id !== fresh.value?.id) return latest;
-  if (latest.kind === 'orders' && fresh.kind === 'orders') return { ...latest, value: fresh.value };
-  if (latest.kind === 'customers' && fresh.kind === 'customers') return { ...latest, value: fresh.value };
-  if (latest.kind === 'products' && fresh.kind === 'products') return { ...latest, value: fresh.value };
-  return latest;
-}
-
 /** #orders?create=1 新建订单时的预填：从客户、产品“新建订单”过来的客户或产品；不是新建订单的地址给 null */
 export function orderCreatePreset(routeKey: string) {
   const { create, customer, products } = pageParams('orders', routeKey);
@@ -45,8 +21,9 @@ export function orderCreatePreset(routeKey: string) {
 }
 
 /**
- * 编辑窗开哪个：换页就关；#orders?create=1 打开新建订单（只读账号只说一句为什么）；
- * 业务数据变了，开着的那条按主键重读，免得拿旧版本去存。
+ * 编辑窗开哪个：换页就关；#orders?create=1 打开新建订单（只读账号只说一句为什么）。
+ * 业务数据变了不重读开着的那条：编辑窗一直用打开时读到的内容和版本号，填的不丢；
+ * 别处先改过的，保存时服务端按版本号拒收，编辑窗照常显示原因。
  */
 export function useRecordEditor({
   page,
@@ -77,20 +54,6 @@ export function useRecordEditor({
     }
     setEditor({ kind: 'orders', preset });
   }, [page, routeKey, signedIn, canCreate]);
-  useEffect(
-    () =>
-      listen('erp-business-changed', () =>
-        setEditor((current) => {
-          if (current?.value?.id)
-            void reread(current, current.value.id)
-              .then((fresh) => setEditor((latest) => withFresh(latest, fresh)))
-              // 重读没读到（断网、刚被删）：编辑窗留着打开时的内容，保存时服务端按版本号把关
-              .catch(() => {});
-          return current;
-        }),
-      ),
-    [],
-  );
   return { editor, setEditor };
 }
 
@@ -145,7 +108,7 @@ export default function RecordEditors({
         {editor?.kind === 'orders' && !waitsForProducts(editor, products.length > 0, loading) && (
           <OrderEditor
             loading={loading}
-            key={editor.value ? editor.value.id + ':' + editor.value.version : 'new:' + routeKey}
+            key={editor.value ? editor.value.id : 'new:' + routeKey}
             value={editor.value}
             preset={editor.preset}
             customers={customers}

@@ -1,8 +1,5 @@
 /* 右侧详情面板和详情里的分节、事实、明细表 */
 /* 业务维护：常规操作行内，危险操作单独分区。 */
-.record-view-tabs .selected {
-  border-color: var(--border-strong);
-}
 .line-table td small {
   display: block;
   color: var(--text-secondary);
@@ -12,7 +9,7 @@
 .line-table input[type='checkbox'] {
   width: auto;
   min-height: 0;
-  margin: 9px 0 0;
+  margin: var(--space-sm) 0 0;
 }
 .line-table tfoot td {
   padding-top: var(--space-sm);
@@ -24,15 +21,11 @@
 .line-table tfoot td.num {
   text-align: right;
 }
-.line-card > .record-hint {
+.line-card > :is(.record-hint, .form-message) {
   margin: 0 0 var(--space-md);
 }
 .record-view-tabs {
   border: 0;
-}
-.record-view-tabs button.selected {
-  border-bottom-color: var(--teal);
-  font-weight: 600;
 }
 
 /* 右侧详情面板：不遮罩、不打断列表 */

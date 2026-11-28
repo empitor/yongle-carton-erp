@@ -32,7 +32,7 @@
   max-height: 65vh;
   overflow: auto;
   display: flex;
-  gap: 4mm;
+  gap: var(--paper-gap);
   line-height: 1.45;
 }
 .business-form-preview.paper-a4.paper-portrait {
@@ -78,7 +78,7 @@
   grid-template-columns: 36% 28% 36%;
   align-items: center;
   gap: var(--space-sm);
-  margin-bottom: 10px;
+  margin-bottom: var(--space-sm);
 }
 .paper-company > .brand-logo {
   --teal: var(--paper-logo-teal);
@@ -177,7 +177,7 @@
 }
 .paper-terms {
   margin: var(--space-xs) 0 0;
-  padding-left: 1.6em;
+  padding-left: var(--paper-list-indent);
   font-size: var(--paper-text-note);
   color: var(--paper-terms);
 }

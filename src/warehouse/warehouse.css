@@ -34,14 +34,14 @@
   font-size: var(--text-xs);
   background: var(--accent-soft);
   color: var(--muted);
-  padding: 3px 7px;
+  padding: var(--space-3xs) var(--space-xs);
   border-radius: var(--r-small);
   font-style: normal;
   margin-left: var(--space-xs);
 }
 .text-button {
   border: 0;
-  padding: 3px 0;
+  padding: var(--space-3xs) 0;
   color: var(--accent-ink);
   background: transparent;
   font-size: var(--text-xs);
@@ -57,7 +57,7 @@
 .movement-scope {
   font-size: var(--text-xs);
   color: var(--muted);
-  padding: 10px var(--space-xl);
+  padding: var(--space-sm) var(--space-xl);
   border-bottom: 1px solid var(--border);
   line-height: 1.7;
 }
@@ -67,15 +67,15 @@
   min-height: 32px;
 }
 .business-records .section-heading > div > span {
-  margin-top: 5px;
+  margin-top: var(--space-2xs);
   line-height: 1.8;
 }
 .record-context {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-sm);
   flex-wrap: wrap;
-  padding: 11px 21px;
+  padding: var(--space-md) var(--space-xl);
   background: var(--surface-muted);
   font-size: var(--text-xs);
   line-height: 1.8;
@@ -93,7 +93,7 @@
   gap: var(--space-lg);
 }
 /* 列表工具栏和下面的间距由页面的 gap 给，不再加工具栏自己的下边距 */
-:root[data-ui='refined'] .arrival-warehouse > .list-toolbar {
+.arrival-warehouse > .list-toolbar {
   margin-bottom: 0;
 }
 .arrival-warehouse .business-records > .unified-table-region > .arrival-table > thead > tr > th:first-child,
@@ -172,7 +172,7 @@
   grid-template-columns: minmax(160px, 1.2fr) minmax(0, 2fr) auto auto;
   align-items: center;
   gap: var(--space-md);
-  padding: 10px var(--space-lg);
+  padding: var(--space-sm) var(--space-lg);
   border-top: 0.5px solid var(--sep, var(--border));
 }
 .wh-pending-main {
@@ -236,7 +236,7 @@
     padding: var(--space-sm) 0;
     border-bottom: 1px solid var(--border);
   }
-  /* 一行的分隔线画在 tr 上，格子自己不画线、不留上下边距：要压过精致版式窗口里明细格的细线（dialogs.css）和文字格的上边距 */
+  /* 一行的分隔线画在 tr 上，格子自己不画线、不留上下边距：要压过窗口里明细格的细线（dialogs.css）和文字格的上边距 */
   :root .management-dialog .line-table.wh-plan-lines tr > td {
     width: auto;
     padding: 0;
@@ -287,7 +287,7 @@ button.wh-ready-more {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 15px;
+  gap: var(--space-lg);
   margin: 0;
   padding: var(--space-sm) var(--space-md);
   min-height: 40px;

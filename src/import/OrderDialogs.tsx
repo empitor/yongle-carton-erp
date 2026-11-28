@@ -32,11 +32,13 @@ export function DeleteFilesDialog({
     >
       <div className="aii-stack">
         <FileNames names={names} />
-        <Hint tone={permanent ? 'danger' : 'info'}>
-          {permanent
-            ? '原件、识别结果和修改历史都会删掉，不能恢复。正式的客户、产品和订单不受影响。'
-            : '会取消正在进行的识别；原件和识别结果保留，在“更多 → 历史与归档”里能恢复。正式的客户、产品和订单不受影响。'}
-        </Hint>
+        {permanent ? (
+          <FormMessage>原件、识别结果和修改历史都会删掉，不能恢复。正式的客户、产品和订单不受影响。</FormMessage>
+        ) : (
+          <Hint tone="info">
+            会取消正在进行的识别；原件和识别结果保留，在“更多 → 历史与归档”里能恢复。正式的客户、产品和订单不受影响。
+          </Hint>
+        )}
       </div>
     </ConfirmDialog>
   );

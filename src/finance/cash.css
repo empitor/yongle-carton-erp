@@ -56,7 +56,7 @@
 }
 button.fin-row-action {
   min-height: 28px;
-  padding: var(--space-3xs) 10px;
+  padding: var(--space-3xs) var(--space-sm);
   font-size: var(--text-sm);
 }
 
@@ -91,7 +91,7 @@ button.fin-link-button:hover:not(:disabled) {
   font-size: var(--text-xs);
 }
 .line-table.fin-alloc-table td:not(.num) {
-  padding-top: 7px;
+  padding-top: var(--space-xs);
   font-size: var(--text-sm);
 }
 .line-table.fin-alloc-table td.fin-line-amount {

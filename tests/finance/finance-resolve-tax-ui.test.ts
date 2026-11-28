@@ -1,6 +1,6 @@
 // 财务页面上的税率，和补扫认税率同一套（shared/finance 的 financeTaxRateReady、documentTaxRate）：
 // 单张补税率按这一行税率从哪来预填，认不出的不预填（src/finance/flow/ResolveTax.tsx 的 resolveLine）；
-// 来源单据详情的税率财务认得出的一律带 %，认不出的标出来（src/finance/SourceDetail.tsx）。纯函数和渲染成 HTML，虚构数据。
+// 来源单据详情的税率财务认得出的一律带 %，认不出的标出来，单价去尾零、表头带单位（src/finance/SourceDetail.tsx）。纯函数和渲染成 HTML，虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
@@ -96,4 +96,20 @@ test('财务来源详情的税率和补扫同一套认法：认得出的一律�
   const lines = cases.map(([taxRate], i) => ({ productName: '虚构纸箱' + i, quantity: '1', unit: '只', unitPriceExact: '1.0000', taxRate, taxMode: '含税' }));
   const html = renderToStaticMarkup(h(SourceDetail, { row: sourceRow(lines) }));
   cases.forEach(([taxRate, shown], i) => assert.equal(rateCell(html, '虚构纸箱' + i), shown, String(taxRate)));
+});
+
+test('财务来源详情的单价：表头写“单价（元）”，精确价和原单价都去尾零（2.7600 写 2.76），都没有写“—”', () => {
+  const lines: SourceLine[] = [
+    { productName: '虚构纸板A', quantity: '1100', unit: '张', unitPrice: '2.7600' },
+    { productName: '虚构纸板B', quantity: '1', unit: '张', unitPriceExact: '2.5000', unitPrice: '2.5' },
+    { productName: '虚构纸板C', quantity: '1', unit: '张' },
+  ];
+  const html = renderToStaticMarkup(h(SourceDetail, { row: sourceRow(lines) }));
+  assert.match(html, /<th class="num">单价（元）<\/th>/);
+  /** 品名是 name 的那一行的单价格（第二个数字格） */
+  const priceCell = (name: string) =>
+    html.split('<tr>').find((r) => r.startsWith('<td>' + name + '</td>'))?.split('<td class="num">')[2]?.split('</td>')[0];
+  assert.equal(priceCell('虚构纸板A'), '2.76');
+  assert.equal(priceCell('虚构纸板B'), '2.50');
+  assert.equal(priceCell('虚构纸板C'), '—');
 });

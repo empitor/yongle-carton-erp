@@ -312,8 +312,24 @@ function ruleHits(curDir, MODES) {
   const never = [...all].filter((k) => !hit.has(k) && !untestable.has(k));
   return { hit, all, untestable, never };
 }
-function neverHitLines(never) {
-  const idx = sourceIndex();
+/** 规则在哪一块：src/ui 是基础件，src 根目录和 src/mobile 是外壳，别的是业务模块 */
+const area = (at) =>
+  !at ? '没对上' : at.startsWith('src/ui/') ? 'src/ui' : /^src\/(mobile\/)?[^/]+$/.test(at) ? '外壳' : '业务模块';
+/** 从没命中的按块分：“块 从没命中/共几条” */
+function areaLine({ all, hit, untestable }, idx) {
+  const count = {};
+  for (const k of all) {
+    if (untestable.has(k)) continue;
+    const at = idx.get(normSel(k.split('⟫')[1]))?.[0]?.split(':')[0];
+    const c = (count[area(at)] ??= [0, 0]);
+    c[1]++;
+    if (!hit.has(k)) c[0]++;
+  }
+  return Object.entries(count)
+    .map(([a, [n, t]]) => `${a} ${n}/${t}（${((n / t) * 100).toFixed(0)}%）`)
+    .join('，');
+}
+function neverHitLines(never, idx) {
   const neverLines = never.map((k) => {
     const [media, sel] = k.split('⟫');
     const at = idx.get(normSel(sel));
@@ -344,7 +360,24 @@ function coverageLines(curDir, MODES) {
   );
 }
 
-function reportHead({ baseDir, curDir, modeCount, unstable, scenes, rules, covLines }) {
+/** 两遍的业务日（style-compare.mjs 写在 _status.json 里）；不是同一天时种子数据的日期都不一样，比了也白比 */
+function dayLine(baseDir, curDir) {
+  const day = (d) => {
+    const f = join(d, '_status.json');
+    return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).day : undefined;
+  };
+  const [a, b] = [day(baseDir), day(curDir)];
+  if (a && a === b) return `- 业务日：${a}（两遍同一天）`;
+  return `- **业务日不一样：基线 ${a || '没记'}，这一遍 ${b || '没记'}**。种子数据的日期跟着业务日走，先重跑 baseline。`;
+}
+
+/** 基线里标了抖动像素的截图张数 */
+const maskCount = (baseDir) =>
+  readdirSync(baseDir, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .reduce((n, e) => n + readdirSync(join(baseDir, e.name)).filter((f) => f.endsWith('.mask.gz')).length, 0);
+
+function reportHead({ baseDir, curDir, modeCount, unstable, scenes, rules, covLines, areas }) {
   const { compared, scenesWithDiff, totalStyle, totalDom, totalPx, missing } = scenes;
   const { all, hit, never, untestable } = rules;
   return [
@@ -352,12 +385,14 @@ function reportHead({ baseDir, curDir, modeCount, unstable, scenes, rules, covLi
     '',
     `- 基线：${baseDir}`,
     `- 这一遍：${curDir}`,
+    dayLine(baseDir, curDir),
     `- 比了 ${compared} 个状态（${modeCount} 种模式），**有差异的 ${scenesWithDiff} 个**：样式或位置变了的元素 ${totalStyle} 个，结构变了 ${totalDom} 处，不同的像素 ${totalPx} 个。`,
-    `- 基线两遍之间会变、已跳过的（抖动）：${Object.values(unstable).reduce((a, m) => a + Object.keys(m).length, 0)} 个状态里的 ${Object.values(unstable).reduce((a, m) => a + Object.values(m).reduce((b, s) => b + Object.keys(s).length, 0), 0)} 个元素，以及 *.mask.gz 标出的像素。`,
+    `- 基线两遍之间会变、已跳过的（抖动）：${Object.values(unstable).reduce((a, m) => a + Object.keys(m).length, 0)} 个状态里的 ${Object.values(unstable).reduce((a, m) => a + Object.values(m).reduce((b, s) => b + Object.keys(s).length, 0), 0)} 个元素，以及 ${maskCount(baseDir)} 张截图里 *.mask.gz 标出的像素。`,
     missing.length
       ? `- 基线有、这一遍没截到的 ${missing.length} 个（用了 --only、--modes 时正常）：${missing.slice(0, 10).join('、')}${missing.length > 10 ? '……' : ''}`
       : '- 基线里的状态这一遍都截到了。',
     `- 样式规则（按选择器算，伪类按元素在就算${missing.length ? '；这一遍没跑全，下面的数只算跑了的状态' : ''}）：共 ${all.size} 条，命中过 ${hit.size} 条，**从没命中 ${never.length} 条**（清单：从没命中的规则.txt），查不了的 ${untestable.size} 条。`,
+    `- 从没命中按块分（从没命中/共）：${areas}`,
     `- Chrome 覆盖率：${covLines.join('；') || '没有记录'}`,
     '',
     '## 有差异的状态',
@@ -378,14 +413,16 @@ export async function compare({ dir, MODES, modeCount }) {
   const scenes = await diffScenes({ baseDir, curDir, diffDir, MODES, unstable });
   writeFileSync(join(dir, '_细节.json'), JSON.stringify(scenes.details));
   const rules = ruleHits(curDir, MODES);
-  writeFileSync(join(dir, '从没命中的规则.txt'), neverHitLines(rules.never).join('\n') + '\n');
+  const idx = sourceIndex();
+  writeFileSync(join(dir, '从没命中的规则.txt'), neverHitLines(rules.never, idx).join('\n') + '\n');
   const covLines = coverageLines(curDir, MODES);
-  const head = reportHead({ baseDir, curDir, modeCount, unstable, scenes, rules, covLines });
+  const areas = areaLine(rules, idx);
+  const head = reportHead({ baseDir, curDir, modeCount, unstable, scenes, rules, covLines, areas });
   writeFileSync(
     join(dir, '对比结果.md'),
     [...head, ...(scenes.lines.length ? scenes.lines : ['没有。'])].join('\n') + '\n',
   );
-  console.log(head.slice(4, 8).join('\n'));
+  console.log(head.slice(4, 11).join('\n'));
   console.log('详情：' + join(dir, '对比结果.md'));
   return scenes.scenesWithDiff;
 }

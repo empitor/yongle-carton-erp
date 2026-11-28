@@ -1,63 +1,27 @@
 // 样式比对要走的页面和状态（style-compare.mjs 用）。只打开、点开、再关掉，不保存任何东西；
-// 唯一的写入是准备阶段在隔离实例里启用财务（虚构数据，每次都是全新实例）。
-// 每个状态：{ id, hash, act?(page, h), modes? }。act 抛错就记成“造不出来”，接着跑下一个。
-
-const dialog = (page) => page.locator('[role="dialog"][aria-modal="true"]').last();
-/** 点一下：先正常点；被别的东西挡住、或者元素一直在动（右下角的小人）点不上，再强制点 */
-async function press(locator) {
-  try {
-    await locator.click({ timeout: 3000 });
-  } catch {
-    await locator.click({ timeout: 3000, force: true });
-  }
-}
-
-const visible = (locator) => locator.filter({ visible: true }).first();
-
-/** 点开列表第一行（排产板点第一张卡片），等右侧详情出来 */
-async function openFirstRow(page) {
-  const row = visible(page.locator('main tbody tr, main .board-card'));
-  await row.waitFor({ timeout: 5000 });
-  await press(row);
-  await page.locator('.detail-panel').first().waitFor({ timeout: 5000 });
-  // 手机上详情是滑进来的，等停稳再点里面的按钮，不然点“更多”时页面滚动的距离每次不一样
-  await page.waitForTimeout(600);
-}
-/** 详情里的“更多”菜单 */
-async function openMore(page) {
-  await openFirstRow(page);
-  const more = visible(
-    page.locator('.detail-panel summary, .detail-panel button').filter({ hasText: '更多' }),
-  );
-  await more.waitFor({ timeout: 3000 });
-  await press(more);
-  // 页头也可能有一个收着的“更多”，只等看得见的菜单项
-  await visible(page.locator('[role="menuitem"]')).waitFor({ timeout: 3000 });
-}
-/** 详情里的“编辑”：有按钮点按钮，没有就到“更多”里找 */
-async function openEdit(page) {
-  await openFirstRow(page);
-  const button = visible(
-    page.locator('.detail-panel').getByRole('button', { name: '编辑', exact: true }),
-  );
-  if (await button.count()) await press(button);
-  else {
-    await openMore(page);
-    await press(visible(page.getByRole('menuitem', { name: /^(编辑|修改)/ })));
-  }
-  await dialog(page).waitFor({ timeout: 5000 });
-}
-/** 页头的主按钮（新建、登记一类） */
-async function openPrimary(page) {
-  await press(
-    page.locator('main .page-actions button.primary, main .page-heading button.primary').first(),
-  );
-  await dialog(page).waitFor({ timeout: 5000 });
-}
+// 唯一的写入在准备阶段（setupActions，只在电脑浅色里、各模式开跑之前）：启用财务、给助手留一段带确认卡片的对话。
+// 每个状态：{ id, hash, act?(page), modes? }。act 抛错就记成“造不出来”，接着跑下一个。
+// 基础件和业务的状态在 style-scenes-more.mjs，按钮的四种状态在 style-scenes-states.mjs，小动作在 style-act.mjs。
+import {
+  api,
+  dialog,
+  emit,
+  fromAccountMenu,
+  fromHeadingMore,
+  openEdit,
+  openFirstRow,
+  openMore,
+  openPrimary,
+  press,
+  visible,
+} from './style-act.mjs';
+import { baseScenes, businessScenes } from './style-scenes-more.mjs';
+import { buttonStateScenes } from './style-scenes-states.mjs';
 
 const pages = [
   ['首页', '#'],
   ['业务概览', '#dashboard'],
+  ['经营概况', '#dashboard?view=overview'],
   ['订单', '#orders'],
   ['客户', '#customers'],
   ['产品', '#products'],
@@ -65,11 +29,10 @@ const pages = [
   ['收件箱', '#inbox'],
   ['AI导入', '#ai-import'],
   ['AI设置', '#ai-settings'],
+  ['AI设置-提示词', '#ai-settings?tab=prompts'],
   ['AI设置-单据模板', '#ai-settings?tab=templates'],
+  ['AI设置-消息接入', '#ai-settings?tab=channels'],
   ['AI设置-工具', '#ai-settings?tab=tools'],
-  ['提示词', '#ai-prompts'],
-  ['插件', '#ai-plugins'],
-  ['单据模板', '#document-templates'],
   ['账号', '#accounts'],
   ['回收站', '#trash'],
   ['供应商', '#suppliers'],
@@ -85,25 +48,29 @@ const pages = [
   ['财务概览', '#finance'],
   ['财务台账', '#finance-flow'],
   ['财务台账-缺税率', '#finance-flow?missing=1'],
-  ['应收应付', '#finance-ar'],
-  ['应收应付-将到期', '#finance-ar?tab=soon'],
-  ['资金', '#finance-cash'],
-  ['成本', '#finance-costs'],
-  ['账簿', '#finance-ledger'],
-  ['账簿-业务事件', '#finance-ledger?tab=events'],
-  ['账簿-凭证', '#finance-ledger?tab=vouchers'],
-  ['账簿-明细账', '#finance-ledger?tab=books'],
-  ['报表', '#finance-reports'],
-  ['报表-期间', '#finance-reports?tab=periods'],
   ['财务设置', '#finance-settings'],
+  ['财务设置-科目', '#finance-settings?tab=accounts'],
 ];
+// 财务各页签（shared/core/pages.ts 里登记的，第一个是不带 tab 的默认页签）
+const financeTabs = [
+  ['应收应付', 'finance-ar', ['', 'soon', 'statement', 'terms', 'held', 'aging', 'plan', 'discount', 'deposits', 'interest']],
+  ['资金', 'finance-cash', ['', 'accounts', 'notes', 'invoices', 'bank', 'matching', 'tax']],
+  ['成本', 'finance-costs', ['', 'assets', 'payroll', 'costing', 'margin']],
+  ['账簿', 'finance-ledger', ['', 'events', 'vouchers', 'books', 'templates', 'audit']],
+  ['报表', 'finance-reports', ['', 'closing', 'budget', 'balance', 'profit', 'cashflow', 'trial', 'periods']],
+];
+// 以前的名字（基线里有的）照旧，免得同一个页面换了名字
+const tabNames = { soon: '将到期', events: '业务事件', vouchers: '凭证', books: '明细账', periods: '期间' };
+const financePages = financeTabs.flatMap(([name, page, tabs]) =>
+  tabs.map((t) => [t ? name + '-' + (tabNames[t] || t) : name, '#' + page + (t ? '?tab=' + t : '')]),
+);
 
 // 有详情的列表：详情、更多菜单、编辑窗。第一条记录的详情里没有“更多”或“编辑”的标 false
 // （按 0.8.4 时的页面试出来的；页面改了以后能点了，把 false 去掉就会跟着截）
 const lists = [
   ['订单', '#orders'],
   ['客户', '#customers'],
-  ['产品', '#products', { edit: false }],
+  ['产品', '#products'],
   ['供应商', '#suppliers'],
   ['采购', '#purchases'],
   ['原材料库存', '#warehouse?kind=raw'],
@@ -132,29 +99,7 @@ const creates = [
   ['账簿-凭证', '#finance-ledger?tab=vouchers'],
 ];
 
-/** 页头“更多”里的新建（库存没有主按钮，新建库存品收在“更多”里） */
-const fromHeadingMore = (name) => async (page) => {
-  await press(
-    visible(
-      page
-        .locator('main .page-actions summary, main .page-actions button')
-        .filter({ hasText: '更多' }),
-    ),
-  );
-  await press(visible(page.getByRole('menuitem', { name })));
-  await dialog(page).waitFor({ timeout: 5000 });
-};
-
-export const scenes = [
-  ...pages.map(([id, hash]) => ({ id: '页面-' + id, hash })),
-  ...lists.flatMap(([id, hash, has = {}]) => [
-    { id: '详情-' + id, hash, act: openFirstRow },
-    ...(has.more === false ? [] : [{ id: '更多菜单-' + id, hash, act: openMore }]),
-    ...(has.edit === false ? [] : [{ id: '编辑窗-' + id, hash, act: openEdit }]),
-  ]),
-  ...creates.map(([id, hash]) => ({ id: '新建窗-' + id, hash, act: openPrimary })),
-  { id: '新建窗-原材料库存', hash: '#warehouse?kind=raw', act: fromHeadingMore(/新建/) },
-  { id: '新建窗-成品库存', hash: '#warehouse?kind=finished', act: fromHeadingMore(/新建/) },
+const globals = [
   {
     id: '全局-账号菜单',
     hash: '#orders',
@@ -167,19 +112,14 @@ export const scenes = [
     id: '全局-数据管理',
     hash: '#orders',
     act: async (page) => {
-      await press(page.locator('.oi-account'));
-      await page.locator('.account-menu').waitFor({ timeout: 5000 });
-      const item = visible(page.getByRole('menuitem', { name: '数据管理' }));
-      await item.waitFor({ timeout: 8000 });
-      await press(item);
-      await dialog(page).waitFor({ timeout: 10000 });
+      await fromAccountMenu(page, '数据管理');
       await page.waitForTimeout(800);
     },
   },
   {
     id: '全局-搜索面板',
     hash: '#orders',
-    modes: ['desktop-light', 'desktop-dark'],
+    modes: ['desktop-light', 'desktop-dark', 'w1366-light', 'w1024-light'],
     act: async (page) => {
       await press(page.locator('.top-search'));
       await page.locator('[role="dialog"]').last().waitFor({ timeout: 3000 });
@@ -190,7 +130,7 @@ export const scenes = [
     hash: '#orders',
     act: async (page) => {
       // 小人一直在动、手机上又可能收在边上，点它不稳；发顶栏按钮用的同一个打开事件（src/ui/events.ts 的 emit）
-      await page.evaluate(() => window.dispatchEvent(new Event('erp-open-assistant')));
+      await emit(page, 'erp-open-assistant');
       await page.locator('.ga-panel').waitFor({ timeout: 5000 });
     },
   },
@@ -206,12 +146,49 @@ export const scenes = [
     id: '全局-勾选条',
     hash: '#orders',
     // 手机上列表是卡片，没有勾选框
-    modes: ['desktop-light', 'desktop-dark'],
+    modes: ['desktop-light', 'desktop-dark', 'w1366-light', 'w1024-light'],
     act: async (page) => {
       const box = page.locator('main tbody tr input[type="checkbox"]').first();
       await box.waitFor({ state: 'attached', timeout: 5000 });
       await press(box);
       await page.waitForTimeout(300);
+    },
+  },
+];
+
+export const scenes = [
+  ...[...pages, ...financePages].map(([id, hash]) => ({ id: '页面-' + id, hash })),
+  ...lists.flatMap(([id, hash, has = {}]) => [
+    { id: '详情-' + id, hash, act: openFirstRow },
+    ...(has.more === false ? [] : [{ id: '更多菜单-' + id, hash, act: openMore }]),
+    ...(has.edit === false ? [] : [{ id: '编辑窗-' + id, hash, act: openEdit }]),
+  ]),
+  ...creates.map(([id, hash]) => ({ id: '新建窗-' + id, hash, act: openPrimary })),
+  { id: '新建窗-原材料库存', hash: '#warehouse?kind=raw', act: fromHeadingMore(/新建/) },
+  { id: '新建窗-成品库存', hash: '#warehouse?kind=finished', act: fromHeadingMore(/新建/) },
+  ...globals,
+  ...baseScenes,
+  ...businessScenes,
+  ...buttonStateScenes,
+];
+
+/** 登录前的状态（每种模式各截一次，登录之前）：登录页；记住了两个账号的登录页 */
+export const loginScenes = [
+  { id: '登录页' },
+  {
+    id: '登录页-已记住账号',
+    act: async (page) => {
+      // 和 src/recent-accounts.ts 存的一样：只记名字和用过的时间（钟是定住的，“今天用过”“昨天用过”每次一样）
+      await page.evaluate(() => {
+        const at = (days) => new Date(Date.now() - days * 86400000).toISOString();
+        const list = [
+          { name: '虚构管理员', at: at(0) },
+          { name: '虚构业务员', at: at(1) },
+        ];
+        localStorage.setItem('erp-recent-accounts', JSON.stringify(list));
+      });
+      await page.reload();
+      await page.locator('.login-accounts').waitFor({ timeout: 5000 });
     },
   },
 ];
@@ -234,10 +211,37 @@ export const setupScenes = [
     },
   },
 ];
-export async function enableFinance(page) {
-  await press(dialog(page).getByRole('button', { name: '确认启用', exact: true }));
-  await page.waitForTimeout(1500);
-}
+
+/** 准备阶段截完以后做的写入（[名字, 动作]），各模式开跑之前做完，所以每种模式看到的数据一样 */
+export const setupActions = [
+  [
+    '启用财务',
+    async (page) => {
+      // 接着上面“准备-启用财务窗”留着的窗口
+      await press(dialog(page).getByRole('button', { name: '确认启用', exact: true }));
+      await page.waitForTimeout(1500);
+    },
+  ],
+  [
+    '助手留一段对话',
+    async (page) => {
+      // 模型替身下一次回复：提出删除一张待送货的送货单（只出确认卡片，不点确认，什么都不删）
+      const pending = (await api(page, '/flow?kind=delivery')).find((d) => d.status === 'draft');
+      if (!pending) throw new Error('种子里没有待送货的送货单');
+      const calls = [{ name: 'records.delete', args: { module: 'deliveries', id: pending.id } }];
+      await page.evaluate(
+        (body) => fetch('/__ui-check/replies', { method: 'POST', body }),
+        JSON.stringify([{ message: '', toolCalls: calls }]),
+      );
+      await emit(page, 'erp-open-assistant');
+      const box = page.locator('[data-global-assistant] .ga-panel textarea').first();
+      await box.fill('把送货单 ' + pending.number + ' 删掉');
+      await press(page.locator('[data-global-assistant]').getByRole('button', { name: '发送' }));
+      const review = page.getByRole('button', { name: '查看修改内容并确认' });
+      await visible(review).waitFor({ timeout: 15000 });
+    },
+  ],
+];
 
 /** 页面上一直在变、比不了的地方：截图时盖住，算样式时跳过（要加的话写在这里） */
 export const ignoreSelectors = [];

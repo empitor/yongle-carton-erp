@@ -120,7 +120,7 @@
   flex: none;
   height: 28px;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--space-sm);
   font-size: var(--text-xs);
 }
 
@@ -166,11 +166,16 @@
   vertical-align: top;
 }
 .aii-lines .aii-line-main td {
-  padding: 10px var(--space-sm) var(--space-xs);
+  padding: var(--space-sm) var(--space-sm) var(--space-xs);
 }
 .aii-lines .aii-line-sub td {
-  padding: 0 var(--space-sm) 10px 34px;
-  border-bottom: 1px solid var(--border);
+  padding: 0 var(--space-sm) var(--space-sm) var(--aii-line-indent);
+}
+/* 手机上表格变卡片，格子不画线（mobile.css） */
+@media (min-width: 701px) {
+  .aii-lines .aii-line-sub td {
+    border-bottom: 1px solid var(--border);
+  }
 }
 .aii-lines input,
 .aii-lines textarea,
@@ -254,7 +259,7 @@
   flex: none;
   height: 28px;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--space-sm);
   font-size: var(--text-xs);
 }
 .aii-match-error {
@@ -280,7 +285,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-sm);
-  padding: 10px var(--space-md);
+  padding: var(--space-sm) var(--space-md);
   border: 1px solid var(--border);
   border-radius: var(--r-control);
   background: var(--surface-muted);
@@ -292,7 +297,7 @@
   flex: none;
   width: auto;
   min-height: 0;
-  margin: 3px 0 0;
+  margin: var(--space-3xs) 0 0;
 }
 .aii-rows {
   margin: 0;
@@ -383,9 +388,4 @@
   .aii-lines tr.aii-line-sub td {
     padding: var(--space-sm) 0 var(--space-md);
   }
-}
-.aii-rows .more-menu > summary.more-menu-text {
-  width: auto;
-  height: 28px;
-  padding: 0 var(--space-sm);
 }

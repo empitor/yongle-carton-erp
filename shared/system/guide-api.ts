@@ -8,6 +8,6 @@ type ManualSection = { title: string; body: string };
 export type UserManual = { title: string; intro: string; sections: ManualSection[] };
 
 export type GuideApi = {
-  /** 登录后都能看（出纳也能看）；每次现读，回答不缓存 */
+  /** 登录后都能看（出纳也能看），只给这个账号能看的章（server/system/manual-readers.ts）；每次现读，回答不缓存 */
   'GET /guide': { response: UserManual };
 };

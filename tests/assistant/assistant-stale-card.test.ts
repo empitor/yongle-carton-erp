@@ -18,7 +18,11 @@ test('没有单号和名称的记录写编号；记录变成别的值写“一�
   assert.deepEqual(staleRecords({ n: 1 }, { n: 2 }), []);
 });
 
-test('过期的那句话：列出变了的记录，没列出来就说相关记录变了', () => {
-  assert.equal(staleMessage([{ id: 1, name: '甲' }], [{ id: 1, name: '乙' }]), '出卡片之后乙 变了，这张卡片已过期，没有执行；要办的话按最新数据重新出一张。');
+test('过期的那句话：列出变了的记录（叫法和“变了”之间不多空格），没列出来就说相关记录变了', () => {
+  assert.equal(staleMessage([{ id: 1, name: '甲' }], [{ id: 1, name: '乙' }]), '出卡片之后乙变了，这张卡片已过期，没有执行；要办的话按最新数据重新出一张。');
+  assert.equal(
+    staleMessage({ rows: [{ id: 1, number: 'A-1', v: 1 }, { id: 2, name: '丙', v: 1 }] }, { rows: [{ id: 1, number: 'A-1', v: 2 }, { id: 2, name: '丙', v: 2 }] }),
+    '出卡片之后A-1、丙变了，这张卡片已过期，没有执行；要办的话按最新数据重新出一张。',
+  );
   assert.equal(staleMessage(1, 2), '出卡片之后相关记录变了，这张卡片已过期，没有执行；要办的话按最新数据重新出一张。');
 });

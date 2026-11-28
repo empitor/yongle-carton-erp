@@ -9,7 +9,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: var(--space-2xs);
   border: 1px solid var(--border);
   border-radius: var(--r-control);
   background: var(--surface-muted);
@@ -30,12 +30,16 @@
   border: 0 !important;
   background: transparent !important;
 }
-.ga-attachment-open img {
+/* 左边的小图和文件图标占一样宽，几张卡片的文件名左边对齐 */
+.ga-attachment-open img,
+.ga-attachment-open > svg {
   width: 36px;
+  flex: none;
+}
+.ga-attachment-open img {
   height: 36px;
   object-fit: cover;
   border-radius: var(--r-small);
-  flex: none;
 }
 .ga-attachment-open > span {
   min-width: 0;
@@ -66,19 +70,21 @@
   width: 100%;
   overflow-wrap: anywhere;
 }
+/* 待发附件：三张卡片整张放得下（一张约 56 高、间隔 6，加上下内边距），再多才滚动，手机电脑一样。
+   下面的说明平时整段显示；浮动窗口拖得又窄又矮放不下时，附件区和说明才一起缩、各自滚动（附件区至少留一张卡片），
+   发送那一排不被挤出窗口 */
 .ga-pending-attachments {
-  max-height: 150px;
+  max-height: 196px;
+  min-height: 72px;
   overflow: auto;
   padding: var(--space-sm) var(--space-md);
   border-top: 1px solid var(--border);
-  flex-shrink: 0;
 }
 .ga-file-context {
   font-size: var(--text-xs);
   padding: var(--space-xs) var(--space-md);
   color: var(--muted);
   border-top: 1px solid var(--border);
-  max-height: 76px;
   overflow: auto;
 }
 .ga-file-context label {
@@ -125,7 +131,7 @@
   display: flex;
   gap: var(--space-md);
   align-items: center;
-  padding: 14px var(--space-lg);
+  padding: var(--space-md) var(--space-lg);
   border-bottom: 1px solid var(--border);
 }
 .ga-preview header > div {
@@ -142,14 +148,14 @@
 }
 .ga-preview button,
 .ga-preview a {
-  padding: var(--space-xs) 10px;
+  padding: var(--space-xs) var(--space-sm);
   border: 1px solid var(--border);
   border-radius: var(--r-small);
   color: var(--ink);
   background: var(--surface-muted);
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-2xs);
   flex: none;
 }
 .ga-preview nav {
@@ -157,7 +163,7 @@
   flex-direction: row;
   overflow: auto;
   gap: var(--space-xs);
-  padding: var(--space-sm) 14px;
+  padding: var(--space-sm) var(--space-md);
 }
 .ga-preview nav button {
   max-width: 250px;
@@ -172,17 +178,17 @@
 }
 .ga-preview-controls {
   display: flex;
-  gap: 7px;
+  gap: var(--space-xs);
   align-items: center;
   flex-wrap: wrap;
-  padding: var(--space-xs) 14px;
+  padding: var(--space-xs) var(--space-md);
   font-size: var(--text-xs);
 }
 .ga-preview-content {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 14px;
+  padding: var(--space-md);
   background: var(--surface-muted);
 }
 .ga-preview-content > img {
@@ -196,6 +202,9 @@
   max-width: none;
   height: auto;
 }
+.ga-preview-content canvas.ga-preview-fit {
+  max-width: 100%;
+}
 .ga-preview-content pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -204,7 +213,7 @@
 }
 .ga-office-info {
   max-width: 540px;
-  margin: 40px auto;
+  margin: var(--preview-empty-margin) auto;
   text-align: center;
   font-size: var(--text-md);
   line-height: 1.8;
@@ -228,15 +237,12 @@
     height: calc(100dvh - 12px);
   }
   .ga-preview header {
-    padding: 10px;
+    padding: var(--space-sm);
     gap: var(--space-xs);
     font-size: var(--text-sm);
   }
   .ga-preview button,
   .ga-preview a {
-    padding: 5px 7px;
-  }
-  .ga-pending-attachments {
-    max-height: 110px;
+    padding: var(--space-2xs) var(--space-xs);
   }
 }

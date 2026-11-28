@@ -1,6 +1,6 @@
 import { useAuthState, ActionBar, Facts, Hint, Section, StatusChip, type RecordAction, yuan } from '../ui/index';
 import {
-  financeOnlyAccount, flowDocHref, pageHref, pageIdOf, percentFromTaxRateBp, plainPrice, shownTaxRate,
+  fieldTitle, financeOnlyAccount, flowDocHref, pageHref, pageIdOf, percentFromTaxRateBp, plainPrice, shownTaxRate,
 } from '../../shared/core/index';
 import { documentTaxRate, missingAmountName } from '../../shared/finance/index';
 import { documentName, metricNames, sourceMonthName } from './labels';
@@ -83,17 +83,16 @@ function SourceRate({ rate }: { rate: string | undefined }) {
   return bp === null ? <span className="fb-warn">{unreadRateText(rate)}</span> : <>{shownTaxRate(percentFromTaxRateBp(bp))}</>;
 }
 
-/** 单据明细的一行：品名、数量和单位、单价、税率和口径 */
+/** 单据明细的一行：品名、数量和单位、单价（精确价没有时用原单价，都去尾零）、税率和口径 */
 function SourceLineRow({ line: l }: { line: SourceLine }) {
+  const price = l.unitPriceExact ?? l.unitPrice;
   return (
     <tr>
       <td>{l.productName || l.item?.name || l.name || '—'}</td>
       <td className="num">
         {l.stockedQuantity ?? l.quantity ?? '—'} {l.unit || l.item?.unit || ''}
       </td>
-      <td className="num">
-        {l.unitPriceExact !== undefined ? plainPrice(l.unitPriceExact, 2) : (l.unitPrice ?? '—')}
-      </td>
+      <td className="num">{price ? plainPrice(price) : '—'}</td>
       <td>
         <SourceRate rate={l.taxRate} />
         <small>{l.taxMode || '口径未填'}</small>
@@ -138,7 +137,7 @@ export function SourceDetail({ row }: { row: SourceRow }) {
                 <tr>
                   <th>品名</th>
                   <th className="num">数量</th>
-                  <th className="num">单价</th>
+                  <th className="num">{fieldTitle('unitPrice')}</th>
                   <th>税率</th>
                 </tr>
               </thead>

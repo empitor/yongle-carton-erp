@@ -54,7 +54,7 @@ export default function InboxPage() {
       await uploadInboxFiles(files);
       list.setStatus('pending');
       changed();
-      if (files.length) notify('已上传 ' + files.length + ' 个文件到收件箱。');
+      if (files.length) notify('已上传 ' + files.length + ' 份文件到收件箱。');
     });
 
   return (

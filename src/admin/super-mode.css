@@ -3,7 +3,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-md);
-  padding: 15px 18px;
+  padding: var(--space-lg) var(--space-lg);
   margin-bottom: var(--space-2xl);
   background: var(--warning-soft);
   border: 1px solid var(--warning-border);
@@ -13,7 +13,7 @@
 .super-mode-banner span {
   display: block;
   font-size: var(--text-xs);
-  margin-top: 3px;
+  margin-top: var(--space-3xs);
 }
 
 /* 超级管理员横幅（src/admin/MaintenancePanel.tsx）：手机宽度下正文很长，盾牌图标不跟着被挤扁；正文可以收窄换行 */

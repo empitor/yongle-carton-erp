@@ -36,7 +36,7 @@
   width: 100%;
   min-height: 32px;
   margin: 0;
-  padding-right: 40px;
+  padding-right: var(--password-toggle-room);
   color: var(--ink);
   font-size: var(--text-md);
   font-weight: 400;
@@ -182,10 +182,6 @@
   color: var(--danger);
   font-size: var(--text-sm);
   line-height: 20px;
-}
-.adm-reset-message {
-  margin: 0;
-  font-size: var(--text-sm);
 }
 .adm-reset .adm-reset-warning {
   margin: 0;

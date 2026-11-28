@@ -1,18 +1,18 @@
 /* 业务列表页和单据详情（订单、采购、库存、回收站）（第 2 份）：这几条要压过排在前面的别的文件里同特异性的写法，所以单独成份、排在后面。顺序见 src/main.tsx */
-:root[data-ui='refined'] .detail-panel-body .rb-related > details {
+.detail-panel-body .rb-related > details {
   margin: 0;
-  padding: var(--space-md) 14px;
+  padding: var(--space-md) var(--gutter-detail);
   border: 0;
   border-radius: var(--r-panel);
   background: var(--surface);
   box-shadow: var(--card-shadow);
 }
-:root[data-ui='refined'] .detail-panel-body .sales-order-detail {
+.detail-panel-body .sales-order-detail {
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
 }
-:root[data-ui='refined'] .detail-panel-body .rb-next {
+.detail-panel-body .rb-next {
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
@@ -21,7 +21,7 @@
   border: 0;
   background: transparent;
 }
-:root[data-ui='refined'] .detail-panel-body .rb-related {
+.detail-panel-body .rb-related {
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
@@ -29,7 +29,7 @@
   padding: 0;
   border: 0;
 }
-:root[data-ui='refined'] .rb-related > details > summary {
+.rb-related > details > summary {
   font-weight: 600;
   cursor: pointer;
 }
@@ -50,13 +50,13 @@
   font-size: var(--text-sm);
 }
 /* 表格行里的操作：不填底色，蓝色字，鼠标移上去才出底色，免得一行一排灰块 */
-:root[data-ui='refined'] main td button:not(.primary, .row-key, .danger-solid, .icon-button, .chain-node) {
+main td button:not(.primary, .row-key, .danger-solid, .icon-button, .chain-node) {
   min-height: 26px;
   padding: 0 var(--space-sm);
   background: transparent;
   color: var(--accent-ink);
   font-size: var(--text-sm);
 }
-:root[data-ui='refined'] main td button:not(.primary, .row-key, .danger-solid, .icon-button, .chain-node):hover:not(:disabled) {
+main td button:not(.primary, .row-key, .danger-solid, .icon-button, .chain-node):hover:not(:disabled) {
   background: var(--fill-1);
 }

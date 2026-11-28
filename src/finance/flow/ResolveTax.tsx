@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Hint, Section, notify, useAction, FormField } from '../../ui/index';
+import { FormMessage, Section, notify, useAction, FormField } from '../../ui/index';
 import { useFinPerms } from '../fin-api';
 import { resolveEventTax, type ResolveLine } from './tax-api';
 import { taxModeOptions } from '../fields';
@@ -140,7 +140,7 @@ export default function ResolveTax({ row, done }: { row: SourceRow; done: () => 
           <input value={evidence} onChange={(e) => setEvidence(e.target.value)} />
         </FormField>
       </div>
-      {action.error && <Hint tone="danger">{action.error}</Hint>}
+      <FormMessage>{action.error}</FormMessage>
       <div className="fb-section-actions">
         <button
           type="button"

@@ -92,7 +92,7 @@
   margin: 0;
   padding: var(--space-sm) var(--space-md);
 }
-:root[data-ui='refined'] .sales-history .sales-history-changes > .record-facts {
+.sales-history .sales-history-changes > .record-facts {
   margin: 0;
   padding: 0;
 }

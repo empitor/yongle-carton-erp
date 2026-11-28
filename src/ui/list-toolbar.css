@@ -6,7 +6,7 @@
   pointer-events: none;
 }
 .list-filters .list-search input {
-  padding-left: 35px;
+  padding-left: var(--search-icon-room);
 }
 .list-toolbar .list-toolbar-row {
   display: flex;
@@ -81,7 +81,7 @@
 .list-search {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: var(--space-xs);
   flex: 1 1 200px;
   max-width: 320px;
   min-width: 160px;

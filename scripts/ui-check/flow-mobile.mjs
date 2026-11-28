@@ -254,7 +254,8 @@ await page.getByRole('button', { name: /^账号菜单/ }).tap();
 await page.getByRole('menuitem', { name: '数据管理' }).tap();
 await page.waitForTimeout(1000);
 await check('数据管理', '[role="dialog"][aria-modal="true"]');
-const editButton = dialog().locator('.adm-data-actions button', { hasText: '编辑' }).first();
+// 点一行就是编辑（点在单号那一格）
+const editButton = dialog().locator('tbody tr.record-row td:nth-child(2)').first();
 if (await editButton.count()) {
   await editButton.tap();
   await page.waitForTimeout(800);
@@ -319,6 +320,79 @@ if (!(await dialog().count())) fail('900 宽点暗处把窗口关了');
 else console.log('900 宽点暗处不关 ok');
 await dialog().getByRole('button', { name: '关闭窗口' }).click();
 await page.setViewportSize({ width: WIDTH, height: 844 });
+
+// 提示条浮在底部导航上面，不盖住导航
+await go(page, '#orders');
+await page.evaluate(() => window.dispatchEvent(new CustomEvent('erp-notice', { detail: '虚构提示：手机上不盖住底部导航。' })));
+await page.locator('.toast').last().waitFor();
+const toastBox = await page.locator('.toast').last().boundingBox(),
+  tabbarBox = await page.locator('.mobile-tabbar').boundingBox();
+if (!toastBox || !tabbarBox || toastBox.y + toastBox.height > tabbarBox.y)
+  fail('手机上提示条盖住底部导航：提示条 ' + JSON.stringify(toastBox) + '，导航 ' + JSON.stringify(tabbarBox));
+else console.log('提示条在底部导航上面 ok');
+
+// 财务页签一排伸到屏幕两边、横向滑动；滑到头最后一项整个看得见（原来右边空出一截，最后一项像被切掉）
+await go(page, '#finance-settings');
+const finNav = await page.evaluate(() => {
+  const track = document.querySelector('.fin-nav-track');
+  if (!track?.lastElementChild) return null;
+  track.scrollLeft = track.scrollWidth;
+  const r = track.getBoundingClientRect(),
+    last = track.lastElementChild.getBoundingClientRect();
+  return { left: r.left, right: r.right, lastLeft: last.left, lastRight: last.right };
+});
+if (!finNav) fail('财务页没有页签');
+else if (finNav.left > 1 || finNav.right < WIDTH - 1 || finNav.lastLeft < 0 || finNav.lastRight > WIDTH)
+  fail('财务页签没伸到屏幕两边，或滑到头最后一项看不全：' + JSON.stringify(finNav));
+else console.log('财务页签横向滑动 ok');
+
+// 采购单详情的“采购明细”：变卡片后字段和分节标题从同一条左边起，格子不画各自的分隔线
+const ordered = (await api('/api/purchases?scope=all')).find((p) => p.lines?.length && p.businessStatus === '已订货');
+await go(page, '#purchases?record=' + ordered.id);
+await page.locator('.detail-panel .pur-details table.m-cards td').first().waitFor();
+const purLines = await page.evaluate(() => {
+  const section = [...document.querySelectorAll('.detail-panel .pur-details .record-section')].find((s) =>
+    s.querySelector('h3')?.textContent.startsWith('采购明细'),
+  );
+  if (!section) return null;
+  const cells = [...section.querySelectorAll('table.m-cards td')].filter((td) => td.getBoundingClientRect().width > 0);
+  return {
+    title: section.querySelector('h3').getBoundingClientRect().left,
+    starts: [...new Set(cells.map((td) => Math.round(td.getBoundingClientRect().left)))].sort((a, b) => a - b),
+    lined: cells.filter((td) => parseFloat(getComputedStyle(td).borderTopWidth) > 0).length,
+  };
+});
+if (!purLines) fail('采购单详情里没有“采购明细”');
+else if (Math.abs(purLines.starts[0] - purLines.title) > 1 || purLines.lined)
+  fail('手机采购明细错位：标题左边 ' + purLines.title + '，格子左边 ' + purLines.starts.join('/') + '，画了分隔线的格子 ' + purLines.lined);
+else console.log('采购明细对齐 ok');
+await shot('采购明细');
+
+// 取消订单的确认窗：退出按钮写“不取消”，不和“取消订单”两个“取消”挨着
+const cancellable = (await api('/api/orders')).find((o) => o.status === '待确认' && !o.archived);
+await go(page, '#orders?order=' + cancellable.id);
+await page.locator('.detail-panel summary.more-menu-text').first().tap();
+await page.getByRole('menuitem', { name: '取消订单' }).tap();
+await dialog().waitFor();
+const cancelButtons = await dialog().locator('button:not([aria-label])').allInnerTexts();
+if (!cancelButtons.includes('不取消') || cancelButtons.includes('取消'))
+  fail('取消订单确认窗的按钮：' + cancelButtons.join('、'));
+else console.log('取消订单确认窗写“不取消” ok');
+await shot('取消订单确认窗');
+await dialog().getByRole('button', { name: '不取消', exact: true }).tap();
+await dialog().waitFor({ state: 'detached' });
+
+// 财务来源详情的“单据明细”变卡片后不画悬停底色：手指点开详情后悬停留在点的位置，
+// 最后一条的方角底色会从分节圆角下面露出一条边（指着明细那一行看它的底色）
+await go(page, '#finance-flow?missing=1');
+await page.locator('main tbody tr.record-row').first().tap();
+const docLines = page.locator('.detail-panel .record-section', { hasText: '单据明细' });
+await docLines.locator('table.m-cards tbody tr').last().hover();
+const hoverBg = await docLines.locator('table.m-cards tbody tr').last().evaluate((tr) => getComputedStyle(tr).backgroundColor);
+if (hoverBg !== 'rgba(0, 0, 0, 0)') fail('手机财务详情“单据明细”的行有悬停底色：' + hoverBg);
+else console.log('财务详情单据明细不画悬停底色 ok');
+await shot('财务详情单据明细');
+await page.keyboard.press('Escape');
 
 const real = [...new Set(consoleErrors)].filter((e) => !/status of (401|403|404|422|503)/.test(e));
 if (real.length) fail('控制台报错 ' + real.join(' | ').slice(0, 300));

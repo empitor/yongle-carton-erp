@@ -1,4 +1,4 @@
-import { PRODUCT_CUSTOMER_LOCKED, errorMessage, legacyCents, plainPrice, priceFromCents, fieldLabel, fieldTitle } from '../../shared/core/index';
+import { PRODUCT_CUSTOMER_LOCKED, TEXT_MAX, errorMessage, legacyCents, plainPrice, priceFromCents, fieldLabel, fieldTitle } from '../../shared/core/index';
 import { useEffect, useId, useState, type SubmitEvent } from 'react';
 import DimensionUnitSelect from './DimensionUnitSelect';
 import { convertDimension, normalizeDimensionUnit, dimensionKeys } from '../../shared/core/index';
@@ -12,8 +12,6 @@ import { useProductFamily } from '../recordkit/useProductFamily';
 import { readCatalog } from '../recordkit/catalog-api';
 import { readRecord } from '../recordkit/record-api';
 import { descendantIds, type ProductDetailRecord } from '../../shared/business/index';
-
-const dimensionLabels = { length: '长', width: '宽', height: '高' } as const;
 
 /** 窗口里填的产品：录入的内容，改的时候带着打开时读到的编号和版本号 */
 type ProductForm = ProductInput & { id?: number; version?: number };
@@ -238,7 +236,7 @@ function DimensionSection({
       {/* 长宽高和单位在窄屏上也排一行，不拆成四行 */}
       <div className="sales-dims">
         {dimensionKeys.map((k) => (
-          <FormField key={k} label={dimensionLabels[k] + (unit ? '（' + unit + '）' : '')}>
+          <FormField key={k} label={fieldLabel(k) + (unit ? '（' + unit + '）' : '')}>
             <input
               type="number"
               min={Number.MIN_VALUE}
@@ -277,10 +275,10 @@ function MaterialSection({ form, change, price, setPrice }: SectionProps & { pri
   return (
     <FormSection title="材料、加工和价格" columns={3}>
       <FormField label={fieldLabel('material')}>
-        <input maxLength={100} value={form.material} onChange={(e) => change('material', e.target.value)} />
+        <input maxLength={TEXT_MAX.material} value={form.material} onChange={(e) => change('material', e.target.value)} />
       </FormField>
       <FormField label={fieldLabel('flute')}>
-        <input maxLength={50} value={form.flute} onChange={(e) => change('flute', e.target.value)} list="flutes" />
+        <input maxLength={TEXT_MAX.flute} value={form.flute} onChange={(e) => change('flute', e.target.value)} list="flutes" />
         <datalist id="flutes">
           {['B 楞', 'C 楞', 'E 楞', 'BC 楞', 'BE 楞'].map((s) => (
             <option key={s}>{s}</option>
@@ -301,7 +299,7 @@ function MaterialSection({ form, change, price, setPrice }: SectionProps & { pri
       <FormField label={fieldLabel('requirements')} span="full">
         <textarea
           rows={2}
-          maxLength={500}
+          maxLength={TEXT_MAX.requirements}
           value={form.requirements}
           onChange={(e) => change('requirements', e.target.value)}
           placeholder="印刷、开槽、模切、钉箱或粘箱等"
@@ -382,11 +380,11 @@ export default function ProductEditor({
         {sameName && <FormMessage tone="warning">{sameName}</FormMessage>}
         <FormSection columns={3}>
           <FormField label={fieldLabel('productName')} required span={2}>
-            <input required maxLength={100} value={form.name} onChange={(e) => change('name', e.target.value)} />
+            <input required maxLength={TEXT_MAX.productName} value={form.name} onChange={(e) => change('name', e.target.value)} />
           </FormField>
           <FormField label={fieldLabel('customerProductCode')}>
             <input
-              maxLength={100}
+              maxLength={TEXT_MAX.customerProductCode}
               value={form.customerProductCode || ''}
               onChange={(e) => change('customerProductCode', e.target.value)}
             />

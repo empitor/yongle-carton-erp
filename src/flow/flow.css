@@ -1,7 +1,4 @@
 /* 到货、送货、生产等单据流转页面和编辑窗 */
-.flow-page .page-heading {
-  margin: 0;
-}
 .flow-editor,
 .flow-details {
   min-width: 0;
@@ -17,7 +14,7 @@
   margin-right: var(--space-sm);
 }
 .flow-editor output {
-  padding: 10px 0;
+  padding: var(--space-sm) 0;
 }
 .flow-page .secondary,
 .flow-page .primary,
@@ -26,14 +23,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: var(--space-xs);
+}
+.flow-page :where(a):is(.secondary, .primary, .danger, .danger-solid) {
   min-height: 36px;
 }
 .flow-details > h3 {
   line-height: 1.8;
 }
 .flow-details > a {
-  margin: var(--space-sm) 0 18px;
+  margin: var(--space-sm) 0 var(--space-lg);
 }
 
 @media (max-width: 600px) {
@@ -225,7 +224,7 @@ table.wh-table td {
 }
 
 @media (max-width: 700px) {
-  :root[data-ui='refined'] .management-dialog .line-table:is(.pb-tasks, .pb-materials) td {
+  .management-dialog .line-table:is(.pb-tasks, .pb-materials) td {
     padding: 0;
     border: 0;
   }
@@ -260,7 +259,7 @@ table.wh-table td {
   gap: var(--space-sm);
 }
 /* 列表工具栏和下面的间距由页面的 gap 给，不再加工具栏自己的下边距 */
-:root[data-ui='refined'] .flow-page > .list-toolbar {
+.flow-page > .list-toolbar {
   margin-bottom: 0;
 }
 /* 看板列宽是固定的，窄窗口时只让看板内部横向滚动，不撑宽整页。 */
@@ -268,14 +267,10 @@ table.wh-table td {
   min-width: 0;
 }
 .flow-editor {
-  gap: 10px var(--space-lg);
+  gap: var(--space-sm) var(--space-lg);
 }
 /* 表单底部操作贴住弹窗底边，内容不会从下面露出来 */
 .management-dialog:has(.flow-editor) {
-  padding-bottom: 0;
-}
-
-.management-dialog-body:has(.flow-editor) {
   padding-bottom: 0;
 }
 
@@ -330,13 +325,13 @@ table.wh-table td {
   white-space: nowrap;
 }
 /* 详情明细表里的单号（到货明细的采购单链接、到货记录的单号）不在连字符处拆成几行；放不下时表格在卡片里左右滑 */
-:root[data-ui='refined'] .detail-panel-body table.wh-linked td > a {
+.detail-panel-body table.wh-linked td > a {
   white-space: nowrap;
 }
 /* 批量安排里“这次不排/送不了的”说明列表 */
 .help-list {
   margin: 0;
-  padding-left: 18px;
+  padding-left: var(--space-lg);
   color: var(--text-secondary);
   font-size: var(--text-sm);
   line-height: 20px;

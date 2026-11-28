@@ -1,8 +1,10 @@
 /* 外壳：侧栏、导航、主区域、提示条（第 2 份）：这几条要压过排在前面的别的文件里同特异性的写法，所以单独成份、排在后面。顺序见 src/main.tsx */
-/* —— 按钮：主按钮实心，其余灰色填充，图标按钮平时透明；按下轻微缩小 —— */
-:root[data-ui='refined'] :where(.page-actions, .topbar-right, .record-actions, .editor-footer-actions, .section-heading, .ed-section > header, .detail-panel-head, .modal-head, .list-filters, .management-dialog-body) button:where(:not(.erp-nav-item, .row-key, .record-view-tabs > button)) {
+/* —— 按钮：主按钮实心，其余灰色填充，图标按钮平时透明；按下轻微缩小 ——
+   “放按钮的地方”这份名单另抄在 src/ui/elements-2.css、src/ui/detail-2.css、src/flow/flow-list.css 的收窄里
+   （基础件、业务不能点名 .topbar-right、.section-heading，那几处少这两个），改这里要一起改；tests/checks/ui-kit.test.ts 比对着。 */
+:where(.page-actions, .topbar-right, .record-actions, .editor-footer-actions, .section-heading, .ed-section > header, .detail-panel-head, .modal-head, .list-filters, .management-dialog-body) button:where(:not(.erp-nav-item, .row-key, .record-view-tabs > button)) {
   min-height: 32px;
-  padding: 0 14px;
+  padding: 0 var(--button-pad-x);
   border: 0;
   border-radius: var(--r-control);
   background: var(--fill-1);
@@ -16,19 +18,23 @@
     box-shadow 0.15s var(--ease),
     filter 0.15s var(--ease);
 }
-:root[data-ui='refined'] :where(.page-actions, .topbar-right, .record-actions, .editor-footer-actions, .section-heading, .ed-section > header, .detail-panel-head, .modal-head, .list-filters, .management-dialog-body) button:where(:not(.erp-nav-item, .row-key, .record-view-tabs > button)):hover:not(:disabled) {
+:where(.page-actions, .topbar-right, .record-actions, .editor-footer-actions, .section-heading, .ed-section > header, .detail-panel-head, .modal-head, .list-filters, .management-dialog-body) button:where(:not(.erp-nav-item, .row-key, .record-view-tabs > button)):hover:not(:disabled) {
   background: var(--fill-2);
 }
-:root[data-ui='refined'] button:not(.erp-nav-item):active:not(:disabled) {
+/* 禁用的没写类名的按钮鼠标停着不变色（buttons.css 的 button:hover 管别处） */
+:where(.page-actions, .topbar-right, .record-actions, .editor-footer-actions, .section-heading, .ed-section > header, .detail-panel-head, .modal-head, .list-filters, .management-dialog-body) button:where(:not(.erp-nav-item, .row-key, .record-view-tabs > button, .primary, .secondary, .icon-button, .danger, .danger-solid)):hover:disabled {
+  background: var(--fill-1);
+}
+button:not(.erp-nav-item):active:not(:disabled) {
   transform: scale(0.97);
 }
 
 @media (min-width: 1200px) {
-  :root[data-ui='refined'] body:has(.detail-panel) .main {
+  body:has(.detail-panel) .main {
     margin-right: calc(var(--assistant-w) + max(var(--panel-w), 420px));
   }
 }
-:root[data-ui='refined'] .record-view-tabs.fin-tabs {
+.record-view-tabs.fin-tabs {
   gap: var(--space-2xs);
   padding: 0;
   border: 0;

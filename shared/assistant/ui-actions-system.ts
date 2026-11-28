@@ -108,7 +108,7 @@ const management: UiAction[] = [
     capability: 'management',
     record: '业务数据',
     verb: '初始化',
-    labels: ['确认此范围'],
+    labels: ['确认此范围', '确认清空', '输入本人密码确认清空'],
     api: 'POST /management/reset',
     previews: ['GET /management/reset-preview'],
     service: 'BusinessReset.execute',

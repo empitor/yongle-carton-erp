@@ -1,6 +1,7 @@
 export { reviewedAssistantGrant, validAssistantGrant } from './http/assistant-approval.js';
 export type { Actor } from './http/actor.js';
 export type { RequestAuth } from './http/request-auth.js';
+export { splitPassword } from './http/request-auth.js';
 export { audit, rememberDeletedRecord, viaEntry } from './records/audit.js';
 export { changeArchive, recordArchiveTarget } from './records/archive.js';
 export type { ArchiveTarget } from './records/archive.js';

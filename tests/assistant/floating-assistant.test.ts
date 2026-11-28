@@ -30,6 +30,7 @@ import {
   resizeFloatingRect,
   readFloatingSize,
   fitFloatingSize,
+  floatingMinWidth,
 } from '../../src/assistant/floating-assistant.js';
 const desktop = { left: 0, top: 0, width: 1440, height: 950 },
   phone = { left: 0, top: 0, width: 390, height: 844 };
@@ -310,8 +311,10 @@ test('浮动窗口拉宽拉高：单边、角落都限制在屏内和最小尺�
   for (const d of ['n', 's', 'e', 'w', 'nw', 'ne', 'se', 'sw']) {
     const p = resizeFloatingRect(r, d, 9999, 9999, v);
     assert(p.x >= 8 && p.y >= 8 && p.x + p.width <= 1192 && p.y + p.height <= 892, d);
-    assert(p.width >= 300 && p.height >= 260, d);
+    assert(p.width >= floatingMinWidth && p.height >= 260, d);
   }
+  // 以前存下的比下限窄的宽度：读出来夹到下限
+  assert.equal(readFloatingSize({ getItem: () => JSON.stringify({ width: 260, height: 600 }) }, v).width, floatingMinWidth);
   assert.deepEqual(readFloatingSize({ getItem: () => JSON.stringify({ width: 900, height: 900 }) }, { left: 0, top: 0, width: 320, height: 400 }), { width: 304, height: 384 });
   assert.deepEqual(fitFloatingSize({ width: 440, height: 690 }, { left: 0, top: 0, width: 50, height: 60 }), { width: 34, height: 44 });
 });

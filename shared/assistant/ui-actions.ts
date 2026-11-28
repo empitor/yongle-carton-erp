@@ -180,7 +180,7 @@ const files: UiAction[] = [
   { capability: 'marks', record: '唛头', verb: '删除', labels: ['删除唛头'], api: 'DELETE /marks/:id', service: 'MarkService.remove', tools: ['marks.remove'] },
   { capability: 'inbox', record: '收件', verb: '粘贴文字', labels: [], api: 'POST /inbox', service: 'InboxService.ingest', tools: ['inbox.add'] },
   { capability: 'inbox', record: '收件', verb: '上传文件', labels: [], api: 'POST /inbox/upload', service: 'InboxService.ingest', tools: ['inbox.add'] },
-  { capability: 'inbox', record: '收件', verb: '改处理状态', labels: ['标记已处理', '忽略', '恢复待处理'], api: 'POST /inbox/:id/status', service: 'setStatus', tools: ['inbox.set_status'] },
+  { capability: 'inbox', record: '收件', verb: '改处理状态', labels: ['标为已处理', '忽略', '恢复待处理'], api: 'POST /inbox/:id/status', service: 'setStatus', tools: ['inbox.set_status'] },
   { capability: 'inbox', record: '收件', verb: '转进 AI 导入', labels: ['转订单', '转到货'], api: 'POST /inbox/:id/convert', service: 'toImport', tools: ['order_import.from_inbox'] },
   { capability: 'inbox', record: '消息机器人', verb: '保存连接设置', labels: ['保存'], api: 'POST /inbox/bots/:id', service: 'inboxRouter' },
 ];

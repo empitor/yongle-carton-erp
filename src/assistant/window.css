@@ -25,7 +25,6 @@
   border: 0;
   border-radius: var(--r-control);
   background: transparent;
-  box-shadow: none;
   display: block;
   line-height: 0;
   cursor: grab;
@@ -44,7 +43,6 @@
   background: transparent;
   box-shadow: none;
 }
-.ga-launcher:focus-visible,
 .ga-header:focus-visible {
   outline: 2px solid var(--teal);
   outline-offset: 3px;
@@ -113,9 +111,9 @@
 .ga-header {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--space-sm);
   background: var(--surface-muted);
-  padding: var(--space-md) 14px;
+  padding: var(--space-md) var(--space-md);
   border-bottom: 1px solid var(--border);
   cursor: move;
   touch-action: none;
@@ -124,7 +122,7 @@
 .ga-header > div {
   margin-left: auto;
   display: flex;
-  gap: 3px;
+  gap: var(--space-3xs);
   flex-shrink: 0;
 }
 .ga-header > strong {
@@ -136,7 +134,7 @@
 .ga-header > svg {
   flex-shrink: 0;
 }
-.ga-panel button:not(.primary) {
+.ga-panel button:not(.primary, .secondary, .icon-button, .danger, .danger-solid):where(:not(.more-menu-list > button)) {
   background: var(--fill-1);
   color: var(--ink);
   border: 1px solid var(--border);
@@ -153,8 +151,8 @@
 }
 .ga-toolbar {
   display: flex;
-  gap: 7px;
-  padding: 10px var(--space-md);
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
   border-bottom: 1px solid var(--border);
 }
 .ga-history {
@@ -257,7 +255,7 @@
   display: flex;
 }
 .ai-secret-input input {
-  padding-right: 45px;
+  padding-right: var(--password-toggle-room);
 }
 .ai-secret-input button {
   color: var(--muted);
@@ -305,13 +303,12 @@
   border: 0;
   border-radius: var(--r-control);
   background: transparent;
-  box-shadow: none;
   color: var(--ink);
   font-size: var(--text-sm);
   font-weight: 500;
 }
 .global-assistant .ga-header .ga-head-actions > .ga-head-new {
-  padding: 0 10px 0 var(--space-sm);
+  padding: 0 var(--space-sm) 0 var(--space-sm);
   background: var(--fill-1);
 }
 .global-assistant .ga-header .ga-head-actions > button:hover:not(:disabled),
@@ -321,7 +318,6 @@
 }
 .global-assistant .ga-panel .more-menu-list > button {
   border: 0;
-  background: transparent;
 }
 .global-assistant .ga-toolbar select {
   flex: 1;
@@ -431,12 +427,11 @@
 }
 /* 收起的精灵停在右下角，底部操作条和保存按钮都让开 */
 body:has(.ga-launcher) main {
-  padding-bottom: 112px;
+  padding-bottom: var(--launcher-room);
 }
 
 @media (max-width: 700px) {
   .ga-panel textarea {
-    min-height: 44px;
     font-size: var(--text-lg);
   }
 

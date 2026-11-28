@@ -1,7 +1,7 @@
 /* 助手消息 */
 /* 聊天记录里的一条条消息：说话人、正文、命令结果、记录链接、卡片入口、在办的识别任务、读出来、折叠的思考过程。 */
 .ga-message {
-  margin-bottom: 18px;
+  margin-bottom: var(--space-lg);
   font-size: var(--text-sm);
   line-height: 1.8;
 }
@@ -14,8 +14,8 @@
   overflow-wrap: anywhere;
 }
 .ga-user {
-  margin-left: 26px;
-  padding: 10px 13px;
+  margin-left: var(--space-2xl);
+  padding: var(--space-sm) var(--space-md);
   background: var(--accent-soft);
   border-radius: var(--r-control);
 }
@@ -30,20 +30,20 @@
 .ga-record-link {
   display: inline-block;
   border: 1px solid var(--border);
-  padding: var(--space-3xs) 7px;
+  padding: var(--space-3xs) var(--space-xs);
   border-radius: var(--r-small);
-  margin: var(--space-2xs) 5px 0 0;
+  margin: var(--space-2xs) var(--space-2xs) 0 0;
   font-size: var(--text-xs);
 }
 .ga-plan {
   border: 1px solid var(--border-strong);
   border-radius: var(--r-control);
   padding: var(--space-md);
-  margin-top: 10px;
+  margin-top: var(--space-sm);
   background: var(--surface-muted);
 }
 .ga-plan p {
-  margin: 5px 0;
+  margin: var(--space-2xs) 0;
   color: var(--muted);
   font-size: var(--text-xs);
 }
@@ -55,7 +55,7 @@
   border: 1px solid var(--border);
   background: var(--accent-soft);
   border-radius: var(--r-control);
-  padding: 10px var(--space-md);
+  padding: var(--space-sm) var(--space-md);
   margin-bottom: var(--space-md);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
@@ -68,7 +68,7 @@
 }
 .ga-order-task > a {
   display: inline-block;
-  margin: 7px var(--space-md) 0 0;
+  margin: var(--space-xs) var(--space-md) 0 0;
   color: var(--teal);
 }
 .ga-order-task details {

@@ -1,5 +1,5 @@
 // 助手出的删除卡片：明确说删、收件箱里的注入文字诱导删，都只出卡片，人点了才删；什么时候要密码、要超级管理员模式，
-// 和页面同一规则（待核对的单据不用密码，已核对的和档案要模式加本人密码，本机最高管理员不用）；一键清空只能在本机；
+// 和页面同一规则（待核对的单据不用密码，已核对的和档案要模式加本人密码，本机最高管理员不用）；一键清空只能在本机、谁都要密码；
 // 卡片写明影响和标记。经接口点卡片见 assistant-delete-http.test.ts。内存库、虚构数据。
 import { sales } from '../../server/sales/index.js';
 import { test } from 'node:test';
@@ -133,6 +133,29 @@ test('本机最高管理员：删除和一键清空也只生成方案，确认�
     const title = (module: string, id: number) => f.manager.tools.prepare('records.delete', { module, id }, local, 'session').label;
     assert.equal(title('raw_inventory', raw.id), '删除原材料库存 虚构标题纸板');
     assert.equal(title('finished_inventory', finished.id), '删除成品库存 虚构标题纸箱');
+  } finally {
+    f.close();
+  }
+});
+
+test('本机最高管理员的一键清空卡片也要本人密码（和页面初始化同一条）：没核验密码不清，核验过才清', async () => {
+  const f = autoConfirmAssistant();
+  try {
+    const local = localAdministratorActor(superActor());
+    const kept = businessBase(local, f.store).customer({ name: '虚构清空前客户' });
+    const t = f.manager.create(local);
+    f.replies.push({ message: '', toolCalls: [{ name: 'management.reset', args: { scope: 'business' } }] });
+    const card = lastReply(await f.manager.chat(t.id, f.input('把业务数据全部清空', randomUUID()), local, 'session', () => {}, () => local)).plans?.[0];
+    assert.ok(card);
+    assert.equal(card.tool, 'management.reset');
+    assert.equal(card.requiresPassword, true, '本机最高管理员清空也要输本人密码');
+    assert.throws(
+      () => f.manager.execute(card.id, { acknowledged: true }, local, 'session'),
+      (e: unknown) => e instanceof AppError && e.status === 403 && e.code === 'step-up',
+    );
+    assert.ok(sales(f.store).customer(kept.id, true), '没核验密码一条都没清');
+    f.manager.execute(card.id, { acknowledged: true }, local, 'session', { passwordVerified: true });
+    assert.equal(sales(f.store).customers(true).length, 0);
   } finally {
     f.close();
   }

@@ -1,4 +1,4 @@
-import { Hint, useLoad } from '../ui/index';
+import { FormMessage, Hint, useLoad } from '../ui/index';
 import type { ImportWorkspaceView as Workspace } from '../../shared/import/index';
 import type { useImportMatching } from './useImportMatching';
 import { readStandardOrder } from './workspace-api';
@@ -29,13 +29,9 @@ export function OrderNotices({
   const productNotices = [...new Set(standard?.notices || [])];
   return (
     <>
-      {match.readError && <Hint tone="danger">档案候选读取失败：{match.readError}</Hint>}
-      {match.saveState === 'error' && !imported && <Hint tone="danger">{mappingError || match.saveError}</Hint>}
-      {dimensionError && (
-        <p className="record-hint tone-danger" role="alert">
-          {dimensionError}
-        </p>
-      )}
+      {match.readError && <FormMessage>档案候选读取失败：{match.readError}</FormMessage>}
+      {match.saveState === 'error' && !imported && <FormMessage>{mappingError || match.saveError}</FormMessage>}
+      <FormMessage>{dimensionError}</FormMessage>
       {!!matches?.duplicateOrders.length && !imported && (
         <Hint tone="warning">
           发现相同采购单号：

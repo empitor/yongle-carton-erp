@@ -7,7 +7,7 @@
 .auth-form label input {
   display: block;
   width: 100%;
-  margin-top: 5px;
+  margin-top: var(--space-2xs);
 }
 .auth-form button {
   margin-top: var(--space-md);
@@ -57,7 +57,7 @@
   flex-direction: column;
   gap: var(--space-lg);
   width: min(400px, 100%);
-  padding: 32px;
+  padding: var(--space-3xl);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-panel);
@@ -111,7 +111,6 @@
 }
 .login-card .auth-form > button {
   width: 100%;
-  min-height: 40px;
   margin: var(--space-2xs) 0 0;
 }
 /* “自动登录”的勾：勾选框不留外边距，左边和上下的输入框、按钮齐；只有勾和文字能点 */
@@ -130,6 +129,10 @@
 }
 .login-card > button:not(.login-link) {
   width: 100%;
+}
+/* 主按钮这类的高度、字号由 buttons-3.css 定 */
+.login-card .auth-form > button:where(:not(.primary, .secondary, .icon-button, .danger, .danger-solid)),
+.login-card > button:not(.login-link, .primary, .secondary, .icon-button, .danger, .danger-solid) {
   min-height: 40px;
 }
 .login-note {
@@ -215,7 +218,6 @@
   width: 36px;
   min-height: 36px;
   margin-right: var(--space-sm);
-  padding: 0;
   align-items: center;
   justify-content: center;
   border: 0;
@@ -236,7 +238,7 @@
 .login-card .auth-form label .password-field-box input {
   width: 100%;
   margin: 0;
-  padding-right: 40px;
+  padding-right: var(--password-toggle-room);
 }
 .auth-form .password-field-box .password-toggle,
 .login-card .auth-form .password-toggle {
@@ -277,8 +279,8 @@
     box-shadow: none;
   }
   .login-card .auth-form label input,
-  .login-card .auth-form > button,
-  .login-card > button:not(.login-link) {
+  .login-card .auth-form > button:where(:not(.primary, .secondary, .icon-button, .danger, .danger-solid)),
+  .login-card > button:not(.login-link, .primary, .secondary, .icon-button, .danger, .danger-solid) {
     min-height: 44px;
     font-size: var(--text-lg);
   }

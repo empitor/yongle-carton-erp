@@ -29,6 +29,15 @@ test('助手确认卡片的说法：按服务器给的标记和卡片状态写�
     '删除后不能恢复 · 超级管理员模式下输本人密码确认',
   );
   assert.match(planCardNote({ tool: 'management.reset', destructive: true, highRisk: true, localOnly: true }, now), /^清空后不能恢复/);
+  // 一键清空：只能在服务器本机确认、要输本人密码，两样一起说（识别工作区的删除只在本机、不要密码）
+  assert.equal(
+    planCardNote({ tool: 'management.reset', destructive: true, highRisk: true, localOnly: true, requiresPassword: true }, now),
+    '清空后不能恢复 · 只能在服务器本机确认，要输本人密码',
+  );
+  assert.equal(
+    planCardNote({ tool: 'management.workspaces', destructive: true, highRisk: true, localOnly: true, requiresPassword: false }, now),
+    '删除后不能恢复 · 只能在服务器本机确认',
+  );
   assert.equal(planCardNote({ tool: 'flow.propose_reversal', highRisk: true }, now), '影响较大 · 核对后点确认才执行');
   // 卡片的状态由服务器标：执行了、作废了（人点了不执行）、过期了各有说法，都不再放按钮
   assert.equal(planCardNote({ tool: 'records.delete', destructive: true, state: 'executed' }, now), '已执行');

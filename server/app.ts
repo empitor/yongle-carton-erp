@@ -111,7 +111,7 @@ export function createApp(store: Store, options: AppOptions) {
   // 新增核对身份仅服务于导入准备，不改变既有业务或AI设置的访问策略。
   if (options.auth) app.use('/api/auth', options.auth.router());
   // 使用手册（docs/使用手册.md），“使用说明”页显示它，助手的 guide.read 读同一份
-  app.use('/api/guide', userManualRouter());
+  app.use('/api/guide', userManualRouter(options.auth));
   if (options.auth) app.use('/api/deletions', deletionRouter(store, options.auth));
   if (options.auth)
     app.use(

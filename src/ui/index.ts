@@ -20,7 +20,7 @@ export { Markdown } from './Markdown';
 export { default as ManagementDialog } from './ManagementDialog';
 export { centsInput, toCents, yuan } from './money';
 export { default as MoreMenu } from './MoreMenu';
-export { default as PasswordField } from './PasswordField';
+export { default as PasswordField, LabeledPasswordField } from './PasswordField';
 export { drawPdfPage, openPdf } from './pdf';
 export type { PdfDocument } from './pdf';
 export { isPhoneNow, prefersReducedMotion, useIsPhone } from './phone';
@@ -35,7 +35,7 @@ export { authChanged, canEditBusiness, canViewFinance, parseAuthState, readOnlyN
 export type { AuthState } from './auth-state';
 export { readJson, textField } from './read-body';
 export { readEventStream } from './event-stream';
-export { isNetworkError, readAuthState, request, responseData, retryWhenBusy, serviceUnavailable, signedOutMessage, throwIfFailed, tokenRequest, uploadFile } from './http';
+export { isConflict, isNetworkError, readAuthState, request, responseData, retryWhenBusy, serviceUnavailable, signedOutMessage, throwIfFailed, tokenRequest, uploadFile } from './http';
 export { DataManagementEditorSlot, FinanceRelatedSlot, SlotProvider, useAdmin, useSlots } from './slots';
 export type { AdminService, FileSaver, Slots } from './slots';
 export { useAction, useBusinessRevision, useLoad } from './data-hooks';

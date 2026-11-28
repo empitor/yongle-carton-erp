@@ -161,11 +161,11 @@ await step('数据管理里的编辑和更正', async () => {
   await page.waitForTimeout(800);
   const row = dialog().locator('tbody tr', { hasText: /送货中|已送达/ }).first();
   const number = (await row.locator('strong').first().innerText()).trim();
-  // 已撤销、已更正的送货单不出“编辑”
+  // 点一行就是编辑；已撤销、已更正的送货单不能改，行点不开（没有 record-row）
   const dead = dialog().locator('tbody tr', { hasText: /已撤销|已更正/ }).first();
-  if ((await dead.count()) && (await dead.getByRole('button', { name: '编辑', exact: true }).count()))
-    fail('已撤销、已更正的送货单在数据管理里还有“编辑”');
-  await row.getByRole('button', { name: '编辑', exact: true }).click();
+  if ((await dead.count()) && /\brecord-row\b/.test((await dead.getAttribute('class')) || ''))
+    fail('已撤销、已更正的送货单在数据管理里还能点开编辑');
+  await row.locator('td').nth(1).click();
   await dialog().getByLabel('收货联系人').waitFor();
   if (await dialog().getByLabel(/数量/).count()) fail('数据管理的“编辑”里还能改数量');
   await shot('数据管理编辑送货单');

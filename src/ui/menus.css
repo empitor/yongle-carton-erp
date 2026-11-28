@@ -88,9 +88,6 @@
   text-align: left;
   white-space: nowrap;
 }
-.more-menu-list button:hover:not(:disabled) {
-  background: var(--accent-soft);
-}
 .more-menu-list button.danger-text {
   color: var(--danger);
 }
@@ -108,7 +105,7 @@
 .more-menu-list .danger-text {
   color: var(--danger);
 }
-:root[data-ui='refined'] .more-menu > summary {
+.more-menu > summary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -120,11 +117,11 @@
   color: var(--text-secondary);
   transition: background 0.15s var(--ease);
 }
-:root[data-ui='refined'] .more-menu > summary:hover,
-:root[data-ui='refined'] .more-menu[open] > summary {
+.more-menu > summary:hover,
+.more-menu[open] > summary {
   background: var(--fill-1);
 }
-:root[data-ui='refined'] .more-menu-list {
+.more-menu-list {
   padding: var(--space-2xs);
   border: 0;
   border-radius: var(--r-control);

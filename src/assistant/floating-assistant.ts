@@ -235,9 +235,14 @@ export function saveFloatingMascot(storage: Pick<Storage, 'setItem'>, p: Floatin
 }
 
 export const floatingSizeKey = 'erp-assistant-size-v1';
+/**
+ * 浮动窗口最窄多宽：发送那一排的加号、话筒、思考档位、发送和间距固定约 270，再窄输入框的一行提示字“回车发送”
+ * 就放不下（341 起刚好放下，留几像素给别的字体）。以前存下的更窄的宽度，打开时由 fitFloatingSize 夹到这里。
+ */
+export const floatingMinWidth = 350;
 export function fitFloatingSize(s: FloatingSize, v: FloatingViewport): FloatingSize {
   return {
-    width: clamp(s.width, Math.min(300, v.width - 16), Math.max(1, v.width - 16)),
+    width: clamp(s.width, Math.min(floatingMinWidth, v.width - 16), Math.max(1, v.width - 16)),
     height: clamp(s.height, Math.min(260, v.height - 16), Math.max(1, v.height - 16)),
   };
 }
@@ -257,13 +262,13 @@ export function resizeFloatingRect(
   v: FloatingViewport,
 ) {
   const left = direction.includes('w')
-    ? clamp(rect.x + dx, v.left + 8, rect.x + rect.width - Math.min(300, v.width - 16))
+    ? clamp(rect.x + dx, v.left + 8, rect.x + rect.width - Math.min(floatingMinWidth, v.width - 16))
     : rect.x;
   const top = direction.includes('n')
     ? clamp(rect.y + dy, v.top + 8, rect.y + rect.height - Math.min(260, v.height - 16))
     : rect.y;
   const right = direction.includes('e')
-    ? clamp(rect.x + rect.width + dx, rect.x + Math.min(300, v.width - 16), v.left + v.width - 8)
+    ? clamp(rect.x + rect.width + dx, rect.x + Math.min(floatingMinWidth, v.width - 16), v.left + v.width - 8)
     : rect.x + rect.width;
   const bottom = direction.includes('s')
     ? clamp(rect.y + rect.height + dy, rect.y + Math.min(260, v.height - 16), v.top + v.height - 8)

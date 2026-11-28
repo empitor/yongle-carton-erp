@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { errorMessage } from '../shared/core/index';
-import { PasswordField } from './ui/index';
+import { LabeledPasswordField } from './ui/index';
 import { changePassword } from './auth-api';
 
 /**
@@ -49,20 +49,14 @@ export default function ChangePasswordForm({
         }
       }}
     >
-      <PasswordField
+      <LabeledPasswordField
         label={currentLabel}
         value={current}
         onChange={setCurrent}
         autoComplete="current-password"
         autoFocus
       />
-      <PasswordField
-        label="新密码"
-        value={next}
-        onChange={setNext}
-        autoComplete="new-password"
-        rule
-      />
+      <LabeledPasswordField label="新密码" value={next} onChange={setNext} autoComplete="new-password" rule />
       {error && (
         <p className="form-alert" role="alert">
           {error}

@@ -4,4 +4,4 @@ export { defaultRunLogPath, programSource } from './paths.js';
 export { RunLog, captureProcessOutput, readRunLog, searchRunLog } from './run-log.js';
 export type { SourceScope } from './source-paths.js';
 export { readProgramSource, searchProgramSource } from './source-reader.js';
-export { findManualSection, readUserManual, userManualRouter } from './user-manual.js';
+export { readManualFor, userManualRouter } from './user-manual.js';

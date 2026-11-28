@@ -1,4 +1,5 @@
 // 没有财务权限的账号：导航不显示财务，直接打开地址有明确提示，今日页不发到期提醒请求。顺带确认按需加载的页面都能打开。
+// 今日页“自动备份失败”：业务员只看到“请告诉管理员。”，管理员看到怎么处理。
 // 设置：业务员只有“单据模板”页签，从提示词、API 配置、高级的旧链接进来也落到单据模板，不发越权请求；
 // 助手“更多”里没有插件与工具、管理提示词，自己的记忆照常加、改、删。管理员照常看到全部页签。
 import { BASE, SP, fail, go, login, ok, openAssistant, openChrome } from './lib.mjs';
@@ -18,11 +19,41 @@ async function dueSoonRequests(p) {
   return sent;
 }
 
+/**
+ * 今日页“自动备份失败”那句（src/records/TodayQueue.tsx 的 backupFailedText）：把今日的回答拦下改成带一次失败
+ * （不真弄坏备份），打开今日页，读出那句提示。slowAuthMs 给了就把登录状态拖慢这么久，今日数据先到：
+ * 登录状态还没读到时不该先出一句（管理员会先闪一下“请告诉管理员。”），读到的第一句就得是对的。
+ */
+async function backupNotice(p, slowAuthMs = 0) {
+  const today = /\/api\/business\/today(\?|$)/,
+    state = /\/api\/auth\/state(\?|$)/;
+  await p.route(today, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), backupFailedAt: '2026-11-28T01:00:00.000Z' } });
+  });
+  if (slowAuthMs)
+    await p.route(state, async (route) => {
+      await new Promise((done) => setTimeout(done, slowAuthMs));
+      await route.continue().catch(() => {});
+    });
+  await p.goto(BASE + '#dashboard');
+  await p.reload();
+  await p.locator('.td-groups').waitFor();
+  const text = await p.locator('.form-message', { hasText: '自动备份失败' }).innerText().catch(() => '（没有提示）');
+  await p.unroute(today);
+  if (slowAuthMs) await p.unroute(state);
+  return text;
+}
+
 await login(page, '虚构业务员');
 // 今日页：没有财务权限的业务员不发到期提醒请求（发了就是一条 403 进控制台）；管理员那边在文件末尾看一定发
 const staffDue = await dueSoonRequests(page);
 if (staffDue.length) fail('业务员打开今日页发了到期提醒请求：' + staffDue.join(' | '));
 else ok('业务员打开今日页不发到期提醒请求');
+// 自动备份失败：不是管理员的账号处理不了，只请他告诉管理员；管理员那边在文件末尾看
+const staffBackup = await backupNotice(page);
+if (!staffBackup.endsWith('请告诉管理员。') || staffBackup.includes('手动备份')) fail('业务员看到的备份失败提示：' + staffBackup);
+else ok('业务员看到备份失败只请他告诉管理员');
 if (await page.getByRole('button', { name: '财务', exact: true }).count()) fail('无权限账号看到了财务导航');
 await go(page, '#finance');
 await page.waitForTimeout(500);
@@ -116,4 +147,8 @@ ok('管理员的设置五个页签都在，tab=prompts 打开提示词');
 // 对照：能看财务的管理员打开今日页照常取到期提醒（上面业务员那条不发才有意义）
 if (!(await dueSoonRequests(admin.page)).length) fail('管理员打开今日页没有取到期提醒');
 else ok('管理员打开今日页照常取到期提醒');
+// 登录状态拖慢 1.5 秒、今日数据先到：管理员读到的第一句也得是怎么处理，不能先闪“请告诉管理员。”
+const adminBackup = await backupNotice(admin.page, 1500);
+if (!adminBackup.includes('请检查磁盘空间或备份目录权限，并尽快手动备份。')) fail('管理员看到的备份失败提示：' + adminBackup);
+else ok('管理员看到备份失败怎么处理');
 await admin.context.close();

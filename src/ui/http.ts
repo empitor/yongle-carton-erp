@@ -67,6 +67,8 @@ export function isNetworkError(e: unknown): boolean {
 }
 /** 接口失败时带上状态码和原始返回，页面可以按 code 或附带的候选继续处理。 */
 export type ResponseError = Error & { status: number; code?: string; data?: unknown };
+/** 服务端回 409：页面上看到的已经不是现在这一版（数据或范围变了），要按最新的重看 */
+export const isConflict = (e: unknown) => e instanceof Error && 'status' in e && e.status === 409;
 
 /** 接口失败时给人看的那句话：服务端给的说明；读不出正文时服务端错误（5xx）说服务暂时不可用，其他用调用方给的说明 */
 function failureMessage(data: unknown, status: number, fallback: string) {

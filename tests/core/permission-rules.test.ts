@@ -1,7 +1,9 @@
-// 按账号判断能不能做（server/core/http/permissions.ts、shared/core/account-scope.ts、权限名单 shared/core/accounts.ts）：纯函数，虚构账号。
+// 按账号判断能不能做（server/core/http/permissions.ts、shared/core/account-scope.ts、权限名单 shared/core/accounts.ts，
+// 前端 src/ui/auth-state.ts 转调的那条）：纯函数，虚构账号。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  canEnterSuperMode,
   includeArchivedFor,
   isSuperMode,
   requirePermission,
@@ -14,10 +16,13 @@ import {
   financeOnlyApiAllowed,
   financeOnlyPageAllowed,
   financeOnlyToolAllowed,
+  financeViewer,
+  superAdminAccount,
 } from '../../shared/core/account-scope.js';
-import { accountPermissions } from '../../server/accounts/account-db.js';
+import { accountLevels, type AccountLevel } from '../../shared/core/accounts.js';
+import { accountPermissions, levelGrant } from '../../server/accounts/account-db.js';
 import { financeActor } from '../../server/finance/base/core.js';
-import { parseAuthState, type AuthState } from '../../src/ui/auth-state.js';
+import { canViewFinance, parseAuthState, type AuthState } from '../../src/ui/auth-state.js';
 import { grant, pageActor } from '../support/actor-fixture.js';
 
 const HOUR = 3600000;
@@ -83,6 +88,25 @@ test('纯财务账号：有财务权限、没有业务编辑、不是超级管�
   assert.equal(financeOnlyAccount({ role: 'admin', permissions: ['import:execute'] }), false);
   assert.equal(financeOnlyAccount({ role: 'admin' }), false);
   assert.equal(financeOnlyAccount(null), false);
+});
+
+test('能进财务页（financeViewer）、是不是管理员（superAdminAccount）：五种级别建号后读出来的账号各对得上，前端和服务端进模式用的是同一条', () => {
+  const stored = (level: AccountLevel) => {
+    const { role, permissions } = levelGrant[level];
+    return { role, permissions: accountPermissions(role, JSON.stringify(permissions)) };
+  };
+  assert.deepEqual(accountLevels.filter((l) => financeViewer(stored(l))), ['admin', 'finance', 'cashier']);
+  assert.deepEqual(accountLevels.filter((l) => superAdminAccount(stored(l))), ['admin']);
+  for (const l of accountLevels) {
+    const actor = pageActor({ id: 'fictional-' + l, name: '虚构' + l, ...stored(l) });
+    assert.equal(canViewFinance({ actor }), financeViewer(actor), l + '：前端看财务转调同一条');
+    assert.equal(canEnterSuperMode(actor), superAdminAccount(actor), l + '：服务端能不能进模式就是管理员判断');
+  }
+  for (const nobody of [null, undefined, { role: 'admin', permissions: grant() }]) {
+    assert.equal(financeViewer(nobody), false);
+    assert.equal(superAdminAccount(nobody), false);
+  }
+  assert.equal(canViewFinance(null), false, '还没读到登录状态算不能');
 });
 
 test('纯财务账号能访问的地址按小写单斜杠认，前缀要整段对上', () => {
