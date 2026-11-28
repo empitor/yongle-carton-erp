@@ -96,13 +96,13 @@ export function Progress({
   );
 }
 
-/** 一句提示：说明为什么、下一步做什么。tone 决定颜色。 */
+/** 一句提示：说明为什么、下一步做什么。tone 决定颜色；出错（红色）不用它，用 FormMessage。 */
 export function Hint({
   tone = 'info',
   role,
   children,
 }: {
-  tone?: 'info' | 'warning' | 'danger';
+  tone?: 'info' | 'warning';
   /** 需要读屏立即读出时传 alert 或 status */
   role?: 'alert' | 'status';
   children: ReactNode;

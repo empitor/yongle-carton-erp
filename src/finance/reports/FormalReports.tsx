@@ -47,7 +47,11 @@ export function Readiness({ period }: { period: string }) {
     return (
       notice && (
         <FinSection title={data.syncFailed ? '业务单据没能进财务' : '有 ' + data.unsynced + ' 张业务单据还没进财务'}>
-          <Hint tone={notice.tone}>{notice.text}业务和经营报表不受影响。</Hint>
+          {notice.tone === 'danger' ? (
+            <FormMessage>{notice.text}业务和经营报表不受影响。</FormMessage>
+          ) : (
+            <Hint tone={notice.tone}>{notice.text}业务和经营报表不受影响。</Hint>
+          )}
         </FinSection>
       )
     );

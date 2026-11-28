@@ -1,5 +1,5 @@
 // 出纳这类纯财务账号：导航只有财务和使用说明，打开业务页面的地址会回到财务概览，手机底部是财务入口；
-// 开收款单时客户下拉有选项（往来单位走财务自己的地址，不借业务的）。
+// 开收款单时客户下拉有选项（往来单位走财务自己的地址，不借业务的）；使用说明的目录里只有出纳能看的章。
 import { openChrome, BASE, SP, go, login } from './lib.mjs';
 import { financeKit } from './finance-kit.mjs';
 const fail = (message) => console.log('ERR: ' + message);
@@ -64,5 +64,19 @@ const run = async (viewport, label) => {
   await page.screenshot({ path: `${SP}/c-收款单客户.png` });
   const errors = [...new Set(consoleErrors)].filter((e) => !/status of (403|503)/.test(e));
   if (errors.length) fail('出纳开收款单时控制台报错 ' + errors.join(' | ').slice(0, 300));
+  await context.close();
+}
+{
+  // 使用说明只给出纳能看的章（服务端按 server/system/manual-readers.ts 筛）：有“财务”和大家都有的几章，业务和管理员的章目录里没有
+  const { context, page } = await openChrome();
+  await login(page, '虚构出纳');
+  await go(page, '#guide');
+  await page.locator('.guide-toc button').first().waitFor({ timeout: 5000 }).catch(() => {});
+  const chapters = await page.locator('.guide-toc button').allInnerTexts();
+  const leaked = chapters.filter((t) => ['送货', '库存', '备份'].includes(t) || t.startsWith('管理员'));
+  if (!chapters.includes('财务') || !chapters.includes('登录和账号') || leaked.length)
+    fail('出纳的使用说明目录不对：' + chapters.join('、'));
+  else console.log('出纳使用说明目录 ok：' + chapters.join('、'));
+  await page.screenshot({ path: `${SP}/c-使用说明.png` });
   await context.close();
 }

@@ -236,9 +236,6 @@
 .record-hint.tone-warning {
   background: var(--warning-soft);
 }
-.record-hint.tone-danger {
-  background: var(--danger-soft);
-}
 
 @media (max-width: 700px) {
   .record-facts {

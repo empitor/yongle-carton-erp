@@ -160,6 +160,7 @@ textarea:focus-visible {
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--r-control);
   font-size: var(--text-sm);
+  line-height: 20px;
 }
 .form-message.tone-danger {
   background: var(--danger-soft);

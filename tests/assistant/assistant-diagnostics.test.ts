@@ -1,5 +1,6 @@
-// 助手排查问题用的只读工具（history.records、ai.status、jobs.status、exports.list、settings.view、accounts.list、guide.read，
-// 以及放开给超级管理员的系统状态）：直接调用各工具。机密扫描和第二批工具一起在 assistant-logs-web.test.ts。数据全是虚构的，库在内存里。
+// 助手排查问题用的只读工具（history.records、ai.status、jobs.status、exports.list、settings.view、accounts.list，
+// 以及放开给超级管理员的系统状态）：直接调用各工具。机密扫描和第二批工具一起在 assistant-logs-web.test.ts，
+// guide.read 和使用说明页在 assistant-guide.test.ts。数据全是虚构的，库在内存里。
 import { sales } from '../../server/sales/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
@@ -12,14 +13,11 @@ import { customerSchema } from '../../shared/core/domain.js';
 import { AssistantToolRegistry } from '../../server/assistant/tool-registry.js';
 import type { ToolContext } from '../../server/assistant/tools/context.js';
 import { field } from '../../server/assistant/chat/result-fields.js';
-import express from 'express';
-import { userManualRouter } from '../../server/system/user-manual.js';
 import { systemStatus } from '../../server/assistant/tools/system.js';
 import { insertExport } from '../../server/documents/export-records.js';
 import { defaultDocumentTemplates } from '../../shared/documents/document-templates.js';
 import { fakeAiSettings } from '../support/fake-deepseek.js';
 import { ctxOf, systemDeps } from '../support/assistant-fixture.js';
-import { listen } from '../support/http-fixture.js';
 import { readAs } from '../support/read-result.js';
 
 const staff = pageActor({ id: 'diag-staff', name: '虚构业务员甲', permissions: ['business:edit'], role: 'admin' });
@@ -155,52 +153,6 @@ test('accounts.list、settings.view（tools/admin-view.ts）：只给超级管�
     registry.close();
     settings.close();
     store.close();
-  }
-});
-
-test('guide.read（tools/guide.ts）：不传章节给目录，传了给那一节；标题对不上按关键词找小节；都没有说清有哪些', () => {
-  const store = new Store(':memory:');
-  try {
-    const ctx = ctxOf(store);
-    const toc = readAs(call('guide.read', ctx, {}, viewer), { 章节: z.array(z.string()) }).章节;
-    assert.ok(toc.includes('备份') && toc.includes('送货'), toc.join('、'));
-    const backup = readAs(call('guide.read', ctx, { section: '备份' }, viewer), { 内容: z.string() });
-    assert.equal(backup.章节, '备份');
-    assert.ok(backup.内容.length > 0);
-    assert.throws(() => call('guide.read', ctx, { section: '虚构章节' }, viewer), /有这些/);
-    // 标题里没有的词（“收款”在“财务”一节的小标题里）按关键词在全文里找，不让模型一次次猜章节名
-    const pay = readAs(call('guide.read', ctx, { section: '收款' }, viewer), {
-      对得上的小节: z.array(z.looseObject({ 小节: z.string(), 内容: z.string() })),
-    });
-    assert.ok(pay.对得上的小节.some((b) => b.小节 === '财务 › 收款和付款' && b.内容.includes('收款')), JSON.stringify(pay).slice(0, 300));
-    assert.throws(() => call('guide.read', ctx, {}, null), denied(401));
-  } finally {
-    store.close();
-  }
-});
-
-test('使用说明只有一份：“使用说明”页的 GET /api/guide 和 guide.read 读的是同一份使用手册，章节和正文一样', async () => {
-  const app = express().use('/api/guide', userManualRouter());
-  const server = await listen(app);
-  const store = new Store(':memory:');
-  try {
-    const port = server.port;
-    const page = readAs(await (await fetch('http://127.0.0.1:' + port + '/api/guide')).json(), {
-      intro: z.string(),
-      sections: z.array(z.looseObject({ title: z.string(), body: z.string() })),
-    });
-    assert.equal(page.title, '使用手册');
-    assert.ok(page.intro.length > 0, '第一节之前的引言也给页面');
-    const ctx = ctxOf(store);
-    assert.deepEqual(field(call('guide.read', ctx, {}, viewer), '章节'), page.sections.map((s) => s.title));
-    for (const words of ['送货', '备份']) {
-      const shown = page.sections.find((s) => s.title.includes(words));
-      assert.ok(shown, words);
-      assert.equal(field(call('guide.read', ctx, { section: words }, viewer), '内容'), shown.body, words);
-    }
-  } finally {
-    store.close();
-    await server.close();
   }
 });
 

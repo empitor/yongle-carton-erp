@@ -4,7 +4,6 @@ import {
   FormField,
   FormMessage,
   FormSection,
-  Hint,
   ManagementDialog,
   StatusChip,
   notify,
@@ -56,7 +55,7 @@ export function ArrivalReturns({
         <header>
           <h3>采购退货</h3>
         </header>
-        <Hint tone="danger">退货记录读取失败：{loaded.error}</Hint>
+        <FormMessage>退货记录读取失败：{loaded.error}</FormMessage>
       </section>
     );
   if (!rows.length) return null;

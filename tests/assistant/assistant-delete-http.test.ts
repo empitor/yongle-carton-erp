@@ -1,17 +1,19 @@
-// 经接口点助手的删除卡片：从域名进来时服务器核对超级管理员模式和本人密码、卡片版本；一键清空只能在本机；
+// 经接口点助手的删除卡片：从域名进来时服务器核对超级管理员模式和本人密码、卡片版本；一键清空只能在本机、本机也要密码；
 // 不是部署本机入口也要密码；已执行的卡片再点（网络重试）返回原结果。内存库、虚构数据。
 import { sales } from '../../server/sales/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store, AppError, type Actor } from '../../server/core/index.js';
+import { Store, AppError, localAdministratorActor, type Actor } from '../../server/core/index.js';
+import { AuthManager } from '../../server/accounts/index.js';
 import { FlowService } from '../../server/flow/index.js';
 import { OperationsService } from '../../server/operations/index.js';
 import { customerSchema, today } from '../../shared/core/domain.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { cookieOf, startHttp, startProxied, stateActor } from '../support/http-fixture.js';
 import { readAs } from '../support/read-result.js';
+import { superActor } from '../support/actor-fixture.js';
 
 const sessionBinding = (cookie: string) => createHash('sha256').update(cookie.split('=')[1]).digest('hex');
 /** 卡片存在哪：哪个会话、谁的、绑定哪次登录 */
@@ -152,6 +154,39 @@ test('不是部署的本机入口：不是本机最高管理员的执行删除�
     const done = await send(path, { ...seen, password });
     assert.equal(done.status, 200, await done.clone().text());
     assert.equal(sales(f.store).customer(victim.id, true), undefined);
+  } finally {
+    await h.close();
+    f.close();
+  }
+});
+
+test('在服务器本机：本机最高管理员点一键清空卡片也要带本人密码，没带、输错不清，输对才清', async () => {
+  const f = autoConfirmAssistant(),
+    password = 'Fictional-local-owner-789',
+    h = await startHttp(f.store, {
+      assistant: f.manager,
+      auth: new AuthManager(':memory:', Date.now, { localAdministration: true }),
+      admin: { name: '虚构本机老板', password },
+    });
+  try {
+    const send = (path: string, body?: unknown) => h.send(path, body, h.cookie);
+    const who = stateActor(readAs(await (await send('/auth/state')).json(), {}));
+    assert.ok(who, '还在登录');
+    assert.equal(who.localAdministrator, true, '本机登录的最高管理员');
+    const thread = readAs(await (await send('/assistant/threads', {})).json(), { id: z.string() });
+    const kept = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构清空前客户' }));
+    const binding = sessionBinding(h.cookie),
+      plan = f.manager.tools.prepare('management.reset', { scope: 'business' }, localAdministratorActor(superActor()), binding);
+    const path = savePreview(f.store, { thread: thread.id, who, binding }, plan, f.manager.tools.stamp(plan, who));
+    const missing = await send(path, { acknowledged: true });
+    assert.equal(missing.status, 400);
+    assert.match(readAs(await missing.json(), { message: z.string() }).message, /请输入当前账号密码/);
+    const wrong = await send(path, { acknowledged: true, password: 'Fictional-wrong-1' });
+    assert.equal(wrong.status, 401);
+    assert.ok(sales(f.store).customer(kept.id, true), '没带、输错一条都没清');
+    const done = await send(path, { acknowledged: true, password });
+    assert.equal(done.status, 200, await done.clone().text());
+    assert.equal(sales(f.store).customers(true).length, 0);
   } finally {
     await h.close();
     f.close();

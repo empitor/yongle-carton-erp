@@ -1,5 +1,6 @@
 // 业务数据变了（业务版本号、退货版本号）重读的调用方：版本号作为 useLoad 的第三个参数 refresh（useRecordData 是第四个），
 // 不拼进 key——拼进去，一变就当换了一份，先闪读取中、旧内容也不留。读法见 use-load-refresh.test.ts（仓库里没有能跑 effect 的渲染器，核对源码）。
+// 订单编辑窗同理：key 不带版本号，业务数据变了不重挂、填的不丢。页面上实际不闪、不丢见 scripts/ui-check/flow-records.mjs。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -49,6 +50,8 @@ const callers: [string, string, string, number, RegExp, RegExp][] = [
   ['src/records/purchase-page-data.ts', 'useRecordData', '', 3, /^p\.revision$/, /revision/],
   ['src/records/StockPage.tsx', 'useRecordData', '', 3, /^p\.revision$/, /revision/],
   ['src/records/SuppliersPage.tsx', 'useRecordData', '', 3, /^p\.revision$/, /revision/],
+  ['src/records/useRelatedData.ts', 'useLoad', 'export function useRelatedData', 2, /^row\.version \+ ':' \+ revision$/, /revision|version/],
+  ['src/warehouse/ReadyToShip.tsx', 'useLoad', 'function useShipData', 2, /^revision$/, /revision/],
 ];
 
 for (const [file, name, after, index, refresh, notInKey] of callers) {
@@ -60,6 +63,29 @@ for (const [file, name, after, index, refresh, notInKey] of callers) {
     assert.doesNotMatch(args[0], notInKey, 'key 里不要再拼版本号：' + args[0]);
   });
 }
+
+test('订单、客户、产品列表：三类各用 useLoad，业务版本号当 refresh、等一会儿再读；没有自己置“在读”或清空的写法', () => {
+  const source = read('src/records/useRecordLists.ts');
+  const body = source.slice(source.indexOf('function useListData'));
+  for (const kind of ['customers', 'products', 'orders']) {
+    const args = callArguments(body, 'useLoad', body.indexOf('useLoad(keys.' + kind));
+    assert.equal(args[0], 'keys.' + kind);
+    assert.deepEqual(args.slice(2), ['revision', 'READ_WAIT_MS'], kind + ' 的 refresh、等待：' + args.slice(2).join(', '));
+  }
+  // key 只写读哪一份（页面、账号、查询参数），不拼业务版本号
+  const keyOf = /const keyOf = [^;]*;/.exec(body)?.[0] ?? '';
+  assert.match(keyOf, /JSON\.stringify\(\[page, actorId, q\[kind\]\]\)/, 'key 的写法：' + keyOf);
+  assert.doesNotMatch(source, /setBusy|setLoaded|useEffect/);
+});
+
+test('订单编辑窗：key 只用记录编号，不带版本号；业务数据变了不重读开着的那条（填的内容不被冲掉，版本对不上保存时由服务端拒收）', () => {
+  const source = read('src/records/RecordEditors.tsx');
+  const editor = source.slice(source.indexOf('<OrderEditor'));
+  const key = /key=\{(.*)\}$/m.exec(editor)?.[1] ?? '';
+  assert.match(key, /editor\.value\.id/, '订单编辑窗的 key：' + key);
+  assert.doesNotMatch(key, /version/, '订单编辑窗的 key 不要带版本号：' + key);
+  assert.doesNotMatch(source, /\blisten\(/, '编辑窗不听“业务数据变了”去重读开着的那条');
+});
 
 test('useRecordData 把 refresh 原样传给 useLoad', () => {
   const source = read('src/records/useRecordPage.ts');

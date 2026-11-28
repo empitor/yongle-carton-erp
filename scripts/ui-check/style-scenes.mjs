@@ -103,7 +103,7 @@ const pages = [
 const lists = [
   ['订单', '#orders'],
   ['客户', '#customers'],
-  ['产品', '#products', { edit: false }],
+  ['产品', '#products'],
   ['供应商', '#suppliers'],
   ['采购', '#purchases'],
   ['原材料库存', '#warehouse?kind=raw'],

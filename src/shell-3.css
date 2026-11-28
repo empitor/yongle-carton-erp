@@ -52,6 +52,10 @@ body:has(.selection-bar) .toast {
 }
 
 @media (max-width: 700px) {
+  /* 手机上提示条浮在底部导航上面，不盖住导航 */
+  .toast {
+    bottom: calc(var(--tabbar-h, 56px) + env(safe-area-inset-bottom) + var(--space-sm));
+  }
   body:has(.selection-bar) .toast {
     bottom: calc(var(--tabbar-h, 56px) + env(safe-area-inset-bottom) + 112px);
   }

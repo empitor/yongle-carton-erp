@@ -9,7 +9,7 @@ import type { CatalogLists } from '../recordkit/catalog-api';
 import { businessStatusTone, useRecordContext } from '../recordkit/record-meta';
 import ProductMarks from '../marks/ProductMarks';
 import { planDate } from '../../shared/business/index';
-import { Facts, Hint, Progress, Section, StatusChip, type Tone } from '../ui/index';
+import { Facts, FormMessage, Hint, Progress, Section, StatusChip, type Tone } from '../ui/index';
 import { MaterialsTable, TaskProduction } from './FlowTaskSections';
 import { flowOverdue } from './flow-dates';
 import { waitingText } from './task-progress';
@@ -101,9 +101,9 @@ export default function FlowDetails({ doc: d, data, record }: DetailProps) {
     >
       <CorrectionNote d={d} />
       {d.reversal && !d.replacedBy && (
-        <Hint tone="danger">
+        <FormMessage>
           已撤销：{d.reversal.reason}（{d.reversal.by}，{d.reversal.at}）
-        </Hint>
+        </FormMessage>
       )}
       {d.cancellation && (
         <Hint tone="warning">

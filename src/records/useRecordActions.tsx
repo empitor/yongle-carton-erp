@@ -140,6 +140,8 @@ export function useRecordActions<E extends RecordEntity>({
         <ConfirmDialog
           title={cancelling.title}
           confirmLabel={cancelling.label}
+          // 这一步本身就是“取消订单 / 取消采购单”，退出写“不取消”，免得两个“取消”挨着分不清
+          cancelLabel="不取消"
           danger
           size="md"
           busy={working}

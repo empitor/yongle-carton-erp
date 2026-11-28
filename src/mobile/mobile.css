@@ -246,6 +246,30 @@
     height: auto;
     border-bottom: 0;
   }
+  /* 详情分节里的表格（采购明细、到货明细、入库流水）变卡片后：格子不留表格的左右留白、不画各自的分隔线，
+     一条明细左右缩进和分节的左右留白（14px）一样，字段和分节标题从同一条左边起，只在下面一条线；
+     格子里的补充小字放不下就换行，不挤成几列。
+     明细行不画悬停底色：手指点开详情后“悬停”会留在点的位置，最后一条的方角底色会从分节的圆角下面露出一条边 */
+  :root[data-ui='refined'] :is(.detail-panel-body, .management-dialog-body) .record-section table.m-cards tr {
+    padding-inline: 14px;
+    background: transparent;
+  }
+  :root[data-ui='refined'] :is(.detail-panel-body, .management-dialog-body) .record-section table.m-cards :is(th, td) {
+    flex-wrap: wrap;
+    padding: 0;
+    border-top: 0;
+  }
+  /* 分节里自带留白、不贴分节边的输入小表（补税率，finance/flow/ResolveTax.tsx 的 .line-table）：行不再缩进，
+     和本节说明从同一条左边起；每格占一行、框占满，金额、税率、口径三个框一样宽 */
+  :root[data-ui='refined'] :is(.detail-panel-body, .management-dialog-body) .record-section .line-table table.m-cards tr {
+    padding-inline: 0;
+  }
+  :root[data-ui='refined'] .record-section .line-table table.m-cards td:not(.m-title) {
+    flex: 1 0 100%;
+  }
+  :root[data-ui='refined'] .record-section .line-table table.m-cards td :is(input, select) {
+    width: 100%;
+  }
 }
 
 @container list-table (max-width: 899px) {

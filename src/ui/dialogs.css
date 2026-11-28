@@ -227,6 +227,10 @@
 :root[data-ui='refined'] .management-dialog .ed-section:last-child {
   margin-bottom: 0;
 }
+/* 确认窗里说明文字后面跟着表单卡片（取消原因、本人密码）：和节与节之间一样隔开 */
+:root[data-ui='refined'] .management-dialog .confirm-text p + .ed-section {
+  margin-top: var(--space-md);
+}
 :root[data-ui='refined'] .management-dialog .ed-section > header {
   margin: 0 0 var(--space-md);
 }

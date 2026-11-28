@@ -436,7 +436,6 @@ body:has(.ga-launcher) main {
 
 @media (max-width: 700px) {
   .ga-panel textarea {
-    min-height: 44px;
     font-size: var(--text-lg);
   }
 

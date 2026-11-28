@@ -294,11 +294,14 @@ details.fin-fold > .fin-section-extra {
 }
 
 @media (max-width: 700px) {
+  /* 页签一排伸到屏幕两边、横向滑动：左右伸出的量和手机主区域的左右留白（--space-md）一样，
+     否则右边空出一截、最后一项像被切掉；主区域给直接子元素的 max-width: 100% 在这里放开，不然伸不出去 */
   .fin-nav {
-    margin: 0 calc(-1 * var(--space-lg)) var(--space-3xs);
+    max-width: none;
+    margin: 0 calc(-1 * var(--space-md)) var(--space-3xs);
   }
   .fin-nav-track {
-    padding: 0 var(--space-lg);
+    padding: 0 var(--space-md);
   }
   .fin-subbar {
     flex-wrap: wrap;

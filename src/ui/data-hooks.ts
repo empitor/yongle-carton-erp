@@ -23,8 +23,9 @@ export function loadStatus(
  * key 是“读哪一份”，变了眼前这份就不算数（loading）；refresh 是“同一份再读一次”的理由（例如业务版本号），
  * 变了只算重读（reloading），读完之前旧内容照常显示，不闪“正在读取…”。
  * 读失败时留着上一份数据、给出原因；loading、reloading 见 loadStatus。
+ * wait：等这么多毫秒再读，这期间 key、refresh 又变了只读最后一次（打字筛选时连着改只发一次请求）。
  */
-export function useLoad<T>(key: string | null, load: (key: string) => Promise<T>, refresh?: unknown) {
+export function useLoad<T>(key: string | null, load: (key: string) => Promise<T>, refresh?: unknown, wait = 0) {
   const [state, setState] = useState<{ key: string | null; revision: number; refresh?: unknown; data: T | null; error: string }>({
     key: null,
     revision: 0,
@@ -41,14 +42,18 @@ export function useLoad<T>(key: string | null, load: (key: string) => Promise<T>
   useEffect(() => {
     if (key === null) return;
     let active = true;
-    latestLoad
-      .current(key)
-      .then((data) => active && setState({ key, revision, refresh, data, error: '' }))
-      .catch((e: unknown) => active && setState((s) => ({ key, revision, refresh, data: s.data, error: errorMessage(e) })));
+    const read = () =>
+      latestLoad
+        .current(key)
+        .then((data) => active && setState({ key, revision, refresh, data, error: '' }))
+        .catch((e: unknown) => active && setState((s) => ({ key, revision, refresh, data: s.data, error: errorMessage(e) })));
+    const timer = wait > 0 ? setTimeout(() => void read(), wait) : undefined;
+    if (timer === undefined) void read();
     return () => {
       active = false;
+      clearTimeout(timer);
     };
-  }, [key, revision, refresh]);
+  }, [key, revision, refresh, wait]);
   return { data: state.data, error: state.error, ...loadStatus(state, key, revision, refresh), reload };
 }
 

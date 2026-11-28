@@ -15,7 +15,7 @@ export const uiCapabilities = [
     id: 'inbox',
     name: '收件箱',
     page: pageHref('inbox'),
-    entry: '外来消息和文件一条条显示，可转订单、转到货、标记已处理或忽略；可手动上传和粘贴；企业微信、飞书、钉钉机器人在设置→消息接入连接',
+    entry: '外来消息和文件一条条显示，可转订单、转到货、标为已处理或忽略；可手动上传和粘贴；企业微信、飞书、钉钉机器人在设置→消息接入连接',
     api: ['/api/inbox', '/api/inbox/channels', '/api/inbox/bots', '/api/inbox/upload', '/api/inbox/:id/convert', '/api/inbox/:id/status'],
     tools: ['inbox.list', 'inbox.add', 'inbox.set_status', 'order_import.from_inbox'],
     kind: 'business',
@@ -81,7 +81,7 @@ export const uiCapabilities = [
     id: 'arrival',
     name: '到货验收及数量更正',
     page: pageHref('warehouse', { arrivals: true }),
-    entry: '到货页：待到货每行“登记到货”，页头“AI 识别送货单”，“更多”里“没有订货单的到货”（不挂采购单的货）；到货详情核对入库、采购退货，已入库的“编辑”只改备注和到货时间，“更多”里更正到货单、撤销这次到货',
+    entry: '到货页：待到货每行“登记到货”，页头“AI 识别送货单”，“更多”里“登记没有采购单的到货”（多送、样品）；到货详情核对入库、采购退货，已入库的“编辑”只改备注和到货时间，“更多”里更正到货单、撤销这次到货',
     api: [
       '/api/flow/arrival-records',
       '/api/flow/:id/correction-preview',
@@ -180,7 +180,7 @@ export const uiCapabilities = [
     name: '本机管理员数据与工作区管理',
     page: pageHref('guide'),
     entry:
-      '右上角账号菜单→数据管理（在服务器本机）或系统维护（从域名访问）；业务关联/修改历史；复制、归档/恢复/删除；初始化在数据管理底部折叠；系统状态、体检和手动备份由助手提供',
+      '右上角账号菜单→数据管理（在服务器本机）或系统维护（从域名访问）；业务关联/修改历史；复制、归档/恢复/删除；初始化在数据管理底部折叠，确认时输本人密码；系统状态、体检和手动备份由助手提供',
     api: [
       '/api/management/execute',
       '/api/deletions/preview',

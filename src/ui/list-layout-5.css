@@ -12,8 +12,11 @@
   box-shadow: var(--card-shadow);
   overflow: hidden;
 }
+/* 窗口里的列表（数据管理）和页面上的同一个样子：下面几条在 main 之外另写一句 .management-dialog-body，
+   不用 :is() 合并，免得页面上那句的优先级跟着变 */
 :root[data-ui='refined'] main .panel table th,
-:root[data-ui='refined'] main .unified-table-region table th {
+:root[data-ui='refined'] main .unified-table-region table th,
+:root[data-ui='refined'] .management-dialog-body .unified-table-region table th {
   height: 34px;
   padding: 0 var(--space-md);
   background: var(--surface);
@@ -23,7 +26,8 @@
   font-weight: 500;
 }
 /* 表头那一行压深一档、下面一条实线（只是 thead 里的；财务表每行开头那格也是 th，不跟着变） */
-:root[data-ui='refined'] main :is(.panel, .unified-table-region) table thead th {
+:root[data-ui='refined'] main :is(.panel, .unified-table-region) table thead th,
+:root[data-ui='refined'] .management-dialog-body .unified-table-region table thead th {
   border-bottom-color: var(--rule-head);
   background: var(--surface-muted);
   font-weight: 600;
@@ -65,20 +69,24 @@
   border-radius: var(--r-pill);
   font-weight: 500;
 }
-/* 不在卡片里的列表表格（账号、收件箱、流水、财务等）也放进白色圆角卡片 */
-:root[data-ui='refined'] main .unified-table-region:not(.panel > *) {
+/* 不在卡片里的列表表格（账号、收件箱、流水、财务、窗口里的数据管理等）也放进白色圆角卡片 */
+:root[data-ui='refined'] main .unified-table-region:not(.panel > *),
+:root[data-ui='refined'] .management-dialog-body .unified-table-region {
   border: 0;
   border-radius: var(--r-panel);
   background: var(--surface);
   box-shadow: var(--card-shadow);
 }
-:root[data-ui='refined'] main .unified-table-region table td {
+:root[data-ui='refined'] main .unified-table-region table td,
+:root[data-ui='refined'] .management-dialog-body .unified-table-region table td {
   border-bottom: 0.5px solid var(--sep);
 }
-:root[data-ui='refined'] main .unified-table-region tbody tr:last-child td {
+:root[data-ui='refined'] main .unified-table-region tbody tr:last-child td,
+:root[data-ui='refined'] .management-dialog-body .unified-table-region tbody tr:last-child td {
   border-bottom: 0;
 }
-:root[data-ui='refined'] main .unified-table-region tbody tr:hover td {
+:root[data-ui='refined'] main .unified-table-region tbody tr:hover td,
+:root[data-ui='refined'] .management-dialog-body .unified-table-region tbody tr:hover td {
   background: var(--surface-hover);
 }
 /* 列表选中的行（右边详情开着的那一行）：全站只这一处。最后一格是冻结的操作列，底色写死成卡片色，
@@ -182,8 +190,8 @@
   container: list-table / inline-size;
 }
 
-/* 业务列表上方“没办成”的提示（BusinessRecords：读不出、归档或恢复失败）：用公共的 Hint，四周和列表对齐 */
-.business-records > .record-hint {
+/* 业务列表上方“没办成”的提示（BusinessRecords：读不出、归档或恢复失败）：出错用 FormMessage、提醒用 Hint，四周和列表对齐 */
+.business-records > :is(.record-hint, .form-message) {
   margin: var(--space-md);
   overflow-wrap: anywhere;
 }

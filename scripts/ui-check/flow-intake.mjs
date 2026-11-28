@@ -1,6 +1,6 @@
-// 收件箱和 AI 导入点到底：文字消息标为已处理、再恢复待处理；文件“转订单”进 AI 导入；
+// 收件箱和 AI 导入点到底：文字消息标为已处理、再恢复待处理；上传文件的提示按“份”说；文件“转订单”进 AI 导入；
 // 识别好的虚构客户订单改一格数量后导入订单，订单列表多一张、金额按改过的算。全部虚构数据（server.mts 造的）。
-import { BASE, SP, fail, login, notice, ok, openChrome, step as stepOn } from './lib.mjs';
+import { BASE, SP, call, fail, login, notice, ok, openChrome, step as stepOn } from './lib.mjs';
 const { context, page, consoleErrors } = await openChrome({ width: 1440, height: 900 });
 const dialog = () => page.locator('[role="dialog"][aria-modal="true"]').last();
 const panel = () => page.locator('.detail-panel');
@@ -169,6 +169,18 @@ await step('上传后流式识别', async () => {
     fail('识别进度没有一步步出来：' + (seen.join(' → ') || '（没看到进度）'));
   else if ((await quantity.inputValue()) !== '100') fail('流式识别的结果不对：明细1 数量 ' + (await quantity.inputValue()));
   else ok('上传后流式识别：' + seen.join(' → ') + ' → 识别结果');
+});
+
+// 收件箱上传的提示和别处一样按“份”数文件（不说“个文件”）；传上去的虚构文件最后忽略掉，不留在待处理里
+await step('收件箱上传文件按份说', async () => {
+  await page.goto(BASE + '#inbox');
+  const name = '虚构上传说明-' + Date.now() + '.txt';
+  await page.locator('.inbox-page input[type="file"]').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from('虚构客户 订 100 只') });
+  const said = await toast('已上传');
+  if (said !== '已上传 1 份文件到收件箱。') fail('收件箱上传后的提示不是“已上传 1 份文件到收件箱。”：' + said);
+  else ok('收件箱上传提示：' + said);
+  const row = (await inbox('pending')).find((r) => r.fileName === name);
+  if (row) await call(page, 'POST', '/inbox/' + row.id + '/status', { status: 'ignored', expectedVersion: row.version });
 });
 
 const real = [...new Set(consoleErrors)].filter((e) => !/status of (403|409)/.test(e));

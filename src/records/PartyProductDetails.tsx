@@ -143,7 +143,7 @@ export function ProductDetail({ row }: { row: RecordRowOf['products'] }) {
         <Facts
           items={[
             {
-              label: '客户',
+              label: fieldLabel('customerId'),
               value: row.customerId ? (
                 <a href={pageHref('customers', { record: row.customerId })}>{row.customerName || '查看'}</a>
               ) : (
@@ -152,15 +152,15 @@ export function ProductDetail({ row }: { row: RecordRowOf['products'] }) {
             },
             { label: '尺寸', value: productSize(row) },
             {
-              label: '附属于',
+              label: fieldLabel('parentProductId'),
               value: parentId ? <a href={pageHref('products', { record: parentId })}>{family.nameOf(parentId) || '查看'}</a> : null,
               hidden: !parentId,
             },
-            { label: '客户料号', value: row.customerProductCode },
-            { label: '材质 / 配纸', value: row.material },
-            { label: '楞型', value: row.flute },
-            { label: '参考单价', value: productPrice(row) ? productPrice(row) + ' 元' : '' },
-            { label: '加工要求', value: row.requirements, wide: true },
+            { label: fieldLabel('customerProductCode'), value: row.customerProductCode },
+            { label: fieldLabel('material'), value: row.material },
+            { label: fieldLabel('flute'), value: row.flute },
+            { label: fieldLabel('priceExact'), value: productPrice(row) ? productPrice(row) + ' 元' : '' },
+            { label: fieldLabel('requirements'), value: row.requirements, wide: true },
           ]}
         />
       </Section>

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { canEditBusiness, readOnlyNotice } from '../../src/ui/auth-state.js';
+import { loadStatus } from '../../src/ui/data-hooks.js';
 import { notify, readNotice } from '../../src/ui/events.js';
 import { joinReasons, lifecycleOutcome } from '../../src/recordkit/lifecycle.js';
 import { currentRelated, relatedKey } from '../../src/records/useRelatedData.js';
@@ -12,6 +13,7 @@ import CommandPalette, { paletteActions } from '../../src/CommandPalette.js';
 import { fieldChoices } from '../../src/admin/field-rules.js';
 import { batchAfterSave } from '../../src/operations/OrderBatchDialog.js';
 import OrderEditor from '../../src/editors/OrderEditor.js';
+import { submitOrder } from '../../src/editors/useOrderEditor.js';
 import CustomerEditor from '../../src/editors/CustomerEditor.js';
 import SupplierEditor from '../../src/editors/SupplierEditor.js';
 import { finishInboxOrder, inboxOrderSource } from '../../src/import/InboxOrderDialog.js';
@@ -23,20 +25,28 @@ import { archivedRoute, readListFilters, recordListQueries } from '../../src/rec
 import { orderStepDialog } from '../../src/records/order-step.js';
 import { blankLine, initialLines, orderPayload, orderTotals } from '../../src/editors/order-draft.js';
 
-test('订单详情换了一张单：上一张单读回来的关联单据不再用，读失败也不留旧数据', () => {
+test('订单详情换了一张单：上一张单读回来的关联单据不再用，读失败也不留旧数据；同一张重读时留着', () => {
   const a = relatedKey('orders', 1),
     b = relatedKey('orders', 2);
-  const loaded = { key: a, data: { tasks: [{ id: 9 }] }, error: '' };
-  assert.deepEqual(currentRelated(loaded, a, true), { data: loaded.data, error: '' });
+  // useLoad 读到哪了（read）和眼前要哪张（key、refresh）合成 useLoad 给的结果
+  const seen = (read: { key: string; refresh: string }, data: unknown, error: string, key: string, refresh: string) => ({
+    data,
+    error,
+    ...loadStatus({ ...read, revision: 0 }, key, 0, refresh),
+  });
+  const tasks = { tasks: [{ id: 9 }] };
+  assert.deepEqual(currentRelated(seen({ key: a, refresh: '1:0' }, tasks, '', a, '1:0'), true), { data: tasks, error: '' });
+  // 同一张单的版本或业务版本变了：重读完之前照常显示上一次读到的，不先清空
+  assert.deepEqual(currentRelated(seen({ key: a, refresh: '1:0' }, tasks, '', a, '2:1'), true), { data: tasks, error: '' });
   // 切到第二张，第一张的结果不能拿来算“下一步”
-  assert.deepEqual(currentRelated(loaded, b, true), { data: null, error: '' });
+  assert.deepEqual(currentRelated(seen({ key: a, refresh: '1:0' }, tasks, '', b, '1:0'), true), { data: null, error: '' });
   // 读失败：不留旧数据，只给原因
-  assert.deepEqual(currentRelated({ key: b, data: { tasks: [] }, error: '服务暂时不可用' }, b, true), {
+  assert.deepEqual(currentRelated(seen({ key: b, refresh: '1:0' }, tasks, '服务暂时不可用', b, '1:0'), true), {
     data: null,
     error: '服务暂时不可用',
   });
-  // 只读账号不读
-  assert.deepEqual(currentRelated(loaded, a, false), { data: null, error: '' });
+  // 不读（不是订单、采购单，或调用方已经读好了）
+  assert.deepEqual(currentRelated(seen({ key: a, refresh: '1:0' }, tasks, '', a, '1:0'), false), { data: null, error: '' });
 });
 
 test('窗口关了但没办成：底部提示用红色说原因；原来只给文字的提示照常是办成了', () => {
@@ -111,6 +121,35 @@ test('新建订单的交货日期留空要自己填（不猜日期），下单�
   assert.match(orderDate, new RegExp('value="' + today() + '"'), '下单日期是今天');
   assert.match(deliveryDate, /value=""/, '交货日期空着');
   assert.match(deliveryDate, /required/);
+});
+
+test('订单编辑窗“保存并确认”：保存成了、确认没成，再点一次用保存后的版本号，不被自己刚才那次保存拦住', async () => {
+  const sent: (number | undefined)[] = [];
+  let version = 3,
+    confirmFails = true;
+  // 替身：保存按版本号核对（和服务端一样），确认第一次失败
+  const api = {
+    save: async (_id: number | undefined, form: { version?: number }) => {
+      sent.push(form.version);
+      if (form.version !== version) throw new Error('记录版本已改变，请刷新。');
+      version += 1;
+      return { version };
+    },
+    confirm: async (record: { version: number }) => {
+      if (confirmFails) throw new Error('网络断了');
+      return { version: record.version + 1 };
+    },
+  };
+  const own = {};
+  const form: { version?: number } = { version: 3 };
+  await assert.rejects(submitOrder({ id: 7, form, requestId: 'r', confirm: true, own }, api), /网络断了/);
+  confirmFails = false;
+  const done = await submitOrder({ id: 7, form, requestId: 'r', confirm: true, own }, api);
+  assert.deepEqual(sent, [3, 4], '第二次带保存后的版本号 4，不是打开时的 3');
+  assert.equal(done.version, 6, '第二次保存成 5，确认后 6');
+  // 别人在这之后又改过：照样被版本号拦下
+  version = 9;
+  await assert.rejects(submitOrder({ id: 7, form, requestId: 'r', confirm: false, own }, api), /版本已改变/);
 });
 
 test('订单编辑窗：不传对照原文时不显示原文区，传入后显示原文和下载链接', () => {

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { call, useAuthState, listen, notify, useLoad } from '../ui/index';
-import { MAX_PAGE_SIZE, type FinancePermission } from '../../shared/core/index';
+import { financeViewer, MAX_PAGE_SIZE, type FinancePermission } from '../../shared/core/index';
 import type { FinanceApi } from '../../shared/finance/index';
 
 /*
@@ -104,7 +104,7 @@ export function useFinPerms() {
   const auth = useAuthState();
   const has = (p: FinancePermission) => !!auth?.actor?.permissions.includes(p);
   return {
-    view: has('finance:view'),
+    view: financeViewer(auth?.actor),
     edit: has('finance:edit'),
     approve: has('finance:approve'),
     cash: has('finance:cash'),

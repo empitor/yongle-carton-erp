@@ -196,12 +196,12 @@ test('出卡片以后数据变了：确认时照旧拦下，说清哪条变了�
     const shown = sales(f.store).customer(c.id);
     assert.ok(shown);
     sales(f.store).updateCustomer(customerSchema.parse({ name: '虚构过期客户', notes: '页面上刚改过' }), c.id, shown.version);
-    await assert.rejects(() => confirmCard(f, v, 0, actor, 's'), (e: unknown) => e instanceof AppError && e.code === 'card-stale' && /虚构过期客户 变了/.test(e.message) && /重新出一张/.test(e.message));
+    await assert.rejects(() => confirmCard(f, v, 0, actor, 's'), (e: unknown) => e instanceof AppError && e.code === 'card-stale' && /虚构过期客户变了/.test(e.message) && /重新出一张/.test(e.message));
     assert.equal(sales(f.store).customer(c.id)?.phone, '', '没有执行');
     f.replies.push({ message: '数据变了，我按最新的重新出一张。' });
     await f.say(t.id, '', { card: { id: plan.id, decision: 'rejected' } });
     const note = serverNote(f.requests, -1, '服务器：');
-    assert.match(messageText(note), /用户点了确认，但没有执行.*虚构过期客户 变了.*重新出一张/);
+    assert.match(messageText(note), /用户点了确认，但没有执行.*虚构过期客户变了.*重新出一张/);
     // 这张作废的卡片：再点确认、再点不执行都不行，结果也只交给助手一次；存下的那条不显示的消息写的是“数据变了作废”，不是“点了拒绝”
     assert.throws(() => f.manager.execute(plan.id, { acknowledged: true }, actor, 's'), /已经作废/);
     assert.equal(f.manager.view(t.id, actor).messages.find((m) => m.plans?.length)?.plans?.[0].state, 'cancelled');

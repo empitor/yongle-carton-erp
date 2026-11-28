@@ -1,7 +1,7 @@
 // 接着 flow-basics 的状态：关审核分离、补税、生成凭证、在凭证页点“提交 / 审核 / 记账本页”（全组只在这里点一遍）、
 // 收款核销再打开撤销窗，最后查财务界面的几处叫法和写法。
-import { checkConsole, go, login, openChrome } from './lib.mjs';
-import { financeKit, shotsDir as out } from './finance-kit.mjs';
+import { checkConsole, go, login, notice, openChrome } from './lib.mjs';
+import { financeKit, period, shotsDir as out } from './finance-kit.mjs';
 const { context, page, consoleErrors } = await openChrome({ width: 1440, height: 900 });
 await login(page);
 const postAllByApi = financeKit(page).postAll;
@@ -49,6 +49,58 @@ await field('制单和审核必须不同人').locator('input').uncheck();
 await dlg().getByRole('button', { name: '保存设置', exact: true }).click();
 await close();
 await shot('settings-saved');
+
+// B0 按单位补税率（页头“补税率（N）”，不勾选）：补完的提示要写补了几张（接口回的是补好的单据）
+{
+  const pending = (await api(`/monthly-ledger?period=${period}&missingTax=1&pageSize=200`)).rows.filter(
+    (r) => r.metric === 'theoreticalExpense' && r.id,
+  );
+  const party = pending[0]?.party;
+  if (!party) log('ERR: 本月没有待补税率的到货单，没法按单位补');
+  else {
+    const count = pending.filter((r) => r.party === party).length;
+    await go(page, '#finance-flow');
+    await page.getByRole('button', { name: /^补税率（/ }).click();
+    await dlg().getByText('供应商（到货单）').click();
+    const input = field('单位').locator('input').first();
+    await input.fill(party);
+    await page.waitForTimeout(200);
+    await input.press('ArrowDown');
+    await input.press('Enter');
+    await field('税率（%）').locator('input').fill('13');
+    await field('口径').locator('select').selectOption('未税');
+    await dlg().getByRole('button', { name: '保存税率', exact: true }).click();
+    const text = await notice(page, '税率');
+    if (!text.includes(`已补这个单位 ${period} 的 ${count} 张单据的税率。`))
+      log(`ERR: 按单位补税率（${party}，${count} 张）的提示：${text}`);
+    else log('按单位补税率的提示带张数 ok', text);
+    await close();
+  }
+}
+
+// B1 手机宽度看详情里的“补税率”一节（表格变卡片）：每行和本节说明从同一条左边起，金额、税率、口径三个框一样宽
+{
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go(page, '#finance-flow?missing=1');
+  await page.locator('main tbody tr.record-row').first().click();
+  const sec = page.locator('.detail-panel .record-section', { hasText: '补税率' }).last();
+  await sec.locator('table.m-cards').waitFor();
+  const lay = await sec.evaluate((s) => {
+    const left = (el) => Math.round(el.getBoundingClientRect().left);
+    const cells = [...s.querySelectorAll('table.m-cards td')].filter((td) => td.getBoundingClientRect().width > 0);
+    return {
+      hint: left(s.querySelector('.fb-section-hint')),
+      cells: [...new Set(cells.map(left))],
+      boxes: [...new Set([...s.querySelectorAll('table.m-cards :is(input, select)')].map((b) => Math.round(b.getBoundingClientRect().width)))],
+    };
+  });
+  if (lay.cells.length !== 1 || lay.cells[0] !== lay.hint || lay.boxes.length !== 1)
+    log('ERR: 手机详情“补税率”一节没对齐：说明左边 ' + lay.hint + '，格子左边 ' + lay.cells.join('/') + '，框宽 ' + lay.boxes.join('/'));
+  else log('手机补税率一节对齐、三个框等宽 ok');
+  await shot('resolve-tax-phone');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
 
 // B 批量补税
 await go(page, '#finance-flow?missing=1');

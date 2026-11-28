@@ -24,7 +24,7 @@
 .line-table tfoot td.num {
   text-align: right;
 }
-.line-card > .record-hint {
+.line-card > :is(.record-hint, .form-message) {
   margin: 0 0 var(--space-md);
 }
 .record-view-tabs {

@@ -9,9 +9,22 @@ import { isFinancePage } from './pages.js';
 export function financeOnlyAccount(
   actor: { role?: string; permissions?: readonly Permission[] } | null | undefined,
 ) {
-  if (!actor || actor.role === 'super_admin') return false;
+  if (!actor || superAdminAccount(actor)) return false;
   const permissions = actor.permissions || [];
   return permissions.some((p) => p.startsWith('finance:')) && !permissions.includes('business:edit');
+}
+
+/**
+ * 能进财务页的账号（财务页、详情里的财务段、到期应收应付，使用说明的“财务”一章）：有财务查看权限。
+ * 不抛错的判断，前端导航和使用说明都按它；财务接口的关卡仍是 requirePermission（超级管理员账号读出来总带全部财务权限，结果一样）。
+ */
+export function financeViewer(actor: { permissions?: readonly Permission[] } | null | undefined) {
+  return !!actor?.permissions?.includes('finance:view');
+}
+
+/** 管理员（超级管理员账号，本机管理员也是）：能进账号管理、设置全部页签和超级管理员模式。 */
+export function superAdminAccount(actor: { role?: string } | null | undefined) {
+  return actor?.role === 'super_admin';
 }
 
 /** 纯财务账号能访问的接口：登录、财务、助手（工具另按下面的规则拦）、使用手册、健康检查，还有页面报错上报（/api/diagnostics 下只有这一个只写的地址）。 */

@@ -35,7 +35,7 @@ function setup() {
   return { f, who, tools, base, card, rawItem, stockIn };
 }
 /** 确认被拒：卡片过期，说出变了的那条 */
-const stale = (name: string) => (e: unknown) => e instanceof AppError && e.code === 'card-stale' && e.message.includes(name) && e.message.includes(' 变了');
+const stale = (name: string) => (e: unknown) => e instanceof AppError && e.code === 'card-stale' && e.message.includes(name) && e.message.includes('变了，这张卡片已过期');
 
 test('出卡片以后档案被改、被归档：旧卡片确认被拒，说清是哪位客户；没变的照常执行', () => {
   const { f, who, tools, base, card } = setup();

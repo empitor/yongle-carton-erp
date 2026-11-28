@@ -1,17 +1,34 @@
 /* 助手输入区 */
 /* 输入区：输入框和发送、附件、语音按钮，报错和语音状态，当前页面那一行，思考档位。 */
+/* 发送那一排五样（加号、输入框、话筒、思考档位、发送）一样高（--ga-row），输入框默认一行；
+   字多了输入框长高（ComposerInput 按内容设高度，到 max-height 为止再滚动），另外四样贴底。
+   只用固定高度、flex 贴底和脚本量 scrollHeight，不用 field-sizing（Safari、火狐还不支持） */
 .ga-compose {
+  --ga-row: 40px;
   padding: 10px var(--space-md);
   display: flex;
+  align-items: flex-end;
   gap: var(--space-sm);
   border-top: 1px solid var(--border);
 }
+/* 一行时：上下内边距 9 + 行高 20 + 上下边线 1 = 40 */
 .ga-compose textarea {
   resize: none;
-  min-height: 54px;
+  min-height: var(--ga-row);
   max-height: 100px;
   flex: 1;
+  padding-block: 9px;
   font-size: var(--text-sm);
+  line-height: 20px;
+}
+/* 手机：手指点的地方 44 高；字号 16（window.css，苹果手机小于 16 会放大页面），行高 24：9 + 24 + 9 + 2 = 44 */
+@media (max-width: 700px) {
+  .ga-compose {
+    --ga-row: 44px;
+  }
+  .ga-compose textarea {
+    line-height: 24px;
+  }
 }
 /* 点进去和全站输入框一样是一条主色的细边（全站那条只管页面、窗口和详情，不管助手面板） */
 .ga-compose textarea:focus {
@@ -21,8 +38,7 @@
   min-width: 42px;
   flex: 0 0 42px;
   padding: 0;
-  align-self: flex-end;
-  height: 40px;
+  height: var(--ga-row);
 }
 .ga-compose button > svg {
   height: 20px;
@@ -80,21 +96,21 @@
   opacity: 0.45;
 }
 /* 思考档位（发送那一排）：“思考”两个字在左，下拉用全站的下拉样式（底色、边线、圆角和旁边的输入框一样），
-   和附件、语音、发送按钮一样高、底边对齐；“思考”是紫色，紫色只用于 AI 的东西 */
+   和附件、语音、发送按钮一样高；“思考”是紫色，紫色只用于 AI 的东西。
+   下拉设了边线和底色，苹果电脑的 Safari 就不画系统样式、照 height 画（全站的下拉都靠这个） */
 .ga-compose .ga-thinking {
   flex: none;
-  align-self: flex-end;
   display: flex;
   align-items: center;
   gap: var(--space-2xs);
-  height: 40px;
+  height: var(--ga-row);
   font-size: var(--text-xs);
   color: var(--purple);
   white-space: nowrap;
 }
 .ga-compose .ga-thinking select {
   width: auto;
-  height: 40px;
+  height: var(--ga-row);
   padding: 0 var(--space-2xs) 0 var(--space-sm);
   font-size: var(--text-sm);
 }

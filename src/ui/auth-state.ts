@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
-import { accountLevels, permissionNames, userRoles } from '../../shared/core/index';
+import { accountLevels, financeViewer, permissionNames, userRoles } from '../../shared/core/index';
 import { emit, listen } from './events';
 import { readJson } from './read-body';
 
@@ -42,9 +42,9 @@ export function parseAuthState(body: unknown): AuthState | null {
 export function canEditBusiness(auth: Pick<AuthState, 'actor'> | null | undefined): boolean {
   return !!auth?.actor && (!!auth.actor.superAdminMode || auth.actor.permissions.includes('business:edit'));
 }
-/** 能不能看财务（财务页、详情里的财务段、到期应收应付）：有财务查看权限。还没读到登录状态时算不能。 */
+/** 能不能看财务（财务页、详情里的财务段、到期应收应付）：规则在 shared/core 的 financeViewer。还没读到登录状态时算不能。 */
 export function canViewFinance(auth: Pick<AuthState, 'actor'> | null | undefined): boolean {
-  return !!auth?.actor?.permissions.includes('finance:view');
+  return financeViewer(auth?.actor);
 }
 /** 只读账号从链接、搜索面板或别的页面点了新建、办理类入口时的提示。 */
 export const readOnlyNotice = '当前账号只能查看，新建和办理单据需要业务编辑权限。';

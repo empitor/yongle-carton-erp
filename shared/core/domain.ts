@@ -31,11 +31,16 @@ export function orderDisplayStatus(order: { status: string; shippingProgress?: s
     ? '部分发货'
     : order.status;
 }
-/** 各段文字最多几个字（客户、产品、订单录入共用） */
-const TEXT_MAX = {
+/** 各段文字最多几个字（客户、产品、订单录入共用；客户、供应商、产品编辑窗的输入框上限也从这里取） */
+export const TEXT_MAX = {
   contact: 60,
   phone: 50,
   address: 300,
+  /** 客户、厂区、供应商的备注 */
+  notes: 1000,
+  productName: 100,
+  customerProductCode: 100,
+  material: 100,
   flute: 50,
   requirements: 500,
   /** 订单明细的产品名称、规格、备注 */
@@ -139,7 +144,7 @@ export const customerSiteInputSchema = z.object({
   name: text(CUSTOMER_NAME_MAX).min(1, '请填写厂区名称'),
   ...contactFields,
   isDefault: z.boolean().default(false),
-  notes: blankText(1000).default(''),
+  notes: blankText(TEXT_MAX.notes).default(''),
 });
 export type CustomerSiteInput = z.output<typeof customerSiteInputSchema>;
 export type CustomerSite = CustomerSiteInput & { id: number };
@@ -149,23 +154,23 @@ export const defaultCustomerSite = (sites: readonly CustomerSite[]) => sites.fin
 export const customerSchema = z.object({
   name: text(CUSTOMER_NAME_MAX).min(1, '请填写客户名称'),
   ...contactFields,
-  notes: blankText(1000).default(''),
+  notes: blankText(TEXT_MAX.notes).default(''),
   sites: z.array(customerSiteInputSchema).optional(),
 });
 export const productSchema = z
   .object({
-    name: text(100).min(1, '请填写产品名称'),
+    name: text(TEXT_MAX.productName).min(1, '请填写产品名称'),
     length: dimensionValueSchema,
     width: dimensionValueSchema,
     height: dimensionValueSchema,
     dimensionUnit: dimensionUnitSchema.nullable().optional(),
     dimensionUnitRaw: optionalText(100),
-    material: blankText(100).default(''),
+    material: blankText(TEXT_MAX.material).default(''),
     flute: blankText(TEXT_MAX.flute).default(''),
     requirements: blankText(TEXT_MAX.requirements).default(''),
     priceCents: money.default(0),
     priceExact: optionalExactPrice,
-    customerProductCode: optionalText(100),
+    customerProductCode: optionalText(TEXT_MAX.customerProductCode),
     /** 所属客户；留空是通用产品，所有客户订单都能选；填了的只给这家客户下单用 */
     customerId: chosenId('客户', true).nullable().optional(),
     /** 附属于哪个产品（比如小箱套在大箱里）。只是显示上归在一起，订单、价格、库存都各算各的；null 是取消附属 */

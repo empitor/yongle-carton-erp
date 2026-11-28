@@ -6,6 +6,14 @@ import { useBackLayer, Loading } from '../ui/index';
 import { attachmentUrl, fileSize, remoteCopyNote } from './attachment-slots';
 import { useAttachmentDocument } from './useAttachmentDocument';
 
+/** 附件种类在预览窗标题下的叫法（不露 application/pdf 这类英文类型） */
+const kindNames: Record<ChatAttachment['kind'], string> = {
+  image: '图片',
+  pdf: 'PDF',
+  office: 'Office 文件',
+  text: '文本',
+};
+
 /**
  * 聊天附件预览窗口：几份附件之间切换；图片和 PDF 能缩放，PDF 翻页；文本显示原文；Office 文件只给下载。
  * Esc 关闭，Tab 在窗口里转，关掉后焦点回到原处。
@@ -41,7 +49,7 @@ export function AttachmentPreview({
           <div>
             <strong>{file.name}</strong>
             <small>
-              {fileSize(file.size)} · {file.mime}
+              {fileSize(file.size)} · {kindNames[file.kind]}
             </small>
           </div>
           <a href={attachmentUrl(file, true)} aria-label="下载原附件">
@@ -99,7 +107,8 @@ export function AttachmentPreview({
               onError={() => doc.setError('图片预览加载失败，请重新登录或下载检查。')}
             />
           )}
-          {file.kind === 'pdf' && <canvas ref={doc.canvas} />}{' '}
+          {/* 100% 及以下不超出预览区（手机上 PDF 原宽比屏幕宽）；放大了才可以超出、左右滚动 */}
+          {file.kind === 'pdf' && <canvas ref={doc.canvas} className={zoom <= 1 ? 'ga-preview-fit' : undefined} />}{' '}
           {file.kind === 'text' && <pre>{doc.text}</pre>}
           {file.kind === 'office' && <OfficeInfo file={file} />}
         </div>

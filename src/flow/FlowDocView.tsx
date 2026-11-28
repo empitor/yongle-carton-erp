@@ -1,5 +1,5 @@
 import { flowStatusText, type FlowDocView as DocView } from '../../shared/business/index';
-import { DetailPanel, FinanceRelatedSlot, FormMessage, Hint, ManagementDialog, useBusinessRevision, useLoad, Loading } from '../ui/index';
+import { DetailPanel, FinanceRelatedSlot, FormMessage, ManagementDialog, useBusinessRevision, useLoad, Loading } from '../ui/index';
 import FlowDetails, { FlowStatus, flowSubtitle } from './FlowDetails';
 import { FlowActionBar } from './FlowActions';
 import { ArrivalReturns } from './ArrivalReturns';
@@ -94,7 +94,7 @@ function FlowDocBody({ desk, view, dialog }: { desk: FlowDesk; view: DocView; di
       : undefined;
   return (
     <>
-      {error && <Hint tone="danger">验收入库和库存流水读取失败：{error}</Hint>}
+      {error && <FormMessage>验收入库和库存流水读取失败：{error}</FormMessage>}
       {desk.ready(detailLookups(view)) && ready ? (
         <FlowDetails doc={view} data={desk.data} record={record} />
       ) : (

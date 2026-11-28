@@ -1,5 +1,5 @@
 import { EditorFooter, FormField, FormSection } from '../ui/index';
-import { fieldLabel } from '../../shared/core/index';
+import { TEXT_MAX, fieldLabel } from '../../shared/core/index';
 
 // 客户、供应商、产品档案编辑窗共用的两块：底栏（取消、保存）和“怎么联系”加备注。
 
@@ -45,15 +45,15 @@ export function ContactSection({
         <FormField label={fieldLabel('contact')}>
           <input
             aria-label="联系人"
-            maxLength={60}
+            maxLength={TEXT_MAX.contact}
             value={form.contact}
             onChange={(e) => change('contact', e.target.value)}
           />
         </FormField>
-        <FormField label="联系方式">
+        <FormField label={fieldLabel('phone')}>
           <input
             aria-label="联系方式"
-            maxLength={50}
+            maxLength={TEXT_MAX.phone}
             value={form.phone}
             onChange={(e) => change('phone', e.target.value)}
           />
@@ -61,17 +61,17 @@ export function ContactSection({
         <FormField label={fieldLabel('address')} span="full">
           <input
             aria-label={noun + '地址'}
-            maxLength={300}
+            maxLength={TEXT_MAX.address}
             value={form.address}
             onChange={(e) => change('address', e.target.value)}
           />
         </FormField>
       </FormSection>
       <FormSection columns={1}>
-        <FormField label="备注" span="full">
+        <FormField label={fieldLabel('notes')} span="full">
           <textarea
             aria-label={noun + '备注'}
-            maxLength={1000}
+            maxLength={TEXT_MAX.notes}
             rows={3}
             value={form.notes}
             onChange={(e) => change('notes', e.target.value)}

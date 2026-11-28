@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { DocumentExportStatus } from '../../shared/documents/index';
 import { errorMessage } from '../../shared/core/index';
 import { completeExport, downloadExportFile } from './document-api';
-import { Hint } from '../ui/index';
+import { FormMessage } from '../ui/index';
 import { emit, useSaveFile, type FileSaver } from '../ui/index';
 
 /** 一份导出好的文件：下载地址、校验值、文件名、导出编号，交付后改不改状态 */
@@ -68,9 +68,7 @@ export function ExportFileCard({ file }: { file: ExportedFile }) {
       </button>
       {message &&
         (failed ? (
-          <div role="alert">
-            <Hint tone="danger">{message}</Hint>
-          </div>
+          <FormMessage>{message}</FormMessage>
         ) : (
           <p role="status">{message}</p>
         ))}
@@ -110,11 +108,7 @@ export function WordFilePreview({ file }: { file: WordFile }) {
   }, [file.exportId]);
   return (
     <>
-      {error && (
-        <div role="alert">
-          <Hint tone="danger">{error}</Hint>
-        </div>
-      )}
+      <FormMessage>{error}</FormMessage>
       <p className="adm-muted adm-word-note">
         这是服务端生成的 Word 排版。浏览器不模拟 Word 自动分页，最终打印分页以办公软件为准。
       </p>

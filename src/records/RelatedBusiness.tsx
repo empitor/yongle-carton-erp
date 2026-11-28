@@ -2,7 +2,7 @@ import type { FlowKind } from '../../shared/core/index';
 import { useState, lazy, Suspense, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import type { NextSteps } from '../../shared/business/index';
-import { canEditBusiness, useAuthState, FinanceRelatedSlot, Hint, Section, Loading } from '../ui/index';
+import { canEditBusiness, useAuthState, FinanceRelatedSlot, FormMessage, Hint, Section, Loading } from '../ui/index';
 import { MarkCards } from '../marks/ProductMarks';
 import { useRelatedData, type Related, type RelatedData } from './useRelatedData';
 import { nextPlan, stepSentence } from './order-step';
@@ -16,7 +16,7 @@ function NextStepSection(o: { plan: NextSteps | null; error: string; canEdit: bo
   const step = plan?.steps[0];
   return (
     <section className="rb-next" aria-label="下一步">
-      {error && <Hint tone="danger">{error}</Hint>}
+      <FormMessage>{error}</FormMessage>
       {!canEdit && <p className="help-text">当前账号只能查看单据，操作需要业务编辑权限。</p>}
       {canEdit && !plan && !error && !o.archived && (
         <Loading />

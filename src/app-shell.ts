@@ -47,11 +47,13 @@ export function settingsTabsOf(actor: NonNullable<AuthState['actor']>) {
 
 /**
  * 地址栏 # 后面是哪一页（routeKey 是整个 #…，同一页换了参数也算变了）。切换页面时回到顶部。
- * 出纳这类纯财务账号只看财务页面，打开别的页面时换到财务概览。
+ * 出纳这类纯财务账号只看财务页面，打开别的页面时换到财务概览：当场就画财务概览，不先挂一下打不开的那一页
+ * （挂一下“今日”就会发出几个被服务器拒掉的请求），地址栏随后由下面的 effect 改过来。
  */
 export function useHashPage(financeOnly: boolean) {
-  const [page, setPage] = useState<Page>(hashPage),
+  const [hashed, setPage] = useState<Page>(hashPage),
     [routeKey, setRouteKey] = useState(location.hash);
+  const page = pageAllowed(hashed, financeOnly) ? hashed : homePage(financeOnly);
   useEffect(() => {
     const f = () => {
       setRouteKey(location.hash);
@@ -62,13 +64,13 @@ export function useHashPage(financeOnly: boolean) {
   }, []);
   // 地址里不是哪一页、或这个账号打不开这一页（纯财务账号只看财务页面）：换到这个账号的首页
   useEffect(() => {
-    if (!(routeKey && !pageIdOf(routeKey)) && pageAllowed(page, financeOnly)) return;
+    if (!(routeKey && !pageIdOf(routeKey)) && pageAllowed(hashed, financeOnly)) return;
     const target = homePage(financeOnly),
       href = pageHref(target);
     history.replaceState(null, '', href);
     setPage(target);
     setRouteKey(href);
-  }, [financeOnly, page, routeKey]);
+  }, [financeOnly, hashed, routeKey]);
   // 切换页面时回到顶部（编辑窗由 RecordPages 自己关）
   useEffect(() => {
     window.scrollTo(0, 0);

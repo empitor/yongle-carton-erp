@@ -183,10 +183,6 @@
   font-size: var(--text-sm);
   line-height: 20px;
 }
-.adm-reset-message {
-  margin: 0;
-  font-size: var(--text-sm);
-}
 .adm-reset .adm-reset-warning {
   margin: 0;
   padding: var(--space-sm) var(--space-md);

@@ -12,7 +12,7 @@ import { ListEmpty, StatusFilter } from './ListParts';
 import { title } from './lookups';
 import { useFlowDesk, type FlowDesk } from './useFlowDesk';
 import { useFlowLaunch } from './useFlowLaunch';
-import { useFlowList, type FlowScope } from './useFlowList';
+import { flowScopeHref, useFlowList, type FlowScope } from './useFlowList';
 
 // 安排生产只有这一个窗口，点了才加载
 const TaskPlanDialog = lazy(() => import('./TaskPlanDialog'));
@@ -140,6 +140,8 @@ function FlowToolbar({
   const { kind, showBoard, archived, scope } = list;
   const pick = (key: string) => {
     closeView();
+    // 地址跟着换（不触发换页），刷新、复制链接还是这一档；归档页里不显示分段
+    if (!recycle) history.replaceState(null, '', flowScopeHref(kind, key));
     if (key === 'board') {
       list.setArchived(false);
       list.setListView(false);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DetailPanel, ActionBar, Facts, Hint, Section, yuan, notify, useAction } from '../../ui/index';
+import { DetailPanel, ActionBar, Facts, FormMessage, Hint, Section, yuan, notify, useAction } from '../../ui/index';
 import { pageHref, today } from '../../../shared/core/index';
 import { useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { FormDialog } from '../FormDialog';
@@ -241,7 +241,7 @@ export default function EventPanel({
         ) : undefined
       }
     >
-      {action.error && <Hint tone="danger">{action.error}</Hint>}
+      <FormMessage>{action.error}</FormMessage>
       {problemOf(row) && (
         <Hint tone={attention.includes(row.status) ? 'warning' : 'info'}>{problemOf(row)}</Hint>
       )}

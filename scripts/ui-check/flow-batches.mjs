@@ -1,4 +1,4 @@
-// 成品库存详情里的完工批次：块的样式和内容、批次备注事后补写和修改（含手机宽度）。和 production 同一组、同一个实例。
+// 成品库存详情里的完工批次：块的样式和内容、批次备注事后补写和修改（含手机宽度）；单据页分段和新建链接同步地址。和 production 同一组、同一个实例。
 import { BASE, SP, fail, login, ok, openChrome, step as stepOn } from './lib.mjs';
 const { context, page, consoleErrors } = await openChrome({ width: 1440, height: 900 });
 const dialog = () => page.locator('[role="dialog"][aria-modal="true"]').last();
@@ -206,6 +206,38 @@ await step('批次备注', async () => {
   await dialog().getByRole('button', { name: '取消' }).click();
   await dialog().waitFor({ state: 'detached' });
   await page.setViewportSize({ width: 1440, height: 900 });
+});
+
+// 单据页切“待处理 / 全部 / 已归档”时地址跟着换，刷新还是那一档；从链接（create=1）开的新建窗口关掉后地址不留着 create=1
+await step('单据页分段和新建链接同步地址', async () => {
+  const hash = () => page.evaluate(() => location.hash);
+  const scopeBar = () => page.locator('[aria-label="看哪些记录"]');
+  for (const [start, view] of [['#production', ''], ['#production?view=production', 'view=production']]) {
+    for (const [label, param] of [['已归档', 'archived=1'], ['全部', 'scope=all'], ['待处理', 'pending=1']]) {
+      await page.goto(BASE + start);
+      await scopeBar().locator('button', { hasText: label }).click();
+      const now = await hash();
+      const want = '#production?' + [view, param].filter(Boolean).join('&');
+      if (now !== want) fail(start + ' 点“' + label + '”后地址是 ' + now + '，应为 ' + want);
+      await page.reload();
+      await scopeBar().waitFor();
+      const picked = await scopeBar().locator('button.selected').innerText();
+      if (picked !== label) fail(start + ' 点“' + label + '”后刷新，分段停在“' + picked + '”');
+    }
+  }
+  for (const [start, title, left] of [
+    ['#production?create=1', '安排生产', '#production'],
+    ['#production?view=production&create=1', '登记完工', '#production?view=production'],
+  ]) {
+    await page.goto(BASE + start);
+    await dialog().waitFor();
+    const opened = await dialog().locator('h2').first().innerText();
+    await dialog().getByRole('button', { name: '关闭窗口' }).click();
+    await dialog().waitFor({ state: 'detached' });
+    const now = await hash();
+    if (!opened.includes(title) || now !== left) fail(start + ' 开的是“' + opened + '”，关掉后地址是 ' + now + '，应为 ' + left);
+  }
+  ok('单据页分段和新建链接同步地址');
 });
 
 if (consoleErrors.length) fail('控制台报错：' + consoleErrors.join(' | ').slice(0, 300));

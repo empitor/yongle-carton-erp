@@ -250,7 +250,7 @@
 .rb-next:empty {
   display: none;
 }
-.rb-next .record-hint {
+.rb-next :is(.record-hint, .form-message) {
   margin: 0;
 }
 .rb-done {

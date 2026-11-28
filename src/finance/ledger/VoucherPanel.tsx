@@ -39,6 +39,22 @@ export function VoucherStatus({ value }: { value: unknown }) {
   );
 }
 
+type VoucherHead = VoucherDetail['header'];
+
+/** 别的功能（业务单据、收付款、发票……）生成的凭证：到来源页面处理，详情上不编辑、不红冲 */
+const voucherLinked = (h: Pick<VoucherHead, 'module_source' | 'event_id'>) => !!(h.module_source || h.event_id);
+
+/**
+ * 详情上出不出“编辑”：只有自己手工建、还没提交的凭证能改。别的功能生成的到来源页面改；
+ * 红字凭证的分录按原凭证固定（服务端也拒），错了作废重冲。
+ */
+export function voucherEditable(
+  h: Pick<VoucherHead, 'status' | 'module_source' | 'event_id' | 'reversal_of'>,
+  canEdit: boolean,
+) {
+  return h.status === 'draft' && canEdit && !voucherLinked(h) && !h.reversal_of;
+}
+
 const stepDone: Record<string, string> = {
   submit: '凭证已提交审核。',
   approve: '凭证已审核，记账后生效。',
@@ -154,7 +170,7 @@ export default function VoucherPanel({
     );
   const h = data.header;
   const entries = data.entries;
-  const linked = !!(h.module_source || h.event_id);
+  const linked = voucherLinked(h);
   const name = h.period + ' 第 ' + h.number + ' 号';
   const go = async (step: 'submit' | 'approve' | 'post') => {
     // 记账后不能改、不能删，先确认一下
@@ -209,7 +225,7 @@ export default function VoucherPanel({
           secondary={[
             {
               label: '编辑',
-              hidden: !(h.status === 'draft' && perms.edit && !linked),
+              hidden: !voucherEditable(h, perms.edit),
               onClick: () => setDialog('edit'),
             },
           ]}
@@ -230,7 +246,7 @@ export default function VoucherPanel({
         />
       }
     >
-      {action.error && <Hint tone="danger">{action.error}</Hint>}
+      <FormMessage>{action.error}</FormMessage>
       <VoucherHints data={data} linked={linked} source={source} />
       <Section title="基本信息">
         <Facts

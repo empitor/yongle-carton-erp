@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { forgetAccount, lastUsedLabel, readRecentAccounts, rememberAccount, type RecentAccount } from './recent-accounts';
-import { PasswordField, type AuthState } from './ui/index';
+import { LabeledPasswordField, type AuthState } from './ui/index';
 import { authPost } from './auth-api';
 import { LoginAlert, LoginCard } from './LoginCard';
 import { useLoginForm, type LoginForm } from './login-form';
@@ -58,7 +58,7 @@ export default function LoginScreen({ auth }: { auth: AuthState }) {
         })}
       >
         <NameField form={form} autoFocus={!form.name} />
-        <PasswordField
+        <LabeledPasswordField
           label="密码"
           value={form.password}
           onChange={form.setPassword}
