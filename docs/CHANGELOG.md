@@ -13,4 +13,3 @@
 
 - 保护真实数据的钩子的四份测试（`tests/checks/claude-hooks*.test.mjs`）只在 Windows 上跑：钩子只在开发机上用、按 Windows 的路径写法判断，在服务器打包目录里跑 Linux 全套测试时整份跳过（0.9.6 发布时其中两条在 Linux 上没过）。
 - 模块检查加了按终态查的四条（SQL 只碰自己模块的表、基础里没有业务结构、页面只请求自己模块的地址、出口表）和存量基线（`npm run modules:baseline`），终态登记与现状模块表并存在 `tests/checks/module-map.ts`；新生成 `docs/生成/出口表.md`。只动检查和文档，功能不变。
-
