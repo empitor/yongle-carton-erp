@@ -30,7 +30,7 @@
 |---|---|
 | 第一次接触这个项目 | `docs/架构/总览.md` |
 | 改业务代码（server/、shared/、src/） | `docs/业务规则.md`，再加下面对应那块 |
-| 写任何代码 / 加文件、目录、跨模块引用 | 通用技能 code-discipline 和 `docs/架构/模块规则.md`“写代码的本项目补充” / 通用技能 module-boundaries、模块规则整份、`docs/生成/模块表.md`、`docs/生成/出口表.md` |
+| 写任何代码 / 加文件、目录、跨模块引用 | 通用技能 code-discipline 和 `docs/架构/模块规则.md`“写代码的本项目补充” / 通用技能 module-boundaries、模块规则整份、`docs/生成/模块表.md` |
 | 写服务端代码 / 前端代码 | `docs/架构/服务端写法.md` / `docs/架构/前端约定.md` |
 | 加表、字段、约束、配置库；写读写业务库的代码、改每日清理或取号；库打不开、升级报错 | `docs/架构/数据库约定.md`、`docs/架构/数据库升级.md`；改结构另照技能 `.claude/skills/schema-change/`、查 `docs/生成/表结构.md` |
 | 加页面、写地址、助手工具；查一个功能走哪些页面、地址、服务函数、工具 | 技能 `.claude/skills/add-feature/`，接口另照通用技能 api-contract；按块查 `docs/功能/功能链路-档案和订单.md`、`docs/功能/功能链路-库存和单据.md`、`docs/功能/功能链路-识别导入.md`、`docs/功能/功能链路-财务.md`、`docs/功能/功能链路-账号设置系统.md`、`docs/功能/功能链路-助手.md` |
@@ -50,6 +50,6 @@
 | 改外壳（安卓、Windows）和网页之间的接点 | `docs/架构/外壳和网页.md`；外壳自己的见 `apps/android/docs/`、`apps/desktop/docs/` |
 | 收尾 | 改完跑 `npm run check` → 改了业务代码（server/、shared/、src/）的派审查员 `.claude/agents/erp-rules-reviewer.md` 审 → 修完重跑 → `.claude/agents/docs-updater.md` 更新文档 → 收尾汇报；只改文档、测试、脚本的不派审查员。Codex、Antigravity 照这两份定义派 |
 | 看还剩什么没做 | `docs/计划/路线图.md`、`docs/计划/技术债.md`、`docs/计划/已知问题.md`、`docs/计划/小改进.md` |
-| 做模块修复 | `docs/计划/模块修复.md` |
+| 做模块修复 | `docs/计划/模块修复.md`；收窄出口、搬东西、重写一个模块前查 `docs/生成/出口表.md` |
 
 技能在 `.claude/skills/<名字>/SKILL.md`：Claude Code 自动发现，Antigravity 经 `.agents/skills.json`，Codex 照上表路径读。通用技能在用户目录：Claude Code、Antigravity 读 `~/.claude/skills/<名字>/SKILL.md`，Codex 读 `~/.agents/skills/<名字>/SKILL.md`；项目写得更具体的以项目为准。三家怎么接钩子见 `.claude/hooks/protect-real-data.mjs` 开头。

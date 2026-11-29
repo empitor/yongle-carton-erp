@@ -200,7 +200,9 @@ test('回归：用户定留在基础的账号两份按名字放行，换个文�
   const kept = {
     'shared/core/accounts.ts':
       'FinancePermission financePermissions accountLevels AccountLevel accountLevelNames',
-    'shared/core/account-scope.ts': 'financeOnlyAccount financeOnlyApiAllowed financeOnlyToolAllowed financeOnlyPageAllowed',
+    'shared/core/account-scope.ts':
+      'financeOnlyAccount financeOnlyApiAllowed financeOnlyToolAllowed financeOnlyPageAllowed financeViewer superAdminAccount',
+    'server/core/http/request-auth.ts': 'splitPassword',
   };
   for (const [file, names] of Object.entries(kept))
     assert.deepEqual(coreCleanInFile(file, names.split(' ').map((n) => 'export const ' + n + ' = 1;').join('\n')), []);

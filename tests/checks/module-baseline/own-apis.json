@@ -51,6 +51,6 @@
     {"module":"业务总览","file":"src/records/useRecordSelection.ts","line":122,"what":"请求 /stock_items/batch（删除归档）"},
     {"module":"业务总览","file":"src/records/useRecordSelection.ts","line":122,"what":"请求 /suppliers/batch（删除归档）"},
     {"module":"基础","file":"src/ui/auth-state.ts","line":82,"what":"请求 /auth/state（账号）"},
-    {"module":"基础","file":"src/ui/http.ts","line":117,"what":"请求 /auth/state（账号）"}
+    {"module":"基础","file":"src/ui/http.ts","line":119,"what":"请求 /auth/state（账号）"}
   ]
 }

@@ -81,6 +81,12 @@ export const notBusiness: NotBusiness[] = [
     field: 'verifyPassword',
     why: '请求身份接口由基础定义、装配把账号的实现传进来（低层定义接口、高层登记）',
   },
+  {
+    file: 'server/core/http/request-auth.ts',
+    kind: '结构',
+    name: 'splitPassword',
+    why: '用户定：留在基础。只把正文里的本人密码拆出来交给 RequestAuth.verifyPassword，删除归档、数据管理在用；验密码的实现仍由账号经装配传进来',
+  },
   // 用户定留在基础的两份账号文件：逐个名字登记，不整份放过，新加的名字和结构里的业务字段照样查
   ...[
     // 账号申请的种类（accountRequestKinds、AccountRequestKind）不是权限和级别，不放行：第 1 批跟账号走
@@ -91,11 +97,14 @@ export const notBusiness: NotBusiness[] = [
     name,
     why: '用户定：留在基础。accounts.ts 是权限和级别的叫法，基础判权限要用',
   })),
-  ...['financeOnlyAccount', 'financeOnlyApiAllowed', 'financeOnlyToolAllowed', 'financeOnlyPageAllowed'].map((name) => ({
+  ...[
+    'financeOnlyAccount', 'financeOnlyApiAllowed', 'financeOnlyToolAllowed', 'financeOnlyPageAllowed',
+    'financeViewer', 'superAdminAccount',
+  ].map((name) => ({
     file: 'shared/core/account-scope.ts',
     kind: '结构' as const,
     name,
-    why: '用户定：留在基础。account-scope.ts 是财务专用账号的范围，助手、装配、财务、业务总览在用',
+    why: '用户定：留在基础。account-scope.ts 按权限和级别判断账号的范围（财务专用账号、能不能进财务页、是不是超级管理员），各模块都在用',
   })),
 ];
 
