@@ -1,5 +1,6 @@
 // 外壳的边界：产品源码是登记过的几个文件，核心里的文件按登记表只往下引、没有循环，启动器只用标准库；
 // 运行时只依赖登记过的包；安装包引用的文件都在本目录里；ERP 网页拿不到外壳接口（不开 IPC 权限、插件不注入脚本）；
+// 自带页面不放脚本；
 // 启动画面的窗口装得下整段动画；文件不超过 500 行。依赖、插件、生成的权限清单这几条要用 cargo metadata 和编译生成物：
 // 先 . .\scripts\env.ps1，并编译过一次。
 import assert from 'node:assert/strict';
@@ -60,13 +61,14 @@ function directDeps(kind) {
  * lib 是入口，其余由它用 mod 声明；启动器 launcher 是另一个程序，单独查。
  */
 const USES = {
-  lib: ['autostart', 'config', 'notice', 'pages', 'report', 'splash', 'tray', 'updater', 'window'],
+  lib: ['autostart', 'capsule', 'config', 'notice', 'pages', 'report', 'splash', 'tray', 'updater', 'window'],
   tray: ['autostart', 'config', 'notice', 'report', 'updater', 'window'],
   autostart: ['report'],
-  window: ['config', 'loading', 'notice', 'pages', 'popup', 'report', 'route', 'splash'],
+  window: ['capsule', 'config', 'loading', 'notice', 'pages', 'popup', 'report', 'route', 'splash'],
   popup: ['loading', 'notice', 'report', 'route'],
   loading: ['pages', 'report', 'route'],
   updater: ['autostart', 'config', 'notice', 'report'],
+  capsule: ['report', 'route'],
   splash: ['report'],
   route: ['pages'],
   config: [],
@@ -207,6 +209,15 @@ test('pages 里的每个文件都装进安装包', () => {
   const resources = Object.keys(config.bundle.resources);
   const pages = readdirSync(join(project, 'pages')).map((f) => `../pages/${f}`);
   assert.deepEqual(pages.filter((p) => !resources.includes(p)), []);
+});
+
+// 自带页面只有 HTML 和样式：协议回的 CSP 不放脚本（pages.rs），页面里也不写；胶囊页的版本号由 pages.rs 读文件时填进去
+test('自带页面不放脚本，CSP 不放宽', () => {
+  assert.match(source('pages'), /const CSP: &str = "default-src 'self'; style-src 'self'";/);
+  for (const file of readdirSync(join(project, 'pages')).filter((f) => f.endsWith('.html'))) {
+    const html = read(join(project, 'pages', file));
+    assert.doesNotMatch(html, /<script|javascript:|\son\w+\s*=/i, `${file} 里有脚本`);
+  }
 });
 
 test('安装包里的页面、配置、图标、钩子都在本目录里', () => {

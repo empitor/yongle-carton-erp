@@ -135,6 +135,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         files.finish(null);
+        updater.close();
         closeBridge();
         web.destroy();
         super.onDestroy();

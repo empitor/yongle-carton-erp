@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- “发现新版本”卡片（UpdateCard 放进对话框窗口，窗口居中、背景透明，宽度由 UpdateCard 定，四边留白由这里的外边距给）：
+     商标、标题、新版本号、更新说明（没有就收起；高度 0dp 加权重：放得下就是自己的高度，卡片高过屏幕时只有它缩、在框里滚）、“下载并安装”“稍后”。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="@dimen/update_card_margin"
+    android:background="@drawable/update_card_background"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <ImageView
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:importantForAccessibility="no"
+        android:src="@mipmap/ic_launcher" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/update_found_title"
+        android:textColor="@color/update_text"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/update_version"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:textColor="@color/update_text_secondary"
+        android:textSize="16sp" />
+
+    <ScrollView
+        android:id="@+id/update_notes_box"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="16dp"
+        android:layout_weight="1"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/update_notes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:lineSpacingExtra="4dp"
+            android:textColor="@color/update_text"
+            android:textSize="15sp" />
+    </ScrollView>
+
+    <Button
+        android:id="@+id/update_install"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:background="@drawable/update_button"
+        android:minHeight="52dp"
+        android:stateListAnimator="@null"
+        android:text="@string/update_install"
+        android:textColor="@color/update_on_accent"
+        android:textSize="17sp" />
+
+    <Button
+        android:id="@+id/update_later"
+        style="?android:attr/borderlessButtonStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:minHeight="48dp"
+        android:text="@string/update_later"
+        android:textColor="@color/update_accent"
+        android:textSize="16sp" />
+</LinearLayout>

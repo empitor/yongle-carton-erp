@@ -2,6 +2,7 @@
 // 调 yongle_erp_run_v1，一直跑到程序退出。各文件管什么、谁能引谁见 docs/架构说明.md（tests/boundary.test.mjs 守着）。
 
 mod autostart;
+mod capsule;
 mod config;
 mod loading;
 mod notice;
@@ -18,7 +19,7 @@ use std::any::Any;
 use std::path::PathBuf;
 
 use config::AppConfig;
-use tauri::{AppHandle, Wry};
+use tauri::{AppHandle, Manager, Wry};
 
 /// Tauri 在 setup 出错时用 panic 报出来，原因前面带这句英文
 const SETUP_FAILED: &str = "Failed to setup app: ";
@@ -93,7 +94,7 @@ fn builder(config: AppConfig) -> tauri::Builder<Wry> {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(autostart::plugin())
         .manage(config)
-        .manage(updater::Updates::default())
+        .manage(updater::Updates::new(open_capsule))
         .manage(splash::Splash::default())
         .setup(|app| {
             tray::build(app.handle())?;
@@ -102,9 +103,25 @@ fn builder(config: AppConfig) -> tauri::Builder<Wry> {
             if !autostart::at_login(std::env::args()) {
                 open_splash(app.handle());
             }
+            updater::schedule(app.handle());
             Ok(())
         })
         .on_window_event(window::hide_on_close)
+}
+
+/// 新版本下载好了：在主窗口标题栏上贴“重启更新”胶囊，点了问要不要现在安装。
+/// 胶囊只是个提醒：建不起来就记一笔，托盘“检查更新”和退出时安装照常
+fn open_capsule(app: &AppHandle, version: &str) {
+    let Some(main) = app.get_webview_window(window::MAIN) else {
+        return;
+    };
+    let handle = app.clone();
+    let opened = capsule::open(&main, pages::update_url(version), move || {
+        updater::confirm(&handle)
+    });
+    if let Err(error) = opened {
+        report::note(app, &format!("开更新胶囊失败：{error}"));
+    }
 }
 
 /// 启动画面只是装饰：建不起来就记一笔、直接露出主窗口

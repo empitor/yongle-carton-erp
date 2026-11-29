@@ -19,7 +19,7 @@ use crate::loading::{self, Next, Outcome};
 use crate::notice::{self, Kind, TITLE};
 use crate::report::{note, report};
 use crate::route::{route, Route, BLANK};
-use crate::{pages, popup, splash};
+use crate::{capsule, pages, popup, splash};
 
 /// 主窗口的标签
 pub const MAIN: &str = "main";
@@ -156,7 +156,8 @@ fn allow_navigation(app: &AppHandle, url: &Url) -> bool {
             open_in_browser(app, url);
             false
         }
-        Route::Block => false,
+        // “重启更新”只在胶囊小窗里算数（capsule.rs），网页里出现这个链接什么都不做
+        Route::Install | Route::Block => false,
     }
 }
 
@@ -179,7 +180,7 @@ fn new_window(
             open_in_browser(app, &url);
             NewWindowResponse::Deny
         }
-        Route::Local | Route::Retry | Route::Block => NewWindowResponse::Deny,
+        Route::Local | Route::Retry | Route::Install | Route::Block => NewWindowResponse::Deny,
     }
 }
 
@@ -247,19 +248,22 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
+/// 标题栏上的更新胶囊（下载好新版本才有）跟着露出来，再把主窗口切到前台
 fn show(app: &AppHandle, window: &WebviewWindow) {
     report(app, "恢复窗口", window.unminimize());
     report(app, "显示窗口", window.show());
     webview_visible(window, true);
+    capsule::follow(window);
     report(app, "切到前台", window.set_focus());
 }
 
-/// 点主窗口的 × 只是收进托盘；网页弹出的窗口照常关闭
+/// 点主窗口的 × 只是收进托盘（更新胶囊一起藏起）；网页弹出的窗口照常关闭
 pub fn hide_on_close(window: &Window, event: &WindowEvent) {
     if let WindowEvent::CloseRequested { api, .. } = event {
         if window.label() == MAIN {
             api.prevent_close();
             report(window.app_handle(), "收进托盘", window.hide());
+            capsule::hide(window.app_handle());
         }
     }
 }

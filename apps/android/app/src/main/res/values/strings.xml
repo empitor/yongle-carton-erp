@@ -26,7 +26,7 @@
     <string name="update_found_title">发现新版本</string>
     <string name="update_found_message">甬勒ERP %1$s 可以更新了。</string>
     <string name="update_install">下载并安装</string>
-    <string name="update_later">以后再说</string>
+    <string name="update_later">稍后</string>
     <string name="update_downloading">正在下载新版本…</string>
     <string name="update_cancel">取消</string>
     <string name="update_download_failed">新版本没下载成，请检查网络后再试</string>
