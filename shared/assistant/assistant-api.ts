@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { AssistantAttachment, Empty } from '../core/index.js';
+import type { Empty } from '../core/index.js';
 import type { MemoryView, memoryAutoSaveBody, memoryContentBody } from './assistant-memory.js';
 import type { pageResultBody } from './assistant-page.js';
 import type {
@@ -10,7 +10,7 @@ import type {
   pluginSettingBody,
   toolSettingBody,
 } from './assistant-requests.js';
-import type { AssistantStateView, JsonView, PlanCard, PluginsView, ThreadView, ToolsPage, ToolsView } from './assistant-views.js';
+import type { AssistantAttachment, AssistantStateView, JsonView, PlanCard, PluginsView, ThreadView, ToolsPage, ToolsView } from './assistant-views.js';
 
 /*
  * 助手的接口表（服务端 server/assistant/router.ts、memory-router.ts、preview-router.ts 用 route() 注册，挂在 /api/assistant 下）。

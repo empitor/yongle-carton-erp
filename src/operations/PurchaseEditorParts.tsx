@@ -1,10 +1,9 @@
 import { Plus } from 'lucide-react';
-import type { PurchaseView, StockItemView, SupplierView } from '../../shared/business/index';
-import type { Order } from '../../shared/core/index';
+import type { PurchaseView, StockItemView, SupplierView, Order } from '../../shared/business/index';
 import { Combobox, FormField, FormSection } from '../ui/index';
 import PurchaseLineCard from './PurchaseLineCard';
 import { blankPurchaseLine, type PurchaseLineForm } from './purchase-seed';
-import { fieldLabel } from '../../shared/core/index';
+import { fieldLabel } from '../../shared/business/index';
 
 /** 采购单编辑窗（PurchaseEditor.tsx）的几块：向谁订货、订哪些纸板。表单的样子也在这里。 */
 

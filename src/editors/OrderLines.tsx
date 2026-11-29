@@ -1,6 +1,9 @@
 import { ChevronDown, Plus } from 'lucide-react';
 import { orderLineAmount } from '../recordkit/OrderLinesView';
-import { fieldLabel, fieldTitle, finishedUnit, orderTaxModeHint, productsForCustomer, type FieldKey, type Product } from '../../shared/core/index';
+import { finishedUnit } from '../../shared/core/index';
+import {
+  fieldLabel, fieldTitle, orderTaxModeHint, productsForCustomer, type FieldKey, type Product,
+} from '../../shared/business/index';
 import { Combobox, RowDelete } from '../ui/index';
 import { FormField } from '../ui/index';
 

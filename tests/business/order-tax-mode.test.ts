@@ -7,9 +7,9 @@ import { randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
 import { count } from '../../server/core/index.js';
 import { changeOrderStatus } from '../../server/orders/index.js';
-import {
-  clearRecognizedTaxText, fieldNamer, hasUnrecognizedTax, orderSchema, orderTaxOriginal, orderTaxSnapshot, userError,
-} from '../../shared/core/index.js';
+import { clearRecognizedTaxText, fieldNamer, hasUnrecognizedTax, userError } from '../../shared/core/index.js';
+import { orderSchema, orderTaxSnapshot } from '../../shared/business/index.js';
+import { orderTaxOriginal } from '../../shared/business/sales/order-tax.js';
 import { DRAFT_VALUE_MAX, evaluateDraft } from '../../shared/import/index.js';
 import { actor } from '../support/actor-fixture.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';

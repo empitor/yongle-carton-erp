@@ -1,5 +1,5 @@
 import { DimensionUnitSelect, TaxModeSelect } from '../editors/index';
-import { dimensionKeys, parseDimension, convertDimension, normalizeDimensionUnit } from '../../shared/core/index';
+import { dimensionKeys, parseDimension, convertDimension, normalizeDimensionUnit } from '../../shared/business/index';
 import { fieldLabels, type DraftField, type LineField, type OrderDraft, type headerFields } from '../../shared/import/index';
 import { DraftText as WrappedText } from './DraftUI';
 

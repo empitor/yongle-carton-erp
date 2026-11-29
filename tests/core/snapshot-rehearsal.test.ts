@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { Store, localAdministratorActor, rehearse } from '../../server/core/index.js';
 import { createBusinessService } from '../../server/orders/index.js';
 import { sales } from '../../server/sales/index.js';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 

@@ -4,7 +4,8 @@ import { z } from 'zod';
 import type { Store } from '../core/index.js';
 import type { Actor } from '../core/index.js';
 import { AppError, count, exists, inSavepoint, many, one, parseStoredJson, rows } from '../core/index.js';
-import { attachmentKinds, attachmentLimitMb, attachmentLimits, type AssistantAttachment } from '../../shared/core/index.js';
+import { attachmentKinds, attachmentLimitMb, attachmentLimits } from '../../shared/core/index.js';
+import type { AssistantAttachment } from '../../shared/assistant/index.js';
 import { validateAttachment } from '../core/index.js';
 /**
  * 助手附件的存取：上传（只做安全检查，原件存库）、选中、关联消息、下载、删除、清空。

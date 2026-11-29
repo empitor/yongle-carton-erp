@@ -1,5 +1,5 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import { requireSuperAdminAccount, requireSuperModeFor, route, type Actor } from '../core/index.js';
+import { credentialProtection, requireSuperAdminAccount, requireSuperModeFor, route, type Actor } from '../core/index.js';
 import { ZodError } from 'zod';
 import type { AiSettingsApi } from '../../shared/ai/index.js';
 import { aiPageGuard } from './page-guard.js';
@@ -56,7 +56,8 @@ function settingsError(failure: unknown, _req: Request, res: Response, next: Nex
   if (!(failure instanceof SettingsFailure)) return next(failure);
   const error = failure.original;
   // 不透传 SDK/上游正文、堆栈或输入值，防止供应商回显 API Key。回答和全站一样是 { message, code }。
-  if (error instanceof AiConnectionError)
+  // 凭据加密出的错是基础的 CredentialProtectionError（503，类别 storage），和 AI 接入自己的错一样照原样回给页面
+  if (error instanceof AiConnectionError || error instanceof credentialProtection.Error)
     return res.status(error.status).json({ message: error.message, code: error.code });
   // 填写不合格交给全站的出错回答，按界面叫法说哪一栏不对（server/http-errors.ts，不带输入值）
   if (error instanceof ZodError) return next(error);

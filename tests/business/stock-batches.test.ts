@@ -11,7 +11,7 @@ import { stockBatches } from '../../shared/business/index.js';
 import type { BatchMovement } from '../../shared/business/flow/stock-batches.js';
 import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
 import { createBusinessService } from '../../server/orders/index.js';
-import type { Order } from '../../shared/core/order-view.js';
+import type { Order } from '../../shared/business/index.js';
 import type { Actor } from '../../server/core/index.js';
 // 删除引擎要用到各模块登记的删除规则（和 tests/delete-rules.test.ts 一样先加载）
 import '../../server/import/index.js';

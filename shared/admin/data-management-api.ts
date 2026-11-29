@@ -1,13 +1,13 @@
 import type { z } from 'zod';
-import type { ApiJson, customerSchema, orderSchema, productSchema } from '../core/index.js';
+import type { ApiJson } from '../core/index.js';
 import type {
   dataManagementModules,
-  dataManagementTemplate,
   flowInput,
   purchaseSchema,
   stockItemSchema,
-  supplierSchema,
+  supplierSchema, customerSchema, orderSchema, productSchema,
 } from '../business/index.js';
+import type { dataManagementTemplate } from './data-management-templates.js';
 import type { ResetPreview, ResetResult, resetPreviewQuerySchema, resetRequestSchema } from './business-reset.js';
 import type { managementCommandSchema, managementRecordsQuerySchema } from './management-command.js';
 import type { WorkspaceResponse, pageWorkspaceActionSchema, workspaceCommandSchema } from './workspace-command.js';

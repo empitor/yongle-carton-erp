@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import type { RecordEntity } from '../../shared/business/index';
-import { deliverableOrder } from '../../shared/core/index';
+import { deliverableOrder } from '../../shared/business/index';
 import type { RecordAction } from '../ui/index';
 import { newOrderFrom, newPurchaseFrom } from '../recordkit/launch';
 import { notify } from '../ui/index';

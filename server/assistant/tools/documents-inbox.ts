@@ -12,7 +12,7 @@ import { planTool, readTool, toolSpec } from './define.js';
 import { rehearse } from '../../core/index.js';
 import { dateSchema, quantityText } from '../../../shared/core/index.js';
 import { documentExportSchema, documentKinds } from '../../../shared/documents/index.js';
-import { inboxChannels, inboxStatuses } from '../../../shared/import/index.js';
+import { inboxChannels, inboxStatuses } from '../../../shared/inbox/index.js';
 import { MAX_SCHEDULE_ENTRIES } from '../../../shared/business/index.js';
 import { INBOX_TEXT_CHARS } from '../chat/workflow-args.js';
 

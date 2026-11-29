@@ -1,4 +1,4 @@
-import { displayOrderStatuses } from '../../shared/core/index';
+import { displayOrderStatuses } from '../../shared/business/index';
 import type { RecordLists } from './useRecordLists';
 import { UNASSIGNED_CUSTOMER } from './record-filters';
 import { DateFilter, FilterRow, ListToolbar } from '../ui/index';

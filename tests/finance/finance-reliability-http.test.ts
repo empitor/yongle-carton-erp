@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { cookieOf, startHttp } from '../support/http-fixture.js';
 import { Store } from '../../server/core/index.js';
 import { OperationsService } from '../../server/operations/index.js';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 
 const date = '2026-01-10',
   period = date.slice(0, 7);

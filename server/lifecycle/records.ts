@@ -3,7 +3,7 @@ import type { Store } from '../core/index.js';
 import { OperationsService } from '../operations/index.js';
 import { FlowService } from '../flow/index.js';
 import type { PurchaseView, RecordEntity, StockItemView, SupplierView } from '../../shared/business/index.js';
-import type { Customer, Order, Product } from '../../shared/core/index.js';
+import type { Customer, Order, Product } from '../../shared/business/index.js';
 
 /**
  * 每类记录读出来的样子：客户、产品、订单在数据库层的 Store 里，供应商在采购库存模块；

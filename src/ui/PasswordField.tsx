@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { passwordHint, passwordPattern } from '../../shared/core/index';
+import { useSlots } from './slots';
+
+type PasswordRule = { pattern: string; hint: string; maxLength?: number };
 
 type PasswordProps = {
   value: string;
   onChange: (value: string) => void;
   autoComplete: string;
-  /** 这是要新设的密码：显示并检查密码规则。登录时不检查。 */
-  rule?: boolean;
+  maxLength?: number;
+  /** 这是要新设的密码：传规则后显示并检查密码规则。登录时不传。 */
+  rule?: PasswordRule;
   autoFocus?: boolean;
 };
 
@@ -15,20 +18,21 @@ type PasswordProps = {
  * 密码输入框，右侧可切换显示（手机上输长密码时用得上）。只画框和按钮，标签由调用方给：
  * 编辑窗里包 FormField（label、required），登录和改密表单用下面的 LabeledPasswordField。
  */
-export default function PasswordField({ value, onChange, autoComplete, rule, autoFocus }: PasswordProps) {
+export default function PasswordField({ value, onChange, autoComplete, maxLength, rule, autoFocus }: PasswordProps) {
   const [show, setShow] = useState(false);
+  const { passwordMaxLength } = useSlots();
   return (
     <span className="password-field-box">
       <input
         type={show ? 'text' : 'password'}
         required
-        maxLength={128}
-        pattern={rule ? passwordPattern : undefined}
-        title={rule ? passwordHint : undefined}
+        maxLength={rule?.maxLength ?? maxLength ?? passwordMaxLength}
+        pattern={rule?.pattern}
+        title={rule?.hint}
         autoComplete={autoComplete}
         autoCapitalize="none"
         spellCheck={false}
-        placeholder={rule ? passwordHint : undefined}
+        placeholder={rule?.hint}
         autoFocus={autoFocus}
         value={value}
         onChange={(e) => onChange(e.target.value)}

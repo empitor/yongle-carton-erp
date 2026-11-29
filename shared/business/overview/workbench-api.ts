@@ -1,5 +1,6 @@
 import type { z } from 'zod';
-import type { ApiJson, TrackedOrder } from '../../core/index.js';
+import type { ApiJson } from '../../core/index.js';
+import type { TrackedOrder } from '../sales/order-view.js';
 import type { HistoryRefs } from './history-fields.js';
 import type { FlowDocView } from '../flow/flow-document.js';
 import type { ProductMark } from '../sales/mark-api.js';

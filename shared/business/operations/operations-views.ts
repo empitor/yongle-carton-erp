@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type arrivalLineStatus, stockKinds } from '../../core/index.js';
+import { type arrivalLineStatus, stockKinds } from './stock-kinds.js';
 import { arrivalProgresses, purchaseBusinessStatuses, purchaseLineDocumentSchema, purchaseStatuses, type Supplier } from './operations.js';
 import { movementColumnsSchema, stockDocumentSchema, storedScheduleEntrySchema } from './operations-stored.js';
 import type { batchProgress, batchRows } from './order-batch.js';

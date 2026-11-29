@@ -222,11 +222,12 @@ test('按终态和现状取主人：最长的路径、最具体的前缀算数�
     ['server/flow/finance-facts/facts.ts', '财务取数'],
     ['server/flow/stock/stock-views.ts', '采购库存'],
     ['server/flow/rules/service.ts', '单据流转'],
-    ['src/admin/BotCard.tsx', '收件箱'],
-    ['src/import/InboxPage.tsx', '收件箱'],
+    ['src/inbox/BotCard.tsx', '收件箱'],
+    ['src/inbox/InboxPage.tsx', '收件箱'],
+    ['shared/inbox/inbox.ts', '收件箱'],
     ['src/import/InboxOrderDialog.tsx', '识别导入'],
-    // 共用-基础里账号的几份归账号，账号类型和权限范围仍归基础
-    ['shared/core/account-input.ts', '账号'],
+    // 账号共用已搬进 shared/accounts/，账号类型和权限范围仍归基础
+    ['shared/accounts/account-input.ts', '账号'],
     ['shared/core/accounts.ts', '基础'],
     ['shared/core/account-scope.ts', '基础'],
     ['src/admin/RecordTable.tsx', '数据管理'],
@@ -244,7 +245,7 @@ test('按终态和现状取主人：最长的路径、最具体的前缀算数�
   // 没登记的子目录没有主人，按终态查的各条检查和上面的覆盖自检看到的是同一个结果
   for (const file of ['server/new/sample.ts', 'src/new/sample.ts']) assert.equal(finalModuleOf(file), undefined, file);
   const tables: [string, string, string][] = [
-    ['inbox_files', '收件箱', '识别导入'],
+    ['inbox_files', '收件箱', '收件箱'],
     ['fin_events', '财务', '财务'],
     ['sqlite_sequence', '基础', '基础'],
   ];

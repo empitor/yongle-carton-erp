@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PASSWORD_MAX_LENGTH, passwordHint, passwordPattern } from '../shared/accounts/index';
 import { errorMessage } from '../shared/core/index';
 import { LabeledPasswordField } from './ui/index';
 import { changePassword } from './auth-api';
@@ -54,9 +55,16 @@ export default function ChangePasswordForm({
         value={current}
         onChange={setCurrent}
         autoComplete="current-password"
+        maxLength={PASSWORD_MAX_LENGTH}
         autoFocus
       />
-      <LabeledPasswordField label="新密码" value={next} onChange={setNext} autoComplete="new-password" rule />
+      <LabeledPasswordField
+        label="新密码"
+        value={next}
+        onChange={setNext}
+        autoComplete="new-password"
+        rule={{ pattern: passwordPattern, hint: passwordHint, maxLength: PASSWORD_MAX_LENGTH }}
+      />
       {error && (
         <p className="form-alert" role="alert">
           {error}

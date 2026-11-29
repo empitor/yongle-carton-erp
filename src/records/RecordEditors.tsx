@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useState } from 'react';
-import { pageParams, type Customer, type Order, type Product } from '../../shared/core/index';
+import { pageParams } from '../../shared/core/index';
+import type { Customer, Order, Product } from '../../shared/business/index';
 import { emit, readOnlyNotice } from '../ui/index';
 
 // 编辑窗点了才用，按需加载

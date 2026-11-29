@@ -7,13 +7,13 @@ import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { blocksNewProduct, emptyImportMapping, invalidateImportMapping, productCandidatesForLine, resolveCustomerCandidates } from '../../shared/import/import-matching.js';
 import { Store } from '../../server/core/index.js';
-import { customerSchema, productSchema } from '../../shared/core/domain.js';
+import { customerSchema, productSchema } from '../../shared/business/index.js';
 import { blankField, draftLineFieldsSchema, lineFields, type LineField, type OrderDraft } from '../../shared/import/order-draft.js';
 import { draftFromForm, orderFormSchema } from '../../shared/import/order-form.js';
 import { resolveImportCustomer } from '../../server/import/customer-resolution.js';
 import { autoMapProducts } from '../../server/import/import-automap.js';
 import { standardOrderDraft } from '../../server/import/standard-order.js';
-import { sameProductInBatch } from '../../shared/core/product-details.js';
+import { sameProductInBatch } from '../../shared/business/index.js';
 import { workflowAnalysis } from '../support/assistant-workflow-fixture.js';
 import { workspaceRecord } from '../support/import-fixtures.js';
 

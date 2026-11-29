@@ -1,6 +1,7 @@
 import BatchCard from '../operations/BatchCard';
 import { ARRIVAL_HISTORY_TITLE, UNPRICED_TEXT, formatStockSize, priceText, type PurchaseView } from '../../shared/business/index';
-import { displayAmount, pageHref, quantityString, fieldShort } from '../../shared/core/index';
+import { displayAmount, pageHref, quantityString } from '../../shared/core/index';
+import { fieldShort } from '../../shared/business/index';
 import { ReceiptHistory } from '../flow/FulfillmentDetails';
 import { Facts, Progress, Section } from '../ui/index';
 import { useAgentRecord } from '../recordkit/record-meta';

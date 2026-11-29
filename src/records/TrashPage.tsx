@@ -1,6 +1,5 @@
-import { isFlowKind, type FlowKind } from '../../shared/core/index';
 import { lazy } from 'react';
-import { recordEntities, type RecordEntity } from '../../shared/business/index';
+import { recordEntities, type RecordEntity, isFlowKind, type FlowKind } from '../../shared/business/index';
 import KindRecords from './KindRecords';
 import type { RecordEditor } from './RecordEditors';
 import type { RecordLists } from './useRecordLists';

@@ -13,7 +13,7 @@ import {
   type InboxItem,
   type InboxList,
   type InboxStatus,
-} from '../../shared/import/index.js';
+} from '../../shared/inbox/index.js';
 
 /** 收件一行：来源、类型、状态、转成什么按建表的取值收窄 */
 export const itemRow = rows.inbox_items.extend({

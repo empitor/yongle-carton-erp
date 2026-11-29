@@ -2,7 +2,7 @@ import { orderedCustomersByProduct, sales } from '../sales/index.js';
 import { trackOrders } from './tracked-orders.js';
 import { z } from 'zod';
 import { pageRows, InputError, type Store } from '../core/index.js';
-import type { TrackedOrder } from '../../shared/core/index.js';
+import type { TrackedOrder } from '../../shared/business/index.js';
 import {
   customerQuerySchema,
   matchesOperationalRecord,

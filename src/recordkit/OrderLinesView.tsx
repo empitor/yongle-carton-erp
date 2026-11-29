@@ -1,5 +1,5 @@
-import { effectiveOrder, plainPrice, precisionTotal, priceFromCents, type TrackedOrder } from '../../shared/core/index';
-import { orderTaxText } from '../../shared/business/index';
+import { plainPrice, precisionTotal, priceFromCents } from '../../shared/core/index';
+import { orderTaxText, effectiveOrder, type TrackedOrder } from '../../shared/business/index';
 import { displayAmount } from '../../shared/core/index';
 import { finishedUnit } from '../../shared/core/index';
 import { nestByFamily } from '../../shared/business/index';

@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { AppError } from '../core/index.js';
 import { isLocalAdministrator } from '../core/index.js';
 import { resolveImportCustomer } from '../import/index.js';
-import { productCustomerIssue, productsForCustomer } from '../../shared/core/index.js';
+import { productCustomerIssue, productsForCustomer } from '../../shared/business/index.js';
 import { MAX_DRAFT_OPERATIONS, patchOperationSchema, type DraftOperation, type ImportMapping, type ImportWorkspaceView, type OrderDraft } from '../../shared/import/index.js';
 import { prepare, recognize } from './order-import-prepare.js';
 import type { OrderImportState, Task, TaskState, WorkflowContext } from './order-import-state.js';

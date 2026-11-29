@@ -1,31 +1,4 @@
 /* AI 识别导入：上传、文件列表、筛选 */
-.adm-file-card {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md);
-  border: 1px solid var(--border);
-  border-radius: var(--r-panel);
-  color: var(--text-secondary);
-}
-.adm-file-card > span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--ink);
-  font-size: var(--text-md);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.adm-file-card > .button-link {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2xs);
-  min-height: 28px;
-  padding: var(--space-3xs) var(--space-md);
-  font-size: var(--text-sm);
-}
 .aii-kind {
   display: inline-flex;
   flex: none;

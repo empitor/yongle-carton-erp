@@ -2,7 +2,8 @@ import { useRef, type RefObject } from 'react';
 import { ManagementDialog } from '../ui/index';
 import { MenuItem, MoreMenu } from '../ui/index';
 import { EditorFooter, FormField, FormMessage, FormSection } from '../ui/index';
-import { today, fieldLabel } from '../../shared/core/index';
+import { today } from '../../shared/core/index';
+import { fieldLabel } from '../../shared/business/index';
 import type { CatalogLists } from '../recordkit/catalog-api';
 import { finishedStockByProduct } from '../recordkit/stock-lookup';
 import {

@@ -1,4 +1,4 @@
-import type { CustomerInput, PlannedOrderInput, ProductInput } from '../core/index.js';
+import type { CustomerInput, PlannedOrderInput, ProductInput } from '../business/index.js';
 
 /*
  * 正式导入的计划和回执（服务端 server/import/import-plan.ts 生成、import-execution.ts 执行；导入预览窗、批量导入窗按它显示）。

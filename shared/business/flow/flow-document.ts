@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { dateSchema, quantityText, type FlowKind } from '../../core/index.js';
+import { dateSchema, quantityText } from '../../core/index.js';
+import type { FlowKind } from './flow-kinds.js';
 import { reversalRecordSchema } from './stock-flow-views.js';
 import { arrivalLineSchema, arrivalSchema, deliverySchema, productionSchema, taskSchema } from './physical-flow.js';
 

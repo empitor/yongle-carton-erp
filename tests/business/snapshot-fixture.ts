@@ -17,7 +17,8 @@ import {
 } from '../../shared/business/index.js';
 import { flowContentSchema } from '../../shared/business/flow/flow-document.js';
 import { arrivalLineSchema } from '../../shared/business/flow/physical-flow.js';
-import { isRecord, type FlowKind } from '../../shared/core/index.js';
+import { isRecord } from '../../shared/core/index.js';
+import type { FlowKind } from '../../shared/business/index.js';
 import { businessChanges } from '../support/business-changes-fixture.js';
 
 type Shape = Record<string, z.ZodType>;

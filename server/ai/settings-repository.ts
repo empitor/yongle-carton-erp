@@ -1,8 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
 import { z } from 'zod';
-import { ConflictError, one, openVersionedSqlite, parseStoredJson, registerVersionedSqlite, rows } from '../core/index.js';
+import { ConflictError, configDirectory, one, openVersionedSqlite, parseStoredJson, registerVersionedSqlite, rows } from '../core/index.js';
 import { concurrencySchema } from '../../shared/ai/index.js';
-import { defaultAiSettingsPath } from './credential-store.js';
+
+/** AI 设置库的默认位置：固定在用户的配置目录下，与项目目录、构建目录、启动工作目录无关 */
+export function defaultAiSettingsPath() {
+  return join(configDirectory(), 'ai', 'settings.sqlite');
+}
 
 /** 加密后的密钥、保存时间这两个文字字段的长度上限 */
 const TEXT_LIMITS = { encryptedKey: 20000, savedAt: 40 } as const;

@@ -1,5 +1,8 @@
-import { FINISHED_UNIT, RAW_UNIT, isFlowKind } from '../../core/index.js';
-import { centsText, hasUnrecognizedTax, isRecord, orderDisplayStatus, orderTaxOriginal, plainPrice, shownTaxRate } from '../../core/index.js';
+import { FINISHED_UNIT, RAW_UNIT } from '../../core/index.js';
+import { isFlowKind } from '../flow/flow-kinds.js';
+import { centsText, hasUnrecognizedTax, isRecord, plainPrice, shownTaxRate } from '../../core/index.js';
+import { orderDisplayStatus } from '../sales/domain.js';
+import { orderTaxOriginal } from '../sales/order-tax.js';
 import { dataManagementFieldName } from '../lifecycle/data-management-modules.js';
 import { UNPRICED_TEXT, priceText, sizeText } from '../operations/display-text.js';
 import { purchaseState } from '../flow/labels.js';

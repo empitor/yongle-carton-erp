@@ -7,7 +7,7 @@ import { Store, AppError } from '../../server/core/index.js';
 import { assertNewProductAllowed, duplicateCustomers, productDuplicates, type ProductLike } from '../../server/sales/duplicate-records.js';
 import { importPlan } from '../../server/import/import-plan.js';
 import { duplicateKey, looseKey, nameKey } from '../../shared/core/name-keys.js';
-import { customerSchema, productSchema } from '../../shared/core/domain.js';
+import { customerSchema, productSchema } from '../../shared/business/index.js';
 import { evaluateDraft } from '../../shared/import/draft-evaluation.js';
 import { blankField, headerFields, lineFields, orderDraftSchema, type ImportWorkspaceView } from '../../shared/import/order-draft.js';
 

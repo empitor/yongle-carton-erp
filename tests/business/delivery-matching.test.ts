@@ -2,7 +2,9 @@ import { sales } from '../../server/sales/index.js';
 import { trackedOrder, trackOrders } from '../../server/orders/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lineSpecification, orderSchema, productSchema, sameSpecification, specification, specificationDifference, today } from '../../shared/core/domain.js';
+import { orderSchema, productSchema, sameSpecification, specification } from '../../shared/business/index.js';
+import { lineSpecification, specificationDifference } from '../../shared/business/sales/specification.js';
+import { today } from '../../shared/core/domain.js';
 import {
   deliveryBlockers,
   deliveryCandidates,

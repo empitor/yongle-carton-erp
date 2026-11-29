@@ -3,7 +3,8 @@ import type { Store } from '../core/index.js';
 import { AppError } from '../core/index.js';
 import { FlowService } from '../flow/index.js';
 import { formatStockSize, type FlowDocView } from '../../shared/business/index.js';
-import { displayAmount, plainPrice, type Customer, type Order, type Product } from '../../shared/core/index.js';
+import { displayAmount, plainPrice } from '../../shared/core/index.js';
+import type { Customer, Order, Product } from '../../shared/business/index.js';
 import { docField } from '../../shared/documents/index.js';
 import { joinSpecification, type RawForm } from './forms.js';
 // 送货单要印的内容（只读，不写库）：单据视图加上客户、关联订单补全的字段。

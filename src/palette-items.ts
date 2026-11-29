@@ -1,6 +1,7 @@
 import { operationalSearchText, purchaseState } from '../shared/business/index';
 import { readCatalog } from './recordkit/index';
-import { orderDisplayStatus, pageHref, pageTitle } from '../shared/core/index';
+import { orderDisplayStatus } from '../shared/business/index';
+import { pageHref, pageTitle } from '../shared/core/index';
 
 /** 顶栏搜索（CommandPalette）里的一条：分组、标题、提示、去哪、能搜的字 */
 export type PaletteItem = { group: string; label: string; hint?: string; target: string; keywords: string };

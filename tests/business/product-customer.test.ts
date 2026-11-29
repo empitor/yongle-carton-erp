@@ -13,7 +13,7 @@ import { DataManagementService } from '../../server/admin/index.js';
 import { auditTrail } from '../../server/overview/index.js';
 import { createApp } from '../../server/app.js';
 import { systemCheck } from '../../server/assistant/tools/system.js';
-import { customerSchema, nameWithCustomer, orderSchema, productSchema } from '../../shared/core/index.js';
+import { customerSchema, nameWithCustomer, orderSchema, productSchema } from '../../shared/business/index.js';
 import { emptyImportMapping, type ImportWorkspaceView } from '../../shared/import/index.js';
 import { deletionImpactView } from '../../src/recordkit/deletion-impact.js';
 import { lockedReason } from '../../src/admin/field-rules.js';

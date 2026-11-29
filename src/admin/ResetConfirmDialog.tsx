@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PASSWORD_MAX_LENGTH } from '../../shared/accounts/index';
 import { ConfirmDialog, FormField, FormMessage, FormSection, PasswordField, isConflict } from '../ui/index';
 import { errorMessage } from '../../shared/core/index';
 import type { BusinessResetScope, DataManagementApi, ResetPreview, ResetResult } from '../../shared/admin/index';
@@ -84,7 +85,7 @@ export default function ResetConfirmDialog({
       <p>账号、审计、AI配置、提示词和单据模板保留。</p>
       <FormSection columns={1}>
         <FormField label="输入本人密码确认清空" required>
-          <PasswordField value={password} onChange={setPassword} autoComplete="current-password" />
+          <PasswordField value={password} onChange={setPassword} autoComplete="current-password" maxLength={PASSWORD_MAX_LENGTH} />
         </FormField>
       </FormSection>
     </ConfirmDialog>

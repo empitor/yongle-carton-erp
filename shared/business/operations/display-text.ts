@@ -1,5 +1,7 @@
 import { RAW_UNIT } from '../../core/index.js';
-import { displayAmount, orderTaxOriginal, plainPrice, shownTaxRate, type SpecFields } from '../../core/index.js';
+import { displayAmount, plainPrice, shownTaxRate } from '../../core/index.js';
+import { orderTaxOriginal } from '../sales/order-tax.js';
+import type { SpecFields } from '../sales/product-details.js';
 import { formatStockSize } from './operations.js';
 
 /** 可能没写的文字：资料、识别结果、筛选字段里空着的是 null 或没有 */

@@ -1,4 +1,4 @@
-// “这个产品能不能给这家客户用”只在 shared/core/product-details.ts 定义一处：
+// “这个产品能不能给这家客户用”只在 shared/business/sales/product-details.ts 定义一处：
 // 订单保存、导入预览、标准订单、助手导入匹配四个服务端入口报同一句话；“已经下过单不能改所属客户”服务端和数据管理同一句；
 // 这两句话的原文在 server/ shared/ src/ 里只出现在那一份。
 import { test } from 'node:test';
@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sales } from '../../server/sales/index.js';
 import { standardOrderDraft } from '../../server/import/standard-order.js';
-import { PRODUCT_CUSTOMER_LOCKED, customerSchema, orderSchema, productCustomerIssue, productSchema } from '../../shared/core/index.js';
+import { PRODUCT_CUSTOMER_LOCKED, customerSchema, orderSchema, productCustomerIssue, productSchema } from '../../shared/business/index.js';
 import { emptyImportMapping } from '../../shared/import/index.js';
 import { lockedReason } from '../../src/admin/field-rules.js';
 import { createOrderWorkflowFixture, importer } from '../support/assistant-workflow-fixture.js';
@@ -88,7 +88,7 @@ function codeFiles(dir: string): string[] {
   });
 }
 
-test('两句提示的原文只写在 shared/core/product-details.ts', () => {
+test('两句提示的原文只写在 shared/business/sales/product-details.ts', () => {
   // 属别家客户那句的句式、下过单那句的前半、改之前的旧说法（含识别导入匹配页原来自己写的那句）
   const phrases = ['的，要给 ', '不能更改所属客户；', '用请复制一份', '请改选当前客户产品'];
   const found = ['server', 'shared', 'src']
@@ -97,5 +97,5 @@ test('两句提示的原文只写在 shared/core/product-details.ts', () => {
       const text = readFileSync(join(process.cwd(), file), 'utf8');
       return phrases.some((p) => text.includes(p));
     });
-  assert.deepEqual(found, ['shared/core/product-details.ts']);
+  assert.deepEqual(found, ['shared/business/sales/product-details.ts']);
 });

@@ -1,9 +1,11 @@
-import { productFitsCustomer, productMovesWithOrder, type Order, type Product } from '../../shared/core/index';
+import {
+  productFitsCustomer, productMovesWithOrder, type Order, type Product,
+} from '../../shared/business/index';
 import { fillProduct, type OrderLineDraft } from './order-draft';
 
 /**
  * 订单编辑窗换客户时哪些行留着原产品：只算数据，不碰界面。判断“产品能不能给这家用、跟不跟着订单改归新客户”
- * 都在 shared/core/product-details.ts，这里只按它决定留行、清空和提示。
+ * 都在 shared/business/sales/product-details.ts，这里只按它决定留行、清空和提示。
  * sole 是服务端读的“订单明细只在这张订单里”的产品（GET /orders/:id/sole-products）；没读到之前不让换客户（customerChangeBlocked）。
  */
 

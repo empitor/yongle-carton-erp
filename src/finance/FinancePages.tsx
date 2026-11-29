@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { financePageIds, pageHref, pageTitle } from '../../shared/core/index';
+import { pageHref, pageTitle } from '../../shared/core/index';
+import { financePageIds } from '../../shared/finance/index';
 import { ErrorBoundary } from '../ui/index';
 import OverviewPage from './overview/OverviewPage';
 import FlowLedgerPage from './flow/FlowLedgerPage';

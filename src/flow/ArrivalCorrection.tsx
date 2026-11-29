@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { RAW_UNIT, fieldShort } from '../../shared/core/index';
+import { RAW_UNIT } from '../../shared/core/index';
+import { fieldShort } from '../../shared/business/index';
 import { FormSection, useAuthState, useLoad } from '../ui/index';
 import { readCatalog } from '../recordkit/catalog-api';
 import ArrivalCorrectionAdmin, { type AdminCatalog } from './ArrivalCorrectionAdmin';

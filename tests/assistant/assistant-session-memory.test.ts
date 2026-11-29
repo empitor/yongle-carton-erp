@@ -8,7 +8,7 @@ import { estimateTokens } from '../../server/assistant/chat/session-limits.js';
 import { capToolResult, pageHint } from '../../server/assistant/chat/tool-result-cap.js';
 import { LONG_TERM_HEAD } from '../../server/assistant/chat/long-term-memory.js';
 import type { AgentOptions } from '../../server/assistant/chat/agent-config.js';
-import { customerSchema } from '../../shared/core/index.js';
+import { customerSchema } from '../../shared/business/index.js';
 import { field } from '../../server/assistant/chat/result-fields.js';
 import { assistantFixture } from '../support/assistant-fixture.js';
 import { messageText } from '../support/fake-deepseek.js';

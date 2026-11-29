@@ -1,4 +1,5 @@
-import { FINISHED_UNIT, deliverableOrder } from '../../shared/core/index';
+import { FINISHED_UNIT } from '../../shared/core/index';
+import { deliverableOrder } from '../../shared/business/index';
 import type { FlowDocView } from '../../shared/business/index';
 import { FormField, FormGroup, FormSection } from '../ui/index';
 import type { CatalogLists } from '../recordkit/catalog-api';

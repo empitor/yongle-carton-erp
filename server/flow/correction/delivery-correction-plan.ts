@@ -12,9 +12,9 @@ import {
   sumMoney,
   type CorrectionDetail,
   type FlowDocument,
-  type FlowDocView,
+  type FlowDocView, deliverableOrder,
 } from '../../../shared/business/index.js';
-import { deliverableOrder, quantityString, quantityUnits, today } from '../../../shared/core/index.js';
+import { quantityString, quantityUnits, today } from '../../../shared/core/index.js';
 import { fail, type DeliveryLine, type FlowCommands } from '../documents/base.js';
 import { commitInput, type CorrectionContext, type CorrectionKind } from '../rules/correction-movements.js';
 import { shippedAtOf } from '../rules/confirm.js';

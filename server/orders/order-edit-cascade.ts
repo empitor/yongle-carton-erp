@@ -2,8 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { exists, requireLocalAdministrator, type Actor, type Store } from '../core/index.js';
 import { detachTasks, FlowService, moveDeliveries, referencingDocuments, retainDeliveryLines } from '../flow/index.js';
 import { DatabaseMaintenanceService, deleteAfterSnapshot, type TakenSnapshot } from '../lifecycle/index.js';
-import type { Order, TrackedOrder } from '../../shared/core/index.js';
-import type { FlowDocView } from '../../shared/business/index.js';
+import type { FlowDocView, Order, TrackedOrder } from '../../shared/business/index.js';
 
 type Delivery = FlowDocView<'delivery'>;
 

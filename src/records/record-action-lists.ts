@@ -1,6 +1,6 @@
 import { orderStatusRules, productIncomplete, purchaseStatusRules } from '../../shared/business/index';
-import type { NextStep, NextSteps, RecordStatusAction } from '../../shared/business/index';
-import { pageHref, type Order, type Product } from '../../shared/core/index';
+import type { NextStep, NextSteps, RecordStatusAction, Order, Product } from '../../shared/business/index';
+import { pageHref } from '../../shared/core/index';
 import type { RecordAction } from '../ui/index';
 import { newOrderFrom, newPurchaseFrom } from '../recordkit/launch';
 import { orderStepDialog, type RecordDialog } from './order-step';

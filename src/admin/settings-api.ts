@@ -1,4 +1,4 @@
-// 设置页的请求：AI 设置（密钥、余额、识别并发）、提示词预设、消息接入的机器人。
+// 设置页的请求：AI 设置（密钥、余额、识别并发）、提示词预设。
 // AI 设置和提示词按接口表（shared/ai 的 AiSettingsApi、PromptApi）给地址、正文和回答的类型；写入带这两页自己的页面凭证
 // （请求头 X-ERP-AI-Token），src/ui 的 call() 不带这个请求头，所以经 tokenRequest 发；读取同样经 tokenRequest（不缓存、不带凭证）。
 import type { z } from 'zod';
@@ -10,10 +10,7 @@ import type {
   promptSaveSchema,
   promptTargetSchema,
 } from '../../shared/ai/index';
-import type { BotChannel, InboxApi } from '../../shared/import/index';
-import { call, responseData, tokenRequest } from '../ui/index';
-
-const inbox = call<InboxApi>();
+import { responseData, tokenRequest } from '../ui/index';
 
 type Api = AiSettingsApi & PromptApi;
 type Key = keyof Api;
@@ -62,8 +59,3 @@ export const changePrompts = <A extends PromptAction>(module: PromptModuleId, ac
   tokenRequest(urlOf(`POST /ai/prompt-modules/${module}/${action}`), token, body).then((r) =>
     responseData<PromptReply>(r, '操作失败'),
   );
-
-/** 消息接入：各家机器人的设置和连接状态 */
-export const readBots = () => inbox('GET /inbox/bots');
-export const saveBot = (channel: BotChannel, body: InboxApi['POST /inbox/bots/:channel']['body']) =>
-  inbox('POST /inbox/bots/:channel', { params: { channel }, body });

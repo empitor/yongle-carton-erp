@@ -1,7 +1,8 @@
 import { type OrderEditCheck } from '../../sales/index.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { FINISHED_UNIT, quantityString, quantityUnits, type Order } from '../../../shared/core/index.js';
+import { FINISHED_UNIT, quantityString, quantityUnits } from '../../../shared/core/index.js';
+import type { Order } from '../../../shared/business/index.js';
 import { InputError, exists, many } from '../../core/index.js';
 import { shippedByLine } from '../documents/shipped.js';
 

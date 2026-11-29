@@ -1,7 +1,7 @@
 import type { Store } from '../core/index.js';
 import { inSavepoint } from '../core/index.js';
 import { DAY_MS } from '../../shared/core/index.js';
-import type { InboxStatus } from '../../shared/import/index.js';
+import type { InboxStatus } from '../../shared/inbox/index.js';
 
 /** 收件箱里没转成业务单据的消息留多少天（按收到的时间算）：到期连原文和附件一起清掉。 */
 export const INBOX_KEEP_DAYS = 180;

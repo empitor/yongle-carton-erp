@@ -12,7 +12,7 @@ import { Store, count, one as oneRow, parseStoredJson, rows } from '../../server
 import { AuthManager } from '../../server/accounts/index.js';
 import { testImports } from '../support/order-import-fixture.js';
 import { ImportExecutionService } from '../../server/import/import-execution.js';
-import { customerSchema, productSchema } from '../../shared/core/domain.js';
+import { customerSchema, productSchema } from '../../shared/business/index.js';
 import { startHttp } from '../support/http-fixture.js';
 import { imageFixture } from '../support/import-fixtures.js';
 import { fakeAiSettings } from '../support/fake-deepseek.js';

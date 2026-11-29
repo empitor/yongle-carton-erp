@@ -8,9 +8,9 @@ import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { SchemaError, VersionedSqliteError, scheduleDailyBackup } from './core/index.js';
 import { writeSync } from 'node:fs';
 import { purgeOperationRequests, scheduleDailyCleanup } from './core/index.js';
-import { defaultAiSettingsPath, initializeCredentialProtection } from './ai/index.js';
+import { defaultAiSettingsPath } from './ai/index.js';
 import { ImportExecutionService, ImportManager, defaultWorkspaceDirectory } from './import/index.js';
-import { backupDirectory } from './core/index.js';
+import { backupDirectory, credentialProtection } from './core/index.js';
 import { AuthManager, defaultAccountPath, readLoginRecords } from './accounts/index.js';
 import { AI_HTTP_TIMEOUT_MS } from '../shared/ai/index.js';
 import { DAY_MS, errorMessage } from '../shared/core/index.js';
@@ -183,7 +183,7 @@ async function listenAll(listeners: Listener[]) {
 }
 
 async function startServer() {
-  initializeCredentialProtection();
+  credentialProtection.initialize();
   checkDocumentFonts();
   const port = Number(process.env.PORT || DEFAULT_PORT);
   const deployment = readDeployment(process.env, port);

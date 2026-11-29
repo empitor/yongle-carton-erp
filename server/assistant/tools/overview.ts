@@ -2,9 +2,16 @@
 import { z } from 'zod';
 import { requirePermission, requireSuperAdminAccount } from '../../core/index.js';
 import { AppError } from '../../core/index.js';
-import { dateSchema, financeOnlyAccount, financeOnlyPageAllowed, isFinancePage, monthsBefore, pageHref, today } from '../../../shared/core/index.js';
+import { dateSchema, financeOnlyAccount, financeOnlyPageAllowed, monthsBefore, pageHref, today } from '../../../shared/core/index.js';
+import { isFinancePage } from '../../../shared/finance/index.js';
 import { buildDashboard, periodOrders } from '../../overview/index.js';
 import { adminSettingsLink, navigationTargets, pageLink } from '../../../shared/assistant/index.js';
+// 确保 ui.open 独立调用时全站各模块页面均已登记到 shared/core/pages.ts
+import '../../../shared/accounts/index.js';
+import '../../../shared/ai/index.js';
+import '../../../shared/import/index.js';
+import '../../../shared/inbox/index.js';
+import '../../../shared/system/index.js';
 import { MONTHS_MAX, positive, requireActor } from './context.js';
 import { readTool, toolSpec } from './define.js';
 import { moduleSchema } from './modules.js';

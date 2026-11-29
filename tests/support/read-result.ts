@@ -1,5 +1,5 @@
 // 从结果里取测试要的数据，取不到就让测试失败（说清找的是什么）。
-import type { FlowKind } from '../../shared/core/index.js';
+import type { FlowKind } from '../../shared/business/index.js';
 import { z } from 'zod';
 import type { FlowDocView } from '../../shared/business/index.js';
 

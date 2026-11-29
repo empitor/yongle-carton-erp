@@ -12,18 +12,8 @@ import {
   type ProductPlanRef,
   type SameNameConfirmation,
 } from '../../shared/import/index.js';
-import {
-  customerSchema,
-  duplicateKey,
-  linePriceExact,
-  plannedOrderSchema,
-  productCustomerIssue,
-  productSchema,
-  uniqueMessages,
-  type Order,
-  type PlannedOrderInput,
-  type Product,
-} from '../../shared/core/index.js';
+import { customerSchema, plannedOrderSchema, productCustomerIssue, productSchema, uniqueMessages, type Order, type PlannedOrderInput, type Product } from '../../shared/business/index.js';
+import { duplicateKey, linePriceExact } from '../../shared/core/index.js';
 import { autoMapCustomer, autoMapProducts, productKey } from './import-automap.js';
 import { projectOrder } from './standard-order.js';
 import { findFileImports, findOwnImport } from './import-records.js';

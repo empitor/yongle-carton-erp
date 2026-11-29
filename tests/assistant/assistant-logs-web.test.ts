@@ -19,7 +19,7 @@ import { systemStatus } from '../../server/assistant/tools/system.js';
 import type { ToolContext, ToolServices } from '../../server/assistant/tools/context.js';
 import { field } from '../../server/assistant/chat/result-fields.js';
 import { manualWrite } from '../support/business-base-fixture.js';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 import { fakeAiSettings, fakeKey } from '../support/fake-deepseek.js';
 import { readAs } from '../support/read-result.js';
 

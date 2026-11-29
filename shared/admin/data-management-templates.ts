@@ -1,5 +1,5 @@
-import { FINISHED_UNIT, RAW_UNIT } from '../../core/index.js';
-import type { dataManagementModules } from '../lifecycle/data-management-modules.js';
+import { FINISHED_UNIT, RAW_UNIT } from '../core/index.js';
+import type { dataManagementModules } from '../business/index.js';
 
 /*
  * 数据管理“新建”时每个模块的空白模板（服务端数据管理列表、助手 records.search 的 describe 都给它）。

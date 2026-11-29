@@ -1,4 +1,4 @@
-import { isFlowKind } from '../../shared/core/index.js';
+import { isFlowKind } from '../../shared/business/index.js';
 import { z } from 'zod';
 import { dailyQuerySchema, flowDocNames, shiftDate, type ArrivalDaily as ArrivalDailyOf, type DailyResult, type DayCount, type DeliveryDaily as DeliveryDailyOf, type FlowDocView, type WarehouseDailyResult } from '../../shared/business/index.js';
 import { type Store } from '../core/index.js';

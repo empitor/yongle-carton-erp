@@ -11,7 +11,7 @@ import { Store, count } from '../../server/core/index.js';
 import { startHttp } from '../support/http-fixture.js';
 import { fixtureOwner } from '../support/flow-fixture.js';
 import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
-import { productSchema } from '../../shared/core/domain.js';
+import { productSchema } from '../../shared/business/index.js';
 import { superActor as fixtureSuperActor } from '../support/actor-fixture.js';
 
 async function fixture() {

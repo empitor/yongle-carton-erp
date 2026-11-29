@@ -41,13 +41,71 @@ export function compareEntries(now: Violation[], base: Violation[]) {
   return { fresh, gone };
 }
 
-/** 每个模块的数和基线比：grown 变大了或基线里没有的模块，shrunk 变小了的 */
-export function compareCounts(now: Record<string, number>, base: Record<string, number>) {
+/**
+ * 模块拆并或跨模块搬迁出口的精确迁移声明（docs/架构/模块规则.md）：
+ * - from：主线（main）迁前这几个模块的精确出口数，全部吻合时才激活，合进 main 后自动失效；
+ * - to：迁后这几个模块允许的精确出口上限，组内总和必须 <= sum(from)。
+ * 激活时把 main 基线中这几个模块换算成 to 后，再对全站逐模块严格比对，既堵住同组内无关增长，又保证合入 main 后同一提交不报红。
+ */
+export type ExportMigration = {
+  readonly from: Readonly<Record<string, number>>;
+  readonly to: Readonly<Record<string, number>>;
+};
+
+const sumValues = (counts: Readonly<Record<string, number>>) =>
+  Object.values(counts).reduce((sum, n) => sum + n, 0);
+
+/** 核对迁移表自身合法：模块不跨条重复、迁前非空、每条迁后总和不超过迁前总和 */
+function validateMigrations(migrations: readonly ExportMigration[]) {
+  const seen = new Set<string>();
+  for (const m of migrations) {
+    const fromKeys = Object.keys(m.from);
+    if (!fromKeys.length) throw new Error('出口迁移的 from 不能为空');
+    const allKeys = new Set([...fromKeys, ...Object.keys(m.to)]);
+    for (const k of allKeys) {
+      if (seen.has(k)) throw new Error('出口迁移里模块 ' + k + ' 出现了不止一次，每家只许进一条迁移');
+      seen.add(k);
+    }
+    if (sumValues(m.to) > sumValues(m.from))
+      throw new Error('出口迁移后合计（' + sumValues(m.to) + '）超过了迁移前合计（' + sumValues(m.from) + '）');
+  }
+}
+
+/**
+ * 若 base 精确匹配某条迁移的 from（且新模块在 base 里为 0），按该迁移把 base 换算成迁后等价基线；
+ * 合进 main 后 base 已不再匹配 from，自动原样返回 base，恢复纯逐模块比较。
+ */
+export function migratedCounts(
+  base: Readonly<Record<string, number>>,
+  migrations: readonly ExportMigration[] = [],
+): Record<string, number> {
+  if (!migrations.length) return { ...base };
+  validateMigrations(migrations);
+  const out: Record<string, number> = { ...base };
+  for (const m of migrations) {
+    const matchesFrom = Object.entries(m.from).every(([k, v]) => (base[k] ?? 0) === v);
+    const newModulesEmpty = Object.keys(m.to)
+      .filter((k) => !(k in m.from))
+      .every((k) => (base[k] ?? 0) === 0);
+    if (!matchesFrom || !newModulesEmpty) continue;
+    for (const k of Object.keys(m.from)) delete out[k];
+    for (const [k, v] of Object.entries(m.to)) if (v > 0) out[k] = v;
+  }
+  return out;
+}
+
+/** 每个模块的数和基线逐模块比：grown 变大了或基线里没有的模块，shrunk 变小了的；migrations 仅在 base 精确匹配迁前快照时换算基线 */
+export function compareCounts(
+  now: Record<string, number>,
+  base: Record<string, number>,
+  migrations: readonly ExportMigration[] = [],
+) {
   const grown: string[] = [];
   const shrunk: string[] = [];
-  for (const m of new Set([...Object.keys(now), ...Object.keys(base)])) {
+  const effective = migratedCounts(base, migrations);
+  for (const m of new Set([...Object.keys(now), ...Object.keys(effective)])) {
     const a = now[m] ?? 0;
-    const c = base[m];
+    const c = effective[m];
     if (c === undefined ? a > 0 : a > c) grown.push(m + '：' + (c ?? 0) + ' → ' + a);
     else if (c !== undefined && a < c) shrunk.push(m + '：' + c + ' → ' + a);
   }
@@ -100,19 +158,26 @@ export function initialBaseline(now: Violation[], counts?: Record<string, number
  * 一条检查要写的新基线。update：只改小（基线文件必须已经有，缺了就报错，不按现在的重建）；
  * init：第一次登记（基线文件必须还没有）。
  */
+/** 出口个数基线的附加选项：各模块当前出口数、精确迁移表、按主线换算的各模块上限 */
+export type CountOptions = {
+  counts?: Record<string, number>;
+  migrations?: readonly ExportMigration[];
+  ceiling?: Record<string, number>;
+};
+
 export function nextBaseline(
   check: string,
   base: Baseline | undefined,
   how: 'update' | 'init',
   now: Violation[],
-  counts?: Record<string, number>,
+  options?: CountOptions,
 ): Baseline {
   if (how === 'init') {
     if (base) throw new Error(baselinePath(check) + ' 已经有了：--init 只给第一次登记的检查用，修好了用 --update 改小');
-    return initialBaseline(now, counts);
+    return initialBaseline(now, options?.counts);
   }
   if (!base) throw new Error(baselinePath(check) + ' 不见了：--update 只改小已有的基线，不按现在的重建；先 git checkout HEAD -- ' + baselinePath(check) + ' 找回');
-  return shrunkBaseline(base, now, counts);
+  return shrunkBaseline(base, now, options);
 }
 
 /** 主线（main、origin/main）上这份基线的样子：登记过（带内容）、确实没有、读不出来 */
@@ -167,14 +232,35 @@ export function initProblems(check: string, trusted: TrustedBaseline[]): string[
   });
 }
 
+/** 由各条主线基线与精确迁移表算出更新时每个模块的允许上限（取各条主线换算结果中的最小值）；主线无已登记基线返回 undefined */
+export function migratedCeiling(
+  trusted: TrustedBaseline[],
+  migrations: readonly ExportMigration[] = [],
+): Record<string, number> | undefined {
+  const present = trusted.filter((t): t is Extract<TrustedBaseline, { state: 'present' }> => t.state === 'present' && !!t.baseline.counts);
+  if (!present.length) return undefined;
+  const tables = present.map((t) => migratedCounts(t.baseline.counts ?? {}, migrations));
+  const out: Record<string, number> = {};
+  for (const m of new Set(tables.flatMap((t) => Object.keys(t)))) {
+    const min = Math.min(...tables.map((t) => t[m] ?? 0));
+    if (min > 0) out[m] = min;
+  }
+  return out;
+}
+
 /** 工作区的基线不许比主线上登记过的宽：不加新键、同一个键条数不涨、出口个数不涨（防止连基线一起改大） */
-export function trustedProblems(check: string, working: Baseline, trusted: TrustedBaseline[]): string[] {
+export function trustedProblems(
+  check: string,
+  working: Baseline,
+  trusted: TrustedBaseline[],
+  migrations: readonly ExportMigration[] = [],
+): string[] {
   if (!trusted.length) return [baselinePath(check) + '：找不到 main，没法和主线上登记的基线比'];
   return trusted.flatMap((t) => {
     if (t.state === 'absent') return [];
     if (t.state === 'unreadable') return [unreadable(check, t)];
     const fresh = compareEntries(working.entries, t.baseline.entries).fresh;
-    const grown = compareCounts(working.counts ?? {}, t.baseline.counts ?? {}).grown;
+    const grown = compareCounts(working.counts ?? {}, t.baseline.counts ?? {}, migrations).grown;
     return [
       ...fresh.map((v) => '比 ' + t.ref + ' 里登记的多出：' + show(v) + '。基线只许变小，改代码，不改基线'),
       ...grown.map((s) => '出口个数比 ' + t.ref + ' 里登记的大：' + s + '。只许变小'),
@@ -182,19 +268,87 @@ export function trustedProblems(check: string, working: Baseline, trusted: Trust
   });
 }
 
-/** 只改小的新基线：每个键取现在和基线里条数少的那个（行号用现在的），不加新键；counts 取两边小的 */
-export function shrunkBaseline(base: Baseline, now: Violation[], counts?: Record<string, number>): Baseline {
+/** 只改小的新基线：每个键取现在和基线里条数少的那个（行号用现在的），不加新键；counts 逐模块取工作区已有上限、主线上限与现在三者中最小的，绝不把已收窄的调大 */
+export function shrunkBaseline(
+  base: Baseline,
+  now: Violation[],
+  options?: CountOptions,
+): Baseline {
   const b = grouped(base.entries);
   const entries = [...grouped(now)].flatMap(([key, list]) => list.slice(0, b.get(key)?.length ?? 0));
   const out: Baseline = { entries: entries.sort(byPlace) };
+  const counts = options?.counts;
   if (base.counts && counts) {
-    const kept = Object.entries(base.counts).map(([m, c]) => [m, Math.min(c, counts[m] ?? 0)] as const);
-    out.counts = sortedCounts(Object.fromEntries(kept.filter(([, c]) => c > 0)));
+    const effectiveBase = migratedCounts(base.counts, options?.migrations);
+    const ceiling = options?.ceiling;
+    const next: Record<string, number> = {};
+    for (const [m, c] of Object.entries(effectiveBase)) {
+      const cap = ceiling ? Math.min(c, ceiling[m] ?? 0) : c;
+      const kept = Math.min(cap, counts[m] ?? 0);
+      if (kept > 0) next[m] = kept;
+    }
+    out.counts = sortedCounts(next);
   }
   return out;
 }
 
 const sortedCounts = (c: Record<string, number>) => Object.fromEntries(Object.entries(c).sort(([a], [b]) => a.localeCompare(b)));
+
+/** 单条检查用于计划写入的输入 */
+type BaselinePlanItem = {
+  check: string;
+  base: Baseline | undefined;
+  trusted: TrustedBaseline[];
+  entries: Violation[];
+  counts?: Record<string, number>;
+  migrations?: readonly ExportMigration[];
+};
+
+/**
+ * 计算 --update / --init 要写的新基线（全部先校验，任一条超额或违规就整体抛错、一份都不写）：
+ * --update 时实测出口个数超过收窄后的上限（含同组借额度增长或已收窄基线回弹）当场拒绝。
+ */
+function planBaselineWrites(
+  items: readonly BaselinePlanItem[],
+  how: 'update' | 'init',
+): [string, Baseline][] {
+  return items.map((item): [string, Baseline] => {
+    const migrations = item.migrations ?? [];
+    const problems =
+      how === 'init'
+        ? initProblems(item.check, item.trusted)
+        : item.base
+          ? trustedProblems(item.check, { entries: item.base.entries }, item.trusted)
+          : [];
+    if (problems.length) throw new Error(problems.join('\n'));
+    const ceiling = item.counts ? migratedCeiling(item.trusted, migrations) : undefined;
+    const next = nextBaseline(item.check, item.base, how, item.entries, {
+      counts: item.counts,
+      migrations,
+      ceiling,
+    });
+    if (how === 'update') {
+      const grown = item.counts ? compareCounts(item.counts, next.counts ?? {}).grown : [];
+      const nextProblems = [
+        ...trustedProblems(item.check, next, item.trusted, migrations),
+        ...grown.map((s) => '出口个数变大：' + s + '。只许变小，改代码'),
+      ];
+      if (nextProblems.length) throw new Error(nextProblems.join('\n'));
+    }
+    return [item.check, next];
+  });
+}
+
+/** 先算出并核对全部新基线，全部通过后才逐条调用 write 落盘；任一条失败则抛错且 write 调用次数为 0 */
+export function applyBaselineWrites(
+  items: readonly BaselinePlanItem[],
+  how: 'update' | 'init',
+  write: (check: string, baseline: Baseline) => void = writeBaseline,
+): [string, Baseline][] {
+  const planned = planBaselineWrites(items, how);
+  for (const [check, baseline] of planned) write(check, baseline);
+  return planned;
+}
 
 /** 解析 scripts/module-baseline.ts 的命令行参数：缺检查名、互斥或多余参数在扫描和写入前即报错 */
 export type BaselineAction = { mode: 'check' } | { mode: 'update' } | { mode: 'init'; check: string };

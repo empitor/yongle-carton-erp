@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AiSettingsManager } from '../../server/ai/settings-manager.js';
-import { defaultAiSettingsPath } from '../../server/ai/credential-store.js';
+import { defaultAiSettingsPath } from '../../server/ai/index.js';
 import { defaultPromptSettingsPath } from '../../server/ai/prompt-presets.js';
 import { createApp } from '../../server/app.js';
 import { listen, startHttp, testProblems } from '../support/http-fixture.js';

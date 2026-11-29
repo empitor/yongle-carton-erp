@@ -9,30 +9,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import ts from 'typescript';
-import {
-  financePageIds,
-  flowDocHref,
-  isFinancePage,
-  isFlowKind,
-  isPageHref,
-  isPageId,
-  pageHref,
-  pageIdOf,
-  pageIds,
-  pageParams,
-  pageShortTitle,
-  pageTitle,
-  pages,
-  pagesInGroup,
-  productionViews,
-  warehouseViews,
-  withPageQuery,
-  withPageTab,
-} from '../../shared/core/index.js';
+import '../../shared/accounts/index.js';
+import '../../shared/ai/index.js';
+import '../../shared/import/index.js';
+import '../../shared/inbox/index.js';
+import '../../shared/system/index.js';
+import { financePageIds, isFinancePage } from '../../shared/finance/index.js';
+import { flowDocHref, isFlowKind, productionViews, warehouseViews } from '../../shared/business/index.js';
+import { isPageHref, isPageId, pageHref, pageIdOf, pageParams, pageShortTitle, pageTitle, pages, pagesInGroup, withPageQuery, withPageTab } from '../../shared/core/index.js';
 import { files, isCode } from './module-refs.js';
 
 const PAGES_FILE = 'shared/core/pages.ts';
-const sortedIds = [...pageIds].sort((a, b) => b.length - a.length);
+const sortedIds = Object.keys(pages).filter(isPageId).sort((a, b) => b.length - a.length);
 const pageAlternation = sortedIds.join('|');
 /** `#页面` 或 `#页面?参数`（如 #orders、#orders?order=、#finance-ar?tab=soon） */
 const hashPageLiteral = new RegExp(`(?:^|[^a-z0-9_#-])#(?:${pageAlternation})(?=$|[?&=])`);

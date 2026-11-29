@@ -1,5 +1,8 @@
 import { useRef, useState, type SubmitEvent, type SyntheticEvent } from 'react';
-import { costYuan, hasUnrecognizedTax, productFitsCustomer, today, type Customer, type Order, type OrderInput, type Product } from '../../shared/core/index';
+import { costYuan, hasUnrecognizedTax, today } from '../../shared/core/index';
+import {
+  productFitsCustomer, type Customer, type Order, type OrderInput, type Product,
+} from '../../shared/business/index';
 import { emit, useAction, useLoad } from '../ui/index';
 import { changeOrderStatus } from '../recordkit/record-api';
 import { saveOrder, soleOrderProducts } from './editor-api';

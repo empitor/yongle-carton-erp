@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { z, ZodError } from 'zod';
-import { KIB, MIB, fieldNamer, isRecordKind, userError } from '../shared/core/index.js';
+import { KIB, MIB, fieldNamer, userError } from '../shared/core/index.js';
+import { isRecordKind } from '../shared/business/index.js';
 import { AppError, ConflictError, InputError, constraintFailure } from './core/index.js';
 import { BusinessAccessError } from './orders/index.js';
 

@@ -2,7 +2,7 @@ import { extname } from 'node:path';
 import { AppError, unsupportedFile } from '../http/errors.js';
 import { imageSize, isImageExtension } from './image-size.js';
 import { validateOffice } from './office-validation.js';
-import { attachmentLimits, attachmentSizeMessage, type AssistantAttachment } from '../../../shared/core/index.js';
+import { attachmentLimits, attachmentSizeMessage, type UploadedAttachmentCheck } from '../../../shared/core/index.js';
 
 /*
  * 助手附件上传、外发前的安全检查：名字、类型、大小，再按种类看内容（图片文件头和解码、文本编码、PDF 脚本、Office 宏）。
@@ -34,7 +34,7 @@ const PDF = { start: '%PDF-', end: '%%EOF', tailBytes: 2048 };
 /** 老版 Office（doc、xls）的复合文档：最小大小和 8 字节签名 */
 const OLE = { minBytes: 512, signature: 'd0cf11e0a1b11ae1' };
 
-type AttachmentCheck = Pick<AssistantAttachment, 'mime' | 'kind' | 'transfer' | 'width' | 'height'>;
+type AttachmentCheck = UploadedAttachmentCheck;
 
 function attachmentText(bytes: Buffer) {
   try {

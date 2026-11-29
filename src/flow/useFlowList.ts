@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { matchesFlowStatus, planDate, type FlowDocView } from '../../shared/business/index';
-import { pageHref, pageIdOf, pageParams, type DatePreset, type FlowKind } from '../../shared/core/index';
+import { pageHref, pageIdOf, pageParams, type DatePreset } from '../../shared/core/index';
+import type { FlowKind } from '../../shared/business/index';
 import { isPhoneNow, LIST_PAGE_SIZE, useBusinessRevision, useLoad } from '../ui/index';
 import { readFlowList } from './flow-api';
 import { isOpen } from './flow-dates';

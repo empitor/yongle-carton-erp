@@ -1,11 +1,13 @@
 import { sales } from '../../sales/index.js';
 import { z } from 'zod';
-import { FINISHED_UNIT, RAW_UNIT, finishedUnitMessage, rawUnitMessage, stockUnit } from '../../../shared/core/index.js';
+import { FINISHED_UNIT, RAW_UNIT, finishedUnitMessage, rawUnitMessage } from '../../../shared/core/index.js';
+import {
+  stockUnit, normalizedDimensions, normalizeDimensionUnit, specification, type Product,
+} from '../../../shared/business/index.js';
 import type { Store } from '../../core/index.js';
 import type { Actor } from '../../core/index.js';
 import { AppError, audit, exists, inSavepoint, isLocalAdministrator, isSuperMode, many, one, rows } from '../../core/index.js';
 import { stockItemSchema, rawStockKey, type ArrivalItem, type StockItemBaseView } from '../../../shared/business/index.js';
-import { normalizedDimensions, normalizeDimensionUnit, specification, type Product } from '../../../shared/core/index.js';
 import type { OperationsRepository } from '../ledger/repository.js';
 import { stockDocumentText } from '../ledger/stock-document.js';
 import { businessActor, priorRecord } from '../ledger/write-base.js';
@@ -47,7 +49,7 @@ export class StockConflictError extends AppError {
 }
 /**
  * 成品库存的名称、尺寸、材质、楞型、规格说明一律取产品的（规格说明是产品的尺寸、材质、楞型、加工要求拼成的
- * shared/core/domain.ts 的 specification），成品库存自己能改的只有备注
+ * shared/business/sales/specification.ts 的 specification），成品库存自己能改的只有备注
  */
 export const finishedFromProduct = (product: Product) => ({
   name: product.name,

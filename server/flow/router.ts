@@ -1,4 +1,4 @@
-import { flowKinds } from '../../shared/core/index.js';
+import { flowKinds } from '../../shared/business/index.js';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { type Actor, type RequestAuth, type Store } from '../core/index.js';

@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import LinkedDialogs, { linkedDelete } from '../../src/admin/LinkedDialogs.js';
 import DatabaseDeleteDialog from '../../src/recordkit/DatabaseDeleteDialog.js';
 import { AUDIT_SOURCE } from '../../shared/core/audit-sources.js';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 import { AppError, count } from '../../server/core/index.js';
 import { basics, command } from '../support/data-management-fixture.js';
 

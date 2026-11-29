@@ -13,9 +13,9 @@ import {
   type OrderBatchView,
   type PurchaseView,
   type ScheduleEntry,
-  UNPRICED_TEXT,
+  UNPRICED_TEXT, fieldLabel,
 } from '../../shared/business/index.js';
-import { displayAmount, fieldLabel, quantityString, today } from '../../shared/core/index.js';
+import { displayAmount, quantityString, today } from '../../shared/core/index.js';
 import { docField, documentColumns } from '../../shared/documents/index.js';
 import { joinSpecification, type RawForm } from './forms.js';
 // 采购订货单要印的内容（只读，不写库）：一张或几张同一家供应商的采购单合成一份。

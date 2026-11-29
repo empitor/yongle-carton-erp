@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { PurchaseView, StockItemView, SupplierView } from '../../shared/business/index';
-import { errorMessage, type Order, type Product } from '../../shared/core/index';
+import type { PurchaseView, StockItemView, SupplierView, Order, Product } from '../../shared/business/index';
+import { errorMessage } from '../../shared/core/index';
 import { emit } from '../ui/index';
 import { readCatalog } from '../recordkit/catalog-api';
 import { PurchaseEditor } from '../operations/PurchaseEditor';

@@ -1,4 +1,5 @@
-import { defaultCustomerSite, deliverableOrder, safeUnits, type Customer, type CustomerSite } from '../../core/index.js';
+import { safeUnits } from '../../core/index.js';
+import { defaultCustomerSite, deliverableOrder, type Customer, type CustomerSite } from '../sales/domain.js';
 import { deliveryBlockers, planOrderDelivery, planStockDelivery, waitingCustomers, type OrderFacts } from './warehouse-delivery.js';
 
 /**

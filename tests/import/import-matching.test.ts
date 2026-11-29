@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { customerSchema, productSchema } from '../../shared/core/domain.js';
+import { customerSchema, productSchema } from '../../shared/business/index.js';
 import { lineFields, type LineField, type OrderDraft } from '../../shared/import/order-draft.js';
 import { draftFromForm, orderFormSchema } from '../../shared/import/order-form.js';
 import { matchDraft } from '../../server/import/matching.js';

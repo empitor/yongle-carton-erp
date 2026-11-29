@@ -1,5 +1,6 @@
 import { EditorFooter, FormField, FormSection } from '../ui/index';
-import { TEXT_MAX, fieldLabel } from '../../shared/core/index';
+import { TEXT_MAX } from '../../shared/core/index';
+import { fieldLabel } from '../../shared/business/index';
 
 // 客户、供应商、产品档案编辑窗共用的两块：底栏（取消、保存）和“怎么联系”加备注。
 

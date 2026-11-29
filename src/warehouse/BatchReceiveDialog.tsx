@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { UNITS_PER_QUANTITY, errorMessage, safeUnits, fieldShort } from '../../shared/core/index';
+import { UNITS_PER_QUANTITY, errorMessage, safeUnits } from '../../shared/core/index';
+import { fieldShort } from '../../shared/business/index';
 import { ManagementDialog, loadingText } from '../ui/index';
 import { EditorFooter, FormField, FormMessage, FormSection } from '../ui/index';
 import { Hint, Section, StatusChip } from '../ui/index';

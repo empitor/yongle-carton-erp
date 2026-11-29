@@ -2,7 +2,7 @@
 // 整条聊天流程的测试在 assistant-order-workflow.test.ts。
 import { sales } from '../../server/sales/index.js';
 import { test } from 'node:test';
-import { productSchema } from '../../shared/core/domain.js';
+import { productSchema } from '../../shared/business/index.js';
 import { executeImports, importCard } from '../../server/assistant/order-import-card.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

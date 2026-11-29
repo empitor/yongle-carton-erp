@@ -5,7 +5,7 @@ import { one, rows } from '../../core/index.js';
 import type { Actor } from '../../core/index.js';
 import type { ToolChatMessage } from '../../ai/index.js';
 import type { DeepSeekThinking } from '../../../shared/ai/index.js';
-import type { AssistantAttachment } from '../../../shared/core/index.js';
+import type { AssistantAttachment } from '../../../shared/assistant/index.js';
 import { today } from '../../../shared/core/index.js';
 import { accountPrompt, assistantSystemPrompt, datePrompt } from '../system-prompt.js';
 import type { AssistantOrderWorkflow } from '../order-workflow.js';

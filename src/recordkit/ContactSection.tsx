@@ -1,5 +1,5 @@
 import { Facts, Section } from '../ui/index';
-import { fieldLabel } from '../../shared/core/index';
+import { fieldLabel } from '../../shared/business/index';
 
 /** 客户、供应商档案里的联系方式几项 */
 type Contact = { contact: string; phone: string; address: string; notes: string };

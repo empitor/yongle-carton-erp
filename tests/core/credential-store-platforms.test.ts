@@ -1,9 +1,8 @@
-// 凭据加密（server/ai/credential-store.ts）在不对的平台上一律拒绝、不降级为明文；DPAPI 解不开时报中文原因、不清空配置。
+// 凭据加密（server/core/backup/credential-store.ts）在不对的平台上一律拒绝、不降级为明文；DPAPI 解不开时报中文原因、不清空配置。
 // 平台按测试临时换掉 process.platform（同步跑完马上还原），不连网，凭据都是虚构的。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AiConnectionError } from '../../server/ai/errors.js';
-import { initializeCredentialProtection, linuxMasterKey, windowsProtector } from '../../server/ai/credential-store.js';
+import { CredentialProtectionError, initializeCredentialProtection, linuxMasterKey, windowsProtector } from '../../server/core/backup/credential-store.js';
 
 /** 在假装的平台上同步跑一段，跑完还原 */
 function onPlatform<T>(platform: NodeJS.Platform, run: () => T): T {
@@ -17,7 +16,7 @@ function onPlatform<T>(platform: NodeJS.Platform, run: () => T): T {
   }
 }
 /** 报的是存储类的中文错，带这句原因 */
-const storageFailure = (reason: RegExp) => (e: unknown) => e instanceof AiConnectionError && e.code === 'storage' && reason.test(e.message);
+const storageFailure = (reason: RegExp) => (e: unknown) => e instanceof CredentialProtectionError && e.code === 'storage' && e.status === 503 && reason.test(e.message);
 
 test('不是 Windows：DPAPI 加密、解密都拒绝，不降级为明文', () => {
   onPlatform('linux', () => {

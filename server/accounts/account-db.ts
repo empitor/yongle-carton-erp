@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
+import { accountRequestKinds } from '../../shared/accounts/index.js';
 import {
-  accountRequestKinds,
   financePermissions,
   permissionNames,
   userRoles,

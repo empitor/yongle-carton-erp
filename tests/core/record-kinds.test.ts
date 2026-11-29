@@ -6,7 +6,7 @@ import '../../server/lifecycle/index.js';
 import { AppError, Store, count, registerRecordKinds, rememberDeletedRecord } from '../../server/core/index.js';
 import { assertRecordKind } from '../../server/core/records/kinds/record-kinds.js';
 import { recordEntities } from '../../shared/business/index.js';
-import { flowKinds } from '../../shared/core/index.js';
+import { flowKinds } from '../../shared/business/index.js';
 import { actor } from '../support/actor-fixture.js';
 
 const unknown = '虚构的记录种类';

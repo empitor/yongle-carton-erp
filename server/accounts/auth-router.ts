@@ -1,14 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { Router, type Request } from 'express';
 import {
-  MINUTE_MS,
   emptyBodySchema,
   passwordChangeSchema,
   superModeEnterSchema,
   type AccountApi,
   type AccountRequestView,
   type AccountView,
-} from '../../shared/core/index.js';
+} from '../../shared/accounts/index.js';
+import { MINUTE_MS } from '../../shared/core/index.js';
 import {
   AppError, canEnterSuperMode, done, isLocalAdministrator, proxyIngress, refuse, route,
   type Actor, type Deployment, type Throttle,
@@ -19,7 +19,7 @@ import { sessionCookie } from './session-cookie.js';
 import { loginRoutes } from './login-route.js';
 
 /*
- * 登录相关的接口（/api/auth，接口表 shared/core/account-api.ts）：登录状态、退出、改密码、进出超级管理员模式；登录和首个管理员在 login-route.ts。
+ * 登录相关的接口（/api/auth，接口表 shared/accounts/account-api.ts）：登录状态、退出、改密码、进出超级管理员模式；登录和首个管理员在 login-route.ts。
  * 申请账号和忘记密码在 account-request-router.ts，管理员管理账号和处理申请在 account-router.ts。只管请求和回答，账号、会话、密码的读写在 auth.ts 的 AuthManager（以参数传进来）。
  */
 

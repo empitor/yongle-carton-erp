@@ -7,7 +7,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import OrderEditor from '../../src/editors/OrderEditor.js';
 import { cardContents, orderTaxText } from '../../shared/business/index.js';
-import { fieldLabel, fieldTitle, trackedOrderViewSchema } from '../../shared/core/index.js';
+import { fieldLabel, fieldTitle, trackedOrderViewSchema } from '../../shared/business/index.js';
 
 const MODE_PROMPT = /含税口径没认出来/;
 

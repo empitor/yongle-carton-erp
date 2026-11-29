@@ -6,7 +6,7 @@ import { sales } from '../../server/sales/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ManagedModule } from '../../server/admin/managed-records.js';
-import { orderSchema } from '../../shared/core/domain.js';
+import { orderSchema } from '../../shared/business/index.js';
 import { fixture } from '../support/maintenance-fixture.js';
 import { command } from '../support/data-management-fixture.js';
 

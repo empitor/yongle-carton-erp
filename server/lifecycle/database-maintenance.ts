@@ -1,4 +1,4 @@
-import { flowKinds } from '../../shared/core/index.js';
+import { flowKinds } from '../../shared/business/index.js';
 import { z } from 'zod';
 import { type Store } from '../core/index.js';
 import type { Actor } from '../core/index.js';

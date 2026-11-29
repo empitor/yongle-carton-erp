@@ -19,7 +19,7 @@ import { z } from 'zod';
  * 首屏脚本 gzip 后的总字节数上限。只许调低，不许调高。
  * measured 是量出来的大小，bytes = measured 加 MARGIN 余量后向上取整。
  */
-const FIRST_SCREEN_LIMIT = { date: '2026-11-21', measured: 217_250, bytes: 221_595 };
+const FIRST_SCREEN_LIMIT = { date: '2026-11-29', measured: 210_474, bytes: 214_684 };
 /** 定上限时在实测大小上加的余量（不超过 3%） */
 const MARGIN = 0.02;
 /** 实测比上限小这么多以上，算上限太松：首屏变小了就把上限跟着调低 */
@@ -39,7 +39,22 @@ const NOT_IN_FIRST_SCREEN = [
   'src/editors/OrderEditor.tsx',
   'src/records/OrderDetail.tsx',
   'src/editors/ProductEditor.tsx',
-  'src/import/InboxPage.tsx',
+  'src/inbox/InboxPage.tsx',
+];
+/** 页面和栏目登记文件：必须在首屏块里，避免 treeshake 误裁导致导航或校验启动报错 */
+const REQUIRED_IN_FIRST_SCREEN = [
+  'shared/accounts/page-routes.ts',
+  'shared/ai/page-routes.ts',
+  'shared/finance/page-routes.ts',
+  'shared/import/page-routes.ts',
+  'shared/inbox/page-routes.ts',
+  'shared/system/page-routes.ts',
+  'shared/business/sales/pages.ts',
+  'shared/business/operations/pages.ts',
+  'shared/business/flow/pages.ts',
+  'shared/business/lifecycle/pages.ts',
+  'shared/business/overview/pages.ts',
+  'shared/business/sales/field-names.ts',
 ];
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -236,8 +251,8 @@ test('点了才用的窗口、财务段都在按需加载的块里：放过', ()
 });
 
 test('名单里的文件哪一块都找不到：报出来，不当成没问题', () => {
-  const build = fakeBuild({ 'assets/lazy.js': everyGuarded('src/import/InboxPage.tsx') });
-  assert.deepEqual(lazyInFirstScreen(build), ['src/import/InboxPage.tsx（哪一块里都没有：改了名就更新 NOT_IN_FIRST_SCREEN）']);
+  const build = fakeBuild({ 'assets/lazy.js': everyGuarded('src/inbox/InboxPage.tsx') });
+  assert.deepEqual(lazyInFirstScreen(build), ['src/inbox/InboxPage.tsx（哪一块里都没有：改了名就更新 NOT_IN_FIRST_SCREEN）']);
 });
 
 test('真实构建：首屏脚本 gzip 后不超过上限', () => {
@@ -247,4 +262,11 @@ test('真实构建：首屏脚本 gzip 后不超过上限', () => {
 
 test('真实构建：点了才用的窗口和财务段不在首屏的块里', () => {
   assert.deepEqual(lazyInFirstScreen(buildOnce().build), []);
+});
+
+test('真实构建：全部页面和栏目登记文件都在首屏的块里（不被 treeshake 误裁）', () => {
+  const { manifest, sourcesOf } = buildOnce().build;
+  const firstSources = new Set(firstScreenFiles(manifest).flatMap(sourcesOf));
+  const missing = REQUIRED_IN_FIRST_SCREEN.filter((source) => !firstSources.has(source));
+  assert.deepEqual(missing, [], '这几个登记文件没打进首屏，生产构建启动会缺页面或栏目叫法');
 });

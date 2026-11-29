@@ -21,6 +21,7 @@ import { AssistantAttachments } from '../../server/assistant/attachments.js';
 // 初始化时各模块清自己的表，删除时各模块配合（server/core/records/deletion-rules.ts）。
 import '../../server/finance/index.js';
 import '../../server/import/index.js';
+import '../../server/inbox/index.js';
 import { FinanceSettings } from '../../server/finance/base/settings.js';
 import { FinanceEvents } from '../../server/finance/events/events.js';
 import { financePermissions } from '../../shared/core/accounts.js';

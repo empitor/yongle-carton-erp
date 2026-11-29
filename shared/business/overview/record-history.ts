@@ -1,4 +1,5 @@
-import { isRecord, isFlowKind } from '../../core/index.js';
+import { isRecord } from '../../core/index.js';
+import { isFlowKind } from '../flow/flow-kinds.js';
 import { historyFieldLabel, type HistoryRefs } from './history-fields.js';
 import { blank, EMPTY, labelOf, linesText, orderRefName, statusOf, unitOf, valueText, withUnit, type Ctx, type Row } from './history-text.js';
 import { purchaseStatusLabel } from '../flow/labels.js';

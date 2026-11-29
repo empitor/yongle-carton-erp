@@ -1,7 +1,8 @@
 import { businessSettingsTab } from '../shared/assistant/index';
 import { pageHref, pageParams } from '../shared/core/index';
 import { useEffect, useState } from 'react';
-import { AiSettingsPage, ChannelSettings, PromptSettingsPage } from './admin/index';
+import { AiSettingsPage, PromptSettingsPage } from './admin/index';
+import { ChannelSettings } from './inbox/index';
 import type { AuthState } from './ui/index';
 import { promptModules } from '../shared/ai/index';
 import { AssistantPlugins } from './assistant/index';

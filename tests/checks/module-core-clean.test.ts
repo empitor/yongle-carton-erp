@@ -16,7 +16,7 @@ import {
   type NotBusiness,
 } from './module-core-clean.js';
 import { zodCases } from './module-core-clean-zod-cases.js';
-import { finalModuleOf } from './module-map.js';
+import { finalModuleOf, finalModules } from './module-map.js';
 
 const SERVER = 'server/core/sample.ts';
 const SHARED = 'shared/core/sample.ts';
@@ -217,8 +217,9 @@ test('回归：用户定留在基础的账号两份按名字放行，换个文�
 });
 
 test('回归：终态归别的模块、但还在 shared/core/ 下的文件照样查，module 写基础', () => {
-  const file = 'shared/core/account-api.ts';
-  assert.equal(finalModuleOf(file)?.name, '账号', '样例要一个终态归别的模块的文件；它搬走以后换一个');
+  const file = 'shared/core/sample-account.ts';
+  const custom = finalModules.map((m) => (m.name === '账号' ? { ...m, paths: [...m.paths, file] } : m));
+  assert.equal(finalModuleOf(file, custom)?.name, '账号');
   assert.deepEqual(coreCleanInFile(file, "export const passwordHint = 'ok';\nconst table = 'users';"), [
     { module: '基础', file, line: 1, what: '结构 passwordHint（账号）' },
     { module: '基础', file, line: 2, what: '表名 users（账号）' },

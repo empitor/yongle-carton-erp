@@ -1,5 +1,6 @@
 import type { NextStep, WorkbenchApi } from '../../shared/business/index';
-import { DAY_MS, flowDocHref, pageHref, type Order } from '../../shared/core/index';
+import { DAY_MS, pageHref } from '../../shared/core/index';
+import { flowDocHref, type Order } from '../../shared/business/index';
 import type { Slots } from '../ui/index';
 
 /**

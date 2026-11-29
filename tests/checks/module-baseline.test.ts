@@ -8,16 +8,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
+  applyBaselineWrites,
   baselinePath,
   compareCounts,
   compareEntries,
   initProblems,
   mainCommits,
+  migratedCeiling,
+  migratedCounts,
   nextBaseline,
   parseBaselineArgs,
   trustedAt,
   trustedProblems,
   type Baseline,
+  type ExportMigration,
   type Violation,
 } from './module-baseline.js';
 
@@ -39,17 +43,17 @@ test('和基线比：同一个键多出来的、新的键算新出现的，少�
 
 test('--update 只改小：新出现的不收、条数不涨、个数不涨，行号用现在的', () => {
   const now = [v('server/flow/a.ts', '读 customers（客户产品订单）', 7), v('server/flow/b.ts', '读 orders（客户产品订单）')];
-  const next = nextBaseline('own-tables', base, 'update', now, { 单据流转: 9, 财务: 2 });
+  const next = nextBaseline('own-tables', base, 'update', now, { counts: { 单据流转: 9, 财务: 2 } });
   assert.deepEqual(next.entries, [v('server/flow/a.ts', '读 customers（客户产品订单）', 7)]);
   assert.deepEqual(next.counts, { 单据流转: 5 });
-  assert.deepEqual(nextBaseline('own-tables', base, 'update', [], { 单据流转: 3 }).counts, { 单据流转: 3 });
+  assert.deepEqual(nextBaseline('own-tables', base, 'update', [], { counts: { 单据流转: 3 } }).counts, { 单据流转: 3 });
 });
 
 test('基线文件缺了 --update 报错、不按现在的重建；--init 只给还没有基线的检查', () => {
   const now = [v('server/flow/b.ts', '读 orders（客户产品订单）')];
   assert.throws(() => nextBaseline('own-tables', undefined, 'update', now), /不按现在的重建/);
   assert.throws(() => nextBaseline('own-tables', base, 'init', now), /只给第一次登记/);
-  assert.deepEqual(nextBaseline('own-tables', undefined, 'init', now, { 单据流转: 1 }), { entries: now, counts: { 单据流转: 1 } });
+  assert.deepEqual(nextBaseline('own-tables', undefined, 'init', now, { counts: { 单据流转: 1 } }), { entries: now, counts: { 单据流转: 1 } });
 });
 
 test('--init 只在每条主线上都确实没有这份基线时才许：登记过的、读不出来的、找不到主线的都报', () => {
@@ -98,6 +102,91 @@ test('读主线基线禁用 git replace：替换对象把 main 换到没有基�
   assert.equal(initProblems('own-tables', trusted).length, 1);
   const widened: Baseline = { entries: [...base.entries, v('server/flow/b.ts', '读 orders（客户产品订单）')], counts: { 单据流转: 7 } };
   assert.equal(trustedProblems('own-tables', widened, trusted).length, 2);
+});
+
+test('出口精确迁移表：匹配迁前主线才换算、同组无关增长照拦、合入主线后自动失活不报红', () => {
+  const migrations: ExportMigration[] = [
+    { from: { 识别导入: 21 }, to: { 识别导入: 15, 收件箱: 6 } },
+    { from: { '共用-基础': 266, '共用-业务': 285, '共用-助手': 67 }, to: { '共用-基础': 180, '共用-业务': 340, '共用-账号': 20, '共用-助手': 68 } },
+  ];
+  const prev = { 识别导入: 21, '共用-基础': 266, '共用-业务': 285, '共用-助手': 67, 财务: 2 };
+  const prevBase: Baseline = { entries: [], counts: prev };
+  const split = { 识别导入: 15, 收件箱: 6, '共用-基础': 180, '共用-业务': 340, '共用-账号': 20, '共用-助手': 68, 财务: 2 };
+  const splitBase: Baseline = { entries: [], counts: split };
+
+  // 合入前：旧 main 精确匹配 from → 换算为 to 后逐模块严卡，合法迁移通过
+  assert.deepEqual(compareCounts(split, prev, migrations).grown, []);
+  const trustedBefore = [{ ref: 'main', state: 'present' as const, baseline: prevBase }];
+  assert.deepEqual(trustedProblems('exports', splitBase, trustedBefore, migrations), []);
+
+  // 同组内借“共用-基础”少 1 个、让“共用-助手”无关涨 1 个（68 → 69）：哪怕合计没涨，逐模块依然拦下！
+  const sneaky = { ...split, '共用-基础': 179, '共用-助手': 69 };
+  assert.deepEqual(compareCounts(sneaky, prev, migrations).grown, ['共用-助手：68 → 69']);
+  assert.equal(trustedProblems('exports', { entries: [], counts: sneaky }, trustedBefore, migrations).length, 1);
+
+  // 未登记的新模块或超过迁移上限的模块照拦
+  const over = { ...split, 收件箱: 7, 杂项: 1 };
+  assert.deepEqual(compareCounts(over, prev, migrations).grown, ['收件箱：6 → 7', '杂项：0 → 1']);
+
+  // --update 用 migrations + migratedCeiling 算上限：只允许落到精确迁移上限以内，且实测超额时当场检出不放行
+  const ceiling = migratedCeiling(trustedBefore, migrations);
+  assert.deepEqual(nextBaseline('exports', prevBase, 'update', [], { counts: split, migrations, ceiling }).counts, {
+    财务: 2, '共用-基础': 180, '共用-业务': 340, '共用-账号': 20, '共用-助手': 68, 识别导入: 15, 收件箱: 6,
+  });
+  const sneakyNext = nextBaseline('exports', prevBase, 'update', [], { counts: sneaky, migrations, ceiling });
+  assert.equal(sneakyNext.counts?.['共用-助手'], 68);
+  assert.deepEqual(compareCounts(sneaky, sneakyNext.counts ?? {}).grown, ['共用-助手：68 → 69']);
+  const overNext = nextBaseline('exports', prevBase, 'update', [], { counts: over, migrations, ceiling });
+  assert.equal(overNext.counts?.['杂项'], undefined);
+  assert.deepEqual(compareCounts(over, overNext.counts ?? {}).grown, ['收件箱：6 → 7', '杂项：0 → 1']);
+
+  // 已收窄的工作区基线绝不会被 --update 调大（哪怕主线/迁移上限更高）
+  const alreadyShrunk: Baseline = { entries: [], counts: { ...split, '共用-助手': 67, 财务: 1 } };
+  const rebound = { ...split, '共用-助手': 68, 财务: 2 };
+  const keptNarrow = nextBaseline('exports', alreadyShrunk, 'update', [], { counts: rebound, migrations, ceiling });
+  assert.equal(keptNarrow.counts?.['共用-助手'], 67);
+  assert.equal(keptNarrow.counts?.['财务'], 1);
+
+  // 更新入口（applyBaselineWrites，即 scripts/module-baseline.ts 实际落盘路径）整批校验：任一失败则写入回调调用 0 次
+  const threeOk = ['own-tables', 'core-clean', 'own-apis'].map((check) => ({
+    check,
+    base,
+    trusted: [{ ref: 'main', state: 'present' as const, baseline: base }],
+    entries: [],
+  }));
+  const okWritten: string[] = [];
+  applyBaselineWrites(
+    [...threeOk, { check: 'exports', base: prevBase, trusted: trustedBefore, entries: [], counts: split, migrations }],
+    'update',
+    (check) => void okWritten.push(check),
+  );
+  assert.deepEqual(okWritten, ['own-tables', 'core-clean', 'own-apis', 'exports']);
+  const badCases: [string, Parameters<typeof applyBaselineWrites>[0][number], RegExp][] = [
+    ['同组借额度增长', { check: 'exports', base: prevBase, trusted: trustedBefore, entries: [], counts: sneaky, migrations }, /出口个数变大：共用-助手：68 → 69/],
+    ['已收窄基线回弹', { check: 'exports', base: alreadyShrunk, trusted: trustedBefore, entries: [], counts: rebound, migrations }, /出口个数变大：共用-助手：67 → 68/],
+  ];
+  for (const [label, item, pattern] of badCases) {
+    const written: string[] = [];
+    assert.throws(
+      () => applyBaselineWrites([...threeOk, item], 'update', (check) => void written.push(check)),
+      pattern,
+      label,
+    );
+    assert.deepEqual(written, [], label + ' 时四份基线都不得写入');
+  }
+
+  // 模拟合入 main 后（main === splitBase）：不再匹配 from，迁移自动失活，同一版本通过、后续单模块增长立刻拦截
+  const trustedAfter = [{ ref: 'main', state: 'present' as const, baseline: splitBase }];
+  assert.deepEqual(migratedCounts(split, migrations), split);
+  assert.deepEqual(trustedProblems('exports', splitBase, trustedAfter, migrations), []);
+  assert.equal(trustedProblems('exports', { entries: [], counts: sneaky }, trustedAfter, migrations).length, 1);
+
+  // 迁移表自身不合法（迁后总和超迁前、跨条重复模块）直接报错
+  assert.throws(() => compareCounts(split, prev, [{ from: { 识别导入: 21 }, to: { 识别导入: 15, 收件箱: 7 } }]), /超过了迁移前合计/);
+  assert.throws(
+    () => compareCounts(split, prev, [{ from: { 识别导入: 21 }, to: { 识别导入: 15, 收件箱: 6 } }, { from: { 收件箱: 6 }, to: { 收件箱: 5 } }]),
+    /不止一次/,
+  );
 });
 
 test('基线命令行参数：缺检查名的 --init、未知参数、互斥或多余参数一律在写前报错', () => {

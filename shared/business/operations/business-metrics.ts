@@ -1,5 +1,8 @@
-import { QUANTITY_DECIMALS, dateSchema, deliverableOrder, today, type SpecFields } from '../../core/index.js';
-import { normalizeDimensionUnit, normalizedDimensions, hasCompleteProductIdentity } from '../../core/index.js';
+import { QUANTITY_DECIMALS, dateSchema, today } from '../../core/index.js';
+import { deliverableOrder } from '../sales/domain.js';
+import {
+  type SpecFields, normalizeDimensionUnit, normalizedDimensions, hasCompleteProductIdentity,
+} from '../sales/product-details.js';
 import { formatStockSize } from './operations.js';
 import { SQUARE_METRE_SHIFT } from './limits.js';
 import type { MaybeText } from './display-text.js';

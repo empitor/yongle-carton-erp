@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { Store, type Actor } from '../../server/core/index.js';
 import { manualWrite } from '../support/business-base-fixture.js';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 import { AssistantToolRegistry } from '../../server/assistant/tool-registry.js';
 import type { ToolContext } from '../../server/assistant/tools/context.js';
 import { field } from '../../server/assistant/chat/result-fields.js';

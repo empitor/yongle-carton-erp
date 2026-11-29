@@ -5,7 +5,7 @@ import { AppError, failureMessage } from '../core/index.js';
 import { formatZodIssues } from '../import/index.js';
 import { resolveImportCustomer } from '../import/index.js';
 import { productFieldsFromDraft } from '../import/index.js';
-import { productFitsCustomer, sameProductInBatch } from '../../shared/core/index.js';
+import { productFitsCustomer, sameProductInBatch } from '../../shared/business/index.js';
 import type { ImportMapping, ImportWorkspaceView } from '../../shared/import/index.js';
 import type { ImportPreview, OrderImportState, Task, TaskState, WorkflowContext, WorkflowState } from './order-import-state.js';
 

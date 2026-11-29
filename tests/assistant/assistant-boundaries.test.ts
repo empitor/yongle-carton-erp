@@ -21,7 +21,7 @@ import { WORKFLOW_DIRECT } from '../../server/assistant/chat/workflow-direct.js'
 import { STEP_LIMIT_NOTE } from '../../server/assistant/chat/model-round.js';
 import { count, type Actor } from '../../server/core/index.js';
 import { InboxService } from '../../server/inbox/service.js';
-import { customerSchema, productSchema } from '../../shared/core/domain.js';
+import { customerSchema, productSchema } from '../../shared/business/index.js';
 import { field } from '../../server/assistant/chat/result-fields.js';
 import { actor, grant, superActor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';

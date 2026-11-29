@@ -1,5 +1,5 @@
 import { quantityString, safeUnits } from '../../core/index.js';
-import type { TrackedOrder } from '../../core/index.js';
+import type { TrackedOrder } from '../sales/order-view.js';
 import { activeDoc } from '../flow/physical-flow.js';
 import { pendingByOrderLine, specificationMismatch, specificationMismatchText, type OrderFacts, type OrderLineFacts } from '../flow/warehouse-delivery.js';
 

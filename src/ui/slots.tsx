@@ -21,11 +21,21 @@ import { canViewFinance, useAuthState } from './auth-state';
 export type WorkspaceFileResult =
   | { id: string; success: true; result: { id: string } }
   | { id: string; success: false; message: string };
-/** 收件箱的一条：今日页列的几项（识别导入 shared/import 的 InboxItem） */
+/** 收件箱的一条：今日页列的几项（收件箱 shared/inbox 的 InboxItem） */
 export type InboxSlotItem = {
   id: number;
   channel: string;
   senderName: string;
+  text: string;
+  fileName: string | null;
+};
+/** 收件箱页转订单窗要的一条收件（收件箱 shared/inbox 的 InboxItem 里的几项）；status 是 pending、converted、ignored */
+type InboxOrderSlotItem = {
+  id: number;
+  version: number;
+  status: string;
+  senderName: string;
+  conversation: string;
   text: string;
   fileName: string | null;
 };
@@ -61,9 +71,19 @@ export type Slots = {
   FinanceRelated?: ComponentType<{ kind: 'orders' | 'delivery' | 'arrival'; id: number }>;
   /** 本机管理员的数据管理编辑窗（数据管理） */
   DataManagementEditor?: ComponentType<{ close: () => void; initialModule?: string }>;
+  /**
+   * 收件箱页里把一条收件转成订单的新建订单窗（识别导入）：fileUrl 是原件的下载地址（没有原件是 null），
+   * 订单存好后调 markConverted 把这条收件标为已转订单（收件箱的请求，由收件箱页传进来）
+   */
+  InboxOrderDialog?: ComponentType<{
+    row: InboxOrderSlotItem;
+    fileUrl: string | null;
+    markConverted(item: { id: number; version: number }): Promise<unknown>;
+    close(): void;
+  }>;
   /** 今日页里的 AI 识别文件：还要人处理的那些，和每份那一行的进度文字（识别导入） */
   aiFiles?: { open(): Promise<AiFileSlotItem[]>; note(workspace: AiFileSlotItem): string };
-  /** 收件箱（识别导入）：今日页列待处理的 */
+  /** 收件箱：今日页列待处理的 */
   inbox?: {
     pending(limit: number): Promise<{ rows: InboxSlotItem[]; total: number }>;
   };
@@ -80,6 +100,8 @@ export type Slots = {
       items: { id: string; version: number }[],
     ): Promise<ArchiveResult<string>>;
   };
+  /** 密码输入框默认最大长度（账号模块提供，给不引共用-账号的业务删除确认窗用） */
+  passwordMaxLength?: number;
 };
 
 const SlotContext = createContext<Slots>({});

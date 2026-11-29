@@ -1,7 +1,8 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { z } from 'zod';
-import type { Customer, Product, ProductInput } from '../../shared/core/index.js';
-import { PRODUCT_CUSTOMER_LOCKED, priceToE4, productMovesWithOrder } from '../../shared/core/index.js';
+import type { Customer, Product, ProductInput } from '../../shared/business/index.js';
+import { priceToE4 } from '../../shared/core/index.js';
+import { PRODUCT_CUSTOMER_LOCKED, productMovesWithOrder } from '../../shared/business/index.js';
 import { AppError, ConflictError, InputError, exists, many, type Store } from '../core/index.js';
 import { chosenExact, readBack, type ExistingRecord } from './record-fields.js';
 

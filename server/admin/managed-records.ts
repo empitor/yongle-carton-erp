@@ -1,6 +1,8 @@
 import type { z } from 'zod';
 import { type Store } from '../core/index.js';
-import { customerSchema, productSchema, orderSchema, flowKinds, type FlowKind } from '../../shared/core/index.js';
+import {
+  customerSchema, productSchema, orderSchema, flowKinds, type FlowKind,
+} from '../../shared/business/index.js';
 import { supplierSchema, purchaseSchema, stockItemSchema } from '../../shared/business/index.js';
 import { flowInput, type FlowDocView } from '../../shared/business/index.js';
 import { arrivalSchema, deliverySchema, productionSchema, taskSchema } from '../../shared/business/index.js';

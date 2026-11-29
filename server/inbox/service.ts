@@ -15,7 +15,7 @@ import {
   inboxStatusSchema,
   type ConvertedKind,
   type InboxIncoming,
-} from '../../shared/import/index.js';
+} from '../../shared/inbox/index.js';
 
 /** 转入后拿到的识别任务：收件箱只看编号、版本和识别类型（类型只拿来和要转的比，不管有哪几种） */
 type ImportWorkspaceRef = { id: string; revision: number; mode: string };

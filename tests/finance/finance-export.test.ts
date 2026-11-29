@@ -9,7 +9,7 @@ import { FinanceAssets } from '../../server/finance/expenses/assets.js';
 import { FinanceBank } from '../../server/finance/cash/bank.js';
 import { FinanceEvents } from '../../server/finance/events/events.js';
 import { FinanceSettlements } from '../../server/finance/cash/settlements.js';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 import { FinanceCashAccounts } from '../../server/finance/cash/cash-accounts.js';
 import { maker, period, request, workbook, findRow, checkLayout, fixture, prepare, next } from './finance-http-fixture.js';
 import { businessChanges } from '../support/business-changes-fixture.js';

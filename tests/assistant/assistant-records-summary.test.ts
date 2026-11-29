@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { Store, AppError } from '../../server/core/index.js';
 import { OperationsService } from '../../server/operations/index.js';
 import { toolsOf } from '../support/assistant-fixture.js';
-import { customerSchema, orderSchema, productSchema } from '../../shared/core/domain.js';
+import { customerSchema, orderSchema, productSchema } from '../../shared/business/index.js';
 import { actor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
 

@@ -20,10 +20,6 @@ export function rawUnit(unit: unknown): string {
   return s === '' ? RAW_UNIT : s;
 }
 
-export function stockUnit(kind: 'raw' | 'finished' | string, unit: unknown): string {
-  return kind === 'raw' ? rawUnit(unit) : finishedUnit(unit);
-}
-
 export const finishedUnitMessage = '产品和成品的数量单位只有“只”（“个”也按“只”）；别的单位请先换算成只再填。';
 export const rawUnitMessage = '原材料的数量单位只有“张”；别的单位请先换算成张再填。';
 

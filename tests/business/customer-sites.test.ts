@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { AppError } from '../../server/core/index.js';
 import { sales } from '../../server/sales/index.js';
-import { DEFAULT_SITE_NAME, today, type Customer } from '../../shared/core/index.js';
+import { DEFAULT_SITE_NAME, type Customer } from '../../shared/business/index.js';
+import { today } from '../../shared/core/index.js';
 import {
   cardChanges,
   cardContents,

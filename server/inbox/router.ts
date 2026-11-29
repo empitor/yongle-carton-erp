@@ -5,12 +5,12 @@ import type { Store } from '../core/index.js';
 import type { RequestAuth } from '../core/index.js';
 import { AppError, route } from '../core/index.js';
 import { audit, requirePermission, requireSuperAdminAccount, requireSuperModeFor } from '../core/index.js';
-import { INBOX_MAX_FILE, botChannels, inboxFilterSchema, inboxStatusSchema, inboxTextSchema, type InboxApi } from '../../shared/import/index.js';
+import { INBOX_MAX_FILE, botChannels, inboxFilterSchema, inboxStatusSchema, inboxTextSchema, type InboxApi } from '../../shared/inbox/index.js';
 import { InboxService, type InboxImportTarget } from './service.js';
 import { inboxChannelList, type BotManager } from './bots/manager.js';
 
 /*
- * 收件箱的地址（挂在 /api/inbox 下，接口表 shared/import/inbox-api.ts）。
+ * 收件箱的地址（挂在 /api/inbox 下，接口表 shared/inbox/inbox-api.ts）。
  * 下载原件（回文件）和上传文件（收原始字节，先过 express.raw）不是 JSON 来回，照旧用 express 注册。
  */
 type InboxRoutes = {

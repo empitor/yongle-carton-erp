@@ -1,5 +1,6 @@
 import { FINISHED_UNIT } from '../../shared/core/index';
-import { costCents, legacyCents, plainPrice, precisionTotal, priceFromCents, specification, type Order, type OrderInput, type Product } from '../../shared/core/index';
+import { costCents, legacyCents, plainPrice, precisionTotal, priceFromCents } from '../../shared/core/index';
+import { specification, type Order, type OrderInput, type Product } from '../../shared/business/index';
 
 /** 订单编辑窗里的数据：明细行的初始值、合计、提交的内容。只算数据，不碰界面。 */
 

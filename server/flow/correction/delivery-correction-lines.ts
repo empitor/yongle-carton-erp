@@ -1,8 +1,7 @@
 import type { z } from 'zod';
 import type { Actor } from '../../core/index.js';
 import { one, rows } from '../../core/index.js';
-import type { deliveryCorrectionPreviewSchema, FlowDocument } from '../../../shared/business/index.js';
-import type { Order } from '../../../shared/core/index.js';
+import type { deliveryCorrectionPreviewSchema, FlowDocument, Order } from '../../../shared/business/index.js';
 import { quantityString, quantityUnits } from '../../../shared/core/index.js';
 import { fail, type DeliveryLine, type FlowCommands } from '../documents/base.js';
 import { shippedByLine, shippedUnits } from '../documents/shipped.js';

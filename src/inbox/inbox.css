@@ -58,3 +58,54 @@
   color: var(--muted);
   vertical-align: -3px;
 }
+/* ---------- 收件箱详情 ---------- */
+.adm-message {
+  margin: 0;
+  padding: var(--space-md);
+  border-radius: var(--r-control);
+  background: var(--surface-muted);
+  font-size: var(--text-md);
+  line-height: 22px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.adm-image {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  margin: 0 0 var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  object-fit: contain;
+}
+.adm-message + .adm-file-card,
+.adm-message + .adm-image {
+  margin-top: var(--space-sm);
+}
+.adm-file-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--r-panel);
+  color: var(--text-secondary);
+}
+.adm-file-card > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--text-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adm-file-card > .button-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: 28px;
+  padding: var(--space-3xs) var(--space-md);
+  font-size: var(--text-sm);
+}

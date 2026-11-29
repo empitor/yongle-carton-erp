@@ -7,7 +7,7 @@ import { archiveFlowDocuments } from '../../server/flow/index.js';
 import { correctDocument, planCorrection } from '../../server/flow/index.js';
 import { receiptEvents } from '../../server/flow/rules/receipt-events.js';
 import { FlowService } from '../../server/flow/index.js';
-import type { FlowKind } from '../../shared/core/index.js';
+import type { FlowKind } from '../../shared/business/index.js';
 import { arrivalCorrectionPreviewSchema, type FlowDocView, type StockItemBaseView, batchRowKey } from '../../shared/business/index.js';
 import type { OperationsService } from '../../server/operations/index.js';
 import { z } from 'zod';

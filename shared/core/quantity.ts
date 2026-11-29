@@ -39,8 +39,6 @@ export function safeUnits(v: unknown, fallback = 0): number {
     return fallback;
   }
 }
-/** 库存数量（千分整数）能存的上限，和流水表 delta_units 的 CHECK 一致；结余超过它不许记 */
-export const MAX_STOCK_UNITS = 999999999999;
 /** 千分整数写成数量文字（1500 → “1.5”）；合计可能超出 Number 的，传 bigint */
 export function quantityString(n: number | bigint) {
   const s = String(n).padStart(QUANTITY_DECIMALS + 1, '0');

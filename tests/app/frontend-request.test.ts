@@ -16,6 +16,8 @@ import {
   uploadFile,
 } from '../../src/ui/http.js';
 import { readJson } from '../../src/ui/read-body.js';
+// 测 userError 翻译业务字段名时需要加载业务模块的栏目登记
+import '../../shared/business/index.js';
 import { userError } from '../../shared/core/user-errors.js';
 import { json, signedIn, stubBrowser } from '../support/browser-fixture.js';
 

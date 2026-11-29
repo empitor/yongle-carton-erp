@@ -10,9 +10,9 @@ import {
   type FlowDocument,
   type FlowDocView,
   type PurchaseView,
-  type ReceiptEvent,
+  type ReceiptEvent, arrivalLineStatus, fulfillmentSummary,
 } from '../../../shared/business/index.js';
-import { arrivalLineStatus, fulfillmentSummary, quantityString, quantityUnits } from '../../../shared/core/index.js';
+import { quantityString, quantityUnits } from '../../../shared/core/index.js';
 import { fail, type ArrivalLine, type FlowCheck, type FlowCommands } from '../documents/base.js';
 import { receiptEvents } from '../rules/receipt-events.js';
 import { receiptKey } from '../documents/refs.js';

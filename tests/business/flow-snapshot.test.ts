@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flowDocumentSchema, type FlowDocument, keepSnapshot, lineMoney } from '../../shared/business/index.js';
-import { flowKinds, type FlowKind } from '../../shared/core/index.js';
+import { flowKinds, type FlowKind } from '../../shared/business/index.js';
 import { assertSnapshots, markedContent, snapshotFields } from './snapshot-fixture.js';
 
 const date = '2026-11-01';

@@ -9,7 +9,7 @@ import type { AiSettingsManager } from '../../ai/index.js';
 import type { OperationsService } from '../../operations/index.js';
 import type { FlowService } from '../../flow/index.js';
 import type { ImportManager } from '../../import/index.js';
-import type { BotState } from '../../../shared/import/index.js';
+import type { BotState } from '../../../shared/inbox/index.js';
 import type { ToolPlan } from '../plan-rules.js';
 
 export const fail = (message: string): never => {

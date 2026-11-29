@@ -1,4 +1,4 @@
-import { stockKinds } from '../../core/index.js';
+import { stockKinds } from './stock-kinds.js';
 import { z } from 'zod';
 import { SEARCH_MAX_LENGTH } from './limits.js';
 import { purchaseStatuses } from './operations.js';

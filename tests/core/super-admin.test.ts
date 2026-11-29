@@ -16,7 +16,7 @@ import { AuthManager } from '../../server/accounts/index.js';
 import { startHttp, userList } from '../support/http-fixture.js';
 import { HashQueue } from '../../server/accounts/hash-queue.js';
 import { hashGate } from './hash-gate.js';
-import { customerSchema, productSchema, orderSchema } from '../../shared/core/domain.js';
+import { customerSchema, productSchema, orderSchema } from '../../shared/business/index.js';
 import { impactRowSchema } from '../../shared/business/index.js';
 import BusinessRecords from '../../src/records/BusinessRecords.js';
 import { CustomerDetail } from '../../src/records/PartyProductDetails.js';

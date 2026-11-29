@@ -17,8 +17,9 @@ import { submitOrder } from '../../src/editors/useOrderEditor.js';
 import CustomerEditor from '../../src/editors/CustomerEditor.js';
 import SupplierEditor from '../../src/editors/SupplierEditor.js';
 import { finishInboxOrder, inboxOrderSource } from '../../src/import/InboxOrderDialog.js';
-import { productSchema, today } from '../../shared/core/domain.js';
-import { trackedOrderViewSchema } from '../../shared/core/index.js';
+import { productSchema } from '../../shared/business/index.js';
+import { today } from '../../shared/core/domain.js';
+import { trackedOrderViewSchema } from '../../shared/business/index.js';
 import TodayRow from '../../src/records/TodayRow.js';
 import { daysLate, specCheckOrders, todayGroups } from '../../src/records/today-groups.js';
 import { archivedRoute, readListFilters, recordListQueries } from '../../src/records/record-filters.js';
@@ -158,13 +159,12 @@ test('订单编辑窗：不传对照原文时不显示原文区，传入后显�
   );
   assert.doesNotMatch(plain, /<aside\b/, '没传对照原文时不显示原文区');
   const source = inboxOrderSource({
-    id: 7,
     status: 'pending',
     senderName: '虚构李工',
     conversation: '虚构客户群',
     text: '外箱加急 500 只',
     fileName: '说明.txt',
-  });
+  }, '/api/inbox/7/file');
   const withSource = renderToStaticMarkup(
     h(OrderEditor, { customers: [], products: [], source, close: () => {}, saved: () => {} }),
   );

@@ -1,4 +1,4 @@
-import type { TrackedOrder } from '../../core/index.js';
+import type { TrackedOrder } from '../sales/order-view.js';
 import type { MovementView } from '../flow/stock-flow-views.js';
 export type UnitBalance = { unit: string; quantity: string; itemCount: number };
 type BusinessOverview = {

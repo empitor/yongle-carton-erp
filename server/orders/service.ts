@@ -1,7 +1,9 @@
 import { sales, assertNewProductAllowed, productIdentityChanged } from '../sales/index.js';
 import { z } from 'zod';
-import { customerSchema, productSchema, orderSchema, derivedOrderStatuses } from '../../shared/core/index.js';
-import type { Customer, Order, OrderInput, Product, TrackedOrder } from '../../shared/core/index.js';
+import {
+  customerSchema, productSchema, orderSchema, derivedOrderStatuses,
+} from '../../shared/business/index.js';
+import type { Customer, Order, OrderInput, Product, TrackedOrder } from '../../shared/business/index.js';
 import { AppError, Store, InputError, exists, notFound } from '../core/index.js';
 import { validAssistantGrant } from '../core/index.js';
 import { isLocalAdministrator } from '../core/index.js';
@@ -141,7 +143,7 @@ function saveOrderCommand(store: Store, { input: raw, id, version, context }: Sa
 }
 
 /**
- * 订单换客户：只在这张订单里下过单的原客户产品，和订单在同一个保存点里改归新客户（规则 shared/core/product-details.ts 的
+ * 订单换客户：只在这张订单里下过单的原客户产品，和订单在同一个保存点里改归新客户（规则 shared/business/sales/product-details.ts 的
  * productMovesWithOrder，改法 server/sales/products.ts 的 moveProductsWithOrder），每个产品记一条修改历史，写明是订单换客户带过去的。
  * 编辑窗、数据管理、助手卡片、本机管理员连带都经 saveOrderCommand 走到这里；后面订单保存不成（版本、单据限制、别的行跨客户）整体回滚。
  */

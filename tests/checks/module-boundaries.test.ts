@@ -452,7 +452,7 @@ test('回归：代码引用检查认得出 .mjs、变量动态导入、require�
     ['scripts/sample.mjs', "const req = createRequire(import.meta.url);\nreq('../server/flow/rules/service.ts');", '（单据流转 的内部文件）'],
     ['scripts/sample.mjs', "require.resolve('../server/core/storage/db.ts');", '（基础 的内部文件）'],
     // 登记过的工具才放行：别的脚本引同一个内部文件照样拦
-    ['scripts/linux/verify-package.mjs', "await import('../../server/inbox/service.ts');", '（识别导入 的内部文件）'],
+    ['scripts/linux/verify-package.mjs', "await import('../../server/inbox/service.ts');", '（收件箱 的内部文件）'],
     ['src/records/Sample.tsx', "import '../finance/finance.css';", '（别的模块的样式、资源）'],
     // 按需入口只认 pages.ts 和登记过的：直接 import() 别的模块的组件照样拦
     ['src/Sample.tsx', "const R = lazy(() => import('./finance/FinanceRelated'));", '→ src/finance/FinanceRelated.tsx（import()）'],

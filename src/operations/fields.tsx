@@ -1,6 +1,8 @@
 import DimensionUnitSelect from '../editors/DimensionUnitSelect';
 import { FormField } from '../ui/index';
-import { convertDimension, normalizeDimensionUnit, dimensionKeys, type DimensionUnit } from '../../shared/core/index';
+import {
+  convertDimension, normalizeDimensionUnit, dimensionKeys, type DimensionUnit,
+} from '../../shared/business/index';
 import { lineMoney, sumMoney } from '../../shared/business/index';
 import { UNPRICED_TEXT, purchaseLineAmount } from '../../shared/business/index';
 import { displayAmount } from '../../shared/core/index';

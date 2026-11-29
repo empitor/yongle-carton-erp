@@ -5,7 +5,7 @@ import DeliveryBlockers from './DeliveryBlockers';
 import DeliveryLineRows from './DeliveryLineRows';
 import { BlockedStock, DeliveryStockChoices } from './DeliveryStockChoices';
 import { describeStock, seedLine, type DeliveryEditing, type DeliveryFormData, type DeliveryPick, type StockItem } from './delivery-stock';
-import { fieldLabel } from '../../shared/core/index';
+import { fieldLabel } from '../../shared/business/index';
 
 /** 超订单数量发货的两项：勾没勾、原因 */
 type OverdeliveryFields = Pick<DeliveryEditing, 'allowOverdelivery' | 'overdeliveryReason'>;

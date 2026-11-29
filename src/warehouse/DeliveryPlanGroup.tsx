@@ -1,5 +1,5 @@
 import { FormField, FormSection, RowDelete } from '../ui/index';
-import { fieldLabel, type CustomerSite } from '../../shared/core/index';
+import { fieldLabel, type CustomerSite } from '../../shared/business/index';
 import DeliverySiteFields from '../flow/DeliverySiteFields';
 
 const QUANTITY = '本次送货';

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { errorMessage, productFitsCustomer, productsForCustomer } from '../../shared/core/index';
+import { errorMessage } from '../../shared/core/index';
+import { productFitsCustomer, productsForCustomer } from '../../shared/business/index';
 import {
   blocksNewProduct,
   emptyImportMapping,

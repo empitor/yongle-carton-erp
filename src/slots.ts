@@ -1,8 +1,10 @@
 // 装配：把各模块提供的组件和服务填进 src/ui/slots.tsx 定义好的插槽，main.tsx 启动时调 assembleSlots，渲染 App 时用。
 import { lazy } from 'react';
+import { PASSWORD_MAX_LENGTH } from '../shared/accounts/index';
 import type { Slots } from './ui/index';
 import { financeService } from './finance/index';
-import { aiFilesService, inboxService, workspaceFilesService } from './import/index';
+import { importServices } from './import/index';
+import { inboxService } from './inbox/index';
 import { adminService } from './admin/index';
 import { inAndroidApp, startAppBridge } from './app-bridge';
 import { APP_SAVE_TIMEOUT_MS, createAppSaver } from './app-save';
@@ -11,15 +13,19 @@ import { APP_SAVE_TIMEOUT_MS, createAppSaver } from './app-save';
 const FinanceRelated = lazy(() => import('./finance/related-pages').then((m) => ({ default: m.FinanceRelated })));
 // 数据管理编辑窗：只有本机管理员用，按需加载
 const DataManagementEditor = lazy(() => import('./admin/pages').then((m) => ({ default: m.DataManagementEditor })));
+// 收件箱页的转订单窗（识别导入）：点了“转订单”才下载
+const InboxOrderDialog = lazy(() => import('./import/pages').then((m) => ({ default: m.InboxOrderDialog })));
 
 const slots: Slots = {
   FinanceRelated,
   DataManagementEditor,
-  aiFiles: aiFilesService,
+  InboxOrderDialog,
+  aiFiles: importServices.aiFiles,
   inbox: inboxService,
   finance: financeService,
   admin: adminService,
-  workspaceFiles: workspaceFilesService,
+  workspaceFiles: importServices.workspaceFiles,
+  passwordMaxLength: PASSWORD_MAX_LENGTH,
 };
 
 /**

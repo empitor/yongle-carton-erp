@@ -1,5 +1,7 @@
 import type { z } from 'zod';
+import type { AccountLevel, AuditSource, Empty, FilingRecords, UserRole } from '../core/index.js';
 import type {
+  AccountRequestKind,
   accountApplySchema,
   accountCreateSchema,
   accountUpdateSchema,
@@ -10,13 +12,10 @@ import type {
   setupSchema,
   superModeEnterSchema,
 } from './account-input.js';
-import type { AccountLevel, AccountRequestKind, UserRole } from './accounts.js';
-import type { Empty } from './api-table.js';
-import type { AuditSource } from './audit-sources.js';
 
 /*
- * 登录和账号的接口表（/api/auth，服务端 server/core 的 auth-router.ts、login-route.ts、account-request-router.ts、
- * account-router.ts）。表的写法见 api-table.ts；正文照服务端的 zod 规则（account-input.ts）的输入写。
+ * 登录和账号的接口表（/api/auth，服务端 server/accounts 的 auth-router.ts、login-route.ts、account-request-router.ts、
+ * account-router.ts）。表的写法见 shared/core/api-table.ts；正文照服务端的 zod 规则（account-input.ts）的输入写。
  * 没登录也能调的：GET /auth/state、POST /auth/setup、/auth/login、/auth/apply、/auth/forgot（要登录页拿到的页面凭证）。
  * 登录、建首个管理员、申请、忘记密码、退出被拒时只回 { message }（不带 code），退出的页面凭证不对只回 403 状态码。
  */
@@ -50,8 +49,6 @@ type AuthStateView = {
   /** 从域名进来、服务器填了备案号才有 */
   filing?: FilingRecords;
 };
-/** 网站备案号（服务器的部署设置）：ICP 备案号、公安备案号，原样的字，各自可以不填 */
-export type FilingRecords = { icp?: string; police?: string };
 
 /** 账号列表的一行（不含密码） */
 export type AccountView = { id: string; name: string; level: AccountLevel; disabled: boolean };

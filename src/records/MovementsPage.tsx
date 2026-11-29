@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { initialMovementRange, matchesMovement, movementLabels, movementTypes, type MovementSummary, type MovementView, type StockItemView } from '../../shared/business/index';
-import { pageParams, presetRange, type DatePreset, stockKinds } from '../../shared/core/index';
+import { pageParams, presetRange, type DatePreset } from '../../shared/core/index';
+import { stockKinds } from '../../shared/business/index';
 import { PageHeading, useResettingPage, DateFilter, LIST_PAGE_SIZE, ListToolbar, FilterRow } from '../ui/index';
 import MovementRecords from '../warehouse/MovementRecords';
 import { loadMovements, loadStockItems } from './list-api';

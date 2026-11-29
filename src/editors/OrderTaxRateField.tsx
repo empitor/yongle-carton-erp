@@ -1,4 +1,5 @@
-import { MAX_TAX_PERCENT, TAX_PERCENT_STEP, fieldLabel, fieldTitle, orderTaxRateHint } from '../../shared/core/index';
+import { MAX_TAX_PERCENT, TAX_PERCENT_STEP } from '../../shared/core/index';
+import { fieldLabel, fieldTitle, orderTaxRateHint } from '../../shared/business/index';
 import { FormField } from '../ui/index';
 
 export default function OrderTaxRateField({ line, tax, change }: {

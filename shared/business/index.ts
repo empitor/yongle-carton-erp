@@ -1,4 +1,25 @@
 // 对外接口：别的模块只能从这里引用这个模块
+import './sales/pages.js';
+import './operations/pages.js';
+import './flow/pages.js';
+import './lifecycle/pages.js';
+import './overview/pages.js';
+export { CUSTOMER_NAME_MAX, DEFAULT_SITE_NAME, MAX_ORDER_LINES, blankCustomerSite, closedOrder, customerSchema, customerSiteInputSchema, defaultCustomerSite, deliverableOrder, derivedOrderStatuses, displayOrderStatuses, effectiveOrder, lineSchema, orderDisplayStatus, orderSchema, orderTaxModes, plannedOrderSchema, productSchema, roundingPolicies, roundingPolicyLabels, statuses, totalCost, uncountedOrderStatuses } from './sales/domain.js';
+export type { Customer, CustomerInput, CustomerSite, CustomerSiteInput, OrderInput, PlannedOrderInput, Product, ProductInput } from './sales/domain.js';
+export { sameSpecification, specification } from './sales/specification.js';
+export { fieldLabel, fieldName, fieldShort, fieldTable, fieldTitle, isRecordKind, unitLabel } from './sales/field-names.js';
+export type { FieldKey, FieldTable } from './sales/field-names.js';
+export { MAX_CM_DIMENSION, PRODUCT_CUSTOMER_LOCKED, convertDimension, dimensionKeys, dimensionUnitNames, dimensionValueSchema, formatDimensions, hasCompleteProductIdentity, nameWithCustomer, normalizeDimensionUnit, normalizedDimensions, parseDimension, productCustomerIssue, productFitsCustomer, productIdentityParts, productMovesWithOrder, productNotices, productPricePatch, productsForCustomer, sameProductInBatch, uniqueMessages } from './sales/product-details.js';
+export type { DimensionUnit, SpecFields } from './sales/product-details.js';
+export { fulfillmentSummary, lineShippingProgress, shippingProgresses } from './sales/fulfillment.js';
+export { trackedOrderViewSchema } from './sales/order-view.js';
+export type { Order, TrackedOrder } from './sales/order-view.js';
+export { orderViews } from './sales/order-views.js';
+export type { OrderView } from './sales/order-views.js';
+export { orderTaxModeHint, orderTaxRateHint, orderTaxSnapshot } from './sales/order-tax.js';
+export { arrivalLineStatus, stockKinds, stockUnit } from './operations/stock-kinds.js';
+export { flowDocHref, flowKinds, isFlowKind, productionViews, warehouseViews } from './flow/flow-kinds.js';
+export type { FlowKind } from './flow/flow-kinds.js';
 export { arrivalDraftIssues, arrivalTotals, batchKeysFor, blankArrivalLine, recognizedArrivalDraft } from './flow/arrival-draft.js';
 export { arrivalQuantities, arrivalQuerySchema } from './flow/arrival.js';
 export { inventoryMetrics, matchesOperationalRecord, matchesProduct, operationalSearchText, orderMetrics, pendingPurchase, productIncomplete, productMetrics, purchaseMetrics, summarizeMovements } from './operations/business-metrics.js';
@@ -8,7 +29,6 @@ export { deletionHeadline, deletionListedRow, deletionModuleTable, deletionSumma
 export type { DeletionImpactRow } from './lifecycle/deletion-headline.js';
 export type { Directions } from './lifecycle/deletion-words.js';
 export { dataManagementCommandSchema, dataManagementFieldName, dataManagementModules, dataManagementNames, dataManagementNoCreate } from './lifecycle/data-management-modules.js';
-export { dataManagementTemplate } from './overview/data-management-templates.js';
 export { UNPRICED_TEXT, amountText, orderTaxText, priceText, sizeText, specLine } from './operations/display-text.js';
 export { ARRIVAL_HISTORY_TITLE, arrivalProgressText, purchaseState, purchaseStatusLabel, purchaseStatusOptions, recordNames } from './flow/labels.js';
 export { initialMovementRange, matchesMovement, movementFilterSchema, movementLabels, movementSource, movementSourceKinds, movementTypeLabel, movementTypeOf, movementTypes } from './operations/movement-filters.js';
@@ -63,7 +83,7 @@ export { markRemoveSchema, markSourceKinds, markUpdateSchema } from './sales/mar
 export type { MarksApi } from './sales/mark-api.js';
 export type { WorkbenchApi } from './overview/workbench-api.js';
 export type { FlowApi } from './flow/flow-api.js';
-export { MAX_RECEIVE_ROWS, MAX_SCHEDULE_ENTRIES, NOTE_MAX_LENGTH, SEARCH_MAX_LENGTH } from './operations/limits.js';
+export { MAX_RECEIVE_ROWS, MAX_SCHEDULE_ENTRIES, MAX_STOCK_UNITS, NOTE_MAX_LENGTH, SEARCH_MAX_LENGTH } from './operations/limits.js';
 export type { OperationsApi } from './operations/operations-api.js';
 export type { StockFlowApi } from './flow/stock-flow-api.js';
 export type { SupplierView } from './operations/operations-views.js';

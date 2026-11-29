@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FormMessage, beijingTime, useAction } from '../ui/index';
-import { saveBot } from './settings-api';
+import { saveBot } from './inbox-api';
 import {
   INBOX_MAX_FILE_TEXT,
   botCredentialLabels,
@@ -8,7 +8,7 @@ import {
   type BotChannel,
   type BotState,
   type BotView,
-} from '../../shared/import/index';
+} from '../../shared/inbox/index';
 
 const toneOf = (state: BotState) =>
   state === 'connected' ? 'ok' : state === 'off' ? 'muted' : state === 'connecting' ? 'busy' : 'bad';

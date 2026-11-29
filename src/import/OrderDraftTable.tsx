@@ -10,7 +10,7 @@ import {
   type ImportWorkspaceView as Workspace,
   type OrderDraft,
 } from '../../shared/import/index';
-import { roundingPolicies, roundingPolicyLabels, fieldLabel, fieldTitle } from '../../shared/core/index';
+import { roundingPolicies, roundingPolicyLabels, fieldLabel, fieldTitle } from '../../shared/business/index';
 import { useImportMatching } from './useImportMatching';
 import { FormField, FormSection } from '../ui/index';
 import { CustomerMatch } from './CustomerMatch';

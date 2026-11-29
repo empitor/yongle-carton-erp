@@ -1,4 +1,4 @@
-import type { FlowKind } from '../../shared/core/index.js';
+import type { FlowKind } from '../../shared/business/index.js';
 import type { Store } from '../core/index.js';
 import type { Actor } from '../core/index.js';
 import { AppError, reviewedAssistantGrant } from '../core/index.js';

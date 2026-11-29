@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AppError, StoredDataError, failureMessage, isLocalAdministrator } from '../core/index.js';
 import { InboxService } from '../inbox/index.js';
-import type { AssistantAttachment } from '../../shared/core/index.js';
+import type { AssistantAttachment } from '../../shared/assistant/index.js';
 import { recognize } from './order-import-prepare.js';
 import { MAX_ORDER_ATTACHMENTS, fromInboxArgs } from './tools/order-import.js';
 import {

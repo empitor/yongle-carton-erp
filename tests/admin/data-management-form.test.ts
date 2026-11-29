@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { costSchema, customerSchema, productSchema, orderSchema } from '../../shared/core/domain.js';
+import { costSchema } from '../../shared/business/sales/domain.js';
+import { customerSchema, productSchema, orderSchema } from '../../shared/business/index.js';
 import { OperationsService } from '../../server/operations/index.js';
 import {
   dataManagementFieldName,

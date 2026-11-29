@@ -1,5 +1,7 @@
 import type { z } from 'zod';
-import type { Customer, TrackedOrder, Product, customerSchema, orderSchema, pagingSchema, productSchema } from '../../core/index.js';
+import type { pagingSchema } from '../../core/index.js';
+import type { Customer, Product, customerSchema, orderSchema, productSchema } from '../sales/domain.js';
+import type { TrackedOrder } from '../sales/order-view.js';
 import type { ListResult, orderMetrics, productMetrics } from '../operations/business-metrics.js';
 import type { customerQuerySchema, orderQuerySchema, productQuerySchema } from './record-queries.js';
 import type { RecordStatusAction, recordStatusInputSchema } from '../operations/record-status.js';

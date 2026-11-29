@@ -5,7 +5,8 @@ import { beijingTime, useAction } from '../ui/index';
 import { PasswordField } from '../ui/index';
 import { EditorFooter, FormField, FormMessage, FormSection } from '../ui/index';
 import { Facts } from '../ui/index';
-import type { AccountLevel, AccountRequestView } from '../../shared/core/index';
+import { PASSWORD_MAX_LENGTH, passwordHint, passwordPattern, type AccountRequestView } from '../../shared/accounts/index';
+import type { AccountLevel } from '../../shared/core/index';
 import { approveRequest, createAccount, type AccountResult } from './account-api';
 import { knownLevel, levelOptions } from './account-confirms';
 
@@ -205,7 +206,12 @@ export function CreateDialog({
             />
           </FormField>
           <FormField label="初始密码" required>
-            <PasswordField value={password} onChange={setPassword} autoComplete="new-password" rule />
+            <PasswordField
+              value={password}
+              onChange={setPassword}
+              autoComplete="new-password"
+              rule={{ pattern: passwordPattern, hint: passwordHint, maxLength: PASSWORD_MAX_LENGTH }}
+            />
           </FormField>
           <FormField label="级别" required>
             <LevelSelect value={level} change={setLevel} />

@@ -14,7 +14,7 @@ import { sessionTools } from '../../server/assistant/tools/session.js';
 import { orderImportTools } from '../../server/assistant/tools/order-import.js';
 import { localAdministratorActor } from '../../server/core/index.js';
 import { pragmaInteger } from '../../server/core/storage/sqlite/sql.js';
-import { isPageHref, pageIds } from '../../shared/core/index.js';
+import { isPageHref, isPageId, pages } from '../../shared/core/index.js';
 import { pageLink } from '../../shared/assistant/assistant-navigation.js';
 import { assistantFixture } from '../support/assistant-fixture.js';
 import { actor, grant, superActor } from '../support/actor-fixture.js';
@@ -148,7 +148,7 @@ test('ui.open 能开全部页面（财务页要财务权限）；不是本系统
   const f = assistantFixture();
   try {
     const finance = { ...actor, permissions: grant(...actor.permissions, 'finance:view') };
-    for (const page of pageIds) {
+    for (const page of Object.keys(pages).filter(isPageId)) {
       assert.equal(readAs(f.manager.tools.read('ui.open', { module: page }, finance), {}).url, pageLink(page));
       if (page.startsWith('finance')) assert.throws(() => f.manager.tools.read('ui.open', { module: page }, actor), /权限/);
       else assert.equal(readAs(f.manager.tools.read('ui.open', { module: page }, actor), {}).url, pageLink(page));

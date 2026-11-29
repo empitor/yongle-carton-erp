@@ -1,4 +1,4 @@
-import { flowKinds } from '../../shared/core/index';
+import { flowKinds } from '../../shared/business/index';
 import { deletionListedRow as listedRow, deletionMeasure as measure, deletionModuleTable as tableOf, deletionSummaryLabel as summaryLabel, deletionTableLabel as tableLabel, deletionTally as tally, flowNames, movementWord, recordNames, stockWord, type DeletionImpactRow } from '../../shared/business/index';
 
 /**

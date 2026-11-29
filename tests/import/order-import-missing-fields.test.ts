@@ -11,7 +11,7 @@ import { projectOrder, standardOrderDraft } from '../../server/import/standard-o
 import { z } from 'zod';
 import { evaluateDraft } from '../../shared/import/draft-evaluation.js';
 import { draftFromForm, orderFormSchema } from '../../shared/import/order-form.js';
-import { orderSchema, customerSchema, productSchema } from '../../shared/core/domain.js';
+import { orderSchema, customerSchema, productSchema } from '../../shared/business/index.js';
 import { inspectCurrency } from '../../shared/core/currency.js';
 import { docxFixture } from '../support/import-fixtures.js';
 import { importWorkspace, tempDir } from '../support/order-import-fixture.js';

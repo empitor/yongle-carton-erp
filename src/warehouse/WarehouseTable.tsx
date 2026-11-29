@@ -1,4 +1,4 @@
-import { planDate } from '../../shared/business/index';
+import { planDate, fieldLabel, fieldShort } from '../../shared/business/index';
 import { DataTable, StatusChip, type Col } from '../ui/index';
 import { businessStatusTone } from '../recordkit/record-meta';
 import {
@@ -11,7 +11,6 @@ import {
   type WarehouseKind,
   type WarehouseRow,
 } from './warehouse-list';
-import { fieldLabel, fieldShort } from '../../shared/core/index';
 
 type Props = {
   kind: WarehouseKind;

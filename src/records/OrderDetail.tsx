@@ -1,8 +1,7 @@
-import { orderTaxText } from '../../shared/business/index';
+import { orderTaxText, fieldLabel } from '../../shared/business/index';
 import { canEditBusiness, useAuthState } from '../ui/index';
 import RelatedBusiness from './RelatedBusiness';
 import { Facts, Hint, Section } from '../ui/index';
-import { fieldLabel } from '../../shared/core/index';
 import OrderLinesView, { ORDER_LINES_TITLE } from '../recordkit/OrderLinesView';
 import { useProductFamily } from '../recordkit/useProductFamily';
 import { useRecordContext } from '../recordkit/record-meta';

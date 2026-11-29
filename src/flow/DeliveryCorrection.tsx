@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { deliverableOrder, finishedUnit } from '../../shared/core/index';
+import { finishedUnit } from '../../shared/core/index';
+import { deliverableOrder } from '../../shared/business/index';
 import { FormField, FormSection, RowDelete, useAuthState, useLoad } from '../ui/index';
 import { readCatalog } from '../recordkit/catalog-api';
 import { AddRow, CorrectionTable, CorrectQuantity } from './CorrectionParts';

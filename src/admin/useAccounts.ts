@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { errorMessage, type AccountRequestView, type AccountView } from '../../shared/core/index';
+import type { AccountRequestView, AccountView } from '../../shared/accounts/index';
+import { errorMessage } from '../../shared/core/index';
 import { authChanged, notify, useAction } from '../ui/index';
 import { readAccountRequests, readAccounts, updateAccount, type AccountResult } from './account-api';
 import {

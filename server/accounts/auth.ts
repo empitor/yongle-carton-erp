@@ -15,7 +15,8 @@ import { accountDatabase, accountLevel, accountPermissions, accountRows, permiss
 import { sessionCookie } from './session-cookie.js';
 import { HASH_BYTES, hashMatches } from './password-hash.js';
 import { disconnected, HashQueue, ServerBusyError, type HashLane } from './hash-queue.js';
-import { AUDIT_SOURCE, DAY_MS, HOUR_MS, PASSWORD_MAX_LENGTH } from '../../shared/core/index.js';
+import { PASSWORD_MAX_LENGTH } from '../../shared/accounts/index.js';
+import { AUDIT_SOURCE, DAY_MS, HOUR_MS } from '../../shared/core/index.js';
 // 测试里常从这里引 Actor（类型在 actor.ts）
 type Session = { userId: string; expires: number; superUntil?: number };
 export type AuthOptions = {

@@ -1,5 +1,7 @@
 import { sales } from '../sales/index.js';
-import { fulfillmentSummary, lineShippingProgress, type Order, type TrackedOrder } from '../../shared/core/index.js';
+import {
+  fulfillmentSummary, lineShippingProgress, type Order, type TrackedOrder,
+} from '../../shared/business/index.js';
 import type { Store } from '../core/index.js';
 import { shippedByLine } from '../flow/index.js';
 import { materialByOrder } from '../operations/index.js';

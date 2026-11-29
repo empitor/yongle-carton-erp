@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { FormMessage, SuperModeNotice, useAuthState } from '../ui/index';
-import type { BotView } from '../../shared/import/index';
+import type { BotView } from '../../shared/inbox/index';
 import { errorMessage } from '../../shared/core/index';
 import BotCard from './BotCard';
-import { readBots } from './settings-api';
+import { readBots } from './inbox-api';
 
 /** 消息接入：各家机器人一张卡片，可以同时开；每 3 秒刷新连接状态。 */
 export default function ChannelSettings() {

@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import type { Actor } from '../../core/index.js';
 import { accountLevelNames } from '../../../shared/core/index.js';
-import { botStateLabels } from '../../../shared/import/index.js';
+import { botStateLabels } from '../../../shared/inbox/index.js';
 import { paging, requireSuperAdmin, SHORT_TEXT_CHARS, timeText, type ToolContext } from './context.js';
 import { readTool } from './define.js';
 

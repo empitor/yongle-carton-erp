@@ -16,6 +16,7 @@ export const serverModuleNames = [
   '业务总览',
   '财务',
   '单据导出',
+  '收件箱',
   '识别导入',
   '数据管理',
   '助手',

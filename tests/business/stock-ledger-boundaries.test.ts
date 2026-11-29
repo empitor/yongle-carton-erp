@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Store, many, rows } from '../../server/core/index.js';
 import { OperationsService } from '../../server/operations/index.js';
 import { stockLedger } from '../../server/operations/index.js';
-import { MAX_STOCK_UNITS } from '../../shared/core/index.js';
+import { MAX_STOCK_UNITS } from '../../shared/business/index.js';
 import { rawInput, stackActor } from '../support/stack-fixture.js';
 
 function setup() {

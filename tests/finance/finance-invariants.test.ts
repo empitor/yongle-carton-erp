@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { FinanceAssets } from '../../server/finance/expenses/assets.js';
 import { FinancePayroll } from '../../server/finance/expenses/payroll.js';
 import { entry } from '../../server/finance/base/query.js';
-import { orderSchema } from '../../shared/core/domain.js';
+import { orderSchema } from '../../shared/business/index.js';
 import { endOfMonth } from '../../server/finance/base/periods.js';
 import { FinanceEventHandling } from '../../server/finance/events/event-handling.js';
 import { FinanceEventVouchers } from '../../server/finance/events/event-voucher.js';

@@ -3,6 +3,7 @@
 import { sales } from '../../server/sales/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import '../../server/import/index.js';
+import '../../server/inbox/index.js';
 import '../../server/finance/index.js';
 import '../../server/documents/index.js';
 import { test, type TestContext } from 'node:test';
@@ -22,7 +23,7 @@ import { manualWrite } from '../support/business-base-fixture.js';
 import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
 import { BusinessReset } from '../../server/admin/business-reset.js';
 import { pruneSnapshots, snapshotTime } from '../../server/core/backup/snapshots.js';
-import { customerSchema, orderSchema, productSchema } from '../../shared/core/domain.js';
+import { customerSchema, orderSchema, productSchema } from '../../shared/business/index.js';
 import { syncBuiltinESMExports } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
 import { DataManagementService } from '../../server/admin/data-management-service.js';

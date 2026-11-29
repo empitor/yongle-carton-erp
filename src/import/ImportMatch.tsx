@@ -1,4 +1,4 @@
-import { productCustomerIssue, productFitsCustomer } from '../../shared/core/index';
+import { productCustomerIssue, productFitsCustomer } from '../../shared/business/index';
 import { blocksNewProduct, productCandidateDetails } from '../../shared/import/index';
 import type { ImportMapping, ImportMatchData } from '../../shared/import/index';
 import { StatusChip, type Tone, loadingText } from '../ui/index';

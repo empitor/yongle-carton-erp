@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Store, count } from '../../server/core/index.js';
-import { orderTaxSnapshot } from '../../shared/core/index.js';
+import { orderTaxSnapshot } from '../../shared/business/index.js';
 import { FinanceEvents } from '../../server/finance/events/events.js';
 import { FinanceReports } from '../../server/finance/reports/reports.js';
 import { FinanceMonthly } from '../../server/finance/reports/monthly.js';

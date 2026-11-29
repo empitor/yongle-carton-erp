@@ -14,7 +14,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Store, pageRows } from '../../server/core/index.js';
 import { createApp } from '../../server/app.js';
 import { listen, testProblems } from '../support/http-fixture.js';
-import { today, orderSchema } from '../../shared/core/domain.js';
+import { today } from '../../shared/core/domain.js';
+import { orderSchema } from '../../shared/business/index.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';
 import { monthsBefore } from '../../shared/core/date-ranges.js';
 import {

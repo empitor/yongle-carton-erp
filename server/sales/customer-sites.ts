@@ -1,4 +1,7 @@
-import { DEFAULT_SITE_NAME, looseKey, type CustomerInput, type CustomerSite, type CustomerSiteInput } from '../../shared/core/index.js';
+import { looseKey } from '../../shared/core/index.js';
+import {
+  DEFAULT_SITE_NAME, type CustomerInput, type CustomerSite, type CustomerSiteInput,
+} from '../../shared/business/index.js';
 import { InputError, many, rows, type Store } from '../core/index.js';
 
 /** 一批客户的厂区，一次查齐。非默认厂区保持建档顺序。 */

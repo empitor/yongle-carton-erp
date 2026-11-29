@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { orderActions, purchaseActions, type ActionContext, type ActionLists } from '../../src/records/record-action-lists.js';
-import type { Order } from '../../shared/core/order-view.js';
-import { statuses } from '../../shared/core/domain.js';
+import type { Order } from '../../shared/business/index.js';
+import { statuses } from '../../shared/business/index.js';
 import { purchaseBusinessStatuses } from '../../shared/business/index.js';
 
 /** 一份不办事的上下文：只看排出来的按钮 */

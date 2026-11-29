@@ -1,31 +1,36 @@
-import { lazy, Suspense, useEffect, useEffectEvent } from 'react';
-import { errorMessage, type Order } from '../../shared/core/index';
-import type { InboxItem } from '../../shared/import/index';
+import { lazy, Suspense, useEffect, useEffectEvent, type ComponentProps } from 'react';
+import { errorMessage } from '../../shared/core/index';
+import type { Order } from '../../shared/business/index';
 import { readCatalog } from '../recordkit/index';
-import { emit, notify, useLoad } from '../ui/index';
-import { inboxFileUrl, setInboxStatus } from './inbox-api';
+import { emit, notify, useLoad, type Slots } from '../ui/index';
+
+/** 插槽 InboxOrderDialog 的参数（src/ui/slots.tsx）：收件箱页传进来的一条收件、原件地址和标记已处理的办法 */
+type Props = ComponentProps<NonNullable<Slots['InboxOrderDialog']>>;
+type Row = Props['row'];
 
 // 订单编辑窗点了才下载，不进首屏
 const OrderEditor = lazy(() => import('../editors/pages').then((m) => ({ default: m.OrderEditor })));
 
-/** 收件箱一条转成订单编辑窗上方的对照原文 */
-export function inboxOrderSource(row: Pick<InboxItem, 'id' | 'status' | 'senderName' | 'conversation' | 'text' | 'fileName'>) {
+/** 收件箱一条转成订单编辑窗上方的对照原文；fileUrl 是原件的下载地址 */
+export function inboxOrderSource(
+  row: Pick<Row, 'status' | 'senderName' | 'conversation' | 'text' | 'fileName'>,
+  fileUrl: string | null,
+) {
   return {
     title: '收件箱原文',
     meta: [row.senderName, row.conversation].filter(Boolean).join(' · ') || '手动添加',
     hint: row.status === 'pending' ? '保存订单后标为已处理' : undefined,
     text: row.text || undefined,
-    file: row.fileName ? { name: row.fileName, url: inboxFileUrl(row.id) } : undefined,
+    file: row.fileName && fileUrl ? { name: row.fileName, url: fileUrl } : undefined,
   };
 }
 
-/** 订单存好后由识别导入自己标“已转订单”；标记失败明确提示，不吞错 */
+/** 订单存好后用收件箱页给的 mark 标“已转订单”；标记失败明确提示，不吞错 */
 export async function finishInboxOrder(
-  row: Pick<InboxItem, 'id' | 'version' | 'status'>,
+  row: Pick<Row, 'id' | 'version' | 'status'>,
   record: Pick<Order, 'number'>,
   savedMessage: string,
-  mark: (item: Pick<InboxItem, 'id' | 'version'>) => Promise<unknown> = (item) =>
-    setInboxStatus(item, 'converted', 'order'),
+  mark: Props['markConverted'],
 ): Promise<{ message: string; tone: 'done' | 'error' }> {
   if (row.status !== 'pending') return { message: savedMessage, tone: 'done' };
   try {
@@ -37,8 +42,8 @@ export async function finishInboxOrder(
   }
 }
 
-/** 在收件箱页直接打开新建订单窗：传入原文和原文件下载链接，保存后标记收件为已处理，人留在收件箱页 */
-export default function InboxOrderDialog({ row, close }: { row: InboxItem; close: () => void }) {
+/** 在收件箱页直接打开新建订单窗（收件箱页经插槽 InboxOrderDialog 打开）：传入原文和原文件下载链接，保存后标记收件为已处理，人留在收件箱页 */
+export default function InboxOrderDialog({ row, fileUrl, markConverted, close }: Props) {
   const catalog = useLoad('inbox-order-' + row.id, () => readCatalog(['customers', 'products']));
   const onLoadFailed = useEffectEvent((message: string) => {
     notify('没读到客户和产品档案：' + message, 'error');
@@ -49,7 +54,7 @@ export default function InboxOrderDialog({ row, close }: { row: InboxItem; close
   }, [catalog.error]);
   if (catalog.error) return null;
   const saved = async (record: Order, message: string) => {
-    const outcome = await finishInboxOrder(row, record, message);
+    const outcome = await finishInboxOrder(row, record, message, markConverted);
     emit('erp-business-changed');
     close();
     notify(outcome.message, outcome.tone);
@@ -58,7 +63,7 @@ export default function InboxOrderDialog({ row, close }: { row: InboxItem; close
     <Suspense fallback={<p role="status">正在打开…</p>}>
       <OrderEditor
         loading={catalog.loading}
-        source={inboxOrderSource(row)}
+        source={inboxOrderSource(row, fileUrl)}
         customers={catalog.data?.customers ?? []}
         products={catalog.data?.products ?? []}
         close={close}

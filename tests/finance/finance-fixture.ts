@@ -1,5 +1,5 @@
 // 财务测试共用的搭建（只用内存库、虚构数据）：账号、启用财务、记账、直接插单据、找事件和往来、收付款、发票、红冲重做
-import type { FlowKind } from '../../shared/core/index.js';
+import type { FlowKind } from '../../shared/business/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { Store, count, one, rows } from '../../server/core/index.js';
 import { FinanceSettings } from '../../server/finance/base/settings.js';

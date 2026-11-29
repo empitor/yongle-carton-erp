@@ -4,9 +4,11 @@ import { sales } from '../../server/sales/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { MAX_STOCK_UNITS, UNITS_PER_QUANTITY, quantityString, quantityUnits, safeUnits } from '../../shared/core/quantity.js';
-import { FINISHED_UNIT, RAW_UNIT, stockUnit } from '../../shared/core/units.js';
-import { productSchema } from '../../shared/core/domain.js';
+import { MAX_STOCK_UNITS } from '../../shared/business/index.js';
+import { UNITS_PER_QUANTITY, quantityString, quantityUnits, safeUnits } from '../../shared/core/quantity.js';
+import { FINISHED_UNIT, RAW_UNIT } from '../../shared/core/units.js';
+import { stockUnit } from '../../shared/business/index.js';
+import { productSchema } from '../../shared/business/index.js';
 import { clerk, flowFixture } from '../support/flow-fixture.js';
 
 const RUNS = { numRuns: 300 };

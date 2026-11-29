@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { priceEdit } from '../../core/index.js';
 import { fieldLabel } from './field-names.js';
 export type DimensionUnit = 'mm' | 'cm';
 /** 名称后带所属客户：只有客户名非空时才带括号（成品库存、产品修改卡片、送货安排等共用） */
@@ -203,4 +204,20 @@ export function productIdentityParts(p: ProductIdentity) {
     key(p.requirements || ''),
     key(p.customerProductCode || ''),
   ];
+}
+/**
+ * 改产品的补丁要盖到候选记录上的价格字段（见 priceEdit）：清空价格是“分”给 0、不带精确价（存成没定价），
+ * 按分存是去掉旧精确价。
+ */
+export function productPricePatch(
+  patch: Record<string, unknown>,
+  before: { priceCents?: number; priceExact?: string } | null | undefined,
+  exactDropped = false,
+): { priceExact?: undefined; priceCents?: number } {
+  const edit = priceEdit(patch, before, { exact: 'priceExact', cents: 'priceCents' }, exactDropped);
+  return edit === 'clear'
+    ? { priceExact: undefined, priceCents: 0 }
+    : edit === 'cents'
+      ? { priceExact: undefined }
+      : {};
 }

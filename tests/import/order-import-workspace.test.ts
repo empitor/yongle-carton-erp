@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { localAdministratorActor, Store, AppError, count } from '../../server/core/index.js';
 import { docxFixture, imageFixture } from '../support/import-fixtures.js';
 import { ImportExecutionService } from '../../server/import/import-execution.js';
-import { customerSchema, productSchema } from '../../shared/core/domain.js';
+import { customerSchema, productSchema } from '../../shared/business/index.js';
 import { filledForm, fixture, holdModel, importWorkspace, recognized, tempDir, testImports } from '../support/order-import-fixture.js';
 import { httpError } from '../support/fake-deepseek.js';
 

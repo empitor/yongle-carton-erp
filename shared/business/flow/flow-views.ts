@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import type { arrivalLineStatus, TrackedOrder } from '../../core/index.js';
+import type { arrivalLineStatus } from '../operations/stock-kinds.js';
+import type { TrackedOrder } from '../sales/order-view.js';
 import { flowContentSchema, type FlowDocuments, type FlowDocView } from './flow-document.js';
 import { receiptHeadSchema, receiptLineSchema } from './stock-flow-views.js';
 

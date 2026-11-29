@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { AppError } from '../../server/core/index.js';
 import { sales } from '../../server/sales/index.js';
-import { DEFAULT_SITE_NAME } from '../../shared/core/index.js';
+import { DEFAULT_SITE_NAME } from '../../shared/business/index.js';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import DataManagementFields from '../../src/admin/DataManagementFields.js';

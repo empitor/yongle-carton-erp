@@ -1,7 +1,8 @@
-import type { Customer, Product } from '../core/index.js';
+import type { Customer, Product } from '../business/index.js';
 import type { ImportMapping, MappingInvalidations } from './import-mapping.js';
 import type { OrderDraft } from './order-draft.js';
-import { dimensionKeys, dimensionValueSchema, normalizeDimensionUnit, normalizedDimensions, formatDimensions, parseDimension, nameKey, productsForCustomer } from '../core/index.js';
+import { dimensionKeys, dimensionValueSchema, normalizeDimensionUnit, normalizedDimensions, formatDimensions, parseDimension, productsForCustomer } from '../business/index.js';
+import { nameKey } from '../core/index.js';
 
 /** 识别结果对应客户、产品时比名字用的键（shared/core/name-keys.ts 的 nameKey） */
 export const importNameKey = nameKey;

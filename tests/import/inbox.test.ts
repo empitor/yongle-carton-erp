@@ -7,7 +7,7 @@ import { AUDIT_SOURCE } from '../../shared/core/audit-sources.js';
 import { InboxService } from '../../server/inbox/service.js';
 import { INBOX_KEEP_DAYS, purgeOldInbox } from '../../server/inbox/retention.js';
 import { startHttp } from '../support/http-fixture.js';
-import type { InboxIncoming } from '../../shared/import/inbox.js';
+import type { InboxIncoming } from '../../shared/inbox/index.js';
 import { z } from 'zod';
 const actor = pageActor({ id: 'tester', name: '虚构测试', permissions: ['business:edit'] });
 /** 接口回的一条收件（只认用到的字段） */

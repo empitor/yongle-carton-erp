@@ -1,7 +1,8 @@
-import { RAW_UNIT, fieldName } from '../../core/index.js';
+import { RAW_UNIT } from '../../core/index.js';
+import { fieldName } from '../sales/field-names.js';
 import { dateSchema } from '../../core/index.js';
 import { arrivalSchema } from './physical-flow.js';
-import { normalizeDimensionUnit, parseDimension } from '../../core/index.js';
+import { normalizeDimensionUnit, parseDimension } from '../sales/product-details.js';
 import { rawStockKey, sameRawSpec } from '../operations/stock-identity.js';
 import { sheetArea, sumMoney, type SheetItem } from '../operations/operations.js';
 import { NOTE_MAX_LENGTH } from '../operations/limits.js';

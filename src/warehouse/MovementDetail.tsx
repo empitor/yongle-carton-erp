@@ -1,8 +1,8 @@
-import { flowNames, type MovementView } from '../../shared/business/index';
+import { flowNames, type MovementView, flowDocHref, isFlowKind } from '../../shared/business/index';
 import { DetailPanel, beijingTime, useLoad, Loading } from '../ui/index';
 import { ActionBar, Facts, Hint, Section, StatusChip, type Tone } from '../ui/index';
 import { movementTypeLabel, movementTypeOf } from '../../shared/business/index';
-import { flowDocHref, isFlowKind, pageHref, quantityString } from '../../shared/core/index';
+import { pageHref, quantityString } from '../../shared/core/index';
 import { readMovementRevisions } from './stock-api';
 
 /** 算流水类型要看的几项（流水行、或只带方向的汇总行） */

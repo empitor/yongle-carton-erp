@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fieldTitle } from '../../core/index.js';
+import { fieldTitle } from '../sales/field-names.js';
 import { recordNames } from '../flow/labels.js';
 export const dataManagementModules = [
   'customers',
@@ -45,7 +45,7 @@ export const dataManagementCommandSchema = z.strictObject({
   reason: z.string().trim().min(1).max(1000),
 });
 /**
- * 编辑窗里字段的中文名：栏目登记表（shared/core/field-names.ts）带单位的标题，和各编辑窗、详情一致；
+ * 编辑窗里字段的中文名：栏目登记表（shared/business/sales/field-names.ts）带单位的标题，和各编辑窗、详情一致；
  * 先按“上一层.字段”找（预估成本里的 material 不是材质），再按模块（单据的日期按单据种类叫），最后按字段。
  * 关联的客户、产品这些在编辑窗里是选择器，显示名称不显示编号；金额按元填（存的还是分，换算见
  * src/admin/DataManagementEditor.tsx 的 editableInput、submittedInput）。

@@ -1,5 +1,5 @@
 // 客户、产品、订单和明细的删除、初始化规则，由 sales/index.ts 加载时登记。
-import type { Product } from '../../shared/core/index.js';
+import type { Product } from '../../shared/business/index.js';
 import { audit, registerRecordKinds, registerReset, registerTableDeletion, type DeletionRow } from '../core/index.js';
 import { sales } from './records.js';
 

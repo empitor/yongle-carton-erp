@@ -56,8 +56,8 @@ const ownApiSamples: OwnApiSample[] = [
     [{ module: '基础', what: '请求 /auth/state（账号）' }],
   ),
   sample(
-    'src/import 里归收件箱的文件请求识别导入地址 /ai/imports',
-    'src/import/InboxPasteDialog.tsx',
+    '收件箱（src/inbox/）请求识别导入地址 /ai/imports',
+    'src/inbox/InboxPasteDialog.tsx',
     uiHead + `export const probe = () => authorizedRequest('/ai/imports/preview', undefined, 'POST');`,
     [{ module: '收件箱', what: '请求 /ai/imports/preview（识别导入）' }],
   ),
@@ -161,15 +161,15 @@ test('页面请求地址按终态判定：跨模块必拦，自己模块、财�
 
 test('ownApiViolations 纯函数：保留行号和重复条数，跳过未登记地址，未落进终态模块的路径报错', () => {
   assert.deepEqual(
-    ownApiViolations('src/import/InboxPage.tsx', [
+    ownApiViolations('src/inbox/InboxPage.tsx', [
       { path: '/inbox/items', line: 5 },
       { path: '/ai/imports', line: 12 },
       { path: '/ai/imports', line: 28 },
       { path: '/unregistered/x', line: 30 },
     ]),
     [
-      { module: '收件箱', file: 'src/import/InboxPage.tsx', line: 12, what: '请求 /ai/imports（识别导入）' },
-      { module: '收件箱', file: 'src/import/InboxPage.tsx', line: 28, what: '请求 /ai/imports（识别导入）' },
+      { module: '收件箱', file: 'src/inbox/InboxPage.tsx', line: 12, what: '请求 /ai/imports（识别导入）' },
+      { module: '收件箱', file: 'src/inbox/InboxPage.tsx', line: 28, what: '请求 /ai/imports（识别导入）' },
     ],
   );
   assert.throws(() => ownApiViolations('tests/checks/not-in-final.ts', []), /没有落进/);

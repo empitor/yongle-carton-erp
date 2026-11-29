@@ -1,5 +1,5 @@
 import { deliverySiteSnapshot } from '../../shared/business/index';
-import { defaultCustomerSite, fieldLabel, type CustomerSite } from '../../shared/core/index';
+import { defaultCustomerSite, fieldLabel, type CustomerSite } from '../../shared/business/index';
 import { FormField } from '../ui/index';
 
 const shownKeys = ['contact', 'phone', 'address'] as const;

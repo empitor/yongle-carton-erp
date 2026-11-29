@@ -8,7 +8,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ProductEditor from '../../src/editors/ProductEditor.js';
 import { ProductDetail } from '../../src/records/PartyProductDetails.js';
-import { productSchema, type Customer, type Product } from '../../shared/core/index.js';
+import { productSchema, type Customer, type Product } from '../../shared/business/index.js';
 
 const at = '2026-11-28T00:00:00.000Z';
 const product: Product = {

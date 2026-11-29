@@ -1,5 +1,5 @@
-import { flowDocHref, quantityString, quantityUnits, RAW_UNIT } from '../../shared/core/index';
-import { flowStatusText, specLine, type FlowDocView } from '../../shared/business/index';
+import { quantityString, quantityUnits, RAW_UNIT } from '../../shared/core/index';
+import { flowStatusText, specLine, type FlowDocView, flowDocHref } from '../../shared/business/index';
 import type { CatalogLists } from '../recordkit/catalog-api';
 import { businessStatusTone } from '../recordkit/record-meta';
 import { netQuantity as netUsed } from '../recordkit/quantity';

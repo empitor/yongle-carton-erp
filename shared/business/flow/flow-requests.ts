@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { dateSchema, previewDigestSchema, today, flowKinds } from '../../core/index.js';
+import { dateSchema, previewDigestSchema, today } from '../../core/index.js';
+import { flowKinds } from './flow-kinds.js';
 import { arrivalTimeSchema } from '../operations/schedule.js';
 import { noteText } from '../operations/operations.js';
 import { operatorText } from './physical-flow.js';

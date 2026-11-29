@@ -6,7 +6,7 @@ import {
   type InboxItem,
   type InboxKind,
   type InboxStatus as Status,
-} from '../../shared/import/index';
+} from '../../shared/inbox/index';
 import { inboxFileUrl } from './inbox-api';
 
 /** 收件箱的来源名称，列表和详情共用；叫法只在共用的 inboxChannelLabels 定义。 */

@@ -1,5 +1,5 @@
 import type { PurchaseView, RecordEntity, StockItemView, SupplierView } from '../../shared/business/index';
-import type { Customer, TrackedOrder, Product } from '../../shared/core/index';
+import type { Customer, TrackedOrder, Product } from '../../shared/business/index';
 import { centsText, displayAmount } from '../../shared/core/index';
 
 /**

@@ -148,23 +148,3 @@ table.wh-linked td {
 .board-card.done {
   opacity: 0.65;
 }
-.row-key {
-  display: inline;
-  width: auto;
-  min-width: 0;
-  min-height: 0;
-  height: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  white-space: inherit;
-  box-shadow: none;
-}
-.row-key:hover:not(:disabled) {
-  background: none;
-  color: var(--accent-ink);
-  text-decoration: underline;
-}

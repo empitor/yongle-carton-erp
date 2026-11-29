@@ -1,8 +1,12 @@
 import { codeNames, purchaseStatusLabel } from '../../shared/business/index';
 import {
-  blankCustomerSite, FINISHED_UNIT, PRODUCT_CUSTOMER_LOCKED, RAW_UNIT, fieldTable, orderTaxModes, productsForCustomer, statuses, type FieldTable, isFlowKind,
+  FINISHED_UNIT, RAW_UNIT,
   type ApiJson,
 } from '../../shared/core/index';
+import {
+  blankCustomerSite, PRODUCT_CUSTOMER_LOCKED, fieldTable, orderTaxModes, productsForCustomer, statuses,
+  type FieldTable, isFlowKind,
+} from '../../shared/business/index';
 import { flowStates, pendingLabels, storedFlowStatusName } from '../../shared/business/index';
 import { purchaseBusinessStatuses } from '../../shared/business/index';
 import type { RecordRefs, RefOption } from './record-refs';
@@ -31,7 +35,7 @@ export const centsTwins = new Set(['priceCents', 'unitPriceCents']);
 export const yuanFields = new Set(['priceExact', 'unitPriceExact']);
 export const timeFields = new Set(['plannedTime', 'actualTime']);
 type RefKind = keyof RecordRefs | 'source' | 'batch';
-/** 指向的表 → 编辑窗用哪一类候选（哪个栏目指向哪张表只在栏目登记表 shared/core/field-names.ts 登记） */
+/** 指向的表 → 编辑窗用哪一类候选（哪个栏目指向哪张表只在栏目登记表 shared/business/sales/field-names.ts 登记） */
 const refKindOfTable: Record<FieldTable, RefKind> = {
   customers: 'customers',
   customer_sites: 'customerSites',

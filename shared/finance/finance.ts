@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dateSchema, orderTaxModes } from '../core/index.js';
+import { dateSchema, taxModes } from '../core/index.js';
 
 export const periodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 export const accountCodeSchema = z.string().regex(/^\d{4}(\d{2}){0,3}$/);
@@ -23,10 +23,10 @@ export const cashMethods = ['银行', '现金', '承兑汇票', '微信', '支�
 export const termTypes = ['none', 'monthly', 'days'] as const;
 
 /*
- * 含税口径只定义一处：shared/core/domain.ts 的 orderTaxModes（含税、未税、未明确，按这个顺序）。财务从它取：
+ * 含税口径只定义一处：shared/core/tax-rate.ts 的 taxModes（含税、未税、未明确，按这个顺序）。财务从它取：
  * 算金额只认明确了的两种，页面下拉也按这个顺序只列这两种；“未明确”等于没写，往下找往来单位的默认。
  */
-const [taxed, untaxed, unspecified] = orderTaxModes;
+const [taxed, untaxed, unspecified] = taxModes;
 /** 财务认的明确口径：含税、未税 */
 export const definiteTaxModes = [taxed, untaxed] as const;
 /** 含税口径还没明确时存的值（订单、识别导入写的“未明确”），财务当没写 */

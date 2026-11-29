@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import '../../shared/business/index.js';
 import { resolveLine } from '../../src/finance/flow/ResolveTax.js';
 import { SourceDetail } from '../../src/finance/SourceDetail.js';
 import { readSourceDetail, type SourceLine, type SourceRow } from '../../src/finance/source-detail-view.js';

@@ -1,7 +1,10 @@
 import { sales } from '../../sales/index.js';
 import type { Actor, Store } from '../../core/index.js';
 import { canEnterSuperMode, requireSuperModeFor } from '../../core/index.js';
-import { defaultCustomerSite, effectiveOrder, orderTaxSnapshot, quantityUnits, quantityString, type Order } from '../../../shared/core/index.js';
+import { quantityUnits, quantityString } from '../../../shared/core/index.js';
+import {
+  defaultCustomerSite, effectiveOrder, orderTaxSnapshot, type Order,
+} from '../../../shared/business/index.js';
 import { deliverySiteSnapshot, lineMoney, specificationMismatch, specificationMismatchText, type FlowDocument } from '../../../shared/business/index.js';
 import { fail, type DeliveryLine, type LineCheck, type StockItemRow } from '../documents/base.js';
 import { shippedUnits } from '../documents/shipped.js';

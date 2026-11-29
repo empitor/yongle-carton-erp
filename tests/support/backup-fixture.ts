@@ -14,7 +14,7 @@ import {
   readBackupManifest,
 } from '../../server/core/index.js';
 import { ImportRepository } from '../../server/import/repository.js';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 import { AuthManager } from '../../server/accounts/index.js';
 import { z } from 'zod';
 

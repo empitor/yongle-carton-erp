@@ -1,6 +1,17 @@
-import { fieldName } from './field-names.js';
+/** 查叫法的位置：哪种记录、上一层是什么（明细是 lines） */
+type FieldPlace = { record?: string; parent?: string };
+type FieldLookup = (key: string, place?: FieldPlace) => string | undefined;
+let fieldLookup: FieldLookup = () => undefined;
+let fieldTitleLookup: FieldLookup = () => undefined;
+/** 业务层登记栏目叫法与带单位标题查找函数（shared/business/sales/field-names.ts 加载时调用），基础层不直接引业务栏目表 */
+export function registerFieldLookup(lookup: FieldLookup, titleLookup?: FieldLookup) {
+  fieldLookup = lookup;
+  if (titleLookup) fieldTitleLookup = titleLookup;
+}
+/** 栏目标题（带单位，如“单价（元）”）：转给已登记的业务栏目表，让不依赖共用-业务的模块（如财务）复用同一套叫法 */
+export const fieldTitle = (key: string, place?: FieldPlace): string | undefined => fieldTitleLookup(key, place);
 
-/** 不是业务栏目、只在报错里说的几个（业务栏目的叫法查栏目登记表 field-names.ts） */
+/** 不是业务栏目、只在报错里说的几个（业务栏目的叫法由业务层登记） */
 const systemFieldNames: Record<string, string> = {
   expectedVersion: '记录版本',
   version: '记录版本',
@@ -17,7 +28,7 @@ const systemFieldNames: Record<string, string> = {
 };
 /** 预估成本里的几项：单独出现时（路径里没写上一层）也认 */
 const costKeys = new Set(['material', 'processing', 'waste', 'other', 'basis']);
-const costName = (key: string) => (costKeys.has(key) ? fieldName(key, { parent: 'costs' }) : undefined);
+const costName = (key: string) => (costKeys.has(key) ? fieldLookup(key, { parent: 'costs' }) : undefined);
 /**
  * 校验路径里一段字段名的界面叫法。alone 为真时这个名字自己就说清了是哪一项（预估成本里的“加工成本”），
  * 不再带上一层的名字。数据管理按自己编辑窗的叫法另传一个（server/admin/data-management-service.ts）。
@@ -26,7 +37,7 @@ export type FieldNamer = (key: string, parent: string) => { label: string; alone
 /** 查叫法表：只认表里自己写的名字（toString、constructor 这类对象自带的不算，免得把函数源码拼进提示） */
 const nameIn = (table: Record<string, string>, key: string) => (Object.hasOwn(table, key) ? table[key] : undefined);
 /** 字段代码的叫法：业务栏目按登记表的基本叫法，再查系统字段 */
-const plainName = (key: string) => fieldName(key) ?? nameIn(systemFieldNames, key);
+const plainName = (key: string) => fieldLookup(key) ?? nameIn(systemFieldNames, key);
 /**
  * 按栏目登记表说字段：知道是哪种记录（采购单、送货单……）时按那种记录的叫法（采购日期、收货地址），
  * 明细一层按明细的叫法（本单名称、订货数量），不知道的按基本叫法。
@@ -37,9 +48,9 @@ export const fieldNamer =
     const cost = parent === 'costs' ? costName(key) : undefined;
     if (cost) return { label: cost, alone: true };
     // 上一层下面另起了名字的（纸板资料里的“纸板名称”），名字自己就说清了，不再接上一层的“纸板”
-    const nested = parent ? fieldName(key, { parent }) : undefined;
-    if (nested && nested !== fieldName(key)) return { label: fieldName(key, { record, parent }) ?? nested, alone: true };
-    return { label: fieldName(key, { record, parent }) ?? plainName(key) ?? costName(key) ?? key };
+    const nested = parent ? fieldLookup(key, { parent }) : undefined;
+    if (nested && nested !== fieldLookup(key)) return { label: fieldLookup(key, { record, parent }) ?? nested, alone: true };
+    return { label: fieldLookup(key, { record, parent }) ?? plainName(key) ?? costName(key) ?? key };
   };
 const defaultNamer = fieldNamer();
 const isIndex = (segment: string) => /^\d+$/.test(segment);

@@ -7,12 +7,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { Store } from '../../server/core/index.js';
+import { Store, credentialProtection } from '../../server/core/index.js';
 import { AuthManager } from '../../server/accounts/index.js';
 import { startHttp } from '../support/http-fixture.js';
 import { BotSettings } from '../../server/inbox/bots/settings.js';
 import { BotManager, inboxChannelList } from '../../server/inbox/bots/manager.js';
-import { botChannels } from '../../shared/import/inbox.js';
+import { botChannels } from '../../shared/inbox/index.js';
 
 const SECRET = 'fictional-bot-secret-value';
 const protector = {
@@ -235,5 +235,46 @@ test('已存的 Secret 在这台机器上解不开：记成连接被拒并显示
   } finally {
     manager.stop();
     broken.close();
+  }
+});
+
+test('机器人保存凭据加密失败：走全站通用 500 回包且不改动已存配置', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const store = new Store(':memory:');
+  const auth = new AuthManager(':memory:', Date.now, { localAdministration: false });
+  let failProtect = false;
+  const settings = new BotSettings(':memory:', {
+    protect: (s) => {
+      if (failProtect) throw new credentialProtection.Error('虚构凭据保护不可用');
+      return protector.protect(s);
+    },
+    unprotect: protector.unprotect,
+  });
+  const manager = idleManager(settings);
+  const h = await startHttp(store, {
+    auth,
+    bots: manager,
+    admin: { name: '虚构管理员', password: 'Fictional-Admin-2026' },
+  });
+  try {
+    settings.save('wecom_bot', { appId: 'fictional-kept', secret: SECRET, enabled: true });
+    const cookie = await h.login('虚构管理员', 'Fictional-Admin-2026');
+    await h.enterSuperMode(cookie, 'Fictional-Admin-2026');
+    failProtect = true;
+    const res = await fetch(h.origin + '/api/inbox/bots/wecom_bot', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-ERP-Auth-Token': auth.csrf, Cookie: cookie },
+      body: JSON.stringify({ appId: 'fictional-new', secret: 'fictional-new-secret', enabled: true }),
+    });
+    const body = z.object({ message: z.string(), code: z.string().optional() }).parse(await res.json());
+    assert.equal(res.status, 500);
+    assert.notEqual(body.code, 'storage');
+    assert.ok(!body.message.includes('fictional-new-secret'));
+    assert.deepEqual(settings.view('wecom_bot'), { appId: 'fictional-kept', hasSecret: true, enabled: true });
+  } finally {
+    await h.close();
+    manager.stop();
+    settings.close();
+    store.close();
   }
 });

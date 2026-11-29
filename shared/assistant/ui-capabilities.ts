@@ -1,4 +1,5 @@
-import { KEEP_SIGNED_IN_DAYS, pageHref } from '../core/index.js';
+import { KEEP_SIGNED_IN_DAYS } from '../accounts/index.js';
+import { pageHref } from '../core/index.js';
 
 /** 用户业务能力与真实人工入口。技术编排不单独生成业务按钮。新增工具必须纳入覆盖检查。 */
 export const uiCapabilities = [

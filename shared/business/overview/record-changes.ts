@@ -1,4 +1,5 @@
-import { isRecord, isFlowKind } from '../../core/index.js';
+import { isRecord } from '../../core/index.js';
+import { isFlowKind } from '../flow/flow-kinds.js';
 import { dataManagementFieldName } from '../lifecycle/data-management-modules.js';
 import {
   historyFieldLabel,

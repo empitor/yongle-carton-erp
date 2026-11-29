@@ -7,7 +7,10 @@ import { archivedIdsJson, periodOrders } from './period-records.js';
 import { OperationsService, purchaseOrderLinks } from '../operations/index.js';
 import { dueSegments, sumMoney, type FlowDocView, type PurchaseView, type StockItemView } from '../../shared/business/index.js';
 import { flowEntity, flowStatus, movementSource, type purchaseBusinessStatuses } from '../../shared/business/index.js';
-import { DAY_MS, UNITS_PER_QUANTITY, type TrackedOrder, deliverableOrder, effectiveOrder, orderDisplayStatus, quantityString, type FlowKind } from '../../shared/core/index.js';
+import { DAY_MS, UNITS_PER_QUANTITY, quantityString } from '../../shared/core/index.js';
+import {
+  type TrackedOrder, deliverableOrder, effectiveOrder, orderDisplayStatus, type FlowKind,
+} from '../../shared/business/index.js';
 import { orderNextSteps, type NextStep } from '../../shared/business/index.js';
 import { pendingByOrderLine, specificationMismatch } from '../../shared/business/index.js';
 

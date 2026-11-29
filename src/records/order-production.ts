@@ -1,4 +1,5 @@
-import { finishedUnit, quantityString, safeUnits, type TrackedOrder } from '../../shared/core/index';
+import { finishedUnit, quantityString, safeUnits } from '../../shared/core/index';
+import type { TrackedOrder } from '../../shared/business/index';
 import { activeDoc, specificationMismatch, specificationMismatchText, stockByProduct } from '../../shared/business/index';
 
 /**

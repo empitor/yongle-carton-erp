@@ -1,4 +1,5 @@
-import { RAW_UNIT, fieldLabel, priceBases, priceBasisNames } from '../../shared/core/index';
+import { RAW_UNIT, priceBases, priceBasisNames } from '../../shared/core/index';
+import { fieldLabel } from '../../shared/business/index';
 import { formatStockSize, requiredPurchaseSize, type StockItemView } from '../../shared/business/index';
 import { Combobox, FormField, RowDelete } from '../ui/index';
 import { DimensionFields, SizeInput, lineAmountText } from './fields';

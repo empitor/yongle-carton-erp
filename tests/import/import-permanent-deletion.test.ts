@@ -14,7 +14,7 @@ import { testImports } from '../support/order-import-fixture.js';
 import { findImport } from '../../server/import/import-records.js';
 import { ImportExecutionService } from '../../server/import/import-execution.js';
 import { ImportRepository } from '../../server/import/repository.js';
-import { customerSchema, productSchema, orderSchema } from '../../shared/core/domain.js';
+import { customerSchema, productSchema, orderSchema } from '../../shared/business/index.js';
 import { docxFixture, workspaceRecord } from '../support/import-fixtures.js';
 import { fakeAiSettings } from '../support/fake-deepseek.js';
 import { startHttp, testAdmin } from '../support/http-fixture.js';

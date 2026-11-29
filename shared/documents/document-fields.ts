@@ -1,4 +1,4 @@
-import { fieldLabel } from '../core/index.js';
+import { fieldLabel } from '../business/index.js';
 import type { DocumentKind } from './document-templates.js';
 
 /** 送货单抬头的日期：出库了印送货日期，待送货的印计划送货日期（栏目登记表的叫法） */

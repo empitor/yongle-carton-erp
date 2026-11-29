@@ -6,7 +6,7 @@
 import { isIP } from 'node:net';
 import https from 'node:https';
 import type { IncomingMessage } from 'node:http';
-import { INBOX_MAX_FILE } from '../../../shared/import/index.js';
+import { INBOX_MAX_FILE } from '../../../shared/inbox/index.js';
 import { FILE_NAME_MAX } from '../../core/index.js';
 import { isPublicIPv4, resolvePublicAddress } from './public-address.js';
 import { BotFailure, HTTPS_PORT, type ProtocolDeps } from './protocol.js';

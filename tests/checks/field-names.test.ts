@@ -1,4 +1,4 @@
-// 栏目叫法只有一套（shared/core/field-names.ts 的栏目登记表，docs/界面/叫法词表.md“栏目叫法”）：
+// 栏目叫法只有一套（shared/business/sales/field-names.ts 的栏目登记表，docs/界面/叫法词表.md“栏目叫法”）：
 // 1. 统一叫法时退掉的旧说法不许再出现在给人看的文字里（服务端、共用、页面的字符串和 JSX 文字），免得改回去；
 // 2. “哪个栏目指向哪张表”登记的都是库里真有的表。
 import assert from 'node:assert/strict';
@@ -7,7 +7,8 @@ import { test } from 'node:test';
 import ts from 'typescript';
 import { all, scriptKind } from './module-refs.js';
 import { rows } from '../../server/core/index.js';
-import { fieldName, fieldTables } from '../../shared/core/index.js';
+import { fieldName } from '../../shared/business/index.js';
+import { fieldTables } from '../../shared/business/sales/field-names.js';
 
 /** 退掉的旧说法 → 现在的叫法。文字里出现这段就算（这些说法不会是别的词的一部分） */
 const retired: Record<string, string> = {
@@ -100,7 +101,7 @@ function retiredIn(text: string): [string, string][] {
   ];
 }
 
-const registry = 'shared/core/field-names.ts';
+const registry = 'shared/business/sales/field-names.ts';
 /** 整个文件里连一段旧说法都没有的不用解析（只为快：解析全部文件要一秒多） */
 const mayHaveRetired = (f: string) => {
   const raw = readFileSync(f, 'utf8');
@@ -117,7 +118,7 @@ test('退掉的旧叫法不再出现在给人看的文字里（栏目叫法只�
           .map(([old, now]) => f + '：“' + old + '”改成“' + now + '”'),
       ),
     );
-  assert.deepEqual([...new Set(found)], [], '照 shared/core/field-names.ts 的叫法改；确实要留的在本测试 allowed 写明原因');
+  assert.deepEqual([...new Set(found)], [], '照 shared/business/sales/field-names.ts 的叫法改；确实要留的在本测试 allowed 写明原因');
 });
 
 test('旧叫法的检查真的会拦：整段、片段、写法都认得出，正常的词放过', () => {
@@ -142,7 +143,7 @@ test('“哪个栏目指向哪张表”登记的都是库里真有的表，栏�
   assert.deepEqual(
     Object.values(fieldTables).filter((t) => !tables.has(t)),
     [],
-    'shared/core/field-names.ts 的 fieldTables 写的表名在建表结构（server/core/schema/rows.ts）里查不到',
+    'shared/business/sales/field-names.ts 的 fieldTables 写的表名在建表结构（server/core/schema/rows.ts）里查不到',
   );
   assert.deepEqual(
     Object.keys(fieldTables).filter((k) => !fieldName(k)),

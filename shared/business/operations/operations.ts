@@ -1,7 +1,15 @@
 import { z } from 'zod';
-import { PRICE_DECIMALS, RAW_UNIT, UNITS_PER_YUAN, positiveQuantity, quantityText, quantityUnits, stockKinds, type StockKind } from '../../core/index.js';
-import { TEXT_MAX, chosenId, contactFields, dateSchema, exactPriceSchema, fieldLabel } from '../../core/index.js';
-import { cmLimitIssue, dimensionUnitSchema, priceBases, dimensionValueSchema, specification, withinCmLimit } from '../../core/index.js';
+import {
+  PRICE_DECIMALS, RAW_UNIT, UNITS_PER_YUAN, positiveQuantity, quantityText, quantityUnits,
+} from '../../core/index.js';
+import { stockKinds, type StockKind } from './stock-kinds.js';
+import { TEXT_MAX, chosenId, contactFields, dateSchema, exactPriceSchema } from '../../core/index.js';
+import { fieldLabel } from '../sales/field-names.js';
+import { priceBases } from '../../core/index.js';
+import {
+  cmLimitIssue, dimensionUnitSchema, dimensionValueSchema, withinCmLimit,
+} from '../sales/product-details.js';
+import { specification } from '../sales/specification.js';
 import { MONEY_DECIMALS, NOTE_MAX_LENGTH, SQUARE_METRE_SHIFT, UNIT_MAX_LENGTH } from './limits.js';
 /** 楞型最多多少字 */
 const FLUTE_MAX_LENGTH = 50;

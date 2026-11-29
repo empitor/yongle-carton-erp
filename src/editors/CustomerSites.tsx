@@ -1,5 +1,8 @@
 import { useId } from 'react';
-import { CUSTOMER_NAME_MAX, TEXT_MAX, blankCustomerSite, fieldLabel, type CustomerSiteInput } from '../../shared/core/index';
+import { TEXT_MAX } from '../../shared/core/index';
+import {
+  CUSTOMER_NAME_MAX, blankCustomerSite, fieldLabel, type CustomerSiteInput,
+} from '../../shared/business/index';
 import { FormField, FormMessage, FormSection, RowDelete } from '../ui/index';
 
 const contactKeys = ['contact', 'phone', 'address', 'notes'] as const;

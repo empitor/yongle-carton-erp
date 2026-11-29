@@ -11,7 +11,7 @@ import { InboxService } from '../../server/inbox/service.js';
 import { z } from 'zod';
 import { confirmCard, lastCard } from '../support/assistant-fixture.js';
 import { count as countOf } from '../../server/core/index.js';
-import { productSchema } from '../../shared/core/domain.js';
+import { productSchema } from '../../shared/business/index.js';
 import { imageFixture, docxFixture, xlsxFixture, pdfFixture } from '../support/import-fixtures.js';
 import { createOrderWorkflowFixture, importer as actor } from '../support/assistant-workflow-fixture.js';
 import { startHttp } from '../support/http-fixture.js';

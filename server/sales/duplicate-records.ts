@@ -1,5 +1,8 @@
 import { AppError, many, rows, type Store } from '../core/index.js';
-import { duplicateKey, normalizeDimensionUnit, normalizedDimensions, specification, type SpecFields } from '../../shared/core/index.js';
+import { duplicateKey } from '../../shared/core/index.js';
+import {
+  normalizeDimensionUnit, normalizedDimensions, specification, type SpecFields,
+} from '../../shared/business/index.js';
 
 /**
  * 新建客户、产品前查重（人工新建、识别导入、助手都用这一处）。

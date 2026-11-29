@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { DataTable, Pagination, StatusChip, type Col } from '../ui/index';
-import { flowDocHref, isFlowKind } from '../../shared/core/index';
 import type { MovementSummary, MovementView } from '../../shared/business/index';
-import { movementTypeLabel } from '../../shared/business/index';
+import { movementTypeLabel, flowDocHref, isFlowKind } from '../../shared/business/index';
 import MovementDetail, { movementTone } from './MovementDetail';
 
 type MovementsView = 'details' | 'summary';

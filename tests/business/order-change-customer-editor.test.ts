@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sales } from '../../server/sales/index.js';
-import { orderSchema } from '../../shared/core/index.js';
+import { orderSchema } from '../../shared/business/index.js';
 import { fillProduct, initialLines } from '../../src/editors/order-draft.js';
 import {
   crossCustomerLine,

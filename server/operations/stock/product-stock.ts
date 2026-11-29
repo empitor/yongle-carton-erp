@@ -1,6 +1,6 @@
 // 产品改了名称、尺寸、材质、楞型、加工要求（规格说明由它们拼成），它的成品库存跟着改。
 import { audit, one, rows, type Actor, type Store } from '../../core/index.js';
-import type { Product } from '../../../shared/core/index.js';
+import type { Product } from '../../../shared/business/index.js';
 import { OperationsRepository } from '../ledger/repository.js';
 import { readStockDocument, stockDocumentText } from '../ledger/stock-document.js';
 import { finishedFromProduct } from './stock-items.js';

@@ -1,4 +1,4 @@
-import { flowDocHref, type FlowKind } from '../../shared/core/index';
+import { flowDocHref, type FlowKind } from '../../shared/business/index';
 import type { FlowDocView } from '../../shared/business/index';
 import { Hint, useLoad } from '../ui/index';
 import { readFlow } from './flow-api';

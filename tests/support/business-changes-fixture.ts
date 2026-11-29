@@ -4,7 +4,7 @@
 // 业务改了表，只改这一个文件。
 // 删除规则（单据、采购退货；库存流水、库存品）在单据流转、采购库存各自的 deletion.ts 里登记：
 // 测试引这两个模块都走入口（tests/module-test-entries.test.ts），入口加载时就登记了
-import type { FlowKind } from '../../shared/core/index.js';
+import type { FlowKind } from '../../shared/business/index.js';
 import '../../server/flow/index.js';
 import { stockLedger } from '../../server/operations/index.js';
 import type { SQLOutputValue } from 'node:sqlite';

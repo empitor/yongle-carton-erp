@@ -2,7 +2,7 @@
 // 按具体结果断言可隐藏清单顺序与字面值、信息格清单、splitFields 分区、打印名称和宽格实际占列。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fieldLabel } from '../../shared/core/index.js';
+import { fieldLabel } from '../../shared/business/index.js';
 import {
   docField,
   docFieldKey,

@@ -2,7 +2,7 @@
 import { sales } from '../../server/sales/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { productSchema, orderSchema } from '../../shared/core/domain.js';
+import { productSchema, orderSchema } from '../../shared/business/index.js';
 import { editableInput } from '../../src/admin/record-input.js';
 import { basics, command, firstResult } from '../support/data-management-fixture.js';
 import { z } from 'zod';

@@ -1,9 +1,9 @@
-import { FINISHED_UNIT, finishedUnit, flowDocHref, pageHref } from '../../shared/core/index';
+import { FINISHED_UNIT, finishedUnit, pageHref } from '../../shared/core/index';
 import {
   flowStatusText,
   type ArrivalDaily,
   type DeliveryDaily,
-  type FlowDocView,
+  type FlowDocView, flowDocHref,
 } from '../../shared/business/index';
 import type { CatalogLists } from '../recordkit/catalog-api';
 import { businessStatusTone, useRecordContext } from '../recordkit/record-meta';

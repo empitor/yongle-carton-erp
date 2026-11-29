@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { flowStatusText, purchaseState, recordNames, specLine } from '../../shared/business/index';
-import { pageHref, type FlowKind } from '../../shared/core/index';
+import { pageHref } from '../../shared/core/index';
+import type { FlowKind } from '../../shared/business/index';
 import { StatusChip } from '../ui/index';
 import { businessStatusTone } from '../recordkit/record-meta';
 import type { RelatedData } from './useRelatedData';

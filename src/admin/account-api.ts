@@ -1,5 +1,5 @@
 // 账号管理的请求：账号、待处理申请、超级管理员模式。账号页、申请窗口、系统维护窗口都走这里。
-import type { AccountApi, AccountRequestView, AccountView } from '../../shared/core/index';
+import type { AccountApi, AccountRequestView, AccountView } from '../../shared/accounts/index';
 import { call } from '../ui/index';
 
 const accounts = call<AccountApi>();

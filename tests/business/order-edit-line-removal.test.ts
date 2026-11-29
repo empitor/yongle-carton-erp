@@ -7,7 +7,7 @@ import '../../server/import/index.js';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { many, rows } from '../../server/core/index.js';
-import { orderSchema } from '../../shared/core/domain.js';
+import { orderSchema } from '../../shared/business/index.js';
 import { splitDeliveryFixture } from '../support/maintenance-fixture.js';
 import { orderOf, trackedOrderOf } from '../support/flow-fixture.js';
 

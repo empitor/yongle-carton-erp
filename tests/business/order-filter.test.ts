@@ -11,7 +11,7 @@ import { toolsOf } from '../support/assistant-fixture.js';
 import { readAs } from '../support/read-result.js';
 import { orderList } from '../../server/orders/record-lists.js';
 import { orderMatches, orderStatusMatches } from '../../shared/business/index.js';
-import { displayOrderStatuses } from '../../shared/core/index.js';
+import { displayOrderStatuses } from '../../shared/business/index.js';
 
 test('发了一部分、还在生产的订单：按“部分发货”筛得到，按存的状态“生产中”筛不到', () => {
   const partly: Parameters<typeof orderStatusMatches>[0] = { status: '生产中', shippingProgress: '部分发货' };

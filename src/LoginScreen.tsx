@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { KEEP_SIGNED_IN_DAYS } from '../shared/core/index';
+import { KEEP_SIGNED_IN_DAYS, PASSWORD_MAX_LENGTH } from '../shared/accounts/index';
 import { forgetAccount, lastUsedLabel, readRecentAccounts, rememberAccount, type RecentAccount } from './recent-accounts';
 import { LabeledPasswordField, type AuthState } from './ui/index';
 import { authPost } from './auth-api';
@@ -70,6 +70,7 @@ export default function LoginScreen({ auth }: { auth: AuthState }) {
           value={form.password}
           onChange={form.setPassword}
           autoComplete="current-password"
+          maxLength={PASSWORD_MAX_LENGTH}
           autoFocus={!!form.name}
         />
         {canKeep && (

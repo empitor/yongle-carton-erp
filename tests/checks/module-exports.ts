@@ -8,9 +8,37 @@
 // 出口文件是别的模块能引的那几个：各目录的 index.ts 和按需加载的入口。
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-import type { Violation } from './module-baseline.js';
+import type { ExportMigration, Violation } from './module-baseline.js';
 import { isEntry, isLazyEntry, modules, ownerModule } from './module-map.js';
 import { all, files as filesUnder, inModules, isCode, refsOf, resolve, scriptKind, tools } from './module-refs.js';
+
+/**
+ * 本批相对 main 拆并或跨模块搬迁出口的精确迁移表（docs/架构/模块规则.md）：
+ * 仅在主线（main）精确匹配 from 时换算为 to 并逐模块严卡，合进 main 后自动失活，不长期放宽单模块棘轮。
+ * 第 1 批：共用-基础拆出账号/业务/财务/管理/助手/AI 定义；收件箱三端从识别导入与前端-管理拆出；凭据加密迁入基础。
+ */
+export const exportMigrations: readonly ExportMigration[] = [
+  {
+    from: { '共用-基础': 266, '共用-业务': 285, '共用-财务': 58, '共用-管理': 15, '共用-助手': 67, '共用-AI': 43 },
+    to: { '共用-基础': 153, '共用-账号': 19, '共用-业务': 370, '共用-财务': 61, '共用-管理': 16, '共用-助手': 68, '共用-AI': 44 },
+  },
+  {
+    from: { 识别导入: 21 },
+    to: { 识别导入: 14, 收件箱: 7 },
+  },
+  {
+    from: { '共用-识别': 101 },
+    to: { '共用-识别': 73, '共用-收件箱': 28 },
+  },
+  {
+    from: { '前端-识别': 7, '前端-管理': 8 },
+    to: { '前端-识别': 5, '前端-管理': 7, '前端-收件箱': 3 },
+  },
+  {
+    from: { AI接入: 21, 基础: 135 },
+    to: { AI接入: 18, 基础: 136 },
+  },
+];
 
 export const TEST_USER = '测试';
 export const SCRIPT_USER = '脚本';

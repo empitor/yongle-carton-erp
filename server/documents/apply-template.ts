@@ -10,7 +10,7 @@ import {
   type DocumentTemplate,
   type TemplatedForm,
 } from '../../shared/documents/index.js';
-import { fieldLabel } from '../../shared/core/index.js';
+import { fieldLabel } from '../../shared/business/index.js';
 import { documentRowsPerPage } from './layout.js';
 
 const TAX_TERMS_TEXT = '本单未记录独立税费约定；如有约定，以本单备注为准，不自动推算税额。';

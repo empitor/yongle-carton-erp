@@ -2,7 +2,10 @@ import { Facts, FormMessage, Hint, Loading, Section, useBusinessRevision, useLoa
 import ContactSection from '../recordkit/ContactSection';
 import { InfoBlock, InfoBlocks } from '../recordkit/InfoBlocks';
 import ProductMarks from '../marks/ProductMarks';
-import { formatDimensions, dimensionKeys, fieldLabel, normalizeDimensionUnit, pageHref, plainPrice, priceFromCents } from '../../shared/core/index';
+import { pageHref, plainPrice, priceFromCents } from '../../shared/core/index';
+import {
+  formatDimensions, dimensionKeys, fieldLabel, normalizeDimensionUnit,
+} from '../../shared/business/index';
 import RelatedOrderList from './RelatedOrderList';
 import { loadCustomerProducts } from './list-api';
 import { useRecordContext } from '../recordkit/record-meta';

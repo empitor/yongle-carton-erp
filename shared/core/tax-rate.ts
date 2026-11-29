@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+/** 含税口径三项固定写法：业务与财务共用这一份单源定义。 */
+export const taxModes = ['含税', '未税', '未明确'] as const;
 /** 百分数最多两位小数；库里以整数万分比保存。 */
 const BP_PER_PERCENT = 100;
 const FULLWIDTH_ASCII_OFFSET = 0xfee0;
@@ -61,19 +63,15 @@ export function clearRecognizedTaxText(text: Text): string | null {
 /** 规范税率写进单据的样子：0 < 税率 < 1 保留 % 以区别于歧义小数，其余不带 % */
 const documentRate = (rate: number) => (rate > 0 && rate < 1 ? `${rate}%` : String(rate));
 
-/**
- * 送货单抄订单（或订单明细）这一层的税费，没有的项不写（送货按明细、整单的顺序各取第一个有的）：
- * - 税率：规范税率照 documentRate 写；空着只抄认不出的税率原话。
- * - 含税口径：规范口径照抄；空着、原话里有“口径：…”的，连“口径：”一起抄（哪怕后面写的是“含税”），
- *   财务一律认不出、记“资料待补”，等人在下拉里选；不退到整单或往来单位的默认。
- */
-export function orderTaxSnapshot(tax: { taxRate?: number | null; taxMode?: string | null; taxText?: Text }) {
-  const note = modeText(tax.taxText);
-  return {
-    taxRate: tax.taxRate == null ? unrecognizedRate(tax.taxText, null) || undefined : documentRate(tax.taxRate),
-    taxMode: tax.taxMode || (note ? MODE_NOTE + note : undefined),
-  };
-}
+/** 给业务层拼订单税费快照和原件提示用的税费原话小工具合集（不重复实现拆段逻辑） */
+export const taxTextHelpers = {
+  MODE_NOTE,
+  rateText,
+  modeText,
+  unrecognizedRate,
+  unrecognizedMode,
+  documentRate,
+};
 
 /** 单据快照里含税口径的原写法给人看：orderTaxSnapshot 抄的“口径：…”去掉前缀和首尾空白，别的照原样（去首尾空白） */
 export function snapshotModeOriginal(mode: string) {
@@ -89,37 +87,4 @@ export const shownTaxRate = (rate: number | null | undefined) => rate == null ? 
  */
 export function hasUnrecognizedTax(text: Text, rate?: Filled, mode?: Text) {
   return Boolean(unrecognizedRate(text, rate) || unrecognizedMode(text, mode));
-}
-
-/** 没认出来的那项、原件写的是什么；能改的地方（编辑窗、识别结果）再接一句叫人填，只读的地方就到这为止 */
-const rateUnread = (raw: string) => `税率没认出来，原件写的是“${raw}”`;
-const modeUnread = (raw: string) => `含税口径没认出来，原件写的是“${raw}”`;
-
-/**
- * 税率格下面的一句（编辑窗；识别结果的税率也用它），只说原话里税率那段：没认出来时叫人填，
- * 认得出就列出税率那段原话，没有税率那段不写。口径那段只在含税口径格说（orderTaxModeHint）。
- */
-export function orderTaxRateHint(text: Text, rate?: Filled) {
-  const raw = rateText(text),
-    bad = unrecognizedRate(text, rate);
-  if (bad) return rateUnread(bad) + '，请选择或填写税率。';
-  return raw ? `原件写法：${raw}` : '';
-}
-
-/** 编辑窗含税口径格下面的一句：口径没选、原话里有认不出的旧口径时说原件写的是什么、叫人选，否则没有 */
-export function orderTaxModeHint(text: Text, mode?: Text) {
-  const bad = unrecognizedMode(text, mode);
-  return bad ? modeUnread(bad) + '，请选择含税口径。' : '';
-}
-
-/**
- * 一行写完的税费原件写法（订单详情、卡片、修改历史，都是只读的）：没认出来的几项各说一句是什么，不叫人去选；
- * 都认得出就原样列出。rate、mode 同上。
- */
-export function orderTaxOriginal(text: Text, rate?: Filled, mode?: Text) {
-  if (!text?.trim()) return '';
-  const badRate = unrecognizedRate(text, rate),
-    badMode = unrecognizedMode(text, mode);
-  const notes = [badRate && rateUnread(badRate) + '。', badMode && modeUnread(badMode) + '。'];
-  return notes.filter(Boolean).join('') || `原件写法：${text}`;
 }

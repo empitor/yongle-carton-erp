@@ -2,12 +2,12 @@ import {
   isPageId,
   pageHref,
   pageIdOf,
-  pageIds,
   pageParams,
   withPageQuery,
-  type FinancePageId,
   type PageId,
 } from '../core/index.js';
+import '../ai/index.js';
+import type { FinancePageId } from '../finance/index.js';
 import { modulePages } from './assistant-modules.js';
 
 export const assistantManagementHash = pageHref('ai-settings', { tab: 'tools' });
@@ -67,7 +67,7 @@ function nonEmpty<T>(list: T[]): [T, ...T[]] {
   return [first, ...rest];
 }
 /** 助手能打开的全部页面和别名（ui.open 的 module 取值） */
-export const navigationTargets = nonEmpty([...pageIds, ...Object.keys(navigationAliases)]);
+export const navigationTargets = nonEmpty([...Object.keys(erpPages), ...Object.keys(navigationAliases)]);
 export function pageLink(page: string, q?: string) {
   if (isPageId(page)) return pageHref(page, q ? { q } : undefined);
   const url = navigationAliases[page];

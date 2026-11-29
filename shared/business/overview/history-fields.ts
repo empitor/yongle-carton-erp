@@ -1,5 +1,8 @@
-import { currencyNames, dimensionUnitNames, fieldName, fieldTables, isRecord, priceBasisNames, roundingPolicyLabels } from '../../core/index.js';
-import type { FieldTable } from '../../core/index.js';
+import { currencyNames, isRecord, priceBasisNames } from '../../core/index.js';
+import { dimensionUnitNames } from '../sales/product-details.js';
+import { fieldName, fieldTables } from '../sales/field-names.js';
+import { roundingPolicyLabels } from '../sales/domain.js';
+import type { FieldTable } from '../sales/field-names.js';
 import { movementLabels } from '../operations/movement-filters.js';
 import { stockKindNames } from '../operations/operations.js';
 import { recordStatusActionNames } from '../operations/record-status.js';
@@ -23,7 +26,7 @@ const historyTables: Partial<Record<FieldTable, HistoryRefTable>> = {
   orders: 'orders',
   flow_documents: 'flow',
 };
-/** 栏目 → 修改历史按哪张表查名称：从栏目登记表的“指向哪张表”取（shared/core/field-names.ts 的 fieldTables） */
+/** 栏目 → 修改历史按哪张表查名称：从栏目登记表的“指向哪张表”取（shared/business/sales/field-names.ts 的 fieldTables） */
 export const refTables: Record<string, HistoryRefTable> = Object.fromEntries(
   Object.entries(fieldTables).flatMap(([key, table]) => {
     const ref = historyTables[table];

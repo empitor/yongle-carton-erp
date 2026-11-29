@@ -7,11 +7,10 @@
 // 主线上读不出来时不当成“没有”。先把要写的全部算好、都没问题再一起写回，不会只写一半。只读源码、不加载 server/ 的代码。
 import { existsSync } from 'node:fs';
 import {
+  applyBaselineWrites,
   baselinePath,
   baselineProblems,
-  initProblems,
   mainCommits,
-  nextBaseline,
   parseBaselineArgs,
   readBaseline,
   trustedAt,
@@ -22,7 +21,7 @@ import {
   type Violation,
 } from '../tests/checks/module-baseline.js';
 import { coreCleanViolations } from '../tests/checks/module-core-clean.js';
-import { exportCounts, exportFacts, projectInput, unusedExports } from '../tests/checks/module-exports.js';
+import { exportCounts, exportFacts, exportMigrations, projectInput, unusedExports } from '../tests/checks/module-exports.js';
 import { scanOwnApis } from '../tests/checks/module-own-apis.js';
 import { projectOwnTableViolations } from '../tests/checks/module-own-tables.js';
 
@@ -50,18 +49,25 @@ function summary(results: Result[]) {
   return lines.join('\n');
 }
 
-/** 要写的新基线，全部算好再返回；哪一份不许写就报错，一份都不写 */
-function planned(results: Result[], init: string | undefined, trusted: Map<string, TrustedBaseline[]>): [string, Baseline][] {
+/** 哪条检查的出口个数按拆并迁移表和主线比 */
+const migrationsFor = (check: string) => (check === 'exports' ? exportMigrations : []);
+
+/** 要写的新基线，全部算好再落盘；哪一份不许写就报错，一份都不写 */
+function runWrites(results: Result[], init: string | undefined, trusted: Map<string, TrustedBaseline[]>): [string, Baseline][] {
   const chosen = init === undefined ? results : results.filter((r) => r.check === init);
   if (init !== undefined && chosen.length !== 1) throw new Error('--init 后面写一条检查的名字：' + results.map((r) => r.check).join('、'));
-  return chosen.map((r): [string, Baseline] => {
-    const path = baselinePath(r.check);
-    const base = existsSync(path) ? readBaseline(r.check) : undefined;
-    const t = trusted.get(r.check) ?? [];
-    const problems = init !== undefined ? initProblems(r.check, t) : base ? trustedProblems(r.check, base, t) : [];
-    if (problems.length) throw new Error(problems.join('\n'));
-    return [r.check, nextBaseline(r.check, base, init === undefined ? 'update' : 'init', r.entries, r.counts)];
-  });
+  return applyBaselineWrites(
+    chosen.map((r) => ({
+      check: r.check,
+      base: existsSync(baselinePath(r.check)) ? readBaseline(r.check) : undefined,
+      trusted: trusted.get(r.check) ?? [],
+      entries: r.entries,
+      counts: r.counts,
+      migrations: migrationsFor(r.check),
+    })),
+    init === undefined ? 'update' : 'init',
+    writeBaseline,
+  );
 }
 
 const CHECK_NAMES = ['own-tables', 'core-clean', 'own-apis', 'exports'] as const;
@@ -71,15 +77,19 @@ console.log(summary(results));
 const mains = mainCommits();
 const trusted = new Map(results.map((r) => [r.check, mains.map((m) => trustedAt(m, baselinePath(r.check)))]));
 if (action.mode !== 'check') {
-  for (const [check, baseline] of planned(results, action.mode === 'init' ? action.check : undefined, trusted)) {
-    writeBaseline(check, baseline);
+  for (const [check] of runWrites(results, action.mode === 'init' ? action.check : undefined, trusted)) {
     console.log((action.mode === 'init' ? '按现在的生成：' : '已改小：') + baselinePath(check));
   }
 } else {
-  const problems = results.flatMap((r) => [
-    ...baselineProblems(r.check, r.entries, r.counts),
-    ...trustedProblems(r.check, readBaseline(r.check), trusted.get(r.check) ?? []),
-  ]);
+  const problems = results.flatMap((r) => {
+    const working = readBaseline(r.check);
+    const t = trusted.get(r.check) ?? [];
+    const migrations = migrationsFor(r.check);
+    return [
+      ...baselineProblems(r.check, r.entries, r.counts),
+      ...trustedProblems(r.check, working, t, migrations),
+    ];
+  });
   for (const p of problems) console.log(p);
   if (problems.length) process.exitCode = 1;
   else console.log('和基线对得上，也没比主线上登记的宽。');

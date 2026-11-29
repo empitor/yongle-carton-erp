@@ -9,7 +9,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { AuthManager } from '../../server/accounts/index.js';
 import { Store, count, many, one, rows } from '../../server/core/index.js';
-import { passwordAllowed, passwordPattern } from '../../shared/core/password-policy.js';
+import { passwordPattern } from '../../shared/accounts/index.js';
+import { passwordAllowed } from '../../shared/accounts/password-policy.js';
 import { startHttp, userList } from '../support/http-fixture.js';
 import { must } from '../support/read-result.js';
 import {

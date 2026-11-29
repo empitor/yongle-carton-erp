@@ -6,8 +6,17 @@
 // - 例外登记在哪：没有例外清单。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { baselineProblems, compareCounts, compareEntries } from './module-baseline.js';
-import { exportCounts, exportFacts, isExit, projectInput, unusedExports, type ExportFacts } from './module-exports.js';
+import {
+  baselinePath,
+  baselineProblems,
+  compareCounts,
+  compareEntries,
+  mainCommits,
+  readBaseline,
+  trustedAt,
+  trustedProblems,
+} from './module-baseline.js';
+import { exportCounts, exportFacts, exportMigrations, isExit, projectInput, unusedExports, type ExportFacts } from './module-exports.js';
 
 const SALES = 'server/sales/index.ts';
 const PAGES = 'src/finance/pages.ts';
@@ -36,7 +45,12 @@ const takenBy = (text: string, importer = USER) => {
 
 test('出口里没人用的名字和每个模块的出口个数只许变少（和基线比）', () => {
   const facts = exportFacts(projectInput());
-  const problems = baselineProblems('exports', unusedExports(facts), exportCounts(facts));
+  const working = readBaseline('exports');
+  const trusted = mainCommits().map((m) => trustedAt(m, baselinePath('exports')));
+  const problems = [
+    ...baselineProblems('exports', unusedExports(facts), exportCounts(facts)),
+    ...trustedProblems('exports', working, trusted, exportMigrations),
+  ];
   const unclear = facts.unclear.map((u) => u.file + ':' + u.line + ' → ' + u.target + '：' + u.code);
   assert.deepEqual(
     problems,

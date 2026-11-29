@@ -4,7 +4,7 @@
  */
 import { createDecipheriv, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { INBOX_MAX_FILE } from '../../../shared/import/index.js';
+import { INBOX_MAX_FILE } from '../../../shared/inbox/index.js';
 import { NoRetry, downloadMedia } from './media.js';
 import { BotFailure, jsonText, looseText, type BotLink, type BotMessage, type BotPart, type BotProtocol, type ProtocolDeps } from './protocol.js';
 

@@ -11,7 +11,7 @@ import { workbenchFixture } from '../support/flow-fixture.js';
 import { shipOnDocDate } from '../support/ship-date.js';
 import { BusinessDocuments } from '../../server/documents/service.js';
 import { DocumentTemplateSettings } from '../../server/documents/settings.js';
-import { specification } from '../../shared/core/domain.js';
+import { specification } from '../../shared/business/index.js';
 import { count } from '../../server/core/index.js';
 import { actor } from '../support/actor-fixture.js';
 

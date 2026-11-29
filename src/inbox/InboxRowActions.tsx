@@ -1,7 +1,7 @@
 import { pageHref } from '../../shared/core/index';
 import { ActionBar, type RecordAction } from '../ui/index';
 import { importable } from './InboxDetail';
-import type { ConvertedKind, InboxItem, InboxStatus } from '../../shared/import/index';
+import type { ConvertedKind, InboxItem, InboxStatus } from '../../shared/inbox/index';
 
 /**
  * 列表行不放按钮，点行开详情；所有动作都在详情头部：

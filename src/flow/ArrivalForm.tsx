@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { blankArrivalLine, type OrderBatchView } from '../../shared/business/index';
+import { blankArrivalLine, type OrderBatchView, fieldLabel } from '../../shared/business/index';
 import type { CatalogLists } from '../recordkit/catalog-api';
 import { FormField, FormMessage, FormSection } from '../ui/index';
 import Select from './Select';
@@ -7,7 +7,6 @@ import ArrivalLineCard from './ArrivalLineCard';
 import type { ArrivalEditing, ArrivalEditLine } from './flow-prefill';
 import { dateInput as date, timeInput as time } from './form-inputs';
 import BatchChoice from './BatchChoice';
-import { fieldLabel } from '../../shared/core/index';
 
 /** 到货单表单要对照的档案：供应商、库存品；AI 识别的送货单另带还没到齐的订货单（batches） */
 export type ArrivalFormData = Pick<CatalogLists, 'items' | 'suppliers'> & { batches?: OrderBatchView[] };

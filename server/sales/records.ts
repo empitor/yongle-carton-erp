@@ -1,5 +1,9 @@
 import type { z } from 'zod';
-import { priceFromE4, productSchema, type Customer, type CustomerInput, type CustomerSite, type Order, type OrderInput, type Product, type ProductInput } from '../../shared/core/index.js';
+import { priceFromE4 } from '../../shared/core/index.js';
+import {
+  productSchema, type Customer, type CustomerInput, type CustomerSite, type Order, type OrderInput,
+  type Product, type ProductInput,
+} from '../../shared/business/index.js';
 import { ConflictError, inSavepoint, many, one, rows, type Rows, type Store } from '../core/index.js';
 import { customerSites, initialCustomerSites, replaceCustomerSites } from './customer-sites.js';
 import { orderViews, saveOrder, type OrderEditCheck } from './orders.js';

@@ -1,5 +1,5 @@
 import { useId, useState, type SubmitEvent } from 'react';
-import { CUSTOMER_NAME_MAX, type Customer, type CustomerInput } from '../../shared/core/index';
+import { CUSTOMER_NAME_MAX, type Customer, type CustomerInput } from '../../shared/business/index';
 import { ManagementDialog, notify, useAction } from '../ui/index';
 import { FormField, FormMessage, FormSection } from '../ui/index';
 import { saveCustomer } from './editor-api';

@@ -16,7 +16,7 @@ import { DataManagementService } from '../../server/admin/index.js';
 import { insertSource } from '../../server/flow/index.js';
 import { assistantModules, moduleOfRecord, recordKindOf, stockKindOf } from '../../shared/assistant/index.js';
 import { dataManagementModules } from '../../shared/business/index.js';
-import { productSchema, stockKinds } from '../../shared/core/index.js';
+import { productSchema, stockKinds } from '../../shared/business/index.js';
 
 const got = { record: z.looseObject({}), url: z.string() };
 

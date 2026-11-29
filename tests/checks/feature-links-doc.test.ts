@@ -5,7 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { flowKinds, isPageHref, pageIdOf, pageIds, pageParams } from '../../shared/core/index.js';
+import { flowKinds } from '../../shared/business/index.js';
+import { isPageHref, isPageId, pageIdOf, pageParams, pages as registeredPages } from '../../shared/core/index.js';
 import { promptModules } from '../../shared/ai/index.js';
 import { toolCatalog } from '../../server/assistant/tool-catalog.js';
 import { hasRouteUnder, serverRouteList } from './server-routes.js';
@@ -202,7 +203,7 @@ test('每个登记页面、工具目录里每个工具，都至少写进一份�
   const tools = new Set(tableRows.flatMap(({ t, r }) => toolsIn(r.cells[t.tool] ?? '')));
   assert.deepEqual(
     [
-      ...pageIds.filter((id) => !pages.has(id)).map((id) => `#${id}：哪份链路表都没写，在对应那份的页面列写上`),
+      ...Object.keys(registeredPages).filter(isPageId).filter((id) => !pages.has(id)).map((id) => `#${id}：哪份链路表都没写，在对应那份的页面列写上`),
       ...toolCatalog.filter((t) => !tools.has(t.name)).map((t) => `${t.name}：哪份链路表都没写，在对应功能那行的助手工具列写上`),
     ],
     [],

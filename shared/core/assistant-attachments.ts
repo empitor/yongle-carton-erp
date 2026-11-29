@@ -17,16 +17,10 @@ export const attachmentAccept = '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xls
 export const attachmentKinds = ['image', 'pdf', 'office', 'text'] as const;
 /** 附件交给模型的方式：图片、上传成文件、文字内联 */
 export const attachmentTransfers = ['image', 'file', 'text'] as const;
-export type AssistantAttachment = {
-  id: string;
-  threadId: string;
-  name: string;
-  size: number;
+/** 基础层文件安全校验返回的结果形态（不含助手会话字段） */
+export type UploadedAttachmentCheck = {
   mime: string;
   kind: (typeof attachmentKinds)[number];
-  sha256: string;
-  createdAt: string;
-  deleted: boolean;
   transfer: (typeof attachmentTransfers)[number];
   width?: number;
   height?: number;

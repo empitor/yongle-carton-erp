@@ -1,4 +1,6 @@
-import { fieldLabel, orderTaxModeHint, roundingPolicies, roundingPolicyLabels } from '../../shared/core/index';
+import {
+  fieldLabel, orderTaxModeHint, roundingPolicies, roundingPolicyLabels,
+} from '../../shared/business/index';
 import { FormField, FormSection } from '../ui/index';
 import OrderCosts from './OrderCosts';
 import OrderTaxRateField from './OrderTaxRateField';

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Actor } from '../../server/core/index.js';
 import { count } from '../../server/core/index.js';
-import { productSchema } from '../../shared/core/domain.js';
+import { productSchema } from '../../shared/business/index.js';
 import { matchesFlowStatus } from '../../shared/business/index.js';
 import { flowStatusLabel } from '../../shared/business/flow/physical-flow.js';
 import { flowFixture, clerk, localAdmin } from '../support/flow-fixture.js';

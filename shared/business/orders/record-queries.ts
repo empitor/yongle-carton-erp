@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { dateSchema, displayOrderStatuses, orderViews } from '../../core/index.js';
+import { dateSchema } from '../../core/index.js';
+import { displayOrderStatuses } from '../sales/domain.js';
+import { orderViews } from '../sales/order-views.js';
 import { SEARCH_MAX_LENGTH } from '../operations/limits.js';
 
 /*

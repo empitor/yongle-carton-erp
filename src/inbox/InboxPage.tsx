@@ -1,17 +1,26 @@
-import { useRef, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import { Plus, Upload } from 'lucide-react';
 import { pageHref } from '../../shared/core/index';
-import { canEditBusiness, useAuthState, notify, LIST_PAGE_SIZE, stepper, useAction, emit, FormMessage } from '../ui/index';
+import {
+  canEditBusiness,
+  useAuthState,
+  notify,
+  LIST_PAGE_SIZE,
+  stepper,
+  useAction,
+  emit,
+  FormMessage,
+  useSlots,
+} from '../ui/index';
 import { DetailPanel } from '../ui/index';
 import { PageHeading, Pagination } from '../ui/index';
 import InboxDetail, { inboxKicker, inboxSubtitle, InboxStatus } from './InboxDetail';
 import InboxTable from './InboxTable';
 import InboxRowActions from './InboxRowActions';
-import InboxOrderDialog from './InboxOrderDialog';
 import InboxPasteDialog from './InboxPasteDialog';
 import { ChannelNote, InboxFilters } from './InboxFilters';
-import type { ConvertedKind, InboxItem, InboxStatus as Status } from '../../shared/import/index';
-import { addInboxText, convertInboxItem, setInboxStatus, uploadInboxFiles } from './inbox-api';
+import type { ConvertedKind, InboxItem, InboxStatus as Status } from '../../shared/inbox/index';
+import { addInboxText, convertInboxItem, inboxFileUrl, setInboxStatus, uploadInboxFiles } from './inbox-api';
 import { useInboxList } from './useInboxList';
 
 /** 收件箱：发给机器人的、手动上传和粘贴的内容；点行看详情，在详情里转订单、转到货或标记处理。 */
@@ -22,6 +31,8 @@ export default function InboxPage() {
     { data, rows, selected, setSelected } = list;
   const [pasting, setPasting] = useState(false);
   const [orderRow, setOrderRow] = useState<InboxItem | null>(null);
+  // 转订单窗由识别导入提供（插槽），没装上时不显示
+  const OrderDialog = useSlots().InboxOrderDialog;
   const { busy, error: workError, run, clear } = useAction();
   const input = useRef<HTMLInputElement>(null);
   const error = list.error || workError;
@@ -128,7 +139,16 @@ export default function InboxPage() {
       {pasting && (
         <InboxPasteDialog busy={busy} error={workError} close={() => setPasting(false)} add={(text) => void addText(text)} />
       )}
-      {orderRow && <InboxOrderDialog row={orderRow} close={() => setOrderRow(null)} />}
+      {orderRow && OrderDialog && (
+        <Suspense fallback={<p role="status">正在打开…</p>}>
+          <OrderDialog
+            row={orderRow}
+            fileUrl={orderRow.fileName ? inboxFileUrl(orderRow.id) : null}
+            markConverted={(item) => setInboxStatus(item, 'converted', 'order')}
+            close={() => setOrderRow(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

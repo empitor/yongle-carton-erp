@@ -1,7 +1,7 @@
 // 助手的数据管理命令（management.execute）交给原数据管理服务（DataManagementService）之前要补的一件事：
 // 改产品、库存品的尺寸单位时，按原单位把每条记录的长宽高换算好（dimensionPolicy 不是 relabel），
 // 放进 patches 按记录给；原单位不知道就拒绝，不猜。别的命令原样交过去。
-import { convertDimension, normalizeDimensionUnit } from '../../shared/core/index.js';
+import { convertDimension, normalizeDimensionUnit } from '../../shared/business/index.js';
 import { AppError } from '../core/index.js';
 import { field } from './chat/result-fields.js';
 

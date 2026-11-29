@@ -1,6 +1,6 @@
 import type { Actor, Store } from '../../core/index.js';
 import { audit } from '../../core/index.js';
-import type { Customer, CustomerSite } from '../../../shared/core/index.js';
+import type { Customer, CustomerSite } from '../../../shared/business/index.js';
 import { deliverySiteSnapshot, flowEntity } from '../../../shared/business/index.js';
 import { pendingDeliveriesOfCustomer } from '../documents/document-lookups.js';
 import { writeFlowDocument } from '../documents/document-store.js';

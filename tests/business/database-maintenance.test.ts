@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { count, exists, many, one, rows } from '../../server/core/index.js';
 import { businessList, changeLifecycle } from '../../server/lifecycle/index.js';
-import { orderSchema } from '../../shared/core/domain.js';
+import { orderSchema } from '../../shared/business/index.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { FlowService } from '../../server/flow/index.js';
 import { flowStatusText } from '../../shared/business/index.js';

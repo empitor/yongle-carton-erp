@@ -8,7 +8,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import CustomerEditor from '../../src/editors/CustomerEditor.js';
 import SupplierEditor from '../../src/editors/SupplierEditor.js';
-import { customerSiteInputSchema } from '../../shared/core/index.js';
+import { customerSiteInputSchema } from '../../shared/business/index.js';
 
 const at = '2026-11-28T00:00:00.000Z';
 const noop = () => {};

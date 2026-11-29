@@ -1,4 +1,6 @@
-import { orderDisplayStatus, orderInView, type displayOrderStatuses, type Order, type TrackedOrder, type OrderView } from '../../core/index.js';
+import { orderDisplayStatus, type displayOrderStatuses } from '../sales/domain.js';
+import { orderInView, type OrderView } from '../sales/order-views.js';
+import type { Order, TrackedOrder } from '../sales/order-view.js';
 
 /*
  * 页面订单列表和经营概况经 server/orders/record-lists.ts 筛选；助手查订单（records.search、records.summarize）也用这里的判断。

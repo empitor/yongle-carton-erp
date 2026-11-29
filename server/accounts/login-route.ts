@@ -2,14 +2,12 @@ import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import type { Request } from 'express';
 import type { z } from 'zod';
 import {
-  DAY_MS,
-  HOUR_MS,
   KEEP_SIGNED_IN_DAYS,
-  MINUTE_MS,
   loginSchema,
   passwordHint,
   setupSchema,
-} from '../../shared/core/index.js';
+} from '../../shared/accounts/index.js';
+import { DAY_MS, HOUR_MS, MINUTE_MS } from '../../shared/core/index.js';
 import { accountPermissions, accountRows, levelGrant } from './account-db.js';
 import type { AuthRoute, AuthRoutesHost } from './auth-router.js';
 import { proxyIngress, refuse, type RouteReply, one, LOG_ONCE_MS, retryMinutes } from '../core/index.js';
@@ -18,7 +16,7 @@ import { hashMatches } from './password-hash.js';
 import { sessionCookie } from './session-cookie.js';
 
 /*
- * 登录和建首个管理员（/api/auth/login、/api/auth/setup，正文规则在 shared/core/account-input.ts）：
+ * 登录和建首个管理员（/api/auth/login、/api/auth/setup，正文规则在 shared/accounts/account-input.ts）：
  * 限频 → 排队核对密码 → 建会话，各一个小函数。路由的其余部分在 auth-router.ts。
  * 被拒时只回 { message }（refuse，不带 code），和登录页认的一样。
  */

@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { AppError, localAdministratorActor } from '../../server/core/index.js';
 import { updateDocumentInfo } from '../../server/flow/index.js';
 import { planStamp } from '../../server/assistant/card-stamp.js';
-import { customerSchema, orderSchema } from '../../shared/core/domain.js';
+import { customerSchema, orderSchema } from '../../shared/business/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { superActor } from '../support/actor-fixture.js';

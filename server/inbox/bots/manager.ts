@@ -10,7 +10,7 @@ import {
   type BotView,
   type InboxChannelOption,
   type InboxIncoming,
-} from '../../../shared/import/index.js';
+} from '../../../shared/inbox/index.js';
 import { BotConnection, type BotConnectionOptions } from './connection.js';
 import type { BotProtocol, ProtocolDeps } from './protocol.js';
 import type { BotSettings } from './settings.js';

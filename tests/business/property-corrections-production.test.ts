@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import fc from 'fast-check';
 import type { FlowDocView } from '../../shared/business/index.js';
-import { productSchema } from '../../shared/core/domain.js';
+import { productSchema } from '../../shared/business/index.js';
 import { quantityUnits } from '../../shared/core/quantity.js';
 import { businessFixture, localAdmin } from '../support/flow-fixture.js';
 import { ofKind } from '../support/receive-fixture.js';

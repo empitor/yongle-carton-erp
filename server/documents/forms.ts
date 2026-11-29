@@ -1,7 +1,7 @@
 import type { Store } from '../core/index.js';
 import { AppError } from '../core/index.js';
 import type { FlowDocView, OrderBatchView, PurchaseView, ScheduleEntry } from '../../shared/business/index.js';
-import { sameSpecification } from '../../shared/core/index.js';
+import { sameSpecification } from '../../shared/business/index.js';
 import type { BusinessForm, DocumentKind, TemplatedForm } from '../../shared/documents/index.js';
 import { applyDocumentTemplate } from './apply-template.js';
 import { DocumentTemplateSettings } from './settings.js';

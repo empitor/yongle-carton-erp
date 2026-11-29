@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
-import { ACCOUNT_NOTE_MAX, HOUR_MS, accountApplySchema, passwordForgotSchema, passwordHint } from '../../shared/core/index.js';
+import { ACCOUNT_NOTE_MAX, accountApplySchema, passwordForgotSchema, passwordHint } from '../../shared/accounts/index.js';
+import { HOUR_MS } from '../../shared/core/index.js';
 import { accountRows } from './account-db.js';
 import { authRoute, type AuthRoutesHost } from './auth-router.js';
 import { done, refuse, count, exists, one } from '../core/index.js';
 
 /*
- * 不用登录的两个接口（/api/auth 下，接口表 shared/core/account-api.ts）：申请账号、忘记密码。管理员处理申请在 account-router.ts。
+ * 不用登录的两个接口（/api/auth 下，接口表 shared/accounts/account-api.ts）：申请账号、忘记密码。管理员处理申请在 account-router.ts。
  * 不管用户名存不存在都回答同样的话，不能借此试出谁有账号；成功也计数，访客地址按网段算（AuthManager.clientAddress）。
  * 被拒时只回 { message }（refuse，不带 code），成功一律 202。
  */

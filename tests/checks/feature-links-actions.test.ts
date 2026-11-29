@@ -8,6 +8,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+// 独立运行本文件时先加载全站页面登记（ui-capabilities.ts 顶层会调 pageHref）
+import '../../shared/accounts/index.js';
+import '../../shared/ai/index.js';
+import '../../shared/business/index.js';
+import '../../shared/finance/index.js';
+import '../../shared/import/index.js';
+import '../../shared/inbox/index.js';
+import '../../shared/system/index.js';
 import { uiActions, type UiAction } from '../../shared/assistant/ui-actions.js';
 import { uiCapabilities } from '../../shared/assistant/ui-capabilities.js';
 import { toolCatalog } from '../../server/assistant/tool-catalog.js';

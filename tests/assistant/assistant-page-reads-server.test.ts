@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { exportFileSchema } from '../../shared/assistant/index.js';
-import { customerSchema, orderSchema, productSchema } from '../../shared/core/domain.js';
+import { customerSchema, orderSchema, productSchema } from '../../shared/business/index.js';
 import { transcribePcm } from '../../server/assistant/speech/service.js';
 import { routeChatEvent, type ChatEventHandlers } from '../../src/assistant/chat-stream.js';
 import { readExportFile } from '../../src/assistant/chat-events.js';

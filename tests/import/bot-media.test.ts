@@ -7,7 +7,7 @@ import { postJson } from '../../server/inbox/bots/http.js';
 import { BotFailure } from '../../server/inbox/bots/protocol.js';
 import { resolvePublicAddress } from '../../server/inbox/bots/public-address.js';
 import { parsePublicDns } from '../../server/inbox/bots/public-dns.js';
-import { INBOX_MAX_FILE } from '../../shared/import/inbox.js';
+import { INBOX_MAX_FILE } from '../../shared/inbox/index.js';
 import { fakeHttpsRequest as transport } from './https-request-fake.js';
 
 /** 系统解析的替身：只答“全部地址”的查询，给的就是 addresses */

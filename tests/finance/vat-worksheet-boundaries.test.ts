@@ -10,7 +10,7 @@ import { FinanceInvoices } from '../../server/finance/cash/invoices.js';
 import { entry } from '../../server/finance/base/query.js';
 import { FinanceTax } from '../../server/finance/base/vat.js';
 import { percentCents, percentage } from '../../server/finance/base/amounts.js';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { bill, maker, newSettings, post } from './finance-fixture.js';
 

@@ -1,7 +1,9 @@
+import { registerFieldLookup } from '../../core/index.js';
+
 /**
  * 栏目登记表：业务栏目全站一个叫法，编辑窗、详情、列表列名、数据管理、修改历史、助手卡片、报错、识别结果表、
  * 导出单据都从这里取；以及哪个栏目指向哪张表。改叫法只改这里（docs/界面/叫法词表.md“栏目叫法”）。
- * 放在共用-基础：报错（user-errors.ts）、识别导入、前端财务都只能引到这一层。
+ * 放在共用-业务的客户产品订单层，别的模块从共用-业务的出口引。
  * 选项的叫法（尺寸单位、计价方式、币种、种类、状态）跟选项的值写在一起，不在这里。
  */
 
@@ -215,3 +217,6 @@ export const fieldTables = {
 export type FieldTable = (typeof fieldTables)[keyof typeof fieldTables];
 /** 这个栏目指向哪张表；不指向表的是 undefined */
 export const fieldTable = (key: string): FieldTable | undefined => own<FieldTable>(fieldTables, key);
+
+// 向基础层 userError 与共用标题查表登记业务栏目叫法查找函数
+registerFieldLookup(fieldName, fieldTitle);

@@ -6,14 +6,14 @@ import {
   accountUpdateSchema,
   emptyBodySchema,
   requestApproveSchema,
-  type AccountLevel,
-} from '../../shared/core/index.js';
+} from '../../shared/accounts/index.js';
+import type { AccountLevel } from '../../shared/core/index.js';
 import { accountRows, levelGrant } from './account-db.js';
 import { AppError, exists, one } from '../core/index.js';
 import { authRoute, type AuthRoute, type AuthRoutesHost } from './auth-router.js';
 
 /*
- * 管理员管理账号的接口（/api/auth 下，接口表 shared/core/account-api.ts）：账号列表、建号、改级别和停用、发临时密码，
+ * 管理员管理账号的接口（/api/auth 下，接口表 shared/accounts/account-api.ts）：账号列表、建号、改级别和停用、发临时密码，
  * 处理申请账号和忘记密码。由 auth.ts 的 AuthManager 挂在登录接口（auth-router.ts）后面。
  */
 

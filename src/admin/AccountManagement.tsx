@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { ConfirmDialog, FormMessage, ListSummary, PageHeading, SuperModeNotice, useAuthState } from '../ui/index';
 import { ApproveDialog, CreateDialog, TemporaryPassword } from './AccountDialogs';
-import type { AccountRequestView } from '../../shared/core/index';
+import type { AccountRequestView } from '../../shared/accounts/index';
 import AccountDetail from './AccountDetail';
 import { AccountTable, RequestTable } from './AccountTables';
 import { useAccounts } from './useAccounts';

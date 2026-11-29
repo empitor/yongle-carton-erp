@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBusinessRevision, useLoad, useResettingPage } from '../ui/index';
 import { errorMessage, pageParams } from '../../shared/core/index';
-import type { InboxChannelOption, InboxItem, InboxList, InboxStatus } from '../../shared/import/index';
+import type { InboxChannelOption, InboxItem, InboxList, InboxStatus } from '../../shared/inbox/index';
 import { readInbox, readInboxChannels, readInboxItem, type InboxFilter } from './inbox-api';
 
 /** 机器人收到的消息在后台进来，页面开着时隔这么久看一眼 */

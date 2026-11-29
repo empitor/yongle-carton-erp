@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { one, parseStoredJson, rows, type Actor, type Store } from '../core/index.js';
 import { AppError, assertPreviewCurrent, audit, previewDigest, requirePermission } from '../core/index.js';
-import { customerSchema, productSchema, orderSchema } from '../../shared/core/index.js';
+import { customerSchema, productSchema, orderSchema } from '../../shared/business/index.js';
 import { importExecuteSchema, workspaceRevisionSchema, type ImportPreview, type ImportReceipt, type Plan } from '../../shared/import/index.js';
 import type { ImportManager } from './manager.js';
 import { assertConfirmed, checkReferences, importPlan, purchaseOrderTaken } from './import-plan.js';

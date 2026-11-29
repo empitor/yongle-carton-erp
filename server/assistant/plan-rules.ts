@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { AppError, isLocalAdministrator, type Actor } from '../core/index.js';
 import type { FlowService } from '../flow/index.js';
 import { isAssistantModule, recordKindOf } from '../../shared/assistant/index.js';
-import { isRecord, flowKinds } from '../../shared/core/index.js';
+import { isRecord } from '../../shared/core/index.js';
+import { flowKinds } from '../../shared/business/index.js';
 import { asList, field } from './chat/result-fields.js';
 
 export type ToolPlan = {

@@ -21,7 +21,8 @@ const { AuthManager, readLoginRecords } = await import('../../server/accounts/in
 const { createApp } = await import('../../server/app.ts');
 const { OperationsService, OrderBatchService } = await import('../../server/operations/index.ts');
 const { FlowService, registerArrival } = await import('../../server/flow/index.ts');
-const { productSchema, customerSchema, orderSchema, today } = await import('../../shared/core/index.ts');
+const { today } = await import('../../shared/core/index.ts');
+const { productSchema, customerSchema, orderSchema } = await import('../../shared/business/index.ts');
 const real = realModel ? await (await import('./real-model.mts')).createRealModelSettings() : null;
 // 识别放慢：往 /__ui-check/replies 排一条 { recognition: { chunkDelayMs } }，下一次识别的模型回复按块慢慢吐出来，
 // 页面上看得到“等 AI 读文件 → AI 正在填写”一步步出来。只放慢识别（助手对话照常），排一条放慢一次

@@ -30,7 +30,3 @@ export function inspectCurrency(value: unknown) {
         '”无法自动转换，请核对原订单；若确为外币，请先保留识别结果，暂勿导入。',
   };
 }
-export function canonicalCurrency(value: unknown): unknown {
-  const result = inspectCurrency(value);
-  return result.currency ?? value;
-}

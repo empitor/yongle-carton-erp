@@ -5,7 +5,7 @@
 // Node 自带的 WebSocket 连企业微信会被返回 404（2026-11 实测），官方 SDK 也用 ws。
 import NodeWebSocket from 'ws';
 import { errorMessage } from '../../../shared/core/index.js';
-import type { BotState, BotStatus, InboxChannel, InboxIncoming } from '../../../shared/import/index.js';
+import type { BotState, BotStatus, InboxChannel, InboxIncoming } from '../../../shared/inbox/index.js';
 import { storeMessage } from './inbound.js';
 import { BotAuthError, BotFailure, type BotCredentials, type BotLink, type BotMessage, type BotProtocol } from './protocol.js';
 

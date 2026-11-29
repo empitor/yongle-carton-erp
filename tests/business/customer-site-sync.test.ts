@@ -11,7 +11,8 @@ import { DataManagementService } from '../../server/admin/data-management-servic
 import { sales } from '../../server/sales/index.js';
 import { deliveryForm } from '../../server/documents/delivery-form.js';
 import { docFieldKey } from '../../shared/documents/index.js';
-import { today, type Customer } from '../../shared/core/index.js';
+import { today } from '../../shared/core/index.js';
+import type { Customer } from '../../shared/business/index.js';
 import { historyView, type FlowDocView } from '../../shared/business/index.js';
 import { actor, superActor } from '../support/actor-fixture.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';

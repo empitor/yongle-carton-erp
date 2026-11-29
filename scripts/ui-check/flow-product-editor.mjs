@@ -9,7 +9,7 @@ const step = (name, fn) => stepOn(page, name, fn);
 let shots = 0;
 const shot = (label) => page.screenshot({ path: `${SP}/pe${String(++shots).padStart(2, '0')}-${label}.png` });
 const api = (path) => page.evaluate(async (p) => (await fetch(p)).json(), path);
-// 和 shared/core/product-details.ts 的 PRODUCT_CUSTOMER_LOCKED、src/editors/ProductEditor.tsx 的说明同一句
+// 和 shared/business/sales/product-details.ts 的 PRODUCT_CUSTOMER_LOCKED、src/editors/ProductEditor.tsx 的说明同一句
 const LOCKED = '这个产品已经下过单，不能更改所属客户；要给别的客户用请新建一份。';
 const FREE = '填了客户只出现在该客户的订单里；留空所有客户订单都能选。';
 const READ_FAILED = '未能确认产品是否下过单，已锁定所属客户，刷新后重试。';

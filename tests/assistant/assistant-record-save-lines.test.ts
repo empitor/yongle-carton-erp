@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sales } from '../../server/sales/index.js';
-import { DEFAULT_SITE_NAME } from '../../shared/core/index.js';
+import { DEFAULT_SITE_NAME } from '../../shared/business/index.js';
 import { toolsOf } from '../support/assistant-fixture.js';
 import { clerk, flowFixture } from '../support/flow-fixture.js';
 

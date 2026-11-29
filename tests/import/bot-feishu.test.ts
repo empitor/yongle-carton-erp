@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FragmentCache, decodeFrame, encodeFrame, headerOf, type FeishuFrame } from '../../server/inbox/bots/feishu-frame.js';
 import { feishuMessageParts, feishuProtocol } from '../../server/inbox/bots/feishu.js';
-import { INBOX_MAX_FILE } from '../../shared/import/inbox.js';
+import { INBOX_MAX_FILE } from '../../shared/inbox/index.js';
 import { FEISHU_TOKEN } from './bot-fakes.js';
 import { FAKE_APP } from './bot-fakes-http.js';
 import { botHarness, until } from './bot-harness.js';

@@ -7,7 +7,8 @@
 import { sales } from '../sales/index.js';
 import { createHash } from 'node:crypto';
 import { AppError, failureMessage, requirePermission } from '../core/index.js';
-import { FINISHED_UNIT, fieldLabel, linePriceExact, pageHref, plainPrice } from '../../shared/core/index.js';
+import { FINISHED_UNIT, linePriceExact, pageHref, plainPrice } from '../../shared/core/index.js';
+import { fieldLabel } from '../../shared/business/index.js';
 import { orderTaxText } from '../../shared/business/index.js';
 import { prepare } from './order-import-prepare.js';
 import { attach } from './order-import-intake.js';

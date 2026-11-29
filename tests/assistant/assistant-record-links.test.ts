@@ -7,7 +7,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { recordLink } from '../../server/assistant/tools/modules.js';
-import { flowDocHref, pageParams } from '../../shared/core/index.js';
+import { flowDocHref } from '../../shared/business/index.js';
+import { pageParams } from '../../shared/core/index.js';
 
 test('助手给的记录链接直接打开那一条，不靠搜索', () => {
   assert.equal(recordLink('arrivals', { id: 7 }), flowDocHref('arrival', 7));

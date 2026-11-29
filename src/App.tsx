@@ -1,6 +1,7 @@
 import { Suspense, useState } from 'react';
 import { AlertCircle, Check, Info } from 'lucide-react';
-import { APP_VERSION, financeOnlyAccount, isFinancePage, pageHref, pageTitle } from '../shared/core/index';
+import { APP_VERSION, financeOnlyAccount, pageHref, pageTitle } from '../shared/core/index';
+import { isFinancePage } from '../shared/finance/index';
 import { BrandLogo, canEditBusiness, canViewFinance, ErrorBoundary, FormMessage, PageHeading, useAuthState, useBackLayer, type AuthState } from './ui/index';
 import { useAppHome } from './app-bridge';
 import { FilingLine } from './FilingLine';

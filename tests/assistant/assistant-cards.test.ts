@@ -9,7 +9,7 @@ import { assistantFixture, confirmCard, lastCard } from '../support/assistant-fi
 import { messageText } from '../support/fake-deepseek.js';
 import type { ChatCall } from '../support/fake-deepseek-wire.js';
 import { AppError, count, localAdministratorActor } from '../../server/core/index.js';
-import { customerSchema, productSchema } from '../../shared/core/domain.js';
+import { customerSchema, productSchema } from '../../shared/business/index.js';
 import { updateDocumentInfo } from '../../server/flow/index.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { correctionFixture } from '../support/receive-fixture.js';

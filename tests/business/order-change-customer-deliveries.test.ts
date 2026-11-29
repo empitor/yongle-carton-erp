@@ -7,7 +7,7 @@ import '../../server/import/index.js';
 import assert from 'node:assert/strict';
 import { sales } from '../../server/sales/index.js';
 import { updateDocumentInfo } from '../../server/flow/index.js';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 import type { FlowDocView } from '../../shared/business/index.js';
 import { splitDeliveryFixture } from '../support/maintenance-fixture.js';
 

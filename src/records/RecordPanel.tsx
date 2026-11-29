@@ -1,9 +1,8 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { specLine } from '../../shared/business/index';
+import { specLine, orderDisplayStatus } from '../../shared/business/index';
 import { DetailPanel } from '../ui/index';
 import { ActionBar, FormMessage, StatusChip } from '../ui/index';
 import { purchasingDetails } from './PurchasingDetails';
-import { orderDisplayStatus } from '../../shared/core/index';
 import { type RecordEntity } from '../../shared/business/index';
 import { productIncomplete } from '../../shared/business/index';
 import { CustomerDetail, ProductDetail, productSize } from './PartyProductDetails';
@@ -17,7 +16,7 @@ import type { StockItemView } from '../../shared/business/index';
 const join = (parts: unknown[]) => parts.filter(Boolean).join(' · ') || undefined;
 
 /**
- * 成品库存的规格说明是“尺寸 / 材质 / 楞型 / 加工要求”拼成的（shared/core/domain.ts 的 specification），
+ * 成品库存的规格说明是“尺寸 / 材质 / 楞型 / 加工要求”拼成的（shared/business/sales/specification.ts 的 specification），
  * 材质、楞型另外再写时会重复。这里判断某个值是不是已经是规格说明里的一段；
  * specWithoutMaterial 去掉规格说明里和材质、楞型一样的段，给有单独“材质 / 楞型”一栏的列表用。
  */

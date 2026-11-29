@@ -1,6 +1,6 @@
 import { useAuthState, ActionBar, Facts, Hint, Section, StatusChip, type RecordAction, yuan } from '../ui/index';
 import {
-  fieldTitle, financeOnlyAccount, flowDocHref, pageHref, pageIdOf, percentFromTaxRateBp, plainPrice, shownTaxRate,
+  fieldTitle, financeOnlyAccount, pageHref, pageIdOf, pageRegistry, percentFromTaxRateBp, plainPrice, shownTaxRate,
 } from '../../shared/core/index';
 import { documentTaxRate, missingAmountName } from '../../shared/finance/index';
 import { documentName, metricNames, sourceMonthName } from './labels';
@@ -42,13 +42,13 @@ function sourceLink(row: SourceRow, business: boolean): { label: string; href: s
   return null;
 }
 
-/** 打开送货单、到货单（业务页面的地址）；别的来源没有单据页面 */
+/** 打开送货单、到货单（经基础层链接登记复用业务单据地址）；别的来源没有单据页面 */
 export function businessDocLink(kind: unknown, id: unknown): { label: string; href: string } | null {
   const doc = Number(id);
   if (!Number.isSafeInteger(doc) || doc <= 0) return null;
-  if (kind === 'delivery') return { label: '打开送货单', href: flowDocHref('delivery', doc) };
-  if (kind === 'arrival') return { label: '打开到货单', href: flowDocHref('arrival', doc) };
-  return null;
+  if (kind !== 'delivery' && kind !== 'arrival') return null;
+  const href = pageRegistry.recordHref(kind, doc);
+  return href ? { label: kind === 'delivery' ? '打开送货单' : '打开到货单', href } : null;
 }
 
 /** 纯财务账号打不开业务页面，不给它们死链 */

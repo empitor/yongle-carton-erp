@@ -9,7 +9,8 @@ import { Store, AppError, localAdministratorActor, type Actor } from '../../serv
 import { AuthManager } from '../../server/accounts/index.js';
 import { FlowService } from '../../server/flow/index.js';
 import { OperationsService } from '../../server/operations/index.js';
-import { customerSchema, today } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
+import { today } from '../../shared/core/domain.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { cookieOf, startHttp, startProxied, stateActor } from '../support/http-fixture.js';
 import { readAs } from '../support/read-result.js';

@@ -1,4 +1,4 @@
-import type { FlowKind } from '../../../shared/core/index.js';
+import type { FlowKind } from '../../../shared/business/index.js';
 import { z } from 'zod';
 import type { Actor, Store } from '../../core/index.js';
 import { AppError, nextAutoId, one, rows } from '../../core/index.js';

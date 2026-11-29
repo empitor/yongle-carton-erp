@@ -5,7 +5,7 @@
 import type { Actor, Store } from '../../core/index.js';
 import type { AiSettingsManager, ChatTool, PromptPresetManager, ToolChatMessage } from '../../ai/index.js';
 import type { DeepSeekThinking } from '../../../shared/ai/index.js';
-import type { AssistantAttachment } from '../../../shared/core/index.js';
+import type { AssistantAttachment } from '../../../shared/assistant/index.js';
 import type { AssistantSpeaker, InterimSaid, PlanCard, TurnFacts, WebSource } from '../../../shared/assistant/index.js';
 import type { AgentBudgetLimits, AgentExecutionBudget } from '../budget.js';
 import type { AssistantTools } from '../tools.js';

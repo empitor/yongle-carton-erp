@@ -1,12 +1,13 @@
 import { LIST_PAGE_SIZE, call, readAuthState, uploadFile } from '../ui/index';
 import {
   inboxChannels,
+  type BotChannel,
   type ConvertedKind,
   type InboxApi,
   type InboxStatus,
-} from '../../shared/import/index';
+} from '../../shared/inbox/index';
 
-/** 收件箱的请求（/inbox 下，接口表 shared/import/inbox-api.ts），页面和服务接口都从这里发。 */
+/** 收件箱的请求（/inbox 下，接口表 shared/inbox/inbox-api.ts），页面和服务接口都从这里发。 */
 const inbox = call<InboxApi>();
 
 /** 列表的筛选：处理状态、来源（空是全部）、关键词、页码 */
@@ -50,3 +51,8 @@ export async function uploadInboxFiles(files: File[]) {
       failure: file.name + ' 上传失败',
     });
 }
+
+/** 消息接入：各家机器人的设置和连接状态 */
+export const readBots = () => inbox('GET /inbox/bots');
+export const saveBot = (channel: BotChannel, body: InboxApi['POST /inbox/bots/:channel']['body']) =>
+  inbox('POST /inbox/bots/:channel', { params: { channel }, body });

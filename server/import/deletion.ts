@@ -44,9 +44,5 @@ registerRecordDeletion('识别导入', 'orders', (store, ctx, orderId) => {
 registerReset({
   module: '识别导入',
   order: 20,
-  statements: [
-    'DELETE FROM inbox_items',
-    'DELETE FROM inbox_files',
-    'DELETE FROM import_executions',
-  ],
+  statements: ['DELETE FROM import_executions'],
 });

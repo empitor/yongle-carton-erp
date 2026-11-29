@@ -20,8 +20,8 @@ import type { WorkflowContext } from '../../server/assistant/order-import-state.
 import { field } from '../../server/assistant/chat/result-fields.js';
 import { documentInboxTools } from '../../server/assistant/tools/documents-inbox.js';
 import { resetPreview, systemBackup, systemCheck, systemStatus } from '../../server/assistant/tools/system.js';
-import { productSchema } from '../../shared/core/domain.js';
-import type { AssistantAttachment } from '../../shared/core/index.js';
+import { productSchema } from '../../shared/business/index.js';
+import type { AssistantAttachment } from '../../shared/assistant/index.js';
 import { actor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
 

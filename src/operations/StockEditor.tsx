@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type SubmitEvent } from 'react';
 import { z } from 'zod';
-import { errorMessage, pageHref, type Product, stockKinds } from '../../shared/core/index';
-import { type StockItemView } from '../../shared/business/index';
+import { errorMessage, pageHref } from '../../shared/core/index';
+import { type StockItemView, type Product, stockKinds } from '../../shared/business/index';
 import { EditorFooter, FormMessage, Hint, ManagementDialog, textField } from '../ui/index';
 import { readProductStock, readStockItem, saveStockItem } from '../warehouse/stock-api';
 import { blankStock } from './purchase-seed';

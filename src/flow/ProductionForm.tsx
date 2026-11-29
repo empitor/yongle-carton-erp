@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import type { FlowDocView } from '../../shared/business/index';
-import { FINISHED_UNIT, today, fieldLabel } from '../../shared/core/index';
+import { FINISHED_UNIT, today } from '../../shared/core/index';
+import { fieldLabel } from '../../shared/business/index';
 import { FormField, FormMessage, FormSection } from '../ui/index';
 import type { CatalogLists } from '../recordkit/catalog-api';
 import { AddRow } from './CorrectionParts';

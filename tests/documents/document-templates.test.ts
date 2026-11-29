@@ -18,6 +18,7 @@ import { DocumentTemplateSettings } from '../../server/documents/settings.js';
 import { BusinessDocuments } from '../../server/documents/service.js';
 import { BusinessReset } from '../../server/admin/business-reset.js';
 import '../../server/import/index.js';
+import '../../server/inbox/index.js';
 import { FlowService } from '../../server/flow/index.js';
 import { actor } from '../support/actor-fixture.js';
 

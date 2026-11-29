@@ -1,5 +1,5 @@
 import { pageHref } from '../../shared/core/index';
-import type { InboxChannelOption, InboxStatus } from '../../shared/import/index';
+import type { InboxChannelOption, InboxStatus } from '../../shared/inbox/index';
 import { ListToolbar } from '../ui/index';
 import type { useInboxList } from './useInboxList';
 

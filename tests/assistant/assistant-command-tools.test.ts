@@ -9,7 +9,7 @@ import { assistantFixture } from '../support/assistant-fixture.js';
 import { toolResultSent } from '../support/fake-deepseek.js';
 import type { ChatBody } from '../support/fake-deepseek-wire.js';
 import { commonCommands } from '../../server/assistant/command-directory.js';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 import { actor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
 

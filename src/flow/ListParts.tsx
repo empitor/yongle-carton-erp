@@ -1,4 +1,4 @@
-import type { FlowKind } from '../../shared/core/index';
+import type { FlowKind } from '../../shared/business/index';
 import type { ReactNode } from 'react';
 import { flowStatusChoices } from '../../shared/business/index';
 import { FilterRow } from '../ui/index';

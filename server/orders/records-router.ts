@@ -2,12 +2,11 @@ import { orderedCustomersByProduct, productHasOrders, sales } from '../sales/ind
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { InputError, includeArchivedFor, includeArchivedForRecord, isSuperMode, notFound, onceByRequest, operationRequest, requirePermission, route, type RequestAuth, type Store } from '../core/index.js';
-import { trackedOrderViewSchema } from '../../shared/core/index.js';
 import { customerList, listFields, orderList, productList } from './record-lists.js';
 import { ORDER_NOT_FOUND, manualWrite } from './service.js';
 import { assertOrderStatusKept, changeOrderStatus } from './order-status.js';
 import { trackedOrder } from './tracked-orders.js';
-import { recordStatusActions, type RecordsApi } from '../../shared/business/index.js';
+import { recordStatusActions, type RecordsApi, trackedOrderViewSchema } from '../../shared/business/index.js';
 
 /*
  * 客户、产品、订单的接口（挂在 /api 下，接口表 shared/business/orders/records-api.ts）：列表、单条、新建、修改，订单的状态动作。

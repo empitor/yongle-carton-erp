@@ -1,3 +1,4 @@
+import { PASSWORD_MAX_LENGTH, passwordHint, passwordPattern } from '../shared/accounts/index';
 import { LabeledPasswordField } from './ui/index';
 import { authPost } from './auth-api';
 import { LoginAlert, LoginCard } from './LoginCard';
@@ -26,7 +27,13 @@ export function NameField({ form, autoFocus, placeholder }: { form: LoginForm; a
 
 /** 新密码（带规则提示） */
 const NewPassword = ({ label, value, change }: { label: string; value: string; change: (v: string) => void }) => (
-  <LabeledPasswordField label={label} value={value} onChange={change} autoComplete="new-password" rule />
+  <LabeledPasswordField
+    label={label}
+    value={value}
+    onChange={change}
+    autoComplete="new-password"
+    rule={{ pattern: passwordPattern, hint: passwordHint, maxLength: PASSWORD_MAX_LENGTH }}
+  />
 );
 
 /** 首次使用：在服务器本机建立第一个管理员账号；从域名进来的只能看到提示 */

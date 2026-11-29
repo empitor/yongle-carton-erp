@@ -1,8 +1,10 @@
-import { PRODUCT_CUSTOMER_LOCKED, TEXT_MAX, errorMessage, legacyCents, plainPrice, priceFromCents, fieldLabel, fieldTitle } from '../../shared/core/index';
+import { TEXT_MAX, errorMessage, legacyCents, plainPrice, priceFromCents } from '../../shared/core/index';
+import {
+  PRODUCT_CUSTOMER_LOCKED, fieldLabel, fieldTitle, convertDimension, normalizeDimensionUnit, dimensionKeys,
+  specification, type Customer, type Product, type ProductInput,
+} from '../../shared/business/index';
 import { useEffect, useId, useState, type SubmitEvent } from 'react';
 import DimensionUnitSelect from './DimensionUnitSelect';
-import { convertDimension, normalizeDimensionUnit, dimensionKeys } from '../../shared/core/index';
-import { specification, type Customer, type Product, type ProductInput } from '../../shared/core/index';
 import { ManagementDialog, notify } from '../ui/index';
 import { FormField, FormMessage, FormSection } from '../ui/index';
 import { ArchiveFooter } from './party-fields';

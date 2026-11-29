@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
 import { createBusinessService } from '../../server/orders/index.js';
 import { localAdministratorActor, count, type Actor } from '../../server/core/index.js';
-import { closedOrder, deliverableOrder, effectiveOrder, orderDisplayStatus, productSchema, statuses, uncountedOrderStatuses } from '../../shared/core/domain.js';
+import { closedOrder, deliverableOrder, effectiveOrder, orderDisplayStatus, productSchema, statuses, uncountedOrderStatuses } from '../../shared/business/index.js';
 import { buildToday } from '../../server/overview/workbench.js';
 import { orderNextSteps } from '../../shared/business/index.js';
 import { materialByOrder } from '../../server/operations/index.js';

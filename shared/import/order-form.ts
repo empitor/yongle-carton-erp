@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_ORDER_LINES } from '../core/index.js';
+import { MAX_ORDER_LINES } from '../business/index.js';
 import {
   blankField,
   DRAFT_NOTE_MAX,

@@ -1,12 +1,14 @@
 import { sales } from '../sales/index.js';
 import type { z } from 'zod';
 import type { Store } from '../core/index.js';
-import { FINISHED_UNIT, finishedUnit, percentFromTaxRateBp, readTaxRate, type Product, type ProductInput } from '../../shared/core/index.js';
-import { customerSchema, orderSchema, plannedOrderSchema, productSchema } from '../../shared/core/index.js';
+import { FINISHED_UNIT, finishedUnit, percentFromTaxRateBp, readTaxRate } from '../../shared/core/index.js';
+import type { Product, ProductInput } from '../../shared/business/index.js';
+import { customerSchema, orderSchema, plannedOrderSchema, productSchema } from '../../shared/business/index.js';
 import { legacyCents, MAX_PRICE_YUAN, PRICE_DECIMALS } from '../../shared/core/index.js';
 import { evaluateDraft, fieldLabels, type ImportMapping, type ImportWorkspaceView, type OrderDraft } from '../../shared/import/index.js';
 import { inspectCurrency } from '../../shared/core/index.js';
-import { fieldName, productCustomerIssue, productNotices, uniqueMessages, userError } from '../../shared/core/index.js';
+import { fieldName, productCustomerIssue, productNotices, uniqueMessages } from '../../shared/business/index.js';
+import { userError } from '../../shared/core/index.js';
 import { productFieldsFromDraft } from './product-input.js';
 
 type DraftLine = OrderDraft['lines'][number];

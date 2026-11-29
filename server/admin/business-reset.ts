@@ -20,6 +20,7 @@ type ResetImports = Pick<ImportManager, 'deleteAllWorkspaces' | 'clearArchive'>;
 /** 清业务数据必须有这几个模块各自清自己的表（server/core/records/deletion-rules.ts 的 registerReset；别的模块登记了也一起清），连财务一起清再加财务 */
 const businessModules = [
   '客户产品订单',
+  '收件箱',
   '识别导入',
   '单据流转',
   '采购库存',

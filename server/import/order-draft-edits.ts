@@ -9,7 +9,8 @@ import {
   type ImportMapping,
   type OrderDraft,
 } from '../../shared/import/index.js';
-import { dateSchema, normalizeDimensionUnit, parseDimension, convertDimension, dimensionKeys, readTaxRate } from '../../shared/core/index.js';
+import { dateSchema, readTaxRate } from '../../shared/core/index.js';
+import { normalizeDimensionUnit, parseDimension, convertDimension, dimensionKeys } from '../../shared/business/index.js';
 import { AppError } from '../core/index.js';
 import type { Workspace } from './workspace-document.js';
 

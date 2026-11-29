@@ -1,4 +1,5 @@
-import { FINISHED_UNIT, RAW_UNIT, nameWithCustomer, specification, type Product, fieldLabel } from '../../shared/core/index';
+import { FINISHED_UNIT, RAW_UNIT } from '../../shared/core/index';
+import { nameWithCustomer, specification, type Product, fieldLabel } from '../../shared/business/index';
 import { sizeText, type StockItemView } from '../../shared/business/index';
 import { Combobox, FormField, FormSection } from '../ui/index';
 import { DimensionFields } from './fields';

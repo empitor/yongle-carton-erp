@@ -2,7 +2,7 @@
 import { sales } from '../../server/sales/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 import { Store, count } from '../../server/core/index.js';
 import { FinanceEvents } from '../../server/finance/events/events.js';
 import { FinanceEventViews } from '../../server/finance/events/event-views.js';

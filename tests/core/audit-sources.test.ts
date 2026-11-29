@@ -8,7 +8,7 @@ import { DataManagementService } from '../../server/admin/data-management-servic
 import { recordContext } from '../../server/overview/record-context.js';
 import { localAdministratorActor } from '../../server/core/index.js';
 import { AUDIT_SOURCE, auditSourceNames } from '../../shared/core/audit-sources.js';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 import { assistantFixture, confirmCard } from '../support/assistant-fixture.js';
 import { startHttp } from '../support/http-fixture.js';
 import { actor, superActor } from '../support/actor-fixture.js';

@@ -1,0 +1,37 @@
+/* 表格里的小件，几个模块的列表都用：点了看详情的编号按钮（.row-key）、第二行小字（.sub） */
+.row-key {
+  display: inline;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: inherit;
+  box-shadow: none;
+}
+.row-key:hover:not(:disabled) {
+  background: none;
+  color: var(--accent-ink);
+  text-decoration: underline;
+}
+.sub {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  margin-top: var(--space-2xs);
+}
+/* 列表里的第二行小字：比正文小一号；在表格里跟在正文后面同一行 */
+.business-records .sub {
+  font-size: var(--text-xs);
+  line-height: 1.7;
+}
+.business-records .unified-table-region .sub {
+  display: inline;
+  margin-left: var(--space-2xs);
+  color: var(--text-secondary);
+}

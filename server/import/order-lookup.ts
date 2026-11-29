@@ -1,7 +1,7 @@
 import { sales } from '../sales/index.js';
 import { z } from 'zod';
 import { many, rows, type Store } from '../core/index.js';
-import type { Order } from '../../shared/core/index.js';
+import type { Order } from '../../shared/business/index.js';
 import { looseKey, nameKey } from '../../shared/core/index.js';
 
 /**

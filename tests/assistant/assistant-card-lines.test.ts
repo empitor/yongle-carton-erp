@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import type { SQLOutputValue } from 'node:sqlite';
 import { localAdministratorActor } from '../../server/core/index.js';
 import { cardChanges } from '../../shared/business/index.js';
-import { fieldName } from '../../shared/core/index.js';
+import { fieldName } from '../../shared/business/index.js';
 import type { HistoryRefs } from '../../shared/business/index.js';
 import type { ToolPlan } from '../../server/assistant/plan-rules.js';
 import type { ToolContext } from '../../server/assistant/tools/context.js';

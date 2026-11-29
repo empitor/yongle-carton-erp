@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fieldLabel, fieldTitle } from '../core/index.js';
+import { fieldLabel, fieldTitle } from '../business/index.js';
 import { optionalDocumentFields } from './document-fields.js';
 /** 单据抬头里的我方公司名（模板没填公司名时也印它）。 */
 export const factoryName = '宁波甬勒包装制品有限公司';
@@ -40,7 +40,7 @@ const documentColumnKeys = [
 ] as const;
 export type DocumentColumn = (typeof documentColumnKeys)[number];
 /**
- * 明细列的列名：和业务同一栏目的用栏目登记表的叫法（shared/core/field-names.ts），只有导出单据才有的列写在这里。
+ * 明细列的列名：和业务同一栏目的用栏目登记表的叫法（shared/business/sales/field-names.ts），只有导出单据才有的列写在这里。
  * “规格及尺寸”印的是规格和尺寸拼在一起（server/documents/forms.ts 的 joinSpecification），保留这个名字。
  */
 export const documentColumns = {

@@ -1,7 +1,8 @@
 // 数量和单位的边界：带空格的数量、报错文字、千分整数写回文字去尾零、单位没填时的默认单位。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { quantityString, quantityUnits, rawUnit, stockUnit } from '../../shared/core/index.js';
+import { quantityString, quantityUnits, rawUnit } from '../../shared/core/index.js';
+import { stockUnit } from '../../shared/business/index.js';
 
 test('数量前后带空格应该照样换算成千分整数', () => {
   assert.equal(quantityUnits(' 1.5 '), 1500);

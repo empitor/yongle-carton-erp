@@ -22,7 +22,7 @@ import { promptModules } from '../../shared/ai/index.js';
 import { copyAutomaticBackup } from '../../server/core/backup/backup-auto.js';
 import { supportedDatabaseVersions } from '../../server/core/backup/backup-check.js';
 import { APP_VERSION } from '../../shared/core/version.js';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 import { AuthManager } from '../../server/accounts/index.js';
 import { InboxService } from '../../server/inbox/service.js';
 import * as ai from '../../server/ai/index.js';

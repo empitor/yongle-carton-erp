@@ -11,7 +11,7 @@ import { DocumentTemplateSettings } from '../../server/documents/settings.js';
 import { correctDocument, planCorrection } from '../../server/flow/index.js';
 import { storedDocument } from '../../server/flow/documents/read.js';
 import { defaultTemplateColumns } from '../../shared/documents/index.js';
-import { orderSchema, productSchema, specification } from '../../shared/core/domain.js';
+import { orderSchema, productSchema, specification } from '../../shared/business/index.js';
 import { localAdmin, workbenchFixture } from '../support/flow-fixture.js';
 import { shipOnDocDate } from '../support/ship-date.js';
 import { manualWrite } from '../support/business-base-fixture.js';

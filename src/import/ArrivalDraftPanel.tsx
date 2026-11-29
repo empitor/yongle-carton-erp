@@ -8,7 +8,7 @@ import { SEND_NOTE } from './ImportDialog';
 import ReviewIssues from './ReviewIssues';
 import { useArrivalDraft } from './useArrivalDraft';
 import type { useOrderWorkspace } from './useOrderWorkspace';
-import { fieldShort, flowDocHref } from '../../shared/core/index';
+import { fieldShort, flowDocHref } from '../../shared/business/index';
 
 const fieldset = { border: 0, padding: 0, margin: 0, minWidth: 0 };
 type Arrival = ReturnType<typeof useArrivalDraft>;

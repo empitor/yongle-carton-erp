@@ -19,9 +19,9 @@ import {
 import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
 import { deletionImpactView } from '../../src/recordkit/deletion-impact.js';
 import { OrderBatchService } from '../../server/operations/index.js';
-import { customerSchema, orderSchema, productSchema } from '../../shared/core/domain.js';
-import { InboxService } from '../../server/inbox/service.js';
-import type { InboxIncoming } from '../../shared/import/inbox.js';
+import { customerSchema, orderSchema, productSchema } from '../../shared/business/index.js';
+import { InboxService } from '../../server/inbox/index.js';
+import type { InboxIncoming } from '../../shared/inbox/index.js';
 import { listingFixture, mergeIntoBatch, orderWithImports, setup } from '../support/delete-fixture.js';
 import { z } from 'zod';
 import { actor, superActor } from '../support/actor-fixture.js';
@@ -213,8 +213,8 @@ test('收件箱清空以后，新消息的编号接着往上走，不回到 1', 
     });
     inbox.ingest(incoming('a'));
     const second = inbox.ingest(incoming('b'));
-    // 按识别导入登记的清空规则清（初始化用的就是它）；转单记录、审计里还留着旧消息的编号
-    for (const rule of resetParticipants(['识别导入'], false).filter((r) => r.module === '识别导入')) resetClear(store, rule);
+    // 按收件箱登记的清空规则清（初始化用的就是它）；转单记录、审计里还留着旧消息的编号
+    for (const rule of resetParticipants(['收件箱'], false).filter((r) => r.module === '收件箱')) resetClear(store, rule);
     assert.equal(count(store.db, 'SELECT COUNT(*) FROM inbox_items'), 0, '收件箱清空了');
     const next = inbox.ingest(incoming('c'));
     assert.equal(Number(next.id), Number(second.id) + 1);

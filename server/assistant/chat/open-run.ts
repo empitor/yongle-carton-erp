@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AppError, exists, inSavepoint, one, parseStoredJson, rows } from '../../core/index.js';
 import type { Actor } from '../../core/index.js';
-import type { AssistantAttachment } from '../../../shared/core/index.js';
+import type { AssistantAttachment } from '../../../shared/assistant/index.js';
 import { financeOnlyAccount, pageParams } from '../../../shared/core/index.js';
 import { AgentExecutionBudget } from '../budget.js';
 import type { WorkflowContext } from '../order-import-state.js';

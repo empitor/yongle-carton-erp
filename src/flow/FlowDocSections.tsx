@@ -1,4 +1,5 @@
-import { quantityString, fieldLabel, fieldShort } from '../../shared/core/index';
+import { quantityString } from '../../shared/core/index';
+import { fieldLabel, fieldShort } from '../../shared/business/index';
 import { planDate, type ArrivalDaily, type DeliveryDaily, type FlowDocView } from '../../shared/business/index';
 import type { CatalogLists } from '../recordkit/catalog-api';
 import { Facts, Section } from '../ui/index';

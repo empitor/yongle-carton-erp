@@ -1,5 +1,5 @@
 // 关联记录与修改历史（server/overview/record-context.ts）：每类业务和单据列出哪些上下游、按顺序，归档的带标记；只按编号读。内存库、虚构数据。
-import type { FlowKind } from '../../shared/core/index.js';
+import type { FlowKind } from '../../shared/business/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { OperationsService } from '../../server/operations/index.js';

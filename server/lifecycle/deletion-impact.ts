@@ -2,7 +2,8 @@ import type { z } from 'zod';
 import { type DeletionGraph, type DeletionRow as Row, textOf } from '../core/index.js';
 import { deletionLabel } from '../core/index.js';
 import { flowEntity, flowEntityPrefix, flowNames, movementSource, type impactRowSchema } from '../../shared/business/index.js';
-import { quantityString, flowKinds } from '../../shared/core/index.js';
+import { quantityString } from '../../shared/core/index.js';
+import { flowKinds } from '../../shared/business/index.js';
 import type { InventoryEffectInput } from './deletion-summary.js';
 
 /*

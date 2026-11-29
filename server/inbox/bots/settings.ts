@@ -1,14 +1,22 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
-import { InputError, configDirectory, one, openVersionedSqlite, registerVersionedSqlite, rows } from '../../core/index.js';
-import { platformProtector, type SecretProtector } from '../../ai/index.js';
+import {
+  InputError,
+  configDirectory,
+  one,
+  openVersionedSqlite,
+  credentialProtection,
+  registerVersionedSqlite,
+  rows,
+  type SecretProtector,
+} from '../../core/index.js';
 import {
   botChannels,
   botCredentialLabels,
   botSettingsSchema,
   inboxChannelLabels,
   type BotChannel,
-} from '../../../shared/import/index.js';
+} from '../../../shared/inbox/index.js';
 import type { BotCredentials } from './protocol.js';
 
 /** 和 AI 密钥一样放在业务库之外（配置目录下的 bots/bots.sqlite），Secret 只存加密后的内容。 */
@@ -40,7 +48,7 @@ export class BotSettings {
   private db: DatabaseSync;
   constructor(
     file: string,
-    private protector: SecretProtector = platformProtector,
+    private protector: SecretProtector = credentialProtection.protector,
   ) {
     this.db = openVersionedSqlite(file, botDatabase);
   }

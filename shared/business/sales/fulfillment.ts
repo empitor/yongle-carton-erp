@@ -1,11 +1,8 @@
-import { quantityString, UNITS_PER_QUANTITY } from './quantity.js';
+import { quantityString, UNITS_PER_QUANTITY } from '../../core/index.js';
 
 /** 发货进度的三种说法（订单整体、每行明细都用） */
 export const shippingProgresses = ['未发货', '部分发货', '已发完'] as const;
 export type ShippingProgress = (typeof shippingProgresses)[number];
-export function arrivalLineStatus(planned: number, received: number) {
-  return received >= planned ? '已到齐' : received > 0 ? '部分到货' : '未到货';
-}
 function shippingLineStatus(planned: number, shipped: number): ShippingProgress {
   return shipped >= planned ? '已发完' : shipped > 0 ? '部分发货' : '未发货';
 }

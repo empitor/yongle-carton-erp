@@ -1,5 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import '../shared/ai/index';
+import '../shared/system/index';
 import App from './App';
 import { SlotProvider } from './ui/index';
 import { assembleSlots } from './slots';
@@ -21,6 +23,8 @@ import './recordkit/sales.css';
 import './ui/list-toolbar.css';
 // 排在 ui/buttons.css、ui/forms.css、ui/list-layout.css 之后
 import './recordkit/kit.css';
+// 排在 ui/buttons.css、ui/forms.css、ui/list-layout.css、ui/list-toolbar.css、recordkit/kit.css 之后
+import './ui/table-text.css';
 // 排在 ui/buttons.css、ui/forms.css、ui/list-layout.css、ui/list-toolbar.css、recordkit/kit.css 之后
 import './flow/flow-list.css';
 import './records/overview.css';
@@ -49,7 +53,7 @@ import './finance/books.css';
 // 排在 finance/finance.css 之后
 import './finance/cash.css';
 import './finance/finance-forms.css';
-import './import/inbox.css';
+import './inbox/inbox.css';
 // 排在 ui/forms.css、ui/list-layout.css 之后
 import './import/order-import.css';
 import './import/ai-import-lines.css';
@@ -58,7 +62,7 @@ import './import/ai-import-files.css';
 // 排在 import/order-import.css 之后
 import './import/ai-import.css';
 import './admin/accounts.css';
-import './admin/channels.css';
+import './inbox/channels.css';
 // 排在 ui/buttons.css 之后
 import './admin/ai-settings.css';
 import './admin/prompts.css';

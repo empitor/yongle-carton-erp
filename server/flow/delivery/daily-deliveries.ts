@@ -1,6 +1,7 @@
 import { sales } from '../../sales/index.js';
 import { z } from 'zod';
-import { lineShippingProgress, quantityUnits, type Order } from '../../../shared/core/index.js';
+import { quantityUnits } from '../../../shared/core/index.js';
+import { lineShippingProgress, type Order } from '../../../shared/business/index.js';
 import type { DeliveryDaily } from '../../../shared/business/index.js';
 import type { Store } from '../../core/index.js';
 import { many, rows } from '../../core/index.js';

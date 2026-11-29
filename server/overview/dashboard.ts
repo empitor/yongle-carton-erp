@@ -3,9 +3,12 @@ import { z } from 'zod';
 import { many, parseStoredJson, rows as tables, type Store } from '../core/index.js';
 import { flowDocumentSchema, flowStatus, purchaseState } from '../../shared/business/index.js';
 import { buildWorkbench } from './workbench.js';
-import { dateSchema, displayOrderStatuses, orderDisplayStatus, pageHref, today, type TrackedOrder } from '../../shared/core/index.js';
+import { dateSchema, pageHref, today } from '../../shared/core/index.js';
+import {
+  displayOrderStatuses, orderDisplayStatus, type TrackedOrder, closedOrder, deliverableOrder, effectiveOrder,
+} from '../../shared/business/index.js';
 import type { Dashboard } from '../../shared/business/index.js';
-import { closedOrder, deliverableOrder, effectiveOrder, monthsBefore } from '../../shared/core/index.js';
+import { monthsBefore } from '../../shared/core/index.js';
 import { documentValueCents, sumMoney } from '../../shared/business/index.js';
 import { quantityString } from '../../shared/core/index.js';
 import { FlowService } from '../flow/index.js';

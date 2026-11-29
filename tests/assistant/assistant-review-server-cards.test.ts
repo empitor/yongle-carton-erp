@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 import { jsonValue, type ThreadView } from '../../shared/assistant/index.js';
 import { reviewView } from '../../src/assistant/review-view.js';
 import { afterExecuted, type ExecutedEffects } from '../../src/assistant/review-actions.js';

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Listed } from '../../shared/business/index';
-import { errorMessage, type Order } from '../../shared/core/index';
+import type { Listed, Order } from '../../shared/business/index';
+import { errorMessage } from '../../shared/core/index';
 import { canViewFinance, listen, useAuthState, useSlots, type Slots } from '../ui/index';
 import { TODAY_SHOWN } from './today-groups';
 import { loadPendingConfirm, loadToday } from './list-api';

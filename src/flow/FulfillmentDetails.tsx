@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { flowDocHref } from '../../shared/core/index';
-import { ARRIVAL_HISTORY_TITLE, type PurchaseView } from '../../shared/business/index';
+import { ARRIVAL_HISTORY_TITLE, type PurchaseView, flowDocHref } from '../../shared/business/index';
 import { businessStatusTone } from '../recordkit/record-meta';
 import { Section, StatusChip } from '../ui/index';
 import { flowSourceFileUrl } from './flow-api';

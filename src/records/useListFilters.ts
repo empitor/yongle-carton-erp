@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { pageHref, type DatePreset, type OrderView } from '../../shared/core/index';
+import { pageHref, type DatePreset } from '../../shared/core/index';
+import type { OrderView } from '../../shared/business/index';
 import { archivedRoute, recordRoute, readListFilters } from './record-filters';
 
 /**

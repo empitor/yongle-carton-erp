@@ -1,6 +1,9 @@
-import { closedOrder, deliverableOrder, effectiveOrder, quantityString, quantityUnits, safeUnits } from '../../core/index.js';
+import { quantityString, quantityUnits, safeUnits } from '../../core/index.js';
+import { closedOrder, deliverableOrder, effectiveOrder } from '../sales/domain.js';
 import { NO_DUE_DATE } from '../operations/schedule.js';
-import { lineSpecification, normalizeDimensionUnit, sameSpecification, specificationDifference, type TrackedOrder } from '../../core/index.js';
+import { lineSpecification, sameSpecification, specificationDifference } from '../sales/specification.js';
+import { normalizeDimensionUnit } from '../sales/product-details.js';
+import type { TrackedOrder } from '../sales/order-view.js';
 
 /** 比规格要用的库存品资料：规格说明（跟着产品）、长宽高和尺寸单位 */
 type SizedStock = {

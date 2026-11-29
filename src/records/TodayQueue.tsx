@@ -1,6 +1,8 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { displayAmount, errorMessage, finishedUnit, pageHref, superAdminAccount, today, type Order } from '../../shared/core/index';
-import type { FlowDocView, NextStep } from '../../shared/business/index';
+import {
+  displayAmount, errorMessage, finishedUnit, pageHref, superAdminAccount, today,
+} from '../../shared/core/index';
+import type { FlowDocView, NextStep, Order } from '../../shared/business/index';
 import { yuan, notify, beijingTime, canEditBusiness, useAuthState, useAction, ConfirmDialog, Facts, emit, FormMessage, Loading, type AuthState } from '../ui/index';
 import { BatchReceiveButton, OrderBatchButton } from '../operations/BatchCard';
 import TodaySide from './TodaySide';

@@ -1,6 +1,6 @@
 // 订单选错客户改回来（用户 2026-11-27 定）：产品属原客户、全部订单明细都在这张订单里，就和订单在同一个保存点里改归新客户，
 // 写产品修改历史；别的订单也用过的照旧拦；改过去撞查重照现有说法拦（同名不同尺寸材质的不拦）。
-// 判断在 shared/core/product-details.ts 的 productMovesWithOrder，保存在 server/orders/service.ts 的 saveOrderCommand。内存库、虚构数据。
+// 判断在 shared/business/sales/product-details.ts 的 productMovesWithOrder，保存在 server/orders/service.ts 的 saveOrderCommand。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { localAdministratorActor, many, type Actor } from '../../server/core/index.js';
 import { changeLifecycle } from '../../server/lifecycle/index.js';
 import { DataManagementService } from '../../server/admin/index.js';
-import { orderSchema, productCustomerIssue } from '../../shared/core/index.js';
+import { orderSchema, productCustomerIssue } from '../../shared/business/index.js';
 import { actor as baseActor, pageActor, superActor } from '../support/actor-fixture.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';

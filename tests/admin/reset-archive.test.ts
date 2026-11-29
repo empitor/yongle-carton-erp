@@ -25,9 +25,10 @@ import { clearArchiveNow, deferArchiveCleanup } from '../../server/admin/reset-a
 // 初始化要求单据导出登记了清空规则，不引它，单独跑这个文件会报“初始化要单据导出模块配合”
 import '../../server/finance/index.js';
 import '../../server/import/index.js';
+import '../../server/inbox/index.js';
 import '../../server/documents/index.js';
 import { AUDIT_SOURCE } from '../../shared/core/audit-sources.js';
-import { customerSchema, productSchema } from '../../shared/core/domain.js';
+import { customerSchema, productSchema } from '../../shared/business/index.js';
 import { AiSettingsManager } from '../../server/ai/settings-manager.js';
 import { testProtector as protector } from '../support/fake-deepseek.js';
 

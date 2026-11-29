@@ -30,6 +30,8 @@ import { assistantRouter } from './assistant/index.js';
 import { dataManagementRouter } from './admin/index.js';
 import { deletionRouter, lifecycleRouter } from './lifecycle/index.js';
 import { APP_VERSION } from '../shared/core/index.js';
+import '../shared/accounts/index.js';
+import '../shared/system/index.js';
 import { SERVICE_APP_NAME } from './local-service.js';
 
 type AppOptions = {
@@ -98,7 +100,7 @@ function staticSite(app: Express) {
     },
   }));
   app.get('/{*path}', (_req, res) =>
-    res.sendFile(resolve(dist, 'index.html'), { headers: { 'Cache-Control': 'no-cache' } }),
+    res.sendFile('index.html', { root: dist, headers: { 'Cache-Control': 'no-cache' } }),
   );
 }
 

@@ -6,14 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store, one, rows } from '../../server/core/index.js';
 import { ImportExecutionService } from '../../server/import/import-execution.js';
-import { productSchema } from '../../shared/core/domain.js';
+import { productSchema } from '../../shared/business/index.js';
 import { stockItemSchema } from '../../shared/business/index.js';
-import {
-  convertDimension,
-  normalizeDimensionUnit,
-  normalizedDimensions,
-  productNotices,
-} from '../../shared/core/product-details.js';
+import { convertDimension, normalizeDimensionUnit, normalizedDimensions, productNotices } from '../../shared/business/index.js';
 import { evaluateDraft } from '../../shared/import/draft-evaluation.js';
 import { standardOrderDraft } from '../../server/import/standard-order.js';
 import { docxFixture } from '../support/import-fixtures.js';

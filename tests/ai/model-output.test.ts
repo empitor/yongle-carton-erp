@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { draftFromForm, orderFormSchema, orderFormTool } from '../../shared/import/order-form.js';
 import { receiptFormTool, receiptFromForm } from '../../server/import/receipt-form.js';
-import { sameSpecification } from '../../shared/core/domain.js';
+import { sameSpecification } from '../../shared/business/index.js';
 import { isBadModelOutput, retryBadModelOutput } from '../../server/ai/model-retry.js';
 import { AiConnectionError } from '../../server/ai/errors.js';
 import { AppError } from '../../server/core/index.js';

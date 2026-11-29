@@ -4,7 +4,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createElement, createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { isFinancePage, isPageHref, pageIds, pageParams, pageShortTitle, pageTitle } from '../../shared/core/index.js';
+// 独立运行本文件时先加载全站页面登记（ui-capabilities.ts 顶层会调 pageHref）
+import '../../shared/accounts/index.js';
+import '../../shared/ai/index.js';
+import '../../shared/business/index.js';
+import '../../shared/import/index.js';
+import '../../shared/inbox/index.js';
+import '../../shared/system/index.js';
+import { isFinancePage } from '../../shared/finance/index.js';
+import { isPageHref, isPageId, pageParams, pageShortTitle, pageTitle, pages } from '../../shared/core/index.js';
 import { erpPages, pageLink } from '../../shared/assistant/assistant-navigation.js';
 import { uiCapabilities } from '../../shared/assistant/ui-capabilities.js';
 import Navigation from '../../src/Navigation.js';
@@ -15,7 +23,7 @@ test('导航入口渲染全部登记页面和财务页签', () => {
   const html = renderToStaticMarkup(
     createElement(Navigation, { page: 'dashboard', navigate: () => {}, finance: true, accounts: true, settings: true }),
   );
-  for (const id of pageIds) {
+  for (const id of Object.keys(pages).filter(isPageId)) {
     if (isFinancePage(id) || id === 'production' || id === 'warehouse') continue;
     assert.ok(html.includes(pageTitle(id)), '导航缺少页面：' + id);
   }
@@ -23,11 +31,11 @@ test('导航入口渲染全部登记页面和财务页签', () => {
   const finHtml = renderToStaticMarkup(
     createElement(Navigation, { page: 'finance', navigate: () => {}, financeOnly: true }),
   );
-  for (const id of pageIds) if (isFinancePage(id)) assert.ok(finHtml.includes(pageTitle(id)), '财务导航缺少：' + id);
+  for (const id of Object.keys(pages).filter(isPageId)) if (isFinancePage(id)) assert.ok(finHtml.includes(pageTitle(id)), '财务导航缺少：' + id);
 });
 
 test('助手用的页面名称覆盖全部登记页面且包含页面叫法', () => {
-  for (const id of pageIds) {
+  for (const id of Object.keys(pages).filter(isPageId)) {
     const desc = erpPages[id];
     const title = pageTitle(id);
     const short = pageShortTitle(id);

@@ -1,5 +1,8 @@
-import { RAW_UNIT, convertDimension, dimensionUnitNames, fieldLabel, fieldShort, fieldTitle, priceBases, priceBasisNames } from '../../shared/core/index';
-import type { DimensionUnit, FieldKey } from '../../shared/core/index';
+import { RAW_UNIT, priceBases, priceBasisNames } from '../../shared/core/index';
+import {
+  convertDimension, dimensionUnitNames, fieldLabel, fieldShort, fieldTitle,
+} from '../../shared/business/index';
+import type { DimensionUnit, FieldKey } from '../../shared/business/index';
 import { specLine } from '../../shared/business/index';
 import type { CatalogLists } from '../recordkit/catalog-api';
 import { FormField, RowDelete } from '../ui/index';

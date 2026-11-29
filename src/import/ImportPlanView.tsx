@@ -1,5 +1,6 @@
 import { orderLineAmount, orderLineExtra, ORDER_LINES_TITLE } from '../recordkit/index';
-import { finishedUnit, linePrice, fieldLabel, fieldTitle, currencyName } from '../../shared/core/index';
+import { finishedUnit, linePrice, currencyName } from '../../shared/core/index';
+import { fieldLabel, fieldTitle } from '../../shared/business/index';
 import { amountText, orderTaxText, specLine } from '../../shared/business/index';
 import { Facts, Section, StatusChip } from '../ui/index';
 import type { Plan } from '../../shared/import/index';

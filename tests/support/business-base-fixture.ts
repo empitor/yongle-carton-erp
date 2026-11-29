@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { Store, type Actor } from '../../server/core/index.js';
 import { OperationsService } from '../../server/operations/index.js';
 import { FlowService } from '../../server/flow/index.js';
-import { customerSchema, orderSchema, productSchema } from '../../shared/core/domain.js';
+import { customerSchema, orderSchema, productSchema } from '../../shared/business/index.js';
 
 // 需要触发页面保存的审计或快照时，复用路由实际调用的保存函数。
 export { manualWrite } from '../../server/orders/service.js';

@@ -1,5 +1,5 @@
 import { sales } from '../sales/index.js';
-import { orderSchema, trackedOrderViewSchema } from '../../shared/core/index.js';
+import { orderSchema, trackedOrderViewSchema } from '../../shared/business/index.js';
 import { orderStatusRules, recordStatusActionNames, recordStatusInputSchema, type RecordStatusAction } from '../../shared/business/index.js';
 import type { Actor, Store } from '../core/index.js';
 import { AppError, audit, onceByRequest, operationRequest, requirePermission } from '../core/index.js';

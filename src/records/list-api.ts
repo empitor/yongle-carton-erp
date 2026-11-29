@@ -1,5 +1,6 @@
 import { movementTypes, purchaseStatuses, type OperationsApi, type RecordsApi, type StockFlowApi, type WorkbenchApi } from '../../shared/business/index';
-import { statuses, type RecordSort, stockKinds } from '../../shared/core/index';
+import { type RecordSort } from '../../shared/core/index';
+import { statuses, stockKinds } from '../../shared/business/index';
 import { call } from '../ui/index';
 
 /**

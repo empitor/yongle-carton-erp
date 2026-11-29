@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ImportMapping, MappingInvalidations } from './import-mapping.js';
 import type { PromptPresetUsage } from '../ai/index.js';
-import { fieldLabel, unitLabel } from '../core/index.js';
+import { fieldLabel, unitLabel } from '../business/index.js';
 
 /** 原件的格式（按扩展名和文件头认出来的）；本机不解析文件内容 */
 export type ParsedFile = {
@@ -44,7 +44,7 @@ export const lineFields = [
 export type HeaderField = (typeof headerFields)[number];
 export type LineField = (typeof lineFields)[number];
 /**
- * 识别结果表的栏目名：和订单同一栏目的用栏目登记表的叫法（shared/core/field-names.ts），
+ * 识别结果表的栏目名：和订单同一栏目的用栏目登记表的叫法（shared/business/sales/field-names.ts），
  * 只有识别表才有的几栏（采购方、原文合计、原文行金额）写在这里。
  */
 export const fieldLabels: Record<HeaderField | LineField, string> = {

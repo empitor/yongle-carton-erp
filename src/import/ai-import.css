@@ -1,29 +1,4 @@
 /* AI 识别导入的窗口：页头、分栏、底栏、提示 */
-/* ---------- 收件箱详情 ---------- */
-.adm-message {
-  margin: 0;
-  padding: var(--space-md);
-  border-radius: var(--r-control);
-  background: var(--surface-muted);
-  font-size: var(--text-md);
-  line-height: 22px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.adm-image {
-  display: block;
-  max-width: 100%;
-  max-height: 420px;
-  margin: 0 0 var(--space-sm);
-  border: 1px solid var(--border);
-  border-radius: var(--r-control);
-  object-fit: contain;
-}
-.adm-message + .adm-file-card,
-.adm-message + .adm-image {
-  margin-top: var(--space-sm);
-}
-
 /* 头部：识别类型 · 文件名 · 状态 …… 主操作 · 原件 · 更多 */
 .aii-head {
   display: flex;

@@ -27,17 +27,15 @@ import {
   SlidersHorizontal,
   UserCog,
 } from 'lucide-react';
-import {
-  financePageIds,
-  isFinancePage,
-  pageHref,
-  pageTitle,
-  pagesInGroup,
-  productionViews,
-  warehouseViews,
-  type PageGroup,
-  type PageId,
-} from '../shared/core/index';
+// 导航在模块顶层按全站分组构建菜单项，显式加载各模块的页面登记，确保独立引入 Navigation 时全站页面已就位
+import '../shared/accounts/index';
+import '../shared/ai/index';
+import '../shared/import/index';
+import '../shared/inbox/index';
+import '../shared/system/index';
+import { financePageIds, isFinancePage } from '../shared/finance/index';
+import { pageHref, pageTitle, pagesInGroup, type PageGroup, type PageId } from '../shared/core/index';
+import { productionViews, warehouseViews } from '../shared/business/index';
 
 type NavEntry = {
   page: PageId;

@@ -1,11 +1,18 @@
 import { z } from 'zod';
-import { accountLevels } from './accounts.js';
+import { accountLevels } from '../core/index.js';
 import { PASSWORD_MAX_LENGTH, passwordAllowed, passwordHint } from './password-policy.js';
 
 /*
- * 登录、账号、申请这些接口收的正文：服务端（server/core 的 auth-router、login-route、account-router、account-request-router）
+ * 登录、账号、申请这些接口收的正文：服务端（server/accounts 的 auth-router、login-route、account-router、account-request-router）
  * 按它校验，接口表（account-api.ts）照它的输入写正文类型。
  */
+
+/**
+ * 账号申请的种类：申请账号（register）、忘记密码（reset）。账号库 account_requests.kind 只收这两种（建表有同样的 CHECK），
+ * 服务端读申请列表、前端账号页认种类都用这一份。
+ */
+export const accountRequestKinds = ['register', 'reset'] as const;
+export type AccountRequestKind = (typeof accountRequestKinds)[number];
 
 /** 新设的密码（建号、申请、改密都按它查） */
 const newPassword = z.string().refine(passwordAllowed, '密码' + passwordHint + '。');
@@ -17,8 +24,6 @@ const accountName = z.string().trim().min(1).max(ACCOUNT_NAME_MAX);
 const enteredPassword = z.string().min(1).max(PASSWORD_MAX_LENGTH);
 /** 申请账号时的说明最多几个字（填错时的提示也说这个数） */
 export const ACCOUNT_NOTE_MAX = 200;
-/** 从域名登录时勾了“自动登录”，这次会话管几天（登录页的勾选文字也说这个数）；本机入口没有这个勾 */
-export const KEEP_SIGNED_IN_DAYS = 7;
 
 /** 不收任何字段的正文（退出超级管理员模式、发临时密码、拒绝申请） */
 export const emptyBodySchema = z.strictObject({});

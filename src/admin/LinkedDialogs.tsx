@@ -1,4 +1,4 @@
-import { isFlowKind } from '../../shared/core/index';
+import { isFlowKind } from '../../shared/business/index';
 import type { ComponentProps } from 'react';
 import { CorrectionDialog, DocumentInfoDialog, correctLabel, infoSavedMessage, isCorrectable } from '../flow/index';
 import { MovementDialog } from '../operations/index';

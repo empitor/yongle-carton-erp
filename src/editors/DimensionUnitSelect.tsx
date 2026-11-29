@@ -1,4 +1,4 @@
-import { dimensionUnitNames, normalizeDimensionUnit, type DimensionUnit } from '../../shared/core/index';
+import { dimensionUnitNames, normalizeDimensionUnit, type DimensionUnit } from '../../shared/business/index';
 import { useConfirm } from '../ui/index';
 
 const dimensionUnits: readonly DimensionUnit[] = ['mm', 'cm'];

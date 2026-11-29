@@ -1,5 +1,5 @@
 import { ActionBar, DetailPanel, FormField, FormMessage, Section, StatusChip, type RecordAction } from '../ui/index';
-import type { AccountView } from '../../shared/core/index';
+import type { AccountView } from '../../shared/accounts/index';
 import { levelName, levelOptions } from './account-confirms';
 import type { AccountsState } from './useAccounts';
 

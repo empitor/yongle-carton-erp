@@ -8,7 +8,8 @@ import { many, rows as tableRows } from '../../server/core/index.js';
 import { batchArrivals, batchHasArrivals, documentNumbers, purchaseArrivals, purchaseReferenced, referencedStock, reservedUnits } from '../../server/flow/stock/stock-facts.js';
 import { receiptEvents } from '../../server/flow/rules/receipt-events.js';
 import { DataManagementService } from '../../server/admin/data-management-service.js';
-import { blankArrivalLine, dataManagementTemplate } from '../../shared/business/index.js';
+import { blankArrivalLine } from '../../shared/business/index.js';
+import { dataManagementTemplate } from '../../shared/admin/index.js';
 import { command, firstResult, owner } from '../support/data-management-fixture.js';
 
 function fixture() {

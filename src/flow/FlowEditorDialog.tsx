@@ -1,4 +1,4 @@
-import type { FlowKind } from '../../shared/core/index';
+import type { FlowKind } from '../../shared/business/index';
 import type { Dispatch, SetStateAction } from 'react';
 import { ManagementDialog, Loading } from '../ui/index';
 import { EditorFooter, FormMessage } from '../ui/index';

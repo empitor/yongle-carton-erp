@@ -40,10 +40,10 @@ import {
 import * as finance from '../../server/finance/base/stored-values.js';
 import { flowSourceKinds } from '../../server/flow/documents/sources.js';
 import { stockMovementActions } from '../../server/operations/ledger/ledger.js';
-import { flowKinds, stockKinds } from '../../shared/core/index.js';
+import { flowKinds, stockKinds } from '../../shared/business/index.js';
 import { attachmentKinds } from '../../shared/core/assistant-attachments.js';
 import { auditSources } from '../../shared/core/audit-sources.js';
-import { orderSchema, orderTaxModes, productSchema, statuses } from '../../shared/core/domain.js';
+import { orderSchema, orderTaxModes, productSchema, statuses } from '../../shared/business/index.js';
 import { FINISHED_UNIT, RAW_UNIT } from '../../shared/core/units.js';
 import { documentExportSchema } from '../../shared/documents/business-export.js';
 import {
@@ -56,7 +56,7 @@ import {
   taxpayerSchema,
   termTypes,
 } from '../../shared/finance/finance.js';
-import { convertedKinds, inboxChannels, inboxKinds, inboxStatuses } from '../../shared/import/inbox.js';
+import { convertedKinds, inboxChannels, inboxKinds, inboxStatuses } from '../../shared/inbox/index.js';
 import { assistantFixture } from '../support/assistant-fixture.js';
 import { accepts, rejects, sha } from '../support/schema-fixture.js';
 import { actor as assistantActor } from '../support/actor-fixture.js';

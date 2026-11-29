@@ -1,4 +1,5 @@
-import { flowKinds, pageHref, type FlowKind, type stockKinds } from '../core/index.js';
+import { flowKinds, type FlowKind, type stockKinds } from '../business/index.js';
+import { pageHref } from '../core/index.js';
 import type { dataManagementModules } from '../business/index.js';
 
 /*

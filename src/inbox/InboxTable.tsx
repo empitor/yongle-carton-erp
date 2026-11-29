@@ -1,7 +1,7 @@
 import { FileText, Image as ImageIcon, MessageSquare } from 'lucide-react';
 import { DataTable, beijingTime, type Col } from '../ui/index';
 import { channelName } from './InboxDetail';
-import type { InboxItem, InboxStatus } from '../../shared/import/index';
+import type { InboxItem, InboxStatus } from '../../shared/inbox/index';
 
 const preview = (row: InboxItem) => row.fileName || row.text || '（无内容）';
 

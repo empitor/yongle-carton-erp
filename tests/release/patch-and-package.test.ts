@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { Store, createFullBackup, restoreFullBackup, readBackupManifest } from '../../server/core/index.js';
 import { supportedDatabaseVersions } from '../../server/core/backup/backup-check.js';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 import { errorMessage } from '../../shared/core/error-message.js';
 import { load, patchLogic, patchRollback, projectRoot } from '../support/patch-scripts-fixture.js';
 

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { ConflictError, StoredDataError } from '../core/index.js';
+import { ConflictError, StoredDataError, credentialProtection, type SecretProtector } from '../core/index.js';
 import { errorMessage } from '../../shared/core/index.js';
 import {
   aiKeyDeleteSchema,
@@ -24,7 +24,6 @@ import { requestWindow, SEARCH_REQUESTS_PER_SECOND, webFetch, webSearch, type We
 import { getBalance } from './balance.js';
 import { deepSeekTransport, type AiTransport } from './transport.js';
 import { AiWorkQueue, type QueueState } from './work-queue.js';
-import { platformProtector, type SecretProtector } from './credential-store.js';
 import { SettingsRepository, type SettingsDocument } from './settings-repository.js';
 
 const CSRF_TOKEN_BYTES = 32;
@@ -72,7 +71,7 @@ export class AiSettingsManager {
   constructor(
     options: { file?: string; transport?: AiTransport; protector?: SecretProtector; retryDelay?: (ms: number, signal?: AbortSignal) => Promise<void> } = {},
   ) {
-    this.protector = options.protector || platformProtector;
+    this.protector = options.protector || credentialProtection.protector;
     this.transport = options.transport || deepSeekTransport;
     this.retryDelay = options.retryDelay;
     const file = options.file || ':memory:';

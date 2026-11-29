@@ -3,7 +3,7 @@
  * 说清怎么拿连接地址和认证、怎么解析帧、怎么下载、怎么回复。
  */
 import { z } from 'zod';
-import type { BotChannel, InboxKind } from '../../../shared/import/index.js';
+import type { BotChannel, InboxKind } from '../../../shared/inbox/index.js';
 
 /** 应用编号（企业微信 Bot ID、飞书 App ID、钉钉 Client ID）和 Secret。 */
 export type BotCredentials = { appId: string; secret: string };

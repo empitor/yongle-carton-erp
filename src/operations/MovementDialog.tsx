@@ -3,8 +3,8 @@ import { ManagementDialog } from '../ui/index';
 import { Combobox } from '../ui/index';
 import { EditorFooter, FormField, FormMessage, FormSection } from '../ui/index';
 import { useAction, useAuthState, useLoad } from '../ui/index';
-import { today, fieldLabel } from '../../shared/core/index';
-import { movementSchema, type StockItemView } from '../../shared/business/index';
+import { today } from '../../shared/core/index';
+import { movementSchema, type StockItemView, fieldLabel } from '../../shared/business/index';
 import { readCatalog } from '../recordkit/catalog-api';
 import { moveStock } from '../warehouse/stock-api';
 

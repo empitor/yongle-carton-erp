@@ -110,22 +110,6 @@ export function priceEdit(
   return 'keep';
 }
 /**
- * 改产品的补丁要盖到候选记录上的价格字段（见 priceEdit）：清空价格是“分”给 0、不带精确价（存成没定价），
- * 按分存是去掉旧精确价。
- */
-export function productPricePatch(
-  patch: Record<string, unknown>,
-  before: { priceCents?: number; priceExact?: string } | null | undefined,
-  exactDropped = false,
-): { priceExact?: undefined; priceCents?: number } {
-  const edit = priceEdit(patch, before, { exact: 'priceExact', cents: 'priceCents' }, exactDropped);
-  return edit === 'clear'
-    ? { priceExact: undefined, priceCents: 0 }
-    : edit === 'cents'
-      ? { priceExact: undefined }
-      : {};
-}
-/**
  * 给人看、放进输入框的单价，全站一个写法：至少两位小数、最多照原样（库里最多四位），第三、四位的尾零去掉，
  * 数值不变（2.7600 → 2.76，2.5000 → 2.50，10.7 → 10.70，2.0000 → 2.00，3.5425 不变）。
  * 列表、详情、编辑框、修改历史、印出来的单据都是这个样子；只算字符串，不经过浮点。

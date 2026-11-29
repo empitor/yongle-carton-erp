@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { type Rows, type Store } from '../../core/index.js';
 import { many, one, rows } from '../../core/index.js';
-import { type MovementFilters } from '../../../shared/business/index.js';
+import { type MovementFilters, stockKinds } from '../../../shared/business/index.js';
 import type { PurchaseRowView, StockItemBaseView, Supplier, SupplierView, purchaseBusinessStatuses } from '../../../shared/business/index.js';
-import { quantityString, stockKinds } from '../../../shared/core/index.js';
+import { quantityString } from '../../../shared/core/index.js';
 import { MovementQueries } from './movements.js';
 import { assemblePurchases, purchaseHeads, purchaseScope } from './purchase-rows.js';
 import { noRecords, recordScope, type RecordIds } from './record-scope.js';

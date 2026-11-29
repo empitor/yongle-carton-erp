@@ -10,7 +10,8 @@ import {
   Warehouse,
   type LucideIcon,
 } from 'lucide-react';
-import { pageHref, pageShortTitle, productionViews, warehouseViews, type PageId } from '../../shared/core/index';
+import { pageHref, pageShortTitle, type PageId } from '../../shared/core/index';
+import { productionViews, warehouseViews } from '../../shared/business/index';
 import { YlSpirits } from '../assistant/index';
 import { useIsPhone } from '../ui/index';
 import { emit } from '../ui/index';

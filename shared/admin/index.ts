@@ -5,3 +5,4 @@ export type { DataManagementApi } from './data-management-api.js';
 export { managementCommandSchema, managementRecordsQuerySchema } from './management-command.js';
 export { WORKSPACE_REVISION_MISSING, pageWorkspaceActionSchema, workspaceCommandSchema, workspaceResponseSchema } from './workspace-command.js';
 export type { WorkspaceResponse } from './workspace-command.js';
+export { dataManagementTemplate } from './data-management-templates.js';

@@ -1,14 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { businessSettingsTab } from '../shared/assistant/index';
-import {
-  financeOnlyPageAllowed,
-  isFinancePage,
-  pageHref,
-  pageIdOf,
-  type PageId,
-  type SettingsTab,
-} from '../shared/core/index';
-import { aiFilesService, inboxService } from './import/index';
+import type { SettingsTab } from '../shared/ai/index';
+import { financeOnlyPageAllowed, pageHref, pageIdOf, type PageId } from '../shared/core/index';
+import { isFinancePage } from '../shared/finance/index';
+import { importServices } from './import/index';
+import { inboxService } from './inbox/index';
 import { canEditBusiness, listen, readNotice, refreshOnReturn, type AuthState, type NoticeDetail, type NoticeTone } from './ui/index';
 
 /* 外壳（App）的几件事：地址栏上的页面、导航角标、底部提示、快捷键、换账号后重新加载。 */
@@ -86,7 +82,7 @@ export function useNavCounts(actorId: string | undefined, financeOnly: boolean) 
     if (!actorId || financeOnly) return;
     const load = () => {
       // 角标取不到（网断了、服务在重启）就留着上一次的数，下一轮再取，不打扰人
-      aiFilesService
+      importServices.aiFiles
         .open()
         .then((open) => setImports(open.length))
         .catch(() => {});

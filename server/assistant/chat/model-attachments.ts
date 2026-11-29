@@ -7,7 +7,8 @@
 import { z } from 'zod';
 import type { AiSettingsManager, ChatPart, ToolChatMessage } from '../../ai/index.js';
 import type { Actor } from '../../core/index.js';
-import { HOUR_MS, type AssistantAttachment } from '../../../shared/core/index.js';
+import { HOUR_MS } from '../../../shared/core/index.js';
+import type { AssistantAttachment } from '../../../shared/assistant/index.js';
 import { withSourceParts } from '../../import/index.js';
 import type { ChatServices } from './run-state.js';
 

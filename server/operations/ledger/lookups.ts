@@ -1,4 +1,4 @@
-import type { stockKinds } from '../../../shared/core/index.js';
+import type { stockKinds } from '../../../shared/business/index.js';
 import { z } from 'zod';
 import type { Store } from '../../core/index.js';
 import { many, one, rows } from '../../core/index.js';

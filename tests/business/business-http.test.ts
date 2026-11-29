@@ -9,10 +9,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../../server/core/index.js';
 import { createApp } from '../../server/app.js';
-import { specification, today } from '../../shared/core/domain.js';
+import { specification } from '../../shared/business/index.js';
+import { today } from '../../shared/core/domain.js';
 import { listen, testProblems } from '../support/http-fixture.js';
 import { z } from 'zod';
-import { trackedOrderViewSchema } from '../../shared/core/index.js';
+import { trackedOrderViewSchema } from '../../shared/business/index.js';
 
 const customer = { name: '测试客户（虚构）', contact: '测试', phone: '', address: '测试地址', notes: '' };
 const product = { name: '测试纸箱', length: 300, width: 200, height: 100, material: '测试配纸', flute: 'B 楞', requirements: '粘箱', priceCents: 123 };

@@ -1,8 +1,8 @@
-// 识别导入匹配页：选了属别家客户的产品，“归属冲突”那句和下单、导入、助手报的是同一句（shared/core/product-details.ts 的 productCustomerIssue），
+// 识别导入匹配页：选了属别家客户的产品，“归属冲突”那句和下单、导入、助手报的是同一句（shared/business/sales/product-details.ts 的 productCustomerIssue），
 // 目标客户名用选定的客户档案名。只算数据，虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { productCustomerIssue, type Product } from '../../shared/core/index.js';
+import { productCustomerIssue, type Product } from '../../shared/business/index.js';
 import { productStatus } from '../../src/import/ImportMatch.js';
 
 const product: Product = {

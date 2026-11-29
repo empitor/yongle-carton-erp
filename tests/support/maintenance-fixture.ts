@@ -1,5 +1,5 @@
 import { sales } from '../../server/sales/index.js';
-import type { FlowKind } from '../../shared/core/index.js';
+import type { FlowKind } from '../../shared/business/index.js';
 import { pageActor } from './actor-fixture.js';
 import { randomUUID } from 'node:crypto';
 import { Store, localAdministratorActor, type Actor, count } from '../../server/core/index.js';

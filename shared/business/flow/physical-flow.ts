@@ -1,6 +1,8 @@
 import { z } from 'zod';
-import { FINISHED_UNIT, finishedUnit, isFlowKind, rawUnit, type FlowKind } from '../../core/index.js';
-import { chosenId, dateSchema, exactPriceSchema, fieldLabel } from '../../core/index.js';
+import { FINISHED_UNIT, finishedUnit, rawUnit } from '../../core/index.js';
+import { isFlowKind, type FlowKind } from './flow-kinds.js';
+import { chosenId, dateSchema, exactPriceSchema } from '../../core/index.js';
+import { fieldLabel } from '../sales/field-names.js';
 import { arrivalItemSchema, arrivalPriceBasisSchema, noteText } from '../operations/operations.js';
 import { positiveQuantity, quantityText, quantityUnits } from '../../core/index.js';
 import { inspectionFields } from './arrival.js';

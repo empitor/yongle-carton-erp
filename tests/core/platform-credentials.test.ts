@@ -1,4 +1,4 @@
-// 凭据加密（server/ai/credential-store.ts）：配置目录按平台选、Windows 用 DPAPI、Linux 用 0600 主密钥加 AES；权限不对拒绝启动。
+// 凭据加密（server/core/backup/credential-store.ts）：配置目录按平台选、Windows 用 DPAPI、Linux 用 0600 主密钥加 AES；权限不对拒绝启动。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, createHash } from 'node:crypto';
@@ -6,8 +6,7 @@ import { mkdtempSync, rmSync, chmodSync, statSync, mkdirSync, readFileSync, writ
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { aesProtector, initializeCredentialProtection, linuxMasterKey, windowsProtector } from '../../server/ai/credential-store.js';
-import { AiConnectionError } from '../../server/ai/errors.js';
+import { CredentialProtectionError, aesProtector, initializeCredentialProtection, linuxMasterKey, windowsProtector } from '../../server/core/backup/credential-store.js';
 import { configDirectory } from '../../server/core/index.js';
 
 test('凭据目录按平台选择，Windows保持旧路径，Linux遵守XDG且覆盖项必须绝对路径', () => {
@@ -30,8 +29,8 @@ test('AES带算法版本、随机IV、跨实例可恢复；篡改、错误主密
     const bytes = Buffer.from(c.slice(13), 'base64'); bytes[15] ^= 1;
     for (const run of [() => a.unprotect('aes256gcm:v1:' + bytes.toString('base64')), () => aesProtector(() => randomBytes(32)).unprotect(c), () => a.unprotect('aes256gcm:v1:invalid')])
       assert.throws(run, (e: unknown) => {
-        assert.ok(e instanceof AiConnectionError);
-        assert.equal(e.code, 'storage'); assert.ok(!e.message.includes(secret)); return true;
+        assert.ok(e instanceof CredentialProtectionError);
+        assert.equal(e.code, 'storage'); assert.equal(e.status, 503); assert.ok(!e.message.includes(secret)); return true;
       });
     assert.throws(() => a.unprotect('dpapi:v1:virtual-cipher'), /当前平台/);
     assert.throws(() => a.unprotect('untagged-cipher'), /当前平台/);
@@ -54,7 +53,7 @@ test('Linux原生：创建0700目录和0600主密钥，跨进程恢复且不输�
     assert.equal(statSync(root).mode & 0o7777, 0o700);
     assert.equal(statSync(join(root, 'credentials')).mode & 0o7777, 0o700);
     assert.equal(statSync(join(root, 'credentials/master.key')).mode & 0o7777, 0o600);
-    const script = `import{linuxMasterKey}from'./server/ai/credential-store.ts';import{createHash}from'node:crypto';const k=linuxMasterKey(process.env.KEY_ROOT);if(createHash('sha256').update(k).digest('hex')!==process.env.EXPECTED_DIGEST)process.exitCode=1;k.fill(0);`;
+    const script = `import{linuxMasterKey}from'./server/core/backup/credential-store.ts';import{createHash}from'node:crypto';const k=linuxMasterKey(process.env.KEY_ROOT);if(createHash('sha256').update(k).digest('hex')!==process.env.EXPECTED_DIGEST)process.exitCode=1;k.fill(0);`;
     const p = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], { env: { ...process.env, KEY_ROOT: root, EXPECTED_DIGEST: digest }, encoding: 'utf8' });
     assert.equal(p.status, 0); assert.equal(p.stdout, '');
   } finally { rmSync(dir, { recursive: true, force: true }); }

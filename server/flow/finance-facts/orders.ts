@@ -1,6 +1,6 @@
 /** 窗口的订单一组：月度台账的“接单”（server/finance/monthly-sql.ts）按下单日期读一段时间里接的订单。 */
 import type { DatabaseSync } from 'node:sqlite';
-import { uncountedOrderStatuses } from '../../../shared/core/index.js';
+import { uncountedOrderStatuses } from '../../../shared/business/index.js';
 import { many, rows } from '../../core/index.js';
 
 const ordered = rows.orders.pick({ id: true, number: true, order_date: true, customer_name: true, total_cents: true, status: true });

@@ -1,5 +1,5 @@
 // 删除测试共用的准备：几张不同状态的单据、带导入记录的订单、影响清单用的采购到货生产送货。
-import type { FlowKind } from '../../shared/core/index.js';
+import type { FlowKind } from '../../shared/business/index.js';
 import { Store, one, parseStoredJson, rows } from '../../server/core/index.js';
 import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
 // 删除时识别导入按登记的规则配合（server/core/records/deletion-rules.ts），正式服务启动时都会加载

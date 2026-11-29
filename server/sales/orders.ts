@@ -1,6 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { Customer, Order, OrderInput, Product } from '../../shared/core/index.js';
-import { FINISHED_UNIT, clearRecognizedTaxText, finishedUnit, finishedUnitMessage, legacyCents, orderSchema, percentFromTaxRateBp, precisionTotal, priceFromE4, productCustomerIssue, priceToE4, statuses, taxRateToBp, totalCost } from '../../shared/core/index.js';
+import type { Customer, Order, OrderInput, Product } from '../../shared/business/index.js';
+import {
+  FINISHED_UNIT, clearRecognizedTaxText, finishedUnit, finishedUnitMessage, legacyCents, percentFromTaxRateBp,
+  precisionTotal, priceFromE4, priceToE4, taxRateToBp,
+} from '../../shared/core/index.js';
+import { orderSchema, productCustomerIssue, statuses, totalCost } from '../../shared/business/index.js';
 import { z } from 'zod';
 import { ConflictError, InputError, inSavepoint, many, nextAutoId, parseStoredJson, rows, type Store } from '../core/index.js';
 import { chosenExact, given, readBack, type ExistingRecord } from './record-fields.js';

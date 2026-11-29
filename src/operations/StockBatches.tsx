@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { flowDocHref, pageHref } from '../../shared/core/index';
+import { pageHref } from '../../shared/core/index';
+import { flowDocHref } from '../../shared/business/index';
 import { FormMessage, Hint, Loading, Section, StatusChip } from '../ui/index';
 import { canEditBusiness, emit, notify, useAuthState, useLoad } from '../ui/index';
 import type { StockBatchView, StockItemView } from '../../shared/business/index';

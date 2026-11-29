@@ -1,4 +1,4 @@
-import type { FlowKind } from '../../../shared/core/index.js';
+import type { FlowKind } from '../../../shared/business/index.js';
 import { z } from 'zod';
 import type { Store } from '../../core/index.js';
 import { many, rows } from '../../core/index.js';

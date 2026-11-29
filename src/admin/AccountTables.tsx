@@ -1,6 +1,6 @@
 import { beijingTime, DataTable, MenuItem, MoreMenu, type Col } from '../ui/index';
 import { levelName } from './account-confirms';
-import type { AccountRequestView, AccountView } from '../../shared/core/index';
+import type { AccountRequestView, AccountView } from '../../shared/accounts/index';
 
 /** 待处理申请：没进超级管理员模式（changing 为 false）时没有“操作”列。 */
 export function RequestTable({

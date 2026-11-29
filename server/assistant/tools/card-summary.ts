@@ -9,7 +9,8 @@ import {
   arrivalSchema, cardChanges, cardContents, deliverySchema, productionSchema, purchaseSchema, stockItemSchema, supplierSchema, taskSchema,
   withRefsDetached,
 } from '../../../shared/business/index.js';
-import { customerSchema, customerSiteInputSchema, isRecord, orderSchema, productSchema } from '../../../shared/core/index.js';
+import { customerSchema, customerSiteInputSchema, orderSchema, productSchema } from '../../../shared/business/index.js';
+import { isRecord } from '../../../shared/core/index.js';
 import { planModule, type Obj, type ToolPlan } from '../plan-rules.js';
 import { type ToolContext } from './context.js';
 import { refuseAsync, rehearseChanges, type Touched } from './card-rehearsal.js';

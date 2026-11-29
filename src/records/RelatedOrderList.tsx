@@ -1,7 +1,8 @@
 import { FormMessage, Loading, Section, StatusChip, useBusinessRevision, useLoad } from '../ui/index';
 import { loadOrdersWhere, type OrdersWhere } from './list-api';
 import Chain from './Chain';
-import { orderDisplayStatus, pageHref } from '../../shared/core/index';
+import { pageHref } from '../../shared/core/index';
+import { orderDisplayStatus } from '../../shared/business/index';
 import { businessStatusTone } from '../recordkit/record-meta';
 
 const SHOWN = 20;

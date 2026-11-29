@@ -2,6 +2,14 @@
 // 前端 src/ui/auth-state.ts 转调的那条）：纯函数，虚构账号。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+// 测 financeOnlyPageAllowed 等按分组判定的跨模块页面规则时，需要加载各模块的页面登记
+import '../../shared/accounts/index.js';
+import '../../shared/ai/index.js';
+import '../../shared/business/index.js';
+import '../../shared/finance/index.js';
+import '../../shared/import/index.js';
+import '../../shared/inbox/index.js';
+import '../../shared/system/index.js';
 import {
   canEnterSuperMode,
   includeArchivedFor,

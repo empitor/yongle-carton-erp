@@ -1,10 +1,5 @@
-import {
-  accountLevelNames,
-  accountLevels,
-  type AccountLevel,
-  type AccountRequestView,
-  type AccountView,
-} from '../../shared/core/index';
+import type { AccountRequestView, AccountView } from '../../shared/accounts/index';
+import { accountLevelNames, accountLevels, type AccountLevel } from '../../shared/core/index';
 import {
   approveRequest,
   rejectRequest,

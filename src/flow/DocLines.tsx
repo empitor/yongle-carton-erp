@@ -1,6 +1,6 @@
-import { sheetArea, purchaseLineAmount } from '../../shared/business/index';
+import { sheetArea, purchaseLineAmount, type SpecFields, fieldShort } from '../../shared/business/index';
 import { amountText, priceText, specLine } from '../../shared/business/index';
-import { finishedUnit, pageHref, type SpecFields, fieldShort } from '../../shared/core/index';
+import { finishedUnit, pageHref } from '../../shared/core/index';
 import { Section } from '../ui/index';
 
 /**

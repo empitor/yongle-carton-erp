@@ -1,9 +1,20 @@
+// 凭据加密：AI 密钥、机器人 Secret 存进配置库前加密。Windows 用 CurrentUser DPAPI，Linux 用配置目录下 0600 主密钥加 AES-256-GCM；
+// 别的平台、权限不对一律拒绝，不降级为明文。出错抛 CredentialProtectionError（503，类别 'storage'），不继承 AppError：
+// AI 设置路由显式捕获并返回 503 storage；其余未捕获路由走全站通用 500，保持原有行为不变。
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { constants, closeSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
-import { configDirectory, masterKeyName } from '../core/index.js';
-import { AiConnectionError } from './errors.js';
+import { configDirectory, masterKeyName } from './config-paths.js';
+
+export class CredentialProtectionError extends Error {
+  readonly status = 503;
+  readonly code = 'storage';
+  constructor(message: string) {
+    super(message);
+    this.name = 'CredentialProtectionError';
+  }
+}
 
 export interface SecretProtector {
   protect(secret: string): string;
@@ -30,11 +41,7 @@ try {
 `;
 function dpapi(action: string, value: string) {
   if (process.platform !== 'win32')
-    throw new AiConnectionError(
-      'storage',
-      '本版本密钥持久保存需要 Windows DPAPI，不会降级为明文存储。',
-      503,
-    );
+    throw new CredentialProtectionError('本版本密钥持久保存需要 Windows DPAPI，不会降级为明文存储。');
   const executable = join(
     process.env.SystemRoot || 'C:\\Windows',
     'System32',
@@ -59,10 +66,8 @@ function dpapi(action: string, value: string) {
     },
   );
   if (result.status !== 0 || result.error || !result.stdout)
-    throw new AiConnectionError(
-      'storage',
+    throw new CredentialProtectionError(
       'Windows 加密凭据无法读取或保存。请使用原 Windows 用户登录，检查系统权限；已有配置未清空。',
-      503,
     );
   return result.stdout.trim();
 }
@@ -76,8 +81,8 @@ export const windowsProtector: SecretProtector = {
     return dpapi('unprotect', ciphertext.slice(DPAPI_PREFIX.length));
   },
 };
-const platformMismatch = () => new AiConnectionError('storage', '凭据加密方式不属于当前平台；迁移后请重新填写 AI 密钥或机器人 Secret，原配置未清空。', 503);
-const keyError = () => new AiConnectionError('storage', 'Linux 主密钥无法安全读取：目录须为当前服务账号所有且权限 0700，主密钥须为该账号所有的 0600 常规文件（32 字节、非链接）。请检查权限或恢复原主密钥；不会改用明文或覆盖原文件。', 503);
+const platformMismatch = () => new CredentialProtectionError('凭据加密方式不属于当前平台；迁移后请重新填写 AI 密钥或机器人 Secret，原配置未清空。');
+const keyError = () => new CredentialProtectionError('Linux 主密钥无法安全读取：目录须为当前服务账号所有且权限 0700，主密钥须为该账号所有的 0600 常规文件（32 字节、非链接）。请检查权限或恢复原主密钥；不会改用明文或覆盖原文件。');
 
 /** Linux 主密钥：目录 0700、文件 0600（只比权限位），32 字节 */
 const KEY_DIR_MODE = 0o700;
@@ -144,7 +149,7 @@ export function aesProtector(keyProvider: () => Buffer): SecretProtector {
         cipher.setAAD(Buffer.from(AES_AAD));
         cipher.setAuthTag(bytes.subarray(IV_BYTES, TAG_END));
         return Buffer.concat([cipher.update(bytes.subarray(TAG_END)), cipher.final()]).toString('utf8');
-      } catch { throw new AiConnectionError('storage', 'Linux 凭据无法解密或校验失败，请确认使用原主密钥；迁移后请重新填写凭据，原配置未清空。', 503); }
+      } catch { throw new CredentialProtectionError('Linux 凭据无法解密或校验失败，请确认使用原主密钥；迁移后请重新填写凭据，原配置未清空。'); }
       finally { key.fill(0); }
     },
   };
@@ -153,9 +158,11 @@ export const platformProtector: SecretProtector = process.platform === 'win32' ?
 /** 在取得业务库锁、打开数据库和监听端口之前调用，权限不合格就拒绝启动。 */
 export function initializeCredentialProtection() {
   if (process.platform === 'linux') linuxMasterKey().fill(0);
-  else if (process.platform !== 'win32') throw new AiConnectionError('storage', '此版本仅支持 Windows 和 Linux。', 503);
+  else if (process.platform !== 'win32') throw new CredentialProtectionError('此版本仅支持 Windows 和 Linux。');
 }
-// 固定用户目录，与项目目录、构建目录、启动工作目录无关。
-export function defaultAiSettingsPath() {
-  return join(configDirectory(), 'ai', 'settings.sqlite');
-}
+/** 凭据保护对外入口：平台加密器、启动前核对与错误类型 */
+export const credentialProtection = {
+  protector: platformProtector,
+  initialize: initializeCredentialProtection,
+  Error: CredentialProtectionError,
+};

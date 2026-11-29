@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import '../shared/business/index';
+import '../shared/import/index';
 import { pageHref, pageTitle } from '../shared/core/index';
 import { readCatalog } from './recordkit/index';
 import { useBackLayer, loadingText } from './ui/index';

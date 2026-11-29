@@ -11,7 +11,7 @@ import { correctDocument, planCorrection } from '../../server/flow/index.js';
 import { stockItemBatches } from '../../server/flow/index.js';
 import { originsOf } from '../../server/finance/costing/costing-origins.js';
 import { must } from '../support/read-result.js';
-import { productSchema } from '../../shared/core/domain.js';
+import { productSchema } from '../../shared/business/index.js';
 import { businessFixture, clerk, flowFixture } from '../support/flow-fixture.js';
 import { correctionFixture, ofKind } from '../support/receive-fixture.js';
 import { deliveryCorrectionSetup } from '../support/delivery-correction-fixture.js';

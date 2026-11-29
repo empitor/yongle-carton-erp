@@ -4,7 +4,8 @@
 import { sales } from '../../sales/index.js';
 import { z } from 'zod';
 import type { Actor } from '../../core/index.js';
-import { flowDocHref, pageHref, type FlowKind } from '../../../shared/core/index.js';
+import { flowDocHref, type FlowKind } from '../../../shared/business/index.js';
+import { pageHref } from '../../../shared/core/index.js';
 import type { FlowDocView, StockItemView } from '../../../shared/business/index.js';
 import { flowEntityPrefix } from '../../../shared/business/index.js';
 import { assistantModules, stockKindOf, type AssistantModule } from '../../../shared/assistant/index.js';

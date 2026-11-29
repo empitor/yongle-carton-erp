@@ -13,7 +13,7 @@ import { WarehouseDaily } from '../../server/flow/index.js';
 import { registerArrival } from '../../server/flow/index.js';
 import { buildWorkbench, buildToday } from '../../server/overview/workbench.js';
 import { relatedBusiness } from '../../server/overview/related-business.js';
-import { customerSchema, orderSchema, productSchema, specification } from '../../shared/core/domain.js';
+import { customerSchema, orderSchema, productSchema, specification } from '../../shared/business/index.js';
 import { deliveryCandidates } from '../../shared/business/index.js';
 import { workbenchFixture } from '../support/flow-fixture.js';
 import { shipOnDocDate } from '../support/ship-date.js';

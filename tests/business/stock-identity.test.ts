@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { count, one, rows as tableRows } from '../../server/core/index.js';
 import type { Actor } from '../../server/core/index.js';
-import { productSchema } from '../../shared/core/domain.js';
+import { productSchema } from '../../shared/business/index.js';
 import { AUDIT_SOURCE } from '../../shared/core/audit-sources.js';
 import { rawStockKey, sameRawSpec } from '../../shared/business/index.js';
 import { StockConflictError } from '../../server/operations/stock/stock-items.js';

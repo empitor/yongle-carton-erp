@@ -1,4 +1,4 @@
-import { isFlowKind } from '../../shared/core/index';
+import { isFlowKind } from '../../shared/business/index';
 import { DataRow, EmptyState, MenuItem, MoreMenu, SelectAll, SelectRow, StatusChip, TableRegion } from '../ui/index';
 import { recordLabel, recordStatus } from './record-refs';
 import { textOf, type DataAction, type ListedRecord } from './record-types';

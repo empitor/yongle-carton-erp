@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../../server/core/index.js';
 import { openBusinessDatabase, type UpgradeStep } from '../../server/core/schema/index.js';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 
 export const sha256 = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
 /** 读一个 PRAGMA 的值（结果第一列） */

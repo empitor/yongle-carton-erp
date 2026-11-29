@@ -4,7 +4,7 @@ import { sales } from '../../server/sales/index.js';
 import { trackedOrder } from '../../server/orders/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { orderSchema } from '../../shared/core/domain.js';
+import { orderSchema } from '../../shared/business/index.js';
 import { finishedStockOfProduct } from '../../server/flow/index.js';
 import { shippedByLine } from '../../server/flow/index.js';
 import { shippedUnits } from '../../server/flow/documents/shipped.js';

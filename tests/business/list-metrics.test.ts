@@ -15,7 +15,8 @@ import {
   productIncomplete,
   summarizeMovements,
 } from '../../shared/business/index.js';
-import { productSchema, today } from '../../shared/core/domain.js';
+import { productSchema } from '../../shared/business/index.js';
+import { today } from '../../shared/core/domain.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { monthsBefore } from '../../shared/core/date-ranges.js';
 import { receiveLines } from '../support/receive-fixture.js';

@@ -1,4 +1,4 @@
-import type { FlowKind } from '../../shared/core/index';
+import type { FlowKind } from '../../shared/business/index';
 import { flowDocNames, flowNames } from '../../shared/business/index';
 
 /**

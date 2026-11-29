@@ -1,5 +1,5 @@
 import { ArrowUpRight, ClipboardList, Truck, Warehouse, Package, AlertTriangle, Layers } from 'lucide-react';
-import { movementTypeLabel } from '../../shared/business/index';
+import { movementTypeLabel, displayOrderStatuses, fieldTitle } from '../../shared/business/index';
 import { businessStatusTone } from '../recordkit/record-meta';
 import { UNPRICED_TEXT, purchaseState } from '../../shared/business/index';
 import { StatusChip } from '../ui/index';
@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import type { Dashboard } from '../../shared/business/index';
 import type { UnitBalance } from '../../shared/business/index';
 import { yuan } from '../ui/index';
-import { displayAmount as exactMoney, displayOrderStatuses, monthsBefore, pageHref, today, fieldTitle } from '../../shared/core/index';
+import { displayAmount as exactMoney, monthsBefore, pageHref, today } from '../../shared/core/index';
 
 type OverviewData = Dashboard['overview'];
 

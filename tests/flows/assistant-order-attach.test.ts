@@ -8,7 +8,7 @@ import { createOrderWorkflowFixture, importOrders, importer as who } from '../su
 import { xlsxFixture } from '../support/import-fixtures.js';
 import { AssistantOrderWorkflow } from '../../server/assistant/order-workflow.js';
 import { resolveImportCustomer } from '../../server/import/customer-resolution.js';
-import { customerSchema } from '../../shared/core/domain.js';
+import { customerSchema } from '../../shared/business/index.js';
 import { asList, field } from '../../server/assistant/chat/result-fields.js';
 import { count } from '../../server/core/index.js';
 import { actor } from '../support/actor-fixture.js';

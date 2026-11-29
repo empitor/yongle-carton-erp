@@ -1,19 +1,4 @@
-/* 产品唛头；业务页面共用的小件：第二行小字（.sub）、文字链接按钮（.text-link） */
-.sub {
-  display: block;
-  font-size: var(--text-xs);
-  color: var(--muted);
-  margin-top: var(--space-2xs);
-}
-.business-records .sub {
-  font-size: var(--text-xs);
-  line-height: 1.7;
-}
-.business-records .unified-table-region .sub {
-  display: inline;
-  margin-left: var(--space-2xs);
-  color: var(--text-secondary);
-}
+/* 产品唛头；业务页面共用的小件：文字链接按钮（.text-link） */
 .record-section > .product-marks {
   margin-top: 0;
 }

@@ -1,5 +1,6 @@
 import type { z } from 'zod';
-import type { ArchiveResult, Empty, recordArchiveInputSchema, FlowKind } from '../../core/index.js';
+import type { ArchiveResult, Empty, recordArchiveInputSchema } from '../../core/index.js';
+import type { FlowKind } from './flow-kinds.js';
 import type {
   arrivalCorrectionPreviewSchema,
   correctionCommit,

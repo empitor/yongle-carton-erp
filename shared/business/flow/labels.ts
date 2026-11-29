@@ -1,7 +1,7 @@
 import { flowNames } from './physical-flow.js';
 
 /**
- * 界面上的名字全站一个说法：档案和单据叫什么、几个区块叫什么（栏目叫法在 shared/core/field-names.ts）。
+ * 界面上的名字全站一个说法：档案和单据叫什么、几个区块叫什么（栏目叫法在 shared/business/sales/field-names.ts）。
  * 改叫法只改这里。
  */
 export const recordNames: Record<string, string> = {

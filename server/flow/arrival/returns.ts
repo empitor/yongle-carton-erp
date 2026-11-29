@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { Actor, Store } from '../../core/index.js';
 import { AppError, audit, inSavepoint, many, nextAutoId, one, onceByRequest, operationRequest, requirePermission, requireSuperModeFor, rows } from '../../core/index.js';
 import { purchaseReturnSchema, purchaseReturnViewSchema, returnReversalSchema, type ReturnableLine } from '../../../shared/business/index.js';
-import { MAX_STOCK_UNITS, UNITS_PER_QUANTITY, quantityString, quantityUnits, today } from '../../../shared/core/index.js';
+import { UNITS_PER_QUANTITY, quantityString, quantityUnits, today } from '../../../shared/core/index.js';
+import { MAX_STOCK_UNITS } from '../../../shared/business/index.js';
 import { OperationsService, stockLedger } from '../../operations/index.js';
 import {
   arrivalPurchaseIds,
