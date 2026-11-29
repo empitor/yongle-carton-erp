@@ -69,9 +69,15 @@ const rowId = (row: object): RowKey | null | undefined => {
   return typeof id === 'string' || typeof id === 'number' || id === null ? id : undefined;
 };
 
-/** 点在行里的链接、按钮、输入框上不算点这一行（它们自己处理） */
-const onControl = (target: EventTarget) =>
-  target instanceof Element && target.closest('a,button,input,select,label') !== null;
+/**
+ * 点在行里的链接、按钮、输入框上不算点这一行（它们自己处理）；“更多”菜单（MoreMenu 的 details）整个都不算：
+ * 菜单浮在顶层显示，DOM 上仍在这一格里，点菜单的边距、项之间的空隙也会冒泡到行上。
+ * 只认这一行里面的控件：列表本身可能放在收起式分节（财务的 details）里，行外面的祖先不算
+ */
+const onControl = (target: EventTarget, row: Element) => {
+  const hit = target instanceof Element ? target.closest('a,button,input,select,label,details') : null;
+  return hit !== null && row.contains(hit);
+};
 
 /**
  * 列表的一行：给了 open 就能点开详情（点行或在行上按回车），开着的那一行标出来。
@@ -94,7 +100,7 @@ export function DataRow({
       className={'record-row' + (opened ? ' selected' : '')}
       aria-selected={opened}
       onClick={(e) => {
-        if (!onControl(e.target)) open();
+        if (!onControl(e.target, e.currentTarget)) open();
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' && e.target === e.currentTarget) open();

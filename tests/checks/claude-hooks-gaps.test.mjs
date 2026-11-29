@@ -2,7 +2,7 @@
 // data 里的文件名、正式实例地址的别的写法、带选项的 systemctl、Antigravity 的 TargetFile/SearchDirectory（拦或先问）；
 // 子目录下 git clean -x、tar -C、node -e 只读锁定文件、先 cd 再列目录、-Filter data、Join-Path 拼在临时目录下、浏览器里找字（放行），
 // 每条多拦改掉的旁边都留着该拦的写法照拦。只喂字符串或在系统临时目录里建虚构目录，不碰真的东西。
-import { test } from 'node:test';
+import { test as runTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempDisposableSync, realpathSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { readToolCall } from '../../.claude/hooks/hook-input.mjs';
 import { judge } from '../../.claude/hooks/protect-real-data.mjs';
 
+// 钩子只在 Windows 开发机上用、按 Windows 的路径写法判断：别的系统上（服务器打包目录里跑 Linux 全套测试时）整份跳过
+const test = process.platform === 'win32' ? runTest : runTest.skip;
 const root = 'C:\\Users\\虚构用户\\Desktop\\纸箱厂管理软件';
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const decision = (result) => result?.decision ?? 'allow';

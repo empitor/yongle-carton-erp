@@ -3,11 +3,11 @@
 // 按接口表（shared/assistant/assistant-api.ts）用 route() 注册。
 import type { Request, Router } from 'express';
 import { z } from 'zod';
-import { AppError, isLocalAdministrator, one, parseStoredJson, route, rows } from '../core/index.js';
+import { AppError, one, parseStoredJson, route, rows } from '../core/index.js';
 import type { RequestAuth } from '../core/index.js';
 import { executeCardBody, type AssistantApi } from '../../shared/assistant/index.js';
 import type { AssistantManager } from './manager.js';
-import { assertCardCurrent, destructivePlan, localOnlyMessage, localOnlyPlan, unconfirmedDeletion } from './plan-rules.js';
+import { assertCardCurrent, localOnlyMessage, localOnlyPlan, passwordRequired } from './plan-rules.js';
 import { ASSISTANT_MOUNT } from './api-router.js';
 import { asJson, planCard } from './json-view.js';
 
@@ -33,8 +33,8 @@ async function executeCard(manager: AssistantManager, auth: RequestAuth, req: Re
   );
   if (!row) throw new AppError('方案不存在或无权访问。', 404);
   const { password, ...input } = executeCardBody.parse(body);
-  // 删除和人在页面上删除（/api/deletions）同一规则：本机最高管理员以外要在确认卡片上输入本人密码，
-  // 在这里核验；要不要超级管理员模式由删除引擎在执行时核对。
+  // 和人在页面上同一规则（plan-rules.ts 的 passwordRequired）：删除本机最高管理员以外、一键清空谁都要在确认卡片上
+  // 输入本人密码，在这里核验；要不要超级管理员模式由删除引擎在执行时核对。
   const proxy = viaProxy(req);
   // 已经执行过的方案（再点一次、网络重试）：直接返回原结果。删掉的单据已经不在了，
   // 再按删除规则判断会把它当成已核对的单据拒绝。会话绑定照样由 execute 核对。
@@ -45,7 +45,7 @@ async function executeCard(manager: AssistantManager, auth: RequestAuth, req: Re
   assertCardCurrent(plan, input.deletionDigest);
   if (proxy && localOnlyPlan(plan)) throw new AppError(localOnlyMessage(plan.tool), 403, 'proxy-deletion');
   // 还没核对的单据和人在页面上一样：不用密码
-  if (destructivePlan(plan) && !unconfirmedDeletion(manager.tools.flow, plan) && !isLocalAdministrator(actor)) {
+  if (passwordRequired(manager.tools.flow, plan, actor)) {
     await auth.verifyPassword(req, password);
     passwordVerified = true;
   }

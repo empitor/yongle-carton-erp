@@ -1,7 +1,7 @@
-// 助手方案的规则：方案长什么样，哪些方案只能由人在确认卡片上确认、哪些只能在服务器本机做、哪些删除不用输密码。
-// 生成方案（tools.ts、chat/workflow-cards.ts）、出卡片（chat/tool-step.ts）、执行（previews.ts）、执行接口（router.ts）、工具权限（tool-registry.ts）共用这一份。
+// 助手方案的规则：方案长什么样，哪些方案只能由人在确认卡片上确认、哪些只能在服务器本机做、确认时要不要输本人密码。
+// 生成方案（tools.ts、chat/workflow-cards.ts）、出卡片（chat/tool-step.ts）、执行（previews.ts）、执行接口（preview-router.ts）、工具权限（tool-registry.ts）共用这一份。
 import { z } from 'zod';
-import { AppError } from '../core/index.js';
+import { AppError, isLocalAdministrator, type Actor } from '../core/index.js';
 import type { FlowService } from '../flow/index.js';
 import { isAssistantModule, recordKindOf } from '../../shared/assistant/index.js';
 import { isRecord, flowKinds } from '../../shared/core/index.js';
@@ -102,6 +102,16 @@ export function destructivePlan(plan: PlanArgs) {
  */
 export function localOnlyPlan(plan: PlanArgs) {
   return destructivePlan(plan) && plan.tool !== 'records.delete';
+}
+/**
+ * 确认这张卡片前要不要核验本人密码（卡片上的 requiresPassword、执行接口验密码、执行前核对，三处都用这一份）：
+ * 一键清空谁确认都要输，和页面初始化业务数据同一条；别的删除和人在页面上删除一样，
+ * 本机最高管理员不用，还没核对的单据（unconfirmedDeletion）不用。
+ */
+export function passwordRequired(flow: Pick<FlowService, 'draftIds'>, plan: PlanArgs, actor: Actor | null | undefined) {
+  if (!destructivePlan(plan)) return false;
+  if (plan.tool === 'management.reset') return true;
+  return !isLocalAdministrator(actor) && !unconfirmedDeletion(flow, plan);
 }
 /**
  * 删除卡片上能改“库存怎么处理”，改了换新的范围摘要（args.deletionDigest）。执行请求要带上卡片上看到的那一版摘要；

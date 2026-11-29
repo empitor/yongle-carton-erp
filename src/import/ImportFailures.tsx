@@ -49,7 +49,7 @@ export function FailureList({ selectedId }: { selectedId: string }) {
                 下载诊断
               </a>
             </header>
-            <p className="record-hint tone-danger">{r.message}</p>
+            <FormMessage>{r.message}</FormMessage>
             <details className="aii-fold">
               <summary>技术细节（给维护人员看）</summary>
               <Facts

@@ -27,8 +27,8 @@ import type { RecordRowOf } from './record-rows';
 
 /**
  * 档案、订单、采购单、库存品列表（BusinessRecords）每种记录的列：表头和一行的单元格放在一起，加一列只改这里。
- * col-low / col-mid：右侧详情打开、列表变窄时先后收起的次要列（src/design.css“列表的列优先级”）；
- * m-long：手机卡片里不占行的长字段，点开详情看（src/ui/areas/sales.css）。
+ * col-low / col-mid：右侧详情打开、列表变窄时先后收起的次要列（src/ui/list-layout-5.css“列表的列优先级”）；
+ * m-long：手机卡片里不占行的长字段，点开详情看（src/mobile/mobile.css）。
  */
 
 /** 表头。sortHead 画能点着排序的那一列（首列或交期列）。 */
@@ -43,7 +43,7 @@ export function RecordHead({
     <>
       {entity === 'purchases' ? (
         <>
-          {/* col-low / col-mid：右侧详情打开、列表变窄时先后收起的次要列（src/design.css“列表的列优先级”） */}
+          {/* col-low / col-mid：右侧详情打开、列表变窄时先后收起的次要列（src/ui/list-layout-5.css“列表的列优先级”） */}
           {sortHead('采购单', 'first')}
           <th>供应商</th>
           <th className="col-mid">纸板</th>
@@ -225,7 +225,7 @@ function PartyCells<R extends PartyRow>({ row, cell }: CellProps<R>) {
       </td>
       <td>{row.contact || '—'}</td>
       <td>{row.phone || '—'}</td>
-      {/* m-long：手机卡片里不占行的长字段，点开详情看（src/ui/areas/sales.css） */}
+      {/* m-long：手机卡片里不占行的长字段，点开详情看（src/mobile/mobile.css） */}
       <td className="cell-wrap col-mid m-long">{row.address || '—'}</td>
       <td className="cell-wrap col-low m-long">{row.notes || '—'}</td>
     </>

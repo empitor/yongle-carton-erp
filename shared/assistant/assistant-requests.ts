@@ -14,7 +14,7 @@ export const cancelUploadBody = z.strictObject({ uploadId: z.uuid(), acknowledge
 export const inventoryPolicyBody = z.strictObject({ inventoryPolicy: z.enum(inventoryPolicies) });
 /** 卡片上的范围摘要最多多少字 */
 const DIGEST_CHARS = 200;
-/** 确认执行一张卡片：删除卡片带上看到的范围摘要；不在本机删已核对的要带本人密码 */
+/** 确认执行一张卡片：删除卡片带上看到的范围摘要；要不要带本人密码由 server/assistant/plan-rules.ts 的 passwordRequired 定 */
 export const executeCardBody = z.strictObject({
   acknowledged: z.literal(true),
   deletionDigest: z.string().min(1).max(DIGEST_CHARS).optional(),

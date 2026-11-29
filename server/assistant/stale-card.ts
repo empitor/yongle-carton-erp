@@ -41,5 +41,5 @@ export function staleRecords(before: unknown, after: unknown): string[] {
 
 export function staleMessage(before: unknown, after: unknown) {
   const names = staleRecords(before, after);
-  return '出卡片之后' + (names.length ? names.join('、') + ' 变了' : '相关记录变了') + '，' + STALE_TAIL;
+  return '出卡片之后' + (names.length ? names.join('、') + '变了' : '相关记录变了') + '，' + STALE_TAIL;
 }

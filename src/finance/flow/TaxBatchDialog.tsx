@@ -75,9 +75,11 @@ export default function TaxBatchDialog({
       submit={async () => {
         if (byParty) {
           if (!partyId) throw new Error('请选择单位。');
-          await completeTaxForParty({ kind, partyId: String(Number(partyId)), period }, body());
+          // 接口回的是这次补好的单据，一张一行；一张没有就留在窗口里说明，好换一个单位
+          const resolved = await completeTaxForParty({ kind, partyId: String(Number(partyId)), period }, body());
+          if (!resolved.length) throw new Error('这个单位 ' + period + ' 没有待补税率的单据。');
           done?.();
-          return '已补好这个单位 ' + period + ' 待补的税率。';
+          return '已补这个单位 ' + period + ' 的 ' + resolved.length + ' 张单据的税率。';
         }
         await completeTaxForEvents(picked, body());
         done?.();

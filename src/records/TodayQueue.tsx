@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { displayAmount, errorMessage, finishedUnit, pageHref, today, type Order } from '../../shared/core/index';
+import { displayAmount, errorMessage, finishedUnit, pageHref, superAdminAccount, today, type Order } from '../../shared/core/index';
 import type { FlowDocView, NextStep } from '../../shared/business/index';
-import { yuan, notify, beijingTime, canEditBusiness, useAuthState, useAction, ConfirmDialog, Facts, emit, FormMessage, Loading } from '../ui/index';
+import { yuan, notify, beijingTime, canEditBusiness, useAuthState, useAction, ConfirmDialog, Facts, emit, FormMessage, Loading, type AuthState } from '../ui/index';
 import { BatchReceiveButton, OrderBatchButton } from '../operations/BatchCard';
 import TodaySide from './TodaySide';
 import TodayRow from './TodayRow';
@@ -98,12 +98,27 @@ function ConfirmOrderDialog({ order, close }: { order: Order; close: () => void 
 }
 
 /**
+ * 今日页顶上“自动备份失败”那句：管理员（shared/core 的 superAdminAccount）看到怎么处理，别的账号处理不了，只请他告诉管理员。
+ * 登录状态还没读到时不出这句：还不知道是不是管理员，今日数据先到的话管理员会先闪一下“请告诉管理员。”。
+ */
+export function backupFailedText(at: string | null, auth: Pick<AuthState, 'actor'> | null) {
+  if (!at || !auth) return '';
+  return (
+    '自动备份失败（' +
+    beijingTime(at) +
+    '）。' +
+    (superAdminAccount(auth.actor) ? '请检查磁盘空间或备份目录权限，并尽快手动备份。' : '请告诉管理员。')
+  );
+}
+
+/**
  * 今日：只放要办的事。按动作分组，每张单只在一组里出现、只给最该做的那一步；
  * 行按钮直接打开对应的窗口，办完关窗回到今日，底部提示结果。
  */
 export default function TodayQueue() {
   const { data, error, pendingConfirm, mail, imports, dueRows, aiNote, reload } = useTodayData();
-  const canEdit = canEditBusiness(useAuthState());
+  const auth = useAuthState();
+  const canEdit = canEditBusiness(auth);
   const [resolving, setResolving] = useState(''),
     [actionError, setActionError] = useState(''),
     // 订单下一步的办理窗口：和订单详情的“下一步”同一套（record-dialogs.tsx）
@@ -181,12 +196,7 @@ export default function TodayQueue() {
 
   return (
     <>
-      {data.backupFailedAt && (
-        <FormMessage>
-          自动备份失败（{beijingTime(data.backupFailedAt)}
-          ）。请检查磁盘空间或备份目录权限，并尽快手动备份。
-        </FormMessage>
-      )}
+      <FormMessage>{backupFailedText(data.backupFailedAt, auth)}</FormMessage>
       <FormMessage close={() => setActionError('')}>{actionError}</FormMessage>
       <div className="td-stats" aria-label="本月摘要">
         <div>

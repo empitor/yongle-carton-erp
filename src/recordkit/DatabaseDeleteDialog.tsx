@@ -143,7 +143,9 @@ function PlanBody(o: { plan: Preview; choice: number; needsPassword: boolean; pa
       {/* 密码框不自动聚焦：清单长时聚焦会把窗口滚到最底下，人看不到顶上的提醒和汇总 */}
       {o.needsPassword && (
         <FormSection columns={1}>
-          <PasswordField label="输入本人密码确认删除" value={o.password} onChange={o.setPassword} autoComplete="current-password" />
+          <FormField label="输入本人密码确认删除" required>
+            <PasswordField value={o.password} onChange={o.setPassword} autoComplete="current-password" />
+          </FormField>
         </FormSection>
       )}
     </>

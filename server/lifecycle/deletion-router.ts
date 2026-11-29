@@ -1,11 +1,7 @@
 import { Router } from 'express';
-import { z } from 'zod';
-import { isLocalAdministrator, route, type RequestAuth, type Store } from '../core/index.js';
+import { isLocalAdministrator, route, splitPassword, type RequestAuth, type Store } from '../core/index.js';
 import type { DeletionApi } from '../../shared/business/index.js';
 import { DatabaseMaintenanceService } from './database-maintenance.js';
-
-/** 删除提交：删除内容另加本人密码（不在本机删已核对的单据时要） */
-const withPassword = z.looseObject({ password: z.unknown().optional() });
 
 /**
  * 业务界面的删除（挂在 /api/deletions 下，接口表 shared/business/lifecycle/deletion-api.ts）：先看影响清单，再按同一范围删除；
@@ -22,8 +18,8 @@ export function deletionRouter(store: Store, auth: RequestAuth) {
   });
   on('POST /deletions/preview', ({ body, req }) => new DatabaseMaintenanceService(store).preview(body, auth.actor(req)));
   on('POST /deletions/execute', async ({ body, req }) => {
-    // 本人密码单独拿出来交给验密码，其余是删除内容（进删除服务再按结构校验）
-    const { password, ...input } = withPassword.parse(body ?? {}),
+    // 本人密码单独拿出来交给验密码（不在本机删已核对的单据时要），其余是删除内容（进删除服务再按结构校验）
+    const { password, input } = splitPassword(body),
       service = new DatabaseMaintenanceService(store),
       actor = auth.actor(req),
       binding = auth.sessionBinding(req);

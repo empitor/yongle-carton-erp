@@ -101,7 +101,8 @@
 }
 
 @media (max-width: 700px) {
-  .topbar button {
+  /* 顶栏右边那几个按钮的高度由 shell-2.css 统一给（加号、头像另有 40 高的写法） */
+  .topbar button:where(:not(.topbar-right *)) {
     min-height: 44px;
   }
 
@@ -129,7 +130,7 @@
     height: 40px;
     min-height: 40px;
   }
-  /* 要压过精致版式层给图标按钮定的 32 宽（buttons-3.css） */
+  /* 要压过 buttons-3.css 给图标按钮定的 32 宽 */
   .topbar > div > button.mobile-menu.icon-button {
     width: auto;
     min-width: 40px;
@@ -137,7 +138,7 @@
     min-height: 40px;
     padding: 0 var(--space-2xs);
   }
-  /* 只留加号；要压过精致版式层给页头按钮定的字号和间距（shell-2.css），不然“新建”两个字挤出按钮，
+  /* 只留加号；要压过 shell-2.css 给页头按钮定的字号和间距，不然“新建”两个字挤出按钮，
      藏起来的字还占着一个间距，把加号挤偏 */
   .topbar .topbar-right .top-new > button {
     width: 40px;
@@ -156,11 +157,9 @@
   .topbar-right > button {
     display: block;
     max-width: 88px;
-    padding: 0 var(--space-sm);
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: var(--text-xs);
   }
   .topbar-right > button svg {
     display: none;
@@ -171,7 +170,6 @@
   align-items: center;
   gap: var(--space-2xs);
   max-width: 240px;
-  padding: 0 var(--space-sm) 0 var(--space-2xs);
   color: var(--ink);
 }
 .topbar-right .account-menu > button {
@@ -182,10 +180,8 @@
   align-items: center;
   justify-content: flex-start;
   gap: var(--space-sm);
-  padding: var(--space-2xs) var(--space-sm);
   border: 0;
   border-radius: var(--r-control);
-  background: none;
   font-size: var(--text-sm);
   text-align: left;
   color: var(--ink);
@@ -222,19 +218,19 @@
     display: none;
   }
 }
-:root[data-ui='refined'] .topbar {
+.topbar {
   background: color-mix(in srgb, var(--page-bg) 80%, transparent);
   backdrop-filter: saturate(180%) blur(20px);
   border-bottom: 0.5px solid var(--border);
 }
-:root[data-ui='refined'] .top-search {
+.top-search {
   border: 0;
   background: var(--field-bg);
   box-shadow: inset 0 0 0 1px var(--rule-field);
   border-radius: var(--r-control);
   transition: background 0.15s var(--ease);
 }
-:root[data-ui='refined'] .top-search:hover {
+.top-search:hover:not(:disabled) {
   background: var(--fill-1);
 }
 

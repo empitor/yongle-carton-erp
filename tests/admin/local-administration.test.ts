@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { Store, AppError, localAdministratorActor } from '../../server/core/index.js';
+import { Store, AppError, count, localAdministratorActor } from '../../server/core/index.js';
 import { AuthManager } from '../../server/accounts/index.js';
 import { changeLifecycle } from '../../server/lifecycle/index.js';
 import { manageWorkspaces } from '../../server/admin/workspace-management.js';
@@ -84,6 +84,40 @@ test('本机登录的最高管理员就是本机管理员，过了 15 分钟仍�
     assert.equal(preview.status, 200);
     assert.equal(z.object({ tables: z.record(z.string(), z.number()) }).parse(await preview.json()).tables.customers, 1);
     assert.equal(sales(s.store).customers().length, 1);
+  } finally {
+    await s.close();
+  }
+});
+
+test('本机管理员初始化也要输本人密码：没带、输错一条都不清，连错 5 次被限流（带对的也拒），输对才清', async () => {
+  const s = await localServer();
+  try {
+    sales(s.store).createCustomer(customerSchema.parse({ name: '虚构待清客户' }));
+    const reset = (body: Record<string, unknown>, cookie = s.h.cookie) =>
+      s.req('/management/reset', { scope: 'business', ...body }, {}, undefined, cookie);
+    const events = (action: string) => count(s.h.auth.db, 'SELECT count(*) FROM auth_events WHERE action=?', action);
+    const missing = await reset({});
+    assert.equal(missing.status, 400);
+    assert.equal((await body(missing)).message, '请输入当前账号密码。');
+    const wrong = await reset({ password: 'Fictional-wrong-1' });
+    assert.equal(wrong.status, 401);
+    assert.equal((await body(wrong)).message, '当前账号密码不正确。');
+    assert.equal(events('step-up-failed'), 1, '输错记进登录记录');
+    for (let i = 0; i < 4; i++) assert.equal((await reset({ password: 'Fictional-wrong-1' })).status, 401);
+    const throttled = await reset({ password });
+    assert.equal(throttled.status, 429, '连错 5 次后同一会话带对的密码也拒');
+    assert.match(String((await body(throttled)).message), /密码验证次数过多/);
+    assert.equal(events('step-up-throttled'), 1);
+    assert.equal(sales(s.store).customers().length, 1, '被拒的一条都没清');
+    assert.equal(count(s.store.db, "SELECT count(*) FROM business_audit WHERE action='business-reset'"), 0);
+    // 换一个登录会话（按会话计数），输对密码才清
+    const done = await reset({ password }, await s.h.login('虚构最高管理员', password));
+    assert.equal(done.status, 200);
+    assert.equal(sales(s.store).customers().length, 0);
+    assert.equal(count(s.store.db, "SELECT count(*) FROM business_audit WHERE action='business-reset' AND source='data-management'"), 1);
+    // 输错的、输对的密码原文都不进审计和登录记录
+    const stored = JSON.stringify([s.store.db.prepare('SELECT * FROM business_audit').all(), s.h.auth.db.prepare('SELECT * FROM auth_events').all()]);
+    for (const secret of [password, 'Fictional-wrong-1']) assert.ok(!stored.includes(secret), '审计和登录记录里有密码原文');
   } finally {
     await s.close();
   }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PRICE_DECIMALS, RAW_UNIT, UNITS_PER_YUAN, positiveQuantity, quantityText, quantityUnits, stockKinds, type StockKind } from '../../core/index.js';
-import { chosenId, contactFields, dateSchema, exactPriceSchema, fieldLabel } from '../../core/index.js';
+import { TEXT_MAX, chosenId, contactFields, dateSchema, exactPriceSchema, fieldLabel } from '../../core/index.js';
 import { cmLimitIssue, dimensionUnitSchema, priceBases, dimensionValueSchema, specification, withinCmLimit } from '../../core/index.js';
 import { MONEY_DECIMALS, NOTE_MAX_LENGTH, SQUARE_METRE_SHIFT, UNIT_MAX_LENGTH } from './limits.js';
 /** 楞型最多多少字 */
@@ -59,7 +59,7 @@ export const SUPPLIER_NAME_MAX = 100;
 export const supplierSchema = z.object({
   name: z.string().trim().max(SUPPLIER_NAME_MAX).min(1, '请填写供应商名称'),
   ...contactFields,
-  notes: txt(1000),
+  notes: txt(TEXT_MAX.notes),
 });
 export type Supplier = z.infer<typeof supplierSchema> & { id: number; version: number; createdAt: string; updatedAt: string };
 export const stockItemSchema = z

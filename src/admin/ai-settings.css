@@ -12,7 +12,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-md) 32px;
+  gap: var(--space-md) var(--space-3xl);
   padding: var(--space-md) var(--space-lg);
   border: 1px solid var(--border);
   border-radius: var(--r-panel);
@@ -87,7 +87,7 @@
 
 .adm-ai-key {
   margin-left: var(--space-2xs);
-  padding: 1px var(--space-xs);
+  padding: var(--space-3xs) var(--space-xs);
   border-radius: var(--r-control);
   background: var(--surface-muted);
   color: var(--text-secondary);
@@ -103,7 +103,7 @@
   display: block;
 }
 .adm-ai-secret input {
-  padding-right: 40px;
+  padding-right: var(--password-toggle-room);
 }
 .adm-ai-secret button {
   position: absolute;
@@ -113,7 +113,6 @@
   display: inline-flex;
   width: 36px;
   min-height: 0;
-  padding: 0;
   align-items: center;
   justify-content: center;
   border: 0;
@@ -122,7 +121,7 @@
 }
 .adm-ai-conn svg {
   flex: none;
-  margin-top: 3px;
+  margin-top: var(--space-3xs);
 }
 .adm-ai-conn small {
   color: var(--text-secondary);
@@ -182,9 +181,6 @@
   flex: none;
   align-items: center;
   gap: var(--space-2xs);
-  min-height: 28px;
-  padding: var(--space-3xs) 10px;
-  font-size: var(--text-sm);
 }
 .adm-ai-pref-row {
   display: flex;

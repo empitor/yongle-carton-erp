@@ -25,7 +25,7 @@
   justify-content: space-between;
   gap: var(--space-sm);
   min-height: 36px;
-  padding: var(--space-2xs) 10px;
+  padding: var(--space-2xs) var(--space-sm);
   color: var(--text-secondary);
   font-size: var(--text-sm);
   white-space: nowrap;
@@ -43,7 +43,7 @@
 .theme-switcher {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-2xs);
   border: 1px solid var(--border);
   height: 32px;
   padding: 0 var(--space-2xs);
@@ -133,20 +133,22 @@
   align-items: center;
   justify-content: flex-start;
   gap: var(--space-sm);
-  padding: var(--space-2xs) var(--space-sm);
   border: 0;
   border-radius: var(--r-control);
-  background: none;
   font-size: var(--text-sm);
   text-align: left;
   color: var(--ink);
   cursor: pointer;
 }
-.account-menu > button:hover:not(:disabled) {
+/* 电脑上菜单在顶栏右边（shell-2.css 给那里的按钮统一灰底）；手机上菜单挂在页面最外层，按菜单项的样子 */
+.account-menu > button:where(:not(.topbar-right *)) {
+  padding: var(--space-2xs) var(--space-sm);
+  background: none;
+}
+.account-menu > button:where(:not(.topbar-right *)):hover:not(:disabled) {
   background: var(--surface-hover);
 }
 .account-menu > button svg {
-  flex: none;
   color: var(--text-secondary);
 }
 .account-menu > button .nav-count {

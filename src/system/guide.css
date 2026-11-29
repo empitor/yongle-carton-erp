@@ -12,13 +12,13 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3xs);
-  padding: 14px;
+  padding: var(--space-md);
 }
 .guide-toc p {
   font-size: var(--text-xs);
   color: var(--muted);
   line-height: 1.7;
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-sm);
 }
 .guide-toc button {
   display: block;
@@ -27,7 +27,7 @@
   background: none;
   color: var(--ink);
   font-size: var(--text-sm);
-  padding: 7px 10px;
+  padding: var(--space-xs) var(--space-sm);
   border-radius: var(--r-control);
   cursor: pointer;
 }
@@ -45,10 +45,10 @@
   scroll-margin-top: calc(var(--topbar-h) + var(--space-md));
 }
 .prose {
-  padding: 25px 28px;
+  padding: var(--space-2xl) var(--space-2xl);
 }
 .prose h2 {
-  margin-bottom: 15px;
+  margin-bottom: var(--space-lg);
 }
 .prose h3,
 .prose h4 {
@@ -60,7 +60,7 @@
   font-size: var(--text-sm);
   color: var(--ink);
   line-height: 1.8;
-  margin-bottom: 10px;
+  margin-bottom: var(--space-sm);
 }
 .prose ol,
 .prose ul {
@@ -75,7 +75,7 @@
 }
 .prose code {
   font-size: var(--text-xs);
-  padding: 1px var(--space-2xs);
+  padding: var(--space-3xs) var(--space-2xs);
   border-radius: var(--r-small);
   background: var(--surface-muted);
 }
@@ -100,8 +100,8 @@
 }
 
 @media (max-width: 950px) {
-  /* 精致版式给 main 里的 .panel 统一了 overflow: hidden，手机上目录要能横着滚（这条比那条多一个类名，压得过它） */
-  :root[data-ui='refined'] main .panel.guide-toc {
+  /* list-layout-5.css 给 main 里的 .panel 统一了 overflow: hidden，手机上目录要能横着滚（这条比那条多一个类名，压得过它） */
+  main .panel.guide-toc {
     overflow-x: auto;
   }
 }

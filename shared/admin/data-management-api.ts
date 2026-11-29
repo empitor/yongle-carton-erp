@@ -52,11 +52,13 @@ type ManagementResult = {
 type WorkspaceRow = { id: string; revision: number; fileName: string | null };
 /** 内容和结构对不上、读不出来的一份：编号、版本号（够删掉它）、给人看的说明 */
 type UnreadableWorkspace = { id: string; revision: number; problem: string };
+/** 初始化提交：范围和预览摘要，另加本人密码（路由取出交给验密码，其余按 resetRequestSchema 校验） */
+type ResetBody = z.input<typeof resetRequestSchema> & { password: string };
 
 export type DataManagementApi = {
   'GET /management/records': { query: z.input<typeof managementRecordsQuerySchema>; response: ManagedList };
   'GET /management/reset-preview': { query: z.input<typeof resetPreviewQuerySchema>; response: ResetPreview };
-  'POST /management/reset': { body: z.input<typeof resetRequestSchema>; response: ResetResult };
+  'POST /management/reset': { body: ResetBody; response: ResetResult };
   'POST /management/execute': { body: z.input<typeof managementCommandSchema>; response: ManagementResult };
   /** AI 识别工作区：在用的、归档的，和读不出来的 */
   'GET /management/workspaces': {

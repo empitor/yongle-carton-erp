@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { matchesFlowStatus, planDate, type FlowDocView } from '../../shared/business/index';
-import { pageIdOf, pageParams, type DatePreset, type FlowKind } from '../../shared/core/index';
+import { pageHref, pageIdOf, pageParams, type DatePreset, type FlowKind } from '../../shared/core/index';
 import { isPhoneNow, LIST_PAGE_SIZE, useBusinessRevision, useLoad } from '../ui/index';
 import { readFlowList } from './flow-api';
 import { isOpen } from './flow-dates';
@@ -28,6 +28,19 @@ type FlowRoute = { scope?: string; pending?: boolean; date?: string; view?: stri
 function flowRoute(hash: string): FlowRoute {
   const page = pageIdOf(hash);
   return page ? pageParams(page, hash) : {};
+}
+
+/**
+ * 单据页（生产任务、完工记录）切了分段以后地址里写什么：刷新、复制链接回到同一档，和上面 flowRoute、routeScope 读回来的对得上。
+ * key 是分段的值（排产板 board、待处理 open、全部 all、已归档 archived）；排产板不带参数（电脑上进页面默认就是它）。
+ */
+export function flowScopeHref(kind: FlowKind, key: string) {
+  return pageHref('production', {
+    view: kind === 'production' ? 'production' : undefined,
+    pending: key === 'open' ? true : undefined,
+    scope: key === 'all' ? 'all' : undefined,
+    archived: key === 'archived' ? true : undefined,
+  });
 }
 
 /** 地址栏带来的“看哪些”：看全部、某一天的看全部；只看待处理、生产任务默认只看待处理；完工记录默认全部 */

@@ -7,6 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { uiActions } from '../../shared/assistant/ui-actions.js';
+import { uiCapabilities } from '../../shared/assistant/ui-capabilities.js';
 import { buttonTexts } from './feature-links-scan.js';
 
 const actionWords = /登记|安排|撤销|取消|归档|恢复|删除|更正|核对|确认|导出|作废|冲销|停用|编辑/;
@@ -16,7 +17,6 @@ const commonLabels: Record<string, string> = {
   不取消: '“取消这次××”确认窗里不办了',
   保存: '编辑窗的提交',
   关闭: '关窗',
-  取消选择: '清掉勾选',
   保存并确认: '订单编辑窗的提交（保存时把订单定成已确认），和“保存”同一个写入',
   返回导出: '导出预览里回到导出选项，不写',
   恢复窗口大小: '助手窗口的大小，不写',
@@ -61,4 +61,15 @@ test('按钮文字：带动作词的按钮是登记的动作叫法或通用按�
   const lines = [...loose].sort(([a], [b]) => a.localeCompare(b, 'zh')).map(([text, at]) => text + '：' + at.join('、'));
   if (lines.length) console.log('按钮文字对不上登记的动作叫法（' + lines.length + ' 种）：\n' + lines.join('\n'));
   assert.deepEqual(lines, []);
+});
+
+test('助手读的叫法和界面按钮一样：收件箱的状态按钮、到货页“更多”里登记没有采购单的到货', () => {
+  const shown = new Set(buttonTexts().map((b) => b.text));
+  const inbox = uiActions.find((a) => a.capability === 'inbox' && a.api === 'POST /inbox/:id/status');
+  assert.ok(inbox, '收件箱改处理状态的动作没登记');
+  assert.deepEqual(inbox.labels.filter((l) => !shown.has(l)), [], '登记的叫法界面上没有这个按钮');
+  const entry = (id: string) => uiCapabilities.find((c) => c.id === id)?.entry ?? '';
+  assert.ok(entry('inbox').includes('标为已处理') && !entry('inbox').includes('标记已处理'), entry('inbox'));
+  assert.ok(shown.has('登记没有采购单的到货'), '到货页“更多”里没有“登记没有采购单的到货”');
+  assert.ok(entry('arrival').includes('“登记没有采购单的到货”') && !entry('arrival').includes('订货单的到货'), entry('arrival'));
 });

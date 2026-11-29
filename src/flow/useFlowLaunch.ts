@@ -1,4 +1,4 @@
-import type { FlowKind } from '../../shared/core/index';
+import { pageHref, pageIdOf, type FlowKind } from '../../shared/core/index';
 import { useEffect, useRef } from 'react';
 import type { FlowDocView } from '../../shared/business/index';
 import { readOnlyNotice, notify } from '../ui/index';
@@ -77,6 +77,7 @@ function openLinkedCreate(o: LaunchOptions, params: URLSearchParams) {
     if (!desk.canEdit) return refuse(desk);
     desk.setOpened(true);
     void desk.openCompletion([task]);
+    clearLinkFromAddress(desk, kind);
     return true;
   }
   if (!(desk.hasLaunch || params.get('create') === '1' || params.get('order'))) return false;
@@ -85,7 +86,17 @@ function openLinkedCreate(o: LaunchOptions, params: URLSearchParams) {
   if (kind === 'task') o.planTask(params.get('order') ? [Number(params.get('order'))] : []);
   else if (kind === 'production') void desk.openCompletion([]);
   else void desk.begin();
+  clearLinkFromAddress(desk, kind);
   return true;
+}
+
+/**
+ * 地址栏里的新建、登记完工链接（create=1、order=、task=）打开窗口以后就从地址里拿掉：关了窗口地址不留着它，
+ * 刷新不会再弹一次。从别处带参数弹出来的（launch）不看地址栏，不动。
+ */
+function clearLinkFromAddress(desk: FlowDesk, kind: FlowKind) {
+  if (desk.hasLaunch || desk.dialogOnly || pageIdOf(location.hash) !== 'production') return;
+  history.replaceState(null, '', pageHref('production', { view: kind === 'production' ? 'production' : undefined }));
 }
 
 /**

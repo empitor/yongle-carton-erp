@@ -36,7 +36,7 @@
 .aii-kind button {
   height: 28px;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--space-sm);
   border: 0;
   border-radius: 0;
   background: none;
@@ -84,7 +84,7 @@
 }
 .aii-file-names li {
   overflow: hidden;
-  padding: var(--space-xs) 10px;
+  padding: var(--space-xs) var(--space-sm);
   border-bottom: 1px solid var(--border);
   font-size: var(--text-sm);
   text-overflow: ellipsis;
@@ -120,7 +120,7 @@
   gap: var(--space-2xs);
   height: 28px;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--space-sm);
   font-size: var(--text-sm);
 }
 
@@ -133,7 +133,7 @@
   justify-content: center;
   gap: var(--space-sm);
   min-height: 320px;
-  padding: 32px var(--space-lg);
+  padding: var(--space-3xl) var(--space-lg);
   border: 1px dashed var(--border-strong);
   border-radius: var(--r-panel);
   background: var(--surface);

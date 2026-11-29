@@ -1,10 +1,12 @@
 // 使用手册（docs/使用手册.md，随安装包发布，见 scripts/release-files.mjs）只有这一份：
-// “使用说明”页走 GET /api/guide（接口表 shared/system/guide-api.ts），助手的 guide.read 也读这里，按二级标题切成章节。
+// “使用说明”页走 GET /api/guide（接口表 shared/system/guide-api.ts），助手的 guide.read 也读这里，按二级标题切成章节，
+// 两边都经 readManualFor 只给这个账号能看的章（谁看哪章的表在 manual-readers.ts）。
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Router } from 'express';
 import type { GuideApi, UserManual } from '../../shared/system/index.js';
-import { route } from '../core/index.js';
+import { AppError, route, type Actor, type RequestAuth } from '../core/index.js';
+import { chaptersFor } from './manual-readers.js';
 
 const manualFile = fileURLToPath(new URL('../../docs/使用手册.md', import.meta.url));
 
@@ -27,17 +29,18 @@ export function readUserManual(file = manualFile): UserManual {
   };
 }
 
-/** 按标题里的几个字找一节，找不到返回 null */
-export function findManualSection(manual: UserManual, words: string) {
-  return manual.sections.find((s) => s.title.includes(words)) ?? null;
+/** 这个账号能看的手册：只有它能看的章，别的章当不存在；没登录的 401 */
+export function readManualFor(actor: Actor | null | undefined): UserManual {
+  if (!actor) throw new AppError('请先登录账号。', 401, 'authentication');
+  return chaptersFor(readUserManual(), actor);
 }
 
-/** GET /api/guide：整份手册（登录后都能看，出纳也能看，见 shared/core/account-scope.ts） */
-export function userManualRouter() {
+/** GET /api/guide：这个账号能看的那几章（登录后都能看，出纳也能看，见 shared/core/account-scope.ts） */
+export function userManualRouter(auth: RequestAuth | undefined) {
   const router = Router();
-  route<GuideApi>(router, '/guide')('GET /guide', ({ reply }) => {
+  route<GuideApi>(router, '/guide')('GET /guide', ({ req, reply }) => {
     reply.cache('no-cache');
-    return readUserManual();
+    return readManualFor(auth?.actor(req));
   });
   return router;
 }

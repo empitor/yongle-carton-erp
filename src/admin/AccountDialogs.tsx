@@ -204,13 +204,9 @@ export function CreateDialog({
               onChange={(e) => setName(e.target.value)}
             />
           </FormField>
-          <PasswordField
-            label="初始密码"
-            value={password}
-            onChange={setPassword}
-            autoComplete="new-password"
-            rule
-          />
+          <FormField label="初始密码" required>
+            <PasswordField value={password} onChange={setPassword} autoComplete="new-password" rule />
+          </FormField>
           <FormField label="级别" required>
             <LevelSelect value={level} change={setLevel} />
           </FormField>

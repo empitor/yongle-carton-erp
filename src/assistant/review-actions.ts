@@ -1,6 +1,6 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { deliverBusinessFile } from '../documents/index';
-import { emit, isNetworkError, notify, textField, type FileSaver } from '../ui/index';
+import { emit, isConflict, isNetworkError, notify, textField, type FileSaver } from '../ui/index';
 import { errorMessage } from '../../shared/core/index';
 import type { JsonView, PlanCard, ThreadView } from '../../shared/assistant/index';
 import { changeInventoryPolicy, executePreview, rejectPreview, type AssistantState } from './assistant-api';
@@ -31,9 +31,6 @@ export type ReviewDeps = {
   /** 导出类方案执行后保存文件（useSaveFile） */
   saveFile: FileSaver;
 };
-
-/** 服务器说 409：卡片上看到的已经不是现在这一版 */
-const isConflict = (e: unknown) => e instanceof Error && 'status' in e && e.status === 409;
 
 /** 核对区回到顶部（从汇总开始看） */
 export function scrollReviewTop(reviewRef: RefObject<HTMLElement | null>) {

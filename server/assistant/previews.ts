@@ -8,7 +8,7 @@ import type { Actor } from '../core/index.js';
 import { AppError, failureMessage, inSavepoint, many, one, parseStoredJson, rows } from '../core/index.js';
 import { audit, requirePermission } from '../core/index.js';
 import { isLocalAdministrator } from '../core/index.js';
-import { assertCardCurrent, destructivePlan, localOnlyPlan, localOnlyMessage, planModule, storedToolPlan, unconfirmedDeletion, type ToolPlan } from './plan-rules.js';
+import { assertCardCurrent, destructivePlan, localOnlyPlan, localOnlyMessage, passwordRequired, planModule, storedToolPlan, unconfirmedDeletion, type ToolPlan } from './plan-rules.js';
 import { executeCardBody, inventoryPolicyBody, type PlanCard } from '../../shared/assistant/index.js';
 import { errorMessage } from '../../shared/core/index.js';
 import type { AssistantTools } from './tools.js';
@@ -87,8 +87,8 @@ export class AssistantPreviews {
         ? {
             destructive: true,
             highRisk: true,
-            // 和人工删除一样：本机最高管理员以外要再输一次密码；还没核对的单据不用
-            requiresPassword: !isLocalAdministrator(current) && !unconfirmedDeletion(this.tools.flow, plan),
+            // 和人在页面上一样（passwordRequired）：删除本机最高管理员以外要再输一次密码、还没核对的单据不用；一键清空都要
+            requiresPassword: passwordRequired(this.tools.flow, plan, current),
             // 要不要超级管理员模式（records.delete 删已核对的单据和档案，本机最高管理员不用）；
             // 是不是只能在服务器本机做（一键清空、识别工作区的删除）
             requiresSuperMode:
@@ -153,8 +153,8 @@ export class AssistantPreviews {
   }
   /**
    * 执行一份方案：人在卡片上点了确认。review 由聊天接口填：是否从代理入口进来、是否已核验本人密码。
-   * 删除类方案和人工删除一样：本机最高管理员以外要核验密码，还没核对的到货、生产任务、完工、送货单
-   * （unconfirmedDeletion）不用；要不要超级管理员模式由删除引擎在执行时核对。
+   * 删除类方案和人在页面上一样（plan-rules.ts 的 passwordRequired）：删除本机最高管理员以外要核验密码，还没核对的到货、
+   * 生产任务、完工、送货单不用；一键清空谁都要。要不要超级管理员模式由删除引擎在执行时核对。
    * 一键清空和识别工作区的删除（localOnlyPlan）拒绝代理入口。
    * review.automatic：测试开了自动确认（chat/agent-config.ts），出卡片后立刻替人点；删除和清空不行。
    * 返回执行结果（各命令不同）；要等的执行返回等结果的 Promise。
@@ -183,13 +183,13 @@ export class AssistantPreviews {
     }
     return this.commitBusiness(running, row, preview.stamp, binding);
   }
-  /** 删除和清空：只能由人确认；只能在服务器本机做的拒绝代理入口；本机最高管理员以外核验本人密码（还没核对的单据不用） */
+  /** 删除和清空：只能由人确认；只能在服务器本机做的拒绝代理入口；要密码的（passwordRequired）核对接口已验过本人密码 */
   private assertReviewed(plan: ToolPlan, actor: Actor, review: CardReview) {
     if (!destructivePlan(plan)) return;
     if (review.automatic) throw new AppError('删除和清空操作只能由人在确认卡片上确认后执行。', 403, 'review-required');
     if (review.proxy && localOnlyPlan(plan)) throw new AppError(localOnlyMessage(plan.tool), 403, 'proxy-deletion');
-    if (!isLocalAdministrator(actor) && !review.passwordVerified && !unconfirmedDeletion(this.tools.flow, plan))
-      throw new AppError('删除操作需要输入当前账号密码确认。', 403, 'step-up');
+    if (!review.passwordVerified && passwordRequired(this.tools.flow, plan, actor))
+      throw new AppError('删除和清空要输入当前账号密码确认。', 403, 'step-up');
   }
   /** 业务类方案：数据核对、执行、记回执在同一个事务里；要等的执行先提交同步的那一段，等结果出来再记回执 */
   private commitBusiness(running: Running, row: PreviewRow, stamp: unknown, binding: string) {

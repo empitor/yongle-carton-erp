@@ -1,5 +1,5 @@
 // 对外接口：别的模块只能从这里引用这个模块
-export { financeOnlyAccount, financeOnlyApiAllowed, financeOnlyPageAllowed, financeOnlyToolAllowed } from './account-scope.js';
+export { financeOnlyAccount, financeOnlyApiAllowed, financeOnlyPageAllowed, financeOnlyToolAllowed, financeViewer, superAdminAccount } from './account-scope.js';
 export { accountLevelNames, accountLevels, accountRequestKinds, financePermissions, permissionNames, userRoles } from './accounts.js';
 export type { AccountLevel, FinancePermission, Permission, UserRole } from './accounts.js';
 export { ACCOUNT_NOTE_MAX, KEEP_SIGNED_IN_DAYS, accountApplySchema, accountCreateSchema, accountUpdateSchema, emptyBodySchema, loginSchema, passwordChangeSchema, passwordForgotSchema, requestApproveSchema, setupSchema, superModeEnterSchema } from './account-input.js';
@@ -22,7 +22,7 @@ export type { FlowKind, StockKind } from './business-kinds.js';
 export { financePageIds, flowDocHref, isFinancePage, isPageHref, isPageId, pageHref, pageIdOf, pageIds, pageParams, pageShortTitle, pageTitle, pages, pagesInGroup, productionViews, warehouseViews, withPageQuery, withPageTab } from './pages.js';
 export type { FinancePageId, PageGroup, PageId, PageTab, SettingsTab, TabbedPageId } from './pages.js';
 export { centsText, displayAmount, uppercaseAmount } from './display-amount.js';
-export { BUSINESS_TIME_ZONE, CUSTOMER_NAME_MAX, ISO_DATE_LENGTH, MAX_ORDER_LINES, MONTH_DAY_START, chosenId, closedOrder, contactFields, customerSchema, dateSchema, deliverableOrder, derivedOrderStatuses, displayOrderStatuses, effectiveOrder, exactPriceSchema, lineSchema, lineSpecification, orderDisplayStatus, orderSchema, orderTaxModes, plannedOrderSchema, productSchema, roundingPolicies, roundingPolicyLabels, sameSpecification, specification, specificationDifference, statuses, today, totalCost, uncountedOrderStatuses } from './domain.js';
+export { BUSINESS_TIME_ZONE, CUSTOMER_NAME_MAX, ISO_DATE_LENGTH, MAX_ORDER_LINES, MONTH_DAY_START, TEXT_MAX, chosenId, closedOrder, contactFields, customerSchema, dateSchema, deliverableOrder, derivedOrderStatuses, displayOrderStatuses, effectiveOrder, exactPriceSchema, lineSchema, lineSpecification, orderDisplayStatus, orderSchema, orderTaxModes, plannedOrderSchema, productSchema, roundingPolicies, roundingPolicyLabels, sameSpecification, specification, specificationDifference, statuses, today, totalCost, uncountedOrderStatuses } from './domain.js';
 export { MAX_TAX_PERCENT, TAX_PERCENT_STEP, clearRecognizedTaxText, hasUnrecognizedTax, orderTaxModeHint, orderTaxOriginal, orderTaxRateHint, orderTaxSnapshot, percentFromTaxRateBp, readTaxRate, shownTaxRate, snapshotModeOriginal, taxRateToBp } from './tax-rate.js';
 export type { Customer, CustomerInput, OrderInput, PlannedOrderInput, Product, ProductInput } from './domain.js';
 export { DEFAULT_SITE_NAME, blankCustomerSite, customerSiteInputSchema, defaultCustomerSite } from './domain.js';

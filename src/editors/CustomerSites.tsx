@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { blankCustomerSite, fieldLabel, type CustomerSiteInput } from '../../shared/core/index';
+import { CUSTOMER_NAME_MAX, TEXT_MAX, blankCustomerSite, fieldLabel, type CustomerSiteInput } from '../../shared/core/index';
 import { FormField, FormMessage, FormSection, RowDelete } from '../ui/index';
 
 const contactKeys = ['contact', 'phone', 'address', 'notes'] as const;
@@ -45,11 +45,17 @@ export default function CustomerSites({ sites, change }: {
             </header>
             <div className="ed-grid cols-2">
               <FormField label={fieldLabel('name', { parent: 'sites' })} required span="full">
-                <input aria-label={label + ' 名称'} required value={site.name} onChange={(e) => update(index, { name: e.target.value })} />
+                <input
+                  aria-label={label + ' 名称'} required maxLength={CUSTOMER_NAME_MAX}
+                  value={site.name} onChange={(e) => update(index, { name: e.target.value })}
+                />
               </FormField>
               {contactKeys.map((key) => (
                 <FormField key={key} label={fieldLabel(key)} span={key === 'address' || key === 'notes' ? 'full' : undefined}>
-                  <input aria-label={label + ' ' + fieldLabel(key)} value={site[key]} onChange={(e) => update(index, { [key]: e.target.value })} />
+                  <input
+                    aria-label={label + ' ' + fieldLabel(key)} maxLength={TEXT_MAX[key]}
+                    value={site[key]} onChange={(e) => update(index, { [key]: e.target.value })}
+                  />
                 </FormField>
               ))}
             </div>

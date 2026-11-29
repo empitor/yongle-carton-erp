@@ -7,22 +7,26 @@ button:has(> .sr-only) {
 }
 
 button:has( > .sr-only) svg {
-  flex: none;
   width: 15px;
   height: 15px;
 }
 
 @media (max-width: 700px) {
   /* 触控目标和防缩放：iOS 输入框小于 16px 时会自动放大页面 */
-  main button,
+  /* 页头、筛选条这些放按钮的地方，按钮高度由 shell-2.css 统一给；筛选条的输入框高度在 list-layout-5.css */
+  main button:where(:not(:is(.page-actions, .record-actions, .editor-footer-actions, .ed-section > header, .detail-panel-head, .modal-head, .list-filters, .management-dialog-body) *)),
   main summary {
     min-height: 44px;
   }
   main input:not([type='checkbox']):not([type='radio']),
   main select,
   main textarea {
-    min-height: 44px;
     font-size: var(--text-lg);
+  }
+  main input:not([type='checkbox']):not([type='radio']):where(:not(.list-filters *)),
+  main select,
+  main textarea {
+    min-height: 44px;
   }
 
   /* 页面框架 */

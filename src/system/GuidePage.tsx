@@ -1,5 +1,5 @@
-// 使用说明页：显示使用手册 docs/使用手册.md（GET /api/guide，服务端 server/system/user-manual.ts 按章节切好），
-// 助手的 guide.read 读的是同一份。左边章节目录，右边这一节的正文；手机上目录在上面横着排。
+// 使用说明页：显示使用手册 docs/使用手册.md（GET /api/guide，服务端 server/system/user-manual.ts 按章节切好，
+// 只给这个账号能看的章），助手的 guide.read 读的是同一份。左边章节目录，右边这一节的正文；手机上目录在上面横着排。
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../../shared/core/index';
 import type { UserManual } from '../../shared/system/index';

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
-import { MoreMenu } from '../ui/index';
+import { FormMessage, Hint, MoreMenu } from '../ui/index';
 import type { AiProgress } from '../../shared/ai/index';
 
 /**
@@ -120,12 +120,11 @@ export function RecognizeProgress({ progress }: { progress?: AiProgress }) {
 
 /** 识别结果区顶部的一句提示或错误。 */
 export function DraftNotice({ children, error = false }: { children: ReactNode; error?: boolean }) {
-  return (
-    <p
-      className={'record-hint ' + (error ? 'tone-danger' : 'tone-warning')}
-      role={error ? 'alert' : 'status'}
-    >
+  return error ? (
+    <FormMessage>{children}</FormMessage>
+  ) : (
+    <Hint tone="warning" role="status">
       {children}
-    </p>
+    </Hint>
   );
 }

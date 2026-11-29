@@ -13,7 +13,7 @@
   display: flex;
   flex-direction: column;
   overflow: visible;
-  gap: 15px;
+  gap: var(--space-lg);
 }
 .management-dialog .auth-form label {
   display: flex;
@@ -24,10 +24,7 @@
 }
 .management-dialog .auth-form input:not([type='checkbox']) {
   width: 100%;
-  min-height: 40px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-small);
-  padding: var(--space-sm) 11px;
+  padding: var(--space-sm) var(--space-md);
 }
 .sidebar .brand,
 .sidebar .brand span {
@@ -110,11 +107,10 @@
   text-align: left;
   justify-content: flex-start;
 }
-.erp-nav-item:hover:not(:disabled) {
+.erp-nav-item:hover:not(:disabled, .selected) {
   background: var(--sidebar-hover);
 }
 .erp-nav-item.selected {
-  border-left-color: var(--kraft);
   color: var(--sidebar-active-ink);
   font-weight: 600;
 }
@@ -226,28 +222,32 @@
     font-size: var(--text-md);
   }
 }
-:root[data-ui='refined'] .sidebar {
+.sidebar {
   border-right: 0.5px solid var(--border);
 }
-:root[data-ui='refined'] .erp-nav {
+.erp-nav {
   padding: var(--space-2xs) var(--space-sm);
 }
-:root[data-ui='refined'] .erp-nav-item {
+.erp-nav-item {
   min-height: 32px;
-  padding: var(--space-2xs) 10px;
+  padding: var(--space-2xs) var(--space-sm);
   border-left: 0;
   border-radius: var(--r-control);
   transition: background 0.15s var(--ease);
 }
-:root[data-ui='refined'] .erp-nav-item.selected {
+.erp-nav-item.selected {
   background: var(--sidebar-selected);
   box-shadow: var(--sidebar-selected-shadow);
 }
-:root[data-ui='refined'] .nav-section-title {
+/* 当前页鼠标停着不变色：要压过 elements-3.css 通用的按钮悬停 */
+.erp-nav-item.selected:hover:not(:disabled) {
+  background: var(--sidebar-selected);
+}
+.nav-section-title {
   font-size: var(--text-xs);
   font-weight: 600;
   color: var(--sidebar-ink);
 }
-:root[data-ui='refined'] .nav-footer {
+.nav-footer {
   border-top: 0.5px solid var(--border);
 }

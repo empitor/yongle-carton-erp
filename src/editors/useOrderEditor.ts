@@ -125,6 +125,31 @@ const savedText = (number: string | undefined, editing: boolean, confirmed: bool
   (number ? ' ' + number : '') +
   (confirmed ? (editing ? ' 已保存并确认。' : ' 已建立并确认。') : editing ? ' 已保存。' : ' 已建立，待确认。');
 
+/** 订单保存、确认订单两个接口（页面里是 saveOrder、changeOrderStatus，测试里换成替身） */
+type OrderSaveApi<F, R> = {
+  save: (id: number | undefined, form: F, requestId: string) => Promise<R>;
+  confirm: (record: R, action: 'confirm') => Promise<R>;
+};
+const orderSaveApi: OrderSaveApi<Parameters<typeof saveOrder>[1], Awaited<ReturnType<typeof saveOrder>>> = {
+  save: saveOrder,
+  confirm: changeOrderStatus,
+};
+
+/**
+ * 保存订单；已有的待确认订单“保存并确认”时保存完再走“确认订单”。保存成功、确认没成时（网断了、别人刚改过、
+ * 状态已变），订单已经是保存后的版本：记在 own 里，这个窗口再提交就用它，不然一定被自己刚才那次保存拦成版本冲突。
+ * 别人在这之后改过的照样按版本号拒收。
+ */
+export async function submitOrder<F extends { version?: number }, R extends { version: number }>(
+  o: { id: number | undefined; form: F; requestId: string; confirm: boolean; own: { version?: number } },
+  api: OrderSaveApi<F, R>,
+) {
+  const form = o.own.version === undefined ? o.form : { ...o.form, version: o.own.version };
+  const record = await api.save(o.id, form, o.requestId);
+  if (o.id !== undefined) o.own.version = record.version;
+  return o.confirm ? api.confirm(record, 'confirm') : record;
+}
+
 /** 把本窗里刚快速新建的档案叠到外部传入列表后，防止外部慢读返回时覆盖刚回填的记录 */
 const mergeRecords = <T extends { id: number }>(base: T[], added: T[]) => [
   ...base.filter((x) => !added.some((a) => a.id === x.id)),
@@ -176,7 +201,9 @@ export function useOrderEditor(props: OrderEditorProps) {
     pending = status === '待确认',
     submitStatus = useRef<OrderInput['status']>(status),
     // 新建订单的防重复请求号：这个窗口开着时不变，网络断了重试、连点两下都只建一张
-    requestId = useRef(crypto.randomUUID());
+    requestId = useRef(crypto.randomUUID()),
+    // 这个窗口自己保存过以后订单的版本号（见 submitOrder）
+    ownVersion = useRef<{ version?: number }>({});
   const save = useAction();
   const [invalid, setInvalid] = useState('');
   const customer = useCustomerChange(value, d, availableCustomers, availableProducts),
@@ -199,8 +226,8 @@ export function useOrderEditor(props: OrderEditorProps) {
         const confirmAfter = !!value && pending && submitStatus.current === '已确认';
         const { customerId, orderDate, deliveryDate, notes, lines, costed, costs, extras } = d;
         const body = { value, extras, customerId, orderDate, deliveryDate, notes, lines, costed, costs };
-        let record = await saveOrder(value?.id, orderPayload({ ...body, status: confirmAfter ? status : submitStatus.current }), requestId.current);
-        if (confirmAfter) record = await changeOrderStatus(record, 'confirm');
+        const form = orderPayload({ ...body, status: confirmAfter ? status : submitStatus.current });
+        const record = await submitOrder({ id: value?.id, form, requestId: requestId.current, confirm: confirmAfter, own: ownVersion.current }, orderSaveApi);
         const message = savedText(record?.number || value?.number, !!value, pending && submitStatus.current === '已确认');
         await saved(record, message);
       })

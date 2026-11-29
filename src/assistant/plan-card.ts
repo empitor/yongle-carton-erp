@@ -47,6 +47,8 @@ export function planCardNote(p: PlanView, now: number) {
   if (state !== 'waiting') return settledNotes[state];
   if (p.destructive) {
     const head = clears(p) ? '清空后不能恢复' : '删除后不能恢复';
+    // 一键清空：只能在服务器本机确认，确认时也要输本人密码，两样一起说
+    if (p.requiresPassword && p.localOnly) return head + ' · 只能在服务器本机确认，要输本人密码';
     if (p.requiresPassword)
       return (
         head + (p.requiresSuperMode ? ' · 超级管理员模式下输本人密码确认' : ' · 确认时要输本人密码')

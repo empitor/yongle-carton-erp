@@ -8,7 +8,7 @@
   align-items: center;
   gap: var(--space-md);
   flex-wrap: wrap;
-  padding: 10px 14px;
+  padding: var(--space-sm) var(--space-md);
   border: 1px solid var(--border);
   background: var(--surface);
   border-radius: var(--r-control);
@@ -22,12 +22,6 @@
    几个模块都用的说明文字、行内状态、勾选项（adm-muted、adm-inline-status、adm-check）在 ui/elements.css。 */
 
 /* ---------- 单据导出（采购、送货详情里的一节） ---------- */
-.record-section.adm-export > header {
-  margin-bottom: var(--space-2xs);
-}
-.record-section.adm-export-bare > header {
-  margin-bottom: var(--space-md);
-}
 .record-section.adm-export-bare > header .adm-export-hint {
   margin: 0;
 }
@@ -74,10 +68,6 @@
   padding: var(--space-3xs) var(--space-md);
   font-size: var(--text-sm);
 }
-.adm-export-buttons .more-menu > summary {
-  width: 28px;
-  height: 28px;
-}
 .adm-export-formal {
   display: flex;
   flex-wrap: wrap;
@@ -121,11 +111,6 @@
 /* 导出一节里的下拉和按钮统一 13px，不跟着所在面板的大号表单走 */
 .record-section.adm-export select {
   min-height: 32px;
-  font-size: var(--text-sm);
-}
-.record-section.adm-export .adm-export-formal > button {
-  min-height: 32px;
-  padding: var(--space-2xs) var(--space-lg);
   font-size: var(--text-sm);
 }
 
@@ -295,10 +280,7 @@
   min-height: 0;
 }
 .adm-col-list .icon-button {
-  width: 28px;
-  min-height: 28px;
   height: 28px;
-  padding: 0;
 }
 .adm-chip-list {
   display: flex;
@@ -310,7 +292,7 @@
   align-items: center;
   gap: var(--space-xs);
   min-height: 28px;
-  padding: var(--space-3xs) 10px;
+  padding: var(--space-3xs) var(--space-sm);
   border: 1px dashed var(--border-strong);
   border-radius: var(--r-control);
   color: var(--ink);
@@ -335,9 +317,7 @@
 }
 /* 页签横排；条目卡片底部不吃全局 footer 的内边距 */
 .adm-template-bar > nav.record-view-tabs {
-  display: inline-flex;
   flex-direction: row;
-  width: auto;
 }
 
 /* 单据模板：顶部一行 分类 + 模板下拉 + 设为默认 + 更多（靠右） */

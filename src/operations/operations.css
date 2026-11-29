@@ -3,7 +3,7 @@
 .help-text {
   font-size: var(--text-xs);
   color: var(--muted);
-  margin: 0 0 18px;
+  margin: 0 0 var(--space-lg);
 }
 /* 尺寸单位下拉自带的长说明换成字段下面的一句提示 */
 .pur-unit-select .dimension-unit-control small {
@@ -27,7 +27,7 @@
   flex-direction: column;
 }
 .ob-row {
-  padding: 10px 0;
+  padding: var(--space-sm) 0;
   border-top: 0.5px solid var(--sep, var(--border));
 }
 .ob-row:first-child {
@@ -157,7 +157,7 @@
 .ob-schedule-foot {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-sm);
 }
 .ob-schedule-foot small {
   color: var(--text-secondary);
@@ -197,7 +197,6 @@
   align-items: center;
   gap: var(--space-sm);
 }
-:root[data-ui='refined'] .record-section button.ob-card-link,
 .record-section button.ob-card-link {
   min-height: 0;
   padding: 0;
@@ -352,7 +351,7 @@
    深色里改成不填底、虚线细边（和“其他入库”已发完的一样），和填了底的在库批次、和卡片都分得开。
    边框占的 1px 从内边距里扣，块的大小不变。 */
 :root[data-theme='dark'] .pur-batch.is-depleted:not(.is-other) {
-  padding: 9px 11px;
+  padding: var(--space-sm) var(--space-md);
   border: 1px dashed var(--border-strong);
   background: transparent;
 }

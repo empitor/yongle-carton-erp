@@ -148,10 +148,6 @@
   font-size: var(--text-sm);
   text-decoration: none;
 }
-.td-row-main:focus-visible {
-  outline: 2px solid var(--focus-ring, var(--teal));
-  outline-offset: -2px;
-}
 .td-no {
   flex: none;
   min-width: 128px;
@@ -196,7 +192,6 @@
   flex: none;
 }
 /* 行按钮：全站的灰色填充按钮，比页头的小一号 */
-:root[data-ui='refined'] .td-act :is(button, a):is(.secondary, .button-link),
 .td-act :is(button, a):is(.secondary, .button-link) {
   display: inline-flex;
   align-items: center;
@@ -213,7 +208,6 @@
   text-decoration: none;
   white-space: nowrap;
 }
-:root[data-ui='refined'] .td-act :is(button, a):is(.secondary, .button-link):hover:not(:disabled),
 .td-act :is(button, a):is(.secondary, .button-link):hover:not(:disabled) {
   background: var(--fill-2);
 }
@@ -274,7 +268,7 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-md);
-  padding: 32px var(--space-lg);
+  padding: var(--space-3xl) var(--space-lg);
   color: var(--text-secondary);
   font-size: var(--text-sm);
 }

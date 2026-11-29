@@ -1,4 +1,4 @@
-// 设置和数据管理（自己一组）：设置页逐个页签、三家机器人连假服务端显示已连接；数据管理报错写在出错那格、
+// 设置和数据管理（自己一组）：设置页逐个页签、三家机器人连假服务端显示已连接；数据管理的记录表行能点开、批量和删除还在，报错写在出错那格、
 // 完工单修改历史叫“修改”、订单批量归档失败的提示标点、AI 导入归档恢复后导航数字马上变；单据模板改了保存、下载测试样张。
 // 全站深色和 900 宽的巡检在 flow-mobile。全部虚构数据。
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -9,9 +9,11 @@ const { context, page, consoleErrors } = await openChrome({ width: 1440, height:
 await login(page);
 const log = (...a) => console.log(...a);
 let n = 0;
-const shot = async (label) => {
+// expected：这一步故意做不成、页面上应有的那句出错提示（不算问题）
+const shot = async (label, expected) => {
   await page.waitForTimeout(500);
-  const errs = await page.locator('.fin-page .form-message.tone-danger,.detail-panel .form-message.tone-danger,main .form-message.tone-danger').allInnerTexts();
+  const errs = (await page.locator('.fin-page .form-message.tone-danger,.detail-panel .form-message.tone-danger,main .form-message.tone-danger').allInnerTexts())
+    .filter((t) => !expected?.test(t));
   await page.screenshot({ path: `${out}/${String(++n).padStart(2, '0')}-${label}.png` });
   log(`[${n}] ${label}`, errs.length ? 'ERR: ' + errs.join(' | ').slice(0, 260) : 'ok');
 };
@@ -91,10 +93,66 @@ const closeDataManagement = async () => {
   await page.waitForTimeout(300);
 };
 await page.keyboard.press('Escape');
+// I-0 记录表是列表样子：行能点开（点行、回车都打开编辑窗），行里只有“更多”，点“更多”不开编辑窗；
+//   勾两行出批量那一排（归档、恢复、批量修改、删除），“删除”打开和业务页面同一个删除窗
+{
+  const dm = await openDataManagement('orders');
+  const row = dm.locator('tbody tr.record-row').first();
+  if (!(await row.count())) bad('数据管理的行不能点开（没有 record-row）');
+  else {
+    if (await dm.locator('tbody tr').first().getByRole('button', { name: '编辑', exact: true }).count())
+      bad('数据管理的行里还有“编辑”按钮');
+    const number = (await row.locator('strong').first().innerText()).trim();
+    await row.locator('td').nth(1).click();
+    const heading = dlg().getByRole('heading', { name: '编辑 ' + number });
+    if (!(await heading.waitFor({ timeout: 5000 }).then(() => true, () => false))) bad('点数据管理的一行没打开它的编辑窗');
+    else {
+      await dlg().getByRole('button', { name: '取消', exact: true }).click();
+      await dlg().getByRole('heading', { name: '业务数据管理' }).waitFor();
+    }
+    await row.focus();
+    await page.keyboard.press('Enter');
+    if (!(await heading.waitFor({ timeout: 5000 }).then(() => true, () => false))) bad('在数据管理的行上按回车没打开编辑窗');
+    else {
+      await dlg().getByRole('button', { name: '取消', exact: true }).click();
+      await dlg().getByRole('heading', { name: '业务数据管理' }).waitFor();
+    }
+    await row.locator('summary').click();
+    await page.waitForTimeout(300);
+    // 再点菜单左上角的边距（不在菜单项上）：菜单在 DOM 上仍在这一行里，也不能开编辑窗
+    const box = await row.locator('.more-menu-list').boundingBox();
+    if (!box) bad('点行里的“…”没打开菜单');
+    else await page.mouse.click(box.x + 2, box.y + 2);
+    await page.waitForTimeout(300);
+    if (await dlg().getByRole('heading', { name: '编辑 ' + number }).count()) bad('点行里的“更多”或菜单空白处打开了编辑窗');
+    else if (!(await page.getByRole('menuitem', { name: '删除', exact: true }).isVisible())) bad('行里的“更多”没有“删除”');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+  }
+  if (await dlg().getByRole('heading', { name: '业务数据管理' }).count()) {
+    const boxes = dlg().locator('tbody input[type=checkbox]');
+    await boxes.nth(0).check();
+    await boxes.nth(1).check();
+    const bulk = dlg().locator('.adm-data-bulk');
+    const said = (await bulk.innerText().catch(() => '')).replace(/\s+/g, '');
+    for (const t of ['已选2条', '归档', '恢复', '批量修改', '删除'])
+      if (!said.includes(t)) bad('勾两行后批量那一排没有“' + t + '”：' + said);
+    await bulk.getByRole('button', { name: '删除' }).click();
+    // 删除窗的标题“删除 N 张订单”；影响清单读到后里面还有“会删除 N”的小标题，只认第一个
+    const opened = await dlg().getByRole('heading', { name: /^删除/ }).first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+    if (!opened) bad('批量“删除”没打开删除窗');
+    await shot('dm-list-bulk-delete');
+    // 不管认没认出来，删除窗开着就点“取消”回到列表，免得后面几段被它挡住
+    if (!(await dlg().getByRole('heading', { name: '业务数据管理' }).count()))
+      await dlg().getByRole('button', { name: '取消', exact: true }).click();
+    await dlg().getByRole('heading', { name: '业务数据管理' }).waitFor();
+  }
+  await closeDataManagement();
+}
 // I-1 订单预估成本：格式不对写在那一格下面并聚焦；服务端退回的原因滚到能看见、用中文冒号
 {
   const dm = await openDataManagement('orders');
-  await dm.locator('tbody tr').first().getByRole('button', { name: '编辑', exact: true }).click();
+  await dm.locator('tbody tr.record-row').first().locator('td').nth(1).click();
   await page.waitForTimeout(500);
   // 编辑窗换掉列表窗口，不叠在“业务数据管理”上面
   if ((await page.locator('[role="dialog"][aria-modal="true"]').count()) !== 1) bad('数据管理的编辑窗叠在列表窗口上面');
@@ -136,7 +194,7 @@ await page.keyboard.press('Escape');
   if (!(await row.count())) bad('数据管理里没有已入库的完工单，查不了修改历史的动作名');
   else {
     const number = (await row.locator('strong').first().innerText()).trim();
-    await row.getByRole('button', { name: '编辑', exact: true }).click();
+    await row.locator('td').nth(1).click();
     await page.waitForTimeout(500);
     await dlg().getByLabel('批次备注', { exact: true }).fill('界面检查改批次备注 ' + Date.now());
     await dlg().getByRole('button', { name: '保存', exact: true }).click();
@@ -175,7 +233,7 @@ await page.keyboard.press('Escape');
     const said = (await hint.count()) ? await hint.innerText() : '';
     if (!said) bad('批量归档没办成时没有提示');
     else if (/。；|。。|；。/.test(said) || !/。$/.test(said.trim())) bad('批量归档失败的提示标点不对：' + said);
-    await shot('orders-batch-archive-failed');
+    await shot('orders-batch-archive-failed', /没能归档/);
     await page.locator('.selection-bar').getByRole('button', { name: '清除选择' }).click().catch(() => {});
   }
 }

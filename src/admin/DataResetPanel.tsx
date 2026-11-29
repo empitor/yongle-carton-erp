@@ -1,23 +1,43 @@
 import { useState } from 'react';
 import { useAuthState } from '../ui/index';
-import { FormField } from '../ui/index';
-import { emit } from '../ui/index';
-import { businessResetScope, type BusinessResetScope, type ResetPreview } from '../../shared/admin/index';
+import { FormField, FormMessage } from '../ui/index';
+import { emit, notify } from '../ui/index';
+import { businessResetScope, type BusinessResetScope, type ResetPreview, type ResetResult } from '../../shared/admin/index';
 import { errorMessage } from '../../shared/core/index';
-import { readResetPreview, resetData } from './data-api';
+import { readResetPreview } from './data-api';
+import ResetConfirmDialog, { resetImpact, resetScopeNames } from './ResetConfirmDialog';
+
+/** 清完怎么说：清了多少条、几份 AI 工作区，原件归档删了几份或等整体提交后再删 */
+function resetDoneMessage(scope: BusinessResetScope, r: ResetResult) {
+  return (
+    '已按实际范围清理 ' +
+    r.count +
+    ' 条' +
+    (scope === 'all' ? '业务数据及' + r.aiImports + '份AI工作区' : '') +
+    (r.archiveCleanup === 'after-commit'
+      ? '；原件归档会在本次操作整体提交后再删除，若整体回滚则保留。'
+      : r.archives
+        ? '，删除原件归档 ' + r.archives + ' 份。'
+        : '。')
+  );
+}
 
 /**
  * 数据管理最下面的“初始化业务数据”：默认收起。先选范围、看清理影响，
- * 影响确认后才出现红色的“永久清空所选范围”。
+ * 影响确认后才出现红色的“永久清空所选范围”，点了打开确认窗（ResetConfirmDialog），输本人密码点“确认清空”才清。
  * 财务里有已结账的月份时，要先勾选“连已结账的月份一起清空”（勾选后重新读一次影响，拿到这次范围的摘要），
- * 提交时带上摘要；范围变了（期间又有人结账、加了记录）服务端会拒绝，请重新查看影响。
+ * 提交时带上摘要；范围变了（期间又有人结账、加了记录）服务端回 409：关窗、清掉预览、原因用红字留在这里，
+ * 直到重新点“查看清理影响”。清完关窗、结果用页面提示说（docs/界面/总规矩.md“办完和没办成”）。
+ * 清空以后 cleared 让上面的记录列表重读（不然还显示清空前的记录）。
  */
-export default function DataResetPanel() {
+export default function DataResetPanel({ cleared }: { cleared: () => void }) {
   const auth = useAuthState(),
     [scope, setScope] = useState<BusinessResetScope>('business'),
     [preview, setPreview] = useState<ResetPreview | null>(null),
+    [confirming, setConfirming] = useState(false),
     [busy, setBusy] = useState(false),
-    [message, setMessage] = useState(''),
+    // 没办成的原因（读影响出错、服务端回 409），红字留在面板上
+    [error, setError] = useState(''),
     // 业务数据已清空但原件归档没删干净时的提醒，需要人去处理，单独醒目显示。
     [warnings, setWarnings] = useState<string[]>([]);
   if (!auth?.actor?.localAdministrator) return null;
@@ -30,13 +50,26 @@ export default function DataResetPanel() {
     setBusy(true);
     try {
       setPreview(await readResetPreview(scope, clearClosedFinance));
-      setMessage('');
+      setError('');
       setWarnings([]);
     } catch (e) {
-      setMessage(errorMessage(e));
+      // 读不到就不留上一次的预览：照旧的条数去清不可靠，红字和红按钮也不同时出现
+      setPreview(null);
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
+  }
+  /**
+   * 确认窗办完（清完了，或服务端回 409 要重新看影响）：关窗、清掉预览；next 是清完要人去处理的归档提醒。
+   * 409 里也有业务数据已清、AI 工作区没清完的，所以两种都让上面的列表和别的页面重读。
+   */
+  function settle(next: string[] = []) {
+    setConfirming(false);
+    setPreview(null);
+    setWarnings(next);
+    cleared();
+    emit('erp-business-changed');
   }
   return (
     <details className="adm-reset">
@@ -60,9 +93,11 @@ export default function DataResetPanel() {
                 setPreview(null);
               }}
             >
-              <option value="business">全部业务记录</option>
-              <option value="ai-imports">AI识别工作区及工作原件</option>
-              <option value="all">业务记录与AI识别工作区</option>
+              {businessResetScope.map((s) => (
+                <option key={s} value={s}>
+                  {resetScopeNames[s]}
+                </option>
+              ))}
             </select>
           </FormField>
           <button className="secondary" disabled={busy} onClick={() => void readPreview()}>
@@ -71,14 +106,7 @@ export default function DataResetPanel() {
         </div>
         {preview && (
           <div className="adm-reset-impact">
-            <p>
-              将清空
-              {scope === 'ai-imports'
-                ? '识别工作区及其工作原件'
-                : Object.values(preview.tables || {}).reduce((a, b) => Number(a) + Number(b), 0) + '条业务数据'}
-              {scope === 'all' ? '，并清理全部AI识别工作区及工作原件' : ''}
-              {scope === 'ai-imports' ? '。' : '，正式导入留下的原件归档一并删除。'}此操作实际删除数据。
-            </p>
+            <p>{resetImpact(scope, preview)}</p>
             {!!closed.length && (
               <>
                 <p>
@@ -97,52 +125,29 @@ export default function DataResetPanel() {
                 </label>
               </>
             )}
-            <button
-              className="danger-solid"
-              disabled={busy || blocked}
-              onClick={async () => {
-                setBusy(true);
-                setWarnings([]);
-                try {
-                  const r = await resetData({
-                    scope,
-                    // 勾选过已结账的月份：带上这次范围的摘要，服务端核对范围没变才清
-                    ...(finance && closed.length ? { clearClosedFinance: true, financeDigest: finance.digest } : {}),
-                  });
-                  setMessage(
-                    '已按实际范围清理 ' +
-                      r.count +
-                      ' 条' +
-                      (scope === 'all' ? '业务数据及' + r.aiImports + '份AI工作区' : '') +
-                      (r.archiveCleanup === 'after-commit'
-                        ? '；原件归档会在本次操作整体提交后再删除，若整体回滚则保留。'
-                        : r.archives
-                          ? '，删除原件归档 ' + r.archives + ' 份。'
-                          : '。'),
-                  );
-                  setWarnings(
-                    Array.isArray(r.warnings)
-                      ? r.warnings.filter((w: unknown) => typeof w === 'string' && w)
-                      : [],
-                  );
-                  setPreview(null);
-                  emit('erp-business-changed');
-                } catch (e) {
-                  setMessage(errorMessage(e));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
+            <button className="danger-solid" disabled={busy || blocked} onClick={() => setConfirming(true)}>
               永久清空所选范围
             </button>
           </div>
         )}
-        {message && (
-          <p role="status" className="adm-reset-message">
-            {message}
-          </p>
+        {preview && confirming && (
+          <ResetConfirmDialog
+            scope={scope}
+            preview={preview}
+            // 勾选过已结账的月份：带上这次范围的摘要，服务端核对范围没变才清
+            choice={{ scope, ...(finance && closed.length ? { clearClosedFinance: true, financeDigest: finance.digest } : {}) }}
+            done={(r) => {
+              settle(Array.isArray(r.warnings) ? r.warnings.filter((w: unknown) => typeof w === 'string' && w) : []);
+              notify(resetDoneMessage(scope, r));
+            }}
+            conflicted={(text) => {
+              settle();
+              setError(text);
+            }}
+            close={() => setConfirming(false)}
+          />
         )}
+        <FormMessage>{error}</FormMessage>
         {warnings.map((w) => (
           <p key={w} className="flow-warning adm-reset-warning" role="alert">
             {w}

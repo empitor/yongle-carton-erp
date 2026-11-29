@@ -1,6 +1,6 @@
 import type { Actor } from './actor.js';
 import { AppError } from './errors.js';
-import type { Permission } from '../../../shared/core/index.js';
+import { superAdminAccount, type Permission } from '../../../shared/core/index.js';
 
 // 权限检查：各模块的写操作都经这里，规则只有一份。权限名只收 shared/core/accounts.ts 列的那几个。
 export function requirePermission(actor: Actor | null | undefined, permission: Permission): Actor {
@@ -19,11 +19,11 @@ export function isSuperMode(actor: Actor | null | undefined) {
   );
 }
 /**
- * 这个账号能不能进超级管理员模式：只有超级管理员账号能（server/accounts/auth.ts 进入模式的路由按同一个字段判断）。
- * 业务员、只读、财务账号进不了，账号菜单里也没有“系统维护”。
+ * 这个账号能不能进超级管理员模式：只有超级管理员账号能（shared/core/account-scope.ts 的 superAdminAccount，前端同一个判断；
+ * server/accounts/auth.ts 进入模式的路由也按它）。业务员、只读、财务账号进不了，账号菜单里也没有“系统维护”。
  */
 export function canEnterSuperMode(actor: Actor | null | undefined) {
-  return !!actor && actor.role === 'super_admin';
+  return superAdminAccount(actor);
 }
 /**
  * “要超级管理员模式”的事被拒时怎么说，全项目一个分法：

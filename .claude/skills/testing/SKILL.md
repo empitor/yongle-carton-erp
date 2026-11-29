@@ -19,7 +19,7 @@ description: 写测试、跑测试和交之前自查时照着做：点名跑哪�
 - **覆盖：** `npm run test:coverage` 按文件报 `server/`、`shared/` 的行覆盖，低于 80% 的拦下。
 - **例外登记：** 快不了、测不到的登记在 `scripts/test-exemptions.mjs` 写原因。
 - **套件与目录：** `tests/release/` 发布检查（含要起构建、打包进程的，`npm run test:release`），`tests/serial/` 串行组（启动器验收），`tests/fixtures/` 只放数据（结构快照、配置库基线快照、公开格式样例、升级样例）。主套件按 12 个家族分子目录：`tests/support/`（跨家族准备代码和替身）、`tests/checks/`（结构检查和它们的辅助）、`tests/core/`（基础、账号、系统资料）、`tests/ai/`（AI 接入）、`tests/business/`（业务主线六层）、`tests/finance/`（财务与财务专用夹具）、`tests/documents/`（单据导出）、`tests/import/`（识别导入、收件箱、机器人）、`tests/admin/`（数据管理、系统维护、初始化）、`tests/assistant/`（助手）、`tests/app/`（装配与前端基础）、`tests/flows/`（跨家族整条链路）。运行器只认 `.test.ts`、`.test.mjs`。
-- **在哪台机器上跑：** 自己的检查不放在 GitHub 上跑（那边的机器慢，靠时间的测试会误报；GitHub 自带的代码扫描照常）。Windows 在开发机上跑 `npm run check`；Linux 在服务器的打包目录里、打包之前跑测试（相关的见 `docs/运维/打包和客户端更新.md`）。界面流程 `npm run test:ui` 只在开发机上跑，各组的流程登记在 `scripts/ui-check/run.mjs`。红了先修，不接着发布。
+- **在哪台机器上跑：** 自己的检查不放在 GitHub 上跑（那边的机器慢，靠时间的测试会误报；GitHub 自带的代码扫描照常）。Windows 在开发机上跑 `npm run check`；Linux 在服务器的打包目录里、打包之前跑测试（相关的见 `docs/运维/打包和客户端更新.md`）。界面流程 `npm run test:ui` 只在开发机上跑，各组的流程登记在 `scripts/ui-check/run.mjs`。保护钩子的四份测试（`tests/checks/claude-hooks*.test.mjs`）只在 Windows 上跑，别的系统上整份跳过（钩子只在开发机上用、按 Windows 的路径写法判断）。红了先修，不接着发布。
 - **模块的入口：** 管到服务端的基础、账号、客户产品订单、采购库存、单据流转、订单服务、财务，以及共用业务；要测内部件的在 `tests/checks/module-test-entries.test.ts` 的 `moduleTests` 登记原因。单据视图按种类收窄用 `tests/support/read-result.ts` 的 `viewAs`。测跨模块登记规则要加载负责登记的模块（如测删订单先 `import '../../server/import/index.js'`）。普通订单读写直接测 `sales(store)`；测订单进度和改单、改产品的业务连带从订单服务入口走。`tests/business/read-counts.test.ts` 核对一批订单的进度查询条数。
 
 ## 测试怎么写
