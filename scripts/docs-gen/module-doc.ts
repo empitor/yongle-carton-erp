@@ -1,16 +1,19 @@
-// 生成 docs/生成/模块表.md：全部照 tests/checks/module-map.ts 写（模块、目录、能用谁、分层、说明、守规则的检查），
-// 服务端模块之间的依赖图按 allow 去掉能顺着走到的边画出来。“终态”一节照同一份的 finalModules 写。
+// 生成 docs/生成/模块表.md：模块、目录、能用谁、分层、说明、守规则的检查照 tests/checks/module-map.ts 写，
+// 服务端模块之间的依赖图按 allow 去掉能顺着走到的边画出来；“模块登记口子”由 tests/checks/module-registries.ts 清单与代码扫描生成；
+// “终态”一节照 module-map.ts 的 finalModules 写。
 import { existsSync, readdirSync } from 'node:fs';
 import { canUse, finalModules, lazyEntries, moduleChecks, modules, type ModuleRule } from '../../tests/checks/module-map.js';
+import { projectRegistryScan } from '../../tests/checks/module-registries.js';
 import { code, docHeader, table } from './markdown.js';
 
 export const MODULE_DOC = 'docs/生成/模块表.md';
 
 const HEADER = docHeader(
   '模块表',
-  '加文件、目录、跨模块引用时，查每个模块管什么、目录在哪、能用哪些模块、模块里怎么分层，以及守模块规则的检查；做模块修复时查终态',
-  '全部来自 `tests/checks/module-map.ts`（模块的 `what`、`layerNote`，终态的 `tableNote`、`pages`、`change` 和 `moduleChecks` 是写给这份的说明）。' +
-    '改了那份就跑 `npm run docs:gen`；`tests/checks/docs-generated.test.ts` 核对这份是不是最新。五条规则和怎么用这张表，相关的见 `docs/架构/模块规则.md`。',
+  '加文件、目录、跨模块引用时，查每个模块管什么、目录在哪、能用哪些模块、模块里怎么分层、下层登记口子，以及守模块规则的检查；做模块修复时查终态',
+  '来自 `tests/checks/module-map.ts`（模块的 `what`、`layerNote`，终态的 `tableNote`、`pages`、`change` 和 `moduleChecks` 是写给这份的说明），' +
+    '模块登记口子由代码扫描生成（清单在 `tests/checks/module-registries.ts`）。' +
+    '改了这两份就跑 `npm run docs:gen`；`tests/checks/docs-generated.test.ts` 核对这份是不是最新。五条规则和怎么用这张表，相关的见 `docs/架构/模块规则.md`。',
 );
 
 /** allow 里的通配写法换成人话 */
@@ -108,6 +111,38 @@ function checkTable() {
   );
 }
 
+/** 下层模块对外暴露的登记口子与调用方（调用方由代码扫描自动算出；扫描有异常时拒绝生成） */
+function registryTable() {
+  const scan = projectRegistryScan();
+  const problems: string[] = [];
+  if (scan.unlisted.length)
+    problems.push(`未登记进清单：${scan.unlisted.map((u) => `${u.owner} ${u.symbol}（${u.file}:${u.line}）`).join('、')}`);
+  if (scan.missing.length)
+    problems.push(`清单口子已不存在：${scan.missing.map((m) => `${m.owner} ${m.symbol}（${m.file}）`).join('、')}`);
+  if (scan.duplicateEntries.length)
+    problems.push(`清单重复条目：${scan.duplicateEntries.map((d) => `${d.owner} ${d.symbol}`).join('、')}`);
+  if (scan.wrongFiles.length)
+    problems.push(
+      `清单定义文件路径不符：${scan.wrongFiles.map((w) => `${w.entry.owner} ${w.entry.symbol}（清单 ${w.entry.file}，实际 ${w.actualFile}）`).join('、')}`,
+    );
+  if (scan.unclear.length)
+    problems.push(`无法静态判定的导出：${scan.unclear.map((u) => `${u.file}:${u.line} ${u.symbol}（${u.reason}）`).join('、')}`);
+  if (scan.staleNotRegistry.length)
+    problems.push(`过期的 notRegistry 例外：${scan.staleNotRegistry.map((s) => `${s.file} ${s.symbol}`).join('、')}`);
+  if (problems.length)
+    throw new Error(`tests/checks/module-registries.ts 扫描未通过，不能生成模块登记口子表：${problems.join('；')}`);
+  return table(
+    ['所在模块', '登记口子', '登记什么', '谁往里登记', '没登记时'],
+    scan.items.map((item) => [
+      item.owner,
+      `${code(item.symbol)}（${code(item.file)}）`,
+      item.what,
+      item.callers.length ? item.callers.join('、') : '—',
+      item.whenMissing,
+    ]),
+  );
+}
+
 /** 模块表文档的全文 */
 export function moduleDoc() {
   const server = modules.filter((rule) => side(rule) === 'server');
@@ -135,6 +170,11 @@ export function moduleDoc() {
     '各模块的 `pages.ts` 之外另立的按需加载入口：',
     '',
     ...table(['入口', '为什么'], lazyEntries.map((entry) => [code(entry.file), entry.why])),
+    '## 模块登记口子',
+    '',
+    '下层模块对外暴露的登记口子（调用方由 `tests/checks/module-registries.ts` 扫描代码自动生成）：',
+    '',
+    ...registryTable(),
     '## 终态',
     '',
     ...finalTable(),

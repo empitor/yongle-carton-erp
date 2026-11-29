@@ -38,13 +38,15 @@ export const modules: ModuleRule[] = [
     what: '发给 DeepSeek 的唯一出口：地址 `https://api.deepseek.com`、模型 `deepseek-flash` 写死在 `shared/ai/deepseek.ts`，界面不能改。对话和识别用 `/chat/completions`（流式、工具调用，思考档位关、低、高、最高），联网 `/v1/tools/search`、`/v1/tools/fetch`，语音 `/v1/tools/asr`、`/v1/tools/tts`，另有文件接口。回来的 JSON 都经 `transport.ts` 的 `readShaped` 按结构核对，不合报“格式不对”。另管密钥设置、提示词库（`createPromptManagers`；默认内容由用它的模块给：识别的在 `server/import/default-prompts/`，助手的在 `server/assistant/default-prompt.ts`）。没有页面，设置页在前端-管理' },
   { name: '系统资料', paths: ['server/system/'], allow: ['基础', '共用-基础', '共用-系统资料'],
     what: '给助手和管理员查的只读资料：运行日志、读程序代码、使用手册（`GET /api/guide`）；只有助手和装配在用（出错记录是请求关卡和页面上报写的，留在基础）' },
-  // 业务主线只能往下：客户产品订单 ← 采购库存 ← 单据流转 ← 删除归档 ← 订单服务 ← 业务总览
-  { name: '客户产品订单', paths: ['server/sales/'], allow: ['基础', '共用-基础', '共用-业务'],
+  { name: '删除归档', paths: ['server/lifecycle/'], allow: ['基础', '共用-基础', '共用-业务'],
+    what: '通用删除引擎（`/deletions`）、六类档案批量归档恢复（`/<档案>/batch`）与按类型读档案（`records.ts`）；档案读取、归档拦截、删草稿判断与删后重算由各模块登记；没有自己的表' },
+  // 业务主线只能往下：客户产品订单 ← 采购库存 ← 单据流转 ← 订单服务 ← 业务总览
+  { name: '客户产品订单', paths: ['server/sales/'], allow: ['基础', '删除归档', '共用-基础', '共用-业务'],
     what: '客户和收货厂区、产品和普通订单读写（`sales(store)`）、查重、唛头资料；地址 `/marks`、`/products/:id/marks`' },
   {
     name: '采购库存',
     paths: ['server/operations/'],
-    allow: ['基础', '客户产品订单', '共用-基础', '共用-业务'],
+    allow: ['基础', '删除归档', '客户产品订单', '共用-基础', '共用-业务'],
     what: '供应商、采购单、库存品和流水、订货单的表、写入规则、基本视图和订料进度（只有自己的数据）；轻量只读 `lookups.ts`（版本号和余额、一笔流水的范围、负库存等）；地址只有 `/suppliers`',
     layerNote: '`ledger/` 放写流水、采购明细和版本号的 `ledger.ts`，三类记录都要用的读取 `repository.ts`，库存品规格，写入共用的权限和版本核对；根目录放服务、路由和删除登记',
     // 层名不用模块名，免得被当成跨模块的层
@@ -58,7 +60,7 @@ export const modules: ModuleRule[] = [
   {
     name: '单据流转',
     paths: ['server/flow/'],
-    allow: ['基础', '客户产品订单', '采购库存', '共用-基础', '共用-业务'],
+    allow: ['基础', '删除归档', '客户产品订单', '采购库存', '共用-基础', '共用-业务'],
     what: '到货、生产任务、完工、送货、采购退货、排程、成品批次、订单状态和已发数量的派生、管理员改数据的连带；采购单、库存品、流水、订货单的完整视图（`FlowService.views`）和保存入口（`FlowService.stock`）；地址 `/flow`、`/purchases`、`/warehouse`、`/order-batches`；单据轻量只读 `document-lookups.ts`',
     layerNote: '`documents/` 放单据的存取、读、关联，财务只读窗口 `finance-facts/` 也在这层。`rules/` 放核对、预览、确认、撤销、订单进度、管理员连带和 `FlowService`；按种类的核对 `FlowService` 要用，也放这里。`stock/` 放采购单、库存品、流水、订货单的完整视图、保存入口、成品批次。`correction/` 放三种更正和编辑说明。根目录放路由、删除登记和跨种类的仓库台账 `daily.ts`',
     layers: [
@@ -69,8 +71,6 @@ export const modules: ModuleRule[] = [
       { name: '路由和台账', paths: ['server/flow/daily.ts', 'server/flow/deletion.ts', 'server/flow/router.ts', 'server/flow/stock-router.ts'] },
     ],
   },
-  { name: '删除归档', paths: ['server/lifecycle/'], allow: ['基础', '客户产品订单', '采购库存', '单据流转', '共用-基础', '共用-业务'],
-    what: '删除引擎（`/deletions`）、六类档案的归档恢复和什么时候不能归档（`/<档案>/batch`）、按类型读六类档案（`records.ts`）；没有自己的表' },
   { name: '订单服务', paths: ['server/orders/'], allow: ['基础', '客户产品订单', '采购库存', '单据流转', '删除归档', '共用-业务'],
     what: '客户、产品、订单的保存入口和列表筛选，厂区移除与送货单解除引用、带进度的订单视图、订单状态动作和改单连带协调；地址 `/customers`、`/products`、`/orders`' },
   { name: '业务总览', paths: ['server/overview/'], allow: ['基础', '客户产品订单', '采购库存', '单据流转', '删除归档', '订单服务', '共用-基础', '共用-业务'],
@@ -190,6 +190,7 @@ export const moduleChecks: { file: string; blocks: string }[] = [
   { file: 'tests/checks/module-core-clean.test.ts', blocks: '按终态：基础和共用-基础里没有别的模块的表名和业务结构（基线只许变小）' },
   { file: 'tests/checks/module-own-apis.test.ts', blocks: '按终态：页面只请求自己模块的地址（基线只许变小）' },
   { file: 'tests/checks/module-exports.test.ts', blocks: '出口表：每个模块对外导出哪些名字、各被谁用，生成 `docs/生成/出口表.md`；没人用的报错、出口个数只许变小（基线）' },
+  { file: 'tests/checks/module-registries.test.ts', blocks: '下层留的登记口子全部登记在清单、定义和写法核对清楚、没人用或过期报错，自动生成进 `docs/生成/模块表.md`' },
   { file: 'tests/checks/module-baseline.test.ts', blocks: '基线工具自己：新出现的、修好没改小的都报，更新只改小，已有的基线缺了不重建' },
 ];
 

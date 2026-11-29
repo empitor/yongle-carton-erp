@@ -8,7 +8,7 @@
     {"module":"基础","file":"server/core/diagnostics/operation-names.ts","line":68,"what":"表名 purchases（采购库存）"},
     {"module":"基础","file":"server/core/http/actor.ts","line":7,"what":"结构 Actor（账号）"},
     {"module":"基础","file":"server/core/http/request-auth.ts","line":22,"what":"结构 splitPassword（账号）"},
-    {"module":"基础","file":"server/core/records/deletion-rules.ts","line":185,"what":"结构 ResetRules（财务）"},
+    {"module":"基础","file":"server/core/records/deletion-rules.ts","line":211,"what":"结构 ResetRules（财务）"},
     {"module":"基础","file":"server/core/schema/create.ts","line":44,"what":"表名 fin_accounts（财务）"},
     {"module":"基础","file":"server/core/schema/create.ts","line":44,"what":"表名 fin_settings（财务）"},
     {"module":"基础","file":"server/core/schema/create.ts","line":44,"what":"表名 fin_templates（财务）"},

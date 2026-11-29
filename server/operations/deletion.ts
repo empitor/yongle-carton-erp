@@ -1,10 +1,13 @@
-// 采购库存的表在删除、初始化时怎么处理（登记接口见 server/core/records/deletion-rules.ts）。由本模块的 index.ts 引入。
-import { audit, one, registerRecordKinds, registerReset, registerTableDeletion, rows } from '../core/index.js';
+// 采购库存的表在删除、初始化时怎么处理（登记接口见 server/core/records/deletion-rules.ts），
+// 供应商怎么读和库存品什么时候不能归档（登记到删除归档）。由本模块的 index.ts 引入。
+import { audit, exists, one, registerRecordKinds, registerReset, registerTableDeletion, rows } from '../core/index.js';
+import { lifecycleRegistry } from '../lifecycle/index.js';
 import { quantityString } from '../../shared/core/index.js';
-import { batchRowKey } from '../../shared/business/index.js';
+import { batchRowKey, type purchaseBusinessStatuses } from '../../shared/business/index.js';
 import { batchScheduleText, readBatchSchedule } from './batches/batch-schedule.js';
 import { readPurchaseLineDocument, recordMovementRevision, touchPurchases, touchStockItems } from './ledger/ledger.js';
 import type { DeletionContext, DeletionGraph, DeletionRow, Store } from '../core/index.js';
+import { OperationsService } from './service.js';
 
 // 供应商、采购单、库存品能归档、删了留墓碑（server/core/records/kinds/record-kinds.ts）
 registerRecordKinds('采购库存', ['suppliers', 'purchases', 'stock_items']);
@@ -241,6 +244,31 @@ registerTableDeletion({
       },
     },
   ],
+});
+
+lifecycleRegistry.registerReader('采购库存', 'suppliers', (store, include, ids) => new OperationsService(store).suppliers(include, ids));
+// 库存品什么时候不能归档（挂着没核对的单据、成品还有没做完的生产任务由单据流转登记，排在 10、30）：
+// 还有库存先把库存处理掉，不提删除：删库存品会连流水一起删，账就对不上了
+lifecycleRegistry.registerArchiveBlocker({
+  module: '采购库存',
+  entity: 'stock_items',
+  order: 20,
+  check: (_store, _id, row) => (row.balanceUnits !== 0 ? '库存还不是零，不能归档；先出库或盘点清零，再归档。' : null),
+});
+const cancelled: (typeof purchaseBusinessStatuses)[number] = '已取消';
+lifecycleRegistry.registerArchiveBlocker({
+  module: '采购库存',
+  entity: 'stock_items',
+  order: 40,
+  check: (store, id) =>
+    exists(
+      store.db,
+      'SELECT 1 FROM purchase_lines l JOIN purchases p ON p.id=l.purchase_id WHERE l.stock_item_id=? AND l.received_units<l.quantity_units AND p.status!=? LIMIT 1',
+      id,
+      cancelled,
+    )
+      ? '这个库存品还有没到齐的采购，不能归档'
+      : null,
 });
 
 registerReset({

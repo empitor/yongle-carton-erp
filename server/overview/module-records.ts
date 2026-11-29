@@ -2,7 +2,7 @@ import { orderedProductIds, sales } from '../sales/index.js';
 import type { Store } from '../core/index.js';
 import { batchNumbers } from '../operations/index.js';
 import { sourceFileNames, type FlowService } from '../flow/index.js';
-import { businessList, businessRecords } from '../lifecycle/index.js';
+import { businessRecords } from '../lifecycle/index.js';
 import { trackOrders } from '../orders/index.js';
 import type { FlowDocView, RecordEntity, TrackedOrder, FlowKind } from '../../shared/business/index.js';
 
@@ -12,7 +12,7 @@ import type { FlowDocView, RecordEntity, TrackedOrder, FlowKind } from '../../sh
  */
 
 export type EntityRecordOf = {
-  [E in RecordEntity]: E extends 'orders' ? TrackedOrder : ReturnType<typeof businessList<E>>[number];
+  [E in RecordEntity]: E extends 'orders' ? TrackedOrder : ReturnType<typeof businessRecords<E>>[number];
 };
 /** 档案、带进度的订单、采购单、库存品：全部或按编号 */
 export function entityRecords<E extends RecordEntity>(store: Store, entity: E, includeArchived: boolean, ids?: readonly number[]): EntityRecordOf[E][];
@@ -21,7 +21,7 @@ export function entityRecords(store: Store, entity: RecordEntity, includeArchive
     const orders = ids ? sales(store).ordersByIds(ids, includeArchived) : sales(store).orders(includeArchived);
     return trackOrders(store, orders);
   }
-  return ids ? businessRecords(store, entity, ids, includeArchived) : businessList(store, entity, includeArchived);
+  return businessRecords(store, entity, ids, includeArchived);
 }
 
 /** 批量查这批产品里哪些下过订单（数据管理据此在编辑窗锁住已定客户的下拉） */

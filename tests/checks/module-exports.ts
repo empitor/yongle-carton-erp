@@ -15,7 +15,7 @@ import { all, files as filesUnder, inModules, isCode, refsOf, resolve, scriptKin
 /**
  * 本批相对 main 拆并或跨模块搬迁出口的精确迁移表（docs/架构/模块规则.md）：
  * 仅在主线（main）精确匹配 from 时换算为 to 并逐模块严卡，合进 main 后自动失活，不长期放宽单模块棘轮。
- * 第 1 批：共用-基础拆出账号/业务/财务/管理/助手/AI 定义；收件箱三端从识别导入与前端-管理拆出；凭据加密迁入基础。
+ * 第 1 批：共用-基础拆出账号/业务/财务/管理/助手/AI 定义；收件箱三端从识别导入与前端-管理拆出（第 2 批将基础出口收窄回 135 后，原 AI接入→基础迁移已无需保留）。
  */
 export const exportMigrations: readonly ExportMigration[] = [
   {
@@ -33,10 +33,6 @@ export const exportMigrations: readonly ExportMigration[] = [
   {
     from: { '前端-识别': 7, '前端-管理': 8 },
     to: { '前端-识别': 5, '前端-管理': 7, '前端-收件箱': 3 },
-  },
-  {
-    from: { AI接入: 21, 基础: 135 },
-    to: { AI接入: 18, 基础: 136 },
   },
 ];
 

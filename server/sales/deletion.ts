@@ -1,6 +1,7 @@
-// 客户、产品、订单和明细的删除、初始化规则，由 sales/index.ts 加载时登记。
-import type { Product } from '../../shared/business/index.js';
+// 客户、产品、订单和明细的删除、初始化规则，三类记录怎么读、订单什么时候不能归档（登记到删除归档），由 sales/index.ts 加载时登记。
+import { deliverableOrder, type Product } from '../../shared/business/index.js';
 import { audit, registerRecordKinds, registerReset, registerTableDeletion, type DeletionRow } from '../core/index.js';
+import { lifecycleRegistry } from '../lifecycle/index.js';
 import { sales } from './records.js';
 
 registerRecordKinds('客户产品订单', ['customers', 'products', 'orders']);
@@ -74,6 +75,19 @@ registerTableDeletion({
       },
     },
   ],
+});
+
+lifecycleRegistry.registerReader('客户产品订单', 'customers', (store, include, ids) => sales(store).customers(include, ids));
+lifecycleRegistry.registerReader('客户产品订单', 'products', (store, include, ids) => sales(store).products(include, ids));
+lifecycleRegistry.registerReader('客户产品订单', 'orders', (store, include, ids) =>
+  ids ? sales(store).ordersByIds(ids, include) : sales(store).orders(include),
+);
+// 还能送的（已确认、生产中、待发货）不能归档；还没确认的、发完货的、取消的可以（挂着没核对的单据由单据流转登记，先查）
+lifecycleRegistry.registerArchiveBlocker({
+  module: '客户产品订单',
+  entity: 'orders',
+  order: 20,
+  check: (_store, _id, row) => (deliverableOrder(row) ? '订单还没发完货，不能归档' : null),
 });
 
 registerReset({

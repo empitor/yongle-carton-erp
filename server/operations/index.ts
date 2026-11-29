@@ -1,4 +1,4 @@
-// 采购库存的表的删除、初始化规则（server/core/records/deletion-rules.ts）
+// 采购库存的表的删除、初始化规则（server/core/records/deletion-rules.ts），供应商的读法和库存品的归档拦截（登记到删除归档）
 import './deletion.js';
 export { syncFinishedStock } from './stock/product-stock.js';
 export { materialByOrder } from './ledger/material-progress.js';

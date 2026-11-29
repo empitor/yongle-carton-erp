@@ -1,6 +1,14 @@
 // 悬浮助手的位置、停靠、尺寸和偏好读写（src/assistant/floating-assistant.ts 的纯函数），不起页面。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+// 独立运行本文件时先加载全站页面登记（assistantPageLabel 会查已登记页面标题）
+import '../../shared/accounts/index.js';
+import '../../shared/ai/index.js';
+import '../../shared/business/index.js';
+import '../../shared/finance/index.js';
+import '../../shared/import/index.js';
+import '../../shared/inbox/index.js';
+import '../../shared/system/index.js';
 import {
   clampFloatingPosition,
   defaultFloatingAnchor,

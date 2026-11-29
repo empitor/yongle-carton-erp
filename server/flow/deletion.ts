@@ -1,12 +1,17 @@
-// 单据流转的表在删除、初始化时怎么处理（登记接口见 server/core/records/deletion-rules.ts）。由本模块的 index.ts 引入。
+// 单据流转的表在删除、初始化时怎么处理（登记接口见 server/core/records/deletion-rules.ts），
+// 采购单、库存品怎么读和挂着单据时什么时候不能归档（登记到删除归档）。由本模块的 index.ts 引入。
 import { type Store } from '../core/index.js';
 import type { DeletionRow } from '../core/index.js';
-import { registerRecordKinds, registerReset, registerTableDeletion } from '../core/index.js';
-import { flowDocumentContent, type FlowDocument, flowKinds } from '../../shared/business/index.js';
+import { exists, many, one, registerRecordKinds, registerReset, registerTableDeletion, rows } from '../core/index.js';
+import { lifecycleRegistry } from '../lifecycle/index.js';
+import { flowDocumentContent, type FlowDocument, type FlowKind, flowKinds, flowStatus } from '../../shared/business/index.js';
+import type { RecordEntity } from '../../shared/business/index.js';
 import { documentOf, storedDocuments } from './documents/read.js';
 import { readReturnDocument } from './documents/return-document.js';
 import { FlowService } from './rules/service.js';
 
+const draftState = rows.flow_documents.pick({ kind: true, status: true }),
+  documentId = rows.flow_documents.pick({ id: true });
 /** 删除引擎读到的一行单据（规划时读了编号、单号、kind、document 列）的内容 */
 const rowDocument = (row: DeletionRow) =>
   documentOf({ id: Number(row.id), number: String(row.number), kind: String(row.kind), document: String(row.document) });
@@ -199,13 +204,21 @@ registerTableDeletion({
       },
     },
   ],
+  // 选的全是这一种、还没核对的单据：没动库存也没进账，有编辑权限就能删
+  draftOnly: (store, kind, ids) =>
+    ids.every((id) => {
+      const r = one(store.db, draftState, 'SELECT kind,status FROM flow_documents WHERE id=?', id);
+      return !!r && r.kind === kind && r.status === flowStatus.draft;
+    }),
+  afterDeletion: recomputeAfterFlowDeletion,
 });
 
-/** 删除后重算受影响订单的生产、发货进度：删掉、改过的单据挂着哪些订单（完工单要从它的生产任务找回去） */
-export function recomputeAfterFlowDeletion(store: Store, changed: { row: DeletionRow }[]) {
+/** 删除后重算（没删到单据也算库存结余、订单合计），受影响订单另重算进度：单据挂着哪些订单（完工单从生产任务找） */
+function recomputeAfterFlowDeletion(store: Store, changed: readonly { table: string; row: DeletionRow }[]) {
   const taskOrderIds = (taskId: number) =>
     storedDocuments(store, [taskId]).flatMap(({ document }) => (document.kind === 'task' ? document.orderIds : []));
-  const orderIds = changed.flatMap(({ row }) => {
+  const orderIds = changed.flatMap(({ table, row }) => {
+    if (table !== 'flow_documents') return [];
     const d = rowDocument(row);
     return d.kind === 'task'
       ? d.orderIds
@@ -217,6 +230,57 @@ export function recomputeAfterFlowDeletion(store: Store, changed: { row: Deletio
   });
   new FlowService(store).recomputeAfterMaintenance(orderIds);
 }
+
+// 采购单、库存品按删除归档的“按类型读”读带单据内容的完整视图（到货记录、已安排）
+lifecycleRegistry.registerReader('单据流转', 'purchases', (store, include, ids) => new FlowService(store).views.purchases(include, ids));
+lifecycleRegistry.registerReader('单据流转', 'stock_items', (store, include, ids) => new FlowService(store).views.items(include, ids));
+
+/** 挂着还没核对的单据就不能归档（几类记录共用，最先查）：hasDraft 按 flow_refs 里记这类记录的那一列查 */
+function draftBlocker<E extends RecordEntity>(entity: E, hasDraft: (store: Store, id: number) => boolean) {
+  const check = (store: Store, id: number) => (hasDraft(store, id) ? '还有没核对的关联单据，不能归档' : null);
+  lifecycleRegistry.registerArchiveBlocker({ module: '单据流转', entity, order: 10, check });
+}
+const draft = flowStatus.draft;
+draftBlocker('orders', (store, id) =>
+  exists(store.db, 'SELECT 1 FROM flow_refs r JOIN flow_documents d ON d.id=r.document_id WHERE r.order_id=? AND d.status=? LIMIT 1', id, draft),
+);
+draftBlocker('purchases', (store, id) =>
+  exists(store.db, 'SELECT 1 FROM flow_refs r JOIN flow_documents d ON d.id=r.document_id WHERE r.purchase_id=? AND d.status=? LIMIT 1', id, draft),
+);
+draftBlocker('stock_items', (store, id) =>
+  exists(store.db, 'SELECT 1 FROM flow_refs r JOIN flow_documents d ON d.id=r.document_id WHERE r.stock_id=? AND d.status=? LIMIT 1', id, draft),
+);
+lifecycleRegistry.registerArchiveBlocker({
+  module: '单据流转',
+  entity: 'purchases',
+  order: 20,
+  check: (_store, _id, row) =>
+    row.baseStatus !== '已取消' && row.lines.some((l) => l.receivedUnits < l.quantityUnits) ? '这张采购单还没到齐，不能归档' : null,
+});
+// 成品还有没做完的生产任务不能归档（排在库存不是零之后、没到齐的采购之前）；只组装这个产品已下达的任务，不读全部任务
+lifecycleRegistry.registerArchiveBlocker({
+  module: '单据流转',
+  entity: 'stock_items',
+  order: 30,
+  check(store, _id, row) {
+    if (row.kind !== 'finished' || !row.productId) return null;
+    const task = 'task' satisfies FlowKind;
+    const taskIds = many(
+      store.db,
+      documentId,
+      'SELECT DISTINCT d.id FROM flow_refs r JOIN flow_documents d ON d.id=r.document_id WHERE r.product_id=? AND d.kind=? AND d.status=?',
+      row.productId,
+      task,
+      flowStatus.confirmed,
+    ).map((r) => r.id);
+    const unfinished =
+      taskIds.length > 0 &&
+      new FlowService(store)
+        .list(task, true, undefined, taskIds)
+        .some((t) => t.productId === row.productId && t.status === flowStatus.confirmed && Number(t.completed || 0) < Number(t.quantity));
+    return unfinished ? '这个成品还有未完成的生产任务，不能归档' : null;
+  },
+});
 
 registerReset({
   module: '单据流转',

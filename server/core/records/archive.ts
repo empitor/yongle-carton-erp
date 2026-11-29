@@ -28,6 +28,8 @@ export type ArchiveTarget<Id extends number | string, Row = unknown> = {
   id: z.ZodType<Id>;
   /** 版本号从几开始：业务库从 1，识别文件从 0 */
   firstVersion: 0 | 1;
+  /** 动手之前查一次（比如归档要用的规则登记齐没齐）：抛错整批一条都不做 */
+  ready?(archive: boolean): void;
   /** 读一条（含已归档的）：是哪类记录（出错时的说法、审计里用）、版本、现在是否已归档、审计里记的原样；不存在返回 undefined */
   load(id: Id): { label: string; version: number; archived: boolean; row: Row } | undefined;
   /**
@@ -41,7 +43,10 @@ export type ArchiveTarget<Id extends number | string, Row = unknown> = {
   transaction(job: () => void): void;
 };
 
-/** 批量归档、恢复：每条单独一个事务，逐条返回 { id, success, message } */
+/**
+ * 批量归档、恢复：每条单独一个事务，逐条返回 { id, success, message }。
+ * 500 的错（程序或数据的问题，比如该登记的规则没登记）不算这一条没办成，直接抛出、后面的不再做
+ */
 export function changeArchive<Id extends number | string, Row>(
   raw: unknown,
   who: Actor | null | undefined,
@@ -52,6 +57,7 @@ export function changeArchive<Id extends number | string, Row>(
     archive = input.action === 'archive';
   if (new Set(input.items.map((i) => i.id)).size !== input.items.length) throw new AppError('记录重复。');
   const tail = deleteTail(actor);
+  target.ready?.(archive);
   const results: ArchiveResult<Id>['results'] = [];
   for (const item of input.items) {
     const id = item.id;
@@ -77,6 +83,7 @@ export function changeArchive<Id extends number | string, Row>(
       });
       results.push({ id, success: true, message });
     } catch (e) {
+      if (e instanceof AppError && e.status >= 500) throw e;
       results.push({
         id,
         success: false,
@@ -93,6 +100,7 @@ export function recordArchiveTarget<Row>(
   options: {
     /** 读一条（含已归档的）：标记记在哪（record_lifecycle.entity）、版本、审计里记的原样 */
     load(id: number): { entity: string; version: number; row: Row } | undefined;
+    ready?(archive: boolean): void;
     blocked(id: number, row: Row): string | null;
     /** 写完以后要做的（单据换版本号，打开着的窗口提示刷新） */
     after?(id: number): void;
@@ -101,6 +109,7 @@ export function recordArchiveTarget<Row>(
   return {
     id: recordArchiveId,
     firstVersion: RECORD_FIRST_VERSION,
+    ready: options.ready,
     load(id) {
       const found = options.load(id);
       if (!found) return undefined;

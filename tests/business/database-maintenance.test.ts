@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { count, exists, many, one, rows } from '../../server/core/index.js';
-import { businessList, changeLifecycle } from '../../server/lifecycle/index.js';
+import { businessRecords, changeLifecycle } from '../../server/lifecycle/index.js';
 import { orderSchema } from '../../shared/business/index.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { FlowService } from '../../server/flow/index.js';
@@ -29,11 +29,11 @@ test('删除客户、产品、供应商、订单、采购单、库存品和四�
         production = f.production(),
         delivery = f.delivery();
       const targets: Record<string, { id: number; version: number }> = {
-        customers: must(businessList(f.store, 'customers', true).find((r) => r.id === f.customer.id), 'customers'),
-        products: must(businessList(f.store, 'products', true).find((r) => r.id === f.product.id), 'products'),
-        suppliers: must(businessList(f.store, 'suppliers', true).find((r) => r.id === f.supplier.id), 'suppliers'),
-        orders: must(businessList(f.store, 'orders', true).find((r) => r.id === f.order.id), 'orders'),
-        purchases: must(businessList(f.store, 'purchases', true).find((r) => r.id === f.purchase.id), 'purchases'),
+        customers: must(businessRecords(f.store, 'customers', undefined, true).find((r) => r.id === f.customer.id), 'customers'),
+        products: must(businessRecords(f.store, 'products', undefined, true).find((r) => r.id === f.product.id), 'products'),
+        suppliers: must(businessRecords(f.store, 'suppliers', undefined, true).find((r) => r.id === f.supplier.id), 'suppliers'),
+        orders: must(businessRecords(f.store, 'orders', undefined, true).find((r) => r.id === f.order.id), 'orders'),
+        purchases: must(businessRecords(f.store, 'purchases', undefined, true).find((r) => r.id === f.purchase.id), 'purchases'),
         stock_items: must(f.ops.items(true).find((i) => i.id === f.finished.id), 'stock_items'),
         arrival: f.flow.get(arrival.id), task: f.flow.get(task.id), production, delivery,
       };

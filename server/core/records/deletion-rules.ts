@@ -86,16 +86,25 @@ export type TableDeletionRules = {
   /** 影响清单里这一行叫什么（没给就用单号、名称、编号） */
   label?(table: string, row: DeletionRow, g: Pick<DeletionGraph, 'byId'>): string | undefined;
   planners?: DeletionPlanner[];
+  /** 选的这几条是不是都是 kind 这一种、还没核对的记录（没核对的有编辑权限就能删，不用超级管理员模式） */
+  draftOnly?(store: Store, kind: string, ids: readonly number[]): boolean;
+  /**
+   * 删完以后重算别处的派生状态（比如订单合计、生产和发货进度），和删除在同一个事务里。每次删除都调，
+   * changed 是这次删改过的、属于本份规则里这几张表的行（改之前的样子），一行没动也调（传空）
+   */
+  afterDeletion?(store: Store, changed: readonly { table: string; row: DeletionRow }[]): void;
 };
 const tableRules = new Map<string, TableDeletionRules>();
 /** 全部登记（只登记规划规则、不登记表的也在这里，规划规则不会因此漏掉） */
 const allRules: TableDeletionRules[] = [];
+/** 一张表只能登记一次（同一模块再登记也报错，不悄悄盖掉）；先全部核对再写，报错时原来的登记一点不变 */
 export function registerTableDeletion(r: TableDeletionRules) {
-  for (const t of Object.keys(r.statements)) {
+  const tables = Object.keys(r.statements);
+  for (const t of tables) {
     const owner = tableRules.get(t);
-    if (owner && owner.module !== r.module) throw new AppError(t + ' 表的删除规则已由' + owner.module + '登记。', 500);
-    tableRules.set(t, r);
+    if (owner) throw new AppError(t + ' 表的删除规则已由' + owner.module + '登记，不能再登记一次。', 500);
   }
+  for (const t of tables) tableRules.set(t, r);
   allRules.push(r);
 }
 const unregistered = (table: string) =>
@@ -132,7 +141,7 @@ export function deletionLabel(table: string, row: DeletionRow, g: Pick<DeletionG
 
 const quote = (s: string) => '"' + s.replaceAll('"', '""') + '"';
 /** 改一行：交给表的主人（主人的语句、修订记录、版本号）。有 version 列的版本号加一，打开着的编辑窗保存时会提示刷新 */
-export function deletionUpdate(store: Store, ctx: DeletionContext, table: string, row: DeletionRow, values: DeletionValues) {
+function deletionUpdate(store: Store, ctx: DeletionContext, table: string, row: DeletionRow, values: DeletionValues) {
   const r = rulesOf(table),
     fields = Object.keys(values);
   if (!fields.length) return;
@@ -149,11 +158,43 @@ export function deletionUpdate(store: Store, ctx: DeletionContext, table: string
   r.afterUpdate?.(store, ctx, table, row);
 }
 /** 删一行：交给表的主人 */
-export function deletionRemove(store: Store, ctx: DeletionContext, table: string, row: DeletionRow) {
+function deletionRemove(store: Store, ctx: DeletionContext, table: string, row: DeletionRow) {
   const r = rulesOf(table);
   r.beforeRemove?.(store, ctx, table, row);
   store.db.prepare(r.statements[table].remove).run(row.__rowid);
 }
+/** 选的记录是不是全是还没核对的：问表的主人登记的 draftOnly，没登记就报错（不当成“不是”悄悄要更高的权限） */
+function isDraftDeletion(store: Store, table: string, kind: string, ids: readonly number[]) {
+  const draftOnly = tableRules.get(table)?.draftOnly;
+  if (!draftOnly)
+    throw new AppError('判断“' + table + '”是否全是未核对记录前没有模块登记规则，可能是所属模块没有加载。', 500);
+  return draftOnly(store, kind, ids);
+}
+/**
+ * 每次删完：登记了删后重算的规则按登记顺序都调一次，各自只拿到自己表里删改过的行（一行没动也调）。
+ * requiredTables 是一定要有主人登记删后重算的表（没登记报错，不会悄悄少算一块）
+ */
+function afterTableDeletion(
+  store: Store,
+  changed: readonly { table: string; row: DeletionRow }[],
+  requiredTables: readonly string[] = [],
+) {
+  for (const t of requiredTables)
+    if (!rulesOf(t).afterDeletion)
+      throw new AppError('删改“' + t + '”后需要重算派生状态，但所属模块没有登记删后重算规则。', 500);
+  for (const r of allRules)
+    r.afterDeletion?.(
+      store,
+      changed.filter((c) => Object.hasOwn(r.statements, c.table)),
+    );
+}
+/** 删除引擎写表用的几样（删除归档模块用）：改一行、删一行、是不是全是没核对的、删后重算 */
+export const deletionOps = {
+  update: deletionUpdate,
+  remove: deletionRemove,
+  isDraft: isDraftDeletion,
+  after: afterTableDeletion,
+};
 
 // ———————————————————— 记录删掉前要配合的事 ————————————————————
 

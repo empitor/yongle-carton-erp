@@ -9,7 +9,7 @@ import '../../server/flow/index.js';
 import { stockLedger } from '../../server/operations/index.js';
 import type { SQLOutputValue } from 'node:sqlite';
 import type { Actor, DeletionContext, Store } from '../../server/core/index.js';
-import { deletionRemove, deletionUpdate, nextAutoId, one, rows } from '../../server/core/index.js';
+import { deletionOps, nextAutoId, one, rows } from '../../server/core/index.js';
 import { flowColumns, writeFlowDocument } from '../../server/flow/documents/document-store.js';
 import { documentOf, storedDocument } from '../../server/flow/documents/read.js';
 import { flowDocumentContent, flowDocumentSchema } from '../../shared/business/index.js';
@@ -76,7 +76,7 @@ function documentChanges(store: Store, who: Actor) {
     },
     /** 单据被物理删除：走删除规则登记的语句（只删这一张，不连带别的） */
     remove(id: number) {
-      deletionRemove(store, deletionContext(who), 'flow_documents', { __rowid: id });
+      deletionOps.remove(store, deletionContext(who), 'flow_documents', { __rowid: id });
     },
   };
 }
@@ -86,7 +86,7 @@ function stockChanges(store: Store, who: Actor) {
   return {
     /** 库存流水被物理删除：走删除规则（留修订记录、库存品版本号加一） */
     removeMovements(ids: string[]) {
-      for (const id of ids) deletionRemove(store, deletionContext(who), 'stock_movements', tableRow(store, 'stock_movements', id));
+      for (const id of ids) deletionOps.remove(store, deletionContext(who), 'stock_movements', tableRow(store, 'stock_movements', id));
     },
     /**
      * 这张单据的冲销（或这张退货的撤销）发生在 date：把它的这类流水的日期挪过去（撤销、冲销都按今天记流水）。
@@ -122,7 +122,7 @@ function stockChanges(store: Store, who: Actor) {
     },
     /** 改库存品的类别、单位等列：走删除规则登记的写法（版本号加一），数据库约束照样拦 */
     stockItem(id: number, values: Partial<Record<'kind' | 'unit' | 'raw_key', string | null> & { product_id: number | null }>) {
-      deletionUpdate(store, deletionContext(who), 'stock_items', tableRow(store, 'stock_items', id), values);
+      deletionOps.update(store, deletionContext(who), 'stock_items', tableRow(store, 'stock_items', id), values);
     },
     /** 退货的撤销记在 at（撤销按现在记）：只能写 SQL，单据流转没有改退货更新时间的写法 */
     returnReversedAt(id: number, at: string) {

@@ -2,7 +2,10 @@
 // 由各模块登记（server/core/records/kinds/record-kinds.ts）：登记齐了现在能归档的十种，写入前核对，没登记的报错、不落库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import '../../server/lifecycle/index.js';
+// 加载登记记录种类的三个业务模块
+import '../../server/sales/index.js';
+import '../../server/operations/index.js';
+import '../../server/flow/index.js';
 import { AppError, Store, count, registerRecordKinds, rememberDeletedRecord } from '../../server/core/index.js';
 import { assertRecordKind } from '../../server/core/records/kinds/record-kinds.js';
 import { recordEntities } from '../../shared/business/index.js';

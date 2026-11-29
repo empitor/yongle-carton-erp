@@ -1,6 +1,5 @@
-// 单据流转的表的删除、初始化规则（server/core/records/deletion-rules.ts）
+// 单据流转的表的删除、初始化规则（server/core/records/deletion-rules.ts），采购单、库存品的读法和归档拦截（登记到删除归档）
 import './deletion.js';
-export { recomputeAfterFlowDeletion } from './deletion.js';
 export { archiveFlowDocuments } from './documents/archive.js';
 export { ProductionCompletion } from './production/batch-completion.js';
 export { WarehouseDaily } from './daily.js';

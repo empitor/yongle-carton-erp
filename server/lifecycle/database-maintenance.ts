@@ -2,23 +2,21 @@ import { flowKinds } from '../../shared/business/index.js';
 import { z } from 'zod';
 import { type Store } from '../core/index.js';
 import type { Actor } from '../core/index.js';
-import { exists, isLocalAdministrator, one, rows } from '../core/index.js';
+import { exists, isLocalAdministrator, one } from '../core/index.js';
 import { AppError, assertPreviewCurrent } from '../core/index.js';
-import { beforeRecordDeleted, deletionRemove, deletionUpdate } from '../core/index.js';
+import { beforeRecordDeleted, deletionOps } from '../core/index.js';
 import type { DeletionContext, DeletionRow } from '../core/index.js';
 import { audit, isSuperMode, rememberDeletedRecord, superModeDenied } from '../core/index.js';
 import { inventoryEffectText } from './deletion-summary.js';
 import { textOf } from '../core/index.js';
 import { businessTables, planDeletion, quote } from './deletion-plan.js';
-import { recomputeAfterFlowDeletion } from '../flow/index.js';
 import { snapshotBeforeDestructive } from '../core/index.js';
 import { onceByRequest, operationRequest, replayRequest, requestDone } from '../core/index.js';
-import { deletionRequestSchema, deletionResultSchema, deletionSelection, flowEntity, flowStatus } from '../../shared/business/index.js';
+import { deletionRequestSchema, deletionResultSchema, deletionSelection, flowEntity } from '../../shared/business/index.js';
 
 const DELETE_REQUEST = 'database-delete';
 /** 删之前按 rowid 取整行记进审计：哪张表都有可能，按“列名 → 值”读 */
 const wholeRow = z.record(z.string(), z.unknown());
-const draftState = rows.flow_documents.pick({ kind: true, status: true });
 /** 删除的防重复提交：同一个人、同一会话、同一内容才原样返回 */
 const deleteRequest = (v: z.infer<typeof deletionRequestSchema>, actor: Actor, binding: string) =>
   operationRequest(DELETE_REQUEST, v.requestId, actor, v, binding);
@@ -42,13 +40,16 @@ export class DatabaseMaintenanceService {
     const s = z.object(deletionSelection.shape).safeParse(raw);
     const chosen = s.success ? s.data : null;
     const flowModule = !!chosen && flowKinds.some((k) => k === chosen.module);
+    // 是不是全是还没核对的单据由单据流转判断（登记在单据表的删除规则上）
     const draftsOnly =
       !!chosen &&
       flowModule &&
-      chosen.items.every((i) => {
-        const r = one(this.store.db, draftState, 'SELECT kind,status FROM flow_documents WHERE id=?', i.id);
-        return !!r && r.kind === chosen.module && r.status === flowStatus.draft;
-      });
+      deletionOps.isDraft(
+        this.store,
+        'flow_documents',
+        chosen.module,
+        chosen.items.map((i) => i.id),
+      );
     if (who && (isLocalAdministrator(who) || isSuperMode(who))) return { actor: who, draftsOnly };
     if (draftsOnly && who?.permissions.includes('business:edit')) return { actor: who, draftsOnly };
     if (!who) throw new AppError('请先登录管理账号。', 401, 'authentication');
@@ -171,13 +172,11 @@ function applyDeletion(store: Store, v: DeletionRequest, actor: Actor): z.output
     updated: (t) => p.updates.filter((u) => u.table === t).map((u) => u.row),
   };
   // 改、删都交给表的主人（修订记录、所属单据的版本号由主人处理）
-  for (const { table, row, value } of p.updates) deletionUpdate(store, ctx, table, row, value);
+  for (const { table, row, value } of p.updates) deletionOps.update(store, ctx, table, row, value);
   for (const { table, row } of p.deletions) removeRow(store, ctx, v, { table, row });
-  // 删掉、改过的单据挂着的订单重算生产、发货进度
-  recomputeAfterFlowDeletion(
-    store,
-    [...p.deletions, ...p.updates].filter((r) => r.table === 'flow_documents'),
-  );
+  // 删完重算派生状态（各模块登记的删后重算都调，没删到单据也调）：单据流转同步采购实收、重排库存流水结余、
+  // 校正订单合计，再重算删掉、改过的单据挂着的订单的进度；单据表的删后重算一定要登记
+  deletionOps.after(store, [...p.deletions, ...p.updates], ['flow_documents']);
   if (exists(store.db, 'PRAGMA foreign_key_check'))
     throw new AppError('外键重算校验失败，整个删除已回滚。', 409);
   return {
@@ -213,5 +212,5 @@ function removeRow(store: Store, ctx: DeletionContext, v: DeletionRequest, { tab
     store.unarchive(entity, Number(row.id));
     beforeRecordDeleted(store, ctx, entity, Number(row.id));
   }
-  deletionRemove(store, ctx, table, row);
+  deletionOps.remove(store, ctx, table, row);
 }
