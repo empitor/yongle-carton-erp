@@ -73,6 +73,7 @@ const moduleTests: ModuleTests[] = [
     module: '账号',
     dir: 'modules/accounts/server/',
     own: [
+      { file: 'tests/core/account-delete.test.ts', why: '用可控的密码队列验证删除账号验密码的空当里账号被降级或已被删的处理' },
       { file: 'tests/core/auth.test.ts', why: '核对各级别的权限发放表，并用可控的密码队列验证登录时的并发变化' },
       { file: 'modules/accounts/tests/auth-throttle.test.ts', why: '用账号内部的构造选项和可控密码队列测试登录限频和密码核对' },
       { file: 'modules/accounts/tests/hash-gate.ts', why: '账号测试的准备代码，用真实哈希函数验证密码队列的调度时序' },

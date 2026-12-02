@@ -216,6 +216,8 @@ await page.waitForTimeout(300);
 await shot('删除-确认窗');
 const confirmText = await dialog().innerText();
 if (!confirmText.includes(doomed) || !confirmText.includes('不能恢复')) fail('删除确认窗没写清删谁、不能恢复：' + confirmText);
+// 本机管理员删账号不用再输本人密码（从域名访问时要，见 flow-remote.mjs）
+if (await dialog().getByLabel('输入本人密码确认删除').count()) fail('本机管理员删除账号的确认窗有本人密码栏');
 await dialog().getByRole('button', { name: '删除账号', exact: true }).click();
 const deleted = await notice(page, '已删除');
 if (!deleted.includes('已删除 ' + doomed + '。')) fail('删除后的提示不对：' + deleted);

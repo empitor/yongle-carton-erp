@@ -9,7 +9,7 @@ import {
 } from '../shared/index.js';
 import type { AccountLevel } from '../../core/shared/index.js';
 import { accountRows, levelGrant } from './account-db.js';
-import { AppError, exists, notFound, one } from '../../core/server/index.js';
+import { AppError, exists, isLocalAdministrator, notFound, one, splitPassword } from '../../core/server/index.js';
 import { authRoute, type AuthRoute, type AuthRoutesHost } from './auth-router.js';
 
 /*
@@ -82,18 +82,26 @@ function userRoutes(on: AuthRoute, auth: AuthRoutesHost) {
     auth.event(actor.id, 'account-updated:' + id);
     return { users: auth.listAccounts() };
   });
-  // 删除账号：正常的、已停用的都能直接删。不用另查“至少留一个管理员”：做事的人自己就是没停用的管理员，又删不了自己
-  on('DELETE /auth/users/:id', ({ param, body, req }) => {
+  // 删除账号：正常的、已停用的都能直接删。不用另查“至少留一个管理员”：做事的人自己就是没停用的管理员，又删不了自己。
+  // 不在本机（从域名访问）还要再输本人密码，和删除业务记录一样；先查账号在不在、是不是自己，再验密码
+  on('DELETE /auth/users/:id', async ({ param, body, req }) => {
     const actor = auth.requireAccountAdmin(req),
-      id = accountId.parse(param('id'));
-    emptyBodySchema.parse(body);
+      id = accountId.parse(param('id')),
+      { password, input } = splitPassword(body);
+    emptyBodySchema.parse(input);
     const user = one(auth.db, accountRows.userNameRow, 'SELECT name FROM users WHERE id=?', id) ?? notFound('账号不存在。');
     if (id === actor.id) throw new AppError('不能删除自己的账号。', 409);
+    if (!isLocalAdministrator(actor)) {
+      await auth.verifyPassword(req, password);
+      // 验密码要排队算哈希：空当里可能退出了超级管理员模式，按现在的登录状态再判一次
+      auth.requireAccountAdmin(req);
+    }
     auth.changeCredentials(() => {
       // 会话表指向账号，先清会话再删账号
       auth.revokeSessions(id);
       auth.db.prepare("DELETE FROM account_requests WHERE kind='reset' AND name=?").run(user.name);
-      auth.db.prepare('DELETE FROM users WHERE id=?').run(id);
+      // 验密码的空当里别的管理员可能已经删了它：没删到就当不存在，整段撤回、不记事件
+      if (!auth.db.prepare('DELETE FROM users WHERE id=?').run(id).changes) notFound('账号不存在。');
       // 账号删了就查不到名字了，名字跟编号一起记下（登录记录的“对象”显示它）
       auth.event(actor.id, 'account-deleted:' + id + ':' + user.name);
     });

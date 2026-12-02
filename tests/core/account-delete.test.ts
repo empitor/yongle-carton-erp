@@ -1,10 +1,13 @@
 // 管理员删除账号（DELETE /auth/users/:id）：删了立即下线、不能再登录，已停用的也能删，删不了自己，
-// 要超级管理员模式，同名的忘记密码申请一起清，同名能重新建号，登录记录写明删了谁，部署模式库里的会话一起清。虚构账号。
+// 要超级管理员模式，不是本机管理员（从域名访问）还要再输本人密码、本机管理员不用，同名的忘记密码申请一起清，
+// 同名能重新建号，登录记录写明删了谁，部署模式库里的会话一起清。虚构账号。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { Store, count } from '../../modules/core/server/index.js';
-import { readLoginRecords } from '../../modules/accounts/server/index.js';
+import { AuthManager, readLoginRecords } from '../../modules/accounts/server/index.js';
+import { HashQueue } from '../../modules/accounts/server/hash-queue.js';
+import { hashGate } from '../../modules/accounts/tests/hash-gate.js';
 import { superActor } from '../support/actor-fixture.js';
 import { cookieOf, startHttp, startProxied, testAdmin, userList } from '../support/http-fixture.js';
 
@@ -24,17 +27,21 @@ function idIn(users: { id: string; name: string }[], name: string) {
   return found.id;
 }
 
-/** 起服务、管理员进超级管理员模式；建号、删号、读列表都走页面同一套接口 */
-async function withAdmin() {
+/**
+ * 起服务、管理员进超级管理员模式；建号、删号、读列表都走页面同一套接口。
+ * 这里的管理员不是本机管理员（和从域名访问一样）：删号默认带上本人密码，password 传 null 不带。auth 不给就用内存账号库
+ */
+async function withAdmin(auth?: AuthManager) {
   const store = new Store(':memory:'),
-    h = await startHttp(store);
+    h = await startHttp(store, auth ? { auth } : {});
   await h.enterSuperMode();
   const create = async (name: string, level = 'staff') => {
     const r = await h.send('/auth/users', { name, password: pass, level }, h.cookie);
     assert.equal(r.status, 201, '建号 ' + name);
     return idIn(await usersOf(r), name);
   };
-  const remove = (id: string, cookie = h.cookie) => h.send('/auth/users/' + id, {}, cookie, { method: 'DELETE' });
+  const remove = (id: string, cookie = h.cookie, password: string | null = testAdmin.password) =>
+    h.send('/auth/users/' + id, password === null ? {} : { password }, cookie, { method: 'DELETE' });
   const list = async (cookie = h.cookie) => usersOf(await h.send('/auth/users', undefined, cookie));
   const names = async () => (await list()).map((u) => u.name);
   return {
@@ -46,6 +53,32 @@ async function withAdmin() {
     async close() {
       await h.close();
       store.close();
+    },
+  };
+}
+
+/** 算哈希能卡住（hash-gate）的服务，再建第二个管理员、他也进超级管理员模式：造“验本人密码的空当”里别人动了账号 */
+async function withGate() {
+  const gate = hashGate(),
+    s = await withAdmin(new AuthManager(':memory:', Date.now, { hashes: new HashQueue(gate.hash) }));
+  await s.create('虚构第二管理员', 'admin');
+  const second = await s.h.login('虚构第二管理员', pass);
+  await s.h.enterSuperMode(second, pass);
+  return {
+    ...s,
+    gate,
+    second,
+    /** 管理员删 id，卡在算哈希那一步；pending 是还没回来的请求（包一层，免得 await 这里就等它回来） */
+    async parkedRemove(id: string) {
+      const before = gate.calls;
+      gate.hold(1);
+      const pending = s.remove(id);
+      await gate.reached(before + 1);
+      return { pending };
+    },
+    async close() {
+      gate.release();
+      await s.close();
     },
   };
 }
@@ -80,12 +113,16 @@ test('已停用的账号不用先启用，直接能删', async () => {
   }
 });
 
-test('不能删除自己的账号：回 409，账号还在', async () => {
+test('不能删除自己的账号：回 409，账号还在；不带密码也先回这一句（先查是不是自己，再验密码）', async () => {
   const s = await withAdmin();
   try {
-    const r = await s.remove(idIn(await s.list(), testAdmin.name));
+    const self = idIn(await s.list(), testAdmin.name);
+    const r = await s.remove(self);
     assert.equal(r.status, 409);
     assert.equal(refusal.parse(await r.json()).message, '不能删除自己的账号。');
+    const bare = await s.remove(self, s.h.cookie, null);
+    assert.equal(bare.status, 409);
+    assert.equal(refusal.parse(await bare.json()).message, '不能删除自己的账号。');
     assert.ok((await s.names()).includes(testAdmin.name));
   } finally {
     await s.close();
@@ -110,12 +147,73 @@ test('没进超级管理员模式的管理员回 403 super-mode，普通账号�
   }
 });
 
-test('账号不存在回 404 not-found“账号不存在。”', async () => {
+test('账号不存在回 404 not-found“账号不存在。”；不带密码也先回这一句（先查账号在不在，再验密码）', async () => {
   const s = await withAdmin();
   try {
-    const r = await s.remove('00000000-0000-4000-8000-000000000000');
+    const missing = '00000000-0000-4000-8000-000000000000';
+    const r = await s.remove(missing);
     assert.equal(r.status, 404);
     assert.deepEqual(refusal.parse(await r.json()), { message: '账号不存在。', code: 'not-found' });
+    const bare = await s.remove(missing, s.h.cookie, null);
+    assert.equal(bare.status, 404);
+    assert.deepEqual(refusal.parse(await bare.json()), { message: '账号不存在。', code: 'not-found' });
+  } finally {
+    await s.close();
+  }
+});
+
+test('从域名访问、已进超级管理员模式：不带密码、密码不对都被拒，账号和对方的会话都还在；密码对了才删掉', async () => {
+  const s = await withAdmin();
+  try {
+    const id = await s.create('虚构员工');
+    const staff = await s.h.login('虚构员工', pass);
+    const stillThere = async (why: string) => {
+      assert.ok((await s.names()).includes('虚构员工'), why + '：账号还在');
+      assert.equal((await s.h.send('/orders', undefined, staff)).status, 200, why + '：对方的会话还在');
+    };
+    const bare = await s.remove(id, s.h.cookie, null);
+    assert.equal(bare.status, 400);
+    assert.equal(refusal.parse(await bare.json()).message, '请输入当前账号密码。');
+    await stillThere('不带密码');
+    const wrong = await s.remove(id, s.h.cookie, 'Fictional-wrong-123');
+    assert.equal(wrong.status, 401);
+    assert.equal(refusal.parse(await wrong.json()).message, '当前账号密码不正确。');
+    await stillThere('密码不对');
+    assert.equal((await s.remove(id)).status, 200);
+    assert.ok(!(await s.names()).includes('虚构员工'), '密码对了才删掉');
+  } finally {
+    await s.close();
+  }
+});
+
+test('验本人密码的空当里做事的人被降成业务人员：这次删除不执行，回 403，账号还在', async () => {
+  const s = await withGate();
+  try {
+    const id = await s.create('虚构员工');
+    const admin = idIn(await s.list(), testAdmin.name);
+    const { pending } = await s.parkedRemove(id);
+    assert.equal((await s.h.send('/auth/users/' + admin, { level: 'staff' }, s.second, { method: 'PUT' })).status, 200);
+    s.gate.release();
+    const r = await pending;
+    assert.equal(r.status, 403);
+    assert.equal(refusal.parse(await r.json()).code, 'permission');
+    assert.ok((await s.list(s.second)).some((u) => u.name === '虚构员工'), '账号还在');
+  } finally {
+    await s.close();
+  }
+});
+
+test('验本人密码的空当里另一个管理员已经删了这个账号：回 404“账号不存在。”，只记一条“删除账号”', async () => {
+  const s = await withGate();
+  try {
+    const id = await s.create('虚构员工');
+    const { pending } = await s.parkedRemove(id);
+    assert.equal((await s.remove(id, s.second, pass)).status, 200, '另一个管理员先删掉');
+    s.gate.release();
+    const r = await pending;
+    assert.equal(r.status, 404);
+    assert.deepEqual(refusal.parse(await r.json()), { message: '账号不存在。', code: 'not-found' });
+    assert.equal(readLoginRecords(s.h.auth.db, superActor(), { event: '删除账号' }).total, 1);
   } finally {
     await s.close();
   }
@@ -191,7 +289,7 @@ test('管理员删另一个管理员：被删的下线，做事的人还能管�
     await s.create('虚构第二管理员', 'admin');
     const second = await s.h.login('虚构第二管理员', pass);
     await s.h.enterSuperMode(second, pass);
-    assert.equal((await s.remove(idIn(await s.list(second), testAdmin.name), second)).status, 200);
+    assert.equal((await s.remove(idIn(await s.list(second), testAdmin.name), second, pass)).status, 200);
     assert.equal((await s.h.send('/auth/users', undefined, s.h.cookie)).status, 401, '被删的管理员下线');
     assert.equal((await s.h.send('/auth/users', undefined, second)).status, 200, '做事的管理员照常');
     assert.equal(s.h.auth.activeAdmins(), 1);
@@ -212,8 +310,11 @@ test('部署模式：账号库里存着的会话先清掉再删账号（会话�
     const staff = cookieOf(await p.call(p.proxyPort, '/auth/login', { headers: p.remote, body: { name: '虚构员工', password: pass } }));
     const stored = () => count(p.auth.db, 'SELECT COUNT(*) FROM auth_sessions WHERE user_id=?', id);
     assert.equal(stored(), 1, '库里存着会话');
+    // 本机入口登录的是本机管理员：不带本人密码直接删
+    const state = await p.call(p.localPort, '/auth/state', { cookie: local });
+    assert.equal(z.object({ actor: z.object({ localAdministrator: z.boolean() }) }).parse(state.value).actor.localAdministrator, true);
     const removed = await p.call(p.localPort, '/auth/users/' + id, { cookie: local, body: {}, method: 'DELETE' });
-    assert.equal(removed.code, 200, removed.text);
+    assert.equal(removed.code, 200, '本机管理员不带密码也能删：' + removed.text);
     assert.equal(stored(), 0);
     assert.equal((await p.call(p.proxyPort, '/auth/state', { headers: p.remote, cookie: staff })).value.actor, null);
   } finally {

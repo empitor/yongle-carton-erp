@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Copy } from 'lucide-react';
-import { ManagementDialog } from '../../core/web/index';
+import { ConfirmDialog, ManagementDialog, useAuthState } from '../../core/web/index';
 import { beijingTime, useAction } from '../../core/web/index';
 import { PasswordField } from '../../core/web/index';
 import { EditorFooter, FormField, FormMessage, FormSection } from '../../core/web/index';
@@ -8,7 +8,50 @@ import { Facts } from '../../core/web/index';
 import { PASSWORD_MAX_LENGTH, passwordHint, passwordPattern, type AccountRequestView } from '../shared/index';
 import type { AccountLevel } from '../../core/shared/index';
 import { approveRequest, createAccount, type AccountResult } from './account-api';
-import { knownLevel, levelOptions } from './account-confirms';
+import { knownLevel, levelOptions, type Confirm } from './account-confirms';
+
+/**
+ * 账号页要先确认的一步。要本人密码的一步（删除账号）不在本机（从域名访问）时多一栏密码，没填不能确认；
+ * 密码只在这个窗里，关窗或办成后窗口卸下就没了。办不成时服务端的说法显示在窗里，窗不关。
+ */
+export function AccountConfirm({
+  confirm,
+  busy,
+  error,
+  close,
+  run,
+}: {
+  confirm: Confirm;
+  busy: boolean;
+  error: string;
+  close: () => void;
+  run: (password?: string) => void;
+}) {
+  const [password, setPassword] = useState('');
+  const auth = useAuthState(),
+    needsPassword = !!confirm.stepUp && !auth?.actor?.localAdministrator;
+  return (
+    <ConfirmDialog
+      title={confirm.title}
+      confirmLabel={confirm.action}
+      danger={confirm.danger}
+      busy={busy}
+      disabled={needsPassword && !password}
+      error={error}
+      close={close}
+      onConfirm={() => run(needsPassword ? password : undefined)}
+    >
+      <p>{confirm.text}</p>
+      {needsPassword && (
+        <FormSection columns={1}>
+          <FormField label="输入本人密码确认删除" required>
+            <PasswordField value={password} onChange={setPassword} autoComplete="current-password" />
+          </FormField>
+        </FormSection>
+      )}
+    </ConfirmDialog>
+  );
+}
 
 /** 选的级别：还没选是空 */
 type ChosenLevel = AccountLevel | '';
