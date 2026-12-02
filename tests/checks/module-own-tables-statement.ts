@@ -14,6 +14,7 @@ import {
   type Piece,
 } from './module-own-tables-fragments.js';
 import { ownSqlFacts, type DynamicHit, type OwnSqlFacts } from './module-own-tables-scan.js';
+import { provedUserVersion } from './module-own-tables-pragma.js';
 import type { Facts, FileLoader } from './module-sql.js';
 import { spliceImportTarget, traceExportOrigin } from './module-sql-bindings.js';
 import type { SqlString } from './module-sql-text.js';
@@ -203,7 +204,9 @@ export function judgeString(site: Site, str: SqlString, direct: OwnSqlFacts, sta
   const hitSlots = new Set(hits.map(slotOf));
   // 拼在写、建的表名位置的照记表名拼出来，不展开（展开了会按写到的表再记一次）
   const mutations = new Set(direct.dynamicMutations.map(slotOf));
-  const expanded = str.spliceNodes.map((node, slot) => (mutations.has(slot) ? undefined : expandAt(site.file, site.facts, site.loader, node)));
+  const expanded = statement && provedUserVersion(site, str)
+    ? [[literal('1')]]
+    : str.spliceNodes.map((node, slot) => (mutations.has(slot) ? undefined : expandAt(site.file, site.facts, site.loader, node)));
   // 不是整句、又没有一处还原得出来：和直接扫的一样，表名位置的照报
   if (!statement && !expanded.some(Boolean)) return { findings: hits.map(unproven), covered: [] };
   const judged = new Set([...hitSlots].filter((slot) => slot >= 0 && expanded[slot]));

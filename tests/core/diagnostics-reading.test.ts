@@ -15,13 +15,13 @@ import {
   redactSecrets,
   ProblemLog,
   readRecentProblems,
-} from '../../server/core/index.js';
-import { programSource } from '../../server/system/paths.js';
-import { AuthManager } from '../../server/accounts/index.js';
-import { RunLog, captureProcessOutput, readRunLog, searchRunLog } from '../../server/system/run-log.js';
-import { readProgramSource, searchProgramSource } from '../../server/system/source-reader.js';
-import { resolveSourcePath, type SourceScope } from '../../server/system/source-paths.js';
-import { readLoginRecords } from '../../server/accounts/index.js';
+} from '../../modules/core/server/index.js';
+import { programSource } from '../../modules/system/server/paths.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
+import { RunLog, captureProcessOutput, readRunLog, searchRunLog } from '../../modules/system/server/run-log.js';
+import { readProgramSource, searchProgramSource } from '../../modules/system/server/source-reader.js';
+import { resolveSourcePath, type SourceScope } from '../../modules/system/server/source-paths.js';
+import { readLoginRecords } from '../../modules/accounts/server/index.js';
 
 const boss: Actor = pageActor({ id: 'a1', name: '虚构管理员', permissions: [], role: 'super_admin' });
 const clerk: Actor = pageActor({ id: 's1', name: '虚构业务员', permissions: ['business:edit'], role: 'admin' });
@@ -57,9 +57,9 @@ test('打码：口令、令牌、密钥、页面凭证、会话、网址里的�
   ];
   for (const [input, secret] of leaked) assert.doesNotMatch(redactSecrets(input), secret, input);
   // 短名字单独成词才遮：错误码、路径不受影响
-  for (const kept of ['errcode=19', 'server/core/diagnostics/request-recorder', 'monkey patch'])
+  for (const kept of ['errcode=19', 'modules/core/server/diagnostics/request-recorder', 'monkey patch'])
     assert.equal(redactSecrets(kept), kept);
-  const plain = '订单 550e8400-e29b-41d4-a716-446655440000 保存失败：server/flow/service.ts:120';
+  const plain = '订单 550e8400-e29b-41d4-a716-446655440000 保存失败：modules/flow/server/service.ts:120';
   assert.equal(redactSecrets(plain), plain);
 });
 
@@ -119,13 +119,13 @@ function fakeProgram() {
   const base = mkdtempSync(join(tmpdir(), 'erp-source-'));
   const root = join(base, 'app'),
     outside = join(base, 'outside');
-  for (const d of ['server/accounts', 'server/core', 'server/data', 'shared', 'docs', 'node_modules/pkg', 'data', 'server/private', 'server/security']) mkdirSync(join(root, d), { recursive: true });
+  for (const d of ['modules/accounts/server', 'modules/core/server', 'server/data', 'shared', 'docs', 'node_modules/pkg', 'data', 'server/private', 'server/security']) mkdirSync(join(root, d), { recursive: true });
   mkdirSync(outside);
-  writeFileSync(join(root, 'server/accounts/auth.ts'), Array.from({ length: 450 }, (_, i) => `// 第 ${i + 1} 行${i === 0 ? ' 虚构代码' : ''}`).join('\n'));
-  writeFileSync(join(root, 'server/core/keys.ts'), `const apiKey = 'sk-abcdefghijklmnop1234'; // 虚构代码\nconst session = '${hex64}';\n`);
+  writeFileSync(join(root, 'modules/accounts/server/auth.ts'), Array.from({ length: 450 }, (_, i) => `// 第 ${i + 1} 行${i === 0 ? ' 虚构代码' : ''}`).join('\n'));
+  writeFileSync(join(root, 'modules/core/server/keys.ts'), `const apiKey = 'sk-abcdefghijklmnop1234'; // 虚构代码\nconst session = '${hex64}';\n`);
   writeFileSync(join(root, 'server/.env'), 'DEEPSEEK_KEY=虚构代码');
-  writeFileSync(join(root, 'server/core/server.pem'), '虚构代码');
-  writeFileSync(join(root, 'server/core/erp.sqlite'), '虚构代码');
+  writeFileSync(join(root, 'modules/core/server/server.pem'), '虚构代码');
+  writeFileSync(join(root, 'modules/core/server/erp.sqlite'), '虚构代码');
   writeFileSync(join(root, 'server/data/x.ts'), '虚构代码');
   writeFileSync(join(root, 'server/private/x.ts'), '虚构代码');
   writeFileSync(join(root, 'server/security/x.ts'), '虚构代码');
@@ -143,7 +143,7 @@ function fakeProgram() {
 
 test('读程序代码的范围：从程序目录读起，业务库所在的数据目录、备份目录、配置目录列为禁区', () => {
   const scope = programSource();
-  assert.ok(existsSync(join(scope.root, 'server/system/paths.ts')), '程序目录应当是项目根目录');
+  assert.ok(existsSync(join(scope.root, 'modules/system/server/paths.ts')), '程序目录应当是项目根目录');
   assert.deepEqual(scope.denied, [dirname(defaultDbPath), backupDirectory(), configDirectory()]);
 });
 
@@ -155,19 +155,19 @@ test('读程序代码：各种越界写法、机密文件、数据和依赖目�
       'server/../../outside/secret.ts',
       'server\\..\\..\\outside\\secret.ts',
       'server/./accounts/auth.ts',
-      join(root, 'server/accounts/auth.ts'),
+      join(root, 'modules/accounts/server/auth.ts'),
       '/etc/passwd',
       'C:/Windows/win.ini',
-      'c:server/accounts/auth.ts',
+      'c:modules/accounts/server/auth.ts',
       '\\\\host\\share\\x.ts',
       '~/x.ts',
-      'server/accounts/auth.ts:stream',
+      'modules/accounts/server/auth.ts:stream',
       'data/erp.ts',
       'node_modules/pkg/index.js',
       'tests/x.ts',
       'server/.env',
-      'server/core/server.pem',
-      'server/core/erp.sqlite',
+      'modules/core/server/server.pem',
+      'modules/core/server/erp.sqlite',
       'server/data/x.ts',
       'server/private/x.ts',
       'server/linked/secret.ts',
@@ -175,12 +175,12 @@ test('读程序代码：各种越界写法、机密文件、数据和依赖目�
       'server/alias/x.ts',
       join(outside, 'secret.ts'),
       '',
-      'server/accounts/auth.ts\0',
+      'modules/accounts/server/auth.ts\0',
     ];
     for (const path of refused)
       assert.throws(() => resolveSourcePath(scope, path), (e: AppError) => e.status === 403 || e.status === 400, path);
-    assert.throws(() => resolveSourcePath(scope, 'server/core/nothing.ts'), (e: AppError) => e.status === 404);
-    assert.equal(resolveSourcePath(scope, 'server\\accounts\\auth.ts').path, 'server/accounts/auth.ts');
+    assert.throws(() => resolveSourcePath(scope, 'modules/core/server/nothing.ts'), (e: AppError) => e.status === 404);
+    assert.equal(resolveSourcePath(scope, 'modules\\accounts\\server\\auth.ts').path, 'modules/accounts/server/auth.ts');
     assert.throws(() => readProgramSource(scope, boss, { file: 'server/linked/secret.ts' }), (e: AppError) => e.status === 403);
   } finally {
     rmSync(base, { recursive: true, force: true });
@@ -190,24 +190,24 @@ test('读程序代码：各种越界写法、机密文件、数据和依赖目�
 test('读程序代码：按行读最多 200 行、搜索跳过机密文件和链接；只给超级管理员', () => {
   const { base, scope } = fakeProgram();
   try {
-    const part = readProgramSource(scope, boss, { file: 'server/accounts/auth.ts', from: 100, to: 900 });
+    const part = readProgramSource(scope, boss, { file: 'modules/accounts/server/auth.ts', from: 100, to: 900 });
     assert.deepEqual([part.from, part.to, part.totalLines, part.lines.length], [100, 299, 450, 200]);
     assert.equal(part.lines[0].text, '// 第 100 行');
-    assert.throws(() => readProgramSource(scope, boss, { file: 'server/accounts/auth.ts', from: 999 }), /只有 450 行/);
-    assert.throws(() => readProgramSource(scope, boss, { file: 'server/core' }), /目录/);
+    assert.throws(() => readProgramSource(scope, boss, { file: 'modules/accounts/server/auth.ts', from: 999 }), /只有 450 行/);
+    assert.throws(() => readProgramSource(scope, boss, { file: 'modules/core/server' }), /目录/);
     const found = searchProgramSource(scope, boss, { text: '虚构代码' });
     const files = [...new Set(found.matches.map((m) => m.file))].sort();
-    assert.deepEqual(files, ['docs/使用手册.md', 'server/accounts/auth.ts', 'server/core/keys.ts']);
+    assert.deepEqual(files, ['docs/使用手册.md', 'modules/accounts/server/auth.ts', 'modules/core/server/keys.ts']);
     assert.equal(found.truncated, false);
     assert.equal(searchProgramSource(scope, boss, { text: '// 第', limit: 5 }).truncated, true, '到上限就停');
-    const keys = searchProgramSource(scope, boss, { text: 'apiKey', directory: 'server/core' });
+    const keys = searchProgramSource(scope, boss, { text: 'apiKey', directory: 'modules/core/server' });
     // 读代码用轻一档的打码：密钥本身遮掉，叫 key、token 的变量名和代码结构不动（不会变成残句）
     assert.equal(keys.matches[0].text, "const apiKey = '***'; // 虚构代码");
     assert.ok(!/\*\*\*/.test(searchProgramSource(scope, boss, { text: '第 100 行' }).matches[0].text));
     assert.throws(() => searchProgramSource(scope, boss, { text: 'x' }), /2 到 200/);
     assert.throws(() => searchProgramSource(scope, boss, { text: '虚构', directory: '../outside' }), (e: AppError) => e.status === 403);
     assert.throws(() => searchProgramSource(scope, clerk, { text: '虚构代码' }), (e: AppError) => e.status === 403);
-    assert.throws(() => readProgramSource(scope, null, { file: 'server/accounts/auth.ts' }), (e: AppError) => e.status === 401);
+    assert.throws(() => readProgramSource(scope, null, { file: 'modules/accounts/server/auth.ts' }), (e: AppError) => e.status === 401);
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
@@ -238,7 +238,7 @@ test('每个读取函数交出去的结果里没有机密字段名，也没有�
       status: 500,
       message: '密钥 sk-abcdefghijklmnop1234 不对，password=Fictional-pass-1',
       reason: 'Error: csrf ' + hex64,
-      stack: ['fn server/ai/settings.ts:12 ' + hex64],
+      stack: ['fn modules/ai/server/settings.ts:12 ' + hex64],
       page: '#ai-settings?key=' + hex64,
     });
     auth.event(null, 'login-failed-unknown');
@@ -250,7 +250,7 @@ test('每个读取函数交出去的结果里没有机密字段名，也没有�
       最近运行日志: readRunLog(run, boss),
       查运行日志: searchRunLog(run, boss, { text: 'session' }),
       搜代码: searchProgramSource(scope, boss, { text: 'const' }),
-      读代码: readProgramSource(scope, boss, { file: 'server/core/keys.ts' }),
+      读代码: readProgramSource(scope, boss, { file: 'modules/core/server/keys.ts' }),
     };
     for (const [name, result] of Object.entries(results)) {
       assert.ok(JSON.stringify(result).length > 20, name + '有内容');

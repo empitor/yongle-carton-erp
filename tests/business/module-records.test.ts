@@ -1,7 +1,8 @@
-// 按模块读记录只有一份（server/overview/module-records.ts）：数据管理的列表和助手查记录补的名称一样——
+// 按模块读记录只有一份（modules/admin/server/module-records.ts）：数据管理的列表和助手查记录补的名称一样——
 // 单据上记了名字的用记的，没记的按档案补；到货单另补订货单号和原件文件名。助手的模块名和全站记录种类的对照只有一份
-// （shared/assistant/assistant-modules.ts），页面报全站记录种类，助手换成自己的模块。内存库、虚构数据。
-import { sales } from '../../server/sales/index.js';
+// （modules/assistant/shared/assistant-modules.ts），页面报全站记录种类，助手换成自己的模块。内存库、虚构数据。
+import '../../shared/business-pages/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
@@ -11,12 +12,12 @@ import { businessBase } from '../support/business-base-fixture.js';
 import { toolsOf } from '../support/assistant-fixture.js';
 import { readAs, must } from '../support/read-result.js';
 import { receiveLines } from '../support/receive-fixture.js';
-import { namedDocuments } from '../../server/overview/index.js';
-import { DataManagementService } from '../../server/admin/index.js';
-import { insertSource } from '../../server/flow/index.js';
-import { assistantModules, moduleOfRecord, recordKindOf, stockKindOf } from '../../shared/assistant/index.js';
-import { dataManagementModules } from '../../shared/business/index.js';
-import { productSchema, stockKinds } from '../../shared/business/index.js';
+import { DataManagementService } from '../../modules/admin/server/index.js';
+import { flowSources } from '../../modules/flow/server/index.js';
+import { assistantModules, moduleOfRecord, recordKindOf, stockKindOf } from '../../modules/assistant/shared/index.js';
+import { recordKinds } from '../../modules/flow/shared/index.js';
+import { productSchema } from '../../modules/sales/shared/index.js';
+import { operationsForAssistant } from '../../modules/operations/shared/index.js';
 
 const got = { record: z.looseObject({}), url: z.string() };
 
@@ -33,10 +34,10 @@ test('没记名字的单据（待入库的到货单、生产任务）按档案�
   t.after(() => store.close());
   const arrival = flow.save('arrival', { date: '2026-10-20', supplierId: supplier.id, reference: '虚构样品', lines: [{ stockId: raw.id, item: { name: raw.name, unit: '张' }, quantity: '3' }] }, actor);
   const task = flow.save('task', { date: '2026-10-20', productId: product.id, quantity: '10', unit: '只', orderIds: [], notes: '' }, actor);
-  assert.equal(must(namedDocuments(flow, 'arrival', true, [arrival.id])[0], '到货单').supplierName, '虚构供应商甲');
+  assert.equal(must(new DataManagementService(flow.store).records.documents('arrival', true, [arrival.id])[0], '到货单').supplierName, '虚构供应商甲');
   const listed = new DataManagementService(store).records.list('arrival').find((r) => r.record.id === arrival.id);
   assert.equal(must(listed, '数据管理里的到货单').record.supplierName, '虚构供应商甲');
-  const taskName = must(namedDocuments(flow, 'task', true, [task.id])[0], '生产任务').productName;
+  const taskName = must(new DataManagementService(flow.store).records.documents('task', true, [task.id])[0], '生产任务').productName;
   assert.equal(taskName, '虚构纸箱甲');
   const viaAssistant = readAs(tools.read('records.get', { module: 'production_tasks', id: task.id }, actor), { record: z.looseObject({ productName: z.string() }) });
   assert.equal(viaAssistant.record.productName, taskName);
@@ -48,9 +49,9 @@ test('单据上记了名字的用记的：产品改名以后，生产任务在�
   t.after(() => store.close());
   const task = flow.save('task', { date: '2026-10-20', productId: product.id, quantity: '10', unit: '只', orderIds: [], notes: '' }, actor);
   assert.equal(flow.get(task.id, 'task').productName, '虚构纸箱甲', '生产任务下达时记下产品名');
-  sales(store).updateProduct(productSchema.parse({ name: '虚构改名后的纸箱' }), product.id, product.version);
+  salesWrites(store).updateProduct(productSchema.parse({ name: '虚构改名后的纸箱' }), product.id, product.version);
   const expected = '虚构纸箱甲';
-  assert.equal(must(namedDocuments(flow, 'task', true, [task.id])[0], '生产任务').productName, expected);
+  assert.equal(must(new DataManagementService(flow.store).records.documents('task', true, [task.id])[0], '生产任务').productName, expected);
   const viaAssistant = readAs(tools.read('records.get', { module: 'production_tasks', id: task.id }, actor), { record: z.looseObject({ productName: z.string() }) });
   assert.equal(viaAssistant.record.productName, expected);
 });
@@ -64,7 +65,7 @@ test('到货单补订货单号和原件文件名（编辑窗显示单号和文�
   receiveLines(store, purchase.id, { date: '2026-11-02', items: [{ lineId: purchase.lines[0].id, quantity: '10' }] }, actor);
   const sourceId = randomUUID();
   const bytes = new Uint8Array([1, 2, 3]);
-  insertSource(store, { id: sourceId, kind: 'arrival', fileName: '虚构送货单.png', hash: createHash('sha256').update(bytes).digest('hex'), format: 'png', bytes, document: { result: null, kind: 'arrival' }, actor });
+  flowSources.insertSource(store, { id: sourceId, kind: 'arrival', fileName: '虚构送货单.png', hash: createHash('sha256').update(bytes).digest('hex'), format: 'png', bytes, document: { result: null, kind: 'arrival' }, actor });
   flow.save('arrival', { date: '2026-11-03', supplierId: supplier.id, reference: '虚构识别', sourceId, lines: [{ stockId: raw.id, item: { name: raw.name, unit: '张' }, quantity: '2' }] }, actor);
   const arrivals = new DataManagementService(store).records.list('arrival');
   const batched = must(arrivals.find((r) => r.record.orderBatchId != null), '登记到货的到货单');
@@ -92,7 +93,7 @@ test('页面报全站记录种类：库存品按这一条是原材料还是成�
   t.after(() => store.close());
   const finished = base.finished(product, { name: '虚构成品甲' });
   const task = flow.save('task', { date: '2026-10-20', productId: product.id, quantity: '10', unit: '只', orderIds: [], notes: '' }, actor);
-  const urlOf = (record: (typeof dataManagementModules)[number], id: number) => readAs(tools.pageRecord(record, id, actor), got).url;
+  const urlOf = (record: (typeof recordKinds)[number], id: number) => readAs(tools.pageRecord(record, id, actor), got).url;
   assert.match(urlOf('stock_items', raw.id), /^#warehouse\?kind=raw&/);
   assert.match(urlOf('stock_items', finished.id), /^#warehouse\?kind=finished&/);
   assert.equal(urlOf('task', task.id), '#production?doc=' + task.id);
@@ -103,8 +104,8 @@ test('页面报全站记录种类：库存品按这一条是原材料还是成�
 
 test('模块叫法对照只有一份：每个助手模块换成全站记录种类再换回来还是它，页面会报的每种记录都有助手模块', () => {
   for (const m of assistantModules) assert.equal(moduleOfRecord(recordKindOf(m), stockKindOf(m)), m);
-  for (const record of dataManagementModules) {
-    const kinds = record === 'stock_items' ? stockKinds : [undefined];
+  for (const record of recordKinds) {
+    const kinds = record === 'stock_items' ? operationsForAssistant.stockKinds : [undefined];
     for (const kind of kinds) assert.ok(moduleOfRecord(record, kind), record + (kind ?? ''));
   }
 });

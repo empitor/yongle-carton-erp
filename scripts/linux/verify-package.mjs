@@ -10,8 +10,6 @@ import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { createServer } from 'node:net';
 import yauzl from 'yauzl';
 import ExcelJS from 'exceljs';
-// 语音在助手模块里，和原来一样在指好临时目录之前加载：这些模块加载时不读写数据
-import { transcribePcm } from '../../server/assistant/index.ts';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const marker = JSON.parse(readFileSync(join(root, '.release-package'), 'utf8'));
 // 版本号以包里的 package.json 为准，不写死，换版本时不用改这里。
@@ -19,9 +17,6 @@ assert.equal(marker.version, JSON.parse(readFileSync(join(root, 'package.json'),
 assert.ok(process.execPath.startsWith(join(root, 'runtime')));
 assert.equal(existsSync(join(root, 'data')), false);
 assert.equal(existsSync(join(root, 'backups')), false);
-// 语音交给 DeepSeek 识别（这里不连网，换成假的识别）：1 秒录音包成 WAV，头 44 字节、采样率 16 kHz、16 位
-const heard = await transcribePcm({ speechToText: async (wav) => ({ text: [wav.subarray(0, 4), wav.length, wav.readUInt32LE(24), wav.readUInt16LE(34)].join(' '), durationMs: 0 }) }, Buffer.alloc(32000), 'package-check');
-assert.deepEqual(heard, { text: 'RIFF 32044 16000 16', durationMs: 1000 });
 const dir = mkdtempSync(join(tmpdir(), 'erp-package-check-'));
 const data = join(dir, 'fictional-data'); mkdirSync(data);
 Object.assign(process.env, {
@@ -30,20 +25,29 @@ Object.assign(process.env, {
   ERP_ENV_FILE: join(dir, 'absent.env'), ERP_NO_BROWSER: '1', NODE_ENV: 'production',
   ERP_DEPLOYMENT: '0', ERP_BACKUP_COPY_DIR: '',
 });
-const { Store } = await import('../../server/core/index.ts');
-const { sales } = await import('../../server/sales/index.ts');
-const { OperationsService } = await import('../../server/operations/index.ts');
-const { FlowService } = await import('../../server/flow/index.ts');
-const { customerSchema, productSchema, orderSchema } = await import('../../shared/core/index.ts');
+await import('../../server/database.ts');
+const { transcribePcm } = await import('../../modules/assistant/server/index.ts');
+// 语音交给模型替身：1 秒录音包成 WAV，头 44 字节、采样率 16 kHz、16 位。
+const heard = await transcribePcm({ speechToText: async (wav) => ({ text: [wav.subarray(0, 4), wav.length, wav.readUInt32LE(24), wav.readUInt16LE(34)].join(' '), durationMs: 0 }) }, Buffer.alloc(32000), 'package-check');
+assert.deepEqual(heard, { text: 'RIFF 32044 16000 16', durationMs: 1000 });
+const { Store } = await import('../../modules/core/server/index.ts');
+// 客户、产品、订单只走唯一保存入口 saveBusinessRecord；单据流转、采购库存加载时登记保存要用的钩子，先加载
+const { OperationsService } = await import('../../modules/operations/server/index.ts');
+const { FlowService } = await import('../../modules/flow/server/index.ts');
+const { saveBusinessRecord } = await import('../../modules/sales/server/index.ts');
+const { customerSchema, productSchema, orderSchema } = await import('../../modules/sales/shared/index.ts');
 const store = new Store(), ops = new OperationsService(store), flow = new FlowService(store);
-const actor = { id: 'fictional-package-check', name: '虚构安装包验收', role: 'admin', permissions: ['business:edit'] };
+// 审计照账号上的来源记（modules/core/server/http/actor.ts 的 source 必填），造数记成从页面来
+const actor = { source: 'page', id: 'fictional-package-check', name: '虚构安装包验收', role: 'admin', permissions: ['business:edit'] };
+const manual = { source: 'manual-ui', operatorId: actor.id, actor };
+const create = (entity, input) => saveBusinessRecord(store, { entity, action: 'create', input }, manual);
 const supplier = ops.saveSupplier({ name: '虚构供应商', contact: '', phone: '', address: '' }, actor);
-const raw = flow.stock.saveItem({ name: '虚构纸板', kind: 'raw', unit: '张', specification: '虚构规格' }, actor);
-const purchase = flow.stock.savePurchase({ supplierId: supplier.id, orderDate: '2026-11-07', status: '待订货', lines: [{ ...raw, stockItemId: raw.id, quantity: '10', unitPrice: '1.2345', priceBasis: 'quantity' }] }, actor);
-const customer = sales(store).createCustomer(customerSchema.parse({ name: '虚构客户' }));
-const product = sales(store).createProduct(productSchema.parse({ name: '虚构纸箱', length: 300, width: 200, height: 100 }));
-const stock = flow.stock.saveItem({ name: '虚构纸箱', kind: 'finished', unit: '只', productId: product.id }, actor);
-const order = sales(store).saveOrder(orderSchema.parse({ customerId: customer.id, orderDate: '2026-11-07', deliveryDate: '2026-11-08', status: '已确认', lines: [{ productId: product.id, productName: product.name, specification: '', quantity: 10, unit: '只', unitPriceCents: 100 }] }));
+const raw = ops.saveItem({ name: '虚构纸板', kind: 'raw', unit: '张', specification: '虚构规格' }, actor);
+const purchase = ops.savePurchase({ supplierId: supplier.id, orderDate: '2026-11-07', status: '待订货', lines: [{ ...raw, stockItemId: raw.id, quantity: '10', unitPrice: '1.2345', priceBasis: 'quantity' }] }, actor);
+const customer = create('customers', customerSchema.parse({ name: '虚构客户' }));
+const product = create('products', productSchema.parse({ name: '虚构纸箱', length: 300, width: 200, height: 100, customerId: customer.id }));
+const stock = ops.saveItem({ name: '虚构纸箱', kind: 'finished', unit: '只', productId: product.id }, actor);
+const order = create('orders', orderSchema.parse({ customerId: customer.id, orderDate: '2026-11-07', deliveryDate: '2026-11-08', status: '已确认', lines: [{ productId: product.id, productName: product.name, specification: '', quantity: 10, unit: '只', unitPriceCents: 100 }] }));
 const delivery = flow.save('delivery', { date: '2026-11-07', customerId: customer.id, lines: [{ orderId: order.id, orderLineId: order.lines[0].id, stockId: stock.id, quantity: '2' }] }, actor);
 store.close();
 const socket = createServer(); socket.listen(0, '127.0.0.1'); await once(socket, 'listening');

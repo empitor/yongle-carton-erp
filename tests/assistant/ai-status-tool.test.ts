@@ -1,10 +1,10 @@
-// ai.status（server/assistant/tools/ai-status.ts）：补齐识别失败分页、七天用量汇总、无密钥与查余额失败的行为。
+// ai.status（modules/assistant/server/tools/ai-status.ts）：补齐识别失败分页、七天用量汇总、无密钥与查余额失败的行为。
 // 内存库、临时目录、虚构数据、假模型。
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { Store } from '../../server/core/index.js';
+import { Store } from '../../modules/core/server/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { ctxOf } from '../support/assistant-fixture.js';
 import { fakeAiSettings, httpError } from '../support/fake-deepseek.js';

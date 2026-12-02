@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { test } from 'node:test';
-import { Store } from '../../server/core/index.js';
-import { FINISHED_UNIT, RAW_UNIT } from '../../shared/core/units.js';
+import { Store } from '../../modules/core/server/index.js';
+import { FINISHED_UNIT, RAW_UNIT } from '../../modules/core/shared/units.js';
 import { accepts, rejects, sha } from '../support/schema-fixture.js';
 
 const now = '2026-11-12T00:00:00.000Z';
@@ -159,7 +159,7 @@ test('库存流水：日期、数量范围，数量是整数（千分之一为�
 test('审计、归档标记、墓碑：来源只有四种入口，动作、对象不为空，编号从 1 起，内容是 JSON', () => {
   withBusinessDb((db) => {
     const audit = 'INSERT INTO business_audit(at,actor_id,actor_name,source,action,entity,record_id,document) VALUES(?,?,?,?,?,?,?,?)';
-    // 来源只有四种入口（shared/core/audit-sources.ts）；动作、对象跟着功能增加，只要求不为空
+    // 来源只有四种入口（modules/core/shared/audit-sources.ts）；动作、对象跟着功能增加，只要求不为空
     accepts(db, audit, [now, 'x', '虚构', 'assistant', '以后新加的动作', '以后新加的对象', null, '{}']);
     rejects(db, audit, [now, 'x', '虚构', '', 'create', 'customers', 1, '{}']);
     rejects(db, audit, [now, 'x', '虚构', 'business-ui', 'create', 'customers', 1, '{}']);

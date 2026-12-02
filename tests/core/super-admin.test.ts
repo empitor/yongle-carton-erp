@@ -1,6 +1,6 @@
 // 超级管理员模式：谁能进、密码和页面凭证、按会话绑定、超时、退出；模式里能改归档记录、删客户产品订单；
 // 验密码的限流。识别导入和永久删除的几条在 import-permanent-deletion.test.ts。虚构账号。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
@@ -11,19 +11,19 @@ import { scryptSync, randomUUID } from 'node:crypto';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { z } from 'zod';
-import { Store, count } from '../../server/core/index.js';
-import { AuthManager } from '../../server/accounts/index.js';
+import { Store, count } from '../../modules/core/server/index.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
 import { startHttp, userList } from '../support/http-fixture.js';
-import { HashQueue } from '../../server/accounts/hash-queue.js';
-import { hashGate } from './hash-gate.js';
-import { customerSchema, productSchema, orderSchema } from '../../shared/business/index.js';
-import { impactRowSchema } from '../../shared/business/index.js';
-import BusinessRecords from '../../src/records/BusinessRecords.js';
-import { CustomerDetail } from '../../src/records/PartyProductDetails.js';
+import { HashQueue } from '../../modules/accounts/server/hash-queue.js';
+import { hashGate } from '../../modules/accounts/tests/hash-gate.js';
+import { customerSchema, productSchema, orderSchema } from '../../modules/sales/shared/index.js';
+import { lifecycleForAssistant } from '../../modules/lifecycle/shared/index.js';
+import KindRecords from '../../modules/sales/web/KindRecords.js';
+import { CustomerDetail } from '../../modules/sales/web/PartyProductDetails.js';
 const password = 'Fictional-admin-password-123';
 
 /** 删除预览的回答：成功时有范围摘要和影响清单，被拒时只有提示，两项都没有 */
-const previewAnswer = z.object({ digest: z.string(), impact: z.array(impactRowSchema) }).partial();
+const previewAnswer = z.object({ digest: z.string(), impact: z.array(lifecycleForAssistant.impactRowSchema) }).partial();
 /** 归档、恢复（/<记录>/batch）回答里第一条成没成 */
 const batchAnswer = z.object({ results: z.array(z.object({ success: z.boolean() })).nonempty() });
 const firstSucceeded = async (r: Response) => batchAnswer.parse(await r.json()).results[0].success;
@@ -70,10 +70,10 @@ async function fixture() {
     admin = client('普通管理员'),
     reader = client('只读账号'),
     anonymous = client();
-  const customer = sales(store).createCustomer(customerSchema.parse({ name: '已有客户（虚构）' })),
-    product = sales(store).createProduct(productSchema.parse({ name: '已有纸箱（虚构）' }));
+  const customer = salesWrites(store).createCustomer(customerSchema.parse({ name: '已有客户（虚构）' })),
+    product = salesWrites(store).createProduct(productSchema.parse({ name: '已有纸箱（虚构）' }));
   const addOrder = (status: '待确认' | '已发货' = '待确认') =>
-    sales(store).saveOrder(
+    salesWrites(store).saveOrder(
       orderSchema.parse({
         customerId: customer.id,
         orderDate: '2026-10-25',
@@ -152,7 +152,7 @@ test('各权限层级、密码验证、CSRF、会话绑定和模式超时由后�
     await f.owner.enter();
     f.advance(16 * 60000);
     assert.equal((await f.execute(f.owner, p)).status, 403);
-    assert.equal(sales(f.store).orders().length, 1);
+    assert.equal(salesWrites(f.store).orders().length, 1);
   } finally {
     await f.close();
   }
@@ -178,12 +178,12 @@ test('普通管理员不能编辑已归档的记录；超级管理员模式里�
       assert.equal(z.object({ version: z.number() }).parse(await r.json()).version, row.version + 1);
       assert.equal(f.store.archived(e, row.id), true);
     }
-    assert.equal(sales(f.store).order(f.order.id, true)?.totalAmountExact, '1390.0000');
+    assert.equal(salesWrites(f.store).order(f.order.id, true)?.totalAmountExact, '1390.0000');
     const copy = new Store(f.file);
-    assert.equal(sales(copy).customer(f.customer.id, true)?.notes, '超级管理员已核对并修改');
-    assert.equal(sales(copy).order(f.order.id, true)?.notes, '超级管理员已核对并修改');
+    assert.equal(salesWrites(copy).customer(f.customer.id, true)?.notes, '超级管理员已核对并修改');
+    assert.equal(salesWrites(copy).order(f.order.id, true)?.notes, '超级管理员已核对并修改');
     copy.close();
-    const row = sales(f.store).product(f.product.id, true);
+    const row = salesWrites(f.store).product(f.product.id, true);
     assert.ok(row, '产品还在');
     await f.owner.exit();
     assert.equal((await f.owner.request('/products/' + row.id, row, 'PUT')).status, 404);
@@ -203,7 +203,7 @@ test('已发货订单的归档和恢复按业务条件走，和永久删除无�
     await f.lifecycle(f.owner, 'products', f.product);
     assert.equal(await firstSucceeded(await f.lifecycle(f.admin, 'orders', shipped, 'restore')), true);
     assert.equal(await firstSucceeded(await f.lifecycle(f.owner, 'orders', shipped, 'restore')), true);
-    assert.equal(sales(f.store).order(shipped.id)?.lines[0].productName, f.product.name);
+    assert.equal(salesWrites(f.store).order(shipped.id)?.lines[0].productName, f.product.name);
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
   } finally {
     await f.close();
@@ -227,25 +227,25 @@ test('删除客户连带它的订单：影响清单列出整张订单；没带�
     assert.equal((await f.execute(f.owner, p, { deletionDigest: undefined })).status, 409);
     assert.equal((await f.execute(f.owner, p, { password: 'Incorrect' })).status, 401);
     assert.equal((await f.execute(f.owner, p, { password: undefined })).status, 400);
-    assert.equal(sales(f.store).customers().length, 1);
-    assert.equal(sales(f.store).orders().length, 1);
+    assert.equal(salesWrites(f.store).customers().length, 1);
+    assert.equal(salesWrites(f.store).orders().length, 1);
     const r = await f.execute(f.owner, p);
     assert.equal(r.status, 200, await r.clone().text());
-    assert.equal(sales(f.store).customers(true).length, 0);
-    assert.equal(sales(f.store).orders(true).length, 0);
-    assert.equal(sales(f.store).products(true).length, 1);
+    assert.equal(salesWrites(f.store).customers(true).length, 0);
+    assert.equal(salesWrites(f.store).orders(true).length, 0);
+    assert.equal(salesWrites(f.store).products(true).length, 1);
     assert.equal(count(f.store.db, 'SELECT COUNT(*) FROM order_lines'), 0);
     const audits = count(f.store.db, "SELECT COUNT(*) FROM business_audit WHERE source='page' AND action='delete'");
     assert.equal(audits, 2);
     assert.equal(await firstSucceeded(await f.lifecycle(f.owner, 'customers', f.customer, 'restore')), false);
     // 删掉的编号不复用
-    const newCustomer = sales(f.store).createCustomer(customerSchema.parse({ name: '删除后新客户' }));
+    const newCustomer = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '删除后新客户' }));
     assert.ok(newCustomer.id > f.customer.id);
     const lines = f.order.lines.map(({ id: _oldLineId, ...line }) => line);
-    assert.ok(sales(f.store).saveOrder(orderSchema.parse({ ...f.order, customerId: newCustomer.id, lines })).id > f.order.id);
+    assert.ok(salesWrites(f.store).saveOrder(orderSchema.parse({ ...f.order, customerId: newCustomer.id, lines })).id > f.order.id);
     const copy = new Store(f.file);
-    assert.equal(sales(copy).customer(f.customer.id, true), undefined);
-    assert.equal(sales(copy).order(f.order.id, true), undefined);
+    assert.equal(salesWrites(copy).customer(f.customer.id, true), undefined);
+    assert.equal(salesWrites(copy).order(f.order.id, true), undefined);
     assert.deepEqual(copy.db.prepare('PRAGMA foreign_key_check').all(), []);
     copy.close();
   } finally {
@@ -261,19 +261,19 @@ test('单条和批量删除客户、产品、订单（含已归档的）；看�
     // 看过清单以后这个客户又多了一张订单：范围变了，拒绝
     const second = f.addOrder();
     assert.equal((await f.execute(f.owner, p)).status, 409);
-    assert.equal(sales(f.store).customers(true).length, 1);
-    assert.equal(sales(f.store).orders(true).length, 2);
+    assert.equal(salesWrites(f.store).customers(true).length, 1);
+    assert.equal(salesWrites(f.store).orders(true).length, 2);
     p = await f.preview(f.owner, 'orders', [f.order, second]);
     assert.equal((await f.execute(f.owner, p)).status, 200);
-    assert.equal(sales(f.store).orders(true).length, 0);
-    const extra = sales(f.store).createProduct(productSchema.parse({ name: '额外产品' }));
+    assert.equal(salesWrites(f.store).orders(true).length, 0);
+    const extra = salesWrites(f.store).createProduct(productSchema.parse({ name: '额外产品' }));
     await f.lifecycle(f.owner, 'products', extra);
     p = await f.preview(f.owner, 'products', [f.product, extra]);
     assert.equal((await f.execute(f.owner, p)).status, 200);
-    assert.equal(sales(f.store).products(true).length, 0);
+    assert.equal(salesWrites(f.store).products(true).length, 0);
     p = await f.preview(f.owner, 'customers', [f.customer]);
     assert.equal((await f.execute(f.owner, p)).status, 200);
-    assert.equal(sales(f.store).customers(true).length, 0);
+    assert.equal(salesWrites(f.store).customers(true).length, 0);
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
   } finally {
     await f.close();
@@ -293,7 +293,7 @@ test('删除确认排队验密码的空当里账号被降级：这次删除不�
     const id = account.id;
     const cookie = await h.login(other.name, other.password);
     await h.enterSuperMode(cookie, other.password);
-    const customer = sales(store).createCustomer(customerSchema.parse({ name: '虚构待删客户' }));
+    const customer = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构待删客户' }));
     const selection = { module: 'customers', items: [{ id: customer.id, version: customer.version }] };
     const digest = previewAnswer.parse(await (await h.send('/deletions/preview', selection, cookie)).json()).digest;
     const before = gate.calls;
@@ -303,7 +303,7 @@ test('删除确认排队验密码的空当里账号被降级：这次删除不�
     assert.equal((await h.send('/auth/users/' + id, { level: 'staff' }, h.cookie, { method: 'PUT' })).status, 200);
     gate.release();
     assert.equal((await deleting).status, 403);
-    assert.ok(sales(store).customer(customer.id), '客户还在');
+    assert.ok(salesWrites(store).customer(customer.id), '客户还在');
   } finally {
     gate.release();
     await h.close();
@@ -332,13 +332,13 @@ test('进超级管理员模式输错 5 次就锁 5 分钟，过了能再进；�
 test('客户列表行上只有查看、没有删除，详情显示全部字段；登录和删除的代码不碰浏览器存储', () => {
   const row = { id: 1, name: '虚构客户', contact: '联系人', phone: '123', address: '地址', notes: '备注', sites: [], version: 1, createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-01T00:00:00Z' };
   const html = renderToStaticMarkup(
-    createElement(BusinessRecords, { entity: 'customers', rows: [row], archived: false, edit: () => {}, changed: () => {} }),
+    createElement(KindRecords, { kind: 'customers', lists: { orders: [], customerRows: [{ ...row, archived: false }], productRows: [] }, archived: false, edit: () => {}, changed: () => {} }),
   );
   assert.match(html, /查看/);
   assert.doesNotMatch(html, /删除/);
   const detail = renderToStaticMarkup(createElement(CustomerDetail, { row }));
   assert.match(detail, /虚构客户/);
   assert.match(detail, /联系人/);
-  for (const file of ['src/ui/auth-state.ts', 'src/ui/http.ts', 'src/AuthPanel.tsx', 'src/recordkit/DatabaseDeleteDialog.tsx'])
+  for (const file of ['modules/core/web/auth-state.ts', 'modules/core/web/http.ts', 'src/AuthPanel.tsx', 'modules/lifecycle/web/DatabaseDeleteDialog.tsx'])
     assert.doesNotMatch(readFileSync(file, 'utf8'), /localStorage|sessionStorage/);
 });

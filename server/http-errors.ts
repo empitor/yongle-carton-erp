@@ -1,9 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
 import { z, ZodError } from 'zod';
-import { KIB, MIB, fieldNamer, userError } from '../shared/core/index.js';
-import { isRecordKind } from '../shared/business/index.js';
-import { AppError, ConflictError, InputError, constraintFailure } from './core/index.js';
-import { BusinessAccessError } from './orders/index.js';
+import { KIB, MIB, fieldNamer, userError } from '../modules/core/shared/index.js';
+import { isRecordKind } from '../modules/sales/shared/index.js';
+import { AppError, ConflictError, InputError, constraintFailure } from '../modules/core/server/index.js';
 
 const tooLargeMessage = (limit: number) =>
   '提交内容过大，这里一次最多 ' + (limit >= MIB ? Math.floor(limit / MIB) + ' MB' : Math.ceil(limit / KIB) + ' KB');
@@ -32,13 +31,13 @@ function recordOf(req: Request, res: Response) {
  * 别的错误只回一句中文，原文写进服务端日志。
  */
 export function apiErrorHandler(error: unknown, req: Request, res: Response, _next: NextFunction) {
-  // 留给最近出错的记录（server/core/diagnostics/request-recorder.ts）：5xx 时取堆栈前 5 行和原因摘要
+  // 留给最近出错的记录（modules/core/server/diagnostics/request-recorder.ts）：5xx 时取堆栈前 5 行和原因摘要
   res.locals.failure = error;
   if (error instanceof ZodError) {
     const namer = fieldNamer(recordOf(req, res));
     return res
       .status(400)
-      // 全站一个写法：按界面叫法的中文整句（“明细第1项的产品：请选择产品”），见 shared/core/user-errors.ts；同一句只说一次
+      // 全站一个写法：按界面叫法的中文整句（“明细第1项的产品：请选择产品”），见 modules/core/shared/user-errors.ts；同一句只说一次
       .json({
         // 多了不认识的字段：只说一句，不把请求里的键名（可能是别人塞的话）带回页面、带进出错记录
         message: [
@@ -51,11 +50,10 @@ export function apiErrorHandler(error: unknown, req: Request, res: Response, _ne
       });
   }
   if (error instanceof ConflictError) return res.status(409).json({ message: error.message });
-  if (error instanceof BusinessAccessError) return res.status(403).json({ message: error.message });
   if (error instanceof InputError) return res.status(400).json({ message: error.message });
   if (error instanceof AppError) {
     const { details, retryAfterSeconds } = appErrorExtras(error);
-    // 服务器正忙这类：告诉页面等几秒再发（server/accounts/hash-queue.ts 的 ServerBusyError）
+    // 服务器正忙这类：告诉页面等几秒再发（modules/accounts/server/hash-queue.ts 的 ServerBusyError）
     if (retryAfterSeconds) res.set('Retry-After', String(retryAfterSeconds));
     return res
       .status(error.status)

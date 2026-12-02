@@ -3,25 +3,22 @@
 // - 同一主题分成几份（x.css、x-2.css、x-3.css）时按序号排；
 // - main.tsx 里“// 排在 a、b 之后”写的是这一份要压过的文件，那几份必须排在它前面（调顺序时这条会拦住）。
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, posix, relative, sep } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
 import test from 'node:test';
+import { files, isWebPath } from './module-refs.js';
 
 const src = 'src';
-const files = (dir: string): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)],
-  );
-const all = files(src).map((f) => relative(src, f).split(sep).join(posix.sep));
+const all = [...files(src), ...files('modules')].filter(isWebPath);
 const imports = (text: string) =>
   [...text.matchAll(/^\s*import\s+['"]([^'"]+\.css)['"]/gm)].map((m) => m[1]);
 const main = readFileSync(join(src, 'main.tsx'), 'utf8');
-const listed = imports(main).map((f) => f.replace(/^\.\//, ''));
+const listed = imports(main).map((f) => posix.join(src, f));
 
 test('样式只在 main.tsx 引入，页面里 import 会让结果取决于先打开哪个页面', () => {
   const offenders = all
-    .filter((f) => /\.(ts|tsx)$/.test(f) && f !== 'main.tsx')
-    .filter((f) => imports(readFileSync(join(src, f), 'utf8')).length);
+    .filter((f) => /\.(ts|tsx)$/.test(f) && f !== 'src/main.tsx')
+    .filter((f) => imports(readFileSync(f, 'utf8')).length);
   assert.deepEqual(offenders.map((f) => f + '：删掉这里的样式 import，改在 src/main.tsx 引入'), []);
 });
 
@@ -48,10 +45,11 @@ test('“排在……之后”写的文件都排在前面', () => {
   lines.forEach((line, i) => {
     const m = line.match(/^\/\/ 排在 (.+) 之后$/);
     if (!m) return;
-    const self = imports(lines[i + 1] ?? '')[0]?.replace(/^\.\//, '');
+    const imported = imports(lines[i + 1] ?? '')[0];
+    const self = imported && posix.join(src, imported);
     assert.ok(self, '第 ' + (i + 1) + ' 行的说明下面要紧跟一行样式 import');
     for (const before of m[1].split('、'))
-      if (!listed.includes(before) || listed.indexOf(before) > listed.indexOf(self))
+      if (!listed.includes(posix.join(src, before)) || listed.indexOf(posix.join(src, before)) > listed.indexOf(self))
         wrong.push(self + ' 要排在 ' + before + ' 后面');
   });
   assert.deepEqual(wrong, []);

@@ -1,6 +1,6 @@
 // 基础不放业务（module-core-clean.test.ts）取字段回归的样例：虚构源码和该报的导出。这份是类型那几组（Pick/Omit、引用链、
 // 看不懂的类型写法），zod 的 .pick/.omit 和掩码那几组在 module-core-clean-zod-cases.ts。
-// 一个样例逐行写源码，hits 是 [行号, 导出名, 别的模块（默认客户产品订单）]；全部按 shared/core/sample.ts 查。
+// 一个样例逐行写源码，hits 是 [行号, 导出名, 别的模块（默认客户产品订单）]；全部按 modules/core/shared/sample.ts 查。
 
 /** 该报的一条：[行号, 导出名, 别的模块] */
 export type Hit = [line: number, name: string, owner?: string];

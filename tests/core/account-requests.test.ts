@@ -1,3 +1,4 @@
+import { rows } from '../support/table-rows.js';
 // 申请账号、忘记密码、临时密码。全部用临时目录或内存库和虚构账号。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,10 +8,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { AuthManager } from '../../server/accounts/index.js';
-import { Store, count, many, one, rows } from '../../server/core/index.js';
-import { passwordPattern } from '../../shared/accounts/index.js';
-import { passwordAllowed } from '../../shared/accounts/password-policy.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
+import { Store, count, many, one } from '../../modules/core/server/index.js';
+import { passwordPattern } from '../../modules/accounts/shared/index.js';
+import { passwordAllowed } from '../../modules/accounts/shared/password-policy.js';
 import { startHttp, userList } from '../support/http-fixture.js';
 import { must } from '../support/read-result.js';
 import {

@@ -1,22 +1,22 @@
 // 经营概况的送货金额、到货金额和财务月度台账的理论收入、理论支出同一个口径、同一处算（虚构数据、内存库）
-import { sales } from '../../server/sales/index.js';
-import { trackOrders } from '../../server/orders/index.js';
+import { sales, trackOrders } from '../../modules/sales/server/index.js';
+
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { buildDashboard } from '../../server/overview/dashboard.js';
-import { FinanceMonthly } from '../../server/finance/reports/monthly.js';
-import { PurchaseReturns } from '../../server/flow/index.js';
+import { buildDashboard } from '../../modules/overview/server/dashboard.js';
+import { FinanceMonthly } from '../../modules/finance/server/reports/monthly.js';
+import { flowActions } from '../../modules/flow/server/index.js';
 import { maker, physical, deliveryDoc } from '../finance/finance-fixture.js';
 import { flowFinance } from '../finance/finance-flow-fixture.js';
 import { shipOnDocDate } from '../support/ship-date.js';
 import { clerk, orderOf } from '../support/flow-fixture.js';
 import { archiveDoc } from '../support/receive-fixture.js';
-import { buildToday } from '../../server/overview/workbench.js';
-import { orderDashboard } from '../../server/overview/dashboard.js';
-import { changeLifecycle } from '../../server/lifecycle/index.js';
-import { readSnapshot } from '../../server/finance/events/source-snapshot.js';
-import { quantityUnits } from '../../shared/core/index.js';
+import { buildToday } from '../../modules/overview/server/workbench.js';
+import { orderDashboard } from '../../modules/overview/server/dashboard.js';
+import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { readSnapshot } from '../../modules/finance/server/events/source-snapshot.js';
+import { quantityUnits } from '../../modules/core/shared/index.js';
 
 test('同一批单据（部分送货、上个月的送货、撤销的送货、更正过的到货、退货）：经营概况的送货金额、到货金额等于财务同月的理论收入、理论支出', async () => {
   const t = await flowFinance();
@@ -37,7 +37,7 @@ test('同一批单据（部分送货、上个月的送货、撤销的送货、�
     const corrected = t.receive('6000', '虚构供应商单号-甲');
     t.correctArrival(corrected.id, '5000');
     const returned = t.receive('2000', '虚构供应商单号-乙');
-    new PurchaseReturns(f.store).create(maker, {
+    new flowActions.PurchaseReturns(f.store).create(maker, {
       arrivalId: returned.id,
       date: '2026-10-28',
       reason: '虚构质量问题',

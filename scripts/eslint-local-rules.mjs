@@ -7,8 +7,8 @@
 // no-direct-db-read：服务端不直接 prepare(…).get/all/iterate 读库。按类型认 node:sqlite 的语句对象，
 //   所以先存进变量再 .get() 的写法也拦得住（选择器只认得出连着写的）。
 // no-flow-literals：SQL 字符串里写死的单据状态、种类和 flow_ 记录种类（no-restricted-syntax 的选择器只能整串比，
-//   认不出 SQL 中间的一段，也分不出模板字符串里由常量拼的部分）。范围在 eslint.config.js：server/ 下除单据流转
-//   （只读窗口 finance-facts 要查）、建表、财务（财务表的状态同名）。
+//   认不出 SQL 中间的一段，也分不出模板字符串里由常量拼的部分）。范围在 eslint.config.js：服务端除单据流转、
+//   基础的建表、财务（财务表的状态同名）；财务取数 finance-facts 照查。
 import tseslint from 'typescript-eslint';
 
 const base = tseslint.plugin.rules['no-magic-numbers'];
@@ -51,7 +51,7 @@ const READS = new Set(['get', 'all', 'iterate']);
 const directDbRead = {
   meta: {
     type: 'problem',
-    messages: { read: '读库用 server/core 的 one、many、exists、count（在那里按结构校验），不直接 prepare(…).{{method}}()。' },
+    messages: { read: '读库用基础模块（modules/core/server）的 one、many、exists、count（在那里按结构校验），不直接 prepare(…).{{method}}()。' },
     schema: [],
   },
   create(context) {
@@ -67,7 +67,7 @@ const directDbRead = {
   },
 };
 
-// 单据的状态、种类（shared/business/flow/physical-flow.ts 的 flowStatus、flowKinds）：词表在这里另写一份，
+// 单据的状态、种类（modules/flow/shared/physical-flow.ts 的 flowStatus、flowKinds）：词表在这里另写一份，
 // 规则的样例测试（tests/checks/eslint-flow-literals.test.mjs）逐个拿 shared 的常量比，两边对不上就报红
 const FLOW_STATUSES = ['draft', 'confirmed', 'cancelled', 'reversed'];
 const FLOW_KINDS = ['arrival', 'task', 'production', 'delivery'];
@@ -89,8 +89,8 @@ const flowLiterals = {
   meta: {
     type: 'problem',
     messages: {
-      sql: 'SQL 里不写死单据状态、种类和 flow_ 记录种类：用 shared/business 的 flowStatus、flowEntity、movementSource 拼，或者传参数。',
-      entity: '单据的记录种类用 shared/business 的 flowEntity(种类)、flowEntityPrefix 或 movementSource，不写 flow_ 字面值。',
+      sql: 'SQL 里不写死单据状态、种类和 flow_ 记录种类：用单据流转模块的 flowStatus、flowEntity、movementSource 拼，或者传参数。',
+      entity: '单据的记录种类用单据流转模块的 flowEntity(种类)、flowEntityPrefix 或 movementSource，不写 flow_ 字面值。',
     },
     schema: [],
   },

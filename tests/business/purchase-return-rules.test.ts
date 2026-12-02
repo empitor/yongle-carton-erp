@@ -1,12 +1,12 @@
 // 采购退货本身的规则：扣库存、冲减采购已到货、超量和带退货冲销到货被拦，删到货单连带删退货（虚构数据、内存库）
 // 加载识别导入、单据导出模块：删除到货单要它们登记的删除规则
-import '../../server/import/index.js';
-import '../../server/documents/index.js';
+import '../../modules/import/server/index.js';
+import '../../modules/documents/server/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { localAdministratorActor, count } from '../../server/core/index.js';
-import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
+import { localAdministratorActor, count } from '../../modules/core/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
 import { maker } from '../finance/finance-fixture.js';
 import { returnFixture } from '../finance/finance-costing-fixture.js';
 
@@ -15,7 +15,7 @@ test('采购退货：扣库存、冲减采购已到货，超量和带退货冲�
   try {
     const supervisor = { ...maker, superAdminMode: true, superAdminUntil: Date.now() + 600000 };
     const receivedUnits = () =>
-      Number(f.flow.views.purchases(true, f.purchase.id)[0].lines[0].receivedUnits);
+      Number(f.ops.views.purchases(true, f.purchase.id)[0].lines[0].receivedUnits);
     assert.equal(f.ops.balance(f.raw.id), 10000);
     assert.throws(
       () => f.returns.create(maker, { arrivalId: f.received.id, date: '2026-02-08', reason: '虚构质量问题', requestId: 'return-too-much', lines: [{ lineIndex: 0, quantity: '11' }] }),

@@ -9,8 +9,8 @@ const { createCanvas } = require('@napi-rs/canvas');
 const canvas = createCanvas(80, 40);
 canvas.getContext('2d').fillText('虚构', 0, 20);
 assert.ok(canvas.toBuffer('image/png').length);
-// 虚构样张、排版函数和几种纸张走单据导出的接口（server/documents/index.ts 的排版自检那几项）
-const { checkDocumentFonts, layoutCases, renderBusinessForm, sampleDocument } = await import('../../server/documents/index.ts');
+// 虚构样张、排版函数和几种纸张走单据导出的接口（modules/documents/server/index.ts 的排版自检那几项）
+const { checkDocumentFonts, layoutCases, renderBusinessForm, sampleDocument } = await import('../../modules/documents/server/index.ts');
 checkDocumentFonts();
 const dir = mkdtempSync(join(tmpdir(), 'erp-native-smoke-'));
 const matrix = [];

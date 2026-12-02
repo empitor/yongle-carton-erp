@@ -1,5 +1,5 @@
 // 把每个配置库基线版本的结构导出成可以直接执行的 SQL：tests/fixtures/config-db/<短名>-v<基线>.sql。
-// 由 npm run schema:dump 一起生成（scripts/schema-dump.ts 调这里），守它的测试在 tests/core/config-db-evolution.test.ts。
+// 由 npm run schema:dump 一起生成（scripts/schema-dump.ts 调这里），守它的测试在 modules/core/tests/config-db-evolution.test.ts。
 //
 // - 只在内存里按各库主人模块登记的规格（registerVersionedSqlite）建空库，不碰任何数据文件。
 // - 还没有升级步骤的库才导出：这时 create 建出来的就是基线结构。有了步骤以后基线快照定下不改，这里不再碰它。
@@ -9,13 +9,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { openVersionedSqlite, registeredVersionedSqlite } from '../server/core/index.js';
-// 这几个模块加载时登记各自的配置库规格（出错记录库随 core 一起登记）
-import '../server/accounts/index.js';
-import '../server/ai/index.js';
-import '../server/assistant/index.js';
-import '../server/import/index.js';
-import '../server/inbox/index.js';
+import { openVersionedSqlite, registeredVersionedSqlite } from '../modules/core/server/index.js';
+import '../server/database.js';
 
 /** 配置库的中文名 → 短名。定下不改（改了要连快照、样例的文件名一起改） */
 export const configDbKeys: Readonly<Record<string, string>> = {
@@ -30,18 +25,18 @@ export const configDbKeys: Readonly<Record<string, string>> = {
 /** 基线快照放在哪 */
 export const CONFIG_BASELINE_DIRECTORY = fileURLToPath(new URL('../tests/fixtures/config-db/', import.meta.url));
 
-type Spec = ReturnType<typeof registeredVersionedSqlite>[number];
+type Spec = ReturnType<typeof registeredVersionedSqlite>[number]['spec'];
 /** 登记过的配置库，带上短名和基线快照的文件名；没登记短名的报错 */
 export function configDatabases() {
-  return registeredVersionedSqlite().map((spec) => {
+  return registeredVersionedSqlite().map(({ spec, owner }) => {
     const key = configDbKeys[spec.label];
     if (!key) throw new Error(`配置库“${spec.label}”没有短名：在 scripts/config-db-dump.ts 的 configDbKeys 登记一个`);
-    return { spec, key, file: `${key}-v${spec.baseline}.sql` };
+    return { spec, owner, key, file: `${key}-v${spec.baseline}.sql` };
   });
 }
 
 const objectRow = z.object({ sql: z.string() });
-// 快照头也参与基线比对，原文保留。规格现位于 server/core/backup/versioned-sqlite-spec.ts。
+// 快照头也参与基线比对，原文保留。规格现位于 modules/core/server/backup/versioned-sqlite-spec.ts。
 const header = (spec: Spec) => `-- ${spec.label}第 ${spec.baseline} 版（基线）的结构快照：在一个全新的空文件上整份执行，建出来的就是这一版的库。
 -- 用途：tests/config-db-evolution.test.ts 拿它当“从基线一路升级上来”的起点，核对升级上来的库和程序新建的库结构完全一样；
 -- tests/upgrade-step-samples.test.ts 从它开始跑每一步的数据样例。

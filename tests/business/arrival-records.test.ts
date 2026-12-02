@@ -1,15 +1,16 @@
-// 到货记录（server/flow/rules/arrivals.ts、receipt-events.ts、stock-facts.ts）：验收和入库状态、逐行入库流水、采购库存要看的到货数据。
+import { rows as tableRows } from '../support/table-rows.js';
+// 到货记录（modules/flow/server/rules/arrivals.ts、receipt-events.ts、operations-facts.ts）：验收和入库状态、逐行入库流水、采购库存要看的到货数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { orderedPurchase, saveDoc } from '../support/receive-fixture.js';
-import { many, rows as tableRows } from '../../server/core/index.js';
-import { batchArrivals, batchHasArrivals, documentNumbers, purchaseArrivals, purchaseReferenced, referencedStock, reservedUnits } from '../../server/flow/stock/stock-facts.js';
-import { receiptEvents } from '../../server/flow/rules/receipt-events.js';
-import { DataManagementService } from '../../server/admin/data-management-service.js';
-import { blankArrivalLine } from '../../shared/business/index.js';
-import { dataManagementTemplate } from '../../shared/admin/index.js';
+import { many } from '../../modules/core/server/index.js';
+import { batchArrivals, batchHasArrivals, documentNumbers, purchaseArrivals, purchaseReferenced, referencedStock, reservedUnits } from '../../modules/flow/server/rules/operations-facts.js';
+import { receiptEvents } from '../../modules/flow/server/rules/receipt-events.js';
+import { DataManagementService } from '../../modules/admin/server/data-management-service.js';
+import { blankArrivalLine } from '../../modules/flow/shared/index.js';
+import { dataManagementTemplate } from '../../modules/admin/shared/index.js';
 import { command, firstResult, owner } from '../support/data-management-fixture.js';
 
 function fixture() {

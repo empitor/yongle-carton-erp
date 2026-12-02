@@ -3,12 +3,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { FlowService } from '../../server/flow/index.js';
-import { PurchaseReturns } from '../../server/flow/index.js';
+import { FlowService } from '../../modules/flow/server/index.js';
+import { flowActions } from '../../modules/flow/server/index.js';
 import { setDoc, supervisor } from './finance-fixture.js';
 import { businessChanges } from '../support/business-changes-fixture.js';
-import { FinanceEvents } from '../../server/finance/events/events.js';
-import { FinanceEventViews } from '../../server/finance/events/event-views.js';
+import { FinanceEvents } from '../../modules/finance/server/events/events.js';
+import { FinanceEventViews } from '../../modules/finance/server/events/event-views.js';
 import { maker, fixture } from './finance-costing-fixture.js';
 
 type Costing = ReturnType<typeof fixture>;
@@ -185,7 +185,7 @@ test('上月退过一部分货（未到票，暂估已按退货冲减），本�
     f.cost('2026-02');
     assert.deepEqual([f.row('2026-02', item.id).endQty, f.row('2026-02', item.id).endCents], [7000, 7000]);
     assert.equal(f.gl('1403', '2026-02'), 7000);
-    const returns = new PurchaseReturns(f.s);
+    const returns = new flowActions.PurchaseReturns(f.s);
     returns.reverse(supervisor, back.id, { version: returns.get(back.id).version, reason: '虚构：退错了' });
     // 撤销退货的流水和暂估加回都记在 3 月 2 日（虚构）
     businessChanges(f.s).moveMovements({ kind: 'purchase_return', id: back.id }, '2026-03-02', true);

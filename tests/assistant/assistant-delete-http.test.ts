@@ -1,16 +1,16 @@
 // 经接口点助手的删除卡片：从域名进来时服务器核对超级管理员模式和本人密码、卡片版本；一键清空只能在本机、本机也要密码；
 // 不是部署本机入口也要密码；已执行的卡片再点（网络重试）返回原结果。内存库、虚构数据。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store, AppError, localAdministratorActor, type Actor } from '../../server/core/index.js';
-import { AuthManager } from '../../server/accounts/index.js';
-import { FlowService } from '../../server/flow/index.js';
-import { OperationsService } from '../../server/operations/index.js';
-import { customerSchema } from '../../shared/business/index.js';
-import { today } from '../../shared/core/domain.js';
+import { Store, AppError, localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
+import { FlowService } from '../../modules/flow/server/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import { customerSchema } from '../../modules/sales/shared/index.js';
+import { today } from '../../modules/core/shared/domain.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { cookieOf, startHttp, startProxied, stateActor } from '../support/http-fixture.js';
 import { readAs } from '../support/read-result.js';
@@ -62,7 +62,7 @@ test('从域名删档案：没进模式不出卡片；执行时卡片版本不�
   const d = await overDomain();
   const { f, send, owner } = d;
   try {
-    const victim = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构代理入口客户' }));
+    const victim = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构代理入口客户' }));
     const args = { module: 'customers', id: victim.id };
     const plain = await d.actorNow();
     assert.equal(plain.superAdminMode, false);
@@ -90,12 +90,12 @@ test('从域名删档案：没进模式不出卡片；执行时卡片版本不�
     const expired = await execute({ password: owner.password });
     assert.equal(expired.code, 403);
     assert.match(String(expired.value.message), /进入超级管理员模式/);
-    assert.ok(sales(f.store).customer(victim.id, true));
+    assert.ok(salesWrites(f.store).customer(victim.id, true));
     await send('/auth/super-admin/enter', { password: owner.password });
     const done = await execute({ password: owner.password });
     assert.equal(done.code, 200, JSON.stringify(done.value));
-    assert.equal(sales(f.store).customer(victim.id, true), undefined);
-    const kept = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构清空不掉的客户' }));
+    assert.equal(salesWrites(f.store).customer(victim.id, true), undefined);
+    const kept = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构清空不掉的客户' }));
     assert.throws(
       () => f.manager.tools.prepare('management.reset', { scope: 'business' }, who, d.binding, { proxy: true }),
       (e: unknown) => e instanceof AppError && e.status === 403 && /一键清空只能在服务器本机做/.test(e.message),
@@ -104,7 +104,7 @@ test('从域名删档案：没进模式不出卡片；执行时卡片版本不�
     const reset = await send(savePreview(f.store, { thread: d.thread, who, binding: d.binding }, resetPlan), { acknowledged: true, password: owner.password });
     assert.equal(reset.code, 403);
     assert.match(String(reset.value.message), /一键清空只能在服务器本机做/);
-    assert.ok(sales(f.store).customer(kept.id, true));
+    assert.ok(salesWrites(f.store).customer(kept.id, true));
   } finally {
     await d.close();
   }
@@ -141,7 +141,7 @@ test('不是部署的本机入口：不是本机最高管理员的执行删除�
     assert.ok(who, '还在登录');
     assert.notEqual(who.localAdministrator, true);
     const thread = readAs(await (await send('/assistant/threads', {})).json(), { id: z.string() });
-    const victim = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构要密码客户' }));
+    const victim = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构要密码客户' }));
     const binding = sessionBinding(h.cookie);
     const plan = f.manager.tools.prepare('records.delete', { module: 'customers', id: victim.id }, who, binding);
     const path = savePreview(f.store, { thread: thread.id, who, binding }, plan, f.manager.tools.stamp(plan, who));
@@ -151,10 +151,10 @@ test('不是部署的本机入口：不是本机最高管理员的执行删除�
       assert.notEqual(r.status, 200);
       assert.match(readAs(await r.json(), { message: z.string() }).message, /密码/);
     }
-    assert.ok(sales(f.store).customer(victim.id, true));
+    assert.ok(salesWrites(f.store).customer(victim.id, true));
     const done = await send(path, { ...seen, password });
     assert.equal(done.status, 200, await done.clone().text());
-    assert.equal(sales(f.store).customer(victim.id, true), undefined);
+    assert.equal(salesWrites(f.store).customer(victim.id, true), undefined);
   } finally {
     await h.close();
     f.close();
@@ -175,7 +175,7 @@ test('在服务器本机：本机最高管理员点一键清空卡片也要带�
     assert.ok(who, '还在登录');
     assert.equal(who.localAdministrator, true, '本机登录的最高管理员');
     const thread = readAs(await (await send('/assistant/threads', {})).json(), { id: z.string() });
-    const kept = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构清空前客户' }));
+    const kept = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构清空前客户' }));
     const binding = sessionBinding(h.cookie),
       plan = f.manager.tools.prepare('management.reset', { scope: 'business' }, localAdministratorActor(superActor()), binding);
     const path = savePreview(f.store, { thread: thread.id, who, binding }, plan, f.manager.tools.stamp(plan, who));
@@ -184,10 +184,10 @@ test('在服务器本机：本机最高管理员点一键清空卡片也要带�
     assert.match(readAs(await missing.json(), { message: z.string() }).message, /请输入当前账号密码/);
     const wrong = await send(path, { acknowledged: true, password: 'Fictional-wrong-1' });
     assert.equal(wrong.status, 401);
-    assert.ok(sales(f.store).customer(kept.id, true), '没带、输错一条都没清');
+    assert.ok(salesWrites(f.store).customer(kept.id, true), '没带、输错一条都没清');
     const done = await send(path, { acknowledged: true, password });
     assert.equal(done.status, 200, await done.clone().text());
-    assert.equal(sales(f.store).customers(true).length, 0);
+    assert.equal(salesWrites(f.store).customers(true).length, 0);
   } finally {
     await h.close();
     f.close();

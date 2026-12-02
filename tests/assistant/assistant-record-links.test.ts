@@ -1,14 +1,14 @@
 /**
- * 助手给的记录链接（server/assistant/tools/modules.ts 的 recordLink）直接打开那一条，和页面别处一样：
+ * 助手给的记录链接（modules/assistant/server/tools/modules.ts 的 recordLink）直接打开那一条，和页面别处一样：
  * 到货单按单据编号（flowDocHref），订单 order=、客户产品采购单和库存品 record=；供应商页不从地址打开，仍按名称搜；
- * 已归档的也直接打开（单条读取和已归档列表同一条线，tests/business/archived-record-read.test.ts 守读得到）。
+ * 已归档的也直接打开（单条读取和已归档列表同一条线，modules/sales/tests/archived-record-read.test.ts 守读得到）。
  * 页面地址册子不登记没人读的参数（warehouse.receipt、orders.view）。
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { recordLink } from '../../server/assistant/tools/modules.js';
-import { flowDocHref } from '../../shared/business/index.js';
-import { pageParams } from '../../shared/core/index.js';
+import { recordLink } from '../../modules/assistant/server/tools/modules.js';
+import { flowDocHref } from '../../modules/flow/shared/index.js';
+import { pageParams } from '../../modules/core/shared/index.js';
 
 test('助手给的记录链接直接打开那一条，不靠搜索', () => {
   assert.equal(recordLink('arrivals', { id: 7 }), flowDocHref('arrival', 7));

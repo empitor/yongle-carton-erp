@@ -13,9 +13,9 @@
  */
 import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 import { z } from 'zod';
-import { AiSettingsManager } from '../../server/ai/settings-manager.js';
-import type { AiTransport } from '../../server/ai/transport.js';
-import type { ToolChatResult } from '../../server/ai/chat-tools.js';
+import { AiSettingsManager } from '../../modules/ai/server/settings-manager.js';
+import type { AiTransport } from '../../modules/ai/server/transport.js';
+import type { ToolChatResult } from '../../modules/ai/server/chat-tools.js';
 import {
   CHAT_PATH,
   chatResponse,
@@ -75,9 +75,9 @@ export class FakeHttp {
 export const httpError = (status: number, body: unknown = { error: { message: 'fictional upstream error' } }) =>
   new FakeHttp(() => jsonResponse(body, status));
 
-/** 走命令目录时执行命令的通用工具（server/assistant/command-directory.ts 的 commandTools） */
+/** 走命令目录时执行命令的通用工具（modules/assistant/server/command-directory.ts 的 commandTools） */
 const RUN_COMMAND = 'run_command';
-/** 注册表工具名 → 原生函数名（和 server/assistant/chat/model-tools.ts 的 modelToolName 一样） */
+/** 注册表工具名 → 原生函数名（和 modules/assistant/server/chat/model-tools.ts 的 modelToolName 一样） */
 const toolName = (name: string) => name.replace(/\./g, '__');
 /** 正文里的说话人标记；不认识的说话人不加 */
 const speakerLine = (speaker: unknown) => (speaker === 'le' ? '【小勒】\n' : speaker === 'yong' ? '【小甬】\n' : '');
@@ -328,7 +328,7 @@ export function fakeDeepSeek(options: FakeOptions = {}) {
 export function fakeAiSettings(options: FakeOptions & { file?: string; saveKey?: boolean; wrap?: (t: AiTransport) => AiTransport } = {}) {
   const fake = fakeDeepSeek(options);
   const transport = options.wrap ? options.wrap(fake.transport) : fake.transport;
-  // 助手对话自动重发前的等待（server/ai/chat-retry.ts）在测试里不等
+  // 助手对话自动重发前的等待（modules/ai/server/chat-retry.ts）在测试里不等
   const settings = new AiSettingsManager({ protector: testProtector, transport, file: options.file, retryDelay: async () => {} });
   if (options.saveKey !== false && !settings.view().hasKey)
     settings.saveKey({ apiKey: fake.key, expectedRevision: settings.view().revision });

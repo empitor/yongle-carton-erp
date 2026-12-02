@@ -1,5 +1,5 @@
 /**
- * 一件事一条链路（AGENTS.md）的自动检查之一：业务动作登记（shared/assistant/ui-actions.ts）对服务端的写地址和助手的写入命令。
+ * 一件事一条链路（AGENTS.md）的自动检查之一：业务动作登记（tests/checks/feature-actions.ts）对服务端的写地址和助手的写入命令。
  * - 服务端每个写地址（POST、PUT、PATCH、DELETE，装一遍应用取出来的）正好属于一条动作（写地址或预览地址）；登记了却没有路由的也拦。
  * - 同一种记录上同一个动作只许一条：再长出第二个“登记到货”地址就失败。一时合不了的登记在 knownDuplicates，写明原因。
  * - 会写库的助手命令都挂在动作上，实现命令的文件里出现这条动作登记的服务函数名（界面和助手走同一个服务）。
@@ -8,20 +8,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-// 独立运行本文件时先加载全站页面登记（ui-capabilities.ts 顶层会调 pageHref）
-import '../../shared/accounts/index.js';
-import '../../shared/ai/index.js';
-import '../../shared/business/index.js';
-import '../../shared/finance/index.js';
-import '../../shared/import/index.js';
-import '../../shared/inbox/index.js';
-import '../../shared/system/index.js';
-import { uiActions, type UiAction } from '../../shared/assistant/ui-actions.js';
-import { uiCapabilities } from '../../shared/assistant/ui-capabilities.js';
-import { toolCatalog } from '../../server/assistant/tool-catalog.js';
-import { AssistantToolRegistry } from '../../server/assistant/tool-registry.js';
-import { WORKFLOW_WRITES } from '../../server/assistant/chat/workflow-cards.js';
-import { WORKFLOW_DIRECT } from '../../server/assistant/chat/workflow-direct.js';
+// 独立运行本文件时先加载全站页面登记（feature-capabilities.ts 顶层会调 pageHref）
+import '../../modules/accounts/shared/index.js';
+import '../../modules/ai/shared/index.js';
+import "../../shared/business-pages/index.js";
+import '../../modules/finance/shared/index.js';
+import '../../modules/import/shared/index.js';
+import '../../modules/inbox/shared/index.js';
+import '../../modules/system/shared/index.js';
+import { uiActions, type UiAction } from './feature-actions.js';
+import { uiCapabilities } from './feature-capabilities.js';
+import { toolCatalog } from '../../modules/assistant/server/tool-catalog.js';
+import { AssistantToolRegistry } from '../../modules/assistant/server/tool-registry.js';
+import { WORKFLOW_WRITES } from '../../modules/assistant/server/chat/workflow-cards.js';
+import { WORKFLOW_DIRECT } from '../../modules/assistant/server/chat/workflow-direct.js';
 import { serverRouteList } from './server-routes.js';
 import { isWriteMethod, routeKey } from './feature-links-pending.js';
 
@@ -36,25 +36,25 @@ const toolVia: { tool: string; via: string; file: string; why: string }[] = [
   {
     tool: 'chat.delete',
     via: 'deleteThreads',
-    file: 'server/assistant/conversation.ts',
+    file: 'modules/assistant/server/conversation.ts',
     why: '助手一次删几个会话（可带上当前会话），逐个调和页面“删除会话”同一个 removeThread',
   },
   {
     tool: 'order_import.from_inbox',
     via: 'fromInbox',
-    file: 'server/assistant/order-import-intake.ts',
+    file: 'modules/assistant/server/order-import-intake.ts',
     why: '命令表在 order-workflow.ts，实现 fromInbox 在 order-import-intake.ts，调和页面“转订单”同一个 InboxService.toImport',
   },
   {
     tool: 'order_import.start',
     via: 'start',
-    file: 'server/assistant/order-import-prepare.ts',
+    file: 'modules/assistant/server/order-import-prepare.ts',
     why: '命令表在 order-workflow.ts，start（order-import-intake.ts）→ recognize（order-import-prepare.ts）调和页面“重新识别”同一个 ImportManager.analyze',
   },
   {
     tool: 'order_import.retry',
     via: 'recognize',
-    file: 'server/assistant/order-import-prepare.ts',
+    file: 'modules/assistant/server/order-import-prepare.ts',
     why: '同上：retry 在 order-import-edits.ts 调 recognize，再调 ImportManager.analyze',
   },
 ];
@@ -107,13 +107,13 @@ test('写地址都登记、不重复：服务端每个写地址正好属于一�
 });
 
 test('认路由认得接口表的写法：route() 注册的写地址照样要登记在动作上，注册文件算调 route() 的文件', () => {
-  const records = routes.filter((r) => r.file === 'server/orders/records-router.ts').map(routeKey);
+  const records = routes.filter((r) => r.file === 'modules/sales/server/records-router.ts').map(routeKey);
   for (const key of ['GET /customers', 'PUT /customers/:id', 'POST /orders/:id/cancel'])
     assert.ok(records.includes(key), 'records-router.ts 用 route() 注册的 ' + key + ' 没认出来');
-  const lifecycle = routes.filter((r) => r.file === 'server/lifecycle/lifecycle-router.ts').map(routeKey);
+  const lifecycle = routes.filter((r) => r.file === 'modules/lifecycle/server/lifecycle-router.ts').map(routeKey);
   assert.ok(lifecycle.includes('POST /stock_items/batch'), 'lifecycle-router.ts 用 route() 循环注册的 POST /stock_items/batch 没认出来');
   assert.ok(writeKeys.includes('PUT /customers/:id'), '“写地址都登记”那条查的写地址里要有 route() 注册的');
-  assert.deepEqual(routes.filter((r) => r.file === 'server/core/http/route.ts'), [], '注册文件不能算成 route() 自己');
+  assert.deepEqual(routes.filter((r) => r.file === 'modules/core/server/http/route.ts'), [], '注册文件不能算成 route() 自己');
 });
 
 test('同一种记录上同一个动作只有一条（已知两套的除外，合掉了要删登记）', () => {
@@ -130,7 +130,7 @@ const assistantFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? assistantFiles(dir + '/' + e.name) : /\.ts$/.test(e.name) && !listFiles.has(e.name) ? [dir + '/' + e.name] : [],
   );
-const sources = assistantFiles('server/assistant').map((f) => [f, readFileSync(f, 'utf8')] as const);
+const sources = assistantFiles('modules/assistant/server').map((f) => [f, readFileSync(f, 'utf8')] as const);
 const implementing = (tool: string) => sources.filter(([, text]) => text.includes("'" + tool + "'"));
 
 test('助手和界面同一个服务：会写库的助手命令都挂在动作上，命令的实现里调的是这条动作登记的服务', () => {
@@ -163,10 +163,10 @@ test('助手和界面同一个服务：会写库的助手命令都挂在动作�
   assert.deepEqual(bad, []);
 });
 
-/** 文件所在的模块目录（server/flow/rules/x.ts → server/flow，含子目录）；直接在 server/ 下的就是 server 本层 */
+/** 文件所在的模块目录（modules/flow/server/rules/x.ts → server/flow，含子目录）；直接在 server/ 下的就是 server 本层 */
 const moduleDir = (file: string) => {
   const parts = file.split('/');
-  return parts.slice(0, Math.min(2, parts.length - 1)).join('/');
+  return parts.slice(0, Math.min(parts[0] === 'modules' ? 3 : 1, parts.length - 1)).join('/');
 };
 
 test('登记的服务函数真有：注册写地址的文件或它所在的模块目录里写着这个名字', () => {
@@ -189,4 +189,22 @@ test('登记的服务函数真有：注册写地址的文件或它所在的模�
       bad.push(label(a) + '：' + file + ' 和它的目录里都没有 ' + a.service);
   }
   assert.deepEqual(bad, []);
+});
+
+test('订货单导出走单据导出，改状态由订货单服务完成', () => {
+  const action = uiActions.find((entry) => entry.api === 'POST /documents');
+  assert.ok(action);
+  assert.ok(action.labels?.includes('导出订货单'));
+  const service = readFileSync('modules/documents/server/export-delivery.ts', 'utf8');
+  assert.match(service, /\.completeExport\(/);
+});
+
+test('订货单的补建、改排程和登记到货动作使用采购库存服务', () => {
+  for (const [api, service] of [
+    ['POST /order-batches/for-purchase/:id', 'ensureBatchFor'],
+    ['PUT /order-batches/:id/schedule', 'saveBatchSchedule'],
+    ['POST /order-batches/:id/receive', 'registerArrival'],
+  ]) {
+    assert.deepEqual(uiActions.filter((action) => action.api === api).map((action) => action.service), ['OperationsService.' + service]);
+  }
 });

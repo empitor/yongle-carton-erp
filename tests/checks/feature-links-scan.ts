@@ -1,3 +1,4 @@
+import { isWebPath } from './module-refs.js';
 // 给 tests/checks/feature-links-*.test.ts 用的静态扫描（只导出函数，不是测试文件本身）：
 // 前端的按钮文字、前端哪个文件发了哪个写地址、服务端把单据改成哪种状态的写法。都只读源码的语法树，不加载业务代码。
 import ts from 'typescript';
@@ -57,7 +58,7 @@ const wordLike = (t: string) => t.length <= 12 && !/[，。：；！？“”（
  */
 export function buttonTexts(): Found[] {
   const out: Found[] = [];
-  for (const file of all.filter((f) => /^src\/.*\.tsx?$/.test(f))) {
+  for (const file of all.filter((f) => isWebPath(f) && /\.tsx?$/.test(f))) {
     const sf = source(file),
       words = /-words\.ts$/.test(file);
     visit(sf, (n) => {
@@ -106,7 +107,7 @@ function importedFrom(sf: ts.SourceFile, file: string, name: string): string | u
     const named = s.importClause?.namedBindings;
     if (named && ts.isNamedImports(named) && named.elements.some((e) => e.name.text === name)) {
       const target = resolve(file, s.moduleSpecifier.text);
-      return target && !target.startsWith('src/ui/') ? target : undefined;
+      return target && !target.startsWith('modules/core/web/') ? target : undefined;
     }
   }
   return undefined;
@@ -156,7 +157,7 @@ export function writeSenders(
 
 // ---------- 服务端改单据状态的写法 ----------
 
-/** 写单据表的两个函数（server/flow/documents/document-store.ts）：参数对象里的 status 就是把单据改成什么状态 */
+/** 写单据表的两个函数（modules/flow/server/documents/document-store.ts）：参数对象里的 status 就是把单据改成什么状态 */
 const flowWriters = new Set(['writeFlowDocument', 'insertFlowDocument']);
 const VARIABLE = '（变量）';
 /** 调写单据的函数时参数对象里的 status：字面量（含三元两边）取值，别的写法记成“（变量）” */

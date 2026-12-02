@@ -1,8 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/jscpd.json",
-  "path": ["server", "shared", "src", "scripts"],
+  "path": ["server", "shared", "src", "scripts", "modules"],
   "format": ["typescript", "tsx", "javascript"],
-  "ignore": ["**/rows*.ts", "**/*.test.*", "**/node_modules/**"],
+  "ignore": ["**/rows*.ts", "**/*.test.*", "modules/*/tests/**", "**/node_modules/**"],
   "minLines": 5,
   "minTokens": 50,
   "threshold": 0.26,

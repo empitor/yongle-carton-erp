@@ -1,5 +1,6 @@
+import { rows } from '../support/table-rows.js';
 // 清空业务数据（人工和助手）：连带清哪些、保留哪些，财务已有记录时拒绝，编号不回头，初始化的范围登记全。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { z } from 'zod';
 import { pageActor, actor as assistantActor, superActor as assistantSuperActor } from '../support/actor-fixture.js';
 import assert from 'node:assert/strict';
@@ -12,28 +13,27 @@ import {
   many,
   resetCounts,
   resetParticipants,
-  rows,
   localAdministratorActor,
-} from '../../server/core/index.js';
-import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
-import { BusinessReset } from '../../server/admin/business-reset.js';
-import { AssistantAttachments } from '../../server/assistant/attachments.js';
-// 初始化时各模块清自己的表，删除时各模块配合（server/core/records/deletion-rules.ts）。
-import '../../server/finance/index.js';
-import '../../server/import/index.js';
-import '../../server/inbox/index.js';
-import { FinanceSettings } from '../../server/finance/base/settings.js';
-import { FinanceEvents } from '../../server/finance/events/events.js';
-import { financePermissions } from '../../shared/core/accounts.js';
-import { AssistantExtraTools } from '../../server/assistant/extra-tools.js';
+} from '../../modules/core/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { BusinessReset } from '../../modules/admin/server/business-reset.js';
+import { AssistantAttachments } from '../../modules/assistant/server/attachments.js';
+// 初始化时各模块清自己的表，删除时各模块配合（modules/core/server/records/deletion-rules.ts）。
+import '../../modules/finance/server/index.js';
+import '../../modules/import/server/index.js';
+import '../../modules/inbox/server/index.js';
+import { FinanceSettings } from '../../modules/finance/server/base/settings.js';
+import { FinanceEvents } from '../../modules/finance/server/events/events.js';
+import { financePermissions } from '../../modules/core/shared/accounts.js';
+import { AssistantExtraTools } from '../../modules/assistant/server/extra-tools.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { assistantDeps, assistantFixture, makeSettings, toolsOf } from '../support/assistant-fixture.js';
-import { InboxService } from '../../server/inbox/service.js';
-import { BotSettings } from '../../server/inbox/bots/settings.js';
+import { InboxService } from '../../modules/inbox/server/service.js';
+import { BotSettings } from '../../modules/inbox/server/bots/settings.js';
 import { imageFixture } from '../support/import-fixtures.js';
 import { createOrderWorkflowFixture } from '../support/assistant-workflow-fixture.js';
-import { FinanceCashAccounts } from '../../server/finance/cash/cash-accounts.js';
-import { field } from '../../server/assistant/chat/result-fields.js';
+import { FinanceCashAccounts } from '../../modules/finance/server/cash/cash-accounts.js';
+import { field } from '../../modules/assistant/server/chat/result-fields.js';
 import { readAs } from '../support/read-result.js';
 
 /** 助手的系统维护工具（清空预览只用业务库和识别导入，别的依赖是虚构的） */
@@ -100,7 +100,7 @@ test('清空业务数据连同往来条款、资金账户一起清', () => {
   const store = financeFixture();
   try {
     // 初始化时财务清的表（财务自己登记）：往来账期、资金账户都要清
-    const financeTables = resetParticipants(['财务'], true).filter((r) => r.finance).flatMap((r) => Object.keys(resetCounts(store, r)));
+    const financeTables = resetParticipants(['财务']).filter((r) => r.module === '财务').flatMap((r) => Object.keys(resetCounts(store, r)));
     assert.ok(financeTables.includes('fin_party_terms'));
     assert.ok(financeTables.includes('fin_cash_accounts'));
     new FinanceCashAccounts(store).saveAccount(financeActor, {
@@ -395,7 +395,7 @@ test('初始化的范围：每张表要么由所属模块登记清空，要么�
       .all()
       .map((r) => String(r.name));
     const cleared = new Set(
-      resetParticipants(['客户产品订单', '识别导入', '单据流转', '采购库存', '单据导出', '基础'], true).flatMap((r) => Object.keys(resetCounts(store, r))),
+      resetParticipants(['客户产品订单', '识别导入', '单据流转', '采购库存', '单据导出', '基础', '财务']).flatMap((r) => Object.keys(resetCounts(store, r))),
     );
     assert.deepEqual(all.filter((t) => !cleared.has(t) && !kept[t]), [], '没登记清空、也没写明保留的表');
     assert.deepEqual([...cleared].filter((t) => !all.includes(t)), [], '登记清空的表都在库里');

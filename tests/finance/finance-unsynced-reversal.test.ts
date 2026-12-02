@@ -1,17 +1,17 @@
 // 单据撤销了、还没补扫进财务时（补扫一次最多几批没扫到、内容读不出来被跳过），财务看来源状态的地方照样按撤销算
-// （server/finance/source-scan.ts 的 sourceIs）：只读页面和补扫完一样，写入照样拦下。全部是虚构数据，只用内存库。
-import '../../server/flow/index.js';
+// （modules/finance/server/source-scan.ts 的 sourceIs）：只读页面和补扫完一样，写入照样拦下。全部是虚构数据，只用内存库。
+import '../../modules/flow/server/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Store } from '../../server/core/index.js';
-import { FinanceClosing } from '../../server/finance/reports/closing.js';
-import { FinanceEventViews } from '../../server/finance/events/event-views.js';
-import { FinanceEvents } from '../../server/finance/events/events.js';
-import { FinanceInvoices } from '../../server/finance/cash/invoices.js';
-import { FinanceMonthly } from '../../server/finance/reports/monthly.js';
-import { planSettlement } from '../../server/finance/cash/note-settlements.js';
-import { allocationReversalMessage } from '../../server/finance/parties/obligation-sql.js';
-import type { FinanceSettlements } from '../../server/finance/cash/settlements.js';
+import { Store } from '../../modules/core/server/index.js';
+import { FinanceClosing } from '../../modules/finance/server/reports/closing.js';
+import { FinanceEventViews } from '../../modules/finance/server/events/event-views.js';
+import { FinanceEvents } from '../../modules/finance/server/events/events.js';
+import { FinanceInvoices } from '../../modules/finance/server/cash/invoices.js';
+import { FinanceMonthly } from '../../modules/finance/server/reports/monthly.js';
+import { planSettlement } from '../../modules/finance/server/cash/note-settlements.js';
+import { allocationReversalMessage } from '../../modules/finance/server/parties/obligation-sql.js';
+import type { FinanceSettlements } from '../../modules/finance/server/cash/settlements.js';
 import { businessChanges } from '../support/business-changes-fixture.js';
 import { arrivalDoc, bill, booked, deliveryDoc, event, maker, newSettings, obligation, physical } from './finance-fixture.js';
 

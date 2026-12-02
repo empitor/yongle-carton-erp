@@ -1,11 +1,11 @@
-// 删除业务记录只管业务（server/lifecycle/database-maintenance.ts）：不要财务模块配合，删除的事务里不写财务的表；
+// 删除业务记录只管业务（modules/lifecycle/server/database-maintenance.ts）：不要财务模块配合，删除的事务里不写财务的表；
 // 被删的来源由财务下次补扫时自己发现（见 finance-source-deletion.test.ts）。全部虚构数据、内存库。
 // 这个文件不静态引入财务：单独跑时第一条就是在没加载财务的情况下删的。
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { Store, many, localAdministratorActor } from '../../server/core/index.js';
-import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
+import { Store, many, localAdministratorActor } from '../../modules/core/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
 import { z } from 'zod';
 import { superActor } from '../support/actor-fixture.js';
 import { setup } from '../support/delete-fixture.js';
@@ -35,7 +35,7 @@ test('不加载财务模块也能删已入库的到货单', () => {
 test('删除财务已经记过事件的送货单：财务的表一行都不变，补扫以后才标成来源已删除', async () => {
   // 第一条要在没加载财务时跑，财务的准备代码放到这里才加载
   const { maker, newSettings, physical, deliveryDoc } = await import('../finance/finance-fixture.js');
-  const { FinanceEvents } = await import('../../server/finance/events/events.js');
+  const { FinanceEvents } = await import('../../modules/finance/server/events/events.js');
   const s = new Store(':memory:');
   try {
     newSettings(s);

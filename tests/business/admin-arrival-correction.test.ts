@@ -1,32 +1,27 @@
+import { rows } from '../support/table-rows.js';
 // 管理员更正到货单：助手只有 arrival.correct 一个工具、网页走真实身份和原服务、入库 0 的行、新加的行、替代单的单号。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AuthManager } from '../../server/accounts/index.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
 import { toolsOf } from '../support/assistant-fixture.js';
-import { AssistantToolRegistry } from '../../server/assistant/tool-registry.js';
-import { correctDocument, planCorrection } from '../../server/flow/index.js';
-import { productSchema } from '../../shared/business/index.js';
-import { today } from '../../shared/core/domain.js';
+import { AssistantToolRegistry } from '../../modules/assistant/server/tool-registry.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
+import { productSchema } from '../../modules/sales/shared/index.js';
+import { today } from '../../modules/core/shared/domain.js';
 import { ofKind, saveDoc } from '../support/receive-fixture.js';
 import { startHttp } from '../support/http-fixture.js';
 import { flowFixture, localAdmin, clerk } from '../support/flow-fixture.js';
 import { fixture, owner } from './admin-edit-fixture.js';
-import { field } from '../../server/assistant/chat/result-fields.js';
-import { count, one, rows } from '../../server/core/index.js';
-import {
-  arrivalCorrectionExtraSchema,
-  arrivalCorrectionViewSchema,
-  correctionResultSchema,
-  flowScheduledSchema,
-  type arrivalCorrectionPreviewSchema,
-} from '../../shared/business/index.js';
+import { field } from '../../modules/assistant/server/chat/result-fields.js';
+import { count, one } from '../../modules/core/server/index.js';
+import { arrivalCorrectionExtraSchema, arrivalCorrectionViewSchema, correctionResultSchema, flowScheduledSchema, type flowForAssistant } from '../../modules/flow/shared/index.js';
 import type { z } from 'zod';
 import { actor } from '../support/actor-fixture.js';
 
 /** 到货更正每行的输入（按原单的行号改数量，或加新行） */
-type CorrectionLines = z.input<typeof arrivalCorrectionPreviewSchema>['lines'];
+type CorrectionLines = z.input<typeof flowForAssistant.arrivalCorrectionPreviewSchema>['lines'];
 
 test('助手的到货更正（arrival.correct，id 是到货单编号，加每行新数量）：卡片就是预览，确认才改；停用后不能调', async () => {
   const f = fixture(),
@@ -101,7 +96,7 @@ test('HTTP更正到货单与排程复用真实身份、CSRF和原服务；改单
     const doc = f.flow.get(again.flowId);
     const put = await h.send('/flow/' + doc.id, { ...doc, notes: '虚构备注', requestId: randomUUID() }, h.cookie, { method: 'PUT' });
     assert.equal(put.status, 409);
-    const product = sales(f.store).createProduct(productSchema.parse({ name: '虚构HTTP排程产品' }));
+    const product = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构HTTP排程产品' }));
     const task = saveDoc(f.flow, 
       'task',
       { date: today(), productId: product.id, quantity: '20', unit: '只' },
@@ -195,8 +190,8 @@ test('已入库到货单有一行入库 0：更正时入库 0 的行不记 0 数
     const revisions = () => count(f.store.db, 'SELECT count(*) AS n FROM stock_movement_revisions');
     const correct = (id: number, lines: CorrectionLines) => {
       const input = { expectedVersion: f.flow.get(id).version, reason: '虚构更正', lines };
-      const plan = planCorrection(f.store, id, input, clerk);
-      return ofKind(correctDocument(f.store, id, { ...input, previewDigest: plan.previewDigest, requestId: randomUUID() }, clerk), 'arrival').replacementFlowId;
+      const plan = documentCorrections.planCorrection(f.store, id, input, clerk);
+      return ofKind(documentCorrections.correctDocument(f.store, id, { ...input, previewDigest: plan.previewDigest, requestId: randomUUID() }, clerk), 'arrival').replacementFlowId;
     };
     /** 一张到货单名下的入库流水 */
     const inbound = (id: number) =>
@@ -256,8 +251,8 @@ test('本机管理员更正到货单时加一行数量 0、没选库存品的新
         reason: '虚构：补登一行',
         lines: [{ index: 0, quantity: '1000' }, { quantity, item: { name: '虚构新纸板', unit: '张', length: 1000, width: 800, dimensionUnit: 'mm' } }],
       };
-      const plan = planCorrection(f.store, d.id, input, who);
-      return f.flow.get(ofKind(correctDocument(f.store, d.id, { ...input, previewDigest: plan.previewDigest, requestId: randomUUID() }, who), 'arrival').replacementFlowId, 'arrival');
+      const plan = documentCorrections.planCorrection(f.store, d.id, input, who);
+      return f.flow.get(ofKind(documentCorrections.correctDocument(f.store, d.id, { ...input, previewDigest: plan.previewDigest, requestId: randomUUID() }, who), 'arrival').replacementFlowId, 'arrival');
     };
     const before = { items: items(), moves: moves() };
 

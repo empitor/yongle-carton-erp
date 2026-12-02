@@ -18,23 +18,25 @@ import {
   migratedCounts,
   nextBaseline,
   parseBaselineArgs,
+  readBaseline,
   trustedAt,
   trustedProblems,
   type Baseline,
   type ExportMigration,
   type Violation,
 } from './module-baseline.js';
+import { baselineMoves, movedBaseline, movedTrusted, movesProblems, type BaselineMove } from './module-baseline-moves.js';
 
 const v = (file: string, what: string, line = 1): Violation => ({ module: '单据流转', file, line, what });
 const base: Baseline = {
-  entries: [v('server/flow/a.ts', '读 customers（客户产品订单）', 3), v('server/flow/a.ts', '读 customers（客户产品订单）', 9)],
+  entries: [v('modules/flow/server/a.ts', '读 customers（客户产品订单）', 3), v('modules/flow/server/a.ts', '读 customers（客户产品订单）', 9)],
   counts: { 单据流转: 5 },
 };
 
 test('和基线比：同一个键多出来的、新的键算新出现的，少了的算修好的；行号挪了不算', () => {
-  const moved = [v('server/flow/a.ts', '读 customers（客户产品订单）', 30), v('server/flow/a.ts', '读 customers（客户产品订单）', 40)];
+  const moved = [v('modules/flow/server/a.ts', '读 customers（客户产品订单）', 30), v('modules/flow/server/a.ts', '读 customers（客户产品订单）', 40)];
   assert.deepEqual(compareEntries(moved, base.entries), { fresh: [], gone: [] });
-  const more = [...moved, v('server/flow/a.ts', '读 customers（客户产品订单）', 50), v('server/flow/b.ts', '读 orders（客户产品订单）')];
+  const more = [...moved, v('modules/flow/server/a.ts', '读 customers（客户产品订单）', 50), v('modules/flow/server/b.ts', '读 orders（客户产品订单）')];
   assert.equal(compareEntries(more, base.entries).fresh.length, 2);
   assert.equal(compareEntries(moved.slice(1), base.entries).gone.length, 1);
   assert.deepEqual(compareCounts({ 单据流转: 6, 财务: 1 }, { 单据流转: 5 }).grown, ['单据流转：5 → 6', '财务：0 → 1']);
@@ -42,15 +44,15 @@ test('和基线比：同一个键多出来的、新的键算新出现的，少�
 });
 
 test('--update 只改小：新出现的不收、条数不涨、个数不涨，行号用现在的', () => {
-  const now = [v('server/flow/a.ts', '读 customers（客户产品订单）', 7), v('server/flow/b.ts', '读 orders（客户产品订单）')];
+  const now = [v('modules/flow/server/a.ts', '读 customers（客户产品订单）', 7), v('modules/flow/server/b.ts', '读 orders（客户产品订单）')];
   const next = nextBaseline('own-tables', base, 'update', now, { counts: { 单据流转: 9, 财务: 2 } });
-  assert.deepEqual(next.entries, [v('server/flow/a.ts', '读 customers（客户产品订单）', 7)]);
+  assert.deepEqual(next.entries, [v('modules/flow/server/a.ts', '读 customers（客户产品订单）', 7)]);
   assert.deepEqual(next.counts, { 单据流转: 5 });
   assert.deepEqual(nextBaseline('own-tables', base, 'update', [], { counts: { 单据流转: 3 } }).counts, { 单据流转: 3 });
 });
 
 test('基线文件缺了 --update 报错、不按现在的重建；--init 只给还没有基线的检查', () => {
-  const now = [v('server/flow/b.ts', '读 orders（客户产品订单）')];
+  const now = [v('modules/flow/server/b.ts', '读 orders（客户产品订单）')];
   assert.throws(() => nextBaseline('own-tables', undefined, 'update', now), /不按现在的重建/);
   assert.throws(() => nextBaseline('own-tables', base, 'init', now), /只给第一次登记/);
   assert.deepEqual(nextBaseline('own-tables', undefined, 'init', now, { counts: { 单据流转: 1 } }), { entries: now, counts: { 单据流转: 1 } });
@@ -67,7 +69,7 @@ test('--init 只在每条主线上都确实没有这份基线时才许：登记�
 
 test('工作区的基线不许比主线上登记的宽：连违规带基线一起改大也拦；变小、主线上还没有的不拦', () => {
   const trusted = [{ ref: 'main', state: 'present' as const, baseline: base }];
-  const widened: Baseline = { entries: [...base.entries, v('server/flow/b.ts', '读 orders（客户产品订单）')], counts: { 单据流转: 7 } };
+  const widened: Baseline = { entries: [...base.entries, v('modules/flow/server/b.ts', '读 orders（客户产品订单）')], counts: { 单据流转: 7 } };
   const problems = trustedProblems('own-tables', widened, trusted);
   assert.equal(problems.length, 2);
   assert.match(problems[0], /比 main 里登记的多出/);
@@ -100,7 +102,7 @@ test('读主线基线禁用 git replace：替换对象把 main 换到没有基�
   const trusted = [trustedAt(mains[0], rel, dir.path)];
   assert.equal(trusted[0].state, 'present');
   assert.equal(initProblems('own-tables', trusted).length, 1);
-  const widened: Baseline = { entries: [...base.entries, v('server/flow/b.ts', '读 orders（客户产品订单）')], counts: { 单据流转: 7 } };
+  const widened: Baseline = { entries: [...base.entries, v('modules/flow/server/b.ts', '读 orders（客户产品订单）')], counts: { 单据流转: 7 } };
   assert.equal(trustedProblems('own-tables', widened, trusted).length, 2);
 });
 
@@ -187,6 +189,49 @@ test('出口精确迁移表：匹配迁前主线才换算、同组无关增长�
     () => compareCounts(split, prev, [{ from: { 识别导入: 21 }, to: { 识别导入: 15, 收件箱: 6 } }, { from: { 收件箱: 6 }, to: { 收件箱: 5 } }]),
     /不止一次/,
   );
+});
+
+test('基线搬家表：主线还记旧路径时逐文件换到新路径再比，只换路径不放宽，合进主线后自动失效', () => {
+  const OLD = 'server/flow/a.ts';
+  const NEW = 'modules/flow/server/a.ts';
+  const moves: BaselineMove[] = [{ from: OLD, to: NEW }];
+  const oldMain: Baseline = { entries: [v(OLD, '读 customers（客户产品订单）', 3), v('server/flow/c.ts', '读 orders（客户产品订单）')] };
+  const before = [movedTrusted({ ref: 'main', state: 'present' as const, baseline: oldMain }, moves)];
+  // 同一条存量跟着文件搬家：不算多出；没登记的文件不跟着换，原路径照样比
+  assert.deepEqual(trustedProblems('own-tables', { entries: [v(NEW, '读 customers（客户产品订单）', 30)] }, before), []);
+  assert.deepEqual(movedBaseline(oldMain, moves).entries.map((e) => e.file), [NEW, 'server/flow/c.ts']);
+  // 搬家后同一个文件多一条、换个违反什么、记到没登记的新文件：都算多出
+  const sneaky: Baseline = {
+    entries: [
+      v(NEW, '读 customers（客户产品订单）'), v(NEW, '读 customers（客户产品订单）'), v(NEW, '读 orders（客户产品订单）'),
+      v('modules/flow/server/c.ts', '读 orders（客户产品订单）'),
+    ],
+  };
+  assert.equal(trustedProblems('own-tables', sneaky, before).length, 3);
+  // 合进主线后主线记的已是新路径：表不再命中，原样比；没有、读不出来的主线原样返回
+  const merged: Baseline = { entries: [v(NEW, '读 customers（客户产品订单）')] };
+  assert.deepEqual(movedBaseline(merged, moves), merged);
+  assert.deepEqual(movedTrusted({ ref: 'main', state: 'absent' }, moves), { ref: 'main', state: 'absent' });
+  // 表自己不对（新旧一样、重复登记、接力搬）直接报错；旧路径还在、新路径不在都报
+  for (const [bad, why] of [
+    [[{ from: OLD, to: OLD }], /新旧路径一样/],
+    [[...moves, { from: OLD, to: 'x.ts' }], /不止一次/],
+    [[...moves, { from: NEW, to: 'x.ts' }], /接力/],
+  ] as const) assert.throws(() => movedBaseline(oldMain, bad), why);
+  assert.deepEqual(movesProblems(moves, (f) => f === NEW), []);
+  assert.equal(movesProblems(moves, (f) => f === OLD).length, 2);
+});
+
+test('项目里的搬家表对得上实际文件、条条用得上，三份按条目的基线换路径后都不比主线（main、origin/main）上登记的宽', () => {
+  assert.deepEqual(movesProblems(), []);
+  const checks = ['own-tables', 'core-clean', 'own-apis'];
+  const mains = mainCommits();
+  const problems = checks.flatMap((check) =>
+    trustedProblems(check, readBaseline(check), mains.map((m) => movedTrusted(trustedAt(m, baselinePath(check))))),
+  );
+  assert.deepEqual(problems, [], '基线只许变小；文件整个搬家才在 tests/checks/module-baseline-moves.ts 登记旧路径 → 新路径');
+  const kept = new Set(checks.flatMap((check) => readBaseline(check).entries.map((e) => e.file)));
+  assert.deepEqual(baselineMoves.filter((m) => !kept.has(m.to)).map((m) => m.from + ' → ' + m.to), [], '这几个文件的存量都修完了，从搬家表删掉');
 });
 
 test('基线命令行参数：缺检查名的 --init、未知参数、互斥或多余参数一律在写前报错', () => {

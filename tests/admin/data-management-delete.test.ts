@@ -1,16 +1,17 @@
 // 数据管理的删除只有一条路：数据管理命令（/management/execute）只办改、归档、恢复、确认、撤销、取消，不收删除；
-// 数据管理页删业务记录打开的是业务页面同一个删除窗（src/recordkit/DatabaseDeleteDialog.tsx，发 /deletions/execute）。
+// 数据管理页删业务记录打开的是业务页面同一个删除窗（modules/lifecycle/web/DatabaseDeleteDialog.tsx，发 /deletions/execute）。
 // 删除本身的权限、版本、防重复、审计、快照由删除引擎的测试守着（delete-permissions、snapshots、local-administration）。虚构数据。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import LinkedDialogs, { linkedDelete } from '../../src/admin/LinkedDialogs.js';
-import DatabaseDeleteDialog from '../../src/recordkit/DatabaseDeleteDialog.js';
-import { AUDIT_SOURCE } from '../../shared/core/audit-sources.js';
-import { customerSchema } from '../../shared/business/index.js';
-import { AppError, count } from '../../server/core/index.js';
+import LinkedDialogs, { linkedDelete } from '../../modules/admin/web/LinkedDialogs.js';
+import DatabaseDeleteDialog from '../../modules/lifecycle/web/DatabaseDeleteDialog.js';
+import { SlotProvider } from '../../modules/core/web/index.js';
+import { AUDIT_SOURCE } from '../../modules/core/shared/audit-sources.js';
+import { customerSchema } from '../../modules/sales/shared/index.js';
+import { AppError, count } from '../../modules/core/server/index.js';
 import { basics, command } from '../support/data-management-fixture.js';
 
 const noop = () => {};
@@ -35,7 +36,8 @@ test('数据管理页点删除：业务记录打开的就是业务页面的删�
   const customer = { record: { id: 7, version: 2, name: '虚构待删客户' }, input: customerSchema.parse({ name: '虚构待删客户' }) };
   const linked = linkedDelete('customers', [customer]);
   assert.ok(linked);
-  const shown = renderToStaticMarkup(h(LinkedDialogs, { linked, close: noop, finished: noop }));
+  // 删除窗经插槽由装配填进来，这里照装配填同一个删除窗
+  const shown = renderToStaticMarkup(h(SlotProvider, { value: { DeleteRecords: DatabaseDeleteDialog } }, h(LinkedDialogs, { linked, close: noop, finished: noop })));
   assert.equal(shown, renderToStaticMarkup(h(DatabaseDeleteDialog, { module: 'customers', rows: [customer.record], close: noop, done: noop })));
   assert.match(shown, /删除后不能恢复/);
   const file = { record: { id: '虚构识别文件', version: 1, archived: false, name: '虚构.png' }, input: undefined };

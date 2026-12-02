@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { FinanceRelatedFor, SlotProvider } from '../../src/ui/slots.js';
-import type { Permission } from '../../shared/core/index.js';
+import { FinanceRelatedFor } from '../../modules/core/web/FinanceRelatedSlot.js';
+import { SlotProvider } from '../../modules/core/web/slots.js';
+import type { Permission } from '../../modules/core/shared/index.js';
 
 /** 替身财务段：渲染出来就能在 HTML 里看到 */
 const FakeFinance = ({ kind, id }: { kind: string; id: number }) => h('section', null, `财务段 ${kind} ${id}`);

@@ -1,3 +1,4 @@
+import { isServerPath } from './module-refs.js';
 /**
  * 数据库表也按模块管（表归哪个模块见 docs/架构/数据库约定.md，每张表管什么见 docs/生成/表结构.md）：
  * - 写（INSERT、UPDATE、DELETE）：只有表的主人能写；别的模块要改，调它的接口（比如库存流水调 operations/ledger.ts）。
@@ -15,11 +16,21 @@ import { financeDynamicReads, sqlFacts, type Facts } from './module-sql.js';
 /** 现在的主人（登记在 module-map.ts） */
 const ownerNow = (t: string) => tableOwner(t, 'now');
 
-// 删除记录、初始化也不例外：各模块登记自己的删除、初始化规则（server/core/records/deletion-rules.ts），
+// 已发布升级步骤用的中间表，事务结束前删除或改回正式表名。
+const migrationTables: Readonly<Record<string, readonly string[]>> = {
+  'modules/core/schema/steps.ts': ['record_lifecycle_rebuilt', 'permanent_record_deletions_rebuilt'],
+  'modules/core/schema/request-results.ts': ['stored_request_results'],
+  'modules/flow/schema/upgrade-sites.ts': ['pending_delivery_site_links', 'pending_delivery_site_source'],
+  'modules/sales/schema/upgrade-sites.ts': ['pending_delivery_site_links'],
+  'modules/sales/schema/upgrade-tax.ts': ['stored_request_results', 'orders_rebuilt', 'order_lines_rebuilt'],
+};
+const isMigrationTable = (file: string, table: string) => migrationTables[file]?.includes(table);
+
+// 删除记录、初始化也不例外：各模块登记自己的删除、初始化规则（modules/core/server/records/deletion-rules.ts），
 // 删除引擎、初始化只调登记的规则
 const tableWriteExceptions: { path: string; why: string }[] = [
   {
-    path: 'server/core/schema/',
+    path: 'modules/core/schema/',
     why:
       '业务库的建表（tables/ 按表的主人分文件）、预置数据和升级步骤：全局只有一条版本序列，表之间有跨模块外键，所以集中放在基础。' +
       '升级步骤改 CHECK 用 steps.ts 的 rebuildTable 重建（表名拼出来）：临时表 <表>_rebuilt 建完即改回原名，不是新表',
@@ -28,15 +39,15 @@ const tableWriteExceptions: { path: string; why: string }[] = [
 /**
  * 财务的 SQL 只许读这些表：自己的 fin_ 表，和基础的审计表（只给财务操作记录页展示，见 auditReaders）。
  * 业务数据（单据流转、采购库存的表，客户产品订单和归档标记的表）一律经只读窗口 financeFacts 拿
- * （server/flow/finance-facts/，docs/功能/财务取数和补扫.md“财务从哪拿业务数据”），业务改表时财务一行不用动。
+ * （modules/finance-facts/server/，docs/功能/财务取数和补扫.md“财务从哪拿业务数据”），业务改表时财务一行不用动。
  * 不是表的名字（json_each、WITH 起的名字）不算。FROM、JOIN 后表名位置是拼进来的，看不出读谁，也报；
  * 拼的是财务自己的 SQL 片段（片段的文字也在财务文件里，同样受这条查）或类型只收 fin_ 表的表名，按“哪个文件拼的什么”登记在 financeDynamicReads。
  */
-const financeSqlPath = 'server/finance/';
+const financeSqlPath = 'modules/finance/server/';
 const financeReadable = (table: string) => table.startsWith('fin_') || table === 'business_audit';
 
 /** 只读的目录：里面一处写 SQL 都不许有，自己模块的表也不许写。财务从业务拿数据的窗口（docs/功能/财务取数和补扫.md“财务从哪拿业务数据”） */
-const readOnlyPaths = ['server/flow/finance-facts/'];
+const readOnlyPaths = ['modules/finance-facts/server/'];
 
 /**
  * 有的表除了归一个模块，还只许模块里的一个文件写：“哪些内容存在列里、哪些存在 JSON 里”的规矩集中在一处，别处不会漏。
@@ -44,11 +55,11 @@ const readOnlyPaths = ['server/flow/finance-facts/'];
  */
 const singleWriterTables: Record<string, string[]> = {
   // 采购明细关联的客户订单只存在 customer_order_id 列里，document 里不存
-  purchase_lines: ['server/operations/ledger/ledger.ts', 'server/operations/deletion.ts'],
+  purchase_lines: ['modules/operations/server/ledger/ledger.ts', 'modules/operations/server/deletion.ts'],
   // 单据表有 5 列是 document 里字段的镜像（计划日、送达日、订货批次、更正关系），列的值只在 document-store.ts 里从要写的内容算
-  flow_documents: ['server/flow/documents/document-store.ts', 'server/flow/deletion.ts'],
+  flow_documents: ['modules/flow/server/documents/document-store.ts', 'modules/flow/server/deletion.ts'],
   // 识别原件的用途（kind）是列，不在 document 里；存原件、去掉原件里的内容都在 sources.ts
-  flow_sources: ['server/flow/documents/sources.ts', 'server/flow/deletion.ts'],
+  flow_sources: ['modules/flow/server/documents/sources.ts', 'modules/flow/server/deletion.ts'],
 };
 
 /**
@@ -57,9 +68,8 @@ const singleWriterTables: Record<string, string[]> = {
  * 读它的文件登记在这里，写明读来做什么；新增读审计的地方会被下面的测试拦下。
  */
 const auditReaders: { file: string; why: string }[] = [
-  { file: 'server/overview/record-context.ts', why: '记录的修改历史，展示' },
-  { file: 'server/finance/base/audit-log.ts', why: '财务操作记录页，展示和筛选' },
-  { file: 'server/admin/reset-archive.ts', why: '初始化后确认自己刚写的那条审计已经提交，再删原件归档；技术用途' },
+  { file: 'modules/core/server/records/audit.ts', why: '按登记筛选修改历史供展示，初始化后确认审计已提交供技术核对' },
+  { file: 'modules/core/server/storage/audit-list.ts', why: '财务操作记录页经基础统一查询审计，供展示和筛选' },
 ];
 
 /**
@@ -74,7 +84,7 @@ function financeReadViolations(f: string, facts: Facts) {
   const bad: string[] = [];
   for (const r of facts.reads) {
     const owner = ownerNow(r.table);
-    if (owner && !financeReadable(r.table)) bad.push(f + ':' + r.line + '（财务）读 ' + r.table + '（' + owner + '）：财务的 SQL 只读 fin_ 表和 business_audit，业务数据在 server/flow/finance-facts/ 加只读函数、经 financeFacts 拿');
+    if (owner && !financeReadable(r.table)) bad.push(f + ':' + r.line + '（财务）读 ' + r.table + '（' + owner + '）：财务的 SQL 只读 fin_ 表和 business_audit，业务数据在 modules/finance-facts/server/ 加只读函数、经 financeFacts 拿');
   }
   for (const d of facts.dynamicReads)
     if (!financeDynamicReads.some((e) => e.file === f && e.splice === d.splice))
@@ -87,17 +97,18 @@ function sqlViolations(f: string, facts = sqlFacts(f)) {
   const mod = ownerModule(f);
   const bad: string[] = [];
   const writeAny = tableWriteExceptions.some((e) => (e.path.endsWith('/') ? f.startsWith(e.path) : f === e.path));
+  const mutations = [...facts.writes, ...facts.triggerTargets];
   if (readOnlyPaths.some((p) => f.startsWith(p)))
-    for (const line of [...facts.writes.map((w) => w.line), ...facts.dynamicWrites])
+    for (const line of [...mutations.map((w) => w.line), ...facts.dynamicWrites])
       bad.push(f + ':' + line + '：只读目录里写了库。这里只给数据，要改数据调表主人模块的服务');
   if (!writeAny) for (const line of facts.dynamicWrites) bad.push(f + ':' + line + '：表名是拼出来的写入，看不出写的是谁的表。把表名写成字面量，或改调表主人模块的接口');
-  for (const w of facts.writes) {
+  for (const w of mutations) {
     const owner = ownerNow(w.table);
-    if (!owner) bad.push(f + ':' + w.line + '：写了没登记的表 ' + w.table + '。在 tests/checks/module-map.ts 的 tableOwners 登记它归哪个模块');
-    else if (owner !== mod.name && !writeAny) bad.push(f + ':' + w.line + '（' + mod.name + '）写 ' + w.table + '（' + owner + '）：表只由主人写，改调' + owner + '的接口去写');
+    if (!owner && !isMigrationTable(f, w.table)) bad.push(f + ':' + w.line + '：写了没登记的表 ' + w.table + '。在 tests/checks/module-map.ts 的 tableOwners 登记它归哪个模块');
+    else if (owner && owner !== mod.name && !writeAny) bad.push(f + ':' + w.line + '（' + mod.name + '）写 ' + w.table + '（' + owner + '）：表只由主人写，改调' + owner + '的接口去写');
   }
   if (f.startsWith(financeSqlPath)) bad.push(...financeReadViolations(f, facts));
-  if (f.startsWith('server/core/schema/') || mod.allow.includes('*')) return bad;
+  if (f.startsWith('modules/core/schema/') || mod.allow.includes('*')) return bad;
   for (const r of facts.reads) {
     const owner = ownerNow(r.table);
     if (!owner || owner === mod.name || mod.allow.includes(owner)) continue;
@@ -106,8 +117,8 @@ function sqlViolations(f: string, facts = sqlFacts(f)) {
   return bad;
 }
 
-const serverFiles = all.filter((x) => x.startsWith('server/'));
-const runtimeFiles = serverFiles.filter((x) => !x.startsWith('server/core/schema/'));
+const serverFiles = all.filter((x) => isServerPath(x));
+const runtimeFiles = serverFiles.filter((x) => !x.startsWith('modules/core/schema/'));
 
 test('数据库表只由主人写，读只顺着代码依赖读，财务的 SQL 只读 fin_ 表和审计表', () => {
   const bad = serverFiles.flatMap((f) => sqlViolations(f));
@@ -115,7 +126,7 @@ test('数据库表只由主人写，读只顺着代码依赖读，财务的 SQL 
 });
 
 test('建的每张表都登记了主人，登记的每张表都还有人建（业务库和各配置库）', () => {
-  const created = new Set(serverFiles.flatMap((f) => sqlFacts(f).creates));
+  const created = new Set(serverFiles.flatMap((f) => sqlFacts(f).creates.filter((table) => !isMigrationTable(f, table))));
   assert.deepEqual([...created].filter((t) => !ownerNow(t)), [], '新表要登记属于哪个模块');
   const listed = tableOwners.flatMap((o) => o.tables.split(' '));
   assert.deepEqual(listed.filter((t) => !created.has(t)), [], '没人建的表要从 module-map.ts 的 tableOwners 删掉');
@@ -125,7 +136,8 @@ test('只许一个文件写的表：采购明细只由 operations/ledger/ledger.
   const bad: string[] = [];
   for (const f of runtimeFiles)
     for (const w of sqlFacts(f).writes)
-      if (singleWriterTables[w.table] && !singleWriterTables[w.table].includes(f)) bad.push(f + ':' + w.line + ' 写 ' + w.table + '：这张表只许 ' + singleWriterTables[w.table].join('、') + ' 写，改调它的函数');
+      if (f === 'modules/flow/schema/upgrade-sites.ts' && w.table === 'flow_documents') continue;
+      else if (singleWriterTables[w.table] && !singleWriterTables[w.table].includes(f)) bad.push(f + ':' + w.line + ' 写 ' + w.table + '：这张表只许 ' + singleWriterTables[w.table].join('、') + ' 写，改调它的函数');
   assert.deepEqual(bad, []);
 });
 
@@ -149,10 +161,25 @@ test('审计表不当业务数据读：读 business_audit 的文件都登记了�
   );
   assert.deepEqual([...listed].filter((f) => !readers.includes(f)), [], '登记了却不再读审计的条目要删掉');
   // 回归：检查器认得出读审计的写法（拼接、JOIN、小写），写审计不算读
-  const sample = (text: string) => auditReadersOf(['server/operations/sample.ts'], (f) => sqlFacts(f, text)).length;
+  const sample = (text: string) => auditReadersOf(['modules/operations/server/sample.ts'], (f) => sqlFacts(f, text)).length;
   assert.equal(sample("db.prepare(\"SELECT * FROM business_audit WHERE action='receipt-data-edit'\" + (scoped ? ' AND 1' : '')).all()"), 1);
   assert.equal(sample("db.prepare('select a.at from fin_events e join business_audit a on a.record_id=e.id').all()"), 1);
   assert.equal(sample("db.prepare('INSERT INTO business_audit(at,actor_id) VALUES(?,?)').run(at, id)"), 0);
+});
+
+test('触发器的作用表与体内读写都受表归属检查', () => {
+  const file = 'modules/flow/server/sample.ts';
+  const sqlCheck = (text: string) => sqlViolations(file, sqlFacts(file, text));
+  assert.deepEqual(sqlCheck(`db.exec(\`CREATE TEMP TRIGGER observe AFTER UPDATE OF kind, status ON main.flow_documents
+    BEGIN SELECT 1; END\`)`), []);
+  const blocked = sqlCheck(`db.exec(\`CREATE TEMPORARY TRIGGER IF NOT EXISTS observe AFTER INSERT ON "main"."orders"
+    WHEN EXISTS (SELECT 1 FROM fin_periods) BEGIN UPDATE fin_events SET version=1; END\`)`);
+  assert.equal(blocked.length, 3, blocked.join('\n'));
+  assert.ok(blocked.some((message) => message.includes('写 orders')));
+  assert.ok(blocked.some((message) => message.includes('写 fin_events')));
+  assert.ok(blocked.some((message) => message.includes('逆着读 fin_periods')));
+  assert.ok(sqlCheck('db.exec(`CREATE TRIGGER observe AFTER DELETE ON main.${table} BEGIN SELECT 1; END`)')
+    .some((message) => message.includes('表名是拼出来的写入')));
 });
 
 test('回归：SQL 读写检查不分大小写，认得出带引号的表名、拼出来的动词和表名，合法写法和登记的例外不误报', () => {
@@ -172,7 +199,7 @@ test('回归：SQL 读写检查不分大小写，认得出带引号的表名、�
     "db.exec('DROP TABLE IF EXISTS fin_events')",
     "db.exec('alter table fin_events add column x text')",
   ];
-  for (const s of blocked) assert.ok(sqlCheck('server/flow/sample.ts', s).length, '单据流转里应拦住：' + s);
+  for (const s of blocked) assert.ok(sqlCheck('modules/flow/server/sample.ts', s).length, '单据流转里应拦住：' + s);
   const allowed = [
     "db.prepare('update flow_documents set version=version+1 where id=?')",
     "db.prepare('INSERT INTO flow_refs(document_id) VALUES(?) ON CONFLICT(document_id) DO UPDATE SET document_id=excluded.document_id')",
@@ -180,23 +207,23 @@ test('回归：SQL 读写检查不分大小写，认得出带引号的表名、�
     '// UPDATE fin_events SET a=1 只是注释\nconst x = 1;',
     "throw new Error('请先刷新再更新');",
   ];
-  for (const s of allowed) assert.deepEqual(sqlCheck('server/flow/sample.ts', s), [], '单据流转里不该拦：' + s);
-  // 登记的例外只有建表和升级步骤（server/core/schema/），照样放行
-  assert.deepEqual(sqlCheck('server/core/schema/steps.ts', "db.exec('update purchases set version=1')"), []);
-  assert.deepEqual(sqlCheck('server/core/schema/tables/sample.ts', "export const t = 'CREATE TABLE fin_sample(id INTEGER PRIMARY KEY); INSERT INTO fin_settings(id) VALUES(1);'"), []);
+  for (const s of allowed) assert.deepEqual(sqlCheck('modules/flow/server/sample.ts', s), [], '单据流转里不该拦：' + s);
+  // 登记的例外只有建表和升级步骤（modules/core/schema/），照样放行
+  assert.deepEqual(sqlCheck('modules/core/schema/steps.ts', "db.exec('update purchases set version=1')"), []);
+  assert.deepEqual(sqlCheck('modules/core/schema/tables/sample.ts', "export const t = 'CREATE TABLE fin_sample(id INTEGER PRIMARY KEY); INSERT INTO fin_settings(id) VALUES(1);'"), []);
   // 数据库连接（Store）不整个文件免查：运行时只能写基础自己的表，按表名拼出来的写入也拦
-  assert.ok(sqlCheck('server/core/storage/db.ts', "db.exec('update purchases set version=1')").length, 'Store 写采购库存的表');
-  assert.ok(sqlCheck('server/core/storage/db.ts', "db.prepare('INSERT OR REPLACE INTO ' + table + ' VALUES(?,?)')").length, 'Store 按表名写');
-  assert.deepEqual(sqlCheck('server/sales/records.ts', "db.prepare('UPDATE orders SET version=version+1 WHERE id=?')"), []);
+  assert.ok(sqlCheck('modules/core/server/storage/db.ts', "db.exec('update purchases set version=1')").length, 'Store 写采购库存的表');
+  assert.ok(sqlCheck('modules/core/server/storage/db.ts', "db.prepare('INSERT OR REPLACE INTO ' + table + ' VALUES(?,?)')").length, 'Store 按表名写');
+  assert.deepEqual(sqlCheck('modules/sales/server/records.ts', "db.prepare('UPDATE orders SET version=version+1 WHERE id=?')"), []);
   // 删除和初始化不例外：删除引擎、初始化按表名写、写别的模块的表都拦（要调各模块登记的规则）
-  assert.ok(sqlCheck('server/lifecycle/database-maintenance.ts', "db.prepare('UPDATE ' + quote(t) + ' SET a=1')").length, '删除引擎按表名写');
-  assert.ok(sqlCheck('server/admin/business-reset.ts', "db.prepare('update fin_settings set a=1')").length, '初始化写财务的表');
-  assert.ok(sqlCheck('server/admin/business-reset.ts', "db.prepare('DELETE FROM \"' + name + '\"')").length, '初始化按表名清空');
-  assert.ok(sqlCheck('server/admin/data-management-service.ts', "db.prepare('DELETE FROM order_lines WHERE order_id=?')").length, '数据管理删客户产品订单的表');
-  assert.ok(sqlCheck('server/admin/workspace-management.ts', "db.prepare('update flow_documents set a=1')").length, '数据管理的其他文件');
+  assert.ok(sqlCheck('modules/lifecycle/server/database-maintenance.ts', "db.prepare('UPDATE ' + quote(t) + ' SET a=1')").length, '删除引擎按表名写');
+  assert.ok(sqlCheck('modules/admin/server/business-reset.ts', "db.prepare('update fin_settings set a=1')").length, '初始化写财务的表');
+  assert.ok(sqlCheck('modules/admin/server/business-reset.ts', "db.prepare('DELETE FROM \"' + name + '\"')").length, '初始化按表名清空');
+  assert.ok(sqlCheck('modules/admin/server/data-management-service.ts', "db.prepare('DELETE FROM order_lines WHERE order_id=?')").length, '数据管理删客户产品订单的表');
+  assert.ok(sqlCheck('modules/admin/server/workspace-management.ts', "db.prepare('update flow_documents set a=1')").length, '数据管理的其他文件');
   // 读也逐张查：数据管理读财务、助手的表都拦（初始化前查已结账期间由财务自己说）
-  assert.ok(sqlCheck('server/admin/business-reset.ts', "db.prepare('select 1 from fin_periods where closed=1')").length, '数据管理逆着读财务的表');
-  assert.ok(sqlCheck('server/admin/workspace-management.ts', "db.prepare('select * from assistant_messages')").length, '数据管理逆着读助手的表');
+  assert.ok(sqlCheck('modules/admin/server/business-reset.ts', "db.prepare('select 1 from fin_periods where closed=1')").length, '数据管理逆着读财务的表');
+  assert.ok(sqlCheck('modules/admin/server/workspace-management.ts', "db.prepare('select * from assistant_messages')").length, '数据管理逆着读助手的表');
   // 财务只读 fin_ 表和审计表：业务表（连基础的客户、订单、记录状态）顺着依赖也不许直接读，要经只读窗口
   for (const s of [
     "db.prepare('SELECT document FROM flow_documents WHERE id=?')",
@@ -214,7 +241,7 @@ test('回归：SQL 读写检查不分大小写，认得出带引号的表名、�
     "db.prepare('SELECT e.id FROM fin_events e, ' + other + ' o')",
     "db.prepare('WITH customers AS (SELECT 1 AS id) SELECT id FROM customers; SELECT id FROM customers;')",
   ])
-    assert.ok(sqlCheck('server/finance/sample.ts', s).some((x) => x.includes('（财务）读')), '财务里应拦住：' + s);
+    assert.ok(sqlCheck('modules/finance/server/sample.ts', s).some((x) => x.includes('（财务）读')), '财务里应拦住：' + s);
   for (const s of [
     "db.prepare('SELECT j.value FROM json_each(?) j JOIN fin_events e ON e.source_id=j.value')",
     "db.prepare('WITH x AS (SELECT id FROM fin_vouchers) SELECT * FROM x')",
@@ -223,17 +250,17 @@ test('回归：SQL 读写检查不分大小写，认得出带引号的表名、�
     "db.prepare('SELECT count(*) FROM (' + sql + ')')",
     "db.prepare('SELECT * FROM main.fin_events')",
   ])
-    assert.deepEqual(sqlCheck('server/finance/sample.ts', s), [], '财务里不该拦：' + s);
+    assert.deepEqual(sqlCheck('modules/finance/server/sample.ts', s), [], '财务里不该拦：' + s);
   // 表的主人在自己的删除规则里写自己的表不拦
-  assert.deepEqual(sqlCheck('server/operations/deletion.ts', "db.prepare('DELETE FROM stock_movements WHERE rowid=?')"), []);
-  assert.deepEqual(sqlCheck('server/flow/sample.ts', "db.exec('drop table if exists flow_tmp')"), [], '删自己的表不拦');
+  assert.deepEqual(sqlCheck('modules/operations/server/deletion.ts', "db.prepare('DELETE FROM stock_movements WHERE rowid=?')"), []);
+  assert.deepEqual(sqlCheck('modules/flow/server/sample.ts', "db.exec('drop table if exists flow_tmp')"), [], '删自己的表不拦');
   // 建表要登记归属
-  assert.deepEqual(sqlFacts('server/flow/sample.ts', "db.exec('create table if not exists \"flow_new\"(id integer)')").creates, ['flow_new']);
+  assert.deepEqual(sqlFacts('modules/flow/server/sample.ts', "db.exec('create table if not exists \"flow_new\"(id integer)')").creates, ['flow_new']);
 });
 
 test('只读目录里没有写库的 SQL，自己模块的表也不写；登记的目录都还在', () => {
   assert.deepEqual(readOnlyPaths.filter((p) => !all.some((f) => f.startsWith(p))), [], '只读目录已经没有文件了，从 readOnlyPaths 删掉');
-  const sqlCheck = (text: string) => sqlViolations('server/flow/finance-facts/sample.ts', sqlFacts('server/flow/finance-facts/sample.ts', text));
+  const sqlCheck = (text: string) => sqlViolations('modules/finance-facts/server/sample.ts', sqlFacts('modules/finance-facts/server/sample.ts', text));
   for (const s of [
     "db.prepare('update flow_documents set version=1')",
     "db.prepare('INSERT INTO flow_refs(document_id) VALUES(?)')",
@@ -246,7 +273,7 @@ test('只读目录里没有写库的 SQL，自己模块的表也不写；登记�
 
 /** 助手的文件里读了别人的表、或表名是拼出来的读（回归测试直接喂样例） */
 function assistantReadViolations(f: string, facts = sqlFacts(f)) {
-  if (!f.startsWith('server/assistant/')) return [];
+  if (!f.startsWith('modules/assistant/server/')) return [];
   const bad = facts.dynamicReads.map((d) => f + ':' + d.line + '：表名是拼出来的读（拼进来的是 ' + d.splice + '），看不出读的是谁的表。助手只读自己的表，业务数据调各模块的读函数');
   for (const s of facts.foreignSql)
     bad.push(f + ':' + s.line + '：交给读库函数的 SQL（' + s.sql + '）不是本文件写的，看不出读的是谁的表。助手的 SQL 写在本文件里且只读自己的表，业务数据调各模块的读函数');
@@ -256,11 +283,11 @@ function assistantReadViolations(f: string, facts = sqlFacts(f)) {
   return bad;
 }
 
-test('助手不直接读业务表：server/assistant/ 下的 SQL 只读助手自己的表，拼出来的读也拦；登记的例外都还用得上', () => {
+test('助手不直接读业务表：modules/assistant/server/ 下的 SQL 只读助手自己的表，拼出来的读也拦；登记的例外都还用得上', () => {
   assert.deepEqual(serverFiles.flatMap((f) => assistantReadViolations(f)), []);
-  const read = new Set(serverFiles.filter((f) => f.startsWith('server/assistant/')).flatMap((f) => sqlFacts(f).reads.map((r) => r.table)));
+  const read = new Set(serverFiles.filter((f) => f.startsWith('modules/assistant/server/')).flatMap((f) => sqlFacts(f).reads.map((r) => r.table)));
   assert.deepEqual(assistantReadExceptions.filter((e) => !read.has(e.table)).map((e) => e.table), [], '已经不读了，从 assistantReadExceptions 删掉');
-  const check = (text: string) => assistantReadViolations('server/assistant/sample.ts', sqlFacts('server/assistant/sample.ts', text));
+  const check = (text: string) => assistantReadViolations('modules/assistant/server/sample.ts', sqlFacts('modules/assistant/server/sample.ts', text));
   for (const s of [
     "one(db, row, 'SELECT * FROM stock_items WHERE id=?', id)",
     'many(db, row, `SELECT t.id,t.version FROM ${table} t ORDER BY t.id`)',

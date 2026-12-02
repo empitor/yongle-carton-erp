@@ -1,15 +1,15 @@
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { z } from 'zod';
-import { Store } from '../../server/core/index.js';
-import { InboxService } from '../../server/inbox/service.js';
-import { CONSTRAINT_MESSAGE } from '../../server/core/http/errors.js';
-import { BotConnection, type BotConnectionOptions } from '../../server/inbox/bots/connection.js';
-import { decryptWecomMedia, wecomMessageParts, wecomProtocol, type WecomOptions } from '../../server/inbox/bots/wecom.js';
-import { INBOX_MAX_FILE as WECOM_MAX_FILE } from '../../shared/inbox/index.js';
+import { Store } from '../../modules/core/server/index.js';
+import { InboxService } from '../../modules/inbox/server/service.js';
+import { CONSTRAINT_MESSAGE } from '../../modules/core/server/http/errors.js';
+import { BotConnection, type BotConnectionOptions } from '../../modules/inbox/server/bots/connection.js';
+import { decryptWecomMedia, wecomMessageParts, wecomProtocol, type WecomOptions } from '../../modules/inbox/server/bots/wecom.js';
+import { INBOX_MAX_FILE as WECOM_MAX_FILE } from '../../modules/inbox/shared/index.js';
 import { FakeSocket, manualTimers, until } from './bot-harness.js';
 
 const SECRET = 'fictional-bot-secret-value';

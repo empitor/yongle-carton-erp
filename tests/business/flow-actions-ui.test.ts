@@ -1,20 +1,20 @@
-// 单据页的列表、详情操作条和确认窗（src/flow/FlowTable.tsx、FlowActions.tsx、FlowDialogs.tsx）：按状态一个主按钮，
+// 单据页的列表、详情操作条和确认窗（modules/flow/web/FlowTable.tsx、FlowActions.tsx、FlowDialogs.tsx）：按状态一个主按钮，
 // 危险项在“更多”里，撤销只开确认窗，调整排程报错写出来。只渲染，不碰数据。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { z } from 'zod';
-import FlowTable from '../../src/flow/FlowTable.js';
-import { FlowActionBar, type ActionDoc, type FlowActionContext } from '../../src/flow/FlowActions.js';
-import { FlowActionDialog, FlowScheduleDialog } from '../../src/flow/FlowDialogs.js';
-import { allWaitingReview, type FlowDocView } from '../../shared/business/index.js';
-import { productSchema } from '../../shared/business/index.js';
-import { today } from '../../shared/core/domain.js';
-import { ProductionCompletion } from '../../server/flow/index.js';
-import { actions, ctx, noop, task } from './flow-ui-fixture.js';
+import FlowTable from '../../modules/flow/web/FlowTable.js';
+import { FlowActionBar, type ActionDoc, type FlowActionContext } from '../../modules/flow/web/FlowActions.js';
+import { FlowActionDialog, FlowScheduleDialog } from '../../modules/flow/web/FlowDialogs.js';
+import { allWaitingReview, type FlowDocView } from '../../modules/flow/shared/index.js';
+import { productSchema } from '../../modules/sales/shared/index.js';
+import { today } from '../../modules/core/shared/domain.js';
+import { flowActions } from '../../modules/flow/server/index.js';
+import { actions, ctx, noop, task } from '../../modules/flow/tests/flow-ui-fixture.js';
 import { clerk, flowFixture } from '../support/flow-fixture.js';
 
 /** 操作条交给 ActionBar 的按钮：不渲染，直接点它的 onClick */
@@ -31,10 +31,10 @@ const click = (list: z.output<typeof barAction>[], label: string) => {
 /** 服务端真实存出来的单据：产品“虚构纸箱2”的生产任务（计划 100 只，登记完工直接入库 40 只）和那张完工单 */
 function storedTaskAndProduction() {
   const f = flowFixture();
-  const product = sales(f.store).createProduct(productSchema.parse({ name: '虚构纸箱2' }));
+  const product = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构纸箱2' }));
   f.stockIn('10', f.raw.id);
   const planned = f.task({ productId: product.id, quantity: '100', unit: '只', plannedDate: '2026-11-02' });
-  new ProductionCompletion(f.store).execute(
+  new flowActions.ProductionCompletion(f.store).execute(
     {
       requestId: randomUUID(),
       taskIds: [planned.id],

@@ -1,13 +1,13 @@
-// 库存流水列表（server/operations/router.ts 的 movementList）没有排序参数：流水只按业务日期倒序，
+// 库存流水列表（modules/operations/server/router.ts 的 movementList）没有排序参数：流水只按业务日期倒序，
 // 地址上带了 sort 也不认、不校验，和别的不认识的参数一样不管。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store } from '../../server/core/index.js';
+import { Store } from '../../modules/core/server/index.js';
 import { createApp } from '../../server/app.js';
-import { OperationsService } from '../../server/operations/index.js';
-import { FlowService } from '../../server/flow/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import { FlowService } from '../../modules/flow/server/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { listen, testProblems } from '../support/http-fixture.js';
 
@@ -20,7 +20,7 @@ test('流水列表带了 sort（哪怕是不认识的值）也照常回答，仍
   const item = ops.saveItem({ name: '虚构纸板', kind: 'raw', unit: '张' }, actor);
   for (const [date, notes] of [['2026-10-05', '虚构早'], ['2026-10-07', '虚构晚']]) {
     const current = ops.items(true, item.id)[0];
-    flow.stock.move(item.id, { expectedVersion: current.version, requestId: randomUUID(), action: 'in', quantity: '1', date, notes, acknowledged: true }, actor);
+    flow.ops.move(item.id, { expectedVersion: current.version, requestId: randomUUID(), action: 'in', quantity: '1', date, notes, acknowledged: true }, actor);
   }
   const server = await listen(createApp(store, { problems: testProblems() }));
   try {

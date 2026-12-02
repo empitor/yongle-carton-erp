@@ -1,9 +1,9 @@
-// 收件箱改处理状态（POST /api/inbox/:id/status，server/inbox/router.ts）：先查权限再校验正文。
+// 收件箱改处理状态（POST /api/inbox/:id/status，modules/inbox/server/router.ts）：先查权限再校验正文。
 // 只读账号发格式不对的正文，回的是没权限（403），不是正文格式错（400）；有权限的账号发格式不对的正文才是 400。内存库、虚构账号。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { Store } from '../../server/core/index.js';
+import { Store } from '../../modules/core/server/index.js';
 import { startHttp } from '../support/http-fixture.js';
 
 const password = 'Fictional-viewer-123';

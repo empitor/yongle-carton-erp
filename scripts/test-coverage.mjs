@@ -2,7 +2,7 @@
 // 列出 server/、shared/ 里行覆盖低于 80%、没在 scripts/test-exemptions.mjs 登记原因的文件。
 // 没有一条测试加载过的文件不在 lcov 里，按 0% 算；只有类型、编译后没有代码的文件不算。
 // 登记了原因、但已经达标或文件没了的也让检查失败（登记表要跟着删）。
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 
@@ -53,7 +53,11 @@ const hasCode = (root, file) =>
 
 /** 低于门槛的文件：unregistered 没登记，stale 登记了但已达标或文件没了 */
 export function lowCoverage(root, rates, exempt) {
-  const all = COVERED_DIRS.flatMap((d) => sources(root, d)).filter((f) => f in rates || hasCode(root, f));
+  const moduleDirs = existsSync(join(root, 'modules')) ? readdirSync(join(root, 'modules'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) => ['server', 'shared', 'schema'].map((part) => 'modules/' + entry.name + '/' + part))
+    .filter((dir) => existsSync(join(root, dir))) : [];
+  const all = [...COVERED_DIRS, ...moduleDirs].flatMap((d) => sources(root, d)).filter((f) => f in rates || hasCode(root, f));
   const low = all.map((f) => ({ file: f, rate: rates[f] ?? 0, loaded: f in rates })).filter((x) => x.rate < MIN_LINES);
   const lowSet = new Set(low.map((x) => x.file));
   return {

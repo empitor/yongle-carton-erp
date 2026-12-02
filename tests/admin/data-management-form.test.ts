@@ -1,37 +1,30 @@
+import { rows } from '../support/table-rows.js';
 // 数据管理的编辑窗（src/admin）：新建时提示全是中文、每个字段有中文名、不露内部编号和英文代码、单价写法、订单的预估成本。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { costSchema } from '../../shared/business/sales/domain.js';
-import { customerSchema, productSchema, orderSchema } from '../../shared/business/index.js';
-import { OperationsService } from '../../server/operations/index.js';
-import {
-  dataManagementFieldName,
-  dataManagementModules,
-  purchaseSchema,
-  stockItemSchema,
-  supplierSchema,
-  arrivalSchema,
-  deliverySchema,
-  productionSchema,
-  taskSchema,
-} from '../../shared/business/index.js';
-import { AUDIT_SOURCE } from '../../shared/core/audit-sources.js';
-import { dataManagementCommand } from '../../src/admin/data-api.js';
-import { userError } from '../../shared/core/user-errors.js';
-import { RecordInputError, editableInput, submittedInput, valueAt } from '../../src/admin/record-input.js';
-import { buildRefs, refModules } from '../../src/admin/record-refs.js';
+import { costSchema } from '../../modules/sales/shared/domain.js';
+import { customerSchema, productSchema, orderSchema } from '../../modules/sales/shared/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import { dataManagementFieldName } from '../../modules/admin/shared/managed-fields.js';
+import { purchaseSchema, stockItemSchema, supplierSchema } from '../../modules/operations/shared/index.js';
+import { arrivalSchema, deliverySchema, productionSchema, recordKinds, taskSchema } from '../../modules/flow/shared/index.js';
+import { AUDIT_SOURCE } from '../../modules/core/shared/audit-sources.js';
+import { dataManagementCommand } from '../../modules/admin/web/data-api.js';
+import { userError } from '../../modules/core/shared/user-errors.js';
+import { RecordInputError, editableInput, submittedInput, valueAt } from '../../modules/admin/web/record-input.js';
+import { buildRefs, refModules } from '../../modules/admin/web/record-refs.js';
 import { ZodError, z } from 'zod';
-import { one, rows } from '../../server/core/index.js';
-import DataManagementFields from '../../src/admin/DataManagementFields.js';
-import { fieldChoices, refOptions } from '../../src/admin/field-rules.js';
-import DataManagementRecordDialog from '../../src/admin/DataManagementRecordDialog.js';
+import { one } from '../../modules/core/server/index.js';
+import DataManagementFields from '../../modules/admin/web/DataManagementFields.js';
+import { fieldChoices, refOptions } from '../../modules/admin/web/field-rules.js';
+import DataManagementRecordDialog from '../../modules/admin/web/DataManagementRecordDialog.js';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { basics, command, firstResult, shownError } from '../support/data-management-fixture.js';
-import { isJsonList, isJsonObject, type JsonObject } from '../../src/admin/record-types.js';
+import { isJsonList, isJsonObject, type JsonObject } from '../../modules/admin/web/record-types.js';
 import { actor } from '../support/actor-fixture.js';
 import { must } from '../support/read-result.js';
 
@@ -47,7 +40,7 @@ function linesOf(value: JsonObject) {
 test('数据管理新建：编号不预填 0；什么都不填直接保存，提示全是中文（请选择客户、请选择产品……），没有英文和字段代码', () => {
   const f = basics();
   try {
-    const template = <M extends (typeof dataManagementModules)[number]>(m: M) => f.service.list(m, f.who).template;
+    const template = <M extends (typeof recordKinds)[number]>(m: M) => f.service.list(m, f.who).template;
     // 编号类字段留空，不拿 0 冒充真值
     const ids = (value: unknown, path = ''): string[] =>
       Array.isArray(value)
@@ -57,17 +50,17 @@ test('数据管理新建：编号不预填 0；什么都不填直接保存，提
           : /Id$/.test(path) && value === 0
             ? [path]
             : [];
-    for (const m of dataManagementModules) assert.deepEqual(ids(template(m)), [], m + ' 的编号不预填 0');
+    for (const m of recordKinds) assert.deepEqual(ids(template(m)), [], m + ' 的编号不预填 0');
     assert.equal(template('orders').customerId, null);
     assert.equal(template('orders').lines[0].productId, null);
     assert.equal('productName' in template('orders').lines[0], false, '产品名称不放进模板：不填按产品档案的名称存');
     const shown: Record<string, string> = {};
-    for (const m of dataManagementModules) {
+    for (const m of recordKinds) {
       shown[m] = shownError(() => f.service.execute(command(m, 'create', [], template(m)), f.who, 's'));
       assert.doesNotMatch(shown[m], /[A-Za-z]/, m + ' 的提示里不能有英文或字段代码：' + shown[m]);
     }
     // 中文冒号、整句，不写英文冒号（“客户: …”）
-    for (const m of dataManagementModules) assert.doesNotMatch(shown[m], /: /, m + ' 的提示用中文冒号：' + shown[m]);
+    for (const m of recordKinds) assert.doesNotMatch(shown[m], /: /, m + ' 的提示用中文冒号：' + shown[m]);
     assert.match(shown.orders, /客户：请选择客户/);
     assert.match(shown.orders, /明细第1项的产品：请选择产品/);
     // 单价的“分”编辑窗里不显示，按“单价（元）”那一格说
@@ -141,7 +134,7 @@ test('数据管理每个模块的每个可编辑字段都有中文名（编辑�
     if (def.innerType) return keys(def.innerType, parent);
     return [];
   };
-  assert.deepEqual([...dataManagementModules].sort(), Object.keys(schemas).sort());
+  assert.deepEqual([...recordKinds].sort(), Object.keys(schemas).sort());
   // 确实顺着结构找到了：送货单的计划日期、到货明细里的纸板（item）、预估成本里的几项
   assert.ok(keys(deliverySchema).some(([k]) => k === 'plannedDate'));
   assert.ok(keys(arrivalSchema).some(([k, parent]) => k === 'name' && parent === 'item'));
@@ -208,7 +201,7 @@ test('数据管理编辑窗不露内部编号和英文代码：关联字段的�
     const sent = submittedInput('orders', { ...shown, lines: [{ ...linesOf(shown)[0], unitPriceExact: '2.5' }] });
     assert.deepEqual([linesOf(sent)[0].unitPriceCents, linesOf(sent)[0].unitPriceExact], [250, '2.5']);
     f.service.execute(command('orders', 'update', [record.record], sent), f.who, 's');
-    const saved = must(sales(f.store).order(f.order.id, true), '保存后订单');
+    const saved = must(salesWrites(f.store).order(f.order.id, true), '保存后订单');
     assert.deepEqual([saved.lines[0].unitPriceCents, saved.lines[0].unitPriceExact], [250, '2.5000']);
     // 单价清空：分也清空，由校验提示“请填写单价”，不按旧价存
     const cleared = submittedInput('orders', { ...shown, lines: [{ ...linesOf(shown)[0], unitPriceExact: '' }] });
@@ -218,7 +211,7 @@ test('数据管理编辑窗不露内部编号和英文代码：关联字段的�
     const priced = submittedInput('products', { ...editableInput('products', product.input), priceExact: '3.456' });
     assert.deepEqual([priced.priceCents, priced.priceExact], [346, '3.456']);
     f.service.execute(command('products', 'update', [product.record], priced), f.who, 's');
-    const savedProduct = must(sales(f.store).product(f.product.id), '保存后产品');
+    const savedProduct = must(salesWrites(f.store).product(f.product.id), '保存后产品');
     assert.deepEqual([savedProduct.priceCents, savedProduct.priceExact], [346, '3.4560']);
     assert.equal(editableInput('products', f.service.list('products', f.who).records[0].input).priceExact, '3.456');
     // 预估成本按元填，格式不对直接说中文
@@ -245,7 +238,7 @@ test('数据管理编辑窗不露内部编号和英文代码：关联字段的�
     assert.equal(serverCosts(100_000_000).success, true);
     assert.match(String(serverCosts(100_000_001).error?.issues[0]?.message), /金额不能超过 1000000 元/);
     // 新建模板的日期用共用的 today()，不各写一份时区换算
-    const source = readFileSync('server/admin/data-management-service.ts', 'utf8');
+    const source = readFileSync('modules/admin/server/data-management-service.ts', 'utf8');
     assert.doesNotMatch(source, /toLocaleDateString|Asia\/Shanghai/);
     assert.match(source, /today\(\)/);
   } finally {
@@ -329,10 +322,10 @@ test('数据管理订单的预估成本：新建和没有成本的订单摊开�
     // 编辑窗里按元填，存的是分
     edit.costs = { material: '1', processing: '0.5', waste: '0.10', other: '0', basis: '虚构估算' };
     f.service.execute(command('orders', 'update', [blank], submittedInput('orders', edit)), f.who, 's');
-    assert.deepEqual(must(sales(f.store).order(blank.id, true), '保存后订单').costs, { material: 100, processing: 50, waste: 10, other: 0, basis: '虚构估算' });
+    assert.deepEqual(must(salesWrites(f.store).order(blank.id, true), '保存后订单').costs, { material: 100, processing: 50, waste: 10, other: 0, basis: '虚构估算' });
     // 只填了一部分：照样提交，由校验提示缺哪项（规则没改）
     const partial = { ...edit, costs: { material: '1', processing: null, waste: null, other: null, basis: '' } };
-    const current = must(sales(f.store).order(blank.id, true), '订单');
+    const current = must(salesWrites(f.store).order(blank.id, true), '订单');
     assert.throws(
       () => f.service.execute(command('orders', 'update', [current], submittedInput('orders', partial)), f.who, 's'),
       /加工成本（元）：请填写有效金额/,
@@ -386,12 +379,12 @@ test('数据管理订单编辑窗：预估成本填得不对，原因写在那�
     assert.doesNotMatch(field('加工成本（元）'), /aria-invalid|form-field-error/);
     assert.doesNotMatch(html, /form-message/);
     // 点保存时滚过去：有顶上的报错滚到它，没有就把光标放到第一个标红的格子；改着某一格时不抢光标
-    const dialog = readFileSync('src/admin/DataManagementRecordDialog.tsx', 'utf8');
+    const dialog = readFileSync('modules/admin/web/DataManagementRecordDialog.tsx', 'utf8');
     assert.match(dialog, /messageRef\.current\?\.firstElementChild\?\.scrollIntoView/);
     assert.match(dialog, /querySelector<HTMLElement>\('\[aria-invalid="true"\]'\)[\s\S]*?\.focus\(/);
     assert.match(dialog, /\}, \[attempt, error\]\);/);
     assert.match(dialog, /setAttempt\(\(n\) => n \+ 1\);\s*save\(\);/);
-    const editor = readFileSync('src/admin/DataManagementEditor.tsx', 'utf8');
+    const editor = readFileSync('modules/admin/web/DataManagementEditor.tsx', 'utf8');
     assert.match(editor, /e instanceof RecordInputError[\s\S]*?setFieldErrors\(e\.fields\)/);
     // 服务端：只填了一项，其余几项和依据空着，退回的原因按编辑窗的叫法、中文冒号、整句，不写“预估成本 加工成本: …”
     const partial = { ...shown, costs: { material: '1', processing: null, waste: null, other: null, basis: '' } };
@@ -438,7 +431,7 @@ test('数据管理编辑产品：所属客户一格按编辑窗读的候选列�
 test('数据管理编辑没定客户的已有产品：编辑窗内容里有 customerId: null，“客户”一格在、能选客户', () => {
   const f = basics();
   try {
-    const free = sales(f.store).createProduct(productSchema.parse({ name: '虚构没定客户的箱' }));
+    const free = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构没定客户的箱' }));
     const listed = must(f.service.list('products', f.who).records.find((r) => r.record.id === free.id), '产品记录');
     const value = editableInput('products', viaJsonList([listed.input])[0]);
     assert.ok(Object.hasOwn(value, 'customerId'), '编辑窗内容里有客户这一项');

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { businessSettingsTab } from '../shared/assistant/index';
-import type { SettingsTab } from '../shared/ai/index';
-import { financeOnlyPageAllowed, pageHref, pageIdOf, type PageId } from '../shared/core/index';
-import { isFinancePage } from '../shared/finance/index';
-import { importServices } from './import/index';
-import { inboxService } from './inbox/index';
-import { canEditBusiness, listen, readNotice, refreshOnReturn, type AuthState, type NoticeDetail, type NoticeTone } from './ui/index';
+import { businessSettingsTab } from '../modules/assistant/shared/index';
+import type { SettingsTab } from '../modules/ai/shared/index';
+import { financeOnlyPageAllowed, pageHref, pageIdOf, type PageId } from '../modules/core/shared/index';
+import { isFinancePage } from '../modules/finance/shared/index';
+import { importServices } from '../modules/import/web/index';
+import { inboxService } from '../modules/inbox/web/index';
+import { canEditBusiness, listen, readNotice, refreshOnReturn, type AuthState, type NoticeDetail, type NoticeTone } from '../modules/core/web/index';
 
 /* 外壳（App）的几件事：地址栏上的页面、导航角标、底部提示、快捷键、换账号后重新加载。 */
 

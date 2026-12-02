@@ -1,0 +1,30 @@
+/* 标题栏上的“重启更新”胶囊：小窗背景透明，胶囊占满小窗（大小只在 capsule.rs 定义）。
+   配色同离线页的“重试”按钮（品牌深青），字号和 Windows 标题栏文字相近 */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+.install {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 100%;
+  border-radius: 999px;
+  background: #1f3d44;
+  color: #fff;
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  user-select: none;
+}
+
+.install:hover {
+  background: #2b5560;
+}

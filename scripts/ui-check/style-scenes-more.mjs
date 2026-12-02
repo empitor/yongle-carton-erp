@@ -21,7 +21,7 @@ import {
 
 const PHONE = ['mobile-light', 'mobile-dark'];
 
-/** 页面提示（src/ui/events.ts 的 notify 发的 erp-notice 事件），等提示条出来 */
+/** 页面提示（modules/core/web/events.ts 的 notify 发的 erp-notice 事件），等提示条出来 */
 const toast = (message, tone) => async (page) => {
   await emit(page, 'erp-notice', { message, tone });
   await page.locator('.toast').waitFor({ timeout: 3000 });

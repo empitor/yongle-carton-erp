@@ -1,0 +1,29 @@
+.recycle-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.recycle-picker select {
+  width: auto;
+  min-width: 160px;
+}
+.recycle-heading {
+  padding: 0 0 var(--space-lg);
+  margin: 0 0 var(--space-sm);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-sm);
+}
+.recycle-heading p {
+  margin: 0 0 var(--space-sm);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  flex-basis: 100%;
+}
+.recycle-heading .record-view-tabs {
+  margin: 0;
+}

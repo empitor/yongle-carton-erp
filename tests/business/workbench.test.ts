@@ -1,20 +1,20 @@
-// 工作台和今日队列（server/overview/workbench.ts）：读真实待办、跨日计划和当日实绩，把订单、采购分到逾期、未排产、
+// 工作台和今日队列（modules/overview/server/workbench.ts）：读真实待办、跨日计划和当日实绩，把订单、采购分到逾期、未排产、
 // 待下单、到货待登记；有客户料号的纸箱从完工到部分送货走一遍。内存库、虚构数据。
-import { sales } from '../../server/sales/index.js';
-import { trackedOrder, trackOrders } from '../../server/orders/index.js';
+import { salesWrites } from '../support/sales-writes.js';
+import { trackedOrder, trackOrders } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { Store } from '../../server/core/index.js';
-import { OperationsService } from '../../server/operations/index.js';
-import { OrderBatchService } from '../../server/operations/index.js';
-import { ManualProductionCompletion } from '../../server/flow/production/production-completion.js';
-import { WarehouseDaily } from '../../server/flow/index.js';
-import { registerArrival } from '../../server/flow/index.js';
-import { buildWorkbench, buildToday } from '../../server/overview/workbench.js';
-import { relatedBusiness } from '../../server/overview/related-business.js';
-import { customerSchema, orderSchema, productSchema, specification } from '../../shared/business/index.js';
-import { deliveryCandidates } from '../../shared/business/index.js';
+import { Store } from '../../modules/core/server/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import { OrderBatchService } from '../../modules/operations/server/index.js';
+import { ManualProductionCompletion } from '../../modules/flow/server/production/production-completion.js';
+import { WarehouseDaily } from '../../modules/flow/server/index.js';
+import { withArrivalView } from '../support/receive-fixture.js';
+import { buildWorkbench, buildToday } from '../../modules/overview/server/workbench.js';
+import { relatedBusiness } from '../../modules/overview/server/related-business.js';
+import { customerSchema, orderSchema, productSchema, salesForOperations } from '../../modules/sales/shared/index.js';
+import { deliveryCandidates } from '../../modules/flow/shared/index.js';
 import { workbenchFixture } from '../support/flow-fixture.js';
 import { shipOnDocDate } from '../support/ship-date.js';
 import { actor } from '../support/actor-fixture.js';
@@ -25,14 +25,13 @@ test('工作台读取真实待办、跨日计划与当日实绩，读取及登�
   const f = workbenchFixture(actor);
   try {
     assert.equal(buildWorkbench(f.store, date).toOrder, 1);
-    const ordered = f.flow.stock.savePurchase({ ...f.purchase, version: f.purchase.version, status: '已订货' }, actor, f.purchase.id);
+    const ordered = f.ops.savePurchase({ ...f.purchase, version: f.purchase.version, status: '已订货' }, actor, f.purchase.id);
     // 改成已订货时自动建好订货单；按它登记一张待入库的到货（AI 识别送货单那样，还没核对）
     const batches = new OrderBatchService(f.store);
     const batchId = batches.batchIdOf(ordered.id);
     assert.ok(batchId);
     const batch = batches.view(batchId);
-    const pending = registerArrival(
-      f.store,
+    const pending = withArrivalView(f.ops.registerArrival(
       { batchId: batch.id },
       {
         expectedVersion: batch.version,
@@ -43,7 +42,7 @@ test('工作台读取真实待办、跨日计划与当日实绩，读取及登�
         rows: [{ key: batch.rows[0].key, quantity: '500' }],
       },
       actor,
-    );
+    ));
     const before = f.ops.balance(f.raw.id),
       work = buildWorkbench(f.store, date);
     assert.deepEqual(
@@ -69,11 +68,11 @@ test('工作台读取真实待办、跨日计划与当日实绩，读取及登�
 test('今日队列把真实记录分到逾期、未排产、待下单和到货待登记', () => {
   const store = new Store(':memory:'),
     ops = new OperationsService(store),
-    customer = sales(store).createCustomer(customerSchema.parse({ name: '虚构客户' })),
-    product = sales(store).createProduct(productSchema.parse({ name: '虚构箱' }));
+    customer = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构客户' })),
+    product = salesWrites(store).createProduct(productSchema.parse({ name: '虚构箱' }));
   try {
     const order = (deliveryDate: string, status = '已确认') =>
-      sales(store).saveOrder(
+      salesWrites(store).saveOrder(
         orderSchema.parse({
           customerId: customer.id,
           orderDate: '2026-10-01',
@@ -143,9 +142,9 @@ test('有客户料号的纸箱从整批完工到部分送货：成品规格按�
     completion.execute({ input, previewDigest: completion.preview(input, actor).previewDigest }, actor);
     const stock = new OperationsService(f.store).items().find((s) => s.kind === 'finished');
     assert.ok(stock);
-    assert.equal(stock.specification, specification(f.product));
+    assert.equal(stock.specification, salesForOperations.specification(f.product));
     assert.notEqual(stock.specification, '000123');
-    assert.equal(deliveryCandidates(stock, f.customer.id, trackOrders(f.store, sales(f.store).orders())).length, 1);
+    assert.equal(deliveryCandidates(stock, f.customer.id, trackOrders(f.store, salesWrites(f.store).orders())).length, 1);
     const doc = f.flow.save(
       'delivery',
       { date, customerId: f.customer.id, lines: [{ stockId: stock.id, orderId: f.order.id, orderLineId: f.order.lines[0].id, quantity: '40' }] },

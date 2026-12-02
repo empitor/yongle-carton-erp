@@ -1,0 +1,53 @@
+@media (max-width: 700px) {
+
+  /* 今日和可发货：单号一行，内容一行，状态和操作一行 */
+  .queue-row {
+    flex-wrap: wrap;
+    gap: var(--space-2xs) var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    height: auto;
+  }
+  .queue-row .queue-main {
+    display: block !important;
+    flex: 1 1 100%;
+    order: 2;
+    white-space: normal;
+  }
+  .queue-row .queue-note {
+    order: 3;
+    flex: 1;
+    white-space: normal;
+  }
+}
+
+.flow-records .section-heading {
+  min-height: 36px;
+  padding: var(--space-3xs) var(--space-md);
+}
+.flow-records .section-heading h3 {
+  font-weight: 400;
+}
+.flow-records .section-heading > button {
+  margin-left: auto;
+}
+.arrival-warehouse {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 700px) {
+
+  /* 今日和可发货：单号一行，内容一行，状态和操作一行 */
+  .arrival-warehouse {
+    grid-template-columns: minmax(0, 1fr) !important;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .arrival-warehouse > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+.detail-panel-body .receipt-history td > strong {
+  white-space: nowrap;
+}

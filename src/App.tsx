@@ -1,8 +1,8 @@
 import { Suspense, useState } from 'react';
 import { AlertCircle, Check, Info } from 'lucide-react';
-import { APP_VERSION, financeOnlyAccount, pageHref, pageTitle } from '../shared/core/index';
-import { isFinancePage } from '../shared/finance/index';
-import { BrandLogo, canEditBusiness, canViewFinance, ErrorBoundary, FormMessage, PageHeading, useAuthState, useBackLayer, type AuthState } from './ui/index';
+import { APP_VERSION, financeOnlyAccount, pageHref, pageTitle } from '../modules/core/shared/index';
+import { isFinancePage } from '../modules/finance/shared/index';
+import { BrandLogo, canEditBusiness, canViewFinance, ErrorBoundary, FormMessage, PageHeading, useAuthState, useBackLayer, type AuthState } from '../modules/core/web/index';
 import { useAppHome } from './app-bridge';
 import { FilingLine } from './FilingLine';
 import LoginScreen from './LoginScreen';
@@ -12,8 +12,8 @@ import AppTopbar from './AppTopbar';
 import { MobileSubNav, MobileTabBar, useMobileTables } from './mobile/MobileNav';
 import { useAppContentStretch } from './mobile/content-stretch';
 import CommandPalette from './CommandPalette';
-import { useAppShareAccount } from './import/index';
-import { SuperModeBanner } from './admin/index';
+import { useAppShareAccount } from '../modules/import/web/index';
+import { superModeViews } from '../modules/admin/web/index';
 import {
   AccountManagement,
   AiSettingsHub,
@@ -24,8 +24,8 @@ import {
   OperationsPage,
   OrderImportPage,
 } from './lazy-pages';
-import { RecordPages, recordPages } from './records/index';
-import { GuidePage } from './system/index';
+import RecordPages, { isRecordPage } from './RecordPages';
+import { GuidePage } from '../modules/system/web/index';
 import {
   homePage,
   ownHeading,
@@ -76,7 +76,6 @@ function Shell({ auth, actor }: { auth: AuthState; actor: NonNullable<AuthState[
   useAppHome(page === home, () => navigate(pageHref(home)));
   // 安卓 App 分享来的文件：这个账号进不了 AI 导入就回绝
   useAppShareAccount(pageAllowed('ai-import', financeOnly));
-  const recordPage = (recordPages as readonly string[]).includes(page);
   return (
     <div className="shell">
       <aside className={menu ? 'sidebar open' : 'sidebar'}>
@@ -108,7 +107,7 @@ function Shell({ auth, actor }: { auth: AuthState; actor: NonNullable<AuthState[
         />
         <main className={page === 'ai-import' ? 'import-main' : ''}>
           <MobileSubNav page={page} route={routeKey} navigate={navigate} />
-          {superMode && !actor.localAdministrator && <SuperModeBanner until={actor.superAdminUntil} />}
+          {superMode && !actor.localAdministrator && <superModeViews.Banner until={actor.superAdminUntil} />}
           {/* 今日、订单、客户、产品、归档：一直挂着，换页后筛选和归档页选的类型还在 */}
           <RecordPages
             page={page}
@@ -119,19 +118,7 @@ function Shell({ auth, actor }: { auth: AuthState; actor: NonNullable<AuthState[
             title={pageTitle(page)}
             notify={notify}
           />
-          <ErrorBoundary key={page}>
-            <Suspense fallback={<p role="status">正在打开页面…</p>}>
-              {!recordPage && !ownHeading(page) && <PageHeading title={pageTitle(page)} />}
-              {notice && <Toast notice={notice} />}
-
-              <CurrentPage page={page} routeKey={routeKey} finance={finance} actor={actor} pending={auth.pendingRequests || 0} />
-              <footer>
-                宁波甬勒包装制品有限公司 · 管理系统
-                <FilingLine filing={auth.filing} />
-                <span>v{APP_VERSION}</span>
-              </footer>
-            </Suspense>
-          </ErrorBoundary>
+          <ShellPage {...{ auth, actor, page, routeKey, finance, notice }} />
         </main>
       </div>
       <MobileTabBar page={page} financeOnly={financeOnly} navigate={navigate} />
@@ -140,6 +127,29 @@ function Shell({ auth, actor }: { auth: AuthState; actor: NonNullable<AuthState[
       </Suspense>
       {palette && !financeOnly && <CommandPalette canEdit={canCreate} close={() => setPalette(false)} />}
     </div>
+  );
+}
+
+function ShellPage({ auth, notice, ...pageProps }: Omit<Parameters<typeof CurrentPage>[0], 'pending'> & {
+  auth: AuthState;
+  notice: ReturnType<typeof useNotice>['notice'];
+}) {
+  const { page } = pageProps;
+  const recordPage = isRecordPage(page);
+  return (
+    <ErrorBoundary key={page}>
+      <Suspense fallback={<p role="status">正在打开页面…</p>}>
+        {!recordPage && !ownHeading(page) && <PageHeading title={pageTitle(page)} />}
+        {notice && <Toast notice={notice} />}
+
+        <CurrentPage {...pageProps} pending={auth.pendingRequests || 0} />
+        <footer>
+          宁波甬勒包装制品有限公司 · 管理系统
+          <FilingLine filing={auth.filing} />
+          <span>v{APP_VERSION}</span>
+        </footer>
+      </Suspense>
+    </ErrorBoundary>
   );
 }
 

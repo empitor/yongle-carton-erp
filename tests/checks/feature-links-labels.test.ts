@@ -1,21 +1,21 @@
 /**
  * 一件事一条链路（AGENTS.md）的自动检查之四：按钮文字。带动作词的按钮应当是某条业务动作
- * （shared/assistant/ui-actions.ts）登记的叫法，或在下面的通用白名单里；带数量的按开头比（“安排送货（3 张）”算“安排送货”）。
+ * （tests/checks/feature-actions.ts）登记的叫法，或在下面的通用白名单里；带数量的按开头比（“安排送货（3 张）”算“安排送货”）。
  * 对不上的列出来并失败（直接跑 node --import tsx tests/checks/feature-links-labels.test.ts 看清单）。
  * 取字的范围见 tests/checks/feature-links-scan.ts 的 buttonTexts。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-// 独立运行本文件时先加载全站页面登记（ui-capabilities.ts 顶层会调 pageHref）
-import '../../shared/accounts/index.js';
-import '../../shared/ai/index.js';
-import '../../shared/business/index.js';
-import '../../shared/finance/index.js';
-import '../../shared/import/index.js';
-import '../../shared/inbox/index.js';
-import '../../shared/system/index.js';
-import { uiActions } from '../../shared/assistant/ui-actions.js';
-import { uiCapabilities } from '../../shared/assistant/ui-capabilities.js';
+// 独立运行本文件时先加载全站页面登记（feature-capabilities.ts 顶层会调 pageHref）
+import '../../modules/accounts/shared/index.js';
+import '../../modules/ai/shared/index.js';
+import "../../shared/business-pages/index.js";
+import '../../modules/finance/shared/index.js';
+import '../../modules/import/shared/index.js';
+import '../../modules/inbox/shared/index.js';
+import '../../modules/system/shared/index.js';
+import { uiActions } from './feature-actions.js';
+import { uiCapabilities } from './feature-capabilities.js';
 import { buttonTexts } from './feature-links-scan.js';
 
 const actionWords = /登记|安排|撤销|取消|归档|恢复|删除|更正|核对|确认|导出|作废|冲销|停用|编辑/;

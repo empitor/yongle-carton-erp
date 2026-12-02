@@ -1,11 +1,11 @@
-import { sales } from '../../server/sales/index.js';
-import type { FlowKind } from '../../shared/business/index.js';
+import { sales, saveBusinessRecord } from '../../modules/sales/server/index.js';
+import type { FlowKind } from '../../modules/flow/shared/index.js';
 import { pageActor } from './actor-fixture.js';
 import { randomUUID } from 'node:crypto';
-import { Store, localAdministratorActor, type Actor, count } from '../../server/core/index.js';
-import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
-import { DataManagementService } from '../../server/admin/data-management-service.js';
-import { createBusinessService } from '../../server/orders/index.js';
+import { Store, localAdministratorActor, type Actor, count } from '../../modules/core/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { DataManagementService } from '../../modules/admin/server/data-management-service.js';
+
 import { saveDoc } from './receive-fixture.js';
 import { businessBase, standardRecords } from './business-base-fixture.js';
 import { viewAs } from './read-result.js';
@@ -131,7 +131,7 @@ export function splitDeliveryFixture() {
   const editOrder = (id: number, patch: Record<string, unknown>, who: Actor = f.who) => {
     const current = sales(f.store).order(id);
     if (!current) throw new Error('测试数据：没有订单 ' + id);
-    return createBusinessService(f.store).execute(
+    return saveBusinessRecord(f.store,
       { entity: 'orders', action: 'update', id, input: { ...current, ...patch } },
       { source: 'manual-ui', operatorId: who.id, superAdminMode: true, actor: who },
     );

@@ -1,7 +1,8 @@
 // 助手的系统维护（状态、体检、备份、清空预览）、收件箱手动添加和读取、唛头挂上和移除这几个工具本身（extra-tools.ts、tools/system.ts、
 // tools/documents-inbox.ts）。
 // 内存库或临时目录、虚构数据。
-import { sales, MarkService } from '../../server/sales/index.js';
+import { MarkService } from '../../modules/sales/server/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { z } from 'zod';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,18 +11,18 @@ import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { assistantDeps, assistantFixture, confirmCard, makeSettings, systemDeps } from '../support/assistant-fixture.js';
-import { Store, count, type Actor, localAdministratorActor } from '../../server/core/index.js';
-import { toolCatalog } from '../../server/assistant/tool-catalog.js';
-import { builtinPluginFor } from '../../server/assistant/plugins.js';
-import { AssistantExtraTools } from '../../server/assistant/extra-tools.js';
-import { AssistantAttachments } from '../../server/assistant/attachments.js';
-import type { ToolContext } from '../../server/assistant/tools/context.js';
-import type { WorkflowContext } from '../../server/assistant/order-import-state.js';
-import { field } from '../../server/assistant/chat/result-fields.js';
-import { documentInboxTools } from '../../server/assistant/tools/documents-inbox.js';
-import { resetPreview, systemBackup, systemCheck, systemStatus } from '../../server/assistant/tools/system.js';
-import { productSchema } from '../../shared/business/index.js';
-import type { AssistantAttachment } from '../../shared/assistant/index.js';
+import { Store, count, type Actor, localAdministratorActor } from '../../modules/core/server/index.js';
+import { toolCatalog } from '../../modules/assistant/server/tool-catalog.js';
+import { builtinPluginFor } from '../../modules/assistant/server/plugins.js';
+import { AssistantExtraTools } from '../../modules/assistant/server/extra-tools.js';
+import { AssistantAttachments } from '../../modules/assistant/server/attachments.js';
+import type { ToolContext } from '../../modules/assistant/server/tools/context.js';
+import type { WorkflowContext } from '../../modules/assistant/server/order-import-state.js';
+import { field } from '../../modules/assistant/server/chat/result-fields.js';
+import { documentInboxTools } from '../../modules/assistant/server/tools/documents-inbox.js';
+import { resetPreview, systemBackup, systemCheck, systemStatus } from '../../modules/assistant/server/tools/system.js';
+import { productSchema } from '../../modules/sales/shared/index.js';
+import type { AssistantAttachment } from '../../modules/assistant/shared/index.js';
 import { actor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
 
@@ -151,7 +152,7 @@ test('收件箱：手动添加文字和附件，不给内容就报错；列表�
 test('唛头：挂到产品、从产品上移除；只影响唛头（聊天里这两件事都先出确认卡片，见 assistant-boundaries）', async () => {
   const store = new Store(':memory:');
   try {
-    const product = sales(store).createProduct(productSchema.parse({ name: '虚构箱' }));
+    const product = salesWrites(store).createProduct(productSchema.parse({ name: '虚构箱' }));
     const { tools, context } = attachedFile(store, { name: '虚构唛头.png', ...pngInfo });
     const added = readAs(await tools.call('marks.add', { productId: product.id }, context), { id: z.number() });
     const service = new MarkService(store);
@@ -161,7 +162,7 @@ test('唛头：挂到产品、从产品上移除；只影响唛头（聊天里�
     const removed = await tools.call('marks.remove', args, ctx());
     assert.equal(field(removed, 'verified'), true);
     assert.equal(service.list(product.id).length, 0);
-    assert.ok(sales(store).product(product.id), '产品还在');
+    assert.ok(salesWrites(store).product(product.id), '产品还在');
     await assert.rejects(tools.call('marks.add', { productId: product.id }, ctx()), /哪一份附件/);
     const bad = attachedFile(store, { name: '虚构.docx', mime: 'application/msword', kind: 'office', transfer: 'file' });
     await assert.rejects(bad.tools.call('marks.add', { productId: product.id }, bad.context), /只支持/);

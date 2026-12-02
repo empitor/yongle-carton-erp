@@ -1,7 +1,7 @@
 // 模拟从域名访问（请求带 X-Forwarded-For，服务器不当成本机管理员）：账号菜单“系统维护”输错密码、进入超级管理员模式，
 // 横幅和窗口说明同一句；助手删除卡片改选库存处理，另一页改过后旧卡片被拒。和 operations 同一组，接在它后面。全部虚构数据。
 import { BASE, SP, fail, login, ok, openAssistant, openChrome, passwordOf, reviewButtonsFit, step as stepOn } from './lib.mjs';
-// 超级管理员模式的说明：页面顶上的横幅和“系统维护”窗口是同一句（src/App.tsx、src/admin/MaintenancePanel.tsx）
+// 超级管理员模式的说明：页面顶上的横幅和“系统维护”窗口是同一句（src/App.tsx、modules/admin/web/MaintenancePanel.tsx）
 const SUPER_SCOPE =
   '可以做平时会被拦下的维护操作，比如管理账号，修改 AI 设置、提示词、消息接入和助手工具启停，查看和修改已归档的记录，删除已核对的单据和档案，撤销生产任务、完工和采购退货，批准超出订单数量的发货；删已核对的单据和档案时，每次仍要核对会一起处理的记录，并输本人密码确认。';
 const adminPassword = passwordOf('虚构管理员');

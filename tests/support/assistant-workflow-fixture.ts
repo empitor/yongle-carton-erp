@@ -1,25 +1,25 @@
 // 聊天里识别导入订单的夹具：文件库（临时目录）、导入管理器、助手，模型替身按用户这句话调识别或正式导入。
-import { sales } from '../../server/sales/index.js';
-import { executeImports, importCard } from '../../server/assistant/order-import-card.js';
-import type { OrderImportState, WorkflowContext } from '../../server/assistant/order-import-state.js';
+import { salesWrites } from './sales-writes.js';
+import { executeImports, importCard } from '../../modules/assistant/server/order-import-card.js';
+import type { OrderImportState, WorkflowContext } from '../../modules/assistant/server/order-import-state.js';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { Store, type Actor } from '../../server/core/index.js';
-import { AssistantManager } from '../../server/assistant/manager.js';
-import type { AgentOptions } from '../../server/assistant/chat/agent-config.js';
-import type { ImportManager } from '../../server/import/manager.js';
-import { ReceiptAi } from '../../server/import/receipt-ai.js';
+import { Store, type Actor } from '../../modules/core/server/index.js';
+import { AssistantManager } from '../../modules/assistant/server/manager.js';
+import type { AgentOptions } from '../../modules/assistant/server/chat/agent-config.js';
+import type { ImportManager } from '../../modules/import/server/manager.js';
+import { ReceiptAi } from '../../modules/import/server/receipt-ai.js';
 import { assistantDeps, eventData, promptTable } from './assistant-fixture.js';
 import { testImports } from './order-import-fixture.js';
 import { fakeAiSettings, freshUserText, httpError, turnFailure } from './fake-deepseek.js';
 import type { ChatBody, ChatCall } from './fake-deepseek-wire.js';
 import { imageFixture } from './import-fixtures.js';
-import type { AiSettingsManager } from '../../server/ai/settings-manager.js';
-import type { AiTransport } from '../../server/ai/transport.js';
-import { customerSchema, productSchema } from '../../shared/business/index.js';
-import { today } from '../../shared/core/domain.js';
+import type { AiSettingsManager } from '../../modules/ai/server/settings-manager.js';
+import type { AiTransport } from '../../modules/ai/server/transport.js';
+import { customerSchema, productSchema } from '../../modules/sales/shared/index.js';
+import { today } from '../../modules/core/shared/domain.js';
 import { actor as baseActor, grant } from './actor-fixture.js';
 
 /** 能识别导入的账号 */
@@ -104,11 +104,11 @@ async function reviewWorkspace(store: Store, imports: ImportManager, o: Reviewed
     w.draft.lines.map((line) => {
       const name = line.fields.productName.value;
       if (name === null) throw new Error('识别结果里有一行没有产品名');
-      const p = sales(store).products().find((p) => p.name === name) || sales(store).createProduct(productSchema.parse({ name }));
+      const p = salesWrites(store).products().find((p) => p.name === name) || salesWrites(store).createProduct(productSchema.parse({ name }));
       return [line.id, { mode: 'existing' as const, id: p.id, version: p.version }];
     }),
   );
-  const c = sales(store).customers()[0];
+  const c = salesWrites(store).customers()[0];
   const customer = o.newCustomer ? { mode: 'new' as const } : { mode: 'existing' as const, id: c.id, version: c.version };
   return imports.mapping(w.id, { expectedRevision: w.revision, mapping: { customer, products, roundingPolicy: 'exact-cents' } }, actor);
 }
@@ -150,7 +150,7 @@ export function createOrderWorkflowFixture(
   const { prompts, imports, built } = workflowDeps(store, dir, settings, options.receiptSettings ?? settings),
     { execution } = built.deps,
     manager = new AssistantManager(built.deps, { agent: options.agent });
-  sales(store).createCustomer(customerSchema.parse({ name: '聊天验收客户' }));
+  salesWrites(store).createCustomer(customerSchema.parse({ name: '聊天验收客户' }));
   const thread = manager.create(actor),
     events: { event: string; data: Record<string, unknown> }[] = [];
   const send = (text: string, attachmentIds: string[] = [], requestId = randomUUID(), who: Actor = actor) =>

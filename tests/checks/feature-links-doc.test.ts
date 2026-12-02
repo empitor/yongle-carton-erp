@@ -5,10 +5,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { flowKinds } from '../../shared/business/index.js';
-import { isPageHref, isPageId, pageIdOf, pageParams, pages as registeredPages } from '../../shared/core/index.js';
-import { promptModules } from '../../shared/ai/index.js';
-import { toolCatalog } from '../../server/assistant/tool-catalog.js';
+import { flowKinds } from '../../modules/flow/shared/index.js';
+import { isPageHref, isPageId, pageIdOf, pageParams, pages as registeredPages } from '../../modules/core/shared/index.js';
+import { promptModules } from '../../modules/ai/shared/index.js';
+import { toolCatalog } from '../../modules/assistant/server/tool-catalog.js';
 import { hasRouteUnder, serverRouteList } from './server-routes.js';
 
 const files = ['档案和订单', '库存和单据', '识别导入', '财务', '账号设置系统', '助手'].map(
@@ -19,7 +19,7 @@ const files = ['档案和订单', '库存和单据', '识别导入', '财务', '
 const named: Record<string, { values: readonly string[]; why: string }> = {
   模块: {
     values: promptModules.map((m) => m.id),
-    why: '每个提示词模块挂在自己的地址下（shared/ai/prompt-modules.ts 的 apiPath），表里写一行 <模块> 代替三行',
+    why: '每个提示词模块挂在自己的地址下（modules/ai/shared/prompt-modules.ts 的 apiPath），表里写一行 <模块> 代替三行',
   },
 };
 /** 路由的 :变量 段表里写成具体的词的：哪条路由（变量段统一写 :id）、认哪些词、为什么 */
@@ -165,11 +165,11 @@ test('表里写的 #页面 都是登记过的页面，带的参数这一页都�
   const bad = rows.flatMap((r) =>
     pagesIn(r).flatMap((href) => {
       const id = pageIdOf(href);
-      if (!isPageHref(href) || !id) return [`${at(r)} ${href}：shared/core/pages.ts 没有这一页，照现在的页面编号改`];
+      if (!isPageHref(href) || !id) return [`${at(r)} ${href}：modules/core/shared/pages.ts 没有这一页，照现在的页面编号改`];
       const params: Record<string, unknown> = pageParams(id, href);
       return [...new URLSearchParams(href.split('?')[1] ?? '').keys()]
         .filter((k) => params[k] === undefined || params[k] === false)
-        .map((k) => `${at(r)} ${href}：${id} 页不认参数 ${k}（看 shared/core/pages.ts 的 pageReaders），照页面现在的写法改`);
+        .map((k) => `${at(r)} ${href}：${id} 页不认参数 ${k}（看 modules/core/shared/pages.ts 的 pageReaders），照页面现在的写法改`);
     }),
   );
   assert.deepEqual(bad, []);
@@ -180,7 +180,7 @@ test('助手工具列写的都是工具目录里的工具', () => {
   const bad = tableRows.flatMap(({ t: table, r }) =>
     toolsIn(r.cells[table.tool] ?? '')
       .filter((t) => !names.has(t))
-      .map((t) => `${at(r)} ${t}：server/assistant/tool-catalog.ts 没有这个工具，改成现在的名字或删掉`),
+      .map((t) => `${at(r)} ${t}：modules/assistant/server/tool-catalog.ts 没有这个工具，改成现在的名字或删掉`),
   );
   assert.deepEqual(bad, []);
 });

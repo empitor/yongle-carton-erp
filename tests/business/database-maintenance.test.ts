@@ -1,20 +1,21 @@
+import { rows } from '../support/table-rows.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
 // 删除引擎删记录、归档和恢复、管理员直接改已确认的单据：原表、流水、归档标记、外键都对得上。
-import { sales } from '../../server/sales/index.js';
-import { trackedOrder } from '../../server/orders/index.js';
+import { salesWrites } from '../support/sales-writes.js';
+import { trackedOrder } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { count, exists, many, one, rows } from '../../server/core/index.js';
-import { businessRecords, changeLifecycle } from '../../server/lifecycle/index.js';
-import { orderSchema } from '../../shared/business/index.js';
+import { count, exists, many, one } from '../../modules/core/server/index.js';
+import { businessRecords, changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { orderSchema } from '../../modules/sales/shared/index.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
-import { FlowService } from '../../server/flow/index.js';
-import { flowStatusText } from '../../shared/business/index.js';
+import { flowStatusText } from '../../modules/flow/shared/index.js';
 import { fixture } from '../support/maintenance-fixture.js';
 import { applyCorrection, archiveDoc, previewCorrection } from '../support/receive-fixture.js';
-import { correctDocument, planCorrection } from '../../server/flow/index.js';
-import { field } from '../../server/assistant/chat/result-fields.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
+import { field } from '../../modules/assistant/server/chat/result-fields.js';
 import { must } from '../support/read-result.js';
 
 
@@ -60,7 +61,7 @@ test('还有库存的库存品不能归档，但能删：库存品和它的流�
     assert.equal(archived.results[0].success, false);
     f.del('stock_items', current);
     assert.equal(f.store.db.prepare('SELECT id FROM stock_items WHERE id=?').get(current.id), undefined);
-    assert.equal(f.flow.views.purchases(true)[0].lines[0].stockItemId, null);
+    assert.equal(f.ops.views.purchases(true)[0].lines[0].stockItemId, null);
     assert.deepEqual(f.flow.list('arrival', true)[0].movements, []);
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
   } finally {
@@ -115,7 +116,7 @@ test('归档只保留并隐藏记录，恢复只针对归档；未完成采购�
       false,
     );
     f.del('purchases', f.purchase);
-    assert.equal(new FlowService(f.store).views.purchases(true).length, 0);
+    assert.equal(new OperationsService(f.store).views.purchases(true).length, 0);
     f.store.db.prepare("UPDATE orders SET status='已发货' WHERE id=?").run(f.order.id);
     const item = { id: f.order.id, version: f.order.version };
     assert.equal(
@@ -123,14 +124,14 @@ test('归档只保留并隐藏记录，恢复只针对归档；未完成采购�
         .success,
       true,
     );
-    assert.equal(sales(f.store).orders().length, 0);
-    assert.equal(sales(f.store).orders(true).length, 1);
+    assert.equal(salesWrites(f.store).orders().length, 0);
+    assert.equal(salesWrites(f.store).orders(true).length, 1);
     assert.equal(
       changeLifecycle(f.store, 'orders', { action: 'restore', items: [item] }, f.who).results[0]
         .success,
       true,
     );
-    assert.equal(sales(f.store).orders().length, 1);
+    assert.equal(salesWrites(f.store).orders().length, 1);
   } finally {
     f.store.close();
   }
@@ -193,7 +194,7 @@ test('已入库完工 860、已发货 100：更正成 850 不用先撤销送货�
     f.delivery();
     const n = f.flow.list(undefined, true).length;
     const v = { expectedVersion: p.version, reason: '虚构：多登记了 10 只', goodQuantity: '850' };
-    const saved = f.flow.get(correctDocument(f.store, p.id, { ...v, previewDigest: planCorrection(f.store, p.id, v, f.who).previewDigest, requestId: randomUUID() }, f.who).replacementId);
+    const saved = f.flow.get(documentCorrections.correctDocument(f.store, p.id, { ...v, previewDigest: documentCorrections.planCorrection(f.store, p.id, v, f.who).previewDigest, requestId: randomUUID() }, f.who).replacementId);
     assert.deepEqual([saved.status, saved.correctionOf, f.flow.get(p.id).status], ['confirmed', p.id, 'reversed']);
     assert.equal(f.flow.list(undefined, true).length, n + 1);
     assert.equal(f.ops.balance(f.finished.id), 750000);
@@ -226,7 +227,7 @@ test('AI删除、归档、恢复使用不同操作，已归档记录删除后在
       id: f.order.id,
       action: 'archive',
     });
-    assert.ok(sales(f.store).order(f.order.id, true));
+    assert.ok(salesWrites(f.store).order(f.order.id, true));
     assert.equal(f.store.archived('orders', f.order.id), true);
     await chat('恢复订单 ' + f.order.number, 'records.propose_lifecycle', {
       module: 'orders',
@@ -239,13 +240,13 @@ test('AI删除、归档、恢复使用不同操作，已归档记录删除后在
       id: f.order.id,
     });
     // 删除只生成方案，人在确认卡片上确认后才执行。
-    assert.ok(sales(f.store).order(f.order.id, true));
+    assert.ok(salesWrites(f.store).order(f.order.id, true));
     assert.equal(proposed.messages.at(-1)?.plans?.length, 1);
     // 确认卡片提交时带上卡片上看到的范围摘要
     const card = proposed.messages.at(-1)?.plans?.[0];
     assert.ok(card);
     a.manager.execute(card.id, { acknowledged: true, deletionDigest: field(card.args, 'deletionDigest') }, f.who, 's');
-    assert.equal(sales(f.store).order(f.order.id, true), undefined);
+    assert.equal(salesWrites(f.store).order(f.order.id, true), undefined);
     assert.equal(f.store.archived('orders', f.order.id), false);
     const tools = f.store.db
       .prepare(
@@ -264,13 +265,13 @@ test('有到货的采购可改计划到实收以下或更换供应商，旧实�
   const f = fixture();
   try {
     f.arrival();
-    let p = new FlowService(f.store).views.purchases(true)[0];
-    p = must(f.flow.stock.savePurchase({ ...p, status: p.baseStatus, lines: p.lines.map((l) => ({ ...l, quantity: '500' })) }, f.who, p.id), '改量后采购单');
+    let p = new OperationsService(f.store).views.purchases(true)[0];
+    p = must(f.ops.savePurchase({ ...p, status: p.baseStatus, lines: p.lines.map((l) => ({ ...l, quantity: '500' })) }, f.who, p.id), '改量后采购单');
     assert.equal(p.lines[0].quantity, '500');
     assert.equal(p.lines[0].receivedQuantity, '1000');
     assert.equal(p.status, '全部到货');
     const supplier = f.ops.saveSupplier({ name: '明确更正的另一供应商' }, f.who);
-    p = must(f.flow.stock.savePurchase({ ...p, status: p.baseStatus, supplierId: supplier.id }, f.who, p.id), '改供应商后采购单');
+    p = must(f.ops.savePurchase({ ...p, status: p.baseStatus, supplierId: supplier.id }, f.who, p.id), '改供应商后采购单');
     assert.equal(p.supplierId, supplier.id);
     assert.equal(p.lines[0].receivedQuantity, '0');
     assert.equal(f.ops.balance(f.raw.id), 1000000);
@@ -304,10 +305,10 @@ test('已归档的完工单要先恢复再更正：归档时预览就拒，恢�
     const production = f.production();
     archiveDoc(f.flow, production.id, false, f.who, production.version);
     const v = () => ({ expectedVersion: f.flow.get(production.id).version, reason: '虚构：多登记了', goodQuantity: '850' });
-    assert.throws(() => planCorrection(f.store, production.id, v(), f.who), /已归档，请先恢复再更正/);
+    assert.throws(() => documentCorrections.planCorrection(f.store, production.id, v(), f.who), /已归档，请先恢复再更正/);
     archiveDoc(f.flow, production.id, true, f.who, f.flow.get(production.id).version);
     const input = v(),
-      saved = correctDocument(f.store, production.id, { ...input, previewDigest: planCorrection(f.store, production.id, input, f.who).previewDigest, requestId: randomUUID() }, f.who);
+      saved = documentCorrections.correctDocument(f.store, production.id, { ...input, previewDigest: documentCorrections.planCorrection(f.store, production.id, input, f.who).previewDigest, requestId: randomUUID() }, f.who);
     assert.equal(f.flow.get(saved.replacementId).status, 'confirmed');
     assert.equal(f.ops.balance(f.finished.id), 850000);
     assert.equal(f.flow.list('production').length, 2);
@@ -320,7 +321,7 @@ test('已归档的完工单要先恢复再更正：归档时预览就拒，恢�
 test('删除订单时解除采购明细按行关联的这张订单（列进影响清单），之后这条采购照常到货入库', () => {
   const f = fixture();
   try {
-    const other = sales(f.store).saveOrder(
+    const other = salesWrites(f.store).saveOrder(
       orderSchema.parse({
         customerId: f.customer.id,
         orderDate: '2026-10-01',
@@ -338,9 +339,9 @@ test('删除订单时解除采购明细按行关联的这张订单（列进影�
       },
       f.who,
     );
-    const purchase = f.flow.views.purchases(true, created.id)[0];
+    const purchase = f.ops.views.purchases(true, created.id)[0];
     assert.equal(purchase.lines[0].customerOrderId, other.id, '这一行给另一张订单订料');
-    const order = must(sales(f.store).order(other.id), '订单'),
+    const order = must(salesWrites(f.store).order(other.id), '订单'),
       selection = { module: 'orders', items: [{ id: order.id, version: order.version }] },
       plan = f.service.preview(selection, f.who);
     const entry = must(plan.impact.find((r) => r.table === 'purchase_lines'), '采购明细影响');
@@ -348,7 +349,7 @@ test('删除订单时解除采购明细按行关联的这张订单（列进影�
     assert.deepEqual(entry.fields, ['customer_order_id']);
     assert.match(entry.name, new RegExp(purchase.number));
     f.service.delete({ ...selection, requestId: randomUUID(), deletionDigest: plan.digest }, f.who, 's');
-    const after = f.flow.views.purchases(true, purchase.id)[0];
+    const after = f.ops.views.purchases(true, purchase.id)[0];
     assert.equal(after.lines[0].customerOrderId ?? null, null, '明细上不再记着删掉的订单');
     assert.equal(
       must(one(f.store.db, rows.purchase_lines.pick({ customer_order_id: true }), 'SELECT customer_order_id FROM purchase_lines WHERE id=?', after.lines[0].id), '采购明细').customer_order_id,
@@ -356,7 +357,7 @@ test('删除订单时解除采购明细按行关联的这张订单（列进影�
       '订单外键列已置空（由通用的外键规划解除，不再靠单独的规划规则）',
     );
     assert.ok(after.version > purchase.version, '采购单版本加一');
-    assert.equal(sales(f.store).order(other.id, true), undefined);
+    assert.equal(salesWrites(f.store).order(other.id, true), undefined);
     // 这条采购到货：以前出入库流水挂到不存在的订单上，确认时报外键错误
     const arrival = f.flow.save(
       'arrival',
@@ -370,7 +371,7 @@ test('删除订单时解除采购明细按行关联的这张订单（列进影�
     );
     const done = f.base.check(arrival, {}, f.who);
     assert.equal(done.status, 'confirmed');
-    assert.equal(f.flow.views.purchases(true, purchase.id)[0].lines[0].receivedUnits, 300_000);
+    assert.equal(f.ops.views.purchases(true, purchase.id)[0].lines[0].receivedUnits, 300_000);
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
   } finally {
     f.store.close();
@@ -401,7 +402,7 @@ test('删除预览和删除不把唛头文件、助手附件这类大文件内�
     try {
       // 删一张不相干的生产任务，和删产品（唛头和没人再用的唛头文件一起删）
       f.del('task', task);
-      f.del('products', must(sales(f.store).product(f.product.id), '产品'));
+      f.del('products', must(salesWrites(f.store).product(f.product.id), '产品'));
     } finally {
       db.prepare = prepare;
     }
@@ -422,7 +423,7 @@ test('删除有更正关系的到货单：替代单删了，原单不再指向�
     const f = fixture();
     try {
       const original = f.arrival();
-      const current = () => f.flow.views.purchases(true, f.purchase.id)[0];
+      const current = () => f.ops.views.purchases(true, f.purchase.id)[0];
       const receipt = current().receipts.find((r) => r.effective) ?? assert.fail('采购单上没有有效的到货记录');
       const input = {
         expectedVersion: receipt.version,

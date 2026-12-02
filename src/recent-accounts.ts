@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DAY_MS } from '../shared/core/index';
+import { DAY_MS } from '../modules/core/shared/index';
 
 /** 这台设备用过的账号。只记用户名，不记密码或令牌。 */
 const KEY = 'erp-recent-accounts';

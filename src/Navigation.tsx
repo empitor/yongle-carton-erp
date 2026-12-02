@@ -28,14 +28,15 @@ import {
   UserCog,
 } from 'lucide-react';
 // 导航在模块顶层按全站分组构建菜单项，显式加载各模块的页面登记，确保独立引入 Navigation 时全站页面已就位
-import '../shared/accounts/index';
-import '../shared/ai/index';
-import '../shared/import/index';
-import '../shared/inbox/index';
-import '../shared/system/index';
-import { financePageIds, isFinancePage } from '../shared/finance/index';
-import { pageHref, pageTitle, pagesInGroup, type PageGroup, type PageId } from '../shared/core/index';
-import { productionViews, warehouseViews } from '../shared/business/index';
+import '../shared/business-pages/index';
+import '../modules/accounts/shared/index';
+import '../modules/ai/shared/index';
+import '../modules/import/shared/index';
+import '../modules/inbox/shared/index';
+import '../modules/system/shared/index';
+import { financePageIds, isFinancePage } from '../modules/finance/shared/index';
+import { pageHref, pageTitle, pagesInGroup, type PageGroup, type PageId } from '../modules/core/shared/index';
+import { flowForNavigation } from '../modules/flow/shared/index.js';
 
 type NavEntry = {
   page: PageId;
@@ -70,6 +71,7 @@ const pageIcons: Record<PageId, LucideIcon> = {
   trash: Archive,
   guide: CircleHelp,
 };
+const { productionViews, warehouseViews } = flowForNavigation;
 const productionIcons: Record<(typeof productionViews)[number]['id'], LucideIcon> = {
   task: Factory,
   production: CheckSquare,

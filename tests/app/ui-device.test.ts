@@ -1,7 +1,7 @@
-// 设备上的系统设置（src/ui/phone.ts）：要不要减少动态效果（小甬小勒的小剧场、App 里滑到头的回弹都按它）
+// 设备上的系统设置（modules/core/web/phone.ts）：要不要减少动态效果（小甬小勒的小剧场、App 里滑到头的回弹都按它）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { prefersReducedMotion } from '../../src/ui/phone.js';
+import { prefersReducedMotion } from '../../modules/core/web/phone.js';
 
 /** 换掉 window（undefined 是不在浏览器里），跑完 run 还原 */
 function withWindow<T>(value: unknown, run: () => T): T {

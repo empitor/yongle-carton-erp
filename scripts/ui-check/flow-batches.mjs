@@ -70,11 +70,13 @@ const checkBatchLook = async (section, blocks) => {
   });
   if (!colors.link || colors.link === colors.text) fail('批次里的单号看不出是链接：' + JSON.stringify(colors));
   // 字段名一列和“库存”等节的字段名对齐（值那一列左边缘相差不超过 2px）
-  const facts = page.locator('.detail-panel .record-facts dd').first();
-  if (await facts.count()) {
-    const [x1, x2] = [await facts.evaluate((el) => el.getBoundingClientRect().left), await section.locator('.pur-batch dd').first().evaluate((el) => el.getBoundingClientRect().left)];
-    if (Math.abs(x1 - x2) > 2) fail('批次的值一列和别的节没对齐：' + x1 + ' / ' + x2);
-  }
+  // 详情面板滑入时两列会一起移动，须在同一次页面求值里量位置。
+  const positions = await section.locator('.pur-batch dd').first().evaluate((batchValue) => {
+    const inventoryValue = batchValue.closest('.detail-panel')?.querySelector('.record-facts dd');
+    return inventoryValue ? [inventoryValue.getBoundingClientRect().left, batchValue.getBoundingClientRect().left] : null;
+  });
+  if (positions && Math.abs(positions[0] - positions[1]) > 2)
+    fail('批次的值一列和别的节没对齐：' + positions.join(' / '));
 };
 // 用料：主行“名称 · N 张”，数量不在中间断行；不再出现“× N 张”
 const checkMaterial = async (section) => {

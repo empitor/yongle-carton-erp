@@ -167,7 +167,7 @@ export async function a11yViolations(page) {
   }));
 }
 
-/** 业务日期按北京时间，和程序 shared/core/domain.ts 的 today() 同一算法；days 往后数几天 */
+/** 业务日期按北京时间，和程序 modules/core/shared/domain.ts 的 today() 同一算法；days 往后数几天 */
 export const businessDay = (days = 0) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(
     new Date(Date.now() + days * 86400000),

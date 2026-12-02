@@ -1,4 +1,4 @@
-import type { FilingRecords } from '../shared/core/index';
+import type { FilingRecords } from '../modules/core/shared/index';
 import { inShellApp } from './app-bridge';
 
 /*

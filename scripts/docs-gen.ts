@@ -16,6 +16,7 @@ process.env.ERP_CONFIG_DIR = join(sandbox, 'config');
 process.env.DB_PATH = join(sandbox, 'data', 'erp.sqlite');
 process.env.ERP_BACKUP_DIR = join(sandbox, 'backups');
 try {
+  await import('../server/database.js');
   const { generatedDocs } = await import('./docs-gen/generated-docs.js');
   for (const doc of generatedDocs()) {
     mkdirSync(dirname(doc.path), { recursive: true });

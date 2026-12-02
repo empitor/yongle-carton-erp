@@ -1,13 +1,13 @@
-// 财务从业务拿数据的只读窗口（server/flow/finance-facts/）：来源一组的口径。heads 只给已确认、已撤销的单据和盘点流水，
+// 财务从业务拿数据的只读窗口（modules/finance-facts/server/）：来源一组的口径。heads 只给已确认、已撤销的单据和盘点流水，
 // texts 按批读原文和单号，read 解析成财务口径和算进指纹的内容，被删的看不到，撤销（更正）那天按冲回流水的日期。
 // 业务重写模块时靠这些测试判断窗口有没有接对。全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { StoredDataError } from '../../server/core/index.js';
-import { financeFacts, type SourceText } from '../../server/flow/index.js';
+import { StoredDataError } from '../../modules/core/server/index.js';
+import { financeFacts } from '../../modules/finance-facts/server/index.js';
 import { z } from 'zod';
-import { financeFingerprint, flowDocumentSchema, toFinanceSource } from '../../shared/business/index.js';
+import { financeFingerprint, flowDocumentSchema, toFinanceSource } from '../../modules/flow/shared/index.js';
 import { businessChanges } from '../support/business-changes-fixture.js';
 import { clerk, flowFixture } from '../support/flow-fixture.js';
 import { applyCorrection, previewCorrection } from '../support/receive-fixture.js';
@@ -31,7 +31,7 @@ function world() {
   const arrived = f.arrive('虚构送货单-1', '20').id,
     other = f.arrive('虚构送货单-2', '30').id;
   const adjust = (quantity: string) =>
-    f.flow.stock.move(
+    f.ops.move(
       f.raw.id,
       { action: 'adjust', quantity, date: '2026-10-26', notes: '虚构盘点', expectedVersion: f.ops.items(true, f.raw.id)[0].version, acknowledged: true, requestId: randomUUID() },
       clerk,
@@ -120,7 +120,7 @@ test('内容读不出来：read 抛 StoredDataError（财务按它逐条跳过�
   const [text] = financeFacts.sources.texts(w.f.store.db, [{ kind: 'delivery', id: String(w.shipped) }]);
   assert.throws(() => financeFacts.sources.read(text), StoredDataError);
   assert.ok(financeFacts.sources.heads(w.f.store.db).some((h) => h.id === String(w.shipped)));
-  const broken: SourceText = { ...text, kind: 'stock', text: '不是 JSON' };
+  const broken = { ...text, kind: 'stock' as const, text: '不是 JSON' };
   assert.throws(() => financeFacts.sources.read(broken), StoredDataError);
 });
 
@@ -135,7 +135,7 @@ test('到货撤销（更正）那天：已撤销的取冲回流水的日期，�
   const preview = previewCorrection(store, 'flow-' + w.other, input, clerk);
   const replacement = applyCorrection(store, 'flow-' + w.other, { ...input, requestId: randomUUID(), previewDigest: preview.previewDigest }, clerk).replacementId;
   businessChanges(store).moveMovements({ kind: 'flow_reversal', id: w.other }, '2026-10-29');
-  const dates = financeFacts.sources.arrivalReversalDates(store.db, [String(w.arrived), String(replacement), String(w.other), String(w.shipped)]);
+  const dates = financeFacts.stock.arrivalReversalDates(store.db, [String(w.arrived), String(replacement), String(w.other), String(w.shipped)]);
   assert.deepEqual(Object.fromEntries(dates), {
     [w.arrived]: { own: '2026-10-28', replaced: null },
     [replacement]: { own: null, replaced: '2026-10-29' },

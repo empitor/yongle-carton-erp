@@ -1,5 +1,5 @@
-import { today } from '../../shared/core/domain.js';
-import type { FlowService } from '../../server/flow/index.js';
+import { today } from '../../modules/core/shared/domain.js';
+import type { FlowService } from '../../modules/flow/server/index.js';
 
 /**
  * 测试里补录历史送货：确认送货单时，出库日按单据上写的日期（真实操作里出库日就是确认那天）。

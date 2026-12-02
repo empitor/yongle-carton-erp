@@ -1,4 +1,6 @@
-// 到货和更正到货单跟采购单走（server/flow/correction/arrival-correction.ts、server/operations/）：采购进度按有效到货算，
+import { rows } from '../support/table-rows.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+// 到货和更正到货单跟采购单走（modules/flow/server/correction/arrival-correction.ts、modules/operations/server/）：采购进度按有效到货算，
 // 多批次、多行、跨两张采购的更正，界面、概览、助手读到的一致，接口和输入的校验，改成 0 的行。内存库、虚构数据。
 import { z } from 'zod';
 import { test } from 'node:test';
@@ -6,21 +8,17 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Store, localAdministratorActor, one, rows } from '../../server/core/index.js';
+import { Store, localAdministratorActor, one } from '../../modules/core/server/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
-import { FlowService } from '../../server/flow/index.js';
-import { buildDashboard } from '../../server/overview/dashboard.js';
+import { buildDashboard } from '../../modules/overview/server/dashboard.js';
 import { toolsOf } from '../support/assistant-fixture.js';
-import { planCorrection } from '../../server/flow/index.js';
-import { DataManagementService } from '../../server/admin/data-management-service.js';
-import {
-  flowInput,
-  matchesPurchase,
-  arrivalCorrectionExtraSchema,
-  correctionResultSchema,
-  type PurchaseView,
-} from '../../shared/business/index.js';
-import { PurchaseDetails } from '../../src/records/PurchaseDetails.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
+import { DataManagementService } from '../../modules/admin/server/data-management-service.js';
+import { flowInput, arrivalCorrectionExtraSchema, correctionResultSchema } from '../../modules/flow/shared/index.js';
+import { matchesPurchase, type PurchaseView } from '../../modules/operations/shared/index.js';
+import { PurchaseDetails } from '../../modules/operations/web/PurchaseDetails.js';
+import { ReceiptHistory } from '../../modules/flow/web/FulfillmentDetails.js';
+import { SlotProvider } from '../../modules/core/web/index.js';
 import { startHttp } from '../support/http-fixture.js';
 import { saveDoc, applyCorrection, previewCorrection } from '../support/receive-fixture.js';
 import { actor, superActor } from '../support/actor-fixture.js';
@@ -47,7 +45,7 @@ function fixture(count = 1) {
     actor,
   );
   const current = () =>
-    new FlowService(store).views.purchases(true).find((p) => p.id === purchase.id) ?? assert.fail('采购单 ' + purchase.id + ' 读不到');
+    new OperationsService(store).views.purchases(true).find((p) => p.id === purchase.id) ?? assert.fail('采购单 ' + purchase.id + ' 读不到');
   const confirm = (d: { id: number }) => base.check(d);
   const arrival = (quantities = ['10000'], reference: string = randomUUID()) =>
     saveDoc(
@@ -164,7 +162,7 @@ test('一张到货跨两张采购，部分更正同步更新两张采购并保�
     f.confirm(saved);
     const result = f.correct(['5000']);
     assert.equal(result.purchases.length, 2);
-    assert.equal(new FlowService(f.store).views.purchases().find((p) => p.id === p2.id)?.arrivalProgress, '全部到货');
+    assert.equal(new OperationsService(f.store).views.purchases().find((p) => p.id === p2.id)?.arrivalProgress, '全部到货');
     assert.equal(f.ops.balance(f.items[0].id), 15000000);
   } finally {
     f.store.close();
@@ -201,8 +199,8 @@ test('更正以后采购详情、列表进度、经营概览和助手读到的�
     assert.equal(dashboard.overview.purchases.outstanding[0].quantity, '5000');
     assert.equal(Number(p.receivedAmount), 10617, '采购单的有效到货金额');
     assert.equal(dashboard.overview.purchases.arrivedCents, 1061700, '经营概况的到货金额（分）和它一致：两张到货单都按实际入库数量');
-    // 右侧面板里采购单详情的正文
-    const html = renderToStaticMarkup(createElement(PurchaseDetails, { row: p }));
+    // 右侧面板里采购单详情的正文；到货记录经插槽由单据流转填，照装配填进来
+    const html = renderToStaticMarkup(createElement(SlotProvider, { value: { ReceiptHistory } }, createElement(PurchaseDetails, { row: p })));
     assert.match(html, /待到/);
     assert.match(html, /5000/);
     // 业务页面不说“冲销”：被更正替换的原到货标“已更正”
@@ -260,7 +258,7 @@ test('更正的行重复、超过订购量、小数张、原始流水缺失都�
       [{ index: 0, quantity: '10001' }],
       [{ index: 0, quantity: '5.001' }],
     ])
-      assert.throws(() => planCorrection(f.ops.store, r.flowId, { ...head, lines }, actor));
+      assert.throws(() => documentCorrections.planCorrection(f.ops.store, r.flowId, { ...head, lines }, actor));
     assert.deepEqual(snapshot(f.store), before);
     f.store.db.exec('DELETE FROM stock_movements');
     assert.throws(() => f.correction(r, ['5000']), /流水数量不一致/);

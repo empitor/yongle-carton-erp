@@ -1,19 +1,19 @@
-// 补扫没成功时拦哪些财务写入（server/finance/sync-health.ts）：要按来源单据状态核对的（核销、关联和确认发票、
+// 补扫没成功时拦哪些财务写入（modules/finance/server/sync-health.ts）：要按来源单据状态核对的（核销、关联和确认发票、
 // 业务单据财务事件的补资料、批量补税率、生成凭证、红字冲销并重做、核对无误）拦下，收付款和和来源单据无关的（登记收付款、
 // 不核销的确认收付款、收票时自动冲往来、登记发票、改往来条款）照常；补扫好了就放开（全部是虚构数据，只用内存库）
-import '../../server/flow/index.js';
+import '../../modules/flow/server/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Store, AppError } from '../../server/core/index.js';
-import { catchUp } from '../../server/finance/events/catch-up.js';
-import { FinanceEventHandling } from '../../server/finance/events/event-handling.js';
-import { FinanceEventVouchers } from '../../server/finance/events/event-voucher.js';
-import { FinanceInvoiceConfirm } from '../../server/finance/cash/invoice-confirm.js';
-import { FinanceInvoices } from '../../server/finance/cash/invoices.js';
-import { FinanceNotes } from '../../server/finance/cash/notes.js';
-import { FinanceParties } from '../../server/finance/parties/parties.js';
-import type { FinanceSettlements } from '../../server/finance/cash/settlements.js';
-import { quietLog } from './finance-catch-up-fixture.js';
+import { Store, AppError } from '../../modules/core/server/index.js';
+import { catchUp } from '../../modules/finance/server/events/catch-up.js';
+import { FinanceEventHandling } from '../../modules/finance/server/events/event-handling.js';
+import { FinanceEventVouchers } from '../../modules/finance/server/events/event-voucher.js';
+import { FinanceInvoiceConfirm } from '../../modules/finance/server/cash/invoice-confirm.js';
+import { FinanceInvoices } from '../../modules/finance/server/cash/invoices.js';
+import { FinanceNotes } from '../../modules/finance/server/cash/notes.js';
+import { FinanceParties } from '../../modules/finance/server/parties/parties.js';
+import type { FinanceSettlements } from '../../modules/finance/server/cash/settlements.js';
+import { quietLog } from '../../modules/finance/tests/finance-catch-up-fixture.js';
 import { bill, deliveryDoc, event, maker, newSettings, obligation, physical } from './finance-fixture.js';
 
 /** 拦下的样子：503，说要核对业务单据的操作先不能做 */

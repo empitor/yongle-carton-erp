@@ -1,30 +1,31 @@
-import { Store, defaultDbPath, type Deployment } from './core/index.js';
+import './database.js';
+import { Store, defaultDbPath, type Deployment } from '../modules/core/server/index.js';
 import { createApp } from './app.js';
-import { acquireLock } from './core/index.js';
-import { ProblemLog, defaultProblemLogPath } from './core/index.js';
-import { RunLog, captureProcessOutput, defaultRunLogPath, programSource } from './system/index.js';
-import { AiSettingsManager } from './ai/index.js';
+import { acquireLock } from '../modules/core/server/index.js';
+import { ProblemLog, defaultProblemLogPath } from '../modules/core/server/index.js';
+import { RunLog, captureProcessOutput, defaultRunLogPath, programSource } from '../modules/system/server/index.js';
+import { AiSettingsManager } from '../modules/ai/server/index.js';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
-import { SchemaError, VersionedSqliteError, scheduleDailyBackup } from './core/index.js';
+import { SchemaError, VersionedSqliteError, scheduleDailyBackup } from '../modules/core/server/index.js';
 import { writeSync } from 'node:fs';
-import { purgeOperationRequests, scheduleDailyCleanup } from './core/index.js';
-import { defaultAiSettingsPath } from './ai/index.js';
-import { ImportExecutionService, ImportManager, defaultWorkspaceDirectory } from './import/index.js';
-import { backupDirectory, credentialProtection } from './core/index.js';
-import { AuthManager, defaultAccountPath, readLoginRecords } from './accounts/index.js';
-import { AI_HTTP_TIMEOUT_MS } from '../shared/ai/index.js';
-import { DAY_MS, errorMessage } from '../shared/core/index.js';
-import { defaultPromptSettingsPath } from './ai/index.js';
-import { createPromptManagers } from './ai/index.js';
-import { ReceiptAi, defaultPromptPreset, supplierDefaultPreset } from './import/index.js';
-import { assistantDefaultPreset, defaultAssistantToolsPath } from './assistant/index.js';
-import { AssistantManager } from './assistant/index.js';
+import { purgeOperationRequests, scheduleDailyCleanup } from '../modules/core/server/index.js';
+import { defaultAiSettingsPath } from '../modules/ai/server/index.js';
+import { ImportExecutionService, ImportManager, defaultWorkspaceDirectory } from '../modules/import/server/index.js';
+import { backupDirectory, credentialProtection } from '../modules/core/server/index.js';
+import { AuthManager, defaultAccountPath, readLoginRecords } from '../modules/accounts/server/index.js';
+import { AI_HTTP_TIMEOUT_MS } from '../modules/ai/shared/index.js';
+import { DAY_MS, errorMessage } from '../modules/core/shared/index.js';
+import { defaultPromptSettingsPath } from '../modules/ai/server/index.js';
+import { promptPresets } from '../modules/ai/server/index.js';
+import { ReceiptAi } from '../modules/import/server/index.js';
+import { defaultAssistantToolsPath } from '../modules/assistant/server/index.js';
+import { AssistantManager } from '../modules/assistant/server/index.js';
 import { createRuntimeControl } from '../scripts/runtime-control.mjs';
 import { createServer, type Server } from 'node:http';
-import { BotSettings, defaultBotSettingsPath, inboxBots, purgeOldInbox } from './inbox/index.js';
+import { BotSettings, defaultBotSettingsPath, inboxBots, purgeOldInbox } from '../modules/inbox/server/index.js';
 import { backupExtraFiles } from './backup-extras.js';
-import { readDeployment } from './core/index.js';
-import { checkDocumentFonts, purgeExportFiles } from './documents/index.js';
+import { readDeployment } from '../modules/core/server/index.js';
+import { checkDocumentFonts, purgeExportFiles } from '../modules/documents/server/index.js';
 import { DEFAULT_PORT } from './local-service.js';
 
 /**
@@ -71,11 +72,7 @@ function openServices(deployment: Deployment | undefined, runLog: RunLog) {
   // 默认提示词由用它的模块提供：订单、送货单识别在识别导入，助手的人设在助手。
   // 这一张表交给识别导入、到货识别、助手和提示词设置页（server/app.ts），各处用的是同一个管理器
   const promptManagers = opening(() =>
-    createPromptManagers(dirname(defaultPromptSettingsPath()), {
-      'sales-order': defaultPromptPreset,
-      'supplier-delivery': supplierDefaultPreset,
-      assistant: assistantDefaultPreset,
-    }),
+    promptPresets.openAll(dirname(defaultPromptSettingsPath())),
   );
   const receiptAi = new ReceiptAi(store, aiSettings, promptManagers['supplier-delivery']);
   const imports = opening(() => new ImportManager({

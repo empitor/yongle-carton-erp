@@ -3,11 +3,12 @@
  * 以及连本机假服务端（bot-fakes.ts）的一条连接。凭据都是虚构的。
  */
 import { z } from 'zod';
-import { Store } from '../../server/core/index.js';
-import { InboxService } from '../../server/inbox/service.js';
-import { BotConnection, type BotTimers } from '../../server/inbox/bots/connection.js';
-import type { BotCredentials, BotProtocol, ProtocolDeps } from '../../server/inbox/bots/protocol.js';
-import { startFakeBots } from './bot-fakes.js';
+import '../../modules/flow/server/index.js';
+import { Store } from '../../modules/core/server/index.js';
+import { InboxService } from '../../modules/inbox/server/service.js';
+import { BotConnection, type BotTimers } from '../../modules/inbox/server/bots/connection.js';
+import type { BotCredentials, BotProtocol, ProtocolDeps } from '../../modules/inbox/server/bots/protocol.js';
+import { startFakeBots } from '../../modules/inbox/tests/bot-fakes.js';
 import { FAKE_APP } from './bot-fakes-http.js';
 
 /** 等真实的网络往返（本机假服务端）把条件变成真。 */

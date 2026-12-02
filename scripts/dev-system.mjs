@@ -111,7 +111,7 @@ try {
   backend = startApi();
   await ready(backend);
   web.printUrls();
-  for (const directory of ['server', 'shared', 'scripts'])
+  for (const directory of ['server', 'shared', 'modules', 'scripts'])
     watchers.push(
       watch(resolve(root, directory), { recursive: true }, (_event, name) => {
         if (!name || !/\.(ts|mjs)$/.test(name)) return;

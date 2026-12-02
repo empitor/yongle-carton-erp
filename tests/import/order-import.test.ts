@@ -1,5 +1,5 @@
 // 订单识别：识别、核对修改、上传检查、接口权限（工作区并发、删除、正式导入在 order-import-workspace.test.ts）
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { z } from 'zod';
 import { test } from 'node:test';
@@ -7,18 +7,18 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { detectFormat } from '../../server/import/file-store.js';
-import { evaluateDraft } from '../../shared/import/draft-evaluation.js';
+import { detectFormat } from '../../modules/import/server/file-store.js';
+import { evaluateDraft } from '../../modules/import/shared/draft-evaluation.js';
 import { createApp } from '../../server/app.js';
 import { listen, testProblems } from '../support/http-fixture.js';
-import { importRouter } from '../../server/import/router.js';
+import { importRouter } from '../../modules/import/server/router.js';
 import express from 'express';
-import { Store, AppError } from '../../server/core/index.js';
-import { ReceiptAi } from '../../server/import/receipt-ai.js';
-import { PromptPresetManager } from '../../server/ai/prompt-presets.js';
-import { supplierDefaultPreset } from '../../server/import/default-prompts/supplier-delivery.js';
-import { errorMessage } from '../../shared/core/index.js';
-import { orderDraftSchema, receiptResultSchema, type OrderDraft } from '../../shared/import/index.js';
+import { Store, AppError } from '../../modules/core/server/index.js';
+import { ReceiptAi } from '../../modules/import/server/receipt-ai.js';
+import { PromptPresetManager } from '../../modules/ai/server/prompt-presets.js';
+import { supplierDefaultPreset } from '../../modules/import/server/default-prompts/supplier-delivery.js';
+import { errorMessage } from '../../modules/core/shared/index.js';
+import { orderDraftSchema, receiptResultSchema, type OrderDraft } from '../../modules/import/shared/index.js';
 import { xlsxFixture } from '../support/import-fixtures.js';
 import { fakeKey, messageText } from '../support/fake-deepseek.js';
 import { filledForm, asDraft, fixture, recognized, testImports } from '../support/order-import-fixture.js';
@@ -232,7 +232,7 @@ test('精确十进制金额保留单价精度、合计数量与金额不混淆�
 
 test('识别出的单价分开说：没填、不是数、超过四位小数、超过一百万元上限各给各的提示，上限和保存时一致', async () => {
   // 投影成正式订单（standardOrderDraft 有识别结果时就是它，没关联客户产品）
-  const { projectOrder } = await import('../../server/import/standard-order.js');
+  const { projectOrder } = await import('../../modules/import/server/standard-order.js');
   const store = new Store(':memory:');
   try {
     const priceIssues = (price: string | null) => {
@@ -379,8 +379,8 @@ test('删除密钥后不外发；原件篡改拦截；工作区独立持久恢�
 test('识别接口要页面凭证、跨站请求被拒；没开正式导入时没有执行地址；识别全流程不改业务表、不外发业务档案', async () => {
   const f = await fixture(),
     store = new Store(':memory:');
-  sales(store).createCustomer({ name: '保留的ERP虚构客户', contact: '', phone: '', address: '', notes: '' });
-  const before = JSON.stringify(sales(store).customers());
+  salesWrites(store).createCustomer({ name: '保留的ERP虚构客户', contact: '', phone: '', address: '', notes: '' });
+  const before = JSON.stringify(salesWrites(store).customers());
   const server = await listen(createApp(store, { aiSettings: f.settings, imports: f.manager, problems: testProblems() }));
   const base = server.origin + '/api/ai/imports';
   const post = (path: string, body: unknown, token = f.settings.csrfToken) =>
@@ -417,9 +417,9 @@ test('识别接口要页面凭证、跨站请求被拒；没开正式导入时�
       ).status,
       404,
     );
-    assert.equal(JSON.stringify(sales(store).customers()), before);
-    assert.equal(sales(store).products().length, 0);
-    assert.equal(sales(store).orders().length, 0);
+    assert.equal(JSON.stringify(salesWrites(store).customers()), before);
+    assert.equal(salesWrites(store).products().length, 0);
+    assert.equal(salesWrites(store).orders().length, 0);
     assert.ok(!JSON.stringify(f.calls()[0].body).includes('保留的ERP虚构客户'));
   } finally {
     await server.close();
@@ -450,8 +450,8 @@ test('数量/日期非法修改不保存', async () => {
   }
 });
 test('提示词带版本号、讲清甲方乙方；整单交期一栏写明原件只写了各行交期就留空，不让模型自己挑一行填', async () => {
-  const p = await import('../../server/import/prompts.js');
-  const { orderFormTool } = await import('../../shared/import/order-form.js');
+  const p = await import('../../modules/import/server/prompts.js');
+  const { orderFormTool } = await import('../../modules/import/shared/order-form.js');
   assert.ok(p.PROMPT_VERSION);
   assert.match(p.analysisPrompt(), /甲方/);
   assert.match(JSON.stringify(orderFormTool()), /原件只写了各行交期就留空/);

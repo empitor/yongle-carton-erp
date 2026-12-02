@@ -1,27 +1,27 @@
-// 送货单的出库日（server/flow/、server/documents/export-delivery.ts）：按实际出库那天记，补录可以指定但有上下限，
+// 送货单的出库日（modules/flow/server/、modules/documents/server/export-delivery.ts）：按实际出库那天记，补录可以指定但有上下限，
 // 纸上印的和系统里记的一致，跨零点不挪；更正送货单时出库日的规则（沿用、本机管理员改出库日）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { BusinessDocuments } from '../../server/documents/service.js';
-import { today } from '../../shared/core/domain.js';
-import { localAdministratorActor, type Store, type Actor } from '../../server/core/index.js';
+import { BusinessDocuments } from '../../modules/documents/server/service.js';
+import { today } from '../../modules/core/shared/domain.js';
+import { localAdministratorActor, type Store, type Actor } from '../../modules/core/server/index.js';
 import { flowFixture, localAdmin } from '../support/flow-fixture.js';
-import { correctDocument, planCorrection } from '../../server/flow/index.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
 import { deliverySetup, shift } from '../support/delivery-fixture.js';
 import type { z } from 'zod';
-import type { FlowService } from '../../server/flow/index.js';
-import { deliveryCorrectionPreviewSchema } from '../../shared/business/index.js';
-import type { BusinessForm } from '../../shared/documents/index.js';
+import type { FlowService } from '../../modules/flow/server/index.js';
+import { flowForAssistant } from '../../modules/flow/shared/index.js';
+import type { BusinessForm } from '../../modules/documents/shared/index.js';
 import { actor } from '../support/actor-fixture.js';
 
 const owner = () => localAdministratorActor({ ...actor, role: 'super_admin', superAdminMode: true, superAdminUntil: Date.now() + 3600000 });
 /** 送货更正的一行（deliveryCorrectionPreviewSchema 收的样子） */
-type CorrectionLine = z.input<typeof deliveryCorrectionPreviewSchema>['lines'][number];
-/** 更正一张已出库的送货单（server/flow/correction/correction.ts），返回替代单 */
+type CorrectionLine = z.input<typeof flowForAssistant.deliveryCorrectionPreviewSchema>['lines'][number];
+/** 更正一张已出库的送货单（modules/flow/server/correction/correction.ts），返回替代单 */
 const correct = (f: { store: Store; flow: FlowService }, id: number, lines: CorrectionLine[], who: Actor, extra: Record<string, unknown> = {}) => {
   const v = { expectedVersion: f.flow.get(id).version, reason: '虚构：数量错了', lines, ...extra };
-  return f.flow.get(correctDocument(f.store, id, { ...v, previewDigest: planCorrection(f.store, id, v, who).previewDigest, requestId: randomUUID() }, who).replacementId, 'delivery');
+  return f.flow.get(documentCorrections.correctDocument(f.store, id, { ...v, previewDigest: documentCorrections.planCorrection(f.store, id, v, who).previewDigest, requestId: randomUUID() }, who).replacementId, 'delivery');
 };
 const movementDates = (f: ReturnType<typeof deliverySetup>, id: number) =>
   f.store.db.prepare("SELECT date FROM stock_movements WHERE source_kind='flow_delivery' AND source_id=?").all(String(id)).map((r) => r.date);

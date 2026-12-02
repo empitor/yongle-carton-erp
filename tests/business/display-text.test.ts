@@ -1,8 +1,11 @@
-// 全站统一的叫法和写法（shared/business/operations/display-text.ts、physical-flow.ts 的 flowStatusText）：同一样东西一个叫法，不猜。纯函数和内存库、虚构数据。
+// 全站统一的叫法和写法（modules/operations/shared/display-text.ts、physical-flow.ts 的 flowStatusText）：同一样东西一个叫法，不猜。纯函数和内存库、虚构数据。
+import '../../shared/business-pages/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flowStatusText, orderTaxText, priceText, specLine } from '../../shared/business/index.js';
-import { centsText } from '../../shared/core/display-amount.js';
+import { flowStatusText } from '../../modules/flow/shared/index.js';
+import { priceText, specLine } from '../../modules/operations/shared/index.js';
+import { orderTaxText } from '../../modules/sales/shared/index.js';
+import { centsText } from '../../modules/core/shared/display-amount.js';
 import { toolsOf } from '../support/assistant-fixture.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { orderedPurchase } from '../support/receive-fixture.js';

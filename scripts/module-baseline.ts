@@ -4,7 +4,8 @@
 //   npm run modules:baseline -- --update       修好了以后把基线跟着改小（只改小、删掉没了的，不加新的、不改大；基线文件缺了报错）
 //   npm run modules:baseline -- --init <检查>  第一次登记一条新检查时按现在的生成它的基线（文件已经有了、主线上已经有了都报错）
 // 三种都先和主线（main，有 origin/main 也算）上登记的那份比：工作区的基线不许比主线上的宽，防止连基线一起改大；
-// 主线上读不出来时不当成“没有”。先把要写的全部算好、都没问题再一起写回，不会只写一半。只读源码、不加载 server/ 的代码。
+// 主线上读不出来时不当成“没有”。主线和更新前的工作区基线先按搬家表（tests/checks/module-baseline-moves.ts）把整个搬走的文件改记到新路径。
+// 先把要写的全部算好、都没问题再一起写回，不会只写一半。只读源码、不加载 server/ 的代码。
 import { existsSync } from 'node:fs';
 import {
   applyBaselineWrites,
@@ -20,6 +21,7 @@ import {
   type TrustedBaseline,
   type Violation,
 } from '../tests/checks/module-baseline.js';
+import { movedBaseline, movedTrusted, movesProblems } from '../tests/checks/module-baseline-moves.js';
 import { coreCleanViolations } from '../tests/checks/module-core-clean.js';
 import { exportCounts, exportFacts, exportMigrations, projectInput, unusedExports } from '../tests/checks/module-exports.js';
 import { scanOwnApis } from '../tests/checks/module-own-apis.js';
@@ -59,7 +61,7 @@ function runWrites(results: Result[], init: string | undefined, trusted: Map<str
   return applyBaselineWrites(
     chosen.map((r) => ({
       check: r.check,
-      base: existsSync(baselinePath(r.check)) ? readBaseline(r.check) : undefined,
+      base: existsSync(baselinePath(r.check)) ? movedBaseline(readBaseline(r.check)) : undefined,
       trusted: trusted.get(r.check) ?? [],
       entries: r.entries,
       counts: r.counts,
@@ -75,13 +77,13 @@ const action = parseBaselineArgs(process.argv.slice(2), CHECK_NAMES);
 const results = measure();
 console.log(summary(results));
 const mains = mainCommits();
-const trusted = new Map(results.map((r) => [r.check, mains.map((m) => trustedAt(m, baselinePath(r.check)))]));
+const trusted = new Map(results.map((r) => [r.check, mains.map((m) => movedTrusted(trustedAt(m, baselinePath(r.check))))]));
 if (action.mode !== 'check') {
   for (const [check] of runWrites(results, action.mode === 'init' ? action.check : undefined, trusted)) {
     console.log((action.mode === 'init' ? '按现在的生成：' : '已改小：') + baselinePath(check));
   }
 } else {
-  const problems = results.flatMap((r) => {
+  const problems = [...movesProblems(), ...results.flatMap((r) => {
     const working = readBaseline(r.check);
     const t = trusted.get(r.check) ?? [];
     const migrations = migrationsFor(r.check);
@@ -89,7 +91,7 @@ if (action.mode !== 'check') {
       ...baselineProblems(r.check, r.entries, r.counts),
       ...trustedProblems(r.check, working, t, migrations),
     ];
-  });
+  })];
   for (const p of problems) console.log(p);
   if (problems.length) process.exitCode = 1;
   else console.log('和基线对得上，也没比主线上登记的宽。');

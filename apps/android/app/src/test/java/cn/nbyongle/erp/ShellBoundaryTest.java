@@ -34,8 +34,10 @@ public class ShellBoundaryTest {
                     "ShareInbox", "Shell", "SystemBars", "WebRules")),
             Map.entry("FileSaver", List.of("Shell")),
             Map.entry("ShareBatches", List.of("ShareRelay", "Shell")),
-            Map.entry("AppUpdater", List.of("InstallStatusReceiver", "Shell")),
+            Map.entry("AppUpdater", List.of("InstallStatusReceiver", "Shell", "UpdateCard", "UpdateRules")),
             Map.entry("InstallStatusReceiver", List.of("Shell")),
+            Map.entry("UpdateCard", List.of()),
+            Map.entry("UpdateRules", List.of()),
             Map.entry("BackKey", List.of()),
             Map.entry("BridgeChannel", List.of("Shell")),
             Map.entry("FileChooser", List.of("Shell")),
@@ -51,6 +53,7 @@ public class ShellBoundaryTest {
     private static final Map<String, String> IMPORTS = Map.of(
             "BackKey", "java\\..*",
             "ShareRelay", "java\\..*",
+            "UpdateRules", "java\\..*",
             "WebRules", "java\\..*|android\\.webkit\\.WebViewClient");
 
     /** 构建配置里指向本目录以外的写法：上一级、Windows 盘符、引号开头的绝对路径（XML 的 "/> 不算） */

@@ -5,7 +5,7 @@
 
 /** 模块里的一层：paths 写法和模块的一样（目录带末尾斜杠，单个文件写全名） */
 export type Layer = { name: string; paths: string[] };
-/** layers：模块内部从下往上分层，同一模块里只能引同层或下层（module-boundaries 查）；模块的每个文件都要落在某一层，入口 index.ts、pages.ts 可以不登记 */
+/** layers：模块内部从下往上分层，同一模块里只能引同层或下层（module-layers 查）；模块的每个文件都要落在某一层，入口 index.ts、pages.ts 可以不登记 */
 export type Rule = { name: string; paths: string[]; allow: string[]; layers?: Layer[] };
 /** 模块表里的一项：what 是这个模块管什么，layerNote 是分层的说明（分了层的要写），都写进生成的模块表；Markdown 写法，代码名字带反引号 */
 export type ModuleRule = Rule & { what: string; layerNote?: string };
@@ -16,177 +16,189 @@ export const modules: ModuleRule[] = [
   // 服务端
   {
     name: '基础',
-    paths: ['server/core/'],
+    paths: ['modules/core/server/', 'modules/core/schema/'],
     allow: ['共用-基础'],
-    what: '业务库建表和升级、配置库版本、业务库连接和归档标记（`Store`）、取号、防重复提交、请求身份接口和权限规则、审计、统一报错、归档恢复、流式写出、备份和快照、每日清理、出错记录（`diagnostics/`）；给上层登记用的接口',
-    layerNote: '建表、升级和备份共用 SQLite 的只读连接和一致副本。`Store` 使用下层的记录种类登记，归档、审计和删除规则使用 `Store`。其他模块引 `server/core/index.ts`',
+    what: '基础表和出错记录库、各模块建表与升级的执行器、配置库版本、业务库连接和归档标记（`Store`）、取号、防重复提交、请求身份接口和权限规则、审计、统一报错、归档恢复、流式写出、备份和快照、每日清理；给上层登记用的接口',
+    layerNote: '建表、升级和备份共用 SQLite 的只读连接和一致副本。`Store` 使用下层的记录种类登记，归档、审计和删除规则使用 `Store`。其他模块引 `modules/core/server/index.ts`',
     layers: [
-      { name: '请求和报错', paths: ['server/core/http/'] },
-      { name: '文件校验', paths: ['server/core/files/'] },
-      { name: 'SQLite 基础', paths: ['server/core/storage/sqlite/'] },
-      { name: '业务库结构', paths: ['server/core/schema/'] },
-      { name: '记录种类登记', paths: ['server/core/records/kinds/'] },
-      { name: '业务库存储', paths: ['server/core/storage/'] },
-      { name: '记录维护', paths: ['server/core/records/'] },
-      { name: '备份和配置库', paths: ['server/core/backup/'] },
-      { name: '出错记录', paths: ['server/core/diagnostics/'] },
+      { name: '请求和报错', paths: ['modules/core/server/http/'] },
+      { name: '文件校验', paths: ['modules/core/server/files/'] },
+      { name: 'SQLite 基础', paths: ['modules/core/server/storage/sqlite/'] },
+      { name: '业务库结构', paths: ['modules/core/schema/', 'modules/core/server/records/kinds/module-names.ts'] },
+      { name: '记录种类登记', paths: ['modules/core/server/records/kinds/'] },
+      { name: '业务库存储', paths: ['modules/core/server/storage/'] },
+      { name: '记录维护', paths: ['modules/core/server/records/'] },
+      { name: '备份和配置库', paths: ['modules/core/server/backup/'] },
+      { name: '出错记录', paths: ['modules/core/server/diagnostics/'] },
+      { name: '登记出口', paths: ['modules/core/server/registries.ts'] },
     ],
   },
-  { name: '账号', paths: ['server/accounts/'], allow: ['基础', '共用-基础', '共用-账号'],
-    what: '登录、会话、账号管理、账号申请和登录记录；地址 `/api/auth`。账号规则和接口表在 `shared/accounts/`；登录页和账号菜单在前端-装配，账号管理页在前端-管理' },
-  { name: 'AI接入', paths: ['server/ai/'], allow: ['基础', '共用-基础', '共用-AI'],
-    what: '发给 DeepSeek 的唯一出口：地址 `https://api.deepseek.com`、模型 `deepseek-flash` 写死在 `shared/ai/deepseek.ts`，界面不能改。对话和识别用 `/chat/completions`（流式、工具调用，思考档位关、低、高、最高），联网 `/v1/tools/search`、`/v1/tools/fetch`，语音 `/v1/tools/asr`、`/v1/tools/tts`，另有文件接口。回来的 JSON 都经 `transport.ts` 的 `readShaped` 按结构核对，不合报“格式不对”。另管密钥设置、提示词库（`createPromptManagers`；默认内容由用它的模块给：识别的在 `server/import/default-prompts/`，助手的在 `server/assistant/default-prompt.ts`）。没有页面，设置页在前端-管理' },
-  { name: '系统资料', paths: ['server/system/'], allow: ['基础', '共用-基础', '共用-系统资料'],
+  { name: '账号', paths: ['modules/accounts/server/', 'modules/accounts/schema/'], allow: ['基础', '共用-基础', '共用-账号'],
+    what: '登录、会话、账号管理、账号申请和登录记录；地址 `/api/auth`。账号规则和接口表在 `modules/accounts/shared/`；登录页和账号菜单在前端-装配，账号请求和管理页在前端-账号' },
+  { name: 'AI接入', paths: ['modules/ai/server/', 'modules/ai/schema/'], allow: ['基础', '共用-基础', '共用-AI'],
+    what: '发给 DeepSeek 的唯一出口：地址 `https://api.deepseek.com`、模型 `deepseek-flash` 写死在 `modules/ai/shared/deepseek.ts`，界面不能改。对话和识别用 `/chat/completions`（流式、工具调用，思考档位关、低、高、最高），联网 `/v1/tools/search`、`/v1/tools/fetch`，语音 `/v1/tools/asr`、`/v1/tools/tts`，另有文件接口。回来的 JSON 都经 `transport.ts` 的 `readShaped` 按结构核对，不合报“格式不对”。另管密钥设置、提示词库（`promptPresets`；默认内容由用它的模块给：识别的在 `modules/import/server/default-prompts/`，助手的在 `modules/assistant/server/default-prompt.ts`）。设置页在前端-AI' },
+  { name: '系统资料', paths: ['modules/system/server/'], allow: ['基础', '共用-基础', '共用-系统资料'],
     what: '给助手和管理员查的只读资料：运行日志、读程序代码、使用手册（`GET /api/guide`）；只有助手和装配在用（出错记录是请求关卡和页面上报写的，留在基础）' },
-  { name: '删除归档', paths: ['server/lifecycle/'], allow: ['基础', '共用-基础', '共用-业务'],
+  { name: '删除归档', paths: ['modules/lifecycle/server/'], allow: ['基础', '共用-基础', '共用-业务'],
     what: '通用删除引擎（`/deletions`）、六类档案批量归档恢复（`/<档案>/batch`）与按类型读档案（`records.ts`）；档案读取、归档拦截、删草稿判断与删后重算由各模块登记；没有自己的表' },
-  // 业务主线只能往下：客户产品订单 ← 采购库存 ← 单据流转 ← 订单服务 ← 业务总览
-  { name: '客户产品订单', paths: ['server/sales/'], allow: ['基础', '删除归档', '共用-基础', '共用-业务'],
-    what: '客户和收货厂区、产品和普通订单读写（`sales(store)`）、查重、唛头资料；地址 `/marks`、`/products/:id/marks`' },
+  // 业务主线只能往下：客户产品订单 ← 采购库存 ← 单据流转 ← 业务总览
+  { name: '客户产品订单', paths: ['modules/sales/server/', 'modules/sales/schema/'], allow: ['基础', '删除归档', '共用-基础', '共用-业务'],
+    what: '客户和收货厂区、产品和订单唯一保存入口（`saveBusinessRecord`）、只读查询（`sales(store)`）、列表筛选、带进度的订单视图、订单状态动作、查重、唛头资料；上层连带与进度经 `salesRegistry` 登记；地址 `/customers`、`/products`、`/orders`、`/marks`、`/products/:id/marks`' },
   {
     name: '采购库存',
-    paths: ['server/operations/'],
+    paths: ['modules/operations/server/', 'modules/operations/schema/'],
     allow: ['基础', '删除归档', '客户产品订单', '共用-基础', '共用-业务'],
-    what: '供应商、采购单、库存品和流水、订货单的表、写入规则、基本视图和订料进度（只有自己的数据）；轻量只读 `lookups.ts`（版本号和余额、一笔流水的范围、负库存等）；地址只有 `/suppliers`',
-    layerNote: '`ledger/` 放写流水、采购明细和版本号的 `ledger.ts`，三类记录都要用的读取 `repository.ts`，库存品规格，写入共用的权限和版本核对；根目录放服务、路由和删除登记',
+    what: '供应商、采购单、库存品、流水、订货单和成品批次；完整视图与写入走 `OperationsService`，单据事实和连带由单据流转登记；轻量只读 `lookups.ts`；地址 `/suppliers`、`/purchases`、`/warehouse`、`/order-batches`',
+    layerNote: '`ledger/` 放写流水、采购明细和版本号的 `ledger.ts`，三类记录都要用的读取 `repository.ts`，库存品规格，写入共用的权限和版本核对；`stock/` 放库存品和成品批次。根目录放完整视图、写入入口、服务、路由和登记',
     // 层名不用模块名，免得被当成跨模块的层
     layers: [
-      { name: '账和读', paths: ['server/operations/ledger/'] },
-      { name: '库存品和订货单', paths: ['server/operations/stock/', 'server/operations/batches/'] },
-      { name: '采购单', paths: ['server/operations/purchases/'] },
-      { name: '服务和路由', paths: ['server/operations/router.ts', 'server/operations/deletion.ts', 'server/operations/service.ts'] },
+      { name: '结构登记', paths: ['modules/operations/schema/'] },
+      { name: '账和读', paths: ['modules/operations/server/ledger/', 'modules/operations/server/registry.ts'] },
+      { name: '库存品和订货单', paths: ['modules/operations/server/stock/', 'modules/operations/server/batches/'] },
+      { name: '采购单', paths: ['modules/operations/server/purchases/'] },
+      { name: '完整视图和写入', paths: ['modules/operations/server/stock-views.ts', 'modules/operations/server/stock-entries.ts'] },
+      { name: '服务和路由', paths: ['modules/operations/server/router.ts', 'modules/operations/server/deletion.ts', 'modules/operations/server/sales-hooks.ts', 'modules/operations/server/service.ts', 'modules/operations/server/core-hooks.ts'] },
     ],
   },
   {
     name: '单据流转',
-    paths: ['server/flow/'],
+    paths: ['modules/flow/server/', 'modules/flow/schema/'],
     allow: ['基础', '删除归档', '客户产品订单', '采购库存', '共用-基础', '共用-业务'],
-    what: '到货、生产任务、完工、送货、采购退货、排程、成品批次、订单状态和已发数量的派生、管理员改数据的连带；采购单、库存品、流水、订货单的完整视图（`FlowService.views`）和保存入口（`FlowService.stock`）；地址 `/flow`、`/purchases`、`/warehouse`、`/order-batches`；单据轻量只读 `document-lookups.ts`',
-    layerNote: '`documents/` 放单据的存取、读、关联，财务只读窗口 `finance-facts/` 也在这层。`rules/` 放核对、预览、确认、撤销、订单进度、管理员连带和 `FlowService`；按种类的核对 `FlowService` 要用，也放这里。`stock/` 放采购单、库存品、流水、订货单的完整视图、保存入口、成品批次。`correction/` 放三种更正和编辑说明。根目录放路由、删除登记和跨种类的仓库台账 `daily.ts`',
+    what: '到货、生产任务、完工、送货、采购退货、排程、订单状态和已发数量的派生、管理员改数据的连带；给采购库存登记单据事实与连带；地址 `/flow`；单据轻量只读 `document-lookups.ts`',
+    layerNote: '`documents/` 放单据的存取、读、关联。`rules/` 放核对、预览、确认、撤销、订单进度、管理员连带和 `FlowService`；按种类的核对 `FlowService` 要用，也放这里。`correction/` 放三种更正和编辑说明。根目录放路由、删除登记、客户产品订单与采购库存钩子登记和跨种类的仓库台账 `daily.ts`',
     layers: [
-      { name: '单据存取', paths: ['server/flow/documents/', 'server/flow/finance-facts/'] },
-      { name: '规则和服务', paths: ['server/flow/rules/', 'server/flow/stock/'] },
-      { name: '按种类', paths: ['server/flow/arrival/', 'server/flow/production/', 'server/flow/delivery/'] },
-      { name: '更正', paths: ['server/flow/correction/'] },
-      { name: '路由和台账', paths: ['server/flow/daily.ts', 'server/flow/deletion.ts', 'server/flow/router.ts', 'server/flow/stock-router.ts'] },
+      { name: '结构登记', paths: ['modules/flow/schema/'] },
+      { name: '单据存取', paths: ['modules/flow/server/documents/'] },
+      { name: '规则和服务', paths: ['modules/flow/server/rules/'] },
+      { name: '按种类', paths: ['modules/flow/server/arrival/', 'modules/flow/server/production/', 'modules/flow/server/delivery/'] },
+      { name: '更正', paths: ['modules/flow/server/correction/'] },
+      { name: '路由和台账', paths: ['modules/flow/server/daily.ts', 'modules/flow/server/deletion.ts', 'modules/flow/server/sales-hooks.ts', 'modules/flow/server/router.ts', 'modules/flow/server/operations-hooks.ts', 'modules/flow/server/core-hooks.ts'] },
     ],
   },
-  { name: '订单服务', paths: ['server/orders/'], allow: ['基础', '客户产品订单', '采购库存', '单据流转', '删除归档', '共用-业务'],
-    what: '客户、产品、订单的保存入口和列表筛选，厂区移除与送货单解除引用、带进度的订单视图、订单状态动作和改单连带协调；地址 `/customers`、`/products`、`/orders`' },
-  { name: '业务总览', paths: ['server/overview/'], allow: ['基础', '客户产品订单', '采购库存', '单据流转', '删除归档', '订单服务', '共用-基础', '共用-业务'],
-    what: '今日和经营概况、关联记录和修改历史、按模块读记录（`module-records.ts`，数据管理和助手共用）' },
-  { name: '财务', paths: ['server/finance/'], allow: ['基础', '单据流转', '共用-基础', '共用-业务', '共用-财务'],
-    what: '财务事件、凭证账簿、往来、资金发票、费用资产工资、成本、结账报表。用单据流转只许经只读窗口 `financeFacts`（`module-narrow-refs.test.ts` 查），不调业务服务、不读业务的表；业务不调财务' },
+  { name: '业务总览', paths: ['modules/overview/server/'], allow: ['基础', '客户产品订单', '采购库存', '单据流转', '共用-基础', '共用-业务'],
+    what: '今日和经营概况、关联记录和修改历史，经业务模块的只读出口和基础审计登记取数' },
+  { name: '财务取数', paths: ['modules/finance-facts/server/'], allow: ['基础', '共用-财务取数', '共用-业务', '客户产品订单', '采购库存', '单据流转'],
+    what: '经三家业务模块的只读出口批量取数，把单据状态、种类和流水来源转成财务口径；仅向财务提供 `financeFacts`，无表、无地址' },
+  { name: '财务', paths: ['modules/finance/server/', 'modules/finance/schema/'], allow: ['基础', '财务取数', '共用-财务取数', '共用-基础', '共用-业务', '共用-财务'],
+    what: '财务事件、凭证账簿、往来、资金发票、费用资产工资、成本、结账报表。业务数据经财务取数的 `financeFacts`；业务模块直接依赖由模块检查拦住' },
   {
     name: '单据导出',
-    paths: ['server/documents/'],
-    allow: ['基础', '客户产品订单', '采购库存', '单据流转', '共用-基础', '共用-业务', '共用-单据'],
+    paths: ['modules/documents/server/', 'modules/documents/schema/'],
+    allow: ['基础', '采购库存', '单据流转', '共用-基础', '共用-业务', '共用-单据'],
     what: '采购单、订货单、送货单的 Word/Excel，导出记录，模板设置。送货单材质楞型优先取已出库或留下的明细，待送货取产品档案；导出前核对在 `export-checks.ts`',
   },
-  { name: '收件箱', paths: ['server/inbox/'], allow: ['基础', '共用-基础', '共用-收件箱'],
+  { name: '收件箱', paths: ['modules/inbox/server/', 'modules/inbox/schema/'], allow: ['基础', '共用-基础', '共用-收件箱'],
     what: '收件箱（手动添加、粘贴、上传和三家机器人收进来的消息、文件）、转成订单或到货识别（只用传进来的上传和切换类型，不引识别导入）、三家机器人的设置和连接、旧收件清理；地址 `/inbox`' },
   {
     name: '识别导入',
-    paths: ['server/import/'],
+    paths: ['modules/import/server/', 'modules/import/schema/'],
     allow: ['基础', '客户产品订单', 'AI接入', '单据流转', '共用-基础', '共用-业务', '共用-AI', '共用-识别'],
     what: 'AI 导入工作区、订单和到货单识别、正式导入',
   },
   {
     name: '数据管理',
-    paths: ['server/admin/'],
-    allow: ['基础', '采购库存', '单据流转', '删除归档', '订单服务', '业务总览', '识别导入', '共用-基础', '共用-业务', '共用-管理'],
-    what: '初始化、本机管理员改业务数据、工作区管理；没有自己的表。命令入口 `DataManagementService.execute`；读记录在 `managed-records.ts`（录入结构 `inputSchemas`），保存在 `managed-save.ts`：补丁里录入结构不收的栏目拒收（明细、纸板资料也逐层查），照读出来原样带回的算出值（已发数量、金额）放过；已生效的单据只走说明编辑和更正。用识别导入只引类型：识别导入的管理对象由装配传进来',
+    paths: ['modules/admin/server/'],
+    allow: ['基础', '客户产品订单', '采购库存', '单据流转', '删除归档', '识别导入', '共用-基础', '共用-业务', '共用-管理'],
+    what: '初始化、本机管理员改业务数据、工作区管理；没有自己的表。命令入口 `DataManagementService.execute`；读记录在 `managed-records.ts`（录入结构 `inputSchemas`），数据管理和助手共用的记录补名在 `modules/admin/server/module-records.ts`，保存在 `managed-save.ts`：补丁里录入结构不收的栏目拒收（明细、纸板资料也逐层查），照读出来原样带回的算出值（已发数量、金额）放过；已生效的单据只走说明编辑和更正。用识别导入只引类型：识别导入的管理对象由装配传进来',
   },
   {
     name: '助手',
-    paths: ['server/assistant/'],
-    allow: ['基础', '客户产品订单', 'AI接入', '系统资料', '采购库存', '单据流转', '删除归档', '订单服务', '业务总览', '财务', '单据导出', '收件箱', '识别导入', '数据管理', '*共用'],
+    paths: ['modules/assistant/server/', 'modules/assistant/schema/'],
+    allow: ['基础', '客户产品订单', 'AI接入', '系统资料', '采购库存', '单据流转', '删除归档', '业务总览', '财务', '单据导出', '收件箱', '识别导入', '数据管理', '*共用'],
     what: '对话内核、工具注册表和命令目录、确认卡片、长期记忆、看页面、语音',
   },
   { name: '装配', paths: ['server/'], allow: ['*'],
-    what: '启动、挂路由、请求关卡、命令行入口，可以引用全部；只算服务端根目录的文件，新建的子目录要登记进别的模块' },
-  { name: '共用-基础', paths: ['shared/core/'], allow: [],
-    what: '前后端共用的基础代码，和服务端同一套分法；全站页面地址引擎 `shared/core/pages.ts`、权限与级别也在这里' },
-  { name: '共用-账号', paths: ['shared/accounts/'], allow: ['共用-基础'],
+    what: '启动、数据库登记装配（`server/database.ts`）、挂路由、请求关卡、命令行入口，可以引用全部；只算服务端根目录的文件，新建的子目录要登记进别的模块' },
+  { name: '共用-基础', paths: ['modules/core/shared/'], allow: [],
+    what: '前后端共用的基础代码，和服务端同一套分法；全站页面地址引擎 `modules/core/shared/pages.ts`、权限与级别也在这里' },
+  { name: '共用-账号', paths: ['modules/accounts/shared/'], allow: ['共用-基础'],
     what: '账号登录、申请、密码规则与接口表' },
   {
     name: '共用-业务',
-    paths: ['shared/business/'],
+    paths: ['modules/lifecycle/shared/', 'modules/sales/shared/', 'modules/operations/shared/', 'modules/flow/shared/', 'modules/overview/shared/'],
     allow: ['共用-基础'],
     what: '业务主线（客户产品订单到业务总览）的共用代码',
-    layerNote: '和服务端业务主线的层对应：文件所在的子目录决定它的层。每层对应一个服务端模块，对应模块只能用同层和下层的文件。经 `shared/business/index.ts` 引的名字按来源文件算层，看不出名字的引用（`import * as`、不带名字的 `import(…)`）直接报。删除归档层放删除的请求和叫法（`deletion-*.ts`）、批量归档接口表 `lifecycle-api.ts`、能删能管的记录种类 `data-management-modules.ts`',
+    layerNote: '和服务端、前端业务主线的层对应：共用代码按所属模块分层，对应模块只能用同层和下层。通用删除归档在 `modules/lifecycle/shared/`，装配将表主人提供的文案、实体和校验范围登记进去',
     layers: [
-      { name: '客户产品订单', paths: ['shared/business/sales/'] },
-      { name: '采购库存', paths: ['shared/business/operations/'] },
-      { name: '单据流转', paths: ['shared/business/flow/'] },
-      { name: '删除归档', paths: ['shared/business/lifecycle/'] },
-      { name: '订单服务', paths: ['shared/business/orders/'] },
-      { name: '业务总览', paths: ['shared/business/overview/'] },
+      { name: '删除归档', paths: ['modules/lifecycle/shared/'] },
+      { name: '客户产品订单', paths: ['modules/sales/shared/'] },
+      { name: '采购库存', paths: ['modules/operations/shared/'] },
+      { name: '单据流转', paths: ['modules/flow/shared/'] },
+      { name: '业务总览', paths: ['modules/overview/shared/'] },
     ],
   },
-  { name: '共用-财务', paths: ['shared/finance/'], allow: ['共用-基础'], what: '财务的共用代码' },
-  { name: '共用-单据', paths: ['shared/documents/'], allow: ['共用-基础', '共用-业务'], what: '单据导出的共用代码' },
-  { name: '共用-AI', paths: ['shared/ai/'], allow: ['共用-基础'], what: 'AI 接入的共用代码' },
-  { name: '共用-系统资料', paths: ['shared/system/'], allow: ['共用-基础'], what: '系统资料的共用代码' },
-  { name: '共用-收件箱', paths: ['shared/inbox/'], allow: ['共用-基础'], what: '收件箱的共用代码：来源、状态、机器人设置的取值和叫法，接口表' },
-  { name: '共用-识别', paths: ['shared/import/'], allow: ['共用-基础', '共用-业务', '共用-AI'], what: '识别导入的共用代码' },
-  { name: '共用-管理', paths: ['shared/admin/'], allow: ['共用-基础', '共用-业务'], what: '数据管理的共用代码' },
-  { name: '共用-助手', paths: ['shared/assistant/'], allow: ['共用-基础', '共用-账号', '共用-业务', '共用-财务', '共用-AI'], what: '助手的共用代码' },
+  { name: '共用-财务取数', paths: ['modules/finance-facts/shared/'], allow: [], what: '财务取数来源的种类和值' },
+  { name: '共用-财务', paths: ['modules/finance/shared/'], allow: ['共用-基础', '共用-财务取数'], what: '财务的共用代码' },
+  { name: '共用-单据', paths: ['modules/documents/shared/'], allow: ['共用-基础', '共用-业务'], what: '单据导出的共用代码' },
+  { name: '共用-AI', paths: ['modules/ai/shared/'], allow: ['共用-基础'], what: 'AI 接入的共用代码' },
+  { name: '共用-系统资料', paths: ['modules/system/shared/'], allow: ['共用-基础'], what: '系统资料的共用代码' },
+  { name: '共用-收件箱', paths: ['modules/inbox/shared/'], allow: ['共用-基础'], what: '收件箱的共用代码：来源、状态、机器人设置的取值和叫法，接口表' },
+  { name: '共用-识别', paths: ['modules/import/shared/'], allow: ['共用-基础', '共用-业务', '共用-AI'], what: '识别导入的共用代码' },
+  { name: '共用-管理', paths: ['modules/admin/shared/'], allow: ['共用-基础', '共用-业务'], what: '数据管理的共用代码' },
+  { name: '共用-助手', paths: ['modules/assistant/shared/'], allow: ['共用-基础', '共用-业务', '共用-财务', '共用-AI'], what: '助手的共用代码' },
   // 前端：和服务端同样分模块，能用的共用代码不超过服务端对应的模块；都不能引用服务端代码。
-  { name: '前端-基础', paths: ['src/ui/'], allow: ['共用-基础'],
-    what: '通用组件、请求、插槽、事件、样式变量；可请求账号接口，用 `/auth/state` 读取登录状态和更新页面凭证' },
-  { name: '前端-系统资料', paths: ['src/system/'], allow: ['前端-基础', '共用-基础', '共用-系统资料'], what: '使用说明页' },
-  { name: '前端-单据导出', paths: ['src/documents/'], allow: ['前端-基础', '共用-基础', '共用-单据'],
-    what: '单据导出的前端：导出窗、模板设置、文件交付。排在业务下面（业务页面嵌它的导出窗），业务页面和助手经它的 `index.ts`、`pages.ts` 用；能用的共用代码不超过服务端单据导出' },
-  {
-    name: '前端-业务',
-    paths: ['src/records/', 'src/recordkit/', 'src/flow/', 'src/warehouse/', 'src/operations/', 'src/editors/', 'src/marks/'],
-    allow: ['前端-基础', '前端-单据导出', '共用-基础', '共用-业务', '共用-单据'],
-    what: '业务主线（客户产品订单到业务总览）的页面合成的一个模块',
-    layerNote: '按界面角色分层，只往下用：上层嵌下层的窗口，下层要打开上层的页面用页面地址，不引上层的代码。单据在采购仓储下面（采购、仓储页面要显示到货单、送货单，单据窗口用不着采购窗口），和服务端业务主线的顺序不同',
-    layers: [
-      { name: '业务公共件', paths: ['src/recordkit/', 'src/marks/', 'src/editors/'] },
-      { name: '单据', paths: ['src/flow/'] },
-      { name: '采购仓储', paths: ['src/operations/', 'src/warehouse/'] },
-      { name: '页面', paths: ['src/records/'] },
-    ],
-  },
-  { name: '前端-收件箱', paths: ['src/inbox/'], allow: ['前端-基础', '共用-基础', '共用-收件箱'],
+  { name: '前端-基础', paths: ['modules/core/web/'], allow: ['共用-基础'],
+    what: '通用组件、请求、插槽、事件、样式变量；从账号会话服务插槽读取登录状态和更新页面凭证' },
+  { name: '前端-账号', paths: ['modules/accounts/web/'], allow: ['前端-基础', '共用-基础', '共用-账号'],
+    what: '账号管理页、登录和账号菜单的动作；会话读取接口由装配注入基础插槽' },
+  { name: '前端-AI', paths: ['modules/ai/web/'], allow: ['前端-基础', '共用-基础', '共用-AI'],
+    what: 'API 配置和提示词页（设置总页里的两个按需加载页签）' },
+  { name: '前端-系统资料', paths: ['modules/system/web/'], allow: ['前端-基础', '共用-基础', '共用-系统资料'], what: '使用说明页' },
+  // 业务主线的页面和服务端一样只往下用：客户产品订单 ← 采购库存 ← 单据流转 ← 业务总览；拼起来的页面走基础的插槽
+  { name: '前端-删除归档', paths: ['modules/lifecycle/web/'], allow: ['前端-基础', '共用-基础', '共用-业务'],
+    what: '归档页、删除窗和删除影响；归档恢复的执行服务 `recordLifecycle` 经插槽给各业务列表' },
+  { name: '前端-客户产品订单', paths: ['modules/sales/web/'], allow: ['前端-基础', '前端-删除归档', '共用-基础', '共用-业务'],
+    what: '订单、客户、产品页和编辑窗，唛头；订单编辑窗另有按需加载的小入口 `editor-pages.ts`' },
+  { name: '前端-采购库存', paths: ['modules/operations/web/'],
+    allow: ['前端-基础', '前端-删除归档', '前端-客户产品订单', '共用-基础', '共用-业务'],
+    what: '采购单、供应商页，仓储页的库存、流水和订货单；仓储页的到货和送货经插槽由单据流转填' },
+  { name: '前端-单据流转', paths: ['modules/flow/web/'],
+    allow: ['前端-基础', '前端-删除归档', '前端-客户产品订单', '前端-采购库存', '共用-基础', '共用-业务'],
+    what: '生产管理页、到货送货完工单的编辑核对和更正，仓储页的到货和送货、安排送货和登记到货窗' },
+  { name: '前端-单据导出', paths: ['modules/documents/web/'], allow: ['前端-基础', '前端-采购库存', '共用-基础', '共用-单据'],
+    what: '单据导出的前端：导出窗（送货、采购、订货单同一个插槽）、模板设置、文件交付；订货单数据和到货安排用前端-采购库存；能用的共用代码不超过服务端单据导出' },
+  { name: '前端-业务总览', paths: ['modules/overview/web/'],
+    allow: ['前端-基础', '前端-客户产品订单', '前端-采购库存', '前端-单据流转', '共用-基础', '共用-业务'],
+    what: '今日页、关联记录和修改历史；关联记录窗、详情里的关联段经插槽给各业务页面' },
+  { name: '前端-收件箱', paths: ['modules/inbox/web/'], allow: ['前端-基础', '共用-基础', '共用-收件箱'],
     what: '收件箱页、消息接入设置（设置总页里的一栏）；收件箱页的转订单窗走插槽，由识别导入填' },
-  { name: '前端-财务', paths: ['src/finance/'], allow: ['前端-基础', '共用-基础', '共用-财务'], what: '财务页面（单独打包）' },
+  { name: '前端-财务', paths: ['modules/finance/web/'], allow: ['前端-基础', '共用-基础', '共用-财务'], what: '财务页面（单独打包）' },
   {
     name: '前端-识别',
-    paths: ['src/import/'],
-    allow: ['前端-基础', '前端-业务', '共用-基础', '共用-业务', '共用-AI', '共用-识别'],
+    paths: ['modules/import/web/'],
+    allow: ['前端-基础', '前端-客户产品订单', '前端-采购库存', '前端-单据流转', '共用-基础', '共用-业务', '共用-AI', '共用-识别'],
     what: '识别导入的页面；收件箱页的转订单窗（`InboxOrderDialog`，经插槽填进收件箱页）',
   },
   {
     name: '前端-管理',
-    paths: ['src/admin/'],
-    allow: ['前端-基础', '前端-业务', '共用-基础', '共用-账号', '共用-业务', '共用-管理', '共用-AI'],
-    what: '数据管理页面，也放账号管理页、AI 接入的模型和提示词设置页，所以还能用共用-账号、共用-AI；可请求账号接口',
+    paths: ['modules/admin/web/'],
+    allow: ['前端-基础', '前端-采购库存', '前端-单据流转', '共用-基础', '共用-业务', '共用-管理'],
+    what: '本机管理员的数据管理窗口，以及超级管理员模式的窗口和横幅；切换模式的动作由装配传入',
   },
   {
     name: '前端-助手',
-    paths: ['src/assistant/'],
-    allow: ['前端-基础', '前端-业务', '前端-单据导出', '共用-基础', '共用-业务', '共用-AI', '共用-助手'],
-    what: '助手的前端，直接用前端-单据导出；可请求账号接口',
+    paths: ['modules/assistant/web/'],
+    allow: ['前端-基础', '前端-删除归档', '前端-单据导出', '共用-基础', '共用-业务', '共用-AI', '共用-助手'],
+    what: '助手的前端，直接用前端-单据导出；通过基础的会话读取核对录音账号',
   },
-  { name: '前端-装配', paths: ['src/', 'src/mobile/'], allow: ['前端-*', '*共用'],
+  { name: '前端-装配', paths: ['src/', 'src/mobile/', 'shared/business-pages/', 'shared/business-management/'], allow: ['前端-*', '*共用'],
     what: '`src/` 根目录和手机导航：入口、导航、登录、账号菜单、设置总页、插槽装配，把各模块的页面装起来' },
 ];
 
 /** 守模块规则的检查和各拦什么（写进生成的模块表）；tests/checks/ 下 module- 开头的检查都要登记在这里 */
 export const moduleChecks: { file: string; blocks: string }[] = [
-  { file: 'tests/checks/module-boundaries.test.ts', blocks: '只往下用、只走 `index.ts`、没有循环、模块内的层' },
+  { file: 'tests/checks/module-boundaries.test.ts', blocks: '模块之间只按登记方向引用、只走出口、没有循环' },
+  { file: 'tests/checks/module-layers.test.ts', blocks: '跨终态模块只往下用，前端只能用所属模块允许的共用代码，模块内部不越层' },
   { file: 'tests/checks/module-api-owners.test.ts', blocks: '前端只请求能用的模块的地址；地址前缀归属 `apiOwners`（取现在的主人）' },
   { file: 'tests/checks/module-table-owners.test.ts', blocks: '表只由主人写，表的主人 `tableOwners`、`tablePrefixOwners`（取现在的主人）' },
   { file: 'tests/checks/css-modules.test.ts', blocks: '样式只用本模块和能用的模块的类名、本层和下层的' },
-  { file: 'tests/checks/module-narrow-refs.test.ts', blocks: '财务经 `financeFacts` 读业务；订单服务调用 `updateProduct`，同一保存点同步成品库存' },
+  { file: 'tests/checks/module-narrow-refs.test.ts', blocks: '财务经 `financeFacts` 读业务，只引用登记的共用业务约定。按符号来源查生产代码中的受限写入口，只允许登记位置直接调用。产品底层保存只由新建、更新产品函数调用，更新经 `saveUpdatedProduct` 同步成品库存。厂区替换只由新建、更新客户函数调用，更新经 `saveUpdatedCustomer` 核对待送货单。订单状态写回和合计重算只由 `modules/flow/server/rules/order-progress.ts` 调用' },
   { file: 'tests/checks/module-test-entries.test.ts', blocks: '测试只经入口引模块' },
   { file: 'tests/checks/module-names.test.ts', blocks: '登记用的模块名和模块表一致' },
   { file: 'tests/checks/module-final-map.test.ts', blocks: '终态登记自己对得上：只往下用、没有循环、每张表和每个地址前缀一个主人、每个文件都落进终态的模块' },
   { file: 'tests/checks/module-own-tables.test.ts', blocks: '按终态：SQL 只碰自己模块的表，往下读也不行（基线只许变小）' },
+  { file: 'tests/checks/module-own-tables-pragma.test.ts', blocks: '配置库写版本只能插入可证明的 32 位正整数，其它动态 SQL 仍报错' },
+  { file: 'tests/checks/module-own-tables-schema-checks.test.ts', blocks: '共用 CHECK 只展开真实定义和固定列名，展开后整句仍检查表归属' },
   { file: 'tests/checks/module-core-clean.test.ts', blocks: '按终态：基础和共用-基础里没有别的模块的表名和业务结构（基线只许变小）' },
   { file: 'tests/checks/module-own-apis.test.ts', blocks: '按终态：页面只请求自己模块的地址（基线只许变小）' },
   { file: 'tests/checks/module-exports.test.ts', blocks: '出口表：每个模块对外导出哪些名字、各被谁用，生成 `docs/生成/出口表.md`；没人用的报错、出口个数只许变小（基线）' },
@@ -196,12 +208,9 @@ export const moduleChecks: { file: string; blocks: string }[] = [
 
 /** 模块表、层表里的一项路径管不管这个文件：目录按前缀，单个文件要全名相同 */
 export const covers = (p: string, f: string) => (p.endsWith('/') ? f.startsWith(p) : f === p);
+const modulePaths = modules.flatMap((m) => m.paths.map((p) => ({ m, p }))).sort((a, b) => b.p.length - a.p.length);
 /** 文件按最长前缀落到的那一项：模块和它登记的路径；不在任何模块的路径下（tests、根目录的配置）是 undefined */
-export const matchOf = (f: string): { m: Rule; p: string } | undefined =>
-  modules
-    .flatMap((m) => m.paths.map((p) => ({ m, p })))
-    .filter(({ p }) => covers(p, f))
-    .sort((a, b) => b.p.length - a.p.length)[0];
+export const matchOf = (f: string): { m: Rule; p: string } | undefined => modulePaths.find(({ p }) => covers(p, f));
 /** 文件属于哪个模块；不在任何模块的路径下（tests、根目录的配置）是 undefined */
 export const moduleOf = (f: string): Rule | undefined => matchOf(f)?.m;
 /** 模块 from 能不能用模块 to（* 是全部，前端-* 是前端的全部，*共用 是共用的全部） */
@@ -227,19 +236,28 @@ export const ownerModule = (f: string): Rule => {
  */
 export const lazyEntries: { file: string; why: string }[] = [
   {
-    file: 'src/finance/related-pages.ts',
+    file: 'modules/finance/web/related-pages.ts',
     why:
       '订单、送货、到货详情里的财务段：业务页面用，走 pages.ts 会把整套财务页面一起下载；' +
       '在 pages.ts 里给整套页面再套一层 lazy 会让页面变成两层按需加载、入口名不对应实际组件，' +
       '新开一个顶层目录放一个组件又要把财务模块拆到两个目录，都比登记一个入口更绕',
   },
+  {
+    file: 'modules/sales/web/editor-pages.ts',
+    why: '收件箱转订单窗（识别导入）只用订单编辑窗：走 pages.ts 会把订单、客户、产品整套页面一起下载',
+  },
 ];
 /** 按需加载的入口：各模块的 pages.ts 和上面登记的 */
-export const isLazyEntry = (t: string) => /^src\/[a-z]+\/pages\.ts$/.test(t) || lazyEntries.some((e) => e.file === t);
-/** 模块的对外接口文件：index.ts，按需加载的入口 */
-export const isEntry = (t: string) => /^(server|shared|src)\/[a-z]+\/(index|pages)\.ts$/.test(t) || isLazyEntry(t);
+export const isLazyEntry = (t: string) => /^modules\/[a-z]+(?:-[a-z]+)*\/web\/pages\.ts$/.test(t) || lazyEntries.some((e) => e.file === t);
+/** 模块的对外接口文件，包括数据库装配用的 schema/index.ts 和按需加载的入口 */
+export const isEntry = (t: string) =>
+  /^(server|shared|src)\/[a-z]+(?:-[a-z]+)*\/(index|pages)\.ts$/.test(t) ||
+  /^modules\/[a-z]+(?:-[a-z]+)*\/(?:server|shared|web)\/index\.ts$/.test(t) ||
+  /^modules\/(?!core\/)[a-z]+(?:-[a-z]+)*\/schema\/index\.ts$/.test(t) ||
 
-// ---------- 终态：模块修复（docs/计划/模块修复.md）要改成的样子 ----------
+  isLazyEntry(t);
+
+// ---------- 终态：模块、层和归属登记 ----------
 // 和上面的现状并存：现有检查按现状查（表和地址的主人取 now ?? owner），按终态查的检查取 owner；
 // module-final-map.test.ts 查这里自己对得上。
 
@@ -255,97 +273,66 @@ export type FinalModule = {
   /** 现在的哪些目录、文件归它（写法同 modules，最长前缀；还没搬的目录先登记给终态的主人） */
   paths: string[];
 };
-// src 里几个混着几家页面的目录：整目录先给一家，看名字和内容只属于另一家的文件逐个登记给那一家；
-// 同时做着几家事的留在目录的主人下，用“混放，第 8 批拆”的注释点名。
-/** 同一个目录下的几个文件 */
-const inDir = (dir: string, names: string) => names.split(' ').map((n) => dir + n);
 const businessThree = ['客户产品订单', '采购库存', '单据流转'];
 
 export const finalModules: FinalModule[] = [
   { name: '基础', layer: 0, uses: [], tableNote: '审计、取号、归档标记、升级记录、防重复提交、出错记录',
     pages: '公共件（按钮、表格、请求、插槽、事件）；`/diagnostics`',
     change: '业务名词搬走；地址叫法、取号用的表改由模块登记；前端-基础并进来',
-    paths: ['server/core/', 'shared/core/', 'src/ui/'] },
+    paths: ['modules/core/server/', 'modules/core/schema/', 'modules/core/shared/', 'modules/core/web/'] },
   { name: '账号', layer: 1, uses: [], tableNote: '账号、会话、登录记录、申请',
-    pages: '账号管理；`/auth`', change: '账号管理页从前端-管理搬回',
-    paths: ['server/accounts/', 'shared/accounts/', ...inDir('src/admin/', 'AccountDetail.tsx AccountDialogs.tsx AccountManagement.tsx'),
-      ...inDir('src/admin/', 'AccountTables.tsx account-api.ts account-confirms.ts useAccounts.ts accounts.css')] },
+    pages: '账号管理；`/auth`', change: '账号管理页、登录动作和会话请求已归回账号',
+    paths: ['modules/accounts/server/', 'modules/accounts/schema/', 'modules/accounts/shared/', 'modules/accounts/web/'] },
   { name: 'AI接入', layer: 1, uses: [], tableNote: 'AI 设置、提示词',
     pages: '模型和提示词设置；`/ai/settings`、`/ai/prompt-modules`',
     change: '设置页搬回；提示词清单改由使用方登记',
-    paths: ['server/ai/', 'shared/ai/',
-      ...inDir('src/admin/', 'AiKeyParts.tsx AiSettingsPage.tsx AiSettingsSections.tsx PromptEditor.tsx'),
-      ...inDir('src/admin/', 'PromptSettingsPage.tsx ai-settings-words.ts ai-settings.css prompts.css'),
-      ...inDir('src/admin/', 'useAiSettings.ts usePromptPresets.ts settings-api.ts')] },
+    paths: ['modules/ai/server/', 'modules/ai/schema/', 'modules/ai/shared/', 'modules/ai/web/'] },
   { name: '系统资料', layer: 1, uses: [], tableNote: '无', pages: '使用说明；`/guide`', change: '不变',
-    paths: ['server/system/', 'shared/system/', 'src/system/'] },
+    paths: ['modules/system/server/', 'modules/system/shared/', 'modules/system/web/'] },
   { name: '收件箱', layer: 1, uses: [], tableNote: '收件箱消息、文件、机器人设置',
     pages: '收件箱页、消息接入设置；`/inbox`', change: '新：从识别导入拆出',
-    paths: ['server/inbox/', 'shared/inbox/', 'src/inbox/'] },
+    paths: ['modules/inbox/server/', 'modules/inbox/schema/', 'modules/inbox/shared/', 'modules/inbox/web/'] },
   { name: '删除归档', layer: 1, uses: [], tableNote: '无（用基础的归档标记）',
     pages: '归档页、各处删除窗；`/deletions`、`/<档案>/batch`',
     change: '变通用引擎：能不能删、能不能归档、删完重算由表的主人登记',
-    paths: ['server/lifecycle/', 'shared/business/lifecycle/', 'src/records/TrashPage.tsx',
-      ...inDir('src/recordkit/', 'DatabaseDeleteDialog.tsx DeletionImpact.tsx deletion-impact.ts deletion-retry.ts'),
-      'src/recordkit/lifecycle.ts'] },
+    paths: ['modules/lifecycle/server/', 'modules/lifecycle/shared/', 'modules/lifecycle/web/'] },
   { name: '客户产品订单', layer: 2, uses: ['删除归档'], tableNote: '客户、厂区、产品、订单、订单明细、唛头',
     pages: '订单、客户、产品页，唛头；`/customers`、`/products`、`/orders`、`/marks`',
     change: '订单服务并进来，保存入口只剩一个；结构从共用-基础搬回',
-    // shared/business/index.ts 是共用-业务的入口，第 9 批拆掉，先挂在最下面的业务模块
-    // 混放，第 8 批拆：src/editors/editor-api.ts；src/recordkit/ 的 catalog-api.ts、useCatalog.ts、record-api.ts、
-    // record-meta.ts、launch.ts、kit.css、sales.css、index.ts
-    paths: ['server/sales/', 'server/orders/', 'shared/business/sales/', 'shared/business/orders/',
-      'shared/business/index.ts', 'src/editors/', 'src/marks/', 'src/recordkit/',
-      ...inDir('src/records/', 'Chain.tsx OrderDetail.tsx PartyProductDetails.tsx RelatedOrderList.tsx'),
-      ...inDir('src/records/', 'KindRecords.tsx RecordEditors.tsx RecordsToolbar.tsx'),
-      ...inDir('src/records/', 'useRecordLists.ts useListFilters.ts')] },
+    paths: ['modules/sales/server/', 'modules/sales/schema/', 'modules/sales/shared/', 'modules/sales/web/'] },
   { name: '采购库存', layer: 3, uses: ['客户产品订单', '删除归档'],
     tableNote: '供应商、采购单、采购明细、库存品、流水、订货单',
     pages: '采购单、供应商页，仓储页的库存；`/suppliers`、`/purchases`、`/warehouse`、`/order-batches`',
     change: '地址、完整视图、保存入口从单据流转搬回',
-    // 混放，第 8 批拆：src/warehouse/ 的 warehouse.css、warehouse-2.css
-    paths: ['server/operations/', 'server/flow/stock/', 'server/flow/stock-router.ts', 'shared/business/operations/',
-      ...inDir('shared/business/flow/', 'stock-flow-api.ts stock-flow-views.ts'), 'src/operations/', 'src/warehouse/',
-      'src/editors/SupplierEditor.tsx', 'src/recordkit/stock-lookup.ts',
-      ...inDir('src/records/', 'PurchasesPage.tsx purchase-page-data.ts PurchaseDetails.tsx PurchasingDetails.tsx'),
-      ...inDir('src/records/', 'SuppliersPage.tsx StockPage.tsx MovementsPage.tsx OperationsSummary.tsx'),
-      ...inDir('src/records/', 'RecordPageBody.tsx page-state.tsx useRecordPage.ts useOperationsEditor.tsx')] },
+    paths: ['modules/operations/server/', 'modules/operations/schema/', 'modules/operations/shared/', 'modules/operations/web/'] },
   { name: '单据流转', layer: 4, uses: ['客户产品订单', '采购库存', '删除归档'], tableNote: '单据、单据关联、原件、采购退货',
     pages: '生产管理，仓储页的到货和送货；`/flow`、`/flow/sources/:id/file`', change: '只管单据',
-    paths: ['server/flow/', 'shared/business/flow/', 'src/flow/', 'src/recordkit/quantity.ts',
-      ...inDir('src/warehouse/', 'DeliveryPlanDialog.tsx DeliveryPlanGroup.tsx DeliveryPlanNotes.tsx delivery-plan.ts'),
-      ...inDir('src/warehouse/', 'ReadyToShip.tsx BatchReceiveDialog.tsx PendingBatches.tsx WarehouseHeading.tsx'),
-      ...inDir('src/warehouse/', 'WarehouseRecords.tsx WarehouseTable.tsx warehouse-list.ts'),
-      ...inDir('src/warehouse/', 'useWarehouseData.ts useWarehouseList.ts useWarehouseView.ts')] },
+    paths: ['modules/flow/server/', 'modules/flow/schema/', 'modules/flow/shared/', 'modules/flow/web/'] },
   { name: '识别导入', layer: 5, uses: ['AI接入', '收件箱', '客户产品订单', '采购库存', '单据流转'],
     tableNote: '识别工作区、导入记录、识别失败记录',
     pages: 'AI 导入页、到货页的识别；`/ai/imports`、`/flow/sources`', change: '正式导入走客户产品订单的保存入口',
-    paths: ['server/import/', 'shared/import/', 'src/import/'] },
+    paths: ['modules/import/server/', 'modules/import/schema/', 'modules/import/shared/', 'modules/import/web/'] },
   { name: '业务总览', layer: 5, uses: businessThree, tableNote: '无',
     pages: '今日页、关联记录、修改历史；`/business`、`/dashboard`', change: '名称、计数问主人，不直接查表',
-    // 混放，第 8 批拆（都在 src/records/）：BulkActions.tsx、BusinessRecords.tsx、OperationsPage.tsx、RecordPages.tsx、
-    // RecordPanel.tsx、RecordSelectionBar.tsx、RecordTable.tsx、SortHead.tsx、list-api.ts、order-production.ts、
-    // order-step.ts、record-action-lists.ts、record-columns.tsx、record-dialogs.tsx、record-filters.ts、record-rows.ts、
-    // useRecordActions.tsx、useRecordSelection.ts、records.css、records-2.css、index.ts、pages.ts
-    paths: ['server/overview/', 'shared/business/overview/', 'src/records/', 'src/recordkit/RecordContext.tsx'] },
+    paths: ['modules/overview/server/', 'modules/overview/shared/', 'modules/overview/web/'] },
   { name: '单据导出', layer: 5, uses: businessThree, tableNote: '导出记录、模板设置',
     pages: '导出窗、模板设置；`/documents`', change: '两处重复合掉',
-    paths: ['server/documents/', 'shared/documents/', 'src/documents/'] },
+    paths: ['modules/documents/server/', 'modules/documents/schema/', 'modules/documents/shared/', 'modules/documents/web/'] },
   { name: '财务取数', layer: 5, uses: businessThree, tableNote: '无', pages: '无，只给财务',
-    change: '新：从单据流转搬出，把业务的状态、编码翻成财务叫法',
-    paths: ['server/flow/finance-facts/'] },
+    change: '已独立：经各主人只读出口拿数，把业务的状态、编码翻成财务叫法',
+    paths: ['modules/finance-facts/server/', 'modules/finance-facts/shared/'] },
   { name: '财务', layer: 6, uses: ['财务取数'], tableNote: '`fin_` 开头的表',
     pages: '财务各页；`/finance`', change: '只认财务取数一个门',
-    paths: ['server/finance/', 'shared/finance/', 'src/finance/'] },
-  { name: '数据管理', layer: 6, uses: [...businessThree, '业务总览', '识别导入', '删除归档', '账号'], tableNote: '无',
-    pages: '数据管理、初始化；`/management`', change: '基本不变',
-    paths: ['server/admin/', 'shared/admin/', 'src/admin/', 'server/overview/module-records.ts'] },
+    paths: ['modules/finance/server/', 'modules/finance/schema/', 'modules/finance/shared/', 'modules/finance/web/'] },
+  { name: '数据管理', layer: 6, uses: [...businessThree, '识别导入', '删除归档', '账号'], tableNote: '无',
+    pages: '数据管理、初始化；`/management`', change: '按业务模块只读出口补齐记录名称，数据管理和助手共用',
+    paths: ['modules/admin/server/', 'modules/admin/shared/', 'modules/admin/web/'] },
   { name: '助手', layer: 7,
     uses: [...businessThree, '业务总览', '删除归档', '收件箱', '财务', '单据导出', '识别导入', '数据管理', '系统资料', 'AI接入'],
     tableNote: '助手会话、记忆、工具设置', pages: '助手面板；`/assistant`', change: '基本不变',
-    paths: ['server/assistant/', 'shared/assistant/', 'src/assistant/'] },
+    paths: ['modules/assistant/server/', 'modules/assistant/schema/', 'modules/assistant/shared/', 'modules/assistant/web/'] },
   { name: '装配', layer: 8, uses: ['*'], tableNote: '无', pages: '导航、登录页、设置总页、插槽装配；`/health`',
-    change: '前端-装配并进来', paths: ['server/', 'src/', 'src/mobile/'] },
+    change: '前端-装配并进来', paths: ['server/', 'src/', 'src/mobile/', 'shared/business-pages/', 'shared/business-management/'] },
 ];
 
 /** 主人：owner 是终态的；now 是现在的主人，和终态不同才写（按现状查的检查取 now ?? owner） */
@@ -356,7 +343,7 @@ const ownerAt = (o: Owned, when: 'final' | 'now') => (when === 'now' ? (o.now ??
 export const tableOwners: (Owned & { tables: string })[] = [
   { owner: '基础', tables: 'business_audit schema_migrations operation_requests number_sequences' },
   { owner: '基础', tables: 'record_lifecycle permanent_record_deletions' },
-  // 出错记录库（单独的 logs/problems.sqlite，server/core/diagnostics/problem-log.ts）
+  // 出错记录库（单独的 logs/problems.sqlite，modules/core/server/diagnostics/problem-log.ts）
   { owner: '基础', tables: 'recent_problems' },
   { owner: '账号', tables: 'users auth_events auth_sessions account_requests' },
   { owner: '采购库存', tables: 'suppliers purchases purchase_lines stock_items stock_movements' },
@@ -380,23 +367,22 @@ export const tablePrefixOwners: (Owned & { prefix: string })[] = [
 /** 后端地址前缀的主人（最具体的前缀算数，见 apiOwner） */
 export const apiOwners: (Owned & { prefix: string })[] = [
   { prefix: '/auth', owner: '账号' },
-  // 页面报错上报进出错记录库（server/core/diagnostics/page-problems.ts）
+  // 页面报错上报进出错记录库（modules/core/server/diagnostics/page-problems.ts）
   { prefix: '/diagnostics', owner: '基础' },
-  // 使用手册（server/system/user-manual.ts），“使用说明”页读
+  // 使用手册（modules/system/server/user-manual.ts），“使用说明”页读
   { prefix: '/guide', owner: '系统资料' },
   { prefix: '/business', owner: '业务总览' }, { prefix: '/dashboard', owner: '业务总览' },
-  { prefix: '/customers', owner: '客户产品订单', now: '订单服务' },
-  { prefix: '/products', owner: '客户产品订单', now: '订单服务' },
-  { prefix: '/orders', owner: '客户产品订单', now: '订单服务' },
+  { prefix: '/customers', owner: '客户产品订单' },
+  { prefix: '/products', owner: '客户产品订单' },
+  { prefix: '/orders', owner: '客户产品订单' },
   // 产品详情里的唛头由客户产品订单挂路由。
   { prefix: '/marks', owner: '客户产品订单' }, { prefix: '/products/:id/marks', owner: '客户产品订单' },
   { prefix: '/suppliers', owner: '采购库存' },
-  // 采购单、库存品和流水、订货单（含登记到货）回答带单据的内容，现在在单据流转（server/flow/stock-router.ts）
-  { prefix: '/purchases', owner: '采购库存', now: '单据流转' },
-  { prefix: '/warehouse', owner: '采购库存', now: '单据流转' },
-  { prefix: '/order-batches', owner: '采购库存', now: '单据流转' },
+  { prefix: '/purchases', owner: '采购库存' },
+  { prefix: '/warehouse', owner: '采购库存' },
+  { prefix: '/order-batches', owner: '采购库存' },
   { prefix: '/flow', owner: '单据流转' },
-  // 删除（server/lifecycle/deletion-router.ts）和六类档案的批量归档、恢复（server/lifecycle/lifecycle-router.ts）在删除归档
+  // 删除（modules/lifecycle/server/deletion-router.ts）和六类档案的批量归档、恢复（modules/lifecycle/server/lifecycle-router.ts）在删除归档
   { prefix: '/deletions', owner: '删除归档' },
   { prefix: '/customers/batch', owner: '删除归档' }, { prefix: '/products/batch', owner: '删除归档' },
   { prefix: '/orders/batch', owner: '删除归档' }, { prefix: '/suppliers/batch', owner: '删除归档' },
@@ -409,7 +395,7 @@ export const apiOwners: (Owned & { prefix: string })[] = [
   { prefix: '/inbox', owner: '收件箱' },
   { prefix: '/ai/settings', owner: 'AI接入' }, { prefix: '/ai/prompt-modules', owner: 'AI接入' },
   { prefix: '/management', owner: '数据管理' },
-  // 健康检查（server/app.ts 内联，启动脚本和 shared/core/account-scope.ts 用）；前端模块都不该请求它
+  // 健康检查（server/app.ts 内联，启动脚本和 modules/core/shared/account-scope.ts 用）；前端模块都不该请求它
   { prefix: '/health', owner: '装配' },
   { prefix: '/assistant', owner: '助手' },
 ];
@@ -427,7 +413,7 @@ export const finalModuleOf = (f: string, list = finalModules): FinalModule | und
     .sort((a, b) => b.p.length - a.p.length)[0]?.m;
 /** 表的主人；没登记是 undefined */
 export const tableOwner = (t: string, when: 'final' | 'now'): string | undefined => {
-  // SQLite 自己的自增计数表：只有升级执行器（server/core/schema/upgrade.ts）在重建表以后把计数补回去，业务代码只读
+  // SQLite 自己的自增计数表：只有升级执行器（modules/core/schema/upgrade.ts）在重建表以后把计数补回去，业务代码只读
   if (t === 'sqlite_sequence') return '基础';
   const found =
     tableOwners.find((o) => o.tables.split(' ').includes(t)) ?? tablePrefixOwners.find((o) => t.startsWith(o.prefix));

@@ -1,5 +1,5 @@
 // 备份测试共用的准备。建一份完整备份要建好几个库再整理、校验，所以每种样子只建一次，各条测试复制一份来改。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from './sales-writes.js';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
@@ -12,10 +12,10 @@ import {
   createFullBackup,
   one,
   readBackupManifest,
-} from '../../server/core/index.js';
-import { ImportRepository } from '../../server/import/repository.js';
-import { customerSchema } from '../../shared/business/index.js';
-import { AuthManager } from '../../server/accounts/index.js';
+} from '../../modules/core/server/index.js';
+import { ImportRepository } from '../../modules/import/server/repository.js';
+import { customerSchema } from '../../modules/sales/shared/index.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
 import { z } from 'zod';
 
 /** 目录下每个文件的内容（base64），比较“一个字节没变”用 */
@@ -94,7 +94,7 @@ export const fictionalNotesV3 = {
 async function buildConfigBackup(root: string) {
   const target = join(root, 'target'), local = join(root, 'config', 'local.sqlite');
   const store = new Store(join(target, 'erp.sqlite'));
-  sales(store).createCustomer(customerSchema.parse({ name: '虚构配置库客户' }));
+  salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构配置库客户' }));
   store.close();
   new AuthManager(join(target, 'security', 'users.sqlite')).close();
   new ImportRepository(join(target, 'ai-imports', 'workspaces.sqlite')).close();

@@ -1,5 +1,5 @@
 // 样式比对的“比较”部分（style-compare.mjs 用）：逐元素比计算后样式、逐像素比截图、
-// 两遍基线之间的抖动、从没命中的规则对回 src/ 下的 .css 文件和行号、Chrome 覆盖率，写出对比结果。
+// 两遍基线之间的抖动、未命中规则的源码位置、Chrome 覆盖率，写出对比结果。
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -179,7 +179,7 @@ export async function computeUnstable(p1, p2, MODES) {
   return unstable;
 }
 
-// 源码里的规则位置：把浏览器里的选择器对回 src/ 下的 .css 文件和行号
+// 源码里的规则位置：把浏览器里的选择器对回装配和各模块的前端 CSS 文件与行号。
 function sourceIndex() {
   const files = [];
   const walk = (d) => {
@@ -189,6 +189,10 @@ function sourceIndex() {
     }
   };
   walk(join(root, 'src'));
+  for (const module of readdirSync(join(root, 'modules'), { withFileTypes: true })) {
+    const web = join(root, 'modules', module.name, 'web');
+    if (module.isDirectory() && existsSync(web)) walk(web);
+  }
   const idx = new Map();
   for (const f of files) {
     const t = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
@@ -314,7 +318,7 @@ function ruleHits(curDir, MODES) {
 }
 /** 规则在哪一块：src/ui 是基础件，src 根目录和 src/mobile 是外壳，别的是业务模块 */
 const area = (at) =>
-  !at ? '没对上' : at.startsWith('src/ui/') ? 'src/ui' : /^src\/(mobile\/)?[^/]+$/.test(at) ? '外壳' : '业务模块';
+  !at ? '没对上' : at.startsWith('modules/core/web/') ? 'src/ui' : /^src\/(mobile\/)?[^/]+$/.test(at) ? '外壳' : '业务模块';
 /** 从没命中的按块分：“块 从没命中/共几条” */
 function areaLine({ all, hit, untestable }, idx) {
   const count = {};

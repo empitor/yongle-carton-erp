@@ -1,16 +1,17 @@
+import { rows } from '../support/table-rows.js';
 // 产品尺寸可空、厘米毫米换算，识别导入时的尺寸（缺尺寸也能导、换单位不改实际大小、未知单位不猜、cm 档案对上 mm 草稿）。
 // 识别导入走服务层（ImportExecutionService）直调，接口那一层的登录和凭证由 order-import-execute 守着。假 DeepSeek、内存库、临时目录、虚构数据。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Store, one, rows } from '../../server/core/index.js';
-import { ImportExecutionService } from '../../server/import/import-execution.js';
-import { productSchema } from '../../shared/business/index.js';
-import { stockItemSchema } from '../../shared/business/index.js';
-import { convertDimension, normalizeDimensionUnit, normalizedDimensions, productNotices } from '../../shared/business/index.js';
-import { evaluateDraft } from '../../shared/import/draft-evaluation.js';
-import { standardOrderDraft } from '../../server/import/standard-order.js';
+import { Store, one } from '../../modules/core/server/index.js';
+import { ImportExecutionService } from '../../modules/import/server/import-execution.js';
+import { productSchema } from '../../modules/sales/shared/index.js';
+import { stockItemSchema } from '../../modules/operations/shared/index.js';
+import { convertDimension, normalizeDimensionUnit, normalizedDimensions, salesForImport } from '../../modules/sales/shared/index.js';
+import { evaluateDraft } from '../../modules/import/shared/draft-evaluation.js';
+import { standardOrderDraft } from '../../modules/import/server/standard-order.js';
 import { docxFixture } from '../support/import-fixtures.js';
 import { importWorkspace, tempDir } from '../support/order-import-fixture.js';
 
@@ -73,7 +74,7 @@ test('产品仅名称必填，真正NULL保存缺失尺寸；错误数值及错�
   assert.deepEqual([p.length, p.width, p.height, p.material, p.flute], [null, null, null, '', '']);
   const store = new Store(':memory:');
   try {
-    const saved = sales(store).createProduct(p);
+    const saved = salesWrites(store).createProduct(p);
     assert.equal(saved.length, null);
     assert.equal(saved.dimensionUnit, null);
     const row = one(store.db, rows.products.pick({ length: true }), 'SELECT length FROM products WHERE id=?', saved.id);
@@ -113,8 +114,8 @@ test('缺长宽高、配纸、类型且单位未知的新产品能正式导入�
     assert.deepEqual([input.length, input.dimensionUnit], [null, null]);
     assert.ok(preview.plan.warnings.some((s: string) => s.includes('可后续补充')));
     const receipt = await f.imported(),
-      product = sales(f.store).products()[0],
-      order = sales(f.store).order(receipt.orderId);
+      product = salesWrites(f.store).products()[0],
+      order = salesWrites(f.store).order(receipt.orderId);
     assert.ok(order);
     assert.deepEqual([product.material, product.flute, product.dimensionUnit, product.length], ['', '', null, null]);
     assert.deepEqual(
@@ -134,7 +135,7 @@ test('cm与mm均可创建产品及正式导入，小数和1cm=10mm换算往返�
     );
     try {
       await f.imported();
-      const saved = sales(f.store).products()[0];
+      const saved = salesWrites(f.store).products()[0];
       assert.equal(saved.dimensionUnit, unit);
       assert.deepEqual(normalizedDimensions(saved), [302.5, 200, 150]);
     } finally {
@@ -178,8 +179,8 @@ test('未知单位不当成毫米、无本地推算，保留原文且允许后�
     const input = planned.input;
     assert.deepEqual([input.dimensionUnit, input.dimensionUnitRaw, input.length], [null, '英寸', 3.5]);
     await f.imported();
-    assert.equal(sales(f.store).products()[0].dimensionUnit, null);
-    assert.equal(sales(f.store).products()[0].dimensionUnitRaw, '英寸');
+    assert.equal(salesWrites(f.store).products()[0].dimensionUnit, null);
+    assert.equal(salesWrites(f.store).products()[0].dimensionUnitRaw, '英寸');
     assert.equal(normalizeDimensionUnit('unknown'), null);
   } finally {
     f.close();
@@ -213,7 +214,7 @@ test('同名产品同类补充提醒合并一次且不是红色错误，真正�
     assert.ok(invalid.issues.length);
     assert.ok(evaluateDraft(draft).issues.some((i) => i.severity === 'error' && i.message.includes('长')));
     assert.equal(
-      productNotices([
+      salesForImport.productNotices([
         { name: 'A', length: null },
         { name: 'A', length: null },
       ]).filter((s) => s.includes('可后续补充')).length,
@@ -227,18 +228,18 @@ test('同名产品同类补充提醒合并一次且不是红色错误，真正�
 test('同一实际尺寸的cm档案与mm草稿能够正确匹配，不创建重复产品或改变旧档案', async () => {
   const f = await fixture(withLine({ length: '300', width: '200', height: '150', dimensionUnit: 'mm', material: '牛卡', flute: 'B' }));
   try {
-    const product = sales(f.store).createProduct(
+    const product = salesWrites(f.store).createProduct(
       productSchema.parse({ name: '名称已明确的纸箱A', length: 30, width: 20, height: 15, dimensionUnit: 'cm', material: '牛卡', flute: 'B', priceCents: 139 }),
     );
     const planned = (await f.preview()).plan.products[0];
     assert.ok(planned.mode === 'existing');
     assert.deepEqual([planned.mode, planned.id], ['existing', product.id]);
     await f.imported();
-    assert.equal(sales(f.store).products().length, 1);
-    const saved = sales(f.store).product(product.id);
+    assert.equal(salesWrites(f.store).products().length, 1);
+    const saved = salesWrites(f.store).product(product.id);
     assert.ok(saved);
     assert.deepEqual([saved.length, saved.dimensionUnit], [30, 'cm']);
-    assert.equal(sales(f.store).orders()[0].lines[0].unitPriceExact, '1.3900');
+    assert.equal(salesWrites(f.store).orders()[0].lines[0].unitPriceExact, '1.3900');
   } finally {
     f.close();
   }

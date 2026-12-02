@@ -1,12 +1,12 @@
-// 每个财务请求前服务端先补扫（server/finance/router.ts → catch-up.ts），起整套服务测：业务改了不手动补扫，财务段、今日到期
+// 每个财务请求前服务端先补扫（modules/finance/server/router.ts → catch-up.ts），起整套服务测：业务改了不手动补扫，财务段、今日到期
 // 一请求就是新的；有坏单据时读取照常回 200、记进出错记录、结账拦下写明是哪张；出纳账号发起读取时补扫照做、审计记他，
 // 写入照样要权限（全部是虚构数据，只用内存库）
-import '../../server/flow/index.js';
+import '../../modules/flow/server/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { Store, ProblemLog, many } from '../../server/core/index.js';
-import { FinanceParties } from '../../server/finance/parties/parties.js';
+import { Store, ProblemLog, many } from '../../modules/core/server/index.js';
+import { FinanceParties } from '../../modules/finance/server/parties/parties.js';
 import { cookieOf, startHttp } from '../support/http-fixture.js';
 import { deliveryDoc, event, maker, newSettings, physical } from './finance-fixture.js';
 import { businessChanges } from '../support/business-changes-fixture.js';

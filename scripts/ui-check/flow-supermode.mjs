@@ -79,7 +79,7 @@ for (const p of pages)
     await shot(tag, p.name + '-进了模式');
   });
 ok('进了模式后五页的写按钮都出来了，提示不再显示');
-// 顶上的超级管理员横幅：手机宽度下正文长，盾牌图标不能被挤扁（src/admin/super-mode.css 的 flex-shrink）
+// 顶上的超级管理员横幅：手机宽度下正文长，盾牌图标不能被挤扁（modules/admin/web/super-mode.css 的 flex-shrink）
 {
   const icon = page.locator('.super-mode-banner > svg');
   await icon.waitFor();
@@ -87,6 +87,16 @@ ok('进了模式后五页的写按钮都出来了，提示不再显示');
   if (Math.abs(width - height) > 1) fail('手机宽度下超级管理员横幅的图标被挤扁：' + width.toFixed(1) + '×' + height.toFixed(1));
   else ok('手机宽度下超级管理员横幅的图标是方的（' + Math.round(width) + '×' + Math.round(height) + '）');
 }
+await page.getByRole('button', { name: /^账号菜单/ }).click();
+await page.getByRole('menuitem', { name: '系统维护' }).click();
+const exitReply = page.waitForResponse((r) => r.url().endsWith('/api/auth/super-admin/exit'));
+await box.getByRole('button', { name: '退出超级管理员模式' }).click();
+if (!(await exitReply).ok()) fail('退出超级管理员模式请求失败');
+await box.waitFor({ state: 'detached', timeout: 8000 });
+await page.locator('.super-mode-banner').waitFor({ state: 'detached', timeout: 8000 });
+await notice().first().waitFor({ timeout: 8000 });
+if (await pages.at(-1).write(page).count()) fail('退出超级管理员模式后还显示写操作');
+else ok('退出超级管理员模式：窗口和横幅消失，写操作收起');
 const real = [...new Set(consoleErrors)].filter((e) => !/status of (401|403)/.test(e));
 if (real.length) fail('控制台报错：' + real.join(' | ').slice(0, 300));
 await context.close();

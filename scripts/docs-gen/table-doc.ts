@@ -1,7 +1,7 @@
 // 表结构文档里的一块：一段建表 SQL 拆出来的表、索引和说明怎么写成 Markdown（业务库、配置库共用）。
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { many } from '../../server/core/index.js';
+import { many } from '../../modules/core/server/index.js';
 import { code, codeSpans, table } from './markdown.js';
 import type { SqlItem, SqlPart } from './sql-parts.js';
 

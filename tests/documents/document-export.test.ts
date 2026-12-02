@@ -1,12 +1,12 @@
-// 单据导出的服务（server/documents/）：生成、交付、确认的状态，幂等，归属账号，过期，单据删了或取消以后。内存库、虚构数据。
+// 单据导出的服务（modules/documents/server/）：生成、交付、确认的状态，幂等，归属账号，过期，单据删了或取消以后。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { BusinessDocuments } from '../../server/documents/service.js';
-import { EXPORT_FILE_KEEP_DAYS, purgeExportFiles } from '../../server/documents/export-records.js';
-import { renderBusinessForm } from '../../server/documents/render.js';
-import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
-import { localAdministratorActor, AppError, count } from '../../server/core/index.js';
+import { BusinessDocuments } from '../../modules/documents/server/service.js';
+import { EXPORT_FILE_KEEP_DAYS, purgeExportFiles } from '../../modules/documents/server/export-records.js';
+import { renderBusinessForm } from '../../modules/documents/server/render.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { localAdministratorActor, AppError, count } from '../../modules/core/server/index.js';
 import { z } from 'zod';
 import { setup } from '../support/document-fixture.js';
 import { actor } from '../support/actor-fixture.js';
@@ -96,7 +96,7 @@ test('生成失败、生成后采购单改了、采购单已取消，都不误�
     await assert.rejects(() => fail.generate(f.exp('purchase', f.purchase.id), actor), /导出失败/);
     assert.equal(f.current().businessStatus, '待订货');
     const file = await f.docs.generate(f.exp('purchase', f.purchase.id), actor);
-    f.flow.stock.savePurchase(
+    f.ops.savePurchase(
       { ...f.current(), status: '待订货', notes: '虚构并发修改', version: f.current().version },
       actor,
       f.purchase.id,
@@ -104,7 +104,7 @@ test('生成失败、生成后采购单改了、采购单已取消，都不误�
     f.docs.delivered(file.exportId, actor);
     assert.throws(() => f.docs.complete(file.exportId, file.sha256, actor), /采购单已变化/);
     assert.equal(f.current().businessStatus, '待订货');
-    const cancelled = f.flow.stock.savePurchase(
+    const cancelled = f.ops.savePurchase(
       { ...f.current(), status: '已取消', version: f.current().version },
       actor,
       f.purchase.id,
@@ -161,7 +161,7 @@ test('生成期间单据改了版本：拒绝交付旧文件，不改订货状�
   const f = setup();
   try {
     const concurrent = new BusinessDocuments(f.store, async (form, format) => {
-      f.flow.stock.savePurchase(
+      f.ops.savePurchase(
         {
           ...f.current(),
           version: f.current().version,
@@ -314,7 +314,7 @@ test('采购单删掉以后导出记录还在、文件还能下载；它的订�
       plan = service.preview(selection, owner);
     assert.equal(plan.impact.some((r) => r.table === 'document_exports'), false, '导出记录不在连带范围里');
     service.delete({ ...selection, requestId: randomUUID(), deletionDigest: plan.digest }, owner, 'test-binding');
-    assert.equal(f.flow.views.purchases(true).length, 0);
+    assert.equal(f.ops.views.purchases(true).length, 0);
     assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM order_batches'), 0);
     assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM document_exports'), 1);
     assert.equal(f.docs.file(file.exportId, actor).buffer.length, file.size);

@@ -1,14 +1,14 @@
 // 识别走流式：等模型时不动工作区，完整结束后才校验、一次保存；中途出错不存半份；本机推送只转发进度和结果。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { docxFixture, xlsxFixture } from '../support/import-fixtures.js';
 import { createApp } from '../../server/app.js';
 import { listen, testProblems } from '../support/http-fixture.js';
-import { Store } from '../../server/core/index.js';
+import { Store } from '../../modules/core/server/index.js';
 import { fakeKey, replyCutOff, replyNative } from '../support/fake-deepseek.js';
 import { filledForm, importWorkspace } from '../support/order-import-fixture.js';
-import type { AiProgress } from '../../shared/ai/index.js';
+import type { AiProgress } from '../../modules/ai/shared/index.js';
 
 test('等模型时不写识别结果，完整结束后才校验并一次保存，进度只报字数', async () => {
   let release!: () => void, entered!: () => void;

@@ -1,8 +1,8 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
-import { financeOnlyAccount, financeOnlyApiAllowed } from '../shared/core/index.js';
-import type { AuthManager } from './accounts/index.js';
-import { forwardedClient, hasProxyHeaders, proxyIngress, recordFailedRequests, type Deployment, type ProblemLog } from './core/index.js';
+import { financeOnlyAccount, financeOnlyApiAllowed } from '../modules/core/shared/index.js';
+import type { AuthManager } from '../modules/accounts/server/index.js';
+import { forwardedClient, hasProxyHeaders, proxyIngress, recordFailedRequests, type Deployment, type ProblemLog } from '../modules/core/server/index.js';
 import { DEFAULT_PORT } from './local-service.js';
 
 /*
@@ -101,7 +101,7 @@ export function installRequestGuards(
   options: { auth?: AuthManager; deployment?: Deployment; problems?: ProblemLog },
 ) {
   app.disable('x-powered-by');
-  // 最先装：后面各道关卡、各模块路由回的失败都记进最近出错（server/core/diagnostics/request-recorder.ts）
+  // 最先装：后面各道关卡、各模块路由回的失败都记进最近出错（modules/core/server/diagnostics/request-recorder.ts）
   const problems = options.problems;
   if (problems)
     app.use(

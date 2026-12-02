@@ -1,17 +1,17 @@
-// 送货明细的材质、楞型（server/flow/rules/validate-delivery.ts 补，server/documents/delivery-form.ts 印）：出库核对时按产品补进明细存下，
+// 送货明细的材质、楞型（modules/flow/server/rules/validate-delivery.ts 补，modules/documents/server/delivery-form.ts 印）：出库核对时按产品补进明细存下，
 // 产品没填的为空；导出送货单的“材质 / 配纸”“楞型”两列按明细印，待送货的（明细出库时才补）按产品现在的印；
 // 更正送货单时同一条订单明细的行沿用出库时的（和单价一样），原单没有的订单明细新加的行按产品现在的补。内存库、虚构数据。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import type { Actor, Store } from '../../server/core/index.js';
-import { BusinessDocuments } from '../../server/documents/service.js';
-import { DocumentTemplateSettings } from '../../server/documents/settings.js';
-import { correctDocument, planCorrection } from '../../server/flow/index.js';
-import { storedDocument } from '../../server/flow/documents/read.js';
-import { defaultTemplateColumns } from '../../shared/documents/index.js';
-import { orderSchema, productSchema, specification } from '../../shared/business/index.js';
+import type { Actor, Store } from '../../modules/core/server/index.js';
+import { BusinessDocuments } from '../../modules/documents/server/service.js';
+import { DocumentTemplateSettings } from '../../modules/documents/server/settings.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
+import { storedDocument } from '../../modules/flow/server/documents/read.js';
+import { defaultTemplateColumns } from '../../modules/documents/shared/index.js';
+import { orderSchema, productSchema, salesForOperations } from '../../modules/sales/shared/index.js';
 import { localAdmin, workbenchFixture } from '../support/flow-fixture.js';
 import { shipOnDocDate } from '../support/ship-date.js';
 import { manualWrite } from '../support/business-base-fixture.js';
@@ -24,8 +24,8 @@ import { actor } from '../support/actor-fixture.js';
 function setup(t: TestContext) {
   const f = workbenchFixture(actor);
   t.after(() => f.store.close());
-  const plain = sales(f.store).createProduct(productSchema.parse({ name: '虚构无材质纸箱' }));
-  const second = sales(f.store).saveOrder(
+  const plain = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构无材质纸箱' }));
+  const second = salesWrites(f.store).saveOrder(
     orderSchema.parse({
       customerId: f.customer.id,
       orderDate: f.order.orderDate,
@@ -36,11 +36,11 @@ function setup(t: TestContext) {
   );
   const stock = (productId: number, spec: string) => {
     const it = f.ops.saveItem({ name: '虚构成品' + productId, kind: 'finished', unit: '只', productId, specification: spec }, actor);
-    f.flow.stock.move(it.id, { expectedVersion: it.version, requestId: randomUUID(), action: 'in', quantity: '100', date: f.order.orderDate, notes: '虚构期初', acknowledged: true }, actor);
+    f.ops.move(it.id, { expectedVersion: it.version, requestId: randomUUID(), action: 'in', quantity: '100', date: f.order.orderDate, notes: '虚构期初', acknowledged: true }, actor);
     return it.id;
   };
-  const boxed = stock(f.product.id, specification(f.product)),
-    bare = stock(plain.id, specification(plain));
+  const boxed = stock(f.product.id, salesForOperations.specification(f.product)),
+    bare = stock(plain.id, salesForOperations.specification(plain));
   const draft = () =>
     f.flow.save(
       'delivery',
@@ -75,7 +75,7 @@ function addMaterialColumns(store: Store) {
 const lastTwo = (rows: string[][]) => rows.map((r) => r.slice(-2));
 /** 改产品的材质、楞型（别的照旧） */
 const remake = (store: Store, id: number, patch: { material: string; flute: string }) => {
-  const p = sales(store).product(id, true);
+  const p = salesWrites(store).product(id, true);
   assert.ok(p, '虚构产品在');
   manualWrite(store, { entity: 'products', action: 'update', id, input: { ...p, ...patch } }, actor);
 };
@@ -115,8 +115,8 @@ test('导出待送货的送货单（明细出库核对时才补）：材质、�
 /** 更正一张送货单（加行、换挂要本机管理员），返回替代单库里每行的数量、材质、楞型 */
 function correctLines(f: ReturnType<typeof setup>, id: number, lines: { index?: number; orderLineId?: number; quantity: string }[], who: Actor = actor) {
   const input = { expectedVersion: f.flow.get(id).version, reason: '虚构：点错数量', lines },
-    plan = planCorrection(f.store, id, input, who);
-  const done = correctDocument(f.store, id, { ...input, previewDigest: plan.previewDigest, requestId: randomUUID() }, who);
+    plan = documentCorrections.planCorrection(f.store, id, input, who);
+  const done = documentCorrections.correctDocument(f.store, id, { ...input, previewDigest: plan.previewDigest, requestId: randomUUID() }, who);
   return storedDocument(f.store, done.replacementId, 'delivery').lines.map((l) => [l.quantity, l.material, l.flute]);
 }
 
@@ -135,7 +135,7 @@ test('更正送货单新加的行（原单没有的订单明细）：按产品�
   const f = setup(t);
   const d = f.draft();
   f.ship(d.id);
-  const third = sales(f.store).saveOrder(
+  const third = salesWrites(f.store).saveOrder(
     orderSchema.parse({
       customerId: f.customer.id,
       orderDate: f.order.orderDate,

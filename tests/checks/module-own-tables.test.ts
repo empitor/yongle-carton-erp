@@ -43,7 +43,7 @@ test('服务端每个文件的 SQL 只碰自己终态模块的表，存量只许
 
 test('foreignSqlExceptions 只放过已登记转发函数各自收的 SQL 参数，同文件额外函数照拦，缺项即报过期', () => {
   assert.deepEqual(staleForeignSqlExceptions(), []);
-  const sqlFile = 'server/core/storage/sqlite/sql.ts';
+  const sqlFile = 'modules/core/server/storage/sqlite/sql.ts';
   assert.deepEqual(check(sqlFile, 'export function one(db: DatabaseSync, s: unknown, sql: string) { return db.prepare(sql); }'), []);
   // 同文件另加未登记函数或转发别的参数照拦
   assert.deepEqual(
@@ -65,33 +65,33 @@ test('foreignSqlExceptions 只放过已登记转发函数各自收的 SQL 参数
 });
 
 test('回归：读、写、建（含建索引、建触发器、单引号表名）别的终态模块的表都拦，sqlite_sequence 归基础按主人查', () => {
-  assert.deepEqual(check('server/flow/sample.ts', "one(db, row, 'SELECT name FROM customers WHERE id=?', id)"), [
-    { module: '单据流转', file: 'server/flow/sample.ts', line: 1, what: '读 customers（客户产品订单）' },
+  assert.deepEqual(check('modules/flow/server/sample.ts', "one(db, row, 'SELECT name FROM customers WHERE id=?', id)"), [
+    { module: '单据流转', file: 'modules/flow/server/sample.ts', line: 1, what: '读 customers（客户产品订单）' },
   ]);
-  assert.deepEqual(check('server/sales/sample.ts', "many(db, row, 'SELECT record_id FROM record_lifecycle WHERE entity=?', e)"), [
-    { module: '客户产品订单', file: 'server/sales/sample.ts', line: 1, what: '读 record_lifecycle（基础）' },
+  assert.deepEqual(check('modules/sales/server/sample.ts', "many(db, row, 'SELECT record_id FROM record_lifecycle WHERE entity=?', e)"), [
+    { module: '客户产品订单', file: 'modules/sales/server/sample.ts', line: 1, what: '读 record_lifecycle（基础）' },
   ]);
-  assert.deepEqual(check('server/flow/sample.ts', "one(db, row, 'SELECT seq FROM sqlite_sequence WHERE name=?', 'orders')"), [
-    { module: '单据流转', file: 'server/flow/sample.ts', line: 1, what: '读 sqlite_sequence（基础）' },
+  assert.deepEqual(check('modules/flow/server/sample.ts', "one(db, row, 'SELECT seq FROM sqlite_sequence WHERE name=?', 'orders')"), [
+    { module: '单据流转', file: 'modules/flow/server/sample.ts', line: 1, what: '读 sqlite_sequence（基础）' },
   ]);
-  assert.deepEqual(check('server/flow/sample.ts', "db.prepare('UPDATE sqlite_sequence SET seq=2 WHERE name=?').run('orders')"), [
-    { module: '单据流转', file: 'server/flow/sample.ts', line: 1, what: '写 sqlite_sequence（基础）' },
+  assert.deepEqual(check('modules/flow/server/sample.ts', "db.prepare('UPDATE sqlite_sequence SET seq=2 WHERE name=?').run('orders')"), [
+    { module: '单据流转', file: 'modules/flow/server/sample.ts', line: 1, what: '写 sqlite_sequence（基础）' },
   ]);
   // 表名位置带单引号（读、删、插）
   assert.deepEqual(
-    whats('server/flow/sample.ts', 'db.exec("SELECT * FROM \'customers\'; DELETE FROM \'orders\'; INSERT INTO \'products\'(name) VALUES(\'x\')")'),
+    whats('modules/flow/server/sample.ts', 'db.exec("SELECT * FROM \'customers\'; DELETE FROM \'orders\'; INSERT INTO \'products\'(name) VALUES(\'x\')")'),
     ['读 customers（客户产品订单）', '写 orders（客户产品订单）', '写 products（客户产品订单）'],
   );
   // 建表、建索引、建触发器
-  assert.deepEqual(check('server/core/schema/tables/sales.ts', "export const s = 'CREATE TABLE orders(id INTEGER PRIMARY KEY) STRICT';"), [
-    { module: '基础', file: 'server/core/schema/tables/sales.ts', line: 1, what: '建 orders（客户产品订单）' },
+  assert.deepEqual(check('modules/core/schema/tables/sales.ts', "export const s = 'CREATE TABLE orders(id INTEGER PRIMARY KEY) STRICT';"), [
+    { module: '基础', file: 'modules/core/schema/tables/sales.ts', line: 1, what: '建 orders（客户产品订单）' },
   ]);
   assert.deepEqual(
     whats(
-      'server/flow/sample.ts',
-      "db.exec('CREATE UNIQUE INDEX IF NOT EXISTS o_num ON main.orders(number); CREATE TRIGGER review_trg AFTER INSERT ON customers BEGIN SELECT 1; END')",
+      'modules/flow/server/sample.ts',
+      "db.exec('CREATE UNIQUE INDEX IF NOT EXISTS o_num ON main.orders(number); CREATE TEMP TRIGGER review_trg AFTER UPDATE OF state ON main.customers WHEN EXISTS (SELECT 1 FROM orders) BEGIN UPDATE fin_events SET version=1; END')",
     ),
-    ['建 orders（客户产品订单）', '建 customers（客户产品订单）'],
+    ['读 orders（客户产品订单）', '写 fin_events（财务）', '建 orders（客户产品订单）', '建 customers（客户产品订单）'],
   );
   assert.deepEqual(check('server/app.ts', "one(db, row, 'SELECT id FROM users WHERE id=?', id)"), [
     { module: '装配', file: 'server/app.ts', line: 1, what: '读 users（账号）' },
@@ -99,61 +99,61 @@ test('回归：读、写、建（含建索引、建触发器、单引号表名�
 });
 
 test('回归：括号包表与括号内插值、SQL 注释后表名、跨模块 SQL 片段拼接、外部 SQL 与伪造财务同名拼接都拦住', () => {
-  assert.deepEqual(whats('server/flow/sample.ts', "many(db, row, 'SELECT * FROM ((customers c, orders o))')"), [
+  assert.deepEqual(whats('modules/flow/server/sample.ts', "many(db, row, 'SELECT * FROM ((customers c, orders o))')"), [
     '读 customers（客户产品订单）',
     '读 orders（客户产品订单）',
   ]);
-  assert.deepEqual(check('server/flow/sample.ts', 'many(db, row, `SELECT * FROM (${relation})`)'), [
-    { module: '单据流转', file: 'server/flow/sample.ts', line: 1, what: '表名拼出来（拼进来的是 relation）' },
+  assert.deepEqual(check('modules/flow/server/sample.ts', 'many(db, row, `SELECT * FROM (${relation})`)'), [
+    { module: '单据流转', file: 'modules/flow/server/sample.ts', line: 1, what: '表名拼出来（拼进来的是 relation）' },
   ]);
-  assert.deepEqual(whats('server/flow/sample.ts', "many(db, row, 'SELECT id FROM /* 取客户 */ customers')"), [
+  assert.deepEqual(whats('modules/flow/server/sample.ts', "many(db, row, 'SELECT id FROM /* 取客户 */ customers')"), [
     '读 customers（客户产品订单）',
   ]);
-  assert.deepEqual(check('server/flow/sample.ts', 'many(db, row, `SELECT id\nFROM -- 取客户\ncustomers`)'), [
-    { module: '单据流转', file: 'server/flow/sample.ts', line: 3, what: '读 customers（客户产品订单）' },
+  assert.deepEqual(check('modules/flow/server/sample.ts', 'many(db, row, `SELECT id\nFROM -- 取客户\ncustomers`)'), [
+    { module: '单据流转', file: 'modules/flow/server/sample.ts', line: 3, what: '读 customers（客户产品订单）' },
   ]);
   assert.deepEqual(
-    whats('server/flow/sample.ts', 'db.exec(\'UPDATE "main"."fin_events" SET status=1; CREATE TABLE main.`orders`(id INT)\')'),
+    whats('modules/flow/server/sample.ts', 'db.exec(\'UPDATE "main"."fin_events" SET status=1; CREATE TABLE main.`orders`(id INT)\')'),
     ['写 fin_events（财务）', '建 orders（客户产品订单）'],
   );
   assert.deepEqual(
-    check('server/flow/sample.ts', "import { readOrders } from './sql.js';\ndb.prepare(readOrders()).all();"),
-    [{ module: '单据流转', file: 'server/flow/sample.ts', line: 2, what: 'SQL 不是本文件写的（readOrders()）' }],
+    check('modules/flow/server/sample.ts', "import { readOrders } from './sql.js';\ndb.prepare(readOrders()).all();"),
+    [{ module: '单据流转', file: 'modules/flow/server/sample.ts', line: 2, what: 'SQL 不是本文件写的（readOrders()）' }],
   );
   // 跨模块导入写出来的 SQL 子查询片段（含经出口 index.ts 重导出）并拼进 WHERE id IN 后面
   const virtualFiles: Record<string, string> = {
-    'server/sales/index.ts': "export { scope } from './scope.js';\nexport const plain = 'active';",
-    'server/sales/scope.ts': "export const scope = '(SELECT id FROM customers)';",
+    'modules/sales/server/index.ts': "export { scope } from './scope.js';\nexport const plain = 'active';",
+    'modules/sales/server/scope.ts': "export const scope = '(SELECT id FROM customers)';",
   };
   const env: CheckEnv = { readFile: (f) => virtualFiles[f] };
   assert.deepEqual(
     check(
-      'server/flow/sample.ts',
-      "import { scope, plain } from '../sales/index.js';\ndb.prepare('SELECT * FROM flow_documents WHERE status=' + plain + ' AND id IN ' + scope).all();",
+      'modules/flow/server/sample.ts',
+      "import { scope, plain } from '../../sales/server/index.js';\ndb.prepare('SELECT * FROM flow_documents WHERE status=' + plain + ' AND id IN ' + scope).all();",
       env,
     ),
     // 别的模块的常量追得到文字：值常量不报，片段按读到的表判，另记拼进别的模块的片段
     [
-      { module: '单据流转', file: 'server/flow/sample.ts', line: 2, what: '读 customers（客户产品订单）' },
-      { module: '单据流转', file: 'server/flow/sample.ts', line: 2, what: '拼进别的模块写的 SQL 片段（scope，server/sales/scope.ts）' },
+      { module: '单据流转', file: 'modules/flow/server/sample.ts', line: 2, what: '读 customers（客户产品订单）' },
+      { module: '单据流转', file: 'modules/flow/server/sample.ts', line: 2, what: '拼进别的模块写的 SQL 片段（scope，modules/sales/server/scope.ts）' },
     ],
   );
   // 同模块内部导入的片段不误报跨模块片段
   assert.deepEqual(
     check(
-      'server/orders/sample.ts',
-      "import { scope } from '../sales/index.js';\ndb.prepare('SELECT * FROM orders WHERE customer_id IN ' + scope).all();",
+      'modules/sales/server/sample.ts',
+      "import { scope } from './index.js';\ndb.prepare('SELECT * FROM orders WHERE customer_id IN ' + scope).all();",
       env,
     ),
     [],
   );
   // 财务登记文件里若把同名常量改成业务表字面量，按读别人的表照拦
   assert.deepEqual(
-    whats('server/finance/base/query.ts', 'const table = "customers"; db.prepare(`SELECT * FROM ${table}`).all();'),
+    whats('modules/finance/server/base/query.ts', 'const table = "customers"; db.prepare(`SELECT * FROM ${table}`).all();'),
     ['读 customers（客户产品订单）'],
   );
   assert.deepEqual(
-    whats('server/finance/parties/deposits-interest.ts', 'const effectiveInterest = "customers"; db.prepare(`SELECT * FROM ${effectiveInterest}`).all();'),
+    whats('modules/finance/server/parties/deposits-interest.ts', 'const effectiveInterest = "customers"; db.prepare(`SELECT * FROM ${effectiveInterest}`).all();'),
     ['读 customers（客户产品订单）'],
   );
 });
@@ -162,31 +162,31 @@ test('回归：同一个 WITH 先收齐全部名字（后声明 CTE 不误报）
   // 同一个 WITH 里前项引用后声明的同名 CTE 不误报
   assert.deepEqual(
     check(
-      'server/flow/sample.ts',
+      'modules/flow/server/sample.ts',
       "db.exec('WITH other AS (SELECT id FROM customers), customers AS (SELECT 1 AS id) SELECT * FROM other')",
     ),
     [],
   );
   // 下一条语句里的同名表不是前一条的 CTE
   assert.deepEqual(
-    check('server/flow/sample.ts', 'db.exec(`WITH customers AS (SELECT 1 AS id) SELECT id FROM customers;\nSELECT id FROM customers;`)'),
-    [{ module: '单据流转', file: 'server/flow/sample.ts', line: 2, what: '读 customers（客户产品订单）' }],
+    check('modules/flow/server/sample.ts', 'db.exec(`WITH customers AS (SELECT 1 AS id) SELECT id FROM customers;\nSELECT id FROM customers;`)'),
+    [{ module: '单据流转', file: 'modules/flow/server/sample.ts', line: 2, what: '读 customers（客户产品订单）' }],
   );
   // 子查询里的 CTE 不外泄到外层
   assert.deepEqual(
     whats(
-      'server/flow/sample.ts',
+      'modules/flow/server/sample.ts',
       "db.exec('SELECT id FROM customers WHERE EXISTS (WITH customers AS (SELECT 1 AS id) SELECT id FROM customers)')",
     ),
     ['读 customers（客户产品订单）'],
   );
   // 引号里放多个表情（UTF-16 代理对）后，同一行和下一行的表名行号都不偏移
   const emojis = '🙂'.repeat(15);
-  assert.deepEqual(check('server/flow/sample.ts', `db.exec(\`SELECT '${emojis}' FROM customers\nWHERE id = 1\`)`), [
-    { module: '单据流转', file: 'server/flow/sample.ts', line: 1, what: '读 customers（客户产品订单）' },
+  assert.deepEqual(check('modules/flow/server/sample.ts', `db.exec(\`SELECT '${emojis}' FROM customers\nWHERE id = 1\`)`), [
+    { module: '单据流转', file: 'modules/flow/server/sample.ts', line: 1, what: '读 customers（客户产品订单）' },
   ]);
-  assert.deepEqual(check('server/flow/sample.ts', 'db.exec(`SELECT \'🙂\'\nFROM customers`)'), [
-    { module: '单据流转', file: 'server/flow/sample.ts', line: 2, what: '读 customers（客户产品订单）' },
+  assert.deepEqual(check('modules/flow/server/sample.ts', 'db.exec(`SELECT \'🙂\'\nFROM customers`)'), [
+    { module: '单据流转', file: 'modules/flow/server/sample.ts', line: 2, what: '读 customers（客户产品订单）' },
   ]);
 });
 
@@ -200,31 +200,31 @@ test('回归：自己的表、SQLite 只读伪表（仅读放过、写照拦）�
     'db.prepare(`SELECT * FROM ${effectiveInterest}`).all();',
   ].join('\n');
   const allowed: [file: string, code: string][] = [
-    ['server/sales/sample.ts', "db.exec('CREATE TABLE orders(id INT); CREATE INDEX o_idx ON orders(id); INSERT INTO customers(name) VALUES(?)')"],
-    ['server/sales/sample.ts', "many(db, r, \"SELECT * FROM orders WHERE status='customers'\")"],
-    ['server/core/schema/upgrade.ts', "one(db, r, 'SELECT seq FROM sqlite_sequence'); db.prepare('UPDATE sqlite_sequence SET seq=1').run()"],
-    ['server/sales/sample.ts', "many(db, r, 'SELECT name FROM sqlite_master UNION ALL SELECT name FROM sqlite_schema')"],
-    ['server/sales/sample.ts', "many(db, r, 'SELECT name FROM pragma_table_info(?)', 'orders')"],
-    ['server/sales/sample.ts', "many(db, r, 'SELECT o.id FROM orders o, json_each(?) j, json_tree(?) t WHERE o.id=j.value', ids, tree)"],
-    ['server/sales/sample.ts', "many(db, r, 'WITH RECURSIVE customers(id) AS (VALUES(1) UNION ALL SELECT id+1 FROM customers WHERE id<2) SELECT * FROM customers')"],
-    ['server/sales/sample.ts', "db.exec('-- SELECT * FROM fin_events\\n/* UPDATE customers SET name=1 */ SELECT id FROM orders')"],
-    ['server/sales/sample.ts', "many(db, r, 'SELECT id FROM orders' + (cond ? ' WHERE id=?' : ''), id)"],
-    ['server/finance/base/query.ts', financeQueryOk],
-    ['server/finance/parties/deposits-interest.ts', financeFragOk],
+    ['modules/sales/server/sample.ts', "db.exec('CREATE TABLE orders(id INT); CREATE INDEX o_idx ON orders(id); INSERT INTO customers(name) VALUES(?)')"],
+    ['modules/sales/server/sample.ts', "many(db, r, \"SELECT * FROM orders WHERE status='customers'\")"],
+    ['modules/core/schema/upgrade.ts', "one(db, r, 'SELECT seq FROM sqlite_sequence'); db.prepare('UPDATE sqlite_sequence SET seq=1').run()"],
+    ['modules/sales/server/sample.ts', "many(db, r, 'SELECT name FROM sqlite_master UNION ALL SELECT name FROM sqlite_schema')"],
+    ['modules/sales/server/sample.ts', "many(db, r, 'SELECT name FROM pragma_table_info(?)', 'orders')"],
+    ['modules/sales/server/sample.ts', "many(db, r, 'SELECT o.id FROM orders o, json_each(?) j, json_tree(?) t WHERE o.id=j.value', ids, tree)"],
+    ['modules/sales/server/sample.ts', "many(db, r, 'WITH RECURSIVE customers(id) AS (VALUES(1) UNION ALL SELECT id+1 FROM customers WHERE id<2) SELECT * FROM customers')"],
+    ['modules/sales/server/sample.ts', "db.exec('-- SELECT * FROM fin_events\\n/* UPDATE customers SET name=1 */ SELECT id FROM orders')"],
+    ['modules/sales/server/sample.ts', "many(db, r, 'SELECT id FROM orders' + (cond ? ' WHERE id=?' : ''), id)"],
+    ['modules/finance/server/base/query.ts', financeQueryOk],
+    ['modules/finance/server/parties/deposits-interest.ts', financeFragOk],
   ];
   for (const [file, code] of allowed) assert.deepEqual(check(file, code), [], `${file}: ${code}`);
-  assert.deepEqual(whats('server/sales/sample.ts', "db.exec('UPDATE sqlite_master SET sql=null; DELETE FROM sqlite_schema')"), [
+  assert.deepEqual(whats('modules/sales/server/sample.ts', "db.exec('UPDATE sqlite_master SET sql=null; DELETE FROM sqlite_schema')"), [
     '写 sqlite_master（SQLite）',
     '写 sqlite_schema（SQLite）',
   ]);
   assert.deepEqual(
-    whats('server/sales/sample.ts', "many(db, r, 'WITH fin_events AS (SELECT id FROM orders) SELECT * FROM main.fin_events')"),
+    whats('modules/sales/server/sample.ts', "many(db, r, 'WITH fin_events AS (SELECT id FROM orders) SELECT * FROM main.fin_events')"),
     ['读 fin_events（财务）'],
   );
 });
 
 test('回归：JOIN 后面再用逗号连的表（含括号里、USING 之后）照认，CREATE VIRTUAL TABLE 算建', () => {
-  const sql = (stmt: string) => whats('server/flow/sample.ts', `many(db, r, '${stmt}')`);
+  const sql = (stmt: string) => whats('modules/flow/server/sample.ts', `many(db, r, '${stmt}')`);
   const customers = ['读 customers（客户产品订单）'];
   assert.deepEqual(sql('SELECT c.* FROM flow_documents d JOIN flow_documents e ON d.id=e.id, customers c'), customers);
   assert.deepEqual(sql('SELECT 1 FROM flow_documents d LEFT OUTER JOIN flow_documents e USING (id), customers, orders'), [
@@ -239,17 +239,17 @@ test('回归：JOIN 后面再用逗号连的表（含括号里、USING 之后）
     sql('INSERT INTO flow_documents SELECT * FROM flow_documents ON CONFLICT(id) DO UPDATE SET number=1, customers=2'),
     [],
   );
-  assert.deepEqual(whats('server/flow/sample.ts', "db.exec('CREATE VIRTUAL TABLE main.products USING fts5(id)')"), [
+  assert.deepEqual(whats('modules/flow/server/sample.ts', "db.exec('CREATE VIRTUAL TABLE main.products USING fts5(id)')"), [
     '建 products（客户产品订单）',
   ]);
-  assert.deepEqual(whats('server/flow/sample.ts', "db.exec('CREATE VIRTUAL TABLE IF NOT EXISTS orders USING fts5(id)')"), [
+  assert.deepEqual(whats('modules/flow/server/sample.ts', "db.exec('CREATE VIRTUAL TABLE IF NOT EXISTS orders USING fts5(id)')"), [
     '建 orders（客户产品订单）',
   ]);
 });
 
 test('回归：跨模块 SQL 片段经默认导出、先导入再转出，和直接具名导入一个结果', () => {
-  const origin = 'server/sales/origin.ts';
-  const turn = 'server/sales/turn.ts';
+  const origin = 'modules/sales/server/origin.ts';
+  const turn = 'modules/sales/server/turn.ts';
   const literal = "'(SELECT id FROM customers)'";
   const named = `export const scope = ${literal};`;
   const cases: [name: string, importClause: string, from: string, files: Record<string, string>][] = [
@@ -271,23 +271,27 @@ test('回归：跨模块 SQL 片段经默认导出、先导入再转出，和直
   ];
   for (const [name, clause, from, files] of cases) {
     const used = name.includes('函数') ? 'scope()' : 'scope';
-    const code = `import ${clause} from '../sales/${from}.js';\ndb.prepare('SELECT * FROM flow_documents WHERE id IN ' + ${used}).all();`;
+    const code = `import ${clause} from '../../sales/server/${from}.js';\ndb.prepare('SELECT * FROM flow_documents WHERE id IN ' + ${used}).all();`;
     const env: CheckEnv = { readFile: (f) => files[f] };
     // 跨模块的 IN 后面和 FROM 后面一样：常量追得到文字按读到的表记一条（别的模块的函数追不进去，记表名拼出来），跨模块片段记一条
     const read = name.includes('函数') ? '表名拼出来（拼进来的是 scope）' : '读 customers（客户产品订单）';
-    assert.deepEqual(whats('server/flow/sample.ts', code, env), [read, `拼进别的模块写的 SQL 片段（scope，${origin}）`], name);
-    assert.deepEqual(check('server/orders/sample.ts', code.replace('flow_documents', 'orders'), env), [], name + '（同模块不报）');
+    assert.deepEqual(whats('modules/flow/server/sample.ts', code, env), [read, `拼进别的模块写的 SQL 片段（scope，${origin}）`], name);
+    assert.deepEqual(
+      check('modules/sales/server/sample.ts', code.replace("'../../sales/server/", "'./").replace('flow_documents', 'orders'), env),
+      [],
+      name + '（同模块不报）',
+    );
   }
   // 引用的这一边先接到本地常量、拼的时候带断言，一样认
-  const alias = "import { scope } from '../sales/origin.js';\nconst held = scope;\ndb.prepare('SELECT * FROM flow_documents WHERE id IN ' + (held as string));";
-  assert.deepEqual(whats('server/flow/sample.ts', alias, { readFile: (f) => (f === origin ? named : undefined) }), [
+  const alias = "import { scope } from '../../sales/server/origin.js';\nconst held = scope;\ndb.prepare('SELECT * FROM flow_documents WHERE id IN ' + (held as string));";
+  assert.deepEqual(whats('modules/flow/server/sample.ts', alias, { readFile: (f) => (f === origin ? named : undefined) }), [
     '读 customers（客户产品订单）',
     `拼进别的模块写的 SQL 片段（scope，${origin}）`,
   ]);
 });
 
 test('回归：财务拼表的类型证明按使用处解析绑定，每个值都得是登记给财务的表名字面量', () => {
-  const file = 'server/finance/base/query.ts';
+  const file = 'modules/finance/server/base/query.ts';
   const dynamic = ['表名拼出来（拼进来的是 table）'];
   const read = 'db.prepare(`SELECT * FROM ${table}`);';
   const query = (types: string, signature = '(db: DatabaseSync, table: FinanceIdTable)') =>
@@ -314,7 +318,7 @@ test('回归：财务拼表的类型证明按使用处解析绑定，每个值�
 });
 
 test('回归：财务拼表的证明——片段函数里再拼进的参数要算得出来源', () => {
-  const fragment = (code: string) => whats('server/finance/cash/invoice-matching.ts', code);
+  const fragment = (code: string) => whats('modules/finance/server/cash/invoice-matching.ts', code);
   const use = 'db.prepare(`SELECT * FROM ${snapshotLines(fragment)}`).all();';
   const into = 'const snapshotLines = (part: string) => `(SELECT id FROM fin_events WHERE id IN ${part})`;\n';
   const inDefinition = '表名拼出来（拼进来的是 part）'; // 片段函数写在这个文件里，定义处的 IN ${part} 也记一条
@@ -345,7 +349,7 @@ test('回归：财务拼表的证明——片段函数里再拼进的参数要�
 });
 
 test('回归：读库入口的例外只放过原样把自己的 sql 形参交给 prepare 的那一处', () => {
-  const sqlFile = 'server/core/storage/sqlite/sql.ts';
+  const sqlFile = 'modules/core/server/storage/sqlite/sql.ts';
   const foreign = (sql: string) => [`SQL 不是本文件写的（${sql}）`];
   for (const body of [
     'return db.exec(sql);',
@@ -373,18 +377,18 @@ test('回归：读库入口的例外只放过原样把自己的 sql 形参交给
     `${top}function load(db: DatabaseSync) { const fake = obtainSql(); return db.exec(fake); }`,
     'function other() { const fake = "SELECT 1"; }\nimport { fake } from \'./sql.js\';\ndb.exec(fake);',
   ])
-    assert.deepEqual(whats('server/flow/sample.ts', code), foreign('fake'), code);
+    assert.deepEqual(whats('modules/flow/server/sample.ts', code), foreign('fake'), code);
   for (const code of [
     `${top}function load(db: DatabaseSync) { return db.prepare(fake); }`,
     'function load(db: DatabaseSync) { const fake = "SELECT 1"; if (db) { return db.prepare(fake); } }',
     'function load(db: DatabaseSync, k: number) { switch (k) { case 1: const fake = "SELECT 1"; return db.prepare(fake); } }',
   ])
-    assert.deepEqual(whats('server/flow/sample.ts', code), [], code);
+    assert.deepEqual(whats('modules/flow/server/sample.ts', code), [], code);
 });
 
 test('回归：SQL 文字里有 U+2028、U+2029 时行号照 TypeScript 的源码位置算', () => {
   for (const sep of ['\u2028', '\u2029']) {
-    const lines = (code: string) => check('server/flow/sample.ts', code).map((v) => v.line);
+    const lines = (code: string) => check('modules/flow/server/sample.ts', code).map((v) => v.line);
     assert.deepEqual(lines(`db.exec(\`SELECT 'start${sep}end'\nFROM customers\`)`), [3], '模板里的分行符');
     assert.deepEqual(lines(`db.exec(\`SELECT '\\n${sep}end'\r\nFROM customers\`)`), [3], '模板里还有转义和 CRLF');
     assert.deepEqual(lines(`db.exec("SELECT 'a${sep}b' FROM customers")`), [2], '普通字符串里的分行符');
@@ -393,14 +397,14 @@ test('回归：SQL 文字里有 U+2028、U+2029 时行号照 TypeScript 的源�
 });
 
 test('回归：IN、NOT IN 后面直接跟表名算读它，财务片段的实参拼到 IN 后面照这个规则看', () => {
-  const sql = (where: string) => whats('server/flow/sample.ts', `db.prepare('SELECT * FROM flow_documents WHERE ${where}').all();`);
+  const sql = (where: string) => whats('modules/flow/server/sample.ts', `db.prepare('SELECT * FROM flow_documents WHERE ${where}').all();`);
   assert.deepEqual(sql('id IN customers'), ['读 customers（客户产品订单）']);
   assert.deepEqual(sql('id NOT IN main.orders AND id=?'), ['读 orders（客户产品订单）']);
   assert.deepEqual(sql('id IN (1,2) AND id IN (SELECT value FROM json_each(?)) AND id IN json_each(?)'), []);
-  assert.deepEqual(whats('server/flow/sample.ts', "db.exec('WITH customers AS (SELECT 1 AS id) SELECT * FROM flow_documents WHERE id IN customers')"), []);
+  assert.deepEqual(whats('modules/flow/server/sample.ts', "db.exec('WITH customers AS (SELECT 1 AS id) SELECT * FROM flow_documents WHERE id IN customers')"), []);
   const into = 'const snapshotLines = (part: string) => `(SELECT id FROM fin_events WHERE id IN ${part})`;\n';
   const use = (argument: string) =>
-    whats('server/finance/cash/invoice-matching.ts', `${into}db.prepare(\`SELECT * FROM \${snapshotLines(${argument})}\`).all();`);
+    whats('modules/finance/server/cash/invoice-matching.ts', `${into}db.prepare(\`SELECT * FROM \${snapshotLines(${argument})}\`).all();`);
   const inDefinition = '表名拼出来（拼进来的是 part）'; // 片段函数写在这个文件里，定义处的 IN ${part} 也记一条
   // 实参还原得出来：带着它拼成整句，按 IN 后面读到的表判
   const readsCustomers = [inDefinition, '读 customers（客户产品订单）'];
@@ -411,7 +415,7 @@ test('回归：IN、NOT IN 后面直接跟表名算读它，财务片段的实�
 });
 
 test('回归：同模块别的文件导入的写出来的片段，按它实际读的表判，不一律记表名拼出来', () => {
-  const shared = 'server/finance/parties/shared.ts';
+  const shared = 'modules/finance/server/parties/shared.ts';
   const files: Record<string, string> = {
     [shared]: [
       "import { active } from '../base/pairs.js';",
@@ -423,15 +427,15 @@ test('回归：同模块别的文件导入的写出来的片段，按它实际�
       'export const filtered = (value: string) => `SELECT * FROM fin_events WHERE id=${value}`;',
       "export const named = 'WITH customers AS (SELECT id FROM fin_events), orders AS (SELECT 1) SELECT * FROM customers, orders';",
     ].join('\n'),
-    'server/finance/base/pairs.ts': 'export const active = (o: string) => `EXISTS(SELECT 1 FROM fin_vouchers v WHERE v.id=${o}.id)`;',
-    'server/sales/own.ts': "export const own = 'SELECT id FROM customers';",
+    'modules/finance/server/base/pairs.ts': 'export const active = (o: string) => `EXISTS(SELECT 1 FROM fin_vouchers v WHERE v.id=${o}.id)`;',
+    'modules/sales/server/own.ts': "export const own = 'SELECT id FROM customers';",
   };
   const env: CheckEnv = { readFile: (f) => files[f] };
   const site = (expr: string) => {
     const names = 'openItems, lines, foreign, picked, joined, filtered, named';
-    const imports = `import { ${names} } from '../parties/shared.js';\nimport { own } from '../../sales/own.js';`;
+    const imports = `import { ${names} } from '../parties/shared.js';\nimport { own } from '../../../sales/server/own.js';`;
     const code = `${imports}\nfunction q(db: DatabaseSync, input: string) { db.prepare(\`SELECT * FROM (\${${expr}})\`); }`;
-    return whats('server/finance/cash/bank.ts', code, env);
+    return whats('modules/finance/server/cash/bank.ts', code, env);
   };
   const unproven = (name: string) => [`表名拼出来（拼进来的是 ${name}）`];
   assert.deepEqual(site('openItems'), []);
@@ -446,13 +450,13 @@ test('回归：同模块别的文件导入的写出来的片段，按它实际�
   for (const bad of ['picked(input)', 'joined(input)', 'filtered(input)'])
     assert.deepEqual(site(bad), unproven(bad.split('(')[0]), bad);
   // 别的模块里同样适用；别的模块导入的片段按读到的表判，另记拼进别的模块的片段
-  const orders = "import { own } from '../sales/own.js';\ndb.prepare(`SELECT * FROM (${own})`);";
-  assert.deepEqual(whats('server/orders/sample.ts', orders, env), []);
-  assert.deepEqual(whats('server/flow/sample.ts', orders, env), ['读 customers（客户产品订单）', '拼进别的模块写的 SQL 片段（own，server/sales/own.ts）']);
+  const orders = "import { own } from '../../sales/server/own.js';\ndb.prepare(`SELECT * FROM (${own})`);";
+  assert.deepEqual(whats('modules/sales/server/sample.ts', orders.replace("'../../sales/server/own.js'", "'./own.js'"), env), []);
+  assert.deepEqual(whats('modules/flow/server/sample.ts', orders, env), ['读 customers（客户产品订单）', '拼进别的模块写的 SQL 片段（own，modules/sales/server/own.ts）']);
 });
 
 test('回归：本文件顶层写出来的 const 片段按文字判，里面拼了算不清的照记表名拼出来', () => {
-  const site = (declare: string) => whats('server/finance/cash/bank.ts', `${declare}\ndb.prepare('SELECT * FROM (' + part + ') e');`);
+  const site = (declare: string) => whats('modules/finance/server/cash/bank.ts', `${declare}\ndb.prepare('SELECT * FROM (' + part + ') e');`);
   const unproven = ['表名拼出来（拼进来的是 part）'];
   assert.deepEqual(site('const part = `SELECT v.id FROM fin_entries e JOIN fin_vouchers v ON v.id=e.voucher_id`;'), []);
   assert.deepEqual(site("const part = 'customers c';"), ['读 customers（客户产品订单）']);
@@ -464,23 +468,23 @@ test('回归：本文件顶层写出来的 const 片段按文字判，里面拼�
   assert.deepEqual(site("let part = 'SELECT id FROM fin_events';"), unproven);
   assert.deepEqual(site('const part = build();'), unproven);
   const local = "function q() { const part = 'SELECT id FROM fin_events'; db.prepare(`SELECT * FROM (${part})`); }";
-  assert.deepEqual(whats('server/finance/cash/bank.ts', local), []);
+  assert.deepEqual(whats('modules/finance/server/cash/bank.ts', local), []);
 });
 
 test('回归：本模块别的文件导入的整句直接交给读库函数，按文字判', () => {
   const files: Record<string, string> = {
-    'server/finance/parties/shared.ts': [
+    'modules/finance/server/parties/shared.ts': [
       'export const byDate = (id: string) => `SELECT date FROM fin_allocations WHERE obligation_id=${id}`;',
       "export const others = 'SELECT id FROM customers';",
       "export const wipe = 'DELETE FROM fin_events';",
       "export const tune = 'PRAGMA optimize';",
     ].join('\n'),
-    'server/sales/own.ts': "export const own = 'SELECT id FROM fin_events';",
+    'modules/sales/server/own.ts': "export const own = 'SELECT id FROM fin_events';",
   };
   const site = (call: string) => {
-    const imports = "import { many } from '../../core/index.js';\nimport { byDate, others, wipe, tune } from '../parties/shared.js';";
-    const code = `${imports}\nimport { own } from '../../sales/own.js';\nfunction q(db: DatabaseSync, s: unknown, input: string) { ${call}; }`;
-    return whats('server/finance/cash/bank.ts', code, { readFile: (f) => files[f] });
+    const imports = "import { many } from '../../../core/server/index.js';\nimport { byDate, others, wipe, tune } from '../parties/shared.js';";
+    const code = `${imports}\nimport { own } from '../../../sales/server/own.js';\nfunction q(db: DatabaseSync, s: unknown, input: string) { ${call}; }`;
+    return whats('modules/finance/server/cash/bank.ts', code, { readFile: (f) => files[f] });
   };
   const foreign = (sql: string) => [`SQL 不是本文件写的（${sql}）`];
   assert.deepEqual(site("many(db, s, byDate('?'))"), []);

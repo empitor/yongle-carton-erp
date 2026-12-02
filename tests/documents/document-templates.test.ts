@@ -1,25 +1,26 @@
-// 单据模板设置和导出业务（server/documents/settings.ts、service.ts，shared/documents/document-templates.ts）：
+import { OperationsService } from '../../modules/operations/server/index.js';
+// 单据模板设置和导出业务（modules/documents/server/settings.ts、service.ts，modules/documents/shared/document-templates.ts）：
 // 列恢复默认、模板维护和校验、多模板、样张、设置的修订和审计、初始化时留什么、采购单单价写法。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import ExcelJS from 'exceljs';
 import { Readable } from 'node:stream';
-import { defaultDocumentTemplates, templateSchema, purchaseColumns, deliveryColumns, templateColumnsAreDefault, resetTemplateColumns, templateSettingsSchema, templateHeaderText, type DocumentColumn, type DocumentTemplate } from '../../shared/documents/document-templates.js';
-import { AppError, count as countRows, localAdministratorActor } from '../../server/core/index.js';
-import { sampleDocument } from '../../server/documents/sample.js';
-import { renderBusinessForm } from '../../server/documents/render.js';
-import { today } from '../../shared/core/domain.js';
-import { UNPRICED_TEXT } from '../../shared/business/index.js';
+import { defaultDocumentTemplates, templateSchema, purchaseColumns, deliveryColumns, templateColumnsAreDefault, resetTemplateColumns, templateSettingsSchema, templateHeaderText, type DocumentColumn, type DocumentTemplate } from '../../modules/documents/shared/document-templates.js';
+import { AppError, count as countRows, localAdministratorActor } from '../../modules/core/server/index.js';
+import { sampleDocument } from '../../modules/documents/server/sample.js';
+import { renderBusinessForm } from '../../modules/documents/server/render.js';
+import { today } from '../../modules/core/shared/domain.js';
+import { UNPRICED_TEXT } from '../../modules/operations/shared/index.js';
 import { workbenchFixture } from '../support/flow-fixture.js';
 import { toolsOf } from '../support/assistant-fixture.js';
-import { DocumentTemplateSettings } from '../../server/documents/settings.js';
-import { BusinessDocuments } from '../../server/documents/service.js';
-import { BusinessReset } from '../../server/admin/business-reset.js';
-import '../../server/import/index.js';
-import '../../server/inbox/index.js';
-import { FlowService } from '../../server/flow/index.js';
+import { DocumentTemplateSettings } from '../../modules/documents/server/settings.js';
+import { BusinessDocuments } from '../../modules/documents/server/service.js';
+import { BusinessReset } from '../../modules/admin/server/business-reset.js';
+import '../../modules/import/server/index.js';
+import '../../modules/inbox/server/index.js';
+import '../../modules/flow/server/index.js';
 import { actor } from '../support/actor-fixture.js';
 
 const [purchase, delivery] = defaultDocumentTemplates().templates;
@@ -106,7 +107,7 @@ test('模板维护：没权限不能改、版本冲突被拒；人工和助手�
     assert.match(sheetText, /虚构模板工厂/);
     assert.match(sheetText, /材料采购订货单/);
     assert.equal(file.templateRevision, 1);
-    assert.equal(new FlowService(f.store).views.purchases()[0].businessStatus, '待订货');
+    assert.equal(new OperationsService(f.store).views.purchases()[0].businessStatus, '待订货');
     await assert.rejects(
       () =>
         docs.generate(
@@ -194,7 +195,7 @@ test('多模板选择、默认切换、字段排序及隐藏对人工和AI共用
     const book = new ExcelJS.Workbook();
     await book.xlsx.read(Readable.from([original]));
     assert.equal(book.worksheets[0].pageSetup.orientation, 'portrait');
-    assert.equal(new FlowService(f.store).views.purchases()[0].businessStatus, '待订货');
+    assert.equal(new OperationsService(f.store).views.purchases()[0].businessStatus, '待订货');
     assert.throws(() => docs.form('delivery', 1, custom.id));
   } finally {
     f.store.close();
@@ -252,7 +253,7 @@ test('虚构样张按当前未保存配置生成，Excel保留前导零编码，
     assert.equal(countRows(f.store.db, 'SELECT COUNT(*) n FROM operation_requests'), before);
     assert.equal(countRows(f.store.db, 'SELECT COUNT(*) n FROM document_exports'), exportsBefore, '样张不留导出记录');
     assert.equal(sales(f.store).orders().length, 1);
-    assert.equal(new FlowService(f.store).views.purchases().length, 1);
+    assert.equal(new OperationsService(f.store).views.purchases().length, 1);
   } finally {
     f.store.close();
   }
@@ -337,7 +338,7 @@ test('初始化（清空业务数据）清掉导出记录；单据模板设置�
     assert.equal(settings.get().templates[0].companyName, '虚构初始化前工厂');
     assert.equal(settings.get().revision, 1);
     assert.equal(count('number_sequences'), 1);
-    const { OrderBatchService } = await import('../../server/operations/index.js');
+    const { OrderBatchService } = await import('../../modules/operations/server/index.js');
     assert.match(new OrderBatchService(f.store).nextNumber(), /^DG-\d{8}-02$/, '初始化后订货单号接着往后排');
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
   } finally {

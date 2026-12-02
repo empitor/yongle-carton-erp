@@ -1,5 +1,5 @@
 // 从完整备份恢复：不合格的备份在复制和切换之前就拒绝、现有数据不动；切换中途出错整体退回；正常的照常恢复。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs, { readdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
@@ -12,10 +12,10 @@ import {
   restoreFullBackup,
   readBackupManifest,
   validateBusinessDatabase,
-} from '../../server/core/index.js';
-import { ImportRepository } from '../../server/import/repository.js';
-import { supportedDatabaseVersions } from '../../server/core/backup/backup-check.js';
-import { AuthManager } from '../../server/accounts/index.js';
+} from '../../modules/core/server/index.js';
+import { ImportRepository } from '../../modules/import/server/repository.js';
+import { supportedDatabaseVersions } from '../../modules/core/server/backup/backup-check.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
 import {
   alterBackupDatabase,
   configFixture,

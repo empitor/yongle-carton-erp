@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
 import { inAndroidApp } from '../app-bridge';
-import { hasBackLayer, prefersReducedMotion } from '../ui/index';
+import { hasBackLayer, prefersReducedMotion } from '../../modules/core/web/index';
 
 /*
  * 安卓 App 里滑到顶、滑到底时只拉伸中间的内容区（<main>），顶栏和底部导航不动。
  * WebView 自带的拉伸是对整个网页视图做的，固定的顶栏、底栏会跟着变形，所以 App 关掉了它（apps/android 的
  * setOverScrollMode），由这里做一样的效果：越拉越难拉，松手回弹。浏览器自己的拉伸本来只动内容，不用这里，所以只在 App 里开。
  * 只认手指按在 <main> 里、而且不在它里面自己能滚的区域（文件列表、多行输入框这类）里的拖动；开着登记了返回键的弹层
- * （窗口、详情、助手、菜单、筛选浮层，src/ui/back-layers.ts）时一律不拉：“更多”菜单、筛选浮层的 DOM 就在 <main> 里。
+ * （窗口、详情、助手、菜单、筛选浮层，modules/core/web/back-layers.ts）时一律不拉：“更多”菜单、筛选浮层的 DOM 就在 <main> 里。
  */
 
 /** 拉得再远最多伸长这么多（比例） */

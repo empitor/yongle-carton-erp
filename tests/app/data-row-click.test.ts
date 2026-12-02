@@ -1,11 +1,11 @@
-// 列表的一行（src/ui/DataTable.tsx 的 DataRow）：点在格子上打开这一行；点在行里的按钮、链接、输入框，以及“更多”菜单
+// 列表的一行（modules/core/web/DataTable.tsx 的 DataRow）：点在格子上打开这一行；点在行里的按钮、链接、输入框，以及“更多”菜单
 // （MoreMenu 的 details：summary、菜单项、菜单的边距和空隙）上不打开（它们自己处理，数据管理的每行“更多”就靠这个）。
 // 列表放在收起式分节（财务的 details）里时，行外面的 details 不算，点行照常打开。
 // 测试环境没有 DOM，用带父元素、closest 和 contains 顺着祖先链找的假元素。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h, type ReactElement } from 'react';
-import { DataRow } from '../../src/ui/DataTable.js';
+import { DataRow } from '../../modules/core/web/DataTable.js';
 
 type RowProps = { onClick: (e: { target: EventTarget; currentTarget: EventTarget }) => void };
 

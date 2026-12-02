@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 /** 不该进入发布内容的目录（相对发布根目录）。 */
-export const forbiddenDirectory = /^(data|backups|tests|work|outputs?|src|\.git|\.github|\.claude)(\/|$)/;
+export const forbiddenDirectory = /^(?:(?:data|backups|tests|work|outputs?|src|\.git|\.github|\.claude)|modules\/[^/]+\/(?:web|tests))(\/|$)/;
 /** 不该进入发布内容的文件名：数据库、运行标记、模型文件、证书和密钥、.env。 */
 export const forbiddenFileName = (name) =>
   /\.(sqlite(-\w+)?|running|control|onnx|pem|key|pfx|p12)$/i.test(name) || /^\.env$/.test(name);

@@ -4,8 +4,8 @@
 // 财务按它算 sha256（sourceHash），和写死的比。纯函数、虚构数据。走正式读法，底数和 0.9.0 的算法一致。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { sourceHash } from '../../server/finance/events/source-fingerprint.js';
-import { financeFacts } from '../../server/flow/index.js';
+import { sourceHash } from '../../modules/finance/server/events/source-fingerprint.js';
+import { financeFacts } from '../../modules/finance-facts/server/index.js';
 import {
   arrivalFull,
   arrivalMinimal,
@@ -15,7 +15,7 @@ import {
   productionMinimal,
   stockFull,
   stockMinimal,
-} from './finance-source-fixture.js';
+} from '../../modules/flow/tests/finance-source-fixture.js';
 
 /** 每张虚构单据：种类、状态、单据日期、内容，和写死的指纹 */
 const pinned = [
@@ -34,7 +34,7 @@ test('固定的虚构单据算出的财务来源指纹和写死的一样（库�
   assert.deepEqual(
     hashes(([, kind, status, date, doc]) => {
       const text = JSON.stringify(doc);
-      return sourceHash({ status, date }, financeFacts.sources.read({ kind, id: '1', version: 1, status, date, number: null, at: date, text }).counted);
+      return sourceHash({ status, date }, financeFacts.sources.read({ kind, id: '1', number: null, text }).counted);
     }),
     hashes((row) => row[5]),
   );

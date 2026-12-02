@@ -22,7 +22,7 @@ const fillLogin = async (name, password, pg = page) => {
 };
 // 模拟从域名访问：带转发头（和 flow-filing.mjs 一样）。“自动登录”的勾只在从域名打开时有，本机打开没有
 const DOMAIN = { extraHTTPHeaders: { 'X-Forwarded-For': '203.0.113.9' } };
-// “N 天内自动登录”的勾（天数只在 shared/accounts/password-policy.ts 写，这里不写死）
+// “N 天内自动登录”的勾（天数只在 modules/accounts/shared/password-policy.ts 写，这里不写死）
 const keepBox = (pg = page) => pg.locator('.login-card').getByRole('checkbox', { name: /^\d+ 天内自动登录$/ });
 /** 登录 Cookie 还有几小时到期 */
 const sessionHours = async (ctx = context) => {

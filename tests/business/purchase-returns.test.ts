@@ -1,4 +1,5 @@
-// 采购退货（server/flow/arrival/returns.ts）：退货扣库存和已到货，撤销退货补回；挂账、编号、幂等、权限。内存库、虚构数据。
+import { rows } from '../support/table-rows.js';
+// 采购退货（modules/flow/server/arrival/returns.ts）：退货扣库存和已到货，撤销退货补回；挂账、编号、幂等、权限。内存库、虚构数据。
 import { pageActor } from '../support/actor-fixture.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -12,20 +13,19 @@ import {
   count,
   one,
   parseStoredJson,
-  rows,
   type Actor,
-} from '../../server/core/index.js';
+} from '../../modules/core/server/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
-import { PurchaseReturns } from '../../server/flow/index.js';
-import { flowRouter } from '../../server/flow/index.js';
-import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
-import { today } from '../../shared/core/domain.js';
+import { flowActions } from '../../modules/flow/server/index.js';
+import { flowRouter } from '../../modules/flow/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { today } from '../../modules/core/shared/domain.js';
 import { saveDoc, applyCorrection, previewCorrection } from '../support/receive-fixture.js';
 import { z } from 'zod';
 import type { NextFunction, Request, Response } from 'express';
-import { AuthManager } from '../../server/accounts/index.js';
-import { purchaseReturnDocumentSchema, purchaseReturnViewSchema } from '../../shared/business/index.js';
-import { errorMessage } from '../../shared/core/error-message.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
+import { purchaseReturnDocumentSchema, purchaseReturnViewSchema } from '../../modules/flow/shared/index.js';
+import { errorMessage } from '../../modules/core/shared/error-message.js';
 
 // 全部是虚构数据，只用内存库或临时目录。
 const maker = pageActor({
@@ -51,7 +51,7 @@ const reversalMove = (s: Store, returnId: number) =>
 function fixture(quantities = ['10'], store = new Store(':memory:')) {
   const base = businessBase(maker, store),
     { store: s, ops, flow } = base,
-    returns = new PurchaseReturns(s);
+    returns = new flowActions.PurchaseReturns(s);
   const supplier = base.supplier({ name: '虚构供应商' });
   const raw = base.raw({ name: '虚构纸板', length: 1000, width: 800, dimensionUnit: 'mm' });
   const purchase = ops.savePurchase(
@@ -98,7 +98,7 @@ function fixture(quantities = ['10'], store = new Store(':memory:')) {
       requestId,
       lines: [{ lineIndex: 0, quantity }],
     });
-  const current = () => flow.views.purchases(true, purchase.id)[0];
+  const current = () => flow.ops.views.purchases(true, purchase.id)[0];
   const received = (lineId = purchase.lines[0].id) =>
     Number(current().lines.find((l) => l.id === lineId)?.receivedUnits ?? 0);
   const balance = () => ops.balance(raw.id);
@@ -153,7 +153,7 @@ test('采购明细删掉换新后，退货按到货单现在的明细挂账，�
     const { id: _id, version: _v, ...spec } = f.raw;
     const p = f.current();
     // 管理员删掉原明细、另加一条：新明细拿新编号，删掉的编号不重用（AUTOINCREMENT）。
-    const edited = f.flow.stock.savePurchase(
+    const edited = f.ops.savePurchase(
       {
         supplierId: f.supplier.id,
         orderDate: '2026-02-01',
@@ -249,7 +249,7 @@ test('退货不能让库存变负：到货 10 张、领用 8 张，退 3 张拦�
   try {
     const a = f.arrive([{ quantity: '10' }]);
     const it = f.ops.items(true, f.raw.id)[0];
-    f.flow.stock.move(f.raw.id, { expectedVersion: it.version, requestId: randomUUID(), action: 'out', quantity: '8', date: '2026-02-06', notes: '虚构领料', acknowledged: true }, maker);
+    f.ops.move(f.raw.id, { expectedVersion: it.version, requestId: randomUUID(), action: 'out', quantity: '8', date: '2026-02-06', notes: '虚构领料', acknowledged: true }, maker);
     const moves = count(f.s.db, 'SELECT count(*) n FROM stock_movements');
     assert.throws(() => f.ret(a.id, '3'), failed(409, /库存不足，不能退这么多：退货会让库存变成负数。/));
     assert.equal(f.balance(), 2000);

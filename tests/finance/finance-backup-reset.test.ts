@@ -1,19 +1,19 @@
 // 财务数据在完整备份和初始化里的处理：备份保留附件字节，初始化碰到已结账期间要重新预览（虚构数据、临时目录和内存库）
 // 加载客户产品订单、财务、识别导入、收件箱、单据导出模块：初始化要它们登记的清空规则
-import '../../server/sales/index.js';
-import '../../server/finance/index.js';
-import '../../server/import/index.js';
-import '../../server/inbox/index.js';
-import '../../server/documents/index.js';
+import '../../modules/sales/server/index.js';
+import '../../modules/finance/server/index.js';
+import '../../modules/import/server/index.js';
+import '../../modules/inbox/server/index.js';
+import '../../modules/documents/server/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store, createFullBackup, restoreFullBackup, localAdministratorActor } from '../../server/core/index.js';
-import { SCHEMA_LATEST } from '../../server/core/schema/index.js';
-import { BusinessReset } from '../../server/admin/business-reset.js';
-import { FinanceAttachments } from '../../server/finance/base/attachments.js';
+import { Store, createFullBackup, restoreFullBackup, localAdministratorActor } from '../../modules/core/server/index.js';
+import { SCHEMA_LATEST } from '../../modules/core/schema/index.js';
+import { BusinessReset } from '../../modules/admin/server/business-reset.js';
+import { FinanceAttachments } from '../../modules/finance/server/base/attachments.js';
 import { maker, newSettings } from './finance-fixture.js';
 
 test('完整备份恢复后财务附件的字节原样都在', async () => {

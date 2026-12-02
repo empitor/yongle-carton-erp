@@ -1,14 +1,14 @@
 // 财务页面上的税率，和补扫认税率同一套（shared/finance 的 financeTaxRateReady、documentTaxRate）：
-// 单张补税率按这一行税率从哪来预填，认不出的不预填（src/finance/flow/ResolveTax.tsx 的 resolveLine）；
-// 来源单据详情的税率财务认得出的一律带 %，认不出的标出来，单价去尾零、表头带单位（src/finance/SourceDetail.tsx）。纯函数和渲染成 HTML，虚构数据。
+// 单张补税率按这一行税率从哪来预填，认不出的不预填（modules/finance/web/flow/ResolveTax.tsx 的 resolveLine）；
+// 来源单据详情的税率财务认得出的一律带 %，认不出的标出来，单价去尾零、表头带单位（modules/finance/web/SourceDetail.tsx）。纯函数和渲染成 HTML，虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import '../../shared/business/index.js';
-import { resolveLine } from '../../src/finance/flow/ResolveTax.js';
-import { SourceDetail } from '../../src/finance/SourceDetail.js';
-import { readSourceDetail, type SourceLine, type SourceRow } from '../../src/finance/source-detail-view.js';
+import "../../shared/business-pages/index.js";
+import { resolveLine } from '../../modules/finance/web/flow/ResolveTax.js';
+import { SourceDetail } from '../../modules/finance/web/SourceDetail.js';
+import { readSourceDetail, type SourceLine, type SourceRow } from '../../modules/finance/web/source-detail-view.js';
 
 /** 补税率表的一行：金额 100、口径含税，税率 rate、从 source 来 */
 const fill = (rate: string, source: string | null) => resolveLine({ exact: '100', rate, mode: '含税' }, source);

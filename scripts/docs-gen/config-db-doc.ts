@@ -1,9 +1,10 @@
+import { isServerPath } from '../../tests/checks/module-refs.js';
 // 表结构文档的配置库部分：登记过的配置库规格（取法和导出基线快照同一份，scripts/config-db-dump.ts 的 configDatabases）
 // 逐个在内存里建一遍，记下 create 执行的建表语句（连同前面的注释），写成文档。规格写在哪个文件、归哪个模块从代码里找。
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { one, openVersionedSqlite } from '../../server/core/index.js';
+import { one, openVersionedSqlite } from '../../modules/core/server/index.js';
 import { moduleOf } from '../../tests/checks/module-map.js';
 import { all } from '../../tests/checks/module-refs.js';
 import { configDatabases } from '../config-db-dump.js';
@@ -31,7 +32,7 @@ const CONFIG_INTRO = [
 function specFiles(specs: Spec[]) {
   const markers = specs.map((spec) => `label: '${spec.label}'`);
   const found = new Map<string, string[]>(markers.map((marker) => [marker, []]));
-  for (const file of all.filter((name) => name.startsWith('server/'))) {
+  for (const file of all.filter((name) => isServerPath(name))) {
     const text = readFileSync(file, 'utf8');
     for (const marker of markers) if (text.includes(marker)) found.get(marker)?.push(file);
   }

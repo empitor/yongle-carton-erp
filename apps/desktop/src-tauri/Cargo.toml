@@ -1,6 +1,6 @@
 [package]
 name = "yongle-erp-desktop"
-version = "0.1.2"
+version = "0.2.0"
 description = "甬勒ERP 的 Windows 外壳"
 edition = "2021"
 publish = false

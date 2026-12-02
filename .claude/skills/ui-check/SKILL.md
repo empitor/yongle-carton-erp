@@ -18,7 +18,7 @@ description: 改完界面后在真实浏览器里看效果：起虚构数据的�
 - 在后台起（Claude Code 用 Bash 工具的 `run_in_background`，别的工具用各自跑后台命令的办法），等输出 `READY` 那一行或接口 `/api/auth/state` 能连上再继续。
 - “从域名访问”不是真的部署模式：只关掉本机管理员，再给页面拿到的登录状态补虚构备案号和 `proxyAccess`（`--remote` 或请求带转发头时，`scripts/ui-check/server.mts` 的 `asFromDomain`），所以登录页有“自动登录”的勾，但服务端仍按本机入口办（Cookie 叫 `erp_session`，勾了也只给 8 小时）。真从域名进来才有的行为只由 `tests/core/deployment.test.ts` 守。
 - 数据是 `scripts/ui-check/server.mts` 造的虚构数据，账号也在那里（虚构管理员、虚构业务员、虚构出纳、只读的虚构只读），每次启动都是全新的。
-- 前端源码改了会自动重建，刷新页面即可；**改了 server/、shared/ 要重启预览**，否则会报“接口不存在”或看到旧行为。
+- 前端源码改了会自动重建，刷新页面即可；**改了服务端或共用代码要重启预览**，否则可能看到旧行为。
 - 做过的操作会改掉预览里的数据（比如库存被送货用掉），要干净数据就重启。
 - 同一端口不能起两个。3201 以下留给预览（3199、3198、3197）和样式比对（3195）；`npm run test:ui` 的各组用 3201 起的端口，几路同时跑时用 `npm run test:ui -- --port 4201 <组>` 指定起始端口错开。
 - 预览的 AI 是模型替身：要让助手提出某个方案（比如删除），先往 `POST /__ui-check/replies` 发 `[{ message, toolCalls: [{ name, args }] }]` 排好下一次回复，再在页面上发消息（只有这种实例有这个入口，写法见 `scripts/ui-check/flow-operations.mjs`）。发 `{ recognition: { chunkDelayMs } }` 能让下一次识别的回复按块慢慢吐，用来看流式识别的进度（`scripts/ui-check/flow-intake.mjs`）。
@@ -30,9 +30,9 @@ description: 改完界面后在真实浏览器里看效果：起虚构数据的�
 
 几路同时改代码时，审查和浏览器查看用一份固定副本，不用正在改的主项目。
 
-1. 在草稿目录建副本，复制 `server shared src scripts tests public docs` 和根目录的 `package.json package-lock.json tsconfig.json vite.config.ts index.html AGENTS.md`。
+1. 在草稿目录建副本，复制 `modules server shared src scripts tests public docs` 和根目录的 `package.json package-lock.json tsconfig.json vite.config.ts index.html AGENTS.md`。
 2. `node_modules` 用目录联接指向主项目（PowerShell）：`New-Item -ItemType Junction -Path <副本>\node_modules -Target <项目>\node_modules`。
-3. 在副本目录里照上面“起预览实例”后台起实例，等输出 `READY`。改了 `server/`、`shared/` 要重启实例。
+3. 在副本目录里照上面“起预览实例”后台起实例，等输出 `READY`。改了服务端或共用代码要重启实例。
 4. 截图、走流程、给助手排模型替身的回复照本技能做；走流程在草稿目录写一个复用 `scripts/ui-check/lib.mjs` 的脚本一次走完，不用内置浏览器一步一步点。
 5. 用完照下面“收尾”清理副本。
 

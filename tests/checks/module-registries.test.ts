@@ -33,8 +33,8 @@ test('全项目下层登记口子与清单一致，没有暗口子、过期项�
 
 test('回归：代码新增未登记的 register 函数或对象 register 方法会被拦进 unlisted', () => {
   const result = scanVirtual({
-    'server/core/index.ts': "export { registerFoo, registeredItems, fooRegistry, frozenRegistry } from './reg.js';\nexport type { RegisterType } from './reg.js';",
-    'server/core/reg.ts': [
+    'modules/core/server/index.ts': "export { registerFoo, registeredItems, fooRegistry, frozenRegistry } from './reg.js';\nexport type { RegisterType } from './reg.js';",
+    'modules/core/server/reg.ts': [
       'export type RegisterType = { id: number };',
       'export function registerFoo() {}',
       'export function registeredItems() { return []; }',
@@ -44,7 +44,7 @@ test('回归：代码新增未登记的 register 函数或对象 register 方法
   });
   assert.deepEqual(
     result.unlisted.map((u) => `${u.owner}:${u.symbol}@${u.file}`),
-    ['基础:registerFoo@server/core/reg.ts', '基础:fooRegistry.registerBar@server/core/reg.ts', '基础:frozenRegistry.register@server/core/reg.ts'],
+    ['基础:registerFoo@modules/core/server/reg.ts', '基础:fooRegistry.registerBar@modules/core/server/reg.ts', '基础:frozenRegistry.register@modules/core/server/reg.ts'],
   );
   assert.deepEqual(result.missing, []);
   assert.deepEqual(result.unused, []);
@@ -53,33 +53,33 @@ test('回归：代码新增未登记的 register 函数或对象 register 方法
 
 test('回归：按需加载入口（pages.ts 与 lazyEntries）导出的登记口子同样会被扫描发现', () => {
   const result = scanVirtual({
-    'src/finance/pages.ts': 'export function registerFinanceWidget() {}',
-    'src/finance/related-pages.ts': 'export const relatedRegistry = { registerPanel() {} };',
-    'shared/core/pages.ts': 'export function registerInternalOnly() {}',
+    'modules/finance/web/pages.ts': 'export function registerFinanceWidget() {}',
+    'modules/finance/web/related-pages.ts': 'export const relatedRegistry = { registerPanel() {} };',
+    'modules/core/shared/pages.ts': 'export function registerInternalOnly() {}',
   });
   assert.deepEqual(
     result.unlisted.map((u) => `${u.owner}:${u.symbol}@${u.entry}`),
-    ['前端-财务:registerFinanceWidget@src/finance/pages.ts', '前端-财务:relatedRegistry.registerPanel@src/finance/related-pages.ts'],
+    ['前端-财务:registerFinanceWidget@modules/finance/web/pages.ts', '前端-财务:relatedRegistry.registerPanel@modules/finance/web/related-pages.ts'],
   );
   assert.deepEqual(result.unclear, []);
 });
 
 test('回归：export * as ns 命名空间重导出可发现直接与嵌套成员（含 default、嵌套 export * as、对象成员）并统计调用', () => {
   const registries = [
-    reg('基础', 'server/core/things.ts', 'thingRegistry.registerThing'),
-    reg('基础', 'server/core/things.ts', 'thingRegistry.register'),
-    reg('基础', 'server/core/slots.ts', 'reg.default.registerReal'),
-    reg('基础', 'server/core/inner.ts', 'reg.impl.registerReal'),
-    reg('基础', 'server/core/slots.ts', 'reg.sub.registerReal'),
+    reg('基础', 'modules/core/server/things.ts', 'thingRegistry.registerThing'),
+    reg('基础', 'modules/core/server/things.ts', 'thingRegistry.register'),
+    reg('基础', 'modules/core/server/slots.ts', 'reg.default.registerReal'),
+    reg('基础', 'modules/core/server/inner.ts', 'reg.impl.registerReal'),
+    reg('基础', 'modules/core/server/slots.ts', 'reg.sub.registerReal'),
   ];
   const ok = scanVirtual(
     {
-      'server/core/index.ts': "export * as thingRegistry from './things.js';\nexport * as reg from './slots.js';",
-      'server/core/things.ts': 'export function registerThing() {}\nexport const register = () => {};\nexport const registerCount = 42;\nexport const helper = () => {};',
-      'server/core/slots.ts': "export default { registerReal() {} };\nexport * as impl from './inner.js';\nexport const sub = { registerReal() {} };",
-      'server/core/inner.ts': 'export function registerReal() {}',
-      'server/sales/use-a.ts': "import { thingRegistry, reg } from '../core/index.js';\nthingRegistry.registerThing();\nreg.default.registerReal();\nreg.impl.registerReal();",
-      'server/operations/use-b.ts': "import { thingRegistry, reg } from '../core/index.js';\nconst { register } = thingRegistry;\nregister();\nconst { sub } = reg;\nsub.registerReal();",
+      'modules/core/server/index.ts': "export * as thingRegistry from './things.js';\nexport * as reg from './slots.js';",
+      'modules/core/server/things.ts': 'export function registerThing() {}\nexport const register = () => {};\nexport const registerCount = 42;\nexport const helper = () => {};',
+      'modules/core/server/slots.ts': "export default { registerReal() {} };\nexport * as impl from './inner.js';\nexport const sub = { registerReal() {} };",
+      'modules/core/server/inner.ts': 'export function registerReal() {}',
+      'modules/sales/server/use-a.ts': "import { thingRegistry, reg } from '../../core/server/index.js';\nthingRegistry.registerThing();\nreg.default.registerReal();\nreg.impl.registerReal();",
+      'modules/operations/server/use-b.ts': "import { thingRegistry, reg } from '../../core/server/index.js';\nconst { register } = thingRegistry;\nregister();\nconst { sub } = reg;\nsub.registerReal();",
     },
     registries,
   );
@@ -97,30 +97,30 @@ test('回归：export * as ns 命名空间重导出可发现直接与嵌套成�
   ]);
 
   const unlistedNested = scanVirtual({
-    'server/core/index.ts': "export * as reg from './slots.js';",
-    'server/core/slots.ts': "export default { registerReal() {} };\nexport * as impl from './inner.js';\nexport const sub = { registerReal() {} };",
-    'server/core/inner.ts': 'export function registerReal() {}',
+    'modules/core/server/index.ts': "export * as reg from './slots.js';",
+    'modules/core/server/slots.ts': "export default { registerReal() {} };\nexport * as impl from './inner.js';\nexport const sub = { registerReal() {} };",
+    'modules/core/server/inner.ts': 'export function registerReal() {}',
   });
   assert.deepEqual(unlistedNested.unclear, []);
   assert.deepEqual(unlistedNested.unlisted.map((u) => `${u.symbol}@${u.file}`), [
-    'reg.impl.registerReal@server/core/inner.ts',
-    'reg.default.registerReal@server/core/slots.ts',
-    'reg.sub.registerReal@server/core/slots.ts',
+    'reg.impl.registerReal@modules/core/server/inner.ts',
+    'reg.default.registerReal@modules/core/server/slots.ts',
+    'reg.sub.registerReal@modules/core/server/slots.ts',
   ]);
 
   const bad = scanVirtual({
-    'server/core/index.ts': "export * as extRegistry from 'unknown-pkg';\nexport * as nestedBad from './slots.js';",
-    'server/core/slots.ts': "export * as ext from 'unknown-pkg';\nfunction makeObj() { return {}; }\nexport default { ...makeObj() };",
+    'modules/core/server/index.ts': "export * as extRegistry from 'unknown-pkg';\nexport * as nestedBad from './slots.js';",
+    'modules/core/server/slots.ts': "export * as ext from 'unknown-pkg';\nfunction makeObj() { return {}; }\nexport default { ...makeObj() };",
   });
   assert.deepEqual(bad.unclear.map((u) => u.symbol), ['extRegistry', 'nestedBad.ext', 'nestedBad.default']);
 });
 
 test('回归：本地变量间接导出、对象展开（本地/跨文件/命名空间与后写覆盖）可追踪，动态展开进 unclear', () => {
   const ok = scanVirtual({
-    'server/core/index.ts': "export { aliasRegistry, spreadRegistry, nsSpreadRegistry, overrideRegistry } from './reg.js';",
-    'server/core/base.ts': 'export const baseObj = { registerFromBase() {} };',
-    'server/core/ns-methods.ts': 'export function registerFromNs() {}\nexport const registerIgnored = "nope";',
-    'server/core/reg.ts': [
+    'modules/core/server/index.ts': "export { aliasRegistry, spreadRegistry, nsSpreadRegistry, overrideRegistry } from './reg.js';",
+    'modules/core/server/base.ts': 'export const baseObj = { registerFromBase() {} };',
+    'modules/core/server/ns-methods.ts': 'export function registerFromNs() {}\nexport const registerIgnored = "nope";',
+    'modules/core/server/reg.ts': [
       "import { baseObj } from './base.js';",
       "import * as ns from './ns-methods.js';",
       'const raw = { registerAlias() {} };',
@@ -133,22 +133,22 @@ test('回归：本地变量间接导出、对象展开（本地/跨文件/命名
   });
   assert.deepEqual(ok.unclear, []);
   assert.deepEqual(ok.unlisted.map((u) => `${u.symbol}@${u.file}`), [
-    'spreadRegistry.registerFromBase@server/core/base.ts',
-    'nsSpreadRegistry.registerFromNs@server/core/ns-methods.ts',
-    'aliasRegistry.registerAlias@server/core/reg.ts',
-    'spreadRegistry.registerAlias@server/core/reg.ts',
-    'overrideRegistry.registerAdded@server/core/reg.ts',
+    'spreadRegistry.registerFromBase@modules/core/server/base.ts',
+    'nsSpreadRegistry.registerFromNs@modules/core/server/ns-methods.ts',
+    'aliasRegistry.registerAlias@modules/core/server/reg.ts',
+    'spreadRegistry.registerAlias@modules/core/server/reg.ts',
+    'overrideRegistry.registerAdded@modules/core/server/reg.ts',
   ]);
 
   const dyn = scanVirtual({
-    'server/core/index.ts': 'function makeObj() { return {}; }\nconst built = makeObj();\nexport const dynRegistry = { ...makeObj() };\nexport const dynRefRegistry = { ...built };',
+    'modules/core/server/index.ts': 'function makeObj() { return {}; }\nconst built = makeObj();\nexport const dynRegistry = { ...makeObj() };\nexport const dynRefRegistry = { ...built };',
   });
   assert.deepEqual(dyn.unclear.map((u) => u.symbol), ['dynRegistry', 'dynRefRegistry']);
 });
 
 test('回归：可变绑定（let/var）参与导出/展开/属性一律进 unclear，解构声明导出可静态追踪或进 unclear', () => {
   const mutable = scanVirtual({
-    'server/core/index.ts': [
+    'modules/core/server/index.ts': [
       'let extra: { registerThing?: () => void } = {};',
       'extra = { registerThing() {} };',
       'export const reg = { ...extra };',
@@ -164,7 +164,7 @@ test('回归：可变绑定（let/var）参与导出/展开/属性一律进 uncl
   ]);
 
   const destruct = scanVirtual({
-    'server/core/index.ts': [
+    'modules/core/server/index.ts': [
       "import { srcObj } from './src.js';",
       'const { registerThing: add } = srcObj;',
       'export { add as registerThing };',
@@ -172,17 +172,17 @@ test('回归：可变绑定（let/var）参与导出/展开/属性一律进 uncl
       'const pair = [() => {}, "ignored"] as const;',
       'export const [registerFromArr, plainStr] = pair;',
     ].join('\n'),
-    'server/core/src.ts': 'export const srcObj = { registerThing() {}, registerDirect() {}, registerNum: 42 };',
+    'modules/core/server/src.ts': 'export const srcObj = { registerThing() {}, registerDirect() {}, registerNum: 42 };',
   });
   assert.deepEqual(destruct.unclear, []);
   assert.deepEqual(destruct.unlisted.map((u) => `${u.symbol}@${u.file}`), [
-    'registerFromArr@server/core/index.ts',
-    'registerDirect@server/core/src.ts',
-    'registerThing@server/core/src.ts',
+    'registerFromArr@modules/core/server/index.ts',
+    'registerDirect@modules/core/server/src.ts',
+    'registerThing@modules/core/server/src.ts',
   ]);
 
   const unclearDestruct = scanVirtual({
-    'server/core/index.ts': [
+    'modules/core/server/index.ts': [
       'function makeObj() { return {}; }',
       'function makeArr(): unknown[] { return []; }',
       'const base = { registerA() {}, registerB() {} };',
@@ -199,7 +199,7 @@ test('回归：可变绑定（let/var）参与导出/展开/属性一律进 uncl
 
 test('回归：动态下标与动态计算属性名参与导出进 unclear，const 静态键可正常追踪发现', () => {
   const probeA = scanVirtual({
-    'server/core/index.ts': [
+    'modules/core/server/index.ts': [
       'const obj = { empty: {}, inner: { registerThing() {} } };',
       "let key: keyof typeof obj = 'empty';",
       "key = 'inner';",
@@ -218,14 +218,14 @@ test('回归：动态下标与动态计算属性名参与导出进 unclear，con
     "declare const dyn: string; const { [dyn]: key } = 'other' as any;",
   ]) {
     const source = 'const obj = { other: {} };\nexport const indexed = obj[key];';
-    const result = scanVirtual({ 'server/core/index.ts': `${binding}\n${source}\nexport const reg = { [key]() {} };` });
+    const result = scanVirtual({ 'modules/core/server/index.ts': `${binding}\n${source}\nexport const reg = { [key]() {} };` });
     assert.deepEqual(result.unclear.map((u) => u.symbol), ['indexed', 'reg'], binding);
     assert.match(result.unclear[0].reason, /动态下标访问无法静态确定/);
     assert.match(result.unclear[1].reason, /动态计算属性名无法静态确定/);
   }
 
   const staticOk = scanVirtual({
-    'server/core/index.ts': [
+    'modules/core/server/index.ts': [
       "const kInner = 'inner' as const;",
       "const kFn = 'registerThing' as const;",
       'const obj = { empty: {}, inner: { [kFn]() {} } };',
@@ -233,12 +233,12 @@ test('回归：动态下标与动态计算属性名参与导出进 unclear，con
     ].join('\n'),
   });
   assert.deepEqual(staticOk.unclear, []);
-  assert.deepEqual(staticOk.unlisted.map((u) => `${u.symbol}@${u.file}`), ['reg.registerThing@server/core/index.ts']);
+  assert.deepEqual(staticOk.unlisted.map((u) => `${u.symbol}@${u.file}`), ['reg.registerThing@modules/core/server/index.ts']);
 });
 
 test('回归：非函数常量值不当作登记口子，函数与调用返回值仍按登记口子识别', () => {
   const result = scanVirtual({
-    'server/core/index.ts': [
+    'modules/core/server/index.ts': [
       'function makeRegistrar() { return () => {}; }',
       'const numConst = 42;',
       'export const registerNum = 42, registerAliasNum = numConst, registerStr = "abc", registerBool = true;',
@@ -259,16 +259,16 @@ test('回归：非函数常量值不当作登记口子，函数与调用返回�
 
 test('回归：可改写 let/var 别名及被覆写/删除的方法调用不计入调用；动态 await import() 计入调用', () => {
   const registries = [
-    ...['registerThing', 'regA.registerItem', 'regB.registerItem', 'regC.registerItem', 'regD.registerItem', 'regE.registerItem'].map((s) => reg('基础', 'server/core/reg.ts', s)),
-    ...['registerDynMod', 'registerDynDestruct', 'registerDynInline', 'registerDynLet'].map((s) => reg('前端-财务', 'src/finance/pages.ts', s)),
+    ...['registerThing', 'regA.registerItem', 'regB.registerItem', 'regC.registerItem', 'regD.registerItem', 'regE.registerItem'].map((s) => reg('基础', 'modules/core/server/reg.ts', s)),
+    ...['registerDynMod', 'registerDynDestruct', 'registerDynInline', 'registerDynLet'].map((s) => reg('前端-财务', 'modules/finance/web/pages.ts', s)),
   ];
   const result = scanVirtual(
     {
-      'server/core/index.ts': "export { registerThing, regA, regB, regC, regD, regE } from './reg.js';",
-      'server/core/reg.ts': ['export function registerThing() {}', ...['A', 'B', 'C', 'D', 'E'].map((k) => `export const reg${k} = { registerItem() {} };`)].join('\n'),
-      'server/operations/global.ts': "import { regC } from '../core/index.js';\ndeclare global { var Object: any }",
-      'server/sales/mut.ts': [
-        "import { registerThing, regA, regB, regC, regD, regE } from '../core/index.js';",
+      'modules/core/server/index.ts': "export { registerThing, regA, regB, regC, regD, regE } from './reg.js';",
+      'modules/core/server/reg.ts': ['export function registerThing() {}', ...['A', 'B', 'C', 'D', 'E'].map((k) => `export const reg${k} = { registerItem() {} };`)].join('\n'),
+      'modules/operations/server/global.ts': "import { regC } from '../../core/server/index.js';\ndeclare global { var Object: any }",
+      'modules/sales/server/mut.ts': [
+        "import { registerThing, regA, regB, regC, regD, regE } from '../../core/server/index.js';",
         'declare global { var Reflect: any }',
         'let call = registerThing; call = () => {}; call();',
         'var call2 = registerThing; call2 = () => {}; call2();',
@@ -278,13 +278,13 @@ test('回归：可改写 let/var 别名及被覆写/删除的方法调用不计�
         "Object.defineProperty(regD, 'registerItem', { value: () => {} }); regD.registerItem();",
         "Reflect.set(regE, 'registerItem', () => {}); regE.registerItem();",
       ].join('\n'),
-      'src/finance/pages.ts': ['registerDynMod', 'registerDynDestruct', 'registerDynInline', 'registerDynLet'].map((f) => `export function ${f}() {}`).join('\n'),
-      'src/records/loader.ts': [
+      'modules/finance/web/pages.ts': ['registerDynMod', 'registerDynDestruct', 'registerDynInline', 'registerDynLet'].map((f) => `export function ${f}() {}`).join('\n'),
+      'modules/sales/web/loader.ts': [
         'export async function load() {',
-        "  const mod = await import('../finance/pages.js'); mod.registerDynMod();",
-        "  const { registerDynDestruct } = await import('../finance/pages.js'); registerDynDestruct();",
-        "  (await import('../finance/pages.js')).registerDynInline();",
-        "  let fake = await import('../finance/pages.js'); fake = { registerDynLet() {} } as typeof fake; fake.registerDynLet();",
+        "  const mod = await import('../../finance/web/pages.js'); mod.registerDynMod();",
+        "  const { registerDynDestruct } = await import('../../finance/web/pages.js'); registerDynDestruct();",
+        "  (await import('../../finance/web/pages.js')).registerDynInline();",
+        "  let fake = await import('../../finance/web/pages.js'); fake = { registerDynLet() {} } as typeof fake; fake.registerDynLet();",
         '}',
       ].join('\n'),
     },
@@ -298,15 +298,15 @@ test('回归：可改写 let/var 别名及被覆写/删除的方法调用不计�
   ]);
   assert.deepEqual(
     result.items.filter((i) => i.owner === '前端-财务').map((i) => [i.symbol, i.callers]),
-    [['registerDynMod', ['前端-业务']], ['registerDynDestruct', ['前端-业务']], ['registerDynInline', ['前端-业务']], ['registerDynLet', []]],
+    [['registerDynMod', ['前端-客户产品订单']], ['registerDynDestruct', ['前端-客户产品订单']], ['registerDynInline', ['前端-客户产品订单']], ['registerDynLet', []]],
   );
 });
 
 test('回归：改写登记方法一律报告，静态写入无关属性仍能识别登记调用', () => {
-  const baseFiles = { 'server/core/index.ts': 'export const reg = { registerThing() {}, other: 0 };' };
-  const listed = [reg('基础', 'server/core/index.ts', 'reg.registerThing')];
+  const baseFiles = { 'modules/core/server/index.ts': 'export const reg = { registerThing() {}, other: 0 };' };
+  const listed = [reg('基础', 'modules/core/server/index.ts', 'reg.registerThing')];
   const runCase = (useCode: string) =>
-    scanVirtual({ ...baseFiles, 'server/sales/use.ts': `import { reg } from '../core/index.js';\nconst alias = reg;\n${useCode}` }, listed);
+    scanVirtual({ ...baseFiles, 'modules/sales/server/use.ts': `import { reg } from '../../core/server/index.js';\nconst alias = reg;\n${useCode}` }, listed);
 
   const mutations = [
     "const key = 'registerThing' as const; alias[key] = () => {}; alias.registerThing();",
@@ -327,7 +327,7 @@ test('回归：改写登记方法一律报告，静态写入无关属性仍能�
   for (const code of mutations) {
     const result = runCase(code);
     assert.deepEqual(result.unclear.map((u) => [u.file, u.line, u.symbol]),
-      [['server/sales/use.ts', 3, 'reg.registerThing']], code);
+      [['modules/sales/server/use.ts', 3, 'reg.registerThing']], code);
     assert.match(result.unclear[0].reason, /登记口子方法/);
     assert.deepEqual(result.unused, listed, code);
   }
@@ -345,54 +345,54 @@ test('回归：改写登记方法一律报告，静态写入无关属性仍能�
 });
 
 test('回归：同一模块两个出口各自定义同名登记口子绝不互相掩盖且调用方彼此隔离；同一定义双出口重导出正常合并', () => {
-  const listedIndex = [reg('前端-财务', 'src/finance/index.ts', 'registerThing')];
+  const listedIndex = [reg('前端-财务', 'modules/finance/web/index.ts', 'registerThing')];
   const twoDefs = {
-    'src/finance/index.ts': 'export function registerThing() {}',
-    'src/finance/pages.ts': 'export function registerThing() {}',
-    'src/records/use-index.ts': "import { registerThing } from '../finance/index.js';\nregisterThing();",
+    'modules/finance/web/index.ts': 'export function registerThing() {}',
+    'modules/finance/web/pages.ts': 'export function registerThing() {}',
+    'modules/sales/web/use-index.ts': "import { registerThing } from '../../finance/web/index.js';\nregisterThing();",
   };
   const hitA = scanVirtual(twoDefs, listedIndex);
-  assert.deepEqual(hitA.unlisted.map((u) => `${u.owner}:${u.symbol}@${u.file}`), ['前端-财务:registerThing@src/finance/pages.ts']);
+  assert.deepEqual(hitA.unlisted.map((u) => `${u.owner}:${u.symbol}@${u.file}`), ['前端-财务:registerThing@modules/finance/web/pages.ts']);
   assert.deepEqual(hitA.wrongFiles, []);
   assert.deepEqual(hitA.unused, []);
 
   const hitB = scanVirtual({
-    'src/finance/index.ts': 'export function registerThing() {}',
-    'src/finance/pages.ts': 'export function registerThing() {}',
-    'src/records/use-pages.ts': "import { registerThing } from '../finance/pages.js';\nregisterThing();",
+    'modules/finance/web/index.ts': 'export function registerThing() {}',
+    'modules/finance/web/pages.ts': 'export function registerThing() {}',
+    'modules/sales/web/use-pages.ts': "import { registerThing } from '../../finance/web/pages.js';\nregisterThing();",
   }, listedIndex);
-  assert.deepEqual(hitB.unlisted.map((u) => `${u.owner}:${u.symbol}@${u.file}`), ['前端-财务:registerThing@src/finance/pages.ts']);
-  assert.deepEqual(hitB.unused.map((u) => u.file), ['src/finance/index.ts']);
+  assert.deepEqual(hitB.unlisted.map((u) => `${u.owner}:${u.symbol}@${u.file}`), ['前端-财务:registerThing@modules/finance/web/pages.ts']);
+  assert.deepEqual(hitB.unused.map((u) => u.file), ['modules/finance/web/index.ts']);
 
   // 清单路径两边都不匹配：wrongFiles 报错同时第二处独立定义依然进 unlisted
-  const wrongEntry = reg('前端-财务', 'src/finance/wrong.ts', 'registerThing');
+  const wrongEntry = reg('前端-财务', 'modules/finance/web/wrong.ts', 'registerThing');
   const hitC = scanVirtual(twoDefs, [wrongEntry]);
-  assert.deepEqual(hitC.wrongFiles, [{ entry: wrongEntry, actualFile: 'src/finance/index.ts' }]);
-  assert.deepEqual(hitC.unlisted.map((u) => u.file), ['src/finance/pages.ts']);
+  assert.deepEqual(hitC.wrongFiles, [{ entry: wrongEntry, actualFile: 'modules/finance/web/index.ts' }]);
+  assert.deepEqual(hitC.unlisted.map((u) => u.file), ['modules/finance/web/pages.ts']);
 
   // 两个出口重导出同一定义文件：合并为一条且两侧调用方汇总
   const shared = scanVirtual(
     {
-      'src/finance/index.ts': "export { registerShared } from './shared-reg.js';",
-      'src/finance/pages.ts': "export { registerShared } from './shared-reg.js';",
-      'src/finance/shared-reg.ts': 'export function registerShared() {}',
-      'src/records/a.ts': "import { registerShared } from '../finance/index.js';\nregisterShared();",
-      'src/inbox/b.ts': "import { registerShared } from '../finance/pages.js';\nregisterShared();",
+      'modules/finance/web/index.ts': "export { registerShared } from './shared-reg.js';",
+      'modules/finance/web/pages.ts': "export { registerShared } from './shared-reg.js';",
+      'modules/finance/web/shared-reg.ts': 'export function registerShared() {}',
+      'modules/sales/web/a.ts': "import { registerShared } from '../../finance/web/index.js';\nregisterShared();",
+      'modules/inbox/web/b.ts': "import { registerShared } from '../../finance/web/pages.js';\nregisterShared();",
     },
-    [reg('前端-财务', 'src/finance/shared-reg.ts', 'registerShared')],
+    [reg('前端-财务', 'modules/finance/web/shared-reg.ts', 'registerShared')],
   );
   assert.deepEqual(shared.unlisted, []);
   assert.deepEqual(shared.wrongFiles, []);
   assert.deepEqual(shared.unused, []);
-  assert.deepEqual(shared.items[0].callers, ['前端-业务', '前端-收件箱']);
+  assert.deepEqual(shared.items[0].callers, ['前端-客户产品订单', '前端-收件箱']);
 });
 
 test('回归：同模块重命名导出自调（函数与对象）能正确识别，且不污染跨文件同名导入', () => {
-  const registries = [reg('基础', 'server/core/reg.ts', 'registerThing'), reg('基础', 'server/core/reg.ts', 'myRegistry.registerX')];
+  const registries = [reg('基础', 'modules/core/server/reg.ts', 'registerThing'), reg('基础', 'modules/core/server/reg.ts', 'myRegistry.registerX')];
   const selfCalled = scanVirtual(
     {
-      'server/core/index.ts': "export { registerThing, myRegistry } from './reg.js';",
-      'server/core/reg.ts': 'function add() {}\nconst obj = { registerX() {} };\nexport { add as registerThing, obj as myRegistry };\nadd();\nobj.registerX();',
+      'modules/core/server/index.ts': "export { registerThing, myRegistry } from './reg.js';",
+      'modules/core/server/reg.ts': 'function add() {}\nconst obj = { registerX() {} };\nexport { add as registerThing, obj as myRegistry };\nadd();\nobj.registerX();',
     },
     registries,
   );
@@ -401,13 +401,13 @@ test('回归：同模块重命名导出自调（函数与对象）能正确识�
 
   const noPollution = scanVirtual(
     {
-      'server/core/index.ts': "export { registerThing, myRegistry } from './reg.js';",
-      'server/core/reg.ts': [
+      'modules/core/server/index.ts': "export { registerThing, myRegistry } from './reg.js';",
+      'modules/core/server/reg.ts': [
         'function add() {}', 'function unrelated() {}',
         'const obj = { registerX() {} };', 'const otherObj = { registerX() {} };',
         'export { add as registerThing, unrelated as add, obj as myRegistry, otherObj as obj };',
       ].join('\n'),
-      'server/sales/other.ts': "import { add, obj } from '../core/reg.js';\nadd();\nobj.registerX();",
+      'modules/sales/server/other.ts': "import { add, obj } from '../core/reg.js';\nadd();\nobj.registerX();",
     },
     registries,
   );
@@ -415,60 +415,60 @@ test('回归：同模块重命名导出自调（函数与对象）能正确识�
 });
 
 test('回归：清单重复条目、错误文件路径、已不存在口子（missing）、无人调用与同名遮蔽（unused）均准确拦住', () => {
-  const first = reg('基础', 'server/core/wrong.ts', 'registerFoo');
-  const dup = reg('基础', 'server/core/actual.ts', 'registerFoo');
-  const ghost = reg('基础', 'server/core/ghost.ts', 'registerGhost');
+  const first = reg('基础', 'modules/core/server/wrong.ts', 'registerFoo');
+  const dup = reg('基础', 'modules/core/server/actual.ts', 'registerFoo');
+  const ghost = reg('基础', 'modules/core/server/ghost.ts', 'registerGhost');
   const dupRes = scanVirtual(
     {
-      'server/core/index.ts': "export { registerFoo } from './actual.js';",
-      'server/core/actual.ts': 'export function registerFoo() {}',
-      'server/sales/use.ts': "import { registerFoo } from '../core/index.js';\nregisterFoo();",
+      'modules/core/server/index.ts': "export { registerFoo } from './actual.js';",
+      'modules/core/server/actual.ts': 'export function registerFoo() {}',
+      'modules/sales/server/use.ts': "import { registerFoo } from '../../core/server/index.js';\nregisterFoo();",
     },
     [first, dup, ghost],
   );
   assert.deepEqual(dupRes.duplicateEntries, [dup]);
-  assert.deepEqual(dupRes.wrongFiles, [{ entry: first, actualFile: 'server/core/actual.ts' }]);
+  assert.deepEqual(dupRes.wrongFiles, [{ entry: first, actualFile: 'modules/core/server/actual.ts' }]);
   assert.deepEqual(dupRes.missing, [ghost]);
   assert.deepEqual(dupRes.unused, []);
-  assert.equal(dupRes.items[0].file, 'server/core/actual.ts');
+  assert.equal(dupRes.items[0].file, 'modules/core/server/actual.ts');
   assert.deepEqual(dupRes.items[0].callers, ['客户产品订单']);
 
   const unusedRes = scanVirtual(
     {
-      'server/core/index.ts': "export { registerRule } from './rules.js';",
-      'server/core/rules.ts': 'export function registerRule() {}',
-      'shared/core/index.ts': "export { pageRegistry } from './pages.js';",
-      'shared/core/pages.ts': 'export const pageRegistry = { register() {}, recordHref() { return ""; }, params: {} };',
-      'server/sales/sample.ts': "import { registerRule } from '../core/index.js';\nexport type Fn = typeof registerRule;\nexport function run(registerRule: () => void) { registerRule(); }",
-      'src/finance/sample.ts': "import { pageRegistry } from '../../shared/core/index.js';\nexport const p = pageRegistry.params;\nexport const href = pageRegistry.recordHref();",
+      'modules/core/server/index.ts': "export { registerRule } from './rules.js';",
+      'modules/core/server/rules.ts': 'export function registerRule() {}',
+      'modules/core/shared/index.ts': "export { pageRegistry } from './pages.js';",
+      'modules/core/shared/pages.ts': 'export const pageRegistry = { register() {}, recordHref() { return ""; }, params: {} };',
+      'modules/sales/server/sample.ts': "import { registerRule } from '../../core/server/index.js';\nexport type Fn = typeof registerRule;\nexport function run(registerRule: () => void) { registerRule(); }",
+      'modules/finance/web/sample.ts': "import { pageRegistry } from '../../core/shared/index.js';\nexport const p = pageRegistry.params;\nexport const href = pageRegistry.recordHref();",
     },
-    [reg('基础', 'server/core/rules.ts', 'registerRule'), reg('共用-基础', 'shared/core/pages.ts', 'pageRegistry.register')],
+    [reg('基础', 'modules/core/server/rules.ts', 'registerRule'), reg('共用-基础', 'modules/core/shared/pages.ts', 'pageRegistry.register')],
   );
   assert.deepEqual(unusedRes.unused.map((u) => u.symbol), ['registerRule', 'pageRegistry.register']);
 });
 
 test('回归：直接调、别名导入、命名空间、属性调用、解构调用与模块内部自调均准确识别调用方模块', () => {
   const registries = [
-    reg('基础', 'server/core/records/deletion-rules.ts', 'registerReset'),
-    reg('共用-基础', 'shared/core/pages.ts', 'pageRegistry.register'),
-    reg('删除归档', 'server/lifecycle/records.ts', 'lifecycleRegistry.registerReader'),
-    reg('删除归档', 'server/lifecycle/lifecycle.ts', 'lifecycleRegistry.registerArchiveBlocker'),
+    reg('基础', 'modules/core/server/records/deletion-rules.ts', 'registerReset'),
+    reg('共用-基础', 'modules/core/shared/pages.ts', 'pageRegistry.register'),
+    reg('删除归档', 'modules/lifecycle/server/records.ts', 'lifecycleRegistry.registerReader'),
+    reg('删除归档', 'modules/lifecycle/server/lifecycle.ts', 'lifecycleRegistry.registerArchiveBlocker'),
   ];
   const result = scanVirtual(
     {
-      'server/core/index.ts': "export { registerReset } from './records/deletion-rules.js';",
-      'server/core/records/deletion-rules.ts': 'export function registerReset() {}',
-      'server/core/records/deletion-base.ts': "import { registerReset } from './deletion-rules.js';\nregisterReset();",
-      'server/sales/deletion.ts': "import { registerReset } from '../core/index.js';\nimport { lifecycleRegistry } from '../lifecycle/index.js';\nregisterReset();\nconst { registerReader } = lifecycleRegistry;\nregisterReader();",
-      'server/operations/deletion.ts': "import { registerReset as addReset } from '../core/index.js';\nimport * as lc from '../lifecycle/index.js';\naddReset();\nlc.lifecycleRegistry.registerReader();",
-      'server/flow/deletion.ts': "import { lifecycleRegistry as reg } from '../lifecycle/index.js';\nconst { registerArchiveBlocker: addBlocker } = reg;\naddBlocker();",
-      'server/lifecycle/index.ts': "import { registerReader } from './records.js';\nimport { registerArchiveBlocker } from './lifecycle.js';\nexport const lifecycleRegistry = { registerReader, registerArchiveBlocker };",
-      'server/lifecycle/records.ts': 'export function registerReader() {}',
-      'server/lifecycle/lifecycle.ts': 'export function registerArchiveBlocker() {}',
-      'shared/core/index.ts': "export { pageRegistry } from './pages.js';",
-      'shared/core/pages.ts': 'function registerPages() {}\nexport const pageRegistry = { register: registerPages, recordHref() {} };',
-      'shared/accounts/page-routes.ts': "import { pageRegistry } from '../core/index.js';\npageRegistry.register();",
-      'shared/finance/page-routes.ts': "import { pageRegistry } from '../core/index.js';\nconst reg = pageRegistry.register;\nreg();",
+      'modules/core/server/index.ts': "export { registerReset } from './records/deletion-rules.js';",
+      'modules/core/server/records/deletion-rules.ts': 'export function registerReset() {}',
+      'modules/core/server/records/deletion-base.ts': "import { registerReset } from './deletion-rules.js';\nregisterReset();",
+      'modules/sales/server/deletion.ts': "import { registerReset } from '../../core/server/index.js';\nimport { lifecycleRegistry } from '../../lifecycle/server/index.js';\nregisterReset();\nconst { registerReader } = lifecycleRegistry;\nregisterReader();",
+      'modules/operations/server/deletion.ts': "import { registerReset as addReset } from '../../core/server/index.js';\nimport * as lc from '../../lifecycle/server/index.js';\naddReset();\nlc.lifecycleRegistry.registerReader();",
+      'modules/flow/server/deletion.ts': "import { lifecycleRegistry as reg } from '../../lifecycle/server/index.js';\nconst { registerArchiveBlocker: addBlocker } = reg;\naddBlocker();",
+      'modules/lifecycle/server/index.ts': "import { registerReader } from './records.js';\nimport { registerArchiveBlocker } from './lifecycle.js';\nexport const lifecycleRegistry = { registerReader, registerArchiveBlocker };",
+      'modules/lifecycle/server/records.ts': 'export function registerReader() {}',
+      'modules/lifecycle/server/lifecycle.ts': 'export function registerArchiveBlocker() {}',
+      'modules/core/shared/index.ts': "export { pageRegistry } from './pages.js';",
+      'modules/core/shared/pages.ts': 'function registerPages() {}\nexport const pageRegistry = { register: registerPages, recordHref() {} };',
+      'modules/accounts/shared/page-routes.ts': "import { pageRegistry } from '../../core/shared/index.js';\npageRegistry.register();",
+      'modules/finance/shared/page-routes.ts': "import { pageRegistry } from '../../core/shared/index.js';\nconst reg = pageRegistry.register;\nreg();",
     },
     registries,
   );
@@ -484,12 +484,12 @@ test('回归：直接调、别名导入、命名空间、属性调用、解构�
 });
 
 test('回归：notRegistry 白名单放行业务动作函数，已失效的例外会进 staleNotRegistry', () => {
-  const active: NotRegistry = { file: 'server/flow/index.ts', symbol: 'registerArrival', why: '业务服务函数“登记到货”，不是模块间登记口子' };
-  const stale: NotRegistry = { file: 'server/flow/index.ts', symbol: 'registerOldAction', why: '已删除的旧函数' };
+  const active: NotRegistry = { file: 'modules/flow/server/index.ts', symbol: 'registerArrival', why: '业务服务函数“登记到货”，不是模块间登记口子' };
+  const stale: NotRegistry = { file: 'modules/flow/server/index.ts', symbol: 'registerOldAction', why: '已删除的旧函数' };
   const result = scanVirtual(
     {
-      'server/flow/index.ts': "export { registerArrival } from './arrival/register-arrival.js';",
-      'server/flow/arrival/register-arrival.ts': 'export function registerArrival() {}',
+      'modules/flow/server/index.ts': "export { registerArrival } from './arrival/register-arrival.js';",
+      'modules/flow/server/arrival/register-arrival.ts': 'export function registerArrival() {}',
     },
     [],
     [active, stale],

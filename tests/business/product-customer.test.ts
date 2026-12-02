@@ -4,19 +4,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { sales } from '../../server/sales/index.js';
-import { OperationsService } from '../../server/operations/index.js';
-import { FlowService } from '../../server/flow/index.js';
-import { DatabaseMaintenanceService, changeLifecycle } from '../../server/lifecycle/index.js';
-import { ManagedRecords } from '../../server/admin/managed-records.js';
-import { DataManagementService } from '../../server/admin/index.js';
-import { auditTrail } from '../../server/overview/index.js';
+import { salesWrites } from '../support/sales-writes.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import { FlowService } from '../../modules/flow/server/index.js';
+import { DatabaseMaintenanceService, changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { ManagedRecords } from '../../modules/admin/server/managed-records.js';
+import { DataManagementService } from '../../modules/admin/server/index.js';
+import { auditTrail } from '../../modules/overview/server/index.js';
 import { createApp } from '../../server/app.js';
-import { systemCheck } from '../../server/assistant/tools/system.js';
-import { customerSchema, nameWithCustomer, orderSchema, productSchema } from '../../shared/business/index.js';
-import { emptyImportMapping, type ImportWorkspaceView } from '../../shared/import/index.js';
-import { deletionImpactView } from '../../src/recordkit/deletion-impact.js';
-import { lockedReason } from '../../src/admin/field-rules.js';
+import { systemCheck } from '../../modules/assistant/server/tools/system.js';
+import { customerSchema, nameWithCustomer, orderSchema, productSchema } from '../../modules/sales/shared/index.js';
+import { emptyImportMapping, type ImportWorkspaceView } from '../../modules/import/shared/index.js';
+import { deletionImpactView } from '../../modules/lifecycle/web/deletion-impact.js';
+import { lockedReason } from '../../modules/admin/web/field-rules.js';
 import { pageActor, actor as baseActor, grant, superActor } from '../support/actor-fixture.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';
 import { createOrderWorkflowFixture } from '../support/assistant-workflow-fixture.js';
@@ -24,7 +24,7 @@ import { imageFixture } from '../support/import-fixtures.js';
 import { listen, testProblems } from '../support/http-fixture.js';
 import { autoConfirmAssistant, systemDeps, toolsOf } from '../support/assistant-fixture.js';
 import { readAs } from '../support/read-result.js';
-import { localAdministratorActor } from '../../server/core/index.js';
+import { localAdministratorActor } from '../../modules/core/server/index.js';
 
 const editor = pageActor({ id: 'u1', name: '虚构业务员', permissions: ['business:edit'] });
 const localAdmin = localAdministratorActor({ ...baseActor, role: 'super_admin' });
@@ -57,29 +57,30 @@ test('规则 1、3：没定客户的产品各家都能下单；选别家客户�
     assert.equal(pA.customerId, a.id);
     assert.equal(pA.customerName, '虚构甲公司');
     assert.equal(generic.customerId, undefined);
-    assert.ok(sales(store).saveOrder(simpleOrder(a.id, [{ productId: pA.id }])));
-    assert.ok(sales(store).saveOrder(simpleOrder(a.id, [{ productId: generic.id }])));
-    assert.ok(sales(store).saveOrder(simpleOrder(b.id, [{ productId: generic.id }])));
-    assert.throws(() => sales(store).saveOrder(simpleOrder(b.id, [{ productId: pA.id }])), /这个产品是 虚构甲公司 的，要给 虚构乙公司 用请新建一份/);
+    assert.ok(salesWrites(store).saveOrder(simpleOrder(a.id, [{ productId: pA.id }])));
+    assert.ok(salesWrites(store).saveOrder(simpleOrder(a.id, [{ productId: generic.id }])));
+    assert.ok(salesWrites(store).saveOrder(simpleOrder(b.id, [{ productId: generic.id }])));
+    assert.throws(() => salesWrites(store).saveOrder(simpleOrder(b.id, [{ productId: pA.id }])), /这个产品是 虚构甲公司 的，要给 虚构乙公司 用请新建一份/);
     // 老订单先用未定客户产品，后来该产品定给甲客户：不动明细只改备注放行
     const legacy = base.product({ name: '历史未定箱' });
-    const oldOrder = sales(store).saveOrder(simpleOrder(b.id, [{ productId: legacy.id }]));
-    sales(store).updateProduct(productSchema.parse({ ...legacy, customerId: a.id }), legacy.id, legacy.version);
-    const edited = sales(store).saveOrder(simpleOrder(b.id, [{ id: oldOrder.lines[0].id, productId: legacy.id }], '补充备注'), oldOrder.id, oldOrder.version);
+    const oldOrder = salesWrites(store).saveOrder(simpleOrder(b.id, [{ productId: legacy.id }]));
+    salesWrites(store).updateProduct(productSchema.parse({ ...legacy, customerId: a.id }), legacy.id, legacy.version);
+    const edited = salesWrites(store).saveOrder(simpleOrder(b.id, [{ id: oldOrder.lines[0].id, productId: legacy.id }], '补充备注'), oldOrder.id, oldOrder.version);
     assert.equal(edited.notes, '补充备注');
     // 老订单新加甲产品行：拦下
     assert.throws(
-      () => sales(store).saveOrder(simpleOrder(b.id, [{ id: edited.lines[0].id, productId: legacy.id }, { productId: pA.id }]), edited.id, edited.version),
+      () => salesWrites(store).saveOrder(simpleOrder(b.id, [{ id: edited.lines[0].id, productId: legacy.id }, { productId: pA.id }]), edited.id, edited.version),
       /这个产品是 虚构甲公司 的，要给 虚构乙公司 用请新建一份/,
     );
-    // 换给乙自己产品允许；之后换客户保留乙产品、或把既有行直接换成甲产品均被拒
-    const switched = sales(store).saveOrder(simpleOrder(b.id, [{ id: edited.lines[0].id, productId: pB.id }]), edited.id, edited.version);
+    // 换给乙自己产品允许；当该产品已被乙的另一张订单使用时，换客户保留乙产品或把既有行直接换成甲产品均被拒
+    const switched = salesWrites(store).saveOrder(simpleOrder(b.id, [{ id: edited.lines[0].id, productId: pB.id }]), edited.id, edited.version);
+    salesWrites(store).saveOrder(simpleOrder(b.id, [{ productId: pB.id }]));
     assert.throws(
-      () => sales(store).saveOrder(simpleOrder(a.id, [{ id: switched.lines[0].id, productId: pB.id }]), switched.id, switched.version),
+      () => salesWrites(store).saveOrder(simpleOrder(a.id, [{ id: switched.lines[0].id, productId: pB.id }]), switched.id, switched.version),
       /这个产品是 虚构乙公司 的，要给 虚构甲公司 用请新建一份/,
     );
     assert.throws(
-      () => sales(store).saveOrder(simpleOrder(b.id, [{ id: switched.lines[0].id, productId: pA.id }]), switched.id, switched.version),
+      () => salesWrites(store).saveOrder(simpleOrder(b.id, [{ id: switched.lines[0].id, productId: pA.id }]), switched.id, switched.version),
       /这个产品是 虚构甲公司 的，要给 虚构乙公司 用请新建一份/,
     );
   } finally {
@@ -94,19 +95,19 @@ test('规则 6：没下过单的产品随时可改客户；下过单的只能从
     const a = base.customer({ name: '虚构甲客户' });
     const b = base.customer({ name: '虚构乙客户' });
     const free = base.product({ name: '未下单箱', customerId: a.id });
-    const moved = sales(store).updateProduct(productSchema.parse({ ...free, customerId: b.id }), free.id, free.version);
+    const moved = salesWrites(store).updateProduct(productSchema.parse({ ...free, customerId: b.id }), free.id, free.version);
     assert.equal(moved.customerId, b.id);
-    const cleared = sales(store).updateProduct(productSchema.parse({ ...moved, customerId: null }), moved.id, moved.version);
+    const cleared = salesWrites(store).updateProduct(productSchema.parse({ ...moved, customerId: null }), moved.id, moved.version);
     assert.equal(cleared.customerId, undefined);
     const ordered = base.product({ name: '已下单箱' });
-    sales(store).saveOrder(simpleOrder(a.id, [{ productId: ordered.id }]));
-    const assigned = sales(store).updateProduct(productSchema.parse({ ...ordered, customerId: a.id }), ordered.id, ordered.version);
+    salesWrites(store).saveOrder(simpleOrder(a.id, [{ productId: ordered.id }]));
+    const assigned = salesWrites(store).updateProduct(productSchema.parse({ ...ordered, customerId: a.id }), ordered.id, ordered.version);
     assert.equal(assigned.customerId, a.id);
-    assert.throws(() => sales(store).updateProduct(productSchema.parse({ ...assigned, customerId: b.id }), assigned.id, assigned.version), /已经下过单，不能更改所属客户/);
-    assert.throws(() => sales(store).updateProduct(productSchema.parse({ ...assigned, customerId: null }), assigned.id, assigned.version), /已经下过单，不能更改所属客户/);
-    const renamed = sales(store).updateProduct(productSchema.parse({ ...assigned, requirements: '加防水膜' }), assigned.id, assigned.version);
+    assert.throws(() => salesWrites(store).updateProduct(productSchema.parse({ ...assigned, customerId: b.id }), assigned.id, assigned.version), /已经下过单，不能更改所属客户/);
+    assert.throws(() => salesWrites(store).updateProduct(productSchema.parse({ ...assigned, customerId: null }), assigned.id, assigned.version), /已经下过单，不能更改所属客户/);
+    const renamed = salesWrites(store).updateProduct(productSchema.parse({ ...assigned, requirements: '加防水膜' }), assigned.id, assigned.version);
     assert.equal(renamed.requirements, '加防水膜');
-    const row = new ManagedRecords(store, new FlowService(store)).list('products').find((r) => r.record.id === renamed.id);
+    const row = new ManagedRecords(store, new OperationsService(store), new FlowService(store)).list('products').find((r) => r.record.id === renamed.id);
     assert.equal(row?.record.ordered, true);
     assert.ok(lockedReason('customerId', {}, '', { module: 'products', record: row?.record ?? null, refs: null })?.includes('已经下过单'));
   } finally {
@@ -129,7 +130,7 @@ test('规则 2、5、7：成品库存带客户名；删客户置空产品并标�
     assert.equal(items.find((i) => i.id === fin.id)?.customerId, a.id);
     assert.equal(items.find((i) => i.id === fin.id)?.customerName, '虚构东海包装');
     assert.equal(items.find((i) => i.id === raw.id)?.customerName, undefined);
-    for (const c of [a, b]) sales(store).saveOrder(simpleOrder(c.id, [{ productId: multi.id }]));
+    for (const c of [a, b]) salesWrites(store).saveOrder(simpleOrder(c.id, [{ productId: multi.id }]));
     const detail = readAs(await (await fetch(server.origin + '/api/products/' + multi.id)).json(), {
       ordered: z.boolean(),
       orderedCustomers: z.array(z.string()),
@@ -151,7 +152,7 @@ test('规则 2、5、7：成品库存带客户名；删客户置空产品并标�
     const preview = maint.preview({ module: 'customers', items: [{ id: delCust.id, version: delCust.version }] }, localAdmin);
     assert.ok(deletionImpactView(preview).kept.some((k) => k.name === '待删客户产品' && k.note.includes('变成没定客户')));
     maint.delete({ module: 'customers', items: [{ id: delCust.id, version: delCust.version }], deletionDigest: preview.digest, requestId: randomUUID() }, localAdmin, 'test-session');
-    const afterProd = sales(store).product(delProd.id);
+    const afterProd = salesWrites(store).product(delProd.id);
     assert.equal(afterProd?.customerId, undefined);
     assert.equal(afterProd?.version, delProd.version + 1);
   } finally {
@@ -166,12 +167,12 @@ test('回归⑥：永久删客户（含产品曾下过单场景）时产品保�
   try {
     const cust = base.customer({ name: '虚构有单待删客户' });
     const prod = base.product({ name: '有单待删客户箱', customerId: cust.id });
-    sales(store).saveOrder(simpleOrder(cust.id, [{ productId: prod.id }]));
+    salesWrites(store).saveOrder(simpleOrder(cust.id, [{ productId: prod.id }]));
     const maint = new DatabaseMaintenanceService(store);
     const preview = maint.preview({ module: 'customers', items: [{ id: cust.id, version: cust.version }] }, localAdmin);
     const requestId = randomUUID();
     maint.delete({ module: 'customers', items: [{ id: cust.id, version: cust.version }], deletionDigest: preview.digest, requestId }, localAdmin, 'del-session');
-    const afterProd = sales(store).product(prod.id);
+    const afterProd = salesWrites(store).product(prod.id);
     assert.ok(afterProd);
     assert.equal(afterProd.customerId, undefined);
     assert.equal(afterProd.version, prod.version + 1);
@@ -243,7 +244,7 @@ test('回归③：数据管理单条/批量与助手写入拒绝修改已锁定�
     const b = base.customer({ name: '虚构锁定乙' });
     const free = base.product({ name: '未下单伴随箱', customerId: a.id });
     const locked = base.product({ name: '已下单锁箱', customerId: a.id });
-    sales(store).saveOrder(simpleOrder(a.id, [{ productId: locked.id }]));
+    salesWrites(store).saveOrder(simpleOrder(a.id, [{ productId: locked.id }]));
     for (const nextCustomerId of [b.id, null]) {
       assert.throws(() => dm.execute({ module: 'products', action: 'update', items: [{ id: locked.id, version: locked.version }], patch: { customerId: nextCustomerId }, reason: '单条', requestId: randomUUID() }, admin, 's1'), /已经下过单，不能更改所属客户/);
       assert.throws(
@@ -256,7 +257,7 @@ test('回归③：数据管理单条/批量与助手写入拒绝修改已锁定�
     assert.equal(plan.label, '修改产品：产品 ' + nameWithCustomer('已下单锁箱', '虚构锁定甲'));
     // 卡片准备时未下单，确认执行前被下了单：确认执行时必须拦截修改所属客户
     const delayedLockPlan = f.manager.tools.prepare('records.propose_save', { module: 'products', id: free.id, patch: { customerId: b.id } }, admin, 'card');
-    sales(store).saveOrder(simpleOrder(a.id, [{ productId: free.id }]));
+    salesWrites(store).saveOrder(simpleOrder(a.id, [{ productId: free.id }]));
     assert.throws(() => f.manager.tools.commit(delayedLockPlan, admin, 'card'), /已经下过单，不能更改所属客户/);
   } finally {
     f.close();
@@ -285,7 +286,7 @@ test('回归④：产品编辑改归属或查重字段撞重被拒；超 50 条�
     assert.throws(() => dm.execute({ module: 'products', action: 'update', items: [{ id: pA2.id, version: pA2.version }], patch: { name: '标准箱' }, reason: '改名', requestId: randomUUID() }, admin, 's1'), /已有同名产品/);
     const dmUpdated = dm.execute({ module: 'products', action: 'update', items: [{ id: pA2.id, version: pA2.version }], patch: { name: '标准箱' }, confirmDistinct: true, reason: '确认不同规格', requestId: randomUUID() }, admin, 's1');
     assert.equal(dmUpdated.count, 1);
-    const pA2After = sales(store).product(pA2.id);
+    const pA2After = salesWrites(store).product(pA2.id);
     assert.ok(pA2After);
     assert.throws(
       () => dm.execute({ module: 'products', action: 'update', items: [{ id: pA2After.id, version: pA2After.version }], patch: { customerProductCode: 'CODE-1' }, confirmDistinct: true, reason: '硬冲突', requestId: randomUUID() }, admin, 's1'),
@@ -295,19 +296,19 @@ test('回归④：产品编辑改归属或查重字段撞重被拒；超 50 条�
     assert.throws(() => f.manager.tools.prepare('records.propose_save', { module: 'products', id: pA3.id, patch: { name: '标准箱' } }, admin, 'card'), /已有同名产品/);
     const distinctPlan = f.manager.tools.prepare('records.propose_save', { module: 'products', id: pA3.id, patch: { name: '标准箱' }, confirmDistinct: true }, admin, 'card');
     f.manager.tools.commit(distinctPlan, admin, 'card');
-    assert.equal(sales(store).product(pA3.id)?.name, '标准箱');
+    assert.equal(salesWrites(store).product(pA3.id)?.name, '标准箱');
     assert.throws(() => f.manager.tools.prepare('records.propose_save', { module: 'products', id: pA3.id, patch: { customerProductCode: 'CODE-1' }, confirmDistinct: true }, admin, 'card'), /客户料号“CODE-1”已经用在/);
 
     // 超过 50 条排在前面的同名产品时，第 51 条占用的料号不能漏查
     const big = base.customer({ name: '虚构多品客户' });
     for (let i = 1; i <= 50; i++)
-      sales(store).createProduct(productSchema.parse({ name: '海量同名箱', length: 100 + i, width: 100, height: 100, dimensionUnit: 'mm', material: 'K=A', customerId: big.id }));
-    sales(store).createProduct(productSchema.parse({ name: '海量同名箱', length: 999, width: 100, height: 100, dimensionUnit: 'mm', material: 'K=A', customerProductCode: 'TAIL-51', customerId: big.id }));
+      salesWrites(store).createProduct(productSchema.parse({ name: '海量同名箱', length: 100 + i, width: 100, height: 100, dimensionUnit: 'mm', material: 'K=A', customerId: big.id }));
+    salesWrites(store).createProduct(productSchema.parse({ name: '海量同名箱', length: 999, width: 100, height: 100, dimensionUnit: 'mm', material: 'K=A', customerProductCode: 'TAIL-51', customerId: big.id }));
     assert.throws(
       () => manualWrite(store, { entity: 'products', action: 'create', input: { name: '海量同名箱', length: 888, width: 100, height: 100, dimensionUnit: 'mm', material: 'K=A', customerProductCode: 'TAIL-51', customerId: big.id, confirmDistinct: true } }, editor),
       /客户料号“TAIL-51”已经用在/,
     );
-    const mover = sales(store).createProduct(productSchema.parse({ name: '待迁入产品', customerProductCode: 'TAIL-51', customerId: b.id }));
+    const mover = salesWrites(store).createProduct(productSchema.parse({ name: '待迁入产品', customerProductCode: 'TAIL-51', customerId: b.id }));
     assert.throws(
       () => manualWrite(store, { entity: 'products', action: 'update', id: mover.id, input: { ...mover, name: '海量同名箱', customerId: big.id, confirmDistinct: true } }, editor),
       /客户料号“TAIL-51”已经用在/,
@@ -329,13 +330,13 @@ test('识别导入新建客户和产品：不用假编号占位、同事务归�
     assert.equal(preview.plan.order.customerId, null);
     assert.ok(preview.plan.order.lines.every((l) => l.productId === null));
     const receipt = await f.execution.execute(analyzed.id, { expectedRevision: preview.plan.source.revision, previewDigest: preview.previewDigest, acknowledged: true }, importActor);
-    const order = sales(f.store).order(receipt.orderId);
+    const order = salesWrites(f.store).order(receipt.orderId);
     assert.ok(order);
     const createdProducts = receipt.created.filter((c) => c.entity === 'products');
-    for (const c of createdProducts) assert.equal(sales(f.store).product(c.id)?.customerId, order.customerId);
+    for (const c of createdProducts) assert.equal(salesWrites(f.store).product(c.id)?.customerId, order.customerId);
     // 不同客户允许同名同规格
-    const other = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构另家客户' }));
-    const first = sales(f.store).product(createdProducts[0].id);
+    const other = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构另家客户' }));
+    const first = salesWrites(f.store).product(createdProducts[0].id);
     assert.ok(first);
     assert.equal(manualWrite(f.store, { entity: 'products', action: 'create', input: { ...first, customerId: other.id } }, editor).customerId, other.id);
 
@@ -371,7 +372,7 @@ test('识别导入新建客户和产品：不用假编号占位、同事务归�
     map.products[d2.lines[1].id] = { mode: 'new' };
     a2 = f.imports.mapping(a2.id, { expectedRevision: a2.revision, mapping: map }, importActor);
     const p2 = await f.execution.preview(a2.id, { expectedRevision: a2.revision }, importActor);
-    sales(f.store).updateProduct(productSchema.parse({ ...shared, customerId: cB.id }), shared.id, shared.version);
+    salesWrites(f.store).updateProduct(productSchema.parse({ ...shared, customerId: cB.id }), shared.id, shared.version);
     await assert.rejects(
       f.execution.execute(a2.id, { expectedRevision: p2.plan.source.revision, previewDigest: p2.previewDigest, acknowledged: true }, importActor),
       /产品已变化|请重新预览|这个产品是/,
@@ -432,7 +433,7 @@ test('同单导入新建产品：同名同尺寸材质冲突拦下，完全相�
     const sameReceipt = await f.execution.execute(aSame.id, { expectedRevision: samePreview.plan.source.revision, previewDigest: samePreview.previewDigest, acknowledged: true }, importActor);
     const sameCreatedProducts = sameReceipt.created.filter((c) => c.entity === 'products');
     assert.equal(sameCreatedProducts.length, 1, '两行完全相同的新建产品只建一条');
-    const sameOrder = sales(f.store).order(sameReceipt.orderId);
+    const sameOrder = salesWrites(f.store).order(sameReceipt.orderId);
     assert.ok(sameOrder);
     assert.equal(sameOrder.lines[0].productId, sameCreatedProducts[0].id);
     assert.equal(sameOrder.lines[1].productId, sameCreatedProducts[0].id);

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 更新卡片（layout/update_card.xml）：四边留白；卡片最宽多少（平板上不铺满，UpdateCard 按它定窗口宽度） -->
+    <dimen name="update_card_margin">24dp</dimen>
+    <dimen name="update_card_max_width">420dp</dimen>
+</resources>

@@ -1,0 +1,47 @@
+.list-toolbar-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.list-toolbar-check input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+}
+.business-records th > button.th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.business-records th > button.th-sort svg {
+  color: var(--text-secondary);
+  opacity: 0.6;
+}
+.business-records th > button.th-sort.is-active svg {
+  color: var(--ink);
+  opacity: 1;
+}
+.business-records th > button.th-sort small {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+.business-records th > button.th-sort:focus-visible {
+  border-radius: var(--r-small);
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+:is(.detail-panel-head, .business-records) .status-chip.tone-neutral {
+  background: var(--fill-1);
+  color: var(--ink);
+}

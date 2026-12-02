@@ -1,11 +1,11 @@
 // 删除的权限：待核对的单据有编辑权限就能删，已核对的和档案要超级管理员（服务器上还要再输本人密码）；
 // 库存怎么处理；同一请求重试原样返回。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AuthManager } from '../../server/accounts/index.js';
-import { localAdministratorActor, count } from '../../server/core/index.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
+import { localAdministratorActor, count } from '../../modules/core/server/index.js';
 import { saveDoc } from '../support/receive-fixture.js';
 import { startHttp } from '../support/http-fixture.js';
 import { setup } from '../support/delete-fixture.js';

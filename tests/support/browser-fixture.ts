@@ -1,5 +1,9 @@
-// 前端请求入口（src/ui/http.ts、call.ts）的测试替身：不开浏览器、不连真实服务，fetch 和 window 换成替身。
-import { forgetAuthState } from '../../src/ui/auth-state.js';
+// 前端请求入口（modules/core/web/http.ts、call.ts）的测试替身：不开浏览器、不连真实服务，fetch 和 window 换成替身。
+import { forgetAuthState } from '../../modules/core/web/auth-state.js';
+import { registerAccountSessionReader } from '../../modules/core/web/index.js';
+import { accountActions } from '../../modules/accounts/web/index.js';
+
+registerAccountSessionReader(accountActions.readSession);
 
 type SentRequest = { url: string; init?: RequestInit };
 

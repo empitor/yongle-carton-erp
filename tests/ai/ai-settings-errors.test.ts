@@ -5,9 +5,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { AiSettingsManager } from '../../server/ai/settings-manager.js';
+import { AiSettingsManager } from '../../modules/ai/server/settings-manager.js';
 import { createApp } from '../../server/app.js';
-import { Store, credentialProtection } from '../../server/core/index.js';
+import { Store, credentialProtection } from '../../modules/core/server/index.js';
 import { listen, testProblems } from '../support/http-fixture.js';
 import { fakeDeepSeek, testProtector } from '../support/fake-deepseek.js';
 

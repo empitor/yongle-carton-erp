@@ -1,4 +1,4 @@
-// 产品编辑窗里要等读回来才定下的几种样子（渲染测试 tests/business/product-editor.test.ts 只看得到读回来之前的）：
+// 产品编辑窗里要等读回来才定下的几种样子（渲染测试 modules/sales/tests/product-editor.test.ts 只看得到读回来之前的）：
 // 所属客户：下过单、定了客户的锁定并写明原因；没下过单的能选；读产品详情失败的锁定、说清读失败。
 // 同名产品：保存被拦后窗口里写出已有的同名产品、按钮换成“是另一个产品，保存”，再改名称换回“保存产品”。
 // 不改已有产品：自己用接口建一个没下过单、不指定客户的产品当“能选”和“同名”的对象，同名那次不保存。
@@ -9,7 +9,7 @@ const step = (name, fn) => stepOn(page, name, fn);
 let shots = 0;
 const shot = (label) => page.screenshot({ path: `${SP}/pe${String(++shots).padStart(2, '0')}-${label}.png` });
 const api = (path) => page.evaluate(async (p) => (await fetch(p)).json(), path);
-// 和 shared/business/sales/product-details.ts 的 PRODUCT_CUSTOMER_LOCKED、src/editors/ProductEditor.tsx 的说明同一句
+// 和 modules/sales/shared/product-details.ts 的 PRODUCT_CUSTOMER_LOCKED、modules/sales/web/ProductEditor.tsx 的说明同一句
 const LOCKED = '这个产品已经下过单，不能更改所属客户；要给别的客户用请新建一份。';
 const FREE = '填了客户只出现在该客户的订单里；留空所有客户订单都能选。';
 const READ_FAILED = '未能确认产品是否下过单，已锁定所属客户，刷新后重试。';

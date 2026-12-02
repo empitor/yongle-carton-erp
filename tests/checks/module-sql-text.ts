@@ -4,6 +4,9 @@ import ts from 'typescript';
 /** node：合成它的那个表达式（检查①认整句、认嵌在别的拼接里的模板用） */
 export type SqlString = { text: string; line: number; lines: number[]; splices: string[]; spliceNodes: ts.Expression[]; node: ts.Expression };
 
+export const spliceIndex = (sql: string, at: number) => sql.slice(0, sql.indexOf('\u0001', at)).split('\u0001').length - 1;
+export const spliceAt = (sql: string, at: number, splices: readonly string[]) => splices[spliceIndex(sql, at)] ?? '?';
+
 const isPlus = (n: ts.Node): n is ts.BinaryExpression =>
   ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.PlusToken;
 /** 字符串的 .concat(…)：接在本文件写出来的 SQL 文字后面的才算（数组的 concat 不算） */

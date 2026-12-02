@@ -1,37 +1,38 @@
-import { marksRouter } from './sales/index.js';
+import '../shared/business-pages/index.js';
+import '../shared/business-management/index.js';
+import './database.js';
+import { marksRouter, recordsRouter } from '../modules/sales/server/index.js';
 import express, { type Express, type Request, type Response, type NextFunction } from 'express';
-import { pageProblemRouter, proxyIngress, requirePermission, requireSuperAdminAccount, requireSuperModeFor, type Deployment, type ProblemLog, type Store } from './core/index.js';
-import { userManualRouter } from './system/index.js';
-import { operationsRouter } from './operations/index.js';
-import { workbenchRouter } from './overview/index.js';
-import { recordsRouter } from './orders/index.js';
+import { pageProblemRouter, proxyIngress, requirePermission, requireSuperAdminAccount, requireSuperModeFor, type Deployment, type ProblemLog, type Store } from '../modules/core/server/index.js';
+import { userManualRouter } from '../modules/system/server/index.js';
+import { operationsRouter } from '../modules/operations/server/index.js';
+import { workbenchRouter } from '../modules/overview/server/index.js';
 import { installRequestGuards } from './http-guards.js';
 import { apiErrorHandler } from './http-errors.js';
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
-import { AiSettingsManager } from './ai/index.js';
-import { aiSettingsRouter } from './ai/index.js';
-import { importRouter } from './import/index.js';
-import type { ImportManager } from './import/index.js';
-import type { AuthManager } from './accounts/index.js';
-import { promptModuleListRouter, promptSettingsRouter } from './ai/index.js';
-import type { PromptPresetManager } from './ai/index.js';
-import { promptModules, type PromptModuleId } from '../shared/ai/index.js';
-import type { ImportExecutionService } from './import/index.js';
-import { inboxRouter, type BotManager } from './inbox/index.js';
-import { stockFlowRouter } from './flow/index.js';
-import { flowRouter } from './flow/index.js';
-import { financeRouter } from './finance/index.js';
-import { documentsRouter } from './documents/index.js';
-import type { ReceiptAi } from './import/index.js';
-import { receiptSourceRouter } from './import/index.js';
-import type { AssistantManager } from './assistant/index.js';
-import { assistantRouter } from './assistant/index.js';
-import { dataManagementRouter } from './admin/index.js';
-import { deletionRouter, lifecycleRouter } from './lifecycle/index.js';
-import { APP_VERSION } from '../shared/core/index.js';
-import '../shared/accounts/index.js';
-import '../shared/system/index.js';
+import { AiSettingsManager } from '../modules/ai/server/index.js';
+import { aiSettingsRouter } from '../modules/ai/server/index.js';
+import { importRouter } from '../modules/import/server/index.js';
+import type { ImportManager } from '../modules/import/server/index.js';
+import type { AuthManager } from '../modules/accounts/server/index.js';
+import { promptModuleListRouter, promptPresets, promptSettingsRouter } from '../modules/ai/server/index.js';
+import type { PromptPresetManager } from '../modules/ai/server/index.js';
+import type { PromptModuleId } from '../modules/ai/shared/index.js';
+import type { ImportExecutionService } from '../modules/import/server/index.js';
+import { inboxRouter, type BotManager } from '../modules/inbox/server/index.js';
+import { flowRouter } from '../modules/flow/server/index.js';
+import { financeRouter } from '../modules/finance/server/index.js';
+import { documentsRouter } from '../modules/documents/server/index.js';
+import type { ReceiptAi } from '../modules/import/server/index.js';
+import { receiptSourceRouter } from '../modules/import/server/index.js';
+import type { AssistantManager } from '../modules/assistant/server/index.js';
+import { assistantRouter } from '../modules/assistant/server/index.js';
+import { dataManagementRouter } from '../modules/admin/server/index.js';
+import { deletionRouter, lifecycleRouter } from '../modules/lifecycle/server/index.js';
+import { APP_VERSION } from '../modules/core/shared/index.js';
+import '../modules/accounts/shared/index.js';
+import '../modules/system/shared/index.js';
 import { SERVICE_APP_NAME } from './local-service.js';
 
 type AppOptions = {
@@ -71,7 +72,7 @@ function healthRoute(app: Express, deployment: Deployment | undefined) {
 /** 提示词只有这一套地址：/api/ai/prompt-modules 列模块，每个模块挂在自己的 apiPath 下。 */
 function promptRoutes(app: Express, auth: AuthManager, managers: Record<PromptModuleId, PromptPresetManager>) {
   app.use('/api/ai/prompt-modules', promptModuleListRouter((req) => auth.actor(req)));
-  for (const module of promptModules) {
+  for (const module of promptPresets.list()) {
     const manager = managers[module.id];
     app.use(
       module.apiPath,
@@ -125,8 +126,7 @@ export function createApp(store: Store, options: AppOptions) {
   }
   app.use('/api', marksRouter(store, options.auth));
   app.use('/api/inbox', inboxRouter(store, options.auth, options.imports, options.bots));
-  // 采购单、库存品和流水、订货单（含登记到货）回答带单据的内容，归单据流转；供应商在采购库存
-  app.use('/api', stockFlowRouter(store, options.auth));
+  // 供应商、采购单、库存品和流水、订货单（含登记到货）归采购库存；单据事实与登记到货由单据流转经 operationsRegistry 登记
   app.use('/api', operationsRouter(store, options.auth));
   // 送货单原件和 AI 识别属于识别导入，先挂，免得被单据的 /:id 路由接走
   app.use('/api/flow', receiptSourceRouter(options.auth, options.receiptAi));
@@ -140,7 +140,7 @@ export function createApp(store: Store, options: AppOptions) {
       requirePermission(options.auth.actor(req), 'business:edit');
     next();
   };
-  // 订单服务：客户、产品、订单的列表、单条、新建、修改；删除归档：六类档案的批量归档、恢复
+  // 客户产品订单：客户、产品、订单的列表、单条、新建、修改；删除归档：六类档案的批量归档、恢复
   app.use('/api', recordsRouter(store, options.auth));
   app.use('/api', lifecycleRouter(store, options.auth));
   const auth = options.auth;
@@ -155,7 +155,7 @@ export function createApp(store: Store, options: AppOptions) {
       writeGuard,
       importRouter(options.imports, (req) => options.auth?.actor(req) || null, options.receiptAi, { store, execution: options.execution }),
     );
-  // 页面上报的报错存进出错记录库，助手和管理员排查时一起查（server/core/diagnostics/）
+  // 页面上报的报错存进出错记录库，助手和管理员排查时一起查（modules/core/server/diagnostics/）
   app.use('/api/diagnostics', pageProblemRouter(options.problems, (req) => options.auth?.actor(req) ?? null));
   app.use('/api', (_req, res) => res.status(404).json({ message: '接口不存在' }));
   staticSite(app);

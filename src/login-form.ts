@@ -1,5 +1,5 @@
 import { useState, type SubmitEvent } from 'react';
-import { useAction } from './ui/index';
+import { useAction } from '../modules/core/web/index';
 
 /** 登录页的几个视图：选账号、登录、申请账号、忘记密码，和两个“已提交” */
 export type LoginView = 'accounts' | 'login' | 'apply' | 'forgot' | 'applied' | 'forgot-sent';

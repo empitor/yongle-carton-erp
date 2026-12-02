@@ -1,6 +1,6 @@
 // 订单、采购单的状态动作（确认、退回、取消、恢复）：各是一个动作，和单据的取消一样要权限、版本、防重复、审计，
-// 取消必填原因；整张保存不改状态（server/orders/order-status.ts、server/flow/stock/stock-entries.ts）。
-import { sales } from '../../server/sales/index.js';
+// 取消必填原因；整张保存不改状态（modules/sales/server/order-status.ts、modules/operations/server/stock-entries.ts）。
+import { salesWrites } from '../support/sales-writes.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,16 +9,18 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import '../../server/flow/index.js';
-import { Store, count, InputError } from '../../server/core/index.js';
-import { AuthManager } from '../../server/accounts/index.js';
+import '../../modules/flow/server/index.js';
+import { Store, count, InputError } from '../../modules/core/server/index.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
 import { z } from 'zod';
 import { cookieOf, startHttp } from '../support/http-fixture.js';
-import { OrderBatchService } from '../../server/operations/index.js';
-import { changeOrderStatus, assertOrderStatusKept } from '../../server/orders/order-status.js';
-import { recordContext } from '../../server/overview/record-context.js';
-import { historyView, statusActionFor } from '../../shared/business/index.js';
-import { changeLifecycle } from '../../server/lifecycle/index.js';
+import { OrderBatchService } from '../../modules/operations/server/index.js';
+import { changeOrderStatus, setDerivedOrderStatus } from '../../modules/sales/server/index.js';
+import { assertOrderStatusKept } from '../../modules/sales/server/save-order.js';
+import { recordContext } from '../../modules/overview/server/record-context.js';
+import { overviewForAssistant } from '../../modules/overview/shared/index.js';
+import { operationsForAssistant } from '../../modules/operations/shared/index.js';
+import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { readAs, must } from '../support/read-result.js';
 import { businessBase } from '../support/business-base-fixture.js';
@@ -90,7 +92,7 @@ test('订单的确认、退回、取消、恢复各是一个动作：取消必�
     // 修改历史：动作有中文名，原因单独一行
     const ctx = recordContext(f.store, 'orders', o.id, actor);
     const cancel = must(ctx.history.find((h) => h.action === 'cancel'), '取消的修改历史');
-    const view = historyView({ module: 'orders', action: 'cancel', detail: cancel.detail, recordId: o.id }, ctx.historyRefs);
+    const view = overviewForAssistant.historyView({ module: 'orders', action: 'cancel', detail: cancel.detail, recordId: o.id }, ctx.historyRefs);
     assert.ok(view.items.some((i) => i.label === '原因' && i.value === '客户改单，虚构原因'), JSON.stringify(view));
   } finally {
     f.store.close();
@@ -116,7 +118,7 @@ test('订单状态动作：没权限、版本对不上、当前状态不对都�
     assert.throws(() => changeOrderStatus(f.store, f.order.id, 'cancel', { ...once, reason: '换了内容' }, actor), failsWith(409));
     // 没有动作能把订单改成生产中、待发货、已发货（由单据派生）
     for (const to of ['生产中', '待发货', '已发货'])
-      for (const from of ['待确认', '已确认', '已取消']) assert.equal(statusActionFor('orders', from, to), null);
+      for (const from of ['待确认', '已确认', '已取消']) assert.equal(operationsForAssistant.statusActionFor('orders', from, to), null);
   } finally {
     f.store.close();
   }
@@ -128,14 +130,14 @@ test('已有出库送货单的订单：状态动作被拒（接口回 400），�
     const order = f.order(100);
     f.stockIn('50');
     f.confirm('delivery', { customerId: f.customer.id, lines: [{ orderId: order.id, orderLineId: order.lines[0].id, stockId: f.finished.id, quantity: '50' }] });
-    const now = must(sales(f.store).order(order.id), '订单'),
+    const now = must(salesWrites(f.store).order(order.id), '订单'),
       once = input(now, '虚构：客户不要了'),
       audits = () => count(f.store.db, "SELECT count(*) FROM business_audit WHERE entity='orders'");
     const before = [audits(), now.status];
     const rejected = (e: unknown) => e instanceof InputError && /已产生送货记录的订单状态由实际交付进度维护/.test(e.message);
     assert.throws(() => changeOrderStatus(f.store, order.id, 'cancel', once, clerk), rejected);
     assert.throws(() => changeOrderStatus(f.store, order.id, 'cancel', once, clerk), rejected, '没被当成已办的请求');
-    assert.deepEqual([audits(), sales(f.store).order(order.id)?.status], before);
+    assert.deepEqual([audits(), salesWrites(f.store).order(order.id)?.status], before);
     assert.equal(f.store.db.prepare("SELECT 1 FROM operation_requests WHERE request_id=?").get(once.requestId), undefined);
   } finally {
     f.store.close();
@@ -148,21 +150,22 @@ test('归档：归档客户、产品不连带订单；没发完货的订单不�
     const items = (row: { id: number; version: number }) => ({ action: 'archive', acknowledged: true, items: [{ id: row.id, version: row.version }] });
     const change = (entity: Parameters<typeof changeLifecycle>[1], row: { id: number; version: number }, action = 'archive') =>
       changeLifecycle(f.store, entity, { ...items(row), action }, actor).results[0];
-    const customer = must(sales(f.store).customer(f.order.customerId), '客户'),
-      product = must(sales(f.store).product(f.order.lines[0].productId), '产品');
+    const customer = must(salesWrites(f.store).customer(f.order.customerId), '客户'),
+      product = must(salesWrites(f.store).product(f.order.lines[0].productId), '产品');
     for (const [entity, row] of [['customers', customer], ['products', product]] as const) {
       assert.equal(change(entity, row).success, true);
-      assert.equal(sales(f.store).orders().length, 1, '订单不跟着归档');
-      assert.equal(sales(f.store).order(f.order.id)?.lines[0].productName, '虚构状态纸箱');
+      assert.equal(salesWrites(f.store).orders().length, 1, '订单不跟着归档');
+      assert.equal(salesWrites(f.store).order(f.order.id)?.lines[0].productName, '虚构状态纸箱');
       assert.equal(change(entity, row, 'restore').success, true);
     }
     const confirmed = changeOrderStatus(f.store, f.order.id, 'confirm', input(f.order), actor);
     assert.equal(change('orders', confirmed).success, false, '已确认、没发完货');
-    const shipped = sales(f.store).saveOrder({ ...confirmed, status: '已发货' }, confirmed.id, confirmed.version);
+    setDerivedOrderStatus(f.store, confirmed.id, '已发货');
+    const shipped = must(salesWrites(f.store).order(confirmed.id), '已发货订单');
     assert.equal(change('orders', shipped).success, true);
-    assert.deepEqual([sales(f.store).orders().length, sales(f.store).orders(true).length], [0, 1]);
+    assert.deepEqual([salesWrites(f.store).orders().length, salesWrites(f.store).orders(true).length], [0, 1]);
     assert.equal(change('orders', shipped, 'restore').success, true);
-    assert.equal(sales(f.store).orders().length, 1);
+    assert.equal(salesWrites(f.store).orders().length, 1);
     assert.deepEqual(
       f.audits('orders', f.order.id).map((r) => r.action).slice(-2),
       ['archive', 'restore'],
@@ -189,25 +192,25 @@ test('采购单的改成待到货、退回、取消、恢复：改成待到货�
   const f = fixture();
   try {
     const batches = new OrderBatchService(f.store);
-    let p = f.flow.stock.changePurchaseStatus(f.purchase.id, 'confirm', input(f.purchase), actor);
+    let p = f.ops.changePurchaseStatus(f.purchase.id, 'confirm', input(f.purchase), actor);
     assert.equal(p.baseStatus, '已订货');
     assert.notEqual(batches.batchIdOf(p.id), null, '改成已订货自动建订货单，和整张保存时一样');
-    p = f.flow.stock.changePurchaseStatus(p.id, 'revert', input(p), actor);
+    p = f.ops.changePurchaseStatus(p.id, 'revert', input(p), actor);
     assert.equal(p.baseStatus, '待订货');
-    assert.throws(() => f.flow.stock.changePurchaseStatus(p.id, 'cancel', input(p), actor), /请填写取消原因/);
-    p = f.flow.stock.changePurchaseStatus(p.id, 'cancel', input(p, '供应商停产，虚构原因'), actor);
+    assert.throws(() => f.ops.changePurchaseStatus(p.id, 'cancel', input(p), actor), /请填写取消原因/);
+    p = f.ops.changePurchaseStatus(p.id, 'cancel', input(p, '供应商停产，虚构原因'), actor);
     assert.equal(p.baseStatus, '已取消');
-    p = f.flow.stock.changePurchaseStatus(p.id, 'reinstate', input(p), actor);
+    p = f.ops.changePurchaseStatus(p.id, 'reinstate', input(p), actor);
     assert.equal(p.baseStatus, '待订货', '没到过货的恢复为待订货');
     const rows = f.audits('purchases', p.id).slice(1);
     assert.deepEqual(rows.map((r) => r.action), ['confirm', 'revert', 'cancel', 'reinstate']);
     assert.equal(rows[2].document.reason, '供应商停产，虚构原因');
     // 整张保存（PUT 走 keepStatus）不改状态
     assert.throws(
-      () => f.flow.stock.savePurchase({ ...p, status: '已取消', version: p.version }, actor, p.id, { keepStatus: true }),
+      () => f.ops.savePurchase({ ...p, status: '已取消', version: p.version }, actor, p.id, { keepStatus: true }),
       failsWith(409, /采购单详情/),
     );
-    const kept = f.flow.stock.savePurchase({ ...p, status: p.baseStatus, notes: '只改备注', version: p.version }, actor, p.id, { keepStatus: true });
+    const kept = f.ops.savePurchase({ ...p, status: p.baseStatus, notes: '只改备注', version: p.version }, actor, p.id, { keepStatus: true });
     assert.equal(kept.notes, '只改备注');
   } finally {
     f.store.close();
@@ -217,17 +220,17 @@ test('采购单的改成待到货、退回、取消、恢复：改成待到货�
 test('采购单状态动作：没权限、版本对不上、当前状态不对拒绝；同一请求号重试原样返回', () => {
   const f = fixture();
   try {
-    assert.throws(() => f.flow.stock.changePurchaseStatus(f.purchase.id, 'confirm', input(f.purchase), reader), failsWith(403));
+    assert.throws(() => f.ops.changePurchaseStatus(f.purchase.id, 'confirm', input(f.purchase), reader), failsWith(403));
     assert.throws(
-      () => f.flow.stock.changePurchaseStatus(f.purchase.id, 'confirm', { ...input(f.purchase), expectedVersion: 99 }, actor),
+      () => f.ops.changePurchaseStatus(f.purchase.id, 'confirm', { ...input(f.purchase), expectedVersion: 99 }, actor),
       failsWith(409),
     );
-    assert.throws(() => f.flow.stock.changePurchaseStatus(f.purchase.id, 'revert', input(f.purchase), actor), failsWith(409));
+    assert.throws(() => f.ops.changePurchaseStatus(f.purchase.id, 'revert', input(f.purchase), actor), failsWith(409));
     const once = input(f.purchase);
-    const first = f.flow.stock.changePurchaseStatus(f.purchase.id, 'confirm', once, actor);
-    assert.deepEqual(f.flow.stock.changePurchaseStatus(f.purchase.id, 'confirm', once, actor), first);
+    const first = f.ops.changePurchaseStatus(f.purchase.id, 'confirm', once, actor);
+    assert.deepEqual(f.ops.changePurchaseStatus(f.purchase.id, 'confirm', once, actor), first);
     assert.equal(f.audits('purchases', f.purchase.id).filter((r) => r.action === 'confirm').length, 1);
-    assert.throws(() => f.flow.stock.changePurchaseStatus(f.purchase.id, 'cancel', { ...once, reason: '换了' }, actor), failsWith(409));
+    assert.throws(() => f.ops.changePurchaseStatus(f.purchase.id, 'cancel', { ...once, reason: '换了' }, actor), failsWith(409));
   } finally {
     f.store.close();
   }

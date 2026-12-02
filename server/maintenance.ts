@@ -1,8 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { copyFileSync, existsSync, renameSync, statSync, unlinkSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { errorMessage } from '../shared/core/index.js';
-import { AuthManager, defaultAccountPath } from './accounts/index.js';
+import { errorMessage } from '../modules/core/shared/index.js';
+import { AuthManager, defaultAccountPath } from '../modules/accounts/server/index.js';
 import {
   acquireLock,
   backupDirectory,
@@ -12,8 +12,9 @@ import {
   revertConfigUpgrades,
   stamp,
   validateBusinessDatabase,
-} from './core/index.js';
+} from '../modules/core/server/index.js';
 import { backupExtraFiles } from './backup-extras.js';
+import './database.js';
 
 // 恢复前的校验：0.9.0 以前的备份、比程序新的备份、结构被改过的库都在这里拒绝，这时还没有动任何文件
 const validate = (path: string) => validateBusinessDatabase(path);
@@ -40,17 +41,8 @@ async function backup() {
   );
 }
 
-/**
- * 恢复检查和换回都靠各配置库的主人模块加载时登记的“哪个位置是哪个库、支持到第几版”。
- * 基础、账号、AI 接入、消息接入的上面已经引入；助手工具设置、AI 识别工作区的主人只有这里用到，这时才加载
- */
-async function loadConfigOwners() {
-  await Promise.all([import('./assistant/index.js'), import('./import/index.js')]);
-}
-
 /** 整个备份目录：各库都校验过才换上 */
 async function restoreDirectory(source: string) {
-  await loadConfigOwners();
   unlock = acquireLock(defaultDbPath);
   const result = restoreFullBackup(source, dirname(defaultDbPath));
   console.log(
@@ -80,7 +72,6 @@ function revertSince(text: string | undefined) {
  */
 async function revertConfigs() {
   const since = revertSince(process.argv[3]);
-  await loadConfigOwners();
   unlock = acquireLock(defaultDbPath);
   const { reverted, failed } = revertConfigUpgrades(since);
   for (const done of reverted)

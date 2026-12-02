@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const sections = [
-  { file: 'src/records/PartyProductDetails.tsx', component: 'CustomerProductList' },
-  { file: 'src/records/RelatedOrderList.tsx', component: 'RelatedOrderList' },
+  { file: 'modules/sales/web/PartyProductDetails.tsx', component: 'CustomerProductList' },
+  { file: 'modules/sales/web/RelatedOrderList.tsx', component: 'RelatedOrderList' },
 ];
 
 test('客户详情的“产品”一节、“相关订单”一节：读数据的 key 带业务版本号，业务数据变了就重读', () => {

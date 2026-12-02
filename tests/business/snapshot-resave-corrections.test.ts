@@ -4,12 +4,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { storedDocument } from '../../server/flow/documents/read.js';
+import { storedDocument } from '../../modules/flow/server/documents/read.js';
 import { viewAs } from '../support/read-result.js';
-import { lineMoney } from '../../shared/business/index.js';
+import { operationsForFlow } from '../../modules/operations/shared/index.js';
 import { fixture } from '../support/maintenance-fixture.js';
 import { saveDoc } from '../support/receive-fixture.js';
-import { assertSnapshots, correct, markSnapshots } from './snapshot-fixture.js';
+import { assertSnapshots, correct, markSnapshots } from '../../modules/flow/tests/snapshot-fixture.js';
 
 const reason = '虚构：登记错了';
 
@@ -56,7 +56,7 @@ test('更正送货单：沿用的行品名、规格、单价、税率、材质�
     const id = correct(f.store, d.id, { expectedVersion: f.flow.get(d.id).version, reason, lines: [{ index: 0, quantity: '80' }] }, f.who);
     const after = storedDocument(f.store, id, 'delivery');
     assertSnapshots(after, { lines: { 0: ['amountExact'] } });
-    assert.equal(after.lines[0].amountExact, lineMoney('80', after.lines[0].unitPriceExact ?? null));
+    assert.equal(after.lines[0].amountExact, operationsForFlow.lineMoney('80', after.lines[0].unitPriceExact ?? null));
   } finally {
     f.store.close();
   }

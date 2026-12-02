@@ -21,7 +21,7 @@ export const api = (page, path) =>
     return r.json();
   }, path);
 
-/** 发页面里的事件（src/ui/events.ts 的 emit 发的就是 window 上的 CustomEvent） */
+/** 发页面里的事件（modules/core/web/events.ts 的 emit 发的就是 window 上的 CustomEvent） */
 export const emit = (page, name, detail) =>
   page.evaluate(([n, d]) => window.dispatchEvent(new CustomEvent(n, { detail: d })), [name, detail]);
 

@@ -1,25 +1,27 @@
-// 库存品（server/operations/stock-items.ts、product-stock.ts、ledger.ts）：用过的不能改种类和关联产品，成品跟着产品，0 数量不记流水。
+import { rows as tableRows } from '../support/table-rows.js';
+// 库存品（modules/operations/server/stock-items.ts、product-stock.ts、ledger.ts）：用过的不能改种类和关联产品，成品跟着产品，0 数量不记流水。
 // 内存库、虚构数据。
-import { sales } from '../../server/sales/index.js';
-import { trackedOrder } from '../../server/orders/index.js';
+import { salesWrites } from '../support/sales-writes.js';
+import { trackedOrder, saveBusinessRecord } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { count, many, one, rows as tableRows } from '../../server/core/index.js';
-import { orderSchema, productSchema, specification, type Product } from '../../shared/business/index.js';
-import type { Order } from '../../shared/business/index.js';
-import { deliveryBlockers, type StockItemBaseView } from '../../shared/business/index.js';
-import { changeLifecycle } from '../../server/lifecycle/index.js';
-import { createBusinessService } from '../../server/orders/index.js';
-import { stockLedger } from '../../server/operations/index.js';
+import { count, many, one } from '../../modules/core/server/index.js';
+import { orderSchema, productSchema, salesForOperations, type Product } from '../../modules/sales/shared/index.js';
+import type { Order } from '../../modules/sales/shared/index.js';
+import { deliveryBlockers } from '../../modules/flow/shared/index.js';
+import { type StockItemBaseView } from '../../modules/operations/shared/index.js';
+import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+
+import { stockLedger } from '../../modules/operations/server/index.js';
 import { businessFixture } from '../support/flow-fixture.js';
 import { saveDoc } from '../support/receive-fixture.js';
 
 /** businessFixture 加：item(编号) 读库存品，change(编号, 改的字段) 按现在的版本保存 */
 function fixture() {
   const f = businessFixture();
-  const items = (id?: number) => f.flow.views.items(true, id);
+  const items = (id?: number) => f.ops.views.items(true, id);
   const item = (id: number) => {
     const found = items(id).find((row) => row.id === id);
     assert.ok(found);
@@ -27,10 +29,10 @@ function fixture() {
   };
   const change = (id: number, patch: Record<string, unknown>) => {
     const now = item(id);
-    return f.flow.stock.saveItem({ name: now.name, kind: now.kind, unit: now.unit, productId: now.productId, version: now.version, ...patch }, f.actor, id);
+    return f.ops.saveItem({ name: now.name, kind: now.kind, unit: now.unit, productId: now.productId, version: now.version, ...patch }, f.actor, id);
   };
   const productRow = (id: number): Product => {
-    const found = sales(f.store).product(id, true);
+    const found = salesWrites(f.store).product(id, true);
     assert.ok(found);
     return found;
   };
@@ -58,7 +60,7 @@ test('已有出入库记录或被单据、采购明细引用的库存品不能�
     // 没用过的库存品：种类还能改，单位跟着种类
     const spare = f.ops.saveItem({ name: '虚构备用', kind: 'raw', unit: '张' }, f.actor);
     // 改成成品要挂一个还没有成品库存的产品（一个产品只有一个成品库存）
-    const spareProduct = sales(f.store).createProduct(productSchema.parse({ name: '虚构备用纸箱' }));
+    const spareProduct = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构备用纸箱' }));
 
     const turned = change(spare.id, { kind: 'finished', unit: '只', productId: spareProduct.id });
     assert.deepEqual([turned.kind, turned.unit], ['finished', '只']);
@@ -108,7 +110,7 @@ test('已有出入库记录或被单据、采购明细引用的库存品不能�
       () => change(f.glue.id, { kind: 'finished', unit: '只', productId: f.product.id }),
       /这个库存品已被单据或采购明细引用，不能改种类.*请新建一个库存品/,
     );
-    assert.equal(f.flow.views.purchases(true, purchase.id)[0].lines[0].stockItemId, f.glue.id);
+    assert.equal(f.ops.views.purchases(true, purchase.id)[0].lines[0].stockItemId, f.glue.id);
 
     // 没有流水，只被待入库的到货单引用
     const board = f.ops.saveItem({ name: '虚构待入库纸板', kind: 'raw', unit: '张' }, f.actor);
@@ -133,7 +135,7 @@ test('已有出入库记录或被单据、采购明细引用的库存品不能�
     change(f.glue.id, { name: '虚构衬板改名' });
     const line = f.flow.get(arrival.id, 'arrival').lines[0];
     assert.deepEqual([line.stockId, line.item.name, line.item.unit, line.quantity], [f.raw.id, '虚构纸板改名', '张', '3000']);
-    assert.equal(f.flow.views.purchases(true, purchase.id)[0].lines[0].name, '虚构衬板改名');
+    assert.equal(f.ops.views.purchases(true, purchase.id)[0].lines[0].name, '虚构衬板改名');
     assert.deepEqual(moves(), before.moves);
     assert.equal(f.ops.balance(f.raw.id), 2990000);
     assert.equal(f.ops.balance(f.finished.id), 100000);
@@ -148,10 +150,10 @@ test('成品已有出入库记录或被单据引用时不能改关联的产品�
   const f = fixture();
   try {
     const { item, change } = f;
-    const other = sales(f.store).createProduct(productSchema.parse({ name: '虚构另一种纸箱' }));
+    const other = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构另一种纸箱' }));
 
     // 从没用过的成品：关联的产品照旧能改（改成的产品还没有成品库存），名称跟着新产品
-    const third = sales(f.store).createProduct(productSchema.parse({ name: '虚构第三种纸箱' }));
+    const third = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构第三种纸箱' }));
     const spare = f.ops.saveItem({ name: '虚构备用成品', kind: 'finished', unit: '只', productId: third.id }, f.actor);
     const moved = change(spare.id, { productId: other.id });
     assert.deepEqual([moved.productId, moved.name], [other.id, '虚构另一种纸箱']);
@@ -175,13 +177,13 @@ test('成品已有出入库记录或被单据引用时不能改关联的产品�
     assert.deepEqual(snapshot(), before, '被拒绝后完工单还挂着任务，订单状态不变');
     // 成品的名称、规格说明跟着产品，传别的不算数；备注照常能改
     const renamed = change(f.finished.id, { name: '虚构成品改名', specification: '虚构规格说明', notes: '虚构备注' });
-    assert.deepEqual([renamed.name, renamed.specification, renamed.notes], ['虚构纸箱', specification(f.product), '虚构备注']);
+    assert.deepEqual([renamed.name, renamed.specification, renamed.notes], ['虚构纸箱', salesForOperations.specification(f.product), '虚构备注']);
     assert.deepEqual(snapshot(), before);
 
     // 没有流水、只被待送货的送货单引用的成品：同样拒绝（另一个产品、另一张订单，一个产品只有一个成品库存）
-    const shipped = sales(f.store).createProduct(productSchema.parse({ name: '虚构待送货纸箱' })),
-      free = sales(f.store).createProduct(productSchema.parse({ name: '虚构空着的纸箱' }));
-    const shipOrder = sales(f.store).saveOrder(
+    const shipped = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构待送货纸箱' })),
+      free = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构空着的纸箱' }));
+    const shipOrder = salesWrites(f.store).saveOrder(
       orderSchema.parse({
         customerId: f.customer.id,
         orderDate: '2026-10-01',
@@ -254,7 +256,7 @@ test('数量是 0 的出入库不记流水：写入前先拦住并说清原因�
     assert.equal(movementCount(), before, '被拦下的不进库，也不是靠数据库约束报错');
     // 盘点盘出来和账上一样：记一笔 0 的盘点流水
     const now = f.ops.items(true, f.raw.id)[0];
-    f.flow.stock.move(
+    f.ops.move(
       f.raw.id,
       { expectedVersion: now.version, requestId: randomUUID(), action: 'adjust', quantity: '100', date: '2026-10-28', notes: '虚构盘点，数量没变', acknowledged: true },
       f.actor,
@@ -275,7 +277,7 @@ test('数量是 0 的出入库不记流水：写入前先拦住并说清原因�
 test('成品的名称、尺寸、材质、楞型、规格说明按产品；产品改了这几项（含加工要求），成品库存在同一事务里跟着改（版本加一、写审计），备注不动', () => {
   const f = fixture();
   try {
-    const box = sales(f.store).createProduct(
+    const box = salesWrites(f.store).createProduct(
       productSchema.parse({ name: '虚构彩箱', length: 300, width: 200, height: 150, dimensionUnit: 'mm', material: 'K=K', flute: 'BE' }),
     );
     // 传进来的名称、尺寸、材质、楞型都不算数，按产品填；规格说明、备注是库存品自己的
@@ -297,10 +299,9 @@ test('成品的名称、尺寸、材质、楞型、规格说明按产品；产�
       f.actor,
     );
     assert.deepEqual(pick(stock), ['虚构彩箱', 300, 200, 150, 'mm', 'K=K', 'BE', '300 × 200 × 150 mm / K=K / BE', '虚构备注']);
-    const business = createBusinessService(f.store);
     const update = (patch: Partial<Product>) => {
       const p = f.productRow(box.id);
-      return business.execute(
+      return saveBusinessRecord(f.store,
         { entity: 'products', action: 'update', id: box.id, input: { ...p, ...patch, version: p.version } },
         { source: 'manual-ui', operatorId: f.actor.id, actor: f.actor },
       );
@@ -352,13 +353,13 @@ test('成品的名称、尺寸、材质、楞型、规格说明按产品；产�
 test('产品改了尺寸，成品库存的规格说明跟着改；按新规格下的订单照常排送货，老订单明细还写着旧规格的被拦下，提示去核对这张订单', () => {
   const f = fixture();
   try {
-    const box = sales(f.store).createProduct(
+    const box = salesWrites(f.store).createProduct(
       productSchema.parse({ name: '虚构规格箱', length: 300, width: 200, height: 150, dimensionUnit: 'mm', material: 'K=A', flute: 'B' }),
     );
     const stock = f.ops.saveItem({ name: '随便写', kind: 'finished', unit: '只', productId: box.id, specification: '随便写的规格' }, f.actor);
     assert.equal(stock.specification, '300 × 200 × 150 mm / K=A / B');
     const orderFor = (spec: string) =>
-      sales(f.store).saveOrder(
+      salesWrites(f.store).saveOrder(
         orderSchema.parse({
           customerId: f.customer.id,
           orderDate: '2026-10-01',
@@ -367,17 +368,17 @@ test('产品改了尺寸，成品库存的规格说明跟着改；按新规格�
           lines: [{ productId: box.id, productName: box.name, specification: spec, quantity: 100, unit: '只', unitPriceCents: 100 }],
         }),
       );
-    const old = orderFor(specification(box));
+    const old = orderFor(salesForOperations.specification(box));
     // 改产品的长：成品库存的规格说明同一事务里跟着变
     const p = f.productRow(box.id);
-    createBusinessService(f.store).execute(
+    saveBusinessRecord(f.store,
       { entity: 'products', action: 'update', id: box.id, input: { ...p, length: 310, version: p.version } },
       { source: 'manual-ui', operatorId: f.actor.id, actor: f.actor },
     );
     const now = f.ops.items(true, stock.id)[0];
     assert.equal(now.specification, '310 × 200 × 150 mm / K=A / B');
-    assert.equal(now.specification, specification(f.productRow(box.id)));
-    const fresh = orderFor(specification(f.productRow(box.id)));
+    assert.equal(now.specification, salesForOperations.specification(f.productRow(box.id)));
+    const fresh = orderFor(salesForOperations.specification(f.productRow(box.id)));
     const deliver = (order: Order) =>
       saveDoc(f.flow, 
         'delivery',
@@ -405,7 +406,7 @@ test('产品改了尺寸，成品库存的规格说明跟着改；按新规格�
 test('库存可用量扣掉待送货占用的，送出后变成实际库存；在途只算已订货还没到齐的', () => {
   const f = fixture();
   try {
-    f.flow.stock.move(f.finished.id, { action: 'in', quantity: '100', date: '2026-10-01', notes: '虚构期初', acknowledged: true, requestId: randomUUID(), expectedVersion: f.finished.version }, f.actor);
+    f.ops.move(f.finished.id, { action: 'in', quantity: '100', date: '2026-10-01', notes: '虚构期初', acknowledged: true, requestId: randomUUID(), expectedVersion: f.finished.version }, f.actor);
     const draft = saveDoc(f.flow, 'delivery', { date: '2026-10-06', customerId: f.customer.id, lines: [{ orderId: f.order.id, orderLineId: f.order.lines[0].id, stockId: f.finished.id, quantity: '80' }] }, f.actor);
     const units = () => [f.item(f.finished.id).balanceUnits, f.item(f.finished.id).reservedUnits, f.item(f.finished.id).availableUnits];
     assert.deepEqual(units(), [100000, 80000, 20000]);

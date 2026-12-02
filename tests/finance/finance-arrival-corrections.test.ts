@@ -1,11 +1,12 @@
+import { rows } from '../support/table-rows.js';
 // 到货更正、改订单拆单、替代单落在已结账月份（全部是虚构数据，只用内存库）
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { customerSchema } from '../../shared/business/index.js';
-import { one, rows } from '../../server/core/index.js';
-import { FinanceClosing } from '../../server/finance/reports/closing.js';
-import { FinanceMonthly } from '../../server/finance/reports/monthly.js';
+import { customerSchema } from '../../modules/sales/shared/index.js';
+import { one } from '../../modules/core/server/index.js';
+import { FinanceClosing } from '../../modules/finance/server/reports/closing.js';
+import { FinanceMonthly } from '../../modules/finance/server/reports/monthly.js';
 import { maker, postDrafts, subledger } from './finance-fixture.js';
 import { flowFinance } from './finance-flow-fixture.js';
 
@@ -135,7 +136,7 @@ test('到货连续更正两次、更正后又撤销替代单：入过账的那�
 });
 
 test('改订单把已撤销的送货单拆开：原单的事件就地更新，拆出来的新单直接已更正，不卡结账', async () => {
-  const { createBusinessService } = await import('../../server/orders/index.js');
+  const { saveBusinessRecord } = await import('../../modules/sales/server/index.js');
   const t = await flowFinance();
   try {
     const second = t.f.order(100, { taxRate: 0, taxMode: '未税' });
@@ -145,10 +146,11 @@ test('改订单把已撤销的送货单拆开：原单的事件就地更新，�
     t.sync();
     const original = t.current(d.id);
     assert.equal(original.status, 'corrected');
-    const other = sales(t.f.store).createCustomer(customerSchema.parse({ name: '虚构拆单客户' }));
-    const current = sales(t.f.store).order(t.order.id);
+    const other = salesWrites(t.f.store).createCustomer(customerSchema.parse({ name: '虚构拆单客户' }));
+    const current = salesWrites(t.f.store).order(t.order.id);
     assert.ok(current, '订单还在');
-    createBusinessService(t.f.store).execute(
+    saveBusinessRecord(
+      t.f.store,
       { entity: 'orders', action: 'update', id: current.id, input: { ...current, customerId: other.id } },
       { source: 'manual-ui', operatorId: t.admin.id, superAdminMode: true, actor: t.admin },
     );

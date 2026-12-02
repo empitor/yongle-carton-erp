@@ -1,6 +1,6 @@
 ---
 name: erp-rules-reviewer
-description: 按本项目规则审查改动：照 AGENTS.md“做什么读哪份”只读这次改动碰到的那几份文档和技能，逐条对照。改了 server/、shared/、src/ 的业务代码时，照 AGENTS.md 地图里收尾那一行使用；也可指定文件或范围。只读，返回带文件行号的问题清单。
+description: 按本项目规则审查改动：照 AGENTS.md“做什么读哪份”只读这次改动碰到的那几份文档和技能，逐条对照。改了 modules/、server/、shared/、src/ 的业务代码时，照 AGENTS.md 地图里收尾那一行使用；也可指定文件或范围。只读，返回带文件行号的问题清单。
 tools: Read, Grep, Glob, Bash, Skill
 model: opus
 effort: high

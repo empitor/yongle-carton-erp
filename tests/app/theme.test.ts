@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { listen } from '../../src/ui/events.js';
-import { followSystemTheme, readTheme, resolveTheme, saveTheme, THEME_STORAGE_KEY } from '../../src/ui/theme.js';
+import { listen } from '../../modules/core/web/events.js';
+import { followSystemTheme, readTheme, resolveTheme, saveTheme, THEME_STORAGE_KEY } from '../../modules/core/web/theme.js';
 
 /** 换掉 window、document：系统深浅由 setDark 切换（会发 change），跨标签页存储由 setStorage 触发，页面的主题记在 root 上。用完调 restore() 还原 */
 function stubThemePage() {

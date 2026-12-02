@@ -10,11 +10,11 @@ import {
   Warehouse,
   type LucideIcon,
 } from 'lucide-react';
-import { pageHref, pageShortTitle, type PageId } from '../../shared/core/index';
-import { productionViews, warehouseViews } from '../../shared/business/index';
-import { YlSpirits } from '../assistant/index';
-import { useIsPhone } from '../ui/index';
-import { emit } from '../ui/index';
+import { pageHref, pageShortTitle, type PageId } from '../../modules/core/shared/index';
+import { flowForNavigation } from '../../modules/flow/shared/index.js';
+import { YlSpirits } from '../../modules/assistant/web/index';
+import { useIsPhone } from '../../modules/core/web/index';
+import { emit } from '../../modules/core/web/index';
 
 /**
  * 手机上把表格变成卡片：给每个单元格写上列名，第一列当标题，空值和批量勾选不显示。
@@ -141,6 +141,7 @@ export function MobileSubNav({
   route: string;
   navigate: (target: string) => void;
 }) {
+  const { productionViews, warehouseViews } = flowForNavigation;
   const views = page === 'warehouse' ? warehouseViews : page === 'production' ? productionViews : null;
   if (!views) return null;
   return (

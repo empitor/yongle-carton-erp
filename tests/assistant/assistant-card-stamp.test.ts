@@ -1,15 +1,15 @@
-// 出卡片以后相关数据变了，旧卡片确认时被拒（server/assistant/tools.ts 的 stamp、previews.ts 的 commit）：
+// 出卡片以后相关数据变了，旧卡片确认时被拒（modules/assistant/server/tools.ts 的 stamp、previews.ts 的 commit）：
 // 档案改了或归档了、单据改了、库存品的库存变了，都说清是哪条变了；数据没变的照常执行。
 // 版本绑定之外，改生产任务计划数的规则（不能少于已登记的完工数）由单据保存服务守着，两层不冲突。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { AppError, localAdministratorActor } from '../../server/core/index.js';
-import { updateDocumentInfo } from '../../server/flow/index.js';
-import { planStamp } from '../../server/assistant/card-stamp.js';
-import { customerSchema, orderSchema } from '../../shared/business/index.js';
+import { AppError, localAdministratorActor } from '../../modules/core/server/index.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
+import { planStamp } from '../../modules/assistant/server/card-stamp.js';
+import { customerSchema, orderSchema } from '../../modules/sales/shared/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { superActor } from '../support/actor-fixture.js';
@@ -45,11 +45,11 @@ test('出卡片以后档案被改、被归档：旧卡片确认被拒，说清�
       c = base.customer({ name: '虚构没变的客户' });
     // 没人动过：照常执行
     card('records.propose_save', { module: 'customers', id: c.id, patch: { phone: '333' } })();
-    assert.equal(sales(f.store).customer(c.id)?.phone, '333');
+    assert.equal(salesWrites(f.store).customer(c.id)?.phone, '333');
     const editA = card('records.propose_save', { module: 'customers', id: a.id, patch: { phone: '111' } });
-    sales(f.store).updateCustomer(customerSchema.parse({ name: '虚构改过的客户', notes: '页面上刚改过' }), a.id, a.version);
+    salesWrites(f.store).updateCustomer(customerSchema.parse({ name: '虚构改过的客户', notes: '页面上刚改过' }), a.id, a.version);
     assert.throws(editA, stale('虚构改过的客户'));
-    assert.equal(sales(f.store).customer(a.id)?.phone, '', '被拒的没有执行');
+    assert.equal(salesWrites(f.store).customer(a.id)?.phone, '', '被拒的没有执行');
     const editB = card('records.propose_save', { module: 'customers', id: b.id, patch: { phone: '222' } });
     tools.commit(tools.prepare('records.propose_lifecycle', { module: 'customers', id: b.id, action: 'archive' }, who, 'other'), who, 'other');
     assert.throws(editB, stale('虚构归档的客户'));
@@ -66,7 +66,7 @@ test('出卡片以后单据被改：旧卡片确认被拒，说清是哪张单�
     const arrival = tools.flow.save('arrival', { date: '2026-10-20', supplierId: supplier.id, reference: '虚构样品', lines: [{ stockId: raw.id, item: { name: raw.name, unit: '张' }, quantity: '30' }] }, who);
     tools.commit(tools.prepare('flow.propose_confirmation', { id: arrival.id }, who, 'other'), who, 'other');
     const edit = card('flow.edit_info', { id: arrival.id, notes: '虚构：卡片上改的' });
-    updateDocumentInfo(f.store, arrival.id, { notes: '虚构：页面上刚改的', expectedVersion: tools.flow.get(arrival.id).version }, who);
+    documentCorrections.updateDocumentInfo(f.store, arrival.id, { notes: '虚构：页面上刚改的', expectedVersion: tools.flow.get(arrival.id).version }, who);
     assert.throws(edit, stale(arrival.number));
     assert.equal(tools.flow.get(arrival.id).notes, '虚构：页面上刚改的');
   } finally {
@@ -104,9 +104,9 @@ test('出卡片以后订单明细被页面改了：改这张订单的卡片确�
   try {
     const { o, fields } = orderSetup(s.base);
     const edit = s.card('records.propose_save', { module: 'orders', id: o.id, patch: { notes: '虚构卡片上改的备注' } });
-    sales(s.f.store).saveOrder(orderSchema.parse({ ...fields, lines: [{ ...o.lines[0], quantity: 120 }] }), o.id, o.version);
+    salesWrites(s.f.store).saveOrder(orderSchema.parse({ ...fields, lines: [{ ...o.lines[0], quantity: 120 }] }), o.id, o.version);
     assert.throws(edit, stale(o.number));
-    assert.equal(sales(s.f.store).order(o.id)?.notes, '', '被拒的没有执行');
+    assert.equal(salesWrites(s.f.store).order(o.id)?.notes, '', '被拒的没有执行');
   } finally {
     s.f.close();
   }
@@ -121,14 +121,14 @@ test('出卡片以后只是采购单由单据算出的进度变了（登记了�
     const purchase = purchaseSaved.parse(
       tools.ops.savePurchase({ supplierId: supplier.id, status: '已订货', orderDate: '2026-11-01', lines: [{ ...raw, stockItemId: raw.id, quantity: '1000', unitPrice: '2', priceBasis: 'quantity' }] }, who),
     );
-    const version = tools.flow.views.purchases(true, purchase.id)[0].version,
+    const version = tools.ops.views.purchases(true, purchase.id)[0].version,
       seen = JSON.stringify(tools.read('records.get', { module: 'purchases', id: purchase.id }, who));
     const edit = card('records.propose_save', { module: 'purchases', id: purchase.id, patch: { notes: '虚构卡片上改的备注' } });
     tools.flow.save('arrival', { date: '2026-11-02', supplierId: supplier.id, reference: '虚构送货单', lines: [{ stockId: raw.id, purchaseLineId: purchase.lines[0].id, item: { name: raw.name, unit: '张' }, quantity: '300' }] }, who);
-    assert.equal(tools.flow.views.purchases(true, purchase.id)[0].version, version, '采购单本身没改（版本号没动）');
+    assert.equal(tools.ops.views.purchases(true, purchase.id)[0].version, version, '采购单本身没改（版本号没动）');
     assert.notEqual(JSON.stringify(tools.read('records.get', { module: 'purchases', id: purchase.id }, who)), seen, '助手看到的到货进度变了');
     edit();
-    assert.equal(tools.flow.views.purchases(true, purchase.id)[0].notes, '虚构卡片上改的备注');
+    assert.equal(tools.ops.views.purchases(true, purchase.id)[0].notes, '虚构卡片上改的备注');
   } finally {
     s.f.close();
   }

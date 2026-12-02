@@ -2,13 +2,13 @@ import { z } from 'zod';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { BusinessDocuments } from '../../server/documents/service.js';
-import { AssistantToolRegistry } from '../../server/assistant/tool-registry.js';
-import { today } from '../../shared/core/domain.js';
+import { BusinessDocuments } from '../../modules/documents/server/service.js';
+import { AssistantToolRegistry } from '../../modules/assistant/server/tool-registry.js';
+import { today } from '../../modules/core/shared/domain.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { assistantFixture, autoConfirmAssistant, lastCard, toolsOf } from '../support/assistant-fixture.js';
-import type { Store } from '../../server/core/index.js';
-import { field } from '../../server/assistant/chat/result-fields.js';
+import type { Store } from '../../modules/core/server/index.js';
+import { field } from '../../modules/assistant/server/chat/result-fields.js';
 import { actor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
 

@@ -13,10 +13,10 @@ test('有到货记录的采购单取消后，同一请求号重发原样返回�
     const before = p.current();
     assert.equal(before.receipts.length, 1);
     const once = { expectedVersion: before.version, requestId: randomUUID(), reason: '虚构取消原因' };
-    const first = f.flow.stock.changePurchaseStatus(before.id, 'cancel', once, clerk);
+    const first = f.ops.changePurchaseStatus(before.id, 'cancel', once, clerk);
     assert.equal(first.baseStatus, '已取消');
     assert.equal(first.receipts.length, 1);
-    assert.deepEqual(f.flow.stock.changePurchaseStatus(before.id, 'cancel', once, clerk), first);
+    assert.deepEqual(f.ops.changePurchaseStatus(before.id, 'cancel', once, clerk), first);
   } finally {
     f.store.close();
   }

@@ -1,10 +1,11 @@
+import { isWebPath, isSharedPath } from './module-refs.js';
 // 样式的模块边界（docs/架构/模块规则.md）：每个模块的样式放在自己的目录，只管自己的类名。模块、能用谁、分层都读 tests/checks/module-map.ts。
 // 类名归哪个模块，看哪个模块的组件代码写出了它（className 里的字面量、classList），几个模块都写的归它们都能用的那个模块；
 // 全站公共的按钮变体、提示、表单小件（PUBLIC_CLASSES）归基础。
 // 一条选择器：
 // - 用到的类名只能是本模块的、或本模块能用的模块的（不往上、不往旁边改别人的类）；
 // - 除了基础，至少有一个本模块自己的类名（不在自己的文件里改别的模块的东西）；
-// - 分了层的模块（前端业务四层）里，只能写本层和下层的类名（类名的层按写它的最低一层目录算）；
+// - 分了层的模块里，只能写本层和下层的类名（类名的层按写它的最低一层目录算；前端业务已拆成各自的模块，现在没有分层的前端模块）；
 // - 类名要“有人用”：组件代码的 className、classList 或字符串字面量里出现过（找不到的规则就是没人用的，删掉）。
 // 确实要跨模块的写进 exceptions，写明原因。
 import assert from 'node:assert/strict';
@@ -19,10 +20,10 @@ const PUBLIC_CLASSES = ['danger', 'link', 'link-button', 'line-card', 'form-inli
 const PUBLIC_PREFIXES = ['tone-', 'span-', 'cols-', 'editor-', 'col-'];
 /** 组件里拼出来的类名：后半截是代码字符串里出现过的词就算找得到，归拼它的那个目录 */
 const DYNAMIC_PREFIXES: [prefix: string, dir: string][] = [
-  ['ga-yield-', 'src/assistant/'], // 'ga-yield-' + 让位的方向（小人按钮）
-  ['ga-resize-', 'src/assistant/'], // 'ga-resize-' + 拖动的边（助手窗口）
-  ['ga-', 'src/assistant/'], // 'ga-' + 消息的角色（助手消息）
-  ['paper-', 'src/documents/'], // 'paper-' + 纸张、方向（单据纸样预览）
+  ['ga-yield-', 'modules/assistant/web/'], // 'ga-yield-' + 让位的方向（小人按钮）
+  ['ga-resize-', 'modules/assistant/web/'], // 'ga-resize-' + 拖动的边（助手窗口）
+  ['ga-', 'modules/assistant/web/'], // 'ga-' + 消息的角色（助手消息）
+  ['paper-', 'modules/documents/web/'], // 'paper-' + 纸张、方向（单据纸样预览）
 ];
 
 /** 登记过的跨模块写法：样式文件 + 选择器 → 原因 */
@@ -87,7 +88,7 @@ function classIndex(code: [file: string, text: string][], shared: [file: string,
   return { written, words, vocab: new Set(shared.flatMap(([f, text]) => [...literalWords(f, text)])) };
 }
 
-const base = ownerModule('src/ui/');
+const base = ownerModule('modules/core/web/');
 const known = (ix: ClassIndex, w: string) => ix.words.has(w) || ix.vocab.has(w) || /^\d+$/.test(w);
 /** 写出类名的文件（动态拼的算拼它的目录）；公共类名、只在词表里的、找不到的是空 */
 function writersOf(ix: ClassIndex, c: string): string[] {
@@ -183,8 +184,8 @@ function layerProblem(ix: ClassIndex, f: string, sel: string) {
 }
 
 const read = (fs: string[]) => fs.map((f): [string, string] => [f, readFileSync(f, 'utf8')]);
-const index = classIndex(read(all.filter((f) => f.startsWith('src/'))), read(all.filter((f) => f.startsWith('shared/'))));
-const styles = files('src').filter((f) => f.endsWith('.css'));
+const index = classIndex(read(all.filter((f) => isWebPath(f))), read(all.filter((f) => isSharedPath(f))));
+const styles = [...files('src'), ...files('modules')].filter((f) => isWebPath(f) && f.endsWith('.css'));
 const rules = styles.flatMap((f) => [...new Set(selectors(readFileSync(f, 'utf8')))].map((sel) => ({ f, sel })));
 
 test('样式文件只管自己模块的类名', () => {
@@ -202,7 +203,7 @@ test('待定的规则都还在、也确实还报问题（定下来处理掉了�
   );
 });
 
-test('前端业务四层的样式只写本层和下层的类名', () => {
+test('分了层的模块里，样式只写本层和下层的类名', () => {
   assert.deepEqual(rules.flatMap(({ f, sel }) => layerProblem(index, f, sel) ?? []), []);
 });
 
@@ -227,28 +228,29 @@ test('样式目录都登记了归哪个模块，分了层的模块里也登记�
 test('回归：样式检查拦住往上层写、改别的模块、没人用的类名，合规写法不误报', () => {
   const ix = classIndex(
     [
-      ['src/flow/A.tsx', 'export const A = () => <div className="flow-x">{\'used-word\'}</div>;'],
-      ['src/recordkit/B.tsx', "export const B = () => <div className={'kit-x ' + tone} />;\nconst orphanName = 1;"],
-      ['src/finance/C.tsx', 'export const C = () => <div className="fin-x" />;'],
-      ['src/documents/D.tsx', "export const D = (p: string) => <div className={'paper-' + p} />;"],
+      ['modules/flow/web/A.tsx', 'export const A = () => <div className="flow-x">{\'used-word\'}</div>;'],
+      ['modules/sales/web/B.tsx', "export const B = () => <div className={'kit-x ' + tone} />;\nconst orphanName = 1;"],
+      ['modules/finance/web/C.tsx', 'export const C = () => <div className="fin-x" />;'],
+      ['modules/documents/web/D.tsx', "export const D = (p: string) => <div className={'paper-' + p} />;"],
+      ['modules/operations/web/E.tsx', 'export const E = () => <div className="ops-x" />;'],
     ],
-    [['shared/business/operations/E.ts', "export const papers = ['a4'];"]],
+    [['modules/operations/shared/E.ts', "export const papers = ['a4'];"]],
   );
   const problems = (f: string, sel: string) => [...moduleProblems(ix, f, sel), layerProblem(ix, f, sel) ?? ''].filter(Boolean);
   const blocked: [file: string, sel: string, expect: string][] = [
-    ['src/recordkit/kit.css', '.kit-x .flow-x', 'flow-x 归单据'],
-    ['src/flow/flow.css', '.flow-x .fin-x', 'fin-x 归前端-财务'],
-    ['src/flow/flow.css', '.flow-x .orphanName', '找不到 orphanName'],
-    ['src/flow/flow.css', '.flow-x .no-such', '找不到 no-such'],
+    ['modules/sales/web/sales.css', '.kit-x .flow-x', 'flow-x 归前端-单据流转'],
+    ['modules/flow/web/flow.css', '.flow-x .fin-x', 'fin-x 归前端-财务'],
+    ['modules/flow/web/flow.css', '.flow-x .orphanName', '找不到 orphanName'],
+    ['modules/flow/web/flow.css', '.flow-x .no-such', '找不到 no-such'],
   ];
   for (const [f, sel, expect] of blocked)
     assert.ok(problems(f, sel).some((x) => x.includes(expect)), f + ' 应拦住：' + sel + '\n实际：' + JSON.stringify(problems(f, sel)));
   const allowed: [file: string, sel: string][] = [
-    ['src/flow/flow.css', '.flow-x .kit-x'],
-    ['src/flow/flow.css', '.flow-x .used-word'],
-    ['src/records/records.css', '.flow-x .paper-a4'],
-    ['src/documents/paper.css', '.paper-a4'],
-    ['src/recordkit/kit.css', '.kit-x .danger'],
+    ['modules/flow/web/flow.css', '.flow-x .kit-x'],
+    ['modules/flow/web/flow.css', '.flow-x .used-word'],
+    ['modules/documents/web/paper.css', '.paper-a4 .ops-x'],
+    ['modules/documents/web/paper.css', '.paper-a4'],
+    ['modules/sales/web/sales.css', '.kit-x .danger'],
   ];
   for (const [f, sel] of allowed) assert.deepEqual(problems(f, sel), [], f + ' 不该拦：' + sel);
 });

@@ -10,18 +10,24 @@ export const files = (dir: string): string[] =>
         e.isDirectory() ? (e.name === 'node_modules' ? [] : files(dir + '/' + e.name)) : [dir + '/' + e.name],
       )
     : [];
-/** 源码：TypeScript 和 JavaScript 都算（server/import/parse-worker.mjs 这类 .mjs 也是模块代码），类型声明不算 */
+/** 源码：TypeScript 和 JavaScript 都算（modules/import/server/parse-worker.mjs 这类 .mjs 也是模块代码），类型声明不算 */
 export const isCode = (f: string) => /\.(ts|tsx|mts|cts|js|mjs|cjs|jsx)$/.test(f) && !/\.d\.[cm]?ts$/.test(f);
 /** 模块代码：server、shared、src 下的全部源码 */
-export const all = ['server', 'shared', 'src'].flatMap(files).filter(isCode);
+export const isModuleTestPath = (file: string) => /^modules\/[^/]+\/tests\//.test(file);
+export const all = ['server', 'shared', 'src', 'modules'].flatMap(files)
+  .filter((file) => isCode(file) && !isModuleTestPath(file));
+export const testFiles = [...files('tests'), ...files('modules').filter(isModuleTestPath)].filter(isCode);
 /** 工具：scripts/ 下的脚本和根目录的配置文件，不属于模块，但引用模块时也查 */
 export const tools = [...files('scripts'), ...readdirSync('.').filter((f) => /\.config\.[cm]?[jt]s$/.test(f))].filter(isCode);
 /** 能被引用到的项目文件（含样式、数据等非代码文件），解析引用时用 */
 const projectFiles = new Set([
-  ...['server', 'shared', 'src', 'scripts', 'tests'].flatMap(files),
+  ...['server', 'shared', 'src', 'scripts', 'tests', 'modules'].flatMap(files),
   ...readdirSync('.', { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name),
 ]);
-export const inModules = (f: string) => /^(server|shared|src)\//.test(f);
+export const inModules = (f: string) => /^(server|shared|src|modules)\//.test(f) && !isModuleTestPath(f);
+export const isServerPath = (f: string) => /^(?:server\/|modules\/[^/]+\/(?:server|schema)\/)/.test(f);
+export const isWebPath = (f: string) => /^(?:src\/|modules\/[^/]+\/web\/)/.test(f);
+export const isSharedPath = (f: string) => /^(?:shared\/|modules\/[^/]+\/shared\/)/.test(f);
 /** 引用写法里 ? 和后面的部分（Vite 的 ?no-inline、?url 这类）不是文件名，解析时去掉；引用里照原样记 */
 const withoutQuery = (spec: string) => spec.replace(/\?.*$/, '');
 /** 相对路径 → 项目里的文件（.js 写法对应 .ts 源文件，目录对应 index.ts）；找不到返回 null */
@@ -208,7 +214,7 @@ function dynamicRef(n: ts.Node, c: Collector) {
 
 /** 脚本里按项目路径写的文件（起子进程、拼路径），从项目根目录算 */
 function projectPathRef(n: ts.Node, c: Collector) {
-  if (!ts.isStringLiteralLike(n) || !/^(server|shared|src)\/[\w./-]+\.(ts|tsx|mts|cts|js|mjs|cjs|jsx)$/.test(n.text)) return;
+  if (!ts.isStringLiteralLike(n) || !/^(server|shared|src|modules)\/[\w./-]+\.(ts|tsx|mts|cts|js|mjs|cjs|jsx)$/.test(n.text)) return;
   const parent = n.parent;
   const isSpecifier = (ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent)) && parent.moduleSpecifier === n;
   if (!isSpecifier) c.add({ spec: n.text, how: 'path', typeOnly: false, at: n, fromRoot: true });

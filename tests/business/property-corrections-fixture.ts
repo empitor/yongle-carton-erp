@@ -2,11 +2,11 @@
 // （拒了库里不变；办了就核对预览和执行一致、同一请求号重发不重复、版本不对被拒）。内存库、虚构数据。
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { type Store, type Actor, AppError } from '../../server/core/index.js';
-import { correctDocument, planCorrection } from '../../server/flow/index.js';
-import type { OperationsService } from '../../server/operations/index.js';
-import type { FlowService } from '../../server/flow/index.js';
-import { quantityString, quantityUnits } from '../../shared/core/quantity.js';
+import { type Store, type Actor, AppError } from '../../modules/core/server/index.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
+import type { OperationsService } from '../../modules/operations/server/index.js';
+import type { FlowService } from '../../modules/flow/server/index.js';
+import { quantityString, quantityUnits } from '../../modules/core/shared/quantity.js';
 import { clerk } from '../support/flow-fixture.js';
 
 /** 每个库按表备好的读全表语句（快照一步要做好几次，语句只备一次） */
@@ -108,17 +108,17 @@ export function attemptCorrection(store: Store, ops: OperationsService, a: Attem
   const plan = planned.plan;
   const body = { ...a.input, previewDigest: plan.previewDigest, requestId: randomUUID() },
     mark = lastRowid(store);
-  const result = correctDocument(store, a.id, body, a.who);
+  const result = documentCorrections.correctDocument(store, a.id, body, a.who);
   const after = assertLedger(store, ops);
   assertImpact(plan.stockImpact, balances, after, movementsAfter(store, mark));
   assert.deepEqual(result.stockImpact, plan.stockImpact, '执行交回的库存影响和预览一样');
   const done = snapshot(store);
-  assert.deepEqual(correctDocument(store, a.id, body, a.who), result, '同一请求号重发，结果和第一次一样');
+  assert.deepEqual(documentCorrections.correctDocument(store, a.id, body, a.who), result, '同一请求号重发，结果和第一次一样');
   const version = Number(store.db.prepare('SELECT version FROM flow_documents WHERE id=?').get(result.replacementId)?.version);
   const rejected = (pattern: RegExp) => (e: unknown) => e instanceof AppError && e.status === 409 && pattern.test(e.message);
-  assert.throws(() => planCorrection(store, result.replacementId, { ...a.input, expectedVersion: version + 1 }, a.who), rejected(/版本已改变/));
+  assert.throws(() => documentCorrections.planCorrection(store, result.replacementId, { ...a.input, expectedVersion: version + 1 }, a.who), rejected(/版本已改变/));
   assert.throws(
-    () => correctDocument(store, a.id, { ...body, requestId: randomUUID() }, a.who),
+    () => documentCorrections.correctDocument(store, a.id, { ...body, requestId: randomUUID() }, a.who),
     rejected(/只能更正有效的/),
     '拿更正前的原单和它的旧版本再提交被拒',
   );
@@ -129,7 +129,7 @@ export function attemptCorrection(store: Store, ops: OperationsService, a: Attem
 /** 出预览；被拒时交回拒绝的话 */
 function previewOrRefusal(store: Store, a: Attempt) {
   try {
-    return { plan: planCorrection(store, a.id, a.input, a.who), refused: '' };
+    return { plan: documentCorrections.planCorrection(store, a.id, a.input, a.who), refused: '' };
   } catch (e) {
     return { plan: null, refused: refusal(e, a.refusable) };
   }
@@ -141,7 +141,7 @@ export function useStock(flow: FlowService, stockId: number, q: number, used: Ma
     take = Math.min(q * 1000, item.balanceUnits);
   if (!take) return;
   const input = { expectedVersion: item.version, requestId: randomUUID(), action: 'out', quantity: quantityString(take), date: '2026-10-20', notes: '虚构领用', acknowledged: true };
-  flow.stock.move(stockId, input, clerk);
+  flow.ops.move(stockId, input, clerk);
   addTo(used, stockId, take);
 }
 

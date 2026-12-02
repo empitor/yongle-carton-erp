@@ -1,7 +1,7 @@
-// 安卓 App 返回键按层级关窗用的弹层登记（src/ui/back-layers.ts）
+// 安卓 App 返回键按层级关窗用的弹层登记（modules/core/web/back-layers.ts）
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterBackLayersClosed, closeTopLayer, hasBackLayer, registerBackLayer } from '../../src/ui/back-layers.js';
+import { afterBackLayersClosed, closeTopLayer, hasBackLayer, registerBackLayer } from '../../modules/core/web/back-layers.js';
 
 let unregister: (() => void)[] = [];
 

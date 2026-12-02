@@ -4,14 +4,17 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-import { AppError, deletionOps, deletionPlanners, registerTableDeletion, requireDeletionTables } from '../../server/core/index.js';
-import type { Actor } from '../../server/core/index.js';
-import { businessRecord, changeLifecycle, lifecycleRegistry } from '../../server/lifecycle/index.js';
-import { sales } from '../../server/sales/index.js';
-import type { Order, PurchaseView, RecordEntity } from '../../shared/business/index.js';
+import { AppError, deletionOps, deletionPlanners, registerTableDeletion, requireDeletionTables } from '../../modules/core/server/index.js';
+import type { Actor } from '../../modules/core/server/index.js';
+import { changeLifecycle, lifecycleRegistry } from '../../modules/lifecycle/server/index.js';
+import { businessRecord } from '../../modules/lifecycle/server/records.js';
+import { sales } from '../../modules/sales/server/index.js';
+import type { Order } from '../../modules/sales/shared/index.js';
+import type { PurchaseView, RecordEntity } from '../../modules/operations/shared/index.js';
 import { fixture } from '../support/maintenance-fixture.js';
 import { must } from '../support/read-result.js';
 import { saveDoc } from '../support/receive-fixture.js';
+import { copyDatabaseSchema } from '../support/database-fixture.js';
 
 /** 报的是 500（程序或登记的问题），说法对得上 */
 const serverError = (pattern: RegExp) => (e: unknown) => e instanceof AppError && e.status === 500 && pattern.test(e.message);
@@ -35,14 +38,16 @@ async function loadIsolatedCoreAndLifecycle() {
     },
   });
   try {
-    const { AppError: IsoAppError, Store, deletionOps: isoDeletionOps, registerRecordKinds } = await import('../../server/core/index.js');
+    const { AppError: IsoAppError, Store, deletionOps: isoDeletionOps, registerRecordKinds, registries: isolated } = await import('../../modules/core/server/index.js');
+    // 只把已装配的结构交给隔离实例，业务模块的读法和归档钩子仍留空。
+    copyDatabaseSchema(isolated.schemaDefinitions);
     const {
       archivedOrConflict,
-      businessRecord: isoBusinessRecord,
       businessRecords,
       changeLifecycle: isoChangeLifecycle,
       lifecycleRegistry: isoLifecycleRegistry,
-    } = await import('../../server/lifecycle/index.js');
+    } = await import('../../modules/lifecycle/server/index.js');
+    const { businessRecord: isoBusinessRecord } = await import('../../modules/lifecycle/server/records.js');
     return {
       core: { AppError: IsoAppError, Store, deletionOps: isoDeletionOps, registerRecordKinds },
       life: {
@@ -188,9 +193,9 @@ test('同一类记录的读法、同一张表的删除规则、同一条归档�
     () =>
       registerTableDeletion({
         module: '单据流转',
-        statements: {
-          fictional_extra: { update: 'UPDATE fictional_extra SET', remove: 'DELETE FROM fictional_extra WHERE rowid=?' },
-          flow_documents: { update: 'UPDATE flow_documents SET', remove: 'DELETE FROM flow_documents WHERE rowid=?' },
+        tables: {
+          fictional_extra: { remove: () => {}, readForPlan: () => [] },
+          flow_documents: { remove: () => {}, readForPlan: () => [] },
         },
         planners: [{ phase: 'after', order: 999, run: () => false }],
         draftOnly: () => true,

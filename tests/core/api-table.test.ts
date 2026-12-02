@@ -1,15 +1,15 @@
-// 接口表的两头：服务端 route()（server/core/http/route.ts）、前端 call()（src/ui/call.ts），以及登录页的 authPost（src/auth-api.ts，只查类型）。
+// 接口表的两头：服务端 route()、前端 call()，以及登录页使用的账号动作（只查类型）。
 // 运行时的行为（状态码、路径参数、查询参数、正文、返回）用真实的 express 和替身 fetch 测；
 // 类型对不上必须编译不过的写法写在文件末尾、用 @ts-expect-error 标着，由 npm run typecheck 守：哪天那一行能编译了，tsc 报“没用上的 @ts-expect-error”。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { z } from 'zod';
-import { AppError, notFound, route, refuse } from '../../server/core/index.js';
+import { AppError, notFound, route, refuse } from '../../modules/core/server/index.js';
 import { apiErrorHandler } from '../../server/http-errors.js';
-import { call } from '../../src/ui/call.js';
-import { signedOutMessage } from '../../src/ui/http.js';
-import type { authPost } from '../../src/auth-api.js';
+import { call } from '../../modules/core/web/call.js';
+import { signedOutMessage } from '../../modules/core/web/http.js';
+import type { accountActions } from '../../modules/accounts/web/index.js';
 import { json, signedIn, stubBrowser } from '../support/browser-fixture.js';
 import { listen } from '../support/http-fixture.js';
 
@@ -239,16 +239,16 @@ typeOnly(async () => {
   void page.length;
 });
 
-// 登录页的请求按接口表核对正文。只引类型：src/auth-api.ts 会拉进 src/ui 整套浏览器代码，node 里不加载它
-const typeOnlyAuthPost = (_check: (post: typeof authPost) => unknown) => undefined;
-typeOnlyAuthPost(async (post) => {
-  await post('login', 'csrf', { name: '虚构', password: 'x', keepSignedIn: true });
+// 登录页的固定动作按接口表核对各自的正文。
+const typeOnlyAccountActions = (_check: (actions: typeof accountActions) => unknown) => undefined;
+typeOnlyAccountActions(async (actions) => {
+  await actions.login('csrf', { name: '虚构', password: 'x', keepSignedIn: true });
   // @ts-expect-error 登录正文字段名写错
-  await post('login', 'csrf', { name: '虚构', password: 'x', keepSignedin: true });
+  await actions.login('csrf', { name: '虚构', password: 'x', keepSignedin: true });
   // @ts-expect-error “自动登录”只收真假值
-  await post('login', 'csrf', { name: '虚构', password: 'x', keepSignedIn: 'yes' });
+  await actions.login('csrf', { name: '虚构', password: 'x', keepSignedIn: 'yes' });
   // @ts-expect-error 建首个管理员的正文没有“自动登录”
-  await post('setup', 'csrf', { name: '虚构', password: 'x', keepSignedIn: true });
+  await actions.setup('csrf', { name: '虚构', password: 'x', keepSignedIn: true });
 });
 
 typeOnly(() => {

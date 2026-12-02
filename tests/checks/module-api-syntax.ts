@@ -64,7 +64,7 @@ export const apiSourceFiles = (dir: string): string[] =>
       )
     : [];
 
-/** 接口表的键（shared/core/api-table.ts）的开头：“方法 /地址”，src/ui/call.ts 的 call 发的就是它 */
+/** 接口表的键（modules/core/shared/api-table.ts）的开头：“方法 /地址”，modules/core/web/call.ts 的 call 发的就是它 */
 export const apiKeyStart = /^(GET|POST|PUT|PATCH|DELETE) (?=\/)/;
 
 /** 把一条地址规范化；外部、页面跳转、相对地址返回 null，开头是变量返回 'hole'。接口表的键按后端地址算，带上键里的方法。 */

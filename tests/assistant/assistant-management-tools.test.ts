@@ -1,19 +1,20 @@
+import { OperationsService } from '../../modules/operations/server/index.js';
 // 助手的数据管理命令（management.*）：只给本机最高管理员，走和数据管理同一个服务，写入要人在卡片上确认；
 // 删除不在数据管理命令里，用 records.delete。读识别工作区的列表只读、不要确认。虚构数据。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { pageActor, superActor, actor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { localAdministratorActor, isLocalAdministrator, Store, AppError } from '../../server/core/index.js';
-import { FlowService } from '../../server/flow/index.js';
+import { localAdministratorActor, isLocalAdministrator, Store, AppError } from '../../modules/core/server/index.js';
+import '../../modules/flow/server/index.js';
 import { assistantFixture, autoConfirmAssistant, ctxOf } from '../support/assistant-fixture.js';
 import { createOrderWorkflowFixture } from '../support/assistant-workflow-fixture.js';
 import { imageFixture } from '../support/import-fixtures.js';
 import { fixture } from '../support/maintenance-fixture.js';
-import { field } from '../../server/assistant/chat/result-fields.js';
+import { field } from '../../modules/assistant/server/chat/result-fields.js';
 import { z } from 'zod';
-import type { ToolContext } from '../../server/assistant/tools/context.js';
+import type { ToolContext } from '../../modules/assistant/server/tools/context.js';
 import { readAs } from '../support/read-result.js';
 
 const owner = () => localAdministratorActor(superActor());
@@ -69,7 +70,7 @@ test('助手按本机管理员的权限改订单、更正已入库的完工、�
     a.replies.push({ message: '', toolCalls: [{ name: 'records.delete', args: { module: 'purchases', id: purchase.id } }] });
     const input = a.input('删除刚建的采购单' + purchase.number, randomUUID());
     const proposed = await a.manager.chat(thread.id, input, f.who, 's', () => {}, () => f.who);
-    const exists = () => new FlowService(f.store).views.purchases(true).some((x) => x.id === purchase.id);
+    const exists = () => new OperationsService(f.store).views.purchases(true).some((x) => x.id === purchase.id);
     assert.ok(exists(), '没确认不删');
     const card = proposed.messages.at(-1)?.plans?.[0];
     assert.ok(card);

@@ -1,6 +1,7 @@
-// 供应商送货单识别（server/import/receipt-ai.ts、到货识别的接口）：原件怎么发给模型、结果怎么存、怎么变成待核对的到货单。
+import { rows } from '../support/table-rows.js';
+// 供应商送货单识别（modules/import/server/receipt-ai.ts、到货识别的接口）：原件怎么发给模型、结果怎么存、怎么变成待核对的到货单。
 // 假模型、内存库、临时目录、虚构数据。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,19 +9,19 @@ import { randomUUID, createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store, count, one, rows } from '../../server/core/index.js';
-import { ReceiptAi } from '../../server/import/receipt-ai.js';
-import { supplierDefaultPreset } from '../../server/import/default-prompts/supplier-delivery.js';
-import { PromptPresetManager } from '../../server/ai/prompt-presets.js';
-import { defaultPromptPreset } from '../../server/import/default-prompts/sales-order.js';
+import { Store, count, one } from '../../modules/core/server/index.js';
+import { ReceiptAi } from '../../modules/import/server/receipt-ai.js';
+import { supplierDefaultPreset } from '../../modules/import/server/default-prompts/supplier-delivery.js';
+import { PromptPresetManager } from '../../modules/ai/server/prompt-presets.js';
+import { defaultPromptPreset } from '../../modules/import/server/default-prompts/sales-order.js';
 import { testImports } from '../support/order-import-fixture.js';
 import { promptTable } from '../support/assistant-fixture.js';
-import { ImportExecutionService } from '../../server/import/import-execution.js';
-import { FlowService } from '../../server/flow/index.js';
-import { OperationsService } from '../../server/operations/index.js';
-import { recognizedArrivalDraft, arrivalTotals } from '../../shared/business/index.js';
-import { SseParser } from '../../shared/core/sse.js';
-import { receiptResultSchema } from '../../shared/import/index.js';
+import { ImportExecutionService } from '../../modules/import/server/import-execution.js';
+import { FlowService } from '../../modules/flow/server/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import { flowForImport } from '../../modules/flow/shared/index.js';
+import { SseParser } from '../../modules/core/shared/sse.js';
+import { receiptResultSchema } from '../../modules/import/shared/index.js';
 import { z } from 'zod';
 import { contentParts, fakeAiSettings, fakeKey, replyCutOff, replyFinish, type FakeChat } from '../support/fake-deepseek.js';
 import { imageFixture, docxFixture, xlsxFixture, pdfFixture } from '../support/import-fixtures.js';
@@ -246,13 +247,13 @@ test('同一份识别原件只能入库一次，预览绑定原件哈希', async
 test('识别结果变成到货单草稿：不猜日期、单位和计价方式；重新识别沿用原来那张；尺寸换单位面积不变', () => {
   const valid = analysis();
   const result = { ...valid, date: null, lines: [{ ...valid.lines[0], dimensionUnit: '未知', unit: '件', priceBasis: null }] };
-  const r = recognizedArrivalDraft({ id: randomUUID(), result }, [], { id: 8, version: 2, status: 'draft' });
+  const r = flowForImport.recognizedArrivalDraft({ id: randomUUID(), result }, [], { id: 8, version: 2, status: 'draft' });
   assert.deepEqual([r.draft.id, r.draft.version, r.draft.date, r.draft.lines[0].quantity], [8, 2, '', '']);
   assert.equal(r.draft.lines[0].item.dimensionUnit, null);
   assert.equal(r.draft.lines[0].priceBasis, null);
   assert(r.warnings.some((w) => w.includes('不会自动使用今天')));
-  const normal = recognizedArrivalDraft({ id: randomUUID(), result: analysis() }, []).draft;
-  assert.equal(arrivalTotals(normal.lines).area, '80');
+  const normal = flowForImport.recognizedArrivalDraft({ id: randomUUID(), result: analysis() }, []).draft;
+  assert.equal(flowForImport.arrivalTotals(normal.lines).area, '80');
 });
 
 /** 起服务：到货识别走 AI 导入的工作区（到货类型）；chat 换成坏回复用 broken(true) */
@@ -343,7 +344,7 @@ test('识别结果关联到货单：要登录、换别的原件被拒；核对�
     const ops = new OperationsService(f.store),
       supplier = ops.saveSupplier({ name: '虚构送货纸板厂' }, actor),
       flow = new FlowService(f.store);
-    const doc = flow.save('arrival', { ...recognizedArrivalDraft(source, [supplier]).draft, requestId: randomUUID() }, actor);
+    const doc = flow.save('arrival', { ...flowForImport.recognizedArrivalDraft(source, [supplier]).draft, requestId: randomUUID() }, actor);
     const link = (sourceId: string, login = true) =>
       f.post(path + '/arrival/link', { expectedRevision: f.imports.get(w.id).revision, docId: doc.id, sourceId }, login);
     assert.equal((await link(source.id, false)).status, 401);

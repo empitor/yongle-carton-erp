@@ -1,22 +1,23 @@
+import { rows } from '../support/table-rows.js';
 // 算成本前要人填的、已算成本月份的改动、跨期补登、结账核对（全部是虚构数据，只用内存库）
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { Store, one, rows } from '../../server/core/index.js';
-import { OperationsService } from '../../server/operations/index.js';
-import { FlowService } from '../../server/flow/index.js';
-import { FinanceSettings } from '../../server/finance/base/settings.js';
-import { FinanceEvents } from '../../server/finance/events/events.js';
-import { FinanceCosting } from '../../server/finance/costing/costing.js';
-import { FinanceClosing } from '../../server/finance/reports/closing.js';
+import { Store, one } from '../../modules/core/server/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import { FlowService } from '../../modules/flow/server/index.js';
+import { FinanceSettings } from '../../modules/finance/server/base/settings.js';
+import { FinanceEvents } from '../../modules/finance/server/events/events.js';
+import { FinanceCosting } from '../../modules/finance/server/costing/costing.js';
+import { FinanceClosing } from '../../modules/finance/server/reports/closing.js';
 import { maker, fixture } from './finance-costing-fixture.js';
 import { booked } from './finance-fixture.js';
 import { businessChanges } from '../support/business-changes-fixture.js';
-import { FinanceMargin } from '../../server/finance/costing/margin.js';
-import { MonthCostBook, type Item } from '../../server/finance/costing/costing-month.js';
-import { spreadAdjustment } from '../../server/finance/costing/costing-invoice-adjust.js';
-import type { StockMovement as Movement } from '../../server/flow/index.js';
-import { FinanceEventHandling } from '../../server/finance/events/event-handling.js';
+import { FinanceMargin } from '../../modules/finance/server/costing/margin.js';
+import { MonthCostBook, type Item } from '../../modules/finance/server/costing/costing-month.js';
+import { spreadAdjustment } from '../../modules/finance/server/costing/costing-invoice-adjust.js';
+import type { StockMovement as Movement } from '../../modules/finance/server/base/finance-facts-types.js';
+import { FinanceEventHandling } from '../../modules/finance/server/events/event-handling.js';
 
 /** 管理员改一条流水（给的数量 delta_units、说明 notes）并留修订记录，再同步财务 */
 function reviseMovement(s: Store, movement: { id: string; itemId: number }, patch: { delta_units?: number; notes?: string }) {
@@ -39,7 +40,7 @@ test('算成本前列出要人填的期初和手工入库，填完才能算，�
       maker,
     );
     const move = (date: string, quantity: string, version: number) =>
-      flow.stock.move(
+      flow.ops.move(
         item.id,
         { action: 'in', quantity, date, notes: '虚构手工入库', expectedVersion: version, acknowledged: true, requestId: randomUUID() },
         maker,
@@ -93,7 +94,7 @@ test('已算成本的月份：完工单冲销、管理员改盘点流水，事�
     f.receive(item);
     const made = f.produce(item, '2026-02-08', '5');
     const version = Number(f.s.db.prepare('SELECT version FROM stock_items WHERE id=?').get(item.id)?.version);
-    const counted = flow.stock.move(
+    const counted = flow.ops.move(
       item.id,
       { action: 'adjust', quantity: '4', date: '2026-02-20', notes: '虚构盘点', expectedVersion: version, acknowledged: true, requestId: randomUUID() },
       maker,
@@ -167,7 +168,7 @@ test('补登日期在已算成本月份的流水：计入第一个还没算成�
     f.receive(item);
     f.cost('2026-02');
     const version = Number(f.s.db.prepare('SELECT version FROM stock_items WHERE id=?').get(item.id)?.version);
-    const late = flow.stock.move(
+    const late = flow.ops.move(
       item.id,
       { action: 'in', quantity: '5', date: '2026-02-20', notes: '虚构补登', expectedVersion: version, acknowledged: true, requestId: randomUUID() },
       maker,
@@ -296,14 +297,14 @@ test('一个月的库存账直接算：领料按加权平均出库、记进完�
     arrivalEvent: () => undefined,
     arrivals: new Map(),
   });
-  const move = (id: string, delta: number, source_kind: string): Movement => ({
-    id, item_id: 1, delta_units: delta, source_kind, source_id: 'P1', date: '2026-01-10',
-    customer_order_id: null, stock_name: '虚构纸板', kind: 'raw', unit: '张', product_id: null, customer_id: null,
+  const move = (id: string, quantity: number, origin: Movement['origin']): Movement => ({
+    id, stockId: 1, quantity, origin, sourceId: 'P1', date: '2026-01-10',
+    orderId: null, name: '虚构纸板', kind: 'raw', unit: '张', productId: null, customerId: null, notes: '',
   });
-  book.outbound(move('m1', -4, 'flow_production'));
+  book.outbound(move('m1', -4, 'production'));
   assert.deepEqual([item.outQty, item.outCents, job.materials], [4, 400, 400]);
-  assert.equal(book.sameRun(move('m2', 4, 'flow_reversal')), true);
-  book.reverseOut(move('m2', 4, 'flow_reversal'));
+  assert.equal(book.sameRun(move('m2', 4, 'reversal')), true);
+  book.reverseOut(move('m2', 4, 'reversal'));
   assert.deepEqual([item.outQty, item.outCents], [0, 0]);
   assert.equal([...book.balances.values()].reduce((n, x) => n + x, 0), 0, '借贷相等');
 });

@@ -6,14 +6,15 @@
 //   版本记录的时间和程序版本换成固定的占位值（结构比较 describeSchema 本来就不比这两列）。
 // - 顺序：建表、索引、触发器、视图按 sqlite_schema 里的先后（就是建库时的先后）；数据的表也按这个先后，行按 rowid。
 // - 当前建表已经不是第 20 版（steps.ts 里有了升级步骤）就拒绝导出：0.9.0 发布后这份快照不许再改。
-// 守它的测试在 tests/core/schema-evolution.test.ts（“第 20 版结构快照”几条）。
-// 同一个命令还按建表生成每张表的行结构（server/core/schema/rows.ts，见 scripts/schema-rows.ts），
+// 守它的测试在 modules/core/tests/schema-evolution.test.ts（“第 20 版结构快照”几条）。
+// 同一个命令还按建表生成各模块的 schema/rows.ts（见 scripts/schema-rows.ts），
 // 并导出还没有升级步骤的配置库的基线快照（tests/fixtures/config-db/，见 scripts/config-db-dump.ts）。
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { Store } from '../server/core/index.js';
+import { Store } from '../modules/core/server/index.js';
+import '../server/database.js';
 import { writeConfigBaselines } from './config-db-dump.js';
 import { writeRowSchemas } from './schema-rows.js';
 
@@ -48,9 +49,9 @@ const header = (applicationId: number) => `-- 业务库第 ${SNAPSHOT_VERSION} �
 -- 顺序：建表、索引、触发器、视图按 sqlite_schema 里的先后（建库时的先后）；数据的表也按这个先后，行按 rowid。
 -- WAL 这类和文件、连接有关的设置不属于结构，不写在这里。
 --
--- 0.9.0 发布前改了结构（server/core/schema/tables/）：运行 npm run schema:dump 重新导出，
+-- 0.9.0 发布前改了结构（modules/core/schema/tables/）：运行 npm run schema:dump 重新导出，
 -- 并把 tests/schema-evolution.test.ts 里这份文件的 sha256 换成新的。
--- 0.9.0 发布后这份文件不许再改；要改结构请在 server/core/schema/steps.ts 加升级步骤。
+-- 0.9.0 发布后这份文件不许再改；要改结构请在 modules/core/schema/steps.ts 加升级步骤。
 
 -- auto_vacuum 只能在建第一张表之前设；application_id 是本系统业务库的标识（0x${applicationId.toString(16).toUpperCase()}）
 `;
@@ -86,7 +87,7 @@ export function dumpSchemaSnapshot() {
     if (versions.length !== 1 || versions[0] !== SNAPSHOT_VERSION)
       throw new Error(
         `当前程序新建的库是第 ${versions.join('、')} 版，不是第 ${SNAPSHOT_VERSION} 版：已经有升级步骤，不能再导出第 ${SNAPSHOT_VERSION} 版快照。` +
-          `0.9.0 发布后 tests/fixtures/schema-v20.sql 不许改，要改结构请在 server/core/schema/steps.ts 加升级步骤。`,
+          `0.9.0 发布后 tests/fixtures/schema-v20.sql 不许改，要改结构请在 modules/core/schema/steps.ts 加升级步骤。`,
       );
     const autoVacuum = AUTO_VACUUM[pragma(db, 'auto_vacuum')];
     const applicationId = pragma(db, 'application_id');

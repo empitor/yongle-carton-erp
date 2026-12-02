@@ -19,7 +19,7 @@ import { z } from 'zod';
  * 首屏脚本 gzip 后的总字节数上限。只许调低，不许调高。
  * measured 是量出来的大小，bytes = measured 加 MARGIN 余量后向上取整。
  */
-const FIRST_SCREEN_LIMIT = { date: '2026-11-29', measured: 210_474, bytes: 214_684 };
+const FIRST_SCREEN_LIMIT = { date: '2026-11-30', measured: 170_441, bytes: 173_850 };
 /** 定上限时在实测大小上加的余量（不超过 3%） */
 const MARGIN = 0.02;
 /** 实测比上限小这么多以上，算上限太松：首屏变小了就把上限跟着调低 */
@@ -31,30 +31,39 @@ const SHOW_LARGEST = 5;
  * 有人把它们改回静态引用，就会被打进首屏。
  */
 const NOT_IN_FIRST_SCREEN = [
-  'src/finance/FinanceRelated.tsx',
-  'src/flow/CorrectionDialog.tsx',
-  'src/recordkit/DatabaseDeleteDialog.tsx',
-  'src/editors/CustomerEditor.tsx',
-  'src/editors/SupplierEditor.tsx',
-  'src/editors/OrderEditor.tsx',
-  'src/records/OrderDetail.tsx',
-  'src/editors/ProductEditor.tsx',
-  'src/inbox/InboxPage.tsx',
+  'modules/finance/web/FinanceRelated.tsx',
+  'modules/flow/web/CorrectionDialog.tsx',
+  'modules/lifecycle/web/DatabaseDeleteDialog.tsx',
+  'shared/business-management/assembly.ts',
+  'modules/sales/web/CustomerEditor.tsx',
+  'modules/operations/web/SupplierEditor.tsx',
+  'modules/sales/web/OrderEditor.tsx',
+  'modules/sales/web/OrderDetail.tsx',
+  'modules/sales/web/ProductEditor.tsx',
+  'modules/sales/web/SalesPages.tsx',
+  'modules/core/web/BusinessRecords.tsx',
+  'modules/flow/web/DeliveryPlanDialog.tsx',
+  'modules/flow/web/BatchReceiveDialog.tsx',
+  'modules/documents/web/DocumentExport.tsx',
+  'modules/inbox/web/InboxPage.tsx',
+  'modules/accounts/web/AccountManagement.tsx',
+  'modules/ai/web/AiSettingsPage.tsx',
+  'modules/ai/web/PromptSettingsPage.tsx',
 ];
 /** 页面和栏目登记文件：必须在首屏块里，避免 treeshake 误裁导致导航或校验启动报错 */
 const REQUIRED_IN_FIRST_SCREEN = [
-  'shared/accounts/page-routes.ts',
-  'shared/ai/page-routes.ts',
-  'shared/finance/page-routes.ts',
-  'shared/import/page-routes.ts',
-  'shared/inbox/page-routes.ts',
-  'shared/system/page-routes.ts',
-  'shared/business/sales/pages.ts',
-  'shared/business/operations/pages.ts',
-  'shared/business/flow/pages.ts',
-  'shared/business/lifecycle/pages.ts',
-  'shared/business/overview/pages.ts',
-  'shared/business/sales/field-names.ts',
+  'modules/accounts/shared/page-routes.ts',
+  'modules/ai/shared/page-routes.ts',
+  'modules/finance/shared/page-routes.ts',
+  'modules/import/shared/page-routes.ts',
+  'modules/inbox/shared/page-routes.ts',
+  'modules/system/shared/page-routes.ts',
+  'modules/sales/shared/pages.ts',
+  'modules/operations/shared/pages.ts',
+  'modules/flow/shared/pages.ts',
+  'modules/lifecycle/shared/pages.ts',
+  'modules/overview/shared/pages.ts',
+  'modules/sales/shared/field-names.ts',
 ];
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -189,7 +198,7 @@ test('首屏脚本：入口加上静态引用一路带进来的块，按需加�
     'index.html': { file: 'assets/index.js', isEntry: true, imports: ['_vendor.js'] },
     '_vendor.js': { file: 'assets/vendor.js', imports: ['_icons.js', 'index.html'] },
     '_icons.js': { file: 'assets/icons.js' },
-    'src/finance/pages.ts': { file: 'assets/pages.js', imports: ['_vendor.js'] },
+    'modules/finance/web/pages.ts': { file: 'assets/pages.js', imports: ['_vendor.js'] },
   };
   assert.deepEqual(firstScreenFiles(manifest).sort(), ['assets/icons.js', 'assets/index.js', 'assets/vendor.js']);
 });
@@ -239,10 +248,10 @@ const everyGuarded = (except: string) => NOT_IN_FIRST_SCREEN.filter((s) => s !==
 test('点了才用的窗口、财务段被静态带进首屏的块：拦下，写明哪个文件在哪一块', () => {
   const build = fakeBuild({
     'assets/index.js': ['src/main.tsx'],
-    'assets/shared.js': ['src/flow/CorrectionDialog.tsx'],
-    'assets/lazy.js': everyGuarded('src/flow/CorrectionDialog.tsx'),
+    'assets/shared.js': ['modules/flow/web/CorrectionDialog.tsx'],
+    'assets/lazy.js': everyGuarded('modules/flow/web/CorrectionDialog.tsx'),
   });
-  assert.deepEqual(lazyInFirstScreen(build), ['src/flow/CorrectionDialog.tsx（在首屏的 assets/shared.js 里）']);
+  assert.deepEqual(lazyInFirstScreen(build), ['modules/flow/web/CorrectionDialog.tsx（在首屏的 assets/shared.js 里）']);
 });
 
 test('点了才用的窗口、财务段都在按需加载的块里：放过', () => {
@@ -251,8 +260,8 @@ test('点了才用的窗口、财务段都在按需加载的块里：放过', ()
 });
 
 test('名单里的文件哪一块都找不到：报出来，不当成没问题', () => {
-  const build = fakeBuild({ 'assets/lazy.js': everyGuarded('src/inbox/InboxPage.tsx') });
-  assert.deepEqual(lazyInFirstScreen(build), ['src/inbox/InboxPage.tsx（哪一块里都没有：改了名就更新 NOT_IN_FIRST_SCREEN）']);
+  const build = fakeBuild({ 'assets/lazy.js': everyGuarded('modules/inbox/web/InboxPage.tsx') });
+  assert.deepEqual(lazyInFirstScreen(build), ['modules/inbox/web/InboxPage.tsx（哪一块里都没有：改了名就更新 NOT_IN_FIRST_SCREEN）']);
 });
 
 test('真实构建：首屏脚本 gzip 后不超过上限', () => {

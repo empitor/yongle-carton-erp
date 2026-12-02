@@ -1,28 +1,28 @@
 // 界面实测用的隔离实例：临时目录、纯虚构数据、模型替身，不接触 data/ 或用户配置。账号密码都是虚构的。
 // UI_CHECK_PORT 换端口（默认 3199）；UI_CHECK_REMOTE=1 关掉“本机管理员”，模拟从域名访问。
 // UI_CHECK_REAL_MODEL=1 是真实模型模式（不装模型替身，见 real-model.mts），由 preview.mjs --real-model 设。
-import { sales } from '../../server/sales/index.js';
 import { randomUUID, scryptSync } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { Actor } from '../../server/core/index.ts';
-import type { FlowDocView } from '../../shared/business/index.ts';
+import type { Actor } from '../../modules/core/server/index.ts';
+import type { FlowDocView } from '../../modules/flow/shared/index.js';
 const port = Number(process.env.UI_CHECK_PORT || 3199);
 const remote = process.env.UI_CHECK_REMOTE === '1';
 const realModel = process.env.UI_CHECK_REAL_MODEL === '1';
 process.env.PORT = String(port);
 // 先设好端口等环境变量再加载服务端代码，所以用 import()；引用模块只走公开入口
+await import('../../server/database.ts');
+const { salesReads, saveBusinessRecord } = await import('../../modules/sales/server/index.ts');
 const { createOrderWorkflowFixture } = await import('../../tests/support/assistant-workflow-fixture.ts');
-const { one, rows } = await import('../../server/core/index.ts');
-const { AuthManager, readLoginRecords } = await import('../../server/accounts/index.ts');
+const { AuthManager, readLoginRecords } = await import('../../modules/accounts/server/index.ts');
 const { createApp } = await import('../../server/app.ts');
-const { OperationsService, OrderBatchService } = await import('../../server/operations/index.ts');
-const { FlowService, registerArrival } = await import('../../server/flow/index.ts');
-const { today } = await import('../../shared/core/index.ts');
-const { productSchema, customerSchema, orderSchema } = await import('../../shared/business/index.ts');
+const { OperationsService, OrderBatchService } = await import('../../modules/operations/server/index.ts');
+const { FlowService } = await import('../../modules/flow/server/index.ts');
+const { today } = await import('../../modules/core/shared/index.ts');
+const { productSchema, customerSchema, orderSchema } = await import('../../modules/sales/shared/index.ts');
 const real = realModel ? await (await import('./real-model.mts')).createRealModelSettings() : null;
 // 识别放慢：往 /__ui-check/replies 排一条 { recognition: { chunkDelayMs } }，下一次识别的模型回复按块慢慢吐出来，
 // 页面上看得到“等 AI 读文件 → AI 正在填写”一步步出来。只放慢识别（助手对话照常），排一条放慢一次
@@ -65,7 +65,13 @@ db.close();
 const { pageActor } = await import('../../tests/support/actor-fixture.ts');
 const actor: Actor = pageActor({ id: 'seed', name: '虚构初始化', permissions: ['business:edit', 'import:execute'], role: 'admin' });
 const { store } = f, ops = new OperationsService(store), flow = new FlowService(store);
+const seedWrite = { source: 'manual-ui' as const, operatorId: actor.id, actor };
+const seedCustomer = (input: unknown) => saveBusinessRecord(store, { entity: 'customers', action: 'create', input }, seedWrite);
+const seedProduct = (input: unknown) => saveBusinessRecord(store, { entity: 'products', action: 'create', input }, seedWrite);
+const seedOrder = (input: unknown) => saveBusinessRecord(store, { entity: 'orders', action: 'create', input }, seedWrite);
 const shift = (d: number) => { const t = new Date(today() + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); };
+// 这些已生效单据用于本月启用后的财务检查，月初也要有本月业务。
+const thisMonth = (d: number) => shift(Math.max(d, 1 - Number(today().slice(8, 10))));
 // 种子是补录历史：送货单按单据上的日期出库（真实操作里出库日就是确认那天）
 const confirm = (d: FlowDocView) => { const p = flow.preview(d.id, actor); return flow.confirm(d.id, { previewDigest: p.previewDigest, requestId: randomUUID(), acknowledged: true, ...(d.kind === 'delivery' ? { shipDate: d.date } : {}) }, actor); };
 const customers = ['虚构东海电器有限公司', '虚构明远食品有限公司', '虚构海曙五金制品厂', '虚构北仑灯具有限公司', '虚构慈溪小家电有限公司', '虚构余姚塑料制品有限公司'].map((name, i) => {
@@ -74,7 +80,7 @@ const customers = ['虚构东海电器有限公司', '虚构明远食品有限�
     { name: '虚构主厂区', contact, phone, address, isDefault: true },
     { name: '虚构分厂', contact: '虚构分厂联系人', phone: '0574-2000', address: '虚构分厂路' + (i + 1) + '号' },
   ];
-  return sales(store).createCustomer(customerSchema.parse({ name, contact, phone, address, sites }));
+  return seedCustomer(customerSchema.parse({ name, contact, phone, address, sites }));
 });
 const productDefs = [
   ['电饭煲外箱 3L', 420, 320, 300, 'K=A', 'BC', 0],
@@ -88,7 +94,7 @@ const productDefs = [
   ['塑料件周转箱', 600, 400, 300, 'K=K', 'AB', 5],
 ] as const;
 const products = productDefs.map(([name, length, width, height, material, flute, owner]) =>
-  sales(store).createProduct(
+  seedProduct(
     productSchema.parse({
       name,
       length,
@@ -103,12 +109,12 @@ const products = productDefs.map(([name, length, width, height, material, flute,
     }),
   ),
 );
-sales(store).createProduct(productSchema.parse({ name: '资料不全的临时箱' }));
+seedProduct(productSchema.parse({ name: '资料不全的临时箱' }));
 const suppliers = ['虚构鼎盛纸业', '虚构宏泰纸板厂', '虚构华美瓦楞', '虚构永信纸业'].map((name, i) => ops.saveSupplier({ name, contact: '供应联系人' + i, phone: '0574-1000-00' + i, address: '虚构工业区' + i }, actor));
 const raws = [['BC五层纸板 1250×1000', 1250, 1000, 'K=A', 'BC'], ['BE五层纸板 1400×1100', 1400, 1100, 'B=B', 'BE'], ['B三层纸板 900×700', 900, 700, 'A=A', 'B'], ['E三层纸板 800×600', 800, 600, 'W=A', 'E']] as const;
-const rawItems = raws.map(([name, length, width, material, flute]) => flow.stock.saveItem({ name, kind: 'raw', unit: '张', length, width, height: null, dimensionUnit: 'mm', material, flute, specification: '', notes: '', productId: null }, actor));
-rawItems.forEach((r, i) => [3200, 900, 0, 450][i] && flow.stock.move(r.id, { action: 'in', quantity: String([3200, 900, 0, 450][i]), date: shift(-30), notes: '虚构期初', acknowledged: true, requestId: randomUUID(), expectedVersion: r.version }, actor));
-const finished = products.map((p) => flow.stock.saveItem({ name: p.name, kind: 'finished', unit: '只', length: p.length, width: p.width, height: p.height, dimensionUnit: 'mm', material: p.material, flute: p.flute, specification: '', notes: '', productId: p.id }, actor));
+const rawItems = raws.map(([name, length, width, material, flute]) => ops.saveItem({ name, kind: 'raw', unit: '张', length, width, height: null, dimensionUnit: 'mm', material, flute, specification: '', notes: '', productId: null }, actor));
+rawItems.forEach((r, i) => [3200, 900, 0, 450][i] && ops.move(r.id, { action: 'in', quantity: String([3200, 900, 0, 450][i]), date: shift(-30), notes: '虚构期初', acknowledged: true, requestId: randomUUID(), expectedVersion: r.version }, actor));
+const finished = products.map((p) => ops.saveItem({ name: p.name, kind: 'finished', unit: '只', length: p.length, width: p.width, height: p.height, dimensionUnit: 'mm', material: p.material, flute: p.flute, specification: '', notes: '', productId: p.id }, actor));
 const statusCycle = ['已确认', '已确认', '已确认', '已确认', '待确认', '已确认', '已确认', '已确认', '已取消', '已确认'];
 const finishedOf = (productId: number | null) => {
   const item = finished.find((x) => x.productId === productId);
@@ -125,7 +131,7 @@ const orders = Array.from({ length: 28 }, (_, i) => {
   const two = i % 3 === 0;
   const orderDate = shift(-24 + i), deliveryDate = shift(-24 + i + 7 + (i % 5));
   const lines = [a, ...(two ? [b] : [])].map((p, j) => ({ productId: p.id, productName: p.name, specification: `${p.length}×${p.width}×${p.height}`, quantity: 500 * (1 + ((i + j) % 6)), unit: '只', unitPriceCents: 180 + (i * 37 + j * 91) % 900, notes: '', customerProductCode: 'KH-' + (1000 + i * 3 + j) }));
-  return sales(store).saveOrder(orderSchema.parse({ customerId: c.id, orderDate, deliveryDate, status: statusCycle[i % statusCycle.length], notes: i % 7 === 0 ? '客户要求分批送货' : '', costs: null, externalPurchaseOrder: 'PO-' + (2600 + i), taxRate: 13, taxMode: '含税', roundingPolicy: 'half-up-cent', lines }));
+  return seedOrder(orderSchema.parse({ customerId: c.id, orderDate, deliveryDate, status: statusCycle[i % statusCycle.length], notes: i % 7 === 0 ? '客户要求分批送货' : '', costs: null, externalPurchaseOrder: 'PO-' + (2600 + i), taxRate: 13, taxMode: '含税', roundingPolicy: 'half-up-cent', lines }));
 });
 const confirmedOrders = orders.filter((o) => o.status === '已确认');
 // 财务补充场景用：上个月最后一天的一张已确认送货单（按本月启用财务时是启用前的单据），备注写明，场景脚本按它找。
@@ -133,20 +139,20 @@ const confirmedOrders = orders.filter((o) => o.status === '已确认');
 {
   const prevEnd = shift(-Number(today().slice(8, 10)));
   const p = products[0], quantity = 500;
-  const o = sales(store).saveOrder(orderSchema.parse({ customerId: customers[0].id, orderDate: prevEnd, deliveryDate: prevEnd, status: '已确认', notes: '', costs: null, externalPurchaseOrder: 'PO-虚构启用前', taxRate: 13, taxMode: '含税', roundingPolicy: 'half-up-cent', lines: [{ productId: p.id, productName: p.name, specification: `${p.length}×${p.width}×${p.height}`, quantity, unit: '只', unitPriceCents: 260, notes: '', customerProductCode: '' }] }));
+  const o = seedOrder(orderSchema.parse({ customerId: customers[0].id, orderDate: prevEnd, deliveryDate: prevEnd, status: '已确认', notes: '', costs: null, externalPurchaseOrder: 'PO-虚构启用前', taxRate: 13, taxMode: '含税', roundingPolicy: 'half-up-cent', lines: [{ productId: p.id, productName: p.name, specification: `${p.length}×${p.width}×${p.height}`, quantity, unit: '只', unitPriceCents: 260, notes: '', customerProductCode: '' }] }));
   const l = o.lines[0], fin = finishedOf(l.productId);
-  flow.stock.move(fin.id, { action: 'in', quantity: String(quantity), date: prevEnd, notes: '虚构期初', acknowledged: true, requestId: randomUUID(), expectedVersion: fin.version }, actor);
+  ops.move(fin.id, { action: 'in', quantity: String(quantity), date: prevEnd, notes: '虚构期初', acknowledged: true, requestId: randomUUID(), expectedVersion: fin.version }, actor);
   confirm(flow.save('delivery', { date: prevEnd, plannedDate: prevEnd, customerId: o.customerId, siteId: customers[0].sites[1].id, lines: [{ orderId: o.id, orderLineId: l.id, stockId: fin.id, quantity: String(quantity), notes: '' }], notes: '虚构启用前送货' }, actor));
 }
 for (let i = 0; i < 11; i++) {
   const o = confirmedOrders[i], s = suppliers[i % suppliers.length], r = raws[i % raws.length], item = rawItems[i % rawItems.length];
-  const p = flow.stock.savePurchase({ supplierId: s.id, customerOrderId: i % 2 ? o.id : null, orderDate: shift(-12 + i), expectedDate: shift(-5 + i), status: i % 4 === 3 || i >= 9 ? '待订货' : '已订货', notes: '', lines: [{ name: r[0], stockItemId: item.id, length: r[1], width: r[2], height: null, dimensionUnit: 'mm', material: r[3], flute: r[4], specification: '', notes: '', unit: '张', quantity: String(800 + i * 150), unitPrice: (2.5 + i * 0.13).toFixed(4), priceBasis: 'area' }] }, actor);
+  const p = ops.savePurchase({ supplierId: s.id, customerOrderId: i % 2 ? o.id : null, orderDate: shift(-12 + i), expectedDate: shift(-5 + i), status: i % 4 === 3 || i >= 9 ? '待订货' : '已订货', notes: '', lines: [{ name: r[0], stockItemId: item.id, length: r[1], width: r[2], height: null, dimensionUnit: 'mm', material: r[3], flute: r[4], specification: '', notes: '', unit: '张', quantity: String(800 + i * 150), unitPrice: (2.5 + i * 0.13).toFixed(4), priceBasis: 'area' }] }, actor);
   // 前三张按订货单登记到货（已订货的采购单自动建好订货单），全部合格入库
   if (i < 3) {
     const batches = new OrderBatchService(store), batchId = batches.batchIdOf(p.id);
     if (batchId === null) throw new Error(`种子采购单 ${p.id} 没有自动建好订货单`);
     const b = batches.view(batchId);
-    registerArrival(store, { batchId: b.id }, { expectedVersion: b.version, requestId: randomUUID(), date: shift(-6 + i), reference: 'GYS-SD-' + (700 + i), rows: [{ key: b.rows[0].key, quantity: String(800 + i * 150), rejectedQuantity: '0' }] }, actor);
+    ops.registerArrival({ batchId: b.id }, { expectedVersion: b.version, requestId: randomUUID(), date: thisMonth(-6 + i), reference: 'GYS-SD-' + (700 + i), rows: [{ key: b.rows[0].key, quantity: String(800 + i * 150), rejectedQuantity: '0' }] }, actor);
   }
 }
 for (let i = 0; i < 12; i++) {
@@ -156,15 +162,16 @@ for (let i = 0; i < 12; i++) {
   if (i === 11) continue;
   if (i < 8) {
     const good = i < 6 ? String(l.quantity) : String(Math.floor(l.quantity / 2));
-    confirm(flow.save('production', { date: shift(-8 + i), taskId: task.id, productId: l.productId, finishedStockId: fin.id, goodQuantity: good, scrapQuantity: String(i * 3), operator: '虚构机长' + (i % 3), materials: [{ stockId: rawItems[0].id, issued: String(Math.ceil(l.quantity / 4)), returned: '0' }] }, actor));
+    confirm(flow.save('production', { date: thisMonth(-8 + i), taskId: task.id, productId: l.productId, finishedStockId: fin.id, goodQuantity: good, scrapQuantity: String(i * 3), operator: '虚构机长' + (i % 3), materials: [{ stockId: rawItems[0].id, issued: String(Math.ceil(l.quantity / 4)), returned: '0' }] }, actor));
     if (i < 5) {
       const ship = i < 3 ? String(l.quantity) : String(Math.floor(l.quantity / 2));
-      const d = flow.save('delivery', { date: shift(-5 + i), plannedDate: shift(-5 + i), customerId: o.customerId, siteId: null, lines: [{ orderId: o.id, orderLineId: l.id, stockId: fin.id, quantity: ship, notes: '' }], notes: '' }, actor);
+      const date = thisMonth(-5 + i);
+      const d = flow.save('delivery', { date, plannedDate: date, customerId: o.customerId, siteId: null, lines: [{ orderId: o.id, orderLineId: l.id, stockId: fin.id, quantity: ship, notes: '' }], notes: '' }, actor);
       if (i < 4) confirm(d);
     }
   }
 }
-const { InboxService } = await import('../../server/inbox/index.ts');
+const { InboxService } = await import('../../modules/inbox/server/index.ts');
 const inbox = new InboxService(f.store);
 const nowIso = (m: number) => new Date(Date.now() - m * 60000).toISOString();
 const { FILES } = await import('./real-suite-files.mjs');
@@ -173,10 +180,10 @@ inbox.ingest({ channel: 'wecom_bot', externalId: 'v2', senderName: '李工', con
 inbox.ingest({ channel: 'wecom_bot', externalId: 'v3', senderName: '虚构华美瓦楞', conversation: '虚构华美瓦楞', kind: 'text', text: '明天上午送BC五层纸板800张，请安排卸货。', receivedAt: nowIso(95) });
 inbox.ingest({ channel: 'wecom_bot', externalId: 'v4', senderName: '张会计', conversation: '虚构北仑灯具', kind: 'image', file: { name: '手写订单照片.png', mime: 'image/png', bytes: Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEBgIApD5fRAAAAABJRU5ErkJggg==','base64')) }, receivedAt: nowIso(180) });
 inbox.ingest({ channel: 'manual', externalId: 'v5', kind: 'text', text: '客户电话：月底对账单已发，请核对。', receivedAt: nowIso(600) });
-// 三家机器人连本机假服务端（tests/import/bot-fakes.ts），不会连到真的企业微信、飞书、钉钉；
+// 三家机器人连本机假服务端（modules/inbox/tests/bot-fakes.ts），不会连到真的企业微信、飞书、钉钉；
 // 填 tests/import/bot-fakes-http.ts 里的虚构凭据能看到“已连接”，填别的看“连接被拒绝”。Secret 只在这个临时目录里，不加密
-const { inboxBots, BotSettings } = await import('../../server/inbox/index.ts');
-const { startFakeBots } = await import('../../tests/import/bot-fakes.ts');
+const { inboxBots, BotSettings } = await import('../../modules/inbox/server/index.ts');
+const { startFakeBots } = await import('../../modules/inbox/tests/bot-fakes.ts');
 const fakeBots = await startFakeBots();
 const botSettings = new BotSettings(join(f.dir, 'bots.sqlite'), { protect: (v) => v, unprotect: (v) => v });
 const bots = inboxBots(f.store, botSettings, {
@@ -193,11 +200,11 @@ const { receiptAi } = f.deps;
 // 订单那份是“聊天验收客户”的：第 1 行“聊天纸箱甲 300×200×150”已有归属该客户的同名产品（规格没写单位，作为候选待确认），第 2 行要新建产品。
 if (!real) {
   const { imageFixture } = await import('../../tests/support/import-fixtures.ts');
-  const { prepareArrivalRecognition } = await import('../../server/import/index.ts');
-  const buyer = one(store.db, rows.customers.pick({ id: true }), "SELECT id FROM customers WHERE name='聊天验收客户'");
+  const { prepareArrivalRecognition } = await import('../../modules/import/server/index.ts');
+  const buyer = salesReads.namedVersions(store, 'customers').find(({ name }) => name === '聊天验收客户');
   if (!buyer) throw new Error('助手夹具里没有“聊天验收客户”');
-  const old = sales(store).createProduct(productSchema.parse({ name: '聊天纸箱甲', length: 300, width: 200, height: 150, dimensionUnit: 'mm', material: 'K=A', flute: 'B', priceCents: 0, customerId: buyer.id }));
-  sales(store).saveOrder(orderSchema.parse({ customerId: buyer.id, orderDate: shift(-90), deliveryDate: shift(-80), status: '已取消', notes: '虚构老订单', costs: null, externalPurchaseOrder: 'PO-虚构老单', taxRate: 13, taxMode: '含税', roundingPolicy: 'half-up-cent', lines: [{ productId: old.id, productName: old.name, specification: '300×200×150', quantity: 100, unit: '只', unitPriceCents: 123, notes: '', customerProductCode: '' }] }));
+  const old = seedProduct(productSchema.parse({ name: '聊天纸箱甲', length: 300, width: 200, height: 150, dimensionUnit: 'mm', material: 'K=A', flute: 'B', priceCents: 0, customerId: buyer.id }));
+  seedOrder(orderSchema.parse({ customerId: buyer.id, orderDate: shift(-90), deliveryDate: shift(-80), status: '已取消', notes: '虚构老订单', costs: null, externalPurchaseOrder: 'PO-虚构老单', taxRate: 13, taxMode: '含税', roundingPolicy: 'half-up-cent', lines: [{ productId: old.id, productName: old.name, specification: '300×200×150', quantity: 100, unit: '只', unitPriceCents: 123, notes: '', customerProductCode: '' }] }));
   const order = (await f.imports.upload(imageFixture(), '虚构客户订单.png', false)).workspace;
   await f.imports.analyze(order.id, { expectedRevision: order.revision }, undefined, actor);
   const arrival = (await f.imports.upload(imageFixture(true), '虚构供应商送货单.jpg', false, 'arrival')).workspace;
@@ -205,8 +212,8 @@ if (!real) {
   await receiptAi.analyze(source.id, { force: false }, actor);
 }
 // 出错记录和运行日志放在这个实例的临时目录里；助手的只读工具接法和 server/index.ts 一样
-const { ProblemLog, hasProxyHeaders } = await import('../../server/core/index.ts');
-const { RunLog, captureProcessOutput, programSource } = await import('../../server/system/index.ts');
+const { ProblemLog, hasProxyHeaders } = await import('../../modules/core/server/index.ts');
+const { RunLog, captureProcessOutput, programSource } = await import('../../modules/system/server/index.ts');
 const problems = new ProblemLog(join(f.dir, 'logs', 'problems.sqlite'));
 const runLog = new RunLog(join(f.dir, 'logs', 'run.log'));
 captureProcessOutput(runLog);
@@ -229,7 +236,7 @@ if (!real) {
 }
 const backupRoot = mkdtempSync(join(tmpdir(), 'erp-ui-check-backups-'));
 // 页面用的助手和正式装配（server/index.ts）一样一次给全；提示词表同一张也挂设置页，备份目录是这个实例自己的临时目录
-const { AssistantManager } = await import('../../server/assistant/index.ts');
+const { AssistantManager } = await import('../../modules/assistant/server/index.ts');
 const promptModules = f.deps.prompts;
 const assistant = new AssistantManager({
   store: f.store, ai: f.settings, prompts: promptModules, imports: f.imports, execution: f.execution, receiptAi,
@@ -242,7 +249,7 @@ const { createServer } = await import('node:http');
 /**
  * 模拟从域名访问（--remote，或请求带转发头）时给登录状态补上“从域名进来”才有的两样：虚构备案号（看页面底部的备案号，
  * scripts/ui-check/flow-filing.mjs）和 proxyAccess（登录页据此显示“自动登录”的勾，scripts/ui-check/flow-account.mjs）。
- * 真实服务只在部署模式的域名入口带出（server/accounts/auth-router.ts，tests/core/deployment.test.ts 守着）；这个实例没开部署模式，在这里补。
+ * 真实服务只在部署模式的域名入口带出（modules/accounts/server/auth-router.ts，tests/core/deployment.test.ts 守着）；这个实例没开部署模式，在这里补。
  * 只补页面看到的登录状态：服务端仍按本机入口办，勾了“自动登录”也只给 8 小时，真给 7 天由 tests/core/deployment.test.ts 守。
  */
 const FAKE_FILING = { icp: '虚构ICP备00000000号' };

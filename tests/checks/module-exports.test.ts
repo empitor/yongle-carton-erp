@@ -18,10 +18,10 @@ import {
 } from './module-baseline.js';
 import { exportCounts, exportFacts, exportMigrations, isExit, projectInput, unusedExports, type ExportFacts } from './module-exports.js';
 
-const SALES = 'server/sales/index.ts';
-const PAGES = 'src/finance/pages.ts';
-/** 用 SALES 的别的模块里的虚构文件（订单服务） */
-const USER = 'server/orders/sample.ts';
+const SALES = 'modules/sales/server/index.ts';
+const PAGES = 'modules/finance/web/pages.ts';
+/** 用 SALES 的别的模块里的虚构文件（业务总览） */
+const USER = 'modules/overview/server/sample.ts';
 
 /** 虚构的小项目：路径要用真有的出口文件，内容全是样例给的 */
 function project(texts: Record<string, string>): ExportFacts {
@@ -61,7 +61,7 @@ test('出口里没人用的名字和每个模块的出口个数只许变少（�
 });
 
 test('回归：新加一个没人用的导出被拦，出口个数变多被拦', () => {
-  const user = "import { sales } from '../sales/index.js';";
+  const user = "import { sales } from '../../sales/server/index.js';";
   const before = project({ [SALES]: "export { sales } from './service.js';", [USER]: user });
   const after = project({ [SALES]: "export { sales } from './service.js';\nexport const extra = 1;", [USER]: user });
   assert.deepEqual(unusedExports(before), []);
@@ -75,14 +75,14 @@ test('回归：模块自己经出口引自己的、只为加载的引用不算�
   const exit = 'export const a = 1;';
   const unused = ['没人用 a'];
   const cases: [importer: string, text: string, expected: string[]][] = [
-    ['server/sales/sample.ts', "import { a } from './index.js';", unused],
-    ['server/orders/sample.ts', "import '../sales/index.js';", unused],
-    ['server/orders/sample.ts', "export const load = async () => { await import('../sales/index.js'); };", unused],
-    ['server/orders/sample.ts', "await Promise.all([import('../sales/index.js'), import('../flow/index.js')]);", unused],
+    ['modules/sales/server/sample.ts', "import { a } from './index.js';", unused],
+    ['modules/overview/server/sample.ts', "import '../../sales/server/index.js';", unused],
+    ['modules/overview/server/sample.ts', "export const load = async () => { await import('../../sales/server/index.js'); };", unused],
+    ['modules/overview/server/sample.ts', "await Promise.all([import('../../sales/server/index.js'), import('../../flow/server/index.js')]);", unused],
     // 写着路径的文字不是引用
-    ['scripts/sample.mjs', "spawn('node', ['server/sales/index.ts']);", unused],
-    ['tests/business/sample.test.ts', "import { a } from '../../server/sales/index.js';", []],
-    ['scripts/sample.mjs', "const { a } = await import('../server/sales/index.ts');", []],
+    ['scripts/sample.mjs', "spawn('node', ['modules/sales/server/index.ts']);", unused],
+    ['tests/business/sample.test.ts', "import { a } from '../../modules/sales/server/index.js';", []],
+    ['scripts/sample.mjs', "const { a } = await import('../modules/sales/server/index.ts');", []],
   ];
   for (const [importer, text, expected] of cases) {
     const facts = project({ [SALES]: exit, [importer]: text });
@@ -91,51 +91,51 @@ test('回归：模块自己经出口引自己的、只为加载的引用不算�
   }
   const both = project({
     [SALES]: exit,
-    'scripts/sample.mjs': "import { a } from '../server/sales/index.ts';",
-    'server/orders/sample.ts': "import { a } from '../sales/index.js';",
-    'tests/business/sample.test.ts': "import { a } from '../../server/sales/index.js';",
+    'scripts/sample.mjs': "import { a } from '../modules/sales/server/index.ts';",
+    'modules/overview/server/sample.ts': "import { a } from '../../sales/server/index.js';",
+    'tests/business/sample.test.ts': "import { a } from '../../modules/sales/server/index.js';",
   });
-  assert.deepEqual(both.exits[0].names, [{ name: 'a', line: 1, users: ['订单服务', '测试', '脚本'] }]);
+  assert.deepEqual(both.exits[0].names, [{ name: 'a', line: 1, users: ['业务总览', '测试', '脚本'] }]);
 });
 
 test('回归：转手别的模块出口的名字算转手方用了，星号和具名一样；转出去的名字在转手方照样要有人用', () => {
-  // 订单服务的出口转手客户产品订单的两个名字，下游是装配
-  const forwarder = 'server/orders/index.ts';
-  const unused = (name: string) => ({ module: '订单服务', file: forwarder, line: 1, what: '没人用 ' + name });
-  for (const line of ["export * from '../sales/index.js';", "export { a, b } from '../sales/index.js';"]) {
+  // 业务总览的出口转手客户产品订单的两个名字，下游是装配
+  const forwarder = 'modules/overview/server/index.ts';
+  const unused = (name: string) => ({ module: '业务总览', file: forwarder, line: 1, what: '没人用 ' + name });
+  for (const line of ["export * from '../../sales/server/index.js';", "export { a, b } from '../../sales/server/index.js';"]) {
     const cases: [downstream: string, expected: string[]][] = [
-      ["import { a } from './orders/index.js';", ['b']],
-      ["import './orders/index.js';", ['a', 'b']],
+      ["import { a } from '../modules/overview/server/index.js';", ['b']],
+      ["import '../modules/overview/server/index.js';", ['a', 'b']],
     ];
     for (const [downstream, expected] of cases) {
       const facts = project({ [SALES]: 'export const a = 1, b = 2;', [forwarder]: line, 'server/sample.ts': downstream });
       assert.deepEqual(unusedExports(facts), expected.map(unused), line + downstream);
       const upstream = facts.exits.find((e) => e.file === SALES);
-      assert.deepEqual(upstream?.names.map((n) => n.users), [['订单服务'], ['订单服务']], line + downstream);
+      assert.deepEqual(upstream?.names.map((n) => n.users), [['业务总览'], ['业务总览']], line + downstream);
       assert.deepEqual(facts.unclear, [], line + downstream);
     }
   }
 });
 
 test('回归：export * 转手的名字被本文件同名导出盖掉的，转出去的是本地的，不算用了来源的', () => {
-  const forwarder = 'server/orders/index.ts';
+  const forwarder = 'modules/overview/server/index.ts';
   const facts = project({
     [SALES]: 'export const a = 1, b = 2;',
-    [forwarder]: "export * from '../sales/index.js';\nexport const b = 3;",
-    'server/sample.ts': "import { a, b } from './orders/index.js';",
+    [forwarder]: "export * from '../../sales/server/index.js';\nexport const b = 3;",
+    'server/sample.ts': "import { a, b } from '../modules/overview/server/index.js';",
   });
   assert.deepEqual(unusedExports(facts), [{ module: '客户产品订单', file: SALES, line: 1, what: '没人用 b' }]);
   assert.deepEqual(
     facts.exits.map((e) => [e.file, e.names.map((n) => n.users)]),
     [
       [forwarder, [['装配'], ['装配']]],
-      [SALES, [['订单服务'], []]],
+      [SALES, [['业务总览'], []]],
     ],
   );
 });
 
 test('回归：各种引用写法认得出取了哪些名字，不会悄悄当成全用', () => {
-  const from = "'../sales/index.js'";
+  const from = "'../../sales/server/index.js'";
   const cases: [text: string, names: string[]][] = [
     [`import { a, b as other } from ${from};`, ['a', 'b']],
     [`import type { a } from ${from};`, ['a']],
@@ -163,21 +163,21 @@ test('回归：各种引用写法认得出取了哪些名字，不会悄悄当�
     [`import(${from}).then((m) => ({ default: m.a }));`, ['a']],
     [`import(${from}).then(({ b }) => b());`, ['b']],
     [`const Page = lazy(() => import(${from}));`, ['default']],
-    [`const [{ a }, flow] = await Promise.all([import(${from}), import('../flow/index.js')]);`, ['a']],
+    [`const [{ a }, flow] = await Promise.all([import(${from}), import('../../flow/server/index.js')]);`, ['a']],
     [`type A = import(${from}).a;\ntype B = (typeof import(${from}))['b'];`, ['a', 'b']],
     [`const { c } = require(${from});`, ['c']],
-    ["const path = '../sales/index.js';\nconst { a } = await import(`../sales/index.js`);", ['a']],
+    ["const path = '../../sales/server/index.js';\nconst { a } = await import(`../../sales/server/index.js`);", ['a']],
   ];
   for (const [text, names] of cases) assert.deepEqual(takenBy(text), { names, unclear: [] }, text);
   const lazyPage = project({
     [PAGES]: "export { default as FinancePages } from './FinancePages';",
-    'src/sample.tsx': "export const P = lazy(() => import('./finance/pages').then((m) => ({ default: m.FinancePages })));",
+    'src/sample.tsx': "export const P = lazy(() => import('../modules/finance/web/pages').then((m) => ({ default: m.FinancePages })));",
   });
   assert.deepEqual(lazyPage.exits[0].names, [{ name: 'FinancePages', line: 1, users: ['前端-装配'] }]);
 });
 
 test('回归：认不出取了哪些名字的写法列出来，不算有人用', () => {
-  const from = "'../sales/index.js'";
+  const from = "'../../sales/server/index.js'";
   const cases: [text: string, names: string[]][] = [
     [`import * as sales from ${from};\nuse(sales);`, []],
     [`import * as sales from ${from};\nsales.a; export { sales };`, ['a']],
@@ -188,7 +188,7 @@ test('回归：认不出取了哪些名字的写法列出来，不算有人用',
     [`import * as sales from ${from};\nuse({ sales });`, []],
     [`export * as space from ${from};`, []],
     // 目标是拼出来的：解析器认得引了谁，看不出取了什么
-    [`const dir = '../sales';\nconst m = await import(dir + '/index.js');`, []],
+    [`const dir = '../../sales/server';\nconst m = await import(dir + '/index.js');`, []],
   ];
   for (const [text, names] of cases) {
     const found = takenBy(text);
@@ -213,8 +213,8 @@ test('回归：出口的各种导出写法都算得到，export * 顺着展开',
   const facts = project({
     [SALES]: index,
     // 转出的目标内容不用读，export * 的才读
-    'server/sales/orders.ts': "export const starred = 1;\nexport default starred;\nexport * from './records.js';\nexport * from 'zod';",
-    'server/sales/records.ts': 'export const nested = 1;\nexport const one = 2;',
+    'modules/sales/server/orders.ts': "export const starred = 1;\nexport default starred;\nexport * from './records.js';\nexport * from 'zod';",
+    'modules/sales/server/records.ts': 'export const nested = 1;\nexport const one = 2;',
   });
   assert.deepEqual(
     facts.exits[0].names.map((n) => n.name),
@@ -225,12 +225,12 @@ test('回归：出口的各种导出写法都算得到，export * 顺着展开',
     facts.exits[0].names.filter((n) => ['nested', 'starred'].includes(n.name)).map((n) => n.line),
     [3, 3],
   );
-  assert.deepEqual(facts.unclear.map((u) => u.file + ' ' + u.target), ['server/sales/orders.ts zod']);
+  assert.deepEqual(facts.unclear.map((u) => u.file + ' ' + u.target), ['modules/sales/server/orders.ts zod']);
 });
 
 test('出口文件是别的模块能引的那几个：index.ts 和按需加载的入口', () => {
-  const exits = [SALES, PAGES, 'src/finance/related-pages.ts', 'shared/core/index.ts'];
-  // shared/core/pages.ts 是页面地址册子，别的模块经 shared/core/index.ts 拿
-  const others = ['shared/core/pages.ts', 'server/core/schema/index.ts', 'server/index.ts', 'server/sales/service.ts'];
+  const exits = [SALES, 'modules/finance-facts/server/index.ts', PAGES, 'modules/finance/web/related-pages.ts', 'modules/core/shared/index.ts'];
+  // modules/core/shared/pages.ts 是页面地址册子，别的模块经 modules/core/shared/index.ts 拿
+  const others = ['modules/core/shared/pages.ts', 'modules/core/schema/index.ts', 'server/index.ts', 'modules/sales/server/service.ts'];
   assert.deepEqual([...exits, ...others].filter(isExit), exits);
 });

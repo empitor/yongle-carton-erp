@@ -1,14 +1,14 @@
 // 订单识别工作区：并发和过期修订、多文件隔离、删除和取消、客户产品关联、同一原件同时正式导入、后台识别
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { localAdministratorActor, Store, AppError, count } from '../../server/core/index.js';
+import { localAdministratorActor, Store, AppError, count } from '../../modules/core/server/index.js';
 import { docxFixture, imageFixture } from '../support/import-fixtures.js';
-import { ImportExecutionService } from '../../server/import/import-execution.js';
-import { customerSchema, productSchema } from '../../shared/business/index.js';
+import { ImportExecutionService } from '../../modules/import/server/import-execution.js';
+import { customerSchema, productSchema } from '../../modules/sales/shared/index.js';
 import { filledForm, fixture, holdModel, importWorkspace, recognized, tempDir, testImports } from '../support/order-import-fixture.js';
 import { httpError } from '../support/fake-deepseek.js';
 
@@ -161,16 +161,16 @@ test('档案候选不等于自动关联；标准草稿使用正式字段名，�
     store = new Store(':memory:');
   try {
     let w = await recognized(f);
-    const customer = sales(store).createCustomer({
+    const customer = salesWrites(store).createCustomer({
       name: '宁波虚构客户有限公司',
       contact: '',
       phone: '',
       address: '',
       notes: '',
     });
-    const { matchDraft } = await import('../../server/import/matching.js'),
-      { standardOrderDraft } = await import('../../server/import/standard-order.js');
-    const before = JSON.stringify(sales(store).customers()),
+    const { matchDraft } = await import('../../modules/import/server/matching.js'),
+      { standardOrderDraft } = await import('../../modules/import/server/standard-order.js');
+    const before = JSON.stringify(salesWrites(store).customers()),
       matches = matchDraft(store, w);
     assert.ok(matches.customerCandidates.some((c) => c.id === customer.id));
     assert.equal(w.mapping, undefined);
@@ -182,7 +182,7 @@ test('档案候选不等于自动关联；标准草稿使用正式字段名，�
     assert.deepEqual([candidate.fields.taxRate, candidate.fields.taxText], [13, '13']);
     assert.equal(candidate.validatedInput, null);
     assert.equal(candidate.writesEnabled, false);
-    assert.equal(JSON.stringify(sales(store).customers()), before);
+    assert.equal(JSON.stringify(salesWrites(store).customers()), before);
   } finally {
     store.close();
     f.close();
@@ -230,9 +230,9 @@ test('同一原件两份工作区同时正式导入：只成一张订单、台�
     store = new Store(':memory:'),
     f = importWorkspace(() => ({ header, lines: [line], warnings: [] }), { store, archiveDirectory: archive.dir }),
     actor = pageActor({ id: 'tester', name: '虚构业务员', permissions: ['business:edit', 'import:execute'] });
-  sales(store).createCustomer(customerSchema.parse({ name: header.buyerName }));
+  salesWrites(store).createCustomer(customerSchema.parse({ name: header.buyerName }));
   const { productName: _name, specification: _spec, quantity: _q, unit: _u, unitPrice: _p, ...size } = line;
-  sales(store).createProduct(productSchema.parse({ name: line.productName, ...size, length: 300, width: 200, height: 150 }));
+  salesWrites(store).createProduct(productSchema.parse({ name: line.productName, ...size, length: 300, width: 200, height: 150 }));
   const manager = f.manager,
     service = new ImportExecutionService(store, manager);
   try {
@@ -256,7 +256,7 @@ test('同一原件两份工作区同时正式导入：只成一张订单、台�
       service.execute(b.id, { expectedRevision: pb.plan.source.revision, previewDigest: pb.previewDigest, acknowledged: true }, actor),
     ]);
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
-    assert.equal(sales(store).orders().length, 1);
+    assert.equal(salesWrites(store).orders().length, 1);
     assert.equal(count(store.db, 'SELECT COUNT(*) n FROM import_executions'), 1);
   } finally {
     f.close();

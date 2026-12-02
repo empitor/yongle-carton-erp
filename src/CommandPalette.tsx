@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import '../shared/business/index';
-import '../shared/import/index';
-import { pageHref, pageTitle } from '../shared/core/index';
-import { readCatalog } from './recordkit/index';
-import { useBackLayer, loadingText } from './ui/index';
-import { catalogItems, searched, type PaletteItem as Item } from './palette-items';
+import "../shared/business-pages/index.js";
+import '../modules/import/shared/index';
+import { pageHref, pageTitle } from '../modules/core/shared/index';
+import { useBackLayer, loadingText } from '../modules/core/web/index';
+import type { PaletteItem as Item } from './palette-items';
 /**
  * 顶栏“新建”菜单和这里的“操作”用同一份清单、同一套叫法。
  * financeOnly：纯财务账号不显示。都要业务编辑权限，只读账号不显示。
@@ -25,8 +24,7 @@ const MAX_PER_GROUP = 8;
 /** 当前账号能用的“操作”：新建、安排、登记都要业务编辑权限，只读账号一个都不给。 */
 export const paletteActions = (canEdit: boolean): Item[] => (canEdit ? actions : []);
 
-/** Ctrl+K：跨模块搜索单号、客户、产品和常用操作。打开时才读取数据。 */
-export default function CommandPalette({ close, canEdit }: { close: () => void; canEdit: boolean }) {
+function usePaletteSearch(canEdit: boolean, close: () => void) {
   const [query, setQuery] = useState(''),
     [records, setRecords] = useState<Item[]>([]),
     [loading, setLoading] = useState(true),
@@ -39,8 +37,10 @@ export default function CommandPalette({ close, canEdit }: { close: () => void; 
   useEffect(() => {
     input.current?.focus();
     let alive = true;
-    readCatalog(searched)
-      .then((lists) => {
+    void import('./palette-items')
+      .then(async ({ readSearchCatalog, catalogItems }) => {
+        if (!alive) return;
+        const lists = await readSearchCatalog();
         if (alive) setRecords(catalogItems(lists));
       })
       .catch(() => {
@@ -52,7 +52,8 @@ export default function CommandPalette({ close, canEdit }: { close: () => void; 
     return () => {
       alive = false;
     };
-  }, []);  const results = useMemo(() => {
+  }, []);
+  const results = useMemo(() => {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean),
       counts = new Map<string, number>();
     return items.filter((item) => {
@@ -70,6 +71,12 @@ export default function CommandPalette({ close, canEdit }: { close: () => void; 
     close();
     location.hash = item.target;
   };
+  return { query, setQuery, loading, active, setActive, input, results, open };
+}
+
+/** Ctrl+K：跨模块搜索单号、客户、产品和常用操作。打开时才读取数据。 */
+export default function CommandPalette({ close, canEdit }: { close: () => void; canEdit: boolean }) {
+  const { query, setQuery, loading, active, setActive, input, results, open } = usePaletteSearch(canEdit, close);
   return (
     <div
       className="palette-overlay"

@@ -11,9 +11,9 @@ const open = async (hash) => {
   await page.locator('main tbody tr').first().waitFor();
 };
 const api = (path) => page.evaluate(async (p) => (await fetch(p)).json(), path);
-// 列表里树形的名称列：附属品前面带“├ / └”
+// 列表里树形的名称列（产品 record-tree-cell、库存品 stock-tree-cell）：附属品前面带“├ / └”
 const treeNames = () =>
-  page.locator('main tbody tr td.record-tree-cell').evaluateAll((cells) =>
+  page.locator('main tbody tr :is(td.record-tree-cell, td.stock-tree-cell)').evaluateAll((cells) =>
     cells.map((c) => (c.querySelector('.record-tree-branch') ? (c.querySelector('.is-last') ? '└ ' : '├ ') : '') + c.textContent.trim()),
   );
 const step = (name, fn) => stepOn(page, name, fn);
@@ -112,7 +112,7 @@ await step('订单编辑窗明细', async () => {
 });
 
 // 编辑已有订单时先读“只在这张订单里的产品”（换客户要用）；第一次故意回 500，点“重试”后按钮马上变成不可点的
-// “正在重试…”（人看得出点上了），第二次读到以后红字和按钮都消失（src/editors/order-customer-change.ts 的 soleRetryButton）
+// “正在重试…”（人看得出点上了），第二次读到以后红字和按钮都消失（modules/sales/web/order-customer-change.ts 的 soleRetryButton）
 await step('订单编辑窗读失败后重试', async () => {
   const errorsBefore = consoleErrors.length;
   let calls = 0,
@@ -208,7 +208,7 @@ await step('今日分组', async () => {
 });
 
 // 今日：明细规格和产品现在对不上的订单已经进了别的分组时，提示挂在那一行下面，不再在“要核对订单”里多列一次
-// （src/records/today-groups.ts 的 specCheckOrders）。造一张两行的订单：一行照常，一行规格写错；看完取消掉
+// （modules/overview/web/today-groups.ts 的 specCheckOrders）。造一张两行的订单：一行照常，一行规格写错；看完取消掉
 await step('今日规格对不上的订单只出现一次', async () => {
   const stock = (await api('/api/warehouse/items?kind=finished')).find((s) => s.availableUnits >= 20000 && s.length && s.width && s.dimensionUnit);
   if (!stock) throw new Error('种子里没有带尺寸、有库存的成品');

@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { toolCatalog } from '../../server/assistant/tool-catalog.ts';
+import { toolCatalog } from '../../modules/assistant/server/tool-catalog.ts';
 import { loadScenes } from '../../scripts/ui-check/real-scenes.mjs';
 import { toolListChecks } from '../../scripts/ui-check/real-scenes-kit.mjs';
 import { compareRuns, expectedTools, judge, summarize, validateScenarios, worstLevel } from '../../scripts/ui-check/real-suite-judge.mjs';

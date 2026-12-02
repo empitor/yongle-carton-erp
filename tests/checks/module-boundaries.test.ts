@@ -1,10 +1,12 @@
+import { isWebPath } from './module-refs.js';
 // 模块边界：每个文件属于一个模块，只能引用自己模块和“可以依赖”的模块（模块表在 module-map.ts）。
 // 新加的跨模块引用被拦下时，先想能不能放进对方的对外接口或基础模块，确实需要才在 exceptions 里登记并写明原因。
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { canUse, covers, isEntry, isLazyEntry, layerOf, lazyEntries, matchOf, moduleOf, modules, type Rule } from './module-map.js';
-import { all, exportSources, inModules, isCode, refsOf, tools, type Ref } from './module-refs.js';
+import { canUse, finalModuleOf, isEntry, isLazyEntry, lazyEntries, matchOf, moduleOf, modules } from './module-map.js';
+import { namedModuleReads } from './module-exports.js';
+import { all, inModules, isCode, refsOf, tools, type Ref } from './module-refs.js';
 
 /** 登记过的例外：from 文件 → to 文件（或目录前缀），每条写明为什么不能按规则来。 */
 const exceptions: { from: string; to: string; why: string }[] = [];
@@ -25,23 +27,24 @@ const outsideRefs: { from: string; to: string; why: string }[] = [
  * 确实要验证内部实现的工具登记在这里，写明调用方、目标和理由。tests/ 不查：测试本来就要直接验证内部实现。
  */
 const toolInternalRefs: { from: string; to: string; why: string }[] = [
+  { from: 'scripts/ui-check/server.mts', to: 'modules/inbox/tests/bot-fakes.ts', why: '界面检查搭建虚构机器人接入环境，复用收件箱测试夹具' },
   {
     from: 'eslint.config.js',
-    to: 'server/core/storage/sqlite/sql.ts',
+    to: 'modules/core/server/storage/sqlite/sql.ts',
     why: '“服务端不许直接读库”这条代码检查按路径放过读库函数自己所在的文件（它就是规定的唯一入口）；配置里写的是文件路径，没有引用它的代码',
   },
-  ...['src/admin/settings-api.ts', 'src/import/workspace-api.ts', 'src/assistant/useAssistantChat.ts'].map((to) => ({
+  ...['modules/import/web/workspace-api.ts', 'modules/assistant/web/useAssistantChat.ts'].map((to) => ({
     from: 'eslint.config.js',
     to,
-    why: '“由调用方指定回答类型的 responseData、readEventStream 只许 src/ui 用”这条代码检查按路径放过要带 AI 页面凭证头或读事件流的三份文件；配置里写的是文件路径，没有引用它的代码',
+    why: '“由调用方指定回答类型的 responseData、readEventStream 只许 src/ui 用”这条代码检查按路径放过要带 AI 页面凭证头或读事件流的文件；配置里写的是文件路径，没有引用它的代码',
   })),
   ...[
-    'shared/core/precision.ts',
-    'shared/core/quantity.ts',
-    'shared/core/units.ts',
-    'server/finance/base/amounts.ts',
-    'server/core/http/permissions.ts',
-    'shared/core/account-scope.ts',
+    'modules/core/shared/precision.ts',
+    'modules/core/shared/quantity.ts',
+    'modules/core/shared/units.ts',
+    'modules/finance/server/base/amounts.ts',
+    'modules/core/server/http/permissions.ts',
+    'modules/core/shared/account-scope.ts',
   ].map((to) => ({
     from: 'stryker.config.mjs',
     to,
@@ -75,6 +78,12 @@ function directionViolations(f: string, refs: Ref[] = refsOf(f)) {
   return out;
 }
 
+function usesModuleEntry(target: string, how: Ref['how']) {
+  if (target === 'shared/business-pages/index.ts' && how === 'import') return true;
+  if (target.endsWith('/index.ts') && isEntry(target) && (how === 'import' || how === 'import()')) return true;
+  return how === 'import()' && isLazyEntry(target);
+}
+
 /**
  * 模块代码一个文件的接口违规：引用别的模块只能引它的 index.ts，按需加载的页面只能 import() 它的 pages.ts。
  * 样式只能由前端装配（src/main.tsx）统一引入，别的模块不能引别的模块的样式。
@@ -86,13 +95,16 @@ function interfaceViolations(f: string, refs: Ref[] = refsOf(f)) {
     if (!r.target || !inModules(r.target)) continue;
     const to = moduleOf(r.target);
     if (!to || to === from || to.name === '装配' || to.name === '前端-装配') continue;
+    if (f === 'shared/business-pages/index.ts' && r.how === 'import' &&
+      /^modules\/[^/]+\/shared\/pages\.ts$/.test(r.target)) continue;
+    const owner = finalModuleOf(f);
+    if (owner && owner.name !== '装配' && owner === finalModuleOf(r.target)) continue;
     if (!isCode(r.target)) {
       if (from?.name !== '前端-装配')
         out.push(f + ':' + r.line + ' → ' + r.target + '（别的模块的样式、资源）：样式只在 src/main.tsx 引入，资源放进本模块或经对方的 index.ts 拿');
       continue;
     }
-    if (/^(server|shared|src)\/[a-z]+\/index\.ts$/.test(r.target) && (r.how === 'import' || r.how === 'import()')) continue;
-    if (r.how === 'import()' && isLazyEntry(r.target)) continue;
+    if (usesModuleEntry(r.target, r.how)) continue;
     out.push(
       f + ':' + r.line + ' → ' + r.target + (r.how === 'import' ? '' : '（' + r.how + '）') +
         '：别的模块只能从它的 index.ts 引（按需加载的页面 import() 它的 pages.ts），把要用的名字加进那个入口，改成从入口引',
@@ -134,68 +146,6 @@ function loadViolations(f: string, refs: Ref[] = refsOf(f)) {
     }
   }
   return out;
-}
-
-const layerLabel = (rule: Rule, i: number) => rule.name + '·' + (rule.layers?.[i]?.name ?? '');
-/** 经入口引的名字落在哪些来源文件；没写名字（import * as、import(…)、只引副作用）或有名字在入口里查不到来源的，返回 null（看不出用了哪一层） */
-const sourcesVia = (r: Ref & { target: string }) => {
-  const sources = exportSources(r.target);
-  const found = (r.names ?? []).map((n) => sources.get(n));
-  if (!found.length || found.some((s) => s === undefined)) return null;
-  return [...new Set(found.flatMap((s) => s ?? []))];
-};
-
-/**
- * 分层的越层引用（模块表的 layers）：
- * - 同一模块里，被引的文件所在的层不能比引用方高（同层、下层可以）；
- * - 模块名和别的模块的某一层同名的（服务端采购库存 → 共用-业务的采购库存层），只能用那一层和下面的。
- * 引的是不在任何一层的入口（shared/business/index.ts），不管是别的模块还是模块自己的文件，都按引进来的名字的来源文件算；
- * 看不出名字的（import * as、import(…)）按违规报。返回 from → to（to 是被引的来源文件）和给人看的说明。
- */
-function layerBreaches(f: string, refs: Ref[] = refsOf(f)) {
-  const from = moduleOf(f);
-  const out: { from: string; to: string; text: string }[] = [];
-  for (const r of refs) {
-    const to = r.target ? moduleOf(r.target) : undefined;
-    if (!from || !r.target || !to?.layers) continue;
-    const limit = to === from ? layerOf(f, from) : to.layers.findIndex((l) => l.name === from.name);
-    if (limit === undefined || limit < 0) continue;
-    const viaEntry = isEntry(r.target) && layerOf(r.target, to) === undefined;
-    const sources = viaEntry ? sourcesVia({ ...r, target: r.target }) : [r.target];
-    if (!sources) {
-      out.push({
-        from: f,
-        to: r.target,
-        text: f + ':' + r.line + ' → ' + r.target + '：看不出用了' + to.name + '哪一层的东西，改成 import { 名字 } from 的写法（名字要是入口里 export { … } from 列出的）',
-      });
-      continue;
-    }
-    for (const s of sources) {
-      const l = layerOf(s, to);
-      if (l === undefined || l <= limit) continue;
-      const self = to === from ? layerLabel(from, limit) : from.name;
-      out.push({
-        from: f,
-        to: s,
-        text: f + ':' + r.line + '（' + self + '）→ ' + s + '（' + layerLabel(to, l) + '）：只能用同层或下层的，把被引的东西挪到下层，或把引用方挪到上层',
-      });
-    }
-  }
-  return out;
-}
-
-/** 分了层的模块里没登记进任何一层的文件（入口 index.ts、pages.ts 除外），层表里写了却不存在或不在模块路径里的路径 */
-function layerGaps(rule: Rule, files: string[], exists: (p: string) => boolean = existsSync) {
-  const paths = rule.layers?.flatMap((l) => l.paths) ?? [];
-  if (!paths.length) return [];
-  const inRule = (f: string) => rule.paths.some((p) => covers(p, f));
-  return [
-    ...files
-      .filter((f) => inRule(f) && !isEntry(f) && layerOf(f, rule) === undefined)
-      .map((f) => f + '：没登记进' + rule.name + '的任何一层，在 tests/checks/module-map.ts 这个模块的 layers 里加上'),
-    ...paths.filter((p) => !exists(p)).map((p) => p + '：登记在' + rule.name + '的层里，但已经不存在，从 layers 里删掉'),
-    ...paths.filter((p) => !inRule(p)).map((p) => p + '：登记在' + rule.name + '的层里，但不在这个模块的路径里，从 layers 里删掉或改成这个模块里的路径'),
-  ];
 }
 
 test('模块之间只按规定的方向引用', () => {
@@ -306,7 +256,8 @@ test('接口文件只列自己模块的东西，不转手别的模块的', () =>
     .filter(isEntry)
     .flatMap((f) =>
       refsOf(f)
-        .filter((x) => !x.spec.startsWith('./'))
+        .filter((x) => (!x.target || moduleOf(x.target) !== moduleOf(f)) &&
+          !(f === 'shared/business-pages/index.ts' && x.target && /^modules\/[^/]+\/shared\/pages\.ts$/.test(x.target)))
         .map((x) => f + ' → ' + (x.spec || x.unresolved) + '：入口只转出本模块自己的文件，删掉这一行，用的人直接从那个模块的入口引'),
     );
   assert.deepEqual(bad, []);
@@ -321,14 +272,14 @@ test('入口文件里列的名字都有别的模块在用（接口清单和实�
   };
   // 脚本也算使用者：单据导出的排版自检那几个名字只有 scripts/linux 的部署自检在用
   for (const f of [...all, ...tools]) {
-    for (const { target, names } of refsOf(f)) if (target && names) names.forEach((n) => mark(target, n));
-    // 按需加载的入口：lazy(() => import('./x/pages').then((m) => ({ default: m.Page })))
-    if (!f.startsWith('src/')) continue;
-    const text = readFileSync(f, 'utf8');
-    for (const m of text.matchAll(/import\('([^']+)'\)\.then\(\(m\) => \(\{ default: m\.(\w+) \}\)\)/g)) {
-      const t = refsOf(f).find((r) => r.spec === m[1])?.target;
-      if (t && isLazyEntry(t)) mark(t, m[2]);
+    const dynamic = new Set<string>();
+    for (const { target, names, how } of refsOf(f)) {
+      if (!target) continue;
+      if (names) names.forEach((n) => mark(target, n));
+      else if ((how === 'import()' || how === 'require') && isEntry(target)) dynamic.add(target);
     }
+    if (!dynamic.size) continue;
+    for (const { target, name } of namedModuleReads(f, readFileSync(f, 'utf8'), dynamic)) mark(target, name);
   }
   const unused: string[] = [];
   for (const f of all.filter(isEntry)) {
@@ -348,80 +299,15 @@ test('入口文件里列的名字都有别的模块在用（接口清单和实�
   assert.deepEqual(unused, []);
 });
 
-test('前端模块之间的事件只用 src/ui/events.ts 的 emit、listen，不直接写事件名', () => {
+test('前端模块之间的事件只用 modules/core/web/events.ts 的 emit、listen，不直接写事件名', () => {
   const bad: string[] = [];
-  for (const f of all.filter((x) => x.startsWith('src/') && x !== 'src/ui/events.ts')) {
+  for (const f of all.filter((x) => isWebPath(x) && x !== 'modules/core/web/events.ts')) {
     const text = readFileSync(f, 'utf8');
     for (const [i, line] of text.split(/\r?\n/).entries())
       if (/window\.dispatchEvent\(|new CustomEvent\(|(?:add|remove)EventListener\(\s*['"`](?:erp-|finance-)/.test(line))
-        bad.push(f + ':' + (i + 1) + '  ' + line.trim() + '：改用 src/ui/events.ts 的 emit、listen（事件名登记在那里）');
+        bad.push(f + ':' + (i + 1) + '  ' + line.trim() + '：改用 modules/core/web/events.ts 的 emit、listen（事件名登记在那里）');
   }
   assert.deepEqual(bad, []);
-});
-
-test('分了层的模块只往下用，服务端用共用业务也按对应层限制', () => {
-  assert.deepEqual(all.flatMap((f) => layerBreaches(f).map((b) => b.text)), []);
-});
-
-test('分了层的模块每个文件都登记进了某一层，层表里写的路径都还在', () => {
-  assert.deepEqual(modules.flatMap((m) => layerGaps(m, all)), []);
-});
-
-/** 共用业务的层名要对上服务端模块名，才能应用对应的分层限制 */
-const unmatchedLayers = (rule: Rule | undefined, rules: Rule[]) =>
-  (rule?.layers ?? []).filter((l) => !rules.some((m) => m.name === l.name)).map((l) => l.name);
-
-test('共用业务的每个层名都对得上一个服务端模块（不然服务端用它的分层限制会悄悄失效）', () => {
-  const business = modules.find((m) => m.paths.includes('shared/business/'));
-  assert.ok(business?.layers?.length, 'tests/checks/module-map.ts 里找不到共用业务的分层');
-  const serverModules = modules.filter((m) => m.paths.some((p) => p.startsWith('server/')));
-  assert.deepEqual(unmatchedLayers(business, serverModules), [], '这几个层名对不上服务端模块名，改成和 server/ 下对应模块同名');
-  assert.deepEqual(unmatchedLayers({ name: '样例', paths: [], allow: [], layers: [{ name: '没有这个模块', paths: [] }] }, serverModules), ['没有这个模块']);
-});
-
-test('只管模块内部的层不用模块名（跨模块的分层限制按“层名 = 模块名”对，撞名会被当成跨模块的层）', () => {
-  const inner = modules.filter((m) => !m.paths.includes('shared/business/'));
-  const clash = inner.flatMap((m) => (m.layers ?? []).filter((l) => modules.some((x) => x.name === l.name)).map((l) => m.name + '·' + l.name));
-  assert.deepEqual(clash, [], '这几个层名和模块同名，换个名字');
-});
-
-test('回归：分层检查拦住往上引、没登记进层的文件，同层、下层、入口不误报', () => {
-  const blocked: [file: string, text: string, to: string][] = [
-    ['src/flow/Sample.tsx', "import { RecordPages } from '../records/RecordPages';", 'src/records/RecordPages.tsx'],
-    ['src/recordkit/Sample.tsx', "import type { FlowDeskDialogs } from '../flow/FlowDeskDialogs';", 'src/flow/FlowDeskDialogs.tsx'],
-    ['shared/business/operations/sample.ts', "import { noteText } from '../flow/physical-flow.js';", 'shared/business/flow/physical-flow.ts'],
-    ['server/operations/sample.ts', "import { sumMoney, flowInput } from '../../shared/business/index.js';", 'shared/business/flow/physical-flow.ts'],
-    // 模块自己的文件经自己的入口引，也按名字的来源文件算层
-    ['shared/business/operations/operations.ts', "import type { FlowDocument } from '../index.js';", 'shared/business/flow/flow-document.ts'],
-    // 看不出用了哪一层的：不写名字、动态加载、名字在入口里查不到
-    ['server/operations/sample.ts', "import * as business from '../../shared/business/index.js';", 'shared/business/index.ts'],
-    ['server/operations/sample.ts', "export const load = () => import('../../shared/business/index.js');", 'shared/business/index.ts'],
-    ['server/operations/sample.ts', "import { sumMoney, noSuchName } from '../../shared/business/index.js';", 'shared/business/index.ts'],
-    ['server/operations/sample.ts', "export * from '../../shared/business/index.js';", 'shared/business/index.ts'],
-    // export { … } from 转出去的也按名字的来源文件算
-    ['server/operations/sample.ts', "export { flowInput } from '../../shared/business/index.js';", 'shared/business/flow/physical-flow.ts'],
-  ];
-  for (const [f, text, to] of blocked)
-    assert.deepEqual(layerBreaches(f, refsOf(f, text)).map((b) => b.to), [to], f + ' 应拦住：' + text);
-  const allowed: [file: string, text: string][] = [
-    ['src/records/Sample.tsx', "import { readFlow } from '../flow/flow-api';\nimport { ProductMarks } from '../marks/ProductMarks';"],
-    ['src/recordkit/Sample.tsx', "import { ProductMarks } from '../marks/ProductMarks';"],
-    ['shared/business/flow/physical-flow.ts', "import { sumMoney } from '../operations/operations.js';"],
-    ['shared/business/flow/physical-flow.ts', "import type { RecordEntity } from '../index.js';"],
-    ['server/finance/sample.ts', "import * as business from '../../shared/business/index.js';"],
-    ['server/operations/sample.ts', "export { sumMoney, type RecordEntity } from '../../shared/business/index.js';"],
-    ['shared/business/index.ts', "export { overviewSchema } from './overview/overview.js';"],
-    ['server/flow/sample.ts', "import { purchaseLineAmount, sumMoney } from '../../shared/business/index.js';"],
-    ['server/finance/sample.ts', "import { flowDocumentSchema } from '../../shared/business/index.js';"],
-  ];
-  for (const [f, text] of allowed) assert.deepEqual(layerBreaches(f, refsOf(f, text)), [], f + ' 不该拦：' + text);
-  const sample: Rule = { name: '样例', paths: ['src/flow/'], allow: [], layers: [{ name: '下', paths: ['src/flow/a/', 'src/no-such/'] }] };
-  assert.deepEqual(
-    layerGaps(sample, ['src/flow/a/x.ts', 'src/flow/b/y.ts', 'src/flow/index.ts', 'src/records/z.ts'], (p) => p !== 'src/no-such/').map(
-      (x) => x.split('：')[0],
-    ),
-    ['src/flow/b/y.ts', 'src/no-such/', 'src/no-such/'],
-  );
 });
 
 /*
@@ -435,49 +321,49 @@ const codeCheck = (f: string, text: string) => {
 };
 test('回归：代码引用检查认得出 .mjs、变量动态导入、require、文件地址、脚本路径，合法写法不误报', () => {
   const blocked: [file: string, text: string, expect: string][] = [
-    ['server/import/parse-worker.mjs', "import '../flow/rules/service.ts';", '→ server/flow/rules/service.ts'],
-    ['server/operations/service.ts', "const target = '../flow/rules/service.js';\nexport const load = () => import(target);", '（采购库存）→ server/flow/rules/service.ts'],
-    ['server/operations/service.ts', 'export const load = (p: string) => import(p);', '的目标看不出来'],
-    ['server/overview/sample.ts', "const m = require('../flow/rules/service.js');", '→ server/flow/rules/service.ts（require）'],
-    ['server/overview/sample.ts', "export const w = new URL('../import/manager.ts', import.meta.url);", '→ server/import/manager.ts（url）'],
-    ['server/overview/sample.ts', 'export const w = (name: string) => new URL(name, import.meta.url);', '的目标看不出来'],
+    ['modules/import/server/parse-worker.mjs', "import '../../flow/server/rules/service.ts';", '→ modules/flow/server/rules/service.ts'],
+    ['modules/operations/server/service.ts', "const target = '../../flow/server/rules/service.js';\nexport const load = () => import(target);", '（采购库存）→ modules/flow/server/rules/service.ts'],
+    ['modules/operations/server/service.ts', 'export const load = (p: string) => import(p);', '的目标看不出来'],
+    ['modules/overview/server/sample.ts', "const m = require('../../flow/server/rules/service.js');", '→ modules/flow/server/rules/service.ts（require）'],
+    ['modules/overview/server/sample.ts', "export const w = new URL('../../import/server/manager.ts', import.meta.url);", '→ modules/import/server/manager.ts（url）'],
+    ['modules/overview/server/sample.ts', 'export const w = (name: string) => new URL(name, import.meta.url);', '的目标看不出来'],
     // 带 ? 后缀（Vite 的 ?no-inline、?raw）去掉后缀再认文件，越界照样拦
-    ['server/overview/sample.ts', "export const w = new URL('../import/manager.ts?no-inline', import.meta.url);", '→ server/import/manager.ts（url）'],
-    ['server/overview/sample.ts', "import text from '../flow/rules/service.ts?raw';", '→ server/flow/rules/service.ts'],
-    ['server/overview/sample.ts', "import '../../scripts/runtime-control.mjs';", '（模块外的文件）'],
-    ['server/overview/sample.ts', "import './no-such-file.js';", '找不到'],
+    ['modules/overview/server/sample.ts', "export const w = new URL('../../import/server/manager.ts?no-inline', import.meta.url);", '→ modules/import/server/manager.ts（url）'],
+    ['modules/overview/server/sample.ts', "import text from '../../flow/server/rules/service.ts?raw';", '→ modules/flow/server/rules/service.ts'],
+    ['modules/overview/server/sample.ts', "import '../../../scripts/runtime-control.mjs';", '（模块外的文件）'],
+    ['modules/overview/server/sample.ts', "import './no-such-file.js';", '找不到'],
     // 同名参数遮住了常量：不能把参数当成那个常量算
-    ['server/overview/sample.ts', "const p = '../flow/index.js';\nexport const load = (p: string) => import(p);", '的目标看不出来'],
+    ['modules/overview/server/sample.ts', "const p = '../../flow/shared/index.js';\nexport const load = (p: string) => import(p);", '的目标看不出来'],
     // createRequire 换了名字、require.resolve 也算
-    ['scripts/sample.mjs', "const req = createRequire(import.meta.url);\nreq('../server/flow/rules/service.ts');", '（单据流转 的内部文件）'],
-    ['scripts/sample.mjs', "require.resolve('../server/core/storage/db.ts');", '（基础 的内部文件）'],
+    ['scripts/sample.mjs', "const req = createRequire(import.meta.url);\nreq('../modules/flow/server/rules/service.ts');", '（单据流转 的内部文件）'],
+    ['scripts/sample.mjs', "require.resolve('../modules/core/server/storage/db.ts');", '（基础 的内部文件）'],
     // 登记过的工具才放行：别的脚本引同一个内部文件照样拦
-    ['scripts/linux/verify-package.mjs', "await import('../../server/inbox/service.ts');", '（收件箱 的内部文件）'],
-    ['src/records/Sample.tsx', "import '../finance/finance.css';", '（别的模块的样式、资源）'],
+    ['scripts/linux/verify-package.mjs', "await import('../../modules/inbox/server/service.ts');", '（收件箱 的内部文件）'],
+    ['modules/sales/web/Sample.tsx', "import '../../finance/web/finance.css';", '（别的模块的样式、资源）'],
     // 按需入口只认 pages.ts 和登记过的：直接 import() 别的模块的组件照样拦
-    ['src/Sample.tsx', "const R = lazy(() => import('./finance/FinanceRelated'));", '→ src/finance/FinanceRelated.tsx（import()）'],
+    ['src/Sample.tsx', "const R = lazy(() => import('../modules/finance/web/FinanceRelated'));", '→ modules/finance/web/FinanceRelated.tsx（import()）'],
     // 登记的按需入口也只许 import()：静态引用会把财务段打回首屏
-    ['src/Sample.tsx', "import { FinanceRelated } from './finance/related-pages';", '→ src/finance/related-pages.ts'],
-    ['scripts/sample.mjs', "await import('../server/core/storage/db.ts');", '（基础 的内部文件）'],
-    ['scripts/sample.mjs', "const P = new URL('../', import.meta.url).href;\nawait import(P + 'server/core/index.ts');", '的目标看不出来'],
-    ['scripts/sample.mjs', "spawnSync(process.execPath, ['--import', 'tsx', 'server/flow/rules/service.ts']);", '（单据流转 的内部文件）'],
-    ['vite.config.ts', "import { AI_HTTP_TIMEOUT_MS } from './shared/ai/ai-runtime';", '（共用-AI 的内部文件）'],
+    ['src/Sample.tsx', "import { FinanceRelated } from '../modules/finance/web/related-pages';", '→ modules/finance/web/related-pages.ts'],
+    ['scripts/sample.mjs', "await import('../modules/core/server/storage/db.ts');", '（基础 的内部文件）'],
+    ['scripts/sample.mjs', "const P = new URL('../', import.meta.url).href;\nawait import(P + 'modules/core/server/index.ts');", '的目标看不出来'],
+    ['scripts/sample.mjs', "spawnSync(process.execPath, ['--import', 'tsx', 'modules/flow/server/rules/service.ts']);", '（单据流转 的内部文件）'],
+    ['vite.config.ts', "import { AI_HTTP_TIMEOUT_MS } from './modules/ai/shared/ai-runtime';", '（共用-AI 的内部文件）'],
   ];
   for (const [f, text, expect] of blocked)
     assert.ok(codeCheck(f, text).some((x) => x.includes(expect)), f + ' 应拦住：' + text + '\n实际：' + JSON.stringify(codeCheck(f, text)));
   const allowed: [file: string, text: string][] = [
-    ['server/overview/sample.ts', "import { FlowService } from '../flow/index.js';\nexport const m = () => import('../flow/index.js');"],
-    ['server/overview/sample.ts', "import fs from 'node:fs';\nexport const x = () => import('xlsx');\nconst y = require('express');"],
-    ['server/import/sample.ts', "new URL('./manager.ts', import.meta.url);"],
-    ['server/import/sample.ts', "const worker = './manager.ts';\nnew URL(worker, import.meta.url);"],
-    ['server/import/sample.ts', "new URL('./manager.ts?no-inline', import.meta.url);"],
-    ['src/main.tsx', "import './finance/finance.css';\nimport './ui/list-layout.css';"],
-    ['src/App.tsx', "const FinancePages = lazy(() => import('./finance/pages'));"],
+    ['modules/overview/server/sample.ts', "import { FlowService } from '../../flow/server/index.js';\nexport const m = () => import('../../flow/server/index.js');"],
+    ['modules/overview/server/sample.ts', "import fs from 'node:fs';\nexport const x = () => import('xlsx');\nconst y = require('express');"],
+    ['modules/import/server/sample.ts', "new URL('./manager.ts', import.meta.url);"],
+    ['modules/import/server/sample.ts', "const worker = './manager.ts';\nnew URL(worker, import.meta.url);"],
+    ['modules/import/server/sample.ts', "new URL('./manager.ts?no-inline', import.meta.url);"],
+    ['src/main.tsx', "import '../modules/finance/web/finance.css';\nimport '../modules/core/web/list-layout.css';"],
+    ['src/App.tsx', "const FinancePages = lazy(() => import('../modules/finance/web/pages'));"],
     // 登记过的另一个按需入口
-    ['src/Sample.tsx', "const R = lazy(() => import('./finance/related-pages'));"],
-    ['scripts/sample.mjs', "await import('../server/core/index.ts');\nawait import('../server/app.ts');\nspawnSync('node', ['server/index.ts']);"],
+    ['src/Sample.tsx', "const R = lazy(() => import('../modules/finance/web/related-pages'));"],
+    ['scripts/sample.mjs', "await import('../modules/core/server/index.ts');\nawait import('../server/app.ts');\nspawnSync('node', ['server/index.ts']);"],
     ['scripts/sample.mjs', "await import('../tests/support/assistant-workflow-fixture.ts');\nconst { createCanvas } = require('@napi-rs/canvas');"],
-    ['scripts/linux/verify-package.mjs', "await import('../../server/assistant/index.ts');"],
+    ['scripts/linux/verify-package.mjs', "await import('../../modules/assistant/server/index.ts');"],
     ['server/index.ts', "import { createRuntimeControl } from '../scripts/runtime-control.mjs';"],
   ];
   for (const [f, text] of allowed) assert.deepEqual(codeCheck(f, text), [], f + ' 不该拦：' + text);

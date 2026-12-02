@@ -1,14 +1,14 @@
-// 删产品连带成品库存（server/core/records/deletion-rules.ts 登记的规则，经 /deletions 接口）：成品一定关联产品，不留没有产品的成品；
+// 删产品连带成品库存（modules/core/server/records/deletion-rules.ts 登记的规则，经 /deletions 接口）：成品一定关联产品，不留没有产品的成品；
 // 流水和引用它的单据按删库存品的规则处理；删客户不动成品库存；初始化照常清空。内存库、虚构数据，起真实服务。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store, count, localAdministratorActor } from '../../server/core/index.js';
-import { AuthManager } from '../../server/accounts/index.js';
-import { BusinessReset } from '../../server/admin/business-reset.js';
-import { impactRowSchema } from '../../shared/business/index.js';
+import { Store, count, localAdministratorActor } from '../../modules/core/server/index.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
+import { BusinessReset } from '../../modules/admin/server/business-reset.js';
+import { lifecycleForAssistant } from '../../modules/lifecycle/shared/index.js';
 import { saveDoc } from '../support/receive-fixture.js';
 import { startHttp } from '../support/http-fixture.js';
 import '../support/delete-fixture.js';
@@ -16,7 +16,7 @@ import { actor, superActor } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 
 /** 删除预览的回答里测试要看的几项（影响清单按共用结构读） */
-const previewAnswer = z.looseObject({ digest: z.string(), inventoryChoice: z.number(), impact: z.array(impactRowSchema) });
+const previewAnswer = z.looseObject({ digest: z.string(), inventoryChoice: z.number(), impact: z.array(lifecycleForAssistant.impactRowSchema) });
 
 /** 起一个不在本机管理（要进超级管理员模式）的服务；post 要求 200 并交回正文 */
 async function deletionServer() {
@@ -36,7 +36,7 @@ async function deletionServer() {
   const base = businessBase(actor, store),
     { flow, ops } = base;
   const move = (item: { id: number }, action: string, quantity: string) =>
-    flow.stock.move(
+    flow.ops.move(
       item.id,
       { action, quantity, date: '2026-11-09', notes: '虚构', acknowledged: true, requestId: randomUUID(), expectedVersion: ops.items(true, item.id)[0].version },
       actor,

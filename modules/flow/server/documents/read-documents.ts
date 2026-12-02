@@ -1,0 +1,145 @@
+import { rows } from '../../schema/rows.js';
+import type { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
+import { documentValueCents, flowDocumentSchema, flowEntity, flowKinds, flowStatus, type FlowKind } from '../../shared/index.js';
+import { count, many, parseStoredJson, type Store } from '../../../core/server/index.js';
+
+type FlowStatus = (typeof flowStatus)[keyof typeof flowStatus];
+const document = rows.flow_documents;
+const documentHead = document.pick({ version: true, date: true }).extend({
+  id: z.string(),
+  kind: z.enum(flowKinds),
+  status: z.enum(flowStatus),
+});
+const documentText = documentHead.extend({
+  number: document.shape.number, at: document.shape.updated_at, text: document.shape.document,
+});
+const matchedHead = documentHead.extend({ requestedId: z.string() });
+const headColumns = 'f.kind,cast(f.id AS TEXT) AS id,f.version,f.status,f.date';
+
+export function documentHeads(db: DatabaseSync, kinds: readonly FlowKind[], statuses: readonly FlowStatus[]) {
+  if (!kinds.length || !statuses.length) return [];
+  return many(
+    db, documentHead,
+    `SELECT ${headColumns} FROM flow_documents f
+      WHERE f.kind IN (SELECT value FROM json_each(?)) AND f.status IN (SELECT value FROM json_each(?))
+      ORDER BY f.kind,f.status,f.date,f.id`,
+    JSON.stringify(kinds), JSON.stringify(statuses),
+  );
+}
+
+export function documentTexts(
+  db: DatabaseSync,
+  refs: readonly { kind: FlowKind; id: string }[],
+  statuses: readonly FlowStatus[],
+) {
+  if (!refs.length || !statuses.length) return [];
+  // CROSS JOIN 先走请求编号再按主键找单据，保留 SQLite 的整数转换。
+  return many(
+    db, documentText,
+    `SELECT ${headColumns},f.number,f.updated_at AS at,f.document AS text
+      FROM json_each(?) j CROSS JOIN flow_documents f
+        ON f.id=cast(j.value->>'$.id' AS INTEGER) AND f.kind=j.value->>'$.kind'
+      WHERE f.status IN (SELECT value FROM json_each(?)) ORDER BY j.key`,
+    JSON.stringify(refs), JSON.stringify(statuses),
+  );
+}
+
+/** requestedId 保留流水里的原文，id 是单据的正式编号。不同原文可以命中同一张单据。 */
+export function documentsByIds(db: DatabaseSync, ids: readonly string[]) {
+  if (!ids.length) return [];
+  return many(
+    db, matchedHead,
+    `SELECT ${headColumns},j.value AS requestedId FROM json_each(?) j
+      CROSS JOIN flow_documents f ON f.id=cast(j.value AS INTEGER) ORDER BY j.key`,
+    JSON.stringify(ids),
+  );
+}
+
+const replacedLink = z.object({ id: z.string(), replacedBy: z.string().nullable() });
+const linkColumns = 'cast(f.id AS TEXT) AS id,cast(f.replaced_by AS TEXT) AS replacedBy';
+const arrival: FlowKind = 'arrival';
+
+export function reversedArrivalLinks(db: DatabaseSync, scope?: { ids: readonly string[] }) {
+  if (scope) {
+    if (!scope.ids.length) return [];
+    return many(
+      db, replacedLink,
+      `WITH wanted(id) AS (SELECT cast(value AS INTEGER) FROM json_each(?)),
+        matched(id) AS (
+          SELECT id FROM wanted
+          UNION SELECT f.id FROM wanted w CROSS JOIN flow_documents f ON f.replaced_by=w.id
+        )
+        SELECT ${linkColumns} FROM matched m CROSS JOIN flow_documents f ON f.id=m.id
+        WHERE f.kind=? AND f.status=? ORDER BY f.date,f.id`,
+      JSON.stringify(scope.ids), arrival, flowStatus.reversed,
+    );
+  }
+  return many(
+    db, replacedLink,
+    `SELECT ${linkColumns} FROM flow_documents f WHERE f.kind=? AND f.status=? ORDER BY f.date,f.id`,
+    arrival, flowStatus.reversed,
+  );
+}
+
+type DateRange = { start?: string; end?: string };
+type ValueKind = 'arrival' | 'delivery';
+type RelatedScope = {
+  orderIds: readonly number[];
+  purchaseIds: readonly number[];
+  record?: { module: string; id: number };
+};
+const valueRow = document.pick({ id: true, number: true, document: true });
+const documentIdRow = rows.flow_refs.pick({ document_id: true });
+
+/** 有效单据按业务日期计，归档照算；缺价等原因仍返回这张单及不能算金额的结果。 */
+export function confirmedFacts(store: Store, kind: ValueKind, range: DateRange) {
+  const start = range.start || null, end = range.end || null;
+  return many(
+    store.db, valueRow,
+    `SELECT id,number,document FROM flow_documents WHERE kind=? AND status=?
+      AND (? IS NULL OR date>=?) AND (? IS NULL OR date<=?)`,
+    kind, flowStatus.confirmed, start, start, end, end,
+  ).map(({ id, number, document: text }) => {
+    const row = parseStoredJson(flowDocumentSchema(kind), text, `flow_documents.document（单据 ${id}，单号 ${number}）`);
+    return { id, number, value: documentValueCents(kind, row.lines) };
+  });
+}
+
+export function countConfirmed(store: Store, kind: FlowKind, date: string, includeArchived: boolean): number {
+  return count(
+    store.db, 'SELECT COUNT(*) FROM flow_documents WHERE kind=? AND status=? AND date=? AND id NOT IN (SELECT value FROM json_each(?))',
+    kind, flowStatus.confirmed, date, JSON.stringify(includeArchived ? [] : [...store.archivedIds(flowEntity(kind))]),
+  );
+}
+
+export function parentLinks(store: Store, documentId: number) {
+  return many(store.db, rows.flow_refs, 'SELECT * FROM flow_refs WHERE document_id=?', documentId);
+}
+
+/** 上游记录直接引用的单据，再向下找挂在这些单据上的完工等登记。 */
+export function relatedDocumentIds(store: Store, { orderIds, purchaseIds, record }: RelatedScope): Set<number> {
+  const id = record?.id ?? null;
+  const direct = many(
+    store.db, documentIdRow,
+    `SELECT document_id FROM flow_refs WHERE order_id IN (SELECT value FROM json_each(?))
+      UNION SELECT document_id FROM flow_refs WHERE purchase_id IN (SELECT value FROM json_each(?))
+      UNION SELECT document_id FROM flow_refs WHERE ?='customers' AND customer_id=?
+      UNION SELECT document_id FROM flow_refs WHERE ?='products' AND product_id=?
+      UNION SELECT document_id FROM flow_refs WHERE ?='orders' AND order_id=?
+      UNION SELECT document_id FROM flow_refs WHERE ?='suppliers' AND supplier_id=?
+      UNION SELECT document_id FROM flow_refs WHERE ?='purchases' AND purchase_id=?
+      UNION SELECT document_id FROM flow_refs WHERE ?='stock_items' AND stock_id=?
+      UNION SELECT document_id FROM flow_refs WHERE ?='task' AND task_id=?`,
+    JSON.stringify(orderIds), JSON.stringify(purchaseIds),
+    record?.module ?? null, id, record?.module ?? null, id, record?.module ?? null, id, record?.module ?? null, id,
+    record?.module ?? null, id, record?.module ?? null, id, record?.module ?? null, id,
+  );
+  const ids = new Set(direct.map((r) => r.document_id));
+  if (!ids.size) return ids;
+  for (const row of many(
+    store.db, documentIdRow, 'SELECT DISTINCT document_id FROM flow_refs WHERE task_id IN (SELECT value FROM json_each(?))',
+    JSON.stringify([...ids]),
+  )) ids.add(row.document_id);
+  return ids;
+}

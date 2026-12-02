@@ -1,19 +1,20 @@
-// 订单状态由有效单据派生（server/flow/rules/order-progress.ts、server/orders/service.ts）：生产中、待发货、已发货跟着任务、完工、
+// 订单状态由有效单据派生（modules/flow/server/rules/order-progress.ts、modules/sales/server/save-order.ts）：生产中、待发货、已发货跟着任务、完工、
 // 送货走，分批做分批发、一张任务挂多张单、撤销和删除单据后回退；人工只定待确认、已确认、已取消。下一步见 order-next-step.test.ts。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
-import { createBusinessService } from '../../server/orders/index.js';
-import { localAdministratorActor, count, type Actor } from '../../server/core/index.js';
-import { closedOrder, deliverableOrder, effectiveOrder, orderDisplayStatus, productSchema, statuses, uncountedOrderStatuses } from '../../shared/business/index.js';
-import { buildToday } from '../../server/overview/workbench.js';
-import { orderNextSteps } from '../../shared/business/index.js';
-import { materialByOrder } from '../../server/operations/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { saveBusinessRecord } from '../../modules/sales/server/index.js';
+import { localAdministratorActor, count, type Actor } from '../../modules/core/server/index.js';
+import { closedOrder, deliverableOrder, effectiveOrder, orderDisplayStatus, productSchema, salesForDataManagement, uncountedOrderStatuses } from '../../modules/sales/shared/index.js';
+import { buildToday } from '../../modules/overview/server/workbench.js';
+import { orderNextSteps } from '../../modules/overview/shared/index.js';
+import { materialByOrder } from '../../modules/operations/server/ledger/material-progress.js';
 import { businessFixture, flowFixture, clerk, localAdmin, orderOf, trackedOrderOf } from '../support/flow-fixture.js';
 import { rawInput, stackActor as actor, stackFixture } from '../support/stack-fixture.js';
-import { correctDocument, orderEditGuard, planCorrection } from '../../server/flow/index.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
+import { orderEditGuard } from '../../modules/flow/server/rules/order-edit-guard.js';
 import { superActor } from '../support/actor-fixture.js';
 
 /** flowFixture 加纸板 100 张；make(订单, 数量) 安排一张任务并全部完工入库 */
@@ -46,7 +47,7 @@ test('分批做分批发：今天做一半发一半是部分发货，明天做�
     const shown = () => orderDisplayStatus(order());
     const today = () => buildToday(f.store, date);
     const has = (rows: readonly { id: number }[]) => rows.some((o) => o.id === f.order.id);
-    const steps = () => orderNextSteps(order(), { tasks: f.flow.list('task'), stocks: f.flow.views.items(), deliveries: [], purchases: [] }).steps;
+    const steps = () => orderNextSteps(order(), { tasks: f.flow.list('task'), stocks: f.ops.views.items(), deliveries: [], purchases: [] }).steps;
     const ship = (quantity: string) =>
       f.confirm('delivery', { customerId: f.customer.id, lines: [{ orderId: f.order.id, orderLineId: f.order.lines[0].id, stockId: f.finished.id, quantity }] });
     f.arrival('100');
@@ -84,7 +85,7 @@ test('分批做分批发：今天做一半发一半是部分发货，明天做�
 test('订单逐行算未发、部分发货、已发完：待送货、取消、撤销的送货单不算；没有送货单的订单已发就是 0', () => {
   const f = flowFixture();
   try {
-    const products = ['甲', '乙', '丙'].map((name) => sales(f.store).createProduct(productSchema.parse({ name: '虚构纸箱' + name })));
+    const products = ['甲', '乙', '丙'].map((name) => salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构纸箱' + name })));
     const stocks = products.map((p) => {
       const s = f.ops.saveItem({ name: p.name, kind: 'finished', unit: '只', productId: p.id }, clerk);
       f.stockIn('3000', s.id);
@@ -133,7 +134,7 @@ test('同产品两行各 100，只做了 100：不算做完，要提醒再排 10
     f.make([o.id], '100');
     assert.equal(orderOf(f.store, o.id).status, '生产中');
     assert.ok(f.unscheduled(o.id));
-    const related = { tasks: f.flow.list('task'), stocks: f.flow.views.items(), deliveries: [], purchases: [] };
+    const related = { tasks: f.flow.list('task'), stocks: f.ops.views.items(), deliveries: [], purchases: [] };
     const current = trackedOrderOf(f.store, o.id);
     assert.ok(current);
     const schedule = orderNextSteps(current, related).steps.filter((s) => s.kind === 'schedule');
@@ -228,7 +229,8 @@ test('谁都不能手工设置派生状态（本机管理员也不能）；有�
     const o = f.order([f.line(f.pa)]),
       update = (status: string, who: Actor) => {
         const current = trackedOrderOf(f.store, o.id);
-        return createBusinessService(f.store).execute(
+        return saveBusinessRecord(
+          f.store,
           { entity: 'orders', action: 'update', id: String(o.id), input: { ...current, status, version: current.version } },
           { source: 'manual-ui', operatorId: who.id, actor: who },
         );
@@ -272,7 +274,8 @@ test('已发数量、订料进度、改单核对：按有效单据算，改单�
     assert.throws(() => guard(next({ status: '已确认' })), /状态由实际交付进度维护/);
     assert.doesNotThrow(() => guard(next({})));
     // 本机管理员把已出库的订单改成待确认：保存后按全部单据重算（做了 600、要 1000，还在生产中），不停在待确认
-    createBusinessService(f.store).execute(
+    saveBusinessRecord(
+      f.store,
       { entity: 'orders', action: 'update', id: f.order.id, input: { ...now, status: '待确认' } },
       { source: 'manual-ui', operatorId: f.actor.id, superAdminMode: true, actor: f.actor },
     );
@@ -325,7 +328,7 @@ test('删掉订单唯一的送货单、或把它改挂到别的订单，原订�
       b = g.order(100);
     const sent = g.confirm('delivery', { customerId: g.customer.id, lines: [{ orderId: a.id, orderLineId: a.lines[0].id, stockId: g.finished.id, quantity: '100' }] });
     const v = { expectedVersion: g.flow.get(sent.id).version, reason: '虚构：挂错订单', lines: [{ index: 0, quantity: '100', orderLineId: b.lines[0].id }] };
-    correctDocument(g.store, sent.id, { ...v, previewDigest: planCorrection(g.store, sent.id, v, local).previewDigest, requestId: randomUUID() }, local);
+    documentCorrections.correctDocument(g.store, sent.id, { ...v, previewDigest: documentCorrections.planCorrection(g.store, sent.id, v, local).previewDigest, requestId: randomUUID() }, local);
     assert.deepEqual([orderOf(g.store, a.id).status, orderOf(g.store, b.id).status], ['已确认', '已发货']);
   } finally {
     g.store.close();
@@ -333,7 +336,7 @@ test('删掉订单唯一的送货单、或把它改挂到别的订单，原订�
 });
 
 test('订单的三个共用判断：待确认、已取消不算数；还能送的只有已确认、生产中、待发货；已发货、已取消算结束', () => {
-  const pick = (judge: (o: { status: string }) => boolean) => statuses.filter((status) => judge({ status }));
+  const pick = (judge: (o: { status: string }) => boolean) => salesForDataManagement.statuses.filter((status) => judge({ status }));
   assert.deepEqual(pick(effectiveOrder), ['已确认', '生产中', '待发货', '已发货']);
   assert.deepEqual(pick(deliverableOrder), ['已确认', '生产中', '待发货']);
   assert.deepEqual(pick(closedOrder), ['已发货', '已取消']);

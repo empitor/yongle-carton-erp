@@ -1,8 +1,8 @@
 // 一套虚构业务数据：一个客户、两个产品（箱A、箱B），能下订单；stackFixture 再加纸板（期初 100000 张）、
 // 成品A，能核对单据、安排生产、登记完工。只用到客户、产品、订单的测试用 orderBasics，不建库存。
 import { pageActor } from './actor-fixture.js';
-import { Store, type Actor } from '../../server/core/index.js';
-import type { orderSchema, Product } from '../../shared/business/index.js';
+import { Store, type Actor } from '../../modules/core/server/index.js';
+import type { orderSchema, Product } from '../../modules/sales/shared/index.js';
 import type { z } from 'zod';
 import { shipOnDocDate } from './ship-date.js';
 import { businessBase } from './business-base-fixture.js';

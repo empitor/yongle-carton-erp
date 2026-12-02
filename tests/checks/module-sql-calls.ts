@@ -17,8 +17,8 @@ import { writtenSql } from './module-sql-text.js';
 /** 读写库的函数和 SQL 是第几个参数：server/core 的 one、many 第 3 个，count、exists 第 2 个（按引入时的原名认，改了名也认） */
 export const SQL_ARG: Readonly<Record<string, number>> = { one: 2, many: 2, count: 1, exists: 1 };
 const PAGE_SQL = 'pageSql';
-const PAGE_SQL_FILE = 'server/finance/base/query.ts';
-const PAGE_SQL_SPECS = new Set([PAGE_SQL_FILE, 'server/finance/base/query.js', 'server/finance/base/query']);
+const PAGE_SQL_FILE = 'modules/finance/server/base/query.ts';
+const PAGE_SQL_SPECS = new Set([PAGE_SQL_FILE, 'modules/finance/server/base/query.js', 'modules/finance/server/base/query']);
 
 export type ImportResolver = (from: string, spec: string) => string | null;
 

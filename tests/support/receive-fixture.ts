@@ -1,17 +1,21 @@
 // 测试里按采购明细登记一张到货：换成订货单的行键，走唯一的登记入口 registerArrival（当场入库）。
 import { randomUUID } from 'node:crypto';
-import type { Store, Actor } from '../../server/core/index.js';
-import { OrderBatchService } from '../../server/operations/index.js';
-import { registerArrival } from '../../server/flow/index.js';
-import { archiveFlowDocuments } from '../../server/flow/index.js';
-import { correctDocument, planCorrection } from '../../server/flow/index.js';
-import { receiptEvents } from '../../server/flow/rules/receipt-events.js';
-import { FlowService } from '../../server/flow/index.js';
-import type { FlowKind } from '../../shared/business/index.js';
-import { arrivalCorrectionPreviewSchema, type FlowDocView, type StockItemBaseView, batchRowKey } from '../../shared/business/index.js';
-import type { OperationsService } from '../../server/operations/index.js';
+import type { Store, Actor } from '../../modules/core/server/index.js';
+import { OperationsService, OrderBatchService } from '../../modules/operations/server/index.js';
+import { archiveFlowDocuments } from '../../modules/flow/server/index.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
+import { receiptEvents } from '../../modules/flow/server/rules/receipt-events.js';
+import { FlowService } from '../../modules/flow/server/index.js';
+import type { FlowKind } from '../../modules/flow/shared/index.js';
+import { flowForAssistant, flowViewSchema, type FlowDocView } from '../../modules/flow/shared/index.js';
+import { type StockItemBaseView, batchRowKey } from '../../modules/operations/shared/index.js';
 import { z } from 'zod';
-import { quantityString, quantityUnits } from '../../shared/core/quantity.js';
+import { quantityString, quantityUnits } from '../../modules/core/shared/quantity.js';
+
+/** 用到货单结构核对采购库存返回的单据 JSON。 */
+export function withArrivalView(result: ReturnType<OperationsService['registerArrival']>) {
+  return { ...result, arrival: flowViewSchema('arrival').parse(result.arrival) };
+}
 
 type Item = { lineId: number; quantity: string; acceptedQuantity?: string; rejectedQuantity?: string; stockedQuantity?: string };
 
@@ -35,8 +39,9 @@ export function receiveLines(
   who: Actor,
 ) {
   const batches = new OrderBatchService(store),
+    ops = new OperationsService(store),
     batchId = batches.batchIdOf(purchaseId),
-    source = batches.sourceLines(new FlowService(store).views.purchases(false, purchaseId));
+    source = batches.sourceLines(ops.views.purchases(false, purchaseId));
   const rows = new Map<string, { quantity: number; rejected: number; stocked: number | null }>();
   for (const item of input.items) {
     const line = source.find((l) => l.id === item.lineId);
@@ -55,8 +60,7 @@ export function receiveLines(
     if (item.stockedQuantity != null) row.stocked = (row.stocked ?? 0) + quantityUnits(item.stockedQuantity);
     rows.set(key, row);
   }
-  const result = registerArrival(
-    store,
+  const received = ops.registerArrival(
     { purchaseId },
     {
       ...(batchId !== null ? { expectedVersion: batches.view(batchId).version } : {}),
@@ -74,6 +78,7 @@ export function receiveLines(
     },
     who,
   );
+  const result = withArrivalView(received);
   return { ...result, receiptId: 'flow-' + result.arrival.id + '-' + purchaseId };
 }
 
@@ -126,7 +131,7 @@ type Rows = string | { quantity: string; rejectedQuantity?: string; stockedQuant
 /** orderedPurchase、correctionFixture 要的那几样（flowFixture 的返回都有） */
 type PurchaseBase = { store: Store; ops: OperationsService; flow: FlowService; supplier: { id: number }; raw: StockItemBaseView };
 /** 到货更正的一行（arrivalCorrectionPreviewSchema 收的样子） */
-type CorrectionLine = z.input<typeof arrivalCorrectionPreviewSchema>['lines'][number];
+type CorrectionLine = z.input<typeof flowForAssistant.arrivalCorrectionPreviewSchema>['lines'][number];
 /**
  * 一张已订货的采购单（f 是 flowFixture：它的供应商；每行 2 元/张，默认一行 1000 张 f.raw）和自动建好的订货单。
  * lines 每项是数量（买 f.raw），或 [库存品, 数量]（几行要不同的纸板，订货单才分成几行）。
@@ -145,7 +150,7 @@ export function orderedPurchase(f: PurchaseBase, who: Actor, lines: (string | [S
     },
     who,
   );
-  const current = () => f.flow.views.purchases(true, purchase.id)[0];
+  const current = () => f.ops.views.purchases(true, purchase.id)[0];
   const batch = () => {
     const batches = new OrderBatchService(f.store),
       id = batches.batchIdOf(purchase.id);
@@ -164,7 +169,7 @@ export function orderedPurchase(f: PurchaseBase, who: Actor, lines: (string | [S
       ...extra,
     };
   };
-  const register = (body: unknown) => registerArrival(f.store, { batchId: batch().id }, body, who);
+  const register = (body: unknown) => withArrivalView(f.ops.registerArrival({ batchId: batch().id }, body, who));
   const receive = (rows: Rows, reference: string, extra: Record<string, unknown> = {}) => register(input(rows, reference, extra));
   return { purchase, current, batch, input, register, receive };
 }
@@ -196,12 +201,12 @@ export function correctionFixture(f: PurchaseBase, who: Actor, received = '1000'
   });
   const correct = (id: number, lines: CorrectionLine[], by: Actor = who, extra: Record<string, unknown> = {}) => {
     const v = input(id, lines, extra),
-      plan = planCorrection(f.store, id, v, by);
-    return ofKind(correctDocument(f.store, id, { ...v, previewDigest: plan.previewDigest, requestId: randomUUID() }, by), 'arrival');
+      plan = documentCorrections.planCorrection(f.store, id, v, by);
+    return ofKind(documentCorrections.correctDocument(f.store, id, { ...v, previewDigest: plan.previewDigest, requestId: randomUUID() }, by), 'arrival');
   };
   const use = (quantity: string) => {
     const it = f.ops.items(true, f.raw.id)[0];
-    f.flow.stock.move(
+    f.ops.move(
       f.raw.id,
       { expectedVersion: it.version, requestId: randomUUID(), action: 'out', quantity, date: '2026-10-06', notes: '虚构领料', acknowledged: true },
       who,
@@ -218,7 +223,7 @@ export function archiveDoc(flow: FlowService, id: number, restore: boolean, who:
 }
 
 /**
- * 测试里按“要改的几行”更正一张已入库的到货单：没列的行照原数量带上，直接调 server/flow/correction/arrival-correction.ts。
+ * 测试里按“要改的几行”更正一张已入库的到货单：没列的行照原数量带上，直接调 modules/flow/server/correction/arrival-correction.ts。
  * receipt 是到货单编号，或采购单上的到货记录键（flow-到货单编号）；items 每行 index 加要改的数量和验收数。
  */
 type CorrectionItems = {
@@ -248,9 +253,9 @@ function receiptArrivalId(key: string) {
 }
 export function previewCorrection(store: Store, receipt: number | string, input: CorrectionItems, who: Actor | null | undefined) {
   const v = correctionInput(store, receipt, input);
-  return ofKind(planCorrection(store, v.arrivalId, v.input, who), 'arrival');
+  return ofKind(documentCorrections.planCorrection(store, v.arrivalId, v.input, who), 'arrival');
 }
 export function applyCorrection(store: Store, receipt: number | string, input: CorrectionItems, who: Actor | null | undefined) {
   const v = correctionInput(store, receipt, input);
-  return ofKind(correctDocument(store, v.arrivalId, v.input, who), 'arrival');
+  return ofKind(documentCorrections.correctDocument(store, v.arrivalId, v.input, who), 'arrival');
 }

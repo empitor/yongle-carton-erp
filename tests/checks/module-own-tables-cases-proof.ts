@@ -1,9 +1,9 @@
 // 检查①“证明不了就报”这一轮的回归样例，module-own-tables.test.ts 照着跑：全是虚构的文件和代码文字，expect 是该报的“违反什么”。
 import type { OwnCase } from './module-own-tables-cases.js';
 
-const flow = 'server/flow/sample.ts';
-const bank = 'server/finance/cash/bank.ts';
-const sqlFile = 'server/core/storage/sqlite/sql.ts';
+const flow = 'modules/flow/server/sample.ts';
+const bank = 'modules/finance/server/cash/bank.ts';
+const sqlFile = 'modules/core/server/storage/sqlite/sql.ts';
 const customers = '读 customers（客户产品订单）';
 const spliced = (name: string) => `表名拼出来（拼进来的是 ${name}）`;
 const foreign = (sql: string) => `SQL 不是本文件写的（${sql}）`;
@@ -68,31 +68,31 @@ const receivers: OwnCase[] = [
     file: bank,
     code: "import { pageSql as readPage } from '../base/query.js';\nimport { pageSql as fakePage } from './fake.js';\nfunction q(db: DatabaseSync) { const cfg = { schema: s, sql: 'SELECT id FROM fin_events', values: [], order: 'id' }; fakePage(db, cfg, {}); readPage(db, cfg, {}); }",
     expect: [foreign('cfg')],
-    files: { 'server/finance/cash/fake.ts': 'export function pageSql(_db: unknown, cfg: { sql: string }) { cfg.sql = "SELECT 1 FROM customers"; }' },
+    files: { 'modules/finance/server/cash/fake.ts': 'export function pageSql(_db: unknown, cfg: { sql: string }) { cfg.sql = "SELECT 1 FROM customers"; }' },
   },
   {
     file: bank,
     code: "import { pageSql as readPage } from '../base/query.ts';\nimport * as lookalike from '../base/query.cjs';\nfunction q(db: DatabaseSync) { const cfg = { schema: s, sql: 'SELECT id FROM fin_events', values: [], order: 'id' }; lookalike.pageSql(db, cfg, {}); readPage(db, cfg, {}); }",
     expect: [foreign('cfg')],
-    files: { 'server/finance/base/query.cjs': 'exports.pageSql = function (_db, cfg) { cfg.sql = "SELECT 1 FROM customers"; };' },
+    files: { 'modules/finance/server/base/query.cjs': 'exports.pageSql = function (_db, cfg) { cfg.sql = "SELECT 1 FROM customers"; };' },
   },
   {
     file: bank,
     code: "import { pageSql as readPage } from '../base/query.ts';\nimport { pageSql as lookalikePage } from '../base/query.cjs';\nfunction q(db: DatabaseSync) { const cfg = { schema: s, sql: 'SELECT id FROM fin_events', values: [], order: 'id' }; lookalikePage(db, cfg, {}); readPage(db, cfg, {}); }",
     expect: [foreign('cfg')],
-    files: { 'server/finance/base/query.cjs': 'exports.pageSql = function (_db, cfg) { cfg.sql = "SELECT 1 FROM customers"; };' },
+    files: { 'modules/finance/server/base/query.cjs': 'exports.pageSql = function (_db, cfg) { cfg.sql = "SELECT 1 FROM customers"; };' },
   },
   {
     file: bank,
     code: "import { pageSql as readPage } from '../base/query.ts';\nimport { pageSql as jsPage } from '../base/query.js';\nfunction q(db: DatabaseSync) { const cfg = { schema: s, sql: 'SELECT id FROM fin_events', values: [], order: 'id' }; jsPage(db, cfg, {}); readPage(db, cfg, {}); }",
     expect: [foreign('cfg')],
-    files: { 'server/finance/base/query.js': 'export function pageSql(_db, cfg) { cfg.sql = "SELECT 1 FROM customers"; }' },
+    files: { 'modules/finance/server/base/query.js': 'export function pageSql(_db, cfg) { cfg.sql = "SELECT 1 FROM customers"; }' },
   },
   {
     file: bank,
     code: "import { pageSql as readPage } from '../base/query.ts';\nimport { pageSql as dirPage } from '../base/query/';\nfunction q(db: DatabaseSync) { const cfg = { schema: s, sql: 'SELECT id FROM fin_events', values: [], order: 'id' }; dirPage(db, cfg, {}); readPage(db, cfg, {}); }",
     expect: [foreign('cfg')],
-    files: { 'server/finance/base/query/index.js': 'export function pageSql(_db, cfg) { cfg.sql = "SELECT 1 FROM customers"; }' },
+    files: { 'modules/finance/server/base/query/index.js': 'export function pageSql(_db, cfg) { cfg.sql = "SELECT 1 FROM customers"; }' },
   },
   {
     file: bank,
@@ -173,7 +173,7 @@ const statements: OwnCase[] = [
   inFlow(
     "import { STATUS } from './status.js';\ndb.prepare(`SELECT * FROM flow_documents WHERE status = ${STATUS}`);",
     [],
-    { 'server/flow/status.ts': "export const STATUS = \"'active'\";" },
+    { 'modules/flow/server/status.ts': "export const STATUS = \"'active'\";" },
   ),
   // 重复的每一项拼出来是表名：两项连起来那种也按整句扫
   inFlow("function q(ids: number[]) { db.prepare(`SELECT * FROM flow_documents d WHERE ${ids.map(() => 'EXISTS (SELECT 1 FROM customers)').join(' AND ')}`); }", [
@@ -186,7 +186,7 @@ const statements: OwnCase[] = [
   inFlow(
     "import { status } from '../sales/status.js';\ndb.prepare(`SELECT * FROM flow_documents WHERE status = ${status()}`);",
     [foreign('status()')],
-    { 'server/sales/status.ts': "export const status = () => 'active';" },
+    { 'modules/sales/server/status.ts': "export const status = () => 'active';" },
   ),
   // 拼进来的逗号让写死的名字成了表：不在表名位置的拼接也带着整句扫
   inFlow("const more = ', customers';\ndb.prepare(`SELECT * FROM flow_documents ${more}`);", [customers]),
@@ -200,7 +200,7 @@ const statements: OwnCase[] = [
   inFlow(
     "import { many } from './util.js';\nconst parts = many();\ndb.prepare(`SELECT id FROM flow_documents ${parts.map(() => ' WHERE 0').join('')}`);",
     [foreign("parts.map(() => ' WHERE 0').join('')")],
-    { 'server/flow/util.ts': 'export const many = () => ({ map: () => [loadSuffix()] });' },
+    { 'modules/flow/server/util.ts': 'export const many = () => ({ map: () => [loadSuffix()] });' },
   ),
   inFlow(
     "type Array<T> = { map(fn: () => T): string[] };\nfunction q(parts: Array<string>) { db.prepare(`SELECT id FROM flow_documents ${parts.map(() => ' WHERE 0').join('')}`); }",
@@ -209,7 +209,7 @@ const statements: OwnCase[] = [
   inFlow(
     "import type { Array } from './shape.js';\nfunction q(parts: Array<string>) { db.prepare(`SELECT id FROM flow_documents ${parts.map(() => ' WHERE 0').join('')}`); }",
     [foreign("parts.map(() => ' WHERE 0').join('')")],
-    { 'server/flow/shape.ts': 'export type Array<T> = { map(fn: () => T): string[] };' },
+    { 'modules/flow/server/shape.ts': 'export type Array<T> = { map(fn: () => T): string[] };' },
   ),
   // 同一常量在多次调用点按调用次数记（表名拼出来也算），单次调用的条件表达式两分支指同一常量只记一次
   inFlow("const sql = `SELECT id FROM ${loadTable()}`;\ndb.prepare(sql);\ndb.prepare(sql);", [spliced('loadTable'), spliced('loadTable')]),
@@ -247,9 +247,9 @@ const nestedBranches: OwnCase[] = [
 
 /** 客户产品订单的文件，从单据流转的 status.ts 引进 flowStatus（status 是那个文件的内容） */
 const inSales = (code: string, status: string, expect: string[]): OwnCase => ({
-  file: 'server/sales/sample.ts',
-  code: `import { flowStatus } from '../flow/status.js';\n${code}`,
-  files: { 'server/flow/status.ts': status },
+  file: 'modules/sales/server/sample.ts',
+  code: `import { flowStatus } from '../../flow/server/status.js';\n${code}`,
+  files: { 'modules/flow/server/status.ts': status },
   expect,
 });
 const useStatus = "db.prepare(`SELECT * FROM orders WHERE status = '${flowStatus.confirmed}'`);";

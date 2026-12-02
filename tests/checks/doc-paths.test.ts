@@ -1,5 +1,5 @@
 // 文档里点到的项目文件要真的存在：docs/ 下的 .md、AGENTS.md、技能和子智能体定义里用反引号写的
-// server/、shared/、src/、tests/、scripts/、.claude/ 路径和 docs/…md（AI 读文档主要靠这些路径找代码和别的文档），
+// modules/、server/、shared/、src/、tests/、scripts/、.claude/ 路径和 docs/…md，
 // 以及 Markdown 相对链接 [文字](….md) 指到的文档。文档只写现状，删掉的、搬走的文件不该再留在文档里。
 // 现成的链接检查工具只管 Markdown 链接，不管反引号里的路径，所以一起自己查。
 import { test } from 'node:test';
@@ -12,7 +12,7 @@ import { docFiles } from './doc-files.js';
 const notFiles: Record<string, string> = {};
 
 const docs = docFiles();
-const pathPattern = /`((?:server|shared|src|tests|scripts|\.claude)\/[^`\s]*|docs\/[^`\s]*\.md)`/g;
+const pathPattern = /`((?:modules|server|shared|src|tests|scripts|\.claude)\/[^`\s]*|docs\/[^`\s]*\.md)`/g;
 /** Markdown 相对链接：[文字](路径.md) 或带 #锚点 的，外网地址不算 */
 const linkPattern = /\]\(((?![a-z]+:)[^)\s#]+\.md)(?:#[^)\s]*)?\)/g;
 

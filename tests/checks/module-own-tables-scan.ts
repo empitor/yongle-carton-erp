@@ -1,7 +1,6 @@
 // 检查①（module-own-tables.ts）的 SQL 词法切分和语句、括号、WITH 作用域扫描：一段 SQL 读、写、建了哪些表，哪些表名位置是拼进来的。
 import ts from 'typescript';
-import { spliceAt, spliceIndex } from './module-sql.js';
-import type { SqlString } from './module-sql-text.js';
+import { spliceAt, spliceIndex, type SqlString } from './module-sql-text.js';
 
 type SpliceRef = { value: string; index: number; at: number };
 type Token =
@@ -174,20 +173,42 @@ function skipIfNotExists(tokens: readonly Token[], q: number): number {
   return isWord(tokens[q], 'if') && isWord(tokens[q + 1], 'not') && isWord(tokens[q + 2], 'exists') ? q + 3 : q;
 }
 
+function triggerHead(tokens: readonly Token[], create: number) {
+  let slot = create + 1;
+  if (isWord(tokens[slot], 'temp', 'temporary')) slot++;
+  if (!isWord(tokens[slot], 'trigger')) return;
+  const name = readTableTarget(tokens, skipIfNotExists(tokens, slot + 1));
+  if (!name) return;
+  slot = name.next;
+  if (isWord(tokens[slot], 'before', 'after')) slot++;
+  else if (isWord(tokens[slot], 'instead') && isWord(tokens[slot + 1], 'of')) slot += 2;
+  const event = tokens[slot];
+  if (!isWord(event, 'insert', 'update', 'delete')) return;
+  if (isWord(event, 'update') && isWord(tokens[slot + 1], 'of')) {
+    do {
+      slot += 2;
+      if (!isIdent(tokens[slot])) return;
+    } while (isPunct(tokens[slot + 1], ','));
+  }
+  if (!isWord(tokens[slot + 1], 'on')) return;
+  const target = readTableTarget(tokens, slot + 2);
+  return target && { eventAt: event.at, target };
+}
+
+/** 只取触发器头的事件位置和作用表；WHEN 和 BEGIN 内的 SQL 仍交给正常读写扫描。 */
+export function triggerHeads({ text, splices }: SqlString) {
+  if (!/\btrigger\b/i.test(text)) return [];
+  const tokens = tokenizeSql(text, splices);
+  return tokens.flatMap((token, index) => {
+    const head = isWord(token, 'create') && triggerHead(tokens, index);
+    return head ? [head] : [];
+  });
+}
+
 function createTargetAt(tokens: readonly Token[], i: number): number | undefined {
   let q = i + 1;
   if (isWord(tokens[q], 'temp', 'temporary', 'virtual')) q++;
   if (isWord(tokens[q], 'table', 'view')) return skipIfNotExists(tokens, q + 1);
-  if (isWord(tokens[q], 'trigger')) {
-    q = skipIfNotExists(tokens, q + 1);
-    const trg = readTableTarget(tokens, q);
-    if (trg) q = trg.next;
-    while (q < tokens.length && !isWord(tokens[q], 'begin') && !isPunct(tokens[q], ';')) {
-      if (isWord(tokens[q], 'on')) return q + 1;
-      q++;
-    }
-    return undefined;
-  }
   if (isWord(tokens[q], 'unique')) q++;
   if (!isWord(tokens[q], 'index')) return undefined;
   q = skipIfNotExists(tokens, q + 1);
@@ -299,7 +320,15 @@ function scanTokenRange(ctx: ScanCtx, start: number, end: number, outerCtes: Rea
       else if (isWord(tokens[i], 'from') && !isWord(tokens[i - 1], 'delete')) readFromClause(ctx, i + 1, end, ctes);
       // IN、NOT IN 后面不带括号的是表名或表值函数：SQLite 读那张表
       else if (isWord(tokens[i], 'in') && !isPunct(tokens[i + 1], '(')) readFromItem(ctx, i + 1, ctes, ctx.out.inSplices);
-      else if (isWord(tokens[i], 'create')) recordWriteOrCreate(ctx, 'creates', readTableTarget(tokens, createTargetAt(tokens, i) ?? -1));
+      else if (isWord(tokens[i], 'create')) {
+        const head = triggerHead(tokens, i);
+        if (head) {
+          recordWriteOrCreate(ctx, 'creates', head.target);
+          i = head.target.next;
+          continue;
+        }
+        recordWriteOrCreate(ctx, 'creates', readTableTarget(tokens, createTargetAt(tokens, i) ?? -1));
+      }
       else recordWriteOrCreate(ctx, 'writes', readTableTarget(tokens, writeTargetAt(tokens, i) ?? -1));
       i++;
     }

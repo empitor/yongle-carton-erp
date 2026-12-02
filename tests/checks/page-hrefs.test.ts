@@ -1,6 +1,8 @@
+import { isWebPath } from './module-refs.js';
+import '../../shared/business-pages/index.js';
 /**
- * 页面地址一本册子（shared/core/pages.ts）：
- * 1) 全站代码（server/、shared/、src/）里 `#页面`、`#页面?参数`、未登记 `#slug`、模板或拼接出的页面地址只许出现在 shared/core/pages.ts，
+ * 页面地址一本册子（modules/core/shared/pages.ts）：
+ * 1) 全站代码（server/、shared/、src/）里 `#页面`、`#页面?参数`、未登记 `#slug`、模板或拼接出的页面地址只许出现在 modules/core/shared/pages.ts，
  *    别处一律调 pageHref / flowDocHref / withPageQuery / withPageTab（跳过测试文件与文档）；
  * 2) 地址参数只用 pageParams 读：别处不许手工读（hashParams、split('?')[1]、URLSearchParams(location.hash…)）；
  * 3) 核对 pageHref、pageParams、withPageQuery、withPageTab、flowDocHref、isPageHref、pageIdOf、分组与短名的行为。
@@ -9,17 +11,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import ts from 'typescript';
-import '../../shared/accounts/index.js';
-import '../../shared/ai/index.js';
-import '../../shared/import/index.js';
-import '../../shared/inbox/index.js';
-import '../../shared/system/index.js';
-import { financePageIds, isFinancePage } from '../../shared/finance/index.js';
-import { flowDocHref, isFlowKind, productionViews, warehouseViews } from '../../shared/business/index.js';
-import { isPageHref, isPageId, pageHref, pageIdOf, pageParams, pageShortTitle, pageTitle, pages, pagesInGroup, withPageQuery, withPageTab } from '../../shared/core/index.js';
+import '../../modules/accounts/shared/index.js';
+import '../../modules/ai/shared/index.js';
+import '../../modules/import/shared/index.js';
+import '../../modules/inbox/shared/index.js';
+import '../../modules/system/shared/index.js';
+import { financePageIds, isFinancePage } from '../../modules/finance/shared/index.js';
+import { flowDocHref, isFlowKind, flowForNavigation } from '../../modules/flow/shared/index.js';
+import { isPageHref, isPageId, pageHref, pageIdOf, pageParams, pageShortTitle, pageTitle, pages, pagesInGroup, withPageQuery, withPageTab } from '../../modules/core/shared/index.js';
 import { files, isCode } from './module-refs.js';
 
-const PAGES_FILE = 'shared/core/pages.ts';
+const PAGES_FILE = 'modules/core/shared/pages.ts';
 const sortedIds = Object.keys(pages).filter(isPageId).sort((a, b) => b.length - a.length);
 const pageAlternation = sortedIds.join('|');
 /** `#页面` 或 `#页面?参数`（如 #orders、#orders?order=、#finance-ar?tab=soon） */
@@ -67,7 +69,7 @@ function literalViolations(file: string, text: string = readFileSync(file, 'utf8
   const found: string[] = [];
   const report = (node: ts.Node, snippet: string) => {
     const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-    found.push(`${file}:${line} 出现手写页面链接 ${JSON.stringify(snippet)}：改用 shared/core/pages.ts 的 pageHref 或 flowDocHref`);
+    found.push(`${file}:${line} 出现手写页面链接 ${JSON.stringify(snippet)}：改用 modules/core/shared/pages.ts 的 pageHref 或 flowDocHref`);
   };
   const visit = (node: ts.Node) => {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
@@ -92,11 +94,11 @@ function literalViolations(file: string, text: string = readFileSync(file, 'utf8
   return found;
 }
 
-test('页面链接字面（#页面、#页面?参数、未登记 #slug 及拼接写法）只许出现在 shared/core/pages.ts', () => {
-  const dirs = ['server', 'shared', 'src'];
+test('页面链接字面（#页面、#页面?参数、未登记 #slug 及拼接写法）只许出现在 modules/core/shared/pages.ts', () => {
+  const dirs = ['server', 'shared', 'src', 'modules'];
   const found = dirs
     .flatMap((dir) => files(dir))
-    .filter(isCode)
+    .filter((file) => isCode(file) && !/^modules\/[^/]+\/tests\//.test(file))
     .flatMap((file) => literalViolations(file));
   assert.deepEqual(found, []);
 });
@@ -128,7 +130,7 @@ function manualReadViolations(file: string, text: string = readFileSync(file, 'u
   if (file === PAGES_FILE) return [];
   const lines = new Set<number>();
   text.split(/\r?\n/).forEach((line, i) => manualParamRead.test(line) && lines.add(i + 1));
-  const names = file.startsWith('src/') ? frontendHashNames : [];
+  const names = isWebPath(file) ? frontendHashNames : [];
   // 粗筛：没出现 location.hash 和这几个变量名就不解析语法树，保持快测
   if (!new RegExp(['location\\.hash', ...names.map((n) => `\\b${n}\\b`)].join('|')).test(text)) return report(file, lines);
   const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
@@ -174,10 +176,10 @@ function manualReadViolations(file: string, text: string = readFileSync(file, 'u
   return report(file, lines);
 }
 const report = (file: string, lines: Set<number>) =>
-  [...lines].sort((a, b) => a - b).map((line) => `${file}:${line} 手工读地址参数：改用 shared/core/pages.ts 的 pageParams（这串不是页面地址的话，变量别叫 hash、routeKey、routeHash）`);
+  [...lines].sort((a, b) => a - b).map((line) => `${file}:${line} 手工读地址参数：改用 modules/core/shared/pages.ts 的 pageParams（这串不是页面地址的话，变量别叫 hash、routeKey、routeHash）`);
 
 test('地址参数只用 pageParams 读：server/、shared/、src/ 里不许再手工读（hashParams、split(\'?\')[1]、URLSearchParams(location.hash)）', () => {
-  const code = ['server', 'shared', 'src'].flatMap((dir) => files(dir)).filter(isCode);
+  const code = ['server', 'shared', 'src', 'modules'].flatMap((dir) => files(dir)).filter((file) => isCode(file) && !/^modules\/[^/]+\/tests\//.test(file));
   assert.ok(code.length > 0, '一个代码文件都没扫到，检查失效');
   assert.deepEqual(code.flatMap((file) => manualReadViolations(file)), []);
 });
@@ -208,12 +210,12 @@ test('手工读地址参数检查回归样例：各种手工读法都拦下，�
   for (const code of [
     "const path = url.split('?')[0];",
     "const q = pageParams('orders', location.hash).q;",
-    // 拼请求地址（src/ui/call.ts）不是读页面地址
+    // 拼请求地址（modules/core/web/call.ts）不是读页面地址
     "const [base, fixed] = path.split('?');",
     "if (pageIdOf(location.hash) === 'ai-import') location.hash = pageHref('ai-import');",
     "const page = location.hash.startsWith('#') ? 1 : 0;",
     "const orders = location.hash.startsWith('#orders');",
-    // 读好的参数再交给 URLSearchParams（src/flow/useFlowDesk.tsx）
+    // 读好的参数再交给 URLSearchParams（modules/flow/web/useFlowDesk.tsx）
     'const p = new URLSearchParams(Object.entries(launch ?? hashLaunch(location.hash)).flatMap(pair));',
   ])
     assert.equal(manualReadViolations(sample, code).length, 0, code);
@@ -328,10 +330,10 @@ test('flowDocHref 生成四类单据地址，与 isPageHref、pageIdOf、分组�
   assert.equal(pageShortTitle('orders'), '订单');
   assert.ok(isPageHref('#orders?order=1') && !isPageHref('#unknown') && !isPageHref('https://example.com'));
 
-  assert.ok(productionViews[0].active('#production') && !productionViews[0].active('#production?view=production'));
-  assert.ok(productionViews[1].active('#production?view=production'));
-  assert.ok(warehouseViews[0].active('#warehouse') && warehouseViews[1].active('#warehouse?arrivals=1'));
-  assert.ok(warehouseViews[2].active('#warehouse?deliveries=1&kind=finished') && warehouseViews[3].active('#warehouse?flow=1'));
+  assert.ok(flowForNavigation.productionViews[0].active('#production') && !flowForNavigation.productionViews[0].active('#production?view=production'));
+  assert.ok(flowForNavigation.productionViews[1].active('#production?view=production'));
+  assert.ok(flowForNavigation.warehouseViews[0].active('#warehouse') && flowForNavigation.warehouseViews[1].active('#warehouse?arrivals=1'));
+  assert.ok(flowForNavigation.warehouseViews[2].active('#warehouse?deliveries=1&kind=finished') && flowForNavigation.warehouseViews[3].active('#warehouse?flow=1'));
 });
 
 // 编译期类型守卫（仅由 tsc 核对，不写恒成立的运行时断言）

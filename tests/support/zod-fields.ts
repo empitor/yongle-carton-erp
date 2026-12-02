@@ -1,7 +1,7 @@
-// 读 zod 结构里有哪些字段（清单对得上的几条检查共用）：去掉包装用数据管理查栏目的同一份（server/admin/input-fields.ts），
+// 读 zod 结构里有哪些字段（清单对得上的几条检查共用）：去掉包装用数据管理查栏目的同一份（modules/admin/server/input-fields.ts），
 // 再去掉数组那一层，取对象的字段。
 import { z } from 'zod';
-import { unwrapped } from '../../server/admin/input-fields.js';
+import { unwrapped } from '../../modules/admin/server/input-fields.js';
 
 type Schema = z.core.$ZodType;
 

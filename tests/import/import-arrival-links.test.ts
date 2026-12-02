@@ -1,4 +1,4 @@
-// 识别列表里的到货原件和到货单（server/import/workspace-store.ts、business-links.ts）：批量认出到货单状态，
+// 识别列表里的到货原件和到货单（modules/import/server/workspace-store.ts、business-links.ts）：批量认出到货单状态，
 // 只重新读取、解除引用已经失效（到货单删了、编号指向别的单据）的工作区。临时目录、内存库、虚构数据。
 import { pageActor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
@@ -9,17 +9,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
 import { z } from 'zod';
-import { Store } from '../../server/core/index.js';
+import { Store } from '../../modules/core/server/index.js';
 import { listen } from '../support/http-fixture.js';
-import { AiSettingsManager } from '../../server/ai/settings-manager.js';
-import { PromptPresetManager } from '../../server/ai/prompt-presets.js';
-import { defaultPromptPreset } from '../../server/import/default-prompts/sales-order.js';
-import { ImportRepository } from '../../server/import/repository.js';
-import { importRouter } from '../../server/import/router.js';
-import { ReceiptAi } from '../../server/import/receipt-ai.js';
+import { AiSettingsManager } from '../../modules/ai/server/settings-manager.js';
+import { PromptPresetManager } from '../../modules/ai/server/prompt-presets.js';
+import { defaultPromptPreset } from '../../modules/import/server/default-prompts/sales-order.js';
+import { ImportRepository } from '../../modules/import/server/repository.js';
+import { importRouter } from '../../modules/import/server/router.js';
+import { ReceiptAi } from '../../modules/import/server/receipt-ai.js';
 import { workspaceRecord } from '../support/import-fixtures.js';
-import type { Workspace } from '../../server/import/workspace-document.js';
-import { importTaskStates } from '../../shared/import/order-draft.js';
+import type { Workspace } from '../../modules/import/server/workspace-document.js';
+import { importTaskStates } from '../../modules/import/shared/order-draft.js';
 import { asDraft, testImports } from '../support/order-import-fixture.js';
 
 const aes = randomBytes(32);
@@ -192,7 +192,7 @@ function importsFixture() {
   const settings = new AiSettingsManager({ protector }),
     receiptPrompts = new PromptPresetManager(':memory:', defaultPromptPreset),
     receiptAi = new TestReceiptAi(store, settings, receiptPrompts),
-    // 到货单在不在、锁没锁用业务库自己的判断，只认到货单（server/import/business-links.ts）
+    // 到货单在不在、锁没锁用业务库自己的判断，只认到货单（modules/import/server/business-links.ts）
     manager = testImports({ directory: join(dir, 'imports'), database, settings, store, receiptAi });
   receiptAi.markBusy(sourceIds[3]);
   return {

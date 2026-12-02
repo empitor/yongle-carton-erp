@@ -1,16 +1,16 @@
 // 数据管理保存时，提交的内容里有录入结构不收的栏目（不管在第几层）要报错并说清是哪一格，不能保存成功却少了东西
-// （server/admin/managed-save.ts、server/admin/input-fields.ts）；订单模板有“金额结算”这一格，带不足一分尾数的单价能建成。
-import { sales } from '../../server/sales/index.js';
+// （modules/admin/server/managed-save.ts、modules/admin/server/input-fields.ts）；订单模板有“金额结算”这一格，带不足一分尾数的单价能建成。
+import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { OperationsService } from '../../server/operations/index.js';
-import { FlowService } from '../../server/flow/index.js';
-import { unknownFields } from '../../server/admin/input-fields.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import { FlowService } from '../../modules/flow/server/index.js';
+import { unknownFields } from '../../modules/admin/server/input-fields.js';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { editableInput, submittedInput } from '../../src/admin/record-input.js';
-import DataManagementFields from '../../src/admin/DataManagementFields.js';
+import { editableInput, submittedInput } from '../../modules/admin/web/record-input.js';
+import DataManagementFields from '../../modules/admin/web/DataManagementFields.js';
 import { basics, command, firstResult } from '../support/data-management-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 

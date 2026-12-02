@@ -1,21 +1,21 @@
 // 更正送货单测试的底子（delivery-correction*.test.ts）：内存库、虚构数据。
 // 一个客户、一个产品（成品库存期初 stock 只），订单 A 两行同一个产品（各 1000 只），订单 B 一行（1000 只，下单晚 19 天）。
-import { trackedOrder } from '../../server/orders/index.js';
+import { trackedOrder } from '../../modules/sales/server/index.js';
 import { randomUUID } from 'node:crypto';
 import type { TestContext } from 'node:test';
-import type { Actor } from '../../server/core/index.js';
-import { correctDocument, planCorrection } from '../../server/flow/index.js';
+import type { Actor } from '../../modules/core/server/index.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
 import { viewAs } from './read-result.js';
 import { clerk } from './flow-fixture.js';
 import { businessBase } from './business-base-fixture.js';
 import { ofKind } from './receive-fixture.js';
-import { deliveryCorrectionPreviewSchema } from '../../shared/business/index.js';
+import { flowForAssistant } from '../../modules/flow/shared/index.js';
 import type { z } from 'zod';
 
 /** 订单：编号和各行编号（送哪一行、读哪一行的已发） */
 type OrderRef = { id: number; lines: { id: number }[] };
 /** 送货更正的一行（deliveryCorrectionPreviewSchema 收的样子） */
-type CorrectionLine = z.input<typeof deliveryCorrectionPreviewSchema>['lines'][number];
+type CorrectionLine = z.input<typeof flowForAssistant.deliveryCorrectionPreviewSchema>['lines'][number];
 
 export function deliveryCorrectionSetup(t: TestContext, stock = '1000') {
   const base = businessBase(clerk),
@@ -48,11 +48,11 @@ export function deliveryCorrectionSetup(t: TestContext, stock = '1000') {
     ...extra,
   });
   const preview = (id: number, lines: CorrectionLine[], who: Actor = clerk, extra: Record<string, unknown> = {}) =>
-    ofKind(planCorrection(store, id, input(id, lines, extra), who), 'delivery');
+    ofKind(documentCorrections.planCorrection(store, id, input(id, lines, extra), who), 'delivery');
   const correct = (id: number, lines: CorrectionLine[], who: Actor = clerk, extra: Record<string, unknown> = {}) => {
     const v = input(id, lines, extra),
-      plan = planCorrection(store, id, v, who);
-    return ofKind(correctDocument(store, id, { ...v, previewDigest: plan.previewDigest, requestId: randomUUID() }, who), 'delivery');
+      plan = documentCorrections.planCorrection(store, id, v, who);
+    return ofKind(documentCorrections.correctDocument(store, id, { ...v, previewDigest: plan.previewDigest, requestId: randomUUID() }, who), 'delivery');
   };
   const balance = () => ops.balance(item.id);
   /** 某条订单明细的已发（只） */

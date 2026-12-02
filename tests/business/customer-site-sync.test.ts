@@ -1,19 +1,20 @@
-// 改厂区资料时没出库的送货单跟着更新（server/flow/rules/site-edits.ts，用户 2026-11-28 定“自动跟着改”）：
+// 改厂区资料时没出库的送货单跟着更新（modules/flow/server/rules/site-edits.ts，用户 2026-11-28 定“自动跟着改”）：
 // 厂区名称、地址、联系人、联系方式变了，挂着它的待送货单（含已归档的）在同一保存点里换新、版本加一、留修改历史；
-// 已出库、已取消、已撤销的一字不动；没变的不写。编辑窗、数据管理、助手卡片都走订单服务同一个函数。内存库、虚构数据。
+// 已出库、已取消、已撤销的一字不动；没变的不写。编辑窗、数据管理、助手卡片都经唯一保存入口 saveBusinessRecord 走同一个函数。内存库、虚构数据。
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
-import { localAdministratorActor, type Actor } from '../../server/core/index.js';
-import { financeFacts } from '../../server/flow/index.js';
-import { recordContext } from '../../server/overview/record-context.js';
-import { DataManagementService } from '../../server/admin/data-management-service.js';
-import { sales } from '../../server/sales/index.js';
-import { deliveryForm } from '../../server/documents/delivery-form.js';
-import { docFieldKey } from '../../shared/documents/index.js';
-import { today } from '../../shared/core/index.js';
-import type { Customer } from '../../shared/business/index.js';
-import { historyView, type FlowDocView } from '../../shared/business/index.js';
+import { localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
+import { financeFacts } from '../../modules/finance-facts/server/index.js';
+import { recordContext } from '../../modules/overview/server/record-context.js';
+import { DataManagementService } from '../../modules/admin/server/data-management-service.js';
+import { sales } from '../../modules/sales/server/index.js';
+import { deliveryForm } from '../../modules/documents/server/delivery-form.js';
+import { docFieldKey } from '../../modules/documents/shared/index.js';
+import { today } from '../../modules/core/shared/index.js';
+import type { Customer } from '../../modules/sales/shared/index.js';
+import { overviewForAssistant } from '../../modules/overview/shared/index.js';
+import { type FlowDocView } from '../../modules/flow/shared/index.js';
 import { actor, superActor } from '../support/actor-fixture.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';
@@ -64,7 +65,7 @@ test('改厂区地址：挂着它的待送货单四项换新、版本加一，�
   const [entry, ...more] = f.history(d);
   assert.ok(entry, '有一条同步的修改历史');
   assert.equal(more.length, 0);
-  const view = historyView({ module: 'delivery', action: SYNC, detail: entry.detail, recordId: d.id }, recordContext(f.store, 'delivery', d.id, superActor()).historyRefs);
+  const view = overviewForAssistant.historyView({ module: 'delivery', action: SYNC, detail: entry.detail, recordId: d.id }, recordContext(f.store, 'delivery', d.id, superActor()).historyRefs);
   const text = view.items.map((i) => i.label + '：' + i.value);
   assert.ok(text.some((s) => s.includes('虚构一路 → 虚构新地址')), text.join('\n'));
   assert.ok(text.some((s) => s.startsWith('原因：') && s.includes('虚构同步客户') && s.includes('虚构东厂')), text.join('\n'));
@@ -172,7 +173,7 @@ test('助手卡片：出卡片时试执行不落库、卡片列出连带的送�
 
 /**
  * 单上存了客户名的待送货单：先给别的客户下单、排一张待送货单，再由本机管理员把订单改给这个客户
- * （订单换客户连带改送货单会写上客户名，server/flow/rules/order-edit-cascade.ts 的 changeCustomer）
+ * （订单换客户连带改送货单会写上客户名，modules/flow/server/rules/order-edit-cascade.ts 的 changeCustomer）
  */
 function namedPending(f: ReturnType<typeof world>) {
   const other = manualWrite(f.store, { entity: 'customers', action: 'create', input: { name: '虚构原客户' } }, f.who);
@@ -203,7 +204,7 @@ test('客户改名：单上存了客户名的待送货单换新名、加一个�
   assert.deepEqual([after.customerName, after.version], ['虚构同步客户新名', named.version + 1]);
   const [entry, ...more] = f.history(named);
   assert.ok(entry && !more.length, '一条历史');
-  const view = historyView({ module: 'delivery', action: SYNC, detail: entry.detail, recordId: named.id }, recordContext(f.store, 'delivery', named.id, superActor()).historyRefs);
+  const view = overviewForAssistant.historyView({ module: 'delivery', action: SYNC, detail: entry.detail, recordId: named.id }, recordContext(f.store, 'delivery', named.id, superActor()).historyRefs);
   const text = view.items.map((i) => i.label + '：' + i.value);
   assert.ok(text.some((s) => s.startsWith('原因：') && s.includes('虚构同步客户新名') && s.includes('名称')), text.join('\n'));
   for (const d of kept) {

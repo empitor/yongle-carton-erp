@@ -1,5 +1,5 @@
 // 样式检查（npm run lint:css）：管两件事——颜色、字号、圆角、层级、间距不写死，只引用变量；“多窄算手机”只有 700 一个标准。
-// 变量只在 src/ui/tokens.css 定义（字号、圆角、间距的档位见 docs/界面/样式和主题.md）；别的风格规则不开。
+// 变量只在 modules/core/web/tokens.css 定义（字号、圆角、间距的档位见 docs/界面/样式和主题.md）；别的风格规则不开。
 // - 颜色：tokens.css 以外不许出现色值（#hex、rgb()/hsl() 这类、颜色名），box-shadow、border、渐变里的也算；
 //   用变量调出来的 color-mix(in srgb, var(--a) 20%, transparent) 不算写死。
 // - 字号、圆角、层级：整个值只能是 var(--…)；transparent、currentColor、inherit、0、none、auto 这类关键字放行。
@@ -7,13 +7,13 @@
 //   tests/checks/ui-kit.test.ts 登记着、只许变少），0、auto 这类关键字放行；calc() 这类函数放行（负值写
 //   calc(-1 * var(--space-…))，和别的尺寸加减），函数里面的数不查。
 // - 行内的 stylelint-disable 不起作用（ignoreDisables）：要例外改这份配置、写明原因。
-// - 窗口宽度断点（@media，样例在 tests/css-breakpoints.test.mjs）：手机是 max-width: 700px（反过来 min-width: 701px），
-//   和 src/ui/phone.ts 的手机判断同一个数。701～899 之间不许再立断点（那就是第二个“算手机”的标准）；
+// - 窗口宽度断点（@media，样例在 tests/checks/css-breakpoints.test.mjs）：手机是 max-width: 700px（反过来 min-width: 701px），
+//   和 modules/core/web/phone.ts 的手机判断同一个数。701～899 之间不许再立断点（那就是第二个“算手机”的标准）；
 //   700 以下的（600、480 这类更窄的手机再收一档）和 900 以上的（窄屏电脑、大屏多一栏）是别的用途，放行。
 //   只认 px 的 max-width、min-width 写法；width <= 760px 这种范围写法不许用，免得绕过。容器查询（@container）量的是
 //   组件自己的宽度，不归这条管。
 const keywords = ['transparent', 'currentColor', 'currentcolor', 'inherit', 'initial', 'unset', '0', 'none', 'auto'];
-const tokens = 'src/ui/tokens.css';
+const tokens = 'modules/core/web/tokens.css';
 const spacing = '/^(margin|padding)(-.+)?$/';
 const gap = '/^(row-|column-)?gap$/';
 const desktopWidth = /^(9\d\d|[1-9]\d{3})px$/;

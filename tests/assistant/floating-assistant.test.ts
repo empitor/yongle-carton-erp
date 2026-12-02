@@ -1,14 +1,14 @@
-// 悬浮助手的位置、停靠、尺寸和偏好读写（src/assistant/floating-assistant.ts 的纯函数），不起页面。
+// 悬浮助手的位置、停靠、尺寸和偏好读写（modules/assistant/web/floating-assistant.ts 的纯函数），不起页面。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // 独立运行本文件时先加载全站页面登记（assistantPageLabel 会查已登记页面标题）
-import '../../shared/accounts/index.js';
-import '../../shared/ai/index.js';
-import '../../shared/business/index.js';
-import '../../shared/finance/index.js';
-import '../../shared/import/index.js';
-import '../../shared/inbox/index.js';
-import '../../shared/system/index.js';
+import '../../modules/accounts/shared/index.js';
+import '../../modules/ai/shared/index.js';
+import "../../shared/business-pages/index.js";
+import '../../modules/finance/shared/index.js';
+import '../../modules/import/shared/index.js';
+import '../../modules/inbox/shared/index.js';
+import '../../modules/system/shared/index.js';
 import {
   clampFloatingPosition,
   defaultFloatingAnchor,
@@ -39,7 +39,7 @@ import {
   readFloatingSize,
   fitFloatingSize,
   floatingMinWidth,
-} from '../../src/assistant/floating-assistant.js';
+} from '../../modules/assistant/web/floating-assistant.js';
 const desktop = { left: 0, top: 0, width: 1440, height: 950 },
   phone = { left: 0, top: 0, width: 390, height: 844 };
 test('默认及旧版无偏好显示精灵，尊重显式顶栏选择；损坏或禁用存储不隐藏入口', () => {

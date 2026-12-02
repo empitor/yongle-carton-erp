@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { SP, call as callOn, checkConsole, fail, go, login, openChrome } from './lib.mjs';
 import { financeKit, period, shotsDir as out, today } from './finance-kit.mjs';
+import { accrueClosingJobs, transferClosingProfit } from './finance-month-end.mjs';
 const require = createRequire(new URL('../../package.json', import.meta.url));
 const ExcelJS = require('exceljs');
 const { context, page, consoleErrors } = await openChrome({ width: 1440, height: 900 });
@@ -293,22 +294,6 @@ await go(page, '#finance-settings');
 await page.getByRole('button', { name: '编辑设置', exact: true }).click();
 for (const label of ['城建税率（%）', '教育费附加率（%）', '地方教育附加率（%）', '所得税率（%）']) await text(label, '0');
 await save('保存设置');
-const clickJobs = async () => {
-  await go(page, '#finance-reports?tab=closing');
-  await page.locator('.fb-closing').first().waitFor();
-  for (const label of ['计提折旧', '计提工资', '计提税费']) {
-    const b = page.locator('.fb-closing').getByRole('button', { name: label, exact: true });
-    if (await b.count()) {
-      await b.click();
-      await confirmDialog();
-      const e = await page.locator('.fin-page .form-message.tone-danger').allInnerTexts();
-      log('  job', label, e.join('|').slice(0, 200) || 'ok');
-      await postAll();
-      await go(page, '#finance-reports?tab=closing');
-      await page.locator('.fb-closing').first().waitFor();
-    }
-  }
-};
 // 当月确认一张无单价到货又在当月冲销：没记过账的作废到货算成本时两条流水都不计，不拦算成本也不拦结账
 {
   const seed = ((await callOn(page, 'GET', '/flow?kind=arrival')) || [])[0];
@@ -348,7 +333,7 @@ const stillOpen = await page.locator('[role="dialog"][aria-modal="true"]').count
 if (stillOpen) { fail('计算成本失败：' + (await dlg().locator('.form-message.tone-danger').allInnerTexts()).join('|').slice(0, 300)); await dlg().getByRole('button', { name: '取消', exact: true }).click(); }
 await shot('costing-done');
 await postAll();
-await clickJobs();
+await accrueClosingJobs(page, { confirmDialog, postAll });
 await shot('closing-after-jobs');
 const events = await api('/events?pageSize=50');
 log('待处理事件', JSON.stringify(events.rows.filter((e) => ['ready','info_pending','difference','source_deleted','cost_pending','waiting_invoice','awaiting_allocation_reversal'].includes(e.status)).map((e) => [e.source_kind, e.number, e.status, e.problem]).slice(0, 12)));
@@ -357,12 +342,7 @@ await page.locator('main .fin-table').first().waitFor().catch(() => {});
 const gen2 = page.getByRole('button', { name: /^生成凭证（/ });
 if (await gen2.count()) { await gen2.click(); await confirmDialog(); }
 await postAll();
-await go(page, '#finance-reports?tab=closing');
-await page.locator('.fb-closing').first().waitFor();
-const profit = page.getByRole('button', { name: '结转损益', exact: true });
-if (await profit.count()) { await profit.click(); await confirmDialog(); await postAll(); }
-await go(page, '#finance-reports?tab=closing');
-await page.locator('.fb-closing').first().waitFor();
+await transferClosingProfit(page, { confirmDialog, postAll });
 await shot('closing-ready');
 const c2 = await api('/closing?period=' + period);
 log('结账前', c2.canClose, JSON.stringify(c2.steps));

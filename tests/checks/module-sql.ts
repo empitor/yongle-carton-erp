@@ -1,13 +1,14 @@
 // 服务端代码里的 SQL 解析：取出每个文件读、写、建的表名，拼出来的表名位置，以及不是本文件写出来的 SQL。
 // module-table-owners.test.ts（按现状查写权限和逆向读）与 module-own-tables.ts（按终态查“读也只由主人”）共用这一份。
-// 旧字段（writes、dynamicWrites、reads、dynamicReads、foreignSql、creates）判定规则和挪出之前一字不差，
-// 只按 TypeScript 的 UTF-16 偏移把匹配位置算到源码真实行号；strings、foreignDetails、statements、source 供检查①做词法与符号证明。
+// 按 TypeScript 的 UTF-16 偏移把匹配位置算到源码真实行号；触发器头的作用表单独取，体内读写照常查。
+// strings、foreignDetails、statements、source 供检查①做词法与符号证明。
 import { existsSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import ts from 'typescript';
 import { resolve, scriptKind } from './module-refs.js';
 import { collectOldForeignSql, collectSqlCalls, type ForeignDetail, type ImportResolver, type SqlCalls } from './module-sql-calls.js';
-import { collectStrings, type SqlString } from './module-sql-text.js';
+import { collectStrings, spliceAt, type SqlString } from './module-sql-text.js';
+import { triggerHeads } from './module-own-tables-scan.js';
 
 /**
  * 财务里 FROM、JOIN 后表名位置是拼进来的，但拼的是财务自己的 SQL 片段（片段的文字也在财务文件里，同样受查）
@@ -15,15 +16,16 @@ import { collectStrings, type SqlString } from './module-sql-text.js';
  * 还原得出文字的按读到的表判）。
  */
 export const financeDynamicReads: { file: string; splice: string; why: string }[] = [
-  { file: 'server/finance/base/query.ts', splice: 'table', why: 'row() 按编号取财务表的一行：表名参数的类型 FinanceIdTable 只收 fin_ 开头、有 id 列的表，业务表编译不过' },
-  { file: 'server/finance/parties/deposits-interest.ts', splice: 'effectiveInterest', why: '本文件的 SQL 片段：有效的压款利息（fin_ 表）' },
-  { file: 'server/finance/parties/obligation-sql.ts', splice: 'allocations', why: '本文件的 SQL 片段：往来的核销（fin_ 表）' },
-  { file: 'server/finance/cash/invoice-matching.ts', splice: 'snapshotLines', why: 'events/source-snapshot.ts 的片段：事件快照明细的 json_each' },
-  { file: 'server/finance/reports/overview.ts', splice: 'snapshotLines', why: 'events/source-snapshot.ts 的片段：事件快照明细的 json_each' },
+  { file: 'modules/finance/server/base/query.ts', splice: 'table', why: 'row() 按编号取财务表的一行：表名参数的类型 FinanceIdTable 只收 fin_ 开头、有 id 列的表，业务表编译不过' },
+  { file: 'modules/finance/server/parties/deposits-interest.ts', splice: 'effectiveInterest', why: '本文件的 SQL 片段：有效的压款利息（fin_ 表）' },
+  { file: 'modules/finance/server/parties/obligation-sql.ts', splice: 'allocations', why: '本文件的 SQL 片段：往来的核销（fin_ 表）' },
+  { file: 'modules/finance/server/cash/invoice-matching.ts', splice: 'snapshotLines', why: 'events/source-snapshot.ts 的片段：事件快照明细的 json_each' },
+  { file: 'modules/finance/server/reports/overview.ts', splice: 'snapshotLines', why: 'events/source-snapshot.ts 的片段：事件快照明细的 json_each' },
 ];
 
 export type Facts = {
   writes: { table: string; line: number }[];
+  triggerTargets: { table: string; line: number }[];
   dynamicWrites: number[];
   reads: { table: string; line: number }[];
   dynamicReads: { splice: string; line: number }[];
@@ -60,9 +62,6 @@ export function fromList(sql: string, from: number): number[] {
   }
   return starts;
 }
-
-export const spliceIndex = (sql: string, at: number) => sql.slice(0, sql.indexOf('\u0001', at)).split('\u0001').length - 1;
-export const spliceAt = (sql: string, at: number, splices: readonly string[]) => splices[spliceIndex(sql, at)] ?? '?';
 
 /**
  * 一段 SQL 读的表：JOIN 后的那一项、FROM 后逗号分开的每一项（FROM a x, b y），带库名的取表名（main.t）；
@@ -143,6 +142,21 @@ const OLD_CREATE_RE = new RegExp(
 );
 const factsCache = new Map<string, Facts>();
 
+function collectWrites(facts: Facts, s: SqlString, lineAt: (at: number) => number) {
+  const triggers = triggerHeads(s);
+  for (const { target } of triggers) {
+    if (target.kind === 'dynamic') facts.dynamicWrites.push(lineAt(target.at));
+    else facts.triggerTargets.push({ table: target.table, line: lineAt(target.at) });
+  }
+  for (const m of s.text.matchAll(OLD_WRITE_RE)) {
+    const name = m[1].toLowerCase();
+    if (NOT_TABLE.has(name) || triggers.some(({ eventAt, target }) => m.index >= eventAt && m.index < target.at)) continue;
+    facts.writes.push({ table: name, line: lineAt(m.index + m[0].length - m[1].length) });
+  }
+  const dynWrite = OLD_DYN_WRITE_RE.exec(s.text);
+  if (dynWrite) facts.dynamicWrites.push(lineAt(s.text.indexOf('\u0001', dynWrite.index)));
+}
+
 export function sqlFacts(f: string, text?: string, resolveImport?: ImportResolver): Facts {
   const useCache = text === undefined && !resolveImport;
   const cached = useCache ? factsCache.get(f) : undefined;
@@ -153,6 +167,7 @@ export function sqlFacts(f: string, text?: string, resolveImport?: ImportResolve
   const loadDetailed = () => (detailed ??= collectSqlCalls(source, resolveImport));
   const facts: Facts = {
     writes: [],
+    triggerTargets: [],
     dynamicWrites: [],
     reads: [],
     dynamicReads: [],
@@ -169,11 +184,7 @@ export function sqlFacts(f: string, text?: string, resolveImport?: ImportResolve
   };
   for (const s of strings) {
     const lineAt = (at: number) => s.lines[at] ?? s.line;
-    for (const m of s.text.matchAll(OLD_WRITE_RE))
-      if (!NOT_TABLE.has(m[1].toLowerCase()))
-        facts.writes.push({ table: m[1].toLowerCase(), line: lineAt(m.index + m[0].length - m[1].length) });
-    const dynWrite = OLD_DYN_WRITE_RE.exec(s.text);
-    if (dynWrite) facts.dynamicWrites.push(lineAt(s.text.indexOf('\u0001', dynWrite.index)));
+    collectWrites(facts, s, lineAt);
     const read = sqlReads(s.text, s.splices);
     for (const r of read.tables) facts.reads.push({ table: r.table, line: lineAt(r.at) });
     for (const d of read.dynamic) facts.dynamicReads.push({ splice: d.splice, line: lineAt(d.at) });

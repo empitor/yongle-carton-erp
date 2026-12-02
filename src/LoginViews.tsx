@@ -1,6 +1,6 @@
-import { PASSWORD_MAX_LENGTH, passwordHint, passwordPattern } from '../shared/accounts/index';
-import { LabeledPasswordField } from './ui/index';
-import { authPost } from './auth-api';
+import { PASSWORD_MAX_LENGTH, passwordHint, passwordPattern } from '../modules/accounts/shared/index';
+import { LabeledPasswordField } from '../modules/core/web/index';
+import { accountActions } from '../modules/accounts/web/index';
 import { LoginAlert, LoginCard } from './LoginCard';
 import type { LoginForm } from './login-form';
 import { rememberAccount } from './recent-accounts';
@@ -52,7 +52,7 @@ export function SetupView({ form, csrf, proxyAccess }: { form: LoginForm; csrf: 
         className="auth-form"
         onSubmit={form.submit(async () => {
           if (form.password !== form.repeat) throw new Error('两次密码不一致。');
-          await authPost('setup', csrf, { name: form.name, password: form.password });
+          await accountActions.setup(csrf, { name: form.name, password: form.password });
           rememberAccount(localStorage, form.name.trim());
           location.reload();
         })}
@@ -86,7 +86,7 @@ export function ApplyView({ form, csrf, back }: { form: LoginForm; csrf: string;
       <form
         className="auth-form"
         onSubmit={form.submit(async () => {
-          await authPost('apply', csrf, { name: form.name, password: form.password, note: form.note });
+          await accountActions.apply(csrf, { name: form.name, password: form.password, note: form.note });
           form.setPassword('');
           form.setNote('');
           form.go('applied');
@@ -117,7 +117,7 @@ export function ForgotView({ form, csrf, back }: { form: LoginForm; csrf: string
       <form
         className="auth-form"
         onSubmit={form.submit(async () => {
-          await authPost('forgot', csrf, { name: form.name });
+          await accountActions.forgot(csrf, { name: form.name });
           form.go('forgot-sent');
         })}
       >

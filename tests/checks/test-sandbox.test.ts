@@ -9,13 +9,13 @@ import {
   backupDirectory,
   configDirectory,
   defaultProblemLogPath,
-} from '../../server/core/index.js';
-import { defaultAccountPath } from '../../server/accounts/index.js';
-import { defaultAiSettingsPath, defaultPromptSettingsPath } from '../../server/ai/index.js';
-import { defaultAssistantToolsPath } from '../../server/assistant/index.js';
-import { defaultWorkspaceDirectory } from '../../server/import/index.js';
-import { defaultBotSettingsPath } from '../../server/inbox/index.js';
-import { defaultRunLogPath } from '../../server/system/index.js';
+} from '../../modules/core/server/index.js';
+import { defaultAccountPath } from '../../modules/accounts/server/index.js';
+import { defaultAiSettingsPath, defaultPromptSettingsPath } from '../../modules/ai/server/index.js';
+import { defaultAssistantToolsPath } from '../../modules/assistant/server/index.js';
+import { defaultWorkspaceDirectory } from '../../modules/import/server/index.js';
+import { defaultBotSettingsPath } from '../../modules/inbox/server/index.js';
+import { defaultRunLogPath } from '../../modules/system/server/index.js';
 
 const inTemp = (path: string) => {
   const rel = relative(tmpdir().toLowerCase(), path.toLowerCase());

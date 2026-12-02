@@ -3,7 +3,7 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { acceptHandshake, backResult, registerAppHome, startAppBridge } from '../../src/app-bridge.js';
-import { registerBackLayer } from '../../src/ui/back-layers.js';
+import { registerBackLayer } from '../../modules/core/web/back-layers.js';
 import { createAppSaver } from '../../src/app-save.js';
 
 const HELLO = '{"type":"erp-app-bridge","version":1}';

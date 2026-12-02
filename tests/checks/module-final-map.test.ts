@@ -4,18 +4,27 @@
  * 页面和地址一栏和地址登记对不上；源码文件落不进终态的模块（server/、src/ 的新子目录落到装配也算）；登记的路径不存在。
  * 为什么：按终态查的几条检查（module-own-*）照这份登记判主人，登记错了，查出来的基线跟着错。
  * 被拦了先想：多半是 module-map.ts 的登记没跟上代码（加了文件、目录、表、地址），改登记；
- * 模块有哪些、谁用谁、表和地址归谁要改的，是改终态，先问用户（docs/计划/模块修复.md）。
+ * 模块有哪些、谁用谁、表和地址归谁要改的，是改终态，先问用户（docs/架构/模块规则.md）。
  * 例外：多登记的地址前缀和上一级不是同一个主人、又没写进它主人的 pages 时，原因写在 module-map.ts 那一条的 note。
  */
 import assert from 'node:assert/strict';
 import { existsSync, statSync } from 'node:fs';
 import { test } from 'node:test';
-import { recordEntities } from '../../shared/business/index.js';
+import { recordEntities } from '../../modules/operations/shared/index.js';
 import {
-  apiOwner, apiOwners, finalModuleOf, finalModules, modules, tableOwner, tableOwners, tablePrefixOwners,
+  apiOwner, apiOwners, finalModuleOf, finalModules, moduleOf, modules, tableOwner, tableOwners, tablePrefixOwners,
   type FinalModule,
 } from './module-map.js';
-import { all } from './module-refs.js';
+import { all, refsOf } from './module-refs.js';
+
+test('共用删除归档的合同和展示算法只依赖自己与共用基础', () => {
+  const lifecycle = 'modules/lifecycle/shared/';
+  const reverse = all.filter((file) => file.startsWith(lifecycle))
+    .flatMap((file) => refsOf(file).filter(({ target }) => target
+      && !target.startsWith(lifecycle) && !target.startsWith('modules/core/shared/'))
+      .map(({ target }) => [file, target]));
+  assert.deepEqual(reverse, []);
+});
 
 type Registry = {
   modules: FinalModule[];
@@ -25,6 +34,19 @@ type Registry = {
 };
 const real: Registry = { modules: finalModules, tables: tableOwners, prefixes: tablePrefixOwners, apis: apiOwners };
 const currentNames = modules.map((m) => m.name);
+
+test('厂区关联由单据流转管，按模块补全记录名称归数据管理', () => {
+  assert.equal(tableOwner('flow_refs', 'now'), '单据流转');
+  assert.equal(tableOwner('flow_refs', 'final'), '单据流转');
+  for (const [file, owner] of [
+    ['modules/flow/schema/refs.ts', '单据流转'],
+    ['modules/admin/server/module-records.ts', '数据管理'],
+  ]) {
+    assert.equal(moduleOf(file)?.name, owner);
+    assert.equal(finalModuleOf(file)?.name, owner);
+  }
+  assert.ok(!finalModules.find((module) => module.name === '数据管理')?.uses.includes('业务总览'));
+});
 
 const repeated = (kind: string, names: string[]) =>
   [...new Set(names.filter((n, i) => names.indexOf(n) !== i))].map((n) => kind + ' ' + n + ' 登记了不止一次，只留一处');
@@ -205,43 +227,48 @@ test('页面和地址一栏写的前缀和地址登记对得上，另外多登�
 test('server、shared、src 的每个源码文件都落进一个终态模块', () => {
   assert.deepEqual(coverageProblems(real, all), []);
   const blocked = ['server/brand-new/a.ts', 'src/brand-new/a.ts', 'src/brand-new/deep/a.tsx', 'shared/brand-new/a.ts'];
-  const allowed = ['server/app.ts', 'src/App.tsx', 'src/mobile/a.ts', 'server/core/a.ts', 'shared/core/a.ts', 'src/ui/a.ts'];
+  const allowed = ['server/app.ts', 'src/App.tsx', 'src/mobile/a.ts', 'modules/core/server/a.ts', 'modules/core/shared/a.ts', 'modules/core/web/a.ts'];
   assertBlocked(coverageProblems(real, [...blocked, ...allowed]), blocked);
 });
 
 test('终态模块登记的路径都真有', () => {
   assert.deepEqual(pathProblems(real), []);
   const bad = registry({
-    modules: [sample('甲', 0, { paths: ['server/core/', 'server/gone/', 'server/gone.ts', 'server/core', 'server/app.ts/'] })],
+    modules: [sample('甲', 0, { paths: ['modules/core/server/', 'server/gone/', 'server/gone.ts', 'server/core', 'server/app.ts/'] })],
   });
   assertBlocked(pathProblems(bad), ['server/gone/', 'server/gone.ts', 'server/core：', 'server/app.ts/']);
 });
 
 test('按终态和现状取主人：最长的路径、最具体的前缀算数，现在的主人和终态不同的分开取', () => {
   const files: [string, string][] = [
-    ['server/flow/finance-facts/facts.ts', '财务取数'],
-    ['server/flow/stock/stock-views.ts', '采购库存'],
-    ['server/flow/rules/service.ts', '单据流转'],
-    ['src/inbox/BotCard.tsx', '收件箱'],
-    ['src/inbox/InboxPage.tsx', '收件箱'],
-    ['shared/inbox/inbox.ts', '收件箱'],
-    ['src/import/InboxOrderDialog.tsx', '识别导入'],
-    // 账号共用已搬进 shared/accounts/，账号类型和权限范围仍归基础
-    ['shared/accounts/account-input.ts', '账号'],
-    ['shared/core/accounts.ts', '基础'],
-    ['shared/core/account-scope.ts', '基础'],
-    ['src/admin/RecordTable.tsx', '数据管理'],
-    // 混着几家的目录里逐个登记的文件盖过目录的主人
-    ['src/records/PurchasesPage.tsx', '采购库存'],
-    ['src/records/TrashPage.tsx', '删除归档'],
-    ['src/records/TodayQueue.tsx', '业务总览'],
-    ['src/editors/SupplierEditor.tsx', '采购库存'],
-    ['src/recordkit/DatabaseDeleteDialog.tsx', '删除归档'],
-    ['src/warehouse/DeliveryPlanDialog.tsx', '单据流转'],
-    ['src/warehouse/stock-api.ts', '采购库存'],
+    ['modules/finance-facts/server/index.ts', '财务取数'],
+    ['modules/operations/server/stock-views.ts', '采购库存'],
+    ['modules/operations/server/stock/stock-batches.ts', '采购库存'],
+    ['modules/operations/shared/stock-flow-views.ts', '采购库存'],
+    ['modules/flow/server/operations-hooks.ts', '单据流转'],
+    ['modules/flow/server/rules/service.ts', '单据流转'],
+    ['modules/inbox/web/BotCard.tsx', '收件箱'],
+    ['modules/inbox/web/InboxPage.tsx', '收件箱'],
+    ['modules/inbox/shared/inbox.ts', '收件箱'],
+    ['modules/import/web/InboxOrderDialog.tsx', '识别导入'],
+    // 账号共用已搬进 modules/accounts/shared/，账号类型和权限范围仍归基础
+    ['modules/accounts/shared/account-input.ts', '账号'],
+    ['modules/core/shared/accounts.ts', '基础'],
+    ['modules/core/shared/account-scope.ts', '基础'],
+    ['modules/admin/web/RecordTable.tsx', '数据管理'],
+    // 前端业务按模块分目录：各目录归终态的同名模块
+    ['modules/operations/web/PurchasesPage.tsx', '采购库存'],
+    ['modules/lifecycle/web/TrashPage.tsx', '删除归档'],
+    ['modules/overview/web/TodayQueue.tsx', '业务总览'],
+    ['modules/operations/web/SupplierEditor.tsx', '采购库存'],
+    ['modules/lifecycle/web/DatabaseDeleteDialog.tsx', '删除归档'],
+    ['modules/flow/web/DeliveryPlanDialog.tsx', '单据流转'],
+    ['modules/operations/web/stock-api.ts', '采购库存'],
+    ['modules/sales/web/OrderEditor.tsx', '客户产品订单'],
     ['server/app.ts', '装配'],
   ];
   for (const [file, owner] of files) assert.equal(finalModuleOf(file)?.name, owner, file);
+  assert.equal(moduleOf('modules/finance-facts/server/index.ts')?.name, '财务取数');
   // 没登记的子目录没有主人，按终态查的各条检查和上面的覆盖自检看到的是同一个结果
   for (const file of ['server/new/sample.ts', 'src/new/sample.ts']) assert.equal(finalModuleOf(file), undefined, file);
   const tables: [string, string, string][] = [
@@ -253,7 +280,7 @@ test('按终态和现状取主人：最长的路径、最具体的前缀算数�
     assert.deepEqual([tableOwner(table, 'final'), tableOwner(table, 'now')], [final, now], table);
   assert.equal(tableOwner('no_such_table', 'final'), undefined);
   const apis: [string, string, string][] = [
-    ['/products/:id', '客户产品订单', '订单服务'],
+    ['/products/:id', '客户产品订单', '客户产品订单'],
     ['/products/:id/marks', '客户产品订单', '客户产品订单'],
     ['/products/batch', '删除归档', '删除归档'],
     ['/flow/sources?kind=1', '识别导入', '识别导入'],
@@ -275,9 +302,9 @@ test('地址：终态按段比（参数段配字面编号、:id、联合展开�
     ['/flow/sources/42', '识别导入', '识别导入'],
     ['/flow/sources/42/files', '识别导入', '识别导入'],
     ['/flow/sources//file', '识别导入', '识别导入'],
-    ['/products/42/marks', '客户产品订单', '订单服务'],
-    ['/products/42/marks/3', '客户产品订单', '订单服务'],
-    ['/products/42', '客户产品订单', '订单服务'],
+    ['/products/42/marks', '客户产品订单', '客户产品订单'],
+    ['/products/42/marks/3', '客户产品订单', '客户产品订单'],
+    ['/products/42', '客户产品订单', '客户产品订单'],
   ];
   for (const [path, final, now] of cases) assert.deepEqual([apiOwner(path, 'final'), apiOwner(path, 'now')], [final, now], path);
   // 段数一样时逐字相同的段多的更具体，和登记的先后无关

@@ -6,12 +6,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { ZodError } from 'zod';
-import { Store, type Actor, localAdministratorActor } from '../../server/core/index.js';
-import { AiSettingsManager } from '../../server/ai/settings-manager.js';
-import { PromptPresetManager } from '../../server/ai/prompt-presets.js';
-import { defaultPromptPreset } from '../../server/import/default-prompts/sales-order.js';
-import { InboxService } from '../../server/inbox/service.js';
-import { ReceiptAi } from '../../server/import/receipt-ai.js';
+import { Store, type Actor, localAdministratorActor } from '../../modules/core/server/index.js';
+import { AiSettingsManager } from '../../modules/ai/server/settings-manager.js';
+import { PromptPresetManager } from '../../modules/ai/server/prompt-presets.js';
+import { defaultPromptPreset } from '../../modules/import/server/default-prompts/sales-order.js';
+import { InboxService } from '../../modules/inbox/server/service.js';
+import { ReceiptAi } from '../../modules/import/server/receipt-ai.js';
 import { testProtector as protector } from '../support/fake-deepseek.js';
 import { tempDir, testImports } from '../support/order-import-fixture.js';
 

@@ -47,6 +47,9 @@ test('项目里 tests/ 下（含子目录）每个测试文件恰好属于一个
 
 test('放进子目录的测试会被找到：别的子目录归主套件，release/ 归发布检查，serial/ 归串行组，fixtures/ 和辅助文件不算', () => {
   const files = [
+    'modules/sales/tests/owned.test.ts',
+    'modules/sales/tests/fixture.ts',
+    'modules/sales/server/not-a-suite.test.ts',
     'tests/a.test.ts',
     'tests/a-fixture.ts',
     'tests/finance/b.test.ts',
@@ -58,7 +61,7 @@ test('放进子目录的测试会被找到：别的子目录归主套件，relea
   ];
   withSample(files, (base) => {
     assert.deepEqual(suites(base), {
-      main: ['tests/a.test.ts', 'tests/finance/b.test.ts', 'tests/finance/deep/c.test.mjs'],
+      main: ['modules/sales/tests/owned.test.ts', 'tests/a.test.ts', 'tests/finance/b.test.ts', 'tests/finance/deep/c.test.mjs'],
       serial: ['tests/serial/f.test.mjs'],
       release: ['tests/release/d.test.ts', 'tests/release/sub/e.test.mjs'],
     });

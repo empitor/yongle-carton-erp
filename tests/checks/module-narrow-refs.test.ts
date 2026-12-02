@@ -1,32 +1,40 @@
-// 窄引用：模块表允许了方向（tests/module-map.ts），但只许用对方的几个名字。按 refsOf 记下的引入名字查，看不出名字的也拦。
-// 财务从业务拿数据只走单据流转的只读窗口，用共用业务只许单据和财务的约定加几样算金额、显示用的（docs/功能/财务取数和补扫.md“财务从哪拿业务数据”）。
-// 改已有产品（updateProduct）只许订单服务调，由它在同一个保存点里同步成品库存。
+// 窄引用：财务的模块引用按 refsOf 记录的名字查，写入口按 TypeScript 声明来源和直接调用位置查。
+// 财务从业务拿数据只走财务取数模块，财务取数只用各业务模块的只读出口，用共用业务只许单据和财务的约定加几样算金额、显示用的（docs/功能/财务取数和补扫.md“财务从哪拿业务数据”）。
+// 客户、产品和订单派生字段的写入口只能在登记位置用，防止跳过库存同步、厂区核对和订单进度计算。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import ts from 'typescript';
-import { moduleOf } from './module-map.js';
-import { all, refsOf, scriptKind, tools, type Ref } from './module-refs.js';
+import { memberViolations, type MemberGuard } from './module-member-guards.js';
+import { canUse, moduleOf, ownerModule } from './module-map.js';
+import { all, refsOf, tools, type Ref } from './module-refs.js';
 
 /** 一个文件 export 出来的声明名（export const、function、type、interface、class、enum） */
 const declaredExports = (file: string) =>
   [...readFileSync(file, 'utf8').matchAll(/^export (?:const|function|type|interface|class|enum) (\w+)/gm)].map((m) => m[1]);
 
 const narrowRefs: { from: string; to: string; allowed: () => string[]; how: string }[] = [
+  ...[
+    ['客户产品订单', 'salesReads'],
+    ['采购库存', 'operationsReads'],
+    ['单据流转', 'flowReads'],
+  ].map(([to, name]) => ({
+    from: '财务取数', to, allowed: () => [name],
+    how: '财务取数只用业务模块的只读出口 ' + name,
+  })),
   {
     from: '财务',
-    to: '单据流转',
-    allowed: () => declaredExports('server/flow/finance-facts/facts.ts'),
-    how: '财务用单据流转只许只读窗口 financeFacts 和它导出的类型名：要的数据在 server/flow/finance-facts/ 加一组或一个只读函数，财务调 financeFacts',
+    to: '财务取数',
+    allowed: () => ['financeFacts'],
+    how: '财务业务数据只经 financeFacts 取得',
   },
   {
     from: '财务',
     to: '共用-业务',
     allowed: () => [
-      ...declaredExports('shared/business/flow/finance-source.ts'),
-      ...['arrivalLineValue', 'deliveryLineValue', 'priceText', 'sizeText', 'movementSource'],
+      ...declaredExports('modules/flow/shared/finance-source.ts'),
+      ...['arrivalLineValue', 'deliveryLineValue', 'priceText', 'sizeText'],
     ],
-    how: '财务用共用业务只许单据和财务的约定（shared/business/flow/finance-source.ts 的导出）和 arrivalLineValue、deliveryLineValue、priceText、sizeText、movementSource（流水来源编码，按名字引用）：要的东西放进约定，或改由窗口 financeFacts 给数据',
+    how: '财务用共用业务只许单据和财务的约定（modules/flow/shared/finance-source.ts 的导出）和 arrivalLineValue、deliveryLineValue、priceText、sizeText：要的东西放进约定，或改由窗口 financeFacts 给数据',
   },
 ];
 
@@ -48,71 +56,239 @@ function narrowViolations(f: string, refs: Ref[] = refsOf(f)) {
   return out;
 }
 
-/** 改产品和同步成品库存由订单服务在同一个保存点内完成。 */
-const productUpdate = {
-  member: 'updateProduct',
-  caller: '订单服务',
-  how: '改已有产品须经订单服务，由它同步成品库存',
-};
+const records = 'modules/sales/server/records.ts';
+const products = 'modules/sales/server/products.ts';
+const sites = 'modules/sales/server/customer-sites.ts';
+const saves = 'modules/sales/server/save-record.ts';
+const salesEntry = 'modules/sales/server/index.ts';
+const progress = 'modules/flow/server/rules/order-progress.ts';
+const operationsRegistryFile = 'modules/operations/server/registry.ts';
+const operationsEntry = 'modules/operations/server/index.ts';
+const operationsHooks = 'modules/flow/server/operations-hooks.ts';
+const completeBatchExport = 'modules/operations/server/batches/complete-export.ts';
+const operationsService = 'modules/operations/server/service.ts';
 
-function accessedMember(n: ts.Node) {
-  if (ts.isPropertyAccessExpression(n)) return n.name.text;
-  if (ts.isElementAccessExpression(n) && ts.isStringLiteralLike(n.argumentExpression)) return n.argumentExpression.text;
-  if (ts.isBindingElement(n) && ts.isObjectBindingPattern(n.parent)) {
-    const key = n.propertyName ?? n.name;
-    if (ts.isIdentifier(key) || ts.isStringLiteralLike(key)) return key.text;
-    if (ts.isComputedPropertyName(key) && ts.isStringLiteralLike(key.expression)) return key.expression.text;
-  }
-}
+const memberGuards: readonly MemberGuard[] = [
+  {
+    name: 'operationsRegistry',
+    member: 'registerFlow',
+    definedIn: operationsRegistryFile,
+    reexportFrom: operationsEntry,
+    callers: [{ file: operationsHooks }],
+    how: '只有 modules/flow/server/operations-hooks.ts 直接登记采购库存的单据钩子',
+  },
+  {
+    name: 'completeExport',
+    definedIn: completeBatchExport,
+    callers: [{ file: operationsService, functions: ['OrderBatchService.completeExport'] }],
+    how: '订货单交付后的状态和批次更新，只经 OrderBatchService.completeExport',
+  },
+  {
+    name: 'updateProduct',
+    definedIn: records,
+    callers: [{ file: saves, functions: ['saveUpdatedProduct'] }],
+    how: '经 saveUpdatedProduct 改产品，在同一保存点同步成品库存',
+  },
+  {
+    name: 'updateProduct',
+    definedIn: products,
+    callers: [{ file: products, functions: ['saveProductRecord'] }],
+    how: '经 saveUpdatedProduct 改产品，在同一保存点同步成品库存',
+  },
+  {
+    name: 'saveProductRecord',
+    definedIn: products,
+    callers: [{ file: records, functions: ['createProduct', 'updateProduct'] }],
+    how: '从 createProduct 新建产品，或经 saveUpdatedProduct 改产品并同步成品库存',
+  },
+  {
+    name: 'updateCustomer',
+    definedIn: records,
+    callers: [{ file: saves, functions: ['saveUpdatedCustomer'] }],
+    how: '经 saveUpdatedCustomer 改客户，先核对待送货单还挂着的厂区',
+  },
+  {
+    name: 'replaceCustomerSites',
+    definedIn: sites,
+    callers: [{ file: records, functions: ['createCustomer', 'updateCustomer'] }],
+    how: '只在 createCustomer、updateCustomer 中换厂区，更新客户先经 saveUpdatedCustomer 核对待送货单',
+  },
+  ...['setDerivedOrderStatus', 'recomputeOrderTotals'].map((name) => ({
+    name,
+    definedIn: records,
+    reexportFrom: salesEntry,
+    callers: [{ file: progress }],
+    how: '订单状态写回和合计重算由 modules/flow/server/rules/order-progress.ts 按有效单据调用',
+  })),
+];
 
-function productUpdateViolations(file: string, text: string = readFileSync(file, 'utf8')) {
-  if (moduleOf(file)?.name === productUpdate.caller || !text.includes(productUpdate.member)) return [];
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(file));
-  const out: string[] = [];
-  const visit = (n: ts.Node) => {
-    if (accessedMember(n) === productUpdate.member) {
-      const line = source.getLineAndCharacterOfPosition(n.getStart(source)).line + 1;
-      out.push(file + ':' + line + ' 的 ' + productUpdate.member + '：' + productUpdate.how);
-    }
-    ts.forEachChild(n, visit);
-  };
-  visit(source);
-  return out;
-}
-
-test('窄引用：财务经只读窗口读业务，改已有产品经订单服务同步成品库存', () => {
+test('窄引用：财务只用只读窗口和允许的共用业务约定', () => {
   assert.deepEqual(ruledFiles().flatMap((f) => narrowViolations(f)), []);
-  assert.deepEqual([...all, ...tools].flatMap((f) => productUpdateViolations(f)), []);
 });
 
-test('回归：窄引用拦住财务引单据流转的服务和别的名字、看不出名字的引用，窗口和约定不误报', () => {
+test('窄引用：生产代码在登记位置使用受限写入口和采购库存登记口子', () => {
+  assert.deepEqual(memberViolations([...all, ...tools], (file) => readFileSync(file, 'utf8'), memberGuards), []);
+});
+
+test('回归：财务走财务取数，取数走业务只读出口，约定可直接引用', () => {
   const blocked: [text: string, expect: string][] = [
-    ["import { FlowService } from '../flow/index.js';", '的 FlowService'],
-    ["import type { FlowService } from '../flow/index.js';", '的 FlowService'],
-    ["import * as flow from '../flow/index.js';", '看不出引了哪些名字'],
-    ["export const load = () => import('../flow/index.js');", '看不出引了哪些名字'],
-    ["import { flowInput } from '../../shared/business/index.js';", '的 flowInput'],
-    ["import { flowDocumentSchema } from '../../shared/business/index.js';", '的 flowDocumentSchema'],
+    ["import * as facts from '../../finance-facts/server/index.js';", '看不出引了哪些名字'],
+    ["export const load = () => import('../../finance-facts/server/index.js');", '看不出引了哪些名字'],
+    ["import { flowInput } from '../../flow/shared/index.js';", '的 flowInput'],
+    ["import { flowDocumentSchema } from '../../flow/shared/index.js';", '的 flowDocumentSchema'],
+    ["import { movementSource } from '../../operations/shared/index.js';", '的 movementSource'],
   ];
   for (const [text, expect] of blocked) {
-    const found = narrowViolations('server/finance/sample.ts', refsOf('server/finance/sample.ts', text));
+    const found = narrowViolations('modules/finance/server/sample.ts', refsOf('modules/finance/server/sample.ts', text));
     assert.ok(found.some((x) => x.includes(expect)), '应拦住：' + text + '\n实际：' + JSON.stringify(found));
   }
   const allowed = [
-    "import { financeFacts } from '../flow/index.js';",
-    "import { priceText, financeFingerprint, type FinanceSource } from '../../shared/business/index.js';",
+    "import { financeFacts } from '../../finance-facts/server/index.js';",
+    "import { financeFingerprint, type FinanceSource } from '../../flow/shared/index.js'; import { priceText } from '../../operations/shared/index.js';",
   ];
-  for (const text of allowed) assert.deepEqual(narrowViolations('server/finance/sample.ts', refsOf('server/finance/sample.ts', text)), [], '不该拦：' + text);
-  // 别的模块不受这张表管
-  assert.deepEqual(narrowViolations('server/overview/sample.ts', refsOf('server/overview/sample.ts', "import { FlowService } from '../flow/index.js';")), []);
-
-  for (const text of [
-    'sales(store).updateProduct(input, id, version);',
-    "records['updateProduct'](input, id, version);",
-    'const { updateProduct: update } = records;',
+  for (const text of allowed) assert.deepEqual(narrowViolations('modules/finance/server/sample.ts', refsOf('modules/finance/server/sample.ts', text)), [], '不该拦：' + text);
+  const facts = 'modules/finance-facts/server/sample.ts';
+  for (const [dir, allowed, denied] of [
+    ['flow', 'flowReads', 'FlowService'],
+    ['operations', 'operationsReads', 'OperationsService'],
+    ['sales', 'salesReads', 'saveBusinessRecord'],
   ]) {
-    assert.equal(productUpdateViolations('server/import/sample.ts', text).length, 1, text);
-    assert.deepEqual(productUpdateViolations('server/orders/sample.ts', text), []);
+    const refs = (name: string) => refsOf(facts, "import { " + name + " } from '../../" + dir + "/server/index.js';");
+    assert.deepEqual(narrowViolations(facts, refs(allowed)), []);
+    assert.match(narrowViolations(facts, refs(denied)).join('\n'), new RegExp('的 ' + denied));
+    assert.equal(canUse(ownerModule('modules/finance/server/index.ts'), ownerModule('modules/' + dir + '/server/index.ts')), false);
   }
-  assert.deepEqual(productUpdateViolations('server/import/sample.ts', 'sales(store).createProduct(input);'), []);
+  // 别的模块不受这张表管
+  assert.deepEqual(narrowViolations('modules/overview/server/sample.ts', refsOf('modules/overview/server/sample.ts', "import { FlowService } from '../../flow/server/index.js';")), []);
+});
+
+// 用虚构模块重建真实出口关系，TypeChecker 必须从每个片段实际解析符号。
+const fixtures = new Map([
+  [completeBatchExport, 'export function completeExport() {}'],
+  [operationsRegistryFile, 'export const operationsRegistry = { registerFlow() {} };'],
+  [operationsEntry, "export { operationsRegistry } from './registry.js';"],
+  [records, 'export function updateProduct() {} export function updateCustomer() {} ' +
+    'export function setDerivedOrderStatus() {} export function recomputeOrderTotals() {} export function sales() {}'],
+  [products, 'function updateProduct() {} export function saveProductRecord() { updateProduct(); }'],
+  [sites, 'export function replaceCustomerSites() {}'],
+  [salesEntry, "export { sales, setDerivedOrderStatus, recomputeOrderTotals } from './records.js';"],
+]);
+
+function inspect(changes: Record<string, string>) {
+  const sources = new Map([...fixtures, ...Object.entries(changes)]);
+  return memberViolations([...sources.keys()], (file) => sources.get(file) ?? '', memberGuards);
+}
+
+test('订货单导出底层写入只由订货单服务的交付完成方法直接调用', () => {
+  const ref = "import { completeExport } from './batches/complete-export.js';";
+  const allowed = ref + 'class OrderBatchService { completeExport() { completeExport(); } }';
+  assert.deepEqual(inspect({ [operationsService]: allowed }), []);
+  assertBlocked(operationsService, allowed.replace('class OrderBatchService', 'class OtherService'), 'completeExport');
+  assertBlocked(operationsService, allowed.replace('completeExport() {', 'preview() {'), 'completeExport');
+});
+
+function assertBlocked(file: string, text: string, name: string) {
+  assert.ok(inspect({ [file]: text }).some((error) => error.startsWith(file + ':') && error.includes(' 的 ' + name + '：')), text);
+}
+
+test('回归：产品底层写入只能经各自登记的函数，识别真实别名和 Unicode 转义', () => {
+  const imported = "import { updateProduct as write } from './records.js';\n";
+  assertBlocked(saves, imported + 'function other() { write(); }', 'updateProduct');
+  assertBlocked(saves, imported + 'function saveUpdatedProduct() { return () => write(); }', 'updateProduct');
+  assertBlocked(saves, String.raw`import { update\u0050roduct as write } from './records.js'; write();`, 'updateProduct');
+  assertBlocked('modules/sales/server/other.ts', "import { saveProductRecord as save } from './products.js'; save();", 'saveProductRecord');
+  assertBlocked(records, (fixtures.get(records) ?? '') +
+    "import { saveProductRecord as save } from './products.js'; function other() { save(); }", 'saveProductRecord');
+  assertBlocked(products, (fixtures.get(products) ?? '') + 'function other() { updateProduct(); }', 'updateProduct');
+  assert.deepEqual(inspect({
+    [saves]: imported + 'function saveUpdatedProduct() { inSavepoint(db, () => (write)()); }',
+    [records]: (fixtures.get(records) ?? '').replace('function updateProduct() {}', 'function updateProduct() { save(); }') +
+      "import { saveProductRecord as save } from './products.js'; function createProduct() { save(); }",
+  }), []);
+});
+
+test('回归：厂区写入只在新建或更新客户时执行，更新只经 saveUpdatedCustomer 调用', () => {
+  const customer = "import { updateCustomer as write } from './records.js';\n";
+  const site = "import { replaceCustomerSites as replace } from './customer-sites.js';\n";
+  assertBlocked(saves, customer + 'function saveUpdatedProduct() { write(); }', 'updateCustomer');
+  assertBlocked(saves, site + 'function saveUpdatedCustomer() { replace(); }', 'replaceCustomerSites');
+  assertBlocked(records, site + (fixtures.get(records) ?? '') + 'function other() { replace(); }', 'replaceCustomerSites');
+  assert.deepEqual(inspect({
+    [saves]: customer + 'function saveUpdatedCustomer() { inSavepoint(db, () => write()); }',
+    [records]: site + (fixtures.get(records) ?? '').replace('function updateCustomer() {}', 'function updateCustomer() { replace(); }') +
+      'function createCustomer() { replace(); }',
+  }), []);
+});
+
+test('回归：受限写入口不能改名或整包转出口', () => {
+  assertBlocked(salesEntry, "export { setDerivedOrderStatus as write } from './records.js';", 'setDerivedOrderStatus');
+  assertBlocked(salesEntry, "export * from './records.js';", 'recomputeOrderTotals');
+  assertBlocked(salesEntry, "export * as raw from './records.js';", 'updateProduct');
+  assertBlocked(salesEntry, "export import raw = require('./records.js');", 'updateProduct');
+  assertBlocked(saves, "import { updateProduct as write } from './records.js'; export { write as byName };", 'updateProduct');
+  assertBlocked('modules/sales/server/other.ts', "export { saveProductRecord as save } from './products.js';", 'saveProductRecord');
+  assertBlocked('modules/flow/server/other.ts', "export * from '../../sales/server/index.js';", 'setDerivedOrderStatus');
+});
+
+test('回归：不允许用下标、解构或转存逃出调用位置，也不允许间接调用', () => {
+  const imported = "import * as raw from './records.js';\n";
+  const blocked = [
+    "const key = 'update' + 'Product'; raw[key]();",
+    String.raw`raw['update\u0050roduct']();`,
+    "const { ['update' + 'Product']: write } = raw; write();",
+    'const { updateProduct: write } = raw; write();',
+    'const copy = raw; copy.updateProduct();',
+    'raw[externalKey]();',
+  ];
+  for (const use of blocked) assertBlocked(saves, imported + 'function other() { ' + use + ' }', 'updateProduct');
+  for (const use of ['.call(null)', '.apply(null, [])', '.bind(null)()'])
+    assertBlocked(saves, imported + 'function saveUpdatedProduct() { raw.updateProduct' + use + '; }', 'updateProduct');
+  assertBlocked(saves, imported + 'function saveUpdatedProduct() { return raw.updateProduct; }', 'updateProduct');
+  assertBlocked(saves, "async function other() { (await import('./rec' + 'ords.js')).updateProduct(); }", 'updateProduct');
+  assert.deepEqual(inspect({
+    [saves]: imported + "const key = 'update' + 'Product'; function saveUpdatedProduct() { raw[key](); }",
+  }), []);
+});
+
+test('回归：订单状态和合计只允许订单进度直接调用', () => {
+  for (const name of ['setDerivedOrderStatus', 'recomputeOrderTotals']) {
+    const body = "import { " + name + " as write } from '../../../sales/server/index.js'; function refresh() { write(); }";
+    assertBlocked('modules/flow/server/rules/other.ts', body, name);
+    assert.deepEqual(inspect({ [progress]: body }), []);
+  }
+  assert.ok(![...all, ...tools].some((file) => file.startsWith('tests/')), '只扫生产代码和脚本');
+});
+
+test('回归：同名参数、局部变量、对象属性和普通字符串不算受限入口', () => {
+  assert.deepEqual(inspect({
+    [saves]: "import { updateProduct as write } from './records.js';\n" +
+      'function saveUpdatedProduct() { write(); }\n' +
+      'function other(write: () => void) { write(); }\n' +
+      'function show(updateProduct: string) { return { updateProduct }; }\n' +
+      "const unrelated = { replaceCustomerSites() {} }; unrelated['replaceCustomerSites']();\n" +
+      "const { saveProductRecord: local } = { saveProductRecord: () => 'saveProductRecord' }; local();",
+    ['modules/sales/server/other.ts']: "export const updateCustomer = 'updateCustomer';",
+    ['scripts/sample.mjs']: "const { sales } = await import('../server/sales/index.js'); sales();",
+  }), []);
+});
+
+test('回归：采购库存的单据钩子只允许在单据流转装配文件直接登记', () => {
+  const guard = 'operationsRegistry.registerFlow';
+  const other = 'modules/flow/server/other.ts';
+  const named = "import { operationsRegistry as registry } from '../../operations/server/index.js';\n";
+  const namespace = "import * as ops from '../../operations/server/index.js';\n";
+  assert.deepEqual(inspect({ [operationsHooks]: named + 'registry.registerFlow();' }), []);
+  assert.deepEqual(inspect({ [operationsHooks]: namespace + "ops.operationsRegistry['registerFlow']();" }), []);
+  assert.deepEqual(inspect({ [other]: 'const registry = { registerFlow() {} }; registry.registerFlow();' }), []);
+  assert.deepEqual(inspect({
+    [other]: "import type { operationsRegistry as registry } from '../../operations/server/index.js';" +
+      'type Hook = typeof registry.registerFlow;',
+  }), []);
+  assertBlocked(other, named + 'registry.registerFlow();', guard);
+  assertBlocked(other, namespace + "ops.operationsRegistry['register' + 'Flow']();", guard);
+  assertBlocked(other, "(await import('../../operations/server/index.js')).operationsRegistry.registerFlow();", guard);
+  assertBlocked(other, "export { operationsRegistry } from '../../operations/server/index.js';", guard);
+  assertBlocked(operationsHooks, named + 'const { registerFlow: register } = registry; register();', guard);
+  assertBlocked(operationsHooks, named + 'const copy = registry; copy.registerFlow();', guard);
+  assertBlocked(operationsHooks, named + 'registry.registerFlow.call(registry);', guard);
 });

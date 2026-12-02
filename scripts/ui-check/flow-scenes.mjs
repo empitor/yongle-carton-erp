@@ -1,7 +1,7 @@
 // 财务补充场景（自己一组）：开头用接口准备好启用、记账、一项固定资产、一张已付款的费用单、一笔保证金，
 // 再用接口造出平时数据里没有的几种情况，看页面。
 // - 按单位“已送货未开票”有数：改成开票确认收入，确认一张待送货，记账后开一半的销售发票
-// - 压款利息“已算到哪天、这次几天”：给一个客户设利息，记一笔已到期的手工应收，确认一次早于今天的利息
+// - 压款利息“已算到哪天、这次几天”：给一个客户设利息，记一笔月初到期的手工应收；月初当天核对没有应计天数
 // - 结账检查里“启用前单据的变动”：把种子里上个月的那张送货单冲销
 // - 派生凭证的撤回、红字冲销：保证金、票据、资产处置、坏账、费用报销各打开一次（没记账的撤回到底）
 // - 入过账的送货单被删、被更正：业务单据里同一张单据的几条挨着，被替代的说明和按钮；其他支出详情的科目名
@@ -34,6 +34,7 @@ const shot = async (label) => {
   log(`[${n}] ${label}`);
 };
 
+let partiallyInvoicedDeliveryId;
 // 1 已送货未开票
 {
   const settings = await fin('GET', '/settings');
@@ -42,6 +43,7 @@ const shot = async (label) => {
   const draft = ((await call('GET', '/flow?kind=delivery&status=draft')) || [])[0];
   if (!draft) fail('种子里没有待送货的送货单');
   else {
+    partiallyInvoicedDeliveryId = draft.id;
     const preview = await call('POST', '/flow/' + draft.id + '/preview', {});
     const done = await call('POST', '/flow/' + draft.id + '/confirm', { previewDigest: preview.previewDigest, requestId: crypto.randomUUID(), acknowledged: true, shipDate: today });
     if (done.error) fail('确认送货单失败：' + done.error);
@@ -83,13 +85,21 @@ const shot = async (label) => {
   // 先确认一次，算到月初后两天（不晚于今天），下次就从那天之后接着算
   const through = [period + '-03', today].sort()[0];
   const row = ((await fin('GET', '/interest?kind=receivable&period=' + period + '&pageSize=200')).rows || []).find((r) => Number(r.id) === Number(ob.id));
-  const confirmed = row ? await fin('POST', '/interest/confirm', { period, obligationId: Number(ob.id), version: Number(row.version), date: through }) : { error: '利息列表里没有这笔' };
-  if (confirmed.error) fail('确认利息失败：' + confirmed.error);
-  await postAll();
+  const firstDay = today === period + '-01';
+  if (!row) fail('利息列表里没有这笔');
+  else if (firstDay) {
+    if (row.estimate?.days !== 0 || row.estimate?.amount !== 0 || row.confirmed_through !== null)
+      fail('刚到期的手工应收不应产生计息天数或金额');
+    else log('月初当天应收尚无计息天数 ok');
+  } else {
+    const confirmed = await fin('POST', '/interest/confirm', { period, obligationId: Number(ob.id), version: Number(row.version), date: through });
+    if (confirmed.error) fail('确认利息失败：' + confirmed.error);
+    await postAll();
+  }
   await go(page, '#finance-ar?tab=interest');
   await page.waitForTimeout(1500);
   const text = await page.locator('#fin-sec-interest').innerText();
-  if (!text.includes(through)) fail('利息列表没写已算到 ' + through);
+  if (!firstDay && !text.includes(through)) fail('利息列表没写已算到 ' + through);
   await shot('interest-through');
   const line = page.locator('#fin-sec-interest .fin-table tbody tr.record-row', { hasText: '虚构' }).first();
   if (await line.count()) {
@@ -242,7 +252,7 @@ const withdrawWith = async (label) => {
   const events = (await fin('GET', '/events?pageSize=200')).rows || [];
   const deliveries = (await call('GET', '/flow?kind=delivery')) || [];
   const picked = events
-    .filter((e) => e.source_kind === 'delivery' && e.voucher_id && e.date < today)
+    .filter((e) => e.source_kind === 'delivery' && e.voucher_id && String(e.source_id) !== String(partiallyInvoicedDeliveryId))
     .map((e) => ({ e, d: deliveries.find((d) => String(d.id) === String(e.source_id)) }))
     .filter((x) => x.d && x.d.status === 'confirmed')
     .slice(0, 2);
@@ -310,7 +320,7 @@ const withdrawWith = async (label) => {
 }
 
 // 7 入过账的送货单被更正（少送 1 只）：原单那条“有差异”，说明写“单据已被更正替代…”，按钮只有“红字冲销”、不说重做
-//   （server/finance/events/event-evaluate.ts 的 differenceProblem 先认被替代）
+//   （modules/finance/server/events/event-evaluate.ts 的 differenceProblem 先认被替代）
 {
   const events = (await fin('GET', '/events?pageSize=200')).rows || [];
   const deliveries = (await call('GET', '/flow?kind=delivery')) || [];
@@ -341,7 +351,7 @@ const withdrawWith = async (label) => {
     else if (redo || !plain) fail('被更正替代的送货单按钮应只有“红字冲销”，不说重做');
     else log('被更正替代的送货单：说明写“单据已被更正替代”，按钮是“红字冲销” ok');
     // 点“红字冲销”办完，再看业务单据列表（全部）：同一个单号的几条挨着排，中间不夹别的单据
-    // （server/finance/events/event-views.ts 的 list 按单据分组排序）
+    // （modules/finance/server/events/event-views.ts 的 list 按单据分组排序）
     if (plain) {
       await panel.getByRole('button', { name: '红字冲销', exact: true }).click();
       await dlg().locator('textarea').first().fill('虚构：送货单更正了，原凭证冲掉');
@@ -366,7 +376,7 @@ const withdrawWith = async (label) => {
   }
 }
 
-// 8 其他支出（水电费）：资金单详情“对方科目”写“编码 名称”，不只写编码（src/finance/cash/CashPanel.tsx）
+// 8 其他支出（水电费）：资金单详情“对方科目”写“编码 名称”，不只写编码（modules/finance/web/cash/CashPanel.tsx）
 {
   const account = ((await fin('GET', '/cash/accounts?pageSize=50')).rows || [])[0];
   const doc = await must('建其他支出', fin('PUT', '/cash/documents', { kind: 'outlay', date: today, method: '银行', accountId: Number(account.id), amount: 4321, counterAccount: '560202', cashFlow: '支付其他经营活动现金', description: '虚构水电费' }));

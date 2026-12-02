@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { errorMessage } from '../shared/core/index.js';
-import { defaultDbPath } from './core/index.js';
+import { errorMessage } from '../modules/core/shared/index.js';
+import { defaultDbPath } from '../modules/core/server/index.js';
 import { DEFAULT_PORT, SERVICE_APP_NAME } from './local-service.js';
 import { requestRuntimeStop } from '../scripts/runtime-control.mjs';
 

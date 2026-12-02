@@ -1,12 +1,12 @@
-// 助手的到货命令（server/assistant/tools/arrivals.ts、order_batch.receive）：和页面走同一个登记服务、读同一份到货记录。
+// 助手的到货命令（modules/assistant/server/tools/arrivals.ts、order_batch.receive）：和页面走同一个登记服务、读同一份到货记录。
 // 假模型、内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { Store, AppError, localAdministratorActor } from '../../server/core/index.js';
-import { FlowService } from '../../server/flow/index.js';
-import { OperationsService } from '../../server/operations/index.js';
-import { AssistantToolRegistry } from '../../server/assistant/tool-registry.js';
+import { Store, AppError, localAdministratorActor } from '../../modules/core/server/index.js';
+import { FlowService } from '../../modules/flow/server/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import { AssistantToolRegistry } from '../../modules/assistant/server/tool-registry.js';
 import { autoConfirmAssistant, ctxOf, toolsOf } from '../support/assistant-fixture.js';
 import { orderedPurchase } from '../support/receive-fixture.js';
 import { actor, superActor } from '../support/actor-fixture.js';

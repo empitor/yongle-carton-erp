@@ -1,15 +1,15 @@
-// 按账号判断能不能做（server/core/http/permissions.ts、shared/core/account-scope.ts、权限名单 shared/core/accounts.ts，
-// 前端 src/ui/auth-state.ts 转调的那条）：纯函数，虚构账号。
+// 按账号判断能不能做（modules/core/server/http/permissions.ts、modules/core/shared/account-scope.ts、权限名单 modules/core/shared/accounts.ts，
+// 前端 modules/core/web/auth-state.ts 转调的那条）：纯函数，虚构账号。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // 测 financeOnlyPageAllowed 等按分组判定的跨模块页面规则时，需要加载各模块的页面登记
-import '../../shared/accounts/index.js';
-import '../../shared/ai/index.js';
-import '../../shared/business/index.js';
-import '../../shared/finance/index.js';
-import '../../shared/import/index.js';
-import '../../shared/inbox/index.js';
-import '../../shared/system/index.js';
+import '../../modules/accounts/shared/index.js';
+import '../../modules/ai/shared/index.js';
+import "../../shared/business-pages/index.js";
+import '../../modules/finance/shared/index.js';
+import '../../modules/import/shared/index.js';
+import '../../modules/inbox/shared/index.js';
+import '../../modules/system/shared/index.js';
 import {
   canEnterSuperMode,
   includeArchivedFor,
@@ -18,7 +18,7 @@ import {
   requireSuperModeFor,
   superModeDenied,
   StoredDataError,
-} from '../../server/core/index.js';
+} from '../../modules/core/server/index.js';
 import {
   financeOnlyAccount,
   financeOnlyApiAllowed,
@@ -26,11 +26,11 @@ import {
   financeOnlyToolAllowed,
   financeViewer,
   superAdminAccount,
-} from '../../shared/core/account-scope.js';
-import { accountLevels, type AccountLevel } from '../../shared/core/accounts.js';
-import { accountPermissions, levelGrant } from '../../server/accounts/account-db.js';
-import { financeActor } from '../../server/finance/base/core.js';
-import { canViewFinance, parseAuthState, type AuthState } from '../../src/ui/auth-state.js';
+} from '../../modules/core/shared/account-scope.js';
+import { accountLevels, type AccountLevel } from '../../modules/core/shared/accounts.js';
+import { accountPermissions, levelGrant } from '../../modules/accounts/server/account-db.js';
+import { financeActor } from '../../modules/finance/server/base/core.js';
+import { canViewFinance, parseAuthState, type AuthState } from '../../modules/core/web/auth-state.js';
 import { grant, pageActor } from '../support/actor-fixture.js';
 
 const HOUR = 3600000;

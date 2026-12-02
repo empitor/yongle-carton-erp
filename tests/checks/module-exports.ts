@@ -10,17 +10,27 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import type { ExportMigration, Violation } from './module-baseline.js';
 import { isEntry, isLazyEntry, modules, ownerModule } from './module-map.js';
-import { all, files as filesUnder, inModules, isCode, refsOf, resolve, scriptKind, tools } from './module-refs.js';
+import { all, inModules, isModuleTestPath, refsOf, resolve, scriptKind, testFiles, tools } from './module-refs.js';
 
 /**
  * 本批相对 main 拆并或跨模块搬迁出口的精确迁移表（docs/架构/模块规则.md）：
  * 仅在主线（main）精确匹配 from 时换算为 to 并逐模块严卡，合进 main 后自动失活，不长期放宽单模块棘轮。
  * 第 1 批：共用-基础拆出账号/业务/财务/管理/助手/AI 定义；收件箱三端从识别导入与前端-管理拆出（第 2 批将基础出口收窄回 135 后，原 AI接入→基础迁移已无需保留）。
+ * 第 3 批：订单服务并入客户产品订单（15 + 8 → 23）。
+ * 第 5 批：财务取数从单据流转拆出（相对主线：35 → 17 + 1）。
+ * 第 8 批：接续第 1 批前端迁移，管理的账号和 AI 页面拆回原模块；账号动作合用一个出口。
+ *   业务主线的前端拆成删除归档、客户产品订单、采购库存、单据流转、业务总览五个模块，给别的模块用的件按职责合成对象；
+ *   前端-基础、前端-业务、前端-单据导出相对主线 114 + 30 + 15 → 152（基础 124，含仅由基础定义的 BusinessSlotTypes）。
+ * 第 9 批：财务来源种类从共用-基础搬到共用-财务取数，三个名字合成 financeSources 与 FinanceSourceKind（并入第 1 批那条：
+ *   共用-基础 153 → 150，共用-财务取数 0 → 2，合计净减 1）。
  */
 export const exportMigrations: readonly ExportMigration[] = [
   {
     from: { '共用-基础': 266, '共用-业务': 285, '共用-财务': 58, '共用-管理': 15, '共用-助手': 67, '共用-AI': 43 },
-    to: { '共用-基础': 153, '共用-账号': 19, '共用-业务': 370, '共用-财务': 61, '共用-管理': 16, '共用-助手': 68, '共用-AI': 44 },
+    to: {
+      '共用-基础': 150, '共用-账号': 19, '共用-业务': 370, '共用-财务': 61, '共用-财务取数': 2,
+      '共用-管理': 16, '共用-助手': 68, '共用-AI': 44,
+    },
   },
   {
     from: { 识别导入: 21 },
@@ -32,7 +42,22 @@ export const exportMigrations: readonly ExportMigration[] = [
   },
   {
     from: { '前端-识别': 7, '前端-管理': 8 },
-    to: { '前端-识别': 5, '前端-管理': 7, '前端-收件箱': 3 },
+    to: { '前端-识别': 5, '前端-管理': 3, '前端-收件箱': 3, '前端-账号': 2, '前端-AI': 2 },
+  },
+  {
+    from: { 客户产品订单: 15, 订单服务: 8 },
+    to: { 客户产品订单: 23 },
+  },
+  {
+    from: { 单据流转: 35 },
+    to: { 单据流转: 17, 财务取数: 1 },
+  },
+  {
+    from: { '前端-基础': 114, '前端-业务': 30, '前端-单据导出': 15 },
+    to: {
+      '前端-基础': 124, '前端-删除归档': 6, '前端-客户产品订单': 5, '前端-采购库存': 6,
+      '前端-单据流转': 5, '前端-单据导出': 3, '前端-业务总览': 3,
+    },
   },
 ];
 
@@ -48,8 +73,8 @@ export type ExportFacts = { exits: Exit[]; unclear: Unclear[] };
 export type ExportInput = { files: string[]; read: (f: string) => string };
 
 /**
- * 出口：各目录的 index.ts 和按需加载的入口。shared/core/pages.ts 这种 isEntry 也认的（module-boundaries 照样查它转出什么、
- * 有没有人用），别的模块是经 shared/core/index.ts 拿它的内容，不算出口；算进来它的名字会全报“没人用”
+ * 出口：各目录的 index.ts 和按需加载的入口。modules/core/shared/pages.ts 这种 isEntry 也认的（module-boundaries 照样查它转出什么、
+ * 有没有人用），别的模块是经 modules/core/shared/index.ts 拿它的内容，不算出口；算进来它的名字会全报“没人用”
  */
 export const isExit = (f: string) => isEntry(f) && (f.endsWith('/index.ts') || isLazyEntry(f));
 
@@ -325,9 +350,18 @@ function takenIn(f: string, text: string, wanted: (target: string) => boolean) {
   return out;
 }
 
+/** 入口自检遇到动态解构等写法，用出口表同一套办法取得静态可判定的名字。 */
+export function namedModuleReads(file: string, text: string, targets: ReadonlySet<string>) {
+  return [...takenIn(file, text, (target) => targets.has(target)).values()].flatMap(({ target, taken }) =>
+    taken.names.flatMap((name) => typeof name === 'string' ? [{ target, name }] : []));
+}
+
 // ---- 合起来 ----
 
-const userOf = (f: string) => (inModules(f) ? ownerModule(f).name : f.startsWith('tests/') ? TEST_USER : SCRIPT_USER);
+const userOf = (f: string) => {
+  if (inModules(f)) return ownerModule(f).name;
+  return f.startsWith('tests/') || isModuleTestPath(f) ? TEST_USER : SCRIPT_USER;
+};
 const userOrder = [...modules.map((m) => m.name), TEST_USER, SCRIPT_USER];
 
 type Use = { target: string; names: Name[]; unclear: Unclear[] };
@@ -387,7 +421,7 @@ export function exportFacts({ files, read }: ExportInput): ExportFacts {
 
 /** 全项目：模块代码、脚本和根目录配置、测试 */
 export const projectInput = (): ExportInput => ({
-  files: [...all, ...tools, ...filesUnder('tests').filter(isCode)],
+  files: [...all, ...tools, ...testFiles],
   read: (f) => readFileSync(f, 'utf8'),
 });
 

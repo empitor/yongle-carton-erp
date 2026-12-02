@@ -1,14 +1,15 @@
-// 仓库页的到货、送货（src/warehouse/）：到货明细的排法，列表的筛选排序，
-// 更正到货单窗口交给服务端的输入（src/flow/arrival-correction.ts）。
+// 仓库页的到货、送货（modules/flow/web/ 的仓储件）：到货明细的排法，列表的筛选排序，
+// 更正到货单窗口交给服务端的输入（modules/flow/web/arrival-correction.ts）。
 // 只渲染和纯函数，不碰数据。
+import '../../shared/business-pages/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ArrivalLines } from '../../src/flow/DocLines.js';
-import { partyChoices, warehouseRows } from '../../src/warehouse/warehouse-list.js';
-import { flowStatusChoices, matchesFlowStatus } from '../../shared/business/index.js';
-import { correctionHead, correctionInput, correctionRows, newCorrectionRow } from '../../src/flow/arrival-correction.js';
+import { ArrivalLines } from '../../modules/flow/web/DocLines.js';
+import { partyChoices, warehouseRows } from '../../modules/flow/web/warehouse-list.js';
+import { flowStatusChoices, flowForAssistant } from '../../modules/flow/shared/index.js';
+import { correctionHead, correctionInput, correctionRows, newCorrectionRow } from '../../modules/flow/web/arrival-correction.js';
 
 test('到货明细：采购单和到货进度放在纸板下面一行，表格只有四列，详情窄时不横向撑出去', () => {
   const html = renderToStaticMarkup(
@@ -54,7 +55,7 @@ test('到货、送货列表：待处理只列还要办的，按日期先后；�
   assert.deepEqual(partyChoices(rows), [['c1', '虚构甲'], ['c2', '虚构乙']]);
   assert.deepEqual(ids({ scope: 'all', status: '待送货' }), [2, 3]);
   assert.deepEqual(ids({ scope: 'all', status: '已送达' }), [1]);
-  assert.equal(matchesFlowStatus({ status: 'reversed', replacedBy: 9 }, 'arrival', '已更正'), true);
+  assert.equal(flowForAssistant.matchesFlowStatus({ status: 'reversed', replacedBy: 9 }, 'arrival', '已更正'), true);
   assert.ok(flowStatusChoices.arrival.every((s) => !/计划/.test(s)));
 });
 

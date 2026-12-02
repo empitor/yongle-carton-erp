@@ -1,13 +1,14 @@
-// 订单税费“没认出来”的提示按现在填的税率、选的含税口径判断（shared/core/tax-rate.ts 的 hasUnrecognizedTax、orderTaxOriginal）：
+// 订单税费“没认出来”的提示按现在填的税率、选的含税口径判断（modules/core/shared/tax-rate.ts 的 hasUnrecognizedTax、orderTaxOriginal）：
 // 编辑窗自动展开和税率框下的提示、订单详情和卡片的税费、修改历史的原件写法。升级记下的“口径：…”还留在原话里，
 // 口径改选过了就不再叫人改选，没选的照样提示。纯函数和渲染成 HTML，虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import OrderEditor from '../../src/editors/OrderEditor.js';
-import { cardContents, orderTaxText } from '../../shared/business/index.js';
-import { fieldLabel, fieldTitle, trackedOrderViewSchema } from '../../shared/business/index.js';
+import OrderEditor from '../../modules/sales/web/OrderEditor.js';
+import { overviewForAssistant } from '../../modules/overview/shared/index.js';
+import { orderTaxText } from '../../modules/sales/shared/index.js';
+import { fieldLabel, fieldTitle, trackedOrderViewSchema } from '../../modules/sales/shared/index.js';
 
 const MODE_PROMPT = /含税口径没认出来/;
 
@@ -25,7 +26,7 @@ test('订单详情和卡片的税费：口径改选过了只列原件写法，�
 
 test('修改历史的原件写法：有要核对的才说（口径没选、税率没认出来），只读不叫人去选；口径改选过了照原样列', () => {
   const shown = (row: Record<string, unknown>) =>
-    cardContents('orders', row, {}).find((item) => item.label === '原件写法')?.value;
+    overviewForAssistant.cardContents('orders', row, {}).find((item) => item.label === '原件写法')?.value;
   assert.equal(shown({ taxMode: '含税', taxText: '口径：含税价' }), '口径：含税价');
   assert.equal(shown({ taxRate: 13, taxMode: '含税', taxText: '13\n口径：含税价' }), '13\n口径：含税价');
   assert.equal(shown({ taxText: '口径：含税价' }), '含税口径没认出来，原件写的是“含税价”。');

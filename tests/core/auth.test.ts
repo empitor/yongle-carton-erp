@@ -1,3 +1,4 @@
+import { rows } from '../support/table-rows.js';
 // 登录和账号权限：未登录一律 401、账号级别和权限、只读和出纳能做什么、停用和改密、哈希存储、本机模式带了“自动登录”也只管 8 小时、本机模式重启要重登。虚构账号。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,17 +8,17 @@ import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { Store, count, one, rows } from '../../server/core/index.js';
-import { AuthManager } from '../../server/accounts/index.js';
-import { levelGrant } from '../../server/accounts/account-db.js';
-import { accountLevels } from '../../shared/core/accounts.js';
-import { HOUR_MS } from '../../shared/core/index.js';
-import { AssistantToolRegistry } from '../../server/assistant/tool-registry.js';
-import { financeOnlyAccount, financeOnlyApiAllowed } from '../../shared/core/account-scope.js';
+import { Store, count, one } from '../../modules/core/server/index.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
+import { levelGrant } from '../../modules/accounts/server/account-db.js';
+import { accountLevels } from '../../modules/core/shared/accounts.js';
+import { HOUR_MS } from '../../modules/core/shared/index.js';
+import { AssistantToolRegistry } from '../../modules/assistant/server/tool-registry.js';
+import { financeOnlyAccount, financeOnlyApiAllowed } from '../../modules/core/shared/account-scope.js';
 import { cookieOf, setCookieOf, startHttp, stateActor, testAdmin } from '../support/http-fixture.js';
 import { orderBasics } from '../support/stack-fixture.js';
-import { hashGate } from './hash-gate.js';
-import { HashQueue } from '../../server/accounts/hash-queue.js';
+import { hashGate } from '../../modules/accounts/tests/hash-gate.js';
+import { HashQueue } from '../../modules/accounts/server/hash-queue.js';
 
 const pass = 'Fictional-pass-123';
 

@@ -1,15 +1,15 @@
-// 使用说明（“使用说明”页 GET /api/guide 和助手的 guide.read）：按账号只给各自能看的章（server/system/manual-readers.ts 一张表，
+// 使用说明（“使用说明”页 GET /api/guide 和助手的 guide.read）：按账号只给各自能看的章（modules/system/server/manual-readers.ts 一张表，
 // 两边都在服务端筛），没权限的章当不存在；超长的章先给小节目录，每一小节都取得到全文。
 // 读的是真的使用手册 docs/使用手册.md，手册改了这里跟着验；账号和库都是虚构的、在内存里。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { z } from 'zod';
-import { Store, type Actor } from '../../server/core/index.js';
-import { readUserManual, userManualRouter } from '../../server/system/user-manual.js';
-import { chapterReaders } from '../../server/system/manual-readers.js';
-import { field } from '../../server/assistant/chat/result-fields.js';
-import { financePermissions } from '../../shared/core/accounts.js';
+import { Store, type Actor } from '../../modules/core/server/index.js';
+import { readUserManual, userManualRouter } from '../../modules/system/server/user-manual.js';
+import { chapterReaders } from '../../modules/system/server/manual-readers.js';
+import { field } from '../../modules/assistant/server/chat/result-fields.js';
+import { financePermissions } from '../../modules/core/shared/accounts.js';
 import { ctxOf } from '../support/assistant-fixture.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { listen, startHttp, stateActor } from '../support/http-fixture.js';
@@ -22,14 +22,14 @@ const everyone = ['登录和账号', '认识页面', 'AI 助手', '常见问题'
 const adminOnly = titles.filter((t) => t.startsWith('管理员：') || t === '备份');
 const businessView = titles.filter((t) => t !== '财务' && !adminOnly.includes(t)),
   cashierView = titles.filter((t) => everyone.includes(t) || t === '财务');
-/** 除管理员外四种级别各看得到的章（建号时选的级别，server/accounts/account-db.ts 的 levelGrant） */
+/** 除管理员外四种级别各看得到的章（建号时选的级别，modules/accounts/server/account-db.ts 的 levelGrant） */
 const levels = [
   { level: 'staff', name: '虚构业务员', sees: businessView },
   { level: 'viewer', name: '虚构只读', sees: businessView },
   { level: 'finance', name: '虚构财务', sees: titles.filter((t) => !adminOnly.includes(t)) },
   { level: 'cashier', name: '虚构出纳', sees: cashierView },
 ];
-// 管理员账号：超级管理员角色，账号库读出来时带全部财务权限（server/accounts/account-db.ts 的 accountPermissions）
+// 管理员账号：超级管理员角色，账号库读出来时带全部财务权限（modules/accounts/server/account-db.ts 的 accountPermissions）
 const admin = pageActor({ id: 'guide-admin', name: '虚构管理员', permissions: ['business:edit', ...financePermissions], role: 'super_admin' });
 const staff = pageActor({ id: 'guide-staff', name: '虚构业务员', permissions: ['business:edit', 'import:execute'], role: 'admin' });
 const cashier = pageActor({ id: 'guide-cashier', name: '虚构出纳', permissions: ['finance:view', 'finance:cash'], role: 'admin' });
@@ -54,7 +54,7 @@ function chaptersNamed(result: unknown): string[] {
   return typeof r.章节 === 'string' ? [r.章节, ...named] : named;
 }
 
-test('手册每个二级标题都在“谁看哪章”的表里（server/system/manual-readers.ts），表里也没有手册里没有的章', () => {
+test('手册每个二级标题都在“谁看哪章”的表里（modules/system/server/manual-readers.ts），表里也没有手册里没有的章', () => {
   assert.deepEqual(
     titles.filter((t) => !chapterReaders.has(t)),
     [],

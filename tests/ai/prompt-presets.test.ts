@@ -1,4 +1,4 @@
-// 识别提示词预设（server/ai/prompt-presets.ts、server/import/prompts.ts）：并发和坏内容不覆盖、条目按序过滤启停、
+// 识别提示词预设（modules/ai/server/prompt-presets.ts、modules/import/server/prompts.ts）：并发和坏内容不覆盖、条目按序过滤启停、
 // 固定口径改不掉、每次识别读当前预设。预设的存取和默认升级见 prompt-defaults.test.ts，HTTP 见 prompt-modules.test.ts。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,13 +6,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { PromptPresetManager } from '../../server/ai/prompt-presets.js';
-import { defaultPromptPreset } from '../../server/import/default-prompts/sales-order.js';
+import { PromptPresetManager } from '../../modules/ai/server/prompt-presets.js';
+import { defaultPromptPreset } from '../../modules/import/server/default-prompts/sales-order.js';
 import { contentParts, fakeAiSettings, messageText } from '../support/fake-deepseek.js';
 import type { ChatCall } from '../support/fake-deepseek-wire.js';
-import { analysisPrompt, fixedRules } from '../../server/import/prompts.js';
+import { analysisPrompt, fixedRules } from '../../modules/import/server/prompts.js';
 import { testImports } from '../support/order-import-fixture.js';
-import type { PromptPreset } from '../../shared/ai/prompt-presets.js';
+import type { PromptPreset } from '../../modules/ai/shared/prompt-presets.js';
 import { docxFixture } from '../support/import-fixtures.js';
 
 const fresh = (): PromptPreset => ({

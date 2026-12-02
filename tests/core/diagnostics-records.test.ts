@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { listen } from '../support/http-fixture.js';
 import express from 'express';
 import { z } from 'zod';
-import { AuthManager } from '../../server/accounts/index.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
 import {
   type Actor,
   AppError,
@@ -18,13 +18,13 @@ import {
   readRecentProblems,
   errorReason,
   pageProblemRouter,
-} from '../../server/core/index.js';
-import { problemCategory, stackLines } from '../../server/core/diagnostics/problem-kinds.js';
-import { operationName, routePath } from '../../server/core/diagnostics/operation-names.js';
-import { readLoginRecords } from '../../server/accounts/index.js';
+} from '../../modules/core/server/index.js';
+import { problemCategory, stackLines } from '../../modules/core/server/diagnostics/problem-kinds.js';
+import { operationName, routePath } from '../../modules/core/server/diagnostics/operation-names.js';
+import { readLoginRecords } from '../../modules/accounts/server/index.js';
 import { installRequestGuards } from '../../server/http-guards.js';
 import { apiErrorHandler } from '../../server/http-errors.js';
-import { createProblemReporter } from '../../src/ui/problem-report.js';
+import { createProblemReporter } from '../../modules/core/web/problem-report.js';
 
 const boss: Actor = pageActor({ id: 'a1', name: '虚构管理员', permissions: [], role: 'super_admin' });
 const clerk: Actor = pageActor({ id: 's1', name: '虚构业务员', permissions: ['business:edit'], role: 'admin' });
@@ -50,11 +50,11 @@ test('堆栈只留前 5 行的函数名、文件和行号；原因摘要是类�
   const error = new TypeError('读不到 total\n第二行不要');
   error.stack = [
     'TypeError: 读不到 total',
-    ...Array.from({ length: 7 }, (_, i) => `    at fn${i} (${join(process.cwd(), 'server', 'flow', 'service.ts')}:${10 + i}:5)`),
+    ...Array.from({ length: 7 }, (_, i) => `    at fn${i} (${join(process.cwd(), 'modules', 'flow', 'server', 'service.ts')}:${10 + i}:5)`),
   ].join('\n');
   const lines = stackLines(error);
   assert.equal(lines.length, 5);
-  assert.equal(lines[0], 'fn0 server/flow/service.ts:10');
+  assert.equal(lines[0], 'fn0 modules/flow/server/service.ts:10');
   assert.equal(errorReason(error), 'TypeError: 读不到 total');
   assert.match(errorReason(new Error('连接 sk-abcdefghijklmnop1234 失败')), /\*\*\*/);
 });

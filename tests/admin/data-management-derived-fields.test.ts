@@ -1,12 +1,12 @@
 // 数据管理保存时读出来才有的栏目（已发数量、金额、单号这类系统算出来的）：照读到的记录原样带回来不算错，
-// 改了值、或带了记录里根本没有的栏目才拦，报错一律中文（server/admin/input-fields.ts、field-rejection.ts）。
+// 改了值、或带了记录里根本没有的栏目才拦，报错一律中文（modules/admin/server/input-fields.ts、field-rejection.ts）。
 // 助手 records.get 读到的订单、采购单是业务总览的记录，单据是单据视图（明细和数据管理列表的 record 同一份），这里用后者代替。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inputSchemas, type ManagedModule } from '../../server/admin/managed-records.js';
-import { unknownFields } from '../../server/admin/input-fields.js';
-import { rejectionText } from '../../server/admin/field-rejection.js';
+import { inputSchemas, type ManagedModule } from '../../modules/admin/server/managed-records.js';
+import { unknownFields } from '../../modules/admin/server/input-fields.js';
+import { rejectionText } from '../../modules/admin/server/field-rejection.js';
 import { fixture } from '../support/maintenance-fixture.js';
 import { command } from '../support/data-management-fixture.js';
 
@@ -32,7 +32,7 @@ test('助手照读到的记录原样带回明细、只改一格能存：订单�
     resend(f, 'orders', f.order.id, 900);
     assert.equal(sales(f.store).order(f.order.id, true)?.lines[0].quantity, 900);
     resend(f, 'purchases', f.purchase.id, '900');
-    assert.equal(f.flow.views.purchases(true, [f.purchase.id])[0].lines[0].quantity, '900');
+    assert.equal(f.ops.views.purchases(true, [f.purchase.id])[0].lines[0].quantity, '900');
     const arrival = f.flow.save(
       'arrival',
       { date: '2026-10-27', supplierId: f.supplier.id, reference: '虚构派生栏目到货', lines: [{ stockId: f.raw.id, item: { name: f.raw.name, unit: '张' }, quantity: '10', purchaseLineId: f.purchase.lines[0].id }] },

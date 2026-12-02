@@ -1,12 +1,12 @@
 // 财务选客户、供应商的下拉：走财务自己的读取地址，出纳这类纯财务账号也能读（全部是虚构数据，只用内存库）
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { Store } from '../../server/core/index.js';
-import { customerSchema } from '../../shared/business/index.js';
-import { OperationsService } from '../../server/operations/index.js';
-import { FinanceParties } from '../../server/finance/parties/parties.js';
+import { Store } from '../../modules/core/server/index.js';
+import { customerSchema } from '../../modules/sales/shared/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import { FinanceParties } from '../../modules/finance/server/parties/parties.js';
 import { maker } from './finance-fixture.js';
 import { startHttp } from '../support/http-fixture.js';
 
@@ -15,8 +15,8 @@ const options = z.array(z.object({ id: z.number(), name: z.string() }));
 
 /** 建两个客户、一个供应商（都是虚构的），返回编号 */
 function parties(s: Store) {
-  const kept = sales(s).createCustomer(customerSchema.parse({ name: '虚构客户甲' }));
-  const archived = sales(s).createCustomer(customerSchema.parse({ name: '虚构客户乙' }));
+  const kept = salesWrites(s).createCustomer(customerSchema.parse({ name: '虚构客户甲' }));
+  const archived = salesWrites(s).createCustomer(customerSchema.parse({ name: '虚构客户乙' }));
   const supplier = new OperationsService(s).saveSupplier({ name: '虚构供应商' }, maker);
   return { kept: kept.id, archived: archived.id, supplier: supplier.id };
 }

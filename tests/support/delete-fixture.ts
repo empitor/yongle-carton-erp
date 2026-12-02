@@ -1,9 +1,10 @@
+import { rows } from './table-rows.js';
 // 删除测试共用的准备：几张不同状态的单据、带导入记录的订单、影响清单用的采购到货生产送货。
-import type { FlowKind } from '../../shared/business/index.js';
-import { Store, one, parseStoredJson, rows } from '../../server/core/index.js';
-import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
-// 删除时识别导入按登记的规则配合（server/core/records/deletion-rules.ts），正式服务启动时都会加载
-import '../../server/import/index.js';
+import type { FlowKind } from '../../modules/flow/shared/index.js';
+import { Store, one, parseStoredJson } from '../../modules/core/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+// 删除时识别导入按登记的规则配合（modules/core/server/records/deletion-rules.ts），正式服务启动时都会加载
+import '../../modules/import/server/index.js';
 import { saveDoc } from './receive-fixture.js';
 import { z } from 'zod';
 import { actor } from './actor-fixture.js';
@@ -34,7 +35,7 @@ export function setup() {
 }
 
 /*
- * 删除记录时各模块按登记的规则配合（server/core/records/deletion-rules.ts）：
+ * 删除记录时各模块按登记的规则配合（modules/core/server/records/deletion-rules.ts）：
  * 删除引擎、永久删除只调登记的规则，表由它的主人写；没登记的表宁可拒绝，也不由删除路径直接写。
  */
 export function orderWithImports() {
@@ -77,7 +78,7 @@ export function mergeIntoBatch(store: Store, supplierId: number, number: string,
 }
 
 /**
- * 删除窗口和助手卡片里的影响清单给人看的样子（src/recordkit/deletion-impact.ts）和库存说明（inventoryEffect）：
+ * 删除窗口和助手卡片里的影响清单给人看的样子（modules/lifecycle/web/deletion-impact.ts）和库存说明（inventoryEffect）：
  * 一张采购单全部到货、到货的纸板又领了 10 张做成品，再加一张待送货的送货单。
  */
 export function listingFixture() {

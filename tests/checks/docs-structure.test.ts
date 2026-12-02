@@ -25,9 +25,7 @@ const LOOSE = 0.05;
 /** 不算字数的：生成的、给员工的手册、更新日志 */
 const notCounted = (file: string) => file.startsWith('docs/生成/') || file in noWhenToRead;
 /** 超过 5000 字的手写文档：登记时的字数（只许变短）和原因。压到上限以下或拆开就删掉 */
-const overLimit: Record<string, { size: number; why: string }> = {
-  'docs/架构/代码检查.md': { size: 5721, why: '全部体检顺序、检查分类、各项检查的上限和命令参数，删了就丢规矩；要压只能把手动比对脚本挪走，待用户定' },
-};
+const overLimit: Record<string, { size: number; why: string }> = {};
 
 const docs = markdown('docs');
 const read = (file: string) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');

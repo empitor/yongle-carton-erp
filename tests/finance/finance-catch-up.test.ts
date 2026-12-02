@@ -1,18 +1,18 @@
-// 服务端补扫（server/finance/catch-up.ts）：坏单据逐条跳过、原处改好就补上，别的错不跳过；没有要补的不开写事务；
+// 服务端补扫（modules/finance/server/catch-up.ts）：坏单据逐条跳过、原处改好就补上，别的错不跳过；没有要补的不开写事务；
 // 一次最多扫几批；已撤销送货的自动收尾；只读账号补扫记谁；助手查财务前补扫（全部是虚构数据，只用内存库）
-import '../../server/flow/index.js';
+import '../../modules/flow/server/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { Store, ProblemLog, count, many } from '../../server/core/index.js';
-import { CATCH_UP_BATCHES, catchUp } from '../../server/finance/events/catch-up.js';
-import { readFinanceTool } from '../../server/finance/index.js';
-import { unseenSources } from '../../server/finance/events/events.js';
-import { FinanceInvoices } from '../../server/finance/cash/invoices.js';
-import { FinanceMonthly } from '../../server/finance/reports/monthly.js';
-import { FinanceReports } from '../../server/finance/reports/reports.js';
+import { Store, ProblemLog, count, many } from '../../modules/core/server/index.js';
+import { CATCH_UP_BATCHES, catchUp } from '../../modules/finance/server/events/catch-up.js';
+import { readFinanceTool } from '../../modules/finance/server/index.js';
+import { unseenSources } from '../../modules/finance/server/events/events.js';
+import { FinanceInvoices } from '../../modules/finance/server/cash/invoices.js';
+import { FinanceMonthly } from '../../modules/finance/server/reports/monthly.js';
+import { FinanceReports } from '../../modules/finance/server/reports/reports.js';
 import { pageActor } from '../support/actor-fixture.js';
-import { catchUpProblems, quietLog, totalChanges, watchBegins } from './finance-catch-up-fixture.js';
+import { catchUpProblems, quietLog, totalChanges, watchBegins } from '../../modules/finance/tests/finance-catch-up-fixture.js';
 import { bill, deliveryDoc, event, eventsStep, maker, newSettings, obligation, physical, setDoc } from './finance-fixture.js';
 import { businessChanges } from '../support/business-changes-fixture.js';
 import { flowFinance } from './finance-flow-fixture.js';

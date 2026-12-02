@@ -1,18 +1,18 @@
 // 助手出的库存类卡片（核对到货、完工、送货、冲销、删除、出入库、登记到货、采购退货）：人点了确认才写，
 // 走的是和页面同一个事务服务，权限、库存不足、幂等照旧。内存库、虚构数据。
-import { sales } from '../../server/sales/index.js';
-import { trackedOrder } from '../../server/orders/index.js';
+import { sales, trackedOrder } from '../../modules/sales/server/index.js';
+
 import { z } from 'zod';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { assistantFixture, cardDigest, lastCard } from '../support/assistant-fixture.js';
-import { today } from '../../shared/core/domain.js';
+import { today } from '../../modules/core/shared/domain.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { saveDoc } from '../support/receive-fixture.js';
-import { asList, field } from '../../server/assistant/chat/result-fields.js';
-import { count } from '../../server/core/index.js';
-import type { Actor } from '../../server/core/index.js';
+import { asList, field } from '../../modules/assistant/server/chat/result-fields.js';
+import { count } from '../../modules/core/server/index.js';
+import type { Actor } from '../../modules/core/server/index.js';
 import { actor, superActor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
 
@@ -124,7 +124,7 @@ test('出入库卡片要编辑权限、点了才入库、出库超过库存拒�
       owner,
       's',
     );
-    assert.equal(base.flow.views.purchases()[0].lines[0].receivedQuantity, '0');
+    assert.equal(base.ops.views.purchases()[0].lines[0].receivedQuantity, '0');
     assert.equal(field(field(receipt.after, 'arrival'), 'status'), 'confirmed');
     assert.equal(field((asList(field(field(receipt.after, 'batch'), 'rows')) ?? [])[0], 'remainingUnits'), 15000);
   } finally {

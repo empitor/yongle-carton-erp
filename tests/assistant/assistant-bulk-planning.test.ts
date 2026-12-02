@@ -1,14 +1,14 @@
-import { sales } from '../../server/sales/index.js';
-import { trackOrders } from '../../server/orders/index.js';
+import { sales, trackOrders } from '../../modules/sales/server/index.js';
+
 import { z } from 'zod';
 import { pageActor, actor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { businessBase, damageOrderCost } from '../support/business-base-fixture.js';
-import { planStockDelivery } from '../../shared/business/flow/warehouse-delivery.js';
+import { planStockDelivery } from '../../modules/flow/shared/warehouse-delivery.js';
 import { assistantFixture, ctxOf, toolsOf } from '../support/assistant-fixture.js';
-import type { Store as StoreType } from '../../server/core/index.js';
-import type { ToolContext } from '../../server/assistant/tools/context.js';
+import type { Store as StoreType } from '../../modules/core/server/index.js';
+import type { ToolContext } from '../../modules/assistant/server/tools/context.js';
 import { readAs } from '../support/read-result.js';
 
 /** 试算结果里的行（各命令的键不同，按名字取） */
@@ -66,7 +66,7 @@ test('按交期先后把成品排满：先给交期早的甲，剩下给乙；�
     // 和窗口一样：指定了给谁的还列着，带上指定的客户
     assert.deepEqual(readAs(onlyB.contested[0], { owner: z.number() }).owner, f.b.id);
     // 和人工窗口同一份算法
-    const items = f.base.flow.views.items().filter((i) => i.kind === 'finished');
+    const items = f.base.ops.views.items().filter((i) => i.kind === 'finished');
     assert.deepEqual(
       planStockDelivery(items.filter((i) => i.id === f.stock.id), trackOrders(fx.store, sales(fx.store).orders())).map((g) => g.lines),
       plan.groups.map((g) => g.lines.map(({ orderNumber, productName, unit, ...l }) => l)),
@@ -110,7 +110,7 @@ test('delivery.plan 按主键批量读：不全量加载订单和库存品再筛
     const otherStock = f.base.finished(other, { name: '虚构无关纸箱' });
     const expectedByOrders = tools.read('delivery.plan', { orderIds: [f.oa.id, f.ob.id, f.oc.id] }, actor);
     const expectedByStock = tools.read('delivery.plan', { stockIds: [f.stock.id] }, actor);
-    const views = tools.flow.views,
+    const views = tools.ops.views,
       items = views.items.bind(views);
     const seenItems: number[][] = [];
     damageOrderCost(fx.store, unrelated.id);
@@ -172,7 +172,7 @@ test('delivery.plan 选的成品送不了时和窗口说同样的原因：没可
     f = setup(fx.store);
   try {
     const tools = toolsOf(fx.store);
-    const tray = readAs(f.base.flow.views.items().find((i) => i.productId === f.tray.id), { id: z.number() });
+    const tray = readAs(f.base.ops.views.items().find((i) => i.productId === f.tray.id), { id: z.number() });
     const idle = f.base.finished(f.base.product({ name: '虚构无单纸箱' }), { name: '虚构无单纸箱' });
     f.base.stockIn(idle, { quantity: '10', date: '2026-11-05' });
     const plan = readAs(tools.read('delivery.plan', { stockIds: [tray.id, idle.id] }, actor), { skipped: rows });
@@ -188,7 +188,7 @@ test('delivery.plan 选的成品送不了时和窗口说同样的原因：没可
 
 // 助手工具文件的直接测试
 test('安排送货、安排生产的试算（tools/planning.ts）：参数二选一；选的订单不存在时什么也不排', async () => {
-  const { Store } = await import('../../server/core/index.js');
+  const { Store } = await import('../../modules/core/server/index.js');
   const store = new Store(':memory:'),
     who = pageActor({ id: 'tool-direct', name: '虚构直测', permissions: ['business:edit'] });
   try {

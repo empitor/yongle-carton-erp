@@ -1,17 +1,17 @@
-// 确认卡片上的字逐字固定（server/assistant/tools/card-summary.ts）：几种典型卡片的标题和每一行原样比对。
+// 确认卡片上的字逐字固定（modules/assistant/server/tools/card-summary.ts）：几种典型卡片的标题和每一行原样比对。
 // 卡片是人点确认前唯一看到的东西，改写法（拆函数、补类型）不能改一个字、一行的先后，也不能多列或少列字段。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { localAdministratorActor } from '../../server/core/index.js';
-import { today } from '../../shared/core/domain.js';
+import { localAdministratorActor } from '../../modules/core/server/index.js';
+import { today } from '../../modules/core/shared/domain.js';
 import { businessBase } from '../support/business-base-fixture.js';
-import { editableFields } from '../../server/assistant/tools/card-summary.js';
-import { InboxService } from '../../server/inbox/service.js';
-import { OrderBatchService } from '../../server/operations/index.js';
-import { FlowService } from '../../server/flow/index.js';
+import { editableFields } from '../../modules/assistant/server/tools/card-summary.js';
+import { InboxService } from '../../modules/inbox/server/service.js';
+import { OrderBatchService } from '../../modules/operations/server/index.js';
+import { FlowService } from '../../modules/flow/server/index.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { superActor } from '../support/actor-fixture.js';
 

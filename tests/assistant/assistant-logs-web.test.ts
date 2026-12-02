@@ -1,7 +1,7 @@
 // 助手的第二批排查工具（diagnostics.errors、logs.read、accounts.events、source.search、source.read）：直接调用各工具；
 // 全部排查工具（连同第一批、系统状态、联网）的机密扫描。联网命令本身的测试在 assistant-web-search.test.ts。
 // 数据全是虚构的，库在内存或临时目录里。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { grant, pageActor } from '../support/actor-fixture.js';
 import { z } from 'zod';
 import { test } from 'node:test';
@@ -9,17 +9,17 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store, ProblemLog, type Actor } from '../../server/core/index.js';
-import { AuthManager } from '../../server/accounts/index.js';
-import { RunLog } from '../../server/system/run-log.js';
+import { Store, ProblemLog, type Actor } from '../../modules/core/server/index.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
+import { RunLog } from '../../modules/system/server/run-log.js';
 import { ctxOf, systemDeps, toolsOf } from '../support/assistant-fixture.js';
-import { readLoginRecords } from '../../server/accounts/index.js';
-import { AssistantToolRegistry } from '../../server/assistant/tool-registry.js';
-import { systemStatus } from '../../server/assistant/tools/system.js';
-import type { ToolContext, ToolServices } from '../../server/assistant/tools/context.js';
-import { field } from '../../server/assistant/chat/result-fields.js';
+import { readLoginRecords } from '../../modules/accounts/server/index.js';
+import { AssistantToolRegistry } from '../../modules/assistant/server/tool-registry.js';
+import { systemStatus } from '../../modules/assistant/server/tools/system.js';
+import type { ToolContext, ToolServices } from '../../modules/assistant/server/tools/context.js';
+import { field } from '../../modules/assistant/server/chat/result-fields.js';
 import { manualWrite } from '../support/business-base-fixture.js';
-import { customerSchema } from '../../shared/business/index.js';
+import { customerSchema } from '../../modules/sales/shared/index.js';
 import { fakeAiSettings, fakeKey } from '../support/fake-deepseek.js';
 import { readAs } from '../support/read-result.js';
 
@@ -39,9 +39,9 @@ const runLogRows = { 行: z.array(z.looseObject({})) };
 function fakeProgram() {
   const base = mkdtempSync(join(tmpdir(), 'erp-assistant-source-')),
     root = join(base, 'app');
-  mkdirSync(join(root, 'server/core'), { recursive: true });
-  writeFileSync(join(root, 'server/core/receive.ts'), '// 虚构的登记到货\nexport const 到货 = 1;\nthrow new Error("虚构的出错原话");');
-  writeFileSync(join(root, 'server/core/keys.ts'), `const apiKey = 'sk-abcdefghijklmnop1234';\nconst session = '${hex64}';\n`);
+  mkdirSync(join(root, 'modules/core/server'), { recursive: true });
+  writeFileSync(join(root, 'modules/core/server/receive.ts'), '// 虚构的登记到货\nexport const 到货 = 1;\nthrow new Error("虚构的出错原话");');
+  writeFileSync(join(root, 'modules/core/server/keys.ts'), `const apiKey = 'sk-abcdefghijklmnop1234';\nconst session = '${hex64}';\n`);
   return { base, scope: { root, denied: [] } };
 }
 function problemLog() {
@@ -126,8 +126,8 @@ test('source.search、source.read（tools/source.ts）：只读、只给超级�
   try {
     const call = directReader(store, { source: scope });
     const found = readAs(call('source.search', { text: '虚构的出错原话' }, boss), { 找到: z.array(z.looseObject({})) });
-    assert.deepEqual(found.找到.map((m) => [m.文件, m.行号]), [['server/core/receive.ts', 3]]);
-    const file = readAs(call('source.read', { file: 'server/core/receive.ts', from: 2, to: 2 }, boss), {});
+    assert.deepEqual(found.找到.map((m) => [m.文件, m.行号]), [['modules/core/server/receive.ts', 3]]);
+    const file = readAs(call('source.read', { file: 'modules/core/server/receive.ts', from: 2, to: 2 }, boss), {});
     assert.deepEqual(file.内容, [{ 行号: 2, 内容: 'export const 到货 = 1;' }]);
     assert.equal(file.文件共有几行, 3);
     assert.throws(() => call('source.read', { file: '../outside.ts' }, boss), status(403));
@@ -156,7 +156,7 @@ test('机密一律不返回：每个排查工具（和系统状态、联网）�
     registry = new AssistantToolRegistry(':memory:');
   const { settings } = fakeAiSettings({ pages: { 'https://example.com/k': { title: '虚构网页', content: '虚构的网页正文' } } });
   try {
-    const c = sales(store).createCustomer(customerSchema.parse({ name: '虚构客户原名' }));
+    const c = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构客户原名' }));
     manualWrite(store, { entity: 'customers', action: 'update', id: c.id, input: { ...c, name: '虚构客户新名' } }, staff);
     problems.record({
       source: 'page', account: boss.name, path: '/api/x?token=' + hex64, operation: '虚构', category: '页面报错', status: 0,
@@ -195,7 +195,7 @@ test('机密一律不返回：每个排查工具（和系统状态、联网）�
       'logs.read 按字找': call('logs.read', { text: 'session' }, chief),
       'accounts.events': call('accounts.events', {}, chief),
       'source.search': call('source.search', { text: 'const' }, chief),
-      'source.read': call('source.read', { file: 'server/core/keys.ts' }, chief),
+      'source.read': call('source.read', { file: 'modules/core/server/keys.ts' }, chief),
     };
     // 联网结果是外面网站的原文（不打码）；这里查的是我们自己不往结果里加机密：密钥、页面凭证、机密字段名
     results['web.search'] = await call('web.search', { queries: ['虚构'] }, chief);

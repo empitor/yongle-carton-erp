@@ -1,16 +1,16 @@
 // 识别导入的对应和正式导入走流程：编辑后选择按项失效、刷新保留、预览只复用已有档案、相近产品要人确认、归档的不能导。
 // 候选规则本身在 import-candidates.test.ts。
-import { sales } from '../../server/sales/index.js';
-import { emptyImportMapping, productCandidatesForLine } from '../../shared/import/import-matching.js';
+import { salesWrites } from '../support/sales-writes.js';
+import { emptyImportMapping, productCandidatesForLine } from '../../modules/import/shared/import-matching.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { customerSchema, productSchema } from '../../shared/business/index.js';
-import { lineFields, type LineField, type OrderDraft } from '../../shared/import/order-draft.js';
-import { draftFromForm, orderFormSchema } from '../../shared/import/order-form.js';
-import { matchDraft } from '../../server/import/matching.js';
-import { standardOrderDraft } from '../../server/import/standard-order.js';
+import { customerSchema, productSchema } from '../../modules/sales/shared/index.js';
+import { lineFields, type LineField, type OrderDraft } from '../../modules/import/shared/order-draft.js';
+import { draftFromForm, orderFormSchema } from '../../modules/import/shared/order-form.js';
+import { matchDraft } from '../../modules/import/server/matching.js';
+import { standardOrderDraft } from '../../modules/import/server/standard-order.js';
 import { testImports } from '../support/order-import-fixture.js';
 import { createOrderWorkflowFixture, workflowAnalysis } from '../support/assistant-workflow-fixture.js';
 import { imageFixture } from '../support/import-fixtures.js';
@@ -60,8 +60,8 @@ test('人工与AI草稿编辑共用按项失效；刷新保留选择与失效原
   const f = createOrderWorkflowFixture();
   try {
     let w = await recognized(f);
-    const c = sales(f.store).customers()[0];
-    const p = sales(f.store).createProduct(productSchema.parse({ name: '虚构既有产品' }));
+    const c = salesWrites(f.store).customers()[0];
+    const p = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构既有产品' }));
     const recognizedDraft = requiredDraft(w);
     const mapping = emptyImportMapping(recognizedDraft);
     mapping.customer = { mode: 'existing', id: c.id, version: c.version };
@@ -104,7 +104,7 @@ test('人工与AI草稿编辑共用按项失效；刷新保留选择与失效原
       reopened.close();
     }
     assert.equal(f.recognitionCalls(), 1);
-    assert.equal(sales(f.store).orders().length, 0);
+    assert.equal(salesWrites(f.store).orders().length, 0);
     await assert.rejects(
       f.execution.preview(w.id, { expectedRevision: w.revision }, actor),
       /原产品选择已失效/,
@@ -135,10 +135,10 @@ test('匹配保存失败保留原草稿；完整预览与正式导入只复用�
   const f = createOrderWorkflowFixture();
   try {
     let w = await recognized(f);
-    const c = sales(f.store).customers()[0];
+    const c = salesWrites(f.store).customers()[0];
     const recognizedDraft = requiredDraft(w);
     const products = recognizedDraft.lines.map((l) =>
-      sales(f.store).createProduct(productSchema.parse({ name: l.fields.productName.value })),
+      salesWrites(f.store).createProduct(productSchema.parse({ name: l.fields.productName.value })),
     );
     const mapping = emptyImportMapping(recognizedDraft);
     mapping.customer = { mode: 'existing', id: c.id, version: c.version };
@@ -156,8 +156,8 @@ test('匹配保存失败保留原草稿；完整预览与正式导入只复用�
     );
     assert.equal(f.imports.get(w.id).mapping, undefined);
     w = f.imports.mapping(w.id, { expectedRevision: w.revision, mapping }, actor);
-    assert.equal(sales(f.store).orders().length, 0);
-    assert.equal(sales(f.store).products().length, 2);
+    assert.equal(salesWrites(f.store).orders().length, 0);
+    assert.equal(salesWrites(f.store).products().length, 2);
     const readonly = matchDraft(f.store, w);
     assert.equal(readonly.customerResolution.customer?.id, c.id);
     const preview = await f.execution.preview(w.id, { expectedRevision: w.revision }, actor);
@@ -166,14 +166,14 @@ test('匹配保存失败保留原草稿；完整预览与正式导入只复用�
       { expectedRevision: preview.plan.source.revision, previewDigest: preview.previewDigest, acknowledged: true },
       actor,
     );
-    const order = sales(f.store).order(result.orderId);
+    const order = salesWrites(f.store).order(result.orderId);
     assert.ok(order);
     assert.equal(order.customerId, c.id);
-    assert.equal(sales(f.store).orders().length, 1);
-    assert.equal(sales(f.store).products().length, 2);
+    assert.equal(salesWrites(f.store).orders().length, 1);
+    assert.equal(salesWrites(f.store).products().length, 2);
     assert.equal(f.recognitionCalls(), 1);
     await f.execution.execute(w.id, { expectedRevision: preview.plan.source.revision, previewDigest: preview.previewDigest, acknowledged: true }, actor);
-    assert.equal(sales(f.store).orders().length, 1);
+    assert.equal(salesWrites(f.store).orders().length, 1);
   } finally {
     f.close();
   }
@@ -183,10 +183,10 @@ test('识别匹配按客户筛候选，选别家客户产品被拦；新建产�
   const f = createOrderWorkflowFixture();
   try {
     const w = await recognized(f);
-    const c = sales(f.store).customers()[0];
-    const other = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构别家客户' }));
+    const c = salesWrites(f.store).customers()[0];
+    const other = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构别家客户' }));
     const recognizedDraft = requiredDraft(w);
-    const otherProduct = sales(f.store).createProduct(
+    const otherProduct = salesWrites(f.store).createProduct(
       productSchema.parse({
         name: recognizedDraft.lines[0].fields.productName.value,
         length: 300,
@@ -211,7 +211,7 @@ test('识别匹配按客户筛候选，选别家客户产品被拦；新建产�
       /这个产品是 虚构别家客户 的/,
     );
     // 已关联的同客户完整产品不提示“资料可后续补充”“尺寸单位待确认”
-    const full = sales(f.store).createProduct(
+    const full = salesWrites(f.store).createProduct(
       productSchema.parse({
         name: '虚构资料全的箱',
         length: 300,
@@ -242,9 +242,9 @@ test('选了新建的照办，不要求“用户原话说过”：方案列出�
   const f = createOrderWorkflowFixture();
   try {
     let w = await recognized(f);
-    const c = sales(f.store).customers()[0];
-    const old = sales(f.store).createProduct(productSchema.parse({ name: '聊天纸箱甲', material: 'K=A', flute: 'BC', customerId: c.id }));
-    const stopped = sales(f.store).createProduct(productSchema.parse({ name: '聊天纸箱甲', length: 400, width: 300, height: 200, dimensionUnit: 'mm', material: '牛卡', flute: 'B', customerId: c.id }));
+    const c = salesWrites(f.store).customers()[0];
+    const old = salesWrites(f.store).createProduct(productSchema.parse({ name: '聊天纸箱甲', material: 'K=A', flute: 'BC', customerId: c.id }));
+    const stopped = salesWrites(f.store).createProduct(productSchema.parse({ name: '聊天纸箱甲', length: 400, width: 300, height: 200, dimensionUnit: 'mm', material: '牛卡', flute: 'B', customerId: c.id }));
     f.store.markArchived('products', stopped.id, 'fixture');
     const recognizedDraft = requiredDraft(w);
     const mapping = emptyImportMapping(recognizedDraft);
@@ -269,8 +269,8 @@ test('选了新建的照办，不要求“用户原话说过”：方案列出�
       { expectedRevision: preview.plan.source.revision, previewDigest: preview.previewDigest, acknowledged: true, distinctProducts: [requiredDraft(w).lines[0].id] },
       actor,
     );
-    assert.equal(sales(f.store).products().filter((p) => p.name === '聊天纸箱甲').length, 2);
-    assert.ok(sales(f.store).product(old.id));
+    assert.equal(salesWrites(f.store).products().filter((p) => p.name === '聊天纸箱甲').length, 2);
+    assert.ok(salesWrites(f.store).product(old.id));
   } finally {
     f.close();
   }
@@ -282,7 +282,7 @@ test('正式预览也读取同一候选规则，尺寸相同但名称不同不�
     let w = await recognized(f);
     const line = requiredDraft(w).lines[0],
       known = knownLine(draft());
-    sales(f.store).createProduct(
+    salesWrites(f.store).createProduct(
       productSchema.parse({
         name: '虚构另一名称',
         length: 300,
@@ -325,8 +325,8 @@ test('正式预览也读取同一候选规则，尺寸相同但名称不同不�
       f.execution.preview(w.id, { expectedRevision: w.revision }, actor),
       /已找到产品候选/,
     );
-    assert.equal(sales(f.store).products().length, 1);
-    assert.equal(sales(f.store).orders().length, 0);
+    assert.equal(salesWrites(f.store).products().length, 1);
+    assert.equal(salesWrites(f.store).orders().length, 0);
   } finally {
     f.close();
   }
@@ -341,12 +341,12 @@ test('已归档的识别文件不能导入：先出了预览再归档，重新�
     w = f.imports.get(w.id);
     await assert.rejects(f.execution.preview(w.id, { expectedRevision: w.revision }, actor), /已归档，先恢复再导入/);
     await assert.rejects(f.execution.execute(w.id, { expectedRevision: early.plan.source.revision, previewDigest: early.previewDigest, acknowledged: true }, actor));
-    assert.equal(sales(f.store).orders().length, 0, '没有导进去');
+    assert.equal(salesWrites(f.store).orders().length, 0, '没有导进去');
     f.imports.changeArchive({ action: 'restore', items: [{ id: w.id, version: w.revision }] }, actor);
     w = f.imports.get(w.id);
     const preview = await f.execution.preview(w.id, { expectedRevision: w.revision }, actor);
     await f.execution.execute(w.id, { expectedRevision: preview.plan.source.revision, previewDigest: preview.previewDigest, acknowledged: true }, actor);
-    assert.equal(sales(f.store).orders().length, 1);
+    assert.equal(salesWrites(f.store).orders().length, 1);
   } finally {
     f.close();
   }

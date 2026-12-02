@@ -1,15 +1,15 @@
-// “这个产品能不能给这家客户用”只在 shared/business/sales/product-details.ts 定义一处：
+// “这个产品能不能给这家客户用”只在 modules/sales/shared/product-details.ts 定义一处：
 // 订单保存、导入预览、标准订单、助手导入匹配四个服务端入口报同一句话；“已经下过单不能改所属客户”服务端和数据管理同一句；
 // 这两句话的原文在 server/ shared/ src/ 里只出现在那一份。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { sales } from '../../server/sales/index.js';
-import { standardOrderDraft } from '../../server/import/standard-order.js';
-import { PRODUCT_CUSTOMER_LOCKED, customerSchema, orderSchema, productCustomerIssue, productSchema } from '../../shared/business/index.js';
-import { emptyImportMapping } from '../../shared/import/index.js';
-import { lockedReason } from '../../src/admin/field-rules.js';
+import { salesWrites } from '../support/sales-writes.js';
+import { standardOrderDraft } from '../../modules/import/server/standard-order.js';
+import { salesForDataManagement, customerSchema, orderSchema, productCustomerIssue, productSchema } from '../../modules/sales/shared/index.js';
+import { emptyImportMapping } from '../../modules/import/shared/index.js';
+import { lockedReason } from '../../modules/admin/web/field-rules.js';
 import { createOrderWorkflowFixture, importer } from '../support/assistant-workflow-fixture.js';
 import { imageFixture } from '../support/import-fixtures.js';
 
@@ -18,9 +18,9 @@ const messageIs = (expected: string) => (e: unknown) => e instanceof Error && e.
 test('产品属别家客户：订单、导入预览、标准订单、助手导入匹配四个入口报同一句话', async () => {
   const f = createOrderWorkflowFixture();
   try {
-    const buyer = sales(f.store).customers()[0];
-    const other = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构别家客户' }));
-    const foreign = sales(f.store).createProduct(productSchema.parse({ name: '虚构别家专用箱', customerId: other.id }));
+    const buyer = salesWrites(f.store).customers()[0];
+    const other = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构别家客户' }));
+    const foreign = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构别家专用箱', customerId: other.id }));
     const expected = productCustomerIssue(foreign, buyer);
     assert.equal(expected, '这个产品是 虚构别家客户 的，要给 聊天验收客户 用请新建一份');
 
@@ -31,7 +31,7 @@ test('产品属别家客户：订单、导入预览、标准订单、助手导�
       status: '已确认',
       lines: [{ productId: foreign.id, quantity: 100, unitPriceCents: 200, unit: '只' }],
     });
-    assert.throws(() => sales(f.store).saveOrder(order), messageIs(expected), '订单保存');
+    assert.throws(() => salesWrites(f.store).saveOrder(order), messageIs(expected), '订单保存');
 
     let w = (await f.imports.upload(imageFixture(), '虚构别家产品订单.png')).workspace;
     w = await f.imports.analyze(w.id, { expectedRevision: w.revision }, undefined, importer);
@@ -56,10 +56,10 @@ test('产品属别家客户：订单、导入预览、标准订单、助手导�
 test('下过单的产品改所属客户：服务端和数据管理同一句话', () => {
   const f = createOrderWorkflowFixture();
   try {
-    const buyer = sales(f.store).customers()[0];
-    const other = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构另一家' }));
-    const p = sales(f.store).createProduct(productSchema.parse({ name: '虚构已下单箱', customerId: buyer.id }));
-    sales(f.store).saveOrder(
+    const buyer = salesWrites(f.store).customers()[0];
+    const other = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构另一家' }));
+    const p = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构已下单箱', customerId: buyer.id }));
+    salesWrites(f.store).saveOrder(
       orderSchema.parse({
         customerId: buyer.id,
         orderDate: '2026-11-01',
@@ -69,11 +69,11 @@ test('下过单的产品改所属客户：服务端和数据管理同一句话',
       }),
     );
     assert.throws(
-      () => sales(f.store).updateProduct(productSchema.parse({ ...p, customerId: other.id }), p.id, p.version),
-      messageIs(PRODUCT_CUSTOMER_LOCKED),
+      () => salesWrites(f.store).updateProduct(productSchema.parse({ ...p, customerId: other.id }), p.id, p.version),
+      messageIs(salesForDataManagement.PRODUCT_CUSTOMER_LOCKED),
     );
     const record = { id: p.id, version: p.version, customerId: buyer.id, ordered: true };
-    assert.equal(lockedReason('customerId', {}, '', { module: 'products', record, refs: null }), PRODUCT_CUSTOMER_LOCKED);
+    assert.equal(lockedReason('customerId', {}, '', { module: 'products', record, refs: null }), salesForDataManagement.PRODUCT_CUSTOMER_LOCKED);
   } finally {
     f.close();
   }
@@ -88,14 +88,14 @@ function codeFiles(dir: string): string[] {
   });
 }
 
-test('两句提示的原文只写在 shared/business/sales/product-details.ts', () => {
+test('两句提示的原文只写在 modules/sales/shared/product-details.ts', () => {
   // 属别家客户那句的句式、下过单那句的前半、改之前的旧说法（含识别导入匹配页原来自己写的那句）
   const phrases = ['的，要给 ', '不能更改所属客户；', '用请复制一份', '请改选当前客户产品'];
-  const found = ['server', 'shared', 'src']
+  const found = ['server', 'shared', 'src', 'modules']
     .flatMap(codeFiles)
     .filter((file) => {
       const text = readFileSync(join(process.cwd(), file), 'utf8');
       return phrases.some((p) => text.includes(p));
     });
-  assert.deepEqual(found, ['shared/business/sales/product-details.ts']);
+  assert.deepEqual(found, ['modules/sales/shared/product-details.ts']);
 });

@@ -1,30 +1,24 @@
-// 列表上方的统计（shared/business/operations/business-metrics.ts 和各列表接口的 withMetrics）：逾期、未到齐、面积、档案、区间汇总，和列表同一范围。
+// 列表上方的统计（modules/sales/shared/business-metrics.ts、modules/operations/shared/business-metrics.ts 和各列表接口的 withMetrics）：逾期、未到齐、面积、档案、区间汇总，和列表同一范围。
 import { pageActor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { Store } from '../../server/core/index.js';
+import { Store } from '../../modules/core/server/index.js';
 import { createApp } from '../../server/app.js';
 import { listen, testProblems } from '../support/http-fixture.js';
-import { changeLifecycle } from '../../server/lifecycle/index.js';
-import {
-  orderMetrics,
-  purchaseMetrics,
-  inventoryMetrics,
-  productMetrics,
-  productIncomplete,
-  summarizeMovements,
-} from '../../shared/business/index.js';
-import { productSchema } from '../../shared/business/index.js';
-import { today } from '../../shared/core/domain.js';
+import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { orderMetrics, productMetrics, productIncomplete } from '../../modules/sales/shared/index.js';
+import { operationsForAssistant, summarizeMovements } from '../../modules/operations/shared/index.js';
+import { productSchema } from '../../modules/sales/shared/index.js';
+import { today } from '../../modules/core/shared/domain.js';
 import { businessBase } from '../support/business-base-fixture.js';
-import { monthsBefore } from '../../shared/core/date-ranges.js';
+import { monthsBefore } from '../../modules/core/shared/date-ranges.js';
 import { receiveLines } from '../support/receive-fixture.js';
 import { z } from 'zod';
 import { readAs } from '../support/read-result.js';
 
 /** 库存统计收的一个库存品 */
-type InventoryRow = Parameters<typeof inventoryMetrics>[0][number];
+type InventoryRow = Parameters<typeof operationsForAssistant.inventoryMetrics>[0][number];
 
 test('交付逾期和采购未收齐按真实状态/日期/收货量计算，空日期和取消不判逾期', () => {
   assert.deepEqual(
@@ -49,7 +43,7 @@ test('交付逾期和采购未收齐按真实状态/日期/收货量计算，空
     lines: [{ quantityUnits: 10000, receivedUnits: received }],
   });
   assert.deepEqual(
-    purchaseMetrics(
+    operationsForAssistant.purchaseMetrics(
       [
         p('部分到货', 4000, '2026-10-24'),
         p('全部到货', 10000, '2026-10-24'),
@@ -62,7 +56,7 @@ test('交付逾期和采购未收齐按真实状态/日期/收货量计算，空
     { total: 5, pending: 3, overdue: 1 },
   );
   assert.deepEqual(orderMetrics([]), { total: 0, pending: 0, overdue: 0 });
-  assert.deepEqual(purchaseMetrics([]), { total: 0, pending: 0, overdue: 0 });
+  assert.deepEqual(operationsForAssistant.purchaseMetrics([]), { total: 0, pending: 0, overdue: 0 });
 });
 test('纸板平方米换算精确，厘米/毫米同规格识别；尺寸单位不明的不算面积；成品按“只”合计', () => {
   const raw = (id: number, patch: Partial<InventoryRow> = {}): InventoryRow => ({
@@ -78,7 +72,7 @@ test('纸板平方米换算精确，厘米/毫米同规格识别；尺寸单位�
     balanceUnits: 10000,
     ...patch,
   });
-  const v = inventoryMetrics(
+  const v = operationsForAssistant.inventoryMetrics(
     [
       raw(1),
       raw(2, { length: 100, width: 50, dimensionUnit: 'cm', balanceUnits: 500 }),
@@ -94,19 +88,19 @@ test('纸板平方米换算精确，厘米/毫米同规格识别；尺寸单位�
   assert.equal(v.lowStockConfigured, false);
   assert.equal(v.lowStockCount, null);
   assert.equal(
-    inventoryMetrics([raw(1, { length: 0.1, width: 0.2, balanceUnits: 3 })], 'raw')
+    operationsForAssistant.inventoryMetrics([raw(1, { length: 0.1, width: 0.2, balanceUnits: 3 })], 'raw')
       .areaSquareMetres,
     '0.00000000006',
   );
-  assert.equal(inventoryMetrics([raw(1, { balanceUnits: 0 })], 'raw').varieties, 0);
-  const finished = inventoryMetrics(
+  assert.equal(operationsForAssistant.inventoryMetrics([raw(1, { balanceUnits: 0 })], 'raw').varieties, 0);
+  const finished = operationsForAssistant.inventoryMetrics(
     [0, 1, 2].map((i) => raw(i, { kind: 'finished', productId: i + 1, unit: '只', length: 1000 + i, balanceUnits: (i + 2) * 1000 })),
     'finished',
   );
   assert.equal(finished.varieties, 3);
   assert.deepEqual(finished.quantities, [{ unit: '只', quantity: '9' }]);
-  assert.deepEqual(inventoryMetrics([], 'raw').quantities, []);
-  assert.equal(inventoryMetrics([], 'raw').areaSquareMetres, '0');
+  assert.deepEqual(operationsForAssistant.inventoryMetrics([], 'raw').quantities, []);
+  assert.equal(operationsForAssistant.inventoryMetrics([], 'raw').areaSquareMetres, '0');
 });
 test('档案启用来自停用/归档状态，资料不足只提示；同名不同库存品汇总独立', () => {
   const complete = {
@@ -331,7 +325,7 @@ test('归档的产品在统计里按停用算；没开登录看已归档的要�
     const disabled = readAs(await get('/products?withMetrics=1&archived=1'), { rows: z.array(z.unknown()), metrics: z.object({ enabled: z.number() }) });
     assert.equal(disabled.metrics.enabled, 0);
     assert.equal(disabled.rows.length, 1);
-    // 没开登录就认不出账号：看已归档的和全站别的要超级管理员模式的事一样，说请先登录（server/core/http/permissions.ts）
+    // 没开登录就认不出账号：看已归档的和全站别的要超级管理员模式的事一样，说请先登录（modules/core/server/http/permissions.ts）
     assert.equal((await fetch(base + '/products?withMetrics=1&archived=all')).status, 401);
   } finally {
     await server.close();

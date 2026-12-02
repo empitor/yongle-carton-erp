@@ -1,7 +1,8 @@
+import { OperationsService } from '../../modules/operations/server/index.js';
 // 本机管理员（在服务器本机登录的超级管理员）和数据管理：谁算本机管理员、数据管理直接改业务数据的规矩、
 // AI 工作区的管理服务。助手的数据管理命令在 assistant-management-tools.test.ts。虚构数据。
-import { sales } from '../../server/sales/index.js';
-import { trackedOrder } from '../../server/orders/index.js';
+import { salesWrites } from '../support/sales-writes.js';
+import { trackedOrder } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID, scryptSync } from 'node:crypto';
@@ -10,15 +11,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { Store, AppError, count, localAdministratorActor } from '../../server/core/index.js';
-import { AuthManager } from '../../server/accounts/index.js';
-import { changeLifecycle } from '../../server/lifecycle/index.js';
-import { manageWorkspaces } from '../../server/admin/workspace-management.js';
-import { FlowService } from '../../server/flow/index.js';
-import { recordContext } from '../../server/overview/record-context.js';
-import { customerSchema, productSchema, orderSchema } from '../../shared/business/index.js';
-import { AUDIT_SOURCE } from '../../shared/core/audit-sources.js';
-import { historyActionName } from '../../shared/business/index.js';
+import { Store, AppError, count, localAdministratorActor } from '../../modules/core/server/index.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
+import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { manageWorkspaces } from '../../modules/admin/server/workspace-management.js';
+import '../../modules/flow/server/index.js';
+import { recordContext } from '../../modules/overview/server/record-context.js';
+import { customerSchema, productSchema, orderSchema } from '../../modules/sales/shared/index.js';
+import { AUDIT_SOURCE } from '../../modules/core/shared/audit-sources.js';
+import { overviewForAssistant } from '../../modules/overview/shared/index.js';
 import { arrivalAssistantFixture } from '../support/arrival-assistant-fixture.js';
 import { startHttp, stateActor } from '../support/http-fixture.js';
 import { fixture } from '../support/maintenance-fixture.js';
@@ -31,7 +32,7 @@ const jsonObject = z.record(z.string(), z.unknown());
 const body = async (r: Response) => jsonObject.parse(await r.json());
 /** 库里的订单：必须在 */
 function storedOrder(store: Store, id: number) {
-  const order = sales(store).order(id);
+  const order = salesWrites(store).order(id);
   assert.ok(order, '订单还在');
   return order;
 }
@@ -78,12 +79,12 @@ test('本机登录的最高管理员就是本机管理员，过了 15 分钟仍�
     const command = cmd('customers', 'create', [], { name: '虚构无需模式客户' });
     assert.equal((await s.req('/management/execute', command)).status, 200);
     assert.equal((await s.req('/management/execute', command)).status, 200, '同一请求重放');
-    assert.equal(sales(s.store).customers().length, 1);
+    assert.equal(salesWrites(s.store).customers().length, 1);
     // 初始化预览按范围列出各表要清的条数，只看不动
     const preview = await s.req('/management/reset-preview?scope=business');
     assert.equal(preview.status, 200);
     assert.equal(z.object({ tables: z.record(z.string(), z.number()) }).parse(await preview.json()).tables.customers, 1);
-    assert.equal(sales(s.store).customers().length, 1);
+    assert.equal(salesWrites(s.store).customers().length, 1);
   } finally {
     await s.close();
   }
@@ -92,7 +93,7 @@ test('本机登录的最高管理员就是本机管理员，过了 15 分钟仍�
 test('本机管理员初始化也要输本人密码：没带、输错一条都不清，连错 5 次被限流（带对的也拒），输对才清', async () => {
   const s = await localServer();
   try {
-    sales(s.store).createCustomer(customerSchema.parse({ name: '虚构待清客户' }));
+    salesWrites(s.store).createCustomer(customerSchema.parse({ name: '虚构待清客户' }));
     const reset = (body: Record<string, unknown>, cookie = s.h.cookie) =>
       s.req('/management/reset', { scope: 'business', ...body }, {}, undefined, cookie);
     const events = (action: string) => count(s.h.auth.db, 'SELECT count(*) FROM auth_events WHERE action=?', action);
@@ -108,12 +109,12 @@ test('本机管理员初始化也要输本人密码：没带、输错一条都�
     assert.equal(throttled.status, 429, '连错 5 次后同一会话带对的密码也拒');
     assert.match(String((await body(throttled)).message), /密码验证次数过多/);
     assert.equal(events('step-up-throttled'), 1);
-    assert.equal(sales(s.store).customers().length, 1, '被拒的一条都没清');
+    assert.equal(salesWrites(s.store).customers().length, 1, '被拒的一条都没清');
     assert.equal(count(s.store.db, "SELECT count(*) FROM business_audit WHERE action='business-reset'"), 0);
     // 换一个登录会话（按会话计数），输对密码才清
     const done = await reset({ password }, await s.h.login('虚构最高管理员', password));
     assert.equal(done.status, 200);
-    assert.equal(sales(s.store).customers().length, 0);
+    assert.equal(salesWrites(s.store).customers().length, 0);
     assert.equal(count(s.store.db, "SELECT count(*) FROM business_audit WHERE action='business-reset' AND source='data-management'"), 1);
     // 输错的、输对的密码原文都不进审计和登录记录
     const stored = JSON.stringify([s.store.db.prepare('SELECT * FROM business_audit').all(), s.h.auth.db.prepare('SELECT * FROM auth_events').all()]);
@@ -129,7 +130,7 @@ test('本机管理员的数据管理请求也要页面凭证；带了代理头�
     const command = cmd('customers', 'create', [], { name: '虚构客户' });
     assert.equal((await s.req('/management/execute', command, { 'X-ERP-Auth-Token': '' })).status, 403);
     assert.equal((await s.req('/management/execute', command, { 'X-Forwarded-For': '127.0.0.1' })).status, 403);
-    assert.equal(sales(s.store).customers().length, 0);
+    assert.equal(salesWrites(s.store).customers().length, 0);
   } finally {
     await s.close();
   }
@@ -142,13 +143,13 @@ test('本机管理员能直接改已核对的订单，在页面上删除不用�
       order = storedOrder(s.store, f.order.id);
     const updated = await s.req('/orders/' + order.id, { ...orderSchema.parse(order), version: order.version, notes: '直接编辑已确认订单' }, {}, 'PUT');
     assert.equal(updated.status, 200);
-    assert.equal(sales(s.store).order(order.id)?.notes, '直接编辑已确认订单');
-    const clean = sales(s.store).createCustomer(customerSchema.parse({ name: '虚构待删客户' }));
+    assert.equal(salesWrites(s.store).order(order.id)?.notes, '直接编辑已确认订单');
+    const clean = salesWrites(s.store).createCustomer(customerSchema.parse({ name: '虚构待删客户' }));
     const selection = { module: 'customers', items: [{ id: clean.id, version: clean.version }] };
     const preview = z.object({ digest: z.string() }).parse(await (await s.req('/deletions/preview', selection)).json());
     const r = await s.req('/deletions/execute', { ...selection, requestId: randomUUID(), deletionDigest: preview.digest });
     assert.equal(r.status, 200);
-    assert.equal(sales(s.store).customer(clean.id, true), undefined);
+    assert.equal(salesWrites(s.store).customer(clean.id, true), undefined);
   } finally {
     await s.close();
   }
@@ -218,8 +219,8 @@ test('数据管理只改已生效单据的说明（备注、操作人、地址�
     assert.equal(f.ops.movements().length, before);
     const history = recordContext(f.store, 'production', production.id, superActor()).history;
     const labeled = history.filter((e) => e.sourceLabel === '数据管理');
-    assert.deepEqual(labeled.map((e) => historyActionName(e.action)), ['修改', '编辑说明'], '数据管理记的和说明编辑自己记的都在，来源都是数据管理');
-    for (const e of history) assert.doesNotMatch(historyActionName(e.action), /数据管理/, e.action);
+    assert.deepEqual(labeled.map((e) => overviewForAssistant.historyActionName(e.action)), ['修改', '编辑说明'], '数据管理记的和说明编辑自己记的都在，来源都是数据管理');
+    for (const e of history) assert.doesNotMatch(overviewForAssistant.historyActionName(e.action), /数据管理/, e.action);
     const raw = f.ops.items().find((s) => s.id === f.raw.id);
     assert.ok(raw);
     assert.throws(
@@ -245,13 +246,13 @@ test('本机管理员删订单（删除引擎）：连送货一起删，留下�
     const preview = f.service.preview(selection, f.who),
       command = { ...selection, requestId: randomUUID(), deletionDigest: preview.digest };
     f.service.delete(command, f.who, 's');
-    assert.equal(sales(f.store).order(order.id, true), undefined);
+    assert.equal(salesWrites(f.store).order(order.id, true), undefined);
     assert.equal(f.flow.list('delivery', true).length, 0);
     assert.equal(f.flow.list('production', true).length, 1);
     assert.equal(f.ops.balance(f.finished.id), 760000);
     assert.equal(f.ops.balance(f.raw.id), 100000);
     assert.deepEqual(f.flow.get(task.id, 'task').orderIds, []);
-    assert.equal(new FlowService(f.store).views.purchases(true)[0].customerOrderId, null);
+    assert.equal(new OperationsService(f.store).views.purchases(true)[0].customerOrderId, null);
     f.service.delete(command, f.who, 's');
     assert.equal(f.ops.balance(f.finished.id), 760000);
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
@@ -278,13 +279,13 @@ test('本机管理员删订单（删除引擎）：订单版本变了、看过�
     const fresh = maintenance.preview(selection(), f.who);
     f.store.db.exec("CREATE TRIGGER fictional_delete_failure BEFORE DELETE ON orders BEGIN SELECT RAISE(ABORT,'fixture abort'); END");
     assert.throws(() => remove(fresh.digest), /fixture abort/);
-    assert.ok(sales(f.store).order(order.id, true));
+    assert.ok(salesWrites(f.store).order(order.id, true));
     assert.equal(f.flow.list('delivery', true).length, 1);
     assert.equal(f.ops.balance(f.finished.id), 760000);
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
     f.store.db.exec('DROP TRIGGER fictional_delete_failure');
     remove(maintenance.preview(selection(), f.who).digest);
-    assert.equal(sales(f.store).order(order.id, true), undefined);
+    assert.equal(salesWrites(f.store).order(order.id, true), undefined);
   } finally {
     f.store.close();
   }
@@ -294,8 +295,8 @@ test('订单只关联了生产任务时，数据管理能改客户、规格、�
   const f = fixture();
   try {
     f.task();
-    const another = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构更正客户' })),
-      otherProduct = sales(f.store).createProduct(productSchema.parse({ name: '虚构新增产品' }));
+    const another = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构更正客户' })),
+      otherProduct = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构新增产品' }));
     const order = storedOrder(f.store, f.order.id);
     const input = {
       customerId: another.id,

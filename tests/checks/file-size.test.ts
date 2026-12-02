@@ -11,6 +11,7 @@ const roots: [dir: string, pattern: RegExp][] = [
   ['server', /\.tsx?$/],
   ['shared', /\.tsx?$/],
   ['src', /\.(tsx?|css)$/],
+  ['modules', /\.(tsx?|mts|mjs|cjs|js|css)$/],
   ['scripts', /\.(tsx?|mts|mjs|cjs|js|sh)$/],
   ['tests', /\.(tsx?|mts|mjs|cjs|js|sql)$/],
   ['apps', /\.(java|kts|rs|mjs|js|css|html|xml|toml|nsh|ps1|sh|bat)$/],

@@ -1,20 +1,15 @@
+import { rows } from '../support/table-rows.js';
 // 采购库存接口测试（purchasing-http.test.ts）的准备：起服务、建一套虚构档案和订单，发请求的几种写法。
 // 回答按 shared/business 的视图结构（采购单、库存品、订货单、单据、删除影响）读；只取几项的用 readAs，别的项原样留着。内存库、虚构数据。
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store, one, rows } from '../../server/core/index.js';
-import { OperationsService } from '../../server/operations/index.js';
-import { FlowService } from '../../server/flow/index.js';
-import {
-  batchRowKey,
-  flowViewSchema,
-  impactRowSchema,
-  orderBatchViewSchema,
-  purchaseViewSchema,
-  stockItemViewSchema,
-  type PurchaseView,
-} from '../../shared/business/index.js';
+import { Store, one } from '../../modules/core/server/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import '../../modules/flow/server/index.js';
+import { batchRowKey, operationsForFlow, purchaseViewSchema, stockItemViewSchema, type PurchaseView } from '../../modules/operations/shared/index.js';
+import { flowViewSchema } from '../../modules/flow/shared/index.js';
+import { lifecycleForAssistant } from '../../modules/lifecycle/shared/index.js';
 import { startHttp } from '../support/http-fixture.js';
 import { readAs } from '../support/read-result.js';
 
@@ -138,7 +133,7 @@ function purchasing(req: Req, good: Good, base: { supplier: { id: number }; orde
     reference = 'DN-' + randomUUID(),
     patch: { items?: { lineId: number; quantity: string }[] } = {},
   ): Promise<[string, unknown]> => {
-    const batch = orderBatchViewSchema.parse(await json(await req('/order-batches/by-purchase/' + p.id)));
+    const batch = operationsForFlow.orderBatchViewSchema.parse(await json(await req('/order-batches/by-purchase/' + p.id)));
     const items = patch.items ?? [{ lineId: p.lines[0].id, quantity: qty }];
     return [
       '/order-batches/' + batch.id + '/receive',
@@ -182,7 +177,7 @@ function records(good: Good) {
     arrivalRecords: async (purchaseId: number) =>
       z.array(z.unknown()).parse(await good('/flow/arrival-records?purchaseId=' + purchaseId)),
     previewDeletion: async (selection: unknown) =>
-      readAs(await good('/deletions/preview', selection), { digest: z.string(), impact: z.array(impactRowSchema) }),
+      readAs(await good('/deletions/preview', selection), { digest: z.string(), impact: z.array(lifecycleForAssistant.impactRowSchema) }),
     /** 批量归档、恢复，回逐条的结果 */
     batch: async (entity: string, row: Row | Row[], action = 'archive') =>
       readAs(
@@ -201,7 +196,7 @@ export async function purchasingFixture() {
   return {
     store,
     ops: new OperationsService(store),
-    views: new FlowService(store).views,
+    views: new OperationsService(store).views,
     h,
     req,
     good,

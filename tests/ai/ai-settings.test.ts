@@ -1,5 +1,5 @@
-// AI 设置（server/ai/settings-manager.ts）：一把加密保存的密钥、保存并测试、并发数、存储出错时不降级、HTTP 设置接口和账号权限。
-import { sales } from '../../server/sales/index.js';
+// AI 设置（modules/ai/server/settings-manager.ts）：一把加密保存的密钥、保存并测试、并发数、存储出错时不降级、HTTP 设置接口和账号权限。
+import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -7,18 +7,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { AiSettingsManager } from '../../server/ai/settings-manager.js';
-import { defaultAiSettingsPath } from '../../server/ai/index.js';
-import { defaultPromptSettingsPath } from '../../server/ai/prompt-presets.js';
+import { AiSettingsManager } from '../../modules/ai/server/settings-manager.js';
+import { defaultAiSettingsPath, defaultPromptSettingsPath } from '../../modules/ai/server/index.js';
 import { createApp } from '../../server/app.js';
 import { listen, startHttp, testProblems } from '../support/http-fixture.js';
-import { Store } from '../../server/core/index.js';
+import { Store } from '../../modules/core/server/index.js';
 import { testImports } from '../support/order-import-fixture.js';
 import { promptTable } from '../support/assistant-fixture.js';
-import { PromptPresetManager } from '../../server/ai/prompt-presets.js';
-import { defaultPromptPreset } from '../../server/import/default-prompts/sales-order.js';
+import { PromptPresetManager } from '../../modules/ai/server/prompt-presets.js';
+import { defaultPromptPreset } from '../../modules/import/server/default-prompts/sales-order.js';
 import { fakeAiSettings, fakeDeepSeek, fakeKey, httpError } from '../support/fake-deepseek.js';
-import { settingsAt, storedSettings, withTempDir } from './ai-settings-fixture.js';
+import { settingsAt, storedSettings, withTempDir } from '../../modules/ai/tests/ai-settings-fixture.js';
 
 const newKey = 'sk-fictional-second-key-only';
 /** 抛出的错带着这个类别、说明对得上 */

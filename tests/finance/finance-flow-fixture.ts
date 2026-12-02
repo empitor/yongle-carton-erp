@@ -1,20 +1,20 @@
+import { rows } from '../support/table-rows.js';
 // 走真实单据流程的财务测试底子（虚构数据、内存库）
 import { z } from 'zod';
-import { FinanceSettings } from '../../server/finance/base/settings.js';
-import { FinanceEvents } from '../../server/finance/events/events.js';
-import { FinanceParties } from '../../server/finance/parties/parties.js';
-import { FinanceClosing } from '../../server/finance/reports/closing.js';
-import { FinanceEventViews } from '../../server/finance/events/event-views.js';
-import { FinanceEventVouchers } from '../../server/finance/events/event-voucher.js';
-import { FinanceEventHandling } from '../../server/finance/events/event-handling.js';
-import { count as countRows, many, one, parseStoredJson, rows } from '../../server/core/index.js';
-import type { Actor } from '../../server/core/index.js';
+import { FinanceSettings } from '../../modules/finance/server/base/settings.js';
+import { FinanceEvents } from '../../modules/finance/server/events/events.js';
+import { FinanceParties } from '../../modules/finance/server/parties/parties.js';
+import { FinanceClosing } from '../../modules/finance/server/reports/closing.js';
+import { FinanceEventViews } from '../../modules/finance/server/events/event-views.js';
+import { FinanceEventVouchers } from '../../modules/finance/server/events/event-voucher.js';
+import { FinanceEventHandling } from '../../modules/finance/server/events/event-handling.js';
+import { count as countRows, many, one, parseStoredJson } from '../../modules/core/server/index.js';
+import type { Actor } from '../../modules/core/server/index.js';
 import { maker, postDrafts, event } from './finance-fixture.js';
 import { receiveLines } from '../support/receive-fixture.js';
 import { applyCorrection, previewCorrection } from '../support/receive-fixture.js';
-import { correctDocument, planCorrection } from '../../server/flow/index.js';
-import { updateDocumentInfo } from '../../server/flow/index.js';
-import { lineMoney } from '../../shared/business/index.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
+import { operationsForFlow } from '../../modules/operations/shared/index.js';
 import { businessChanges } from '../support/business-changes-fixture.js';
 
 type FlowBase = ReturnType<(typeof import('../support/flow-fixture.js'))['flowFixture']>;
@@ -89,14 +89,14 @@ function arrivalPurchase(f: FlowBase, who: Actor) {
 
 /** 已生效单据的改法：info 只改说明、correct 更正（本机管理员）、tamperQuantity 不经程序直接改库 */
 function documentEdits(f: FlowBase, admin: Actor, newId: () => string) {
-  /** 已生效的单据只改说明（备注这类，server/flow/correction/document-info.ts） */
+  /** 已生效的单据只改说明（备注这类，modules/flow/server/correction/document-info.ts） */
   const info = (id: number, patch: Record<string, unknown>) =>
-    updateDocumentInfo(f.store, id, { ...patch, expectedVersion: f.flow.get(id).version }, admin);
-  /** 更正一张已生效的单据（server/flow/correction/correction.ts，本机管理员），返回替代单 */
+    documentCorrections.updateDocumentInfo(f.store, id, { ...patch, expectedVersion: f.flow.get(id).version }, admin);
+  /** 更正一张已生效的单据（modules/flow/server/correction/correction.ts，本机管理员），返回替代单 */
   const correct = (id: number, input: Record<string, unknown>) => {
     const v = { expectedVersion: f.flow.get(id).version, reason: '虚构：数量登记错了', ...input };
-    const digest = planCorrection(f.store, id, v, admin).previewDigest;
-    return f.flow.get(correctDocument(f.store, id, { ...v, previewDigest: digest, requestId: newId() }, admin).replacementId);
+    const digest = documentCorrections.planCorrection(f.store, id, v, admin).previewDigest;
+    return f.flow.get(documentCorrections.correctDocument(f.store, id, { ...v, previewDigest: digest, requestId: newId() }, admin).replacementId);
   };
   /**
    * 不经业务服务直接改单据内容：把单据每行的数量改掉（按单价重算金额），版本号加一（tests/business-changes-fixture.ts 的 rewrite）。
@@ -107,7 +107,7 @@ function documentEdits(f: FlowBase, admin: Actor, newId: () => string) {
     const stored = one(f.store.db, rows.flow_documents.pick({ document: true }), 'SELECT document FROM flow_documents WHERE id=?', id);
     if (!stored) throw new Error('测试数据：没有单据 ' + id);
     const doc = parseStoredJson(pricedLines, stored.document, where);
-    const lines = doc.lines.map((l) => ({ ...l, quantity, amountExact: lineMoney(quantity, l.unitPriceExact) }));
+    const lines = doc.lines.map((l) => ({ ...l, quantity, amountExact: operationsForFlow.lineMoney(quantity, l.unitPriceExact) }));
     businessChanges(f.store, admin).rewrite(id, { ...doc, lines });
   };
   return { info, correct, tamperQuantity };

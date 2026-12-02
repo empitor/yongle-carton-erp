@@ -1,14 +1,14 @@
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { pageActor } from '../support/actor-fixture.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Store, count, type Actor } from '../../server/core/index.js';
-import { SCHEMA_LATEST } from '../../server/core/schema/index.js';
-import { FinanceSettings } from '../../server/finance/base/settings.js';
-import { FinanceTemplates } from '../../server/finance/base/template.js';
-import { financePermissions } from '../../shared/core/accounts.js';
-import { FinanceLedger } from '../../server/finance/ledger/ledger.js';
-import { entry } from '../../server/finance/base/query.js';
+import { Store, count, type Actor } from '../../modules/core/server/index.js';
+import { SCHEMA_LATEST } from '../../modules/core/schema/index.js';
+import { FinanceSettings } from '../../modules/finance/server/base/settings.js';
+import { FinanceTemplates } from '../../modules/finance/server/base/template.js';
+import { financePermissions } from '../../modules/core/shared/accounts.js';
+import { FinanceLedger } from '../../modules/finance/server/ledger/ledger.js';
+import { entry } from '../../modules/finance/server/base/query.js';
 import { maker, newSettings, post } from './finance-fixture.js';
 import { z } from 'zod';
 
@@ -131,13 +131,13 @@ test('财务设置的变更历史：新库没有预置行；每次保存、启�
 });
 
 test('启用财务：应收、应付、预收、预付按单位填期初就行，科目合计系统加出来，往来跟着建好', async () => {
-  const { customerSchema } = await import('../../shared/business/index.js');
-  const { OperationsService } = await import('../../server/operations/index.js');
-  const { FinanceParties } = await import('../../server/finance/parties/parties.js');
+  const { customerSchema } = await import('../../modules/sales/shared/index.js');
+  const { OperationsService } = await import('../../modules/operations/server/index.js');
+  const { FinanceParties } = await import('../../modules/finance/server/parties/parties.js');
   const store = new Store(':memory:');
   try {
-    sales(store).createCustomer(customerSchema.parse({ name: '虚构客户甲' }));
-    sales(store).createCustomer(customerSchema.parse({ name: '虚构客户乙' }));
+    salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构客户甲' }));
+    salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构客户乙' }));
     new OperationsService(store).saveSupplier({ name: '虚构供应商' }, { ...admin, permissions: [...admin.permissions, 'business:edit'] });
     const service = new FinanceSettings(store);
     const customer = (id: string, name: string) => ({ kind: 'customer', id, name });
@@ -228,7 +228,7 @@ test('凭证模板：送货、到货的往来科目只能是应收账款、应�
 });
 
 test('记账模板页不露英文：建库预置的每个模板和其中每个用途都有中文名，往来科目的限制只有送货、到货两张', async () => {
-  const { templateFieldTitles, templatePartyAccounts, templateTitles } = await import('../../shared/finance/index.js');
+  const { templateFieldTitles, templatePartyAccounts, templateTitles } = await import('../../modules/finance/shared/index.js');
   const store = new Store(':memory:');
   try {
     const templates = new FinanceTemplates(store).list(admin);

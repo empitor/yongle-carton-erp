@@ -1,11 +1,11 @@
-// 全站一套“主 / 次 / 更多”（src/ui/Actions.tsx）：页头、详情头部、勾选条排法不同，规则同一份。只渲染。
+// 全站一套“主 / 次 / 更多”（modules/core/web/Actions.tsx）：页头、详情头部、勾选条排法不同，规则同一份。只渲染。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActionBar, MenuItem } from '../../src/ui/Actions.js';
-import { PageHeading } from '../../src/ui/ListLayout.js';
-import SelectionBar from '../../src/ui/SelectionBar.js';
+import { ActionBar, MenuItem } from '../../modules/core/web/Actions.js';
+import { PageHeading } from '../../modules/core/web/ListLayout.js';
+import SelectionBar from '../../modules/core/web/SelectionBar.js';
 
 const noop = () => {};
 /** 一段 HTML 里按出现先后列出按钮、链接和分隔线 */

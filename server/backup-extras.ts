@@ -1,5 +1,5 @@
-import { defaultAiSettingsPath } from './ai/index.js';
-import { defaultBotSettingsPath } from './inbox/index.js';
+import { defaultAiSettingsPath } from '../modules/ai/server/index.js';
+import { defaultBotSettingsPath } from '../modules/inbox/server/index.js';
 
 /**
  * 放在配置目录里、备份时另存到 _extra 的本机配置：_extra 里的名字 → 这台机器上的位置。

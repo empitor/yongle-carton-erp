@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { SQLInputValue } from 'node:sqlite';
-import { count as countRows } from '../../server/core/index.js';
+import { count as countRows } from '../../modules/core/server/index.js';
 import { assistantFixture } from '../support/assistant-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 

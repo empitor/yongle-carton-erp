@@ -81,7 +81,7 @@ pub fn next(url: Option<&Url>, home: &Url, outcome: Outcome) -> Next {
     let place = url.map(|url| route(url, home));
     match (place, outcome) {
         (_, Outcome::Other) => Next::Stay,
-        (Some(Route::Local | Route::Retry), _) => Next::Stay,
+        (Some(Route::Local | Route::Retry | Route::Install), _) => Next::Stay,
         (Some(Route::Inside), Outcome::Loaded) => Next::Ready,
         (_, Outcome::Unreachable) => Next::Offline,
         (Some(Route::Browser | Route::Block) | None, Outcome::Loaded) => Next::Home,

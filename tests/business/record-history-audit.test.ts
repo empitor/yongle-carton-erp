@@ -3,30 +3,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { all, isServerPath } from '../checks/module-refs.js';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { updateDocumentInfo } from '../../server/flow/index.js';
-import { changeLifecycle } from '../../server/lifecycle/index.js';
-import { recordContext } from '../../server/overview/record-context.js';
-import { DataManagementService } from '../../server/admin/data-management-service.js';
-import { localAdministratorActor } from '../../server/core/index.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
+import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { recordContext } from '../../modules/overview/server/record-context.js';
+import { DataManagementService } from '../../modules/admin/server/data-management-service.js';
+import { localAdministratorActor } from '../../modules/core/server/index.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';
-import {
-  dataManagementCommandSchema,
-  movementSchema,
-  recordStatusActions,
-  historyView,
-  historyActionName,
-} from '../../shared/business/index.js';
-import { AUDIT_SOURCE } from '../../shared/core/audit-sources.js';
-import { HISTORY_UNKNOWN, type HistoryView } from '../../shared/business/overview/record-history.js';
-import { historyActionNames } from '../../shared/business/overview/history-fields.js';
-import { HistoryList } from '../../src/recordkit/RecordContext.js';
+import { managementSchemas } from '../../modules/admin/shared/index.js';
+import { operationsForAssistant } from '../../modules/operations/shared/index.js';
+import { recordStatusActions } from '../../modules/sales/shared/index.js';
+import { overviewForAssistant } from '../../modules/overview/shared/index.js';
+import { AUDIT_SOURCE } from '../../modules/core/shared/audit-sources.js';
+import { HISTORY_UNKNOWN, type HistoryView } from '../../modules/overview/shared/record-history.js';
+import { historyActionNames } from '../../modules/overview/shared/history-fields.js';
+import { HistoryList } from '../../modules/overview/web/RecordContext.js';
 import { archiveDoc } from '../support/receive-fixture.js';
 import { firstResult } from '../support/data-management-fixture.js';
-import { assertClean, C, F, GONE, ids, L, O, P, refs, row, S, SITE, SUP } from './history-fixture.js';
+import { assertClean, C, F, GONE, ids, L, O, P, refs, row, S, SITE, SUP } from '../../modules/overview/tests/history-fixture.js';
 import { actor, superActor } from '../support/actor-fixture.js';
 import { must } from '../support/read-result.js';
 
@@ -35,14 +32,10 @@ import { must } from '../support/read-result.js';
  * （简写的字段写法就是变量名）。第三个参数不是对象字面量的认不出，单独列出来
  */
 function auditCalls() {
-  const files = (dir: string): string[] =>
-    readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-      e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name).replace(/\\/g, '/')] : [],
-    );
   const calls: { file: string; fields: Record<string, string> }[] = [],
     unreadable: string[] = [];
-  for (const file of files('server')) {
-    if (file === 'server/core/records/audit.ts') continue; // audit 本身的定义
+  for (const file of all.filter(isServerPath)) {
+    if (file === 'modules/core/server/records/audit.ts') continue; // audit 本身的定义
     const text = readFileSync(file, 'utf8');
     for (const m of text.matchAll(/(?<![\w.$])audit\(/g)) {
       const entry = callArgs(text, m.index + m[0].length)[2] ?? '';
@@ -94,7 +87,7 @@ function callArgs(text: string, from: number) {
   return args;
 }
 const literals = (expr: string) => [...expr.matchAll(/'([^']*)'/g)].map((m) => m[1]);
-/** 修改历史只查这几类记录（server/overview/record-context.ts：六类业务档案和 flow_ 开头的四类单据） */
+/** 修改历史只查这几类记录（modules/overview/server/record-context.ts：六类业务档案和 flow_ 开头的四类单据） */
 const historyEntities = new Set(['customers', 'products', 'orders', 'suppliers', 'purchases', 'stock_items']);
 const shownEntity = (expr: string) =>
   /\bflowEntity\(/.test(expr) || (!/^'[^']*'$/.test(expr) && !literals(expr).length)
@@ -103,14 +96,14 @@ const shownEntity = (expr: string) =>
 /** 动作是变量的几处，可能的值 */
 const dynamicActions: Record<string, string[]> = {
   // 本机管理员数据管理：命令里的动作
-  'v.action': [...dataManagementCommandSchema.shape.action.options],
-  // 归档 / 恢复（server/lifecycle/lifecycle.ts）
+  'v.action': [...managementSchemas.command.shape.action.options],
+  // 归档 / 恢复（modules/lifecycle/server/lifecycle.ts）
   'input.action': ['archive', 'restore'],
   // 出入库（recordMovement）：手工的 in / out / adjust，到货更正补记的 purchase / out
-  'source.action': [...movementSchema.shape.action.options, 'purchase'],
+  'source.action': [...operationsForAssistant.movementSchema.shape.action.options, 'purchase'],
   // 页面上的客户、产品、订单保存（server/app.ts）
   'command.action': ['create', 'update'],
-  // 订单的状态动作（server/orders/order-status.ts）：确认、退回、取消、恢复
+  // 订单的状态动作（modules/sales/server/order-status.ts）：确认、退回、取消、恢复
   action: [...recordStatusActions],
 };
 
@@ -127,7 +120,7 @@ const samples: Record<string, { module: string; detail: unknown }> = {
   cancel: { module: 'delivery', detail: { before: delivery, reason: '不要了' } },
   reverse: { module: 'delivery', detail: { before: { ...delivery, status: 'confirmed' }, after: { ...delivery, status: 'reversed' }, reason: '送错' } },
   'create-draft': { module: 'delivery', detail: { before: null, after: delivery } },
-  // 订单、采购单的状态动作（server/orders/order-status.ts、server/flow/stock/stock-entries.ts）
+  // 订单、采购单的状态动作（modules/sales/server/order-status.ts、modules/operations/server/stock-entries.ts）
   revert: { module: 'orders', detail: { before: { id: O, status: '已确认' }, after: { id: O, status: '待确认' } } },
   reinstate: { module: 'orders', detail: { before: { id: O, status: '已取消' }, after: { id: O, status: '待确认' } } },
   'update-draft': { module: 'delivery', detail: { before: delivery, after: { ...delivery, address: '新地址' } } },
@@ -177,7 +170,7 @@ test('服务端写修改历史的每个动作都有中文名，内容都能逐�
   for (const { file, fields } of calls) {
     const { action, entity, id } = fields;
     if (id === 'null') continue; // 不挂在某条记录上的审计不进修改历史
-    if (file === 'server/finance/base/core.ts') continue; // 财务的审计（financeAudit）挂在财务表上
+    if (file === 'modules/finance/server/base/core.ts') continue; // 财务的审计（financeAudit）挂在财务表上
     if (!shownEntity(entity)) continue;
     const found = literals(action);
     if (found.length) found.forEach((a) => actions.add(a));
@@ -186,11 +179,11 @@ test('服务端写修改历史的每个动作都有中文名，内容都能逐�
   }
   assert.deepEqual(unknownDynamic, [], '动作是变量的审计要在 dynamicActions 里登记可能的值');
   for (const action of actions) {
-    assert.ok(historyActionNames[action], '动作 ' + action + ' 没有中文名（shared/business/overview/history-fields.ts 的 historyActionNames）');
-    assertClean({ items: [{ label: historyActionName(action), value: '' }] }, '动作名 ' + action);
+    assert.ok(historyActionNames[action], '动作 ' + action + ' 没有中文名（modules/overview/shared/history-fields.ts 的 historyActionNames）');
+    assertClean({ items: [{ label: overviewForAssistant.historyActionName(action), value: '' }] }, '动作名 ' + action);
     const sample = samples[action];
     assert.ok(sample, '动作 ' + action + ' 没有照服务端写法的样例，补进本文件的 samples');
-    const view = historyView({ module: sample.module, action, detail: sample.detail, recordId: sample.module === 'stock_items' ? S : undefined }, refs);
+    const view = overviewForAssistant.historyView({ module: sample.module, action, detail: sample.detail, recordId: sample.module === 'stock_items' ? S : undefined }, refs);
     assertClean(view, '动作 ' + action, [...ids.filter((n) => ![O].includes(n)), 4321]);
     assert.notEqual(view.note, HISTORY_UNKNOWN, '动作 ' + action + ' 的内容认不出');
     assert.ok(view.items.length, '动作 ' + action + ' 没有列出任何内容');
@@ -243,7 +236,7 @@ function historyWorld() {
       actor,
     );
     confirm(done.id);
-    updateDocumentInfo(store, done.id, { notes: '纸板受潮，已挑出', expectedVersion: flow.get(done.id).version }, actor);
+    documentCorrections.updateDocumentInfo(store, done.id, { notes: '纸板受潮，已挑出', expectedVersion: flow.get(done.id).version }, actor);
     const deliveryInput = { date: '2026-11-07', customerId: customer.id, lines: [{ orderId: order.id, orderLineId: order.lines[0].id, stockId: finished.id, quantity: '10' }] };
     const delivery = flow.save('delivery', deliveryInput, actor);
     flow.save('delivery', { ...deliveryInput, notes: '先改个备注', version: delivery.version }, actor, delivery.id);
@@ -286,8 +279,8 @@ test('真实业务操作留下的修改历史：每条都能逐项显示，没�
       assert.ok(ctx.history.length, module + ' 没有修改历史');
       for (const entry of ctx.history as { action: string; detail: unknown }[]) {
         seen.add(entry.action);
-        assert.notEqual(historyActionName(entry.action), '其他操作', module + ' 的动作 ' + entry.action + ' 没有中文名');
-        const view = historyView({ module, action: entry.action, detail: entry.detail, recordId: id }, ctx.historyRefs);
+        assert.notEqual(overviewForAssistant.historyActionName(entry.action), '其他操作', module + ' 的动作 ' + entry.action + ' 没有中文名');
+        const view = overviewForAssistant.historyView({ module, action: entry.action, detail: entry.detail, recordId: id }, ctx.historyRefs);
         assertClean(view, module + ' ' + entry.action, internal);
         assert.notEqual(view.note, HISTORY_UNKNOWN, module + ' 的 ' + entry.action + ' 认不出：' + JSON.stringify(entry.detail).slice(0, 200));
       }
@@ -306,7 +299,7 @@ test('真实业务操作留下的修改历史：批次备注、送货单状态�
     const viewOf = (module: string, id: number, action: string) => {
       const ctx = recordContext(store, module, id, superActor());
       const entry = must(ctx.history.find((e) => e.action === action), module + ' 的 ' + action + ' 历史');
-      return historyView({ module, action, detail: entry.detail, recordId: id }, ctx.historyRefs);
+      return overviewForAssistant.historyView({ module, action, detail: entry.detail, recordId: id }, ctx.historyRefs);
     };
     assert.deepEqual(viewOf('production', done.id, 'edit-info').items, [{ label: '批次备注', value: '未填写 → 纸板受潮，已挑出' }]);
     assert.deepEqual(viewOf('delivery', delivery.id, 'confirm').items, [{ label: '状态', value: '待送货 → 送货中' }]);
@@ -340,7 +333,7 @@ test('送货单换收货厂区的修改历史写厂区名称、不露编号；�
     const siteRow = () => {
       const ctx = recordContext(store, 'delivery', d.id, superActor());
       const entry = must(ctx.history.find((e) => e.action === 'update-draft'), '改厂区那条历史');
-      const view = historyView({ module: 'delivery', action: 'update-draft', detail: entry.detail, recordId: d.id }, ctx.historyRefs);
+      const view = overviewForAssistant.historyView({ module: 'delivery', action: 'update-draft', detail: entry.detail, recordId: d.id }, ctx.historyRefs);
       // 厂区编号在内存库里是 1、2，和日期、数量里的数字分不开，不按编号查；不露编号由下面整句比对守着
       assertClean(view, '送货单换厂区');
       return row(view, L('siteId'));
@@ -373,7 +366,7 @@ function maintenanceWorld() {
       orderDate: '2026-11-01',
       deliveryDate: '2026-11-30',
     });
-    // 数据管理窗口发的命令带 entry 标记（src/admin/data-api.ts 的 dataManagementCommand）
+    // 数据管理窗口发的命令带 entry 标记（modules/admin/web/data-api.ts 的 dataManagementCommand）
     const run = (action: string, items: { id: number; version: number }[], patch: Record<string, unknown> = {}, reason = '虚构维护验收') =>
       service.execute({ requestId: randomUUID(), module: 'task', action, items: items.map(({ id, version }) => ({ id, version })), patch, reason, entry: AUDIT_SOURCE.dataManagement }, owner, 's');
     const created = firstResult(run('create', [], { date: '2026-11-03', productId: product.id, quantity: '100', unit: '只', orderIds: [order.id] }));
@@ -408,7 +401,7 @@ test('数据管理改单据（新建、改内容、确认、撤销、取消、�
       const ctx = recordContext(store, 'task', id, superActor());
       const views = new Map<string, HistoryView>();
       for (const e of ctx.history as { sourceLabel?: string; action: string; detail: unknown }[]) {
-        const view = historyView({ module: 'task', action: e.action, detail: e.detail, recordId: id }, ctx.historyRefs);
+        const view = overviewForAssistant.historyView({ module: 'task', action: e.action, detail: e.detail, recordId: id }, ctx.historyRefs);
         assertClean(view, '数据管理 ' + e.action, [order.id, product.id, customer.id, id].filter((n) => n > 9));
         assert.notEqual(view.note, HISTORY_UNKNOWN, e.action + ' 认不出');
         if (e.sourceLabel === '数据管理' && !views.has(e.action)) views.set(e.action, view);

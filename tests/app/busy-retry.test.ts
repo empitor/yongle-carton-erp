@@ -1,10 +1,10 @@
-// 页面收到“服务器正忙”（429、代码 busy）：停一下自动再发一次，第二次还忙才交给调用方显示（src/ui/http.ts 的 retryWhenBusy，
+// 页面收到“服务器正忙”（429、代码 busy）：停一下自动再发一次，第二次还忙才交给调用方显示（modules/core/web/http.ts 的 retryWhenBusy，
 // 登录页、进超级管理员模式、改密码、删除确认都经过它）。停的办法换成记下时长、不真等。
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
-import { retryWhenBusy } from '../../src/ui/http.js';
-import { SERVER_BUSY_CODE, SERVER_BUSY_MESSAGE } from '../../shared/core/index.js';
+import { retryWhenBusy } from '../../modules/core/web/http.js';
+import { SERVER_BUSY_CODE, SERVER_BUSY_MESSAGE } from '../../modules/core/shared/index.js';
 
 const busy = () =>
   new Response(JSON.stringify({ message: SERVER_BUSY_MESSAGE, code: SERVER_BUSY_CODE }), {

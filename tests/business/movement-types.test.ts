@@ -1,3 +1,4 @@
+import { rows as tableRows } from '../support/table-rows.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -5,23 +6,16 @@ import { randomUUID } from 'node:crypto';
 import { createElement as h, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { z } from 'zod';
-import { one, rows as tableRows } from '../../server/core/index.js';
+import { one } from '../../modules/core/server/index.js';
 import { createApp } from '../../server/app.js';
 import { listen, testProblems } from '../support/http-fixture.js';
-import { PurchaseReturns } from '../../server/flow/index.js';
-import {
-  type MovementView,
-  matchesMovement,
-  movementFilterSchema,
-  movementLabels,
-  movementTypeOf,
-  movementTypes,
-} from '../../shared/business/index.js';
+import { flowActions } from '../../modules/flow/server/index.js';
+import { type MovementView, matchesMovement, movementFilterSchema, movementLabels, movementTypeOf, movementTypes } from '../../modules/operations/shared/index.js';
 import type {
   MovementType,
-} from '../../shared/business/operations/movement-filters.js';
-import MovementRecords from '../../src/warehouse/MovementRecords.js';
-import type { Actor } from '../../server/core/index.js';
+} from '../../modules/operations/shared/movement-filters.js';
+import MovementRecords from '../../modules/operations/web/MovementRecords.js';
+import type { Actor } from '../../modules/core/server/index.js';
 import { saveDoc } from '../support/receive-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 
@@ -38,7 +32,7 @@ const superActor = (): Actor => ({
 function worldBase() {
   const base = businessBase(actor),
     { store, ops, flow } = base,
-    returns = new PurchaseReturns(store);
+    returns = new flowActions.PurchaseReturns(store);
   const customer = base.customer({ name: '虚构流水客户' });
   const product = base.product({ name: '虚构流水纸箱' });
   const supplier = base.supplier({ name: '虚构流水供应商' });
@@ -131,7 +125,7 @@ function world() {
   const move = (id: number, action: 'in' | 'out' | 'adjust', quantity: string, date: string, notes: string) => {
     const item = ops.items(true, id)[0];
     assert.ok(item);
-    return flow.stock.move(
+    return flow.ops.move(
       id,
       { expectedVersion: item.version, requestId: randomUUID(), action, quantity, date, notes, acknowledged: true },
       actor,
@@ -342,7 +336,7 @@ test('流水页：明细的类型用来源单据的叫法，按产品汇总的�
 });
 
 test('流水详情的修订记录：数量带正负号，和详情上面的“数量 -1000 只”对得上；数量没变也照样带符号', async () => {
-  const { signedQuantity } = await import('../../src/warehouse/MovementDetail.js');
+  const { signedQuantity } = await import('../../modules/operations/web/MovementDetail.js');
   // 千分整数：出库 1000 只存成 -1000000，入库 300 张存成 300000
   assert.equal(signedQuantity(-1000000), '-1000');
   assert.equal(signedQuantity(300000), '+300');

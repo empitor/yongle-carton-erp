@@ -10,7 +10,7 @@
 
 注意：
 
-- 搜代码只在 `server/ shared/ src/ tests/ scripts/ docs/` 里搜；找文档引用用 `git grep`（可以全仓库）。不以项目根目录（或没写明的当前目录）为来源复制、移动、同步，要副本只拷点名的目录，带变量的复制命令先打印来源和去向。
+- 搜代码限 `modules/ server/ shared/ src/ tests/ scripts/ docs/`；文档引用用 `git grep`（可搜全仓库）。复制、移动和同步只用点名的目录（禁用项目根目录或未写明的当前目录）；复制用变量时先打印来源和去向。
 - 自己写脚本加载 `server/` 之前，先把 `LOCALAPPDATA`、`ERP_CONFIG_DIR`、`DB_PATH`、`ERP_BACKUP_DIR` 都指到新建的临时目录。
 - 不用 prettier：照现有写法（单引号、行宽约 100），只排自己改的几行。换行有 CRLF 有 LF，改文件用文件工具，用脚本时照原换行写回。
 - Git Bash 会吃反斜杠：带正则、反斜杠、反引号、`$(…)` 的文字写成草稿目录里的文件再 `node <文件>` 跑。`npx` 只在项目根目录或两个外壳的工程目录里跑（别处会下载网上同名包）。
@@ -29,8 +29,8 @@
 | 要做的事 | 读 |
 |---|---|
 | 第一次接触这个项目 | `docs/架构/总览.md` |
-| 改业务代码（server/、shared/、src/） | `docs/业务规则.md`，再加下面对应那块 |
-| 写任何代码 / 加文件、目录、跨模块引用 | 通用技能 code-discipline 和 `docs/架构/模块规则.md`“写代码的本项目补充” / 通用技能 module-boundaries、模块规则整份、`docs/生成/模块表.md`、`docs/生成/出口表.md` |
+| 改业务代码（modules/、server/、shared/、src/） | `docs/业务规则.md`，再加下面对应那块 |
+| 写任何代码 / 加文件、目录、跨模块引用 | 通用技能 code-discipline 和 `docs/架构/模块规则.md`“写代码的本项目补充” / 通用技能 module-boundaries、模块规则整份、`docs/生成/模块表.md` |
 | 写服务端代码 / 前端代码 | `docs/架构/服务端写法.md` / `docs/架构/前端约定.md` |
 | 加表、字段、约束、配置库；写读写业务库的代码、改每日清理或取号；库打不开、升级报错 | `docs/架构/数据库约定.md`、`docs/架构/数据库升级.md`；改结构另照技能 `.claude/skills/schema-change/`、查 `docs/生成/表结构.md` |
 | 加页面、写地址、助手工具；查一个功能走哪些页面、地址、服务函数、工具 | 技能 `.claude/skills/add-feature/`，接口另照通用技能 api-contract；按块查 `docs/功能/功能链路-档案和订单.md`、`docs/功能/功能链路-库存和单据.md`、`docs/功能/功能链路-识别导入.md`、`docs/功能/功能链路-财务.md`、`docs/功能/功能链路-账号设置系统.md`、`docs/功能/功能链路-助手.md` |
@@ -48,8 +48,8 @@
 | 部署（含 AI 凭据和主密钥） / 升级 / 打包和客户端更新 / 备份恢复 / 排查（含账号密码、消息机器人、哪些不能删） | `docs/运维/部署.md` / `docs/运维/升级.md` / `docs/运维/打包和客户端更新.md` / `docs/运维/备份恢复.md` / `docs/运维/排查.md` |
 | 发布 | 技能 `.claude/skills/release/`（只在用户说要发布时） |
 | 改外壳（安卓、Windows）和网页之间的接点 | `docs/架构/外壳和网页.md`；外壳自己的见 `apps/android/docs/`、`apps/desktop/docs/` |
-| 收尾 | 改完跑 `npm run check` → 改了业务代码（server/、shared/、src/）的派审查员 `.claude/agents/erp-rules-reviewer.md` 审 → 修完重跑 → `.claude/agents/docs-updater.md` 更新文档 → 收尾汇报；只改文档、测试、脚本的不派审查员。Codex、Antigravity 照这两份定义派 |
+| 收尾 | 跑 `npm run check` → 业务代码（modules/、server/、shared/、src/）由 `.claude/agents/erp-rules-reviewer.md` 审 → 修完重跑 → `.claude/agents/docs-updater.md` 更新文档 → 汇报。只改文档、测试或脚本免审。各工具照定义派 |
 | 看还剩什么没做 | `docs/计划/路线图.md`、`docs/计划/技术债.md`、`docs/计划/已知问题.md`、`docs/计划/小改进.md` |
-| 做模块修复 | `docs/计划/模块修复.md` |
+| 收窄出口、移动模块文件或重写模块 | `docs/生成/出口表.md` |
 
 技能在 `.claude/skills/<名字>/SKILL.md`：Claude Code 自动发现，Antigravity 经 `.agents/skills.json`，Codex 照上表路径读。通用技能在用户目录：Claude Code、Antigravity 读 `~/.claude/skills/<名字>/SKILL.md`，Codex 读 `~/.agents/skills/<名字>/SKILL.md`；项目写得更具体的以项目为准。三家怎么接钩子见 `.claude/hooks/protect-real-data.mjs` 开头。

@@ -1,3 +1,4 @@
+import { isServerPath } from './module-refs.js';
 /**
  * 一件事一条链路（AGENTS.md）的自动检查之三：关键状态只许一处改。把单据标成待核对、已生效（已入库、已出库、已下达）、
  * 已撤销（含更正时原单被替代）、已取消的写法，只许出现在登记的文件里；订单、采购单、采购退货改状态的语句也一样。
@@ -12,35 +13,35 @@ import { statusWrites } from './feature-links-scan.js';
 
 /** 哪张表、改成什么状态（单据表按状态值；别的表的 UPDATE 语句记成“语句”；状态是变量的记成“（变量）”）、哪些文件能写、为什么 */
 const statusWriters: { table: string; status: string; files: string[]; why: string }[] = [
-  { table: 'flow_documents', status: 'draft', files: ['server/flow/rules/service.ts'], why: '新建待核对的单据（安排送货、登记没有采购单的到货、待入库的完工单）' },
+  { table: 'flow_documents', status: 'draft', files: ['modules/flow/server/rules/service.ts'], why: '新建待核对的单据（安排送货、登记没有采购单的到货、待入库的完工单）' },
   {
     table: 'flow_documents',
     status: 'confirmed',
-    files: ['server/flow/rules/confirm.ts', 'server/flow/correction/correction.ts', 'server/flow/rules/service.ts'],
+    files: ['modules/flow/server/rules/confirm.ts', 'modules/flow/server/correction/correction.ts', 'modules/flow/server/rules/service.ts'],
     why: '核对生效（核对入库、出库）只在 confirm.ts；更正出的替代单当场生效；安排生产即下达（service.ts 新建任务）',
   },
   {
     table: 'flow_documents',
     status: 'reversed',
-    files: ['server/flow/rules/undo.ts', 'server/flow/correction/correction.ts'],
+    files: ['modules/flow/server/rules/undo.ts', 'modules/flow/server/correction/correction.ts'],
     why: '撤销在 undo.ts；更正时原单标成已撤销并指向替代单',
   },
-  { table: 'flow_documents', status: 'cancelled', files: ['server/flow/rules/undo.ts'], why: '取消还没核对的单据' },
-  { table: 'flow_documents', status: '（变量）', files: ['server/flow/rules/maintenance-writes.ts'], why: '管理员拆分送货单：拆出来的新单沿用原单的状态' },
-  { table: 'flow_documents', status: '语句', files: ['server/flow/documents/document-store.ts'], why: '单据表只由 document-store.ts 写，状态和镜像列一起写' },
-  { table: 'purchase_returns', status: '语句', files: ['server/flow/arrival/returns.ts'], why: '采购退货的撤销' },
+  { table: 'flow_documents', status: 'cancelled', files: ['modules/flow/server/rules/undo.ts'], why: '取消还没核对的单据' },
+  { table: 'flow_documents', status: '（变量）', files: ['modules/flow/server/rules/maintenance-writes.ts'], why: '管理员拆分送货单：拆出来的新单沿用原单的状态' },
+  { table: 'flow_documents', status: '语句', files: ['modules/flow/server/documents/document-store.ts'], why: '单据表只由 document-store.ts 写，状态和镜像列一起写' },
+  { table: 'purchase_returns', status: '语句', files: ['modules/flow/server/arrival/returns.ts'], why: '采购退货的撤销' },
   {
     table: 'orders',
     status: '语句',
-    files: ['server/sales/orders.ts', 'server/sales/records.ts'],
+    files: ['modules/sales/server/orders.ts', 'modules/sales/server/records.ts'],
     why: '整张保存（确认、退回、取消、恢复经 changeOrderStatus 也落到这里）在 orders.ts；生产中、待发货、已发货由单据派生，写回在 records.ts 的 setDerivedOrderStatus',
   },
-  { table: 'purchases', status: '语句', files: ['server/operations/purchases/purchase-save.ts'], why: '整张保存；改状态的四个动作经 changePurchaseStatus 调它' },
+  { table: 'purchases', status: '语句', files: ['modules/operations/server/purchases/purchase-save.ts'], why: '整张保存；改状态的四个动作经 changePurchaseStatus 调它' },
 ];
 const tables = [...new Set(statusWriters.map((s) => s.table))];
 
 test('关键状态只许一处改：单据、订单、采购单、采购退货的状态只在登记的文件里写', () => {
-  const files = all.filter((f) => /^server\/.*\.ts$/.test(f) && !f.startsWith('server/core/schema/')).map((file) => ({ file }));
+  const files = all.filter((f) => isServerPath(f) && f.endsWith('.ts') && !f.startsWith('modules/core/schema/')).map((file) => ({ file }));
   const found = statusWrites(tables, files);
   const bad = found
     .filter((w) => !statusWriters.some((s) => s.table === w.table && s.status === w.status && s.files.includes(w.file)))
@@ -60,6 +61,6 @@ writeFlowDocument(store, 1, doc, { status: s === 'a' ? 'confirmed' : 'draft' });
 writeFlowDocument(store, 1, doc, { status: s });
 store.db.prepare('UPDATE purchases SET notes=?,status=? WHERE id=?');
 store.db.prepare('UPDATE purchases SET notes=? WHERE id=?');`;
-  const got = statusWrites(['purchases'], [{ file: 'server/flow/__status_probe__.ts', text }]).map((w) => w.table + ' ' + w.status);
+  const got = statusWrites(['purchases'], [{ file: 'modules/flow/server/__status_probe__.ts', text }]).map((w) => w.table + ' ' + w.status);
   assert.deepEqual(got, ['flow_documents reversed', 'flow_documents confirmed', 'flow_documents draft', 'flow_documents （变量）', 'purchases 语句']);
 });

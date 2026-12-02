@@ -1,26 +1,20 @@
-import { sales } from '../../server/sales/index.js';
-import { trackedOrder, trackOrders } from '../../server/orders/index.js';
+import { stockByProduct } from '../../modules/operations/shared/index.js';
+import { salesWrites } from '../support/sales-writes.js';
+import { trackedOrder, trackOrders } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { orderSchema, productSchema, sameSpecification, specification } from '../../shared/business/index.js';
-import { lineSpecification, specificationDifference } from '../../shared/business/sales/specification.js';
-import { today } from '../../shared/core/domain.js';
-import {
-  deliveryBlockers,
-  deliveryCandidates,
-  planOrderDelivery,
-  planProductionForOrders,
-  specificationMismatch,
-  stockByProduct,
-  orderNextSteps,
-  formatStockSize,
-} from '../../shared/business/index.js';
-import { planStockDelivery } from '../../shared/business/flow/warehouse-delivery.js';
-import { productionHint, productionReasons } from '../../src/records/order-production.js';
-import { finishedStockByProduct } from '../../src/recordkit/stock-lookup.js';
-import { netQuantity } from '../../src/recordkit/quantity.js';
-import { buildToday } from '../../server/overview/workbench.js';
-import { quantityUnits } from '../../shared/core/quantity.js';
+import { orderSchema, productSchema, sameSpecification, salesForOperations } from '../../modules/sales/shared/index.js';
+import { lineSpecification, specificationDifference } from '../../modules/sales/shared/specification.js';
+import { today } from '../../modules/core/shared/domain.js';
+import { deliveryBlockers, deliveryCandidates, planOrderDelivery, flowForAssistant, flowForOverview } from '../../modules/flow/shared/index.js';
+import { orderNextSteps } from '../../modules/overview/shared/index.js';
+import { formatStockSize } from '../../modules/operations/shared/index.js';
+import { planStockDelivery } from '../../modules/flow/shared/warehouse-delivery.js';
+import { productionHint, productionReasons } from '../../modules/overview/web/order-production.js';
+import { finishedStockByProduct } from '../../modules/operations/web/stock-lookup.js';
+import { netQuantity } from '../../modules/flow/web/quantity.js';
+import { buildToday } from '../../modules/overview/server/workbench.js';
+import { quantityUnits } from '../../modules/core/shared/quantity.js';
 import { actor } from '../support/actor-fixture.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';
 
@@ -42,7 +36,7 @@ function setup(unit?: string, specification = '虚构纸箱A-300x200x150') {
     { name: product.name, specification: '300 × 200 × 150 mm / 虚构三层瓦楞纸板 / B楞' },
     { quantity: '1000', date: '2026-11-09' },
   );
-  const item = () => flow.views.items(true, stock.id)[0];
+  const item = () => flow.ops.views.items(true, stock.id)[0];
   return { store, ops, flow, check: base.check, customer, product, order, item };
 }
 
@@ -52,18 +46,18 @@ test('订单规格只写了产品名称时不拿它和库存规格比对；写�
   assert.equal(lineSpecification({ specification: '虚构纸箱A_1', productName: '虚构纸箱A—1' }), '', '判断照抄品名时下划线、破折号也不算差别');
   assert.equal(lineSpecification({ specification: '虚构纸箱A-300x200x150 五层', productName: '虚构纸箱A-300x200x150' }), '虚构纸箱A-300x200x150 五层');
   const f = setup('只');
-  assert.equal(deliveryCandidates(f.item(), f.customer.id, trackOrders(f.store, sales(f.store).orders())).length, 1, '产品、单位一致就能送');
+  assert.equal(deliveryCandidates(f.item(), f.customer.id, trackOrders(f.store, salesWrites(f.store).orders())).length, 1, '产品、单位一致就能送');
   const g = setup('只', '400×300×200 五层');
-  assert.equal(deliveryCandidates(g.item(), g.customer.id, trackOrders(g.store, sales(g.store).orders())).length, 0, '尺寸不同的规格不混着发');
-  assert.equal(deliveryBlockers(g.item(), trackOrders(g.store, sales(g.store).orders()))[0].kind, 'spec');
+  assert.equal(deliveryCandidates(g.item(), g.customer.id, trackOrders(g.store, salesWrites(g.store).orders())).length, 0, '尺寸不同的规格不混着发');
+  assert.equal(deliveryBlockers(g.item(), trackOrders(g.store, salesWrites(g.store).orders()))[0].kind, 'spec');
 });
 
 test('订单没写单位就是“只”：读出来是只，直接能排送货、能确认发货', () => {
   const f = setup();
-  assert.equal(sales(f.store).order(f.order.id)?.lines[0].unit, '只', '老订单没写单位按“只”读');
-  assert.equal(deliveryCandidates(f.item(), f.customer.id, trackOrders(f.store, sales(f.store).orders())).length, 1);
-  assert.equal(deliveryBlockers(f.item(), trackOrders(f.store, sales(f.store).orders())).length, 0, '不再报“没写单位”');
-  const [plan] = planStockDelivery([f.item()], trackOrders(f.store, sales(f.store).orders()), f.customer.id);
+  assert.equal(salesWrites(f.store).order(f.order.id)?.lines[0].unit, '只', '老订单没写单位按“只”读');
+  assert.equal(deliveryCandidates(f.item(), f.customer.id, trackOrders(f.store, salesWrites(f.store).orders())).length, 1);
+  assert.equal(deliveryBlockers(f.item(), trackOrders(f.store, salesWrites(f.store).orders())).length, 0, '不再报“没写单位”');
+  const [plan] = planStockDelivery([f.item()], trackOrders(f.store, salesWrites(f.store).orders()), f.customer.id);
   assert.deepEqual(plan.lines.map((l) => l.quantity), ['1000']);
   const draft = f.flow.save('delivery', { date: '2026-11-10', plannedDate: '2026-11-10', customerId: f.customer.id, address: '', contact: '', phone: '', lines: plan.lines, notes: '' }, actor);
   const done = f.check(draft);
@@ -73,9 +67,9 @@ test('订单没写单位就是“只”：读出来是只，直接能排送货�
 
 test('“个”就是“只”：订单、库存品、生产任务写“个”都存成“只”；别的单位不收，提示先换算', () => {
   const f = setup('个');
-  assert.equal(sales(f.store).order(f.order.id)?.lines[0].unit, '只');
+  assert.equal(salesWrites(f.store).order(f.order.id)?.lines[0].unit, '只');
   // 成品一定关联产品，一个产品一个成品库存
-  const [productB, productC] = ['虚构成品B', '虚构成品C'].map((name) => sales(f.store).createProduct(productSchema.parse({ name })));
+  const [productB, productC] = ['虚构成品B', '虚构成品C'].map((name) => salesWrites(f.store).createProduct(productSchema.parse({ name })));
   const finished = f.ops.saveItem({ name: '虚构成品B', kind: 'finished', unit: '个', productId: productB.id }, actor);
   assert.equal(finished.unit, '只');
   const blank = f.ops.saveItem({ name: '虚构成品C', kind: 'finished', productId: productC.id }, actor);
@@ -86,7 +80,7 @@ test('“个”就是“只”：订单、库存品、生产任务写“个”�
   assert.throws(() => f.ops.saveItem({ name: '虚构胶水', kind: 'raw', unit: '公斤' }, actor), /只有“张”/);
   assert.throws(
     () =>
-      sales(f.store).saveOrder(orderSchema.parse({
+      salesWrites(f.store).saveOrder(orderSchema.parse({
         customerId: f.customer.id,
         orderDate: '2026-11-10',
         deliveryDate: '2026-11-20',
@@ -99,7 +93,7 @@ test('“个”就是“只”：订单、库存品、生产任务写“个”�
   );
   // 数据库这一层的单位约束由 schema-constraints.test.ts 守着；已有的档案改成别的单位，保存服务照样拦并说明原因
   assert.throws(
-    () => f.flow.stock.saveItem({ name: '虚构成品B改名', kind: 'finished', unit: '箱', version: finished.version }, actor, finished.id),
+    () => f.ops.saveItem({ name: '虚构成品B改名', kind: 'finished', unit: '箱', version: finished.version }, actor, finished.id),
     /只有“只”/,
   );
   const task = f.flow.save('task', { date: '2026-11-10', plannedDate: '2026-11-11', productId: f.product.id, quantity: '100', unit: '个', orderIds: [f.order.id], notes: '' }, actor);
@@ -112,12 +106,12 @@ test('排产按“只”算，只扣这个产品的成品库存；已有任务�
     { kind: 'finished', productId: 9, unit: '只', availableUnits: quantityUnits('300') },
     { kind: 'finished', productId: 10, unit: '只', availableUnits: quantityUnits('50') },
   ];
-  const plan = planProductionForOrders([order], [{ tasks: [] }], items);
+  const plan = flowForAssistant.planProductionForOrders([order], [{ tasks: [] }], items);
   assert.equal(plan.groups.length, 1);
   assert.equal(plan.groups[0].unit, '只');
   assert.equal(plan.groups[0].availableUnits, quantityUnits('300'), '只扣这个产品的库存，别的产品不相加');
   assert.equal(plan.groups[0].suggested, '700');
-  const working = planProductionForOrders(
+  const working = flowForAssistant.planProductionForOrders(
     [order],
     [{ tasks: [{ productId: 9, status: 'confirmed', quantity: '1000', completed: '0' }] }],
     items,
@@ -127,13 +121,13 @@ test('排产按“只”算，只扣这个产品的成品库存；已有任务�
 });
 
 test('只有长宽的产品（隔板、垫片）也比规格：订单写的长宽不同被拦，相同放行；缺长、缺宽或没写尺寸单位的不比', () => {
-  const stock = (patch: Partial<Parameters<typeof specificationMismatch>[0]> = {}) => ({ productId: 1, length: 600, width: 400, height: null, dimensionUnit: 'mm', specification: '600 × 400 mm', ...patch });
+  const stock = (patch: Partial<Parameters<typeof flowForOverview.specificationMismatch>[0]> = {}) => ({ productId: 1, length: 600, width: 400, height: null, dimensionUnit: 'mm', specification: '600 × 400 mm', ...patch });
   const line = (specification: string) => ({ specification, productName: '虚构隔板' });
-  assert.equal(specificationMismatch(stock(), line('500x400')), true);
-  assert.equal(specificationMismatch(stock(), line('600x400')), false);
-  assert.equal(specificationMismatch(stock(), line('600*400mm')), false);
+  assert.equal(flowForOverview.specificationMismatch(stock(), line('500x400')), true);
+  assert.equal(flowForOverview.specificationMismatch(stock(), line('600x400')), false);
+  assert.equal(flowForOverview.specificationMismatch(stock(), line('600*400mm')), false);
   for (const patch of [{ width: null }, { length: null }, { dimensionUnit: null }])
-    assert.equal(specificationMismatch(stock(patch), line('500x400')), false, JSON.stringify(patch));
+    assert.equal(flowForOverview.specificationMismatch(stock(patch), line('500x400')), false, JSON.stringify(patch));
   // 服务端出库、页面排送货是同一个判断：成品库存的尺寸和规格说明跟着产品
   const base = businessBase(actor),
     { store, flow } = base;
@@ -143,7 +137,7 @@ test('只有长宽的产品（隔板、垫片）也比规格：订单写的长�
     const item = base.finished(product, { name: product.name });
     assert.equal(item.specification, '600 × 400 mm', '没填的高不写占位');
     const orderFor = (specification: string) =>
-      sales(store).saveOrder(
+      salesWrites(store).saveOrder(
         orderSchema.parse({
           customerId: customer.id,
           orderDate: '2026-11-09',
@@ -178,15 +172,15 @@ test('只有长宽的产品（隔板、垫片）也比规格：订单写的长�
 test('产品规格文字：没填的不写占位，整个都没有时是空的；规格相同、不同的判断不受影响；对不上时说清差在哪一项', () => {
   const p = (patch: Record<string, unknown>) => productSchema.parse({ name: '虚构纸箱', ...patch });
   // 尺寸一项都没填、单位也没写：不写尺寸那一段，也不写“尺寸单位待确认”
-  assert.equal(specification(p({})), '');
-  assert.equal(specification(p({ dimensionUnit: 'mm' })), '');
-  assert.equal(specification(p({ material: 'K=A', flute: 'B' })), 'K=A / B');
+  assert.equal(salesForOperations.specification(p({})), '');
+  assert.equal(salesForOperations.specification(p({ dimensionUnit: 'mm' })), '');
+  assert.equal(salesForOperations.specification(p({ material: 'K=A', flute: 'B' })), 'K=A / B');
   // 只填了部分的照实写：末尾没填的不写，中间没填的写“—”保住长 × 宽 × 高的位置；没写单位只写数字
-  assert.equal(specification(p({ length: 600, width: 400, dimensionUnit: 'mm' })), '600 × 400 mm');
-  assert.equal(specification(p({ length: 600, height: 240 })), '600 × — × 240');
-  assert.equal(specification(p({ length: 30, width: 20, height: 10, dimensionUnit: 'cm', material: '配纸', flute: 'B', requirements: '四色' })), '30 × 20 × 10 cm / 配纸 / B / 四色');
+  assert.equal(salesForOperations.specification(p({ length: 600, width: 400, dimensionUnit: 'mm' })), '600 × 400 mm');
+  assert.equal(salesForOperations.specification(p({ length: 600, height: 240 })), '600 × — × 240');
+  assert.equal(salesForOperations.specification(p({ length: 30, width: 20, height: 10, dimensionUnit: 'cm', material: '配纸', flute: 'B', requirements: '四色' })), '30 × 20 × 10 cm / 配纸 / B / 四色');
   // 规格相同、不同的判断照旧：只差排版的算相同，尺寸不同的算不同
-  const full = specification(p({ length: 270, width: 110, height: 240, dimensionUnit: 'mm', material: 'W=A', flute: 'E' }));
+  const full = salesForOperations.specification(p({ length: 270, width: 110, height: 240, dimensionUnit: 'mm', material: 'W=A', flute: 'E' }));
   assert.equal(sameSpecification(full, '270*110*240'), true);
   assert.equal(sameSpecification(full, '270×110×240mm W=A'), true);
   assert.equal(sameSpecification(full, '260*110*240'), false);
@@ -195,7 +189,7 @@ test('产品规格文字：没填的不写占位，整个都没有时是空的�
   // 比较两段规格时横线可能是编号的一部分，去掉会把不同规格算成同一个
   assert.equal(sameSpecification('1-12', '11-2'), false, '“1-12”和“11-2”不是同一规格');
   assert.equal(sameSpecification('A-11', 'A1-1'), false, '“A-11”和“A1-1”不是同一规格');
-  assert.equal(sameSpecification(specification(p({ length: 600, width: 400, dimensionUnit: 'mm' })), '600x400'), true);
+  assert.equal(sameSpecification(salesForOperations.specification(p({ length: 600, width: 400, dimensionUnit: 'mm' })), '600x400'), true);
   // 差在哪：尺寸不同只说尺寸（同一种写法并排），尺寸一样说其余那段，都没写尺寸时整段对照
   assert.equal(specificationDifference('260×110×240', full), '订单明细写的是 260 × 110 × 240，产品现在是 270 × 110 × 240 mm');
   assert.equal(specificationDifference('270*110*240 五层', full), '订单明细写的是“五层”，产品现在是“W=A / E”');
@@ -303,7 +297,7 @@ test('库存品尺寸文字和 specification() 的尺寸段完全一样：没写
     { length: 80, width: 60, dimensionUnit: 'cm' },
   ];
   // 两边是同一段写法（formatStockSize 直接调 specification）；产品资料只收 mm / cm，单位都用这两种写法比
-  for (const c of cases) assert.equal(formatStockSize(c), specification(productSchema.parse({ name: '虚构纸板', ...c })), JSON.stringify(c));
+  for (const c of cases) assert.equal(formatStockSize(c), salesForOperations.specification(productSchema.parse({ name: '虚构纸板', ...c })), JSON.stringify(c));
   assert.equal(formatStockSize({ length: 600, height: 240 }), '600 × — × 240');
   assert.equal(formatStockSize({ length: 800, width: 600 }), '800 × 600');
 });
@@ -325,7 +319,7 @@ test('今日页“待排产”只排还要做的产品：只剩规格对不上�
       base.finished(p, { name: p.name, length: p.length, width: p.width, height: p.height, dimensionUnit: 'mm' });
     const raw = base.raw({ name: '虚构待排产纸板' }, { quantity: '100', date: day });
     const order = (quantities: [number, number]) =>
-      sales(store).saveOrder(
+      salesWrites(store).saveOrder(
         orderSchema.parse({
           customerId: customer.id,
           orderDate: '2026-10-01',
@@ -347,7 +341,7 @@ test('今日页“待排产”只排还要做的产品：只剩规格对不上�
     // 第二张：五金箱还没做、没库存，彩箱同样对不上
     const second = order([600, 300]);
     // 彩箱的长改成 270：两张订单的彩箱明细（260×110×240）都和产品现在的对不上
-    const current = sales(store).product(color.id, true);
+    const current = salesWrites(store).product(color.id, true);
     assert.ok(current, '彩箱产品还在');
     manualWrite(store, { entity: 'products', action: 'update', id: color.id, input: { ...current, length: 270 } }, actor);
     const view = buildToday(store, day);
@@ -373,7 +367,7 @@ test('今日页和订单下一步、送货同一个规格判断：规格对不�
   // 成品 1000 只，产品 300 × 200 × 150；交期早的那张订单明细写成 260 × 200 × 150，对不上
   const f = setup();
   try {
-    const wrong = sales(f.store).saveOrder(
+    const wrong = salesWrites(f.store).saveOrder(
       orderSchema.parse({
         customerId: f.customer.id,
         orderDate: '2026-11-09',

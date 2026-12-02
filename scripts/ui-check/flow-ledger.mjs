@@ -251,7 +251,7 @@ const fail = (message) => log('ERR: ' + message);
 
 // E5 时间写法全站一致（北京时间“年/月/日 时:分:秒”）：财务修改记录、流水详情的记录时间、收件箱详情的收到时间；时间一格不折行
 {
-  const full = /^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}$/;
+  const full = /^\d{4}\/(?:0?[1-9]|1[0-2])\/(?:0?[1-9]|[12]\d|3[01]) (?:[01]?\d|2[0-3]):[0-5]\d:[0-5]\d$/;
   const oneLine = (loc) => loc.evaluate((el) => {
     const range = document.createRange();
     range.selectNodeContents(el);

@@ -1,10 +1,10 @@
-// 新建订单带防重复请求号（POST /api/orders 的 requestId，server/orders/records-router.ts，照 onceByRequest 的做法）：
+// 新建订单带防重复请求号（POST /api/orders 的 requestId，modules/sales/server/records-router.ts，照 onceByRequest 的做法）：
 // 同一个请求号重发（网络断了重试、连点两下）只建一张、回同一张；同一个请求号换了内容拒收（409）。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store, count } from '../../server/core/index.js';
+import { Store, count } from '../../modules/core/server/index.js';
 import { startHttp } from '../support/http-fixture.js';
 
 const saved = z.looseObject({ id: z.number() });

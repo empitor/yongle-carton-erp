@@ -1,11 +1,11 @@
 // 删除、初始化、维护改写、删对话前的恢复快照：事务里也能拍、没写入时复用、改坏或删掉就重拍、保留策略；拍不成就整体不做。
-// 初始化时各模块清自己的表、删除时各模块配合：要先加载识别导入、财务和单据导出模块让它们登记（server/core/records/deletion-rules.ts），正式服务启动时都会加载
-import { sales } from '../../server/sales/index.js';
+// 初始化时各模块清自己的表、删除时各模块配合：要先加载识别导入、财务和单据导出模块让它们登记（modules/core/server/records/deletion-rules.ts），正式服务启动时都会加载
+import { salesWrites } from '../support/sales-writes.js';
 import { pageActor } from '../support/actor-fixture.js';
-import '../../server/import/index.js';
-import '../../server/inbox/index.js';
-import '../../server/finance/index.js';
-import '../../server/documents/index.js';
+import '../../modules/import/server/index.js';
+import '../../modules/inbox/server/index.js';
+import '../../modules/finance/server/index.js';
+import '../../modules/documents/server/index.js';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -17,17 +17,17 @@ import {
   type Actor,
   localAdministratorActor,
   snapshotBeforeDestructive,
-} from '../../server/core/index.js';
-import { createBusinessService } from '../../server/orders/index.js';
+} from '../../modules/core/server/index.js';
+import { saveBusinessRecord } from '../../modules/sales/server/index.js';
 import { manualWrite } from '../support/business-base-fixture.js';
-import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
-import { BusinessReset } from '../../server/admin/business-reset.js';
-import { pruneSnapshots, snapshotTime } from '../../server/core/backup/snapshots.js';
-import { customerSchema, orderSchema, productSchema } from '../../shared/business/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { BusinessReset } from '../../modules/admin/server/business-reset.js';
+import { pruneSnapshots, snapshotTime } from '../../modules/core/server/backup/snapshots.js';
+import { customerSchema, orderSchema, productSchema } from '../../modules/sales/shared/index.js';
 import { syncBuiltinESMExports } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
-import { DataManagementService } from '../../server/admin/data-management-service.js';
-import { AssistantManager } from '../../server/assistant/manager.js';
+import { DataManagementService } from '../../modules/admin/server/data-management-service.js';
+import { AssistantManager } from '../../modules/assistant/server/manager.js';
 import { assistantDeps } from '../support/assistant-fixture.js';
 import { fakeAiSettings } from '../support/fake-deepseek.js';
 import { orderBasics } from '../support/stack-fixture.js';
@@ -94,7 +94,7 @@ test('初始化前自动生成可打开的恢复快照，里面是清空前的�
   try {
     orderBasics(f.store);
     new BusinessReset(f.store).execute({ scope: 'business' }, admin());
-    assert.equal(sales(f.store).customers(true).length, 0);
+    assert.equal(salesWrites(f.store).customers(true).length, 0);
     assert.equal(f.snapshots().length, 1);
     assert.deepEqual(customerNames(join(f.dir, 'snapshots', f.snapshots()[0])), ['虚构客户']);
   } finally {
@@ -109,17 +109,17 @@ test('恢复快照带着编号水位：清空过的编号在快照打开的库�
     const f = orderBasics(new Store(file));
     const order = f.order([f.line(f.pa)]);
     new BusinessReset(f.store).execute({ scope: 'business' }, admin());
-    assert.equal(sales(f.store).customers(true).length, 0);
+    assert.equal(salesWrites(f.store).customers(true).length, 0);
     // 清空以后再拍一份：表是空的，用过的最大编号只记在 sqlite_sequence 里
     const snapshot = snapped(f.store, 'after-reset');
     f.store.close();
     const copy = new Store(snapshot);
     try {
-      const customer = sales(copy).createCustomer(customerSchema.parse({ name: '虚构恢复后客户' })),
-        product = sales(copy).createProduct(productSchema.parse({ name: '虚构恢复后箱' }));
+      const customer = salesWrites(copy).createCustomer(customerSchema.parse({ name: '虚构恢复后客户' })),
+        product = salesWrites(copy).createProduct(productSchema.parse({ name: '虚构恢复后箱' }));
       assert.equal(customer.id, f.customer.id + 1);
       assert.equal(product.id, f.pb.id + 1);
-      const next = sales(copy).saveOrder(
+      const next = salesWrites(copy).saveOrder(
         orderSchema.parse({
           customerId: customer.id,
           orderDate: '2026-10-01',
@@ -147,7 +147,7 @@ test('事务内也能拍快照，内容是事务开始前已提交的数据；�
   assert.equal(snapshotBeforeDestructive(orderBasics().store, 'memory'), null);
   const f = tempStore('erp-snapshot-tx-');
   try {
-    const customer = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构事务前客户' }));
+    const customer = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构事务前客户' }));
     f.store.db.exec('SAVEPOINT outer_tx');
     f.store.db.prepare('DELETE FROM customers WHERE id=?').run(customer.id);
     f.store.db.prepare("INSERT INTO customers(name,contact,phone,address,notes,created_at,updated_at) VALUES('虚构未提交客户','','','','',datetime('now'),datetime('now'))").run();
@@ -167,7 +167,7 @@ test('事务内也能拍快照，内容是事务开始前已提交的数据；�
 test('删除引擎删记录放在外层 SAVEPOINT 里（助手确认执行）也留下删之前的快照', () => {
   const f = tempStore('erp-snapshot-maint-');
   try {
-    const customer = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构待删客户' }));
+    const customer = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构待删客户' }));
     f.store.db.exec('SAVEPOINT assistant_commit');
     new DatabaseMaintenanceService(f.store).delete(
       { module: 'customers', items: [{ id: customer.id, version: customer.version }], requestId: randomUUID() },
@@ -175,7 +175,7 @@ test('删除引擎删记录放在外层 SAVEPOINT 里（助手确认执行）也
       'session',
     );
     f.store.db.exec('RELEASE assistant_commit');
-    assert.equal(sales(f.store).customer(customer.id, true), undefined);
+    assert.equal(salesWrites(f.store).customer(customer.id, true), undefined);
     const files = f.snapshots();
     assert.equal(files.length, 1);
     assert.deepEqual(customerNames(join(f.dir, 'snapshots', files[0])), ['虚构待删客户']);
@@ -192,9 +192,9 @@ for (const [who, viaAdmin] of [
   test(`${who}改订单：${viaAdmin ? '改之前留下快照' : '不额外拍快照'}`, () => {
     const f = tempStore('erp-snapshot-order-');
     try {
-      const customer = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构订单客户' })),
-        product = sales(f.store).createProduct(productSchema.parse({ name: '虚构订单纸箱' }));
-      const order = sales(f.store).saveOrder(
+      const customer = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构订单客户' })),
+        product = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构订单纸箱' }));
+      const order = salesWrites(f.store).saveOrder(
         orderSchema.parse({
           customerId: customer.id,
           orderDate: '2026-10-01',
@@ -217,11 +217,12 @@ for (const [who, viaAdmin] of [
           'session',
         );
       else
-        createBusinessService(f.store).execute(
+        saveBusinessRecord(
+          f.store,
           { entity: 'orders', action: 'update', id: order.id, input: { ...order, notes: '虚构备注', version: order.version } },
           { source: 'manual-ui', operatorId: 'audit-user' },
         );
-      assert.equal(sales(f.store).order(order.id, true)?.notes, '虚构备注');
+      assert.equal(salesWrites(f.store).order(order.id, true)?.notes, '虚构备注');
       if (!viaAdmin) return assert.deepEqual(f.snapshots(), []);
       assert.equal(f.snapshots().length, 1);
       const notes = read(join(f.dir, 'snapshots', f.snapshots()[0]), 'SELECT notes FROM orders', (r) => r.notes);
@@ -255,7 +256,7 @@ for (const [who, actor, kept] of [
       const b = orderBasics(f.store),
         order = b.order([b.line(b.pa)]);
       manualWrite(f.store, { entity: 'orders', action: 'update', id: order.id, input: { ...order, notes: '虚构备注', version: order.version } }, actor());
-      assert.equal(sales(f.store).order(order.id, true)?.notes, '虚构备注');
+      assert.equal(salesWrites(f.store).order(order.id, true)?.notes, '虚构备注');
       assert.equal(f.snapshots().length, kept);
       if (!kept) return;
       const notes = read(join(f.dir, 'snapshots', f.snapshots()[0]), 'SELECT notes FROM orders', (r) => r.notes);
@@ -269,7 +270,7 @@ test('本机管理员改订单删掉一行、只挂这一行的送货单整张�
   const f = tempStore('erp-snapshot-order-cascade-');
   try {
     const m = fixture(f.store);
-    const order = sales(f.store).saveOrder(
+    const order = salesWrites(f.store).saveOrder(
       orderSchema.parse({
         customerId: m.customer.id,
         orderDate: '2026-10-01',
@@ -318,7 +319,7 @@ test('助手删对话前拍快照，快照里还有删掉的对话；没有要�
 test('快照拍不成：删除和初始化整体不做，记录和数据都还在', (t) => {
   const f = tempStore('erp-snapshot-fail-');
   try {
-    const customer = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构留下的客户' }));
+    const customer = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构留下的客户' }));
     failSnapshots(t);
     const refused = /无法在操作前生成恢复快照，本次操作未执行/;
     assert.throws(
@@ -331,7 +332,7 @@ test('快照拍不成：删除和初始化整体不做，记录和数据都还�
       refused,
     );
     assert.throws(() => new BusinessReset(f.store).execute({ scope: 'business' }, admin()), refused);
-    assert.deepEqual(sales(f.store).customers(true).map((c) => c.name), ['虚构留下的客户']);
+    assert.deepEqual(salesWrites(f.store).customers(true).map((c) => c.name), ['虚构留下的客户']);
     assert.equal(f.store.db.isTransaction, false);
     assert.deepEqual(f.snapshots(), []);
   } finally {
@@ -344,10 +345,10 @@ test('快照拍不成：删除和初始化整体不做，记录和数据都还�
 test('没有写入时复用上一份；有写入、其他连接写入后都重新拍', () => {
   const f = tempStore('erp-snapshot-reuse-');
   try {
-    sales(f.store).createCustomer(customerSchema.parse({ name: '虚构客户甲' }));
+    salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构客户甲' }));
     const first = snapped(f.store, 'first');
     assert.equal(snapshotBeforeDestructive(f.store, 'again'), first, '没有任何写入，复用');
-    sales(f.store).createCustomer(customerSchema.parse({ name: '虚构客户乙' }));
+    salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构客户乙' }));
     const second = snapped(f.store, 'after-write');
     assert.notEqual(second, first, '快照之后有写入，必须重新拍');
     assert.deepEqual(customerNames(second), ['虚构客户甲', '虚构客户乙']);
@@ -368,7 +369,7 @@ test('事务里拍的快照不复用：事务提交后再拍一份包含提交�
   const f = tempStore('erp-snapshot-txreuse-');
   try {
     f.store.db.exec('SAVEPOINT outer_tx');
-    sales(f.store).createCustomer(customerSchema.parse({ name: '虚构事务内客户' }));
+    salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构事务内客户' }));
     const inside = snapped(f.store, 'inside');
     f.store.db.exec('RELEASE outer_tx');
     const after = snapped(f.store, 'after');

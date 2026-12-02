@@ -1,34 +1,30 @@
-// 列表的筛选和分页（server/core/http/paging.ts、server/orders/record-lists.ts、server/operations/party-links.ts）：
+// 列表的筛选和分页（modules/core/server/http/paging.ts、modules/sales/server/record-lists.ts、modules/operations/server/party-links.ts）：
 // 流水的日期范围、接口组合筛选、分页统计，产品和库存按客户、供应商筛，页面和助手同一套。内存库、虚构数据。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { pageActor, actor as assistantActor } from '../support/actor-fixture.js';
 import { z } from 'zod';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { orderDashboard } from '../../server/overview/dashboard.js';
-import { customerList, orderList, productList } from '../../server/orders/record-lists.js';
+import { orderDashboard } from '../../modules/overview/server/dashboard.js';
+import { customerList, orderList, productList } from '../../modules/sales/server/record-lists.js';
 import { businessFixture } from '../support/flow-fixture.js';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Store, pageRows } from '../../server/core/index.js';
+import { Store, pageRows } from '../../modules/core/server/index.js';
 import { createApp } from '../../server/app.js';
 import { listen, testProblems } from '../support/http-fixture.js';
-import { today } from '../../shared/core/domain.js';
-import { orderSchema } from '../../shared/business/index.js';
+import { today } from '../../modules/core/shared/domain.js';
+import { orderSchema } from '../../modules/sales/shared/index.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';
-import { monthsBefore } from '../../shared/core/date-ranges.js';
-import {
-  initialMovementRange,
-  movementFilterSchema,
-  operationalSearchText,
-  type StockItemBaseView,
-} from '../../shared/business/index.js';
-import { Pagination, TableRegion } from '../../src/ui/ListLayout.js';
-import WarehouseNavigation from '../../src/warehouse/WarehouseNavigation.js';
+import { monthsBefore } from '../../modules/core/shared/date-ranges.js';
+import { initialMovementRange, movementFilterSchema, type StockItemBaseView } from '../../modules/operations/shared/index.js';
+import { operationalSearchText } from '../../modules/sales/shared/index.js';
+import { Pagination, TableRegion } from '../../modules/core/web/ListLayout.js';
+import WarehouseNavigation from '../../modules/operations/web/WarehouseNavigation.js';
 import { toolsOf } from '../support/assistant-fixture.js';
-import { stockIdsOfParty } from '../../server/operations/index.js';
-import { OperationsService } from '../../server/operations/index.js';
+import { stockIdsOfParty } from '../../modules/operations/server/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
 import { receiveLines } from '../support/receive-fixture.js';
 import { readAs } from '../support/read-result.js';
 import { catalogItems } from '../../src/palette-items.js';
@@ -48,7 +44,7 @@ function fixture() {
     boxB = base.product({ name: '虚构乙箱', customerId: b.id }),
     idle = base.product({ name: '虚构没人订的箱' });
   const order = (customerId: number, product: { id: number; name: string }) =>
-    sales(store).saveOrder(
+    salesWrites(store).saveOrder(
       orderSchema.parse({
         customerId,
         orderDate: '2026-11-10',
@@ -155,7 +151,7 @@ function movementHistory() {
   const move = (id: number, action: string, quantity: string, date: string, notes: string) => {
     const item = new OperationsService(store).items().find((r) => r.id === id);
     assert.ok(item);
-    return base.flow.stock.move(
+    return base.ops.move(
       id,
       {
         expectedVersion: item.version,
@@ -266,7 +262,8 @@ test('列表分页：不带页码保持全量，页码超出落到最后一页�
   const beyond = pageRows(rows, { page: '99', pageSize: '2', sort: 'oldest' });
   assert.equal(beyond.page, 3);
   assert.deepEqual(beyond.rows.map((r) => r.id), [5]);
-  assert.deepEqual(pageRows(rows, { page: '1', pageSize: '2', sort: 'due' }).rows.map((r) => r.id), [5, 4]);
+  const due = pageRows(rows, { page: '1', pageSize: '2', sort: 'due' }, (row) => row.deliveryDate);
+  assert.deepEqual(due.rows.map((r) => r.id), [5, 4]);
   assert.equal(pageRows([], { page: '3' }).page, 1);
   assert.throws(() => pageRows(rows, { page: '1', pageSize: '1000' }));
   assert.throws(() => pageRows(rows, { page: '1', sort: '任意' }));
@@ -282,7 +279,7 @@ test('HTTP 分页：统计按完整筛选结果，不带页码的调用方仍拿
     stocked = base.product({ name: '虚构成品' }),
     stock = base.finished(stocked, { name: '虚构成品' });
   const orders = [1, 2, 3].map((n) =>
-    sales(store).saveOrder(
+    salesWrites(store).saveOrder(
       orderSchema.parse({
         customerId: customer.id,
         orderDate: '2026-10-0' + n,
@@ -303,7 +300,7 @@ test('HTTP 分页：统计按完整筛选结果，不带页码的调用方仍拿
     ),
   );
   for (let n = 0, version = stock.version; n < 3; n++, version++)
-    flow.stock.move(
+    flow.ops.move(
       stock.id,
       { action: 'in', quantity: '1', date: '2026-10-01', notes: '虚构', acknowledged: true, requestId: randomUUID(), expectedVersion: version },
       actor,
@@ -421,7 +418,7 @@ test('助手按客户查产品、按供应商或客户查库存，和页面结�
   assert.deepEqual(ids('finished_inventory', { customerId: f.a.id }), [f.finishedA.id]);
 });
 
-test('客户、产品、订单列表和手工保存：直接调订单服务的服务，不经接口；手工保存版本不对整笔不落库', () => {
+test('客户、产品、订单列表和手工保存：直接调客户产品订单的服务，不经接口；手工保存版本不对整笔不落库', () => {
   const f = businessFixture();
   try {
     const list = orderList(f.store, { withMetrics: '1', status: '已确认' }, false);
@@ -450,7 +447,7 @@ test('客户、产品、订单列表和手工保存：直接调订单服务的�
     assert.equal(saved.notes, '直接调');
     assert.ok(f.store.db.prepare("SELECT 1 FROM business_audit WHERE entity='customers' AND record_id=?").get(f.customer.id));
     assert.throws(() => manualWrite(f.store, { entity: 'customers', action: 'update', id: f.customer.id, input: { ...f.customer, notes: '旧版本' } }, f.actor));
-    assert.equal(sales(f.store).customer(f.customer.id)?.notes, '直接调');
+    assert.equal(salesWrites(f.store).customer(f.customer.id)?.notes, '直接调');
   } finally {
     f.store.close();
   }

@@ -1,15 +1,15 @@
 // 业务档案的底子（内存库、虚构数据）：客户、产品、供应商、纸板、成品库存、订单怎么建，单据怎么预览再核对，都只在这里写一份。
 // 各模块的准备代码（flow-fixture、stack-fixture、document-fixture、maintenance-fixture……）在它上面搭自己的数据；
 // 名字、数量、有没有期初库存这些差别用参数给，默认值是最常用的那套。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from './sales-writes.js';
 import { randomUUID } from 'node:crypto';
-import { Store, type Actor } from '../../server/core/index.js';
-import { OperationsService } from '../../server/operations/index.js';
-import { FlowService } from '../../server/flow/index.js';
-import { customerSchema, orderSchema, productSchema } from '../../shared/business/index.js';
+import { Store, type Actor } from '../../modules/core/server/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import { FlowService } from '../../modules/flow/server/index.js';
+import { customerSchema, orderSchema, productSchema } from '../../modules/sales/shared/index.js';
 
 // 需要触发页面保存的审计或快照时，复用路由实际调用的保存函数。
-export { manualWrite } from '../../server/orders/service.js';
+export { manualWrite } from '../../modules/sales/server/save-record.js';
 
 type Fields = Record<string, unknown>;
 /** 只要编号的记录：单据、订单、产品、库存品 */
@@ -28,7 +28,7 @@ export function businessBase(who: Actor, store = new Store(':memory:')) {
   const ops = new OperationsService(store),
     flow = new FlowService(store);
   const stockIn = (item: Ref, { quantity, date, notes = '虚构期初' }: Opening) =>
-    flow.stock.move(
+    ops.move(
       item.id,
       { expectedVersion: ops.items(true, item.id)[0].version, requestId: randomUUID(), action: 'in', quantity, date, notes, acknowledged: true },
       who,
@@ -44,14 +44,14 @@ export function businessBase(who: Actor, store = new Store(':memory:')) {
     flow,
     stockIn,
     line,
-    customer: (fields: Fields = {}) => sales(store).createCustomer(customerSchema.parse({ name: '虚构客户', ...fields })),
-    product: (fields: Fields = {}) => sales(store).createProduct(productSchema.parse({ name: '虚构纸箱', ...fields })),
+    customer: (fields: Fields = {}) => salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构客户', ...fields })),
+    product: (fields: Fields = {}) => salesWrites(store).createProduct(productSchema.parse({ name: '虚构纸箱', ...fields })),
     supplier: (fields: Fields = {}) => ops.saveSupplier({ name: '虚构供应商', ...fields }, who),
     raw: (fields: Fields = {}, opening?: Opening) => withOpening(ops.saveItem({ name: '虚构纸板', kind: 'raw', unit: '张', ...fields }, who), opening),
     finished: (p: Ref, fields: Fields = {}, opening?: Opening) =>
       withOpening(ops.saveItem({ name: '虚构成品', kind: 'finished', unit: '只', productId: p.id, ...fields }, who), opening),
     order: (c: Ref, lines: Fields[], fields: Fields = {}) =>
-      sales(store).saveOrder(orderSchema.parse({ customerId: c.id, orderDate: '2026-10-01', deliveryDate: '2026-10-30', status: '已确认', lines, ...fields })),
+      salesWrites(store).saveOrder(orderSchema.parse({ customerId: c.id, orderDate: '2026-10-01', deliveryDate: '2026-10-30', status: '已确认', lines, ...fields })),
     check: (doc: Ref, extra: Fields = {}, by: Actor = who) =>
       flow.confirm(doc.id, { previewDigest: flow.preview(doc.id, by).previewDigest, requestId: randomUUID(), acknowledged: true, ...extra }, by),
   };

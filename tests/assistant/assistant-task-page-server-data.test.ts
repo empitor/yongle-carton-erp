@@ -1,15 +1,16 @@
 // 助手面板按结构读服务端发来的数据：订单任务卡的导入预览和导入结果、“看一眼页面”的命令，
 // 都喂服务端真实生成的（识别导入流程、页面桥），页面要认得出。内存库或临时目录、虚构数据，模型用替身。
+import '../../shared/business-pages/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AssistantOrderWorkflow } from '../../server/assistant/order-workflow.js';
-import { AssistantPageBridge } from '../../server/assistant/page-bridge.js';
-import { recognize } from '../../server/assistant/order-import-prepare.js';
-import { attach } from '../../server/assistant/order-import-intake.js';
-import { onTask } from '../../server/assistant/order-import-edits.js';
-import { importedOrderOf, previewPlanOf } from '../../src/assistant/order-task-view.js';
-import { executePageCommand } from '../../src/assistant/assistant-page.js';
+import { AssistantOrderWorkflow } from '../../modules/assistant/server/order-workflow.js';
+import { AssistantPageBridge } from '../../modules/assistant/server/page-bridge.js';
+import { recognize } from '../../modules/assistant/server/order-import-prepare.js';
+import { attach } from '../../modules/assistant/server/order-import-intake.js';
+import { onTask } from '../../modules/assistant/server/order-import-edits.js';
+import { importedOrderOf, previewPlanOf } from '../../modules/assistant/web/order-task-view.js';
+import { executePageCommand } from '../../modules/assistant/web/assistant-page.js';
 import { createOrderWorkflowFixture, importOrders, importer } from '../support/assistant-workflow-fixture.js';
 import { imageFixture } from '../support/import-fixtures.js';
 import { actor } from '../support/actor-fixture.js';

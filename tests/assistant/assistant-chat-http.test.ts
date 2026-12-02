@@ -1,6 +1,6 @@
 // 助手会话本身：重开库后会话和提示词还在、当前记录从服务器读、写入只出卡片且只在本登录会话点得了、
 // 清空会话作废没点的卡片、自定义提示词真的发出去；经接口聊天和点卡片。虚构数据，不发真实请求。
-import { sales } from '../../server/sales/index.js';
+import { sales, saveBusinessRecord } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -10,13 +10,13 @@ import { tmpdir } from 'node:os';
 import { z } from 'zod';
 import { assistantFixture, autoConfirmAssistant, lastCard, secret } from '../support/assistant-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
-import { createBusinessService } from '../../server/orders/index.js';
+
 import { startHttp } from '../support/http-fixture.js';
-import { Store, count } from '../../server/core/index.js';
-import { PromptPresetManager } from '../../server/ai/prompt-presets.js';
-import { assistantDefaultPreset } from '../../server/assistant/default-prompt.js';
-import { field } from '../../server/assistant/chat/result-fields.js';
-import { planCardSchema } from '../../shared/assistant/index.js';
+import { Store, count } from '../../modules/core/server/index.js';
+import { PromptPresetManager } from '../../modules/ai/server/prompt-presets.js';
+import { assistantDefaultPreset } from '../../modules/assistant/server/default-prompt.js';
+import { field } from '../../modules/assistant/server/chat/result-fields.js';
+import { planCardSchema } from '../../modules/assistant/shared/index.js';
 import { actor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
 
@@ -100,8 +100,8 @@ test('写入只出卡片：没点不写；别的登录会话点不了；点了�
     assert.equal(audits(f), written);
     const create = { entity: 'products', action: 'create', input: { name: '越权' } } as const;
     // @ts-expect-error 类型里没有的来源：守的是运行时传进来的别的来源照样被拒
-    assert.throws(() => createBusinessService(f.store).execute(create, { source: 'ai', operatorId: actor.id }));
-    assert.throws(() => createBusinessService(f.store).execute(create, { source: 'reviewed-assistant', operatorId: actor.id, approval: {} }));
+    assert.throws(() => saveBusinessRecord(f.store, create, { source: 'ai', operatorId: actor.id }));
+    assert.throws(() => saveBusinessRecord(f.store, create, { source: 'reviewed-assistant', operatorId: actor.id, actor, approval: {} }));
   } finally {
     f.close();
   }

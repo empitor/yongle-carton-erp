@@ -1,12 +1,12 @@
 // 结账检查数“还没同步的业务单据”：截至月底财务还没扫到的来源都拦，已确认的、内容变了的、已撤销、被更正替代、已删除的都算
 // （全部是虚构数据，只用内存库）
-import '../../server/flow/index.js';
+import '../../modules/flow/server/index.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { Store } from '../../server/core/index.js';
-import { FinanceEvents } from '../../server/finance/events/events.js';
-import { FinanceEventVouchers } from '../../server/finance/events/event-voucher.js';
+import { Store } from '../../modules/core/server/index.js';
+import { FinanceEvents } from '../../modules/finance/server/events/events.js';
+import { FinanceEventVouchers } from '../../modules/finance/server/events/event-voucher.js';
 import { deliveryDoc, event, eventsStep, maker, newSettings, physical, postDrafts } from './finance-fixture.js';
 import { flowFinance } from './finance-flow-fixture.js';
 import { businessChanges } from '../support/business-changes-fixture.js';

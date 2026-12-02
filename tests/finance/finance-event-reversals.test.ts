@@ -1,18 +1,19 @@
+import { rows } from '../support/table-rows.js';
 // 送货、盘点单据被撤销或改动后财务事件怎么记（全部是虚构数据，只用内存库）
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { businessBase } from '../support/business-base-fixture.js';
-import { Store, one, rows } from '../../server/core/index.js';
-import { readSnapshot } from '../../server/finance/events/source-snapshot.js';
-import { FinanceEvents } from '../../server/finance/events/events.js';
-import { FinanceLedger } from '../../server/finance/ledger/ledger.js';
-import { FinanceSettlements } from '../../server/finance/cash/settlements.js';
-import { FinanceEventViews } from '../../server/finance/events/event-views.js';
-import { FinanceEventVouchers } from '../../server/finance/events/event-voucher.js';
-import { FinanceAllocations } from '../../server/finance/cash/allocations.js';
-import { FinanceCashAccounts } from '../../server/finance/cash/cash-accounts.js';
+import { Store, one } from '../../modules/core/server/index.js';
+import { readSnapshot } from '../../modules/finance/server/events/source-snapshot.js';
+import { FinanceEvents } from '../../modules/finance/server/events/events.js';
+import { FinanceLedger } from '../../modules/finance/server/ledger/ledger.js';
+import { FinanceSettlements } from '../../modules/finance/server/cash/settlements.js';
+import { FinanceEventViews } from '../../modules/finance/server/events/event-views.js';
+import { FinanceEventVouchers } from '../../modules/finance/server/events/event-voucher.js';
+import { FinanceAllocations } from '../../modules/finance/server/cash/allocations.js';
+import { FinanceCashAccounts } from '../../modules/finance/server/cash/cash-accounts.js';
 import { maker, newSettings, postDrafts, funds, ledgerBalance, subledger } from './finance-fixture.js';
 import { flowFinance } from './finance-flow-fixture.js';
 
@@ -63,7 +64,7 @@ test('盘点调整的事件单号显示库存品名、规格和调整量，不�
       events = new FinanceEvents(s);
     const item = base.raw({ name: '虚构盘点纸板', specification: '1000*800' });
     const move = (action: 'in' | 'adjust', quantity: string, date: string) =>
-      flow.stock.move(
+      flow.ops.move(
         item.id,
         {
           action,
@@ -198,7 +199,7 @@ test('生成过凭证的送货单被撤销：草稿凭证、已记账凭证都�
 });
 
 test('暂估往来已被核销的送货单被撤销后，订单又换了客户（单据跟着改）：仍是同一条“待撤销核销”，撤销核销记账后自动已更正、放行', async () => {
-  const { createBusinessService } = await import('../../server/orders/index.js');
+  const { saveBusinessRecord } = await import('../../modules/sales/server/index.js');
   const t = await flowFinance();
   try {
     const service = new FinanceSettlements(t.f.store);
@@ -222,7 +223,8 @@ test('暂估往来已被核销的送货单被撤销后，订单又换了客户�
     const other = businessBase(maker, t.f.store).customer({ name: '虚构换后客户' });
     const order = sales(t.f.store).order(untaxed.id);
     assert.ok(order, '订单还在');
-    createBusinessService(t.f.store).execute(
+    saveBusinessRecord(
+      t.f.store,
       { entity: 'orders', action: 'update', id: order.id, input: { ...order, customerId: other.id } },
       { source: 'manual-ui', operatorId: t.admin.id, superAdminMode: true, actor: t.admin },
     );

@@ -1,17 +1,18 @@
-// 登记到货（server/flow/arrival/register-arrival.ts，唯一入口）和到货单的核对入库：入库、幂等、回滚、校验。内存库、虚构数据。
+import '../../shared/business-pages/index.js';
+import { rows as tableRows } from '../support/table-rows.js';
+// 登记到货（modules/flow/server/arrival/register-arrival.ts，唯一入口）和到货单的核对入库：入库、幂等、回滚、校验。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { count, many, one, rows as tableRows } from '../../server/core/index.js';
+import { count, many, one } from '../../modules/core/server/index.js';
 import { flowFixture, clerk, localAdmin } from '../support/flow-fixture.js';
-import { orderedPurchase, saveDoc } from '../support/receive-fixture.js';
-import type { Actor } from '../../server/core/index.js';
-import type { StockItemView } from '../../shared/business/index.js';
-import { registerArrival } from '../../server/flow/index.js';
-import { syncReceivedUnits } from '../../server/flow/rules/receipt-events.js';
+import { orderedPurchase, saveDoc, withArrivalView } from '../support/receive-fixture.js';
+import type { Actor } from '../../modules/core/server/index.js';
+import type { StockItemView } from '../../modules/operations/shared/index.js';
+import { syncReceivedUnits } from '../../modules/flow/server/rules/receipt-events.js';
 import { viewAs } from '../support/read-result.js';
-import { buildDashboard } from '../../server/overview/dashboard.js';
+import { buildDashboard } from '../../modules/overview/server/dashboard.js';
 
 function fixture(lines?: (string | [StockItemView, string])[]) {
   const f = flowFixture();
@@ -34,8 +35,8 @@ test('登记到货：给采购单就按它的订货单登记，当场入库；�
       rows: [{ key: batch.rows[0].key, quantity: '400', rejectedQuantity: '50', stockedQuantity: '300' }],
     };
     const { expectedVersion: _v, ...withoutVersion } = input;
-    assert.throws(() => registerArrival(f.store, { purchaseId: f.purchase.id }, withoutVersion, clerk), /请带上订货单的版本/);
-    const done = registerArrival(f.store, { purchaseId: f.purchase.id }, input, clerk);
+    assert.throws(() => f.ops.registerArrival({ purchaseId: f.purchase.id }, withoutVersion, clerk), /请带上订货单的版本/);
+    const done = withArrivalView(f.ops.registerArrival({ purchaseId: f.purchase.id }, input, clerk));
     assert.equal(done.arrival.status, 'confirmed');
     assert.equal(done.arrival.orderBatchId, batch.id);
     assert.deepEqual(
@@ -328,7 +329,7 @@ test('撤销到货：料被领用了不够扣时拦下（超级管理员也一�
     for (const who of [clerk, localAdmin()]) assert.throws(() => reverse(who), /撤销要扣回.*不够扣。这批库存已经被后面的业务用掉了/);
     // 领的料退回来以后能撤
     const it = f.ops.items(true, f.raw.id)[0];
-    f.flow.stock.move(f.raw.id, { expectedVersion: it.version, requestId: randomUUID(), action: 'in', quantity: '60', date: '2026-10-20', notes: '虚构退料', acknowledged: true }, clerk);
+    f.ops.move(f.raw.id, { expectedVersion: it.version, requestId: randomUUID(), action: 'in', quantity: '60', date: '2026-10-20', notes: '虚构退料', acknowledged: true }, clerk);
     const version = f.current().version;
     reverse(clerk);
     assert.equal(f.current().lines[0].receivedQuantity, '0');

@@ -1,19 +1,19 @@
-// 客户、产品、订单的接口（server/orders/、不带登录的 createApp）：增改查、校验、版本冲突、筛选、首页金额、来源保护、重开库后数据还在。
+// 客户、产品、订单的接口（modules/sales/server/、不带登录的 createApp）：增改查、校验、版本冲突、筛选、首页金额、来源保护、重开库后数据还在。
 // 每条测试自己起服务、自己造虚构数据，互不依赖。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store } from '../../server/core/index.js';
+import { Store } from '../../modules/core/server/index.js';
 import { createApp } from '../../server/app.js';
-import { specification } from '../../shared/business/index.js';
-import { today } from '../../shared/core/domain.js';
+import { salesForOperations } from '../../modules/sales/shared/index.js';
+import { today } from '../../modules/core/shared/domain.js';
 import { listen, testProblems } from '../support/http-fixture.js';
 import { z } from 'zod';
-import { trackedOrderViewSchema } from '../../shared/business/index.js';
+import { trackedOrderViewSchema } from '../../modules/sales/shared/index.js';
 
 const customer = { name: '测试客户（虚构）', contact: '测试', phone: '', address: '测试地址', notes: '' };
 const product = { name: '测试纸箱', length: 300, width: 200, height: 100, material: '测试配纸', flute: 'B 楞', requirements: '粘箱', priceCents: 123 };
@@ -52,7 +52,7 @@ async function served(file = ':memory:') {
       status: '已确认',
       notes: '测试',
       lines: [
-        { productId: p.id, specification: specification(p), quantity: 3, unitPriceCents: 123 },
+        { productId: p.id, specification: salesForOperations.specification(p), quantity: 3, unitPriceCents: 123 },
         { productId: p.id, specification: '独立规格', quantity: 2, unitPriceCents: 101 },
       ],
       costs: null,
@@ -130,7 +130,7 @@ test('改客户和产品不重写历史订单；编辑订单仍保留当时的�
     let historical = await h.json(orderView, '/orders/' + o.id);
     assert.deepEqual(
       [historical.customerName, historical.lines[0].productName, historical.lines[0].specification],
-      [c.name, p.name, specification(p)],
+      [c.name, p.name, salesForOperations.specification(p)],
     );
     // 生产中、待发货、已发货只由单据派生，手工只能在待确认、已确认、已取消之间改
     const r = await h.request('/orders/' + o.id, { ...o, status: '已确认', costs: h.costs }, 'PUT');

@@ -1,17 +1,17 @@
 // 数据管理里的客户厂区：用模板新建客户也按联系方式建默认厂区、只改客户厂区不动、送货单按所选厂区写收货信息，
-// 编辑窗里厂区候选只列所选客户的、送货单换客户清空厂区（src/admin/field-update.ts）。虚构数据、内存库。
+// 编辑窗里厂区候选只列所选客户的、送货单换客户清空厂区（modules/admin/web/field-update.ts）。虚构数据、内存库。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { AppError } from '../../server/core/index.js';
-import { sales } from '../../server/sales/index.js';
-import { DEFAULT_SITE_NAME } from '../../shared/business/index.js';
+import { AppError } from '../../modules/core/server/index.js';
+import { sales } from '../../modules/sales/server/index.js';
+import { DEFAULT_SITE_NAME } from '../../modules/sales/shared/index.js';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import DataManagementFields from '../../src/admin/DataManagementFields.js';
-import { refOptions } from '../../src/admin/field-rules.js';
-import { withField } from '../../src/admin/field-update.js';
-import { buildRefs } from '../../src/admin/record-refs.js';
+import DataManagementFields from '../../modules/admin/web/DataManagementFields.js';
+import { refOptions } from '../../modules/admin/web/field-rules.js';
+import { withField } from '../../modules/admin/web/field-update.js';
+import { buildRefs } from '../../modules/admin/web/record-refs.js';
 import { manualWrite } from '../support/business-base-fixture.js';
 import { basics, command, firstResult } from '../support/data-management-fixture.js';
 import { splitDeliveryFixture } from '../support/maintenance-fixture.js';

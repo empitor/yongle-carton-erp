@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from 'react';
-import { useIsPhone } from '../ui/index';
+import { useIsPhone } from '../../modules/core/web/index';
 
 /*
  * 手机宽度下的顶栏（搜索、新建、账号）跟着滚动收起：往下滚时跟手往上收、内容同时淡出，往回滚时跟手露出；

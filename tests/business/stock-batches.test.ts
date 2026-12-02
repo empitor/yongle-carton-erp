@@ -1,20 +1,19 @@
-// 成品库存按“每次完工”分批（server/flow/stock/stock-batches.ts、shared/business/flow/stock-batches.ts）：批次怎么算、估计还剩多少、批量取数。
+// 成品库存按“每次完工”分批（modules/operations/server/stock/stock-batches.ts、modules/operations/shared/stock-batches.ts）：批次怎么算、估计还剩多少、批量取数。
 // 批次备注、批次接口在 document-info.test.ts。数据全是虚构的，库在内存里。
-import { sales } from '../../server/sales/index.js';
+import { sales, saveBusinessRecord } from '../../modules/sales/server/index.js';
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { flowFixture, clerk, localAdmin } from '../support/flow-fixture.js';
-import { stockItemBatches } from '../../server/flow/index.js';
-import { correctDocument, planCorrection } from '../../server/flow/index.js';
-import { stockBatches } from '../../shared/business/index.js';
-import type { BatchMovement } from '../../shared/business/flow/stock-batches.js';
-import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
-import { createBusinessService } from '../../server/orders/index.js';
-import type { Order } from '../../shared/business/index.js';
-import type { Actor } from '../../server/core/index.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
+import { stockBatches } from '../../modules/operations/shared/index.js';
+import type { BatchMovement } from '../../modules/operations/shared/stock-batches.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+
+import type { Order } from '../../modules/sales/shared/index.js';
+import type { Actor } from '../../modules/core/server/index.js';
 // 删除引擎要用到各模块登记的删除规则（和 tests/delete-rules.test.ts 一样先加载）
-import '../../server/import/index.js';
+import '../../modules/import/server/index.js';
 
 function setup() {
   const f = flowFixture();
@@ -47,10 +46,10 @@ function setup() {
   /** 本机管理员更正一张已生效的单据（correction.ts），返回替代单 */
   const correct = (doc: { id: number }, extra: Record<string, unknown>) => {
     const v = { expectedVersion: f.flow.get(doc.id).version, reason: '虚构：登记错了', ...extra },
-      plan = planCorrection(f.store, doc.id, v, localAdmin());
-    return f.flow.get(correctDocument(f.store, doc.id, { ...v, previewDigest: plan.previewDigest, requestId: randomUUID() }, localAdmin()).replacementId);
+      plan = documentCorrections.planCorrection(f.store, doc.id, v, localAdmin());
+    return f.flow.get(documentCorrections.correctDocument(f.store, doc.id, { ...v, previewDigest: plan.previewDigest, requestId: randomUUID() }, localAdmin()).replacementId);
   };
-  const batches = (all = false) => stockItemBatches(f.store, f.finished.id, { allDepleted: all });
+  const batches = (all = false) => f.ops.stockItemBatches(f.finished.id, { allDepleted: all });
   const balance = () => f.ops.balance(f.finished.id);
   return { ...f, orderA, orderB, orderC, task, complete, ship, reverse, correct, batches, balance };
 }
@@ -65,7 +64,7 @@ function shape(f: ReturnType<typeof setup>) {
 }
 const move = (f: ReturnType<typeof setup>, action: 'in' | 'out' | 'adjust', quantity: string) => {
   const it = f.ops.items(true, f.finished.id)[0];
-  f.flow.stock.move(
+  f.ops.move(
     f.finished.id,
     { expectedVersion: it.version, requestId: randomUUID(), action, quantity, date: '2026-10-28', notes: '虚构手工', acknowledged: true },
     clerk,
@@ -172,9 +171,9 @@ test('手工入库、盘点盘盈各算一条其他入库；手工出库、盘�
 
 test('原材料库存品不分批；不存在的库存品报找不到', () => {
   const f = setup();
-  assert.throws(() => stockItemBatches(f.store, f.raw.id), /只有成品/);
-  assert.throws(() => stockItemBatches(f.store, 99999), /不存在/);
-  const r = stockItemBatches(f.store, f.finished.id);
+  assert.throws(() => f.ops.stockItemBatches(f.raw.id), /只有成品/);
+  assert.throws(() => f.ops.stockItemBatches(99999), /不存在/);
+  const r = f.ops.stockItemBatches(f.finished.id);
   assert.deepEqual([r.open, r.depleted, r.depletedTotal], [[], [], 0]);
 });
 
@@ -381,8 +380,7 @@ test('拆分送货单（出库改挂到新单）以后撤销其中一张：只�
   const other = f.base.customer({ name: '虚构换来的客户' });
   const current = sales(f.store).order(f.orderA.id);
   assert.ok(current);
-  createBusinessService(f.store).execute(
-    { entity: 'orders', action: 'update', id: current.id, input: { ...current, customerId: other.id } },
+  saveBusinessRecord(f.store, { entity: 'orders', action: 'update', id: current.id, input: { ...current, customerId: other.id } },
     { source: 'manual-ui', operatorId: who.id, superAdminMode: true, actor: who },
   );
   const deliveries = f.flow.list('delivery');
@@ -403,7 +401,7 @@ test('批量取数：查询次数和批次多少无关，不逐批查', () => {
     for (let i = 0; i < n; i++) f.complete(i % 2 ? t.id : t2.id, '10', '2026-10-2' + (i % 5));
     const prepare = mock.method(f.store.db, 'prepare');
     try {
-      const r = stockItemBatches(f.store, f.finished.id);
+      const r = f.ops.stockItemBatches(f.finished.id);
       assert.equal(r.open.length, n);
       assert.ok(r.open.every((b) => b.orders.length && b.materials.length));
     } finally {

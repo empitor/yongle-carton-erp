@@ -5,7 +5,7 @@
 import { BASE, SP, fail, go, login, ok, openAssistant, openChrome } from './lib.mjs';
 const { context, page, consoleErrors } = await openChrome({ width: 1440, height: 900 });
 
-/** 打开今日页（整页载入），等分组出来再多等一会儿，记下这期间发出的“近期到期应收应付”请求（src/records/useTodayData.ts） */
+/** 打开今日页（整页载入），等分组出来再多等一会儿，记下这期间发出的“近期到期应收应付”请求（modules/overview/web/useTodayData.ts） */
 async function dueSoonRequests(p) {
   const sent = [];
   const watch = (req) => req.url().includes('/api/finance/due-soon') && sent.push(new URL(req.url()).pathname);
@@ -20,7 +20,7 @@ async function dueSoonRequests(p) {
 }
 
 /**
- * 今日页“自动备份失败”那句（src/records/TodayQueue.tsx 的 backupFailedText）：把今日的回答拦下改成带一次失败
+ * 今日页“自动备份失败”那句（modules/overview/web/TodayQueue.tsx 的 backupFailedText）：把今日的回答拦下改成带一次失败
  * （不真弄坏备份），打开今日页，读出那句提示。slowAuthMs 给了就把登录状态拖慢这么久，今日数据先到：
  * 登录状态还没读到时不该先出一句（管理员会先闪一下“请告诉管理员。”），读到的第一句就得是对的。
  */

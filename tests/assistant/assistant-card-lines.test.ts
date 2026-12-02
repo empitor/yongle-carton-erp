@@ -1,18 +1,18 @@
-// 确认卡片上给人看的内容（server/assistant/tools/card-summary.ts）：动的是哪条、会发生什么，一个字段都不漏。
+// 确认卡片上给人看的内容（modules/assistant/server/tools/card-summary.ts）：动的是哪条、会发生什么，一个字段都不漏。
 // 改数据必须人点确认是唯一的保险，卡片要让人一眼看清；安全复审 rb-2、rb-3、rb-4、rb-7、rb-8 的场景都在这里。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { SQLOutputValue } from 'node:sqlite';
-import { localAdministratorActor } from '../../server/core/index.js';
-import { cardChanges } from '../../shared/business/index.js';
-import { fieldName } from '../../shared/business/index.js';
-import type { HistoryRefs } from '../../shared/business/index.js';
-import type { ToolPlan } from '../../server/assistant/plan-rules.js';
-import type { ToolContext } from '../../server/assistant/tools/context.js';
+import { localAdministratorActor } from '../../modules/core/server/index.js';
+import { overviewForAssistant } from '../../modules/overview/shared/index.js';
+import { salesForImport } from '../../modules/sales/shared/index.js';
+import type { HistoryRefs } from '../../modules/overview/shared/index.js';
+import type { ToolPlan } from '../../modules/assistant/server/plan-rules.js';
+import type { ToolContext } from '../../modules/assistant/server/tools/context.js';
 import { businessBase } from '../support/business-base-fixture.js';
-import { editableFields, UNLISTED } from '../../server/assistant/tools/card-summary.js';
+import { editableFields, UNLISTED } from '../../modules/assistant/server/tools/card-summary.js';
 import { autoConfirmAssistant, ctxOf } from '../support/assistant-fixture.js';
 import { superActor } from '../support/actor-fixture.js';
 
@@ -122,7 +122,7 @@ test('订单明细夹带的改动（换产品、产品名称、行备注、客�
         patch: { lines: o.lines.map((l) => ({ ...l, [key]: value })) },
       });
       // 订单明细一层的叫法：本单名称、本项税率、分项交期……
-      const label = fieldName(key, { record: 'orders', parent: 'lines' }) ?? assert.fail(key + ' 没有栏目名');
+      const label = salesForImport.fieldName(key, { record: 'orders', parent: 'lines' }) ?? assert.fail(key + ' 没有栏目名');
       assert.ok(summaryOf(plan).some((l) => l.value.includes(label)), key + ' 没有列出：\n' + text(plan));
     }
     // 换产品写的是新产品的名称
@@ -194,14 +194,14 @@ test('兜底：订单、明细、产品、客户、供应商、采购单、库�
     assert.ok(editable.top.size > 0, module);
     for (const key of editable.top) {
       if (skip.has(key)) continue;
-      const lines = cardChanges(module, { [key]: valueOf(key, 0) }, { [key]: valueOf(key, 1) }, refs, editable);
+      const lines = overviewForAssistant.cardChanges(module, { [key]: valueOf(key, 0) }, { [key]: valueOf(key, 1) }, refs, editable);
       assert.ok(lines.length, module + '.' + key + ' 改了没有列出');
       assert.ok(lines.every((l) => l.label !== key), module + '.' + key + ' 没有中文叫法');
     }
     for (const key of editable.lines) {
       if (skip.has(key)) continue;
       const field = module === 'customers' ? 'sites' : 'lines';
-      const lines = cardChanges(module, { [field]: [{ [key]: valueOf(key, 0) }] }, { [field]: [{ [key]: valueOf(key, 1) }] }, refs, editable);
+      const lines = overviewForAssistant.cardChanges(module, { [field]: [{ [key]: valueOf(key, 0) }] }, { [field]: [{ [key]: valueOf(key, 1) }] }, refs, editable);
       assert.ok(lines.length, module + ' 明细.' + key + ' 改了没有列出');
       assert.ok(lines.every((l) => !l.value.includes(key + '：')), module + ' 明细.' + key + ' 没有中文叫法：' + JSON.stringify(lines));
     }
@@ -226,7 +226,7 @@ test('其余写入命令：卡片标题或第一行里有目标记录的单号�
     const reversal = prepare('flow.propose_reversal', { id: arrival.id, reason: '虚构登记重了' });
     titled(reversal, arrival.number);
     assert.match(text(reversal), /虚构纸板丁：8 张 → 0 张/);
-    const { InboxService } = await import('../../server/inbox/service.js');
+    const { InboxService } = await import('../../modules/inbox/server/service.js');
     const item = new InboxService(f.store).ingest({ channel: 'manual', externalId: randomUUID(), kind: 'text', text: '虚构收件内容', receivedAt: new Date().toISOString() });
     titled(prepare('inbox.set_status', { id: Number(item.id), status: 'ignored', expectedVersion: item.version }), '虚构收件内容');
   } finally {
@@ -342,7 +342,7 @@ test('订货单的到货安排、登记到货：标题带供应商，列出新�
     const supplier = s.base.supplier({ name: '虚构纸板厂乙' }),
       raw = s.base.raw({ name: '虚构纸板乙' });
     const purchase = s.tools.ops.savePurchase({ supplierId: supplier.id, status: '已订货', orderDate: '2026-11-01', lines: [{ ...raw, stockItemId: raw.id, quantity: '1000', unitPrice: '2', priceBasis: 'quantity' }] }, s.who);
-    const { OrderBatchService } = await import('../../server/operations/index.js');
+    const { OrderBatchService } = await import('../../modules/operations/server/index.js');
     const batchId = new OrderBatchService(s.f.store).batchIdOf(purchase.id);
     assert.ok(batchId !== null, '采购单进了订货单');
     const version = new OrderBatchService(s.f.store).view(batchId).version;
@@ -372,7 +372,7 @@ test('订货单的到货安排、登记到货：标题带供应商，列出新�
  */
 type Row = Record<string, SQLOutputValue>;
 async function assertCovered(s: ReturnType<typeof setup>, plan: ToolPlan) {
-  const { rehearseChanges } = await import('../../server/assistant/tools/card-rehearsal.js');
+  const { rehearseChanges } = await import('../../modules/assistant/server/tools/card-rehearsal.js');
   const tables: Record<string, string> = { orders: 'number', purchases: 'number', flow_documents: 'number', order_batches: 'number', purchase_returns: 'number', customers: 'name', suppliers: 'name', products: 'name', stock_items: 'name' };
   const clean = (row: Row) => JSON.stringify(row, (k: string, v: unknown): unknown => (['version', 'updated_at', 'updatedAt', 'confirmedAt'].includes(k) ? undefined : typeof v === 'string' && v.startsWith('{') ? JSON.parse(v) : v));
   const dump = () =>

@@ -1,6 +1,6 @@
 // 读取只读用到的记录：查询走索引、按编号读、语句条数不随数据量增长。只看语句和查询计划，不比快慢。
-import { sales } from '../../server/sales/index.js';
-import { trackedOrder, trackOrders } from '../../server/orders/index.js';
+import { sales, trackedOrder, trackOrders } from '../../modules/sales/server/index.js';
+
 import { pageActor } from '../support/actor-fixture.js';
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,22 +8,22 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store, count, localAdministratorActor, type Actor } from '../../server/core/index.js';
-import type { StockItemBaseView } from '../../shared/business/index.js';
-import { OperationsService } from '../../server/operations/index.js';
-import { StockViews } from '../../server/flow/stock/stock-views.js';
-import { FlowService } from '../../server/flow/index.js';
+import { Store, count, localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
+import type { StockItemBaseView } from '../../modules/operations/shared/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import { StockViews } from '../../modules/operations/server/stock-views.js';
+import { FlowService } from '../../modules/flow/server/index.js';
 import { businessBase, damageOrderCost } from '../support/business-base-fixture.js';
-import { quantityUnits } from '../../shared/core/quantity.js';
+import { quantityUnits } from '../../modules/core/shared/quantity.js';
 import { saveDoc } from '../support/receive-fixture.js';
 import { stackActor as editorActor, stackFixture } from '../support/stack-fixture.js';
-import { DataManagementService } from '../../server/admin/data-management-service.js';
-import { ManualProductionCompletion } from '../../server/flow/production/production-completion.js';
-import { ProductionCompletion } from '../../server/flow/index.js';
+import { DataManagementService } from '../../modules/admin/server/data-management-service.js';
+import { ManualProductionCompletion } from '../../modules/flow/server/production/production-completion.js';
+import { flowActions } from '../../modules/flow/server/index.js';
 import { must } from '../support/read-result.js';
-import { buildToday } from '../../server/overview/workbench.js';
-import { orderDashboard } from '../../server/overview/dashboard.js';
-import { changeLifecycle } from '../../server/lifecycle/index.js';
+import { buildToday } from '../../modules/overview/server/workbench.js';
+import { orderDashboard } from '../../modules/overview/server/dashboard.js';
+import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
 
 const actor: Actor = pageActor({ id: 'perf-operator', name: '虚构测试操作员', permissions: ['business:edit'] });
 
@@ -90,10 +90,10 @@ test('单据按镜像列查都走索引：今日页送货分三段各用各的�
     assert.match(delivery, /INDEX flow_documents_kind \(kind=\? AND status=\? AND date>\?\)/, '本月已出库的');
     assert.match(delivery, /INDEX flow_documents_plan \(kind=\? AND planned_date=\?\)/, '计划在这天的');
     assert.doesNotMatch(delivery, /SCAN flow_documents|flow_documents_kind \(kind=\?\)/, '不扫全部送货单：' + delivery);
-    // 订货批次详情和“批次是否已空”（server/operations/batches.ts）的写法
+    // 订货批次详情和“批次是否已空”（modules/operations/server/batches.ts）的写法
     assert.match(plan('SELECT id,number,date,status,document FROM flow_documents WHERE order_batch_id=? ORDER BY date,id'), /INDEX flow_documents_batch \(order_batch_id=\?\)/);
     assert.match(plan('SELECT 1 FROM flow_documents WHERE order_batch_id=? LIMIT 1'), /INDEX flow_documents_batch \(order_batch_id=\?\)/);
-    // 某天的生产任务（server/flow/daily.ts）：只在生产任务里找，不扫别的单据
+    // 某天的生产任务（modules/flow/server/daily.ts）：只在生产任务里找，不扫别的单据
     assert.match(plan("SELECT id FROM flow_documents WHERE kind='task' AND (date=? OR planned_date=?)"), /INDEX flow_documents_(kind|plan)/);
   } finally {
     store.close();
@@ -115,7 +115,7 @@ test('库存余额、期初只读覆盖索引，不回表读流水', () => {
     assert.equal(sums.length, 2, '全部余额、单个余额各一句');
     const plan = (sql: string) => planOf(store, sql, item.id);
     for (const sql of sums) assert.match(plan(sql), /USING COVERING INDEX stock_movements_item/, sql);
-    // 成本计算取期初结存的写法（server/finance/costing.ts）：某个库存品某天以前的变动合计
+    // 成本计算取期初结存的写法（modules/finance/server/costing.ts）：某个库存品某天以前的变动合计
     assert.match(
       plan('SELECT sum(x.delta_units) FROM stock_movements x WHERE x.item_id=? AND x.date<?'),
       /USING COVERING INDEX stock_movements_item \(item_id=\? AND date<\?\)/,
@@ -228,7 +228,7 @@ function directCalls<A extends readonly unknown[]>(
 function watchReads(from: RegExp) {
   const spies = {
     list: mock.method(FlowService.prototype, 'list'),
-    // 基本读法（采购库存）和完整视图（单据流转）都记：完整视图转调基本读法那一次的直接调用方是 stock-views.ts，不算
+    // 基本读法和完整视图都在采购库存（StockViews 直接读 repo，不再转调 OperationsService.items），分开记
     items: mock.method(OperationsService.prototype, 'items'),
     viewItems: mock.method(StockViews.prototype, 'items'),
     purchases: mock.method(OperationsService.prototype, 'purchases'),
@@ -283,7 +283,7 @@ test('批量完工只按编号读用到的生产任务、采购单和库存品�
     const first = w.task(w.product, w.mine, '3'), second = w.task(w.product, w.mine, '2');
     const unrelated = [w.task(w.other, others, '2'), w.task(w.other, others, '2')];
     const run = (input: Record<string, unknown>) =>
-      new ProductionCompletion(store).execute({ requestId: randomUUID(), date: '2026-10-03', operator: '虚构生产人员', allocation: 'shared-proportional', ...input }, actor);
+      new flowActions.ProductionCompletion(store).execute({ requestId: randomUUID(), date: '2026-10-03', operator: '虚构生产人员', allocation: 'shared-proportional', ...input }, actor);
     const noiseItems = new Set([...noise.map((i) => i.id), otherFinished.id]),
       noisePurchaseIds = new Set(noisePurchases.map((p) => p.id));
     const checkReads = (label: string, unexpectedTasks: number[], unexpectedItems: Set<number>, unexpectedPurchases: Set<number>) => {

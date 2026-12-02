@@ -1,0 +1,29 @@
+.detail-panel-body .rb-related > details {
+  margin: 0;
+  padding: var(--space-md) var(--gutter-detail);
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.detail-panel-body .rb-next {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.detail-panel-body .rb-related {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rb-related > details > summary {
+  font-weight: 600;
+  cursor: pointer;
+}

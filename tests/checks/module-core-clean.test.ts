@@ -1,4 +1,4 @@
-// 基础不放业务：server/core/ 和 shared/core/（含 server/core/schema/）里不许新加业务表名和业务结构，
+// 基础不放业务：modules/core/server/、modules/core/shared/、modules/core/schema/ 里不许新加业务表名和业务结构，
 // 历史存量记在 module-baseline/core-clean.json，只许变小（判定在 module-core-clean.ts）。
 // - 拦什么：新加的非基础表名或业务结构（含导出 type/interface/zod 对象里的业务字段）；修好了没把基线改小；notBusiness 里的误报登记过期或没写原因。
 // - 为什么：基础是所有模块都依赖的最底层，放进业务内容会让整个项目绑在一起。
@@ -9,7 +9,9 @@ import { test } from 'node:test';
 import { baselineProblems } from './module-baseline.js';
 import { typeCases } from './module-core-clean-cases.js';
 import {
+  CORE_DIRS,
   coreCleanInFile,
+  coreFiles,
   notBusiness,
   projectCoreClean,
   scanCoreClean,
@@ -18,8 +20,8 @@ import {
 import { zodCases } from './module-core-clean-zod-cases.js';
 import { finalModuleOf, finalModules } from './module-map.js';
 
-const SERVER = 'server/core/sample.ts';
-const SHARED = 'shared/core/sample.ts';
+const SERVER = 'modules/core/server/sample.ts';
+const SHARED = 'modules/core/shared/sample.ts';
 
 test('基础和共用-基础里的业务表名和业务结构只许变少（和基线比），误报清单不许过期', () => {
   const { violations, stale } = projectCoreClean();
@@ -37,6 +39,12 @@ test('基础和共用-基础里的业务表名和业务结构只许变少（和�
     [],
     '基础里不许新加业务表名或业务结构；搬回所属模块或改由模块登记，修好了跑 npm run modules:baseline -- --update',
   );
+});
+
+test('回归：基础的三个目录都扫得到源码，搬家后目录写旧了不会静默扫 0 个', () => {
+  const found = coreFiles();
+  for (const dir of CORE_DIRS) assert.ok(found.some((f) => f.startsWith(dir + '/')), dir + ' 下一个源码都没扫到');
+  assert.deepEqual(found.filter((f) => !CORE_DIRS.some((dir) => f.startsWith(dir + '/'))), []);
 });
 
 test('回归：基础里写 SQL、字符串、模板、对象键碰别的模块的表名被拦，行号准确', () => {
@@ -198,13 +206,15 @@ test('回归：默认导出经本地别名，和直接写 export default { … }
 
 test('回归：用户定留在基础的账号两份按名字放行，换个文件、同文件的新名字和业务字段照样拦', () => {
   const kept = {
-    'shared/core/accounts.ts':
+    'modules/core/shared/accounts.ts':
       'FinancePermission financePermissions accountLevels AccountLevel accountLevelNames',
-    'shared/core/account-scope.ts': 'financeOnlyAccount financeOnlyApiAllowed financeOnlyToolAllowed financeOnlyPageAllowed',
+    'modules/core/shared/account-scope.ts':
+      'financeOnlyAccount financeOnlyApiAllowed financeOnlyToolAllowed financeOnlyPageAllowed financeViewer superAdminAccount',
+    'modules/core/server/http/request-auth.ts': 'splitPassword',
   };
   for (const [file, names] of Object.entries(kept))
     assert.deepEqual(coreCleanInFile(file, names.split(' ').map((n) => 'export const ' + n + ' = 1;').join('\n')), []);
-  const file = 'shared/core/accounts.ts';
+  const file = 'modules/core/shared/accounts.ts';
   const added = 'export const accountHints = 1;\nexport type AccountLevel = { customerId: number };\nexport const accountRequestKinds = 1;';
   assert.deepEqual(coreCleanInFile(file, added), [
     { module: '基础', file, line: 1, what: '结构 accountHints（账号）' },
@@ -216,8 +226,8 @@ test('回归：用户定留在基础的账号两份按名字放行，换个文�
   ]);
 });
 
-test('回归：终态归别的模块、但还在 shared/core/ 下的文件照样查，module 写基础', () => {
-  const file = 'shared/core/sample-account.ts';
+test('回归：终态归别的模块、但还在 modules/core/shared/ 下的文件照样查，module 写基础', () => {
+  const file = 'modules/core/shared/sample-account.ts';
   const custom = finalModules.map((m) => (m.name === '账号' ? { ...m, paths: [...m.paths, file] } : m));
   assert.equal(finalModuleOf(file, custom)?.name, '账号');
   assert.deepEqual(coreCleanInFile(file, "export const passwordHint = 'ok';\nconst table = 'users';"), [

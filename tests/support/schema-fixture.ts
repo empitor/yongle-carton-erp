@@ -1,14 +1,14 @@
 // 业务库结构测试共用的准备：临时目录、当前程序建的库、第 20 版的库、0.9.0 以前旧库的样子、虚构的升级步骤。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from './sales-writes.js';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { Store } from '../../server/core/index.js';
-import { openBusinessDatabase, type UpgradeStep } from '../../server/core/schema/index.js';
-import { customerSchema } from '../../shared/business/index.js';
+import { Store } from '../../modules/core/server/index.js';
+import { openBusinessDatabase, type UpgradeStep } from '../../modules/core/schema/index.js';
+import { customerSchema } from '../../modules/sales/shared/index.js';
 
 export const sha256 = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
 /** 读一个 PRAGMA 的值（结果第一列） */
@@ -31,7 +31,7 @@ export function workspace(prefix: string) {
 /** 当前程序建的库，里面有一个虚构客户 */
 export function currentDatabase(path: string) {
   const store = new Store(path);
-  sales(store).createCustomer(customerSchema.parse({ name: '虚构升级客户' }));
+  salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构升级客户' }));
   store.close();
 }
 

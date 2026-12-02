@@ -1,17 +1,18 @@
-// 送货单（server/flow/）：预览和会话、版本绑定，超订单数量，多订单送货，改期，管理员改已出库的送货单。内存库、虚构数据。
-import { sales } from '../../server/sales/index.js';
-import { trackedOrder } from '../../server/orders/index.js';
+import { rows } from '../support/table-rows.js';
+// 送货单（modules/flow/server/）：预览和会话、版本绑定，超订单数量，多订单送货，改期，管理员改已出库的送货单。内存库、虚构数据。
+import { salesWrites } from '../support/sales-writes.js';
+import { trackedOrder } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { orderSchema } from '../../shared/business/index.js';
-import { today } from '../../shared/core/domain.js';
-import { selectedStockUnits, flowDocumentSchema } from '../../shared/business/index.js';
-import { flowStatusLabel } from '../../shared/business/flow/physical-flow.js';
-import { Store, one as oneRow, parseStoredJson, rows } from '../../server/core/index.js';
+import { orderSchema } from '../../modules/sales/shared/index.js';
+import { today } from '../../modules/core/shared/domain.js';
+import { selectedStockUnits, flowDocumentSchema } from '../../modules/flow/shared/index.js';
+import { flowStatusLabel } from '../../modules/flow/shared/physical-flow.js';
+import { Store, one as oneRow, parseStoredJson } from '../../modules/core/server/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { flowFixture, clerk, clerk as actor, localAdmin } from '../support/flow-fixture.js';
-import { updateDocumentInfo } from '../../server/flow/index.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
 import { viewAs } from '../support/read-result.js';
 
 /** 从库里重读订单：读不到就判失败 */
@@ -65,7 +66,7 @@ test('送货改期让旧确认失效；库存被用掉后预览就拦下；补�
     const preview = () => f.flow.preview(doc.id, clerk);
     const confirm = (previewDigest: string) => f.flow.confirm(doc.id, { previewDigest, requestId, acknowledged: true }, clerk);
     const move = (action: 'in' | 'out', quantity: string) =>
-      f.flow.stock.move(
+      f.ops.move(
         f.finished.id,
         { action, quantity, date: '2026-10-22', acknowledged: true, notes: '虚构库存变动', requestId: randomUUID(), expectedVersion: f.ops.items(true, f.finished.id)[0].version },
         clerk,
@@ -126,7 +127,7 @@ test('改已送达的送货单的说明（编辑只改备注）：出库、送�
     const shipped = viewAs(f.confirmId(f.delivery(order, '10', { plannedDate: '2026-10-25' }).id), 'delivery');
     assert.equal(shipped.plannedDate, '2026-10-25');
     const done = f.flow.markDelivered(shipped.id, { version: shipped.version }, clerk);
-    const edited = viewAs(updateDocumentInfo(f.store, shipped.id, { notes: '虚构备注', expectedVersion: done.version }, clerk), 'delivery');
+    const edited = viewAs(documentCorrections.updateDocumentInfo(f.store, shipped.id, { notes: '虚构备注', expectedVersion: done.version }, clerk), 'delivery');
     assert.deepEqual([edited.notes, edited.plannedDate], ['虚构备注', '2026-10-25']);
     for (const k of ['shippedAt', 'shippedBy', 'deliveredAt', 'deliveredBy'] as const) assert.equal(edited[k], done[k], k);
     assert.equal(flowStatusLabel(edited), '已送达');
@@ -230,7 +231,7 @@ test('多种产品的送货单：待送货不扣库存；保存、确认同一�
 test('库存不够、同一种成品几张订单合计超过库存时预览就拦下，单据留在待送货，库存不动', () => {
   const f = deliveryFixture();
   try {
-    const otherSameCustomer = sales(f.store).saveOrder(
+    const otherSameCustomer = salesWrites(f.store).saveOrder(
       orderSchema.parse({
         ...f.order,
         lines: f.order.lines.map((l) => ({ ...l, id: undefined, quantity: 100 })),

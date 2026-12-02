@@ -1,4 +1,4 @@
-// 基础不放业务（检查名 core-clean）：查 server/core/ 和 shared/core/（含 server/core/schema/）里的业务表名和业务结构。
+// 基础不放业务（检查名 core-clean）：查 modules/core/server/ 和 modules/core/shared/（含 modules/core/schema/）里的业务表名和业务结构。
 // 查哪些按目录定，终态登记给了别的模块、还没搬走的文件照样查，违规一律记在“基础”。取字段在 module-core-clean-fields.ts，
 // 收窄（pick/omit 去掉字段）只在证明得了时做，证明在 module-core-clean-proof.ts。
 // - 拦什么：字符串、模板文字段、对象键里按整词出现的非基础表名；导出的 type、interface、zod 结构、const、function、class、enum
@@ -15,8 +15,8 @@ import { unwrapValue } from './module-core-clean-proof.js';
 import { tableOwner, tableOwners, tablePrefixOwners } from './module-map.js';
 import { files, isCode, scriptKind } from './module-refs.js';
 
-export const CORE_DIRS = ['server/core', 'shared/core'] as const;
-/** 这两个目录所在的模块：违规记在它名下，不按文件的终态模块记 */
+export const CORE_DIRS = ['modules/core/server', 'modules/core/shared', 'modules/core/schema'] as const;
+/** 这几个目录所在的模块：违规记在它名下，不按文件的终态模块记 */
 const CORE_MODULE = '基础';
 
 /** 别的模块的名词（一个模块一组，空格分开；自动同时认常见英语复数） */
@@ -36,66 +36,75 @@ export const businessNouns: { module: string; words: string }[] = [
 export type NotBusiness = { file: string; kind: '表名' | '结构'; name: string; field?: string; why: string };
 export const notBusiness: NotBusiness[] = [
   {
-    file: 'server/core/http/assistant-approval.ts',
+    file: 'modules/core/server/http/assistant-approval.ts',
     kind: '结构',
     name: 'reviewedAssistantGrant',
-    why: '确认卡片的凭据由基础签发，助手（server/assistant/tools/records-save.ts）和数据管理（server/admin/managed-save.ts）调它签发；业务模块不能往上用助手，只能放在基础',
+    why: '确认卡片的凭据由基础签发，助手（modules/assistant/server/tools/records-save.ts）和数据管理（modules/admin/server/managed-save.ts）调它签发；业务模块不能往上用助手，只能放在基础',
   },
   {
-    file: 'server/core/http/assistant-approval.ts',
+    file: 'modules/core/server/http/assistant-approval.ts',
     kind: '结构',
     name: 'validAssistantGrant',
-    why: '业务服务（如 server/orders/service.ts）用它验凭据；业务模块不能往上用助手，只能放在基础',
+    why: '业务服务（如 modules/sales/server/save-record.ts）用它验凭据；业务模块不能往上用助手，只能放在基础',
   },
   {
-    file: 'server/core/http/permissions.ts',
+    file: 'modules/core/server/http/permissions.ts',
     kind: '结构',
     name: 'requireSuperAdminAccount',
     why: '基础的权限规则（各模块都要用），名字里的 Account 只是和“超级模式”区分，不是账号模块的东西',
   },
   {
-    file: 'server/core/records/deletion-rules.ts',
+    file: 'modules/core/server/records/deletion-rules.ts',
     kind: '结构',
     name: 'DeletionContext',
     field: 'mark',
     why: '删除上下文里的请求标记对象，不是产品唛头',
   },
   {
-    file: 'server/core/records/deletion-rules.ts',
+    file: 'modules/core/server/records/deletion-rules.ts',
     kind: '结构',
     name: 'DeletionPlanner',
     field: 'order',
     why: '删除规划器的执行先后顺序，不是业务订单',
   },
   ...['ProblemEntry', 'ProblemFilter'].map((name) => ({
-    file: 'server/core/diagnostics/problem-log.ts',
+    file: 'modules/core/server/diagnostics/problem-log.ts',
     kind: '结构' as const,
     name,
     field: 'account',
     why: '出错记录（归基础）里记的操作人名字，只是一段文字，不是账号模块的结构',
   })),
   {
-    file: 'server/core/http/request-auth.ts',
+    file: 'modules/core/server/http/request-auth.ts',
     kind: '结构',
     name: 'RequestAuth',
     field: 'verifyPassword',
     why: '请求身份接口由基础定义、装配把账号的实现传进来（低层定义接口、高层登记）',
+  },
+  {
+    file: 'modules/core/server/http/request-auth.ts',
+    kind: '结构',
+    name: 'splitPassword',
+    why: '用户定：留在基础。只把正文里的本人密码拆出来交给 RequestAuth.verifyPassword，删除归档、数据管理在用；验密码的实现仍由账号经装配传进来',
   },
   // 用户定留在基础的两份账号文件：逐个名字登记，不整份放过，新加的名字和结构里的业务字段照样查
   ...[
     // 账号申请的种类（accountRequestKinds、AccountRequestKind）不是权限和级别，不放行：第 1 批跟账号走
     'FinancePermission', 'financePermissions', 'accountLevels', 'AccountLevel', 'accountLevelNames',
   ].map((name) => ({
-    file: 'shared/core/accounts.ts',
+    file: 'modules/core/shared/accounts.ts',
     kind: '结构' as const,
     name,
     why: '用户定：留在基础。accounts.ts 是权限和级别的叫法，基础判权限要用',
   })),
-  ...['financeOnlyAccount', 'financeOnlyApiAllowed', 'financeOnlyToolAllowed', 'financeOnlyPageAllowed'].map((name) => ({
-    file: 'shared/core/account-scope.ts',
+  ...[
+    'financeOnlyAccount', 'financeOnlyApiAllowed', 'financeOnlyToolAllowed', 'financeOnlyPageAllowed',
+    'financeViewer', 'superAdminAccount',
+  ].map((name) => ({
+    file: 'modules/core/shared/account-scope.ts',
     kind: '结构' as const,
     name,
-    why: '用户定：留在基础。account-scope.ts 是财务专用账号的范围，助手、装配、财务、业务总览在用',
+    why: '用户定：留在基础。account-scope.ts 按权限和级别判断账号的范围（财务专用账号、能不能进财务页、是不是超级管理员），各模块都在用',
   })),
 ];
 
@@ -287,8 +296,13 @@ export function scanCoreClean(
   return { violations: violations.sort(byPlace), stale: ignored.filter((item) => !used.has(item)) };
 }
 
-/** 要检查的全部基础源码文件（server/core/ 和 shared/core/，含 server/core/schema/） */
-export const coreFiles = () => CORE_DIRS.flatMap(files).filter(isCode).sort();
+/** 要检查的全部基础源码文件（modules/core/server/、modules/core/shared/、modules/core/schema/）；哪个目录没源码就报错，不静默扫 0 个 */
+export const coreFiles = () => CORE_DIRS.flatMap(coreDirFiles).sort();
+function coreDirFiles(dir: string) {
+  const found = files(dir).filter(isCode);
+  if (!found.length) throw new Error(dir + ' 下没有源码：基础搬了家先改 CORE_DIRS，不许静默扫 0 个文件');
+  return found;
+}
 
 /** 扫描全项目的基础源码 */
 export const projectCoreClean = (ignored: readonly NotBusiness[] = notBusiness) =>

@@ -1,11 +1,11 @@
-// 关联记录与修改历史（server/overview/record-context.ts）：每类业务和单据列出哪些上下游、按顺序，归档的带标记；只按编号读。内存库、虚构数据。
-import type { FlowKind } from '../../shared/business/index.js';
+// 关联记录与修改历史（modules/overview/server/record-context.ts）：每类业务和单据列出哪些上下游、按顺序，归档的带标记；只按编号读。内存库、虚构数据。
+import type { FlowKind } from '../../modules/flow/shared/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { OperationsService } from '../../server/operations/index.js';
-import { FlowService } from '../../server/flow/index.js';
-import { recordContext } from '../../server/overview/record-context.js';
-import { flowStatusText } from '../../shared/business/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import '../../modules/flow/server/index.js';
+import { recordContext } from '../../modules/overview/server/record-context.js';
+import { flowStatusText } from '../../modules/flow/shared/index.js';
 import { saveDoc } from '../support/receive-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 import { businessBase, damageOrderCost } from '../support/business-base-fixture.js';
@@ -125,7 +125,7 @@ test('关联记录只按编号读，不装配全表；单条采购单、供应�
     });
     assert.deepEqual(related(f, 'orders', f.orders[0].id), want);
     const ops = new OperationsService(f.store),
-      views = new FlowService(f.store).views;
+      views = new OperationsService(f.store).views;
     const purchase = views.purchases(true, f.purchases[0].id)[0];
     const supplier = ops.suppliers(true, f.supplier.id)[0];
     // 模拟与本次读取无关的坏明细：定向读取不得解析它。库里有约束不让写坏内容，这里临时关掉约束检查来造。

@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { createServer, request, type IncomingHttpHeaders, type IncomingMessage, type RequestListener } from 'node:http';
 import { createApp } from '../../server/app.js';
-import { AuthManager } from '../../server/accounts/index.js';
-import { type Actor, type Store, readDeployment, type Deployment, ProblemLog } from '../../server/core/index.js';
-import { permissionNames, userRoles } from '../../shared/core/accounts.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
+import { type Actor, type Store, readDeployment, type Deployment, ProblemLog } from '../../modules/core/server/index.js';
+import { permissionNames, userRoles } from '../../modules/core/shared/accounts.js';
 import { pageActor } from './actor-fixture.js';
 
 /** createApp 的选项；出错记录不给时夹具给一个内存库（testProblems），服务关掉时一起关 */

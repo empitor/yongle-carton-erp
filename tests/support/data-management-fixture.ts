@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z, ZodError } from 'zod';
-import { localAdministratorActor } from '../../server/core/index.js';
-import { DataManagementService } from '../../server/admin/data-management-service.js';
-import { userError } from '../../shared/core/user-errors.js';
-import { errorMessage } from '../../shared/core/error-message.js';
+import { localAdministratorActor } from '../../modules/core/server/index.js';
+import { DataManagementService } from '../../modules/admin/server/data-management-service.js';
+import { userError } from '../../modules/core/shared/user-errors.js';
+import { errorMessage } from '../../modules/core/shared/error-message.js';
 import { superActor } from './actor-fixture.js';
 import { businessBase } from './business-base-fixture.js';
 

@@ -1,13 +1,11 @@
-// 只做合计的几处读法：订单明细已发（server/flow/documents/shipped.ts）、生产任务的完工进度（server/flow/documents/read.ts）。
+// 只做合计的几处读法：订单明细已发（modules/flow/server/documents/shipped.ts）、生产任务的完工进度（modules/flow/server/documents/read.ts）。
 // 守的是结果：送货单、完工单各种状态混在一起时，每条订单明细已发多少、每张任务完工到哪，一个数都不能变。
-import { sales } from '../../server/sales/index.js';
-import { trackedOrder } from '../../server/orders/index.js';
+import { salesWrites } from '../support/sales-writes.js';
+import { trackedOrder } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { orderSchema } from '../../shared/business/index.js';
-import { finishedStockOfProduct } from '../../server/flow/index.js';
-import { shippedByLine } from '../../server/flow/index.js';
-import { shippedUnits } from '../../server/flow/documents/shipped.js';
+import { orderSchema } from '../../modules/sales/shared/index.js';
+import { shippedByLine, shippedUnits } from '../../modules/flow/server/documents/shipped.js';
 import { businessFixture } from '../support/flow-fixture.js';
 import { saveDoc } from '../support/receive-fixture.js';
 
@@ -49,7 +47,7 @@ test('订单明细已发：只算已出库的送货单；按订单圈出的送�
     const raw = rawStock(f),
       task = f.task('200');
     production(f, raw, { taskId: task.id, good: '100' });
-    const other = sales(f.store).saveOrder(
+    const other = salesWrites(f.store).saveOrder(
       orderSchema.parse({
         customerId: f.customer.id,
         orderDate: '2026-10-01',
@@ -58,7 +56,7 @@ test('订单明细已发：只算已出库的送货单；按订单圈出的送�
         lines: [{ productId: f.product.id, quantity: 300, unit: '只', unitPriceCents: 100 }],
       }),
     );
-    const stockId = finishedStockOfProduct(f.store, f.product.id),
+    const stockId = f.ops.finishedStockOfProduct(f.product.id),
       lineA = firstLineId(f.order),
       lineB = firstLineId(other);
     const delivery = (lines: [number, number, string][]) => ({

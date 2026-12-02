@@ -1,14 +1,15 @@
-// 本机管理员的“数据管理”（server/admin/data-management-service.ts）：谁能用、改的版本幂等、新建模板、读记录和列表显示。
+import { rows } from '../support/table-rows.js';
+// 本机管理员的“数据管理”（modules/admin/server/data-management-service.ts）：谁能用、改的版本幂等、新建模板、读记录和列表显示。
 // 删除不在数据管理命令里（data-management-delete.test.ts）。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z, ZodError } from 'zod';
-import { AppError, count, isLocalAdministrator, one, rows, type Actor } from '../../server/core/index.js';
-import { OperationsService } from '../../server/operations/index.js';
-import { FlowService } from '../../server/flow/index.js';
-import { recordStatus } from '../../src/admin/record-refs.js';
+import { AppError, count, isLocalAdministrator, one, type Actor } from '../../modules/core/server/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import { FlowService } from '../../modules/flow/server/index.js';
+import { recordStatus } from '../../modules/admin/web/record-refs.js';
 import { basics, command, firstResult } from '../support/data-management-fixture.js';
 import { superActor, actor } from '../support/actor-fixture.js';
 import { must } from '../support/read-result.js';
@@ -124,7 +125,7 @@ test('数据管理改库存品：原材料单位只有张，本机管理员也�
 
 /** 登记一笔盘点（和库存页“出入库 / 盘点”同一个服务） */
 const adjust = (flow: FlowService, item: { id: number; version: number }, who: Actor) =>
-  flow.stock.move(item.id, { action: 'adjust', quantity: '5', date: '2026-11-13', notes: '虚构', acknowledged: true, requestId: randomUUID(), expectedVersion: item.version }, who);
+  flow.ops.move(item.id, { action: 'adjust', quantity: '5', date: '2026-11-13', notes: '虚构', acknowledged: true, requestId: randomUUID(), expectedVersion: item.version }, who);
 
 test('数据管理里的库存品：读的时候带上用没用过（只补显示用的 record），用过的改种类、改关联产品在编辑窗里是只读的', () => {
   const f = basics();
@@ -187,7 +188,7 @@ test('库存品用没用过：数据管理列表、单据流转的 usage（Stock
     );
     const ids = [unused, moved, purchased, referenced, finished].map((i) => i.id);
     assert.deepEqual(
-      ids.map((id) => flow.views.usage(id)),
+      ids.map((id) => flow.ops.views.usage(id)),
       [null, 'moved', 'referenced', 'referenced', null],
       '有流水优先算 moved；只被采购明细或单据引用算 referenced',
     );
@@ -204,15 +205,15 @@ test('库存品用没用过：数据管理列表、单据流转的 usage（Stock
       statements++;
       return prepare(sql);
     };
-    const batch = flow.views.usages([...ids, ids[1], 999999]);
+    const batch = flow.ops.views.usages([...ids, ids[1], 999999]);
     db.prepare = prepare;
     assert.equal(statements, 2, '不逐条查');
-    for (const id of [...ids, 999999]) assert.equal(batch.get(id) ?? null, flow.views.usage(id), '库存品 ' + id);
+    for (const id of [...ids, 999999]) assert.equal(batch.get(id) ?? null, flow.ops.views.usage(id), '库存品 ' + id);
     assert.deepEqual([...batch.keys()].sort((a, b) => a - b), [moved.id, purchased.id, referenced.id].sort((a, b) => a - b));
-    assert.equal(flow.views.usages([]).size, 0);
+    assert.equal(flow.ops.views.usages([]).size, 0);
     // 数据管理列表给编辑窗的 usage 用的就是它，结论一样
     const listed = new Map(f.service.list('stock_items', f.who).records.map((r) => [r.record.id, r.record.usage]));
-    for (const id of ids) assert.equal(listed.get(id), flow.views.usage(id), '数据管理列表里库存品 ' + id);
+    for (const id of ids) assert.equal(listed.get(id), flow.ops.views.usage(id), '数据管理列表里库存品 ' + id);
   } finally {
     f.store.close();
   }
@@ -272,10 +273,10 @@ test('数据管理列表：待入库、已取消的到货单也显示供应商�
 });
 
 test('数据管理读记录直接调用：列表每条给显示用的 record 和编辑窗用的 input，选中的几条按编号读（含归档的）', async () => {
-  const { ManagedRecords } = await import('../../server/admin/managed-records.js');
+  const { ManagedRecords } = await import('../../modules/admin/server/managed-records.js');
   const f = basics();
   try {
-    const reader = new ManagedRecords(f.store, new FlowService(f.store));
+    const reader = new ManagedRecords(f.store, new OperationsService(f.store), new FlowService(f.store));
     const listed = reader.list('customers');
     assert.equal(listed.length, 1);
     assert.equal(listed[0].record.name, '虚构开发客户');

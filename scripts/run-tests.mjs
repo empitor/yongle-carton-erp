@@ -39,7 +39,10 @@ export const SUITE_DIRS = { release: 'tests/release/', serial: 'tests/serial/', 
 
 /** tests/ 下（含子目录）的全部文件：从 base 起的相对路径，用 / 分隔，排好序 */
 export const testTree = (base = root) =>
-  readdirSync(join(base, 'tests'), { recursive: true, withFileTypes: true })
+  ['tests', ...(existsSync(join(base, 'modules')) ? readdirSync(join(base, 'modules'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(base, 'modules', entry.name, 'tests')))
+    .map((entry) => 'modules/' + entry.name + '/tests') : [])]
+    .flatMap((dir) => readdirSync(join(base, dir), { recursive: true, withFileTypes: true }))
     .filter((e) => e.isFile())
     .map((e) => relative(base, join(e.parentPath, e.name)).replaceAll('\\', '/'))
     .sort();
@@ -79,7 +82,7 @@ function sandboxEnv() {
 
 const runner = (env) => (testArgs, quiet) =>
   new Promise((resolve) => {
-    const child = spawn(process.execPath, ['--import', 'tsx', '--test', ...testArgs], {
+    const child = spawn(process.execPath, ['--import', 'tsx', '--import', './tests/support/database-fixture.ts', '--test', ...testArgs], {
       cwd: root,
       env,
       stdio: quiet ? ['ignore', 'pipe', 'pipe'] : 'inherit',
@@ -146,7 +149,7 @@ async function main(args) {
     '--test-reporter=spec',
     '--test-reporter-destination=stdout',
     ...(coverage
-      ? ['--experimental-test-coverage', '--test-coverage-include=server/**', '--test-coverage-include=shared/**', '--test-reporter=lcov', '--test-reporter-destination=' + lcov(i)]
+      ? ['--experimental-test-coverage', '--test-coverage-include=server/**', '--test-coverage-include=shared/**', '--test-coverage-include=modules/*/{server,shared,schema}/**', '--test-reporter=lcov', '--test-reporter-destination=' + lcov(i)]
       : ['--test-reporter=./scripts/test-reporter.mjs', '--test-reporter-destination=' + timingLog(i)]),
   ];
   const results = isolated

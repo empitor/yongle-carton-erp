@@ -1,10 +1,12 @@
 // 一个拼进 SQL 的表达式能还原成哪几种文字：顺着不可变常量（跨模块的也算，经导入、对象字面量的属性）、不可变别名、
 // 本模块的片段函数和实参往下找，?: 两边都算（条件是实参给定的 true、false 时只走那一边）；字面常量的算式（+ - *、字符串相接）、
-// xs.map(() => 文字).join(文字) 这种只看个数的重复也算。形参、let、var、别的模块的函数、追不到底的都还原不出来，
+// xs.map(() => 文字).join(文字) 这种只看个数的重复也算。共用 CHECK 只在建表时展开可静态证明的列名。
+// 形参、let、var、其它模块的其余函数、追不到底的都还原不出来，
 // 有一处还原不出来就整个没有。module-own-tables-statement.ts 拼整句时用。
 import ts from 'typescript';
 import { finalModuleOf } from './module-map.js';
 import { financeIdTables } from './module-own-tables-finance.js';
+import { isSchemaDdlSplice, sharedSchemaCheck } from './module-own-tables-schema-checks.js';
 import type { Facts, FileLoader } from './module-sql.js';
 import {
   bindingDeclNode,
@@ -40,6 +42,7 @@ type Scope = {
   module: string | undefined;
   args: ReadonlyMap<ts.ParameterDeclaration, Argument>;
   seen: ReadonlySet<ts.Node>;
+  allowSharedChecks?: true;
 };
 type Argument = { expr: ts.Expression; scope: Scope };
 type Definition = { file: string; facts: Facts; expr?: ts.Expression; fn?: ts.FunctionLikeDeclaration; name?: string; decl?: ts.Node };
@@ -173,7 +176,7 @@ function isArrayTypeNode(source: ts.SourceFile, t: ts.TypeNode | undefined): boo
   return false;
 }
 
-const CORE_SQL_FILE = 'server/core/storage/sqlite/sql.ts';
+const CORE_SQL_FILE = 'modules/core/server/storage/sqlite/sql.ts';
 
 function isCoreManyCall(scope: Scope, callee: ts.Identifier): boolean {
   const b = resolveIdentifierBinding(scope.facts.source, callee);
@@ -306,7 +309,8 @@ function expandName(scope: Scope, ref: ts.Expression): Piece[] | undefined {
 
 /** 调片段函数：走进函数体，函数体里拼到哪个形参，就接着找这次传给它的实参（没传的用默认值） */
 function enterCall(scope: Scope, call: ts.CallExpression): Argument | undefined {
-  const def = definitionOf(scope, unwrapValue(call.expression));
+  const callee = unwrapValue(call.expression);
+  const def = definitionOf(scope, callee) ?? schemaCheckCall(scope, callee, call.arguments);
   const body = def?.fn && functionReturnExpr(def.fn);
   if (!def?.fn || !body || scope.seen.has(def.fn) || call.arguments.some(ts.isSpreadElement)) return undefined;
   const args = new Map<ts.ParameterDeclaration, Argument>();
@@ -317,6 +321,14 @@ function enterCall(scope: Scope, call: ts.CallExpression): Argument | undefined 
     else if (p.initializer) args.set(p, { expr: p.initializer, scope: inner });
   });
   return { expr: body, scope: inner };
+}
+
+function schemaCheckCall(scope: Scope, callee: ts.Expression, args: readonly ts.Expression[]) {
+  if (!scope.allowSharedChecks || args.length !== 1) return undefined;
+  const column = constantValue(scope, args[0]);
+  return typeof column === 'string' && /^[a-z_][a-z0-9_]*$/i.test(column)
+    ? sharedSchemaCheck(scope.file, scope.facts, scope.loader, callee)
+    : undefined;
 }
 
 function expandCall(scope: Scope, call: ts.CallExpression): Piece[] | undefined {
@@ -341,18 +353,19 @@ function heads(scope: Scope, expr: ts.Expression): string[] | undefined {
   return first ? [first[0]] : undefined;
 }
 
-const topScope = (file: string, facts: Facts, loader: FileLoader): Scope => ({
+const topScope = (file: string, facts: Facts, loader: FileLoader, expr: ts.Expression): Scope => ({
   file,
   facts,
   loader,
   module: finalModuleOf(file)?.name,
   args: new Map(),
   seen: new Set(),
+  allowSharedChecks: isSchemaDdlSplice(file, expr) ? true : undefined,
 });
 
 /** 在 file 里写着的表达式能还原成的几种文字；还原不出来是 undefined */
 export const expandAt = (file: string, facts: Facts, loader: FileLoader, expr: ts.Expression): Piece[] | undefined =>
-  expand(topScope(file, facts, loader), expr);
+  expand(topScope(file, facts, loader, expr), expr);
 
 /**
  * 这处拼接是对常量的引用、一路顺着本模块的定义、最后落在写出来的 SQL 文字上：那段文字在它定义的地方（同一个主人）整句判过。
@@ -361,7 +374,7 @@ export const expandAt = (file: string, facts: Facts, loader: FileLoader, expr: t
 export function referenceStaysInModule(file: string, facts: Facts, loader: FileLoader, expr: ts.Expression): boolean {
   const isReference = (e: ts.Expression) => ts.isIdentifier(e) || ts.isPropertyAccessExpression(e) || ts.isElementAccessExpression(e);
   if (!isReference(unwrapValue(expr))) return false;
-  let at: Argument | undefined = { expr, scope: topScope(file, facts, loader) };
+  let at: Argument | undefined = { expr, scope: topScope(file, facts, loader, expr) };
   while (at) {
     const e = unwrapValue(at.expr);
     if (finalModuleOf(at.scope.file)?.name !== at.scope.module) return false;
@@ -373,4 +386,4 @@ export function referenceStaysInModule(file: string, facts: Facts, loader: FileL
 
 /** 在 file 里写着的表达式拼进去以后可能以哪个字开头（'' 是空的）；说不准是 undefined */
 export const headsAt = (file: string, facts: Facts, loader: FileLoader, expr: ts.Expression): string[] | undefined =>
-  heads(topScope(file, facts, loader), expr);
+  heads(topScope(file, facts, loader, expr), expr);

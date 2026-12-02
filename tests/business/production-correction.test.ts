@@ -1,17 +1,17 @@
-// 更正完工单（server/flow/correction/correction.ts + production-correction-plan.ts）：超级管理员模式改合格数、报废数、领料；
+import { rows } from '../support/table-rows.js';
+// 更正完工单（modules/flow/server/correction/correction.ts + production-correction-plan.ts）：超级管理员模式改合格数、报废数、领料；
 // 本机管理员另能改完工日期、产品、生产任务。撤销原单、另出替代单，流水只追加。内存库、虚构数据。
 // 末尾一条守三种更正（到货、送货、完工）同一请求号重发交回的结果和第一次一样。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { type Actor, AppError, count, one, rows, type Store } from '../../server/core/index.js';
-import { correctDocument, planCorrection } from '../../server/flow/index.js';
-import { stockItemBatches } from '../../server/flow/index.js';
-import { originsOf } from '../../server/finance/costing/costing-origins.js';
+import { type Actor, AppError, count, one, type Store } from '../../modules/core/server/index.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
+import { originsOf } from '../../modules/finance/server/costing/costing-origins.js';
 import { must } from '../support/read-result.js';
-import { productSchema } from '../../shared/business/index.js';
+import { productSchema } from '../../modules/sales/shared/index.js';
 import { businessFixture, clerk, flowFixture } from '../support/flow-fixture.js';
 import { correctionFixture, ofKind } from '../support/receive-fixture.js';
 import { deliveryCorrectionSetup } from '../support/delivery-correction-fixture.js';
@@ -41,11 +41,11 @@ function setup(t: TestContext, good = '1000') {
     return f.base.check(d, { shipDate: '2026-10-28' }, f.actor);
   };
   const input = (id: number, extra: Record<string, unknown>) => ({ expectedVersion: f.flow.get(id).version, reason: '虚构：登记多了', ...extra });
-  const preview = (id: number, extra: Record<string, unknown>, who: Actor = superUser()) => ofKind(planCorrection(f.store, id, input(id, extra), who), 'production');
+  const preview = (id: number, extra: Record<string, unknown>, who: Actor = superUser()) => ofKind(documentCorrections.planCorrection(f.store, id, input(id, extra), who), 'production');
   const correct = (id: number, extra: Record<string, unknown>, who: Actor = superUser()) => {
     const v = input(id, extra),
-      plan = planCorrection(f.store, id, v, who);
-    return ofKind(correctDocument(f.store, id, { ...v, previewDigest: plan.previewDigest, requestId: randomUUID() }, who), 'production');
+      plan = documentCorrections.planCorrection(f.store, id, v, who);
+    return ofKind(documentCorrections.correctDocument(f.store, id, { ...v, previewDigest: plan.previewDigest, requestId: randomUUID() }, who), 'production');
   };
   const balance = (id: number) => f.ops.balance(id);
   return { ...f, task, done, ship, preview, correct, balance };
@@ -71,7 +71,7 @@ test('完工 1000 已发 800：撤销被拒，更正成 900（领料 100 → 90�
   assert.deepEqual([f.balance(f.finished.id), f.balance(f.raw.id)], [100000, 10000]);
   assert.equal(f.flow.get(f.task.id, 'task').completed, '900');
   assert.match(result.summary, /^完工单 DJ-.* 已更正为 DJ-.*：合格 1000 只 → 900 只；虚构纸板 领用 100 → 90 张/);
-  const batches = stockItemBatches(f.store, f.finished.id, { allDepleted: true });
+  const batches = f.ops.stockItemBatches(f.finished.id, { allDepleted: true });
   assert.equal(batches.unmatchedUnits, 0);
   assert.deepEqual(batches.open.map((b) => [b.documentId, b.remaining]), [[rep.id, '100']]);
   // 冲回：成品一笔 -1000、纸板一笔 +100，都按库存品合计
@@ -86,7 +86,10 @@ test('完工 1000 已发 800：撤销被拒，更正成 900（领料 100 → 90�
   const finishedBack = reversals.find((m) => m.item_id === f.finished.id),
     rawBack = reversals.find((m) => m.item_id === f.raw.id);
   assert.ok(finishedBack && rawBack);
-  const origins = originsOf(f.store.db, [{ ...finishedBack, kind: 'finished' }, { ...rawBack, kind: 'raw' }], '2026-10-01');
+  const asReversal = (m: typeof finishedBack, kind: 'finished' | 'raw') => ({
+    id: m.id, stockId: m.item_id, quantity: m.delta_units, sourceId: m.source_id, date: m.date, kind,
+  });
+  const origins = originsOf(f.store.db, [asReversal(finishedBack, 'finished'), asReversal(rawBack, 'raw')], '2026-10-01');
   assert.deepEqual(must(origins.get(finishedBack.id), '成品冲回找到的原完工入库').origin, { same: true });
   const found = must(origins.get(rawBack.id), '纸板冲回找到的原单据');
   assert.equal(found.kind === 'reversal' && found.origin?.same, true);
@@ -108,7 +111,7 @@ test('超计划只提示，“已入库”不算原单自己；加一行衬板�
   const f = setup(t);
   f.arrival('50');
   const glueIn = f.ops.items(true, f.glue.id)[0];
-  f.flow.stock.move(f.glue.id, { action: 'in', quantity: '20', date: '2026-10-20', notes: '虚构期初', acknowledged: true, requestId: randomUUID(), expectedVersion: glueIn.version }, f.actor);
+  f.ops.move(f.glue.id, { action: 'in', quantity: '20', date: '2026-10-20', notes: '虚构期初', acknowledged: true, requestId: randomUUID(), expectedVersion: glueIn.version }, f.actor);
   const over = f.preview(f.done.id, { goodQuantity: '1100' });
   assert.ok(over.warnings.some((w: string) => /超过生产计划数量.*已核对入库 0 只/.test(w)), over.warnings.join('|'));
   const first = f.correct(f.done.id, { goodQuantity: '1100', materials: [{ index: 0, issued: '100' }, { stockId: f.glue.id, issued: '20', returned: '5' }] });
@@ -122,7 +125,7 @@ test('超计划只提示，“已入库”不算原单自己；加一行衬板�
 
 test('本机管理员换产品（换成品库存）、不挂任务、改完工日期：两个成品库存、任务已入库都对', (t) => {
   const f = setup(t, '300');
-  const other = sales(f.store).createProduct(productSchema.parse({ name: '虚构另一款纸箱' }));
+  const other = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构另一款纸箱' }));
   const plan = f.preview(f.done.id, { productId: other.id, taskId: null, date: '2026-10-26' }, f.actor);
   assert.deepEqual([plan.product.before.name, plan.product.after.name], ['虚构纸箱', '虚构另一款纸箱']);
   assert.equal(count(f.store.db, 'SELECT count(*) n FROM stock_items WHERE product_id=?', other.id), 0, '预览不建成品库存');
@@ -137,8 +140,8 @@ test('本机管理员换产品（换成品库存）、不挂任务、改完工�
 test('同一请求号重发：到货、送货、完工三种更正交回的结果都和第一次一样', (t) => {
   /** 先出方案、按摘要提交一次，再用同一个请求号原样重发：返回两次的结果 */
   const twice = (store: Store, id: number, v: Record<string, unknown>, who: Actor) => {
-    const request = { ...v, previewDigest: planCorrection(store, id, v, who).previewDigest, requestId: randomUUID() };
-    return [correctDocument(store, id, request, who), correctDocument(store, id, request, who)];
+    const request = { ...v, previewDigest: documentCorrections.planCorrection(store, id, v, who).previewDigest, requestId: randomUUID() };
+    return [documentCorrections.correctDocument(store, id, request, who), documentCorrections.correctDocument(store, id, request, who)];
   };
   const base = flowFixture(),
     a = { ...base, ...correctionFixture(base, clerk) };

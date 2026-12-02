@@ -1,18 +1,18 @@
 // 财务事件的金额：启用前单据、0 元单据、缺数量还是缺价格、更正单直接入账（全部是虚构数据，只用内存库）
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Store, count } from '../../server/core/index.js';
-import { orderTaxSnapshot } from '../../shared/business/index.js';
-import { FinanceEvents } from '../../server/finance/events/events.js';
-import { FinanceReports } from '../../server/finance/reports/reports.js';
-import { FinanceMonthly } from '../../server/finance/reports/monthly.js';
-import { FinanceEventVouchers } from '../../server/finance/events/event-voucher.js';
-import { FinanceEventHandling } from '../../server/finance/events/event-handling.js';
-import { FinanceClosing } from '../../server/finance/reports/closing.js';
+import { Store, count } from '../../modules/core/server/index.js';
+import { orderTaxSnapshot } from '../../modules/sales/shared/index.js';
+import { FinanceEvents } from '../../modules/finance/server/events/events.js';
+import { FinanceReports } from '../../modules/finance/server/reports/reports.js';
+import { FinanceMonthly } from '../../modules/finance/server/reports/monthly.js';
+import { FinanceEventVouchers } from '../../modules/finance/server/events/event-voucher.js';
+import { FinanceEventHandling } from '../../modules/finance/server/events/event-handling.js';
+import { FinanceClosing } from '../../modules/finance/server/reports/closing.js';
 import { maker, newSettings, physical, deliveryDoc, arrivalDoc, event, eventsStep, setDoc } from './finance-fixture.js';
-import { evaluateSource } from '../../server/finance/events/event-evaluate.js';
+import { evaluateSource } from '../../modules/finance/server/events/event-evaluate.js';
 import { businessChanges } from '../support/business-changes-fixture.js';
-import { readSnapshot } from '../../server/finance/events/source-snapshot.js';
+import { readSnapshot } from '../../modules/finance/server/events/source-snapshot.js';
 
 test('启用前的单据启用后被改（补价格、编辑、冲销）：仍算启用前，不生成事件，结账不卡', () => {
   const s = new Store(':memory:');

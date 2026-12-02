@@ -2,7 +2,8 @@
 // 另扫 src/：只有 src/ui 的请求入口直接调 fetch，上传只走 uploadFile。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { files, isWebPath } from '../checks/module-refs.js';
 import { z } from 'zod';
 import {
   authorizedRequest,
@@ -14,11 +15,11 @@ import {
   serviceUnavailable,
   tokenRequest,
   uploadFile,
-} from '../../src/ui/http.js';
-import { readJson } from '../../src/ui/read-body.js';
+} from '../../modules/core/web/http.js';
+import { readJson } from '../../modules/core/web/read-body.js';
 // 测 userError 翻译业务字段名时需要加载业务模块的栏目登记
-import '../../shared/business/index.js';
-import { userError } from '../../shared/core/user-errors.js';
+import "../../shared/business-pages/index.js";
+import { userError } from '../../modules/core/shared/user-errors.js';
 import { json, signedIn, stubBrowser } from '../support/browser-fixture.js';
 
 const text = (status: number, body: string, type = 'text/plain') =>
@@ -191,15 +192,13 @@ test('网络断开、响应丢了：请求入口统一说中文，不露浏览�
  * 名单只列真调 fetch 的；多了少了下面那条测试都会报。
  */
 const fetchEntries: Record<string, string> = {
-  'src/ui/http.ts': 'request：所有请求（call() 经的 authorizedRequest、tokenRequest、uploadFile）都经它发',
-  'src/ui/auth-state.ts':
-    'useAuthState 轮询登录状态：http.ts 引用 auth-state.ts，反过来用 request 会循环；轮询失败本来就不报也不提示',
-  'src/ui/problem-report.ts':
+  'modules/core/web/http.ts': 'request：所有请求（call() 经的 authorizedRequest、tokenRequest、uploadFile）都经它发',
+  'modules/core/web/problem-report.ts':
     '把页面问题报给服务端：http.ts 失败时调它上报，它自己再经 request 发，报失败又会再报',
 };
 
 test('只有 src/ui 的请求入口直接调浏览器的 fetch，别处都经入口发请求', () => {
-  const callers = sourceFiles('src').filter((file) =>
+  const callers = sourceFiles().filter((file) =>
     /\bfetch\s*\(|\b(?:globalThis|window|self)\.fetch\b/.test(readFileSync(file, 'utf8')),
   );
   const entries = Object.keys(fetchEntries);
@@ -218,8 +217,8 @@ function uploadProblems(file: string, text: string): string[] {
 
 // 不写死文件名单：请求收进各模块的接口文件以后名单会变，所以扫 src 全部文件。
 test('上传只走 src/ui 的 uploadFile：别处不自己拼文件正文发请求，发往上传地址的文件都调 uploadFile', () => {
-  const files = sourceFiles('src')
-    .filter((file) => file !== 'src/ui/http.ts')
+  const files = sourceFiles()
+    .filter((file) => file !== 'modules/core/web/http.ts')
     .map((file) => ({ file, text: readFileSync(file, 'utf8') }));
   const uploaders = files.filter((f) => uploadAddress.test(f.text));
   assert.ok(uploaders.length >= 4, '应当找得到发上传请求的文件：' + uploaders.map((f) => f.file).join('、'));
@@ -230,8 +229,8 @@ test('上传检查认得接口表的写法：用 call() 发上传地址（正文
   const sample = `import { call } from '../ui/index';
 const inbox = call<InboxApi>();
 export const upload = (body: { name: string }) => inbox('POST /inbox/upload', { body });`;
-  assert.deepEqual(uploadProblems('src/inbox/__upload_probe__.ts', sample), [
-    'src/inbox/__upload_probe__.ts：发往上传地址却没调 uploadFile，改用 src/ui 的 uploadFile 发',
+  assert.deepEqual(uploadProblems('modules/inbox/web/__upload_probe__.ts', sample), [
+    'modules/inbox/web/__upload_probe__.ts：发往上传地址却没调 uploadFile，改用 src/ui 的 uploadFile 发',
   ]);
 });
 
@@ -344,24 +343,13 @@ test('报错路径或文字里是 toString、constructor 这类对象自带的�
 
 
 test('前端直接读接口的地方不再自己 .json()：网关错误页不报英文语法错误，401 回登录页', () => {
-  const files: string[] = [];
-  const walk = (dir: string) => {
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      const path = dir + '/' + e.name;
-      if (e.isDirectory()) {
-        walk(path);
-      } else if (/\.(ts|tsx)$/.test(e.name)) files.push(path);
-    }
-  };
-  walk('src');
+  const files = sourceFiles();
   assert.ok(files.length > 50);
   for (const file of files) assert.doesNotMatch(readFileSync(file, 'utf8'), /\.json\(\)/, file);
 });
 
 
 /** dir 下所有 .ts、.tsx 文件（相对路径，用 / 分隔） */
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? sourceFiles(dir + '/' + e.name) : /\.tsx?$/.test(e.name) ? [dir + '/' + e.name] : [],
-  );
+function sourceFiles(): string[] {
+  return [...files('src'), ...files('modules')].filter((file) => isWebPath(file) && /\.tsx?$/.test(file));
 }

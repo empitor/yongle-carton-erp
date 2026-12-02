@@ -1,6 +1,7 @@
+import { isWebPath } from './module-refs.js';
 /**
  * 前端请求后端接口也按模块管：每个前端模块只能请求自己对应的后端模块和它能用的后端模块的地址。
- * 要用别的模块的数据，走 src/ui/slots.tsx 里的服务接口（由那个模块实现、src/slots.ts 装配），不直接请求它的地址。
+ * 要用别的模块的数据，走 modules/core/web/slots.tsx 里的服务接口（由那个模块实现、src/slots.ts 装配），不直接请求它的地址。
  * 地址归哪个后端模块按前缀登记在 tests/checks/module-map.ts 的 apiOwners（最长前缀算数，这里按现在的主人查）；
  * 新加的后端地址没登记会被拦下，登记了却没有路由的也拦。
  */
@@ -10,20 +11,24 @@ import { test } from 'node:test';
 import { apiOwner, apiOwners, ownerModule } from './module-map.js';
 import { all } from './module-refs.js';
 import { apiScanner } from './module-boundaries-api.js';
-import { hasRouteUnder } from './server-routes.js';
+import { hasRouteUnder, serverRouteList } from './server-routes.js';
 
 const apiAllow: Record<string, string[]> = {
-  // 每个页面的登录状态和凭证刷新都由前端基础读 /auth/state。
-  '前端-基础': ['基础', '账号'],
-  '前端-业务': ['基础', '客户产品订单', '采购库存', '单据流转', '删除归档', '订单服务', '业务总览'],
+  '前端-基础': ['基础'],
+  '前端-账号': ['账号'],
+  '前端-AI': ['AI接入'],
+  '前端-删除归档': ['删除归档'],
+  '前端-客户产品订单': ['客户产品订单'],
+  '前端-采购库存': ['采购库存'],
+  '前端-单据流转': ['单据流转'],
+  '前端-业务总览': ['业务总览'],
   '前端-单据导出': ['单据导出'],
   '前端-系统资料': ['系统资料'],
   '前端-财务': ['基础', '财务'],
   '前端-收件箱': ['收件箱'],
   '前端-识别': ['基础', 'AI接入', '采购库存', '单据流转', '业务总览', '识别导入'],
-  // AI 接入没有自己的页面，模型和提示词设置页在数据管理
-  '前端-管理': ['基础', '账号', 'AI接入', '数据管理'],
-  '前端-助手': ['基础', '账号', '助手'],
+  '前端-管理': ['基础', '数据管理'],
+  '前端-助手': ['基础', '助手'],
 };
 /** 现在的主人（登记在 module-map.ts） */
 const ownerNow = (path: string) => apiOwner(path, 'now');
@@ -34,8 +39,8 @@ type ApiSample = { name: string; file: string; code: string; expect: string[]; v
 let apiProbeCount = 0;
 /** 每条样例各用一个文件名，同一批里不能重名 */
 const apiProbe = (dir: string) => dir + '__api_probe_' + ++apiProbeCount + '__.tsx';
-const head = `import { call, uploadFile } from '../ui/index';
-import { authorizedRequest } from '../ui/http';
+const head = `import { call, uploadFile } from '../../core/web/index';
+import { authorizedRequest } from '../../core/web/http';
 import { exportHref } from './fin-api';
 import { ExportLink } from './layout';
 declare const id: number;
@@ -44,7 +49,7 @@ declare const cond: boolean;
 /** 财务前端的样例：名字、代码（自动补上 head）、取出的地址、该判的结果 */
 const fin = (name: string, code: string, expect: string[], violation?: ApiSample['violation']): ApiSample => ({
   name,
-  file: apiProbe('src/finance/'),
+  file: apiProbe('modules/finance/web/'),
   code: head + code,
   expect,
   violation,
@@ -53,8 +58,8 @@ const fin = (name: string, code: string, expect: string[], violation?: ApiSample
 const apiSamples: ApiSample[] = [
   // ---------- 必须拦住 ----------
   fin('财务前端直接 fetch 没登记的模块', `export const probe = () => fetch('/api/unregistered-module/probe');`, ['/unregistered-module/probe'], '没登记'),
-  fin('财务前端先存进变量再请求订单服务的地址', `export function probe() { const path = '/customers'; return authorizedRequest(path, undefined, 'GET'); }`, ['/customers'], '越界'),
-  fin('财务前端模板字符串请求订单服务', 'export const probe = () => authorizedRequest(`/customers/${id}`, undefined, "GET");', ['/customers/:id'], '越界'),
+  fin('财务前端先存进变量再请求客户产品订单的地址', `export function probe() { const path = '/customers'; return authorizedRequest(path, undefined, 'GET'); }`, ['/customers'], '越界'),
+  fin('财务前端模板字符串请求客户产品订单', 'export const probe = () => authorizedRequest(`/customers/${id}`, undefined, "GET");', ['/customers/:id'], '越界'),
   fin('财务前端拼出来的 /api 地址（不在请求函数里）', `export const url = '/api/customers/' + id + '/x';`, ['/customers/:id/x'], '越界'),
   fin('请求函数参数里没登记的根前缀（不带 /api 也报）', `export const probe = () => authorizedRequest('/unregistered/x', undefined, 'GET');`, ['/unregistered/x'], '没登记'),
   fin('三元：两边都算', `export const probe = () => authorizedRequest(cond ? '/customers' : '/suppliers', undefined, 'GET');`, ['/customers', '/suppliers'], '越界'),
@@ -151,8 +156,8 @@ export const Probe = () => <p>/api/customers 是业务的地址</p>;`,
   ),
   {
     name: '借用别的模块的组件：组件自己请求的地址算在组件所在文件，借用处不算',
-    file: apiProbe('src/admin/'),
-    code: `import { DatabaseDeleteDialog } from '../recordkit/index';\nexport const Probe = () => <DatabaseDeleteDialog {...({} as any)} />;`,
+    file: apiProbe('modules/admin/web/'),
+    code: `import { OperationsParts } from '../operations/index';\nexport const Probe = () => <OperationsParts.MovementDialog {...({} as any)} />;`,
     expect: [],
   },
 ];
@@ -170,10 +175,10 @@ test('前端每个模块只请求自己和能用的后端模块的接口，别�
     for (const r of api.refs(f, readFileSync(f, 'utf8'))) {
       const owner = ownerNow(r.path);
       if (!owner) bad.push(f + ':' + r.line + '：' + r.path + ' 没登记属于哪个后端模块（' + r.via + '），在 tests/checks/module-map.ts 的 apiOwners 按前缀登记');
-      else if (f.startsWith('src/') && from !== '前端-装配' && !apiAllow[from]?.includes(owner))
+      else if (isWebPath(f) && from !== '前端-装配' && !apiAllow[from]?.includes(owner))
         bad.push(
           f + ':' + r.line + '（' + from + '）→ ' + r.path + '（' + owner + '，' + r.via + '）：' + from + '不能请求' + owner +
-            '的地址。别的模块的数据走 src/ui/slots.tsx 的服务接口（由那个模块实现、src/slots.ts 装配），或借用那个模块经入口给的组件、函数',
+            '的地址。别的模块的数据走 modules/core/web/slots.tsx 的服务接口（由那个模块实现、src/slots.ts 装配），或借用那个模块经入口给的组件、函数',
         );
     }
   }
@@ -206,4 +211,23 @@ test('登记的每个地址前缀在服务端都还挂着路由，前端模块�
     Object.values(apiAllow).flat().filter((m) => !owners.has(m)).map((m) => m + '：module-map.ts 的 apiOwners 里没有现在归这个模块的前缀，从本文件的 apiAllow 删掉或先在那里登记它的前缀'),
     [],
   );
+});
+
+test('采购库存拥有采购、仓储和订货单路由，归档和成品批次保留原挂载', () => {
+  const routes = serverRouteList();
+  const archive = routes.filter(({ path }) => path === '/purchases/batch');
+  assert.deepEqual(archive, [{ method: 'POST', path: '/purchases/batch', file: 'modules/lifecycle/server/lifecycle-router.ts' }]);
+  const batches = routes.filter(({ path }) => path === '/flow/stock-batches/:id');
+  assert.deepEqual(batches, [{ method: 'GET', path: '/flow/stock-batches/:id', file: 'modules/flow/server/router.ts' }]);
+  assert.equal(ownerNow('/purchases/batch'), '删除归档');
+  assert.equal(ownerNow('/flow/stock-batches/:id'), '单据流转');
+  for (const prefix of ['/purchases', '/warehouse', '/order-batches']) {
+    const found = routes.filter(({ path }) => path !== '/purchases/batch' && (path === prefix || path.startsWith(prefix + '/')));
+    assert.ok(found.length, prefix);
+    for (const { path, file } of found) {
+      assert.equal(file, 'modules/operations/server/router.ts', path);
+      assert.equal(ownerNow(path), '采购库存', path);
+      assert.equal(apiOwner(path, 'final'), '采购库存', path);
+    }
+  }
 });

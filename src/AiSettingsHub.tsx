@@ -1,13 +1,15 @@
-import { businessSettingsTab } from '../shared/assistant/index';
-import { pageHref, pageParams } from '../shared/core/index';
-import { useEffect, useState } from 'react';
-import { AiSettingsPage, PromptSettingsPage } from './admin/index';
-import { ChannelSettings } from './inbox/index';
-import type { AuthState } from './ui/index';
-import { promptModules } from '../shared/ai/index';
-import { AssistantPlugins } from './assistant/index';
-import { DocumentTemplateSettings } from './documents/index';
+import { businessSettingsTab } from '../modules/assistant/shared/index';
+import { pageHref, pageParams } from '../modules/core/shared/index';
+import { lazy, useEffect, useState } from 'react';
+import { ChannelSettings } from '../modules/inbox/web/index';
+import type { AuthState } from '../modules/core/web/index';
+import { promptModules } from '../modules/ai/shared/index';
+import { AssistantPlugins } from '../modules/assistant/web/index';
+import { DocumentTemplateSettings } from '../modules/documents/web/index';
 import { settingsTabsOf } from './app-shell';
+
+const AiSettingsPage = lazy(() => import('../modules/ai/web/pages').then((m) => ({ default: m.AiSettingsPage })));
+const PromptSettingsPage = lazy(() => import('../modules/ai/web/pages').then((m) => ({ default: m.PromptSettingsPage })));
 
 /**
  * 设置：页签和财务各页用同一套样式（record-view-tabs fin-tabs）。
@@ -33,7 +35,6 @@ export default function AiSettingsHub({ actor }: { actor: NonNullable<AuthState[
   // 一个页签都没有的账号（只读、出纳）侧栏没有设置，从链接进来只说一句。
   if (!tabs.length) return <p className="adm-muted" role="note">当前账号没有可改的设置。</p>;
   const tab = shown(hashTab) ? hashTab : businessSettingsTab;
-  const module = promptModules.find((item) => item.id === promptKind) ?? promptModules[0];
   return (
     <div className="adm-settings">
       <nav
@@ -75,35 +76,42 @@ export default function AiSettingsHub({ actor }: { actor: NonNullable<AuthState[
         </section>
       )}
       {shown('prompts') && (
-        <section role="tabpanel" aria-label="提示词" hidden={tab !== 'prompts'}>
-          <div className="adm-prompt-module">
-            <label className="adm-prompt-module-pick">
-              <span>用于</span>
-              <select
-                aria-label="提示词用于"
-                value={module.id}
-                onChange={(e) => setPromptKind(e.target.value)}
-              >
-                {promptModules.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p className="adm-muted" role="note">
-              {module.description} {module.usage.replace(/（[^）]*接入[^）]*）$/, '')}
-            </p>
-          </div>
-          {/* 提示词要在超级管理员模式里才能改（本机管理员一直算在模式里），没进时只读 */}
-          <PromptSettingsPage
-            key={module.id}
-            purpose={module.purpose}
-            module={module.id}
-            editable={Boolean(actor.superAdminMode)}
-          />
-        </section>
+        <PromptTab
+          hidden={tab !== 'prompts'}
+          kind={promptKind}
+          select={setPromptKind}
+          editable={Boolean(actor.superAdminMode)}
+        />
       )}
     </div>
+  );
+}
+
+function PromptTab({ hidden, kind, select, editable }: {
+  hidden: boolean;
+  kind: string;
+  select: (kind: string) => void;
+  editable: boolean;
+}) {
+  const module = promptModules.find((item) => item.id === kind) ?? promptModules[0];
+  return (
+    <section role="tabpanel" aria-label="提示词" hidden={hidden}>
+      <div className="adm-prompt-module">
+        <label className="adm-prompt-module-pick">
+          <span>用于</span>
+          <select aria-label="提示词用于" value={module.id} onChange={(e) => select(e.target.value)}>
+            {promptModules.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="adm-muted" role="note">
+          {module.description} {module.usage.replace(/（[^）]*接入[^）]*）$/, '')}
+        </p>
+      </div>
+      <PromptSettingsPage key={module.id} purpose={module.purpose} module={module.id} editable={editable} />
+    </section>
   );
 }

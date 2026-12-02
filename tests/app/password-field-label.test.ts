@@ -1,13 +1,13 @@
-// 密码框（src/ui/PasswordField.tsx）只画框和显示按钮，标签由调用方包：新建账号窗的“初始密码”包 FormField，
+// 密码框（modules/core/web/PasswordField.tsx）只画框和显示按钮，标签由调用方包：新建账号窗的“初始密码”包 FormField，
 // 和“用户名”“级别”同一个标签样子、带必填星号，外层是 label.field（必填引导和界面检查按它找）；
 // 改密表单照旧包 label.password-field、不带星号。渲染成 HTML，虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { CreateDialog } from '../../src/admin/AccountDialogs.js';
+import { CreateDialog } from '../../modules/accounts/web/AccountDialogs.js';
 import ChangePasswordForm from '../../src/ChangePasswordForm.js';
-import { PasswordField, SlotProvider } from '../../src/ui/index.js';
+import { PasswordField, SlotProvider } from '../../modules/core/web/index.js';
 
 /** 一个字段的标签那一段：标签外层的 class、有没有星号 */
 function labelOf(html: string, text: string) {

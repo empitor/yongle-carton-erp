@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BrandLogo, useAuthState } from './ui/index';
+import { BrandLogo, useAuthState } from '../modules/core/web/index';
 import { FilingLine } from './FilingLine';
 
 /* 登录页、强制改密页共用的外框和出错提示。 */

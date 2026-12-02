@@ -1,9 +1,10 @@
+import { isServerPath } from './module-refs.js';
 // 读也只由主人（检查名 own-tables）：按终态模块表，服务端每个文件的 SQL 只碰自己模块的表，往下读也不行。
 // 用它的：module-own-tables.test.ts（全项目和 module-baseline/own-tables.json 比，只许变小）。
 // - 拦什么：SQL 里读、写、建（含建索引、建触发器、建虚表）、删终态主人不是本文件终态模块的表（连读基础的归档标记、审计表、自增序列表也拦）；
 //   表名位置是拼出来的读写和建表（含 FROM (${relation})、名字后半截是拼的 cus${x}）；IN、NOT IN 后面直接跟的表名；拼进从别的模块导入的
 //   SQL 片段（来源是写出来的含 FROM、JOIN 或裸 IN 表名的文字，经默认导出、转出也算）；交给读写库函数的 SQL 不是本文件写出来的，
-//   或整句里拼进了证明不了的值。server/core/schema/ 和根目录装配也不整类放过（第 9 批建表搬回各模块）。
+//   或整句里拼进了证明不了的值。modules/core/schema/ 和根目录装配也不整类放过（第 9 批建表搬回各模块）。
 // - 证明不了就报：只在能确定的时候放过——写出来的 SQL 文字；能追到写出来的字面量的不可变常量（经导入，跨模块的也算；全程只读的
 //   对象字面量（含 as const）的属性；两边都是字面常量的 + - * 算式和字符串相接）；本模块的片段函数带着这次的实参；登记过的例外且
 //   每一处都对得上；证明得了未篡改的真数组的 map(() => 常量).join(常量)。
@@ -51,7 +52,7 @@ const isSqliteReadOnly = (table: string) => SQLITE_READ_ONLY.has(table) || table
  * 形参的 method；param 得是调用处查 SQL 的那个位置（module-sql-calls.ts 的 SQL_ARG）。别的照报，任一项过期即失败。
  */
 export type ForeignSqlException = { file: string; fn: string; connection: number; param: number; method: string; why: string };
-const sqlFile = 'server/core/storage/sqlite/sql.ts';
+const sqlFile = 'modules/core/server/storage/sqlite/sql.ts';
 export const foreignSqlExceptions: ForeignSqlException[] = [
   { file: sqlFile, fn: 'one', connection: 0, param: 2, method: 'prepare', why: '读单行入口：把自己的 sql 形参转交 db.prepare' },
   { file: sqlFile, fn: 'many', connection: 0, param: 2, method: 'prepare', why: '读多行入口：把自己的 sql 形参转交 db.prepare' },
@@ -164,6 +165,7 @@ function factsWithResolver(facts: Facts, resolveImport: ImportResolver): Facts {
   const calls = collectSqlCalls(facts.source, resolveImport);
   return {
     writes: facts.writes,
+    triggerTargets: facts.triggerTargets,
     dynamicWrites: facts.dynamicWrites,
     reads: facts.reads,
     dynamicReads: facts.dynamicReads,
@@ -213,7 +215,7 @@ export function ownTableViolations(file: string, facts: Facts = sqlFacts(file), 
   return out;
 }
 
-const serverFiles = () => all.filter((f) => f.startsWith('server/'));
+const serverFiles = () => all.filter((f) => isServerPath(f));
 
 /** 登记了 foreignSqlExceptions 却文件不在、函数不在、不再原样把那个形参交给那个连接形参，或 param 不是调用处查 SQL 的位置的过期项 */
 export const staleForeignSqlExceptions = (

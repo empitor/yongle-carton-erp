@@ -1,8 +1,8 @@
-// 浮在顶层的弹出列表怎么摆（src/ui/popup-position.ts）：“更多”菜单和可搜索下拉共用一套。
+// 浮在顶层的弹出列表怎么摆（modules/core/web/popup-position.ts）：“更多”菜单和可搜索下拉共用一套。
 // 列表放进浏览器顶层、按触发它的元素在屏幕上的位置摆，不再被表格、窗口正文、详情面板截掉；这里测往哪边开、给多高、摆在哪。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { popupSide, popupSpot } from '../../src/ui/popup-position.js';
+import { popupSide, popupSpot } from '../../modules/core/web/popup-position.js';
 
 const screen = { top: 0, left: 0, right: 1280, bottom: 900 };
 const field = (top: number, left = 100, width = 300) => ({ top, bottom: top + 32, left, right: left + width });

@@ -5,6 +5,7 @@
     "src/main.tsx",
     "scripts/**/*.{mjs,ts,mts}",
     "tests/**/*.test.{ts,mjs}",
+    "modules/*/tests/**/*.test.{ts,mjs}",
     "vite.config.ts",
     "tests/release/**/*.{ts,mjs}",
     "tests/serial/**/*.{ts,mjs}",
@@ -15,7 +16,10 @@
     "shared/**/*.{ts,tsx}",
     "src/**/*.{ts,tsx}",
     "scripts/**/*.{mjs,ts,mts}",
-    "tests/**/*.{ts,mjs}"
+    "tests/**/*.{ts,mjs}",
+    "modules/*/{server,shared,schema}/**/*.{ts,tsx,mjs}",
+    "modules/*/web/**/*.{ts,tsx}",
+    "modules/*/tests/**/*.{ts,mjs}"
   ],
   "ignoreBinaries": [
     "taskkill.exe"

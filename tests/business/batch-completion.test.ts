@@ -1,20 +1,21 @@
-// 整批登记完工（server/flow/production/batch-completion.ts、production-completion.ts）：预览不扣库存、共用纸板按产量比例分，
+import { rows } from '../support/table-rows.js';
+// 整批登记完工（modules/flow/server/production/batch-completion.ts、production-completion.ts）：预览不扣库存、共用纸板按产量比例分，
 // 版本变化、库存不足整批拒绝，只登记稍后核对入库，剩余量扣掉待入库的，不挂任务的完工同一个入口。单张完工见 production-completion-single.test.ts。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store, count, one, parseStoredJson, rows } from '../../server/core/index.js';
-import { ManualProductionCompletion } from '../../server/flow/production/production-completion.js';
-import { ProductionCompletion } from '../../server/flow/index.js';
-import { today } from '../../shared/core/domain.js';
-import { AUDIT_SOURCE } from '../../shared/core/audit-sources.js';
-import { changeLifecycle } from '../../server/lifecycle/index.js';
-import { assistantProductionCompletionSchema, type FlowDocView } from '../../shared/business/index.js';
-import { AuthManager } from '../../server/accounts/index.js';
+import { Store, count, one, parseStoredJson } from '../../modules/core/server/index.js';
+import { ManualProductionCompletion } from '../../modules/flow/server/production/production-completion.js';
+import { flowActions } from '../../modules/flow/server/index.js';
+import { today } from '../../modules/core/shared/domain.js';
+import { AUDIT_SOURCE } from '../../modules/core/shared/audit-sources.js';
+import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { flowForAssistant, type FlowDocView } from '../../modules/flow/shared/index.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
 import { startHttp } from '../support/http-fixture.js';
-import { completionFixture as fixture } from './completion-fixture.js';
+import { completionFixture as fixture } from '../../modules/flow/tests/completion-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
 
@@ -108,12 +109,12 @@ test('批量完工入哪个成品库存由产品决定：没有就按产品新�
     f.store.markArchived('stock_items', parked.id, actor.id);
     // 入哪个成品库存不用指定，参数里也没有这一项
     assert.throws(() =>
-      new ProductionCompletion(f.store).execute({ ...f.input(), finishedStocks: [{ taskId: first.id, stockId: parked.id }] }, actor),
+      new flowActions.ProductionCompletion(f.store).execute({ ...f.input(), finishedStocks: [{ taskId: first.id, stockId: parked.id }] }, actor),
     );
     assert.equal(f.flow.list('production').length, 0);
     assert.equal(f.store.archived('stock_items', parked.id), true);
     // 批次备注：一次登记写一句，生成的每张完工单都记上
-    const result = new ProductionCompletion(f.store).execute({ ...f.input(), notes: '  这批用的B楞纸板，边上有点潮  ' }, actor);
+    const result = new flowActions.ProductionCompletion(f.store).execute({ ...f.input(), notes: '  这批用的B楞纸板，边上有点潮  ' }, actor);
     const docs = f.flow.list('production');
     assert.equal(docs.length, 2);
     for (const d of docs) assert.equal(d.notes, '这批用的B楞纸板，边上有点潮');
@@ -179,7 +180,7 @@ test('只登记、稍后核对入库：同一组输入和直接入库拆得一�
     // 存待入库走的是单张完工的保存服务，每张都有“新建待核对单据”的审计
     assert.equal(auditCount(a.store, 'create-draft'), 2);
     // 同一组输入直接入库：拆分（合格、报废、用料、操作人、日期、批次备注）完全一样
-    const direct = new ProductionCompletion(b.store).execute({ ...b.input(), quantities: quantities(b), notes: '虚构批次：边上有点潮' }, actor);
+    const direct = new flowActions.ProductionCompletion(b.store).execute({ ...b.input(), quantities: quantities(b), notes: '虚构批次：边上有点潮' }, actor);
     assert.equal(direct.pending, false);
     const stocked = b.flow.list('production');
     assert.deepEqual(split(pending), split(stocked));
@@ -220,17 +221,17 @@ test('只登记：库存够不够照单张待入库的规则（登记不拦、�
   try {
     const short = { ...f.input(), materials: [{ stockId: f.raw.id, unit: '张', issued: '500', returned: '0' }] };
     // 直接入库：库存不够整批拒绝
-    assert.throws(() => new ProductionCompletion(f.store).execute(short, actor), /库存不足/);
+    assert.throws(() => new flowActions.ProductionCompletion(f.store).execute(short, actor), /库存不足/);
     assert.equal(f.flow.list('production').length, 0);
     // 只登记：和单张完工存成待入库一样不拦，核对入库时才拦
-    assert.equal(new ProductionCompletion(f.store).execute({ ...short, pending: true }, actor).results.length, 2);
+    assert.equal(new flowActions.ProductionCompletion(f.store).execute({ ...short, pending: true }, actor).results.length, 2);
     assert.equal(f.ops.balance(f.raw.id), 100000);
     const first = f.flow.list('production')[0];
     assert.throws(() => {
       f.base.check(first, {}, actor);
     }, /库存不足/);
     assert.equal(f.ops.balance(f.raw.id), 100000);
-    assert.throws(() => new ProductionCompletion(f.store).execute({ ...f.input(), pending: true }, { ...actor, permissions: [] }), /权限/);
+    assert.throws(() => new flowActions.ProductionCompletion(f.store).execute({ ...f.input(), pending: true }, { ...actor, permissions: [] }), /权限/);
   } finally {
     f.store.close();
   }
@@ -243,7 +244,7 @@ test('只登记中途一张出错（产品归档了）：整批不写，失败�
     assert.ok(product);
     assert.ok(changeLifecycle(f.store, 'products', { action: 'archive', items: [{ id: product.id, version: product.version }] }, actor).results[0].success);
     const movements = movementCount(f.store);
-    assert.throws(() => new ProductionCompletion(f.store).execute({ ...f.input(), pending: true }, actor), /关联产品不可用/);
+    assert.throws(() => new flowActions.ProductionCompletion(f.store).execute({ ...f.input(), pending: true }, actor), /关联产品不可用/);
     assert.equal(f.flow.list('production').length, 0);
     assert.ok(f.flow.list('task').every((t) => t.status === 'confirmed'));
     assert.equal(f.ops.items(true).filter((s) => s.kind === 'finished').length, 0);
@@ -259,12 +260,12 @@ test('剩余量扣掉待入库的完工单：先登记过全部剩余量的，�
   const f = fixture();
   try {
     const one = (extra: object) => ({ ...f.input(), taskIds: [f.tasks[0].id], quantities: [{ taskId: f.tasks[0].id, goodQuantity: '3', scrapQuantity: '0' }], ...extra });
-    new ProductionCompletion(f.store).execute(one({ pending: true }), actor);
+    new flowActions.ProductionCompletion(f.store).execute(one({ pending: true }), actor);
     for (const pending of [true, false])
-      assert.throws(() => new ProductionCompletion(f.store).execute(one({ pending }), actor), /剩下的数量已经登记过完工，在等核对入库/);
+      assert.throws(() => new flowActions.ProductionCompletion(f.store).execute(one({ pending }), actor), /剩下的数量已经登记过完工，在等核对入库/);
     assert.equal(f.flow.list('production').length, 1);
     const all = (extra: object = {}) =>
-      new ProductionCompletion(f.store).execute({ ...f.input(), taskIds: undefined, allActive: true, quantities: undefined, ...extra }, actor);
+      new flowActions.ProductionCompletion(f.store).execute({ ...f.input(), taskIds: undefined, allActive: true, quantities: undefined, ...extra }, actor);
     assert.deepEqual(all({ pending: true }).results.map((r) => r.taskId), [f.tasks[1].id], '“全部待完工”只剩第二张任务');
     assert.throws(() => all(), /没做完的生产任务剩下的数量都已经登记过完工，在等核对入库/);
   } finally {
@@ -282,16 +283,16 @@ test('剩余量扣掉待入库的完工单：计划 3 只先登记 1 只待入�
       quantities: good === null ? undefined : [{ taskId: h.tasks[0].id, goodQuantity: good, scrapQuantity: '0' }],
       ...extra,
     });
-    new ProductionCompletion(f.store).execute(one(f, '1', { pending: true }), actor);
+    new flowActions.ProductionCompletion(f.store).execute(one(f, '1', { pending: true }), actor);
     // 报错用界面上的叫法（合格、还差），说清还差多少、扣掉了多少待核对入库的
     assert.throws(
-      () => new ProductionCompletion(f.store).execute(one(f, '3'), actor),
+      () => new flowActions.ProductionCompletion(f.store).execute(one(f, '3'), actor),
       (e: unknown) => e instanceof Error && /^生产任务 \S+ 的合格数不能超过还差的 2 只（已扣掉已登记、待核对入库的 1 只），请核对实际产量。$/.test(e.message),
     );
-    assert.throws(() => new ProductionCompletion(f.store).execute(one(f, '3', { pending: true }), actor), /合格数不能超过还差的 2 只/);
-    assert.equal(new ProductionCompletion(f.store).execute(one(f, '2'), actor).results[0].goodQuantity, '2');
-    new ProductionCompletion(g.store).execute(one(g, '1', { pending: true }), actor);
-    assert.equal(new ProductionCompletion(g.store).execute(one(g, null, { pending: true }), actor).results[0].goodQuantity, '2');
+    assert.throws(() => new flowActions.ProductionCompletion(f.store).execute(one(f, '3', { pending: true }), actor), /合格数不能超过还差的 2 只/);
+    assert.equal(new flowActions.ProductionCompletion(f.store).execute(one(f, '2'), actor).results[0].goodQuantity, '2');
+    new flowActions.ProductionCompletion(g.store).execute(one(g, '1', { pending: true }), actor);
+    assert.equal(new flowActions.ProductionCompletion(g.store).execute(one(g, null, { pending: true }), actor).results[0].goodQuantity, '2');
   } finally {
     f.store.close();
     g.store.close();
@@ -305,7 +306,7 @@ test('登记完工的日期不能填未来：直接入库和只登记同一条�
     try {
       const input = { ...f.input(), date: tomorrow, pending };
       assert.throws(() => f.completion.preview(input, actor), /完工日期不能晚于今天/);
-      assert.throws(() => new ProductionCompletion(f.store).execute(input, actor), /完工日期不能晚于今天/);
+      assert.throws(() => new flowActions.ProductionCompletion(f.store).execute(input, actor), /完工日期不能晚于今天/);
       assert.equal(f.flow.list('production').length, 0);
     } finally {
       f.store.close();
@@ -330,15 +331,15 @@ test('登记完工一个入口：不挂任务的完工（打样、补做）和�
     const doc = f.flow.get(done.results[0].productionId, 'production');
     assert.deepEqual([doc.status, doc.taskId ?? null, doc.goodQuantity], ['confirmed', null, '2']);
     // 挂任务的和不挂任务的一起登记：领料按产量比例分到每一张
-    const both = new ProductionCompletion(f.store).execute({ ...f.input(), untasked: [{ productId, goodQuantity: '1', scrapQuantity: '0' }] }, actor);
+    const both = new flowActions.ProductionCompletion(f.store).execute({ ...f.input(), untasked: [{ productId, goodQuantity: '1', scrapQuantity: '0' }] }, actor);
     assert.equal(both.results.length, f.tasks.length + 1);
     assert.equal(both.results.at(-1)?.taskId, null);
     // 逐任务给定领料时不能带不挂任务的行
     assert.throws(
-      () => new ProductionCompletion(f.store).execute({ ...alone, requestId: randomUUID(), allocation: 'explicit', distribution: [] }, actor),
+      () => new flowActions.ProductionCompletion(f.store).execute({ ...alone, requestId: randomUUID(), allocation: 'explicit', distribution: [] }, actor),
       /有不挂任务的完工时，领料按产量比例分/,
     );
-    assert.throws(() => new ProductionCompletion(f.store).execute({ ...alone, requestId: randomUUID(), untasked: [] }, actor), /请选生产任务，或者填不挂任务的完工/);
+    assert.throws(() => new flowActions.ProductionCompletion(f.store).execute({ ...alone, requestId: randomUUID(), untasked: [] }, actor), /请选生产任务，或者填不挂任务的完工/);
   } finally {
     f.store.close();
   }
@@ -349,10 +350,10 @@ test('不挂任务的完工和挂任务的同一个规则：废品数要明确�
   try {
     const productId = f.tasks[0].productId;
     const base = { requestId: randomUUID(), date: today(), allocation: 'shared-proportional' as const, materials: [{ stockId: f.raw.id, unit: '张' as const, issued: '1', returned: '0' }] };
-    const run = (extra: object) => new ProductionCompletion(f.store).execute({ ...base, requestId: randomUUID(), ...extra }, actor);
+    const run = (extra: object) => new flowActions.ProductionCompletion(f.store).execute({ ...base, requestId: randomUUID(), ...extra }, actor);
     // 废品数没写：不替人按 0 补（人工和助手同一份结构，助手那份另外要求日期）
     assert.throws(() => run({ untasked: [{ productId, goodQuantity: '2' }] }), /scrapQuantity|废品/);
-    assert.equal(assistantProductionCompletionSchema.safeParse({ ...base, untasked: [{ productId, goodQuantity: '2' }] }).success, false);
+    assert.equal(flowForAssistant.assistantProductionCompletionSchema.safeParse({ ...base, untasked: [{ productId, goodQuantity: '2' }] }).success, false);
     assert.throws(() => run({ goodRatePct: 100, untasked: [{ productId, goodQuantity: '2', scrapQuantity: '1' }] }), /良品率与实际良品\/废品数量不一致|100%良品与非零废品数量矛盾/);
     assert.throws(() => run({ goodRatePct: 50, untasked: [{ productId, goodQuantity: '3', scrapQuantity: '1' }] }), /良品率与实际良品\/废品数量不一致（按实际产量为75.00%）/);
     assert.equal(f.flow.list('production').length, 0, '拦下的什么都没写');

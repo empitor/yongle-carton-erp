@@ -1,14 +1,14 @@
-// 助手会话太长时压缩的纯逻辑（server/assistant/chat/compact*.ts，照 DeepSeek Harness 的做法）：剪枝、选区、压缩的每一步。
+// 助手会话太长时压缩的纯逻辑（modules/assistant/server/chat/compact*.ts，照 DeepSeek Harness 的做法）：剪枝、选区、压缩的每一步。
 // 真的走一遍聊天的在 assistant-compaction-chat.test.ts。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { ToolChatMessage } from '../../server/ai/chat-tools.js';
-import { compactMessages, type CompactDeps } from '../../server/assistant/chat/compact.js';
-import { COMPACTION_INSTRUCTION, SUMMARY_CLOSE_TAG, SUMMARY_OPEN_TAG, frameSummary } from '../../server/assistant/chat/compact-prompt.js';
-import { PRUNE_MARKER, pruneText, pruneToolResults } from '../../server/assistant/chat/compact-prune.js';
-import { balancedCuts, selectCut } from '../../server/assistant/chat/compact-region.js';
-import { SESSION } from '../../server/assistant/chat/session-limits.js';
-import { field } from '../../server/assistant/chat/result-fields.js';
+import type { ToolChatMessage } from '../../modules/ai/server/chat-tools.js';
+import { compactMessages, type CompactDeps } from '../../modules/assistant/server/chat/compact.js';
+import { COMPACTION_INSTRUCTION, SUMMARY_CLOSE_TAG, SUMMARY_OPEN_TAG, frameSummary } from '../../modules/assistant/server/chat/compact-prompt.js';
+import { PRUNE_MARKER, pruneText, pruneToolResults } from '../../modules/assistant/server/chat/compact-prune.js';
+import { balancedCuts, selectCut } from '../../modules/assistant/server/chat/compact-region.js';
+import { SESSION } from '../../modules/assistant/server/chat/session-limits.js';
+import { field } from '../../modules/assistant/server/chat/result-fields.js';
 
 /** 压缩没做成时带回的原因（错误的说明）；没带回错误就让测试失败 */
 function failureOf(out: { failure?: unknown }) {

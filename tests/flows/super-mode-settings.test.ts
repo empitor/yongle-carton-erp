@@ -4,12 +4,12 @@ import { pageActor } from '../support/actor-fixture.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
-import { AuthManager } from '../../server/accounts/index.js';
-import { Store, count } from '../../server/core/index.js';
-import { AiSettingsManager } from '../../server/ai/settings-manager.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
+import { Store, count } from '../../modules/core/server/index.js';
+import { AiSettingsManager } from '../../modules/ai/server/settings-manager.js';
 import { assistantDeps } from '../support/assistant-fixture.js';
-import { AssistantManager } from '../../server/assistant/manager.js';
-import { promptModules } from '../../shared/ai/index.js';
+import { AssistantManager } from '../../modules/assistant/server/manager.js';
+import { promptModules } from '../../modules/ai/shared/index.js';
 import { testProtector } from '../support/fake-deepseek.js';
 import { cookieOf, startProxied, testAdmin, userList } from '../support/http-fixture.js';
 

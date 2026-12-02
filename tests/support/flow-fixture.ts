@@ -1,13 +1,13 @@
 // 单据流转测试的公共底子（都是内存库、虚构数据，档案按 business-base-fixture 建）：flowFixture 一个客户、产品、供应商、纸板和成品库存；
 // businessFixture 再带一张订单和到货、安排生产、完工的写法；workbenchFixture 是工作台和单据样张用的有料号产品。
-import { sales } from '../../server/sales/index.js';
-import type { FlowKind } from '../../shared/business/index.js';
+import { sales, trackedOrder } from '../../modules/sales/server/index.js';
+import type { FlowKind } from '../../modules/flow/shared/index.js';
 import { pageActor } from './actor-fixture.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { Store, type Actor, localAdministratorActor } from '../../server/core/index.js';
-import { specification } from '../../shared/business/index.js';
-import { trackedOrder } from '../../server/orders/index.js';
+import { Store, type Actor, localAdministratorActor } from '../../modules/core/server/index.js';
+import { salesForOperations } from '../../modules/sales/shared/index.js';
+
 import { saveDoc } from './receive-fixture.js';
 import { businessBase, standardRecords } from './business-base-fixture.js';
 
@@ -131,7 +131,7 @@ export function workbenchFixture(who: Actor) {
     length: 300, width: 200, height: 150, dimensionUnit: 'mm', material: 'K=A', flute: 'BC',
     customerProductCode: '000123',
   });
-  const order = base.order(customer, [base.line(product, 100, { specification: specification(product), customerProductCode: '000123' })], {
+  const order = base.order(customer, [base.line(product, 100, { specification: salesForOperations.specification(product), customerProductCode: '000123' })], {
     orderDate: date,
     deliveryDate: date,
   });

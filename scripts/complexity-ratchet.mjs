@@ -65,7 +65,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     ruleFilter: ({ ruleId }) => ruleId in RULES,
     overrideConfig: { languageOptions: { parserOptions: { projectService: false } } },
   });
-  const now = measure(await eslint.lintFiles(['server', 'shared', 'src', 'scripts', 'tests']), root);
+  const now = measure(await eslint.lintFiles(['server', 'shared', 'src', 'scripts', 'tests', 'modules']), root);
   const file = join(root, BASELINE);
   const write = (data) => writeFileSync(file, JSON.stringify(Object.fromEntries(Object.entries(data).sort(([a], [b]) => a.localeCompare(b))), null, 1) + '\n');
   if (!existsSync(file)) {

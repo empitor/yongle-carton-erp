@@ -1,14 +1,19 @@
-import { operationalSearchText, purchaseState } from '../shared/business/index';
-import { readCatalog } from './recordkit/index';
-import { orderDisplayStatus } from '../shared/business/index';
-import { pageHref, pageTitle } from '../shared/core/index';
+import { operationalSearchText } from '../modules/sales/shared/index.js';
+import { purchaseDisplay } from '../modules/operations/shared/index.js';
+import { readCatalog } from '../modules/core/web/index';
+import { salesCatalog } from '../modules/sales/web/index';
+import { operationsCatalog } from '../modules/operations/web/index';
+import { orderDisplayStatus } from '../modules/sales/shared/index.js';
+import { pageHref, pageTitle } from '../modules/core/shared/index';
 
 /** 顶栏搜索（CommandPalette）里的一条：分组、标题、提示、去哪、能搜的字 */
 export type PaletteItem = { group: string; label: string; hint?: string; target: string; keywords: string };
 
 /** 搜索面板要读的几份档案 */
-export const searched = ['orders', 'customers', 'products', 'purchases', 'suppliers'] as const;
-type Searched = Awaited<ReturnType<typeof readCatalog<(typeof searched)[number]>>>;
+const searched = ['orders', 'customers', 'products', 'purchases', 'suppliers'] as const;
+const searchReaders = { ...salesCatalog, ...operationsCatalog };
+export const readSearchCatalog = () => readCatalog(searchReaders, searched);
+type Searched = Awaited<ReturnType<typeof readSearchCatalog>>;
 
 /**
  * 档案变成搜索条目：单号、名称是标题，客户、状态、联系人这些写在后面，关键词里带上能搜的字。
@@ -31,7 +36,7 @@ export function catalogItems({ orders, customers, products, purchases, suppliers
     ...purchases.map((p) => ({
       group: pageTitle('purchases'),
       label: p.number,
-      hint: p.supplierName + ' · ' + purchaseState(p),
+      hint: p.supplierName + ' · ' + purchaseDisplay.purchaseState(p),
       target: pageHref('purchases', { record: p.id }),
       keywords: [p.number, p.supplierName, ...p.lines.map((l) => l.name)].join(' '),
     })),

@@ -4,14 +4,13 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type ExcelJS from 'exceljs';
 import yauzl, { type Entry } from 'yauzl';
-import { Store } from '../../server/core/index.js';
-import type { FlowService } from '../../server/flow/index.js';
-import { WarehouseDaily } from '../../server/flow/index.js';
-import { BusinessDocuments } from '../../server/documents/service.js';
-import { OrderBatchService } from '../../server/operations/index.js';
-import { registerArrival } from '../../server/flow/index.js';
+import { Store } from '../../modules/core/server/index.js';
+import type { FlowService } from '../../modules/flow/server/index.js';
+import { WarehouseDaily } from '../../modules/flow/server/index.js';
+import { BusinessDocuments } from '../../modules/documents/server/service.js';
+import { OrderBatchService } from '../../modules/operations/server/index.js';
 import { shipOnDocDate } from './ship-date.js';
-import { receiveLines } from './receive-fixture.js';
+import { receiveLines, withArrivalView } from './receive-fixture.js';
 import { actor } from './actor-fixture.js';
 import { businessBase } from './business-base-fixture.js';
 
@@ -34,12 +33,12 @@ export function setup(store = new Store(':memory:')) {
     ...selling,
     ...deliveryActions(base, selling),
     exp: exportRequest(flow, buying.current),
-    ...arrivalActions(store, buying),
+    ...arrivalActions(ops, buying),
   };
 }
 
 /** 采购这边：供应商、纸板 raw、一张待订货的采购单（10000 张、1.2345 元/张）；current() 读采购单现在的样子，ordered() 改成已订货 */
-function purchaseSide({ ops, flow, supplier: newSupplier, raw: newRaw }: Base) {
+function purchaseSide({ ops, supplier: newSupplier, raw: newRaw }: Base) {
   const supplier = newSupplier({ name: '虚构春芳纸板厂', contact: '虚构联系人', phone: '000-0000', address: '虚构供应商地址' });
   const raw = newRaw({ name: '虚构纸板A', length: 1000, width: 800, dimensionUnit: 'mm', specification: 'K=A B楞' });
   const purchase = ops.savePurchase(
@@ -53,8 +52,8 @@ function purchaseSide({ ops, flow, supplier: newSupplier, raw: newRaw }: Base) {
     },
     actor,
   );
-  const current = () => flow.views.purchases(true, purchase.id)[0];
-  const ordered = () => flow.stock.savePurchase({ ...current(), status: '已订货', version: current().version }, actor, purchase.id);
+  const current = () => ops.views.purchases(true, purchase.id)[0];
+  const ordered = () => ops.savePurchase({ ...current(), status: '已订货', version: current().version }, actor, purchase.id);
   return { raw, purchase, current, ordered };
 }
 
@@ -105,14 +104,14 @@ function exportRequest(flow: FlowService, purchase: () => { version: number }) {
 }
 
 /** pendingArrival 像 AI 识别的送货单那样按订货单存成待入库（还没核对）；receive 按采购明细登记到货并入库 */
-function arrivalActions(store: Store, { purchase, current }: ReturnType<typeof purchaseSide>) {
+function arrivalActions(ops: Base['ops'], { purchase, current }: ReturnType<typeof purchaseSide>) {
+  const { store } = ops;
   const pendingArrival = (date = '2026-10-30', q = '5000') => {
     const batches = new OrderBatchService(store),
       batchId = batches.batchIdOf(purchase.id);
     if (batchId === null) throw new Error('测试数据：采购单还没订货（先 ordered()）');
     const batch = batches.view(batchId);
-    return registerArrival(
-      store,
+    return withArrivalView(ops.registerArrival(
       { batchId: batch.id },
       {
         expectedVersion: batch.version,
@@ -123,7 +122,7 @@ function arrivalActions(store: Store, { purchase, current }: ReturnType<typeof p
         rows: [{ key: batch.rows[0].key, quantity: q }],
       },
       actor,
-    ).arrival;
+    )).arrival;
   };
   const receive = (q = '5000') =>
     receiveLines(

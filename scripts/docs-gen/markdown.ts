@@ -24,7 +24,7 @@ export function table(head: string[], rows: string[][]) {
 /** 注释里的一串可能是代码的字符（字母开头，带 . / - 和 <占位> 的整段） */
 const TOKEN = /[A-Za-z_][\w$./-]*(?:<[^<>\s]+>[\w$./-]*)*/g;
 /** 项目代码目录开头的路径：要真有这个文件或目录 */
-const PROJECT_PATH = /^(?:server|shared|src|tests|scripts)\//;
+const PROJECT_PATH = /^(?:modules|server|shared|src|tests|scripts)\//;
 /** 带扩展名的文件名 */
 const FILE_NAME = /\.(?:ts|tsx|mts|mjs|js|json|sql|sqlite|md|key|log|docx|xlsx)$/;
 /** 驼峰写法（小写开头）：函数名、字段名 */

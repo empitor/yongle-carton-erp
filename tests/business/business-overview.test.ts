@@ -1,20 +1,20 @@
-// 经营概览和订单的日期视图（server/overview/dashboard.ts、shared/core/date-ranges.ts）：按自然月算范围，
+// 经营概览和订单的日期视图（modules/overview/server/dashboard.ts、modules/core/shared/date-ranges.ts）：按自然月算范围，
 // 历史未完成的订单留在当前视图，概览的数字来自订单、采购、流水，查询不改数据；采购列表的组合查询用同一套数据。
 // 工作台和今日队列见 workbench.test.ts。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../../server/app.js';
 import { listen, testProblems } from '../support/http-fixture.js';
-import { today } from '../../shared/core/domain.js';
+import { today } from '../../modules/core/shared/domain.js';
 import { businessBase } from '../support/business-base-fixture.js';
-import { monthsBefore, presetRange } from '../../shared/core/date-ranges.js';
-import { orderInView } from '../../shared/business/sales/order-views.js';
-import { buildDashboard } from '../../server/overview/dashboard.js';
-import { displayAmount } from '../../shared/core/display-amount.js';
-import { changeLifecycle } from '../../server/lifecycle/index.js';
+import { monthsBefore, presetRange } from '../../modules/core/shared/date-ranges.js';
+import { orderInView } from '../../modules/sales/shared/order-views.js';
+import { buildDashboard } from '../../modules/overview/server/dashboard.js';
+import { displayAmount } from '../../modules/core/shared/display-amount.js';
+import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
 import { receiveLines } from '../support/receive-fixture.js';
 import { z } from 'zod';
 

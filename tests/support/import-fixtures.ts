@@ -1,6 +1,6 @@
 import { crc32 } from 'node:zlib';
 import { createCanvas, PDFDocument, loadImage, type SKRSContext2D } from '@napi-rs/canvas';
-import type { Workspace } from '../../server/import/workspace-document.js';
+import type { Workspace } from '../../modules/import/server/workspace-document.js';
 /** 直接写进工作区库的一份工作区：给的几栏以外按刚上传、还没识别的填（和 WorkspaceStore.upload 写的一样） */
 export function workspaceRecord(fields: Pick<Workspace, 'id' | 'fileHash' | 'revision'> & Partial<Workspace>): Workspace {
   return {

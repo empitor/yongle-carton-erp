@@ -349,7 +349,7 @@ await step('只读账号', async () => {
 });
 
 // 弹窗底栏的“更多”：底栏有毛玻璃（backdrop-filter），菜单以前被推到屏幕外面看不见。打开后要整个在屏幕里、没被盖住
-// 菜单在打开后的下一帧才摆到位（src/ui/MoreMenu.tsx：toggle 后 requestAnimationFrame），等它摆好再量，最多 1 秒
+// 菜单在打开后的下一帧才摆到位（modules/core/web/MoreMenu.tsx：toggle 后 requestAnimationFrame），等它摆好再量，最多 1 秒
 const menuOnScreen = async () => {
   let last = { shown: false };
   for (let i = 0; i < 10 && !last.shown; i++) {
@@ -429,8 +429,8 @@ await step('平板勾选条和提示', async () => {
 });
 
 // 到货详情：同一库存品两行（不挂采购单，3 张、7 张）的到货单，“到货明细”每行的入库数各是各的（不是每行都写总数），
-// “入库流水”两笔各列一次；再换到另一张到货单，不残留这张的流水（server/flow/rules/arrivals.ts 按行配流水、
-// src/flow/FlowDocSections.tsx 去重）。看完撤销这张，后面的流程挑已入库的到货单时挑不到它
+// “入库流水”两笔各列一次；再换到另一张到货单，不残留这张的流水（modules/flow/server/rules/arrivals.ts 按行配流水、
+// modules/flow/web/FlowDocSections.tsx 去重）。看完撤销这张，后面的流程挑已入库的到货单时挑不到它
 await step('到货详情逐行流水', async () => {
   const raw = (await api('/api/warehouse/items')).find((i) => i.kind === 'raw' && !i.archived);
   const supplier = (await api('/api/suppliers'))[0];

@@ -1,18 +1,19 @@
+import { rows } from '../support/table-rows.js';
 // 固定种子三个月业务逐月对账：凭证、往来、资金、经营报表和库存对得上，并实测结账（全部是虚构数据，只用内存库）
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FinanceAssets } from '../../server/finance/expenses/assets.js';
-import { FinancePayroll } from '../../server/finance/expenses/payroll.js';
-import { entry } from '../../server/finance/base/query.js';
-import { orderSchema } from '../../shared/business/index.js';
-import { endOfMonth } from '../../server/finance/base/periods.js';
-import { FinanceEventHandling } from '../../server/finance/events/event-handling.js';
-import { FinanceEventVouchers } from '../../server/finance/events/event-voucher.js';
-import { FinanceAllocations } from '../../server/finance/cash/allocations.js';
-import { FinanceCashAccounts } from '../../server/finance/cash/cash-accounts.js';
-import { one, rows } from '../../server/core/index.js';
-import { invariantsWorld, maker, reviewer, sum } from './finance-invariants-fixture.js';
+import { FinanceAssets } from '../../modules/finance/server/expenses/assets.js';
+import { FinancePayroll } from '../../modules/finance/server/expenses/payroll.js';
+import { entry } from '../../modules/finance/server/base/query.js';
+import { orderSchema } from '../../modules/sales/shared/index.js';
+import { endOfMonth } from '../../modules/finance/server/base/periods.js';
+import { FinanceEventHandling } from '../../modules/finance/server/events/event-handling.js';
+import { FinanceEventVouchers } from '../../modules/finance/server/events/event-voucher.js';
+import { FinanceAllocations } from '../../modules/finance/server/cash/allocations.js';
+import { FinanceCashAccounts } from '../../modules/finance/server/cash/cash-accounts.js';
+import { one } from '../../modules/core/server/index.js';
+import { invariantsWorld, maker, reviewer, sum } from '../../modules/finance/tests/finance-invariants-fixture.js';
 import { saveDoc } from '../support/receive-fixture.js';
 
 type World = ReturnType<typeof invariantsWorld>;
@@ -68,7 +69,7 @@ function produceAndDeliver(w: World, period: string, f: Figures) {
       maker,
     ),
   );
-  const order = sales(w.store).saveOrder(
+  const order = salesWrites(w.store).saveOrder(
     orderSchema.parse({
       customerId: w.customer.id,
       orderDate: dayOf(period, 1),

@@ -1,21 +1,22 @@
+import { rows } from '../support/table-rows.js';
 // 成本计算和采购退货测试共用的搭建：真实单据服务走采购到货、领料完工、送货、退货，开发票、算成本（虚构数据、内存库）
 import { randomUUID } from 'node:crypto';
-import { PurchaseReturns } from '../../server/flow/index.js';
-import { FinanceSettings } from '../../server/finance/base/settings.js';
-import { FinanceParties } from '../../server/finance/parties/parties.js';
-import { FinanceEvents } from '../../server/finance/events/events.js';
-import { FinanceReports } from '../../server/finance/reports/reports.js';
-import { FinanceInvoices } from '../../server/finance/cash/invoices.js';
-import { FinanceCosting } from '../../server/finance/costing/costing.js';
+import { flowActions } from '../../modules/flow/server/index.js';
+import { FinanceSettings } from '../../modules/finance/server/base/settings.js';
+import { FinanceParties } from '../../modules/finance/server/parties/parties.js';
+import { FinanceEvents } from '../../modules/finance/server/events/events.js';
+import { FinanceReports } from '../../modules/finance/server/reports/reports.js';
+import { FinanceInvoices } from '../../modules/finance/server/cash/invoices.js';
+import { FinanceCosting } from '../../modules/finance/server/costing/costing.js';
 import { shipOnDocDate } from '../support/ship-date.js';
-import { FinanceEventVouchers } from '../../server/finance/events/event-voucher.js';
-import { FinanceInvoiceConfirm } from '../../server/finance/cash/invoice-confirm.js';
-import { FinanceEventHandling } from '../../server/finance/events/event-handling.js';
+import { FinanceEventVouchers } from '../../modules/finance/server/events/event-voucher.js';
+import { FinanceInvoiceConfirm } from '../../modules/finance/server/cash/invoice-confirm.js';
+import { FinanceEventHandling } from '../../modules/finance/server/events/event-handling.js';
 import { applyCorrection, previewCorrection, saveDoc } from '../support/receive-fixture.js';
 import { bill, event, maker, newSettings, obligation, obligationRow, postDrafts as postAll, supervisor } from './finance-fixture.js';
-import { many, one, rows } from '../../server/core/index.js';
-import { readCostingDetails } from '../../server/finance/costing/costing-details.js';
-import type { StockItemBaseView } from '../../shared/business/index.js';
+import { many, one } from '../../modules/core/server/index.js';
+import { readCostingDetails } from '../../modules/finance/server/costing/costing-details.js';
+import type { StockItemBaseView } from '../../modules/operations/shared/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { businessChanges } from '../support/business-changes-fixture.js';
 
@@ -59,7 +60,7 @@ function costingBase() {
     invoices: new FinanceInvoices(s),
     costing: new FinanceCosting(s),
     reports: new FinanceReports(s),
-    returns: new PurchaseReturns(s),
+    returns: new flowActions.PurchaseReturns(s),
     postDrafts,
     confirm,
   };
@@ -265,7 +266,7 @@ export function returnFixture(start = '2026-02') {
     invoices = new FinanceInvoices(s),
     cost = new FinanceCosting(s),
     reports = new FinanceReports(s),
-    returns = new PurchaseReturns(s);
+    returns = new flowActions.PurchaseReturns(s);
   const raw = base.raw({ length: 1000, width: 800, dimensionUnit: 'mm' });
   const purchase = ops.savePurchase(
     {

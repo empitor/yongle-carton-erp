@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Linter } from 'eslint';
 import { localRules } from '../../scripts/eslint-local-rules.mjs';
-import { flowEntity, flowStatus } from '../../shared/business/index.js';
-import { flowKinds } from '../../shared/business/index.js';
+import { flowEntity, flowStatus } from '../../modules/flow/shared/index.js';
+import { flowKinds } from '../../modules/flow/shared/index.js';
 
 const RULE = 'local/no-flow-literals';
 const linter = new Linter({ configType: 'flat' });

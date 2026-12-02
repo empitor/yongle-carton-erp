@@ -1,7 +1,7 @@
 // 管理员改单据、更正到货、排程测试共用的准备：一张已订货的采购单（纸板 10000 张）和它的到货、更正。
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { Store, localAdministratorActor } from '../../server/core/index.js';
+import { Store, localAdministratorActor } from '../../modules/core/server/index.js';
 import { shipOnDocDate } from '../support/ship-date.js';
 import { applyCorrection, previewCorrection, saveDoc } from '../support/receive-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
@@ -26,7 +26,7 @@ export function fixture(store = new Store(':memory:')) {
     actor,
   );
   const current = () =>
-    flow.views.purchases(true).find((p) => p.id === purchase.id) ?? assert.fail('采购单 ' + purchase.id + ' 读不到');
+    flow.ops.views.purchases(true).find((p) => p.id === purchase.id) ?? assert.fail('采购单 ' + purchase.id + ' 读不到');
   const confirm = (doc: { id: number }) => base.check(doc, shipOnDocDate(flow, doc.id));
   const receive = () =>
     confirm(

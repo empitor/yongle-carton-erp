@@ -1,8 +1,8 @@
-// 单据字段登记表（shared/documents/document-fields.ts）及派生行为（document-layout.ts、document-templates.ts）：
+// 单据字段登记表（modules/documents/shared/document-fields.ts）及派生行为（document-layout.ts、document-templates.ts）：
 // 按具体结果断言可隐藏清单顺序与字面值、信息格清单、splitFields 分区、打印名称和宽格实际占列。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fieldLabel } from '../../shared/business/index.js';
+import { fieldLabel } from '../../modules/sales/shared/index.js';
 import {
   docField,
   docFieldKey,
@@ -12,7 +12,7 @@ import {
   printedInfoName,
   splitFields,
   templateInfoFields,
-} from '../../shared/documents/index.js';
+} from '../../modules/documents/shared/index.js';
 
 /** 用 splitFields 拆单条字段，返回它实际落进的唯一区域 */
 function actualZoneOf(key: string) {

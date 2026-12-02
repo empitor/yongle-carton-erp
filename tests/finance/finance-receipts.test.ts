@@ -1,17 +1,17 @@
 // 一笔收款跨多张单据、多个收款冲同一往来、欠款按单位的合计（全部是虚构数据，只用内存库）
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Store } from '../../server/core/index.js';
-import { customerSchema } from '../../shared/business/index.js';
-import { FinanceParties } from '../../server/finance/parties/parties.js';
-import { FinanceEvents } from '../../server/finance/events/events.js';
-import { FinanceMonthly } from '../../server/finance/reports/monthly.js';
-import { FinanceBank } from '../../server/finance/cash/bank.js';
-import { FinanceDue } from '../../server/finance/parties/due.js';
+import { Store } from '../../modules/core/server/index.js';
+import { customerSchema } from '../../modules/sales/shared/index.js';
+import { FinanceParties } from '../../modules/finance/server/parties/parties.js';
+import { FinanceEvents } from '../../modules/finance/server/events/events.js';
+import { FinanceMonthly } from '../../modules/finance/server/reports/monthly.js';
+import { FinanceBank } from '../../modules/finance/server/cash/bank.js';
+import { FinanceDue } from '../../modules/finance/server/parties/due.js';
 import { physical, deliveryDoc, funds, maker, newSettings, postDrafts, event, obligation } from './finance-fixture.js';
-import { FinanceEventVouchers } from '../../server/finance/events/event-voucher.js';
-import { FinanceAllocations } from '../../server/finance/cash/allocations.js';
+import { FinanceEventVouchers } from '../../modules/finance/server/events/event-voucher.js';
+import { FinanceAllocations } from '../../modules/finance/server/cash/allocations.js';
 
 test('一笔收款跨多张来源单，多个收款单冲同一往来单，下钻合计等于实际收入', () => {
   const s = new Store(':memory:');
@@ -76,8 +76,8 @@ test('欠款按单位：页顶合计按全部单位算，不只加当前页', ()
   const s = new Store(':memory:');
   try {
     newSettings(s, '2026-01');
-    sales(s).createCustomer(customerSchema.parse({ name: '虚构客户二' }));
-    sales(s).createCustomer(customerSchema.parse({ name: '虚构客户三' }));
+    salesWrites(s).createCustomer(customerSchema.parse({ name: '虚构客户二' }));
+    salesWrites(s).createCustomer(customerSchema.parse({ name: '虚构客户三' }));
     const parties = new FinanceParties(s);
     const owe = (partyId: number, amount: number, dueDate?: string) =>
       parties.create(maker, {

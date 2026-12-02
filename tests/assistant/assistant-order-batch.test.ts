@@ -2,14 +2,14 @@ import { z } from 'zod';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { OperationsService, OrderBatchService } from '../../server/operations/index.js';
-import { FlowService } from '../../server/flow/index.js';
-import { BusinessDocuments } from '../../server/documents/service.js';
-import { AssistantToolRegistry } from '../../server/assistant/tool-registry.js';
-import { quantityUnits } from '../../shared/core/quantity.js';
+import { OperationsService, OrderBatchService } from '../../modules/operations/server/index.js';
+import { FlowService } from '../../modules/flow/server/index.js';
+import { BusinessDocuments } from '../../modules/documents/server/service.js';
+import { AssistantToolRegistry } from '../../modules/assistant/server/tool-registry.js';
+import { quantityUnits } from '../../modules/core/shared/quantity.js';
 import { autoConfirmAssistant, toolsOf } from '../support/assistant-fixture.js';
-import { type Store, count } from '../../server/core/index.js';
-import { field } from '../../server/assistant/chat/result-fields.js';
+import { type Store, count } from '../../modules/core/server/index.js';
+import { field } from '../../modules/assistant/server/chat/result-fields.js';
 import { actor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
 
@@ -95,7 +95,7 @@ test('助手合并导出订货单：先看合并后的行，再按行号写到�
       },
       () => actor,
     );
-    const purchases = f.flow.views.purchases(true, [f.a.id, f.b.id]);
+    const purchases = f.ops.views.purchases(true, [f.a.id, f.b.id]);
     assert.deepEqual(purchases.map((p) => p.businessStatus), ['已订货', '已订货']);
     const batchId = f.batches.batchIdOf(f.a.id);
     assert.ok(batchId !== null, '两张采购单进了订货单');
@@ -121,8 +121,8 @@ test('助手按订货单登记到货：和人工同一个服务入库，分到�
   try {
     const tools = toolsOf(fx.store);
     for (const p of [f.a, f.b]) {
-      const current = f.flow.views.purchases(true, p.id)[0];
-      f.flow.stock.savePurchase({ ...current, status: '已订货', version: current.version }, actor, p.id);
+      const current = f.ops.views.purchases(true, p.id)[0];
+      f.ops.savePurchase({ ...current, status: '已订货', version: current.version }, actor, p.id);
     }
     // 两张是分别改成已订货的，各自一个订货单；用第一张那份
     const batch = readAs(tools.read('order_batch.get', { purchaseId: f.a.id }, actor), {});
@@ -202,8 +202,8 @@ test('以前订的采购单按 purchaseId 登记到货：生成方案（生成�
     f = setup(fx.store);
   try {
     // 模拟功能上线前订的采购单：已订货，但没有订货批次
-    const current = f.flow.views.purchases(true, f.a.id)[0];
-    f.flow.stock.savePurchase({ ...current, status: '已订货', version: current.version }, actor, f.a.id);
+    const current = f.ops.views.purchases(true, f.a.id)[0];
+    f.ops.savePurchase({ ...current, status: '已订货', version: current.version }, actor, f.a.id);
     fx.store.db.exec('DELETE FROM order_batch_purchases; DELETE FROM order_batches;');
     const batches = () => count(fx.store.db, 'SELECT COUNT(*) n FROM order_batches');
     const audits = () =>
@@ -246,13 +246,13 @@ test('以前订的采购单按 purchaseId 登记到货：生成方案（生成�
   }
 });
 
-test('order_batch.list 先按供应商、采购单筛再组装，结果和全部待到货一致', () => {
+test('order_batch.list 先按供应商、采购单筛再组装，结果和全部待到货一致', (t) => {
   const fx = autoConfirmAssistant(),
     f = setup(fx.store);
   try {
     const order = (p: { id: number }) => {
-      const current = f.flow.views.purchases(true, p.id)[0];
-      f.flow.stock.savePurchase({ ...current, status: '已订货', version: current.version }, actor, p.id);
+      const current = f.ops.views.purchases(true, p.id)[0];
+      f.ops.savePurchase({ ...current, status: '已订货', version: current.version }, actor, p.id);
     };
     order(f.a);
     order(f.b);
@@ -260,27 +260,19 @@ test('order_batch.list 先按供应商、采购单筛再组装，结果和全部
     const all = readAs(tools.read('order_batch.list', {}, actor), { batches: z.array(z.looseObject({ id: z.unknown() })) }).batches;
     assert.equal(all.length, 2);
     // 不先把全部待到货组装出来：按供应商、采购单在库里圈好，只组装圈出来的那几份
-    const original = OrderBatchService.prototype.view;
-    let views = 0;
-    OrderBatchService.prototype.view = function (id: number) {
-      views++;
-      return original.call(this, id);
-    };
-    try {
-      const bySupplier = readAs(tools.read('order_batch.list', { supplierId: f.supplier.id }, actor), { batches: z.array(z.looseObject({ id: z.unknown() })) }).batches;
-      assert.deepEqual(bySupplier.map((b) => b.id), all.map((b) => b.id));
-      views = 0;
-      const byPurchase = readAs(tools.read('order_batch.list', { purchaseId: f.b.id }, actor), {
-        batches: z.array(z.looseObject({ purchases: z.array(z.looseObject({ id: z.unknown() })) })),
-      }).batches;
-      assert.deepEqual(byPurchase.map((b) => b.purchases.map((p) => p.id)), [[f.b.id]]);
-      assert.equal(views, 1, '只组装这张采购单所在的那份');
-      views = 0;
-      assert.equal(readAs(tools.read('order_batch.list', { supplierId: f.supplier.id + 999 }, actor), { batches: z.array(z.unknown()) }).batches.length, 0);
-      assert.equal(views, 0, '别家供应商的一份都不组装');
-    } finally {
-      OrderBatchService.prototype.view = original;
-    }
+    const prepare = t.mock.method(fx.store.db, 'prepare');
+    const assembled = () => prepare.mock.calls.filter(({ arguments: [sql] }) => sql === 'SELECT * FROM order_batches WHERE id=?').length;
+    const bySupplier = readAs(tools.read('order_batch.list', { supplierId: f.supplier.id }, actor), { batches: z.array(z.looseObject({ id: z.unknown() })) }).batches;
+    assert.deepEqual(bySupplier.map((b) => b.id), all.map((b) => b.id));
+    prepare.mock.resetCalls();
+    const byPurchase = readAs(tools.read('order_batch.list', { purchaseId: f.b.id }, actor), {
+      batches: z.array(z.looseObject({ purchases: z.array(z.looseObject({ id: z.unknown() })) })),
+    }).batches;
+    assert.deepEqual(byPurchase.map((b) => b.purchases.map((p) => p.id)), [[f.b.id]]);
+    assert.equal(assembled(), 1, '只组装这张采购单所在的那份');
+    prepare.mock.resetCalls();
+    assert.equal(readAs(tools.read('order_batch.list', { supplierId: f.supplier.id + 999 }, actor), { batches: z.array(z.unknown()) }).batches.length, 0);
+    assert.equal(assembled(), 0, '别家供应商的一份都不组装');
   } finally {
     fx.close();
   }
@@ -288,7 +280,7 @@ test('order_batch.list 先按供应商、采购单筛再组装，结果和全部
 
 // 助手工具文件的直接测试
 test('订货单给模型看的样子（tools/order-batch.ts 的 aiBatch）：行号从 1 开始、数量写成文本、不露行键', async () => {
-  const { aiBatch } = await import('../../server/assistant/tools/order-batch.js');
+  const { aiBatch } = await import('../../modules/assistant/server/tools/order-batch.js');
   const view = aiBatch({
     id: 4,
     number: 'DH-虚构-1',

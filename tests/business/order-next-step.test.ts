@@ -1,25 +1,21 @@
-// 订单和采购单的“下一步”（shared/business/overview/order-next-step.ts）、履约链（order-chain.ts）、订料预填（src/operations/purchase-seed.ts）：
+// 订单和采购单的“下一步”（modules/overview/shared/order-next-step.ts）、履约链（order-chain.ts）、订料预填（modules/operations/web/purchase-seed.ts）：
 // 只按已有单据和库存判断。前面是纯函数，后面几条按真实单据算（待送货单占的数量）。全部是虚构数据。
-import { sales } from '../../server/sales/index.js';
-import { trackedOrder } from '../../server/orders/index.js';
+import { sales, trackedOrder } from '../../modules/sales/server/index.js';
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  orderNextSteps,
-  purchaseNextSteps,
-  orderChain,
-  planOrderDelivery,
-  pendingByOrderLine,
-  planProductionForOrders,
-} from '../../shared/business/index.js';
-import { relatedBusiness } from '../../server/overview/related-business.js';
-import { buildToday } from '../../server/overview/workbench.js';
+import { orderNextSteps } from '../../modules/overview/shared/index.js';
+import { orderChain } from '../../modules/sales/shared/index.js';
+import { purchaseNextSteps } from '../../modules/operations/shared/index.js';
+import { planOrderDelivery, pendingByOrderLine, flowForAssistant } from '../../modules/flow/shared/index.js';
+import { relatedBusiness } from '../../modules/overview/server/related-business.js';
+import { buildToday } from '../../modules/overview/server/workbench.js';
 import {
   boardReference,
   previousSingleProductOrder,
   purchaseSeedFromOrder,
   withoutEditorFields,
-} from '../../src/operations/purchase-seed.js';
+} from '../../modules/operations/web/purchase-seed.js';
 import { flowFixture } from '../support/flow-fixture.js';
 import { stackActor, stackFixture } from '../support/stack-fixture.js';
 
@@ -268,7 +264,7 @@ test('批量安排送货、安排生产扣掉已经排在待送货单上的数�
     const ord = trackedOrder(f.store, o.id);
     assert.ok(ord);
     // 生产：订单 100、待送货 60、可用 0 → 还要做 40
-    assert.deepEqual(planProductionForOrders([ord], [rel], f.ops.items()).groups.map((g) => g.suggested), ['40']);
+    assert.deepEqual(flowForAssistant.planProductionForOrders([ord], [rel], f.ops.items()).groups.map((g) => g.suggested), ['40']);
     const scheduled = orderNextSteps(ord, rel).steps.filter((s) => s.kind === 'schedule');
     assert.deepEqual(scheduled.map((s) => {
       assert.ok(s.params);
@@ -276,7 +272,7 @@ test('批量安排送货、安排生产扣掉已经排在待送货单上的数�
     }), ['40']);
     // 送货：再入库 200，只再排剩下的 40，不会排到 160
     f.stockIn('200');
-    const finished = f.flow.views.items().filter((i) => i.kind === 'finished');
+    const finished = f.ops.views.items().filter((i) => i.kind === 'finished');
     const current = trackedOrder(f.store, o.id);
     assert.ok(current);
     const plan = planOrderDelivery([current], finished, pendingByOrderLine(rel?.deliveries || []));

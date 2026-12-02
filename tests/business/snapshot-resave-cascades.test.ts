@@ -3,13 +3,13 @@
 // 内存库、虚构数据。
 import { test } from 'node:test';
 // 删除引擎要各模块登记的删除规则（改订单整张删送货单时用）
-import '../../server/import/index.js';
+import '../../modules/import/server/index.js';
 import assert from 'node:assert/strict';
-import { alignStock, detachPurchaseLines } from '../../server/flow/rules/maintenance-cascade.js';
-import { storedDocument } from '../../server/flow/documents/read.js';
+import { alignStock, detachPurchaseLines } from '../../modules/flow/server/rules/maintenance-cascade.js';
+import { storedDocument } from '../../modules/flow/server/documents/read.js';
 import { orderOf } from '../support/flow-fixture.js';
 import { fixture, splitDeliveryFixture } from '../support/maintenance-fixture.js';
-import { assertSnapshots, markSnapshots, snapshotFields } from './snapshot-fixture.js';
+import { assertSnapshots, markSnapshots, snapshotFields } from '../../modules/flow/tests/snapshot-fixture.js';
 
 test('改订单去掉一行：合送的送货单留下的那一行、只是少了订单的生产任务，快照都留着原来的', () => {
   const f = splitDeliveryFixture();
@@ -75,7 +75,7 @@ test('库存品改名对齐到货单：这一行的纸板资料换成新的、�
     const a = f.arrival();
     markSnapshots(f.store, a.id);
     const item = f.ops.items(true, f.raw.id)[0];
-    alignStock(f.flow, item, { ...item, name: '虚构纸板改名' }, f.who);
+    alignStock(f.store, item, { ...item, name: '虚构纸板改名' }, f.who);
     const after = storedDocument(f.store, a.id, 'arrival');
     assert.equal(after.lines[0].item.name, '虚构纸板改名');
     assertSnapshots(after, { lines: { 0: ['area', 'amount'] } });
@@ -89,7 +89,7 @@ test('解除采购明细：到货行的采购单编号、单号跟着清掉，�
   try {
     const a = f.arrival();
     markSnapshots(f.store, a.id);
-    detachPurchaseLines(f.flow, f.purchase.id, [f.purchase.lines[0].id], f.who);
+    detachPurchaseLines(f.store, [f.purchase.lines[0].id], f.who);
     const after = storedDocument(f.store, a.id, 'arrival');
     assert.deepEqual([after.lines[0].purchaseLineId, after.lines[0].purchaseId, after.lines[0].purchaseNumber], [null, null, '']);
     assertSnapshots(after, { lines: { 0: ['purchaseId', 'purchaseNumber'] } });

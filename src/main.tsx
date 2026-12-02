@@ -1,9 +1,10 @@
+import '../shared/business-pages/index.js';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import '../shared/ai/index';
-import '../shared/system/index';
+import '../modules/ai/shared/index';
+import '../modules/system/shared/index';
 import App from './App';
-import { SlotProvider } from './ui/index';
+import { SlotProvider } from '../modules/core/web/index';
 import { assembleSlots } from './slots';
 // 样式都在这里引入，顺序就是优先级。页面里不要再 import 样式：懒加载的样式会排到这里列的之后，结果取决于先打开哪一页。
 // 每个模块的样式放在自己的目录，只管自己的类名（tests/css-modules.test.ts）；全站共用的在 ui/。
@@ -13,146 +14,159 @@ import { assembleSlots } from './slots';
 // 网页字体（思源黑体、思源宋体）：按字切成小片，浏览器只下载页面上用到的那几片；在 ui/tokens.css 的字体变量里用
 import '@fontsource-variable/noto-sans-sc';
 import '@fontsource-variable/noto-serif-sc';
-import './ui/tokens.css';
-import './ui/buttons.css';
-import './ui/forms.css';
-import './ui/list-layout.css';
-import './ui/elements.css';
-import './recordkit/sales.css';
-// 排在 ui/buttons.css、ui/forms.css、ui/list-layout.css 之后
-import './ui/list-toolbar.css';
-// 排在 ui/buttons.css、ui/forms.css、ui/list-layout.css 之后
-import './recordkit/kit.css';
-// 排在 ui/buttons.css、ui/forms.css、ui/list-layout.css、ui/list-toolbar.css、recordkit/kit.css 之后
-import './ui/table-text.css';
-// 排在 ui/buttons.css、ui/forms.css、ui/list-layout.css、ui/list-toolbar.css、recordkit/kit.css 之后
-import './flow/flow-list.css';
-import './records/overview.css';
-// 排在 ui/list-layout.css 之后
-import './records/records.css';
-// 排在 records/overview.css、records/records.css 之后
-import './records/today.css';
-import './editors/editors.css';
-import './operations/operations.css';
-// 排在 ui/elements.css、ui/list-toolbar.css、recordkit/kit.css、editors/editors.css 之后
-import './flow/flow.css';
-// 排在 flow/flow.css 之后
-import './flow/production.css';
-// 排在 ui/list-toolbar.css、recordkit/kit.css 之后
-import './warehouse/warehouse.css';
-// 排在 warehouse/warehouse.css 之后
-import './flow/flow-2.css';
-import './marks/marks.css';
-import './documents/paper.css';
-import './documents/templates.css';
-import './finance/reports.css';
-// 排在 ui/forms.css 之后
-import './finance/finance.css';
-// 排在 finance/finance.css 之后
-import './finance/books.css';
-// 排在 finance/finance.css 之后
-import './finance/cash.css';
-import './finance/finance-forms.css';
-import './inbox/inbox.css';
-// 排在 ui/forms.css、ui/list-layout.css 之后
-import './import/order-import.css';
-import './import/ai-import-lines.css';
-// 排在 ui/buttons.css、import/order-import.css 之后
-import './import/ai-import-files.css';
-// 排在 import/order-import.css 之后
-import './import/ai-import.css';
-import './admin/accounts.css';
-import './inbox/channels.css';
-// 排在 ui/buttons.css 之后
-import './admin/ai-settings.css';
-import './admin/prompts.css';
-import './admin/data-management.css';
-import './admin/admin.css';
-import './admin/super-mode.css';
-import './assistant/spirits.css';
-import './assistant/spirits-pass.css';
-// 排在 assistant/spirits.css 之后
-import './assistant/spirits-whisper.css';
-// 排在 assistant/spirits-pass.css、assistant/spirits-whisper.css 之后
-import './assistant/spirits-play.css';
-// 排在 assistant/spirits-play.css 之后
-import './assistant/spirits-dock.css';
-import './assistant/messages.css';
-import './assistant/composer.css';
-import './assistant/review.css';
-import './assistant/attachments.css';
-import './assistant/memory.css';
-// 排在 ui/forms.css、assistant/spirits.css、assistant/composer.css 之后
-import './assistant/window.css';
-// 排在 ui/forms.css 之后
+import '../modules/core/web/tokens.css';
+import '../modules/core/web/buttons.css';
+import '../modules/core/web/forms.css';
+import '../modules/core/web/list-layout.css';
+import '../modules/core/web/elements.css';
+import '../modules/overview/web/record-context.css';
+import '../modules/sales/web/progress.css';
+// 排在 ../modules/core/web/buttons.css、../modules/core/web/forms.css、../modules/core/web/list-layout.css 之后
+import '../modules/core/web/list-toolbar.css';
+// 排在 ../modules/core/web/buttons.css、../modules/core/web/forms.css、../modules/core/web/list-layout.css 之后
+import '../modules/core/web/record-kit.css';
+// 排在 ../modules/core/web/buttons.css、../modules/core/web/forms.css、../modules/core/web/list-layout.css、../modules/core/web/list-toolbar.css、../modules/core/web/record-kit.css 之后
+import '../modules/core/web/table-text.css';
+// 排在 ../modules/core/web/buttons.css、../modules/core/web/forms.css、../modules/core/web/list-layout.css、../modules/core/web/list-toolbar.css、../modules/core/web/record-kit.css 之后
+import '../modules/flow/web/flow-list.css';
+import '../modules/overview/web/overview.css';
+// 排在 ../modules/core/web/list-layout.css 之后
+import '../modules/core/web/record-table.css';
+import '../modules/sales/web/records.css';
+import '../modules/operations/web/records.css';
+import '../modules/overview/web/related.css';
+import '../modules/lifecycle/web/trash.css';
+// 排在 ../modules/overview/web/overview.css、../modules/core/web/record-table.css、../modules/sales/web/records.css、../modules/operations/web/records.css、../modules/overview/web/related.css、../modules/lifecycle/web/trash.css 之后
+import '../modules/overview/web/today.css';
+import '../modules/core/web/record-editor.css';
+import '../modules/sales/web/editors.css';
+import '../modules/operations/web/operations.css';
+// 排在 ../modules/core/web/elements.css、../modules/core/web/list-toolbar.css、../modules/core/web/record-kit.css、../modules/core/web/record-editor.css、../modules/sales/web/editors.css 之后
+import '../modules/flow/web/flow.css';
+// 排在 ../modules/flow/web/flow.css 之后
+import '../modules/flow/web/production.css';
+// 排在 ../modules/core/web/list-toolbar.css、../modules/core/web/record-kit.css 之后
+import '../modules/core/web/warehouse-layout.css';
+import '../modules/operations/web/warehouse.css';
+import '../modules/flow/web/warehouse.css';
+// 排在 ../modules/core/web/warehouse-layout.css、../modules/operations/web/warehouse.css、../modules/flow/web/warehouse.css 之后
+import '../modules/flow/web/flow-2.css';
+import '../modules/sales/web/marks.css';
+import '../modules/documents/web/paper.css';
+import '../modules/documents/web/templates.css';
+import '../modules/finance/web/reports.css';
+// 排在 ../modules/core/web/forms.css 之后
+import '../modules/finance/web/finance.css';
+// 排在 ../modules/finance/web/finance.css 之后
+import '../modules/finance/web/books.css';
+// 排在 ../modules/finance/web/finance.css 之后
+import '../modules/finance/web/cash.css';
+import '../modules/finance/web/finance-forms.css';
+import '../modules/inbox/web/inbox.css';
+// 排在 ../modules/core/web/forms.css、../modules/core/web/list-layout.css 之后
+import '../modules/import/web/order-import.css';
+import '../modules/import/web/ai-import-lines.css';
+// 排在 ../modules/core/web/buttons.css、../modules/import/web/order-import.css 之后
+import '../modules/import/web/ai-import-files.css';
+// 排在 ../modules/import/web/order-import.css 之后
+import '../modules/import/web/ai-import.css';
+import '../modules/accounts/web/accounts.css';
+import '../modules/inbox/web/channels.css';
+// 排在 ../modules/core/web/buttons.css 之后
+import '../modules/ai/web/ai-settings.css';
+import '../modules/ai/web/prompts.css';
+import '../modules/admin/web/data-management.css';
+import '../modules/admin/web/admin.css';
+import '../modules/admin/web/super-mode.css';
+import '../modules/assistant/web/spirits.css';
+import '../modules/assistant/web/spirits-pass.css';
+// 排在 ../modules/assistant/web/spirits.css 之后
+import '../modules/assistant/web/spirits-whisper.css';
+// 排在 ../modules/assistant/web/spirits-pass.css、../modules/assistant/web/spirits-whisper.css 之后
+import '../modules/assistant/web/spirits-play.css';
+// 排在 ../modules/assistant/web/spirits-play.css 之后
+import '../modules/assistant/web/spirits-dock.css';
+import '../modules/assistant/web/messages.css';
+import '../modules/assistant/web/composer.css';
+import '../modules/assistant/web/review.css';
+import '../modules/assistant/web/attachments.css';
+import '../modules/assistant/web/memory.css';
+// 排在 ../modules/core/web/forms.css、../modules/assistant/web/spirits.css、../modules/assistant/web/composer.css 之后
+import '../modules/assistant/web/window.css';
+// 排在 ../modules/core/web/forms.css 之后
 import './palette.css';
-// 排在 ui/buttons.css、ui/list-layout.css 之后
-import './system/guide.css';
+// 排在 ../modules/core/web/buttons.css、../modules/core/web/list-layout.css 之后
+import '../modules/system/web/guide.css';
 import './shell.css';
 // 排在 shell.css 之后
 import './settings.css';
 import './cross-module.css';
-// 排在 operations/operations.css、finance/reports.css、records/today.css、import/ai-import-files.css、import/ai-import.css、assistant/window.css、system/guide.css 之后
-import './ui/buttons-2.css';
-// 排在 import/ai-import-lines.css、settings.css、ui/buttons-2.css 之后
-import './ui/detail.css';
-// 排在 records/records.css、warehouse/warehouse.css、finance/finance.css 之后
-import './ui/list-layout-2.css';
-// 排在 flow/production.css、finance/books.css、admin/ai-settings.css、admin/prompts.css、admin/data-management.css、ui/detail.css、ui/list-layout-2.css 之后
-import './ui/elements-2.css';
-// 排在 ui/elements-2.css 之后
+// 排在 ../modules/operations/web/operations.css、../modules/finance/web/reports.css、../modules/overview/web/today.css、../modules/import/web/ai-import-files.css、../modules/import/web/ai-import.css、../modules/assistant/web/window.css、../modules/system/web/guide.css 之后
+import '../modules/core/web/buttons-2.css';
+// 排在 ../modules/import/web/ai-import-lines.css、settings.css、../modules/core/web/buttons-2.css 之后
+import '../modules/core/web/detail.css';
+// 排在 ../modules/core/web/record-table.css、../modules/sales/web/records.css、../modules/operations/web/records.css、../modules/overview/web/related.css、../modules/lifecycle/web/trash.css、../modules/core/web/warehouse-layout.css、../modules/operations/web/warehouse.css、../modules/flow/web/warehouse.css、../modules/finance/web/finance.css 之后
+import '../modules/core/web/list-layout-2.css';
+// 排在 ../modules/flow/web/production.css、../modules/finance/web/books.css、../modules/ai/web/ai-settings.css、../modules/ai/web/prompts.css、../modules/admin/web/data-management.css、../modules/core/web/detail.css、../modules/core/web/list-layout-2.css 之后
+import '../modules/core/web/elements-2.css';
+// 排在 ../modules/core/web/elements-2.css 之后
 import './login.css';
-// 排在 ui/elements-2.css 之后
+// 排在 ../modules/core/web/elements-2.css 之后
 import './topbar.css';
 // 排在 topbar.css 之后
 import './account.css';
-import './ui/list-toolbar-2.css';
-// 排在 ui/elements-2.css、ui/list-toolbar-2.css 之后
+import '../modules/core/web/list-toolbar-2.css';
+// 排在 ../modules/core/web/elements-2.css、../modules/core/web/list-toolbar-2.css 之后
 import './mobile/mobile.css';
-// 排在 ui/detail.css 之后
+// 排在 ../modules/core/web/detail.css 之后
 import './settings-2.css';
-// 排在 ui/elements-2.css 之后
-import './ui/list-layout-3.css';
-// 排在 documents/templates.css、ui/list-layout-3.css 之后
-import './ui/menus.css';
-// 排在 ui/menus.css 之后
-import './assistant/plugins.css';
-// 排在 ui/menus.css 之后
-import './ui/detail-2.css';
-// 排在 login.css、topbar.css、mobile/mobile.css、settings-2.css、ui/menus.css 之后
+// 排在 ../modules/core/web/elements-2.css 之后
+import '../modules/core/web/list-layout-3.css';
+// 排在 ../modules/documents/web/templates.css、../modules/core/web/list-layout-3.css 之后
+import '../modules/core/web/menus.css';
+// 排在 ../modules/core/web/menus.css 之后
+import '../modules/assistant/web/plugins.css';
+// 排在 ../modules/core/web/menus.css 之后
+import '../modules/core/web/detail-2.css';
+// 排在 login.css、topbar.css、mobile/mobile.css、settings-2.css、../modules/core/web/menus.css 之后
 import './shell-2.css';
-// 排在 account.css、ui/menus.css 之后
-import './ui/buttons-3.css';
-// 排在 shell-2.css、ui/buttons-3.css 之后
-import './ui/elements-3.css';
-// 排在 admin/admin.css、ui/elements-3.css 之后
-import './ui/dialogs.css';
-// 排在 palette.css、ui/detail-2.css、ui/dialogs.css 之后
-import './ui/forms-2.css';
-// 排在 ui/detail-2.css、ui/dialogs.css 之后
-import './ui/menus-2.css';
-// 排在 ui/dialogs.css 之后
-import './records/records-2.css';
-// 排在 ui/dialogs.css 之后
-import './warehouse/warehouse-2.css';
-// 排在 ui/dialogs.css 之后
-import './ui/list-toolbar-3.css';
-// 排在 ui/dialogs.css 之后
-import './recordkit/kit-2.css';
-// 排在 ui/dialogs.css 之后
-import './ui/list-layout-4.css';
-// 排在 ui/forms-2.css、warehouse/warehouse-2.css、ui/list-layout-4.css 之后
-import './ui/detail-3.css';
-// 排在 ui/detail-3.css 之后
+// 排在 account.css、../modules/core/web/menus.css 之后
+import '../modules/core/web/buttons-3.css';
+// 排在 shell-2.css、../modules/core/web/buttons-3.css 之后
+import '../modules/core/web/elements-3.css';
+// 排在 ../modules/accounts/web/accounts.css、../modules/admin/web/admin.css、../modules/core/web/elements-3.css 之后
+import '../modules/core/web/dialogs.css';
+// 排在 palette.css、../modules/core/web/detail-2.css、../modules/core/web/dialogs.css 之后
+import '../modules/core/web/forms-2.css';
+// 排在 ../modules/core/web/detail-2.css、../modules/core/web/dialogs.css 之后
+import '../modules/core/web/menus-2.css';
+// 排在 ../modules/core/web/dialogs.css 之后
+import '../modules/overview/web/related-2.css';
+import '../modules/sales/web/records-2.css';
+import '../modules/operations/web/records-2.css';
+import '../modules/core/web/record-table-2.css';
+// 排在 ../modules/core/web/dialogs.css 之后
+import '../modules/core/web/warehouse-layout-2.css';
+import '../modules/operations/web/warehouse-2.css';
+import '../modules/flow/web/warehouse-2.css';
+// 排在 ../modules/core/web/dialogs.css 之后
+import '../modules/core/web/list-toolbar-3.css';
+// 排在 ../modules/core/web/dialogs.css 之后
+import '../modules/sales/web/record-tree.css';
+// 排在 ../modules/core/web/dialogs.css 之后
+import '../modules/core/web/list-layout-4.css';
+// 排在 ../modules/core/web/forms-2.css、../modules/core/web/warehouse-layout-2.css、../modules/flow/web/warehouse-2.css、../modules/core/web/list-layout-4.css 之后
+import '../modules/core/web/detail-3.css';
+// 排在 ../modules/core/web/detail-3.css 之后
 import './shell-3.css';
-// 排在 ui/menus-2.css、shell-3.css 之后
-import './ui/buttons-4.css';
-// 排在 ui/detail-3.css 之后
-import './ui/list-layout-5.css';
-import { followSystemTheme, loadTheme } from './ui/index';
-loadTheme();
+// 排在 ../modules/core/web/menus-2.css、shell-3.css 之后
+import '../modules/core/web/buttons-4.css';
+// 排在 ../modules/core/web/detail-3.css 之后
+import '../modules/core/web/list-layout-5.css';
+import { theme } from '../modules/core/web/index';
+theme.load();
 // 页面一直开着，不用停
-followSystemTheme();
+theme.followSystem();
 // 插槽和安卓 App 的接通通道一起装好（src/slots.ts）
 const slots = assembleSlots();
 const container = document.getElementById('root');

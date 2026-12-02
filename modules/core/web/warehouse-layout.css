@@ -1,0 +1,47 @@
+.section-heading span {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.section-heading > div > span {
+  display: block;
+}
+.section-heading em {
+  font-size: var(--text-xs);
+  background: var(--accent-soft);
+  color: var(--muted);
+  padding: var(--space-3xs) var(--space-xs);
+  border-radius: var(--r-small);
+  font-style: normal;
+  margin-left: var(--space-xs);
+}
+.business-records .section-heading > div > span {
+  margin-top: var(--space-2xs);
+  line-height: 1.8;
+}
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-lg);
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  min-height: 40px;
+}
+.section-heading h2 {
+  font-size: var(--text-md);
+}
+.business-records .section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--space-sm) var(--space-lg);
+}
+.business-records .section-heading h2 {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.business-records .section-heading select {
+  height: 28px;
+  min-height: 28px;
+}

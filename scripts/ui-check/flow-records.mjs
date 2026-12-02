@@ -94,6 +94,8 @@ await step('归档再恢复客户', async () => {
   await page.locator('main tbody tr', { hasText: name }).first().waitFor({ state: 'detached', timeout: 8000 });
   const archived = !(await api('/api/customers')).some((c) => c.id === customer.id);
   await page.goto(BASE + '#trash');
+  // 归档页按需加载：等“查看”下拉出来再量
+  await page.locator('.recycle-picker span').waitFor();
   const pickerLabel = await page.evaluate(() => {
     const span = document.querySelector('.recycle-picker span');
     const r = span?.getBoundingClientRect();
@@ -148,7 +150,7 @@ await step('归档页永久删除', async () => {
 });
 
 // 业务数据变了（别处新建了客户，页面收到“业务数据变了”）：客户列表读完之前照常显示旧的，
-// 不闪空、不显示“正在更新…”、统计数不变成“—”，新客户读到了才出现（src/records/useRecordLists.ts 用 useLoad 的 refresh）
+// 不闪空、不显示“正在更新…”、统计数不变成“—”，新客户读到了才出现（modules/sales/web/useRecordLists.ts 用 useLoad 的 refresh）
 await step('业务数据变了列表不闪空', async () => {
   await page.goto(BASE + '#customers');
   await page.locator('main tbody tr').first().waitFor();
@@ -176,7 +178,7 @@ await step('业务数据变了列表不闪空', async () => {
 });
 
 // 订单编辑窗开着时别处改了这张订单（版本加一、页面收到“业务数据变了”）：填的备注还在，
-// 保存时版本对不上，窗里照现有的版本冲突提示说原因（src/records/RecordEditors.tsx 不再按版本号重挂编辑窗）
+// 保存时版本对不上，窗里照现有的版本冲突提示说原因（modules/sales/web/RecordEditors.tsx 不再按版本号重挂编辑窗）
 await step('编辑窗开着时数据变了填的还在', async () => {
   const customer = (await api('/api/customers')).find((c) => c.name === '虚构别处新建客户');
   const product = (await api('/api/products')).find((p) => p.customerId == null || p.customerId === customer?.id);

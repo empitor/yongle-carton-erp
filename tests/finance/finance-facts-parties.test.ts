@@ -1,11 +1,11 @@
-// 财务从业务拿数据的只读窗口（server/flow/finance-facts/）：往来单位一组的口径，窗口每个函数都只读、只交出数据。
+// 财务从业务拿数据的只读窗口（modules/finance-facts/server/）：往来单位一组的口径，窗口每个函数都只读、只交出数据。
 // 全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { AppError, one } from '../../server/core/index.js';
-import { requirePartyName } from '../../server/finance/base/core.js';
-import { financeFacts } from '../../server/flow/index.js';
+import { AppError, one } from '../../modules/core/server/index.js';
+import { requirePartyName } from '../../modules/finance/server/base/core.js';
+import { financeFacts } from '../../modules/finance-facts/server/index.js';
 import { actor } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 
@@ -84,15 +84,20 @@ const calls: Calls = {
     hasConfirmedReturn: (w) => financeFacts.purchases.hasConfirmedReturn(w.db, 1),
   },
   stock: {
-    movements: (w) =>
-      financeFacts.stock.movements(w.db, { dates: { before: '2026-02-01' }, after: mark, asOf: mark, exclude: ['1'] }),
-    balancesBefore: (w) => financeFacts.stock.balancesBefore(w.db, { start: '2026-02-01', end: '2026-02-28', asOf: mark, exclude: [] }),
-    openingBalances: (w) => financeFacts.stock.openingBalances(w.db, '2026-02-01', []),
-    manualMovements: (w) => financeFacts.stock.manualMovements(w.db, { from: '2026-02-01', to: '2026-02-28', ids: ['m'], exclude: [] }),
+    movements: (w) => financeFacts.stock.movements(w.db, {
+      dates: { before: '2026-02-01' }, after: mark, asOf: mark, excludeSources: { origins: ['arrival'], ids: ['1'] },
+    }),
+    previewMovement: () => financeFacts.stock.previewMovement({
+      id: '虚构流水', stockId: 1, quantity: 1000, origin: 'manual', sourceId: null, date: '2026-02-01',
+      orderId: null, customerId: null, productId: null, name: '虚构纸板', unit: '张', kind: 'raw', notes: '',
+    }),
+    balancesBefore: (w) => financeFacts.stock.balancesBefore(w.db, { start: '2026-02-01', end: '2026-02-28', asOf: mark }),
+    openingBalances: (w) => financeFacts.stock.openingBalances(w.db, '2026-02-01'),
     reversalOriginals: (w) => financeFacts.stock.reversalOriginals(w.db, [{ sourceId: '1', itemId: 1 }]),
     completionOriginals: (w) => financeFacts.stock.completionOriginals(w.db, [{ sourceId: '1', itemId: 1 }]),
-    undoneArrivals: (w) => financeFacts.stock.undoneArrivals(w.db, { stockIds: [1], end: '2026-02-28', asOf: mark, exclude: [] }),
+    undoneArrivals: (w) => financeFacts.stock.undoneArrivals(w.db, { stockIds: [1], end: '2026-02-28', asOf: mark }),
     reversedArrivals: (w) => financeFacts.stock.reversedArrivals(w.db),
+    arrivalReversalDates: (w) => financeFacts.stock.arrivalReversalDates(w.db, ['1']),
     adjustIds: (w) => financeFacts.stock.adjustIds(w.db, '2026-02-28'),
     maxRowid: (w) => financeFacts.stock.maxRowid(w.db),
     deliveryOutflows: (w) => financeFacts.stock.deliveryOutflows(w.db, '2026-02'),
@@ -104,14 +109,9 @@ const calls: Calls = {
       financeFacts.sources.read({
         kind: 'stock',
         id: '虚构流水',
-        version: 1,
-        status: 'confirmed',
-        date: '2026-10-01',
         number: null,
-        at: '2026-10-01',
         text: JSON.stringify({ stockId: 1, deltaUnits: -1000, reason: null, createdAt: '2026-10-01T08:00:00.000Z' }),
       }),
-    arrivalReversalDates: (w) => financeFacts.sources.arrivalReversalDates(w.db, ['1']),
   },
   orders: {
     between: (w) => financeFacts.orders.between(w.db, '2026-01-01', '2026-12-31'),

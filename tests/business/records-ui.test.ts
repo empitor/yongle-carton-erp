@@ -4,27 +4,28 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { canEditBusiness, readOnlyNotice } from '../../src/ui/auth-state.js';
-import { loadStatus } from '../../src/ui/data-hooks.js';
-import { notify, readNotice } from '../../src/ui/events.js';
-import { joinReasons, lifecycleOutcome } from '../../src/recordkit/lifecycle.js';
-import { currentRelated, relatedKey } from '../../src/records/useRelatedData.js';
+import { canEditBusiness, readOnlyNotice } from '../../modules/core/web/auth-state.js';
+import { loadStatus } from '../../modules/core/web/data-hooks.js';
+import { notify, readNotice } from '../../modules/core/web/events.js';
+import { joinReasons, lifecycleOutcome } from '../../modules/lifecycle/web/lifecycle.js';
+import { currentRelated, relatedKey } from '../../modules/core/web/useRelatedRecord.js';
 import CommandPalette, { paletteActions } from '../../src/CommandPalette.js';
-import { fieldChoices } from '../../src/admin/field-rules.js';
-import { batchAfterSave } from '../../src/operations/OrderBatchDialog.js';
-import OrderEditor from '../../src/editors/OrderEditor.js';
-import { submitOrder } from '../../src/editors/useOrderEditor.js';
-import CustomerEditor from '../../src/editors/CustomerEditor.js';
-import SupplierEditor from '../../src/editors/SupplierEditor.js';
-import { finishInboxOrder, inboxOrderSource } from '../../src/import/InboxOrderDialog.js';
-import { productSchema } from '../../shared/business/index.js';
-import { today } from '../../shared/core/domain.js';
-import { trackedOrderViewSchema } from '../../shared/business/index.js';
-import TodayRow from '../../src/records/TodayRow.js';
-import { daysLate, specCheckOrders, todayGroups } from '../../src/records/today-groups.js';
-import { archivedRoute, readListFilters, recordListQueries } from '../../src/records/record-filters.js';
-import { orderStepDialog } from '../../src/records/order-step.js';
-import { blankLine, initialLines, orderPayload, orderTotals } from '../../src/editors/order-draft.js';
+import { fieldChoices } from '../../modules/admin/web/field-rules.js';
+import { batchAfterSave } from '../../modules/operations/web/order-batch-api.js';
+import OrderEditor from '../../modules/sales/web/OrderEditor.js';
+import { submitOrder } from '../../modules/sales/web/useOrderEditor.js';
+import CustomerEditor from '../../modules/sales/web/CustomerEditor.js';
+import SupplierEditor from '../../modules/operations/web/SupplierEditor.js';
+import { finishInboxOrder, inboxOrderSource } from '../../modules/import/web/InboxOrderDialog.js';
+import { productSchema } from '../../modules/sales/shared/index.js';
+import { today } from '../../modules/core/shared/domain.js';
+import { trackedOrderViewSchema } from '../../modules/sales/shared/index.js';
+import TodayRow from '../../modules/overview/web/TodayRow.js';
+import { daysLate, specCheckOrders, todayGroups } from '../../modules/overview/web/today-groups.js';
+import { archivedRoute } from '../../modules/core/web/record-route.js';
+import { readListFilters, recordListQueries } from '../../modules/sales/web/record-filters.js';
+import { orderStepDialog } from '../../modules/sales/web/order-step.js';
+import { blankLine, initialLines, orderPayload, orderTotals } from '../../modules/sales/web/order-draft.js';
 
 test('订单详情换了一张单：上一张单读回来的关联单据不再用，读失败也不留旧数据；同一张重读时留着', () => {
   const a = relatedKey('orders', 1),
@@ -257,7 +258,7 @@ test('订单编辑窗：有一项单价超上限算不出金额时，合计显�
 
 
 test('成品库存的材质、楞型不重复：规格说明里已有的段，列表规格列去掉，详情页头不再接一遍', async () => {
-  const { specWithoutMaterial } = await import('../../src/records/RecordPanel.js');
+  const { specWithoutMaterial } = await import('../../modules/operations/web/record-rows.js');
   const finished = { specification: '420 × 320 × 300 mm / K=A / BC / 四色印刷，钉箱', material: 'K=A', flute: 'BC' };
   assert.equal(specWithoutMaterial(finished), '420 × 320 × 300 mm / 四色印刷，钉箱');
   // 原材料的规格是人写的，不按“ / ”拼，原样保留
@@ -266,7 +267,10 @@ test('成品库存的材质、楞型不重复：规格说明里已有的段，�
 });
 
 test('手机卡片只把地址、备注、加工要求这类长字段标成可隐藏', () => {
-  const list = readFileSync('src/records/record-columns.tsx', 'utf8');
+  // 客户和供应商共用的列在公共件，订单产品、库存品的列在各自模块
+  const list = ['modules/sales/web/record-columns.tsx', 'modules/operations/web/record-columns.tsx', 'modules/core/web/record-cells.tsx']
+    .map((f) => readFileSync(f, 'utf8'))
+    .join('\n');
   const marked = [...list.matchAll(/<td className="[^"]*\bm-long\b[^"]*">\{row\.(\w+)/g)].map((m) => m[1]).sort();
   // 只标地址、备注、加工要求这类长字段（库存备注、客户和供应商的地址和备注、产品加工要求）
   assert.deepEqual(marked, ['address', 'notes', 'notes', 'requirements']);

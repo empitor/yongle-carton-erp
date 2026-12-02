@@ -2,12 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { draftFromForm, orderFormSchema, orderFormTool } from '../../shared/import/order-form.js';
-import { receiptFormTool, receiptFromForm } from '../../server/import/receipt-form.js';
-import { sameSpecification } from '../../shared/business/index.js';
-import { isBadModelOutput, retryBadModelOutput } from '../../server/ai/model-retry.js';
-import { AiConnectionError } from '../../server/ai/errors.js';
-import { AppError } from '../../server/core/index.js';
+import { draftFromForm, orderFormSchema, orderFormTool } from '../../modules/import/shared/order-form.js';
+import { receiptFormTool, receiptFromForm } from '../../modules/import/server/receipt-form.js';
+import { sameSpecification } from '../../modules/sales/shared/index.js';
+import { isBadModelOutput, retryBadModelOutput } from '../../modules/ai/server/model-retry.js';
+import { AiConnectionError } from '../../modules/ai/server/errors.js';
+import { AppError } from '../../modules/core/server/index.js';
 
 
 test('订单识别填表：多给的栏目丢掉，数字转文字，拿不准的标待核对、写明原因，空着的算原件未提供', () => {

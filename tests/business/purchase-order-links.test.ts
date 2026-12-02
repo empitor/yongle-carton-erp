@@ -1,16 +1,17 @@
-import { sales } from '../../server/sales/index.js';
-import { trackedOrder, trackOrders } from '../../server/orders/index.js';
+import { rows } from '../support/table-rows.js';
+import { sales, trackedOrder, trackOrders } from '../../modules/sales/server/index.js';
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { Store, localAdministratorActor, one, parseStoredJson, rows } from '../../server/core/index.js';
-import { OrderBatchService, purchaseOrderLinks, stockLedger } from '../../server/operations/index.js';
-import { relatedBusiness } from '../../server/overview/related-business.js';
-import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
+import { Store, localAdministratorActor, one, parseStoredJson } from '../../modules/core/server/index.js';
+import { OrderBatchService, stockLedger } from '../../modules/operations/server/index.js';
+import { purchaseOrderLinkSql } from '../../modules/operations/server/ledger/purchase-rows.js';
+import { relatedBusiness } from '../../modules/overview/server/related-business.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
 // 删订单要识别导入配合（给导入记录打标记），加载时登记
-import '../../server/import/index.js';
-import { registerArrival } from '../../server/flow/index.js';
-import { purchaseLineDocumentSchema } from '../../shared/business/index.js';
+import '../../modules/import/server/index.js';
+import { purchaseLineDocumentSchema } from '../../modules/operations/shared/index.js';
 import { actor, superActor } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 
@@ -103,9 +104,9 @@ test('采购明细关联的订单是真外键列：JSON 里再存一份、指向
   const document = parseStoredJson(purchaseLineDocumentSchema, stored.document, 'purchase_lines.document 第 ' + line.id + ' 行');
   stockLedger.updatePurchaseLineDocument(f.store, line.id, { ...document, customerOrderId: f.b.id, notes: '虚构对齐' });
   assert.deepEqual(storedLinks(f.store, f.purchase.id), [[f.a.id, null], [f.b.id, null]]);
-  assert.equal(f.flow.views.purchases(true, f.purchase.id)[0].lines[0].notes, '虚构对齐');
+  assert.equal(f.ops.views.purchases(true, f.purchase.id)[0].lines[0].notes, '虚构对齐');
   const plan = db
-    .prepare('EXPLAIN QUERY PLAN SELECT purchase_id FROM (' + purchaseOrderLinks + ') WHERE order_id=?')
+    .prepare('EXPLAIN QUERY PLAN SELECT purchase_id FROM (' + purchaseOrderLinkSql + ') WHERE order_id=?')
     .all(f.a.id)
     .map((r) => String(r.detail))
     .join(' | ');
@@ -117,7 +118,7 @@ test('不在本机的超级管理员模式删订单：采购明细按行的关�
   const f = setup();
   const service = new DatabaseMaintenanceService(f.store),
     who = superActor(),
-    before = f.flow.views.purchases(true, f.purchase.id)[0],
+    before = f.ops.views.purchases(true, f.purchase.id)[0],
     selection = { module: 'orders', items: [{ id: f.a.id, version: f.a.version }] },
     plan = service.preview(selection, who);
   assert.ok(
@@ -127,7 +128,7 @@ test('不在本机的超级管理员模式删订单：采购明细按行的关�
   service.delete({ ...selection, requestId: randomUUID(), deletionDigest: plan.digest }, who, 'session');
   assert.equal(sales(f.store).order(f.a.id, true), undefined, '订单删了');
   assert.deepEqual(storedLinks(f.store, f.purchase.id), [[null, null], [f.b.id, null]]);
-  const after = f.flow.views.purchases(true, f.purchase.id)[0];
+  const after = f.ops.views.purchases(true, f.purchase.id)[0];
   assert.deepEqual(after.lines.map((l) => l.quantity), before.lines.map((l) => l.quantity), '采购明细留着');
   assert.ok(after.version > before.version, '采购单版本加一，删除前打开的编辑窗保存时提示刷新');
   assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
@@ -136,9 +137,9 @@ test('不在本机的超级管理员模式删订单：采购明细按行的关�
 test('本机管理员改采购单（明细编号保留）：换关联的订单、清空、加一行，列跟着变', () => {
   const f = setup();
   const admin = localAdministratorActor({ ...actor, role: 'super_admin', superAdminMode: true, superAdminUntil: Date.now() + 3600000 });
-  const current = f.flow.views.purchases(true, f.purchase.id)[0];
+  const current = f.ops.views.purchases(true, f.purchase.id)[0];
   const { id: _itemId, ...spec } = f.item;
-  const saved = f.flow.stock.savePurchase(
+  const saved = f.ops.savePurchase(
     {
       ...current,
       status: current.baseStatus,
@@ -159,10 +160,10 @@ test('本机管理员改采购单（明细编号保留）：换关联的订单�
 
 test('明细关联的订单不存在就拒绝保存', () => {
   const f = setup();
-  const current = f.flow.views.purchases(true, f.purchase.id)[0];
+  const current = f.ops.views.purchases(true, f.purchase.id)[0];
   assert.throws(
     () =>
-      f.flow.stock.savePurchase(
+      f.ops.savePurchase(
         {
           ...current,
           status: current.baseStatus,
@@ -177,14 +178,14 @@ test('明细关联的订单不存在就拒绝保存', () => {
 
 test('合并导出订货单时同种纸板合成一行；到货入库流水记在每行自己的订单上', () => {
   const f = setup();
-  const current = f.flow.views.purchases(true, f.purchase.id)[0];
-  f.flow.stock.savePurchase({ ...current, status: '已订货' }, actor, f.purchase.id);
+  const current = f.ops.views.purchases(true, f.purchase.id)[0];
+  f.ops.savePurchase({ ...current, status: '已订货' }, actor, f.purchase.id);
   const batches = new OrderBatchService(f.store);
   const batchId = batches.batchIdOf(f.purchase.id) ?? assert.fail('改成已订货后应该有订货单');
   const batch = batches.view(batchId);
   assert.equal(batch.rows.length, 1, '系统里按订单分两行，订货单上合成一行');
   assert.equal(batch.rows[0].orderedUnits, 500_000);
-  registerArrival(batches.store, 
+  f.ops.registerArrival(
     { batchId },
     {
       expectedVersion: batch.version,
@@ -208,18 +209,18 @@ test('合并导出订货单时同种纸板合成一行；到货入库流水记�
 
 test('已有到货后仍可改每行关联的订单，其他内容不动', () => {
   const f = setup();
-  let current = f.flow.views.purchases(true, f.purchase.id)[0];
-  f.flow.stock.savePurchase({ ...current, status: '已订货' }, actor, f.purchase.id);
+  let current = f.ops.views.purchases(true, f.purchase.id)[0];
+  f.ops.savePurchase({ ...current, status: '已订货' }, actor, f.purchase.id);
   const batches = new OrderBatchService(f.store);
   const batchId = batches.batchIdOf(f.purchase.id) ?? assert.fail('改成已订货后应该有订货单');
   const batch = batches.view(batchId);
-  registerArrival(batches.store, 
+  f.ops.registerArrival(
     { batchId },
     { expectedVersion: batch.version, requestId: randomUUID(), date: '2026-11-05', reference: '虚构送货单-002', rows: [{ key: batch.rows[0].key, quantity: '100' }] },
     actor,
   );
-  current = f.flow.views.purchases(true, f.purchase.id)[0];
-  const saved = f.flow.stock.savePurchase(
+  current = f.ops.views.purchases(true, f.purchase.id)[0];
+  const saved = f.ops.savePurchase(
     {
       ...current,
       status: current.baseStatus,

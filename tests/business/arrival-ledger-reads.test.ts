@@ -1,16 +1,17 @@
-// 按范围读的结果（server/flow/rules/arrivals.ts、daily.ts、receipt-events.ts，server/overview/workbench.ts、related-business.ts、dashboard.ts）：
+import { rows } from '../support/table-rows.js';
+// 按范围读的结果（modules/flow/server/rules/arrivals.ts、daily.ts、receipt-events.ts，modules/overview/server/workbench.ts、related-business.ts、dashboard.ts）：
 // 到货记录按日期、供应商、记录编号、采购单筛；仓库台账的日历计数和按天、全部列的记录；工作台、关联面板、只重算相关采购单。
 // 期望值都按下面的虚构数据手算写死。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { many, rows } from '../../server/core/index.js';
-import { WarehouseDaily } from '../../server/flow/index.js';
-import { arrivalPurchaseIds, receiptEvents, syncReceivedUnits } from '../../server/flow/rules/receipt-events.js';
-import { buildWorkbench } from '../../server/overview/workbench.js';
-import { relatedBusiness } from '../../server/overview/related-business.js';
-import { buildDashboard } from '../../server/overview/dashboard.js';
-import type { WarehouseDailyResult } from '../../shared/business/index.js';
+import { many } from '../../modules/core/server/index.js';
+import { WarehouseDaily } from '../../modules/flow/server/index.js';
+import { arrivalPurchaseIds, receiptEvents, syncReceivedUnits } from '../../modules/flow/server/rules/receipt-events.js';
+import { buildWorkbench } from '../../modules/overview/server/workbench.js';
+import { relatedBusiness } from '../../modules/overview/server/related-business.js';
+import { buildDashboard } from '../../modules/overview/server/dashboard.js';
+import type { WarehouseDailyResult } from '../../modules/flow/shared/index.js';
 import { clerk, flowFixture } from '../support/flow-fixture.js';
 import { archiveDoc, orderedPurchase, saveDoc } from '../support/receive-fixture.js';
 

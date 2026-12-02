@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Bot, Menu, Plus, Search } from 'lucide-react';
 import AuthPanel from './AuthPanel';
 import { createActions } from './CommandPalette';
-import { assistantDisplayName, useAssistantTopbarEntry } from './assistant/index';
-import { emit, MenuItem, useBackLayer } from './ui/index';
+import { assistantDisplayName, useAssistantTopbarEntry } from '../modules/assistant/web/index';
+import { emit, MenuItem, useBackLayer } from '../modules/core/web/index';
 import { useTopbarCollapse } from './mobile/topbar-collapse';
 
 /**

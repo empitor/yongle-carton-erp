@@ -1,6 +1,6 @@
 // DeepSeek 工具调用的探测场景（real-tool-calls-probe.mjs 经 /__real-smoke/tool-calls 调用）：核对官方文档没写清楚、方案第 9 节列的几处细节。
 // 每个场景只发一两次最小请求，返回给人看的摘要（状态、结束原因、工具调用的样子、思考字数和 token），不返回思考原文和密钥。
-import type { AiSettingsManager, ChatTool, ToolChatMessage, ToolChatResult } from '../../server/ai/index.ts';
+import type { AiSettingsManager, ChatTool, ToolChatMessage, ToolChatResult } from '../../modules/ai/server/index.ts';
 
 type Settings = InstanceType<typeof AiSettingsManager>;
 /** 接住的出错里冒烟要看的几项（AiConnectionError 有 code、upstreamStatus）；不是对象或没有这一项就是 undefined */

@@ -1,0 +1,10 @@
+main td button:not(.primary, .row-key, .danger-solid, .icon-button, [data-chain-node]) {
+  min-height: 26px;
+  padding: 0 var(--space-sm);
+  background: transparent;
+  color: var(--accent-ink);
+  font-size: var(--text-sm);
+}
+main td button:not(.primary, .row-key, .danger-solid, .icon-button, [data-chain-node]):hover:not(:disabled) {
+  background: var(--fill-1);
+}

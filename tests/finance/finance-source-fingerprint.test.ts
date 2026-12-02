@@ -1,17 +1,17 @@
 // 来源指纹只含财务用得到的内容（全部是虚构数据，只用内存库）
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { customerSchema } from '../../shared/business/index.js';
-import { Store, count } from '../../server/core/index.js';
-import { FinanceEvents } from '../../server/finance/events/events.js';
-import { FinanceEventViews } from '../../server/finance/events/event-views.js';
-import { FinanceEventVouchers } from '../../server/finance/events/event-voucher.js';
+import { customerSchema } from '../../modules/sales/shared/index.js';
+import { Store, count } from '../../modules/core/server/index.js';
+import { FinanceEvents } from '../../modules/finance/server/events/events.js';
+import { FinanceEventViews } from '../../modules/finance/server/events/event-views.js';
+import { FinanceEventVouchers } from '../../modules/finance/server/events/event-voucher.js';
 import { maker, newSettings, postDrafts, physical, deliveryDoc, arrivalDoc, event, setDoc } from './finance-fixture.js';
 import { flowFinance } from './finance-flow-fixture.js';
 import { businessChanges } from '../support/business-changes-fixture.js';
-import { sourceHash, withNumber } from '../../server/finance/events/source-fingerprint.js';
-import { flowDocumentContent, flowDocumentSchema, financeFingerprint } from '../../shared/business/index.js';
+import { sourceHash, withNumber } from '../../modules/finance/server/events/source-fingerprint.js';
+import { flowDocumentContent, flowDocumentSchema, financeFingerprint } from '../../modules/flow/shared/index.js';
 
 /**
  * 财务不读的字段（[单据, 路径, 值]）：说明、经办记录、出库送达、对方单号、原文数量面积、抄来的订单和采购资料、
@@ -304,17 +304,18 @@ test('单据内容不经程序被直接改动（防篡改的保险）：来源�
 });
 
 test('单据在原处被程序改了（本机管理员改订单换客户，送货单跟着换）：照旧“单据内容改过了”；改两次由新的一条接手，原来那张凭证沿着链找回来', async () => {
-  const { createBusinessService } = await import('../../server/orders/index.js');
+  const { saveBusinessRecord } = await import('../../modules/sales/server/index.js');
   const t = await flowFinance();
   try {
     const d = t.deliver('10');
     t.sync();
     const booked = t.book(d.id, true);
     const switchCustomer = (name: string) => {
-      const other = sales(t.f.store).createCustomer(customerSchema.parse({ name }));
-      const order = sales(t.f.store).order(t.order.id);
+      const other = salesWrites(t.f.store).createCustomer(customerSchema.parse({ name }));
+      const order = salesWrites(t.f.store).order(t.order.id);
       assert.ok(order, '订单还在');
-      createBusinessService(t.f.store).execute(
+      saveBusinessRecord(
+        t.f.store,
         { entity: 'orders', action: 'update', id: order.id, input: { ...order, customerId: other.id } },
         { source: 'manual-ui', operatorId: t.admin.id, superAdminMode: true, actor: t.admin },
       );
@@ -359,7 +360,7 @@ test('库里的单据按写入时核对过的内容存：财务按单据结构�
     newSettings(s);
     physical(s, 1, 'delivery', '2026-01-10', deliveryDoc('3'));
     physical(s, 2, 'arrival', '2026-01-10', arrivalDoc('10'));
-    // 单据流转写入时存的是按库里的单据结构核对后的内容（server/flow/documents/document-store.ts 用 flowDocumentContent）
+    // 单据流转写入时存的是按库里的单据结构核对后的内容（modules/flow/server/documents/document-store.ts 用 flowDocumentContent）
     for (const [id, kind] of [[1, 'delivery'], [2, 'arrival']] as const) {
       const row = s.db.prepare('SELECT document FROM flow_documents WHERE id=?').get(id);
       assert.ok(row);

@@ -1,0 +1,38 @@
+{
+  "before": {
+    "customers": [
+      { "id": 1, "name": "虚构甲客户", "contact": "张三", "phone": "010000000", "address": "虚构一号路", "notes": "", "created_at": "2026-10-01T00:00:00.000Z", "updated_at": "2026-10-01T00:00:00.000Z" }
+    ],
+    "customer_sites": [
+      { "id": 1, "customer_id": 1, "name": "虚构甲厂区", "contact": "张三", "phone": "010000000", "address": "虚构一号路", "is_default": 1, "notes": "", "created_at": "2026-10-01T00:00:00.000Z", "updated_at": "2026-10-01T00:00:00.000Z" }
+    ],
+    "flow_documents": [
+      { "id": 1, "kind": "delivery", "number": "SH-20261005-00001", "date": "2026-10-05", "status": "draft", "version": 1, "planned_date": "2026-10-05", "actor_id": "fict-user", "actor_name": "虚构制单员", "created_at": "2026-10-01T00:00:00.000Z", "updated_at": "2026-10-01T00:00:00.000Z", "document": "{\"date\":\"2026-10-05\",\"notes\":\"\",\"plannedDate\":\"2026-10-05\",\"customerId\":1,\"address\":\"虚构一号路\",\"contact\":\"张三\",\"phone\":\"010000000\",\"allowOverdelivery\":false,\"overdeliveryReason\":\"\",\"lines\":[],\"siteId\":1,\"siteName\":\"虚构甲厂区\"}" },
+      { "id": 2, "kind": "delivery", "number": "SH-20261005-00002", "date": "2026-10-05", "status": "confirmed", "version": 2, "planned_date": "2026-10-05", "actor_id": "fict-user", "actor_name": "虚构制单员", "created_at": "2026-10-01T00:00:00.000Z", "updated_at": "2026-10-01T00:00:00.000Z", "document": "{\"date\":\"2026-10-05\",\"notes\":\"\",\"plannedDate\":\"2026-10-05\",\"customerId\":1,\"address\":\"虚构一号路\",\"contact\":\"张三\",\"phone\":\"010000000\",\"allowOverdelivery\":false,\"overdeliveryReason\":\"\",\"lines\":[],\"siteId\":1,\"siteName\":\"虚构甲厂区\"}" },
+      { "id": 3, "kind": "delivery", "number": "SH-20261005-00003", "date": "2026-10-05", "status": "confirmed", "version": 2, "planned_date": "2026-10-05", "actor_id": "fict-user", "actor_name": "虚构制单员", "created_at": "2026-10-01T00:00:00.000Z", "updated_at": "2026-10-01T00:00:00.000Z", "document": "{\"date\":\"2026-10-05\",\"notes\":\"\",\"plannedDate\":\"2026-10-05\",\"customerId\":1,\"address\":\"虚构一号路\",\"contact\":\"张三\",\"phone\":\"010000000\",\"allowOverdelivery\":false,\"overdeliveryReason\":\"\",\"lines\":[],\"siteId\":null,\"siteName\":\"\"}" },
+      { "id": 4, "kind": "delivery", "number": "SH-20261005-00004", "date": "2026-10-05", "status": "cancelled", "version": 2, "planned_date": "2026-10-05", "actor_id": "fict-user", "actor_name": "虚构制单员", "created_at": "2026-10-01T00:00:00.000Z", "updated_at": "2026-10-01T00:00:00.000Z", "document": "{\"date\":\"2026-10-05\",\"notes\":\"\",\"plannedDate\":\"2026-10-05\",\"customerId\":1,\"address\":\"虚构一号路\",\"contact\":\"张三\",\"phone\":\"010000000\",\"allowOverdelivery\":false,\"overdeliveryReason\":\"\",\"lines\":[]}" }
+    ],
+    "flow_refs": [
+      { "document_id": 1, "customer_id": 1 },
+      { "document_id": 2, "customer_id": 1 },
+      { "document_id": 3, "customer_id": 1 },
+      { "document_id": 4, "customer_id": 1 }
+    ]
+  },
+  "after": {
+    "flow_documents": [
+      { "id": 1, "status": "draft", "version": 1, "updated_at": "2026-10-01T00:00:00.000Z", "document": "{\"date\":\"2026-10-05\",\"notes\":\"\",\"plannedDate\":\"2026-10-05\",\"customerId\":1,\"address\":\"虚构一号路\",\"contact\":\"张三\",\"phone\":\"010000000\",\"allowOverdelivery\":false,\"overdeliveryReason\":\"\",\"lines\":[],\"siteId\":1,\"siteName\":\"虚构甲厂区\"}" },
+      { "id": 2, "status": "confirmed", "version": 2, "updated_at": "2026-10-01T00:00:00.000Z", "document": "{\"date\":\"2026-10-05\",\"notes\":\"\",\"plannedDate\":\"2026-10-05\",\"customerId\":1,\"address\":\"虚构一号路\",\"contact\":\"张三\",\"phone\":\"010000000\",\"allowOverdelivery\":false,\"overdeliveryReason\":\"\",\"lines\":[],\"siteId\":1,\"siteName\":\"虚构甲厂区\"}" },
+      { "id": 3, "status": "confirmed", "version": 2, "updated_at": "2026-10-01T00:00:00.000Z", "document": "{\"date\":\"2026-10-05\",\"notes\":\"\",\"plannedDate\":\"2026-10-05\",\"customerId\":1,\"address\":\"虚构一号路\",\"contact\":\"张三\",\"phone\":\"010000000\",\"allowOverdelivery\":false,\"overdeliveryReason\":\"\",\"lines\":[],\"siteId\":null,\"siteName\":\"\"}" },
+      { "id": 4, "status": "cancelled", "version": 2, "updated_at": "2026-10-01T00:00:00.000Z", "document": "{\"date\":\"2026-10-05\",\"notes\":\"\",\"plannedDate\":\"2026-10-05\",\"customerId\":1,\"address\":\"虚构一号路\",\"contact\":\"张三\",\"phone\":\"010000000\",\"allowOverdelivery\":false,\"overdeliveryReason\":\"\",\"lines\":[]}" }
+    ],
+    "flow_refs": [
+      { "document_id": 1, "customer_id": 1, "site_id": null },
+      { "document_id": 2, "customer_id": 1, "site_id": null },
+      { "document_id": 3, "customer_id": 1, "site_id": null },
+      { "document_id": 4, "customer_id": 1, "site_id": null },
+      { "document_id": 1, "customer_id": null, "site_id": 1 },
+      { "document_id": 2, "customer_id": null, "site_id": 1 }
+    ]
+  }
+}

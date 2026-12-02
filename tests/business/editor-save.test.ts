@@ -1,9 +1,10 @@
-// 客户、产品编辑窗的保存（src/editors/editor-api.ts）带的是打开窗口时读到的版本号：窗口开着时别人改了同一条，
+// 客户、产品编辑窗的保存（modules/sales/web/editor-api.ts）带的是打开窗口时读到的版本号：窗口开着时别人改了同一条，
 // 页面会重读这条记录，可表单还是打开时的内容；拿它保存必须带打开时的版本，让服务端的版本校验回 409（服务端那一半见 business-http 的 409 用例），
 // 不能带重读后的新版本把别人的修改盖掉。不开浏览器：fetch 换成替身，替身照服务端的规矩比版本。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { saveCustomer, saveOrder, saveProduct, saveSupplier } from '../../src/editors/editor-api.js';
+import { saveCustomer, saveOrder, saveProduct } from '../../modules/sales/web/editor-api.js';
+import { saveSupplier } from '../../modules/operations/web/supplier-api.js';
 import { json, signedIn, stubBrowser } from '../support/browser-fixture.js';
 
 const versionOf = (body: unknown) =>

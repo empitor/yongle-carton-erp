@@ -3,26 +3,26 @@ import { randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store, ProblemLog } from '../../server/core/index.js';
-import { RunLog } from '../../server/system/run-log.js';
-import { PromptPresetManager } from '../../server/ai/prompt-presets.js';
-import { AssistantManager, type AssistantDeps } from '../../server/assistant/manager.js';
-import { AssistantTools } from '../../server/assistant/tools.js';
-import type { ToolContext, ToolServices } from '../../server/assistant/tools/context.js';
-import type { SystemDeps } from '../../server/assistant/tools/system.js';
-import { assistantDefaultPreset } from '../../server/assistant/default-prompt.js';
-import { ImportExecutionService } from '../../server/import/import-execution.js';
-import { ReceiptAi } from '../../server/import/receipt-ai.js';
-import { defaultPromptPreset } from '../../server/import/default-prompts/sales-order.js';
-import { supplierDefaultPreset } from '../../server/import/default-prompts/supplier-delivery.js';
+import { Store, ProblemLog } from '../../modules/core/server/index.js';
+import { RunLog } from '../../modules/system/server/run-log.js';
+import { PromptPresetManager } from '../../modules/ai/server/prompt-presets.js';
+import { AssistantManager, type AssistantDeps } from '../../modules/assistant/server/manager.js';
+import { AssistantTools } from '../../modules/assistant/server/tools.js';
+import type { ToolContext, ToolServices } from '../../modules/assistant/server/tools/context.js';
+import type { SystemDeps } from '../../modules/assistant/server/tools/system.js';
+import { assistantDefaultPreset } from '../../modules/assistant/server/default-prompt.js';
+import { ImportExecutionService } from '../../modules/import/server/import-execution.js';
+import { ReceiptAi } from '../../modules/import/server/receipt-ai.js';
+import { defaultPromptPreset } from '../../modules/import/server/default-prompts/sales-order.js';
+import { supplierDefaultPreset } from '../../modules/import/server/default-prompts/supplier-delivery.js';
 import { testImports } from './order-import-fixture.js';
-import type { AgentOptions } from '../../server/assistant/chat/agent-config.js';
-import type { AgentBudgetLimits } from '../../server/assistant/budget.js';
-import type { AiSettingsManager } from '../../server/ai/settings-manager.js';
-import type { ToolChatMessage } from '../../server/ai/chat-tools.js';
-import type { AiTransport } from '../../server/ai/transport.js';
-import type { PlanCard, ThreadView } from '../../shared/assistant/index.js';
-import type { PromptModuleId } from '../../shared/ai/index.js';
+import type { AgentOptions } from '../../modules/assistant/server/chat/agent-config.js';
+import type { AgentBudgetLimits } from '../../modules/assistant/server/budget.js';
+import type { AiSettingsManager } from '../../modules/ai/server/settings-manager.js';
+import type { ToolChatMessage } from '../../modules/ai/server/chat-tools.js';
+import type { AiTransport } from '../../modules/ai/server/transport.js';
+import type { PlanCard, ThreadView } from '../../modules/assistant/shared/index.js';
+import type { PromptModuleId } from '../../modules/ai/shared/index.js';
 import { fakeAiSettings, fakeKey, scriptedResult, turnFailure, type FakeChat } from './fake-deepseek.js';
 import type { ChatCall } from './fake-deepseek-wire.js';
 import type { FakeToolOptions } from './fake-deepseek-tools.js';
@@ -72,7 +72,7 @@ export function ctxOf(store: Store, over: Partial<ToolServices> = {}): ToolConte
 }
 
 /**
- * 三个提示词模块各自的管理器（正式由装配 createPromptManagers 打开）：给了的用给的，没给的现建在内存里，默认内容和正式的一样。
+ * 三个提示词模块各自的管理器（正式由装配经 promptPresets 打开）：给了的用给的，没给的现建在内存里，默认内容和正式的一样。
  * 现建的由调用方关（关了给的那几个也没关系：测试结束前不会再用）。
  */
 export function promptTable(given: Partial<Record<PromptModuleId, PromptPresetManager>> = {}): Record<PromptModuleId, PromptPresetManager> {

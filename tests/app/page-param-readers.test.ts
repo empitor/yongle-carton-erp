@@ -1,15 +1,17 @@
 /**
- * 页面读地址参数只走 shared/core/pages.ts 的 pageParams：各页从地址读到的编号和 pageParams 一致。
+ * 页面读地址参数只走 modules/core/shared/pages.ts 的 pageParams：各页从地址读到的编号和 pageParams 一致。
  * 合法值照常读到；手写的非法编号（0x10、1e3、012、3.0）当作没给，不再被 Number() 读成别的单据、订单、客户。
  */
+import '../../shared/business-pages/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pageParams } from '../../shared/core/index.js';
-import { linkedDocId } from '../../src/warehouse/useWarehouseView.js';
-import { routePurchaseEditor } from '../../src/records/PurchasesPage.js';
-import { orderCreatePreset } from '../../src/records/RecordEditors.js';
-import { archivedRoute, readListFilters, recordRoute } from '../../src/records/record-filters.js';
-import { hashLaunch } from '../../src/flow/useFlowDesk.js';
+import { pageParams } from '../../modules/core/shared/index.js';
+import { linkedDocId } from '../../modules/flow/web/useWarehouseView.js';
+import { routePurchaseEditor } from '../../modules/operations/web/PurchasesPage.js';
+import { orderCreatePreset } from '../../modules/sales/web/RecordEditors.js';
+import { archivedRoute, recordRoute } from '../../modules/core/web/record-route.js';
+import { readListFilters } from '../../modules/sales/web/record-filters.js';
+import { hashLaunch } from '../../modules/flow/web/useFlowDesk.js';
 
 test('到货页从地址打开的单据编号和 pageParams 一致：0x10、1e3 当作没给', () => {
   for (const hash of ['#warehouse?arrivals=1&doc=0x10', '#warehouse?arrivals=1&doc=1e3']) {

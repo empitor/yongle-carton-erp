@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { KEEP_SIGNED_IN_DAYS, PASSWORD_MAX_LENGTH } from '../shared/accounts/index';
+import { KEEP_SIGNED_IN_DAYS, PASSWORD_MAX_LENGTH } from '../modules/accounts/shared/index';
 import { forgetAccount, lastUsedLabel, readRecentAccounts, rememberAccount, type RecentAccount } from './recent-accounts';
-import { LabeledPasswordField, type AuthState } from './ui/index';
-import { authPost } from './auth-api';
+import { LabeledPasswordField, type AuthState } from '../modules/core/web/index';
+import { accountActions } from '../modules/accounts/web/index';
 import { LoginAlert, LoginCard } from './LoginCard';
 import { useLoginForm, type LoginForm } from './login-form';
 import { ApplyView, ForgotView, NameField, SetupView, SubmittedView } from './LoginViews';
@@ -17,23 +17,7 @@ export default function LoginScreen({ auth }: { auth: AuthState }) {
   const form = useLoginForm(recent.length ? 'accounts' : 'login');
   if (!auth.configured) return <SetupView form={form} csrf={auth.csrf} proxyAccess={auth.proxyAccess} />;
   const back = () => form.go(recent.length ? 'accounts' : 'login');
-  const links = (
-    <div className="login-links">
-      <button type="button" className="login-link" onClick={() => form.go('forgot')}>
-        忘记密码
-      </button>
-      <button
-        type="button"
-        className="login-link"
-        onClick={() => {
-          form.setName('');
-          form.go('apply');
-        }}
-      >
-        申请账号
-      </button>
-    </div>
-  );
+  const links = <LoginLinks form={form} />;
   switch (form.view) {
     case 'accounts':
       return <AccountsView form={form} recent={recent} setRecent={setRecent} links={links} />;
@@ -55,7 +39,7 @@ export default function LoginScreen({ auth }: { auth: AuthState }) {
       <form
         className="auth-form"
         onSubmit={form.submit(async () => {
-          await authPost('login', auth.csrf, {
+          await accountActions.login(auth.csrf, {
             name: form.name,
             password: form.password,
             keepSignedIn: canKeep && form.keepSignedIn,
@@ -95,6 +79,26 @@ export default function LoginScreen({ auth }: { auth: AuthState }) {
         </button>
       )}
     </LoginCard>
+  );
+}
+
+function LoginLinks({ form }: { form: LoginForm }) {
+  return (
+    <div className="login-links">
+      <button type="button" className="login-link" onClick={() => form.go('forgot')}>
+        忘记密码
+      </button>
+      <button
+        type="button"
+        className="login-link"
+        onClick={() => {
+          form.setName('');
+          form.go('apply');
+        }}
+      >
+        申请账号
+      </button>
+    </div>
   );
 }
 

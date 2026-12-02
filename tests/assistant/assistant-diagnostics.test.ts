@@ -1,21 +1,21 @@
 // 助手排查问题用的只读工具（history.records、ai.status、jobs.status、exports.list、settings.view、accounts.list，
 // 以及放开给超级管理员的系统状态）：直接调用各工具。机密扫描和第二批工具一起在 assistant-logs-web.test.ts，
 // guide.read 和使用说明页在 assistant-guide.test.ts。数据全是虚构的，库在内存里。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store, type Actor } from '../../server/core/index.js';
+import { Store, type Actor } from '../../modules/core/server/index.js';
 import { manualWrite } from '../support/business-base-fixture.js';
-import { customerSchema } from '../../shared/business/index.js';
-import { AssistantToolRegistry } from '../../server/assistant/tool-registry.js';
-import type { ToolContext } from '../../server/assistant/tools/context.js';
-import { field } from '../../server/assistant/chat/result-fields.js';
-import { systemStatus } from '../../server/assistant/tools/system.js';
-import { insertExport } from '../../server/documents/export-records.js';
-import { defaultDocumentTemplates } from '../../shared/documents/document-templates.js';
+import { customerSchema } from '../../modules/sales/shared/index.js';
+import { AssistantToolRegistry } from '../../modules/assistant/server/tool-registry.js';
+import type { ToolContext } from '../../modules/assistant/server/tools/context.js';
+import { field } from '../../modules/assistant/server/chat/result-fields.js';
+import { systemStatus } from '../../modules/assistant/server/tools/system.js';
+import { insertExport } from '../../modules/documents/server/export-records.js';
+import { defaultDocumentTemplates } from '../../modules/documents/shared/document-templates.js';
 import { fakeAiSettings } from '../support/fake-deepseek.js';
 import { ctxOf, systemDeps } from '../support/assistant-fixture.js';
 import { readAs } from '../support/read-result.js';
@@ -31,7 +31,7 @@ const historyView = { 修改历史: listedRows };
 const lastCheck = z.looseObject({ 结果: z.string() });
 /** 和页面一样改一次客户名字（manualWrite 办完写修改记录） */
 function renamedCustomer(store: Store, who = staff) {
-  const c = sales(store).createCustomer(customerSchema.parse({ name: '虚构客户原名' }));
+  const c = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构客户原名' }));
   manualWrite(store, { entity: 'customers', action: 'update', id: c.id, input: { ...c, name: '虚构客户新名' } }, who);
   return c;
 }

@@ -1,21 +1,20 @@
-// 已生效单据的说明编辑（server/flow/correction/document-info.ts）：到货改备注、到货时间，送货改备注、地址联系人、实际时间，
+// 已生效单据的说明编辑（modules/flow/server/correction/document-info.ts）：到货改备注、到货时间，送货改备注、地址联系人、实际时间，
 // 完工改批次备注、操作人；不出替代单，库存、流水、金额、财务指纹和财务事件都不动。内存库、虚构数据。
-import { trackedOrder } from '../../server/orders/index.js';
+import { trackedOrder } from '../../modules/sales/server/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { correctionFixture, archiveDoc } from '../support/receive-fixture.js';
-import { updateDocumentInfo } from '../../server/flow/index.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
 import { viewAs } from '../support/read-result.js';
-import { stockItemBatches } from '../../server/flow/index.js';
-import { financeFingerprint, flowDocumentContent, flowDocumentOfView } from '../../shared/business/index.js';
-import { FinanceSettings } from '../../server/finance/base/settings.js';
-import { FinanceEvents } from '../../server/finance/events/events.js';
-import { financePermissions } from '../../shared/core/accounts.js';
+import { financeFingerprint, flowDocumentContent, flowDocumentOfView } from '../../modules/flow/shared/index.js';
+import { FinanceSettings } from '../../modules/finance/server/base/settings.js';
+import { FinanceEvents } from '../../modules/finance/server/events/events.js';
+import { financePermissions } from '../../modules/core/shared/accounts.js';
 import { startHttp } from '../support/http-fixture.js';
 import { z } from 'zod';
-import { AppError } from '../../server/core/index.js';
+import { AppError } from '../../modules/core/server/index.js';
 
 /** 抛的是给人看的业务错误：状态码对；给了规则的，说明也要对得上 */
 const failsWith = (status: number, pattern?: RegExp) => (e: unknown) =>
@@ -38,8 +37,8 @@ function fixture() {
     notes: '虚构：用的国产纸',
     materials: [{ stockId: f.raw.id, issued: '5', returned: '0' }],
   });
-  const edit = (id: number, input: Record<string, unknown>, who: Parameters<typeof updateDocumentInfo>[3] = clerk) =>
-    updateDocumentInfo(f.store, id, { expectedVersion: f.flow.get(id).version, ...input }, who);
+  const edit = (id: number, input: Record<string, unknown>, who: Parameters<typeof documentCorrections.updateDocumentInfo>[3] = clerk) =>
+    documentCorrections.updateDocumentInfo(f.store, id, { expectedVersion: f.flow.get(id).version, ...input }, who);
   const audits = (id: number) =>
     f.store.db
       .prepare("SELECT document FROM business_audit WHERE action='edit-info' AND record_id=? ORDER BY id")
@@ -66,7 +65,7 @@ test('到货单：只换备注和到货时间，不出替代单，库存、流�
     assert.equal(f.current().lines[0].receivedQuantity, '1000');
     assert.deepEqual(financeFingerprint('arrival', flowDocumentContent(flowDocumentOfView(after))), fingerprint, '财务来源指纹用的内容不变');
     assert.deepEqual(f.audits(f.arrivalId).map((a) => [a.before, a.after]), [[{ notes: '', actualTime: null }, { notes: '虚构：司机说下午才到', actualTime: '15:30' }]]);
-    const again = updateDocumentInfo(f.store, f.arrivalId, { notes: '虚构：司机说下午才到', actualTime: '15:30', expectedVersion: before.version }, clerk);
+    const again = documentCorrections.updateDocumentInfo(f.store, f.arrivalId, { notes: '虚构：司机说下午才到', actualTime: '15:30', expectedVersion: before.version }, clerk);
     assert.deepEqual([again.changed, again.version], [false, after.version]);
     assert.equal(f.audits(f.arrivalId).length, 1);
     assert.equal(viewAs(f.edit(f.arrivalId, { actualTime: null }), 'arrival').actualTime, null, '清空到货时间');
@@ -107,7 +106,7 @@ test('完工单：改批次备注、操作人，批次里读到新备注；改�
     const first = snapshot();
     const r = viewAs(f.edit(f.production.id, { notes: '虚构：这批压线浅', operator: '虚构二号机长' }), 'production');
     assert.deepEqual([r.notes, r.operator], ['虚构：这批压线浅', '虚构二号机长']);
-    assert.equal(stockItemBatches(f.store, f.finished.id).open.find((b) => b.documentId === f.production.id)?.notes, '虚构：这批压线浅');
+    assert.equal(f.ops.stockItemBatches(f.finished.id).open.find((b) => b.documentId === f.production.id)?.notes, '虚构：这批压线浅');
     sync();
     assert.deepEqual(snapshot(), first, '财务事件原样');
     assert.equal(f.edit(f.production.id, { notes: '' }).notes, '', '能清空');
@@ -137,7 +136,7 @@ test('拦下：版本不对、时间写错、备注超长；待入库的、已�
     assert.throws(() => f.edit(f.production.id, { notes: '虚构' }), /已归档，请先恢复再改/);
     const task = f.task({ productId: f.product.id, quantity: '10', unit: '只', orderIds: [f.order.id], plannedDate: '2026-10-27' });
     assert.throws(() => f.edit(task.id, { notes: '虚构' }), /生产任务请用“编辑”改/);
-    assert.throws(() => updateDocumentInfo(f.store, 99999, { notes: '虚构', expectedVersion: 1 }, clerk), failsWith(404));
+    assert.throws(() => documentCorrections.updateDocumentInfo(f.store, 99999, { notes: '虚构', expectedVersion: 1 }, clerk), failsWith(404));
   } finally {
     f.store.close();
   }

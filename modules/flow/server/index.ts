@@ -1,0 +1,34 @@
+// 登记单据的删除、初始化和归档规则，以及客户产品订单、采购库存所需的单据钩子。
+import './deletion.js';
+import './documents/rehearsal-observation.js';
+import './sales-hooks.js';
+import './operations-hooks.js';
+import './core-hooks.js';
+import {
+  documentHeads, documentTexts, documentsByIds, reversedArrivalLinks, confirmedFacts, countConfirmed, parentLinks, relatedDocumentIds,
+} from './documents/read-documents.js';
+import { deliveryForExport } from './delivery/line-facts.js';
+import { arrivalSourceFile, arrivalSources, arrivalSourceStates, insertSource, updateSourceDocument } from './documents/sources.js';
+import { hasConfirmedReturn, readReturnLines, returnRows } from './documents/read-returns.js';
+import {
+  arrivalHeads, documentVersions, pendingCompletionVersions, referencingDocuments, sourceFileNames,
+} from './documents/document-lookups.js';
+import { correctDocument, planCorrection } from './correction/correction.js';
+import { updateDocumentInfo } from './correction/document-info.js';
+import { ProductionCompletion } from './production/batch-completion.js';
+import { PurchaseReturns } from './arrival/returns.js';
+
+export const flowReads = {
+  returnRows, hasConfirmedReturn, readReturnLines, documentHeads, documentTexts, reversedArrivalLinks, documentsByIds,
+  confirmedFacts, countConfirmed, parentLinks, relatedDocumentIds, arrivalSources, arrivalSourceStates, arrivalSourceFile, deliveryForExport,
+  arrivalHeads, documentVersions, pendingCompletionVersions, referencingDocuments, sourceFileNames,
+};
+
+export const flowSources = { insertSource, updateSourceDocument };
+export const documentCorrections = { planCorrection, correctDocument, updateDocumentInfo };
+export const flowActions = { ProductionCompletion, PurchaseReturns };
+
+export { archiveFlowDocuments } from './documents/archive.js';
+export { WarehouseDaily } from './daily.js';
+export { flowRouter } from './router.js';
+export { FlowService } from './rules/service.js';

@@ -1,15 +1,15 @@
-// 新建客户、产品前的查重只有一套（server/sales/duplicate-records.ts，名字键在 shared/core/name-keys.ts）：
+// 新建客户、产品前的查重只有一套（modules/sales/server/duplicate-records.ts，名字键在 modules/core/shared/name-keys.ts）：
 // 人工新建、识别导入、助手都用它。只用 :memory: 库和虚构数据。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Store, AppError } from '../../server/core/index.js';
-import { assertNewProductAllowed, duplicateCustomers, productDuplicates, type ProductLike } from '../../server/sales/duplicate-records.js';
-import { importPlan } from '../../server/import/import-plan.js';
-import { duplicateKey, looseKey, nameKey } from '../../shared/core/name-keys.js';
-import { customerSchema, productSchema } from '../../shared/business/index.js';
-import { evaluateDraft } from '../../shared/import/draft-evaluation.js';
-import { blankField, headerFields, lineFields, orderDraftSchema, type ImportWorkspaceView } from '../../shared/import/order-draft.js';
+import { Store, AppError } from '../../modules/core/server/index.js';
+import { assertNewProductAllowed, duplicateCustomers, productDuplicates, type ProductLike } from '../../modules/sales/server/duplicate-records.js';
+import { importPlan } from '../../modules/import/server/import-plan.js';
+import { duplicateKey, looseKey, nameKey } from '../../modules/core/shared/name-keys.js';
+import { customerSchema, productSchema } from '../../modules/sales/shared/index.js';
+import { evaluateDraft } from '../../modules/import/shared/draft-evaluation.js';
+import { blankField, headerFields, lineFields, orderDraftSchema, type ImportWorkspaceView } from '../../modules/import/shared/order-draft.js';
 
 test('名字键三档：宽松只去空白和大小写，名字键再统一全角半角，查重键再去分隔符号', () => {
   assert.equal(looseKey(' 虚构 Box A '), '虚构boxa');
@@ -24,8 +24,8 @@ test('名字键三档：宽松只去空白和大小写，名字键再统一全�
 test('客户查重：分隔符、全角、大小写、末尾标点都不算区别；已归档的也查；空名字不查', () => {
   const store = new Store(':memory:');
   try {
-    const a = sales(store).createCustomer(customerSchema.parse({ name: '虚构贸易（甲）' })),
-      b = sales(store).createCustomer(customerSchema.parse({ name: 'Fictional Trade Co.' }));
+    const a = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构贸易（甲）' })),
+      b = salesWrites(store).createCustomer(customerSchema.parse({ name: 'Fictional Trade Co.' }));
     store.markArchived('customers', b.id, 'fixture');
     assert.deepEqual(duplicateCustomers(store, '虚构贸易-甲').map((r) => r.id), [a.id]);
     assert.deepEqual(duplicateCustomers(store, 'fictional trade co').map((r) => [r.id, r.archived]), [[b.id, true]]);
@@ -41,9 +41,9 @@ const box = { length: 300, width: 200, height: 150, dimensionUnit: 'mm' as const
 test('产品查重三条：料号相同一律拦；同名同尺寸材质拦；同名不同尺寸材质（或没写全）确认是另一个产品才建；都含已归档', () => {
   const store = new Store(':memory:');
   try {
-    const coded = sales(store).createProduct(productSchema.parse({ name: '虚构料号箱', customerProductCode: 'XG-001' })),
-      full = sales(store).createProduct(productSchema.parse({ name: '虚构纸箱 甲', ...box })),
-      bare = sales(store).createProduct(productSchema.parse({ name: '虚构纸箱甲' }));
+    const coded = salesWrites(store).createProduct(productSchema.parse({ name: '虚构料号箱', customerProductCode: 'XG-001' })),
+      full = salesWrites(store).createProduct(productSchema.parse({ name: '虚构纸箱 甲', ...box })),
+      bare = salesWrites(store).createProduct(productSchema.parse({ name: '虚构纸箱甲' }));
     store.markArchived('products', full.id, 'fixture');
     const ids = (input: ProductLike) => {
       const r = productDuplicates(store, input);
@@ -75,9 +75,9 @@ test('产品查重三条：料号相同一律拦；同名同尺寸材质拦；�
 test('产品查重只在同一个客户里查：不同客户允许同名同尺寸、同料号；两边都没定客户算同一组', () => {
   const store = new Store(':memory:');
   try {
-    const a = sales(store).createCustomer(customerSchema.parse({ name: '虚构甲客户' })),
-      b = sales(store).createCustomer(customerSchema.parse({ name: '虚构乙客户' }));
-    sales(store).createProduct(
+    const a = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构甲客户' })),
+      b = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构乙客户' }));
+    salesWrites(store).createProduct(
       productSchema.parse({ name: '虚构通用箱', ...box, customerProductCode: 'CODE-1', customerId: a.id }),
     );
     // 同一客户下同料号、同名同尺寸材质拦下
@@ -101,7 +101,7 @@ test('产品查重只在同一个客户里查：不同客户允许同名同尺�
       sameName: [],
     });
     // 两边都没定客户（NULL）算同一组
-    sales(store).createProduct(productSchema.parse({ name: '虚构无主箱', ...box, customerProductCode: 'NULL-1' }));
+    salesWrites(store).createProduct(productSchema.parse({ name: '虚构无主箱', ...box, customerProductCode: 'NULL-1' }));
     assert.throws(
       () => assertNewProductAllowed(store, { name: '虚构无主箱', ...box, customerId: null }, true),
       /尺寸、材质都相同的产品/,

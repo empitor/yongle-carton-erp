@@ -1,14 +1,14 @@
-// 财务从业务拿数据的只读窗口（server/flow/finance-facts/purchases.ts）：采购明细和采购退货一组的口径，
+// 财务从业务拿数据的只读窗口（modules/finance-facts/server/purchases.ts）：采购明细和采购退货一组的口径，
 // 和财务按它挑要记的退货时语句条数不随退货多少变。全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
-import { StoredDataError, count } from '../../server/core/index.js';
-import { FinanceEvents } from '../../server/finance/events/events.js';
-import { ReturnEstimates } from '../../server/finance/events/return-estimates.js';
-import { catchUp } from '../../server/finance/events/catch-up.js';
-import { FinanceInvoiceConfirm } from '../../server/finance/cash/invoice-confirm.js';
-import { quietLog } from './finance-catch-up-fixture.js';
-import { financeFacts } from '../../server/flow/index.js';
+import { StoredDataError, count } from '../../modules/core/server/index.js';
+import { FinanceEvents } from '../../modules/finance/server/events/events.js';
+import { ReturnEstimates } from '../../modules/finance/server/events/return-estimates.js';
+import { catchUp } from '../../modules/finance/server/events/catch-up.js';
+import { FinanceInvoiceConfirm } from '../../modules/finance/server/cash/invoice-confirm.js';
+import { quietLog } from '../../modules/finance/tests/finance-catch-up-fixture.js';
+import { financeFacts } from '../../modules/finance-facts/server/index.js';
 import { actor } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { businessChanges } from '../support/business-changes-fixture.js';

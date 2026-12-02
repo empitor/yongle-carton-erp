@@ -1,5 +1,5 @@
 // 识别工作区的维护：归档保留、永久删除真删；删掉到货后解除引用；归档的可以直接改、直接删；已正式导入的可以改、撤销、归档，不重复导入。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { pageActor, actor as fixtureActor, grant } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,10 +7,10 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
-import { FlowService } from '../../server/flow/index.js';
-import { OperationsService } from '../../server/operations/index.js';
-import { localAdministratorActor } from '../../server/core/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { FlowService } from '../../modules/flow/server/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import { localAdministratorActor } from '../../modules/core/server/index.js';
 import { arrivalAssistantFixture } from '../support/arrival-assistant-fixture.js';
 import { createOrderWorkflowFixture } from '../support/assistant-workflow-fixture.js';
 import { imageFixture } from '../support/import-fixtures.js';

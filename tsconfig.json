@@ -29,6 +29,7 @@
     "server",
     "shared",
     "tests",
+    "modules",
     "scripts/**/*.ts",
     "scripts/**/*.mts",
     "vite.config.ts"

@@ -1,17 +1,18 @@
 // 助手按账号能读到什么、能办什么：出纳读不了业务记录；读已归档的和全部记录要超级管理员模式；
 // 要超级管理员模式的事分两类说法（业务员说没有权限，没进模式的超级管理员叫他去系统维护进入），页面服务同一个分法。
 // 内存库、虚构数据。
+import '../../shared/business-pages/index.js';
 import { pageActor, actor, superActor } from '../support/actor-fixture.js';
 import { z } from 'zod';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { PurchaseReturns } from '../../server/flow/index.js';
-import { changeLifecycle } from '../../server/lifecycle/index.js';
-import { today } from '../../shared/core/domain.js';
+import { flowActions } from '../../modules/flow/server/index.js';
+import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { today } from '../../modules/core/shared/domain.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
-import { AppError, type Actor } from '../../server/core/index.js';
+import { AppError, type Actor } from '../../modules/core/server/index.js';
 import { readAs } from '../support/read-result.js';
 
 const cashier = pageActor({ id: 'fictional-cashier', name: '虚构出纳', role: 'admin' as const, permissions: ['finance:view', 'finance:cash'] });
@@ -159,7 +160,7 @@ test('要超级管理员模式的事统一分两类：业务员让助手撤销�
     const input = { version: done.version, reason: '虚构', acknowledged: true };
     assert.throws(() => flow.reverse(done.id, input, actor), (e: unknown) => e instanceof AppError && e.status === 403 && e.code === 'permission' && e.message === '撤销完工要用超级管理员账号，当前账号没有这个权限。');
     assert.throws(() => flow.reverse(task.id, { ...input, version: task.version }, waitingBoss), (e: unknown) => e instanceof AppError && e.status === 403 && e.code === 'super-mode' && /^撤销生产任务要先在账号菜单的“系统维护”/.test(e.message));
-    const returns = new PurchaseReturns(f.store);
+    const returns = new flowActions.PurchaseReturns(f.store);
     assert.throws(() => returns.reverse(actor, 999, { version: 1, reason: '虚构' }), (e: unknown) => e instanceof AppError && e.code === 'permission' && e.message === '撤销采购退货要用超级管理员账号，当前账号没有这个权限。');
     assert.throws(() => returns.reverse(waitingBoss, 999, { version: 1, reason: '虚构' }), (e: unknown) => e instanceof AppError && e.code === 'super-mode' && /系统维护/.test(e.message));
     // 更正完工单（和撤销完工同一级）同一个分法：出方案时服务就拦下

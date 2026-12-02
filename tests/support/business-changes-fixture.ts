@@ -1,18 +1,19 @@
+import { rows } from './table-rows.js';
 // “假装业务变了”：财务测试要的业务单据、库存流水、采购退货、库存品的改动都从这里造（虚构数据、内存库）。
-// 写入走表主人自己的写法：单据经 server/flow/documents/document-store.ts，流水修订经采购库存入口的 stockLedger，
-// 删除走删除规则登记的语句（server/core/records/deletion-rules.ts）。没有现成写法、只能写 SQL 的几处都在这个文件里，各自写明为什么。
+// 写入走表主人自己的写法：单据经 modules/flow/server/documents/document-store.ts，流水修订经采购库存入口的 stockLedger，
+// 删除走删除规则登记的语句（modules/core/server/records/deletion-rules.ts）。没有现成写法、只能写 SQL 的几处都在这个文件里，各自写明为什么。
 // 业务改了表，只改这一个文件。
 // 删除规则（单据、采购退货；库存流水、库存品）在单据流转、采购库存各自的 deletion.ts 里登记：
 // 测试引这两个模块都走入口（tests/module-test-entries.test.ts），入口加载时就登记了
-import type { FlowKind } from '../../shared/business/index.js';
-import '../../server/flow/index.js';
-import { stockLedger } from '../../server/operations/index.js';
+import type { FlowKind } from '../../modules/flow/shared/index.js';
+import '../../modules/flow/server/index.js';
+import { stockLedger } from '../../modules/operations/server/index.js';
 import type { SQLOutputValue } from 'node:sqlite';
-import type { Actor, DeletionContext, Store } from '../../server/core/index.js';
-import { deletionOps, nextAutoId, one, rows } from '../../server/core/index.js';
-import { flowColumns, writeFlowDocument } from '../../server/flow/documents/document-store.js';
-import { documentOf, storedDocument } from '../../server/flow/documents/read.js';
-import { flowDocumentContent, flowDocumentSchema } from '../../shared/business/index.js';
+import type { Actor, DeletionContext, Store } from '../../modules/core/server/index.js';
+import { deletionOps, nextAutoId, one } from '../../modules/core/server/index.js';
+import { flowColumns, writeFlowDocument } from '../../modules/flow/server/documents/document-store.js';
+import { documentOf, storedDocument } from '../../modules/flow/server/documents/read.js';
+import { flowDocumentContent, flowDocumentSchema } from '../../modules/flow/shared/index.js';
 import { actor as defaultActor } from './actor-fixture.js';
 
 /** 造单据时内容里决定镜像列的几项（计划日、送达、订货单、更正关系；单据表的镜像列由 flowColumns 从这些算） */
@@ -120,9 +121,14 @@ function stockChanges(store: Store, who: Actor) {
         )
         .run(m.id, m.item_id, m.action, m.delta_units, m.before_units, m.after_units, m.source_kind, m.date, m.notes, who.id, who.name, m.created_at);
     },
-    /** 改库存品的类别、单位等列：走删除规则登记的写法（版本号加一），数据库约束照样拦 */
-    stockItem(id: number, values: Partial<Record<'kind' | 'unit' | 'raw_key', string | null> & { product_id: number | null }>) {
-      deletionOps.update(store, deletionContext(who), 'stock_items', tableRow(store, 'stock_items', id), values);
+    /** 构造校验失败和类别变更，没有生产入口允许这样换库存品类别。数据库照常校验约束。 */
+    stockItem(id: number, values: { unit: string } | { kind: string; unit: string; raw_key: string | null; product_id: number | null }) {
+      if ('kind' in values) {
+        store.db.prepare('UPDATE stock_items SET kind=?,unit=?,raw_key=?,product_id=?,version=version+1 WHERE id=?')
+          .run(values.kind, values.unit, values.raw_key, values.product_id, id);
+      } else {
+        store.db.prepare('UPDATE stock_items SET unit=?,version=version+1 WHERE id=?').run(values.unit, id);
+      }
     },
     /** 退货的撤销记在 at（撤销按现在记）：只能写 SQL，单据流转没有改退货更新时间的写法 */
     returnReversedAt(id: number, at: string) {

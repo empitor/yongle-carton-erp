@@ -1,22 +1,22 @@
 // 助手一轮对话扛得住中断：发话中途断线自动原样重发、一直不行就明说失败（不拿半截文字当回复）、
 // 单个命令超时中止后告诉模型、每一步当时就存、进程中断后再开这个会话接得上（没开始的、查到一半的、结果不明的各有说法）、
 // 同一请求编号重发直接给上次的结果。假 DeepSeek、内存库、虚构数据，不发真实请求。
-import { sales } from '../../server/sales/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { CHAT_RETRY } from '../../server/ai/chat-retry.js';
-import { AiConnectionError } from '../../server/ai/errors.js';
-import { RESTARTED_TEXT } from '../../server/assistant/chat/finish-run.js';
-import { INTERRUPTED, NOT_RUN_NOTE, SHOWN_NOTE } from '../../server/assistant/chat/session-history.js';
-import type { AgentOptions } from '../../server/assistant/chat/agent-config.js';
+import { CHAT_RETRY } from '../../modules/ai/server/chat-retry.js';
+import { AiConnectionError } from '../../modules/ai/server/errors.js';
+import { RESTARTED_TEXT } from '../../modules/assistant/server/chat/finish-run.js';
+import { INTERRUPTED, NOT_RUN_NOTE, SHOWN_NOTE } from '../../modules/assistant/server/chat/session-history.js';
+import type { AgentOptions } from '../../modules/assistant/server/chat/agent-config.js';
 import { z } from 'zod';
 import { assistantFixture, autoConfirmAssistant, lastCard, scriptModel } from '../support/assistant-fixture.js';
 import { messageText, replyCutOff, toolResultSent } from '../support/fake-deepseek.js';
 import type { ChatBody } from '../support/fake-deepseek-wire.js';
-import type { AiTransport } from '../../server/ai/transport.js';
-import { count } from '../../server/core/index.js';
-import { field } from '../../server/assistant/chat/result-fields.js';
+import type { AiTransport } from '../../modules/ai/server/transport.js';
+import { count } from '../../modules/core/server/index.js';
+import { field } from '../../modules/assistant/server/chat/result-fields.js';
 import { actor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
 

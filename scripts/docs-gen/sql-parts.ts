@@ -1,4 +1,4 @@
-// 把一段建表 SQL（server/core/schema/tables/ 的分组、配置库规格 create 里执行的语句）拆成生成文档要的几块：
+// 把一段建表 SQL（modules/core/schema/tables/ 的分组、配置库规格 create 里执行的语句）拆成生成文档要的几块：
 // 建表（列、表约束和括号里的注释）、建索引，以及它们前面的注释。由 scripts/docs-gen/schema-doc.ts 用。
 //
 // 注释怎么归：一句前面的 -- 注释按空行分成几段，紧挨着这句的最后一段是这句的说明，前面几段和最后一句之后的注释是“自由说明”，

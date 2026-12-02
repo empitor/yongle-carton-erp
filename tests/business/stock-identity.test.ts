@@ -1,18 +1,19 @@
-// 同一种货只有一个库存品（shared/business/operations/stock-identity.ts 的查重键、server/operations/stock/stock-items.ts、到货自动对应）：
+import { rows as tableRows } from '../support/table-rows.js';
+// 同一种货只有一个库存品（modules/operations/shared/stock-identity.ts 的查重键、modules/operations/server/stock/stock-items.ts、到货自动对应）：
 // 原材料按查重键不重复（归档的也算），到货没选库存品时入到一样的那个，核对入库的预览和实际一致。内存库、虚构数据。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { count, one, rows as tableRows } from '../../server/core/index.js';
-import type { Actor } from '../../server/core/index.js';
-import { productSchema } from '../../shared/business/index.js';
-import { AUDIT_SOURCE } from '../../shared/core/audit-sources.js';
-import { rawStockKey, sameRawSpec } from '../../shared/business/index.js';
-import { StockConflictError } from '../../server/operations/stock/stock-items.js';
-import { changeLifecycle } from '../../server/lifecycle/index.js';
-import { correctDocument, planCorrection } from '../../server/flow/index.js';
+import { count, one } from '../../modules/core/server/index.js';
+import type { Actor } from '../../modules/core/server/index.js';
+import { productSchema } from '../../modules/sales/shared/index.js';
+import { AUDIT_SOURCE } from '../../modules/core/shared/audit-sources.js';
+import { rawStockKey, sameRawSpec } from '../../modules/operations/shared/index.js';
+import { StockConflictError } from '../../modules/operations/server/stock/stock-items.js';
+import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
 import { viewAs } from '../support/read-result.js';
 import { businessFixture, clerk } from '../support/flow-fixture.js';
 import { ofKind, saveDoc } from '../support/receive-fixture.js';
@@ -87,10 +88,10 @@ test('同一种货只有一个库存品：成品要先选产品、一个产品�
     // 规格说明不同就是不同的货，可以建；改成和别的原材料一样也不行；改自己（查重的几项不变）不算撞
     const better = f.ops.saveItem({ name: '虚构纸板', kind: 'raw', unit: '张', specification: '优等' }, f.actor);
     assert.throws(
-      () => f.flow.stock.saveItem({ name: '虚构纸板', kind: 'raw', unit: '张', version: better.version }, f.actor, better.id),
+      () => f.ops.saveItem({ name: '虚构纸板', kind: 'raw', unit: '张', version: better.version }, f.actor, better.id),
       conflict(f.raw.id, false, /已经有一样的原材料“虚构纸板”/),
     );
-    const noted = f.flow.stock.saveItem(
+    const noted = f.ops.saveItem(
       { name: '虚构纸板', kind: 'raw', unit: '张', specification: '优等', notes: '虚构备注', version: better.version },
       f.actor,
       better.id,
@@ -103,7 +104,7 @@ test('同一种货只有一个库存品：成品要先选产品、一个产品�
       () => f.ops.saveItem({ name: '虚构衬板', kind: 'raw', unit: '张' }, f.actor),
       conflict(f.glue.id, true, /^已经有一样的原材料“虚构衬板”（已归档）：.*请到已归档里恢复它，不用再建。$/),
     );
-    const spare = sales(f.store).createProduct(productSchema.parse({ name: '虚构备用纸箱' })),
+    const spare = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构备用纸箱' })),
       parked = f.ops.saveItem({ name: '虚构备用成品', kind: 'finished', unit: '只', productId: spare.id }, f.actor);
     assert.ok(changeLifecycle(f.store, 'stock_items', { action: 'archive', items: [{ id: parked.id, version: parked.version }] }, f.actor).results[0].success);
     assert.throws(
@@ -184,7 +185,7 @@ test('同一种纸板只差大小写、全半角、厘米毫米写法：到货�
       },
       clerk,
     );
-    const line = () => f.flow.views.purchases(true, purchase.id)[0].lines[0];
+    const line = () => f.ops.views.purchases(true, purchase.id)[0].lines[0];
     const arrive = (quantity: string, select: boolean) => {
       const pl = line();
       return arriveAs(f, clerk, [{ purchaseLineId: pl.id, ...(select ? { stockId: pl.stockItemId } : {}), item: { ...pl }, quantity }]);
@@ -198,8 +199,8 @@ test('同一种纸板只差大小写、全半角、厘米毫米写法：到货�
     assert.equal(f.ops.balance(board.id), 100_000);
     assert.equal(line().receivedQuantity, '100');
     // 采购单照常能改（只改备注）
-    const p = f.flow.views.purchases(true, purchase.id)[0];
-    assert.equal(f.flow.stock.savePurchase({ ...p, status: p.baseStatus, notes: '虚构改备注' }, clerk, purchase.id).notes, '虚构改备注');
+    const p = f.ops.views.purchases(true, purchase.id)[0];
+    assert.equal(f.ops.savePurchase({ ...p, status: p.baseStatus, notes: '虚构改备注' }, clerk, purchase.id).notes, '虚构改备注');
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
   } finally {
     f.store.close();
@@ -217,8 +218,8 @@ test('同一张到货单里只差大小写的两行并进同一个库存品：�
     assert.equal(doc.lines[1].stockId, stockId);
     // 更正到货单：第一行 10 改成 8，替代单的两行还是同一个库存品
     const input = { expectedVersion: f.flow.get(doc.id).version, reason: '虚构更正', lines: [{ index: 0, quantity: '8' }, { index: 1, quantity: '5' }] };
-    const plan = planCorrection(f.store, doc.id, input, clerk);
-    const corrected = ofKind(correctDocument(f.store, doc.id, { ...input, previewDigest: plan.previewDigest, requestId: randomUUID() }, clerk), 'arrival');
+    const plan = documentCorrections.planCorrection(f.store, doc.id, input, clerk);
+    const corrected = ofKind(documentCorrections.correctDocument(f.store, doc.id, { ...input, previewDigest: plan.previewDigest, requestId: randomUUID() }, clerk), 'arrival');
     const replacement = f.flow.get(corrected.replacementFlowId, 'arrival');
     assert.deepEqual(replacement.lines.map((l) => l.stockId), [stockId, stockId]);
     assert.equal(f.ops.balance(stockId), 13_000);
@@ -291,7 +292,7 @@ test('核对入库的预览和实际一致：没选库存品的到货行写清�
   const f = businessFixture();
   try {
     const board = f.ops.saveItem({ name: '虚构E三层', kind: 'raw', unit: '张', length: 800, width: 600, dimensionUnit: 'mm', material: 'W=A', flute: 'E' }, clerk);
-    f.flow.stock.move(board.id, { action: 'in', quantity: '450', date: '2026-10-20', notes: '虚构期初', acknowledged: true, requestId: randomUUID(), expectedVersion: board.version }, clerk);
+    f.ops.move(board.id, { action: 'in', quantity: '450', date: '2026-10-20', notes: '虚构期初', acknowledged: true, requestId: randomUUID(), expectedVersion: board.version }, clerk);
     const glue = f.ops.items(true, f.glue.id)[0];
     assert.ok(changeLifecycle(f.store, 'stock_items', { action: 'archive', items: [{ id: glue.id, version: glue.version }] }, f.actor).results[0].success);
     const stockCount = () => count(f.store.db, 'SELECT count(*) AS n FROM stock_items');
@@ -357,14 +358,14 @@ test('核对入库预览之后，没选库存品的到货行将要入的原材�
     const again = f.flow.preview(first.id, clerk);
     assert.equal(again.changes[0].target?.id, other.id);
     // 预览写“入到已有的”，确认前它有出入库
-    f.flow.stock.move(other.id, { action: 'in', quantity: '450', date: '2026-10-27', notes: '虚构期初', acknowledged: true, requestId: randomUUID(), expectedVersion: other.version }, clerk);
+    f.ops.move(other.id, { action: 'in', quantity: '450', date: '2026-10-27', notes: '虚构期初', acknowledged: true, requestId: randomUUID(), expectedVersion: other.version }, clerk);
     assert.throws(() => confirm(first, again), changed);
     // 预览写“入到已有的”，确认前它改了名
     const second = arrival(),
       secondPreview = f.flow.preview(second.id, clerk);
     assert.equal(secondPreview.changes[0].target?.id, other.id);
     const current = f.ops.items(true, other.id)[0];
-    f.flow.stock.saveItem({ ...current, name: '虚构E三层（旧）', version: current.version }, clerk, other.id);
+    f.ops.saveItem({ ...current, name: '虚构E三层（旧）', version: current.version }, clerk, other.id);
     assert.throws(() => confirm(second, secondPreview), changed);
     // 没人动：照常入库，入的就是预览说的那个
     const third = arrival(),

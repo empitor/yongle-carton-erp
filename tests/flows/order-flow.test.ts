@@ -1,11 +1,11 @@
-// 订单跟着单据走（shared/business/overview/order-next-step.ts、trackedOrder）：从采购到货到送货完成的一整条，撤回和编辑的限制，待发数的整数算法。
-import { trackedOrder } from '../../server/orders/index.js';
+// 订单跟着单据走（modules/overview/shared/order-next-step.ts、trackedOrder）：从采购到货到送货完成的一整条，撤回和编辑的限制，待发数的整数算法。
+import { trackedOrder } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { manualWrite } from '../support/business-base-fixture.js';
-import { changeLifecycle } from '../../server/lifecycle/index.js';
-import { count } from '../../server/core/index.js';
-import { orderNextSteps } from '../../shared/business/index.js';
+import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { count } from '../../modules/core/server/index.js';
+import { orderNextSteps } from '../../modules/overview/shared/index.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { orderedPurchase } from '../support/receive-fixture.js';
 
@@ -15,9 +15,9 @@ test('一整条：采购分两批到货 → 领料退料、分批完工 → 分�
     const order = f.order(100);
     const p = orderedPurchase(f, clerk, ['200']);
     p.receive('100', 'DH-001');
-    assert.equal(f.flow.views.purchases(true, p.purchase.id)[0].status, '部分到货');
+    assert.equal(f.ops.views.purchases(true, p.purchase.id)[0].status, '部分到货');
     p.receive('100', 'DH-002');
-    assert.equal(f.flow.views.purchases(true, p.purchase.id)[0].status, '全部到货');
+    assert.equal(f.ops.views.purchases(true, p.purchase.id)[0].status, '全部到货');
     const task = f.task({ productId: f.product.id, quantity: '100', unit: '只', orderIds: [order.id] });
     const production = (good: string, issued: string, returned: string) =>
       f.confirm('production', {

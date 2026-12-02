@@ -1,16 +1,16 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { Store } from '../../server/core/index.js';
-import { ImportManager } from '../../server/import/manager.js';
-import { PromptPresetManager } from '../../server/ai/prompt-presets.js';
-import { defaultPromptPreset } from '../../server/import/default-prompts/sales-order.js';
-import { ReceiptAi } from '../../server/import/receipt-ai.js';
-import { supplierDefaultPreset } from '../../server/import/default-prompts/supplier-delivery.js';
+import { Store } from '../../modules/core/server/index.js';
+import { ImportManager } from '../../modules/import/server/manager.js';
+import { PromptPresetManager } from '../../modules/ai/server/prompt-presets.js';
+import { defaultPromptPreset } from '../../modules/import/server/default-prompts/sales-order.js';
+import { ReceiptAi } from '../../modules/import/server/receipt-ai.js';
+import { supplierDefaultPreset } from '../../modules/import/server/default-prompts/supplier-delivery.js';
 import { makeSettings } from './assistant-fixture.js';
 import { businessBase } from './business-base-fixture.js';
 import { imageFixture } from './import-fixtures.js';
-import type { AiSettingsManager } from '../../server/ai/settings-manager.js';
+import type { AiSettingsManager } from '../../modules/ai/server/settings-manager.js';
 import type { ChatCall } from './fake-deepseek-wire.js';
 import { actor } from './actor-fixture.js';
 const arrivalAnalysis = () => ({

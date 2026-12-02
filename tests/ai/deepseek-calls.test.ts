@@ -3,12 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeDeepSeek, fakeKey, httpError } from '../support/fake-deepseek.js';
 import { jsonResponse } from '../support/fake-deepseek-wire.js';
-import { deleteFile, uploadFile, withUploadedFiles, type UploadInput } from '../../server/ai/files.js';
-import { speechToText, textToSpeech } from '../../server/ai/speech.js';
-import { webFetch, webSearch } from '../../server/ai/web.js';
-import { getBalance } from '../../server/ai/balance.js';
-import { pcmToWav } from '../../server/assistant/speech/wav.js';
-import { AiConnectionError } from '../../server/ai/errors.js';
+import { deleteFile, uploadFile, withUploadedFiles, type UploadInput } from '../../modules/ai/server/files.js';
+import { speechToText, textToSpeech } from '../../modules/ai/server/speech.js';
+import { webFetch, webSearch } from '../../modules/ai/server/web.js';
+import { getBalance } from '../../modules/ai/server/balance.js';
+import { pcmToWav } from '../../modules/assistant/server/speech/wav.js';
+import { AiConnectionError } from '../../modules/ai/server/errors.js';
 
 async function* chunks(stream: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
   const reader = stream.getReader();

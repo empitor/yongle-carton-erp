@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { useBackdropClose } from '../../src/ui/backdrop-close.js';
+import { useBackdropClose } from '../../modules/core/web/backdrop-close.js';
 
 type Handlers = ReturnType<typeof useBackdropClose>;
 

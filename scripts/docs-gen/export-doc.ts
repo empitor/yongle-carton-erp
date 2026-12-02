@@ -17,7 +17,7 @@ export const EXPORT_DOC = 'docs/生成/出口表.md';
 const HEADER = docHeader(
   '出口表',
   '查一个模块对外导出哪些名字、各被谁用：收窄出口、搬东西、重写一个模块之前看',
-  '出口名字从各出口文件算（`export *` 顺着展开），“被谁用”从 `server/`、`shared/`、`src/`、`scripts/`、根目录配置、`tests/` 里的引用算' +
+  '出口名字从各出口文件算（`export *` 顺着展开），“被谁用”从 `modules/`、`server/`、`shared/`、`src/`、`scripts/`、根目录配置、`tests/` 里的引用算' +
     '（判定在 `tests/checks/module-exports.ts`）。改了引用就跑 `npm run docs:gen`；`tests/checks/docs-generated.test.ts` 核对这份是不是最新。',
 );
 

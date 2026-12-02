@@ -1,6 +1,7 @@
-// 删除时各模块按登记的规则配合（server/core/records/deletion-rules.ts）：删除引擎只调登记的规则，表由它的主人写；
+import { rows } from '../support/table-rows.js';
+// 删除时各模块按登记的规则配合（modules/core/server/records/deletion-rules.ts）：删除引擎只调登记的规则，表由它的主人写；
 // 没登记的表宁可拒绝。编号、单号删了不复用；合并订货单删一张时订货单跟着改。删产品连带成品库存在 delete-product-stock.test.ts。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
@@ -14,14 +15,13 @@ import {
   count,
   many,
   one,
-  rows,
-} from '../../server/core/index.js';
-import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
-import { deletionImpactView } from '../../src/recordkit/deletion-impact.js';
-import { OrderBatchService } from '../../server/operations/index.js';
-import { customerSchema, orderSchema, productSchema } from '../../shared/business/index.js';
-import { InboxService } from '../../server/inbox/index.js';
-import type { InboxIncoming } from '../../shared/inbox/index.js';
+} from '../../modules/core/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { deletionImpactView } from '../../modules/lifecycle/web/deletion-impact.js';
+import { OrderBatchService } from '../../modules/operations/server/index.js';
+import { customerSchema, orderSchema, productSchema } from '../../modules/sales/shared/index.js';
+import { InboxService } from '../../modules/inbox/server/index.js';
+import type { InboxIncoming } from '../../modules/inbox/shared/index.js';
 import { listingFixture, mergeIntoBatch, orderWithImports, setup } from '../support/delete-fixture.js';
 import { z } from 'zod';
 import { actor, superActor } from '../support/actor-fixture.js';
@@ -59,7 +59,7 @@ for (const [where, actorOf] of [
 test('删除影响清单里唛头、唛头原文件、订单明细叫看得懂的名字，不显示内部编号；执行后没有唛头再用的原文件一起删', () => {
   const f = orderWithImports();
   try {
-    const product = must(sales(f.store).product(f.target.lines[0].productId), '产品');
+    const product = must(salesWrites(f.store).product(f.target.lines[0].productId), '产品');
     // 虚构一张唛头原文件和挂在产品上的唛头（只是几个字节，不是真实文件）
     const content = Buffer.from('fictional-mark'),
       sha = createHash('sha256').update(content).digest('hex');
@@ -72,7 +72,7 @@ test('删除影响清单里唛头、唛头原文件、订单明细叫看得懂�
     // 另一张原文件这个产品和别的产品都在用：别的产品还用着，不删也不列
     const sharedContent = Buffer.from('fictional-shared-mark'),
       sharedSha = createHash('sha256').update(sharedContent).digest('hex'),
-      otherProduct = sales(f.store).createProduct(productSchema.parse({ name: '虚构别的纸箱' }));
+      otherProduct = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构别的纸箱' }));
     f.store.db
       .prepare('INSERT INTO mark_files(sha256,size,mime,file_name,content) VALUES(?,?,?,?,?)')
       .run(sharedSha, sharedContent.length, 'image/png', '虚构共用唛头.png', sharedContent);
@@ -101,7 +101,7 @@ test('新加的表引用了要删的记录、却没登记删除规则：预览�
   try {
     // 模拟以后新模块加了一张引用客户的表，忘了登记删除规则
     f.store.db.exec('CREATE TABLE fictional_customer_notes(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id))');
-    const lonely = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构新客户' }));
+    const lonely = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构新客户' }));
     f.store.db.prepare('INSERT INTO fictional_customer_notes(id,customer_id) VALUES(1,?)').run(lonely.id);
     const service = new DatabaseMaintenanceService(f.store),
       who = localAdministratorActor(superActor()),
@@ -157,7 +157,7 @@ test('删前要别的模块配合的记录：没有模块登记删前配合就�
     () => requireRecordDeletionHook('虚构记录'),
     (e) => e instanceof AppError && e.status === 500 && /没有模块登记删前要做的事/.test(e.message),
   );
-  // 本文件经 delete-fixture.ts 加载了识别导入（server/import/deletion.ts 登记删订单前给导入记录打标记）
+  // 本文件经 delete-fixture.ts 加载了识别导入（modules/import/server/deletion.ts 登记删订单前给导入记录打标记）
   assert.doesNotThrow(() => requireRecordDeletionHook('orders'));
 });
 
@@ -167,14 +167,14 @@ test('删客户连带删厂区，删掉最后一个客户或订单后新编号�
     const admin = localAdministratorActor(superActor()),
       service = new DatabaseMaintenanceService(f.store);
     // 客户：建一个没有往来的，用删除引擎删掉，再建一个
-    const lonely = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构新客户', address: '虚构收货地址' }));
+    const lonely = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构新客户', address: '虚构收货地址' }));
     const selection = { module: 'customers', items: [{ id: lonely.id, version: lonely.version }] };
     const plan = service.preview(selection, admin);
     assert.ok(plan.impact.some((row) => row.table === 'customer_sites' && row.name === lonely.sites[0].name));
     service.delete({ ...selection, requestId: randomUUID(), deletionDigest: plan.digest }, admin, 'test-binding');
     assert.ok(!f.store.db.prepare('SELECT 1 FROM customers WHERE id=?').get(lonely.id), '客户删掉了');
     assert.equal(count(f.store.db, 'SELECT count(*) FROM customer_sites WHERE customer_id=?', lonely.id), 0);
-    const fresh = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构再建客户' }));
+    const fresh = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构再建客户' }));
     assert.ok(fresh.id > lonely.id, '新客户不接上被删客户的编号');
     // 订单：不在本机的超级管理员模式删掉最后一张，再建一张
     const who = superActor(),
@@ -183,7 +183,7 @@ test('删客户连带删厂区，删掉最后一个客户或订单后新编号�
     service.delete({ ...orderSelection, requestId: randomUUID(), deletionDigest: p.digest }, who, 'session');
     assert.ok(!f.store.db.prepare('SELECT 1 FROM orders WHERE id=?').get(f.other.id), '订单删掉了');
     const product = must(one(f.store.db, rows.products.pick({ id: true }), 'SELECT id FROM products LIMIT 1'), '产品');
-    const order = sales(f.store).saveOrder(
+    const order = salesWrites(f.store).saveOrder(
       orderSchema.parse({
         customerId: f.customer.id,
         orderDate: '2026-11-01',
@@ -214,7 +214,7 @@ test('收件箱清空以后，新消息的编号接着往上走，不回到 1', 
     inbox.ingest(incoming('a'));
     const second = inbox.ingest(incoming('b'));
     // 按收件箱登记的清空规则清（初始化用的就是它）；转单记录、审计里还留着旧消息的编号
-    for (const rule of resetParticipants(['收件箱'], false).filter((r) => r.module === '收件箱')) resetClear(store, rule);
+    for (const rule of resetParticipants(['收件箱']).filter((r) => r.module === '收件箱')) resetClear(store, rule);
     assert.equal(count(store.db, 'SELECT COUNT(*) FROM inbox_items'), 0, '收件箱清空了');
     const next = inbox.ingest(incoming('c'));
     assert.equal(Number(next.id), Number(second.id) + 1);
@@ -279,7 +279,7 @@ function mergedBatch() {
     );
     const opened = batch; // 打开着的到货安排窗口拿到的是这一版
     const remove = (p: { id: number }) => {
-      const row = f.flow.views.purchases(true, p.id)[0];
+      const row = f.ops.views.purchases(true, p.id)[0];
       const selection = { module: 'purchases' as const, items: [{ id: row.id, version: row.version }], inventoryPolicy: 'recalculate' as const };
       const plan = f.service.preview(selection, owner);
       f.service.delete({ ...selection, requestId: randomUUID(), deletionDigest: plan.digest }, owner, 's');

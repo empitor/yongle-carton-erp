@@ -1,14 +1,14 @@
-// 审计来源只表示从哪个入口来（shared/core/audit-sources.ts）：入口把来源标在账号上，服务照账号记，自己不写来源。
+// 审计来源只表示从哪个入口来（modules/core/shared/audit-sources.ts）：入口把来源标在账号上，服务照账号记，自己不写来源。
 // 同一个服务被页面、助手、数据管理共用时，记下来的来源分得清是哪边来的。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { DataManagementService } from '../../server/admin/data-management-service.js';
-import { recordContext } from '../../server/overview/record-context.js';
-import { localAdministratorActor } from '../../server/core/index.js';
-import { AUDIT_SOURCE, auditSourceNames } from '../../shared/core/audit-sources.js';
-import { customerSchema } from '../../shared/business/index.js';
+import { DataManagementService } from '../../modules/admin/server/data-management-service.js';
+import { recordContext } from '../../modules/overview/server/record-context.js';
+import { localAdministratorActor } from '../../modules/core/server/index.js';
+import { AUDIT_SOURCE, auditSourceNames } from '../../modules/core/shared/audit-sources.js';
+import { customerSchema } from '../../modules/sales/shared/index.js';
 import { assistantFixture, confirmCard } from '../support/assistant-fixture.js';
 import { startHttp } from '../support/http-fixture.js';
 import { actor, superActor } from '../support/actor-fixture.js';
@@ -18,7 +18,7 @@ test('归档客户：页面、助手、数据管理三个入口各做一次，�
   const h = await startHttp(f.store);
   try {
     const [a, b, c] = ['虚构来源甲', '虚构来源乙', '虚构来源丙'].map((name) =>
-      sales(f.store).createCustomer(customerSchema.parse({ name })),
+      salesWrites(f.store).createCustomer(customerSchema.parse({ name })),
     );
     // 页面：登录后在客户页上归档（records-router.ts 把登录账号原样交给服务）
     const page = await h.post('/customers/batch', { action: 'archive', acknowledged: true, items: [{ id: a.id, version: a.version }] });
@@ -30,7 +30,7 @@ test('归档客户：页面、助手、数据管理三个入口各做一次，�
       { message: '出了归档卡片，确认后归档。' },
     );
     await confirmCard(f, await f.say(thread.id, '把虚构来源乙归档'), 0, actor, 's');
-    // 数据管理：数据管理窗口发的命令带入口标记（src/admin/data-api.ts 的 dataManagementCommand）
+    // 数据管理：数据管理窗口发的命令带入口标记（modules/admin/web/data-api.ts 的 dataManagementCommand）
     new DataManagementService(f.store).execute(
       {
         requestId: randomUUID(),

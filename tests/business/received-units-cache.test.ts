@@ -1,25 +1,26 @@
+import { rows } from '../support/table-rows.js';
 // 采购明细的已到货缓存（purchase_lines.received_units）在到货、退货、撤销、更正、管理员改明细、删到货单、数据维护之后
 // 都等于按到货单现算的；订货单每行的已到货、还差多少也一样。采购库存自己读采购单、订货单用缓存列，完整视图现算，两者一致是前提。
 // 内存库、虚构数据。
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { many, rows, type Store } from '../../server/core/index.js';
-import { OperationsService, OrderBatchService } from '../../server/operations/index.js';
-import { correctDocument, FlowService, planCorrection, PurchaseReturns } from '../../server/flow/index.js';
-import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
-import { batchRows } from '../../shared/business/index.js';
-import { today } from '../../shared/core/index.js';
+import { many, type Store } from '../../modules/core/server/index.js';
+import { OperationsService, OrderBatchService } from '../../modules/operations/server/index.js';
+import { documentCorrections, flowActions } from '../../modules/flow/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { batchRows } from '../../modules/operations/shared/index.js';
+import { today } from '../../modules/core/shared/index.js';
 import { clerk, flowFixture, localAdmin } from '../support/flow-fixture.js';
 import { ofKind, orderedPurchase, saveDoc } from '../support/receive-fixture.js';
 
 /**
- * 每条采购明细：缓存的已到货（采购库存的基本视图）等于现算的（单据流转的完整视图）；
+ * 每条采购明细：缓存的已到货（采购库存的基本视图）等于现算的（采购库存的完整视图）；
  * 每份订货单：采购库存按缓存组装的行（订货单视图用的）和按现算组装的行一样
  */
 function assertCacheMatches(store: Store, step: string) {
   const ops = new OperationsService(store),
-    views = new FlowService(store).views;
+    views = new OperationsService(store).views;
   const live = new Map(views.purchases(true).map((p) => [p.id, p]));
   const cached = ops.purchases(true);
   assert.equal(cached.length, live.size, step + '：采购单数');
@@ -48,7 +49,7 @@ function setup() {
   const f = flowFixture(clerk);
   const raw2 = f.base.raw({ name: '虚构纸板二', length: 900, width: 700, dimensionUnit: 'mm' });
   const p = orderedPurchase(f, clerk, ['1000', [raw2, '500']]);
-  const returns = new PurchaseReturns(f.store);
+  const returns = new flowActions.PurchaseReturns(f.store);
   const giveBack = (arrivalId: number, quantity: string) =>
     returns.create(clerk, { arrivalId, date: '2026-10-11', reason: '虚构质量问题', requestId: randomUUID(), lines: [{ lineIndex: 0, quantity }] });
   return { f, p, returns, giveBack };
@@ -87,8 +88,8 @@ test('更正到货（改数量、换挂另一条采购明细）以后，已到�
     assertCacheMatches(f.store, '两行到货');
     const correct = (id: number, lines: { index: number; quantity: string; purchaseLineId?: number }[]) => {
       const input = { expectedVersion: f.flow.get(id).version, reason: '虚构更正', lines };
-      const plan = planCorrection(f.store, id, input, localAdmin());
-      return ofKind(correctDocument(f.store, id, { ...input, previewDigest: plan.previewDigest, requestId: randomUUID() }, localAdmin()), 'arrival').replacementFlowId;
+      const plan = documentCorrections.planCorrection(f.store, id, input, localAdmin());
+      return ofKind(documentCorrections.correctDocument(f.store, id, { ...input, previewDigest: plan.previewDigest, requestId: randomUUID() }, localAdmin()), 'arrival').replacementFlowId;
     };
     const first = correct(a.id, [{ index: 0, quantity: '3' }, { index: 1, quantity: '5' }]);
     assertCacheMatches(f.store, '改数量');
@@ -106,7 +107,7 @@ test('本机管理员改了采购明细（到货解除关联）以后，已到�
   try {
     p.receive([{ quantity: '400' }, { quantity: '100' }], '虚构送货单-01');
     const cur = p.current();
-    f.flow.stock.savePurchase(
+    f.ops.savePurchase(
       { ...cur, status: cur.baseStatus, version: cur.version, lines: cur.lines.map((l, i) => (i === 0 ? { ...l, specification: '虚构改过的规格', length: 1200, width: 800, dimensionUnit: 'mm' } : l)) },
       localAdmin(),
       cur.id,

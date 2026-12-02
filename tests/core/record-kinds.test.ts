@@ -1,15 +1,15 @@
 // 归档标记（record_lifecycle）和永久删除墓碑（permanent_record_deletions）的记录种类不在建表里写死（升级第 22 步去掉了枚举），
-// 由各模块登记（server/core/records/kinds/record-kinds.ts）：登记齐了现在能归档的十种，写入前核对，没登记的报错、不落库。
+// 由各模块登记（modules/core/server/records/kinds/record-kinds.ts）：登记齐了现在能归档的十种，写入前核对，没登记的报错、不落库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 // 加载登记记录种类的三个业务模块
-import '../../server/sales/index.js';
-import '../../server/operations/index.js';
-import '../../server/flow/index.js';
-import { AppError, Store, count, registerRecordKinds, rememberDeletedRecord } from '../../server/core/index.js';
-import { assertRecordKind } from '../../server/core/records/kinds/record-kinds.js';
-import { recordEntities } from '../../shared/business/index.js';
-import { flowKinds } from '../../shared/business/index.js';
+import '../../modules/sales/server/index.js';
+import '../../modules/operations/server/index.js';
+import '../../modules/flow/server/index.js';
+import { AppError, Store, count, deletedRecords, registerRecordKinds } from '../../modules/core/server/index.js';
+import { assertRecordKind } from '../../modules/core/server/records/kinds/record-kinds.js';
+import { recordEntities } from '../../modules/operations/shared/index.js';
+import { flowKinds } from '../../modules/flow/shared/index.js';
 import { actor } from '../support/actor-fixture.js';
 
 const unknown = '虚构的记录种类';
@@ -23,11 +23,11 @@ test('没登记的记录种类：归档标记和墓碑都写不进去，库里�
   const store = new Store(':memory:');
   try {
     assert.throws(() => store.markArchived(unknown, 1, actor.id), /不是登记过的记录种类/);
-    assert.throws(() => rememberDeletedRecord(store, actor, unknown, { id: 1, name: '虚构' }), /不是登记过的记录种类/);
+    assert.throws(() => deletedRecords.remember(store, actor, unknown, { id: 1, name: '虚构' }), /不是登记过的记录种类/);
     assert.equal(count(store.db, 'SELECT COUNT(*) FROM record_lifecycle'), 0);
     assert.equal(count(store.db, 'SELECT COUNT(*) FROM permanent_record_deletions'), 0);
     store.markArchived('flow_delivery', 1, actor.id);
-    rememberDeletedRecord(store, actor, 'suppliers', { id: 2, name: '虚构供应商' });
+    deletedRecords.remember(store, actor, 'suppliers', { id: 2, name: '虚构供应商' });
     assert.equal(count(store.db, 'SELECT COUNT(*) FROM record_lifecycle'), 1);
     assert.equal(count(store.db, 'SELECT COUNT(*) FROM permanent_record_deletions'), 1);
   } finally {

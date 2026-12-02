@@ -39,19 +39,19 @@ const read = (file: string) => readFileSync(new URL('../../' + file, import.meta
 
 /** [文件, 调用名, 从哪段文字之后找, refresh 在第几个参数（从 0 数）, refresh 的样子, key 里不许有的字] */
 const callers: [string, string, string, number, RegExp, RegExp][] = [
-  ['src/flow/useFlowList.ts', 'useLoad', '', 2, /^revision$/, /revision/],
-  ['src/warehouse/useWarehouseData.ts', 'useLoad', 'const main', 2, /^revision$/, /revision/],
-  ['src/warehouse/useWarehouseData.ts', 'useLoad', 'const archived', 2, /^revision$/, /revision/],
-  ['src/flow/FlowDocView.tsx', 'useLoad', 'function useFlowRecord', 2, /revision/i, /revision|version/i],
-  ['src/flow/ArrivalReturns.tsx', 'useLoad', '', 2, /^revision$/, /revision/],
-  ['src/operations/BatchCard.tsx', 'useLoad', '', 2, /^revision$/, /revision/],
-  ['src/records/DashboardPage.tsx', 'useLoad', 'function OverviewSection', 2, /^revision$/, /revision/],
-  ['src/records/MovementsPage.tsx', 'useRecordData', '', 3, /^p\.revision$/, /revision/],
-  ['src/records/purchase-page-data.ts', 'useRecordData', '', 3, /^p\.revision$/, /revision/],
-  ['src/records/StockPage.tsx', 'useRecordData', '', 3, /^p\.revision$/, /revision/],
-  ['src/records/SuppliersPage.tsx', 'useRecordData', '', 3, /^p\.revision$/, /revision/],
-  ['src/records/useRelatedData.ts', 'useLoad', 'export function useRelatedData', 2, /^row\.version \+ ':' \+ revision$/, /revision|version/],
-  ['src/warehouse/ReadyToShip.tsx', 'useLoad', 'function useShipData', 2, /^revision$/, /revision/],
+  ['modules/flow/web/useFlowList.ts', 'useLoad', '', 2, /^revision$/, /revision/],
+  ['modules/flow/web/useWarehouseData.ts', 'useLoad', 'const main', 2, /^revision$/, /revision/],
+  ['modules/flow/web/useWarehouseData.ts', 'useLoad', 'const archived', 2, /^revision$/, /revision/],
+  ['modules/flow/web/FlowDocView.tsx', 'useLoad', 'function useFlowRecord', 2, /revision/i, /revision|version/i],
+  ['modules/flow/web/ArrivalReturns.tsx', 'useLoad', '', 2, /^revision$/, /revision/],
+  ['modules/operations/web/BatchCard.tsx', 'useLoad', '', 2, /^revision$/, /revision/],
+  ['modules/overview/web/DashboardPage.tsx', 'useLoad', 'function OverviewSection', 2, /^revision$/, /revision/],
+  ['modules/operations/web/MovementsPage.tsx', 'useRecordData', '', 3, /^p\.revision$/, /revision/],
+  ['modules/operations/web/purchase-page-data.ts', 'useRecordData', '', 3, /^p\.revision$/, /revision/],
+  ['modules/operations/web/StockPage.tsx', 'useRecordData', '', 3, /^p\.revision$/, /revision/],
+  ['modules/operations/web/SuppliersPage.tsx', 'useRecordData', '', 3, /^p\.revision$/, /revision/],
+  ['modules/core/web/useRelatedRecord.ts', 'useLoad', 'export function useRelatedRecord', 2, /^row\.version \+ ':' \+ revision$/, /revision|version/],
+  ['modules/flow/web/ReadyToShip.tsx', 'useLoad', 'function useShipData', 2, /^revision$/, /revision/],
 ];
 
 for (const [file, name, after, index, refresh, notInKey] of callers) {
@@ -65,7 +65,7 @@ for (const [file, name, after, index, refresh, notInKey] of callers) {
 }
 
 test('订单、客户、产品列表：三类各用 useLoad，业务版本号当 refresh、等一会儿再读；没有自己置“在读”或清空的写法', () => {
-  const source = read('src/records/useRecordLists.ts');
+  const source = read('modules/sales/web/useRecordLists.ts');
   const body = source.slice(source.indexOf('function useListData'));
   for (const kind of ['customers', 'products', 'orders']) {
     const args = callArguments(body, 'useLoad', body.indexOf('useLoad(keys.' + kind));
@@ -79,7 +79,7 @@ test('订单、客户、产品列表：三类各用 useLoad，业务版本号当
 });
 
 test('订单编辑窗：key 只用记录编号，不带版本号；业务数据变了不重读开着的那条（填的内容不被冲掉，版本对不上保存时由服务端拒收）', () => {
-  const source = read('src/records/RecordEditors.tsx');
+  const source = read('modules/sales/web/RecordEditors.tsx');
   const editor = source.slice(source.indexOf('<OrderEditor'));
   const key = /key=\{(.*)\}$/m.exec(editor)?.[1] ?? '';
   assert.match(key, /editor\.value\.id/, '订单编辑窗的 key：' + key);
@@ -88,7 +88,7 @@ test('订单编辑窗：key 只用记录编号，不带版本号；业务数据�
 });
 
 test('useRecordData 把 refresh 原样传给 useLoad', () => {
-  const source = read('src/records/useRecordPage.ts');
+  const source = read('modules/operations/web/useRecordPage.ts');
   const body = source.slice(source.indexOf('export function useRecordData'));
   assert.match(body, /refresh\?: unknown\) \{/);
   assert.deepEqual(callArguments(body, 'useLoad'), ['key', 'load', 'refresh']);

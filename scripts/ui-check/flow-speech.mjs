@@ -1,7 +1,7 @@
-// 语音输入在真实 Chrome 里录音（AudioWorklet，src/assistant/capture-graph.ts、capture-worklet.js）：
+// 语音输入在真实 Chrome 里录音（AudioWorklet，modules/assistant/web/capture-graph.ts、capture-worklet.js）：
 // 用 Chrome 的假麦克风（--use-fake-device-for-media-stream，放一段提示音）、自动同意麦克风权限，
 // 点麦克风录 3 秒 → 停止 → 录到的声音交给识别（隔离实例的识别是替身，回“虚构语音内容”）→ 文字填进输入框、麦克风释放；
-// 中间录一次点“取消录音”（不发识别、麦克风释放），再录第二次。
+// 中间录一次点“取消录音”，并核对录音结束时换了登录账号会丢弃录音。
 // 真麦克风对着说话验证不了，只能人工试。虚构数据。
 import { checkConsole, fail, login, ok, openAssistant, openChrome } from './lib.mjs';
 
@@ -91,11 +91,36 @@ async function cancelOnce() {
   else ok('取消录音：没发识别请求，麦克风已释放');
 }
 
+/** 模拟另一标签页已换账号，直到停止录音时才读到新会话。 */
+async function discardAfterAccountSwitch() {
+  const before = uploads.length;
+  const stateUrl = '**/api/auth/state';
+  await panel.getByRole('button', { name: '语音输入' }).click();
+  await panel.getByRole('button', { name: '停止录音并识别' }).waitFor();
+  await page.waitForTimeout(RECORD_MS);
+  await page.route(stateUrl, async (route) => {
+    const response = await route.fetch();
+    const state = await response.json();
+    await route.fulfill({ response, json: { ...state, actor: { ...state.actor, id: 'virtual-other-account' } } });
+  });
+  try {
+    await panel.getByRole('button', { name: '停止录音并识别' }).click();
+    await panel.getByText('登录状态已变化，请重新登录后录音。', { exact: true }).waitFor();
+    const tracks = await page.evaluate(() => window.__speechStreams.at(-1)?.getTracks().map((t) => t.readyState));
+    if (uploads.length !== before || !tracks?.length || tracks.some((t) => t !== 'ended'))
+      fail('录音期间换号后应释放麦克风，并且不发识别请求');
+    else ok('录音期间换号：麦克风已释放，录音未上传');
+  } finally {
+    await page.unroute(stateUrl);
+  }
+}
+
 await recordOnce(1);
 await cancelOnce();
 await recordOnce(2);
 const text = await box.inputValue();
 if (text.split(RECOGNIZED).length - 1 !== 2) fail('两次识别的文字没有都填进输入框：' + text);
 else ok('两次识别的文字都填进了输入框');
+await discardAfterAccountSwitch();
 checkConsole(consoleErrors);
 await context.close();

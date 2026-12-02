@@ -46,7 +46,7 @@ export const slowTests = {
     '备份里的配置库损坏、比程序新、是 0.9.0 以前的旧格式：恢复在复制和切换之前拒绝并写明是哪个文件，现有数据不变':
       '需循环 9 种损坏/版本异常场景，每次复制整套 SQLite 备份并打开多个配置库校验，快不了',
   },
-  'tests/core/platform-credentials.test.ts': {
+  'modules/core/tests/platform-credentials.test.ts': {
     'Windows DPAPI：密文带 dpapi:v1 标记、能解回；不带标记的不认':
       '要起 PowerShell 调 Windows 原生 DPAPI 加密接口（ProtectedData）加解密，时间几乎都花在起 PowerShell 进程上，单独跑 0.7–1.1 秒',
   },

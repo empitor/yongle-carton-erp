@@ -1,9 +1,9 @@
-// 程序版本号只有一个来源：包、锁文件和 shared/core/version.ts 三处一致（不写死具体版本号，否则每次发版都要改测试）。
+// 程序版本号只有一个来源：包、锁文件和 modules/core/shared/version.ts 三处一致（不写死具体版本号，否则每次发版都要改测试）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { APP_VERSION } from '../../shared/core/version.js';
+import { APP_VERSION } from '../../modules/core/shared/version.js';
 
 const versioned = z.object({ version: z.string() });
 

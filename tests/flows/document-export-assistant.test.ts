@@ -3,11 +3,11 @@ import { z } from 'zod';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AssistantTools } from '../../server/assistant/tools.js';
-import { AssistantToolRegistry } from '../../server/assistant/tool-registry.js';
+import { AssistantTools } from '../../modules/assistant/server/tools.js';
+import { AssistantToolRegistry } from '../../modules/assistant/server/tool-registry.js';
 import { assistantFixture, confirmCard, autoConfirmAssistant, lastCard, toolsOf } from '../support/assistant-fixture.js';
 import { setup } from '../support/document-fixture.js';
-import { count } from '../../server/core/index.js';
+import { count } from '../../modules/core/server/index.js';
 import { actor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
 
@@ -68,7 +68,7 @@ test('助手导出遇到超长规格保留具体中文原因，不生成文件�
   const a = autoConfirmAssistant(),
     f = setup(a.store);
   try {
-    const p = f.flow.stock.savePurchase(
+    const p = f.ops.savePurchase(
       {
         ...f.current(),
         version: f.current().version,

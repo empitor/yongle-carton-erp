@@ -1,11 +1,12 @@
+import { rows } from '../support/table-rows.js';
 // 库存的属性测试（fast-check 随机生成一串手工入库、出库、盘点）：每一步之后库存品余额等于它流水的和、从不为负；
 // 会出成负库存的那一步被拒，库里流水和余额都不变。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import fc from 'fast-check';
-import { count, many, rows } from '../../server/core/index.js';
-import { quantityString } from '../../shared/core/quantity.js';
+import { count, many } from '../../modules/core/server/index.js';
+import { quantityString } from '../../modules/core/shared/quantity.js';
 import { clerk, flowFixture } from '../support/flow-fixture.js';
 
 /** 一步手工操作：哪个库存品、入库出库还是盘点、多少（张、只，整数） */
@@ -36,7 +37,7 @@ test('任意一串入库、出库、盘点之后，每个库存品的余额等�
           const expected = s.action === 'in' ? model[s.target] + units : s.action === 'out' ? model[s.target] - units : units;
           const refused = (s.action !== 'adjust' && units === 0) || expected < 0;
           const run = () =>
-            f.flow.stock.move(
+            f.ops.move(
               id,
               {
                 expectedVersion: item.version,

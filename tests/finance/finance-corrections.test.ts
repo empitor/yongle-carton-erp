@@ -3,22 +3,22 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store, localAdministratorActor } from '../../server/core/index.js';
+import { Store, localAdministratorActor } from '../../modules/core/server/index.js';
 import { maker, newSettings, postDrafts, physical } from './finance-fixture.js';
 import { businessChanges } from '../support/business-changes-fixture.js';
-import { DatabaseMaintenanceService } from '../../server/lifecycle/index.js';
-import { FinanceEvents } from '../../server/finance/events/events.js';
-import { FinanceLedger } from '../../server/finance/ledger/ledger.js';
-import { FinanceParties } from '../../server/finance/parties/parties.js';
-import { FinanceSettlements } from '../../server/finance/cash/settlements.js';
-import { FinanceReports } from '../../server/finance/reports/reports.js';
-import { FinanceClosing } from '../../server/finance/reports/closing.js';
-import { FinanceMonthly } from '../../server/finance/reports/monthly.js';
-import { FinanceEventViews } from '../../server/finance/events/event-views.js';
-import { FinanceEventVouchers } from '../../server/finance/events/event-voucher.js';
-import { FinanceEventHandling } from '../../server/finance/events/event-handling.js';
-import { FinanceCashAccounts } from '../../server/finance/cash/cash-accounts.js';
-import { FinanceAllocations } from '../../server/finance/cash/allocations.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { FinanceEvents } from '../../modules/finance/server/events/events.js';
+import { FinanceLedger } from '../../modules/finance/server/ledger/ledger.js';
+import { FinanceParties } from '../../modules/finance/server/parties/parties.js';
+import { FinanceSettlements } from '../../modules/finance/server/cash/settlements.js';
+import { FinanceReports } from '../../modules/finance/server/reports/reports.js';
+import { FinanceClosing } from '../../modules/finance/server/reports/closing.js';
+import { FinanceMonthly } from '../../modules/finance/server/reports/monthly.js';
+import { FinanceEventViews } from '../../modules/finance/server/events/event-views.js';
+import { FinanceEventVouchers } from '../../modules/finance/server/events/event-voucher.js';
+import { FinanceEventHandling } from '../../modules/finance/server/events/event-handling.js';
+import { FinanceCashAccounts } from '../../modules/finance/server/cash/cash-accounts.js';
+import { FinanceAllocations } from '../../modules/finance/server/cash/allocations.js';
 
 function apply(s: Store, cash: FinanceSettlements) {
   const ob = new FinanceParties(s).create(maker, {

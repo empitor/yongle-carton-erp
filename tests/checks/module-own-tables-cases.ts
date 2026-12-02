@@ -1,9 +1,9 @@
 // 检查①第 5 轮复审的回归样例，module-own-tables.test.ts 照着跑：全是虚构的文件和代码文字，expect 是该报的“违反什么”。
 export type OwnCase = { file: string; code: string; expect: string[]; files?: Record<string, string> };
 
-const bank = 'server/finance/cash/bank.ts';
-const flow = 'server/flow/sample.ts';
-const sqlFile = 'server/core/storage/sqlite/sql.ts';
+const bank = 'modules/finance/server/cash/bank.ts';
+const flow = 'modules/flow/server/sample.ts';
+const sqlFile = 'modules/core/server/storage/sqlite/sql.ts';
 const customers = '读 customers（客户产品订单）';
 const spliced = (name: string) => `表名拼出来（拼进来的是 ${name}）`;
 const foreign = (sql: string) => `SQL 不是本文件写的（${sql}）`;
@@ -12,7 +12,7 @@ const foreign = (sql: string) => `SQL 不是本文件写的（${sql}）`;
 const finance = (names: string, code: string, shared: string, expect: string[]): OwnCase => ({
   file: bank,
   code: `import { one } from '../../core/index.js';\nimport { ${names} } from '../parties/shared.js';\n${code}`,
-  files: { 'server/finance/parties/shared.ts': shared },
+  files: { 'modules/finance/server/parties/shared.ts': shared },
   expect,
 });
 
@@ -48,17 +48,17 @@ const wholeStatement: OwnCase[] = [
 const bare = (code: string, expect: string[]): OwnCase => ({
   file: flow,
   code: `import { scope } from './shared.js';\n${code}`,
-  files: { 'server/flow/shared.ts': "export const scope = 'customers';" },
+  files: { 'modules/flow/server/shared.ts': "export const scope = 'customers';" },
   expect,
 });
 const cross = (fragment: string, expect: string[]): OwnCase => ({
   file: flow,
-  code: "import { scope } from '../sales/shared.js';\ndb.prepare('SELECT * FROM flow_documents WHERE id ' + scope);",
-  files: { 'server/sales/shared.ts': `export const scope = ${fragment};` },
+  code: "import { scope } from '../../sales/server/shared.js';\ndb.prepare('SELECT * FROM flow_documents WHERE id ' + scope);",
+  files: { 'modules/sales/server/shared.ts': `export const scope = ${fragment};` },
   expect,
 });
 // 别的模块的常量片段拼进整句：追得到文字就带着整句按读到的表判，另记一条拼进别的模块的片段
-const crossed = '拼进别的模块写的 SQL 片段（scope，server/sales/shared.ts）';
+const crossed = '拼进别的模块写的 SQL 片段（scope，modules/sales/server/shared.ts）';
 
 const bareIn: OwnCase[] = [
   bare('db.prepare(`SELECT * FROM flow_documents WHERE id IN ${scope}`);', [customers]),

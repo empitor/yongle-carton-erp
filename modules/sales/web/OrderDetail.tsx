@@ -1,0 +1,60 @@
+import { fieldLabel, orderTaxText } from '../shared/index.js';
+import { Facts, Hint, Section, type BusinessSlotTypes, RecordKit, BusinessSlots } from '../../core/web/index';
+import OrderLinesView, { ORDER_LINES_TITLE } from './OrderLinesView';
+import { useProductFamily } from './useProductFamily';
+import { orderAmount, type RecordRowOf } from './record-rows';
+
+type OrderRow = RecordRowOf['orders'];
+
+/** 订单详情正文：下一步、提示 → 明细和进度 → 基本信息 → 关联单据。 */
+export default function OrderDetail({ row, related }: { row: OrderRow; related: BusinessSlotTypes['Related'] }) {
+  RecordKit.useRecordContext('orders', row.id, row.number);
+  const family = useProductFamily();
+  return (
+    <BusinessSlots.RelatedBusiness entity="orders" row={row} related={related}>
+      {(hint) => (
+      <div
+        className="sales-order-detail"
+        data-agent-module="orders"
+        data-agent-record={row.id}
+        data-agent-label={row.number}
+      >
+        {hint && <Hint tone="warning">{hint}</Hint>}
+        <Section
+          title={ORDER_LINES_TITLE}
+          extra={<span className="sales-section-sum">合计 ¥{orderAmount(row)}</span>}
+        >
+          <OrderLinesView
+            row={row}
+            progress={new Map((related?.plan?.lines || []).map((l) => [l.id, l]))}
+            family={family}
+          />
+        </Section>
+        <Section title="基本信息">
+          <Facts
+            items={[
+              { label: '客户', value: row.customerName },
+              { label: '客户采购单号', value: row.externalPurchaseOrder },
+              { label: fieldLabel('orderDate'), value: row.orderDate },
+              { label: '交货日期', value: row.deliveryDate },
+              {
+                label: '金额',
+                value:
+                  orderAmount(row) +
+                  (row.currency && row.currency !== 'CNY' ? ' ' + row.currency : ' 元'),
+              },
+              {
+                label: '税费',
+                value: orderTaxText(row),
+              },
+              { label: '供应方', value: row.supplierName, hidden: !row.supplierName },
+              { label: '合同条件', value: row.terms, wide: true, hidden: !row.terms },
+              { label: '备注', value: row.notes, wide: true },
+            ]}
+          />
+        </Section>
+      </div>
+      )}
+    </BusinessSlots.RelatedBusiness>
+  );
+}

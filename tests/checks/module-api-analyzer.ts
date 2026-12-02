@@ -128,7 +128,7 @@ export class ApiAnalyzer extends ApiEvaluator {
     return this.browserSink(n, callee) ?? (ts.isCallExpression(n) ? this.keySink(n, callee) : undefined);
   }
   /**
-   * 按接口表发的请求（src/ui/call.ts 的 call 返回的函数，或再包一层的）：第一个参数是“方法 /地址”的键，键本身就是地址。
+   * 按接口表发的请求（modules/core/web/call.ts 的 call 返回的函数，或再包一层的）：第一个参数是“方法 /地址”的键，键本身就是地址。
    * 不看函数名，看实参：字面量、模板、拼接、三元的开头是键，或者实参（变量、属性、对象元素、数组元素、函数返回值……）
    * 的类型是键的字面量联合（keyof 接口表、按动作拼的模板类型、as const 的表）。
    */

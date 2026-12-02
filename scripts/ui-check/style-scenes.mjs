@@ -51,7 +51,7 @@ const pages = [
   ['财务设置', '#finance-settings'],
   ['财务设置-科目', '#finance-settings?tab=accounts'],
 ];
-// 财务各页签（shared/core/pages.ts 里登记的，第一个是不带 tab 的默认页签）
+// 财务各页签（modules/core/shared/pages.ts 里登记的，第一个是不带 tab 的默认页签）
 const financeTabs = [
   ['应收应付', 'finance-ar', ['', 'soon', 'statement', 'terms', 'held', 'aging', 'plan', 'discount', 'deposits', 'interest']],
   ['资金', 'finance-cash', ['', 'accounts', 'notes', 'invoices', 'bank', 'matching', 'tax']],
@@ -129,7 +129,7 @@ const globals = [
     id: '全局-助手面板',
     hash: '#orders',
     act: async (page) => {
-      // 小人一直在动、手机上又可能收在边上，点它不稳；发顶栏按钮用的同一个打开事件（src/ui/events.ts 的 emit）
+      // 小人一直在动、手机上又可能收在边上，点它不稳；发顶栏按钮用的同一个打开事件（modules/core/web/events.ts 的 emit）
       await emit(page, 'erp-open-assistant');
       await page.locator('.ga-panel').waitFor({ timeout: 5000 });
     },

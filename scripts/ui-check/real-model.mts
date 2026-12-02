@@ -4,11 +4,11 @@
 // UI_CHECK_FAKE_DEEPSEEK=1 时连假 DeepSeek（只给冒烟脚本自测），配置目录是临时目录。
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
-import { uploadPurposes } from '../../shared/ai/index.ts';
+import { uploadPurposes } from '../../modules/ai/shared/index.ts';
 import { watchUpstream, type Cuts, type Traffic } from './real-model-traffic.mts';
 import { failureOf, toolCallScenarios } from './real-tool-calls.mts';
 
-const { AiSettingsManager, defaultAiSettingsPath } = await import('../../server/ai/index.ts');
+const { AiSettingsManager, defaultAiSettingsPath } = await import('../../modules/ai/server/index.ts');
 type Settings = InstanceType<typeof AiSettingsManager>;
 
 export async function createRealModelSettings() {

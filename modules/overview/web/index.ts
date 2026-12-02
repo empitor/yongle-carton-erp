@@ -1,0 +1,1 @@
+export { overviewRelated } from './useRelatedData';

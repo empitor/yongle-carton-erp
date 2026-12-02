@@ -1,21 +1,21 @@
 import assert from 'node:assert/strict';
-import { quietLog } from './finance-catch-up-fixture.js';
+import { quietLog } from '../../modules/finance/tests/finance-catch-up-fixture.js';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { centsInput, toCents, yuan } from '../../src/ui/money.js';
-import { bpText, percentOf, percentToBp } from '../../src/finance/percent.js';
-import { centsText as sharedCentsText } from '../../shared/core/index.js';
-import { readFinanceTool } from '../../server/finance/index.js';
-import { financeAmountsInYuan, financeMoneyFields } from '../../server/finance/assistant.js';
-import { displayAmount } from '../../shared/core/display-amount.js';
-import { Store } from '../../server/core/index.js';
-import { FinanceSettings } from '../../server/finance/base/settings.js';
-import { FinanceLedger } from '../../server/finance/ledger/ledger.js';
-import { financeReadTools } from '../../shared/finance/finance-tools.js';
-import { entry } from '../../server/finance/base/query.js';
-import { TAX_RATE_RANGE_MESSAGE, documentMoney } from '../../server/finance/base/amounts.js';
-import { evidenceLine } from '../../server/finance/events/source-snapshot.js';
-import { deliveryLineExact } from '../../shared/business/flow/document-value.js';
+import { centsInput, toCents, yuan } from '../../modules/core/web/money.js';
+import { bpText, percentOf, percentToBp } from '../../modules/finance/web/percent.js';
+import { centsText as sharedCentsText } from '../../modules/core/shared/index.js';
+import { readFinanceTool } from '../../modules/finance/server/index.js';
+import { financeAmountsInYuan, financeMoneyFields } from '../../modules/finance/server/assistant.js';
+import { displayAmount } from '../../modules/core/shared/display-amount.js';
+import { Store } from '../../modules/core/server/index.js';
+import { FinanceSettings } from '../../modules/finance/server/base/settings.js';
+import { FinanceLedger } from '../../modules/finance/server/ledger/ledger.js';
+import { financeReadTools } from '../../modules/finance/shared/finance-tools.js';
+import { entry } from '../../modules/finance/server/base/query.js';
+import { TAX_RATE_RANGE_MESSAGE, documentMoney } from '../../modules/finance/server/base/amounts.js';
+import { evidenceLine } from '../../modules/finance/server/events/source-snapshot.js';
+import { deliveryLineExact } from '../../modules/flow/shared/document-value.js';
 import { maker, post } from './finance-fixture.js';
 
 /** 换成元以后的结果按结构认：各项的值留给断言去比（没换的数字、换了的文字都原样拿到） */

@@ -1,17 +1,17 @@
 // 财务 Excel 下载（全部是虚构数据，只用内存库）
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
-import type { Store } from '../../server/core/index.js';
-import { FinanceAssets } from '../../server/finance/expenses/assets.js';
-import { FinanceBank } from '../../server/finance/cash/bank.js';
-import { FinanceEvents } from '../../server/finance/events/events.js';
-import { FinanceSettlements } from '../../server/finance/cash/settlements.js';
-import { customerSchema } from '../../shared/business/index.js';
-import { FinanceCashAccounts } from '../../server/finance/cash/cash-accounts.js';
-import { maker, period, request, workbook, findRow, checkLayout, fixture, prepare, next } from './finance-http-fixture.js';
+import type { Store } from '../../modules/core/server/index.js';
+import { FinanceAssets } from '../../modules/finance/server/expenses/assets.js';
+import { FinanceBank } from '../../modules/finance/server/cash/bank.js';
+import { FinanceEvents } from '../../modules/finance/server/events/events.js';
+import { FinanceSettlements } from '../../modules/finance/server/cash/settlements.js';
+import { customerSchema } from '../../modules/sales/shared/index.js';
+import { FinanceCashAccounts } from '../../modules/finance/server/cash/cash-accounts.js';
+import { maker, period, request, workbook, findRow, checkLayout, fixture, prepare, next } from '../../modules/finance/tests/finance-http-fixture.js';
 import { businessChanges } from '../support/business-changes-fixture.js';
 
 type Api = (path: string, cookie?: string) => Promise<Response>;
@@ -26,8 +26,8 @@ const blockedAnswer = z.object({ code: z.string() });
  */
 function exportWorld(store: Store) {
   const post = prepare(store);
-  const customer = sales(store).createCustomer(customerSchema.parse({ name: '=1+1' }));
-  const other = sales(store).createCustomer(customerSchema.parse({ name: '虚构预收客户' }));
+  const customer = salesWrites(store).createCustomer(customerSchema.parse({ name: '=1+1' }));
+  const other = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构预收客户' }));
   for (const [index, price] of ['300', '0.01', '0.02', undefined].entries()) {
     const date = next + '-05';
     const line = { orderId: 1, orderLineId: 1, stockId: 1, quantity: '1', unit: '只', unitPriceExact: price, taxMode: '未税' };

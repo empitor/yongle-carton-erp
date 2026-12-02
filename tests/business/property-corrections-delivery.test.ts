@@ -3,15 +3,15 @@
 // 有效送货之和、订单状态由有效送货派生；会出负库存、超订单、没改、重复明细、挂到已发完订单的被拒（且只因为这些），
 // 被拒库里不变；预览和执行一致、防重复、旧版本被拒（property-corrections-fixture.ts）；原样留下的行沿用出库时的
 // 材质楞型，新加、换挂的行按产品现在的。改成别的样子再改回原样，一切回到第一次更正之前。内存库、虚构数据。
-import { sales } from '../../server/sales/index.js';
-import { trackedOrder } from '../../server/orders/index.js';
+import { sales, trackedOrder } from '../../modules/sales/server/index.js';
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import type { Actor } from '../../server/core/index.js';
-import type { FlowDocView } from '../../shared/business/index.js';
+import type { Actor } from '../../modules/core/server/index.js';
+import type { FlowDocView } from '../../modules/flow/shared/index.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';
-import { quantityUnits } from '../../shared/core/quantity.js';
+import { quantityUnits } from '../../modules/core/shared/quantity.js';
 import { clerk, localAdmin } from '../support/flow-fixture.js';
 import { ofKind } from '../support/receive-fixture.js';
 import { addTo, assertLedger, attemptCorrection, effectiveIds, freeChoice, reverseChecked, useStock } from './property-corrections-fixture.js';

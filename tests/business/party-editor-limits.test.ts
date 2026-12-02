@@ -1,14 +1,14 @@
-// 客户、厂区、供应商、产品编辑窗（src/editors/CustomerEditor.tsx、CustomerSites.tsx、SupplierEditor.tsx、party-fields.tsx、
-// ProductEditor.tsx）的长度上限只一处：输入框上不写字面数，取 shared/core/domain.ts 的 TEXT_MAX 和名称上限（校验用的同一份）；
+// 客户、厂区、供应商、产品编辑窗（modules/sales/web/CustomerEditor.tsx、CustomerSites.tsx、SupplierEditor.tsx、party-fields.tsx、
+// ProductEditor.tsx）的长度上限只一处：输入框上不写字面数，取 modules/core/shared/domain.ts 的 textRules.limits 和名称上限（校验用的同一份）；
 // 厂区各格也有上限（超长的打不进去，不用等保存时被服务端拒）；“怎么联系”一节的叫法照栏目表。虚构数据，渲染成 HTML。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import CustomerEditor from '../../src/editors/CustomerEditor.js';
-import SupplierEditor from '../../src/editors/SupplierEditor.js';
-import { customerSiteInputSchema } from '../../shared/business/index.js';
+import CustomerEditor from '../../modules/sales/web/CustomerEditor.js';
+import SupplierEditor from '../../modules/operations/web/SupplierEditor.js';
+import { salesForAssistant } from '../../modules/sales/shared/index.js';
 
 const at = '2026-11-28T00:00:00.000Z';
 const noop = () => {};
@@ -30,8 +30,11 @@ function maxLengthOf(html: string, ariaLabel: string) {
 }
 
 test('档案编辑窗的输入框上限不写字面数，只取校验那一份', () => {
-  const files = ['CustomerEditor', 'SupplierEditor', 'CustomerSites', 'party-fields', 'ProductEditor'].map(
-    (name) => 'src/editors/' + name + '.tsx',
+  const files = ['sales/CustomerEditor', 'operations/SupplierEditor', 'sales/CustomerSites', 'sales/party-fields', 'sales/ProductEditor'].map(
+    (name) => {
+      const [module, component] = name.split('/');
+      return 'modules/' + module + '/web/' + component + '.tsx';
+    },
   );
   const source = (file: string) => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
   const literal = files.filter((file) => /maxLength=(\{\s*\d|"\d)/.test(source(file)));
@@ -42,7 +45,7 @@ test('客户编辑窗的厂区各格都有上限，和厂区校验收得下的�
   const cells = { name: '厂区 1 名称', contact: '厂区 1 联系人', phone: '厂区 1 联系方式', address: '厂区 1 地址', notes: '厂区 1 备注' };
   for (const [key, ariaLabel] of Object.entries(cells)) {
     const n = maxLengthOf(customerHtml, ariaLabel);
-    const parsed = (len: number) => customerSiteInputSchema.safeParse({ name: '虚构厂区', [key]: '箱'.repeat(len) }).success;
+    const parsed = (len: number) => salesForAssistant.customerSiteInputSchema.safeParse({ name: '虚构厂区', [key]: '箱'.repeat(len) }).success;
     assert.ok(parsed(n) && !parsed(n + 1), '“' + ariaLabel + '”页面上限 ' + n + ' 和校验对不上');
   }
 });

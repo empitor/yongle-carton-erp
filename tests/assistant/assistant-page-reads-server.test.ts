@@ -1,17 +1,17 @@
-// 助手页面按结构认服务端发来的数据（src/assistant/chat-events.ts 的回复事件、assistant-api.ts 的上传和语音回答、
+// 助手页面按结构认服务端发来的数据（modules/assistant/web/chat-events.ts 的回复事件、assistant-api.ts 的上传和语音回答、
 // shared/assistant 的导出文件结构）：喂的都是内存里的助手服务真实产生的（模型用替身），经 JSON 来回一次，和浏览器收到的一样。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { exportFileSchema } from '../../shared/assistant/index.js';
-import { customerSchema, orderSchema, productSchema } from '../../shared/business/index.js';
-import { transcribePcm } from '../../server/assistant/speech/service.js';
-import { routeChatEvent, type ChatEventHandlers } from '../../src/assistant/chat-stream.js';
-import { readExportFile } from '../../src/assistant/chat-events.js';
-import { chatAttachmentSchema, speechReplySchema } from '../../src/assistant/assistant-api.js';
-import { readEventStream } from '../../src/ui/event-stream.js';
+import { exportFileSchema } from '../../modules/assistant/shared/index.js';
+import { customerSchema, orderSchema, productSchema } from '../../modules/sales/shared/index.js';
+import { transcribePcm } from '../../modules/assistant/server/speech/service.js';
+import { routeChatEvent, type ChatEventHandlers } from '../../modules/assistant/web/chat-stream.js';
+import { readExportFile } from '../../modules/assistant/web/chat-events.js';
+import { chatAttachmentSchema, speechReplySchema } from '../../modules/assistant/web/assistant-api.js';
+import { readEventStream } from '../../modules/core/web/event-stream.js';
 import { assistantFixture, confirmCard, autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { createOrderWorkflowFixture, importer } from '../support/assistant-workflow-fixture.js';
 import { setup } from '../support/document-fixture.js';
@@ -69,9 +69,9 @@ test('页面认得服务端发的说话人、先说的话、正文、思考、�
 test('页面认得服务端发的“业务变了、刷新”和“打开页面”两种效果', async () => {
   const f = autoConfirmAssistant();
   try {
-    const customer = sales(f.store).createCustomer(customerSchema.parse({ name: '虚构客户' })),
-      product = sales(f.store).createProduct(productSchema.parse({ name: '虚构纸箱' }));
-    const order = sales(f.store).saveOrder(
+    const customer = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构客户' })),
+      product = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构纸箱' }));
+    const order = salesWrites(f.store).saveOrder(
       orderSchema.parse({
         customerId: customer.id,
         orderDate: '2026-10-25',

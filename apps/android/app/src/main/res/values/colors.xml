@@ -13,4 +13,11 @@
     <color name="logo_blue">#FF27407A</color>
     <color name="logo_kraft">#FFB07D3C</color>
     <color name="logo_kraft_dark">#FF8F6229</color>
+    <!-- 更新卡片（layout/update_card.xml）：底色、主按钮跟启动画面同一套，深色模式跟着 values-night 换；字色和细边两版各写一份 -->
+    <color name="update_card">@color/splash_background</color>
+    <color name="update_accent">@color/splash_y</color>
+    <color name="update_on_accent">@color/splash_background</color>
+    <color name="update_text">@color/offline_text</color>
+    <color name="update_text_secondary">#FF5C676B</color>
+    <color name="update_card_line">#1F1F2A2E</color>
 </resources>

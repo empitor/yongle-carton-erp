@@ -1,5 +1,5 @@
-// 每个升级步骤（server/core/schema/steps.ts 的 upgradeSteps）都带一份数据样例，并且真的跑过：
-// tests/core/schema-evolution.test.ts 只核对升级后的结构和新建的一样，回填、搬数据写错了（比如该填的没填、不该建的建了）它看不出来。
+// 每个升级步骤（modules/core/schema/steps.ts 的 upgradeSteps）都带一份数据样例，并且真的跑过：
+// modules/core/tests/schema-evolution.test.ts 只核对升级后的结构和新建的一样，回填、搬数据写错了（比如该填的没填、不该建的建了）它看不出来。
 //
 // 怎么登记样例（一个步骤一份小数据）：在 tests/fixtures/upgrade-samples/ 下建 v<版本号>.json，比如第 21 步是 v21.json：
 //   {
@@ -13,7 +13,7 @@
 // 测试从第 20 版快照（tests/fixtures/schema-v20.sql）建一个内存库，先跑完前面的步骤，写进 before，只跑这一步，再逐表比 after。
 // 步骤没有样例、样例对应的步骤不存在、样例写法不对，都会失败。
 //
-// 配置库（规格里的 steps，规矩见 server/core/backup/versioned-sqlite-spec.ts 开头）一样，样例放在按短名分的子目录里：
+// 配置库（规格里的 steps，规矩见 modules/core/server/backup/versioned-sqlite-spec.ts 开头）一样，样例放在按短名分的子目录里：
 // tests/fixtures/upgrade-samples/<短名>/v<版本号>.json（短名见 scripts/config-db-dump.ts 的 configDbKeys），写法同上；
 // 从这个库的基线快照（tests/fixtures/config-db/）建临时文件开始跑。不认识的短名目录也会失败。
 import assert from 'node:assert/strict';
@@ -23,11 +23,11 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { upgradeSchema, upgradeSteps, type UpgradeStep } from '../../server/core/schema/index.js';
-import { openVersionedSqlite, type VersionedSqliteSpec } from '../../server/core/index.js';
-import { customerSiteInputSchema, orderTaxModes, orderTaxSnapshot } from '../../shared/business/index.js';
-import { looseKey, percentFromTaxRateBp, readTaxRate } from '../../shared/core/index.js';
-import { legacyTaxMode } from '../../shared/finance/index.js';
+import { upgradeSchema, upgradeSteps, type UpgradeStep } from '../../modules/core/schema/index.js';
+import { openVersionedSqlite, type VersionedSqliteSpec } from '../../modules/core/server/index.js';
+import { salesForAssistant, orderTaxModes, orderTaxSnapshot } from '../../modules/sales/shared/index.js';
+import { looseKey, percentFromTaxRateBp, readTaxRate } from '../../modules/core/shared/index.js';
+import { legacyTaxMode } from '../../modules/finance/shared/index.js';
 import { rowsOf, versions } from '../support/schema-fixture.js';
 import { CONFIG_BASELINE_DIRECTORY, configDatabases, configDbKeys } from '../../scripts/config-db-dump.js';
 import { configWorkspace, notesBaseline, notesSpec, quietLog, runSql } from '../support/config-db-fixture.js';
@@ -208,7 +208,7 @@ function validSites(db: DatabaseSync) {
   const sites = rowsOf(db, 'customer_sites');
   for (const s of sites) {
     const site = { name: s.name, contact: s.contact, phone: s.phone, address: s.address, isDefault: s.is_default === 1, notes: s.notes };
-    assert.deepEqual(customerSiteInputSchema.parse(site), site, '厂区 ' + s.id);
+    assert.deepEqual(salesForAssistant.customerSiteInputSchema.parse(site), site, '厂区 ' + s.id);
   }
   const keys = sites.map((s) => s.customer_id + ' ' + looseKey(String(s.name)));
   assert.equal(new Set(keys).size, keys.length, '同一客户有重名厂区');
@@ -260,7 +260,7 @@ test('第 25 步判超长：去首尾空白后按 JS 字符串长度（四字节
     cases.forEach(([contact, phone, address, attached], i) => {
       const fits = [contact, phone, address].every((v, k) => !v.includes('\u0000') && v.trim().length <= [60, 50, 300][k]);
       assert.equal(attached, fits, '第 ' + (i + 1) + ' 张');
-      if (attached) assert.ok(customerSiteInputSchema.safeParse({ name: '虚构厂区', contact, phone, address }).success, '第 ' + (i + 1) + ' 张');
+      if (attached) assert.ok(salesForAssistant.customerSiteInputSchema.safeParse({ name: '虚构厂区', contact, phone, address }).success, '第 ' + (i + 1) + ' 张');
     });
     assert.equal(validSites(db).length, 1 + cases.filter((c) => c[3]).length);
   } finally {

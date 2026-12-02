@@ -8,11 +8,11 @@ import regexp from 'eslint-plugin-regexp';
 import { localRules } from './scripts/eslint-local-rules.mjs';
 
 const lines = { skipBlankLines: true, skipComments: true };
-/** 从 src/ui 引这几个名字（按路径认：../ui/index、../src/ui/event-stream.js 这类） */
+/** 从 modules/core/web 引这几个名字（按路径认：../../core/web/index、../../modules/core/web/event-stream.js 这类） */
 const uiImport = (importNames) => ({
-  regex: '(^|/)ui(/[a-z-]+)?([.]js)?$',
+  regex: '(^|/)core/web(/[a-z-]+)?([.]js)?$',
   importNames,
-  message: '这个函数把读到的数据当成调用方指定的类型、不校验：只许 src/ui（和 eslint.config.js 登记的几份）用，别处走接口表的 call()。',
+  message: '这个函数把读到的数据当成调用方指定的类型、不校验：只许 modules/core/web（和 eslint.config.js 登记的几份）用，别处走接口表的 call()。',
 });
 const bareCustom = {
   selector: "CallExpression[callee.object.name='z'][callee.property.name='custom'][arguments.length=0]",
@@ -26,7 +26,7 @@ const requiredUnknown = {
 export default [
   { ignores: ['dist/**', '**/node_modules/**'] },
   {
-    files: ['{server,shared,src,scripts,tests}/**/*.{ts,tsx,mts,js,mjs}'],
+    files: ['{server,shared,src,scripts,tests,modules}/**/*.{ts,tsx,mts,js,mjs}'],
     languageOptions: { parser: tseslint.parser },
     plugins: { '@typescript-eslint': tseslint.plugin, regexp, 'react-hooks': reactHooks, local: { rules: localRules } },
     // 不认代码里的 eslint-disable 注释：豁免只记在豁免文件一处
@@ -43,14 +43,14 @@ export default [
     },
   },
   // React 组件大半是 JSX 结构（渲染部分），行数另算
-  { files: ['src/**/*.tsx'], rules: { 'max-lines-per-function': ['error', { max: 150, ...lines }] } },
+  { files: ['src/**/*.tsx', 'modules/*/web/**/*.tsx'], rules: { 'max-lines-per-function': ['error', { max: 150, ...lines }] } },
   {
-    files: ['src/**/*.{ts,tsx}'],
+    files: ['src/**/*.{ts,tsx}', 'modules/*/web/**/*.{ts,tsx}'],
     rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error' },
   },
   {
     // 带类型信息：tsconfig.json 管到的文件（.mjs 不在类型检查里，只查上面那些）
-    files: ['{server,shared,src,scripts,tests}/**/*.{ts,tsx,mts}'],
+    files: ['{server,shared,src,scripts,tests,modules}/**/*.{ts,tsx,mts}'],
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
     rules: {
       // 任意类型和强行断言
@@ -82,7 +82,7 @@ export default [
   {
     // 写死的数字（docs/架构/写代码的规矩.md“不把值写死”）：只查服务端和共用代码。0、1、2、100、1000、-1 和数组下标、默认值一眼就懂，放过；
     // HTTP 状态码按位置放过（scripts/eslint-local-rules.mjs）。typescript-eslint 的版本另外放过枚举、字面量类型、只读属性、类型下标
-    files: ['{server,shared}/**/*.{ts,mts}'],
+    files: ['{server,shared}/**/*.{ts,mts}', 'modules/*/{server,shared,schema}/**/*.{ts,mts}'],
     rules: {
       'local/no-magic-numbers': [
         'error',
@@ -100,16 +100,16 @@ export default [
     },
   },
   {
-    // 前端发请求、读回答的函数只许在各模块的 *-api.ts 和 src/ui 里用（上传走 uploadFile，页面可以直接用）
-    files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/ui/**', 'src/**/*-api.ts'],
+    // 前端发请求、读回答的函数只许在各模块的 *-api.ts 和 modules/core/web 里用（上传走 uploadFile，页面可以直接用）
+    files: ['src/**/*.{ts,tsx}', 'modules/*/web/**/*.{ts,tsx}'],
+    ignores: ['modules/core/web/**', 'src/**/*-api.ts', 'modules/*/web/**/*-api.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
         {
           patterns: [
             {
-              regex: '(^|/)ui(/(index|http|app-api|call))?$',
+              regex: '(^|/)core/web(/(index|http|app-api|call))?$',
               importNames: ['call', 'request', 'throwIfFailed', 'authorizedRequest', 'tokenRequest', 'retryWhenBusy'],
               message: '请求写进本模块的 *-api.ts，页面和组件调那里的函数（上传用 uploadFile）。',
             },
@@ -119,56 +119,58 @@ export default [
     },
   },
   {
-    // 把读到的 unknown 当成调用方指定类型的函数：trustedReply 只许 src/ui 自己用；responseData、readEventStream 另外只许下面一块的三份文件用。
+    // 把读到的 unknown 当成调用方指定类型的函数：trustedReply 只许 modules/core/web 自己用；responseData、readEventStream 另外只许下面一块的两份文件用。
     // 别处读回答走接口表的 call()；下面单列的调用点用 AI 页面凭证或读事件流，忽略的三份测试直接验证这些读取函数。
-    files: ['{server,shared,src,scripts,tests}/**/*.{ts,tsx,mts,js,mjs}'],
+    files: ['{server,shared,src,scripts,tests,modules}/**/*.{ts,tsx,mts,js,mjs}'],
     ignores: [
-      'src/ui/**',
+      'modules/core/web/**',
       'tests/assistant/assistant-page-reads-server.test.ts',
-      'tests/core/stream-reply.test.ts',
+      'modules/core/tests/stream-reply.test.ts',
       'tests/app/frontend-request.test.ts',
     ],
     rules: { 'no-restricted-imports': ['error', { patterns: [uiImport(['trustedReply', 'responseData', 'readEventStream'])] }] },
   },
   {
-    files: ['src/admin/settings-api.ts', 'src/import/workspace-api.ts', 'src/assistant/useAssistantChat.ts'],
+    files: ['modules/import/web/workspace-api.ts', 'modules/assistant/web/useAssistantChat.ts'],
     rules: { 'no-restricted-imports': ['error', { patterns: [uiImport(['trustedReply'])] }] },
   },
   // 不带校验函数的 z.custom<…>() 什么都不查，等于强行断言：全项目禁用，测试也禁
-  { files: ['{server,shared,src,scripts,tests}/**/*.{ts,tsx,mts,js,mjs}'], rules: { 'no-restricted-syntax': ['error', bareCustom] } },
+  { files: ['{server,shared,src,scripts,tests,modules}/**/*.{ts,tsx,mts,js,mjs}'], rules: { 'no-restricted-syntax': ['error', bareCustom] } },
   // zod 4 里值直接是 z.unknown()、z.any() 的键是必填的，按结构读服务端数据时一缺就报错：要写 .optional()
-  { files: ['{server,shared,src}/**/*.{ts,tsx,mts,js,mjs}'], rules: { 'no-restricted-syntax': ['error', bareCustom, requiredUnknown] } },
+  {
+    files: ['{server,shared,src}/**/*.{ts,tsx,mts,js,mjs}', 'modules/*/{server,shared,web,schema}/**/*.{ts,tsx,mts,js,mjs}'],
+    rules: { 'no-restricted-syntax': ['error', bareCustom, requiredUnknown] },
+  },
   {
     // 助手发给模型的工具参数结构：加 .optional() 会把字段从 required 里去掉，改变模型看到的参数，这里不查
-    files: ['server/assistant/tools/**'],
+    files: ['modules/assistant/server/tools/**'],
     rules: { 'no-restricted-syntax': ['error', bareCustom] },
   },
   {
-    // 服务端读库只走 server/core 的 one、many、exists、count（在那里按结构校验），不直接 prepare(…).get/all/iterate；写库的 .run() 不管。
+    // 服务端读库只走基础模块的 one、many、exists、count（在那里按结构校验），不直接 prepare(…).get/all/iterate；写库的 .run() 不管。
     // 按类型认语句对象（scripts/eslint-local-rules.mjs），先存进变量再读的也拦
-    files: ['server/**/*.{ts,mts}'],
-    ignores: ['server/core/storage/sqlite/sql.ts', 'server/core/schema/**'],
+    files: ['server/**/*.{ts,mts}', 'modules/*/{server,schema}/**/*.{ts,mts}'],
+    ignores: ['modules/core/server/storage/sqlite/sql.ts', 'modules/core/schema/**'],
     rules: {
       'local/no-direct-db-read': 'error',
     },
   },
   {
-    // SQL 里不写死单据状态、种类和 flow_ 记录种类（scripts/eslint-local-rules.mjs）：单据流转自己、建表不查，
-    // 财务不查（财务表的状态和单据状态同名）；单据流转里给财务的只读窗口要查，见下一块
-    files: ['server/**/*.{ts,mts}'],
-    ignores: ['server/flow/**', 'server/core/schema/**', 'server/finance/**'],
+    // SQL 里不写死单据状态、种类和 flow_ 记录种类（scripts/eslint-local-rules.mjs）：单据流转自己、基础的建表不查，
+    // 财务不查（财务表的状态和单据状态同名）；财务取数（modules/finance-facts）不在放过之列，照查
+    files: ['server/**/*.{ts,mts}', 'modules/*/{server,schema}/**/*.{ts,mts}'],
+    ignores: ['modules/flow/{server,schema}/**', 'modules/core/schema/**', 'modules/finance/{server,schema}/**'],
     rules: { 'local/no-flow-literals': 'error' },
   },
-  { files: ['server/flow/finance-facts/**/*.ts'], rules: { 'local/no-flow-literals': 'error' } },
   {
-    // 财务从业务拿数据的只读窗口：只用 server/core 的 one、many、exists、count 读，能写库的入口一个都不碰（SQL 里的写由 tests/checks/module-table-owners.test.ts 查）
-    files: ['server/flow/finance-facts/**/*.ts'],
+    // 财务从业务拿数据的只读窗口：只用基础模块的 one、many、exists、count 读，能写库的入口一个都不碰（SQL 里的写由 tests/checks/module-table-owners.test.ts 查）
+    files: ['modules/finance-facts/server/**/*.ts'],
     rules: {
       'no-restricted-properties': [
         'error',
         ...['prepare', 'exec', 'run', 'transaction'].map((property) => ({
           property,
-          message: '只读窗口只用 server/core 的 one、many、exists、count 读库，不碰 prepare、exec、run、transaction。',
+          message: '只读窗口只用基础模块的 one、many、exists、count 读库，不碰 prepare、exec、run、transaction。',
         })),
       ],
     },

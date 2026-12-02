@@ -2,8 +2,8 @@
 // node --import tsx scripts/linux/verify-layout.mjs 输出.json [Windows基准.json]
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-// 虚构样张、排版函数和几种纸张走单据导出的接口（server/documents/index.ts 的排版自检那几项）
-import { checkDocumentFonts, layoutCases, renderBusinessForm, sampleDocument } from '../../server/documents/index.ts';
+// 虚构样张、排版函数和几种纸张走单据导出的接口（modules/documents/server/index.ts 的排版自检那几项）
+import { checkDocumentFonts, layoutCases, renderBusinessForm, sampleDocument } from '../../modules/documents/server/index.ts';
 import yauzl from 'yauzl';
 const output = process.argv[2];
 assert.ok(output, '请指定矩阵输出路径');

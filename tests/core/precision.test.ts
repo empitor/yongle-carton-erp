@@ -1,17 +1,18 @@
 // 精度规则（纯函数为主）：单价的写法、上限、改价补丁的意思，不足一分的尾数，数量的写法，面积和金额按十进制精确换算。
 // 单价和合计怎么存在 price-storage.test.ts。虚构数据。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Store } from '../../server/core/index.js';
-import { orderSchema, productSchema } from '../../shared/business/index.js';
-import { costCents, costYuan, plainPrice, precisionTotal, exactText, priceEdit, priceFromE4, priceToE4 } from '../../shared/core/precision.js';
-import { productPricePatch } from '../../shared/business/index.js';
-import { userError } from '../../shared/core/user-errors.js';
-import { errorMessage } from '../../shared/core/error-message.js';
+import { Store } from '../../modules/core/server/index.js';
+import { orderSchema, productSchema } from '../../modules/sales/shared/index.js';
+import { costCents, costYuan, plainPrice, precisionTotal, exactText, priceEdit, priceFromE4, priceToE4 } from '../../modules/core/shared/precision.js';
+import { productPricePatch } from '../../modules/sales/shared/index.js';
+import { userError } from '../../modules/core/shared/user-errors.js';
+import { errorMessage } from '../../modules/core/shared/error-message.js';
 import { z } from 'zod';
-import { flowInput, sheetArea, purchaseLineAmount, stockItemSchema, lineMoney } from '../../shared/business/index.js';
-import { positiveQuantity, quantityText, quantityString, quantityUnits, safeUnits } from '../../shared/core/quantity.js';
+import { flowInput } from '../../modules/flow/shared/index.js';
+import { operationsForFlow, stockItemSchema } from '../../modules/operations/shared/index.js';
+import { positiveQuantity, quantityText, quantityString, quantityUnits, safeUnits } from '../../modules/core/shared/quantity.js';
 
 test('不足一分的尾数不静默舍入，必须明确结算规则', () => {
   const base = {
@@ -124,8 +125,8 @@ test('改价补丁的意思（priceEdit）：清空价格、按分存、照提�
   // 盖上以后交给保存：清空的存成没定价（不是 0 元）
   const s = new Store(':memory:');
   try {
-    let p = sales(s).createProduct(productSchema.parse({ name: '虚构清价纸箱', priceExact: '1.2345' }));
-    p = sales(s).updateProduct(productSchema.parse({ ...p, ...productPricePatch({ priceExact: '' }, p) }), p.id, p.version);
+    let p = salesWrites(s).createProduct(productSchema.parse({ name: '虚构清价纸箱', priceExact: '1.2345' }));
+    p = salesWrites(s).updateProduct(productSchema.parse({ ...p, ...productPricePatch({ priceExact: '' }, p) }), p.id, p.version);
     assert.deepEqual([p.priceCents, p.priceExact], [0, undefined]);
   } finally {
     s.close();
@@ -218,14 +219,14 @@ function taskSchemaCheck(quantity: unknown): string[] {
 }
 
 test('面积计价精确处理 mm、cm 和小数张数，单位不明的不算面积；数量和金额按十进制精确换算', () => {
-  assert.equal(sheetArea({ unit: '张', length: 100, width: 80, dimensionUnit: 'cm' }, '100'), '80');
+  assert.equal(operationsForFlow.sheetArea({ unit: '张', length: 100, width: 80, dimensionUnit: 'cm' }, '100'), '80');
   assert.equal(
-    sheetArea({ unit: '张', length: 1000, width: 800, dimensionUnit: 'mm' }, '100'),
+    operationsForFlow.sheetArea({ unit: '张', length: 1000, width: 800, dimensionUnit: 'mm' }, '100'),
     '80',
   );
-  assert.equal(sheetArea({ unit: '张', length: 100, width: 80, dimensionUnit: null }, '100'), null);
+  assert.equal(operationsForFlow.sheetArea({ unit: '张', length: 100, width: 80, dimensionUnit: null }, '100'), null);
   assert.equal(
-    purchaseLineAmount({
+    operationsForFlow.purchaseLineAmount({
       unit: '张',
       length: 100,
       width: 80,
@@ -238,11 +239,11 @@ test('面积计价精确处理 mm、cm 和小数张数，单位不明的不算�
   );
   // 没写计价方式算不出金额，不当成按张或按平方米
   for (const priceBasis of [undefined, null])
-    assert.equal(purchaseLineAmount({ unit: '张', quantity: '200', unitPrice: '2.1234', priceBasis }), null, String(priceBasis));
+    assert.equal(operationsForFlow.purchaseLineAmount({ unit: '张', quantity: '200', unitPrice: '2.1234', priceBasis }), null, String(priceBasis));
   assert.equal(quantityUnits('0.125'), 125);
   assert.equal(quantityString(1000000), '1000');
   assert.throws(() => quantityUnits('1.2345'));
-  assert.equal(lineMoney('0.125', '1.2345'), '0.1543125');
+  assert.equal(operationsForFlow.lineMoney('0.125', '1.2345'), '0.1543125');
   // 库存品可选的资料空着就是 null
   assert.equal(stockItemSchema.parse({ name: '可选资料空白', kind: 'raw', unit: '张', length: ' ', productId: '' }).length, null);
 });

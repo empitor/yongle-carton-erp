@@ -1,21 +1,22 @@
-// 送货出库和送达（server/flow/、server/documents/）：导出送货单就是出库，确认送达只记送达，撤销送货加回库存。
+import { rows } from '../support/table-rows.js';
+// 送货出库和送达（modules/flow/server/、modules/documents/server/）：导出送货单就是出库，确认送达只记送达，撤销送货加回库存。
 // 出库日期的规则见 delivery-ship-date.test.ts。
-import { sales } from '../../server/sales/index.js';
-import { trackedOrder } from '../../server/orders/index.js';
+import { salesWrites } from '../support/sales-writes.js';
+import { trackedOrder } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { WarehouseDaily } from '../../server/flow/index.js';
-import { customerSchema, orderSchema } from '../../shared/business/index.js';
-import { today } from '../../shared/core/domain.js';
-import { AUDIT_SOURCE } from '../../shared/core/audit-sources.js';
-import { flowStatusLabel } from '../../shared/business/flow/physical-flow.js';
-import type { DeliveryDaily } from '../../shared/business/index.js';
-import { allocateShipments } from '../../src/warehouse/ReadyToShip.js';
+import { WarehouseDaily } from '../../modules/flow/server/index.js';
+import { customerSchema, orderSchema } from '../../modules/sales/shared/index.js';
+import { today } from '../../modules/core/shared/domain.js';
+import { AUDIT_SOURCE } from '../../modules/core/shared/audit-sources.js';
+import { flowStatusLabel } from '../../modules/flow/shared/physical-flow.js';
+import type { DeliveryDaily } from '../../modules/flow/shared/index.js';
+import { allocateShipments } from '../../modules/flow/web/ReadyToShip.js';
 import { deliverySetup, shift } from '../support/delivery-fixture.js';
-import { deliveryForm } from '../../server/documents/delivery-form.js';
+import { deliveryForm } from '../../modules/documents/server/delivery-form.js';
 import { archiveDoc } from '../support/receive-fixture.js';
-import { AppError, count, one as oneRow, rows, type Actor } from '../../server/core/index.js';
+import { AppError, count, one as oneRow, type Actor } from '../../modules/core/server/index.js';
 import { actor } from '../support/actor-fixture.js';
 
 const exportShip = (f: ReturnType<typeof deliverySetup>, id: number, version: number) =>
@@ -91,7 +92,7 @@ test('送货发错发重了：普通业务账号（不进超级管理员模式�
 
 test('一张送货单两行出同一个成品库存（两张订单）：详情每行只挂自己那一笔出库，撤销扣回的挂第一行，同一笔不在两行里重复', (t) => {
   const f = deliverySetup(t);
-  const second = sales(f.store).saveOrder(
+  const second = salesWrites(f.store).saveOrder(
     orderSchema.parse({
       customerId: f.order.customerId,
       orderDate: shift(-400),
@@ -140,8 +141,8 @@ test('送货单上的金额按两位小数写', (t) => {
 test('送货单导出使用保存时的收货厂区快照', (t) => {
   const f = deliverySetup(t);
   const { customerId } = f.flow.get(f.delivery.id, 'delivery');
-  const customer = sales(f.store).customer(customerId) ?? assert.fail('有客户');
-  sales(f.store).updateCustomer(
+  const customer = salesWrites(f.store).customer(customerId) ?? assert.fail('有客户');
+  salesWrites(f.store).updateCustomer(
     customerSchema.parse({
       ...customer, address: '虚构客户档案地址',
       sites: [{ name: '虚构收货厂区', address: '虚构收货地址', contact: '虚构收货人', phone: '000-111' }],

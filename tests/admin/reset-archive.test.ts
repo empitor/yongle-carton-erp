@@ -1,5 +1,6 @@
+import { rows } from '../support/table-rows.js';
 // 初始化删原件归档：只在清了导入台账时删；最后删，删不掉只给警告不推翻；工作区清理失败就不删；跟着外层事务走。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { pageActor } from '../support/actor-fixture.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -13,23 +14,22 @@ import {
   count,
   many,
   one,
-  rows,
   type Actor,
   localAdministratorActor,
   viaEntry,
-} from '../../server/core/index.js';
+} from '../../modules/core/server/index.js';
 import { testImports } from '../support/order-import-fixture.js';
-import { BusinessReset } from '../../server/admin/business-reset.js';
-import { clearArchiveNow, deferArchiveCleanup } from '../../server/admin/reset-archive.js';
-// 初始化时各模块清自己的表，删除时各模块配合（server/core/records/deletion-rules.ts）。
+import { BusinessReset } from '../../modules/admin/server/business-reset.js';
+import { clearArchiveNow, deferArchiveCleanup } from '../../modules/admin/server/reset-archive.js';
+// 初始化时各模块清自己的表，删除时各模块配合（modules/core/server/records/deletion-rules.ts）。
 // 初始化要求单据导出登记了清空规则，不引它，单独跑这个文件会报“初始化要单据导出模块配合”
-import '../../server/finance/index.js';
-import '../../server/import/index.js';
-import '../../server/inbox/index.js';
-import '../../server/documents/index.js';
-import { AUDIT_SOURCE } from '../../shared/core/audit-sources.js';
-import { customerSchema, productSchema } from '../../shared/business/index.js';
-import { AiSettingsManager } from '../../server/ai/settings-manager.js';
+import '../../modules/finance/server/index.js';
+import '../../modules/import/server/index.js';
+import '../../modules/inbox/server/index.js';
+import '../../modules/documents/server/index.js';
+import { AUDIT_SOURCE } from '../../modules/core/shared/audit-sources.js';
+import { customerSchema, productSchema } from '../../modules/sales/shared/index.js';
+import { AiSettingsManager } from '../../modules/ai/server/settings-manager.js';
 import { testProtector as protector } from '../support/fake-deepseek.js';
 
 const superActor = (): Actor => (pageActor({ id: 'p0', name: '虚构操作员', permissions: ['business:edit'], role: 'super_admin', superAdminMode: true, superAdminUntil: Date.now() + 60000 }));
@@ -49,8 +49,8 @@ type ResetImports = NonNullable<ConstructorParameters<typeof BusinessReset>[1]>;
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 function seedBusiness(store: Store) {
-  sales(store).createCustomer(customerSchema.parse({ name: '虚构初始化客户' }));
-  sales(store).createProduct(productSchema.parse({ name: '虚构初始化产品' }));
+  salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构初始化客户' }));
+  salesWrites(store).createProduct(productSchema.parse({ name: '虚构初始化产品' }));
 }
 
 const customerCount = (store: Store) => count(store.db, 'SELECT COUNT(*) FROM customers');
@@ -215,7 +215,7 @@ test('在外层事务里初始化：外层回滚就保留原件归档，外层�
 test('初始化删原件归档直接调用：删成了记审计；删不掉只给警告不抛错；从数据管理发起的初始化审计来源是数据管理', () => {
   const store = new Store(':memory:');
   try {
-    // 数据管理的地址（server/admin/data-management-router.ts）给账号标上数据管理这个入口
+    // 数据管理的地址（modules/admin/server/data-management-router.ts）给账号标上数据管理这个入口
     const who = viaEntry(owner(), AUDIT_SOURCE.dataManagement),
       resetId = randomUUID();
     assert.deepEqual(clearArchiveNow(store, who, 'business', resetId, () => 3), { archives: 3 });

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { z } from 'zod';
-import { closeTopLayer } from './ui/index';
-import { receiveAppShare } from './import/index';
+import { closeTopLayer } from '../modules/core/web/index';
+import { receiveAppShare } from '../modules/import/web/index';
 import type { createAppSaver } from './app-save';
 
 /*

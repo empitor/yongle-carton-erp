@@ -1,19 +1,19 @@
-// 保存采购单和供应商（server/operations/purchases/purchase-save.ts、suppliers）：明细规则、已登记到货后锁定、采购进度、归档供应商的修改。
+// 保存采购单和供应商（modules/operations/server/purchases/purchase-save.ts、suppliers）：明细规则、已登记到货后锁定、采购进度、归档供应商的修改。
 // 页面、助手、数据管理共用这一份保存。内存库、虚构数据。
-import { trackedOrder } from '../../server/orders/index.js';
+import { trackedOrder } from '../../modules/sales/server/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { Store, count, AppError, type Actor } from '../../server/core/index.js';
-import { OperationsService } from '../../server/operations/index.js';
-import { PurchaseWriter } from '../../server/operations/purchases/purchase-save.js';
-import { OperationsRepository } from '../../server/operations/ledger/repository.js';
-import { requiredPurchaseSize } from '../../shared/business/index.js';
+import { Store, count, AppError, type Actor } from '../../modules/core/server/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import { PurchaseWriter } from '../../modules/operations/server/purchases/purchase-save.js';
+import { OperationsRepository } from '../../modules/operations/server/ledger/repository.js';
+import { requiredPurchaseSize } from '../../modules/operations/shared/index.js';
 import { businessFixture, flowFixture, clerk } from '../support/flow-fixture.js';
 import { receiveLines } from '../support/receive-fixture.js';
-import { errorMessage } from '../../shared/core/error-message.js';
-import { userError } from '../../shared/core/user-errors.js';
+import { errorMessage } from '../../modules/core/shared/error-message.js';
+import { userError } from '../../modules/core/shared/user-errors.js';
 import { ZodError } from 'zod';
 
 test('没关联库存品的明细长、宽必填，缺哪栏说哪栏；材质选填；选了库存品的尺寸跟着库存品走', () => {
@@ -51,7 +51,7 @@ test('采购明细没写计价方式时不让建，提示选按平方米还是�
     const line = { name: '虚构三层纸板', length: 1200, width: 900, unit: '张', quantity: '100', unitPrice: '2' };
     const save = (extra: Record<string, unknown>) =>
       ops.savePurchase({ supplierId: supplier.id, orderDate: '2026-11-01', status: '待订货', lines: [{ ...line, ...extra }] }, clerk);
-    // 页面、接口看到的整句（server/http-errors.ts 按 shared/core/user-errors.ts 换成界面叫法）：栏目名只说一次
+    // 页面、接口看到的整句（server/http-errors.ts 按 modules/core/shared/user-errors.ts 换成界面叫法）：栏目名只说一次
     const shown = (e: unknown) => (e instanceof ZodError ? e.issues.map((i) => userError(i.path.join('.') + ': ' + i.message)).join('；') : '');
     for (const extra of [{}, { priceBasis: 'piece' }])
       assert.throws(() => save(extra), (e: unknown) => shown(e) === '明细第1项的计价方式：请选择按平方米还是按张', JSON.stringify(extra));
@@ -76,9 +76,9 @@ test('保存采购单：纸板只收“张”；改成已订货时自动建订�
       { requestId: randomUUID(), reference: '虚构送货单-锁定', date: '2026-10-10', items: [{ lineId: p.lines[0].id, quantity: '10' }] },
       clerk,
     );
-    const current = f.flow.views.purchases(true, p.id)[0];
+    const current = f.ops.views.purchases(true, p.id)[0];
     assert.throws(
-      () => f.flow.stock.savePurchase({ supplierId: f.supplier.id, status: '已订货', orderDate: '2026-10-01', version: current.version, lines: [{ ...current.lines[0], quantity: '200' }] }, clerk, p.id),
+      () => f.ops.savePurchase({ supplierId: f.supplier.id, status: '已订货', orderDate: '2026-10-01', version: current.version, lines: [{ ...current.lines[0], quantity: '200' }] }, clerk, p.id),
       /已登记到货的采购单不能修改.*可改订货单的到货安排/,
     );
   } finally {
@@ -134,7 +134,7 @@ test('已登记到货的采购单：普通业务账号、不在本机的超级�
       },
       f.actor,
     );
-    const current = () => f.flow.views.purchases(true, purchase.id)[0];
+    const current = () => f.ops.views.purchases(true, purchase.id)[0];
     const receive = (quantity: string) => {
       const p = current();
       receiveLines(
@@ -158,23 +158,23 @@ test('已登记到货的采购单：普通业务账号、不在本机的超级�
         [{}, { unitPrice: '1.5000' }],
         [{ orderDate: '2026-09-30' }, {}],
       ] as const) {
-        assert.throws(() => f.flow.stock.savePurchase(edit(patch, line), who, purchase.id), locked, who.name + JSON.stringify([patch, line]));
+        assert.throws(() => f.ops.savePurchase(edit(patch, line), who, purchase.id), locked, who.name + JSON.stringify([patch, line]));
         assert.equal(JSON.stringify(current()), before, '被拒绝后采购单一点没变');
       }
-      assert.throws(() => f.flow.stock.savePurchase(edit({ status: '待订货' }), who, purchase.id), /已有到货，不能退回待订货状态。/);
+      assert.throws(() => f.ops.savePurchase(edit({ status: '待订货' }), who, purchase.id), /已有到货，不能退回待订货状态。/);
       assert.equal(JSON.stringify(current()), before);
     }
     // 备注照常能改
-    assert.equal(f.flow.stock.savePurchase(edit({ notes: '虚构备注' }), clerk, purchase.id).notes, '虚构备注');
+    assert.equal(f.ops.savePurchase(edit({ notes: '虚构备注' }), clerk, purchase.id).notes, '虚构备注');
     // 本机管理员能改价格
-    const changed = f.flow.stock.savePurchase(edit({}, { unitPrice: '1.5000' }), f.actor, purchase.id);
+    const changed = f.ops.savePurchase(edit({}, { unitPrice: '1.5000' }), f.actor, purchase.id);
     assert.equal(Number(changed.lines[0].unitPrice), 1.5);
     // 全部到货以后不能取消
     receive('60');
     assert.equal(current().status, '全部到货');
     for (const who of [clerk, remote])
       assert.throws(
-        () => f.flow.stock.savePurchase(edit({ status: '已取消' }), who, purchase.id),
+        () => f.ops.savePurchase(edit({ status: '已取消' }), who, purchase.id),
         /已经全部到货，不能取消；库存不会因取消而回退。/,
       );
     assert.equal(current().status, '全部到货');

@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Database, Lock, LogOut, ShieldCheck, Wrench } from 'lucide-react';
-import { accountLevelNames, errorMessage } from '../shared/core/index';
-import { DataManagementEditorSlot, ManagementDialog } from './ui/index';
-import { useAuthState, type AuthState } from './ui/index';
-import { signOut } from './auth-api';
+import { accountLevelNames, errorMessage } from '../modules/core/shared/index';
+import { ManagementDialog, BusinessSlots } from '../modules/core/web/index';
+import { useAuthState, type AuthState } from '../modules/core/web/index';
+import { accountActions } from '../modules/accounts/web/index';
 import ChangePasswordForm from './ChangePasswordForm';
-import { useBackLayer, useIsPhone } from './ui/index';
-import { EditorFooter, FormMessage } from './ui/index';
-import { MaintenancePanel } from './admin/index';
+import { useBackLayer, useIsPhone } from '../modules/core/web/index';
+import { EditorFooter, FormMessage } from '../modules/core/web/index';
+import { superModeViews } from '../modules/admin/web/index';
 import ThemeSwitcher from './ThemeSwitcher';
-import { listen, MenuItem, notify } from './ui/index';
+import { listen, MenuItem, notify } from '../modules/core/web/index';
 
 type Dialog = 'password' | 'maintenance' | null;
 type Actor = NonNullable<AuthState['actor']>;
@@ -41,7 +41,7 @@ export default function AuthPanel() {
     setBusy(true);
     setError('');
     try {
-      await signOut();
+      await accountActions.signOut();
     } catch (failure) {
       setError(errorMessage(failure));
       setBusy(false);
@@ -67,7 +67,7 @@ export default function AuthPanel() {
   return (
     <div className="account-menu-wrap" ref={root}>
       {dataManagementOpen && actor.localAdministrator && (
-        <DataManagementEditorSlot close={() => setDataManagementEditor(false)} />
+        <BusinessSlots.DataManagementEditor close={() => setDataManagementEditor(false)} />
       )}
       <AccountButton
         actor={actor}
@@ -81,7 +81,13 @@ export default function AuthPanel() {
       {dialog === 'password' && <PasswordDialog name={actor.name} close={() => setDialog(null)} />}
       {dialog === 'maintenance' && (
         // 系统维护窗口自带外壳和底栏（只有超级管理员模式这一件事）
-        <MaintenancePanel session={session} busy={busy} setBusy={setBusy} close={() => setDialog(null)} />
+        <superModeViews.Panel
+          session={session}
+          busy={busy}
+          setBusy={setBusy}
+          changeMode={accountActions.changeSuperMode}
+          close={() => setDialog(null)}
+        />
       )}
     </div>
   );

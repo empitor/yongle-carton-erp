@@ -3,8 +3,8 @@
 // 给“登记的地址都还在”（功能清单的接口、地址前缀归属）和“写地址都登记在一条业务动作上”这类检查用。
 import express from 'express';
 import { createApp } from '../../server/app.js';
-import { AuthManager } from '../../server/accounts/index.js';
-import { ProblemLog } from '../../server/core/index.js';
+import { AuthManager } from '../../modules/accounts/server/index.js';
+import { ProblemLog } from '../../modules/core/server/index.js';
 import { assistantFixture } from '../support/assistant-fixture.js';
 
 type Fn = (...args: unknown[]) => unknown;
@@ -16,9 +16,9 @@ const isRouterProto = (v: unknown): v is RouterProto =>
 /** 一条路由：地址拆成段，methods 是小写的请求方法，file 是注册它的源文件（相对项目根、正斜杠） */
 type ServerRoute = { segments: string[]; methods: string[]; file: string };
 const segments = (path: string) => path.split('?')[0].split('/').filter(Boolean);
-const serverFrame = /[\\/](server[\\/][^:()]+\.ts)/;
+const serverFrame = /[\\/]((?:modules[\\/][\w-]+[\\/])?server[\\/][^:()]+\.ts)/;
 /** 按接口表注册路由的 route()：它替调用方注册，注册文件算调用它的那个文件 */
-const registrar = 'server/core/http/route.ts';
+const registrar = 'modules/core/server/http/route.ts';
 const callerFile = () =>
   (new Error().stack ?? '')
     .split('\n')

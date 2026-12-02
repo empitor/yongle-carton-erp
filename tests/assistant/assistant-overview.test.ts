@@ -1,3 +1,4 @@
+import '../../shared/business-pages/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';

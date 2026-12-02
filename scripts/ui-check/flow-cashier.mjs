@@ -67,7 +67,7 @@ const run = async (viewport, label) => {
   await context.close();
 }
 {
-  // 使用说明只给出纳能看的章（服务端按 server/system/manual-readers.ts 筛）：有“财务”和大家都有的几章，业务和管理员的章目录里没有
+  // 使用说明只给出纳能看的章（服务端按 modules/system/server/manual-readers.ts 筛）：有“财务”和大家都有的几章，业务和管理员的章目录里没有
   const { context, page } = await openChrome();
   await login(page, '虚构出纳');
   await go(page, '#guide');

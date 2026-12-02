@@ -1,18 +1,20 @@
-// 财务读业务来源的语句条数不随单据多少变（server/finance/source-scan.ts 和只读窗口的 sources 一组）：补扫（有要补的、
+// 财务读业务来源的语句条数不随单据多少变（modules/finance/server/events/source-scan.ts 和财务取数的 sources 一组）：补扫（有要补的、
 // 没有要补的）、结账检查、月度台账，5 张和 50 张来源发出的语句一样多；没有要补的时候不读来源内容；共用的对照结果
 // 不带出事务里没提交的改动。只数语句，不比快慢。
 // 全部是虚构数据，只用内存库。
-import '../../server/flow/index.js';
+import '../../modules/flow/server/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Store } from '../../server/core/index.js';
-import { catchUp } from '../../server/finance/events/catch-up.js';
-import { FinanceClosing } from '../../server/finance/reports/closing.js';
-import { FinanceEvents } from '../../server/finance/events/events.js';
-import { FinanceMonthly } from '../../server/finance/reports/monthly.js';
-import { scanSources } from '../../server/finance/events/source-scan.js';
+import { Store } from '../../modules/core/server/index.js';
+import { catchUp } from '../../modules/finance/server/events/catch-up.js';
+import { FinanceClosing } from '../../modules/finance/server/reports/closing.js';
+import { FinanceEvents } from '../../modules/finance/server/events/events.js';
+import { FinanceMonthly } from '../../modules/finance/server/reports/monthly.js';
+import { scanSources } from '../../modules/finance/server/events/source-scan.js';
 import { deliveryDoc, maker, newSettings, physical } from './finance-fixture.js';
-import { quietLog } from './finance-catch-up-fixture.js';
+import { quietLog } from '../../modules/finance/tests/finance-catch-up-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
+import { businessChanges } from '../support/business-changes-fixture.js';
 
 /** 财务从 2026-01 启用，n 张 2026-01 的已确认送货单（还没同步） */
 function books(n: number) {
@@ -41,8 +43,12 @@ function statementsOf(s: Store, run: () => unknown) {
 }
 /** 读业务表（单据、库存流水）的语句 */
 const business = (seen: string[]) => seen.filter((sql) => /\b(flow_documents|stock_movements)\b/.test(sql));
-/** 读来源内容（单据、库存品的 document 列）的语句 */
-const content = (seen: string[]) => business(seen).filter((sql) => /\bdocument\b/.test(sql));
+/** 统计各主人交出原文的查询。单据投影原文，盘点流水用 JSON 组装。 */
+const documentTexts = (seen: string[]) => seen.filter((sql) =>
+  /\bflow_documents\b/.test(sql) && /\bdocument\b/.test(sql));
+const adjustmentTexts = (seen: string[]) => seen.filter((sql) =>
+  /\bstock_movements\b/.test(sql) && /\bjson_object\s*\(/i.test(sql));
+const content = (seen: string[]) => [...documentTexts(seen), ...adjustmentTexts(seen)];
 
 /** 同一件事在 5 张和 50 张来源的库上各做一遍，回两边的语句 */
 function bothSizes(prepare: (s: Store) => Store, run: (s: Store) => unknown) {
@@ -62,14 +68,50 @@ test('补扫有要补的：判断要不要补、补一批，读业务表的语�
   assert.deepEqual(content(many), [], '判断要不要补不读内容');
   const [fewSync, manySync] = bothSizes((s) => s, (s) => new FinanceEvents(s).sync(maker));
   assert.equal(business(fewSync).length, business(manySync).length, '补一批');
-  assert.equal(content(manySync).length, 1, '原文按批一次读完');
+  for (const statements of [fewSync, manySync]) {
+    assert.equal(documentTexts(statements).length, 1, '一次读完单据原文');
+    assert.equal(adjustmentTexts(statements).length, 0, '纯送货不取盘点原文');
+  }
   const s = books(5);
   try {
     const plan = s.db
-      .prepare('EXPLAIN QUERY PLAN ' + content(manySync)[0])
+      .prepare('EXPLAIN QUERY PLAN ' + documentTexts(manySync)[0])
       .all('[]')
       .map((r) => String(r.detail));
     assert.ok(!plan.some((step) => /^(SCAN|SEARCH) f USING INDEX/.test(step)), '按编号找单据，不按种类把单据扫一遍：' + plan.join(' | '));
+  } finally {
+    s.close();
+  }
+});
+
+test('混有送货单和盘点流水：各主人按批读一次原文，无变化再次补扫不读原文', () => {
+  const s = books(5);
+  try {
+    const item = businessBase(maker, s).raw({ name: '虚构盘点纸板' });
+    const changes = businessChanges(s, maker);
+    for (const id of ['fict-count-1', 'fict-count-2']) {
+      changes.backdatedMovement({
+        id, item_id: item.id, action: 'adjust', delta_units: 1000, before_units: 0, after_units: 1000,
+        source_kind: 'manual', date: '2026-01-10', notes: '虚构盘点', created_at: '2026-01-10T01:00:00Z',
+      });
+    }
+    const events = new FinanceEvents(s);
+    const mixed = statementsOf(s, () => assert.equal(events.sync(maker).processed, 7));
+    const documents = documentTexts(mixed), adjustments = adjustmentTexts(mixed);
+    assert.equal(documents.length, 1);
+    assert.equal(adjustments.length, 1);
+    assert.notEqual(documents[0], adjustments[0], '各主人独立读一批原文');
+    assert.deepEqual(content(statementsOf(s, () => assert.equal(events.sync(maker).processed, 0))), []);
+  } finally {
+    s.close();
+  }
+});
+
+test('补扫空批不读来源原文', () => {
+  const s = books(0);
+  try {
+    const seen = statementsOf(s, () => assert.deepEqual(new FinanceEvents(s).sync(maker), { processed: 0, remaining: false }));
+    assert.deepEqual(content(seen), []);
   } finally {
     s.close();
   }

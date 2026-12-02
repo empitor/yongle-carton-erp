@@ -1,3 +1,4 @@
+import { rows } from '../support/table-rows.js';
 // 业务库的约束：全部表 STRICT；状态、种类列的枚举和各模块的常量一致；日期、期间、JSON、单位、标志的约束真的拦得住；
 // 约束拦下写入时给用户的是一句中文，原始错误进服务端日志。
 // 建表里的枚举是写死的（基础模块不能引用别的模块的常量），这里从建好的库里把 CHECK 的值抽出来和常量逐个比对。
@@ -8,26 +9,21 @@ import { test } from 'node:test';
 import { format } from 'node:util';
 import { createApp } from '../../server/app.js';
 import { listen, testProblems } from '../support/http-fixture.js';
-import { assistantMessageRoles, assistantRunStates } from '../../server/assistant/conversation.js';
-import {
-  markSourceKinds,
-  purchaseReturnStatuses,
-  movementSourceKinds,
-  purchaseBusinessStatuses,
-  flowStates,
-} from '../../shared/business/index.js';
+import { assistantMessageRoles, assistantRunStates } from '../../modules/assistant/server/conversation.js';
+import { markSourceKinds } from '../../modules/sales/shared/index.js';
+import { purchaseReturnStatuses, flowForDataManagement } from '../../modules/flow/shared/index.js';
+import { movementSourceKinds, purchaseBusinessStatuses } from '../../modules/operations/shared/index.js';
 import {
   Store,
   count,
   one,
-  rows,
   AppError,
   constraintFailure,
   failureMessage,
   isConstraintError,
-} from '../../server/core/index.js';
-import { changeLifecycle } from '../../server/lifecycle/index.js';
-import { CONSTRAINT_MESSAGE } from '../../server/core/http/errors.js';
+} from '../../modules/core/server/index.js';
+import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { CONSTRAINT_MESSAGE } from '../../modules/core/server/http/errors.js';
 import {
   isDate,
   isDateOrNull,
@@ -36,16 +32,17 @@ import {
   isPeriod,
   isPeriodOrNull,
   isSha256,
-} from '../../server/core/schema/tables/checks.js';
-import * as finance from '../../server/finance/base/stored-values.js';
-import { flowSourceKinds } from '../../server/flow/documents/sources.js';
-import { stockMovementActions } from '../../server/operations/ledger/ledger.js';
-import { flowKinds, stockKinds } from '../../shared/business/index.js';
-import { attachmentKinds } from '../../shared/core/assistant-attachments.js';
-import { auditSources } from '../../shared/core/audit-sources.js';
-import { orderSchema, orderTaxModes, productSchema, statuses } from '../../shared/business/index.js';
-import { FINISHED_UNIT, RAW_UNIT } from '../../shared/core/units.js';
-import { documentExportSchema } from '../../shared/documents/business-export.js';
+} from '../../modules/core/schema/checks.js';
+import * as finance from '../../modules/finance/server/base/stored-values.js';
+import { flowSourceKinds } from '../../modules/flow/server/documents/sources.js';
+import { stockMovementActions } from '../../modules/operations/server/ledger/ledger.js';
+import { flowKinds } from '../../modules/flow/shared/index.js';
+import { operationsForAssistant } from '../../modules/operations/shared/index.js';
+import { attachmentKinds } from '../../modules/core/shared/assistant-attachments.js';
+import { auditSources } from '../../modules/core/shared/audit-sources.js';
+import { orderSchema, orderTaxModes, productSchema, salesForDataManagement } from '../../modules/sales/shared/index.js';
+import { FINISHED_UNIT, RAW_UNIT } from '../../modules/core/shared/units.js';
+import { documentExportSchema } from '../../modules/documents/shared/business-export.js';
 import {
   accountCategories,
   accountSchema,
@@ -55,8 +52,8 @@ import {
   storedTaxModes,
   taxpayerSchema,
   termTypes,
-} from '../../shared/finance/finance.js';
-import { convertedKinds, inboxChannels, inboxKinds, inboxStatuses } from '../../shared/inbox/index.js';
+} from '../../modules/finance/shared/finance.js';
+import { convertedKinds, inboxChannels, inboxKinds, inboxStatuses } from '../../modules/inbox/shared/index.js';
 import { assistantFixture } from '../support/assistant-fixture.js';
 import { accepts, rejects, sha } from '../support/schema-fixture.js';
 import { actor as assistantActor } from '../support/actor-fixture.js';
@@ -107,26 +104,36 @@ test('业务库的表全部是 STRICT', () => {
   }
 });
 
+test('单据的厂区外键和每单唯一索引都在新库中', () => {
+  const store = new Store(':memory:');
+  try {
+    assert.match(tableSql(store.db, 'flow_refs'), /site_id INTEGER REFERENCES customer_sites/);
+    assert.equal(store.db.prepare("SELECT [unique] FROM pragma_index_list('flow_refs') WHERE name='flow_refs_document_site'").get()?.unique, 1);
+  } finally {
+    store.close();
+  }
+});
+
 /** '表.列' → 所属模块里的常量。没有登记的枚举列会让下面那条测试失败：先在所属模块补常量，再登记到这里。 */
 function enumOwners(): Record<string, readonly string[]> {
   const revenue = settingsPatchSchema.shape.revenueRecognition.unwrap().options;
   return {
     // 基础
-    'orders.status': statuses,
+    'orders.status': salesForDataManagement.statuses,
     'orders.tax_mode': orderTaxModes,
     'order_lines.tax_mode': orderTaxModes,
     'orders.rounding_policy': orderSchema.shape.roundingPolicy.unwrap().options,
     'products.dimension_unit': productSchema.shape.dimensionUnit.unwrap().unwrap().options,
-    // 归档标记、墓碑的记录种类不列枚举，由各模块登记（server/core/records/kinds/record-kinds.ts，tests/record-kinds.test.ts 守）
+    // 归档标记、墓碑的记录种类不列枚举，由各模块登记（modules/core/server/records/kinds/record-kinds.ts，tests/record-kinds.test.ts 守）
     'business_audit.source': auditSources,
     // 采购库存
-    'stock_items.kind': stockKinds,
+    'stock_items.kind': operationsForAssistant.stockKinds,
     'purchases.status': purchaseBusinessStatuses,
     'stock_movements.action': stockMovementActions,
     'stock_movements.source_kind': movementSourceKinds,
     // 单据流转
     'flow_documents.kind': flowKinds,
-    'flow_documents.status': Object.keys(flowStates),
+    'flow_documents.status': Object.keys(flowForDataManagement.flowStates),
     'flow_sources.kind': flowSourceKinds,
     'purchase_returns.status': purchaseReturnStatuses,
     // 单据导出
@@ -212,7 +219,7 @@ test('建表里写死的枚举和各模块的常量逐个一致：改了一边�
     const stockItems = tableSql(store.db, 'stock_items');
     assert.ok(
       stockItems.includes(`CHECK((kind='raw' AND unit='${RAW_UNIT}') OR (kind='finished' AND unit='${FINISHED_UNIT}'))`),
-      'stock_items 的单位约束和 shared/core/units.ts 一致',
+      'stock_items 的单位约束和 modules/core/shared/units.ts 一致',
     );
     // 生产任务没有“待核对”（安排即下达）：flowStates 里的 draft 只给别的单据用，任务由这条约束拦
     assert.ok(tableSql(store.db, 'flow_documents').includes("CHECK(kind<>'task' OR status<>'draft')"));

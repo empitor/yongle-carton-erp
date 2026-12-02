@@ -1,19 +1,19 @@
-// 客户、产品候选和选择失效的规则（shared/import/import-matching.ts、客户对应、同一批里的同一产品）：哪些直接对应已有档案，
+// 客户、产品候选和选择失效的规则（modules/import/shared/import-matching.ts、客户对应、同一批里的同一产品）：哪些直接对应已有档案，
 // 哪些要人选或确认，哪些不拦新建；不走识别流程。
-import { sales } from '../../server/sales/index.js';
+import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
-import { blocksNewProduct, emptyImportMapping, invalidateImportMapping, productCandidatesForLine, resolveCustomerCandidates } from '../../shared/import/import-matching.js';
-import { Store } from '../../server/core/index.js';
-import { customerSchema, productSchema } from '../../shared/business/index.js';
-import { blankField, draftLineFieldsSchema, lineFields, type LineField, type OrderDraft } from '../../shared/import/order-draft.js';
-import { draftFromForm, orderFormSchema } from '../../shared/import/order-form.js';
-import { resolveImportCustomer } from '../../server/import/customer-resolution.js';
-import { autoMapProducts } from '../../server/import/import-automap.js';
-import { standardOrderDraft } from '../../server/import/standard-order.js';
-import { sameProductInBatch } from '../../shared/business/index.js';
+import { blocksNewProduct, emptyImportMapping, invalidateImportMapping, productCandidatesForLine, resolveCustomerCandidates } from '../../modules/import/shared/import-matching.js';
+import { Store } from '../../modules/core/server/index.js';
+import { customerSchema, productSchema } from '../../modules/sales/shared/index.js';
+import { blankField, draftLineFieldsSchema, lineFields, type LineField, type OrderDraft } from '../../modules/import/shared/order-draft.js';
+import { draftFromForm, orderFormSchema } from '../../modules/import/shared/order-form.js';
+import { resolveImportCustomer } from '../../modules/import/server/customer-resolution.js';
+import { autoMapProducts } from '../../modules/import/server/import-automap.js';
+import { standardOrderDraft } from '../../modules/import/server/standard-order.js';
+import { salesForAssistant } from '../../modules/sales/shared/index.js';
 import { workflowAnalysis } from '../support/assistant-workflow-fixture.js';
 import { workspaceRecord } from '../support/import-fixtures.js';
 
@@ -58,19 +58,19 @@ const knownLine = (d: OrderDraft) => {
 test('客户完全一致或只差排版唯一解析，同名及唯一相似均只返回候选，不新建或合并；已归档的单独说', () => {
   const store = new Store(':memory:');
   try {
-    const c = sales(store).createCustomer(
+    const c = salesWrites(store).createCustomer(
       customerSchema.parse({ name: '虚构精确客户有限公司', contact: '张甲' }),
     );
     assert.equal(resolveImportCustomer(store, c.name).customer?.id, c.id);
     assert.equal(resolveImportCustomer(store, '虚构精确客户').state, 'resolved', '只差公司后缀就并入');
-    assert.equal(sales(store).customers().length, 1);
-    const spaced = sales(store).createCustomer(customerSchema.parse({ name: '虚构 晨星（宁波）有限公司' }));
+    assert.equal(salesWrites(store).customers().length, 1);
+    const spaced = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构 晨星（宁波）有限公司' }));
     assert.equal(resolveImportCustomer(store, '虚构晨星(宁波)有限公司').customer?.id, spaced.id, '空格、全半角括号不算不同');
-    const twin = sales(store).createCustomer(customerSchema.parse({ name: c.name, contact: '李乙' }));
+    const twin = salesWrites(store).createCustomer(customerSchema.parse({ name: c.name, contact: '李乙' }));
     const same = resolveImportCustomer(store, c.name);
     assert.equal(same.state, 'ambiguous');
     assert.deepEqual(new Set(same.candidates.map((x) => x.id)), new Set([c.id, twin.id]));
-    const archived = sales(store).createCustomer(customerSchema.parse({ name: '虚构归档客户有限公司' }));
+    const archived = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构归档客户有限公司' }));
     store.db
       .prepare('INSERT INTO record_lifecycle(entity,record_id,archived_at,actor_id) VALUES(?,?,?,?)')
       .run('customers', archived.id, '2026-11-01T00:00:00.000Z', 'fictional-user');
@@ -83,7 +83,7 @@ test('客户完全一致或只差排版唯一解析，同名及唯一相似均�
 test('产品候选以名称及明确单位尺寸比较，多候选不消歧，未知单位和冲突不推荐', () => {
   const store = new Store(':memory:');
   try {
-    const p = sales(store).createProduct(
+    const p = salesWrites(store).createProduct(
       productSchema.parse({
         name: '虚构匹配纸箱',
         length: 30,
@@ -122,9 +122,9 @@ test('产品候选以名称及明确单位尺寸比较，多候选不消歧，�
     line.fields.length.value = '301';
     assert.equal(productCandidatesForLine(line, [p])[0].recommended, false);
     line.fields.length.value = '300';
-    const twin = sales(store).createProduct(productSchema.parse({ ...p, name: p.name }));
+    const twin = { ...p, id: p.id + 1 };
     assert.equal(productCandidatesForLine(line, [p, twin]).filter((c) => c.recommended).length, 2);
-    const unrelated = sales(store).createProduct(
+    const unrelated = salesWrites(store).createProduct(
       productSchema.parse({ name: '完全不同产品', material: '牛卡', flute: 'B' }),
     );
     assert.equal(productCandidatesForLine(line, [unrelated]).length, 0);
@@ -136,7 +136,7 @@ test('产品候选以名称及明确单位尺寸比较，多候选不消歧，�
 test('已匹配但材质楞型缺失只提示资料不完整，正式投影不报匹配失败', () => {
   const store = new Store(':memory:');
   try {
-    const p = sales(store).createProduct(
+    const p = salesWrites(store).createProduct(
       productSchema.parse({
         name: '虚构匹配纸箱',
         length: 300,
@@ -147,7 +147,7 @@ test('已匹配但材质楞型缺失只提示资料不完整，正式投影不�
     );
     const d = draft();
     knownLine(d);
-    const c = sales(store).createCustomer(customerSchema.parse({ name: d.header.buyerName.value }));
+    const c = salesWrites(store).createCustomer(customerSchema.parse({ name: d.header.buyerName.value }));
     const mapping = emptyImportMapping(d);
     mapping.customer = { mode: 'existing', id: c.id, version: c.version };
     for (const l of d.lines)
@@ -348,6 +348,7 @@ test('名称相近的产品：同名同数字并入，名称包含并入，错�
 
 test('同一批导入里的两行：名称尺寸相同、其他不冲突才算同一个产品，加工要求不同不算冲突；缺单位、缺尺寸不猜', () => {
   const box = { name: '虚构邮购盒', length: 88, width: 15, height: 5.5, dimensionUnit: 'cm', material: '', flute: '', requirements: '', customerProductCode: '' };
+  const { sameProductInBatch } = salesForAssistant;
   assert.equal(sameProductInBatch(box, { ...box, requirements: '按虚构文件打印' }), true);
   assert.equal(sameProductInBatch(box, { ...box, material: 'K=A' }), true, '一边没写不算冲突');
   assert.equal(sameProductInBatch({ ...box, material: 'K=K' }, { ...box, material: 'K=A' }), false);

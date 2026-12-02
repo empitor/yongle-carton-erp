@@ -1,14 +1,14 @@
 // 业务库升级：待做的步骤在一个事务里执行、失败整体回滚、升级前快照、重建自增表编号不回头、步骤编号连续。
 // 升级步骤都是虚构的：在第 20 版的库上从第 21 版编起（schema-fixture.ts），和程序真有几步无关；
 // 只有末尾一条用真的步骤：0.9.5 样子的待送货单，用程序打开升级、再打开、打开不改再保存。
-import { sales } from '../../server/sales/index.js';
-import { FlowService } from '../../server/flow/index.js';
+import { sales } from '../../modules/sales/server/index.js';
+import { FlowService } from '../../modules/flow/server/index.js';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { Store, nextAutoId, SchemaError } from '../../server/core/index.js';
+import { Store, nextAutoId, SchemaError } from '../../modules/core/server/index.js';
 import {
   SCHEMA_BASELINE,
   SCHEMA_LATEST,
@@ -20,7 +20,7 @@ import {
   upgradeSchema,
   upgradeSteps,
   type UpgradeStep,
-} from '../../server/core/schema/index.js';
+} from '../../modules/core/schema/index.js';
 import { baselineDatabase, counters, failing, fictionalBuild, fictionalSteps, one, quiet, rowsOf, sha256, versions, workspace } from '../support/schema-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 
@@ -410,6 +410,8 @@ test('真的第 25 步：0.9.5 样子的待送货单升级后挂上厂区，再�
     old.close();
     let store = new Store(w.path);
     const upgraded = { docs: docs(store.db), sites: rowsOf(store.db, 'customer_sites'), versions: versions(store.db) };
+    assert.deepEqual(store.db.prepare('SELECT document_id,site_id FROM flow_refs ORDER BY document_id').all().map(({ document_id, site_id }) => [document_id, site_id]),
+      [[1, 2], [2, 1], [3, 3], [4, 4]], '第 26 步回填四张待送货单的厂区关联');
     // 升级只往单据内容末尾加 siteId、siteName：版本号、更新时间不变，去掉这两项和原文逐字一样
     for (const [i, d] of upgraded.docs.entries()) {
       const stripped = store.db.prepare("SELECT json_remove(?,'$.siteId','$.siteName') AS v").get(d.document)?.v;

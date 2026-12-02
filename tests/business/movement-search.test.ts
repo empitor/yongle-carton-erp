@@ -1,16 +1,16 @@
-// 库存流水的查询（server/operations/movements.ts、router.ts 的流水列表，server/overview/dashboard.ts 的最近流水）：
+// 库存流水的查询（modules/operations/server/movements.ts、router.ts 的流水列表，modules/overview/server/dashboard.ts 的最近流水）：
 // 关键词查名称、算出来的规格、材质、备注（不分大小写）、采购单号；日期范围、分页、计数、汇总；接口的统计带上有匹配流水的库存品。
 // 期望值都按下面的虚构数据手算写死。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store } from '../../server/core/index.js';
+import { Store } from '../../modules/core/server/index.js';
 import { createApp } from '../../server/app.js';
-import { OperationsService } from '../../server/operations/index.js';
-import { FlowService } from '../../server/flow/index.js';
-import { buildDashboard } from '../../server/overview/dashboard.js';
-import type { MovementFilters } from '../../shared/business/index.js';
+import { OperationsService } from '../../modules/operations/server/index.js';
+import { FlowService } from '../../modules/flow/server/index.js';
+import { buildDashboard } from '../../modules/overview/server/dashboard.js';
+import type { MovementFilters } from '../../modules/operations/shared/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { listen, testProblems } from '../support/http-fixture.js';
 import { receiveLines } from '../support/receive-fixture.js';
@@ -37,7 +37,7 @@ function world() {
   const arrival = receiveLines(store, purchase.id, { date: '2026-10-05', items: [{ lineId: purchase.lines[0].id, quantity: '10' }] }, actor).arrival;
   const move = (id: number, action: 'in' | 'out', quantity: string, date: string, notes: string) => {
     const item = ops.items(true, id)[0];
-    return flow.stock.move(id, { expectedVersion: item.version, requestId: randomUUID(), action, quantity, date, notes, acknowledged: true }, actor).movementId;
+    return flow.ops.move(id, { expectedVersion: item.version, requestId: randomUUID(), action, quantity, date, notes, acknowledged: true }, actor).movementId;
   };
   const gain = move(b.id, 'in', '7', '2026-10-06', '虚构盘盈 Ａ');
   move(a.id, 'out', '3', '2026-10-07', '虚构领用');
@@ -76,7 +76,7 @@ test('流水关键词查名称、算出来的规格、材质、备注（不分�
 test('流水带上来源单据的单号和种类、采购单号、改写次数；手工流水没有来源单据', () => {
   const w = world();
   try {
-    const rows = w.flow.views.movements().map((m) => [m.notes, m.flowKind, m.flowNumber, m.purchaseNumber, m.revisionCount]);
+    const rows = w.ops.views.movements().map((m) => [m.notes, m.flowKind, m.flowNumber, m.purchaseNumber, m.revisionCount]);
     assert.deepEqual(rows.slice(0, 3), [
       ['虚构补录', undefined, undefined, null, 0],
       ['虚构领用', undefined, undefined, null, 0],

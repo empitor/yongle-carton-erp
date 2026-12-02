@@ -1,8 +1,10 @@
 // 服务器正忙（429、代码 busy）时页面自己停一下再发一次，按钮一直是“正在……”，第二次还忙才显示“服务器正忙，请稍后再试。”。
 // 用路由拦截造“正忙”：登录（第一次忙第二次成、两次都忙）、从域名访问进超级管理员模式（第一次忙第二次成）、改密码（两次都忙，密码没改）。
+// 页面凭证换新后，业务请求被 403 拒收时最多用新凭证再发一次。
 import { BASE, SP, fail, login, ok, openChrome, passwordOf } from './lib.mjs';
 
 const BUSY = '服务器正忙，请稍后再试。';
+const AUTH_HEADER = 'x-erp-auth-token';
 /** 拦住 path 的前 times 次请求回“正忙”，返回实际收到几次 */
 async function busy(page, path, times) {
   const seen = { count: 0 };
@@ -30,6 +32,33 @@ const typeLogin = async (page) => {
   await page.locator('.login-screen input').nth(1).fill(passwordOf('虚构管理员'));
   await page.locator('.login-screen input').nth(1).press('Enter');
 };
+
+async function checkCredentialRetry() {
+  const { context, page } = await openChrome();
+  const sent = [];
+  const newToken = 'virtual-new-csrf';
+  try {
+    await login(page);
+    await page.route('**/api/auth/state', async (route) => {
+      if (!sent.length) return route.continue();
+      const response = await route.fetch();
+      const state = await response.json();
+      return route.fulfill({ response, json: { ...state, csrf: newToken } });
+    });
+    await page.route('**/api/auth/logout', async (route) => {
+      sent.push(await route.request().headerValue(AUTH_HEADER));
+      await route.fulfill({ status: 403, json: { message: '虚构凭证测试：请求被拒绝。' } });
+    });
+    await page.getByRole('button', { name: /^账号菜单/ }).click();
+    await page.getByRole('menuitem', { name: '退出登录' }).click();
+    await page.getByText('虚构凭证测试：请求被拒绝。', { exact: true }).waitFor();
+    if (sent.length !== 2 || !sent[0] || sent[0] === newToken || sent[1] !== newToken)
+      fail(`403 换凭证失败：请求共 ${sent.length} 次，第二次使用了新凭证：${sent[1] === newToken}`);
+    else ok('403 换凭证：只用新凭证重发一次，仍被拒绝时显示错误');
+  } finally {
+    await context.close();
+  }
+}
 
 // 登录：第一次正忙、第二次成功
 {
@@ -97,3 +126,4 @@ const typeLogin = async (page) => {
   ok('改密码没办成，原密码照样能登录');
   await again.context.close();
 }
+await checkCredentialRetry();
