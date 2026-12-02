@@ -70,17 +70,18 @@ const parsed = new Map<string, Ref[]>();
 function declarations(source: ts.SourceFile) {
   const consts = new Map<string, ts.Expression | null>();
   const requireNames = new Set(['require']);
-  const collect = (n: ts.Node) => {
+  // 语法树不带父节点（省解析时间），走的时候自己带上：const 标在外面那层声明列表上
+  const collect = (n: ts.Node, parent: ts.Node) => {
     if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name)) {
       const init = n.initializer;
-      const isConst = !!(ts.getCombinedNodeFlags(n) & ts.NodeFlags.Const);
+      const isConst = ts.isVariableDeclarationList(parent) && !!(parent.flags & ts.NodeFlags.Const);
       consts.set(n.name.text, consts.has(n.name.text) || !isConst || !init ? null : init);
       if (init && ts.isCallExpression(init) && ts.isIdentifier(init.expression) && init.expression.text === 'createRequire')
         requireNames.add(n.name.text);
     } else if ((ts.isParameter(n) || ts.isBindingElement(n)) && ts.isIdentifier(n.name)) consts.set(n.name.text, null);
-    ts.forEachChild(n, collect);
+    ts.forEachChild(n, (child) => collect(child, n));
   };
-  collect(source);
+  collect(source, source);
   return { consts, requireNames };
 }
 
@@ -128,12 +129,15 @@ type Collector = {
 };
 
 function collector(f: string, source: ts.SourceFile, out: Ref[]): Collector {
-  const { consts, requireNames } = declarations(source);
+  // 找 const 和 createRequire 要把整份再走一遍：只在要算加载目标、或文件里写了 createRequire 时才走（多数文件两样都没有）
+  let found: ReturnType<typeof declarations> | undefined;
+  const decls = () => (found ??= declarations(source));
+  let evaluate: Collector['evaluate'] | undefined;
   const lineOf = (at: ts.Node) => source.getLineAndCharacterOfPosition(at.getStart(source)).line + 1;
   return {
     source,
-    requireNames,
-    evaluate: evaluator(consts),
+    requireNames: source.text.includes('createRequire') ? decls().requireNames : new Set(['require']),
+    evaluate: (n) => (evaluate ??= evaluator(decls().consts))(n),
     add: ({ spec, how, typeOnly, at, fromRoot = false, names }) =>
       void out.push({
         spec,
@@ -213,9 +217,8 @@ function dynamicRef(n: ts.Node, c: Collector) {
 }
 
 /** 脚本里按项目路径写的文件（起子进程、拼路径），从项目根目录算 */
-function projectPathRef(n: ts.Node, c: Collector) {
+function projectPathRef(n: ts.Node, parent: ts.Node, c: Collector) {
   if (!ts.isStringLiteralLike(n) || !/^(server|shared|src|modules)\/[\w./-]+\.(ts|tsx|mts|cts|js|mjs|cjs|jsx)$/.test(n.text)) return;
-  const parent = n.parent;
   const isSpecifier = (ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent)) && parent.moduleSpecifier === n;
   if (!isSpecifier) c.add({ spec: n.text, how: 'path', typeOnly: false, at: n, fromRoot: true });
 }
@@ -233,18 +236,26 @@ export function exportSources(entry: string, text?: string): Map<string, string>
   return out;
 }
 
+/**
+ * 取引用只走语法树（forEachChild 不进 JSDoc），解析得越少越快：.ts 文件里的 JSDoc 不解析
+ * （.js、.mjs 的照旧，ParseForTypeInfo 只跳过不影响类型的那部分），也不建父节点（要用的地方走树时自己带上）
+ */
+const parseOptions: ts.CreateSourceFileOptions = {
+  languageVersion: ts.ScriptTarget.Latest,
+  jsDocParsingMode: ts.JSDocParsingMode.ParseForTypeInfo,
+};
 /** 用 TypeScript 自己的解析器取一个文件的全部引用（text 不给就读文件并记住结果；回归测试直接喂样例） */
 export function refsOf(f: string, text?: string): Ref[] {
   const cached = text === undefined ? parsed.get(f) : undefined;
   if (cached) return cached;
-  const source = ts.createSourceFile(f, text ?? readFileSync(f, 'utf8'), ts.ScriptTarget.Latest, true, scriptKind(f));
+  const source = ts.createSourceFile(f, text ?? readFileSync(f, 'utf8'), parseOptions, false, scriptKind(f));
   const out: Ref[] = [];
   const c = collector(f, source, out);
-  const visit = (n: ts.Node) => {
-    if (!staticRef(n, c) && !dynamicRef(n, c)) projectPathRef(n, c);
-    ts.forEachChild(n, visit);
+  const visit = (n: ts.Node, parent: ts.Node) => {
+    if (!staticRef(n, c) && !dynamicRef(n, c)) projectPathRef(n, parent, c);
+    ts.forEachChild(n, (child) => visit(child, n));
   };
-  visit(source);
+  visit(source, source);
   if (text === undefined) parsed.set(f, out);
   return out;
 }

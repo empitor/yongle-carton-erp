@@ -22,7 +22,7 @@ description: 改数据库结构时照着一步步做：业务库加表、加字�
 ## 新表另做
 
 - 在 `tests/checks/module-map.ts` 的 `tableOwners` 登记归哪个模块；新的后端地址前缀登记在同一份的 `apiOwners`。
-- 在所属模块的 `deletion.ts` 登记删除和初始化规则：不登记的表删除时被拒、初始化测试会拦。新表的外键在删除引擎里要有处理。
+- 在所属模块的 `deletion.ts` 登记删除和初始化规则：不登记的表删除时被拒、初始化测试会拦。新表的外键在删除引擎里要有处理。给业务表加外键（新表、老表都算）要同时补表主人的 `readForPlan` 列（外键列，父表要读被引用列）和可空外键置空用的 `update` 列组合，由 `tests/business/delete-rules-schema.test.ts` 守。
 
 ## 枚举列
 
@@ -31,7 +31,7 @@ description: 改数据库结构时照着一步步做：业务库加表、加字�
 ## 单据里的引用和字段
 
 - 只在单据 JSON 里记的引用外键查不到，要登记规划规则。
-- 加镜像外键列时，三处一起加：`modules/flow/server/documents/document-store.ts` 的 `flowColumns`、建表的 CHECK、`modules/flow/server/deletion.ts` 的镜像登记。
+- 加镜像外键列时，三处一起加：`modules/flow/server/documents/document-store.ts` 的 `flowColumns`、建表的 CHECK、`modules/flow/server/deletion.ts` 的镜像登记；同一份里 `flow_documents` 的 `update` 要认得这一列连同 `document` 的各种组合，由 `tests/business/delete-rules-schema.test.ts` 守。
 - 服务端往单据内容里加字段：
   1. 加进 `modules/flow/shared/flow-document.ts` 的结构（没登记的字段写读都报错）。
   2. 在 `modules/flow/shared/finance-source.ts` 的 `financeFieldClasses` 归类（算、说明、不算；漏了编译报错），财务要读的再加进 `financeSourceSchemas`。

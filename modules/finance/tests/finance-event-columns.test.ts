@@ -15,7 +15,7 @@ import { FinanceEventVouchers } from '../server/events/event-voucher.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { readSnapshot } from '../server/events/source-snapshot.js';
 import { deliveryDoc, arrivalDoc, event, maker, newSettings, physical, postDrafts, setDoc } from '../../../tests/finance/finance-fixture.js';
-import { all } from '../../../tests/checks/module-refs.js';
+import { all, isServerPath } from '../../../tests/checks/module-refs.js';
 
 const OWNER = 'modules/finance/server/events/event-columns.ts';
 /** 快照和从快照取出来的列 */
@@ -95,7 +95,7 @@ function snapshotWrites(file: string, text = readFileSync(file, 'utf8')) {
 test('财务事件的快照和从快照取出来的几列只由 event-columns.ts 写', () => {
   // 第 21 步用 SQL 从历史快照回填，下面另有测试逐列和 eventColumns 对照。
   const migration = 'modules/finance/schema/upgrade-events.ts';
-  const files = all.filter((f) => /^server\/.*\.ts$/.test(f) && f !== migration && f !== OWNER);
+  const files = all.filter((f) => isServerPath(f) && f.endsWith('.ts') && f !== migration && f !== OWNER);
   const bad = files.flatMap((file) =>
     snapshotWrites(file).map(
       (line) =>

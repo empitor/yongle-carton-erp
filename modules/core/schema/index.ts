@@ -1,6 +1,6 @@
 /**
  * 业务库（erp.sqlite）的结构：建表、认版本、升级。
- * - tables/ 是当前完整结构，空库照它一次建好（create.ts）；
+ * - 各模块 schema/ 登记的建表是当前完整结构，空库照它一次建好（create.ts）；
  * - steps.ts 是第 20 版以后的升级步骤，一个事务里执行、失败整体退回（upgrade.ts）；
  * - 打开业务库只有 openBusinessDatabase 一个入口：0.9.0 以前的旧库、比程序新的库、不是本系统的文件、
  *   版本记录不完整的库、版本是当前版本表结构却和程序对不上的库（conformity.ts）都拒绝并给出中文提示，数据不动。
@@ -166,7 +166,7 @@ export type OpenOptions = {
   /** 升级时的说明往哪里打，默认打到控制台 */
   log?: (message: string) => void;
   /**
-   * 只给测试用：换一套建表和升级步骤（默认是 tables/ 和 steps.ts 里的），两者要配套（走完步骤和直接建出来是同一个结构）。
+   * 只给测试用：换一套建表和升级步骤（默认是各模块 schema/ 登记的建表和 steps.ts 里的），两者要配套（走完步骤和直接建出来是同一个结构）。
    * 空库照 build 建，核对表结构时应有的结构也按 build 算，和正式走同一条路。
    */
   steps?: readonly UpgradeStep[];

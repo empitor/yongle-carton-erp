@@ -49,8 +49,8 @@ const header = (applicationId: number) => `-- 业务库第 ${SNAPSHOT_VERSION} �
 -- 顺序：建表、索引、触发器、视图按 sqlite_schema 里的先后（建库时的先后）；数据的表也按这个先后，行按 rowid。
 -- WAL 这类和文件、连接有关的设置不属于结构，不写在这里。
 --
--- 0.9.0 发布前改了结构（modules/core/schema/tables/）：运行 npm run schema:dump 重新导出，
--- 并把 tests/schema-evolution.test.ts 里这份文件的 sha256 换成新的。
+-- 0.9.0 发布前改了结构（各模块的 schema/）：运行 npm run schema:dump 重新导出，
+-- 并把 modules/core/tests/schema-evolution.test.ts 里这份文件的 sha256 换成新的。
 -- 0.9.0 发布后这份文件不许再改；要改结构请在 modules/core/schema/steps.ts 加升级步骤。
 
 -- auto_vacuum 只能在建第一张表之前设；application_id 是本系统业务库的标识（0x${applicationId.toString(16).toUpperCase()}）

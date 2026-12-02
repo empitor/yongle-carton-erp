@@ -12,14 +12,10 @@ export const slowTests = {
   'tests/checks/module-api-owners.test.ts': {
     '前端每个模块只请求自己和能用的后端模块的接口，别的模块的数据走插槽里的服务接口':
       '需为前端 src/ 与 shared/ 全部源码建立 TypeScript 类型程序并扫描全部前端接口引用，快不了',
-    '前端请求地址的取法：该拦的拦住，外部地址、页面跳转、静态资源、注释不算':
-      '需在公共类型程序上叠加 20 余条回归样例重建 overlay TypeScript 程序并逐条分析，快不了',
   },
   'tests/checks/module-own-apis.test.ts': {
     '页面只请求自己终态模块的地址：和基线一致，没有新增、也没有已修好未更新的条目':
       '和 module-api-owners 同一套取地址的办法：要为前端 src/ 与 shared/ 全部源码建立 TypeScript 类型程序并扫描全部前端接口引用，快不了',
-    '页面请求地址按终态判定：跨模块必拦，自己模块、财务封装、外部地址与页面跳转不误报':
-      '和 module-api-owners 的样例那条一样：单独跑时要自己建 TypeScript 类型程序再叠加样例重建 overlay 程序逐条分析，快不了',
   },
   'tests/checks/module-own-tables.test.ts': {
     '服务端每个文件的 SQL 只碰自己终态模块的表，存量只许变少（和基线比）':
@@ -34,11 +30,12 @@ export const slowTests = {
       '要真生成一遍出口表（同上，解析全部源码算每个出口被谁用）再逐字比，快不了',
   },
   'tests/checks/module-boundaries.test.ts': {
-    模块之间只按规定的方向引用: '首次扫描并解析 server/、shared/、src/ 全部源码的语法树并建立引用缓存，快不了',
+    模块之间只按规定的方向引用:
+      '首次要读并解析 server/、shared/、src/、modules/ 全部源码（约 1400 个文件）的语法树并建立引用缓存，贴着 1 秒的线：机器闲时 0.9 秒，忙时单独跑超过 1 秒',
   },
-  'tests/checks/module-test-entries.test.ts': {
-    '测试引登记了的模块只走 index.ts，本模块测试登记过才能引内部':
-      '要解析 tests/ 下全部文件的引用，贴着 1 秒的线：机器快时不到 1 秒，慢时单独跑 1.0–1.2 秒',
+  'tests/checks/module-layers.test.ts': {
+    '实际引用也只往终态的下层走，前端用共用代码按本模块的依赖表':
+      '单独跑时要自己读并解析全部源码（约 1400 个文件）取引用，已省掉 JSDoc 和父节点，贴着 1 秒的线：机器闲时 0.9 秒，忙时单独跑 1.1–1.9 秒',
   },
   'tests/core/backup-restore.test.ts': {
     '版本记录不完整、结构被改过的备份，即使清单哈希正确也拒绝恢复，不改目标目录；备份时不比结构':

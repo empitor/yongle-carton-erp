@@ -136,7 +136,7 @@ test('重新生成的行结构和仓库里的一致：改了建表却没重新�
     const at = a.findIndex((text, index) => text !== b[index]);
     const line = at < 0 ? b.length : at;
     assert.fail(
-      `server/${file.path} 和建表对不上（第 ${line + 1} 行起）：\n  重新生成：${a[line] ?? '（没有这一行）'}\n  仓库里的：${b[line] ?? '（没有这一行）'}\n` +
+      `${file.path} 和建表对不上（第 ${line + 1} 行起）：\n  重新生成：${a[line] ?? '（没有这一行）'}\n  仓库里的：${b[line] ?? '（没有这一行）'}\n` +
         '改了建表要运行 npm run schema:dump 重新生成行结构',
     );
   }

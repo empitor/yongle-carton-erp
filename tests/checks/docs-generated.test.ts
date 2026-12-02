@@ -2,12 +2,15 @@
 // 这里重新生成一遍，和仓库里的逐字比（换行按 LF 算，和检出方式无关）。对不上就是改了建表注释、配置库规格、模块表却没重新生成，
 // 或者有人手改了生成的文档。只在内存里建库，不碰数据文件。
 // 出口表要解析全部源码算每个出口被谁用（约 2 秒），单独一条比，别的几份照旧在一条里比。
+// 另查模块表的服务端、共用、前端三节合起来正好是 module-map.ts 的全部模块（分节判断跟不上目录时不会悄悄变空）。
 // 另查 docs/生成/ 下只有登记了的那几份：这个目录不算字数、不比对没登记的，手写的文档、生成器删掉一份后留下的旧文件都不许放这里。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { EXPORT_DOC } from '../../scripts/docs-gen/export-doc.js';
 import { generatedDocs } from '../../scripts/docs-gen/generated-docs.js';
+import { MODULE_DOC } from '../../scripts/docs-gen/module-doc.js';
+import { modules } from './module-map.js';
 
 const GENERATED_DIR = 'docs/生成';
 
@@ -37,6 +40,21 @@ test('docs/生成/ 下的文档和代码重新生成的一字不差', () => {
 
 test('docs/生成/出口表.md 和代码重新生成的一字不差', () => {
   assert.deepEqual(stale(generatedDocs().filter((doc) => doc.path === EXPORT_DOC)), [], STALE);
+});
+
+test('模块表的服务端、共用、前端三节合起来正好是 module-map.ts 登记的全部模块，一个不漏', () => {
+  // 只比“和生成结果一致”的话，分节的判断跟不上目录搬家时三节一起变空也不报
+  const text = readFileSync(MODULE_DOC, 'utf8').replace(/\r\n/g, '\n');
+  const sections = text.slice(text.indexOf('\n## 服务端\n'), text.indexOf('\n## 模块里的分层\n'));
+  const listed = sections
+    .split('\n')
+    .filter((line) => line.startsWith('| ') && !line.startsWith('| 模块 |'))
+    .map((line) => line.split('|')[1].trim());
+  assert.deepEqual(
+    listed.sort(),
+    modules.map((rule) => rule.name).sort(),
+    '模块表三节漏了或多了模块：看 scripts/docs-gen/module-doc.ts 的 side 能不能认出这个模块第一个目录的位置，改完跑 npm run docs:gen',
+  );
 });
 
 test('docs/生成/ 下的文件和 generated-docs.ts 登记的一份不多一份不少', () => {

@@ -7,8 +7,7 @@ import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { assistantFixture, confirmCard, lastCard } from '../support/assistant-fixture.js';
 import { messageText } from '../support/fake-deepseek.js';
@@ -26,6 +25,7 @@ import { customerSchema, productSchema } from '../../modules/sales/shared/index.
 import { field } from '../../modules/assistant/server/chat/result-fields.js';
 import { actor, grant, superActor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
+import { all, tools } from '../checks/module-refs.js';
 
 const call = (name: string, args: unknown = {}, message = '') => ({ message, toolCalls: [{ name, args }] });
 function last<T>(items: readonly T[]) {
@@ -193,17 +193,8 @@ test('界限 2 哪些工具算写入由固定的表决定：流程类工具要�
     registry.close();
     f.close();
   }
-  // 自动确认只有测试能开：server、scripts 里没有任何地方传它
-  const hits: string[] = [];
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      const path = join(dir, name);
-      if (statSync(path).isDirectory()) {
-        if (name !== 'node_modules') walk(path);
-      } else if (/\.(ts|mts|mjs|tsx)$/.test(name) && /autoConfirm\s*:\s*true/.test(readFileSync(path, 'utf8'))) hits.push(path);
-    }
-  };
-  for (const dir of ['server', 'scripts', 'src', 'shared']) walk(dir);
+  // 自动确认只有测试能开：产品代码（server、shared、src、各模块除 tests/ 外）和 scripts 里没有任何地方传它
+  const hits = [...all, ...tools].filter((file) => /autoConfirm\s*:\s*true/.test(readFileSync(file, 'utf8')));
   assert.deepEqual(hits, []);
 });
 

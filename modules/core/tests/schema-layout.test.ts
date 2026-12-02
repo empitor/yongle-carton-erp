@@ -8,6 +8,7 @@ import ts from 'typescript';
 import { AppError, Store, openVersionedSqlite, registeredVersionedSqlite, registries } from '../server/index.js';
 import '../../../tests/support/database-fixture.js';
 import { moduleOf, tableOwner } from '../../../tests/checks/module-map.js';
+import { all, files, isCode, isServerPath } from '../../../tests/checks/module-refs.js';
 
 const projectRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 
@@ -165,16 +166,7 @@ function businessTables(): TableShape[] {
   }
 }
 
-function sourceFiles(dir: string, found: string[] = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) sourceFiles(path, found);
-    else if (/\.(ts|mts|cts|js|mjs|cjs)$/.test(entry.name)) found.push(path);
-  }
-  return found;
-}
-
-test('server/、scripts/ 里往业务库表插入都写列名：表加了列、调了列顺序，值也不会插错列', () => {
+test('服务端代码（server/、各模块的 server/ 和 schema/）、scripts/ 里往业务库表插入都写列名：表加了列、调了列顺序，值也不会插错列', () => {
   const tables = new Set(businessTables().map((t) => t.name));
   // 允许不写列名的插入：'文件 表名' → 理由。现在一条也没有，要加先想清楚为什么不能写列名。
   const allowed: Record<string, string> = {};
@@ -183,9 +175,8 @@ test('server/、scripts/ 里往业务库表插入都写列名：表加了列、�
   // 表名是拼出来的又没写列名：INTO ${表} VALUES、INTO ' + 表 + ' VALUES
   const dynamic = /\bINTO\s+(?:\$\{[^}]+\}|["'`]\s*\+\s*[\w.]+\s*\+\s*["'`])\s*(?:VALUES|SELECT)\b/g;
   const offenders: string[] = [];
-  for (const file of [...sourceFiles(join(projectRoot, 'server')), ...sourceFiles(join(projectRoot, 'scripts'))]) {
-    const text = readFileSync(file, 'utf8');
-    const rel = file.slice(projectRoot.length + 1).split('\\').join('/');
+  for (const rel of [...all.filter(isServerPath), ...files('scripts').filter(isCode)]) {
+    const text = readFileSync(join(projectRoot, rel), 'utf8');
     for (const match of text.matchAll(positional))
       if (tables.has(match[1]) && !(rel + ' ' + match[1] in allowed)) offenders.push(rel + ' ' + match[1]);
     for (const match of text.matchAll(dynamic)) if (!(rel + ' ' + match[0] in allowed)) offenders.push(rel + ' ' + match[0]);

@@ -4,6 +4,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { canUse, finalModules, lazyEntries, moduleChecks, modules, type ModuleRule } from '../../tests/checks/module-map.js';
 import { projectRegistryScan } from '../../tests/checks/module-registries.js';
+import { isServerPath, isSharedPath, isWebPath } from '../../tests/checks/module-refs.js';
 import { code, docHeader, table } from './markdown.js';
 
 export const MODULE_DOC = 'docs/生成/模块表.md';
@@ -23,7 +24,11 @@ const allowText = (allow: string[]) =>
     : '不用别的模块';
 
 const pathsText = (rule: ModuleRule) => rule.paths.map(code).join('、');
-const side = (rule: ModuleRule) => rule.paths[0].split('/')[0];
+/** 按第一个目录分节：server/ 和各模块的 server/、schema/ 归服务端，shared/ 和各模块的 shared/ 归共用，src/ 和各模块的 web/ 归前端 */
+const side = (rule: ModuleRule) => {
+  const first = rule.paths[0];
+  return isServerPath(first) ? 'server' : isSharedPath(first) ? 'shared' : isWebPath(first) ? 'web' : null;
+};
 
 function moduleTable(rules: ModuleRule[]) {
   return table(
@@ -146,7 +151,7 @@ function registryTable() {
 /** 模块表文档的全文 */
 export function moduleDoc() {
   const server = modules.filter((rule) => side(rule) === 'server');
-  const front = modules.filter((rule) => side(rule) === 'src');
+  const front = modules.filter((rule) => side(rule) === 'web');
   const lines = [
     ...HEADER,
     '## 服务端',
