@@ -2,6 +2,7 @@ import type { AccountRequestView, AccountView } from '../shared/index';
 import { accountLevelNames, accountLevels, type AccountLevel } from '../../core/shared/index';
 import {
   approveRequest,
+  deleteAccount,
   rejectRequest,
   resetAccountPassword,
   updateAccount,
@@ -63,6 +64,13 @@ export const disableConfirm = (user: AccountView, done: AccountDone): Confirm =>
   action: '停用',
   danger: true,
   run: async () => done.changed(await updateAccount(user.id, { disabled: true }), '已停用 ' + user.name + '。'),
+});
+export const deleteConfirm = (user: AccountView, done: AccountDone): Confirm => ({
+  title: '删除账号',
+  text: `删除后 ${user.name} 立即下线，账号不能恢复。经手的单据和修改历史照旧保留；这个名字以后可以重新建号，但算新账号。`,
+  action: '删除账号',
+  danger: true,
+  run: async () => done.changed(await deleteAccount(user.id), '已删除 ' + user.name + '。'),
 });
 export const levelConfirm = (user: AccountView, level: AccountLevel, done: AccountDone): Confirm => {
   const to = levelName(level);

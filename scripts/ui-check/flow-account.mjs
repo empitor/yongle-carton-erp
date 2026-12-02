@@ -1,7 +1,7 @@
-// 账号流程：登录页版式、“自动登录”的勾（只在从域名打开时有）、申请账号、管理员审批、改级别要确认、退出换账号、忘记密码、重置密码（临时密码）强制改密、手机菜单。虚构数据。
+// 账号流程：登录页版式、“自动登录”的勾（只在从域名打开时有）、申请账号、管理员审批、改级别要确认、删除账号、退出换账号、忘记密码、重置密码（临时密码）强制改密、手机菜单。虚构数据。
 // 只动这里新建的账号，不改种子账号的密码，其他流程还要用。
 import { readFileSync } from 'node:fs';
-import { BASE, SERVER_SOURCE, SP, openChrome } from './lib.mjs';
+import { BASE, SERVER_SOURCE, SP, notice, openChrome } from './lib.mjs';
 
 const seed = readFileSync(SERVER_SOURCE, 'utf8');
 const [, adminName, adminPassword] = /add\('(虚构管理员)',\s*'([^']+)'/.exec(seed);
@@ -179,6 +179,50 @@ await dialog().waitFor({ state: 'detached' });
 await page.locator('.record-row', { hasText: newName }).filter({ hasText: '只读' }).waitFor();
 console.log('改级别要确认 ok');
 await page.getByRole('button', { name: '关闭详情' }).click();
+
+// 删除账号：自己的账号没有“删除”；别的账号在“更多”里，停用排在删除前面，已停用的“更多”里只剩删除；
+// 确认窗确认后列表里没有了。删的是这里新建的账号，不动种子账号
+const panelMenu = (name) => page.locator('.detail-panel [role="menuitem"]', { hasText: name });
+await page.locator('.record-row', { hasText: adminName }).click();
+await page.locator('.detail-panel').waitFor();
+if (await panelMenu('删除').count()) fail('自己的账号有“删除”');
+await page.getByRole('button', { name: '关闭详情' }).click();
+const doomed = '虚构待删员工';
+await page.locator('main').getByRole('button', { name: '新建账号' }).click();
+await dialog().locator('input').nth(0).fill(doomed);
+await dialog().locator('input').nth(1).fill(newPassword);
+await dialog().locator('select').selectOption('viewer');
+await dialog().getByRole('button', { name: '新建账号' }).click();
+await dialog().waitFor({ state: 'detached' });
+await page.locator('.record-row', { hasText: doomed }).click();
+const openPanelMore = async () => {
+  await page.locator('.detail-panel summary', { hasText: '更多' }).click();
+  await panelMenu('删除').waitFor();
+};
+await openPanelMore();
+const items = await page.locator('.detail-panel [role="menuitem"]').allInnerTexts();
+if (items.map((t) => t.trim()).join('、') !== '停用、删除') fail('正常账号“更多”里不是“停用、删除”：' + items.join('、'));
+await shot('删除-更多菜单');
+await panelMenu('停用').click();
+await dialog().getByRole('button', { name: '停用' }).click();
+await dialog().waitFor({ state: 'detached' });
+await page.locator('.detail-panel').getByRole('button', { name: '启用' }).waitFor();
+await openPanelMore();
+if (await panelMenu('停用').count()) fail('已停用的账号“更多”里还有“停用”');
+await panelMenu('删除').click();
+await dialog().getByRole('heading', { name: '删除账号' }).waitFor();
+// 等弹窗淡入完再截
+await page.waitForTimeout(300);
+await shot('删除-确认窗');
+const confirmText = await dialog().innerText();
+if (!confirmText.includes(doomed) || !confirmText.includes('不能恢复')) fail('删除确认窗没写清删谁、不能恢复：' + confirmText);
+await dialog().getByRole('button', { name: '删除账号', exact: true }).click();
+const deleted = await notice(page, '已删除');
+if (!deleted.includes('已删除 ' + doomed + '。')) fail('删除后的提示不对：' + deleted);
+await dialog().waitFor({ state: 'detached' });
+await page.locator('.record-row', { hasText: doomed }).waitFor({ state: 'detached' });
+if (await page.locator('.detail-panel').count()) fail('删掉的账号详情还开着');
+console.log('删除账号 ok');
 
 // 数据管理：本机管理员从账号菜单直接打开数据管理大窗（不在本机的管理员才有“系统维护”）
 await openMenu();
@@ -370,6 +414,21 @@ await p.waitForTimeout(400);
 await phoneShot('账号管理');
 const over = await p.evaluate(() => document.documentElement.scrollWidth);
 if (over > 391) fail('手机账号管理超出屏幕：' + over);
+// 手机上的删除：“更多”菜单和确认窗都在屏幕里；只看不删，点取消（种子账号其他流程还要用）
+await p.locator('.record-row', { hasText: '虚构业务员' }).tap();
+await p.locator('.detail-panel summary', { hasText: '更多' }).tap();
+await p.locator('.detail-panel [role="menuitem"]', { hasText: '删除' }).waitFor();
+await phoneShot('删除-更多菜单');
+await p.locator('.detail-panel [role="menuitem"]', { hasText: '删除' }).tap();
+const phoneDialog = p.locator('[role="dialog"][aria-modal="true"]').last();
+await phoneDialog.getByRole('heading', { name: '删除账号' }).waitFor();
+await phoneShot('删除-确认窗');
+const confirmBox = await phoneDialog.boundingBox();
+if (!confirmBox || confirmBox.x < 0 || confirmBox.x + confirmBox.width > 391) fail('手机删除确认窗超出屏幕：' + JSON.stringify(confirmBox));
+await phoneDialog.getByRole('button', { name: '取消', exact: true }).tap();
+await phoneDialog.waitFor({ state: 'detached' });
+await p.getByRole('button', { name: '关闭详情' }).tap();
+console.log('手机删除账号的菜单和确认窗 ok');
 await p.locator('.oi-account').tap();
 await p.locator('.account-menu').waitFor();
 await p.locator('.account-menu-backdrop').tap({ position: { x: 200, y: 100 } });

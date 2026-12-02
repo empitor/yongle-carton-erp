@@ -30,6 +30,7 @@ const eventNames: Record<string, string> = {
   'password-reset-requested': '申请找回密码',
   'account-created': '建账号',
   'account-updated': '改账号级别或停用',
+  'account-deleted': '删除账号',
   'account-requested': '申请账号',
   'account-request-approved': '批准账号申请',
   'account-request-rejected': '拒绝账号申请',
@@ -42,6 +43,8 @@ const targetOf = (kind: string, rest: string[]) =>
     : kind === 'account-request-approved'
       ? rest[1]
       : undefined;
+/** 删除账号记的是“账号编号:名字”：账号已不在库里，对象就是记下的名字（名字里可能有冒号，取编号后面的全部） */
+const deletedName = (kind: string, rest: string[]) => (kind === 'account-deleted' ? rest.slice(1).join(':') : undefined);
 
 export type LoginRecordFilter = { from?: string; to?: string; account?: string; event?: string; limit?: number; offset?: number };
 
@@ -66,7 +69,7 @@ export function readLoginRecords(accounts: DatabaseSync, actor: Actor | null | u
   // 被处理的账号按编号一次查齐
   const parsed = events.map((r) => {
     const [kind, ...rest] = r.action.split(':');
-    return { at: r.at, kind, name: r.name, target: targetOf(kind, rest) };
+    return { at: r.at, kind, name: r.name, target: targetOf(kind, rest), deleted: deletedName(kind, rest) };
   });
   const ids = [...new Set(parsed.map((p) => p.target).filter((t): t is string => !!t))];
   const names = new Map(
@@ -80,7 +83,7 @@ export function readLoginRecords(accounts: DatabaseSync, actor: Actor | null | u
     time: p.at,
     account: p.name ?? '—',
     event: eventNames[p.kind] ?? '其他账号事件',
-    ...(p.target ? { target: names.get(p.target) ?? '已删除的账号' } : {}),
+    ...(p.deleted !== undefined ? { target: p.deleted } : p.target ? { target: names.get(p.target) ?? '已删除的账号' } : {}),
   }));
   return { total, more: offset + items.length < total, items };
 }

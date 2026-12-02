@@ -9,11 +9,11 @@ import {
 } from '../shared/index.js';
 import type { AccountLevel } from '../../core/shared/index.js';
 import { accountRows, levelGrant } from './account-db.js';
-import { AppError, exists, one } from '../../core/server/index.js';
+import { AppError, exists, notFound, one } from '../../core/server/index.js';
 import { authRoute, type AuthRoute, type AuthRoutesHost } from './auth-router.js';
 
 /*
- * 管理员管理账号的接口（/api/auth 下，接口表 modules/accounts/shared/account-api.ts）：账号列表、建号、改级别和停用、发临时密码，
+ * 管理员管理账号的接口（/api/auth 下，接口表 modules/accounts/shared/account-api.ts）：账号列表、建号、改级别和停用、删除、发临时密码，
  * 处理申请账号和忘记密码。由 auth.ts 的 AuthManager 挂在登录接口（auth-router.ts）后面。
  */
 
@@ -35,7 +35,7 @@ export function accountRouter(auth: AuthRoutesHost) {
   return router;
 }
 
-/** 账号：列表、建号、改级别和停用、发临时密码 */
+/** 账号：列表、建号、改级别和停用、删除、发临时密码 */
 function userRoutes(on: AuthRoute, auth: AuthRoutesHost) {
   on('GET /auth/users', ({ req }) => {
     requireAccountViewer(auth, req);
@@ -81,6 +81,23 @@ function userRoutes(on: AuthRoute, auth: AuthRoutesHost) {
     }
     auth.event(actor.id, 'account-updated:' + id);
     return { users: auth.listAccounts() };
+  });
+  // 删除账号：正常的、已停用的都能直接删。不用另查“至少留一个管理员”：做事的人自己就是没停用的管理员，又删不了自己
+  on('DELETE /auth/users/:id', ({ param, body, req }) => {
+    const actor = auth.requireAccountAdmin(req),
+      id = accountId.parse(param('id'));
+    emptyBodySchema.parse(body);
+    const user = one(auth.db, accountRows.userNameRow, 'SELECT name FROM users WHERE id=?', id) ?? notFound('账号不存在。');
+    if (id === actor.id) throw new AppError('不能删除自己的账号。', 409);
+    auth.changeCredentials(() => {
+      // 会话表指向账号，先清会话再删账号
+      auth.revokeSessions(id);
+      auth.db.prepare("DELETE FROM account_requests WHERE kind='reset' AND name=?").run(user.name);
+      auth.db.prepare('DELETE FROM users WHERE id=?').run(id);
+      // 账号删了就查不到名字了，名字跟编号一起记下（登录记录的“对象”显示它）
+      auth.event(actor.id, 'account-deleted:' + id + ':' + user.name);
+    });
+    return { users: auth.listAccounts(), requests: auth.listRequests() };
   });
   on('POST /auth/users/:id/password', ({ param, body, req }) => {
     const actor = auth.requireAccountAdmin(req),

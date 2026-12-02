@@ -85,6 +85,8 @@ export type AccountApi = {
   /** 建号成功回 201 */
   'POST /auth/users': { body: z.input<typeof accountCreateSchema>; response: Users };
   'PUT /auth/users/:id': { body: z.input<typeof accountUpdateSchema>; response: Users };
+  /** 删除账号：同名的忘记密码申请一起清掉，所以两张表都回 */
+  'DELETE /auth/users/:id': { body: Empty; response: Users & Requests };
   /** 发临时密码：明文只这一次 */
   'POST /auth/users/:id/password': { body: Empty; response: Requests & { temporaryPassword: string } };
   'GET /auth/requests': { response: Requests };

@@ -4,6 +4,7 @@ import { errorMessage } from '../../core/shared/index';
 import { authChanged, notify, useAction } from '../../core/web/index';
 import { readAccountRequests, readAccounts, updateAccount, type AccountResult } from './account-api';
 import {
+  deleteConfirm,
   disableConfirm,
   knownLevel,
   levelConfirm,
@@ -15,7 +16,7 @@ import {
 } from './account-confirms';
 
 /**
- * 账号管理的数据和动作：账号、待处理申请两张表，审批、拒绝、启停、重置密码、改级别。
+ * 账号管理的数据和动作：账号、待处理申请两张表，审批、拒绝、启停、删除、重置密码、改级别。
  * pending 来自定时刷新的登录状态：有新申请时跟着重读。操作失败时原因留在页面上，不让人以为成功了。
  */
 export function useAccounts(isAdmin: boolean, pending: number) {
@@ -82,6 +83,7 @@ export function useAccounts(isAdmin: boolean, pending: number) {
       ),
     resetPassword: (user: AccountView) => setConfirm(resetConfirm(user, done)),
     disable: (user: AccountView) => setConfirm(disableConfirm(user, done)),
+    remove: (user: AccountView) => setConfirm(deleteConfirm(user, done)),
     /** 下拉里选了别的级别：先确认（下拉里只有认得的几种） */
     changeLevel: (user: AccountView, level: string) => {
       const next = knownLevel(level);
