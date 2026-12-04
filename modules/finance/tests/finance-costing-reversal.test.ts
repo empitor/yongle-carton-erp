@@ -122,10 +122,10 @@ test('查不到原领料成本的冲销入库：计算成本窗口要填金额�
     const rawBack = f.reversal(made, item.id),
       finishedBack = f.reversal(made, f.finished.id);
     const need = f.costing.requirements(maker, { period: '2026-03' }).valuations;
-    const flags = new Map(need.map((v) => [v.id, [v.needsAmount, v.needsCounter]]));
+    const shown = new Map(need.map((v) => [v.id, [v.source_kind, v.kind, v.unit, v.needsAmount, v.needsCounter]]));
     assert.equal(need.length, 2);
-    assert.deepEqual(flags.get(finishedBack), [false, true]);
-    assert.deepEqual(flags.get(rawBack), [true, true], '原材料退回要填金额，也要选对方科目');
+    assert.deepEqual(shown.get(finishedBack), ['flow_reversal', 'finished', '只', false, true]);
+    assert.deepEqual(shown.get(rawBack), ['flow_reversal', 'raw', '张', true, true], '原材料退回要填金额，也要选对方科目');
     const finishedInput = { movementId: finishedBack, unit: '只', amount: 0, counterAccount: '400101', reason: '虚构' };
     assert.throws(
       () => f.costing.run(maker, { period: '2026-03', requestId: randomUUID(), valuations: [finishedInput] }),

@@ -4,8 +4,10 @@ import { z } from 'zod';
 import { salesReads } from '../../../sales/server/index.js';
 import { type Store } from '../../../core/server/index.js';
 import { AppError, many, one } from '../../../core/server/index.js';
-import { type MovementFilters, operationsForAssistant } from '../../shared/index.js';
-import type { PurchaseRowView, StockItemBaseView, Supplier, SupplierView, purchaseBusinessStatuses } from '../../shared/index.js';
+import {
+  type MovementFilters, type PurchaseRowView, type StockItemBaseView, type Supplier,
+  type SupplierView, type purchaseBusinessStatuses, stockKind,
+} from '../../shared/index.js';
 import { quantityString } from '../../../core/shared/index.js';
 import { MovementQueries } from './movements.js';
 import { assemblePurchases, purchaseHeads, purchaseScope } from './purchase-rows.js';
@@ -17,7 +19,7 @@ const stockTotalRow = z.object({ id: z.number(), n: z.number() });
 /** 采购单的“已订货”（SQL 里由它拼，不写字面值） */
 const ORDERED: (typeof purchaseBusinessStatuses)[number] = '已订货';
 const stockRow = rows.stock_items.extend({
-  kind: z.enum(operationsForAssistant.stockKinds),
+  kind: z.enum(stockKind.values),
 });
 type NamedStockRow = z.output<typeof stockRow> & { customer_id: number | null; customer_name: string | null };
 

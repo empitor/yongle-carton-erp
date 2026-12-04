@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flowStatusText } from '../../modules/flow/shared/index.js';
 import { priceText, specLine } from '../../modules/operations/shared/index.js';
-import { orderTaxText } from '../../modules/sales/shared/index.js';
-import { centsText } from '../../modules/core/shared/display-amount.js';
+import { salesTaxRead } from '../../modules/sales/shared/index.js';
+import { centsText } from '../../modules/core/shared/index.js';
 import { toolsOf } from '../support/assistant-fixture.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { orderedPurchase } from '../support/receive-fixture.js';
@@ -44,11 +44,11 @@ test('单价写法不猜计价方式；规格里已有的尺寸不重复、但�
 });
 
 test('订单显示规范税率和原件写法，认不出的原话提示核对', () => {
-  assert.equal(orderTaxText({ taxRate: 0, taxMode: '含税' }), '0% 含税');
-  assert.equal(orderTaxText({ taxRate: 13, taxText: '１３％' }), '13% · 原件写法：１３％');
+  assert.equal(salesTaxRead.orderTaxText({ taxRate: 0, taxMode: '含税' }), '0% 含税');
+  assert.equal(salesTaxRead.orderTaxText({ taxRate: 13, taxText: '１３％' }), '13% · 原件写法：１３％');
   // 订单详情是只读的：只说没认出来、原件写的是什么，不叫人去选
-  assert.equal(orderTaxText({ taxText: '免税' }), '税率没认出来，原件写的是“免税”。');
-  assert.equal(orderTaxText({}), '未明确');
+  assert.equal(salesTaxRead.orderTaxText({ taxText: '免税' }), '税率没认出来，原件写的是“免税”。');
+  assert.equal(salesTaxRead.orderTaxText({}), '未明确');
 });
 
 test('助手按页面上的叫法筛采购单：“待到货”能找到存成“已订货”的', () => {

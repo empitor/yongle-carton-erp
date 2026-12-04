@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { quantityUnits } from '../../../core/shared/index.js';
+import { financeFacts } from '../../../finance-facts/server/index.js';
 import { financeError } from '../base/core.js';
 import { proportion } from '../base/amounts.js';
 import { spreadAdjustment, type InvoiceAdjustments } from './costing-invoice-adjust.js';
@@ -11,6 +12,8 @@ import type { StockMovement as Movement } from '../base/finance-facts-types.js';
 import type { ArrivalEvent } from './costing-arrivals.js';
 import { expectRow } from '../base/finance-rows.js';
 import { readSnapshot } from '../events/source-snapshot.js';
+
+const stockKinds = financeFacts.stock.kinds();
 
 /** 一个库存品这个月的数量和金额（期初、入库、出库、期末），算完记进 fin_inventory_costs 和执行明细 */
 export const costingItem = z.object({
@@ -149,7 +152,7 @@ export class MonthCostBook {
 
   /** 系统能算的入库成本：完工、到货、查得到原成本的冲销退回；别的算不出（null） */
   private systemInbound(m: Movement, item: Item): SystemInbound {
-    if (m.origin === 'production' && m.kind === 'finished') return this.productionInbound(m);
+    if (m.origin === 'production' && m.kind === stockKinds.finished) return this.productionInbound(m);
     if (m.origin === 'arrival') return this.arrivalInbound(m, item);
     const origin = this.c.origins.get(m.id);
     if (origin && !origin.same) return { amount: origin.cost, parts: origin.parts };
@@ -188,13 +191,13 @@ export class MonthCostBook {
   /** 出库的对方科目：领料记进完工批次的材料成本，成品送货记销售成本，别的按人选的（手工默认待处理财产损溢） */
   private outboundCounter(m: Movement, item: Item, amount: number, explicit: Valuation | undefined): string {
     const { production, mapping } = this.c;
-    if (m.kind === 'raw' && m.origin === 'production') {
+    if (m.kind === stockKinds.raw && m.origin === 'production') {
       const job = production.get(m.sourceId);
       if (!job) financeError('领料缺少对应的完工入库，请核对领料记录：' + item.name + '，' + m.date);
       job.materials += amount;
       return mapping('material');
     }
-    if (m.kind === 'finished' && m.origin === 'delivery') {
+    if (m.kind === stockKinds.finished && m.origin === 'delivery') {
       const sale = { id: m.id, orderId: m.orderId, customerId: m.customerId, productId: m.productId, cost: amount };
       this.sales.push(sale);
       this.salesById.set(m.id, sale);

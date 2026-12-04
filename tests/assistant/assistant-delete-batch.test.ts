@@ -11,8 +11,10 @@ import { Store, AppError, count, many, localAdministratorActor } from '../../mod
 import { businessBase } from '../support/business-base-fixture.js';
 import { lifecycleForAssistant } from '../../modules/lifecycle/shared/index.js';
 import { customerSchema } from '../../modules/sales/shared/index.js';
-import { today } from '../../modules/core/shared/domain.js';
-import { deletionImpactView } from '../../modules/lifecycle/web/deletion-impact.js';
+import { today } from '../../modules/core/shared/index.js';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { LifecycleParts } from '../../modules/lifecycle/web/index.js';
 import { assistantFixture, cardDigest, lastCard } from '../support/assistant-fixture.js';
 import { actor, grant, superActor } from '../support/actor-fixture.js';
 
@@ -38,7 +40,13 @@ test('一次删三个客户：一张卡片，卡片上三条都在、写明删 3
     assert.match(card.label, /^删除 3 .*客户/);
     const preview = previewOf.parse(card.after);
     assert.deepEqual(preview.selection.items.map((i) => i.id), list.map((c) => c.id));
-    assert.deepEqual(deletionImpactView(preview).deleted.map((l) => l.name), ['虚构批删甲', '虚构批删乙', '虚构批删丙']);
+    assert.deepEqual(
+      preview.impact.filter((r) => r.action === 'delete' && r.table === 'customers').map((r) => r.name),
+      ['虚构批删甲', '虚构批删乙', '虚构批删丙'],
+    );
+    const impactHtml = renderToStaticMarkup(createElement(LifecycleParts.DeletionImpact, { plan: preview }));
+    assert.match(impactHtml, /会删除 3/);
+    for (const name of ['虚构批删甲', '虚构批删乙', '虚构批删丙']) assert.ok(impactHtml.includes(name));
     assert.equal(salesWrites(f.store).customers().length, 3, '没点确认不删');
     f.manager.execute(card.id, { acknowledged: true, deletionDigest: cardDigest(card) }, who, 's');
     assert.equal(salesWrites(f.store).customers(true).length, 0);

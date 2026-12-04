@@ -4,7 +4,7 @@ import { canEditBusiness, useAuthState } from './auth-state';
 import { FormMessage } from './Message';
 import { Hint } from './Record';
 import { Pagination, LIST_PAGE_SIZE } from './ListLayout';
-import { ArrivalCorrectionSlot, DeleteRecordsSlot, RecordContextSlot } from './slots';
+import { BusinessSlots } from './business-slots';
 import { useBulkActions, type BulkPlanner } from './bulk-actions';
 import type { RecordCellContext, SortRecordHead } from './record-cells';
 import RecordTable from './RecordTable';
@@ -16,7 +16,7 @@ import { recordLabel, useRecordSelection, type LifecycleOptions, type LifecycleS
 export type ListPanelProps<R> = {
   row: R; archived: boolean; canEdit: boolean; superMode: boolean; localAdmin: boolean; busy: boolean;
   onEdit(): void; onLifecycle(): void; onHistory(): void; onDelete(): void; onMove?: () => void;
-  correctReceipt?: (receipt: { flowId: number }) => void;
+  correctReceipt?: (id: number) => void;
   close(): void; previous(): void; next(): void;
 };
 export type RecordListDefinition<R, D> = {
@@ -31,7 +31,7 @@ export type RecordListDefinition<R, D> = {
   panel: ComponentType<ListPanelProps<R>>;
   bulk: BulkPlanner<R, D>;
 };
-type Family<R> = Pick<RecordCellContext<R>, 'familyMark' | 'familyTag'> & { sortedRows: R[] };
+type Family<R> = Pick<RecordCellContext<R>, 'leading' | 'trailing'> & { sortedRows: R[] };
 export type BusinessRecordProps<R extends SelectRow> = {
   rows: R[];
   archived: boolean;
@@ -57,7 +57,7 @@ function useRecordDialogs<R extends SelectRow>(entity: Props<R, never>['entity']
   const [correction, setCorrection] = useState<number | null>(null);
   useEffect(() => setPermanent(null), [entity, resetKey]);
   const history = (row: R) => { setContext(row); s.setView(null); };
-  const correct = (receipt: { flowId: number }) => { s.setView(null); setCorrection(receipt.flowId); };
+  const correct = (id: number) => { s.setView(null); setCorrection(id); };
   const deleted = (message: string) => {
     const removed = new Set(permanent?.map((row) => row.id));
     s.setMessage('');
@@ -67,10 +67,10 @@ function useRecordDialogs<R extends SelectRow>(entity: Props<R, never>['entity']
     changed(message);
   };
   const display = <>
-    {context && <RecordContextSlot module={entity} id={context.id} label={recordLabel(context)} close={() => setContext(null)} />}
-    {permanent && <DeleteRecordsSlot module={entity} rows={permanent} close={() => setPermanent(null)} done={deleted} />}
+    {context && <BusinessSlots.RecordContext module={entity} id={context.id} label={recordLabel(context)} close={() => setContext(null)} />}
+    {permanent && <BusinessSlots.DeleteRecords module={entity} rows={permanent} close={() => setPermanent(null)} done={deleted} />}
     {correction !== null && (
-      <ArrivalCorrectionSlot
+      <BusinessSlots.ArrivalCorrection
         id={correction}
         close={() => setCorrection(null)}
         done={(message) => { setCorrection(null); changed(message); }}
@@ -107,8 +107,8 @@ function useRecords<R extends SelectRow, D>(o: Props<R, D>) {
     <SortHead text={text} column={column} className={className} sort={sort} onSort={setSort} />
   );
   const cell: RecordCellContext<R> = {
-    familyMark: family.familyMark,
-    familyTag: family.familyTag,
+    leading: family.leading,
+    trailing: family.trailing,
     isArchived: (row) => row.archived ?? archived,
     rowKey: (row, text) => (
       <button className="row-key" aria-label={'查看 ' + text} onClick={() => s.setView(row)}>{text}</button>

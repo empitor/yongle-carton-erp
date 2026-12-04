@@ -16,9 +16,9 @@ import {
 import { purchaseNextSteps, storedScheduleEntrySchema } from '../../modules/operations/shared/index.js';
 import { OperationsService, OrderBatchService } from '../../modules/operations/server/index.js';
 import { FlowService } from '../../modules/flow/server/index.js';
-import { BusinessDocuments } from '../../modules/documents/server/service.js';
+import { BusinessDocuments } from '../../modules/documents/server/index.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
-import { quantityUnits } from '../../modules/core/shared/quantity.js';
+import { quantityUnits } from '../../modules/core/shared/index.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { withArrivalView } from '../support/receive-fixture.js';
 import { actor, superActor } from '../support/actor-fixture.js';

@@ -1,14 +1,13 @@
 import type { z } from 'zod';
 import type { ApiJson, Empty, pagingSchema } from '../../core/shared/index.js';
 import type { MovementSummary, inventoryMetrics, purchaseMetrics } from './business-metrics.js';
-import type { ListResult } from '../../sales/shared/business-metrics.js';
 import type { movementFilterSchema } from './movement-filters.js';
 import type { movementSchema, purchaseSchema, stockItemSchema, supplierSchema } from './operations.js';
 import type { archivedQuerySchema, operationsListQuerySchema, orderBatchDraftSchema } from './operations-requests.js';
 import type { MovementRevision, OrderBatchDraft, SupplierView } from './operations-views.js';
 import type { batchReceiveSchema, batchScheduleSchema } from './order-batch.js';
 import type { purchaseFilterSchema } from './purchase-filters.js';
-import type { RecordStatusAction, recordStatusInputSchema } from '../../sales/shared/record-status.js';
+import type { RecordStatusAction, recordStatusInputSchema, ListResult } from '../../sales/shared/index.js';
 import type { MovementView, OrderBatchView, PurchaseView, StockItemView } from './stock-flow-views.js';
 
 /*

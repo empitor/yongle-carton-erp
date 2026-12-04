@@ -1,14 +1,11 @@
 import { z } from 'zod';
-import { FINISHED_UNIT, finishedUnit, rawUnit } from '../../core/shared/index.js';
+import { FINISHED_UNIT, fieldRegistry, finishedUnit, rawUnit } from '../../core/shared/index.js';
 import { isFlowKind, type FlowKind } from './flow-kinds.js';
 import { chosenId, dateSchema, exactPriceSchema } from '../../core/shared/index.js';
-import { fieldLabel } from '../../sales/shared/field-names.js';
-import { arrivalItemSchema, arrivalPriceBasisSchema, noteText } from '../../operations/shared/operations.js';
+import './field-names.js';
 import { positiveQuantity, quantityText, quantityUnits } from '../../core/shared/index.js';
 import { inspectionFields } from './arrival.js';
-import { arrivalTimeSchema } from '../../operations/shared/schedule.js';
-import { UNIT_MAX_LENGTH } from '../../operations/shared/limits.js';
-import { flowEntityPrefix } from '../../operations/shared/movement-filters.js';
+import { flowEntityPrefix, arrivalInput } from '../../operations/shared/index.js';
 /**
  * 单据存的状态（flow_documents.status）：代码和 SQL 里按名字引用（flowStatus.confirmed），不写字面值，
  * 单据流转以外的 SQL 由 scripts/eslint-local-rules.mjs 的 no-flow-literals 拦。
@@ -136,19 +133,19 @@ const id = (what: string) => chosenId(what);
 const optionalId = (what: string) => chosenId(what, true).nullable().default(null);
 /** 完工单的机台操作（说明编辑也用它） */
 export const operatorText = z.string().trim().min(1, '请填写机台操作').max(100);
-const text = noteText.default('');
+const text = arrivalInput.noteText.default('');
 // 更正关系（correctionOf、replacedBy）只由更正（modules/flow/server/correction.ts）写，单据输入里不收
 const base = { date: dateSchema, notes: text };
 export const arrivalLineSchema = z.object({
   stockId: optionalId('库存品'),
   purchaseLineId: optionalId('采购明细'),
-  item: arrivalItemSchema,
+  item: arrivalInput.arrivalItemSchema,
   quantity: positiveQuantity,
   ...inspectionFields,
   statedQuantity: quantityText.nullable().default(null),
   unitPrice: exactPriceSchema.nullable().default(null),
   // 没写计价方式就留空（不猜按平方米）：照常入库，金额待定，财务按缺价格等人补
-  priceBasis: arrivalPriceBasisSchema.default(null),
+  priceBasis: arrivalInput.arrivalPriceBasisSchema.default(null),
   statedArea: z
     .string()
     .trim()
@@ -159,7 +156,7 @@ export const arrivalLineSchema = z.object({
 });
 const arrivalFields = {
   ...base,
-  actualTime: arrivalTimeSchema,
+  actualTime: arrivalInput.arrivalTimeSchema,
   supplierId: id('供应商'),
   reference: z.string().trim().max(100).default(''),
   sourceId: z.uuid().nullable().default(null),
@@ -186,11 +183,11 @@ const arrivalDocumentSchema = z
 export const taskSchema = z.object({
   ...base,
   plannedDate: dateSchema.nullable().optional(),
-  plannedTime: arrivalTimeSchema,
+  plannedTime: arrivalInput.arrivalTimeSchema,
   productId: id('产品'),
   quantity: positiveQuantity,
   // 生产任务按成品算，单位只有“只”（“个”、没写都存成“只”；新建或改成别的单位由单据保存服务拦，数据库也有约束）
-  unit: z.string().trim().max(UNIT_MAX_LENGTH).default(FINISHED_UNIT),
+  unit: z.string().trim().max(arrivalInput.UNIT_MAX_LENGTH).default(FINISHED_UNIT),
   orderIds: z.array(id('订单')).max(100).default([]),
 });
 export const productionSchema = z
@@ -200,7 +197,7 @@ export const productionSchema = z
     productId: id('产品'),
     // 入哪个成品库存由产品决定（一个产品只有一个成品库存），不用传；服务端保存时按产品对应上、存进单据。
     // 传了的必须就是这个产品的那一个
-    finishedStockId: optionalId(fieldLabel('finishedStockId')),
+    finishedStockId: optionalId(fieldRegistry.label('finishedStockId')),
     goodQuantity: quantityText,
     scrapQuantity: quantityText.default('0'),
     operator: operatorText,
@@ -220,8 +217,8 @@ export const productionSchema = z
 export const deliverySchema = z.object({
   ...base,
   plannedDate: dateSchema.nullable().optional(),
-  plannedTime: arrivalTimeSchema,
-  actualTime: arrivalTimeSchema,
+  plannedTime: arrivalInput.arrivalTimeSchema,
+  actualTime: arrivalInput.arrivalTimeSchema,
   customerId: id('客户'),
   siteId: optionalId('收货厂区'),
   allowOverdelivery: z.boolean().default(false),
@@ -241,7 +238,7 @@ export const deliverySchema = z.object({
 });
 export const flowScheduleSchema = z.strictObject({
   plannedDate: dateSchema,
-  plannedTime: arrivalTimeSchema.optional(),
+  plannedTime: arrivalInput.arrivalTimeSchema.optional(),
   expectedVersion: z.number().int().positive(),
   requestId: z.uuid(),
 });

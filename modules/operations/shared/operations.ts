@@ -1,15 +1,11 @@
 import { z } from 'zod';
-import {
+import { fieldRegistry,
   PRICE_DECIMALS, RAW_UNIT, UNITS_PER_YUAN, positiveQuantity, quantityText, quantityUnits,
 } from '../../core/shared/index.js';
-import { stockKinds, type StockKind } from './stock-kinds.js';
+import { stockKind } from './stock-kinds.js';
 import { textRules, chosenId, contactFields, dateSchema, exactPriceSchema } from '../../core/shared/index.js';
-import { fieldLabel } from '../../sales/shared/field-names.js';
+import { salesForOperations, salesDimensions } from '../../sales/shared/index.js';
 import { priceBases } from '../../core/shared/index.js';
-import {
-  cmLimitIssue, dimensionUnitSchema, dimensionValueSchema, withinCmLimit,
-} from '../../sales/shared/product-details.js';
-import { specification } from '../../sales/shared/specification.js';
 import { MONEY_DECIMALS, NOTE_MAX_LENGTH, SQUARE_METRE_SHIFT, UNIT_MAX_LENGTH } from './limits.js';
 /** 楞型最多多少字 */
 const FLUTE_MAX_LENGTH = 50;
@@ -18,8 +14,6 @@ const MAX_PURCHASE_LINES = 50;
 export const purchaseStatuses = ['待订货', '已订货', '部分到货', '全部到货', '已取消'] as const;
 export const purchaseBusinessStatuses = ['待订货', '已订货', '已取消'] as const;
 export const arrivalProgresses = ['未到货', '部分到货', '全部到货'] as const;
-/** 库存品种类的叫法（下拉、修改历史、选择器小字都用这一份；仓库和页面另叫“原材料库存”“成品库存”） */
-export const stockKindNames: Record<StockKind, string> = { raw: '原材料', finished: '成品' };
 export function lineMoney(quantity: string, price: string | null) {
   if (price === null) return null;
   const [a, b = ''] = price.split('.');
@@ -45,7 +39,7 @@ const optionalId = (what: string) =>
   z.preprocess((v) => (v === '' ? null : v), chosenId(what, true).nullable()).default(null);
 const optionalSize = z.preprocess(
   (v) => (typeof v === 'string' && !v.trim() ? null : v),
-  dimensionValueSchema,
+  salesDimensions.dimensionValueSchema,
 );
 const nullableDate = z
   .preprocess(
@@ -64,20 +58,20 @@ export type Supplier = z.infer<typeof supplierSchema> & { id: number; version: n
 export const stockItemSchema = z
   .object({
     name: z.string().trim().min(1, '请填写库存品名称').max(100),
-    kind: z.enum(stockKinds, { error: '请选择库存品种类（原材料或成品）' }),
+    kind: z.enum(stockKind.values, { error: '请选择库存品种类（原材料或成品）' }),
     // 成品只有“只”（“个”也按“只”），原材料只有“张”；不填按种类定，见 modules/core/shared/units.ts
     unit: z.string().trim().max(UNIT_MAX_LENGTH).default(''),
     specification: txt(NOTE_MAX_LENGTH),
     length: optionalSize,
     width: optionalSize,
     height: optionalSize,
-    dimensionUnit: dimensionUnitSchema.nullable().default(null),
+    dimensionUnit: salesForOperations.dimensionUnitSchema.nullable().default(null),
     material: txt(100),
     flute: txt(FLUTE_MAX_LENGTH),
     notes: txt(1000),
     productId: optionalId('产品'),
   })
-  .refine(withinCmLimit, cmLimitIssue);
+  .refine(salesForOperations.withinCmLimit, salesForOperations.cmLimitIssue);
 /** 单据的说明文字（备注、地址、联系人这类）：去掉首尾空白，最多 2000 字；说明编辑（modules/flow/server/document-info.ts）也用它 */
 export const noteText = z.string().trim().max(NOTE_MAX_LENGTH);
 /**
@@ -106,7 +100,7 @@ export const purchaseLineSchema = z
     id: z.number().int().positive().optional(),
     stockItemId: optionalId('库存品'),
     /** 这一行是给哪张客户订单订的料；不填就跟单头的关联订单走。一张采购单可以给几张订单订料。 */
-    customerOrderId: optionalId(fieldLabel('customerOrderId')),
+    customerOrderId: optionalId(fieldRegistry.label('customerOrderId')),
     quantity: positiveQuantity,
     // 计价方式不默认（用户定的）：没说就不让建，按张、按平方米算出来的钱差得多，留给人选
     // 提示前面会带上栏目名（“明细第1项的计价方式：请选择按平方米还是按张”），这里不再写“计价方式”
@@ -123,7 +117,7 @@ export const purchaseLineSchema = z
       )
       .default(null),
   })
-  .refine(withinCmLimit, cmLimitIssue);
+  .refine(salesForOperations.withinCmLimit, salesForOperations.cmLimitIssue);
 /**
  * 采购明细存进 document 列的内容：名称、单位、规格说明、尺寸、材质、楞型、备注、计价方式、单价；
  * 库存品、数量、关联订单存在列里。多出的键算对不上。采购库存写读、财务按表读都按这一份。
@@ -134,7 +128,7 @@ export const purchaseLineDocumentSchema = z
 export const purchaseSchema = z
   .object({
     supplierId: chosenId('供应商'),
-    customerOrderId: optionalId(fieldLabel('customerOrderId')),
+    customerOrderId: optionalId(fieldRegistry.label('customerOrderId')),
     orderDate: dateSchema,
     expectedDate: nullableDate,
     status: z.enum(purchaseBusinessStatuses, { error: '请选择采购单状态' }),
@@ -152,7 +146,7 @@ export const movementSchema = z.strictObject({
   quantity: quantityText,
   date: dateSchema,
   notes: z.string().trim().min(1, '请填写出入库用途或盘点原因').max(1000),
-  customerOrderId: optionalId(fieldLabel('customerOrderId')),
+  customerOrderId: optionalId(fieldRegistry.label('customerOrderId')),
   acknowledged: z.literal(true),
 });
 export function formatStockSize(v: {
@@ -163,7 +157,7 @@ export function formatStockSize(v: {
 }) {
   // 就是 specification() 里尺寸那一段，写法完全一样：单位规范成 mm / cm，没写单位的只写数字、不写“尺寸单位待确认”；
   // 末尾没填的不写，中间没填的写“—”；长宽高一项都没填时是空串，调用处显示“—”或不显示
-  return specification({ length: v.length, width: v.width, height: v.height, dimensionUnit: v.dimensionUnit });
+  return salesForOperations.specification({ length: v.length, width: v.width, height: v.height, dimensionUnit: v.dimensionUnit });
 }
 /** 十进制数里科学记数法的指数最多多大（再大就当无效数，不去算天文数字） */
 const MAX_DECIMAL_EXPONENT = 400;
@@ -188,7 +182,7 @@ function multiplyDecimal(values: [string, ...string[]], divisionScale = 0): stri
   return scale ? (s.slice(0, -scale) + '.' + s.slice(-scale)).replace(/\.?0+$/, '') : s;
 }
 /** 算纸板面积要用的库存品资料：单位、长、宽和尺寸单位 */
-export type SheetItem = {
+type SheetItem = {
   unit?: string | null;
   length?: number | null;
   width?: number | null;

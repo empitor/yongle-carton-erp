@@ -45,7 +45,7 @@ const automaticValuations = [
   { origin: 'production' },
   { origin: 'purchaseReturn' },
   { origin: 'arrival', sign: 'in' },
-  { origin: 'delivery', sign: 'out', stockKind: 'finished' },
+  { origin: 'delivery', sign: 'out', stockKind: financeFacts.stock.kinds().finished },
 ] as const;
 
 const costedStock = tableRows.fin_inventory_costs.pick({ stock_id: true });

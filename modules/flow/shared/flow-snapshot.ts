@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { lineMoney } from '../../operations/shared/operations.js';
+import { operationsForFlow } from '../../operations/shared/index.js';
 import type { FlowDocument, FlowDocuments, LifecycleField } from './flow-document.js';
 import type { arrivalLineSchema, arrivalSchema, deliverySchema, productionSchema, taskSchema } from './physical-flow.js';
 
@@ -83,7 +83,7 @@ const rules: {
       productId: orderLine,
       material: orderLine,
       flute: orderLine,
-      amountExact: { ref: (l) => [l.orderLineId, l.quantity], derive: (l) => lineMoney(l.quantity, l.unitPriceExact ?? null) },
+      amountExact: { ref: (l) => [l.orderLineId, l.quantity], derive: (l) => operationsForFlow.lineMoney(l.quantity, l.unitPriceExact ?? null) },
       length: dimensions,
       width: dimensions,
       height: dimensions,

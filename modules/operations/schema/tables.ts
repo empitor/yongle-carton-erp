@@ -5,6 +5,7 @@
 import { registries, schemaTools } from '../../core/server/index.js';
 import { movementSource } from '../shared/index.js';
 import { FINISHED_UNIT, RAW_UNIT } from '../../core/shared/index.js';
+import { salesSchemaReferences } from '../../sales/schema/index.js';
 
 const { isDate, isDateOrNull, isJsonArray, isJsonObject } = schemaTools;
 
@@ -35,7 +36,7 @@ CREATE TABLE stock_items(
   name TEXT NOT NULL CHECK(length(trim(name))>0),
   kind TEXT NOT NULL CHECK(kind IN ('raw','finished')),
   unit TEXT NOT NULL,
-  product_id INTEGER REFERENCES products(id),
+  product_id INTEGER REFERENCES ${salesSchemaReferences.product},
   raw_key TEXT CHECK(raw_key IS NULL OR length(raw_key)>0),
   version INTEGER NOT NULL DEFAULT 1 CHECK(version>=1),
   created_at TEXT NOT NULL,
@@ -58,7 +59,7 @@ CREATE TABLE purchases(
   number TEXT NOT NULL UNIQUE,
   supplier_id INTEGER NOT NULL REFERENCES suppliers(id),
   supplier_name TEXT NOT NULL,
-  customer_order_id INTEGER REFERENCES orders(id),
+  customer_order_id INTEGER REFERENCES ${salesSchemaReferences.order},
   order_date TEXT NOT NULL CHECK(${isDate('order_date')}),
   expected_date TEXT CHECK(${isDateOrNull('expected_date')}),
   status TEXT NOT NULL CHECK(status IN ('待订货','已订货','已取消')),
@@ -81,7 +82,7 @@ CREATE TABLE purchase_lines(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   purchase_id INTEGER NOT NULL REFERENCES purchases(id),
   stock_item_id INTEGER REFERENCES stock_items(id),
-  customer_order_id INTEGER REFERENCES orders(id),
+  customer_order_id INTEGER REFERENCES ${salesSchemaReferences.order},
   quantity_units INTEGER NOT NULL CHECK(quantity_units>0),
   received_units INTEGER NOT NULL DEFAULT 0 CHECK(received_units>=0),
   document TEXT NOT NULL CHECK(json_valid(document) AND json_type(document)='object'),
@@ -113,7 +114,7 @@ CREATE TABLE stock_movements(
   source_kind TEXT NOT NULL CHECK(source_kind IN ('manual','${movementSource.arrival}','${movementSource.production}','${movementSource.delivery}','${movementSource.reversal}','purchase_return','database-maintenance')),
   source_id TEXT,
   purchase_line_id INTEGER REFERENCES purchase_lines(id),
-  customer_order_id INTEGER REFERENCES orders(id),
+  customer_order_id INTEGER REFERENCES ${salesSchemaReferences.order},
   date TEXT NOT NULL CHECK(${isDate('date')}),
   notes TEXT NOT NULL,
   actor_id TEXT NOT NULL,
@@ -150,7 +151,6 @@ CREATE INDEX stock_movement_revisions_movement ON stock_movement_revisions(movem
 
 const orderBatchesSql = `
 -- 订货单（订货批次）：发给供应商的一份订货单，单号唯一，到货安排存在 schedule（JSON）里。
--- export_id 指向生成这份订货单的导出记录（单据导出的表）：采购库存只存这个编号，不读那张表
 CREATE TABLE order_batches(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   number TEXT NOT NULL UNIQUE,
@@ -158,7 +158,6 @@ CREATE TABLE order_batches(
   order_date TEXT NOT NULL CHECK(${isDate('order_date')}),
   schedule TEXT NOT NULL DEFAULT '[]' CHECK(${isJsonArray('schedule')}),
   notes TEXT NOT NULL DEFAULT '',
-  export_id TEXT REFERENCES document_exports(id),
   version INTEGER NOT NULL DEFAULT 1 CHECK(version>=1),
   actor_id TEXT NOT NULL,
   actor_name TEXT NOT NULL,
@@ -166,7 +165,6 @@ CREATE TABLE order_batches(
   updated_at TEXT NOT NULL
 ) STRICT;
 CREATE INDEX order_batches_supplier ON order_batches(supplier_id);
-CREATE INDEX order_batches_export ON order_batches(export_id) WHERE export_id IS NOT NULL;
 
 `;
 

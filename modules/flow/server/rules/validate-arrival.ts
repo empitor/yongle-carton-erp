@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { RAW_UNIT, UNITS_PER_QUANTITY, errorMessage, priceBases, today, quantityUnits } from '../../../core/shared/index.js';
 import { arrivalQuantities, type FlowDocument } from '../../shared/index.js';
 import { operationsForFlow, sameRawSpec, stockItemSchema, type PurchaseView } from '../../../operations/shared/index.js';
-import { lineOrderId, operationsReads, OrderBatchService } from '../../../operations/server/index.js';
+import { operationsForFlow as operationsRules, operationsReads, OrderBatchService } from '../../../operations/server/index.js';
 import { one, type Store } from '../../../core/server/index.js';
 import { fail, type ArrivalLine, type LineCheck } from '../documents/base.js';
 /*
@@ -162,7 +162,7 @@ function checkLine(ctx: ArrivalCheck, v: Arrival, l: ArrivalLine, purchases: Pur
     deltaUnits: quantityUnits(inspection.stockedQuantity),
     reason: '采购到货',
     purchaseLineId: l.purchaseLineId,
-    orderId: lineOrderId(purchase, l.purchaseLineId),
+    orderId: operationsRules.lineOrderId(purchase, l.purchaseLineId),
     newItem: it ? null : { ...l.item, kind: 'raw', productId: null },
   });
   lines.push({

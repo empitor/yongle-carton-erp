@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store, count, one } from '../../core/server/index.js';
 import { salesForImport, orderSchema, productSchema } from '../shared/index.js';
-import { legacyCents, precisionTotal, priceFromE4, priceToE4 } from '../../core/shared/precision.js';
+import { legacyCents, precisionTotal, priceFromE4, priceToE4 } from '../../core/shared/index.js';
 
 const priceList = ['1.3000', '8.7800', '0.1700'],
   qty = [1400, 100, 1400];

@@ -2,8 +2,8 @@
 // 要测助手、数据管理入口的，拿到后用 modules/core/server/records/audit.ts 的 viaEntry 换。
 // 只造身份，不引任何业务模块和助手：借一个账号的测试不用为此加载别的东西。
 import type { Actor } from '../../modules/core/server/index.js';
-import { AUDIT_SOURCE } from '../../modules/core/shared/audit-sources.js';
-import type { Permission } from '../../modules/core/shared/accounts.js';
+import { AUDIT_SOURCE } from '../../modules/core/shared/index.js';
+import type { Permission } from '../../modules/core/shared/index.js';
 
 /** 一套权限：只收权限名单里的名字（modules/core/shared/accounts.ts），写错编译不过；放进 { ...actor, permissions: grant(...) } */
 export const grant = (...names: Permission[]) => names;

@@ -1,4 +1,4 @@
-import { normalizeDimensionUnit, normalizedDimensions } from '../../sales/shared/product-details.js';
+import { normalizedDimensions, normalizeDimensionUnit } from '../../sales/shared/index.js';
 
 /** 原材料比对时看的几项（库存品档案、采购明细、到货明细里的字段） */
 type RawStockIdentity = {

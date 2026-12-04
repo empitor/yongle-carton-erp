@@ -1,3 +1,5 @@
+import { arrivalProgresses } from './operations.js';
+
 /** 采购单、到货单下面列出每次到货（含更正）的区块 */
 const ARRIVAL_HISTORY_TITLE = '到货记录';
 
@@ -27,6 +29,7 @@ function purchaseState(row: { businessStatus?: string | null; status?: string | 
 
 export const purchaseDisplay = {
   ARRIVAL_HISTORY_TITLE,
+  arrivalProgresses,
   purchaseStatusOptions,
   purchaseStatusLabel,
   purchaseState,

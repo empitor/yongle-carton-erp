@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { flowActions } from '../server/index.js';
-import { today } from '../../core/shared/domain.js';
+import { today } from '../../core/shared/index.js';
 import { completionFixture as fixture } from './completion-fixture.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 

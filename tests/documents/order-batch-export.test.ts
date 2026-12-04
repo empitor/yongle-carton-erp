@@ -7,8 +7,8 @@ import { randomUUID } from 'node:crypto';
 import { Store, AppError, count, one as oneRow } from '../../modules/core/server/index.js';
 import { OperationsService, OrderBatchService } from '../../modules/operations/server/index.js';
 import { FlowService } from '../../modules/flow/server/index.js';
-import { BusinessDocuments } from '../../modules/documents/server/service.js';
-import { quantityUnits } from '../../modules/core/shared/quantity.js';
+import { BusinessDocuments } from '../../modules/documents/server/index.js';
+import { quantityUnits } from '../../modules/core/shared/index.js';
 import { actor } from '../support/actor-fixture.js';
 
 /** 几张合并、还没建批次的导出记下的订货单号；没有就直接判失败 */
@@ -144,7 +144,10 @@ test('合并订货单号按天取号：预览只看不占，生成了导出记�
   // 交付完成建批次用的就是纸上印的那个号，批次指向这条导出记录
   f.docs.delivered(third.exportId, actor);
   f.docs.complete(third.exportId, third.sha256, actor);
-  const batch = oneRow(f.store.db, rows.order_batches.pick({ number: true, export_id: true }), 'SELECT number,export_id FROM order_batches');
+  const batch = oneRow(
+    f.store.db, rows.document_export_order_batches.pick({ export_id: true }).extend({ number: rows.order_batches.shape.number }),
+    'SELECT b.number,l.export_id FROM order_batches b JOIN document_export_order_batches l ON l.batch_id=b.id',
+  );
   assert.ok(batch, '交付完成后应建出订货批次');
   assert.deepEqual([batch.number, batch.export_id], [third.batchNumber, third.exportId]);
   assert.deepEqual(sequences(f.store), [[scope, 4]], '交付完成不再占号');
@@ -314,7 +317,9 @@ test('同一组采购单先后导出两份订货单：先完成的建批次，�
   assert.equal(f.docs.status(first.exportId, actor).deliveryStatus, 'delivered');
   assert.equal(f.docs.status(first.exportId, actor).message, '这几张采购单已按订货单 ' + second.batchNumber + ' 订货，这份文件作废，请不要发给供应商。');
   assert.deepEqual(
-    f.store.db.prepare('SELECT number,export_id FROM order_batches').all().map((r) => [r.number, r.export_id]),
+    f.store.db.prepare(
+      'SELECT b.number,l.export_id FROM order_batches b LEFT JOIN document_export_order_batches l ON l.batch_id=b.id',
+    ).all().map((r) => [r.number, r.export_id]),
     [[second.batchNumber, second.exportId]],
     '批次表里只有一个号',
   );
@@ -339,5 +344,6 @@ test('同一组采购单先后导出两份订货单：先完成的建批次，�
   f.docs.delivered(again.exportId, actor);
   assert.equal(f.docs.complete(again.exportId, again.sha256, actor).deliveryStatus, 'completed');
   assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM order_batches'), 1);
+  assert.equal(f.store.db.prepare('SELECT export_id FROM document_export_order_batches').get()?.export_id, second.exportId);
   assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
 });

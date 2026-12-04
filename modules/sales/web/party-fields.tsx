@@ -1,6 +1,6 @@
 import { EditorFooter, FormField, FormSection } from '../../core/web/index';
-import { textRules } from '../../core/shared/index';
-import { fieldLabel } from '../shared/index.js';
+import { fieldRegistry, textRules } from '../../core/shared/index';
+import '../shared/index.js';
 
 // 客户、供应商、产品档案编辑窗共用的两块：底栏（取消、保存）和“怎么联系”加备注。
 
@@ -43,7 +43,7 @@ export function ContactSection({
   return (
     <>
       <FormSection title="怎么联系">
-        <FormField label={fieldLabel('contact')}>
+        <FormField label={fieldRegistry.label('contact')}>
           <input
             aria-label="联系人"
             maxLength={textRules.limits.contact}
@@ -51,7 +51,7 @@ export function ContactSection({
             onChange={(e) => change('contact', e.target.value)}
           />
         </FormField>
-        <FormField label={fieldLabel('phone')}>
+        <FormField label={fieldRegistry.label('phone')}>
           <input
             aria-label="联系方式"
             maxLength={textRules.limits.phone}
@@ -59,7 +59,7 @@ export function ContactSection({
             onChange={(e) => change('phone', e.target.value)}
           />
         </FormField>
-        <FormField label={fieldLabel('address')} span="full">
+        <FormField label={fieldRegistry.label('address')} span="full">
           <input
             aria-label={noun + '地址'}
             maxLength={textRules.limits.address}
@@ -69,7 +69,7 @@ export function ContactSection({
         </FormField>
       </FormSection>
       <FormSection columns={1}>
-        <FormField label={fieldLabel('notes')} span="full">
+        <FormField label={fieldRegistry.label('notes')} span="full">
           <textarea
             aria-label={noun + '备注'}
             maxLength={textRules.limits.notes}

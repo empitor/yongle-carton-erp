@@ -2,9 +2,11 @@
  * 单据导出：导出记录（文件内容和交付状态）、单据模板设置。
  * 这里只有当前完整结构的建表、建索引语句，没有业务代码。改结构的规矩见 modules/core/schema/steps.ts。
  */
-import { registries, schemaTools } from '../../core/server/index.js';
+import { count, registries, schemaTools } from '../../core/server/index.js';
+import { operationsSchemaReferences, orderBatchSchema } from '../../operations/schema/index.js';
 
 const { isDateOrNull } = schemaTools;
+const V27 = 27;
 
 const documentExportsSql = `
 -- 单据导出记录：一次导出一行，文件内容和交付状态都在这里。
@@ -51,10 +53,36 @@ CREATE TABLE document_template_settings(
 ) STRICT;
 `;
 
+const orderBatchExportsV27Sql = `
+-- 订货批次的来源导出：只记创建批次的那份文件，重新导出不会改写来源。
+CREATE TABLE document_export_order_batches(
+  batch_id INTEGER NOT NULL PRIMARY KEY REFERENCES ${operationsSchemaReferences.batch},
+  export_id TEXT NOT NULL REFERENCES document_exports(id)
+) STRICT;
+CREATE INDEX document_export_order_batches_export ON document_export_order_batches(export_id);
+`;
+
 registries.schemaDefinitions.register('单据导出', {
   group: 'documents',
   tables: {
     document_exports: { sql: documentExportsSql, create: (db) => db.exec(documentExportsSql) },
     document_template_settings: { sql: documentTemplateSettingsSql, create: (db) => db.exec(documentTemplateSettingsSql) },
+    document_export_order_batches: { sql: orderBatchExportsV27Sql, create: (db) => db.exec(orderBatchExportsV27Sql) },
   },
+  steps: [{
+    version: V27,
+    name: '订货批次的来源导出移到单据导出的关联表',
+    up(db) {
+      db.exec(orderBatchExportsV27Sql);
+      const insert = db.prepare('INSERT INTO document_export_order_batches(batch_id,export_id) VALUES(?,?)');
+      let copied = 0;
+      for (const { batchId, exportId } of orderBatchSchema.exportLinksV27(db)) {
+        insert.run(batchId, exportId);
+        copied++;
+      }
+      if (count(db, 'SELECT count(*) AS n FROM document_export_order_batches') !== copied)
+        throw new Error('订货批次的来源导出关联回填不一致。');
+      orderBatchSchema.removeExportColumnV27(db);
+    },
+  }],
 });

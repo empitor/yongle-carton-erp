@@ -3,9 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActionBar, MenuItem } from '../../modules/core/web/Actions.js';
-import { PageHeading } from '../../modules/core/web/ListLayout.js';
-import SelectionBar from '../../modules/core/web/SelectionBar.js';
+import { ActionBar, MenuItem, PageHeading, SelectionBar } from '../../modules/core/web/index.js';
 
 const noop = () => {};
 /** 一段 HTML 里按出现先后列出按钮、链接和分隔线 */

@@ -1,10 +1,11 @@
+import { fieldRegistry } from '../../core/shared/index.js';
 import { Plus } from 'lucide-react';
 import type { PurchaseView, StockItemView, SupplierView } from '../shared/index.js';
 import type { Order } from '../../sales/shared/index.js';
 import { Combobox, FormField, FormSection } from '../../core/web/index';
 import PurchaseLineCard from './PurchaseLineCard';
 import { blankPurchaseLine, type PurchaseLineForm } from './purchase-seed';
-import { fieldLabel } from '../../sales/shared/index.js';
+import '../../sales/shared/index.js';
 
 /** 采购单编辑窗（PurchaseEditor.tsx）的几块：向谁订货、订哪些纸板。表单的样子也在这里。 */
 
@@ -80,9 +81,9 @@ export function SupplierAndOrder({
           ]}
         />
       </FormField>
-      <FormField label={fieldLabel('customerOrderId')} hint={lineOrders ? '各行已分别关联订单（见每种纸板右上角），这里不用再选' : '不选就是独立采购'}>
+      <FormField label={fieldRegistry.label('customerOrderId')} hint={lineOrders ? '各行已分别关联订单（见每种纸板右上角），这里不用再选' : '不选就是独立采购'}>
         <Combobox
-          ariaLabel={fieldLabel('customerOrderId')}
+          ariaLabel={fieldRegistry.label('customerOrderId')}
           placeholder={lineOrders ? '按每行关联的订单' : '独立采购，不关联订单'}
           value={form.customerOrderId ? String(form.customerOrderId) : ''}
           onChange={(v) => patch({ customerOrderId: v ? Number(v) : null })}

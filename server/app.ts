@@ -31,7 +31,6 @@ import { assistantRouter } from '../modules/assistant/server/index.js';
 import { dataManagementRouter } from '../modules/admin/server/index.js';
 import { deletionRouter, lifecycleRouter } from '../modules/lifecycle/server/index.js';
 import { APP_VERSION } from '../modules/core/shared/index.js';
-import '../modules/accounts/shared/index.js';
 import '../modules/system/shared/index.js';
 import { SERVICE_APP_NAME } from './local-service.js';
 

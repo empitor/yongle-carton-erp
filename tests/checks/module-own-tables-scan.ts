@@ -205,6 +205,24 @@ export function triggerHeads({ text, splices }: SqlString) {
   });
 }
 
+type ForeignKeyTarget = { kind: 'fixed'; name: string; at: number } | Extract<TableTarget, { kind: 'dynamic' }>;
+
+/** DDL 的外键目标允许省略列名。返回 SQL 偏移，以及需要追到定义处的插值。 */
+export function foreignKeyTargets({ text, splices }: SqlString) {
+  if (!/\bREFERENCES\b/i.test(text)) return [];
+  if (!/\b(?:CREATE\s+(?:TEMP(?:ORARY)?\s+)?|ALTER\s+)TABLE\b|^\s*(?:REFERENCES\b|FOREIGN\s+KEY\b)/i.test(text)) return [];
+  const tokens = tokenizeSql(text, splices);
+  return tokens.flatMap<ForeignKeyTarget>((token, index) => {
+    if (!isWord(token, 'references')) return [];
+    const target = readTableTarget(tokens, index + 1);
+    if (!target) return [];
+    if (target.kind === 'dynamic') return [target];
+    if (!isPunct(tokens[target.next], '(')) return [{ kind: 'fixed', name: target.table, at: target.at }];
+    const columns = tokens.slice(target.next + 1, matchParen(tokens, target.next));
+    return columns.filter(isIdent).map((column) => ({ kind: 'fixed', name: target.table + '.' + column.value, at: target.at }));
+  });
+}
+
 function createTargetAt(tokens: readonly Token[], i: number): number | undefined {
   let q = i + 1;
   if (isWord(tokens[q], 'temp', 'temporary', 'virtual')) q++;

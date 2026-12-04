@@ -1,5 +1,6 @@
+import { fieldRegistry } from '../../core/shared/index.js';
 import { FormField, FormSection, RowDelete } from '../../core/web/index';
-import { fieldLabel, type CustomerSite } from '../../sales/shared/index.js';
+import { type CustomerSite } from '../../sales/shared/index.js';
 import DeliverySiteFields from './DeliverySiteFields';
 
 const QUANTITY = '本次送货';
@@ -48,7 +49,7 @@ export default function DeliveryPlanGroup(props: Props) {
       {over.length > 0 && (
         <FormField label="超订单原因" required span="full" hint="超过订单数量发货要超级管理员，仍不能超过库存">
           <textarea
-            aria-label={title + ' ' + fieldLabel('overdeliveryReason')}
+            aria-label={title + ' ' + fieldRegistry.label('overdeliveryReason')}
             value={input.reason}
             disabled={locked}
             onChange={(e) => change({ reason: e.target.value })}

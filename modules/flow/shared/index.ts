@@ -1,4 +1,5 @@
 // 对外接口：别的模块只能从这里引用这个模块
+import './field-names.js';
 export { flowDocHref, flowKinds, isFlowKind } from './flow-kinds.js';
 export type { FlowKind } from './flow-kinds.js';
 export { blankArrivalLine } from './arrival-draft.js';

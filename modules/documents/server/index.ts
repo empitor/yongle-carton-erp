@@ -1,6 +1,7 @@
 // 单据导出的表的初始化规则（modules/core/server/records/deletion-rules.ts）
 import './deletion.js';
 import './operation-labels.js';
+import './rehearsal-observation.js';
 export { documentsRouter } from './router.js';
 export { BusinessDocuments } from './service.js';
 export { listExports, purgeExportFiles } from './export-records.js';

@@ -6,17 +6,17 @@ import { orderStepDialog } from './order-step';
 type RecordStep = BusinessSlotTypes['RecordStep'];
 
 /** 订单下一步的按钮文字：几个都要登记完工、打开送货单时带上是哪一张 */
-const orderStepLabel = (s: RecordStep, n: number) =>
-  ({
+const orderStepLabel = (s: RecordStep, n: number) => {
+  const labels: Partial<Record<RecordStep['kind'], string>> = {
     confirm: '确认订单',
     delivery: '安排送货',
     schedule: '安排生产',
     purchase: '安排订料',
     complete: n > 1 ? '登记完工 ' + s.title.replace(/^登记完工 /, '') : '登记完工',
     confirm_delivery: '打开送货单' + (n > 1 ? ' ' + s.title.replace(/^送货 /, '').replace(/ 待送货$/, '') : ''),
-  })[s.kind] ||
-  s.label ||
-  s.title;
+  };
+  return labels[s.kind] || s.label || s.title;
+};
 
 /** 订单的动作只看这几项 */
 type OrderRow = Pick<Order, 'id' | 'number' | 'status'>;

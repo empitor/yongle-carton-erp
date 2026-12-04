@@ -20,7 +20,7 @@ description: 写测试、跑测试和交之前自查时照着做：点名跑哪�
 - **例外登记：** 快不了、测不到的登记在 `scripts/test-exemptions.mjs` 写原因。
 - **套件与目录：** `tests/release/` 发布检查（含要起构建、打包进程的，`npm run test:release`），`tests/serial/` 串行组（启动器验收），`tests/fixtures/` 只放数据（结构快照、配置库基线快照、公开格式样例、升级样例）。主套件按 12 个家族分子目录：`tests/support/`（跨家族准备代码和替身）、`tests/checks/`（结构检查和它们的辅助）、`tests/core/`（基础、账号、系统资料）、`tests/ai/`（AI 接入）、`tests/business/`（业务主线六层）、`tests/finance/`（财务与财务专用夹具）、`tests/documents/`（单据导出）、`tests/import/`（识别导入、收件箱、机器人）、`tests/admin/`（数据管理、系统维护、初始化）、`tests/assistant/`（助手）、`tests/app/`（装配与前端基础）、`tests/flows/`（跨家族整条链路）。运行器只认 `.test.ts`、`.test.mjs`。
 - **在哪台机器上跑：** 自己的检查不放在 GitHub 上跑（那边的机器慢，靠时间的测试会误报；GitHub 自带的代码扫描照常）。Windows 在开发机上跑 `npm run check`；Linux 在服务器的打包目录里、打包之前跑测试（相关的见 `docs/运维/打包和客户端更新.md`）。界面流程 `npm run test:ui` 只在开发机上跑，各组的流程登记在 `scripts/ui-check/run.mjs`。保护钩子的四份测试（`tests/checks/claude-hooks*.test.mjs`）只在 Windows 上跑，别的系统上整份跳过（钩子只在开发机上用、按 Windows 的路径写法判断）。红了先修，不接着发布。
-- **模块的入口：** 管到服务端的基础、账号、客户产品订单、采购库存、单据流转、财务，以及共用业务；要测内部件的在 `tests/checks/module-test-entries.test.ts` 的 `moduleTests` 登记原因。单据视图按种类收窄用 `tests/support/read-result.ts` 的 `viewAs`。测跨模块登记规则要加载负责登记的模块（如测识别导入参与订单删除时加载 `modules/import/server/index.ts`）。客户、产品、订单只读直接测 `sales(store)`，写与业务连带走 `saveBusinessRecord`（测试造数可用 `tests/support/sales-writes.ts` 的 `salesWrites`）。`tests/business/read-counts.test.ts` 核对一批订单的进度查询条数。
+- **模块的入口：** 业务测试、夹具经模块出口引用别的模块；`modules/<模块>/tests/` 可以直接测本模块内部。`test-entries` 基线记录仍待迁移的内部引用，只许减少。结构和发布检查需要直接检查内部时，在 `tests/checks/module-test-entries.test.ts` 的 `structuralTests` 写明理由。单据视图按种类收窄用 `tests/support/read-result.ts` 的 `viewAs`。测跨模块登记时加载负责登记的模块。客户、产品、订单只读测 `sales(store)`，写和连带走 `saveBusinessRecord`；造数用 `tests/support/sales-writes.ts` 的 `salesWrites`。
 
 ## 测试怎么写
 
@@ -50,16 +50,16 @@ description: 写测试、跑测试和交之前自查时照着做：点名跑哪�
    | 改样式 | `tests/checks/css-modules.test.ts`、`tests/checks/css-order.test.ts` |
    | 改 `stylelint.config.mjs` 的断点规则 | `tests/checks/css-breakpoints.test.mjs` |
    | 改建表、加升级步骤 | `tests/checks/schema-constraints.test.ts`、`modules/core/tests/schema-evolution.test.ts` |
-   | 改升级步骤、配置库规格 | `tests/core/upgrade-step-samples.test.ts`、`modules/core/tests/config-db-evolution.test.ts`、`tests/core/versioned-sqlite*.test.ts` |
+   | 改升级步骤、配置库规格 | `modules/core/tests/upgrade-step-samples.test.ts`、`modules/core/tests/config-db-evolution.test.ts`、`tests/core/versioned-sqlite*.test.ts` |
    | 加页面、写地址、助手工具、按钮 | `tests/checks/feature-links.test.ts`、`tests/checks/feature-links-actions.test.ts`、`tests/checks/feature-links-senders.test.ts`、`tests/checks/feature-links-status.test.ts`、`tests/checks/feature-links-labels.test.ts` |
    | 改 `docs/功能/功能链路-*.md`，加改页面、地址、助手工具 | `tests/checks/feature-links-doc.test.ts` |
    | 改页面地址、导航或新增页面链接 | `tests/checks/page-hrefs.test.ts` |
-   | 改助手工具、对话层 | `modules/assistant/tests/command-directory.test.ts`、`tests/assistant/assistant-boundaries.test.ts` |
-   | 改前端 | `tests/app/frontend-request.test.ts`、`tests/checks/ui-kit.test.ts`、`tests/checks/back-layers-registered.test.ts` |
-   | 改给人看的文字 | `tests/checks/field-names.test.ts`、`tests/business/display-text.test.ts`、`modules/flow/tests/flow-words.test.ts`、`tests/admin/data-management-form.test.ts` |
-   | 改单据字段、财务事件 | `modules/flow/tests/finance-source-contract.test.ts`、`tests/finance/source-fingerprint-pinned.test.ts`、`modules/finance/tests/finance-event-columns.test.ts` |
-   | 改只读窗口、业务模块 | `tests/finance/finance-facts-<组>.test.ts`、`tests/finance/finance-read-counts-sources.test.ts`、`modules/finance/tests/finance-read-counts-costing.test.ts`、`tests/finance/finance-unsynced-reversal.test.ts` |
-   | 改数据管理模板、单据导出 | `tests/admin/data-management-template-fields.test.ts`、`modules/documents/tests/document-field-names.test.ts` |
+   | 改助手工具、对话层 | `modules/assistant/tests/command-directory.test.ts`、`modules/assistant/tests/assistant-boundaries.test.ts` |
+   | 改前端 | `modules/core/tests/frontend-request.test.ts`、`tests/checks/ui-kit.test.ts`、`tests/checks/back-layers-registered.test.ts` |
+   | 改给人看的文字 | `tests/checks/field-names.test.ts`、`tests/business/display-text.test.ts`、`modules/flow/tests/flow-words.test.ts`、`modules/admin/tests/data-management-form.test.ts` |
+   | 改单据字段、财务事件 | `modules/flow/tests/finance-source-contract.test.ts`、`modules/finance/tests/source-fingerprint-pinned.test.ts`、`modules/finance/tests/finance-event-columns.test.ts` |
+   | 改只读窗口、业务模块 | `tests/finance/finance-facts-<组>.test.ts`、`modules/finance/tests/finance-read-counts-sources.test.ts`、`modules/finance/tests/finance-read-counts-costing.test.ts`、`modules/finance/tests/finance-unsynced-reversal.test.ts` |
+   | 改数据管理模板、单据导出 | `modules/admin/tests/data-management-template-fields.test.ts`、`modules/documents/tests/document-field-names.test.ts` |
    | 改文档 | `tests/checks/doc-paths.test.ts`、`tests/checks/docs-structure.test.ts` |
    | 改文档、改标题 | `tests/checks/doc-section-refs.test.ts` |
    | 改建表（含注释）、配置库规格、`tests/checks/module-map.ts` | 先 `npm run docs:gen`，再跑 `tests/checks/docs-generated.test.ts` |

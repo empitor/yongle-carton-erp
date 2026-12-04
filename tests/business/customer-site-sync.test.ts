@@ -6,10 +6,10 @@ import { randomUUID } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
 import { localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
 import { financeFacts } from '../../modules/finance-facts/server/index.js';
-import { recordContext } from '../../modules/overview/server/record-context.js';
-import { DataManagementService } from '../../modules/admin/server/data-management-service.js';
+import { recordContext } from '../../modules/overview/server/index.js';
+import { DataManagementService } from '../../modules/admin/server/index.js';
 import { sales } from '../../modules/sales/server/index.js';
-import { deliveryForm } from '../../modules/documents/server/delivery-form.js';
+import { BusinessDocuments } from '../../modules/documents/server/index.js';
 import { docFieldKey } from '../../modules/documents/shared/index.js';
 import { today } from '../../modules/core/shared/index.js';
 import type { Customer } from '../../modules/sales/shared/index.js';
@@ -215,7 +215,7 @@ test('客户改名：单上存了客户名的待送货单换新名、加一个�
   // 普通待送货单单上没存客户名，一个字不写，导出的送货单照客户档案印的已经是新名
   for (const d of plain) {
     assert.equal(f.get(d).customerName, undefined);
-    assert.ok(deliveryForm(f.store, d.id).form.fields.some(([key, value]) => key === docFieldKey('customer') && value === '虚构同步客户新名'), d.number);
+    assert.ok(new BusinessDocuments(f.store).form('delivery', d.id).form.fields.some(([key, value]) => key === docFieldKey('customer') && value === '虚构同步客户新名'), d.number);
   }
 });
 

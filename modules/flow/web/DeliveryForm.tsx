@@ -1,4 +1,4 @@
-import { flowForDataManagement } from '../shared/index.js';
+import { deliverySites } from '../shared/delivery-plan.js';
 import { FormField, FormSection } from '../../core/web/index';
 import DeliveryStockPicker from './DeliveryStockPicker';
 import DeliverySiteFields from './DeliverySiteFields';
@@ -29,7 +29,7 @@ export default function DeliveryForm({
           value={v.customerId}
           options={data.customers}
           onChange={(customerId) => {
-            const siteChange = flowForDataManagement.deliverySites.changeCustomer(v.customerId, customerId);
+            const siteChange = deliverySites.changeCustomer(v.customerId, customerId);
             if (siteChange.siteId !== null) return;
             // 换了客户：成品留着，原来挂的订单明细和数量清掉重选
             change({

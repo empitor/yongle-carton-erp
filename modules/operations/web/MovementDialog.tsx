@@ -3,9 +3,9 @@ import { ManagementDialog } from '../../core/web/index';
 import { Combobox } from '../../core/web/index';
 import { EditorFooter, FormField, FormMessage, FormSection } from '../../core/web/index';
 import { useAction, useAuthState, useLoad } from '../../core/web/index';
-import { today } from '../../core/shared/index';
+import { fieldRegistry, today } from '../../core/shared/index';
 import { operationsForAssistant, type StockItemView } from '../shared/index.js';
-import { fieldLabel } from '../../sales/shared/index.js';
+import '../../sales/shared/index.js';
 import { salesApi } from '../../sales/web/index';
 import { moveStock } from './stock-api';
 
@@ -111,9 +111,9 @@ function MovementReasonFields({ field }: { field: ReturnType<typeof useMovementF
             onChange={(e) => setNotes(e.target.value)}
           />
         </FormField>
-        <FormField label={fieldLabel('customerOrderId')}>
+        <FormField label={fieldRegistry.label('customerOrderId')}>
           <Combobox
-            ariaLabel={fieldLabel('customerOrderId')}
+            ariaLabel={fieldRegistry.label('customerOrderId')}
             placeholder="不关联"
             value={String(orderId)}
             onChange={setOrderId}

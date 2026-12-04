@@ -4,8 +4,8 @@ import { SalesParts } from '../../sales/web/index';
 import { movementTypeLabel, sizeText, type PurchaseView, type StockItemView, type SupplierView } from '../shared/index.js';
 import { purchaseDisplay } from '../shared/purchase-display.js';
 import { Facts, FormMessage, Hint, Loading, Section, StatusChip, useLoad, RecordKit, type BusinessSlotTypes, type ListPanelProps, BusinessSlots } from '../../core/web/index';
-import { pageHref, quantityString } from '../../core/shared/index';
-import { fieldLabel } from '../../sales/shared/index.js';
+import { fieldRegistry, pageHref, quantityString } from '../../core/shared/index';
+import '../../sales/shared/index.js';
 import { loadMovements } from './list-api';
 import { PurchaseDetails } from './PurchaseDetails';
 import { operationsStatusTone } from './status-tone';
@@ -137,7 +137,7 @@ function StockItemDetails({ row }: { row: StockItemView }) {
               hidden: row.kind !== 'finished',
             },
             { label: '尺寸', value: sizeText(row) },
-            { label: fieldLabel('specification'), value: row.specification },
+            { label: fieldRegistry.label('specification'), value: row.specification },
             { label: '材质 / 配纸', value: row.material },
             { label: '楞型', value: row.flute },
             { label: '备注', value: row.notes, wide: true },

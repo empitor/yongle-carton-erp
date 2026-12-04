@@ -7,13 +7,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
 import { AssistantToolRegistry, superAdminTools } from '../server/tool-registry.js';
 import { toolCatalog, toolDefinitions } from '../server/tool-catalog.js';
 import { pageToolDefinitions } from '../server/tools/page.js';
 import { sessionTools } from '../server/tools/session.js';
 import { orderImportTools } from '../server/tools/order-import.js';
-import { localAdministratorActor } from '../../core/server/index.js';
-import { pragmaInteger } from '../../core/server/storage/sqlite/sql.js';
+import { localAdministratorActor, one } from '../../core/server/index.js';
 import { isPageHref, isPageId, pages } from '../../core/shared/index.js';
 import { pageLink } from '../shared/assistant-navigation.js';
 import { assistantFixture } from '../../../tests/support/assistant-fixture.js';
@@ -148,6 +148,7 @@ test('ui.open 能开全部页面（财务页要财务权限）；不是本系统
   const f = assistantFixture();
   try {
     const finance = { ...actor, permissions: grant(...actor.permissions, 'finance:view') };
+    assert.equal(readAs(f.manager.tools.read('ui.open', { module: 'accounts' }, actor), {}).url, '#accounts');
     for (const page of Object.keys(pages).filter(isPageId)) {
       assert.equal(readAs(f.manager.tools.read('ui.open', { module: page }, finance), {}).url, pageLink(page));
       if (page.startsWith('finance')) assert.throws(() => f.manager.tools.read('ui.open', { module: page }, actor), /权限/);
@@ -196,7 +197,10 @@ test('0.8.4 的助手工具设置库（没记版本）打开时删掉重建，�
     const settingsRows = () => {
       const db = new DatabaseSync(path, { readOnly: true });
       try {
-        return { version: pragmaInteger(db, 'user_version'), rows: db.prepare('SELECT * FROM tool_settings').all() };
+        return {
+          version: one(db, z.object({ user_version: z.number().int() }), 'PRAGMA user_version')?.user_version,
+          rows: db.prepare('SELECT * FROM tool_settings').all(),
+        };
       } finally {
         db.close();
       }

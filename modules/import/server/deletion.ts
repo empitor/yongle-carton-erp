@@ -2,6 +2,8 @@ import { rows } from '../schema/rows.js';
 // 识别导入的表在删除、初始化时怎么处理（登记接口见 modules/core/server/records/deletion-rules.ts）。由本模块的 index.ts 引入。
 import { count, many, parseStoredJson, registerRecordDeletion, registerReset, registerTableDeletion, deletionOps } from '../../core/server/index.js';
 import { receiptForMarking } from './import-receipt.js';
+import { salesDeletion } from '../../sales/shared/index.js';
+import { salesReads } from '../../sales/server/index.js';
 
 const receiptRow = rows.import_executions.pick({ id: true, document: true });
 
@@ -23,14 +25,14 @@ registerTableDeletion({
   // 影响清单里按导入出来的订单号称呼（表名“导入记录”由界面显示），不露导入记录的内部编号
   label(table, row, g) {
     if (table !== 'import_executions') return undefined;
-    const number = g.byId('orders').get(row.order_id)?.number;
+    const number = salesReads.orderNumberForDeletion(g, row.order_id);
     return typeof number === 'string' && number ? number : '没有关联订单';
   },
 });
 
 // 订单删掉前：从它导入的记录标上“已永久删除”（谁、什么时候、哪次删除），并解除引用。
 // 包括还挂着这张订单的和这次删除里刚被解除引用的（导入记录只在删订单时解除引用，订单编号不复用）。
-registerRecordDeletion('识别导入', 'orders', (store, ctx, orderId) => {
+registerRecordDeletion('识别导入', salesDeletion.orderTable, (store, ctx, orderId) => {
   const justDetached = ctx
     .updated('import_executions')
     .filter((r) => r.order_id === orderId)

@@ -32,6 +32,11 @@ export function purgeExportFiles(store: Store, keepDays = EXPORT_FILE_KEEP_DAYS,
 export function exportDigest(store: Store, id: string): string | undefined {
   return one(store.db, rows.document_exports.pick({ digest: true }), 'SELECT digest FROM document_exports WHERE id=?', id)?.digest;
 }
+
+/** 在创建订货批次的事务里记下来源，已有批次重新导出时沿用原关联。 */
+export function linkOrderBatchExport(store: Store, batchId: number, exportId: string) {
+  store.db.prepare('INSERT INTO document_export_order_batches(batch_id,export_id) VALUES(?,?)').run(batchId, exportId);
+}
 /**
  * 要写进 options 列的文字：写之前按读出时的同一份结构核对。对不上是服务端自己拼错了，
  * 按服务端错误报（回 500、记日志），不当成“输入不对”。

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { chosenId, dateSchema, exactPriceSchema, positiveQuantity, previewDigestSchema, quantityText } from '../../core/shared/index.js';
-import { noteText } from '../../operations/shared/operations.js';
+import { arrivalInput } from '../../operations/shared/index.js';
 import { arrivalDatedMessage, arrivalLineSchema } from './physical-flow.js';
 
 /*
@@ -50,7 +50,7 @@ export const deliveryCorrectionPreviewSchema = z.strictObject({
   ...correctionHead,
   date: dateSchema.optional(),
   allowOverdelivery: z.boolean().optional(),
-  overdeliveryReason: noteText.optional(),
+  overdeliveryReason: arrivalInput.noteText.optional(),
   lines: z
     .array(
       z.strictObject({

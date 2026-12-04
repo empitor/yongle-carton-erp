@@ -7,8 +7,10 @@ import type { ToolPlan } from '../plan-rules.js';
 import { uuid, fail, idAndInput, positive, requireActor, type ToolContext } from './context.js';
 import { planTool, readTool } from './define.js';
 import { rehearse } from '../../../core/server/index.js';
-import { MAX_BATCH_PURCHASES, operationsForAssistant, MAX_SCHEDULE_ENTRIES } from '../../../operations/shared/index.js';
-import type { batchProgress, batchRows } from '../../../operations/shared/index.js';
+import {
+  MAX_BATCH_PURCHASES, MAX_SCHEDULE_ENTRIES, type batchProgress, type batchRows, arrivalInput,
+  operationsForAssistant,
+} from '../../../operations/shared/index.js';
 
 const scheduleSchema = z.strictObject({
   id: positive,
@@ -21,9 +23,9 @@ const receiveSchema = z.strictObject({
   expectedVersion: positive.optional(),
   requestId: uuid,
   date: dateSchema,
-  actualTime: operationsForAssistant.arrivalTimeSchema,
+  actualTime: arrivalInput.arrivalTimeSchema,
   reference: z.string().trim().max(100).optional(),
-  notes: z.string().trim().max(operationsForAssistant.NOTE_MAX_LENGTH).optional(),
+  notes: z.string().trim().max(arrivalInput.NOTE_MAX_LENGTH).optional(),
   // 拒收数量必须明确写（没有就是 0），不替用户猜全部合格；入库数量不写就等于合格数
   rows: z.array(z.strictObject({ row: positive, quantity: quantityText, rejectedQuantity: quantityText, stockedQuantity: quantityText.optional() })).min(1).max(operationsForAssistant.MAX_RECEIVE_ROWS),
 });

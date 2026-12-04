@@ -4,8 +4,9 @@
  * 算不出来的（缺数量、缺价格、单位换算不了）报出缺的是哪一样，不拿别的数顶替。
  */
 import { CENTS_PER_YUAN, QUANTITY_DECIMALS, errorMessage, exactText, precisionTotal, quantityUnits, roundedQuotient } from '../../core/shared/index.js';
-import { purchaseLineAmount, type SheetItem } from '../../operations/shared/operations.js';
-import { MONEY_DECIMALS } from '../../operations/shared/limits.js';
+import { operationsForFlow } from '../../operations/shared/index.js';
+
+type SheetItem = Parameters<typeof operationsForFlow.sheetArea>[0];
 
 /** 一行的金额：算出来是精确金额文字（元），算不出来是缺的那一样和原因 */
 export type LineValue = { exact: string } | { lacking: 'quantity' | 'price'; message: string };
@@ -32,7 +33,7 @@ export function deliveryLineExact(quantity: string, unitPriceExact: string) {
   if (!q) throw new Error('数量单位无法换算。');
   const units = BigInt(q[1] + (q[2] ?? '').padEnd(QUANTITY_DECIMALS, '0'));
   if (units > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('数量超出可保存范围。');
-  return exactText(precisionTotal([{ quantity: Number(units), unitPriceExact, unitPriceCents: 0 }]).units, MONEY_DECIMALS);
+  return exactText(precisionTotal([{ quantity: Number(units), unitPriceExact, unitPriceCents: 0 }]).units, operationsForFlow.MONEY_DECIMALS);
 }
 
 /** 送货单一行的金额 */
@@ -67,7 +68,7 @@ export function arrivalLineValue(line: ArrivalValueLine): LineValue {
   if (line.unitPrice == null || !line.priceBasis) return lack('price', '缺少到货价格或计价单位。');
   let exact: string | null;
   try {
-    exact = purchaseLineAmount({ ...item, quantity: String(stocked), unitPrice: String(line.unitPrice), priceBasis: line.priceBasis });
+    exact = operationsForFlow.purchaseLineAmount({ ...item, quantity: String(stocked), unitPrice: String(line.unitPrice), priceBasis: line.priceBasis });
   } catch (error) {
     return lack('price', errorMessage(error));
   }

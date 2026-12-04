@@ -87,7 +87,6 @@ export const rows = {
     order_date: z.string(),
     schedule: z.string(),
     notes: z.string(),
-    export_id: z.string().nullable(),
     version: z.number(),
     actor_id: z.string(),
     actor_name: z.string(),

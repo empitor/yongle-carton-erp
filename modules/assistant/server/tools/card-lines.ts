@@ -1,9 +1,9 @@
 // 确认卡片上一行行字怎么写（card-summary.ts 用）：动的是哪条（叫法加单号或名称）、单据每行品名数量、
 // 库存从多少变成多少、订货单的到货安排和登记到货、新建记录的标题和一行摘要。
 import { flowDocNames, recordNames } from '../../../flow/shared/index.js';
-import { fieldLabel, fieldShort, nameWithCustomer } from '../../../sales/shared/index.js';
+import { nameWithCustomer } from '../../../sales/shared/index.js';
 import { flowKinds } from '../../../flow/shared/index.js';
-import { quantityString } from '../../../core/shared/index.js';
+import { fieldRegistry, quantityString } from '../../../core/shared/index.js';
 import { type Obj, type ToolPlan } from '../plan-rules.js';
 import { type ToolContext } from './context.js';
 import { assistantModules } from '../../shared/index.js';
@@ -113,12 +113,12 @@ function receivedLines(input: unknown, oldRows: unknown[]): Line[] {
       label: '本次到货' + (row ? '（' + field(row, 'name') + '）' : ''),
       value:
         '实到 ' + field(r, 'quantity') + unit +
-        '，' + fieldShort('rejectedQuantity') + ' ' + (field(r, 'rejectedQuantity') ?? '0') + unit +
-        (stocked != null ? '，' + fieldShort('stockedQuantity') + ' ' + stocked + unit : ''),
+        '，' + fieldRegistry.short('rejectedQuantity') + ' ' + (field(r, 'rejectedQuantity') ?? '0') + unit +
+        (stocked != null ? '，' + fieldRegistry.short('stockedQuantity') + ' ' + stocked + unit : ''),
     });
   }
-  if (field(input, 'date')) out.push({ label: fieldLabel('date', { record: 'arrival' }), value: String(field(input, 'date')) });
-  if (field(input, 'reference')) out.push({ label: fieldLabel('reference'), value: String(field(input, 'reference')) });
+  if (field(input, 'date')) out.push({ label: fieldRegistry.label('date', { record: 'arrival' }), value: String(field(input, 'date')) });
+  if (field(input, 'reference')) out.push({ label: fieldRegistry.label('reference'), value: String(field(input, 'reference')) });
   return out;
 }
 
@@ -131,7 +131,7 @@ function lineBrief(ctx: ToolContext, l: unknown, docUnit: unknown) {
     rejected = field(l, 'rejectedQuantity'),
     stocked = field(l, 'stockedQuantity');
   const extra = [
-    rejected != null && Number(rejected) ? fieldShort('rejectedQuantity') + ' ' + rejected + u : '',
+    rejected != null && Number(rejected) ? fieldRegistry.short('rejectedQuantity') + ' ' + rejected + u : '',
     stocked != null && stocked !== quantity ? '入库 ' + stocked + u : '',
   ].filter(Boolean);
   return name + ' ' + (quantity ?? field(l, 'goodQuantity') ?? '') + u + (extra.length ? '（' + extra.join('，') + '）' : '');

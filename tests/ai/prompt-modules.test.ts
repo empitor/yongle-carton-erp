@@ -8,18 +8,19 @@ import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { promptModules } from '../../modules/ai/shared/prompt-modules.js';
-import { orderFormTool } from '../../modules/import/shared/order-form.js';
-import { defaultPromptPreset } from '../../modules/import/server/default-prompts/sales-order.js';
-import { supplierDefaultPreset } from '../../modules/import/server/default-prompts/supplier-delivery.js';
-import { PromptPresetManager } from '../../modules/ai/server/prompt-presets.js';
-import { promptPresets } from '../../modules/ai/server/index.js';
+import { promptModules, type PromptPreset } from '../../modules/ai/shared/index.js';
+import { PromptPresetManager, promptPresets } from '../../modules/ai/server/index.js';
 import '../../modules/import/server/index.js';
 import '../../modules/assistant/server/index.js';
 import { startHttp } from '../support/http-fixture.js';
 import { assistantFixture } from '../support/assistant-fixture.js';
 
 const removeDir = (dir: string) => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+const samplePreset = (): PromptPreset => ({
+  id: '00000000-0000-4000-8000-000000000001',
+  name: '虚构模板',
+  entries: [{ id: '00000000-0000-4000-8000-000000000002', name: '规则', content: '虚构内容', enabled: true }],
+});
 /** 接口回答：模块目录的一行、一个模块的设置视图（只认用到的字段） */
 const moduleRows = z.array(z.looseObject({ id: z.string() }));
 const settingsView = z.looseObject({
@@ -28,27 +29,17 @@ const settingsView = z.looseObject({
   presets: z.array(z.looseObject({ name: z.string() })),
 });
 
-test('客户订单默认提示词只放表上放不下的口径：本公司是谁、含税合同按含税单价和价税合计；档案对应、单位换算不在里面', () => {
-  const all = defaultPromptPreset().entries.map((e) => e.content).join('');
-  assert.match(all, /宁波甬勒包装制品有限公司/);
-  assert.match(all, /价税合计/);
-  assert.match(all, /含税单价/);
-  assert.doesNotMatch(all, /档案|needs-review|JSON|后端/, '档案对应由程序做，状态和格式写在表上');
-  // 数量单位照原文写、不换算，写在表上
-  assert.match(JSON.stringify(orderFormTool()), /数量单位：照原文写（只、个、箱等），不换算/);
-});
-
 // 比当前版本旧的库删掉重建是统一规则（versioned-sqlite.test.ts）
 test('提示词库比程序新：拒绝打开，文件不动', () => {
   const dir = mkdtempSync(join(tmpdir(), 'erp-prompt-newer-')),
     file = join(dir, 'receipts.sqlite');
   try {
-    new PromptPresetManager(file, supplierDefaultPreset).close();
+    new PromptPresetManager(file, samplePreset).close();
     const db = new DatabaseSync(file);
     db.exec('PRAGMA user_version=3');
     db.close();
     const bytes = readFileSync(file);
-    assert.throws(() => new PromptPresetManager(file, supplierDefaultPreset), /提示词库比当前程序新，不能打开：它是第 3 版/);
+    assert.throws(() => new PromptPresetManager(file, samplePreset), /提示词库比当前程序新，不能打开：它是第 3 版/);
     assert.deepEqual(readFileSync(file), bytes);
   } finally {
     removeDir(dir);
@@ -119,7 +110,7 @@ test('提示词模块接口：列目录、读一个模块不带密钥；不带 A
     assert.match(view.presets[0].name, /供应商送货单识别/);
     assert.ok(!JSON.stringify(view).includes('sk-fictional'));
     assert.equal((await fetch(url, { headers: { ...signedIn, 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
-    const preset = { ...supplierDefaultPreset(), id: randomUUID(), name: '虚构送货单模板' };
+    const preset = { ...structuredClone(managers['supplier-delivery'].view().presets[0]), id: randomUUID(), name: '虚构送货单模板' };
     preset.entries = preset.entries.map((e) => ({ ...e, id: randomUUID() }));
     const post = (action: string, body: object, token?: string) =>
       fetch(url + '/' + action, {

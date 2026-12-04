@@ -6,7 +6,7 @@ import { feishuMessageParts, feishuProtocol } from '../server/bots/feishu.js';
 import { INBOX_MAX_FILE } from '../shared/index.js';
 import { FEISHU_TOKEN } from './bot-fakes.js';
 import { FAKE_APP } from '../../../tests/import/bot-fakes-http.js';
-import { botHarness, until } from '../../../tests/import/bot-harness.js';
+import { botHarness, until } from './bot-harness.js';
 
 let seq = 0;
 const message = (fields: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({

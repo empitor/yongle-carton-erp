@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { RAW_UNIT } from '../../core/shared/index';
-import { fieldShort } from '../../sales/shared/index.js';
+import { fieldRegistry, RAW_UNIT } from '../../core/shared/index';
+import '../../sales/shared/index.js';
 import { FormSection, useAuthState, useLoad } from '../../core/web/index';
 import { readCatalog } from './lookups-api';
 import ArrivalCorrectionAdmin, { type AdminCatalog } from './ArrivalCorrectionAdmin';
@@ -59,7 +59,7 @@ function ArrivalQuantities({ arrival, rows, patch, busy }: {
   patch(index: number, next: Partial<CorrectionRow>): void; busy: boolean;
 }) {
   const original = (r: CorrectionRow) => (r.index === undefined ? null : arrival.lines[r.index]);
-  const inspection = INSPECTION.map((k) => [k, fieldShort(k)] as const);
+  const inspection = INSPECTION.map((k) => [k, fieldRegistry.short(k)] as const);
   return (
     <FormSection title="改成多少" hint="合格、拒收、入库不动时按原批次跟着算；原单和更正记录都会保存" columns={1}>
       <CorrectionTable

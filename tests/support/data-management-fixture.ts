@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z, ZodError } from 'zod';
 import { localAdministratorActor } from '../../modules/core/server/index.js';
-import { DataManagementService } from '../../modules/admin/server/data-management-service.js';
-import { userError } from '../../modules/core/shared/user-errors.js';
-import { errorMessage } from '../../modules/core/shared/error-message.js';
+import { DataManagementService } from '../../modules/admin/server/index.js';
+import { userError } from '../../modules/core/shared/index.js';
+import { errorMessage } from '../../modules/core/shared/index.js';
 import { superActor } from './actor-fixture.js';
 import { businessBase } from './business-base-fixture.js';
 

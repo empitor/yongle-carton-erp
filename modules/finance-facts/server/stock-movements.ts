@@ -1,8 +1,24 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { movementSource } from '../../operations/shared/index.js';
+import { movementSource, stockKind } from '../../operations/shared/index.js';
 import { StoredDataError } from '../../core/server/index.js';
 import { operationsReads } from '../../operations/server/index.js';
 import { customersOf } from './orders.js';
+
+type MovementRow = ReturnType<typeof operationsReads.movements>[number];
+const stockKinds = { raw: 'raw', finished: 'finished' } as const;
+export const kinds = () => ({ ...stockKinds });
+type StockKind = (typeof stockKinds)[keyof typeof stockKinds];
+const operationsKinds = {
+  [stockKinds.raw]: stockKind.raw,
+  [stockKinds.finished]: stockKind.finished,
+} as const satisfies Record<StockKind, MovementRow['kind']>;
+const financeKinds = {
+  [operationsKinds.raw]: stockKinds.raw,
+  [operationsKinds.finished]: stockKinds.finished,
+} satisfies Record<MovementRow['kind'], StockKind>;
+
+/** 库存种类映射到财务口径，单位仍用实存值核对成本输入。 */
+export const stockIdentity = ({ kind, unit }: Pick<MovementRow, 'kind' | 'unit'>) => ({ kind: financeKinds[kind], unit });
 
 type StockOrigin = keyof typeof movementSource;
 type MovementCode = (typeof movementSource)[StockOrigin];
@@ -35,13 +51,14 @@ type MovementScope = {
   asOf?: RecordingCutoff;
   extraIds?: readonly string[];
   excludeSources?: SourceExclusion;
-  exclude?: readonly { origin: StockOrigin; sign?: 'in' | 'out'; stockKind?: MovementRow['kind'] }[];
+  exclude?: readonly { origin: StockOrigin; sign?: 'in' | 'out'; stockKind?: StockKind }[];
 };
-type MovementRow = ReturnType<typeof operationsReads.movements>[number];
 
 export function movements(db: DatabaseSync, q: MovementScope) {
   const dates = 'before' in q.dates ? { before: q.dates.before } : { dateRange: q.dates };
-  const exclude = q.exclude?.map(({ origin, ...filter }) => ({ ...filter, origin: movementSource[origin] }));
+  const exclude = q.exclude?.map(({ origin, sign, stockKind }) => ({
+    origin: movementSource[origin], sign, stockKind: stockKind === undefined ? undefined : operationsKinds[stockKind],
+  }));
   const rows = operationsReads.movements(db, {
     ...dates, after: q.after, cutoff: q.asOf, extraIds: q.extraIds, excludeSources: sourceExclusion(q.excludeSources), exclude,
   });
@@ -62,8 +79,7 @@ export function withCustomers(db: DatabaseSync, rows: readonly MovementRow[]) {
     customerId: row.customer_order_id === null ? null : (customers.get(row.customer_order_id) ?? null),
     productId: row.product_id,
     name: row.stock_name,
-    unit: row.unit,
-    kind: row.kind,
+    ...stockIdentity(row),
     notes: row.notes,
   }));
 }

@@ -3,6 +3,7 @@
  * 这里只有当前完整结构的建表、建索引语句，没有业务代码。改结构的规矩见 modules/core/schema/steps.ts。
  */
 import { registries } from '../../core/server/index.js';
+import { salesSchemaReferences } from '../../sales/schema/index.js';
 
 const importExecutionsSql = `
 -- 订单导入的执行记录（来源和幂等）；seq 是登记先后，同一原件按它找最近一次。不存预览；
@@ -14,7 +15,7 @@ CREATE TABLE import_executions(
   source_id TEXT NOT NULL UNIQUE,
   file_hash TEXT NOT NULL,
   fingerprint TEXT NOT NULL,
-  order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+  order_id INTEGER REFERENCES ${salesSchemaReferences.order} ON DELETE SET NULL,
   actor_id TEXT NOT NULL,
   created_at TEXT NOT NULL,
   document TEXT NOT NULL CHECK(json_valid(document))

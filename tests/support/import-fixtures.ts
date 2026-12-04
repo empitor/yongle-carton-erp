@@ -1,27 +1,6 @@
 import { crc32 } from 'node:zlib';
 import { createCanvas, PDFDocument, loadImage, type SKRSContext2D } from '@napi-rs/canvas';
-import type { Workspace } from '../../modules/import/server/workspace-document.js';
-/** 直接写进工作区库的一份工作区：给的几栏以外按刚上传、还没识别的填（和 WorkspaceStore.upload 写的一样） */
-export function workspaceRecord(fields: Pick<Workspace, 'id' | 'fileHash' | 'revision'> & Partial<Workspace>): Workspace {
-  return {
-    fileName: '',
-    size: 0,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    parsed: { format: 'pdf' },
-    draft: null,
-    evaluation: null,
-    changes: [],
-    canUndo: false,
-    history: [],
-    audits: [],
-    task: { state: 'uploaded' },
-    mode: 'order',
-    arrivalDocId: null,
-    arrivalSourceId: null,
-    promptVersion: 'fixture',
-    ...fields,
-  };
-}
+export { workspaceRecord } from '../../modules/import/tests/import-support-fixture.js';
 export function zipFixture(files: Record<string, string | Buffer>): Buffer {
   const locals: Buffer[] = [],
     centrals: Buffer[] = [];

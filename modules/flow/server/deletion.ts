@@ -1,11 +1,14 @@
 import { rows } from '../schema/rows.js';
+import { z } from 'zod';
 // 单据流转的表在删除、初始化时怎么处理（登记接口见 modules/core/server/records/deletion-rules.ts），
 // 采购单、库存品怎么读和挂着单据时什么时候不能归档（登记到删除归档）。由本模块的 index.ts 引入。
 import { type Store } from '../../core/server/index.js';
 import type { DeletionGraph, DeletionRow } from '../../core/server/index.js';
-import { count, exists, many, one, registerRecordKinds, registerReset, registerTableDeletion, deletionOps } from '../../core/server/index.js';
+import { count, exists, many, one, parseStoredJson, registerRecordKinds, registerReset, registerTableDeletion, deletionOps } from '../../core/server/index.js';
 import { lifecycleRegistry } from '../../lifecycle/server/index.js';
-import { flowDocumentContent, type FlowDocument, type FlowKind, flowKinds, flowStatus } from '../shared/index.js';
+import { operationsForFlow } from '../../operations/server/index.js';
+import { salesReads } from '../../sales/server/index.js';
+import { flowDocumentContent, flowDocumentSchema, flowEntity, type FlowDocument, type FlowKind, flowKinds, flowStatus } from '../shared/index.js';
 import type { RecordEntity } from '../../operations/shared/index.js';
 import { documentOf, storedDocuments } from './documents/read.js';
 import { readReturnDocument } from './documents/return-document.js';
@@ -13,9 +16,29 @@ import { FlowService } from './rules/service.js';
 
 const draftState = rows.flow_documents.pick({ kind: true, status: true }),
   documentId = rows.flow_documents.pick({ id: true });
+const flowKindSchema = z.enum(flowKinds);
 /** 删除引擎读到的一行单据（规划时读了编号、单号、kind、document 列）的内容 */
 const rowDocument = (row: DeletionRow) =>
   documentOf({ id: Number(row.id), number: String(row.number), kind: String(row.kind), document: String(row.document) });
+
+/** 清掉在单据内容里与外键一起写入的关联，沿用各单据结构对空值的要求。 */
+function clearMirror(field: string, mode: 'remove' | 'null') {
+  return (row: DeletionRow) => {
+    const kind = flowKinds.find((k) => k === row.kind);
+    if (!kind || typeof row.document !== 'string')
+      throw new Error('登记了镜像字段的只有单据表，这一行不是单据（rowid ' + row.__rowid + '）');
+    const where = 'flow_documents.document（单据 ' + row.__rowid + '）';
+    const content = parseStoredJson(flowDocumentSchema(kind).transform(flowDocumentContent), row.document, where);
+    const next = mode === 'remove'
+      ? Object.fromEntries(Object.entries(content).filter(([key]) => key !== field))
+      : { ...content, [field]: null };
+    return { column: 'document', value: JSON.stringify(next) };
+  };
+}
+
+function patchDocument(g: DeletionGraph, table: 'flow_documents' | 'purchase_returns', row: DeletionRow, doc: unknown, field: string) {
+  g.patch(table, row, { document: JSON.stringify(doc) }, { column: 'document', field });
+}
 type Deleted = Record<'orders' | 'lines' | 'products' | 'stocks' | 'suppliers' | 'customers', Set<unknown>>;
 /** 单据引用的供应商、客户、产品、库存品、订单、订单明细删了：整张单据跟着删 */
 function referencesDeleted(doc: FlowDocument, d: Deleted) {
@@ -65,10 +88,19 @@ function updateRefsForDeletion(db: DatabaseSync, rowid: number, values: Paramete
   ).run(...bindings, rowid);
 }
 
+lifecycleRegistry.registerImpactDisplay({
+  flow_documents(row, action, context) {
+    if (action !== 'detach') return {};
+    const removedMovements = operationsForFlow.movementDeletion.removedForDocument(context, Number(row.id));
+    return removedMovements ? { removedMovements } : {};
+  },
+});
+
 registerTableDeletion({
   module: '单据流转',
   tables: {
     flow_documents: {
+      record: 'tracked',
       update(db, rowid, values) {
         switch (deletionOps.patchFields(values)) {
           case 'document':
@@ -110,7 +142,8 @@ registerTableDeletion({
       },
       remove: (db, rowid) => db.prepare('DELETE FROM flow_documents WHERE rowid=?').run(rowid),
       readForPlan: (db) => many(db, deletionOps.rowSchema, flowDocumentsForDeletion),
-      readSelected: (db, id) => one(db, deletionOps.rowSchema, flowDocumentsForDeletion + ' WHERE id=?', id),
+      readSelected: (db, id, kind) => one(db, deletionOps.rowSchema, flowDocumentsForDeletion + ' WHERE id=? AND kind=?', id, kind),
+      auditEntity: (row) => flowEntity(flowKindSchema.parse(row.kind)),
       readForAudit: (db, rowid) => one(
         db, deletionOps.rowSchema, 'SELECT rowid AS __rowid,* FROM flow_documents WHERE rowid=?', rowid,
       ),
@@ -149,9 +182,9 @@ registerTableDeletion({
   // 批次、原单、替代单删了，引擎把列置空的同一句里把 document 里的字段也清掉
   mirrors: {
     flow_documents: {
-      order_batch_id: { field: 'orderBatchId', clear: 'remove' }, // 输入结构里它不能是 null，所以去掉键
-      correction_of: { field: 'correctionOf', clear: 'null' },
-      replaced_by: { field: 'replacedBy', clear: 'remove' }, // 原单仍是已撤销，只是不再指向被删的替代单
+      order_batch_id: clearMirror('orderBatchId', 'remove'), // 输入结构里它不能是 null，所以去掉键
+      correction_of: clearMirror('correctionOf', 'null'),
+      replaced_by: clearMirror('replacedBy', 'remove'), // 原单仍是已撤销，只是不再指向被删的替代单
     },
   },
   // 影响清单里的叫法：不露内部编号（flow-1-1、#3），用到货单号、采购单号、日期给人看。
@@ -170,27 +203,12 @@ registerTableDeletion({
       order: 10,
       run(g) {
         let progress = false;
-        const deletedOrders = g.ids('orders'),
-          deletedLines = g.ids('order_lines'),
-          deletedProducts = g.ids('products'),
-          deletedStocks = g.ids('stock_items'),
-          deletedPurchases = g.ids('purchases'),
-          deletedPurchaseLines = g.ids('purchase_lines'),
-          deletedFlows = g.ids('flow_documents'),
-          deletedSuppliers = g.ids('suppliers'),
-          deletedCustomers = g.ids('customers');
+        const deleted = { ...salesReads.deletionIds(g), ...operationsForFlow.deletionIds(g) };
+        const deletedFlows = g.ids('flow_documents');
         for (const row of g.rows('flow_documents')) {
           if (g.gone('flow_documents', row)) continue;
           const doc = rowDocument(g.changed('flow_documents', row)),
             before = JSON.stringify(doc);
-          const deleted = {
-            orders: deletedOrders,
-            lines: deletedLines,
-            products: deletedProducts,
-            stocks: deletedStocks,
-            suppliers: deletedSuppliers,
-            customers: deletedCustomers,
-          };
           if (referencesDeleted(doc, deleted)) {
             progress = g.remove('flow_documents', row) || progress;
             continue;
@@ -198,8 +216,8 @@ registerTableDeletion({
           // 更正关系、订货批次是单据表上的外键列，由通用的外键规划置空并清掉 document 里的同名字段（上面的 mirrors）
           // 解除的是哪种关联记下来（订单、生产任务、库存品、采购明细），影响清单按它显示，不笼统写“单据内关联”
           const fields = new Set<string>();
-          if (doc.kind === 'task' && doc.orderIds.some((id) => deletedOrders.has(id))) {
-            doc.orderIds = doc.orderIds.filter((id) => !deletedOrders.has(id));
+          if (doc.kind === 'task' && doc.orderIds.some((id) => deleted.orders.has(id))) {
+            doc.orderIds = doc.orderIds.filter((id) => !deleted.orders.has(id));
             fields.add('order_id');
           }
           if (doc.kind === 'production' && deletedFlows.has(doc.taskId)) {
@@ -208,13 +226,13 @@ registerTableDeletion({
           }
           if (doc.kind === 'arrival')
             for (const l of doc.lines) {
-              if (deletedStocks.has(l.stockId)) {
+              if (deleted.stocks.has(l.stockId)) {
                 l.stockId = null;
                 fields.add('stock_id');
               }
               if (
-                (l.purchaseLineId !== null && deletedPurchaseLines.has(l.purchaseLineId)) ||
-                (l.purchaseId != null && deletedPurchases.has(l.purchaseId))
+                (l.purchaseLineId !== null && deleted.purchaseLines.has(l.purchaseLineId)) ||
+                (l.purchaseId != null && deleted.purchases.has(l.purchaseId))
               ) {
                 l.purchaseLineId = null;
                 l.purchaseId = null;
@@ -223,7 +241,7 @@ registerTableDeletion({
               }
             }
           if (JSON.stringify(doc) !== before)
-            for (const field of fields) g.patchDocument('flow_documents', row, flowDocumentContent(doc), field);
+            for (const field of fields) patchDocument(g, 'flow_documents', row, flowDocumentContent(doc), field);
         }
         return progress;
       },
@@ -233,7 +251,7 @@ registerTableDeletion({
       phase: 'cascade',
       order: 20,
       run(g) {
-        const sites = g.ids('customer_sites');
+        const sites = salesReads.deletedSiteIds(g);
         if (!sites.size) return false;
         let progress = false;
         for (const ref of g.rows('flow_refs')) {
@@ -243,7 +261,7 @@ registerTableDeletion({
           if (!row || g.gone('flow_documents', row)) continue;
           const doc = rowDocument(g.changed('flow_documents', row));
           if (doc.kind === 'delivery' && doc.siteId === ref.site_id)
-            g.patchDocument('flow_documents', row, flowDocumentContent({ ...doc, siteId: null }), 'site_id');
+            patchDocument(g, 'flow_documents', row, flowDocumentContent({ ...doc, siteId: null }), 'site_id');
         }
         return progress;
       },
@@ -253,8 +271,7 @@ registerTableDeletion({
       phase: 'cascade',
       order: 40,
       run(g) {
-        const deletedStocks = g.ids('stock_items'),
-          deletedPurchaseLines = g.ids('purchase_lines');
+        const { stocks: deletedStocks, purchaseLines: deletedPurchaseLines } = operationsForFlow.deletionIds(g);
         for (const row of g.rows('purchase_returns')) {
           if (g.gone('purchase_returns', row)) continue;
           const changed = g.changed('purchase_returns', row),
@@ -271,7 +288,7 @@ registerTableDeletion({
               fields.add('purchase_line_id');
             }
           }
-          if (JSON.stringify(doc) !== before) for (const field of fields) g.patchDocument('purchase_returns', row, doc, field);
+          if (JSON.stringify(doc) !== before) for (const field of fields) patchDocument(g, 'purchase_returns', row, doc, field);
         }
       },
     },
@@ -281,25 +298,7 @@ registerTableDeletion({
       phase: 'after',
       order: 10,
       run(g) {
-        const deletedFlowIds = g.ids('flow_documents'),
-          returnIds = g.ids('purchase_returns');
-        for (const row of g.rows('stock_movements'))
-          if (!g.gone('stock_movements', row)) {
-            const sourceKind: unknown = row.source_kind;
-            const flowSource =
-              typeof sourceKind === 'string' &&
-              /^flow_(arrival|production|delivery|task|reversal)$/.test(sourceKind) &&
-              deletedFlowIds.has(Number(row.source_id));
-            if (
-              flowSource ||
-              // 到货单删除时，挂在它下面的采购退货跟着删，退货扣库存的流水同样解除来源或一起重算。
-              (row.source_kind === 'purchase_return' && returnIds.has(Number(row.source_id)))
-            ) {
-              g.countInventoryChoice();
-              if (g.policy === 'recalculate') g.remove('stock_movements', row);
-              else g.patch('stock_movements', row, { source_kind: 'database-maintenance', source_id: null });
-            }
-          }
+        operationsForFlow.movementDeletion.unlinkSources(g, g.ids('flow_documents'), g.ids('purchase_returns'));
       },
     },
     {
@@ -307,14 +306,14 @@ registerTableDeletion({
       phase: 'after',
       order: 20,
       run(g) {
-        const deletedMovements = g.ids('stock_movements');
+        const deletedMovements = operationsForFlow.movementDeletion.ids(g);
         if (!deletedMovements.size) return;
         for (const row of g.rows('flow_documents')) {
           if (g.gone('flow_documents', row)) continue;
           const doc = rowDocument(g.changed('flow_documents', row));
           if (doc.movements?.some((id) => deletedMovements.has(id))) {
             doc.movements = doc.movements.filter((id) => !deletedMovements.has(id));
-            g.patchDocument('flow_documents', row, flowDocumentContent(doc), 'movements');
+            patchDocument(g, 'flow_documents', row, flowDocumentContent(doc), 'movements');
           }
         }
       },

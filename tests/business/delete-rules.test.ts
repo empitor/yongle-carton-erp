@@ -17,7 +17,6 @@ import {
   one,
 } from '../../modules/core/server/index.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
-import { deletionImpactView } from '../../modules/lifecycle/web/deletion-impact.js';
 import { OrderBatchService } from '../../modules/operations/server/index.js';
 import { customerSchema, orderSchema, productSchema } from '../../modules/sales/shared/index.js';
 import { InboxService } from '../../modules/inbox/server/index.js';
@@ -297,8 +296,8 @@ test('删合并订货单里的一张采购单、订货单保留：版本号加�
   try {
     // 删订纸板 B 的那张：订货单还在，版本号加一，安排里 B 那一行去掉，A 的照旧
     const plan = remove(b);
-    const view = deletionImpactView(plan);
-    assert.deepEqual(view.kept, [{ kind: '订货单', name: 'DG-20261102-01', note: '保留，去掉这张采购单（订货单里还有别的采购单）' }]);
+    assert.ok(plan.impact.some((r) => r.table === 'order_batch_purchases' && r.keptBatch === 'DG-20261102-01'));
+    assert.ok(plan.impact.some((r) => r.table === 'order_batches' && r.action === 'detach' && r.keptBatch === 'DG-20261102-01'));
     let batch = batches.view(batchId);
     assert.equal(batch.version, opened.version + 1);
     assert.deepEqual(

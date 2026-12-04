@@ -1,5 +1,5 @@
 // 窄引用：财务的模块引用按 refsOf 记录的名字查，写入口按 TypeScript 声明来源和直接调用位置查。
-// 财务从业务拿数据只走财务取数模块，财务取数只用各业务模块的只读出口，用共用业务只许单据和财务的约定加几样算金额、显示用的（docs/功能/财务取数和补扫.md“财务从哪拿业务数据”）。
+// 财务经财务取数使用业务数据和口径，财务取数只用各业务模块的只读出口（docs/功能/财务取数和补扫.md“财务从哪拿业务数据”）。
 // 客户、产品和订单派生字段的写入口只能在登记位置用，防止跳过库存同步、厂区核对和订单进度计算。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,10 +7,6 @@ import { test } from 'node:test';
 import { memberViolations, type MemberGuard } from './module-member-guards.js';
 import { canUse, moduleOf, ownerModule } from './module-map.js';
 import { all, refsOf, tools, type Ref } from './module-refs.js';
-
-/** 一个文件 export 出来的声明名（export const、function、type、interface、class、enum） */
-const declaredExports = (file: string) =>
-  [...readFileSync(file, 'utf8').matchAll(/^export (?:const|function|type|interface|class|enum) (\w+)/gm)].map((m) => m[1]);
 
 const narrowRefs: { from: string; to: string; allowed: () => string[]; how: string }[] = [
   ...[
@@ -30,11 +26,8 @@ const narrowRefs: { from: string; to: string; allowed: () => string[]; how: stri
   {
     from: '财务',
     to: '共用-业务',
-    allowed: () => [
-      ...declaredExports('modules/flow/shared/finance-source.ts'),
-      ...['arrivalLineValue', 'deliveryLineValue', 'priceText', 'sizeText'],
-    ],
-    how: '财务用共用业务只许单据和财务的约定（modules/flow/shared/finance-source.ts 的导出）和 arrivalLineValue、deliveryLineValue、priceText、sizeText：要的东西放进约定，或改由窗口 financeFacts 给数据',
+    allowed: () => [],
+    how: '财务经 financeFacts 使用来源校验、金额计算和业务显示',
   },
 ];
 
@@ -65,6 +58,7 @@ const progress = 'modules/flow/server/rules/order-progress.ts';
 const operationsRegistryFile = 'modules/operations/server/registry.ts';
 const operationsEntry = 'modules/operations/server/index.ts';
 const operationsHooks = 'modules/flow/server/operations-hooks.ts';
+const batchExportHooks = 'modules/documents/server/deletion.ts';
 const completeBatchExport = 'modules/operations/server/batches/complete-export.ts';
 const operationsService = 'modules/operations/server/service.ts';
 
@@ -76,6 +70,13 @@ const memberGuards: readonly MemberGuard[] = [
     reexportFrom: operationsEntry,
     callers: [{ file: operationsHooks }],
     how: '只有 modules/flow/server/operations-hooks.ts 直接登记采购库存的单据钩子',
+  },
+  {
+    name: 'registerBatchExports',
+    definedIn: operationsRegistryFile,
+    reexportFrom: operationsEntry,
+    callers: [{ file: batchExportHooks }],
+    how: '只有 modules/documents/server/deletion.ts 登记订货批次的来源导出钩子',
   },
   {
     name: 'completeExport',
@@ -122,7 +123,7 @@ const memberGuards: readonly MemberGuard[] = [
   })),
 ];
 
-test('窄引用：财务只用只读窗口和允许的共用业务约定', () => {
+test('窄引用：财务经只读窗口用业务数据和口径', () => {
   assert.deepEqual(ruledFiles().flatMap((f) => narrowViolations(f)), []);
 });
 
@@ -130,23 +131,23 @@ test('窄引用：生产代码在登记位置使用受限写入口和采购库�
   assert.deepEqual(memberViolations([...all, ...tools], (file) => readFileSync(file, 'utf8'), memberGuards), []);
 });
 
-test('回归：财务走财务取数，取数走业务只读出口，约定可直接引用', () => {
+test('回归：财务走财务取数，取数走业务只读出口', () => {
   const blocked: [text: string, expect: string][] = [
     ["import * as facts from '../../finance-facts/server/index.js';", '看不出引了哪些名字'],
     ["export const load = () => import('../../finance-facts/server/index.js');", '看不出引了哪些名字'],
     ["import { flowInput } from '../../flow/shared/index.js';", '的 flowInput'],
     ["import { flowDocumentSchema } from '../../flow/shared/index.js';", '的 flowDocumentSchema'],
+    ["import { financeSourceSchemas } from '../../flow/shared/index.js';", '的 financeSourceSchemas'],
+    ["import { arrivalLineValue } from '../../flow/shared/index.js';", '的 arrivalLineValue'],
+    ["import { priceText } from '../../operations/shared/index.js';", '的 priceText'],
     ["import { movementSource } from '../../operations/shared/index.js';", '的 movementSource'],
   ];
   for (const [text, expect] of blocked) {
     const found = narrowViolations('modules/finance/server/sample.ts', refsOf('modules/finance/server/sample.ts', text));
     assert.ok(found.some((x) => x.includes(expect)), '应拦住：' + text + '\n实际：' + JSON.stringify(found));
   }
-  const allowed = [
-    "import { financeFacts } from '../../finance-facts/server/index.js';",
-    "import { financeFingerprint, type FinanceSource } from '../../flow/shared/index.js'; import { priceText } from '../../operations/shared/index.js';",
-  ];
-  for (const text of allowed) assert.deepEqual(narrowViolations('modules/finance/server/sample.ts', refsOf('modules/finance/server/sample.ts', text)), [], '不该拦：' + text);
+  const file = 'modules/finance/server/sample.ts';
+  assert.deepEqual(narrowViolations(file, refsOf(file, "import { financeFacts } from '../../finance-facts/server/index.js';")), []);
   const facts = 'modules/finance-facts/server/sample.ts';
   for (const [dir, allowed, denied] of [
     ['flow', 'flowReads', 'FlowService'],
@@ -165,8 +166,8 @@ test('回归：财务走财务取数，取数走业务只读出口，约定可�
 // 用虚构模块重建真实出口关系，TypeChecker 必须从每个片段实际解析符号。
 const fixtures = new Map([
   [completeBatchExport, 'export function completeExport() {}'],
-  [operationsRegistryFile, 'export const operationsRegistry = { registerFlow() {} };'],
-  [operationsEntry, "export { operationsRegistry } from './registry.js';"],
+  [operationsRegistryFile, 'export const operationsRegistry = { registerFlow() {} }; export function registerBatchExports() {}'],
+  [operationsEntry, "export { operationsRegistry, registerBatchExports } from './registry.js';"],
   [records, 'export function updateProduct() {} export function updateCustomer() {} ' +
     'export function setDerivedOrderStatus() {} export function recomputeOrderTotals() {} export function sales() {}'],
   [products, 'function updateProduct() {} export function saveProductRecord() { updateProduct(); }'],
@@ -291,4 +292,10 @@ test('回归：采购库存的单据钩子只允许在单据流转装配文件�
   assertBlocked(operationsHooks, named + 'const { registerFlow: register } = registry; register();', guard);
   assertBlocked(operationsHooks, named + 'const copy = registry; copy.registerFlow();', guard);
   assertBlocked(operationsHooks, named + 'registry.registerFlow.call(registry);', guard);
+});
+
+test('回归：订货批次的来源钩子由单据导出直接登记', () => {
+  const use = "import { registerBatchExports } from '../../operations/server/index.js';\nregisterBatchExports();";
+  assert.deepEqual(inspect({ [batchExportHooks]: use }), []);
+  assertBlocked(operationsHooks, use, 'registerBatchExports');
 });

@@ -34,4 +34,8 @@ export const rows = {
     actor_name: z.string(),
     document: z.string(),
   }),
+  document_export_order_batches: z.object({
+    batch_id: z.number(),
+    export_id: z.string(),
+  }),
 };

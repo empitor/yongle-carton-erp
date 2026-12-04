@@ -2,15 +2,16 @@
 import { randomUUID } from 'node:crypto';
 import type { Store, Actor } from '../../modules/core/server/index.js';
 import { OperationsService, OrderBatchService } from '../../modules/operations/server/index.js';
-import { archiveFlowDocuments } from '../../modules/flow/server/index.js';
-import { documentCorrections } from '../../modules/flow/server/index.js';
-import { receiptEvents } from '../../modules/flow/server/rules/receipt-events.js';
-import { FlowService } from '../../modules/flow/server/index.js';
+import { archiveFlowDocuments, documentCorrections, FlowService } from '../../modules/flow/server/index.js';
+import { applyCorrection, ofKind, previewCorrection } from '../../modules/flow/tests/receive-support-fixture.js';
+import { assignPurchaseToBatch, listArrivalMovements, purchaseIdsOfLines } from '../../modules/operations/tests/stock-changes-fixture.js';
 import type { FlowKind } from '../../modules/flow/shared/index.js';
 import { flowForAssistant, flowViewSchema, type FlowDocView } from '../../modules/flow/shared/index.js';
 import { type StockItemBaseView, batchRowKey } from '../../modules/operations/shared/index.js';
 import { z } from 'zod';
-import { quantityString, quantityUnits } from '../../modules/core/shared/quantity.js';
+import { quantityString, quantityUnits } from '../../modules/core/shared/index.js';
+
+export { applyCorrection, ofKind, previewCorrection };
 
 /** 用到货单结构核对采购库存返回的单据 JSON。 */
 export function withArrivalView(result: ReturnType<OperationsService['registerArrival']>) {
@@ -18,15 +19,6 @@ export function withArrivalView(result: ReturnType<OperationsService['registerAr
 }
 
 type Item = { lineId: number; quantity: string; acceptedQuantity?: string; rejectedQuantity?: string; stockedQuantity?: string };
-
-/** 更正的预览、结果按单据种类收窄（planCorrection、correctDocument 按种类返回）：测试里知道更正的是哪种，对不上让测试失败 */
-export function ofKind<T extends { kind: string }, K extends T['kind']>(value: T, kind: K): Extract<T, { kind: K }> {
-  if (!isKind(value, kind)) throw new Error('测试数据：更正的不是' + kind);
-  return value;
-}
-function isKind<T extends { kind: string }, K extends string>(value: T, kind: K): value is Extract<T, { kind: K }> {
-  return value.kind === kind;
-}
 
 /**
  * items 按采购明细写（和以前按采购单登记一样）：不合格不写就按 实到 - 合格 算，都不写就是 0。
@@ -92,11 +84,7 @@ export function saveDoc<K extends FlowKind>(flow: FlowService, kind: K, raw: unk
   const linked = kind === 'arrival' ? linkedArrival.safeParse(raw) : null;
   const lineIds = linked?.success ? linked.data.lines.flatMap((l) => (l.purchaseLineId ? [l.purchaseLineId] : [])) : [];
   if (!linked?.success || !lineIds.length) return flow.save(kind, raw, who, id);
-  const db = flow.store.db,
-    purchaseIds = db
-      .prepare('SELECT DISTINCT purchase_id FROM purchase_lines WHERE id IN (SELECT value FROM json_each(?))')
-      .all(JSON.stringify(lineIds))
-      .map((r) => Number(r.purchase_id));
+  const purchaseIds = purchaseIdsOfLines(flow.store, lineIds);
   const batches = new OrderBatchService(flow.store),
     owners: number[] = [];
   for (const p of purchaseIds) {
@@ -107,10 +95,7 @@ export function saveDoc<K extends FlowKind>(flow: FlowService, kind: K, raw: unk
   }
   const batchId = owners[0];
   for (const p of purchaseIds)
-    if (batches.batchIdOf(p) !== batchId) {
-      db.prepare('DELETE FROM order_batch_purchases WHERE purchase_id=?').run(p);
-      db.prepare('INSERT INTO order_batch_purchases(batch_id,purchase_id) VALUES(?,?)').run(batchId, p);
-    }
+    if (batches.batchIdOf(p) !== batchId) assignPurchaseToBatch(flow.store, batchId, p);
   return flow.save(kind, { ...linked.data, orderBatchId: linked.data.orderBatchId ?? batchId }, who, id, { registered: true });
 }
 /** 到货单内容里 saveDoc 要看的两项（别的键原样留着交给 FlowService.save 校验） */
@@ -182,11 +167,7 @@ export function correctionFixture(f: PurchaseBase, who: Actor, received = '1000'
   const p = orderedPurchase(f, who);
   const first = p.receive(received, '虚构送货单-01', { date: '2026-10-05' });
   const balance = () => f.ops.balance(f.raw.id);
-  const moves = () =>
-    f.store.db
-      .prepare('SELECT id,source_kind,source_id,delta_units,date,purchase_line_id FROM stock_movements ORDER BY rowid')
-      .all()
-      .map((m) => ({ ...m }));
+  const moves = () => listArrivalMovements(f.store);
   /** 当前有效的那张到货单 */
   const effective = () => {
     const receipt = p.current().receipts.find((r) => r.effective);
@@ -220,42 +201,4 @@ export function archiveDoc(flow: FlowService, id: number, restore: boolean, who:
   const [result] = archiveFlowDocuments(flow, { action: restore ? 'restore' : 'archive', items: [{ id, version }] }, who).results;
   if (!result.success) throw new Error(result.message);
   return flow.get(id);
-}
-
-/**
- * 测试里按“要改的几行”更正一张已入库的到货单：没列的行照原数量带上，直接调 modules/flow/server/correction/arrival-correction.ts。
- * receipt 是到货单编号，或采购单上的到货记录键（flow-到货单编号）；items 每行 index 加要改的数量和验收数。
- */
-type CorrectionItems = {
-  /** 要改的行：index 认行，lineId 只是写测试时看得清是哪条采购明细（不交给更正） */
-  items: (Partial<CorrectionLine> & { index: number; lineId?: number | null })[];
-  /** 单头（expectedVersion、reason、日期等）和提交时的 requestId、previewDigest，原样交给更正 */
-  [head: string]: unknown;
-};
-function correctionInput(store: Store, receipt: number | string, input: CorrectionItems) {
-  const arrivalId = typeof receipt === 'number' ? receipt : receiptArrivalId(receipt);
-  const { items, ...rest } = input;
-  const original = receiptEvents(store, undefined, { arrivalIds: [arrivalId] })[0];
-  if (!original) throw new Error('测试数据：没有到货单 ' + arrivalId);
-  const lines = original.lines.map((l, index) => {
-    const change = items.find((i) => i.index === index);
-    if (!change) return { index, quantity: l.quantity };
-    const { lineId: _lineId, ...rest } = change;
-    return rest;
-  });
-  return { arrivalId, input: { ...rest, lines } };
-}
-/** 采购单上的到货记录键 flow-到货单编号-采购单编号 → 到货单编号 */
-function receiptArrivalId(key: string) {
-  const match = /^flow-(\d+)/.exec(key);
-  if (!match) throw new Error('测试数据：到货记录键不是 flow-编号：' + key);
-  return Number(match[1]);
-}
-export function previewCorrection(store: Store, receipt: number | string, input: CorrectionItems, who: Actor | null | undefined) {
-  const v = correctionInput(store, receipt, input);
-  return ofKind(documentCorrections.planCorrection(store, v.arrivalId, v.input, who), 'arrival');
-}
-export function applyCorrection(store: Store, receipt: number | string, input: CorrectionItems, who: Actor | null | undefined) {
-  const v = correctionInput(store, receipt, input);
-  return ofKind(documentCorrections.correctDocument(store, v.arrivalId, v.input, who), 'arrival');
 }

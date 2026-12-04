@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { TestContext } from 'node:test';
-import { SNAPSHOT_DIRECTORY, type UpgradeStep } from '../../modules/core/schema/index.js';
+import { SNAPSHOT_DIRECTORY, type UpgradeStep } from '../../modules/core/tests/core-support-fixture.js';
 import type { VersionedSqliteSpec } from '../../modules/core/server/index.js';
 
 export const sha256 = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');

@@ -2,11 +2,16 @@ import { useEffect, useState } from 'react';
 import { flowDocHref } from '../shared/index.js';
 import { purchaseDisplay, type PurchaseView } from '../../operations/shared/index.js';
 import { flowStatusTone } from './status-tone';
-import { Section, StatusChip, type BusinessSlotTypes } from '../../core/web/index';
+import { Section, StatusChip } from '../../core/web/index';
 import { flowSourceFileUrl } from './flow-api';
 
 /** 采购单的一条到货记录（一张到货单）：挂在这张采购单上的行、更正关系、原件 */
-type Receipt = BusinessSlotTypes['ReceiptHistoryProps']['receipts'][number];
+type Receipt = PurchaseView['receipts'][number];
+type ReceiptHistoryProps = {
+  receipts: readonly Receipt[];
+  lineId?: number;
+  onCorrect?: (id: number) => void;
+};
 /** 状态叫法：和到货单本身同一套——已入库 / 已更正 / 已撤销 / 待入库 / 已取消 */
 const receiptStatus = (r: Receipt) =>
   r.effective ? '已入库' : r.replacedBy ? '已更正' : r.reversed ? '已撤销' : r.status === 'draft' ? '待入库' : '已取消';
@@ -62,7 +67,7 @@ function ReceiptState({ r, receipts }: { r: Receipt; receipts: readonly Receipt[
   );
 }
 
-export function ReceiptHistory({ receipts: all, lineId, onCorrect }: BusinessSlotTypes['ReceiptHistoryProps']) {
+export function ReceiptHistory({ receipts: all, lineId, onCorrect }: ReceiptHistoryProps) {
   const receipts = all.filter((r) => lineId === undefined || r.items.some((l) => l.lineId === lineId));
   return (
     <div className="table-wrap receipt-history">
@@ -95,7 +100,7 @@ export function ReceiptHistory({ receipts: all, lineId, onCorrect }: BusinessSlo
               </td>
               <td>
                 {r.effective && onCorrect ? (
-                  <button onClick={() => onCorrect(r)}>更正到货单</button>
+                  <button onClick={() => onCorrect(r.flowId)}>更正到货单</button>
                 ) : (
                   <a href={flowDocHref('arrival', r.flowId)}>查看单据</a>
                 )}
@@ -124,7 +129,7 @@ export function ArrivalHistorySection({
 }: {
   arrivalId: number;
   purchase: PurchaseView;
-  correct?: BusinessSlotTypes['ReceiptHistoryProps']['onCorrect'];
+  correct?: ReceiptHistoryProps['onCorrect'];
 }) {
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [arrivalId]);

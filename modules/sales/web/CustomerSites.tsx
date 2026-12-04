@@ -1,6 +1,6 @@
 import { useId } from 'react';
-import { textRules } from '../../core/shared/index';
-import { CUSTOMER_NAME_MAX, salesForDataManagement, fieldLabel, type CustomerSiteInput } from '../shared/index.js';
+import { fieldRegistry, textRules } from '../../core/shared/index';
+import { CUSTOMER_NAME_MAX, salesForDataManagement, type CustomerSiteInput } from '../shared/index.js';
 import { FormField, FormMessage, FormSection, RowDelete } from '../../core/web/index';
 
 const contactKeys = ['contact', 'phone', 'address', 'notes'] as const;
@@ -25,7 +25,7 @@ export default function CustomerSites({ sites, change }: {
   // 新建的厂区还没有送货单，不说跟着更新；没有默认的提醒单独一块，不和说明连成两句
   const hint = sites.some((s) => s.id !== undefined) ? SITES_APART + '；' + SITE_SYNC + '。' : SITES_APART + '。';
   return (
-    <FormSection title={fieldLabel('sites')} columns={1} hint={hint}>
+    <FormSection title={fieldRegistry.label('sites')} columns={1} hint={hint}>
       {needDefault && <FormMessage tone="warning">还没有默认厂区，请选一个设为默认。</FormMessage>}
       {sites.map((site, index) => {
         const label = '厂区 ' + (index + 1);
@@ -45,16 +45,16 @@ export default function CustomerSites({ sites, change }: {
               <RowDelete label={'删除' + label} onClick={() => remove(index)} />
             </header>
             <div className="ed-grid cols-2">
-              <FormField label={fieldLabel('name', { parent: 'sites' })} required span="full">
+              <FormField label={fieldRegistry.label('name', { parent: 'sites' })} required span="full">
                 <input
                   aria-label={label + ' 名称'} required maxLength={CUSTOMER_NAME_MAX}
                   value={site.name} onChange={(e) => update(index, { name: e.target.value })}
                 />
               </FormField>
               {contactKeys.map((key) => (
-                <FormField key={key} label={fieldLabel(key)} span={key === 'address' || key === 'notes' ? 'full' : undefined}>
+                <FormField key={key} label={fieldRegistry.label(key)} span={key === 'address' || key === 'notes' ? 'full' : undefined}>
                   <input
-                    aria-label={label + ' ' + fieldLabel(key)} maxLength={textRules.limits[key]}
+                    aria-label={label + ' ' + fieldRegistry.label(key)} maxLength={textRules.limits[key]}
                     value={site[key]} onChange={(e) => update(index, { [key]: e.target.value })}
                   />
                 </FormField>

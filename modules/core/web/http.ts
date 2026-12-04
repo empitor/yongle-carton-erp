@@ -1,9 +1,8 @@
 import { SERVER_BUSY_CODE, SERVER_BUSY_RETRY_SECONDS, userError } from '../shared/index';
 import { authChanged, freshAuthState, knownCsrf, rememberAuthState, type AuthState } from './auth-state';
 import { reportPageProblem, reportingPageProblems, startProblemReports } from './problem-report';
-import { parseAuthState } from './auth-state';
 import { readBody, readJson, textField, trustedReply, unreadable } from './read-body';
-import { readSessionResponse } from './slots';
+import { parseSessionState, readSessionResponse } from './slots';
 
 /* 发请求、读响应：网络出错和非 JSON 响应换成中文，401 回到登录，写入带页面凭证。登录状态本身在 auth-state.ts。 */
 
@@ -124,7 +123,7 @@ export async function readAuthState({ signal, failure, cache = true }: ReadAuthO
     if (failure) throw new Error(failure);
     throw error;
   });
-  const state = parseAuthState(body);
+  const state = parseSessionState(body);
   if (!state) throw new Error(failure ?? serviceUnavailable);
   if (cache) rememberAuthState(state);
   return state;

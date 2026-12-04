@@ -1,5 +1,6 @@
 import type { z } from 'zod';
-import type { AccountLevel, AuditSource, Empty, FilingRecords, UserRole } from '../../core/shared/index.js';
+import type { AccountLevel, AuditSource, Empty, UserRole } from '../../core/shared/index.js';
+import type { SessionState } from './session-state.js';
 import type {
   AccountRequestKind,
   accountApplySchema,
@@ -21,34 +22,13 @@ import type {
  */
 
 /** 页面看到的登录账号：操作人信息加会话的临时密码状态，本机管理员的符号凭证不进 JSON。 */
-type SessionActor = {
+type SessionActor = Omit<NonNullable<SessionState['actor']>, 'permissions'> & {
   source: AuditSource;
-  id: string;
-  name: string;
   permissions: string[];
-  role?: UserRole;
-  superAdminUntil?: number;
-  superAdminMode?: boolean;
-  localAdministrator?: boolean;
-  /** 用临时密码登录、还没改：只有 /auth/state 能看到这个账号，别的接口一律当没登录 */
-  mustChangePassword?: boolean;
 };
 /** 登录、建首个管理员成功时回的账号 */
 type SignedIn = { actor: Pick<SessionActor, 'id' | 'name' | 'permissions' | 'mustChangePassword'> & { role: UserRole } };
-type AuthStateView = {
-  configured: boolean;
-  actor: SessionActor | null;
-  /** 登录着才有 */
-  level?: AccountLevel;
-  /** 超级管理员账号（改完临时密码的）才有：待处理的申请账号和忘记密码 */
-  pendingRequests?: number;
-  csrf: string;
-  /** 部署模式才有：从域名（代理）进来的 proxyAccess 是 true */
-  deploymentMode?: boolean;
-  proxyAccess?: boolean;
-  /** 从域名进来、服务器填了备案号才有 */
-  filing?: FilingRecords;
-};
+type AuthStateView = Omit<SessionState, 'actor'> & { actor: SessionActor | null };
 
 /** 账号列表的一行（不含密码） */
 export type AccountView = { id: string; name: string; level: AccountLevel; disabled: boolean };

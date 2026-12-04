@@ -1,3 +1,4 @@
+import { fieldRegistry } from '../../core/shared/index.js';
 import { useEffect, useRef, useState } from 'react';
 import { Save, ShieldCheck, Undo2 } from 'lucide-react';
 import type { ImportWorkspaceView as Workspace } from '../shared/index';
@@ -8,7 +9,7 @@ import { SEND_NOTE } from './ImportDialog';
 import ReviewIssues from './ReviewIssues';
 import { useArrivalDraft } from './useArrivalDraft';
 import type { useOrderWorkspace } from './useOrderWorkspace';
-import { fieldShort } from '../../sales/shared/index.js';
+import '../../sales/shared/index.js';
 import { flowDocHref } from '../../flow/shared/index.js';
 
 const fieldset = { border: 0, padding: 0, margin: 0, minWidth: 0 };
@@ -43,7 +44,7 @@ function ArrivalBody({ a, workspace }: { a: Arrival; workspace: Workspace | unde
 function ArrivalSummary({ a, confirmed }: { a: Arrival; confirmed: boolean }) {
   return (
     <>
-      <Figure label={fieldShort('quantity', { record: 'arrival', parent: 'lines' })}>{(a.totals?.quantity || '待确认') + ' 张'}</Figure>
+      <Figure label={fieldRegistry.short('quantity', { record: 'arrival', parent: 'lines' })}>{(a.totals?.quantity || '待确认') + ' 张'}</Figure>
       <Figure label="面积">{a.totals?.area + ' m²'}</Figure>
       {!!a.totals?.unknownArea && <small>{a.totals.unknownArea} 行面积待确认，未计入</small>}
       {!confirmed && a.dirty && <small>{a.doc ? '有未保存的修改' : '还没登记成到货单'}</small>}

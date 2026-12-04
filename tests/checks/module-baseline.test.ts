@@ -12,6 +12,7 @@ import {
   baselinePath,
   compareCounts,
   compareEntries,
+  followupBaseline,
   initProblems,
   mainCommits,
   migratedCeiling,
@@ -222,22 +223,35 @@ test('基线搬家表：主线还记旧路径时逐文件换到新路径再比�
   assert.equal(movesProblems(moves, (f) => f === OLD).length, 2);
 });
 
-test('项目里的搬家表对得上实际文件、条条用得上，三份按条目的基线换路径后都不比主线（main、origin/main）上登记的宽', () => {
-  assert.deepEqual(movesProblems(), []);
-  const checks = ['own-tables', 'core-clean', 'own-apis'];
+const movedChecks = ['own-tables', 'core-clean', 'own-apis'];
+const addedChecks = Object.values(followupBaseline);
+
+function mainBaselineProblems(checks: readonly string[]) {
   const mains = mainCommits();
-  const problems = checks.flatMap((check) =>
+  return checks.flatMap((check) =>
     trustedProblems(check, readBaseline(check), mains.map((m) => movedTrusted(trustedAt(m, baselinePath(check))))),
   );
-  assert.deepEqual(problems, [], '基线只许变小；文件整个搬家才在 tests/checks/module-baseline-moves.ts 登记旧路径 → 新路径');
-  const kept = new Set(checks.flatMap((check) => readBaseline(check).entries.map((e) => e.file)));
+}
+
+test('项目里的搬家表对得上实际文件、条条用得上', () => {
+  assert.deepEqual(movesProblems(), []);
+  const kept = new Set([...movedChecks, ...addedChecks].flatMap((check) => readBaseline(check).entries.map((e) => e.file)));
   assert.deepEqual(baselineMoves.filter((m) => !kept.has(m.to)).map((m) => m.from + ' → ' + m.to), [], '这几个文件的存量都修完了，从搬家表删掉');
+});
+
+test('原有按条目的基线换路径后不比主线登记的宽', () => {
+  assert.deepEqual(mainBaselineProblems(movedChecks), [], '整个文件搬家才在 module-baseline-moves.ts 登记旧路径 → 新路径');
+});
+
+test('补齐模块检查后登记的基线都不比主线上已有的宽', () => {
+  assert.deepEqual(mainBaselineProblems(addedChecks), [], '基线只许变小');
 });
 
 test('基线命令行参数：缺检查名的 --init、未知参数、互斥或多余参数一律在写前报错', () => {
   const valid = ['own-tables', 'core-clean', 'own-apis', 'exports'];
   assert.deepEqual(parseBaselineArgs([], valid), { mode: 'check' });
   assert.deepEqual(parseBaselineArgs(['--update'], valid), { mode: 'update' });
+  assert.deepEqual(parseBaselineArgs(['--update', 'own-tables'], valid), { mode: 'update', check: 'own-tables' });
   assert.deepEqual(parseBaselineArgs(['--init', 'own-tables'], valid), { mode: 'init', check: 'own-tables' });
   for (const bad of [['--init'], ['--init', 'unknown'], ['--init', 'own-tables', '--update'], ['--update', 'extra'], ['--bad']])
     assert.throws(() => parseBaselineArgs(bad, valid), /--init|不认的参数/, bad.join(' '));

@@ -1,6 +1,6 @@
 import { salesApi } from '../../sales/web/index';
-import { finishedUnit, linePrice, currencyName } from '../../core/shared/index';
-import { fieldLabel, fieldTitle, orderTaxText } from '../../sales/shared/index.js';
+import { fieldTitle, fieldRegistry, finishedUnit, linePrice, currencyName } from '../../core/shared/index';
+import { salesTaxRead } from '../../sales/shared/index.js';
 import { amountText, specLine } from '../../operations/shared/index.js';
 import { Facts, Section, StatusChip } from '../../core/web/index';
 import type { Plan } from '../shared/index';
@@ -59,11 +59,11 @@ export default function ImportPlanView({ plan, confirmed, toggle }: Props) {
               ),
             },
             { label: '客户采购单号', value: order.externalPurchaseOrder },
-            { label: fieldLabel('orderDate'), value: order.orderDate },
+            { label: fieldRegistry.label('orderDate'), value: order.orderDate },
             { label: '交货日期', value: order.deliveryDate },
             { label: '状态', value: order.status },
-            { label: fieldLabel('currency'), value: currencyName(order.currency) },
-            { label: '税费', value: orderTaxText(order) },
+            { label: fieldRegistry.label('currency'), value: currencyName(order.currency) },
+            { label: '税费', value: salesTaxRead.orderTaxText(order) },
             { label: '合同条件', value: order.terms, wide: !!order.terms },
             { label: '整单备注', value: order.notes, wide: !!order.notes },
           ]}

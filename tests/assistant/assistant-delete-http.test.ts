@@ -10,7 +10,7 @@ import { AuthManager } from '../../modules/accounts/server/index.js';
 import { FlowService } from '../../modules/flow/server/index.js';
 import { OperationsService } from '../../modules/operations/server/index.js';
 import { customerSchema } from '../../modules/sales/shared/index.js';
-import { today } from '../../modules/core/shared/domain.js';
+import { today } from '../../modules/core/shared/index.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { cookieOf, startHttp, startProxied, stateActor } from '../support/http-fixture.js';
 import { readAs } from '../support/read-result.js';

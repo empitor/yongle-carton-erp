@@ -1,8 +1,8 @@
 import { orderTaxModeHint } from '../shared/order-tax.js';
 import { ChevronDown, Plus } from 'lucide-react';
 import { orderLineAmount } from './OrderLinesView';
-import { finishedUnit } from '../../core/shared/index';
-import { fieldLabel, fieldTitle, productsForCustomer, type FieldKey, type Product } from '../shared/index.js';
+import { fieldTitle, fieldRegistry, finishedUnit } from '../../core/shared/index';
+import { productsForCustomer, type Product } from '../shared/index.js';
 import { Combobox, RowDelete, RecordKit } from '../../core/web/index';
 import { FormField } from '../../core/web/index';
 
@@ -10,9 +10,11 @@ import type { OrderLineDraft } from './order-draft';
 import TaxModeSelect from './TaxModeSelect';
 import OrderTaxRateField from './OrderTaxRateField';
 
+type FieldKey = Parameters<typeof fieldRegistry.label>[0];
+
 const extraKeys = ['customerProductCode', 'taxRate', 'taxMode', 'deliveryDate', 'notes'] as const;
 /** 订单明细一层的栏目叫法（本单名称、分项交期、本项税率……，栏目登记表） */
-const lineName = (key: FieldKey) => fieldLabel(key, { record: 'orders', parent: 'lines' });
+const lineName = (key: FieldKey) => fieldRegistry.label(key, { record: 'orders', parent: 'lines' });
 /** 单价、金额列名带单位：“单价（元）” */
 const priceTitle = fieldTitle('unitPrice'),
   amountTitle = fieldTitle('amount');

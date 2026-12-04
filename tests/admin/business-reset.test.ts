@@ -6,9 +6,11 @@ import { pageActor, actor as assistantActor, superActor as assistantSuperActor }
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
+import express from 'express';
 import {
   Store,
   type Actor,
+  type RequestAuth,
   count,
   many,
   resetCounts,
@@ -16,30 +18,36 @@ import {
   localAdministratorActor,
 } from '../../modules/core/server/index.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
-import { BusinessReset } from '../../modules/admin/server/business-reset.js';
-import { AssistantAttachments } from '../../modules/assistant/server/attachments.js';
+import { BusinessReset } from '../../modules/admin/server/index.js';
+import { AssistantManager } from '../../modules/assistant/server/index.js';
 // 初始化时各模块清自己的表，删除时各模块配合（modules/core/server/records/deletion-rules.ts）。
-import '../../modules/finance/server/index.js';
+import { financeRouter } from '../../modules/finance/server/index.js';
 import '../../modules/import/server/index.js';
 import '../../modules/inbox/server/index.js';
-import { FinanceSettings } from '../../modules/finance/server/base/settings.js';
-import { FinanceEvents } from '../../modules/finance/server/events/events.js';
-import { financePermissions } from '../../modules/core/shared/accounts.js';
-import { AssistantExtraTools } from '../../modules/assistant/server/extra-tools.js';
+import { financePermissions, isRecord } from '../../modules/core/shared/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { assistantDeps, assistantFixture, makeSettings, toolsOf } from '../support/assistant-fixture.js';
-import { InboxService } from '../../modules/inbox/server/service.js';
-import { BotSettings } from '../../modules/inbox/server/bots/settings.js';
+import { listen, testProblems } from '../support/http-fixture.js';
+import { InboxService } from '../../modules/inbox/server/index.js';
+import { BotSettings } from '../../modules/inbox/server/index.js';
 import { imageFixture } from '../support/import-fixtures.js';
 import { createOrderWorkflowFixture } from '../support/assistant-workflow-fixture.js';
-import { FinanceCashAccounts } from '../../modules/finance/server/cash/cash-accounts.js';
-import { field } from '../../modules/assistant/server/chat/result-fields.js';
 import { readAs } from '../support/read-result.js';
 
-/** 助手的系统维护工具（清空预览只用业务库和识别导入，别的依赖是虚构的） */
-function extraTools(store: Store) {
-  const { deps } = assistantDeps(store, makeSettings());
-  return new AssistantExtraTools({ ...deps, attachments: new AssistantAttachments(store) });
+const field = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined);
+
+/** 用助手总入口读一次只读扩展工具，用完关掉临时建的依赖（不关调用方的 store） */
+function readExtraTool<T>(store: Store, name: string, args: Record<string, unknown>, actor: Actor, read: (raw: unknown) => T): T {
+  const ai = makeSettings();
+  const built = assistantDeps(store, ai);
+  const manager = new AssistantManager(built.deps);
+  try {
+    return read(manager.extras.read(name, args, actor));
+  } finally {
+    manager.registry.close();
+    built.close();
+    ai.close();
+  }
 }
 
 const who = () =>
@@ -59,22 +67,53 @@ const financeActor = pageActor({
   permissions: [...financePermissions, 'business:edit'],
 });
 
-function financeFixture(period = '2026-01') {
+const financeAuth: RequestAuth = {
+  csrf: 'test-csrf',
+  actor: () => financeActor,
+  signedIn: () => financeActor,
+  sessionBinding: () => 'test-binding',
+  requireCsrf: () => {},
+  verifyPassword: async () => financeActor,
+};
+
+async function financeFixture(period = '2026-01') {
   const store = new Store(':memory:');
-  const settings = new FinanceSettings(store);
-  settings.enable(financeActor, {
+  const problems = testProblems();
+  const app = express();
+  app.use(express.json());
+  app.use('/api/finance', financeRouter(store, financeAuth, problems));
+  const served = await listen(app);
+  const send = async (method: string, path: string, body?: unknown) => {
+    const response = await fetch(served.api + '/finance' + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', 'X-ERP-Auth-Token': financeAuth.csrf },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    assert.equal(response.status, 200, `${method} ${path} -> ${response.status}`);
+    const payload: unknown = await response.json();
+    return payload;
+  };
+  await send('POST', '/opening/enable', {
     period,
     taxpayer: 'general',
     version: 1,
     requestId: 'enable',
     rows: [],
   });
-  settings.update(financeActor, {
+  await send('PUT', '/settings', {
     version: 2,
     requestId: 'rates',
     taxRates: { smallVat: null, urban: 0, education: 0, localEducation: 0, income: 0 },
   });
-  return store;
+  return {
+    store,
+    send,
+    async close() {
+      await served.close();
+      problems.close();
+      store.close();
+    },
+  };
 }
 
 const actor: Actor = pageActor({ id: 'p0', name: '虚构操作员', permissions: ['business:edit'] });
@@ -96,14 +135,15 @@ function seedInbox(inbox: InboxService) {
 }
 
 
-test('清空业务数据连同往来条款、资金账户一起清', () => {
-  const store = financeFixture();
+test('清空业务数据连同往来条款、资金账户一起清', async () => {
+  const f = await financeFixture();
+  const { store } = f;
   try {
     // 初始化时财务清的表（财务自己登记）：往来账期、资金账户都要清
     const financeTables = resetParticipants(['财务']).filter((r) => r.module === '财务').flatMap((r) => Object.keys(resetCounts(store, r)));
     assert.ok(financeTables.includes('fin_party_terms'));
     assert.ok(financeTables.includes('fin_cash_accounts'));
-    new FinanceCashAccounts(store).saveAccount(financeActor, {
+    await f.send('PUT', '/cash/accounts', {
       kind: 'bank',
       name: '虚构资金账户',
       accountCode: '1002',
@@ -115,15 +155,15 @@ test('清空业务数据连同往来条款、资金账户一起清', () => {
     assert.equal(count(store.db, 'SELECT count(*) FROM fin_cash_accounts'), 0);
     assert.deepEqual(store.db.prepare('PRAGMA foreign_key_check').all(), []);
   } finally {
-    store.close();
+    await f.close();
   }
 });
 
-test('连财务一起初始化：财务设置和它的变更历史都保留，初始化后的送货单仍按原来的口径（开票确认收入）判', () => {
-  const store = financeFixture();
+test('连财务一起初始化：财务设置和它的变更历史都保留，初始化后的送货单仍按原来的口径（开票确认收入）判', async () => {
+  const f = await financeFixture();
+  const { store } = f;
   try {
-    const settings = new FinanceSettings(store);
-    settings.update(financeActor, { version: 3, requestId: 'policy', revenueRecognition: 'invoice' });
+    await f.send('PUT', '/settings', { version: 3, requestId: 'policy', revenueRecognition: 'invoice' });
     const history = () => store.db.prepare('SELECT * FROM fin_settings_history ORDER BY id').all();
     const before = history();
     assert.deepEqual(
@@ -133,11 +173,11 @@ test('连财务一起初始化：财务设置和它的变更历史都保留，�
     );
     new BusinessReset(store).execute({ scope: 'business' }, who());
     assert.deepEqual(history(), before, '变更历史跟着财务设置保留');
-    const kept = settings.get(financeActor);
+    const kept = z.object({ revenueRecognition: z.string(), startPeriod: z.string().nullable(), version: z.number() }).parse(await f.send('GET', '/settings'));
     assert.equal(kept.revenueRecognition, 'invoice');
     assert.equal(kept.startPeriod, null, '启用月份清掉，要重新启用');
     // 重新启用后来一张送货单（虚构，直接写单据）：按保留下来的口径等开票，不按默认的送货确认
-    settings.enable(financeActor, { period: '2026-01', taxpayer: 'general', version: kept.version, requestId: 'enable-again', rows: [] });
+    await f.send('POST', '/opening/enable', { period: '2026-01', taxpayer: 'general', version: kept.version, requestId: 'enable-again', rows: [] });
     const at = '2026-01-10T09:00:00.000Z';
     store.db
       .prepare(
@@ -159,21 +199,23 @@ test('连财务一起初始化：财务设置和它的变更历史都保留，�
         at,
         at,
       );
-    const events = new FinanceEvents(store);
-    assert.equal(events.sync(financeActor).processed, 1);
+    // 财务路由每次请求前会自动补扫尚未进财务的单据（router.ts）
+    const events = z.object({ rows: z.array(z.unknown()) }).parse(await f.send('GET', '/events'));
+    assert.equal(events.rows.length, 1);
     const [event] = many(store.db, rows.fin_events.pick({ status: true, revenue_recognition: true }), "SELECT status,revenue_recognition FROM fin_events WHERE source_kind='delivery'");
     assert.equal(event?.revenue_recognition, 'invoice');
     assert.equal(event?.status, 'waiting_invoice');
   } finally {
-    store.close();
+    await f.close();
   }
 });
 
-test('助手清空业务数据时，财务已有记录就拒绝，不留孤儿也不替财务写入', () => {
-  const store = financeFixture();
+test('助手清空业务数据时，财务已有记录就拒绝，不留孤儿也不替财务写入', async () => {
+  const f = await financeFixture();
+  const { store } = f;
   try {
     const actor = who();
-    new FinanceCashAccounts(store).saveAccount(financeActor, {
+    await f.send('PUT', '/cash/accounts', {
       kind: 'bank',
       name: '虚构资金账户',
       accountCode: '1002',
@@ -188,14 +230,13 @@ test('助手清空业务数据时，财务已有记录就拒绝，不留孤儿�
     );
     assert.ok(count(store.db, 'SELECT count(*) FROM customers'));
     // 预览时就说清楚，不等到执行才拒绝
-    const preview = readAs(
-      extraTools(store).read('management.reset_preview', { scope: 'business' }, actor),
-      { financeRows: z.number(), blocked: z.string() },
+    const preview = readExtraTool(store, 'management.reset_preview', { scope: 'business' }, actor, (raw) =>
+      readAs(raw, { financeRows: z.number(), blocked: z.string() }),
     );
     assert.ok(preview.financeRows > 0);
     assert.match(preview.blocked, /系统维护/);
   } finally {
-    store.close();
+    await f.close();
   }
 });
 

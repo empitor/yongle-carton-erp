@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
-import { retryWhenBusy } from '../../modules/core/web/http.js';
+import { retryWhenBusy } from '../../modules/core/web/index.js';
 import { SERVER_BUSY_CODE, SERVER_BUSY_MESSAGE } from '../../modules/core/shared/index.js';
 
 const busy = () =>

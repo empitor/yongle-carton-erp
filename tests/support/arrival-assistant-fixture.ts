@@ -2,15 +2,14 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Store } from '../../modules/core/server/index.js';
-import { ImportManager } from '../../modules/import/server/manager.js';
-import { PromptPresetManager } from '../../modules/ai/server/prompt-presets.js';
-import { defaultPromptPreset } from '../../modules/import/server/default-prompts/sales-order.js';
-import { ReceiptAi } from '../../modules/import/server/receipt-ai.js';
-import { supplierDefaultPreset } from '../../modules/import/server/default-prompts/supplier-delivery.js';
+import { ImportManager, ReceiptAi } from '../../modules/import/server/index.js';
+import { PromptPresetManager } from '../../modules/ai/server/index.js';
+import { defaultPromptPreset, supplierDefaultPreset } from '../../modules/import/tests/import-support-fixture.js';
+import { setSourceDocument } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { makeSettings } from './assistant-fixture.js';
 import { businessBase } from './business-base-fixture.js';
 import { imageFixture } from './import-fixtures.js';
-import type { AiSettingsManager } from '../../modules/ai/server/settings-manager.js';
+import type { AiSettingsManager } from '../../modules/ai/server/index.js';
 import type { ChatCall } from './fake-deepseek-wire.js';
 import { actor } from './actor-fixture.js';
 const arrivalAnalysis = () => ({
@@ -88,12 +87,7 @@ export async function arrivalAssistantFixture(realSettings?: AiSettingsManager, 
     let mode = manager.setMode(w.id, { expectedRevision: w.revision, mode: 'arrival' });
     const source = ai.upload(image, name, actor);
     if (!source) throw new Error('送货单原件没有存下');
-    store.db
-      .prepare('UPDATE flow_sources SET document=? WHERE id=?')
-      .run(
-        JSON.stringify({ result: arrivalAnalysis(), recognizedAt: new Date().toISOString() }),
-        source.id,
-      );
+    setSourceDocument(store, source.id, { result: arrivalAnalysis(), recognizedAt: new Date().toISOString() });
     mode = manager.linkArrival(mode.id, {
       expectedRevision: mode.revision,
       docId: null,

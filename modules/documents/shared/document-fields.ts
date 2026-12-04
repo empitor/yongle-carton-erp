@@ -1,10 +1,12 @@
-import { fieldLabel } from '../../sales/shared/index.js';
+import { fieldRegistry } from '../../core/shared/index.js';
+import '../../sales/shared/index.js';
+import '../../flow/shared/index.js';
 import type { DocumentKind } from './document-templates.js';
 
 /** 送货单抬头的日期：出库了印送货日期，待送货的印计划送货日期（栏目登记表的叫法） */
 const deliveryDateLabels = {
-  shipped: fieldLabel('date', { record: 'delivery' }),
-  planned: fieldLabel('plannedDate', { record: 'delivery' }),
+  shipped: fieldRegistry.label('date', { record: 'delivery' }),
+  planned: fieldRegistry.label('plannedDate', { record: 'delivery' }),
 } as const;
 
 type DocumentFieldZone = 'number' | 'date' | 'own' | 'info' | 'term';
@@ -60,7 +62,7 @@ const fieldDefs = {
   customerOrderNumber: {
     // 信息格的键（document_template_settings 里存着，不能改），印出来换成栏目登记表的叫法“客户采购单号”
     key: '客户采购订单号',
-    label: fieldLabel('externalPurchaseOrder'),
+    label: fieldRegistry.label('externalPurchaseOrder'),
     kinds: ['delivery'],
     zone: 'info',
     optionalOrder: 6,

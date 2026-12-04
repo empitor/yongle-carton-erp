@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { OperationsService } from '../../modules/operations/server/index.js';
 import '../../modules/flow/server/index.js';
-import { recordContext } from '../../modules/overview/server/record-context.js';
+import { recordContext } from '../../modules/overview/server/index.js';
 import { flowStatusText } from '../../modules/flow/shared/index.js';
 import { saveDoc } from '../support/receive-fixture.js';
 import { actor } from '../support/actor-fixture.js';

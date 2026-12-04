@@ -14,9 +14,11 @@ import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { flowStatusText } from '../../modules/flow/shared/index.js';
 import { fixture } from '../support/maintenance-fixture.js';
 import { applyCorrection, archiveDoc, previewCorrection } from '../support/receive-fixture.js';
+import { isRecord } from '../../modules/core/shared/index.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
-import { field } from '../../modules/assistant/server/chat/result-fields.js';
 import { must } from '../support/read-result.js';
+
+const field = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined);
 
 
 // 每个模块删一条（数据都铺满：到货、生产任务、完工、送货）：原表没有这一行，归档标记也没有，外键检查为空

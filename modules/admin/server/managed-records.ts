@@ -6,7 +6,7 @@ import { supplierSchema, purchaseSchema, stockItemSchema } from '../../operation
 import { flowInput, type FlowDocView } from '../../flow/shared/index.js';
 import { arrivalSchema, deliverySchema, productionSchema, taskSchema } from '../../flow/shared/index.js';
 import type { RecordEntity } from '../../operations/shared/index.js';
-import { orderedProductIds } from '../../sales/server/index.js';
+import { salesReads } from '../../sales/server/index.js';
 import type { OperationsService } from '../../operations/server/index.js';
 import type { FlowService } from '../../flow/server/index.js';
 import { entityRecords, namedDocuments, type EntityRecordOf } from './module-records.js';
@@ -121,7 +121,7 @@ export class ManagedRecords {
   private businessListed<E extends RecordEntity>(entity: E) {
     const records = this.entities(entity, true);
     const usage = entity === 'stock_items' && records.length ? this.ops.views.usages(records.map((r) => r.id)) : undefined;
-    const ordered = entity === 'products' && records.length ? orderedProductIds(this.store, records.map((r) => r.id)) : undefined;
+    const ordered = entity === 'products' && records.length ? salesReads.orderedProductIds(this.store, records.map((r) => r.id)) : undefined;
     return records.map((record) => ({
       record: usage
         ? { ...record, usage: usage.get(record.id) ?? null }

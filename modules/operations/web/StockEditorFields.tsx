@@ -1,5 +1,5 @@
-import { FINISHED_UNIT, RAW_UNIT } from '../../core/shared/index';
-import { nameWithCustomer, salesForOperations, type Product, fieldLabel } from '../../sales/shared/index.js';
+import { fieldRegistry, FINISHED_UNIT, RAW_UNIT } from '../../core/shared/index';
+import { nameWithCustomer, salesForOperations, type Product } from '../../sales/shared/index.js';
 import { sizeText, type StockItemView } from '../shared/index.js';
 import { Combobox, FormField, FormSection, RecordKit } from '../../core/web/index';
 import { DimensionFields } from './fields';
@@ -132,8 +132,8 @@ export function FinishedSpec({
           {shownProduct ? shown(shownProduct.flute) : '—'}
         </RecordKit.FixedValue>
       </FormField>
-      <FormField label={fieldLabel('specification')} span="full">
-        <RecordKit.FixedValue as="output" label={fieldLabel('specification')}>
+      <FormField label={fieldRegistry.label('specification')} span="full">
+        <RecordKit.FixedValue as="output" label={fieldRegistry.label('specification')}>
           {shown(specText)}
         </RecordKit.FixedValue>
       </FormField>
@@ -174,9 +174,9 @@ export function RawFields({ form, patch, saved }: { form: StockForm; patch: Patc
         <FormField label="楞型">
           <input aria-label="楞型" maxLength={50} value={form.flute} onChange={(e) => patch({ flute: e.target.value })} />
         </FormField>
-        <FormField label={fieldLabel('specification')} span={2}>
+        <FormField label={fieldRegistry.label('specification')} span={2}>
           <input
-            aria-label={fieldLabel('specification')}
+            aria-label={fieldRegistry.label('specification')}
             maxLength={2000}
             value={form.specification}
             onChange={(e) => patch({ specification: e.target.value })}

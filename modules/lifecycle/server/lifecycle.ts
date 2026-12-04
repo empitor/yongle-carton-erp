@@ -4,6 +4,8 @@ import { AppError, changeArchive, recordArchiveTarget } from '../../core/server/
 import type { RecordEntity } from '../shared/record-types.js';
 import { type ArchiveResult } from '../../core/shared/index.js';
 import { businessRecord, registerRecordReader, type BusinessRecordOf, type ModuleName } from './records.js';
+import { registerInventoryDeletion } from './inventory-deletion.js';
+import { registerImpactDisplay } from './impact-display.js';
 
 /**
  * 一条“什么时候不能归档”：由知道这层关系的模块登记（各自的 deletion.ts）。同一类记录的几条按 order 从小到大查，
@@ -35,8 +37,10 @@ export function registerArchiveBlocker<E extends RecordEntity>(blocker: ArchiveB
   list.sort((a, b) => a.order - b.order);
 }
 
-/** 业务模块往删除归档登记的口子：各类记录怎么读、什么时候不能归档 */
-export const lifecycleRegistry = { registerReader: registerRecordReader, registerArchiveBlocker };
+/** 业务模块往删除归档登记的口子。 */
+export const lifecycleRegistry = {
+  registerReader: registerRecordReader, registerArchiveBlocker, registerInventoryDeletion, registerImpactDisplay,
+};
 
 /**
  * 这几类记录归档前一定要查过的每一条（哪个模块登记的第几条）：缺一条就报错，

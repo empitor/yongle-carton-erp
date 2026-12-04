@@ -20,7 +20,8 @@ type Directions = Parameters<ReturnType<typeof deletionBusiness>['movementWord']
  * 和清单、现存数量那句同一个叫法（kinds 是被删库存品的 kind）。
  */
 function deletionSubject(module: string, count: number, kinds: readonly string[] = []) {
-  const name = module === 'stock_items' ? deletionBusiness().stockWord(kinds) : deletionBusiness().recordNames[module] || '记录';
+  const { deletionSelectionLabel, recordNames } = deletionBusiness();
+  const name = deletionSelectionLabel(module)?.(kinds) ?? (recordNames[module] || '记录');
   return count === 1 ? '这' + deletionBusiness().deletionMeasure(module) + name : '这 ' + count + ' ' + deletionBusiness().deletionMeasure(module) + name;
 }
 
@@ -54,7 +55,7 @@ function stockLeftPart(i: InventoryEffectInput) {
   const left = i.stockLeft || [];
   if (!left.length) return null;
   return (
-    (i.module === 'stock_items' ? '' : '连带删掉的') +
+    (deletionBusiness().deletionSelectionLabel(i.module) ? '' : '连带删掉的') +
     left.map((s) => deletionBusiness().stockWord([s.kind]) + '“' + s.name + '”现在还有 ' + s.quantity + (s.unit ? ' ' + s.unit : '')).join('，') +
     '，删掉后这些库存就没有了'
   );
@@ -64,7 +65,8 @@ function stockLeftPart(i: InventoryEffectInput) {
 function ownPart(i: InventoryEffectInput, subject: string) {
   if (i.own <= 0) return null;
   const word = deletionBusiness().movementWord(i.ownDirections || both);
-  if (i.module === 'stock_items') return subject + '的 ' + i.own + ' 笔' + word + '随' + (i.count > 1 ? '它们' : '它') + '一起删掉';
+  if (deletionBusiness().deletionSelectionLabel(i.module))
+    return subject + '的 ' + i.own + ' 笔' + word + '随' + (i.count > 1 ? '它们' : '它') + '一起删掉';
   const items = deletionBusiness().stockWord(i.ownItemKinds || []);
   return '连带删掉的 ' + i.ownItems + ' 个' + items + '的 ' + i.own + ' 笔' + word + '随' + items + '一起删掉';
 }
@@ -90,8 +92,7 @@ function choicePart(i: InventoryEffectInput, subject: string) {
 function keptPart(i: InventoryEffectInput, subject: string, said: boolean) {
   if (i.kept <= 0) return null;
   const kept = [...i.keptDocs.map((d) => d.count + ' 张' + d.name), i.kept + ' 笔' + deletionBusiness().movementWord(i.keptDirections || both)].join('和 ');
-  const tail =
-    i.module === 'purchases' ? '只是不再挂' + subject : i.module === 'orders' ? '只是不再记在' + subject + '名下' : '只解除关联';
+  const tail = deletionBusiness().deletionKeptInventoryNote(i.module, subject);
   return said ? '另有 ' + kept + '保留，' + tail : '库存数量不变：' + kept + '都保留，' + tail;
 }
 
@@ -101,7 +102,7 @@ export function inventoryEffectText(i: InventoryEffectInput) {
   const kept = keptPart(i, subject, parts.length > 0);
   if (kept !== null) parts.push(kept);
   if (!parts.length)
-    return deletionBusiness().deletesDocuments(i.module) || ['purchases', 'stock_items'].includes(i.module)
+    return deletionBusiness().deletesDocuments(i.module) || deletionBusiness().deletionInventorySubject(i.module)
       ? subject + '没有动过库存，删了不影响库存。'
       : '这次删除不涉及出入库流水，删了不影响库存。';
   return parts.join('。') + '。';

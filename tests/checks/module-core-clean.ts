@@ -1,4 +1,4 @@
-// 基础不放业务（检查名 core-clean）：查 modules/core/server/ 和 modules/core/shared/（含 modules/core/schema/）里的业务表名和业务结构。
+// 基础不放业务：查 modules/core/{server,shared,schema,web}/ 里的业务表名和业务结构。
 // 查哪些按目录定，终态登记给了别的模块、还没搬走的文件照样查，违规一律记在“基础”。取字段在 module-core-clean-fields.ts，
 // 收窄（pick/omit 去掉字段）只在证明得了时做，证明在 module-core-clean-proof.ts。
 // - 拦什么：字符串、模板文字段、对象键里按整词出现的非基础表名；导出的 type、interface、zod 结构、const、function、class、enum
@@ -6,16 +6,17 @@
 // - 为什么：基础是所有模块都依赖的最底层，放进业务表名或业务结构会让全项目被迫跟着业务一起变。
 // - 被拦了先想什么办法：把业务结构搬回所属模块，把写死的表名或映射改成由业务模块往基础登记；确认不是业务含义的误报，
 //   再登记进本文件的 notBusiness 并写明原因。
-// - 例外登记在哪：本文件的 notBusiness（过期就让检查失败）；历史存量记在 module-baseline/core-clean.json，只许变小。
+// - 例外登记在哪：本文件的 notBusiness（过期就让检查失败）；core-clean 和 core-web-clean 分别记录原有范围和前端范围的基线。
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-import type { Violation } from './module-baseline.js';
+import { followupBaseline, type Violation } from './module-baseline.js';
 import { fieldExtractor, type FieldRef } from './module-core-clean-fields.js';
 import { unwrapValue } from './module-core-clean-proof.js';
 import { tableOwner, tableOwners, tablePrefixOwners } from './module-map.js';
 import { files, isCode, scriptKind } from './module-refs.js';
 
-export const CORE_DIRS = ['modules/core/server', 'modules/core/shared', 'modules/core/schema'] as const;
+const CORE_WEB = 'modules/core/web';
+export const CORE_DIRS = ['modules/core/server', 'modules/core/shared', 'modules/core/schema', CORE_WEB] as const;
 /** 这几个目录所在的模块：违规记在它名下，不按文件的终态模块记 */
 const CORE_MODULE = '基础';
 
@@ -107,6 +108,47 @@ export const notBusiness: NotBusiness[] = [
     why: '用户定：留在基础。account-scope.ts 按权限和级别判断账号的范围（财务专用账号、能不能进财务页、是不是超级管理员），各模块都在用',
   })),
 ];
+
+/** 同名通用界面部件。只登记单个名字或无数据载荷的事件。 */
+notBusiness.push(
+  {
+    file: 'modules/core/web/auth-state.ts',
+    kind: '结构',
+    name: 'canViewFinance',
+    why: '会话的权限判断直接复用基础的 financeViewer，不含财务单据或会计口径',
+  },
+  ...['erp-open-assistant', 'erp-assistant-launcher-change'].map((field) => ({
+    file: 'modules/core/web/events.ts',
+    kind: '结构' as const,
+    name: 'AppEvents',
+    field,
+    why: '跨页面的打开或位置变更通知，无业务数据载荷',
+  })),
+  ...['PasswordField', 'LabeledPasswordField'].map((name) => ({
+    file: 'modules/core/web/PasswordField.tsx',
+    kind: '结构' as const,
+    name,
+    why: '复用浏览器的密码输入控件与显隐按钮，密码规则由调用方或装配传入',
+  })),
+  {
+    file: 'modules/core/web/index.ts',
+    kind: '结构',
+    name: 'PasswordField',
+    why: '基础的浏览器输入控件别名，供账号、删除和初始化的确认窗口复用',
+  },
+  {
+    file: 'modules/core/web/required-guide.ts',
+    kind: '结构',
+    name: 'markMissing',
+    why: 'mark 指给未填的通用表单控件标红和聚焦',
+  },
+  {
+    file: 'modules/core/web/slots.tsx',
+    kind: '结构',
+    name: 'registerAccountSessionReader',
+    why: '基础请求入口需读取会话凭证。读取和解析由账号模块提供并经装配传入',
+  },
+);
 
 const pluralForm = (w: string) =>
   w.endsWith('y') && !/[aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : /(?:s|x|z|ch|sh)$/.test(w) ? w + 'es' : w + 's';
@@ -309,4 +351,10 @@ export const projectCoreClean = (ignored: readonly NotBusiness[] = notBusiness) 
   scanCoreClean(coreFiles().map((file) => ({ file, text: readFileSync(file, 'utf8') })), ignored);
 
 /** 全项目的违规清单（基线比对和 modules:baseline 脚本用） */
-export const coreCleanViolations = (): Violation[] => projectCoreClean().violations;
+export function coreCleanBaselines(violations: Violation[]) {
+  const isCoreWeb = ({ file }: Violation) => file.startsWith(CORE_WEB + '/');
+  return [
+    { check: 'core-clean', entries: violations.filter((item) => !isCoreWeb(item)) },
+    { check: followupBaseline.coreWeb, entries: violations.filter(isCoreWeb) },
+  ];
+}

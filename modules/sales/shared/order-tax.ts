@@ -57,7 +57,7 @@ export function orderTaxOriginal(text: Text, rate?: Filled, mode?: Text) {
 }
 
 /** 订单税费：规范税率、含税口径和原件写法。 */
-export function orderTaxText({ taxRate, taxMode, taxText }: {
+function orderTaxText({ taxRate, taxMode, taxText }: {
   taxRate?: number | null;
   taxMode?: string | null;
   taxText?: string | null;
@@ -65,3 +65,5 @@ export function orderTaxText({ taxRate, taxMode, taxText }: {
   const rateAndMode = [shownTaxRate(taxRate), taxMode].filter(Boolean).join(' ');
   return [rateAndMode, orderTaxOriginal(taxText, taxRate, taxMode)].filter(Boolean).join(' · ') || '未明确';
 }
+
+export const salesTaxRead = { orderTaxOriginal, orderTaxText };

@@ -16,7 +16,7 @@ export const recordStatusActionNames: Record<RecordStatusAction, string> = {
   reinstate: '恢复',
 };
 
-export type RecordStatusRule = { from: readonly string[]; to: string };
+type RecordStatusRule = { from: readonly string[]; to: string };
 /** 订单：生产中、待发货、已发货只由有效单据派生，不在这里 */
 export const orderStatusRules: Record<RecordStatusAction, RecordStatusRule> = {
   confirm: { from: ['待确认'], to: '已确认' },

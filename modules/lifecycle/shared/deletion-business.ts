@@ -15,11 +15,13 @@ type DeletionRegistration = {
   selectionKinds: SelectionKinds;
   flowKinds: readonly FlowKind[];
   flowEntity(kind: FlowKind): string;
-  documentContentSchema(kind: FlowKind): z.ZodType<Record<string, unknown>>;
   flowNames: Readonly<Record<FlowKind, string>>;
   recordNames: Readonly<Record<string, string>>;
-  flowEntityPrefix: string;
   movementSource: { purchaseReturn: string; reversal: string };
+  inventoryDocuments: {
+    kindOf(row?: Readonly<Record<string, unknown>>): unknown;
+    countsWhenKept(row: Readonly<Record<string, unknown>>): boolean;
+  };
   recordEntities: readonly RecordEntity[];
   stockWord(kinds: readonly string[]): string;
   movementWord(directions: { in: number; out: number }): string;

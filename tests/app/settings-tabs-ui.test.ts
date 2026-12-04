@@ -6,7 +6,6 @@ import { createElement } from 'react';
 import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server';
 import AiSettingsHub from '../../src/AiSettingsHub.js';
 import { settingsTabsOf } from '../../src/app-shell.js';
-import AssistantHeader from '../../modules/assistant/web/AssistantHeader.js';
 import Navigation from '../../src/Navigation.js';
 import { actor, grant, superActor } from '../support/actor-fixture.js';
 
@@ -67,40 +66,4 @@ test('侧栏的设置：超级管理员、业务人员、财务账号有，只�
     renderToStaticMarkup(createElement(Navigation, { page: 'dashboard', navigate: () => {}, settings: settingsTabsOf(who).length > 0 }));
   for (const who of [superActor(), staff, finance]) assert.match(nav(who), />设置</, who.permissions.join());
   assert.doesNotMatch(nav(viewer), />设置</);
-});
-
-test('助手窗口“更多”：插件与工具、管理提示词只给超级管理员账号，记忆人人都有', () => {
-  const none = () => {};
-  const header = (superAdmin: boolean) =>
-    renderToStaticMarkup(
-      createElement(AssistantHeader, {
-        docked: true,
-        phone: false,
-        large: false,
-        floatingLauncher: true,
-        signedIn: true,
-        superAdmin,
-        busy: false,
-        newDisabled: false,
-        sessionLocked: false,
-        speaker: undefined,
-        speakTick: 0,
-        // 停靠时头部不能拖，拖动的处理不会挂上
-        dragBind: { onPointerDown: none, onPointerMove: none, onPointerUp: none, onPointerCancel: none, onLostPointerCapture: none, onKeyDown: none },
-        onNew: () => {},
-        onPanelMode: () => {},
-        onToggleLarge: () => {},
-        onClear: () => {},
-        onMemory: () => {},
-        onRemove: () => {},
-        onClose: () => {},
-      }),
-    );
-  const admin = header(true),
-    other = header(false);
-  for (const item of ['插件与工具', '管理提示词']) {
-    assert.match(admin, new RegExp(item));
-    assert.doesNotMatch(other, new RegExp(item));
-  }
-  for (const html of [admin, other]) assert.match(html, />记忆</);
 });

@@ -7,14 +7,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { assistantFixture, cardDigest, lastCard } from '../support/assistant-fixture.js';
-import { today } from '../../modules/core/shared/domain.js';
+import { isRecord, today } from '../../modules/core/shared/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { saveDoc } from '../support/receive-fixture.js';
-import { asList, field } from '../../modules/assistant/server/chat/result-fields.js';
 import { count } from '../../modules/core/server/index.js';
 import type { Actor } from '../../modules/core/server/index.js';
 import { actor, superActor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
+
+const field = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined);
+const asList = (value: unknown) => (Array.isArray(value) ? value : undefined);
 
 const call = (name: string, args: Record<string, unknown>) => ({ message: '', toolCalls: [{ name, args }] });
 /** 让模型调一个出卡片的命令，返回这张卡片 */

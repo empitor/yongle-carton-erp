@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { today } from '../../modules/core/shared/domain.js';
+import { today } from '../../modules/core/shared/index.js';
 import { operationsForFlow } from '../../modules/operations/shared/index.js';
 import { flowInput } from '../../modules/flow/shared/index.js';
 import { saveDoc } from '../support/receive-fixture.js';

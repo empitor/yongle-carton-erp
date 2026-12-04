@@ -1,0 +1,51 @@
+{
+  "before": {
+    "suppliers": [
+      { "id": 3, "name": "虚构供应商", "contact": "", "phone": "", "address": "", "notes": "", "created_at": "t", "updated_at": "t" }
+    ],
+    "purchases": [
+      { "id": 11, "number": "CG-20261001-0011", "supplier_id": 3, "supplier_name": "虚构供应商", "order_date": "2026-10-01", "status": "已订货", "notes": "", "created_at": "t", "updated_at": "t" }
+    ],
+    "document_exports": [
+      { "id": "fictional-single", "digest": "single", "record_kind": "purchase", "record_id": 11, "actor_id": "fict-user", "format": "docx", "filename": "虚构单张订货单.docx", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "size": 20, "template_id": "fict", "template_revision": 1, "batch_number": null, "created_at": "t", "delivered_at": "t", "completed_at": "t", "options": "{}", "template_snapshot": "{}", "bytes": null },
+      { "id": "fictional-merged", "digest": "merged", "record_kind": "purchase", "record_id": 11, "actor_id": "fict-user", "format": "xlsx", "filename": "虚构合并订货单.xlsx", "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "size": 20, "template_id": "fict", "template_revision": 2, "batch_number": "DG-20261001-01", "created_at": "t", "delivered_at": "t", "completed_at": "t", "options": "{}", "template_snapshot": "{}", "bytes": null },
+      { "id": "fictional-unused", "digest": "unused", "record_kind": "purchase", "record_id": 11, "actor_id": "fict-user", "format": "docx", "filename": "虚构未交付订货单.docx", "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "size": 20, "template_id": "fict", "template_revision": 1, "batch_number": "DG-20261001-02", "created_at": "t", "options": "{}", "template_snapshot": "{}", "bytes": null }
+    ],
+    "order_batches": [
+      { "id": 7, "number": "CG-20261001-0011", "supplier_id": 3, "order_date": "2026-10-01", "export_id": "fictional-single", "version": 5, "notes": "虚构备注", "schedule": "[{\"rowKey\":\"fict\",\"quantityUnits\":1000,\"dueDate\":null}]", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t1", "updated_at": "t2" },
+      { "id": 12, "number": "CG-20261001-0012", "supplier_id": 3, "order_date": "2026-10-01", "export_id": "fictional-single", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t" },
+      { "id": 18, "number": "DG-20261001-01", "supplier_id": 3, "order_date": "2026-10-01", "export_id": "fictional-merged", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t" },
+      { "id": 20, "number": "CG-20261001-0020", "supplier_id": 3, "order_date": "2026-10-01", "export_id": null, "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t" }
+    ],
+    "order_batch_purchases": [
+      { "batch_id": 7, "purchase_id": 11 }
+    ],
+    "flow_documents": [
+      { "id": 4, "kind": "arrival", "number": "DH-20261001-00004", "date": "2026-10-01", "status": "draft", "order_batch_id": 7, "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"orderBatchId\":7}" }
+    ]
+  },
+  "after": {
+    "document_export_order_batches": [
+      { "batch_id": 7, "export_id": "fictional-single" },
+      { "batch_id": 12, "export_id": "fictional-single" },
+      { "batch_id": 18, "export_id": "fictional-merged" }
+    ],
+    "document_exports": [
+      { "id": "fictional-single", "digest": "single", "batch_number": null, "completed_at": "t", "bytes": null },
+      { "id": "fictional-merged", "digest": "merged", "batch_number": "DG-20261001-01", "completed_at": "t", "bytes": null },
+      { "id": "fictional-unused", "digest": "unused", "batch_number": "DG-20261001-02", "completed_at": null, "bytes": null }
+    ],
+    "order_batches": [
+      { "id": 7, "number": "CG-20261001-0011", "supplier_id": 3, "version": 5, "notes": "虚构备注", "schedule": "[{\"rowKey\":\"fict\",\"quantityUnits\":1000,\"dueDate\":null}]", "created_at": "t1", "updated_at": "t2" },
+      { "id": 12, "number": "CG-20261001-0012", "supplier_id": 3, "version": 1, "notes": "", "schedule": "[]", "created_at": "t", "updated_at": "t" },
+      { "id": 18, "number": "DG-20261001-01", "supplier_id": 3, "version": 1, "notes": "", "schedule": "[]", "created_at": "t", "updated_at": "t" },
+      { "id": 20, "number": "CG-20261001-0020", "supplier_id": 3, "version": 1, "notes": "", "schedule": "[]", "created_at": "t", "updated_at": "t" }
+    ],
+    "order_batch_purchases": [
+      { "batch_id": 7, "purchase_id": 11 }
+    ],
+    "flow_documents": [
+      { "id": 4, "order_batch_id": 7, "document": "{\"orderBatchId\":7}" }
+    ]
+  }
+}

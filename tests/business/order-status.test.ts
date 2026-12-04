@@ -7,14 +7,10 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
 import { saveBusinessRecord } from '../../modules/sales/server/index.js';
 import { localAdministratorActor, count, type Actor } from '../../modules/core/server/index.js';
-import { closedOrder, deliverableOrder, effectiveOrder, orderDisplayStatus, productSchema, salesForDataManagement, uncountedOrderStatuses } from '../../modules/sales/shared/index.js';
-import { buildToday } from '../../modules/overview/server/workbench.js';
-import { orderNextSteps } from '../../modules/overview/shared/index.js';
-import { materialByOrder } from '../../modules/operations/server/ledger/material-progress.js';
+import { closedOrder, deliverableOrder, effectiveOrder, productSchema, salesForDataManagement, uncountedOrderStatuses } from '../../modules/sales/shared/index.js';
 import { businessFixture, flowFixture, clerk, localAdmin, orderOf, trackedOrderOf } from '../support/flow-fixture.js';
 import { rawInput, stackActor as actor, stackFixture } from '../support/stack-fixture.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
-import { orderEditGuard } from '../../modules/flow/server/rules/order-edit-guard.js';
 import { superActor } from '../support/actor-fixture.js';
 
 /** flowFixture 加纸板 100 张；make(订单, 数量) 安排一张任务并全部完工入库 */
@@ -33,54 +29,8 @@ function madeFixture() {
     });
     return task;
   };
-  const twoLines = (quantities: number[]) =>
-    f.order(0, { lines: quantities.map((quantity) => ({ productId: f.product.id, quantity, unit: '只', unitPriceCents: 100 })) });
-  const unscheduled = (id: number) => buildToday(f.store, '2026-10-27').unscheduled.some((o) => o.id === id);
-  return { ...f, make, twoLines, unscheduled };
+  return { ...f, make };
 }
-
-test('分批做分批发：今天做一半发一半是部分发货，明天做完发完才是已发货', () => {
-  const f = businessFixture();
-  const date = '2026-10-27';
-  try {
-    const order = () => trackedOrderOf(f.store, f.order.id);
-    const shown = () => orderDisplayStatus(order());
-    const today = () => buildToday(f.store, date);
-    const has = (rows: readonly { id: number }[]) => rows.some((o) => o.id === f.order.id);
-    const steps = () => orderNextSteps(order(), { tasks: f.flow.list('task'), stocks: f.ops.views.items(), deliveries: [], purchases: [] }).steps;
-    const ship = (quantity: string) =>
-      f.confirm('delivery', { customerId: f.customer.id, lines: [{ orderId: f.order.id, orderLineId: f.order.lines[0].id, stockId: f.finished.id, quantity }] });
-    f.arrival('100');
-    const first = f.task('500');
-    f.production(first.id, '500');
-    assert.equal(shown(), '生产中', '订单要 1000，只做了 500');
-    assert.ok(has(today().ready), '做好一批就能发，不用等全部做完');
-    assert.ok(has(today().unscheduled), '还差 500 没排');
-
-    ship('500');
-    assert.equal(order().shippingProgress, '部分发货');
-    assert.equal(shown(), '部分发货');
-    assert.equal(has(today().ready), false, '货发完了，没有可发的');
-    assert.ok(has(today().unscheduled), '发了一半，剩下的还没排');
-    assert.equal(steps().find((s) => s.kind === 'schedule')?.params?.quantity, '500', '预填还差的数量');
-
-    const second = f.task('500');
-    assert.equal(has(today().unscheduled), false, '排上了就不再提醒');
-    assert.equal(steps().some((s) => s.kind === 'schedule'), false);
-    assert.equal(shown(), '部分发货', '第二批在做，仍然是发了一半');
-
-    f.production(second.id, '500');
-    assert.equal(order().status, '待发货');
-    assert.equal(shown(), '部分发货');
-    assert.ok(has(today().ready));
-
-    ship('500');
-    assert.equal(order().status, '已发货');
-    assert.equal(shown(), '已发货');
-  } finally {
-    f.store.close();
-  }
-});
 
 test('订单逐行算未发、部分发货、已发完：待送货、取消、撤销的送货单不算；没有送货单的订单已发就是 0', () => {
   const f = flowFixture();
@@ -122,47 +72,6 @@ test('订单逐行算未发、部分发货、已发完：待送货、取消、�
     assert.deepEqual(current().lines.map((l) => l.shippedQuantity), [0, 1500, 500], '撤销的不算');
     const plain = trackedOrderOf(f.store, f.order(100).id);
     assert.deepEqual([plain.lines[0].shippedQuantity, plain.shippingProgress], [0, '未发货']);
-  } finally {
-    f.store.close();
-  }
-});
-
-test('同产品两行各 100，只做了 100：不算做完，要提醒再排 100', () => {
-  const f = madeFixture();
-  try {
-    const o = f.twoLines([100, 100]);
-    f.make([o.id], '100');
-    assert.equal(orderOf(f.store, o.id).status, '生产中');
-    assert.ok(f.unscheduled(o.id));
-    const related = { tasks: f.flow.list('task'), stocks: f.ops.views.items(), deliveries: [], purchases: [] };
-    const current = trackedOrderOf(f.store, o.id);
-    assert.ok(current);
-    const schedule = orderNextSteps(current, related).steps.filter((s) => s.kind === 'schedule');
-    assert.equal(schedule.length, 1, '同一产品只提醒一次');
-    assert.equal(schedule[0].params?.quantity, '100');
-  } finally {
-    f.store.close();
-  }
-});
-
-test('一张任务挂两张单，各要 100 只做了 100：两张都不算做完；做够 200 才算；今日把库存先分给先建的那张', () => {
-  const f = madeFixture();
-  try {
-    const a = f.order(100),
-      b = f.order(100);
-    f.make([a.id, b.id], '100');
-    assert.deepEqual([orderOf(f.store, a.id).status, orderOf(f.store, b.id).status], ['生产中', '生产中']);
-    // 做好的 100 只只够一张：交期一样时先建的 a 分到库存能先发，b 还要再排 100
-    assert.ok(!f.unscheduled(a.id) && f.unscheduled(b.id));
-    const today = buildToday(f.store, '2026-10-27');
-    assert.equal(today.todo.find((t) => t.id === a.id)?.group, 'ship');
-    const bTodo = today.todo.find((t) => t.id === b.id);
-    assert.ok(bTodo);
-    assert.ok(bTodo.step.params);
-    // 今日直接照这一步打开窗口：带着按分配算出的缺口，而不是点开后自己重算成“建送货单”
-    assert.deepEqual([bTodo.group, bTodo.step.kind, bTodo.step.params.quantity], ['schedule', 'schedule', '100']);
-    f.make([a.id, b.id], '100');
-    assert.deepEqual([orderOf(f.store, a.id).status, orderOf(f.store, b.id).status], ['待发货', '待发货']);
   } finally {
     f.store.close();
   }
@@ -241,45 +150,6 @@ test('谁都不能手工设置派生状态（本机管理员也不能）；有�
     assert.equal(orderOf(f.store, o.id).status, '生产中');
     assert.equal(update('已确认', actor).status, '生产中', '有任务在做，手工改成已确认也盖不住');
     assert.equal(update('已取消', actor).status, '已取消', '取消是人工决定，重算不动它');
-  } finally {
-    f.store.close();
-  }
-});
-
-test('已发数量、订料进度、改单核对：按有效单据算，改单核对只负责拦截', () => {
-  const f = businessFixture();
-  try {
-    const lineId = f.order.lines[0].id;
-    assert.equal(materialByOrder(f.store.db, [f.order.id]).has(f.order.id), false, '没关联采购的订单不在结果里');
-    const previous = orderOf(f.store, f.order.id, true);
-    assert.equal(orderEditGuard(f.store.db, previous), undefined, '没有关联单据不限制改单');
-
-    f.arrival('100');
-    const t = f.task('600');
-    f.production(t.id, '600');
-    f.confirm('delivery', { customerId: f.customer.id, lines: [{ orderId: f.order.id, orderLineId: lineId, stockId: f.finished.id, quantity: '400' }] });
-    const view = trackedOrderOf(f.store, f.order.id, true);
-    assert.deepEqual([view.lines[0].shippedQuantity, view.lines[0].remainingQuantity, view.shippingProgress], [400, 600, '部分发货']);
-
-    const guard = orderEditGuard(f.store.db, view);
-    assert.ok(guard);
-    const now = view,
-      next = (change: Partial<{ customerId: number; status: typeof now.status; quantity: number }>) => ({
-        customerId: change.customerId ?? now.customerId,
-        status: change.status ?? now.status,
-        lines: now.lines.map((l) => ({ ...l, unit: l.unit ?? '只', quantity: change.quantity ?? l.quantity })),
-      });
-    // 有生产、送货记录：普通修改不能改数量、不能改状态；不改这些的照常保存，明细原地改
-    assert.throws(() => guard(next({ quantity: 2000 })), /不能改变客户、产品明细、规格、数量或单位/);
-    assert.throws(() => guard(next({ status: '已确认' })), /状态由实际交付进度维护/);
-    assert.doesNotThrow(() => guard(next({})));
-    // 本机管理员把已出库的订单改成待确认：保存后按全部单据重算（做了 600、要 1000，还在生产中），不停在待确认
-    saveBusinessRecord(
-      f.store,
-      { entity: 'orders', action: 'update', id: f.order.id, input: { ...now, status: '待确认' } },
-      { source: 'manual-ui', operatorId: f.actor.id, superAdminMode: true, actor: f.actor },
-    );
-    assert.equal(orderOf(f.store, f.order.id).status, '生产中');
   } finally {
     f.store.close();
   }

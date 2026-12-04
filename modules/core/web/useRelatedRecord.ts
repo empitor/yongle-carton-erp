@@ -18,9 +18,7 @@ export function currentRelated<D>(read: { data: D | null; error: string; loading
 export function useRelatedRecord(entity: string, row: { id: number; version: number }, enabled = true) {
   const related = useSlots().related;
   const [revision] = useBusinessRevision();
-  // 只有订单、采购单有关联单据；别的不读（key 为 null，useLoad 不调读函数）。
-  // hook 不能按条件调、读函数里 kind 类型上收不窄，所以读函数照样分两支：kind 为空那支走不到，只为不编一个假的单据种类
-  const kind = enabled && (entity === 'orders' || entity === 'purchases') ? entity : null;
+  const kind = enabled && related?.supports(entity) ? entity : null;
   const read = useLoad(
     kind && relatedKey(kind, row.id),
     () => kind && related ? related.read(kind, row.id) : Promise.resolve(null),

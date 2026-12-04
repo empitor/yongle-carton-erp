@@ -1,7 +1,8 @@
+import { fieldRegistry } from '../../core/shared/index.js';
 import { z } from 'zod';
 import type { ImportMapping, MappingInvalidations } from './import-mapping.js';
 import type { PromptPresetUsage } from '../../ai/shared/index.js';
-import { fieldLabel, salesForImport } from '../../sales/shared/index.js';
+import { salesForImport } from '../../sales/shared/index.js';
 
 /** 原件的格式（按扩展名和文件头认出来的）；本机不解析文件内容 */
 export type ParsedFile = {
@@ -49,31 +50,31 @@ export type LineField = (typeof lineFields)[number];
  */
 export const fieldLabels: Record<HeaderField | LineField, string> = {
   buyerName: '采购方／客户',
-  supplierName: fieldLabel('supplierName'),
-  purchaseOrderNumber: fieldLabel('externalPurchaseOrder'),
-  orderDate: fieldLabel('orderDate'),
-  deliveryDate: fieldLabel('deliveryDate'),
-  currency: fieldLabel('currency'),
-  taxRate: fieldLabel('taxRate'),
-  taxMode: fieldLabel('taxMode'),
-  notes: fieldLabel('notes'),
-  terms: fieldLabel('terms'),
+  supplierName: fieldRegistry.label('supplierName'),
+  purchaseOrderNumber: fieldRegistry.label('externalPurchaseOrder'),
+  orderDate: fieldRegistry.label('orderDate'),
+  deliveryDate: fieldRegistry.label('deliveryDate'),
+  currency: fieldRegistry.label('currency'),
+  taxRate: fieldRegistry.label('taxRate'),
+  taxMode: fieldRegistry.label('taxMode'),
+  notes: fieldRegistry.label('notes'),
+  terms: fieldRegistry.label('terms'),
   statedTotalQuantity: '原文数量合计',
   statedTotalAmount: '原文金额合计',
-  productName: fieldLabel('productName'),
-  productCode: fieldLabel('customerProductCode'),
-  specification: fieldLabel('specification'),
-  length: fieldLabel('length'),
-  width: fieldLabel('width'),
-  height: fieldLabel('height'),
-  dimensionUnit: fieldLabel('dimensionUnit'),
-  material: fieldLabel('material'),
-  flute: fieldLabel('flute'),
-  requirements: fieldLabel('requirements'),
-  quantity: fieldLabel('quantity'),
-  unit: fieldLabel('unit'),
+  productName: fieldRegistry.label('productName'),
+  productCode: fieldRegistry.label('customerProductCode'),
+  specification: fieldRegistry.label('specification'),
+  length: fieldRegistry.label('length'),
+  width: fieldRegistry.label('width'),
+  height: fieldRegistry.label('height'),
+  dimensionUnit: fieldRegistry.label('dimensionUnit'),
+  material: fieldRegistry.label('material'),
+  flute: fieldRegistry.label('flute'),
+  requirements: fieldRegistry.label('requirements'),
+  quantity: fieldRegistry.label('quantity'),
+  unit: fieldRegistry.label('unit'),
   // 照原件抄，原件可能是外币（旁边有币种栏），不写“元”，免得模型先换算、人也看错
-  unitPrice: salesForImport.unitLabel(fieldLabel('unitPrice'), '原币'),
+  unitPrice: salesForImport.unitLabel(fieldRegistry.label('unitPrice'), '原币'),
   statedAmount: '原文行金额',
 };
 /** 识别结果一格最多多少字（识别表交回、改格子都按它截或拦） */

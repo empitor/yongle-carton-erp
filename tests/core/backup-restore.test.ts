@@ -13,8 +13,8 @@ import {
   readBackupManifest,
   validateBusinessDatabase,
 } from '../../modules/core/server/index.js';
-import { ImportRepository } from '../../modules/import/server/repository.js';
-import { supportedDatabaseVersions } from '../../modules/core/server/backup/backup-check.js';
+import { testImports } from '../support/order-import-fixture.js';
+import { fakeAiSettings } from '../support/fake-deepseek.js';
 import { AuthManager } from '../../modules/accounts/server/index.js';
 import {
   alterBackupDatabase,
@@ -81,15 +81,15 @@ test('切换清空失败也自动退回；回退再次失败时错误保留原�
 });
 
 test('版本记录不完整、结构被改过的备份，即使清单哈希正确也拒绝恢复，不改目标目录；备份时不比结构', async () => {
-  const latest = Math.max(...supportedDatabaseVersions);
-  const mismatch = new RegExp(`数据库的结构和第 ${latest} 版的标准结构不一致`);
-  const cases: [sql: string, pattern: RegExp, backupStillWorks: boolean][] = [
-    ['DELETE FROM schema_migrations', /数据库版本记录不连续（版本记录是空的），拒绝处理/, false],
-    ['CREATE INDEX fictional_extra_index ON customers(name)', mismatch, true],
-    ['ALTER TABLE customers ADD COLUMN fictional_extra TEXT', mismatch, true],
-  ];
   const f = await configFixture();
   try {
+    const latest = readBackupManifest(f.backup.dir).schemaVersion;
+    const mismatch = new RegExp(`数据库的结构和第 ${latest} 版的标准结构不一致`);
+    const cases: [sql: string, pattern: RegExp, backupStillWorks: boolean][] = [
+      ['DELETE FROM schema_migrations', /数据库版本记录不连续（版本记录是空的），拒绝处理/, false],
+      ['CREATE INDEX fictional_extra_index ON customers(name)', mismatch, true],
+      ['ALTER TABLE customers ADD COLUMN fictional_extra TEXT', mismatch, true],
+    ];
     const database = join(f.backup.dir, 'erp.sqlite'), manifest = join(f.backup.dir, 'manifest.json');
     const originalDatabase = readFileSync(database), originalManifest = readFileSync(manifest);
     const before = files(f.target);
@@ -278,7 +278,17 @@ test('正常的备份照常恢复：换成备份里的文件（运行标记留�
     assert.equal(versionOf(join(f.target, 'notes', 'notes.sqlite')), 2);
     new AuthManager(join(f.target, 'security', 'users.sqlite')).close();
     assert.equal(versionOf(join(f.target, 'security', 'users.sqlite')), 1);
-    new ImportRepository(join(f.target, 'ai-imports', 'workspaces.sqlite')).close();
+    const ai = fakeAiSettings().settings;
+    try {
+      testImports({
+        directory: join(f.target, 'ai-imports'),
+        archiveDirectory: join(f.root, 'unused-archive'),
+        settings: ai,
+        database: join(f.target, 'ai-imports', 'workspaces.sqlite'),
+      }).close();
+    } finally {
+      ai.close();
+    }
     assert.equal(versionOf(join(f.target, 'misc', 'scraps.sqlite')), 7);
     const store = new Store(join(f.target, 'erp.sqlite'));
     try {

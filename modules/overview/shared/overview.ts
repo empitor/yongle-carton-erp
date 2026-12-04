@@ -1,5 +1,5 @@
-import type { TrackedOrder } from '../../sales/shared/order-view.js';
-import type { MovementView } from '../../operations/shared/stock-flow-views.js';
+import type { TrackedOrder } from '../../sales/shared/index.js';
+import type { MovementView } from '../../operations/shared/index.js';
 export type UnitBalance = { unit: string; quantity: string; itemCount: number };
 type BusinessOverview = {
   workbench?: {

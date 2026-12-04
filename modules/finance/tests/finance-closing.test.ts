@@ -5,8 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SNAPSHOT_DIRECTORY } from '../../core/schema/upgrade.js';
 import { Store, count } from '../../core/server/index.js';
+import { snapshotDir } from '../../../tests/support/config-db-fixture.js';
 import { FinanceSettings } from '../server/base/settings.js';
 import { FinanceLedger } from '../server/ledger/ledger.js';
 import { FinanceClosing } from '../server/reports/closing.js';
@@ -238,9 +238,10 @@ test('重新导入工资表少了员工：删之前拍一份快照；员工没�
     const payroll = new FinancePayroll(f.s);
     const csv = (lines: string[]) =>
       Buffer.from(['工号,姓名,部门,科目,应发,个人社保,个人公积金,个税,实发,单位社保,单位公积金', ...lines].join('\n'));
+    const snapshotsFolder = snapshotDir(join(dir, 'erp.sqlite'));
     const snapshots = () =>
-      existsSync(join(dir, SNAPSHOT_DIRECTORY))
-        ? readdirSync(join(dir, SNAPSHOT_DIRECTORY)).filter((n) => n.includes('finance-payroll-replace')).length
+      existsSync(snapshotsFolder)
+        ? readdirSync(snapshotsFolder).filter((n) => n.includes('finance-payroll-replace')).length
         : 0;
     const both = ['E1,虚构甲,虚构部门,560204,300.00,0,0,0,300.00,0,0', 'E2,虚构乙,虚构部门,560204,200.00,0,0,0,200.00,0,0'];
     await payroll.upload(maker, { period: '2026-01', format: 'csv', requestId: 'upload-1' }, csv(both));

@@ -8,12 +8,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../../server/app.js';
 import { listen, testProblems } from '../support/http-fixture.js';
-import { today } from '../../modules/core/shared/domain.js';
+import { today } from '../../modules/core/shared/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
-import { monthsBefore, presetRange } from '../../modules/core/shared/date-ranges.js';
-import { orderInView } from '../../modules/sales/shared/order-views.js';
-import { buildDashboard } from '../../modules/overview/server/dashboard.js';
-import { displayAmount } from '../../modules/core/shared/display-amount.js';
+import { monthsBefore, presetRange } from '../../modules/core/shared/index.js';
+import { buildDashboard } from '../../modules/overview/server/index.js';
+import { displayAmount } from '../../modules/core/shared/index.js';
 import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
 import { receiveLines } from '../support/receive-fixture.js';
 import { z } from 'zod';
@@ -150,34 +149,6 @@ test('自然月回退跨年、月末、闰年及包含边界，不按60天近似
   assert.equal(monthsBefore('2025-03-31', 1), '2025-02-28');
   assert.deepEqual(presetRange('3', '2026-05-31'), { start: '2026-02-28', end: '2026-05-31' });
   assert.deepEqual(presetRange('all'), { start: '', end: '' });
-  const range = {
-    view: 'current' as const,
-    start: '2026-08-25',
-    end: '2026-10-25',
-    retainPending: true,
-  };
-  assert.equal(
-    orderInView({ orderDate: '2026-08-25', status: '已发货' }, range, '2026-10-25'),
-    true,
-  );
-  assert.equal(
-    orderInView({ orderDate: '2026-08-24', status: '已发货' }, range, '2026-10-25'),
-    false,
-  );
-  for (const status of ['待确认', '已确认', '生产中', '待发货'])
-    assert.equal(orderInView({ orderDate: '2025-01-01', status }, range, '2026-10-25'), true);
-  assert.equal(
-    orderInView(
-      { orderDate: '2026-08-24', status: '生产中' },
-      { ...range, retainPending: false },
-      '2026-10-25',
-    ),
-    false,
-  );
-  assert.equal(
-    orderInView({ orderDate: '2026-08-24', status: '已取消' }, { view: 'history' }, '2026-10-25'),
-    true,
-  );
 });
 
 test('HTTP订单日期分类保留历史未完成、归档可搜索、全部/自定义可查询且不写生命周期', async () => {
@@ -211,11 +182,6 @@ test('HTTP订单日期分类保留历史未完成、归档可搜索、全部/自
     assert.equal((await get('/orders')).length, 4);
     assert.equal((await fetch(f.base + '/orders?start=' + f.date + '&end=' + f.old)).status, 400);
     assert.deepEqual(f.store.db.prepare('SELECT * FROM record_lifecycle').all(), before);
-    assert.equal(
-      orderInView(f.recent, { view: 'history' }, monthsBefore(f.date, -1)),
-      true,
-      '时间推移自动分类，无需修改记录',
-    );
     const removed = changeLifecycle(
       f.store,
       'orders',

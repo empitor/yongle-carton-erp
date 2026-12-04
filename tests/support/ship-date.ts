@@ -1,4 +1,4 @@
-import { today } from '../../modules/core/shared/domain.js';
+import { today } from '../../modules/core/shared/index.js';
 import type { FlowService } from '../../modules/flow/server/index.js';
 
 /**

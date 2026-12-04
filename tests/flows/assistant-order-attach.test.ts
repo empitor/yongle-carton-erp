@@ -6,14 +6,16 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createOrderWorkflowFixture, importOrders, importer as who } from '../support/assistant-workflow-fixture.js';
 import { xlsxFixture } from '../support/import-fixtures.js';
-import { AssistantOrderWorkflow } from '../../modules/assistant/server/order-workflow.js';
-import { resolveImportCustomer } from '../../modules/import/server/customer-resolution.js';
+import { AssistantManager } from '../../modules/assistant/server/index.js';
+import { resolveImportCustomer } from '../../modules/import/server/index.js';
 import { customerSchema } from '../../modules/sales/shared/index.js';
-import { asList, field } from '../../modules/assistant/server/chat/result-fields.js';
+import { isRecord } from '../../modules/core/shared/index.js';
 import { count } from '../../modules/core/server/index.js';
 import { actor } from '../support/actor-fixture.js';
+const field = (v: unknown, k: string) => (isRecord(v) ? v[k] : undefined);
 /** 工作流 call() 交回的结果（各命令不同）按路径取一项 */
-const at = (value: unknown, ...path: (string | number)[]) => path.reduce<unknown>((v, k) => (typeof k === 'number' ? (asList(v) ?? [])[k] : field(v, k)), value);
+const at = (value: unknown, ...path: (string | number)[]) =>
+  path.reduce<unknown>((v, k) => (typeof k === 'number' ? (Array.isArray(v) ? v : [])[k] : field(v, k)), value);
 
 // 测的是导入流程本身（开了自动确认；“不点确认就不落库”见 assistant-boundaries.test.ts）
 const fixture = () => createOrderWorkflowFixture(undefined, { agent: { autoConfirm: true } });
@@ -54,14 +56,18 @@ test('两份页面上核对过的：查列表、关联、一张卡片正式导�
     assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM import_executions'), 2);
     assert.equal(f.recognitionCalls(), before);
     const fresh = f.manager.create(who);
-    const workflow = new AssistantOrderWorkflow(f.store, f.imports, f.execution, f.manager.attachments);
-    const ctx = f.ctx({ threadId: fresh.id });
-    const attached = await workflow.call('order_import.attach', { workspaceId: a.id }, ctx);
-    const result = await workflow.call('order_import.get', { taskId: at(attached, 'task', 'id') }, ctx);
-    assert.equal(at(result, 'executionReceipt', 'orderId'), at(result, 'order', 'id'));
-    assert(at(result, 'executionReceipt', 'executionId'));
-    assert.equal(at(result, 'executionReceipt', 'sourcePath'), undefined);
-    assert.equal(at(result, 'workspace', 'imported', 'orderId'), at(result, 'order', 'id'));
+    const freshManager = new AssistantManager(f.deps);
+    try {
+      const ctx = f.ctx({ threadId: fresh.id });
+      const attached = await freshManager.orderWorkflow.call('order_import.attach', { workspaceId: a.id }, ctx);
+      const result = await freshManager.orderWorkflow.call('order_import.get', { taskId: at(attached, 'task', 'id') }, ctx);
+      assert.equal(at(result, 'executionReceipt', 'orderId'), at(result, 'order', 'id'));
+      assert(at(result, 'executionReceipt', 'executionId'));
+      assert.equal(at(result, 'executionReceipt', 'sourcePath'), undefined);
+      assert.equal(at(result, 'workspace', 'imported', 'orderId'), at(result, 'order', 'id'));
+    } finally {
+      freshManager.registry.close();
+    }
   } finally {
     f.close();
   }

@@ -1,5 +1,5 @@
-import { quantityString } from '../../core/shared/index';
-import { fieldLabel, fieldShort } from '../../sales/shared/index.js';
+import { fieldRegistry, quantityString } from '../../core/shared/index';
+import '../../sales/shared/index.js';
 import { operationsForFlow } from '../../operations/shared/index.js';
 import { type ArrivalDaily, type DeliveryDaily, type FlowDocView } from '../shared/index.js';
 import type { CatalogLists } from './lookups-api';
@@ -109,7 +109,7 @@ export function ArrivalSections({ d, record, data }: { d: FlowDocView<'arrival'>
         <Facts
           items={[
             {
-              label: fieldLabel('date', { record: 'arrival' }),
+              label: fieldRegistry.label('date', { record: 'arrival' }),
               value: arrived ? (
                 <>
                   <span className="nowrap">{when(d.date, d.actualTime)}</span>
@@ -169,11 +169,11 @@ export function DeliverySections({ d, record, data }: { d: FlowDocView<'delivery
       <Section title="基本信息">
         <Facts
           items={[
-            { label: fieldShort('plannedDate', { record: 'delivery' }), value: when(operationsForFlow.planDate(d), d.plannedTime) },
-            { label: fieldLabel('date', { record: 'delivery' }), value: shipped ? shipped + undoneMark(d) : '还没出库' },
+            { label: fieldRegistry.short('plannedDate', { record: 'delivery' }), value: when(operationsForFlow.planDate(d), d.plannedTime) },
+            { label: fieldRegistry.label('date', { record: 'delivery' }), value: shipped ? shipped + undoneMark(d) : '还没出库' },
             { label: '送达', value: d.deliveredAt, hidden: !d.deliveredAt },
-            { label: fieldLabel('siteName'), value: d.siteName, hidden: !d.siteName },
-            { label: fieldLabel('contact', { record: 'delivery' }), value: [d.contact, d.phone].filter(Boolean).join(' ') },
+            { label: fieldRegistry.label('siteName'), value: d.siteName, hidden: !d.siteName },
+            { label: fieldRegistry.label('contact', { record: 'delivery' }), value: [d.contact, d.phone].filter(Boolean).join(' ') },
             { label: '经办人', value: handler(d) },
             { label: '收货地址', value: d.address, wide: true },
             { label: '备注', value: d.notes, wide: true, hidden: !d.notes },

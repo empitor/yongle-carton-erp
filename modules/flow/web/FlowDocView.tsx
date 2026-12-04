@@ -116,7 +116,7 @@ function FlowDocBody({ desk, view, dialog }: { desk: FlowDesk; view: DocView; di
         <ArrivalHistorySection
           arrivalId={view.id}
           purchase={purchase}
-          correct={desk.canEdit && !dialog ? desk.actionContext.correct : undefined}
+          correct={desk.canEdit && !dialog ? (flowId) => desk.actionContext.correct({ flowId }) : undefined}
         />
       )}
       {/* 财务段自己就是一节（Section），外面不再套一层卡片 */}

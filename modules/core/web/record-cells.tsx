@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 /** 一行要用的小件：点开详情的单号/名称、附属关系的连接线和标签、是否已归档。 */
 export type RecordCellContext<R> = {
   rowKey: (row: R, text: string) => ReactNode;
-  familyMark: (row: R) => ReactNode;
-  familyTag: (row: R) => ReactNode;
+  leading: (row: R) => ReactNode;
+  trailing: (row: R) => ReactNode;
   isArchived: (row: R) => boolean;
 };
 export type CellProps<R> = { row: R; cell: RecordCellContext<R> };

@@ -1,12 +1,12 @@
-import { RAW_UNIT, priceBases, priceBasisNames } from '../../core/shared/index';
-import { fieldLabel } from '../../sales/shared/index.js';
+import { fieldRegistry, RAW_UNIT, priceBases, priceBasisNames } from '../../core/shared/index';
+import '../../sales/shared/index.js';
 import { formatStockSize, requiredPurchaseSize, type StockItemView } from '../shared/index.js';
 import { Combobox, FormField, RowDelete } from '../../core/web/index';
 import { DimensionFields, SizeInput, lineAmountText } from './fields';
 import type { PurchaseLineForm } from './purchase-seed';
 
 /** 采购明细的数量叫“订货数量”（栏目登记表） */
-const purchaseQuantity = fieldLabel('quantity', { record: 'purchases', parent: 'lines' });
+const purchaseQuantity = fieldRegistry.label('quantity', { record: 'purchases', parent: 'lines' });
 
 type Props = {
   line: PurchaseLineForm;
@@ -120,8 +120,8 @@ export default function PurchaseLineCard({ line: l, index: i, count, frozen, ord
             <FormField label={'高' + (l.dimensionUnit ? '（' + l.dimensionUnit + '）' : '')}>
               <SizeInput value={l} k="height" change={change} disabled={frozen} label={n + '高'} />
             </FormField>
-            <FormField label={fieldLabel('specification')}>
-              <input aria-label={n + fieldLabel('specification')} maxLength={2000} value={l.specification} onChange={(e) => change({ specification: e.target.value })} />
+            <FormField label={fieldRegistry.label('specification')}>
+              <input aria-label={n + fieldRegistry.label('specification')} maxLength={2000} value={l.specification} onChange={(e) => change({ specification: e.target.value })} />
             </FormField>
             <FormField label="明细备注" span={2}>
               <input aria-label={n + '明细备注'} maxLength={1000} value={l.notes} onChange={(e) => change({ notes: e.target.value })} />

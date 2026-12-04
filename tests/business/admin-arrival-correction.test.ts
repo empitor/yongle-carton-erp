@@ -5,27 +5,28 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { AuthManager } from '../../modules/accounts/server/index.js';
-import { toolsOf } from '../support/assistant-fixture.js';
-import { AssistantToolRegistry } from '../../modules/assistant/server/tool-registry.js';
+import { assistantFixture, toolsOf } from '../support/assistant-fixture.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
 import { productSchema } from '../../modules/sales/shared/index.js';
-import { today } from '../../modules/core/shared/domain.js';
+import { isRecord, today } from '../../modules/core/shared/index.js';
 import { ofKind, saveDoc } from '../support/receive-fixture.js';
 import { startHttp } from '../support/http-fixture.js';
 import { flowFixture, localAdmin, clerk } from '../support/flow-fixture.js';
 import { fixture, owner } from './admin-edit-fixture.js';
-import { field } from '../../modules/assistant/server/chat/result-fields.js';
 import { count, one } from '../../modules/core/server/index.js';
 import { arrivalCorrectionExtraSchema, arrivalCorrectionViewSchema, correctionResultSchema, flowScheduledSchema, type flowForAssistant } from '../../modules/flow/shared/index.js';
 import type { z } from 'zod';
 import { actor } from '../support/actor-fixture.js';
+
+const field = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined);
 
 /** 到货更正每行的输入（按原单的行号改数量，或加新行） */
 type CorrectionLines = z.input<typeof flowForAssistant.arrivalCorrectionPreviewSchema>['lines'];
 
 test('助手的到货更正（arrival.correct，id 是到货单编号，加每行新数量）：卡片就是预览，确认才改；停用后不能调', async () => {
   const f = fixture(),
-    registry = new AssistantToolRegistry();
+    assistant = assistantFixture([], { store: f.store }),
+    registry = assistant.manager.registry;
   try {
     f.receive();
     const tools = toolsOf(f.store),
@@ -48,8 +49,7 @@ test('助手的到货更正（arrival.correct，id 是到货单编号，加每�
     registry.set({ name: 'arrival.correct', enabled: false, expectedRevision: registry.view().revision }, superMode);
     await assert.rejects(() => registry.dispatch('arrival.correct', input, owner(), handlers), /停用/);
   } finally {
-    registry.close();
-    f.store.close();
+    assistant.close();
   }
 });
 

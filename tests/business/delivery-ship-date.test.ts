@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { BusinessDocuments } from '../../modules/documents/server/service.js';
-import { today } from '../../modules/core/shared/domain.js';
+import { BusinessDocuments } from '../../modules/documents/server/index.js';
+import { today } from '../../modules/core/shared/index.js';
 import { localAdministratorActor, type Store, type Actor } from '../../modules/core/server/index.js';
 import { flowFixture, localAdmin } from '../support/flow-fixture.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';

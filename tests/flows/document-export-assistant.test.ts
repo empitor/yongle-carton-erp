@@ -3,8 +3,6 @@ import { z } from 'zod';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AssistantTools } from '../../modules/assistant/server/tools.js';
-import { AssistantToolRegistry } from '../../modules/assistant/server/tool-registry.js';
 import { assistantFixture, confirmCard, autoConfirmAssistant, lastCard, toolsOf } from '../support/assistant-fixture.js';
 import { setup } from '../support/document-fixture.js';
 import { count } from '../../modules/core/server/index.js';
@@ -15,7 +13,7 @@ import { readAs } from '../support/read-result.js';
 const exportedFile = z.looseObject({ exportId: z.string(), sha256: z.string() });
 
 /** 助手提出“安排送货”（4000 只、10 月 30 日 9:30）并由人确认，返回建好的待送货单 */
-function proposeDelivery(tools: AssistantTools, f: ReturnType<typeof setup>) {
+function proposeDelivery(tools: ReturnType<typeof toolsOf>, f: ReturnType<typeof setup>) {
   const lines = [{ orderId: f.order.id, orderLineId: f.order.lines[0].id, stockId: f.stock.id, quantity: '4000' }];
   const patch = { date: '2026-10-29', plannedDate: '2026-10-30', plannedTime: '09:30', customerId: f.customer.id, lines };
   const plan = tools.prepare('records.propose_save', { module: 'deliveries', patch }, actor, 'test');
@@ -50,15 +48,10 @@ test('助手导出订货单：只出确认卡片，模型说“已订货”也�
     assert.equal(f.current().businessStatus, '已订货');
     assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM document_exports'), 1);
     assert.equal(readAs(toolsOf(a.store).read('flow.daily', { kind: 'arrival', date: '2026-10-29' }, actor), { summary: z.looseObject({}) }).summary.completed, 0);
-    const registry = new AssistantToolRegistry();
-    try {
-      await assert.rejects(
-        () => registry.dispatch('documents.export', request, { ...actor, permissions: [] }, { workflow: () => assert.fail('不应调用'), read: () => null, business: () => null }),
-        /权限/,
-      );
-    } finally {
-      registry.close();
-    }
+    await assert.rejects(
+      () => a.manager.registry.dispatch('documents.export', request, { ...actor, permissions: [] }, { workflow: () => assert.fail('不应调用'), read: () => null, business: () => null }),
+      /权限/,
+    );
   } finally {
     a.close();
   }

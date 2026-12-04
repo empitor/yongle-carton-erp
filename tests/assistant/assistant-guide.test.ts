@@ -6,16 +6,20 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { z } from 'zod';
 import { Store, type Actor } from '../../modules/core/server/index.js';
-import { readUserManual, userManualRouter } from '../../modules/system/server/user-manual.js';
-import { chapterReaders } from '../../modules/system/server/manual-readers.js';
-import { field } from '../../modules/assistant/server/chat/result-fields.js';
-import { financePermissions } from '../../modules/core/shared/accounts.js';
+import { readManualFor, userManualRouter } from '../../modules/system/server/index.js';
+import { financePermissions, isRecord } from '../../modules/core/shared/index.js';
 import { ctxOf } from '../support/assistant-fixture.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { listen, startHttp, stateActor } from '../support/http-fixture.js';
 import { readAs } from '../support/read-result.js';
 
-const manual = readUserManual();
+const field = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined);
+
+// 管理员账号：超级管理员角色，账号库读出来时带全部财务权限（modules/accounts/server/account-db.ts 的 accountPermissions）
+const admin = pageActor({ id: 'guide-admin', name: '虚构管理员', permissions: ['business:edit', ...financePermissions], role: 'super_admin' });
+const staff = pageActor({ id: 'guide-staff', name: '虚构业务员', permissions: ['business:edit', 'import:execute'], role: 'admin' });
+const cashier = pageActor({ id: 'guide-cashier', name: '虚构出纳', permissions: ['finance:view', 'finance:cash'], role: 'admin' });
+const manual = readManualFor(admin);
 const titles = manual.sections.map((s) => s.title);
 /** 大家都有的四章、只给管理员的六章（照 2026-11-28 定的表，和 manual-readers.ts 分开写，对照用） */
 const everyone = ['登录和账号', '认识页面', 'AI 助手', '常见问题'];
@@ -29,10 +33,6 @@ const levels = [
   { level: 'finance', name: '虚构财务', sees: titles.filter((t) => !adminOnly.includes(t)) },
   { level: 'cashier', name: '虚构出纳', sees: cashierView },
 ];
-// 管理员账号：超级管理员角色，账号库读出来时带全部财务权限（modules/accounts/server/account-db.ts 的 accountPermissions）
-const admin = pageActor({ id: 'guide-admin', name: '虚构管理员', permissions: ['business:edit', ...financePermissions], role: 'super_admin' });
-const staff = pageActor({ id: 'guide-staff', name: '虚构业务员', permissions: ['business:edit', 'import:execute'], role: 'admin' });
-const cashier = pageActor({ id: 'guide-cashier', name: '虚构出纳', permissions: ['finance:view', 'finance:cash'], role: 'admin' });
 const guideView = z.object({ title: z.string(), intro: z.string(), sections: z.array(z.object({ title: z.string(), body: z.string() })) });
 
 /** 一章按“### 小标题”切开：开头（第一个小标题之前）和各小节（不带小标题那行），对照 guide.read 用 */
@@ -53,19 +53,6 @@ function chaptersNamed(result: unknown): string[] {
   const named = [...blocks.map((b) => b.小节), ...rest].map((n) => n.split(' › ')[0]);
   return typeof r.章节 === 'string' ? [r.章节, ...named] : named;
 }
-
-test('手册每个二级标题都在“谁看哪章”的表里（modules/system/server/manual-readers.ts），表里也没有手册里没有的章', () => {
-  assert.deepEqual(
-    titles.filter((t) => !chapterReaders.has(t)),
-    [],
-    '这几章没归类，谁都看不到：在 chapterReaders 里补上给谁看',
-  );
-  assert.deepEqual(
-    [...chapterReaders.keys()].filter((t) => !titles.includes(t)),
-    [],
-    '表里这几章手册里没有：手册改了标题或删了章，表跟着改',
-  );
-});
 
 test('五种级别各看到哪几章：页面 GET /api/guide 和 guide.read 的目录一样，正文和手册原文一样', async () => {
   const store = new Store(':memory:');

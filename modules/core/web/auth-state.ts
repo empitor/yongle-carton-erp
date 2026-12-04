@@ -1,44 +1,13 @@
 import { useEffect, useState } from 'react';
-import { z } from 'zod';
-import { accountLevels, financeViewer, permissionNames, userRoles } from '../shared/index';
+import { financeViewer } from '../shared/index';
 import { emit, listen } from './events';
 import { readJson } from './read-body';
-import { readSessionResponse } from './slots';
+import { parseSessionState, readSessionResponse } from './slots';
+import type { RecordSlotData } from './record-slot-data';
 
 /* 登录状态：类型、能不能办业务，和请求时用的那份记下的登录状态（含页面凭证）。发请求在 http.ts。 */
 
-/** GET /api/auth/state 的回答（服务端 modules/accounts/server/auth-router.ts）。读到后按它校验，不像登录状态的回答不用。 */
-const authStateSchema = z.object({
-  configured: z.boolean(),
-  deploymentMode: z.boolean().optional(),
-  proxyAccess: z.boolean().optional(),
-  /** 备案号：从域名进来、服务器填了才有 */
-  filing: z.object({ icp: z.string().optional(), police: z.string().optional() }).optional(),
-  actor: z
-    .object({
-      id: z.string(),
-      name: z.string(),
-      /** 只认权限名单里的（modules/core/shared/accounts.ts），页面上判断权限写错名字编译不过 */
-      permissions: z.array(z.enum(permissionNames)),
-      role: z.enum(userRoles).optional(),
-      superAdminMode: z.boolean().optional(),
-      superAdminUntil: z.number().optional(),
-      localAdministrator: z.boolean().optional(),
-      mustChangePassword: z.boolean().optional(),
-    })
-    .nullable(),
-  csrf: z.string(),
-  /** 账号级别，叫法见 shared/core 的 accountLevelNames。 */
-  level: z.enum(accountLevels).optional(),
-  /** 待管理员处理的账号申请和忘记密码申请，只有管理员能看到。 */
-  pendingRequests: z.number().optional(),
-});
-export type AuthState = z.infer<typeof authStateSchema>;
-/** 读到的回答是登录状态就返回它，不是（网关错误页、读不出 JSON、形状不对）返回 null */
-export function parseAuthState(body: unknown): AuthState | null {
-  const parsed = authStateSchema.safeParse(body);
-  return parsed.success ? parsed.data : null;
-}
+export type AuthState = RecordSlotData['session'];
 /** 能不能新建、办理业务单据：有业务编辑权限，或开着超级管理员模式。还没读到登录状态时算不能。 */
 export function canEditBusiness(auth: Pick<AuthState, 'actor'> | null | undefined): boolean {
   return !!auth?.actor && (!!auth.actor.superAdminMode || auth.actor.permissions.includes('business:edit'));
@@ -87,7 +56,7 @@ export function useAuthState() {
         })
         .then((body) => {
           // 网关错误页读不出登录状态时保留上一次的，不把页面当成已退出
-          const s = parseAuthState(body);
+          const s = parseSessionState(body);
           if (s) rememberAuthState(s);
           if (active && s) setState(s);
         })

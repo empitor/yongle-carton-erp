@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import type { TestContext } from 'node:test';
 import type { Actor } from '../../modules/core/server/index.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
+import { listDeliveryMovements } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { viewAs } from './read-result.js';
 import { clerk } from './flow-fixture.js';
 import { businessBase } from './business-base-fixture.js';
@@ -61,10 +62,6 @@ export function deliveryCorrectionSetup(t: TestContext, stock = '1000') {
     if (!current) throw new Error('测试数据：没有订单 ' + o.id);
     return current.lines[i].shippedQuantity;
   };
-  const moves = () =>
-    store.db
-      .prepare('SELECT id,source_kind,source_id,delta_units,date,notes FROM stock_movements ORDER BY rowid')
-      .all()
-      .map((m) => ({ ...m }));
+  const moves = () => listDeliveryMovements(store);
   return { store, ops, flow, base, customer, product, order, second, item, ship, input, preview, correct, balance, shipped, moves };
 }

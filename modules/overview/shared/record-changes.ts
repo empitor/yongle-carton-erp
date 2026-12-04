@@ -1,6 +1,6 @@
-import { isRecord } from '../../core/shared/index.js';
-import { isFlowKind } from '../../flow/shared/flow-kinds.js';
-import { fieldTitle } from '../../sales/shared/index.js';
+import { fieldTitle, isRecord } from '../../core/shared/index.js';
+import { isFlowKind } from '../../flow/shared/index.js';
+import '../../sales/shared/index.js';
 import {
   historyFieldLabel,
   internalFields,

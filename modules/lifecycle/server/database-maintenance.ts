@@ -8,7 +8,7 @@ import type { DeletionContext, DeletionRow } from '../../core/server/index.js';
 import { audit, deletedRecords, isSuperMode, superModeDenied } from '../../core/server/index.js';
 import { inventoryEffectText } from './deletion-summary.js';
 import { textOf } from '../../core/server/index.js';
-import { businessTables, planDeletion } from './deletion-plan.js';
+import { planDeletion } from './deletion-plan.js';
 import { snapshotBeforeDestructive } from '../../core/server/index.js';
 import { onceByRequest, operationRequest, replayRequest, requestDone } from '../../core/server/index.js';
 import { deletionBusiness, type DeletionRequest, type DeletionResult } from '../shared/deletion-business.js';
@@ -42,7 +42,7 @@ export class DatabaseMaintenanceService {
       flowModule &&
       deletionOps.isDraft(
         this.store,
-        'flow_documents',
+        deletionBusiness().documentTable,
         chosen.module,
         chosen.items.map((i) => i.id),
       );
@@ -172,7 +172,7 @@ function applyDeletion(store: Store, v: DeletionRequest, actor: Actor): Deletion
   for (const { table, row } of p.deletions) removeRow(store, ctx, v, { table, row });
   // 删完重算派生状态（各模块登记的删后重算都调，没删到单据也调）：单据流转同步采购实收、重排库存流水结余、
   // 校正订单合计，再重算删掉、改过的单据挂着的订单的进度；单据表的删后重算一定要登记
-  deletionOps.after(store, [...p.deletions, ...p.updates], ['flow_documents']);
+  deletionOps.after(store, [...p.deletions, ...p.updates], [deletionBusiness().documentTable]);
   if (exists(store.db, 'PRAGMA foreign_key_check'))
     throw new AppError('外键重算校验失败，整个删除已回滚。', 409);
   return {
@@ -190,8 +190,8 @@ function applyDeletion(store: Store, v: DeletionRequest, actor: Actor): Deletion
  */
 function removeRow(store: Store, ctx: DeletionContext, v: DeletionRequest, { table, row }: { table: string; row: DeletionRow }) {
   const { actor } = ctx;
-  if (businessTables.has(table)) {
-    const entity = table === 'flow_documents' ? deletionBusiness().flowEntity(z.enum(deletionBusiness().flowKinds).parse(row.kind)) : table;
+  if (deletionOps.recordPolicy(table)) {
+    const entity = deletionOps.auditEntity(table, row);
     // 影响范围只取了关联要用的列，审计要整行：按 rowid 再取一次（业务表没有大文件列）
     const full = deletionOps.readAudit(store.db, table, row.__rowid);
     audit(store, actor, {

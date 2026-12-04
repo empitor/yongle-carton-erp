@@ -1,9 +1,8 @@
 import { z } from 'zod';
 import { dateSchema } from '../../core/shared/index.js';
-import { stockKinds } from './stock-kinds.js';
+import { stockKind } from './stock-kinds.js';
 import { presetRange, type DatePreset } from '../../core/shared/index.js';
-import { SEARCH_MAX_LENGTH } from '../../sales/shared/limits.js';
-import type { MaybeText } from '../../sales/shared/business-metrics.js';
+import { salesSearch, type MaybeText } from '../../sales/shared/index.js';
 /**
  * 库存流水的来源编码（stock_movements.source_kind），按名字引用（如 movementSource.reversal）：
  * 编码只写在这里，改编码时别的模块（财务、只读窗口）不用跟着改。
@@ -48,7 +47,7 @@ export const movementSourceKinds = [
  * 服务端 SQL 里的 movementTypeSql（modules/operations/server/repository.ts）必须与 movementTypeOf 一一对应。
  * 顺序就是筛选下拉的顺序：常用的业务单据在前，手工的在后。
  */
-export const movementTypes = [
+const movementTypes = [
   'purchase',
   'production_issue',
   'production_return',
@@ -110,10 +109,10 @@ export const movementTypeLabel = (row: Parameters<typeof movementTypeOf>[0]) =>
 export const movementFilterSchema = z
   .object({
     itemId: z.coerce.number<number | string>().int().positive().optional(),
-    kind: z.enum(stockKinds).optional(),
+    kind: z.enum(stockKind.values).optional(),
     // 筛选参数仍叫 action，取值是流水类型
     action: z.enum(movementTypes).optional(),
-    q: z.string().max(SEARCH_MAX_LENGTH).optional(),
+    q: z.string().max(salesSearch.SEARCH_MAX_LENGTH).optional(),
     start: dateSchema.optional(),
     end: dateSchema.optional(),
   })
@@ -161,7 +160,7 @@ export function matchesMovement(row: MovementMatchRow, query: MovementFilters) {
 /** 流水页地址上 range 能给的取值；不给或不认识时看最近两个月 */
 const movementRangePresets: readonly DatePreset[] = ['1', '2', '3', 'all', 'custom'];
 const DEFAULT_MOVEMENT_RANGE: DatePreset = '2';
-export function initialMovementRange(route: { range?: DatePreset; start?: string; end?: string }, date?: string) {
+function initialMovementRange(route: { range?: DatePreset; start?: string; end?: string }, date?: string) {
   const preset = movementRangePresets.find((p) => p === route.range) ?? DEFAULT_MOVEMENT_RANGE;
   const range = presetRange(preset, date);
   return {
@@ -170,3 +169,5 @@ export function initialMovementRange(route: { range?: DatePreset; start?: string
     end: preset === 'custom' ? route.end || '' : range.end,
   };
 }
+
+export const movementListFilters = { initialMovementRange, movementTypes };

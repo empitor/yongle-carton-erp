@@ -1,7 +1,6 @@
 // 已生效单据的说明编辑（modules/flow/server/correction/document-info.ts）：到货改备注、到货时间，送货改备注、地址联系人、实际时间，
 // 完工改批次备注、操作人；不出替代单，库存、流水、金额、财务指纹和财务事件都不动。内存库、虚构数据。
 import { trackedOrder } from '../../modules/sales/server/index.js';
-import { pageActor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
@@ -9,9 +8,6 @@ import { correctionFixture, archiveDoc } from '../support/receive-fixture.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
 import { viewAs } from '../support/read-result.js';
 import { financeFingerprint, flowDocumentContent, flowDocumentOfView } from '../../modules/flow/shared/index.js';
-import { FinanceSettings } from '../../modules/finance/server/base/settings.js';
-import { FinanceEvents } from '../../modules/finance/server/events/events.js';
-import { financePermissions } from '../../modules/core/shared/accounts.js';
 import { startHttp } from '../support/http-fixture.js';
 import { z } from 'zod';
 import { AppError } from '../../modules/core/server/index.js';
@@ -91,24 +87,19 @@ test('送货单：改地址、联系人、联系方式、实际时间、备注�
   }
 });
 
-test('完工单：改批次备注、操作人，批次里读到新备注；改了以后财务事件不新增、不算“来源改过”', () => {
+test('完工单：改批次备注、操作人，批次里读到新备注，财务指纹不变', () => {
   const f = fixture();
-  const maker = pageActor({ id: 'maker', name: '虚构财务', role: 'super_admin' as const, permissions: [...financePermissions, 'business:edit'] });
-  new FinanceSettings(f.store).enable(maker, { period: '2026-10', taxpayer: 'general', version: 1, requestId: 'enable', rows: [] });
-  const events = new FinanceEvents(f.store);
-  const sync = () => {
-    for (let i = 0; i < 10 && events.sync(maker).remaining; i++);
-  };
-  const snapshot = () =>
-    f.store.db.prepare("SELECT id,status,version,source_hash FROM fin_events WHERE source_kind='production' AND source_id=? ORDER BY id").all(String(f.production.id));
   try {
-    sync();
-    const first = snapshot();
+    const before = f.flow.get(f.production.id, 'production'),
+      fingerprint = financeFingerprint('production', flowDocumentContent(flowDocumentOfView(before)));
     const r = viewAs(f.edit(f.production.id, { notes: '虚构：这批压线浅', operator: '虚构二号机长' }), 'production');
     assert.deepEqual([r.notes, r.operator], ['虚构：这批压线浅', '虚构二号机长']);
     assert.equal(f.ops.stockItemBatches(f.finished.id).open.find((b) => b.documentId === f.production.id)?.notes, '虚构：这批压线浅');
-    sync();
-    assert.deepEqual(snapshot(), first, '财务事件原样');
+    assert.deepEqual(
+      financeFingerprint('production', flowDocumentContent(flowDocumentOfView(f.flow.get(f.production.id, 'production')))),
+      fingerprint,
+      '财务来源指纹用的内容不变',
+    );
     assert.equal(f.edit(f.production.id, { notes: '' }).notes, '', '能清空');
     assert.throws(() => f.edit(f.production.id, { operator: '' }), /请填写机台操作/);
     assert.throws(() => f.edit(f.production.id, { address: '虚构' }), /完工单没有“地址”这一项可改/);

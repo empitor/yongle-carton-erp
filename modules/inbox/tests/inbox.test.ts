@@ -3,7 +3,7 @@ import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store, viaEntry, ConflictError, InputError } from '../../core/server/index.js';
-import { AUDIT_SOURCE } from '../../core/shared/audit-sources.js';
+import { AUDIT_SOURCE } from '../../core/shared/index.js';
 import { InboxService } from '../server/service.js';
 import { INBOX_KEEP_DAYS, purgeOldInbox } from '../server/retention.js';
 import { startHttp } from '../../../tests/support/http-fixture.js';

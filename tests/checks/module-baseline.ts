@@ -14,6 +14,13 @@ export type Baseline = { entries: Violation[]; counts?: Record<string, number> }
 
 export const BASELINE_DIR = 'tests/checks/module-baseline';
 export const baselinePath = (check: string) => BASELINE_DIR + '/' + check + '.json';
+export const followupBaseline = {
+  sharedEntries: 'shared-entries',
+  serverUses: 'server-uses',
+  coreWeb: 'core-web-clean',
+  tableNames: 'table-names',
+  testEntries: 'test-entries',
+} as const;
 const UPDATE = 'npm run modules:baseline -- --update';
 
 const keyOf = (v: Violation) => v.file + ' :: ' + v.what;
@@ -351,17 +358,19 @@ export function applyBaselineWrites(
 }
 
 /** 解析 scripts/module-baseline.ts 的命令行参数：缺检查名、互斥或多余参数在扫描和写入前即报错 */
-export type BaselineAction = { mode: 'check' } | { mode: 'update' } | { mode: 'init'; check: string };
+export type BaselineAction = { mode: 'check' } | { mode: 'update'; check?: string } | { mode: 'init'; check: string };
 export function parseBaselineArgs(argv: readonly string[], validChecks: readonly string[]): BaselineAction {
   if (!argv.length) return { mode: 'check' };
   if (argv.length === 1 && argv[0] === '--update') return { mode: 'update' };
+  if (argv.length === 2 && argv[0] === '--update' && validChecks.includes(argv[1]))
+    return { mode: 'update', check: argv[1] };
   if (argv[0] === '--init') {
     const check = argv[1];
     if (argv.length !== 2 || !check || !validChecks.includes(check))
       throw new Error('--init 后面必须写且只写一条检查的名字：' + validChecks.join('、'));
     return { mode: 'init', check };
   }
-  throw new Error('不认的参数：' + argv.join(' ') + '（只支持无参数、--update 或 --init <检查名>）');
+  throw new Error('不认的参数：' + argv.join(' ') + '（只支持无参数、--update [检查名] 或 --init <检查名>）');
 }
 
 /** 写基线：一条一行，改动看得清 */

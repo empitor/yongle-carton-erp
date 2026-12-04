@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import {
-  describeSchema, openBusinessDatabase, upgradeSchema, upgradeSteps,
+  describeSchema, openBusinessDatabase, SCHEMA_LATEST, upgradeSchema, upgradeSteps,
 } from '../schema/index.js';
 import sample from '../../../tests/fixtures/upgrade-samples/v26.json' with { type: 'json' };
 import { accepts, baselineDatabase, quiet, rejects, rowsOf, versions, workspace } from '../../../tests/support/schema-fixture.js';
@@ -13,6 +13,7 @@ import { accepts, baselineDatabase, quiet, rejects, rowsOf, versions, workspace 
 const v26 = upgradeSteps.find((step) => step.version === 26);
 assert.ok(v26);
 const v25Steps = upgradeSteps.filter((step) => step.version < v26.version);
+const throughV26 = [...v25Steps, v26];
 
 function v25Database(path: string) {
   baselineDatabase(path);
@@ -48,7 +49,8 @@ test('第 25 版升至第 26 版：保留单据和旧关联，每个有效的厂
   {
     using db = openBusinessDatabase(w.path, quiet);
     upgraded = readState(db);
-    assert.equal(versions(db).at(-1), 26);
+    assert.ok(versions(db).includes(v26.version));
+    assert.equal(versions(db).at(-1), SCHEMA_LATEST);
     assert.deepEqual(upgraded.docs, before.docs);
     assert.deepEqual(upgraded.sites, before.sites);
     assert.deepEqual(upgraded.refs.map(({ document_id, customer_id, site_id }) => ({ document_id, customer_id, site_id })), sample.after.flow_refs);
@@ -77,7 +79,7 @@ function readFileState(path: string) {
   return readState(db);
 }
 
-function assertV26Rollback(w: ReturnType<typeof workspace>, error: RegExp, steps = upgradeSteps) {
+function assertV26Rollback(w: ReturnType<typeof workspace>, error: RegExp, steps = throughV26) {
   const before = readFileState(w.path);
   assert.equal(before.schema.versions.at(-1), 25);
   assert.throws(() => openBusinessDatabase(w.path, { ...quiet, steps }).close(), error);

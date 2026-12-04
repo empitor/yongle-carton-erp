@@ -37,7 +37,7 @@ import type { ArrivalRecord, FlowPreview, WarehouseDailyResult } from './flow-vi
 import type { arrivalSchema, deliverySchema, flowScheduleSchema, productionSchema, taskSchema } from './physical-flow.js';
 import type { productionCompletionSchema } from './production-completion.js';
 import type { purchaseReturnSchema } from './purchase-return.js';
-import type { StockBatchesResponse } from '../../operations/shared/stock-batches.js';
+import type { StockBatchesResponse } from '../../operations/shared/index.js';
 
 /*
  * 单据流转的接口表（服务端 modules/flow/server/router.ts 挂在 /api/flow 下）。采购单、库存品、订货单和登记到货的地址在 operations/operations-api.ts。

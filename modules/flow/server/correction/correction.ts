@@ -1,6 +1,7 @@
 import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError, assertPreviewCurrent, audit, onceByRequest, operationRequest, previewDigest as digestOf, rehearse, requirePermission } from '../../../core/server/index.js';
-import { correctionResultSchema, flowForDataManagement, type FlowDocument, type FlowDocView } from '../../shared/index.js';
+import { correctionResultSchema, type FlowDocument, type FlowDocView } from '../../shared/index.js';
+import { pendingLabels } from '../../shared/physical-flow.js';
 import { today } from '../../../core/shared/index.js';
 import { fail, type FlowCommands } from '../documents/base.js';
 import { insertFlowDocument, writeFlowDocument } from '../documents/document-store.js';
@@ -62,7 +63,7 @@ function planOf<K extends CorrectableKind, I extends CorrectionHead, V extends o
 ) {
   if (head.status !== 'confirmed' || head.replacedBy)
     fail(
-      '只能更正有效的' + kind.effective + '；' + flowForDataManagement.pendingLabels[head.kind] + '的请直接编辑；已撤销、已取消的不能更正，已更正的请打开最新那张' +
+      '只能更正有效的' + kind.effective + '；' + pendingLabels[head.kind] + '的请直接编辑；已撤销、已取消的不能更正，已更正的请打开最新那张' +
         kind.name + '。',
       409,
     );

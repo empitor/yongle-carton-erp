@@ -1,5 +1,6 @@
+import { fieldTitle } from '../../core/shared/index.js';
 import { recordKinds, recordNames } from '../../flow/shared/index.js';
-import { fieldTitle } from '../../sales/shared/index.js';
+import '../../sales/shared/index.js';
 
 export const dataManagementNames: Record<string, string> = { ...recordNames, workspaces: 'AI识别工作区' };
 

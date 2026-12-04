@@ -1,8 +1,7 @@
 import { rows } from '../../schema/rows.js';
 import { createHash } from 'node:crypto';
-import type { z } from 'zod';
 import { salesReads } from '../../../sales/server/index.js';
-import { operationsReads } from '../../../operations/server/index.js';
+import { operationsForFlow, operationsReads } from '../../../operations/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import { many, one, previewDigest, rehearse, requirePermission } from '../../../core/server/index.js';
 import { rawStockKey } from '../../../operations/shared/index.js';
@@ -21,57 +20,48 @@ import { validateFlow } from './validate.js';
  * 改了名或归档、恢复，确认时都报“已变化”。只看单据原样（validate 会给行补上采购明细关联的库存品），预览和确认取法一样。
  */
 function lineStocks(flow: FlowCommands, doc: FlowDocView<'arrival'>) {
-  const db = flow.store.db,
+  const { store } = flow;
+  const { stock, stockArchived } = operationsForFlow.referenceSnapshots;
+  const { db } = store,
     ids = doc.lines.flatMap((l) => l.purchaseLineId ? [l.purchaseLineId] : []),
     links = new Map(operationsReads.purchaseLineLinks(db, { lineIds: ids }).map((l) => [l.id, l.stock_item_id])),
     snap: unknown[] = [];
   for (const l of doc.lines) {
     const linked = l.purchaseLineId ? links.get(l.purchaseLineId) : null;
     if (linked != null) {
-      snap.push(['line-stock', linked, versionOf(flow, 'stock_items', linked), flow.store.archived('stock_items', linked)]);
+      const [, , version, archived] = stock(store, linked);
+      snap.push(['line-stock', linked, version, archived]);
     } else if (!l.stockId) {
       const key = rawStockKey(l.item),
         found = operationsReads.stockVersionForRaw(db, key);
-      snap.push(['line-raw', key, found ? found.id : null, found?.version ?? null, found ? flow.store.archived('stock_items', found.id) : null]);
+      snap.push(['line-raw', key, found ? found.id : null, found?.version ?? null, found ? stockArchived(store, found.id) : null]);
     }
   }
   return snap;
 }
-/** 一条档案现在的版本号（档案没了是 undefined，摘要里记成 null） */
-function versionOf(flow: FlowCommands, table: RefTable, id: number) {
-  const { store } = flow;
-  switch (table) {
-    case 'customers':
-    case 'products':
-    case 'orders':
-      return salesReads.versionsFor(store, table, [id])[0]?.version;
-    case 'suppliers':
-    case 'purchases':
-    case 'stock_items':
-      return operationsReads.versionsFor(store.db, table, [id])[0]?.version;
-    case 'flow_documents':
-      return one(store.db, rows.flow_documents.pick({ version: true }), 'SELECT version FROM flow_documents WHERE id=?', id)?.version;
-  }
+function taskSnapshot(store: FlowCommands['store'], id: number) {
+  const table = 'flow_documents';
+  const task = one(store.db, rows.flow_documents.pick({ version: true }), 'SELECT version FROM flow_documents WHERE id=?', id);
+  return [table, id, task?.version, store.archived(table, id)] as const;
 }
-type RefTable = 'customers' | 'products' | 'orders' | 'suppliers' | 'purchases' | 'stock_items' | 'flow_documents';
 /** 单据关联表的哪一列指向哪张表（按这个先后放进摘要） */
-const refTables: readonly [keyof z.output<typeof rows.flow_refs>, RefTable][] = [
-  ['customer_id', 'customers'],
-  ['supplier_id', 'suppliers'],
-  ['product_id', 'products'],
-  ['order_id', 'orders'],
-  ['purchase_id', 'purchases'],
-  ['stock_id', 'stock_items'],
-  ['task_id', 'flow_documents'],
-];
+const referenceReads = [
+  ['customer_id', salesReads.referenceSnapshots.customer],
+  ['supplier_id', operationsForFlow.referenceSnapshots.supplier],
+  ['product_id', salesReads.referenceSnapshots.product],
+  ['order_id', salesReads.referenceSnapshots.order],
+  ['purchase_id', operationsForFlow.referenceSnapshots.purchase],
+  ['stock_id', operationsForFlow.referenceSnapshots.stock],
+  ['task_id', taskSnapshot],
+] as const;
 /** 单据和它关联的档案：各自的版本号、归档标记，到货行要入的库存品，来源原件的哈希（摘要的依据之一） */
 function snapshot(flow: FlowCommands, doc: FlowDocView) {
   const refs = many(flow.store.db, rows.flow_refs, 'SELECT * FROM flow_refs WHERE document_id=?', doc.id),
     snap: unknown[] = [];
   for (const r of refs)
-    for (const [k, t] of refTables) {
+    for (const [k, read] of referenceReads) {
       const id = r[k];
-      if (id) snap.push([t, id, versionOf(flow, t, id), flow.store.archived(t, id)]);
+      if (id) snap.push(read(flow.store, id));
     }
   if (doc.kind === 'arrival') snap.push(...lineStocks(flow, doc));
   const source = doc.kind === 'arrival' && doc.sourceId

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { operationsReads } from '../../operations/server/index.js';
-import { sourceExclusion, type RecordingCutoff, type SourceExclusion } from './stock-movements.js';
+import { sourceExclusion, stockIdentity, type RecordingCutoff, type SourceExclusion } from './stock-movements.js';
 
 type BalanceScope = { start: string; end: string; asOf?: RecordingCutoff; excludeSources?: SourceExclusion };
 
@@ -9,7 +9,7 @@ export function balancesBefore(db: DatabaseSync, q: BalanceScope) {
   const balances = operationsReads.balances(db, {
     before: q.start, eligibleThrough: q.end, cutoff: q.asOf, excludeSources: sourceExclusion(q.excludeSources),
   });
-  return balances.map(({ id, name, kind, unit, qty }) => ({ stockId: id, name, kind, unit, quantity: qty }));
+  return balances.map((row) => ({ stockId: row.id, name: row.name, ...stockIdentity(row), quantity: row.qty }));
 }
 
 /** 启用月的期初非零结存。 */

@@ -1,9 +1,10 @@
-import { flowForDataManagement } from '../shared/index.js';
-import { salesForFlow, fieldLabel, type CustomerSite } from '../../sales/shared/index.js';
+import { fieldRegistry } from '../../core/shared/index.js';
+import { deliverySites } from '../shared/delivery-plan.js';
+import { salesForFlow, type CustomerSite } from '../../sales/shared/index.js';
 import { FormField } from '../../core/web/index';
 
 const shownKeys = ['contact', 'phone', 'address'] as const;
-const shownLabel = (key: (typeof shownKeys)[number]) => fieldLabel(key, { record: 'delivery' });
+const shownLabel = (key: (typeof shownKeys)[number]) => fieldRegistry.label(key, { record: 'delivery' });
 /** 收货的三格只读：说清从哪来、去哪改；客户还没有厂区时说先去建 */
 const siteHint = (hasSites: boolean) =>
   hasSites
@@ -18,9 +19,9 @@ export default function DeliverySiteFields({ sites, siteId, change, disabled, ti
   title?: string;
 }) {
   const selected = siteId === null ? salesForFlow.defaultCustomerSite(sites) : sites.find((s) => s.id === siteId);
-  const info = flowForDataManagement.deliverySites.snapshot(selected);
+  const info = deliverySites.snapshot(selected);
   const aria = (label: string) => title ? title + ' ' + label : label;
-  const label = fieldLabel('siteId');
+  const label = fieldRegistry.label('siteId');
   return (
     <>
       <FormField label={label} hint={siteHint(sites.length > 0)} span="full">

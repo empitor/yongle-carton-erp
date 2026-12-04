@@ -19,13 +19,13 @@ import { businessBase } from '../support/business-base-fixture.js';
 import { flowActions } from '../../modules/flow/server/index.js';
 import { flowRouter } from '../../modules/flow/server/index.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
-import { today } from '../../modules/core/shared/domain.js';
+import { today } from '../../modules/core/shared/index.js';
 import { saveDoc, applyCorrection, previewCorrection } from '../support/receive-fixture.js';
 import { z } from 'zod';
 import type { NextFunction, Request, Response } from 'express';
 import { AuthManager } from '../../modules/accounts/server/index.js';
 import { purchaseReturnDocumentSchema, purchaseReturnViewSchema } from '../../modules/flow/shared/index.js';
-import { errorMessage } from '../../modules/core/shared/error-message.js';
+import { errorMessage } from '../../modules/core/shared/index.js';
 
 // 全部是虚构数据，只用内存库或临时目录。
 const maker = pageActor({

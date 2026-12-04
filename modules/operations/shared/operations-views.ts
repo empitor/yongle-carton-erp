@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type arrivalLineStatus, stockKinds } from './stock-kinds.js';
+import { type arrivalLineStatus, stockKind } from './stock-kinds.js';
 import { arrivalProgresses, purchaseBusinessStatuses, purchaseLineDocumentSchema, purchaseStatuses, type Supplier } from './operations.js';
 import { movementColumnsSchema, stockDocumentSchema, storedScheduleEntrySchema } from './operations-stored.js';
 import type { batchProgress, batchRows } from './order-batch.js';
@@ -15,7 +15,7 @@ export const stockItemHead = {
   ...stockDocumentSchema.shape,
   id: z.number(),
   name: z.string(),
-  kind: z.enum(stockKinds),
+  kind: z.enum(stockKind.values),
   unit: z.string(),
   productId: z.number().nullable(),
   /** 成品库存对应产品的所属客户；原材料或未定客户的产品不带这两项 */
@@ -194,7 +194,7 @@ export type MovementBaseView = {
   actor_name: string;
   created_at: string;
   itemName: string;
-  kind: (typeof stockKinds)[number];
+  kind: (typeof stockKind.values)[number];
   unit: string;
   purchaseNumber: string | null;
   customerOrderNumber: string | null;

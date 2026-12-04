@@ -2,11 +2,13 @@
 // 确认时再取一遍比（previews.ts），对不上就是出卡片以后数据变了，卡片作废，并说出是哪几条（stale-card.ts 按单号或名称说）。
 // 只按版本号这几列取（采购库存、单据流转的轻量读函数），不读单据内容、不组装记录。各命令自己有绑定的（tools/ 下写入表里的 stamp）不走这里。
 import type { Store } from '../../core/server/index.js';
-import { namedVersions, numberedVersions, stockVersions } from '../../operations/server/index.js';
+import { operationsForAssistant } from '../../operations/server/index.js';
 import { flowReads } from '../../flow/server/index.js';
 import { isAssistantModule, recordKindOf, stockKindOf, type AssistantModule } from '../shared/index.js';
 import { type ToolPlan } from './plan-rules.js';
 import { field } from './chat/result-fields.js';
+
+const { namedVersions, numberedVersions, stockVersions } = operationsForAssistant;
 
 /**
  * 方案参数里写了助手模块的：绑定这个模块的记录（按模块对应的全站记录种类取；生产任务另带待入库的完工单）。

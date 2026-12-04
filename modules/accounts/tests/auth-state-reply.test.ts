@@ -1,11 +1,11 @@
-// 前端按结构认登录状态（modules/core/web/auth-state.ts 的 parseAuthState）：服务端各种登录状态下 GET /api/auth/state 的真实回答都要认得，
+// 前端按账号模块的会话结构识别 GET /api/auth/state 在各种登录状态下的真实回答，
 // 认不出时页面会当成服务不可用。:memory: 账号库、虚构账号。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { AuthManager } from '../server/index.js';
 import { Store } from '../../core/server/index.js';
-import { parseAuthState } from '../../core/web/auth-state.js';
+import { parseSession } from '../shared/session-state.js';
 import { startHttp, userList } from '../../../tests/support/http-fixture.js';
 
 const staffPassword = 'Fictional-staff-123';
@@ -14,7 +14,7 @@ const temporaryReply = z.object({ temporaryPassword: z.string() });
 /** 这次的登录状态回答前端认得出 */
 async function assertAccepted(label: string, reply: Response) {
   const body: unknown = await reply.json();
-  assert.ok(parseAuthState(body), label + ' 的登录状态前端认不出：' + JSON.stringify(body));
+  assert.ok(parseSession(body), label + ' 的登录状态前端认不出：' + JSON.stringify(body));
 }
 
 test('登录状态的回答前端都认得：没建账号、没登录、管理员、超级管理员模式、四种级别、临时密码', async () => {

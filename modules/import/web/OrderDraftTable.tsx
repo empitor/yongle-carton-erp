@@ -1,3 +1,4 @@
+import { fieldTitle, fieldRegistry } from '../../core/shared/index.js';
 import { Fragment, useState, useEffect, useRef, type ReactNode } from 'react';
 import { salesApi } from '../../sales/web/index';
 import {
@@ -10,7 +11,7 @@ import {
   type ImportWorkspaceView as Workspace,
   type OrderDraft,
 } from '../shared/index';
-import { salesRoundingForImport, fieldLabel, fieldTitle } from '../../sales/shared/index.js';
+import { salesRoundingForImport } from '../../sales/shared/index.js';
 import { useImportMatching } from './useImportMatching';
 import { FormField, FormSection } from '../../core/web/index';
 import { CustomerMatch } from './CustomerMatch';
@@ -73,7 +74,7 @@ function OrderHeader({
       {!imported && <CustomerMatch match={match} buyerName={draft.header.buyerName.value} locked={locked} />}
       <FormField label="金额结算" span={imported ? 'full' : 2}>
         <select
-          aria-label={fieldLabel('roundingPolicy')}
+          aria-label={fieldRegistry.label('roundingPolicy')}
           disabled={locked}
           value={mapping.roundingPolicy}
           onChange={(e) => {

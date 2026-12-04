@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import fc from 'fast-check';
 import type { FlowDocView } from '../../modules/flow/shared/index.js';
 import { productSchema } from '../../modules/sales/shared/index.js';
-import { quantityUnits } from '../../modules/core/shared/quantity.js';
+import { quantityUnits } from '../../modules/core/shared/index.js';
 import { businessFixture, localAdmin } from '../support/flow-fixture.js';
 import { ofKind } from '../support/receive-fixture.js';
 import { addTo, assertLedger, attemptCorrection, effectiveIds, freeChoice, reverseChecked, useStock } from './property-corrections-fixture.js';

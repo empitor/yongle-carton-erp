@@ -6,7 +6,7 @@ import { Deadline, readJson, readSse } from '../server/transport.js';
 import { AiConnectionError, deepSeekError } from '../server/errors.js';
 import { publicWebUrl } from '../server/web.js';
 import { userIdFor } from '../server/chat-exchange.js';
-import { SseParser } from '../../core/shared/sse.js';
+import { SseParser } from '../../core/shared/index.js';
 import { z } from 'zod';
 import type { ToolChatMessage } from '../server/chat-tools.js';
 import type { ProviderTokenUsage } from '../server/usage.js';

@@ -7,10 +7,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { Store, count, one, parseStoredJson } from '../../modules/core/server/index.js';
-import { ManualProductionCompletion } from '../../modules/flow/server/production/production-completion.js';
 import { flowActions } from '../../modules/flow/server/index.js';
-import { today } from '../../modules/core/shared/domain.js';
-import { AUDIT_SOURCE } from '../../modules/core/shared/audit-sources.js';
+import { today } from '../../modules/core/shared/index.js';
+import { AUDIT_SOURCE } from '../../modules/core/shared/index.js';
 import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
 import { flowForAssistant, type FlowDocView } from '../../modules/flow/shared/index.js';
 import { AuthManager } from '../../modules/accounts/server/index.js';
@@ -325,8 +324,7 @@ test('登记完工一个入口：不挂任务的完工（打样、补做）和�
       materials: [{ stockId: f.raw.id, unit: '张' as const, issued: '1', returned: '0' }],
       untasked: [{ productId, goodQuantity: '2', scrapQuantity: '0' }],
     };
-    const manual = new ManualProductionCompletion(f.store);
-    const done = manual.execute({ input: alone, previewDigest: manual.preview(alone, actor).previewDigest }, actor);
+    const done = f.completion.execute({ input: alone, previewDigest: f.completion.preview(alone, actor).previewDigest }, actor);
     assert.deepEqual(done.results.map((r) => [r.taskId, r.productId]), [[null, productId]]);
     const doc = f.flow.get(done.results[0].productionId, 'production');
     assert.deepEqual([doc.status, doc.taskId ?? null, doc.goodQuantity], ['confirmed', null, '2']);

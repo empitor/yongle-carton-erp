@@ -1,5 +1,6 @@
+import { fieldTitle, fieldRegistry } from '../../core/shared/index.js';
 import { z } from 'zod';
-import { fieldLabel, fieldTitle } from '../../sales/shared/index.js';
+import '../../sales/shared/index.js';
 import { optionalDocumentFields } from './document-fields.js';
 /** 单据抬头里的我方公司名（模板没填公司名时也印它）。 */
 export const factoryName = '宁波甬勒包装制品有限公司';
@@ -45,20 +46,20 @@ export type DocumentColumn = (typeof documentColumnKeys)[number];
  */
 export const documentColumns = {
   index: '序号',
-  name: fieldLabel('productName'),
+  name: fieldRegistry.label('productName'),
   specification: '规格及尺寸',
-  unit: fieldLabel('unit'),
-  quantity: fieldLabel('quantity'),
+  unit: fieldRegistry.label('unit'),
+  quantity: fieldRegistry.label('quantity'),
   // 单价后面已经带着“元/m²”“元/张”，列名只写“单价”
-  unitPrice: fieldLabel('unitPrice'),
-  amount: fieldTitle('amount') ?? fieldLabel('amount'),
+  unitPrice: fieldRegistry.label('unitPrice'),
+  amount: fieldTitle('amount') ?? fieldRegistry.label('amount'),
   notes: '明细备注',
-  productCode: fieldLabel('customerProductCode'),
+  productCode: fieldRegistry.label('customerProductCode'),
   orderNumber: '我方销售订单号',
-  customerOrderNumber: fieldLabel('externalPurchaseOrder'),
+  customerOrderNumber: fieldRegistry.label('externalPurchaseOrder'),
   dimensions: '尺寸及单位',
-  material: fieldLabel('material'),
-  flute: fieldLabel('flute'),
+  material: fieldRegistry.label('material'),
+  flute: fieldRegistry.label('flute'),
 } as const satisfies Record<DocumentColumn, string>;
 /** 自定义明细列时必须保留的列。 */
 export const requiredColumns: readonly DocumentColumn[] = ['name', 'quantity', 'unit'];

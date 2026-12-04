@@ -1,7 +1,8 @@
 import type { Actor, Store } from '../../../core/server/index.js';
 import { audit } from '../../../core/server/index.js';
 import type { Customer, CustomerSite } from '../../../sales/shared/index.js';
-import { flowForDataManagement, flowEntity } from '../../shared/index.js';
+import { flowEntity } from '../../shared/index.js';
+import { deliverySites } from '../../shared/delivery-plan.js';
 import { pendingDeliveriesOfCustomer } from '../documents/document-lookups.js';
 import { writeFlowDocument } from '../documents/document-store.js';
 import { storedDocument } from '../documents/read.js';
@@ -17,7 +18,7 @@ import { FlowService } from './service.js';
 
 /** 送货单上抄的四项：厂区名称、地址、联系人、联系方式 */
 const destinationOf = (site: CustomerSite) => {
-  const { siteId: _siteId, ...rest } = flowForDataManagement.deliverySites.snapshot(site);
+  const { siteId: _siteId, ...rest } = deliverySites.snapshot(site);
   return rest;
 };
 const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);

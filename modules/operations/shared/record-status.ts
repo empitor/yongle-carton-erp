@@ -1,4 +1,6 @@
-import { orderStatusRules, recordStatusActions, type RecordStatusAction, type RecordStatusRule } from '../../sales/shared/record-status.js';
+import { type RecordStatusAction, orderStatusRules, recordStatusActions } from '../../sales/shared/index.js';
+
+type RecordStatusRule = (typeof orderStatusRules)[RecordStatusAction];
 
 /** 采购单（按单头的状态 baseStatus）：恢复时已经到过货的回到已订货，没到过的回到待订货（服务端定） */
 export const purchaseStatusRules: Record<RecordStatusAction, RecordStatusRule> = {

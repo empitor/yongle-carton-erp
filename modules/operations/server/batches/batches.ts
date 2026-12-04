@@ -12,6 +12,7 @@ import type { OrderBatchBaseView, OrderBatchDraft, PurchaseRowView, purchaseBusi
 import { OperationsRepository } from '../ledger/repository.js';
 import { batchScheduleText, readBatchSchedule } from './batch-schedule.js';
 import { readPurchaseLineDocument } from '../ledger/ledger.js';
+import { requireBatchExportHooks } from '../registry.js';
 
 const fail = (message: string, status = 400): never => {
   throw new AppError(message, status);
@@ -91,7 +92,10 @@ export class OrderBatchService {
     this.store.db.prepare('DELETE FROM order_batch_purchases WHERE purchase_id=?').run(purchaseId);
     const empty = !this.memberIds(batchId).length && !hasArrivals;
     const scheduleAfter = empty ? [] : this.dropDetachedRows(batchId, scheduleBefore);
-    if (empty) this.store.db.prepare('DELETE FROM order_batches WHERE id=?').run(batchId);
+    if (empty) {
+      requireBatchExportHooks().remove(this.store, batchId);
+      this.store.db.prepare('DELETE FROM order_batches WHERE id=?').run(batchId);
+    }
     const removed = scheduleBefore.length - scheduleAfter.length;
     audit(this.store, actor, {
       action: 'detach',
@@ -300,13 +304,14 @@ export class OrderBatchService {
     const id = Number(
       this.store.db
         .prepare(
-          'INSERT INTO order_batches(number,supplier_id,order_date,schedule,notes,export_id,version,actor_id,actor_name,created_at,updated_at) VALUES(?,?,?,?,?,?,1,?,?,?,?)',
+          'INSERT INTO order_batches(number,supplier_id,order_date,schedule,notes,version,actor_id,actor_name,created_at,updated_at) VALUES(?,?,?,?,?,1,?,?,?,?)',
         )
-        .run(number, purchases[0].supplierId, today(), batchScheduleText(schedule, '新订货单 ' + number), '', options.exportId ?? null, actor.id, actor.name, at, at)
+        .run(number, purchases[0].supplierId, today(), batchScheduleText(schedule, '新订货单 ' + number), '', actor.id, actor.name, at, at)
         .lastInsertRowid,
     );
     const add = this.store.db.prepare('INSERT INTO order_batch_purchases(batch_id,purchase_id) VALUES(?,?)');
     for (const p of ids) add.run(id, p);
+    if (options.exportId != null) requireBatchExportHooks().link(this.store, id, options.exportId);
     audit(this.store, actor, {
       action: 'create',
       entity: 'order_batches',

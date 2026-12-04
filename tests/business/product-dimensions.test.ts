@@ -6,12 +6,11 @@ import { pageActor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store, one } from '../../modules/core/server/index.js';
-import { ImportExecutionService } from '../../modules/import/server/import-execution.js';
-import { productSchema } from '../../modules/sales/shared/index.js';
+import { ImportExecutionService } from '../../modules/import/server/index.js';
+import {
+  productSchema, normalizeDimensionUnit, normalizedDimensions, salesDimensions,
+} from '../../modules/sales/shared/index.js';
 import { stockItemSchema } from '../../modules/operations/shared/index.js';
-import { convertDimension, normalizeDimensionUnit, normalizedDimensions, salesForImport } from '../../modules/sales/shared/index.js';
-import { evaluateDraft } from '../../modules/import/shared/draft-evaluation.js';
-import { standardOrderDraft } from '../../modules/import/server/standard-order.js';
 import { docxFixture } from '../support/import-fixtures.js';
 import { importWorkspace, tempDir } from '../support/order-import-fixture.js';
 
@@ -143,8 +142,8 @@ test('cm与mm均可创建产品及正式导入，小数和1cm=10mm换算往返�
     }
   }
   for (const value of [0.29, 12.5, 300.125, 10000])
-    assert.equal(convertDimension(convertDimension(value, 'mm', 'cm'), 'cm', 'mm'), value);
-  assert.equal(convertDimension(0.29, 'cm', 'mm'), 2.9);
+    assert.equal(salesDimensions.convertDimension(salesDimensions.convertDimension(value, 'mm', 'cm'), 'cm', 'mm'), value);
+  assert.equal(salesDimensions.convertDimension(0.29, 'cm', 'mm'), 2.9);
 });
 
 test('草稿只切换单位时后端同步换算尺寸，保存/撤销保持原始规格和实际大小', async () => {
@@ -182,44 +181,6 @@ test('未知单位不当成毫米、无本地推算，保留原文且允许后�
     assert.equal(salesWrites(f.store).products()[0].dimensionUnit, null);
     assert.equal(salesWrites(f.store).products()[0].dimensionUnitRaw, '英寸');
     assert.equal(normalizeDimensionUnit('unknown'), null);
-  } finally {
-    f.close();
-  }
-});
-
-test('同名产品同类补充提醒合并一次且不是红色错误，真正尺寸错误仍阻止提交', async () => {
-  const f = await fixture();
-  try {
-    const w = structuredClone(f.w);
-    const draft = w.draft;
-    assert.ok(draft);
-    draft.lines.push({ ...structuredClone(draft.lines[0]), id: crypto.randomUUID() });
-    w.mapping = {
-      customer: { mode: 'new' },
-      products: Object.fromEntries(draft.lines.map((l) => [l.id, { mode: 'new' }])),
-      roundingPolicy: 'exact-cents',
-    };
-    const projection = standardOrderDraft(f.store, w);
-    assert.ok(projection);
-    assert.deepEqual(projection.issues, []);
-    assert.equal(projection.notices.filter((s) => s.includes('可后续补充')).length, 1);
-    const evaluation = evaluateDraft(draft);
-    assert.ok(!evaluation.issues.some((i) => i.severity === 'error'));
-    // 产品资料能后补的提示只按实际要用的档案算一次（标准订单投影），识别结果自己不再按原件的字算
-    assert.equal(evaluation.issues.filter((i) => i.message.includes('可后续补充')).length, 0);
-    assert.equal(new Set(projection.notices).size, projection.notices.length);
-    draft.lines[0].fields.length.value = '-5';
-    const invalid = standardOrderDraft(f.store, w);
-    assert.ok(invalid);
-    assert.ok(invalid.issues.length);
-    assert.ok(evaluateDraft(draft).issues.some((i) => i.severity === 'error' && i.message.includes('长')));
-    assert.equal(
-      salesForImport.productNotices([
-        { name: 'A', length: null },
-        { name: 'A', length: null },
-      ]).filter((s) => s.includes('可后续补充')).length,
-      1,
-    );
   } finally {
     f.close();
   }

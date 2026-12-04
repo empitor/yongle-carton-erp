@@ -1,25 +1,25 @@
 // 订单税费“没认出来”的提示按现在填的税率、选的含税口径判断（modules/core/shared/tax-rate.ts 的 hasUnrecognizedTax、orderTaxOriginal）：
 // 编辑窗自动展开和税率框下的提示、订单详情和卡片的税费、修改历史的原件写法。升级记下的“口径：…”还留在原话里，
 // 口径改选过了就不再叫人改选，没选的照样提示。纯函数和渲染成 HTML，虚构数据。
+import { fieldTitle, fieldRegistry } from '../../modules/core/shared/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import OrderEditor from '../../modules/sales/web/OrderEditor.js';
+import { OrderEditor } from '../../modules/sales/web/editor-pages.js';
 import { overviewForAssistant } from '../../modules/overview/shared/index.js';
-import { orderTaxText } from '../../modules/sales/shared/index.js';
-import { fieldLabel, fieldTitle, trackedOrderViewSchema } from '../../modules/sales/shared/index.js';
+import { trackedOrderViewSchema, salesTaxRead } from '../../modules/sales/shared/index.js';
 
 const MODE_PROMPT = /含税口径没认出来/;
 
 test('订单详情和卡片的税费：口径改选过了只列原件写法，没选的只说没认出来（只读的地方不叫人去选）', () => {
   assert.equal(
-    orderTaxText({ taxRate: 13, taxMode: '含税', taxText: '13\n口径：含税价' }),
+    salesTaxRead.orderTaxText({ taxRate: 13, taxMode: '含税', taxText: '13\n口径：含税价' }),
     '13% 含税 · 原件写法：13\n口径：含税价',
   );
-  assert.equal(orderTaxText({ taxRate: 13, taxText: '13\n口径：含税价' }), '13% · 含税口径没认出来，原件写的是“含税价”。');
+  assert.equal(salesTaxRead.orderTaxText({ taxRate: 13, taxText: '13\n口径：含税价' }), '13% · 含税口径没认出来，原件写的是“含税价”。');
   assert.equal(
-    orderTaxText({ taxText: '13个点\n口径：含税价' }),
+    salesTaxRead.orderTaxText({ taxText: '13个点\n口径：含税价' }),
     '税率没认出来，原件写的是“13个点”。含税口径没认出来，原件写的是“含税价”。',
   );
 });
@@ -87,18 +87,18 @@ const LINE = { record: 'orders', parent: 'lines' };
 test('订单编辑窗：税率格只说税率那段原话，口径那句挂在含税口径格下面，一格最多一句', () => {
   const html = editorHtml('', '', { taxRate: undefined, taxText: '13个点\n口径：含税价' });
   assert.equal(hintOf(html, fieldTitle('taxRate')), '税率没认出来，原件写的是“13个点”，请选择或填写税率。');
-  assert.equal(hintOf(html, fieldLabel('taxMode')), '含税口径没认出来，原件写的是“含税价”，请选择含税口径。');
+  assert.equal(hintOf(html, fieldRegistry.label('taxMode')), '含税口径没认出来，原件写的是“含税价”，请选择含税口径。');
   // 明细的原话只有口径那段：税率格没有说明，提示在本项含税口径格
   assert.equal(hintOf(html, fieldTitle('taxRate', LINE)), '', '原话里没有税率那段，税率格不写');
-  assert.equal(hintOf(html, fieldLabel('taxMode', LINE)), '含税口径没认出来，原件写的是“开票另计”，请选择含税口径。');
+  assert.equal(hintOf(html, fieldRegistry.label('taxMode', LINE)), '含税口径没认出来，原件写的是“开票另计”，请选择含税口径。');
   // 税率认得出、原话带口径：税率格只列税率那段，口径原话不在这一格重复
   const recognized = editorHtml('', '');
   assert.equal(hintOf(recognized, fieldTitle('taxRate')), '原件写法：13');
-  assert.equal(hintOf(recognized, fieldLabel('taxMode')), '含税口径没认出来，原件写的是“含税价”，请选择含税口径。');
+  assert.equal(hintOf(recognized, fieldRegistry.label('taxMode')), '含税口径没认出来，原件写的是“含税价”，请选择含税口径。');
   const chosen = editorHtml('含税', '未税');
   assert.equal(hintOf(chosen, fieldTitle('taxRate')), '原件写法：13');
-  assert.equal(hintOf(chosen, fieldLabel('taxMode')), '', '口径选过了，口径格没有说明');
-  assert.equal(hintOf(chosen, fieldLabel('taxMode', LINE)), '', '口径选过了，本项含税口径格也没有说明');
+  assert.equal(hintOf(chosen, fieldRegistry.label('taxMode')), '', '口径选过了，口径格没有说明');
+  assert.equal(hintOf(chosen, fieldRegistry.label('taxMode', LINE)), '', '口径选过了，本项含税口径格也没有说明');
 });
 
 test('订单编辑窗：口径没选的老订单自动展开“更多信息”和那一行、提示改选；改选过了不再展开、不再提示', () => {

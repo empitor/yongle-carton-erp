@@ -64,6 +64,8 @@ const REQUIRED_IN_FIRST_SCREEN = [
   'modules/lifecycle/shared/pages.ts',
   'modules/overview/shared/pages.ts',
   'modules/sales/shared/field-names.ts',
+  'modules/operations/shared/field-names.ts',
+  'modules/flow/shared/field-names.ts',
 ];
 
 const root = fileURLToPath(new URL('../../', import.meta.url));

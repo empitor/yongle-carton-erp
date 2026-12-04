@@ -16,8 +16,7 @@ import { z } from 'zod';
 import { cookieOf, startHttp } from '../support/http-fixture.js';
 import { OrderBatchService } from '../../modules/operations/server/index.js';
 import { changeOrderStatus, setDerivedOrderStatus } from '../../modules/sales/server/index.js';
-import { assertOrderStatusKept } from '../../modules/sales/server/save-order.js';
-import { recordContext } from '../../modules/overview/server/record-context.js';
+import { recordContext } from '../../modules/overview/server/index.js';
 import { overviewForAssistant } from '../../modules/overview/shared/index.js';
 import { operationsForAssistant } from '../../modules/operations/shared/index.js';
 import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
@@ -170,19 +169,6 @@ test('归档：归档客户、产品不连带订单；没发完货的订单不�
       f.audits('orders', f.order.id).map((r) => r.action).slice(-2),
       ['archive', 'restore'],
     );
-  } finally {
-    f.store.close();
-  }
-});
-
-test('整张保存订单不改状态：带了不一样的状态拒绝并指到详情里的按钮；状态不变照常保存', () => {
-  const f = fixture();
-  try {
-    assert.throws(
-      () => assertOrderStatusKept(f.store, f.order.id, { ...f.order, status: '已取消' }),
-      failsWith(409, /取消要写原因/),
-    );
-    assert.doesNotThrow(() => assertOrderStatusKept(f.store, f.order.id, { ...f.order, notes: '只改备注' }));
   } finally {
     f.store.close();
   }

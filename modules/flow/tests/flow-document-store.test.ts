@@ -8,7 +8,7 @@ import { one, Store, StoredDataError } from '../../core/server/index.js';
 import { insertFlowDocument, writeFlowDocument } from '../server/documents/document-store.js';
 import { replaceFlowDocument } from '../server/rules/maintenance-writes.js';
 import { storedDocument } from '../server/documents/read.js';
-import { flowSources } from '../server/index.js';
+import { flowReads, flowSources } from '../server/index.js';
 import { randomUUID } from 'node:crypto';
 import { flowFixture, clerk as actor } from '../../../tests/support/flow-fixture.js';
 import type { FlowDocument } from '../shared/index.js';
@@ -188,7 +188,7 @@ test('原件种类只存在 kind 列里：写入剥掉 JSON 里的 kind，库拒
       bytes = new Uint8Array([1]);
     const id = randomUUID();
     flowSources.insertSource(store, { id, kind: 'arrival', fileName: '虚构.png', hash: 'a'.repeat(64), format: 'png', bytes, document: { result: null, kind: 'arrival' }, actor: fixtureActor });
-    flowSources.updateSourceDocument(store, id, { result: { marks: [] }, kind: 'arrival' });
+    flowSources.updateSourceDocument(store, id, { result: null, recognizedAt: '2026-01-02T03:04:05.000Z', kind: 'arrival' });
     const row = one(
       store.db,
       z.object({ kind: z.string(), jsonKind: z.string().nullable() }),
@@ -196,6 +196,8 @@ test('原件种类只存在 kind 列里：写入剥掉 JSON 里的 kind，库拒
       id,
     );
     assert.deepEqual(row, { kind: 'arrival', jsonKind: null }, '种类以列为准，整份替换 JSON 不改种类');
+    assert.equal(flowReads.arrivalSourceFile(store, id)?.document.recognizedAt, '2026-01-02T03:04:05.000Z');
+    assert.deepEqual(flowReads.arrivalSourceStates(store, [id]).get(id), { id, recognized: false, errorState: undefined });
     const raw = (kind: string | null, document: string) =>
       store.db
         .prepare('INSERT INTO flow_sources(id,kind,file_name,hash,format,bytes,document,actor_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
@@ -205,6 +207,16 @@ test('原件种类只存在 kind 列里：写入剥掉 JSON 里的 kind，库拒
     assert.throws(() => raw('shipping-mark', JSON.stringify({ result: null })), /CHECK/, '唛头不识别了，不收唛头原件');
     assert.throws(() => raw(null, JSON.stringify({ result: null })), /NOT NULL/, '种类必填');
     assert.throws(() => raw('arrival', '{坏的'), /CHECK/, 'document 必须是 JSON');
+    raw('arrival', JSON.stringify({
+      result: { supplierName: null, reference: null, purchaseNumber: null, date: null, notes: null, warnings: [], lines: [] },
+      lastError: { at: '2026-01-02T03:04:05.000Z', state: 'failed', message: '旧结果保留' },
+    }));
+    const [existing] = flowReads.arrivalSources(store, { hash: 'b'.repeat(64) });
+    assert.deepEqual(existing.result?.lines, []);
+    assert.equal(existing.lastError?.message, '旧结果保留');
+    assert.deepEqual(flowReads.arrivalSourceStates(store, [existing.id]).get(existing.id), {
+      id: existing.id, recognized: true, errorState: 'failed',
+    });
   } finally {
     store.close();
   }

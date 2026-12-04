@@ -3,10 +3,11 @@ import { z } from 'zod';
 import { salesReads } from '../../../sales/server/index.js';
 import { type Store } from '../../../core/server/index.js';
 import { clampPage, count, many, parseStoredJson } from '../../../core/server/index.js';
-import { formatStockSize, matchesMovement, movementColumnsSchema, movementSource, type MovementFilters } from '../../shared/index.js';
-import type { MovementBaseView, MovementRevision } from '../../shared/index.js';
+import {
+  formatStockSize, matchesMovement, movementColumnsSchema, movementSource, type MovementFilters,
+  type MovementBaseView, type MovementRevision, stockKind,
+} from '../../shared/index.js';
 import { quantityString } from '../../../core/shared/index.js';
-import { operationsForAssistant } from '../../shared/index.js';
 import { readStockDocument } from './stock-document.js';
 
 /*
@@ -26,7 +27,7 @@ const movementSelect =
 /** 整行流水：流水本身加上库存品的名称、种类、单位，关联的采购单号、订单号（没有是 null） */
 const movementRow = rows.stock_movements.extend({
   itemName: rows.stock_items.shape.name,
-  kind: z.enum(operationsForAssistant.stockKinds),
+  kind: z.enum(stockKind.values),
   unit: rows.stock_items.shape.unit,
   purchaseNumber: z.string().nullable(),
 });

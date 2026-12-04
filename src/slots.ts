@@ -1,7 +1,7 @@
-// 装配：把各模块提供的组件和服务填进 modules/core/web/slots.tsx 定义好的插槽，main.tsx 启动时调 assembleSlots，渲染 App 时用。
-import { lazy } from 'react';
+// 页面启动时把业务模块的组件与服务接入基础插槽。
+import { lazy, type ComponentProps, type ComponentType } from 'react';
 import { PASSWORD_MAX_LENGTH } from '../modules/accounts/shared/index';
-import { registerAccountSessionReader, type Slots } from '../modules/core/web/index';
+import { registerAccountSessionReader, type FileSaver, type Slots } from '../modules/core/web/index';
 import { accountActions } from '../modules/accounts/web/index';
 import { financeService } from '../modules/finance/web/index';
 import { importServices } from '../modules/import/web/index';
@@ -9,14 +9,35 @@ import { inboxService } from '../modules/inbox/web/index';
 import { lifecycleApi } from '../modules/lifecycle/web/index';
 import { overviewRelated } from '../modules/overview/web/index';
 import { stockBatchFacts } from '../modules/flow/web/index';
-import { RecordDialogView } from './RecordDialogs';
+import type { RecordEntity } from '../modules/operations/shared/index';
+import type { salesFields, TrackedOrder } from '../modules/sales/shared/index';
+import { RecordDialogView, type RecordDialog } from './RecordDialogs';
 import { adminService } from '../modules/admin/web/index';
 import { inAndroidApp, startAppBridge } from './app-bridge';
 import { APP_SAVE_TIMEOUT_MS, createAppSaver } from './app-save';
 import { loadWithDeletionRules } from './deletion-rules';
+import { FinanceRelatedSlot } from './FinanceRelatedSlot';
 
-// 订单、送货、到货详情里的财务段：只有有财务权限的账号用得上（插槽先看权限），按需加载自己的小入口，不带整套财务页面
-const FinanceRelated = lazy(() => import('../modules/finance/web/related-pages').then((m) => ({ default: m.FinanceRelated })));
+type Planner = Awaited<ReturnType<typeof overviewRelated.loadOrderPlanner>>;
+type RelatedViews = {
+  [K in Parameters<typeof overviewRelated.read>[0]]: Awaited<ReturnType<typeof overviewRelated.read<K>>>;
+};
+
+declare module '../modules/core/web/record-slot-data' {
+  interface RecordSlotData {
+    entity: RecordEntity;
+    dialog: RecordDialog;
+    primaryRelated: typeof salesFields.references.orderId.table;
+    related: RelatedViews;
+    plan: ReturnType<Planner>;
+    hint: Pick<TrackedOrder, 'id' | 'status' | 'lines'> & { archived?: boolean };
+    receiptHistoryProps: ComponentProps<typeof ReceiptHistory>;
+    exportProps: ComponentProps<typeof DocumentExport>;
+    session: NonNullable<ReturnType<typeof accountActions.session.parse>>;
+    providers: AppSlots;
+    batch: { StockBatch: Awaited<ReturnType<typeof stockBatchFacts.read>>['open'][number] };
+  }
+}
 // 数据管理编辑窗：只有本机管理员用，按需加载
 const DataManagementEditor = lazy(() => import('../modules/admin/web/pages').then((m) => ({ default: m.DataManagementEditor })));
 // 收件箱页的转订单窗（识别导入）：点了“转订单”才下载
@@ -37,7 +58,38 @@ const RecordContext = lazy(() => import('../modules/overview/web/pages').then((m
 const RelatedBusiness = lazy(() => import('../modules/overview/web/pages').then((m) => ({ default: m.OverviewSlots.RelatedBusiness })));
 const DocumentExport = lazy(() => import('../modules/documents/web/pages').then((m) => ({ default: m.DocumentExport })));
 
-const slots: Slots = {
+/** 每个插槽以提供方的公开组件或服务确定类型。 */
+type SlotComponent<C> = C extends ComponentType<infer Props> ? ComponentType<Props> : never;
+interface AppSlots {
+  WarehouseDocuments: SlotComponent<typeof WarehouseDocuments>;
+  DeliveryPlan: SlotComponent<typeof DeliveryPlan>;
+  TaskPlan: SlotComponent<typeof TaskPlan>;
+  PurchaseLaunch: SlotComponent<typeof PurchaseLaunch>;
+  BatchReceive: SlotComponent<typeof BatchReceive>;
+  ArrivalCorrection: SlotComponent<typeof ArrivalCorrection>;
+  CompletionInfoDialog: SlotComponent<typeof CompletionInfoDialog>;
+  ReceiptHistory: SlotComponent<typeof ReceiptHistory>;
+  DocumentExport: SlotComponent<typeof DocumentExport>;
+  RecordContext: SlotComponent<typeof RecordContext>;
+  RecordDialog: SlotComponent<typeof RecordDialogView>;
+  RelatedBusiness: SlotComponent<typeof RelatedBusiness>;
+  DeleteRecords: SlotComponent<typeof DatabaseDeleteDialog>;
+  stockBatchFacts: typeof stockBatchFacts;
+  related: typeof overviewRelated;
+  recordLifecycle: typeof lifecycleApi.recordLifecycle;
+  FinanceRelated: SlotComponent<typeof FinanceRelatedSlot>;
+  DataManagementEditor: SlotComponent<typeof DataManagementEditor>;
+  InboxOrderDialog: SlotComponent<typeof InboxOrderDialog>;
+  aiFiles: typeof importServices.aiFiles;
+  inbox: typeof inboxService;
+  finance: typeof financeService;
+  admin: typeof adminService;
+  saveFile: FileSaver;
+  workspaceFiles: typeof importServices.workspaceFiles;
+  passwordMaxLength: number;
+}
+
+const slots: Required<Omit<Slots, 'saveFile'>> = {
   DeleteRecords: DatabaseDeleteDialog,
   WarehouseDocuments,
   DeliveryPlan,
@@ -54,7 +106,7 @@ const slots: Slots = {
   recordLifecycle: lifecycleApi.recordLifecycle,
   stockBatchFacts,
   RecordDialog: RecordDialogView,
-  FinanceRelated,
+  FinanceRelated: FinanceRelatedSlot,
   DataManagementEditor,
   InboxOrderDialog,
   aiFiles: importServices.aiFiles,
@@ -71,8 +123,10 @@ const slots: Slots = {
  * 浏览器和 Windows 外壳不填，交给浏览器下载。
  */
 export function assembleSlots(): Slots {
-  registerAccountSessionReader(accountActions.readSession);
+  registerAccountSessionReader(accountActions.session);
   const appSaver = createAppSaver(APP_SAVE_TIMEOUT_MS);
   startAppBridge(window, appSaver);
-  return inAndroidApp(navigator.userAgent) ? { ...slots, saveFile: appSaver.save } : slots;
+  if (!inAndroidApp(navigator.userAgent)) return slots;
+  const androidSlots: Required<Slots> = { ...slots, saveFile: appSaver.save };
+  return androidSlots;
 }

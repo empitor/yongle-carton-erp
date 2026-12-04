@@ -1,5 +1,5 @@
 import { flowStatusText, isFlowKind } from '../../flow/shared/index.js';
-import { purchaseDisplay, specLine, stockKindNames } from '../../operations/shared/index.js';
+import { purchaseDisplay, specLine, stockKind } from '../../operations/shared/index.js';
 import { type ApiJson } from '../../core/shared/index';
 import { orderDisplayStatus } from '../../sales/shared/index.js';
 import { isJsonList, isJsonObject, textOf, type JsonObject, type ManagedModule } from './record-types';
@@ -72,7 +72,11 @@ const productOptions = (products: readonly JsonObject[]) =>
 /** 库存品的候选：名称，小字是原材料还是成品和规格；带上种类，到货、送货按用途筛 */
 const stockOptions = (items: readonly JsonObject[]) =>
   items.map((s) => ({
-    ...option(s, textOf(s.name), hintOf(stockKindNames[s.kind === 'finished' ? 'finished' : 'raw'], specLine(s), archived(s))),
+    ...option(
+      s,
+      textOf(s.name),
+      hintOf(stockKind.names[s.kind === stockKind.finished ? stockKind.finished : stockKind.raw], specLine(s), archived(s)),
+    ),
     kind: textOf(s.kind),
   }));
 /** 生产任务的候选：单号，小字是产品、数量和状态（产品名没记的按产品编号找） */

@@ -1,7 +1,7 @@
 // 财务事件详情里的“改了什么”（全部是虚构数据，只用内存库）
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Store } from '../../core/server/index.js';
+import { Store, StoredDataError } from '../../core/server/index.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { eventChanges } from '../server/events/event-changes.js';
 import { FinanceEventViews } from '../server/events/event-views.js';
@@ -9,7 +9,22 @@ import { FinanceEventVouchers } from '../server/events/event-voucher.js';
 import { FinanceEventHandling } from '../server/events/event-handling.js';
 import { maker, newSettings, postDrafts, physical, deliveryDoc, event, setDoc } from '../../../tests/finance/finance-fixture.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
-import type { FinanceSourceLine } from '../server/events/source-snapshot.js';
+import { readSnapshot, type FinanceSourceLine } from '../server/events/source-snapshot.js';
+
+test('旧财务快照仍保留来源内容并忽略额外栏目', () => {
+  const doc = { number: '虚构到货单', lines: [{ quantity: '1', item: { unit: '张' } }] };
+  const snapshot = JSON.stringify({ doc: { ...doc, notes: '虚构说明' } });
+  assert.deepEqual(readSnapshot({ id: 1, snapshot }), { doc });
+  assert.deepEqual(readSnapshot({ id: 2, snapshot: '{}' }), {});
+});
+
+test('快照来源内容损坏时标明出错的明细栏目', () => {
+  const snapshot = JSON.stringify({ doc: { lines: [{ quantity: {} }] } });
+  assert.throws(
+    () => readSnapshot({ id: 1, snapshot }),
+    (error: unknown) => error instanceof StoredDataError && error.detail.includes('doc.lines.0.quantity'),
+  );
+});
 
 test('改了什么：到货两行同一种纸板、没关联采购明细时改了库存品名称，两行都列出来；新增的行写数量（带单位）和单价（“元/m²”）；不比金额时不出“金额 … → —”', () => {
   const board: NonNullable<FinanceSourceLine['item']> = { name: '虚构纸板', unit: '张', length: 1000, width: 800, dimensionUnit: 'mm' };

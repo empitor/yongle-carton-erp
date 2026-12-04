@@ -12,7 +12,7 @@ test('一段时间里接的订单：按下单日期含两头，待确认、已�
     product = base.product();
   const order = (orderDate: string, status = '已确认') => base.order(customer, [base.line(product, 10)], { orderDate, deliveryDate: '2026-12-30', status });
   const first = order('2026-10-01'),
-    last = order('2026-10-31'),
+    last = order('2026-10-31', '待发货'),
     archived = order('2026-10-15');
   order('2026-10-05', '待确认');
   order('2026-10-06', '已取消');
@@ -24,7 +24,7 @@ test('一段时间里接的订单：按下单日期含两头，待确认、已�
     found.map((o) => [o.id, o.date, o.displayStatus]),
     [
       [first.id, '2026-10-01', '已确认'],
-      [last.id, '2026-10-31', '已确认'],
+      [last.id, '2026-10-31', '待发货'],
       [archived.id, '2026-10-15', '已确认'],
     ],
   );

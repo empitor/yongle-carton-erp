@@ -1,5 +1,5 @@
-// 基础不放业务：modules/core/server/、modules/core/shared/、modules/core/schema/ 里不许新加业务表名和业务结构，
-// 历史存量记在 module-baseline/core-clean.json，只许变小（判定在 module-core-clean.ts）。
+// 基础不放业务：modules/core/{server,shared,schema,web}/ 里不许新加业务表名和业务结构。
+// 历史存量按原范围和前端范围分别记在 core-clean、core-web-clean 基线里，只许变小。
 // - 拦什么：新加的非基础表名或业务结构（含导出 type/interface/zod 对象里的业务字段）；修好了没把基线改小；notBusiness 里的误报登记过期或没写原因。
 // - 为什么：基础是所有模块都依赖的最底层，放进业务内容会让整个项目绑在一起。
 // - 被拦了先想什么办法：业务结构搬回所属模块，写死的表名改成由模块往基础登记；确认不是业务含义的误报再登记进 notBusiness。
@@ -10,6 +10,7 @@ import { baselineProblems } from './module-baseline.js';
 import { typeCases } from './module-core-clean-cases.js';
 import {
   CORE_DIRS,
+  coreCleanBaselines,
   coreCleanInFile,
   coreFiles,
   notBusiness,
@@ -35,16 +36,23 @@ test('基础和共用-基础里的业务表名和业务结构只许变少（和�
     [],
   );
   assert.deepEqual(
-    baselineProblems('core-clean', violations),
+    coreCleanBaselines(violations).flatMap(({ check, entries }) => baselineProblems(check, entries)),
     [],
     '基础里不许新加业务表名或业务结构；搬回所属模块或改由模块登记，修好了跑 npm run modules:baseline -- --update',
   );
 });
 
-test('回归：基础的三个目录都扫得到源码，搬家后目录写旧了不会静默扫 0 个', () => {
+test('回归：基础的各目录（含前端）都扫得到源码，搬家后目录写旧了不会静默扫 0 个', () => {
   const found = coreFiles();
   for (const dir of CORE_DIRS) assert.ok(found.some((f) => f.startsWith(dir + '/')), dir + ' 下一个源码都没扫到');
   assert.deepEqual(found.filter((f) => !CORE_DIRS.some((dir) => f.startsWith(dir + '/'))), []);
+});
+
+test('回归：TSX 里的业务表键和业务字段记到前端基线', () => {
+  const file = 'modules/core/web/sample.tsx';
+  const text = "export type Card = { orderId: number };\nconst labels = { stock_items: <span /> };";
+  const [, web] = coreCleanBaselines(coreCleanInFile(file, text));
+  assert.deepEqual(web.entries.map((entry) => entry.what), ['结构 Card（客户产品订单）', '表名 stock_items（采购库存）']);
 });
 
 test('回归：基础里写 SQL、字符串、模板、对象键碰别的模块的表名被拦，行号准确', () => {

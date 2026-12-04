@@ -1,5 +1,6 @@
 import { dateSchema, today } from '../../core/shared/index.js';
 import { deliverableOrder } from './domain.js';
+import { SEARCH_MAX_LENGTH } from './limits.js';
 import { hasCompleteProductIdentity, type SpecFields } from './product-details.js';
 
 export type MaybeText = string | null | undefined;
@@ -60,7 +61,7 @@ type OperationalText = PartySearchText & {
  * 一条记录能被搜到的文字（小写）：列表按整句找，命令面板按几个词都要有。
  * 没填、这类记录没有的栏目不拼进去，字段之间只隔一个空格，“公司名 联系人”这种跨栏的整句才搜得到。
  */
-export function operationalSearchText(row: OperationalText) {
+function operationalSearchText(row: OperationalText) {
   return [
     row.name,
     row.number,
@@ -80,3 +81,5 @@ export function operationalSearchText(row: OperationalText) {
 }
 export const matchesOperationalRecord = (row: OperationalText, q = '') =>
   operationalSearchText(row).includes(q.toLowerCase());
+
+export const salesSearch = { operationalSearchText, SEARCH_MAX_LENGTH };

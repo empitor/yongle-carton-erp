@@ -72,9 +72,9 @@ export function ProductCells({ row, cell }: CellProps<RecordRowOf['products']>) 
   return (
     <>
       <td className="cell-wrap record-tree-cell">
-        {cell.familyMark(row)}
+        {cell.leading(row)}
         {cell.rowKey(row, row.name)}
-        {cell.familyTag(row)}
+        {cell.trailing(row)}
         {cell.isArchived(row) ? RecordKit.archivedTag : productIncomplete(row) && <span className="record-state">资料不全</span>}
       </td>
       <td className="cell-wrap">

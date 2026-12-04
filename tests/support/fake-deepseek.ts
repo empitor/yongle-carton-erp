@@ -13,9 +13,9 @@
  */
 import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 import { z } from 'zod';
-import { AiSettingsManager } from '../../modules/ai/server/settings-manager.js';
-import type { AiTransport } from '../../modules/ai/server/transport.js';
-import type { ToolChatResult } from '../../modules/ai/server/chat-tools.js';
+import { AiSettingsManager } from '../../modules/ai/server/index.js';
+import type { ToolChatResult } from '../../modules/ai/server/index.js';
+export type AiTransport = NonNullable<NonNullable<ConstructorParameters<typeof AiSettingsManager>[0]>['transport']>;
 import {
   CHAT_PATH,
   chatResponse,

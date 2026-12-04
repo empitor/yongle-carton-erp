@@ -1,14 +1,16 @@
-import { rows } from './table-rows.js';
 // 删除测试共用的准备：几张不同状态的单据、带导入记录的订单、影响清单用的采购到货生产送货。
 import type { FlowKind } from '../../modules/flow/shared/index.js';
-import { Store, one, parseStoredJson } from '../../modules/core/server/index.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
 // 删除时识别导入按登记的规则配合（modules/core/server/records/deletion-rules.ts），正式服务启动时都会加载
 import '../../modules/import/server/index.js';
+import { flowDocumentExists } from '../../modules/flow/tests/flow-changes-fixture.js';
+import { readImportExecution, seedImportExecution } from '../../modules/import/tests/import-support-fixture.js';
+import { mergeIntoBatch } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { saveDoc } from './receive-fixture.js';
-import { z } from 'zod';
 import { actor } from './actor-fixture.js';
 import { businessBase, standardRecords } from './business-base-fixture.js';
+
+export { mergeIntoBatch };
 
 /** 一张还没核对的到货单（不挂采购单）、一张已下达生产任务（安排即下达）、一张已入库的到货单；操作人都不是本机管理员（服务器上的远程账号）。 */
 export function setup() {
@@ -30,7 +32,7 @@ export function setup() {
     pending = arrival('虚构送货单-已入库');
   const stocked = base.check(pending);
   const selection = (doc: { kind: string; id: number; version: number }) => ({ module: doc.kind, items: [{ id: doc.id, version: doc.version }], inventoryPolicy: 'preserve' });
-  const exists = (id: number) => !!store.db.prepare('SELECT 1 FROM flow_documents WHERE id=?').get(id);
+  const exists = (id: number) => flowDocumentExists(store, id);
   return { store, flow, base, service, draft, live, stocked, selection, exists, task, arrival };
 }
 
@@ -47,34 +49,10 @@ export function orderWithImports() {
   const target = order(1),
     other = order(2);
   // 两条导入记录：挂着这张订单的、挂着别的订单的
-  const insert = store.db.prepare('INSERT INTO import_executions(id,source_id,file_hash,fingerprint,order_id,actor_id,created_at,document) VALUES(?,?,?,?,?,?,?,?)');
-  const row = (id: string, orderId: number) =>
-    insert.run(id, 'src-' + id, 'hash-' + id, 'fp-' + id, orderId, 'tester', '2026-11-01T00:00:00.000Z', JSON.stringify({ orderId, fileName: '虚构订单.xlsx', at: '2026-11-01T00:00:00.000Z', actor: { id: 'tester', name: '虚构导入员' }, sourceId: 'src-' + id }));
-  row('linked', target.id);
-  row('other', other.id);
-  const execution = (id: string) => {
-    const r = one(store.db, rows.import_executions.pick({ order_id: true, document: true }), 'SELECT order_id,document FROM import_executions WHERE id=?', id);
-    if (!r) throw new Error('测试数据：没有导入记录 ' + id);
-    return { orderId: r.order_id, doc: parseStoredJson(markedReceipt, r.document, 'import_executions.document（' + id + '）') };
-  };
+  seedImportExecution(store, 'linked', target.id);
+  seedImportExecution(store, 'other', other.id);
+  const execution = (id: string) => readImportExecution(store, id);
   return { store, customer, target, other, execution };
-}
-
-/** 导入记录里删除测试要看的：永久删除时记下的是哪次删除、谁删的（别的键原样留着） */
-const markedReceipt = z.looseObject({
-  permanentDeletion: z.looseObject({ requestId: z.string(), actorId: z.string() }).optional(),
-});
-
-/** 把几张采购单合成一张订货单（各自原来的订货单里去掉它们），返回订货单编号 */
-export function mergeIntoBatch(store: Store, supplierId: number, number: string, purchases: { id: number }[], date = '2026-11-01') {
-  store.db.exec('DELETE FROM order_batch_purchases WHERE purchase_id IN (' + purchases.map((p) => p.id).join(',') + ')');
-  const id = Number(
-    store.db
-      .prepare("INSERT INTO order_batches(number,supplier_id,order_date,actor_id,actor_name,created_at,updated_at) VALUES(?,?,?,'tester','虚构采购员','t','t')")
-      .run(number, supplierId, date).lastInsertRowid,
-  );
-  for (const p of purchases) store.db.prepare('INSERT INTO order_batch_purchases(batch_id,purchase_id) VALUES(?,?)').run(id, p.id);
-  return id;
 }
 
 /**

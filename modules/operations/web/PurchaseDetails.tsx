@@ -1,8 +1,8 @@
 import BatchCard from './BatchCard';
 import { purchaseDisplay } from '../shared/purchase-display.js';
 import { UNPRICED_TEXT, formatStockSize, priceText, type PurchaseView } from '../shared/index.js';
-import { displayAmount, pageHref, quantityString } from '../../core/shared/index';
-import { fieldShort } from '../../sales/shared/index.js';
+import { fieldRegistry, displayAmount, pageHref, quantityString } from '../../core/shared/index';
+import '../../sales/shared/index.js';
 import { Facts, Progress, Section, RecordKit, BusinessSlots, type ListPanelProps } from '../../core/web/index';
 
 type PurchaseLine = PurchaseView['lines'][number];
@@ -28,7 +28,7 @@ function PurchaseLines({ lines, ordered }: { lines: readonly PurchaseLine[]; ord
         <thead>
           <tr>
             <th>纸板</th>
-            <th className="num">{fieldShort('quantity', { record: 'purchases', parent: 'lines' })}</th>
+            <th className="num">{fieldRegistry.short('quantity', { record: 'purchases', parent: 'lines' })}</th>
             {ordered && <th className="num">已到 / 待到</th>}
             <th className="num">金额</th>
           </tr>

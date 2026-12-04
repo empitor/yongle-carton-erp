@@ -6,8 +6,7 @@ import { dateSchema, financeOnlyAccount, financeOnlyPageAllowed, monthsBefore, p
 import { isFinancePage } from '../../../finance/shared/index.js';
 import { buildDashboard, periodOrders } from '../../../overview/server/index.js';
 import { adminSettingsLink, navigationTargets, pageLink } from '../../shared/index.js';
-// 确保 ui.open 独立调用时全站各模块页面均已登记到 modules/core/shared/pages.ts
-import '../../../accounts/shared/index.js';
+// 这些页面所属模块由助手使用，独立构造工具时也要登记各自的地址。
 import '../../../ai/shared/index.js';
 import '../../../import/shared/index.js';
 import '../../../inbox/shared/index.js';

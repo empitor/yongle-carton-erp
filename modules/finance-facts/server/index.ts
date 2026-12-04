@@ -2,20 +2,20 @@
 import { orders } from './orders.js';
 import { parties } from './parties.js';
 import { purchases } from './purchases.js';
-import { read } from './source-content.js';
+import { sourceContent } from './source-content.js';
 import { heads, texts } from './sources.js';
 import { balancesBefore, openingBalances } from './stock-balances.js';
 import { deliveryOutflows } from './stock-deliveries.js';
-import { adjustIds, maxRowid, movements, previewMovement } from './stock-movements.js';
+import { adjustIds, kinds, maxRowid, movements, previewMovement } from './stock-movements.js';
 import { arrivalReversalDates, completionOriginals, reversalOriginals, reversedArrivals, undoneArrivals } from './stock-reversals.js';
 
 export const financeFacts = {
   parties,
   orders,
   purchases,
-  sources: { heads, texts, read },
+  sources: { heads, texts, ...sourceContent },
   stock: {
-    movements, previewMovement, balancesBefore, openingBalances, completionOriginals, reversalOriginals,
+    kinds, movements, previewMovement, balancesBefore, openingBalances, completionOriginals, reversalOriginals,
     reversedArrivals, undoneArrivals, arrivalReversalDates, adjustIds, maxRowid, deliveryOutflows,
   },
 };

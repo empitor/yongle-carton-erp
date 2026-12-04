@@ -1,7 +1,12 @@
 // 分层引用检查：同一模块和共用业务都只往同层或下层用；经出口引用时追到实际定义。
+// 终态共用层只能经出口，服务端引用按 uses 登记。存量在基线里，只许减少。
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
+import { baselineProblems, followupBaseline } from './module-baseline.js';
+import {
+  projectServerUseViolations, projectSharedEntryViolations, serverUseViolations, sharedEntryViolations,
+} from './module-final-references.js';
 import { covers, finalModuleOf, isEntry, layerOf, moduleOf, modules, type Rule } from './module-map.js';
 import { all, exportSources, isCode, isSharedPath, isWebPath, refsOf, type Ref } from './module-refs.js';
 
@@ -100,6 +105,32 @@ test('分了层的模块只往下用，服务端和前端用共用业务都按�
 
 test('实际引用也只往终态的下层走，前端用共用代码按本模块的依赖表', () => {
   assert.deepEqual(all.flatMap((f) => finalReferenceProblems(f)), []);
+});
+
+test('共用层跨终态模块只走共用出口，绕过出口的存量只许减少', () => {
+  assert.deepEqual(baselineProblems(followupBaseline.sharedEntries, projectSharedEntryViolations()), []);
+});
+
+test('服务端按终态 uses 引用其他模块，未登记的存量只许减少', () => {
+  assert.deepEqual(baselineProblems(followupBaseline.serverUses, projectServerUseViolations()), []);
+});
+
+test('回归：共用层识别层表内的其他模块，装配的静态引用也要走出口', () => {
+  const check = (file: string, spec: string) => sharedEntryViolations(file, refsOf(file, `import type { T } from '${spec}';`));
+  const flow = 'modules/flow/shared/sample.ts';
+  assert.equal(check(flow, '../../operations/shared/operations.js').length, 1);
+  assert.equal(check('shared/business-pages/index.ts', '../../modules/operations/shared/pages.js').length, 1);
+  assert.deepEqual(check(flow, '../../operations/shared/index.js'), []);
+  assert.deepEqual(check(flow, './flow-document.js'), []);
+});
+
+test('回归：服务端引用基础、自身和已登记的模块允许，未登记的下层也拦', () => {
+  const finance = 'modules/finance/server/sample.ts';
+  const check = (spec: string) => serverUseViolations(finance, refsOf(finance, `import '${spec}';`));
+  assert.equal(check('../../operations/shared/index.js').length, 1);
+  assert.deepEqual(check('../../finance-facts/server/index.js'), []);
+  assert.deepEqual(check('../../core/shared/index.js'), []);
+  assert.deepEqual(check('../shared/index.js'), []);
 });
 
 test('回归：实际引用拦往上层和装配层，也拦前端使用未登记的共用模块', () => {

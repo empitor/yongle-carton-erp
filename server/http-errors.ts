@@ -1,7 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { z, ZodError } from 'zod';
-import { KIB, MIB, fieldNamer, userError } from '../modules/core/shared/index.js';
-import { isRecordKind } from '../modules/sales/shared/index.js';
+import { KIB, MIB, fieldNamer, fieldRegistry, userError } from '../modules/core/shared/index.js';
 import { AppError, ConflictError, InputError, constraintFailure } from '../modules/core/server/index.js';
 
 const tooLargeMessage = (limit: number) =>
@@ -21,8 +20,8 @@ const appErrorExtras = (error: AppError) => ({
  */
 function recordOf(req: Request, res: Response) {
   const noted: unknown = res.locals.fieldRecord;
-  if (typeof noted === 'string' && isRecordKind(noted)) return noted;
-  return req.path.split('/').find(isRecordKind);
+  if (typeof noted === 'string' && fieldRegistry.hasRecord(noted)) return noted;
+  return req.path.split('/').find(fieldRegistry.hasRecord);
 }
 
 /**

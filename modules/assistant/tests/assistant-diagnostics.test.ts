@@ -1,0 +1,180 @@
+// 助手排查问题用的只读工具（history.records、ai.status、jobs.status、exports.list、settings.view、accounts.list，
+// 以及放开给超级管理员的系统状态）：直接调用各工具。机密扫描和第二批工具一起在 assistant-logs-web.test.ts，
+// guide.read 和使用说明页在 assistant-guide.test.ts。数据全是虚构的，库在内存里。
+import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { pageActor } from '../../../tests/support/actor-fixture.js';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { z } from 'zod';
+import { Store, type Actor } from '../../core/server/index.js';
+import { manualWrite } from '../../../tests/support/business-base-fixture.js';
+import { setup as documentSetup } from '../../../tests/support/document-fixture.js';
+import { customerSchema } from '../../sales/shared/index.js';
+import { AssistantToolRegistry } from '../server/tool-registry.js';
+import type { ToolContext } from '../server/tools/context.js';
+import { field } from '../server/chat/result-fields.js';
+import { systemStatus } from '../server/tools/system.js';
+import { BusinessDocuments } from '../../documents/server/index.js';
+import { fakeAiSettings } from '../../../tests/support/fake-deepseek.js';
+import { ctxOf, systemDeps } from '../../../tests/support/assistant-fixture.js';
+import { readAs } from '../../../tests/support/read-result.js';
+
+const staff = pageActor({ id: 'diag-staff', name: '虚构业务员甲', permissions: ['business:edit'], role: 'admin' });
+const viewer = pageActor({ id: 'diag-viewer', name: '虚构只读', permissions: [], role: 'admin' });
+// 从域名访问的超级管理员：不是本机最高管理员会话
+const boss = pageActor({ id: 'diag-boss', name: '虚构老板', permissions: ['business:edit'], role: 'super_admin' });
+const call = (name: string, ctx: ToolContext, raw: unknown, who: Actor | null) => ctx.tools.read(name, raw, who);
+const denied = (status: number) => (e: unknown) => field(e, 'status') === status;
+const listedRows = z.looseObject({ 列表: z.array(z.looseObject({})) });
+const historyView = { 修改历史: listedRows };
+const lastCheck = z.looseObject({ 结果: z.string() });
+/** 和页面一样改一次客户名字（manualWrite 办完写修改记录） */
+function renamedCustomer(store: Store, who = staff) {
+  const c = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构客户原名' }));
+  manualWrite(store, { entity: 'customers', action: 'update', id: c.id, input: { ...c, name: '虚构客户新名' } }, who);
+  return c;
+}
+
+test('history.records（tools/history.ts）：按记录查给关联记录和中文的修改历史；能看记录的只读账号也能查，纯财务账号不能；按人按时间只给超级管理员', () => {
+  const store = new Store(':memory:');
+  try {
+    const c = renamedCustomer(store),
+      ctx = ctxOf(store);
+    const one = readAs(call('history.records', ctx, { module: 'customers', id: c.id }, staff), historyView);
+    assert.equal(one.记录, '客户 ' + c.id);
+    assert.equal(one.修改历史.共, 1);
+    assert.equal(one.修改历史.列表[0].谁, staff.name);
+    assert.match(JSON.stringify(one.修改历史.列表[0].改了什么), /虚构客户新名/);
+    // 能看记录的人就能看这条记录的修改历史（只读账号以前被拒）
+    assert.equal(readAs(call('history.records', ctx, { module: 'customers', id: c.id }, viewer), historyView).修改历史.共, 1);
+    const cashier = pageActor({ id: 'diag-cashier', name: '虚构出纳', permissions: ['finance:view', 'finance:cash'], role: 'admin' });
+    assert.throws(() => call('history.records', ctx, { module: 'customers', id: c.id }, cashier), denied(403));
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' });
+    const range = { from: today, to: today, person: staff.name };
+    assert.throws(() => call('history.records', ctx, range, staff), denied(403));
+    const trail = listedRows.parse(call('history.records', ctx, range, boss));
+    assert.equal(trail.共, 1);
+    assert.equal(trail.列表[0].记录, '客户 ' + c.id);
+    assert.throws(() => call('history.records', ctx, { from: today }, boss), /from 和 to/);
+  } finally {
+    store.close();
+  }
+});
+
+test('ai.status（tools/ai-status.ts）：密钥和上次检查结果；余额只给超级管理员现查，业务人员不发余额请求；要业务编辑权限', async () => {
+  const store = new Store(':memory:');
+  const { settings, fake } = fakeAiSettings({ balance: { is_available: false, balance_infos: [{ currency: 'CNY', total_balance: '0.00', granted_balance: '0.00', topped_up_balance: '0.00' }] } });
+  try {
+    const balanceCalls = () => fake.calls.filter((c) => c.path === '/user/balance').length;
+    const ctx = ctxOf(store, { ai: settings });
+    const plain = readAs(await call('ai.status', ctx, {}, staff), { 余额: z.string(), 上次检查: lastCheck });
+    assert.match(plain.余额, /只有超级管理员能查余额/);
+    assert.equal(balanceCalls(), 0, '业务人员不发余额请求');
+    assert.equal(plain.上次检查.结果, '保存后还没检查', '也不改全员共用的上次检查');
+    const status = readAs(await call('ai.status', ctx, {}, boss), {
+      密钥: z.string(),
+      余额: z.looseObject({ 明细: z.array(z.looseObject({})) }),
+      上次检查: lastCheck,
+      最近七天助手用量: z.looseObject({}),
+    });
+    assert.equal(balanceCalls(), 1);
+    assert.match(status.密钥, /^已保存/);
+    assert.equal(status.余额.够不够用, '余额不足');
+    assert.equal(status.余额.明细[0].总余额, '0.00');
+    assert.equal(status.上次检查.结果, '余额不足');
+    assert.deepEqual(status.最近七天助手用量.按天, []);
+    await assert.rejects(async () => call('ai.status', ctx, {}, viewer), denied(403));
+  } finally {
+    settings.close();
+    store.close();
+  }
+});
+
+test('exports.list 和 jobs.status（tools/documents-inbox.ts、tools/jobs.ts）：普通账号只看自己导出的，超级管理员看全部；没交付完的进后台事项', async () => {
+  const store = new Store(':memory:');
+  const { settings } = fakeAiSettings();
+  try {
+    const d = documentSetup(store),
+      docs = new BusinessDocuments(store, async () => Buffer.from('x')),
+      other = pageActor({ id: 'someone-else', name: '虚构业务员乙', permissions: ['business:edit'], role: 'admin' });
+    const add = async (who: Actor, completed = false) => {
+      const created = await docs.generate(d.exp('purchase', d.purchase.id, { markOrdered: false }), who);
+      if (completed) {
+        docs.delivered(created.exportId, who);
+        docs.complete(created.exportId, created.sha256, who);
+      }
+      return created.exportId;
+    };
+    const mine = await add(staff);
+    await add(other);
+    await add(staff, true);
+    const ctx = ctxOf(store, { ai: settings });
+    const own = readAs(call('exports.list', ctx, {}, staff), {});
+    assert.equal(own.共, 2);
+    assert.equal(field(call('exports.list', ctx, {}, boss), '共'), 3);
+    const jobs = readAs(call('jobs.status', ctx, {}, staff), { 没交付完的导出: listedRows, 识别: z.looseObject({}) });
+    assert.deepEqual(jobs.没交付完的导出.列表.map((e) => e.导出编号), [mine]);
+    assert.equal(jobs.没交付完的导出.列表[0].单据, '采购单 ' + d.purchase.id);
+    assert.equal(jobs.没交付完的导出.列表[0].交付, '已生成，还没下载');
+    assert.deepEqual(jobs.识别.排队, { 正在识别: 0, 排队: 0, 同时最多: 3 });
+    assert.equal(jobs.自动备份, '最近没有失败');
+    assert.throws(() => call('jobs.status', ctx, {}, viewer), denied(403));
+  } finally {
+    settings.close();
+    store.close();
+  }
+});
+
+test('accounts.list、settings.view（tools/admin-view.ts）：只给超级管理员，级别写中文，设置只给状态不给密钥和机器人编号', () => {
+  const store = new Store(':memory:');
+  const { settings } = fakeAiSettings(),
+    registry = new AssistantToolRegistry(':memory:');
+  try {
+    const services = {
+      ai: settings,
+      accounts: { listAccounts: () => [{ id: '1', name: '虚构出纳', level: 'cashier', disabled: true }] },
+      bots: { views: () => [{ label: '企业微信机器人', appId: 'bot-虚构编号', hasSecret: true, enabled: false, status: { state: 'off' as const } }] },
+      deployment: null,
+      registry,
+    };
+    const ctx = ctxOf(store, services);
+    assert.deepEqual(field(call('accounts.list', ctx, {}, boss), '列表'), [
+      { 名字: '虚构出纳', 级别: '出纳', 状态: '已停用', 账号编号: '1' },
+    ]);
+    assert.throws(() => call('accounts.list', ctx, {}, staff), denied(403));
+    const view = readAs(call('settings.view', ctx, {}, boss), { 助手工具: z.looseObject({}) });
+    assert.deepEqual(view.机器人, { 企业微信机器人: { 凭据: '已填写', 启用: '没启用', 连接: '未启用' } });
+    assert.deepEqual(view.部署, { 方式: '本机运行' });
+    assert.equal(view.同时识别几个文件, 3);
+    assert.deepEqual(view.助手工具.停用的工具, []);
+    assert.ok(!JSON.stringify(view).includes('bot-虚构编号'));
+    assert.throws(() => call('settings.view', ctx, {}, staff), denied(403));
+  } finally {
+    registry.close();
+    settings.close();
+    store.close();
+  }
+});
+
+test('本机专用的只读工具放开给从域名访问的超级管理员：系统状态、体检、记录上下文、删除预览能用，备份、清空、数据管理命令仍只限本机', () => {
+  const store = new Store(':memory:'),
+    registry = new AssistantToolRegistry(':memory:');
+  try {
+    const usable = new Map(registry.view(boss).tools.map((t) => [t.name, t.permitted]));
+    for (const name of ['system.status', 'system.check', 'management.context', 'management.delete_preview'])
+      assert.equal(usable.get(name), true, name);
+    for (const name of ['system.backup', 'management.reset', 'management.reset_preview', 'management.execute'])
+      assert.equal(usable.get(name), false, name);
+    assert.equal(new Map(registry.view(staff).tools.map((t) => [t.name, t.permitted])).get('system.status'), false);
+    const status = systemStatus(systemDeps(store));
+    assert.equal(typeof status.uptimeMinutes, 'number');
+    assert.equal(status.disk, null);
+    const c = renamedCustomer(store);
+    const context = readAs(call('management.context', ctxOf(store), { module: 'customers', id: c.id }, boss), { history: z.array(z.unknown()) });
+    assert.equal(context.history.length, 1);
+    assert.throws(() => call('management.context', ctxOf(store), { module: 'customers', id: c.id }, staff), denied(403));
+  } finally {
+    registry.close();
+    store.close();
+  }
+});

@@ -9,7 +9,7 @@ import { correctionFixture, ofKind, orderedPurchase } from '../../../tests/suppo
 import { documentCorrections } from '../server/index.js';
 import { flowActions } from '../server/index.js';
 import { AppError, count, one } from '../../core/server/index.js';
-import { errorMessage } from '../../core/shared/error-message.js';
+import { errorMessage } from '../../core/shared/index.js';
 
 /** 出错是不是给人看的业务错误、状态码对得上 */
 const failed = (e: unknown, status: number) => e instanceof AppError && e.status === status;

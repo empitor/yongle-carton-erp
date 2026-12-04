@@ -5,13 +5,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { z } from 'zod';
 import { salesWrites } from '../support/sales-writes.js';
-import { standardOrderDraft } from '../../modules/import/server/standard-order.js';
 import { salesForDataManagement, customerSchema, orderSchema, productCustomerIssue, productSchema } from '../../modules/sales/shared/index.js';
 import { emptyImportMapping } from '../../modules/import/shared/index.js';
-import { lockedReason } from '../../modules/admin/web/field-rules.js';
 import { createOrderWorkflowFixture, importer } from '../support/assistant-workflow-fixture.js';
+import { startTestApp } from '../support/http-fixture.js';
 import { imageFixture } from '../support/import-fixtures.js';
+import { readAs } from '../support/read-result.js';
 
 const messageIs = (expected: string) => (e: unknown) => e instanceof Error && e.message === expected;
 
@@ -40,7 +41,14 @@ test('产品属别家客户：订单、导入预览、标准订单、助手导�
     mapping.customer = { mode: 'existing', id: buyer.id, version: buyer.version };
     for (const l of w.draft.lines) mapping.products[l.id] = { mode: 'existing', id: foreign.id, version: foreign.version };
     w = f.imports.mapping(w.id, { expectedRevision: w.revision, mapping }, importer);
-    assert.deepEqual(standardOrderDraft(f.store, w)?.issues, [expected], '标准订单');
+    const app = await startTestApp(f.store, { imports: f.imports, execution: f.execution });
+    try {
+      const response = await fetch(app.api + '/ai/imports/' + w.id + '/standard-order');
+      assert.equal(response.status, 200);
+      assert.deepEqual(readAs(await response.json(), { issues: z.array(z.string()) }).issues, [expected], '标准订单');
+    } finally {
+      await app.close();
+    }
     await assert.rejects(f.execution.preview(w.id, { expectedRevision: w.revision }, importer), messageIs(expected), '导入预览');
 
     const wf = f.manager.orderWorkflow;
@@ -72,18 +80,16 @@ test('下过单的产品改所属客户：服务端和数据管理同一句话',
       () => salesWrites(f.store).updateProduct(productSchema.parse({ ...p, customerId: other.id }), p.id, p.version),
       messageIs(salesForDataManagement.PRODUCT_CUSTOMER_LOCKED),
     );
-    const record = { id: p.id, version: p.version, customerId: buyer.id, ordered: true };
-    assert.equal(lockedReason('customerId', {}, '', { module: 'products', record, refs: null }), salesForDataManagement.PRODUCT_CUSTOMER_LOCKED);
   } finally {
     f.close();
   }
 });
 
-/** server/ shared/ src/ 下的代码文件（相对项目根目录，正斜杠） */
+/** server/ shared/ src/ modules/ 下的生产代码文件（不含 modules/<模块>/tests/，相对项目根目录，正斜杠） */
 function codeFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const path = dir + '/' + e.name;
-    if (e.isDirectory()) return codeFiles(path);
+    if (e.isDirectory()) return e.name === 'tests' ? [] : codeFiles(path);
     return /\.tsx?$/.test(e.name) ? [path] : [];
   });
 }

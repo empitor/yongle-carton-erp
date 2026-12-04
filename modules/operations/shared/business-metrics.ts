@@ -1,6 +1,7 @@
 import { QUANTITY_DECIMALS, today } from '../../core/shared/index.js';
-import { pastDate } from '../../sales/shared/business-metrics.js';
-import { normalizeDimensionUnit, normalizedDimensions, type SpecFields } from '../../sales/shared/product-details.js';
+import {
+  type SpecFields, normalizeDimensionUnit, normalizedDimensions, salesForOperations,
+} from '../../sales/shared/index.js';
 import { formatStockSize } from './operations.js';
 import { SQUARE_METRE_SHIFT } from './limits.js';
 
@@ -25,7 +26,7 @@ export function purchaseMetrics(rows: PurchaseProgress[], date = today()) {
   return {
     total: rows.length,
     pending: rows.filter(pendingPurchase).length,
-    overdue: rows.filter((r) => pendingPurchase(r) && pastDate(r.expectedDate, date)).length,
+    overdue: rows.filter((r) => pendingPurchase(r) && salesForOperations.pastDate(r.expectedDate, date)).length,
   };
 }
 

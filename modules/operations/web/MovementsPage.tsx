@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { initialMovementRange, matchesMovement, movementLabels, movementTypes, type MovementSummary, type MovementView, type StockItemView } from '../shared/index.js';
+import {
+  matchesMovement, movementLabels, type MovementSummary, type MovementView, type StockItemView,
+  stockKind, movementListFilters,
+} from '../shared/index.js';
 import { pageParams, presetRange, type DatePreset } from '../../core/shared/index';
-import { operationsForAssistant } from '../shared/index.js';
 import { PageHeading, useResettingPage, DateFilter, LIST_PAGE_SIZE, ListToolbar, FilterRow } from '../../core/web/index';
 import MovementRecords from './MovementRecords';
 import { loadMovements, loadStockItems } from './list-api';
@@ -35,7 +37,7 @@ type FlowItem = { id: number; name: string };
  * 从库存品详情“查看全部”过来的只看这一项、不限日期；其余默认最近两个月（initialMovementRange）。
  */
 function initialDates(route: RecordKitTypes['RouteDates'], oneItem: boolean): { preset: DatePreset; start: string; end: string } {
-  return oneItem ? { preset: 'all', ...presetRange('all') } : initialMovementRange(route);
+  return oneItem ? { preset: 'all', ...presetRange('all') } : movementListFilters.initialMovementRange(route);
 }
 
 /** 只看某一个库存品时显示的名称：带过来的、库存品清单里的、流水里的，都没有就说“选中的库存品” */
@@ -105,7 +107,7 @@ function MovementFilters(o: {
       <FilterRow label="变动类型">
         <select aria-label="筛选流水类型" value={o.flowAction} onChange={(e) => o.setFlowAction(e.target.value)}>
           <option value="">全部类型</option>
-          {movementTypes.map((a) => (
+          {movementListFilters.movementTypes.map((a) => (
             <option value={a} key={a}>
               {movementLabels[a]}
             </option>
@@ -153,8 +155,8 @@ function useMovementsPage() {
   const { data, error, busy } = useMovementData({ p, kind, flowKind, flowAction, flowItem, dates, page: movementPage });
   const movements = data.movements.filter((m) =>
     matchesMovement(m, {
-      kind: operationsForAssistant.stockKinds.find((k) => k === flowKind),
-      action: movementTypes.find((a) => a === flowAction),
+      kind: stockKind.values.find((k) => k === flowKind),
+      action: movementListFilters.movementTypes.find((a) => a === flowAction),
       itemId: flowItem?.id,
       start: start || undefined,
       end: end || undefined,

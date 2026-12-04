@@ -2,10 +2,11 @@ import { sales, salesReads, trackOrders } from '../../sales/server/index.js';
 import { z } from 'zod';
 import { AppError, parseStoredJson, registries, type Actor, type Store } from '../../core/server/index.js';
 import { auditSourceNames, financeOnlyAccount } from '../../core/shared/index.js';
+import { businessRecords } from '../../lifecycle/server/index.js';
 import { flowKinds, isFlowKind, recordKinds } from '../../flow/shared/index.js';
 import { flowReads, FlowService } from '../../flow/server/index.js';
 import { flowEntity, flowStatus } from '../../flow/shared/index.js';
-import { recordEntities, type RecordEntity } from '../../operations/shared/index.js';
+import { recordEntities } from '../../operations/shared/index.js';
 import { finishedIdsOfProducts, operationsReads, OperationsService } from '../../operations/server/index.js';
 import { historyRefs } from './history-refs.js';
 
@@ -107,22 +108,9 @@ function recordVersion(store: Store, flow: FlowService, module: string, id: numb
     return doc.version;
   }
   const entity = recordEntities.find((e) => e === module);
-  const record = entity ? relatedRecords(store, entity, [id]).at(0) : undefined;
+  const record = entity ? businessRecords(store, entity, [id], true).at(0) : undefined;
   if (!record) throw new AppError('记录不存在。', 404);
   return record.version;
-}
-
-/** 关联与修改历史也涵盖归档记录，按编号批量问记录主人。 */
-function relatedRecords(store: Store, entity: RecordEntity, ids: readonly number[]): Linkable[] {
-  if (!ids.length) return [];
-  switch (entity) {
-    case 'customers': return sales(store).customers(true, ids);
-    case 'products': return sales(store).products(true, ids);
-    case 'orders': return sales(store).ordersByIds(ids, true);
-    case 'suppliers': return new OperationsService(store).suppliers(true, ids);
-    case 'purchases': return new OperationsService(store).views.purchases(true, ids);
-    case 'stock_items': return new OperationsService(store).views.items(true, ids);
-  }
 }
 
 /** 关联到的订单编号：订单自己；客户的订单、用到这个产品的订单 */
@@ -170,7 +158,7 @@ function addUpstream(store: Store, flow: FlowService, id: number, add: (m: strin
       const ids = valuesOf((r) => r[column]);
       const records = parent === 'orders'
         ? trackOrders(store, sales(store).ordersByIds(ids, true))
-        : relatedRecords(store, parent, ids);
+        : businessRecords(store, parent, ids, true);
       return [parent, new Map<number, Linkable>(records.map((r) => [r.id, r]))];
     }),
   );

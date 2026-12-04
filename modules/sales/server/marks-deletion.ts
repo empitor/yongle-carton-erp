@@ -43,6 +43,7 @@ registerReset({
   priority: 10,
   tables: {
     product_marks: {
+      systemStatusRank: 80,
       count: (db) => count(db, 'SELECT COUNT(*) AS n FROM product_marks'),
       clear: (db) => db.exec('DELETE FROM product_marks'),
     },

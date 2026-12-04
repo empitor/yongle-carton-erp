@@ -1,14 +1,13 @@
 import type { z } from 'zod';
 import type { ApiJson } from '../../core/shared/index.js';
-import type { TrackedOrder } from '../../sales/shared/order-view.js';
+import type { TrackedOrder, orderQuerySchema, MarksApi } from '../../sales/shared/index.js';
 import type { HistoryRefs } from './history-fields.js';
-import type { FlowDocView } from '../../flow/shared/flow-document.js';
-import type { ProductMark } from '../../sales/shared/mark-api.js';
+import type { FlowDocView, ArrivalDaily } from '../../flow/shared/index.js';
 import type { NextStep } from './order-next-step.js';
 import type { Dashboard } from './overview.js';
-import type { ArrivalDaily } from '../../flow/shared/flow-views.js';
-import type { PurchaseView, StockItemView } from '../../operations/shared/stock-flow-views.js';
-import type { orderQuerySchema } from '../../sales/shared/record-queries.js';
+import type { PurchaseView, StockItemView } from '../../operations/shared/index.js';
+
+type ProductMark = MarksApi['GET /products/:id/marks']['response'][number];
 
 /*
  * 今日、经营概况、订单和采购单的关联业务、任一记录的关联记录与修改历史的接口表（服务端 modules/overview/server/workbench-router.ts，

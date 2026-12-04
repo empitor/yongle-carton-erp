@@ -1,12 +1,13 @@
-import { RAW_UNIT } from '../../core/shared/index.js';
-import { fieldName } from '../../sales/shared/field-names.js';
-import { dateSchema } from '../../core/shared/index.js';
+import { RAW_UNIT, dateSchema, fieldRegistry } from '../../core/shared/index.js';
+import {
+  type MaybeText, normalizeDimensionUnit, salesDimensions,
+} from '../../sales/shared/index.js';
 import { arrivalSchema } from './physical-flow.js';
-import { normalizeDimensionUnit, parseDimension } from '../../sales/shared/product-details.js';
-import { rawStockKey, sameRawSpec } from '../../operations/shared/stock-identity.js';
-import { sheetArea, sumMoney, type SheetItem } from '../../operations/shared/operations.js';
-import { NOTE_MAX_LENGTH } from '../../operations/shared/limits.js';
-import type { MaybeText } from '../../sales/shared/business-metrics.js';
+import {
+  sameRawSpec, rawStockKey, arrivalInput, operationsForFlow, sumMoney,
+} from '../../operations/shared/index.js';
+
+type SheetItem = Parameters<typeof operationsForFlow.sheetArea>[0];
 export const blankArrivalLine = () => ({
   stockId: null,
   purchaseLineId: null,
@@ -61,7 +62,7 @@ export function matchArrivalBatch(supplierId: number | null, lines: readonly Boa
   return found.length === 1 ? found[0].id : null;
 }
 
-/** 识别结果里的一行：原件上没有的格子是 null（modules/import/server/receipt-form.ts 的 receiptResultSchema） */
+/** 整理到货草稿时用原件结果中的文本栏目，原件上没有的格子是 null。 */
 type ReceiptLine = {
   name?: MaybeText;
   specification?: MaybeText;
@@ -97,7 +98,7 @@ function recognizedLine(line: ReceiptLine, warnings: Set<string>) {
   if (line.dimensionUnit && !dimensionUnit) warnings.add(board + ' 尺寸单位未确认：' + line.dimensionUnit);
   const dimension = (raw: MaybeText) => {
     try {
-      return parseDimension(raw);
+      return salesDimensions.parseDimension(raw);
     } catch {
       warnings.add(board + ' 尺寸待确认：' + String(raw));
       return null;
@@ -160,7 +161,7 @@ export function recognizedArrivalDraft(
       notes: [result.notes, result.purchaseNumber ? '原单采购号：' + result.purchaseNumber : '']
         .filter(Boolean)
         .join('\n')
-        .slice(0, NOTE_MAX_LENGTH),
+        .slice(0, arrivalInput.NOTE_MAX_LENGTH),
       lines,
     },
   };
@@ -188,7 +189,7 @@ export function arrivalDraftIssues(draft: ArrivalDraft, batch?: Pick<OpenBatch, 
 function issueLabel(path: readonly PropertyKey[], i: number) {
   const key = String(path[i]),
     parent = i > 0 && typeof path[i - 1] === 'number' ? String(path[i - 2] ?? '') : String(path[i - 1] ?? '');
-  return fieldName(key, { record: 'arrival', parent }) || key;
+  return fieldRegistry.name(key, { record: 'arrival', parent }) || key;
 }
 function schemaIssues(draft: unknown): string[] {
   let parsed;
@@ -217,7 +218,7 @@ function schemaIssues(draft: unknown): string[] {
 /** 一行纸板的面积（平方米）；数量还不是有效的数（核对时没填完、填错）算不出时为 null，记进“面积待定” */
 function lineArea(line: { item: SheetItem; quantity: string }) {
   try {
-    return sheetArea(line.item, line.quantity);
+    return operationsForFlow.sheetArea(line.item, line.quantity);
   } catch {
     return null;
   }

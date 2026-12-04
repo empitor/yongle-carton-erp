@@ -1,5 +1,5 @@
 import { SalesParts } from '../../sales/web/index';
-import { dimensionKeys, salesFieldsForImport, convertDimension, normalizeDimensionUnit } from '../../sales/shared/index.js';
+import { normalizeDimensionUnit, salesDimensions } from '../../sales/shared/index.js';
 import { fieldLabels, type DraftField, type LineField, type OrderDraft, type headerFields } from '../shared/index';
 import { DraftText as WrappedText } from './DraftUI';
 
@@ -30,13 +30,13 @@ function DimensionInput({
       label={'明细' + (index + 1) + ' 尺寸单位'}
       unit={field.value}
       disabled={locked}
-      hasValues={dimensionKeys.some((k) => !!line.fields[k].value)}
+      hasValues={salesDimensions.dimensionKeys.some((k) => !!line.fields[k].value)}
       onChange={(to) => {
         try {
           const from = normalizeDimensionUnit(field.value);
           const values =
             from && to
-              ? dimensionKeys.map((k) => [k, convertDimension(salesFieldsForImport.parseDimension(line.fields[k].value), from, to)] as const)
+              ? salesDimensions.dimensionKeys.map((k) => [k, salesDimensions.convertDimension(salesDimensions.parseDimension(line.fields[k].value), from, to)] as const)
               : [];
           for (const [k, v] of values) change(k, v === null ? '' : String(v), line.id);
           change('dimensionUnit', to || '', line.id);

@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { dateSchema, previewDigestSchema, today } from '../../core/shared/index.js';
 import { flowKinds } from './flow-kinds.js';
-import { arrivalTimeSchema } from '../../operations/shared/schedule.js';
-import { noteText } from '../../operations/shared/operations.js';
+import { arrivalInput } from '../../operations/shared/index.js';
 import { operatorText } from './physical-flow.js';
 import { productionCompletionSchema } from './production-completion.js';
 import { purchaseReturnSchema } from './purchase-return.js';
@@ -73,11 +72,11 @@ export const flowSaveMetaSchema = flowSaveRequestSchema.partial({ requestId: tru
  */
 export const documentInfoSchema = z.strictObject({
   expectedVersion: z.number().int().positive(),
-  notes: noteText.optional(),
-  actualTime: arrivalTimeSchema,
-  address: noteText.optional(),
-  contact: noteText.optional(),
-  phone: noteText.optional(),
+  notes: arrivalInput.noteText.optional(),
+  actualTime: arrivalInput.arrivalTimeSchema,
+  address: arrivalInput.noteText.optional(),
+  contact: arrivalInput.noteText.optional(),
+  phone: arrivalInput.noteText.optional(),
   operator: operatorText.optional(),
 });
 

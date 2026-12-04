@@ -4,7 +4,8 @@ import { emit, notify } from './events';
 import { useAction } from './data-hooks';
 import ConfirmDialog from './ConfirmDialog';
 import { FormField, FormSection } from './Editor';
-import { RecordDialogSlot, type RecordDialog } from './slots';
+import type { RecordDialog } from './slots';
+import { BusinessSlots } from './business-slots';
 import type { RecordAction } from './Actions';
 import type { ListPanelProps } from './BusinessRecords';
 import type { RecordPlan } from './record-slot-data';
@@ -80,7 +81,7 @@ function useStatusActions<R extends { id: number }, StatusAction extends string>
   const dialogs = (
     <>
       {cancelling && <CancelRecord {...{ cancelling, reason, setReason, working, cancel }} error={cancelAction.error} close={() => setCancelling(null)} />}
-      {dialog && <RecordDialogSlot dialog={dialog} close={() => setDialog(null)} done={(message) => { setDialog(null); notify(message); }} />}
+      {dialog && <BusinessSlots.RecordDialog dialog={dialog} close={() => setDialog(null)} done={(message) => { setDialog(null); notify(message); }} />}
     </>
   );
   return { working, saveStatus, ask, setDialog, dialogs, error: status.error, live: canEdit && !archived };

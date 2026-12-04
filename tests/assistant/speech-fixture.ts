@@ -3,10 +3,10 @@ import { Buffer } from 'node:buffer';
 import { z } from 'zod';
 import { startHttp } from '../support/http-fixture.js';
 import { Store } from '../../modules/core/server/index.js';
-import { AssistantManager } from '../../modules/assistant/server/manager.js';
+import { AssistantManager } from '../../modules/assistant/server/index.js';
 import { assistantDeps } from '../support/assistant-fixture.js';
 import { fakeAiSettings } from '../support/fake-deepseek.js';
-import type { AiTransport } from '../../modules/ai/server/transport.js';
+type AiTransport = (request: Request) => Promise<Response>;
 
 export const pcm = (values: number[]) => {
   const buffer = Buffer.alloc(values.length * 2);

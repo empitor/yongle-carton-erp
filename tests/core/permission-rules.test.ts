@@ -11,26 +11,19 @@ import '../../modules/import/shared/index.js';
 import '../../modules/inbox/shared/index.js';
 import '../../modules/system/shared/index.js';
 import {
-  canEnterSuperMode,
   includeArchivedFor,
   isSuperMode,
   requirePermission,
   requireSuperModeFor,
   superModeDenied,
-  StoredDataError,
 } from '../../modules/core/server/index.js';
 import {
   financeOnlyAccount,
   financeOnlyApiAllowed,
   financeOnlyPageAllowed,
   financeOnlyToolAllowed,
-  financeViewer,
-  superAdminAccount,
-} from '../../modules/core/shared/account-scope.js';
-import { accountLevels, type AccountLevel } from '../../modules/core/shared/accounts.js';
-import { accountPermissions, levelGrant } from '../../modules/accounts/server/account-db.js';
-import { financeActor } from '../../modules/finance/server/base/core.js';
-import { canViewFinance, parseAuthState, type AuthState } from '../../modules/core/web/auth-state.js';
+} from '../../modules/core/shared/index.js';
+import type { AuthState } from '../../modules/core/web/index.js';
 import { grant, pageActor } from '../support/actor-fixture.js';
 
 const HOUR = 3600000;
@@ -98,25 +91,6 @@ test('纯财务账号：有财务权限、没有业务编辑、不是超级管�
   assert.equal(financeOnlyAccount(null), false);
 });
 
-test('能进财务页（financeViewer）、是不是管理员（superAdminAccount）：五种级别建号后读出来的账号各对得上，前端和服务端进模式用的是同一条', () => {
-  const stored = (level: AccountLevel) => {
-    const { role, permissions } = levelGrant[level];
-    return { role, permissions: accountPermissions(role, JSON.stringify(permissions)) };
-  };
-  assert.deepEqual(accountLevels.filter((l) => financeViewer(stored(l))), ['admin', 'finance', 'cashier']);
-  assert.deepEqual(accountLevels.filter((l) => superAdminAccount(stored(l))), ['admin']);
-  for (const l of accountLevels) {
-    const actor = pageActor({ id: 'fictional-' + l, name: '虚构' + l, ...stored(l) });
-    assert.equal(canViewFinance({ actor }), financeViewer(actor), l + '：前端看财务转调同一条');
-    assert.equal(canEnterSuperMode(actor), superAdminAccount(actor), l + '：服务端能不能进模式就是管理员判断');
-  }
-  for (const nobody of [null, undefined, { role: 'admin', permissions: grant() }]) {
-    assert.equal(financeViewer(nobody), false);
-    assert.equal(superAdminAccount(nobody), false);
-  }
-  assert.equal(canViewFinance(null), false, '还没读到登录状态算不能');
-});
-
 test('纯财务账号能访问的地址按小写单斜杠认，前缀要整段对上', () => {
   for (const ok of ['/api/finance', '/API//Finance/vouchers', '/api/auth/me', '/api/guide']) assert.equal(financeOnlyApiAllowed(ok), true, ok);
   for (const bad of ['/api/customers', '/API//Customers', '/api/financex', '/apix/finance']) assert.equal(financeOnlyApiAllowed(bad), false, bad);
@@ -133,20 +107,11 @@ test('纯财务账号能用的助手工具和页面', () => {
   assert.equal(financeOnlyPageAllowed('guides'), false);
 });
 
-test('库里和登录状态里的权限名不在名单里：读出时报错，不悄悄当没有', () => {
-  assert.throws(() => accountPermissions('admin', '["business:eidt"]'), StoredDataError);
-  assert.deepEqual(accountPermissions('admin', '["business:edit"]'), ['business:edit']);
-  const state = { configured: true, csrf: 'fictional', actor: { id: 'u', name: '虚构', permissions: ['business:eidt'] } };
-  assert.equal(parseAuthState(state), null);
-});
-
 // 权限名写错必须编译不过：下面几行由 npm run typecheck 守，哪天能编译了 tsc 报“没用上的 @ts-expect-error”（同 api-table.test.ts）。
 const typeOnly = (_check: () => unknown) => undefined;
 typeOnly(() => {
   // @ts-expect-error 名单里没有的权限名
   requirePermission(sales, 'business:eidt');
-  // @ts-expect-error 财务的检查只收财务权限
-  financeActor(sales, 'business:edit');
   const auth: AuthState = { configured: true, csrf: '', actor: null };
   // @ts-expect-error 页面上判断权限也只认名单里的名字
   return auth.actor?.permissions.includes('finance:veiw');

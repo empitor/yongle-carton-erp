@@ -8,8 +8,8 @@ import { OperationsService } from '../../modules/operations/server/index.js';
 import { FlowService } from '../../modules/flow/server/index.js';
 import { customerSchema, orderSchema, productSchema } from '../../modules/sales/shared/index.js';
 
-// 需要触发页面保存的审计或快照时，复用路由实际调用的保存函数。
-export { manualWrite } from '../../modules/sales/server/save-record.js';
+// 需要触发页面保存的审计或快照，或模拟损坏订单成本数据时，经客户产品订单模块主人夹具转发。
+export { damageOrderCost, manualWrite } from '../../modules/sales/tests/sales-support-fixture.js';
 
 type Fields = Record<string, unknown>;
 /** 只要编号的记录：单据、订单、产品、库存品 */
@@ -68,9 +68,4 @@ export function standardRecords(
     raw = base.raw(names.raw),
     finished = base.finished(product, names.finished);
   return { customer, product, supplier, raw, finished };
-}
-
-/** 模拟只在组装订单时才会发现的坏数据，用来验证查询没有组装无关订单。 */
-export function damageOrderCost(store: Store, id: number) {
-  store.db.prepare('UPDATE orders SET cost_estimate=? WHERE id=?').run('{"basis":[]}', id);
 }

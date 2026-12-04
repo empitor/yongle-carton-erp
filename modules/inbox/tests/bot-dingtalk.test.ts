@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dingtalkMessageParts, dingtalkProtocol } from '../server/bots/dingtalk.js';
 import { FAKE_APP, field } from '../../../tests/import/bot-fakes-http.js';
-import { botHarness, until } from '../../../tests/import/bot-harness.js';
+import { botHarness, until } from './bot-harness.js';
 import { DINGTALK_TOPIC } from '../../../tests/import/bot-fakes-dingtalk.js';
 
 let n = 0;

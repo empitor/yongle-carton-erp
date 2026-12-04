@@ -3,10 +3,12 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { many, one, registries } from '../../core/server/index.js';
 import { salesRegistry } from '../../sales/server/index.js';
+import { salesSchemaReferences } from '../../sales/schema/index.js';
+import { operationsSchemaReferences } from '../../operations/schema/index.js';
 
 const VERSION = 26;
 // 厂区用独立引用行。删除厂区时可以删整行，客户及明细的引用不会被一并删掉。
-const siteColumn = `site_id INTEGER REFERENCES customer_sites(id)
+const siteColumn = `site_id INTEGER REFERENCES ${salesSchemaReferences.site}
     CHECK(site_id IS NULL OR (customer_id IS NULL AND supplier_id IS NULL AND product_id IS NULL
       AND order_id IS NULL AND order_line_id IS NULL AND purchase_id IS NULL AND purchase_line_id IS NULL
       AND stock_id IS NULL AND task_id IS NULL))`;
@@ -18,14 +20,14 @@ const refsTable = `
 -- 写单据时同时维护；各列都是外键、有索引。完工单找生产任务走 task_id，送货单查收货厂区走 site_id。
 CREATE TABLE flow_refs(
   document_id INTEGER NOT NULL REFERENCES flow_documents(id),
-  customer_id INTEGER REFERENCES customers(id),
-  supplier_id INTEGER REFERENCES suppliers(id),
-  product_id INTEGER REFERENCES products(id),
-  order_id INTEGER REFERENCES orders(id),
-  order_line_id INTEGER REFERENCES order_lines(id),
-  purchase_id INTEGER REFERENCES purchases(id),
-  purchase_line_id INTEGER REFERENCES purchase_lines(id),
-  stock_id INTEGER REFERENCES stock_items(id),
+  customer_id INTEGER REFERENCES ${salesSchemaReferences.customer},
+  supplier_id INTEGER REFERENCES ${operationsSchemaReferences.supplier},
+  product_id INTEGER REFERENCES ${salesSchemaReferences.product},
+  order_id INTEGER REFERENCES ${salesSchemaReferences.order},
+  order_line_id INTEGER REFERENCES ${salesSchemaReferences.orderLine},
+  purchase_id INTEGER REFERENCES ${operationsSchemaReferences.purchase},
+  purchase_line_id INTEGER REFERENCES ${operationsSchemaReferences.purchaseLine},
+  stock_id INTEGER REFERENCES ${operationsSchemaReferences.stock},
   task_id INTEGER REFERENCES flow_documents(id),
   ${siteColumn}
 ) STRICT;

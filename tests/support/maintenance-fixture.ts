@@ -2,9 +2,10 @@ import { sales, saveBusinessRecord } from '../../modules/sales/server/index.js';
 import type { FlowKind } from '../../modules/flow/shared/index.js';
 import { pageActor } from './actor-fixture.js';
 import { randomUUID } from 'node:crypto';
-import { Store, localAdministratorActor, type Actor, count } from '../../modules/core/server/index.js';
+import { Store, localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
-import { DataManagementService } from '../../modules/admin/server/data-management-service.js';
+import { DataManagementService } from '../../modules/admin/server/index.js';
+import { countMovementRevisions, listOrderedMovements } from '../../modules/operations/tests/stock-changes-fixture.js';
 
 import { saveDoc } from './receive-fixture.js';
 import { businessBase, standardRecords } from './business-base-fixture.js';
@@ -136,11 +137,7 @@ export function splitDeliveryFixture() {
       { source: 'manual-ui', operatorId: who.id, superAdminMode: true, actor: who },
     );
   };
-  const moves = () =>
-    f.store.db
-      .prepare('SELECT seq,id,item_id,delta_units,source_kind,source_id,customer_order_id FROM stock_movements ORDER BY seq')
-      .all()
-      .map((m) => ({ ...m }));
+  const moves = () => listOrderedMovements(f.store);
   /** 这张送货单名下的流水：出库（flow_delivery）、冲销（flow_reversal）各自的合计 */
   const own = (id: number) => {
     const sum = (kind: string) =>
@@ -149,7 +146,7 @@ export function splitDeliveryFixture() {
         .reduce((n, m) => n + Number(m.delta_units), 0);
     return { out: sum('flow_delivery'), back: sum('flow_reversal') };
   };
-  const revisions = () => count(f.store.db, 'SELECT count(*) FROM stock_movement_revisions');
+  const revisions = () => countMovementRevisions(f.store);
   const balance = () => f.ops.balance(f.finished.id);
   const remove = (id: number, inventoryPolicy = 'recalculate') => f.del('delivery', f.flow.get(id), inventoryPolicy);
   const deliveries = () => f.flow.list('delivery', true);

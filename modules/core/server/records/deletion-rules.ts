@@ -8,8 +8,8 @@ import type { ModuleName } from './kinds/module-names.js';
 /*
  * 删除记录、初始化时各模块登记的规则。删除路径（删除归档模块的删除引擎 modules/lifecycle/server/database-maintenance.ts、
  * 数据管理的初始化）只调这里登记的规则，不直接写别的模块的表，也不按模块名点名要谁配合（按表、按记录种类查登记）：
- * - 规划：某条记录删了，哪些行要跟着删、哪些行要解除引用，由知道这层关系的模块判断（只读、只标记）。一般是表的主人；
- *   被删单据的库存流水删还是留由单据流转判断（只有它知道哪些流水来自这些单据），写仍由采购库存做；
+ * - 规划：某条记录删了，哪些行要跟着删、哪些行要解除引用，由知道这层关系的模块判断（只读、只标记）。
+ *   单据流转提供已删除的来源单据编号，采购库存决定如何处理相应流水；
  * - 写：删、改自己表里的行，连带的修订记录、版本号由表的主人做；
  * - 记录删掉前要配合的事（比如识别导入给导入记录打“已永久删除”标记）；
  * - 初始化时清空自己的表。
@@ -48,9 +48,8 @@ export type DeletionGraph = {
   gone(table: string, row: DeletionRow): boolean;
   /** 标成要删；已经标过返回 false */
   remove(table: string, row: DeletionRow): boolean;
-  patch(table: string, row: DeletionRow, value: DeletionValues): void;
-  /** 改单据 JSON：影响清单按 field 显示解除的是哪种关联 */
-  patchDocument(table: string, row: DeletionRow, doc: unknown, field: string): void;
+  /** related 供影响清单显示某一列具体解除了哪种关联。 */
+  patch(table: string, row: DeletionRow, value: DeletionValues, related?: { column: string; field: string }): void;
   /** 这一行加上已经标记的改动 */
   changed(table: string, row: DeletionRow): DeletionRow;
   /** 这张表里标成要删的行的 id */
@@ -74,18 +73,24 @@ export type TableDeletionRules = {
   module: ModuleName;
   /** 每张表由主人提供固定读写操作。 */
   tables: Record<string, {
+    /** 随所属记录处理的内部行，参加删除计划和摘要，不单独列给用户。 */
+    internal?: true;
+    /** 需要另记审计和删除标记的记录。需要外部配合的记录在预览时核对登记。 */
+    record?: 'tracked' | 'requires-hook';
+    /** 本身未单独记删除审计，但删掉时仍要求核对影响摘要。 */
+    independentImpact?: true;
     update?(db: DatabaseSync, rowid: number, values: DeletionValues): ReturnType<StatementSync['run']> | undefined;
     remove(db: DatabaseSync, rowid: number): void;
     readForPlan(db: DatabaseSync): DeletionRow[];
-    readSelected?(db: DatabaseSync, id: number): DeletionRow | undefined;
+    readSelected?(db: DatabaseSync, id: number, kind: string): DeletionRow | undefined;
+    auditEntity?(row: DeletionRow): string;
     readForAudit?(db: DatabaseSync, rowid: number): DeletionRow | undefined;
   }>;
   /**
-   * 镜像字段（表 → 外键列 → document 里的字段）：外键列的值在这一行的 document 里还留着同名字段的（两边同写，
-   * 库里有 CHECK 核对一致）。删除引擎把这列置空时，把 document 里的字段一起清掉，和置空合成同一句 UPDATE；
-   * remove 是去掉这个键，null 是写成 null。登记了镜像的表规划时自动多读 document 列。
+   * 镜像字段（表 → 外键列 → 写哪些值）：外键置空时主人清掉同一行里的其他引用。
+   * 回调读到当前规划中的行，返回值与外键置空合成同一句 UPDATE。
    */
-  mirrors?: Record<string, Record<string, { field: string; clear: 'remove' | 'null' }>>;
+  mirrors?: Record<string, Record<string, (row: DeletionRow) => { column: string; value: SQLOutputValue }>>;
   /** 改一行之前、删一行之前主人要做的（修订记录等），和写在同一个事务里 */
   beforeUpdate?(store: Store, ctx: DeletionContext, table: string, row: DeletionRow, values: DeletionValues): void;
   beforeRemove?(store: Store, ctx: DeletionContext, table: string, row: DeletionRow): void;
@@ -132,7 +137,7 @@ export function deletionPlanners(phase: DeletionPlanner['phase']) {
     .filter((p) => p.phase === phase)
     .sort((a, b) => a.order - b.order);
 }
-/** 这个外键列在 document 里有没有登记镜像字段 */
+/** 对应的表主人是否登记了随外键一起清除的字段 */
 export function deletionMirror(table: string, column: string) {
   return tableRules.get(table)?.mirrors?.[table]?.[column];
 }
@@ -185,13 +190,25 @@ function afterTableDeletion(
 export const deletionOps = {
   patchFields,
   rowSchema,
+  listed(table: string) {
+    return !rulesOf(table).tables[table].internal;
+  },
+  recordPolicy(table: string) {
+    return tableRules.get(table)?.tables[table]?.record;
+  },
+  independentImpact(table: string) {
+    return tableRules.get(table)?.tables[table]?.independentImpact === true;
+  },
   readPlan(db: DatabaseSync, table: string) {
     return rulesOf(table).tables[table].readForPlan(db);
   },
-  readSelected(db: DatabaseSync, table: string, id: number) {
+  readSelected(db: DatabaseSync, table: string, id: number, kind: string) {
     const read = rulesOf(table).tables[table].readSelected;
     if (!read) throw new AppError('“' + table + '”表没有登记删除时按编号读取记录的规则。', 500);
-    return read(db, id);
+    return read(db, id, kind);
+  },
+  auditEntity(table: string, row: DeletionRow) {
+    return rulesOf(table).tables[table].auditEntity?.(row) ?? table;
   },
   readAudit(db: DatabaseSync, table: string, rowid: number) {
     const read = rulesOf(table).tables[table].readForAudit;
@@ -235,6 +252,10 @@ export type ResetRules = {
   /** 清空顺序：小的先清（先清引用别人的表） */
   priority: number;
   tables: Readonly<Record<string, {
+    /** 随所属记录清空的内部行，不计进清空报告的业务记录数。 */
+    internal?: true;
+    /** 在系统状态中显示主要记录数时的顺序。 */
+    systemStatusRank?: number;
     count(db: Store['db']): number;
     clear(db: Store['db']): void;
   }>>;
@@ -266,8 +287,10 @@ export function resetParticipants(required: readonly ModuleName[], excluded: rea
     .sort((a, b) => a.priority - b.priority);
 }
 /** 各张表现在有多少条（按清空语句的同一个条件数） */
-export function resetCounts(store: Store, r: ResetRules): Record<string, number> {
-  return Object.fromEntries(Object.entries(r.tables).map(([table, operation]) => [table, operation.count(store.db)]));
+export function resetCounts(store: Store, r: ResetRules, scope: 'all' | 'reported' = 'all'): Record<string, number> {
+  return Object.fromEntries(Object.entries(r.tables)
+    .filter(([, operation]) => scope === 'all' || !operation.internal)
+    .map(([table, operation]) => [table, operation.count(store.db)]));
 }
 export function resetClear(store: Store, r: ResetRules) {
   for (const operation of Object.values(r.tables)) operation.clear(store.db);

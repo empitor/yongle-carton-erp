@@ -1,9 +1,8 @@
 import { isRecord } from '../../core/shared/index.js';
-import { isFlowKind } from '../../flow/shared/flow-kinds.js';
+import { isFlowKind, flowStatusText } from '../../flow/shared/index.js';
 import { historyFieldLabel, type HistoryRefs } from './history-fields.js';
 import { blank, EMPTY, labelOf, linesText, orderRefName, statusOf, unitOf, valueText, withUnit, type Ctx, type Row } from './history-text.js';
 import { purchaseDisplay } from '../../operations/shared/index.js';
-import { flowStatusText } from '../../flow/shared/physical-flow.js';
 import { changeItem, contents, recordChanges, type HistoryItem } from './record-changes.js';
 
 /**

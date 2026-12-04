@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { Store, count, localAdministratorActor } from '../../modules/core/server/index.js';
 import { AuthManager } from '../../modules/accounts/server/index.js';
-import { BusinessReset } from '../../modules/admin/server/business-reset.js';
+import { BusinessReset } from '../../modules/admin/server/index.js';
 import { lifecycleForAssistant } from '../../modules/lifecycle/shared/index.js';
 import { saveDoc } from '../support/receive-fixture.js';
 import { startHttp } from '../support/http-fixture.js';

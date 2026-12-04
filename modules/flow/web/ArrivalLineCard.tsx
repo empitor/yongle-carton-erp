@@ -1,12 +1,13 @@
-import { RAW_UNIT, priceBases, priceBasisNames } from '../../core/shared/index';
-import { convertDimension, salesForFlow, fieldLabel, fieldShort, fieldTitle } from '../../sales/shared/index.js';
-import type { DimensionUnit, FieldKey } from '../../sales/shared/index.js';
+import { fieldTitle, fieldRegistry, RAW_UNIT, priceBases, priceBasisNames } from '../../core/shared/index';
+import { salesForFlow, type DimensionUnit, salesDimensions } from '../../sales/shared/index.js';
 import { specLine } from '../../operations/shared/index.js';
 import type { CatalogLists } from './lookups-api';
 import { FormField, RowDelete } from '../../core/web/index';
 import Select from './Select';
 import { lineAmount, lineArea } from './DocLines';
 import type { ArrivalEditLine } from './flow-prefill';
+
+type FieldKey = Parameters<typeof fieldRegistry.label>[0];
 
 /* 到货单编辑窗里一种纸板的卡片（ArrivalForm 一行一张）：纸板资料、数量和金额、送货单上的标注。 */
 
@@ -15,7 +16,7 @@ type Item = ArrivalEditLine['item'];
 
 /** 到货明细一层、纸板资料一层的栏目叫法（实到数量、纸板名称、纸板备注……，栏目登记表） */
 const arrivalLine = { record: 'arrival', parent: 'lines' };
-const sheet = (key: FieldKey) => fieldLabel(key, { parent: 'item' });
+const sheet = (key: FieldKey) => fieldRegistry.label(key, { parent: 'item' });
 /** 尺寸单位下拉的取值：未确认是空串 */
 const dimensionUnitOf = (value: string): DimensionUnit | null => (value === 'mm' || value === 'cm' ? value : null);
 
@@ -51,16 +52,16 @@ function BoardFields({
       <FormField label={sheet('name')} required span={2}>
         <input aria-label={sheet('name')} value={l.item.name} onChange={(e) => item({ name: e.target.value })} />
       </FormField>
-      <FormField label={fieldLabel('material')}>
-        <input aria-label={fieldLabel('material')} value={l.item.material} onChange={(e) => item({ material: e.target.value })} />
+      <FormField label={fieldRegistry.label('material')}>
+        <input aria-label={fieldRegistry.label('material')} value={l.item.material} onChange={(e) => item({ material: e.target.value })} />
       </FormField>
-      <FormField label={fieldLabel('flute')}>
-        <input aria-label={fieldLabel('flute')} value={l.item.flute} onChange={(e) => item({ flute: e.target.value })} />
+      <FormField label={fieldRegistry.label('flute')}>
+        <input aria-label={fieldRegistry.label('flute')} value={l.item.flute} onChange={(e) => item({ flute: e.target.value })} />
       </FormField>
       <BoardDimensions l={l} item={item} />
-      <FormField label={fieldLabel('specification')}>
+      <FormField label={fieldRegistry.label('specification')}>
         <input
-          aria-label={fieldLabel('specification')}
+          aria-label={fieldRegistry.label('specification')}
           value={l.item.specification || ''}
           onChange={(e) => item({ specification: e.target.value })}
         />
@@ -73,7 +74,7 @@ function BoardFields({
 function CountFields({ l, patch }: { l: ArrivalEditLine; patch: (p: Partial<ArrivalEditLine>) => void }) {
   return (
     <>
-      <FormField label={fieldLabel('quantity', arrivalLine) + '（' + RAW_UNIT + '）'} required>
+      <FormField label={fieldRegistry.label('quantity', arrivalLine) + '（' + RAW_UNIT + '）'} required>
         <input
           aria-label="本批实际到货数量"
           inputMode="numeric"
@@ -88,33 +89,33 @@ function CountFields({ l, patch }: { l: ArrivalEditLine; patch: (p: Partial<Arri
           }
         />
       </FormField>
-      <FormField label={fieldShort('acceptedQuantity')} hint="空着就是全部合格">
+      <FormField label={fieldRegistry.short('acceptedQuantity')} hint="空着就是全部合格">
         <input
-          aria-label={fieldLabel('acceptedQuantity')}
+          aria-label={fieldRegistry.label('acceptedQuantity')}
           inputMode="decimal"
           value={l.acceptedQuantity ?? ''}
           onChange={(e) => patch({ acceptedQuantity: e.target.value || null })}
         />
       </FormField>
-      <FormField label={fieldShort('rejectedQuantity')} hint="空着按实到减合格">
+      <FormField label={fieldRegistry.short('rejectedQuantity')} hint="空着按实到减合格">
         <input
-          aria-label={fieldLabel('rejectedQuantity')}
+          aria-label={fieldRegistry.label('rejectedQuantity')}
           inputMode="decimal"
           value={l.rejectedQuantity ?? ''}
           onChange={(e) => patch({ rejectedQuantity: e.target.value || null })}
         />
       </FormField>
-      <FormField label={fieldShort('stockedQuantity')} hint="空着就是合格数">
+      <FormField label={fieldRegistry.short('stockedQuantity')} hint="空着就是合格数">
         <input
-          aria-label={fieldLabel('stockedQuantity')}
+          aria-label={fieldRegistry.label('stockedQuantity')}
           inputMode="decimal"
           value={l.stockedQuantity ?? ''}
           onChange={(e) => patch({ stockedQuantity: e.target.value || null })}
         />
       </FormField>
-      <FormField label={fieldLabel('priceBasis')}>
+      <FormField label={fieldRegistry.label('priceBasis')}>
         <select
-          aria-label={fieldLabel('priceBasis')}
+          aria-label={fieldRegistry.label('priceBasis')}
           value={l.priceBasis || ''}
           onChange={(e) => patch({ priceBasis: e.target.value || null })}
         >
@@ -182,7 +183,7 @@ export default function ArrivalLineCard({
       <details className="line-card-more">
         <summary>送货单上的标注和纸板备注</summary>
         <div className="ed-grid cols-4">
-          <FormField label={fieldLabel('statedQuantity')}>
+          <FormField label={fieldRegistry.label('statedQuantity')}>
             <input
               aria-label="送货单标注张数"
               value={l.statedQuantity ?? ''}
@@ -239,8 +240,8 @@ function BoardDimensions({ l, item }: { l: ArrivalEditLine; item(patch: Partial<
               dimensionUnit: unit,
               ...(unit && from
                 ? {
-                    length: convertDimension(l.item.length, from, unit),
-                    width: convertDimension(l.item.width, from, unit),
+                    length: salesDimensions.convertDimension(l.item.length, from, unit),
+                    width: salesDimensions.convertDimension(l.item.width, from, unit),
                   }
                 : {}),
             });

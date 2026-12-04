@@ -18,6 +18,7 @@ const relatedOf: { [E in keyof RelatedOf]: (related: Related) => RelatedOf[E] | 
   orders: (related) => ('marks' in related ? related : null),
   purchases: (related) => ('arrivals' in related ? related : null),
 };
+export const supportsRelated = (entity: string): entity is keyof RelatedOf => Object.hasOwn(relatedOf, entity);
 
 /** 订单、采购单的关联单据（生产任务、送货、采购、到货、库存）：算“下一步”和详情里的关联列表用 */
 export async function readRelated<E extends keyof RelatedOf>(entity: E, id: number) {

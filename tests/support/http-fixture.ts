@@ -6,7 +6,7 @@ import { createServer, request, type IncomingHttpHeaders, type IncomingMessage, 
 import { createApp } from '../../server/app.js';
 import { AuthManager } from '../../modules/accounts/server/index.js';
 import { type Actor, type Store, readDeployment, type Deployment, ProblemLog } from '../../modules/core/server/index.js';
-import { permissionNames, userRoles } from '../../modules/core/shared/accounts.js';
+import { permissionNames, userRoles } from '../../modules/core/shared/index.js';
 import { pageActor } from './actor-fixture.js';
 
 /** createApp 的选项；出错记录不给时夹具给一个内存库（testProblems），服务关掉时一起关 */
@@ -51,6 +51,22 @@ export async function listen(handler: RequestListener) {
   return { server, port, origin, api: origin + '/api', close };
 }
 
+/** 起内存 ERP 服务，按给定选项装配，有认证服务才启用登录。 */
+export async function startTestApp(store: Store, options: AppOptions = {}) {
+  const app = withProblems(options);
+  const served = await listen(createApp(store, app.options));
+  return {
+    ...served,
+    async close() {
+      try {
+        await served.close();
+      } finally {
+        app.owned?.close();
+      }
+    },
+  };
+}
+
 type SendOptions = { csrf?: string | null; method?: string; headers?: Record<string, string> };
 
 /**
@@ -61,8 +77,7 @@ type SendOptions = { csrf?: string | null; method?: string; headers?: Record<str
 export async function startHttp(store: Store, options: AppOptions & { admin?: Account | false } = {}) {
   const { admin = testAdmin, ...appOptions } = options;
   const auth = appOptions.auth ?? new AuthManager(':memory:');
-  const app = withProblems({ ...appOptions, auth });
-  const served = await listen(createApp(store, app.options));
+  const served = await startTestApp(store, { ...appOptions, auth });
   /** path 从 /api 后面写。没有 body 是 GET；默认不带 cookie、带页面凭证（csrf: null 不带）。读完响应才返回，不能用于 SSE。 */
   const send = async (path: string, body?: unknown, cookie = '', o: SendOptions = {}) => {
     const csrf = o.csrf === undefined ? auth.csrf : o.csrf;
@@ -120,7 +135,6 @@ export async function startHttp(store: Store, options: AppOptions & { admin?: Ac
     async close() {
       await served.close();
       auth.close();
-      app.owned?.close();
     },
   };
   if (admin) await http.setup(admin);

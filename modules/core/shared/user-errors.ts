@@ -1,15 +1,4 @@
-/** 查叫法的位置：哪种记录、上一层是什么（明细是 lines） */
-type FieldPlace = { record?: string; parent?: string };
-type FieldLookup = (key: string, place?: FieldPlace) => string | undefined;
-let fieldLookup: FieldLookup = () => undefined;
-let fieldTitleLookup: FieldLookup = () => undefined;
-/** 业务层登记栏目叫法与带单位标题查找函数（modules/sales/shared/field-names.ts 加载时调用），基础层不直接引业务栏目表 */
-export function registerFieldLookup(lookup: FieldLookup, titleLookup?: FieldLookup) {
-  fieldLookup = lookup;
-  if (titleLookup) fieldTitleLookup = titleLookup;
-}
-/** 栏目标题（带单位，如“单价（元）”）：转给已登记的业务栏目表，让不依赖共用-业务的模块（如财务）复用同一套叫法 */
-export const fieldTitle = (key: string, place?: FieldPlace): string | undefined => fieldTitleLookup(key, place);
+import { fieldName as fieldLookup } from './field-names.js';
 
 /** 不是业务栏目、只在报错里说的几个（业务栏目的叫法由业务层登记） */
 const systemFieldNames: Record<string, string> = {

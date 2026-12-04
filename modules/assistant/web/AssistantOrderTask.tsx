@@ -1,6 +1,6 @@
 import { finishedUnit, linePrice, currencyName, pageHref } from '../../core/shared/index';
 import { amountText, specLine } from '../../operations/shared/index.js';
-import { orderTaxText } from '../../sales/shared/index.js';
+import { salesTaxRead } from '../../sales/shared/index.js';
 import type { ThreadView } from '../shared/index';
 import { importedOrderOf, previewPlanOf, type PreviewPlan } from './order-task-view';
 
@@ -28,7 +28,7 @@ function PreviewLines({ plan }: { plan: PreviewPlan }) {
         {l.quantity} {finishedUnit(l.unit)} × {linePrice(l)} 元；产品档案：{plan.products[i]?.name}（
         {plan.products[i]?.mode === 'new' ? '新建' : '已有'}）
       </p>
-      {(l.taxRate != null || l.taxMode || l.taxText) && <p>税费 {orderTaxText(l)}</p>}
+      {(l.taxRate != null || l.taxMode || l.taxText) && <p>税费 {salesTaxRead.orderTaxText(l)}</p>}
     </article>
   ));
 }
@@ -71,7 +71,7 @@ function ImportPreview({ plan }: { plan: PreviewPlan }) {
       </p>
       <PreviewLines plan={plan} />
       <p>
-        币种 {currencyName(order.currency)}；税费 {orderTaxText(order)}
+        币种 {currencyName(order.currency)}；税费 {salesTaxRead.orderTaxText(order)}
         ；合同条件 {order.terms || '无'}；备注 {order.notes || '无'}
       </p>
       <NewRecords plan={plan} />

@@ -10,7 +10,7 @@ import {
   type OrderDraft,
 } from '../shared/index.js';
 import { dateSchema, readTaxRate } from '../../core/shared/index.js';
-import { normalizeDimensionUnit, salesFieldsForImport, convertDimension, dimensionKeys } from '../../sales/shared/index.js';
+import { normalizeDimensionUnit, salesDimensions } from '../../sales/shared/index.js';
 import { AppError } from '../../core/server/index.js';
 import type { Workspace } from './workspace-document.js';
 
@@ -37,10 +37,10 @@ function withDimensionConversions(draft: OrderDraft, operations: DraftOperation[
     const from = normalizeDimensionUnit(line.fields.dimensionUnit.value),
       to = normalizeDimensionUnit(op.value);
     if (!from || !to || from === to) continue;
-    for (const axis of dimensionKeys) {
+    for (const axis of salesDimensions.dimensionKeys) {
       if (operations.some((o) => o.op === 'set-line' && o.lineId === op.lineId && o.field === axis)) continue;
       try {
-        const number = convertDimension(salesFieldsForImport.parseDimension(line.fields[axis].value), from, to);
+        const number = salesDimensions.convertDimension(salesDimensions.parseDimension(line.fields[axis].value), from, to);
         if (number !== null)
           expanded.unshift({
             op: 'set-line',

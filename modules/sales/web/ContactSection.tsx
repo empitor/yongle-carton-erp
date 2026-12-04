@@ -1,5 +1,6 @@
+import { fieldRegistry } from '../../core/shared/index.js';
 import { Facts, Section } from '../../core/web/index';
-import { fieldLabel } from '../shared/index.js';
+import '../shared/index.js';
 
 /** 客户、供应商档案里的联系方式几项 */
 type Contact = { contact: string; phone: string; address: string; notes: string };
@@ -10,10 +11,10 @@ export default function ContactSection({ row }: { row: Contact }) {
     <Section title="联系方式">
       <Facts
         items={[
-          { label: fieldLabel('contact'), value: row.contact },
-          { label: fieldLabel('phone'), value: row.phone },
-          { label: fieldLabel('address'), value: row.address, wide: true },
-          { label: fieldLabel('notes'), value: row.notes, wide: true },
+          { label: fieldRegistry.label('contact'), value: row.contact },
+          { label: fieldRegistry.label('phone'), value: row.phone },
+          { label: fieldRegistry.label('address'), value: row.address, wide: true },
+          { label: fieldRegistry.label('notes'), value: row.notes, wide: true },
         ]}
       />
     </Section>

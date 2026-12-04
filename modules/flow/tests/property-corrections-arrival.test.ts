@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import type { Actor } from '../../core/server/index.js';
 import type { FlowDocView } from '../shared/index.js';
-import { quantityUnits } from '../../core/shared/quantity.js';
+import { quantityUnits } from '../../core/shared/index.js';
 import { clerk, flowFixture, localAdmin } from '../../../tests/support/flow-fixture.js';
 import { ofKind, orderedPurchase } from '../../../tests/support/receive-fixture.js';
 import { addTo, assertLedger, attemptCorrection, effectiveIds, freeChoice, reverseChecked, useStock } from '../../../tests/business/property-corrections-fixture.js';

@@ -1,7 +1,6 @@
-// 模块修复的基线（tests/checks/module-baseline.ts 写了怎么比、怎么改小）：四条带基线的模块检查各算一遍
-// （读也只由主人、基础不放业务、页面只请求自己的地址按终态模块算；出口表按现状模块算）。
+// 模块修复的基线（tests/checks/module-baseline.ts 写了怎么比、怎么改小）：每条带基线的模块检查各算一遍。
 //   npm run modules:baseline                   按“检查 × 模块”打印现在的条数，和基线比，对不上就退出码 1
-//   npm run modules:baseline -- --update       修好了以后把基线跟着改小（只改小、删掉没了的，不加新的、不改大；基线文件缺了报错）
+//   npm run modules:baseline -- --update [检查]  修好了以后把指定或全部基线改小（不加新的、不改大；基线文件缺了报错）
 //   npm run modules:baseline -- --init <检查>  第一次登记一条新检查时按现在的生成它的基线（文件已经有了、主线上已经有了都报错）
 // 三种都先和主线（main，有 origin/main 也算）上登记的那份比：工作区的基线不许比主线上的宽，防止连基线一起改大；
 // 主线上读不出来时不当成“没有”。主线和更新前的工作区基线先按搬家表（tests/checks/module-baseline-moves.ts）把整个搬走的文件改记到新路径。
@@ -11,6 +10,7 @@ import {
   applyBaselineWrites,
   baselinePath,
   baselineProblems,
+  followupBaseline,
   mainCommits,
   parseBaselineArgs,
   readBaseline,
@@ -18,24 +18,32 @@ import {
   trustedProblems,
   writeBaseline,
   type Baseline,
+  type BaselineAction,
   type TrustedBaseline,
   type Violation,
 } from '../tests/checks/module-baseline.js';
 import { movedBaseline, movedTrusted, movesProblems } from '../tests/checks/module-baseline-moves.js';
-import { coreCleanViolations } from '../tests/checks/module-core-clean.js';
+import { coreCleanBaselines, projectCoreClean } from '../tests/checks/module-core-clean.js';
 import { exportCounts, exportFacts, exportMigrations, projectInput, unusedExports } from '../tests/checks/module-exports.js';
+import { projectServerUseViolations, projectSharedEntryViolations } from '../tests/checks/module-final-references.js';
 import { scanOwnApis } from '../tests/checks/module-own-apis.js';
 import { projectOwnTableViolations } from '../tests/checks/module-own-tables.js';
+import { projectTableNames } from '../tests/checks/module-table-names.js';
+import { projectTestEntryViolations } from '../tests/checks/module-test-refs.js';
 
 type Result = { check: string; entries: Violation[]; counts?: Record<string, number> };
 
-function measure(): Result[] {
+async function measure(): Promise<Result[]> {
   const facts = exportFacts(projectInput());
   return [
     { check: 'own-tables', entries: projectOwnTableViolations() },
-    { check: 'core-clean', entries: coreCleanViolations() },
+    ...coreCleanBaselines(projectCoreClean().violations),
     { check: 'own-apis', entries: scanOwnApis() },
     { check: 'exports', entries: unusedExports(facts), counts: exportCounts(facts) },
+    { check: followupBaseline.sharedEntries, entries: projectSharedEntryViolations() },
+    { check: followupBaseline.serverUses, entries: projectServerUseViolations() },
+    { check: followupBaseline.tableNames, entries: (await projectTableNames()).entries },
+    { check: followupBaseline.testEntries, entries: projectTestEntryViolations() },
   ];
 }
 
@@ -55,9 +63,8 @@ function summary(results: Result[]) {
 const migrationsFor = (check: string) => (check === 'exports' ? exportMigrations : []);
 
 /** 要写的新基线，全部算好再落盘；哪一份不许写就报错，一份都不写 */
-function runWrites(results: Result[], init: string | undefined, trusted: Map<string, TrustedBaseline[]>): [string, Baseline][] {
-  const chosen = init === undefined ? results : results.filter((r) => r.check === init);
-  if (init !== undefined && chosen.length !== 1) throw new Error('--init 后面写一条检查的名字：' + results.map((r) => r.check).join('、'));
+function runWrites(results: Result[], action: Exclude<BaselineAction, { mode: 'check' }>, trusted: Map<string, TrustedBaseline[]>): [string, Baseline][] {
+  const chosen = action.check ? results.filter((r) => r.check === action.check) : results;
   return applyBaselineWrites(
     chosen.map((r) => ({
       check: r.check,
@@ -67,19 +74,19 @@ function runWrites(results: Result[], init: string | undefined, trusted: Map<str
       counts: r.counts,
       migrations: migrationsFor(r.check),
     })),
-    init === undefined ? 'update' : 'init',
+    action.mode,
     writeBaseline,
   );
 }
 
-const CHECK_NAMES = ['own-tables', 'core-clean', 'own-apis', 'exports'] as const;
+const CHECK_NAMES = ['own-tables', 'core-clean', 'own-apis', 'exports', ...Object.values(followupBaseline)] as const;
 const action = parseBaselineArgs(process.argv.slice(2), CHECK_NAMES);
-const results = measure();
+const results = await measure();
 console.log(summary(results));
 const mains = mainCommits();
 const trusted = new Map(results.map((r) => [r.check, mains.map((m) => movedTrusted(trustedAt(m, baselinePath(r.check))))]));
 if (action.mode !== 'check') {
-  for (const [check] of runWrites(results, action.mode === 'init' ? action.check : undefined, trusted)) {
+  for (const [check] of runWrites(results, action, trusted)) {
     console.log((action.mode === 'init' ? '按现在的生成：' : '已改小：') + baselinePath(check));
   }
 } else {

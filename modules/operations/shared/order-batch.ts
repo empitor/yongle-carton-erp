@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MONTH_DAY_START, dateSchema } from '../../core/shared/index.js';
-import type { SpecFields } from '../../sales/shared/product-details.js';
+import type { SpecFields } from '../../sales/shared/index.js';
 import { noteText, sumMoney } from './operations.js';
 import { priceFromE4, priceToE4, quantityString, quantityUnits, quantityText } from '../../core/shared/index.js';
 import { specLine } from './display-text.js';

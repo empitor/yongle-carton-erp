@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type SubmitEvent } from 'react';
 import { z } from 'zod';
 import { errorMessage, pageHref } from '../../core/shared/index';
-import { type StockItemView, operationsForAssistant } from '../shared/index.js';
+import { type StockItemView, stockKind } from '../shared/index.js';
 import { type Product } from '../../sales/shared/index.js';
 import { EditorFooter, FormMessage, Hint, ManagementDialog, textField } from '../../core/web/index';
 import { readProductStock, saveStockItem } from './stock-api';
@@ -20,7 +20,7 @@ const existingHref = (e: Existing) => pageHref('warehouse', { kind: e.kind, reco
 
 /** 保存时撞上已有的库存品：服务端 409、code 是 stock-exists，details 带着已有那个的编号、名称、种类、是否归档 */
 const stockConflict = z.object({
-  details: z.object({ stockId: z.number().int(), name: z.string(), kind: z.enum(operationsForAssistant.stockKinds), archived: z.boolean() }),
+  details: z.object({ stockId: z.number().int(), name: z.string(), kind: z.enum(stockKind.values), archived: z.boolean() }),
 });
 function existingStock(e: unknown): Existing | null {
   if (!(e instanceof Error) || !('data' in e) || textField(e, 'code') !== 'stock-exists') return null;

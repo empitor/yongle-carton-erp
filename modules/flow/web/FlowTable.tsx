@@ -1,8 +1,8 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { operationsForFlow } from '../../operations/shared/index.js';
 import { type FlowDocView, type FlowKind } from '../shared/index.js';
-import { fieldLabel } from '../../sales/shared/index.js';
-import { FINISHED_UNIT, RAW_UNIT, finishedUnit } from '../../core/shared/index';
+import '../../sales/shared/index.js';
+import { fieldRegistry, FINISHED_UNIT, RAW_UNIT, finishedUnit } from '../../core/shared/index';
 import { DataTable, type Col } from '../../core/web/index';
 import { FlowStatus } from './FlowDetails';
 import { shipDate } from './flow-dates';
@@ -88,7 +88,7 @@ function flowCols(
       ? [
           {
             key: 'actual',
-            label: kind === 'task' ? '实际完工' : fieldLabel('date', { record: 'delivery' }),
+            label: kind === 'task' ? '实际完工' : fieldRegistry.label('date', { record: 'delivery' }),
             priority: 'low',
             render: (r) => (kind === 'task' ? r.kind === 'task' && r.actualCompletionDate : shipDate(r)) || '—',
           } satisfies Col<FlowDocView>,

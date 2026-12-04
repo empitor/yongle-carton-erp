@@ -7,15 +7,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { AiSettingsManager } from '../../modules/ai/server/settings-manager.js';
+import { AiSettingsManager } from '../../modules/ai/server/index.js';
 import { defaultAiSettingsPath, defaultPromptSettingsPath } from '../../modules/ai/server/index.js';
 import { createApp } from '../../server/app.js';
 import { listen, startHttp, testProblems } from '../support/http-fixture.js';
 import { Store } from '../../modules/core/server/index.js';
 import { testImports } from '../support/order-import-fixture.js';
-import { promptTable } from '../support/assistant-fixture.js';
-import { PromptPresetManager } from '../../modules/ai/server/prompt-presets.js';
-import { defaultPromptPreset } from '../../modules/import/server/default-prompts/sales-order.js';
+import { promptPresets } from '../../modules/ai/server/index.js';
+import '../../modules/import/server/index.js';
+import '../../modules/assistant/server/index.js';
 import { fakeAiSettings, fakeDeepSeek, fakeKey, httpError } from '../support/fake-deepseek.js';
 import { settingsAt, storedSettings, withTempDir } from '../../modules/ai/tests/ai-settings-fixture.js';
 
@@ -194,13 +194,13 @@ test('只读和业务账号不能改 AI 设置；只读账号不能动导入工�
   const dir = mkdtempSync(join(tmpdir(), 'erp-review-'));
   const store = new Store(':memory:'),
     { settings } = fakeAiSettings(),
-    prompts = new PromptPresetManager(':memory:', defaultPromptPreset),
+    promptModules = promptPresets.openAll(dir),
     imports = testImports({
       directory: join(dir, 'imports'),
       settings,
-      promptPresets: prompts,
+      promptPresets: promptModules['sales-order'],
     }),
-    h = await startHttp(store, { aiSettings: settings, imports, promptModules: promptTable({ 'sales-order': prompts }) }),
+    h = await startHttp(store, { aiSettings: settings, imports, promptModules }),
     base = h.api,
     auth = h.auth;
   const send = (path: string, body?: unknown, cookie = '', extra: Record<string, string> = {}) =>
@@ -258,7 +258,7 @@ test('只读和业务账号不能改 AI 设置；只读账号不能动导入工�
   } finally {
     await h.close();
     imports.close();
-    prompts.close();
+    for (const manager of Object.values(promptModules)) manager.close();
     settings.close();
     store.close();
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });

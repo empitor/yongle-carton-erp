@@ -31,10 +31,12 @@ function tally(rows: DeletionImpactRow[], labelOf: (r: DeletionImpactRow) => str
   return [...counts];
 }
 
-function headlineRank(display: DeletionDisplay, row: DeletionImpactRow) {
-  const table = display.headlineOrder.indexOf(row.table);
-  const kind = display.documentOrder.indexOf(String(row.kind ?? ''));
-  return (table < 0 ? display.headlineOrder.length : table) * display.documentOrder.length + Math.max(kind, 0);
+function compareHeadlineRows(display: DeletionDisplay, a: DeletionImpactRow, b: DeletionImpactRow) {
+  const rankA = display.tables[a.table]?.headlineRank ?? Infinity;
+  const rankB = display.tables[b.table]?.headlineRank ?? Infinity;
+  if (rankA !== rankB) return rankA - rankB;
+  const rankOfKind = (row: DeletionImpactRow) => Math.max(display.documentOrder.indexOf(row.kind ?? ''), 0);
+  return rankOfKind(a) - rankOfKind(b);
 }
 
 /**
@@ -61,7 +63,7 @@ function deletionHeadline(
   const deleted = impact.filter((r) => r.action === 'delete' && deletionListedRow(r));
   const extra = deleted
     .filter((r) => !own(r) && !display.tables[r.table]?.omitFromHeadline)
-    .sort((a, b) => headlineRank(display, a) - headlineRank(display, b));
+    .sort((a, b) => compareHeadlineRows(display, a, b));
   const selectionLabel = display.tables[module]?.selectionLabel;
   const noun = selectionLabel?.([...new Set(deleted.filter(own).map((r) => String(r.kind ?? '')))])
     || display.recordNames[module] || '记录';
@@ -98,6 +100,7 @@ export function deletionDisplay(display: DeletionDisplay) {
   };
   return {
     ...helpers,
+    documentTable: display.documentTable,
     deletionInternalTables,
     deletionSummaryLabel,
     deletionHeadline: (module: string, rows: { id?: unknown; status?: unknown }[], impact: DeletionImpactRow[], label?: string) =>

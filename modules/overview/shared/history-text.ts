@@ -1,12 +1,10 @@
-import { FINISHED_UNIT, RAW_UNIT } from '../../core/shared/index.js';
-import { isFlowKind } from '../../flow/shared/flow-kinds.js';
+import { fieldTitle, FINISHED_UNIT, RAW_UNIT } from '../../core/shared/index.js';
+import { flowStatusText, isFlowKind } from '../../flow/shared/index.js';
 import { centsText, hasUnrecognizedTax, isRecord, plainPrice, shownTaxRate } from '../../core/shared/index.js';
-import { orderDisplayStatus } from '../../sales/shared/domain.js';
-import { orderTaxOriginal } from '../../sales/shared/order-tax.js';
-import { fieldTitle } from '../../sales/shared/index.js';
-import { UNPRICED_TEXT, priceText, sizeText } from '../../operations/shared/display-text.js';
-import { codeNames, purchaseDisplay } from '../../operations/shared/index.js';
-import { flowStatusText } from '../../flow/shared/physical-flow.js';
+import { orderDisplayStatus, salesTaxRead } from '../../sales/shared/index.js';
+import {
+  codeNames, purchaseDisplay, sizeText, priceText, UNPRICED_TEXT,
+} from '../../operations/shared/index.js';
 import {
   historyFieldLabel,
   quantityFields,
@@ -189,7 +187,7 @@ function filledValueText(ctx: Ctx, key: string, value: unknown, row: Row | undef
       rate = row?.taxRate,
       rateNumber = typeof rate === 'number' ? rate : null,
       mode = textOf(row?.taxMode);
-    return hasUnrecognizedTax(text, rateNumber, mode) ? orderTaxOriginal(text, rateNumber, mode) : String(value);
+    return hasUnrecognizedTax(text, rateNumber, mode) ? salesTaxRead.orderTaxOriginal(text, rateNumber, mode) : String(value);
   }
   return plainValueText(key, value);
 }

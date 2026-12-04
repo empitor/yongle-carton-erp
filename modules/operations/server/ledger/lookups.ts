@@ -1,17 +1,29 @@
 import { rows } from '../../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { salesReads } from '../../../sales/server/index.js';
-import type { operationsForAssistant } from '../../shared/index.js';
+import { salesDeletion } from '../../../sales/shared/index.js';
+import type { stockKind } from '../../shared/index.js';
 import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
 import { many, one } from '../../../core/server/index.js';
+
+function snapshotFor(table: Parameters<typeof versionsFor>[1]) {
+  return (store: Store, id: number) => [table, id, versionsFor(store.db, table, [id])[0]?.version, store.archived(table, id)] as const;
+}
+
+export const referenceSnapshots = {
+  supplier: snapshotFor('suppliers'),
+  purchase: snapshotFor('purchases'),
+  stock: snapshotFor('stock_items'),
+  stockArchived: (store: Store, id: number) => store.archived('stock_items', id),
+};
 
 /*
  * 采购库存的轻量只读：按编号或条件只取几列（版本号、余额、编号、名称），不组装视图。
  * 给上层核对“数据变没变”（助手确认卡片的数据版本）、挑出要读的记录、体检用；要完整的样子读服务和单据流转的 views。
  */
 
-type StockKind = (typeof operationsForAssistant.stockKinds)[number];
+type StockKind = (typeof stockKind.values)[number];
 const version = { id: z.number(), version: z.number(), archived: z.number() };
 const namedVersion = z.object({ ...version, name: z.string() });
 const numberedVersion = z.object({ ...version, number: z.string() });
@@ -26,7 +38,7 @@ export function namedVersions(store: Store, table: 'customers' | 'suppliers' | '
 
 /** 订单、采购单的版本号（含归档的，带归档标记和单号），按编号排 */
 export function numberedVersions(store: Store, table: 'orders' | 'purchases') {
-  if (table === 'orders') return salesReads.numberedVersions(store);
+  if (table === salesDeletion.orderTable) return salesReads.numberedVersions(store);
   const archived = store.archivedIds(table);
   return many(store.db, numberedVersion.omit({ archived: true }), 'SELECT id,version,number FROM purchases ORDER BY id')
     .map((r) => ({ ...r, archived: Number(archived.has(r.id)) }));

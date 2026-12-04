@@ -7,7 +7,7 @@ import { Readable } from 'node:stream';
 import { z } from 'zod';
 import { XMLParser } from 'fast-xml-parser';
 import { SyntaxValidator } from 'fast-xml-validator';
-import { uppercaseAmount } from '../../core/shared/display-amount.js';
+import { uppercaseAmount } from '../../core/shared/index.js';
 import { defaultDocumentTemplates, templateSchema, templatePaper } from '../shared/document-templates.js';
 import { packInfo, splitFields } from '../shared/document-layout.js';
 import { sampleDocument } from '../server/sample.js';

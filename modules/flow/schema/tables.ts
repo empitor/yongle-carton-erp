@@ -4,6 +4,7 @@
  */
 import { registries, schemaTools } from '../../core/server/index.js';
 import { FINISHED_UNIT } from '../../core/shared/index.js';
+import { operationsSchemaReferences } from '../../operations/schema/index.js';
 
 const { isDate, isDateOrNull, isJsonObject, isSha256 } = schemaTools;
 
@@ -59,7 +60,7 @@ CREATE TABLE flow_documents(
   -- planned_date：生产任务、送货单的计划日；到货单（到货安排在订货单上）和完工单为空
   planned_date TEXT CHECK(${isDateOrNull('planned_date')}),
   delivered_at TEXT CHECK(${isDateOrNull('delivered_at')}),
-  order_batch_id INTEGER REFERENCES order_batches(id),
+  order_batch_id INTEGER REFERENCES ${operationsSchemaReferences.batch},
   correction_of INTEGER REFERENCES flow_documents(id),
   replaced_by INTEGER REFERENCES flow_documents(id),
   actor_id TEXT NOT NULL,
@@ -103,7 +104,7 @@ registries.schemaDefinitions.register('单据流转', {
 const flowReceiptKeysSql = `
 -- 供应商送货单号查重：主键（供应商、单号）；到货撤销时删掉，可以重新登记
 CREATE TABLE flow_receipt_keys(
-  supplier_id INTEGER NOT NULL REFERENCES suppliers(id),
+  supplier_id INTEGER NOT NULL REFERENCES ${operationsSchemaReferences.supplier},
   reference TEXT NOT NULL CHECK(length(reference)>0),
   document_id INTEGER NOT NULL REFERENCES flow_documents(id),
   PRIMARY KEY(supplier_id,reference)

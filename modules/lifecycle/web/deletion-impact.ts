@@ -20,115 +20,70 @@ export type DeletionPlanView = {
 
 
 /**
- * 库存品按仓库叫（成品库存 / 原材料库存，modules/lifecycle/shared/deletion-words.ts），和清单左边、库存说明同一个叫法：
- * 看清单里会删除的库存品是哪种；selected 时只看选中的那几个。
+ * 表主人可以按选中记录的种类提供叫法。selected 时只看选中的记录。
  */
-function stockName(plan: DeletionPlanView, selected: boolean) {
+function selectionName(plan: DeletionPlanView, table: string, selected: boolean) {
+  const label = deletionBusiness().deletionSelectionLabel(table);
+  if (!label) return undefined;
   const ids = new Set((plan.selection?.items || []).map((i) => i.id));
   const kinds = (plan.impact || [])
     .filter(
-      (r) => r.table === 'stock_items' && r.action === 'delete' && (!selected || ids.has(r.id)),
+      (r) => r.table === table && r.action === 'delete' && (!selected || ids.has(r.id)),
     )
     .map((r) => String(r.kind ?? ''));
-  return deletionBusiness().stockWord([...new Set(kinds)]);
+  return label([...new Set(kinds)]);
 }
 
 /** 删的是什么：用在“不再挂这张采购单”里。选中的是这一类时说“这张…”，否则说“删掉的…” */
 function target(plan: DeletionPlanView, table: string, kind?: string) {
   const module = plan.selection?.module,
     count = plan.selection?.items?.length || 0;
-  const selectedTable = module && module in deletionBusiness().flowNames ? 'flow_documents' : module;
-  const selected = selectedTable === table && (table !== 'flow_documents' || module === kind);
-  const flowKind = deletionBusiness().flowKinds.find((k) => k === kind);
+  const business = deletionBusiness();
+  const selectedTable = module && business.deletionModuleTable(module);
+  const selected = selectedTable === table && (table !== business.documentTable || module === kind);
   const name =
-    table === 'flow_documents'
-      ? (flowKind && deletionBusiness().flowNames[flowKind]) || '单据'
-      : table === 'stock_items'
-        ? stockName(plan, selected)
-        : deletionBusiness().deletionTableLabel({ table });
+    table === business.documentTable
+      ? (kind && business.deletesDocuments(kind) ? business.deletionTableLabel({ table, kind }) : '单据')
+      : selectionName(plan, table, selected) ?? business.deletionTableLabel({ table });
   if (selected && count === 1) return '这' + deletionBusiness().deletionMeasure(table) + name;
   if (selected) return '这些' + name;
   return '删掉的' + name;
 }
 
-type KeptPhrase = (plan: DeletionPlanView, r: ImpactRow) => string;
-const unlinkPurchase: KeptPhrase = (plan) => '不再挂' + target(plan, 'purchases');
-const unlinkStock: KeptPhrase = (plan) => '不再对应' + target(plan, 'stock_items');
-// 和流水列表里这种流水的叫法一致（modules/operations/shared/movement-filters.ts 的“系统维护”）
-const keptAsMaintenance: KeptPhrase = () => '改成系统维护流水，库存数量不动';
-
-/** 解除的字段 → 右边怎么说（按解除的是哪种关联说）；没列的字段说“去掉单据里对删掉记录的引用” */
-const keptPhrases = new Map<string, KeptPhrase>([
-  ['parent_product_id', (plan) => '不再附属于' + target(plan, 'products')],
-  [
-    'customer_order_id',
-    (plan, r) =>
-      ['purchases', 'purchase_lines'].includes(r.table)
-        ? '不再记给' + target(plan, 'orders') + '订料'
-        : r.table === 'stock_movements'
-          ? '不再记在' + target(plan, 'orders') + '名下'
-          : '不再关联' + target(plan, 'orders'),
-  ],
-  [
-    'order_id',
-    (plan, r) =>
-      r.table === 'flow_documents' && r.kind === 'task'
-        ? '不再记给' + target(plan, 'orders') + '生产'
-        : '不再关联' + target(plan, 'orders'),
-  ],
-  ['purchase_line_id', unlinkPurchase],
-  ['purchase_id', unlinkPurchase],
-  ['stock_id', unlinkStock],
-  ['stock_item_id', unlinkStock],
-  ['product_id', (plan) => '不再对应' + target(plan, 'products')],
-  ['customer_id', (plan, r) => (r.table === 'products' ? '变成没定客户' : '不再关联' + target(plan, 'customers'))],
-  ['supplier_id', (plan) => '不再关联' + target(plan, 'suppliers')],
-  ['task_id', (plan) => '不再挂' + target(plan, 'flow_documents', 'task')],
-  ['source_id', keptAsMaintenance],
-  ['source_kind', keptAsMaintenance],
-  // 按这张单据被删的流水方向说（服务器标的 removedMovements），和清单左边“入库流水 / 出库流水”同一个词
-  [
-    'movements',
-    (_plan, r) =>
-      '去掉已删的' +
-      deletionBusiness().movementWord({ in: r.removedMovements === 'out' ? 0 : 1, out: r.removedMovements === 'in' ? 0 : 1 }),
-  ],
-  ['order_batch_id', () => '不再属于删掉的订货单'],
-  ['schedule', (plan) => '到货安排去掉' + target(plan, 'purchases') + '的行'],
-  ['correction_of', () => '不再关联更正的原单'],
-  ['replaced_by', () => '不再关联替代它的单据'],
-]);
-
 /** 解除关联的一行：保留下来，右边写不再关联什么（按解除的字段说） */
 function keptNote(plan: DeletionPlanView, r: ImpactRow) {
-  const phrases = (r.fields || []).map((f) => keptPhrases.get(f)?.(plan, r) ?? '去掉单据里对删掉记录的引用');
+  const { deletionFieldNote } = deletionBusiness();
+  const phrases = (r.fields || []).map((field) =>
+    deletionFieldNote(field, r, (table, kind) => target(plan, table, kind)) ?? '去掉单据里对删掉记录的引用');
   const unique = [...new Set(phrases)];
   return '保留，' + (unique.length ? unique.join('，') : '只解除关联');
 }
 
-/** 会删除的一行右边的说明：只有订货单（里面的采购单都删了，整张一起删）要说为什么 */
-function deletedNote(r: ImpactRow) {
-  if (r.table === 'order_batches') return '订货单里已经没有采购单，一起删掉';
-  return '';
-}
-
-/**
- * 订货单里去掉了采购单、订货单本身还留着（里面还有别的采购单）：按订货单一张一条，
- * 写“保留，去掉这张采购单（订货单里还有别的采购单）”。
- */
-function keptBatches(plan: DeletionPlanView): ImpactLine[] {
-  const counts = new Map<string, number>();
-  for (const r of plan.impact || [])
-    if (r.table === 'order_batch_purchases' && r.action === 'delete' && r.keptBatch)
-      counts.set(r.keptBatch, (counts.get(r.keptBatch) || 0) + 1);
-  return [...counts].map(([name, count]) => ({
-    kind: '订货单',
+/** 已经用一行概括的成员和主记录不再计入末尾的内部关联条数。 */
+function groupedRows(plan: DeletionPlanView) {
+  const { deletionKeptGroup, deletionKeepsGroupHeader } = deletionBusiness();
+  type Group = NonNullable<ReturnType<typeof deletionKeptGroup>>;
+  const summaries = new Map<string, { group: Group; name: string; count: number }>();
+  let surfaced = 0;
+  for (const row of plan.impact ?? []) {
+    const name = row.keptBatch;
+    if (!name) continue;
+    const group = deletionKeptGroup(row.table);
+    if (group && row.action === 'delete') {
+      const key = JSON.stringify([row.table, name]);
+      const entry = summaries.get(key) ?? { group, name, count: 0 };
+      entry.count++;
+      summaries.set(key, entry);
+      surfaced++;
+    }
+    if (deletionKeepsGroupHeader(row.table) && row.action !== 'delete') surfaced++;
+  }
+  const lines = [...summaries.values()].map(({ group, name, count }): ImpactLine => ({
+    kind: group.label,
     name,
-    note:
-      '保留，去掉' +
-      (count === 1 ? target(plan, 'purchases') : '其中 ' + count + ' 张采购单') +
-      '（订货单里还有别的采购单）',
+    note: group.note(target(plan, group.target), count),
   }));
+  return { lines, surfaced };
 }
 
 export type ImpactLine = { kind: string; name: string; note: string };
@@ -147,7 +102,9 @@ type ImpactView = {
  */
 export function deletionImpactView(plan: DeletionPlanView): ImpactView {
   const impact = plan.impact || [];
-  const { deletionListedRow: listedRow, deletionSummaryLabel: summaryLabel, deletionTally: tally } = deletionBusiness();
+  const {
+    deletionListedRow: listedRow, deletionSummaryLabel: summaryLabel, deletionTally: tally, deletionDeletedNote,
+  } = deletionBusiness();
   const listed = impact.filter(listedRow);
   const deletedRows = listed.filter((r) => r.action === 'delete'),
     keptRows = listed.filter((r) => r.action !== 'delete');
@@ -157,9 +114,9 @@ export function deletionImpactView(plan: DeletionPlanView): ImpactView {
     name: r.name,
     note,
   });
-  const deleted = deletedRows.map((r) => line(r, deletedNote(r))),
+  const deleted = deletedRows.map((r) => line(r, deletionDeletedNote(r.table))),
     keptLines = keptRows.map((r) => line(r, keptNote(plan, r))),
-    batches = keptBatches(plan);
+    groups = groupedRows(plan);
   const parts: string[] = [];
   if (deletedRows.length)
     parts.push(
@@ -179,20 +136,13 @@ export function deletionImpactView(plan: DeletionPlanView): ImpactView {
     );
   }
   // 订货单还留着、只是去掉了这张采购单：汇总里也说出来（“订货单 DG-… 保留，去掉这张采购单”）
-  for (const b of batches) parts.push(b.kind + ' ' + b.name + ' ' + b.note.replace(/（.*）$/, ''));
-  const kept = [...keptLines, ...batches];
-  // 列成订货单那一条的成员行、订货单本身那一行（去掉安排行、版本号加一）不再算进“系统内部的关联记录”
-  const surfaced = impact.filter(
-    (r) =>
-      r.keptBatch &&
-      ((r.table === 'order_batch_purchases' && r.action === 'delete') ||
-        (r.table === 'order_batches' && r.action !== 'delete')),
-  ).length;
+  for (const group of groups.lines) parts.push(group.kind + ' ' + group.name + ' ' + group.note.replace(/（.*）$/, ''));
+  const kept = [...keptLines, ...groups.lines];
   return {
     summary: parts.length ? parts.join('；') + '。' : '',
     deleted,
     kept,
-    hidden: impact.length - listed.length - surfaced,
+    hidden: impact.length - listed.length - groups.surfaced,
   };
 }
 
@@ -208,17 +158,7 @@ export function deletionDoneMessage(
   const { deletionMeasure: measure, deletionModuleTable } = deletionBusiness();
   const listed = deletionImpactView({ impact, selection: { module, items: rows } }).deleted.length;
   const extra = Math.max(0, listed - rows.length);
-  // 删的是库存品时按仓库叫“原材料库存”“成品库存”，和窗口里的清单、说明一致
-  const noun =
-    module === 'stock_items'
-      ? deletionBusiness().stockWord([
-          ...new Set(
-            impact
-              .filter((r) => r.table === 'stock_items' && r.action === 'delete')
-              .map((r) => String(r.kind ?? '')),
-          ),
-        ])
-      : deletionBusiness().recordNames[module] || '记录';
+  const noun = selectionName({ impact }, deletionModuleTable(module), false) ?? (deletionBusiness().recordNames[module] || '记录');
   const one = rows.length === 1 ? rows[0] : null;
   const head = one
     ? one.number

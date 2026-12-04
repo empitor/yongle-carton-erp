@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseStoredJson } from '../../../core/server/index.js';
-import { financeSourceSchemas } from '../../../flow/shared/index.js';
+import { financeFacts } from '../../../finance-facts/server/index.js';
 import { storedTaxModes, taxRateProblem } from '../../shared/index.js';
 import { TAX_RATE_RANGE_MESSAGE } from '../base/amounts.js';
 
@@ -10,23 +10,14 @@ import { TAX_RATE_RANGE_MESSAGE } from '../base/amounts.js';
  * 发票匹配读。写、读都按这里的结构核对。往来单位、单号、理论金额、缺税率按 SQL 查的时候读列，不按 JSON 路径读快照。
  */
 
-const { delivery, arrival, production, stock } = financeSourceSchemas;
-const deliveryLine = delivery.shape.lines.element.shape,
-  arrivalLine = arrival.shape.lines.element.shape;
-/** 快照里的一行明细：送货、到货明细的财务口径合在一起读（快照不记种类，种类在事件行上），纸板资料只有到货明细有 */
-const sourceLine = z
-  .object({ ...deliveryLine, ...arrivalLine, item: arrivalLine.item.partial() })
-  .partial()
-  .extend({ quantity: arrivalLine.quantity });
-/**
- * 快照里的来源内容（doc）：四种来源的财务口径（modules/flow/shared/finance-source.ts 的 financeSourceSchemas）合在一起读，
- * 加上同步时补的单号（withNumber）；每项都可能没有。快照只存财务口径，多出来的项（按旧结构存的）读的时候忽略。
- */
-const financeSourceDocument = z
-  .object({ ...production.shape, ...stock.shape, ...arrival.shape, ...delivery.shape, number: z.string(), lines: z.array(sourceLine) })
-  .partial();
-export type FinanceSourceLine = z.output<typeof sourceLine>;
+const financeSourceDocument = z.transform((raw, ctx) => {
+  const checked = financeFacts.sources.checkSnapshotDocument(raw);
+  if (checked.doc) return checked.doc;
+  for (const issue of checked.issues) ctx.issues.push({ ...issue, input: undefined });
+  return z.NEVER;
+});
 export type FinanceSourceDocument = z.output<typeof financeSourceDocument>;
+export type FinanceSourceLine = NonNullable<FinanceSourceDocument['lines']>[number];
 
 /** 按单据内容算出的金额：整单和逐行的不含税、含税、税额（分），exact 是这一行的精确金额文字（amounts.ts） */
 const documentMoney = z.strictObject({

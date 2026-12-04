@@ -1,8 +1,7 @@
 import { plainPrice, precisionTotal, priceFromCents } from '../../core/shared/index';
-import { effectiveOrder, orderTaxText, type TrackedOrder } from '../shared/index.js';
+import { effectiveOrder, type TrackedOrder, nestByFamily, salesTaxRead } from '../shared/index.js';
 import { displayAmount } from '../../core/shared/index';
 import { finishedUnit } from '../../core/shared/index';
-import { nestByFamily } from '../shared/index.js';
 
 /** 订单明细在详情、编辑窗、导出里都叫这个名字。 */
 export const ORDER_LINES_TITLE = '订单明细';
@@ -41,7 +40,7 @@ export function orderLineExtra(l: LineExtra) {
     l.customerProductCode && '料号 ' + l.customerProductCode,
     l.notes,
     l.deliveryDate && '交期 ' + l.deliveryDate,
-    (l.taxRate != null || l.taxMode || l.taxText?.trim()) && orderTaxText(l),
+    (l.taxRate != null || l.taxMode || l.taxText?.trim()) && salesTaxRead.orderTaxText(l),
   ].filter((text): text is string => !!text);
 }
 

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { Store } from '../../modules/core/server/index.js';
 import { createApp } from '../../server/app.js';
 import { salesForOperations } from '../../modules/sales/shared/index.js';
-import { today } from '../../modules/core/shared/domain.js';
+import { today } from '../../modules/core/shared/index.js';
 import { listen, testProblems } from '../support/http-fixture.js';
 import { z } from 'zod';
 import { trackedOrderViewSchema } from '../../modules/sales/shared/index.js';

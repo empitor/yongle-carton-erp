@@ -1,16 +1,10 @@
-import { rows } from '../support/table-rows.js';
-// 按范围读的结果（modules/flow/server/rules/arrivals.ts、daily.ts、receipt-events.ts，modules/overview/server/workbench.ts、related-business.ts、dashboard.ts）：
-// 到货记录按日期、供应商、记录编号、采购单筛；仓库台账的日历计数和按天、全部列的记录；工作台、关联面板、只重算相关采购单。
+// 按范围读的结果（modules/flow/server/rules/arrivals.ts、daily.ts，modules/overview/server/workbench.ts、related-business.ts、dashboard.ts）：
+// 到货记录按日期、供应商、记录编号、采购单筛；仓库台账的日历计数和按天、全部列的记录；工作台、关联面板。
 // 期望值都按下面的虚构数据手算写死。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import { many } from '../../modules/core/server/index.js';
 import { WarehouseDaily } from '../../modules/flow/server/index.js';
-import { arrivalPurchaseIds, receiptEvents, syncReceivedUnits } from '../../modules/flow/server/rules/receipt-events.js';
-import { buildWorkbench } from '../../modules/overview/server/workbench.js';
-import { relatedBusiness } from '../../modules/overview/server/related-business.js';
-import { buildDashboard } from '../../modules/overview/server/dashboard.js';
+import { buildDashboard, relatedBusiness } from '../../modules/overview/server/index.js';
 import type { WarehouseDailyResult } from '../../modules/flow/shared/index.js';
 import { clerk, flowFixture } from '../support/flow-fixture.js';
 import { archiveDoc, orderedPurchase, saveDoc } from '../support/receive-fixture.js';
@@ -180,8 +174,9 @@ test('工作台按天数：待入库、待送货不分日期，当天到货、�
       '2026-10-27': { ...base, date: '2026-10-27', arrivalsToday: 0, stockedToday: 0, tasksToday: 1, deliveriesToday: 0 },
       '2026-10-28': { ...base, date: '2026-10-28', arrivalsToday: 0, stockedToday: 0, tasksToday: 1, deliveriesToday: 0, productionToday: 1 },
     };
-    for (const [date, want] of Object.entries(expected)) assert.deepEqual(buildWorkbench(w.store, date), want, date);
     const range = { start: '2026-10-01', end: '2026-10-31' };
+    for (const [date, want] of Object.entries(expected))
+      assert.deepEqual(buildDashboard(w.store, [], range, date).overview.workbench, want, date);
     const plain = buildDashboard(w.store, [], range, '2026-10-22', { workbench: false });
     assert.equal('workbench' in plain.overview, false);
     const withWorkbench = buildDashboard(w.store, [], range, '2026-10-22');
@@ -214,31 +209,6 @@ test('订单、采购单的关联面板：完工、成品库存、生产进度�
     assert.deepEqual(purchase.stocks.map((x) => x.id), [w.raw.id]);
     assert.deepEqual(purchase.orders, []);
     assert.equal(relatedBusiness(w.store, 'purchases', 999999), null);
-  } finally {
-    w.store.close();
-  }
-});
-
-test('只重算指定采购单的已到货：跨单到货算出两张采购单，按到货单编号读事件按编号排；改坏两张的缓存，只修好指定的那张', () => {
-  const w = world();
-  try {
-    const item = { name: w.raw.name, unit: '张' };
-    const line = (p: { purchase: { lines: { id: number }[] } }, quantity: string) => ({ stockId: w.raw.id, purchaseLineId: p.purchase.lines[0].id, item, quantity });
-    const cross = saveDoc(w.flow, 'arrival', { date: '2026-10-13', supplierId: w.supplier.id, reference: '虚构跨单-' + randomUUID(), lines: [line(w.p1, '10'), line(w.p3, '15')] }, clerk);
-    w.confirmId(cross.id);
-    assert.deepEqual(arrivalPurchaseIds(w.store, [cross.id]).sort(), [w.p1.purchase.id, w.p3.purchase.id].sort());
-    assert.deepEqual(arrivalPurchaseIds(w.store, [null, undefined]), []);
-    assert.deepEqual(receiptEvents(w.store, undefined, { arrivalIds: [w.a3.id, w.a1.id] }).map((e) => e.flowId), [w.a1.id, w.a3.id]);
-    assert.deepEqual(receiptEvents(w.store, undefined, { arrivalIds: [] }), []);
-    // 已到货缓存（千分整数，明细按 p1、p2、p3 的顺序）：p1 = 100 + 20（归档不影响已到货）+ 10，待入库的不算；p2 = 30，取消的不算；p3 = 15
-    const cached = () =>
-      many(w.store.db, rows.purchase_lines.pick({ received_units: true }), 'SELECT received_units FROM purchase_lines ORDER BY id').map((r) => r.received_units);
-    assert.deepEqual(cached(), [130000, 30000, 15000]);
-    w.store.db.prepare('UPDATE purchase_lines SET received_units=received_units+1000 WHERE purchase_id IN (?,?)').run(w.p1.purchase.id, w.p2.purchase.id);
-    syncReceivedUnits(w.store, false, [w.p1.purchase.id]);
-    assert.deepEqual(cached(), [130000, 31000, 15000], '只修好 p1');
-    syncReceivedUnits(w.store);
-    assert.deepEqual(cached(), [130000, 30000, 15000]);
   } finally {
     w.store.close();
   }

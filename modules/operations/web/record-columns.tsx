@@ -73,10 +73,10 @@ export function StockCells({ row, cell }: CellProps<StockItemView>) {
   return (
     <>
       <td className="cell-wrap stock-tree-cell">
-        {cell.familyMark(row)}
+        {cell.leading(row)}
         {cell.rowKey(row, row.name)}
         {row.kind === 'finished' && row.customerName && <span className="sub">{row.customerName}</span>}
-        {cell.familyTag(row)}
+        {cell.trailing(row)}
         {cell.isArchived(row) && RecordKit.archivedTag}
       </td>
       {/* 成品的规格说明里带着材质、楞型，旁边一栏已经写了，这里去掉不重复 */}

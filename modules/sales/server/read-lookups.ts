@@ -1,10 +1,11 @@
 import { rows } from '../schema/rows.js';
-import type { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { z } from 'zod';
 import { orderMatches, uncountedOrderStatuses, type Order, type orderQuerySchema, type TrackedOrder } from '../shared/index.js';
 import { looseKey, nameKey } from '../../core/shared/index.js';
-import { archivedIdsIn, InputError, many, type Store } from '../../core/server/index.js';
+import { archivedIdsIn, InputError, many, type DeletionGraph, type Store } from '../../core/server/index.js';
 import { orderViews } from './orders.js';
+import { orderedProductIds } from './products.js';
 
 const orderHead = rows.orders.pick({
   id: true, number: true, order_date: true, customer_name: true, total_cents: true, status: true,
@@ -185,8 +186,29 @@ function numberedVersions(store: Store) {
     .map((r) => ({ ...r, archived: Number(archived.has(r.id)) }));
 }
 
+function snapshotFor(table: Parameters<typeof versionsFor>[1]) {
+  return (store: Store, id: number) => [table, id, versionsFor(store, table, [id])[0]?.version, store.archived(table, id)] as const;
+}
+
+const referenceSnapshots = {
+  customer: snapshotFor('customers'),
+  product: snapshotFor('products'),
+  order: snapshotFor('orders'),
+};
+
+const deletionIds = (graph: Pick<DeletionGraph, 'ids'>) => ({
+  get customers() { return graph.ids('customers'); },
+  get orders() { return graph.ids('orders'); },
+  get lines() { return graph.ids('order_lines'); },
+  get products() { return graph.ids('products'); },
+});
+const deletedSiteIds = (graph: Pick<DeletionGraph, 'ids'>) => graph.ids('customer_sites');
+const orderNumberForDeletion = (graph: Pick<DeletionGraph, 'byId'>, id: SQLOutputValue) =>
+  graph.byId('orders').get(id)?.number;
+
 export const salesReads = {
   ordersBetween, customerNames, customerOptions, orderCustomers, filterOrders, archivedOrderIds, orderIdsFor,
   duplicateOrderCandidates, ordersWithPurchaseOrder, historyCustomerIds, customerPatchInput, orderNumbers,
-  productOwners, productIdsForCustomer, orderLinesByIds, versionsFor, namedVersions, numberedVersions,
+  productOwners, productIdsForCustomer, orderedProductIds, orderLinesByIds, versionsFor, namedVersions, numberedVersions,
+  referenceSnapshots, deletionIds, deletedSiteIds, orderNumberForDeletion,
 };

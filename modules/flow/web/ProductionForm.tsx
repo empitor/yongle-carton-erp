@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import type { FlowDocView } from '../shared/index.js';
-import { FINISHED_UNIT, today } from '../../core/shared/index';
-import { fieldLabel } from '../../sales/shared/index.js';
+import { fieldRegistry, FINISHED_UNIT, today } from '../../core/shared/index';
+import '../../sales/shared/index.js';
 import { FormField, FormMessage, FormSection } from '../../core/web/index';
 import type { CatalogLists } from './lookups-api';
 import { AddRow } from './CorrectionParts';
@@ -72,13 +72,13 @@ export default function ProductionForm({
       <ProductionTarget v={v} data={data} opened={opened} change={change} />
       <FormSection title="完成多少" columns={4}>
         <FormField label={'合格数量（' + FINISHED_UNIT + '）'} required>
-          <input aria-label={fieldLabel('goodQuantity')} inputMode="decimal" value={v.goodQuantity} onChange={(e) => change({ goodQuantity: e.currentTarget.value })} />
+          <input aria-label={fieldRegistry.label('goodQuantity')} inputMode="decimal" value={v.goodQuantity} onChange={(e) => change({ goodQuantity: e.currentTarget.value })} />
         </FormField>
         <FormField label="报废数量" hint="和合格数量同一单位">
           <input aria-label="损耗报废数量" inputMode="decimal" value={v.scrapQuantity} onChange={(e) => change({ scrapQuantity: e.currentTarget.value })} />
         </FormField>
         <FormField label="机台操作" required>
-          <input aria-label={fieldLabel('operator')} value={v.operator} onChange={(e) => change({ operator: e.currentTarget.value })} />
+          <input aria-label={fieldRegistry.label('operator')} value={v.operator} onChange={(e) => change({ operator: e.currentTarget.value })} />
         </FormField>
         <FormField label="完工日期" required>
           <input

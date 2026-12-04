@@ -1,6 +1,6 @@
 // 对外接口：别的模块只能从这里引用这个模块
 import type { CompletionInfoProps, DocumentExportProps, ReadRelated, ReceiptHistoryProps, RecordDialog, RecordDialogProps, RecordLifecycleProps, Related, RelatedBusinessProps } from './slots';
-import type { RecordStep, RelatedData, StockBatch } from './record-slot-data';
+import type { RecordSlotData, RecordStep, RelatedData } from './record-slot-data';
 export { call } from './call';
 export { default as BrandLogo } from './BrandLogo';
 export { default as Combobox } from './Combobox';
@@ -62,8 +62,8 @@ export type { CellProps } from './record-cells';
 export type { ActionContext } from './record-action-types';
 export { BusinessSlots } from './business-slots';
 
-/** 插槽合同由基础模块定义。提供方的组件和服务在装配时核对类型。 */
-export type BusinessSlotTypes = {
+/** 装配提供插槽的业务类型，基础模块提供各模块共用的引用。 */
+export type BusinessSlotTypes = RecordSlotData['batch'] & {
   CompletionInfoProps: CompletionInfoProps;
   DocumentExportProps: DocumentExportProps;
   ReadRelated: ReadRelated;
@@ -75,5 +75,4 @@ export type BusinessSlotTypes = {
   Related: Related;
   RelatedBusinessProps: RelatedBusinessProps;
   RelatedData: RelatedData;
-  StockBatch: StockBatch;
 };

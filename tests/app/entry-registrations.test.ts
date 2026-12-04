@@ -11,6 +11,7 @@ import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import { refsOf } from '../checks/module-refs.js';
 import { serverRouteList } from '../checks/server-routes.js';
+import { registries } from '../../modules/core/server/index.js';
 
 /** server/index.ts 加载的文件，按它源码里的先后（同一个文件只写第一次） */
 const entryLoaders: Record<string, () => Promise<unknown>> = {
@@ -116,4 +117,10 @@ test('回归：隔离的模块图不受同进程已加载的模块影响，只�
   const extra = fallbacks(appOnly).filter((r) => !isKnown(r));
   assert.ok(extra.length > 0, '只加载 server/app.ts 也认出了账号的叫法：隔离没生效，上一条的断言就是空的');
   assert.deepEqual(extra.filter((r) => !r.includes(' /auth/')), []);
+});
+
+test('照正式入口加载：试执行观察表与加载了全部业务模块的隔离夹具一致', () => {
+  const expected = registries.rehearsalTables.names().sort();
+  assert.ok(expected.length > 10, '测试夹具要加载各业务模块的观察登记');
+  assert.deepEqual(entry.registries.rehearsalTables.names().sort(), expected);
 });

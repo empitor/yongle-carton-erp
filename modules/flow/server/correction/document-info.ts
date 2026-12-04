@@ -3,7 +3,8 @@ import { flowKinds, type FlowKind } from '../../shared/index.js';
 import { z } from 'zod';
 import { type Actor, type Store } from '../../../core/server/index.js';
 import { AppError, audit, inSavepoint, one, requirePermission } from '../../../core/server/index.js';
-import { documentInfoFields, documentInfoSchema, flowDocNames, flowForDataManagement } from '../../shared/index.js';
+import { documentInfoFields, documentInfoSchema, flowDocNames } from '../../shared/index.js';
+import { pendingLabels } from '../../shared/physical-flow.js';
 import { writeFlowDocument } from '../documents/document-store.js';
 import { get, storedDocument } from '../documents/read.js';
 
@@ -44,7 +45,7 @@ export function updateDocumentInfo(store: Store, id: number, raw: unknown, who: 
     if (!given.length) throw new AppError('请写要改的内容。');
     const doc = storedDocument(store, id),
       { number, version } = row;
-    if (row.status === 'draft') throw new AppError('这张' + name + '还是' + flowForDataManagement.pendingLabels[kind] + '，请在编辑窗里整张改。', 409);
+    if (row.status === 'draft') throw new AppError('这张' + name + '还是' + pendingLabels[kind] + '，请在编辑窗里整张改。', 409);
     if (doc.replacedBy != null) throw new AppError('这张' + name + '已被更正替代，请改替代它的那张。', 409);
     if (row.status !== 'confirmed')
       throw new AppError('这张' + name + (row.status === 'cancelled' ? '已取消' : '已撤销') + '，不能再改。', 409);

@@ -1,29 +1,22 @@
-// 读取只读用到的记录：查询走索引、按编号读、语句条数不随数据量增长。只看语句和查询计划，不比快慢。
+// 读取只读用到的记录：跨模块按编号读、语句条数不随数据量增长。单表索引执行计划已归入各自表主人测试。
 import { sales, trackedOrder, trackOrders } from '../../modules/sales/server/index.js';
 
 import { pageActor } from '../support/actor-fixture.js';
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Store, count, localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
+import { Store, localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
 import type { StockItemBaseView } from '../../modules/operations/shared/index.js';
 import { OperationsService } from '../../modules/operations/server/index.js';
-import { StockViews } from '../../modules/operations/server/stock-views.js';
-import { FlowService } from '../../modules/flow/server/index.js';
-import { businessBase, damageOrderCost } from '../support/business-base-fixture.js';
-import { quantityUnits } from '../../modules/core/shared/quantity.js';
+import { FlowService, flowActions } from '../../modules/flow/server/index.js';
+import { seedBulkDeliveries } from '../../modules/flow/tests/flow-changes-fixture.js';
+import { seedBulkOrders } from '../../modules/sales/tests/sales-support-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
+import { quantityUnits } from '../../modules/core/shared/index.js';
 import { saveDoc } from '../support/receive-fixture.js';
 import { stackActor as editorActor, stackFixture } from '../support/stack-fixture.js';
-import { DataManagementService } from '../../modules/admin/server/data-management-service.js';
-import { ManualProductionCompletion } from '../../modules/flow/server/production/production-completion.js';
-import { flowActions } from '../../modules/flow/server/index.js';
+import { DataManagementService } from '../../modules/admin/server/index.js';
 import { must } from '../support/read-result.js';
-import { buildToday } from '../../modules/overview/server/workbench.js';
-import { orderDashboard } from '../../modules/overview/server/dashboard.js';
-import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
 
 const actor: Actor = pageActor({ id: 'perf-operator', name: '虚构测试操作员', permissions: ['business:edit'] });
 
@@ -57,73 +50,6 @@ const planOf = (store: Store, sql: string, fill: string | number = 1) =>
     .all(...Array<string | number>((sql.match(/\?/g) || []).length).fill(fill))
     .map((r) => String(r.detail))
     .join(' | ');
-
-test('读取用的索引新库就有，重新打开不变，查询走索引', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'erp-perf-index-'));
-  try {
-    const file = join(dir, 'erp.sqlite');
-    const names = (store: Store) => store.db.prepare("SELECT name FROM sqlite_schema WHERE type='index' AND name IN ('stock_movements_date','flow_sources_hash','flow_refs_purchase') ORDER BY name").all().map((r) => r.name);
-    const first = new Store(file);
-    assert.deepEqual(names(first), ['flow_refs_purchase', 'flow_sources_hash', 'stock_movements_date']);
-    first.close();
-    const again = new Store(file);
-    assert.deepEqual(names(again), ['flow_refs_purchase', 'flow_sources_hash', 'stock_movements_date']);
-    assert.match(String(again.db.prepare("EXPLAIN QUERY PLAN SELECT id FROM flow_sources WHERE hash='x'").all().map((r) => r.detail).join(' ')), /flow_sources_hash/);
-    again.close();
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('单据按镜像列查都走索引：今日页送货分三段各用各的索引、合并后按主键取，不扫全部送货单；批次的到货单按列找', () => {
-  const store = new Store(':memory:');
-  try {
-    const flow = new FlowService(store);
-    const { seen } = sqlOf(store, () => flow.list('delivery', false, '2026-10-08'));
-    const plan = (sql: string) => planOf(store, sql, '2026-10-08');
-    // 新库没有统计信息（没跑过 ANALYZE）时也得是这个计划
-    const union = seen.find((sql) => sql.includes('UNION') && sql.includes("kind='delivery'"));
-    assert.ok(union, '今日页送货是三段合并的一句');
-    const delivery = plan(union);
-    assert.match(delivery, /SEARCH flow_documents USING INTEGER PRIMARY KEY \(rowid=\?\)/, delivery);
-    assert.match(delivery, /INDEX flow_documents_kind \(kind=\? AND status=\?\)/, '待送货的');
-    assert.match(delivery, /INDEX flow_documents_kind \(kind=\? AND status=\? AND date>\?\)/, '本月已出库的');
-    assert.match(delivery, /INDEX flow_documents_plan \(kind=\? AND planned_date=\?\)/, '计划在这天的');
-    assert.doesNotMatch(delivery, /SCAN flow_documents|flow_documents_kind \(kind=\?\)/, '不扫全部送货单：' + delivery);
-    // 订货批次详情和“批次是否已空”（modules/operations/server/batches.ts）的写法
-    assert.match(plan('SELECT id,number,date,status,document FROM flow_documents WHERE order_batch_id=? ORDER BY date,id'), /INDEX flow_documents_batch \(order_batch_id=\?\)/);
-    assert.match(plan('SELECT 1 FROM flow_documents WHERE order_batch_id=? LIMIT 1'), /INDEX flow_documents_batch \(order_batch_id=\?\)/);
-    // 某天的生产任务（modules/flow/server/daily.ts）：只在生产任务里找，不扫别的单据
-    assert.match(plan("SELECT id FROM flow_documents WHERE kind='task' AND (date=? OR planned_date=?)"), /INDEX flow_documents_(kind|plan)/);
-  } finally {
-    store.close();
-  }
-});
-
-test('库存余额、期初只读覆盖索引，不回表读流水', () => {
-  const store = new Store(':memory:');
-  try {
-    const base = businessBase(actor, store),
-      { ops } = base,
-      item = base.raw({ name: '虚构覆盖索引纸板' }, { quantity: '10', date: '2026-10-01' });
-    // 记下库存列表和单个余额实际发出的流水汇总语句，再看它们的查询计划
-    const { seen } = sqlOf(store, () => {
-      assert.equal(ops.items(true)[0].id, item.id);
-      assert.equal(ops.balance(item.id), 10000);
-    });
-    const sums = seen.filter((sql) => /SUM\(delta_units\)/i.test(sql) && sql.includes('FROM stock_movements'));
-    assert.equal(sums.length, 2, '全部余额、单个余额各一句');
-    const plan = (sql: string) => planOf(store, sql, item.id);
-    for (const sql of sums) assert.match(plan(sql), /USING COVERING INDEX stock_movements_item/, sql);
-    // 成本计算取期初结存的写法（modules/finance/server/costing.ts）：某个库存品某天以前的变动合计
-    assert.match(
-      plan('SELECT sum(x.delta_units) FROM stock_movements x WHERE x.item_id=? AND x.date<?'),
-      /USING COVERING INDEX stock_movements_item \(item_id=\? AND date<\?\)/,
-    );
-  } finally {
-    store.close();
-  }
-});
 
 test('数据管理改一条记录只按编号读选中的那条；本机管理员改订单只读挂着这张订单的送货单和生产任务，不组装全部记录', () => {
   const f = stackFixture(),
@@ -172,22 +98,10 @@ test('数据管理改一条记录只按编号读选中的那条；本机管理�
 
 test('读一张订单、读全部订单：语句条数不随订单量增长，读一张不扫送货单、单据关联、订单明细整张表', () => {
   const counts = [30, 300].map((n) => {
-    const f = stackFixture(),
-      db = f.store.db;
-    const insertOrder = db.prepare("INSERT INTO orders(id,number,customer_id,customer_name,order_date,delivery_date,status,notes,total_cents,created_at,updated_at) VALUES(?,?,?,?,'2026-10-01','2026-10-30','已确认','',0,'t','t')"),
-      insertLine = db.prepare("INSERT INTO order_lines(order_id,product_id,product_name,specification,quantity,unit_price_e4) VALUES(?,?,'虚构','',100,10000)"),
-      insertFlow = db.prepare("INSERT INTO flow_documents(kind,number,date,planned_date,status,document,actor_id,actor_name,created_at,updated_at) VALUES('delivery',?,'2026-10-06','2026-10-06','confirmed',?,'t','t','t','t')"),
-      insertRef = db.prepare('INSERT INTO flow_refs(document_id,order_id,order_line_id,stock_id) VALUES(?,?,?,?)');
+    const f = stackFixture();
     try {
-      db.exec('BEGIN');
-      for (let i = 1; i <= n; i++) {
-        insertOrder.run(i, 'B-' + i, f.customer.id, '虚构客户');
-        const line = Number(insertLine.run(i, f.pa.id).lastInsertRowid);
-        if (i % 2 === 0) continue;
-        const document = JSON.stringify({ date: '2026-10-06', plannedDate: '2026-10-06', customerId: f.customer.id, lines: [{ orderId: i, orderLineId: line, stockId: f.fa.id, quantity: '1' }] });
-        insertRef.run(Number(insertFlow.run('SH-' + i, document).lastInsertRowid), i, line, f.fa.id);
-      }
-      db.exec('COMMIT');
+      const created = seedBulkOrders(f.store, f.customer.id, f.pa.id, n);
+      seedBulkDeliveries(f.store, f.customer.id, f.fa.id, created.filter((item) => item.orderId % 2 === 1));
       const one = sqlOf(f.store, () => assert.equal(trackedOrder(f.store, 1)?.lines[0].shippedQuantity, 1)).seen;
       for (const sql of one) assert.doesNotMatch(planOf(f.store, sql), /SCAN (flow_documents|flow_refs|order_lines)\b/, sql);
       const ordinary = sqlOf(f.store, () => sales(f.store).orders());
@@ -224,15 +138,21 @@ function directCalls<A extends readonly unknown[]>(
     .map((c) => ({ name, byIds: idsArg(c.arguments), ids: (c.result ?? []).map((r) => r.id) }));
 }
 
+function isViewsProto(v: unknown): v is OperationsService['views'] {
+  return typeof v === 'object' && v !== null && 'purchases' in v && 'items' in v;
+}
+
 /** 记下由 from 直接发起的 list、items、purchases 调用；reset 清空记下的，restore 复原。 */
-function watchReads(from: RegExp) {
+function watchReads(from: RegExp, ops: OperationsService) {
+  const viewsProto: unknown = Reflect.getPrototypeOf(ops.views);
+  assert.ok(isViewsProto(viewsProto));
   const spies = {
     list: mock.method(FlowService.prototype, 'list'),
-    // 基本读法和完整视图都在采购库存（StockViews 直接读 repo，不再转调 OperationsService.items），分开记
+    // 基本读法和完整视图都在采购库存（完整视图直接读 repo，不再转调 OperationsService.items），分开记
     items: mock.method(OperationsService.prototype, 'items'),
-    viewItems: mock.method(StockViews.prototype, 'items'),
+    viewItems: mock.method(viewsProto, 'items'),
     purchases: mock.method(OperationsService.prototype, 'purchases'),
-    viewPurchases: mock.method(StockViews.prototype, 'purchases'),
+    viewPurchases: mock.method(viewsProto, 'purchases'),
   };
   return {
     calls: () => [
@@ -270,9 +190,9 @@ function completionWorld() {
 }
 
 test('批量完工只按编号读用到的生产任务、采购单和库存品，循环里不再重读；同产品前面新建的成品档案后面的任务照样用上', () => {
-  const w = completionWorld(), { store, flow } = w;
+  const w = completionWorld(), { store, ops, flow } = w;
   // 读在完工方案里（completion-plan.ts，batch-completion.ts 调它）
-  const watch = watchReads(/batch-completion\.ts|completion-plan\.ts/);
+  const watch = watchReads(/batch-completion\.ts|completion-plan\.ts/, ops);
   try {
     const others = w.order(w.other), idle = w.order(w.other);
     const otherBoard = w.board('虚构别单纸板'), otherPurchase = w.buy(otherBoard, others.id);
@@ -302,7 +222,7 @@ test('批量完工只按编号读用到的生产任务、采购单和库存品�
     assert.deepEqual(result.results.map((r) => r.taskId), [second.id, first.id]);
     assert.deepEqual(result.materials.map((m) => m.stockId), [w.shared.id]);
     assert.equal(new Set(result.results.map((r) => r.finishedStockId)).size, 1);
-    assert.equal(count(store.db, "SELECT COUNT(*) FROM stock_items WHERE kind='finished' AND product_id=?", w.product.id), 1);
+    assert.equal(ops.items(true).filter((i) => i.kind === 'finished' && i.productId === w.product.id).length, 1);
     assert.equal(result.count, 5, '一个成品档案、两张完工各登记和确认（任务安排时已下达）');
     checkReads('指定任务', unrelated.map((t) => t.id), new Set([...noiseItems, otherBoard.id]), new Set([...noisePurchaseIds, otherPurchase.id]));
 
@@ -314,101 +234,13 @@ test('批量完工只按编号读用到的生产任务、采购单和库存品�
     assert.deepEqual(expected.sort((a, b) => a - b), [unrelated[0].id, unrelated[1].id, third.id].sort((a, b) => a - b));
     const all = run({ allActive: true, materials: [{ stockId: w.shared.id, unit: '张', issued: '10', returned: '0' }] });
     assert.deepEqual(all.results.map((r) => r.taskId), flow.list('task').filter((t) => expected.includes(t.id)).map((t) => t.id));
-    const productions = store.db.prepare("SELECT id FROM flow_documents WHERE kind='production'").all().map((r) => Number(r.id));
+    const productions = flow.list('production', true).map((d) => d.id);
     // 这回别的产品的任务也在这批里，它的成品档案、别单纸板是要读的；挂在空订单上的纸板、采购单仍然不读
     checkReads('全部待完工', [dropped.id, ...productions], new Set(noise.map((i) => i.id)), noisePurchaseIds);
     const listed = must(watch.calls().find((c) => c.name === 'list'), '读生产任务的调用').byIds;
     assert.ok(typeof listed === 'object' && !listed.includes(dropped.id), '取消的任务不进编号');
   } finally {
     watch.restore();
-    store.close();
-  }
-});
-
-test('完工预览摘要只看这次完工会读到的记录：无关的单据、库存品、产品、订单变了不用重新预览，相关的变了照样要重新预览', () => {
-  const w = completionWorld(), { store, flow } = w,
-    completion = new ManualProductionCompletion(store);
-  try {
-    const first = w.task(w.product, w.mine, '3');
-    type Material = { stockId?: number; unit: string; issued: string; returned: string };
-    const input = (materials: Material[] = [{ unit: '张', issued: '3', returned: '0' }]) => ({ requestId: randomUUID(), taskIds: [first.id], date: '2026-10-03', operator: '虚构生产人员', allocation: 'shared-proportional' as const, materials });
-    const execute = (v: ReturnType<typeof input>, digest: string) => completion.execute({ input: v, previewDigest: digest }, actor);
-    // 算摘要不再读整张表的版本号
-    let v = input();
-    const previewed = sqlOf(store, () => completion.preview(v, actor));
-    let p = previewed.result;
-    assert.deepEqual(previewed.seen.filter((sql) => /FROM (flow_documents|stock_items|products|orders) ORDER BY id/.test(sql)), []);
-    // 相关：这个产品新建了成品档案（预览时要新建，执行时会用它，结果不同）
-    w.base.finished(w.product, { name: '虚构后建成品' });
-    assert.throws(() => execute(v, p.previewDigest), /已变化/);
-    // 相关：关联这张订单的采购单多了一张（原料不再唯一匹配；旧摘要不看采购单，这里也拦下）
-    v = input();
-    p = completion.preview(v, actor);
-    w.buy(w.board('虚构后加纸板'), w.mine.id);
-    assert.throws(() => execute(v, p.previewDigest), /已变化/);
-    assert.throws(() => completion.preview(input(), actor), /原料未唯一匹配/);
-    // 相关：生产任务改了计划日
-    v = input([{ stockId: w.shared.id, unit: '张', issued: '3', returned: '0' }]);
-    p = completion.preview(v, actor);
-    flow.schedule(first.id, { plannedDate: '2026-11-03', expectedVersion: flow.get(first.id).version, requestId: randomUUID() }, actor);
-    assert.throws(() => execute(v, p.previewDigest), /已变化/);
-    // 无关：别的产品、订单、纸板、成品档案、生产任务、到货单
-    v = input([{ stockId: w.shared.id, unit: '张', issued: '3', returned: '0' }]);
-    p = completion.preview(v, actor);
-    const others = w.order(w.other);
-    w.base.product({ name: '虚构又一个纸箱' });
-    const loose = w.board('虚构无关纸板');
-    w.base.finished(w.other, { name: '虚构无关成品' });
-    w.task(w.other, others, '5');
-    w.buy(loose, others.id);
-    const done = execute(v, p.previewDigest);
-    assert.equal(done.verified, true);
-    assert.equal(flow.get(first.id, 'task').completed, '3');
-    assert.equal(done.results[0].goodQuantity, '3');
-  } finally {
-    store.close();
-  }
-});
-
-// —— 今日页、经营概况算上已归档的：已归档的只按日期圈出这段时间的再按编号读 ——
-test('今日页、经营概况的月度统计只读这段时间里已归档的订单和采购单，不把全部历史（连已归档的）组装一遍', () => {
-  const base = businessBase(actor),
-    { store, ops } = base;
-  const customer = base.customer({ name: '虚构归档客户' }),
-    product = base.product({ name: '虚构归档纸箱' }),
-    supplier = base.supplier({ name: '虚构归档供应商' });
-  const archived = (entity: 'orders' | 'purchases', record: { id: number; version: number }) => {
-    assert.ok(changeLifecycle(store, entity, { action: 'archive', items: [{ id: record.id, version: record.version }] }, actor).results[0].success);
-    return record.id;
-  };
-  const order = (orderDate: string) =>
-    base.order(customer, [{ productId: product.id, quantity: 10, unitPriceCents: 100 }], { orderDate, deliveryDate: '2026-12-30', status: '已发货' });
-  const purchase = (orderDate: string) =>
-    ops.savePurchase({ supplierId: supplier.id, orderDate, status: '已取消', lines: [{ name: '虚构纸板', unit: '张', length: 1000, width: 800, dimensionUnit: 'mm', quantity: '5', priceBasis: 'quantity' }] }, actor);
-  const oldOrder = archived('orders', order('2026-01-05'));
-  archived('purchases', purchase('2026-01-02'));
-  const recentOrder = order('2026-10-05'),
-    recentPurchase = archived('purchases', purchase('2026-10-02'));
-  archived('orders', recentOrder);
-  damageOrderCost(store, oldOrder);
-  const spies = {
-    // 所有采购单读取最后都到基本读法；period-records.ts 读的是完整视图
-    purchases: mock.method(OperationsService.prototype, 'purchases'),
-    viewPurchases: mock.method(StockViews.prototype, 'purchases'),
-  };
-  try {
-    assert.equal(buildToday(store, '2026-10-31').summary.monthOrderCents, recentOrder.totalCents);
-    const dashboard = orderDashboard(store, { start: '2026-10-01', end: '2026-10-31' });
-    assert.equal(dashboard.amountCents, recentOrder.totalCents);
-    assert.equal(dashboard.count, 1);
-    assert.ok(spies.purchases.mock.calls.every((c) => !c.arguments[0] || c.arguments[1] !== undefined), '带已归档的采购单只按编号读');
-    // 带已归档读的（period-records.ts 发起的）只读到这段时间里的那一张
-    assert.deepEqual(
-      directCalls(/period-records/, 'purchases', spies.viewPurchases.mock.calls.filter((c) => c.arguments[0]), (a) => a[1]).map((r) => r.ids),
-      [[recentPurchase]],
-    );
-  } finally {
-    for (const spy of Object.values(spies)) spy.mock.restore();
     store.close();
   }
 });

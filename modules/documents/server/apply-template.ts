@@ -1,3 +1,4 @@
+import { fieldRegistry } from '../../core/shared/index.js';
 import {
   defaultTemplateColumns,
   docField,
@@ -10,7 +11,7 @@ import {
   type DocumentTemplate,
   type TemplatedForm,
 } from '../shared/index.js';
-import { fieldLabel } from '../../sales/shared/index.js';
+import '../../sales/shared/index.js';
 import { documentRowsPerPage } from './layout.js';
 
 const TAX_TERMS_TEXT = '本单未记录独立税费约定；如有约定，以本单备注为准，不自动推算税额。';
@@ -51,7 +52,7 @@ export function applyDocumentTemplate(
     headers: keys.map((k) =>
       k === 'quantity'
         ? template.kind === 'purchase'
-          ? fieldLabel('quantity', { record: 'purchases', parent: 'lines' })
+          ? fieldRegistry.label('quantity', { record: 'purchases', parent: 'lines' })
           : '本批送货数量'
         : documentColumns[k],
     ),

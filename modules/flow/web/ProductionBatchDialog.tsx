@@ -2,8 +2,8 @@ import { useRef, type RefObject } from 'react';
 import { ManagementDialog } from '../../core/web/index';
 import { MenuItem, MoreMenu } from '../../core/web/index';
 import { EditorFooter, FormField, FormMessage, FormSection } from '../../core/web/index';
-import { today } from '../../core/shared/index';
-import { fieldLabel } from '../../sales/shared/index.js';
+import { fieldRegistry, today } from '../../core/shared/index';
+import '../../sales/shared/index.js';
 import type { CatalogLists } from './lookups-api';
 import { operationsApi } from '../../operations/web/index';
 import {
@@ -114,7 +114,7 @@ function WhenWho({ b }: { b: ProductionBatch }) {
       <FormField label="机台操作" required>
         <input
           required
-          aria-label={fieldLabel('operator')}
+          aria-label={fieldRegistry.label('operator')}
           maxLength={100}
           value={b.operator}
           onChange={(e) => {

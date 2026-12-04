@@ -24,6 +24,7 @@ import { financeTemplate } from '../base/template.js';
 
 type Opening = z.output<typeof opening>;
 type Valuation = z.output<typeof manual>;
+const stockKinds = financeFacts.stock.kinds();
 /** 结账检查按那次计算时的口径重算：那次的时间点和用过的到票调差 */
 type AsOf = { mark: Mark; applied: Set<string> };
 /** 算一个月要的范围：这个月第一天、月末、上个月，和不计成本的到货单（unbookedVoidArrivals） */
@@ -111,7 +112,7 @@ function earlierAdjustments(
     for (const { line, change } of spreadAdjustment(event.snapshot, adjustments.prior.get(eventId) ?? 0, delta)) {
       if (!change) continue;
       const item = line.stockId == null ? undefined : items.get(line.stockId);
-      if (!item || item.kind !== 'raw' || item.unit !== line.item?.unit)
+      if (!item || item.kind !== stockKinds.raw || item.unit !== line.item?.unit)
         financeError('跨期到票调差缺少对应原材料库存品或单位。');
       item.inCents += change;
       scope.adjustedStocks.add(item.stockId);
@@ -123,7 +124,7 @@ function earlierAdjustments(
 function productionJobs(moves: Movement[]) {
   const production = new Map<string | null, ProductionJob>();
   for (const m of moves.filter(
-    (r) => r.kind === 'finished' && r.origin === 'production' && r.quantity > 0,
+    (r) => r.kind === stockKinds.finished && r.origin === 'production' && r.quantity > 0,
   )) {
     if (production.has(m.sourceId)) financeError('完工记录对应多个入库批次，需先核对。');
     production.set(m.sourceId, { materials: 0, qty: m.quantity, unit: m.unit, stockId: m.stockId, cost: 0 });
@@ -178,7 +179,7 @@ function valueRaw(
   moves: Movement[],
   s: { items: Map<number, Item>; adjustedStocks: Set<number>; end: string; exclude: readonly string[]; asOf?: AsOf },
 ) {
-  const raw = moves.filter((m) => m.kind === 'raw');
+  const raw = moves.filter((m) => m.kind === stockKinds.raw);
   const sameRun = (m: Movement) => book.sameRun(m);
   for (const m of raw.filter((m) => m.quantity > 0 && !isReturn(m) && !sameRun(m))) book.inbound(m);
   for (const m of raw.filter((m) => book.isArrivalUndo(m))) book.undoArrival(m);
@@ -208,12 +209,13 @@ function overheadPools(db: DatabaseSync, period: string) {
 /** 成品：完工入库、冲销完工单扣回，再出库计价（同原材料，按原成本冲回的库存品出库前后各结清一次） */
 function valueFinished(book: MonthCostBook, moves: Movement[], completions: Map<string, CompletionOrigin>) {
   const sameRun = (m: Movement) => book.sameRun(m);
-  for (const m of moves.filter((m) => m.kind === 'finished' && m.quantity > 0 && !isReturn(m) && !sameRun(m)))
+  const finished = moves.filter((m) => m.kind === stockKinds.finished);
+  for (const m of finished.filter((m) => m.quantity > 0 && !isReturn(m) && !sameRun(m)))
     book.inbound(m);
-  for (const m of moves.filter((m) => m.kind === 'finished' && completions.has(m.id))) book.undoCompletion(m);
+  for (const m of finished.filter((m) => completions.has(m.id))) book.undoCompletion(m);
   book.floorNegative(book.valued);
-  for (const m of moves.filter(
-    (m) => m.kind === 'finished' && ((m.quantity < 0 && !isReturn(m) && !completions.has(m.id)) || sameRun(m)),
+  for (const m of finished.filter(
+    (m) => (m.quantity < 0 && !isReturn(m) && !completions.has(m.id)) || sameRun(m),
   ))
     if (sameRun(m)) book.reverseOut(m);
     else book.outbound(m);

@@ -6,6 +6,7 @@ registerReset({
   module: '收件箱', priority: 20,
   tables: {
     inbox_items: {
+      systemStatusRank: 70,
       count: (db) => count(db, 'SELECT COUNT(*) AS n FROM inbox_items'),
       clear: (db) => db.exec('DELETE FROM inbox_items'),
     },

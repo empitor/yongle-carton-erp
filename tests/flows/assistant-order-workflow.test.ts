@@ -7,8 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { trackedOrderOf } from '../support/flow-fixture.js';
 import { randomUUID } from 'node:crypto';
-import { AssistantOrderWorkflow } from '../../modules/assistant/server/order-workflow.js';
-import { InboxService } from '../../modules/inbox/server/service.js';
+import { AssistantManager } from '../../modules/assistant/server/index.js';
+import { InboxService } from '../../modules/inbox/server/index.js';
 import { z } from 'zod';
 import { confirmCard, lastCard } from '../support/assistant-fixture.js';
 import { count as countOf } from '../../modules/core/server/index.js';
@@ -16,12 +16,13 @@ import { productSchema } from '../../modules/sales/shared/index.js';
 import { imageFixture, docxFixture, xlsxFixture, pdfFixture } from '../support/import-fixtures.js';
 import { createOrderWorkflowFixture, importer as actor } from '../support/assistant-workflow-fixture.js';
 import { startHttp } from '../support/http-fixture.js';
-import { SseParser } from '../../modules/core/shared/sse.js';
+import { isRecord, SseParser } from '../../modules/core/shared/index.js';
 import '../../modules/flow/server/index.js';
-import { asList, field } from '../../modules/assistant/server/chat/result-fields.js';
 import { readAs } from '../support/read-result.js';
+const field = (v: unknown, k: string) => (isRecord(v) ? v[k] : undefined);
 /** 工作流 call() 交回的结果（各命令不同）按路径取一项 */
-const at = (value: unknown, ...path: (string | number)[]) => path.reduce<unknown>((v, k) => (typeof k === 'number' ? (asList(v) ?? [])[k] : field(v, k)), value);
+const at = (value: unknown, ...path: (string | number)[]) =>
+  path.reduce<unknown>((v, k) => (typeof k === 'number' ? (Array.isArray(v) ? v : [])[k] : field(v, k)), value);
 
 // 测的是识别导入流程本身的规矩（开了自动确认；“不点确认就不落库”见 assistant-boundaries.test.ts）
 const fixture = () => createOrderWorkflowFixture(undefined, { agent: { autoConfirm: true } });
@@ -88,14 +89,19 @@ test('聊天附件识别→跨轮改同一份→确认导入；用量计入这�
     assert.equal(count(f, 'SELECT COUNT(*) n FROM import_executions'), 1);
     assert.equal(count(f, 'SELECT COUNT(*) n FROM stock_movements'), 0);
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
-    // 重开（新建一个流程对象）还认得：导入过的读回真实订单，不再是预览
-    const reloaded = new AssistantOrderWorkflow(f.store, f.imports, f.execution, f.manager.attachments);
-    assert.equal(reloaded.view(f.thread.id, actor).activeId, task.id);
-    assert.equal(reloaded.view(f.thread.id, actor).tasks[0].state, 'imported');
-    const real = await reloaded.call('order_import.get', {}, f.ctx());
-    assert.deepEqual(at(real, 'order', 'lines'), trackedOrderOf(f.store, order.id).lines);
-    assert(at(real, 'previewIsHistorical'));
-    assert.equal(at(real, 'task', 'preview'), undefined);
+    // 重开（新建一个助手对象）还认得：导入过的读回真实订单，不再是预览
+    const reloadedManager = new AssistantManager(f.deps);
+    try {
+      const reloaded = reloadedManager.orderWorkflow;
+      assert.equal(reloaded.view(f.thread.id, actor).activeId, task.id);
+      assert.equal(reloaded.view(f.thread.id, actor).tasks[0].state, 'imported');
+      const real = await reloaded.call('order_import.get', {}, f.ctx());
+      assert.deepEqual(at(real, 'order', 'lines'), trackedOrderOf(f.store, order.id).lines);
+      assert(at(real, 'previewIsHistorical'));
+      assert.equal(at(real, 'task', 'preview'), undefined);
+    } finally {
+      reloadedManager.registry.close();
+    }
   } finally {
     f.close();
   }

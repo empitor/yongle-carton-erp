@@ -1,6 +1,6 @@
-import { stockKinds } from './stock-kinds.js';
+import { stockKind } from './stock-kinds.js';
 import { z } from 'zod';
-import { SEARCH_MAX_LENGTH } from '../../sales/shared/limits.js';
+import { salesSearch } from '../../sales/shared/index.js';
 import { purchaseStatuses } from './operations.js';
 
 /*
@@ -22,11 +22,11 @@ export const archivedQuerySchema = z.object({ archived: z.enum(['1', 'all']).opt
  * 记录上没有的那一项按“没有”比，带了这项筛选的就筛不出来（modules/operations/server/router.ts 的 supplierList、stockList）。
  */
 export const operationsListQuerySchema = archivedQuerySchema.extend({
-  q: z.string().max(SEARCH_MAX_LENGTH).optional(),
+  q: z.string().max(salesSearch.SEARCH_MAX_LENGTH).optional(),
   supplierId: recordId.optional(),
   customerId: recordId.optional(),
   status: z.enum(purchaseStatuses).optional(),
-  kind: z.enum(stockKinds).optional(),
+  kind: z.enum(stockKind.values).optional(),
   zero: z.enum(['1', '0']).optional(),
   history: z.enum(['with', 'without']).optional(),
 });

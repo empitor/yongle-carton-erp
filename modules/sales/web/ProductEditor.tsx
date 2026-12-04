@@ -1,5 +1,5 @@
-import { textRules, errorMessage, legacyCents, plainPrice, priceFromCents } from '../../core/shared/index';
-import { salesForDataManagement, fieldLabel, fieldTitle, convertDimension, normalizeDimensionUnit, dimensionKeys, salesForOperations, type Customer, type Product, type ProductInput } from '../shared/index.js';
+import { fieldTitle, fieldRegistry, textRules, errorMessage, legacyCents, plainPrice, priceFromCents } from '../../core/shared/index';
+import { salesForDataManagement, normalizeDimensionUnit, salesForOperations, type Customer, type Product, type ProductInput, descendantIds, type ProductDetailRecord, salesDimensions } from '../shared/index.js';
 import { useEffect, useId, useState, type SubmitEvent } from 'react';
 import DimensionUnitSelect from './DimensionUnitSelect';
 import { ManagementDialog, notify, RecordKit } from '../../core/web/index';
@@ -10,7 +10,6 @@ import { saveProduct } from './editor-api';
 import { useProductFamily } from './useProductFamily';
 import { readCatalog } from './catalog-api';
 import { readRecord } from './record-api';
-import { descendantIds, type ProductDetailRecord } from '../shared/index.js';
 
 /** 窗口里填的产品：录入的内容，改的时候带着打开时读到的编号和版本号 */
 type ProductForm = ProductInput & { id?: number; version?: number };
@@ -159,7 +158,7 @@ function CustomerField({ value, form, change, customers: passed }: SectionProps 
   const data = useCustomerFieldData(value, passed);
   const view = customerFieldView(data, value, form);
   return (
-    <FormField label={fieldLabel('customerId')} span={3} hint={view.hint}>
+    <FormField label={fieldRegistry.label('customerId')} span={3} hint={view.hint}>
       {view.loadError && <FormMessage>{view.loadError}</FormMessage>}
       {view.readOnly ? (
         <RecordKit.FixedValue as="output" label="所属客户">
@@ -200,7 +199,7 @@ function ParentField({ value, form, change }: SectionProps) {
     .map((p) => ({ value: String(p.id), label: p.name }));
   return (
     <FormField
-      label={fieldLabel('parentProductId')}
+      label={fieldRegistry.label('parentProductId')}
       span={3}
       hint="比如小箱套在大箱里，就选大箱。只是列表里挂在它下面看着清楚，订单、价格、库存还是各算各的。"
     >
@@ -234,8 +233,8 @@ function DimensionSection({
     <FormSection title="尺寸" hint="单位不确定就先不选。" columns={1}>
       {/* 长宽高和单位在窄屏上也排一行，不拆成四行 */}
       <div className="sales-dims">
-        {dimensionKeys.map((k) => (
-          <FormField key={k} label={fieldLabel(k) + (unit ? '（' + unit + '）' : '')}>
+        {salesDimensions.dimensionKeys.map((k) => (
+          <FormField key={k} label={fieldRegistry.label(k) + (unit ? '（' + unit + '）' : '')}>
             <input
               type="number"
               min={Number.MIN_VALUE}
@@ -246,11 +245,11 @@ function DimensionSection({
             />
           </FormField>
         ))}
-        <FormField label={fieldLabel('dimensionUnit')}>
+        <FormField label={fieldRegistry.label('dimensionUnit')}>
           <DimensionUnitSelect
             unit={form.dimensionUnit ?? form.dimensionUnitRaw}
             // 只有已保存的旧尺寸才需要确认单位；刚填的数字本来就按所选单位理解。
-            hasValues={!!value && dimensionKeys.some((k) => value[k] !== null)}
+            hasValues={!!value && salesDimensions.dimensionKeys.some((k) => value[k] !== null)}
             onChange={(to) => {
               const from = normalizeDimensionUnit(form.dimensionUnit);
               setForm((f) => ({
@@ -258,7 +257,7 @@ function DimensionSection({
                 dimensionUnit: to,
                 dimensionUnitRaw: to ? '' : f.dimensionUnitRaw,
                 ...(from && to
-                  ? Object.fromEntries(dimensionKeys.map((k) => [k, convertDimension(f[k], from, to)]))
+                  ? Object.fromEntries(salesDimensions.dimensionKeys.map((k) => [k, salesDimensions.convertDimension(f[k], from, to)]))
                   : {}),
               }));
             }}
@@ -273,10 +272,10 @@ function DimensionSection({
 function MaterialSection({ form, change, price, setPrice }: SectionProps & { price: string; setPrice: (v: string) => void }) {
   return (
     <FormSection title="材料、加工和价格" columns={3}>
-      <FormField label={fieldLabel('material')}>
+      <FormField label={fieldRegistry.label('material')}>
         <input maxLength={textRules.limits.material} value={form.material} onChange={(e) => change('material', e.target.value)} />
       </FormField>
-      <FormField label={fieldLabel('flute')}>
+      <FormField label={fieldRegistry.label('flute')}>
         <input maxLength={textRules.limits.flute} value={form.flute} onChange={(e) => change('flute', e.target.value)} list="flutes" />
         <datalist id="flutes">
           {['B 楞', 'C 楞', 'E 楞', 'BC 楞', 'BE 楞'].map((s) => (
@@ -295,7 +294,7 @@ function MaterialSection({ form, change, price, setPrice }: SectionProps & { pri
           onChange={(e) => setPrice(e.target.value)}
         />
       </FormField>
-      <FormField label={fieldLabel('requirements')} span="full">
+      <FormField label={fieldRegistry.label('requirements')} span="full">
         <textarea
           rows={2}
           maxLength={textRules.limits.requirements}
@@ -304,7 +303,7 @@ function MaterialSection({ form, change, price, setPrice }: SectionProps & { pri
           placeholder="印刷、开槽、模切、钉箱或粘箱等"
         />
       </FormField>
-      <FormField label={fieldLabel('specification')} span="full" hint="订单里选这个产品时，规格按这一行自动带出">
+      <FormField label={fieldRegistry.label('specification')} span="full" hint="订单里选这个产品时，规格按这一行自动带出">
         <output className="sales-output">{salesForOperations.specification(form) || '—'}</output>
       </FormField>
     </FormSection>
@@ -389,10 +388,10 @@ function ProductIdentity({ value, form, change, customers }: SectionProps & { cu
   const section = { value, form, change };
   return (
     <FormSection columns={3}>
-      <FormField label={fieldLabel('productName')} required span={2}>
+      <FormField label={fieldRegistry.label('productName')} required span={2}>
         <input required maxLength={textRules.limits.productName} value={form.name} onChange={(e) => change('name', e.target.value)} />
       </FormField>
-      <FormField label={fieldLabel('customerProductCode')}>
+      <FormField label={fieldRegistry.label('customerProductCode')}>
         <input
           maxLength={textRules.limits.customerProductCode}
           value={form.customerProductCode || ''}

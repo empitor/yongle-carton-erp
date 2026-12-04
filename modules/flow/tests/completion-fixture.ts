@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { Store } from '../../core/server/index.js';
 import { ManualProductionCompletion } from '../server/production/production-completion.js';
-import { today } from '../../core/shared/domain.js';
+import { today } from '../../core/shared/index.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 

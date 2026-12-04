@@ -1,7 +1,8 @@
+import { fieldRegistry } from '../../core/shared/index.js';
 import { Plus } from 'lucide-react';
 import { blankArrivalLine } from '../shared/index.js';
 import { type OrderBatchView } from '../../operations/shared/index.js';
-import { fieldLabel } from '../../sales/shared/index.js';
+import '../../sales/shared/index.js';
 import type { CatalogLists } from './lookups-api';
 import { FormField, FormMessage, FormSection } from '../../core/web/index';
 import Select from './Select';
@@ -37,10 +38,10 @@ function ArrivalHead({ v, change, data }: { v: ArrivalEditing; change: Change; d
       </FormField>
       {data.batches && <BatchChoice value={v} batches={data.batches} change={change} />}
       <FormField label="到货日期" required>
-        {date(v.date, (d) => change({ date: d }), fieldLabel('date', { record: 'arrival' }))}
+        {date(v.date, (d) => change({ date: d }), fieldRegistry.label('date', { record: 'arrival' }))}
       </FormField>
       <FormField label="到货时间" hint="不知道可以留空">
-        {time(v.actualTime, (actualTime) => change({ actualTime }), fieldLabel('actualTime', { record: 'arrival' }))}
+        {time(v.actualTime, (actualTime) => change({ actualTime }), fieldRegistry.label('actualTime', { record: 'arrival' }))}
       </FormField>
     </FormSection>
   );

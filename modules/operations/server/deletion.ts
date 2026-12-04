@@ -1,10 +1,11 @@
 import { rows } from '../schema/rows.js';
 // 采购库存的表在删除、初始化时怎么处理（登记接口见 modules/core/server/records/deletion-rules.ts），
 // 供应商、采购单、库存品怎么读和库存品什么时候不能归档（登记到删除归档）。由本模块的 index.ts 引入。
-import { count, audit, exists, one, registerRecordKinds, registerReset, registerTableDeletion, deletionOps, many } from '../../core/server/index.js';
+import { count, audit, exists, one, registerRecordKinds, registerReset, registerTableDeletion, deletionOps, many, textOf as storedText } from '../../core/server/index.js';
 import { lifecycleRegistry } from '../../lifecycle/server/index.js';
+import { salesReads } from '../../sales/server/index.js';
 import { quantityString } from '../../core/shared/index.js';
-import { batchRowKey, type purchaseBusinessStatuses } from '../shared/index.js';
+import { batchRowKey, flowEntityPrefix, movementSource, type purchaseBusinessStatuses } from '../shared/index.js';
 import { batchScheduleText, readBatchSchedule } from './batches/batch-schedule.js';
 import { readPurchaseLineDocument, recordMovementRevision, touchPurchases, touchStockItems } from './ledger/ledger.js';
 import type { DeletionContext, DeletionGraph, DeletionRow, Store } from '../../core/server/index.js';
@@ -21,6 +22,7 @@ type Cell = DeletionRow[string];
  * 执行时删除引擎改这一行、afterUpdate 拿到的是同一个行对象，按它取出来写审计。只在这一次删除里用，WeakMap 不留旧的。
  */
 const detachedPurchases = new WeakMap<DeletionRow, number[]>();
+const deletedPurchaseNumbers = new WeakMap<object, ReadonlySet<string | undefined>>();
 const batchNow = rows.order_batches.pick({ id: true, number: true, version: true, schedule: true });
 const purchaseNumber = rows.purchases.pick({ number: true });
 /**
@@ -29,7 +31,7 @@ const purchaseNumber = rows.purchases.pick({ number: true });
  */
 function auditBatchDetach(store: Store, ctx: DeletionContext, row: DeletionRow) {
   const purchaseIds = detachedPurchases.get(row) ?? [];
-  // 只管“去掉了采购单”这一种改动；别的外键置空（比如导出记录没了）不在这里记
+  // 只为从批次移出采购单记这条审计。
   if (!purchaseIds.length) return;
   const now = one(store.db, batchNow, 'SELECT id,number,version,schedule FROM order_batches WHERE rowid=?', row.__rowid);
   if (!now) return;
@@ -124,10 +126,71 @@ const purchasesForDeletion =
 const stockItemsForDeletion =
   'SELECT rowid AS __rowid,id,name,kind,unit,product_id,version FROM stock_items';
 
+const flowMovementSources = new Set<string>([
+  movementSource.arrival, movementSource.production, movementSource.delivery, movementSource.reversal,
+  flowEntityPrefix + 'task',
+]);
+
+/** 来源单据已进删除计划。库存流水由采购库存按库存处理方式决定去留。 */
+function unlinkMovementSources(g: DeletionGraph, documentIds: ReadonlySet<unknown>, returnIds: ReadonlySet<unknown>) {
+  for (const row of g.rows('stock_movements')) {
+    if (g.gone('stock_movements', row)) continue;
+    const source = row.source_kind;
+    const id = Number(row.source_id);
+    const removed = source === movementSource.purchaseReturn ? returnIds.has(id) :
+      typeof source === 'string' && flowMovementSources.has(source) && documentIds.has(id);
+    if (!removed) continue;
+    g.countInventoryChoice();
+    if (g.policy === 'recalculate') g.remove('stock_movements', row);
+    else g.patch('stock_movements', row, { source_kind: movementSource.maintenance, source_id: null });
+  }
+}
+
+export const movementDeletion = {
+  unlinkSources: unlinkMovementSources,
+  ids: (g: Pick<DeletionGraph, 'ids'>) => g.ids('stock_movements'),
+  removedForDocument(context: { deleted(table: string): readonly DeletionRow[] }, documentId: number) {
+    const own = context.deleted('stock_movements').filter(
+      (row) => String(row.source_kind).startsWith(flowEntityPrefix) && Number(row.source_id) === documentId,
+    );
+    if (!own.length) return undefined;
+    const out = own.some((row) => Number(row.delta_units) < 0);
+    const into = own.some((row) => Number(row.delta_units) >= 0);
+    return out && into ? 'both' : out ? 'out' : 'in';
+  },
+};
+
+export const deletionIds = (graph: Pick<DeletionGraph, 'ids'>) => ({
+  get stocks() { return graph.ids('stock_items'); },
+  get suppliers() { return graph.ids('suppliers'); },
+  get purchases() { return graph.ids('purchases'); },
+  get purchaseLines() { return graph.ids('purchase_lines'); },
+});
+
+lifecycleRegistry.registerImpactDisplay({
+  stock_movements: (row) => ({ direction: Number(row.delta_units) < 0 ? 'out' : 'in' }),
+  order_batches(row, action, context) {
+    // 保留的订货单并进成员行，单张采购单的同号订货单并进采购单。
+    if (action === 'detach') return { partOf: 'order_batch_purchases', keptBatch: String(row.number) };
+    let numbers = deletedPurchaseNumbers.get(context);
+    if (!numbers) {
+      numbers = new Set(context.deleted('purchases').map((purchase) => storedText(purchase.number)));
+      deletedPurchaseNumbers.set(context, numbers);
+    }
+    return numbers.has(storedText(row.number)) ? { partOf: 'purchases' } : {};
+  },
+  order_batch_purchases(row, _action, { byId, gone }) {
+    const batch = byId('order_batches').get(row.batch_id);
+    const parent = { partOf: 'purchases' };
+    return batch && !gone('order_batches', batch) ? { ...parent, keptBatch: String(batch.number) } : parent;
+  },
+});
+
 registerTableDeletion({
   module: '采购库存',
   tables: {
     suppliers: {
+      record: 'tracked',
       remove: (db, rowid) => db.prepare('DELETE FROM suppliers WHERE rowid=?').run(rowid),
       readForPlan: (db) => many(db, deletionOps.rowSchema, suppliersForDeletion),
       readSelected: (db, id) => one(db, deletionOps.rowSchema, suppliersForDeletion + ' WHERE id=?', id),
@@ -136,6 +199,7 @@ registerTableDeletion({
       ),
     },
     purchases: {
+      record: 'tracked',
       update(db, rowid, values) {
         if (deletionOps.patchFields(values) !== 'customer_order_id') return undefined;
         return db.prepare(
@@ -174,6 +238,7 @@ registerTableDeletion({
       ),
     },
     stock_items: {
+      record: 'tracked',
       remove: (db, rowid) => db.prepare('DELETE FROM stock_items WHERE rowid=?').run(rowid),
       readForPlan: (db) => many(db, deletionOps.rowSchema, stockItemsForDeletion),
       readSelected: (db, id) => one(db, deletionOps.rowSchema, stockItemsForDeletion + ' WHERE id=?', id),
@@ -182,6 +247,7 @@ registerTableDeletion({
       ),
     },
     stock_movements: {
+      independentImpact: true,
       update(db, rowid, values) {
         switch (deletionOps.patchFields(values)) {
           case 'customer_order_id':
@@ -220,26 +286,15 @@ registerTableDeletion({
     },
     order_batches: {
       update(db, rowid, values) {
-        switch (deletionOps.patchFields(values)) {
-          case 'export_id':
-            return db.prepare(
-              'UPDATE order_batches SET export_id=?,version=version+1 WHERE rowid=?',
-            ).run(values.export_id, rowid);
-          case 'schedule':
-            return db.prepare(
-              'UPDATE order_batches SET schedule=?,version=version+1 WHERE rowid=?',
-            ).run(values.schedule, rowid);
-          case 'export_id,schedule':
-            return db.prepare(
-              'UPDATE order_batches SET export_id=?,schedule=?,version=version+1 WHERE rowid=?',
-            ).run(values.export_id, values.schedule, rowid);
-          default: return undefined;
-        }
+        if (deletionOps.patchFields(values) !== 'schedule') return undefined;
+        return db.prepare(
+          'UPDATE order_batches SET schedule=?,version=version+1 WHERE rowid=?',
+        ).run(values.schedule, rowid);
       },
       remove: (db, rowid) => db.prepare('DELETE FROM order_batches WHERE rowid=?').run(rowid),
       readForPlan: (db) => many(
         db, deletionOps.rowSchema,
-        'SELECT rowid AS __rowid,id,number,supplier_id,schedule,export_id,version FROM order_batches',
+        'SELECT rowid AS __rowid,id,number,supplier_id,schedule,version FROM order_batches',
       ),
     },
     order_batch_purchases: {
@@ -298,7 +353,7 @@ registerTableDeletion({
       phase: 'cascade',
       order: 20,
       run(g) {
-        const products = g.ids('products');
+        const { products } = salesReads.deletionIds(g);
         if (!products.size) return;
         let progress = false;
         for (const item of g.rows('stock_items'))
@@ -408,6 +463,7 @@ registerReset({
       clear: (db) => db.exec('DELETE FROM stock_movement_revisions'),
     },
     stock_movements: {
+      systemStatusRank: 60,
       count: (db) => count(db, 'SELECT COUNT(*) AS n FROM stock_movements'),
       clear: (db) => db.exec('DELETE FROM stock_movements'),
     },
@@ -420,10 +476,12 @@ registerReset({
       clear: (db) => db.exec('DELETE FROM stock_items'),
     },
     purchases: {
+      systemStatusRank: 50,
       count: (db) => count(db, 'SELECT COUNT(*) AS n FROM purchases'),
       clear: (db) => db.exec('DELETE FROM purchases'),
     },
     suppliers: {
+      systemStatusRank: 40,
       count: (db) => count(db, 'SELECT COUNT(*) AS n FROM suppliers'),
       clear: (db) => db.exec('DELETE FROM suppliers'),
     },

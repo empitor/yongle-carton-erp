@@ -1,6 +1,6 @@
 import { RAW_UNIT } from '../../core/shared/index.js';
 import { displayAmount, plainPrice } from '../../core/shared/index.js';
-import type { SpecFields } from '../../sales/shared/product-details.js';
+import type { SpecFields } from '../../sales/shared/index.js';
 import { formatStockSize } from './operations.js';
 
 /**

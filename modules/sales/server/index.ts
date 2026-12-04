@@ -4,7 +4,7 @@ import './marks-deletion.js';
 import './core-hooks.js';
 
 export { sales, setDerivedOrderStatus, recomputeOrderTotals } from './records.js';
-export { orderedProductIds, unassignedProducts } from './products.js';
+export { unassignedProducts } from './products.js';
 export { assertNewProductAllowed, assertPlannedProductsUnique, describeProduct, duplicateCustomers } from './duplicate-records.js';
 export type { DuplicateRecord } from './duplicate-records.js';
 export { salesRegistry } from './registry.js';

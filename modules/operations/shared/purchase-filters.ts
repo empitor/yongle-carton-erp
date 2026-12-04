@@ -2,14 +2,13 @@ import { z } from 'zod';
 import { dateSchema } from '../../core/shared/index.js';
 import { purchaseStatuses, purchaseBusinessStatuses, arrivalProgresses } from './operations.js';
 import { pendingPurchase } from './business-metrics.js';
-import { SEARCH_MAX_LENGTH } from '../../sales/shared/limits.js';
-import type { MaybeText } from '../../sales/shared/business-metrics.js';
+import { salesSearch, type MaybeText } from '../../sales/shared/index.js';
 export const purchaseFilterSchema = z
   .object({
-    q: z.string().max(SEARCH_MAX_LENGTH).optional(),
+    q: z.string().max(salesSearch.SEARCH_MAX_LENGTH).optional(),
     // 地址上给的是文字：输入写成数字或文字（接口表的查询参数照它写）
     supplierId: z.coerce.number<number | string>().int().positive().optional(),
-    supplierName: z.string().max(SEARCH_MAX_LENGTH).optional(),
+    supplierName: z.string().max(salesSearch.SEARCH_MAX_LENGTH).optional(),
     status: z.enum(purchaseStatuses).optional(),
     businessStatus: z.enum(purchaseBusinessStatuses).optional(),
     arrivalProgress: z.enum(arrivalProgresses).optional(),

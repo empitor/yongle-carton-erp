@@ -1,7 +1,7 @@
 import { operationsForFlow } from '../../operations/shared/index.js';
-import { type SpecFields, fieldShort } from '../../sales/shared/index.js';
+import { type MaybeText, type SpecFields } from '../../sales/shared/index.js';
 import { amountText, priceText, specLine } from '../../operations/shared/index.js';
-import { finishedUnit, pageHref } from '../../core/shared/index';
+import { fieldRegistry, finishedUnit, pageHref } from '../../core/shared/index';
 import { Section } from '../../core/web/index';
 
 /**
@@ -82,7 +82,7 @@ export function lineAmount(l: PricedArrivalLine) {
 const amountOf = (l: ArrivalLineRow) => amountText(l.amount != null && l.amount !== '' ? l.amount : lineAmount(l));
 
 /** 采购单的链接：有采购单编号的按编号打开，只有单号的按单号搜；没挂采购单（单号是空的）没有链接 */
-function purchaseHref(purchaseId: number | null | undefined, purchaseNumber: string | null | undefined) {
+function purchaseHref(purchaseId: number | null | undefined, purchaseNumber: MaybeText) {
   if (purchaseId) return pageHref('purchases', { record: purchaseId });
   return purchaseNumber ? pageHref('purchases', { q: purchaseNumber }) : null;
 }
@@ -131,7 +131,7 @@ export function ArrivalLines({
           <thead>
             <tr>
               <th>纸板</th>
-              <th className="num">{fieldShort('quantity', { record: 'arrival', parent: 'lines' })}</th>
+              <th className="num">{fieldRegistry.short('quantity', { record: 'arrival', parent: 'lines' })}</th>
               <th className="num">合格 / 拒收 / 入库</th>
               <th className="num">金额</th>
             </tr>

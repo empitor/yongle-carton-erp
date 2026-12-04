@@ -7,13 +7,15 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Store, AppError, count, type Actor, localAdministratorActor } from '../../modules/core/server/index.js';
 import type { PlanCard, ThreadView } from '../../modules/assistant/shared/index.js';
-import { InboxService } from '../../modules/inbox/server/service.js';
+import { InboxService } from '../../modules/inbox/server/index.js';
 import { receiveLines } from '../support/receive-fixture.js';
-import { today } from '../../modules/core/shared/domain.js';
+import { isRecord, today } from '../../modules/core/shared/index.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
-import { asList, field } from '../../modules/assistant/server/chat/result-fields.js';
 import { actor, superActor } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
+
+const field = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined);
+const asList = (value: unknown) => (Array.isArray(value) ? value : undefined);
 
 /** 一张还没核对的到货单（不挂采购单）：生产任务安排即下达，删“还没核对的单据”拿它做例子 */
 function looseArrival(store: Store, who: Actor, reference: string) {

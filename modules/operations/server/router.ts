@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { AppError, includeArchivedFor, includeArchivedForRecord, notFound, pageRows, requirePermission, route } from '../../core/server/index.js';
 import { pagingSchema } from '../../core/shared/index.js';
 import type { Actor, RequestAuth, Store } from '../../core/server/index.js';
-import { archivedQuerySchema, operationsForAssistant, matchesPurchase, movementFilterSchema, operationsListQuerySchema, orderBatchDraftSchema, purchaseFilterSchema, summarizeMovements, type MovementFilters, type OperationsApi } from '../shared/index.js';
-import { salesForOperations, recordStatusActions } from '../../sales/shared/index.js';
+import { archivedQuerySchema, operationsForAssistant, matchesPurchase, movementFilterSchema, operationsListQuerySchema, orderBatchDraftSchema, purchaseFilterSchema, summarizeMovements, type MovementFilters, type MovementSummary, type MovementView, type OperationsApi } from '../shared/index.js';
+import { salesForOperations, recordStatusActions, type ListResult } from '../../sales/shared/index.js';
 import { OrderBatchService } from './batches/batches.js';
 import { stockIdsOfParty } from './ledger/party-links.js';
 import { OperationsService } from './service.js';
@@ -181,7 +181,7 @@ function movementList(service: OperationsService, query: unknown) {
         (!q.itemId || i.id === q.itemId) &&
         (!q.q || salesForOperations.matchesOperationalRecord(i, q.q) || related.has(i.id)),
     );
-  return { ...listing, totalRecords: service.movementCount(), metrics: summarizeMovements(totals, items) };
+  return { ...listing, totalRecords: service.movementCount(), metrics: summarizeMovements(totals, items) } satisfies ListResult<MovementView, MovementSummary>;
 }
 
 export function operationsRouter(store: Store, auth?: RequestAuth) {

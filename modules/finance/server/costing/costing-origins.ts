@@ -18,6 +18,8 @@ import type { CompletionOrigin, ReversalOrigin, Sale } from './costing-month.js'
 import { periodOf } from '../base/days.js';
 import { adjacentPeriod } from '../base/periods.js';
 
+const stockKinds = financeFacts.stock.kinds();
+
 /** 某个月成本计算执行记录（kind='costing'），没算过是 undefined */
 export function costingJob(db: DatabaseSync, period: string) {
   return one(db, rows.fin_period_jobs, "SELECT * FROM fin_period_jobs WHERE kind='costing' AND period=?", period);
@@ -74,7 +76,7 @@ function reversalOrigin(db: DatabaseSync, m: ReversalMovement, start: string, or
     if (!recorded) return null;
     cost += recorded.cost;
     parts.set(recorded.counter, (parts.get(recorded.counter) ?? 0) + recorded.cost);
-    if (o.origin === 'delivery' && o.kind === 'finished')
+    if (o.origin === 'delivery' && o.kind === stockKinds.finished)
       sales.push({
         id: o.id,
         orderId: o.orderId,
@@ -160,7 +162,7 @@ export type ReversalLookup =
 /** 找原单据的一条冲销流水：流水编号、库存品种类，加 ReversalMovement 那几项 */
 type OriginMovement = ReversalMovement & Pick<Movement, 'id' | 'kind'>;
 /** 成品出库的冲销流水是冲销完工单扣回的成品 */
-const isCompletionBack = (m: OriginMovement) => m.kind === 'finished' && m.quantity < 0;
+const isCompletionBack = (m: OriginMovement) => m.kind === stockKinds.finished && m.quantity < 0;
 
 /**
  * 一批冲销流水各自的原流水，用窗口的 find 一次查完（来源编号空着的没有原流水）：按流水编号取。

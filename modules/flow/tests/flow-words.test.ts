@@ -6,7 +6,7 @@ import { flowStatusTone } from '../web/FlowDetails.js';
 import { flowForOverview, flowStatusChoices, flowStatusText, flowForAssistant, completableTask, taskLeftUnits } from '../shared/index.js';
 import { flowOverdue, shipDate } from '../web/flow-dates.js';
 import { flowStatusTone as warehouseTone } from '../web/status-tone.js';
-import { sumByUnit } from '../../core/web/quantity-sum.js';
+import { sumByUnit } from '../../core/web/index.js';
 import { actionNotice, previewChangedMessage, savedMessage } from '../web/flow-words.js';
 import { flowDocumentFor } from '../web/flow-prefill.js';
 import { lookupNeedKey } from '../web/lookups.js';

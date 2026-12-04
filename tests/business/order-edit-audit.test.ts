@@ -2,7 +2,7 @@ import { rows as dbRows } from '../support/table-rows.js';
 // 本机管理员改订单连带改送货单留下的记录（modules/flow/server/rules/order-edit-cascade.ts）：每张被拆、减行、换客户的送货单一条审计，
 // 改挂的出库流水备注里的单号跟着换、修订记录留着原备注。
 import { salesWrites } from '../support/sales-writes.js';
-import { AUDIT_SOURCE } from '../../modules/core/shared/audit-sources.js';
+import { AUDIT_SOURCE } from '../../modules/core/shared/index.js';
 import { test } from 'node:test';
 import '../../modules/import/server/index.js';
 import assert from 'node:assert/strict';

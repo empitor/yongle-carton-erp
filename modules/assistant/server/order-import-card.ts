@@ -7,8 +7,8 @@
 import { sales } from '../../sales/server/index.js';
 import { createHash } from 'node:crypto';
 import { AppError, failureMessage, requirePermission } from '../../core/server/index.js';
-import { FINISHED_UNIT, linePriceExact, pageHref, plainPrice } from '../../core/shared/index.js';
-import { fieldLabel, orderTaxText } from '../../sales/shared/index.js';
+import { fieldRegistry, FINISHED_UNIT, linePriceExact, pageHref, plainPrice } from '../../core/shared/index.js';
+import { salesTaxRead } from '../../sales/shared/index.js';
 import { prepare } from './order-import-prepare.js';
 import { attach } from './order-import-intake.js';
 import type { ImportPreview, OrderImportState, Task, WorkflowContext } from './order-import-state.js';
@@ -73,15 +73,15 @@ function summary({ task, preview }: Ready, many: boolean): Line[] {
     ...(many ? [] : line('文件', task.fileName)),
     ...line('客户', plan.customer.name + '（' + archive(plan.customer) + '）'),
     ...similar(head + '相近的已有客户', plan.customer),
-    ...line(fieldLabel('externalPurchaseOrder'), order.externalPurchaseOrder),
-    ...line(fieldLabel('orderDate'), order.orderDate),
-    ...line(fieldLabel('deliveryDate'), order.deliveryDate),
-    ...line('税费', orderTaxText(order)),
+    ...line(fieldRegistry.label('externalPurchaseOrder'), order.externalPurchaseOrder),
+    ...line(fieldRegistry.label('orderDate'), order.orderDate),
+    ...line(fieldRegistry.label('deliveryDate'), order.deliveryDate),
+    ...line('税费', salesTaxRead.orderTaxText(order)),
     ...order.lines.flatMap((l, i) => {
       const confirmations = plan.confirmations.filter((c) => c.line === i + 1);
       return [
         ...line('第 ' + (i + 1) + ' 行', lineText(plan, i)),
-        ...line('第 ' + (i + 1) + ' 行税费', l.taxRate != null || l.taxMode || l.taxText ? orderTaxText(l) : ''),
+        ...line('第 ' + (i + 1) + ' 行税费', l.taxRate != null || l.taxMode || l.taxText ? salesTaxRead.orderTaxText(l) : ''),
         // 已有同名产品的那一行：紧跟在这一行下面写明，确认即表示是另一个产品；别的相近档案另列一行
         ...confirmations.flatMap((c) => line('第 ' + c.line + ' 行已有同名的产品', c.existing.join('；') + '。确认即表示这是另一个产品。')),
         ...similar(

@@ -3,8 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { AppError, one } from '../../modules/core/server/index.js';
-import { requirePartyName } from '../../modules/finance/server/base/core.js';
+import { one } from '../../modules/core/server/index.js';
 import { financeFacts } from '../../modules/finance-facts/server/index.js';
 import { actor } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
@@ -46,15 +45,6 @@ test('选单位的名单：不含已归档的，新建的在前，客户、供�
   assert.deepEqual(financeFacts.parties.options(base.store.db, 'customer').map((p) => p.id), [second.id, first.id]);
 });
 
-test('财务取一个单位的名字：有就给名字，没有报“往来单位不存在。”（404）', () => {
-  const w = world();
-  assert.equal(requirePartyName(w.db, 'supplier', w.oldSupplier), '虚构供应商乙');
-  assert.throws(
-    () => requirePartyName(w.db, 'customer', w.kept + w.archived + w.supplier + w.oldSupplier),
-    (e: unknown) => e instanceof AppError && e.status === 404 && e.message === '往来单位不存在。',
-  );
-});
-
 /**
  * 窗口每个函数跑一遍用的调用。按 financeFacts 的结构定类型：以后加组、加函数，这里不写调用就编译不过，
  * 下面的测试也按 financeFacts 实际有的函数逐个核对，漏写的报出来。
@@ -84,6 +74,7 @@ const calls: Calls = {
     hasConfirmedReturn: (w) => financeFacts.purchases.hasConfirmedReturn(w.db, 1),
   },
   stock: {
+    kinds: () => financeFacts.stock.kinds(),
     movements: (w) => financeFacts.stock.movements(w.db, {
       dates: { before: '2026-02-01' }, after: mark, asOf: mark, excludeSources: { origins: ['arrival'], ids: ['1'] },
     }),
@@ -105,6 +96,12 @@ const calls: Calls = {
   sources: {
     heads: (w) => financeFacts.sources.heads(w.db),
     texts: (w) => financeFacts.sources.texts(w.db, [{ kind: 'delivery', id: '1' }]),
+    checkSnapshotDocument: () => financeFacts.sources.checkSnapshotDocument({ number: '虚构到货' }),
+    lineValue: () => financeFacts.sources.lineValue('delivery', { quantity: '1', unit: '只', unitPriceExact: '2.30' }),
+    lineDisplay: () => financeFacts.sources.lineDisplay('delivery', { quantity: '1', unit: '只', unitPriceExact: '2.30' }),
+    arrivalSize: () => financeFacts.sources.arrivalSize({
+      quantity: '1', priceBasis: 'area', item: { length: 1000, width: 800, dimensionUnit: 'mm' },
+    }),
     read: () =>
       financeFacts.sources.read({
         kind: 'stock',

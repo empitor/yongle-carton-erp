@@ -1,7 +1,7 @@
 // 助手的数据管理命令（management.execute）交给原数据管理服务（DataManagementService）之前要补的一件事：
 // 改产品、库存品的尺寸单位时，按原单位把每条记录的长宽高换算好（dimensionPolicy 不是 relabel），
 // 放进 patches 按记录给；原单位不知道就拒绝，不猜。别的命令原样交过去。
-import { convertDimension, normalizeDimensionUnit } from '../../sales/shared/index.js';
+import { normalizeDimensionUnit, salesDimensions } from '../../sales/shared/index.js';
 import { AppError } from '../../core/server/index.js';
 import { field } from './chat/result-fields.js';
 
@@ -39,7 +39,7 @@ export function withDimensionConversion<T extends Command>(command: T, records: 
       throw new AppError('原尺寸单位未知，不能猜测换算；请明确仅更正标签或实际尺寸。', 409);
     const each: Record<string, unknown> = { ...patches[String(item.id)] };
     for (const axis of ['length', 'width', 'height'])
-      if (!Object.hasOwn(command.patch, axis)) each[axis] = convertDimension(dimension(before, axis), from, to);
+      if (!Object.hasOwn(command.patch, axis)) each[axis] = salesDimensions.convertDimension(dimension(before, axis), from, to);
     patches[String(item.id)] = each;
   }
   return { ...input, patches };

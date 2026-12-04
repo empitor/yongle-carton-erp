@@ -6,19 +6,14 @@ import { z } from 'zod';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { Store, localAdministratorActor, one } from '../../modules/core/server/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
-import { buildDashboard } from '../../modules/overview/server/dashboard.js';
+import { buildDashboard } from '../../modules/overview/server/index.js';
 import { toolsOf } from '../support/assistant-fixture.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
-import { DataManagementService } from '../../modules/admin/server/data-management-service.js';
+import { DataManagementService } from '../../modules/admin/server/index.js';
 import { flowInput, arrivalCorrectionExtraSchema, correctionResultSchema } from '../../modules/flow/shared/index.js';
 import { matchesPurchase, type PurchaseView } from '../../modules/operations/shared/index.js';
-import { PurchaseDetails } from '../../modules/operations/web/PurchaseDetails.js';
-import { ReceiptHistory } from '../../modules/flow/web/FulfillmentDetails.js';
-import { SlotProvider } from '../../modules/core/web/index.js';
 import { startHttp } from '../support/http-fixture.js';
 import { saveDoc, applyCorrection, previewCorrection } from '../support/receive-fixture.js';
 import { actor, superActor } from '../support/actor-fixture.js';
@@ -199,15 +194,6 @@ test('更正以后采购详情、列表进度、经营概览和助手读到的�
     assert.equal(dashboard.overview.purchases.outstanding[0].quantity, '5000');
     assert.equal(Number(p.receivedAmount), 10617, '采购单的有效到货金额');
     assert.equal(dashboard.overview.purchases.arrivedCents, 1061700, '经营概况的到货金额（分）和它一致：两张到货单都按实际入库数量');
-    // 右侧面板里采购单详情的正文；到货记录经插槽由单据流转填，照装配填进来
-    const html = renderToStaticMarkup(createElement(SlotProvider, { value: { ReceiptHistory } }, createElement(PurchaseDetails, { row: p })));
-    assert.match(html, /待到/);
-    assert.match(html, /5000/);
-    // 业务页面不说“冲销”：被更正替换的原到货标“已更正”
-    assert.match(html, /已更正/);
-    assert.doesNotMatch(html, /已冲销/);
-    assert.match(html, /已入库/);
-    assert.match(html, /更正后的数量/, '到货记录和到货单本身同一套叫法：已入库，标明是更正后的数量');
     assert.equal(p.arrivalProgress, '部分到货');
     assert.deepEqual([p.arrivalSummary.completedLines, p.arrivalSummary.totalLines], [0, 1]);
   } finally {

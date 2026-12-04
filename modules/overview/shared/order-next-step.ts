@@ -1,6 +1,8 @@
 import { quantityString, safeUnits } from '../../core/shared/index.js';
-import { activeDoc } from '../../flow/shared/physical-flow.js';
-import { pendingByOrderLine, specificationMismatch, specificationMismatchText, type OrderFacts, type OrderLineFacts } from '../../flow/shared/warehouse-delivery.js';
+import { flowForOverview, pendingByOrderLine, type planOrderDelivery } from '../../flow/shared/index.js';
+
+type OrderFacts = Parameters<typeof planOrderDelivery>[0][number];
+type OrderLineFacts = OrderFacts['lines'][number];
 
 /** 详情面板的“下一步”：只根据已有单据和库存判断，没有依据的事情不提示。 */
 export type NextStep = {
@@ -52,7 +54,7 @@ type StepTask = {
   unit?: string | null;
 };
 /** 这些产品的成品库存品：可用量是千分整数（已扣掉待送货单占的） */
-type StepStock = Parameters<typeof specificationMismatch>[0] & { productId?: number | null; availableUnits?: unknown };
+type StepStock = Parameters<typeof flowForOverview.specificationMismatch>[0] & { productId?: number | null; availableUnits?: unknown };
 type StepDelivery = NonNullable<Parameters<typeof pendingByOrderLine>[0][number]> & { id: number; number: string };
 type StepPurchase = { number: string; archived?: unknown; businessStatus?: string | null; arrivalProgress?: string | null };
 /** 订单的关联业务（modules/overview/server/related-business.ts）；还没读到时为空 */
@@ -88,11 +90,11 @@ const emptySteps = (): NextSteps => ({ steps: [], notes: [], lines: [], mismatch
 // 规格和产品现在的对不上的（specificationMismatch，送货窗口和服务端出库同一个判断）送不了，不算“有库存可发”。
 const availableFor = (stocks: readonly StepStock[], line: OrderLineFacts) =>
   stocks
-    .filter((s) => s.productId === line.productId && !specificationMismatch(s, line))
+    .filter((s) => s.productId === line.productId && !flowForOverview.specificationMismatch(s, line))
     .reduce((n, s) => n + Math.max(0, Number(s.availableUnits) || 0), 0);
 // 被规格拦下的明细：再排产做出来的还是产品现在的规格，也送不了，要先核对订单明细
 const mismatchOf = (stocks: readonly StepStock[], line: OrderLineFacts) =>
-  stocks.find((s) => s.productId === line.productId && specificationMismatch(s, line));
+  stocks.find((s) => s.productId === line.productId && flowForOverview.specificationMismatch(s, line));
 // 生产任务、订单明细的单位都只有“只”（数据库约束），按产品对上就行
 const ownTasks = (tasks: readonly StepTask[], line: OrderLineFacts) => tasks.filter((t) => t.productId === line.productId);
 const unfinished = (t: StepTask) => safeUnits(t.completed) < safeUnits(t.quantity);
@@ -172,7 +174,7 @@ function planGroups(ctx: PlanContext, groups: readonly Remaining[]): GroupPlan {
     if (group.remaining <= 0) continue;
     const mismatched = mismatchOf(ctx.stocks, group.line);
     if (mismatched)
-      plan.mismatches.push(group.line.productName + '：' + specificationMismatchText(mismatched, group.line) + '，核对好之前送不了货');
+      plan.mismatches.push(group.line.productName + '：' + flowForOverview.specificationMismatchText(mismatched, group.line) + '，核对好之前送不了货');
     else planProduct(ctx, plan, group);
   }
   return plan;
@@ -232,9 +234,9 @@ export function orderNextSteps(order: StepOrder, related: StepRelated): NextStep
   const lines = (order.lines || []).map((line) => ({ line, remaining: safeUnits(line.remainingQuantity) }));
   const settled = settledOrder(order, lines);
   if (settled) return settled;
-  const tasks = (related?.tasks || []).filter(activeDoc),
+  const tasks = (related?.tasks || []).filter(flowForOverview.activeDoc),
     stocks = related?.stocks || [],
-    drafts = (related?.deliveries || []).filter((d) => activeDoc(d) && d.status === 'draft');
+    drafts = (related?.deliveries || []).filter((d) => flowForOverview.activeDoc(d) && d.status === 'draft');
   const open = tasks.filter((t) => t.status === 'confirmed' && unfinished(t));
   const ctx: PlanContext = {
     order,

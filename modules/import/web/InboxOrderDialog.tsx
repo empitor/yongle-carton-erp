@@ -1,12 +1,24 @@
-import { lazy, Suspense, useEffect, useEffectEvent, type ComponentProps } from 'react';
+import { lazy, Suspense, useEffect, useEffectEvent } from 'react';
 import { errorMessage } from '../../core/shared/index';
 import type { Order } from '../../sales/shared/index.js';
 import { salesApi } from '../../sales/web/index';
-import { emit, notify, useLoad, type Slots } from '../../core/web/index';
+import { emit, notify, useLoad } from '../../core/web/index';
 
-/** 插槽 InboxOrderDialog 的参数（modules/core/web/slots.tsx）：收件箱页传进来的一条收件、原件地址和标记已处理的办法 */
-type Props = ComponentProps<NonNullable<Slots['InboxOrderDialog']>>;
-type Row = Props['row'];
+type Row = {
+  id: number;
+  version: number;
+  status: string;
+  senderName: string;
+  conversation: string;
+  text: string;
+  fileName: string | null;
+};
+type Props = {
+  row: Row;
+  fileUrl: string | null;
+  markConverted(item: Pick<Row, 'id' | 'version'>): Promise<unknown>;
+  close(): void;
+};
 
 // 订单编辑窗点了才下载，不进首屏
 const OrderEditor = lazy(() => import('../../sales/web/editor-pages').then((m) => ({ default: m.OrderEditor })));

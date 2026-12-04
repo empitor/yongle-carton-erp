@@ -1,6 +1,6 @@
 import { rows } from '../../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
-import { arrivalLineValue, deliveryLineValue } from '../../../flow/shared/index.js';
+import { financeFacts } from '../../../finance-facts/server/index.js';
 import { errorMessage, quantityUnits } from '../../../core/shared/index.js';
 import { one } from '../../../core/server/index.js';
 import { financeError } from '../base/core.js';
@@ -99,7 +99,7 @@ export function evaluateSource(
   )
     return { status: 'difference', problem: differenceProblem(source.status, doc, false), money: null };
   if (source.kind === 'stock') return { status: 'difference', problem: '请核对盘点调整金额及待处理财产损溢。', money: null };
-  return evaluateLines(source, doc, options.policy, options.taxTerms ?? partyTaxTerms(db));
+  return evaluateLines(source.kind, doc, options.policy, options.taxTerms ?? partyTaxTerms(db));
 }
 
 /** 税率、含税口径按明细、往来单位的默认依次取第一个写清了的（“未明确”不算），记下从哪来的 */
@@ -121,7 +121,7 @@ const priced = (exact: string, tax: { mode: string; rate: string }, rateSource: 
 
 /** 算一张单据逐行金额时的上下文：哪种单据、往来单位默认税率，逐行记下税率来源和提醒，缺资料时缺的是数量还是价格 */
 type LineContext = {
-  kind: SourceHead['kind'];
+  kind: Parameters<typeof financeFacts.sources.lineValue>[0];
   term: TaxTerms | undefined;
   taxSource: TaxSource[];
   warnings: string[];
@@ -142,8 +142,7 @@ function lineValue(context: LineContext, line: FinanceSourceLine, index: number)
       context.warnings.push('第 ' + (index + 1) + ' 行实到、合格或入库数量不一致，已按入库数量计价。');
     if (stockedUnits === 0) return { exact: '0', mode: '未税', rate: '0' };
   }
-  // 逐行金额和经营概况同一处算（shared/business 的 document-value.ts）
-  const value = context.kind === 'delivery' ? deliveryLineValue(line) : arrivalLineValue(line);
+  const value = financeFacts.sources.lineValue(context.kind, line);
   if ('lacking' in value) {
     context.lacking = value.lacking;
     financeError(value.message);
@@ -152,11 +151,11 @@ function lineValue(context: LineContext, line: FinanceSourceLine, index: number)
 }
 
 /** 送货、到货按明细算金额：缺税率的待补（先记理论金额），0 元的不挂往来，齐了的可记账（开票确认收入的送货等开票） */
-function evaluateLines(source: SourceKindStatus, doc: FinanceSourceDocument, policy: string, taxTerms: PartyTaxTerms): Evaluation {
-  const delivery = source.kind === 'delivery';
+function evaluateLines(kind: LineContext['kind'], doc: FinanceSourceDocument, policy: string, taxTerms: PartyTaxTerms): Evaluation {
+  const delivery = kind === 'delivery';
   // 资料待补时缺的是数量还是价格，按出错时正在算哪一步定，不去匹配报错文字：
   // 报错里碰巧带了“单位”“数量”（比如“缺少到货价格或计价单位”）也不会分错。
-  const context: LineContext = { kind: source.kind, term: undefined, taxSource: [], warnings: [], lacking: 'quantity' };
+  const context: LineContext = { kind, term: undefined, taxSource: [], warnings: [], lacking: 'quantity' };
   try {
     const lines = doc.lines;
     if (!lines?.length) financeError('缺少业务明细。');

@@ -1,31 +1,20 @@
 import { z } from 'zod';
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { type Store } from '../../core/server/index.js';
-import { AppError, many, parseStoredJson, previewDigest } from '../../core/server/index.js';
+import { AppError, many, previewDigest } from '../../core/server/index.js';
 import { deletionMirror, deletionOps, deletionPlanners, requireDeletionTables, requireRecordDeletionHook } from '../../core/server/index.js';
 import type { DeletionGraph, DeletionRow as Row } from '../../core/server/index.js';
 import { deletionBusiness, type DeletionSelection as Selection } from '../shared/deletion-business.js';
-import { impactList, inventoryFigures } from './deletion-impact.js';
+import { impactList, inventoryFigures, type RelatedFields } from './deletion-impact.js';
+import { inventoryDeletion } from './inventory-deletion.js';
 
 /*
  * 删除范围（删除引擎的规划部分，只读）：选了哪些记录，按数据库外键和各模块登记的删除规则（modules/core/server/records/deletion-rules.ts）
  * 算出连带删哪些行、解除哪些引用，带影响清单和范围摘要。真删在 database-maintenance.ts。
  */
 
-/** 业务记录的表：删它们记审计、记“删掉的记录”（database-maintenance.ts）；算“有没有独立影响”也看它们 */
-export const businessTables = new Set([
-  'customers',
-  'products',
-  'orders',
-  'suppliers',
-  'purchases',
-  'stock_items',
-  'flow_documents',
-]);
-
 /** 删除时改一行要写的值（列 → 新值） */
 type DeletionValues = Parameters<DeletionGraph['patch']>[2];
-type Mirror = NonNullable<ReturnType<typeof deletionMirror>>;
 /** 数据库外键：子表 table 的 from 列引用父表 parent 的 to 列 */
 type ForeignKey = { table: string; parent: string; from: string; to: string };
 
@@ -77,8 +66,7 @@ function planState(db: DatabaseSync, policy: Selection['inventoryPolicy']) {
   const rows = perTable((t) => deletionOps.readPlan(db, t));
   const removed = new Map<string, Set<number>>(),
     patches = new Map<string, Map<number, DeletionValues>>(),
-    // 单据 JSON 里解除的是哪种关联：影响清单按这个名字显示，不笼统写“单据内关联”
-    documentFields = new Map<string, Map<number, Set<string>>>();
+    relatedFields: RelatedFields = new Map();
   const gone = (t: string, row: Row) => removed.get(t)?.has(row.__rowid) ?? false;
   const remove = (t: string, row: Row) => {
     const set = entry(removed, t, () => new Set<number>());
@@ -86,15 +74,14 @@ function planState(db: DatabaseSync, policy: Selection['inventoryPolicy']) {
     set.add(row.__rowid);
     return true;
   };
-  const patch = (t: string, row: Row, value: DeletionValues) => {
+  const patch: DeletionGraph['patch'] = (t, row, value, related) => {
     const map = entry(patches, t, () => new Map<number, DeletionValues>());
     map.set(row.__rowid, { ...map.get(row.__rowid), ...value });
-  };
-  const noteDocumentField = (t: string, row: Row, field: string) =>
-    entry(entry(documentFields, t, () => new Map<number, Set<string>>()), row.__rowid, () => new Set<string>()).add(field);
-  const patchDocument = (t: string, row: Row, doc: unknown, field: string) => {
-    patch(t, row, { document: JSON.stringify(doc) });
-    noteDocumentField(t, row, field);
+    if (related) {
+      const byRow = entry(relatedFields, t, () => new Map<number, Map<string, Set<string>>>());
+      const byColumn = entry(byRow, row.__rowid, () => new Map<string, Set<string>>());
+      entry(byColumn, related.column, () => new Set<string>()).add(related.field);
+    }
   };
   // 标成要删的行里某一列的值；表里没有要删的行就不必读它（父表可能是存大文件的表）
   const removedRows = (t: string) => removed.get(t)?.size ? rows(t).filter((r) => gone(t, r)) : [];
@@ -106,12 +93,7 @@ function planState(db: DatabaseSync, policy: Selection['inventoryPolicy']) {
     rows,
     gone,
     remove,
-    // 规划规则直接改 document（没说是哪种关联）：影响清单里记成“单据内关联”，和说得出名字的并列
-    patch: (t, row, value) => {
-      patch(t, row, value);
-      if (Object.hasOwn(value, 'document')) noteDocumentField(t, row, 'document');
-    },
-    patchDocument,
+    patch,
     changed: (t, row) => ({ ...row, ...patches.get(t)?.get(row.__rowid) }),
     ids: (t) => new Set(removedRows(t).map((r) => r.id)),
     byId: perTable((t) => new Map<SQLOutputValue, Row>(rows(t).map((r) => [r.id, r]))),
@@ -128,7 +110,7 @@ function planState(db: DatabaseSync, policy: Selection['inventoryPolicy']) {
     g,
     patch,
     removedValues,
-    documentFields,
+    relatedFields,
     inventoryChoice: () => inventoryChoice,
     deletions: () =>
       [...removed].flatMap(([t, set]) =>
@@ -147,32 +129,19 @@ function planState(db: DatabaseSync, policy: Selection['inventoryPolicy']) {
 type PlanState = ReturnType<typeof planState>;
 
 /**
- * 镜像字段（外键列在 document 里的同名字段）只登记在单据表上（modules/flow/server/deletion.ts）：
- * 按库里的单据结构读出这一行现在的内容，清掉这个字段，交回要写的内容
- */
-function withoutMirror(row: Row, mirror: Mirror) {
-  const kind = deletionBusiness().flowKinds.find((k) => k === row.kind),
-    text = row.document;
-  if (!kind || typeof text !== 'string')
-    throw new Error('登记了镜像字段的只有单据表，这一行不是单据（rowid ' + row.__rowid + '）');
-  const content = parseStoredJson(deletionBusiness().documentContentSchema(kind), text, 'flow_documents.document（单据 ' + row.__rowid + '）');
-  return mirror.clear === 'remove'
-    ? Object.fromEntries(Object.entries(content).filter(([key]) => key !== mirror.field))
-    : { ...content, [mirror.field]: null };
-}
-
-/**
  * 数据库外键：拥有型子记录删除，可空引用解除，不把历史状态作为删除条件。
  * 这一步是通用的，夹在各模块登记的规划中间（FOREIGN_KEY_ORDER）。返回这一轮有没有标新的要删的行。
  */
 function foreignKeyStep(state: PlanState, facts: SchemaFacts) {
   const { g } = state;
-  // 可空的引用解除：列置空。这一列在 document 里还留着同名字段（镜像字段）的一起清掉：同一行的改动最后合成一句 UPDATE，
-  // 列和 document 同时变，表上核对两边一致的 CHECK 才过得去；影响清单里按这一列的叫法显示，不另算一项
+  // 外键和表主人登记的镜像一起清掉，合成一句 UPDATE。影响清单用这个外键列的叫法，不再算一项。
   const detach = (ref: ForeignKey, row: Row) => {
     state.patch(ref.table, row, { [ref.from]: null });
     const mirror = deletionMirror(ref.table, ref.from);
-    if (mirror) g.patchDocument(ref.table, row, withoutMirror(g.changed(ref.table, row), mirror), ref.from);
+    if (mirror) {
+      const { column, value } = mirror(g.changed(ref.table, row));
+      g.patch(ref.table, row, { [column]: value }, { column, field: ref.from });
+    }
   };
   return () => {
     let progress = false;
@@ -210,8 +179,8 @@ function selectedRows(db: DatabaseSync, table: string, selection: Selection) {
   if (new Set(selection.items.map((r) => r.id)).size !== selection.items.length)
     throw new AppError('重复选择记录。');
   return selection.items.map((item) => {
-    const r = deletionOps.readSelected(db, table, item.id);
-    if (!r || r.version !== item.version || (table === 'flow_documents' && r.kind !== selection.module))
+    const r = deletionOps.readSelected(db, table, item.id, selection.module);
+    if (!r || r.version !== item.version)
       throw new AppError('记录不存在或版本已改变，请刷新。', 409);
     return r;
   });
@@ -223,10 +192,10 @@ function independentImpact(table: string, selection: Selection, deletions: Delet
   return (
     deletions.some(
       ({ table: t, row: r }) =>
-        businessTables.has(t) && (t !== table || !selection.items.some((i) => i.id === r.id)),
+        !!deletionOps.recordPolicy(t) && (t !== table || !selection.items.some((i) => i.id === r.id)),
     ) ||
     updated > 0 ||
-    deletions.some((r) => r.table === 'stock_movements')
+    deletions.some((r) => deletionOps.independentImpact(r.table))
   );
 }
 
@@ -235,22 +204,23 @@ export function planDeletion(store: Store, raw: unknown) {
   // 各模块的删除规则由它们加载时登记；不按模块名点名，规划完按要删、要改的表查登记（下面 requireDeletionTables）
   const selection = deletionBusiness().deletionSelection.parse(raw),
     db = store.db;
-  const table = deletionBusiness().flowKinds.some((k) => k === selection.module) ? 'flow_documents' : selection.module;
+  const table = deletionBusiness().deletionModuleTable(selection.module);
   const facts = schemaFacts(db),
     state = planState(db, selection.inventoryPolicy);
   for (const r of selectedRows(db, table, selection)) state.g.remove(table, r);
   runPlanners(state.g, foreignKeyStep(state, facts));
   const deletions = state.deletions(),
     updates = state.updates();
-  // 预览时就查：要删、要改的每张表都有主人登记了写法；要删订单，要有模块登记删前配合（识别导入给导入记录打标记）
+  // 预览时核对主人登记的删改方法，以及它要求的删前配合。
   requireDeletionTables(new Set([...deletions, ...updates].map((r) => r.table)));
-  if (deletions.some((r) => r.table === 'orders')) requireRecordDeletionHook('orders');
-  const impact = impactList(state.g, deletions, updates, state.documentFields);
+  for (const deletedTable of new Set(deletions.map((r) => r.table)))
+    if (deletionOps.recordPolicy(deletedTable) === 'requires-hook') requireRecordDeletionHook(deletedTable);
+  const impact = impactList(state.g, deletions, updates, state.relatedFields);
   const digest = previewDigest({
     selection,
     deletions,
     updates,
-    stock: state.g.rows('stock_movements').map((r) => [r.id, r.delta_units, r.before_units, r.after_units]),
+    stock: inventoryDeletion().digest(state.g.rows),
   });
   return {
     selection,

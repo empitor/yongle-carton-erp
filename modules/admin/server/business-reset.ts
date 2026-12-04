@@ -168,7 +168,7 @@ export class BusinessReset {
 /** 各张表现在有多少条：各模块按自己的清空语句数（同名的表后数的为准） */
 function countTables(store: Store, includeFinance: boolean): Record<string, number> {
   return Object.fromEntries(
-    businessParticipants(includeFinance).flatMap((r) => Object.entries(resetCounts(store, r))),
+    businessParticipants(includeFinance).flatMap((r) => Object.entries(resetCounts(store, r, 'reported'))),
   );
 }
 

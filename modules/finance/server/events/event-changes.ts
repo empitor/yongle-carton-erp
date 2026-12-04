@@ -1,7 +1,5 @@
 import { rows } from '../../schema/rows.js';
-import { FINISHED_UNIT, RAW_UNIT } from '../../../core/shared/index.js';
-import { plainPrice } from '../../../core/shared/index.js';
-import { priceText, sizeText } from '../../../operations/shared/index.js';
+import { financeFacts } from '../../../finance-facts/server/index.js';
 import type { FinanceSourceDocument, FinanceSourceLine } from './source-snapshot.js';
 import { readSnapshot } from './source-snapshot.js';
 import type { DatabaseSync } from 'node:sqlite';
@@ -34,6 +32,7 @@ type Side = {
   theoretical?: number | null;
 };
 type Line = FinanceSourceLine;
+type PricedSource = Parameters<typeof financeFacts.sources.lineDisplay>[0];
 type Keyed = Map<string, { line: Line; index: number }>;
 
 /** “有差异”往前找原来那张凭证依据的内容时，最多沿着“上一条”找几步（一张单改几十次才会碰到） */
@@ -41,16 +40,8 @@ export const PREVIOUS_CHAIN_MAX = 50;
 
 const text = (value: unknown) => (value == null || value === '' ? '—' : String(value));
 const cents = (value: number | null) => (value == null ? '—' : centsText(value) + ' 元');
-/** 数量的单位：送货明细是“只”，到货明细是纸板的“张” */
-const unitOf = (line: Line) => line.unit ?? line.item?.unit ?? '';
-const withUnit = (quantity: unknown, line: Line) => {
-  const t = text(quantity);
-  const unit = unitOf(line);
-  return t === '—' || !unit ? t : t + ' ' + unit;
-};
-
 /** 明细行对得上的依据：送货按订单明细，到货按采购明细或库存品，都没有按行号 */
-const lineKey = (kind: string, line: Line, index: number) =>
+const lineKey = (kind: PricedSource, line: Line, index: number) =>
   kind === 'delivery'
     ? line.orderLineId != null
       ? 'o' + String(line.orderLineId)
@@ -67,28 +58,17 @@ const lineName = (line: Line, index: number) => {
 };
 
 /** 新增、删掉的行写一句它的数量和单价：送货按送货数量、单价“元/只”，到货按入库数量、单价按计价方式 */
-function brief(kind: string, line: Line) {
-  if (kind === 'delivery') {
-    const exact = line.unitPriceExact ?? line.unitPrice;
-    const price =
-      exact == null || exact === '' ? '—' : priceText(plainPrice(exact, 2), 'quantity', unitOf(line) || FINISHED_UNIT);
-    return '数量 ' + withUnit(line.quantity, line) + '，单价 ' + price;
-  }
-  const price =
-    line.unitPrice == null || line.unitPrice === ''
-      ? '—'
-      : priceText(line.unitPrice, line.priceBasis, unitOf(line) || RAW_UNIT);
-  return '数量 ' + withUnit(line.stockedQuantity ?? line.quantity, line) + '，单价 ' + price;
+function brief(kind: PricedSource, line: Line) {
+  const { quantity, unit, price } = financeFacts.sources.lineDisplay(kind, line);
+  const shown = text(quantity);
+  return '数量 ' + (shown === '—' || !unit ? shown : shown + ' ' + unit) + '，单价 ' + price;
 }
 
 /** 到货明细同一行比的几项：品名，按面积计价时纸板的长宽（金额跟着长宽走；按张计价不用比） */
 function arrivalLineFields(line: Line): [string, string][] {
   const fields: [string, string][] = [['品名', text(nameOf(line))]];
-  if (line.priceBasis === 'area') {
-    const board = line.item;
-    const size = { length: board?.length ?? null, width: board?.width ?? null, height: null, dimensionUnit: board?.dimensionUnit ?? null };
-    fields.push(['长宽', text(sizeText(size))]);
-  }
+  const size = financeFacts.sources.arrivalSize(line);
+  if (size !== null) fields.push(['长宽', text(size)]);
   return fields;
 }
 
@@ -96,7 +76,7 @@ function arrivalLineFields(line: Line): [string, string][] {
  * 同一张单据里几行对应同一个键（到货两行是同一种纸板、都没关联采购明细时，按库存品对应就是同一个键）：
  * 按出现的先后再编号（第几次出现），不然后一行会盖掉前一行，改了其中一行也列不出来。
  */
-const keyed = (kind: string, side: Side): Keyed => {
+const keyed = (kind: PricedSource, side: Side): Keyed => {
   const seen = new Map<string, number>();
   return new Map(
     (side.doc.lines ?? []).map((line, index) => {
@@ -127,12 +107,12 @@ function pairMoved(was: Keyed, now: Keyed) {
   return { pairOf, removed };
 }
 
-const added = (kind: string, line: Line, index: number): EventChange => ({
+const added = (kind: PricedSource, line: Line, index: number): EventChange => ({
   label: lineName(line, index) + '：新增',
   before: '—',
   after: brief(kind, line),
 });
-const dropped = (kind: string, line: Line, index: number): EventChange => ({
+const dropped = (kind: PricedSource, line: Line, index: number): EventChange => ({
   label: lineName(line, index) + '：删掉了',
   before: brief(kind, line),
   after: '—',

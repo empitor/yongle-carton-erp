@@ -1,5 +1,6 @@
+import { fieldRegistry } from '../../core/shared/index.js';
 import { orderTaxModeHint } from '../shared/order-tax.js';
-import { fieldLabel, salesRoundingForImport } from '../shared/index.js';
+import { salesRoundingForImport } from '../shared/index.js';
 import { FormField, FormSection } from '../../core/web/index';
 import OrderCosts from './OrderCosts';
 import OrderTaxRateField from './OrderTaxRateField';
@@ -66,24 +67,24 @@ export default function OrderMoreInfo({
 function OrderTerms({ extras, setExtras }: { extras: OrderExtras; setExtras(update: (value: OrderExtras) => OrderExtras): void }) {
   return (
     <FormSection title="供应方、税费和结算" columns={4}>
-      <FormField label={fieldLabel('supplierName')} span={2} hint="客户采购单上写的供货单位，可不填">
+      <FormField label={fieldRegistry.label('supplierName')} span={2} hint="客户采购单上写的供货单位，可不填">
         <input
           maxLength={100}
-          data-field={fieldLabel('supplierName')}
+          data-field={fieldRegistry.label('supplierName')}
           value={extras.supplierName}
           onChange={(e) => setExtras((v) => ({ ...v, supplierName: e.target.value }))}
         />
       </FormField>
       <OrderTaxRateField tax={extras} change={(taxRate) => setExtras((v) => ({ ...v, taxRate }))} />
-      <FormField label={fieldLabel('taxMode')} hint={orderTaxModeHint(extras.taxText, extras.taxMode)}>
+      <FormField label={fieldRegistry.label('taxMode')} hint={orderTaxModeHint(extras.taxText, extras.taxMode)}>
         <TaxModeSelect
-          label={fieldLabel('taxMode')}
+          label={fieldRegistry.label('taxMode')}
           blank="未填写"
           value={extras.taxMode}
           onChange={(taxMode) => setExtras((v) => ({ ...v, taxMode }))}
         />
       </FormField>
-      <FormField label={fieldLabel('roundingPolicy')} span={2} hint="不会自动加减税">
+      <FormField label={fieldRegistry.label('roundingPolicy')} span={2} hint="不会自动加减税">
         <select
           value={extras.roundingPolicy}
           onChange={(e) => {
@@ -98,7 +99,7 @@ function OrderTerms({ extras, setExtras }: { extras: OrderExtras; setExtras(upda
           ))}
         </select>
       </FormField>
-      <FormField label={fieldLabel('terms')} span="full">
+      <FormField label={fieldRegistry.label('terms')} span="full">
         <input
           maxLength={4000}
           value={extras.terms}

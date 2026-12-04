@@ -2,7 +2,7 @@ import { RAW_UNIT } from '../../core/shared/index.js';
 import { z } from 'zod';
 import { dateSchema } from '../../core/shared/index.js';
 import { positiveQuantity, quantityText } from '../../core/shared/index.js';
-import { noteText } from '../../operations/shared/operations.js';
+import { arrivalInput } from '../../operations/shared/index.js';
 /** 一次登记里不挂任务的完工最多几行 */
 const MAX_UNTASKED_LINES = 20;
 const id = z.number().int().positive();
@@ -54,7 +54,7 @@ const completionFields = z
     // 入哪个成品库存不用传：由任务的产品决定（一个产品只有一个，没有就新建、已归档的自动恢复）
     operator: z.string().trim().min(1).max(100).optional(),
     /** 批次备注：这次登记写的一句，记到生成的每张完工单的备注上，显示在成品库存的批次里 */
-    notes: noteText.default(''),
+    notes: arrivalInput.noteText.default(''),
     /**
      * 只登记、稍后核对入库：每张任务存成一张待入库的完工单，不动库存，之后逐张“核对入库”。
      * 拆分、领料分摊、批次备注和直接登记入库完全一样；不传就是直接登记并入库。

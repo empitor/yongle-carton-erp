@@ -106,7 +106,7 @@ export const moduleRegistries: readonly RegistryEntry[] = [
   { owner: '共用-基础', file: 'modules/core/shared/pages.ts', symbol: 'pageRegistry.register',
     what: '全站页面编号、标题、分组、查询参数解析和跨模块记录链接',
     whenMissing: '未登记页面调用 `pageHref`/`pageParams` 直接抛错' },
-  { owner: '共用-基础', file: 'modules/core/shared/user-errors.ts', symbol: 'registerFieldLookup',
+  { owner: '共用-基础', file: 'modules/core/shared/field-names.ts', symbol: 'fieldRegistry.register',
     what: '业务栏目中文名与带单位标题查表',
     whenMissing: '业务字段名退回字段代码，带单位标题返回 undefined（首屏构建检查守住业务栏目登记源码进入首屏）' },
   { owner: '删除归档', file: 'modules/lifecycle/server/records.ts', symbol: 'lifecycleRegistry.registerReader',
@@ -118,6 +118,12 @@ export const moduleRegistries: readonly RegistryEntry[] = [
   { owner: '删除归档', file: 'modules/lifecycle/server/lifecycle.ts', symbol: 'lifecycleRegistry.registerArchiveBlocker',
     what: '六类档案归档前拦截规则',
     whenMissing: '缺少任一条必需拦截规则时，归档直接报 500' },
+  { owner: '删除归档', file: 'modules/lifecycle/server/inventory-deletion.ts', symbol: 'lifecycleRegistry.registerInventoryDeletion',
+    what: '删除时的库存摘要、余额与流水数量由采购库存提供',
+    whenMissing: '预览或执行删除时直接报 500' },
+  { owner: '删除归档', file: 'modules/lifecycle/server/impact-display.ts', symbol: 'lifecycleRegistry.registerImpactDisplay',
+    what: '表主人提供删除影响清单上的流水方向和归并标记',
+    whenMissing: '没有额外标记，清单按记录的普通规则展示' },
   { owner: '客户产品订单', file: 'modules/sales/server/registry.ts', symbol: 'salesRegistry.registerFlow',
     what: '改单拦截与连带、删厂区待送货检查与历史送货清理、客户修改同步、订单已发数量与进度刷新',
     whenMissing: '触发订单、改客户或读进度时直接报 500，拒绝写入' },
@@ -127,6 +133,9 @@ export const moduleRegistries: readonly RegistryEntry[] = [
   { owner: '采购库存', file: 'modules/operations/server/registry.ts', symbol: 'operationsRegistry.registerFlow',
     what: '完整视图需要的单据事实、改采购单和库存品的连带、成品批次事实与登记到货',
     whenMissing: '依赖单据事实的读写直接报 500，拒绝写入' },
+  { owner: '采购库存', file: 'modules/operations/server/registry.ts', symbol: 'registerBatchExports',
+    what: '单据导出登记如何写入和移除订货批次的来源导出关联',
+    whenMissing: '创建带来源的批次或撤掉最后一张采购单时直接报 500，回滚变更' },
 ];
 
 export const notRegistry: readonly NotRegistry[] = [];

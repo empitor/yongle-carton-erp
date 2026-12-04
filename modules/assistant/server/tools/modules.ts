@@ -11,7 +11,7 @@ import type { StockItemView } from '../../../operations/shared/index.js';
 import { flowEntityPrefix } from '../../../operations/shared/index.js';
 import { assistantModules, stockKindOf, type AssistantModule } from '../../shared/index.js';
 import { DataManagementService } from '../../../admin/server/index.js';
-import { movementScope, operationsReads } from '../../../operations/server/index.js';
+import { operationsForAssistant, operationsReads } from '../../../operations/server/index.js';
 import { requireActor, type ToolContext } from './context.js';
 
 export type Module = AssistantModule;
@@ -59,7 +59,7 @@ function movementRows(ctx: ToolContext, movements = ctx.ops.views.movements()) {
 }
 /** 一笔流水：按它的库存品和日期圈出那几笔（采购库存的 movementScope），不读全部流水 */
 function movementRow(ctx: ToolContext, id: string) {
-  const scope = movementScope(ctx.store, id);
+  const scope = operationsForAssistant.movementScope(ctx.store, id);
   return scope ? movementRows(ctx, ctx.ops.views.movements(scope)).find((r) => r.id === id) : undefined;
 }
 /** 到货记录给助手看的样子（rows 和 row 共用）。 */

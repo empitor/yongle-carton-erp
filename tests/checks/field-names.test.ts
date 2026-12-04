@@ -1,5 +1,4 @@
-import { rows } from '../support/table-rows.js';
-// 栏目叫法只有一套（modules/sales/shared/field-names.ts 的栏目登记表，docs/界面/叫法词表.md“栏目叫法”）：
+// 栏目叫法只有一套（各模块登记，docs/界面/叫法词表.md“栏目叫法”）：
 // 1. 统一叫法时退掉的旧说法不许再出现在给人看的文字里（服务端、共用、页面的字符串和 JSX 文字），免得改回去；
 // 2. “哪个栏目指向哪张表”登记的都是库里真有的表。
 import assert from 'node:assert/strict';
@@ -7,8 +6,11 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import ts from 'typescript';
 import { all, scriptKind } from './module-refs.js';
-import { salesForImport } from '../../modules/sales/shared/index.js';
-import { fieldTables } from '../../modules/sales/shared/field-names.js';
+import { rows } from '../support/table-rows.js';
+import { fieldRegistry, fieldTitle } from '../../modules/core/shared/index.js';
+import { salesFields } from '../../modules/sales/shared/index.js';
+import { operationsFieldReferences } from '../../modules/operations/shared/index.js';
+import { flowForDataManagement } from '../../modules/flow/shared/index.js';
 
 /** 退掉的旧说法 → 现在的叫法。文字里出现这段就算（这些说法不会是别的词的一部分） */
 const retired: Record<string, string> = {
@@ -75,6 +77,7 @@ const allowed: Record<string, string> = {
     '单据信息格和模板“隐藏字段”的存储键（document_template_settings 里存着，改字要升级数据）；印出来换成登记表的叫法（printedInfoName）',
   'modules/flow/server/rules/arrivals.ts:不合格': '“含不合格品”是到货单的验收结果（全部合格 / 含不合格品），不是数量栏目的名字',
   'modules/flow/shared/flow-views.ts:不合格': '同上：验收结果的取值',
+  'modules/flow/shared/field-names.ts:计划送货': '送货安排日期的窄列简写定义，页面仍从登记表读取',
   'modules/finance/web/parties/StatementTab.tsx:差异说明': '对账单上和客户账对不上的说明，是财务自己的栏目，不是到货的差异原因',
   'modules/operations/schema/tables.ts:规格说明': '建表语句中的历史注释，生成的表结构文档照原文显示',
 };
@@ -101,7 +104,6 @@ function retiredIn(text: string): [string, string][] {
   ];
 }
 
-const registry = 'modules/sales/shared/field-names.ts';
 /** 整个文件里连一段旧说法都没有的不用解析（只为快：解析全部文件要一秒多） */
 const mayHaveRetired = (f: string) => {
   const raw = readFileSync(f, 'utf8');
@@ -110,7 +112,7 @@ const mayHaveRetired = (f: string) => {
 
 test('退掉的旧叫法不再出现在给人看的文字里（栏目叫法只从栏目登记表来）', () => {
   const found = all
-    .filter((f) => f !== registry && mayHaveRetired(f))
+    .filter(mayHaveRetired)
     .flatMap((f) =>
       textsOf(f).flatMap((text) =>
         retiredIn(text)
@@ -118,7 +120,7 @@ test('退掉的旧叫法不再出现在给人看的文字里（栏目叫法只�
           .map(([old, now]) => f + '：“' + old + '”改成“' + now + '”'),
       ),
     );
-  assert.deepEqual([...new Set(found)], [], '照 modules/sales/shared/field-names.ts 的叫法改；确实要留的在本测试 allowed 写明原因');
+  assert.deepEqual([...new Set(found)], [], '照所属模块登记的栏目叫法改；确实要留的在本测试 allowed 写明原因');
 });
 
 test('旧叫法的检查真的会拦：整段、片段、写法都认得出，正常的词放过', () => {
@@ -140,14 +142,23 @@ test('登记的旧说法例外都还用得着（文件还在、旧说法还在�
 
 test('“哪个栏目指向哪张表”登记的都是库里真有的表，栏目都有叫法', () => {
   const tables = new Set(Object.keys(rows));
+  const fieldTables = { ...salesFields.references, ...operationsFieldReferences, ...flowForDataManagement.references };
   assert.deepEqual(
-    Object.values(fieldTables).filter((t) => !tables.has(t)),
+    Object.values(fieldTables).map((ref) => ref.table).filter((table) => !tables.has(table)),
     [],
-    'modules/sales/shared/field-names.ts 的 fieldTables 写的表名在建表结构（modules/core/schema/rows.ts）里查不到',
+    '各模块登记的栏目引用在建表结构中都要能查到',
   );
   assert.deepEqual(
-    Object.keys(fieldTables).filter((k) => !salesForImport.fieldName(k)),
+    Object.keys(fieldTables).filter((k) => !fieldRegistry.name(k)),
     [],
     '指向表的栏目在栏目登记表里没有叫法',
   );
+});
+
+test('各模块登记的栏目按记录和层级查找，保留无上下文的通用叫法', () => {
+  assert.equal(fieldRegistry.label('quantity'), '数量');
+  assert.equal(fieldRegistry.short('quantity', { record: 'purchases', parent: 'lines' }), '订货');
+  assert.equal(fieldRegistry.label('quantity', { record: 'arrival', parent: 'lines' }), '实到数量');
+  assert.equal(fieldRegistry.label('name', { record: 'arrival', parent: 'item' }), '纸板名称');
+  assert.equal(fieldTitle('taxRate', { record: 'orders', parent: 'lines' }), '本项税率（%）');
 });

@@ -1,5 +1,6 @@
+import { fieldRegistry } from '../../core/shared/index.js';
 import { operationsForFlow } from '../../operations/shared/index.js';
-import { fieldLabel, fieldShort } from '../../sales/shared/index.js';
+import '../../sales/shared/index.js';
 import { DataTable, StatusChip, type Col } from '../../core/web/index';
 import { flowStatusTone } from './status-tone';
 import {
@@ -105,7 +106,7 @@ function warehouseCols(
       ? [
           {
             key: 'plan',
-            label: fieldShort('plannedDate', { record: 'delivery' }),
+            label: fieldRegistry.short('plannedDate', { record: 'delivery' }),
             // 计划日：没写计划日的按单据日期，和详情、生产页同一个 planDate
             render: (r) => (
               <>
@@ -116,7 +117,7 @@ function warehouseCols(
           } satisfies Col<WarehouseRow>,
         ]
       : []),
-    { key: 'actual', label: fieldLabel('date', { record: kind === 'arrival' ? 'arrival' : 'delivery' }), render: (r) => actualOf(kind, r) || '—' },
+    { key: 'actual', label: fieldRegistry.label('date', { record: kind === 'arrival' ? 'arrival' : 'delivery' }), render: (r) => actualOf(kind, r) || '—' },
     statusColumn(kind),
   ];
 }

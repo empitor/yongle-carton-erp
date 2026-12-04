@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import type { arrivalLineStatus } from '../../operations/shared/stock-kinds.js';
+import {
+  type arrivalLineStatus, purchaseBusinessStatuses, purchaseDisplay, operationsForFlow,
+  purchaseViewSchema, stockItemViewSchema,
+} from '../../operations/shared/index.js';
 import type { FlowKind } from './flow-kinds.js';
 import { flowContentSchema, flowViewSchema } from './flow-document.js';
 import { receiptEventSchema } from './flow-views.js';
-import { arrivalProgresses, purchaseBusinessStatuses } from '../../operations/shared/operations.js';
-import { purchaseViewSchema, receiptLineSchema, stockItemViewSchema } from '../../operations/shared/stock-flow-views.js';
 import { arrivalLineSchema } from './physical-flow.js';
 
 /*
@@ -69,10 +70,10 @@ const purchaseImpact = z.strictObject({
   version: z.number(),
   businessStatus: z.enum(purchaseBusinessStatuses),
   lines: z.array(purchaseLineImpact),
-  arrivalProgress: z.enum(arrivalProgresses),
+  arrivalProgress: z.enum(purchaseDisplay.arrivalProgresses),
 });
 /** 到货预览里替代单的一行：和到货记录的行同一个样子，只是验收数、金额照替代单内容（没写就没有） */
-const arrivalLine = receiptLineSchema.extend({
+const arrivalLine = operationsForFlow.receiptLineSchema.extend({
   acceptedQuantity: arrivalLineSchema.shape.acceptedQuantity,
   rejectedQuantity: arrivalLineSchema.shape.rejectedQuantity,
   stockedQuantity: arrivalLineSchema.shape.stockedQuantity,

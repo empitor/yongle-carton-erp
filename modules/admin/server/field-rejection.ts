@@ -1,5 +1,6 @@
+import { fieldRegistry } from '../../core/shared/index.js';
 import { dataManagementFieldName } from '../shared/managed-fields.js';
-import { fieldLabel } from '../../sales/shared/index.js';
+import '../../sales/shared/index.js';
 import type { FieldPath } from './input-fields.js';
 import { readableIssues } from './record-edit-rules.js';
 // 数据管理保存时补丁里有录入结构不收的栏目（input-fields.ts 的 rejectedFields 找出来的）：怎么说清是哪一格。
@@ -89,7 +90,7 @@ const STOCK_HINT = '库存数量请登记盘点';
 const STATUS_HINT = '单据状态请用确认、取消、撤销';
 /** 送货单的收货信息由所选收货厂区带出：直接写这几格时说清去改选收货厂区，不说“系统算出来的” */
 const SITE_KEYS = new Set(['siteName', 'contact', 'phone', 'address']);
-const SITE_HINT = '要换收货信息请改选' + fieldLabel('siteId');
+const SITE_HINT = '要换收货信息请改选' + fieldRegistry.label('siteId');
 const fromSite = (module: string, path: FieldPath) => module === 'delivery' && path.length === 1 && SITE_KEYS.has(String(path[0]));
 
 const own = (table: Record<string, string>, key: string) => (Object.hasOwn(table, key) ? table[key] : undefined);
@@ -111,7 +112,7 @@ export function rejectionText(module: string, rejected: { changed: FieldPath[]; 
   const issues = [
     ...rejected.changed.map((path) => ({
       path,
-      message: fromSite(module, path) ? '由所选' + fieldLabel('siteId') + '带出，不能直接改' : '是系统算出来的，不能改',
+      message: fromSite(module, path) ? '由所选' + fieldRegistry.label('siteId') + '带出，不能直接改' : '是系统算出来的，不能改',
     })),
     ...rejected.unknown.map((path) =>
       named(path, module) ? { path, message: '这里不收这一项' } : { path: path.slice(0, -1), message: '有系统不认识的栏目' },

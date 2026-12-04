@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { flowActions } from '../../modules/flow/server/index.js';
 import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
-import { today } from '../../modules/core/shared/domain.js';
+import { today } from '../../modules/core/shared/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { AppError, type Actor } from '../../modules/core/server/index.js';

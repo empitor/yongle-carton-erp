@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { many } from '../../modules/core/server/index.js';
 import { customerSchema } from '../../modules/sales/shared/index.js';
-import { flowStatusLabel } from '../../modules/flow/shared/physical-flow.js';
+import { flowStatusText } from '../../modules/flow/shared/index.js';
 import { manualWrite } from '../support/business-base-fixture.js';
 import { splitDeliveryFixture } from '../support/maintenance-fixture.js';
 import { orderOf, trackedOrderOf } from '../support/flow-fixture.js';
@@ -46,15 +46,15 @@ test('改订单客户拆分已出库、已送达的送货单：拆出来的新�
       b = f.order([100]);
     const shipped = f.ship([{ order: a }, { order: b }], { plannedDate: '2026-10-26' });
     const delivered = f.flow.markDelivered(shipped.id, { version: shipped.version }, f.who);
-    assert.equal(flowStatusLabel(delivered), '已送达');
+    assert.equal(flowStatusText(delivered), '已送达');
     const other = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '拆分送货更正客户' }));
     f.editOrder(a.id, { customerId: other.id });
     const split = f.deliveries().find((d) => d.customerId === other.id);
     assert.ok(split && split.id !== delivered.id, '拆出了一张新送货单');
     for (const k of ['date', 'plannedDate', 'confirmedBy', 'confirmedAt', 'shippedAt', 'shippedBy', 'deliveredAt', 'deliveredBy'] as const)
       assert.equal(split[k], delivered[k], k + ' 沿用原单');
-    assert.equal(flowStatusLabel(split), '已送达', '拆出来的仍是已送达，不是送货中');
-    assert.equal(flowStatusLabel(f.flow.get(delivered.id)), '已送达');
+    assert.equal(flowStatusText(split), '已送达', '拆出来的仍是已送达，不是送货中');
+    assert.equal(flowStatusText(f.flow.get(delivered.id)), '已送达');
     assert.equal(f.balance(), 660000, '已有出库不重复扣减');
     assert.deepEqual(f.foreignKeys(), []);
   } finally {

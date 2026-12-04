@@ -2,8 +2,8 @@ import type { Store } from '../../core/server/index.js';
 import { AppError } from '../../core/server/index.js';
 import { OperationsService, OrderBatchService } from '../../operations/server/index.js';
 import { batchRows, defaultSchedule, formatStockSize, priceText, purchaseLinesOf, operationsForDocuments, sumMoney, type OrderBatchView, type PurchaseView, type ScheduleEntry, UNPRICED_TEXT } from '../../operations/shared/index.js';
-import { fieldLabel } from '../../sales/shared/index.js';
-import { displayAmount, quantityString, today } from '../../core/shared/index.js';
+import '../../sales/shared/index.js';
+import { fieldRegistry, displayAmount, quantityString, today } from '../../core/shared/index.js';
 import { docField, documentColumns } from '../shared/index.js';
 import { joinSpecification, type RawForm } from './forms.js';
 // 采购订货单要印的内容（只读，不写库）：一张或几张同一家供应商的采购单合成一份。
@@ -142,7 +142,7 @@ export function purchaseForm(store: Store, ids: number[], schedule?: ScheduleEnt
         documentColumns.name,
         documentColumns.specification,
         '单位',
-        fieldLabel('quantity', { record: 'purchases', parent: 'lines' }),
+        fieldRegistry.label('quantity', { record: 'purchases', parent: 'lines' }),
         documentColumns.unitPrice,
         documentColumns.amount,
       ],

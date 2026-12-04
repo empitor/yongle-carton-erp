@@ -12,7 +12,7 @@ import { DatabaseMaintenanceService } from '../../../lifecycle/server/index.js';
 import { recordEntities } from '../../../operations/shared/index.js';
 import { flowKindOfModule, moduleName, recordKindOf } from '../../shared/index.js';
 import { recordArchiveInputSchema } from '../../../core/shared/index.js';
-import { flowKinds } from '../../../flow/shared/index.js';
+import { flowDeletion, flowKinds } from '../../../flow/shared/index.js';
 import type { ToolPlan } from '../plan-rules.js';
 import { positive, type ToolContext } from './context.js';
 import { planTool } from './define.js';
@@ -189,7 +189,7 @@ function selectedNames(after: unknown, module: string) {
   const table = lifecycleForAssistant.deletionModuleTable(module);
   const own = previewRows
     .parse(after)
-    .impact.filter((r) => r.table === table && r.action === 'delete' && (table !== 'flow_documents' || r.kind === module));
+    .impact.filter((r) => r.table === table && r.action === 'delete' && (table !== flowDeletion.table || r.kind === module));
   return new Map(own.map((r) => [Number(r.id), r.name]));
 }
 /**

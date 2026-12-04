@@ -17,7 +17,7 @@ import { flowSources } from '../../modules/flow/server/index.js';
 import { assistantModules, moduleOfRecord, recordKindOf, stockKindOf } from '../../modules/assistant/shared/index.js';
 import { recordKinds } from '../../modules/flow/shared/index.js';
 import { productSchema } from '../../modules/sales/shared/index.js';
-import { operationsForAssistant } from '../../modules/operations/shared/index.js';
+import { stockKind } from '../../modules/operations/shared/index.js';
 
 const got = { record: z.looseObject({}), url: z.string() };
 
@@ -105,7 +105,7 @@ test('页面报全站记录种类：库存品按这一条是原材料还是成�
 test('模块叫法对照只有一份：每个助手模块换成全站记录种类再换回来还是它，页面会报的每种记录都有助手模块', () => {
   for (const m of assistantModules) assert.equal(moduleOfRecord(recordKindOf(m), stockKindOf(m)), m);
   for (const record of recordKinds) {
-    const kinds = record === 'stock_items' ? operationsForAssistant.stockKinds : [undefined];
+    const kinds = record === 'stock_items' ? stockKind.values : [undefined];
     for (const kind of kinds) assert.ok(moduleOfRecord(record, kind), record + (kind ?? ''));
   }
 });

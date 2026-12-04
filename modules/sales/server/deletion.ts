@@ -19,6 +19,7 @@ registerTableDeletion({
   module: '客户产品订单',
   tables: {
     customers: {
+      record: 'tracked',
       remove: (db, rowid) => db.prepare('DELETE FROM customers WHERE rowid=?').run(rowid),
       readForPlan: (db) => many(db, deletionOps.rowSchema, customersForDeletion),
       readSelected: (db, id) => one(db, deletionOps.rowSchema, customersForDeletion + ' WHERE id=?', id),
@@ -31,6 +32,7 @@ registerTableDeletion({
       readForPlan: (db) => many(db, deletionOps.rowSchema, 'SELECT rowid AS __rowid,id,customer_id,name FROM customer_sites'),
     },
     products: {
+      record: 'tracked',
       update(db, rowid, values) {
         switch (deletionOps.patchFields(values)) {
           case 'customer_id':
@@ -56,6 +58,7 @@ registerTableDeletion({
       ),
     },
     orders: {
+      record: 'requires-hook',
       remove: (db, rowid) => db.prepare('DELETE FROM orders WHERE rowid=?').run(rowid),
       readForPlan: (db) => many(db, deletionOps.rowSchema, ordersForDeletion),
       readSelected: (db, id) => one(db, deletionOps.rowSchema, ordersForDeletion + ' WHERE id=?', id),
@@ -148,10 +151,12 @@ registerReset({
       clear: (db) => db.exec('DELETE FROM order_lines'),
     },
     orders: {
+      systemStatusRank: 30,
       count: (db) => count(db, 'SELECT COUNT(*) AS n FROM orders'),
       clear: (db) => db.exec('DELETE FROM orders'),
     },
     products: {
+      systemStatusRank: 20,
       count: (db) => count(db, 'SELECT COUNT(*) AS n FROM products'),
       clear: (db) => db.exec('DELETE FROM products'),
     },
@@ -160,6 +165,7 @@ registerReset({
       clear: (db) => db.exec('DELETE FROM customer_sites'),
     },
     customers: {
+      systemStatusRank: 10,
       count: (db) => count(db, 'SELECT COUNT(*) AS n FROM customers'),
       clear: (db) => db.exec('DELETE FROM customers'),
     },

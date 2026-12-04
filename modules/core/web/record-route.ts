@@ -13,18 +13,12 @@ export const routeDates = ({ range, start, end }: RouteDates): RouteDates => ({
   end,
 });
 
-/** 列表几页从地址读的参数：这些列表和骨架（useRecordPage）挂在好几页上，按地址所在那一页的登记表读 */
-export type RecordRoute = RouteDates & {
-  q?: string;
-  scope?: string;
-  archived?: boolean;
-  status?: string;
-  customerId?: number;
-  unassigned?: boolean;
-  pending?: boolean;
-  kind?: string;
-  zero?: boolean;
-};
+type PageQuery = ReturnType<typeof pageParams>;
+type KeysOf<T> = T extends unknown ? keyof T : never;
+type ValueAt<T, K> = T extends unknown ? K extends keyof T ? T[K] : never : never;
+
+/** 当前页面的查询字段由页面登记提供。未登记页面没有查询值。 */
+export type RecordRoute = { [K in KeysOf<PageQuery>]?: ValueAt<PageQuery, K> };
 
 /** 地址所在那一页的参数（pageParams）；不是登记过的页面时都当没给 */
 export function recordRoute(hash = location.hash): RecordRoute {

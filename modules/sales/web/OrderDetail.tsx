@@ -1,4 +1,5 @@
-import { fieldLabel, orderTaxText } from '../shared/index.js';
+import { fieldRegistry } from '../../core/shared/index.js';
+import { salesTaxRead } from '../shared/index.js';
 import { Facts, Hint, Section, type BusinessSlotTypes, RecordKit, BusinessSlots } from '../../core/web/index';
 import OrderLinesView, { ORDER_LINES_TITLE } from './OrderLinesView';
 import { useProductFamily } from './useProductFamily';
@@ -35,7 +36,7 @@ export default function OrderDetail({ row, related }: { row: OrderRow; related: 
             items={[
               { label: '客户', value: row.customerName },
               { label: '客户采购单号', value: row.externalPurchaseOrder },
-              { label: fieldLabel('orderDate'), value: row.orderDate },
+              { label: fieldRegistry.label('orderDate'), value: row.orderDate },
               { label: '交货日期', value: row.deliveryDate },
               {
                 label: '金额',
@@ -45,7 +46,7 @@ export default function OrderDetail({ row, related }: { row: OrderRow; related: 
               },
               {
                 label: '税费',
-                value: orderTaxText(row),
+                value: salesTaxRead.orderTaxText(row),
               },
               { label: '供应方', value: row.supplierName, hidden: !row.supplierName },
               { label: '合同条件', value: row.terms, wide: true, hidden: !row.terms },

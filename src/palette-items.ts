@@ -1,9 +1,8 @@
-import { operationalSearchText } from '../modules/sales/shared/index.js';
+import { orderDisplayStatus, salesSearch } from '../modules/sales/shared/index.js';
 import { purchaseDisplay } from '../modules/operations/shared/index.js';
 import { readCatalog } from '../modules/core/web/index';
 import { salesCatalog } from '../modules/sales/web/index';
 import { operationsCatalog } from '../modules/operations/web/index';
-import { orderDisplayStatus } from '../modules/sales/shared/index.js';
 import { pageHref, pageTitle } from '../modules/core/shared/index';
 
 /** 顶栏搜索（CommandPalette）里的一条：分组、标题、提示、去哪、能搜的字 */
@@ -17,7 +16,7 @@ type Searched = Awaited<ReturnType<typeof readSearchCatalog>>;
 
 /**
  * 档案变成搜索条目：单号、名称是标题，客户、状态、联系人这些写在后面，关键词里带上能搜的字。
- * 客户、供应商按什么搜和各自的页面同一份（shared/business 的 operationalSearchText）。
+ * 客户、供应商按什么搜和各自的页面同一份（salesSearch.operationalSearchText）。
  */
 export function catalogItems({ orders, customers, products, purchases, suppliers }: Searched): PaletteItem[] {
   return [
@@ -45,7 +44,7 @@ export function catalogItems({ orders, customers, products, purchases, suppliers
       label: c.name,
       hint: c.contact || c.phone,
       target: pageHref('customers', { q: c.name }),
-      keywords: operationalSearchText(c),
+      keywords: salesSearch.operationalSearchText(c),
     })),
     ...products.map((p) => ({
       group: pageTitle('products'),
@@ -59,7 +58,7 @@ export function catalogItems({ orders, customers, products, purchases, suppliers
       label: s.name,
       hint: s.contact || s.phone,
       target: pageHref('suppliers', { q: s.name }),
-      keywords: operationalSearchText(s),
+      keywords: salesSearch.operationalSearchText(s),
     })),
   ];
 }

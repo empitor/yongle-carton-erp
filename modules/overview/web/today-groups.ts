@@ -108,7 +108,7 @@ export function specCheckOrders<S extends { id: number; mismatches?: readonly st
 
 /** AI 识别文件已经识别出内容了：动作是“核对”，否则是“识别” */
 const recognized = (w: AiFile) =>
-  !!w.hasDraft || w.markStatus === 'recognized' || ['recognized', 'draft'].includes(w.arrivalStatus ?? '');
+  !!w.hasDraft || ['recognized', 'draft'].includes(w.arrivalStatus ?? '');
 
 /** 一张订单的一行 */
 const orderRow = (o: TodayOrderRow, today: string, prefix = 'o'): TodayRowData => ({

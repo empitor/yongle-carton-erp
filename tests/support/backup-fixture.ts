@@ -13,7 +13,7 @@ import {
   one,
   readBackupManifest,
 } from '../../modules/core/server/index.js';
-import { ImportRepository } from '../../modules/import/server/repository.js';
+import { touchImportWorkspaceDb } from '../../modules/import/tests/import-support-fixture.js';
 import { customerSchema } from '../../modules/sales/shared/index.js';
 import { AuthManager } from '../../modules/accounts/server/index.js';
 import { z } from 'zod';
@@ -97,7 +97,7 @@ async function buildConfigBackup(root: string) {
   salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构配置库客户' }));
   store.close();
   new AuthManager(join(target, 'security', 'users.sqlite')).close();
-  new ImportRepository(join(target, 'ai-imports', 'workspaces.sqlite')).close();
+  touchImportWorkspaceDb(join(target, 'ai-imports', 'workspaces.sqlite'));
   const notes = openVersionedSqlite(join(target, 'notes', 'notes.sqlite'), fictionalNotes);
   notes.prepare('INSERT INTO notes(body) VALUES(?)').run(noteMarker);
   notes.close();
@@ -130,7 +130,7 @@ export async function configFixture() {
   const target = join(root, 'target'), local = join(root, 'config', 'local.sqlite');
   // 配置库打开过一次，位置才登记上（恢复时按位置认是哪个库）；复制出来的新位置要再打开一次
   new AuthManager(join(target, 'security', 'users.sqlite')).close();
-  new ImportRepository(join(target, 'ai-imports', 'workspaces.sqlite')).close();
+  touchImportWorkspaceDb(join(target, 'ai-imports', 'workspaces.sqlite'));
   openVersionedSqlite(join(target, 'notes', 'notes.sqlite'), fictionalNotes).close();
   return {
     root,

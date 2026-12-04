@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
-import { AppError, count as countRows, currentSchemaVersion, many, readBackupManifest, resetCounts, resetParticipants } from '../../../core/server/index.js';
+import { AppError, count as countRows, currentSchemaVersion, many, readBackupManifest, resetParticipants } from '../../../core/server/index.js';
 import { toolSpec } from './define.js';
 import { audit } from '../../../core/server/index.js';
 import { BusinessReset } from '../../../admin/server/index.js';
@@ -90,21 +90,18 @@ export function resetPreview(tools: SystemDeps, args: unknown, actor: Actor) {
     message: '这只是预览，什么都没删。',
   };
 }
-/** 系统状态列的主要记录（业务表），和这些表的主人模块 */
-const RECORD_TABLES = ['customers', 'products', 'orders', 'suppliers', 'purchases', 'stock_movements', 'inbox_items', 'product_marks'];
 const RECORD_MODULES = ['基础', '采购库存', '收件箱', '客户产品订单'] as const;
 /**
- * 主要记录数：业务表由各模块按自己登记的清空语句数（core 的 resetCounts，和一键清空预览同一个数法），
+ * 主要记录数：由各模块登记显示顺序，沿用一键清空预览用的计数函数。
  * 助手不直接数别的模块的表；会话数是助手自己的表。
  */
 function recordCounts(store: Store): Record<string, number> {
-  const counted = new Map(resetParticipants(RECORD_MODULES, ['财务']).flatMap((r) => Object.entries(resetCounts(store, r))));
-  const unregistered = (table: string): never => {
-    throw new Error('没有模块登记清空规则的表：' + table);
-  };
-  const countOf = (table: string) => counted.get(table) ?? unregistered(table);
+  const counted = resetParticipants(RECORD_MODULES, ['财务'])
+    .flatMap(({ tables }) => Object.entries(tables).flatMap(([table, rule]) => rule.systemStatusRank === undefined
+      ? [] : [{ table, rank: rule.systemStatusRank, rule }]))
+    .sort((a, b) => a.rank - b.rank);
   return {
-    ...Object.fromEntries(RECORD_TABLES.map((t) => [t, countOf(t)])),
+    ...Object.fromEntries(counted.map(({ table, rule }) => [table, rule.count(store.db)])),
     assistant_threads: countRows(store.db, 'SELECT COUNT(*) AS n FROM assistant_threads'),
   };
 }

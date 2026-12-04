@@ -7,8 +7,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../../modules/core/server/index.js';
-import { openBusinessDatabase, type UpgradeStep } from '../../modules/core/schema/index.js';
+import {
+  counters,
+  openBusinessDatabase,
+  seedLegacyMigrations,
+  versions,
+  type UpgradeStep,
+} from '../../modules/core/tests/core-support-fixture.js';
 import { customerSchema } from '../../modules/sales/shared/index.js';
+
+export { counters, versions };
 
 export const sha256 = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
 /** 读一个 PRAGMA 的值（结果第一列） */
@@ -17,8 +25,6 @@ export const one = (db: DatabaseSync, pragma: string) => {
   if (!row) throw new Error('PRAGMA ' + pragma + ' 没有结果');
   return Object.values(row)[0];
 };
-export const versions = (db: DatabaseSync) =>
-  db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((row) => Number(row.version));
 // node:sqlite 返回的行没有原型，展开成普通对象才能和字面量比较
 export const rowsOf = (db: DatabaseSync, table: string) =>
   db.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all().map((row) => ({ ...row }));
@@ -59,11 +65,10 @@ export function baselineDatabase(path: string) {
 /** 0.9.0 以前的旧库的样子：没有 application_id，版本记录只有两列、第 1～19 版 */
 export function legacyDatabase(path: string, upTo = 19) {
   const db = new DatabaseSync(path);
-  db.exec(`CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
-    CREATE TABLE customers(id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+  seedLegacyMigrations(db, upTo);
+  // 历史旧库样板（0.9.0 以前两列 customers 表），不对应当前表结构，保留在旧库样板里
+  db.exec(`CREATE TABLE customers(id INTEGER PRIMARY KEY, name TEXT NOT NULL);
     INSERT INTO customers(id,name) VALUES(1,'虚构旧客户');`);
-  const record = db.prepare("INSERT INTO schema_migrations(version,applied_at) VALUES(?,datetime('now'))");
-  for (let version = 1; version <= upTo; version++) record.run(version);
   db.close();
 }
 
@@ -122,12 +127,3 @@ export const rejects = (db: DatabaseSync, sql: string, args: Value[] = [], patte
 export const accepts = (db: DatabaseSync, sql: string, args: Value[] = []) =>
   assert.doesNotThrow(() => db.prepare(sql).run(...args), shown(sql, args));
 export const sha = (ch: string) => ch.repeat(64);
-
-/** sqlite_sequence 里每张表用过的最大编号 */
-export const counters = (db: DatabaseSync) =>
-  new Map(
-    db
-      .prepare('SELECT name, MAX(seq) AS seq FROM sqlite_sequence GROUP BY name')
-      .all()
-      .map((row) => [String(row.name), Number(row.seq)] as const),
-  );

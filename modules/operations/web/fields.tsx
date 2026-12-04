@@ -1,6 +1,6 @@
 import { SalesParts } from '../../sales/web/index';
 import { FormField } from '../../core/web/index';
-import { convertDimension, normalizeDimensionUnit, dimensionKeys, type DimensionUnit } from '../../sales/shared/index.js';
+import { normalizeDimensionUnit, type DimensionUnit, salesDimensions } from '../../sales/shared/index.js';
 import { operationsForFlow, sumMoney } from '../shared/index.js';
 import { UNPRICED_TEXT } from '../shared/index.js';
 import { displayAmount } from '../../core/shared/index';
@@ -9,7 +9,7 @@ import { displayAmount } from '../../core/shared/index';
 
 /** 一行采购算金额要的：数量、单价、计价方式，按面积时还要纸板的单位和尺寸 */
 type PricedLine = Parameters<typeof operationsForFlow.purchaseLineAmount>[0] & { unitPrice: string | null };
-type DimensionKey = (typeof dimensionKeys)[number];
+type DimensionKey = (typeof salesDimensions.dimensionKeys)[number];
 /** 尺寸字段读的：长、宽、高和尺寸单位（库存品编辑窗的表单里单位可能还是没认出来的原文） */
 type Sized = { length?: number | null; width?: number | null; height?: number | null; dimensionUnit?: string | null };
 /** 尺寸字段改的：一个边长，或者换单位时连同换算后的三个边长 */
@@ -73,12 +73,12 @@ export function DimensionFields({
 }) {
   const savedUnknown =
     saved === undefined
-      ? dimensionKeys.some((k) => value[k] != null)
-      : !!saved && !normalizeDimensionUnit(saved.dimensionUnit) && dimensionKeys.some((k) => saved[k] != null);
+      ? salesDimensions.dimensionKeys.some((k) => value[k] != null)
+      : !!saved && !normalizeDimensionUnit(saved.dimensionUnit) && salesDimensions.dimensionKeys.some((k) => saved[k] != null);
   const unit = value.dimensionUnit ? '（' + value.dimensionUnit + '）' : '';
   return (
     <>
-      {dimensionKeys
+      {salesDimensions.dimensionKeys
         .filter((k) => height || k !== 'height')
         .map((k) => (
           <FormField key={k} label={sizeLabels[k] + unit} required={required.includes(k)}>
@@ -101,7 +101,7 @@ export function DimensionFields({
             disabled={disabled}
             onChange={(to) => {
               const from = normalizeDimensionUnit(value.dimensionUnit);
-              const convert = (k: DimensionKey) => (from && to ? sizePatch(k, convertDimension(value[k] ?? null, from, to)) : {});
+              const convert = (k: DimensionKey) => (from && to ? sizePatch(k, salesDimensions.convertDimension(value[k] ?? null, from, to)) : {});
               change({ dimensionUnit: to, ...convert('length'), ...convert('width'), ...convert('height') });
             }}
           />

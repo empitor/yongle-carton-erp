@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h, type ReactElement } from 'react';
-import { DataRow } from '../../modules/core/web/DataTable.js';
+import { DataRow } from '../../modules/core/web/index.js';
 
 type RowProps = { onClick: (e: { target: EventTarget; currentTarget: EventTarget }) => void };
 

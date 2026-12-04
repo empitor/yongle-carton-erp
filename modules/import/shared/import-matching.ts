@@ -1,7 +1,9 @@
-import type { Customer, Product } from '../../sales/shared/index.js';
+import {
+  type Customer, type Product, normalizeDimensionUnit, normalizedDimensions, productsForCustomer,
+  salesDimensions, salesForImport,
+} from '../../sales/shared/index.js';
 import type { ImportMapping, MappingInvalidations } from './import-mapping.js';
 import type { OrderDraft } from './order-draft.js';
-import { dimensionKeys, salesForImport, salesFieldsForImport, normalizeDimensionUnit, normalizedDimensions, productsForCustomer } from '../../sales/shared/index.js';
 import { nameKey } from '../../core/shared/index.js';
 
 /** 识别结果对应客户、产品时比名字用的键（modules/core/shared/name-keys.ts 的 nameKey） */
@@ -127,9 +129,9 @@ export type ImportMatchData = {
 type Line = OrderDraft['lines'][number];
 function lineDimensions(line: Line) {
   const f = line.fields;
-  const explicit = dimensionKeys.map((k) => {
+  const explicit = salesDimensions.dimensionKeys.map((k) => {
     try {
-      return salesFieldsForImport.parseDimension(f[k].value);
+      return salesDimensions.parseDimension(f[k].value);
     } catch {
       return NaN;
     }
@@ -147,7 +149,7 @@ function lineDimensions(line: Line) {
   const tupleUnit = specUnit || (!specUnitUnknown && explicit.every((v) => v === null) ? unit : null);
   const tupleValues = tuple ? [tuple[1], tuple[2], tuple[3]].map(Number) : null;
   const rawTuple =
-    tupleValues && tupleValues.every((n) => salesForImport.dimensionValueSchema.safeParse(n).success) ? tupleValues : null;
+    tupleValues && tupleValues.every((n) => salesDimensions.dimensionValueSchema.safeParse(n).success) ? tupleValues : null;
   const fromTuple =
     rawTuple && tupleUnit
       ? normalizedDimensions({
@@ -181,7 +183,7 @@ export function blocksNewProduct(c: ProductCandidate) {
 }
 type LineFacts = { f: Line['fields']; dims: ReturnType<typeof lineDimensions>; name: string };
 type Notes = { reasons: string[]; conflicts: string[] };
-const dimensionConflicts: Record<(typeof dimensionKeys)[number], string> = {
+const dimensionConflicts: Record<(typeof salesDimensions.dimensionKeys)[number], string> = {
   length: '长不一致',
   width: '宽不一致',
   height: '高不一致',
@@ -211,7 +213,7 @@ function identityMatch({ f, name }: LineFacts, p: Product) {
 }
 /** 单位都明确：按换算后的尺寸逐边比，交回三边是否都一致 */
 function unitDimensionsMatch(dims: LineFacts['dims'], values: ReturnType<typeof normalizedDimensions>, notes: Notes) {
-  dimensionKeys.forEach((k, i) => {
+  salesDimensions.dimensionKeys.forEach((k, i) => {
     if (dims.explicit[i] !== null && values[i] !== null && values[i] !== dims.values[i])
       notes.conflicts.push(dimensionConflicts[k]);
   });
@@ -367,7 +369,7 @@ export function productMatchKey(line: Line) {
     importNameKey(f.productName.value || ''),
     specKey(f.specification.value || ''),
     dims.explicit.some((v) => v !== null && !Number.isFinite(v))
-      ? dimensionKeys.map((k) => f[k].value)
+      ? salesDimensions.dimensionKeys.map((k) => f[k].value)
       : dims.unit
         ? [...dims.values, dims.explicit.every((v) => v === null) ? dims.unit : 'known']
         : [...dims.explicit, importNameKey(f.dimensionUnit.value || '')],
@@ -416,7 +418,7 @@ export function invalidateImportMapping(
 export const productCandidateDetails = (p: Product) =>
   [
     p.name,
-    salesFieldsForImport.formatDimensions(p),
+    salesForImport.formatDimensions(p),
     p.customerProductCode && '料号 ' + p.customerProductCode,
     p.material && '材质 ' + p.material,
     p.flute && '楞型 ' + p.flute,

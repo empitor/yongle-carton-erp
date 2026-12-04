@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { flowFixture, clerk, localAdmin } from '../../../tests/support/flow-fixture.js';
-import { errorMessage } from '../../core/shared/error-message.js';
+import { errorMessage } from '../../core/shared/index.js';
 import { correctionFixture, ofKind, orderedPurchase, saveDoc } from '../../../tests/support/receive-fixture.js';
 import { documentCorrections } from '../server/index.js';
 import { AppError, count, type Actor } from '../../core/server/index.js';

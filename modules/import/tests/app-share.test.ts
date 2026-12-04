@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAppShare, type ShareReply } from '../web/app-share.js';
 import { MAX_FILE_BYTES, NOT_READY, TOO_LARGE, type UploadReport } from '../web/useUploadQueue.js';
-import type { NoticeTone } from '../../core/web/events.js';
+import type { NoticeTone } from '../../core/web/index.js';
 
 const offer = (shareId: string, names: string[], size = 3) => ({
   type: 'share-offer',

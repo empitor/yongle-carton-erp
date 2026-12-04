@@ -8,7 +8,7 @@ import fc from 'fast-check';
 import { z } from 'zod';
 import { Store, count, many } from '../../core/server/index.js';
 import { FinanceLedger } from '../server/ledger/ledger.js';
-import { exactText } from '../../core/shared/precision.js';
+import { exactText } from '../../core/shared/index.js';
 import { booked, deliveryDoc, ledgerBalance, maker, newSettings, physical, post } from '../../../tests/finance/finance-fixture.js';
 
 const entryRows = rows.fin_entries.pick({ voucher_id: true, account_code: true, debit: true, credit: true });

@@ -1,14 +1,14 @@
 import { rows } from '../../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { movementSource, movementSourceKinds, operationsForAssistant } from '../../shared/index.js';
+import { movementSource, movementSourceKinds, stockKind } from '../../shared/index.js';
 import { count, many } from '../../../core/server/index.js';
 
 type MovementOrigin = (typeof movementSourceKinds)[number];
 type MovementSign = 'in' | 'out';
 export type Cutoff = { ranAt: string; maxRowid: number };
 export type SourceExclusion = { kinds: readonly MovementOrigin[]; ids: readonly string[] };
-type MovementExclusion = { origin: MovementOrigin; sign?: MovementSign; stockKind?: (typeof operationsForAssistant.stockKinds)[number] };
+type MovementExclusion = { origin: MovementOrigin; sign?: MovementSign; stockKind?: (typeof stockKind.values)[number] };
 type MovementQuery = ({ dateRange: { from: string; to: string }; before?: never } | { before: string; dateRange?: never }) & {
   after?: Cutoff;
   cutoff?: Cutoff;
@@ -35,7 +35,7 @@ const movementRow = movement.pick({
   id: true, item_id: true, delta_units: true, source_kind: true, source_id: true,
   date: true, customer_order_id: true, notes: true,
 }).extend({
-  stock_name: item.shape.name, kind: z.enum(operationsForAssistant.stockKinds), unit: item.shape.unit, product_id: item.shape.product_id,
+  stock_name: item.shape.name, kind: z.enum(stockKind.values), unit: item.shape.unit, product_id: item.shape.product_id,
 });
 type MovementRow = z.output<typeof movementRow>;
 const movementColumns = `m.id,m.item_id,m.delta_units,m.source_kind,m.source_id,m.date,m.customer_order_id,m.notes,

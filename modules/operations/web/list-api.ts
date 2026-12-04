@@ -1,4 +1,4 @@
-import { movementTypes, purchaseStatuses, operationsForAssistant, type OperationsApi } from '../shared/index.js';
+import { purchaseStatuses, type OperationsApi, stockKind, movementListFilters } from '../shared/index.js';
 import type { RecordSort } from '../../core/shared/index';
 import { call } from '../../core/web/index';
 
@@ -64,7 +64,7 @@ export function loadStockItems(o: { range: string; kind: string; zeroOnly: boole
   return operations('GET /warehouse/items?withMetrics=1', {
     query: {
       archived: archivedOf(o.range),
-      kind: o.zeroOnly ? undefined : oneOf(operationsForAssistant.stockKinds, o.kind),
+      kind: o.zeroOnly ? undefined : oneOf(stockKind.values, o.kind),
       zero: o.zeroOnly ? '1' : undefined,
       supplierId: o.kind === 'raw' ? party : undefined,
       customerId: o.kind === 'raw' ? undefined : party,
@@ -86,8 +86,8 @@ export function loadMovements(o: {
 }) {
   return operations('GET /warehouse/movements?withMetrics=1', {
     query: {
-      kind: oneOf(operationsForAssistant.stockKinds, o.kind),
-      action: oneOf(movementTypes, o.action),
+      kind: oneOf(stockKind.values, o.kind),
+      action: oneOf(movementListFilters.movementTypes, o.action),
       start: o.start || undefined,
       end: o.end || undefined,
       q: o.search || undefined,

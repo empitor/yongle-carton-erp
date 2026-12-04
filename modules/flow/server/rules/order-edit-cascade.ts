@@ -3,7 +3,8 @@ import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError, audit } from '../../../core/server/index.js';
 import { quantityUnits } from '../../../core/shared/index.js';
 import type { Order } from '../../../sales/shared/index.js';
-import { flowForDataManagement, flowEntity, flowStatus, lifecycleFields, type FlowDocView } from '../../shared/index.js';
+import { flowEntity, flowStatus, lifecycleFields, type FlowDocView } from '../../shared/index.js';
+import { deliverySites } from '../../shared/delivery-plan.js';
 import { movementSource } from '../../../operations/shared/index.js';
 import { operationsReads, stockLedger } from '../../../operations/server/index.js';
 import { referencingDocuments } from '../documents/document-lookups.js';
@@ -179,7 +180,7 @@ export function moveDeliveries(store: Store, job: CustomerChange) {
  * 留着当时的厂区名、地址、联系人、联系方式，只清厂区编号（货当时送到哪儿，单上记的才是事实；和删厂区同一个做法）
  */
 function movedDestination(store: Store, d: Delivery, customerId: number) {
-  const destination = { customerId, siteId: d.siteId, ...flowForDataManagement.deliverySites.changeCustomer(d.customerId, customerId) };
+  const destination = { customerId, siteId: d.siteId, ...deliverySites.changeCustomer(d.customerId, customerId) };
   if (d.status === flowStatus.draft) return { ...destination, ...deliveryDestination(store, destination, true) };
   return { ...destination, siteName: d.siteName, address: d.address, contact: d.contact, phone: d.phone };
 }
@@ -217,7 +218,7 @@ function splitDelivery(store: Store, job: CustomerChange & { d: Delivery; other:
   const created = flow.save(
     'delivery',
     {
-      ...d, customerId: after.customerId, ...flowForDataManagement.deliverySites.changeCustomer(d.customerId, after.customerId),
+      ...d, customerId: after.customerId, ...deliverySites.changeCustomer(d.customerId, after.customerId),
       lines: affected, requestId: randomUUID(),
     },
     actor,

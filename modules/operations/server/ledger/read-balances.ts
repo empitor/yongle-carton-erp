@@ -1,7 +1,7 @@
 import { rows } from '../../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { operationsForAssistant } from '../../shared/index.js';
+import { stockKind } from '../../shared/index.js';
 import { many } from '../../../core/server/index.js';
 import { excludingSources, recordingArgs, sourceExclusionArgs, throughRecording, type Cutoff, type SourceExclusion } from './read-movements.js';
 
@@ -11,7 +11,7 @@ type NonzeroBalanceQuery = BalanceScope & { nonzeroOnly: true; eligibleThrough?:
 type BalanceQuery = EligibleBalanceQuery | NonzeroBalanceQuery;
 
 const stock = rows.stock_items;
-const eligibleBalance = stock.extend({ kind: z.enum(operationsForAssistant.stockKinds), qty: z.number() });
+const eligibleBalance = stock.extend({ kind: z.enum(stockKind.values), qty: z.number() });
 const nonzeroBalance = z.object({ stockId: stock.shape.id, name: stock.shape.name, unit: stock.shape.unit, quantity: z.number() });
 const includedMovement = `m.date<? AND ${throughRecording} AND ${excludingSources}`;
 

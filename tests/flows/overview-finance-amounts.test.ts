@@ -4,19 +4,30 @@ import { sales, trackOrders } from '../../modules/sales/server/index.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { buildDashboard } from '../../modules/overview/server/dashboard.js';
-import { FinanceMonthly } from '../../modules/finance/server/reports/monthly.js';
+import { z } from 'zod';
+import { buildDashboard } from '../../modules/overview/server/index.js';
+import { readFinanceTool } from '../../modules/finance/server/index.js';
 import { flowActions } from '../../modules/flow/server/index.js';
+import { quantityUnits } from '../../modules/core/shared/index.js';
 import { maker, physical, deliveryDoc } from '../finance/finance-fixture.js';
 import { flowFinance } from '../finance/finance-flow-fixture.js';
 import { shipOnDocDate } from '../support/ship-date.js';
-import { clerk, orderOf } from '../support/flow-fixture.js';
-import { archiveDoc } from '../support/receive-fixture.js';
-import { buildToday } from '../../modules/overview/server/workbench.js';
-import { orderDashboard } from '../../modules/overview/server/dashboard.js';
-import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
-import { readSnapshot } from '../../modules/finance/server/events/source-snapshot.js';
-import { quantityUnits } from '../../modules/core/shared/index.js';
+import { clerk } from '../support/flow-fixture.js';
+import { readAs } from '../support/read-result.js';
+
+const yuanToCents = (yuan: string) => Math.round(Number(yuan) * 100);
+function monthlyCents(store: Parameters<typeof readFinanceTool>[0], period: string) {
+  const row = readAs(readFinanceTool(store, maker, 'finance.monthly', { period }, { record: () => {} }), {
+    theoreticalIncome: z.string(),
+    theoreticalExpense: z.string(),
+    ordered: z.string(),
+  });
+  return {
+    theoreticalIncome: yuanToCents(row.theoreticalIncome),
+    theoreticalExpense: yuanToCents(row.theoreticalExpense),
+    ordered: yuanToCents(row.ordered),
+  };
+}
 
 test('同一批单据（部分送货、上个月的送货、撤销的送货、更正过的到货、退货）：经营概况的送货金额、到货金额等于财务同月的理论收入、理论支出', async () => {
   const t = await flowFinance();
@@ -47,7 +58,7 @@ test('同一批单据（部分送货、上个月的送货、撤销的送货、�
     // 一张没写数量单位的送货单：算不出金额，两边都不计入合计，经营概况另计一张
     physical(f.store, 900, 'delivery', '2026-10-20', deliveryDoc('3', { line: { unit: '' } }));
     t.sync();
-    const month = new FinanceMonthly(f.store).get(maker, { period: '2026-10' });
+    const month = monthlyCents(f.store, '2026-10');
     const dashboard = buildDashboard(f.store, [], { start: '2026-10-01', end: '2026-10-31' }, '2026-10-31', { workbench: false });
     assert.deepEqual(
       [dashboard.deliveredCents, dashboard.overview.purchases.arrivedCents],
@@ -80,7 +91,8 @@ test('到货明细没写计价方式：照常核对入库，计价方式留空�
     assert.deepEqual([dashboard.overview.purchases.arrivedCents, dashboard.overview.purchases.arrivalUncomputed], [0, 1]);
     t.sync();
     const e = t.current(arrival.id);
-    assert.deepEqual([e.status, readSnapshot(e).missing], ['info_pending', ['price']], '财务按缺价格等人补');
+    const missing = readAs(JSON.parse(e.snapshot), { missing: z.array(z.string()) }).missing;
+    assert.deepEqual([e.status, missing], ['info_pending', ['price']], '财务按缺价格等人补');
   } finally {
     t.f.store.close();
   }
@@ -92,46 +104,11 @@ test('本月接单：财务月度台账和经营概况同一个口径，待确�
     const { f } = t;
     f.order(30, { orderDate: '2026-10-05', status: '待确认' });
     f.order(40, { orderDate: '2026-10-06', status: '已取消' });
-    const month = new FinanceMonthly(f.store).get(maker, { period: '2026-10' });
+    const month = monthlyCents(f.store, '2026-10');
     const october = trackOrders(f.store, sales(f.store).orders()).filter((o) => o.orderDate.startsWith('2026-10'));
     const dashboard = buildDashboard(f.store, october, { start: '2026-10-01', end: '2026-10-31' }, '2026-10-31', { workbench: false });
     assert.equal(month.ordered, dashboard.amountCents);
     assert.equal(month.ordered, 10000, '只算已确认的那张：100 只 × 1 元');
-  } finally {
-    t.f.store.close();
-  }
-});
-
-test('月度统计算上已归档的：发完货归档的订单、送货单和取消后归档的采购单照算，今日页、经营概况和财务的接单同一个数；列表不带已归档的', async () => {
-  const t = await flowFinance();
-  try {
-    const { f, order } = t;
-    const delivery = t.deliver('100');
-    const cancelled = f.ops.savePurchase(
-      { supplierId: f.supplier.id, orderDate: '2026-10-02', status: '已取消', lines: [{ stockItemId: f.raw.id, name: f.raw.name, unit: '张', quantity: '5', priceBasis: 'quantity' }] },
-      clerk,
-    );
-    const shippedBefore = buildToday(f.store, '2026-10-31').summary.monthShippedAmount;
-    archiveDoc(f.flow, delivery.id, false, clerk, f.flow.get(delivery.id).version);
-    const archive = (entity: 'orders' | 'purchases', id: number, version: number) =>
-      assert.ok(changeLifecycle(f.store, entity, { action: 'archive', items: [{ id, version }] }, clerk).results[0].success, entity);
-    archive('orders', order.id, orderOf(f.store, order.id).version);
-    archive('purchases', cancelled.id, cancelled.version);
-    // 已归档的待确认、已取消订单照样不算接单
-    for (const status of ['待确认', '已取消']) {
-      const extra = f.order(30, { orderDate: '2026-10-05', status });
-      archive('orders', extra.id, extra.version);
-    }
-    const today = buildToday(f.store, '2026-10-31');
-    assert.deepEqual([today.summary.monthOrderCents, today.summary.monthShippedAmount], [10000, shippedBefore]);
-    const overview = orderDashboard(f.store, { start: '2026-10-01', end: '2026-10-31' });
-    assert.deepEqual([overview.count, overview.amountCents], [1, 10000], '有效订单只有发完货的那张');
-    assert.deepEqual([overview.overview.orders.total, overview.overview.orders.archived], [3, 3], '订单总数含已归档 3 张');
-    const archivedByStatus = Object.fromEntries(overview.byStatus.map((s) => [s.status, [s.count, s.archived]]));
-    assert.deepEqual([archivedByStatus['已发货'], archivedByStatus['待确认'], archivedByStatus['已取消']], [[1, 1], [1, 1], [1, 1]]);
-    assert.deepEqual([overview.overview.purchases.total, overview.overview.purchases.archived], [2, 1], '期间采购单含取消后归档的那张');
-    assert.equal(new FinanceMonthly(f.store).get(maker, { period: '2026-10' }).ordered, overview.amountCents);
-    assert.deepEqual([overview.recentOrders.length, overview.overview.purchases.recent.map((p) => p.id).includes(cancelled.id)], [0, false]);
   } finally {
     t.f.store.close();
   }

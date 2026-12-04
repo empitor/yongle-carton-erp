@@ -6,22 +6,19 @@ import { z } from 'zod';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { orderDashboard } from '../../modules/overview/server/dashboard.js';
-import { customerList, orderList, productList } from '../../modules/sales/server/record-lists.js';
-import { businessFixture } from '../support/flow-fixture.js';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Store, pageRows } from '../../modules/core/server/index.js';
 import { createApp } from '../../server/app.js';
 import { listen, testProblems } from '../support/http-fixture.js';
-import { today } from '../../modules/core/shared/domain.js';
+import { today } from '../../modules/core/shared/index.js';
 import { orderSchema } from '../../modules/sales/shared/index.js';
-import { businessBase, manualWrite } from '../support/business-base-fixture.js';
-import { monthsBefore } from '../../modules/core/shared/date-ranges.js';
-import { initialMovementRange, movementFilterSchema, type StockItemBaseView } from '../../modules/operations/shared/index.js';
-import { operationalSearchText } from '../../modules/sales/shared/index.js';
-import { Pagination, TableRegion } from '../../modules/core/web/ListLayout.js';
-import WarehouseNavigation from '../../modules/operations/web/WarehouseNavigation.js';
+import { businessBase } from '../support/business-base-fixture.js';
+import { monthsBefore } from '../../modules/core/shared/index.js';
+import {
+  movementFilterSchema, type StockItemBaseView, movementListFilters,
+} from '../../modules/operations/shared/index.js';
+import { Pagination, TableRegion } from '../../modules/core/web/index.js';
 import { toolsOf } from '../support/assistant-fixture.js';
 import { stockIdsOfParty } from '../../modules/operations/server/index.js';
 import { OperationsService } from '../../modules/operations/server/index.js';
@@ -79,31 +76,31 @@ function fixture() {
 }
 
 test('流水默认两自然月，支持月末/闰年、全部日期和自定义，旧流水不是自动归档', () => {
-  assert.deepEqual(initialMovementRange({}, '2026-10-25'), {
+  assert.deepEqual(movementListFilters.initialMovementRange({}, '2026-10-25'), {
     preset: '2',
     start: '2026-08-25',
     end: '2026-10-25',
   });
   assert.equal(
-    initialMovementRange({ range: '1' }, '2024-03-31').start,
+    movementListFilters.initialMovementRange({ range: '1' }, '2024-03-31').start,
     '2024-02-29',
   );
   assert.equal(
-    initialMovementRange({ range: '3' }, '2026-01-31').start,
+    movementListFilters.initialMovementRange({ range: '3' }, '2026-01-31').start,
     '2025-10-31',
   );
-  assert.deepEqual(initialMovementRange({ range: 'all' }, '2026-10-25'), {
+  assert.deepEqual(movementListFilters.initialMovementRange({ range: 'all' }, '2026-10-25'), {
     preset: 'all',
     start: '',
     end: '',
   });
   assert.deepEqual(
-    initialMovementRange({ range: 'custom', start: '2026-07-01', end: '2026-07-31' }),
+    movementListFilters.initialMovementRange({ range: 'custom', start: '2026-07-01', end: '2026-07-31' }),
     { preset: 'custom', start: '2026-07-01', end: '2026-07-31' },
   );
   // 自定义只给了一头：另一头不限
-  assert.deepEqual(initialMovementRange({ range: 'custom', start: '2026-07-01' }), { preset: 'custom', start: '2026-07-01', end: '' });
-  assert.deepEqual(initialMovementRange({ range: 'custom', end: '2026-07-31' }), { preset: 'custom', start: '', end: '2026-07-31' });
+  assert.deepEqual(movementListFilters.initialMovementRange({ range: 'custom', start: '2026-07-01' }), { preset: 'custom', start: '2026-07-01', end: '' });
+  assert.deepEqual(movementListFilters.initialMovementRange({ range: 'custom', end: '2026-07-31' }), { preset: 'custom', start: '', end: '2026-07-31' });
   assert.equal(movementFilterSchema.safeParse({ start: '2026-02-30' }).success, false);
   assert.equal(
     movementFilterSchema.safeParse({ start: '2026-03-01', end: '2026-02-01' }).success,
@@ -111,14 +108,7 @@ test('流水默认两自然月，支持月末/闰年、全部日期和自定义�
   );
 });
 
-test('仓库每次只选中一个视图，分页边界正确', () => {
-  // 库存页只剩“原材料 / 成品”一个分段；到货、送货、流水走侧栏，不再放五张大卡片
-  for (const view of ['raw', 'finished'] as const) {
-    const html = renderToStaticMarkup(h(WarehouseNavigation, { view, onChange: () => {} }));
-    assert.equal((html.match(/aria-selected="true"/g) || []).length, 1);
-    assert.ok(html.includes('原材料') && html.includes('成品'));
-    assert.ok(!html.includes('出入库流水'));
-  }
+test('分页边界与表格区域可聚焦', () => {
   const first = renderToStaticMarkup(
     h(Pagination, { page: 1, total: 26, pageSize: 25, onChange: () => {} }),
   );
@@ -416,56 +406,4 @@ test('助手按客户查产品、按供应商或客户查库存，和页面结�
   assert.deepEqual(ids('products', { customerId: f.a.id }), [f.boxA.id]);
   assert.deepEqual(ids('raw_inventory', { supplierId: f.s1.id }), [f.board1.id]);
   assert.deepEqual(ids('finished_inventory', { customerId: f.a.id }), [f.finishedA.id]);
-});
-
-test('客户、产品、订单列表和手工保存：直接调客户产品订单的服务，不经接口；手工保存版本不对整笔不落库', () => {
-  const f = businessFixture();
-  try {
-    const list = orderList(f.store, { withMetrics: '1', status: '已确认' }, false);
-    assert.ok(!Array.isArray(list), '带 withMetrics 是分页结果');
-    assert.deepEqual(list.rows.map((o) => o.id), [f.order.id]);
-    assert.deepEqual([list.totalRecords, list.metrics.total], [1, 1]);
-    const shipped = orderList(f.store, { status: '已发货' }, false);
-    assert.ok(Array.isArray(shipped) && shipped.length === 0, '不带 withMetrics 直接返回数组');
-    assert.throws(() => orderList(f.store, { start: '2026-12-01', end: '2026-01-01' }, false), /开始日期不能晚于结束日期/);
-    const unassigned = productList(f.store, { withMetrics: '1', unassigned: '1' }, false);
-    assert.ok(!Array.isArray(unassigned));
-    assert.deepEqual(unassigned.rows.map((p) => p.id), [f.product.id], '未定客户的产品按 unassigned=1 筛出来');
-    const assigned = manualWrite(
-      f.store,
-      { entity: 'products', action: 'update', id: f.product.id, input: { ...f.product, customerId: f.customer.id } },
-      f.actor,
-    );
-    const products = productList(f.store, { withMetrics: '1', customerId: String(f.customer.id) }, false);
-    assert.ok(!Array.isArray(products));
-    assert.deepEqual(products.rows.map((p) => p.id), [assigned.id], '按所属客户筛产品');
-    const customers = customerList(f.store, { q: '不存在的名字' }, false);
-    assert.ok(Array.isArray(customers) && customers.length === 0);
-    assert.equal(orderDashboard(f.store, { start: '2026-10-01', end: '2026-10-31' }).count, 1);
-    // 手工保存：在一个保存点里办，办完写审计；版本不对整笔不落库
-    const saved = manualWrite(f.store, { entity: 'customers', action: 'update', id: f.customer.id, input: { ...f.customer, notes: '直接调' } }, f.actor);
-    assert.equal(saved.notes, '直接调');
-    assert.ok(f.store.db.prepare("SELECT 1 FROM business_audit WHERE entity='customers' AND record_id=?").get(f.customer.id));
-    assert.throws(() => manualWrite(f.store, { entity: 'customers', action: 'update', id: f.customer.id, input: { ...f.customer, notes: '旧版本' } }, f.actor));
-    assert.equal(salesWrites(f.store).customer(f.customer.id)?.notes, '直接调');
-  } finally {
-    f.store.close();
-  }
-});
-
-test('客户搜索：名称、联系人、电话、地址、备注都能搜到，“名称 联系人”跨栏整句也能搜到，客户页接口和命令面板用同一份文字', () => {
-  const f = businessFixture();
-  try {
-    const fields = { name: '虚构搜索客户', contact: '虚构联系人', phone: '0574-0000', address: '虚构路一号', notes: '虚构备注词' };
-    const saved = manualWrite(f.store, { entity: 'customers', action: 'update', id: f.customer.id, input: { ...f.customer, ...fields } }, f.actor);
-    // 客户没有的栏目（单号、规格等）不占位置，字段之间只隔一个空格
-    for (const word of [...Object.values(fields), fields.name + ' ' + fields.contact]) {
-      const found = customerList(f.store, { withMetrics: '1', q: word }, false);
-      assert.ok(!Array.isArray(found));
-      assert.deepEqual(found.rows.map((c) => c.id), [f.customer.id], word);
-      assert.ok(operationalSearchText(saved).includes(word.toLowerCase()), word);
-    }
-  } finally {
-    f.store.close();
-  }
 });

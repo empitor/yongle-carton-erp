@@ -1,5 +1,5 @@
 import { pageHref, pageRegistry } from '../../core/shared/index.js';
-import { stockKinds } from '../../operations/shared/stock-kinds.js';
+import { stockKind } from '../../operations/shared/index.js';
 import { flowNames } from './flow-display.js';
 
 const { flag, posInt, posInts, text, isoDate, oneOf, readDatePreset } = pageRegistry.params;
@@ -8,7 +8,7 @@ const productionViewValues = ['production'] as const;
 const onlyAll = ['all'] as const;
 const onlyPending = ['pending'] as const;
 const readListScope = oneOf(listScopes);
-const readStockKind = oneOf(stockKinds);
+const readStockKind = oneOf(stockKind.values);
 
 const readProduction = (p: URLSearchParams) => ({
   view: oneOf(productionViewValues)(p.get('view')),

@@ -5,6 +5,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { canUse, finalModules, lazyEntries, moduleChecks, modules, type ModuleRule } from '../../tests/checks/module-map.js';
 import { projectRegistryScan } from '../../tests/checks/module-registries.js';
 import { isServerPath, isSharedPath, isWebPath } from '../../tests/checks/module-refs.js';
+import { projectWebSlots } from '../../tests/checks/module-web-slots.js';
 import { code, docHeader, table } from './markdown.js';
 
 export const MODULE_DOC = 'docs/生成/模块表.md';
@@ -180,6 +181,11 @@ export function moduleDoc() {
     '下层模块对外暴露的登记口子（调用方由 `tests/checks/module-registries.ts` 扫描代码自动生成）：',
     '',
     ...registryTable(),
+    '### 前端插槽',
+    '',
+    '插槽取自 `modules/core/web/slots.tsx`，启动装配由 `src/slots.ts` 的类型检查核对。',
+    '',
+    ...table(['插槽', '装配时机'], projectWebSlots().map(({ name, always }) => [code(name), always ? '页面启动' : '安卓 App 启动'])),
     '## 终态',
     '',
     ...finalTable(),

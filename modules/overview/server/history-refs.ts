@@ -7,11 +7,8 @@ import { historyRefIds, type HistoryRefs } from '../shared/index.js';
  * self：这条记录自己（库存品的出入库要用它的单位）。
  */
 export function historyRefs(store: Store, details: unknown[], self?: { module: string; id: number }): HistoryRefs {
-  const ids = historyRefIds(details);
-  if (self?.module === 'stock_items' && !ids.stock_items.includes(self.id)) ids.stock_items.push(self.id);
   return Object.fromEntries(
-    Object.entries(ids)
-      .filter(([, refs]) => refs.length)
-      .map(([table, refs]) => [table, Object.fromEntries(registries.auditHistory.read(store, table, refs))]),
+    [...historyRefIds(details, self)]
+      .map(([table, refs]) => [table, Object.fromEntries(registries.auditHistory.read(store, table, [...refs]))]),
   );
 }

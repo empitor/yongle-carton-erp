@@ -8,7 +8,8 @@ import {
 import { deliverableOrder } from '../../../sales/shared/index.js';
 import { MAX_STOCK_UNITS } from '../../../operations/shared/index.js';
 import { type FlowKind } from '../../shared/index.js';
-import { arrivalSchema, flowForDataManagement, flowInput, type FlowDocument, type FlowDocView } from '../../shared/index.js';
+import { arrivalSchema, flowInput, type FlowDocument, type FlowDocView } from '../../shared/index.js';
+import { deliverySites } from '../../shared/delivery-plan.js';
 import { fail, taskOf } from '../documents/base.js';
 import type { ArrivalLine, Check, DeliveryLine, FlowCheck, FlowCommands, StockChange, StockItemRow } from '../documents/base.js';
 import { checkArrival } from './validate-arrival.js';
@@ -33,7 +34,7 @@ function inputDocument(kind: FlowKind, raw: unknown): FlowDocument {
       return { ...flowInput(kind, raw), kind };
     case 'delivery': {
       const v = flowInput(kind, raw);
-      return { ...flowForDataManagement.deliverySites.snapshot(undefined), ...v, plannedDate: v.plannedDate || v.date, kind };
+      return { ...deliverySites.snapshot(undefined), ...v, plannedDate: v.plannedDate || v.date, kind };
     }
   }
 }

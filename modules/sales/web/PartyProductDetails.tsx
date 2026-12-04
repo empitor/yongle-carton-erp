@@ -2,14 +2,14 @@ import { Facts, FormMessage, Hint, Loading, Section, useBusinessRevision, useLoa
 import ContactSection from './ContactSection';
 import { RecordKit } from '../../core/web/index';
 import ProductMarks from './ProductMarks';
-import { pageHref, plainPrice, priceFromCents } from '../../core/shared/index';
-import { salesFieldsForImport, dimensionKeys, fieldLabel, normalizeDimensionUnit } from '../shared/index.js';
+import { fieldRegistry, pageHref, plainPrice, priceFromCents } from '../../core/shared/index';
+import { normalizeDimensionUnit, salesForImport, salesDimensions } from '../shared/index.js';
 import RelatedOrderList from './RelatedOrderList';
 import { loadCustomerProducts } from './list-api';
 import { useProductFamily } from './useProductFamily';
 import type { RecordRowOf } from './record-rows';
 
-type Sized = Parameters<typeof salesFieldsForImport.formatDimensions>[0];
+type Sized = Parameters<typeof salesForImport.formatDimensions>[0];
 type Priced = { priceExact?: string | null; priceCents?: number | null };
 const PRODUCTS_SHOWN = 20;
 
@@ -58,7 +58,7 @@ const siteKeys = ['contact', 'phone', 'address', 'notes'] as const;
  */
 function CustomerSiteList({ sites }: { sites: RecordRowOf['customers']['sites'] }) {
   return (
-    <Section title={fieldLabel('sites')}>
+    <Section title={fieldRegistry.label('sites')}>
       <RecordKit.InfoBlocks className="rb-sites">
         {sites.map((site) => (
           <RecordKit.InfoBlock
@@ -69,7 +69,7 @@ function CustomerSiteList({ sites }: { sites: RecordRowOf['customers']['sites'] 
                 {site.isDefault && <small className="rb-site-default">默认</small>}
               </header>
             }
-            rows={siteKeys.filter((key) => site[key].trim()).map((key) => ({ label: fieldLabel(key), value: site[key] }))}
+            rows={siteKeys.filter((key) => site[key].trim()).map((key) => ({ label: fieldRegistry.label(key), value: site[key] }))}
           />
         ))}
       </RecordKit.InfoBlocks>
@@ -97,9 +97,9 @@ export function CustomerDetail({ row }: { row: RecordRowOf['customers'] }) {
 
 /** 尺寸：一个都没填时显示“—”，否则照原样写，单位没确认的会注明。 */
 export function productSize(row: Sized) {
-  return dimensionKeys.every((k) => row[k] == null) && !row.dimensionUnit
+  return salesDimensions.dimensionKeys.every((k) => row[k] == null) && !row.dimensionUnit
     ? ''
-    : salesFieldsForImport.formatDimensions(row);
+    : salesForImport.formatDimensions(row);
 }
 
 /**
@@ -114,7 +114,7 @@ export function productPrice(row: Priced) {
 /** 产品资料还缺哪几样（和“资料不全”的判断一致：尺寸和单位、材质、楞型）。 */
 function productMissing(row: RecordRowOf['products']) {
   const missing: string[] = [];
-  if (!dimensionKeys.every((k) => typeof row[k] === 'number' && row[k] > 0)) missing.push('长宽高');
+  if (!salesDimensions.dimensionKeys.every((k) => typeof row[k] === 'number' && row[k] > 0)) missing.push('长宽高');
   if (!normalizeDimensionUnit(row.dimensionUnit)) missing.push('尺寸单位');
   if (!row.material.trim()) missing.push('材质');
   if (!row.flute.trim()) missing.push('楞型');
@@ -143,7 +143,7 @@ export function ProductDetail({ row }: { row: RecordRowOf['products'] }) {
         <Facts
           items={[
             {
-              label: fieldLabel('customerId'),
+              label: fieldRegistry.label('customerId'),
               value: row.customerId ? (
                 <a href={pageHref('customers', { record: row.customerId })}>{row.customerName || '查看'}</a>
               ) : (
@@ -152,15 +152,15 @@ export function ProductDetail({ row }: { row: RecordRowOf['products'] }) {
             },
             { label: '尺寸', value: productSize(row) },
             {
-              label: fieldLabel('parentProductId'),
+              label: fieldRegistry.label('parentProductId'),
               value: parentId ? <a href={pageHref('products', { record: parentId })}>{family.nameOf(parentId) || '查看'}</a> : null,
               hidden: !parentId,
             },
-            { label: fieldLabel('customerProductCode'), value: row.customerProductCode },
-            { label: fieldLabel('material'), value: row.material },
-            { label: fieldLabel('flute'), value: row.flute },
-            { label: fieldLabel('priceExact'), value: productPrice(row) ? productPrice(row) + ' 元' : '' },
-            { label: fieldLabel('requirements'), value: row.requirements, wide: true },
+            { label: fieldRegistry.label('customerProductCode'), value: row.customerProductCode },
+            { label: fieldRegistry.label('material'), value: row.material },
+            { label: fieldRegistry.label('flute'), value: row.flute },
+            { label: fieldRegistry.label('priceExact'), value: productPrice(row) ? productPrice(row) + ' 元' : '' },
+            { label: fieldRegistry.label('requirements'), value: row.requirements, wide: true },
           ]}
         />
       </Section>

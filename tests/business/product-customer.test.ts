@@ -3,26 +3,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { z } from 'zod';
 import { salesWrites } from '../support/sales-writes.js';
 import { OperationsService } from '../../modules/operations/server/index.js';
-import { FlowService } from '../../modules/flow/server/index.js';
 import { DatabaseMaintenanceService, changeLifecycle } from '../../modules/lifecycle/server/index.js';
-import { ManagedRecords } from '../../modules/admin/server/managed-records.js';
 import { DataManagementService } from '../../modules/admin/server/index.js';
 import { auditTrail } from '../../modules/overview/server/index.js';
 import { createApp } from '../../server/app.js';
-import { systemCheck } from '../../modules/assistant/server/tools/system.js';
 import { customerSchema, nameWithCustomer, orderSchema, productSchema } from '../../modules/sales/shared/index.js';
 import { emptyImportMapping, type ImportWorkspaceView } from '../../modules/import/shared/index.js';
-import { deletionImpactView } from '../../modules/lifecycle/web/deletion-impact.js';
-import { lockedReason } from '../../modules/admin/web/field-rules.js';
+import { LifecycleParts } from '../../modules/lifecycle/web/index.js';
 import { pageActor, actor as baseActor, grant, superActor } from '../support/actor-fixture.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';
 import { createOrderWorkflowFixture } from '../support/assistant-workflow-fixture.js';
 import { imageFixture } from '../support/import-fixtures.js';
 import { listen, testProblems } from '../support/http-fixture.js';
-import { autoConfirmAssistant, systemDeps, toolsOf } from '../support/assistant-fixture.js';
+import { assistantFixture, autoConfirmAssistant, toolsOf } from '../support/assistant-fixture.js';
 import { readAs } from '../support/read-result.js';
 import { localAdministratorActor } from '../../modules/core/server/index.js';
 
@@ -107,17 +105,17 @@ test('规则 6：没下过单的产品随时可改客户；下过单的只能从
     assert.throws(() => salesWrites(store).updateProduct(productSchema.parse({ ...assigned, customerId: null }), assigned.id, assigned.version), /已经下过单，不能更改所属客户/);
     const renamed = salesWrites(store).updateProduct(productSchema.parse({ ...assigned, requirements: '加防水膜' }), assigned.id, assigned.version);
     assert.equal(renamed.requirements, '加防水膜');
-    const row = new ManagedRecords(store, new OperationsService(store), new FlowService(store)).list('products').find((r) => r.record.id === renamed.id);
+    const row = new DataManagementService(store).list('products', localAdmin).records.find((r) => r.record.id === renamed.id);
     assert.equal(row?.record.ordered, true);
-    assert.ok(lockedReason('customerId', {}, '', { module: 'products', record: row?.record ?? null, refs: null })?.includes('已经下过单'));
   } finally {
     store.close();
   }
 });
 
 test('规则 2、5、7：成品库存带客户名；删客户置空产品并标“变成没定客户”，归档不连带；体检列未定客户产品', async () => {
-  const base = businessBase(editor);
-  const { store } = base;
+  const f = assistantFixture();
+  const base = businessBase(editor, f.store);
+  const { store } = f;
   const server = await listen(createApp(store, { problems: testProblems() }));
   try {
     const a = base.customer({ name: '虚构东海包装' });
@@ -137,7 +135,10 @@ test('规则 2、5、7：成品库存带客户名；删客户置空产品并标�
     });
     assert.equal(detail.ordered, true);
     assert.deepEqual(detail.orderedCustomers, ['虚构东海包装', '虚构明远食品']);
-    const check = systemCheck(systemDeps(store, []));
+    const check = readAs(f.manager.extras.read('system.check', {}, editor), {
+      healthy: z.boolean(),
+      unassignedProducts: z.object({ total: z.number(), items: z.array(z.object({ orderedCustomers: z.array(z.string()) })) }),
+    });
     assert.equal(check.healthy, true);
     assert.equal(check.unassignedProducts.total, 1);
     assert.deepEqual(check.unassignedProducts.items[0].orderedCustomers, ['虚构东海包装', '虚构明远食品']);
@@ -150,14 +151,16 @@ test('规则 2、5、7：成品库存带客户名；删客户置空产品并标�
     const delProd = base.product({ name: '待删客户产品', customerId: delCust.id });
     const maint = new DatabaseMaintenanceService(store);
     const preview = maint.preview({ module: 'customers', items: [{ id: delCust.id, version: delCust.version }] }, localAdmin);
-    assert.ok(deletionImpactView(preview).kept.some((k) => k.name === '待删客户产品' && k.note.includes('变成没定客户')));
+    const impactHtml = renderToStaticMarkup(h(LifecycleParts.DeletionImpact, { plan: preview }));
+    assert.match(impactHtml, /保留，只解除关联/);
+    assert.match(impactHtml, /待删客户产品[\s\S]*变成没定客户/);
     maint.delete({ module: 'customers', items: [{ id: delCust.id, version: delCust.version }], deletionDigest: preview.digest, requestId: randomUUID() }, localAdmin, 'test-session');
     const afterProd = salesWrites(store).product(delProd.id);
     assert.equal(afterProd?.customerId, undefined);
     assert.equal(afterProd?.version, delProd.version + 1);
   } finally {
     await server.close();
-    store.close();
+    f.close();
   }
 });
 

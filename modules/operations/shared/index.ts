@@ -1,15 +1,18 @@
 // 对外接口：别的模块只能从这里引用这个模块
-export { arrivalLineStatus, stockUnit } from './stock-kinds.js';
+import './field-names.js';
+import './pages.js';
+export { arrivalLineStatus, stockKind, stockUnit } from './stock-kinds.js';
 export { pendingPurchase, summarizeMovements } from './business-metrics.js';
 export type { MovementSummary } from './business-metrics.js';
 export { UNPRICED_TEXT, amountText, priceText, sizeText, specLine } from './display-text.js';
-export { flowEntityPrefix, initialMovementRange, isFlowMovementSource, matchesMovement, movementFilterSchema, movementLabels, movementSource, movementSourceKinds, movementTypeLabel, movementTypeOf, movementTypes } from './movement-filters.js';
+export { flowEntityPrefix, isFlowMovementSource, matchesMovement, movementFilterSchema, movementLabels, movementListFilters, movementSource, movementSourceKinds, movementTypeLabel, movementTypeOf } from './movement-filters.js';
 export type { MovementFilters } from './movement-filters.js';
-export { SUPPLIER_NAME_MAX, formatStockSize, purchaseBusinessStatuses, purchaseLineDocumentSchema, purchaseSchema, purchaseStatuses, requiredPurchaseSize, stockItemSchema, stockKindNames, sumMoney, supplierSchema } from './operations.js';
+export { SUPPLIER_NAME_MAX, formatStockSize, purchaseBusinessStatuses, purchaseLineDocumentSchema, purchaseSchema, purchaseStatuses, requiredPurchaseSize, stockItemSchema, sumMoney, supplierSchema } from './operations.js';
 export type { ArrivalItem, Supplier } from './operations.js';
 export { recordEntities } from './record-entities.js';
 export { operationsDeletion } from './deletion-display.js';
 export type { RecordEntity } from './record-entities.js';
+export { operationsFieldReferences } from './field-references.js';
 export { batchProgress, batchRowKey, batchRows, batchScheduleSchema, defaultSchedule, dueSegments, toScheduleEntries } from './order-batch.js';
 export type { BatchSourceLine, ScheduleEntry } from './order-batch.js';
 export { purchaseLinesOf } from './order-batch.js';
@@ -28,6 +31,7 @@ export { MAX_BATCH_PURCHASES, archivedQuerySchema, operationsListQuerySchema, or
 export { movementColumnsSchema, stockDocumentSchema, storedScheduleEntrySchema } from './operations-stored.js';
 export { operationsForAssistant } from './operations-for-assistant.js';
 export { operationsForFlow } from './operations-for-flow.js';
+export { arrivalInput } from './arrival-input.js';
 export { operationsForDocuments } from './operations-for-documents.js';
 export { purchaseDisplay } from './purchase-display.js';
 export { codeNames } from './record-choice-names.js';

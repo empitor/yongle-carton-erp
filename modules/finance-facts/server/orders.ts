@@ -1,8 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { salesReads } from '../../sales/server/index.js';
 
-/** 月度台账的接单记录，状态显示沿用订单上的原值。 */
-function between(db: DatabaseSync, from: string, to: string) {
+type Ordered = { id: number; number: string; date: string; party: string; amount: number; displayStatus: string };
+
+/** 月度台账只显示订单的状态文字；哪些订单计入接单由销售判定。 */
+function between(db: DatabaseSync, from: string, to: string): Ordered[] {
   return salesReads.ordersBetween(db, from, to).map((row) => ({
     id: row.id,
     number: row.number,

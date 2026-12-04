@@ -1,12 +1,15 @@
-import { purchaseDisplay } from '../../../operations/shared/index.js';
+import {
+  purchaseDisplay, pendingPurchase, purchaseBusinessStatuses, stockKind,
+} from '../../../operations/shared/index.js';
 // 只管：records.search、records.summarize 的筛选——能用的筛选键（给模型看的参数结构和执行时的校验同一份），
 // 和按筛选条件挑记录：各模块共用的条件读记录上的字段，订单、采购单、单据各自的状态、待办、日期范围用各自的类型。
 import { z } from 'zod';
 import { type Actor } from '../../../core/server/index.js';
 import { ISO_DATE_LENGTH, dateSchema } from '../../../core/shared/index.js';
-import { deliverableOrder, displayOrderStatuses, salesForAssistant } from '../../../sales/shared/index.js';
+import {
+  deliverableOrder, displayOrderStatuses, salesSearch, salesForAssistant,
+} from '../../../sales/shared/index.js';
 import { flowForAssistant, type FlowKind } from '../../../flow/shared/index.js';
-import { operationsForAssistant, pendingPurchase, purchaseBusinessStatuses } from '../../../operations/shared/index.js';
 import { MONTHS_MAX, fieldList, isFields, positive, type Fields, type ToolContext } from './context.js';
 import { stockKindOf } from '../../shared/index.js';
 import { recordRows, type Module, type ModuleRows } from './modules.js';
@@ -21,7 +24,7 @@ export const recordLifecycles = ['active', 'archived', 'all'] as const;
  * 按单号、名称、规格找都用 q。
  */
 const filterShape = {
-  q: z.string().max(salesForAssistant.SEARCH_MAX_LENGTH).optional(),
+  q: z.string().max(salesSearch.SEARCH_MAX_LENGTH).optional(),
   customerId: positive.optional(),
   unassigned: z.boolean().optional().describe('产品专用：只看还没定所属客户的产品'),
   supplierId: positive.optional(),
@@ -33,7 +36,7 @@ const filterShape = {
     .optional()
     .describe('状态，用页面上的叫法。订单可选：' + displayOrderStatuses.join('、')),
   businessStatus: z.enum(purchaseBusinessStatuses).optional(),
-  arrivalProgress: z.enum(operationsForAssistant.arrivalProgresses).optional(),
+  arrivalProgress: z.enum(purchaseDisplay.arrivalProgresses).optional(),
   shippingProgress: z.enum(salesForAssistant.shippingProgresses).optional(),
   pending: z.boolean().optional(),
   start: dateSchema.optional(),
@@ -42,7 +45,7 @@ const filterShape = {
   archived: z.boolean().optional(),
   lifecycle: z.enum(recordLifecycles).optional(),
   view: z.enum([...salesForAssistant.orderViews, 'all']).optional(),
-  kind: z.enum(operationsForAssistant.stockKinds).optional(),
+  kind: z.enum(stockKind.values).optional(),
   direction: z.enum(['in', 'out']).optional(),
 };
 export const FILTER_KEYS_HINT = '能用的筛选键：' + Object.keys(filterShape).join('、') + '；按单号、名称、规格找用 q，日期用 start、end。';

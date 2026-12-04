@@ -1,6 +1,9 @@
-import { matchesOperationalRecord } from './business-metrics.js';
+import { matchesOperationalRecord, pastDate } from './business-metrics.js';
 import { specification } from './specification.js';
 import { roundingPolicyLabels } from './domain.js';
-import { dimensionUnitNames } from './product-details.js';
+import { cmLimitIssue, dimensionUnitNames, dimensionUnitSchema, withinCmLimit } from './product-details.js';
 
-export const salesForOperations = { dimensionUnitNames, matchesOperationalRecord, roundingPolicyLabels, specification };
+export const salesForOperations = {
+  cmLimitIssue, dimensionUnitNames, dimensionUnitSchema, matchesOperationalRecord, pastDate,
+  roundingPolicyLabels, specification, withinCmLimit,
+};

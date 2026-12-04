@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../server/index.js';
 import { audit, viaEntry, Store } from '../../core/server/index.js';
-import { AUDIT_SOURCE } from '../../core/shared/audit-sources.js';
+import { AUDIT_SOURCE } from '../../core/shared/index.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 
 const NOW = '2026-11-15T03:04:05.678Z';

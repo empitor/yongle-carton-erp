@@ -12,7 +12,9 @@ import { listen, testProblems } from '../support/http-fixture.js';
 import { assistantMessageRoles, assistantRunStates } from '../../modules/assistant/server/conversation.js';
 import { markSourceKinds } from '../../modules/sales/shared/index.js';
 import { purchaseReturnStatuses, flowForDataManagement } from '../../modules/flow/shared/index.js';
-import { movementSourceKinds, purchaseBusinessStatuses } from '../../modules/operations/shared/index.js';
+import {
+  movementSourceKinds, purchaseBusinessStatuses, stockKind,
+} from '../../modules/operations/shared/index.js';
 import {
   Store,
   count,
@@ -37,7 +39,6 @@ import * as finance from '../../modules/finance/server/base/stored-values.js';
 import { flowSourceKinds } from '../../modules/flow/server/documents/sources.js';
 import { stockMovementActions } from '../../modules/operations/server/ledger/ledger.js';
 import { flowKinds } from '../../modules/flow/shared/index.js';
-import { operationsForAssistant } from '../../modules/operations/shared/index.js';
 import { attachmentKinds } from '../../modules/core/shared/assistant-attachments.js';
 import { auditSources } from '../../modules/core/shared/audit-sources.js';
 import { orderSchema, orderTaxModes, productSchema, salesForDataManagement } from '../../modules/sales/shared/index.js';
@@ -127,7 +128,7 @@ function enumOwners(): Record<string, readonly string[]> {
     // 归档标记、墓碑的记录种类不列枚举，由各模块登记（modules/core/server/records/kinds/record-kinds.ts，tests/record-kinds.test.ts 守）
     'business_audit.source': auditSources,
     // 采购库存
-    'stock_items.kind': operationsForAssistant.stockKinds,
+    'stock_items.kind': stockKind.values,
     'purchases.status': purchaseBusinessStatuses,
     'stock_movements.action': stockMovementActions,
     'stock_movements.source_kind': movementSourceKinds,

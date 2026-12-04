@@ -1,6 +1,6 @@
 import { flowForDataManagement, isFlowKind } from '../../flow/shared/index.js';
-import { orderTaxModes, productsForCustomer, salesForDataManagement, type FieldTable } from '../../sales/shared/index.js';
-import { codeNames, purchaseBusinessStatuses, purchaseDisplay } from '../../operations/shared/index.js';
+import { orderTaxModes, productsForCustomer, salesFields, salesForDataManagement } from '../../sales/shared/index.js';
+import { codeNames, operationsFieldReferences, purchaseBusinessStatuses, purchaseDisplay } from '../../operations/shared/index.js';
 import { FINISHED_UNIT, RAW_UNIT, type ApiJson } from '../../core/shared/index';
 import type { RecordRefs, RefOption } from './record-refs';
 import type { JsonObject, ManagedRecord } from './record-types';
@@ -28,26 +28,13 @@ export const centsTwins = new Set(['priceCents', 'unitPriceCents']);
 export const yuanFields = new Set(['priceExact', 'unitPriceExact']);
 export const timeFields = new Set(['plannedTime', 'actualTime']);
 type RefKind = keyof RecordRefs | 'source' | 'batch';
-/** 指向的表 → 编辑窗用哪一类候选（哪个栏目指向哪张表只在栏目登记表 modules/sales/shared/field-names.ts 登记） */
-const refKindOfTable: Record<FieldTable, RefKind> = {
-  customers: 'customers',
-  customer_sites: 'customerSites',
-  suppliers: 'suppliers',
-  products: 'products',
-  stock_items: 'stock_items',
-  orders: 'orders',
-  order_lines: 'orderLines',
-  purchase_lines: 'purchaseLines',
-  flow_documents: 'task',
-  flow_sources: 'source',
-  order_batches: 'batch',
+/** 各模块为自己的关联字段提供候选类别。 */
+const fieldReferences: Readonly<Record<string, { table: string; picker?: RefKind }>> = {
+  ...salesFields.references, ...operationsFieldReferences, ...flowForDataManagement.references,
 };
-/** 更正的原单只由更正写，编辑窗不出选择器 */
-const notPicked = new Set(['correctionOf']);
 /** 关联字段：显示名称或单号的可搜索选择器，不让人填编号；不是关联字段的是 undefined */
 export function refKind(key: string): RefKind | undefined {
-  const table = notPicked.has(key) ? undefined : salesForDataManagement.fieldTable(key);
-  return table && refKindOfTable[table];
+  return Object.hasOwn(fieldReferences, key) ? fieldReferences[key].picker : undefined;
 }
 /** 可以不关联的（选项里有“不关联”）；其余的必须选一个 */
 function optionalRef(module: string, key: string) {

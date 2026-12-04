@@ -1,10 +1,9 @@
-import { stockByProduct } from '../../operations/shared/index.js';
+import { stockByProduct, operationsForFlow } from '../../operations/shared/index.js';
 import { quantityString, quantityUnits, safeUnits } from '../../core/shared/index.js';
-import { closedOrder, deliverableOrder, effectiveOrder } from '../../sales/shared/domain.js';
-import { NO_DUE_DATE } from '../../operations/shared/schedule.js';
-import { lineSpecification, sameSpecification, specificationDifference } from '../../sales/shared/specification.js';
-import { normalizeDimensionUnit } from '../../sales/shared/product-details.js';
-import type { TrackedOrder } from '../../sales/shared/order-view.js';
+import {
+  type TrackedOrder, normalizeDimensionUnit, effectiveOrder, deliverableOrder, closedOrder,
+  salesForFlow, sameSpecification,
+} from '../../sales/shared/index.js';
 
 /** 比规格要用的库存品资料：规格说明（跟着产品）、长宽高和尺寸单位 */
 type SizedStock = {
@@ -56,7 +55,7 @@ export const DRAFT_ORDER_HINT = '订单还待确认，先确认订单';
  * 订单明细的规格只是重复了产品名称时也不比（lineSpecification）。服务端出库和页面排送货都用它。
  */
 export function specificationMismatch(stock: SizedStock, line: SpecLine) {
-  const spec = lineSpecification(line);
+  const spec = salesForFlow.lineSpecification(line);
   const sized =
     !!normalizeDimensionUnit(stock.dimensionUnit) &&
     [stock.length, stock.width].every((n) => typeof n === 'number' && n > 0);
@@ -65,7 +64,7 @@ export function specificationMismatch(stock: SizedStock, line: SpecLine) {
 
 /** 对不上时给人看的话：哪一项不一样（同一种写法并排），以及要核对订单明细。送货窗口和服务端出库被拦时用同一句 */
 export function specificationMismatchText(stock: { specification?: string | null }, line: SpecLine) {
-  return '规格和产品现在的不一样，' + specificationDifference(lineSpecification(line), stock.specification || '') + '，请核对这张订单的明细';
+  return '规格和产品现在的不一样，' + salesForFlow.specificationDifference(salesForFlow.lineSpecification(line), stock.specification || '') + '，请核对这张订单的明细';
 }
 
 /** 订单能不能送货：没归档、不是待确认或已取消；超发时已发货的也能送 */
@@ -142,7 +141,7 @@ export function planStockDelivery(
   const customers =
     customerId != null ? [customerId] : [...new Set(orders.map((o) => o.customerId))].filter((c) => c != null);
   const byOrder = new Map(orders.map((o) => [o.id, o]));
-  const due = (orderId: number) => byOrder.get(orderId)?.deliveryDate || NO_DUE_DATE;
+  const due = (orderId: number) => byOrder.get(orderId)?.deliveryDate || operationsForFlow.NO_DUE_DATE;
   const groups = new Map<number, PlanGroup>();
   // 同一条订单明细被前面的成品排满了，后面的不再重复排
   const used = new Map<number, number>();
@@ -197,7 +196,7 @@ export function planOrderDelivery(orders: OrderFacts[], stocks: PlannedStock[], 
   // 待确认、已取消、已发完、已归档的订单不能送，单独说明原因
   const skipped: { orderId: number; orderNumber: string; reason: string }[] = [];
   const sorted = [...orders].sort(
-    (a, b) => String(a.deliveryDate || NO_DUE_DATE).localeCompare(String(b.deliveryDate || NO_DUE_DATE)) || a.id - b.id,
+    (a, b) => String(a.deliveryDate || operationsForFlow.NO_DUE_DATE).localeCompare(String(b.deliveryDate || operationsForFlow.NO_DUE_DATE)) || a.id - b.id,
   );
   for (const order of sorted) {
     const reason = skipReason(order);

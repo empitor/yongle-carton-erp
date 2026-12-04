@@ -1,9 +1,11 @@
 import { sales } from '../../sales/server/index.js';
 import type { z } from 'zod';
 import type { Store } from '../../core/server/index.js';
-import { FINISHED_UNIT, finishedUnit, percentFromTaxRateBp, readTaxRate } from '../../core/shared/index.js';
-import type { Product, ProductInput } from '../../sales/shared/index.js';
-import { customerSchema, orderSchema, productCustomerIssue, productSchema, salesForImport } from '../../sales/shared/index.js';
+import { FINISHED_UNIT, fieldRegistry, finishedUnit, percentFromTaxRateBp, readTaxRate } from '../../core/shared/index.js';
+import {
+  type Product, type ProductInput, customerSchema, orderSchema, productCustomerIssue, productSchema,
+  salesForImport,
+} from '../../sales/shared/index.js';
 import { legacyCents, MAX_PRICE_YUAN, PRICE_DECIMALS } from '../../core/shared/index.js';
 import { evaluateDraft, fieldLabels, type ImportMapping, type ImportWorkspaceView, type OrderDraft } from '../shared/index.js';
 import { inspectCurrency } from '../../core/shared/index.js';
@@ -14,7 +16,7 @@ type DraftLine = OrderDraft['lines'][number];
 type Mapping = ImportMapping | undefined;
 /** 订单校验出错时栏目的中文名：订单的栏目按栏目登记表，识别表才有的栏按识别表的叫法 */
 const importLabels = new Map<string, string>(Object.entries(fieldLabels));
-const labelOf = (field: string) => salesForImport.fieldName(field) ?? importLabels.get(field) ?? field;
+const labelOf = (field: string) => fieldRegistry.name(field) ?? importLabels.get(field) ?? field;
 const value = (v: string | null) => v?.trim() || '';
 
 function taxFromDraft(field: DraftLine['fields']['taxRate']) {

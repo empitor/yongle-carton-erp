@@ -7,8 +7,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import ts from 'typescript';
 import { z } from 'zod';
-import { Store, many } from '../../core/server/index.js';
-import { upgradeSchema, upgradeSteps } from '../../core/schema/index.js';
+import { Store, many, registries } from '../../core/server/index.js';
+import '../schema/upgrade-events.js';
 import { eventColumns } from '../server/events/event-columns.js';
 import { FinanceEventHandling } from '../server/events/event-handling.js';
 import { FinanceEventVouchers } from '../server/events/event-voucher.js';
@@ -199,7 +199,7 @@ test('第 21 步回填的旧事件，从快照取出来的列也都等于 eventC
       const cols = Object.keys(row);
       db.prepare(`INSERT INTO fin_events(${cols.join(',')}) VALUES(${cols.map(() => '?').join(',')})`).run(...cols.map((c) => row[c]));
     }
-    upgradeSchema(db, { appVersion: 'test-9.9.9', steps: upgradeSteps.filter((step) => step.version <= 21) });
+    registries.schemaDefinitions.step(21).up(db);
     const checked = columnsOfAll(db);
     assert.equal(checked.length, before.length);
     for (const { row, expected, stored } of checked) assert.deepEqual(stored, expected, `回填的事件 ${row.id} 的列和快照对不上`);

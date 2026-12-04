@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { dateSchema, quantityText } from '../../core/shared/index.js';
 import type { FlowKind } from './flow-kinds.js';
-import { reversalRecordSchema } from '../../operations/shared/stock-flow-views.js';
+import { operationsForFlow } from '../../operations/shared/index.js';
 import { arrivalLineSchema, arrivalSchema, deliverySchema, productionSchema, taskSchema } from './physical-flow.js';
 
 /*
@@ -27,7 +27,7 @@ const records = {
   confirmedAt: z.string().optional(),
   movements: z.array(z.string()).optional(),
   cancellation: z.strictObject(by).optional(),
-  reversal: reversalRecordSchema.optional(),
+  reversal: operationsForFlow.reversalRecordSchema.optional(),
 };
 /** 更正关系，每种单据都可能有：更正（modules/flow/server/correction.ts）写进去的 */
 const correction = {

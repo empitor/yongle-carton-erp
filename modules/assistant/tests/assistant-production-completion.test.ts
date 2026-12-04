@@ -9,7 +9,7 @@ const completed = z.looseObject({ results: z.array(z.looseObject({})) });
 import { randomUUID } from 'node:crypto';
 import { autoConfirmAssistant } from '../../../tests/support/assistant-fixture.js';
 import { localAdministratorActor, count as countOf } from '../../core/server/index.js';
-import { today } from '../../core/shared/domain.js';
+import { today } from '../../core/shared/index.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { asList, field } from '../server/chat/result-fields.js';
 import type { AssistantManager } from '../server/manager.js';

@@ -1,34 +1,21 @@
-import { isRecord } from '../../core/shared/index.js';
-import { fieldName, fieldTables } from '../../sales/shared/field-names.js';
-import type { FieldTable } from '../../sales/shared/field-names.js';
-import { movementLabels } from '../../operations/shared/movement-filters.js';
-import { recordStatusActionNames } from '../../sales/shared/record-status.js';
+import { fieldRegistry, isRecord } from '../../core/shared/index.js';
+import { recordStatusActionNames, salesFields } from '../../sales/shared/index.js';
+import { movementLabels, operationsFieldReferences } from '../../operations/shared/index.js';
+import { flowForOverview } from '../../flow/shared/index.js';
 
 /*
  * 修改历史的词表（record-history.ts 用）：字段引用哪张表、哪些是内部字段、数量和尺寸是哪几项、存代码的字段怎么叫、
  * 每种动作的叫法，以及字段中文名和审计里引用到的编号。
  */
 
-/** 审计里引用别的记录的编号，按表批量换成名称或单号（服务端 modules/overview/server/history-refs.ts 查好一起给界面） */
-type HistoryRefTable = 'customers' | 'customer_sites' | 'suppliers' | 'products' | 'stock_items' | 'orders' | 'flow';
+const references = { ...salesFields.references, ...operationsFieldReferences, ...flowForOverview.references };
+type Reference = (typeof references)[keyof typeof references];
+type HistoryRefTable = Extract<Reference, { history: string }>['history'];
 export type HistoryRefs = Partial<Record<HistoryRefTable, Record<string, { name: string; unit?: string }>>>;
 
-/** 修改历史能查名称的几张表（单据记作 flow）；指向别的表的（订单明细、原件、订货单）是内部字段，不显示 */
-const historyTables: Partial<Record<FieldTable, HistoryRefTable>> = {
-  customers: 'customers',
-  customer_sites: 'customer_sites',
-  suppliers: 'suppliers',
-  products: 'products',
-  stock_items: 'stock_items',
-  orders: 'orders',
-  flow_documents: 'flow',
-};
-/** 栏目 → 修改历史按哪张表查名称：从栏目登记表的“指向哪张表”取（modules/sales/shared/field-names.ts 的 fieldTables） */
-export const refTables: Record<string, HistoryRefTable> = Object.fromEntries(
-  Object.entries(fieldTables).flatMap(([key, table]) => {
-    const ref = historyTables[table];
-    return ref ? [[key, ref]] : [];
-  }),
+/** 栏目 → 修改历史按哪类记录查名称，由该类记录的主人提供。 */
+export const refTables: Partial<Record<string, HistoryRefTable>> = Object.fromEntries(
+  Object.entries(references).flatMap(([key, ref]) => 'history' in ref ? [[key, ref.history]] : []),
 );
 /** 引用编号旁边单据里自己存的名称快照：编号查不到（删了）时先用它，再不行写“已删除的记录” */
 export const snapshotNames: Record<string, string> = {
@@ -116,18 +103,13 @@ export const historyActionName = (action: string) => historyActionNames[action] 
 const MAX_REF_DEPTH = 8;
 
 /** 审计内容里引用到的编号，按表收齐，给服务端一次查名称（不逐条查） */
-export function historyRefIds(details: unknown[]): Record<HistoryRefTable, number[]> {
-  const found: Record<HistoryRefTable, Set<number>> = {
-    customers: new Set(),
-    customer_sites: new Set(),
-    suppliers: new Set(),
-    products: new Set(),
-    stock_items: new Set(),
-    orders: new Set(),
-    flow: new Set(),
-  };
+export function historyRefIds(details: unknown[], self?: { module: string; id: number }) {
+  const found = new Map<HistoryRefTable, Set<number>>();
   const add = (table: HistoryRefTable, v: unknown) => {
-    if (typeof v === 'number' && Number.isSafeInteger(v) && v > 0) found[table].add(v);
+    if (typeof v !== 'number' || !Number.isSafeInteger(v) || v <= 0) return;
+    const ids = found.get(table) ?? new Set<number>();
+    ids.add(v);
+    found.set(table, ids);
   };
   const walk = (v: unknown, depth: number) => {
     if (depth > MAX_REF_DEPTH) return;
@@ -140,16 +122,9 @@ export function historyRefIds(details: unknown[]): Record<HistoryRefTable, numbe
       }
   };
   for (const d of details) walk(d, 0);
-  const ids = (table: HistoryRefTable) => [...found[table]];
-  return {
-    customers: ids('customers'),
-    customer_sites: ids('customer_sites'),
-    suppliers: ids('suppliers'),
-    products: ids('products'),
-    stock_items: ids('stock_items'),
-    orders: ids('orders'),
-    flow: ids('flow'),
-  };
+  const stock = operationsFieldReferences.stockId.history;
+  if (self?.module === stock) add(stock, self.id);
+  return found;
 }
 
 /**
@@ -158,5 +133,5 @@ export function historyRefIds(details: unknown[]): Record<HistoryRefTable, numbe
  */
 export function historyFieldLabel(key: string, parent = '', module = '') {
   if (internalFields.has(key)) return null;
-  return fieldName(key, { record: module, parent }) ?? null;
+  return fieldRegistry.name(key, { record: module, parent }) ?? null;
 }

@@ -1,7 +1,7 @@
 import { purchaseDisplay } from '../../operations/shared/index.js';
 import { ArrowUpRight, ClipboardList, Truck, Warehouse, Package, AlertTriangle, Layers } from 'lucide-react';
 import { movementTypeLabel } from '../../operations/shared/index.js';
-import { displayOrderStatuses, fieldTitle } from '../../sales/shared/index.js';
+import { displayOrderStatuses } from '../../sales/shared/index.js';
 import { operationsApi } from '../../operations/web/index';
 import { UNPRICED_TEXT } from '../../operations/shared/index.js';
 import { StatusChip } from '../../core/web/index';
@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import type { Dashboard } from '../shared/index.js';
 import type { UnitBalance } from '../shared/index.js';
 import { yuan } from '../../core/web/index';
-import { displayAmount as exactMoney, monthsBefore, pageHref, today } from '../../core/shared/index';
+import { fieldTitle, displayAmount as exactMoney, monthsBefore, pageHref, today } from '../../core/shared/index';
 
 type OverviewData = Dashboard['overview'];
 

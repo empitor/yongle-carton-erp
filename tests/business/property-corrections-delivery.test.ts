@@ -11,7 +11,7 @@ import fc from 'fast-check';
 import type { Actor } from '../../modules/core/server/index.js';
 import type { FlowDocView } from '../../modules/flow/shared/index.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';
-import { quantityUnits } from '../../modules/core/shared/quantity.js';
+import { quantityUnits } from '../../modules/core/shared/index.js';
 import { clerk, localAdmin } from '../support/flow-fixture.js';
 import { ofKind } from '../support/receive-fixture.js';
 import { addTo, assertLedger, attemptCorrection, effectiveIds, freeChoice, reverseChecked, useStock } from './property-corrections-fixture.js';

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { priceEdit } from '../../core/shared/index.js';
-import { fieldLabel } from './field-names.js';
+import { fieldRegistry } from '../../core/shared/index.js';
+import './field-names.js';
 export type DimensionUnit = 'mm' | 'cm';
 /** 名称后带所属客户：只有客户名非空时才带括号（成品库存、产品修改卡片、送货安排等共用） */
 export function nameWithCustomer(name: string, customerName?: string | null) {
@@ -58,7 +59,7 @@ export type ProductIdentity = SpecFields & {
   requirements?: string | null;
   customerProductCode?: string | null;
 };
-export const dimensionKeys = ['length', 'width', 'height'] as const;
+const dimensionKeys = ['length', 'width', 'height'] as const;
 /** 长、宽、高的上限（数值本身，不分单位） */
 const MAX_DIMENSION = 10000;
 /** 厘米尺寸的上限（1000cm，等于 10000mm）：产品资料、识别核对、正式导入都按它拦 */
@@ -73,7 +74,7 @@ export function normalizeDimensionUnit(raw: unknown): DimensionUnit | null {
   const s = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
   return ['mm', '毫米'].includes(s) ? 'mm' : ['cm', '厘米', '公分'].includes(s) ? 'cm' : null;
 }
-export function parseDimension(raw: unknown): number | null {
+function parseDimension(raw: unknown): number | null {
   if (raw === null || raw === undefined || (typeof raw === 'string' && !raw.trim())) return null;
   if (typeof raw === 'string' && !/^(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw.trim()))
     throw new Error('尺寸必须是有效正数，未提供请留空');
@@ -93,7 +94,7 @@ export function shiftDecimal(value: number, places: number): number {
         : digits.slice(0, position) + '.' + digits.slice(position);
   return Number(text);
 }
-export function convertDimension(
+function convertDimension(
   value: number | null,
   from: DimensionUnit,
   to: DimensionUnit,
@@ -155,7 +156,7 @@ export function productNotices(
     const name = p.name?.trim() || '未命名产品',
       g = groups.get(name) || { missing: new Set<string>(), unknown: false };
     for (const k of ['length', 'width', 'height', 'material', 'flute'] as const)
-      if (p[k] === null || p[k] === undefined || p[k] === '') g.missing.add(fieldLabel(k));
+      if (p[k] === null || p[k] === undefined || p[k] === '') g.missing.add(fieldRegistry.label(k));
     if (!normalizeDimensionUnit(p.dimensionUnit)) g.unknown = true;
     groups.set(name, g);
   }
@@ -221,3 +222,5 @@ export function productPricePatch(
       ? { priceExact: undefined }
       : {};
 }
+
+export const salesDimensions = { convertDimension, dimensionKeys, dimensionValueSchema, parseDimension };

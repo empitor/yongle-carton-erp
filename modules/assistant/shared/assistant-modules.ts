@@ -1,5 +1,6 @@
 import { flowKinds, type FlowKind, type recordKinds } from '../../flow/shared/index.js';
-import { type operationsForAssistant } from '../../operations/shared/index.js';
+import { operationsDeletion, operationsFieldReferences, stockKind } from '../../operations/shared/index.js';
+import { salesFields } from '../../sales/shared/index.js';
 import { pageHref } from '../../core/shared/index.js';
 
 /*
@@ -26,18 +27,18 @@ export const assistantModules = [
 export type AssistantModule = (typeof assistantModules)[number];
 /** 全站记录种类（流水不是能单独管的记录，助手单列一个 movements） */
 export type RecordKind = (typeof recordKinds)[number] | 'movements';
-type StockKind = (typeof operationsForAssistant.stockKinds)[number];
+type StockKind = (typeof stockKind.values)[number];
 
 /** 每个助手模块：中文名、全站记录种类、库存品是哪一种、有专门页面的打开哪一页（ui.open 的别名） */
 type ModuleEntry = { name: string; record: RecordKind; stockKind?: StockKind; page?: string };
 const moduleTable: Record<AssistantModule, ModuleEntry> = {
-  customers: { name: '客户', record: 'customers' },
-  products: { name: '产品', record: 'products' },
-  orders: { name: '订单', record: 'orders' },
-  suppliers: { name: '供应商', record: 'suppliers' },
-  purchases: { name: '采购单', record: 'purchases' },
-  raw_inventory: { name: '原材料库存', record: 'stock_items', stockKind: 'raw', page: pageHref('warehouse', { kind: 'raw' }) },
-  finished_inventory: { name: '成品库存', record: 'stock_items', stockKind: 'finished', page: pageHref('warehouse', { kind: 'finished' }) },
+  [salesFields.references.customerId.table]: { name: '客户', record: salesFields.references.customerId.table },
+  [salesFields.references.productId.table]: { name: '产品', record: salesFields.references.productId.table },
+  [salesFields.references.orderId.table]: { name: '订单', record: salesFields.references.orderId.table },
+  [operationsFieldReferences.supplierId.table]: { name: '供应商', record: operationsFieldReferences.supplierId.table },
+  [operationsDeletion.purchaseTable]: { name: '采购单', record: operationsDeletion.purchaseTable },
+  raw_inventory: { name: '原材料库存', record: operationsFieldReferences.stockId.table, stockKind: stockKind.raw, page: pageHref('warehouse', { kind: stockKind.raw }) },
+  finished_inventory: { name: '成品库存', record: operationsFieldReferences.stockId.table, stockKind: stockKind.finished, page: pageHref('warehouse', { kind: stockKind.finished }) },
   arrivals: { name: '到货', record: 'arrival', page: pageHref('warehouse', { arrivals: true }) },
   production_tasks: { name: '生产任务', record: 'task', page: pageHref('production') },
   production_records: { name: '完工记录', record: 'production', page: pageHref('production', { view: 'production' }) },

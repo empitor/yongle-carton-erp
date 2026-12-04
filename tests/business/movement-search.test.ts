@@ -9,7 +9,7 @@ import { Store } from '../../modules/core/server/index.js';
 import { createApp } from '../../server/app.js';
 import { OperationsService } from '../../modules/operations/server/index.js';
 import { FlowService } from '../../modules/flow/server/index.js';
-import { buildDashboard } from '../../modules/overview/server/dashboard.js';
+import { buildDashboard } from '../../modules/overview/server/index.js';
 import type { MovementFilters } from '../../modules/operations/shared/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { listen, testProblems } from '../support/http-fixture.js';

@@ -102,5 +102,5 @@ export function useRecordFamily<T extends FamilyRow>(
       <span className={n?.depth ? 'sr-only' : 'record-state record-parent'}>附属于 {family.nameOf(parent) || '其他产品'}</span>
     );
   };
-  return { sortedRows, familyMark, familyTag };
+  return { sortedRows, leading: familyMark, trailing: familyTag };
 }

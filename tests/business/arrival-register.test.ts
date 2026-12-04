@@ -10,9 +10,8 @@ import { flowFixture, clerk, localAdmin } from '../support/flow-fixture.js';
 import { orderedPurchase, saveDoc, withArrivalView } from '../support/receive-fixture.js';
 import type { Actor } from '../../modules/core/server/index.js';
 import type { StockItemView } from '../../modules/operations/shared/index.js';
-import { syncReceivedUnits } from '../../modules/flow/server/rules/receipt-events.js';
 import { viewAs } from '../support/read-result.js';
-import { buildDashboard } from '../../modules/overview/server/dashboard.js';
+import { buildDashboard } from '../../modules/overview/server/index.js';
 
 function fixture(lines?: (string | [StockItemView, string])[]) {
   const f = flowFixture();
@@ -49,8 +48,7 @@ test('登记到货：给采购单就按它的订货单登记，当场入库；�
     assert.equal(f.current().lines[0].receivedQuantity, '400', '采购已到货按实到算');
     assert.equal(done.batch.rows[0].remainingUnits, 600000);
     assert.deepEqual(f.flow.arrivalRecords({ purchaseId: f.purchase.id }).map((r) => r.flowId), [done.arrival.id]);
-    // 已到货缓存和按到货单现算的一致
-    syncReceivedUnits(f.store);
+    // 登记到货同步写好的已到货缓存
     const cached = one(f.store.db, tableRows.purchase_lines.pick({ received_units: true }), 'SELECT received_units FROM purchase_lines WHERE id=?', line.id);
     assert.ok(cached);
     assert.equal(cached.received_units, 400000);

@@ -6,7 +6,7 @@ import { type Store, type Actor, AppError } from '../../modules/core/server/inde
 import { documentCorrections } from '../../modules/flow/server/index.js';
 import type { OperationsService } from '../../modules/operations/server/index.js';
 import type { FlowService } from '../../modules/flow/server/index.js';
-import { quantityString, quantityUnits } from '../../modules/core/shared/quantity.js';
+import { quantityString, quantityUnits } from '../../modules/core/shared/index.js';
 import { clerk } from '../support/flow-fixture.js';
 
 /** 每个库按表备好的读全表语句（快照一步要做好几次，语句只备一次） */

@@ -1,5 +1,7 @@
 import { safeUnits } from '../../core/shared/index.js';
-import { defaultCustomerSite, deliverableOrder, type Customer, type CustomerSite } from '../../sales/shared/domain.js';
+import {
+  type Customer, deliverableOrder, salesForFlow, type CustomerSite,
+} from '../../sales/shared/index.js';
 import { deliveryBlockers, planOrderDelivery, planStockDelivery, waitingCustomers, type OrderFacts } from './warehouse-delivery.js';
 
 /**
@@ -84,7 +86,7 @@ export function deliveryPlan<S extends PlanStock, O extends OrderFacts>(data: Pl
   return {
     groups: plan.groups.map((g) => {
       const sites = customers.get(g.customerId)?.sites ?? [];
-      return { ...g, sites, ...deliverySites.snapshot(defaultCustomerSite(sites)) };
+      return { ...g, sites, ...deliverySites.snapshot(salesForFlow.defaultCustomerSite(sites)) };
     }),
     missing: plan.missing,
     skipped: plan.skipped,

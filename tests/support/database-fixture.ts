@@ -3,6 +3,7 @@
 import '../../shared/business-pages/index.js';
 import '../../server/database.js';
 import '../../shared/business-management/index.js';
+import '../../modules/documents/server/index.js';
 import { registries } from '../../modules/core/server/index.js';
 
 /** 把数据库结构交给隔离模块图，业务登记和钩子仍由测试自己安排。 */

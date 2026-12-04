@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { UNITS_PER_QUANTITY, errorMessage, safeUnits } from '../../core/shared/index';
-import { fieldShort } from '../../sales/shared/index.js';
+import { fieldRegistry, UNITS_PER_QUANTITY, errorMessage, safeUnits } from '../../core/shared/index';
+import '../../sales/shared/index.js';
 import { ManagementDialog, loadingText } from '../../core/web/index';
 import { EditorFooter, FormField, FormMessage, FormSection } from '../../core/web/index';
 import { Hint, Section, StatusChip } from '../../core/web/index';
@@ -269,7 +269,7 @@ function ReceiveRow({ r, v, set }: { r: BatchRow; v: RowInput; set: (v: RowInput
         </label>
         <label>
           <span>其中拒收</span>
-          <input aria-label={r.name + ' ' + fieldShort('rejectedQuantity')} inputMode="decimal" value={v.rejected} onChange={(e) => patch({ rejected: e.target.value })} />
+          <input aria-label={r.name + ' ' + fieldRegistry.short('rejectedQuantity')} inputMode="decimal" value={v.rejected} onChange={(e) => patch({ rejected: e.target.value })} />
           <span>{r.unit}</span>
         </label>
         {v.stocked === null ? (
@@ -283,8 +283,8 @@ function ReceiveRow({ r, v, set }: { r: BatchRow; v: RowInput; set: (v: RowInput
           </button>
         ) : (
           <label>
-            <span>{fieldShort('stockedQuantity')}</span>
-            <input aria-label={r.name + ' ' + fieldShort('stockedQuantity')} inputMode="decimal" value={v.stocked} onChange={(e) => patch({ stocked: e.target.value })} />
+            <span>{fieldRegistry.short('stockedQuantity')}</span>
+            <input aria-label={r.name + ' ' + fieldRegistry.short('stockedQuantity')} inputMode="decimal" value={v.stocked} onChange={(e) => patch({ stocked: e.target.value })} />
             <span>{r.unit}</span>
             <button type="button" className="text-button" onClick={() => patch({ stocked: null })}>
               全部入库

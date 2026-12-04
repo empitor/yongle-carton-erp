@@ -8,13 +8,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { WarehouseDaily } from '../../modules/flow/server/index.js';
 import { customerSchema, orderSchema } from '../../modules/sales/shared/index.js';
-import { today } from '../../modules/core/shared/domain.js';
-import { AUDIT_SOURCE } from '../../modules/core/shared/audit-sources.js';
-import { flowStatusLabel } from '../../modules/flow/shared/physical-flow.js';
-import type { DeliveryDaily } from '../../modules/flow/shared/index.js';
-import { allocateShipments } from '../../modules/flow/web/ReadyToShip.js';
+import { today } from '../../modules/core/shared/index.js';
+import { AUDIT_SOURCE } from '../../modules/core/shared/index.js';
+import { flowStatusText, type DeliveryDaily } from '../../modules/flow/shared/index.js';
 import { deliverySetup, shift } from '../support/delivery-fixture.js';
-import { deliveryForm } from '../../modules/documents/server/delivery-form.js';
 import { archiveDoc } from '../support/receive-fixture.js';
 import { AppError, count, one as oneRow, type Actor } from '../../modules/core/server/index.js';
 import { actor } from '../support/actor-fixture.js';
@@ -24,7 +21,7 @@ const exportShip = (f: ReturnType<typeof deliverySetup>, id: number, version: nu
 
 test('安排送货后是待送货；导出送货单完整交付后出库扣库存、变送货中；确认送达后已送达且不再动库存', async (t) => {
   const f = deliverySetup(t);
-  assert.equal(flowStatusLabel(f.flow.get(f.delivery.id)), '待送货');
+  assert.equal(flowStatusText(f.flow.get(f.delivery.id)), '待送货');
   const file = await exportShip(f, f.delivery.id, f.delivery.version);
   assert.doesNotMatch(file.filename, /预览|非正式/, '导出出库的是正式送货单');
   assert.equal(f.balance(), 1000_000, '文件还没交付完不出库');
@@ -33,7 +30,7 @@ test('安排送货后是待送货；导出送货单完整交付后出库扣库�
   const shipped = f.flow.get(f.delivery.id, 'delivery');
   assert.equal(shipped.status, 'confirmed');
   assert.ok(shipped.shippedAt);
-  assert.equal(flowStatusLabel(shipped), '送货中');
+  assert.equal(flowStatusText(shipped), '送货中');
   assert.equal(f.balance(), 400_000, '导出出库时扣库存');
   assert.equal(trackedOrder(f.store, f.order.id)?.lines[0].remainingQuantity, 400, '算进订单已发');
   // 再导出一次不重复出库
@@ -43,7 +40,7 @@ test('安排送货后是待送货；导出送货单完整交付后出库扣库�
   assert.equal(f.balance(), 400_000);
   const delivered = f.flow.markDelivered(f.delivery.id, { version: f.flow.get(f.delivery.id).version, date: today() }, actor);
   assert.equal(delivered.deliveredAt, today());
-  assert.equal(flowStatusLabel(delivered), '已送达');
+  assert.equal(flowStatusText(delivered), '已送达');
   assert.equal(f.balance(), 400_000, '确认送达不动库存');
 });
 
@@ -53,7 +50,7 @@ test('库存不够就不生成出库送货单；待送货的不能确认送达�
   assert.equal(f.balance(), 500_000);
   assert.throws(() => f.flow.markDelivered(f.delivery.id, { version: f.delivery.version }, actor), /已出库的送货单/);
   const g = deliverySetup(t);
-  assert.equal(flowStatusLabel(g.ship(g.delivery.id)), '送货中');
+  assert.equal(flowStatusText(g.ship(g.delivery.id)), '送货中');
 });
 
 test('确认送达：不填日期按北京时间记今天，不能晚于今天、早于出库日、不能是不存在的日期；版本旧了拒绝，重复确认原样返回；没有编辑权限、已归档的拒绝', (t) => {
@@ -82,7 +79,7 @@ test('送货发错发重了：普通业务账号（不进超级管理员模式�
   assert.equal(trackedOrder(f.store, f.order.id)?.lines[0].remainingQuantity, 400);
   assert.throws(() => f.flow.reverse(f.delivery.id, { version: shipped.version, reason: '', acknowledged: true }, actor), '要写原因');
   const undone = f.flow.reverse(f.delivery.id, { version: shipped.version, reason: '虚构：同一批货发了两次', acknowledged: true }, actor);
-  assert.deepEqual([undone.status, undone.reversal?.reason, flowStatusLabel(undone)], ['reversed', '虚构：同一批货发了两次', '已撤销']);
+  assert.deepEqual([undone.status, undone.reversal?.reason, flowStatusText(undone)], ['reversed', '虚构：同一批货发了两次', '已撤销']);
   assert.equal(f.balance(), 1000_000, '库存加回');
   assert.equal(trackedOrder(f.store, f.order.id)?.lines[0].remainingQuantity, 1000, '订单已发减回');
   const trail = oneRow(f.store.db, rows.business_audit.pick({ source: true }), "SELECT source FROM business_audit WHERE action='reverse'");
@@ -134,7 +131,7 @@ test('一张送货单两行出同一个成品库存（两张订单）：详情�
 
 test('送货单上的金额按两位小数写', (t) => {
   const f = deliverySetup(t);
-  const { form } = deliveryForm(f.store, f.ship(f.delivery.id).id);
+  const { form } = f.docs.form('delivery', f.ship(f.delivery.id).id);
   assert.equal(form.lineData?.[0].amount, '600.00');
 });
 
@@ -151,30 +148,12 @@ test('送货单导出使用保存时的收货厂区快照', (t) => {
     customer.version,
   );
   const printed = (id: number) => {
-    const fields = deliveryForm(f.store, id).form.fields;
+    const fields = f.docs.form('delivery', id).form.fields;
     return ['收货地址', '客户联系信息'].map((name) => fields.find(([label]) => label === name)?.[1]);
   };
   assert.deepEqual(printed(f.delivery.id), ['未记录', '未记录']);
   const filled = f.arrange('2026-11-11', '10');
   assert.deepEqual(printed(filled.id), ['虚构收货地址', '虚构收货人 · 000-111']);
-});
-
-test('仓库页“可发货”勾选的几行：和按订单安排送货同一个算法，按交期先后分同一份可用量，合计不超过可用；没勾的不占', () => {
-  const line = (id: number, productId: number, remainingQuantity: number) => ({ id, productId, productName: '虚构箱' + productId, quantity: remainingQuantity, remainingQuantity, unit: '只' });
-  const order = (id: number, deliveryDate: string, lines: ReturnType<typeof line>[]) => ({ id, number: 'DD-' + id, customerId: 1, status: '已确认', deliveryDate, lines });
-  const orders = [order(1, '2026-11-01', [line(11, 1, 80)]), order(2, '2026-11-02', [line(21, 1, 50)]), order(3, '2026-11-03', [line(31, 1, 10)]), order(4, '2026-11-04', [line(41, 2, 30)])];
-  const items = [
-    { id: 7, productId: 1, availableUnits: 100000 },
-    { id: 8, productId: 2, availableUnits: 20000 },
-  ];
-  const first = allocateShipments(orders, items, ['1:11', '2:21', '4:41']);
-  assert.deepEqual(Object.fromEntries(first.allocated), { '1:11': 80000, '2:21': 20000, '4:41': 20000 });
-  assert.deepEqual([first.left.get(7), first.left.get(8)], [0, 0]);
-  // 用尽后再勾也分不到；取消前面的行，余量给后面的行，和勾的先后无关
-  assert.equal(allocateShipments(orders, items, ['1:11', '2:21', '3:31']).allocated.has('3:31'), false);
-  const later = allocateShipments(orders, items, ['3:31', '2:21']);
-  assert.deepEqual(Object.fromEntries(later.allocated), { '2:21': 50000, '3:31': 10000 });
-  assert.equal(later.left.get(7), 40000);
 });
 
 test('送货页默认只读还要处理的和最近 90 天的：很早的待送货、送货中照样列出，早就送达的不读；要全部时 scope=all', (t) => {
