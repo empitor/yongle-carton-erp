@@ -155,23 +155,28 @@ function reversalOrigins(db: DatabaseSync, moves: Movement[], manualMap: Map<str
 /**
  * 采购退货（及冲销）：未到票就退、财务已按暂估单价冲减暂估的（return-estimates.ts），按退掉的暂估金额冲减入库成本，
  * 退货撤销、暂估加回来的再加回；已到票后才退的只改入库数量，金额由供应商红票体现，避免重复扣成本。
+ * 返回按暂估计过价的库存品：均价和暂估单价的差在出库计价前后结清（成本为负的归零，数量为 0 的转主营业务成本）。
  */
 function valueReturns(db: DatabaseSync, items: Map<number, Item>, moves: Movement[]) {
   const returned = moves.filter((m) => isReturn(m));
   const returnIds = new Set(returned.flatMap((m) => (m.sourceId === null ? [] : [m.sourceId])));
   const returnPrices = returnCosts(db, [...returnIds]);
+  const priced = new Set<number>();
   for (const m of returned) {
     const item = items.get(m.stockId);
     if (!item) financeError('采购退货缺少对应的库存品：' + m.date);
     item.inQty += m.quantity;
-    const priced = m.sourceId === null ? undefined : returnPrices.get(m.sourceId)?.get(m.stockId);
-    if (priced && (m.quantity < 0 || priced.restored)) item.inCents += Math.sign(m.quantity) * priced.value;
+    const estimate = m.sourceId === null ? undefined : returnPrices.get(m.sourceId)?.get(m.stockId);
+    if (!estimate || !(m.quantity < 0 || estimate.restored)) continue;
+    item.inCents += Math.sign(m.quantity) * estimate.value;
+    priced.add(item.stockId);
   }
+  return priced;
 }
 
 /**
  * 原材料：入库、撤销到货按原暂估冲减（红字入库）、采购退货，调差和退货数量都算进来以后再出库计价
- * （成本为负的先归零；有调差、撤销过到货的数量已是 0 的出库后结清，撤销的到货到过票、等红票的那部分留着）
+ * （有调差、撤销过到货、未到票按暂估退过货的：成本为负的先归零，数量已是 0 的出库后结清，撤销的到货到过票、等红票的那部分留着）
  */
 function valueRaw(
   db: DatabaseSync,
@@ -183,8 +188,8 @@ function valueRaw(
   const sameRun = (m: Movement) => book.sameRun(m);
   for (const m of raw.filter((m) => m.quantity > 0 && !isReturn(m) && !sameRun(m))) book.inbound(m);
   for (const m of raw.filter((m) => book.isArrivalUndo(m))) book.undoArrival(m);
-  valueReturns(db, s.items, raw);
-  const settled = new Set([...s.adjustedStocks, ...book.undone]);
+  const returned = valueReturns(db, s.items, raw);
+  const settled = new Set([...s.adjustedStocks, ...book.undone, ...returned]);
   book.floorNegative(settled);
   for (const m of raw.filter((m) => (m.quantity < 0 && !isReturn(m) && !book.isArrivalUndo(m)) || sameRun(m)))
     if (sameRun(m)) book.reverseOut(m);

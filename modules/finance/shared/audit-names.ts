@@ -49,6 +49,7 @@ export const financeAuditActions = {
   return_reduce: '退货冲暂估',
   return_restore: '退货撤销恢复暂估',
   reverse: '红字冲销',
+  reverse_remainder: '冲余量暂估',
   revoke: '撤销核销',
   revoke_post: '撤销核销记账',
   run: '执行',

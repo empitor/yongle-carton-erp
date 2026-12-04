@@ -21,6 +21,17 @@ type FlowBase = ReturnType<(typeof import('../../../tests/support/flow-fixture.j
 /** 送货要的订单：编号和明细编号（送每张订单的第一行） */
 type OrderRef = { id: number; lines: { id: number }[] };
 
+/**
+ * 撤销、更正那天（虚构），红字冲销（correctAll）也记这天。到货的冲回流水默认记今天，挪到这天测试才不随真实日期变，
+ * 红冲日期也在撤销那个月（撤销、更正过的到货红冲日期要在那个月）
+ */
+const REVERSED_ON = '2026-10-28';
+/** 到货单撤销或更正以后，把它的冲回流水挪到 REVERSED_ON；送货、完工的不动 */
+function pinArrivalReversal(f: FlowBase, id: number) {
+  if (f.flow.get(id).kind === 'arrival')
+    businessChanges(f.store, maker).moveMovements({ kind: 'flow_reversal', id }, REVERSED_ON);
+}
+
 /** 走真实单据流程的底子：内存库、虚构数据，财务从 2026-10 启用，客户订单、供应商都按未税 0 税率。 */
 export async function flowFinance() {
   const { flowFixture, localAdmin, clerk } = await import('../../../tests/support/flow-fixture.js');
@@ -57,8 +68,11 @@ export async function flowFinance() {
     });
     return f.confirmId(d.id, shipOnDocDate(f.flow, d.id));
   };
-  const reverse = (id: number) =>
-    f.flow.reverse(id, { version: f.flow.get(id).version, reason: '虚构：发错', acknowledged: true }, clerk);
+  const reverse = (id: number) => {
+    const reversed = f.flow.reverse(id, { version: f.flow.get(id).version, reason: '虚构：发错', acknowledged: true }, clerk);
+    pinArrivalReversal(f, id);
+    return reversed;
+  };
   const purchase = arrivalPurchase(f, clerk);
   const receive = (quantity: string, reference: string) =>
     receiveLines(
@@ -96,7 +110,9 @@ function documentEdits(f: FlowBase, admin: Actor, newId: () => string) {
   const correct = (id: number, input: Record<string, unknown>) => {
     const v = { expectedVersion: f.flow.get(id).version, reason: '虚构：数量登记错了', ...input };
     const digest = documentCorrections.planCorrection(f.store, id, v, admin).previewDigest;
-    return f.flow.get(documentCorrections.correctDocument(f.store, id, { ...v, previewDigest: digest, requestId: newId() }, admin).replacementId);
+    const { replacementId } = documentCorrections.correctDocument(f.store, id, { ...v, previewDigest: digest, requestId: newId() }, admin);
+    pinArrivalReversal(f, id);
+    return f.flow.get(replacementId);
   };
   /**
    * 不经业务服务直接改单据内容：把单据每行的数量改掉（按单价重算金额），版本号加一（tests/business-changes-fixture.ts 的 rewrite）。
@@ -123,6 +139,7 @@ function arrivalCorrection(f: FlowBase, who: Actor, lineId: number, newId: () =>
     const input = { expectedVersion: record.version, reason: '虚构：点错数量', items: [{ index: 0, lineId, quantity }] };
     const preview = previewCorrection(f.store, 'flow-' + arrivalId, input, who);
     applyCorrection(f.store, 'flow-' + arrivalId, { ...input, requestId: newId(), previewDigest: preview.previewDigest }, who);
+    pinArrivalReversal(f, arrivalId);
   };
 }
 
@@ -184,7 +201,7 @@ function financeHandling(f: FlowBase, newId: () => string) {
       new FinanceEventHandling(f.store).correct(maker, row.id, {
         version: row.version,
         requestId: newId(),
-        date: '2026-10-28',
+        date: REVERSED_ON,
         reason: '虚构：核对后红冲重做',
       });
     postDrafts(f.store);

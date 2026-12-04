@@ -106,6 +106,21 @@ function EventFacts({ row }: { row: EventRow }) {
   );
 }
 
+/**
+ * 红字冲销窗口的说明。撤销、更正过的到货开过票的，原凭证（发票凭证）不动：只冲没到票的暂估，
+ * 到过票的留在应付上等红字发票；没到票的就是红冲原来的暂估凭证，两种都照实说。
+ */
+function correctIntro(row: EventRow) {
+  const head =
+    row.source_kind === 'arrival' && row.status === 'difference'
+      ? '红冲原来记的暂估，到过票的部分不冲、留在应付上等供应商开红字发票。'
+      : '原凭证红冲。';
+  const redo = row.rebuild
+    ? '按单据现在的内容重新登记。'
+    : '这张单据已' + (row.status === 'source_deleted' ? '删除' : '撤销或被更正替代') + '，不再重做。';
+  return head + redo + '已核销的要先撤销核销。';
+}
+
 /** 红字冲销（并重做）、核对无误两个窗口，办完关掉详情。 */
 function EventDialog({
   row,
@@ -126,13 +141,7 @@ function EventDialog({
         subtitle={title}
         size="sm"
         columns={1}
-        intro={
-          row.rebuild
-            ? '原凭证红冲，按单据现在的内容重新登记。已核销的要先撤销核销。'
-            : '原凭证红冲。这张单据已' +
-              (row.status === 'source_deleted' ? '删除' : '撤销或被更正替代') +
-              '，不再重做。已核销的要先撤销核销。'
-        }
+        intro={correctIntro(row)}
         submitLabel={row.rebuild ? '确认冲销并重做' : '确认红字冲销'}
         fields={[
           { name: 'date', label: '更正日期', type: 'date', required: true },
