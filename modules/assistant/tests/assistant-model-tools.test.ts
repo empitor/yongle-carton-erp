@@ -1,12 +1,13 @@
 // 助手发给 DeepSeek 的工具：工具转换（名字映射、参数结构裁剪）、读一条助手消息。直接调用，不起系统。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Store } from '../../core/server/index.js';
 import { AssistantToolRegistry } from '../server/tool-registry.js';
 import { buildModelTools, modelToolName, trimSchema } from '../server/chat/model-tools.js';
 import { readAs } from '../../../tests/support/read-result.js';
 
 test('发给模型的工具：目录里每个工具都能换成合法且不重名的名字，反查回原名；不另加别的工具', () => {
-  const registry = new AssistantToolRegistry(':memory:');
+  const registry = new AssistantToolRegistry(new Store(':memory:'));
   try {
     const tools = registry.view().tools;
     const { tools: sent, registryName } = buildModelTools(tools);

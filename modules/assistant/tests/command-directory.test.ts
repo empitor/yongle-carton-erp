@@ -25,7 +25,7 @@ import { readAs } from '../../../tests/support/read-result.js';
 
 const cashier = pageActor({ id: 'dir-cashier', name: '虚构出纳', permissions: ['finance:view', 'finance:cash'], role: 'admin' });
 function usableFor(who: Actor) {
-  const registry = new AssistantToolRegistry(':memory:');
+  const registry = new AssistantToolRegistry(new Store(':memory:'));
   try {
     return registry.exposed(who);
   } finally {

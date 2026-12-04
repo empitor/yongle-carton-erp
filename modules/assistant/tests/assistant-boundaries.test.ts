@@ -19,7 +19,7 @@ import type { ChatServices } from '../server/chat/run-state.js';
 import type { WorkflowContext } from '../server/order-import-state.js';
 import { WORKFLOW_DIRECT } from '../server/chat/workflow-direct.js';
 import { STEP_LIMIT_NOTE } from '../server/chat/model-round.js';
-import { count, type Actor } from '../../core/server/index.js';
+import { Store, count, type Actor } from '../../core/server/index.js';
 import { InboxService } from '../../inbox/server/index.js';
 import { customerSchema, productSchema } from '../../sales/shared/index.js';
 import { field } from '../server/chat/result-fields.js';
@@ -151,7 +151,7 @@ test('界限 2 改数据必须人点确认：不管用户怎么说、模型怎�
 });
 
 test('界限 2 哪些工具算写入由固定的表决定：流程类工具要么登记成写入（出卡片），要么登记成直接执行并写明原因；业务类全部出卡片；生产代码不开自动确认', () => {
-  const registry = new AssistantToolRegistry(':memory:');
+  const registry = new AssistantToolRegistry(new Store(':memory:'));
   const f = assistantFixture();
   try {
     const kinds = new Map(registry.view().tools.map((t) => [t.name, t.kind]));

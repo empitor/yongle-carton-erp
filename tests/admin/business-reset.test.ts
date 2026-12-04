@@ -426,6 +426,7 @@ test('初始化的范围：每张表要么由所属模块登记清空，要么�
       assistant_audit: '同上',
       assistant_attachments: '同上',
       assistant_message_attachments: '同上',
+      assistant_memories: '助手的长期记忆保留，和对话一样（用户 2026-12-04 定）',
       fin_settings: '财务设置保留，只清掉启用月份',
       fin_settings_history: '财务设置的变更历史跟着财务设置保留，否则初始化后口径会按默认值判',
       fin_accounts: '科目表保留，只清掉“用过”标记',

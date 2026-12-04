@@ -3,13 +3,14 @@ import { toolSettingsDatabase } from '../schema/tools.js';
 import { builtinPlugins, builtinPluginFor, type PluginTool } from './plugins.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { one, openVersionedSqlite } from '../../core/server/index.js';
+import { one, openVersionedSqlite, type Store } from '../../core/server/index.js';
 import { AppError, canEnterSuperMode, isLocalAdministrator, requirePermission, requireSuperModeFor, type Actor } from '../../core/server/index.js';
 import { financeOnlyAccount, financeOnlyToolAllowed, type Permission } from '../../core/shared/index.js';
 import { toolDefinitions } from './tool-catalog.js';
 import { localOnlyMessage } from './plan-rules.js';
 import { AssistantAccountSettings } from './account-settings.js';
 import { AssistantMemory } from './memory-store.js';
+import { moveMemoriesIntoStore } from './memory-move.js';
 import { asJson } from './json-view.js';
 import { pluginSettingBody, toolParametersSchema, toolSettingBody, type PluginsView, type ToolsView } from '../shared/index.js';
 import { memoryExecutors } from './tools/memory.js';
@@ -84,9 +85,9 @@ function checkAccess(t: PluginTool, actor: Actor | null, required: Permission[])
 /** 注册定义、持久启停与调度共用同一目录；业务规则仍由原服务验证。 */
 export class AssistantToolRegistry {
   readonly db: DatabaseSync;
-  /** 按账号的助手设置（自动记忆开关等），和工具设置同一个库。 */
+  /** 按账号的助手设置（自动记忆开关、思考档位），和工具设置同一个库。 */
   readonly accountSettings: AssistantAccountSettings;
-  /** 长期记忆，按账号分开；记忆工具的执行函数在构造时接上。 */
+  /** 长期记忆，按账号分开，存在业务库；记忆工具的执行函数在构造时接上。 */
   readonly memory: AssistantMemory;
   private closed = false;
   private readonly plugins = new Map(builtinPlugins.map((p) => [p.id, p]));
@@ -106,11 +107,13 @@ export class AssistantToolRegistry {
       },
     ]),
   );
-  constructor(file = ':memory:') {
+  /** store 是业务库（长期记忆在那里），file 是助手设置库。打开设置库之前先把老版本留在设置库里的记忆搬进业务库（memory-move.ts）。 */
+  constructor(store: Store, file = ':memory:') {
+    moveMemoriesIntoStore(file, store);
     this.db = openVersionedSqlite(file, toolSettingsDatabase);
     this.db.exec('INSERT OR IGNORE INTO tool_settings_revision(id,revision) VALUES(1,0)');
     this.accountSettings = new AssistantAccountSettings(this.db);
-    this.memory = new AssistantMemory(this.db, this.accountSettings);
+    this.memory = new AssistantMemory(store, this.accountSettings);
     // 只读的查记忆由注册表直接执行；记、改、忘、开关自动记忆由对话层直接执行（chat/workflow-direct.ts）
     for (const [name, execute] of Object.entries(memoryExecutors(this.memory))) {
       const definition = this.definitions.get(name);

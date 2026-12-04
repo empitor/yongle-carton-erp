@@ -1,4 +1,4 @@
-// 助手的长期记忆：存储（memory-store.ts，放在临时目录的助手设置库里）、
+// 助手的长期记忆：存储（memory-store.ts，记忆在业务库，自动记忆开关在临时目录的助手设置库里）、
 // 工具（tools/memory.ts，经注册表分派）、面板地址（memory-router.ts）和一次走模型替身的聊天；规则的直接测试在 assistant-memory-rules.test.ts。数据都是虚构的。
 import { pageActor, actor } from '../../../tests/support/actor-fixture.js';
 import { test } from 'node:test';
@@ -12,7 +12,7 @@ import { listen } from '../../../tests/support/http-fixture.js';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { AssistantToolRegistry } from '../server/tool-registry.js';
 import { field } from '../server/chat/result-fields.js';
-import { one, type Actor } from '../../core/server/index.js';
+import { Store, one, type Actor } from '../../core/server/index.js';
 import { AuthManager } from '../../accounts/server/index.js';
 import { errorMessage } from '../../core/shared/index.js';
 import { assistantRouter } from '../server/index.js';
@@ -50,22 +50,25 @@ class FixedAuth extends AuthManager {
   }
 }
 
-/** 临时目录里的助手设置库（和正式实例同一个建库规则），用完删掉。 */
+/** 内存业务库和临时目录里的助手设置库（和正式实例同一个建库规则），用完删掉。 */
 function tempRegistry() {
   const dir = mkdtempSync(join(tmpdir(), 'erp-memory-'));
   const path = join(dir, 'tools.sqlite');
-  let registry = new AssistantToolRegistry(path);
+  const store = new Store(':memory:');
+  let registry = new AssistantToolRegistry(store, path);
   return {
     path,
+    store,
     get registry() {
       return registry;
     },
     reopen() {
       registry.close();
-      registry = new AssistantToolRegistry(path);
+      registry = new AssistantToolRegistry(store, path);
     },
     close() {
       registry.close();
+      store.close();
       // Windows 上杀毒扫描会短暂占住刚建的 SQLite 文件，删目录要重试几次
       rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     },
@@ -81,7 +84,7 @@ const call = (registry: AssistantToolRegistry, name: string, args: unknown, who:
     .dispatch(name, args, who, { read: notForMemory, business: notForMemory, workflow: notForMemory }, { check: () => who })
     .then((r) => r.value);
 
-test('存储：按账号分开，别的账号（包括超级管理员）读不到、改不了、删不了；重开库还在；助手设置库是第 2 版', () => {
+test('存储：按账号分开，别的账号（包括超级管理员）读不到、改不了、删不了；记忆在业务库，重开还在；助手设置库是第 3 版、没有记忆表', () => {
   const t = tempRegistry();
   try {
     const memory = t.registry.memory;
@@ -97,13 +100,16 @@ test('存储：按账号分开，别的账号（包括超级管理员）读不�
     assert.equal(memory.clear(boss.id), 0);
     assert.equal(memory.add(actor.id, '虚构客户甲以后都按含税', 'manual').existed, true, '一样的不重复存');
     t.reopen();
-    assert.equal(t.registry.memory.list(actor.id).length, 1, '存在配置库文件里，重开还在');
+    assert.equal(t.registry.memory.list(actor.id).length, 1, '存在业务库里，重开还在');
     assert.equal(t.registry.memory.list(other.id).length, 1);
-    t.registry.memory.forgetAccount(other.id);
-    assert.deepEqual(t.registry.memory.list(other.id), [], '账号删掉时记忆一起删');
+    assert.equal(t.store.db.prepare('SELECT count(*) AS n FROM assistant_memories').get()?.n, 2, '在业务库的表里');
+    t.registry.memory.setAutoSave(other.id, false);
+    t.reopen();
+    assert.equal(t.registry.memory.autoSave(other.id), false, '自动记忆开关在设置库文件里，重开还在');
     const db = new DatabaseSync(t.path, { readOnly: true });
     try {
-      assert.equal(one(db, z.object({ user_version: z.number().int() }), 'PRAGMA user_version')?.user_version, 2);
+      assert.equal(one(db, z.object({ user_version: z.number().int() }), 'PRAGMA user_version')?.user_version, 3);
+      assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE name='assistant_memories'").get()?.n, 0);
     } finally {
       db.close();
     }
@@ -114,7 +120,8 @@ test('存储：按账号分开，别的账号（包括超级管理员）读不�
 
 test('存储：每个账号最多 100 条，满了拒绝并提示到面板整理，不挤掉旧的；放进上下文的有条数和字数上限，最常用到的优先', () => {
   // 这条不用重开，内存库就行（文件库每条都落盘，慢）
-  const registry = new AssistantToolRegistry(':memory:');
+  const store = new Store(':memory:'),
+    registry = new AssistantToolRegistry(store);
   try {
     const memory = registry.memory;
     for (let i = 1; i <= memoryLimits.count; i++) memory.add(actor.id, '虚构偏好第' + i + '条 ' + '字'.repeat(150), 'manual');
@@ -131,6 +138,7 @@ test('存储：每个账号最多 100 条，满了拒绝并提示到面板整理
     assert.deepEqual(memory.forContext(actor.id), []);
   } finally {
     registry.close();
+    store.close();
   }
 });
 

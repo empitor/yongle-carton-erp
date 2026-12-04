@@ -12,7 +12,8 @@ import type { ToolServices } from './tools/context.js';
 import { agentBudgetConfig, type AgentBudgetLimits } from './budget.js';
 import { AssistantPromptEdit } from './prompt-edit.js';
 import { AssistantConversations } from './conversation.js';
-import { flushRemoteDeletions } from './remote-files.js';
+import { flushRemoteDeletions, remoteDeletionUsers } from './remote-files.js';
+import { purgeRemovedAccounts } from './account-cleanup.js';
 import { AssistantPreviews } from './previews.js';
 import { AssistantPageBridge } from './page-bridge.js';
 import { AssistantTools } from './tools.js';
@@ -45,6 +46,7 @@ type ChatLive = [emit: (event: string, data: unknown) => void, liveActor: () => 
  * 业务库、AI 设置、三个提示词模块的管理器（同一张表也用来挂提示词设置页的地址，助手自己的人设是 prompts.assistant）、
  * 识别导入和它的正式导入、到货识别、备份目录、助手工具设置库的文件，以及只读工具要看的服务（tools/context.ts 的 ToolServices：
  * 账号、登录记录、机器人、部署方式、出错记录、运行日志、读代码的范围；工具注册表是助手自己建的）。唛头服务助手自己建。
+ * 账号清单另给每日清理认出已删的账号（purgeRemovedAccounts）。
  */
 export type AssistantDeps = Omit<ToolServices, 'registry'> & {
   store: Store;
@@ -71,6 +73,8 @@ export class AssistantManager {
   readonly extras: AssistantExtraTools;
   readonly previews: AssistantPreviews;
   readonly conversations: AssistantConversations;
+  /** 账号库里现有的账号（每日清理据此清掉已删账号在助手里的东西） */
+  private readonly accounts: AssistantDeps['accounts'];
   isBusy(id: string) {
     return this.conversations.busy.has(id);
   }
@@ -88,7 +92,8 @@ export class AssistantManager {
     this.prompts = prompts.assistant;
     this.agent = agentConfig(options.agent);
     this.budgetLimits = agentBudgetConfig(options.budget);
-    this.registry = new AssistantToolRegistry(toolSettingsFile);
+    this.accounts = services.accounts;
+    this.registry = new AssistantToolRegistry(store, toolSettingsFile);
     this.tools = new AssistantTools(store, { ...services, registry: this.registry });
     this.promptEdit = new AssistantPromptEdit(store, prompts);
     this.attachments = new AssistantAttachments(store);
@@ -173,12 +178,39 @@ export class AssistantManager {
   private remoteDeletion: Promise<unknown> = Promise.resolve();
   /**
    * 把这个账号记下了、还没删成的 DeepSeek 文件都删一遍（remote-files.ts）：删附件、清空会话、删会话之后，和每一轮对话开头各调一次；
-   * 一个一个排着来，调不通的留着下次再试，不抛错。
+   * 一个一个排着来（返回的 Promise 兑现时，排在前面的也都办完了），调不通的留着下次再试，不抛错。
    */
   deleteRemoteFiles(actor: Actor) {
-    return (this.remoteDeletion = this.remoteDeletion.then(() =>
-      flushRemoteDeletions(this.store, actor.id, (fileId) => this.settings.deleteFile(fileId)).catch(() => undefined),
-    ));
+    return this.queueRemoteFlush([actor.id]);
+  }
+  private queueRemoteFlush(userIds: readonly string[]) {
+    return (this.remoteDeletion = this.remoteDeletion.then(async () => {
+      for (const userId of userIds)
+        await flushRemoteDeletions(this.store, userId, (fileId) => this.settings.deleteFile(fileId)).catch(() => undefined);
+    }));
+  }
+  /**
+   * 每日清理调：账号库里已经没有的账号，清掉他在助手里的对话、附件、记忆、设置（account-cleanup.ts），返回清了几个账号；
+   * 已删账号传到 DeepSeek 还没删成的文件（这次记下的和以前没删成的）排队去删，清理本身出错（快照拍不成）也照样排，删不成下次再试。
+   * 账号清单是空的不清：在用的系统账号库不会是空的，空的多半是账号库换了或读错了，这时清就是清掉所有人的。
+   */
+  purgeRemovedAccounts() {
+    const live = new Set(this.accounts.listAccounts().map((a) => a.id));
+    if (!live.size) {
+      console.warn('[助手] 账号清单是空的（账号库可能换过或读错了），这次不清已删账号的助手数据。');
+      return 0;
+    }
+    try {
+      return purgeRemovedAccounts(
+        this.store,
+        this.registry.memory,
+        this.registry.accountSettings,
+        live,
+        new Set(this.conversations.busy.keys()),
+      );
+    } finally {
+      void this.queueRemoteFlush(remoteDeletionUsers(this.store).filter((userId) => !live.has(userId)));
+    }
   }
   cancel(id: string, who: Actor | null | undefined) {
     const actor = this.require(who);

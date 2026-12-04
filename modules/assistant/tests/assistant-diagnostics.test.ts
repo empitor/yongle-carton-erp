@@ -128,7 +128,7 @@ test('exports.list 和 jobs.status（tools/documents-inbox.ts、tools/jobs.ts）
 test('accounts.list、settings.view（tools/admin-view.ts）：只给超级管理员，级别写中文，设置只给状态不给密钥和机器人编号', () => {
   const store = new Store(':memory:');
   const { settings } = fakeAiSettings(),
-    registry = new AssistantToolRegistry(':memory:');
+    registry = new AssistantToolRegistry(store);
   try {
     const services = {
       ai: settings,
@@ -158,7 +158,7 @@ test('accounts.list、settings.view（tools/admin-view.ts）：只给超级管�
 
 test('本机专用的只读工具放开给从域名访问的超级管理员：系统状态、体检、记录上下文、删除预览能用，备份、清空、数据管理命令仍只限本机', () => {
   const store = new Store(':memory:'),
-    registry = new AssistantToolRegistry(':memory:');
+    registry = new AssistantToolRegistry(store);
   try {
     const usable = new Map(registry.view(boss).tools.map((t) => [t.name, t.permitted]));
     for (const name of ['system.status', 'system.check', 'management.context', 'management.delete_preview'])
