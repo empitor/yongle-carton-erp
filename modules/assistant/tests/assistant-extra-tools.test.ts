@@ -24,6 +24,8 @@ import { resetPreview, systemBackup, systemCheck, systemStatus } from '../server
 import { productSchema } from '../../sales/shared/index.js';
 import type { AssistantAttachment } from '../shared/index.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
+import { clerk, flowFixture } from '../../../tests/support/flow-fixture.js';
+import { orderedPurchase } from '../../../tests/support/receive-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
 
 const png = Buffer.from(
@@ -201,5 +203,31 @@ test('系统状态、体检、清空预览、备份如实（tools/system.ts 只�
   } finally {
     store.close();
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  }
+});
+
+test('体检带上库存一致性核对：照常到货不报；已到货缓存被改坏就报出问题、按项给数，不修数据', () => {
+  const f = flowFixture(clerk);
+  try {
+    const p = orderedPurchase(f, clerk);
+    const { arrival } = p.receive('400', '虚构送货单-体检');
+    const deps = systemDeps(f.store);
+    assert.equal(systemCheck(deps).healthy, true);
+    const lineId = p.purchase.lines[0].id;
+    f.store.db.prepare('UPDATE purchase_lines SET received_units=1000 WHERE id=?').run(lineId);
+    const check = systemCheck(deps);
+    assert.equal(check.healthy, false);
+    assert.deepEqual(check.problems, ['采购单 ' + p.purchase.number + ' 的' + f.raw.name + '已到货记 1 张，按到货单算 400 张']);
+    assert.deepEqual(check.inventory, { reversedNotZero: 0, pendingWithMovements: 0, ledgerMismatches: 0, receivedMismatches: 1, unfinished: 0 });
+    assert.match(check.message, /^发现 1 个问题。/);
+    assert.equal(count(f.store.db, 'SELECT received_units FROM purchase_lines WHERE id=?', lineId), 1000, '只报不修');
+    // 到货单内容坏了：体检照样出结果，库存核对报“没做完”，完整性这些照常
+    f.store.db.prepare("UPDATE flow_documents SET document=json_set(document,'$.lines[0].quantity','虚构坏数') WHERE id=?").run(arrival.id);
+    const broken = systemCheck(deps);
+    assert.deepEqual(broken.problems, ['库存一致性核对没做完：到货单 ' + arrival.number + ' 的内容读不出来，采购已到货没有核对']);
+    assert.deepEqual(broken.integrity, ['ok']);
+    assert.equal(broken.inventory.unfinished, 1);
+  } finally {
+    f.store.close();
   }
 });

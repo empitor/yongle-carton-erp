@@ -68,6 +68,8 @@ export function insertMovement(store: Store, m: MovementInput): string {
 }
 
 const balanceRow = rows.stock_movements.pick({ id: true, delta_units: true, before_units: true, after_units: true });
+/** 流水的入账顺序（SQL 的 ORDER BY）：前后结余按它一笔笔接下去，重算结余和体检核对都按它 */
+export const ledgerOrder = 'created_at,rowid';
 /**
  * 按入账顺序重算每个库存品流水的前后结余，只改对不上的。结余会变负时调 negative（由它报错，说清楚怎么办）。
  * 管理员直接改了单据、删了记录以后用。
@@ -76,7 +78,7 @@ export function rebalanceMovements(store: Store, negative: (itemName: string) =>
   const db = store.db;
   for (const item of many(db, rows.stock_items.pick({ id: true, name: true }), 'SELECT id,name FROM stock_items')) {
     let balance = 0;
-    for (const m of many(db, balanceRow, 'SELECT id,delta_units,before_units,after_units FROM stock_movements WHERE item_id=? ORDER BY created_at,rowid', item.id)) {
+    for (const m of many(db, balanceRow, 'SELECT id,delta_units,before_units,after_units FROM stock_movements WHERE item_id=? ORDER BY ' + ledgerOrder, item.id)) {
       const before = balance;
       balance += m.delta_units;
       if (!Number.isSafeInteger(balance) || balance < 0 || balance > MAX_STOCK_UNITS) negative(item.name);

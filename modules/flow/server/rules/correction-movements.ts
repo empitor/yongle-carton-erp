@@ -100,7 +100,8 @@ export type CorrectionKind<K extends CorrectableKind, I extends CorrectionHead, 
   finish(ctx: CorrectionContext<K, V, D>): { summary: string; result: R; audit?: { before: unknown; after: unknown } };
 };
 
-const signed = (units: number) => (units < 0 ? '-' : '+') + quantityString(Math.abs(units));
+/** 带正负号的数量（千分整数 → “+5”“-1.5”）：更正预览的净变化、体检报的流水净额 */
+export const signed = (units: number) => (units < 0 ? '-' : '+') + quantityString(Math.abs(units));
 
 /** 原单名下的库存流水按库存品合计（千分整数，入库为正）：撤销、更正冲回都按它，一个库存品一笔 */
 export function sourceTotals(flow: FlowCommands, kind: FlowKind, id: number) {

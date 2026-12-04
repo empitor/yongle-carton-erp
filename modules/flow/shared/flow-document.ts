@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dateSchema, quantityText } from '../../core/shared/index.js';
+import { dateSchema, exactPriceSchema, quantityText } from '../../core/shared/index.js';
 import type { FlowKind } from './flow-kinds.js';
 import { operationsForFlow } from '../../operations/shared/index.js';
 import { arrivalLineSchema, arrivalSchema, deliverySchema, productionSchema, taskSchema } from './physical-flow.js';
@@ -60,6 +60,8 @@ const arrivalLine = z.strictObject({
   ...arrivalLineSchema.shape,
   item: z.strictObject(arrivalLineSchema.shape.item.shape),
   quantity: quantityText,
+  // 库里存的已经整理过：录入时只填空格的单价已存成 null，读的时候不再整理
+  unitPrice: exactPriceSchema.nullable().default(null),
   area: z.string().nullable().optional(),
   amount: z.string().nullable().optional(),
   purchaseId: id.nullable().optional(),

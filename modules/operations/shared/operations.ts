@@ -86,6 +86,11 @@ export type ArrivalItem = z.output<typeof arrivalItemSchema>;
 /** 到货明细的计价方式：没选是 null（到货单录入时默认按平方米，见 physical-flow.ts 的 arrivalLineSchema） */
 export const arrivalPriceBasisSchema = z.enum(priceBases, { error: '计价方式只能选按平方米或按张' }).nullable();
 /**
+ * 输入框里可以不填的单价：只填空格当没写（null，单价待定），有字的去掉前后空格再按 exactPriceSchema 核对；
+ * 不给（undefined）原样留着，由调用方定默认值或“沿用原单”。采购明细、到货明细、更正到货共用这一份（单据流转经 arrivalInput 取）。
+ */
+export const priceInputSchema = z.preprocess((v) => (typeof v === 'string' ? v.trim() || null : v), exactPriceSchema.nullable());
+/**
  * 采购明细必须写的尺寸栏（用户定的）：没关联库存品的行要写长和宽（页面“尺寸”那组；高收在“更多”里、尺寸单位不确定可不选，都不要求），
  * 材质、楞型选填；关联了库存品的行尺寸跟着库存品走，不要求。服务端保存（modules/operations/server/purchase-save.ts）
  * 和页面的必填标记（modules/operations/web/PurchaseLineCard.tsx）都按这一份。
@@ -105,17 +110,7 @@ export const purchaseLineSchema = z
     // 计价方式不默认（用户定的）：没说就不让建，按张、按平方米算出来的钱差得多，留给人选
     // 提示前面会带上栏目名（“明细第1项的计价方式：请选择按平方米还是按张”），这里不再写“计价方式”
     priceBasis: z.enum(priceBases, { error: '请选择按平方米还是按张' }),
-    unitPrice: z
-      .preprocess(
-        (v) =>
-          v == null || (typeof v === 'string' && !v.trim())
-            ? null
-            : typeof v === 'string'
-              ? v.trim()
-              : v,
-        exactPriceSchema.nullable(),
-      )
-      .default(null),
+    unitPrice: priceInputSchema.default(null),
   })
   .refine(salesForOperations.withinCmLimit, salesForOperations.cmLimitIssue);
 /**
