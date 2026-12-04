@@ -1,5 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
-import { AppError, clip, pageWindow, redactCodeSecrets, requireSuperAdmin, type Actor, type PageSize } from '../../core/server/index.js';
+import {
+  AppError, pageWindow, requireSuperAdminAccount, safeCodeText, type Actor, type PageSize,
+} from '../../core/server/index.js';
 import {
   existingSourceDirectories,
   readableFile,
@@ -25,7 +27,7 @@ const LINE_CHARS = 300,
 const MAX_FILES = 5000;
 
 // 程序代码用轻一档的打码（只遮密钥前缀、长串、网址口令）：运行日志那套按名字遮，会把叫 key、token 的变量行遮成残句
-const lineText = (text: string) => clip(redactCodeSecrets(text.replace(/\t/g, '  ').trimEnd()), LINE_CHARS);
+const lineText = (text: string) => safeCodeText(text.replace(/\t/g, '  ').trimEnd(), LINE_CHARS);
 
 /**
  * 按文字搜索（不分大小写，就是普通文字，不是正则）。directory 可以缩小到某个代码目录或子目录，不给就搜全部代码目录。
@@ -36,7 +38,7 @@ export function searchProgramSource(
   actor: Actor | null | undefined,
   input: { text: string; directory?: string; limit?: number },
 ) {
-  requireSuperAdmin(actor, '程序代码');
+  requireSuperAdminAccount(actor, '查看程序代码');
   const text = typeof input.text === 'string' ? input.text.trim() : '';
   if (text.length < 2 || text.length > SEARCH_TEXT_MAX) throw new AppError('搜索的文字要 2 到 200 个字。');
   const needle = text.toLowerCase(),
@@ -73,7 +75,7 @@ export function readProgramSource(
   actor: Actor | null | undefined,
   input: { file: string; from?: number; to?: number },
 ) {
-  requireSuperAdmin(actor, '程序代码');
+  requireSuperAdminAccount(actor, '查看程序代码');
   const file = resolveSourcePath(scope, input.file);
   if (statSync(file.absolute).isDirectory()) throw new AppError('这是目录，请给出文件路径；要找文件可以先搜索。');
   if (!readableFile(file.absolute)) throw new AppError('这个文件不是能读的代码文件（或超过 1 MB）。', 403, 'permission');

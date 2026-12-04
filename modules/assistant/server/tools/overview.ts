@@ -11,7 +11,8 @@ import '../../../ai/shared/index.js';
 import '../../../import/shared/index.js';
 import '../../../inbox/shared/index.js';
 import '../../../system/shared/index.js';
-import { MONTHS_MAX, positive, requireActor } from './context.js';
+import { MONTHS_MAX, positive } from './context.js';
+import { requireSignedIn } from '../../../core/server/index.js';
 import { readTool, toolSpec } from './define.js';
 import { moduleSchema } from './modules.js';
 import { financeReadQuery, financeReadTools, financeToolDescriptions } from '../../../finance/shared/index.js';
@@ -45,7 +46,7 @@ export const overviewTools = [
       }),
     },
     (ctx, v, who) => {
-      const actor = requireActor(who);
+      const actor = requireSignedIn(who);
       const target = v.module;
       if (!target) throw new AppError('请指定一个有效页面目标。');
       if (isFinancePage(target)) {
@@ -74,7 +75,7 @@ export const overviewTools = [
       }),
     },
     (ctx, f, who) => {
-      requireActor(who);
+      requireSignedIn(who);
       if (f.allDates && (f.start || f.end || f.months)) throw new AppError('全部日期不能同时指定日期范围。');
       const range = !f.allDates && (f.months || (!f.start && !f.end)) ? { ...f, start: monthsBefore(today(), f.months || 2), end: today() } : f;
       if (range.start && range.end && range.start > range.end) throw new AppError('开始日期不能晚于结束日期。');

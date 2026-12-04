@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HashQueue, ServerBusyError } from '../server/hash-queue.js';
-import { SERVER_BUSY_CODE } from '../../core/shared/index.js';
+import { serverBusy } from '../../core/shared/index.js';
 
 /** 手动放行的哈希：started 记谁开始算了，finish(密码) 让它算完 */
 function manualHash() {
@@ -30,7 +30,7 @@ const limits = { parallel: 2, waiting: 2, priorityWaiting: 2, perNetwork: 2, wai
 /** 每个用一个不同的网段走普通道 */
 const open = (name: string) => ({ network: 'net-' + name });
 const priority = { priority: true as const };
-const isBusy = (e: unknown) => e instanceof ServerBusyError && e.status === 429 && e.code === SERVER_BUSY_CODE;
+const isBusy = (e: unknown) => e instanceof ServerBusyError && e.status === 429 && e.code === serverBusy.code;
 
 test('默认同时只算 2 个（线程池留一半给读写文件），第 3 个在等', async () => {
   const h = manualHash(),

@@ -2,13 +2,13 @@
 // 按人、按时间段查用 auditTrail，只给超级管理员。返回的键都是中文，修改内容按修改历史那一套写成中文（historyView）。
 import { z } from 'zod';
 import { type Actor } from '../../../core/server/index.js';
-import { AppError } from '../../../core/server/index.js';
+import { AppError, requireSuperAdminAccount } from '../../../core/server/index.js';
 import { auditTrail, recordContext } from '../../../overview/server/index.js';
 import { DAY_MS, dateSchema } from '../../../core/shared/index.js';
 import { flowEntityPrefix } from '../../../operations/shared/index.js';
 import { flowStatusText, isFlowKind, recordKinds, recordNames } from '../../../flow/shared/index.js';
 import { overviewForAssistant, type HistoryRefs } from '../../../overview/shared/index.js';
-import { clip, paging, positive, requireSuperAdmin, SHORT_TEXT_CHARS, type ToolContext } from './context.js';
+import { clip, paging, positive, SHORT_TEXT_CHARS, type ToolContext } from './context.js';
 import { readTool } from './define.js';
 
 /** 两种查法：按记录，或按时间段（可加人） */
@@ -85,7 +85,7 @@ function readHistory(ctx: ToolContext, v: z.output<typeof historySchema>, who: A
     };
   }
   if (!from || !to) throw new AppError(HOW_TO_QUERY);
-  requireSuperAdmin(who, '按人、按时间查的修改记录');
+  requireSuperAdminAccount(who, '按人、按时间查修改记录');
   const t = auditTrail(
     ctx.store,
     { from: dayStart(from), to: dayStart(to, 1), actorName: v.person },

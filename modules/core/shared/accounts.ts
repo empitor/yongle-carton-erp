@@ -1,3 +1,9 @@
+/**
+ * 没登录时的说法，全站一句：服务端没登录一律抛它（401、代码 authentication，
+ * modules/core/server/http/permissions.ts 的 requireSignedIn），前端本地没登录状态不发请求时也说它。
+ */
+export const signedOutMessage = '请先登录账号。';
+
 /** 账号的角色（账号库 users.role，建表有同样的 CHECK） */
 export const userRoles = ['admin', 'super_admin'] as const;
 export type UserRole = (typeof userRoles)[number];
@@ -9,7 +15,6 @@ export type UserRole = (typeof userRoles)[number];
 export const permissionNames = [
   'business:edit',
   'import:execute',
-  'import:restore',
   'finance:view',
   'finance:edit',
   'finance:approve',

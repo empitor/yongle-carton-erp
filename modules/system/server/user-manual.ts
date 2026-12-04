@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Router } from 'express';
 import type { GuideApi, UserManual } from '../shared/index.js';
-import { AppError, route, type Actor, type RequestAuth } from '../../core/server/index.js';
+import { requireSignedIn, route, type Actor, type RequestAuth } from '../../core/server/index.js';
 import { chaptersFor } from './manual-readers.js';
 
 const manualFile = fileURLToPath(new URL('../../../docs/使用手册.md', import.meta.url));
@@ -31,8 +31,7 @@ export function readUserManual(file = manualFile): UserManual {
 
 /** 这个账号能看的手册：只有它能看的章，别的章当不存在；没登录的 401 */
 export function readManualFor(actor: Actor | null | undefined): UserManual {
-  if (!actor) throw new AppError('请先登录账号。', 401, 'authentication');
-  return chaptersFor(readUserManual(), actor);
+  return chaptersFor(readUserManual(), requireSignedIn(actor));
 }
 
 /** GET /api/guide：这个账号能看的那几章（登录后都能看，出纳也能看，见 modules/core/shared/account-scope.ts） */

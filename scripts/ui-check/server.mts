@@ -53,7 +53,7 @@ const f = createOrderWorkflowFixture(undefined, { ...(real ? { settings: real.se
 const authPath = join(f.dir, 'users.sqlite');
 const auth = new AuthManager(authPath, Date.now, { localAdministration: !remote });
 const db = new DatabaseSync(authPath);
-const add = (name: string, pw: string, role: string, permissions = ['business:edit', 'import:execute', 'import:restore']) => {
+const add = (name: string, pw: string, role: string, permissions = ['business:edit', 'import:execute']) => {
   const salt = randomUUID();
   db.prepare('INSERT INTO users(id,name,salt,password_hash,permissions,role) VALUES(?,?,?,?,?,?)').run(randomUUID(), name, salt, scryptSync(pw, salt, 64).toString('hex'), JSON.stringify(permissions), role);
 };

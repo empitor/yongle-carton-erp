@@ -1,5 +1,5 @@
 // 只管：各业务域工具函数共用的上下文类型（ToolContext、外壳接口 ToolShell、建助手时给的服务 ToolServices、读取时的现场 ReadExtra）
-// 和几个小件（要求登录、要求超级管理员、试算回滚、报错、截断、正整数和 UUID 参数、分页）。tools/ 下最底层的文件，只引用别的模块的入口和 plan-rules 的类型。
+// 和几个小件（本机或超级管理员、试算回滚、报错、截断、正整数和 UUID 参数、分页）。tools/ 下最底层的文件，只引用别的模块的入口和 plan-rules 的类型。
 import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
 import type { Actor, Deployment, ProblemLog } from '../../../core/server/index.js';
@@ -108,16 +108,6 @@ export type ToolContext = {
  */
 export type ReadExtra = { signal?: AbortSignal; allowedUrl?: (url: string) => string | null; question?: string };
 
-export function requireActor(actor: Actor | null | undefined) {
-  if (!actor) throw new AppError('请先登录管理账号。', 401);
-  return actor;
-}
-/** 超级管理员账号才能看（不要求进超级管理员模式）；别的账号直接说没有权限。what 是要看的东西。 */
-export function requireSuperAdmin(who: Actor | null | undefined, what: string) {
-  const actor = requireActor(who);
-  if (!canEnterSuperMode(actor)) throw new AppError('只有超级管理员能查看' + what + '。', 403, 'permission');
-  return actor;
-}
 /** 本机专用的只读工具：本机最高管理员，或从域名访问的超级管理员账号（用户 2026-11-13 定：只读的放开，写入仍只限本机）。 */
 export function requireLocalOrSuperAdmin(who: Actor | null | undefined) {
   return who && canEnterSuperMode(who) ? who : requireLocalAdministrator(who);

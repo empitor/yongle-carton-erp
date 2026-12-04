@@ -3,7 +3,7 @@ import { flowKinds } from '../shared/index.js';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { type Actor, type RequestAuth, type Store } from '../../core/server/index.js';
-import { AppError, includeArchivedFor, one, requirePermission, route } from '../../core/server/index.js';
+import { AppError, includeArchivedFor, one, requirePermission, requireSignedIn, route } from '../../core/server/index.js';
 import { arrivalRecordsQuerySchema, flowListQuerySchema, flowSaveRequestSchema, flowUndoActions, returnsQuerySchema, stockBatchesQuerySchema, type FlowApi } from '../shared/index.js';
 import { FlowService } from './rules/service.js';
 import { WarehouseDaily } from './daily.js';
@@ -41,9 +41,7 @@ function requester(auth: RequestAuth | undefined): Who {
       return requirePermission(auth.actor(req), 'business:edit');
     },
     viewer(req) {
-      const actor = auth?.actor(req);
-      if (!actor) throw new AppError('请先登录管理账号。', 401);
-      return actor;
+      return requireSignedIn(auth?.actor(req));
     },
   };
 }

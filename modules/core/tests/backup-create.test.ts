@@ -29,7 +29,7 @@ import * as ai from '../../ai/server/index.js';
 import * as inbox from '../../inbox/server/index.js';
 import * as assistant from '../../assistant/server/index.js';
 import '../../import/server/index.js';
-import { configFixture, files, run } from '../../../tests/support/backup-fixture.js';
+import { accountsNow, configFixture, files, run } from '../../../tests/support/backup-fixture.js';
 
 test('完整备份的清单记下每个数据库文件的版本：业务库记结构版本，其余各记自己的 user_version', async () => {
   const f = await configFixture();
@@ -44,7 +44,7 @@ test('完整备份的清单记下每个数据库文件的版本：业务库记�
     );
     assert.deepEqual(recorded, {
       'erp.sqlite': ['结构第 ' + latest + ' 版', null],
-      'security/users.sqlite': [null, 'user_version 1'],
+      'security/users.sqlite': [null, 'user_version ' + accountsNow()],
       'ai-imports/workspaces.sqlite': [null, 'user_version 3'],
       'notes/notes.sqlite': [null, 'user_version 2'],
       'misc/scraps.sqlite': [null, 'user_version 7'],

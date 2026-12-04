@@ -1,6 +1,6 @@
 import { accountDatabase } from '../schema/config.js';
 import type { DatabaseSync } from 'node:sqlite';
-import { randomBytes, randomInt, scryptSync, createHash } from 'node:crypto';
+import { randomBytes, randomInt, scryptSync } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { Request } from 'express';
 import { authRouter, type SessionActor } from './auth-router.js';
@@ -9,17 +9,16 @@ import { accountRequestRouter } from './account-request-router.js';
 import {
   AppError, LOG_ONCE_MS, Throttle, canEnterSuperMode, clientNetwork, count, exists,
   forwardedClient, hasProxyHeaders, isSuperMode, localAdministratorActor, many, one,
-  openVersionedSqlite, proxyIngress, requireSuperModeFor, retryMinutes,
+  openVersionedSqlite, proxyIngress, requireSignedIn, requireSuperModeFor, retryMinutes,
   type Actor, type Deployment, type RequestAuth,
 } from '../../core/server/index.js';
 import { accountLevel, accountPermissions, accountRows, permissionList } from './account-db.js';
 import { sessionCookie } from './session-cookie.js';
+import { sessionKey, Sessions } from './sessions.js';
 import { HASH_BYTES, hashMatches } from './password-hash.js';
 import { disconnected, HashQueue, ServerBusyError, type HashLane } from './hash-queue.js';
 import { PASSWORD_MAX_LENGTH } from '../shared/index.js';
 import { AUDIT_SOURCE, DAY_MS, HOUR_MS } from '../../core/shared/index.js';
-// 测试里常从这里引 Actor（类型在 actor.ts）
-type Session = { userId: string; expires: number; superUntil?: number };
 export type AuthOptions = {
   localAdministration?: boolean;
   deployment?: Deployment;
@@ -32,7 +31,7 @@ export type AuthOptions = {
 const FAILURE_LIMIT = 200_000;
 /** 页面凭证不对时的说法（全站一句） */
 const CSRF_EXPIRED = '页面凭证已过期，请刷新页面。';
-const { sessionRow, credentialRow, userIdRow, accountListRow, sessionUserRow, requestIdRow, requestListRow } = accountRows;
+const { credentialRow, userIdRow, accountListRow, sessionUserRow, requestIdRow, requestListRow } = accountRows;
 /** 临时密码几小时内有效 */
 const TEMPORARY_PASSWORD_HOURS = 24;
 const TEMPORARY_PASSWORD_LIFETIME = TEMPORARY_PASSWORD_HOURS * HOUR_MS;
@@ -45,6 +44,7 @@ const SALT_BYTES = 24;
 /** 验本人密码：一个会话最多连错几次，错了以后锁多久（毫秒） */
 const STEP_UP_ATTEMPTS = 5;
 const STEP_UP_LOCK_MS = 300_000;
+const newSalt = () => randomBytes(SALT_BYTES).toString('hex');
 /** 去掉容易读错的 0、O、1、l、i，管理员要口头或发消息告诉对方。约 79 位随机。 */
 function temporaryPassword() {
   const letters = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -56,8 +56,8 @@ function temporaryPassword() {
 export class AuthManager implements RequestAuth {
   readonly db: DatabaseSync;
   readonly csrf = randomBytes(CSRF_BYTES).toString('hex');
-  readonly sessions = new Map<string, Session>();
-  private cleanup?: NodeJS.Timeout;
+  /** 登录会话（sessions.ts）：部署模式存进账号库（auth_sessions），本机模式只在内存里 */
+  readonly sessions: Sessions;
   /** 输错密码的计数（登录、验证本人密码），只清过期的 */
   readonly failures: Throttle;
   /** 每次提交都算的计数（申请账号、忘记密码、被拦时只记一次），满了从最早的丢；和上面分开，见 throttle.ts */
@@ -72,42 +72,7 @@ export class AuthManager implements RequestAuth {
     this.hashes = options.hashes ?? new HashQueue();
     this.submissions = new Throttle(now);
     this.db = openVersionedSqlite(file, accountDatabase);
-    if (options.deployment) {
-      // 登录会话只有部署模式存进库（auth_sessions），本机模式只在内存里
-      this.pruneSessions();
-      this.cleanup = setInterval(() => {
-        try { this.pruneSessions(); } catch { console.warn('未能清理过期登录会话，将在下次检查时重试。'); }
-      }, HOUR_MS);
-      this.cleanup.unref();
-    }
-  }
-  /** 改密或停用后让该账号的其他会话立即失效。 */
-  revokeSessions(userId: string, except?: string) {
-    for (const [key, session] of this.sessions)
-      if (session.userId === userId && key !== except) this.sessions.delete(key);
-    // 本机找回密码脚本也须让部署进程中的旧令牌失效（表一直在，本机模式里是空的）。
-    this.db.prepare('DELETE FROM auth_sessions WHERE user_id=? AND token_hash<>?').run(userId, except ?? '');
-  }
-  pruneSessions() {
-    const now = this.now();
-    this.db.prepare('DELETE FROM auth_sessions WHERE expires<=?').run(now);
-    for (const [key, session] of this.sessions)
-      if (session.expires <= now) this.sessions.delete(key);
-  }
-  private session(key: string): Session | undefined {
-    const session = this.sessions.get(key);
-    if (!this.options.deployment) return session;
-    // 每次核验持久记录，以识别另一个进程撤销的令牌。
-    const row = one(this.db, sessionRow, 'SELECT user_id,expires FROM auth_sessions WHERE token_hash=?', key);
-    if (!row || row.expires <= this.now()) {
-      this.sessions.delete(key);
-      if (row) this.pruneSessions();
-      return;
-    }
-    if (session) return session;
-    const restored = { userId: row.user_id, expires: row.expires };
-    this.sessions.set(key, restored);
-    return restored;
+    this.sessions = new Sessions(this.db, now, options.deployment !== undefined);
   }
   /** 访客地址，限频和申请记录用：从域名进来的按网段（clientNetwork），本机入口就是本机地址 */
   clientAddress(req: Request) {
@@ -116,14 +81,20 @@ export class AuthManager implements RequestAuth {
     return client ? clientNetwork(client) : 'proxy';
   }
   hashPassword(password: string) {
-    const salt = randomBytes(SALT_BYTES).toString('hex');
+    const salt = newSalt();
     return { salt, hash: scryptSync(password, salt, HASH_BYTES).toString('hex') };
   }
-  changeCredentials(action: () => void) {
+  /** 新密码的哈希，和核对密码过同一道闸（verifyHash）：排不上回“服务器正忙”，调用方什么都还没写 */
+  async hashNewPassword(password: string, lane: HashLane) {
+    const salt = newSalt();
+    return { salt, hash: (await this.verifyHash(password, salt, lane)).toString('hex') };
+  }
+  changeCredentials<T>(action: () => T): T {
     this.db.exec('BEGIN IMMEDIATE');
     try {
-      action();
+      const result = action();
       this.db.exec('COMMIT');
+      return result;
     } catch (error) {
       this.db.exec('ROLLBACK');
       throw error;
@@ -167,7 +138,7 @@ export class AuthManager implements RequestAuth {
       this.db
         .prepare('UPDATE users SET salt=?,password_hash=?,must_change_password=1,temp_password_expires=? WHERE id=?')
         .run(salt, hash, this.now() + TEMPORARY_PASSWORD_LIFETIME, userId);
-      this.revokeSessions(userId);
+      this.sessions.revoke(userId);
       this.db.prepare("DELETE FROM account_requests WHERE kind='reset' AND name=?").run(name);
       this.event(actorId, action);
     });
@@ -212,16 +183,16 @@ export class AuthManager implements RequestAuth {
       .prepare('INSERT INTO auth_events(at,actor_id,action) VALUES(?,?,?)')
       .run(new Date(this.now()).toISOString(), id, action);
   }
+  /** 这个请求带的会话键（按入口认 Cookie 名，见 session-cookie.ts）；没带或格式不对是空串 */
   sessionBinding(req: IncomingMessage) {
     const prefix = sessionCookie(req, this.options.deployment).name + '=';
-    const token = req.headers.cookie
-      ?.split(';')
-      .map((x) => x.trim())
-      .find((x) => x.startsWith(prefix))
-      ?.slice(prefix.length);
-    return token && /^[a-f0-9]{64}$/.test(token)
-      ? createHash('sha256').update(token).digest('hex')
-      : '';
+    return sessionKey(
+      req.headers.cookie
+        ?.split(';')
+        .map((x) => x.trim())
+        .find((x) => x.startsWith(prefix))
+        ?.slice(prefix.length),
+    );
   }
   configured() {
     return exists(this.db, 'SELECT id FROM users LIMIT 1');
@@ -231,20 +202,14 @@ export class AuthManager implements RequestAuth {
     const actor = this.sessionActor(req);
     return actor?.mustChangePassword ? null : actor;
   }
-  /** 这个请求登录的账号；没登录（或中途退出了）报 401“请先登录管理账号。” */
+  /** 这个请求登录的账号；没登录（或中途退出了）按 requireSignedIn 报 401 */
   signedIn(req: IncomingMessage): Actor {
-    const actor = this.actor(req);
-    if (!actor) throw new AppError('请先登录管理账号。', 401);
-    return actor;
+    return requireSignedIn(this.actor(req));
   }
   sessionActor(req: IncomingMessage): SessionActor | null {
     const key = this.sessionBinding(req);
-    if (!key) return null;
-    const s = this.session(key);
-    if (!s || s.expires < this.now()) {
-      this.sessions.delete(key);
-      return null;
-    }
+    const s = key ? this.sessions.read(key) : undefined;
+    if (!s) return null;
     const row = one(
       this.db,
       sessionUserRow,
@@ -314,9 +279,10 @@ export class AuthManager implements RequestAuth {
     if (this.failures.full(attemptKey)) throw new ServerBusyError();
     if (typeof password !== 'string' || !password || password.length > PASSWORD_MAX_LENGTH)
       throw new AppError('请输入当前账号密码。');
-    const user = one(this.db, credentialRow, 'SELECT salt,password_hash FROM users WHERE id=?', actor.id);
     // 会话里的账号在库里没有了（被删了）：和会话失效一样，请重新登录
-    if (!user) throw new AppError('请先登录管理账号。', 401, 'authentication');
+    const user = requireSignedIn(
+      one(this.db, credentialRow, 'SELECT salt,password_hash FROM users WHERE id=?', actor.id),
+    );
     // 先按输错记下再算（同时发来的不能一起越过 5 次），对了、或者服务器正忙没算成，再退回
     this.failures.failed(attemptKey, STEP_UP_LOCK_MS);
     let hash: Buffer;
@@ -327,11 +293,9 @@ export class AuthManager implements RequestAuth {
       throw error;
     }
     // 算的时候会话可能被撤了、账号停用了、密码被改了：会话按现在的样子重读，账号行按编号重读，对不上都算没通过，后面的事不办
-    const current = this.sessionActor(req);
-    if (current?.id !== actor.id) {
-      this.failures.forgive(attemptKey);
-      throw new AppError('请先登录管理账号。', 401, 'authentication');
-    }
+    const reread = this.sessionActor(req);
+    if (reread?.id !== actor.id) this.failures.forgive(attemptKey);
+    const current = requireSignedIn(reread?.id === actor.id && reread);
     const now = one(this.db, credentialRow, 'SELECT salt,password_hash FROM users WHERE id=?', actor.id);
     if (!now || now.salt !== user.salt || now.password_hash !== user.password_hash || !hashMatches(hash, now.password_hash, actor.id)) {
       this.event(actor.id, 'step-up-failed');
@@ -345,8 +309,7 @@ export class AuthManager implements RequestAuth {
     return authRouter(this).use(accountRequestRouter(this)).use(accountRouter(this));
   }
   close() {
-    clearInterval(this.cleanup);
-    this.sessions.clear();
+    this.sessions.close();
     this.db.close();
   }
 }

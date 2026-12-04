@@ -12,6 +12,19 @@ function clearSessions(db: DatabaseSync) {
 }
 
 /**
+ * 第 2 步：账号权限里去掉 import:restore（从来没有地方查它，权限名单也删了；不去掉的话按名单读权限会报库里数据不对）。
+ * 只改带它的行，其余权限按原来的顺序留着，写回的样子和程序写的一样（JSON 数组、没有空格）。
+ */
+const dropImportRestore: VersionedSqliteSpec['steps'][number] = {
+  version: 2,
+  name: '账号权限去掉没人检查的 import:restore',
+  up: (db) =>
+    db.exec(`UPDATE users SET permissions=(
+        SELECT json_group_array(value ORDER BY key) FROM json_each(users.permissions) WHERE value<>'import:restore')
+      WHERE EXISTS (SELECT 1 FROM json_each(users.permissions) WHERE value='import:restore')`),
+};
+
+/**
  * 账号库的结构，基线是 0.9.0 的第 1 版。0.8.4 留下的（没记版本）打开时删掉重建，程序回到“首次使用、建立管理员”；
  * 以后改结构在 steps 加一步，账号留着（规矩见 modules/core/server/backup/versioned-sqlite-spec.ts 开头）。
  * auth_sessions 是部署模式的登录会话（本机模式不用，表照样建）。
@@ -19,7 +32,7 @@ function clearSessions(db: DatabaseSync) {
 export const accountDatabase: VersionedSqliteSpec = {
   label: '账号库',
   baseline: 1,
-  steps: [],
+  steps: [dropImportRestore],
   scrubBackup: clearSessions,
   create(db) {
     db.exec(`-- 账号、角色、权限、临时密码到期（角色和申请种类在 modules/core/shared/accounts.ts）

@@ -43,7 +43,7 @@ function denied(work: () => unknown) {
 }
 
 test('没登录的报 401 请先登录；有这项权限的放行；没有的报 403 没有权限', () => {
-  assert.deepEqual(denied(() => requirePermission(null, 'business:edit')), [401, 'authentication', '请先登录管理账号。']);
+  assert.deepEqual(denied(() => requirePermission(null, 'business:edit')), [401, 'authentication', '请先登录账号。']);
   assert.equal(requirePermission(sales, 'business:edit'), sales);
   assert.deepEqual(denied(() => requirePermission(sales, 'finance:view')), [403, 'permission', '当前账号没有执行此操作的权限。']);
 });
@@ -69,7 +69,7 @@ test('要超级管理员模式的事被拒：能进没进的叫人去系统维�
     [403, 'permission', '撤销生产任务要用超级管理员账号，当前账号没有这个权限；可以请管理员处理。'],
   );
   assert.equal(superModeDenied(sales, '撤销生产任务').message, '撤销生产任务要用超级管理员账号，当前账号没有这个权限。');
-  assert.deepEqual(denied(() => requireSuperModeFor(null, '撤销生产任务')), [401, 'authentication', '请先登录管理账号。']);
+  assert.deepEqual(denied(() => requireSuperModeFor(null, '撤销生产任务')), [401, 'authentication', '请先登录账号。']);
   assert.equal(requireSuperModeFor(inMode, '撤销生产任务'), inMode);
 });
 

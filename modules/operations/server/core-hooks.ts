@@ -32,7 +32,7 @@ registries.operationLabels.register('采购库存', {
   ],
   resources: [
     ['/suppliers', '供应商'], ['/purchases', '采购单'], ['/warehouse/movements', '库存流水'],
-    ['/warehouse', '库存品'], ['/order-batches', '订货单'],
+    ['/warehouse', '库存品'], ['/stock_items', '库存品'], ['/order-batches', '订货单'],
   ],
 });
 

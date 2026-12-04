@@ -1,0 +1,20 @@
+{
+  "before": {
+    "users": [
+      { "id": "u1", "name": "虚构管理员", "salt": "虚构盐", "password_hash": "虚构哈希", "permissions": "[\"business:edit\",\"import:execute\",\"import:restore\"]", "role": "super_admin" },
+      { "id": "u2", "name": "虚构排在前面", "salt": "虚构盐", "password_hash": "虚构哈希", "permissions": "[\"import:restore\",\"finance:view\",\"business:edit\"]", "role": "admin" },
+      { "id": "u3", "name": "虚构只有它", "salt": "虚构盐", "password_hash": "虚构哈希", "permissions": "[\"import:restore\"]", "role": "admin" },
+      { "id": "u4", "name": "虚构出纳", "salt": "虚构盐", "password_hash": "虚构哈希", "permissions": "[\"finance:view\",\"finance:cash\"]", "role": "admin" },
+      { "id": "u5", "name": "虚构只读", "salt": "虚构盐", "password_hash": "虚构哈希", "permissions": "[]", "role": "admin" }
+    ]
+  },
+  "after": {
+    "users": [
+      { "id": "u1", "permissions": "[\"business:edit\",\"import:execute\"]" },
+      { "id": "u2", "permissions": "[\"finance:view\",\"business:edit\"]" },
+      { "id": "u3", "permissions": "[]" },
+      { "id": "u4", "permissions": "[\"finance:view\",\"finance:cash\"]" },
+      { "id": "u5", "permissions": "[]" }
+    ]
+  }
+}

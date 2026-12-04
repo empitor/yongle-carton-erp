@@ -9,7 +9,8 @@ import { arrivalQuerySchema } from '../../../flow/shared/index.js';
 import { flowActions } from '../../../flow/server/index.js';
 import { purchaseReturnSchema, returnReversalSchema } from '../../../flow/shared/index.js';
 import type { ToolPlan } from '../plan-rules.js';
-import { idAndInput, uuid, positive, requireActor, type ToolContext } from './context.js';
+import { idAndInput, uuid, positive, type ToolContext } from './context.js';
+import { requireSignedIn } from '../../../core/server/index.js';
 import { planTool, readTool } from './define.js';
 import { rehearse } from '../../../core/server/index.js';
 
@@ -32,7 +33,7 @@ export const arrivalTools = [
       schema: arrivalQuerySchema,
     },
     (ctx, v, who) => {
-      requireActor(who);
+      requireSignedIn(who);
       return { records: ctx.flow.arrivalRecords(v), url: pageHref('warehouse', { arrivals: true }) };
     },
   ),
@@ -43,7 +44,7 @@ export const arrivalTools = [
       schema: z.strictObject({ arrivalId: positive }),
     },
     (ctx, v, who) => {
-      requireActor(who);
+      requireSignedIn(who);
       return returnable(ctx, v.arrivalId);
     },
   ),

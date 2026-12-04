@@ -6,7 +6,7 @@ import { authorizedRequest, responseData, tokenRequest } from './http';
  *   const records = call<RecordsApi>();
  *   export const readCustomer = (id: number) => records('GET /customers/:id', { params: { id } });
  * 路径参数、query、body 按表检查，返回值按表有类型。读和写都带页面凭证，都经 http.ts 的 authorizedRequest：
- * 本地没登录直接说 signedOutMessage（http.ts）、不发；403 时换新凭证重发一次；出错说中文、401 回登录。
+ * 本地没登录直接说 signedOutMessage（modules/core/shared/accounts.ts）、不发；403 时换新凭证重发一次；出错说中文、401 回登录。
  * 不做运行时校验：服务端和前端同版本发布，返回值由服务端的类型检查保证。
  */
 

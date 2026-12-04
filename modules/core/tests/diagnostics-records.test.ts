@@ -68,7 +68,10 @@ test('操作叫法按接口对应，对不上的叫其他操作', () => {
   assert.equal(operationName('POST', '/api/auth/login'), '登录');
   assert.equal(operationName('GET', '/api/nothing-here'), '其他操作');
   assert.equal(routePath('/api/Order-Batches/12/receive?x=1'), '/api/order-batches/12');
-  assert.equal(routePath('/api/flow/abc.DEF_ghi$%'), '/api/flow/abcdefghi');
+  assert.equal(routePath('/api/flow/abc.DEF_ghi$%'), '/api/flow/abcdef_ghi');
+  // 档案名带下划线的批量归档地址（stock_items）照原样记
+  assert.equal(routePath('/api/stock_items/batch'), '/api/stock_items/batch');
+  assert.equal(operationName('POST', '/api/stock_items/batch'), '批量归档或恢复');
   assert.equal(routePath('/api/NOTE-TO-ASSISTANT.call-tools'), '/api');
   assert.equal(routePath('/api'), '/api');
   assert.ok(routePath('/api/flow/' + 'x'.repeat(200)).length <= 80);

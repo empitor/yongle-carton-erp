@@ -1,4 +1,4 @@
-import { SERVER_BUSY_CODE, SERVER_BUSY_RETRY_SECONDS, userError } from '../shared/index';
+import { serverBusy, signedOutMessage, userError } from '../shared/index';
 import { authChanged, freshAuthState, knownCsrf, rememberAuthState, type AuthState } from './auth-state';
 import { reportPageProblem, reportingPageProblems, startProblemReports } from './problem-report';
 import { readBody, readJson, textField, trustedReply, unreadable } from './read-body';
@@ -13,8 +13,6 @@ startProblemReports(knownCsrf);
 export const serviceUnavailable = '服务暂时不可用，请稍后重试。';
 /** 网络断开、响应丢了时浏览器只给英文原文（Failed to fetch 等），统一换成这句话。 */
 export const networkUnavailable = '连不上服务器，请检查网络后再试。';
-/** 要带页面凭证的请求，本地没有登录状态时不发，直接给这句话。 */
-export const signedOutMessage = '请先登录账号。';
 
 /**
  * 发请求：网络断开、响应丢了（fetch 自己抛错）时换成中文说明，错误带 code: 'network'，
@@ -44,8 +42,8 @@ export async function retryWhenBusy(
   wait: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms)),
 ): Promise<Response> {
   const first = await send();
-  if (first.status !== 429 || textField(await readJson(first.clone()), 'code') !== SERVER_BUSY_CODE) return first;
-  await wait((Number(first.headers.get('Retry-After')) || SERVER_BUSY_RETRY_SECONDS) * 1000);
+  if (first.status !== 429 || textField(await readJson(first.clone()), 'code') !== serverBusy.code) return first;
+  await wait((Number(first.headers.get('Retry-After')) || serverBusy.retrySeconds) * 1000);
   return send();
 }
 /** 失败的请求报给服务端：读的是正文的副本，不动调用方要读的那份 */

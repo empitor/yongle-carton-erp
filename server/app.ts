@@ -3,7 +3,7 @@ import '../shared/business-management/index.js';
 import './database.js';
 import { marksRouter, recordsRouter } from '../modules/sales/server/index.js';
 import express, { type Express, type Request, type Response, type NextFunction } from 'express';
-import { pageProblemRouter, proxyIngress, requirePermission, requireSuperAdminAccount, requireSuperModeFor, type Deployment, type ProblemLog, type Store } from '../modules/core/server/index.js';
+import { pageProblemRouter, proxyIngress, registries, requirePermission, requireSuperAdminAccount, requireSuperModeFor, type Deployment, type ProblemLog, type Store } from '../modules/core/server/index.js';
 import { userManualRouter } from '../modules/system/server/index.js';
 import { operationsRouter } from '../modules/operations/server/index.js';
 import { workbenchRouter } from '../modules/overview/server/index.js';
@@ -49,6 +49,9 @@ type AppOptions = {
   /** 出错记录库（必传，测试给内存库）：请求失败由请求守卫记，页面报错走 /api/diagnostics，财务补扫跳过的单据也记在这里 */
   problems: ProblemLog;
 };
+
+// 出错记录里叫“查看服务状态”，地址记 /api/health
+registries.operationLabels.register('装配', { resources: [['/health', '服务状态']] });
 
 /** 健康检查：从域名进来的只回 ok，版本号、进程号不对外（停服务、启动、打补丁的脚本都走本机端口） */
 function healthRoute(app: Express, deployment: Deployment | undefined) {

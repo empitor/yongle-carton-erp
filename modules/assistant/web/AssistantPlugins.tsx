@@ -8,6 +8,7 @@ import {
   type ManagedTool,
   type PluginManagementState,
 } from './assistant-api';
+import { signedOutMessage } from '../../core/shared/index';
 
 /**
  * 工具分组（设置 → 高级）：每组一张卡片，名字、说明和整组开关；组里的工具收在“工具（N）”里，
@@ -125,7 +126,7 @@ export default function AssistantPlugins() {
       <FormMessage>{error}</FormMessage>
       <FormMessage tone="info">{notice}</FormMessage>
       {!userId ? (
-        <p className="adm-muted">请先登录管理账号。</p>
+        <p className="adm-muted">{signedOutMessage}</p>
       ) : !state && !error ? (
         <Loading what="插件与工具" />
       ) : null}

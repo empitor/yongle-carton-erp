@@ -17,6 +17,7 @@ import { testImports } from '../support/order-import-fixture.js';
 import { fakeAiSettings } from '../support/fake-deepseek.js';
 import { AuthManager } from '../../modules/accounts/server/index.js';
 import {
+  accountsNow,
   alterBackupDatabase,
   configFixture,
   files,
@@ -185,7 +186,7 @@ test('备份里的配置库损坏、比程序新、是 0.9.0 以前的旧格式�
   const newer = (name: string, label: string, version: number, latest: number) =>
     `备份里的 ${name}（${label}）是第 ${version} 版，比当前程序新（当前程序最多支持第 ${latest} 版），不能恢复。请用更新的程序恢复这份备份。${untouched}`;
   const cases: [name: string, change: (path: string) => void, expected: string | ((message: string) => boolean)][] = [
-    ['security/users.sqlite', run('PRAGMA user_version=2'), newer('security/users.sqlite', '账号库', 2, 1)],
+    ['security/users.sqlite', run(`PRAGMA user_version=${accountsNow() + 1}`), newer('security/users.sqlite', '账号库', accountsNow() + 1, accountsNow())],
     ['notes/notes.sqlite', run('PRAGMA user_version=3'), newer('notes/notes.sqlite', '虚构便签库', 3, 2)],
     [
       // 没记版本却有内容（0.9.0 以前的程序留下的）：恢复以后打开时会被清空重建，所以拒绝
@@ -277,7 +278,7 @@ test('正常的备份照常恢复：换成备份里的文件（运行标记留�
     }
     assert.equal(versionOf(join(f.target, 'notes', 'notes.sqlite')), 2);
     new AuthManager(join(f.target, 'security', 'users.sqlite')).close();
-    assert.equal(versionOf(join(f.target, 'security', 'users.sqlite')), 1);
+    assert.equal(versionOf(join(f.target, 'security', 'users.sqlite')), accountsNow());
     const ai = fakeAiSettings().settings;
     try {
       testImports({

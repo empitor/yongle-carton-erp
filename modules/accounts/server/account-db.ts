@@ -37,7 +37,7 @@ export const accountRows = {
 };
 /** 账号级别映射到现有的角色和权限：只读账号没有写权限，各业务服务的校验自然拒绝。 */
 export const levelGrant: Record<AccountLevel, { role: UserRole; permissions: Permission[] }> = {
-  admin: { role: 'super_admin', permissions: ['business:edit', 'import:execute', 'import:restore'] },
+  admin: { role: 'super_admin', permissions: ['business:edit', 'import:execute'] },
   staff: { role: 'admin', permissions: ['business:edit', 'import:execute'] },
   viewer: { role: 'admin', permissions: [] },
   finance: { role: 'admin', permissions: ['business:edit', 'finance:view', 'finance:edit', 'finance:approve', 'finance:close'] },
