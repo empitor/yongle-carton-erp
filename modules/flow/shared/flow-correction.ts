@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { chosenId, dateSchema, exactPriceSchema, positiveQuantity, previewDigestSchema, quantityText } from '../../core/shared/index.js';
+import { chosenId, dateSchema, positiveQuantity, previewDigestSchema, quantityText } from '../../core/shared/index.js';
 import { arrivalInput } from '../../operations/shared/index.js';
 import { arrivalDatedMessage, arrivalLineSchema } from './physical-flow.js';
 
@@ -34,7 +34,7 @@ export const arrivalCorrectionPreviewSchema = z.strictObject({
         stockId: chosenId('库存品', true).nullable().optional(),
         purchaseLineId: chosenId('采购明细', true).nullable().optional(),
         item: arrivalLineSchema.shape.item.optional(),
-        unitPrice: exactPriceSchema.nullable().optional(),
+        unitPrice: arrivalInput.priceInputSchema.optional(),
         priceBasis: arrivalLineSchema.shape.priceBasis.unwrap().optional(),
       }),
     )

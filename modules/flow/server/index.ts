@@ -17,11 +17,12 @@ import { correctDocument, planCorrection } from './correction/correction.js';
 import { updateDocumentInfo } from './correction/document-info.js';
 import { ProductionCompletion } from './production/batch-completion.js';
 import { PurchaseReturns } from './arrival/returns.js';
+import { inventoryConsistency } from './rules/inventory-check.js';
 
 export const flowReads = {
   returnRows, hasConfirmedReturn, readReturnLines, documentHeads, documentTexts, reversedArrivalLinks, documentsByIds,
   confirmedFacts, countConfirmed, parentLinks, relatedDocumentIds, arrivalSources, arrivalSourceStates, arrivalSourceFile, deliveryForExport,
-  arrivalHeads, documentVersions, pendingCompletionVersions, referencingDocuments, sourceFileNames,
+  arrivalHeads, documentVersions, pendingCompletionVersions, referencingDocuments, sourceFileNames, inventoryConsistency,
 };
 
 export const flowSources = { insertSource, updateSourceDocument };

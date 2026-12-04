@@ -5,6 +5,7 @@ import './ledger/deletion-inventory.js';
 import './sales-hooks.js';
 import './core-hooks.js';
 import { balances } from './ledger/read-balances.js';
+import { ledgerMismatches, sourceMovementTotals } from './ledger/ledger-checks.js';
 import {
   adjustmentHeads, adjustmentIdsThrough, adjustmentTexts, deliverySourceIds, deliveryTotals, latestReversalDates,
   maxMovementRowid, movements, originalMovements, recentOutboundNotes, reversalsThrough, sourceMovements, sourceTotals,
@@ -25,7 +26,7 @@ export const operationsReads = {
   balances, originalMovements, reversalsThrough, adjustmentIdsThrough, maxMovementRowid, deliverySourceIds,
   deliveryTotals, suppliersOfPurchaseLines, archivedPurchaseIds, purchaseOrderLinks, relatedPurchaseIds, countPurchases,
   purchaseLineDocuments, purchaseLineLinks, purchaseLineReceived, batchMembers, stockDigestRows, stockVersionForRaw, versionsFor,
-  recentOutboundNotes, sourceMovements, sourceTotals,
+  recentOutboundNotes, sourceMovements, sourceTotals, sourceMovementTotals, ledgerMismatches,
 };
 export const operationsForAssistant = { movementScope, namedVersions, numberedVersions, stockVersions };
 export const operationsForFlow = { lineOrderId, movementDeletion, deletionIds, referenceSnapshots };

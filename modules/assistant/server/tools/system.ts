@@ -9,6 +9,7 @@ import { toolSpec } from './define.js';
 import { audit } from '../../../core/server/index.js';
 import { BusinessReset } from '../../../admin/server/index.js';
 import { negativeStock } from '../../../operations/server/index.js';
+import { flowReads } from '../../../flow/server/index.js';
 import { unassignedProducts } from '../../../sales/server/index.js';
 import { businessResetScope } from '../../../admin/shared/index.js';
 import { createFullBackup } from '../../../core/server/index.js';
@@ -25,7 +26,9 @@ export const systemTools = [
   }),
   toolSpec({
     name: 'system.check',
-    description: '数据库体检：完整性、断开的关联、负库存、还没定所属客户的产品。只读。',
+    description:
+      '数据库体检：完整性、断开的关联、负库存、库存一致性（撤销的单据流水冲平、没生效的单据没有流水、流水结余、采购已到货），' +
+      '还没定所属客户的产品。只读，不改数据；库存只核对数量，不比账面价值。',
     risk: 'read',
     schema: z.strictObject({}),
   }),
@@ -159,6 +162,8 @@ const integrityRow = z.object({ integrity_check: z.string() });
 /** 负库存和没定客户的产品最多各列几个 */
 const NEGATIVE_SHOWN = 20;
 const UNASSIGNED_SHOWN = 20;
+/** 库存一致性核对每项最多列几处 */
+const INVENTORY_SHOWN = 20;
 function unassignedNote(item: { name: string; orderedCustomers: string[] }) {
   if (item.orderedCustomers.length > 1) return item.name + '（给 ' + item.orderedCustomers.join('、') + ' 下过单）';
   if (item.orderedCustomers.length === 1) return item.name + '（给 ' + item.orderedCustomers[0] + ' 下过单）';
@@ -171,17 +176,23 @@ export function systemCheck(tools: SystemDeps) {
   const brokenLinks = countRows(db, 'SELECT COUNT(*) FROM pragma_foreign_key_check');
   const negative = negativeStock(tools.store, NEGATIVE_SHOWN);
   const unassigned = unassignedProducts(tools.store, UNASSIGNED_SHOWN);
+  const inventory = Object.entries(flowReads.inventoryConsistency(tools.store, INVENTORY_SHOWN));
   const problems = [
     ...(integrity.length === 1 && integrity[0] === 'ok' ? [] : ['数据库完整性检查没通过']),
     ...(brokenLinks ? [brokenLinks + ' 处关联断开'] : []),
     ...negative.map((n) => n.name + ' 库存为负：' + n.units / UNITS_PER_QUANTITY + ' ' + n.unit),
+    ...inventory.flatMap(([, f]) => f.items),
   ];
-  const baseMessage = problems.length ? '发现 ' + problems.length + ' 个问题。' : '数据库正常，没有发现问题。';
+  const notShown = inventory.reduce((n, [, f]) => n + f.total - f.items.length, 0);
+  const baseMessage = problems.length
+    ? '发现 ' + (problems.length + notShown) + ' 个问题' + (notShown ? '，库存核对每项只列前 ' + INVENTORY_SHOWN + ' 个' : '') + '。'
+    : '数据库正常，没有发现问题。';
   return {
     healthy: !problems.length,
     integrity: integrity.slice(0, SHOW_MAX),
     brokenLinks,
     negativeStock: negative.length,
+    inventory: Object.fromEntries(inventory.map(([key, f]) => [key, f.total])),
     unassignedProducts: {
       total: unassigned.total,
       items: unassigned.shown.map((item) => ({ ...item, summary: unassignedNote(item) })),
