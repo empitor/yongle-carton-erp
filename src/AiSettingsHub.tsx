@@ -115,4 +115,3 @@ function PromptTab({ hidden, kind, select, editable }: {
     </section>
   );
 }
-
