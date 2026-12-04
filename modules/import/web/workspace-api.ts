@@ -15,7 +15,7 @@ import type { FileMode } from './fileStatus';
 /**
  * AI 导入工作区的请求（/api/ai/imports 下），页面和 hook 都从这里发，不自己拼地址。
  * 地址、正文、回答的类型按接口表（modules/import/shared/imports-api.ts）。写入要带工作区自己的页面凭证 token
- * （列表回答里的 csrfToken，放在请求头 X-ERP-AI-Token），src/ui 的 call() 不带这个请求头，所以这里经 tokenRequest 发；
+ * （列表回答里的 csrfToken，放在请求头 X-ERP-AI-Token），经 tokenRequest 发；
  * 读不要凭证。每次请求等到 AI_HTTP_TIMEOUT_MS 为止。
  */
 

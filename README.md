@@ -14,15 +14,15 @@
 - **员工怎么打开：** 浏览器，或两个应用外壳：安卓 App（`apps/android`）、Windows 客户端（`apps/desktop`）。外壳只是打开 ERP 网址的窗口，没有服务端和数据；安装包放在服务器的更新目录里，装好以后有新版会自己提示（见[打包和客户端更新](docs/运维/打包和客户端更新.md#客户端更新包)）。
 - **单机：** Windows x64 本机安装包也能单独用，数据存在本机。
 
-当前版本 **0.9.6**（`shared/core/version.ts`）：1.0 之前的测试版，工厂从 2026-11-23 起在正式系统上用真实数据试用。
+当前版本 **0.9.7**（`modules/core/shared/version.ts`）：1.0 之前的测试版，工厂从 2026-11-23 起在正式系统上用真实数据试用。
 
 ## 技术栈
 
-TypeScript，Node.js 24（24.15 或更高的 24.x，用 `tsx` 运行）。前端 React 19 + Vite 7；服务端 Express 5 + Node 自带的 `node:sqlite`，校验用 zod 4；前后端共用 `shared/` 里的类型、校验和计算。业务数据在一个 SQLite 业务库里，账号、AI 设置等在几个小配置库里。
+TypeScript，Node.js 24（24.15 或更高的 24.x，用 `tsx` 运行）。前端 React 19 + Vite 7；服务端 Express 5 + Node 自带的 `node:sqlite`，校验用 zod 4；代码按模块放在 `modules/<模块>/`，前后端共用各模块 `shared/` 里的类型、校验和计算。业务数据在一个 SQLite 业务库里，账号、AI 设置等在几个小配置库里。
 
 ## 安装使用
 
-到 [GitHub 发布页](https://github.com/empitor/yongle-carton-erp/releases) 下载 0.9.5 的完整安装包（Windows 用 `win-x64.zip`，Linux 用 `linux-x64.tar.gz`，各附 sha256）。0.9.6 是小版本，没有另出安装包：Linux 服务器装好 0.9.5 后照[升级](docs/运维/升级.md)“补丁”升上去，Windows 本机安装包停在 0.9.5。从 0.8.x 升级不能用补丁，只能装这个完整包，业务数据从新库开始，见[升级](docs/运维/升级.md)“0.9.0 以前的旧数据”。
+到 [GitHub 发布页](https://github.com/empitor/yongle-carton-erp/releases) 下载 0.9.5 的完整安装包（Windows 用 `win-x64.zip`，Linux 用 `linux-x64.tar.gz`，各附 sha256）。0.9.6、0.9.7 是小版本，没有另出安装包：Linux 服务器装好 0.9.5 后照[升级](docs/运维/升级.md)“补丁”升上去，Windows 本机安装包停在 0.9.5。从 0.8.x 升级不能用补丁，只能装这个完整包，业务数据从新库开始，见[升级](docs/运维/升级.md)“0.9.0 以前的旧数据”。
 
 **Windows：**
 

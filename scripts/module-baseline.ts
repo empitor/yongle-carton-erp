@@ -1,4 +1,4 @@
-// 模块修复的基线（tests/checks/module-baseline.ts 写了怎么比、怎么改小）：每条带基线的模块检查各算一遍。
+// 模块检查的基线（tests/checks/module-baseline.ts 写了怎么比、怎么改小）：每条带基线的模块检查各算一遍。
 //   npm run modules:baseline                   按“检查 × 模块”打印现在的条数，和基线比，对不上就退出码 1
 //   npm run modules:baseline -- --update [检查]  修好了以后把指定或全部基线改小（不加新的、不改大；基线文件缺了报错）
 //   npm run modules:baseline -- --init <检查>  第一次登记一条新检查时按现在的生成它的基线（文件已经有了、主线上已经有了都报错）

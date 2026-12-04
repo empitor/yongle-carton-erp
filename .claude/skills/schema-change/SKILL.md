@@ -46,7 +46,7 @@ description: 改数据库结构时照着一步步做：业务库加表、加字�
 ## 新加配置库
 
 1. 登记短名、导出基线快照（新加配置库的新快照可以写，已有的不许改）、登记位置。
-2. 确认 `server/maintenance.ts` 的 `loadConfigOwners` 加载了主人模块。
+2. 规格在主人模块的 `schema/` 登记，确认 `server/database.ts` 加载了它的 `schema/index.ts`（`server/maintenance.ts` 经它加载）。
 3. 在 `modules/core/tests/backup-create.test.ts` 的登记测试补一行。
 
 ## 做完
