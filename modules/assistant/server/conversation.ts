@@ -32,6 +32,34 @@ type ListedThread = z.infer<typeof listedThread>;
 const deletionRequest = z.object({ threadIds: z.array(z.string()).optional(), all: z.boolean().optional(), includeCurrent: z.boolean().optional() });
 const threadDeletion = z.object({ threadIds: z.array(z.string()), includeCurrent: z.boolean() });
 
+/**
+ * 删掉一个账号的几个会话的全部行（在一个保存点里）：每个会话先记下它传到 DeepSeek、要跟着删的文件（remote-files.ts，
+ * 消息删掉以后就查不到文件编号了），再删消息带的附件关联、消息、附件、确认卡片、运行记录和会话本身；全删完核对一次外键，
+ * 对不上整段退回。只核引用会话那一串的 5 张助手表、不扫整个业务库：别的模块的表不引用助手的表（测试守着）。
+ * 删会话（removeThread）和清已删账号（account-cleanup.ts）共用这一份；核对归属、审计由调用方各自做。
+ */
+export function deleteThreadRows(store: Store, userId: string, ids: readonly string[]) {
+  const db = store.db;
+  inSavepoint(db, () => {
+    for (const id of ids) {
+      queueRemoteDeletion(store, userId, id);
+      db.prepare('DELETE FROM assistant_message_attachments WHERE message_id IN (SELECT id FROM assistant_messages WHERE thread_id=?)').run(id);
+      db.prepare('DELETE FROM assistant_messages WHERE thread_id=?').run(id);
+      db.prepare('DELETE FROM assistant_attachments WHERE thread_id=? AND user_id=?').run(id, userId);
+      db.prepare('DELETE FROM assistant_previews WHERE thread_id=?').run(id);
+      db.prepare('DELETE FROM assistant_runs WHERE thread_id=?').run(id);
+      db.prepare('DELETE FROM assistant_threads WHERE id=? AND user_id=?').run(id, userId);
+    }
+    const broken =
+      exists(db, 'PRAGMA foreign_key_check(assistant_attachments)') ||
+      exists(db, 'PRAGMA foreign_key_check(assistant_message_attachments)') ||
+      exists(db, 'PRAGMA foreign_key_check(assistant_messages)') ||
+      exists(db, 'PRAGMA foreign_key_check(assistant_previews)') ||
+      exists(db, 'PRAGMA foreign_key_check(assistant_runs)');
+    if (broken) throw new AppError('删除会话后仍存在关联引用，已回滚。', 409);
+  });
+}
+
 export class AssistantConversations {
   /** 正在生成回复的会话，和停止它用的开关。 */
   readonly busy = new Map<string, AbortController>();
@@ -159,26 +187,7 @@ export class AssistantConversations {
   removeThread(id: string, actor: Actor) {
     this.thread(id, actor);
     if (this.busy.has(id)) throw new AppError('请先停止正在生成的回复。', 409);
-    inSavepoint(this.store.db, () => {
-      // 这个会话传到 DeepSeek 的附件跟着删（remote-files.ts）：消息删掉以后就查不到文件编号了，先记下
-      queueRemoteDeletion(this.store, actor.id, id);
-      this.store.db
-        .prepare(
-          'DELETE FROM assistant_message_attachments WHERE message_id IN (SELECT id FROM assistant_messages WHERE thread_id=?)',
-        )
-        .run(id);
-      this.store.db.prepare('DELETE FROM assistant_messages WHERE thread_id=?').run(id);
-      this.store.db
-        .prepare('DELETE FROM assistant_attachments WHERE thread_id=? AND user_id=?')
-        .run(id, actor.id);
-      this.store.db.prepare('DELETE FROM assistant_previews WHERE thread_id=?').run(id);
-      this.store.db.prepare('DELETE FROM assistant_runs WHERE thread_id=?').run(id);
-      this.store.db
-        .prepare('DELETE FROM assistant_threads WHERE id=? AND user_id=?')
-        .run(id, actor.id);
-      if (exists(this.store.db, 'PRAGMA foreign_key_check'))
-        throw new AppError('删除会话后仍存在关联引用，已回滚。', 409);
-    });
+    deleteThreadRows(this.store, actor.id, [id]);
     // 会话删除属于聊天记录清理，正式业务数据不动；审计保留删除事件。
     try {
       this.log(actor, id, 'conversation.delete', 'completed', {});

@@ -20,6 +20,7 @@ import { uiActions, type UiAction } from './feature-actions.js';
 import { uiCapabilities } from './feature-capabilities.js';
 import { toolCatalog } from '../../modules/assistant/server/tool-catalog.js';
 import { AssistantToolRegistry } from '../../modules/assistant/server/tool-registry.js';
+import { Store } from '../../modules/core/server/index.js';
 import { WORKFLOW_WRITES } from '../../modules/assistant/server/chat/workflow-cards.js';
 import { WORKFLOW_DIRECT } from '../../modules/assistant/server/chat/workflow-direct.js';
 import { serverRouteList } from './server-routes.js';
@@ -134,7 +135,7 @@ const sources = assistantFiles('modules/assistant/server').map((f) => [f, readFi
 const implementing = (tool: string) => sources.filter(([, text]) => text.includes("'" + tool + "'"));
 
 test('助手和界面同一个服务：会写库的助手命令都挂在动作上，命令的实现里调的是这条动作登记的服务', () => {
-  const registry = new AssistantToolRegistry(':memory:');
+  const registry = new AssistantToolRegistry(new Store(':memory:'));
   const kinds = new Map(registry.view().tools.map((t) => [t.name, t.kind]));
   registry.close();
   // 会写库的：业务类（都出卡片）、登记成写入的流程类、直接执行但会改东西的流程类（记忆、识别结果）

@@ -177,7 +177,7 @@ test('助手按订货单登记到货：和人工同一个服务入库，分到�
       () => tools.prepare('order_batch.receive', { id: after.id, date: '2026-11-11', rows: [{ row: 1, quantity: '1', rejectedQuantity: '0' }], requestId: randomUUID() }, { ...actor, permissions: [] }, 'test'),
       /权限/,
     );
-    const registry = new AssistantToolRegistry();
+    const registry = new AssistantToolRegistry(fx.store);
     try {
       await assert.rejects(
         () =>

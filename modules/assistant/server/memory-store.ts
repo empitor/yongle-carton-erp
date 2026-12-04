@@ -1,10 +1,11 @@
 import { rows } from '../schema/rows.js';
 // 只管：长期记忆的读写，按账号分开——每条都带 user_id，每个查询都按 user_id 过滤，别的账号（包括超级管理员）读不到、改不了。
-// 表 assistant_memories 在助手设置库（ai-tools/tools.sqlite，建表在 tool-registry.ts），不进业务库：业务数据初始化、清空都不动它。
+// 表 assistant_memories 在业务库（建表在 schema/tables.ts，和对话在同一个库、同一时间点备份和恢复；初始化业务数据保留它）；
+// 自动记忆开关这类按账号的设置还在助手设置库（account-settings.ts）。老版本放在助手设置库里的记忆启动时搬过来（memory-move.ts）。
 // 能不能记由 memory-rules.ts 判断；助手的工具在 tools/memory.ts，面板的地址在 memory-router.ts。
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { AppError, count, many, one } from '../../core/server/index.js';
+import { AppError, count, many, one, type Store } from '../../core/server/index.js';
 import type { AssistantAccountSettings } from './account-settings.js';
 import { contentProblem, normalizeMemory } from './memory-rules.js';
 import { memoryLimits, memorySources, type MemoryView } from '../shared/index.js';
@@ -25,10 +26,14 @@ const autoSaveName = 'memory.autoSave';
 const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => '\\' + c);
 
 export class AssistantMemory {
+  /** 业务库的连接 */
+  private readonly db: DatabaseSync;
   constructor(
-    private readonly db: DatabaseSync,
+    store: Store,
     private readonly settings: AssistantAccountSettings,
-  ) {}
+  ) {
+    this.db = store.db;
+  }
   /** 面板一次要的全部：记忆（新的在前）、自动记忆开没开、上限。 */
   view(userId: string): MemoryView {
     return { memories: this.list(userId), autoSave: this.autoSave(userId), limits: { count: memoryLimits.count, chars: memoryLimits.chars } };
@@ -84,7 +89,7 @@ export class AssistantMemory {
     this.db.prepare('DELETE FROM assistant_memories WHERE id=? AND user_id=?').run(id, userId);
     return memory;
   }
-  /** 清空这个账号的全部记忆，返回删了几条。自动记忆的开关不动。 */
+  /** 清空这个账号的全部记忆，返回删了几条。自动记忆的开关不动。面板的“清空”和清已删账号（account-cleanup.ts）都用它。 */
   clear(userId: string) {
     return Number(this.db.prepare('DELETE FROM assistant_memories WHERE user_id=?').run(userId).changes);
   }
@@ -122,11 +127,6 @@ export class AssistantMemory {
   setAutoSave(userId: string, on: boolean) {
     this.settings.set(userId, autoSaveName, on ? 'on' : 'off');
     return on;
-  }
-  /** 把一个账号的记忆和设置一起删。管理员删除账号（modules/accounts）现在不调它：账号模块在助手下层，被删账号的记忆和设置留着没人用，已知。 */
-  forgetAccount(userId: string) {
-    this.db.prepare('DELETE FROM assistant_memories WHERE user_id=?').run(userId);
-    this.settings.forgetAccount(userId);
   }
   /** 别人的和不存在的一样说“不存在”，不透露别的账号有没有这条。 */
   private get(userId: string, id: number) {

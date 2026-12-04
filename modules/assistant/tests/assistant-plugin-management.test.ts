@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { z } from 'zod';
 import { AssistantToolRegistry } from '../server/tool-registry.js';
 import { assistantFixture } from '../../../tests/support/assistant-fixture.js';
-import { count, localAdministratorActor } from '../../core/server/index.js';
+import { Store, count, localAdministratorActor } from '../../core/server/index.js';
 import { pageParams } from '../../core/shared/index.js';
 import { assistantManagementHash, pageLink } from '../shared/index.js';
 import { PluginManagementView } from '../web/AssistantPlugins.js';
@@ -37,8 +37,9 @@ test('工具管理在 AI 设置的工具页签：助手按名字打开设置里�
 
 test('启停只有超级管理员能改；整组停用保留单个工具的开关，重开后照旧；模型看不到、执行端也拒绝停用的工具', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'erp-plugin-ui-')),
-    file = join(dir, 'tools.sqlite');
-  let registry = new AssistantToolRegistry(file);
+    file = join(dir, 'tools.sqlite'),
+    store = new Store(':memory:');
+  let registry = new AssistantToolRegistry(store, file);
   const admin = superActor();
   let calls = 0;
   const handlers = { read: () => ++calls, business: () => ++calls, workflow: () => ++calls };
@@ -59,7 +60,7 @@ test('启停只有超级管理员能改；整组停用保留单个工具的开�
       /停用/,
     );
     registry.close();
-    registry = new AssistantToolRegistry(file);
+    registry = new AssistantToolRegistry(store, file);
     registry.setPlugin({ id: 'erp-page', enabled: true, expectedRevision: 2 }, admin);
     const tools = registry.view(actor).tools;
     const observe = toolNamed(tools, 'page.observe');
@@ -77,7 +78,7 @@ test('启停只有超级管理员能改；整组停用保留单个工具的开�
 });
 
 test('真实权限参与当前可用状态，分组里的工具数和注册表一致', async () => {
-  const registry = new AssistantToolRegistry(':memory:');
+  const registry = new AssistantToolRegistry(new Store(':memory:'));
   try {
     const ordinary = registry.view(actor).tools;
     const limited = toolNamed(registry.view({ ...actor, permissions: [] }).tools, 'page.observe');
@@ -111,7 +112,7 @@ test('真实权限参与当前可用状态，分组里的工具数和注册表�
 });
 
 test('分组界面：每组名字、说明、整组开关，组里每个工具的状态和单独开关；整组停用时工具勾选保留', () => {
-  const registry = new AssistantToolRegistry(':memory:');
+  const registry = new AssistantToolRegistry(new Store(':memory:'));
   try {
     registry.setPlugin({ id: 'erp-page', enabled: false, expectedRevision: 0 }, superActor());
     const data = registry.pluginsView(actor);

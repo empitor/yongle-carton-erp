@@ -1,6 +1,6 @@
 /**
- * 助手：对话、消息、运行记录、待确认的操作、审计、附件。
- * 这里只有当前完整结构的建表、建索引语句，没有业务代码。改结构的规矩见 modules/core/schema/steps.ts。
+ * 助手：对话、消息、运行记录、待确认的操作、审计、附件、长期记忆。
+ * 这里只有当前完整结构的建表、建索引语句和第 29 步升级（建长期记忆表），没有业务代码。改结构的规矩见 modules/core/schema/steps.ts。
  */
 import { registries, schemaTools } from '../../core/server/index.js';
 
@@ -71,7 +71,8 @@ CREATE INDEX assistant_previews_thread ON assistant_previews(thread_id);
 
 const assistantAuditSql = `
 -- 助手工具调用审计（只追加）。tool 是工具名（含插件）、state 含诊断阶段，都跟着功能增加，不列枚举，只要求不为空。
--- 压缩记 assistant.compaction（pruned、done、failed）；要删的 DeepSeek 文件记 attachments.remote（pending，删成后 deleted）
+-- 压缩记 assistant.compaction（pruned、done、failed）；要删的 DeepSeek 文件记 attachments.remote（pending，删成后 deleted）；
+-- 每日清理清掉已删账号的助手数据记 account.removed（completed；清不掉记 failed，7 天内不再试）
 CREATE TABLE assistant_audit(
   id INTEGER PRIMARY KEY,
   user_id TEXT NOT NULL,
@@ -119,6 +120,24 @@ CREATE TABLE assistant_message_attachments(
 CREATE INDEX assistant_message_attachments_attachment ON assistant_message_attachments(attachment_id);
 `;
 
+/** 第 29 步建长期记忆表（以前在助手设置库，旧记忆由 server/memory-move.ts 在启动时搬进来） */
+const V29 = 29;
+const assistantMemoriesSql = `
+-- 长期记忆，只给本人看和改；记用到的次数和时间，上下文按它挑；上限在 modules/assistant/server/memory-rules.ts。
+-- 编号自增不复用：老回复下面的“忘掉”按编号指向这一条。初始化业务数据保留（和对话一样）
+CREATE TABLE assistant_memories(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  content TEXT NOT NULL,
+  source TEXT NOT NULL CHECK(source IN ('assistant','manual')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  used_at TEXT,
+  use_count INTEGER NOT NULL DEFAULT 0
+) STRICT;
+CREATE INDEX assistant_memories_user ON assistant_memories(user_id, updated_at);
+`;
+
 registries.schemaDefinitions.register('助手', {
   group: 'assistant',
   tables: {
@@ -129,5 +148,7 @@ registries.schemaDefinitions.register('助手', {
     assistant_audit: { sql: assistantAuditSql, create: (db) => db.exec(assistantAuditSql) },
     assistant_attachments: { sql: assistantAttachmentsSql, create: (db) => db.exec(assistantAttachmentsSql) },
     assistant_message_attachments: { sql: assistantMessageAttachmentsSql, create: (db) => db.exec(assistantMessageAttachmentsSql) },
+    assistant_memories: { sql: assistantMemoriesSql, create: (db) => db.exec(assistantMemoriesSql) },
   },
+  steps: [{ version: V29, name: '助手的长期记忆建表（旧记忆启动时从助手设置库搬进来）', up: (db) => db.exec(assistantMemoriesSql) }],
 });

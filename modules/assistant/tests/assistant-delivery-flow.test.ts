@@ -120,7 +120,7 @@ test('助手导出送货单并出库：文件交付后扣库存、变送货中�
       () => tools.prepare('delivery.mark_delivered', { id: shipped.id, version: shipped.version }, actor, 'test'),
       (e: unknown) => e instanceof z.ZodError && e.issues.some((i) => i.path[0] === 'date'),
     );
-    const registry = new AssistantToolRegistry();
+    const registry = new AssistantToolRegistry(fx.store);
     try {
       const definition = registry.definition('delivery.mark_delivered');
       assert.ok(definition, '登记了送达命令');

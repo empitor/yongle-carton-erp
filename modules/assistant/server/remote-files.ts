@@ -1,7 +1,7 @@
 import { rows } from '../schema/rows.js';
 // 传到 DeepSeek 的附件文件跟着本地一起删：用户删附件、清空会话、删会话时，本地删的同一个事务里记下要删的远端文件
 // （助手审计里一条 pending），事务提交后去调 DeepSeek 的删除；删成一个记一条 deleted。接口调不通不影响本地删除，
-// 留着下次再试（这个账号下次聊天、下次删东西的时候）。文件编号从会话各轮的原样记录里取（chat/session-history.ts 存的 turn.files）。
+// 留着下次再试（这个账号下次聊天、下次删东西的时候；账号删掉了的由每日清理再试）。文件编号从会话各轮的原样记录里取（chat/session-history.ts 存的 turn.files）。
 import { z } from 'zod';
 import { many, parseStoredJson } from '../../core/server/index.js';
 import type { Store } from '../../core/server/index.js';
@@ -42,6 +42,17 @@ export function queueRemoteDeletion(store: Store, userId: string, threadId: stri
     .prepare('INSERT INTO assistant_audit(user_id,thread_id,tool,state,document,created_at) VALUES(?,?,?,?,?,?)')
     .run(userId, threadId, TOOL, 'pending', JSON.stringify(deletionDocument(fileIds)), new Date().toISOString());
 }
+
+/** 重试期内记下过要删远端文件的账号（每日清理据此替已删的账号再试，account-cleanup.ts） */
+export const remoteDeletionUsers = (store: Store) =>
+  many(
+    store.db,
+    rows.assistant_audit.pick({ user_id: true }),
+    'SELECT DISTINCT user_id FROM assistant_audit WHERE tool=? AND state=? AND created_at>?',
+    TOOL,
+    'pending',
+    new Date(Date.now() - RETRY_WINDOW_MS).toISOString(),
+  ).map((r) => r.user_id);
 
 /** 这个账号记下了、还没删成的远端文件都试一遍；remove 是 DeepSeek 的删除接口（文件已经不在也算删了）。返回还剩几个没删成。 */
 export async function flushRemoteDeletions(store: Store, userId: string, remove: (fileId: string) => Promise<void>) {

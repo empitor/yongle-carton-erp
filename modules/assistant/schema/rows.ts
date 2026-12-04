@@ -69,6 +69,16 @@ export const rows = {
     message_id: z.string(),
     attachment_id: z.string(),
   }),
+  assistant_memories: z.object({
+    id: z.number(),
+    user_id: z.string(),
+    content: z.string(),
+    source: z.string(),
+    created_at: z.string(),
+    updated_at: z.string(),
+    used_at: z.string().nullable(),
+    use_count: z.number(),
+  }),
   // 助手工具设置库
   tool_settings: z.object({
     name: z.string(),
@@ -84,15 +94,5 @@ export const rows = {
     name: z.string(),
     value: z.string(),
     updated_at: z.string(),
-  }),
-  assistant_memories: z.object({
-    id: z.number(),
-    user_id: z.string(),
-    content: z.string(),
-    source: z.string(),
-    created_at: z.string(),
-    updated_at: z.string(),
-    used_at: z.string().nullable(),
-    use_count: z.number(),
   }),
 };
