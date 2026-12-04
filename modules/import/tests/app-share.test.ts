@@ -71,6 +71,33 @@ test('还没登录时收到分享先不跳页、不回话；登录后能进 AI �
   assert.deepEqual(replies, [{ type: 'share-ready', shareId: 's1' }]);
 });
 
+test('还没登录时收到分享对外给出等登录的份数，新分享替换旧的，可能变了时通知；登录后归 0', () => {
+  const { share, send } = setup();
+  let calls = 0;
+  share.subscribe(() => calls++);
+  assert.equal(share.waiting(), 0);
+  share.receive(offer('w1', ['a.pdf', 'b.pdf']), send);
+  assert.deepEqual([share.waiting(), calls], [2, 1]);
+  share.receive(offer('w2', ['c.pdf']), send);
+  assert.deepEqual([share.waiting(), calls], [1, 2]);
+  share.account(true);
+  assert.deepEqual([share.waiting(), calls], [0, 3]);
+});
+
+test('进不了 AI 导入的账号登录后等登录的份数也归 0；登录后来的分享和已开传的这批退出登录后都不算等登录', () => {
+  const rejected = setup();
+  rejected.share.receive(offer('w3', ['a.pdf']), rejected.send);
+  rejected.share.account(false);
+  assert.equal(rejected.share.waiting(), 0);
+  const { share, send } = setup();
+  share.account(true);
+  share.receive(offer('w4', ['a.pdf']), send);
+  assert.equal(share.waiting(), 0);
+  share.attach(page().receiver);
+  share.account(null);
+  assert.equal(share.waiting(), 0, '已回 share-ready 的这批退出登录后不再提示');
+});
+
 test('进不了 AI 导入的账号收到分享回 share-rejected 带原因，不跳页，之后页面就绪也不再回 share-ready', () => {
   const { share, send, replies, opened } = setup();
   share.account(false);

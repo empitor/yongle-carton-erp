@@ -1,5 +1,5 @@
 // 安卓 App 通道（src/app-bridge.ts，消息约定见 docs/架构/外壳和网页.md“安卓 App 通道”）：手机宽度、带 App 标记的 User-Agent 下模拟 App 发来的消息。
-// 一、没登录时先接通、发分享（真实 App 页面一加载完就接通）不回话；登录（页面重新加载）后 App 重新接通、重发清单，
+// 一、没登录时先接通、发分享（真实 App 页面一加载完就接通）不回话，登录页上说一句收到几份、进入系统后传；登录（页面重新加载）后 App 重新接通、重发清单，
 //     这回自动到 AI 导入、回 share-ready，文件进工作区待识别、不自动识别，传完提示换成总结；
 //     几 MB 的虚构文件照样传上去（打印用时），清单里超过上限（10MB）的不解码、直接回 share-failed；
 // 二、返回键按层级：今日回 home，筛选浮层开着只关浮层，附属窗口 → 原订单 → 订单列表 → 今日，库存弹窗 → 原库存详情，独立业务页 → 今日；
@@ -80,6 +80,13 @@ await step(page, '没登录时收到分享', async () => {
   await waitFor(page, 'bridge-ready');
   const pdf = fakePdf('ui-check 虚构分享文件');
   await send(page, offer('share-1', '虚构分享订单.pdf', pdf.size));
+  // 登录页上说一句收到几份、进入系统后传（info 口气的一行），不回话
+  const waiting = page.locator('.login-card .record-hint.tone-info');
+  await waiting.waitFor();
+  const said = (await waiting.textContent()) ?? '';
+  await shot(page, '没登录时收到分享');
+  if (said !== '收到 1 份分享的文件，进入系统后传进 AI 导入') fail('登录页上等登录的提示不对：' + said);
+  else ok('没登录时收到分享，登录页上说：' + said);
   await page.waitForTimeout(800);
   if ((await got(page)).some(ofShare('share-1'))) fail('还没登录就回了分享的话');
   // 登录后页面会重新加载；App 在页面加载完（这时登录状态多半还在读）就重新接通、重发这批的清单

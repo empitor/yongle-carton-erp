@@ -3,6 +3,7 @@ package cn.nbyongle.erp;
 import android.webkit.WebViewClient;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.util.function.Predicate;
 
 /**
  * 网页的纯规则：一个网址留在应用里、交给浏览器还是不打开；主框架加载失败、网关错误算不算连不上；渲染进程没了之后怎么办；
@@ -54,6 +55,16 @@ final class WebRules {
     static boolean isWeb(String url) {
         URL parsed = parse(url);
         return parsed != null && isWeb(parsed);
+    }
+
+    /**
+     * 网络策略许不许连这个 http(s) 网址：https 都许，http 只在 cleartextPermitted 许这个主机走明文时许（正式代码传系统
+     * NetworkSecurityPolicy 的判断）；认不出、不是带主机的 http(s) 网址都不许
+     */
+    static boolean permittedWeb(String url, Predicate<String> cleartextPermitted) {
+        URL parsed = parse(url);
+        if (parsed == null || !isWeb(parsed)) return false;
+        return "https".equalsIgnoreCase(parsed.getProtocol()) || cleartextPermitted.test(parsed.getHost());
     }
 
     /** 网址的来源（协议://主机[:端口]），接通消息只投给这个来源；认不出返回 null */

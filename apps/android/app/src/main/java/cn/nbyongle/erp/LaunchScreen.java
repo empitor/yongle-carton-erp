@@ -47,6 +47,14 @@ final class LaunchScreen {
         launch.post(() -> leaveWhenReady(begin));
     }
 
+    /** 深浅色变了（页面不重建）：还盖着就按新资源换底色和商标颜色；商标动画已经在放就从头再放一遍 */
+    void restyle() {
+        if (launch.getVisibility() != View.VISIBLE) return;
+        launch.setBackgroundColor(launch.getContext().getColor(R.color.splash_background));
+        logo.setImageResource(R.drawable.splash_logo);
+        if (started) ((Animatable) logo.getDrawable()).start();
+    }
+
     /** 放了 shown 毫秒后能不能退场：至少放够 HOLD_MS，并且网页好了或已经等了 WAIT_MS */
     static boolean canLeave(long shown, boolean pageReady) {
         return shown >= HOLD_MS && (pageReady || shown > WAIT_MS);

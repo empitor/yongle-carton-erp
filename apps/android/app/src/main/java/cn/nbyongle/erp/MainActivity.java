@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.net.http.SslError;
@@ -16,6 +17,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.SslErrorHandler;
 import android.webkit.URLUtil;
@@ -27,6 +29,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
 import java.util.Objects;
 import org.json.JSONObject;
@@ -41,11 +44,14 @@ public final class MainActivity extends Activity {
     private View offline;
     /** ERP 页面加载完过（启动画面等它）；窗口看不见（onStop 到 onStart 之间）；渲染进程没了、等窗口看得见再重开 */
     private boolean pageShown, stopped, reopenOnStart;
+    /** 当前的深浅色（Configuration.uiMode 里的 UI_MODE_NIGHT_* 那几位）：变了才给原生界面换色 */
+    private int nightMode;
     /** 最近一次停在的站内网址：网页渲染进程没了、换新 WebView 时重新打开它 */
     private String lastInsideUrl;
     /** 窗口看得见时渲染进程没了、外壳自动重开的那一页；之后去了别的页、或渲染进程又没了（已按它判过）就清掉（null） */
     private String reopenedUrl;
     private FileChooser files;
+    private MicPermission mic;
     private ShareInbox shares;
     private FileSaver saver;
     private AppUpdater updater;
@@ -61,6 +67,7 @@ public final class MainActivity extends Activity {
         web = findViewById(R.id.web);
         offline = findViewById(R.id.offline);
         findViewById(R.id.retry).setOnClickListener(v -> retry());
+        nightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         bars = new SystemBars(this);
         bars.start(getColor(R.color.splash_background));
         launch = new LaunchScreen(findViewById(R.id.launch), findViewById(R.id.launch_logo), () -> pageShown || offline.getVisibility() == View.VISIBLE);
@@ -68,6 +75,8 @@ public final class MainActivity extends Activity {
         else launch.skip();
         registerBack();
         files = new FileChooser(this);
+        if (saved != null) files.restore(saved);
+        mic = new MicPermission(this, BuildConfig.ERP_URL);
         shares = new ShareInbox(this);
         saver = new FileSaver(this);
         updater = new AppUpdater(this, BuildConfig.UPDATE_URL, BuildConfig.VERSION_CODE);
@@ -92,6 +101,12 @@ public final class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == FileChooser.REQUEST_CODE) files.onResult(resultCode, data);
         else super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        if (requestCode == MicPermission.REQUEST_CODE) mic.onResult(results);
+        else super.onRequestPermissionsResult(requestCode, permissions, results);
     }
 
     @Override
@@ -130,11 +145,13 @@ public final class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         web.saveState(out);
+        files.save(out);
     }
 
     @Override
     protected void onDestroy() {
         files.finish(null);
+        mic.denyPending();
         updater.close();
         closeBridge();
         web.destroy();
@@ -147,6 +164,22 @@ public final class MainActivity extends Activity {
     @SuppressLint("GestureBackNavigation")
     public void onBackPressed() {
         handleBack();
+    }
+
+    /**
+     * 清单里 configChanges 接管的变化（转屏、深色模式、语言、粗体字……）不重建页面，网页自己跟着变。深浅色变了：离线页按新资源
+     * 重新上色，启动画面还盖着就换色，开着的更新卡片按新配色重新弹；系统栏色带本来就取网页颜色，不用管。
+     */
+    @Override
+    public void onConfigurationChanged(Configuration changed) {
+        super.onConfigurationChanged(changed);
+        int night = changed.uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        if (night == nightMode) return;
+        nightMode = night;
+        offline.setBackgroundColor(getColor(R.color.offline_background));
+        ((TextView) findViewById(R.id.offline_title)).setTextColor(getColor(R.color.offline_text));
+        launch.restyle();
+        updater.restyle();
     }
 
     /** 窗口打开动画放完：这时才开始放启动画面的商标动画（LaunchScreen） */
@@ -175,6 +208,16 @@ public final class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 return files.open(callback, params);
             }
+
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                mic.onRequest(request);
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                mic.canceled(request);
+            }
         });
         web.setDownloadListener((url, agent, disposition, mime, length) -> download(url, agent, disposition, mime));
         bridge = new BridgeChannel(web, Uri.parse(WebRules.originOf(BuildConfig.ERP_URL)), this::onBridgeMessage);
@@ -191,6 +234,7 @@ public final class MainActivity extends Activity {
         Log.w(Shell.TAG, "网页渲染进程没了（" + (crashed ? "崩溃" : "被系统收回") + "），换新的网页：" + next);
         closeBridge();
         files.finish(null);
+        mic.denyPending();
         ViewGroup parent = (ViewGroup) web.getParent();
         int position = parent.indexOfChild(web);
         parent.removeView(web);

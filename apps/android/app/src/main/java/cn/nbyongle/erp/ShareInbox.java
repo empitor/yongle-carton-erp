@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.provider.OpenableColumns;
 import android.util.Log;
 import android.webkit.MimeTypeMap;
@@ -32,7 +33,8 @@ import org.json.JSONObject;
  * 交给 ShareRelay 经通道交给 AI 导入；网页回的分享消息转给它，收尾时删掉这一批的缓存目录。外壳只提示自己这头查出的错
  * （没收下的按原因分开、网页回绝的原因、没传上的），收到、传上由网页自己提示。
  * 每批一个目录 cache/share/编号/，里面是“序号.扩展名”的文件和清单 batch.json（ShareBatches），进程被收回、
- * Activity 重建后 restore 接着交。复制、读、删都排在同一条后台线程上，先后不会乱。这里不碰 WebView、不调 ERP 接口。
+ * Activity 重建后 restore 接着交。复制、读、删都排在同一条后台线程上，先后不会乱；复制时读别的应用的那一步另开线程、
+ * 后台线程等它，对方卡住（连续 30 秒没新数据）就放弃那一份，不把后面的分享、交给网页、删缓存都堵住。这里不碰 WebView、不调 ERP 接口。
  */
 final class ShareInbox {
     /** 一次最多收几份（ERP 的 AI 导入一批也是 20 份） */
@@ -117,7 +119,7 @@ final class ShareInbox {
             String id = UUID.randomUUID().toString();
             File dir = batches.dirOf(id);
             Copied copied = new Copied();
-            for (Uri uri : taken) copy(resolver, uri, dir, copied);
+            for (int i = 0; i < taken.size(); i++) copy(resolver, taken.get(i), dir, i, copied);
             if (!copied.received.isEmpty() && !batches.save(id, copied.received)) {
                 copied.received.forEach(f -> copied.refuse(Refusal.UNREADABLE, f.name));
                 copied.received.clear();
@@ -258,40 +260,81 @@ final class ShareInbox {
     }
 
     /**
-     * 复制一份。别的应用给的东西一律当不可信：名字清洗后只给网页看，落盘只用“序号.扩展名”并核对落在这一批的目录里；
-     * 对方抛什么异常都只算这一份读不到，不让应用闪退。
+     * 复制一份（后台线程上调）。读对方的内容提供者放在单独的线程上（Attempt.read），这里等它：对方连续 StallGuard.STALL_MS
+     * 没给新数据（查名字、查类型、打开、读都算）就放弃这一份——关掉流、删半截文件、记成读不到，接着下一份；卡住的那条线程不再管。
+     * 总时长不设上限，大文件慢慢传也行，只看有没有进展。
      */
-    private void copy(ContentResolver resolver, Uri uri, File dir, Copied into) {
-        String label = activity.getString(R.string.share_unnamed);
-        File target = null;
+    private void copy(ContentResolver resolver, Uri uri, File dir, int position, Copied into) {
+        Attempt attempt = new Attempt(uri, dir, position, activity.getString(R.string.share_unnamed));
+        StallGuard guard = new StallGuard(StallGuard.STALL_MS, StallGuard.POLL_MS, SystemClock::uptimeMillis);
+        Refusal refusal;
         try {
-            String provided = Shell.textColumn(resolver, uri, OpenableColumns.DISPLAY_NAME);
-            String shown = Shell.safeName(provided != null ? provided : uri.getLastPathSegment());
-            if (!shown.isEmpty()) label = shown;
-            String mime = resolver.getType(uri);
-            String name = acceptedName(label, MimeTypeMap.getSingleton().getExtensionFromMimeType(mime));
-            if (name == null) {
-                into.refuse(formatRefusal(provided, mime), label);
-                return;
+            refusal = guard.run(() -> attempt.read(resolver, guard), "yongle-share-read");
+        } catch (StallGuard.Stalled e) {
+            Log.w(Shell.TAG, "读分享的文件超时（" + e.getMessage() + "），放弃这一份，记成读不到");
+            discard(attempt.target);
+            refusal = Refusal.UNREADABLE;
+        }
+        if (refusal == null) into.received.add(attempt.received);
+        else into.refuse(refusal, attempt.label);
+    }
+
+    /**
+     * 正在复制的一份：读的线程边做边填给人看的名字、落盘位置、收下的结果；等的线程放弃时用名字提示、删半截文件。
+     * 落盘名用这一份在交来的清单里的位置（不是收下的第几份），放弃的那份迟迟醒来也碰不到后面的文件。
+     */
+    private static final class Attempt {
+        final Uri uri;
+        final File dir;
+        final int position;
+        volatile String label;
+        volatile File target;
+        volatile ShareRelay.Received received;
+
+        Attempt(Uri uri, File dir, int position, String label) {
+            this.uri = uri;
+            this.dir = dir;
+            this.position = position;
+            this.label = label;
+        }
+
+        /**
+         * 读的线程：复制进缓存，收下返回 null（结果在 received），没收下返回原因。别的应用给的东西一律当不可信：名字清洗后只给网页看，
+         * 落盘只用“序号.扩展名”并核对落在这一批的目录里；对方抛什么异常都只算这一份读不到，不让应用闪退。
+         */
+        Refusal read(ContentResolver resolver, StallGuard guard) {
+            try {
+                String provided = Shell.textColumn(resolver, uri, OpenableColumns.DISPLAY_NAME);
+                guard.progress();
+                String shown = Shell.safeName(provided != null ? provided : uri.getLastPathSegment());
+                if (!shown.isEmpty()) label = shown;
+                String mime = resolver.getType(uri);
+                guard.progress();
+                String name = acceptedName(label, MimeTypeMap.getSingleton().getExtensionFromMimeType(mime));
+                if (name == null) return formatRefusal(provided, mime);
+                target = new File(dir, storedName(position, name));
+                long size = write(resolver, uri, dir, target, guard);
+                received = new ShareRelay.Received(name, mime == null ? Shell.UNKNOWN_MIME : mime, size, target);
+                return null;
+            } catch (Shell.TooLarge e) {
+                discard(target);
+                return Refusal.TOO_LARGE;
+            } catch (IOException | RuntimeException e) {
+                Log.w(Shell.TAG, "收不下分享的文件：" + e);
+                discard(target);
+                return Refusal.UNREADABLE;
             }
-            target = new File(dir, storedName(into.received.size(), name));
-            long size = write(resolver, uri, dir, target);
-            into.received.add(new ShareRelay.Received(name, mime == null ? Shell.UNKNOWN_MIME : mime, size, target));
-        } catch (Shell.TooLarge e) {
-            discard(target);
-            into.refuse(Refusal.TOO_LARGE, label);
-        } catch (IOException | RuntimeException e) {
-            Log.w(Shell.TAG, "收不下分享的文件：" + e);
-            discard(target);
-            into.refuse(Refusal.UNREADABLE, label);
         }
     }
 
-    private static long write(ContentResolver resolver, Uri uri, File dir, File target) throws IOException {
+    /** 每读到一块算一次进展；放弃时 StallGuard 关掉这两个流 */
+    private static long write(ContentResolver resolver, Uri uri, File dir, File target, StallGuard guard) throws IOException {
         if (!Shell.isInside(dir, target)) throw new IOException("缓存位置不对");
         Shell.ensureParent(target);
         try (InputStream in = resolver.openInputStream(uri); OutputStream out = Files.newOutputStream(target.toPath())) {
-            return Shell.copy(in, out, MAX_BYTES);
+            if (in != null) guard.closeOnAbandon(in);
+            guard.closeOnAbandon(out);
+            return Shell.copy(in, out, MAX_BYTES, total -> guard.progress());
         }
     }
 

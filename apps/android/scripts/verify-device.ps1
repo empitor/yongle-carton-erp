@@ -130,6 +130,10 @@ function Test-OpenAndFill {
     $others = Read-Screen | Where-Object { $_.package -and $_.package -ne $Package -and $_.package -ne 'com.android.systemui' }
     Check '网页铺满、没有浏览器界面' (($n[2] - $n[0]) -eq $width -and -not $others) "网页区域 $($web.bounds)，屏幕 $screen"
     Test-BarColor '状态栏底色跟网页顶部一致' '01-bar-color'
+    # 外壳已把网页放在刘海、系统栏以内，网页读到的 env(safe-area-inset-*) 应该都是 0px（test-site/safe-area.js 写出这一行）
+    $safe = Read-Screen | Where-Object { $_.text -like '安全区：*' -or $_.'content-desc' -like '安全区：*' } | Select-Object -First 1
+    $line = if (-not $safe) { '屏幕上没读到“安全区”这一行' } elseif ($safe.text) { $safe.text } else { $safe.'content-desc' }
+    Record '网页读到的安全区（应都是 0px）' '观察' $line
 }
 
 function Test-BackKey {
