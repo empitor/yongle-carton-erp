@@ -5,7 +5,6 @@ import { count, many, type Actor, type Store } from '../../../core/server/index.
 import { financeFacts } from '../../../finance-facts/server/index.js';
 import { financeActor } from '../base/core.js';
 import { pageQuery } from '../base/query.js';
-import { snapshotLines } from '../events/source-snapshot.js';
 import { proportion } from '../base/amounts.js';
 import { sourceBooked } from '../events/event-source-obligations.js';
 
@@ -91,11 +90,10 @@ export class FinanceMargin {
       })
       .parse(raw);
     const listSql = `WITH revenue AS (
-      SELECT json_extract(line.value,'$.orderId') AS order_id,
+      SELECT line.order_id,
         CASE WHEN e.party_kind='customer' THEN cast(e.party_id AS INTEGER) END AS customer_id,
-        json_extract(line.value,'$.productId') AS product_id,${bookedMonth} AS period,
-        coalesce(json_extract(e.snapshot,'$.money.lines['||line.key||'].net'),0) AS amount
-      FROM fin_source_observations x JOIN fin_events e ON e.id=x.event_id,${snapshotLines('e.snapshot')} line
+        line.product_id,${bookedMonth} AS period,coalesce(line.net_cents,0) AS amount
+      FROM fin_source_observations x JOIN fin_events e ON e.id=x.event_id JOIN fin_event_lines line ON line.event_id=e.id
       -- 单据有效的按单据算；单据删了、原凭证还留着的（核对后保留凭证）按入账算，和总账收入对得上
       WHERE e.source_kind='delivery' AND e.status<>'before_opening'
       AND (x.status='confirmed' OR (x.status='deleted' AND ${sourceBooked('e')}))

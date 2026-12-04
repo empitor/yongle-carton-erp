@@ -1,0 +1,73 @@
+{
+  "before": {
+    "fin_events": [
+      {
+        "id": 1,
+        "source_kind": "delivery",
+        "source_id": "1",
+        "event_type": "delivery.confirmed",
+        "source_version": 1,
+        "source_hash": "fict-hash-1",
+        "date": "2026-01-05",
+        "amount_cents": 67800,
+        "status": "ready",
+        "party_kind": "customer",
+        "party_id": "7",
+        "party_name": "虚构客户甲",
+        "source_number": "FICT-1",
+        "snapshot": "{\"doc\":{\"customerId\":7,\"customerName\":\"虚构客户甲\",\"number\":\"FICT-1\",\"lines\":[{\"quantity\":\"2\",\"unit\":\"个\",\"orderId\":11,\"orderLineId\":21,\"productId\":31},{\"quantity\":\"4\",\"unit\":\"个\",\"orderId\":12,\"orderLineId\":22}]},\"money\":{\"net\":60000,\"gross\":67800,\"tax\":7800,\"lines\":[{\"exact\":\"200.0000\",\"net\":20000,\"gross\":22600,\"tax\":2600},{\"exact\":\"400.0000\",\"net\":40000,\"gross\":45200,\"tax\":5200}]}}"
+      },
+      {
+        "id": 2,
+        "source_kind": "delivery",
+        "source_id": "2",
+        "event_type": "delivery.reversed",
+        "source_version": 2,
+        "source_hash": "fict-hash-2",
+        "date": "2026-01-06",
+        "status": "corrected",
+        "party_kind": "customer",
+        "party_id": "7",
+        "party_name": "虚构客户甲",
+        "source_number": "FICT-2",
+        "snapshot": "{\"doc\":{\"customerId\":7,\"customerName\":\"虚构客户甲\",\"number\":\"FICT-2\",\"lines\":[{\"quantity\":\"1\",\"unit\":\"个\",\"orderId\":11,\"orderLineId\":21,\"productId\":31}]},\"money\":null}"
+      },
+      {
+        "id": 3,
+        "source_kind": "arrival",
+        "source_id": "3",
+        "event_type": "arrival.confirmed",
+        "source_version": 1,
+        "source_hash": "fict-hash-3",
+        "date": "2026-01-08",
+        "amount_cents": 8000,
+        "status": "waiting_invoice",
+        "party_kind": "supplier",
+        "party_id": "3",
+        "party_name": "虚构供应商乙",
+        "source_number": "FICT-3",
+        "snapshot": "{\"doc\":{\"supplierId\":3,\"supplierName\":\"虚构供应商乙\",\"number\":\"FICT-3\",\"lines\":[{\"quantity\":\"6\",\"stockId\":1,\"purchaseLineId\":41,\"item\":{\"name\":\"虚构纸板\",\"unit\":\"张\"}},{\"quantity\":\"2\",\"stockId\":1,\"purchaseLineId\":null,\"item\":{\"name\":\"虚构纸板\",\"unit\":\"张\"}}]},\"money\":{\"net\":8000,\"gross\":8000,\"tax\":0,\"lines\":[{\"exact\":\"60.0000\",\"net\":6000,\"gross\":6000,\"tax\":0},{\"exact\":\"20.0000\",\"net\":2000,\"gross\":2000,\"tax\":0}]}}"
+      },
+      {
+        "id": 4,
+        "source_kind": "delivery",
+        "source_id": "4",
+        "event_type": "delivery.confirmed",
+        "source_version": 1,
+        "source_hash": "fict-hash-4",
+        "date": "2025-12-20",
+        "status": "before_opening",
+        "snapshot": "{}"
+      }
+    ]
+  },
+  "after": {
+    "fin_event_lines": [
+      { "event_id": 1, "line_index": 0, "order_id": 11, "order_line_id": 21, "product_id": 31, "purchase_line_id": null, "net_cents": 20000 },
+      { "event_id": 1, "line_index": 1, "order_id": 12, "order_line_id": 22, "product_id": null, "purchase_line_id": null, "net_cents": 40000 },
+      { "event_id": 2, "line_index": 0, "order_id": 11, "order_line_id": 21, "product_id": 31, "purchase_line_id": null, "net_cents": null },
+      { "event_id": 3, "line_index": 0, "order_id": null, "order_line_id": null, "product_id": null, "purchase_line_id": 41, "net_cents": 6000 },
+      { "event_id": 3, "line_index": 1, "order_id": null, "order_line_id": null, "product_id": null, "purchase_line_id": null, "net_cents": 2000 }
+    ]
+  }
+}

@@ -204,6 +204,32 @@ CREATE INDEX fin_events_party ON fin_events(party_kind,party_id);
 
 `;
 
+/** 加明细子表的那一步升级原样建这张表（modules/finance/schema/upgrade-event-lines.ts） */
+export const finEventLinesSql = `
+-- 财务事件的单据明细：和 fin_events.snapshot 的 doc.lines 逐行对应，只为按订单、产品、采购明细查和算毛利。
+-- 只由 modules/finance/server/events/event-columns.ts 和快照一起写（新记、换快照时整组删了重写），不单独改。
+-- 业务编号不加外键：财务不和业务表连带，业务删了编号留着（和快照一样）。行没有往来、状态，看事件那一行。
+CREATE TABLE fin_event_lines(
+  event_id INTEGER NOT NULL REFERENCES fin_events(id),
+  -- 快照 doc.lines 的下标，从 0 起；和 money.lines、退货的 lineIndex 同一个下标
+  line_index INTEGER NOT NULL CHECK(line_index>=0),
+  -- 送货：订单
+  order_id INTEGER,
+  -- 送货：订单明细
+  order_line_id INTEGER,
+  -- 送货：产品（老单据可能没有）
+  product_id INTEGER,
+  -- 到货：采购明细（没挂采购的到货是空）
+  purchase_line_id INTEGER,
+  -- 这一行的不含税金额（分），即快照 money.lines 同一下标的 net；缺资料、已撤销没金额的是空（和 0 分开）
+  net_cents INTEGER,
+  CHECK(purchase_line_id IS NULL OR (order_id IS NULL AND order_line_id IS NULL AND product_id IS NULL)),
+  PRIMARY KEY(event_id,line_index)
+) STRICT;
+CREATE INDEX fin_event_lines_order ON fin_event_lines(order_id,event_id);
+
+`;
+
 const finSourceObservationsSql = `
 -- 业务单据最近一次被财务看到的版本；status 的 deleted 是财务已经处理过它被删除（被删的分流只做一次）
 CREATE TABLE fin_source_observations(
@@ -238,6 +264,7 @@ registries.schemaDefinitions.register('财务', {
     fin_vouchers: { sql: finVouchersSql, create: (db) => db.exec(finVouchersSql) },
     fin_entries: { sql: finEntriesSql, create: (db) => db.exec(finEntriesSql) },
     fin_events: { sql: finEventsSql, create: (db) => db.exec(finEventsSql) },
+    fin_event_lines: { sql: finEventLinesSql, create: (db) => db.exec(finEventLinesSql) },
     fin_source_observations: { sql: finSourceObservationsSql, create: (db) => db.exec(finSourceObservationsSql) },
     fin_templates: { sql: finTemplatesSql, create: (db) => db.exec(finTemplatesSql) },
   },

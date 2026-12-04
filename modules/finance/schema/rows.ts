@@ -117,6 +117,15 @@ export const rows = {
     theoretical_cents: z.number().nullable(),
     missing_tax: z.number(),
   }),
+  fin_event_lines: z.object({
+    event_id: z.number(),
+    line_index: z.number(),
+    order_id: z.number().nullable(),
+    order_line_id: z.number().nullable(),
+    product_id: z.number().nullable(),
+    purchase_line_id: z.number().nullable(),
+    net_cents: z.number().nullable(),
+  }),
   fin_source_observations: z.object({
     source_kind: z.string(),
     source_id: z.string(),
