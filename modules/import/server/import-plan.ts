@@ -17,7 +17,7 @@ import {
 } from '../shared/index.js';
 import { customerSchema, salesForImport, productCustomerIssue, productSchema, type Order, type PlannedOrderInput, type Product } from '../../sales/shared/index.js';
 import { duplicateKey, linePriceExact, looseKey as compareKey } from '../../core/shared/index.js';
-import { autoMapCustomer, autoMapProducts, productKey } from './import-automap.js';
+import { autoMapCustomer, autoMapProducts, productKey, reuseBatchProducts } from './import-automap.js';
 import { projectOrder } from './standard-order.js';
 import { findFileImports, findOwnImport } from './import-records.js';
 import { resolveImportCustomer } from './customer-resolution.js';
@@ -250,8 +250,11 @@ function productPlan(
       .flatMap((c) => context.products.filter((p) => p.id === c.id).map((p) => describeProduct(p))),
   };
 }
-/** 生成导入计划。产品候选要和当前客户及未定客户的在用产品比相似度（按名称、尺寸打分）。 */
-export function importPlan(store: Store, w: ImportWorkspaceView): Plan {
+/**
+ * 生成导入计划。产品候选要和当前客户及未定客户的在用产品比相似度（按名称、尺寸打分）。
+ * batch：按批导入时同一批前面几份刚建的产品，资料和某行完全一样的直接用（reuseBatchProducts）。
+ */
+export function importPlan(store: Store, w: ImportWorkspaceView, batch: Product[]): Plan {
   assertImportable(store, w);
   const draft = w.draft;
   if (!draft) throw new AppError('请先识别订单。');
@@ -261,6 +264,7 @@ export function importPlan(store: Store, w: ImportWorkspaceView): Plan {
   autoMapCustomer(store, mapping, name);
   const customerId = mapping.customer.mode === 'existing' ? mapping.customer.id : null;
   const products = sales(store).products();
+  reuseBatchProducts(draft, mapping, batch, customerId);
   autoMapProducts(draft, mapping, products, customerId);
   const projection = projectOrder(store, draft, mapping);
   if (projection.issues.length) throw new AppError(projection.issues.join('；'));

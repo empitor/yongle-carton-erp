@@ -3,9 +3,8 @@ import { sales } from '../../../sales/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
 import { flowActions } from '../../../flow/server/index.js';
-import { InboxService } from '../../../inbox/server/index.js';
 import { planModule, type Obj } from '../plan-rules.js';
-import { type ToolContext } from './context.js';
+import { inboxService, type ToolContext } from './context.js';
 import type { Touched } from './card-rehearsal.js';
 import { aiBatch } from './order-batch.js';
 import { assistantModules } from '../../shared/index.js';
@@ -19,7 +18,7 @@ export type Target = { module: string; id: number; assistant?: Module };
 /** 不在修改历史那套模块里的：采购退货、收件按各自模块的服务读（接口和助手看到的样子），没有按 404 报 */
 const otherReaders: Record<string, (ctx: ToolContext, id: number) => Obj> = {
   purchase_return: (ctx, id) => new flowActions.PurchaseReturns(ctx.store).get(id),
-  inbox: (ctx, id) => new InboxService(ctx.store).get(id),
+  inbox: (ctx, id) => inboxService(ctx.store).get(id),
 };
 
 /** 试执行动到的记录：客户、供应商、产品、订单、采购单按助手的模块读 */

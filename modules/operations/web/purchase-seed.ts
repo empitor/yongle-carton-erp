@@ -7,7 +7,7 @@ import { FINISHED_UNIT, RAW_UNIT, type PriceBasis } from '../../core/shared/inde
 import { effectiveOrder, normalizeDimensionUnit, type DimensionUnit } from '../../sales/shared/index.js';
 import type { StockItemView } from '../shared/index.js';
 
-/** 库存品档案的内容：新建库存品、采购明细里的纸板都从同一份空白开始 */
+/** 库存品档案的内容：新建库存品、采购明细里的纸板都从同一份空白开始；名称不猜，留空让人填（成品选了产品带产品名） */
 export type StockFields = Pick<
   StockItemView,
   'name' | 'kind' | 'unit' | 'specification' | 'length' | 'width' | 'height' | 'dimensionUnit' | 'material' | 'flute' | 'notes' | 'productId'
@@ -15,7 +15,7 @@ export type StockFields = Pick<
 
 export function blankStock(kind: StockItemView['kind'] = 'raw'): StockFields {
   return {
-    name: kind === 'raw' ? '瓦楞纸板' : '成品纸箱',
+    name: '',
     kind,
     unit: kind === 'raw' ? RAW_UNIT : FINISHED_UNIT,
     specification: '',
@@ -60,12 +60,13 @@ export type PurchaseLineForm = {
   reference?: string;
 };
 
+/** 新的一行纸板：计价方式先是按张（用户定的），人可以改成按平方米 */
 export const blankPurchaseLine = (): PurchaseLineForm => ({
   ...blankStock(),
   stockItemId: null,
   quantity: '',
   unitPrice: null,
-  priceBasis: 'area',
+  priceBasis: 'quantity',
 });
 
 /** 上次给同一产品订过的纸板规格，只作参考。 */
@@ -163,7 +164,7 @@ export function purchaseSeedFromOrder(
         ref: BoardReference | undefined = references[id];
       return {
         ...blankPurchaseLine(),
-        name: name ? (name + ' 纸板').slice(0, 100) : '瓦楞纸板',
+        name: name ? (name + ' 纸板').slice(0, 100) : '',
         material: product?.material || ref?.material || '',
         flute: product?.flute || ref?.flute || '',
         ...(ref

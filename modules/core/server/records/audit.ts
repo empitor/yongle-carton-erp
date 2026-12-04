@@ -142,9 +142,23 @@ function rememberDeletedRecord(
     );
 }
 
+const deletedId = rows.permanent_record_deletions.pick({ record_id: true });
+
 export const deletedRecords = {
   remember: rememberDeletedRecord,
   has(db: DatabaseSync, entity: string, id: number) {
     return exists(db, 'SELECT 1 FROM permanent_record_deletions WHERE entity=? AND record_id=?', entity, id);
+  },
+  /** 一批编号里永久删除了的（列表批量组装用，一次查完） */
+  among(db: DatabaseSync, entity: string, ids: readonly number[]) {
+    if (!ids.length) return new Set<number>();
+    const found = many(
+      db,
+      deletedId,
+      'SELECT record_id FROM permanent_record_deletions WHERE entity=? AND record_id IN (SELECT value FROM json_each(?))',
+      entity,
+      JSON.stringify(ids),
+    );
+    return new Set(found.map((r) => r.record_id));
   },
 };

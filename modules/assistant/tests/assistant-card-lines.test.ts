@@ -227,7 +227,8 @@ test('其余写入命令：卡片标题或第一行里有目标记录的单号�
     titled(reversal, arrival.number);
     assert.match(text(reversal), /虚构纸板丁：8 张 → 0 张/);
     const { InboxService } = await import('../../inbox/server/index.js');
-    const item = new InboxService(f.store).ingest({ channel: 'manual', externalId: randomUUID(), kind: 'text', text: '虚构收件内容', receivedAt: new Date().toISOString() });
+    const { ImportManager } = await import('../../import/server/index.js');
+    const item = new InboxService(f.store, ImportManager.importRecords(f.store)).ingest({ channel: 'manual', externalId: randomUUID(), kind: 'text', text: '虚构收件内容', receivedAt: new Date().toISOString() });
     titled(prepare('inbox.set_status', { id: Number(item.id), status: 'ignored', expectedVersion: item.version }), '虚构收件内容');
   } finally {
     f.close();

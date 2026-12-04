@@ -30,15 +30,15 @@ const line = (over: Partial<BatchSourceLine>): BatchSourceLine => ({
 
 test('采购明细带上采购单信息（purchaseLinesOf）：单号、下单日期跟着明细走，数量换成数字，明细原有的字段不丢', () => {
   const purchases = [
-    { id: 7, number: 'CG-虚构-7', orderDate: '2026-11-01', lines: [{ id: 1, name: '虚构纸板', unit: '张', quantityUnits: '5000', receivedUnits: 0 }] },
+    { id: 7, number: 'CG-虚构-7', orderDate: '2026-11-01', lines: [{ id: 1, name: '虚构纸板', unit: '张', priceBasis: 'quantity' as const, quantityUnits: '5000', receivedUnits: 0 }] },
     { id: 8, number: 'CG-虚构-8', orderDate: '2026-11-02', lines: [] },
     {
       id: 9,
       number: 'CG-虚构-9',
       orderDate: '2026-11-03',
       lines: [
-        { id: 2, name: '虚构纸板', unit: '张', quantityUnits: 1000, receivedUnits: '250', notes: '虚构备注' },
-        { id: 3, name: '虚构隔板', unit: '张', quantityUnits: null, receivedUnits: undefined },
+        { id: 2, name: '虚构纸板', unit: '张', priceBasis: 'quantity' as const, quantityUnits: 1000, receivedUnits: '250', notes: '虚构备注' },
+        { id: 3, name: '虚构隔板', unit: '张', priceBasis: 'area' as const, quantityUnits: null, receivedUnits: undefined },
       ],
     },
   ];
@@ -92,7 +92,7 @@ test('单价写法不同、数值相同（2.76、2.760、2.7600）是同一个�
 
 test('订货单合并依据不跟着显示文字变：尺寸单位没写的老批次也能对上已存的到货安排', () => {
   // 单位写空串和原来不写一样：合并依据里都记成空的那一段
-  const key = keyParts(batchRowKey({ name: '虚构纸板', unit: '', specification: '', length: 100, width: 80, dimensionUnit: null }));
+  const key = keyParts(batchRowKey({ name: '虚构纸板', unit: '', specification: '', length: 100, width: 80, dimensionUnit: null, priceBasis: 'quantity' }));
   assert.ok(key.includes('100 × 80（单位待确认）'), '和以前存进订货批次的依据一样');
 });
 

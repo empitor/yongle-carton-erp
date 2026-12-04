@@ -2,10 +2,10 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AppError, StoredDataError, failureMessage, isLocalAdministrator } from '../../core/server/index.js';
-import { InboxService } from '../../inbox/server/index.js';
 import type { AssistantAttachment } from '../shared/index.js';
 import { recognize } from './order-import-prepare.js';
 import { MAX_ORDER_ATTACHMENTS, fromInboxArgs } from './tools/order-import.js';
+import { inboxService } from './tools/context.js';
 import {
   taskStates,
   type OrderImportState,
@@ -42,7 +42,7 @@ export async function list(wf: OrderImportState, _args: Record<string, unknown>,
 /** order_import.from_inbox */
 export async function fromInbox(wf: OrderImportState, args: Record<string, unknown>, ctx: WorkflowContext) {
   const v = fromInboxArgs.parse(args);
-  const converted = await new InboxService(wf.store).toImport(
+  const converted = await inboxService(wf.store).toImport(
     v.inboxId,
     { kind: v.recognitionType, expectedVersion: v.expectedVersion },
     ctx.check(),

@@ -1,9 +1,10 @@
 import { rows } from '../../../tests/support/table-rows.js';
-// 初始化删原件归档：只在清了导入台账时删；最后删，删不掉只给警告不推翻；工作区清理失败就不删；跟着外层事务走。
+// 初始化删文件：原件归档只在清了导入台账时删；最后删，删不掉只给警告不推翻；工作区搬不动什么都不清、删不掉原件归档不删；
+// 在外层事务里时工作区和原件归档都等外层提交了再删，外层回滚就搬回去、留着。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readdirSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,7 +21,7 @@ import {
 } from '../../core/server/index.js';
 import { testImports } from '../../../tests/support/order-import-fixture.js';
 import { BusinessReset } from '../server/business-reset.js';
-import { clearArchiveNow, deferArchiveCleanup } from '../server/reset-archive.js';
+import { clearArchiveNow, deferResetCleanup } from '../server/reset-archive.js';
 // 初始化时各模块清自己的表，删除时各模块配合（modules/core/server/records/deletion-rules.ts）。
 // 初始化要求单据导出登记了清空规则，不引它，单独跑这个文件会报“初始化要单据导出模块配合”
 import '../../finance/server/index.js';
@@ -47,6 +48,24 @@ const owner = () =>
 type ResetImports = NonNullable<ConstructorParameters<typeof BusinessReset>[1]>;
 
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+/** 识别导入搬工作区的替身：搬好几份、搬不动几份，真删时删不掉几份；log 记下办了哪几步 */
+function fakeStage(o: { staged?: string[]; failed?: string[]; commitFailed?: string[] }, log: string[] = []) {
+  const staged = o.staged ?? [];
+  return () => {
+    log.push('stage');
+    return {
+      staged,
+      failed: o.failed ?? [],
+      commit: () => {
+        log.push('commit');
+        const failed = o.commitFailed ?? [];
+        return { count: staged.length - failed.length, failed };
+      },
+      restore: () => void log.push('restore'),
+    };
+  };
+}
 
 function seedBusiness(store: Store) {
   salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构初始化客户' }));
@@ -98,17 +117,14 @@ test('原件归档最后删：工作区和审计都完成后才删，删不掉�
     seedBusiness(store);
     const order: string[] = [];
     const imports: ResetImports = {
-      deleteAllWorkspaces: () => {
-        order.push('workspaces');
-        return { count: 0, ids: [], failed: [] };
-      },
+      stageAllWorkspaces: fakeStage({}, order),
       clearArchive: () => {
         order.push(auditCount(store, 'business-reset') === 1 ? 'archive-after-audit' : 'archive-before-audit');
         throw new Error('虚构权限不足');
       },
     };
     const result = new BusinessReset(store, imports).execute({ scope: 'all' }, owner());
-    assert.deepEqual(order, ['workspaces', 'archive-after-audit']);
+    assert.deepEqual(order, ['stage', 'commit', 'archive-after-audit']);
     assert.equal(customerCount(store), 0);
     assert.equal(result.archives, 0);
     const warning = result.warnings?.[0];
@@ -121,37 +137,84 @@ test('原件归档最后删：工作区和审计都完成后才删，删不掉�
   }
 });
 
-test('识别工作区清理失败时原件归档不删；在外层事务里提示业务数据没有清空', () => {
+test('识别工作区有搬不动的：搬好的搬回去，业务数据、原件归档都不动（在不在外层事务里一样）', () => {
+  const store = new Store(':memory:');
+  try {
+    let archiveCalls = 0;
+    const log: string[] = [];
+    const stuck: ResetImports = {
+      clearArchive: () => ++archiveCalls,
+      stageAllWorkspaces: fakeStage({ staged: ['fictional-ok'], failed: ['fictional-stuck'] }, log),
+    };
+    seedBusiness(store);
+    assert.throws(() => new BusinessReset(store, stuck).execute({ scope: 'all' }, owner()), /1 份识别文件挪不动.*这次什么都没有清.*要重启服务后才会自动搬回/);
+    store.db.exec('SAVEPOINT fictional_outer');
+    try {
+      assert.throws(() => new BusinessReset(store, stuck).execute({ scope: 'ai-imports' }, owner()), /什么都没有清/);
+    } finally {
+      store.db.exec('RELEASE fictional_outer');
+    }
+    assert.deepEqual(log, ['stage', 'restore', 'stage', 'restore']);
+    assert.equal(archiveCalls, 0);
+    assert.equal(customerCount(store), 1);
+    assert.equal(auditCount(store, 'business-reset'), 0);
+  } finally {
+    store.close();
+  }
+});
+
+test('在外层事务里记初始化审计出错：搬走的工作区搬回去再报错，不等重启', () => {
+  const store = new Store(':memory:');
+  try {
+    const log: string[] = [];
+    const imports: ResetImports = { clearArchive: () => 0, stageAllWorkspaces: fakeStage({ staged: ['fictional-ok'] }, log) };
+    // 虚构的写审计失败（库坏了这类）：只拦初始化那一条
+    store.db.exec(
+      "CREATE TEMP TRIGGER fictional_audit_fails BEFORE INSERT ON business_audit WHEN NEW.action='business-reset' BEGIN SELECT RAISE(ABORT,'虚构写审计失败'); END",
+    );
+    store.db.exec('SAVEPOINT fictional_outer');
+    try {
+      assert.throws(() => new BusinessReset(store, imports).execute({ scope: 'ai-imports' }, owner()), /虚构写审计失败/);
+    } finally {
+      store.db.exec('ROLLBACK TO fictional_outer; RELEASE fictional_outer');
+    }
+    assert.deepEqual(log, ['stage', 'restore']);
+  } finally {
+    store.close();
+  }
+});
+
+test('识别工作区有删不掉的：原件归档不删；不在事务里当场报，在外层事务里等外层提交后记一条审计', async () => {
   const store = new Store(':memory:');
   try {
     let archiveCalls = 0;
     const failing: ResetImports = {
-      clearArchive: () => {
-        archiveCalls++;
-        return 0;
-      },
-      deleteAllWorkspaces: () => ({ count: 1, ids: ['fictional-ok'], failed: ['fictional-failed'] }),
+      clearArchive: () => ++archiveCalls,
+      stageAllWorkspaces: fakeStage({ staged: ['fictional-ok', 'fictional-failed'], commitFailed: ['fictional-failed'] }),
     };
     seedBusiness(store);
     assert.throws(
       () => new BusinessReset(store, failing).execute({ scope: 'all' }, owner()),
-      /业务数据已清空；已清理1份AI工作区，另有1份失败.*原件归档暂未删除/,
+      /业务数据已清空；已清理1份AI工作区，另有1份没删掉.*原件归档暂未删除/,
     );
     assert.equal(archiveCalls, 0);
+    assert.equal(auditCount(store, 'business-reset-partial'), 1);
 
     seedBusiness(store);
     store.db.exec('SAVEPOINT fictional_outer');
+    const pending = new BusinessReset(store, failing).execute({ scope: 'all' }, owner());
+    store.db.exec('RELEASE fictional_outer');
+    assert.equal(pending.cleanup, 'after-commit');
+    assert.equal(pending.aiImports, 2, '还没真删，按搬到一旁的份数报');
+    const logged = mock.method(console, 'error', () => {});
     try {
-      assert.throws(
-        () => new BusinessReset(store, failing).execute({ scope: 'all' }, owner()),
-        (e: Error) =>
-          /本次初始化已撤回，业务数据没有清空/.test(e.message) && !/业务数据已清空/.test(e.message),
-      );
+      await tick();
     } finally {
-      store.db.exec('ROLLBACK TO fictional_outer; RELEASE fictional_outer');
+      logged.mock.restore();
     }
-    assert.equal(archiveCalls, 0);
-    assert.equal(customerCount(store), 1, '外层回滚后业务数据还在');
+    assert.equal(archiveCalls, 0, '有工作区没删掉，原件归档不删');
+    assert.equal(auditCount(store, 'business-reset-partial'), 2);
+    assert.equal(logged.mock.callCount(), 1);
   } finally {
     store.close();
   }
@@ -174,7 +237,7 @@ test('在外层事务里初始化：外层回滚就保留原件归档，外层�
     seedBusiness(store);
     store.db.exec('SAVEPOINT fictional_outer');
     const pending = new BusinessReset(store, imports).execute({ scope: 'business' }, owner());
-    assert.equal(pending.archiveCleanup, 'after-commit');
+    assert.equal(pending.cleanup, 'after-commit');
     assert.equal(readdirSync(archive).length, 2, '还在外层事务里，不能先删原件');
     store.db.exec('ROLLBACK TO fictional_outer; RELEASE fictional_outer');
     await tick();
@@ -202,8 +265,37 @@ test('在外层事务里初始化：外层回滚就保留原件归档，外层�
     seedArchive();
     const direct = new BusinessReset(store, imports).execute({ scope: 'business' }, owner());
     assert.equal(direct.archives, 2);
-    assert.equal(direct.archiveCleanup, undefined);
+    assert.equal(direct.cleanup, undefined);
     assert.deepEqual(readdirSync(archive), []);
+  } finally {
+    imports.close();
+    settings.close();
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('上一次初始化搬到一旁的工作区还没等到外层结束：再初始化一次被拦下，不把搬走的原件删掉；外层回滚后搬回原处', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'erp-reset-staged-')),
+    store = new Store(':memory:'),
+    settings = new AiSettingsManager({ protector }),
+    imports = testImports({ directory: join(dir, 'ai-imports'), settings });
+  try {
+    const { workspace } = await imports.upload(Buffer.from('%PDF-虚构原件'), '虚构.pdf');
+    store.db.exec('SAVEPOINT fictional_outer');
+    try {
+      assert.equal(new BusinessReset(store, imports).execute({ scope: 'ai-imports' }, owner()).cleanup, 'after-commit');
+      assert.deepEqual(readdirSync(join(dir, 'ai-imports', '_deleting')), [workspace.id], '先搬到一旁，记录还在');
+      assert.throws(() => new BusinessReset(store, imports).execute({ scope: 'ai-imports' }, owner()), /上次没搬回原处.*刚点过初始化的，稍等再试/);
+    } finally {
+      store.db.exec('ROLLBACK TO fictional_outer; RELEASE fictional_outer');
+    }
+    await tick();
+    assert.deepEqual(readdirSync(join(dir, 'ai-imports', '_deleting')), []);
+    assert.deepEqual((await imports.original(workspace.id)).bytes, Buffer.from('%PDF-虚构原件'), '搬回原处');
+    // 搬回来以后不再算正在删除：能照常改、能再初始化
+    assert.equal(new BusinessReset(store, imports).execute({ scope: 'ai-imports' }, owner()).count, 1);
+    assert.equal(imports.status().workspaces.length, 0);
   } finally {
     imports.close();
     settings.close();
@@ -266,21 +358,20 @@ test('原件删不掉、警告的审计也记不上：照样回警告不抛错�
   assert.match(String(logged.mock.calls[0].arguments[0]), /原件归档没有删干净：虚构权限不足.*审计没有记上/);
 });
 
-test('等外层提交再删原件时库已经关了：不删，原件留着下次初始化再清', async () => {
+test('等外层提交再删文件时库已经关了：没法核对提没提交，按回滚办（工作区搬回去、原件留着下次初始化再清）', async () => {
   const store = new Store(':memory:');
-  let calls = 0;
-  deferArchiveCleanup({
+  const log: string[] = [];
+  deferResetCleanup({
     store,
-    actor: owner(),
-    scope: 'business',
     resetId: randomUUID(),
     auditRow: 1,
-    clear: () => ++calls,
+    committed: () => void log.push('committed'),
+    rolledBack: () => void log.push('rolled-back'),
   });
   store.close();
   await tick();
   await tick();
-  assert.equal(calls, 0);
+  assert.deepEqual(log, ['rolled-back']);
 });
 
 test('第一次看时外层事务还没结束：过一会儿再看，还没结束就接着等，提交以后才删原件', (t) => {
@@ -288,13 +379,13 @@ test('第一次看时外层事务还没结束：过一会儿再看，还没结�
   const store = new Store(':memory:');
   let calls = 0;
   const imports: ResetImports = {
-    deleteAllWorkspaces: () => ({ count: 0, ids: [], failed: [] }),
+    stageAllWorkspaces: fakeStage({}),
     clearArchive: () => ++calls,
   };
   try {
     seedBusiness(store);
     store.db.exec('SAVEPOINT fictional_outer');
-    assert.equal(new BusinessReset(store, imports).execute({ scope: 'business' }, owner()).archiveCleanup, 'after-commit');
+    assert.equal(new BusinessReset(store, imports).execute({ scope: 'business' }, owner()).cleanup, 'after-commit');
     t.mock.timers.tick(0);
     assert.equal(calls, 0, '第一次看：还在外层事务里，不删');
     t.mock.timers.runAll();

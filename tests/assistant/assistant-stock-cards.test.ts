@@ -153,7 +153,7 @@ test('采购退货：查可退数量；退货和撤销退货只出卡片，和�
       lines: [{ stockId: raw.id, purchaseLineId: purchase.lines[0].id, item: raw, quantity: '100', unitPrice: '1.0000', priceBasis: 'quantity' }],
     }, actor);
     const arrival = base.check(draft);
-    const returnable = () => readAs(f.manager.tools.read('purchase_return.returnable', { arrivalId: arrival.id }, actor), { lines: z.array(z.looseObject({})) });
+    const returnable = () => readAs(f.manager.tools.read('purchase_return.returnable', { arrivalId: arrival.id }, actor), { lines: z.array(z.looseObject({})), returns: z.array(z.looseObject({})) });
     assert.equal(returnable().canReturn, true);
     assert.equal(returnable().lines[0].returnable, '100');
     const plan = await propose(f, f.manager.create(actor).id, actor, 'purchase_return.create', {
@@ -172,12 +172,15 @@ test('采购退货：查可退数量；退货和撤销退货只出卡片，和�
     assert.equal(ops.balance(raw.id), 70000);
     assert.ok(f.store.db.prepare("SELECT 1 FROM business_audit WHERE entity='purchase_returns' AND action='create'").get());
     assert.equal(returnable().lines[0].returnable, '70');
+    // 给模型看的退货单状态和页面同一种说法
+    assert.equal(returnable().returns[0].status, '已退货');
     // 撤销退货要超级管理员模式（没权限、没进模式两种说法见 assistant-account-scope.test.ts）
     const owner = superActor();
     const reverse = await propose(f, f.manager.create(owner).id, owner, 'purchase_return.reverse', { id: field(created, 'id'), version: field(created, 'version'), reason: '虚构退错' });
     assert.equal(ops.balance(raw.id), 70000);
     f.manager.execute(reverse.id, { acknowledged: true }, owner, 's');
     assert.equal(ops.balance(raw.id), 100000);
+    assert.equal(returnable().returns[0].status, '已撤销');
     assert.ok(f.store.db.prepare("SELECT 1 FROM business_audit WHERE entity='purchase_returns' AND action='reverse'").get());
   } finally {
     f.close();

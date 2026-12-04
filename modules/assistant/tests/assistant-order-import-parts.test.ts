@@ -17,6 +17,7 @@ import { onTask } from '../server/order-import-edits.js';
 import { WORKFLOW_DIRECT } from '../server/chat/workflow-direct.js';
 import { orderImportTools } from '../server/tools/order-import.js';
 import { InboxService } from '../../inbox/server/index.js';
+import { ImportManager } from '../../import/server/index.js';
 import { AppError } from '../../core/server/index.js';
 import { actor, grant } from '../../../tests/support/actor-fixture.js';
 
@@ -68,7 +69,7 @@ test('order-import-state、intake：关联已有工作区建一个任务、重�
 test('从收件箱转进来的订单文件，order_import.start 不带参数：识别这一份，识别次数加 1，任务有识别结果', async () => {
   const { f, wf, ctx } = await setup();
   try {
-    const inbox = new InboxService(f.store);
+    const inbox = new InboxService(f.store, ImportManager.importRecords(f.store));
     const item = inbox.ingest({
       channel: 'manual',
       externalId: 'fictional-inbox-start-1',

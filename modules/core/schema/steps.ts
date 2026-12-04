@@ -50,7 +50,8 @@ const registeredStep = (version: number): UpgradeStep => ({
   up: (db) => schemaDefinitions.step(version).up(db),
 });
 
-const V21 = 21, V23 = 23, V24 = 24, V25 = 25, V26 = 26, V27 = 27;
+// V28 是收件箱建单那一路先占的号，合并时改成第 32 步（第 28～31 步分给了别的几路）
+const V21 = 21, V23 = 23, V24 = 24, V25 = 25, V26 = 26, V27 = 27, V28 = 28;
 export const upgradeSteps: readonly UpgradeStep[] = [
   registeredStep(V21),
   {
@@ -85,4 +86,5 @@ export const upgradeSteps: readonly UpgradeStep[] = [
   registeredStep(V25),
   registeredStep(V26),
   registeredStep(V27),
+  registeredStep(V28),
 ];

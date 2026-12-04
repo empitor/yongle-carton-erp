@@ -1,5 +1,5 @@
 import { derivedOrderStatuses, orderSchema, type Order, type OrderInput } from '../shared/index.js';
-import { AppError, InputError, audit, inSavepoint, isLocalAdministrator, notFound, type Actor, type Store } from '../../core/server/index.js';
+import { AppError, ConflictError, InputError, audit, inSavepoint, isLocalAdministrator, notFound, type Actor, type Store } from '../../core/server/index.js';
 import { TakenSnapshot } from '../../lifecycle/server/index.js';
 import { carryOrderProducts, sales, writeOrder } from './records.js';
 import { requireFlowHooks, requireOperationsHooks, type FlowSalesHooks } from './registry.js';
@@ -44,7 +44,8 @@ export function saveOrderCommand(store: Store, raw: unknown, edit?: OrderEdit) {
 function saveMaintenanceOrder(store: Store, input: OrderInput, edit: OrderEdit, actor: Actor, flow: FlowSalesHooks) {
   const { id, version } = edit;
   const before = requireTrackedOrder(store, id, true);
-  if (before.version !== version) throw new InputError('记录版本已改变，请刷新。');
+  // 别处先改过：和普通改单（orders.ts 的 updateOrderRow）一样回 409、同一句话
+  if (before.version !== version) throw new ConflictError();
   // 连带删除整张送货单也用这一份快照。改单前先取好已发数量等核对依据。
   const snapshot = TakenSnapshot.take(store, 'order-maintenance-edit');
   const checkEdit = flow.orderEditGuard(store, before, 'maintenance');

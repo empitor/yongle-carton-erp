@@ -3,7 +3,6 @@ import { z, ZodError } from 'zod';
 import { AppError, constraintFailure, route, type Store } from '../../core/server/index.js';
 import { AiConnectionError, aiPageGuard } from '../../ai/server/index.js';
 import type { ImportManager } from './manager.js';
-import type { ReceiptAi } from './receipt-ai.js';
 import type { ImportExecutionService } from './import-execution.js';
 import { matchDraft } from './matching.js';
 import { standardOrderDraft } from './standard-order.js';
@@ -67,26 +66,25 @@ function failureHandler(manager: ImportManager, operator: Operator) {
  * AI 导入的地址（/api/ai/imports 下，接口表 modules/import/shared/imports-api.ts）：列表、上传、读、改识别类型、订单识别和修改、核对、取消、下载原件。
  * 不在接口表里的照旧用 express 注册：上传（原始字节）、下载原件（文件）、识别（边收边推进度）。
  * 到货的两条在 arrival-router.ts，归档和永久删除、错误档案在 workspace-admin-router.ts。路由里只取参数、鉴权、调服务。
+ * 到货识别用 ImportManager 构造时给的那一个（WorkspaceOptions.receiptAi）。
  * business：业务库（对应档案、标准订单）和正式导入的预览、执行（不开正式导入时不给 execution，这两条地址就没有）。
  */
 export function importRouter(
   manager: ImportManager,
-  operator?: Operator,
-  receiptAi?: ReceiptAi,
+  operator: Operator,
   business?: { store: Store; execution?: ImportExecutionService },
 ) {
-  const who = (req: Request) => operator?.(req) || null;
+  const who = (req: Request) => operator(req) || null;
+  const { receiptAi } = manager.options;
   const router = Router(),
     on = route<ImportsApi>(router, '/ai/imports');
   router.use(aiPageGuard(manager.csrfToken, '导入工作区'));
-  if (receiptAi) router.use(arrivalRouter(manager, who, receiptAi));
+  router.use(arrivalRouter(manager, who, receiptAi));
   router.use(workspaceAdminRouter(manager, who));
   on('GET /ai/imports', () => {
     const status = manager.status();
     // 只按编号取列表里引用到的到货单（含归档）和到货原件，不把全部单据读出来再逐个找。
-    return receiptAi
-      ? { ...status, workspaces: withArrivalStatus(receiptAi.store, status.workspaces, (id) => receiptAi.isBusy(id)) }
-      : status;
+    return { ...status, workspaces: withArrivalStatus(receiptAi.store, status.workspaces, (id) => receiptAi.isBusy(id)) };
   });
   router.post(
     '/upload',
@@ -136,6 +134,6 @@ export function importRouter(
       on('POST /ai/imports/:id/execute', ({ param, body, req }) => execution.execute(param('id'), body, who(req), () => who(req)));
     }
   }
-  router.use(failureHandler(manager, operator ?? (() => null)));
+  router.use(failureHandler(manager, operator));
   return router;
 }

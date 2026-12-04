@@ -6,6 +6,8 @@ import { z } from 'zod';
 import '../../flow/server/index.js';
 import { Store } from '../../core/server/index.js';
 import { InboxService } from '../server/index.js';
+import { hasIncoming, storeIncoming } from '../server/incoming.js';
+import { ImportManager } from '../../import/server/index.js';
 import { BotConnection, type BotTimers } from '../server/bots/connection.js';
 import type { BotCredentials, BotProtocol, ProtocolDeps } from '../server/bots/protocol.js';
 import { startFakeBots } from './bot-fakes.js';
@@ -110,15 +112,15 @@ export class FakeSocket {
 export async function botHarness(protocol: (deps: ProtocolDeps) => BotProtocol, wrapFetch?: (f: typeof fetch) => typeof fetch) {
   const fake = await startFakeBots();
   const store = new Store(':memory:'),
-    inbox = new InboxService(store),
+    inbox = new InboxService(store, ImportManager.importRecords(store)),
     clock = manualTimers();
   const fetchImpl = wrapFetch ? wrapFetch(fake.fetchImpl) : fake.fetchImpl;
   /** 另开一条连接：换凭据，或换发请求的函数（模拟网络不通）。 */
   const connection = (credentials: BotCredentials = FAKE_APP, fetchOther = fetchImpl) =>
     new BotConnection(protocol({ fetchImpl: fetchOther, checkHost: fake.checkHost }), {
       credentials: () => credentials,
-      ingest: (incoming) => inbox.ingest(incoming),
-      exists: (channel, id) => inbox.has(channel, id),
+      ingest: (incoming) => storeIncoming(store, incoming),
+      exists: (channel, id) => hasIncoming(store, channel, id),
       WebSocketImpl: fake.WebSocketImpl,
       sleep: async () => {},
       timers: clock.timers,

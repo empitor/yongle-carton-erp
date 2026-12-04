@@ -4,6 +4,7 @@ import type { recordKinds } from '../../flow/shared/index.js';
 import type { flowInput } from '../../flow/shared/index.js';
 import type { purchaseSchema, stockItemSchema, supplierSchema } from '../../operations/shared/index.js';
 import type { customerSchema, orderSchema, productSchema } from '../../sales/shared/index.js';
+import type { UnreadableWorkspace } from '../../import/shared/index.js';
 import type { dataManagementTemplate } from './data-management-templates.js';
 import type { ResetPreview, ResetResult, resetPreviewQuerySchema, resetRequestSchema } from './business-reset.js';
 import type { managementSchemas } from './management-command.js';
@@ -47,8 +48,6 @@ type ManagementResult = {
 };
 /** 列表上的一份识别文件：编号、版本号、文件名（归档的没记文件名时是空）。在用的另带任务、识别类型这些，数据管理不用，不列 */
 type WorkspaceRow = { id: string; revision: number; fileName: string | null };
-/** 内容和结构对不上、读不出来的一份：编号、版本号（够删掉它）、给人看的说明 */
-type UnreadableWorkspace = { id: string; revision: number; problem: string };
 /** 初始化提交：范围和预览摘要，另加本人密码（路由取出交给验密码，其余按 resetRequestSchema 校验） */
 type ResetBody = z.input<typeof resetRequestSchema> & { password: string };
 
@@ -57,7 +56,7 @@ export type DataManagementApi = {
   'GET /management/reset-preview': { query: z.input<typeof resetPreviewQuerySchema>; response: ResetPreview };
   'POST /management/reset': { body: ResetBody; response: ResetResult };
   'POST /management/execute': { body: z.input<typeof managementSchemas.pageCommand>; response: ManagementResult };
-  /** AI 识别工作区：在用的、归档的，和读不出来的 */
+  /** AI 识别工作区：在用的、归档的，和读不出来的（识别导入列表里的那一种） */
   'GET /management/workspaces': {
     response: { active: WorkspaceRow[]; archived: WorkspaceRow[]; unreadable: UnreadableWorkspace[] };
   };

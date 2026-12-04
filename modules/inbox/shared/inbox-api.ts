@@ -5,10 +5,12 @@ import type {
   BotView,
   InboxChannel,
   InboxItem,
+  InboxNewOrder,
   InboxStatus,
   botSettingsSchema,
   inboxConvertSchema,
   inboxFilterSchema,
+  inboxOrderSchema,
   inboxStatusSchema,
   inboxTextSchema,
 } from './inbox.js';
@@ -41,4 +43,8 @@ export type InboxApi = {
     response: { workspaceId: string; item: InboxItem; reused: boolean };
   };
   'POST /inbox/:id/status': { body: z.input<typeof inboxStatusSchema>; response: InboxItem };
+  /** 从收件新建订单：订单和“已处理”一起办成或一起不办；回标好的收件和新订单 */
+  'POST /inbox/:id/order': { body: z.input<typeof inboxOrderSchema>; response: { item: InboxItem; order: InboxNewOrder } };
+  /** 这张订单是从哪几条收件来的（直接新建的、转订单后导入的） */
+  'GET /inbox/by-order/:orderId': { response: InboxItem[] };
 };

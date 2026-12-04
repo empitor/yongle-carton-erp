@@ -6,12 +6,12 @@ import { sales } from '../../../sales/server/index.js';
 import type { Store } from '../../../core/server/index.js';
 import { BusinessDocuments } from '../../../documents/server/index.js';
 import { FlowService } from '../../../flow/server/index.js';
-import { InboxService } from '../../../inbox/server/index.js';
 import { executeImports, importCard } from '../order-import-card.js';
 import type { WorkflowContext } from '../order-import-state.js';
 import type { ChatServices } from './run-state.js';
 import { inboxAddSchema, markAddSchema, markRemoveSchema } from '../extra-tools.js';
 import { fromInboxArgs } from '../tools/order-import.js';
+import { inboxService } from '../tools/context.js';
 import { field } from './result-fields.js';
 import {
   INBOX_TEXT_CHARS,
@@ -197,7 +197,7 @@ export const WORKFLOW_WRITES: Record<string, Entry> = {
     card: (svc, ctx, raw) => {
       ctx.check();
       const a = fromInboxArgs.parse(raw);
-      const item = new InboxService(svc.store).get(a.inboxId);
+      const item = inboxService(svc.store).get(a.inboxId);
       return {
         label: '把收件箱第 ' + a.inboxId + ' 条转进 AI 导入',
         summary: [

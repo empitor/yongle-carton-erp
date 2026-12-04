@@ -24,6 +24,7 @@ import { PROMPT_VERSION } from './prompts.js';
 import { workspaceText, type Workspace } from './workspace-document.js';
 import { arrivalLinks, type ArrivalLinks } from './business-links.js';
 import { findImport } from './import-records.js';
+import type { ReceiptAi } from './receipt-ai.js';
 
 /**
  * 识别工作区的存储：工作区库的读写和版本、原件、各识别类型的状态存取、任务状态、错误档案。
@@ -47,8 +48,8 @@ export type WorkspaceOptions = {
   promptPresets: PromptPresetManager;
   /** 业务库：导入过哪张订单、选的客户和产品还在不在、关联的到货单在不在和锁没锁 */
   store: Store;
-  /** 到货识别：取消任务、删工作区时停掉那份到货原件正在进行的识别 */
-  receiptAi: { abort(sourceId: string): void };
+  /** 到货识别：识别导入的到货地址用它识别；取消任务、删工作区时停掉那份到货原件正在进行的识别 */
+  receiptAi: ReceiptAi;
 };
 
 export class WorkspaceStore {

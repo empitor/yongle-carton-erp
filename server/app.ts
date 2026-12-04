@@ -1,7 +1,7 @@
 import '../shared/business-pages/index.js';
 import '../shared/business-management/index.js';
 import './database.js';
-import { marksRouter, recordsRouter } from '../modules/sales/server/index.js';
+import { createOrder, salesRouters } from '../modules/sales/server/index.js';
 import express, { type Express, type Request, type Response, type NextFunction } from 'express';
 import { pageProblemRouter, proxyIngress, requirePermission, requireSuperAdminAccount, requireSuperModeFor, type Deployment, type ProblemLog, type Store } from '../modules/core/server/index.js';
 import { userManualRouter } from '../modules/system/server/index.js';
@@ -14,7 +14,7 @@ import { existsSync } from 'node:fs';
 import { AiSettingsManager } from '../modules/ai/server/index.js';
 import { aiSettingsRouter } from '../modules/ai/server/index.js';
 import { importRouter } from '../modules/import/server/index.js';
-import type { ImportManager } from '../modules/import/server/index.js';
+import { ImportManager } from '../modules/import/server/index.js';
 import type { AuthManager } from '../modules/accounts/server/index.js';
 import { promptModuleListRouter, promptPresets, promptSettingsRouter } from '../modules/ai/server/index.js';
 import type { PromptPresetManager } from '../modules/ai/server/index.js';
@@ -123,8 +123,18 @@ export function createApp(store: Store, options: AppOptions) {
   if (options.assistant && options.auth) {
     app.use('/api/assistant', assistantRouter(options.assistant, options.auth));
   }
-  app.use('/api', marksRouter(store, options.auth));
-  app.use('/api/inbox', inboxRouter(store, options.auth, options.imports, options.bots));
+  app.use('/api', salesRouters.marksRouter(store, options.auth));
+  // 收件箱不引识别导入和订单模块：导入记录的读法、转入 AI 导入的上传、订单的新建（防重复请求号、校验、审计）从这里传进去
+  app.use(
+    '/api/inbox',
+    inboxRouter(store, {
+      records: ImportManager.importRecords(store),
+      auth: options.auth,
+      imports: options.imports,
+      bots: options.bots,
+      orders: { create: (order, actor) => createOrder(store, order, actor) },
+    }),
+  );
   // 供应商、采购单、库存品和流水、订货单（含登记到货）归采购库存；单据事实与登记到货由单据流转经 operationsRegistry 登记
   app.use('/api', operationsRouter(store, options.auth));
   // 送货单原件和 AI 识别属于识别导入，先挂，免得被单据的 /:id 路由接走
@@ -140,7 +150,7 @@ export function createApp(store: Store, options: AppOptions) {
     next();
   };
   // 客户产品订单：客户、产品、订单的列表、单条、新建、修改；删除归档：六类档案的批量归档、恢复
-  app.use('/api', recordsRouter(store, options.auth));
+  app.use('/api', salesRouters.recordsRouter(store, options.auth));
   app.use('/api', lifecycleRouter(store, options.auth));
   const auth = options.auth;
   // AI 设置：改设置要超级管理员账号，权限关卡在 AI 接入的路由里
@@ -152,7 +162,7 @@ export function createApp(store: Store, options: AppOptions) {
     app.use(
       '/api/ai/imports',
       writeGuard,
-      importRouter(options.imports, (req) => options.auth?.actor(req) || null, options.receiptAi, { store, execution: options.execution }),
+      importRouter(options.imports, (req) => options.auth?.actor(req) || null, { store, execution: options.execution }),
     );
   // 页面上报的报错存进出错记录库，助手和管理员排查时一起查（modules/core/server/diagnostics/）
   app.use('/api/diagnostics', pageProblemRouter(options.problems, (req) => options.auth?.actor(req) ?? null));

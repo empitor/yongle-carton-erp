@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { deliverySites } from '../shared/delivery-plan.js';
 import { FormField, FormSection } from '../../core/web/index';
 import DeliveryStockPicker from './DeliveryStockPicker';
@@ -19,6 +20,8 @@ export default function DeliveryForm({
   change: (patch: Partial<DeliveryEditing>) => void;
   data: DeliveryFormData;
 }) {
+  // 打开时的那份单子：没挂厂区的老单，客户还是它的、没选厂区时照它的收货信息显示（和服务端保存同一个判断）
+  const [original] = useState(v);
   return (
     <>
       <FormSection title="送给谁">
@@ -42,6 +45,7 @@ export default function DeliveryForm({
         <DeliverySiteFields
           sites={data.customers.find((c) => c.id === v.customerId)?.sites ?? []}
           siteId={v.siteId}
+          kept={deliverySites.keptFor(original, v)}
           change={(siteId) => change({ siteId })}
         />
       </FormSection>

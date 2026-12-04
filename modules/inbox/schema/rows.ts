@@ -26,6 +26,8 @@ export const rows = {
     version: z.number(),
     received_at: z.string(),
     created_at: z.string(),
+    order_id: z.number().nullable(),
+    order_number: z.string().nullable(),
   }),
   inbox_files: z.object({
     sha256: z.string(),

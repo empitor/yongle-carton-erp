@@ -1,5 +1,5 @@
 // 只管：各业务域工具函数共用的上下文类型（ToolContext、外壳接口 ToolShell、建助手时给的服务 ToolServices、读取时的现场 ReadExtra）
-// 和几个小件（要求登录、要求超级管理员、试算回滚、报错、截断、正整数和 UUID 参数、分页）。tools/ 下最底层的文件，只引用别的模块的入口和 plan-rules 的类型。
+// 和几个小件（要求登录、要求超级管理员、试算回滚、报错、截断、正整数和 UUID 参数、分页、建收件箱服务）。tools/ 下最底层的文件，只引用别的模块的入口和 plan-rules 的类型。
 import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
 import type { Actor, Deployment, ProblemLog } from '../../../core/server/index.js';
@@ -8,7 +8,8 @@ import { AppError, canEnterSuperMode, requireLocalAdministrator } from '../../..
 import type { AiSettingsManager } from '../../../ai/server/index.js';
 import type { OperationsService } from '../../../operations/server/index.js';
 import type { FlowService } from '../../../flow/server/index.js';
-import type { ImportManager } from '../../../import/server/index.js';
+import { ImportManager } from '../../../import/server/index.js';
+import { InboxService } from '../../../inbox/server/index.js';
 import type { BotState } from '../../../inbox/shared/index.js';
 import type { ToolPlan } from '../plan-rules.js';
 
@@ -16,6 +17,8 @@ export const fail = (message: string): never => {
   throw new AppError(message);
 };
 export const positive = z.number().int().positive();
+/** 助手读写收件箱都用它建：和页面的路由一样带上识别导入的导入记录读法，转订单（AI）的收件也看得到建出的订单 */
+export const inboxService = (store: Store) => new InboxService(store, ImportManager.importRecords(store));
 export const uuid = z.uuid();
 /** 列表工具共用的分页：默认 20 条，最多 50 条；跳过的条数最多 10 万（查记录一页的条数另定，跳过的条数也是它）。 */
 const PAGE_DEFAULT = 20;

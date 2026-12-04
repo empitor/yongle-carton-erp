@@ -182,6 +182,10 @@ const files: UiAction[] = [
   { capability: 'inbox', record: '收件', verb: '上传文件', labels: [], api: 'POST /inbox/upload', service: 'InboxService.ingest', tools: ['inbox.add'] },
   { capability: 'inbox', record: '收件', verb: '改处理状态', labels: ['标为已处理', '忽略', '恢复待处理'], api: 'POST /inbox/:id/status', service: 'setStatus', tools: ['inbox.set_status'] },
   { capability: 'inbox', record: '收件', verb: '转进 AI 导入', labels: ['转订单', '转到货'], api: 'POST /inbox/:id/convert', service: 'toImport', tools: ['order_import.from_inbox'] },
+  {
+    capability: 'inbox', record: '收件', verb: '新建订单', labels: ['新建订单'], api: 'POST /inbox/:id/order', service: 'InboxService.createOrder',
+    note: '订单的新建由装配传进来的客户产品订单 createOrder 办，和“已处理”同一个保存点；助手还没有这个命令',
+  },
   { capability: 'inbox', record: '消息机器人', verb: '保存连接设置', labels: ['保存'], api: 'POST /inbox/bots/:id', service: 'inboxRouter' },
 ];
 

@@ -6,21 +6,30 @@ import type { RequestAuth } from '../../core/server/index.js';
 import { AppError, route } from '../../core/server/index.js';
 import { audit, requirePermission, requireSuperAdminAccount, requireSuperModeFor } from '../../core/server/index.js';
 import { INBOX_MAX_FILE, botChannels, inboxFilterSchema, inboxStatusSchema, inboxTextSchema, type InboxApi } from '../shared/index.js';
-import { InboxService, type InboxImportTarget } from './service.js';
+import { InboxService, type InboxImportUpload, type InboxOrderTarget } from './service.js';
+import type { InboxImportLinks } from './item-orders.js';
 import { inboxChannelList, type BotManager } from './bots/manager.js';
 
 /*
  * 收件箱的地址（挂在 /api/inbox 下，接口表 modules/inbox/shared/inbox-api.ts）。
  * 下载原件（回文件）和上传文件（收原始字节，先过 express.raw）不是 JSON 来回，照旧用 express 注册。
  */
-type InboxRoutes = {
+/**
+ * 装配传进来的东西（收件箱不引识别导入、订单模块）：records 是导入记录的读法，必须给；
+ * 上传（转入 AI 导入）、机器人、订单的新建没给时，对应的地址回 503。
+ */
+type InboxRouterDeps = {
+  records: InboxImportLinks;
+  auth?: RequestAuth;
+  imports?: InboxImportUpload;
+  bots?: BotManager;
+  orders?: InboxOrderTarget;
+};
+type InboxRoutes = InboxRouterDeps & {
   router: Router;
   on: ReturnType<typeof route<InboxApi>>;
   store: Store;
   service: InboxService;
-  auth?: RequestAuth;
-  imports?: InboxImportTarget;
-  bots?: BotManager;
   /** 写操作：要页面凭证和业务编辑权限 */
   actor: (req: Request) => ReturnType<typeof requirePermission>;
   id: (raw: string) => number;
@@ -108,8 +117,8 @@ function addRoutes({ router, on, service, actor }: InboxRoutes) {
   );
 }
 
-/** 一条收件：看、下载原件、转入 AI 导入、改处理状态 */
-function itemRoutes({ router, on, service, imports, actor, id }: InboxRoutes) {
+/** 一条收件：看、下载原件、转入 AI 导入、新建订单、改处理状态 */
+function itemRoutes({ router, on, service, imports, orders, actor, id }: InboxRoutes) {
   on('GET /inbox/:id', ({ param }) => service.get(id(param('id'))));
   router.get('/:id/file', (req, res) => {
     const file = service.file(id(String(req.params.id)));
@@ -122,6 +131,15 @@ function itemRoutes({ router, on, service, imports, actor, id }: InboxRoutes) {
     if (!imports) throw new AppError('AI 导入服务未启用。', 503);
     return service.toImport(id(param('id')), body, who, imports);
   });
+  on(
+    'POST /inbox/:id/order',
+    ({ param, body, req }) => {
+      const who = actor(req);
+      if (!orders) throw new AppError('订单服务未启用。', 503);
+      return service.createOrder(id(param('id')), body, who, orders);
+    },
+    { status: 201 },
+  );
   // 先查权限再看正文：没权限的不管正文写成什么都回没权限
   on('POST /inbox/:id/status', ({ param, body, req }) => {
     const who = actor(req);
@@ -129,22 +147,16 @@ function itemRoutes({ router, on, service, imports, actor, id }: InboxRoutes) {
   });
 }
 
-export function inboxRouter(
-  store: Store,
-  auth?: RequestAuth,
-  imports?: InboxImportTarget,
-  bots?: BotManager,
-) {
+export function inboxRouter(store: Store, deps: InboxRouterDeps) {
+  const { auth, bots } = deps;
   const router = Router(),
-    service = new InboxService(store);
+    service = new InboxService(store, deps.records);
   const routes: InboxRoutes = {
+    ...deps,
     router,
     on: route<InboxApi>(router, '/inbox'),
     store,
     service,
-    auth,
-    imports,
-    bots,
     actor: (req) => {
       if (!auth || req.headers['x-erp-auth-token'] !== auth.csrf)
         throw new AppError('请登录并刷新页面凭据。', 403);
@@ -152,9 +164,10 @@ export function inboxRouter(
     },
     id: (raw) => z.coerce.number().int().positive().parse(raw),
   };
-  // 先挂固定地址（/channels、/bots），再挂 /:id，免得被它接走
+  // 先挂固定地址（/channels、/bots、/by-order），再挂 /:id，免得被它接走
   routes.on('GET /inbox', ({ query }) => service.list(inboxFilterSchema.parse(query), query));
   routes.on('GET /inbox/channels', () => inboxChannelList(bots));
+  routes.on('GET /inbox/by-order/:orderId', ({ param }) => service.byOrder(routes.id(param('orderId'))));
   botRoutes(routes);
   itemRoutes(routes);
   addRoutes(routes);

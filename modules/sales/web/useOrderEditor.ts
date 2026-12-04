@@ -35,7 +35,12 @@ export type OrderEditorProps = {
   customers: Customer[];
   products: Product[];
   close: () => void;
-  saved: (record: Order, message: string) => void | Promise<void>;
+  /**
+   * 换掉新建订单的那一步（收件箱的从收件新建：订单和“已处理”一个请求办成），回新订单的编号和单号。
+   * 只用于新建；不给就走订单自己的新建接口。出错照常显示在窗里。
+   */
+  create?: (form: Parameters<typeof saveOrder>[1], requestId: string) => Promise<Pick<Order, 'id' | 'number'>>;
+  saved: (record: Pick<Order, 'id' | 'number'>, message: string) => void | Promise<void>;
 };
 
 const initialExtras = (value?: Order): OrderExtras => ({
@@ -187,24 +192,26 @@ function useCustomerChange(value: Order | undefined, d: Draft, customers: Custom
   };
 }
 
-async function saveOrderDraft({ value, pending, status, submitStatus, requestId, ownVersion, d, saved }: {
+async function saveOrderDraft({ value, pending, status, submitStatus, requestId, ownVersion, d, saved, create }: {
   value: Order | undefined; pending: boolean; status: OrderInput['status'];
   submitStatus: { current: OrderInput['status'] }; requestId: { current: string }; ownVersion: { current: { version?: number } };
-  d: Draft; saved: OrderEditorProps['saved'];
+  d: Draft; saved: OrderEditorProps['saved']; create: OrderEditorProps['create'];
 }) {
   // 已有的待确认订单“保存并确认”：整张保存不改状态，先按原状态保存内容，再走“确认订单”这个动作
   const confirmAfter = !!value && pending && submitStatus.current === '已确认';
   const { customerId, orderDate, deliveryDate, notes, lines, costed, costs, extras } = d;
   const body = { value, extras, customerId, orderDate, deliveryDate, notes, lines, costed, costs };
   const form = orderPayload({ ...body, status: confirmAfter ? status : submitStatus.current });
-  const record = await submitOrder({ id: value?.id, form, requestId: requestId.current, confirm: confirmAfter, own: ownVersion.current }, orderSaveApi);
+  const record = create && !value
+    ? await create(form, requestId.current)
+    : await submitOrder({ id: value?.id, form, requestId: requestId.current, confirm: confirmAfter, own: ownVersion.current }, orderSaveApi);
   const message = savedText(record?.number || value?.number, !!value, pending && submitStatus.current === '已确认');
   await saved(record, message);
 }
 
 /** 订单编辑窗的状态和动作：填的内容、保存（保存并确认）、快速建档回填。数据怎么算在 order-draft.ts。 */
 export function useOrderEditor(props: OrderEditorProps) {
-  const { value, customers, products, saved } = props;
+  const { value, customers, products, saved, create } = props;
   const [createdCustomers, setCreatedCustomers] = useState<Customer[]>([]),
     [createdProducts, setCreatedProducts] = useState<Product[]>([]),
     [quickCreate, setQuickCreate] = useState<null | { kind: 'customer' | 'product'; line?: number }>(null);
@@ -237,7 +244,7 @@ export function useOrderEditor(props: OrderEditorProps) {
     const bad = d.lines.findIndex((l) => crossCustomerLine(l, d.customerId ? Number(d.customerId) : null, availableProducts, keptProducts));
     if (bad >= 0) return setInvalid(`第 ${bad + 1} 行的产品属于其他客户，请重新选择当前客户的产品或通用产品。`);
     void save
-      .run(() => saveOrderDraft({ value, pending, status, submitStatus, requestId, ownVersion, d, saved }))
+      .run(() => saveOrderDraft({ value, pending, status, submitStatus, requestId, ownVersion, d, saved, create }))
       // 回车提交时按原状态保存；要确认就点“保存并确认”
       .finally(() => (submitStatus.current = status));
   };

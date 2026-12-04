@@ -14,9 +14,6 @@ import { listen, testProblems } from '../../../tests/support/http-fixture.js';
 import { importRouter } from '../server/index.js';
 import express from 'express';
 import { Store, AppError } from '../../core/server/index.js';
-import { ReceiptAi } from '../server/index.js';
-import { PromptPresetManager } from '../../ai/server/index.js';
-import { supplierDefaultPreset } from '../server/default-prompts/supplier-delivery.js';
 import { errorMessage } from '../../core/shared/index.js';
 import { orderDraftSchema, type OrderDraft } from '../shared/index.js';
 import { flowForImport } from '../../flow/shared/index.js';
@@ -171,11 +168,8 @@ test('导入文件默认识别订单；可切换为到货单并保留两种草�
 });
 
 test('到货单识别接口复用供应商 AI 识别服务并读取原工作区原件', async () => {
+  // 识别导入管理器自带真的供应商送货单识别服务（内存库）；模型替身交回一张填好的送货单
   const f = await fixture(),
-    // 真的供应商送货单识别服务（内存库）；模型替身交回一张填好的送货单
-    receiptStore = new Store(':memory:'),
-    receiptPrompts = new PromptPresetManager(':memory:', supplierDefaultPreset),
-    receiptAi = new ReceiptAi(receiptStore, f.settings, receiptPrompts),
     app = express();
   f.setReply({
     supplierName: '虚构到货供应商',
@@ -187,7 +181,7 @@ test('到货单识别接口复用供应商 AI 识别服务并读取原工作区�
   app.use(express.json());
   app.use(
     '/api/ai/imports',
-    importRouter(f.manager, () => pageActor({ id: 'test-actor', name: '验收', permissions: ['business:edit'] }), receiptAi),
+    importRouter(f.manager, () => pageActor({ id: 'test-actor', name: '验收', permissions: ['business:edit'] })),
   );
   app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) =>
     res.status(500).json({ message: errorMessage(err) }),
@@ -210,8 +204,6 @@ test('到货单识别接口复用供应商 AI 识别服务并读取原工作区�
     assert.equal(data.result.supplierName, '虚构到货供应商');
   } finally {
     await server.close();
-    receiptPrompts.close();
-    receiptStore.close();
     f.close();
   }
 });

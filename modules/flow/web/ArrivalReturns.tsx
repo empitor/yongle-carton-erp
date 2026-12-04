@@ -10,6 +10,7 @@ import {
   useAction,
   useLoad,
 } from '../../core/web/index';
+import { purchaseReturnStatusNames } from '../shared/labels.js';
 import { readReturns, reverseReturn } from './flow-api';
 
 /** 一张退货单（到货单下的退货记录） */
@@ -97,9 +98,9 @@ export function ArrivalReturns({
                 <td>
                   <div className="wh-return-state">
                     {r.status === 'reversed' ? (
-                      <StatusChip tone="danger">已撤销</StatusChip>
+                      <StatusChip tone="danger">{purchaseReturnStatusNames.reversed}</StatusChip>
                     ) : (
-                      <StatusChip tone="success">已退货</StatusChip>
+                      <StatusChip tone="success">{purchaseReturnStatusNames.confirmed}</StatusChip>
                     )}
                     {r.status !== 'reversed' && canEdit && superMode && (
                       <button

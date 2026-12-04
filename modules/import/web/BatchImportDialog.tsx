@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../../core/shared/index';
 import type { ImportPreview } from '../shared/index';
 import ImportPlanView from './ImportPlanView';
+import { importBatch } from './batch-import';
 import { executeImport, previewImport, readWorkspace } from './workspace-api';
 import { ManagementDialog, notify, useAction } from '../../core/web/index';
 import { useAuthState } from '../../core/web/index';
@@ -40,7 +41,8 @@ export default function BatchImportDialog({
   /** 工作区凭证 */
   token: () => string;
   close: () => void;
-  done: () => void;
+  /** 导入办完了；imported 是这次导入成了的几份 */
+  done: (imported: string[]) => void;
 }) {
   const auth = useAuthState(),
     { busy, run } = useAction(),
@@ -53,7 +55,7 @@ export default function BatchImportDialog({
       const w = await readWorkspace(file.id);
       if (w.imported && !w.imported.historical)
         return { receipt: { orderNumber: w.imported.orderNumber }, error: '' };
-      return { preview: await previewImport(token(), file.id, w.revision), error: '' };
+      return { preview: await previewImport(token(), file.id, w.revision, []), error: '' };
     } catch (e) {
       return { error: errorMessage(e), preview: null };
     }
@@ -84,20 +86,26 @@ export default function BatchImportDialog({
     });
   const settled = (r: Row) => !!r.preview?.plan.confirmations.every((c) => confirmed[r.id]?.has(c.lineId));
   const ready = rows.flatMap((r) => (r.preview && !r.receipt && !r.error && settled(r) ? [{ ...r, preview: r.preview }] : []));
+  /** 一份份导入（同一批怎么算见 importBatch）；导入时用的新预览换到那份卡片上显示 */
   const execute = async () => {
-    let latest = rows;
+    let latest = rows,
+      imported: string[] = [];
     await run(async () => {
-      for (const row of ready) {
-        try {
-          const receipt = await executeImport(token(), row.id, row.preview, [...(confirmed[row.id] || [])]);
-          latest = latest.map((r) => (r.id === row.id ? { ...r, receipt, error: '' } : r));
-        } catch (e) {
-          latest = latest.map((r) => (r.id === row.id ? { ...r, error: errorMessage(e) } : r));
-        }
-        setRows(latest);
-      }
+      imported = await importBatch(
+        ready.map((r) => ({ id: r.id, preview: r.preview, distinct: [...(confirmed[r.id] || [])] })),
+        {
+          preview: (id, revision, batch) => previewImport(token(), id, revision, batch),
+          execute: (id, preview, distinct, batch) => executeImport(token(), id, preview, distinct, batch),
+        },
+        (o) => {
+          latest = latest.map((r) =>
+            r.id !== o.id ? r : 'error' in o ? { ...r, error: o.error } : { ...r, preview: o.preview, receipt: o.receipt, error: '' },
+          );
+          setRows(latest);
+        },
+      );
     });
-    done();
+    done(imported);
     const numbers = latest.flatMap((r) => (r.receipt ? [r.receipt.orderNumber] : []));
     if (numbers.length === latest.length) {
       close();

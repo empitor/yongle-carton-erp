@@ -21,7 +21,7 @@ import type { WorkflowContext } from '../server/order-import-state.js';
 import { field } from '../server/chat/result-fields.js';
 import { documentInboxTools } from '../server/tools/documents-inbox.js';
 import { resetPreview, systemBackup, systemCheck, systemStatus } from '../server/tools/system.js';
-import { productSchema } from '../../sales/shared/index.js';
+import { customerSchema, orderSchema, productSchema } from '../../sales/shared/index.js';
 import type { AssistantAttachment } from '../shared/index.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
@@ -144,6 +144,44 @@ test('收件箱：手动添加文字和附件，不给内容就报错；列表�
     assert.equal(listed.rows.find((r) => r.id === added.id)?.text, '虚'.repeat(200));
     assert.equal(field(read({ id: added.id }), 'text'), long);
     for (const args of [{ id: added.id }, {}]) assert.throws(() => read(args, null), (e: unknown) => field(e, 'status') === 401);
+  } finally {
+    store.close();
+  }
+});
+
+test('收件箱：转订单（AI）导入出的订单，助手读一条、读列表都看得到单号（和页面同一个读法，按导入记录查）', () => {
+  const store = new Store(':memory:');
+  try {
+    const writes = salesWrites(store);
+    const customer = writes.createCustomer(customerSchema.parse({ name: '虚构客户' })),
+      product = writes.createProduct(productSchema.parse({ name: '虚构纸箱' }));
+    const order = writes.saveOrder(
+      orderSchema.parse({
+        customerId: customer.id,
+        orderDate: '2026-12-04',
+        deliveryDate: '2026-12-11',
+        status: '待确认',
+        lines: [{ productId: product.id, productName: product.name, quantity: 100, unit: '只', unitPriceCents: 100 }],
+      }),
+    );
+    // 转进 AI 导入的收件，和那份工作区正式导入时写下的导入记录（只造读的人要的几项）
+    const mail = Number(
+      store.db
+        .prepare(
+          `INSERT INTO inbox_items(channel,external_id,kind,text,status,converted_kind,converted_ref,handled_by,handled_at,received_at,created_at)
+           VALUES('manual','fictional-ai','text','虚构客户要纸箱','converted','order','ws-fictional','tester','2026-12-04T08:00:00Z','2026-12-04T08:00:00Z','2026-12-04T08:00:00Z')`,
+        )
+        .run().lastInsertRowid,
+    );
+    store.db
+      .prepare('INSERT INTO import_executions(id,source_id,file_hash,fingerprint,order_id,actor_id,created_at,document) VALUES(?,?,?,?,?,?,?,?)')
+      .run('fictional-execution', 'ws-fictional', 'fictional-hash', 'fictional-fp', order.id, 'tester', '2026-12-04T09:00:00Z',
+        JSON.stringify({ orderId: order.id, orderNumber: order.number }));
+    const inboxList = documentInboxTools.find((d) => d.name === 'inbox.list');
+    const read = (args: unknown) => inboxList?.check(args).read?.(inboxReadContext(store), actor);
+    const expected = { id: order.id, number: order.number, archived: false, deleted: false };
+    assert.deepEqual(field(read({ id: mail }), 'order'), expected);
+    assert.deepEqual(readAs(read({}), { rows: z.array(z.looseObject({ order: z.unknown() })) }).rows[0]?.order, expected);
   } finally {
     store.close();
   }

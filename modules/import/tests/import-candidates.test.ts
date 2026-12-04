@@ -12,8 +12,8 @@ import { blankField, draftLineFieldsSchema, lineFields, type LineField, type Ord
 import { draftFromForm, orderFormSchema } from '../shared/index.js';
 import { resolveImportCustomer } from '../server/index.js';
 import { autoMapProducts } from '../server/import-automap.js';
-import { standardOrderDraft } from '../server/standard-order.js';
-import { salesForAssistant } from '../../sales/shared/index.js';
+import { projectOrder, standardOrderDraft } from '../server/standard-order.js';
+import { salesForImport } from '../../sales/shared/index.js';
 import { workflowAnalysis } from '../../../tests/support/assistant-workflow-fixture.js';
 import { workspaceRecord } from '../../../tests/support/import-fixtures.js';
 
@@ -156,9 +156,9 @@ test('已匹配但材质楞型缺失只提示资料不完整，正式投影不�
     assert.equal(candidate.recommended, true);
     assert.deepEqual(candidate.missing, ['材质', '楞型']);
     const workspace = workspaceRecord({ id: randomUUID(), fileHash: '虚构', revision: 1, draft: d, mapping });
+    assert.equal(projectOrder(store, d, mapping).fields.lines[0].productId, p.id);
     const projected = standardOrderDraft(store, workspace);
     assert.ok(projected);
-    assert.equal(projected.fields.lines[0].productId, p.id);
     assert(!projected.issues.some((x) => /匹配失败|产品尚未选择/.test(x)));
     assert(projected.notices.some((x) => x.includes('材质') && x.includes('楞型')));
   } finally {
@@ -348,7 +348,7 @@ test('名称相近的产品：同名同数字并入，名称包含并入，错�
 
 test('同一批导入里的两行：名称尺寸相同、其他不冲突才算同一个产品，加工要求不同不算冲突；缺单位、缺尺寸不猜', () => {
   const box = { name: '虚构邮购盒', length: 88, width: 15, height: 5.5, dimensionUnit: 'cm', material: '', flute: '', requirements: '', customerProductCode: '' };
-  const { sameProductInBatch } = salesForAssistant;
+  const { sameProductInBatch } = salesForImport;
   assert.equal(sameProductInBatch(box, { ...box, requirements: '按虚构文件打印' }), true);
   assert.equal(sameProductInBatch(box, { ...box, material: 'K=A' }), true, '一边没写不算冲突');
   assert.equal(sameProductInBatch({ ...box, material: 'K=K' }, { ...box, material: 'K=A' }), false);
@@ -356,7 +356,29 @@ test('同一批导入里的两行：名称尺寸相同、其他不冲突才算�
   assert.equal(sameProductInBatch(box, { ...box, name: '虚构别的盒' }), false);
   assert.equal(sameProductInBatch(box, { ...box, length: 880, width: 150, height: 55, dimensionUnit: 'mm' }), true, '换算后相同');
   assert.equal(sameProductInBatch(box, { ...box, dimensionUnit: null }), false, '一边没单位不猜');
-  assert.equal(sameProductInBatch({ ...box, length: null }, { ...box, length: null }), false, '没尺寸不猜');
+  assert.equal(sameProductInBatch({ ...box, length: null }, { ...box, length: null }), false, '尺寸不全不猜');
+});
+
+test('同一批导入里的两行都没写尺寸：品名、材质、楞型、料号、加工要求全都一样才算同一个产品，一边空着也不算', () => {
+  const box = {
+    name: '虚构无尺寸箱',
+    length: null,
+    width: null,
+    height: null,
+    dimensionUnit: null,
+    material: 'K=K',
+    flute: 'BC',
+    requirements: '虚构印刷',
+    customerProductCode: 'XG-1',
+  };
+  const { sameProductInBatch } = salesForImport;
+  assert.equal(sameProductInBatch(box, { ...box }), true);
+  assert.equal(sameProductInBatch(box, { ...box, name: ' 虚构无尺寸箱 ' }), true, '空格不算不同');
+  for (const k of ['material', 'flute', 'requirements', 'customerProductCode'] as const) {
+    assert.equal(sameProductInBatch(box, { ...box, [k]: '' }), false, k + ' 一边空着不算');
+    assert.equal(sameProductInBatch(box, { ...box, [k]: '虚构别的' }), false, k + ' 不同不算');
+  }
+  assert.equal(sameProductInBatch(box, { ...box, length: 30, width: 20, height: 15, dimensionUnit: 'cm' }), false, '一边有尺寸不算');
 });
 
 test('名称包含但数字不同、或多出说明文字的，只列候选不自动对应', () => {

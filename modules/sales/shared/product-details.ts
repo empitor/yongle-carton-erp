@@ -177,12 +177,16 @@ export function formatDimensions(p: {
 }
 // 与正式导入相同的完整身份；仅移动共用比较，不改变既有指纹内容。
 /**
- * 同一批导入里，后面的文件能不能复用前面刚建的产品。真实订单经常不写材质，加工要求每份也不一样，
- * 所以只看名称和尺寸相同、材质楞型料号没有冲突。没有尺寸的不算，不猜。
+ * 同一批导入里，后面的文件能不能复用前面刚建的产品（页面批量导入和助手按批导入都用这一条）。
+ * 写了尺寸的：真实订单经常不写材质，加工要求每份也不一样，所以只看名称和尺寸相同、材质楞型料号没有冲突。
+ * 两边都没写尺寸的：品名、材质、楞型、料号、加工要求全都一样才算，一边空着也不算。尺寸只写了一部分的不算，不猜。
  */
 export function sameProductInBatch(a: ProductIdentity, b: ProductIdentity) {
   const nameA = productIdentityParts(a)[0];
   if (!nameA || nameA !== productIdentityParts(b)[0]) return false;
+  const noDimensions = (p: ProductIdentity) => dimensionKeys.every((k) => p[k] == null);
+  if (noDimensions(a) && noDimensions(b))
+    return productIdentityParts(a).join('\n') === productIdentityParts(b).join('\n');
   // 原件没写单位时，两边都没写、数字又一样才算
   if (!normalizeDimensionUnit(a.dimensionUnit) !== !normalizeDimensionUnit(b.dimensionUnit)) return false;
   if (!hasAllDimensions(a) || !hasAllDimensions(b)) return false;

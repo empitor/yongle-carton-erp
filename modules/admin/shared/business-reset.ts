@@ -34,12 +34,15 @@ export type ResetPreview = {
     digest: string;
   };
 };
-/** 初始化办完的结果：清了多少条、几份 AI 工作区、删了几份原件归档；原件归档等外层提交后再删的标 after-commit */
+/**
+ * 初始化办完的结果：清了多少条、几份 AI 工作区、删了几份原件归档。
+ * 还在外层事务里（助手执行方案）时，AI 工作区和原件归档等外层提交后再删，标 after-commit
+ */
 export type ResetResult = {
   scope: BusinessResetScope;
   count: number;
   aiImports?: number;
   archives?: number;
-  archiveCleanup?: 'after-commit';
+  cleanup?: 'after-commit';
   warnings?: string[];
 };

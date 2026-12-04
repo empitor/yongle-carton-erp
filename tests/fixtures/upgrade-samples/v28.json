@@ -1,0 +1,14 @@
+{
+  "before": {
+    "inbox_items": [
+      { "id": 1, "channel": "manual", "external_id": "fict-pending", "kind": "text", "text": "虚构客户：要 500 只纸箱", "status": "pending", "version": 1, "received_at": "2026-11-01T00:00:00.000Z", "created_at": "2026-11-01T00:00:00.000Z" },
+      { "id": 2, "channel": "wecom_bot", "external_id": "fict-converted", "kind": "text", "text": "虚构客户：再来 300 只", "status": "converted", "converted_kind": "order", "handled_by": "fict-user", "handled_at": "2026-11-02T00:00:00.000Z", "version": 2, "received_at": "2026-11-02T00:00:00.000Z", "created_at": "2026-11-02T00:00:00.000Z" }
+    ]
+  },
+  "after": {
+    "inbox_items": [
+      { "id": 1, "status": "pending", "version": 1, "order_id": null, "order_number": null },
+      { "id": 2, "status": "converted", "converted_kind": "order", "version": 2, "order_id": null, "order_number": null }
+    ]
+  }
+}
