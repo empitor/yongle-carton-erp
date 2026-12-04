@@ -7,7 +7,8 @@ import { useAccounts } from '../fin-api';
 import { saveVoucher } from './ledger-api';
 import type { VoucherDetail } from './VoucherPanel';
 import { UnitInput } from '../fields';
-import { EntryRow, accountsInfo, auxLabels, type Line } from './VoucherEntryRow';
+import { EntryRow, accountsInfo, type Line } from './VoucherEntryRow';
+import { auxiliaryNames } from '../../shared/labels';
 
 const blank = (): Line => ({
   accountCode: '',
@@ -69,7 +70,7 @@ export default function VoucherEditor({
     const entries = lines.map((l, i) => {
       const kind = auxKinds.get(l.accountCode);
       if (kind && !l.auxName.trim())
-        throw new Error('第 ' + (i + 1) + ' 行的科目要填' + auxLabels[kind] + '。');
+        throw new Error('第 ' + (i + 1) + ' 行的科目要填' + auxiliaryNames[kind] + '。');
       return {
         accountCode: l.accountCode,
         description: l.description,

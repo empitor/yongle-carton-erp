@@ -27,6 +27,8 @@ const voucherRecord = z.object({
     z.object({
       account_code: z.string(),
       auxiliary_kind: z.string().nullable(),
+      auxiliary_id: z.string().nullable(),
+      auxiliary_name: z.string().nullable(),
       description: z.string(),
       debit: z.number(),
       credit: z.number(),
@@ -175,14 +177,14 @@ async function advancesAndDeposit(f: Flow, p: Parties) {
           employeeName: '虚构员工',
           amount: 300,
           description: '虚构员工借还款',
-          accountCode: '1221',
+          accountCode: '122101',
         },
       }),
     );
-    const employeeLine = advance.entries.find((e) => e.account_code === '1221');
-    assert.ok(employeeLine, '有记到其他应收款的那行分录');
-    assert.equal(employeeLine.auxiliary_kind, null);
-    assert.match(employeeLine.description, /http-staff/);
+    const employeeLine = advance.entries.find((e) => e.account_code === '122101');
+    assert.ok(employeeLine, '有记到员工借款的那行分录');
+    assert.deepEqual([employeeLine.auxiliary_kind, employeeLine.auxiliary_id, employeeLine.auxiliary_name], ['employee', 'http-staff', '虚构员工']);
+    assert.equal(employeeLine.description, '');
     assert.equal(kind === 'loan' ? employeeLine.debit : employeeLine.credit, 300);
     await f.post(advance.header.id);
   }
@@ -202,7 +204,7 @@ async function advancesAndDeposit(f: Flow, p: Parties) {
     }),
   );
   await f.post(deposit.voucher_id);
-  assert.equal(endings.parse(await f.api('/books/balance?period=' + period + '&account=1221')).rows[0].ending, 100);
+  assert.equal(endings.parse(await f.api('/books/balance?period=' + period + '&account=122102')).rows[0].ending, 100);
 }
 
 /** 买一台设备记账、处置并记账，资产列表里按已处置筛得到它 */

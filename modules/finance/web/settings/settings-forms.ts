@@ -1,3 +1,6 @@
+import { auxiliaryKinds } from '../../shared/index';
+import type { AuxiliaryKind } from '../../shared/finance';
+import { auxiliaryNames } from '../../shared/labels';
 import type { SubmitValues } from '../form-values';
 import { bpText, percentToBp } from '../percent';
 import type { FinData } from '../fin-api';
@@ -33,13 +36,8 @@ export const cashKinds: readonly Option<'cash' | 'bank'>[] = [
   ['cash', '现金'],
   ['bank', '银行'],
 ];
-export const auxiliaries: readonly Option<'customer' | 'supplier' | 'department' | 'employee' | 'project'>[] = [
-  ['customer', '客户'],
-  ['supplier', '供应商'],
-  ['department', '部门'],
-  ['employee', '员工'],
-  ['project', '项目'],
-];
+/** 辅助核算的下拉选项：按 auxiliaryKinds 的顺序，叫法取 shared/labels.ts 的 auxiliaryNames */
+export const auxiliaries: readonly Option<AuxiliaryKind>[] = auxiliaryKinds.map((k) => [k, auxiliaryNames[k]] as const);
 /** 小税种税率的几个字段：键和标签 */
 export const rateFields = [
   ['smallVat', '小规模征收率（%）'],

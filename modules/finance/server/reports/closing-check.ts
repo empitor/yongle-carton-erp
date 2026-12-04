@@ -17,6 +17,7 @@ import { lapsedStatuses, sourceIs, sourceKey, sourceTexts } from '../events/sour
 import { readFinanceSettings } from '../base/settings.js';
 import { nextOpenPeriod } from '../base/periods.js';
 import { taxPlan } from './closing-tax.js';
+import { stockOpeningCheck, stockOpeningOk, type StockOpeningCheck } from '../costing/costing-opening-check.js';
 
 /** 结账前月末要跑完的几步 */
 const requiredJobs = ['depreciation', 'payroll', 'costing', 'tax'] as const;
@@ -42,12 +43,14 @@ const openingProblem = z.object({
 type StaleJob = { kind: RequiredJob; reason: string; voucherId: number | null };
 /**
  * 结账检查的一步，按 key 区分各带什么：数一数的几步带 count；月末各步（jobs）带没跑的 missing 和要重做的 stale；
- * 期初往来（opening）另列要核对的单据；试算、资产负债平衡只有过没过；损益结转（profit）带要不要补结转
+ * 期初往来（opening）另列要核对的单据；存货期初（stockOpening，只在启用月）带比对状态和各存货科目的两边；
+ * 试算、资产负债平衡只有过没过；损益结转（profit）带要不要补结转
  */
 type ClosingStep = { ok: boolean; blocking: boolean } & (
   | { key: 'events' | 'vouchers' | 'bank'; count: number }
   | { key: 'jobs'; missing: RequiredJob[]; stale: StaleJob[] }
   | { key: 'opening'; count: number; items: z.output<typeof openingProblem>[] }
+  | ({ key: 'stockOpening' } & StockOpeningCheck)
   | { key: 'trial' | 'balance' }
   | { key: 'profit'; stale: boolean; annualStale: boolean; annualNext: boolean }
 );
@@ -161,6 +164,12 @@ function profitStep(reports: FinanceReports, user: Actor, period: string, has: (
   };
 }
 
+/** 存货期初这一步：启用月成本还没算或两边一致算过，只提醒 */
+function stockOpeningStep(store: Store): ClosingStep {
+  const check = stockOpeningCheck(store);
+  return { key: 'stockOpening', ok: stockOpeningOk(check), blocking: false, ...check };
+}
+
 /** 结账检查：period 是哪个月，light 为 true 时只看各步跑没跑（工资、资产页面用），不重算看要不要重做 */
 export function closingCheck(store: Store, reports: FinanceReports, user: Actor, q: { period: string; light: boolean }) {
   const { db } = store,
@@ -199,6 +208,8 @@ export function closingCheck(store: Store, reports: FinanceReports, user: Actor,
     },
     { key: 'bank', ok: !bank, count: bank, blocking: false },
     { key: 'opening', ok: !opening.length, count: opening.length, items: opening, blocking: false },
+    // 存货期初和总账对不上：只在启用月提醒（期初已锁定，差额以后一直在），不卡结账
+    ...(period === start ? [stockOpeningStep(store)] : []),
     { key: 'trial', ok: trial?.balanced === true, blocking: true },
     { key: 'balance', ok: balance?.balanced === true, blocking: true },
     profitStep(reports, user, period, has),

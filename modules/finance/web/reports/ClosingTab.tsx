@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { pageHref } from '../../../core/shared/index';
 import { FormMessage, useConfirm, Hint, StatusChip, notify, useAction } from '../../../core/web/index';
 import OpeningChanges from './OpeningChanges';
+import { StockOpeningRows } from '../stock-opening';
 import { ExportLink } from '../layout';
 import { useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { closePeriod, reopenPeriod, runPeriodJob, type ClosingJob } from './reports-api';
@@ -26,6 +27,7 @@ const stepNames: Record<string, string> = {
   jobs: '折旧、工资、成本、税费都跑过，而且是按现在的数算的',
   bank: '银行流水都已匹配',
   opening: '启用前单据的变动已核对',
+  stockOpening: '存货期初和总账一致',
   trial: '试算平衡',
   balance: '资产负债表平衡',
   profit: '损益已结转',
@@ -159,8 +161,8 @@ function stepAction(
   return null;
 }
 
-/** 一步的说明：叫什么、几项；银行流水、启用前单据的变动不强制；月末几步带上去跑的按钮 */
-function StepText({ s, canAck, jobs }: { s: Step; canAck: boolean; jobs: { canAct: boolean; busy: boolean; run: Run } }) {
+/** 一步的说明：叫什么、几项；银行流水、启用前单据的变动、存货期初不强制；月末几步带上去跑的按钮 */
+function StepText({ s, canAck, canRedo, jobs }: { s: Step; canAck: boolean; canRedo: boolean; jobs: { canAct: boolean; busy: boolean; run: Run } }) {
   return (
     <div className="fb-step-text">
       <span>
@@ -169,6 +171,7 @@ function StepText({ s, canAck, jobs }: { s: Step; canAck: boolean; jobs: { canAc
       </span>
       {s.key === 'bank' && !s.ok && <small>不强制，没匹配也能结账</small>}
       {s.key === 'opening' && !s.ok && 'items' in s && <OpeningChanges items={s.items} canAck={canAck} />}
+      {s.key === 'stockOpening' && !s.ok && 'rows' in s && <StockOpeningRows check={s} canRedo={canRedo} />}
       {s.key === 'jobs' && 'missing' in s && <JobButtons step={s} {...jobs} />}
     </div>
   );
@@ -230,7 +233,7 @@ export default function ClosingTab({ period }: { period: string }) {
             <StatusChip tone={s.ok ? 'success' : s.blocking ? 'warning' : 'neutral'}>
               {s.ok ? '完成' : s.blocking ? '待处理' : '建议'}
             </StatusChip>
-            <StepText s={s} canAck={perms.edit && !closed} jobs={jobs} />
+            <StepText s={s} canAck={perms.edit && !closed} canRedo={perms.close} jobs={jobs} />
             <div className="fb-step-action">{stepAction(s, { perms, ...jobs })}</div>
           </li>
         ))}

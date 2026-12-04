@@ -17,8 +17,8 @@ export type ResolveLine = { exact: string; rate: string; mode: string };
 /** 几张一起补时怎么补：填税率和口径，或无税、不开票，或用往来单位的默认税率；依据选填 */
 export type TaxHow = { rate?: string; mode?: string; noTax?: boolean; usePartyDefault?: boolean; evidence?: string };
 
-/** 单张补税率：逐行的税率、口径（缺价格时连金额） */
-export const resolveEventTax = async (id: number, body: { evidence?: string; lines: ResolveLine[] }) => {
+/** 单张补税率：逐行的税率、口径（缺价格时连金额）；noTax 逐行标无税、不开票，服务端按无税记税率来源 */
+export const resolveEventTax = async (id: number, body: { evidence?: string; lines: ResolveLine[]; noTax?: boolean[] }) => {
   const version = await eventVersion(id);
   return finWritten(
     send('POST /finance/events/:id/resolve', { params: { id }, body: { ...body, version, requestId: requestId() } }),

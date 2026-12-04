@@ -1,8 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 
 /**
- * 新库的预置数据：财务设置一行（全部取默认值）、预置会计科目 93 个、凭证模板 11 个。
- * 按第 20 版冻结，不跟着财务代码变；以后要改预置数据，写成升级步骤。
+ * 新库的预置数据：财务设置一行（全部取默认值）、预置会计科目 95 个、凭证模板 11 个。
+ * 不跟着财务代码变；要改预置数据先写成升级步骤，这里同时改成升级后的样子（新建和升级上来的库连预置数据都要一样，
+ * modules/core/tests/schema-evolution.test.ts 核对）。和第 20 版比改过的：员工借款 122101、存出保证金 122102
+ * 加在科目列表末尾，付出保证金记 122102（upgrade-employee-advances.ts）。
  */
 const financeSeed = `
 INSERT INTO fin_settings(id) VALUES(1);
@@ -99,12 +101,14 @@ INSERT INTO fin_accounts(code,parent_code,name,category,direction,cash_kind,auxi
   ('560205','5602','折旧费','profit','debit',NULL,NULL,1),
   ('560206','5602','水电费','profit','debit',NULL,NULL,1),
   ('560207','5602','修理费','profit','debit',NULL,NULL,1),
-  ('560299','5602','其他','profit','debit',NULL,NULL,1);
+  ('560299','5602','其他','profit','debit',NULL,NULL,1),
+  ('122101','1221','员工借款','asset','debit',NULL,'employee',1),
+  ('122102','1221','存出保证金','asset','debit',NULL,NULL,1);
 INSERT INTO fin_templates(name,mapping) VALUES
   ('delivery.confirmed','{"party":"1122","net":"5001","tax":"22210102"}'),
   ('arrival.confirmed','{"party":"2202","net":"1403"}'),
   ('settlement.discount','{"fee":"5603"}'),
-  ('deposit','{"paid":"1221","received":"2241"}'),
+  ('deposit','{"paid":"122102","received":"2241"}'),
   ('interest','{"fee":"5603"}'),
   ('notes','{"receivable":"1121","payable":"2201"}'),
   ('bad_debt','{"expense":"5711"}'),

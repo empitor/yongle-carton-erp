@@ -2,6 +2,8 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { dateSchema } from '../../../core/shared/index.js';
 import { accountCodeSchema, versionSchema } from '../../shared/index.js';
+import { OTHER_RECEIVABLE_ACCOUNT } from '../../shared/advance-accounts.js';
+import { AUXILIARY_TEXT_MAX } from '../../shared/finance.js';
 import { count, many, one, type Actor, type Store } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { FinanceLedger } from '../ledger/ledger.js';
@@ -12,6 +14,9 @@ import { voucherRecordSchema } from '../ledger/voucher-read.js';
 
 /** 分录摘要最多 200 字（员工借还款没有员工辅助核算时，员工写进摘要） */
 const ENTRY_DESCRIPTION_MAX = 200;
+/** 员工借还款的工号、姓名：会记成分录的员工辅助，上限和辅助项一样；超了按窗口里的格子叫法说 */
+const employeeText = (name: string) =>
+  z.string().trim().min(1, `${name}要填。`).max(AUXILIARY_TEXT_MAX, `${name}最多 ${AUXILIARY_TEXT_MAX} 个字。`);
 /** 费用单每个动作把状态改成什么、要求原来是什么 */
 const transitions = {
   submit: { from: 'draft', to: 'pending' },
@@ -199,8 +204,8 @@ export class FinanceExpenses {
       .extend({
         date: dateSchema,
         accountId: id,
-        employeeId: label,
-        employeeName: label,
+        employeeId: employeeText('员工工号'),
+        employeeName: employeeText('员工姓名'),
         amount: money,
         kind: z.enum(['loan', 'repayment']),
         description: label,
@@ -209,11 +214,14 @@ export class FinanceExpenses {
       .parse(raw);
     return financeWrite(this.store, user, { action: 'expenses.advance', input: v, result: voucherRecordSchema }, () => {
       const account = row(this.db, 'fin_cash_accounts', v.accountId);
-      if (!account.enabled || !v.accountCode.startsWith('1221'))
-        financeError('员工借还款须使用启用账户和其他应收科目。');
+      if (!account.enabled) financeError('员工借还款须使用启用的资金账户。');
       const subject = one(this.db, rows.fin_accounts.pick({ auxiliary: true }), 'SELECT auxiliary FROM fin_accounts WHERE code=?', v.accountCode);
+      if (!subject) financeError('科目不存在。');
+      // 是不是末级由凭证校验（只收末级科目）把关；这里管在不在其他应收款下、辅助是员工或不设
+      if (!v.accountCode.startsWith(OTHER_RECEIVABLE_ACCOUNT) || (subject.auxiliary !== null && subject.auxiliary !== 'employee'))
+        financeError(`员工借还款要用其他应收款（${OTHER_RECEIVABLE_ACCOUNT}）下按员工核算或不设辅助的末级科目。`);
       const employee =
-          subject?.auxiliary === null ? null : { kind: 'employee' as const, id: v.employeeId, name: v.employeeName },
+          subject.auxiliary === 'employee' ? { kind: 'employee' as const, id: v.employeeId, name: v.employeeName } : null,
         employeeDetail = employee ? '' : `员工：${v.employeeName}（${v.employeeId}）`.slice(0, ENTRY_DESCRIPTION_MAX),
         bank = account.account_code;
       const entries =

@@ -1,10 +1,17 @@
 import { today } from '../../../core/shared/index';
-import { yuan } from '../../../core/web/index';
+import { FormMessage, Loading, yuan } from '../../../core/web/index';
+import { EditorShell } from '../editor';
 import { FormDialog } from '../FormDialog';
+import { useFinRead, type FinData } from '../fin-api';
+import { defaultAdvanceAccount } from '../../shared/advance-accounts';
 import type { Field } from '../form-values';
 import { moveExpense, saveEmployeeAdvance, saveExpense, type ExpenseRow } from './costs-api';
 
 /* 费用报销的几个窗口：新建或编辑费用单、付款、退回，和员工借还款。 */
+
+/** 员工借还款窗口的标题和保存按钮：读科目表时的空窗和填写的窗是同一个窗口 */
+const ADVANCE_TITLE = '新建员工借还款';
+const ADVANCE_SUBMIT = '保存借还款';
 
 const expenseFields: Field[] = [
   { name: 'employeeId', label: '员工工号', required: true, section: '谁报销' },
@@ -100,11 +107,35 @@ export function ExpenseRejectDialog({ row, close, done }: RowDialog) {
   );
 }
 
-/** 员工借还款不走审批，直接生成凭证 */
+/** 员工借还款不走审批，直接生成凭证；科目表里有启用的员工借款（122101）就预选它，没有空着让人选 */
 export function AdvanceDialog({ close }: { close: () => void }) {
+  const { data, error } = useFinRead(['GET /finance/accounts']);
+  return <AdvanceForm accounts={data} error={error} close={close} />;
+}
+
+/**
+ * 科目表读到才出填写的表（默认科目要靠它定）；还在读时窗口先开着写“正在读”，读失败写原因，保存按钮不能点，
+ * 不会点了没反应。
+ */
+export function AdvanceForm({
+  accounts,
+  error,
+  close,
+}: {
+  accounts: FinData<'GET /finance/accounts'> | null;
+  /** 读失败的原因；没出错是空串 */
+  error: string;
+  close: () => void;
+}) {
+  if (!accounts)
+    return (
+      <EditorShell title={ADVANCE_TITLE} size="md" submitLabel={ADVANCE_SUBMIT} disabled close={close} submit={async () => {}}>
+        {error ? <FormMessage>{'科目表没读出来：' + error}</FormMessage> : <Loading what="科目表" />}
+      </EditorShell>
+    );
   return (
     <FormDialog
-      title="新建员工借还款"
+      title={ADVANCE_TITLE}
       size="md"
       sections={[
         { title: '谁借还', columns: 3 },
@@ -131,8 +162,8 @@ export function AdvanceDialog({ close }: { close: () => void }) {
         { name: 'accountCode', label: '其他应收科目', type: 'account', required: true, section: '多少钱、从哪走' },
         { name: 'description', label: '说明', required: true, section: '多少钱、从哪走', span: 'full' },
       ]}
-      initial={{ kind: 'loan', date: today(), accountCode: '1221' }}
-      submitLabel="保存借还款"
+      initial={{ kind: 'loan', date: today(), accountCode: defaultAdvanceAccount(accounts) }}
+      submitLabel={ADVANCE_SUBMIT}
       notice="借还款已登记，凭证待记账。"
       close={close}
       submit={saveEmployeeAdvance}

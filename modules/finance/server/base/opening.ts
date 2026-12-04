@@ -4,7 +4,8 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { z } from 'zod';
-import type { openingSchema } from '../../shared/index.js';
+import { auxiliaryKinds, type openingSchema } from '../../shared/index.js';
+import { auxiliaryInputNames, auxiliaryNames } from '../../shared/labels.js';
 import { financeError } from './core.js';
 import { safeCents } from './amounts.js';
 
@@ -14,9 +15,18 @@ type OpeningRow = OpeningInput['rows'][number];
 type OpeningAccount = { name: string; auxiliary: string | null; enabled: number; leaf: number };
 type Balances = Map<string, { control?: bigint[]; detail: bigint[] }>;
 
+/** 只填了合计、没填辅助明细时说怎么填（auxiliaryInputNames：客户、供应商从档案选，员工填工号和姓名，别的填编号和名称） */
+function detailAdvice(auxiliary: string | null) {
+  const kind = auxiliaryKinds.find((k) => k === auxiliary);
+  if (!kind) return '要按辅助项填辅助明细。';
+  const word = auxiliaryNames[kind],
+    fields = auxiliaryInputNames[kind];
+  return `要按${word}填辅助明细：每个${word}一行，${fields ? '填好' + fields.join('和') : '选好是哪个' + word}。`;
+}
+
 /**
- * 应收、应付、预收、预付这些要按客户或供应商记的科目，页面上只填各单位的明细行，
- * 科目合计行在这里按明细加出来；只填了合计没填单位的，提示按单位填。
+ * 应收、应付、预收、预付这些要按客户或供应商记的科目，和员工借款这类按员工（部门、项目）记的科目，页面上只填各明细行，
+ * 科目合计行在这里按明细加出来；只填了合计没填明细的，提示按明细填。
  */
 function withControlRows(input: readonly OpeningRow[], accounts: Map<string, OpeningAccount>) {
   const rows = [...input];
@@ -30,9 +40,7 @@ function withControlRows(input: readonly OpeningRow[], accounts: Map<string, Ope
     const control = rows.find((r) => r.accountCode === code && !r.auxiliary);
     if (!details.length) {
       if (control && [control.debit, control.credit, control.yearDebit, control.yearCredit].some(Boolean))
-        financeError(
-          `科目 ${code} ${account.name} 要按${account.auxiliary === 'customer' ? '客户' : '供应商'}填辅助明细：每个单位一行，选好是哪个单位。`,
-        );
+        financeError(`科目 ${code} ${account.name} ${detailAdvice(account.auxiliary)}`);
       continue;
     }
     if (control) continue;

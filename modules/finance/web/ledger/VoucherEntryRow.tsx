@@ -1,5 +1,7 @@
 import { Combobox, RowDelete } from '../../../core/web/index';
 import { auxiliaryKinds } from '../../shared/index';
+import type { AuxiliaryKind } from '../../shared/finance';
+import { auxiliaryNames } from '../../shared/labels';
 import type { FinData } from '../fin-api';
 import { PartyField, cashFlowItems } from '../fields';
 
@@ -14,23 +16,14 @@ export type Line = {
   auxId: string;
   auxName: string;
 };
-/** 辅助核算的种类：客户、供应商、部门、员工、项目 */
-type AuxKind = (typeof auxiliaryKinds)[number];
-export const auxLabels: Record<AuxKind, string> = {
-  customer: '客户',
-  supplier: '供应商',
-  department: '部门',
-  employee: '员工',
-  project: '项目',
-};
-/** 科目要求辅助核算时才要填。客户和供应商从档案选，其他照填名称。 */
+/** 科目要求辅助核算时才要填（叫法在 shared/labels.ts 的 auxiliaryNames）。客户和供应商从档案选，其他照填名称。 */
 function AuxiliaryCell({
   kind,
   line,
   label,
   onChange,
 }: {
-  kind: AuxKind;
+  kind: AuxiliaryKind;
   line: Line;
   label: string;
   onChange: (patch: Partial<Line>) => void;
@@ -40,7 +33,7 @@ function AuxiliaryCell({
       <PartyField
         kind={kind}
         label={label}
-        placeholder={'选择' + auxLabels[kind]}
+        placeholder={'选择' + auxiliaryNames[kind]}
         value={line.auxId}
         onChange={(v, name) => onChange({ auxId: v, auxName: name })}
       />
@@ -48,7 +41,7 @@ function AuxiliaryCell({
   return (
     <input
       aria-label={label}
-      placeholder={auxLabels[kind]}
+      placeholder={auxiliaryNames[kind]}
       value={line.auxName}
       onChange={(e) => onChange({ auxId: e.target.value.trim(), auxName: e.target.value })}
     />

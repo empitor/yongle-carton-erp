@@ -70,7 +70,7 @@ test('空库新建：版本记录从第 20 版到当前版本各一行，文件�
       assert.equal(one(db, 'cache_size'), -65536);
       assert.equal(one(db, 'journal_size_limit'), 64 * 1024 * 1024);
       assert.equal(count(db, 'SELECT count(*) FROM fin_settings'), 1);
-      assert.equal(count(db, 'SELECT count(*) FROM fin_accounts'), 93);
+      assert.equal(count(db, 'SELECT count(*) FROM fin_accounts'), 95);
       assert.equal(count(db, 'SELECT count(*) FROM fin_templates'), 11);
       assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
       assert.equal(db.prepare("SELECT [table] FROM pragma_foreign_key_list('flow_refs') WHERE [from]='site_id'").get()?.table, 'customer_sites');
