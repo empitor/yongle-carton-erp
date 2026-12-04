@@ -259,14 +259,17 @@ test('主窗口建好后打开 WebView2 自己的密码保存', () => {
 });
 
 // 主窗口藏着建好、加载完才露出来：WebView2 要跟着设看不见、看得见，不然一直当自己没显示过，
-// 登录后的“保存密码？”提示没有归属窗口、摆到屏幕左上角外面（实测过）
-test('主窗口藏着建时 WebView2 也设成看不见，露出来时设成看得见', () => {
+// 登录后的“保存密码？”提示没有归属窗口、摆到屏幕左上角外面（实测过）。
+// 点 × 收进托盘时也设看不见：网页靠页面藏着（visibilityState）判断服务器升级后能不能自己刷新
+test('主窗口藏着建时、收进托盘时 WebView2 设成看不见，露出来时设成看得见', () => {
   const window = code(source('window'));
   const build = /pub fn build_main[\s\S]*?\n\}/.exec(window)?.[0] ?? '';
   const show = /\nfn show\([\s\S]*?\n\}/.exec(window)?.[0] ?? '';
+  const hide = /pub fn hide_on_close[\s\S]*?\n\}/.exec(window)?.[0] ?? '';
   assert.match(build, /\.visible\(false\)/, '主窗口不再藏着建了：这条检查跟着改');
   assert.match(build, /webview_visible\(&window, false\)/, 'build_main 没把 WebView2 设成看不见');
   assert.match(show, /\.show\(\)[\s\S]*webview_visible\(window, true\)/, 'show 露出窗口后没把 WebView2 设成看得见');
+  assert.match(hide, /\.hide\(\)[\s\S]*webview_visible\(&main, false\)/, '收进托盘后没把 WebView2 设成看不见');
   assert.match(window, /\.SetIsVisible\(visible\)/);
 });
 

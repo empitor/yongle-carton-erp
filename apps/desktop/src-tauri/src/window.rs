@@ -297,13 +297,20 @@ fn show(app: &AppHandle, window: &WebviewWindow) {
     report(app, "切到前台", window.set_focus());
 }
 
-/// 点主窗口的 × 只是收进托盘（更新胶囊一起藏起）；网页弹出的窗口照常关闭
+/// 点主窗口的 × 只是收进托盘（更新胶囊一起藏起）；网页弹出的窗口照常关闭。
+/// 收进托盘时 WebView2 也设成看不见：网页的 document.visibilityState 跟着变成 hidden，
+/// 服务器升级后网页就能在托盘里自己刷新（网页那头的判断在 ERP 的 modules/core/web/server-upgrade.ts）；
+/// 唤起时 show 再设回看得见
 pub fn hide_on_close(window: &Window, event: &WindowEvent) {
     if let WindowEvent::CloseRequested { api, .. } = event {
         if window.label() == MAIN {
             api.prevent_close();
-            report(window.app_handle(), "收进托盘", window.hide());
-            capsule::hide(window.app_handle());
+            let app = window.app_handle();
+            report(app, "收进托盘", window.hide());
+            if let Some(main) = app.get_webview_window(MAIN) {
+                webview_visible(&main, false);
+            }
+            capsule::hide(app);
         }
     }
 }

@@ -1,13 +1,13 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
-import { financeOnlyAccount, financeOnlyApiAllowed } from '../modules/core/shared/index.js';
+import { APP_VERSION, APP_VERSION_HEADER, financeOnlyAccount, financeOnlyApiAllowed } from '../modules/core/shared/index.js';
 import type { AuthManager } from '../modules/accounts/server/index.js';
 import { forwardedClient, hasProxyHeaders, proxyIngress, recordFailedRequests, type Deployment, type ProblemLog } from '../modules/core/server/index.js';
 import { DEFAULT_PORT } from './local-service.js';
 
 /*
  * 请求进到各模块路由之前的关卡（原来写在 server/app.ts）：安全响应头、只许本机或登记的代理域名、
- * 来源和请求格式、出纳只看财务、要登录、写接口要页面凭证。
+ * 来源和请求格式、出纳只看财务、要登录（登录了的回答带程序版本头）、写接口要页面凭证。
  */
 
 /** 收原文件（不是 JSON）的上传入口：别的写接口一律只收 JSON */
@@ -81,8 +81,12 @@ const ingressGuard = (deployment: Deployment | undefined) => (req: Request, res:
 /** 启用账号体系后：除健康检查与登录接口外的全部 API 都要有效会话（写入权限仍由各业务服务校验），写接口都要页面凭证 */
 function installSessionGuards(app: Express, auth: AuthManager) {
   app.use('/api', (req, res, next) => {
+    const signedIn = !!auth.actor(req);
+    // 登录了的回答带程序版本：开着不关的页面拿它发现服务器升级了、自己刷新（modules/core/web/server-upgrade.ts）。
+    // 和健康检查一样，版本号不给没登录的、也不给被拒的主机名（那些在前面的关卡就回了）
+    if (signedIn) res.setHeader(APP_VERSION_HEADER, APP_VERSION);
     if (req.path === '/health' || req.path === '/auth' || req.path.startsWith('/auth/')) return next();
-    if (!auth.actor(req)) return res.status(401).json({ message: '请先登录账号。', code: 'authentication' });
+    if (!signedIn) return res.status(401).json({ message: '请先登录账号。', code: 'authentication' });
     next();
   });
   // 写接口都要页面凭证，全站在这里查一次（说法见 AuthManager.requireCsrf）。

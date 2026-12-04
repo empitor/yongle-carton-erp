@@ -163,10 +163,13 @@ import './shell-3.css';
 import '../modules/core/web/buttons-4.css';
 // 排在 ../modules/core/web/detail-3.css 之后
 import '../modules/core/web/list-layout-5.css';
-import { theme } from '../modules/core/web/index';
+import { pageRefresh, theme } from '../modules/core/web/index';
+import { autoReloadPage } from './app-shell';
 theme.load();
 // 页面一直开着，不用停
 theme.followSystem();
+// 服务器升级后自己刷新（只在 app-shell.ts 登记了的页面上）；要在按需加载之前装上，才接得到按需加载的文件拿不到
+pageRefresh.reloadAfterUpgrade(autoReloadPage);
 // 插槽和安卓 App 的接通通道一起装好（src/slots.ts）
 const slots = assembleSlots();
 const container = document.getElementById('root');
