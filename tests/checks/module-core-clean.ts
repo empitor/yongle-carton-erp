@@ -107,10 +107,7 @@ export const notBusiness: NotBusiness[] = [
     name,
     why: '用户定：留在基础。account-scope.ts 按权限和级别判断账号的范围（财务专用账号、能不能进财务页、是不是超级管理员），各模块都在用',
   })),
-];
-
-/** 同名通用界面部件。只登记单个名字或无数据载荷的事件。 */
-notBusiness.push(
+  // 同名通用界面部件。只登记单个名字或无数据载荷的事件。
   {
     file: 'modules/core/web/auth-state.ts',
     kind: '结构',
@@ -148,7 +145,7 @@ notBusiness.push(
     name: 'registerAccountSessionReader',
     why: '基础请求入口需读取会话凭证。读取和解析由账号模块提供并经装配传入',
   },
-);
+];
 
 const pluralForm = (w: string) =>
   w.endsWith('y') && !/[aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : /(?:s|x|z|ch|sh)$/.test(w) ? w + 'es' : w + 's';

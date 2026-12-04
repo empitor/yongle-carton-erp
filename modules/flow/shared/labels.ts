@@ -4,7 +4,7 @@ import { recordEntities, operationsDeletion } from '../../operations/shared/inde
 import { salesDeletion } from '../../sales/shared/index.js';
 
 /**
- * 界面上的名字全站一个说法：档案和单据叫什么、几个区块叫什么（栏目叫法在 modules/sales/shared/field-names.ts）。
+ * 界面上的名字全站一个说法：档案和单据叫什么、几个区块叫什么（栏目叫法由各模块的 shared/field-names.ts 登记、经 fieldRegistry 汇总）。
  * 改叫法只改这里。
  */
 export const recordNames: Record<string, string> = {

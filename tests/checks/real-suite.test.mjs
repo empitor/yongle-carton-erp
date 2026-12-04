@@ -109,6 +109,8 @@ test('判定 rows：多一行是 A、少一行是 B，没写到的表动了是 A
   const one = { purchase_returns: { added: 1, removed: 0, changed: 0 } };
   assert.equal(ran(one), null);
   assert.equal(ran({ ...one, stock_movements: { added: 3, removed: 0, changed: 0 }, flow_refs: { added: 2, removed: 0, changed: 0 } }), null);
+  // 导出订货单建批次时顺带写的批次关联也是记账表
+  assert.equal(ran({ ...one, document_export_order_batches: { added: 1, removed: 0, changed: 0 } }), null);
   assert.equal(ran({ purchase_returns: { added: 2, removed: 0, changed: 0 } }), 'A');
   assert.equal(ran({}), 'B');
   assert.equal(ran({ ...one, purchase_returns: { added: 1, removed: 0, changed: 1 } }), 'A');

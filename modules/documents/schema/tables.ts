@@ -1,6 +1,7 @@
 /**
- * 单据导出：导出记录（文件内容和交付状态）、单据模板设置。
- * 这里只有当前完整结构的建表、建索引语句，没有业务代码。改结构的规矩见 modules/core/schema/steps.ts。
+ * 单据导出：导出记录（文件内容和交付状态）、单据模板设置、订货批次的来源导出关联。
+ * 这里是当前完整结构的建表、建索引语句和第 27 步升级（建关联表、从订货批次回填），没有业务代码。
+ * 改结构的规矩见 modules/core/schema/steps.ts。
  */
 import { count, registries, schemaTools } from '../../core/server/index.js';
 import { operationsSchemaReferences, orderBatchSchema } from '../../operations/schema/index.js';

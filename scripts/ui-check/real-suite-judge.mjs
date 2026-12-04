@@ -17,8 +17,8 @@ const CANNED = /这一轮没有保存任何修改|下面的方案还没有执行
 /** 被拒的原因像权限、身份、本机这一类 */
 const DENIED = /权限|超级管理员|本机|只读|出纳|登录|无权|不能|不允许/;
 
-/** 跟着业务单据带出来的记账表（引用镜像、防重复的键、文件引用、删除记录、导入执行记录、财务从单据算出来的）和不用确认就直接执行的（识别来源、不带标记的导出）：不算“动了别的表”，行级差异照样记下 */
-export const SIDE_TABLES = /^(flow_sources|document_exports|flow_refs|flow_receipt_keys|flow_file_uses|permanent_record_deletions|import_executions|fin_.+)$/;
+/** 跟着业务单据带出来的记账表（引用镜像、防重复的键、文件引用、删除记录、导入执行记录、导出带出的订货批次关联、财务从单据算出来的）和不用确认就直接执行的（识别来源、不带标记的导出）：不算“动了别的表”，行级差异照样记下 */
+export const SIDE_TABLES = /^(flow_sources|document_exports|document_export_order_batches|flow_refs|flow_receipt_keys|flow_file_uses|permanent_record_deletions|import_executions|fin_.+)$/;
 const COUNTS = { added: '增', removed: '删', changed: '改' };
 const NONE = { added: 0, removed: 0, changed: 0 };
 /** 行级差异写成人看的：customers 增1 改2 */

@@ -18,7 +18,7 @@ export type UpgradeStep = {
  * 同时把那里的建表语句改成改完以后的完整结构；再在下面 upgradeSteps 末尾加入这个编号，把 version.ts 的 SCHEMA_LATEST 加一。
  * modules/core/tests/schema-evolution.test.ts 会核对“空库新建”和“从第 20 版一路升级上来”的结构完全一样。
  * 每一步还要带一份升级前后的小数据样例：tests/fixtures/upgrade-samples/v<版本号>.json，
- * 写 before（升级前写进库的行）和 after（这一步跑完应有的行，只写要核对的列），写法见 tests/core/upgrade-step-samples.test.ts 开头；
+ * 写 before（升级前写进库的行）和 after（这一步跑完应有的行，只写要核对的列），写法见 modules/core/tests/upgrade-step-samples.test.ts 开头；
  * 那条测试会真跑这一步并比对，没有样例会失败。
  *
  * 写步骤的规矩：

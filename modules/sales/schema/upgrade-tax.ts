@@ -5,7 +5,7 @@ const { migrateStoredRequestResults } = schemaTools;
 
 /**
  * v24 的历史写法转换固定在这一步：税率照 readTaxRate 认，含税口径照录入的认法先去掉首尾空白再认（taxModeSchema 先 trim）；
- * 和程序认法一致由升级样例测试核对（tests/core/upgrade-step-samples.test.ts）。
+ * 和程序认法一致由升级样例测试核对（modules/core/tests/upgrade-step-samples.test.ts）。
  */
 const v24Rate = `(
         WITH raw(value) AS (SELECT replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(tax_rate,char(9),''),char(10),''),char(11),''),char(12),''),char(13),'')
