@@ -6,8 +6,9 @@ import { TAX_RATE_RANGE_MESSAGE } from '../base/amounts.js';
 
 /*
  * 财务事件存的来源单据快照（fin_events.snapshot）：同步时（events.ts）写，补财务资料、红字冲销并重做时
- * （event-handling.ts）在上面改，都经 event-columns.ts 和从它取出来的几列一起写；生成凭证、“改了什么”、成本计算、
- * 发票匹配读。写、读都按这里的结构核对。往来单位、单号、理论金额、缺税率按 SQL 查的时候读列，不按 JSON 路径读快照。
+ * （event-handling.ts）在上面改，都经 event-columns.ts 和从它取出来的几列、明细子表 fin_event_lines 一起写；
+ * 生成凭证、“改了什么”、成本计算、三单匹配读。写、读都按这里的结构核对。往来单位、单号、理论金额、缺税率按 SQL 查的时候读列，
+ * 按订单、产品、采购明细查和逐行金额读 fin_event_lines，不按 JSON 路径读快照。
  */
 
 const financeSourceDocument = z.transform((raw, ctx) => {
@@ -77,14 +78,6 @@ export function snapshotText(snapshot: EventSnapshot): string {
   if (!checked.success) throw new Error('财务事件快照和结构对不上：' + checked.error.message, { cause: checked.error });
   return JSON.stringify(snapshot);
 }
-
-/*
- * 事件快照里单据明细和单号的取法（单号、往来单位在 SQL 里读 fin_events 的列，见 event-columns.ts）。
- * column 是快照所在的列或表达式（默认 snapshot）。
- */
-
-/** 逐行展开单据明细（json_each，行在 value 里，行号在 key 里） */
-export const snapshotLines = (column = 'snapshot') => `json_each(${column},'$.doc.lines')`;
 
 /** 取单号：单据号，没有时退用对方单号，再没有用 fallback（fin_events.source_number 按它算，fallback 不进列）。 */
 export function documentNumber(

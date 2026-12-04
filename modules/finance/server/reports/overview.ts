@@ -9,7 +9,6 @@ import { FinanceMonthly } from './monthly.js';
 import { id, pageQuery } from '../base/query.js';
 import { isRerecorded, reversalState } from '../base/reversal-pairs.js';
 import { allocationSum, dueItems } from '../parties/obligation-sql.js';
-import { snapshotLines } from '../events/source-snapshot.js';
 import { endOfMonth } from '../base/periods.js';
 
 /** 一张单据（或一张订单下的单据）的财务记录一行：财务事件，和它挂的往来、已收付、冲销关系、收付款（JSON 文字） */
@@ -101,7 +100,7 @@ export class FinanceOverview {
         AND (o.reversal_of IS NULL OR EXISTS(SELECT 1 FROM fin_vouchers rv WHERE rv.id=o.voucher_id AND rv.status<>'void'))
       WHERE e.source_kind=? AND e.status<>'superseded' AND (${
         kind === 'orders'
-          ? `EXISTS(SELECT 1 FROM ${snapshotLines('e.snapshot')} l WHERE json_extract(l.value,'$.orderId')=?)`
+          ? 'e.id IN (SELECT event_id FROM fin_event_lines WHERE order_id=?)'
           : 'e.source_id=?'
       })`;
     const listValues = [kind === 'arrival' ? 'arrival' : 'delivery', kind === 'orders' ? key : String(key)];
