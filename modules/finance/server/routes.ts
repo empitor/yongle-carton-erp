@@ -19,6 +19,7 @@ import { FinanceMonthly } from './reports/monthly.js';
 import { FinanceOverview } from './reports/overview.js';
 import { FinanceSettings } from './base/settings.js';
 import { FinanceTemplates } from './base/template.js';
+import { readStockOpeningCheck } from './costing/costing-opening-check.js';
 
 /** 注册财务地址要用的：JSON 来回的走接口表（on），回文件、收原始字节的直接挂在 router 上 */
 export type FinanceRoutes = {
@@ -65,6 +66,7 @@ function settingsRoutes({ on, store, actor }: FinanceRoutes) {
   on('GET /finance/periods', ({ req }) => settings.periods(actor(req)));
   on('GET /finance/opening', ({ req }) => settings.opening(actor(req)));
   on('POST /finance/opening/enable', ({ body, req }) => settings.enable(actor(req), body));
+  on('GET /finance/opening/stock-check', ({ req }) => readStockOpeningCheck(actor(req), store));
   on('GET /finance/templates', ({ req }) => templates.list(actor(req)));
   on('PUT /finance/templates', ({ body, req }) => templates.save(actor(req), body));
 }

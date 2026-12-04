@@ -7,7 +7,7 @@ import type { PeriodJobResult } from './finance-api-costs.js';
 import type { BookBalanceRow } from './finance-api-ledger.js';
 import type { MonthlyReport } from './finance-api-overview.js';
 import type { AgingTotal } from './finance-api-parties.js';
-import type { FinancePeriod } from './finance-api-settings.js';
+import type { FinancePeriod, StockOpeningCheck } from './finance-api-settings.js';
 
 /**
  * 经营看板：这个月和最近 12 个月的经营数，有没有缺税率、缺价格（数字是估算），
@@ -159,6 +159,7 @@ type ClosingStep =
       }[];
       blocking: boolean;
     }
+  | ({ key: string; ok: boolean; blocking: boolean } & StockOpeningCheck)
   | { key: string; ok: boolean; blocking: boolean };
 /**
  * 出正式报表、结账前资料补没补完（照 modules/finance/server/reports.ts 的 readiness）：补完了没有、还卡着几张、

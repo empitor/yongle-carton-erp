@@ -48,6 +48,15 @@ export type FinanceSettingsView = {
   taxRates: NonNullable<SettingsPatch['taxRates']>;
 };
 
+/**
+ * 存货期初和总账对不对得上（照 modules/finance/server/costing/costing-opening-check.ts）：没启用、启用月成本还没算、比过了；
+ * 每行一个存货科目：库存品种类（raw、finished）、科目、科目名、总账期初、成本期初（还没算是 null）、差额（总账减成本），金额是分
+ */
+export type StockOpeningCheck = {
+  state: 'not_enabled' | 'waiting_costing' | 'checked';
+  rows: { kind: string; account: string; name: string; ledger: number; costing: number | null; difference: number | null }[];
+};
+
 export type SettingsApi = {
   'GET /finance/settings': { response: FinanceSettingsView };
   'PUT /finance/settings': { body: z.input<typeof settingsPatchSchema>; response: FinanceSettingsView };
@@ -60,6 +69,8 @@ export type SettingsApi = {
   'GET /finance/opening': Read;
   /** 启用财务（期初余额、纳税人身份一起锁定），回启用后的设置 */
   'POST /finance/opening/enable': { body: z.input<typeof openingSchema>; response: FinanceSettingsView };
+  /** 启用期初的存货科目和启用月成本里的存货期初对不对得上（只提示） */
+  'GET /finance/opening/stock-check': { response: StockOpeningCheck };
   'GET /finance/templates': { response: TemplateView[] };
   /** 改一个记账模板的科目（正文规则在 modules/finance/server/template.ts） */
   'PUT /finance/templates': { body: Body; response: TemplateView };

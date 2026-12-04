@@ -11,6 +11,10 @@ export const auxiliaryKinds = [
   'employee',
   'project',
 ] as const;
+/** 辅助核算的种类（叫法和每种怎么填在 labels.ts） */
+export type AuxiliaryKind = (typeof auxiliaryKinds)[number];
+/** 分录、期初辅助项的编号和名称最多几个字；员工借还款的工号、姓名照这个上限 */
+export const AUXILIARY_TEXT_MAX = 100;
 /** 正式报表的种类：资产负债表、利润表、现金流量表、试算平衡表 */
 export const reportKinds = ['balance', 'profit', 'cashflow', 'trial'] as const;
 /** 结账时存快照、归档时打包的三张报表（试算平衡表不存） */
@@ -87,8 +91,8 @@ export const settingsPatchSchema = z.strictObject({
 });
 const auxiliarySchema = z.strictObject({
   kind: z.enum(auxiliaryKinds),
-  id: z.string().trim().min(1).max(100),
-  name: z.string().trim().min(1).max(100),
+  id: z.string().trim().min(1).max(AUXILIARY_TEXT_MAX),
+  name: z.string().trim().min(1).max(AUXILIARY_TEXT_MAX),
 });
 const openingRowSchema = z.strictObject({
   accountCode: accountCodeSchema,

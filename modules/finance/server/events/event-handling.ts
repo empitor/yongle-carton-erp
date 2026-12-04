@@ -9,6 +9,7 @@ import type { Store } from '../../../core/server/index.js';
 import { exists, many, one } from '../../../core/server/index.js';
 import { dateSchema } from '../../../core/shared/index.js';
 import { periodSchema, versionSchema } from '../../shared/index.js';
+import { NO_TAX } from '../../shared/tax-rates.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { assertSourcesCaughtUp } from '../base/sync-health.js';
 import { documentMoney, theoreticalMoney } from '../base/amounts.js';
@@ -30,7 +31,14 @@ const BATCH_MAX = 200;
 const resolveInput = edit.extend({
   evidence: z.string().trim().max(1000).optional(),
   lines: z.array(evidenceLine).min(1).max(1000),
+  /** 单张补时逐行标的无税、不开票（和 lines 一一对应）：标了的行由服务端按 NO_TAX 记，税率来源记 no_tax */
+  noTax: z.array(z.boolean()).max(1000).optional(),
 });
+/** 无税、不开票的一行：金额照旧，税率和口径按 NO_TAX（单张标了的行、批量的“无税、不开票”共用） */
+const noTaxLine = (line: { exact: string }) => ({ exact: line.exact, ...NO_TAX });
+/** 单张补没收到外面给的税率来源时：标了无税的行记 no_tax，别的是人填的 manual */
+const noTaxSource = { rate: 'no_tax', mode: 'no_tax' };
+const manualSource = { rate: 'manual', mode: 'manual' };
 const batchInput = request.extend({
   items: z.array(z.strictObject({ id: recordId, version: versionSchema })).min(1).max(BATCH_MAX).optional(),
   partyId: recordId.optional(),
@@ -78,6 +86,8 @@ export class FinanceEventHandling {
       id = recordId.parse(rawId);
     assertSourcesCaughtUp(this.db);
     const input = resolveInput.parse(raw);
+    if (input.noTax && input.noTax.length !== input.lines.length) financeError('无税标记须与明细行数一致。');
+    const lines = input.lines.map((line, i) => (input.noTax?.[i] ? noTaxLine(line) : line));
     return financeWrite(this.store, user, { action: 'events.resolve', input: { ...input, id }, result: rows.fin_events }, () => {
       const before = readEvent(this.db, id);
       checkVersion(before, input.version);
@@ -85,8 +95,8 @@ export class FinanceEventHandling {
       assertSourceCurrent(this.db, before);
       const snapshot = readSnapshot(before);
       const doc = expectRow(snapshot.doc, '资料待补财务事件的单据快照');
-      if (!doc.lines || doc.lines.length !== input.lines.length) financeError('财务补充明细须与原单行数一致。');
-      const money = documentMoney(input.lines);
+      if (!doc.lines || doc.lines.length !== lines.length) financeError('财务补充明细须与原单行数一致。');
+      const money = documentMoney(lines);
       const delivery = before.source_kind === 'delivery';
       const status = delivery && before.revenue_recognition === 'invoice' ? 'waiting_invoice' : 'ready';
       const amount = delivery ? money.gross : money.net;
@@ -103,11 +113,11 @@ export class FinanceEventHandling {
       const resolved = {
         ...snapshot,
         money,
-        theoretical: snapshot.theoretical ?? theoreticalMoney(input.lines),
+        theoretical: snapshot.theoretical ?? theoreticalMoney(lines),
         evidence: input.evidence,
-        financialLines: input.lines,
+        financialLines: lines,
         missing: [],
-        taxSource: taxSource ?? input.lines.map(() => ({ rate: 'manual', mode: 'manual' })),
+        taxSource: taxSource ?? lines.map((_, i) => (input.noTax?.[i] ? noTaxSource : manualSource)),
       };
       updateEventSnapshot(this.db, id, resolved, { status: amount ? status : 'no_amount', amount_cents: amount, problem: null });
       const after = readEvent(this.db, id);
@@ -164,11 +174,11 @@ export class FinanceEventHandling {
         version: item.version,
         requestId: 'tax-batch:' + item.id + ':' + item.version,
         evidence: v.evidence,
-        lines: lines.map((line) => ({
-          exact: line.exact,
-          rate: v.noTax ? '0' : (v.rate ?? defaults?.tax_rate ?? line.rate),
-          mode: v.noTax ? '未税' : (v.mode ?? defaults?.tax_mode ?? line.mode),
-        })),
+        lines: lines.map((line) =>
+          v.noTax
+            ? noTaxLine(line)
+            : { exact: line.exact, rate: v.rate ?? defaults?.tax_rate ?? line.rate, mode: v.mode ?? defaults?.tax_mode ?? line.mode },
+        ),
       },
       lines.map((_, i) => ({
         rate: pick(v.rate, defaults?.tax_rate, snapshot.taxSource?.[i]?.rate),

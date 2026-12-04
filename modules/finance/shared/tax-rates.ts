@@ -9,6 +9,9 @@ import { readTaxRate } from '../../core/shared/index.js';
  *   而且只认半角写法（算金额只算半角），升级前抄进快照的全角、中间带空格的算没写清。
  */
 
+/** 无税、不开票的一行按什么记：税率 0、未税（单张补的“填成无税 / 不开票”和批量补的“无税、不开票”共用） */
+export const NO_TAX = { rate: '0', mode: '未税' } as const;
+
 /** 比例写成百分数文字：最多三位整数、六位小数（“13”“0.5”“36.5”），算的时候放大成整数 */
 const PERCENT_DECIMALS = 6;
 export const PERCENT_SCALE = 10n ** BigInt(PERCENT_DECIMALS);

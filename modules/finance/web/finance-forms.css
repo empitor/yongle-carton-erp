@@ -38,6 +38,35 @@
   white-space: nowrap;
 }
 
+/*
+ * 启用期初表（enable.tsx，窗口 xl）：科目列至少放得下“122101 员工借款”，金额四列 112px（到千万元），
+ * 按员工（部门、项目）记的行编号和名称两个框并排放在辅助明细一格里；窗口窄了（手机）整表横向滚动，不挤科目。
+ * 最小宽度 = 科目 180 + 辅助明细两个框约 180 + 金额 4×112 + 删除 36 + 各格右边距。
+ */
+.line-table.fb-opening table {
+  min-width: 900px;
+}
+.line-table.fb-opening td:first-child {
+  min-width: 180px;
+}
+.line-table.fb-opening td.num {
+  width: 112px;
+}
+.line-table .fb-aux-pair {
+  display: flex;
+  gap: var(--space-xs);
+}
+.line-table .fb-aux-pair input {
+  min-width: 0;
+}
+
+/* 一句提示里夹的链接（存货期初“去重做成本”）：全站链接默认随文字色，这里照结账清单“去处理”用强调色 */
+.fb-inline-link {
+  margin-left: var(--space-xs);
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+
 /* 合计行 */
 .line-table tr.fb-total td,
 .record-section tr.fb-total td {

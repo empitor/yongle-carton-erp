@@ -8,6 +8,7 @@ import { saveSettings } from './settings-api';
 import { costOptions, rateFields, revenueOptions, settingsBody, settingsInitial } from './settings-forms';
 import { FormDialog } from '../FormDialog';
 import type { Field } from '../form-values';
+import { StockOpeningAdvice, stockOpeningLabel, stockOpeningValue } from '../stock-opening';
 
 type Settings = FinData<'GET /finance/settings'>;
 
@@ -47,6 +48,24 @@ function CurrentSettings({ data }: { data: Settings }) {
           })}
         />
       </Section>
+    </FinSection>
+  );
+}
+
+/** 启用后常显：启用期初的存货科目和启用月成本里的存货期初对不对得上（只提示） */
+function StockOpening() {
+  const { data } = useFinRead(['GET /finance/opening/stock-check']);
+  const perms = useFinPerms();
+  if (!data || data.state === 'not_enabled') return null;
+  return (
+    <FinSection title="存货期初和总账">
+      {data.state === 'waiting_costing' && <Hint>启用月的成本算完以后，在这里对比两边的存货期初。</Hint>}
+      {data.rows.some((r) => r.difference) && (
+        <Hint tone="warning">
+          <StockOpeningAdvice canRedo={perms.close} />
+        </Hint>
+      )}
+      <Facts items={data.rows.map((r) => ({ label: stockOpeningLabel(r), value: stockOpeningValue(r) }))} />
     </FinSection>
   );
 }
@@ -117,6 +136,7 @@ export default function BasicTab({ head }: { head: HeadFn }) {
         </FinSection>
       )}
       {data && <CurrentSettings data={data} />}
+      {data?.startPeriod && <StockOpening />}
       {editing && data && (
         <FormDialog
           title="编辑财务设置"
