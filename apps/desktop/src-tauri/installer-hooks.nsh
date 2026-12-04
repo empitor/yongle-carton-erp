@@ -10,7 +10,7 @@
   File "/oname=$INSTDIR\yongle_erp_core.dll" "${CORE_DLL}"
 !macroend
 
-; 开机自启的登记（tauri-plugin-autostart 经 auto-launch 写在当前用户下，值名是 productName，即 ${PRODUCTNAME}）：
+; 开机自启的登记（autostart.rs 直接用 auto-launch，只写在当前用户下，值名是 productName，即 ${PRODUCTNAME}）：
 ; Run 里的启动命令，和任务管理器“启动应用”的开关 StartupApproved\Run。模板只删前一项，这里两项都删。
 ; 升级（/UPDATE）时不删，保留用户勾的选择。$UpdateMode 是模板在卸载程序 un.onInit 里设的变量
 !macro NSIS_HOOK_POSTUNINSTALL

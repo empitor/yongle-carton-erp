@@ -7,8 +7,10 @@ mod config;
 mod loading;
 mod notice;
 mod pages;
+mod permission;
 mod popup;
 mod report;
+mod retry;
 mod route;
 mod splash;
 mod tray;
@@ -92,11 +94,13 @@ fn builder(config: AppConfig) -> tauri::Builder<Wry> {
                 .build(),
         )
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(autostart::plugin())
         .manage(config)
         .manage(updater::Updates::new(open_capsule))
         .manage(splash::Splash::default())
+        .manage(retry::Retry::default())
         .setup(|app| {
+            // 托盘菜单的“开机自动启动”勾选要读登记，先建好
+            autostart::setup(app.handle())?;
             tray::build(app.handle())?;
             window::build_main(app.handle())?;
             // 开机自启：安静地待在托盘里，主窗口在后台加载好，点托盘图标才出来

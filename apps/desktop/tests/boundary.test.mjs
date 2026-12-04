@@ -61,11 +61,12 @@ function directDeps(kind) {
  * lib 是入口，其余由它用 mod 声明；启动器 launcher 是另一个程序，单独查。
  */
 const USES = {
-  lib: ['autostart', 'capsule', 'config', 'notice', 'pages', 'report', 'splash', 'tray', 'updater', 'window'],
+  lib: ['autostart', 'capsule', 'config', 'notice', 'pages', 'report', 'retry', 'splash', 'tray', 'updater', 'window'],
   tray: ['autostart', 'config', 'notice', 'report', 'updater', 'window'],
   autostart: ['report'],
-  window: ['capsule', 'config', 'loading', 'notice', 'pages', 'popup', 'report', 'route', 'splash'],
+  window: ['capsule', 'config', 'loading', 'notice', 'pages', 'permission', 'popup', 'report', 'retry', 'route', 'splash'],
   popup: ['loading', 'notice', 'report', 'route'],
+  permission: ['report', 'route'],
   loading: ['pages', 'report', 'route'],
   updater: ['autostart', 'config', 'notice', 'report'],
   capsule: ['report', 'route'],
@@ -75,6 +76,7 @@ const USES = {
   notice: [],
   pages: [],
   report: [],
+  retry: [],
 };
 const MODULES = Object.keys(USES);
 const SOURCES = ['launcher', ...MODULES].map((name) => `src/${name}.rs`).sort();
@@ -175,12 +177,13 @@ function pluginSources() {
 /** Tauri 会读、会合并的配置文件：tauri.conf.json 和测试版、平台版（.json、.json5、Tauri.*.toml） */
 const configFiles = () => readdirSync(tauriDir).filter((f) => /^tauri(\.[\w-]+)*\.conf\.json5?$|^Tauri(\.[\w-]+)*\.toml$/i.test(f));
 
-// serde_json 本来就随 tauri 一起编进来；配置里有插件设置（plugins.updater）时 generate_context! 要求直接依赖它
+// serde_json 本来就随 tauri 一起编进来；配置里有插件设置（plugins.updater）时 generate_context! 要求直接依赖它。
+// auto-launch 只写注册表的开机自启登记，不是 Tauri 插件、不碰网页（下面查插件注入脚本那条不用管它）
 test('运行时只依赖登记过的包', () => {
   assert.deepEqual(directDeps(null), [
+    'auto-launch',
     'serde_json',
     'tauri',
-    'tauri-plugin-autostart',
     'tauri-plugin-opener',
     'tauri-plugin-single-instance',
     'tauri-plugin-updater',

@@ -34,3 +34,10 @@ document.getElementById('export').addEventListener('click', async () => {
   await new Promise((done) => setTimeout(done, 1000));
   window.exportFile('送货单-yongle-shell-' + run + '.xlsx');
 });
+
+// 一次点击接连存两份：第一份马上存，第二份过几百毫秒、没有新的点击。WebView2 默认对第二份弹
+// “此网站尝试下载多个文件”，外壳对 ERP 站内直接放行（permission.rs），两份都该不经人点就落盘
+document.getElementById('export-twice').addEventListener('click', () => {
+  window.exportFile('yongle-shell-twice-' + run + '-1.xlsx');
+  setTimeout(() => window.exportFile('yongle-shell-twice-' + run + '-2.xlsx'), 400);
+});
