@@ -123,7 +123,7 @@ export class AssistantMemory {
     this.settings.set(userId, autoSaveName, on ? 'on' : 'off');
     return on;
   }
-  /** 账号删掉时把它的记忆和设置一起删（现在账号只能停用，没有删除；有了删除时调用这一个）。 */
+  /** 把一个账号的记忆和设置一起删。管理员删除账号（modules/accounts）现在不调它：账号模块在助手下层，被删账号的记忆和设置留着没人用，已知。 */
   forgetAccount(userId: string) {
     this.db.prepare('DELETE FROM assistant_memories WHERE user_id=?').run(userId);
     this.settings.forgetAccount(userId);

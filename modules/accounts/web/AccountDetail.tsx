@@ -4,7 +4,8 @@ import { levelName, levelOptions } from './account-confirms';
 import type { AccountsState } from './useAccounts';
 
 /**
- * 账号详情（右侧面板）。操作：重置密码最常用；停用是危险操作，收进“更多”；已停用的账号主操作是启用。
+ * 账号详情（右侧面板）。操作：重置密码最常用；停用、删除是危险操作，收进“更多”（已停用的账号“更多”里只有删除）；
+ * 已停用的账号主操作是启用。
  * 自己的账号、没进超级管理员模式时（changing 为 false）不显示操作和级别选择。
  */
 export default function AccountDetail({
@@ -25,11 +26,12 @@ export default function AccountDetail({
   const enable: RecordAction = { label: '启用', disabled: busy, onClick: () => accounts.enable(user) };
   const reset: RecordAction = { label: '重置密码', disabled: busy, onClick: () => accounts.resetPassword(user) };
   const disable: RecordAction = { label: '停用', danger: true, disabled: busy, onClick: () => accounts.disable(user) };
+  const remove: RecordAction = { label: '删除', danger: true, disabled: busy, onClick: () => accounts.remove(user) };
   const actions =
     self || !changing ? undefined : user.disabled ? (
-      <ActionBar primary={[enable]} secondary={[reset]} />
+      <ActionBar primary={[enable]} secondary={[reset]} more={[remove]} />
     ) : (
-      <ActionBar secondary={[reset]} more={[disable]} />
+      <ActionBar secondary={[reset]} more={[disable, remove]} />
     );
   return (
     <DetailPanel

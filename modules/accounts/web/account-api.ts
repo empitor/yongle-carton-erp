@@ -13,6 +13,9 @@ export const createAccount = (body: AccountApi['POST /auth/users']['body']) => a
 /** 启用、停用、改级别 */
 export const updateAccount = (id: string, patch: AccountApi['PUT /auth/users/:id']['body']) =>
   accounts('PUT /auth/users/:id', { params: { id }, body: patch });
+/** 删除账号（同名的忘记密码申请一起清掉）；不在本机时带本人密码 */
+export const deleteAccount = (id: string, password?: string) =>
+  accounts('DELETE /auth/users/:id', { params: { id }, body: password === undefined ? {} : { password } });
 /** 重置密码：生成临时密码 */
 export const resetAccountPassword = (id: string) =>
   accounts('POST /auth/users/:id/password', { params: { id }, body: {} });

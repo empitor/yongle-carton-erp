@@ -20,7 +20,7 @@ export class AssistantAccountSettings {
       )
       .run(userId, name, value, new Date().toISOString());
   }
-  /** 账号删掉时把它的设置一起删（现在账号只能停用，没有删除；有了删除时调用）。 */
+  /** 把一个账号的设置一起删（memory-store.ts 的 forgetAccount 调）；管理员删除账号时现在不调，已知。 */
   forgetAccount(userId: string) {
     this.db.prepare('DELETE FROM assistant_account_settings WHERE user_id=?').run(userId);
   }

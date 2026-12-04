@@ -1,9 +1,9 @@
 // 模拟从域名访问（请求带 X-Forwarded-For，服务器不当成本机管理员）：账号菜单“系统维护”输错密码、进入超级管理员模式，
-// 横幅和窗口说明同一句；助手删除卡片改选库存处理，另一页改过后旧卡片被拒。和 operations 同一组，接在它后面。全部虚构数据。
+// 横幅和窗口说明同一句；删除账号要再输本人密码（没填不能点、输错有提示）；助手删除卡片改选库存处理，另一页改过后旧卡片被拒。和 operations 同一组，接在它后面。全部虚构数据。
 import { BASE, SP, fail, login, ok, openAssistant, openChrome, passwordOf, reviewButtonsFit, step as stepOn } from './lib.mjs';
 // 超级管理员模式的说明：页面顶上的横幅和“系统维护”窗口是同一句（src/App.tsx、modules/admin/web/MaintenancePanel.tsx）
 const SUPER_SCOPE =
-  '可以做平时会被拦下的维护操作，比如管理账号，修改 AI 设置、提示词、消息接入和助手工具启停，查看和修改已归档的记录，删除已核对的单据和档案，撤销生产任务、完工和采购退货，批准超出订单数量的发货；删已核对的单据和档案时，每次仍要核对会一起处理的记录，并输本人密码确认。';
+  '可以做平时会被拦下的维护操作，比如管理账号，修改 AI 设置、提示词、消息接入和助手工具启停，查看和修改已归档的记录，删除已核对的单据和档案，撤销生产任务、完工和采购退货，批准超出订单数量的发货；删已核对的单据和档案时，每次仍要核对会一起处理的记录，并输本人密码确认；删除账号也要再输本人密码。';
 const adminPassword = passwordOf('虚构管理员');
 const remote = await openChrome({ width: 1440, height: 900, extraHTTPHeaders: { 'X-Forwarded-For': '203.0.113.9' } });
 const rp = remote.page;
@@ -63,6 +63,50 @@ await step('域名模式：系统维护进入超级管理员模式', async () =>
     fail('进入后再打开系统维护，没有显示已开启和“退出超级管理员模式”');
   await box.getByRole('button', { name: '取消', exact: true }).click();
   await box.waitFor({ state: 'detached', timeout: 5000 });
+});
+
+await step('域名模式：删除账号要再输本人密码', async () => {
+  if (!superOn) throw new Error('没进超级管理员模式，这一步没测');
+  // 删的是这里新建的账号，同组后面的流程还要用种子账号
+  const doomed = '虚构域名待删';
+  const made = await rcall('/api/auth/users', { name: doomed, password: 'Fictional-Remote-2026', level: 'viewer' });
+  if (made.status !== 201) throw new Error('建待删账号失败：' + JSON.stringify(made.body));
+  const exists = async () => (await rcall('/api/auth/users')).body.users.some((u) => u.name === doomed);
+  await rp.goto(BASE + '#accounts');
+  await rp.locator('.record-row', { hasText: doomed }).click();
+  await rp.locator('.detail-panel summary', { hasText: '更多' }).click();
+  await rp.locator('.detail-panel [role="menuitem"]', { hasText: '删除' }).click();
+  const box = rp.locator('[role="dialog"][aria-modal="true"]').last();
+  await box.getByRole('heading', { name: '删除账号' }).waitFor();
+  const password = box.getByLabel('输入本人密码确认删除');
+  const confirm = box.getByRole('button', { name: '删除账号', exact: true });
+  if (!(await password.count())) fail('从域名访问时删除账号的确认窗没有本人密码栏');
+  if (!(await confirm.isDisabled())) fail('没填本人密码时“删除账号”按钮能点');
+  await rp.waitForTimeout(300);
+  await rshot('删除账号-确认窗');
+  // 输错：服务端的说法显示在窗里，窗不关、账号还在
+  await password.fill('虚构的错误密码');
+  await confirm.click();
+  await box.getByText('当前账号密码不正确').waitFor({ timeout: 8000 });
+  await rshot('删除账号-输错密码');
+  if (!(await box.isVisible()) || !(await exists())) fail('输错密码后确认窗关了或账号没了');
+  else ok('从域名访问删除账号：输错密码有提示，窗不关，账号还在');
+  // 取消再点删除：新窗里密码栏是空的，也不挂着上一次的报错（不多输错，本人密码每个会话只能错 5 次）
+  await box.getByRole('button', { name: '取消', exact: true }).click();
+  await box.waitFor({ state: 'detached', timeout: 5000 });
+  await rp.locator('.detail-panel summary', { hasText: '更多' }).click();
+  await rp.locator('.detail-panel [role="menuitem"]', { hasText: '删除' }).click();
+  await box.getByRole('heading', { name: '删除账号' }).waitFor();
+  if (await rp.getByText('当前账号密码不正确').count()) fail('取消后再点删除，页面上还挂着上一次的“当前账号密码不正确”');
+  else if (await password.inputValue()) fail('取消后再点删除，密码栏里还留着上次输的密码');
+  else ok('从域名访问删除账号：取消后再打开，旧报错和旧密码都没了');
+  // 输对：窗关掉，列表里没有了
+  await password.fill(adminPassword);
+  await confirm.click();
+  await box.waitFor({ state: 'detached', timeout: 8000 });
+  await rp.locator('.record-row', { hasText: doomed }).waitFor({ state: 'detached', timeout: 8000 });
+  if (await exists()) fail('输对本人密码后账号还在');
+  else ok('从域名访问删除账号：确认窗有本人密码栏、没填不能点，输对后删掉');
 });
 
 await step('域名模式：助手删除卡片改选库存处理，旧卡片不能按新选项执行', async () => {

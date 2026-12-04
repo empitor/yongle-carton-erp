@@ -65,6 +65,11 @@ export type AccountApi = {
   /** 建号成功回 201 */
   'POST /auth/users': { body: z.input<typeof accountCreateSchema>; response: Users };
   'PUT /auth/users/:id': { body: z.input<typeof accountUpdateSchema>; response: Users };
+  /**
+   * 删除账号：同名的忘记密码申请一起清掉，所以两张表都回。
+   * 不是本机管理员（从域名访问）时要带 password（本人密码），本机管理员不用带
+   */
+  'DELETE /auth/users/:id': { body: { password?: string }; response: Users & Requests };
   /** 发临时密码：明文只这一次 */
   'POST /auth/users/:id/password': { body: Empty; response: Requests & { temporaryPassword: string } };
   'GET /auth/requests': { response: Requests };

@@ -13,6 +13,7 @@ const accounts: UiAction[] = [
   { capability: 'accounts', record: '账号申请', verb: '拒绝', labels: ['拒绝'], api: 'POST /auth/requests/:id/reject', service: 'accountRouter' },
   { capability: 'accounts', record: '账号', verb: '新建', labels: ['新建账号'], api: 'POST /auth/users', service: 'accountRouter' },
   { capability: 'accounts', record: '账号', verb: '改级别或停用', labels: ['停用', '启用'], api: 'PUT /auth/users/:id', service: 'accountRouter' },
+  { capability: 'accounts', record: '账号', verb: '删除', labels: ['删除', '删除账号'], api: 'DELETE /auth/users/:id', service: 'accountRouter' },
   { capability: 'accounts', record: '账号', verb: '重置密码', labels: ['重置密码'], api: 'POST /auth/users/:id/password', service: 'accountRouter' },
 ];
 

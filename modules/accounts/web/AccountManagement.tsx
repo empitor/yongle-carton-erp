@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
-import { ConfirmDialog, FormMessage, ListSummary, PageHeading, SuperModeNotice, useAuthState } from '../../core/web/index';
-import { ApproveDialog, CreateDialog, TemporaryPassword } from './AccountDialogs';
+import { FormMessage, ListSummary, PageHeading, SuperModeNotice, useAuthState } from '../../core/web/index';
+import { AccountConfirm, ApproveDialog, CreateDialog, TemporaryPassword } from './AccountDialogs';
 import type { AccountRequestView } from '../shared/index';
 import AccountDetail from './AccountDetail';
 import { AccountTable, RequestTable } from './AccountTables';
@@ -109,17 +109,13 @@ function AccountOverlays({ accounts, approving, setApproving, creating, setCreat
   return (
     <>
       {confirm && (
-        <ConfirmDialog
-          title={confirm.title}
-          confirmLabel={confirm.action}
-          danger={confirm.danger}
+        <AccountConfirm
+          confirm={confirm}
           busy={busy}
           error={error}
           close={accounts.closeConfirm}
-          onConfirm={accounts.runConfirm}
-        >
-          <p>{confirm.text}</p>
-        </ConfirmDialog>
+          run={(password) => void accounts.runConfirm(password)}
+        />
       )}
       {temporary && (
         <TemporaryPassword name={temporary.name} password={temporary.password} close={accounts.closeTemporary} />

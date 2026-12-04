@@ -2,19 +2,24 @@ import type { AccountRequestView, AccountView } from '../shared/index';
 import { accountLevelNames, accountLevels, type AccountLevel } from '../../core/shared/index';
 import {
   approveRequest,
+  deleteAccount,
   rejectRequest,
   resetAccountPassword,
   updateAccount,
   type AccountResult,
 } from './account-api';
 
-/** 要先确认的一步：确认窗的标题、说明、按钮，确认后办的事 */
+/**
+ * 要先确认的一步：确认窗的标题、说明、按钮，确认后办的事。
+ * stepUp：不在本机（从域名访问）时要再输本人密码，确认窗多一栏密码，输的密码交给 run；本机管理员不用输，run 拿到 undefined
+ */
 export type Confirm = {
   title: string;
   text: string;
   action: string;
   danger?: boolean;
-  run: () => Promise<void>;
+  stepUp?: boolean;
+  run: (password?: string) => Promise<void>;
 };
 /** 办完以后：发了临时密码的弹窗给人看（issued），别的在页面底部提示一句（changed） */
 export type AccountDone = {
@@ -63,6 +68,14 @@ export const disableConfirm = (user: AccountView, done: AccountDone): Confirm =>
   action: '停用',
   danger: true,
   run: async () => done.changed(await updateAccount(user.id, { disabled: true }), '已停用 ' + user.name + '。'),
+});
+export const deleteConfirm = (user: AccountView, done: AccountDone): Confirm => ({
+  title: '删除账号',
+  text: `删除后 ${user.name} 立即下线，账号不能恢复。经手的单据和修改历史照旧保留；这个名字以后可以重新建号，但算新账号。`,
+  action: '删除账号',
+  danger: true,
+  stepUp: true,
+  run: async (password) => done.changed(await deleteAccount(user.id, password), '已删除 ' + user.name + '。'),
 });
 export const levelConfirm = (user: AccountView, level: AccountLevel, done: AccountDone): Confirm => {
   const to = levelName(level);
