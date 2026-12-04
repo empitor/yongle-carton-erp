@@ -291,6 +291,9 @@ export function turnRecord(text, said, usage, since) {
     executed: facts.flatMap((x) => x.executed ?? []).map((e) => e.label),
     cards,
     exports: replies.flatMap((m) => m.exports ?? []),
+    // 调命令前先说的话、联网搜到和读过的网页：存在消息里只给页面看（chat/turn-trail.ts）
+    interim: replies.flatMap((m) => m.interim ?? []),
+    sources: replies.flatMap((m) => m.sources ?? []),
     turnError: replies.some((m) => m.error),
     limit: replies.some((m) => m.limit),
     ms: said.ms,

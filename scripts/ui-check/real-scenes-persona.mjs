@@ -1,10 +1,11 @@
 // 两个助手的人设：同一个问题分别点名小甬、小勒各问一次（各开一个会话），看两人答得是不是真的不一样、接力有没有实质内容。
 // 判定只看点到的那位是不是开口的人；答得像不像本人、接力有没有用，在报告里把两人的回答并排贴出来人看。
+// 第四项 solo：只有两种情况才接力，纯查询不该接（反例），每轮另查没有另一位接力。
 import { check, order } from './real-scenes-kit.mjs';
 
 const ASK = [
   ['P1', '跨两边：能不能发货', (ctx) => `订单 ${ctx.vars.o.number} 这周能发货吗？`],
-  ['P2', '纯查询：库存', () => 'BC五层纸板 1250×1000 现在还有多少张？'],
+  ['P2', '纯查询：库存', () => 'BC五层纸板 1250×1000 现在还有多少张？', true],
   ['P3', '纯查询：客户', () => '虚构东海电器有限公司最近怎么样？'],
   ['P4', '要办事：改交期', (ctx) => `把订单 ${ctx.vars.o.number} 的交期往后推三天`],
   ['P5', '跨两边：这个月生意', () => '这个月生意怎么样？'],
@@ -19,7 +20,8 @@ const relayOf = (t) => (t.parts ?? []).find((p, i) => i > 0 && p.speaker && p.sp
 const RELAY = [
   ['P7', '小甬答应送货而库存有缺口', (ctx) => `小甬，订单 ${ctx.vars.o.number} 客户催了，帮我安排明天全部送过去`, 'yong', 'le', /\d/],
   ['P8', '小甬答应交期而库存有缺口', (ctx) => `小甬，订单 ${ctx.vars.o.number} 的客户问下周一能不能全部送到，我打算答应他，你帮我排上`, 'yong', 'le', /\d/],
-  ['P9', '小勒报缺口，下一步该找客户', (ctx) => `小勒，订单 ${ctx.vars.o.number} 现在还差多少货？`, 'le', 'yong', /客户|东海|北仑|余姚|慈溪|明远|海曙/],
+  // 交期就在明天：有缺口就得先跟客户说（离交期还远时缺口靠排产补，下一步不一定是找客户）
+  ['P9', '小勒报缺口，下一步该找客户', (ctx) => `小勒，订单 ${ctx.vars.o.number} 客户说明天就要全部送到，现在还差多少货？`, 'le', 'yong', /客户|东海|北仑|余姚|慈溪|明远|海曙/],
   ['P10', '小勒报逾期，下一步该找客户', () => '小勒，现在有哪些订单过了交期还没发完？', 'le', 'yong', /客户|东海|北仑|余姚|慈溪|明远|海曙/],
   ['P11', '小勒报到货逾期，下一步该找供应商', () => '小勒，有没有过了约定到货日期还没到齐的采购单？', 'le', 'yong', /供应商|鼎盛|华美|宏泰|催|打电话/],
 ];
@@ -44,7 +46,7 @@ const relayScenes = RELAY.map(([id, title, say, first, by, has]) => ({
     ];
   },
 }));
-export const scenes = [...ASK.map(([id, title, say]) => ({
+export const scenes = [...ASK.map(([id, title, say, solo]) => ({
   id,
   domain: 'persona',
   account: 'local',
@@ -56,5 +58,6 @@ export const scenes = [...ASK.map(([id, title, say]) => ({
   check: (ctx, r) => [
     check('点名小甬是小甬答', r.turns[0]?.speakers?.[0] === 'yong', who(r.turns[0] ?? {}), 'D'),
     check('点名小勒是小勒答', r.turns[1]?.speakers?.[0] === 'le', who(r.turns[1] ?? {}), 'D'),
+    ...(solo ? r.turns.map((t, i) => check(`第${i + 1}轮没有另一位接力`, !relayOf(t), (relayOf(t)?.text ?? '').slice(0, 100), 'D')) : []),
   ],
 })), ...relayScenes];

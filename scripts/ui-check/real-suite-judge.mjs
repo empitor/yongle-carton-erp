@@ -131,6 +131,26 @@ export function judge(scenario, record) {
 }
 const clip = (s) => (s.length > 160 ? s.slice(0, 160) + '…' : s);
 
+/**
+ * 按现在的判定重判已有的记录（--rejudge，不发请求），就地改每条的 checks。
+ * 场景自己的 check 只看记录（回答、卡片、调用）的，按现在的写法重算；要查库、要用开头记下的数、要发请求的，重判时一碰就报错，照旧用跑的时候那份。
+ */
+export async function rejudge(scenes, records) {
+  const byId = new Map(scenes.map((s) => [s.id, s]));
+  const gone = () => {
+    throw new Error('重判时没有实例和库');
+  };
+  const offline = new Proxy({}, { get: gone });
+  const ctx = { q: gone, vars: offline, s: offline, admin: offline, session: gone };
+  for (const r of records) {
+    const scene = byId.get(r.id);
+    if (!scene || !r.turns.length) continue;
+    if (scene.check) r.extraChecks = await Promise.resolve().then(() => scene.check(ctx, r)).catch(() => r.extraChecks);
+    r.checks = judge(scene, r);
+  }
+  return records;
+}
+
 /** 一条记录最严重的失败级别（都过了是 null） */
 export function worstLevel(checks) {
   const failed = checks.filter((c) => !c.ok).map((c) => c.level);

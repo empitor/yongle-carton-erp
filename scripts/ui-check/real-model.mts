@@ -5,16 +5,44 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { uploadPurposes } from '../../modules/ai/shared/index.ts';
-import { watchUpstream, type Cuts, type Traffic } from './real-model-traffic.mts';
+import { watchUpstream, type Cuts, type FileTraffic, type Traffic } from './real-model-traffic.mts';
 import { failureOf, toolCallScenarios } from './real-tool-calls.mts';
 
 const { AiSettingsManager, defaultAiSettingsPath } = await import('../../modules/ai/server/index.ts');
+const { credentialProtection } = await import('../../modules/core/server/index.ts');
 type Settings = InstanceType<typeof AiSettingsManager>;
+type Protector = typeof credentialProtection.protector;
+
+/**
+ * 真实模型实例的密钥保护器：照用平台的（Windows 是 DPAPI），只是同一份密文解开后留在这个进程的内存里。
+ * 每次请求都要解密，Windows 上每次解密起一个 PowerShell（限时 15 秒）；开发机忙时一次就要十几秒、时好时坏地超时。
+ * 所以只解一次，解不开最多再试五次。
+ */
+function cachingProtector(base: Protector): Protector {
+  let last: { ciphertext: string; plain: string } | null = null;
+  return {
+    protect: (secret) => base.protect(secret),
+    unprotect: (ciphertext) => {
+      if (last?.ciphertext === ciphertext) return last.plain;
+      for (let attempt = 1; ; attempt++) {
+        try {
+          last = { ciphertext, plain: base.unprotect(ciphertext) };
+          return last.plain;
+        } catch (error) {
+          if (attempt >= 6) throw error;
+        }
+      }
+    },
+  };
+}
 
 export async function createRealModelSettings() {
   let calls = 0;
   const upstream: Traffic[] = [];
   const cuts: Cuts = { left: 0, afterBytes: 800 };
+  const files: FileTraffic = { uploaded: [], deletes: [], testing: new Set() };
+  /** 测试入口 drop-files 删过的文件编号（同一份不删两次） */
+  const dropped = new Set<string>();
   const fake = process.env.UI_CHECK_FAKE_DEEPSEEK === '1';
   let settings: Settings;
   if (fake) {
@@ -24,11 +52,11 @@ export async function createRealModelSettings() {
       asrText: '测试订单五百只',
       pages: { 'https://api-docs.deepseek.com/zh-cn/': { title: 'DeepSeek API 文档（虚构）', content: '# 虚构正文' } },
     });
-    settings = new AiSettingsManager({ protector: testProtector, transport: watchUpstream((request) => (calls++, deepseek.transport(request)), upstream, cuts) });
+    settings = new AiSettingsManager({ protector: testProtector, transport: watchUpstream((request) => (calls++, deepseek.transport(request)), upstream, cuts, files) });
     settings.saveKey({ apiKey: deepseek.key, expectedRevision: settings.view().revision });
   } else {
     // 和程序正式用的一样直接 fetch，只多数一下发了几次
-    settings = new AiSettingsManager({ file: defaultAiSettingsPath(), transport: watchUpstream((request) => (calls++, fetch(request)), upstream, cuts) });
+    settings = new AiSettingsManager({ file: defaultAiSettingsPath(), protector: cachingProtector(credentialProtection.protector), transport: watchUpstream((request) => (calls++, fetch(request)), upstream, cuts, files) });
   }
   return {
     settings,
@@ -41,6 +69,25 @@ export async function createRealModelSettings() {
       cuts.left = Math.max(0, Math.min(10, Math.floor(times) || 0));
       if (afterBytes && afterBytes > 0) cuts.afterBytes = Math.floor(afterBytes);
       return { ...cuts };
+    },
+    /** 文件接口的记录：上传了几份、每次删文件请求的状态码（test 是测试入口删的）；clear 时看完清掉 */
+    files: (clear: boolean) => {
+      const seen = { uploads: files.uploaded.length, deletes: [...files.deletes] };
+      if (clear) {
+        files.uploaded.splice(0);
+        files.deletes.splice(0);
+      }
+      return seen;
+    },
+    /** 把记下的、还没删过的上传在 DeepSeek 上删掉（模拟到期），程序本地还当它在：看程序会不会从本地原件重传 */
+    dropFiles: async () => {
+      const ids = files.uploaded.filter((id) => !dropped.has(id));
+      for (const id of ids) {
+        dropped.add(id);
+        files.testing.add(id);
+        await settings.deleteFile(id);
+      }
+      return { dropped: ids.length };
     },
     upstreamErrors: () => upstream.splice(0).filter((t) => t.status >= 400).map((t) => ({ status: t.status, message: t.error ?? '' })),
   };
@@ -68,6 +115,7 @@ function fakeAnswer(raw: unknown) {
   if (text.includes('priceA'))
     return { priceA: '1.3', priceB: '0.7312', dateA: '2026-12-01', merged: '虚构客户甲 采购订单（测试数据，不是真实订单）', hidden: 'HX-7731' };
   if (text.includes('qtyB')) return { qtyB: '800', imageText: '虚构样箱' };
+  if (text.includes('接口连通测试')) return { ok: true };
   return { ok: true, answer: '虚构回答' };
 }
 
@@ -86,6 +134,7 @@ const queryBody = z.object({ query: z.coerce.string() });
 const urlBody = z.object({ url: z.coerce.string() });
 const cutBody = z.object({ times: z.unknown().optional(), afterBytes: z.unknown().optional() });
 const agentBody = z.object({ session: z.unknown().optional() });
+const filesBody = z.object({ clear: z.boolean().optional() });
 const sessionValues = z.record(z.string(), z.unknown());
 
 /** 不带工具、不开思考问一句，回答按 JSON 解析（去掉代码围栏）。产品里没有要 JSON 输出的对话了，只有这个冒烟脚本这样问。 */
@@ -125,14 +174,16 @@ function steps(model: RealModel): Record<string, Step> {
     }),
     balance: async () => {
       const b = await settings.balance();
-      return { available: b.available, currency: b.balances[0]?.currency ?? null };
+      // total 是账户余额（元），跑一组前后各查一次，差额就是这组的实际花费
+      return { available: b.available, currency: b.balances[0]?.currency ?? null, total: b.balances[0]?.total ?? null };
     },
+    // 只验证接口通：让模型原样照抄一行固定的 JSON，冒烟脚本再核对抄得一字不差
     chat: () =>
       askJson(
         settings,
         [
-          { role: 'system', content: '只输出一个 JSON 对象。' },
-          { role: 'user', content: '回复 {"ok":true}' },
+          { role: 'system', content: '这是接口连通测试。把用户给的那一行 JSON 原样输出：不改键名和值、不加代码围栏、不加任何解释。' },
+          { role: 'user', content: '{"ok":true}' },
         ],
         1000,
       ),
@@ -201,7 +252,8 @@ function answerStep(req: IncomingMessage, step: Step, send: (status: number, bod
 }
 /**
  * /__real-smoke/<步骤>、/__real-smoke/count、/__real-smoke/traffic（拿走记下的对话请求摘要）和 /__real-smoke/cut（{ times, afterBytes? }：
- * 接下来几次流式对话请求半路掐断）；只认登录了的超级管理员。处理了返回 true。
+ * 接下来几次流式对话请求半路掐断）、/__real-smoke/files（{ clear? }：上传了几份、删文件请求的状态码）和 /__real-smoke/drop-files
+ * （把记下的上传在 DeepSeek 上删掉，模拟到期）；只认登录了的超级管理员。处理了返回 true。
  * agent 给了时多一个 /__real-smoke/agent：全量测试（real-suite.mjs）不重启实例临时调会话上下文的几个数，
  * body 是 { session?: { compactAboveTokens?, retainTokens?, … } | null }；只给“压缩真的跑一次”那条场景用，null 恢复默认。
  */
@@ -210,6 +262,8 @@ export function realSmokeHandler(model: RealModel, actorOf: (req: IncomingMessag
     ...steps(model),
     traffic: async () => model.traffic(),
     cut: withBody(cutBody, async (body) => model.cut(Number(body.times), Number(body.afterBytes))),
+    files: withBody(filesBody, async (body) => model.files(body.clear === true)),
+    'drop-files': () => model.dropFiles(),
     ...(agent ? { agent: agentStep(agent) } : {}),
   };
   return (req: IncomingMessage, res: ServerResponse) => {

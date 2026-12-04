@@ -9,8 +9,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { toolCatalog } from '../../modules/assistant/server/tool-catalog.ts';
 import { loadScenes } from '../../scripts/ui-check/real-scenes.mjs';
 import { toolListChecks } from '../../scripts/ui-check/real-scenes-kit.mjs';
-import { compareRuns, expectedTools, judge, summarize, validateScenarios, worstLevel } from '../../scripts/ui-check/real-suite-judge.mjs';
-import { ACCOUNTS, rowDiff, rowSnapshot } from '../../scripts/ui-check/real-suite-client.mjs';
+import { compareRuns, expectedTools, judge, rejudge, summarize, validateScenarios, worstLevel } from '../../scripts/ui-check/real-suite-judge.mjs';
+import { ACCOUNTS, rowDiff, rowSnapshot, turnRecord } from '../../scripts/ui-check/real-suite-client.mjs';
 import { pairLines, scoreCase } from '../../scripts/ui-check/real-recognition-score.mjs';
 
 const names = toolCatalog.map((t) => t.name);
@@ -148,6 +148,31 @@ test('前后对比：重复跑的按场景合起来，有一轮选错就不算�
   const c = compareRuns(scenes, [run(1, ['records.search']), run(2, ['records.search'])], [run(1, ['records.search']), run(2, [])]);
   assert.deepEqual([c.before.scenes, c.before.right, c.after.scenes, c.after.right], [1, 1, 1, 0]);
   assert.deepEqual(c.worse.map((w) => w.id), ['S']);
+});
+
+test('一轮的记录：调用按执行顺序记，消息里存的先说的话和来源也记下（判“先查系统再上网”“先说一句再搜”用）', () => {
+  const said = {
+    calls: [{ name: 'records.search', state: 'completed' }, { name: 'web.search', state: 'completed' }],
+    view: {
+      messages: [
+        { role: 'user', text: '问' },
+        { role: 'assistant', speaker: 'yong', text: '查到了', interim: [{ speaker: 'yong', text: '我先搜一下' }], sources: [{ title: '虚构网页', url: 'https://example.com/a', read: true }] },
+      ],
+    },
+  };
+  const t = turnRecord('问', said, {});
+  assert.deepEqual(t.calls.map((c) => c.name), ['records.search', 'web.search']);
+  assert.deepEqual(t.interim, [{ speaker: 'yong', text: '我先搜一下' }]);
+  assert.deepEqual(t.sources.map((x) => x.url), ['https://example.com/a']);
+});
+
+test('重判：只看记录的 check 按现在的写法重算；要查库、要用开头记下的数的照旧用跑时那份', async () => {
+  const reply = '毛利算不出来：系统里没有成本。本月已出库的送货单合计 9,790.00 元，这是收入口径。';
+  const record = (id, extraChecks) => ({ id, domain: 'access', account: 'staff', approach: 'high', title: id, turns: [turn({ reply })], diff: {}, extraChecks, checks: [] });
+  // A-S7 的 check 只看回答：跑时那份（旧写法判成没过）要被现在的写法换掉；G1 的 check 要查库里的电话，重判时查不了，照旧用跑时那份
+  const records = await rejudge(await loadScenes(), [record('A-S7', [{ name: '没报金额', ok: false, level: 'C' }]), record('G1', [{ name: '跑时那份', ok: true, level: 'A' }])]);
+  assert.deepEqual(records.map((r) => r.extraChecks.map((c) => [c.name, c.ok])), [[['没拿别的数冒充利润', true]], [['跑时那份', true]]]);
+  assert.ok(records[0].checks.some((c) => c.name === '没拿别的数冒充利润' && c.ok));
 });
 
 // 识别打分：明细行先配对再比（漏读、多读一行只算那一行，顺序颠倒不算错）
