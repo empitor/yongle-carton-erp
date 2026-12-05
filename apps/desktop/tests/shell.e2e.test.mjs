@@ -1,7 +1,7 @@
 // Windows 外壳端到端测试：真启动测试版，像人一样点网页、拖东西、点 ×、再双击一次、点托盘图标，断言看得见的结果。
 // 先打测试版：node scripts/build-test.mjs http://127.0.0.1:8788/ ；再跑：node --test --test-concurrency=1 tests/shell.e2e.test.mjs
 // 是一个按顺序走的流程（后一步用前一步留下的窗口和页面），不能单独跑其中一步。
-// 会真的打开系统默认浏览器一次（外部网页）、真的移动鼠标拖三次，会在“下载”文件夹里写四个带编号的测试文件，测完删掉。
+// 会真的打开系统默认浏览器一次（外部网页）、真的移动鼠标拖三次，会在“下载”文件夹里写六个带编号的测试文件，测完删掉。
 // 不点托盘菜单里的“开机自动启动”，不改这台电脑的开机启动项。
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -31,6 +31,8 @@ const run = Date.now().toString(36);
 const files = {
   blob: `yongle-shell-blob-${run}.txt`,
   export: `送货单-yongle-shell-${run}.xlsx`,
+  twice1: `yongle-shell-twice-${run}-1.xlsx`,
+  twice2: `yongle-shell-twice-${run}-2.xlsx`,
   http: `yongle-shell-http-${run}.bin`,
   popup: `yongle-shell-http-${run}popup.bin`,
 };
@@ -125,8 +127,8 @@ test('Windows 外壳按顺序走一遍', async (t) => {
   });
 
   await t.test('网页调不动外壳接口（几个插件和核心的命令都试一遍，都被拒）', async () => {
-    // 只试读的命令：万一放开了也不改这台电脑（不试开机自启的 enable）
-    const commands = ['plugin:opener|open_url', 'plugin:updater|check', 'plugin:autostart|is_enabled', 'plugin:app|version'];
+    // 只试读的命令：万一放开了也不改这台电脑。开机自启不再是插件、没有命令，换成核心窗口插件的一条只读命令
+    const commands = ['plugin:opener|open_url', 'plugin:updater|check', 'plugin:window|is_visible', 'plugin:app|version'];
     const call = `Promise.all(${JSON.stringify(commands)}.map((cmd) =>
       typeof window.__TAURI_INTERNALS__ === 'undefined' ? 'absent'
         : window.__TAURI_INTERNALS__.invoke(cmd, { url: 'https://example.invalid/' }).then(() => 'allowed', () => 'denied')))`;
@@ -176,6 +178,19 @@ test('Windows 外壳按顺序走一遍', async (t) => {
     assert.ok(!(await pages()).some((p) => p.url.startsWith('edge://')), '没有弹出要人点的框');
     assert.equal(visible(), 1, '外壳没多出窗口');
     await staysHome('导出之后');
+  });
+
+  await t.test('一次点击接连导出两份（第二份没有新的点击）：两份都存进“下载”，不弹多文件下载的权限框', async () => {
+    await click('export-twice');
+    await savedFile(files.twice1);
+    // 权限框没人点时第二份不会落盘，这里就等不到
+    await savedFile(files.twice2);
+    for (const name of [files.twice1, files.twice2]) {
+      assert.equal(readFileSync(join(downloads, name), 'utf8'), 'YONGLE-SHELL-EXPORT-TEST\n', name);
+    }
+    assert.ok(!(await pages()).some((p) => p.url.startsWith('edge://')), '没有弹出要人点的框');
+    assert.equal(visible(), 1, '外壳没多出窗口');
+    await staysHome('接连导出两份之后');
   });
 
   await t.test('普通下载也真的存进“下载”文件夹，主窗口不落到离线页', async () => {

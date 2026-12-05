@@ -1,7 +1,8 @@
-import { serverBusy, signedOutMessage, userError } from '../shared/index';
+import { APP_VERSION_HEADER, serverBusy, signedOutMessage, userError } from '../shared/index';
 import { authChanged, freshAuthState, knownCsrf, rememberAuthState, type AuthState } from './auth-state';
 import { reportPageProblem, reportingPageProblems, startProblemReports } from './problem-report';
 import { readBody, readJson, textField, trustedReply, unreadable } from './read-body';
+import { inFlight, noticeServerVersion } from './server-upgrade';
 import { parseSessionState, readSessionResponse } from './slots';
 
 /* 发请求、读响应：网络出错和非 JSON 响应换成中文，401 回到登录，写入带页面凭证。登录状态本身在 auth-state.ts。 */
@@ -22,13 +23,16 @@ export const networkUnavailable = '连不上服务器，请检查网络后再试
 export async function request(input: string, init?: RequestInit, { quiet = false } = {}): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(input, { ...init, redirect: 'error' });
+    // 记着在途：服务器升级后不在请求没回来、批量操作逐条发的空当里刷新页面（server-upgrade.ts）
+    response = await inFlight(fetch(input, { ...init, redirect: 'error' }));
   } catch (e) {
     const name = textField(e, 'name');
     if (name === 'AbortError' || name === 'TimeoutError') throw e;
     if (!quiet) reportPageProblem({ kind: 'network', message: networkUnavailable, method: init?.method, path: input });
     throw Object.assign(new TypeError(networkUnavailable), { code: 'network', cause: e });
   }
+  // 导航数字、登录状态定时经过这里（页面藏着也照样发）：服务器换了版本就记下，由 server-upgrade.ts 决定什么时候刷新
+  noticeServerVersion(response.headers.get(APP_VERSION_HEADER));
   if (!quiet && !response.ok) reportFailedResponse(input, init?.method, response);
   return response;
 }

@@ -5,7 +5,7 @@ export { call } from './call';
 export { default as BrandLogo } from './BrandLogo';
 export { default as Combobox } from './Combobox';
 export { emit, listen, notify, readNotice } from './events';
-export { refreshOnReturn } from './return-refresh';
+export { pageRefresh } from './page-refresh';
 export type { NoticeDetail, NoticeTone } from './events';
 export { default as ConfirmDialog, useConfirm } from './ConfirmDialog';
 export { DataRow, DataTable, SelectAll, SelectRow, col, mon } from './DataTable';
