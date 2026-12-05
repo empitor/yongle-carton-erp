@@ -1,9 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Check } from 'lucide-react';
 import { useBackLayer } from './back-layers';
 import { imeKey } from './ime-keys';
 import { hidePopup, placePopup, screenView, type Rect } from './popup-position';
-
-export type ComboOption = { value: string; label: string; hint?: string; keywords?: string };
+import { comboMatches, type ComboOption } from './combobox-matches';
 
 /** 列表最宽取输入框宽和这个里大的、最高这么多（超出在列表里滚） */
 const LIST_MIN_WIDTH = 280,
@@ -14,6 +14,7 @@ const LIST_MIN_WIDTH = 280,
  * 列表放进浏览器顶层、按输入框在屏幕上的位置摆（modules/core/web/popup-position.ts，和“更多”菜单同一套），
  * 不被明细表、窗口正文、详情面板截掉；手机弹出键盘时只按键盘上面那块摆。任何一层滚动、窗口变大小都跟着重摆，
  * 输入框滚出能看见的范围时收起。安卓返回键先收起列表、再关窗口。
+ * 打开时指着当前选中的那项、滚到能看见，上下键从它走；当前值那项打勾。打了字指着第一条匹配。
  */
 export default function Combobox({
   value,
@@ -46,16 +47,17 @@ export default function Combobox({
   // 列表在浏览器顶层，盖在页面弹层和展开的助手上面
   useBackLayer(close, { active: open, abovePage: true });
   const selected = options.find((o) => o.value === String(value));
-  const { matches, hidden } = useMemo(() => {
-    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const all = options.filter((o) => {
-      const text = (o.label + ' ' + (o.hint || '') + ' ' + (o.keywords || '')).toLowerCase();
-      return terms.every((t) => text.includes(t));
-    });
-    // 只画前 50 条，选项再多也不卡；其余的靠搜索找到。
-    return { matches: all.slice(0, 50), hidden: Math.max(0, all.length - 50) };
-  }, [options, query]);
-  useListPlacement(open, listRef, input, matches.length + '/' + hidden, close);
+  const { matches, before, after, start } = useMemo(
+    () => comboMatches(options, query, String(value)),
+    [options, query, value],
+  );
+  useListPlacement(open, listRef, input, before + '/' + matches.length + '/' + after, close);
+  // 刚打开：指着的那项（当前值）滚到列表中间；声明在 useListPlacement 后面，摆好位置、定了高再滚
+  useLayoutEffect(() => {
+    const list = listRef.current,
+      item = list?.querySelector<HTMLElement>('li.active');
+    if (open && list && item) list.scrollTop = item.offsetTop - (list.clientHeight - item.offsetHeight) / 2;
+  }, [open]);
   // 上下键移到的那一项滚进列表看得见的地方
   useEffect(() => {
     if (open) document.getElementById(listId + '-' + active)?.scrollIntoView({ block: 'nearest' });
@@ -67,7 +69,7 @@ export default function Combobox({
   };
   const openList = () => {
     setOpen(true);
-    setActive(0);
+    setActive(start);
   };
   return (
     // data-value 给必填引导看“选了没有”（输入框里显示的是选项文字，不能拿来判断）
@@ -94,12 +96,16 @@ export default function Combobox({
         onChange={(e) => {
           setQuery(e.target.value);
           setOpen(true);
-          setActive(0);
+          // 打了字指着第一条匹配，删光了回到当前值
+          setActive(comboMatches(options, e.target.value, String(value)).start);
         }}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') {
+          if (e.key === 'ArrowDown' && !open) {
+            // 收起时按下键先打开、指着当前值
             e.preventDefault();
-            setOpen(true);
+            openList();
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
             setActive((i) => Math.min(i + 1, matches.length - 1));
           } else if (e.key === 'ArrowUp') {
             e.preventDefault();
@@ -126,6 +132,7 @@ export default function Combobox({
           tabIndex={-1}
           onMouseDown={(e) => e.preventDefault()}
         >
+          {before > 0 && <li className="combobox-empty">前面还有 {before} 项，输入关键词缩小范围</li>}
           {matches.map((option, index) => (
             <li
               key={option.value}
@@ -143,10 +150,12 @@ export default function Combobox({
               {/* 名称、说明各一行，放不下省略（menus.css）；title 给电脑上悬停看全文，读屏照旧念里面的字 */}
               <span title={option.label}>{option.label}</span>
               {option.hint && <small title={option.hint}>{option.hint}</small>}
+              {/* 当前值打勾，不只靠颜色认（menus.css）；读屏靠 aria-selected */}
+              {option.value === String(value) && <Check size={14} aria-hidden="true" className="combobox-check" />}
             </li>
           ))}
           {!matches.length && <li className="combobox-empty">没有匹配项</li>}
-          {hidden > 0 && <li className="combobox-empty">还有 {hidden} 项，输入关键词缩小范围</li>}
+          {after > 0 && <li className="combobox-empty">还有 {after} 项，输入关键词缩小范围</li>}
         </ul>
       )}
     </div>

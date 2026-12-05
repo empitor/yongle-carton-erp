@@ -80,6 +80,7 @@ test('已撤销的到货、采购退货名下流水没冲平：按单号和库�
       '到货单 ' + w.flow.get(w.second.id).number + '（已撤销）名下的流水合计应为 0，现在' + w.raw.name + ' +100 张',
       '采购退货 ' + w.back.number + '（已撤销）名下的流水合计应为 0，现在' + w.raw.name + ' -50 张',
     ]);
+    assert.equal(found.effectiveWithReversals.length, 0, '挂到不存在的单据上的冲回不算已入库的单据名下有冲回');
     assert.equal(found.ledgerMismatches.length, 0);
     assert.equal(found.receivedMismatches.length, 0);
   } finally {
@@ -111,6 +112,18 @@ test('已入库的单据名下记了冲回流水：报单号、笔数和库存�
       '到货单 ' + w.loose.number + '（已入库）名下不该有冲回流水，现在记了 1 笔（' + w.raw.name + '）',
     ]);
     assert.equal(found.pendingWithMovements.length, 0);
+  } finally {
+    w.store.close();
+  }
+});
+
+test('冲回流水没挂编号：只报挂错了，不算已入库的单据名下有冲回', () => {
+  const w = world();
+  try {
+    rehang(w.store, { kind: movementSource.reversal, id: w.second.id }, null);
+    const found = inventoryConsistency(w.store);
+    assert.deepEqual(found.effectiveWithReversals, []);
+    assert.deepEqual(found.orphanMovements, [w.raw.name + '有 1 笔流水挂在已不存在的单据上（合计 -100 张）']);
   } finally {
     w.store.close();
   }

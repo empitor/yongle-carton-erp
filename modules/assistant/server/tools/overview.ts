@@ -82,10 +82,10 @@ export const overviewTools = [
       // 和经营概况页同一个口径：这段时间的统计算上这段时间里已归档的订单，实时的待办用没归档的；
       // 内容读不出来的记录同样略过、待记出错记录（core 的 storedData.skipUnreadable），体检照样报出来
       return storedData.skipUnreadable(ctx.store.db, () => {
-        const { current, archived } = periodOrders(ctx.store, range),
-          rows = [...current, ...archived].filter((r) => (!range.start || r.orderDate >= range.start) && (!range.end || r.orderDate <= range.end));
-        // AI 概览要工作台汇总，这里明确要求；没归档的订单已读过，直接传入，不再读一遍。
-        return { ...buildDashboard(ctx.store, rows, range, today(), { allOrders: current, workbench: true }), url: pageHref('dashboard') };
+        const { rows, archivedIds } = periodOrders(ctx.store, { start: range.start, end: range.end });
+        // AI 概览要工作台汇总，这里明确要求
+        const dashboard = buildDashboard(ctx.store, rows, range, today(), { workbench: true, archivedOrders: archivedIds });
+        return { ...dashboard, url: pageHref('dashboard') };
       });
     },
   ),

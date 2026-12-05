@@ -35,15 +35,16 @@
  * 一项两列：名称（span）在左，说明（small，规格、客户、库存这类）是第二列，贴右、文字靠右。
  * 名称、说明各只占一行，放不下省略（悬停看全文，Combobox.tsx 给了 title），每行一样高。
  * 两列各按自己的字宽来，放不下时平分（网格把空间平均分给没到字宽的列）：名称短，说明拿剩下的全部；
- * 都长就各一半。手机上说明换到名称下面，见文件末尾
+ * 都长就各一半。手机上说明换到名称下面，见文件末尾。右边留出当前值的勾的位置（每行都留，说明的右边界一样）
  */
 .combobox-list li {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, max-content) minmax(0, max-content);
   justify-content: space-between;
   align-items: baseline;
   column-gap: var(--space-sm);
-  padding: var(--space-2xs) var(--space-sm);
+  padding: var(--space-2xs) var(--space-2xl) var(--space-2xs) var(--space-sm);
   border-radius: var(--r-control);
   cursor: pointer;
   font-size: var(--text-sm);
@@ -59,8 +60,19 @@
   font-size: var(--text-xs);
   text-align: right;
 }
+/* 指着的那项（鼠标、上下键）；打开时先指着当前值 */
 .combobox-list li.active {
   background: var(--accent-soft);
+}
+/* 当前值：名称加粗、行尾打勾（和“更多”菜单单选的勾一样靠右），不只靠底色认 */
+.combobox-list li[aria-selected='true'] > span {
+  font-weight: 600;
+}
+.combobox-check {
+  position: absolute;
+  top: 50%;
+  right: var(--space-xs);
+  translate: 0 -50%;
 }
 .combobox-empty {
   color: var(--text-secondary);

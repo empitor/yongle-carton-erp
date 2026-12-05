@@ -1,16 +1,19 @@
 import type { SQLInputValue } from 'node:sqlite';
 import { z } from 'zod';
-import { monthsBefore } from '../../core/shared/index.js';
-import { many, one, type Store } from '../../core/server/index.js';
+import { today } from '../../core/shared/index.js';
+import { InputError, many, one, type Store } from '../../core/server/index.js';
 import { rows } from '../schema/rows.js';
 import { closedOrder, deliverableOrder, orderDisplayStatus, statuses } from '../shared/domain.js';
 import { shippingProgresses } from '../shared/fulfillment.js';
-import type { orderQuerySchema } from '../shared/index.js';
+import { historyBefore } from '../shared/order-views.js';
+import { orderMatches, type orderQuerySchema, type TrackedOrder } from '../shared/index.js';
 import { orderKeywordIds } from './order-keyword.js';
-import { assertOrderRange } from './read-lookups.js';
+import { sales } from './records.js';
+import { trackOrders } from './tracked-orders.js';
 
 /*
  * 订单列表在库里圈编号（record-lists.ts 的 orderList 用）：筛选、页头统计、这一页的编号都是 SQL，只组装这一页。
+ * 经营概况这段时间的订单和实时的待办、逾期、历史张数也在这里圈和数（periodOrders、openOrderCounts）。
  * 条件和 modules/sales/shared/order-filter.ts 的 orderMatches 一一对应，状态的取值由那边的判断推出来，关键字见 order-keyword.ts；
  * 两边一致由 modules/sales/tests/order-list-sql.test.ts 拿同一批订单比对。
  * 显示状态要看发货进度的（还在送的订单会显示成“部分发货”），SQL 只圈候选（exact 为 false），由调用方组装后再按 orderMatches 核对。
@@ -27,6 +30,26 @@ const progressDependent = (status: string) =>
 const storedStatusesFor = (display: string) =>
   statuses.filter((status) => shippingProgresses.some((p) => orderDisplayStatus({ status, shippingProgress: p }) === display));
 
+/*
+ * 列表的筛选、页头统计和经营概况的计数共用的条件（参数写成 ?n 传进来）：
+ * 状态在清单里；算历史（已结束且下单早于 historyBefore）；逾期只看交期早于今天，还能送的另用 statusIn 判断
+ */
+const statusIn = (list: string) => `o.status IN (SELECT value FROM json_each(${list}))`;
+const historySql = (closed: string, before: string) => `(${statusIn(closed)} AND o.order_date<${before})`;
+const lateSql = (date: string) => `(o.delivery_date<${date})`;
+
+/** 订单的下单日期起止：开始不能晚于结束（订单列表在库里圈和按已读出的筛都先查它） */
+export function assertOrderRange(f: { start?: string; end?: string }) {
+  if (f.start && f.end && f.start > f.end) throw new InputError('开始日期不能晚于结束日期');
+}
+
+/** 订单列表和经营概况按同一套条件筛选已读出的订单。 */
+export function filterOrders<T extends TrackedOrder>(f: OrderQuery, rows: T[]): T[] {
+  assertOrderRange(f);
+  const filter = { ...f, retainPending: f.retainPending === '1' };
+  return rows.filter((o) => orderMatches(o, filter));
+}
+
 /**
  * 带不带、只看已归档的（totalRecords 数它）。参数：?1 带已归档的，?2 已归档的编号，?3 只看已归档的
  */
@@ -38,7 +61,7 @@ const SCOPE = `(?1 OR o.id NOT IN (SELECT value FROM json_each(?2)))
  */
 const FILTER = `(?4 IS NULL OR o.customer_id=?4)
   AND (?5 IS NULL OR EXISTS(SELECT 1 FROM order_lines l WHERE l.order_id=o.id AND l.product_id=?5))
-  AND (NOT ?6 OR (o.status IN (SELECT value FROM json_each(?9)) AND o.order_date<?7))
+  AND (NOT ?6 OR ${historySql('?9', '?7')})
   AND (NOT ?8 OR o.status NOT IN (SELECT value FROM json_each(?9)))
   AND (?10 IS NULL OR o.order_date<=?10)
   AND (?11 IS NULL OR o.order_date>=?11 OR (?12 AND o.status NOT IN (SELECT value FROM json_each(?9))))
@@ -51,7 +74,7 @@ function filterParams(store: Store, f: OrderQuery, date: string): SQLInputValue[
     f.customerId ?? null,
     f.productId ?? null,
     Number(f.view === 'history'),
-    monthsBefore(date, 2),
+    historyBefore(date),
     Number(f.view === 'pending'),
     closedStatuses,
     f.end ?? null,
@@ -87,8 +110,8 @@ export function orderListStats(s: OrderSelection, date: string) {
     s.db,
     statsRow,
     `SELECT COUNT(*) AS scoped,COALESCE(SUM(m),0) AS total,COALESCE(SUM(m*d),0) AS pending,
-      COALESCE(SUM(m*d*(delivery_date<?15)),0) AS overdue
-      FROM (SELECT (${FILTER}) AS m,(o.status IN (SELECT value FROM json_each(?16))) AS d,o.delivery_date
+      COALESCE(SUM(m*d*late),0) AS overdue
+      FROM (SELECT (${FILTER}) AS m,(${statusIn('?16')}) AS d,${lateSql('?15')} AS late
         FROM orders o WHERE ${SCOPE})`,
     ...s.params, date, deliverableStatuses,
   );
@@ -126,4 +149,34 @@ export function orderSortKeys(s: OrderSelection) {
     `SELECT o.id,o.number,o.delivery_date FROM orders o WHERE ${SCOPE} AND ${FILTER} ORDER BY ${orderBy('none')}`,
     ...s.params,
   );
+}
+
+/**
+ * 经营概况这段时间的订单：和订单列表同一套条件在库里圈，只组装圈出来的、跟踪发货，再按 filterOrders 核对。
+ * 带已归档的，但只要下单日期在起止里的（“起之前没办完的也留着”只留没归档的）；不看 archived 参数。
+ * 顺带交出读过的归档编号，同一次请求里别处不再读
+ */
+export function periodOrders(store: Store, f: OrderQuery): { rows: TrackedOrder[]; archivedIds: ReadonlySet<number> } {
+  const s = orderSelection(store, { ...f, archived: undefined }, true, today());
+  const found = trackOrders(store, sales(store).ordersByIds(orderListIds(s, 'none'), true));
+  const rows = filterOrders(f, found).filter((o) => !f.start || o.orderDate >= f.start || !s.archivedIds.has(o.id));
+  return { rows, archivedIds: s.archivedIds };
+}
+
+const openCountsRow = z.object({ pending: z.number(), overdue: z.number(), history: z.number() });
+/**
+ * 没归档（archivedIds 以外）的订单里待处理（还能送的）、其中逾期的、算历史的张数，一句 SQL：经营概况实时的待办、逾期、历史订单数。
+ * 条件和订单列表的页头统计、“历史”共用上面的片段
+ */
+export function openOrderCounts(store: Store, date: string, archivedIds: ReadonlySet<number>) {
+  const counts = one(
+    store.db,
+    openCountsRow,
+    `SELECT COALESCE(SUM(d),0) AS pending,COALESCE(SUM(d*late),0) AS overdue,COALESCE(SUM(h),0) AS history
+      FROM (SELECT ${statusIn('?1')} AS d,${lateSql('?2')} AS late,${historySql('?3', '?4')} AS h
+        FROM orders o WHERE o.id NOT IN (SELECT value FROM json_each(?5)))`,
+    deliverableStatuses, date, closedStatuses, historyBefore(date), JSON.stringify([...archivedIds]),
+  );
+  if (!counts) throw new Error('订单计数没有返回行');
+  return counts;
 }

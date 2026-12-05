@@ -11,7 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { errorMessage } from '../shared/index.js';
 import { SQLITE_CODE, sqliteCode } from '../server/http/errors.js';
-import { applySessionPragmas, readOnlyDatabase } from '../server/storage/sqlite/connection.js';
+import { applySessionPragmas, readOnlyDatabase, registerSqlFunctions } from '../server/storage/sqlite/connection.js';
 import { exists, many, pragmaInteger } from '../server/storage/sqlite/sql.js';
 import { mismatchLines, schemaMismatch, type SchemaMismatch } from './conformity.js';
 import { createSchema, type SchemaBuild } from './create.js';
@@ -227,7 +227,7 @@ function createOrExplain(db: DatabaseSync, path: string, options: OpenOptions, s
  * 1. 文件已经存在就先用只读连接判断状态，不能打开的直接拒绝（抛 SchemaError，文件不动）；
  *    已是当前版本的还要核对表结构，和程序新建的对不上同样拒绝；
  * 2. 可以升级的先拍升级前快照；
- * 3. 空库新建，旧一些的库升级（升级完提交前同样核对表结构），然后设好连接参数返回。
+ * 3. 空库新建，旧一些的库升级（升级完提交前同样核对表结构），然后设好连接参数、装上各模块 SQL 里用的函数返回。
  * ':memory:' 每次都是空库，直接建。
  */
 export function openBusinessDatabase(path: string, options: OpenOptions): DatabaseSync {
@@ -247,6 +247,7 @@ export function openBusinessDatabase(path: string, options: OpenOptions): Databa
       (options.log ?? printLine)(`业务数据库已从第 ${done.from} 版升级到第 ${done.to} 版。`);
     }
     applyConnectionPragmas(db);
+    registerSqlFunctions(db);
     // 刚建的空库没有数据可统计
     if (state.kind !== 'empty') optimizeDatabase(db, true);
     return db;

@@ -58,22 +58,14 @@ export function itemView(row: z.infer<typeof itemRow>, order: InboxOrderRef | nu
   };
 }
 
-const searchFunctions = new WeakSet<DatabaseSync>();
-// SQLite 内置 lower 只处理 ASCII。关键词和这一格都是 ASCII 时用内置的，否则沿用原列表的 JS 大小写规则。
+// SQLite 内置 lower 只处理 ASCII。关键词和这一格都是 ASCII 时用内置的，否则按 JS 的大小写规则（基础装的 unicode_lower）。
 // ?1 是关键词，?2 表示它是否为 ASCII，两值在所有搜索列之间共用。
 const matches = (column: string) => `(CASE
   WHEN ?2 AND octet_length(${column}) = length(${column}) THEN instr(lower(${column}), lower(?1))
-  ELSE instr(inbox_unicode_lower(${column}), inbox_unicode_lower(?1))
+  ELSE instr(unicode_lower(${column}), unicode_lower(?1))
 END > 0)`;
 const searchClause = ` AND (${matches('sender_name')} OR ${matches('conversation')} OR ${matches('text')} OR ${matches('file_name')})`;
 
-function registerSearch(db: DatabaseSync) {
-  if (searchFunctions.has(db)) return;
-  db.function('inbox_unicode_lower', { deterministic: true }, (value) =>
-    typeof value === 'string' ? value.toLowerCase() : null,
-  );
-  searchFunctions.add(db);
-}
 /** 页签数字不受当前状态筛选影响，来源和关键词仍然生效；返回各状态的条数和当前状态筛出几条 */
 function statusCounts(groups: z.infer<typeof statusCount>[], status: InboxStatus | undefined) {
   const counts: Record<InboxStatus, number> = { pending: 0, converted: 0, ignored: 0 };
@@ -93,7 +85,6 @@ export function listInbox(
 ): InboxList {
   const f = inboxFilterSchema.parse(filters),
     paging = parsePaging(query);
-  registerSearch(db);
   const { q, channel } = f;
   const scope = 'WHERE 1=1' + (q ? searchClause : '') + (channel ? ' AND channel = ?' : '');
   const params = [...(q ? [q, Number(/^[\x01-\x7f]*$/.test(q))] : []), ...(channel ? [channel] : [])];

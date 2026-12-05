@@ -42,8 +42,7 @@ test('客户、产品、订单列表和手工保存：直接调客户产品订�
     const customers = customerList(f.store, { q: '不存在的名字' }, false);
     assert.ok(Array.isArray(customers) && customers.length === 0);
     const range = { start: '2026-10-01', end: '2026-10-31' };
-    const { current, archived } = periodOrders(f.store, range);
-    assert.equal(buildDashboard(f.store, [...current, ...archived], range, undefined, { allOrders: current, workbench: false }).count, 1);
+    assert.equal(buildDashboard(f.store, periodOrders(f.store, range).rows, range, undefined, { workbench: false }).count, 1);
     // 手工保存：在一个保存点里办，办完写审计；版本不对整笔不落库
     const saved = manualWrite(f.store, { entity: 'customers', action: 'update', id: f.customer.id, input: { ...f.customer, notes: '直接调' } }, f.actor);
     assert.equal(saved.notes, '直接调');

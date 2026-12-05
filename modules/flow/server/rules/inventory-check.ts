@@ -39,63 +39,92 @@ const REVERSED_RETURN: (typeof purchaseReturnStatuses)[number] = 'reversed';
 type SourceTotal = ReturnType<typeof operationsReads.sourceMovementTotals>[number];
 type OrphanTotal = ReturnType<typeof operationsReads.orphanMovementTotals>[number];
 
-/** 这几种状态的单据编号，写成流水 source_id 那样的文字 */
+/**
+ * 这几种状态的单据编号，写成流水 source_id 那样的文字。
+ * 带上全部种类是为了走 (kind,status) 的覆盖索引，只读这几种状态的，不整表扫单据。
+ */
 function documentIds(store: Store, statuses: readonly string[]) {
   return many(
     store.db, idRow,
-    'SELECT id FROM flow_documents WHERE status IN (SELECT value FROM json_each(?)) ORDER BY id',
-    JSON.stringify(statuses),
+    'SELECT id FROM flow_documents WHERE kind IN (SELECT value FROM json_each(?)) AND status IN (SELECT value FROM json_each(?))',
+    JSON.stringify(flowKinds), JSON.stringify(statuses),
   ).map((d) => String(d.id));
 }
 
-/** 要报的那几张单据的叫法（如“到货单 DH-…（已撤销）”），按编号查 */
-function documentNames(store: Store, ids: readonly string[]) {
+/** 按编号查单据：种类、单号、状态，和给人看的叫法（如“到货单 DH-…（已撤销）”），键是流水 source_id 那样的文字 */
+function documentsById(store: Store, ids: readonly string[]) {
   const found = many(
     store.db, documentRow,
     'SELECT id,kind,number,status,replaced_by,delivered_at FROM flow_documents WHERE id IN (SELECT value FROM json_each(?))',
     JSON.stringify(ids.map(Number)),
   );
   const status = (d: (typeof found)[number]) => flowStatusText({ ...d, replacedBy: d.replaced_by, deliveredAt: d.delivered_at });
-  return new Map(found.map((d) => [String(d.id), flowDocNames[d.kind] + ' ' + d.number + '（' + status(d) + '）']));
+  return new Map(
+    found.map((d) => [String(d.id), { status: d.status, name: flowDocNames[d.kind] + ' ' + d.number + '（' + status(d) + '）' }]),
+  );
 }
+
+type Named = Map<string, { name: string }>;
+/** 流水合计里出现的那几张单据（按编号查） */
+const documentsOf = (store: Store, totals: readonly SourceTotal[]) =>
+  documentsById(store, [...new Set(totals.map((r) => r.sourceId))]);
 
 /** 已撤销、已更正的单据和已撤销的采购退货：名下每个库存品的流水净额不是 0 的 */
 function unbalancedReversals(store: Store) {
-  const left = (totals: SourceTotal[], names: Map<string, string>) =>
-    totals.map((r) => names.get(r.sourceId) + '名下的流水合计应为 0，现在' + r.name + ' ' + signed(r.units) + ' ' + r.unit);
+  const left = (totals: SourceTotal[], named: Named) =>
+    totals.map((r) => named.get(r.sourceId)?.name + '名下的流水合计应为 0，现在' + r.name + ' ' + signed(r.units) + ' ' + r.unit);
   const docs = operationsReads
     .sourceMovementTotals(store.db, { kinds: documentSources, ids: documentIds(store, [flowStatus.reversed]) })
     .filter((r) => r.units !== 0);
   const returns = new Map(
     many(store.db, returnRow, 'SELECT id,number FROM purchase_returns WHERE status=? ORDER BY id', REVERSED_RETURN)
-      .map((r) => [String(r.id), '采购退货 ' + r.number + '（已撤销）']),
+      .map((r) => [String(r.id), { name: '采购退货 ' + r.number + '（已撤销）' }]),
   );
   const returnTotals = operationsReads
     .sourceMovementTotals(store.db, { kinds: [movementSource.purchaseReturn], ids: [...returns.keys()] })
     .filter((r) => r.units !== 0);
-  return [...left(docs, documentNames(store, docs.map((r) => r.sourceId))), ...left(returnTotals, returns)];
+  return [...left(docs, documentsOf(store, docs)), ...left(returnTotals, returns)];
 }
 
-/** 这几种状态的单据名下记了不该有的流水（kinds 是哪几种来源）：按单据报笔数和库存品，what 是说法 */
-function unexpectedMovements(store: Store, q: { statuses: readonly string[]; kinds: readonly string[]; what: string }) {
+/**
+ * 单据名下记了不该有的流水：totals 是那几张单据名下的流水合计，docs 是已按编号查好的这几张单据。
+ * 按单据报笔数和库存品，what 是说法
+ */
+function unexpectedMovements(totals: readonly SourceTotal[], docs: Named, what: string) {
   const byDoc = new Map<string, { count: number; names: string[] }>();
-  for (const r of operationsReads.sourceMovementTotals(store.db, { kinds: q.kinds, ids: documentIds(store, q.statuses) })) {
+  for (const r of totals) {
     const d = byDoc.get(r.sourceId) ?? { count: 0, names: [] };
     byDoc.set(r.sourceId, { count: d.count + r.count, names: [...d.names, r.name] });
   }
-  const names = documentNames(store, [...byDoc.keys()]);
-  return [...byDoc].map(([id, d]) => names.get(id) + q.what + '，现在记了 ' + d.count + ' 笔（' + d.names.join('、') + '）');
+  return [...byDoc].map(([id, d]) => docs.get(id)?.name + what + '，现在记了 ' + d.count + ' 笔（' + d.names.join('、') + '）');
+}
+
+/** 待核对、已取消的单据记了流水 */
+function pendingWithMovements(store: Store) {
+  const ids = documentIds(store, [flowStatus.draft, flowStatus.cancelled]);
+  const totals = operationsReads.sourceMovementTotals(store.db, { kinds: documentSources, ids });
+  return unexpectedMovements(totals, documentsOf(store, totals), '不该有流水');
+}
+
+/**
+ * 已生效的单据名下记了冲回流水。几乎全部单据都已生效、冲回流水只有几笔：
+ * 先合计全部冲回流水，再按这几张的编号查状态，只留已生效的（挂在已不存在的单据上的归 orphanMovements）。
+ */
+function effectiveWithReversals(store: Store) {
+  const totals = operationsReads.kindMovementTotals(store.db, [movementSource.reversal]);
+  const docs = documentsOf(store, totals);
+  const effective = totals.filter((r) => docs.get(r.sourceId)?.status === flowStatus.confirmed);
+  return unexpectedMovements(effective, docs, '名下不该有冲回流水');
 }
 
 /** 单据、采购退货来源的流水挂在已不存在的单据上（或没挂编号）：按库存品报笔数和净额 */
 function orphanMovements(store: Store) {
+  const docIds = many(store.db, idRow, 'SELECT id FROM flow_documents').map((d) => String(d.id));
   const returnIds = many(store.db, returnIdRow, 'SELECT id FROM purchase_returns').map((r) => String(r.id));
   const said = (where: string) => (r: OrphanTotal) =>
     r.name + '有 ' + r.count + ' 笔流水挂在已不存在的' + where + '上（合计 ' + signed(r.units) + ' ' + r.unit + '）';
   return [
-    ...operationsReads
-      .orphanMovementTotals(store.db, { kinds: documentSources, ids: documentIds(store, Object.values(flowStatus)) })
-      .map(said('单据')),
+    ...operationsReads.orphanMovementTotals(store.db, { kinds: documentSources, ids: docIds }).map(said('单据')),
     ...operationsReads.orphanMovementTotals(store.db, { kinds: [movementSource.purchaseReturn], ids: returnIds }).map(said('采购退货')),
   ];
 }
@@ -205,12 +234,8 @@ export function inventoryConsistency(store: Store) {
     progress = taskProgressCheck(store);
   return {
     reversedNotZero: unbalancedReversals(store),
-    pendingWithMovements: unexpectedMovements(store, {
-      statuses: [flowStatus.draft, flowStatus.cancelled], kinds: documentSources, what: '不该有流水',
-    }),
-    effectiveWithReversals: unexpectedMovements(store, {
-      statuses: [flowStatus.confirmed], kinds: [movementSource.reversal], what: '名下不该有冲回流水',
-    }),
+    pendingWithMovements: pendingWithMovements(store),
+    effectiveWithReversals: effectiveWithReversals(store),
     orphanMovements: orphanMovements(store),
     ledgerMismatches: ledgerMismatches(store),
     receivedMismatches: received.mismatches,

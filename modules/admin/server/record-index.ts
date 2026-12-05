@@ -8,7 +8,8 @@ import { salesReads } from '../../sales/server/index.js';
 /*
  * 数据管理挑一页、按关键字搜用的目录：一个模块全部记录的编号和单号或名称，只读两三列、不组装视图。
  * 档案（客户、产品、供应商、库存品）按名称，订单、采购单和四种单据按单号；读法是各业务模块现成的轻量只读出口。
- * 搜索另按记录上的客户、供应商找（byParty），和改成分页前列表在页面上搜的同几项：名称、单号、客户名、供应商名、内部编号。
+ * 搜索另按记录上的客户、供应商找（byParty 按现在的名称，storedNames 按单据上记的名称），和改成分页前列表在页面上搜的同几项：
+ * 名称、单号、客户名、供应商名、内部编号。
  */
 
 type IndexModule = (typeof recordKinds)[number];
@@ -40,7 +41,7 @@ const ownedBy = (owners: Map<number, number | null>, parties: Set<number>) =>
   [...owners].flatMap(([id, owner]) => (owner !== null && parties.has(owner) ? [id] : []));
 /**
  * 记录上的客户名、供应商名里有关键字的：产品、成品库存按产品所属客户，订单按客户，采购单、到货单按供应商，送货单按客户。
- * 按现在的档案名称找（单据上记的是核对时的名称，客户改名后旧名称不再找得到）。生产任务、完工单上没有往来单位。
+ * 按现在的档案名称找；单据上记的名称另见 storedNames。生产任务、完工单上没有往来单位。
  * all 是这个模块全部记录的编号。
  */
 const byParty: Partial<Record<IndexModule, (store: Store, p: Parties, all: readonly number[]) => readonly number[]>> = {
@@ -57,8 +58,40 @@ const byParty: Partial<Record<IndexModule, (store: Store, p: Parties, all: reado
 };
 
 /**
- * 按关键字筛目录（不分大小写）：单号或名称、内部编号、记录上的客户名或供应商名里有它的；空的关键字全留。
- * 往来单位只在有名称对得上的客户或供应商时才去找。
+ * 单据上记的往来单位名里有关键字的（各业务模块在库里按名称筛）：订单存的客户名和供应方、采购单存的供应商名、
+ * 到货单和送货单核对时记的供应商名、客户名。客户、供应商改名后，旧单据用改名前的名称也找得到（现在的名称见 byParty）。
+ */
+const storedNames: Partial<Record<IndexModule, (store: Store, q: string) => readonly number[]>> = {
+  orders: (store, q) => salesReads.orderIdsByStoredNames(store.db, q),
+  purchases: (store, q) => operationsReads.purchaseIdsBySupplierName(store.db, q),
+  arrival: (store, q) => flowReads.documentsByPartyName(store, 'arrival', q),
+  delivery: (store, q) => flowReads.documentsByPartyName(store, 'delivery', q),
+};
+
+/** 候选上的往来单位：订单记的客户、采购单记的供应商（编号） */
+type PartyRef = { id: number; customerId?: unknown; supplierId?: unknown };
+/**
+ * 编辑窗关联候选上往来单位现在的名称（记录编号 → 名称）：订单按客户、采购单按供应商，别的模块没有。
+ * 单据上记的是当时的名称，客户、供应商改名后按新名称搜到的旧单据，下拉本地再筛时要靠它认得新名称。
+ */
+export function currentPartyNames(store: Store, module: IndexModule, records: readonly PartyRef[]): Map<number, string> {
+  const owner = (r: PartyRef) => (module === 'orders' ? r.customerId : module === 'purchases' ? r.supplierId : undefined);
+  const pairs = records.flatMap((r) => {
+    const id = owner(r);
+    return typeof id === 'number' ? [[r.id, id] as const] : [];
+  });
+  if (!pairs.length) return new Map();
+  const owners = pairs.map(([, id]) => id);
+  const names = module === 'orders' ? salesReads.customerNames(store.db, owners) : operationsReads.supplierNames(store.db, owners);
+  return new Map(pairs.flatMap(([id, party]) => {
+    const name = names.get(party);
+    return name === undefined ? [] : [[id, name] as const];
+  }));
+}
+
+/**
+ * 按关键字筛目录（不分大小写）：单号或名称、内部编号、记录上的客户名或供应商名（现在的名称和单据上记的名称）里有它的；
+ * 空的关键字全留。按现在的名称只在有名称对得上的客户或供应商时才去找。
  */
 export function searchIndex(store: Store, module: IndexModule, all: IndexEntry[], q: string): IndexEntry[] {
   const text = q.toLowerCase();
@@ -70,8 +103,9 @@ export function searchIndex(store: Store, module: IndexModule, all: IndexEntry[]
     customers: matched(operationsForAssistant.namedVersions(store, 'customers')),
     suppliers: matched(operationsForAssistant.namedVersions(store, 'suppliers')),
   };
-  const viaParty = new Set(
-    find && parties && (parties.customers.size || parties.suppliers.size) ? find(store, parties, all.map((r) => r.id)) : [],
-  );
+  const viaParty = new Set([
+    ...(find && parties && (parties.customers.size || parties.suppliers.size) ? find(store, parties, all.map((r) => r.id)) : []),
+    ...(storedNames[module]?.(store, q) ?? []),
+  ]);
   return all.filter((r) => has(r.label) || String(r.id).includes(text) || viaParty.has(r.id));
 }

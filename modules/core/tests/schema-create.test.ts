@@ -24,6 +24,8 @@ import { one, quiet, rowsOf, versions, workspace } from '../../../tests/support/
 
 /** 程序新建的库的版本记录：第 20 版到当前版本各一行（建表已经是当前结构，新库不跑升级步骤） */
 const createdVersions = [SCHEMA_BASELINE, ...upgradeSteps.map((step) => step.version)];
+/** 连接上装的 unicode_lower 转出来的（按 JS 的 toLowerCase，SQLite 的 lower 只转 A） */
+const unicodeLower = (db: DatabaseSync) => db.prepare("SELECT unicode_lower('AÀＡＢ') AS v").get()?.v;
 
 test('建表登记中的 SQL 按组和表的顺序原样执行', () => {
   const expected = registries.schemaDefinitions.groups()
@@ -46,7 +48,7 @@ test('建表登记中的 SQL 按组和表的顺序原样执行', () => {
   }
 });
 
-test('空库新建：版本记录从第 20 版到当前版本各一行，文件设置、连接设置、预置数据齐全；内存库和文件库结构一样，重新打开不变', () => {
+test('空库新建：版本记录从第 20 版到当前版本各一行，文件设置、连接设置（含 SQL 函数）、预置数据齐全；内存库和文件库结构一样，重新打开不变', () => {
   const w = workspace('erp-schema-new-');
   try {
     const store = new Store(w.path);
@@ -87,6 +89,7 @@ test('空库新建：版本记录从第 20 版到当前版本各一行，文件�
         assert.deepEqual(describeSchema(memory.db).seed, description.seed);
         assert.equal(one(memory.db, 'foreign_keys'), 1);
         assert.deepEqual(versions(memory.db), createdVersions);
+        assert.equal(unicodeLower(memory.db), 'aàａｂ');
       } finally {
         memory.close();
       }
@@ -107,6 +110,7 @@ test('空库新建：版本记录从第 20 版到当前版本各一行，文件�
       assert.deepEqual(rowsOf(again.db, 'schema_migrations'), before.records, '重新打开不重写版本记录');
       assert.equal(one(again.db, 'journal_mode'), 'wal');
       assert.equal(one(again.db, 'cache_size'), -65536);
+      assert.equal(unicodeLower(again.db), 'aàａｂ');
     } finally {
       again.close();
     }

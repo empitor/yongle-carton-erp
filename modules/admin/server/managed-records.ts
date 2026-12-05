@@ -12,7 +12,7 @@ import type { FlowService } from '../../flow/server/index.js';
 import { clampPage } from '../../core/server/index.js';
 import { DEFAULT_PAGE_SIZE } from '../../core/shared/index.js';
 import { entityRecords, namedDocuments, type EntityRecordOf } from './module-records.js';
-import { recordIndex, searchIndex } from './record-index.js';
+import { currentPartyNames, recordIndex, searchIndex } from './record-index.js';
 // 数据管理读记录：一个模块的全部记录或选中的几条，每条给列表显示用的 record 和编辑窗用的 input（补上名字、单号、用没用过）。
 
 /** 数据管理的模块：档案、订单、采购单、库存品和四种单据 */
@@ -131,12 +131,15 @@ export class ManagedRecords {
   }
   /**
    * 编辑窗的关联候选：给了编号只读这几条（编辑窗里当前选着的）；没给按关键字搜（同列表），
-   * 从新到旧最多一页（DEFAULT_PAGE_SIZE，和可搜索下拉一次列出的一样多）。只给列表显示用的 record。
+   * 从新到旧最多一页（DEFAULT_PAGE_SIZE，和可搜索下拉一次列出的一样多）。只给列表显示用的 record；
+   * 订单、采购单另带往来单位现在的名称（currentPartyName，见 record-index.ts 的 currentPartyNames）。
    */
   candidates(module: ManagedModule, { q, ids }: { q?: string; ids?: readonly number[] }) {
     const chosen =
       ids ?? searchIndex(this.store, module, recordIndex(this.store, module), q ?? '').slice(0, DEFAULT_PAGE_SIZE).map((r) => r.id);
-    return this.list(module, chosen).map((x) => x.record);
+    const records = this.list(module, chosen).map((x) => x.record);
+    const now = currentPartyNames(this.store, module, records);
+    return records.map((r) => (now.has(r.id) ? { ...r, currentPartyName: now.get(r.id) } : r));
   }
   /**
    * 选中的那几条：按编号读、各自组装（含归档的），和 list 给的同一份 input。

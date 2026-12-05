@@ -1,12 +1,14 @@
 import { rows } from '../schema/rows.js';
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { z } from 'zod';
-import { orderMatches, uncountedOrderStatuses, type Order, type orderQuerySchema, type TrackedOrder } from '../shared/index.js';
+import { uncountedOrderStatuses, type Order } from '../shared/index.js';
 import { shippedOrderStatus } from '../shared/domain.js';
 import { looseKey, nameKey } from '../../core/shared/index.js';
-import { archivedIdsIn, InputError, many, type DeletionGraph, type Store } from '../../core/server/index.js';
+import { archivedIdsIn, many, type DeletionGraph, type Store } from '../../core/server/index.js';
+import { filterOrders, openOrderCounts, periodOrders } from './order-list.js';
 import { orderViews } from './orders.js';
 import { orderedProductIds } from './products.js';
+import { withSalesFunctions } from './sql-functions.js';
 
 const orderHead = rows.orders.pick({
   id: true, number: true, order_date: true, customer_name: true, total_cents: true, status: true,
@@ -51,19 +53,6 @@ function orderCustomers(db: DatabaseSync, ids: readonly number[]): Map<number, n
   return new Map(found.map((row) => [row.id, row.customer_id]));
 }
 
-/** 订单的下单日期起止：开始不能晚于结束（订单列表在库里圈和按已读出的筛都先查它） */
-export function assertOrderRange(f: { start?: string; end?: string }) {
-  if (f.start && f.end && f.start > f.end) throw new InputError('开始日期不能晚于结束日期');
-}
-
-/** 订单列表和经营概况按同一套条件筛选已读出的订单。 */
-function filterOrders<T extends TrackedOrder>(f: z.output<typeof orderQuerySchema>, rows: T[]): T[] {
-  assertOrderRange(f);
-  const filter = { ...f, retainPending: f.retainPending === '1' };
-  return rows.filter((o) => orderMatches(o, filter));
-}
-
-type DateRange = { start?: string; end?: string };
 type OrderSelection = { customerId?: number; productIds?: readonly number[] };
 type CustomerRef = { mode: 'existing'; id: number } | { mode: 'new'; name: string };
 type OrderKeys = { externalPurchaseOrder?: string | null; orderDate?: string | null; deliveryDate?: string | null };
@@ -72,16 +61,6 @@ const idRow = rows.orders.pick({ id: true });
 const orderNumber = rows.orders.pick({ id: true, number: true });
 const productOwner = rows.products.pick({ id: true, customer_id: true });
 const orderLine = rows.order_lines.pick({ id: true, order_id: true, product_id: true, quantity: true });
-
-function archivedOrderIds(store: Store, range: DateRange): number[] {
-  const start = range.start ?? null, end = range.end ?? null;
-  return many(
-    store.db, idRow,
-    `SELECT id FROM orders WHERE id IN (SELECT value FROM json_each(?))
-      AND (? IS NULL OR order_date>=?) AND (? IS NULL OR order_date<=?)`,
-    JSON.stringify([...store.archivedIds('orders')]), start, start, end, end,
-  ).map((r) => r.id);
-}
 
 /** 送不了的订单状态：不算数的（待确认、已取消）和已发货的，和 deliverableOrder 同一口径 */
 const undeliverableStatuses = JSON.stringify([...uncountedOrderStatuses, shippedOrderStatus]);
@@ -107,18 +86,6 @@ function orderIdsFor(store: Store, { customerId, productIds }: OrderSelection): 
     : many(store.db, idRow, `SELECT DISTINCT l.order_id AS id FROM order_lines l JOIN orders o ON o.id=l.order_id
         WHERE l.product_id IN (SELECT value FROM json_each(?)) AND o.customer_id=?`, ids, customerId);
   return found.map((r) => r.id);
-}
-
-const registeredKeys = new WeakSet<DatabaseSync>();
-/** 在这条连接上装客户产品订单 SQL 里用的 JS 函数：查重的比较键、名称键，按 JS 规则转小写（SQLite 的 lower 只管英文字母） */
-export function withSalesFunctions(db: DatabaseSync): DatabaseSync {
-  if (!registeredKeys.has(db)) {
-    db.function('sales_compare_key', { deterministic: true }, (v) => v == null ? null : looseKey(String(v)));
-    db.function('sales_name_key', { deterministic: true }, (v) => v == null ? null : nameKey(String(v)));
-    db.function('sales_lower', { deterministic: true }, (v) => v == null ? null : String(v).toLowerCase());
-    registeredKeys.add(db);
-  }
-  return db;
 }
 
 /** 含归档，最后仍按订单列表的顺序读回。 */
@@ -154,6 +121,18 @@ function customerPatchInput<T extends Record<string, unknown>>(merged: T, patch:
   const input = { ...merged };
   if (!Object.hasOwn(patch, 'sites')) delete input.sites;
   return input;
+}
+
+/**
+ * 订单上存的客户名（下单、换客户时写下的，客户改名不回写）或供应方里有这段文字的订单编号（含归档的）：
+ * 数据管理按客户改名前的名称、供应方找订单。不分大小写照 JS 的转小写（基础装的 unicode_lower，全角字母也算）。
+ */
+function orderIdsByStoredNames(db: DatabaseSync, text: string): number[] {
+  return many(
+    db, idRow,
+    "SELECT id FROM orders WHERE instr(unicode_lower(customer_name),?1)>0 OR instr(unicode_lower(COALESCE(supplier_name,'')),?1)>0",
+    text.toLowerCase(),
+  ).map((r) => r.id);
 }
 
 /** 单号直接取订单本身，历史和归档订单也算。 */
@@ -227,8 +206,8 @@ const orderNumberForDeletion = (graph: Pick<DeletionGraph, 'byId'>, id: SQLOutpu
   graph.byId('orders').get(id)?.number;
 
 export const salesReads = {
-  ordersBetween, customerNames, customerOptions, orderCustomers, filterOrders, archivedOrderIds, todayOrderIds, orderIdsFor,
-  duplicateOrderCandidates, ordersWithPurchaseOrder, historyCustomerIds, customerPatchInput, orderNumbers,
+  ordersBetween, customerNames, customerOptions, orderCustomers, filterOrders, periodOrders, openOrderCounts, todayOrderIds, orderIdsFor,
+  duplicateOrderCandidates, ordersWithPurchaseOrder, historyCustomerIds, customerPatchInput, orderNumbers, orderIdsByStoredNames,
   productOwners, productIdsForCustomer, orderedProductIds, orderLinesByIds, versionsFor, namedVersions, numberedVersions,
   referenceSnapshots, deletionIds, deletedSiteIds, orderNumberForDeletion,
 };

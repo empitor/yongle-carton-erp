@@ -12,7 +12,7 @@ import { deliveryForExport } from './delivery/line-facts.js';
 import { arrivalSourceFile, arrivalSources, arrivalSourceStates, insertSource, updateSourceDocument } from './documents/sources.js';
 import { hasConfirmedReturn, readReturnLines, returnRows } from './documents/read-returns.js';
 import {
-  arrivalHeads, documentVersions, pendingCompletionVersions, referencingDocuments, sourceFileNames,
+  arrivalHeads, documentsByPartyName, documentVersions, pendingCompletionVersions, referencingDocuments, sourceFileNames,
 } from './documents/document-lookups.js';
 import { orderDocuments } from './documents/order-documents.js';
 import { correctDocument, planCorrection } from './correction/correction.js';
@@ -25,6 +25,7 @@ export const flowReads = {
   returnRows, hasConfirmedReturn, readReturnLines, documentHeads, documentTexts, reversedArrivalLinks, documentsByIds,
   confirmedFacts, countConfirmed, parentLinks, relatedDocumentIds, arrivalSources, arrivalSourceStates, arrivalSourceFile, deliveryForExport,
   arrivalHeads, documentVersions, pendingCompletionVersions, referencingDocuments, sourceFileNames, inventoryConsistency,
+  documentsByPartyName,
   orderDocuments, changedDocuments,
 };
 

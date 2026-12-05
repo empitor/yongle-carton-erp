@@ -97,6 +97,19 @@ export function referencingDocuments(
   return found.map((r) => r.id);
 }
 
+/**
+ * 单据内容里记的往来单位名（送货单的客户、到货单的供应商；核对时写下的，改名不回写）里有这段文字的单据编号（含归档的）：
+ * 数据管理按客户、供应商改名前的名称找单据。不分大小写照 JS 的转小写（基础装的 unicode_lower，全角字母也算）；
+ * 每种一句整句（路径不拼进 SQL）。
+ */
+export function documentsByPartyName(store: Store, kind: 'arrival' | 'delivery', text: string) {
+  const sql =
+    kind === 'delivery'
+      ? "SELECT id FROM flow_documents WHERE kind='delivery' AND instr(unicode_lower(document->>'$.customerName'),?)>0"
+      : "SELECT id FROM flow_documents WHERE kind='arrival' AND instr(unicode_lower(document->>'$.supplierName'),?)>0";
+  return many(store.db, idRow, sql, text.toLowerCase()).map((r) => r.id);
+}
+
 /** 单号里含这段文字的这类单据（含已办完、归档的），最近的在前，最多 limit 张：下拉里按单号找已办完的单据 */
 export function documentsByNumber(store: Store, kind: FlowKind, text: string, limit: number) {
   const sql = 'SELECT id FROM flow_documents WHERE kind=? AND instr(lower(number),lower(?))>0 ORDER BY id DESC LIMIT ?';

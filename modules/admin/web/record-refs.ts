@@ -57,6 +57,14 @@ const amount = (quantity: ApiJson | undefined, unit: ApiJson | undefined) => tex
 const linesOf = (v: ApiJson | undefined) => (isJsonList(v) ? v.filter(isJsonObject) : []);
 const archived = (r: JsonObject) => (r.archived ? '已归档' : '');
 const option = (r: JsonObject, label: string, hint?: string): RefOption => ({ value: String(r.id), label, hint });
+/**
+ * 订单、采购单候选另认往来单位现在的名称（服务端补的 currentPartyName），订单另认供应方（more）：小字写单据上记的名称，
+ * 客户、供应商改名后打新名称、打供应方搜到的旧单据，下拉按名称、小字筛时也留着
+ */
+const nowNamed = (r: JsonObject, ...more: (ApiJson | undefined)[]) => {
+  const keywords = [r.currentPartyName, ...more].map(textOf).filter(Boolean).join(' ');
+  return keywords ? { keywords } : {};
+};
 const parties = (rows: readonly JsonObject[] = []) =>
   rows.map((r) => option(r, textOf(r.name), hintOf(r.contact, r.phone, archived(r))));
 
@@ -126,18 +134,20 @@ export function buildRefs(lists: Record<string, readonly JsonObject[]>): RecordR
     suppliers: parties(lists.suppliers),
     products: productOptions(products),
     stock_items: stockOptions(lists.stock_items || []),
-    orders: orders.map((o) =>
-      option(o, textOf(o.number), hintOf(o.customerName, o.deliveryDate && '交期 ' + textOf(o.deliveryDate), archived(o))),
-    ),
+    orders: orders.map((o) => ({
+      ...option(o, textOf(o.number), hintOf(o.customerName, o.deliveryDate && '交期 ' + textOf(o.deliveryDate), archived(o))),
+      ...nowNamed(o, o.supplierName),
+    })),
     task: taskOptions(lists.task || [], products),
     purchaseLines: (lists.purchases || []).flatMap((p) =>
-      linesOf(p.lines).map((l) =>
-        option(
+      linesOf(p.lines).map((l) => ({
+        ...option(
           l,
           textOf(p.number) + ' · ' + textOf(l.name),
           hintOf(p.supplierName, specLine(l), l.quantity && amount(l.quantity, l.unit)),
         ),
-      ),
+        ...nowNamed(p),
+      })),
     ),
     orderLines: orderLineOptions(orders),
   };

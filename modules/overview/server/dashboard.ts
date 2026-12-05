@@ -1,20 +1,19 @@
 import { purchaseDisplay } from '../../operations/shared/index.js';
 import { registries } from '../../core/server/index.js';
-import { sales, salesReads, trackOrders } from '../../sales/server/index.js';
+import { sales, salesReads } from '../../sales/server/index.js';
 import { z } from 'zod';
 import { storedData, type Store } from '../../core/server/index.js';
 import { flowReads } from '../../flow/server/index.js';
 import { buildWorkbench } from './workbench.js';
 import { dateSchema, pageHref, today } from '../../core/shared/index.js';
-import { displayOrderStatuses, orderDisplayStatus, type TrackedOrder, closedOrder, deliverableOrder, effectiveOrder } from '../../sales/shared/index.js';
+import { displayOrderStatuses, orderDisplayStatus, type TrackedOrder, deliverableOrder, effectiveOrder } from '../../sales/shared/index.js';
 import type { Dashboard } from '../shared/index.js';
-import { monthsBefore } from '../../core/shared/index.js';
 import { sumMoney } from '../../operations/shared/index.js';
 import { quantityString } from '../../core/shared/index.js';
 import { OperationsService } from '../../operations/server/index.js';
 import type { MovementView, PurchaseView, StockItemView } from '../../operations/shared/index.js';
 import type { UnitBalance } from '../shared/index.js';
-import { orderMetrics, orderQuerySchema, productMetrics } from '../../sales/shared/index.js';
+import { orderMetrics, productMetrics } from '../../sales/shared/index.js';
 import { pendingPurchase } from '../../operations/shared/index.js';
 import { periodOrders, periodPurchases, type DateRange } from './period-records.js';
 
@@ -29,13 +28,10 @@ registries.operationLabels.register('业务总览', {
 export function orderDashboard(store: Store, query: Record<string, unknown>) {
   const range = z.object({ start: dateSchema.optional(), end: dateSchema.optional() }).parse(query);
   // 页面不显示工作台统计，只有助手 overview.get 需要；这里不算，首页少卡几秒。
-  // 所选日期的统计算上这段时间里已归档的订单（只按日期圈出来读），实时的待办用没归档的
+  // 所选日期的统计算上这段时间里已归档的订单（只按日期圈出来读），实时的待办只数没归档的
   return storedData.skipUnreadable(store.db, () => {
-    const { current, archived } = periodOrders(store, range);
-    return buildDashboard(store, salesReads.filterOrders(orderQuerySchema.parse(query), [...current, ...archived]), range, undefined, {
-      allOrders: current,
-      workbench: false,
-    });
+    const { rows, archivedIds } = periodOrders(store, query);
+    return buildDashboard(store, rows, range, undefined, { workbench: false, archivedOrders: archivedIds });
   });
 }
 
@@ -46,8 +42,6 @@ const RECENT_ORDERS = 6;
 const RECENT_PURCHASES = 5;
 const RECENT_MOVEMENTS = 8;
 const ACTIVITY_LIMIT = 12;
-/** 订单按“已结束且下单早于几个月前”算历史 */
-const HISTORY_MONTHS = 2;
 
 /**
  * 区间内有效送货单、到货单的金额，按单据日期：只算已确认的（撤销的、被更正替代的不算），按单据上的单价、不另加税；
@@ -121,37 +115,42 @@ function recentActivity(orders: TrackedOrder[], purchases: PurchaseView[], movem
     .map(({ recordedAt: _recordedAt, ...event }) => event);
 }
 
-/** 订单概况：区间里的（含几张已归档的）、全部没归档的待办和逾期，以及算作历史的 */
-function orderOverview(inRange: TrackedOrder[], all: TrackedOrder[], date: string, archived: number): Overview['orders'] {
+/** 订单概况：区间里的（含几张已归档的）、全部没归档的待办和逾期，以及算作历史的（open 来自 salesReads.openOrderCounts） */
+function orderOverview(
+  inRange: TrackedOrder[],
+  open: { pending: number; overdue: number; history: number },
+  date: string,
+  archived: number,
+): Overview['orders'] {
   return {
     total: inRange.length,
     archived,
     pendingInRange: orderMetrics(inRange, date).pending,
-    pendingAll: orderMetrics(all, date).pending,
-    overdueAll: orderMetrics(all, date).overdue,
-    history: all.filter((o) => closedOrder(o) && o.orderDate < monthsBefore(date, HISTORY_MONTHS)).length,
+    pendingAll: open.pending,
+    overdueAll: open.overdue,
+    history: open.history,
   };
 }
 
-/** 采购概况：区间里的张数（含几张已归档的）、金额、到货金额，全部没到齐的还差多少 */
+/** 采购概况：区间里的张数（含几张已归档的）、金额、到货金额，全部没到齐的还差多少（current 含全部没归档、没到齐的） */
 function purchaseOverview(
-  purchases: { all: PurchaseView[]; inRange: PurchaseView[]; recent: PurchaseView[] },
+  purchases: { current: PurchaseView[]; inRange: PurchaseView[]; recent: PurchaseView[] },
   arrivals: { cents: number; uncomputed: number },
   archived: number,
 ): Overview['purchases'] {
-  const { all, inRange, recent } = purchases;
+  const { current, inRange, recent } = purchases;
   const priced = inRange.filter((p) => p.status !== '已取消' && p.totalAmount !== null);
   return {
     total: inRange.length,
     archived,
     pending: inRange.filter(pendingPurchase).length,
-    pendingAll: all.filter(pendingPurchase).length,
+    pendingAll: current.filter(pendingPurchase).length,
     unknownPrices: inRange.filter((p) => p.status !== '已取消' && p.totalAmount === null).length,
     amount: sumMoney(priced.map((p) => p.totalAmount)) || '0',
     arrivedCents: arrivals.cents,
     arrivalUncomputed: arrivals.uncomputed,
     outstanding: unitBalances(
-      all
+      current
         .filter(pendingPurchase)
         .flatMap((p) => p.lines)
         .filter((l) => l.remainingUnits > 0),
@@ -196,7 +195,7 @@ function orderFigures(rows: TrackedOrder[], date: string, archived: (o: TrackedO
 
 /**
  * 首页数据。工作台汇总首页页面不显示、AI 概览要用：不需要时传 options.workbench=false 跳过计算，
- * 不传时照旧计算。调用方已读过全部没归档的订单时用 options.allOrders 传入，不再读一遍。
+ * 不传时照旧计算。调用方已读过订单的归档编号（periodOrders 交出的）用 options.archivedOrders 传入，不再读一遍。
  * rows 是筛好的这段时间的订单，可以带这段时间里已归档的（period-records.ts 的 periodOrders）：
  * 所选日期的统计（订单数、金额、状态分布、采购单数、采购金额、送货和到货金额）算上已归档的，归档只是把办完的收起来，
  * 张数里含几张已归档的另外报（点进去的列表不列已归档的）；最近的订单、采购单和实时的待完成、待到货、历史订单数不带已归档的。
@@ -206,11 +205,10 @@ export function buildDashboard(
   rows: TrackedOrder[],
   range: DateRange,
   date = today(),
-  options: { allOrders?: TrackedOrder[]; workbench?: boolean } = {},
+  options: { workbench?: boolean; archivedOrders?: ReadonlySet<number> } = {},
 ): Dashboard {
-  const allOrders = options.allOrders ?? trackOrders(store, sales(store).orders()),
-    currentIds = new Set(allOrders.map((o) => o.id)),
-    archived = (o: TrackedOrder) => !currentIds.has(o.id);
+  const archivedOrders = options.archivedOrders ?? store.archivedIds('orders'),
+    archived = (o: TrackedOrder) => archivedOrders.has(o.id);
   const views = new OperationsService(store).views,
     periodPurchase = periodPurchases(store, range);
   const inRange = (value: string) => (!range.start || value >= range.start) && (!range.end || value <= range.end);
@@ -229,9 +227,9 @@ export function buildDashboard(
     overview: {
       ...(options.workbench === false ? {} : { workbench: buildWorkbench(store, date) }),
       range: { start: range.start || null, end: range.end || null },
-      orders: orderOverview(rows, allOrders, date, rows.filter(archived).length),
+      orders: orderOverview(rows, salesReads.openOrderCounts(store, date, archivedOrders), date, rows.filter(archived).length),
       purchases: purchaseOverview(
-        { all: periodPurchase.current, inRange: purchases, recent: recentPurchases },
+        { current: periodPurchase.current, inRange: purchases, recent: recentPurchases },
         documentAmounts(store, 'arrival', range),
         periodPurchase.archived.length,
       ),
