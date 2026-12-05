@@ -9,7 +9,7 @@
 //   navigate、browser_batch、javascript_tool 取参数里的字符串（批量动作里每一步的网址、执行的脚本；找元素的 query 不算），
 //   只查连没连正式实例。
 // - Codex：.codex/hooks.json，项目要受信任，钩子首次使用或定义改动后由用户用 /hooks 信任。信任按 hooks.json 的路径记，
-//   实测（0.166）在 Git 单独工作区里 Codex 不跑这份钩子（工作区的路径没信任过；docs/计划/已知问题.md）。终端按 Bash 上报
+//   实测（0.166）在 Git 单独工作区里 Codex 不跑这份钩子（工作区的路径没信任过；docs/架构/代码检查.md“钩子的已知限制”）。终端按 Bash 上报
 //   （本机跑 PowerShell），取 tool_input.command；apply_patch 从同一字段的补丁头查 Add File、Update File、Delete File、Move to 的路径。
 // - Antigravity：.agents/hooks.json（matcher 为 *），新会话生效。run_command 取 toolCall.args.CommandLine，另查 Cwd（1.5.20 实测
 //   参数只有 CommandLine、WaitMsBeforeAsync、toolSummary，命令在输入的 cwd 也就是工作区里跑）；read_file 实测参数是 Path；

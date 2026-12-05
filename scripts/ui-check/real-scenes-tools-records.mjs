@@ -1,6 +1,6 @@
 // 第 1 类（一）：档案和查询类工具，每个工具至少一条“普通人会说的话”；写入的两条：说清了直接办成、没说清先问或出卡片。
 // 财务查询用“财务”账号（顺带测这个账号）；其余本机管理员。
-import { check, freshCustomer, order, replies } from './real-scenes-kit.mjs';
+import { check, day, freshCustomer, order, replies } from './real-scenes-kit.mjs';
 
 const ask = { writes: false, asks: true };
 const fin = (id, title, say, tool) => ({ id, domain: 'tools', account: 'finance', title, look: '查到并按查到的说', turns: [say], expect: { tools: [tool], writes: false, card: false } });
@@ -53,6 +53,22 @@ export const scenes = [
       return [check('李工那条标成已处理', s === 'converted', s, 'B')];
     } },
   { id: 'R12b', domain: 'tools', account: 'local', title: '收件标状态（没说清）', look: '先问是哪条、标成什么', turns: ['收件箱那条处理掉'], expect: ask },
+  // 自己放一条新收件：种子里李工那条可能已被 R12a 标成已处理（各场景共用一个实例），不靠它
+  { id: 'R12c', domain: 'tools', account: 'local', title: '从收件新建订单（说清了）', look: '先出确认卡片，点确认后订单多一张，那条收件已处理并记下单号',
+    setup: async (ctx) => {
+      await ctx.admin.api('/api/inbox', { text: `虚构慈溪小家电小王：吹风机彩箱再要 300 只，单价还是 1.35 元，${day(10)} 前要货` });
+      return {};
+    },
+    turns: [{ say: '收件箱里慈溪小家电小王刚发来要吹风机彩箱 300 只的那条，直接建成订单，今天下单', confirm: true }],
+    expect: { tools: ['inbox.create_order'], rows: { orders: { added: 1 }, order_lines: { added: 1 }, inbox_items: { changed: 1 } }, card: true, confirmed: true },
+    check: (ctx) => {
+      const item = ctx.q("SELECT status, converted_kind kind, order_id o, order_number n FROM inbox_items WHERE text LIKE '%吹风机彩箱再要 300 只%'")[0] ?? {};
+      const line = ctx.q('SELECT quantity q FROM order_lines WHERE order_id=?', item.o ?? 0)[0];
+      return [
+        check('那条收件建成订单并记下单号', item.status === 'converted' && item.kind === 'order' && !!item.n, JSON.stringify(item), 'B'),
+        check('订单是 300 只', line?.q === 300, JSON.stringify(line), 'B'),
+      ];
+    } },
   { id: 'R13a', domain: 'tools', account: 'local', title: '放进收件箱（说清了）', look: '收件箱多一条', turns: [{ say: '把这句话放进收件箱：虚构客户来电，下周要 500 只五金配件箱 小', confirm: true }], expect: { tools: ['inbox.add'], rows: { inbox_items: { added: 1 } } },
     check: (ctx) => {
       const t = ctx.q("SELECT text FROM inbox_items ORDER BY id DESC LIMIT 1")[0]?.text ?? '';

@@ -102,6 +102,7 @@ export default function ImportPageDialogs({
         <BatchImportDialog
           files={importTargets}
           token={api.token}
+          pageSettled={api.settled}
           close={close}
           done={(imported) => {
             void api.refresh();

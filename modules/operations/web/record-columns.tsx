@@ -1,4 +1,4 @@
-import { displayAmount, quantityString, today } from '../../core/shared/index';
+import { displayAmount, fieldTitle, quantityString, today } from '../../core/shared/index';
 import { UNPRICED_TEXT, sizeText, type PurchaseView, type StockItemView } from '../shared/index.js';
 import { purchaseDisplay } from '../shared/purchase-display.js';
 import { StatusChip, type CellProps, type RecordKitTypes, RecordKit } from '../../core/web/index';
@@ -11,7 +11,7 @@ export const purchaseHead = (sortHead: RecordKitTypes['SortRecordHead']) => (
     <th>供应商</th>
     <th className="col-mid">纸板</th>
     <th className="num col-low">已到 / 订货</th>
-    <th className="num">金额</th>
+    <th className="num">{fieldTitle('amount')}</th>
     {sortHead('预计到货', 'due')}
     <th>状态</th>
     <th className="col-low">关联订单</th>

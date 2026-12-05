@@ -127,7 +127,6 @@ export function ArrivalReturns({
           title="撤销这次退货"
           subtitle={'退货单 ' + reversing.number}
           size="sm"
-          danger
           busy={busy}
           close={() => setReversing(null)}
           footer={

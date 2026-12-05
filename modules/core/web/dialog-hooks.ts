@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { markMissing, refreshMissing } from './required-guide';
+import { prefersReducedMotion } from './phone';
 
 /* 统一编辑窗（ManagementDialog.tsx）的两件事：必填引导，和打开时的焦点、键盘。 */
 
@@ -11,7 +12,8 @@ const ARMED_FOR_MS = 15000;
 const PRESSED_WAIT_MS = 300;
 
 /**
- * 必填引导：点了保存/确认之后出现报错，把还空着的星号字段标红、滚过去，返回字段名，在按钮上方列出来。
+ * 必填引导：点了保存/确认之后出现报错，把还空着的星号字段标红、滚过去，返回字段名，在按钮上方列出来；
+ * 没有空着的必填项，就把报错本身滚进看得见的地方（手机上报错在正文最上面，人在底下点保存）。
  * 只在点按钮之后才定位，边填边出现的提示不会把光标抢走。
  */
 export function useMissingGuide(ref: RefObject<HTMLElement | null>): string[] {
@@ -41,7 +43,10 @@ function watchMissing(root: HTMLElement, setMissing: (names: string[]) => void) 
     const text = alertsText(root);
     if (text && text !== seen && Date.now() < armedUntil) {
       armedUntil = 0;
-      update(markMissing(root));
+      const names = markMissing(root);
+      update(names);
+      // 不是没填必填项（如别人先改过的 409）：报错在正文最上面，手机上要往下滚才点得到保存，把报错滚进看得见的地方
+      if (!names.length) showAlert(root);
     } else update(refreshMissing(root));
     seen = text;
   };
@@ -90,13 +95,23 @@ function watchMissing(root: HTMLElement, setMissing: (names: string[]) => void) 
   };
 }
 
-/** 窗口里的报错文字（字段下面的小字不算），拼成一串比较前后变没变 */
+/** 窗口里的报错（字段下面的小字不算、空的不算） */
+function alerts(root: HTMLElement) {
+  return [...root.querySelectorAll<HTMLElement>('[role="alert"]')].filter(
+    (a) => !a.classList.contains('form-field-error') && a.textContent?.trim(),
+  );
+}
+
+/** 窗口里的报错文字，拼成一串比较前后变没变 */
 function alertsText(root: HTMLElement) {
-  return [...root.querySelectorAll<HTMLElement>('[role="alert"]')]
-    .filter((a) => !a.classList.contains('form-field-error'))
-    .map((a) => a.textContent?.trim() || '')
-    .filter(Boolean)
+  return alerts(root)
+    .map((a) => a.textContent?.trim())
     .join('|');
+}
+
+/** 第一条报错滚进看得见的地方（已经看得见就不动）；“减少动态效果”时直接跳过去 */
+function showAlert(root: HTMLElement) {
+  alerts(root)[0]?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
 }
 
 /**

@@ -89,6 +89,8 @@ export type CostsApi = {
   'POST /finance/expenses/:id/transition': { body: Body; response: ExpenseRow };
   /** 员工借还款直接生成凭证，回凭证头和分录（页面不读） */
   'POST /finance/employee-advances': { body: Body; response: VoucherRecord };
+  /** 已知员工的工号和姓名（期初、凭证分录、报销单，有结账权限再加工资表）：按员工记的科目给工号下拉提示 */
+  'GET /finance/employees': { response: { id: string; name: string }[] };
   /** 固定资产列表，可按状态、部门筛 */
   'GET /finance/assets': { query?: { status?: string; department?: string } & Paging; response: Page<AssetRow> };
   'POST /finance/assets': { body: Body; response: AssetRecord };

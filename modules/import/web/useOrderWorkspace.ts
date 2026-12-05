@@ -12,6 +12,7 @@ import {
   recognize,
   recognizeArrival,
   refresh,
+  settled,
   tokenOf,
   workspaceCommands,
   type WorkspaceCtx,
@@ -52,6 +53,7 @@ function useWorkspaceState() {
       selected: selectedRef,
       cancelled: new Set(),
       arrivalJobs: new Set(),
+      running: new Map(),
       setStatus,
       select(id) {
         selectedRef.current = id;
@@ -176,6 +178,8 @@ export function useOrderWorkspace(uploadMode: FileMode = 'order') {
     refresh: () => refresh(ctx),
     /** 工作区凭证：导入订单的预览和执行要带 */
     token: () => tokenOf(ctx),
+    /** 等这份文件正在办的事（如右栏自动保存客户、产品选择）办完：批量导入窗读版本前先等 */
+    settled: (id: string) => settled(ctx, id),
     ...uploadQueue,
     ...workspaceCommands(ctx),
     removeMany: (ids: string[], permanent = false) => removeMany(ctx, ids, permanent),

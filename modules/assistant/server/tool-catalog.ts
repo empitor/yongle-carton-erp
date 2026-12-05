@@ -41,7 +41,7 @@ const order: string[] = [
   'management.delete_preview', 'records.delete', 'management.workspaces', 'management.execute',
   'management.reset', 'management.context', 'chat.list',
   'chat.delete', 'order_import.list', 'order_import.from_inbox', 'order_import.attach',
-  'order_import.start', 'order_import.get', 'order_import.select',
+  'order_import.start', 'order_import.get',
   'order_import.edit', 'order_import.match', 'order_import.preview', 'order_import.execute',
   'order_import.retry', 'order_import.undo', 'system.status', 'system.check', 'system.backup',
   'management.reset_preview', 'marks.add', 'marks.remove', 'inbox.add',
@@ -58,6 +58,8 @@ const order: string[] = [
   'memory.search', 'memory.save', 'memory.update', 'memory.forget', 'memory.auto',
   // 改已生效的单据：更正（撤销原单、出替代单）和改说明
   'arrival.correct', 'delivery.correct', 'production.correct', 'flow.edit_info',
+  // 从收件新建订单（和收件箱页面“新建订单”同一个服务）
+  'inbox.create_order',
 ];
 const all: ToolDefinition[] = [
   ...overviewTools,

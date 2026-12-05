@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../../core/shared/index';
 import type { ImportPreview } from '../shared/index';
 import ImportPlanView from './ImportPlanView';
-import { importBatch } from './batch-import';
+import { importBatch, prepareBatchFile } from './batch-import';
 import { executeImport, previewImport, readWorkspace } from './workspace-api';
 import { ManagementDialog, notify, useAction } from '../../core/web/index';
 import { useAuthState } from '../../core/web/index';
@@ -34,12 +34,15 @@ function RowState({ row, settled }: { row: Row; settled: boolean }) {
 export default function BatchImportDialog({
   files,
   token,
+  pageSettled,
   close,
   done,
 }: {
   files: { id: string; fileName: string }[];
   /** 工作区凭证 */
   token: () => string;
+  /** 等页面上这份文件正在办的事（右栏自动保存客户、产品选择）办完 */
+  pageSettled: (id: string) => Promise<void>;
   close: () => void;
   /** 导入办完了；imported 是这次导入成了的几份 */
   done: (imported: string[]) => void;
@@ -49,13 +52,15 @@ export default function BatchImportDialog({
     [rows, setRows] = useState<Row[]>(files.map((f) => ({ ...f, preview: null, error: '', receipt: null }))),
     [agreed, setAgreed] = useState(false);
   const local = !!auth?.actor?.localAdministrator;
-  /** 一份份读最新版本生成预览；已经导入过的直接记成已导入 */
+  /** 一份份等页面上正在办的事办完、读最新版本生成预览；已经导入过的直接记成已导入（prepareBatchFile） */
   const prepareOne = async (file: { id: string }): Promise<Partial<Row>> => {
     try {
-      const w = await readWorkspace(file.id);
-      if (w.imported && !w.imported.historical)
-        return { receipt: { orderNumber: w.imported.orderNumber }, error: '' };
-      return { preview: await previewImport(token(), file.id, w.revision, []), error: '' };
+      const prepared = await prepareBatchFile(file.id, {
+        settled: pageSettled,
+        read: readWorkspace,
+        preview: (id, revision) => previewImport(token(), id, revision, []),
+      });
+      return { ...prepared, error: '' };
     } catch (e) {
       return { error: errorMessage(e), preview: null };
     }

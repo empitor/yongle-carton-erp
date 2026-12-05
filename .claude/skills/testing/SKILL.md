@@ -57,7 +57,7 @@ description: 写测试、跑测试和交之前自查时照着做：点名跑哪�
    | 改助手工具、对话层 | `modules/assistant/tests/command-directory.test.ts`、`modules/assistant/tests/assistant-boundaries.test.ts` |
    | 改前端 | `modules/core/tests/frontend-request.test.ts`、`tests/checks/ui-kit.test.ts`、`tests/checks/back-layers-registered.test.ts`、`tests/checks/deletion-rules-loading.test.ts` |
    | 改 `scripts/eslint-local-rules.mjs`、`eslint.config.js` 的规则或报错 | `tests/checks/eslint-ui-kit.test.mjs`、`tests/checks/eslint-flow-literals.test.mjs`、`tests/checks/eslint-messages.test.mjs` |
-   | 改给人看的文字 | `tests/checks/field-names.test.ts`、`tests/business/display-text.test.ts`、`modules/flow/tests/flow-words.test.ts`、`modules/admin/tests/data-management-form.test.ts`；财务页面另加 `modules/finance/tests/finance-web-wording.test.ts`、`modules/finance/tests/finance-web-structure.test.ts` |
+   | 改给人看的文字 | `tests/checks/field-names.test.ts`、`tests/business/display-text.test.ts`、`modules/flow/tests/flow-words.test.ts`、`modules/admin/tests/data-management-form.test.ts`、`tests/checks/money-heads.test.ts`（全站金额列头）；财务页面另加 `modules/finance/tests/finance-web-wording.test.ts`、`modules/finance/tests/finance-web-structure.test.ts` |
    | 改单据字段、财务事件 | `modules/flow/tests/finance-source-contract.test.ts`、`modules/finance/tests/source-fingerprint-pinned.test.ts`、`modules/finance/tests/finance-event-columns.test.ts` |
    | 改只读窗口、业务模块 | `tests/finance/finance-facts-<组>.test.ts`、`modules/finance-facts/tests/`、`modules/finance/tests/finance-read-counts-sources.test.ts`、`modules/finance/tests/finance-read-counts-costing.test.ts`、`modules/finance/tests/finance-unsynced-reversal.test.ts` |
    | 改 `modules/core/web/FieldKit.tsx`（财务通用表单窗、数据管理编辑窗共用） | `modules/core/tests/field-kit.test.ts` |

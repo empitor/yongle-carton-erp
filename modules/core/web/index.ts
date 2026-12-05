@@ -27,6 +27,7 @@ export { default as PasswordField, LabeledPasswordField } from './PasswordField'
 export { drawPdfPage, openPdf } from './pdf';
 export type { PdfDocument } from './pdf';
 export { isPhoneNow, prefersReducedMotion, useIsPhone } from './phone';
+export { imeKey } from './ime-keys';
 export { sumByUnit } from './quantity-sum';
 export { ActionBar, MenuItem } from './Actions';
 export type { RecordAction } from './Actions';

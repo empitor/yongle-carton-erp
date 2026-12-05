@@ -184,7 +184,8 @@ const files: UiAction[] = [
   { capability: 'inbox', record: '收件', verb: '转进 AI 导入', labels: ['转订单', '转到货'], api: 'POST /inbox/:id/convert', service: 'toImport', tools: ['order_import.from_inbox'] },
   {
     capability: 'inbox', record: '收件', verb: '新建订单', labels: ['新建订单'], api: 'POST /inbox/:id/order', service: 'InboxService.createOrder',
-    note: '订单的新建由装配传进来的客户产品订单 createOrder 办，和“已处理”同一个保存点；助手还没有这个命令',
+    tools: ['inbox.create_order'],
+    note: '订单的新建由调用方传进来：页面用装配的客户产品订单 createOrder，助手用和 records.propose_save 新建订单同一个核对后保存；都和“已处理”同一个保存点',
   },
   { capability: 'inbox', record: '消息机器人', verb: '保存连接设置', labels: ['保存'], api: 'POST /inbox/bots/:id', service: 'inboxRouter' },
 ];

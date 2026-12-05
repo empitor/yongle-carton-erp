@@ -17,7 +17,7 @@ import { requireSignedIn } from '../../../core/server/index.js';
 import { readTool } from './define.js';
 import { recordKindOf, stockKindOf } from '../../shared/index.js';
 import { moduleSchema, recordRow, recordLink, type Module, type ModuleRecord } from './modules.js';
-import { filterSchema, matchingRows, recordLifecycles, type RecordFilters } from './records-filter.js';
+import { filterSchema, matchingRows, purchaseStatusLabels, purchaseStatusValue, recordLifecycles, type RecordFilters } from './records-filter.js';
 import { allocateSheets, allocationSchema, summarizeRecords } from './records-summary.js';
 
 /** 一页最多几条、默认几条；一页结果最多多少字（超出的从后面去掉）。跳过的条数和别的列表工具同一个上限 */
@@ -135,17 +135,22 @@ function describeModule(module: Module) {
   };
 }
 
-/** 筛选条件先核对：最近几个月换成日期范围，开始不能晚于结束，订单状态写错了直接说清楚 */
+/** 筛选条件先核对：最近几个月换成日期范围，开始不能晚于结束，订单、采购单状态写错了直接说清楚 */
 function checkedFilters(module: Module, f: RecordFilters) {
   if (f.months) {
     f.start = monthsBefore(today(), f.months);
     f.end = today();
   }
   if (f.start && f.end && f.start > f.end) throw new AppError('开始日期不能晚于结束日期。');
-  // 订单状态只收页面上的叫法：写错了直接说清楚并列出能用的，不悄悄查出 0 条，也不按字眼猜成别的状态
+  // 订单、采购单状态只收页面上的叫法：写错了直接说清楚并列出能用的，不悄悄查出 0 条，也不按字眼猜成别的状态
   if (module === 'orders' && f.status && !displayOrderStatuses.some((s) => s === f.status))
     throw new AppError(
       '订单状态没有“' + f.status + '”。可用的状态：' + displayOrderStatuses.join('、') + '；按发货进度筛选请用 shippingProgress。',
+    );
+  if (module === 'purchases' && f.status && !purchaseStatusValue(f.status))
+    throw new AppError(
+      '采购单状态没有“' + f.status + '”。可用的状态：' + purchaseStatusLabels.join('、') +
+        '；按到货进度筛选请用 arrivalProgress。',
     );
   return f;
 }

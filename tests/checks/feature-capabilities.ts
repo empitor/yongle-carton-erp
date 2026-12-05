@@ -22,7 +22,7 @@ export const uiCapabilities = [
       '/api/inbox', '/api/inbox/channels', '/api/inbox/bots', '/api/inbox/upload', '/api/inbox/:id/convert', '/api/inbox/:id/status',
       '/api/inbox/:id/order', '/api/inbox/by-order/:orderId',
     ],
-    tools: ['inbox.list', 'inbox.add', 'inbox.set_status', 'order_import.from_inbox'],
+    tools: ['inbox.list', 'inbox.add', 'inbox.set_status', 'inbox.create_order', 'order_import.from_inbox'],
     kind: 'business',
   },
   {
@@ -170,7 +170,6 @@ export const uiCapabilities = [
       'order_import.attach',
       'order_import.start',
       'order_import.get',
-      'order_import.select',
       'order_import.edit',
       'order_import.match',
       'order_import.preview',

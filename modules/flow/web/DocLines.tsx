@@ -1,7 +1,7 @@
 import { operationsForFlow } from '../../operations/shared/index.js';
 import { type MaybeText, type SpecFields } from '../../sales/shared/index.js';
 import { amountText, priceText, specLine } from '../../operations/shared/index.js';
-import { fieldRegistry, finishedUnit, pageHref } from '../../core/shared/index';
+import { fieldRegistry, fieldTitle, finishedUnit, pageHref } from '../../core/shared/index';
 import { Section } from '../../core/web/index';
 
 /**
@@ -133,7 +133,7 @@ export function ArrivalLines({
               <th>纸板</th>
               <th className="num">{fieldRegistry.short('quantity', { record: 'arrival', parent: 'lines' })}</th>
               <th className="num">合格 / 拒收 / 入库</th>
-              <th className="num">金额</th>
+              <th className="num">{fieldTitle('amount')}</th>
             </tr>
           </thead>
           <tbody>

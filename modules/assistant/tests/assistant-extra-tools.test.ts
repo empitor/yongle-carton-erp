@@ -16,7 +16,8 @@ import { toolCatalog } from '../server/tool-catalog.js';
 import { builtinPluginFor } from '../server/plugins.js';
 import { AssistantExtraTools } from '../server/extra-tools.js';
 import { AssistantAttachments } from '../server/attachments.js';
-import type { ToolContext } from '../server/tools/context.js';
+import type { ToolContext, ToolServices } from '../server/tools/context.js';
+import { toolServices } from './assistant-support-fixture.js';
 import type { WorkflowContext } from '../server/order-import-state.js';
 import { field } from '../server/chat/result-fields.js';
 import { documentInboxTools } from '../server/tools/documents-inbox.js';
@@ -101,16 +102,17 @@ test('聊天里让助手备份：只出确认卡片，写明会多出一份什�
   }
 });
 
-/** 读收件箱只给库：外壳、业务服务、AI 导入一碰就报错 */
+/** 读收件箱只给库和账号读法（处理人的名字，和收件箱页面同一个）：外壳、业务服务、AI 导入和别的服务一碰就报错 */
 const untouched = (what: string): never => {
   throw new Error('读收件箱不该碰 ' + what);
 };
 function inboxReadContext(store: Store): ToolContext {
+  const accounts: ToolServices['accounts'] = { listAccounts: () => [] };
   return {
     store,
-    get services() {
-      return untouched('ctx.services');
-    },
+    services: new Proxy(toolServices(store, { accounts }), {
+      get: (all, key) => (key === 'accounts' ? all.accounts : untouched('ctx.services.' + String(key))),
+    }),
     get ops() {
       return untouched('ctx.ops');
     },

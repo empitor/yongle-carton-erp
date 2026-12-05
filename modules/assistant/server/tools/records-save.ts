@@ -129,23 +129,25 @@ function saveFlow(ctx: ToolContext, kind: FlowKind, job: SaveJob, actor: Actor, 
   return ctx.flow.save(kind, input, actor, id);
 }
 
+/** 客户、产品、订单的新建或修改（人点了确认以后）：和人工同一个保存服务，来源记成人核对过的助手 */
+type ReviewedCommand<E> = { entity: E; action: 'create'; input: unknown } | { entity: E; action: 'update'; id: number; input: unknown };
+export function reviewedSave<E extends 'customers' | 'products' | 'orders'>(ctx: ToolContext, command: ReviewedCommand<E>, actor: Actor) {
+  return saveBusinessRecord(ctx.store, command, {
+    source: 'reviewed-assistant',
+    operatorId: actor.id,
+    approval: reviewedAssistantGrant(actor.id),
+    superAdminMode: isSuperMode(actor),
+    actor,
+  });
+}
+
 function executeSave(ctx: ToolContext, job: SaveJob, actor: Actor, binding: string): unknown {
   const { module, id, input } = job;
   const statusChanged = id ? saveStatus(ctx, { ...job, id }, actor, binding) : null;
   if (statusChanged) return statusChanged;
   if (isWritable(module)) {
     const body = module === 'products' && job.confirmDistinct ? { ...input, confirmDistinct: true } : input;
-    return saveBusinessRecord(
-      ctx.store,
-      id ? { entity: module, action: 'update', id, input: body } : { entity: module, action: 'create', input: body },
-      {
-        source: 'reviewed-assistant',
-        operatorId: actor.id,
-        approval: reviewedAssistantGrant(actor.id),
-        superAdminMode: isSuperMode(actor),
-        actor,
-      },
-    );
+    return reviewedSave(ctx, id ? { entity: module, action: 'update', id, input: body } : { entity: module, action: 'create', input: body }, actor);
   }
   if (module === 'suppliers') return ctx.ops.saveSupplier(input, actor, id);
   if (module === 'purchases') return ctx.ops.savePurchase(input, actor, id);
@@ -214,6 +216,17 @@ const derivedFields = [
   'status',
 ];
 const withStatus = (module: Module) => module === 'orders' || module === 'purchases';
+/** 模型写了系统派生的字段：不收 */
+function refuseDerived(module: Module, patch: Record<string, unknown>) {
+  if (Object.keys(patch).some((k) => derivedFields.includes(k) && !(k === 'status' && withStatus(module))))
+    throw new AppError('模型不能直接修改系统派生字段。');
+}
+/** 写了表单结构里没有的字段（结构会悄悄去掉它，写了等于没写）：说清楚 */
+function refuseUnknown(fields: readonly string[], parsed: Record<string, unknown>) {
+  const unknown = fields.filter((k) => !Object.hasOwn(parsed, k));
+  if (unknown.length)
+    throw new AppError('不支持的业务字段：' + unknown.join('、') + '。产品加工要求/备注使用requirements，不能写入不存在的字段。');
+}
 /** 订单明细只给了精确单价的，补上旧的“分” */
 const withLegacyCents = (line: unknown) =>
   isFields(line) && line.unitPriceCents == null && typeof line.unitPriceExact === 'string'
@@ -237,6 +250,13 @@ function candidateFor(module: Module, patch: Record<string, unknown>, before: Mo
   const stockKind = stockKindOf(module);
   if (stockKind) candidate.kind = stockKind;
   return candidate;
+}
+/** 新建一张订单的内容（从收件新建订单用）：和 records.propose_save 新建订单同一套核对和补全 */
+export function newOrderInput(patch: Record<string, unknown>) {
+  refuseDerived('orders', patch);
+  const parsed = parseInput('orders', candidateFor('orders', patch, undefined));
+  refuseUnknown(Object.keys(patch), parsed);
+  return parsed;
 }
 /** 改归档的、或订单已发货（有发出的明细）的，卡片标成高风险 */
 function highRiskOf(module: Module, before: Fields | undefined, input: Record<string, unknown>) {
@@ -276,16 +296,13 @@ function buildSave(ctx: ToolContext, tool: string, asked: z.output<typeof saveSc
   const before = id ? recordRow(ctx, module, actor, isSuperMode(actor), id) : undefined;
   if (id && !before) throw new AppError('记录不存在或已归档。', 404);
   const candidate = candidateFor(module, patch, before);
-  if (Object.keys(patch).some((k) => derivedFields.includes(k) && !(k === 'status' && withStatus(module))))
-    throw new AppError('模型不能直接修改系统派生字段。');
+  refuseDerived(module, patch);
   const parsed = parseInput(module, candidate),
     input = { ...parsed, ...(before ? { version: recordVersion(before) } : {}) },
     fields = Object.keys(patch),
     confirmDistinct = module === 'products' && asked.confirmDistinct === true ? true : undefined,
     after = rehearse(ctx.store.db, () => {
-      const unknown = fields.filter((k) => !Object.hasOwn(parsed, k));
-      if (unknown.length)
-        throw new AppError('不支持的业务字段：' + unknown.join('、') + '。产品加工要求/备注使用requirements，不能写入不存在的字段。');
+      refuseUnknown(fields, parsed);
       return executeSave(ctx, { module, id, input, fields, reason: statusReason, confirmDistinct }, actor, binding);
     });
   return {

@@ -178,6 +178,9 @@ public final class MainActivity extends Activity {
         nightMode = night;
         offline.setBackgroundColor(getColor(R.color.offline_background));
         ((TextView) findViewById(R.id.offline_title)).setTextColor(getColor(R.color.offline_text));
+        TextView retryButton = findViewById(R.id.retry);
+        retryButton.setBackgroundResource(R.drawable.offline_button);
+        retryButton.setTextColor(getColor(R.color.offline_on_accent));
         launch.restyle();
         updater.restyle();
     }

@@ -1,5 +1,5 @@
 import {
-  purchaseDisplay, pendingPurchase, purchaseBusinessStatuses, stockKind,
+  matchesPurchase, purchaseDisplay, pendingPurchase, purchaseBusinessStatuses, stockKind,
 } from '../../../operations/shared/index.js';
 // 只管：records.search、records.summarize 的筛选——能用的筛选键（给模型看的参数结构和执行时的校验同一份），
 // 和按筛选条件挑记录：各模块共用的条件读记录上的字段，订单、采购单、单据各自的状态、待办、日期范围用各自的类型。
@@ -16,6 +16,8 @@ import { recordRows, type Module, type ModuleRows } from './modules.js';
 
 /** 状态叫法最多几个字（按单号、名称、规格找的字和列表筛选同一个上限 SEARCH_MAX_LENGTH） */
 const STATUS_MAX_CHARS = 40;
+/** 采购单状态的页面叫法（operations 出口的同一份；参数说明和写错时的报错都列这几种） */
+export const purchaseStatusLabels = purchaseDisplay.purchaseStatusOptions.map(([, label]) => label);
 /** 查哪些记录：没归档的、已归档的、全部（records.get 也用） */
 export const recordLifecycles = ['active', 'archived', 'all'] as const;
 
@@ -34,7 +36,7 @@ const filterShape = {
     .string()
     .max(STATUS_MAX_CHARS)
     .optional()
-    .describe('状态，用页面上的叫法。订单可选：' + displayOrderStatuses.join('、')),
+    .describe('状态，用页面上的叫法。订单可选：' + displayOrderStatuses.join('、') + '；采购单可选：' + purchaseStatusLabels.join('、')),
   businessStatus: z.enum(purchaseBusinessStatuses).optional(),
   arrivalProgress: z.enum(purchaseDisplay.arrivalProgresses).optional(),
   shippingProgress: z.enum(salesForAssistant.shippingProgresses).optional(),
@@ -158,10 +160,17 @@ function orderSpecific(r: ModuleRows['orders'][number], f: RecordFilters): Speci
     }),
   };
 }
-/** 采购单：页面上的叫法（待到货 / 已到齐），到货进度也认页面叫法 */
+/** 采购单的状态：页面叫法（待到货、已到齐……）或采购单视图的状态值（已订货、全部到货……）换成状态值，都不是返回 undefined */
+export const purchaseStatusValue = (status: string) =>
+  purchaseDisplay.purchaseStatusOptions.find(([value, label]) => value === status || label === status)?.[0];
+/**
+ * 采购单：状态和采购单页面的筛选同一个比法（modules/operations/shared/purchase-filters.ts 的 matchesPurchase），
+ * “待到货”只算已订货、还没到货的（records-read.ts 先核对过叫法）；待办是还没到齐的
+ */
 function purchaseSpecific(r: ModuleRows['purchases'][number], f: RecordFilters): Specific {
+  const status = f.status ? purchaseStatusValue(f.status) : undefined;
   return {
-    status: !!f.status && (statusFields(r, f.status) || purchaseDisplay.purchaseState(r) === f.status || purchaseDisplay.arrivalProgressText(r.arrivalProgress) === f.status),
+    status: !!status && matchesPurchase(r, { status }),
     pending: pendingPurchase(r),
     inView: null,
   };

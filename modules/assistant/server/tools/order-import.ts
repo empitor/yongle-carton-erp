@@ -68,12 +68,6 @@ export const orderImportTools = [
     schema: z.strictObject(task),
   },
   {
-    name: 'order_import.select',
-    description: '切换文件任务：要在本会话已有的文件任务之间换一份时用，不重新识别；有多个时先问用户是哪份。',
-    risk: 'workflow',
-    schema: z.strictObject({ taskId: uuid }),
-  },
-  {
     name: 'order_import.edit',
     description:
       '改识别结果：operations 写 set-header 或 set-line，lineId 来自 order_import.get；不知道的不猜。',

@@ -9,7 +9,6 @@ export default function ManagementDialog({
   children,
   close,
   busy = false,
-  danger = false,
   subtitle,
   size,
   footer,
@@ -18,7 +17,6 @@ export default function ManagementDialog({
   children: ReactNode;
   close: () => void;
   busy?: boolean;
-  danger?: boolean;
   /** 标题下一行的上下文，例如“来自订单 ZX-…” */
   subtitle?: ReactNode;
   /** 统一编辑窗的宽度档位；不传保持原来的宽度 */
@@ -38,11 +36,7 @@ export default function ManagementDialog({
       <section
         ref={ref}
         tabIndex={-1}
-        className={
-          'modal management-dialog' +
-          (danger ? ' management-danger' : '') +
-          (size ? ' editor-dialog editor-' + size : '')
-        }
+        className={'modal management-dialog' + (size ? ' editor-dialog editor-' + size : '')}
         role="dialog"
         aria-modal="true"
         aria-label={title}

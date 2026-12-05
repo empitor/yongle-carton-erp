@@ -1,4 +1,4 @@
-import { finishedUnit, today } from '../../core/shared/index';
+import { fieldTitle, finishedUnit, today } from '../../core/shared/index';
 import { deliverableOrder, orderDisplayStatus, productIncomplete, type TrackedOrder } from '../shared/index.js';
 import { StatusChip, type CellProps, type RecordKitTypes, RecordKit } from '../../core/web/index';
 import Chain from './Chain';
@@ -12,7 +12,7 @@ export const orderHead = (sortHead: RecordKitTypes['SortRecordHead']) => (
     <th>客户</th>
     <th className="col-mid">产品</th>
     <th className="num col-low">数量</th>
-    <th className="num">金额</th>
+    <th className="num">{fieldTitle('amount')}</th>
     {sortHead('交期', 'due')}
     <th>状态</th>
     <th className="col-low">进度</th>
@@ -26,7 +26,7 @@ export const productHead = (sortHead: RecordKitTypes['SortRecordHead']) => (
     <th>尺寸</th>
     <th>材质 / 楞型</th>
     <th className="col-low">加工要求</th>
-    <th className="num">参考单价</th>
+    <th className="num">{fieldTitle('priceExact')}</th>
   </>
 );
 

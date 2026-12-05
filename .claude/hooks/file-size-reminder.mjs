@@ -9,10 +9,8 @@ import { absolute } from './paths.mjs';
 
 const SOFT = 300;
 const HARD = 500;
-const DIRS = ['server', 'shared', 'src', 'tests', 'scripts'];
+const DIRS = ['modules', 'server', 'shared', 'src', 'tests', 'scripts'];
 const EXTS = ['.ts', '.tsx', '.mts', '.mjs', '.js', '.css'];
-// 认可的特例：按表逐条罗列的建表语句和预置数据
-const EXEMPT = ['server/core/schema/tables/'];
 
 const lineCount = (text) => (text ? String(text).split('\n').length : 0);
 
@@ -40,7 +38,7 @@ function reminder(file, cwd) {
   const full = absolute(cwd, file);
   const path = relative(HOOK_ROOT, full).replaceAll('\\', '/');
   if (path.startsWith('..') || !DIRS.includes(path.split('/')[0])) return '';
-  if (!EXTS.includes(extname(path)) || EXEMPT.some((prefix) => path.startsWith(prefix))) return '';
+  if (!EXTS.includes(extname(path))) return '';
   let lines;
   try {
     lines = lineCount(readFileSync(full, 'utf8'));

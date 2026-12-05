@@ -5,7 +5,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { canUse, finalModules, lazyEntries, moduleChecks, modules, type ModuleRule } from '../../tests/checks/module-map.js';
 import { projectRegistryScan } from '../../tests/checks/module-registries.js';
 import { isServerPath, isSharedPath, isWebPath } from '../../tests/checks/module-refs.js';
-import { projectWebSlots } from '../../tests/checks/module-web-slots.js';
+import { projectWebSlots, type SlotTiming } from '../../tests/checks/module-web-slots.js';
 import { code, docHeader, table } from './markdown.js';
 
 export const MODULE_DOC = 'docs/生成/模块表.md';
@@ -76,7 +76,8 @@ function layerTable() {
 }
 
 /** 终态的“用谁”：不用别的模块写 —，装配的 * 是全部 */
-const usesText = (uses: string[]) => (uses.length ? uses.map((name) => (name === '*' ? '全部' : name)).join('、') : '—');
+const slotTimingNames: Record<SlotTiming, string> = { start: '页面启动', signedIn: '登录后', android: '安卓 App 启动' };
+const usesText =(uses: string[]) => (uses.length ? uses.map((name) => (name === '*' ? '全部' : name)).join('、') : '—');
 
 /** 按终态检查使用的模块归属和依赖登记 */
 function finalTable() {
@@ -183,9 +184,9 @@ export function moduleDoc() {
     ...registryTable(),
     '### 前端插槽',
     '',
-    '插槽取自 `modules/core/web/slots.tsx`，启动装配由 `src/slots.ts` 的类型检查核对。',
+    '插槽取自 `modules/core/web/slots.tsx`；页面启动时 `src/app-start.ts` 装登录页就要的，登录后外壳按 `src/slots.ts` 补齐其余，两处都由类型检查核对。',
     '',
-    ...table(['插槽', '装配时机'], projectWebSlots().map(({ name, always }) => [code(name), always ? '页面启动' : '安卓 App 启动'])),
+    ...table(['插槽', '装配时机'], projectWebSlots().map(({ name, when }) => [code(name), slotTimingNames[when]])),
     '## 终态',
     '',
     ...finalTable(),

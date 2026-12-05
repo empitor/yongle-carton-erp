@@ -1,6 +1,8 @@
-// 助手工具：唛头参考、收件箱、单据模板和单据预览、导出进度和最近的导出（documents.export 的执行在 chat/workflow-cards.ts 和 workflow-direct.ts）。
+// 助手工具：唛头参考、收件箱（含从收件新建订单）、单据模板和单据预览、导出进度和最近的导出（documents.export 的执行在 chat/workflow-cards.ts 和 workflow-direct.ts）。
 import { MarkService } from '../../../sales/server/index.js';
 import { z } from 'zod';
+import { randomUUID } from 'node:crypto';
+import { newOrderInput, reviewedSave } from './records-save.js';
 import type { Actor } from '../../../core/server/index.js';
 import { canEnterSuperMode } from '../../../core/server/index.js';
 import { BusinessDocuments, listExports } from '../../../documents/server/index.js';
@@ -34,6 +36,17 @@ const inboxStatusSchema = z.strictObject({
 });
 /** 方案里存的参数（确认后执行时按同一份结构再取） */
 const inboxStatusArgs = z.strictObject({ id: positive, input: inboxStatusSchema.omit({ id: true }) });
+const order = z.record(z.string(), z.unknown());
+const inboxOrderSchema = z.strictObject({ id: positive, expectedVersion: positive, order });
+/**
+ * 从收件新建订单的方案参数：哪条收件、交给 InboxService.createOrder 的正文（出卡片时定好请求号）。
+ * module 写订单：卡片按新建订单列全内容，绑定订单、客户、产品的版本（card-stamp.ts）
+ */
+const inboxOrderArgs = z.strictObject({
+  module: z.literal('orders'),
+  inboxId: positive,
+  input: z.strictObject({ expectedVersion: positive, requestId: uuid, order }),
+});
 
 export const documentInboxTools = [
   readTool({ name: 'marks.list', description: '查产品下挂的参考唛头。', schema: z.strictObject({ productId: positive }) }, (ctx, v, who) => {
@@ -60,7 +73,34 @@ export const documentInboxTools = [
       build: buildInboxStatus,
       commit: (ctx, plan, actor) => {
         const { id, input } = inboxStatusArgs.parse(plan.args);
-        return inboxService(ctx.store).setStatus(id, input, actor);
+        return inboxService(ctx.store, ctx.services.accounts).setStatus(id, input, actor);
+      },
+    },
+  ),
+  planTool(
+    {
+      name: 'inbox.create_order',
+      risk: 'review',
+      description:
+        '从收件新建订单：收件里的文字或识别不了的文件要直接建成订单时用（能识别的文件用 order_import.from_inbox）。建好后收件标为已处理、记下单号。id、expectedVersion 用 inbox.list 读到的；order 写法同 records.propose_save 新建订单的 patch。',
+      schema: inboxOrderSchema,
+    },
+    {
+      build: (_ctx, tool, { id, expectedVersion, order: patch }): ToolPlan => ({
+        tool,
+        args: { module: 'orders', inboxId: id, input: { expectedVersion, requestId: randomUUID(), order: newOrderInput(patch) } },
+        label: '从收件新建订单',
+        highRisk: false,
+        before: null,
+        after: null,
+        warnings: [],
+      }),
+      commit: (ctx, plan, actor) => {
+        const { inboxId, input } = inboxOrderArgs.parse(plan.args);
+        // 订单那一步和 records.propose_save 新建订单同一个保存；收件这边和页面“新建订单”同一个服务
+        return inboxService(ctx.store, ctx.services.accounts).createOrder(inboxId, input, actor, {
+          create: (body, who) => reviewedSave(ctx, { entity: 'orders', action: 'create', input: body }, who),
+        });
       },
     },
   ),
@@ -128,7 +168,7 @@ function listInbox(ctx: ToolContext, { id, limit, ...filters }: z.output<typeof 
   requireSignedIn(who);
   // 传 id 读一条的全文（列表里的文字截到 200 字）
   if (id) return getInbox(ctx, id);
-  const result = inboxService(ctx.store).list(filters, {
+  const result = inboxService(ctx.store, ctx.services.accounts).list(filters, {
     page: 1,
     pageSize: limit ?? INBOX_LIST_DEFAULT,
   });
@@ -139,7 +179,7 @@ function listInbox(ctx: ToolContext, { id, limit, ...filters }: z.output<typeof 
 }
 
 function getInbox(ctx: ToolContext, id: number) {
-  return inboxService(ctx.store).get(id);
+  return inboxService(ctx.store, ctx.services.accounts).get(id);
 }
 
 /** 一条导出记录写成中文（jobs.status 也用） */
@@ -163,7 +203,7 @@ function listRecentExports(ctx: ToolContext, v: z.output<typeof exportsSchema>, 
 }
 
 function buildInboxStatus(ctx: ToolContext, tool: string, { id, ...input }: z.output<typeof inboxStatusSchema>, actor: Actor): ToolPlan {
-  const inbox = inboxService(ctx.store);
+  const inbox = inboxService(ctx.store, ctx.services.accounts);
   const after = rehearse(ctx.store.db, () =>
     inbox.setStatus(id, input, actor),
   );

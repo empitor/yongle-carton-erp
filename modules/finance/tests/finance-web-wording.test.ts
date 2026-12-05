@@ -1,11 +1,10 @@
-// 财务页面的叫法和提示：金额列头、标签写“XX（元）”，不写“XX / 元”；没单号的往来照叫法词表写“叫法 月-日 金额”
-// （modules/finance/web/parties/shared.ts 的 obligationSource）；按单位补税率默认选有待补单据的那一类
-// （modules/finance/web/flow/TaxBatchDialog.tsx）；不是出错的说明用 Hint，不用红色 FormMessage；点开明细的滚动跟系统
-// “减少动态效果”。纯函数和扫源码，虚构数据。
+// 财务页面的叫法和提示：金额列头、标签写“XX（元）”，不写“XX / 元”（金额列漏写“（元）”由 tests/checks/money-heads.test.ts 扫）；
+// 没单号的往来照叫法词表写“叫法 月-日 金额”（modules/finance/web/parties/shared.ts 的 obligationSource）；按单位补税率默认选
+// 有待补单据的那一类（modules/finance/web/flow/TaxBatchDialog.tsx）；不是出错的说明用 Hint，不用红色 FormMessage；点开明细的
+// 滚动跟系统“减少动态效果”。纯函数和扫源码，虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import ts from 'typescript';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import '../../../shared/business-pages/index.js';
@@ -104,68 +103,6 @@ test('“手工应收 / 手工应付”只在 parties/shared.ts 拼一处，应�
     if (file !== 'parties/shared.ts') assert.doesNotMatch(text, /'手工' \+/, file + ' 自己拼了“手工…”');
     assert.doesNotMatch(text, /=== 'payable' \? '应付' : '应收'/, file + ' 把应收应付的字眼反着又写了一遍');
   }
-});
-
-/** 标签写成了带“（元）”的：字面量以“（元）”结尾、fieldRegistry.unitLabel(…, '元')、已登记栏目的 fieldTitle(…)；条件式两边都要是 */
-function hasYuan(node: ts.Expression): boolean {
-  if (ts.isParenthesizedExpression(node)) return hasYuan(node.expression);
-  if (ts.isConditionalExpression(node)) return hasYuan(node.whenTrue) && hasYuan(node.whenFalse);
-  if (ts.isStringLiteralLike(node)) return node.text.endsWith('（元）');
-  if (!ts.isCallExpression(node)) return false;
-  const callee = node.expression.getText();
-  if (callee === 'fieldTitle') return true;
-  const unit = node.arguments[1];
-  return callee === 'fieldRegistry.unitLabel' && !!unit && ts.isStringLiteralLike(unit) && unit.text === '元';
-}
-
-/** 金额列：mon(…)，和第三个参数里写了 money: true 的 col(…) */
-function isMoneyColumn(call: ts.CallExpression) {
-  const name = call.expression.getText();
-  if (name === 'mon') return true;
-  const options = call.arguments[2];
-  return (
-    name === 'col' && !!options && ts.isObjectLiteralExpression(options) &&
-    options.properties.some(
-      (p) => ts.isPropertyAssignment(p) && p.name.getText() === 'money' && p.initializer.kind === ts.SyntaxKind.TrueKeyword,
-    )
-  );
-}
-
-test('财务的金额列（mon、带 money: true 的 col）标签都带“（元）”，手机卡片上的列名跟着表头也带单位', () => {
-  const missing: string[] = [];
-  let seen = 0;
-  for (const [file, text] of webSources()) {
-    const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-    const visit = (node: ts.Node) => {
-      if (ts.isCallExpression(node) && isMoneyColumn(node)) {
-        seen++;
-        const label = node.arguments[1];
-        if (!label || !hasYuan(label)) {
-          const line = sourceFile.getLineAndCharacterOfPosition(node.getStart()).line + 1;
-          missing.push(file + ':' + line + ' ' + (label?.getText() ?? '（没写标签）'));
-        }
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(sourceFile);
-  }
-  assert.ok(seen > 50, '扫到的金额列太少（' + seen + '），扫法可能失灵了');
-  assert.deepEqual(missing, [], '这些金额列的标签没带“（元）”');
-  // 扫法自己：认得出没带单位的写法
-  const probe = ts.createSourceFile(
-    'probe.tsx',
-    "mon('a', '余额'); col('b', x ? '应收' : '应收（元）', { money: true }); mon('c', fieldRegistry.unitLabel('余额', '元'));",
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TSX,
-  );
-  const calls = probe.statements.flatMap((s) =>
-    ts.isExpressionStatement(s) && ts.isCallExpression(s.expression) ? [s.expression] : [],
-  );
-  assert.deepEqual(
-    calls.map((c) => [isMoneyColumn(c), hasYuan(c.arguments[1])]),
-    [[true, false], [true, false], [true, true]],
-  );
 });
 
 test('凭证详情的分录表头和凭证编辑窗一样写“借方（元）”“贷方（元）”（编辑窗的列名在 VoucherEntryRow.tsx 的 entryHeads）', () => {

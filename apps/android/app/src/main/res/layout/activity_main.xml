@@ -32,13 +32,20 @@
                 android:textColor="@color/offline_text"
                 android:textSize="20sp" />
 
+            <!-- 颜色写死在资源里（不用主题的按钮样式）：切深浅色不重建页面，MainActivity 按新资源重新上色 -->
             <Button
                 android:id="@+id/retry"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
+                android:background="@drawable/offline_button"
                 android:minWidth="120dp"
-                android:text="@string/retry" />
+                android:minHeight="48dp"
+                android:paddingHorizontal="24dp"
+                android:stateListAnimator="@null"
+                android:text="@string/retry"
+                android:textColor="@color/offline_on_accent"
+                android:textSize="16sp" />
         </LinearLayout>
     </FrameLayout>
 

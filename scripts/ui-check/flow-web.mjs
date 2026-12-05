@@ -26,23 +26,8 @@ async function checkSourceLinks(last, tag) {
   if (!firstSource.includes('example.com') || /虚构资讯网/.test(firstSource)) fail(tag + '来源小字没写真实主机：' + firstSource);
 }
 
-/** 记着发出去还没回来的助手请求（/api/assistant 开头）；返回的函数等到它们都回来、又静了 1 秒（读列表和载入一段是先后两个请求） */
-function assistantRequests(page) {
-  let pending = 0,
-    last = Date.now();
-  const mine = (r) => new URL(r.url()).pathname.startsWith('/api/assistant');
-  const done = (r) => mine(r) && (pending--, (last = Date.now()));
-  page.on('request', (r) => mine(r) && (pending++, (last = Date.now())));
-  page.on('requestfinished', done);
-  page.on('requestfailed', done);
-  return async () => {
-    for (let i = 0; i < 400 && (pending > 0 || Date.now() - last < 1000); i++) await page.waitForTimeout(50);
-  };
-}
-
 async function walk({ tag, chrome, dark, mobile }) {
   const { context, page, consoleErrors } = await openChrome(chrome);
-  const settled = assistantRequests(page);
   if (dark) await page.emulateMedia({ colorScheme: 'dark' });
   const panel = page.locator('.ga-panel');
   let shots = 0;
@@ -60,35 +45,25 @@ async function walk({ tag, chrome, dark, mobile }) {
   if (mobile) await go(page, '#dashboard');
   const box = await openAssistant(page, { mobile });
   // 两遍用同一个账号：开新会话，这一遍的断言不会被上一遍留下的消息满足。
-  // 登录后、打开面板时页面各会读一次会话列表、载入最近一段（GlobalAssistant 的 loadLatest）：要等它们都回来再开新会话，
-  // 晚到的会把新会话换回最近那段；新会话也要等建好、会话下拉换过去再发，没建好就发会接着用最近那段。
-  // 两种都让这一遍的回答落进上一遍的会话、断言落空（机器忙时第二遍“手机深色”偶发失败就是这样）
-  await settled();
-  const [created] = await Promise.all([
-    page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/assistant/threads'),
-    panel.getByRole('button', { name: '新会话' }).click(),
-  ]);
-  const { id } = await created.json();
-  await page
-    .waitForFunction((want) => document.querySelector('.ga-panel select[aria-label="切换会话"]')?.value === want, id, { timeout: 8000 })
-    .catch(() => fail(tag + '8 秒内会话下拉没换到新会话'));
-  await settled();
+  // 点了马上发：不等登录、打开面板时读的会话列表和最近一段回来，也不等新会话建好（thread-loaders.ts 管先后），
+  // 问答照样进新会话，最后核对会话下拉停在新建的那段
+  const created = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/assistant/threads');
+  await panel.getByRole('button', { name: '新会话' }).click();
   // 回答收到以后页面还要再读一次助手状态：故意放慢它，好看出这段时间里先说的那句有没有显示两遍
   await page.route('**/api/assistant', async (route) => {
     if (route.request().method() === 'GET') await new Promise((r) => setTimeout(r, 1500));
     await route.continue();
   });
+  // 新会话里原来什么都没有：先说的那句、回答都从 0 数
   const saidText = panel.locator('.ga-interim', { hasText: '我先上网查一下最近的纸价。' });
-  const saidBefore = await saidText.count();
   const answers = panel.locator('.ga-message.ga-assistant > .ga-text', { hasText: '虚构的回答' });
-  const answersBefore = await answers.count();
   await box.fill('最近瓦楞纸价格走势怎么样');
   await panel.getByRole('button', { name: /发送/ }).first().click();
 
   // 搜索中：状态行写搜什么，先说的那句在上面、写明是谁说的
   const status = panel.locator('.ga-status');
   await status.filter({ hasText: '正在联网搜索：' + query }).waitFor({ timeout: 8000 }).catch(() => fail(tag + '没看到“正在联网搜索”状态行'));
-  const said = await saidText.nth(saidBefore).waitFor({ timeout: 8000 }).then(() => true, () => false);
+  const said = await saidText.first().waitFor({ timeout: 8000 }).then(() => true, () => false);
   if (!said) fail(tag + '搜索时没看到先说的那句');
   else {
     const liveWho = await panel.locator('.ga-message.ga-assistant', { has: page.locator('.ga-interim') }).last().locator('.ga-who').first().innerText();
@@ -101,8 +76,8 @@ async function walk({ tag, chrome, dark, mobile }) {
 
   // 回答出来：先说的那句还在、在回答上面；来源默认收起
   // 回答一存下来（还在等页面再读一次助手状态）就数：先说的那句只能多出 1 次
-  for (let i = 0; i < 400 && (await answers.count()) === answersBefore; i++) await page.waitForTimeout(50);
-  const saidShown = (await saidText.count()) - saidBefore;
+  for (let i = 0; i < 400 && (await answers.count()) === 0; i++) await page.waitForTimeout(50);
+  const saidShown = await saidText.count();
   if (saidShown !== 1) fail(tag + '回答出来后先说的那句显示了 ' + saidShown + ' 次');
   await panel.locator('.ga-status').waitFor({ state: 'detached', timeout: 20000 }).catch(() => fail(tag + '20 秒后状态行还在'));
   const last = panel.locator('.ga-message.ga-assistant').last();
@@ -111,6 +86,11 @@ async function walk({ tag, chrome, dark, mobile }) {
     await shot('没等到回答');
     return context.close();
   }
+  // 问答进的是这一遍新建的会话：会话下拉停在它上面，里面只有这一个回答（落进上一遍的会话会有两个）
+  const { id } = await (await created).json();
+  const shown = await panel.locator('select[aria-label="切换会话"]').inputValue();
+  if (shown !== id) fail(tag + '问答没进新会话：会话下拉是 ' + shown + '，新建的是 ' + id);
+  if ((await answers.count()) !== 1) fail(tag + '这段会话里回答有 ' + (await answers.count()) + ' 个，应只有这一遍的 1 个');
   const order = await last.evaluate((el) => [...el.querySelectorAll('.ga-interim .ga-text, :scope > .ga-text')].map((t) => t.textContent));
   if (order[0] !== '我先上网查一下最近的纸价。' || !/虚构的回答/.test(order[1] ?? '')) fail(tag + '回答后先说的那句不在上面：' + JSON.stringify(order));
   const summary = last.locator('.ga-sources summary');

@@ -1,6 +1,5 @@
-import { useRef, useState, type RefObject } from 'react';
+import { useRef, useState } from 'react';
 import { errorMessage } from '../../core/shared/index';
-import type { ThreadView } from '../shared/index';
 import { remoteCopyNote } from './attachment-slots';
 import {
   clearThreadHistory,
@@ -10,38 +9,14 @@ import {
   readThread,
   type AssistantState,
 } from './assistant-api';
-import type { ConfirmFn } from './assistant-types';
 import type { ChatThread } from './thread-view';
+import { threadLoaders, type ThreadEvents, type ThreadsCore } from './thread-loaders';
 
-/** 换会话时要别的 hook 一起做的事，由组件以回调传进来（调用时才用，不在这里读它们） */
-type ThreadEvents = {
-  setError: (message: string) => void;
-  confirm: ConfirmFn;
-  /** 正在发送、执行、上传时不能清空或删除会话 */
-  locked: () => boolean;
-  /** 换会话之前（停掉语音） */
-  beforeSwitch: () => void;
-  /** 载入了一段会话（恢复它的待发附件） */
-  onLoaded: (thread: ThreadView) => void;
-  /** 当前会话换成新建的、清空了或删掉了：清掉待发附件、半截回复、核对区 */
-  onFresh: (kind: 'new' | 'clear' | 'remove') => void;
-};
-
-/** 这一次渲染里的会话状态和设置函数：下面几组操作都从这里取 */
-type ThreadsCore = {
-  userId: string | undefined;
-  on: ThreadEvents;
-  state: AssistantState | null;
-  setState: (state: AssistantState | null) => void;
-  thread: ChatThread | null;
-  setThread: (thread: ChatThread | null) => void;
-  threadRef: RefObject<ChatThread | null>;
-  userRef: RefObject<string | undefined>;
-  creatingThread: RefObject<Promise<ThreadView> | null>;
-};
+/** 会话的三个请求（测试里换成替身，见 thread-loaders.ts） */
+const requests = { readState: readAssistantState, readThread, createThread };
 
 /**
- * 会话：会话列表和当前会话、执行过的方案；读列表、确保有会话、载入、新建、清空、删除。
+ * 会话：会话列表和当前会话、执行过的方案；读列表、确保有会话、载入、新建、打开最近一段（thread-loaders.ts），清空、删除。
  * 换会话时要停语音、恢复待发附件、清掉半截回复，这些属于别的 hook，由组件以回调传进来（调用时才用，不在这里读它们）。
  */
 export function useAssistantThreads(userId: string | undefined, on: ThreadEvents) {
@@ -49,74 +24,21 @@ export function useAssistantThreads(userId: string | undefined, on: ThreadEvents
     [thread, setThread] = useState<ChatThread | null>(null);
   const threadRef = useRef<ChatThread | null>(null),
     userRef = useRef(userId),
-    creatingThread = useRef<Promise<ThreadView> | null>(null);
+    choice = useRef(0),
+    choosing = useRef<Promise<ChatThread | null> | null>(null);
   userRef.current = userId;
   threadRef.current = thread;
-  const core: ThreadsCore = { userId, on, state, setState, thread, setThread, threadRef, userRef, creatingThread };
+  const core: ThreadsCore = { userId, on, api: requests, state, setState, thread, setThread, threadRef, userRef, choice, choosing };
   const loaders = threadLoaders(core);
   const removers = threadRemovers(core, loaders);
-  /** 换账号：会话列表、当前会话都清掉 */
+  /** 换账号：会话列表、当前会话都清掉，还在路上的载入、新建作废 */
   const reset = () => {
     setThread(null);
     setState(null);
-    creatingThread.current = null;
+    choice.current++;
+    choosing.current = null;
   };
   return { state, thread, setThread, threadRef, userRef, ...loaders, ...removers, reset };
-}
-
-/** 读会话列表、载入一段会话、确保有会话、新建会话 */
-function threadLoaders(c: ThreadsCore) {
-  const { userId, on, userRef, threadRef } = c;
-  const loadState = () =>
-    readAssistantState().then((s) => {
-      if (userRef.current !== userId) throw new Error('账号已切换，已丢弃旧账号响应。');
-      c.setState(s);
-      return s;
-    });
-  const loadThread = async (id: string) => {
-    on.beforeSwitch();
-    const t = await readThread(id);
-    if (userRef.current !== userId) return null;
-    c.setThread(t);
-    on.onLoaded(t);
-    return t;
-  };
-  async function ensureThread(): Promise<ChatThread> {
-    if (threadRef.current) return threadRef.current;
-    // 优先复用列表里最近的会话，避免用户只是打开助手或语音回填后
-    // 因为当前未选中会话而每次发送都新建一个“新会话”。
-    const existing = c.state?.threads[0];
-    if (existing) {
-      const loaded = await loadThread(existing.id);
-      if (loaded) return loaded;
-    }
-    const owner = userId;
-    if (!c.creatingThread.current)
-      c.creatingThread.current = createThread().finally(() => {
-        c.creatingThread.current = null;
-      });
-    const created = await c.creatingThread.current;
-    if (userRef.current !== owner) throw Error('账号已切换。');
-    threadRef.current = created;
-    c.setThread(created);
-    void loadState();
-    return created;
-  }
-  const newThread = async () => {
-    on.beforeSwitch();
-    try {
-      const created = await createThread();
-      if (userRef.current !== userId) return;
-      c.setThread(created);
-      threadRef.current = created;
-      on.onFresh('new');
-      await loadState();
-    } catch (e) {
-      if (userRef.current !== userId) return;
-      on.setError(errorMessage(e));
-    }
-  };
-  return { loadState, loadThread, ensureThread, newThread };
 }
 
 /** 清空、删除当前会话（先问一句；正在发送、执行、上传时不动） */

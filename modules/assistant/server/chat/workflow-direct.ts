@@ -30,8 +30,7 @@ export const WORKFLOW_DIRECT: Record<string, Direct> = {
   'order_import.list': { run: orderImport },
   'order_import.get': { run: orderImport },
   'order_import.preview': { run: orderImport },
-  // 只换这个会话里“当前是哪份识别任务”、把已有工作区关联进会话：不复制、不识别、不改业务数据
-  'order_import.select': { run: orderImport },
+  // 把已有工作区关联进会话：不复制、不识别、不改业务数据
   'order_import.attach': { run: orderImport },
   // 识别：花模型费用，只生成识别结果，不进业务表（重试只对没识别成的那份；把已有工作区改成到货单再识别要出卡片）
   'order_import.start': {

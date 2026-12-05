@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useBackLayer } from './back-layers';
+import { imeKey } from './ime-keys';
 import { hidePopup, placePopup, screenView, type Rect } from './popup-position';
 
 export type ComboOption = { value: string; label: string; hint?: string; keywords?: string };
@@ -103,7 +104,8 @@ export default function Combobox({
           } else if (e.key === 'ArrowUp') {
             e.preventDefault();
             setActive((i) => Math.max(i - 1, 0));
-          } else if (e.key === 'Enter' && open) {
+          } else if (e.key === 'Enter' && open && !imeKey(e.nativeEvent)) {
+            // 输入法上屏的回车（Safari 只能靠按键码认）不选中
             e.preventDefault();
             choose(matches[active]);
           } else if (e.key === 'Escape' && open) {

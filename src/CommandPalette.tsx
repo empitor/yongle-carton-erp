@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import "../shared/business-pages/index.js";
 import '../modules/import/shared/index';
 import { pageHref, pageTitle } from '../modules/core/shared/index';
-import { useBackLayer, loadingText } from '../modules/core/web/index';
+import { imeKey, useBackLayer, loadingText } from '../modules/core/web/index';
 import type { PaletteItem as Item } from './palette-items';
 /**
  * 顶栏“新建”菜单和这里的“操作”用同一份清单、同一套叫法。
@@ -99,7 +99,7 @@ export default function CommandPalette({ close, canEdit }: { close: () => void; 
             } else if (e.key === 'ArrowUp') {
               e.preventDefault();
               setActive((i) => Math.max(i - 1, 0));
-            } else if (e.key === 'Enter') open(results[active]);
+            } else if (e.key === 'Enter' && !imeKey(e.nativeEvent)) open(results[active]);
           }}
         />
         <div className="palette-list">

@@ -1,7 +1,6 @@
-// 页面启动时把业务模块的组件与服务接入基础插槽。
+// 登录后的外壳把业务模块的组件与服务接入基础插槽（登录前就要的在 src/app-start.ts）。
 import { lazy, type ComponentProps, type ComponentType } from 'react';
-import { PASSWORD_MAX_LENGTH } from '../modules/accounts/shared/index';
-import { registerAccountSessionReader, type FileSaver, type Slots } from '../modules/core/web/index';
+import type { FileSaver, Slots } from '../modules/core/web/index';
 import { accountActions } from '../modules/accounts/web/index';
 import { financeService } from '../modules/finance/web/index';
 import { importServices } from '../modules/import/web/index';
@@ -13,8 +12,6 @@ import type { RecordEntity } from '../modules/operations/shared/index';
 import type { salesFields, TrackedOrder } from '../modules/sales/shared/index';
 import { RecordDialogView, type RecordDialog } from './RecordDialogs';
 import { adminService } from '../modules/admin/web/index';
-import { inAndroidApp, startAppBridge } from './app-bridge';
-import { APP_SAVE_TIMEOUT_MS, createAppSaver } from './app-save';
 import { loadWithDeletionRules } from './deletion-rules';
 import { FinanceRelatedSlot } from './FinanceRelatedSlot';
 
@@ -89,7 +86,13 @@ interface AppSlots {
   passwordMaxLength: number;
 }
 
-const slots: Required<Omit<Slots, 'saveFile'>> = {
+/**
+ * 入口（src/app-start.ts）给的插槽，登录页就要用，外壳这里不填：密码框的长度上限；
+ * 安卓 App 里的保存文件（和通道用同一个保存那一头）
+ */
+export type EntrySlots = 'saveFile' | 'passwordMaxLength';
+
+const slots: Required<Omit<Slots, EntrySlots>> = {
   DeleteRecords: DatabaseDeleteDialog,
   WarehouseDocuments,
   DeliveryPlan,
@@ -114,19 +117,7 @@ const slots: Required<Omit<Slots, 'saveFile'>> = {
   finance: financeService,
   admin: adminService,
   workspaceFiles: importServices.workspaceFiles,
-  passwordMaxLength: PASSWORD_MAX_LENGTH,
 };
 
-/**
- * 页面启动时调一次：接上安卓 App 的通道（返回键、分享文件、保存文件；浏览器里没人来接通，什么都不做），交出插槽。
- * App 里保存内存里的文件交给 App（插槽 saveFile，和通道用同一个保存那一头），没接通时保存会报错，不会假装存好；
- * 浏览器和 Windows 外壳不填，交给浏览器下载。
- */
-export function assembleSlots(): Slots {
-  registerAccountSessionReader(accountActions.session);
-  const appSaver = createAppSaver(APP_SAVE_TIMEOUT_MS);
-  startAppBridge(window, appSaver);
-  if (!inAndroidApp(navigator.userAgent)) return slots;
-  const androidSlots: Required<Slots> = { ...slots, saveFile: appSaver.save };
-  return androidSlots;
-}
+/** 登录后的外壳（src/Shell.tsx）在入口给的插槽（EntrySlots）上补齐其余插槽 */
+export const withShellSlots = (loginSlots: Slots): Slots => ({ ...loginSlots, ...slots });

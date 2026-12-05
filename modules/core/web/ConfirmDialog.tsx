@@ -44,7 +44,6 @@ export default function ConfirmDialog({
       title={title}
       subtitle={subtitle}
       size={size}
-      danger={danger}
       busy={busy}
       close={close}
       footer={

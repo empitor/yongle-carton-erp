@@ -1,4 +1,5 @@
 import { FormMessage, DetailPanel, ActionBar, Facts, Hint, Section, type RecordAction, yuan } from '../../../core/web/index';
+import { fieldRegistry } from '../../../core/shared/index';
 import { MoneyProgress, VoucherLinks, type Steps } from '../detail';
 import { useAccountNames } from '../editor';
 import { FinStatusChip, Status } from '../status';
@@ -33,8 +34,8 @@ function AllocationsTable({
         <tr>
           <th>日期</th>
           <th>类型</th>
-          <th className="num">金额</th>
-          <th className="num">优惠</th>
+          <th className="num">{fieldRegistry.unitLabel('金额', '元')}</th>
+          <th className="num">{fieldRegistry.unitLabel('优惠', '元')}</th>
           <th>状态</th>
           <th aria-label="操作" />
         </tr>

@@ -122,6 +122,14 @@ export function useParties(kind: 'customer' | 'supplier' | null) {
   }, [error, kind]);
   return (data ?? []).map((p) => ({ value: String(p.id), label: p.name }));
 }
+/** 已知员工（工号、姓名），给按员工记的科目做工号提示；used 为假时不读。读不出来时页面底部提示原因，工号照样能手填 */
+export function useEmployees(used: boolean) {
+  const { data, error } = useFinRead(used ? ['GET /finance/employees'] : null);
+  useEffect(() => {
+    if (error) notify('员工名单没读出来：' + error, 'error');
+  }, [error]);
+  return data ?? [];
+}
 /** 资金账户一次全取（服务端一页最多 MAX_PAGE_SIZE 条，账户不会有这么多）：选账户的下拉、资金发票页都这样读 */
 export const ALL_CASH_ACCOUNTS: FinRequest<'GET /finance/cash/accounts'> = [
   'GET /finance/cash/accounts',

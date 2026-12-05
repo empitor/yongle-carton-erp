@@ -17,8 +17,13 @@ export const fail = (message: string): never => {
   throw new AppError(message);
 };
 export const positive = z.number().int().positive();
-/** 助手读写收件箱都用它建：和页面的路由一样带上识别导入的导入记录读法，转订单（AI）的收件也看得到建出的订单 */
-export const inboxService = (store: Store) => new InboxService(store, ImportManager.importRecords(store));
+/**
+ * 助手读写收件箱都用它建：和页面的路由一样带上识别导入的导入记录读法，转订单（AI）的收件也看得到建出的订单；
+ * 给了账号读法，处理人的编号由 InboxService 换成名字（和 server/app.ts 给收件箱路由的是同一个账号对象）。把收件给模型看的工具都给，
+ * 只用收件编号、文字、文件名的入口（转进 AI 导入、放进收件箱）不给
+ */
+export const inboxService = (store: Store, accounts?: ToolServices['accounts']) =>
+  new InboxService(store, ImportManager.importRecords(store), accounts);
 export const uuid = z.uuid();
 /** 列表工具共用的分页：默认 20 条，最多 50 条；跳过的条数最多 10 万（查记录一页的条数另定，跳过的条数也是它）。 */
 const PAGE_DEFAULT = 20;

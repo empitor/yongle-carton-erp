@@ -4,7 +4,7 @@ import { dateSchema } from '../../../core/shared/index.js';
 import { accountCodeSchema, versionSchema } from '../../shared/index.js';
 import { OTHER_RECEIVABLE_ACCOUNT } from '../../shared/advance-accounts.js';
 import { AUXILIARY_TEXT_MAX } from '../../shared/finance.js';
-import { count, many, one, type Actor } from '../../../core/server/index.js';
+import { count, isSuperMode, many, one, type Actor } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { FinanceService } from '../ledger/finance-service.js';
 import { FinanceSettlements } from '../cash/settlements.js';
@@ -17,6 +17,8 @@ const ENTRY_DESCRIPTION_MAX = 200;
 /** 员工借还款的工号、姓名：会记成分录的员工辅助，上限和辅助项一样；超了按窗口里的格子叫法说 */
 const employeeText = (name: string) =>
   z.string().trim().min(1, `${name}要填。`).max(AUXILIARY_TEXT_MAX, `${name}最多 ${AUXILIARY_TEXT_MAX} 个字。`);
+/** 已知员工一行：工号、姓名 */
+const knownEmployee = z.object({ id: z.string(), name: z.string() });
 /** 费用单每个动作把状态改成什么、要求原来是什么 */
 const transitions = {
   submit: { from: 'draft', to: 'pending' },
@@ -62,6 +64,21 @@ export class FinanceExpenses extends FinanceService {
         ...listValues, limit, offset,
       ),
     });
+  }
+  /**
+   * 已知员工（凭证窗、启用期初里按员工记的科目给工号下拉提示）：启用期初和凭证分录（员工借还款等）按员工记过的、费用报销单上的；
+   * 有结账权限的再加工资表里的（工资的员工明细本来就要结账权限）。工号和姓名一对一行，同一工号写过两种姓名就两行。
+   */
+  employees(actor: Actor | null) {
+    const user = financeActor(actor);
+    const payroll = isSuperMode(user) || user.permissions.includes('finance:close');
+    const sql = [
+      "SELECT auxiliary_id AS id, auxiliary_name AS name FROM fin_opening WHERE auxiliary_kind='employee'",
+      "SELECT auxiliary_id, auxiliary_name FROM fin_entries WHERE auxiliary_kind='employee'",
+      'SELECT employee_id, employee_name FROM fin_expenses',
+      ...(payroll ? ['SELECT employee_id, employee_name FROM fin_payroll'] : []),
+    ].join(' UNION ');
+    return many(this.db, knownEmployee, sql + ' ORDER BY id, name');
   }
   save(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:edit');
