@@ -15,6 +15,7 @@ import {
   type InboxList,
   type InboxStatus,
 } from '../shared/index.js';
+import type { InboxOrderRef } from '../shared/inbox.js';
 
 /** 收件一行：来源、类型、状态、转成什么按建表的取值收窄 */
 export const itemRow = rows.inbox_items.extend({
@@ -26,7 +27,8 @@ export const itemRow = rows.inbox_items.extend({
 export const fileRow = rows.inbox_items.pick({ file_name: true, file_mime: true }).extend({ content: rows.inbox_files.shape.content });
 const statusCount = z.object({ status: z.enum(inboxStatuses), n: z.number() });
 
-export function itemView(row: z.infer<typeof itemRow>): InboxItem {
+/** 一行收件给页面和助手的样子；order 是建出的订单（item-orders.ts 按这一批算好） */
+export function itemView(row: z.infer<typeof itemRow>, order: InboxOrderRef | null): InboxItem {
   return {
     id: row.id,
     channel: row.channel,
@@ -48,6 +50,7 @@ export function itemView(row: z.infer<typeof itemRow>): InboxItem {
     version: row.version,
     receivedAt: row.received_at,
     createdAt: row.created_at,
+    order,
   };
 }
 
@@ -77,7 +80,13 @@ function statusCounts(groups: z.infer<typeof statusCount>[], status: InboxStatus
   }
   return { counts, filteredRecords };
 }
-export function listInbox(db: DatabaseSync, filters: z.input<typeof inboxFilterSchema>, query: unknown): InboxList {
+/** 筛一页收件；view 把这一页的行整理成视图（建出的订单按整页一起查） */
+export function listInbox(
+  db: DatabaseSync,
+  filters: z.input<typeof inboxFilterSchema>,
+  query: unknown,
+  view: (found: z.infer<typeof itemRow>[]) => InboxItem[],
+): InboxList {
   const f = inboxFilterSchema.parse(filters),
     paging = parsePaging(query);
   registerSearch(db);
@@ -102,7 +111,7 @@ export function listInbox(db: DatabaseSync, filters: z.input<typeof inboxFilterS
     page ? (page - 1) * paging.pageSize : 0,
   );
   return {
-    rows: found.map(itemView), filteredRecords,
+    rows: view(found), filteredRecords,
     ...(page ? { page, pageSize: paging.pageSize } : {}), totalRecords, counts,
   };
 }

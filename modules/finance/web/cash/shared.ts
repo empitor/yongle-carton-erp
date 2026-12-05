@@ -1,5 +1,6 @@
 import type { Tone } from '../../../core/web/index';
 import type { Field, FormValues } from '../form-values';
+import type { FinQuery } from '../fin-api';
 import { cashKindNames, cashMethods } from '../../shared/index';
 
 /* 资金发票页各页签共用的名称和字段。 */
@@ -109,13 +110,31 @@ export const invoiceStateName = (status: string) =>
 export const invoiceStateTone = (status: string): Tone =>
   Object.hasOwn(invoiceTone, status) ? invoiceTone[status] : 'neutral';
 
-export const noteStates = [
-  ['endorsed', '背书转让'],
-  ['discounted', '贴现'],
-  ['matured', '到期承兑'],
-  ['returned', '退票'],
-] as const;
-export const noteStatusName = (s: unknown) =>
-  s === 'held' ? '持有中' : s === 'cancelled' ? '已作废' : (noteStates.find(([k]) => k === s)?.[1] ?? String(s));
-/** 票据类型：应收票据、应付票据 */
-export const noteKind = (r: { kind: string }) => (r.kind === 'receivable' ? '应收票据' : '应付票据');
+/** 银行流水的匹配状态：筛选下拉（不选是全部）、列表一列、详情头部共用一份叫法 */
+const bankMatchNames = { unmatched: '未匹配', matched: '已匹配' } as const;
+export const bankMatchStates = (['unmatched', 'matched'] as const).map((k) => [k, bankMatchNames[k]] as const);
+/** 流水挂了凭证就是已匹配 */
+export const bankMatchName = (voucherId: number | null) => bankMatchNames[voucherId ? 'matched' : 'unmatched'];
+
+/** 票据能有的状态（接口表的票据状态，服务端 stored-values.ts 的 noteStatuses，有测试比对） */
+type NoteStatus = FinQuery<'GET /finance/notes'>['status'] & string;
+/** 票据状态的叫法：列表、详情、变更窗都用这一份 */
+const noteStatusNames: Record<NoteStatus, string> = {
+  held: '持有中',
+  endorsed: '背书转让',
+  discounted: '贴现',
+  matured: '到期承兑',
+  returned: '退票',
+  cancelled: '已作废',
+};
+const isNoteStatus = (s: unknown): s is NoteStatus => typeof s === 'string' && Object.hasOwn(noteStatusNames, s);
+/** 持有中的票据能变更成的状态（变更票据状态窗的选项） */
+export const noteStates = (['endorsed', 'discounted', 'matured', 'returned'] as const).map(
+  (s) => [s, noteStatusNames[s]] as const,
+);
+export const noteStatusName = (s: unknown) => (isNoteStatus(s) ? noteStatusNames[s] : String(s));
+/** 票据类型的叫法：新建窗的选项、列表和详情 */
+const noteKindNames = { receivable: '应收票据', payable: '应付票据' } as const;
+export const noteKinds = Object.entries(noteKindNames);
+export const noteKind = (r: { kind: string }) =>
+  r.kind === 'receivable' ? noteKindNames.receivable : noteKindNames.payable;

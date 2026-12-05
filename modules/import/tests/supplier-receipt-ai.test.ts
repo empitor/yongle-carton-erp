@@ -18,11 +18,11 @@ import { promptTable } from '../../../tests/support/assistant-fixture.js';
 import { ImportExecutionService } from '../server/index.js';
 import { OperationsService } from '../../operations/server/index.js';
 import { flowForImport } from '../../flow/shared/index.js';
-import { SseParser } from '../../core/shared/index.js';
+import { SseParser, signedOutMessage } from '../../core/shared/index.js';
 import { z } from 'zod';
 import { contentParts, fakeAiSettings, fakeKey, replyCutOff, replyFinish, type FakeChat } from '../../../tests/support/fake-deepseek.js';
 import { imageFixture, docxFixture, xlsxFixture, pdfFixture } from '../../../tests/support/import-fixtures.js';
-import { startHttp } from '../../../tests/support/http-fixture.js';
+import { startHttp, startTestApp } from '../../../tests/support/http-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { auditRows } from '../../core/tests/core-support-fixture.js';
 import { movementRows } from '../../operations/tests/stock-changes-fixture.js';
@@ -364,5 +364,27 @@ test('识别结果关联到货单：要登录、换别的原件被拒；核对�
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
   } finally {
     await f.close();
+  }
+});
+
+test('识别结果关联到货单：拿不到登录账号时按全站没登录的说法拒绝（401 authentication），不说别的话', async () => {
+  const f = fixture(() => analysis()),
+    dir = mkdtempSync(join(tmpdir(), 'erp-receipt-signed-out-')),
+    imports = testImports({ directory: join(dir, 'imports'), archiveDirectory: join(dir, 'archive'), settings: f.settings, store: f.store, receiptAi: f.ai });
+  // 不装账号体系：请求里认不出账号（operator 给 null），全站会话关卡也不在，直接走到到货关联这一道
+  const app = await startTestApp(f.store, { aiSettings: f.settings, receiptAi: f.ai, imports });
+  try {
+    const r = await fetch(app.origin + '/api/ai/imports/' + randomUUID() + '/arrival/link', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-ERP-AI-Token': imports.csrfToken },
+      body: JSON.stringify({ expectedRevision: 1 }),
+    });
+    const body = z.object({ message: z.string(), code: z.string().optional() }).parse(await r.json());
+    assert.deepEqual({ status: r.status, ...body }, { status: 401, message: signedOutMessage, code: 'authentication' });
+  } finally {
+    await app.close();
+    imports.close();
+    f.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 });

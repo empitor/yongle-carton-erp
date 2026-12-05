@@ -137,7 +137,7 @@ function BatchFooter({ b, form, close }: { b: ProductionBatch; form: RefObject<H
           : '登记后成品直接入库，领的纸板从库存扣掉。'
       }
     >
-      <MoreMenu text="更多" label="登记完工的其他做法">
+      <MoreMenu text="更多" label="登记完工的更多做法">
         <MenuItem
           disabled={b.busy || !b.ready}
           onClick={() => {

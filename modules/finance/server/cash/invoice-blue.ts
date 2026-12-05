@@ -11,11 +11,9 @@ import { financeFacts } from '../../../finance-facts/server/index.js';
 import { financeAudit, financeError } from '../base/core.js';
 import { proportion } from '../base/amounts.js';
 import type { FinanceEvent } from '../events/event-shared.js';
-import { expectSum, sumRow } from '../base/finance-rows.js';
-import { reissueCapacity, type InvoiceDetail } from './invoice-rules.js';
+import { reissueCapacity, saleInvoiceRoom, type InvoiceDetail } from './invoice-rules.js';
 import type { FinanceLedger } from '../ledger/ledger.js';
 import { entry, row } from '../base/query.js';
-import { redReleasedByObligation } from './red-invoices.js';
 import { rescaleInstallments } from '../parties/terms.js';
 
 /** 确认发票时红票、蓝票做凭证共用的内容 */
@@ -54,27 +52,11 @@ type LinkedAmount = {
 
 /** 销售发票（开票确认收入）的一笔关联：只核对开票额度，整张红冲后重开的整笔加回 */
 function saleAdjustment(store: Store, c: ConfirmContext, link: LinkedAmount): Adjustment {
-  const db = store.db;
   const { o, l, event, invoiceNet } = link;
   if (event?.revenue_recognition !== 'invoice' || event.status === 'info_pending')
     financeError('开票确认收入只适用于已补齐资料、开票时确认收入的送货单。');
-  const prior =
-    expectSum(one(
-      db, sumRow,
-      `SELECT coalesce(sum(l.amount_cents),0) AS n FROM fin_invoice_links l
-          JOIN fin_invoices i ON i.id=l.invoice_id WHERE l.obligation_id=? AND i.status='normal'`,
-      o.id,
-      // 被红冲掉的部分不再占开票额度，否则全额红冲后没法重新开票。
-    )) - (redReleasedByObligation(db, [o.id], true).get(o.id) || 0);
-  // 红票会冲减应收，整张红冲后应收为 0；这时重开的蓝票只能用整张红冲释放的额度，
-  // 整笔算重开并把应收加回，和采购重开一样在关联上记对应暂估 0 以示区分。折让红票不释放额度。
-  const room = o.amount_cents - prior;
-  let reissued = 0;
-  if (l.amount_cents > room) {
-    const capacity = reissueCapacity(db, o.id, c.key);
-    if (room < 0 || l.amount_cents > capacity) financeError('累计开票超过送货价税金额。');
-    reissued = l.amount_cents;
-  }
+  // 整笔算重开的，确认时把应收加回，和采购重开一样在关联上记对应暂估 0 以示区分
+  const reissued = saleInvoiceRoom(store.db, o, l.amount_cents, c.key);
   return { cleared: 0, remaining: 0, estimateVoucher: null, invoiceNet, reissued };
 }
 

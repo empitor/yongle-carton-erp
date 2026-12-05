@@ -70,7 +70,7 @@ export default function CreditTransferDialog({
         to: { id: target.id, version: target.version },
       });
       done();
-      notify('已转抵 ' + yuan(result.amount) + ' 元到 ' + obligationSource(target, '手工记的一笔') + partsText(result.parts) + '。');
+      notify('已转抵 ' + yuan(result.amount) + ' 元到 ' + obligationSource(target) + partsText(result.parts) + '。');
     });
   };
   const empty = data && !targets.length;
@@ -78,7 +78,7 @@ export default function CreditTransferDialog({
     <ManagementDialog
       title="多付转抵"
       subtitle={[
-        obligationSource(from, '手工记的一笔'),
+        obligationSource(from),
         from.party_name,
         '多付 ' + yuan(credit) + ' 元',
       ].join(' · ')}
@@ -132,7 +132,7 @@ export default function CreditTransferDialog({
               <FormGroup>
                 <div className="choice-list fin-choices" role="radiogroup" aria-label="抵到哪一笔">
                   {targets.map((r) => (
-                    <label key={r.id} className={target?.id === r.id ? 'selected' : undefined}>
+                    <label key={r.id}>
                       <input
                         type="radio"
                         name={formId + '-to'}
@@ -140,7 +140,8 @@ export default function CreditTransferDialog({
                         onChange={() => setTo(String(r.id))}
                       />
                       <span>
-                        {obligationSource(r, '手工记的一笔')} · {r.date}
+                        {obligationSource(r)}
+                        {r.source_number && ' · ' + r.date}
                       </span>
                       <small>未结 {yuan(r.balance)} 元</small>
                     </label>

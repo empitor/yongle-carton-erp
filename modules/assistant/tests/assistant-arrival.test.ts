@@ -46,7 +46,7 @@ test('助手按订货单登记到货：查采购、登记入库、核对到货�
     assert.deepEqual(flow.arrivalRecords().map((r) => r.actualTime), ['14:00']);
     assert.equal(ops.balance(raw.id), 5000000);
     assert.equal(a.calls(), 4, '没有多出的模型调用');
-    const registry = new AssistantToolRegistry();
+    const registry = new AssistantToolRegistry(a.store);
     try {
       registry.set({ name: 'order_batch.receive', enabled: false, expectedRevision: registry.view().revision }, localAdministratorActor(superActor()));
       await assert.rejects(

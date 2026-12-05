@@ -23,7 +23,9 @@ tauri = { version = "2.12", features = ["tray-icon"] }
 tauri-plugin-single-instance = "2.5"
 tauri-plugin-opener = "2.7"
 tauri-plugin-updater = "2"
-tauri-plugin-autostart = "2"
+# 开机自启的注册表登记：不经 tauri-plugin-autostart，因为它固定用 auto-launch 的默认模式（有管理员权限时写 HKLM），
+# 直接用才能设成只登记到当前用户。和插件原来用的是同一份
+auto-launch = "0.6"
 serde_json = "1"
 # 主页面加载的结果（WebView2 的“导航完成”事件）：和 tauri 里 wry 用的是同一份，不另引一份
 webview2-com = "0.39"

@@ -1,0 +1,30 @@
+{
+  "before": {
+    "tool_settings": [{ "name": "ui.open", "enabled": 0, "updated_at": "2026-11-01T00:00:00.000Z" }],
+    "tool_settings_revision": [{ "id": 1, "revision": 4 }],
+    "assistant_account_settings": [
+      { "user_id": "fictional-a", "name": "memory.autoSave", "value": "off", "updated_at": "2026-11-01T00:00:00.000Z" },
+      { "user_id": "fictional-b", "name": "assistant.thinking", "value": "high", "updated_at": "2026-11-01T00:00:00.000Z" }
+    ],
+    "assistant_memories": [
+      {
+        "id": 3,
+        "user_id": "fictional-a",
+        "content": "虚构客户甲以后都按含税",
+        "source": "assistant",
+        "created_at": "2026-11-01T00:00:00.000Z",
+        "updated_at": "2026-11-01T00:00:00.000Z",
+        "used_at": null,
+        "use_count": 0
+      }
+    ]
+  },
+  "after": {
+    "tool_settings": [{ "name": "ui.open", "enabled": 0, "updated_at": "2026-11-01T00:00:00.000Z" }],
+    "tool_settings_revision": [{ "id": 1, "revision": 4 }],
+    "assistant_account_settings": [
+      { "user_id": "fictional-a", "name": "memory.autoSave", "value": "off" },
+      { "user_id": "fictional-b", "name": "assistant.thinking", "value": "high" }
+    ]
+  }
+}

@@ -6,7 +6,7 @@ import type { Store } from '../../../core/server/index.js';
 import { count, assertPreviewCurrent, clampPage, many, previewDigest } from '../../../core/server/index.js';
 import { financeActor, financeWrite, financeError, financeAudit, checkVersion } from '../base/core.js';
 import { edit, id, label, pageQuery, partyKind, partyId, request, row } from '../base/query.js';
-import { dueDate, discount, installments, partyTerms, snapshotOptions, termsSnapshotText } from './terms.js';
+import { dueDate, discount, installments, listedSnapshotOptions, partyTerms, termsSnapshotText } from './terms.js';
 import { DAYS_PER_YEAR, shiftDays } from '../base/days.js';
 import { dueItems, openItems } from './obligation-sql.js';
 import { dueItemRow, openItemRow } from '../base/finance-rows.js';
@@ -199,8 +199,8 @@ export class FinanceDue {
       q.kind ?? null,
       q.kind ?? null,
     ).flatMap((o) => {
-      const options = snapshotOptions(o.terms_snapshot, `fin_obligations.terms_snapshot（往来 ${o.id}）`);
-      const offer = discount(o.base_date, o.due_date, q.date, o.balance, options);
+      const options = listedSnapshotOptions(this.db, o);
+      const offer = options && discount(o.base_date, o.due_date, q.date, o.balance, options);
       return offer ? [{ ...o, offer }] : [];
     });
     // 现结优惠机会是读出来逐笔算的，在这里分页（一页最多、默认几条和别的财务列表一样）

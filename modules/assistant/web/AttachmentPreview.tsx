@@ -5,6 +5,7 @@ import type { ChatAttachment } from './assistant-types';
 import { useBackLayer, Loading } from '../../core/web/index';
 import { attachmentUrl, fileSize, remoteCopyNote } from './attachment-slots';
 import { useAttachmentDocument } from './useAttachmentDocument';
+import { canZoom, usePreviewZoom } from './attachment-zoom';
 
 /** 附件种类在预览窗标题下的叫法（不露 application/pdf 这类英文类型） */
 const kindNames: Record<ChatAttachment['kind'], string> = {
@@ -15,7 +16,8 @@ const kindNames: Record<ChatAttachment['kind'], string> = {
 };
 
 /**
- * 聊天附件预览窗口：几份附件之间切换；图片和 PDF 能缩放，PDF 翻页；文本显示原文；Office 文件只给下载。
+ * 聊天附件预览窗口：几份附件之间切换；图片和 PDF 能缩放（100% 是原始尺寸，打开时适合窗口，见 attachment-zoom.ts），
+ * PDF 翻页；文本显示原文；Office 文件只给下载。
  * Esc 关闭，Tab 在窗口里转，关掉后焦点回到原处。
  */
 export function AttachmentPreview({
@@ -30,8 +32,10 @@ export function AttachmentPreview({
   const [id, setId] = useState(initialId);
   const root = useRef<HTMLElement>(null);
   const file = files.find((f) => f.id === id) || files[0];
-  const doc = useAttachmentDocument(file);
-  const { zoom, setZoom, page, setPage, pages } = doc;
+  const zoom = usePreviewZoom(file, file.kind === 'pdf');
+  const doc = useAttachmentDocument(file, zoom.scale, zoom.setItem);
+  const { page, setPage, pages } = doc,
+    { scale, size } = zoom;
   useDialogKeys(root, close);
   // 安卓 App 的返回键：和关闭按钮一样关
   useBackLayer(close);
@@ -73,14 +77,16 @@ export function AttachmentPreview({
         </nav>
         {['image', 'pdf'].includes(file.kind) && (
           <div className="ga-preview-controls">
-            <button aria-label="缩小附件" onClick={() => setZoom((v) => Math.max(0.25, v - 0.25))}>
+            <button aria-label="缩小附件" disabled={!canZoom(scale, -1)} onClick={() => zoom.zoomBy(-1)}>
               <Minus size={16} />
             </button>
-            <span>{Math.round(zoom * 100)}%</span>
-            <button aria-label="放大附件" onClick={() => setZoom((v) => Math.min(4, v + 0.25))}>
+            <span>{scale === null ? '…' : Math.round(scale * 100) + '%'}</span>
+            <button aria-label="放大附件" disabled={!canZoom(scale, 1)} onClick={() => zoom.zoomBy(1)}>
               <Plus size={16} />
             </button>
-            <button onClick={() => setZoom(1)}>适合窗口</button>
+            <button aria-pressed={zoom.fitted} onClick={zoom.fit}>
+              适合窗口
+            </button>
             {file.kind === 'pdf' && (
               <>
                 <button disabled={page <= 1} onClick={() => setPage((v) => v - 1)}>
@@ -96,19 +102,21 @@ export function AttachmentPreview({
             )}
           </div>
         )}
-        <div className="ga-preview-content">
+        <div className="ga-preview-content" ref={zoom.boxRef}>
           {doc.loading && <Loading what="附件" />}
           {doc.error && <p role="alert">{doc.error}</p>}
           {file.kind === 'image' && !file.deleted && (
+            // 原始大小读到以前先不显示（免得按原图大小闪一下），读到后宽度按倍数算
             <img
               src={attachmentUrl(file)}
               alt={file.name}
-              style={{ width: `${zoom * 100}%` }}
+              style={size && scale !== null ? { width: size.width * scale + 'px' } : { visibility: 'hidden' }}
+              onLoad={(e) => zoom.setItem({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
               onError={() => doc.setError('图片预览加载失败，请重新登录或下载检查。')}
             />
           )}
-          {/* 100% 及以下不超出预览区（手机上 PDF 原宽比屏幕宽）；放大了才可以超出、左右滚动 */}
-          {file.kind === 'pdf' && <canvas ref={doc.canvas} className={zoom <= 1 ? 'ga-preview-fit' : undefined} />}{' '}
+          {/* 画布的大小就是按倍数画出来的大小：适合窗口时在预览区里，放大了才超出、左右上下滚动 */}
+          {file.kind === 'pdf' && <canvas ref={doc.canvas} />}{' '}
           {file.kind === 'text' && <pre>{doc.text}</pre>}
           {file.kind === 'office' && <OfficeInfo file={file} />}
         </div>

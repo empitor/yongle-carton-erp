@@ -5,9 +5,9 @@ import type { Actor } from '../../../core/server/index.js';
 import { canEnterSuperMode } from '../../../core/server/index.js';
 import { BusinessDocuments, listExports } from '../../../documents/server/index.js';
 import { DocumentTemplateSettings } from '../../../documents/server/index.js';
-import { InboxService } from '../../../inbox/server/index.js';
 import type { ToolPlan } from '../plan-rules.js';
-import { paging, uuid, positive, requireActor, type ToolContext } from './context.js';
+import { inboxService, paging, uuid, positive, type ToolContext } from './context.js';
+import { requireSignedIn } from '../../../core/server/index.js';
 import { planTool, readTool, toolSpec } from './define.js';
 import { rehearse } from '../../../core/server/index.js';
 import { dateSchema, quantityText } from '../../../core/shared/index.js';
@@ -37,7 +37,7 @@ const inboxStatusArgs = z.strictObject({ id: positive, input: inboxStatusSchema.
 
 export const documentInboxTools = [
   readTool({ name: 'marks.list', description: '查产品下挂的参考唛头。', schema: z.strictObject({ productId: positive }) }, (ctx, v, who) => {
-    requireActor(who);
+    requireSignedIn(who);
     return new MarkService(ctx.store).list(v.productId);
   }),
   readTool(
@@ -60,7 +60,7 @@ export const documentInboxTools = [
       build: buildInboxStatus,
       commit: (ctx, plan, actor) => {
         const { id, input } = inboxStatusArgs.parse(plan.args);
-        return new InboxService(ctx.store).setStatus(id, input, actor);
+        return inboxService(ctx.store).setStatus(id, input, actor);
       },
     },
   ),
@@ -72,7 +72,7 @@ export const documentInboxTools = [
       schema: z.strictObject({}),
     },
     (ctx, _v, who) => {
-      requireActor(who);
+      requireSignedIn(who);
       return new DocumentTemplateSettings(ctx.store).get();
     },
   ),
@@ -84,7 +84,7 @@ export const documentInboxTools = [
       schema: z.strictObject({ kind: z.enum(documentKinds), id: positive, templateId: documentExportSchema.shape.templateId }),
     },
     (ctx, v, who) => {
-      requireActor(who);
+      requireSignedIn(who);
       return new BusinessDocuments(ctx.store).form(v.kind, v.id, v.templateId).form;
     },
   ),
@@ -95,7 +95,7 @@ export const documentInboxTools = [
         '查一次导出的文件交付到哪一步、采购单订没订上（按 exportId）。ready 只是生成了，completed 才算交付，交付前不能说已订货。fileExpired=true（或下载返回 410）时用新 requestId 重新 documents.export；message 说订货单已作废时照原话告诉用户。',
       schema: z.strictObject({ exportId: uuid }),
     },
-    (ctx, v, who) => new BusinessDocuments(ctx.store).status(v.exportId, requireActor(who)),
+    (ctx, v, who) => new BusinessDocuments(ctx.store).status(v.exportId, requireSignedIn(who)),
   ),
   toolSpec({
     name: 'documents.export',
@@ -125,10 +125,10 @@ export const documentInboxTools = [
 ];
 
 function listInbox(ctx: ToolContext, { id, limit, ...filters }: z.output<typeof inboxListSchema>, who: Actor | null | undefined) {
-  requireActor(who);
+  requireSignedIn(who);
   // 传 id 读一条的全文（列表里的文字截到 200 字）
   if (id) return getInbox(ctx, id);
-  const result = new InboxService(ctx.store).list(filters, {
+  const result = inboxService(ctx.store).list(filters, {
     page: 1,
     pageSize: limit ?? INBOX_LIST_DEFAULT,
   });
@@ -139,7 +139,7 @@ function listInbox(ctx: ToolContext, { id, limit, ...filters }: z.output<typeof 
 }
 
 function getInbox(ctx: ToolContext, id: number) {
-  return new InboxService(ctx.store).get(id);
+  return inboxService(ctx.store).get(id);
 }
 
 /** 一条导出记录写成中文（jobs.status 也用） */
@@ -156,14 +156,14 @@ export function exportText(e: ReturnType<typeof listExports>['rows'][number]) {
 }
 
 function listRecentExports(ctx: ToolContext, v: z.output<typeof exportsSchema>, who: Actor | null | undefined) {
-  const actor = requireActor(who);
+  const actor = requireSignedIn(who);
   // 和导出状态接口同一条规矩：导出属于导出它的账号；超级管理员看全部
   const page = listExports(ctx.store, { actorId: canEnterSuperMode(actor) ? undefined : actor.id }, v);
   return { 共: page.total, 列表: page.rows.map(exportText), 还有更多: v.offset + page.rows.length < page.total };
 }
 
 function buildInboxStatus(ctx: ToolContext, tool: string, { id, ...input }: z.output<typeof inboxStatusSchema>, actor: Actor): ToolPlan {
-  const inbox = new InboxService(ctx.store);
+  const inbox = inboxService(ctx.store);
   const after = rehearse(ctx.store.db, () =>
     inbox.setStatus(id, input, actor),
   );

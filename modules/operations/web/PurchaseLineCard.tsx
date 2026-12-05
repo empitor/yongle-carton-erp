@@ -94,7 +94,7 @@ export default function PurchaseLineCard({ line: l, index: i, count, frozen, ord
           <FormField label="计价方式">
             <select
               aria-label={n + '计价方式'}
-              value={l.priceBasis || 'quantity'}
+              value={l.priceBasis}
               onChange={(e) => {
                 const basis = priceBases.find((b) => b === e.target.value);
                 if (basis) change({ priceBasis: basis });

@@ -16,17 +16,13 @@ import {
   reversalState,
   reversedCents,
 } from '../base/reversal-pairs.js';
-import { allocationSum, latestSourceVoucher, voucherColumns } from './obligation-sql.js';
+import { allocationSum, arrivalLapsed, latestSourceVoucher, recordKind, voucherColumns } from './obligation-sql.js';
+import { lapsedStatuses } from '../events/source-scan.js';
+import { listedSnapshot } from '../events/source-snapshot.js';
 
 /** 往来来源单据的号：送货单号、到货单号（没有单号的取对方单号）；手工记的往来没有。 */
 const sourceNumber = (o: string) => `(SELECT e.source_number FROM fin_events e WHERE e.id=${o}.event_id)`;
 
-/**
- * 没有来源单据的往来是哪一种：期初往来（opening）、压款利息（interest，凭证由利息功能生成）；
- * 别的（手工新建的应收应付）是 null。逐笔的“单据”一栏据此写“期初往来”“压款利息 11-30 0.10”，不笼统写“手工”。
- * 要和 fin_vouchers 以 v 为别名连接着用。
- */
-const recordKind = `CASE WHEN o.opening_id IS NOT NULL THEN 'opening' WHEN v.module_source='interest' THEN 'interest' END`;
 
 const obligation = rows.fin_obligations.shape;
 /** 逐笔一行：往来整行加上凭证状态、来源单据号、坏账凭证三列、冲销关系、余额、到期天数、已开票 */
@@ -44,6 +40,7 @@ const listRow = rows.fin_obligations.extend({
   balance: z.number(),
   days_to_due: z.number().nullable(),
   invoiced: z.number(),
+  source_lapsed: z.number(),
 });
 type ListRow = z.output<typeof listRow>;
 /** 冲销成对的另一笔 */
@@ -57,13 +54,16 @@ type Pair = {
 
 export function obligationList(
   db: DatabaseSync,
-  input: { kind: string; partyId?: string },
+  input: { kind: string; partyId?: string; date?: string },
   paging: { page?: number; pageSize: number },
 ) {
   const { page: requested, pageSize } = paging;
-  const args = [input.kind, input.partyId ?? null, input.partyId ?? null];
+  // date：只列这天及以前发生的往来，离到期天数按这天算（余额仍是现在的，和“按单位”的未到期、已到期同一口径）
+  const asOf = input.date ?? null;
+  const args = [input.kind, input.partyId ?? null, input.partyId ?? null, asOf, asOf];
   const where = `FROM fin_obligations o LEFT JOIN fin_vouchers v ON v.id=o.voucher_id
-    WHERE o.kind=? AND (? IS NULL OR o.party_id=?) AND o.tax_status<>'superseded' AND (o.voucher_id IS NULL OR v.status<>'void')`;
+    WHERE o.kind=? AND (? IS NULL OR o.party_id=?) AND (? IS NULL OR o.date<=?)
+      AND o.tax_status<>'superseded' AND (o.voucher_id IS NULL OR v.status<>'void')`;
   const total = count(db, 'SELECT count(*) ' + where, ...args);
   const page = clampPage(requested ?? 1, pageSize, total);
   // 已开票只算确认过的发票，待确认和作废不算，红票冲掉的部分要扣回，和发票页口径一致。
@@ -73,36 +73,75 @@ export function obligationList(
     db,
     listRow,
     `WITH RECURSIVE ${chainCtes()}
-        SELECT o.*,v.status AS voucher_status,${sourceNumber('o')} AS source_number,${recordKind} AS record_kind,${allocationSum('a.obligation_id=o.id')} AS allocated,
+        SELECT o.*,v.status AS voucher_status,${sourceNumber('o')} AS source_number,${recordKind('o', 'v')} AS record_kind,${allocationSum('a.obligation_id=o.id')} AS allocated,
           ${voucherColumns(latestSourceVoucher('bad_debt', 'o.id'), 'bad_debt_')},
           ${reversalState('o')} AS reversal_state,${isRerecorded('o')} AS rerecorded,${chainRoot('o')} AS pair_group,
           CASE WHEN o.reversal_of IS NOT NULL THEN 0
             ELSE o.amount_cents-${allocationSum('a.obligation_id=o.id')}+${reversedCents('o')}
               -${allocationSum('a.obligation_id IN (' + activeReversals('o') + ')')} END AS balance,
           CASE WHEN o.reversal_of IS NULL AND NOT ${isReversed('o')}
-            THEN CAST(julianday(o.due_date)-julianday(date('now','+8 hours')) AS INTEGER) END AS days_to_due,
+            THEN CAST(julianday(o.due_date)-julianday(coalesce(?,date('now','+8 hours'))) AS INTEGER) END AS days_to_due,
+          ${arrivalLapsed('o')} AS source_lapsed,
           coalesce((SELECT sum(l.amount_cents) FROM fin_invoice_links l JOIN fin_invoices i ON i.id=l.invoice_id
             WHERE l.obligation_id=o.id AND i.status NOT IN ('draft','void')),0) AS invoiced ` +
       where +
       // 同一条冲销链（原来那笔、红字冲销、重记，再冲销、再重记……）排在一起：按链头的日期、编号排，链里按先后
       ` ORDER BY (SELECT x.date FROM fin_obligations x WHERE x.id=pair_group) DESC,pair_group DESC,o.id LIMIT ? OFFSET ?`,
     input.kind,
+    asOf,
+    lapsedStatuses(db),
     ...args,
     pageSize,
     (page - 1) * pageSize,
   );
   const released = redReleasedByObligation(db, list.map((r) => r.id));
   const pairs = reversalPairs(db, list);
+  const rates = taxRateTexts(db, list);
   return {
     rows: list.map((r) => ({
       ...r,
       invoiced: r.invoiced - (released.get(r.id) || 0),
+      tax_rate_text: r.event_id === null ? null : (rates.get(r.event_id) ?? null),
       ...pairs.get(r.id),
     })),
     filteredRecords: total,
     page,
     pageSize,
   };
+}
+
+const eventSnapshotRow = z.object({ id: z.number(), snapshot: z.string() });
+
+/**
+ * 往来来源单据的税率写法（详情的“税率”一栏）：逐行税率去重，“13%”“13%、6%”，税率 0 的写“无税”；
+ * 还缺税率（有一行空着）、没有来源单据、启用前没记明细、快照读不出来（base/unreadable.ts 记下）的是 null。
+ * 整页一次读快照。
+ */
+function taxRateTexts(db: DatabaseSync, list: readonly ListRow[]) {
+  const ids = [...new Set(list.flatMap((r) => (r.event_id === null ? [] : [r.event_id])))];
+  const out = new Map<number, string>();
+  if (!ids.length) return out;
+  const events = many(
+    db,
+    eventSnapshotRow,
+    'SELECT id,snapshot FROM fin_events WHERE id IN (SELECT value FROM json_each(?))',
+    JSON.stringify(ids),
+  );
+  for (const e of events) {
+    const lines = listedSnapshot(db, e)?.financialLines ?? [];
+    if (!lines.length || lines.some((l) => !l.rate)) continue;
+    out.set(e.id, [...new Set(lines.map((l) => rateText(l.rate)))].join('、'));
+  }
+  return out;
+}
+
+/** 一行税率的写法：单据抄来的可能带 %、带尾零（“13%”“13.00”），人补的不带（“13”）；都写成“13%”，0 写“无税” */
+function rateText(rate: string) {
+  const plain = rate.replace(/%$/, '');
+  const [whole, fraction = ''] = plain.split('.');
+  const digits = fraction.replace(/0+$/, '');
+  if (!Number(whole) && !digits) return '无税';
+  return String(Number(whole)) + (digits ? '.' + digits : '') + '%';
 }
 
 const reversalRow = z.object({

@@ -2,8 +2,89 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
+import { flowActions } from '../../modules/flow/server/index.js';
+import { supervisor } from './finance-fixture.js';
+import { businessChanges } from '../support/business-changes-fixture.js';
 import { maker, fixture } from './finance-costing-fixture.js';
 import { obligationRow } from './finance-fixture.js';
+
+type Costing = ReturnType<typeof fixture>;
+
+/**
+ * 同步财务（未到票的退货在这里按暂估冲减）并记账：借底子的 redReverse（同步、红冲“有差异”的到货、记账），
+ * 这几条没有“有差异”的到货，只同步和记账。date 用不上，填退货（撤销）那天
+ */
+const sync = (f: Costing, date: string) => f.redReverse(date);
+
+/**
+ * 2 月同一种纸板到两批各 10 张（每张 low、high 元，都没到票），领用 10 张，算好 2 月成本；
+ * 3 月 8 日未到票退掉 high 那批 back 张（按暂估冲减），算 3 月成本
+ */
+function twoBatchesReturned(f: Costing, low: string, high: string, back: string) {
+  const item = f.raw();
+  f.receive(item, '2026-02-05', low);
+  const { received } = f.receive(item, '2026-02-06', high);
+  f.produce(item, '2026-02-12', '10');
+  f.cost('2026-02');
+  const returned = f.returnGoods(received.id, '2026-03-08', back);
+  sync(f, '2026-03-08');
+  f.cost('2026-03');
+  return { item, returned };
+}
+
+/** 一种库存品某月转入主营业务成本的余额：[库存品, 分, 科目] */
+const residuals = (f: Costing, period: string) => f.details(period).residuals.map((x) => [x.stockId, x.cents, x.account]);
+
+test('未到票退掉单价高的那批、数量退到 0：均价差 -10 元转主营业务成本，期末 0、0，1403 为 0', () => {
+  const f = fixture();
+  try {
+    const { item } = twoBatchesReturned(f, '10.0000', '12.0000', '10');
+    assert.deepEqual([f.row('2026-02', item.id).endQty, f.row('2026-02', item.id).endCents], [10000, 11000]);
+    assert.deepEqual(f.costRow('2026-03', item.id), [-10000, -12000, 0, -1000, 0, 0]);
+    assert.equal(f.gl('1403', '2026-03'), 0);
+    assert.equal(f.gl('5401', '2026-03'), -1000);
+    assert.deepEqual(residuals(f, '2026-03'), [[item.id, -1000, '5401']]);
+  } finally {
+    f.s.close();
+  }
+});
+
+test('未到票退掉单价高的那批一部分、剩下的成本成了负数：剩 2 张成本 0，-52 元转主营业务成本', () => {
+  const f = fixture();
+  try {
+    const { item } = twoBatchesReturned(f, '1.0000', '19.0000', '8');
+    assert.deepEqual([f.row('2026-02', item.id).endQty, f.row('2026-02', item.id).endCents], [10000, 10000]);
+    const r = f.row('2026-03', item.id);
+    assert.deepEqual([r.inQty, r.endQty, r.endCents], [-8000, 2000, 0]);
+    assert.equal(f.gl('1403', '2026-03'), 0);
+    assert.equal(f.gl('5401', '2026-03'), -5200);
+    assert.deepEqual(residuals(f, '2026-03'), [[item.id, -5200, '5401']]);
+    assert.match(f.details('2026-03').residuals[0].reason, /按暂估单价退货后成本为负/, '结转原因说清是退货，不说成调差');
+  } finally {
+    f.s.close();
+  }
+});
+
+test('退到 0 结清以后，4 月撤销退货：按 120 元暂估加回，3 月结清的不回滚、不用重做', () => {
+  const f = fixture();
+  try {
+    const { item, returned } = twoBatchesReturned(f, '10.0000', '12.0000', '10');
+    const returns = new flowActions.PurchaseReturns(f.s);
+    returns.reverse(supervisor, returned.id, { version: returns.get(returned.id).version, reason: '虚构：退错了' });
+    // 撤销退货的流水和暂估加回都记在 4 月 2 日（虚构）
+    businessChanges(f.s).moveMovements({ kind: 'purchase_return', id: returned.id }, '2026-04-02', true);
+    businessChanges(f.s).returnReversedAt(returned.id, '2026-04-02T02:00:00.000Z');
+    sync(f, '2026-04-02');
+    f.cost('2026-04');
+    assert.deepEqual(f.costRow('2026-04', item.id), [10000, 12000, 0, 0, 10000, 12000]);
+    assert.equal(f.gl('1403', '2026-04'), 12000);
+    assert.equal(f.gl('5401', '2026-03'), -1000);
+    assert.equal(f.gl('5401', '2026-04'), -1000, '期末余额累计：4 月没再动主营业务成本，3 月结清的不回滚');
+    assert.deepEqual(f.costing.stale(maker, '2026-03'), { stale: false, reason: null });
+  } finally {
+    f.s.close();
+  }
+});
 
 test('上月到票多调了 10 元，本月整张红冲或部分红冲：按累计暂估检查，本月成本照常算', () => {
   for (const [net, counter, end] of [

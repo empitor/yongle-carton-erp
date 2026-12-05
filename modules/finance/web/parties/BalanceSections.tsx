@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ListSummary, yuan, col, mon, type Col } from '../../../core/web/index';
 import { describeTerm, type Kind, kindWord, advanceWord } from './shared';
-import { today } from '../../../core/shared/index';
+import { today, fieldRegistry } from '../../../core/shared/index';
 import { FinList } from '../table';
 import { FinSection } from '../layout';
 import type { FinData } from '../fin-api';
@@ -28,28 +28,28 @@ function heldCols(kind: Kind): Col<HeldRow>[] {
       render: (r) => r.earliest_due || '—',
       priority: 'mid',
     }),
-    mon('held', '还没到期'),
-    mon('due', '已到期'),
-    mon('no_terms', '没有账期'),
+    mon('held', fieldRegistry.unitLabel('还没到期', '元')),
+    mon('due', fieldRegistry.unitLabel('已到期', '元')),
+    mon('no_terms', fieldRegistry.unitLabel('没有账期', '元')),
     // 预收（预付）为 0 的写“—”，1440 宽打开详情时先收（还欠已扣掉它）；
     // 还欠和对账单期末同一个数，负数是对方多付，和对账单一样不标红
-    col('advance', advanceWord(kind), {
+    col('advance', fieldRegistry.unitLabel(advanceWord(kind), '元'), {
       money: true,
       priority: 'low',
       render: (r) => (Number(r.advance) ? yuan(r.advance) : '—'),
     }),
     ...(kind === 'receivable'
       ? [
-          col<HeldRow>('uninvoiced', '已送货未开票', {
+          col<HeldRow>('uninvoiced', fieldRegistry.unitLabel('已送货未开票', '元'), {
             money: true,
             priority: 'low',
             render: (r) => (Number(r.uninvoiced) ? yuan(r.uninvoiced) : '—'),
           }),
         ]
       : []),
-    mon('net', '还欠'),
+    mon('net', fieldRegistry.unitLabel('还欠', '元')),
     // 超授信按还欠（已扣预收、预付）算；大多数单位是“—”，1280 宽打开详情时和最早到期一起收
-    col('over_limit', '超授信', {
+    col('over_limit', fieldRegistry.unitLabel('超授信', '元'), {
       money: true,
       priority: 'mid',
       render: (r) =>
@@ -157,7 +157,7 @@ const agingCols = (basis: Basis): Col<AgingRow>[] => [
     num: true,
     render: (r) => (basis === 'due' && Number(r.days) < 0 ? '未到期' : r.days + ' 天'),
   }),
-  mon('balance', '余额 / 元'),
+  mon('balance', fieldRegistry.unitLabel('余额', '元')),
 ];
 
 /** 账龄：按单据日或到期日分段。默认收起。 */

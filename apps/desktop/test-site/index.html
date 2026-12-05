@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- 外壳测试页（虚构内容）：测站内跳转、外部网页、新窗口（含 noreferrer 和变成下载的）、blob 下载、
-     照 ERP 写法导出的文件和普通下载、
+     照 ERP 写法导出的文件、一次点击接连下载两份和普通下载、
      页内拖动和从外面拖文件进来。只给测试版用 -->
 <html lang="zh-CN">
   <head>
@@ -19,6 +19,7 @@
     <a class="block" id="popup-download" href="/download" target="_blank" rel="noreferrer">新窗口打开一个下载</a>
     <button class="block" id="blob" type="button">下载 blob 文件</button>
     <button class="block" id="export" type="button">导出送货单（像 ERP 那样）</button>
+    <button class="block" id="export-twice" type="button">一次导出两份（第二份没有新的点击）</button>
     <a class="block" id="http-download" href="/download">下载服务器文件</a>
     <p id="status">等待操作</p>
     <script src="downloads.js"></script>

@@ -61,11 +61,12 @@ function directDeps(kind) {
  * lib 是入口，其余由它用 mod 声明；启动器 launcher 是另一个程序，单独查。
  */
 const USES = {
-  lib: ['autostart', 'capsule', 'config', 'notice', 'pages', 'report', 'splash', 'tray', 'updater', 'window'],
+  lib: ['autostart', 'capsule', 'config', 'notice', 'pages', 'report', 'retry', 'splash', 'tray', 'updater', 'window'],
   tray: ['autostart', 'config', 'notice', 'report', 'updater', 'window'],
   autostart: ['report'],
-  window: ['capsule', 'config', 'loading', 'notice', 'pages', 'popup', 'report', 'route', 'splash'],
+  window: ['capsule', 'config', 'loading', 'notice', 'pages', 'permission', 'popup', 'report', 'retry', 'route', 'splash'],
   popup: ['loading', 'notice', 'report', 'route'],
+  permission: ['report', 'route'],
   loading: ['pages', 'report', 'route'],
   updater: ['autostart', 'config', 'notice', 'report'],
   capsule: ['report', 'route'],
@@ -75,6 +76,7 @@ const USES = {
   notice: [],
   pages: [],
   report: [],
+  retry: [],
 };
 const MODULES = Object.keys(USES);
 const SOURCES = ['launcher', ...MODULES].map((name) => `src/${name}.rs`).sort();
@@ -175,12 +177,13 @@ function pluginSources() {
 /** Tauri 会读、会合并的配置文件：tauri.conf.json 和测试版、平台版（.json、.json5、Tauri.*.toml） */
 const configFiles = () => readdirSync(tauriDir).filter((f) => /^tauri(\.[\w-]+)*\.conf\.json5?$|^Tauri(\.[\w-]+)*\.toml$/i.test(f));
 
-// serde_json 本来就随 tauri 一起编进来；配置里有插件设置（plugins.updater）时 generate_context! 要求直接依赖它
+// serde_json 本来就随 tauri 一起编进来；配置里有插件设置（plugins.updater）时 generate_context! 要求直接依赖它。
+// auto-launch 只写注册表的开机自启登记，不是 Tauri 插件、不碰网页（下面查插件注入脚本那条不用管它）
 test('运行时只依赖登记过的包', () => {
   assert.deepEqual(directDeps(null), [
+    'auto-launch',
     'serde_json',
     'tauri',
-    'tauri-plugin-autostart',
     'tauri-plugin-opener',
     'tauri-plugin-single-instance',
     'tauri-plugin-updater',
@@ -256,14 +259,17 @@ test('主窗口建好后打开 WebView2 自己的密码保存', () => {
 });
 
 // 主窗口藏着建好、加载完才露出来：WebView2 要跟着设看不见、看得见，不然一直当自己没显示过，
-// 登录后的“保存密码？”提示没有归属窗口、摆到屏幕左上角外面（实测过）
-test('主窗口藏着建时 WebView2 也设成看不见，露出来时设成看得见', () => {
+// 登录后的“保存密码？”提示没有归属窗口、摆到屏幕左上角外面（实测过）。
+// 点 × 收进托盘时也设看不见：网页靠页面藏着（visibilityState）判断服务器升级后能不能自己刷新
+test('主窗口藏着建时、收进托盘时 WebView2 设成看不见，露出来时设成看得见', () => {
   const window = code(source('window'));
   const build = /pub fn build_main[\s\S]*?\n\}/.exec(window)?.[0] ?? '';
   const show = /\nfn show\([\s\S]*?\n\}/.exec(window)?.[0] ?? '';
+  const hide = /pub fn hide_on_close[\s\S]*?\n\}/.exec(window)?.[0] ?? '';
   assert.match(build, /\.visible\(false\)/, '主窗口不再藏着建了：这条检查跟着改');
   assert.match(build, /webview_visible\(&window, false\)/, 'build_main 没把 WebView2 设成看不见');
   assert.match(show, /\.show\(\)[\s\S]*webview_visible\(window, true\)/, 'show 露出窗口后没把 WebView2 设成看得见');
+  assert.match(hide, /\.hide\(\)[\s\S]*webview_visible\(&main, false\)/, '收进托盘后没把 WebView2 设成看不见');
   assert.match(window, /\.SetIsVisible\(visible\)/);
 });
 

@@ -6,6 +6,8 @@ import { WebSocketServer } from 'ws';
 import { z } from 'zod';
 import { Store } from '../../core/server/index.js';
 import { InboxService } from '../server/index.js';
+import { hasIncoming, storeIncoming } from '../server/incoming.js';
+import { ImportManager } from '../../import/server/index.js';
 import { BotConnection, type BotConnectionOptions } from '../server/bots/connection.js';
 import { decryptWecomMedia, wecomMessageParts, wecomProtocol, type WecomOptions } from '../server/bots/wecom.js';
 import { INBOX_MAX_FILE as WECOM_MAX_FILE } from '../shared/index.js';
@@ -20,6 +22,8 @@ const wecomBot = ({ url, fetchImpl, checkHost, ...rest }: WecomOptions & BotConn
   new BotConnection(wecomProtocol({ url, fetchImpl, checkHost }), rest);
 /** 企业微信的心跳间隔（wecom.ts）。 */
 const HEARTBEAT_MS = 30_000;
+/** 连上后等订阅回应的时限（connection.ts） */
+const AUTH_TIMEOUT_MS = 15_000;
 
 function encrypt(plain: Buffer, key: Buffer) {
   const pad = 32 - (plain.length % 32);
@@ -42,12 +46,12 @@ type SentFrame = z.output<typeof sentFrame>;
 function setup(options: Partial<WecomOptions & BotConnectionOptions> = {}) {
   FakeSocket.all = [];
   const store = new Store(':memory:'),
-    inbox = new InboxService(store),
+    inbox = new InboxService(store, ImportManager.importRecords(store)),
     clock = manualTimers();
   const bot = wecomBot({
     credentials: () => creds,
-    ingest: (incoming) => inbox.ingest(incoming),
-    exists: (channel, id) => inbox.has(channel, id),
+    ingest: (incoming) => storeIncoming(store, incoming),
+    exists: (channel, id) => hasIncoming(store, channel, id),
     url: 'wss://fake.invalid',
     WebSocketImpl: FakeSocket,
     checkHost: async () => '203.0.114.1',
@@ -269,6 +273,33 @@ test('真实 WebSocket：本机模拟服务端走完订阅、收消息、回复�
   }
 });
 
+test('真实 WebSocket：服务端半死（订阅不回、关闭握手也不回），认证超时到点就断开，不等关闭握手；1 秒后重连', async () => {
+  const wss = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+  await new Promise((r) => wss.once('listening', r));
+  let connections = 0;
+  // 连上就不再读：收不到订阅，也不回关闭帧
+  wss.on('connection', (socket) => (connections++, socket.pause()));
+  const address = wss.address();
+  if (!address || typeof address === 'string') throw new Error('本机模拟服务端没有端口');
+  const { bot, clock, close } = setup({ url: 'ws://127.0.0.1:' + address.port, WebSocketImpl: undefined });
+  try {
+    bot.start();
+    // 认证超时是连上（open）以后才排的：等它排上
+    await until(() => connections === 1 && clock.pending() === 1, '连上并开始等订阅回应');
+    clock.advance(AUTH_TIMEOUT_MS - 1);
+    assert.equal(bot.status().state, 'connecting', '还没到认证超时');
+    clock.advance(1);
+    await until(() => bot.status().state === 'retrying', '认证超时到点断开');
+    assert.equal(bot.status().lastError, '企业微信没有回应订阅请求');
+    clock.advance(1000);
+    await until(() => connections === 2, '1 秒后重连');
+  } finally {
+    close();
+    for (const client of wss.clients) client.terminate();
+    await new Promise((r) => wss.close(r));
+  }
+});
+
 test('断线重连后，旧连接上来的消息不收，新连接的照存并在新连接上回复', async () => {
   const f = setup();
   try {
@@ -280,8 +311,8 @@ test('断线重连后，旧连接上来的消息不收，新连接的照存并�
     text(first, 'stale-socket');
     text(next, 'active-socket');
     await f.bot.idle();
-    assert.equal(f.inbox.has('wecom_bot', 'stale-socket'), false);
-    assert.equal(f.inbox.has('wecom_bot', 'active-socket'), true);
+    assert.equal(hasIncoming(f.store, 'wecom_bot', 'stale-socket'), false);
+    assert.equal(hasIncoming(f.store, 'wecom_bot', 'active-socket'), true);
     assert.equal(next.sent.at(-1)?.headers.req_id, 'active-socket');
   } finally {
     f.close();

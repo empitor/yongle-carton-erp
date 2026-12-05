@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Store, ProblemLog, count } from '../../core/server/index.js';
 import { auditRows } from '../../core/tests/core-support-fixture.js';
-import { CATCH_UP_BATCHES, catchUp } from '../server/events/catch-up.js';
-import { readFinanceTool } from '../server/index.js';
+import { CATCH_UP_BUDGET_MS, CATCH_UP_MAX_BATCHES, catchUp } from '../server/events/catch-up.js';
+import { readFinanceTool } from '../server/assistant.js';
 import { unseenSources } from '../server/events/events.js';
 import { FinanceInvoices } from '../server/cash/invoices.js';
 import { FinanceMonthly } from '../server/reports/monthly.js';
@@ -115,16 +115,39 @@ test('没有要补的：补扫只读，不开写事务；财务没启用时什�
   }
 });
 
+/** 补扫的节奏：时钟不走（只按批数上限停） */
+const frozen = (maxBatches: number) => ({ maxBatches, budgetMs: CATCH_UP_BUDGET_MS, now: () => 0 });
+
 test('一次补扫最多扫几批，剩下的留给后面的请求接着扫（大批历史单据不占住服务）', () => {
   const s = new Store(':memory:');
   try {
     newSettings(s);
-    const batches = CATCH_UP_BATCHES * 100 + 1;
-    for (let id = 1; id <= batches; id++) physical(s, id, 'delivery', '2025-12-20', deliveryDoc('1'));
-    assert.deepEqual(catchUp(s, maker, quietLog), { processed: 0, remaining: true, failed: false });
-    assert.equal(unseenSources(s.db, '2025-12-31'), 1, '这次只扫了几批');
-    assert.equal(catchUp(s, maker, quietLog).remaining, false);
+    for (let id = 1; id <= 201; id++) physical(s, id, 'delivery', '2025-12-20', deliveryDoc('1'));
+    assert.deepEqual(catchUp(s, maker, quietLog, frozen(2)), { processed: 0, remaining: true, failed: false });
+    assert.equal(unseenSources(s.db, '2025-12-31'), 1, '到了批数上限就停');
+    assert.equal(catchUp(s, maker, quietLog, frozen(2)).remaining, false);
     assert.equal(unseenSources(s.db, '2025-12-31'), 0, '下一次接着扫完');
+  } finally {
+    s.close();
+  }
+});
+
+test('补扫按用时扫：没到约 150 毫秒就接着扫下一批（少量单据一次补完），到了就停；至少扫一批，批数另有上限', () => {
+  const s = new Store(':memory:');
+  try {
+    newSettings(s);
+    for (let id = 1; id <= 301; id++) physical(s, id, 'delivery', '2025-12-20', deliveryDoc('1'));
+    // 每看一次表走 100 毫秒：第一批看前 0、看后 100，没到 150 接着扫；第二批看后 200，停
+    let clock = 0;
+    const slow = { maxBatches: CATCH_UP_MAX_BATCHES, budgetMs: CATCH_UP_BUDGET_MS, now: () => (clock += 100) - 100 };
+    assert.equal(catchUp(s, maker, quietLog, slow).remaining, true);
+    assert.equal(unseenSources(s.db, '2025-12-31'), 101, '用时到了就停，扫了两批');
+    // 每看一次就过 1 秒：也至少扫一批
+    let late = 0;
+    assert.equal(catchUp(s, maker, quietLog, { ...slow, now: () => (late += 1000) }).remaining, true);
+    assert.equal(unseenSources(s.db, '2025-12-31'), 1, '至少扫一批');
+    assert.equal(catchUp(s, maker, quietLog, frozen(CATCH_UP_MAX_BATCHES)).remaining, false, '时钟不走时按批数上限扫完');
+    assert.ok(CATCH_UP_MAX_BATCHES >= 3 && CATCH_UP_BUDGET_MS === 150);
   } finally {
     s.close();
   }

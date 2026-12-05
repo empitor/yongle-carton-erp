@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { FINISHED_UNIT, fieldRegistry, finishedUnit, rawUnit } from '../../core/shared/index.js';
 import { isFlowKind, type FlowKind } from './flow-kinds.js';
-import { chosenId, dateSchema, exactPriceSchema } from '../../core/shared/index.js';
+import { chosenId, dateSchema } from '../../core/shared/index.js';
 import './field-names.js';
 import { positiveQuantity, quantityText, quantityUnits } from '../../core/shared/index.js';
 import { inspectionFields } from './arrival.js';
@@ -143,7 +143,8 @@ export const arrivalLineSchema = z.object({
   quantity: positiveQuantity,
   ...inspectionFields,
   statedQuantity: quantityText.nullable().default(null),
-  unitPrice: exactPriceSchema.nullable().default(null),
+  // 只填空格当没写，和采购明细同一个口径
+  unitPrice: arrivalInput.priceInputSchema.default(null),
   // 没写计价方式就留空（不猜按平方米）：照常入库，金额待定，财务按缺价格等人补
   priceBasis: arrivalInput.arrivalPriceBasisSchema.default(null),
   statedArea: z

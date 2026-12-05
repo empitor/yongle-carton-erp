@@ -1,4 +1,6 @@
-import { compareRecords, pagingSchema, type Sortable } from '../../shared/index.js';
+import { compareRecords, pagingSchema } from '../../shared/index.js';
+// 只有这里用，从本模块的来源文件直接引（不占共用出口）
+import type { Sortable } from '../../shared/record-sort.js';
 
 /** 列表分页的三个参数（规则在 modules/core/shared/paging.ts，前后端共用一份） */
 export function parsePaging(query: unknown) {

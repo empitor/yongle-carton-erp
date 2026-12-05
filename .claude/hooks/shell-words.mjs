@@ -2,14 +2,14 @@
 // 命令会写到哪些路径，不管拦什么。
 import { win32 } from 'node:path';
 
-// 引号里的分隔符是参数文字。括号和花括号可包住一整段命令。
-export const shellTokens = (text) => text.match(/(?:"[^"]*"|'[^']*'|[^\s"';&|<>(){}])+|[;&|\r\n(){}]/g) ?? [];
+// 引号里的分隔符是参数文字。括号和花括号可包住一整段命令。< 单独成一个词（认输入重定向），> 不要。
+export const shellTokens = (text) => text.match(/(?:"[^"]*"|'[^']*'|[^\s"';&|<>(){}])+|<+|[;&|\r\n(){}]/g) ?? [];
 export const unquote = (word) => word.replace(/^(["'])(.*)\1$/, '$2');
 
 const SEPARATOR = /^[;&|\r\n(){}]$/;
-/** 再起一层命令行的程序：它们 -c、/c 后面引号包住的整段命令另拆成段 */
-const SHELLS = new Set(['sh', 'bash', 'zsh', 'cmd', 'powershell', 'pwsh', 'wsl', 'npx']);
-const INNER_FLAG = /^(?:-c|-command|\/c|\/k)$/i;
+/** 再起一层命令行的程序：它们 -c（可和别的短开关连写：bash -lc、sh -ec）、/c 后面引号包住的整段命令另拆成段 */
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'cmd', 'powershell', 'pwsh', 'wsl', 'npx']);
+const INNER_FLAG = /^(?:-[a-z]*c|-command|\/c|\/k)$/i;
 
 /** 程序名：去掉目录、.exe、.cmd、.bat，小写 */
 export const commandName = (word) => win32.basename(word).toLowerCase().replace(/\.(?:exe|cmd|bat)$/, '');
@@ -17,29 +17,37 @@ export const commandName = (word) => win32.basename(word).toLowerCase().replace(
 /**
  * 命令文字拆成段（按 ; & | 换行、括号分），每段是去掉引号的词，另给这段前面的分隔：'' 开头、'&&'、';'、'\n'、'|'、'||'、'&'、
  * 括号，几个连着的写在一起；powershell -c "…" 这类引号里另拆出的段是 'inner'。raws 是没去掉引号的原样词。
+ * inputs 是这段用 < 读进来的文件（这个词也照旧留在 words 里；<< 的界定符、<<< 的文字不算）。
  */
 export function commandSteps(text) {
   const steps = [];
   let words = [];
   let raws = [];
+  let inputs = [];
   let before = '';
   let pending = '';
+  let redirect = '';
   for (const token of shellTokens(text)) {
     if (SEPARATOR.test(token)) {
-      if (words.length) steps.push({ words, raws, before });
-      words = [];
-      raws = [];
+      if (words.length) steps.push({ words, raws, before, inputs });
+      [words, raws, inputs, redirect] = [[], [], [], ''];
       if (token !== '\r') pending += token;
+      continue;
+    }
+    if (token.startsWith('<')) {
+      redirect = token;
       continue;
     }
     if (!words.length) [before, pending] = [pending, ''];
     const word = unquote(token);
     if (word !== token && words.length && SHELLS.has(commandName(words[0])) && INNER_FLAG.test(words.at(-1)))
       steps.push(...commandSteps(word).map((step) => ({ ...step, before: 'inner' })));
+    if (redirect === '<') inputs.push(word);
+    redirect = '';
     words.push(word);
     raws.push(token);
   }
-  if (words.length) steps.push({ words, raws, before });
+  if (words.length) steps.push({ words, raws, before, inputs });
   return steps;
 }
 
@@ -148,8 +156,10 @@ function readOnly(text) {
   return (path) => reads.has(path) && reads.get(path) === everywhere(path);
 }
 
-/** 重定向：> 和 >> 后面的目标（2>&1 不算，=> 和 -> 不算） */
-const REDIRECT = /(?:^|[^-=<>\d*])[\d*]?>>?\s*(?!&)("[^"]*"|'[^']*'|[^\s;&|<>()]+)/g;
+/** 重定向：> 和 >> 后面的目标（2>&1 不算，=> 和 -> 不算）；目标可以是几段引号和不带引号的连着写（"$R"/x.json） */
+const REDIRECT = /(?:^|[^-=<>\d*])[\d*]?>>?\s*(?!&)((?:"[^"]*"|'[^']*'|[^\s;&|<>()"'])+)/g;
+/** 去掉成对的引号，留下里面的文字 */
+const dequote = (word) => word.replace(/"([^"]*)"|'([^']*)'/g, '$1$2');
 
 /** 正文里会执行的命令替换：$( … )（括号套几层都认，里外层各算一条）和（shell 里的）反引号 */
 export function substitutions(body, backticks) {
@@ -193,7 +203,7 @@ export function writableText(command) {
 export function commandWrites(raw) {
   if (!raw || typeof raw !== 'string') return [];
   const command = writableText(raw);
-  const out = [...command.matchAll(REDIRECT)].map((m) => unquote(m[1]));
+  const out = [...command.matchAll(REDIRECT)].map((m) => dequote(m[1]));
   const code = CODE_WRITES.test(command);
   const onlyRead = readOnly(command);
   for (const words of commandSegments(command)) {

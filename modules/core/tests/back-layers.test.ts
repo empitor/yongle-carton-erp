@@ -1,12 +1,24 @@
 // 安卓 App 返回键按层级关窗用的弹层登记（modules/core/web/back-layers.ts）
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterBackLayersClosed, closeTopLayer, hasBackLayer, registerBackLayer } from '../web/back-layers.js';
+import {
+  afterBackLayersClosed,
+  closeTopLayer,
+  hasBackLayer,
+  registerBackLayer,
+  nextBackLayerSeq,
+} from '../web/back-layers.js';
 
 let unregister: (() => void)[] = [];
 
-function layer(name: string, closed: string[], busy = false) {
-  const off = registerBackLayer({ close: () => closed.push(name), busy: () => busy });
+function layer(
+  name: string,
+  closed: string[],
+  busy = false,
+  place: { order?: number; abovePage?: () => boolean } = {},
+) {
+  const { order = nextBackLayerSeq(), abovePage = () => false } = place;
+  const off = registerBackLayer({ close: () => closed.push(name), busy: () => busy, abovePage }, order);
   unregister.push(off);
   return off;
 }
@@ -74,4 +86,44 @@ test('同一轮里关一层又开一层（换窗口）不算都关了；取消�
   offNew();
   await nextTurn();
   assert.deepEqual(told, []);
+});
+
+test('同一次渲染挂上父子两层：渲染时父层先取号，子层的登记反而先跑，返回键也先关子层', () => {
+  const closed: string[] = [];
+  // useBackLayer 在渲染时取号（父组件先渲染），登记在 effect 里（子组件的 effect 先跑）
+  const parent = nextBackLayerSeq(),
+    child = nextBackLayerSeq();
+  layer('附属窗口', closed, false, { order: child });
+  layer('订单详情', closed, false, { order: parent });
+  assert.equal(closeTopLayer(), 'closed');
+  assert.deepEqual(closed, ['附属窗口']);
+});
+
+test('盖在页面上面的层（展开的助手）开着时，后开的页面窗口在它下面：先关助手', () => {
+  const closed: string[] = [];
+  layer('助手窗口', closed, false, { abovePage: () => true });
+  layer('助手下面的编辑窗', closed);
+  assert.equal(closeTopLayer(), 'closed');
+  assert.deepEqual(closed, ['助手窗口']);
+});
+
+test('盖在页面上面的几层之间按开的先后：助手里打开的“更多”菜单（浏览器顶层）先关', () => {
+  const closed: string[] = [];
+  layer('助手窗口', closed, false, { abovePage: () => true });
+  layer('助手下面的编辑窗', closed);
+  const offMenu = layer('助手的更多菜单', closed, false, { abovePage: () => true });
+  closeTopLayer();
+  offMenu();
+  closeTopLayer();
+  assert.deepEqual(closed, ['助手的更多菜单', '助手窗口']);
+});
+
+test('盖不盖在页面上面按现在的算：助手自己的确认窗盖住助手时，按开的先后先关确认窗', () => {
+  const closed: string[] = [];
+  let confirming = false;
+  layer('助手窗口', closed, false, { abovePage: () => !confirming });
+  layer('助手的确认窗', closed);
+  confirming = true;
+  assert.equal(closeTopLayer(), 'closed');
+  assert.deepEqual(closed, ['助手的确认窗']);
 });

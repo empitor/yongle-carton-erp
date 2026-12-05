@@ -44,8 +44,12 @@ export function freshAuthState(): AuthState | null {
 export function knownCsrf(): string | null {
   return knownAuth?.state.actor ? knownAuth.state.csrf : null;
 }
+/**
+ * 页面用的登录状态，之后每 30 秒、回到窗口、登录状态一变都重读。起步就用记下的那份（freshAuthState：一分钟内、登录着的），
+ * 按登录状态选字的地方不先闪一下“还没读到”；没登录的那份不用（可能刚在别的标签页登录了），从 null 起等重读。
+ */
 export function useAuthState() {
-  const [state, setState] = useState<AuthState | null>(null);
+  const [state, setState] = useState<AuthState | null>(freshAuthState);
   useEffect(() => {
     let active = true;
     const load = () => {

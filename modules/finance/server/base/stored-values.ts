@@ -40,6 +40,8 @@ export const voucherModuleSources = [
   'event_reversal',
   // 未到票退货冲减暂估：红冲当时的暂估、按剩下的另出一张，module_id 是采购退货单（purchase_returns.id）
   'purchase_return',
+  // 撤销的到货到过票、红票不来，核对无误转主营业务成本（events/red-waiver.ts），module_id 是原应付往来（fin_obligations.id）
+  'red_waiver',
 ] as const;
 
 /** fin_events.source_kind、fin_source_observations.source_kind：送货单、到货单、完工单、盘点调整流水（种类只定义在 modules/finance-facts/shared/index.ts） */

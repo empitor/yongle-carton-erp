@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { EditorFooter, FormField, FormMessage, FormSection, ManagementDialog, useAction } from '../../core/web/index';
-import type { FlowDocView } from '../shared/index.js';
+import { flowLists, type FlowDocView } from '../shared/index.js';
 import { today } from '../../core/shared/index';
 import { markDelivered } from './flow-api';
-import { shipDate } from './flow-dates';
 
 /**
  * 确认送达：日期预填今天（北京时间），客户哪天签收就改成哪天，不早于出库日、不晚于今天。
@@ -22,7 +21,7 @@ export default function DeliveredDialog({
 }) {
   // 出库日和详情里的“实际发货”同一个来源：导出送货单出库的那天
   const now = today(),
-    shipped = shipDate({ shippedAt: doc.shippedAt, kind: 'delivery' });
+    shipped = flowLists.shipDate({ shippedAt: doc.shippedAt, kind: 'delivery' });
   const [date, setDate] = useState(now);
   const { busy, error, run } = useAction();
   const problem = !date

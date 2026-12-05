@@ -58,11 +58,6 @@
   font-size: var(--text-xs);
   font-weight: 600;
 }
-.rb-next {
-  display: grid;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-lg);
-}
 .rb-next:empty {
   display: none;
 }
@@ -79,9 +74,6 @@
   background: var(--success-soft);
   color: var(--success);
   font-size: var(--text-sm);
-}
-.rb-related {
-  margin-top: var(--space-lg);
 }
 .rb-related > .record-section:first-child {
   padding-top: var(--space-lg);

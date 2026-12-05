@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { FlowDocView, FlowKind } from '../shared/index.js';
 import { readOnlyNotice, notify } from '../../core/web/index';
 import type { FlowDesk } from './useFlowDesk';
+import { readFlow } from './flow-api';
 
 type LaunchOptions = {
   desk: FlowDesk;
@@ -10,9 +11,6 @@ type LaunchOptions = {
   kind: FlowKind;
   setKind: (kind: FlowKind) => void;
   archived: boolean;
-  rows: FlowDocView[];
-  /** 列表读完时记下的“类别|是否归档”，用来判断链接里的单据确实不在列表里 */
-  listed: string;
   onClose?: () => void;
   /** 安排生产只有一个窗口（TaskPlanDialog）：从链接新建生产任务时打开它，带着订单 */
   planTask: (orderIds: number[]) => void;
@@ -38,25 +36,46 @@ function showLinkedRow(desk: FlowDesk, row: FlowDocView, params: URLSearchParams
   else desk.setView(row);
 }
 
-/** 打开链接里的那张单据。返回 true 是办完了（打开了，或说了打不开的原因），false 是还要等 */
+/** 链接里的单据打不开时说的话（单据页弹出来的窗口、到货送货页“已归档”档） */
+export const linkedMissingText = '没找到这张单据，可能已被删除或归档，请刷新后再看。';
+
+/** 链接里的单据打不开：从别处点开的（读取失败、已删除或已归档）说清原因再关窗，不能点了没反应；单据页里不说 */
+function linkedMissing(desk: FlowDesk) {
+  if (!desk.dialogOnly) return;
+  if (!desk.error) desk.setError(linkedMissingText);
+  desk.setOpened(true);
+}
+
+/**
+ * 按编号读到的链接里那张单据能不能在眼前打开：种类要对（生产任务页的链接是完工单时切到完工记录，给 'production'）；
+ * 归档与否要和眼前这一档一样（从别处弹出来的窗口看的是没归档的那一档，所以订单详情里点已归档的任务说没找到）。
+ * 对不上给 null。到货、送货页“已归档”档按编号单读的那张也按它看。
+ */
+export function linkedDocFit(
+  doc: { kind: FlowKind; archived?: boolean },
+  o: { kind: FlowKind; mode: FlowKind; archived: boolean },
+): 'show' | 'production' | null {
+  const switching = doc.kind !== o.kind && o.mode === 'task' && doc.kind === 'production';
+  if (doc.kind !== o.kind && !switching) return null;
+  if (!!doc.archived !== o.archived) return null;
+  return switching ? 'production' : 'show';
+}
+
+/**
+ * 打开链接里的那张单据：按编号单读（列表分页了，不一定在这一页），能不能开照 linkedDocFit。
+ * 读是异步的，开始读了就算办完（返回 true）。
+ */
 function openLinkedDoc(o: LaunchOptions, params: URLSearchParams) {
   const { desk } = o;
-  const row = o.rows.find((r) => r.id === Number(params.get('doc')));
-  if (row) {
-    showLinkedRow(desk, row, params);
-    desk.setOpened(true);
-    return true;
-  }
-  // 列表还没读完，先等
-  if (o.listed !== o.kind + '|' + o.archived) return false;
-  if (o.mode === 'task' && o.kind !== 'production') {
-    o.setKind('production');
-    return false;
-  }
-  if (!desk.dialogOnly) return false;
-  // 从别处点开的单据在列表里找不到（读取失败、已删除或已归档）：说清原因再关窗，不能点了没反应
-  if (!desk.error) desk.setError('没找到这张单据，可能已被删除或归档，请刷新后再看。');
-  desk.setOpened(true);
+  readFlow(Number(params.get('doc')))
+    .then((doc) => {
+      const fit = linkedDocFit(doc, o);
+      if (!fit) return linkedMissing(desk);
+      if (fit === 'production') o.setKind('production');
+      showLinkedRow(desk, doc, params);
+      desk.setOpened(true);
+    })
+    .catch(() => linkedMissing(desk));
   return true;
 }
 
@@ -108,7 +127,7 @@ export function useFlowLaunch(o: LaunchOptions) {
   const { desk, onClose } = o;
   const { auth, busy, error, dialogOnly } = desk;
   const linkedOpened = useRef(false);
-  // 每次都按这一次渲染的单据、列表和权限判断；只在档案、列表、登录状态这些变了时去试，办成一次以后不再试
+  // 每次都按这一次渲染的档案和权限判断；只在档案、办理状态、登录状态这些变了时去试，办成一次以后不再试
   const attempt = useRef(() => {});
   useEffect(() => {
     attempt.current = () => {
@@ -117,7 +136,7 @@ export function useFlowLaunch(o: LaunchOptions) {
       linkedOpened.current = params.get('doc') ? openLinkedDoc(o, params) : openLinkedCreate(o, params);
     };
   });
-  useEffect(() => attempt.current(), [desk.data, o.rows, busy, auth?.actor, o.kind, o.listed]);
+  useEffect(() => attempt.current(), [desk.data, busy, auth?.actor, o.kind]);
   const closing = useRef(false);
   useEffect(() => {
     if (dialogOnly && !closing.current && desk.opened && !busy && !desk.anyOpen) {

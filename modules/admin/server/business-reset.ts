@@ -7,16 +7,27 @@ import { AppError, assertPreviewCurrent, previewDigest } from '../../core/server
 import { audit, count, exists, inSavepoint } from '../../core/server/index.js';
 import { snapshotBeforeDestructive } from '../../core/server/index.js';
 import { resetClear, resetCounts, resetParticipants } from '../../core/server/index.js';
-import { clearArchiveNow, deferArchiveCleanup } from './reset-archive.js';
-import { resetRequestSchema, type BusinessResetScope, type ResetPreview, type ResetResult } from '../shared/index.js';
+import {
+  clearArchiveNow,
+  commitWorkspacesNow,
+  deferResetCleanup,
+  finishLater,
+  stageWorkspaces,
+  type ResetFiles,
+} from './reset-archive.js';
+import type { z } from 'zod';
+import type { BusinessResetScope, ResetPreview, ResetResult, resetRequestSchema } from '../shared/index.js';
+
+/** 校验过的初始化请求（页面在接口这层、助手在出卡片时按结构校验过） */
+type ResetRequest = z.output<typeof resetRequestSchema>;
 
 /**
  * 谁发起的：页面（本机管理员在数据管理里点的）连财务一起清，已结账的期间要在预览里勾选；
  * 助手不做财务写入，财务里有记录就不替用户清业务，交回给页面。
  */
 export type ResetBy = 'page' | 'assistant';
-/** 初始化要用识别导入的两件事：清空工作区、删原件归档（装配传进来的 ImportManager） */
-type ResetImports = Pick<ImportManager, 'deleteAllWorkspaces' | 'clearArchive'>;
+/** 初始化要用识别导入的两件事：清空工作区（先搬到一旁，办成了再真删）、删原件归档（装配传进来的 ImportManager） */
+type ResetImports = Pick<ImportManager, 'stageAllWorkspaces' | 'clearArchive'>;
 /** 清业务数据必须有这几个模块各自清自己的表（modules/core/server/records/deletion-rules.ts 的 registerReset；别的模块登记了也一起清），连财务一起清再加财务 */
 const businessModules = [
   '客户产品订单',
@@ -32,13 +43,12 @@ const businessParticipants = (includeFinance: boolean) => includeFinance
   ? resetParticipants([...businessModules, ...financeModules])
   : resetParticipants(businessModules, financeModules);
 const financeParticipants = () => resetParticipants(financeModules).filter((r) => r.module === '财务');
-/** 清空 AI 工作区：清了几份、哪几份 */
-type WorkspacesCleared = { count: number; ids: string[] };
 /** 真正清空时调用方给的：预览里勾选的结果和摘要，有识别导入时清工作区、删原件归档的办法 */
 type ResetOptions = {
   clearClosedFinance?: boolean;
   financeDigest?: string;
-  workspaces?: () => WorkspacesCleared;
+  /** 把全部 AI 工作区搬到一旁（初始化办成了再真删，没办成搬回去） */
+  workspaces?: () => NonNullable<ResetFiles['staged']>;
   /** 清空导入台账后一并删掉原件归档，返回删掉的份数。 */
   archive?: () => number;
 };
@@ -109,12 +119,11 @@ export class BusinessReset {
   }
 
   /**
-   * 执行初始化（页面 POST /api/management/reset、助手执行 management.reset 方案）。
+   * 执行初始化（页面 POST /api/management/reset、助手执行 management.reset 方案）：收调用方按结构校验过的请求。
    * 助手发起的财务里有记录就拒绝；清 AI 工作区要有识别导入，没配置在动数据之前就停下。
    */
-  execute(raw: unknown, who: Actor, options: { by?: ResetBy } = {}): ResetResult {
+  execute(v: ResetRequest, who: Actor, options: { by?: ResetBy } = {}): ResetResult {
     const by = options.by ?? 'page',
-      v = resetRequestSchema.parse(raw),
       imports = this.imports;
     if (by === 'assistant' && v.scope !== 'ai-imports') this.refuseWithFinanceData();
     if ((v.scope === 'all' || v.scope === 'ai-imports') && !imports)
@@ -122,7 +131,7 @@ export class BusinessReset {
     return runReset(this.store, v.scope, who, by, {
       clearClosedFinance: v.clearClosedFinance,
       financeDigest: v.financeDigest,
-      ...(imports ? { workspaces: () => this.clearWorkspaces(imports, v.scope, who) } : {}),
+      ...(imports ? { workspaces: () => imports.stageAllWorkspaces(who) } : {}),
       // 只清工作区时导入台账还在，原件归档要留着；清业务记录时台账没了，归档跟着清。
       ...(imports && v.scope !== 'ai-imports' ? { archive: () => imports.clearArchive(who) } : {}),
     });
@@ -131,37 +140,6 @@ export class BusinessReset {
   /** 各张表现有多少条（给人看清空范围）：各模块数自己的表 */
   private counts(includeFinance: boolean): Record<string, number> {
     return countTables(this.store, includeFinance);
-  }
-
-  /** 清空全部 AI 识别工作区；有删不掉的记审计并拒绝，说清业务数据清没清、原件归档删没删 */
-  private clearWorkspaces(imports: ResetImports, scope: BusinessResetScope, actor: Actor): WorkspacesCleared {
-    const r = imports.deleteAllWorkspaces(actor);
-    if (r.failed.length) {
-      // 还在外层事务里（助手执行方案时）抛错会让外层回滚：业务数据和这条审计都撤回，
-      // 已删的工作区文件回不来。直接调用时业务清空已经提交。两种情况提示不同。
-      const nested = this.store.db.isTransaction;
-      audit(this.store, actor, {
-        action: 'business-reset-partial',
-        entity: 'ai-imports',
-        id: null,
-        document: { scope, count: r.count, ids: r.ids, failed: r.failed },
-      });
-      throw new AppError(
-        (scope === 'all' && !nested ? '业务数据已清空；' : '') +
-          '已清理' +
-          r.count +
-          '份AI工作区，另有' +
-          r.failed.length +
-          '份失败，请核验原回执后处理未完成项。' +
-          (scope === 'all'
-            ? nested
-              ? '本次初始化已撤回，业务数据没有清空，原件归档也没有删。'
-              : '原件归档暂未删除，处理完未完成项后再初始化一次即可清掉。'
-            : ''),
-        409,
-      );
-    }
-    return { count: r.count, ids: r.ids };
   }
 }
 
@@ -175,19 +153,6 @@ function countTables(store: Store, includeFinance: boolean): Record<string, numb
 /** 缺 AI 导入存储时的说法：在动任何数据之前就停下 */
 function noWorkspaces(): never {
   throw new AppError('AI导入存储尚未配置，未执行清理。', 503);
-}
-
-/** 只清 AI 工作区：导入台账还在，原件归档留着 */
-function resetWorkspacesOnly(store: Store, actor: Actor, workspaces: ResetOptions['workspaces']): ResetResult {
-  if (!workspaces) throw new AppError('AI导入存储尚未配置，未清理。', 503);
-  const removed = workspaces();
-  audit(store, actor, {
-    action: 'business-reset',
-    entity: 'ai-imports',
-    id: null,
-    document: { scope: 'ai-imports', count: removed.count },
-  });
-  return { scope: 'ai-imports', count: removed.count };
 }
 
 /** 有已结账的期间：要在预览里勾选过；勾选了，预览之后表里的条数、已结账的期间变了就重新预览 */
@@ -223,50 +188,78 @@ function clearTables(store: Store, scope: BusinessResetScope, includeFinance: bo
   return { before, digest };
 }
 
+/** 清业务表（拍快照、各模块清自己的表）；只清 AI 工作区时不动业务表 */
+function clearBusiness(store: Store, scope: BusinessResetScope, by: ResetBy) {
+  if (scope === 'ai-imports') return { total: 0, digest: null };
+  snapshotBeforeDestructive(store, 'reset');
+  const { before, digest } = clearTables(store, scope, by === 'page');
+  return { total: Object.values(before).reduce((sum, n) => sum + n, 0), digest };
+}
+
+/** 记初始化那条审计（带初始化编号），返回它的编号：在外层事务里时，外层提交了它才在 */
+function recordReset(f: ResetFiles, done: { businessCount: number; aiImports: number; digest: string | null; cleanup: string }) {
+  audit(f.store, f.actor, {
+    action: 'business-reset',
+    entity: f.scope,
+    id: null,
+    document: { scope: f.scope, ...done, resetId: f.resetId },
+  });
+  // last_insert_rowid 是非负整数，按 count 取第一列
+  return count(f.store.db, 'SELECT last_insert_rowid()');
+}
+
 /**
- * 真正清空：各模块清自己的表，再清 AI 工作区、记审计、删原件归档。
- * workspaces、archive 由调用方按有没有识别导入给出。
+ * 真正清空：先把 AI 工作区搬到一旁（搬不动就什么都不动），再清业务表、记审计，最后真删工作区和原件归档。
+ * 还在外层事务里（助手执行方案时的 SAVEPOINT）时外层之后仍可能整体回滚，而文件和工作区库不跟着回滚：
+ * 真删等外层提交了再办，外层回滚就把工作区搬回去、原件归档留着。workspaces、archive 由调用方按有没有识别导入给出。
  */
 function runReset(store: Store, scope: BusinessResetScope, who: Actor, by: ResetBy, options: ResetOptions): ResetResult {
   const actor = requireLocalAdministrator(who);
-  if (scope === 'ai-imports') return resetWorkspacesOnly(store, actor, options.workspaces);
-  assertClosedFinanceChosen(store, scope, actor, by, options);
+  if (scope !== 'ai-imports') assertClosedFinanceChosen(store, scope, actor, by, options);
   // 缺AI导入存储时在动任何数据之前就停下，不留下“业务清了、工作区没清”的半截状态。
-  const workspaces = scope === 'all' ? (options.workspaces ?? noWorkspaces()) : undefined;
-  snapshotBeforeDestructive(store, 'reset');
-  const { before, digest } = clearTables(store, scope, by === 'page');
-  // 下面几步改不回去，按“可能失败的先做、删原件归档最后做”排：AI工作区 → 审计 → 原件归档。
-  const aiImports = workspaces ? workspaces().count : 0;
-  const total = Object.values(before).reduce((sum, n) => sum + n, 0),
-    resetId = randomUUID(),
-    // 还在外层事务里（例如助手执行方案时的 SAVEPOINT），外层之后仍可能整体回滚。
-    deferArchive = !!options.archive && store.db.isTransaction;
-  audit(store, actor, {
-    action: 'business-reset',
-    entity: scope,
-    id: null,
-    document: {
-      scope,
-      businessCount: total,
+  const staged = scope === 'business' ? null : stageWorkspaces(options.workspaces ?? noWorkspaces());
+  let cleared: ReturnType<typeof clearBusiness>;
+  try {
+    cleared = clearBusiness(store, scope, by);
+  } catch (e) {
+    staged?.restore();
+    throw e;
+  }
+  const files: ResetFiles = { store, actor, scope, resetId: randomUUID(), staged, archive: options.archive };
+  const nested = store.db.isTransaction && !!(staged || options.archive);
+  // 不在事务里：业务表已经提交，工作区当场真删（有删不掉的在记审计之前就报，原件归档不删）
+  const aiImports = staged ? (nested ? staged.staged.length : commitWorkspacesNow(files)) : 0;
+  let auditRow: number;
+  try {
+    auditRow = recordReset(files, {
+      businessCount: cleared.total,
       aiImports,
-      digest,
-      resetId,
-      archiveCleanup: !options.archive ? 'none' : deferArchive ? 'after-commit' : 'now',
-    },
-  });
-  const result: ResetResult = { scope, count: total, aiImports, archives: 0 };
-  if (!options.archive) return result;
-  // 导入台账（import_executions）已清空，原件归档再无引用，留着只会把客户文件留在服务器上。
-  if (deferArchive) {
-    // 业务库回滚时导入台账还在、仍指向这些原件，所以要等外层确实提交了才删。
-    // 刚记的那条审计的编号（last_insert_rowid 是非负整数，按 count 取第一列）
-    const auditRow = count(store.db, 'SELECT last_insert_rowid()');
-    deferArchiveCleanup({ store, actor, scope, resetId, auditRow, clear: options.archive });
-    result.archiveCleanup = 'after-commit';
+      digest: cleared.digest,
+      cleanup: !staged && !options.archive ? 'none' : nested ? 'after-commit' : 'now',
+    });
+  } catch (e) {
+    // 外层事务里还没登记“等外层结束再办”：搬走的工作区现在就搬回去（不在事务里的已经真删了，不用搬）
+    if (nested) staged?.restore();
+    throw e;
+  }
+  // 只清工作区的回份数（count），清业务的回条数和工作区份数
+  const result: ResetResult =
+    scope === 'ai-imports' ? { scope, count: aiImports } : { scope, count: cleared.total, aiImports, archives: 0 };
+  if (nested) {
+    deferResetCleanup({
+      store,
+      resetId: files.resetId,
+      auditRow,
+      committed: () => finishLater(files),
+      rolledBack: () => staged?.restore(),
+    });
+    result.cleanup = 'after-commit';
     return result;
   }
-  const cleaned = clearArchiveNow(store, actor, scope, resetId, options.archive);
-  result.archives = cleaned.archives;
-  if (cleaned.warning) result.warnings = [cleaned.warning];
+  if (!options.archive) return result;
+  // 导入台账（import_executions）已清空，原件归档再无引用，留着只会把客户文件留在服务器上。
+  const done = clearArchiveNow(store, actor, scope, files.resetId, options.archive);
+  result.archives = done.archives;
+  if (done.warning) result.warnings = [done.warning];
   return result;
 }

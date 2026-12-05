@@ -88,7 +88,7 @@ export const modules: ModuleRule[] = [
     what: '采购单、订货单、送货单的 Word/Excel，导出记录，模板设置，订货批次的来源导出关联（建批次时记下，删批次、初始化时一起清）。送货单材质楞型优先取已出库或留下的明细，待送货取产品档案；导出前核对在 `export-checks.ts`',
   },
   { name: '收件箱', paths: ['modules/inbox/server/', 'modules/inbox/schema/'], allow: ['基础', '共用-基础', '共用-收件箱'],
-    what: '收件箱（手动添加、粘贴、上传和三家机器人收进来的消息、文件）、转成订单或到货识别（只用传进来的上传和切换类型，不引识别导入）、三家机器人的设置和连接、旧收件清理；地址 `/inbox`' },
+    what: '收件箱（手动添加、粘贴、上传和三家机器人收进来的消息、文件）、转成订单或到货识别（只用传进来的上传和切换类型，不引识别导入）、从收件新建订单并记下来源订单（只用传进来的新建订单和导入记录读法，不引订单模块）、三家机器人的设置和连接、旧收件清理；地址 `/inbox`' },
   {
     name: '识别导入',
     paths: ['modules/import/server/', 'modules/import/schema/'],
@@ -134,7 +134,7 @@ export const modules: ModuleRule[] = [
   { name: '共用-系统资料', paths: ['modules/system/shared/'], allow: ['共用-基础'], what: '系统资料的共用代码' },
   { name: '共用-收件箱', paths: ['modules/inbox/shared/'], allow: ['共用-基础'], what: '收件箱的共用代码：来源、状态、机器人设置的取值和叫法，接口表' },
   { name: '共用-识别', paths: ['modules/import/shared/'], allow: ['共用-基础', '共用-业务', '共用-AI'], what: '识别导入的共用代码' },
-  { name: '共用-管理', paths: ['modules/admin/shared/'], allow: ['共用-基础', '共用-业务'], what: '数据管理的共用代码' },
+  { name: '共用-管理', paths: ['modules/admin/shared/'], allow: ['共用-基础', '共用-业务', '共用-识别'], what: '数据管理的共用代码' },
   { name: '共用-助手', paths: ['modules/assistant/shared/'], allow: ['共用-基础', '共用-业务', '共用-财务', '共用-AI'], what: '助手的共用代码' },
   // 前端：和服务端同样分模块，能用的共用代码不超过服务端对应的模块；都不能引用服务端代码。
   { name: '前端-基础', paths: ['modules/core/web/'], allow: ['共用-基础'],

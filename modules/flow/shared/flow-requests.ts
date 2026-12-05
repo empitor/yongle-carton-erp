@@ -20,14 +20,26 @@ export const UNDO_REASON_MAX_LENGTH = 1000;
 export const RECENT_DAYS = 90;
 const MAX_RECENT_DAYS = 3650;
 
+/** 搜索、往来单位、状态叫法最多多长 */
+const FILTER_MAX_LENGTH = 200;
 /**
- * 单据列表（GET /flow）：哪种单据；status=draft 只读还没核对的（安排送货时扣掉已排的数量用）；
- * 带不带已归档的由服务端按权限判断（includeArchivedFor），archived=1 只列已归档的。status、archived 不认识的取值当没给。
+ * 单据列表（GET /flow）：哪种单据；status=draft 只读还没核对的（安排送货时扣掉已排的数量用）；scope=open 只读还没办完的；
+ * 带不带已归档的由服务端按权限判断（includeArchivedFor），archived=1 只列已归档的。status、archived、scope 不认识的取值当没给。
+ * 列表的筛选（规则在 flow-list.ts）：q 搜整行文字，state 是状态叫法（flowStatusChoices），from、to 是日期范围；
+ * rules=warehouse 按到货、送货页的规则筛、排（另认 party 往来单位、purchase 采购单），不给按单据页的。
  */
 export const flowListQuerySchema = z.object({
   kind: z.enum(flowKinds).optional(),
   status: z.literal('draft').optional().catch(undefined),
   archived: z.enum(['1', 'all']).optional().catch(undefined),
+  scope: z.literal('open').optional().catch(undefined),
+  q: z.string().max(FILTER_MAX_LENGTH).default(''),
+  state: z.string().max(FILTER_MAX_LENGTH).default(''),
+  from: dateSchema.optional(),
+  to: dateSchema.optional(),
+  rules: z.literal('warehouse').optional().catch(undefined),
+  party: z.string().max(FILTER_MAX_LENGTH).default(''),
+  purchase: recordId.optional(),
 });
 
 /** 成品库存的批次（GET /flow/stock-batches/:id）：depleted=all 连已发完的批次全列，不给只列最近的；别的取值当没给 */

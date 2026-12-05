@@ -13,7 +13,7 @@ import { movementRows } from '../../modules/operations/tests/stock-changes-fixtu
 import { flowDocumentRow, flowDocumentRows } from '../../modules/flow/tests/flow-changes-fixture.js';
 
 /** 整库快照：每张表的全部行（拒绝以后库里要和之前完全一样） */
-const snapshot = (store: Store) => JSON.stringify(databaseSnapshot(store));
+export const snapshot = (store: Store) => JSON.stringify(databaseSnapshot(store));
 
 /** 每个库存品的余额等于它全部流水之和、不为负；返回 库存品 → 余额（千分整数） */
 export function assertLedger(store: Store, ops: OperationsService) {

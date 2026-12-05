@@ -8,6 +8,7 @@ import { useFinPerms } from '../fin-api';
 import { FinStatusChip } from '../status';
 import { FormDialog } from '../FormDialog';
 import { changeAsset, disposeAsset, type AssetRow } from './costs-api';
+import type { Steps } from '../detail';
 
 /* 固定资产详情：基本信息，调部门或科目、处置，处置凭证的撤回。列表在 AssetsTab.tsx。 */
 
@@ -93,13 +94,11 @@ function AssetDialog({
 export default function AssetPanel({
   row,
   close,
-  previous,
-  next,
+  steps,
 }: {
   row: AssetRow;
   close: () => void;
-  previous?: () => void;
-  next?: () => void;
+  steps: Steps;
 }) {
   const perms = useFinPerms();
   const accountName = useAccountNames();
@@ -114,8 +113,7 @@ export default function AssetPanel({
         subtitle={[row.number, row.category, yuan(row.original_cents) + ' 元'].join(' · ')}
         status={<FinStatusChip value={row.status} />}
         close={close}
-        previous={previous}
-        next={next}
+        {...steps}
         actions={
           <ActionBar
             secondary={[{ label: '调部门或科目', hidden: !editable, onClick: () => setDialog('change') }]}

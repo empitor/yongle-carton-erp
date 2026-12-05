@@ -40,13 +40,13 @@ test('超级管理员账号看到设置的全部五个页签，链接指哪个�
 
 const links = ['#ai-settings', '#ai-settings?tab=api', '#ai-settings?tab=prompts', '#ai-settings?tab=channels', '#ai-settings?tab=tools'];
 
-test('业务人员、财务账号的设置页只有单据模板；从 API 配置、提示词、消息接入、高级的链接进来也落到单据模板', async () => {
+test('业务人员、财务账号的设置页只有单据模板、不画页签条；从 API 配置、提示词、消息接入、高级的链接进来也落到单据模板', async () => {
   for (const who of [staff, finance])
     for (const hash of links) {
       const page = await settingsAs(who, hash);
-      assert.deepEqual(page.tabs, ['单据模板'], who.permissions.join() + hash);
-      assert.equal(page.selected, '单据模板', hash);
-      assert.match(page.html, /aria-label="单据模板"/, hash);
+      assert.deepEqual(page.tabs, [], '只有一个页签不画分段条：' + who.permissions.join() + hash);
+      assert.doesNotMatch(page.html, /role="tablist"|role="tabpanel"/, hash);
+      assert.match(page.html, /<section aria-label="单据模板"/, hash);
       for (const hidden of ['API 配置', '提示词', '消息接入', '插件与工具']) assert.doesNotMatch(page.html, new RegExp(hidden), hash);
     }
 });

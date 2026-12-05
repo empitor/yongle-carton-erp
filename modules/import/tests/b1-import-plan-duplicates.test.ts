@@ -21,12 +21,12 @@ test('同一张订单两行新建同名产品：资料完全一样的合成一�
       return { id, fileHash: 'h-' + id, fileName: id + '.xlsx', revision: 1, size: 1, createdAt: '2026-11-01', parsed: { format: 'xlsx' }, draft, evaluation: evaluateDraft(draft), mode: 'order', changes: [], canUndo: false, mapping: { customer: { mode: 'new' }, products, roundingPolicy: 'exact-cents' } };
     };
     const line = (extra: Record<string, string> = {}) => ({ productName: '虚构双胞箱', quantity: '100', unit: '只', unitPrice: '1.5', length: '300', width: '200', height: '150', dimensionUnit: 'mm', material: 'K=A', flute: 'BC', ...extra });
-    const same = importPlan(store, workspace('a', [line(), line({ quantity: '50' })]));
+    const same = importPlan(store, workspace('a', [line(), line({ quantity: '50' })]), []);
     assert.deepEqual(same.confirmations, []);
     const [firstRef, secondRef] = same.products;
     assert.ok(firstRef && secondRef && 'key' in firstRef && 'key' in secondRef);
     assert.equal(firstRef.key, secondRef.key, '执行时按 key 只建一个');
-    const differ = importPlan(store, workspace('b', [line(), line({ length: '400' })]));
+    const differ = importPlan(store, workspace('b', [line(), line({ length: '400' })]), []);
     assert.deepEqual(differ.confirmations.map((c) => [c.line, c.existing.length]), [[1, 1], [2, 1]]);
     assert.match(differ.confirmations[0].existing[0], /^本单第 2 行：虚构双胞箱（400 × 200 × 150 mm/);
   } finally {

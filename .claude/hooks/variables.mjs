@@ -101,16 +101,35 @@ export function expand(word, valuesOf) {
   return results.map((done) => done + word.slice(last));
 }
 
-/** 整段命令文字把认得出的变量换成值（几个值就出几份，最多 20 份；不分大小写）；认不出的原样留着 */
-export function expandText(text, values) {
+/**
+ * 整段命令文字把认得出的变量换成值（几个值就出几份，最多 20 份；不分大小写）；认不出的原样留着。
+ * keepAssigned 为真时赋值号左边的 $x（$x = …）不换，留着认“这一段只是赋值”。
+ */
+export function expandText(text, values, keepAssigned = false) {
   let variants = [text];
   for (const [name, list] of values) {
-    const source = '\\$\\{' + name + '\\}|\\$' + name + '(?![\\w:])|%' + name + '%';
+    const source = '\\$\\{' + name + '\\}|\\$' + name + '(?![\\w:])' + (keepAssigned ? '(?!\\s*=(?!=))' : '') + '|%' + name + '%';
     if (!variants.some((variant) => new RegExp(source, 'i').test(variant))) continue;
     variants = variants.flatMap((variant) => list.map((value) => variant.replace(new RegExp(source, 'gi'), () => value)));
     if (variants.length > MAX_VALUES) return variants.slice(0, MAX_VALUES);
   }
   return variants;
+}
+
+/**
+ * 开头是认不出的变量的路径（$R/x、"$R"/x、"$R/"x、${R}/./x、$($R)/x、%R%\x、$R/a/../x，PowerShell -f 的 "{0}/x"）：
+ * 变量后面那截（小写、正斜杠），化简掉 ./ 和 a/../，开头多出来的 ../ 留着；不是这种写法返回 null。
+ */
+export function variableTail(path) {
+  const flat = String(path).toLowerCase().replaceAll('\\', '/').replace(/["']/g, '');
+  const m = /^(?:\$\{?(?:env:)?[a-z_]\w*\}?|\$\(\$?[a-z_]\w*\)|%[a-z_]\w*%|\{\d+\})\/+(.+)$/.exec(flat);
+  if (!m) return null;
+  const parts = [];
+  for (const part of m[1].split('/')) {
+    if (part === '..' && parts.length && parts.at(-1) !== '..') parts.pop();
+    else if (part && part !== '.') parts.push(part);
+  }
+  return parts.join('/') || null;
 }
 
 /** 一个词里还有没展开的变量、命令替换或反引号 */

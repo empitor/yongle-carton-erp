@@ -12,7 +12,7 @@ type Todo = {
 };
 /** 概览要列的几样数：这个月的经营数、待处理和逾期、7 天内到期、能拿优惠的（还没读到的是 null） */
 type TodoSources = {
-  report: FinData<'GET /finance/monthly-report'> | null;
+  report: Pick<FinData<'GET /finance/monthly-report'>, 'missingTax' | 'missingPrice' | 'missingQuantity'> | null;
   summary: FinData<'GET /finance/summary'> | null;
   soon: FinData<'GET /finance/due-soon'> | null;
   discounts: FinData<'GET /finance/discount-opportunities'> | null;
@@ -36,6 +36,7 @@ function overdueTodos(summary: TodoSources['summary']) {
 export function overviewTodos({ report, summary, soon, discounts, perms, enabled }: TodoSources): Todo[] {
   const missingTax = report?.missingTax ?? 0,
     missingPrice = report?.missingPrice ?? 0,
+    missingQuantity = report?.missingQuantity ?? 0,
     events = summary?.events ?? 0,
     pendingApproval = summary?.pendingApproval ?? 0,
     dueSoon = soon?.filteredRecords ?? 0,
@@ -50,11 +51,17 @@ export function overviewTodos({ report, summary, soon, discounts, perms, enabled
       tone: 'warning',
     },
     {
-      // 服务端只给“没算进理论金额的”一个总数（缺价格、缺数量都在里面），分不出各几张，所以叫“缺价格或数量”
       count: missingPrice,
       key: 'price',
-      label: '缺价格或数量、没算进理论金额的单据',
+      label: '缺价格、没算进理论金额的单据',
       value: missingPrice + ' 张',
+      tone: 'warning',
+    },
+    {
+      count: missingQuantity,
+      key: 'quantity',
+      label: '缺数量、没算进理论金额的单据',
+      value: missingQuantity + ' 张',
       tone: 'warning',
     },
     {

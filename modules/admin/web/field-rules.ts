@@ -1,10 +1,12 @@
 import { flowForDataManagement, isFlowKind } from '../../flow/shared/index.js';
 import { orderTaxModes, productsForCustomer, salesFields, salesForDataManagement } from '../../sales/shared/index.js';
 import { codeNames, operationsFieldReferences, purchaseBusinessStatuses, purchaseDisplay } from '../../operations/shared/index.js';
-import { FINISHED_UNIT, RAW_UNIT, type ApiJson } from '../../core/shared/index';
+import { FINISHED_UNIT, MAX_TAX_PERCENT, RAW_UNIT, TAX_PERCENT_STEP, type ApiJson } from '../../core/shared/index';
+import type { FieldKit } from '../../core/web/index';
 import type { RecordRefs, RefOption } from './record-refs';
 import type { JsonObject, ManagedRecord } from './record-types';
-// 数据管理编辑窗里每个字段怎么填：哪些不显示、下拉有哪些选项、关联字段列哪些候选、为什么锁住、用什么输入框。
+// 数据管理编辑窗里每个字段怎么填：哪些不显示、下拉有哪些选项、关联字段列哪些候选、为什么锁住、
+// 普通的一格按键名猜成基础的通用控件（FieldKit，财务的通用表单窗口也用它）。
 /**
  * 编辑窗的上下文：在改哪一类记录、改的是哪一条（列表给的 record，带只读的 usage、订货单号这类）、关联字段的候选，
  * 以及没法提交的那几格（按字段路径“上一层.字段”，如 costs.material；原因写在那一格下面并标红）
@@ -17,7 +19,7 @@ export type FieldContext = {
   /** 整份编辑窗内容（最外层）：明细里的格子要看单头的值（订单明细的产品按订单客户筛） */
   form?: JsonObject;
 };
-export const numberFields = new Set(['length', 'width', 'height']);
+const numberFields = new Set(['length', 'width', 'height']);
 /** 不给人看的键：明细自己的编号、版本、请求编号（数据还在，保存时原样带回） */
 export const hiddenFields = new Set(['id', 'version', 'requestId']);
 /**
@@ -25,8 +27,8 @@ export const hiddenFields = new Set(['id', 'version', 'requestId']);
  * （DataManagementEditor 的 submittedInput）。预估成本的几项库里是分，编辑窗里也按元填。
  */
 export const centsTwins = new Set(['priceCents', 'unitPriceCents']);
-export const yuanFields = new Set(['priceExact', 'unitPriceExact']);
-export const timeFields = new Set(['plannedTime', 'actualTime']);
+const yuanFields = new Set(['priceExact', 'unitPriceExact']);
+const timeFields = new Set(['plannedTime', 'actualTime']);
 type RefKind = keyof RecordRefs | 'source' | 'batch';
 /** 各模块为自己的关联字段提供候选类别。 */
 const fieldReferences: Readonly<Record<string, { table: string; picker?: RefKind }>> = {
@@ -108,7 +110,7 @@ export function fieldChoices(key: string, current: unknown, module = ''): [strin
  * 订单的录入规则也不收空值（空着交就照原值存，等于悄悄丢掉这次改动）；库里本来就空的照实显示“未填写”。
  */
 const keptOnceChosen = new Set(['roundingPolicy']);
-export const allowsBlank = (key: string, current: unknown) => current == null || !keptOnceChosen.has(key);
+const allowsBlank = (key: string, current: unknown) => current == null || !keptOnceChosen.has(key);
 
 /**
  * 这个字段那一类的候选（读来的那份，不改它）：订单明细按同一行选的订单列，库存品按用途筛，
@@ -202,7 +204,56 @@ export function lockedReason(key: string, value: JsonObject, path: string, ctx: 
   if (ctx.module === 'stock_items') return stockLockedReason(key, value, ctx.record);
   return null;
 }
-export const longText = ['notes', 'requirements', 'terms', 'specification', 'productName', 'taxText'];
+const longText = ['notes', 'requirements', 'terms', 'specification', 'productName', 'taxText'];
+
+/** 输入框怎么填：金额按元填，数字用数字框（订单数量和税率在新建模板里留空时也是），订单税率带上下限 */
+function inputKind(key: string, v: ApiJson | undefined, path: string, module: string) {
+  const money = yuanFields.has(key) || (path === 'costs' && key !== 'basis');
+  const taxRate = module === 'orders' && key === 'taxRate';
+  const numeric =
+    !money && (numberFields.has(key) || typeof v === 'number' || taxRate || (module === 'orders' && key === 'quantity'));
+  return { money, numeric, taxRate };
+}
+/** 输入框的种类：数字、日期、时间、文字 */
+const inputType = (key: string, numeric: boolean): FieldKit.Kind =>
+  numeric ? 'number' : /Date$/.test(key) || key === 'date' ? 'date' : timeFields.has(key) ? 'time' : 'text';
+/** 输入框没填时的提示：金额写“元”（参考单价写“没定价就空着”），存的是空写“未填写” */
+const placeholderOf = (key: string, v: ApiJson | undefined, money: boolean) =>
+  money ? (key === 'priceExact' ? '没定价就空着' : '元') : v === null ? '未填写' : '';
+
+/**
+ * 普通的一格（不是关联、数量单位、勾选、嵌套）按键名猜出的控件：有选项的是下拉（能空着的多一个“未填写”），
+ * 长文字是占满一行的多行框，别的是输入框（见 inputKind）。标签、读屏名、锁住原因、出错由编辑窗加。
+ * read 把框里的文字转回存的值：下拉、输入框清空是 null（金额是空文字），数字转成数，多行框原样。
+ */
+export function plainControl(
+  key: string,
+  v: ApiJson | undefined,
+  path: string,
+  module: string,
+): { spec: Omit<FieldKit.Spec, 'label'>; read: (text: string) => ApiJson } {
+  const span = longText.includes(key) ? 'full' : 1,
+    choices = fieldChoices(key, v, module);
+  if (choices)
+    return {
+      spec: { kind: 'select', span, options: choices, blank: allowsBlank(key, v) ? '未填写' : undefined },
+      read: (text) => text || null,
+    };
+  if (longText.includes(key)) return { spec: { kind: 'textarea', span }, read: (text) => text };
+  const { money, numeric, taxRate } = inputKind(key, v, path, module);
+  return {
+    spec: {
+      kind: inputType(key, numeric),
+      span,
+      inputMode: money ? 'decimal' : undefined,
+      min: taxRate ? 0 : undefined,
+      max: taxRate ? MAX_TAX_PERCENT : undefined,
+      step: taxRate ? TAX_PERCENT_STEP : numeric ? 'any' : undefined,
+      placeholder: placeholderOf(key, v, money),
+    },
+    read: (text) => (text === '' ? (money ? '' : null) : numeric ? Number(text) : text),
+  };
+}
 /** 成品库存的这几项一律取关联的产品（服务端保存时按产品填），这里只显示不让改 */
 export const productBoundStockFields = new Set([
   'name',

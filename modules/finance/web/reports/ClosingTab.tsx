@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { pageHref } from '../../../core/shared/index';
 import { FormMessage, useConfirm, Hint, StatusChip, notify, useAction } from '../../../core/web/index';
 import OpeningChanges from './OpeningChanges';
+import { StockOpeningRows } from '../stock-opening';
 import { ExportLink } from '../layout';
 import { useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { closePeriod, reopenPeriod, runPeriodJob, type ClosingJob } from './reports-api';
@@ -9,6 +10,7 @@ import { accrualNotice, type PeriodJobExtra } from '../costs/costs-api';
 import { FormDialog } from '../FormDialog';
 import { FinStatusChip } from '../status';
 import { filled } from '../submit-pick';
+import { financeStatuses } from '../../shared/index';
 
 type Check = FinData<'GET /finance/closing'>;
 type Step = Check['steps'][number];
@@ -26,6 +28,7 @@ const stepNames: Record<string, string> = {
   jobs: '折旧、工资、成本、税费都跑过，而且是按现在的数算的',
   bank: '银行流水都已匹配',
   opening: '启用前单据的变动已核对',
+  stockOpening: '存货期初和总账一致',
   trial: '试算平衡',
   balance: '资产负债表平衡',
   profit: '损益已结转',
@@ -52,6 +55,41 @@ const jobMessages: Record<ClosingJob, string> = {
   tax: '按财务设置里的税率计提这个月的附加税费，生成一张待记账凭证。',
   profit: '把这个月的收入、费用结转到本年利润，生成一张待记账凭证。之后再补录损益要重新结转。',
 };
+
+/** “业务单据”一步的一项：哪种状态（还没同步进财务的是 unsynced）、几张 */
+type EventPart = Extract<Step, { parts: unknown }>['parts'][number];
+/**
+ * 一项去哪处理：待算成本的完工单回成本页“计算成本”；还没同步的到业务单据“全部”（页头有立即同步）；
+ * 别的落到业务单据页对应状态的筛选
+ */
+const partHref = (status: EventPart['status']) =>
+  status === 'cost_pending'
+    ? pageHref('finance-costs', { tab: 'costing' })
+    : pageHref('finance-ledger', { tab: 'events', status: status === 'unsynced' ? 'all' : status });
+const partName = (status: string) => (status === 'unsynced' ? '还没同步进财务' : financeStatuses[status]?.[0] ?? status);
+
+/**
+ * “业务单据”一步按状态分项列出，每项一个去处理的入口（没权限处理的只列张数）；每项借 fb-step-action 的样子，
+ * 入口和别的步右边的“去匹配”一样（强调色、小一号字）；它是 flex 排的，张数后面用不折叠的空格隔开入口
+ */
+function EventParts({ parts, canHandle }: { parts: EventPart[]; canHandle: boolean }) {
+  return (
+    <div className="fb-step-jobs">
+      {parts.map((p) => (
+        <span key={p.status} className="fb-step-action">
+          <small>
+            {partName(p.status)} {p.count} 张&nbsp;
+          </small>
+          {canHandle && (
+            <a href={partHref(p.status)}>
+              {p.status === 'cost_pending' ? '去计算成本' : '去处理'}
+            </a>
+          )}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 /** 月末一步要带的：12 月先月末损益，记账后这一步还没完成时才是年度利润（含年度结转后又补损益的补做）；重做带上原凭证号 */
 const jobExtra = (job: ClosingJob, annualNext: boolean, redo?: Redo): PeriodJobExtra => ({
@@ -140,9 +178,11 @@ function stepAction(
 ) {
   const { perms, canAct, run } = a;
   if (s.ok) return null;
-  // 要处理的不只“可记账”（有差异、待补税率、待算成本……），落到业务单据页的“全部”
+  // 业务单据按状态分项，各项自己带去处理的入口（EventParts）；补扫没成功、没有分项时落到业务单据页的“全部”
   if (s.key === 'events')
-    return perms.edit || perms.close ? <a href={pageHref('finance-ledger', { tab: 'events', status: 'all' })}>去处理</a> : null;
+    return (perms.edit || perms.close) && !('parts' in s && s.parts.length) ? (
+      <a href={pageHref('finance-ledger', { tab: 'events', status: 'all' })}>去处理</a>
+    ) : null;
   if (s.key === 'vouchers') return perms.edit || perms.approve ? <a href={pageHref('finance-ledger')}>去记账</a> : null;
   if (s.key === 'bank') return perms.cash ? <a href={pageHref('finance-cash', { tab: 'bank' })}>去匹配</a> : null;
   if (s.key === 'profit' && 'annualNext' in s && canAct)
@@ -159,8 +199,20 @@ function stepAction(
   return null;
 }
 
-/** 一步的说明：叫什么、几项；银行流水、启用前单据的变动不强制；月末几步带上去跑的按钮 */
-function StepText({ s, canAck, jobs }: { s: Step; canAck: boolean; jobs: { canAct: boolean; busy: boolean; run: Run } }) {
+/** 一步的说明：叫什么、几项；银行流水、启用前单据的变动、存货期初不强制；月末几步带上去跑的按钮 */
+function StepText({
+  s,
+  canAck,
+  canRedo,
+  canHandle,
+  jobs,
+}: {
+  s: Step;
+  canAck: boolean;
+  canRedo: boolean;
+  canHandle: boolean;
+  jobs: { canAct: boolean; busy: boolean; run: Run };
+}) {
   return (
     <div className="fb-step-text">
       <span>
@@ -168,7 +220,9 @@ function StepText({ s, canAck, jobs }: { s: Step; canAck: boolean; jobs: { canAc
         {'count' in s && s.count ? <em>{s.count} 项</em> : null}
       </span>
       {s.key === 'bank' && !s.ok && <small>不强制，没匹配也能结账</small>}
+      {s.key === 'events' && !s.ok && 'parts' in s && <EventParts parts={s.parts} canHandle={canHandle} />}
       {s.key === 'opening' && !s.ok && 'items' in s && <OpeningChanges items={s.items} canAck={canAck} />}
+      {s.key === 'stockOpening' && !s.ok && 'rows' in s && <StockOpeningRows check={s} canRedo={canRedo} />}
       {s.key === 'jobs' && 'missing' in s && <JobButtons step={s} {...jobs} />}
     </div>
   );
@@ -230,7 +284,13 @@ export default function ClosingTab({ period }: { period: string }) {
             <StatusChip tone={s.ok ? 'success' : s.blocking ? 'warning' : 'neutral'}>
               {s.ok ? '完成' : s.blocking ? '待处理' : '建议'}
             </StatusChip>
-            <StepText s={s} canAck={perms.edit && !closed} jobs={jobs} />
+            <StepText
+              s={s}
+              canAck={perms.edit && !closed}
+              canRedo={perms.close}
+              canHandle={perms.edit || perms.close}
+              jobs={jobs}
+            />
             <div className="fb-step-action">{stepAction(s, { perms, ...jobs })}</div>
           </li>
         ))}

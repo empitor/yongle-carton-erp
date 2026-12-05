@@ -6,12 +6,13 @@ import { requirePermission } from '../../core/server/index.js';
 import { OperationsService } from '../../operations/server/index.js';
 import { FlowService } from '../../flow/server/index.js';
 import { AppError } from '../../core/server/index.js';
-import { readFinanceTool } from '../../finance/server/index.js';
+import { financeForAssistant } from '../../finance/server/index.js';
 import { financeForModel } from '../../finance/shared/index.js';
 import { financeOnlyAccount, financeOnlyToolAllowed } from '../../core/shared/index.js';
 import { localOnlyMessage, localOnlyPlan, type ToolPlan } from './plan-rules.js';
 import { planStamp } from './card-stamp.js';
-import { requireActor, type ReadExtra, type ToolContext, type ToolServices } from './tools/context.js';
+import type { ReadExtra, ToolContext, ToolServices } from './tools/context.js';
+import { requireSignedIn } from '../../core/server/index.js';
 import type { CheckedCall } from './tools/define.js';
 import { recordLink, type Module } from './tools/modules.js';
 import { moduleOfPageRecord, snapshotForModel } from './tools/page-record.js';
@@ -81,7 +82,7 @@ export class AssistantTools {
     return this.readWith(call, who, extra);
   }
   private finance(name: string, raw: unknown, who: Who) {
-    return financeForModel(name, readFinanceTool(this.store, who, name, raw, this.ctx.services.problems));
+    return financeForModel(name, financeForAssistant.readTool(this.store, who, name, raw, this.ctx.services.problems));
   }
   /**
    * 出纳这类纯财务账号只能读财务和白名单里不碰业务数据的（打开页面只能开财务页、联网、使用说明、自己的出错记录）。
@@ -93,7 +94,7 @@ export class AssistantTools {
   /** 各领域的读取各自做身份检查；没有读取函数的先要求登录，再报没注册。 */
   private readWith(call: CheckedCall | undefined, who: Who, extra?: ReadExtra) {
     if (call?.read) return call.read(this.ctx, who, extra);
-    requireActor(who);
+    requireSignedIn(who);
     throw new AppError('未注册的只读工具。', 403);
   }
   /**

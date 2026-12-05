@@ -15,7 +15,7 @@ import {
 } from '../../modules/core/server/index.js';
 import { SCHEMA_LATEST } from '../../modules/core/schema/index.js';
 import { snapshotForUpgrade } from '../../modules/core/schema/upgrade.js';
-import { alterBackupDatabase, versionOf } from '../support/backup-fixture.js';
+import { accountsNow, alterBackupDatabase, versionOf } from '../support/backup-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 
@@ -121,10 +121,11 @@ test('命令行备份和恢复整份备份：清单记着各配置库的版本�
     const store = new Store(dbPath);
     businessBase(actor, store).customer({ name: '备份前虚构客户' });
     store.close();
-    // 各库按当前程序的版本造：账号库、机器人设置库第 1 版，助手工具设置、提示词库、AI 设置库第 2 版，AI 识别工作区第 3 版
+    // 各库按当前程序的版本造：账号库按账号模块当前的版本，机器人设置库第 1 版，提示词库、AI 设置库第 2 版，助手工具设置库、AI 识别工作区第 3 版
+    const accounts = accountsNow();
     const latest: Record<string, number> = {
-      'security/users.sqlite': 1,
-      'ai-tools/tools.sqlite': 2,
+      'security/users.sqlite': accounts,
+      'ai-tools/tools.sqlite': 3,
       'ai-imports/workspaces.sqlite': 3,
       'ai-prompts/presets.sqlite': 2,
       '_extra/bots.sqlite': 1,
@@ -140,8 +141,8 @@ test('命令行备份和恢复整份备份：清单记着各配置库的版本�
     assert.deepEqual(
       Object.fromEntries(manifest.files.filter((file) => file.userVersion !== undefined).map((file) => [file.path, file.userVersion])),
       {
-        'security/users.sqlite': 1,
-        'ai-tools/tools.sqlite': 2,
+        'security/users.sqlite': accounts,
+        'ai-tools/tools.sqlite': 3,
         'ai-imports/workspaces.sqlite': 3,
         'ai-prompts/presets.sqlite': 2,
         '_extra/ai-settings.sqlite': 2,
@@ -201,34 +202,36 @@ test('命令行换回配置库：比程序新的换回补丁开始以后的升�
   const users = join(dataDir, 'security', 'users.sqlite'),
     tools = join(dataDir, 'ai-tools', 'tools.sqlite');
   try {
-    // 新程序把账号库升到了第 2 版（当前程序是第 1 版），升级前备份在 snapshots/ 里；补丁开始在备份之前
-    fakeConfigDatabase(users, 2);
-    const backup = join(dataDir, 'security', 'snapshots', 'users-upgrade-v1-to-v2-2026-11-21T10-00-00-000Z-a1b2c3.sqlite');
-    fakeConfigDatabase(backup, 1);
+    // 新程序把账号库升到了比当前程序多一版（now + 1），升级前备份在 snapshots/ 里；补丁开始在备份之前
+    const now = accountsNow(),
+      newer = now + 1;
+    fakeConfigDatabase(users, newer);
+    const backup = join(dataDir, 'security', 'snapshots', `users-upgrade-v${now}-to-v${newer}-2026-11-21T10-00-00-000Z-a1b2c3.sqlite`);
+    fakeConfigDatabase(backup, now);
     const nothing = run('revert-config-upgrades', '2026-11-21T11:00:00.000Z');
     assert.equal(nothing.status, 1, '补丁开始以后没有升级前备份：换不回');
     assert.match(nothing.stderr, /账号库没有换回/);
-    assert.equal(versionOf(users), 2, '换不回时库不动');
+    assert.equal(versionOf(users), newer, '换不回时库不动');
     assert.match(run('revert-config-upgrades', '不是时间').stderr, /时间写法不对/);
 
     const done = run('revert-config-upgrades', '2026-11-21T09:00:00.000Z');
     assert.equal(done.status, 0, done.stderr + done.stdout);
-    assert.match(done.stdout, /账号库已从第 2 版换回第 1 版/);
+    assert.ok(done.stdout.includes(`账号库已从第 ${newer} 版换回第 ${now} 版`), done.stdout);
     assert.match(done.stdout, /所有人要重新登录/);
-    assert.equal(versionOf(users), 1);
+    assert.equal(versionOf(users), now);
     const kept = readdirSync(join(dataDir, 'security', 'snapshots')).filter((name) => name.includes('-before-revert-'));
     assert.equal(kept.length, 1, '换下来的库留着');
-    assert.equal(versionOf(join(dataDir, 'security', 'snapshots', kept[0])), 2);
+    assert.equal(versionOf(join(dataDir, 'security', 'snapshots', kept[0])), newer);
     const again = run('revert-config-upgrades');
     assert.equal(again.status, 0, again.stderr + again.stdout);
     assert.match(again.stdout, /没有比当前程序新的配置库/);
 
     // 助手工具设置库比程序新、没有升级前备份：列进失败，退出码非零
-    fakeConfigDatabase(tools, 3);
+    fakeConfigDatabase(tools, 4);
     const failed = run('revert-config-upgrades');
     assert.equal(failed.status, 1, failed.stderr + failed.stdout);
     assert.match(failed.stderr, /助手工具设置库没有换回/);
-    assert.equal(versionOf(tools), 3);
+    assert.equal(versionOf(tools), 4);
 
     // 配置目录设错了：AI 设置库、机器人设置库的默认位置算不出来，写明原因、退出码非零，不悄悄跳过
     rmSync(tools);

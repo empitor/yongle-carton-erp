@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { Store } from '../../core/server/index.js';
-import { readFinanceTool } from '../server/index.js';
+import { readFinanceTool } from '../server/assistant.js';
 import { financeReadTools, financeToolDescriptions } from '../shared/finance-tools.js';
 
 const reader = pageActor({ id: 'finance-reader', name: '虚构财务', permissions: ['finance:view'] });

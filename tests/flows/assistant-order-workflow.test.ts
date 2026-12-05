@@ -9,6 +9,7 @@ import { trackedOrderOf } from '../support/flow-fixture.js';
 import { randomUUID } from 'node:crypto';
 import { AssistantManager } from '../../modules/assistant/server/index.js';
 import { InboxService } from '../../modules/inbox/server/index.js';
+import { ImportManager } from '../../modules/import/server/index.js';
 import { z } from 'zod';
 import { confirmCard, lastCard } from '../support/assistant-fixture.js';
 import { runRows } from '../../modules/assistant/tests/assistant-support-fixture.js';
@@ -209,7 +210,7 @@ test('改识别结果：这次对话里上传后识别的直接改；关联进�
 test('收件箱转进对话：出卡片，点了才转成工作区并关联；版本不对拒绝；转进来的那份改识别结果不出卡片', async () => {
   const f = createOrderWorkflowFixture();
   try {
-    const inbox = new InboxService(f.store);
+    const inbox = new InboxService(f.store, ImportManager.importRecords(f.store));
     const item = inbox.ingest({
       channel: 'manual',
       externalId: 'fictional-inbox-1',

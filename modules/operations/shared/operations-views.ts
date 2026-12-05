@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { priceBases } from '../../core/shared/index.js';
 import { type arrivalLineStatus, stockKind } from './stock-kinds.js';
 import { arrivalProgresses, purchaseBusinessStatuses, purchaseLineDocumentSchema, purchaseStatuses, type Supplier } from './operations.js';
 import { movementColumnsSchema, stockDocumentSchema, storedScheduleEntrySchema } from './operations-stored.js';
@@ -105,7 +106,8 @@ const orderBatchRowSchema = z.object({
   name: z.string(),
   specification: z.string(),
   unit: z.string(),
-  priceBasis: z.string().nullable(),
+  // 采购明细必有计价方式（purchaseLineDocumentSchema），合成的行照抄第一条的
+  priceBasis: z.enum(priceBases),
   unitPrice: z.string().nullable(),
   orderedUnits: z.number(),
   receivedUnits: z.number(),

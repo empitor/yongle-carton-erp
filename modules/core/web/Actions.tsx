@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Check } from 'lucide-react';
 import MoreMenu from './MoreMenu';
 
 /**
@@ -22,6 +23,8 @@ export type RecordAction = {
   hidden?: boolean;
   /** 和主按钮并列、同样高亮。只用于产品的“新建订单”（和“安排生产”并列，界面总规矩里登记的唯一例外） */
   emphasis?: boolean;
+  /** 开关式按钮现在开没开（读屏念“已按下”），例如数据管理选择条的“批量修改”；只用于按钮，不用于链接 */
+  pressed?: boolean;
 };
 
 /** 没有这一项时可以直接写 null、false */
@@ -30,7 +33,10 @@ export type MaybeAction = RecordAction | null | false | undefined;
 const linkProps = (a: { external?: boolean; download?: boolean }) =>
   a.external ? { target: '_blank', rel: 'noreferrer' } : a.download ? { download: '' } : {};
 
-/** “更多”菜单里的一项：给了 href 是链接，否则是按钮；danger 红色。label 是读屏名（和显示的字不同时才给）。 */
+/**
+ * “更多”菜单里的一项：给了 href 是链接，否则是按钮；danger 红色。label 是读屏名（和显示的字不同时才给）。
+ * 给了 checked 是一组单选里的一项（账号菜单的“外观”）：读屏是 menuitemradio，选中的那项后面打勾。
+ */
 export function MenuItem({
   onClick,
   href,
@@ -40,6 +46,7 @@ export function MenuItem({
   danger,
   title,
   label,
+  checked,
   children,
 }: {
   onClick?: () => void;
@@ -50,6 +57,7 @@ export function MenuItem({
   danger?: boolean;
   title?: string;
   label?: string;
+  checked?: boolean;
   children: ReactNode;
 }) {
   const className = danger ? 'danger-text' : undefined;
@@ -59,9 +67,20 @@ export function MenuItem({
         {children}
       </a>
     );
+  const radio = checked !== undefined;
   return (
-    <button type="button" role="menuitem" className={className} disabled={disabled} title={title} aria-label={label} onClick={onClick}>
+    <button
+      type="button"
+      role={radio ? 'menuitemradio' : 'menuitem'}
+      aria-checked={radio ? checked : undefined}
+      className={className}
+      disabled={disabled}
+      title={title}
+      aria-label={label}
+      onClick={onClick}
+    >
       {children}
+      {checked && <Check size={16} aria-hidden="true" className="menu-item-check" />}
     </button>
   );
 }
@@ -106,7 +125,14 @@ export function ActionButton({ a, primary, head }: { a: RecordAction; primary?: 
       </a>
     );
   return (
-    <button type="button" className={className} disabled={a.disabled} title={a.title} onClick={a.onClick}>
+    <button
+      type="button"
+      className={className}
+      disabled={a.disabled}
+      title={a.title}
+      aria-pressed={a.pressed}
+      onClick={a.onClick}
+    >
       {a.icon}
       {a.label}
     </button>

@@ -12,7 +12,8 @@ import { arrivalSchema, taskSchema, productionSchema, deliverySchema } from '../
 import { dataManagementTemplate } from '../../../admin/shared/index.js';
 import { monthsBefore } from '../../../core/shared/index.js';
 import { stockIdsOfParty } from '../../../operations/server/index.js';
-import { OFFSET_MAX, uuid, positive, requireActor, type ToolContext } from './context.js';
+import { OFFSET_MAX, uuid, positive, type ToolContext } from './context.js';
+import { requireSignedIn } from '../../../core/server/index.js';
 import { readTool } from './define.js';
 import { recordKindOf, stockKindOf } from '../../shared/index.js';
 import { moduleSchema, recordRow, recordLink, type Module, type ModuleRecord } from './modules.js';
@@ -47,7 +48,7 @@ export const recordReadTools = [
       schema: summarizeSchema,
     },
     (ctx, v, who) => {
-      const actor = requireActor(who);
+      const actor = requireSignedIn(who);
       if (v.allocation) return allocateSheets(ctx, v.allocation);
       const { f, matched } = matchRecords(ctx, actor, v.module, v.filters);
       return summarizeRecords(ctx, { module: v.module, offset: 0, limit: PAGE_DEFAULT }, f, matched);
@@ -161,7 +162,7 @@ function matchRecords(ctx: ToolContext, actor: Actor, module: Module, filters: R
 
 /** records.search：describe 给参数结构，其余按筛选条件查记录再分页 */
 function searchRecords(ctx: ToolContext, v: z.output<typeof searchSchema>, who: Actor | null | undefined) {
-  const actor = requireActor(who);
+  const actor = requireSignedIn(who);
   if (v.describe) return describeModule(v.module);
   const { f, matched } = matchRecords(ctx, actor, v.module, v.filters);
   const rows: readonly ModuleRecord[] = matched.rows;
@@ -178,7 +179,7 @@ function searchRecords(ctx: ToolContext, v: z.output<typeof searchSchema>, who: 
 }
 
 function getRecord(ctx: ToolContext, v: z.output<typeof getSchema>, who: Actor | null | undefined) {
-  const actor = requireActor(who);
+  const actor = requireSignedIn(who);
   const all = v.lifecycle === 'all' || (!v.lifecycle && isSuperMode(actor));
   if (all && !isSuperMode(actor)) throw allRecordsDenied(actor);
   const found: ModuleRecord | undefined = recordRow(ctx, v.module, actor, all || v.lifecycle === 'archived', v.id),

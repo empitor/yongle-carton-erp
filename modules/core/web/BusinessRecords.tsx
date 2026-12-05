@@ -1,14 +1,16 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import { compareRecords, type RecordSort } from '../shared/index';
+import { DEFAULT_PAGE_SIZE, compareRecords, type RecordSort } from '../shared/index';
 import { canEditBusiness, useAuthState } from './auth-state';
 import { FormMessage } from './Message';
 import { Hint } from './Record';
-import { Pagination, LIST_PAGE_SIZE } from './ListLayout';
+import { Pagination } from './ListLayout';
 import { BusinessSlots } from './business-slots';
 import { useBulkActions, type BulkPlanner } from './bulk-actions';
 import type { RecordCellContext, SortRecordHead } from './record-cells';
 import RecordTable from './RecordTable';
 import RecordSelectionBar from './RecordSelectionBar';
+import { SelectModeButton } from './SelectModeButton';
+import { ListToolbarFrame } from './ListToolbar';
 import SortHead from './SortHead';
 import { recordLabel, useRecordSelection, type LifecycleOptions, type LifecycleSelection,
   type RecordPaging, type RecordSelection, type SelectRow } from './useRecordSelection';
@@ -114,7 +116,7 @@ function useRecords<R extends SelectRow, D>(o: Props<R, D>) {
       <button className="row-key" aria-label={'查看 ' + text} onClick={() => s.setView(row)}>{text}</button>
     ),
   };
-  const pageRows = paging ? rows : sortedRows.slice((s.page - 1) * LIST_PAGE_SIZE, s.page * LIST_PAGE_SIZE);
+  const pageRows = paging ? rows : sortedRows.slice((s.page - 1) * DEFAULT_PAGE_SIZE, s.page * DEFAULT_PAGE_SIZE);
   return { s, dialogs, lifecycle, cell, sortHead, pageRows, picked, clear, bulk, archivedView,
     canEdit, superMode, localAdmin: !!session?.actor?.localAdministrator };
 }
@@ -141,10 +143,14 @@ export default function BusinessRecords<R extends SelectRow, D>(o: Props<R, D>) 
   const m = useRecords(o);
   const { s } = m;
   return (
+    <>
+    {/* 手机上没有列表工具栏时（归档页里的订单、客户、产品）由这里出“选择”；有工具栏时它不出 */}
+    <SelectModeButton fallback frame={(button) => <ListToolbarFrame label={d.noun + '列表操作'}>{button}</ListToolbarFrame>} />
     <section className="panel business-records" data-entity={entity}>
       <h2 className="sr-only">{d.noun}列表</h2>
+      {/* 全没办成是出错（红色、读屏立刻念）；办成一部分是提醒，读屏照常念、不抢先 */}
       {s.message && (s.message.tone === 'danger' ? <FormMessage>{s.message.text}</FormMessage> :
-        <Hint tone={s.message.tone} role="alert">{s.message.text}</Hint>)}
+        <Hint tone={s.message.tone} role="status">{s.message.text}</Hint>)}
       <RecordTable noun={d.noun} rows={rows} pageRows={m.pageRows} pageOnly={!!paging}
         selected={s.selected} setSelected={s.setSelected} viewId={s.view?.id} open={s.setView}
         head={d.head(m.sortHead)} cells={(row) => d.cells({ row, cell: m.cell })} empty={o.empty}
@@ -153,11 +159,12 @@ export default function BusinessRecords<R extends SelectRow, D>(o: Props<R, D>) 
         archivedView={m.archivedView} busy={m.lifecycle.busy} isArchived={m.cell.isArchived}
         lifecycle={m.lifecycle.execute} remove={m.dialogs.remove} clear={m.clear} bulk={m.bulk}
       />
-      {s.filteredTotal > LIST_PAGE_SIZE && (
-        <Pagination page={s.page} total={s.filteredTotal} pageSize={LIST_PAGE_SIZE} onChange={paging ? paging.onPage : s.setPage} />
+      {s.filteredTotal > DEFAULT_PAGE_SIZE && (
+        <Pagination page={s.page} total={s.filteredTotal} pageSize={DEFAULT_PAGE_SIZE} onChange={paging ? paging.onPage : s.setPage} />
       )}
       {m.dialogs.display}
       <OpenRecord options={o} state={m} />
     </section>
+    </>
   );
 }

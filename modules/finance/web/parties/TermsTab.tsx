@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fieldRegistry } from '../../../core/shared/index';
 import { DetailPanel, ActionBar, Facts, Section, yuan, stepper, col, type Col } from '../../../core/web/index';
 import TermsDialog from './TermsDialog';
 import DepositsSection from './DepositsSection';
@@ -26,7 +27,7 @@ const termsCols: Col<TermsRow>[] = [
   // 账期文字长（“压 3 个月，每月 25 号付，20 号截止”），右侧详情打开时先收现结优惠和利息，详情里有
   col('discounts', '现结优惠', { render: (r) => discountText(r) || '—', priority: 'low' }),
   col('interest', '利息', { render: (r) => interestText(r) || '—', priority: 'low' }),
-  col('credit_limit', '授信 / 元', {
+  col('credit_limit', fieldRegistry.unitLabel('授信', '元'), {
     money: true,
     render: (r) => (r.credit_limit == null ? '—' : yuan(r.credit_limit)),
   }),

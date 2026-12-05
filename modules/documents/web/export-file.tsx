@@ -15,6 +15,17 @@ export const afterSaved = {
 };
 /** 预览 Word 排版拿到的文件内容；exportId 只当刷新的键 */
 export type WordFile = { bytes: ArrayBuffer; exportId: string };
+/** 浏览器里画不出 Word 排版时给人看的话（导出窗、模板设置的预览共用）：预览不出来不影响导出 */
+export const WORD_PREVIEW_FAILED = 'Word 排版预览没有显示出来，不影响导出。可以直接导出，再用 Word 或 WPS 打开核对。';
+
+/**
+ * 画 Word 排版没成：给人看中文的 WORD_PREVIEW_FAILED。排版库的英文原话（如 Can't find end of central directory）
+ * 不给人看，只写进浏览器控制台留作排查线索。
+ */
+export function wordPreviewFailed(e: unknown) {
+  console.warn('[Word 排版预览] ' + errorMessage(e));
+  return WORD_PREVIEW_FAILED;
+}
 
 /**
  * 下载、核对校验值、用 save 保存好（useSaveFile：浏览器下载，安卓 App 里存进手机“下载”），
@@ -99,7 +110,7 @@ export function WordFilePreview({ file }: { file: WordFile }) {
             ignoreLastRenderedPageBreak: false,
           });
       } catch (e) {
-        if (active) setError(errorMessage(e));
+        if (active) setError(wordPreviewFailed(e));
       }
     })();
     return () => {

@@ -1,5 +1,5 @@
 import { useRef, useState, type RefObject } from 'react';
-import { emit, readAuthState, readEventStream, type FileSaver } from '../../core/web/index';
+import { emit, pageRefresh, readAuthState, readEventStream, type FileSaver } from '../../core/web/index';
 import { AI_HTTP_TIMEOUT_MS, type DeepSeekThinking } from '../../ai/shared/index';
 import { errorMessage } from '../../core/shared/index';
 import type { AssistantSpeaker, InterimSaid, ThreadView } from '../shared/index';
@@ -106,6 +106,8 @@ function useChatState() {
     controller = useRef<AbortController | null>(null),
     draftRef = useRef(''),
     sending = useRef(false);
+  // 输入框里还没发出去的话算没存的内容：助手收起来时也留着，服务器升级后不自动刷掉它
+  pageRefresh.useUnsavedContent(message.trim() !== '');
   /** 清掉半截回复；withDraft 时连正在生成的那段一起清 */
   const clearReply = (withDraft: boolean) => {
     if (withDraft) setDraft('');

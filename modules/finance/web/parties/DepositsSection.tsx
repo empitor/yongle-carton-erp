@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FormMessage, yuan, stepper, loadingText, DataTable, col, mon, type Col } from '../../../core/web/index';
-import type { Kind } from './shared';
-import { today } from '../../../core/shared/index';
+import { partyKindOf, type Kind } from './shared';
+import { today, fieldRegistry } from '../../../core/shared/index';
 import { voucherStateNames } from '../labels';
 import { FinSection } from '../layout';
 import { FIN_TABLE } from '../table';
@@ -17,7 +17,7 @@ const depositCols: Col<DepositRow>[] = [
   // 右侧详情打开时收说明，详情里有全文
   col('description', '说明', { wrap: true, priority: 'low' }),
   mon('amount_cents', '金额（元）'),
-  col('balance', '余额 / 元', {
+  col('balance', fieldRegistry.unitLabel('余额', '元'), {
     money: true,
     render: (r) => (r.voucher_state ? voucherStateNames[r.voucher_state] : yuan(r.balance)),
   }),
@@ -29,7 +29,7 @@ const depositCols: Col<DepositRow>[] = [
  */
 export default function DepositsSection({ kind }: { kind: Kind }) {
   const perms = useFinPerms();
-  const partyKind = kind === 'receivable' ? 'customer' : 'supplier';
+  const partyKind = partyKindOf(kind);
   const [dialog, setDialog] = useState(false);
   const [row, setRow] = useState<DepositRow | null>(null);
   const { data, error } = useFinRead(allDeposits);
@@ -65,7 +65,7 @@ export default function DepositsSection({ kind }: { kind: Kind }) {
           key={current.id}
           current={current}
           close={() => setRow(null)}
-          {...stepper(rows, (r) => r.id, current.id, setRow)}
+          steps={stepper(rows, (r) => r.id, current.id, setRow)}
         />
       )}
       {dialog && (

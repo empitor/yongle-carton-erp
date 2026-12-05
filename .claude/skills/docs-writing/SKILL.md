@@ -26,7 +26,7 @@ description: 写文档时照着做：每次改动更新哪份文档、现状待�
 照技能 docs-as-map“每份文档怎么写”。本项目有检查守两样：
 
 - 指到的小节必须真有（`tests/checks/doc-section-refs.test.ts` 查）。
-- 反引号里的 `modules/`、`server/`、`shared/`、`src/`、`tests/`、`scripts/`、`.claude/` 路径和 `docs/` 下的文档，还有 Markdown 相对链接指的文档，必须真实存在（`tests/checks/doc-paths.test.ts` 查）。
+- 写到的项目文件和名字必须真有（`tests/checks/doc-paths.test.ts` 查，文档、技能、子智能体定义和外壳文档 `apps/<外壳>/docs/` 都查）：反引号里按目录写的路径（外壳文档按外壳目录算）、光写的文件名或后半截路径、“`文件` 的 `名字`”里的名字（要真在那份文件里）、Markdown 相对链接指的文档。带 `…`、`<>` 的写法示意和构建产物不查。
 
 ## 3. 加一份或删一份文档
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 // 设备上的两件事，各模块都用，放在基础组件里：是不是手机宽度（页面按它换成手机排布）；系统要不要减少动态效果。
-const PHONE_QUERY = '(max-width: 700px)';
+export const PHONE_QUERY = '(max-width: 700px)';
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 /** 非渲染场景（服务端渲染、测试）下按电脑处理。 */

@@ -1,5 +1,5 @@
 // 真实模型实例的上游记录（real-model.mts 用）：对话接口的每次请求记一笔摘要（发了多少字、点没点名工具、开没开思考、回来的用量），
-// 测试入口 cut 要的“半路掐断”也在这里。不记正文，报错原文遮掉密钥。
+// 文件接口只记上传成功的文件编号和删文件请求的状态码；测试入口 cut 要的“半路掐断”也在这里。不记正文，报错原文遮掉密钥。
 import { z } from 'zod';
 
 /** 一次对话请求的摘要（识别前后对比用）：发了多少字、点没点名工具、开没开思考，回来的用量 */
@@ -17,6 +17,23 @@ export type Traffic = {
 };
 /** 测试入口 cut：接下来 left 次流式对话请求，收到 afterBytes 字节后掐断（像网络中途断开），看程序能不能自动重发接上 */
 export type Cuts = { left: number; afterBytes: number };
+/**
+ * 文件接口的记录（看附件在 DeepSeek 上那份删没删）：上传成功的文件编号、每次删文件请求的状态码。
+ * 测试入口自己删的（模拟到期）先把编号放进 testing，记的时候标 test，和程序删的分开。
+ */
+export type FileTraffic = { uploaded: string[]; deletes: { status: number; test?: boolean }[]; testing: Set<string> };
+const uploadedSchema = z.object({ id: z.string() });
+async function watchFiles(send: (request: Request) => Promise<Response>, request: Request, path: string, files: FileTraffic) {
+  const response = await send(request);
+  if (request.method === 'DELETE' && path.startsWith('/files/')) {
+    const test = files.testing.delete(decodeURIComponent(path.slice('/files/'.length)));
+    files.deletes.push({ status: response.status, ...(test ? { test } : {}) });
+  } else if (request.method === 'POST' && path === '/files' && response.ok) {
+    const parsed = uploadedSchema.safeParse(await response.clone().json().catch(() => null));
+    if (parsed.success) files.uploaded.push(parsed.data.id);
+  }
+  return response;
+}
 function cutOff(response: Response, source: ReadableStream<Uint8Array>, afterBytes: number) {
   const reader = source.getReader();
   let sent = 0;
@@ -91,11 +108,13 @@ function upstreamMessage(text: string) {
 }
 /**
  * 对话接口的每次请求记一笔摘要（不记正文）；回了错误码时留下上游报错原文（遮掉密钥、截短），给探测和对比脚本看。
- * 程序本身不透传上游正文。
+ * 文件接口记进 files（见 FileTraffic）。程序本身不透传上游正文。
  */
-export function watchUpstream(send: (request: Request) => Promise<Response>, seen: Traffic[], cuts: Cuts) {
+export function watchUpstream(send: (request: Request) => Promise<Response>, seen: Traffic[], cuts: Cuts, files: FileTraffic) {
   return async (request: Request) => {
-    if (new URL(request.url).pathname !== '/chat/completions') return send(request);
+    const path = new URL(request.url).pathname;
+    if (path === '/files' || path.startsWith('/files/')) return watchFiles(send, request, path, files);
+    if (path !== '/chat/completions') return send(request);
     const key = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     const body = await readChatRequest(request);
     const started = Date.now();

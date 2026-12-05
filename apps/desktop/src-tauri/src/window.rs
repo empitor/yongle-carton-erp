@@ -1,6 +1,6 @@
 // 主窗口和网页弹出的新窗口：建窗口、按网址分流放行导航和新窗口、交给浏览器、按加载结果切到离线页、
-// 显示、点 × 收进托盘。导航规则和加载结果放在一起：“重试”要重新加载主窗口，加载结果又要导航主窗口，
-// 拆开就成了互相引用。
+// 离线页到点自动重试、显示、点 × 收进托盘。导航规则和加载结果放在一起：“重试”要重新加载主窗口，
+// 加载结果又要导航主窗口，拆开就成了互相引用。
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -18,8 +18,9 @@ use crate::config::AppConfig;
 use crate::loading::{self, Next, Outcome};
 use crate::notice::{self, Kind, TITLE};
 use crate::report::{note, report};
+use crate::retry::Retry;
 use crate::route::{route, Route, BLANK};
-use crate::{capsule, pages, popup, splash};
+use crate::{capsule, pages, permission, popup, splash};
 
 /// 主窗口的标签
 pub const MAIN: &str = "main";
@@ -47,6 +48,12 @@ pub fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     })?;
     // 开不了只是不问保存密码：记一笔，程序照常起来
     report(app, "打开密码保存", save_passwords(&window));
+    // 挂不上只是接连下载第二份时要人点允许：记一笔，程序照常起来
+    report(
+        app,
+        "挂上权限询问事件",
+        permission::watch(&window, home(app)),
+    );
     webview_visible(&window, false);
     Ok(window)
 }
@@ -103,10 +110,14 @@ fn autosave_outcome(read_back: windows_core::Result<bool>) -> Result<(), String>
 
 fn after_load(app: &AppHandle, url: Option<&Url>, outcome: Outcome) {
     match loading::next(url, &home(app), outcome) {
-        Next::Ready => reveal(app),
+        Next::Ready => {
+            app.state::<Retry>().succeeded();
+            reveal(app);
+        }
         Next::Offline => {
             go(app, pages::offline_url());
             reveal(app);
+            retry_later(app);
         }
         Next::Home => go(app, home(app)),
         Next::Stay => {}
@@ -117,6 +128,33 @@ fn after_load(app: &AppHandle, url: Option<&Url>, outcome: Outcome) {
 fn reveal(app: &AppHandle) {
     let handle = app.clone();
     splash::finish(app, move || show_main(&handle));
+}
+
+/// 落到离线页后隔一阵（retry.rs 定多久）自己重新加载 ERP，窗口藏在托盘里也照样试。
+/// 到点时又排了新定时（代号变了），或主窗口已经不在离线页（人点了“重试”、托盘“重新载入”、唤起时重载成功），
+/// 就什么都不做。再失败时 after_load 照常排下一次。失败本来就由 loading.rs 记日志，这里不另记
+fn retry_later(app: &AppHandle) {
+    let (ticket, wait) = app.state::<Retry>().failed();
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(wait);
+        if !app.state::<Retry>().current(ticket) {
+            return;
+        }
+        if let Some(window) = app.get_webview_window(MAIN) {
+            let home = home(&app);
+            if offline(&window, &home) {
+                report(&app, "重新加载 ERP", window.navigate(home));
+            }
+        }
+    });
+}
+
+/// 主窗口停在外壳自带的页面上（主窗口里只会是离线页）
+fn offline(window: &WebviewWindow, home: &Url) -> bool {
+    window
+        .url()
+        .is_ok_and(|url| route(&url, home) == Route::Local)
 }
 
 /// 让主窗口去某个网址。从新线程发出去，排到当前这个 WebView2 事件处理完之后（在事件里直接导航会重入）
@@ -195,6 +233,11 @@ fn build_popup(app: &AppHandle, features: NewWindowFeatures) -> tauri::Result<We
     let popup = with_policy(app, builder).build()?;
     // 收尾事件挂不上只是少了自动关窗：记一笔，窗口照常给网页用（返回错误会留下一个没人管的空窗口）
     report(app, "挂上新窗口的收尾事件", popup::watch(&popup));
+    report(
+        app,
+        "挂上权限询问事件",
+        permission::watch(&popup, home(app)),
+    );
     Ok(popup)
 }
 
@@ -232,10 +275,7 @@ pub fn restore(app: &AppHandle) {
         return;
     };
     let home = home(app);
-    let offline = window
-        .url()
-        .is_ok_and(|url| route(&url, &home) == Route::Local);
-    if offline {
+    if offline(&window, &home) {
         report(app, "重新加载 ERP", window.navigate(home));
     }
     show(app, &window);
@@ -257,13 +297,20 @@ fn show(app: &AppHandle, window: &WebviewWindow) {
     report(app, "切到前台", window.set_focus());
 }
 
-/// 点主窗口的 × 只是收进托盘（更新胶囊一起藏起）；网页弹出的窗口照常关闭
+/// 点主窗口的 × 只是收进托盘（更新胶囊一起藏起）；网页弹出的窗口照常关闭。
+/// 收进托盘时 WebView2 也设成看不见：网页的 document.visibilityState 跟着变成 hidden，
+/// 服务器升级后网页就能在托盘里自己刷新（网页那头的判断在 ERP 的 modules/core/web/server-upgrade.ts）；
+/// 唤起时 show 再设回看得见
 pub fn hide_on_close(window: &Window, event: &WindowEvent) {
     if let WindowEvent::CloseRequested { api, .. } = event {
         if window.label() == MAIN {
             api.prevent_close();
-            report(window.app_handle(), "收进托盘", window.hide());
-            capsule::hide(window.app_handle());
+            let app = window.app_handle();
+            report(app, "收进托盘", window.hide());
+            if let Some(main) = app.get_webview_window(MAIN) {
+                webview_visible(&main, false);
+            }
+            capsule::hide(app);
         }
     }
 }

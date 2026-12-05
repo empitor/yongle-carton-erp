@@ -7,14 +7,9 @@ import PayrollTab from './PayrollTab';
 import CostingTab from './CostingTab';
 import { SubBar, type HeadProps } from '../layout';
 import { useFocusSection, useTab } from '../page-state';
+import { costsTabs as tabs } from './costs-tabs';
 
-/** 费用资产工资：四个页签。毛利并进“成本毛利”，员工借还款在“费用报销”页头的“更多”里。 */
-const tabs = [
-  ['expenses', '费用报销'],
-  ['assets', '固定资产'],
-  ['payroll', '工资'],
-  ['costing', '成本毛利'],
-] as const;
+/* 费用资产工资：四个页签（叫法在 costs-tabs.ts）。 */
 /** 页签里某一节的名字 → 它所在的页签：地址写 tab=<节名> 时打开那个页签并滚到那一节（站内链接、界面检查脚本都这样跳） */
 const sectionTabs = { margin: 'costing' } as const;
 

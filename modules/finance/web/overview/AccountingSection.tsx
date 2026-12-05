@@ -14,7 +14,11 @@ export default function AccountingSection({
   const { data } = useFinRead(enabled ? ['GET /finance/reports/dashboard', { query: { period } }] : null);
   if (!enabled || !data) return null;
   const { accounting } = data;
-  const hint = estimateHint({ missingTax: data.missingTax, missingPrice: data.current.missingPrice });
+  const hint = estimateHint({
+    missingTax: data.missingTax,
+    missingPrice: data.current.missingPrice,
+    missingQuantity: data.current.missingQuantity,
+  });
   return (
     <FinSection
       title="记账口径"

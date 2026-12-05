@@ -5,7 +5,7 @@ import { financeOnlyPageAllowed, pageHref, pageIdOf, type PageId } from '../modu
 import { isFinancePage } from '../modules/finance/shared/index';
 import { importServices } from '../modules/import/web/index';
 import { inboxService } from '../modules/inbox/web/index';
-import { canEditBusiness, listen, readNotice, refreshOnReturn, type AuthState, type NoticeDetail, type NoticeTone } from '../modules/core/web/index';
+import { canEditBusiness, listen, pageRefresh, readNotice, type AuthState, type NoticeDetail, type NoticeTone } from '../modules/core/web/index';
 
 /* 外壳（App）的几件事：地址栏上的页面、导航角标、底部提示、快捷键、换账号后重新加载。 */
 
@@ -14,6 +14,47 @@ export type Page = PageId;
 /** 自己画页头的页面（财务各页、采购库存、生产、收件箱、账号管理），App 不再给它们画 */
 export const ownHeading = (page: Page) =>
   isFinancePage(page) || ['suppliers', 'purchases', 'warehouse', 'production', 'inbox', 'accounts'].includes(page);
+
+/**
+ * 服务器升级后能自己刷新的页面：页面上的改动都在登记了返回键的窗口、详情面板里（开着就不刷，见
+ * modules/core/web/server-upgrade.ts），页面本身只有搜索、筛选、勾选这类丢了也不要紧的。逐页看过才往里加，
+ * 新页面默认不在里面（只出提示条、不自动刷新）。不在的：AI 导入（识别结果直接在页上改，没保存的只在内存）、
+ * 收件箱（消息接入的机器人设置在页上填密钥）、设置（单据模板、提示词、AI 设置在页上改）、账号管理、
+ * 财务除概览外各页（页上直接改、批量生成和审核凭证）；没登录的登录页、强制改密页不归这里，一律不自动刷新。
+ */
+const AUTO_RELOAD_PAGES = new Set<Page>([
+  // 今日：待办列表，每行的动作都开窗口
+  'dashboard',
+  // 订单、客户、产品：列表加详情面板，新建、编辑、批量操作都在窗口和确认窗里
+  'orders',
+  'customers',
+  'products',
+  // 采购单、供应商：同上，页上只有搜索和筛选
+  'purchases',
+  'suppliers',
+  // 生产：排产板拖动改期当场保存，安排生产、登记完工在窗口里
+  'production',
+  // 仓储：库存、到货、送货、流水的列表；可发货的勾选丢了不要紧，登记和出入库都在窗口里
+  'warehouse',
+  // 财务概览：只看，点开来源是详情面板
+  'finance',
+  // 归档：只有种类下拉，恢复、删除在确认窗里
+  'trash',
+  // 使用说明：只读
+  'guide',
+]);
+let autoReloadHere = false;
+/** 现在显示的这一页能不能在服务器升级后自己刷新（src/main.tsx 交给 reloadAfterUpgrade；没登录时为假） */
+export const autoReloadPage = () => autoReloadHere;
+/** 登录后的外壳记下当前页面在不在 AUTO_RELOAD_PAGES；外壳卸下（退出到登录页）就不算 */
+export function useAutoReloadPage(page: Page) {
+  useEffect(() => {
+    autoReloadHere = AUTO_RELOAD_PAGES.has(page);
+    return () => {
+      autoReloadHere = false;
+    };
+  }, [page]);
+}
 
 /** 导航上的数字（收件箱、AI 导入）多久自己重新取一次：别的设备、别的人改了，这边最多晚这么久看到 */
 const NAV_COUNTS_INTERVAL_MS = 15_000;
@@ -95,7 +136,7 @@ export function useNavCounts(actorId: string | undefined, financeOnly: boolean) 
     const stopBusinessChanged = listen('erp-business-changed', load);
     const timer = setInterval(load, NAV_COUNTS_INTERVAL_MS);
     // 从别的窗口、别的应用切回来时，导航数字和眼前的列表都重新取（服务器不推送）
-    const stopReturn = refreshOnReturn();
+    const stopReturn = pageRefresh.refreshOnReturn();
     return () => {
       stopBusinessChanged();
       clearInterval(timer);

@@ -2,7 +2,8 @@ import { MAX_ORDER_LINES, lineSchema, plannedOrderSchema } from './domain.js';
 import { fieldRegistry } from '../../core/shared/index.js';
 import { orderTaxRateHint } from './order-tax.js';
 import {
-  MAX_CM_DIMENSION, formatDimensions, hasCompleteProductIdentity, productIdentityParts, productNotices, uniqueMessages,
+  MAX_CM_DIMENSION, formatDimensions, hasCompleteProductIdentity, productIdentityParts, productNotices,
+  sameProductInBatch, uniqueMessages,
 } from './product-details.js';
 
 export const salesForImport = {
@@ -15,6 +16,7 @@ export const salesForImport = {
   plannedOrderSchema,
   productIdentityParts,
   productNotices,
+  sameProductInBatch,
   uniqueMessages,
   unitLabel: fieldRegistry.unitLabel,
 };

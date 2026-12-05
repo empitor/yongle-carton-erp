@@ -33,11 +33,7 @@ const entryLoaders: Record<string, () => Promise<unknown>> = {
 };
 
 /** 主线起就退成“其他操作”或 /api 的（不是入口漏加载）：路由、为什么。补上了测试会提醒删 */
-const knownGaps: { route: string; why: string }[] = [
-  { route: 'GET /health', why: '健康检查没有登记叫法' },
-  { route: 'GET /guide', why: '使用手册没有登记叫法' },
-  { route: 'POST /stock_items/batch', why: '叫法是“批量归档或恢复”；记录地址每段只留小写字母、数字、-，stock_items 变成 stockitems，不是已知接口' },
-];
+const knownGaps: { route: string; why: string }[] = [];
 const isKnown = (route: string) => knownGaps.some((g) => g.route === route);
 
 /** 在一份新的模块图里依次执行这几个加载，返回这份图里的基础入口 */

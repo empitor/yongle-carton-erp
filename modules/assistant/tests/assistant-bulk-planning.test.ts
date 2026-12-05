@@ -10,6 +10,8 @@ import { assistantFixture, ctxOf, toolsOf } from '../../../tests/support/assista
 import type { Store as StoreType } from '../../core/server/index.js';
 import type { ToolContext } from '../server/tools/context.js';
 import { readAs } from '../../../tests/support/read-result.js';
+import { readsOf } from '../../../tests/support/sql-reads.js';
+import { quantityString } from '../../core/shared/index.js';
 
 /** 试算结果里的行（各命令的键不同，按名字取） */
 const rows = z.array(z.looseObject({}));
@@ -132,6 +134,61 @@ test('delivery.plan 按主键批量读：不全量加载订单和库存品再筛
   } finally {
     fx.close();
   }
+});
+
+test('production.plan 按编号批量读：只读这些订单产品的成品库存，订单的生产任务、送货单一次读齐；3 张和 30 张订单发出的语句一样多，结果和全量算的一致', (t) => {
+  const counts = [3, 30].map((n) => {
+    const fx = assistantFixture(),
+      f = setup(fx.store);
+    try {
+      const tools = toolsOf(fx.store);
+      // 不相干的产品、有库存的成品和订单：不该被读进来，也不影响结果
+      const other = f.base.product({ name: '虚构无关纸箱' }),
+        otherStock = f.base.finished(other, { name: '虚构无关纸箱' }, { quantity: '50', date: '2026-11-05' });
+      f.base.order(f.base.customer({ name: '虚构无关客户' }), [f.base.line(other, 1)]);
+      // 内托已有一张在做的任务；乙的外箱有 100 只排在待送货单上
+      tools.flow.save('task', { date: '2026-11-06', productId: f.tray.id, quantity: '50', unit: '只', orderIds: [f.oc.id] }, actor);
+      tools.flow.save(
+        'delivery',
+        { date: '2026-11-10', plannedDate: '2026-11-10', customerId: f.b.id, address: '虚构路2号', contact: '', phone: '', notes: '',
+          lines: [{ orderId: f.ob.id, orderLineId: f.ob.lines[0].id, stockId: f.stock.id, quantity: '100', notes: '' }] },
+        actor,
+      );
+      const more = Array.from({ length: n - 3 }, () => f.base.order(f.a, [f.base.line(f.box, 10)]).id),
+        ids = [f.oa.id, f.ob.id, f.oc.id, ...more];
+      // 全量算的：全部生产任务、送货单按单上记的订单分，全部库存品
+      const orders = trackOrders(fx.store, sales(fx.store).ordersByIds(ids)),
+        allTasks = tools.flow.list('task', true),
+        allDeliveries = tools.flow.list('delivery', true),
+        related = orders.map((o) => ({
+          tasks: allTasks.filter((t) => t.orderIds.includes(o.id)),
+          deliveries: allDeliveries.filter((d) => d.lines.some((l) => l.orderId === o.id)),
+        })),
+        expected = flowForAssistant.planProductionForOrders(orders, related, tools.ops.views.items());
+      const views = tools.ops.views,
+        items = views.items.bind(views),
+        seenItems: number[][] = [];
+      t.mock.method(views, 'items', (include: boolean, only?: Parameters<typeof views.items>[1]) => {
+        assert.ok(only !== undefined, '库存品要按编号读');
+        seenItems.push([only].flat());
+        return items(include, only);
+      });
+      let plan: unknown;
+      const seen = readsOf(fx.store, () => (plan = tools.read('production.plan', { orderIds: ids }, actor))).seen;
+      t.mock.restoreAll();
+      assert.ok(seenItems.every((only) => !only.includes(otherStock.id)), '没读无关的库存品');
+      const shown = readAs(plan, { groups: rows, skipped: rows });
+      assert.deepEqual(shown.skipped, expected.skipped);
+      assert.deepEqual(
+        shown.groups.map((g) => [g.productId, g.orderIds, g.needQuantity, g.availableQuantity, g.suggested]),
+        expected.groups.map((g) => [g.productId, g.orderIds, quantityString(g.needUnits), quantityString(g.availableUnits), g.suggested]),
+      );
+      return seen.length;
+    } finally {
+      fx.close();
+    }
+  });
+  assert.equal(counts[0], counts[1], '3 张和 30 张订单：' + JSON.stringify(counts));
 });
 
 test('delivery.plan 扣掉已经排在待送货单上的数量，和人工“安排送货”窗口一样', () => {

@@ -1,13 +1,12 @@
 import { FINISHED_UNIT, finishedUnit, pageHref } from '../../core/shared/index';
-import { flowStatusText, type ArrivalDaily, type DeliveryDaily, type FlowDocView, flowDocHref } from '../shared/index.js';
+import { flowLists, flowStatusText, type ArrivalDaily, type DeliveryDaily, type FlowDocView, flowDocHref } from '../shared/index.js';
 import type { CatalogLists } from './lookups-api';
 import { RecordKit } from '../../core/web/index';
 import { flowStatusTone as toneForFlowStatus } from './status-tone';
 import { SalesParts } from '../../sales/web/index';
 import { operationsForFlow } from '../../operations/shared/index.js';
-import { Facts, FormMessage, Hint, Progress, Section, StatusChip, type Tone } from '../../core/web/index';
+import { Facts, Hint, Progress, Section, StatusChip, type Tone } from '../../core/web/index';
 import { MaterialsTable, TaskProduction } from './FlowTaskSections';
-import { flowOverdue } from './flow-dates';
 import { waitingText } from './task-progress';
 import CorrectionNote from './CorrectionNote';
 import { ArrivalSections, DeliverySections, handler } from './FlowDocSections';
@@ -31,7 +30,7 @@ export function FlowStatus({ doc }: { doc: FlowDocView }) {
       {doc.archived ? (
         <StatusChip tone="neutral">已归档</StatusChip>
       ) : (
-        flowOverdue(doc) && <StatusChip tone="danger">逾期</StatusChip>
+        flowLists.overdue(doc) && <StatusChip tone="danger">逾期</StatusChip>
       )}
     </span>
   );
@@ -97,16 +96,16 @@ export default function FlowDetails({ doc: d, data, record }: DetailProps) {
     >
       <CorrectionNote d={d} />
       {d.reversal && !d.replacedBy && (
-        <FormMessage>
+        <Hint tone="warning">
           已撤销：{d.reversal.reason}（{d.reversal.by}，{d.reversal.at}）
-        </FormMessage>
+        </Hint>
       )}
       {d.cancellation && (
         <Hint tone="warning">
           已取消：{d.cancellation.reason}（{d.cancellation.by}，{d.cancellation.at}）。已完工的部分和库存记录保留。
         </Hint>
       )}
-      {flowOverdue(d) && (
+      {flowLists.overdue(d) && (
         <Hint tone="warning">
           计划 {operationsForFlow.planDate(d)}
           {d.kind === 'task' ? ' 生产，已经过了还没做完。' : ' 送货，已经过了还没出库。'}

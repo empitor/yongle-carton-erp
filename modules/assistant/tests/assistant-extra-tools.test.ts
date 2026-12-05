@@ -4,7 +4,11 @@
 import { MarkService } from '../../sales/server/index.js';
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
-import { inboxItemRows } from '../../inbox/tests/inbox-support-fixture.js';
+import { inboxItemRows, seedConvertedItem } from '../../inbox/tests/inbox-support-fixture.js';
+import { seedWorkspaceImport } from '../../import/tests/import-support-fixture.js';
+import { tamperReceivedUnits } from '../../operations/tests/stock-changes-fixture.js';
+import { flowChanges } from '../../flow/tests/flow-changes-fixture.js';
+import { operationsReads } from '../../operations/server/index.js';
 import { z } from 'zod';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,8 +27,11 @@ import type { WorkflowContext } from '../server/order-import-state.js';
 import { field } from '../server/chat/result-fields.js';
 import { documentInboxTools } from '../server/tools/documents-inbox.js';
 import { resetPreview, systemBackup, systemCheck, systemStatus } from '../server/tools/system.js';
+import { orderSchema } from '../../sales/shared/index.js';
 import type { AssistantAttachment } from '../shared/index.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
+import { clerk, flowFixture } from '../../../tests/support/flow-fixture.js';
+import { orderedPurchase } from '../../../tests/support/receive-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
 
 const png = Buffer.from(
@@ -150,6 +157,34 @@ test('收件箱：手动添加文字和附件，不给内容就报错；列表�
   }
 });
 
+test('收件箱：转订单（AI）导入出的订单，助手读一条、读列表都看得到单号（和页面同一个读法，按导入记录查）', () => {
+  const store = new Store(':memory:');
+  try {
+    const base = businessBase(actor, store);
+    const customer = base.customer({ name: '虚构客户' }),
+      product = base.product({ name: '虚构纸箱' });
+    const order = salesWrites(store).saveOrder(
+      orderSchema.parse({
+        customerId: customer.id,
+        orderDate: '2026-12-04',
+        deliveryDate: '2026-12-11',
+        status: '待确认',
+        lines: [{ productId: product.id, productName: product.name, quantity: 100, unit: '只', unitPriceCents: 100 }],
+      }),
+    );
+    // 转进 AI 导入的收件，和那份工作区正式导入时写下的导入记录（只造读的人要的几项）
+    const mail = seedConvertedItem(store, 'order', 'ws-fictional', '虚构客户要纸箱');
+    seedWorkspaceImport(store, 'ws-fictional', order);
+    const inboxList = documentInboxTools.find((d) => d.name === 'inbox.list');
+    const read = (args: unknown) => inboxList?.check(args).read?.(inboxReadContext(store), actor);
+    const expected = { id: order.id, number: order.number, archived: false, deleted: false };
+    assert.deepEqual(field(read({ id: mail }), 'order'), expected);
+    assert.deepEqual(readAs(read({}), { rows: z.array(z.looseObject({ order: z.unknown() })) }).rows[0]?.order, expected);
+  } finally {
+    store.close();
+  }
+});
+
 test('唛头：挂到产品、从产品上移除；只影响唛头（聊天里这两件事都先出确认卡片，见 assistant-boundaries）', async () => {
   const store = new Store(':memory:');
   try {
@@ -202,5 +237,37 @@ test('系统状态、体检、清空预览、备份如实（tools/system.ts 只�
   } finally {
     store.close();
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  }
+});
+
+test('体检带上库存一致性核对：照常到货不报；已到货缓存被改坏就报出问题、按项给数，不修数据', () => {
+  const f = flowFixture(clerk);
+  try {
+    const p = orderedPurchase(f, clerk);
+    const { arrival } = p.receive('400', '虚构送货单-体检');
+    const deps = systemDeps(f.store);
+    assert.equal(systemCheck(deps).healthy, true);
+    const lineId = p.purchase.lines[0].id;
+    const received = () => operationsReads.purchaseLineReceived(f.store.db, [p.purchase.id]).find((l) => l.id === lineId)?.received_units;
+    assert.equal(received(), 400_000);
+    // 已到货缓存从 400 张改成 1 张（千分整数；这张采购单只有这一条明细）
+    tamperReceivedUnits(f.store, [p.purchase.id], 1000 - 400_000);
+    const check = systemCheck(deps);
+    assert.equal(check.healthy, false);
+    assert.deepEqual(check.problems, ['采购单 ' + p.purchase.number + ' 的' + f.raw.name + '已到货记 1 张，按到货单算 400 张']);
+    assert.deepEqual(check.inventory, {
+      reversedNotZero: 0, pendingWithMovements: 0, ledgerMismatches: 0, receivedMismatches: 1, unfinished: 0,
+      bookQuantity: 0, bookValue: 0, bookOddities: 0,
+    });
+    assert.match(check.message, /^发现 1 个问题。/);
+    assert.equal(received(), 1000, '只报不修');
+    // 到货单内容坏了：体检照样出结果，库存核对报“没做完”，完整性这些照常
+    flowChanges(f.store, clerk).tamper('flow_documents', arrival.id, '$.lines[0].quantity', '虚构坏数');
+    const broken = systemCheck(deps);
+    assert.deepEqual(broken.problems, ['库存一致性核对没做完：到货单 ' + arrival.number + ' 的内容读不出来，采购已到货没有核对']);
+    assert.deepEqual(broken.integrity, ['ok']);
+    assert.equal(broken.inventory.unfinished, 1);
+  } finally {
+    f.store.close();
   }
 });

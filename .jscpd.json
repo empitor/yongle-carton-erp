@@ -5,7 +5,7 @@
   "ignore": ["**/rows*.ts", "**/*.test.*", "modules/*/tests/**", "**/node_modules/**"],
   "minLines": 5,
   "minTokens": 50,
-  "threshold": 0.26,
+  "threshold": 0.21,
   "gitignore": true,
   "reporters": ["console", "json"],
   "output": ".cache/jscpd",

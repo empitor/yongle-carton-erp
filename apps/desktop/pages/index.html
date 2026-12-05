@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- 外壳自带的离线页：连不上 ERP 时显示。“重试”由外壳拦下来重新检查连接，页面里不放脚本 -->
+<!-- 外壳自带的离线页：连不上 ERP 时显示。外壳隔一阵自己重新连接（retry.rs）；“重试”由外壳拦下来马上重连。页面里不放脚本 -->
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
@@ -10,7 +10,7 @@
   <body>
     <main>
       <h1>暂时无法连接 ERP</h1>
-      <p>请检查网络后再试。</p>
+      <p>请检查网络。程序会自动重新连接，也可以点“重试”马上再试。</p>
       <a class="retry" href="index.html?retry=1">重试</a>
     </main>
   </body>

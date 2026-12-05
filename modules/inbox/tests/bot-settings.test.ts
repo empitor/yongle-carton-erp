@@ -27,6 +27,9 @@ class IdleSocket {
   close() {
     this.readyState = 3;
   }
+  terminate() {
+    this.readyState = 3;
+  }
   addEventListener() {
     // 不会真的打开，也就没有事件要发
   }

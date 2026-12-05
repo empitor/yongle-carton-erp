@@ -3,8 +3,10 @@ import { Plus } from 'lucide-react';
 import { FormMessage, FormSection, Hint, toCents, yuan, RowDelete, FormField, type RecordAction } from '../../core/web/index';
 import { today } from '../../core/shared/index';
 import { EditorShell } from './editor';
-import { PartyField } from './fields';
+import { AuxiliaryInput, auxiliaryRequired } from './ledger/AuxiliaryInput';
 import { useAccounts, useFinPerms, useFinRead, type FinData } from './fin-api';
+import { auxiliaryKinds } from '../shared/index';
+import type { AuxiliaryKind } from '../shared/finance';
 import { enableFinance } from './settings/settings-api';
 
 /*
@@ -14,7 +16,7 @@ import { enableFinance } from './settings/settings-api';
 
 type OpeningRow = {
   accountCode: string;
-  /** 应收、应付、预收、预付这几个科目要按客户或供应商填，选的单位编号和名称 */
+  /** 按辅助核算记的科目（应收、应付、预收、预付按客户或供应商，员工借款按员工）：选的单位或填的工号，和名称 */
   auxId: string;
   auxName: string;
   debit: string;
@@ -28,7 +30,6 @@ const openingColumns = [
   ['yearDebit', '本年累计借方'],
   ['yearCredit', '本年累计贷方'],
 ] as const;
-const partyWords: Record<string, string> = { customer: '客户', supplier: '供应商' };
 /** 末级科目（期初只填末级） */
 type LeafAccount = FinData<'GET /finance/accounts'>[number];
 type Taxpayer = NonNullable<FinData<'GET /finance/settings'>['taxpayer']>;
@@ -37,48 +38,27 @@ const taxpayers: readonly (readonly [Taxpayer, string])[] = [
   ['small', '小规模纳税人'],
 ];
 
-/** 按客户或供应商记的科目，这一行要选是哪个单位。 */
-function OpeningParty({
-  kind,
-  row,
-  onChange,
-}: {
-  kind: 'customer' | 'supplier';
-  row: OpeningRow;
-  onChange: (patch: Partial<OpeningRow>) => void;
-}) {
-  return (
-    <PartyField
-      kind={kind}
-      label={'期初' + partyWords[kind]}
-      placeholder={'选择' + partyWords[kind]}
-      value={row.auxId}
-      onChange={(v, name) => onChange({ auxId: v, auxName: name })}
-    />
-  );
-}
-
-/** 期初余额表：每行一个科目（往来科目再选单位），底部是合计 */
-function OpeningTable({
+/** 期初余额表：每行一个科目（按辅助核算记的再写明是谁），底部是合计 */
+export function OpeningTable({
   rows,
   setRows,
   options,
-  partyKind,
+  auxKind,
   sum,
 }: {
   rows: OpeningRow[];
   setRows: (fn: (all: OpeningRow[]) => OpeningRow[]) => void;
   options: LeafAccount[];
-  partyKind: (code: string) => 'customer' | 'supplier' | null;
+  auxKind: (code: string) => AuxiliaryKind | null;
   sum: (key: keyof OpeningRow) => number;
 }) {
   return (
-    <div className="line-table">
+    <div className="line-table fb-opening">
       <table>
         <thead>
           <tr>
             <th>科目</th>
-            <th>往来单位</th>
+            <th>辅助明细</th>
             {openingColumns.map(([k, label]) => (
               <th key={k} className="num">
                 {label}
@@ -91,7 +71,7 @@ function OpeningTable({
           {rows.map((r, i) => {
             const update = (patch: Partial<OpeningRow>) =>
               setRows((all) => all.map((x, j) => (j === i ? { ...x, ...patch } : x)));
-            const kind = partyKind(r.accountCode);
+            const kind = auxKind(r.accountCode);
             return (
               <tr key={i}>
                 <td>
@@ -109,7 +89,7 @@ function OpeningTable({
                   </select>
                 </td>
                 <td>
-                  {kind ? <OpeningParty kind={kind} row={r} onChange={update} /> : '—'}
+                  {kind ? <AuxiliaryInput kind={kind} value={r} at={'第 ' + (i + 1) + ' 行'} onChange={update} /> : '—'}
                 </td>
                 {openingColumns.map(([k, label]) => (
                   <td key={k} className="num">
@@ -152,16 +132,17 @@ function OpeningTable({
 
 /**
  * 启用财务：先选月份和纳税人身份，再按科目填期初余额，底部随时显示借贷是否相等。
- * 应收 1122、预收 2203 按客户填，应付 2202、预付 1123 按供应商填，每个单位一行，科目合计由系统加出来。
+ * 应收 1122、预收 2203 按客户填，应付 2202、预付 1123 按供应商填，员工借款 122101 按员工填（工号、姓名），
+ * 每个单位或员工一行，科目合计由系统加出来。
  */
 function EnableDialog({ settings, close }: { settings: FinData<'GET /finance/settings'>; close: () => void }) {
   const [period, setPeriod] = useState(today().slice(0, 7));
   const [taxpayer, setTaxpayer] = useState('');
   const [rows, setRows] = useState<OpeningRow[]>([]);
   const options = useAccounts().filter((a) => a.leaf);
-  const partyKind = (code: string): 'customer' | 'supplier' | null => {
+  const auxKind = (code: string): AuxiliaryKind | null => {
     const kind = options.find((a) => a.code === code)?.auxiliary;
-    return kind === 'customer' || kind === 'supplier' ? kind : null;
+    return auxiliaryKinds.find((k) => k === kind) ?? null;
   };
   const parse = (v: string) => (v.trim() ? toCents(v) : 0);
   const sum = (key: keyof OpeningRow) =>
@@ -181,7 +162,7 @@ function EnableDialog({ settings, close }: { settings: FinData<'GET /finance/set
   return (
     <EditorShell
       title="启用财务"
-      size="lg"
+      size="xl"
       submitLabel="确认启用"
       note={
         <span className={balanced ? undefined : 'fin-negative'}>
@@ -192,8 +173,9 @@ function EnableDialog({ settings, close }: { settings: FinData<'GET /finance/set
       close={close}
       submit={async () => {
         for (const r of rows) {
-          const kind = partyKind(r.accountCode);
-          if (kind && !r.auxId) throw new Error('科目 ' + r.accountCode + ' 要选' + partyWords[kind] + '。');
+          const kind = auxKind(r.accountCode);
+          if (kind && (!r.auxId.trim() || !r.auxName.trim()))
+            throw new Error('科目 ' + r.accountCode + ' ' + auxiliaryRequired(kind) + '。');
         }
         const chosen = taxpayers.find(([key]) => key === taxpayer)?.[0];
         if (!chosen) throw new Error('请选择纳税人身份。');
@@ -202,14 +184,14 @@ function EnableDialog({ settings, close }: { settings: FinData<'GET /finance/set
           taxpayer: chosen,
           version: settings.version,
           rows: rows.map((r) => {
-            const kind = partyKind(r.accountCode);
+            const kind = auxKind(r.accountCode);
             return {
-            accountCode: r.accountCode,
-            auxiliary: kind ? { kind, id: r.auxId, name: r.auxName } : null,
-            debit: parse(r.debit),
-            credit: parse(r.credit),
-            yearDebit: parse(r.yearDebit),
-            yearCredit: parse(r.yearCredit),
+              accountCode: r.accountCode,
+              auxiliary: kind ? { kind, id: r.auxId.trim(), name: r.auxName.trim() } : null,
+              debit: parse(r.debit),
+              credit: parse(r.credit),
+              yearDebit: parse(r.yearDebit),
+              yearCredit: parse(r.yearCredit),
             };
           }),
         });
@@ -237,7 +219,7 @@ function EnableDialog({ settings, close }: { settings: FinData<'GET /finance/set
       </FormSection>
       <FormSection
         title="期初余额"
-        hint="按元填，可以先空着。应收、预收按客户，应付、预付按供应商，每个单位一行。"
+        hint="按元填，可以先空着。应收、预收按客户，应付、预付按供应商，员工借款按员工，每个单位或员工一行。"
         columns={1}
         extra={
           <button type="button" className="secondary" onClick={add}>
@@ -251,7 +233,7 @@ function EnableDialog({ settings, close }: { settings: FinData<'GET /finance/set
             rows={rows}
             setRows={setRows}
             options={options}
-            partyKind={partyKind}
+            auxKind={auxKind}
             sum={sum}
           />
         ) : (

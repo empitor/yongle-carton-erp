@@ -1,7 +1,8 @@
-import { SERVER_BUSY_CODE, SERVER_BUSY_RETRY_SECONDS, userError } from '../shared/index';
+import { APP_VERSION_HEADER, serverBusy, signedOutMessage, userError } from '../shared/index';
 import { authChanged, freshAuthState, knownCsrf, rememberAuthState, type AuthState } from './auth-state';
 import { reportPageProblem, reportingPageProblems, startProblemReports } from './problem-report';
 import { readBody, readJson, textField, trustedReply, unreadable } from './read-body';
+import { inFlight, noticeServerVersion } from './server-upgrade';
 import { parseSessionState, readSessionResponse } from './slots';
 
 /* 发请求、读响应：网络出错和非 JSON 响应换成中文，401 回到登录，写入带页面凭证。登录状态本身在 auth-state.ts。 */
@@ -13,8 +14,6 @@ startProblemReports(knownCsrf);
 export const serviceUnavailable = '服务暂时不可用，请稍后重试。';
 /** 网络断开、响应丢了时浏览器只给英文原文（Failed to fetch 等），统一换成这句话。 */
 export const networkUnavailable = '连不上服务器，请检查网络后再试。';
-/** 要带页面凭证的请求，本地没有登录状态时不发，直接给这句话。 */
-export const signedOutMessage = '请先登录账号。';
 
 /**
  * 发请求：网络断开、响应丢了（fetch 自己抛错）时换成中文说明，错误带 code: 'network'，
@@ -24,13 +23,16 @@ export const signedOutMessage = '请先登录账号。';
 export async function request(input: string, init?: RequestInit, { quiet = false } = {}): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(input, { ...init, redirect: 'error' });
+    // 记着在途：服务器升级后不在请求没回来、批量操作逐条发的空当里刷新页面（server-upgrade.ts）
+    response = await inFlight(fetch(input, { ...init, redirect: 'error' }));
   } catch (e) {
     const name = textField(e, 'name');
     if (name === 'AbortError' || name === 'TimeoutError') throw e;
     if (!quiet) reportPageProblem({ kind: 'network', message: networkUnavailable, method: init?.method, path: input });
     throw Object.assign(new TypeError(networkUnavailable), { code: 'network', cause: e });
   }
+  // 导航数字、登录状态定时经过这里（页面藏着也照样发）：服务器换了版本就记下，由 server-upgrade.ts 决定什么时候刷新
+  noticeServerVersion(response.headers.get(APP_VERSION_HEADER));
   if (!quiet && !response.ok) reportFailedResponse(input, init?.method, response);
   return response;
 }
@@ -44,8 +46,8 @@ export async function retryWhenBusy(
   wait: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms)),
 ): Promise<Response> {
   const first = await send();
-  if (first.status !== 429 || textField(await readJson(first.clone()), 'code') !== SERVER_BUSY_CODE) return first;
-  await wait((Number(first.headers.get('Retry-After')) || SERVER_BUSY_RETRY_SECONDS) * 1000);
+  if (first.status !== 429 || textField(await readJson(first.clone()), 'code') !== serverBusy.code) return first;
+  await wait((Number(first.headers.get('Retry-After')) || serverBusy.retrySeconds) * 1000);
   return send();
 }
 /** 失败的请求报给服务端：读的是正文的副本，不动调用方要读的那份 */

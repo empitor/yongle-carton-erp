@@ -26,11 +26,12 @@ import { supportedDatabaseVersions } from '../server/backup/backup-check.js';
 import { APP_VERSION } from '../shared/version.js';
 import { AuthManager } from '../../accounts/server/index.js';
 import { InboxService } from '../../inbox/server/index.js';
+import { ImportManager } from '../../import/server/index.js';
 import * as ai from '../../ai/server/index.js';
 import * as inbox from '../../inbox/server/index.js';
 import * as assistant from '../../assistant/server/index.js';
 import '../../import/server/index.js';
-import { configFixture, files, run } from '../../../tests/support/backup-fixture.js';
+import { accountsNow, configFixture, files, run } from '../../../tests/support/backup-fixture.js';
 
 test('完整备份的清单记下每个数据库文件的版本：业务库记结构版本，其余各记自己的 user_version', async () => {
   const f = await configFixture();
@@ -45,7 +46,7 @@ test('完整备份的清单记下每个数据库文件的版本：业务库记�
     );
     assert.deepEqual(recorded, {
       'erp.sqlite': ['结构第 ' + latest + ' 版', null],
-      'security/users.sqlite': [null, 'user_version 1'],
+      'security/users.sqlite': [null, 'user_version ' + accountsNow()],
       'ai-imports/workspaces.sqlite': [null, 'user_version 3'],
       'notes/notes.sqlite': [null, 'user_version 2'],
       'misc/scraps.sqlite': [null, 'user_version 7'],
@@ -113,7 +114,7 @@ test('完整备份带上账号、收件箱原件、识别工作区，不带运�
     businessBase(actor, store).customer({ name: '虚构备份客户' });
     const file = { name: '虚构附件.bin', mime: 'application/octet-stream', bytes: new Uint8Array([1, 2, 3]) };
     const inboxId = Number(
-      new InboxService(store).ingest({ channel: 'manual', externalId: 'fictional-inbox', kind: 'file', receivedAt: '2026-11-05T10:00:00Z', file }).id,
+      new InboxService(store, ImportManager.importRecords(store)).ingest({ channel: 'manual', externalId: 'fictional-inbox', kind: 'file', receivedAt: '2026-11-05T10:00:00Z', file }).id,
     );
     const auth = new AuthManager(join(data, 'security', 'users.sqlite'));
     // 只为看会话会不会跟着备份走，不建账号：临时关掉外键检查直接写一条
@@ -142,7 +143,7 @@ test('完整备份带上账号、收件箱原件、识别工作区，不带运�
     const back = new Store(join(fresh, 'erp.sqlite'));
     try {
       assert.deepEqual(salesWrites(back).customers().map((c) => c.name), ['虚构备份客户']);
-      const restoredInbox = new InboxService(back);
+      const restoredInbox = new InboxService(back, ImportManager.importRecords(back));
       assert.equal(restoredInbox.get(inboxId).externalId, 'fictional-inbox');
       assert.deepEqual(restoredInbox.file(inboxId).content, file.bytes);
     } finally {

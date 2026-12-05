@@ -1,4 +1,5 @@
 import { Download, FileText } from 'lucide-react';
+import { pageHref } from '../../core/shared/index';
 import { Facts, Hint, Section, StatusChip, type Tone, beijingTime } from '../../core/web/index';
 import {
   inboxChannelLabels,
@@ -34,7 +35,18 @@ export function InboxStatus({ row }: { row: Pick<InboxItem, 'status'> }) {
   return <StatusChip tone={tone}>{label}</StatusChip>;
 }
 
-/** 右侧详情正文：先看内容（文字、图片、附件），再看来源。 */
+/** 从这条收件建出的订单：还在的点得过去，归档、永久删除的写明 */
+function OrderFact({ order }: { order: NonNullable<InboxItem['order']> }) {
+  if (order.deleted) return <>{order.number}（已永久删除）</>;
+  return (
+    <a href={pageHref('orders', { order: order.id, archived: order.archived })}>
+      {order.number}
+      {order.archived && '（已归档）'}
+    </a>
+  );
+}
+
+/** 右侧详情正文：先看内容（文字、图片、附件），再看来源和建出的订单。 */
 export default function InboxDetail({ row }: { row: InboxItem }) {
   const file = inboxFileUrl(row.id);
   return (
@@ -72,6 +84,7 @@ export default function InboxDetail({ row }: { row: InboxItem }) {
             { label: '会话', value: row.conversation },
             { label: '收到时间', value: beijingTime(row.receivedAt) },
             { label: '处理人', value: row.handledBy },
+            { label: '订单', value: row.order && <OrderFact order={row.order} />, hidden: !row.order },
           ]}
         />
       </Section>

@@ -1,12 +1,12 @@
 import { pageTitle } from '../../../core/shared/index';
 import { PageHeading, Segmented } from '../../../core/web/index';
-import { NeedEnable, useEnable } from '../enable';
+import { useEnable } from '../enable';
 import EventsTab from './EventsTab';
 import VouchersTab from './VouchersTab';
 import BooksTab from './BooksTab';
 import TemplatesTab from './TemplatesTab';
 import AuditTab from './AuditTab';
-import { SubBar, type HeadProps } from '../layout';
+import { NotEnabledPage, SubBar, type HeadProps } from '../layout';
 import { useFinPerms } from '../fin-api';
 import { useTab } from '../page-state';
 
@@ -47,13 +47,7 @@ export default function LedgerPage() {
     </>
   );
   if (enable.known && !enable.enabled)
-    return (
-      <div className="fin-page">
-        <PageHeading title={pageTitle('finance-ledger')} primary={enable.action} />
-        <NeedEnable what="做凭证、看账簿" canEnable={enable.canEnable} />
-        {enable.dialog}
-      </div>
-    );
+    return <NotEnabledPage page="finance-ledger" what="做凭证、看账簿" enable={enable} />;
   return (
     <div className="fin-page">
       {tab === 'vouchers' && <VouchersTab head={head} />}

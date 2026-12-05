@@ -2,7 +2,7 @@
 // 快照没被改过、能直接执行、和重新导出的逐字节相同、从它升级上来的库和程序新建的库一样。
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
@@ -17,7 +17,7 @@ import {
   upgradeSchema,
   upgradeSteps,
 } from '../schema/index.js';
-import { SNAPSHOT_PLACEHOLDERS, dumpSchemaSnapshot } from '../../../scripts/schema-dump.js';
+import { SNAPSHOT_PLACEHOLDERS, dumpSchemaSnapshot, writeSchemaSnapshot } from '../../../scripts/schema-dump.js';
 import { ROWS_DIRECTORY, rowSchemaFiles } from '../../../scripts/schema-rows.js';
 import { counters, one, rowsOf, workspace } from '../../../tests/support/schema-fixture.js';
 
@@ -124,6 +124,19 @@ test('现在重新导出一次，和仓库里的快照逐字节相同：改了�
   assert.fail(
     `重新导出的内容和 tests/fixtures/schema-v20.sql 不一样（第 ${at + 1} 行起）：\n  重新导出：${a[at] ?? '（没有这一行）'}\n  仓库里的：${b[at] ?? '（没有这一行）'}\n${snapshotHelp}`,
   );
+});
+
+test('有了升级步骤以后 npm run schema:dump 跳过第 20 版快照：不报错、不写文件，说明为什么跳过', { skip: !afterSteps && '还没有升级步骤，快照照常导出' }, () => {
+  const w = workspace('erp-schema-dump-skip-');
+  try {
+    const target = join(w.dir, 'schema-v20.sql');
+    const result = writeSchemaSnapshot(target);
+    assert.ok('skipped' in result, '应当跳过');
+    assert.match(result.skipped, /第 20 版快照/);
+    assert.equal(existsSync(target), false, '跳过时不写快照文件');
+  } finally {
+    w.close();
+  }
 });
 
 test('重新生成的行结构和仓库里的一致：改了建表却没重新生成各模块的 schema/rows.ts 会被拦下', () => {

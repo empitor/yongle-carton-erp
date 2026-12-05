@@ -2,8 +2,10 @@ import type { rows } from '../../schema/rows.js';
 /**
  * 财务事件的快照和从快照取出来的查询列：往来单位（种类、编号、名称）、单号、理论金额（含税）、缺不缺税率。
  * 这几列只由 eventColumns 从快照算、只由这里的两个函数和快照在同一句 SQL 里一起写，列就不会和快照对不上；
- * 别的文件的 SQL 不许写 snapshot（tests/finance-event-columns.test.ts 守着），升级步骤（modules/core/schema/steps.ts 第 21 步）
- * 回填时按同一个取法。上一条（previous_event_id、previous_status）和单据金额（document_cents）不在快照里，只存在列里。
+ * 单据明细子表 fin_event_lines 由 eventLines 从快照算，同两个函数随快照整组重写（明细永远等于快照，不按状态筛）。
+ * 别的文件的 SQL 不许写 snapshot、这几列和明细（modules/finance/tests/finance-event-columns.test.ts 守着），
+ * 升级步骤（modules/finance/schema/ 的 upgrade-events.ts 第 21 步、upgrade-event-lines.ts 明细那一步）回填时按同一个取法。
+ * 上一条（previous_event_id、previous_status）和单据金额（document_cents）不在快照里，只存在列里。
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { z } from 'zod';
@@ -35,16 +37,43 @@ export function eventColumns(snapshot: EventSnapshot) {
 }
 export type EventColumns = ReturnType<typeof eventColumns>;
 
+/**
+ * 快照里的单据明细逐行取出来的 fin_event_lines（不含事件编号）：行号是 doc.lines 的下标，
+ * 订单、订单明细、产品（送货）、采购明细（到货）照抄，金额取同一下标的 money.lines[i].net（没有金额是 null）。
+ * 完工、盘点和启用前的 {} 没有明细。
+ */
+export function eventLines(snapshot: EventSnapshot) {
+  return (snapshot.doc?.lines ?? []).map((line, i) => ({
+    line_index: i,
+    order_id: line.orderId ?? null,
+    order_line_id: line.orderLineId ?? null,
+    product_id: line.productId ?? null,
+    purchase_line_id: line.purchaseLineId ?? null,
+    net_cents: snapshot.money?.lines[i]?.net ?? null,
+  }));
+}
+
+/** 按快照重写一条事件的明细：整组删了再逐行插（在调用方的写事务里） */
+function writeEventLines(db: DatabaseSync, id: number, snapshot: EventSnapshot) {
+  db.prepare('DELETE FROM fin_event_lines WHERE event_id=?').run(id);
+  const insert = db.prepare(
+    `INSERT INTO fin_event_lines(event_id,line_index,order_id,order_line_id,product_id,purchase_line_id,net_cents)
+    VALUES(?,?,?,?,?,?,?)`,
+  );
+  for (const l of eventLines(snapshot))
+    insert.run(id, l.line_index, l.order_id, l.order_line_id, l.product_id, l.purchase_line_id, l.net_cents);
+}
+
 /** 新记一条事件时另给的列：来源、状态和金额，被它接手的上一条（编号和当时的状态），同步时按单据内容算出的金额 */
 type NewEvent = Pick<EventRow, 'source_kind' | 'source_id' | 'event_type' | 'source_version' | 'source_hash' | 'date' | 'status'> &
   Partial<Pick<EventRow, 'amount_cents' | 'problem' | 'revenue_recognition' | 'document_cents'>> & {
     previous?: Pick<EventRow, 'id' | 'status'>;
   };
 
-/** 新记一条事件（快照和它的几列一起写），返回编号 */
+/** 新记一条事件（快照、它的几列和明细一起写），返回编号 */
 export function insertEvent(db: DatabaseSync, event: NewEvent, snapshot: EventSnapshot) {
   const c = eventColumns(snapshot);
-  return Number(
+  const id = Number(
     db
       .prepare(
         `INSERT INTO fin_events(source_kind,source_id,event_type,source_version,source_hash,date,amount_cents,status,problem,
@@ -75,13 +104,15 @@ export function insertEvent(db: DatabaseSync, event: NewEvent, snapshot: EventSn
         c.missing_tax,
       ).lastInsertRowid,
   );
+  writeEventLines(db, id, snapshot);
+  return id;
 }
 
 /** 换快照时同一句里能一起改的列；没给的不动（上一条一经记下不再改） */
 const changeable = ['status', 'problem', 'amount_cents', 'voucher_id', 'source_version', 'source_hash', 'date', 'document_cents'] as const;
 type EventChanges = Partial<Pick<EventRow, (typeof changeable)[number]>>;
 
-/** 换一条事件的快照（连同它的几列），同一句里改 changes 给的列，版本号加一 */
+/** 换一条事件的快照（连同它的几列和明细），同一句里改 changes 给的列，版本号加一 */
 export function updateEventSnapshot(db: DatabaseSync, id: number, snapshot: EventSnapshot, changes: EventChanges = {}) {
   const c = eventColumns(snapshot);
   db.prepare(
@@ -106,4 +137,5 @@ export function updateEventSnapshot(db: DatabaseSync, id: number, snapshot: Even
     ...changeable.flatMap((name) => [changes[name] === undefined ? 0 : 1, changes[name] ?? null]),
     id,
   );
+  writeEventLines(db, id, snapshot);
 }

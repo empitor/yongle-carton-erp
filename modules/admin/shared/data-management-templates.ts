@@ -93,7 +93,7 @@ const purchaseTemplate = (today: string) => ({
   status: '待订货',
   notes: '',
   // 这一行给哪张订单订的料：默认不关联（跟采购单的关联订单走）
-  lines: [{ ...sheetTemplate(), stockItemId: null, quantity, unitPrice: null, priceBasis: 'area', customerOrderId: null }],
+  lines: [{ ...sheetTemplate(), stockItemId: null, quantity, unitPrice: null, priceBasis: 'quantity', customerOrderId: null }],
 });
 const arrivalTemplate = (today: string) => ({
   date: today,

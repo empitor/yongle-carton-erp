@@ -233,7 +233,7 @@ test('预览以后档案变了、核对内容又改过、权限被撤销、采�
     const users = new DatabaseSync(join(f.dir, 'users.sqlite'));
     setAllPermissions(users, ['business:edit']);
     assert.equal((await f.preview(w)).status, 403, '没有导入权限');
-    setAllPermissions(users, ['business:edit', 'import:execute', 'import:restore']);
+    setAllPermissions(users, ['business:edit', 'import:execute']);
     users.close();
     preview = previewReply.parse(await (await f.preview(w)).json());
     assert.equal((await f.execute(w, { expectedRevision: preview.plan.source.revision, previewDigest: preview.previewDigest })).status, 200);

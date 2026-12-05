@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ManagementDialog, EditorFooter, FormMessage, FormSection, centsInput, toCents, yuan, notify, FormField, useAction, useLoad, loadingText } from '../../../core/web/index';
 import { kindName } from './shared';
-import { today } from '../../../core/shared/index';
+import { today, fieldRegistry } from '../../../core/shared/index';
 import type { FinData } from '../fin-api';
 import { allocateCashDocument, confirmCashDocument, readCashSuggestions } from './cash-api';
 import type { CashDoc } from './CashPanel';
@@ -41,6 +41,14 @@ function OfferButton({ line, change }: { line: Line; change: (patch: Partial<Lin
   );
 }
 
+/** 明细表的列名：电脑上是表头，手机上表头藏起来、写在每格上面（data-label，样式在 cash.css） */
+const allocHeads = {
+  due: '到期日',
+  balance: '未结',
+  amount: fieldRegistry.unitLabel('核销', '元'),
+  discount: fieldRegistry.unitLabel('优惠', '元'),
+};
+
 /** 建议核销的单子：勾选、改核销金额和优惠，按约定的现结优惠一键填。 */
 function AllocateLines({ lines, change }: { lines: Line[]; change: (lines: Line[]) => void }) {
   const update = (i: number, patch: Partial<Line>) => change(lines.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -51,10 +59,10 @@ function AllocateLines({ lines, change }: { lines: Line[]; change: (lines: Line[
           <tr>
             <th aria-label="选择" />
             <th>单据</th>
-            <th>到期日</th>
-            <th className="num">未结</th>
-            <th className="num">核销 / 元</th>
-            <th className="num">优惠 / 元</th>
+            <th>{allocHeads.due}</th>
+            <th className="num">{allocHeads.balance}</th>
+            <th className="num">{allocHeads.amount}</th>
+            <th className="num">{allocHeads.discount}</th>
           </tr>
         </thead>
         <tbody>
@@ -72,9 +80,11 @@ function AllocateLines({ lines, change }: { lines: Line[]; change: (lines: Line[
                 {l.sourceNumber || l.description}
                 <small>单据日 {l.date}</small>
               </td>
-              <td>{l.dueDate || '没有账期'}</td>
-              <td className="fin-line-amount">{yuan(l.balance)}</td>
-              <td className="num">
+              <td data-label={allocHeads.due}>{l.dueDate || '没有账期'}</td>
+              <td className="fin-line-amount" data-label={allocHeads.balance}>
+                {yuan(l.balance)}
+              </td>
+              <td className="num" data-label={allocHeads.amount}>
                 <input
                   aria-label="核销金额"
                   inputMode="decimal"
@@ -83,7 +93,7 @@ function AllocateLines({ lines, change }: { lines: Line[]; change: (lines: Line[
                   onChange={(e) => update(i, { amountText: e.currentTarget.value })}
                 />
               </td>
-              <td className="num">
+              <td className="num" data-label={allocHeads.discount}>
                 <input
                   aria-label="优惠金额"
                   inputMode="decimal"

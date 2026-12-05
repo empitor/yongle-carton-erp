@@ -19,13 +19,12 @@ import { useFlowDesk, type FlowDesk } from './useFlowDesk';
 import ReadyToShip from './ReadyToShip';
 import WarehouseHeading from './WarehouseHeading';
 import WarehouseTable from './WarehouseTable';
+import { flowLists } from '../shared/index.js';
+import { usePagedSteps } from './detail-follow';
 import {
   docIdOf,
   isFlowDoc,
   partyChoices,
-  partyOf,
-  purchaseOfLine,
-  type PurchaseLookup,
   type WarehouseKind,
   type WarehouseRow,
   type WarehouseScope,
@@ -44,6 +43,7 @@ type PlanPreset = NonNullable<ComponentProps<typeof DeliveryPlanDialog>['preset'
  * 到货：最上面是待到货的订货单，每行“登记到货”就是主操作；AI 识别送货单是次要，没有采购单的到货
  * 在“更多”里；下面默认列全部记录，待处理的排前面。日期条件收在“筛选”里。列表和筛选在 useWarehouseList。
  * 详情的按钮、办理和窗口和单据页同一套（useFlowDesk）：desk.view 是打开的那张单据，面板只管显示。
+ * “已归档”这一档服务端分页：上一张下一张到页边先翻页（usePagedSteps）；另两档在前端分页（stepper）。
  */
 export default function WarehouseRecords({ kind }: { kind: WarehouseKind }) {
   const auth = useAuthState(),
@@ -51,14 +51,13 @@ export default function WarehouseRecords({ kind }: { kind: WarehouseKind }) {
   // 安排送货窗口：页头进来什么都没选（先选客户），可发货里勾好的带着那几行
   const [planning, setPlanning] = useState<{ preset?: PlanPreset } | null>(null);
   const list = useWarehouseList(kind, auth?.actor?.id);
-  const { archivedScope, filtered, scope } = list;
+  const { archivedScope, scope } = list;
   // 详情、按钮和办理和单据页同一套（useFlowDesk）；已归档这一档的行本身就是单据
   const desk = useFlowDesk({
     kind,
     setKind: () => {},
     dialogOnly: false,
     rows: list.archivedRows,
-    archived: true,
     revision: list.revision,
     shownRows: archivedScope ? list.pageRows.filter(isFlowDoc) : [],
     showBoard: false,
@@ -67,8 +66,21 @@ export default function WarehouseRecords({ kind }: { kind: WarehouseKind }) {
     setNotice: notify,
   });
   const { open, openError } = useWarehouseView(kind, list, desk);
-  const purchaseOf: PurchaseLookup = (l) => purchaseOfLine(list.purchases, l);
   const error = openError || list.error || desk.error;
+  const archivedSteps = usePagedSteps({
+    rows: list.archivedRows,
+    current: desk.view?.id,
+    page: list.page,
+    total: list.total,
+    setPage: list.setPage,
+    open,
+  });
+  const steps = archivedScope
+    ? archivedSteps
+    : stepper(list.filtered, docIdOf, desk.view?.id, (r, i) => {
+        open(r);
+        list.setPage(Math.floor(i / LIST_PAGE_SIZE) + 1);
+      });
   return (
     <div className="arrival-warehouse">
       <WarehouseHeading
@@ -95,16 +107,9 @@ export default function WarehouseRecords({ kind }: { kind: WarehouseKind }) {
         desk={desk}
         canEdit={canEdit}
         open={open}
-        purchaseOf={purchaseOf}
         plan={() => setPlanning({})}
       />
-      <FlowDocView
-        desk={desk}
-        {...stepper(filtered, docIdOf, desk.view?.id, (r, i) => {
-          open(r);
-          list.setPage(Math.floor(i / LIST_PAGE_SIZE) + 1);
-        })}
-      />
+      <FlowDocView desk={desk} {...steps} />
       <FlowDeskDialogs desk={desk} />
       {planning && (
         <Suspense fallback={null}>
@@ -187,7 +192,6 @@ function WarehouseListBody({
   desk,
   canEdit,
   open,
-  purchaseOf,
   plan,
 }: {
   kind: WarehouseKind;
@@ -195,10 +199,9 @@ function WarehouseListBody({
   desk: FlowDesk;
   canEdit: boolean;
   open: (row: WarehouseRow) => void;
-  purchaseOf: PurchaseLookup;
   plan: () => void;
 }) {
-  const { archivedScope, filtered, scope } = list;
+  const { archivedScope, scope } = list;
   const searched = !!(list.q || list.filterCount);
   const reading = list.busy || (archivedScope && list.archivedLoading);
   return (
@@ -206,13 +209,12 @@ function WarehouseListBody({
       <WarehouseTable
         kind={kind}
         rows={list.pageRows}
-        purchaseOf={purchaseOf}
-        partyName={(r) => partyOf(r) || desk.labelRow(r)}
+        partyName={(r) => flowLists.partyOf(r) || desk.labelRow(r)}
         selected={(r) => !!desk.view && desk.view.id === (archivedScope ? r.id : docIdOf(r))}
         // 已归档的打开单据详情（恢复、删除在那里），另两档打开仓库的面板
         open={open}
       />
-      {!filtered.length && (
+      {!list.pageRows.length && (
         <ListEmpty
           text={reading ? loadingText() : emptyText(kind, searched, scope)}
           busy={list.busy}
@@ -232,7 +234,7 @@ function WarehouseListBody({
           }
         />
       )}
-      <Pagination page={list.page} total={filtered.length} pageSize={LIST_PAGE_SIZE} onChange={list.setPage} />
+      <Pagination page={list.page} total={list.total} pageSize={LIST_PAGE_SIZE} onChange={list.setPage} />
       {!list.full && list.recentFrom && scope === 'all' && (
         <p className="help-text record-recent-note">
           列出的是还要处理的和 {list.recentFrom} 以后的{kind === 'arrival' ? '到货' : '送货'}记录。

@@ -115,9 +115,6 @@
 .sales-line-table.line-table td:last-child {
   width: auto;
 }
-.sales-line-table .sales-line-main > td {
-  border-bottom: 0;
-}
 .sales-line-table tbody {
   border-bottom: 1px solid var(--border);
 }
@@ -269,9 +266,6 @@
   .sales-line-table td.sales-col-amount {
     grid-column: 2 / -1;
   }
-  .sales-line-table td.num input {
-    text-align: left;
-  }
   .sales-line-table td.num output {
     text-align: left;
   }
@@ -348,12 +342,6 @@
 }
 .sales-more-info[open] > summary::before {
   transform: rotate(90deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sales-more-info > summary::before {
-    transition: none;
-  }
 }
 
 @media (max-width: 700px) {

@@ -45,7 +45,7 @@ export default function WarehouseHeading({ kind, records, batches, canEdit, open
           onClick: () => (location.hash = pageHref('ai-import', { mode: 'arrival' })),
         }
       }
-      moreLabel="到货的其他操作"
+      moreLabel="到货的更多操作"
       // 有采购单的货都在“待到货”里按订货单登记；这里只登记不挂采购单的（多送、样品）
       more={[arrival && { label: '登记没有采购单的到货', disabled: opening, onClick: begin }]}
     />

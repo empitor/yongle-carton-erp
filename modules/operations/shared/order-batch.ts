@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { MONTH_DAY_START, dateSchema } from '../../core/shared/index.js';
 import type { SpecFields } from '../../sales/shared/index.js';
 import { noteText, sumMoney } from './operations.js';
-import { priceFromE4, priceToE4, quantityString, quantityUnits, quantityText } from '../../core/shared/index.js';
+import { priceFromE4, priceToE4, quantityString, quantityUnits, quantityText, type PriceBasis } from '../../core/shared/index.js';
 import { specLine } from './display-text.js';
 import { NO_DUE_DATE, arrivalTimeSchema } from './schedule.js';
 import { MAX_RECEIVE_ROWS, MAX_SCHEDULE_ENTRIES } from './limits.js';
@@ -25,7 +25,7 @@ export type BatchSourceLine = SpecFields & {
   id: number;
   name: string;
   unit: string;
-  priceBasis?: string | null;
+  priceBasis: PriceBasis;
   unitPrice?: string | null;
   notes?: string | null;
   quantityUnits: number;
@@ -69,7 +69,7 @@ type BatchRow = {
   name: string;
   specification: string;
   unit: string;
-  priceBasis: string | null;
+  priceBasis: PriceBasis;
   unitPrice: string | null;
   orderedUnits: number;
   receivedUnits: number;
@@ -115,7 +115,7 @@ export function batchRowKey(l: BatchKeySource) {
     clean(l.material),
     clean(l.flute),
     clean(l.unit),
-    clean(l.priceBasis) || 'quantity',
+    l.priceBasis,
     priceKey(l.unitPrice),
   ]);
 }
@@ -139,7 +139,7 @@ export function batchRows(lines: BatchSourceLine[], schedule: ScheduleEntry[] = 
       name: first.name,
       specification: batchSpecification(first),
       unit: first.unit,
-      priceBasis: first.priceBasis ?? null,
+      priceBasis: first.priceBasis,
       unitPrice: first.unitPrice ?? null,
       orderedUnits,
       receivedUnits,

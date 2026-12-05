@@ -14,6 +14,7 @@ import { FinanceCashAccounts } from './cash/cash-accounts.js';
 import { centsText } from '../../core/shared/index.js';
 import { FinanceDue } from './parties/due.js';
 import { periodOf } from './base/days.js';
+import { readFinanceSettings } from './base/settings.js';
 
 /**
  * 读工具返回里单位是“分”的字段，按字段名逐个列出，不再按名字里的片段猜：
@@ -147,7 +148,7 @@ function readFinanceRaw(
         pageSize,
       });
       return {
-        ...new FinanceParties(store).obligations(user, { ...paging, partyId: q.partyId, kind }),
+        ...new FinanceParties(store).obligations(user, { ...paging, partyId: q.partyId, kind, date: q.date }),
         byParty: {
           date: q.date ?? today(),
           rows: held.rows.map((r) => ({
@@ -169,6 +170,8 @@ function readFinanceRaw(
       };
     }
     case 'finance.ledger':
+      // 没启用时账簿是空的一页（页面用），助手要说清是没启用、不是没有发生额
+      if (!readFinanceSettings(store.db).start_period) financeError('财务还没启用，启用后才有凭证和账簿。', 409);
       return new FinanceBooks(store).read(user, 'detail', {
         ...paging,
         period,

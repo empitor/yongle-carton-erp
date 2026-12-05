@@ -122,7 +122,7 @@ test('只保存一条分录时，凭证接口返回 400 和中文提示', async 
     const response = await h.post('/finance/vouchers', { ...voucher, entries: voucher.entries.slice(0, 1) });
     assert.equal(response.status, 400);
     const { message } = z.object({ message: z.string() }).parse(await response.json());
-    assert.equal(message, '至少填写两条分录。');
+    assert.equal(message, '分录：至少填写两条分录');
     assert.equal(new FinanceLedger(store).list(maker, {}).filteredRecords, 0);
   } finally {
     await h.close();

@@ -3,7 +3,7 @@ import type { Actor, Store } from '../../../core/server/index.js';
 import { canEnterSuperMode, requireSuperModeFor } from '../../../core/server/index.js';
 import { quantityUnits, quantityString } from '../../../core/shared/index.js';
 import { salesForFlow, effectiveOrder, type Order } from '../../../sales/shared/index.js';
-import { flowForOverview, type FlowDocument } from '../../shared/index.js';
+import { flowForOverview, type FlowDocView, type FlowDocument } from '../../shared/index.js';
 import { deliverySites } from '../../shared/delivery-plan.js';
 import { fail, type DeliveryLine, type LineCheck } from '../documents/base.js';
 import { completeDeliveryLine } from './delivery-line-facts.js';
@@ -56,6 +56,14 @@ export function deliveryDestination(store: Store, input: Pick<Delivery, 'custome
   if (input.siteId === null) return deliverySites.snapshot(salesForFlow.defaultCustomerSite(sites));
   const site = sites.find((s) => s.id === input.siteId) ?? fail('所选收货厂区不属于这个客户。', 400);
   return deliverySites.snapshot(site);
+}
+
+/**
+ * 保存送货单（新建或改）时写进单据的收货信息：照 deliveryDestination 按所选厂区取。唯一的例外：原单没挂厂区、
+ * 有手填的收货信息，这次客户没换、也没选厂区，就留着原单那份（deliverySites.keptFor，编辑窗显示用同一个判断）。
+ */
+export function savedDestination(store: Store, input: Pick<Delivery, 'customerId' | 'siteId'>, before: FlowDocView | null, includeArchived: boolean) {
+  return deliverySites.keptFor(before?.kind === 'delivery' ? before : null, input) ?? deliveryDestination(store, input, includeArchived);
 }
 
 export function checkDelivery(ctx: LineCheck<DeliveryLine>, v: Delivery) {

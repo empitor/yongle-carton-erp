@@ -18,7 +18,7 @@ import { wecomProtocol } from './wecom.js';
 import { feishuProtocol } from './feishu.js';
 import { dingtalkProtocol } from './dingtalk.js';
 import type { Store } from '../../../core/server/index.js';
-import { InboxService } from '../service.js';
+import { hasIncoming, storeIncoming } from '../incoming.js';
 
 /** 测试和预览把请求、WebSocket 换成本机假服务端；生产都不传。 */
 export type BotManagerOptions = {
@@ -81,11 +81,10 @@ export class BotManager {
  * 装配和预览实例都用它；fakes 只给测试和预览把请求、WebSocket 换成本机假服务端，生产不传。
  */
 export function inboxBots(store: Store, settings: BotSettings, fakes: Omit<BotManagerOptions, 'ingest' | 'exists'> = {}) {
-  const inbox = new InboxService(store);
   return new BotManager(settings, {
     ...fakes,
-    ingest: (incoming) => inbox.ingest(incoming),
-    exists: (channel, externalId) => inbox.has(channel, externalId),
+    ingest: (incoming) => storeIncoming(store, incoming),
+    exists: (channel, externalId) => hasIncoming(store, channel, externalId),
   });
 }
 

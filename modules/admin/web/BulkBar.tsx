@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { RotateCcw, Trash2 } from 'lucide-react';
+import { SelectionBar } from '../../core/web/index';
 import { dataManagementFieldName } from '../shared/managed-fields.js';
 import { isFlowKind } from '../../flow/shared/index.js';
 import type { DataAction, ListedRecord } from './record-types';
@@ -19,9 +18,14 @@ const batchFields = (module: string, chosen: ListedRecord[]) => [
         : []),
 ];
 
+/** 批量修改那一行选的字段和填的值：选择条收起后留着，下次勾选接着用（由数据管理窗口保管） */
+export type BatchDraft = { key: string; value: string };
+
 /**
- * 选中几条以后出现的一排操作：归档、恢复、批量修改、删除、清除选择；
- * 点了“批量修改”下面再出一行：选字段、填新值，“核对并批量保存”先弹确认窗（由数据管理窗口弹）。
+ * 选中几条以后的选择条（全站的 SelectionBar）：主按钮“批量修改”（AI 识别文件没有），
+ * “更多”里批量归档、批量恢复，分隔线下批量删除，再是“清除选择”。
+ * 点了“批量修改”选择条上面再出一行：选字段、填新值，“核对并批量保存”先弹确认窗（由数据管理窗口弹）。
+ * 数据管理窗口把它放进窗口底栏（ManagementDialog 的 footer），不压住列表。
  */
 export default function BulkBar({
   module,
@@ -32,6 +36,8 @@ export default function BulkBar({
   clear,
   batch,
   setBatch,
+  draft,
+  setDraft,
   confirmBatch,
 }: {
   module: string;
@@ -44,45 +50,27 @@ export default function BulkBar({
   /** “批量修改”那一行开没开：办完一件事由数据管理窗口收起 */
   batch: boolean;
   setBatch: (open: boolean) => void;
+  draft: BatchDraft;
+  setDraft: (draft: BatchDraft) => void;
   confirmBatch: (patch: Record<string, string>) => void;
 }) {
-  // 选的字段和填的值：没选中记录时这一排不显示，但留着上次填的
-  const [batchKey, setBatchKey] = useState('notes'),
-    [batchValue, setBatchValue] = useState('');
-  if (!chosen.length) return null;
+  const fields = batchFields(module, chosen);
+  // 换了模块或勾选，上次选的字段这回不能改了，就改备注
+  const key = fields.includes(draft.key) ? draft.key : 'notes';
+  // 填值那一行开着时下一步是“核对并批量保存”，“批量修改”退成次要（一块区域只一个实心主按钮）
+  const edit =
+    module === 'workspaces' ? undefined : { label: '批量修改', pressed: batch, onClick: () => setBatch(!batch) };
   return (
-    <>
-      <div className="adm-data-bulk">
-        <strong>已选 {chosen.length} 条</strong>
-        <button className="secondary" disabled={busy} onClick={() => act('archive', chosen)}>
-          归档
-        </button>
-        <button className="secondary" disabled={busy} onClick={() => act('restore', chosen)}>
-          <RotateCcw size={14} aria-hidden="true" />
-          恢复
-        </button>
-        {module !== 'workspaces' && (
-          <button className="secondary" aria-pressed={batch} onClick={() => setBatch(!batch)}>
-            批量修改
-          </button>
-        )}
-        <button className="danger" disabled={busy} onClick={() => remove(chosen)}>
-          <Trash2 size={14} aria-hidden="true" />
-          删除
-        </button>
-        <button className="adm-data-clear" onClick={clear}>
-          清除选择
-        </button>
-      </div>
+    <div className="adm-data-selection">
       {batch && (
         <div className="adm-data-batch">
           <span>把选中的记录的</span>
           <select
             aria-label="批量修改字段"
-            value={batchKey}
-            onChange={(e) => setBatchKey(e.target.value)}
+            value={key}
+            onChange={(e) => setDraft({ ...draft, key: e.target.value })}
           >
-            {batchFields(module, chosen).map((k) => (
+            {fields.map((k) => (
               <option key={k} value={k}>
                 {dataManagementFieldName(k, '', module)}
               </option>
@@ -91,14 +79,26 @@ export default function BulkBar({
           <span>改为</span>
           <input
             aria-label="批量修改值"
-            value={batchValue}
-            onChange={(e) => setBatchValue(e.target.value)}
+            value={draft.value}
+            onChange={(e) => setDraft({ ...draft, value: e.target.value })}
           />
-          <button className="primary" onClick={() => confirmBatch({ [batchKey]: batchValue })}>
+          <button className="primary" onClick={() => confirmBatch({ [key]: draft.value })}>
             核对并批量保存
           </button>
         </div>
       )}
-    </>
+      <SelectionBar
+        count={chosen.length}
+        unit="条"
+        primary={batch ? undefined : edit}
+        secondary={batch ? edit : undefined}
+        more={[
+          { label: '批量归档', disabled: busy, onClick: () => act('archive', chosen) },
+          { label: '批量恢复', disabled: busy, onClick: () => act('restore', chosen) },
+          { label: '批量删除', danger: true, disabled: busy, onClick: () => remove(chosen) },
+        ]}
+        onClear={clear}
+      />
+    </div>
   );
 }

@@ -93,8 +93,7 @@
 }
 /* 顶栏：搜索之外都是次要操作，高度一致 */
 .topbar-right button,
-.topbar-right select,
-.topbar-right .theme-switcher {
+.topbar-right select {
   height: 32px;
   min-height: 32px;
   font-size: var(--text-sm);
@@ -172,7 +171,8 @@
   max-width: 240px;
   color: var(--ink);
 }
-.topbar-right .account-menu > button {
+.topbar-right .account-menu > button,
+.topbar-right .account-menu-group > button {
   display: flex;
   width: 100%;
   height: auto;

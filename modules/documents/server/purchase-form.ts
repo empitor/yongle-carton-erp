@@ -78,8 +78,8 @@ function purchaseRow(r: Row, i: number) {
     joinSpecification(l.specification, formatStockSize(l), l.material === r.name ? '' : l.material, l.flute),
     r.unit,
     quantityString(r.orderedUnits),
-    // 单价和计价单位和界面同一个写法（priceText：2.7600 → “2.76 元/m²”）；没写计价方式的按数量计，照原来写“元/单位”
-    r.unitPrice == null ? UNPRICED_TEXT : priceText(r.unitPrice, r.priceBasis === 'area' ? 'area' : 'quantity', r.unit),
+    // 单价和计价单位和界面同一个写法（priceText：2.7600 → “2.76 元/m²”）
+    r.unitPrice == null ? UNPRICED_TEXT : priceText(r.unitPrice, r.priceBasis, r.unit),
     r.amount == null ? UNPRICED_TEXT : displayAmount(r.amount),
   ];
 }

@@ -1,7 +1,6 @@
-import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
-import { errorMessage, type RecordSort } from '../shared/index';
-import { listen } from './events';
-import { LIST_PAGE_SIZE } from './ListLayout';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { DEFAULT_PAGE_SIZE, errorMessage, type RecordSort } from '../shared/index';
+import { useBusinessRevision } from './data-hooks';
 
 /** 提供时由服务端分页和排序，rows 只是当前页。 */
 export type RecordPaging = {
@@ -25,7 +24,8 @@ export type LifecycleOptions = {
 };
 export const recordLabel = (row: SelectRow) => row.number ?? row.name ?? String(row.id);
 type SetView<R> = (row: R | null | ((current: R | null) => R | null)) => void;
-type Edge = RefObject<'first' | 'last' | null>;
+/** 由服务端分页的列表：这一页的页码、筛出一共多少条、翻页 */
+type PageTurn = { page: number; total: number; onPage: (page: number) => void };
 /** 按一条读这一类记录（业务模块提供），由列表传进来：读回来的就是列表里那种行 */
 type ReadRow<R> = (id: number | string) => Promise<R>;
 
@@ -70,41 +70,80 @@ function useRouteRecord<R extends SelectRow>(
   }, [entity, routeHash, routeId]);
 }
 
+/** 翻页那一刻记下的：新一页到了选首行还是末行，和当时这一页的行编号 */
+type PendingEdge = { at: 'first' | 'last'; from: string };
+const rowIdsOf = (rows: readonly { id: number }[]) => rows.map((r) => r.id).join(',');
 /**
- * 详情跟着数据走：订单、采购单被生产、送货或确认改变后按主键重读（这张单可能已不在当前筛选结果里）；
- * 列表换了一份时换成新的那一行；面板切到页边翻了页的，新一页到达后选首行或末行。
+ * 页边翻页的判断（usePageEdge 用）：mark 记下翻页那一刻；arrived 看新一页到了没有，到了给要选的那一行。
+ * 行编号和翻页那一刻不一样了才算到了：调用方每次渲染都新建数组、内容还是旧的这一页时不算，不会选成旧一页的首行。
  */
-function useFollowRows<R extends SelectRow>(o: {
-  entity: string;
-  read: ReadRow<R>;
-  rows: R[];
-  view: R | null;
-  setView: SetView<R>;
-  pendingEdge: Edge;
-  refreshDetail?: boolean;
-}) {
-  const { entity, rows, view, setView, pendingEdge } = o;
-  const replace = useEffectEvent(setView),
-    reread = useEffectEvent(o.read);
-  useEffect(() => {
-    if (!view?.id || !o.refreshDetail) return;
-    const refresh = () =>
-      void reread(view.id)
-        .then((fresh: R) => replace((v) => (v?.id === fresh.id ? fresh : v)))
-        // 后台重读没读到（断网、刚被删）：详情留着原来那条，列表重读会带出最新的情况，不另外提示
-        .catch(() => {});
-    return listen('erp-business-changed', refresh);
-  }, [view?.id, entity, o.refreshDetail]);
-  // 只跟着 rows 换：页边要选的首行、末行和 setView 用当时最新的
-  const follow = useEffectEvent((list: R[]) => {
-    if (pendingEdge.current && list.length) {
-      setView(pendingEdge.current === 'first' ? list[0] : list[list.length - 1]);
-      pendingEdge.current = null;
-      return;
-    }
-    setView((current) => (current ? list.find((r) => r.id === current.id) || current : null));
+export const pageEdge = {
+  mark: (delta: number, rows: readonly { id: number }[]): PendingEdge => ({ at: delta > 0 ? 'first' : 'last', from: rowIdsOf(rows) }),
+  arrived<R extends { id: number }>(pending: PendingEdge | null, rows: readonly R[]): R | undefined {
+    if (!pending || !rows.length || rowIdsOf(rows) === pending.from) return undefined;
+    return pending.at === 'first' ? rows[0] : rows[rows.length - 1];
+  },
+};
+
+/**
+ * 详情面板的上一条、下一条走到了这一页的边上：由服务端分页的翻一页，新一页读到后选首行或末行（按行编号认新一页，见 pageEdge）。
+ * paging 不给（不分页的）到了边上不动。返回 turn(delta)：往前（-1）或往后（1）翻。记录列表和单据页、到货送货页“已归档”档共用。
+ */
+export function usePageEdge<R extends { id: number }>(rows: readonly R[], open: (row: R) => void, paging: PageTurn | undefined) {
+  const edge = useRef<PendingEdge | null>(null);
+  const follow = useEffectEvent((list: readonly R[]) => {
+    const row = pageEdge.arrived(edge.current, list);
+    if (!row) return;
+    edge.current = null;
+    open(row);
   });
   useEffect(() => follow(rows), [rows]);
+  return (delta: number) => {
+    const target = (paging?.page ?? 0) + delta;
+    if (!paging || target < 1 || target > Math.ceil(paging.total / DEFAULT_PAGE_SIZE)) return;
+    edge.current = pageEdge.mark(delta, rows);
+    paging.onPage(target);
+  };
+}
+
+/**
+ * 业务数据变了（revision 变了）：打开着的那条按编号重读，换成读到的（它可能已不在眼前这一页、这份筛选结果里）。
+ * 只看变的那一刻打开着哪一条。读不到时 closeMissing 为真就关掉详情（已经删掉的），
+ * 不然留着原来那条（断网、刚被删：列表重读会带出最新的情况，不另外提示）。记录列表和单据页、到货送货页共用。
+ */
+export function useFreshView<R extends { id: number }>(o: {
+  viewId: number | null | undefined;
+  read: (id: number) => Promise<R>;
+  setView: SetView<R>;
+  revision: unknown;
+  closeMissing?: boolean;
+}) {
+  const reread = useEffectEvent(() => {
+    const id = o.viewId;
+    if (!id) return;
+    let active = true;
+    o.read(id)
+      .then((fresh) => active && o.setView((v) => (v?.id === id ? fresh : v)))
+      .catch(() => active && o.closeMissing && o.setView((v) => (v?.id === id ? null : v)));
+    return () => {
+      active = false;
+    };
+  });
+  useEffect(() => reread(), [o.revision]);
+}
+
+/**
+ * 详情跟着数据走：订单、采购单被生产、送货或确认改变后按主键重读（refreshDetail，这张单可能已不在当前筛选结果里）；
+ * 列表换了一份时换成新的那一行。
+ */
+function useFollowRows<R extends SelectRow>(o: { read: ReadRow<R>; rows: R[]; view: R | null; setView: SetView<R>; refreshDetail?: boolean }) {
+  const [revision] = useBusinessRevision();
+  useFreshView({ viewId: o.view?.id, read: o.read, setView: o.setView, revision: o.refreshDetail ? revision : null });
+  // 只跟着 rows 换：setView 用当时最新的
+  const follow = useEffectEvent((list: R[]) =>
+    o.setView((current) => (current ? list.find((r) => r.id === current.id) || current : null)),
+  );
+  useEffect(() => follow(o.rows), [o.rows]);
 }
 
 /**
@@ -132,9 +171,9 @@ export function useRecordSelection<R extends SelectRow>(o: {
     setMessageState(text ? { text, tone } : null);
   const page = paging?.page ?? localPage,
     filteredTotal = paging?.total ?? rows.length;
-  const pendingEdge: Edge = useRef<'first' | 'last' | null>(null);
   useRouteRecord(entity, o.read, o.routeId, { open: setView, message: setMessage });
-  useFollowRows({ entity, read: o.read, rows, view, setView, pendingEdge, refreshDetail: o.refreshDetail });
+  useFollowRows({ read: o.read, rows, view, setView, refreshDetail: o.refreshDetail });
+  const turnPage = usePageEdge(rows, setView, paging && { page, total: filteredTotal, onPage: paging.onPage });
   // 范围或筛选变了才清；setMessage、setView 用当时最新的
   const reset = useEffectEvent(() => {
     setSelected([]);
@@ -147,7 +186,7 @@ export function useRecordSelection<R extends SelectRow>(o: {
   const rowIds = rows.map((r) => r.id).join(',');
   const prune = useEffectEvent(() => {
     setSelected((s) => s.filter((id) => rows.some((r) => r.id === id)));
-    setPage((p) => Math.min(p, Math.max(1, Math.ceil(rows.length / LIST_PAGE_SIZE))));
+    setPage((p) => Math.min(p, Math.max(1, Math.ceil(rows.length / DEFAULT_PAGE_SIZE))));
   });
   useEffect(() => prune(), [rowIds]);
   /** 面板上一条、下一条：到本页边上时由服务端分页的翻一页，新一页到了再选首行或末行 */
@@ -156,13 +195,10 @@ export function useRecordSelection<R extends SelectRow>(o: {
       next = o.sortedRows[index + delta];
     if (next) {
       setView(next);
-      if (!paging) setPage(Math.floor((index + delta) / LIST_PAGE_SIZE) + 1);
+      if (!paging) setPage(Math.floor((index + delta) / DEFAULT_PAGE_SIZE) + 1);
       return;
     }
-    const target = page + delta;
-    if (!paging || index < 0 || target < 1 || target > Math.ceil(filteredTotal / LIST_PAGE_SIZE)) return;
-    pendingEdge.current = delta > 0 ? 'first' : 'last';
-    paging.onPage(target);
+    if (index >= 0) turnPage(delta);
   };
   return {
     view,

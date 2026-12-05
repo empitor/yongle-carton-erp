@@ -5,6 +5,7 @@ import './ledger/deletion-inventory.js';
 import './sales-hooks.js';
 import './core-hooks.js';
 import { balances } from './ledger/read-balances.js';
+import { ledgerMismatches, sourceMovementTotals } from './ledger/ledger-checks.js';
 import {
   adjustmentHeads, adjustmentIdsThrough, adjustmentTexts, deliverySourceIds, deliveryTotals, latestReversalDates,
   maxMovementRowid, movements, originalMovements, recentOutboundNotes, reversalsThrough, sourceMovements, sourceTotals,
@@ -12,20 +13,20 @@ import {
 import { supplierNames, supplierOptions } from './ledger/read-parties.js';
 import { lineOrderId } from './ledger/purchase-rows.js';
 import {
-  archivedPurchaseIds, countPurchases, purchaseLineDocuments, purchaseLineLinks, purchaseLineReceived,
+  archivedPurchaseIds, countPurchases, openPurchaseIds, purchaseLineDocuments, purchaseLineLinks, purchaseLineReceived,
   purchaseLines, purchaseOrderLinks, relatedPurchaseIds, suppliersOfPurchaseLines,
 } from './ledger/read-purchases.js';
 import {
-  batchMembers, movementScope, namedVersions, numberedVersions, referenceSnapshots, stockDigestRows,
+  batchMembers, emptyRawIds, movementScope, namedVersions, numberedVersions, referenceSnapshots, stockDigestRows,
   stockVersionForRaw, stockVersions, versionsFor,
 } from './ledger/lookups.js';
 
 export const operationsReads = {
   supplierNames, supplierOptions, purchaseLines, adjustmentHeads, adjustmentTexts, latestReversalDates, movements,
   balances, originalMovements, reversalsThrough, adjustmentIdsThrough, maxMovementRowid, deliverySourceIds,
-  deliveryTotals, suppliersOfPurchaseLines, archivedPurchaseIds, purchaseOrderLinks, relatedPurchaseIds, countPurchases,
+  deliveryTotals, suppliersOfPurchaseLines, archivedPurchaseIds, purchaseOrderLinks, relatedPurchaseIds, countPurchases, openPurchaseIds,
   purchaseLineDocuments, purchaseLineLinks, purchaseLineReceived, batchMembers, stockDigestRows, stockVersionForRaw, versionsFor,
-  recentOutboundNotes, sourceMovements, sourceTotals,
+  recentOutboundNotes, sourceMovements, sourceTotals, sourceMovementTotals, ledgerMismatches, emptyRawIds,
 };
 export const operationsForAssistant = { movementScope, namedVersions, numberedVersions, stockVersions };
 export const operationsForFlow = { lineOrderId, movementDeletion, deletionIds, referenceSnapshots };

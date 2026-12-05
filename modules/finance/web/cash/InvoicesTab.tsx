@@ -4,7 +4,7 @@ import { MatchingSection, TaxSection } from './InvoiceSections';
 import InvoicePanel from './InvoicePanel';
 import { invoiceStateName } from './shared';
 import { listInvoices, saveInvoice } from './cash-api';
-import { today } from '../../../core/shared/index';
+import { today, fieldRegistry } from '../../../core/shared/index';
 import { PeriodInput, type HeadFn } from '../layout';
 import { FinList } from '../table';
 import { FormDialog } from '../FormDialog';
@@ -29,10 +29,10 @@ const invoiceColumns: Col<InvoiceRow>[] = [
   col('type', '类型', { priority: 'low' }),
   col('party_name', '往来单位', { wrap: true }),
   col('status', '状态', { render: (r) => invoiceStateName(r.status) }),
-  col('net', '不含税', { money: true, priority: 'low' }),
+  col('net', fieldRegistry.unitLabel('不含税', '元'), { money: true, priority: 'low' }),
   col('rate', '税率', { num: true, render: (r) => r.rate + '%', priority: 'low' }),
-  col('tax', '税额', { money: true, priority: 'mid' }),
-  mon('gross', '价税合计'),
+  col('tax', fieldRegistry.unitLabel('税额', '元'), { money: true, priority: 'mid' }),
+  mon('gross', fieldRegistry.unitLabel('价税合计', '元')),
 ];
 
 /** 新建销项或进项发票；带原件的先上传原件。保存后打开它的详情 */
@@ -70,10 +70,10 @@ function InvoiceDialog({
           partyKind: direction === 'sale' ? 'customer' : 'supplier',
         },
         { name: 'taxId', label: '税号', section: '哪张发票' },
-        { name: 'net', label: '不含税 / 元', type: 'money', required: true, section: '票面金额' },
+        { name: 'net', label: fieldRegistry.unitLabel('不含税', '元'), type: 'money', required: true, section: '票面金额' },
         { name: 'rate', label: '税率（%）', required: true, section: '票面金额' },
-        { name: 'tax', label: '税额 / 元', type: 'money', required: true, section: '票面金额' },
-        { name: 'gross', label: '价税合计 / 元', type: 'money', required: true, section: '票面金额' },
+        { name: 'tax', label: fieldRegistry.unitLabel('税额', '元'), type: 'money', required: true, section: '票面金额' },
+        { name: 'gross', label: fieldRegistry.unitLabel('价税合计', '元'), type: 'money', required: true, section: '票面金额' },
         {
           name: 'originalId',
           label: '红票对应的蓝票编号',
@@ -144,7 +144,7 @@ export default function InvoicesTab({ head }: { head: HeadFn }) {
         <InvoicePanel
           id={selected}
           close={() => setSelected(null)}
-          {...stepper(rows, (r) => r.id, selected, (r) => setSelected(r.id))}
+          steps={stepper(rows, (r) => r.id, selected, (r) => setSelected(r.id))}
         />
       )}
       {dialog && <InvoiceDialog direction={direction} close={() => setDialog(false)} saved={setSelected} />}

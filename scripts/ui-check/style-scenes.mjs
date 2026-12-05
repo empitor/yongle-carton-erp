@@ -1,7 +1,8 @@
 // 样式比对要走的页面和状态（style-compare.mjs 用）。只打开、点开、再关掉，不保存任何东西；
 // 唯一的写入在准备阶段（setupActions，只在电脑浅色里、各模式开跑之前）：启用财务、给助手留一段带确认卡片的对话。
 // 每个状态：{ id, hash, act?(page), modes? }。act 抛错就记成“造不出来”，接着跑下一个。
-// 基础件和业务的状态在 style-scenes-more.mjs，按钮的四种状态在 style-scenes-states.mjs，小动作在 style-act.mjs。
+// 基础件和业务的状态、打印的样子在 style-scenes-more.mjs，按钮的四种状态和别的悬停在 style-scenes-states.mjs，
+// 小动作在 style-act.mjs。
 import {
   api,
   dialog,
@@ -15,8 +16,8 @@ import {
   press,
   visible,
 } from './style-act.mjs';
-import { baseScenes, businessScenes } from './style-scenes-more.mjs';
-import { buttonStateScenes } from './style-scenes-states.mjs';
+import { baseScenes, businessScenes, printScenes } from './style-scenes-more.mjs';
+import { buttonStateScenes, hoverScenes } from './style-scenes-states.mjs';
 
 const pages = [
   ['首页', '#'],
@@ -170,6 +171,8 @@ export const scenes = [
   ...baseScenes,
   ...businessScenes,
   ...buttonStateScenes,
+  ...hoverScenes,
+  ...printScenes,
 ];
 
 /** 登录前的状态（每种模式各截一次，登录之前）：登录页；记住了两个账号的登录页 */

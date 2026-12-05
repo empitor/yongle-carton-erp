@@ -9,7 +9,7 @@ import { FinanceOverview } from '../server/reports/overview.js';
 import { FinanceDue } from '../server/parties/due.js';
 import { FinanceStatements } from '../server/parties/statements.js';
 import { FinanceEventVouchers } from '../server/events/event-voucher.js';
-import { readFinanceTool } from '../server/index.js';
+import { readFinanceTool } from '../server/assistant.js';
 import { maker, newSettings, postDrafts, physical, deliveryDoc, event, obligation, obligationRow, funds } from '../../../tests/finance/finance-fixture.js';
 import { z } from 'zod';
 

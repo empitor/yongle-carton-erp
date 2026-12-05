@@ -4,61 +4,15 @@
   border: 1px solid var(--warning-border) !important;
   color: var(--warning) !important;
 }
-.theme-switcher svg {
-  flex-shrink: 0;
-  color: var(--accent-ink);
-}
-.theme-switcher option {
-  background: var(--surface);
-}
-
-@media (max-width: 700px) {
-  .theme-switcher select {
-    max-width: 96px;
-  }
-}
-
-/* 账号菜单里的“外观”：主题切换从顶栏搬到这里 */
-.account-menu-theme {
+/* 账号菜单里的“外观”小标题：和下面三个单选项（跟随系统、浅色、深色）包在一组里，读屏按它念组名 */
+.account-menu-group {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  min-height: 36px;
-  padding: var(--space-2xs) var(--space-sm);
+  flex-direction: column;
+}
+.account-menu-theme {
+  padding: var(--space-2xs) var(--space-sm) 0;
   color: var(--text-secondary);
-  font-size: var(--text-sm);
-  white-space: nowrap;
-}
-.account-menu-theme .theme-switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  margin: 0;
-}
-.account-menu-theme .theme-switcher select {
-  min-height: 30px;
-  font-size: var(--text-sm);
-}
-.theme-switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2xs);
-  border: 1px solid var(--border);
-  height: 32px;
-  padding: 0 var(--space-2xs);
-  border-color: var(--border-strong);
-  border-radius: var(--r-control);
-  background: none;
-  width: auto;
-}
-.theme-switcher select {
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  padding: 0 var(--space-3xs);
-  font-size: var(--text-sm);
-  width: 92px;
+  font-size: var(--text-xs);
 }
 .account-avatar {
   display: inline-flex;
@@ -125,7 +79,9 @@
   font-size: var(--text-xs);
   color: var(--text-secondary);
 }
-.account-menu > button {
+/* 菜单项：直接放在菜单里的，和“外观”那组单选项（ThemeChoices.tsx 的 .account-menu-group）同一个样子 */
+.account-menu > button,
+.account-menu-group > button {
   display: flex;
   width: 100%;
   height: auto;
@@ -141,14 +97,17 @@
   cursor: pointer;
 }
 /* 电脑上菜单在顶栏右边（shell-2.css 给那里的按钮统一灰底）；手机上菜单挂在页面最外层，按菜单项的样子 */
-.account-menu > button:where(:not(.topbar-right *)) {
+.account-menu > button:where(:not(.topbar-right *)),
+.account-menu-group > button:where(:not(.topbar-right *)) {
   padding: var(--space-2xs) var(--space-sm);
   background: none;
 }
-.account-menu > button:where(:not(.topbar-right *)):hover:not(:disabled) {
+.account-menu > button:where(:not(.topbar-right *)):hover:not(:disabled),
+.account-menu-group > button:where(:not(.topbar-right *)):hover:not(:disabled) {
   background: var(--surface-hover);
 }
-.account-menu > button svg {
+.account-menu > button svg,
+.account-menu-group > button svg {
   color: var(--text-secondary);
 }
 .account-menu > button .nav-count {
@@ -178,7 +137,8 @@
     border-radius: var(--r-panel) var(--r-panel) 0 0;
     border-width: 1px 0 0;
   }
-  .account-menu > button {
+  .account-menu > button,
+  .account-menu-group > button {
     min-height: 44px;
     font-size: var(--text-md);
   }

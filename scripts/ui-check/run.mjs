@@ -3,20 +3,31 @@
 //
 // 用法：
 //   npm run test:ui                     全部流程（发布前跑）
-//   npm run test:ui -- production mobile 只跑这几组；写组名或组里任一流程名都行
+//   npm run test:ui -- production mobile 只跑这几组；写组名、组里任一流程名或系列名（a11y 是三片）都行
 //   npm run test:ui -- --list           列出各组
 //   npm run test:ui -- --port 4201 production  端口从 4201 起（几路同时跑时各用各的一段）
-// 各组用自己的端口（默认 3201 起，不占预览用的 3199/3198）和自己的实例，默认同时跑 6 组（UI_CHECK_JOBS 改）。
+// 各组用自己的实例和两个端口（默认 3201 起，不占预览用的 3199/3198）：本机入口是起始端口 + 组的序号，
+// 从域名访问的入口再往后排一轮（起始端口 + 组数 + 组的序号）。默认同时跑 6 组（UI_CHECK_JOBS 改）。
 // 每组的输出边跑边写进截图目录的 group-<组名>.log，服务端输出写进 group-<组名>-server.log；
 // 流程中途出错时 lib.mjs 在截图目录留 FAIL-<流程>-N.png 和 trace（npx playwright show-trace 回放）。
+// 截图目录在系统临时目录里（erp-ui-check-p<进程号>-…）：跑完（含出错、Ctrl+C）删掉构建和各组的工作目录，
+// 截图、日志、trace 留一天，之后由下次启动时的清残留删（temp-dirs.mjs）。
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, createWriteStream, mkdirSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { appendFileSync, createWriteStream, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { outputWorkParts, ownTempDir, removeDir, sweepLeftovers } from './temp-dirs.mjs';
+import { spawnServer, stopChild } from './processes.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const here = fileURLToPath(new URL('./', import.meta.url));
+/** 正在跑的隔离实例和流程：run.mjs 被 Ctrl+C、结束进程时先停掉它们再退出 */
+const children = new Set();
+function track(child) {
+  children.add(child);
+  child.once('exit', () => children.delete(child));
+  return child;
+}
 
 // 同一组的流程按顺序共用一个实例的状态；不同组互不相干。财务各组开头用接口自己准备前置数据，不依赖别的组。
 // 按大约用时从长到短排：同时跑的组数少于组数时，长的先开跑。
@@ -28,13 +39,20 @@ export const groups = [
   { name: 'mobile', flows: ['mobile', 'app-bridge'], about: '手机宽度；安卓 App 通道：没登录先接通、登录后分享进 AI 导入，几 MB 的文件，超 10MB 不上传，纯财务账号被回绝；返回键按层级（含筛选浮层）；导出订货单经通道保存，存好才改状态、没存成不改；顶栏收起、滑到头只拉伸内容区' },
   { name: 'settings', flows: ['settings'], about: '设置页签、三家机器人已连接、数据管理报错位置、修改历史叫法、批量归档提示、AI 导入导航数字、全站深色和窄窗口' },
   { name: 'finance-more', flows: ['finance-more'], about: '带期初启用、票据到期、预算、员工借款、资产处置、蓝票红票' },
+  { name: 'finance-year', flows: ['year-end'], about: '启用在上一年 12 月：凭证页新建到记账、蓝票确认后红票在确认窗确认、计提成本结转损益和年度利润、12 月结账、下一年 1 月能记账' },
   { name: 'finance-scenes', flows: ['scenes'], about: '已送货未开票、利息接着算、启用前单据、派生凭证撤回和红字冲销；被更正替代的单据说明、同一单号相邻、其他支出的对方科目' },
-  { name: 'operations', flows: ['operations', 'remote', 'stock', 'corrections'], about: '新订单、完工入库、到货更正、退货撤销、助手删除卡片、网关出错、域名模式超级管理员；新建采购单到登记到货、安排送货到导出并出库、出入库和盘点；送货、完工更正和说明编辑（数据管理里也一样）；到货详情同一库存品两行各自的入库数和流水' },
+  { name: 'operations', flows: ['operations', 'shipping', 'display', 'remote', 'stock', 'corrections'], about: '新订单、完工入库、到货更正、退货撤销、助手删除卡片、网关出错、域名模式超级管理员；新建采购单到登记到货、安排送货到导出并出库、出入库和盘点；送货、完工更正和说明编辑（数据管理里也一样）；到货详情同一库存品两行各自的入库数和流水' },
   { name: 'access', flows: ['permission', 'cashier', 'supermode'], about: '业务员看不到财务、设置只有单据模板、自己的记忆照常管，出纳账号；从域名访问改账号和设置要先进超级管理员模式（电脑、手机宽度，横幅图标不挤扁），只读账号没有设置；业务员、只读账号的今日页不发到期提醒请求' },
-  { name: 'production', flows: ['production', 'batches', 'product-editor'], about: '附属品、筛选、订单编辑窗明细和读失败后的“重试”、安排生产、登记完工窗；今日页规格对不上的订单只出现一次；成品批次块和批次备注；产品编辑窗所属客户锁定、能选、读失败，同名确认后按钮换字' },
+  { name: 'production', flows: ['production', 'overview', 'production-page', 'batches', 'product-editor'], about: '附属品、筛选、订单编辑窗明细和读失败后的“重试”、安排生产、登记完工窗；今日页规格对不上的订单只出现一次；成品批次块和批次备注；产品编辑窗所属客户锁定、能选、读失败，同名确认后按钮换字' },
   { name: 'account', flows: ['account', 'busy', 'filing'], about: '账号、改密、登录（“自动登录”的勾只在从域名访问时有）；服务器正忙时自动再试一次；从域名访问时最底部的备案号（安卓 App、Windows 客户端里不显示）' },
   { name: 'records', flows: ['intake', 'records'], about: '收件箱标为已处理和恢复、文件转订单、AI 导入改一格后导入订单；新建客户和供应商、归档页恢复、初始化业务数据（确认窗输错密码被拒、输对才清；最后一步，真清空）' },
-  { name: 'a11y', flows: ['a11y'], about: '无障碍检查（axe）：登录页（本机打开和从域名打开）、今日、订单、仓库、采购、财务概览、数据管理、助手面板各扫一遍，登记（a11y-known.json）之外的违规算失败' },
+  // 无障碍检查一张清单分三片（a11y-shard.mjs 轮流分），写 a11y 三组一起跑
+  ...[1, 2, 3].map((n) => ({
+    name: 'a11y-' + n,
+    series: 'a11y',
+    flows: ['a11y-' + n],
+    about: `无障碍检查（axe）第 ${n} 片：登录页、各列表页、详情、弹窗和样式比对登记的状态（电脑浅色、手机、深色）轮流分三片，登记（a11y-known.json）之外的违规算失败`,
+  })),
 ];
 /** 流程名对应的脚本文件（和本文件在同一目录） */
 export const flowFile = (flow) => 'flow-' + flow + '.mjs';
@@ -46,12 +64,14 @@ function pickGroups(args) {
     process.exit(0);
   }
   const wanted = args.filter((a, i) => !a.startsWith('-') && args[i - 1] !== '--port');
-  const unknown = wanted.filter((w) => !groups.some((g) => g.name === w || g.flows.includes(w)));
+  // 组名、组里的流程名、系列名（几组合成一个系列，例如 a11y）都认
+  const matches = (g, w) => g.name === w || g.series === w || g.flows.includes(w);
+  const unknown = wanted.filter((w) => !groups.some((g) => matches(g, w)));
   if (unknown.length) {
     console.error('没有这个流程：' + unknown.join('、') + '。用 --list 看有哪些。');
     process.exit(1);
   }
-  return wanted.length ? groups.filter((g) => wanted.some((w) => g.name === w || g.flows.includes(w))) : groups;
+  return wanted.length ? groups.filter((g) => wanted.some((w) => matches(g, w))) : groups;
 }
 
 // 3201 以下留给预览（3199/3198/3197）和样式比对（3195），a11y 流程也靠这条认出隔离实例
@@ -70,7 +90,7 @@ function firstPort(args) {
 
 const seconds = (from) => Math.round((Date.now() - from) / 1000) + ' 秒';
 const alive = (port) => fetch(`http://127.0.0.1:${port}/api/auth/state`).then(() => true, () => false);
-async function runGroup(group, port, { dir, baseEnv }) {
+async function runGroup(group, { port, domainPort }, { dir, baseEnv }) {
   // 每组自己的配置目录和本地数据目录，同时跑的实例互不影响；截图都放在同一个目录里，文件名前缀各不相同。
   const own = join(dir, 'group-' + group.name);
   mkdirSync(own, { recursive: true });
@@ -79,6 +99,7 @@ async function runGroup(group, port, { dir, baseEnv }) {
   const env = {
     ...baseEnv,
     UI_CHECK_PORT: String(port),
+    UI_CHECK_DOMAIN_PORT: String(domainPort),
     LOCALAPPDATA: join(own, 'localappdata'),
     ERP_CONFIG_DIR: join(own, 'config'),
     DB_PATH: join(own, 'never-used.sqlite'),
@@ -87,7 +108,7 @@ async function runGroup(group, port, { dir, baseEnv }) {
   if (await alive(port)) return { group, output: '', problems: [`端口 ${port} 已被占用，请先关掉上一个实测实例。`] };
   const from = Date.now();
   const serverLog = createWriteStream(join(dir, 'group-' + group.name + '-server.log'));
-  const server = spawn(process.execPath, ['--import', import.meta.resolve('tsx'), join(here, 'server.mts')], { cwd: dir, env });
+  const server = track(spawnServer({ cwd: dir, env }));
   server.stdout.pipe(serverLog);
   server.stderr.pipe(serverLog);
   const problems = [];
@@ -104,7 +125,7 @@ async function runGroup(group, port, { dir, baseEnv }) {
       const flowFrom = Date.now();
       write(`\n── ${file} ──\n`);
       const { code, signal, text } = await new Promise((resolve) => {
-        const child = spawn(process.execPath, [join(here, file)], { env });
+        const child = track(spawn(process.execPath, [join(here, file)], { env }));
         let text = '';
         // UI_CHECK_TIMES=1 时每行前面标上流程开始后的秒数，找慢在哪一步
         const add = (b) => {
@@ -129,8 +150,8 @@ async function runGroup(group, port, { dir, baseEnv }) {
         if (/ERR: |dialog error|still open|costing err/.test(line)) problems.push(file + '：' + line.trim());
     }
   } finally {
-    server.kill();
-    await new Promise((r) => (server.exitCode === null ? server.once('close', r) : r()));
+    // 让实例自己退出（关库、删它的临时目录），不强行结束
+    await stopChild(server);
     serverLog.end();
   }
   return { group, output, problems, took: seconds(from) };
@@ -139,7 +160,14 @@ async function runGroup(group, port, { dir, baseEnv }) {
 async function main(args) {
   const picked = pickGroups(args);
   const start = firstPort(args);
-  const dir = mkdtempSync(join(tmpdir(), 'erp-ui-check-'));
+  sweepLeftovers();
+  const dir = ownTempDir('output');
+  process.on('exit', () => outputWorkParts(dir).forEach(removeDir));
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
+    process.once(signal, async () => {
+      await Promise.all([...children].map(stopChild));
+      process.exit(130);
+    });
   const started = Date.now();
   const baseEnv = { ...process.env, UI_CHECK_DIR: dir.replaceAll('\\', '/'), UI_CHECK_REMOTE: '' };
   const vite = join(root, 'node_modules/vite/bin/vite.js');
@@ -153,12 +181,15 @@ async function main(args) {
 
   // 默认同时跑 6 组，其余排队、长的组先跑：12 组全开每组慢一倍多、机器忙时会超时，6 组总用时差不多、稳得多
   const jobs = Math.max(1, Number(process.env.UI_CHECK_JOBS) || 6);
-  const queue = picked.map((group) => ({ group, port: start + groups.indexOf(group) }));
+  const queue = picked.map((group) => {
+    const at = groups.indexOf(group);
+    return { group, ports: { port: start + at, domainPort: start + groups.length + at } };
+  });
   const results = [];
   await Promise.all(
     Array.from({ length: Math.min(jobs, queue.length) }, async () => {
       for (let next = queue.shift(); next; next = queue.shift()) {
-        const result = await runGroup(next.group, next.port, { dir, baseEnv });
+        const result = await runGroup(next.group, next.ports, { dir, baseEnv });
         // 一组跑完整段输出，几组的日志不交错
         process.stdout.write(`\n════ ${result.group.name}（${result.took || '未跑完'}）════` + result.output + '\n');
         results.push(result);

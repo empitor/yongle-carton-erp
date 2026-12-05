@@ -1,16 +1,5 @@
-/* 设置总页的页签 */
-.ai-settings-tabs button {
-  min-width: 118px;
-}
 .import-main > .page-heading {
   display: none;
-}
-
-@media (max-width: 700px) {
-  .oi-workspace-head .oi-account {
-    font-size: var(--text-xs);
-    padding: var(--space-3xs);
-  }
 }
 
 .import-main > footer {
@@ -89,12 +78,6 @@
   .adm-prompt-module > .adm-muted {
     flex-basis: 100%;
   }
-}
-
-.oi-account {
-  min-height: 32px;
-  height: 32px;
-  font-size: var(--text-sm);
 }
 
 /* 收件箱：明细是主角，聊天默认一行 */

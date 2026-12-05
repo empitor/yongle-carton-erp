@@ -1,6 +1,7 @@
 /* 财务给人看的叫法：页面和导出都从这里取，改一处两边一起变。 */
 import { z } from 'zod';
 import { MONTH_DAY_START, centsText } from '../../core/shared/index.js';
+import type { AuxiliaryKind } from './finance.js';
 
 /**
  * 收付款的类型：一个类型一个叫法。界面（列表、筛选、详情、编辑窗、提示）和导出、
@@ -13,15 +14,39 @@ export const cashKindNames = {
   outlay: '其他支出',
   transfer: '内部转账',
 } as const;
+/** 辅助核算的种类叫法：科目设置的下拉和列表、凭证窗的辅助项、启用期初的辅助明细和提示都用这一份 */
+export const auxiliaryNames = {
+  customer: '客户',
+  supplier: '供应商',
+  department: '部门',
+  employee: '员工',
+  project: '项目',
+} as const satisfies Record<AuxiliaryKind, string>;
+/**
+ * 每种辅助怎么填：客户、供应商从档案选（null，没有两格）；员工填工号和姓名，部门、项目填编号和名称。
+ * 启用期初表的两个框和服务端“只填了合计”的提示都按它说。
+ */
+export const auxiliaryInputNames = {
+  customer: null,
+  supplier: null,
+  department: ['编号', '名称'],
+  employee: ['工号', '姓名'],
+  project: ['编号', '名称'],
+} as const satisfies Record<AuxiliaryKind, readonly [string, string] | null>;
 /**
  * 没有单号的几种财务记录（压款利息、保证金和退回）：月度台账、导出、凭证“来源”里的标识
  * 和收付款一样写“叫法 月-日 金额”（“保证金 11-12 500.00”），不露内部编号。
+ * 采购退货暂估的三种凭证（凭证来源都是 purchase_return）只在凭证“来源”里用，叫法也是凭证摘要的开头
+ * （events/return-estimates.ts），凭证详情按摘要开头分（ledger/voucher-read.ts 的 moduleRecord）。
  */
 export const financeRecordNames = {
   interest: '压款利息',
   deposit: '保证金',
   deposit_refund: '退回保证金',
   deposit_apply: '保证金转抵',
+  return_reduce: '退货冲暂估',
+  return_restore: '退货撤销恢复暂估',
+  return_restore_undo: '撤销恢复暂估',
 } as const;
 /**
  * 月度台账、概览的金额类型（metric）：页面（类型一栏、详情、下钻标题）和导出用这一份。

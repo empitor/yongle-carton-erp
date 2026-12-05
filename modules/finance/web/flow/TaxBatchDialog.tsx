@@ -1,8 +1,23 @@
 import { useState } from 'react';
 import { FormGroup, FormMessage, FormSection, FormField } from '../../../core/web/index';
+import { fieldRegistry, fieldTitle } from '../../../core/shared/index';
 import { EditorShell } from '../editor';
+import { useFinRead, type FinRequest } from '../fin-api';
 import { completeTaxForEvents, completeTaxForParty } from './tax-api';
 import { taxModeOptions, PartyField } from '../fields';
+
+type PartyKind = 'customer' | 'supplier';
+/** 当月待补税率的送货单（理论收入）有几张：只要总数，读一行 */
+export const pendingDeliveries = (period: string): FinRequest<'GET /finance/monthly-report/detail'> => [
+  'GET /finance/monthly-report/detail',
+  { query: { period, metric: 'theoreticalIncome', missingTax: '1', pageSize: 1 } },
+];
+/**
+ * 按单位补默认选哪一类：送货单没有待补的（这个窗只在当月有待补时打开，剩下的就是到货单）选供应商，
+ * 别的（有送货单待补、还没读到）选客户。
+ */
+export const defaultTaxKind = (deliveries: number | undefined): PartyKind =>
+  deliveries === 0 ? 'supplier' : 'customer';
 
 type How = 'rate' | 'noTax' | 'party';
 const hows: [How, string][] = [
@@ -57,7 +72,10 @@ export default function TaxBatchDialog({
   const [rate, setRate] = useState('');
   const [mode, setMode] = useState('');
   const [evidence, setEvidence] = useState('');
-  const [kind, setKind] = useState<'customer' | 'supplier'>('customer');
+  // 人没选过就按当月哪一类有待补的定（读到之前先是客户）；选过单位或类型以后照人选的
+  const pending = useFinRead(byParty ? pendingDeliveries(period) : null);
+  const [chosenKind, setKind] = useState<PartyKind | null>(null);
+  const kind = chosenKind ?? defaultTaxKind(pending.data?.filteredRecords);
   const [partyId, setPartyId] = useState('');
   const body = () => ({
     ...(how === 'rate' ? { rate: rate.trim(), mode } : {}),
@@ -112,7 +130,11 @@ export default function TaxBatchDialog({
               label="单位"
               required
               value={partyId}
-              onChange={setPartyId}
+              onChange={(v) => {
+                // 选了单位就把类型定下来，之后读到的待补张数不再换类型、清掉选好的单位
+                setKind(kind);
+                setPartyId(v);
+              }}
             />
           </FormField>
         </FormSection>
@@ -123,7 +145,7 @@ export default function TaxBatchDialog({
         </FormGroup>
         {how === 'rate' && (
           <>
-            <FormField label="税率（%）" required>
+            <FormField label={fieldTitle('taxRate')} required>
               <input
                 inputMode="decimal"
                 required
@@ -131,7 +153,7 @@ export default function TaxBatchDialog({
                 onChange={(e) => setRate(e.target.value)}
               />
             </FormField>
-            <FormField label="口径" required>
+            <FormField label={fieldRegistry.label('taxMode')} required>
               <select required value={mode} onChange={(e) => setMode(e.target.value)}>
                 <option value="">请选择</option>
                 {taxModeOptions.map(([k, label]) => (

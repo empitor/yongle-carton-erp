@@ -1,24 +1,10 @@
-import type { Actor } from '../http/actor.js';
 import { AppError } from '../http/errors.js';
 
 /**
- * 诊断读取函数共用的几样：权限（每个读取函数第一步调）、时间写法、分页条数。
+ * 诊断读取函数共用的几样：时间写法、分页条数。
  * 出错记录（这个目录）和系统资料（modules/system/server/ 的运行日志、登录记录、读程序代码）都用，经 core/index.ts 交出去。
- * 超级管理员指管理员级别的账号（和账号管理页一样，不要求开着模式）。
+ * 只给超级管理员看的，第一步调 permissions.ts 的 requireSuperAdminAccount（看超级管理员账号，不要求开着模式）。
  */
-
-export function requireSignedIn(actor: Actor | null | undefined): Actor {
-  if (!actor) throw new AppError('请先登录账号。', 401, 'authentication');
-  return actor;
-}
-
-export const isSuperAdmin = (actor: Actor | null | undefined) => actor?.role === 'super_admin';
-
-export function requireSuperAdmin(actor: Actor | null | undefined, what: string): Actor {
-  const signedIn = requireSignedIn(actor);
-  if (!isSuperAdmin(signedIn)) throw new AppError(what + '只给超级管理员看，当前账号没有这个权限。', 403, 'permission');
-  return signedIn;
-}
 
 /** 筛选用的时间统一成 ISO（UTC）；写错的报给调用方 */
 export function isoTime(value: string, label: string) {

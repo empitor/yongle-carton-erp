@@ -17,12 +17,11 @@ const hasEntry = <T, K extends keyof T>(entries: Entries<T>, key: K, fresh: bool
 
 /**
  * 档案按需读取并缓存：业务变化（revision 变了）后旧值仍可用来显示名称，要最新的时再读。同一份档案同时只读一次。
- * all：连同已归档的一起读（换了就整份重读）。given：调用方手里已经有的清单（生产任务列表本身就是任务清单），不再读。
+ * all：连同已归档的一起读（换了就整份重读）。
  */
-export function useCatalog<T>({ all, revision, given, defaults, read }: {
+export function useCatalog<T>({ all, revision, defaults, read }: {
   all: boolean;
   revision: number;
-  given?: Partial<T>;
   defaults: T;
   read: <K extends keyof T>(key: K, all: boolean) => Promise<T[K]>;
 }) {
@@ -62,17 +61,17 @@ export function useCatalog<T>({ all, revision, given, defaults, read }: {
       rev = revisionRef.current;
     if (c.scope !== all) Object.assign(c, { scope: all, entries: emptyEntries(), pending: {} });
     const own = c.entries;
-    const stale = needs.filter(([key, fresh]) => !given?.[key] && !hasEntry(own, key, fresh, rev));
+    const stale = needs.filter(([key, fresh]) => !hasEntry(own, key, fresh, rev));
     await Promise.all(stale.map(([key, fresh]) => fetchOne(key, fresh, rev)));
     if (c.entries === own)
       setEntries((old) =>
         sameEntries(old, own) ? old : { values: { ...own.values }, revisions: { ...own.revisions } },
       );
-    return { ...defaults, ...own.values, ...given };
+    return { ...defaults, ...own.values };
   }
-  const data = useMemo(() => ({ ...defaults, ...entries.values, ...given }), [defaults, entries, given]);
+  const data = useMemo(() => ({ ...defaults, ...entries.values }), [defaults, entries]);
   /** 档案已读到（fresh 时还要是本次刷新后读的）。 */
-  const loaded = (key: keyof T, fresh = false) => !!given?.[key] || hasEntry(entries, key, fresh, revision);
+  const loaded = (key: keyof T, fresh = false) => hasEntry(entries, key, fresh, revision);
   const ready = (needs: CatalogNeed<keyof T>[]) => needs.every(([key]) => loaded(key));
   return { ensure, data, loaded, ready };
 }

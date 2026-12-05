@@ -28,17 +28,11 @@
   width: 100%;
   height: auto;
 }
-.product-marks {
-  margin-top: var(--space-lg);
-}
 .product-marks > header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: var(--space-sm);
-}
-.product-marks > header h3 {
-  margin: 0;
 }
 .product-marks > header button {
   height: 28px;

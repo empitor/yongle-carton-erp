@@ -1,9 +1,11 @@
 import { Combobox, RowDelete } from '../../../core/web/index';
+import { fieldRegistry } from '../../../core/shared/index';
 import { auxiliaryKinds } from '../../shared/index';
 import type { FinData } from '../fin-api';
-import { PartyField, cashFlowItems } from '../fields';
+import { cashFlowItems } from '../fields';
+import { AuxiliaryInput } from './AuxiliaryInput';
 
-/* 凭证编辑窗里的一条分录：科目、辅助项（客户供应商从档案选）、摘要、借贷、现金流量。窗口在 VoucherEditor.tsx。 */
+/* 凭证编辑窗里的一条分录：科目、辅助项（AuxiliaryInput.tsx）、摘要、借贷、现金流量。窗口在 VoucherEditor.tsx。 */
 
 export type Line = {
   accountCode: string;
@@ -14,46 +16,6 @@ export type Line = {
   auxId: string;
   auxName: string;
 };
-/** 辅助核算的种类：客户、供应商、部门、员工、项目 */
-type AuxKind = (typeof auxiliaryKinds)[number];
-export const auxLabels: Record<AuxKind, string> = {
-  customer: '客户',
-  supplier: '供应商',
-  department: '部门',
-  employee: '员工',
-  project: '项目',
-};
-/** 科目要求辅助核算时才要填。客户和供应商从档案选，其他照填名称。 */
-function AuxiliaryCell({
-  kind,
-  line,
-  label,
-  onChange,
-}: {
-  kind: AuxKind;
-  line: Line;
-  label: string;
-  onChange: (patch: Partial<Line>) => void;
-}) {
-  if (kind === 'customer' || kind === 'supplier')
-    return (
-      <PartyField
-        kind={kind}
-        label={label}
-        placeholder={'选择' + auxLabels[kind]}
-        value={line.auxId}
-        onChange={(v, name) => onChange({ auxId: v, auxName: name })}
-      />
-    );
-  return (
-    <input
-      aria-label={label}
-      placeholder={auxLabels[kind]}
-      value={line.auxName}
-      onChange={(e) => onChange({ auxId: e.target.value.trim(), auxName: e.target.value })}
-    />
-  );
-}
 /** 能选的科目、哪些是现金银行科目（要选现金流量）、哪些要辅助核算 */
 export function accountsInfo(rows: FinData<'GET /finance/accounts'>) {
   return {
@@ -69,6 +31,16 @@ export function accountsInfo(rows: FinData<'GET /finance/accounts'>) {
     ),
   };
 }
+
+/** 分录表的列名：电脑上是表头（VoucherEditor.tsx），手机上表头藏起来、写在每格上面（data-label，样式在 finance-forms.css） */
+export const entryHeads = {
+  account: '科目',
+  auxiliary: '辅助项',
+  description: '摘要',
+  debit: fieldRegistry.unitLabel('借方', '元'),
+  credit: fieldRegistry.unitLabel('贷方', '元'),
+  cashFlow: '现金流量',
+};
 
 const none = <span className="fb-muted fb-cell-text">—</span>;
 
@@ -90,7 +62,7 @@ export function EntryRow({
   const auxKind = auxKinds.get(l.accountCode);
   return (
     <tr>
-      <td className="fb-col-account">
+      <td className="fb-col-account" data-label={entryHeads.account}>
         <Combobox
           ariaLabel={'第 ' + (i + 1) + ' 行科目'}
           placeholder="输入科目编号或名称"
@@ -105,26 +77,21 @@ export function EntryRow({
           }
         />
       </td>
-      <td>
+      <td className="fb-col-aux" data-label={entryHeads.auxiliary}>
         {auxKind ? (
-          <AuxiliaryCell
-            kind={auxKind}
-            line={l}
-            label={'第 ' + (i + 1) + ' 行辅助项'}
-            onChange={(patch) => update(patch)}
-          />
+          <AuxiliaryInput kind={auxKind} value={l} at={'第 ' + (i + 1) + ' 行'} onChange={update} />
         ) : (
           none
         )}
       </td>
-      <td>
+      <td className="fb-col-desc" data-label={entryHeads.description}>
         <input
           aria-label={'第 ' + (i + 1) + ' 行摘要'}
           value={l.description}
           onChange={(e) => update({ description: e.target.value })}
         />
       </td>
-      <td className="num">
+      <td className="num" data-label={entryHeads.debit}>
         <input
           aria-label={'第 ' + (i + 1) + ' 行借方'}
           inputMode="decimal"
@@ -132,7 +99,7 @@ export function EntryRow({
           onChange={(e) => update({ debit: e.target.value, credit: '' })}
         />
       </td>
-      <td className="num">
+      <td className="num" data-label={entryHeads.credit}>
         <input
           aria-label={'第 ' + (i + 1) + ' 行贷方'}
           inputMode="decimal"
@@ -140,7 +107,7 @@ export function EntryRow({
           onChange={(e) => update({ credit: e.target.value, debit: '' })}
         />
       </td>
-      <td>
+      <td className="fb-col-cash" data-label={entryHeads.cashFlow}>
         {cashCodes.has(l.accountCode) ? (
           <select
             aria-label={'第 ' + (i + 1) + ' 行现金流量'}

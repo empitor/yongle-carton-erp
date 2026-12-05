@@ -87,7 +87,7 @@ test('流水：after 只要那个时间点以后才登记的（登记时间或�
   assert.equal(asOf.length, 7);
 });
 
-test('结存：end 以前有流水的库存品带 start 以前的数量（exclude 的不算）；期初结存只列不是 0 的，原材料在前、按名称排', () => {
+test('结存：end 以前有流水的库存品带 start 以前的数量（exclude 的不算），带财务口径的种类', () => {
   const w = world();
   const c = w.f.raw();
   w.f.receive(c, '2026-03-05');
@@ -97,11 +97,12 @@ test('结存：end 以前有流水的库存品带 start 以前的数量（exclud
   assert.deepEqual([...qty('2026-02-05', [])].sort(), [[w.a.id, u('10')], [w.b.id, u('10')], [w.f.finished.id, 0]].sort());
   assert.equal(qty('2026-02-05', [String(w.unpriced.id)]).get(w.b.id), 0);
   assert.equal(qty('2026-02-05', []).has(c.id), false);
-  const opening = (start: string, exclude: string[]) => stock.openingBalances(w.db, start, excludedArrivals(exclude)).map((s) => [s.stockId, s.quantity]);
-  assert.deepEqual(opening('2026-02-10', []), [[w.a.id, u('6')], [w.f.finished.id, u('4')]], '原材料在前；b 撤销后是 0 不列');
-  assert.deepEqual(opening('2026-02-05', [String(w.unpriced.id)]), [[w.a.id, u('10')]]);
-  const last = must(stock.openingBalances(w.db, '2026-02-10')[1], '成品的期初结存');
-  assert.deepEqual([last.name, last.unit], ['虚构纸箱', '只']);
+  // 带财务口径的种类和实存单位：启用月的期初表（成本计算的 openingStocks）按它分原材料、库存商品
+  const identity = new Map(
+    stock.balancesBefore(w.db, { start: '2026-02-10', end: '2026-02-10' }).map((s) => [s.stockId, [s.name, s.kind, s.unit, s.quantity]]),
+  );
+  assert.deepEqual(identity.get(w.f.finished.id), ['虚构纸箱', 'finished', '只', u('4')]);
+  assert.deepEqual(identity.get(w.a.id)?.slice(1), ['raw', '张', u('6')]);
 });
 
 test('流水可按财务给的来源、方向和库存品种类排除，并补查指定编号', () => {
@@ -171,6 +172,12 @@ test('撤销冲回过的到货：只看已撤销（含被更正替代）的到�
   assert.deepEqual(undone([b], '2026-02-28', [String(w.unpriced.id)]), [[String(corrected.id), b]]);
   assert.deepEqual(undone([w.a.id], '2026-02-28', []), [], '别的库存品的不算');
   assert.deepEqual(stock.reversedArrivals(w.db).sort(), [String(w.unpriced.id), String(corrected.id)].sort(), '有效的到货、替代单不算');
+  // 带编号范围：只回问到的几张里已撤销的，不读别的到货（被替代的原单、替代单、没问到的已撤销单都不回）
+  const replacedBy = one(w.db, z.object({ id: z.number() }), 'SELECT replaced_by AS id FROM flow_documents WHERE id=?', corrected.id);
+  const replacement = String(must(replacedBy, '更正出来的替代单').id);
+  assert.deepEqual(stock.reversedArrivals(w.db, { ids: [String(corrected.id)] }), [String(corrected.id)]);
+  assert.deepEqual(stock.reversedArrivals(w.db, { ids: [replacement] }), [], '替代单有效，不带回它替代的原单');
+  assert.deepEqual(stock.reversedArrivals(w.db, { ids: [] }), []);
 });
 
 test('盘点流水编号按日期截止；最大行号是现在流水的；成品送货出库量按订单、客户、产品、库存品合计，只算这个月有效的送货单', () => {

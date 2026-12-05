@@ -1,5 +1,5 @@
 import { derivedOrderStatuses, orderSchema, type Order, type OrderInput } from '../shared/index.js';
-import { AppError, InputError, audit, inSavepoint, isLocalAdministrator, notFound, type Actor, type Store } from '../../core/server/index.js';
+import { AppError, ConflictError, InputError, audit, inSavepoint, isLocalAdministrator, notFound, type Actor, type Store } from '../../core/server/index.js';
 import { TakenSnapshot } from '../../lifecycle/server/index.js';
 import { carryOrderProducts, sales, writeOrder } from './records.js';
 import { requireFlowHooks, requireOperationsHooks, type FlowSalesHooks } from './registry.js';
@@ -44,7 +44,8 @@ export function saveOrderCommand(store: Store, raw: unknown, edit?: OrderEdit) {
 function saveMaintenanceOrder(store: Store, input: OrderInput, edit: OrderEdit, actor: Actor, flow: FlowSalesHooks) {
   const { id, version } = edit;
   const before = requireTrackedOrder(store, id, true);
-  if (before.version !== version) throw new InputError('记录版本已改变，请刷新。');
+  // 别处先改过：和普通改单（orders.ts 的 updateOrderRow）一样回 409、同一句话
+  if (before.version !== version) throw new ConflictError();
   // 连带删除整张送货单也用这一份快照。改单前先取好已发数量等核对依据。
   const snapshot = TakenSnapshot.take(store, 'order-maintenance-edit');
   const checkEdit = flow.orderEditGuard(store, before, 'maintenance');
@@ -54,7 +55,7 @@ function saveMaintenanceOrder(store: Store, input: OrderInput, edit: OrderEdit, 
     // 前面的连带操作可能已经改变这张订单的版本。
     const current = sales(store).order(id, true) ?? notFound(ORDER_NOT_FOUND);
     const updated = writeOrder(store, input, { id, version: current.version, includeArchived: true, checkEdit });
-    // 由单据流转核对连带结果并重算进度、到货数、库存余额和订单金额。
+    // 由单据流转核对连带结果并重算受影响订单的进度。
     flow.finishOrderEdit(store, before, updated, actor);
     return requireTrackedOrder(store, id, true);
   });

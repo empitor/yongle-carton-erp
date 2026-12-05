@@ -1,6 +1,7 @@
 import { rows } from '../../schema/rows.js';
 /**
- * 财务派生凭证的撤回和红冲，一套做法：承兑票据、固定资产处置、费用报销、坏账、压款利息、保证金。
+ * 财务派生凭证的撤回和红冲，一套做法：承兑票据、固定资产处置、费用报销、坏账、压款利息、保证金，
+ * 和退货撤销恢复暂估（只能红冲，见 events/return-estimates.ts 的 undoRestore）。
  * - 凭证还没记账（制单、待审核、已审核）：撤回 = 作废凭证；
  * - 已记账：只能红字冲销，生成一张红字凭证（原凭证不改）。
  * 凭证作废或红冲以后，来源记录的效果跟着撤掉。能按凭证推出来的（保证金余额、转抵、坏账核销、票据结算、
@@ -14,10 +15,11 @@ import type { Actor, Store } from '../../../core/server/index.js';
 import { exists, many, one } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { expectSum, sumRow } from '../base/finance-rows.js';
-import { FinanceLedger } from './ledger.js';
+import { FinanceService } from './finance-service.js';
 import { allocationSum, voucherStands } from '../parties/obligation-sql.js';
 import { id, label, request, row } from '../base/query.js';
 import { voucherRecord, voucherRecordSchema, type VoucherRecord } from './voucher-read.js';
+import { restoreUndoBlocker, restoreUndoText, undoRestore } from '../events/return-estimates.js';
 
 type Header = VoucherRecord['header'];
 const headerSchema = voucherRecordSchema.shape.header;
@@ -28,6 +30,8 @@ type Source = {
   blocker(store: Store, voucher: Header): string | null;
   /** 凭证撤回（red 为 null）或红冲（red 是红字凭证）以后，来源记录回到之前 */
   undo(store: Store, user: Actor, voucher: Header, red: Header | null): void;
+  /** 红字凭证的摘要，不给是“红冲：”加原因 */
+  reversalText?(store: Store, voucher: Header, reason: string): string;
 };
 
 /** 版本 +1 的几张表，写死表名（模块边界测试要看得出写的是谁的表） */
@@ -176,16 +180,21 @@ const derivedSources: Record<string, Source> = {
       touchSettled(store, v);
     },
   },
+  // 退货撤销恢复暂估：发票其实含了那几件时红冲，应付和余量暂估改回；撤回（作废）不行，补扫会当成没恢复过又恢复一遍
+  purchase_return: {
+    permission: 'finance:edit',
+    blocker: (store, v) => restoreUndoBlocker(store.db, v),
+    undo(store, user, v, red) {
+      if (red) undoRestore(store, user, v, red);
+    },
+    reversalText: (store, v, reason) => restoreUndoText(store.db, v, reason),
+  },
 };
 
 const withdrawInput = request.extend({ version: z.number().int().positive(), reason: label });
 const reverseInput = withdrawInput.extend({ date: dateSchema });
 
-export class FinanceDerivedVouchers {
-  private ledger: FinanceLedger;
-  constructor(private store: Store) {
-    this.ledger = new FinanceLedger(store);
-  }
+export class FinanceDerivedVouchers extends FinanceService {
 
   /** 凭证和它的来源规则 */
   private source(rawId: unknown) {
@@ -195,7 +204,7 @@ export class FinanceDerivedVouchers {
       ? derivedSources[String(header.module_source)]
       : undefined;
     if (!source || header.reversal_of != null)
-      financeError('这张凭证不是票据、资产处置、费用、坏账、利息、保证金生成的。', 409);
+      financeError('这张凭证不是票据、资产处置、费用、坏账、利息、保证金、退货撤销恢复暂估生成的。', 409);
     return { key, header, source };
   }
 
@@ -245,7 +254,12 @@ export class FinanceDerivedVouchers {
       const red = this.ledger.reverse(
         user,
         key,
-        { version: v.version, requestId: v.requestId + ':reverse', date: v.date, description: '红冲：' + v.reason },
+        {
+          version: v.version,
+          requestId: v.requestId + ':reverse',
+          date: v.date,
+          description: source.reversalText?.(this.store, header, v.reason) ?? '红冲：' + v.reason,
+        },
         { linked: true, permission: source.permission },
       ).header;
       source.undo(this.store, user, header, red);

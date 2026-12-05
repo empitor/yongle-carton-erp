@@ -46,7 +46,10 @@ export type ImportsApi = {
   'GET /ai/imports/:id/matches': { response: ImportMatchData };
   'POST /ai/imports/:id/arrival/link': { body: z.input<typeof arrivalLinkSchema>; response: Workspace };
   'GET /ai/imports/:id/standard-order': { response: StandardOrderCheck };
-  'POST /ai/imports/:id/preview': { body: Revision; response: ImportPreview };
+  'POST /ai/imports/:id/preview': {
+    body: Pick<z.input<typeof importExecuteSchema>, 'expectedRevision' | 'batch'>;
+    response: ImportPreview;
+  };
   'POST /ai/imports/:id/execute': { body: z.input<typeof importExecuteSchema>; response: ImportReceipt };
   'GET /flow/sources/:sourceId': { response: ArrivalSource };
 };

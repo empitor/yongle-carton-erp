@@ -7,7 +7,8 @@ import { useAccounts } from '../fin-api';
 import { saveVoucher } from './ledger-api';
 import type { VoucherDetail } from './VoucherPanel';
 import { UnitInput } from '../fields';
-import { EntryRow, accountsInfo, auxLabels, type Line } from './VoucherEntryRow';
+import { EntryRow, accountsInfo, entryHeads, type Line } from './VoucherEntryRow';
+import { auxiliaryRequired } from './AuxiliaryInput';
 
 const blank = (): Line => ({
   accountCode: '',
@@ -68,14 +69,14 @@ export default function VoucherEditor({
   const submit = async () => {
     const entries = lines.map((l, i) => {
       const kind = auxKinds.get(l.accountCode);
-      if (kind && !l.auxName.trim())
-        throw new Error('第 ' + (i + 1) + ' 行的科目要填' + auxLabels[kind] + '。');
+      if (kind && (!l.auxId.trim() || !l.auxName.trim()))
+        throw new Error('第 ' + (i + 1) + ' 行的科目' + auxiliaryRequired(kind) + '。');
       return {
         accountCode: l.accountCode,
         description: l.description,
         debit: l.debit.trim() ? toCents(l.debit) : 0,
         credit: l.credit.trim() ? toCents(l.credit) : 0,
-        auxiliary: kind ? { kind, id: l.auxId, name: l.auxName.trim() } : null,
+        auxiliary: kind ? { kind, id: l.auxId.trim(), name: l.auxName.trim() } : null,
         cashFlow: l.cashFlow || null,
       };
     });
@@ -136,12 +137,12 @@ export default function VoucherEditor({
           <table>
             <thead>
               <tr>
-                <th className="fb-col-account">科目</th>
-                <th>辅助项</th>
-                <th>摘要</th>
-                <th className="num">借方 / 元</th>
-                <th className="num">贷方 / 元</th>
-                <th>现金流量</th>
+                <th className="fb-col-account">{entryHeads.account}</th>
+                <th>{entryHeads.auxiliary}</th>
+                <th>{entryHeads.description}</th>
+                <th className="num">{entryHeads.debit}</th>
+                <th className="num">{entryHeads.credit}</th>
+                <th>{entryHeads.cashFlow}</th>
                 <th />
               </tr>
             </thead>
@@ -160,8 +161,12 @@ export default function VoucherEditor({
             <tfoot>
               <tr className="fb-total">
                 <td colSpan={3}>合计</td>
-                <td className="num">{yuan(debit)}</td>
-                <td className="num">{yuan(credit)}</td>
+                <td className="num" data-label={entryHeads.debit}>
+                  {yuan(debit)}
+                </td>
+                <td className="num" data-label={entryHeads.credit}>
+                  {yuan(credit)}
+                </td>
                 <td colSpan={2} className={balanced ? 'fb-ok' : 'fin-negative'}>
                   {balanced
                     ? '借贷平衡'

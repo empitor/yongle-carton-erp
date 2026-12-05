@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { MAX_PAGE_SIZE, dateSchema } from '../../../core/shared/index.js';
 import { accountCodeSchema, cashMethods, versionSchema } from '../../shared/index.js';
-import { count, exists, many, one, type Actor, type Store } from '../../../core/server/index.js';
+import { count, exists, many, one, type Actor } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite, requirePartyName } from '../base/core.js';
 import { FinanceCashAccounts } from './cash-accounts.js';
 import {
@@ -17,7 +17,7 @@ import {
   cashEntries,
   cashVoucher,
 } from './cash-posting.js';
-import { FinanceLedger } from '../ledger/ledger.js';
+import { FinanceService } from '../ledger/finance-service.js';
 import { activeCashAllocation, allocationSum } from '../parties/obligation-sql.js';
 import { dateOrder, edit, id, label, money, pageQuery, request, row } from '../base/query.js';
 import { cashDocumentKinds } from '../base/stored-values.js';
@@ -50,14 +50,7 @@ const cancelled = cashDocumentView.extend({
 /** 撤销收付款：撤销日期、原因、请求号 */
 type Cancellation = { date: string; reason: string; requestId: string };
 
-export class FinanceSettlements {
-  private ledger: FinanceLedger;
-  constructor(private store: Store) {
-    this.ledger = new FinanceLedger(store);
-  }
-  private get db() {
-    return this.store.db;
-  }
+export class FinanceSettlements extends FinanceService {
 
   cashList(actor: Actor | null, raw: unknown) {
     financeActor(actor);

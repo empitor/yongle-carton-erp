@@ -20,6 +20,7 @@ registerReset({
 registries.operationLabels.register('收件箱', {
   actions: [
     ['POST', /^\/inbox\/[^/]+\/convert$/, '收件箱转成识别'],
+    ['POST', /^\/inbox\/[^/]+\/order$/, '收件箱新建订单'],
     ['POST', /^\/inbox\/upload$/, '上传到收件箱'],
   ],
   resources: [['/inbox', '收件箱']],

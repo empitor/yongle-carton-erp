@@ -6,7 +6,7 @@ import { authorizedRequest, responseData, tokenRequest } from './http';
  *   const records = call<RecordsApi>();
  *   export const readCustomer = (id: number) => records('GET /customers/:id', { params: { id } });
  * 路径参数、query、body 按表检查，返回值按表有类型。读和写都带页面凭证，都经 http.ts 的 authorizedRequest：
- * 本地没登录直接说 signedOutMessage（http.ts）、不发；403 时换新凭证重发一次；出错说中文、401 回登录。
+ * 本地没登录直接说 signedOutMessage（modules/core/shared/accounts.ts）、不发；403 时换新凭证重发一次；出错说中文、401 回登录。
  * 不做运行时校验：服务端和前端同版本发布，返回值由服务端的类型检查保证。
  */
 
@@ -22,7 +22,8 @@ type CallArgs<E, K> = Partial<CallInput<E, K>> extends CallInput<E, K> ? [input?
 
 type Caller<A extends ApiTable> = <K extends keyof A & ApiKey>(key: K, ...input: CallArgs<A[K], K>) => Promise<A[K]['response']>;
 type Sent = { params?: { readonly [name: string]: string | number }; query?: ApiQuery; body?: unknown };
-type AiTokenOptions = { aiToken: string; failure: string };
+/** 带 AI 页面凭证发：凭证（读时不带）、服务端没给说明时的那句话、可选的停止信号（超时、关窗） */
+type AiTokenOptions = { aiToken: string; failure: string; signal?: AbortSignal };
 
 export function call<A extends ApiTable>(options?: AiTokenOptions): Caller<A> {
   return options ? (key, ...[input]) => sendWithAiToken(key, input, options) : send;
@@ -50,9 +51,9 @@ function send<R>(key: string, input: Sent = {}): Promise<R> {
   return authorizedRequest<R>(urlOf(path, input), method === 'GET' ? undefined : input.body, method);
 }
 
-/** AI 设置类接口的写入使用页面返回的凭证，读取不缓存、不带凭证。 */
-function sendWithAiToken<R>(key: string, input: Sent = {}, { aiToken, failure }: AiTokenOptions): Promise<R> {
+/** AI 页面（AI 设置、提示词、AI 导入工作区）的写入使用页面返回的凭证，读取不缓存、不带凭证。 */
+function sendWithAiToken<R>(key: string, input: Sent = {}, { aiToken, failure, signal }: AiTokenOptions): Promise<R> {
   const { method, path } = splitApiKey(key);
-  return tokenRequest('/api' + urlOf(path, input), aiToken, method === 'GET' ? undefined : input.body)
+  return tokenRequest('/api' + urlOf(path, input), aiToken, method === 'GET' ? undefined : input.body, signal)
     .then((response) => responseData<R>(response, failure));
 }

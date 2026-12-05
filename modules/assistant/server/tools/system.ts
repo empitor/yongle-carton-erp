@@ -9,6 +9,8 @@ import { toolSpec } from './define.js';
 import { audit } from '../../../core/server/index.js';
 import { BusinessReset } from '../../../admin/server/index.js';
 import { negativeStock } from '../../../operations/server/index.js';
+import { flowReads } from '../../../flow/server/index.js';
+import { financeForAssistant } from '../../../finance/server/index.js';
 import { unassignedProducts } from '../../../sales/server/index.js';
 import { businessResetScope } from '../../../admin/shared/index.js';
 import { createFullBackup } from '../../../core/server/index.js';
@@ -25,7 +27,10 @@ export const systemTools = [
   }),
   toolSpec({
     name: 'system.check',
-    description: '数据库体检：完整性、断开的关联、负库存、还没定所属客户的产品。只读。',
+    description:
+      '数据库体检：完整性、断开的关联、负库存、库存一致性（撤销的单据流水冲平、没生效的单据没有流水、流水结余、采购已到货），' +
+      '库存和账面价值（最近一个算过成本的月份：成本表和流水数量、成本表和总账存货金额、数量为 0 还有金额这类怪数），' +
+      '还没定所属客户的产品。只读，不改数据。',
     risk: 'read',
     schema: z.strictObject({}),
   }),
@@ -159,11 +164,15 @@ const integrityRow = z.object({ integrity_check: z.string() });
 /** 负库存和没定客户的产品最多各列几个 */
 const NEGATIVE_SHOWN = 20;
 const UNASSIGNED_SHOWN = 20;
+/** 库存一致性核对每项最多列几处 */
+const INVENTORY_SHOWN = 20;
 function unassignedNote(item: { name: string; orderedCustomers: string[] }) {
   if (item.orderedCustomers.length > 1) return item.name + '（给 ' + item.orderedCustomers.join('、') + ' 下过单）';
   if (item.orderedCustomers.length === 1) return item.name + '（给 ' + item.orderedCustomers[0] + ' 下过单）';
   return item.name + '（没下过单）';
 }
+/** 库存核对一项的结果：总共几处，前几处的说法 */
+type Finding = { total: number; items: string[] };
 /** system.check */
 export function systemCheck(tools: SystemDeps) {
   const db = tools.store.db;
@@ -171,25 +180,37 @@ export function systemCheck(tools: SystemDeps) {
   const brokenLinks = countRows(db, 'SELECT COUNT(*) FROM pragma_foreign_key_check');
   const negative = negativeStock(tools.store, NEGATIVE_SHOWN);
   const unassigned = unassignedProducts(tools.store, UNASSIGNED_SHOWN);
+  // 库存数量核对（单据流转）和账面价值对比（财务）各交出全部说法，这里每项只列前 INVENTORY_SHOWN 条、另给总数。
+  // 账面价值那边没比全的原因（bookUnfinished，比如有没记账的存货凭证）只在说明里提一句，不算问题
+  const { bookUnfinished, ...book } = financeForAssistant.inventoryBook(tools.store);
+  const inventory = Object.entries({ ...flowReads.inventoryConsistency(tools.store), ...book }).map(
+    ([key, items]): [string, Finding] => [key, { total: items.length, items: items.slice(0, INVENTORY_SHOWN) }],
+  );
   const problems = [
     ...(integrity.length === 1 && integrity[0] === 'ok' ? [] : ['数据库完整性检查没通过']),
     ...(brokenLinks ? [brokenLinks + ' 处关联断开'] : []),
     ...negative.map((n) => n.name + ' 库存为负：' + n.units / UNITS_PER_QUANTITY + ' ' + n.unit),
+    ...inventory.flatMap(([, f]) => f.items),
   ];
-  const baseMessage = problems.length ? '发现 ' + problems.length + ' 个问题。' : '数据库正常，没有发现问题。';
+  const notShown = inventory.reduce((n, [, f]) => n + f.total - f.items.length, 0);
+  const baseMessage = problems.length
+    ? '发现 ' + (problems.length + notShown) + ' 个问题' + (notShown ? '，库存核对每项只列前 ' + INVENTORY_SHOWN + ' 个' : '') + '。'
+    : '数据库正常，没有发现问题。';
+  const bookNote = bookUnfinished.length ? baseMessage + ' ' + bookUnfinished[0] + '。' : baseMessage;
   return {
     healthy: !problems.length,
     integrity: integrity.slice(0, SHOW_MAX),
     brokenLinks,
     negativeStock: negative.length,
+    inventory: Object.fromEntries(inventory.map(([key, f]) => [key, f.total])),
     unassignedProducts: {
       total: unassigned.total,
       items: unassigned.shown.map((item) => ({ ...item, summary: unassignedNote(item) })),
     },
     problems,
     message: unassigned.total
-      ? baseMessage + ' 另有 ' + unassigned.total + ' 个产品还没定所属客户，可在产品页确认。'
-      : baseMessage,
+      ? bookNote + ' 另有 ' + unassigned.total + ' 个产品还没定所属客户，可在产品页确认。'
+      : bookNote,
   };
 }
 /** system.backup */

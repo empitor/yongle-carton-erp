@@ -9,33 +9,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { Store, createFullBackup, restoreFullBackup, readBackupManifest } from '../../modules/core/server/index.js';
 import { supportedDatabaseVersions } from '../../modules/core/server/backup/backup-check.js';
 import { errorMessage } from '../../modules/core/shared/error-message.js';
-import { load, patchLogic, patchRollback, projectRoot } from '../support/patch-scripts-fixture.js';
+import { patchLogic, patchRollback, projectRoot } from '../support/patch-scripts-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 
-type Stray = { untracked: string[]; ignored: string[] };
-type PatchServer = {
-  applyScripts: string[];
-  resultCheckHint: (host: string, id: string) => string[];
-  localManifest: (root: string, scope: string[]) => Map<string, Buffer>;
-  strayFiles: (root: string, scope: string[]) => Stray;
-  strayProblems: (stray: Stray) => string[];
-  contentProblems: (manifest: Map<string, Buffer>) => string[];
-  distManifest: (dir: string) => Map<string, Buffer>;
-  trackedFiles: (root: string, scope: readonly string[]) => { mode: string; stage: string; path: string }[];
-};
-type ReleaseScan = { scanTree: (root: string) => string[]; scanFileList: (entries: Map<string, Buffer>) => string[] };
-const patchServer = () =>
-  load<PatchServer>('scripts/patch-server.mjs', {
-    applyScripts: 'array',
-    resultCheckHint: 'function',
-    localManifest: 'function',
-    strayFiles: 'function',
-    strayProblems: 'function',
-    contentProblems: 'function',
-    distManifest: 'function',
-    trackedFiles: 'function',
-  });
+const patchServer = () => import('../../scripts/patch-server.mjs');
 
 const customerNames = (file: string) => {
   const db = new DatabaseSync(file, { readOnly: true });
@@ -161,7 +139,7 @@ test('服务账号读取版本的探针脚本：业务库的结构版本、配�
 
 test('应用补丁脚本：导入不执行；只拿上传的那几个文件放一个目录也能运行，先检查 root；忽略挂断信号、输出出错不退出、写日志', async () => {
   // 导入时要是执行了主流程，没有 root 会直接退出进程，这条测试就跑不完
-  await load('scripts/linux/apply-patch.mjs', {});
+  await import('../../scripts/linux/apply-patch.mjs');
   const { applyScripts, resultCheckHint } = await patchServer();
   const script = join(projectRoot, 'scripts/linux/apply-patch.mjs');
   if (process.platform === 'win32' || process.getuid?.() !== 0) {
@@ -254,7 +232,7 @@ test('符号链接（git 里的链接条目或本机链接）一律拒绝', asyn
 
 test('补丁和整包用同一套文件名和内容检查', async () => {
   const { contentProblems, distManifest } = await patchServer();
-  const { scanTree, scanFileList } = await load<ReleaseScan>('scripts/release-scan.mjs', { scanTree: 'function', scanFileList: 'function' });
+  const { scanTree, scanFileList } = await import('../../scripts/release-scan.mjs');
   const fakeKey = 'sk-' + 'Q'.repeat(30);
   const manifest = new Map<string, Buffer>([
     ['server/ok.ts', Buffer.from('const key = "sk-fictional-' + 'x'.repeat(30) + '";')],
@@ -310,7 +288,7 @@ test('补丁和整包用同一套文件名和内容检查', async () => {
 
 test('当前项目的发布清单都由 git 跟踪（只读检查）', async () => {
   const { trackedFiles } = await patchServer();
-  const { releaseFiles } = await load<{ releaseFiles: string[] }>('scripts/release-files.mjs', { releaseFiles: 'array' });
+  const { releaseFiles } = await import('../../scripts/release-files.mjs');
   const entries = trackedFiles(projectRoot, releaseFiles);
   assert.ok(entries.some((e) => e.path === 'modules/core/server/backup/backup.ts'));
   assert.equal(entries.some((e) => /^(data|backups)\//.test(e.path)), false);

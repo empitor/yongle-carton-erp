@@ -13,6 +13,8 @@ import { purchaseBusinessStatuses } from '../shared/index.js';
 import { PurchaseDetails } from '../web/PurchaseDetails.js';
 import { routePurchaseEditor } from '../web/PurchasesPage.js';
 import {
+  blankPurchaseLine,
+  blankStock,
   boardReference,
   previousSingleProductOrder,
   purchaseSeedFromOrder,
@@ -124,6 +126,17 @@ test('预填采购单：只带产品的材质和楞型，尺寸、张数、单�
   }
   assert.equal(seed.lines[1].material, '');
   assert.equal(purchaseSeedFromOrder(o, products, []).lines.length, 2);
+});
+
+test('新建的空白：库存品和纸板名称留空让人填，新的一行纸板计价方式先是按张；订单明细没产品名的预填行名称也空', () => {
+  assert.equal(blankStock('raw').name, '');
+  assert.equal(blankStock('finished').name, '');
+  assert.equal(blankPurchaseLine().name, '');
+  assert.equal(blankPurchaseLine().priceBasis, 'quantity');
+  const o = { id: 9, lines: [{ productId: 3 }] };
+  const [nameless] = purchaseSeedFromOrder(o, [], [3]).lines;
+  assert.equal(nameless.name, '');
+  assert.equal(nameless.priceBasis, 'quantity');
 });
 
 test('参考上次：只认同一产品的单产品订单、有效且只有一行、尺寸齐全的采购', () => {

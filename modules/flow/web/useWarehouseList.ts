@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { pageParams, type DatePreset } from '../../core/shared/index';
-import { LIST_PAGE_SIZE } from '../../core/web/index';
+import { LIST_PAGE_SIZE, useResettingPage } from '../../core/web/index';
+import { flowLists } from '../shared/index.js';
+import type { FlowPageQuery } from './flow-api';
 import { useWarehouseData } from './useWarehouseData';
-import { warehouseRows, type WarehouseKind, type WarehouseRow, type WarehouseScope } from './warehouse-list';
+import type { WarehouseKind, WarehouseRecord, WarehouseRow, WarehouseScope } from './warehouse-list';
 
 /** 进页面时看哪些：带 archived=1 的（已归档单据的链接）看已归档；带 state=pending 的、送货页默认看待处理，到货页默认看全部 */
 export function routeWarehouseScope(kind: WarehouseKind, hash: string): WarehouseScope {
@@ -11,9 +13,28 @@ export function routeWarehouseScope(kind: WarehouseKind, hash: string): Warehous
   return route.state === 'pending' || kind === 'delivery' ? 'open' : 'all';
 }
 
+/** 列表的筛选条件（往来单位是 partyKey 的键，没有的是空串） */
+type WarehouseFilter = { q: string; party: string; status: string; from: string; to: string; purchaseFilter?: number };
+
+/** “已归档”这一档交给服务端的条件：按到货、送货页的规则（rules=warehouse）筛、排、分页，没有的不带 */
+const archivedQuery = (kind: WarehouseKind, f: WarehouseFilter, page: number): FlowPageQuery => ({
+  kind,
+  archived: '1',
+  rules: 'warehouse',
+  q: f.q || undefined,
+  party: f.party || undefined,
+  state: f.status || undefined,
+  from: f.from || undefined,
+  to: f.to || undefined,
+  purchase: f.purchaseFilter,
+  page,
+  pageSize: LIST_PAGE_SIZE,
+});
+
 /**
  * 到货、送货页的列表：读记录（默认只读待处理和最近的，要找更早的时读全部）、筛选（搜索、往来单位、状态、日期、
- * 待处理 / 全部 / 已归档）、翻页。地址栏带来的条件（待处理、某一天、某张采购单）在打开时用一次。
+ * 待处理 / 全部 / 已归档）、翻页。待处理、全部两档的台账记录在前端筛、分页；已归档的由服务端筛好、只读这一页。
+ * 规则是同一份（modules/flow/shared/flow-list.ts）。地址栏带来的条件（待处理、某一天、某张采购单）在打开时用一次。
  */
 export function useWarehouseList(kind: WarehouseKind, actorId: unknown) {
   const route = pageParams('warehouse', location.hash),
@@ -27,10 +48,12 @@ export function useWarehouseList(kind: WarehouseKind, actorId: unknown) {
     [party, setParty] = useState(''),
     [datePreset, setDatePreset] = useState<DatePreset>(route.date ? 'custom' : 'all'),
     [from, setFrom] = useState(route.date ?? ''),
-    [to, setTo] = useState(route.date ?? ''),
-    [page, setPage] = useState(1);
-  const data = useWarehouseData(kind, scope, full, actorId);
-  const { records, archivedRows, purchases, recentFrom } = data;
+    [to, setTo] = useState(route.date ?? '');
+  const [page, setPage] = useResettingPage(JSON.stringify([q, scope, party, status, from, to]));
+  const archivedScope = scope === 'archived',
+    filters = { q, party, status, from, to, purchaseFilter };
+  const data = useWarehouseData(kind, full, actorId, archivedScope ? archivedQuery(kind, filters, page) : null);
+  const { records, recentFrom } = data;
   // 搜索、从采购单跳过来、筛到最近范围以前的日期：要在全部记录里找（读过全部就不再变）
   useEffect(() => {
     if (
@@ -41,23 +64,19 @@ export function useWarehouseList(kind: WarehouseKind, actorId: unknown) {
     )
       setFull(true);
   }, [full, purchaseFilter, q, from, to, recentFrom]);
-  useEffect(() => setPage(1), [q, scope, party, status, from, to]);
-  const archivedScope = scope === 'archived';
-  const shown: readonly WarehouseRow[] = archivedScope ? archivedRows : records;
-  const filtered = warehouseRows(kind, shown, {
-    scope,
-    q,
-    party,
-    status,
-    from,
-    to,
-    purchaseFilter,
-    purchases,
+  const shown: readonly WarehouseRecord[] = archivedScope ? [] : records;
+  const filtered = flowLists.warehouseRows(kind, shown, { scope, ...filters });
+  const total = archivedScope ? data.archivedTotal : filtered.length;
+  // 页码超出（记录少了）时退到最后一页；已归档的按服务端给的实际页码
+  const settle = useEffectEvent(() => {
+    const last = Math.max(1, Math.ceil(total / LIST_PAGE_SIZE)),
+      next = archivedScope ? (data.archivedPage ?? page) : Math.min(page, last);
+    if (next !== page) setPage(next);
   });
-  useEffect(
-    () => setPage((p) => Math.min(p, Math.max(1, Math.ceil(filtered.length / LIST_PAGE_SIZE)))),
-    [filtered.length],
-  );
+  useEffect(() => settle(), [total, data.archivedPage]);
+  const pageRows: readonly WarehouseRow[] = archivedScope
+    ? data.archivedRows
+    : filtered.slice((page - 1) * LIST_PAGE_SIZE, page * LIST_PAGE_SIZE);
   const filterCount = (party ? 1 : 0) + (status ? 1 : 0) + (from || to ? 1 : 0);
   const clearFilters = () => {
     setParty('');
@@ -70,8 +89,9 @@ export function useWarehouseList(kind: WarehouseKind, actorId: unknown) {
     ...data,
     full, setFull, q, setQ, scope, setScope, status, setStatus, party, setParty,
     datePreset, setDatePreset, from, setFrom, to, setTo, page, setPage,
-    archivedScope, filtered, filterCount, clearFilters,
-    pageRows: filtered.slice((page - 1) * LIST_PAGE_SIZE, page * LIST_PAGE_SIZE),
+    archivedScope, filtered, total, filterCount, clearFilters,
+    /** 这一页：已归档的就是读到的这一页 */
+    pageRows,
   };
 }
 export type WarehouseList = ReturnType<typeof useWarehouseList>;

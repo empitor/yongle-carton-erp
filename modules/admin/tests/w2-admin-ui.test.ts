@@ -1,8 +1,9 @@
-// 数据管理表单的字段选项与锁定提示（modules/admin/web/field-rules.ts）。
+// 数据管理表单的字段选项、锁定提示、普通的一格按键名猜出的控件（modules/admin/web/field-rules.ts）。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { MAX_TAX_PERCENT, TAX_PERCENT_STEP } from '../../core/shared/index.js';
 import { salesForDataManagement } from '../../sales/shared/index.js';
-import { fieldChoices, lockedReason } from '../web/field-rules.js';
+import { fieldChoices, lockedReason, plainControl } from '../web/field-rules.js';
 
 test('数据管理的下拉：存的值不变，显示中文，不出现“草稿”和英文代码', () => {
   const texts = (key: string, current: unknown, module?: string) =>
@@ -31,4 +32,34 @@ test('数据管理改已下单产品的所属客户：锁定提示与服务端�
     salesForDataManagement.PRODUCT_CUSTOMER_LOCKED,
   );
   assert.ok(lockedReason('customerId', {}, '', { module: 'products', record, refs: null })?.includes('已经下过单'));
+});
+
+test('数据管理普通的一格按键名猜控件：下拉、长文字、金额、数字、日期时间各用什么框，框里的文字怎么转回存的值', () => {
+  // 有选项的是下拉：能空着的多一个“未填写”，金额结算选过就不列；清空存 null
+  const status = plainControl('status', '待确认', '', 'orders');
+  assert.equal(status.spec.kind, 'select');
+  assert.equal(status.spec.blank, '未填写');
+  assert.equal(plainControl('roundingPolicy', 'exact-cents', '', 'orders').spec.blank, undefined);
+  assert.equal(status.read(''), null);
+  // 长文字占满一行，原样存
+  assert.deepEqual(plainControl('notes', '虚构', '', 'orders').spec, { kind: 'textarea', span: 'full' });
+  assert.equal(plainControl('notes', '虚构', '', 'orders').read(''), '');
+  // 金额按元填：手机小数键盘、占位“元”（参考单价写“没定价就空着”），清空存空文字
+  const price = plainControl('priceExact', null, '', 'products');
+  assert.equal(price.spec.kind, 'text');
+  assert.equal(price.spec.inputMode, 'decimal');
+  assert.equal(price.spec.placeholder, '没定价就空着');
+  assert.equal(price.read(''), '');
+  assert.equal(price.read('1.50'), '1.50');
+  assert.equal(plainControl('material', null, 'costs', 'orders').spec.placeholder, '元');
+  // 订单税率留空也是数字框，带上下限和步长；数字转成数，清空存 null
+  const tax = plainControl('taxRate', null, '', 'orders');
+  assert.deepEqual([tax.spec.kind, tax.spec.min, tax.spec.max, tax.spec.step], ['number', 0, MAX_TAX_PERCENT, TAX_PERCENT_STEP]);
+  assert.equal(tax.read('13'), 13);
+  assert.equal(tax.read(''), null);
+  assert.equal(plainControl('length', 10, '', 'stock_items').spec.step, 'any');
+  // 日期、时间按键名，别的文字框；存的是空写“未填写”
+  assert.equal(plainControl('orderDate', '2026-01-01', '', 'orders').spec.kind, 'date');
+  assert.equal(plainControl('plannedTime', null, '', 'task').spec.kind, 'time');
+  assert.equal(plainControl('name', null, '', 'customers').spec.placeholder, '未填写');
 });

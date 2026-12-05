@@ -4,7 +4,8 @@ import { useFinPerms } from '../fin-api';
 import { resolveEventTax, type ResolveLine } from './tax-api';
 import { taxModeOptions } from '../fields';
 import { definiteTaxModes, financeTaxRateReady, legacyTaxMode, UNSPECIFIED_TAX_MODE } from '../../shared/index';
-import { plainPrice, snapshotModeOriginal } from '../../../core/shared/index';
+import { NO_TAX } from '../../shared/tax-rates';
+import { fieldRegistry, fieldTitle, plainPrice, snapshotModeOriginal } from '../../../core/shared/index';
 import { readSourceDetail, type SourceLine, type SourceRow } from '../source-detail-view';
 import { unreadRateText } from '../SourceDetail';
 
@@ -39,6 +40,18 @@ export function resolveLine(l: SourceLine, source: string | null | undefined): R
   };
 }
 
+/** 补税率表里一次改动：点“填成无税 / 不开票”（all），或改第 line 行的金额、税率、口径 */
+type ResolveEdit = 'all' | { line: number; patch: Partial<ResolveLine> };
+/**
+ * 每行的无税标记（提交时带上，服务端按无税、不开票记这一行的税率来源）：点“填成无税 / 不开票”全标上；
+ * 人再改某行的税率或口径，那行就不算无税了，标记取消；只改金额不取消。
+ */
+export function noTaxMarks(marks: boolean[], edit: ResolveEdit): boolean[] {
+  if (edit === 'all') return marks.map(() => true);
+  if (!('rate' in edit.patch) && !('mode' in edit.patch)) return marks;
+  return marks.map((m, i) => (i === edit.line ? false : m));
+}
+
 /** 单张补税率：逐行填税率和口径。缺价格或数量时也在这里补金额。放在台账详情的最后一节。 */
 export default function ResolveTax({ row, done }: { row: SourceRow; done: () => void }) {
   const perms = useFinPerms();
@@ -52,6 +65,7 @@ export default function ResolveTax({ row, done }: { row: SourceRow; done: () => 
   const [lines, setLines] = useState(() => start.map((s) => s.line));
   // 金额框里显示的字：没改时是精确金额去掉末尾 0 的样子，改了就是人填的（同时作为提交的金额）
   const [amounts, setAmounts] = useState(() => start.map((s) => s.amount));
+  const [noTax, setNoTax] = useState(() => start.map(() => false));
   const [evidence, setEvidence] = useState('');
   const action = useAction();
   const eventId = row.id;
@@ -67,6 +81,7 @@ export default function ResolveTax({ row, done }: { row: SourceRow; done: () => 
       await resolveEventTax(eventId, {
         ...(evidence.trim() ? { evidence: evidence.trim() } : {}),
         lines,
+        noTax,
       });
       done();
       notify('已补好 ' + (row.number || '这张单据') + ' 的税率。');
@@ -79,15 +94,17 @@ export default function ResolveTax({ row, done }: { row: SourceRow; done: () => 
           <thead>
             <tr>
               <th>行</th>
-              <th className="num">金额（元）</th>
-              <th className="num">税率（%）</th>
-              <th>口径</th>
+              <th className="num">{fieldTitle('amount')}</th>
+              <th className="num">{fieldTitle('taxRate')}</th>
+              <th>{fieldRegistry.label('taxMode')}</th>
             </tr>
           </thead>
           <tbody>
             {lines.map((l, i) => {
-              const update = (patch: Partial<ResolveLine>) =>
+              const update = (patch: Partial<ResolveLine>) => {
                 setLines((all) => all.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+                setNoTax((marks) => noTaxMarks(marks, { line: i, patch }));
+              };
               return (
                 <tr key={i}>
                   <td className="fb-cell-text">
@@ -116,7 +133,7 @@ export default function ResolveTax({ row, done }: { row: SourceRow; done: () => 
                   </td>
                   <td className="fb-mode">
                     <select
-                      aria-label={'第 ' + (i + 1) + ' 行口径'}
+                      aria-label={'第 ' + (i + 1) + ' 行' + fieldRegistry.label('taxMode')}
                       value={l.mode}
                       onChange={(e) => update({ mode: e.target.value })}
                     >
@@ -146,7 +163,10 @@ export default function ResolveTax({ row, done }: { row: SourceRow; done: () => 
           type="button"
           className="secondary"
           disabled={action.busy}
-          onClick={() => setLines((all) => all.map((x) => ({ ...x, rate: '0', mode: '未税' })))}
+          onClick={() => {
+            setLines((all) => all.map((x) => ({ ...x, ...NO_TAX })));
+            setNoTax((marks) => noTaxMarks(marks, 'all'));
+          }}
         >
           填成无税 / 不开票
         </button>

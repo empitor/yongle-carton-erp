@@ -158,6 +158,7 @@ export default function GlobalAssistant() {
           speaker={activeSpeaker}
           speakTick={cue.speak.tick}
           sessionLocked={sessionLocked}
+          coveredByOwnWindow={!!confirmDialog || !!previewFiles}
         />
       ) : floatingLauncher ? (
         <AssistantLauncher

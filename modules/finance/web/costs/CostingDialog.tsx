@@ -3,6 +3,7 @@ import { FormMessage, FormSection, centsInput, toCents, Loading } from '../../..
 import { UNITS_PER_QUANTITY } from '../../../core/shared/index';
 import { EditorShell } from '../editor';
 import { useAccounts, useFinRead, type FinData } from '../fin-api';
+import { openingInputLines, openingTotalsByKind } from '../stock-opening';
 import { runCosting } from './costs-api';
 
 /* 月末算成本的窗口：先填系统算不出来的金额和对方科目。页签在 CostingTab.tsx。 */
@@ -39,12 +40,31 @@ function costingBody(period: string, data: Requirements, amounts: Texts, counter
   };
 }
 
+/**
+ * 填的时候就对一下总账：原材料、库存商品分开，启用期初里这个科目（连同下级）的数和这里填的这一类合计各写一句；
+ * 有一类有差额就整块标黄。
+ */
+function OpeningTotals({ totals }: { totals: Record<string, number | null> }) {
+  const { data } = useFinRead(['GET /finance/opening/stock-check']);
+  if (!data) return null;
+  const lines = openingInputLines(data.rows, totals);
+  return (
+    <FormMessage tone={lines.some((l) => l.differs) ? 'warning' : 'info'}>
+      {lines.map((l) => (
+        <div key={l.account}>{l.text}</div>
+      ))}
+    </FormMessage>
+  );
+}
+
 function OpeningTable({
   opening,
   amountInput,
+  totals,
 }: {
   opening: Requirements['opening'];
   amountInput: (key: string, label: string) => ReactNode;
+  totals: Record<string, number | null>;
 }) {
   return (
     <FormSection
@@ -74,6 +94,7 @@ function OpeningTable({
           </tbody>
         </table>
       </div>
+      <OpeningTotals totals={totals} />
     </FormSection>
   );
 }
@@ -231,7 +252,13 @@ export default function CostingDialog({ period, close }: { period: string; close
               这个月没有要填的，直接点“{redo ? '重做' : '计算'}”。
             </p>
           )}
-          {opening.length > 0 && <OpeningTable opening={opening} amountInput={amountInput} />}
+          {opening.length > 0 && (
+            <OpeningTable
+              opening={opening}
+              amountInput={amountInput}
+              totals={openingTotalsByKind(opening, amounts)}
+            />
+          )}
           {needed.length > 0 && (
             <ValuationTable
               needed={needed}

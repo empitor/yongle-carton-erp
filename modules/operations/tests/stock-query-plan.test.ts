@@ -7,31 +7,9 @@ import { test } from 'node:test';
 import { Store, type Actor } from '../../core/server/index.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { planOf, readsOf } from '../../../tests/support/sql-reads.js';
 
 const actor: Actor = pageActor({ id: 'perf-operator', name: '虚构测试操作员', permissions: ['business:edit'] });
-
-/** 运行 run 时发出的 SQL 语句和 run 的结果 */
-function sqlOf<T>(store: Store, run: () => T) {
-  const seen: string[] = [],
-    prepare = store.db.prepare.bind(store.db);
-  store.db.prepare = (sql: string) => {
-    seen.push(sql);
-    return prepare(sql);
-  };
-  try {
-    return { seen, result: run() };
-  } finally {
-    store.db.prepare = prepare;
-  }
-}
-
-/** 一句的查询计划（参数都填 fill，不执行） */
-const planOf = (store: Store, sql: string, fill: string | number = 1) =>
-  store.db
-    .prepare('EXPLAIN QUERY PLAN ' + sql)
-    .all(...Array<string | number>((sql.match(/\?/g) || []).length).fill(fill))
-    .map((r) => String(r.detail))
-    .join(' | ');
 
 test('库存流水日期索引新库就有，重新打开不变', () => {
   const dir = mkdtempSync(join(tmpdir(), 'erp-perf-stock-index-'));
@@ -60,7 +38,7 @@ test('库存余额、期初只读覆盖索引，不回表读流水', () => {
       { ops } = base,
       item = base.raw({ name: '虚构覆盖索引纸板' }, { quantity: '10', date: '2026-10-01' });
     // 记下库存列表和单个余额实际发出的流水汇总语句，再看它们的查询计划
-    const { seen } = sqlOf(store, () => {
+    const { seen } = readsOf(store, () => {
       assert.equal(ops.items(true)[0].id, item.id);
       assert.equal(ops.balance(item.id), 10000);
     });

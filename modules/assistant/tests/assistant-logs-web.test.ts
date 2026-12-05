@@ -151,7 +151,7 @@ test('机密一律不返回：每个排查工具（和系统状态、联网）�
   const auth = new AuthManager(join(base, 'users.sqlite'));
   const problems = new ProblemLog(),
     store = new Store(':memory:'),
-    registry = new AssistantToolRegistry(':memory:');
+    registry = new AssistantToolRegistry(store);
   const { settings } = fakeAiSettings({ pages: { 'https://example.com/k': { title: '虚构网页', content: '虚构的网页正文' } } });
   try {
     const c = businessBase(staff, store).customer({ name: '虚构客户原名' });
@@ -218,7 +218,7 @@ test('出纳账号的助手能用联网、使用说明、自己的出错记录�
   const cashier = pageActor({ id: 'logs-cashier', name: '虚构出纳', permissions: ['finance:view', 'finance:cash'], role: 'admin' });
   const store = new Store(':memory:'),
     problems = problemLog(),
-    registry = new AssistantToolRegistry(':memory:');
+    registry = new AssistantToolRegistry(store);
   const { settings } = fakeAiSettings();
   try {
     const tools = toolsOf(store, { ai: settings, problems });

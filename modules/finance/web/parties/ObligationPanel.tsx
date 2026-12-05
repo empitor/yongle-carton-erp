@@ -10,11 +10,12 @@ import {
   type Tone,
   yuan,
 } from '../../../core/web/index';
-import { MoneyProgress } from '../detail';
-import { obligationSource, type Kind } from './shared';
+import { MoneyProgress, type Steps } from '../detail';
+import { kindWord, manualWord, obligationSource, type Kind } from './shared';
 import { useSourceVoucher } from '../source-voucher';
-import { useFinPerms } from '../fin-api';
+import { useFinPerms, useFinRead, type FinData } from '../fin-api';
 import type { ObligationRow } from './parties-api';
+import { isReturnRestore, reversalStateNames } from '../labels';
 
 export type Dialog = 'new' | 'due' | 'bad' | 'recalc' | 'credit';
 
@@ -25,21 +26,40 @@ export type Dialog = 'new' | 'due' | 'bad' | 'recalc' | 'credit';
  */
 function settleState(row: ObligationRow): [string, Tone] {
   const balance = Number(row.balance);
-  if (row.reversal_state === 'reversal') return ['红字冲销', 'danger'];
+  if (row.reversal_state === 'reversal') return [reversalStateNames.reversal, 'danger'];
   // 已冲销是两清，用中性色；红色只留给“红字”标签和负数金额，免得当成出错
   if (row.reversal_state === 'reversed')
-    return balance < 0 ? ['多付', 'warning'] : ['已冲销', 'neutral'];
+    return balance < 0 ? ['多付', 'warning'] : [reversalStateNames.reversed, 'neutral'];
   if (balance < 0) return ['多付', 'warning'];
   if (balance === 0) return ['已结清', 'success'];
   if (row.days_to_due != null && Number(row.days_to_due) < 0)
     return ['逾期 ' + -row.days_to_due + ' 天', 'warning'];
   return ['未结清', 'accent'];
 }
-/** 红字冲销冲的那笔来自哪张单据：送货单、到货单写单号，手工记的写“手工记的应收 / 应付”（冲销只发生在业务单据的往来上）。 */
+/**
+ * 红字冲销冲的那笔来自哪张单据：送货单、到货单写单号，没单号的写叫法“手工应收 / 手工应付”（日期、金额紧跟在后面；
+ * 冲销只发生在业务单据的往来上）。
+ */
 const documentText = (kind: Kind, number: unknown) =>
   number
     ? (kind === 'receivable' ? '送货单 ' : '到货单 ') + number
-    : '手工记的' + (kind === 'receivable' ? '应收' : '应付');
+    : manualWord(kind);
+/**
+ * 应付的 estimate_voucher_id 指向的凭证是不是“退货撤销恢复暂估”、已记账：是才给“红字冲销恢复暂估”。
+ * 没记账的不给（服务端要先记账才能红冲，撤回会被拒），退货冲暂估等别的凭证不给。
+ */
+type VoucherState = Pick<FinData<'GET /finance/vouchers/:id'>, 'source'> & { header: { status: string } };
+export const restoreToReverse = (v: VoucherState | null) =>
+  !!v && isReturnRestore(v.source) && v.header.status === 'posted';
+/**
+ * 应付详情要不要读暂估凭证、看给不给“红字冲销恢复暂估”：红冲它要财务编辑权限（服务端 purchase_return 来源要 finance:edit），
+ * 出纳、只读账号不给按钮，也不多读这张凭证
+ */
+export const restoreVoucherToRead = (kind: Kind, row: Pick<ObligationRow, 'estimate_voucher_id'>, canEdit: boolean) =>
+  kind === 'payable' && canEdit ? row.estimate_voucher_id : null;
+/** 税率一栏：待补的写“待补税率”，其余写来源单据各行税率（“13%”“13%、6%”“无税”）；没有来源单据或有一行没税率写“已明确” */
+export const taxRateText = (row: Pick<ObligationRow, 'tax_status' | 'tax_rate_text'>) =>
+  row.tax_status === 'pending' ? '待补税率' : (row.tax_rate_text ?? '已明确');
 const dueText = (row: ObligationRow) =>
   row.days_to_due == null
     ? null
@@ -53,7 +73,7 @@ function readRow(kind: Kind, row: ObligationRow) {
     balance: Number(row.balance),
     reversal: row.reversal_state === 'reversal',
     reversed: row.reversal_state === 'reversed',
-    word: kind === 'receivable' ? '应收' : '应付',
+    word: kindWord(kind),
   };
 }
 
@@ -139,7 +159,7 @@ function ObligationFacts({ kind, row }: { kind: Kind; row: ObligationRow }) {
           },
           {
             label: '税率',
-            value: row.tax_status === 'pending' ? '待补税率' : '已明确',
+            value: taxRateText(row),
           },
           {
             label: '凭证',
@@ -204,24 +224,25 @@ export default function ObligationPanel({
   row,
   open,
   close,
-  previous,
-  next,
+  steps,
 }: {
   kind: Kind;
   row: ObligationRow;
   open: (d: Dialog) => void;
   close: () => void;
-  previous: () => void;
-  next: () => void;
+  steps: Steps;
 }) {
   const perms = useFinPerms();
   const [state, tone] = settleState(row);
   const { balance, reversal, word } = readRow(kind, row);
   const voucher = useSourceVoucher(row.record_kind === 'interest' ? row.voucher_id : null, close);
   const badDebt = useSourceVoucher(row.bad_debt_voucher_id, close, '坏账');
+  const estimateId = restoreVoucherToRead(kind, row, perms.edit);
+  const estimate = useFinRead(estimateId ? ['GET /finance/vouchers/:id', { params: { id: estimateId } }] : null);
+  const restore = useSourceVoucher(restoreToReverse(estimate.data) ? estimateId : null, close, '恢复暂估');
   const primary: RecordAction[] = [],
     secondary: RecordAction[] = [],
-    more: RecordAction[] = [voucher.action, badDebt.action].filter((a): a is RecordAction => !!a);
+    more: RecordAction[] = [voucher.action, badDebt.action, restore.action].filter((a): a is RecordAction => !!a);
   if (perms.edit) {
     if (balance < 0) primary.push({ label: '多付转抵', onClick: () => open('credit') });
     // 红字冲销的两笔已经不欠了，到期日和坏账都不用再管
@@ -234,22 +255,18 @@ export default function ObligationPanel({
   return (
     <DetailPanel
       kicker={word}
-      title={
-        reversal
-          ? row.pair_source_number || row.source_number || '手工记的' + word
-          : obligationSource(row, '手工记的' + word)
-      }
+      title={(reversal && row.pair_source_number) || obligationSource(row)}
       status={<StatusChip tone={tone}>{state}</StatusChip>}
       subtitle={[row.party_name, (reversal ? '冲销日 ' : '单据日 ') + row.date].join(' · ')}
       actions={<ActionBar primary={primary} secondary={secondary} more={more} />}
       close={close}
-      previous={previous}
-      next={next}
+      {...steps}
     >
       <ObligationHints kind={kind} row={row} />
       <ObligationFacts kind={kind} row={row} />
       {voucher.dialog}
       {badDebt.dialog}
+      {restore.dialog}
     </DetailPanel>
   );
 }

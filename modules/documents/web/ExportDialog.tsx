@@ -9,6 +9,7 @@ import {
 } from '../shared/index';
 import { EditorFooter, FormMessage, ManagementDialog, useLoad, useSaveFile } from '../../core/web/index';
 import BusinessFormPreview from './BusinessFormPreview';
+import PaperScroll from './PaperScroll';
 import { WordFilePreview, deliverBusinessFile, type WordFile } from './export-file';
 import { exportDocument, readDocumentTemplates } from './document-api';
 
@@ -66,9 +67,9 @@ export function DocumentExportDialog(o: {
     >
       <FormMessage>{o.error}</FormMessage>
       {o.preview ? (
-        <div className="export-preview">
+        <PaperScroll label="单据预览，可左右滚动" className="export-preview">
           {'file' in o.preview ? <WordFilePreview file={o.preview.file} /> : <BusinessFormPreview form={o.preview.form} />}
-        </div>
+        </PaperScroll>
       ) : (
         o.children
       )}

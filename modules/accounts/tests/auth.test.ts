@@ -251,7 +251,7 @@ test('进模式在算哈希时这个会话被撤了（本人在别处改了密�
     s.gate.release();
     const r = await entering;
     assert.equal(r.status, 401);
-    assert.equal(await messageOf(r), '请先登录管理账号。');
+    assert.equal(await messageOf(r), '请先登录账号。');
   } finally {
     await s.close();
   }
@@ -292,7 +292,7 @@ test('登录以后账号被从库里删掉：进超级管理员模式回 401 要
     s.h.auth.db.prepare('DELETE FROM users WHERE name=?').run(testAdmin.name);
     const r = await s.h.send('/auth/super-admin/enter', { password: testAdmin.password }, s.h.cookie);
     assert.equal(r.status, 401);
-    assert.match(await r.text(), /请先登录管理账号。/);
+    assert.match(await r.text(), /请先登录账号。/);
     assert.equal(stepUpFailures(s.h.auth), 0);
   } finally {
     await s.close();
@@ -310,7 +310,7 @@ test('改密码在算哈希时账号被从库里删掉：回 401 要重新登录
     s.gate.release();
     const r = await changing;
     assert.equal(r.status, 401);
-    assert.match(await r.text(), /请先登录管理账号。/);
+    assert.match(await r.text(), /请先登录账号。/);
     assert.equal(stepUpFailures(s.h.auth), 0);
   } finally {
     await s.close();

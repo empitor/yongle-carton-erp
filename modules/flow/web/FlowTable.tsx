@@ -1,17 +1,16 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { operationsForFlow } from '../../operations/shared/index.js';
-import { type FlowDocView, type FlowKind } from '../shared/index.js';
+import { flowLists, type FlowDocView, type FlowKind } from '../shared/index.js';
 import '../../sales/shared/index.js';
 import { fieldRegistry, FINISHED_UNIT, RAW_UNIT, finishedUnit } from '../../core/shared/index';
 import { DataTable, type Col } from '../../core/web/index';
 import { FlowStatus } from './FlowDetails';
-import { shipDate } from './flow-dates';
 import { title } from './lookups';
 
 type Props = {
   kind: FlowKind;
-  filtered: FlowDocView[];
-  sliced: FlowDocView[];
+  /** 这一页的单据（服务端筛好、分好页的） */
+  rows: FlowDocView[];
   selected: number[];
   setSelected: Dispatch<SetStateAction<number[]>>;
   view: FlowDocView | null;
@@ -20,14 +19,17 @@ type Props = {
   labelRow: (r: FlowDocView) => string | undefined;
 };
 
-/** 单据列表：单行高密度，点一行在右侧打开详情。行里不放按钮，勾选后的操作在底部选择条。空着时页面在表格下面说。 */
-export default function FlowTable({ kind, filtered, sliced, selected, setSelected, view, setView, labelRow }: Props) {
+/**
+ * 单据列表：单行高密度，点一行在右侧打开详情。行里不放按钮，勾选后的操作在底部选择条。空着时页面在表格下面说。
+ * 勾选只在这一页里（和档案列表一样）。
+ */
+export default function FlowTable({ kind, rows, selected, setSelected, view, setView, labelRow }: Props) {
   return (
     <DataTable
       className="flow-table"
       label={title(kind) + '列表'}
       cols={flowCols(kind, labelRow, setView)}
-      rows={sliced}
+      rows={rows}
       onRow={setView}
       selected={view?.id}
       empty={null}
@@ -35,8 +37,8 @@ export default function FlowTable({ kind, filtered, sliced, selected, setSelecte
         key: (r) => r.id,
         selected,
         set: setSelected,
-        all: filtered,
-        allLabel: '全选当前筛选结果',
+        all: rows,
+        allLabel: '全选这一页（' + rows.length + ' 条）',
         rowLabel: (r) => '选择 ' + r.number,
       }}
     />
@@ -90,7 +92,7 @@ function flowCols(
             key: 'actual',
             label: kind === 'task' ? '实际完工' : fieldRegistry.label('date', { record: 'delivery' }),
             priority: 'low',
-            render: (r) => (kind === 'task' ? r.kind === 'task' && r.actualCompletionDate : shipDate(r)) || '—',
+            render: (r) => (kind === 'task' ? r.kind === 'task' && r.actualCompletionDate : flowLists.shipDate(r)) || '—',
           } satisfies Col<FlowDocView>,
         ]
       : []),

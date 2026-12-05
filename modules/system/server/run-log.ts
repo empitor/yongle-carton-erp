@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { MIB } from '../../core/shared/index.js';
-import { clip, isoTime, pageWindow, redactSecrets, requireSuperAdmin, type Actor, type PageSize } from '../../core/server/index.js';
+import { isoTime, pageWindow, requireSuperAdminAccount, safeText, type Actor, type PageSize } from '../../core/server/index.js';
 
 /**
  * 运行日志：程序自己把输出（console 写到标准输出、标准错误的）另存一份能读回来的，不靠命令行看系统日志。
@@ -38,7 +38,7 @@ export class RunLog {
       const lines = chunk
         .split(/\r?\n/)
         .filter((l) => l.trim())
-        .map((l) => `${at} ${mark} ${clip(redactSecrets(l), LINE_MAX_CHARS)}\n`)
+        .map((l) => `${at} ${mark} ${safeText(l, LINE_MAX_CHARS)}\n`)
         .join('');
       if (!lines) return;
       const bytes = Buffer.byteLength(lines);
@@ -90,7 +90,7 @@ export function captureProcessOutput(log: RunLog): () => void {
 
 /** 看最近 N 行运行日志（默认 200，最多 1000）。只给超级管理员 */
 export function readRunLog(log: RunLog, actor: Actor | null | undefined, input: { lines?: number } = {}) {
-  requireSuperAdmin(actor, '运行日志');
+  requireSuperAdminAccount(actor, '查看运行日志');
   const count = pageWindow(input.lines, 0, TAIL_PAGE).limit;
   const all = log.lines();
   return { total: all.length, lines: all.slice(-count) };
@@ -104,7 +104,7 @@ export function searchRunLog(
   actor: Actor | null | undefined,
   input: { text?: string; from?: string; to?: string; limit?: number } = {},
 ) {
-  requireSuperAdmin(actor, '运行日志');
+  requireSuperAdminAccount(actor, '查看运行日志');
   const text = input.text?.trim().toLowerCase(),
     from = input.from ? isoTime(input.from, '开始') : undefined,
     to = input.to ? isoTime(input.to, '结束') : undefined,

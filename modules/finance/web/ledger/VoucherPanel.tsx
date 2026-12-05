@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { pageHref } from '../../../core/shared/index';
+import { fieldRegistry, pageHref } from '../../../core/shared/index';
 import { DetailPanel, ActionBar, Facts, FormMessage, Hint, Section, yuan, useConfirm, notify, useAction, Loading, loadingText } from '../../../core/web/index';
 import { useAccountNames } from '../editor';
 import VoucherDialogs from './VoucherDialogs';
@@ -7,7 +7,8 @@ import { voucherStatusName } from '../../shared/index';
 import { useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { voucherStep } from './ledger-api';
 import { FinStatusChip, Status } from '../status';
-import { voucherSourceText } from '../labels';
+import { isReturnRestore, voucherSourceText } from '../labels';
+import type { Steps } from '../detail';
 
 /** 凭证详情：凭证头、分录、冲销关系、来源 */
 export type VoucherDetail = FinData<'GET /finance/vouchers/:id'>;
@@ -26,6 +27,7 @@ const handledAt: Record<string, string> = {
   costing: '费用资产工资 → 成本毛利',
   expense: '费用资产工资 → 费用报销',
   asset_disposal: '费用资产工资 → 固定资产',
+  red_waiver: '凭证账簿 → 业务单据',
 };
 
 /** 凭证状态：未提交（业务单据里的“待确认”是另一回事）→ 待审核 → 已审核 → 已记账；叫法和导出同一份。 */
@@ -53,6 +55,24 @@ export function voucherEditable(
   canEdit: boolean,
 ) {
   return h.status === 'draft' && canEdit && !voucherLinked(h) && !h.reversal_of;
+}
+
+/**
+ * 别的功能生成、已记账的凭证错了到哪里红冲：业务单据生成的到业务单据，退货撤销恢复暂估的到那笔应付详情的“更多”，
+ * 别的按来源模块查 handledAt，没列的说“生成它的那一页”。
+ */
+export function handledText(
+  data: { header: Pick<VoucherHead, 'module_source' | 'event_id'>; source: VoucherDetail['source'] },
+  source: string | null,
+) {
+  const by = '这张是 ' + (source || '别的财务功能') + ' 生成的，';
+  if (isReturnRestore(data.source))
+    return by + '要到“应收应付 → 欠款明细”打开这笔应付，在“更多”里点“红字冲销恢复暂估”。';
+  const h = data.header;
+  const place = h.event_id
+    ? '凭证账簿 → 业务单据'
+    : (h.module_source && handledAt[h.module_source]) || '生成它的那一页';
+  return by + '要到“' + place + '”里处理。';
 }
 
 const stepDone: Record<string, string> = {
@@ -86,12 +106,7 @@ function VoucherHints(props: { data: VoucherDetail; linked: boolean; source: str
         ) : (
           <Hint>
             已记账，不能改、不能删，错了只能红字冲销。
-            {linked &&
-              '这张是 ' +
-                (source || '别的财务功能') +
-                ' 生成的，要到“' +
-                (h.event_id ? '凭证账簿 → 业务单据' : (h.module_source && handledAt[h.module_source]) || '生成它的那一页') +
-                '”里处理。'}
+            {linked && handledText(data, source)}
           </Hint>
         ))
       )}
@@ -104,6 +119,8 @@ function VoucherEntries({ entries, red }: { entries: VoucherEntry[]; red: boolea
   const accountName = useAccountNames();
   const sum = (key: 'debit' | 'credit') => entries.reduce((n, e) => n + e[key], 0);
   const money = (v: unknown) => (red ? <span className="fin-negative">-{yuan(v)}</span> : yuan(v));
+  const debitHead = fieldRegistry.unitLabel('借方', '元'),
+    creditHead = fieldRegistry.unitLabel('贷方', '元');
   return (
     <Section title="分录">
       <div className="table-wrap">
@@ -112,8 +129,8 @@ function VoucherEntries({ entries, red }: { entries: VoucherEntry[]; red: boolea
             <tr>
               <th>科目</th>
               <th>摘要</th>
-              <th className="num">借方</th>
-              <th className="num">贷方</th>
+              <th className="num">{debitHead}</th>
+              <th className="num">{creditHead}</th>
             </tr>
           </thead>
           <tbody>
@@ -131,11 +148,16 @@ function VoucherEntries({ entries, red }: { entries: VoucherEntry[]; red: boolea
               </tr>
             ))}
           </tbody>
+          {/* 手机上表格变卡片、表头藏起来（src/mobile/MobileNav.tsx 只给明细行标列名），合计的两个数自己标上借方、贷方 */}
           <tfoot>
             <tr className="fb-total">
               <td colSpan={2}>合计</td>
-              <td className="num">{money(sum('debit'))}</td>
-              <td className="num">{money(sum('credit'))}</td>
+              <td className="num" data-label={debitHead}>
+                {money(sum('debit'))}
+              </td>
+              <td className="num" data-label={creditHead}>
+                {money(sum('credit'))}
+              </td>
             </tr>
           </tfoot>
         </table>
@@ -148,14 +170,12 @@ function VoucherEntries({ entries, red }: { entries: VoucherEntry[]; red: boolea
 export default function VoucherPanel({
   id,
   close,
-  previous,
-  next,
+  steps,
 }: {
   id: number;
   close: () => void;
   /** 列表里的上一张、下一张，用 ↑↓ 切换 */
-  previous?: () => void;
-  next?: () => void;
+  steps?: Steps;
 }) {
   const perms = useFinPerms();
   const { data, error } = useFinRead(['GET /finance/vouchers/:id', { params: { id } }]);
@@ -198,8 +218,7 @@ export default function VoucherPanel({
       subtitle={h.description}
       status={<FinStatusChip value={h.status}>{voucherStatusName(h.status)}</FinStatusChip>}
       close={close}
-      previous={previous}
-      next={next}
+      {...steps}
       actions={
         <ActionBar
           primary={[

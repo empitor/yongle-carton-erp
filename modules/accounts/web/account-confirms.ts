@@ -71,7 +71,7 @@ export const disableConfirm = (user: AccountView, done: AccountDone): Confirm =>
 });
 export const deleteConfirm = (user: AccountView, done: AccountDone): Confirm => ({
   title: '删除账号',
-  text: `删除后 ${user.name} 立即下线，账号不能恢复。经手的单据和修改历史照旧保留；这个名字以后可以重新建号，但算新账号。`,
+  text: `删除后 ${user.name} 立即下线，账号不能恢复。助手里他的聊天记录、附件、记忆和设置会在一天内清掉。经手的单据和修改历史照旧保留；这个名字以后可以重新建号，但算新账号。`,
   action: '删除账号',
   danger: true,
   stepUp: true,

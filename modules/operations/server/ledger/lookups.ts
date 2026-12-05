@@ -106,6 +106,11 @@ export function finishedIdsOfProducts(store: Store, productIds: readonly number[
   const sql = "SELECT id FROM stock_items WHERE kind='finished' AND product_id" + IN_IDS;
   return many(store.db, rows.stock_items.pick({ id: true }), sql, JSON.stringify(productIds)).map((r) => r.id);
 }
+/** 结余为 0 的原材料编号（没有流水也算 0，归档的也在内）：今日页的“没库存了”，在 SQL 里按库存品合计流水，不读全部库存品 */
+export function emptyRawIds(store: Store) {
+  const sql = "SELECT id FROM stock_items s WHERE kind='raw' AND COALESCE((SELECT SUM(delta_units) FROM stock_movements WHERE item_id=s.id),0)=0";
+  return many(store.db, rows.stock_items.pick({ id: true }), sql).map((r) => r.id);
+}
 /** 订货单的单号：订货单编号 → 单号 */
 export function batchNumbers(store: Store, ids: readonly number[]) {
   if (!ids.length) return new Map<number, string>();

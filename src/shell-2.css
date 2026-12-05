@@ -18,9 +18,6 @@
     box-shadow 0.15s var(--ease),
     filter 0.15s var(--ease);
 }
-:where(.page-actions, .topbar-right, .record-actions, .editor-footer-actions, .section-heading, .ed-section > header, .detail-panel-head, .modal-head, .list-filters, .management-dialog-body) button:where(:not(.erp-nav-item, .row-key, .record-view-tabs > button)):hover:not(:disabled) {
-  background: var(--fill-2);
-}
 /* 禁用的没写类名的按钮鼠标停着不变色（buttons.css 的 button:hover 管别处） */
 :where(.page-actions, .topbar-right, .record-actions, .editor-footer-actions, .section-heading, .ed-section > header, .detail-panel-head, .modal-head, .list-filters, .management-dialog-body) button:where(:not(.erp-nav-item, .row-key, .record-view-tabs > button, .primary, .secondary, .icon-button, .danger, .danger-solid)):hover:disabled {
   background: var(--fill-1);
@@ -31,7 +28,7 @@ button:not(.erp-nav-item):active:not(:disabled) {
 
 @media (min-width: 1200px) {
   body:has(.detail-panel) .main {
-    margin-right: calc(var(--assistant-w) + max(var(--panel-w), 420px));
+    margin-right: calc(var(--assistant-w) + max(var(--panel-w), var(--panel-min-w)));
   }
 }
 .record-view-tabs.fin-tabs {

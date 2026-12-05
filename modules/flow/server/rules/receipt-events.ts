@@ -128,6 +128,14 @@ export function subtractReturnedUnits(
   return units;
 }
 /**
+ * 按到货单现算的已到货（采购明细编号 → 千分整数；没到过货的不在里面）：有效到货减没冲销的退货。
+ * 写缓存（syncReceivedUnits）和体检核对缓存都按它算。传 purchaseIds 时只算这几张采购单的明细。
+ */
+export function currentReceivedUnits(store: Store, purchaseIds?: readonly number[]) {
+  const events = receiptEvents(store, purchaseIds);
+  return subtractReturnedUnits(store, effectiveReceiptUnits(events), events);
+}
+/**
  * 按有效到货事件重算采购明细的已到货缓存。
  * 传 purchaseIds 时只重算这几张采购单的明细：按采购单读到的事件已包含涉及这些明细的全部到货
  * （跨单到货也带完整明细），退货也按这些到货扣，所以这几张单的结果与全量重算相同。
@@ -135,8 +143,7 @@ export function subtractReturnedUnits(
  */
 export function syncReceivedUnits(store: Store, bumpVersion = false, purchaseIds?: readonly number[]) {
   if (purchaseIds && !purchaseIds.length) return;
-  const events = receiptEvents(store, purchaseIds),
-    units = subtractReturnedUnits(store, effectiveReceiptUnits(events), events),
+  const units = currentReceivedUnits(store, purchaseIds),
     changed = new Set<number>();
   for (const l of operationsReads.purchaseLineReceived(store.db, purchaseIds)) {
     const received = units.get(l.id) || 0;

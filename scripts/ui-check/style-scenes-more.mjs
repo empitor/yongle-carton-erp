@@ -2,7 +2,7 @@
 // 手机抽屉、“新建”菜单；经营概况、AI 导入工作区、到货、完工、送货编辑窗、导出窗、排产板、助手对话和卡片、
 // 数据管理编辑窗（里面有禁用的输入框和危险按钮）。和 style-scenes.mjs 一样只点开、不保存。
 // 步骤照 scripts/ui-check/flow-*.mjs 里现成的走法：到货在 flow-mobile.mjs，完工在 flow-batches.mjs，
-// 送货导出在 flow-operations.mjs，AI 导入在 flow-intake.mjs，数据管理在 flow-settings.mjs。
+// 送货导出在 flow-shipping.mjs，AI 导入在 flow-intake.mjs，数据管理在 flow-settings.mjs。
 import {
   api,
   dataEditor,
@@ -133,7 +133,7 @@ export const baseScenes = [
       await boxes.nth(1).waitFor({ timeout: 8000 });
       await boxes.nth(0).check();
       await boxes.nth(1).check();
-      await dialog(page).locator('.adm-data-bulk').waitFor({ timeout: 3000 });
+      await dialog(page).locator('.adm-data-selection .selection-bar').waitFor({ timeout: 3000 });
     },
   },
 ];
@@ -199,3 +199,18 @@ export const businessScenes = [
     },
   },
 ];
+
+/** 打印的样子：先把页面点到那个样子，再按打印媒体排（style-run.mjs 每个状态开始前换回屏幕） */
+const printed = (prepare) => async (page) => {
+  if (prepare) await prepare(page);
+  await page.emulateMedia({ media: 'print' });
+};
+const PRINT_MODES = ['desktop-light', 'desktop-dark', 'mobile-light'];
+export const printScenes = [
+  ['订单', '#orders'],
+  ['订单详情', '#orders', openFirstRow],
+  ['成品库存', '#warehouse?kind=finished'],
+  ['库存流水', '#warehouse?flow=1'],
+  ['生产任务', '#production'],
+  ['助手面板', '#orders', assistant],
+].map(([id, hash, prepare]) => ({ id: '打印-' + id, hash, modes: PRINT_MODES, act: printed(prepare) }));

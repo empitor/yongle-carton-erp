@@ -2,7 +2,7 @@ import { Suspense, useState } from 'react';
 import { AlertCircle, Check, Info } from 'lucide-react';
 import { APP_VERSION, financeOnlyAccount, pageHref, pageTitle } from '../modules/core/shared/index';
 import { isFinancePage } from '../modules/finance/shared/index';
-import { BrandLogo, canEditBusiness, canViewFinance, ErrorBoundary, FormMessage, PageHeading, useAuthState, useBackLayer, type AuthState } from '../modules/core/web/index';
+import { BrandLogo, canEditBusiness, canViewFinance, ErrorBoundary, FormMessage, PageHeading, pageRefresh, useAuthState, useBackLayer, type AuthState } from '../modules/core/web/index';
 import { useAppHome } from './app-bridge';
 import { FilingLine } from './FilingLine';
 import LoginScreen from './LoginScreen';
@@ -33,6 +33,7 @@ import {
   settingsTabsOf,
   useHashPage,
   useNavCounts,
+  useAutoReloadPage,
   useNotice,
   usePaletteShortcut,
   useReloadOnAccountSwitch,
@@ -61,6 +62,8 @@ function Shell({ auth, actor }: { auth: AuthState; actor: NonNullable<AuthState[
   useMobileTables();
   useAppContentStretch();
   const { page, routeKey } = useHashPage(financeOnly);
+  // 服务器升级后这一页能不能自己刷新（登记在 app-shell.ts 的 AUTO_RELOAD_PAGES）
+  useAutoReloadPage(page);
   const counts = useNavCounts(actor.id, financeOnly);
   const { notice, notify } = useNotice();
   const [menu, setMenu] = useState(false),
@@ -107,6 +110,8 @@ function Shell({ auth, actor }: { auth: AuthState; actor: NonNullable<AuthState[
         />
         <main className={page === 'ai-import' ? 'import-main' : ''}>
           <MobileSubNav page={page} route={routeKey} navigate={navigate} />
+          {/* 服务器升级了、这一页还没刷新时的常驻提示 */}
+          <pageRefresh.UpgradeNotice />
           {superMode && !actor.localAdministrator && <superModeViews.Banner until={actor.superAdminUntil} />}
           {/* 今日、订单、客户、产品、归档：一直挂着，换页后筛选和归档页选的类型还在 */}
           <RecordPages

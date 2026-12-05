@@ -95,7 +95,7 @@ function PurchaseNote({ l, purchase }: { l: ArrivalLineRow; purchase: { id: numb
   return (
     <>
       采购单{' '}
-      <a className="nowrap" href={href}>
+      <a className="nowrap purchase-note-link" href={href}>
         {purchaseNumber || '采购单'}
       </a>
       {l.orderedQuantity != null &&

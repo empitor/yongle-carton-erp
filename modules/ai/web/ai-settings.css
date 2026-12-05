@@ -259,12 +259,6 @@
   animation: ai-spin 1s linear infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ai-spin {
-    animation: none;
-  }
-}
-
 @keyframes ai-spin {
   to {
     transform: rotate(360deg);

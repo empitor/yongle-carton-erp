@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { AppError, type Actor } from '../../../core/server/index.js';
 import type { AiSettingsManager } from '../../../ai/server/index.js';
 import { DEEPSEEK_LIMITS } from '../../../ai/shared/index.js';
-import { requireActor, type ReadExtra, type ToolContext } from './context.js';
+import type { ReadExtra, ToolContext } from './context.js';
+import { requireSignedIn } from '../../../core/server/index.js';
 import { readTool } from './define.js';
 
 /** web.read 一次最多给的字数，超出的分几次接着读 */
@@ -29,7 +30,7 @@ export const webTools = [
     {
       name: 'web.search',
       description:
-        '联网搜索：要网上的信息（最新消息、行情、政策、资料）时用。queries 给 1～10 个搜索词，同时搜、合并去重，返回标题、网址、网站、日期和摘要；要全文再 web.read。',
+        '联网搜索：要网上的信息（最新消息、行情、政策、资料）时用。queries 给 1～10 个搜索词，同时搜、合并去重，返回标题、网址、网站、日期和摘要；要全文再 web.read。问行情、价格、比价时摘要不够下结论：挑一两篇最相关的 web.read 读原文，说清是哪天的价格。',
       schema: searchSchema,
     },
     search,
@@ -92,7 +93,7 @@ const excerpt = (r: WebSearchResult) => {
 
 // extra.signal：用户点停止时取消这一次搜索或抓取；extra.question：用户这一轮的原话，一起发给搜索接口
 async function search(ctx: ToolContext, args: z.output<typeof searchSchema>, who: Actor | null | undefined, extra?: ReadExtra) {
-  requireActor(who);
+  requireSignedIn(who);
   const ai = ctx.services.ai;
   const queries = [...new Set(args.queries)];
   const lists = await searchAll(
@@ -117,7 +118,7 @@ async function search(ctx: ToolContext, args: z.output<typeof searchSchema>, who
 }
 
 async function read(ctx: ToolContext, v: z.output<typeof readSchema>, who: Actor | null | undefined, extra?: ReadExtra) {
-  requireActor(who);
+  requireSignedIn(who);
   // 只开用户给的、或这个会话里搜索返回过的网址，不许在后面续路径、参数：外来文字可能带着模型把查到的数据拼进网址带出去。
   // 对上了就打开放行过的那条原样（去掉 # 片段才对上时也是原样那条，模型写的一个字都不带进去）
   const target = extra?.allowedUrl?.(v.url);

@@ -1,9 +1,9 @@
 import { sales } from '../../sales/server/index.js';
 import type { z } from 'zod';
 import type { Store } from '../../core/server/index.js';
-import { FINISHED_UNIT, fieldRegistry, finishedUnit, percentFromTaxRateBp, readTaxRate } from '../../core/shared/index.js';
+import { FINISHED_UNIT, fieldNamer, finishedUnit, percentFromTaxRateBp, readTaxRate } from '../../core/shared/index.js';
 import {
-  type Product, type ProductInput, customerSchema, orderSchema, productCustomerIssue, productSchema,
+  type Product, type ProductInput, customerSchema, productCustomerIssue, productSchema,
   salesForImport,
 } from '../../sales/shared/index.js';
 import { legacyCents, MAX_PRICE_YUAN, PRICE_DECIMALS } from '../../core/shared/index.js';
@@ -14,9 +14,14 @@ import { productFieldsFromDraft } from './product-input.js';
 
 type DraftLine = OrderDraft['lines'][number];
 type Mapping = ImportMapping | undefined;
-/** 订单校验出错时栏目的中文名：订单的栏目按栏目登记表，识别表才有的栏按识别表的叫法 */
+/** 订单校验出错时栏目的中文名：订单的栏目按栏目登记表（订单的叫法），识别表才有的栏按识别表的叫法 */
 const importLabels = new Map<string, string>(Object.entries(fieldLabels));
-const labelOf = (field: string) => fieldRegistry.name(field) ?? importLabels.get(field) ?? field;
+const orderNamer = fieldNamer('orders');
+const importNamer: typeof orderNamer = (key, parent) => {
+  const named = orderNamer(key, parent),
+    label = importLabels.get(key);
+  return named.label === key && label ? { label } : named;
+};
 const value = (v: string | null) => v?.trim() || '';
 
 function taxFromDraft(field: DraftLine['fields']['taxRate']) {
@@ -132,7 +137,7 @@ function projectLine(
   };
 }
 
-/** 订单校验没过的和识别结果核对出的错误：按位置去重，各说一句 */
+/** 订单校验没过的和识别结果核对出的错误：按位置去重，各说一句（校验没过的和全站报错一个写法，见 userError） */
 function orderProblems(
   orderIssues: z.ZodError['issues'],
   currencyMessage: ReturnType<typeof inspectCurrency>['message'],
@@ -141,11 +146,8 @@ function orderProblems(
   const problems = new Map<string, string>();
   for (const i of orderIssues) {
     const path = i.path.join('.');
-    const field = String(i.path.at(-1) || 'order');
-    const label = labelOf(field);
-    const prefix = i.path[0] === 'lines' ? '第' + (Number(i.path[1]) + 1) + '项' : '';
-    if (!problems.has(path))
-      problems.set(path, prefix + label + '：' + (field === 'currency' ? currencyMessage : i.message));
+    const reason = (i.path.at(-1) === 'currency' && currencyMessage) || i.message;
+    if (!problems.has(path)) problems.set(path, userError(path + ': ' + reason, importNamer));
   }
   for (const i of evaluateDraft(d).issues.filter((i) => i.severity === 'error')) {
     const path = i.path
@@ -175,9 +177,14 @@ function headerFields(d: OrderDraft, m: Mapping, customerId: number | null, curr
   };
 }
 
-/** 识别结果投影成正式订单（识别结果页的“标准订单”、导入计划都用它）；还没识别的没有 */
+/**
+ * 识别结果页的“标准订单”检查（接口回答 StandardOrderCheck，只有这两项）：按投影（projectOrder）还要补的、能后补的提示；
+ * 还没识别的没有
+ */
 export function standardOrderDraft(store: Store, w: ImportWorkspaceView) {
-  return w.draft ? projectOrder(store, w.draft, w.mapping) : null;
+  if (!w.draft) return null;
+  const { issues, notices } = projectOrder(store, w.draft, w.mapping);
+  return { issues, notices };
 }
 
 /** 投影客户：已有的确认存在，新建的按客户结构校验 */
@@ -194,7 +201,7 @@ function projectCustomer(store: Store, d: OrderDraft, m: Mapping, out: Collected
   return { id, name, newCustomerPlan: created?.success ? created.data : null };
 }
 
-// 将带来源的识别字段确定性投影为正式业务同名字段。没有内部ID时保留null及新增计划，不编造ID。
+// 将带来源的识别字段确定性投影为正式业务同名字段（导入计划用它）。没有内部ID时保留null及新增计划，不编造ID。
 export function projectOrder(store: Store, d: OrderDraft, m: Mapping) {
   const out: Collected = { issues: [], newProducts: [], optionalProducts: [] };
   const currency = inspectCurrency(d.header.currency.value);
@@ -213,7 +220,5 @@ export function projectOrder(store: Store, d: OrderDraft, m: Mapping) {
       ...salesForImport.productNotices(out.optionalProducts),
       ...(currency.defaulted && currency.message ? [currency.message] : []),
     ]),
-    validatedInput: parsed.success && customer.id && lines.every((l) => l.productId) ? orderSchema.parse(fields) : null,
-    writesEnabled: false as const,
   };
 }

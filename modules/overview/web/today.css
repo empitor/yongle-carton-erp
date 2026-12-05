@@ -6,9 +6,6 @@
   flex-direction: column;
   gap: var(--space-md);
 }
-.td-switch {
-  align-self: flex-start;
-}
 
 /* 统计条：只留三个数 */
 .td-stats {

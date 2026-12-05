@@ -13,9 +13,6 @@
   padding: var(--space-sm) var(--space-md);
   font-weight: 400;
 }
-.fin-compare tbody tr:last-child td {
-  border-bottom: 0;
-}
 .fin-compare button.fin-amount {
   all: unset;
   cursor: pointer;
@@ -71,10 +68,6 @@
 .fin-todo strong {
   font-variant-numeric: tabular-nums;
 }
-.fin-compare thead th {
-  font-size: var(--text-xs);
-  background: var(--surface-muted);
-}
 .fin-compare tbody th {
   width: 200px;
   background: transparent;
@@ -106,17 +99,9 @@
   .fin-compare {
     table-layout: fixed;
   }
-  .fin-compare th,
-  .fin-compare td,
-  .fin-compare thead th {
-    padding: var(--space-sm) var(--space-2xs);
-  }
   .fin-compare thead th:first-child,
   .fin-compare tbody th {
     width: 44px;
-  }
-  .fin-compare tbody th {
-    font-size: var(--text-sm);
   }
   .fin-compare tbody th small {
     display: none;
@@ -177,9 +162,6 @@ main .fin-extras button.fin-extra,
   padding: var(--space-sm) 0;
   color: var(--text-secondary);
   font-size: var(--text-sm);
-}
-.fin-empty p {
-  margin: 0;
 }
 /* 账龄：红字凭证还没记账、原往来仍挂着的那行，常显一句说明 */
 .fin-aging-note {

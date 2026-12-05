@@ -14,7 +14,7 @@ import { fail, type FinishedStockInput, type FlowCommands, type NewRawItem } fro
 import { insertFlowDocument, writeFlowDocument } from '../documents/document-store.js';
 import { rewriteRefs } from '../documents/refs.js';
 import { documentInput, validateFlow } from './validate.js';
-import { deliveryDestination } from './validate-delivery.js';
+import { savedDestination } from './validate-delivery.js';
 import { arrivalRecords } from './arrivals.js';
 import { recomputeAfterMaintenance, refreshOrderProgress, updateOrders } from './order-progress.js';
 import { draftIds, get, list, storedDocument, taskUntouched, viewOfKind, waitingGood } from '../documents/read.js';
@@ -78,7 +78,7 @@ export class FlowService implements FlowCommands {
     const before = target.id ? this.get(target.id) : null,
       task = before ? this.editableTask(before, input, actor, target.version) : null;
     const v = input.kind === 'delivery'
-      ? { ...input, ...deliveryDestination(this.store, input, isLocalAdministrator(actor)) }
+      ? { ...input, ...savedDestination(this.store, input, before, isLocalAdministrator(actor)) }
       : input;
     if (v.kind === 'production') v.finishedStockId = this.finishedStockOf(v, actor, before ? '完工单 ' + before.number : undefined);
     validateFlow(this, v, actor, false, { excludingId: target.id, skipRemaining: target.moved, registered: target.registered });

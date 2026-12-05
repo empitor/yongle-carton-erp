@@ -193,8 +193,8 @@ test('凭证模板：送货、到货的往来科目只能是应收账款、应�
         templates.save(admin, {
           name: delivery.name,
           version: delivery.version,
-          requestId: 'party-1221',
-          mapping: { ...delivery.mapping, party: '1221' },
+          requestId: 'party-1121',
+          mapping: { ...delivery.mapping, party: '1121' },
         }),
       /送货确认的往来科目只能用应收账款（1122）/,
     );

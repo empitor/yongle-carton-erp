@@ -126,7 +126,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 /**
  * 待发附件区放三份附件：三张卡片整张看得到、文件名左边对齐、下面的说明不被截半行、发送那一排仍对齐；
- * 点开 PDF 预览：标题下写“PDF”不写英文类型，100% 时纸面不超出预览区。
+ * 点开 PDF 预览：标题下写“PDF”不写英文类型，打开时“适合窗口”、整页纸面宽高都在预览区里。
  */
 async function attachmentsFit(page, tag) {
   const panel = page.locator('[data-global-assistant] .ga-panel');
@@ -152,7 +152,9 @@ async function attachmentsFit(page, tag) {
   await panel.getByRole('button', { name: '预览附件 虚构单据.pdf' }).click();
   const preview = page.locator('.ga-preview');
   await preview.locator('canvas').waitFor();
-  await page.waitForFunction(() => document.querySelector('.ga-preview canvas')?.width > 300, null, { timeout: 10000 });
+  // 量出预览区和这一页的大小后才按倍数画（百分比从“…”变成数字）；画布没画时是默认的 300×150
+  await page.waitForFunction(() => /%$/.test(document.querySelector('.ga-preview-controls span')?.textContent ?? ''), null, { timeout: 10000 });
+  await page.waitForTimeout(500);
   const view = await preview.evaluate((dialog) => {
     const box = dialog.querySelector('.ga-preview-content');
     const style = getComputedStyle(box);
@@ -161,13 +163,18 @@ async function attachmentsFit(page, tag) {
     return {
       kind: dialog.querySelector('header small').textContent,
       zoom: dialog.querySelector('.ga-preview-controls span').textContent,
-      inside: c.left >= b.left + parseFloat(style.paddingLeft) - 0.5 && c.right <= b.right - parseFloat(style.paddingRight) + 0.5,
+      fitted: dialog.querySelector('.ga-preview-controls [aria-pressed="true"]')?.textContent,
+      inside:
+        c.left >= b.left + parseFloat(style.paddingLeft) - 0.5 &&
+        c.right <= b.right - parseFloat(style.paddingRight) + 0.5 &&
+        c.top >= b.top + parseFloat(style.paddingTop) - 0.5 &&
+        c.bottom <= b.bottom - parseFloat(style.paddingBottom) + 0.5,
     };
   });
   if (/[a-z]+\/[a-z]/i.test(view.kind) || !/PDF/.test(view.kind)) fail(tag + '附件预览标题下的种类不对：' + view.kind);
   else ok(tag + '附件预览标题下写：' + view.kind);
-  if (view.zoom !== '100%' || !view.inside) fail(tag + 'PDF 在 ' + view.zoom + ' 时纸面超出了预览区');
-  else ok(tag + 'PDF 100% 时纸面在预览区里');
+  if (view.fitted !== '适合窗口' || !view.inside) fail(tag + 'PDF 打开时（' + view.zoom + '，' + (view.fitted || '没有适合窗口') + '）纸面超出了预览区');
+  else ok(tag + 'PDF 打开时适合窗口（' + view.zoom + '），整页在预览区里');
   await preview.getByRole('button', { name: '关闭附件预览' }).click();
 }
 

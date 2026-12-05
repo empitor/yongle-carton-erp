@@ -1,13 +1,16 @@
 import { z } from 'zod';
+import type { DatabaseSync } from 'node:sqlite';
 import { parseStoredJson } from '../../../core/server/index.js';
 import { financeFacts } from '../../../finance-facts/server/index.js';
 import { storedTaxModes, taxRateProblem } from '../../shared/index.js';
 import { TAX_RATE_RANGE_MESSAGE } from '../base/amounts.js';
+import { readOrSkip } from '../base/unreadable.js';
 
 /*
  * 财务事件存的来源单据快照（fin_events.snapshot）：同步时（events.ts）写，补财务资料、红字冲销并重做时
- * （event-handling.ts）在上面改，都经 event-columns.ts 和从它取出来的几列一起写；生成凭证、“改了什么”、成本计算、
- * 发票匹配读。写、读都按这里的结构核对。往来单位、单号、理论金额、缺税率按 SQL 查的时候读列，不按 JSON 路径读快照。
+ * （event-handling.ts）在上面改，都经 event-columns.ts 和从它取出来的几列、明细子表 fin_event_lines 一起写；
+ * 生成凭证、“改了什么”、成本计算、三单匹配读。写、读都按这里的结构核对。往来单位、单号、理论金额、缺税率按 SQL 查的时候读列，
+ * 按订单、产品、采购明细查和逐行金额读 fin_event_lines，不按 JSON 路径读快照。
  */
 
 const financeSourceDocument = z.transform((raw, ctx) => {
@@ -52,7 +55,7 @@ export type DocumentMoney = z.output<typeof documentMoney>;
 /**
  * 补财务资料时人填的一行：精确金额、含税口径、税率（event-handling.ts 收的，也是快照里 financialLines 的样子）。
  * 税率照往来条款同一份认法（modules/finance/shared/tax-rates.ts 的 taxRateProblem）：超过 100% 和算金额时报同一句（TAX_RATE_RANGE_MESSAGE）；
- * 写法不对不带中文说明，由财务接口统一说“税率无效”。
+ * 写法不对不带中文说明，全站的报错（userError）说成“税率：无效”。
  */
 export const evidenceLine = z.strictObject({
   exact: z.string().regex(/^\d{1,24}(\.\d{1,24})?$/),
@@ -70,6 +73,11 @@ export const evidenceLine = z.strictObject({
 export function readSnapshot(event: { id: number; snapshot: string }): EventSnapshot {
   return parseStoredJson(eventSnapshot, event.snapshot, `fin_events.snapshot（财务事件 ${event.id}）`);
 }
+/** 列表逐条读事件快照：读不出来的那条记下（base/unreadable.ts）、返回 null，页面先略过它 */
+export function listedSnapshot(db: DatabaseSync, event: { id: number; snapshot: string }) {
+  const record = { kind: 'fin_events.snapshot', id: String(event.id), number: null, content: event.snapshot };
+  return readOrSkip(db, { ...record, label: `财务事件 ${event.id} 的单据快照` }, () => readSnapshot(event));
+}
 
 /** 写进 fin_events.snapshot 的文字：先按同一份结构核对，对不上是程序写错了（服务端错误，不是用户填错） */
 export function snapshotText(snapshot: EventSnapshot): string {
@@ -77,14 +85,6 @@ export function snapshotText(snapshot: EventSnapshot): string {
   if (!checked.success) throw new Error('财务事件快照和结构对不上：' + checked.error.message, { cause: checked.error });
   return JSON.stringify(snapshot);
 }
-
-/*
- * 事件快照里单据明细和单号的取法（单号、往来单位在 SQL 里读 fin_events 的列，见 event-columns.ts）。
- * column 是快照所在的列或表达式（默认 snapshot）。
- */
-
-/** 逐行展开单据明细（json_each，行在 value 里，行号在 key 里） */
-export const snapshotLines = (column = 'snapshot') => `json_each(${column},'$.doc.lines')`;
 
 /** 取单号：单据号，没有时退用对方单号，再没有用 fallback（fin_events.source_number 按它算，fallback 不进列）。 */
 export function documentNumber(

@@ -15,6 +15,7 @@ import { allowedUrl, noteSearchResult } from './external-content.js';
 import type { ChatRun, ChatServices, ModelReply, ToolCall } from './run-state.js';
 import { saveTurn } from './session-history.js';
 import { capToolResult, pageHint } from './tool-result-cap.js';
+import { plainExactValues } from './result-prices.js';
 import { workflowWrite, type WorkflowCard } from './workflow-cards.js';
 import { selfBoundedResults } from '../tools/web.js';
 import { noteSources, stepLabel } from './turn-trail.js';
@@ -257,10 +258,12 @@ export async function runToolCalls(svc: ChatServices, run: ChatRun, reply: Model
   for (const { call, id } of reply.calls) {
     // 翻页说明、截不截都按实际执行的那条命令（走目录时是 run_command 里那条）
     const { command, value: result } = await runCall(svc, run, call, id);
+    // 精确单价、金额去掉多余的 0 再给模型（1.5000 → 1.50），免得它照抄成“1.5000 元”
+    const shown = plainExactValues(result);
     // 自己控制了长度的命令（联网）不再截：截掉一半却还写着“还剩多少字、接着读传 offset”，前后对不上
     const capped = selfBoundedResults.includes(command)
-      ? result
-      : capToolResult(result, pageHint(parameters.get(command)), svc.agent.session.toolResultTokens);
+      ? shown
+      : capToolResult(shown, pageHint(parameters.get(command)), svc.agent.session.toolResultTokens);
     run.messages.push({ role: 'tool', tool_call_id: id, content: JSON.stringify(capped) ?? 'null' });
   }
   if (reply.note) run.messages.push({ role: 'system', content: reply.note });

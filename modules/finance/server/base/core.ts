@@ -52,10 +52,38 @@ export function financeWrite<S extends z.ZodType>(
   work: () => z.output<S>,
 ): z.output<S> {
   const { action, input, result } = request;
-  // 财务的写入都记成一种：同一个账号的同一个编号换了操作也算换了内容
+  // 财务的写入都记成一种：同一个账号的同一个编号换了操作也算换了内容。
+  // 结果先过 exactly：重放时按 result 读回上次存的，和第一次回的必须一样
+  const exactWork = () => exactly(result, work(), '财务写入 ' + action + ' 的结果');
   return financeTransaction(store.db, () =>
-    onceByRequest(store, operationRequest('finance', input.requestId, actor, { action, input }), work, result),
+    onceByRequest(store, operationRequest('finance', input.requestId, actor, { action, input }), exactWork, result),
   );
+}
+
+/** 两份 JSON 数据第一处不一样的地方（“lines.0.amount”，整体不一样是“（整体）”）；一样是 null */
+function difference(a: unknown, b: unknown, path = ''): string | null {
+  if (a === b) return null;
+  const isObject = (v: unknown): v is object => typeof v === 'object' && v !== null;
+  if (!isObject(a) || !isObject(b) || Array.isArray(a) !== Array.isArray(b)) return path || '（整体）';
+  const left = new Map(Object.entries(a)),
+    right = new Map(Object.entries(b));
+  for (const key of new Set([...left.keys(), ...right.keys()])) {
+    const found = difference(left.get(key), right.get(key), path ? path + '.' + key : key);
+    if (found !== null) return found;
+  }
+  return null;
+}
+
+/**
+ * 要存进库、以后按 schema 读回的值：按 JSON 存一遍再按 schema 读回，必须和原值一模一样，返回读回的（和以后读回的同一个样子）。
+ * 对不上（多出结构外的键会被悄悄去掉、读回时被改了值）是程序写错了，抛错（回 500、进出错记录），写明是哪一处。
+ */
+export function exactly<S extends z.ZodType>(schema: S, value: unknown, what: string): z.output<S> {
+  const stored: unknown = JSON.parse(JSON.stringify(value) ?? 'null');
+  const read = schema.parse(stored);
+  const where = difference(stored, read);
+  if (where !== null) throw new Error(what + '和登记的结构对不上：' + where + ' 这一处存进去和读回来不一样。');
+  return read;
 }
 
 /**

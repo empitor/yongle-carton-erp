@@ -239,10 +239,6 @@
     padding-bottom: var(--oi-selection-bar-room-phone);
   }
 }
-.oi-workspace-head h1,
-.oi-workspace-head h2 {
-  font-size: var(--text-xl);
-}
 .oi-file-list,
 .oi-left > section {
   border-radius: var(--r-panel);

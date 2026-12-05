@@ -1,6 +1,6 @@
 // npm test：把测试文件分成几组同时跑，每组一个进程、模块只加载一次（--test-isolation=none）。
 // 每个文件一个进程的话，光加载服务端代码就占总用时的三分之二。
-// 分组按上次实测的每份文件用时装箱（记在 node_modules/.cache，每次跑完更新，见 test-report.mjs）。
+// 分组按上次实测的每份文件用时装箱（记在 node_modules/.cache，每次跑完更新，见 test-report.mjs）；共用很贵的缓存的几份排同一组（SAME_SHARD）。
 // 同一组里的文件共用一个进程：测试改了全局状态（process.env、process.cwd、模块级缓存）要自己恢复。
 //
 // 用法：
@@ -56,6 +56,26 @@ export function suites(base = root) {
     serial: tests.filter((f) => f.startsWith(SUITE_DIRS.serial)),
     release: tests.filter((f) => f.startsWith(SUITE_DIRS.release)),
   };
+}
+
+/**
+ * 要排进同一组的文件：同一进程里共用一份很贵的缓存，分在几组就要各建一遍。
+ * 取前端请求地址的三份共用一个 TypeScript 类型程序（tests/checks/module-boundaries-api.ts），
+ * 分开时每组都要建程序、头一遍扫全部前端文件（机器闲时也要好几秒 CPU），同组只建一次。
+ */
+export const SAME_SHARD = [
+  ['tests/checks/module-api-owners.test.ts', 'tests/checks/feature-links-senders.test.ts', 'tests/checks/module-own-apis.test.ts'],
+];
+
+/** 按用时分组，SAME_SHARD 的每一组（这一次跑到的那几个）当成一份文件装箱，用时相加 */
+export function packTogether(files, timings, jobs) {
+  const unitOf = (f) => SAME_SHARD.find((g) => g.includes(f))?.filter((m) => files.includes(m)).join('\n') ?? f;
+  const units = [...new Set(files.map(unitOf))];
+  const members = (u) => u.split('\n');
+  const unitTimings = Object.fromEntries(
+    units.filter((u) => members(u).every((m) => timings[m] !== undefined)).map((u) => [u, members(u).reduce((n, m) => n + timings[m], 0)]),
+  );
+  return packShards(units, unitTimings, jobs).map((s) => ({ ...s, files: s.files.flatMap(members) }));
 }
 
 /** 这一次跑哪些：点名的照点名（路径里有 /serial/ 的放串行组），没点名的按套件 */
@@ -133,7 +153,7 @@ async function main(args) {
   const { files, serial } = pickFiles(args.filter((a) => !a.startsWith('-')), release);
   const jobs = Math.max(1, Math.min(files.length, Number(process.env.TEST_JOBS) || Math.min(8, availableParallelism() - 1)));
   const timings = loadTimings(root);
-  const shards = packShards(files, timings, jobs);
+  const shards = packTogether(files, timings, jobs);
   const started = Date.now();
   const { sandbox, env } = sandboxEnv();
   const run = runner(env);

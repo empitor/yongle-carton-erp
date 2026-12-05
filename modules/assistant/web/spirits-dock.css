@@ -135,19 +135,11 @@
   bottom: 30%;
 }
 
-/* 小图标和“减少动效”：完全不动 */
+/* 小图标：完全不动（系统“减少动态效果”全站一处在 modules/core/web/tokens.css 关） */
 .yl-duo[data-still] *,
 .yl-duo[data-still] {
   animation: none !important;
   transition: none !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .yl-duo,
-  .yl-duo * {
-    animation: none !important;
-    transition: none !important;
-  }
 }
 
 @keyframes yl-dock-y {

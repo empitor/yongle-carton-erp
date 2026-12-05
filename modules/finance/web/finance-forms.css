@@ -38,6 +38,36 @@
   white-space: nowrap;
 }
 
+/*
+ * 启用期初表（enable.tsx，窗口 xl）：科目列至少放得下“122101 员工借款”，金额四列 112px（到千万元），
+ * 按员工（部门、项目）记的行编号和名称两个框并排放在辅助明细一格里；窗口窄了（手机）整表横向滚动，不挤科目。
+ * 最小宽度 = 科目 180 + 辅助明细两个框约 180 + 金额 4×112 + 删除 36 + 各格右边距。
+ */
+.line-table.fb-opening table {
+  min-width: 900px;
+}
+.line-table.fb-opening td:first-child {
+  min-width: 180px;
+}
+.line-table.fb-opening td.num {
+  width: 112px;
+}
+.line-table .fb-aux-pair {
+  display: flex;
+  gap: var(--space-xs);
+}
+/* 两格不压到看不全五个字的姓名（启用期初表在手机上要左右滑着看） */
+.line-table .fb-aux-pair input {
+  min-width: 7em;
+}
+
+/* 一句提示里夹的链接（存货期初“去重做成本”）：全站链接默认随文字色，这里照结账清单“去处理”用强调色 */
+.fb-inline-link {
+  margin-left: var(--space-xs);
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+
 /* 合计行 */
 .line-table tr.fb-total td,
 .record-section tr.fb-total td {
@@ -66,6 +96,70 @@
   }
   .line-table.fb-entries table {
     min-width: 860px;
+  }
+}
+@media (max-width: 700px) {
+  /*
+   * 手机上一条分录一张卡片，不横着滚（照核销明细 cash.css 的 fin-alloc-table）：科目和删除（右边一窄条）占第一排，
+   * 辅助项（员工是工号、姓名两格并排）、摘要各占一排，借方、贷方一排，现金流量一排；没有辅助项、现金流量的格子不占地方。
+   * 列名写在每格上面（VoucherEntryRow.tsx 的 entryHeads，和表头同一份）；合计行借方、贷方也标上。
+   */
+  .line-table.fb-entries {
+    overflow: visible;
+  }
+  .line-table.fb-entries :is(table, tbody, tfoot) {
+    display: block;
+  }
+  .line-table.fb-entries table {
+    min-width: 0;
+  }
+  .line-table.fb-entries thead {
+    display: none;
+  }
+  .line-table.fb-entries tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px;
+    gap: var(--space-xs) var(--space-sm);
+    padding: var(--space-sm) 0;
+    border-bottom: 0.5px solid var(--sep);
+  }
+  .line-table.fb-entries tr.fb-total {
+    border-bottom: 0;
+  }
+  /* 和上面电脑上的几条同样写法、排在后面，压过它们的宽度、留白和右对齐 */
+  .line-table.fb-entries :is(tbody, tfoot) td,
+  .line-table.fb-entries td.num,
+  .line-table.fb-entries td.fb-col-account,
+  .line-table.fb-entries td:last-child,
+  .line-table.fb-entries tr.fb-total td {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+    text-align: left;
+  }
+  /* 右边一窄条只放删除，各格右边对齐在它左边 */
+  .line-table.fb-entries :is(td.fb-col-account, td.fb-col-aux, td.fb-col-desc, td.fb-col-cash, tr.fb-total td:not(.num)) {
+    grid-column: 1 / 3;
+  }
+  .line-table.fb-entries tbody td:last-child {
+    grid-row: 1;
+    grid-column: 3;
+    align-self: end;
+  }
+  /* 借方从新的一排左边起，不挤进上一排右边那窄条 */
+  .line-table.fb-entries :is(td.fb-col-desc, tr.fb-total td:not(.num)) + td.num {
+    grid-column-start: 1;
+  }
+  .line-table.fb-entries tbody td:has(> .fb-muted) {
+    display: none;
+  }
+  /* 合计的数和上面框里的数一样靠右 */
+  .line-table.fb-entries tr.fb-total td.num {
+    text-align: right;
+  }
+  .line-table.fb-entries tr.fb-total td.num::before {
+    text-align: left;
   }
 }
 /* 最后一列不是删除图标的明细表：不要共用样式给末列的 36px 窄宽 */

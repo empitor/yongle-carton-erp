@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { AuthManager } from '../server/index.js';
+import { accountDatabase } from '../schema/config.js';
 import { Store, count, many, one } from '../../core/server/index.js';
 import { passwordPattern } from '../shared/index.js';
 import { passwordAllowed } from '../shared/password-policy.js';
@@ -415,7 +416,7 @@ test('旧账号库（0.8.4 留下的，没记版本）打开时删掉重建：�
     h = await startHttp(store, { auth: new AuthManager(file), admin: false });
   try {
     const rebuilt = accountDatabaseState(file);
-    assert.equal(rebuilt.version, 1, '按当前结构重建，记成第 1 版');
+    assert.equal(rebuilt.version, accountDatabase.baseline + accountDatabase.steps.length, '按当前结构重建，记成当前版本');
     assert.deepEqual(rebuilt.users, [], '旧账号不留');
     assert.ok(rebuilt.schema.some((t) => t.name === 'auth_sessions'), '登录会话表一起建好');
     assert.deepEqual(readdirSync(dir).filter((n) => n !== 'users.sqlite' && !/-(wal|shm)$/.test(n)), [], '不留备份');

@@ -1,26 +1,25 @@
-// 网页最底部的备案号（src/FilingLine.tsx）：本机打开不显示；模拟从域名访问（带转发头，server.mts 补虚构备案号）时
+// 网页最底部的备案号（src/FilingLine.tsx）：本机入口打开不显示；从域名访问（替身 Caddy 的入口 DOMAIN，实例配了虚构备案号）时
 // 登录页最底部和登录后的页脚都有、链到工信部备案查询、不多出滚动条（电脑、手机宽度）；安卓 App、Windows 客户端里不显示。虚构数据。
-import { BASE, SP, fail, ok, openChrome, signIn, step } from './lib.mjs';
+import { BASE, DOMAIN, SP, fail, ok, openChrome, signIn, step } from './lib.mjs';
 
-const DOMAIN = { extraHTTPHeaders: { 'X-Forwarded-For': '203.0.113.9' } };
 const ICP = '虚构ICP备00000000号';
 const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 16; V2359A) AppleWebKit/537.36 Chrome/156.0 Mobile Safari/537.36 YongleErpAndroid/0.1.0';
 const desktop = { width: 1440, height: 900 },
   phone = { width: 375, height: 812, isMobile: true, hasTouch: true };
 
-/** 打开登录页，返回页面；init 是页面脚本加载前先跑的（模拟 Windows 客户端注入的标记） */
-async function openLogin(options, init) {
+/** 从 base 那个入口打开登录页，返回页面；init 是页面脚本加载前先跑的（模拟 Windows 客户端注入的标记） */
+async function openLogin(base, options, init) {
   const chrome = await openChrome(options);
   if (init) await chrome.page.addInitScript(init);
-  await chrome.page.goto(BASE);
+  await chrome.page.goto(base);
   await chrome.page.locator('.login-card').waitFor();
   return chrome;
 }
 /** 等登录状态读到、页面画完再数（备案号跟着登录状态出来） */
 const settled = (page) => page.waitForLoadState('networkidle');
 
-async function expectNone(what, options, init) {
-  const { context, page } = await openLogin(options, init);
+async function expectNone(what, base, options, init) {
+  const { context, page } = await openLogin(base, options, init);
   await step(page, what, async () => {
     await settled(page);
     if (await page.locator('.filing-line').count()) fail(what + '：不该显示备案号');
@@ -30,7 +29,7 @@ async function expectNone(what, options, init) {
 }
 
 async function expectShown(label, options) {
-  const { context, page, consoleErrors } = await openLogin({ ...options, ...DOMAIN });
+  const { context, page, consoleErrors } = await openLogin(DOMAIN, options);
   await step(page, label + '登录页最底部有备案号', async () => {
     const link = page.locator('.login-screen .filing-line a');
     await link.waitFor();
@@ -57,11 +56,11 @@ async function expectShown(label, options) {
   await context.close();
 }
 
-await expectNone('本机打开', desktop);
+await expectNone('本机打开', BASE, desktop);
 await expectShown('电脑', desktop);
 await expectShown('手机', phone);
-await expectNone('安卓 App 里', { ...phone, ...DOMAIN, userAgent: ANDROID_UA });
-await expectNone('Windows 客户端里', { ...desktop, ...DOMAIN }, () => {
+await expectNone('安卓 App 里', DOMAIN, { ...phone, userAgent: ANDROID_UA });
+await expectNone('Windows 客户端里', DOMAIN, desktop, () => {
   // Tauri 往 Windows 客户端打开的每个网页注入的对象（docs/架构/外壳和网页.md“网页怎么认出两个外壳”）
   Object.defineProperty(window, '__TAURI_INTERNALS__', { value: {} });
 });

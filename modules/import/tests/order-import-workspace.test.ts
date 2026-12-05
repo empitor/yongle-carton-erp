@@ -169,19 +169,17 @@ test('档案候选不等于自动关联；标准草稿使用正式字段名，�
       notes: '',
     });
     const { matchDraft } = await import('../server/matching.js'),
-      { standardOrderDraft } = await import('../server/standard-order.js');
+      { projectOrder } = await import('../server/standard-order.js');
     const before = JSON.stringify(salesWrites(store).customers()),
       matches = matchDraft(store, w);
     assert.ok(matches.customerCandidates.some((c) => c.id === customer.id));
     assert.equal(w.mapping, undefined);
-    const candidate = standardOrderDraft(store, w);
-    assert.ok(candidate, '有标准订单草稿');
+    assert.ok(w.draft, '有识别结果');
+    const candidate = projectOrder(store, w.draft, w.mapping);
     assert.equal(candidate.fields.customerId, null);
     assert.equal(candidate.fields.externalPurchaseOrder, 'TEST-01');
     assert.equal(candidate.fields.lines[0].unitPriceExact, '1.39');
     assert.deepEqual([candidate.fields.taxRate, candidate.fields.taxText], [13, '13']);
-    assert.equal(candidate.validatedInput, null);
-    assert.equal(candidate.writesEnabled, false);
     assert.equal(JSON.stringify(salesWrites(store).customers()), before);
   } finally {
     store.close();

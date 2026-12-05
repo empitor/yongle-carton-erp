@@ -182,6 +182,10 @@ const files: UiAction[] = [
   { capability: 'inbox', record: '收件', verb: '上传文件', labels: [], api: 'POST /inbox/upload', service: 'InboxService.ingest', tools: ['inbox.add'] },
   { capability: 'inbox', record: '收件', verb: '改处理状态', labels: ['标为已处理', '忽略', '恢复待处理'], api: 'POST /inbox/:id/status', service: 'setStatus', tools: ['inbox.set_status'] },
   { capability: 'inbox', record: '收件', verb: '转进 AI 导入', labels: ['转订单', '转到货'], api: 'POST /inbox/:id/convert', service: 'toImport', tools: ['order_import.from_inbox'] },
+  {
+    capability: 'inbox', record: '收件', verb: '新建订单', labels: ['新建订单'], api: 'POST /inbox/:id/order', service: 'InboxService.createOrder',
+    note: '订单的新建由装配传进来的客户产品订单 createOrder 办，和“已处理”同一个保存点；助手还没有这个命令',
+  },
   { capability: 'inbox', record: '消息机器人', verb: '保存连接设置', labels: ['保存'], api: 'POST /inbox/bots/:id', service: 'inboxRouter' },
 ];
 
@@ -232,7 +236,15 @@ const finance: UiAction[] = [
     service: 'FinanceDerivedVouchers.withdraw',
     note: '按钮在票据、资产、费用、坏账、利息、保证金的详情里（modules/finance/web/source-voucher.tsx），后面可能拼用途（“撤回坏账”）',
   },
-  { capability: 'finance-ledger', record: '来源页面生成的凭证', verb: '红字冲销', labels: ['红字冲销'], api: 'POST /finance/source-vouchers/:id/reverse', service: 'FinanceDerivedVouchers.reverse' },
+  {
+    capability: 'finance-ledger',
+    record: '来源页面生成的凭证',
+    verb: '红字冲销',
+    labels: ['红字冲销'],
+    api: 'POST /finance/source-vouchers/:id/reverse',
+    service: 'FinanceDerivedVouchers.reverse',
+    note: '同“撤回”，后面可能拼用途；退货撤销恢复暂估的凭证在应付往来详情“更多”里叫“红字冲销恢复暂估”',
+  },
   { capability: 'finance-flow', record: '业务单据（财务事件）', verb: '补税率', labels: ['保存税率', '填成无税 / 不开票'], api: 'POST /finance/events/:id/resolve', service: 'FinanceEventHandling.resolve', note: '月度台账详情里单张补' },
   {
     capability: 'finance-flow',
@@ -261,6 +273,25 @@ const finance: UiAction[] = [
     api: 'POST /finance/events/:id/acknowledge',
     service: 'FinanceEventHandling.acknowledgeStatisticalCorrection',
     note: '报表结账的“启用前单据的变动”也用',
+  },
+  {
+    capability: 'finance-ledger',
+    record: '业务单据（财务事件）',
+    verb: '红票不来转成本',
+    labels: ['核对无误，转主营业务成本', '确认转成本'],
+    api: 'POST /finance/events/:id/red-waiver',
+    previews: ['GET /finance/events/:id/red-waiver'],
+    service: 'FinanceRedWaiver.confirm',
+    note: '撤销的到货等红票的金额转主营业务成本；按钮在业务单据详情（已更正的到货），窗口 modules/finance/web/ledger/RedWaiverDialog.tsx',
+  },
+  {
+    capability: 'finance-ledger',
+    record: '业务单据（财务事件）',
+    verb: '撤回转成本',
+    labels: ['撤回转成本'],
+    api: 'POST /finance/events/:id/red-waiver/withdraw',
+    service: 'FinanceRedWaiver.withdraw',
+    note: '只撤回没记账的转成本凭证；按钮在业务单据详情“更多”里',
   },
   { capability: 'finance-ar', record: '应收应付', verb: '手工新建', labels: ['新建应收', '新建应付'], api: 'POST /finance/obligations', service: 'FinanceParties.create', note: '按钮字由“新建”+应收/应付拼' },
   { capability: 'finance-ar', record: '应收应付', verb: '坏账处理', labels: ['坏账', '确认处理'], api: 'POST /finance/obligations/:id/bad-debt', service: 'FinanceParties.badDebt' },

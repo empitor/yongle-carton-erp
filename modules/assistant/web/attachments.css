@@ -176,6 +176,10 @@
   border-color: var(--teal);
   background: var(--selected-bg);
 }
+/* 正处在“适合窗口”：按下的开关（docs/界面/样式和主题.md“选中”） */
+.ga-preview-controls [aria-pressed='true'] {
+  background: var(--accent-soft);
+}
 .ga-preview-controls {
   display: flex;
   gap: var(--space-xs);
@@ -191,8 +195,10 @@
   padding: var(--space-md);
   background: var(--surface-muted);
 }
+/* 图片和 PDF 画布一样居中；大小按缩放倍数由页面给（attachment-zoom.ts） */
 .ga-preview-content > img {
   display: block;
+  margin: auto;
   max-width: none;
   height: auto;
 }
@@ -201,9 +207,6 @@
   margin: auto;
   max-width: none;
   height: auto;
-}
-.ga-preview-content canvas.ga-preview-fit {
-  max-width: 100%;
 }
 .ga-preview-content pre {
   white-space: pre-wrap;

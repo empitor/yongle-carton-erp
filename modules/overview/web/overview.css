@@ -426,12 +426,6 @@
   .bo-section > header span {
     width: 100%;
   }
-  .bo-metric {
-    padding: var(--space-lg) var(--space-lg);
-  }
-  .bo-metric > strong {
-    font-size: var(--text-2xl);
-  }
   .bo-product-strip {
     flex-wrap: wrap;
     padding: var(--space-lg);
@@ -469,9 +463,6 @@
   .bo-stock {
     border-right: 0;
     border-bottom: 1px solid var(--border);
-  }
-  .bo-metric:last-child {
-    border-bottom: 0;
   }
   .bo-stock-alert {
     border-top: 0 !important;

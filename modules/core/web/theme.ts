@@ -70,7 +70,6 @@ export function saveTheme(preference: ThemePreference) {
 
 /** 装配用的主题：启动时套用并跟随系统，切换器读写 */
 export const theme = {
-  storageKey: THEME_STORAGE_KEY,
   valid: validTheme,
   load: loadTheme,
   save: saveTheme,

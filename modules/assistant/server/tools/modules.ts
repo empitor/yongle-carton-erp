@@ -12,7 +12,8 @@ import { flowEntityPrefix } from '../../../operations/shared/index.js';
 import { assistantModules, stockKindOf, type AssistantModule } from '../../shared/index.js';
 import { DataManagementService } from '../../../admin/server/index.js';
 import { operationsForAssistant, operationsReads } from '../../../operations/server/index.js';
-import { requireActor, type ToolContext } from './context.js';
+import type { ToolContext } from './context.js';
+import { requireSignedIn } from '../../../core/server/index.js';
 
 export type Module = AssistantModule;
 export const moduleSchema = z.enum(assistantModules);
@@ -119,7 +120,7 @@ export const recordVersion = (r: ModuleRecord) => ('version' in r ? r.version : 
 
 export function recordRows<M extends Module>(ctx: ToolContext, module: M, actor: Actor, archived?: boolean): ModuleRows[M];
 export function recordRows(ctx: ToolContext, module: Module, actor: Actor, archived = false): ModuleRows[Module] {
-  requireActor(actor);
+  requireSignedIn(actor);
   if (isBusinessModule(module)) return businessRowsOf(ctx, module, archived);
   switch (module) {
     case 'raw_inventory':
@@ -163,26 +164,44 @@ function numericId(id: number | string) {
  */
 export function recordRow<M extends Module>(ctx: ToolContext, module: M, actor: Actor, archived: boolean, id: number | string): ModuleRecords[M] | undefined;
 export function recordRow(ctx: ToolContext, module: Module, actor: Actor, archived: boolean, id: number | string): ModuleRecord | undefined {
-  requireActor(actor);
-  const n = numericId(id);
+  return recordRowsByIds(ctx, module, actor, archived, [id])[0];
+}
+/**
+ * 按主键取几条，和给的编号一一对应（没有的是 undefined），每条和 rows() 里那条完全一样。档案、库存品、单据按编号一次批量读；
+ * 流水的编号是 UUID，按它的库存品和日期逐条圈出来。
+ */
+export function recordRowsByIds<M extends Module>(ctx: ToolContext, module: M, actor: Actor, archived: boolean, wanted: readonly (number | string)[]): (ModuleRecords[M] | undefined)[];
+export function recordRowsByIds(ctx: ToolContext, module: Module, actor: Actor, archived: boolean, wanted: readonly (number | string)[]): (ModuleRecord | undefined)[] {
+  requireSignedIn(actor);
+  if (module === 'movements') return wanted.map((id) => movementRow(ctx, String(id)));
+  const numbers = [...new Set(wanted.map(numericId).filter((n) => n !== null))];
+  const found = new Map<number, ModuleRecord>();
+  for (const row of numbers.length ? numberedRows(ctx, module, archived, numbers) : []) if (!found.has(Number(row.id))) found.set(Number(row.id), row);
+  return wanted.map((id) => {
+    const n = numericId(id);
+    return n === null ? undefined : found.get(n);
+  });
+}
+/** 按编号批量读（编号都是正整数），顺序不管、调用方按编号对上 */
+function numberedRows(ctx: ToolContext, module: Exclude<Module, 'movements'>, archived: boolean, only: readonly number[]): readonly ModuleRecord[] {
   // 到货：按到货单编号。到货记录里没有已归档的到货单，要读已归档的（比如恢复）按单据读
   if (module === 'arrivals') {
-    const row = arrivalRows(ctx.flow.arrivalRecords({}, { flowIds: n ? [n] : [] })).find((r) => String(r.id) === String(id));
-    return row ?? (archived && n ? flowRows(ctx, 'arrival', true, [n])[0] : undefined);
+    const rows = arrivalRows(ctx.flow.arrivalRecords({}, { flowIds: only })),
+      listed = new Set(rows.map((r) => r.id)),
+      missing = only.filter((n) => !listed.has(n));
+    return archived && missing.length ? [...rows, ...flowRows(ctx, 'arrival', true, missing)] : rows;
   }
-  if (module === 'movements') return movementRow(ctx, String(id));
-  if (!n) return undefined;
-  if (isBusinessModule(module)) return businessRowsOf(ctx, module, archived, [n])[0];
+  if (isBusinessModule(module)) return businessRowsOf(ctx, module, archived, only);
   switch (module) {
     case 'raw_inventory':
     case 'finished_inventory':
-      return inventoryRows(ctx, module, archived, [n])[0];
+      return inventoryRows(ctx, module, archived, only);
     case 'production_tasks':
-      return flowRows(ctx, 'task', archived, [n])[0];
+      return flowRows(ctx, 'task', archived, only);
     case 'production_records':
-      return flowRows(ctx, 'production', archived, [n])[0];
+      return flowRows(ctx, 'production', archived, only);
     case 'deliveries':
-      return flowRows(ctx, 'delivery', archived, [n])[0];
+      return flowRows(ctx, 'delivery', archived, only);
   }
 }
 /** 记录在页面上的链接要用的几项 */

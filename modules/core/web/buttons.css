@@ -2,15 +2,6 @@
 button:disabled {
   cursor: default;
 }
-.primary {
-  padding: var(--space-sm) var(--space-lg);
-}
-.icon-button {
-  border: 0;
-  background: transparent;
-  padding: var(--space-xs);
-  color: var(--muted);
-}
 /* 没写类名的按钮：灰色填充（特异性最低，各区域自己写了样式的按钮不受影响） */
 button {
   font: inherit;

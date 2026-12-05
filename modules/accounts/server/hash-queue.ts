@@ -1,13 +1,13 @@
 import type { Request } from 'express';
-import { SERVER_BUSY_CODE, SERVER_BUSY_MESSAGE, SERVER_BUSY_RETRY_SECONDS } from '../../core/shared/index.js';
+import { serverBusy } from '../../core/shared/index.js';
 import { AppError } from '../../core/server/index.js';
 import { scryptAsync } from './password-hash.js';
 
 /**
- * 核对密码（登录、进超级管理员模式、改密码、删除确认）共用的一道闸。算一次 scrypt 占线程池一个线程几十毫秒，
+ * 核对密码（登录、进超级管理员模式、改密码、删除确认）和建首个管理员算新密码共用的一道闸。算一次 scrypt 占线程池一个线程几十毫秒，
  * 线程池还要给读写文件用（发页面的 js/css、上传、导出）：同时算的有上限，多出来的在程序里排队（不占线程池）。
  * 两条道：
- * - 优先道：本机入口（维护通道）的登录、已经登录的人验本人密码。空出名额先叫它们，不占普通道的名额，
+ * - 优先道：本机入口（维护通道）的登录、建首个管理员、已经登录的人验本人密码。空出名额先叫它们，不占普通道的名额，
  *   没登录的人刷再多登录也挤不掉它们（管理员被人锁住时从维护通道登录这条退路一直在）。
  * - 普通道：从域名来的登录，先来先算；同一网段同时在道里（排着或在算）的有上限，少量网段占不满。
  * 只有道满了、同一网段超了、或等超时才回“服务器正忙”（ServerBusyError），不算输错。排着队时对方断开了的，从队里拿掉。
@@ -26,9 +26,9 @@ export const MAX_HASH_WAIT_MS = 5_000;
 
 /** 服务器正忙：回 429、固定代码，Retry-After 由全站出错回答带上（server/http-errors.ts 看 retryAfterSeconds） */
 export class ServerBusyError extends AppError {
-  readonly retryAfterSeconds = SERVER_BUSY_RETRY_SECONDS;
+  readonly retryAfterSeconds = serverBusy.retrySeconds;
   constructor() {
-    super(SERVER_BUSY_MESSAGE, 429, SERVER_BUSY_CODE);
+    super(serverBusy.message, 429, serverBusy.code);
   }
 }
 

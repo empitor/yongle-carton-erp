@@ -1,5 +1,5 @@
 import { FormMessage, DetailPanel, ActionBar, Facts, Hint, Section, type RecordAction, yuan } from '../../../core/web/index';
-import { MoneyProgress, VoucherLinks } from '../detail';
+import { MoneyProgress, VoucherLinks, type Steps } from '../detail';
 import { useAccountNames } from '../editor';
 import { FinStatusChip, Status } from '../status';
 import { useFinPerms, type FinData } from '../fin-api';
@@ -92,8 +92,7 @@ export default function CashPanel({
   error,
   clearError,
   close,
-  previous,
-  next,
+  steps,
   open,
   revoke,
 }: {
@@ -104,8 +103,7 @@ export default function CashPanel({
   error: string;
   clearError: () => void;
   close: () => void;
-  previous: () => void;
-  next: () => void;
+  steps: Steps;
   open: (d: CashDialog) => void;
   revoke: (row: RevokeRow) => void;
 }) {
@@ -123,8 +121,7 @@ export default function CashPanel({
       subtitle={[doc.date, yuan(doc.amount_cents) + ' 元', doc.method].join(' · ')}
       actions={<ActionBar {...cashActions(doc, perms, busy, open)} />}
       close={close}
-      previous={previous}
-      next={next}
+      {...steps}
     >
       <FormMessage close={clearError}>{error}</FormMessage>
       {doc.status === 'cancelled' && <Hint tone="warning">已撤销，凭证已红冲，实际收支里已去掉。</Hint>}

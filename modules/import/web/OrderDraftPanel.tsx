@@ -123,7 +123,7 @@ export default function OrderDraftPanel({
       try {
         if (unsaved && !(await saveEdits())) return;
         const latest = await readWorkspace(id);
-        setImportPreview(await previewImport(api.token(), id, latest.revision));
+        setImportPreview(await previewImport(api.token(), id, latest.revision, []));
       } catch (error) {
         api.setFatal(errorMessage(error));
       }
@@ -131,7 +131,7 @@ export default function OrderDraftPanel({
   /** 正式导入：没办成的原因写在导入窗里 */
   const executeImportNow = (preview: ImportPreview, distinctProducts: string[]) =>
     importing.run(async () => {
-      const receipt = await executeImport(api.token(), id, preview, distinctProducts);
+      const receipt = await executeImport(api.token(), id, preview, distinctProducts, []);
       await api.load(id);
       await api.refresh();
       api.setNotice('已导入订单 ' + receipt.orderNumber + '，点底部“查看订单”可以打开。');

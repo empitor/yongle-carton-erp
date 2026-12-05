@@ -35,6 +35,18 @@ test('没登记的记录种类：归档标记和墓碑都写不进去，库里�
   }
 });
 
+test('墓碑按一批编号一次查：只回这一种记录里永久删除了的，别的种类同编号的不算，空的一批不查', () => {
+  const store = new Store(':memory:');
+  try {
+    deletedRecords.remember(store, actor, 'orders', { id: 3, number: 'ZX-虚构-3' });
+    deletedRecords.remember(store, actor, 'suppliers', { id: 5, name: '虚构供应商' });
+    assert.deepEqual([...deletedRecords.among(store.db, 'orders', [3, 5, 7])], [3]);
+    assert.deepEqual([...deletedRecords.among(store.db, 'orders', [])], []);
+  } finally {
+    store.close();
+  }
+});
+
 test('同一种记录只能由一个模块登记：别的模块再登记报错', () => {
   assert.throws(() => registerRecordKinds('业务总览', ['customers']), /已由客户产品订单登记/);
   assert.throws(() => registerRecordKinds('删除归档', ['flow_task']), /已由单据流转登记/);

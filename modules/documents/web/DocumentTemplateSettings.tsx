@@ -11,8 +11,9 @@ import {
   type DocumentTemplate,
   type DocumentTemplateState,
 } from '../shared/index';
-import { errorMessage } from '../../core/shared/index';
+import { errorMessage, signedOutMessage } from '../../core/shared/index';
 import BusinessFormPreview from './BusinessFormPreview';
+import PaperScroll from './PaperScroll';
 import { WordFilePreview, type WordFile } from './export-file';
 import { MenuItem, MoreMenu, Segmented } from '../../core/web/index';
 import { FormMessage } from '../../core/web/index';
@@ -22,8 +23,6 @@ import TemplateForm from './TemplateForm';
 const MAX_TEMPLATES = 12;
 /** 复制模板时原名称最多留几个字（后面接“ 副本”） */
 const COPY_NAME_CHARS = 50;
-/** 没登录时这一页说的话 */
-const signedOutNotice = '请先登录管理账号。';
 
 const cleanSignatures = <T extends { signatures: string[] }>(t: T): T => ({
   ...t,
@@ -78,7 +77,7 @@ function useTemplateSettings() {
     return action.run(job);
   };
   const sample = async (t: DocumentTemplate, format: 'docx' | 'xlsx', display = false) => {
-    if (!auth) throw new Error(signedOutNotice);
+    if (!auth) throw new Error(signedOutMessage);
     const response = await documentTemplateSample(auth.csrf, cleanSignatures(t), format);
     const bytes = await response.arrayBuffer();
     if (display) setWord({ bytes, exportId: crypto.randomUUID() });
@@ -206,12 +205,10 @@ function TemplatePreviewPane({ s, template }: { s: Settings; template: DocumentT
           </MenuItem>
         </MoreMenu>
       </header>
-      {s.word ? (
-        <WordFilePreview file={s.word} />
-      ) : s.preview ? (
-        <div className="template-paper-scroll" role="region" aria-label="测试单据预览，可左右滚动" tabIndex={0}>
-          <BusinessFormPreview form={s.preview} />
-        </div>
+      {s.word || s.preview ? (
+        <PaperScroll label="测试单据预览，可左右滚动" className="template-paper-scroll">
+          {s.word ? <WordFilePreview file={s.word} /> : s.preview && <BusinessFormPreview form={s.preview} />}
+        </PaperScroll>
       ) : (
         <div className="adm-template-empty">
           <Eye size={24} aria-hidden="true" />
@@ -245,7 +242,7 @@ export default function DocumentTemplateSettings() {
     });
   return (
     <div className="adm-template">
-      {!s.auth?.actor && <p className="adm-muted">{signedOutNotice}</p>}
+      {!s.auth?.actor && <p className="adm-muted">{signedOutMessage}</p>}
       <FormMessage>{s.action.error || s.loadError}</FormMessage>
       <FormMessage tone="info">{s.message}</FormMessage>
       {state && template && (

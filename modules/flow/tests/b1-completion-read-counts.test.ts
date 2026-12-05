@@ -2,28 +2,15 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import type { Actor, Store } from '../../core/server/index.js';
+import type { Actor } from '../../core/server/index.js';
 import type { StockItemBaseView } from '../../operations/shared/index.js';
 import { ManualProductionCompletion } from '../server/production/production-completion.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { saveDoc } from '../../../tests/support/receive-fixture.js';
+import { readsOf } from '../../../tests/support/sql-reads.js';
 
 const actor: Actor = pageActor({ id: 'perf-operator', name: '虚构测试操作员', permissions: ['business:edit'] });
-
-function sqlOf<T>(store: Store, run: () => T) {
-  const seen: string[] = [],
-    prepare = store.db.prepare.bind(store.db);
-  store.db.prepare = (sql: string) => {
-    seen.push(sql);
-    return prepare(sql);
-  };
-  try {
-    return { seen, result: run() };
-  } finally {
-    store.db.prepare = prepare;
-  }
-}
 
 function completionWorld() {
   const base = businessBase(actor), { store, ops, flow } = base;
@@ -51,7 +38,7 @@ test('完工预览摘要只看这次完工会读到的记录：无关的单据�
     const input = (materials: Material[] = [{ unit: '张', issued: '3', returned: '0' }]) => ({ requestId: randomUUID(), taskIds: [first.id], date: '2026-10-03', operator: '虚构生产人员', allocation: 'shared-proportional' as const, materials });
     const execute = (v: ReturnType<typeof input>, digest: string) => completion.execute({ input: v, previewDigest: digest }, actor);
     let v = input();
-    const previewed = sqlOf(store, () => completion.preview(v, actor));
+    const previewed = readsOf(store, () => completion.preview(v, actor));
     let p = previewed.result;
     assert.deepEqual(previewed.seen.filter((sql) => /FROM (flow_documents|stock_items|products|orders) ORDER BY id/.test(sql)), []);
     w.base.finished(w.product, { name: '虚构后建成品' });

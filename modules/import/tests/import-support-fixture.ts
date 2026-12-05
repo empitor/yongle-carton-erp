@@ -94,3 +94,24 @@ export function workspaceRowCount(file: string, id: string) {
     db.close();
   }
 }
+
+/**
+ * 写入一份工作区正式导入出某张订单的导入记录，只填按工作区查导入记录时读的几项（工作区编号、订单编号和单号）：
+ * 给收件箱、助手测“转订单的收件看得到单号”，不走整套识别导入。
+ */
+export function seedWorkspaceImport(store: Store, sourceId: string, order: { id: number; number: string }) {
+  store.db
+    .prepare(
+      'INSERT INTO import_executions(id,source_id,file_hash,fingerprint,order_id,actor_id,created_at,document) VALUES(?,?,?,?,?,?,?,?)',
+    )
+    .run(
+      'execution-' + sourceId,
+      sourceId,
+      'hash-' + sourceId,
+      'fp-' + sourceId,
+      order.id,
+      'tester',
+      '2026-12-04T09:00:00Z',
+      JSON.stringify({ orderId: order.id, orderNumber: order.number }),
+    );
+}

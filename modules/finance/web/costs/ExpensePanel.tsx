@@ -7,19 +7,18 @@ import { FinStatusChip } from '../status';
 import { useFinPerms } from '../fin-api';
 import { moveExpense, type ExpenseRow } from './costs-api';
 import { ExpenseForm, ExpensePayDialog, ExpenseRejectDialog, expenseAmount } from './ExpenseDialogs';
+import type { Steps } from '../detail';
 
 /* 费用单详情：提交审批 → 批准（生成待记账凭证）→ 付款，退回、编辑，凭证的撤回。列表在 ExpensesTab.tsx。 */
 
 export default function ExpensePanel({
   row,
   close,
-  previous,
-  next,
+  steps,
 }: {
   row: ExpenseRow;
   close: () => void;
-  previous?: () => void;
-  next?: () => void;
+  steps: Steps;
 }) {
   const perms = useFinPerms();
   const accountName = useAccountNames();
@@ -48,8 +47,7 @@ export default function ExpensePanel({
         subtitle={[row.employee_name, row.department, amountText].filter(Boolean).join(' · ')}
         status={<FinStatusChip value={row.status} />}
         close={close}
-        previous={previous}
-        next={next}
+        {...steps}
         actions={
           <ActionBar
             primary={[

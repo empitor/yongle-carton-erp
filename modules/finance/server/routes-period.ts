@@ -1,5 +1,6 @@
 // 财务的接口地址：费用资产工资、报表结账两页（费用和员工借款、固定资产和折旧、工资，成本毛利、正式报表、预算、结账和归档）。
 // 页面怎么分、共用的写法见 routes.ts。
+import { z } from 'zod';
 import { periodSchema } from '../shared/index.js';
 import { allPages } from './base/query.js';
 import { financeAttachment, type ExportRow } from './base/export-workbook.js';
@@ -59,8 +60,10 @@ function periodRoutes(routes: FinanceRoutes) {
   on('GET /finance/reports/dashboard', ({ query, req }) => reports.dashboard(actor(req), query));
   on('GET /finance/reports/:kind', ({ param, query, req }) => reports.get(actor(req), param('kind'), query));
   exportSheet(routes, '/reports/:kind/export', (a, r) => {
-    const kind = reportKind.parse(r.params.kind),
-      period = periodSchema.parse(r.query.period);
+    // 报表种类和期间一起校验，报错按栏目说（“类型：不在可选范围内”）
+    const { kind, period } = z
+      .object({ kind: reportKind, period: periodSchema })
+      .parse({ kind: r.params.kind, period: r.query.period });
     return { filename: reportNames[kind] + '-' + period, bytes: reportWorkbook(period, [reports.report(a, kind, { period })]) };
   });
   on('GET /finance/budgets', ({ query, req }) => reports.budgets(actor(req), query));

@@ -144,6 +144,59 @@ test('三份都写新客户：卡片上都写“新建”，确认时只建一�
   }
 });
 
+/** 核对好两份：第 1 行品名改成 name、另外几栏照 more 改，选“新建”；交回两份的编号 */
+async function twoNewProducts(f: ReturnType<typeof fixture>, name: string, more: Record<string, string> = {}) {
+  const ids: string[] = [];
+  for (const po of ['FICTION-SAME-A', 'FICTION-SAME-B']) {
+    const reviewed = await f.reviewedWorkspace({ poNumber: po });
+    assert.ok(reviewed.draft && reviewed.mapping, '核对过的工作区有识别内容和匹配');
+    const lineId = reviewed.draft.lines[0].id;
+    const set = (field: string, value: string) => ({ op: 'set-line' as const, lineId, field, value, reason: '虚构核对' });
+    const renamed = f.imports.edit(
+      reviewed.id,
+      { expectedRevision: reviewed.revision, operations: [set('productName', name), ...Object.entries(more).map(([k, v]) => set(k, v))] },
+      'manual',
+      who,
+    );
+    const products = { ...reviewed.mapping.products, [lineId]: { mode: 'new' as const } };
+    f.imports.mapping(reviewed.id, { expectedRevision: renamed.revision, mapping: { ...reviewed.mapping, products } }, who);
+    ids.push(reviewed.id);
+  }
+  return ids;
+}
+
+test('一张卡片导两份：前一份刚建的没尺寸的产品，后一份资料完全一样的直接用它，不再问', async () => {
+  const f = fixture();
+  try {
+    const name = '虚构批量无尺寸箱';
+    const ids = await twoNewProducts(f, name);
+    f.replies.push(execute(ids));
+    const result = await f.send('正式导入这两份订单', [], randomUUID(), who);
+    assert.deepEqual(result.messages.at(-1)?.facts?.executed.map((e) => e.label), ['正式导入 2 份订单'], result.messages.at(-1)?.text);
+    assert.equal(salesWrites(f.store).orders().length, 2);
+    assert.equal(salesWrites(f.store).products().filter((p) => p.name === name).length, 1);
+  } finally {
+    f.close();
+  }
+});
+
+test('一张卡片导两份、尺寸只写了一部分：资料一样也不猜（和页面批量导入同一条规则），后一份不直接用前一份刚建的', async () => {
+  const f = fixture();
+  try {
+    const name = '虚构半尺寸箱';
+    const ids = await twoNewProducts(f, name, { length: '30' });
+    f.replies.push(execute(ids));
+    await f.send('正式导入这两份订单', [], randomUUID(), who);
+    // 前一份导入了、建了一个；后一份同名产品要人确认是不是另一个，停下没导
+    assert.equal(salesWrites(f.store).orders().length, 1);
+    assert.equal(salesWrites(f.store).products().filter((p) => p.name === name).length, 1);
+    assert.ok(f.imports.get(ids[0]).imported);
+    assert.equal(f.imports.get(ids[1]).imported, undefined);
+  } finally {
+    f.close();
+  }
+});
+
 test('关联页面上核对过的那份：改数量、匹配客户和产品都在原工作区上改，行编号不变、不另外识别', async () => {
   const f = fixture();
   try {

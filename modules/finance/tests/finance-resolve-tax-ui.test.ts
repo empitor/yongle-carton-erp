@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import '../../../shared/business-pages/index.js';
-import { resolveLine } from '../web/flow/ResolveTax.js';
+import { noTaxMarks, resolveLine } from '../web/flow/ResolveTax.js';
 import { SourceDetail } from '../web/SourceDetail.js';
 import { readSourceDetail, type SourceLine, type SourceRow } from '../web/source-detail-view.js';
 
@@ -58,6 +58,14 @@ test('单张补税率：往来单位默认的税率照往来条款认（0.5 就�
   assert.deepEqual(detail.taxSource, [{ rate: 'party', mode: 'line' }]);
 });
 
+test('单张补税率的无税标记：点“填成无税 / 不开票”全标上；人再改某行的税率或口径，那行取消，改金额不取消', () => {
+  const all = noTaxMarks([false, false], 'all');
+  assert.deepEqual(all, [true, true]);
+  assert.deepEqual(noTaxMarks(all, { line: 1, patch: { rate: '13' } }), [true, false]);
+  assert.deepEqual(noTaxMarks(all, { line: 0, patch: { mode: '含税' } }), [false, true]);
+  assert.deepEqual(noTaxMarks(all, { line: 0, patch: { exact: '5' } }), [true, true]);
+});
+
 /** 月度台账一行：一张送货单，明细按 lines 给 */
 const sourceRow = (lines: SourceLine[]): SourceRow => ({
   metric: 'theoreticalIncome',
@@ -73,6 +81,7 @@ const sourceRow = (lines: SourceLine[]): SourceRow => ({
   due_date: null,
   paid: 0,
   missing_tax: 1,
+  missing_quantity: 0,
 });
 /** 单据明细表里品名是 name 的那一行的税率格（口径小字之前） */
 function rateCell(html: string, name: string) {

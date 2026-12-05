@@ -6,29 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { Store } from '../../core/server/index.js';
 import { FlowService } from '../server/index.js';
-
-/** 运行 run 时发出的 SQL 语句和 run 的结果 */
-function sqlOf<T>(store: Store, run: () => T) {
-  const seen: string[] = [],
-    prepare = store.db.prepare.bind(store.db);
-  store.db.prepare = (sql: string) => {
-    seen.push(sql);
-    return prepare(sql);
-  };
-  try {
-    return { seen, result: run() };
-  } finally {
-    store.db.prepare = prepare;
-  }
-}
-
-/** 一句的查询计划（参数都填 fill，不执行） */
-const planOf = (store: Store, sql: string, fill: string | number = 1) =>
-  store.db
-    .prepare('EXPLAIN QUERY PLAN ' + sql)
-    .all(...Array<string | number>((sql.match(/\?/g) || []).length).fill(fill))
-    .map((r) => String(r.detail))
-    .join(' | ');
+import { planOf, readsOf } from '../../../tests/support/sql-reads.js';
 
 test('单据原件与关联索引新库就有，重新打开不变，按摘要查原件走索引', () => {
   const dir = mkdtempSync(join(tmpdir(), 'erp-perf-flow-index-'));
@@ -64,7 +42,7 @@ test('单据按镜像列查都走索引：今日页送货分三段各用各的�
   const store = new Store(':memory:');
   try {
     const flow = new FlowService(store);
-    const { seen } = sqlOf(store, () => flow.list('delivery', false, '2026-10-08'));
+    const { seen } = readsOf(store, () => flow.list('delivery', false, '2026-10-08'));
     const plan = (sql: string) => planOf(store, sql, '2026-10-08');
     // 新库没有统计信息（没跑过 ANALYZE）时也得是这个计划
     const union = seen.find((sql) => sql.includes('UNION') && sql.includes("kind='delivery'"));

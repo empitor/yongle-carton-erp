@@ -1,4 +1,5 @@
 import { FormMessage, ListSummary, yuan, DataTable, col, mon, type Col } from '../../../core/web/index';
+import { fieldRegistry } from '../../../core/shared/index';
 import ClosingTab from './ClosingTab';
 import { Readiness, type TabProps } from './FormalReports';
 import { FinSection, PeriodInput, ExportLink } from '../layout';
@@ -14,10 +15,10 @@ type PeriodRow = FinData<'GET /finance/periods'>[number];
 const trialCols: Col<TrialRow>[] = [
   col('account_code', '科目编码'),
   col('account_name', '科目'),
-  mon('opening', '期初'),
-  mon('debit', '借方'),
-  mon('credit', '贷方'),
-  mon('ending', '期末'),
+  mon('opening', fieldRegistry.unitLabel('期初', '元')),
+  mon('debit', fieldRegistry.unitLabel('借方', '元')),
+  mon('credit', fieldRegistry.unitLabel('贷方', '元')),
+  mon('ending', fieldRegistry.unitLabel('期末', '元')),
 ];
 const periodCols: Col<PeriodRow>[] = [
   col('period', '月份'),

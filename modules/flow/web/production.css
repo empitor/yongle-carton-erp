@@ -30,17 +30,6 @@
     padding: var(--space-sm) 0;
     border-bottom: 1px solid var(--border);
   }
-  .pb-tasks td,
-  .pb-materials td {
-    display: block;
-    order: 1;
-    flex: 1 1 40%;
-    width: auto !important;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    text-align: left;
-  }
   .pb-tasks td:empty,
   .pb-materials td:empty {
     display: none;
@@ -194,6 +183,10 @@
 .board-card small {
   color: var(--text-secondary);
   font-size: var(--text-xs);
+}
+/* 悬停时按钮底色变深（深色里次要文字对比度不到 4.5:1），小字跟着换成正文色 */
+.board-card:hover:not(:disabled) small {
+  color: var(--ink);
 }
 /* 单号不从中间折行：1440 宽排得下；更窄时尾部省略，完整单号在卡片的悬停提示里 */
 .board-card .board-card-number {

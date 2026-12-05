@@ -1,12 +1,11 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
-import type { Actor } from '../../../core/server/index.js';
-import type { Store } from '../../../core/server/index.js';
-import { exists, many, one, parseStoredJson } from '../../../core/server/index.js';
+import { exists, many, one, parseStoredJson, type Actor, type Store } from '../../../core/server/index.js';
 import { accountCodeSchema, templatePartyAccounts, templateTitles } from '../../shared/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from './core.js';
 import { edit, label } from './query.js';
+import { readOrSkip } from './unreadable.js';
 
 /** 模板里一项用途的名字最长几个字 */
 const FIELD_NAME_MAX = 40;
@@ -47,7 +46,12 @@ export class FinanceTemplates {
 
   list(actor: Actor | null): TemplateView[] {
     financeActor(actor, 'finance:close');
-    return many(this.store.db, rows.fin_templates, 'SELECT * FROM fin_templates ORDER BY name').map(viewOf);
+    // 读不出来的模板先略过（unreadable.ts）；用到它记账、改它时照旧报错
+    return many(this.store.db, rows.fin_templates, 'SELECT * FROM fin_templates ORDER BY name').flatMap((row) => {
+      const record = { kind: 'fin_templates.mapping', id: row.name, number: null, content: row.mapping };
+      const view = readOrSkip(this.store.db, { ...record, label: `记账模板 ${row.name} 的科目对照` }, () => viewOf(row));
+      return view ? [view] : [];
+    });
   }
 
   save(actor: Actor | null, raw: unknown): TemplateView {

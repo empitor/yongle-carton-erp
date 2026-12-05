@@ -70,6 +70,8 @@ test('采购退货：按到货单圈出已确认、已撤销的（别的到货�
       '找不到的不在结果里',
     );
     assert.deepEqual(rows.map((r) => financeFacts.purchases.returnLines(r)), [[{ lineIndex: 0, quantity: '2' }]]);
+    const reversed = financeFacts.purchases.returnRows(f.s.db, [first.id, second.id], 'reversed');
+    assert.deepEqual(reversed.map((r) => r.id), [first.id], '给了状态只读这个状态的（补扫只读已撤销的原文）');
   } finally {
     f.s.close();
   }

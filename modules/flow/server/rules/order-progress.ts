@@ -14,7 +14,7 @@ const { rebalanceMovements } = stockLedger;
 
 /*
  * 订单的生产中、待发货、已发货由有效单据派生（docs/业务规则.md“派生的状态要重算”）：按生产任务、完工、送货重算订单状态，
- * 管理员改了单据、档案或删了记录以后连同已到货、库存结余、订单合计一起重算。
+ * 删了记录以后（删除引擎）连同已到货、库存结余、订单合计一起重算。
  */
 
 type Task = FlowDocView<'task'>;
@@ -109,7 +109,7 @@ function producedEnough(flow: FlowCommands, orderId: number, productId: number, 
   const made = [...tasks.values()].reduce((n, t) => n + quantityUnits(t.completed || '0'), 0);
   return made >= need;
 }
-/** 管理员直接改了单据、档案或删了记录以后：库存流水的前后结余、订单合计、订单状态全部重算。 */
+/** 删了记录以后（删除引擎）：已到货、库存流水的前后结余、订单合计全部重算，订单状态按 refreshOrderProgress 重算。 */
 export function recomputeAfterMaintenance(flow: FlowCommands, affectedOrders?: number[]) {
   syncReceivedUnits(flow.store, true);
   rebalanceMovements(flow.store, (name) => {

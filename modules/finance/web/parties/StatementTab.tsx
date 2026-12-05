@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { FormMessage, ListSummary, StatusChip, yuan, DataTable, col, type Col } from '../../../core/web/index';
-import { partyKindOf, type Kind } from './shared';
-import { today } from '../../../core/shared/index';
+import { DateFilter, FormMessage, ListSummary, StatusChip, yuan, DataTable, col, type Col } from '../../../core/web/index';
+import { advanceWord, partyKindOf, type Kind } from './shared';
+import { today, fieldRegistry, type DatePreset } from '../../../core/shared/index';
 import { FinSection, type HeadFn } from '../layout';
 import { FIN_TABLE } from '../table';
 import { exportHref, useFinPerms, useFinRead, type FinData } from '../fin-api';
@@ -9,11 +9,13 @@ import { statementRequest } from './statement-request';
 import { markStatement } from './parties-api';
 import { FormDialog } from '../FormDialog';
 import { PartyPicker } from '../fields';
+import { reversalStateNames } from '../labels';
 import { usePeriod } from '../page-state';
 
 /** 对账单上的一行 */
 type StatementLine = FinData<'GET /finance/statements'>['items'][number];
 
+/** 对账状态的叫法：详情一栏和“标记对账状态”窗的选项共用 */
 const statementState: Record<string, string> = {
   sent: '已发给对方',
   confirmed: '对方已确认',
@@ -29,14 +31,14 @@ const statementCols: Col<StatementLine>[] = [
     render: (r) =>
       r.reversed ? (
         <>
-          {r.description} <StatusChip tone="neutral">已冲销</StatusChip>
+          {r.description} <StatusChip tone="neutral">{reversalStateNames.reversed}</StatusChip>
         </>
       ) : (
         r.description
       ),
   }),
   col('due_date', '到期日', { render: (r) => r.due_date || '—' }),
-  col('delta', '发生额 / 元', {
+  col('delta', fieldRegistry.unitLabel('发生额', '元'), {
     money: true,
     render: (r) =>
       // 只有红字那行用红色；收付款冲减余额也是负数，不标红
@@ -49,9 +51,14 @@ export default function StatementTab({ kind, head }: { kind: Kind; head: HeadFn 
   const perms = useFinPerms();
   const [period] = usePeriod();
   const [partyId, setPartyId] = useState('');
-  const [from, setFrom] = useState(period + '-01');
-  const [to, setTo] = useState(today());
+  // 默认“自定义”：当前月份 1 号到今天（对账单要明确的起止，“全部日期”时服务端会说请填写明确日期）
+  const [range, setRange] = useState<{ preset: DatePreset; start: string; end: string }>({
+    preset: 'custom',
+    start: period + '-01',
+    end: today(),
+  });
   const [dialog, setDialog] = useState(false);
+  const { start: from, end: to } = range;
   const query = { kind, partyId, from, to };
   const { data, error } = useFinRead(statementRequest(query));
   return (
@@ -64,9 +71,14 @@ export default function StatementTab({ kind, head }: { kind: Kind; head: HeadFn 
       })}
       <div className="fin-toolbar">
         <PartyPicker kind={partyKindOf(kind)} value={partyId} onChange={setPartyId} />
-        <input type="date" aria-label="开始日期" value={from} onChange={(e) => setFrom(e.target.value)} />
-        至
-        <input type="date" aria-label="结束日期" value={to} onChange={(e) => setTo(e.target.value)} />
+        <DateFilter
+          label="对账日期"
+          bounded
+          preset={range.preset}
+          start={from}
+          end={to}
+          change={(preset, start, end) => setRange({ preset, start, end })}
+        />
       </div>
       <FormMessage>{error}</FormMessage>
       {!partyId && (
@@ -89,7 +101,7 @@ export default function StatementTab({ kind, head }: { kind: Kind; head: HeadFn 
           {Number(data.advance) > 0 && (
             // 收付款没核销就记在预收（预付）上，也列在对账单里；“按单位”的“还欠”同样扣掉了，截至同一天两边一致
             <p className="fin-note">
-              期末已扣掉还没抵货款的{kind === 'receivable' ? '预收款' : '预付款'} {yuan(data.advance)} 元，和应收应付“按单位”截至同一天的“还欠”一致。
+              期末已扣掉还没抵货款的{advanceWord(kind)} {yuan(data.advance)} 元，和应收应付“按单位”截至同一天的“还欠”一致。
             </p>
           )}
           <section className="panel business-records">
@@ -115,11 +127,7 @@ export default function StatementTab({ kind, head }: { kind: Kind; head: HeadFn 
               label: '状态',
               type: 'select',
               required: true,
-              options: [
-                ['sent', '已发给对方'],
-                ['confirmed', '对方已确认'],
-                ['difference', '有差异'],
-              ],
+              options: Object.entries(statementState),
             },
             {
               name: 'discrepancy',

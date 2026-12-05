@@ -243,7 +243,7 @@ async function getList(f: ImportsFixture) {
   const app = express();
   app.use(
     '/api/ai/imports',
-    importRouter(f.manager, () => auditor, f.receiptAi),
+    importRouter(f.manager, () => auditor),
   );
   const server = await listen(app);
   try {

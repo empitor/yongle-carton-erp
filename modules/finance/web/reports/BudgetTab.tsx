@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fieldRegistry } from '../../../core/shared/index';
 import { DetailPanel, ActionBar, Facts, Hint, Section, yuan, stepper, col, mon, type Col } from '../../../core/web/index';
 import { type TabProps } from './FormalReports';
 import { FinList } from '../table';
@@ -12,9 +13,9 @@ type BudgetRow = FinData<'GET /finance/budgets'>['rows'][number];
 const budgetCols: Col<BudgetRow>[] = [
   col('account_code', '科目编码'),
   col('name', '科目'),
-  mon('amount_cents', '预算'),
-  mon('actual', '实际'),
-  mon('difference', '差额'),
+  mon('amount_cents', fieldRegistry.unitLabel('预算', '元')),
+  mon('actual', fieldRegistry.unitLabel('实际', '元')),
+  mon('difference', fieldRegistry.unitLabel('差额', '元')),
 ];
 
 /** 新建（row 是 null）或编辑一个科目这个月的预算 */

@@ -33,9 +33,6 @@
   color: var(--accent-ink);
   font-size: var(--text-xs);
 }
-.pur-movements li {
-  gap: var(--space-sm);
-}
 .pur-movement-type {
   flex: none;
   min-width: 72px;

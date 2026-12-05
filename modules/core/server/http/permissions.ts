@@ -1,14 +1,25 @@
 import type { Actor } from './actor.js';
 import { AppError } from './errors.js';
-import { superAdminAccount, type Permission } from '../../shared/index.js';
+import { signedOutMessage, superAdminAccount, type Permission } from '../../shared/index.js';
+
+/** 没登录（会话失效、中途退出、账号没了）：全站一个说法，401、代码 authentication */
+const signedOutError = () => new AppError(signedOutMessage, 401, 'authentication');
+/**
+ * 没登录就拒绝，全站都经这里抛。一般传这个请求登录的账号，返回它；
+ * 也可以传“登录还算数”的凭据（会话、库里的账号行、会话写没写进去），没有就按没登录拒绝。
+ */
+export function requireSignedIn<T>(found: T | null | undefined | false): T {
+  if (found === null || found === undefined || found === false) throw signedOutError();
+  return found;
+}
 
 // 权限检查：各模块的写操作都经这里，规则只有一份。权限名只收 modules/core/shared/accounts.ts 列的那几个。
 export function requirePermission(actor: Actor | null | undefined, permission: Permission): Actor {
-  if (!actor) throw new AppError('请先登录管理账号。', 401, 'authentication');
-  if (isSuperMode(actor)) return actor;
-  if (!actor.permissions.includes(permission))
+  const signedIn = requireSignedIn(actor);
+  if (isSuperMode(signedIn)) return signedIn;
+  if (!signedIn.permissions.includes(permission))
     throw new AppError('当前账号没有执行此操作的权限。', 403, 'permission');
-  return actor;
+  return signedIn;
 }
 export function isSuperMode(actor: Actor | null | undefined) {
   return (
@@ -37,7 +48,7 @@ export function superModeDenied(
   what: string,
   tails: { permission?: string; superMode?: string } = {},
 ) {
-  if (!actor) return new AppError('请先登录管理账号。', 401, 'authentication');
+  if (!actor) return signedOutError();
   const end = (tail?: string) => (tail ? '；' + tail : '') + '。';
   return canEnterSuperMode(actor)
     ? new AppError(

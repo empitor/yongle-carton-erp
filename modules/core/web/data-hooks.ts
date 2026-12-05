@@ -18,12 +18,15 @@ export function loadStatus(
   return { loading: read.key !== key, reloading: key !== null && read.key === key && again };
 }
 
+/** 列表的搜索、筛选、页码、排序连着改时等这么久再读（useLoad 的 wait），只读最后一次：订单、客户、产品、单据列表共用 */
+export const READ_WAIT_MS = 180;
+
 /**
  * 按 key 读一份数据：key 变了、调了 reload 或 refresh 变了就重读；key 为 null 时不读。
  * key 是“读哪一份”，变了眼前这份就不算数（loading）；refresh 是“同一份再读一次”的理由（例如业务版本号），
  * 变了只算重读（reloading），读完之前旧内容照常显示，不闪“正在读取…”。
  * 读失败时留着上一份数据、给出原因；loading、reloading 见 loadStatus。
- * wait：等这么多毫秒再读，这期间 key、refresh 又变了只读最后一次（打字筛选时连着改只发一次请求）。
+ * wait：等这么多毫秒再读，这期间 key、refresh 又变了只读最后一次（打字筛选时连着改只发一次请求，列表用 READ_WAIT_MS）。
  */
 export function useLoad<T>(key: string | null, load: (key: string) => Promise<T>, refresh?: unknown, wait = 0) {
   const [state, setState] = useState<{ key: string | null; revision: number; refresh?: unknown; data: T | null; error: string }>({

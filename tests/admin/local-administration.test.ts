@@ -104,6 +104,9 @@ test('本机管理员初始化也要输本人密码：没带、输错一条都�
     const missing = await reset({});
     assert.equal(missing.status, 400);
     assert.equal((await body(missing)).message, '请输入当前账号密码。');
+    // 请求在接口这层按结构校验一次：范围不对先回 400，不去验密码、不算输错一次
+    assert.equal((await reset({ scope: 'fictional-everything', password: 'Fictional-wrong-1' })).status, 400);
+    assert.equal(events('step-up-failed'), 0);
     const wrong = await reset({ password: 'Fictional-wrong-1' });
     assert.equal(wrong.status, 401);
     assert.equal((await body(wrong)).message, '当前账号密码不正确。');

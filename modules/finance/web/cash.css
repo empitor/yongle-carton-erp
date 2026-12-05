@@ -166,16 +166,15 @@ fieldset.fin-term-body {
 }
 
 /* 单选列表（多付转抵选抵到哪一笔） */
+/* 选中的样子和补税率窗的选项卡片合写在 books.css 的 .fb-choice 那条；先留一圈透明边，选中时不跳 */
 .choice-list.fin-choices label {
+  border: 1px solid transparent;
   font-size: var(--text-sm);
 }
 .choice-list.fin-choices input[type='radio'] {
   width: auto;
   min-height: 0;
   margin: 0;
-}
-.choice-list.fin-choices label.selected {
-  background: var(--selected-bg);
 }
 
 /* 只读的小表格（重算预览） */
@@ -211,8 +210,47 @@ fieldset.fin-term-body {
 }
 
 @media (max-width: 700px) {
+  /* 核销明细手机上一笔一张卡片，不横着滚：勾选和单据占第一排，到期日、未结一排，核销、优惠两个框一排，
+     列名写在每格上面（AllocateDialog.tsx 的 data-label） */
+  .line-table.fin-alloc-table {
+    overflow-x: visible;
+  }
+  .line-table.fin-alloc-table :is(table, tbody) {
+    display: block;
+  }
+  .line-table.fin-alloc-table thead {
+    display: none;
+  }
+  .line-table.fin-alloc-table tr {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-xs) var(--space-sm);
+    padding: var(--space-sm) 0;
+    border-bottom: 0.5px solid var(--sep);
+  }
+  /* 和上面电脑上的几条同样写法、排在后面，压过它们的宽度、留白和右对齐 */
+  .line-table.fin-alloc-table td.fin-line-check,
+  .line-table.fin-alloc-table td:not(.num),
+  .line-table.fin-alloc-table td.num,
   .line-table.fin-alloc-table td:last-child {
-    width: 112px;
+    width: auto;
+    padding: 0;
+    border-bottom: 0;
+    text-align: left;
+  }
+  .line-table.fin-alloc-table tr > td:nth-child(2) {
+    grid-column: 2 / -1;
+  }
+  .line-table.fin-alloc-table tr > td:nth-child(3),
+  .line-table.fin-alloc-table tr > td:nth-child(5) {
+    grid-column-start: 2;
+  }
+  /* 凭证分录（finance-forms.css 的 fb-entries）也用这条 */
+  .line-table:is(.fin-alloc-table, .fb-entries) td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
   }
   .line-table.fin-term-lines .fin-term-rule {
     flex-wrap: wrap;

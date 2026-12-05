@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { FormMessage, DetailPanel, ActionBar, Facts, Section, StatusChip, yuan, notify, useAction } from '../../../core/web/index';
-import { today } from '../../../core/shared/index';
+import { today, fieldRegistry } from '../../../core/shared/index';
 import { useSourceVoucher } from '../source-voucher';
 import { FormDialog } from '../FormDialog';
 import { useFinPerms, type FinData } from '../fin-api';
 import { noteKind, noteStates, noteStatusName } from './shared';
 import { allocateNote, changeNoteStatus } from './cash-api';
+import type { Steps } from '../detail';
 
 /* 承兑票据详情：变更状态（背书、贴现、到期承兑、退票）、核销到欠款、收票和变更凭证的撤回。列表在 NotesTab.tsx。 */
 
@@ -40,7 +41,7 @@ function NoteStatusDialog({ row, close, done }: { row: NoteRow; close: () => voi
         },
         {
           name: 'proceeds',
-          label: '实收 / 元',
+          label: fieldRegistry.unitLabel('实收', '元'),
           type: 'money',
           hint: '贴现后实际到账的金额',
           show: (v) => v.status === 'discounted',
@@ -70,13 +71,11 @@ function NoteStatusDialog({ row, close, done }: { row: NoteRow; close: () => voi
 export default function NotePanel({
   row,
   close,
-  previous,
-  next,
+  steps,
 }: {
   row: NoteRow;
   close: () => void;
-  previous?: () => void;
-  next?: () => void;
+  steps: Steps;
 }) {
   const perms = useFinPerms();
   const voucher = useSourceVoucher(row.voucher_id, close, '收票');
@@ -92,8 +91,7 @@ export default function NotePanel({
         subtitle={[row.party_name, yuan(row.amount_cents) + ' 元', '到期 ' + row.due_date].join(' · ')}
         status={<StatusChip tone={row.status === 'held' ? 'accent' : 'neutral'}>{noteStatusName(row.status)}</StatusChip>}
         close={close}
-        previous={previous}
-        next={next}
+        {...steps}
         actions={
           <ActionBar
             primary={[

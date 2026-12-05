@@ -1,7 +1,9 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { Download } from 'lucide-react';
-import type { PageHeading } from '../../core/web/index';
+import { pageTitle, type PageId } from '../../core/shared/index';
+import { PageHeading } from '../../core/web/index';
 import { exportHref } from './fin-api';
+import { NeedEnable, type useEnable } from './enable';
 
 /* 财务各页的骨架：月份框、页签填页头的约定、分节、导出链接（出错提示用 src/ui 的 FormMessage）。月份和页签记在哪见 page-state.ts。 */
 
@@ -11,6 +13,27 @@ export function PeriodInput({ value, onChange }: { value: string; onChange: (v: 
       <span>月份</span>
       <input type="month" value={value} onChange={(e) => onChange(e.target.value)} />
     </label>
+  );
+}
+/**
+ * 财务还没启用时整页只放页头（能启用的账号主按钮是“启用财务”）和一句说明，不出页签：凭证账簿、报表结账页用。
+ * what 写启用后能做什么，enable 是页面的 useEnable()。
+ */
+export function NotEnabledPage({
+  page,
+  what,
+  enable,
+}: {
+  page: PageId;
+  what: string;
+  enable: ReturnType<typeof useEnable>;
+}) {
+  return (
+    <div className="fin-page">
+      <PageHeading title={pageTitle(page)} primary={enable.action} />
+      <NeedEnable what={what} canEnable={enable.canEnable} />
+      {enable.dialog}
+    </div>
   );
 }
 /** 页签下面那一排：左边页内切换，右边固定位置放应收 / 应付这类全页共用的切换。 */

@@ -12,15 +12,22 @@ const lines = { skipBlankLines: true, skipComments: true };
 const uiImport = (importNames) => ({
   regex: '(^|/)core/web(/[a-z-]+)?([.]js)?$',
   importNames,
-  message: '这个函数把读到的数据当成调用方指定的类型、不校验：只许 modules/core/web（和 eslint.config.js 登记的几份）用，别处走接口表的 call()。',
+  message:
+    '这个函数把读到的数据直接当成调用方写的类型、一点不校验，回答和类型对不上时错会往下传：只许 modules/core/web' +
+    '（和 eslint.config.js 单列的几份）用。别处读回答走本模块 *-api.ts 里用 call() 建的函数' +
+    '（见 docs/架构/服务端写法.md“接口表”、docs/架构/代码检查.md“代码检查”）。',
 });
 const bareCustom = {
   selector: "CallExpression[callee.object.name='z'][callee.property.name='custom'][arguments.length=0]",
-  message: 'z.custom() 不带校验函数什么都不查，等于强行断言：传校验函数，或写出结构。',
+  message:
+    'z.custom() 不带校验函数什么都不查，等于强行断言，数据不对也照样放行：传校验函数 z.custom<T>((v) => …)，' +
+    '或用 z.object 这类把结构写出来（见 docs/架构/代码检查.md“代码检查”的 zod 那条）。',
 };
 const requiredUnknown = {
   selector: "Property > CallExpression.value[callee.object.name='z'][callee.property.name=/^(unknown|any)$/]",
-  message: 'zod 4 里值是 z.unknown()、z.any() 的键是必填的：可以没有就写 .optional()。',
+  message:
+    'zod 4 里值是 z.unknown()、z.any() 的键是必填的，数据缺这个键整份校验就失败：可以没有的写 z.unknown().optional()，' +
+    '一定有的换成具体结构（见 docs/架构/代码检查.md“代码检查”的 zod 那条）。',
 };
 
 export default [
@@ -80,7 +87,7 @@ export default [
     },
   },
   {
-    // 写死的数字（docs/架构/写代码的规矩.md“不把值写死”）：只查服务端和共用代码。0、1、2、100、1000、-1 和数组下标、默认值一眼就懂，放过；
+    // 写死的数字（docs/架构/代码检查.md“代码检查”）：只查服务端和共用代码。0、1、2、100、1000、-1 和数组下标、默认值一眼就懂，放过；
     // HTTP 状态码按位置放过（scripts/eslint-local-rules.mjs）。typescript-eslint 的版本另外放过枚举、字面量类型、只读属性、类型下标
     files: ['{server,shared}/**/*.{ts,mts}', 'modules/*/{server,shared,schema}/**/*.{ts,mts}'],
     rules: {
@@ -111,7 +118,10 @@ export default [
             {
               regex: '(^|/)core/web(/(index|http|app-api|call))?$',
               importNames: ['call', 'request', 'throwIfFailed', 'authorizedRequest', 'tokenRequest', 'retryWhenBusy'],
-              message: '请求写进本模块的 *-api.ts，页面和组件调那里的函数（上传用 uploadFile）。',
+              message:
+                '页面和组件不直接发请求：地址、页面凭证、403 换凭证重发都收在 *-api.ts，一个写地址只由一个函数发。' +
+                '请求写进本模块的 *-api.ts（用 call() 建函数），页面调那里的函数；上传用 uploadFile' +
+                '（见 docs/架构/前端约定.md“请求和取数”）。',
             },
           ],
         },
@@ -134,6 +144,15 @@ export default [
     files: ['modules/import/web/workspace-api.ts', 'modules/assistant/web/useAssistantChat.ts'],
     rules: { 'no-restricted-imports': ['error', { patterns: [uiImport(['trustedReply'])] }] },
   },
+  {
+    // 公共件已经管的出错和“正在读取”提示、列表行点开、菜单项、列表工具栏、pdf.js 只在 modules/core/web 写
+    // （scripts/eslint-local-rules.mjs 的 use-ui-kit，docs/界面/公共件.md）
+    files: ['src/**/*.{ts,tsx}', 'modules/*/web/**/*.{ts,tsx}'],
+    ignores: ['modules/core/web/**'],
+    rules: { 'local/use-ui-kit': 'error' },
+  },
+  // 登录页（登录卡片、改密码表单）登录前就显示，用 login.css 自己那套版式里的 form-alert，有意保留
+  { files: ['src/LoginCard.tsx', 'src/ChangePasswordForm.tsx'], rules: { 'local/use-ui-kit': ['error', { allow: ['form-alert'] }] } },
   // 不带校验函数的 z.custom<…>() 什么都不查，等于强行断言：全项目禁用，测试也禁
   { files: ['{server,shared,src,scripts,tests,modules}/**/*.{ts,tsx,mts,js,mjs}'], rules: { 'no-restricted-syntax': ['error', bareCustom] } },
   // zod 4 里值直接是 z.unknown()、z.any() 的键是必填的，按结构读服务端数据时一缺就报错：要写 .optional()
@@ -170,7 +189,10 @@ export default [
         'error',
         ...['prepare', 'exec', 'run', 'transaction'].map((property) => ({
           property,
-          message: '只读窗口只用基础模块的 one、many、exists、count 读库，不碰 prepare、exec、run、transaction。',
+          message:
+            '只读窗口不写库，也不自己拼语句读：prepare、exec、run、transaction 能绕过按结构校验、还能改业务数据。' +
+            '读库用基础模块的 one、many、exists、count；要写的事归业务模块自己' +
+            '（见 docs/功能/财务取数和补扫.md、docs/架构/服务端写法.md“读库”）。',
         })),
       ],
     },

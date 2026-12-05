@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { one, parseStoredJson, type Actor, type Store } from '../../core/server/index.js';
 import { AppError, assertPreviewCurrent, audit, previewDigest, requirePermission } from '../../core/server/index.js';
-import { importExecuteSchema, workspaceRevisionSchema, type ImportPreview, type ImportReceipt, type Plan } from '../shared/index.js';
+import { importExecuteSchema, type ImportPreview, type ImportReceipt, type Plan } from '../shared/index.js';
+import type { Product } from '../../sales/shared/index.js';
 import type { ImportManager } from './manager.js';
 import { assertConfirmed, checkReferences, importPlan, purchaseOrderTaken } from './import-plan.js';
 import { findFileImports, findOwnImport, fingerprintImported } from './import-records.js';
@@ -14,6 +15,8 @@ import { storedReceipt, type StoredReceipt } from './import-receipt.js';
 import { checkedForWrite } from './workspace-document.js';
 
 const receiptRow = rows.import_executions.pick({ document: true });
+/** 导入预览的正文：识别结果的版本号、同一批（正式导入的正文去掉摘要和确认那几项） */
+const previewInput = importExecuteSchema.pick({ expectedRevision: true, batch: true });
 /** 写进库的导入回执文字：先按结构认一遍（对不上见 checkedForWrite） */
 function receiptText(receipt: StoredReceipt) {
   checkedForWrite(storedReceipt, receipt, `import_executions.document（${receipt.executionId}）`);
@@ -76,12 +79,21 @@ export class ImportExecutionService {
     const r = this.stored(z.uuid().parse(id));
     return r ? pageReceipt(r) : null;
   }
+  /** 同一批前面几份导入时建的产品（按各自的导入回执；还在用的） */
+  private batchProducts(batch: string[]): Product[] {
+    return batch.flatMap((sourceId) =>
+      (this.stored(sourceId)?.created ?? []).flatMap((c) => {
+        const product = c.entity === 'products' ? sales(this.store).product(c.id) : undefined;
+        return product ? [product] : [];
+      }),
+    );
+  }
   /** 导入预览：导入计划（给人看）和预览摘要，正式导入时带回摘要和这一版识别结果的版本号 */
   async preview(id: string, raw: unknown, who: Actor | null | undefined): Promise<ImportPreview> {
     this.actor(who);
-    const input = workspaceRevisionSchema.parse(raw);
+    const input = previewInput.parse(raw);
     return this.manager.withImportSource(id, input.expectedRevision, async (w) => {
-      const plan = importPlan(this.store, w);
+      const plan = importPlan(this.store, w, this.batchProducts(input.batch));
       return { previewDigest: previewDigest(plan), plan };
     });
   }
@@ -102,7 +114,8 @@ export class ImportExecutionService {
     if (prior) return prior;
     return this.manager.withImportSource(id, input.expectedRevision, async (w, bytes) => {
       // 按当前的识别结果、档案和规则重算导入计划，和预览时人看到的对不上就停下
-      const plan = importPlan(this.store, w);
+      const batch = this.batchProducts(input.batch);
+      const plan = importPlan(this.store, w, batch);
       assertPreviewCurrent(input.previewDigest, previewDigest(plan));
       assertConfirmed(plan, input.distinctProducts);
       const sourcePath = await archiveOriginal(this.manager.archiveDirectory, w.fileHash, bytes);
@@ -116,7 +129,7 @@ export class ImportExecutionService {
           return replay;
         }
         // 归档原件要等待，等待之间别的写入可能插进来：进了事务再按当前数据核对一遍
-        assertPreviewCurrent(input.previewDigest, previewDigest(importPlan(this.store, w)));
+        assertPreviewCurrent(input.previewDigest, previewDigest(importPlan(this.store, w, batch)));
         const receipt = this.write({ id, fileHash: w.fileHash, fileName: w.fileName, sourcePath }, plan, actor, input.previewDigest);
         this.store.db.exec('COMMIT');
         return receipt;

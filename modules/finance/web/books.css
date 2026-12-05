@@ -115,10 +115,12 @@
   font-size: var(--text-sm);
   cursor: pointer;
 }
-.fb-choice:has(input:checked) {
-  border-color: var(--accent-ink);
+/* 财务的选项卡片选中：这里和多付转抵窗的单选列表（cash.css 的 .fin-choices）同一个样子，
+   浅底加压深一档的实线（docs/界面/样式和主题.md“选中”；墨水蓝不用在这里） */
+.fb-choice:has(input:checked),
+.choice-list.fin-choices label:has(input:checked) {
+  border-color: var(--rule-head);
   background: var(--selected-bg);
-  color: var(--accent-ink);
 }
 
 /* 结账向导 */
@@ -128,10 +130,6 @@
   justify-content: space-between;
   gap: var(--space-md);
   margin-bottom: var(--space-md);
-}
-.fb-closing-head h2 {
-  margin: 0;
-  font-size: var(--text-lg);
 }
 .fb-closing-head p {
   margin: var(--space-2xs) 0 0;
@@ -217,10 +215,6 @@
   color: var(--text-secondary);
   font-size: var(--text-sm);
 }
-.fb-closing-foot button {
-  min-height: 32px;
-  padding: var(--space-2xs) var(--space-lg);
-}
 
 @media (max-width: 700px) {
   .fb-stats {
@@ -231,5 +225,9 @@
   }
   .fb-step-action {
     grid-column: 2;
+  }
+  /* 手机上选项一张一行，不折成 2+1 */
+  .fb-choices {
+    flex-direction: column;
   }
 }

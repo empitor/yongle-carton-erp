@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { ManagementDialog, FormMessage, FormSection, useConfirm, Hint, yuan, notify, useAction, FormField, Loading, col, mon, type Col } from '../../../core/web/index';
 import { EditorShell, Stats } from '../editor';
-import { today } from '../../../core/shared/index';
+import { today, fieldRegistry } from '../../../core/shared/index';
 import { PeriodInput, FinSection, type HeadFn } from '../layout';
 import { FinList } from '../table';
 import { useFinPerms, useFinRead, type FinData } from '../fin-api';
@@ -42,13 +42,13 @@ type Payment = FinData<'GET /finance/payroll/payment'>;
 const payrollCols = (detail: boolean): Col<PayrollListRow>[] => [
   detail ? col('employee_name', '员工') : col('employees', '人数', { num: true }),
   col('department', '部门'),
-  mon('gross', '应发'),
-  mon('social', '个人社保'),
-  mon('housing', '个人公积金'),
-  mon('tax', '个税'),
-  mon('net', '实发'),
-  mon('employer_social', '单位社保'),
-  mon('employer_housing', '单位公积金'),
+  mon('gross', fieldRegistry.unitLabel('应发', '元')),
+  mon('social', fieldRegistry.unitLabel('个人社保', '元')),
+  mon('housing', fieldRegistry.unitLabel('个人公积金', '元')),
+  mon('tax', fieldRegistry.unitLabel('个税', '元')),
+  mon('net', fieldRegistry.unitLabel('实发', '元')),
+  mon('employer_social', fieldRegistry.unitLabel('单位社保', '元')),
+  mon('employer_housing', fieldRegistry.unitLabel('单位公积金', '元')),
 ];
 
 /** 工资这个月到哪一步：先导入工资表，再计提，计提凭证记账后发放，发完就是 done */

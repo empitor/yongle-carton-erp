@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Store, viaEntry, ConflictError, InputError } from '../../core/server/index.js';
 import { AUDIT_SOURCE } from '../../core/shared/index.js';
 import { InboxService } from '../server/service.js';
+import { ImportManager } from '../../import/server/index.js';
 import { INBOX_KEEP_DAYS, purgeOldInbox } from '../server/retention.js';
 import { startHttp } from '../../../tests/support/http-fixture.js';
 import type { InboxIncoming } from '../shared/index.js';
@@ -27,7 +28,7 @@ const incoming = (externalId: string): InboxIncoming => ({
 });
 test('同一条消息重复进来只存一条；同样的文件只存一份；超过 20MB 拒收；按发件人、会话、正文、文件名搜得到', () => {
   const store = new Store(':memory:'),
-    service = new InboxService(store);
+    service = new InboxService(store, ImportManager.importRecords(store));
   try {
     const a = service.ingest(incoming('a'));
     assert.deepEqual(service.ingest({ ...incoming('a'), text: 'changed' }), a);
@@ -47,11 +48,11 @@ test('同一条消息重复进来只存一条；同样的文件只存一份；�
 
 test('改处理状态：版本号加一、记下处理人和时间；过期版本冲突，没有业务权限拒绝；按状态计数', () => {
   const store = new Store(':memory:'),
-    service = new InboxService(store);
+    service = new InboxService(store, ImportManager.importRecords(store));
   try {
     const a = service.ingest(incoming('a')),
       b = service.ingest(incoming('b'));
-    const updated = service.setStatus(Number(b.id), { status: 'converted', convertedKind: 'order', convertedRef: '42', expectedVersion: 1 }, actor);
+    const updated = service.setStatus(Number(b.id), { status: 'converted', expectedVersion: 1 }, actor);
     assert.equal(updated.version, 2);
     assert.equal(updated.handledBy, 'tester');
     assert.ok(updated.handledAt);
@@ -65,7 +66,7 @@ test('改处理状态：版本号加一、记下处理人和时间；过期版�
 });
 
 test('收件箱按完整筛选范围统计，按接收时间分页并按字面搜索', () => {
-  const store = new Store(':memory:'), inbox = new InboxService(store);
+  const store = new Store(':memory:'), inbox = new InboxService(store, ImportManager.importRecords(store));
   try {
     const sender = inbox.ingest({ ...incoming('sender'), senderName: 'ÄCME%_team' });
     const conversation = inbox.ingest({ ...incoming('conversation'), conversation: 'acme%_chat' });
@@ -163,7 +164,7 @@ test('收件箱接口：要登录和页面凭证；记文字、上传、下载�
 
 test('转入 AI 导入：走同一条路径，重复转不新建，文字和过期版本被拒绝', async () => {
   const store = new Store(':memory:'),
-    inbox = new InboxService(store),
+    inbox = new InboxService(store, ImportManager.importRecords(store)),
     who = pageActor({ id: 't', name: '虚构', permissions: ['business:edit'] });
   const at = '2026-11-05T01:00:00.000Z';
   const file = inbox.ingest({
@@ -229,7 +230,7 @@ test('转入 AI 导入：走同一条路径，重复转不新建，文字和过�
 
 test('改处理状态和转入 AI 导入都写审计；审计不带消息正文、文件内容和机器人凭据，版本冲突不留审计', async () => {
   const store = new Store(':memory:'),
-    inbox = new InboxService(store),
+    inbox = new InboxService(store, ImportManager.importRecords(store)),
     who = pageActor({ id: 't', name: '虚构', permissions: ['business:edit'] }),
     // 同一个账号经助手入口来的（助手的入口给账号标上来源，服务照它记）
     viaAssistant = viaEntry(who, AUDIT_SOURCE.assistant);
@@ -288,7 +289,7 @@ test('改处理状态和转入 AI 导入都写审计；审计不带消息正文�
 test('转入识别时拿到的识别类型不对就报错，收件保持待处理、可以重试', async () => {
   const store = new Store(':memory:');
   try {
-    const inbox = new InboxService(store);
+    const inbox = new InboxService(store, ImportManager.importRecords(store));
     const item = inbox.ingest({
       channel: 'manual',
       externalId: 'fictional-wrong-mode',
@@ -315,7 +316,7 @@ test('转入识别时拿到的识别类型不对就报错，收件保持待处�
 
 test('收件箱保留 180 天：到期的待处理、已忽略连附件一起清，转过单的和没到期的留着，还有人用的附件不删', () => {
   const store = new Store(':memory:'),
-    inbox = new InboxService(store);
+    inbox = new InboxService(store, ImportManager.importRecords(store));
   try {
     const old = '2026-01-01T00:00:00Z',
       fresh = '2026-06-01T08:00:00+08:00',
@@ -327,7 +328,7 @@ test('收件箱保留 180 天：到期的待处理、已忽略连附件一起清
     const ignored = inbox.ingest({ ...incoming('old-ignored'), receivedAt: old });
     inbox.setStatus(Number(ignored.id), { status: 'ignored', expectedVersion: 1 }, actor);
     const converted = inbox.ingest(withFile('old-converted', old, '虚构乙.pdf', 2));
-    inbox.setStatus(Number(converted.id), { status: 'converted', convertedKind: 'order', convertedRef: 'fictional-ws', expectedVersion: 1 }, actor);
+    inbox.setStatus(Number(converted.id), { status: 'converted', expectedVersion: 1 }, actor);
     inbox.ingest(withFile('old-shared', old, '虚构丙.pdf', 3));
     inbox.ingest(withFile('fresh-shared', fresh, '虚构丙副本.pdf', 3));
     inbox.ingest({ ...incoming('fresh'), receivedAt: fresh });

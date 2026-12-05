@@ -153,6 +153,53 @@ await check('新建订单', '[role="dialog"][aria-modal="true"]');
 await dialog().getByRole('button', { name: '取消', exact: true }).tap();
 await page.waitForTimeout(400);
 
+// 手机列表的选择模式（modules/core/web/select-mode.ts）：工具栏“选择”→ 卡片左边出勾选框，点卡片（连标题上的单号）是勾选、
+// 不开详情，选择条在底部导航上面；“完成”退出并清掉勾选。订单走 BusinessRecords，完工记录走 DataTable 的 check，
+// 财务台账是自己拼的勾选列：点卡片都靠“勾选框是行里某格的直接子元素”（modules/core/web/select-mode.ts 的 rowCheckbox）
+const selectMode = async (label, { optional = false } = {}) => {
+  await page.waitForTimeout(500);
+  const toggle = page.getByRole('button', { name: '选择', exact: true, pressed: false });
+  if (await page.locator('table.m-cards td.m-check > input').first().isVisible().catch(() => false))
+    fail(label + '：没进选择模式就显示了勾选框');
+  if (!(await toggle.count())) {
+    if (optional) return console.log(label + '：没有能勾选的卡片，跳过选择模式');
+    return fail(label + '：工具栏没有“选择”');
+  }
+  await toggle.tap();
+  const cards = page.locator('[data-select-mode] table.m-cards tbody tr:has(> td.m-check > input)');
+  if ((await cards.count()) < 2) return fail(label + '：选择模式里能勾的卡片不到两张');
+  await cards.nth(0).locator('td.m-title').tap();
+  await cards.nth(1).tap();
+  await page.waitForTimeout(300);
+  if (await page.locator('.detail-panel').isVisible().catch(() => false)) fail(label + '：选择模式里点卡片开了详情');
+  const count = await page.locator('.selection-bar .selection-count').innerText().catch(() => '');
+  const bar = await page.locator('.selection-bar').boundingBox(),
+    tabbar = await page.locator('.mobile-tabbar').boundingBox();
+  if (!/已选 2/.test(count)) fail(label + '：点两张卡片后选择条写的是“' + count + '”');
+  else if (!bar || !tabbar || bar.y + bar.height > tabbar.y) fail(label + '：选择条压住了底部导航');
+  else console.log(label + '选择模式 ok');
+  await shot('选择模式-' + label);
+  await page.getByRole('button', { name: '完成', exact: true, pressed: true }).tap();
+  await page.waitForTimeout(300);
+  if ((await page.locator('.selection-bar').count()) || (await page.locator('html[data-select-mode]').count()))
+    fail(label + '：点“完成”后没退出选择模式或没清掉勾选');
+};
+await go(page, '#orders');
+await selectMode('订单');
+// 换页退出选择模式：客户列表有缓存，新页的行和订单的行同一次换掉，不能把选择模式带过去
+await page.getByRole('button', { name: '选择', exact: true, pressed: false }).tap();
+await page.locator('html[data-select-mode]').waitFor({ state: 'attached' });
+await go(page, '#customers');
+await page.waitForTimeout(500);
+if (await page.locator('html[data-select-mode]').count()) fail('从订单的选择模式换到客户页，选择模式带过去了');
+else if (!(await page.getByRole('button', { name: '选择', exact: true, pressed: false }).count()))
+  fail('换到客户页后工具栏没有写“选择”的按钮');
+else console.log('换页退出选择模式 ok');
+await go(page, '#production?view=production');
+await selectMode('完工记录');
+await go(page, '#finance-flow?missing=1');
+await selectMode('财务台账', { optional: true });
+
 // 到货登记：手机最常用，真的走一遍选供应商和明细
 await go(page, '#warehouse?arrivals=1');
 // 没有采购单的到货（多送、样品）在页头“更多”里
@@ -312,6 +359,9 @@ for (const [hash, label] of sitePages) {
 console.log('900 宽巡检 ' + sitePages.length + ' 页 ok');
 // 电脑样式下居中的窗口点暗处不关，只能点 ×（用户定的）
 await go(page, '#orders');
+// 电脑上勾选框一直在，工具栏没有“选择”
+await page.waitForTimeout(300);
+if (await page.locator('.select-mode-toggle').count()) fail('900 宽订单页工具栏出了“选择”');
 await page.getByRole('button', { name: /新建订单/ }).first().click();
 await dialog().waitFor();
 await page.mouse.click(10, 400);

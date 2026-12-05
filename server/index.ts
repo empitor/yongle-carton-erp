@@ -6,7 +6,7 @@ import { ProblemLog, defaultProblemLogPath } from '../modules/core/server/index.
 import { RunLog, captureProcessOutput, defaultRunLogPath, programSource } from '../modules/system/server/index.js';
 import { AiSettingsManager } from '../modules/ai/server/index.js';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
-import { SchemaError, VersionedSqliteError, scheduleDailyBackup } from '../modules/core/server/index.js';
+import { SchemaError, VersionedSqliteError, precheckVersionedSqlite, scheduleDailyBackup } from '../modules/core/server/index.js';
 import { writeSync } from 'node:fs';
 import { purgeOperationRequests, scheduleDailyCleanup } from '../modules/core/server/index.js';
 import { defaultAiSettingsPath } from '../modules/ai/server/index.js';
@@ -61,6 +61,8 @@ function opening<T>(open: () => T): T {
 
 /** 按真实目录打开各个库和服务；助手要用的一次给全 */
 function openServices(deployment: Deployment | undefined, runLog: RunLog) {
+  // 配置库一定会被拒的（比程序新、上次升级没做完、不是数据库），在建业务库之前就拒绝，不留下一个新建的空业务库
+  opening(() => precheckVersionedSqlite());
   const store = opening(() => new Store());
   const problems = opening(() => new ProblemLog(defaultProblemLogPath()));
   const auth = opening(
@@ -116,15 +118,17 @@ type Services = ReturnType<typeof openServices>;
 type Listener = { server: Server; port: number };
 
 /** 每日清理和定期整理查询统计；返回停掉它们的办法 */
-function scheduleUpkeep(store: Store) {
+function scheduleUpkeep(store: Store, assistant: AssistantManager) {
   // 每日清理（启动五分钟后第一次，之后每小时看一次、满 24 小时再清，本机每天关机也能跑到）：
   // 清过期的防重复提交记录、导出文件内容（导出记录本身留着）和没转成单据的收件箱消息，保留天数是各清理函数自己的常量
-  // OPERATION_REQUEST_KEEP_DAYS、EXPORT_FILE_KEEP_DAYS、INBOX_KEEP_DAYS；最后把删掉数据后空出来的空间还给磁盘（按页计）。
+  // OPERATION_REQUEST_KEEP_DAYS、EXPORT_FILE_KEEP_DAYS、INBOX_KEEP_DAYS；已删账号在助手里的对话、附件、记忆、设置；
+  // 最后把删掉数据后空出来的空间还给磁盘（按页计，分小段还、段间让出事件循环）。
   // 库正开着事务时整轮跳过，下个小时再看
   const stopCleanup = scheduleDailyCleanup(store, [
     { name: '过期的防重复提交记录', run: () => purgeOperationRequests(store) },
     { name: '过期的导出文件内容', run: () => purgeExportFiles(store) },
     { name: '过期的收件箱消息', run: () => purgeOldInbox(store) },
+    { name: '已删账号的助手数据', run: () => assistant.purgeRemovedAccounts(), unit: '个账号' },
     { name: '业务库还给磁盘的空间', run: () => store.reclaimSpace(), unit: '页' },
   ]);
   // 连续运行满 24 小时更新一次查询计划用的统计信息（PRAGMA optimize），关闭时 Store 还会再跑一次
@@ -210,7 +214,7 @@ async function startServer() {
     server.setTimeout(0); // 响应等待由 AI 绝对期限控制。
     return { server, port };
   });
-  const running: Running = { services, listeners, upkeep: scheduleUpkeep(services.store), unlock };
+  const running: Running = { services, listeners, upkeep: scheduleUpkeep(services.store, services.assistant), unlock };
   let closing: Promise<void> | undefined;
   const shutdown = (notify = true) => (closing ||= closeAll(running, notify));
   const control = await createRuntimeControl(defaultDbPath, shutdown, () => process.exit(0));

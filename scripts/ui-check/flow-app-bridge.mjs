@@ -1,9 +1,10 @@
 // 安卓 App 通道（src/app-bridge.ts，消息约定见 docs/架构/外壳和网页.md“安卓 App 通道”）：手机宽度、带 App 标记的 User-Agent 下模拟 App 发来的消息。
-// 一、没登录时先接通、发分享（真实 App 页面一加载完就接通）不回话；登录（页面重新加载）后 App 重新接通、重发清单，
+// 一、没登录时先接通、发分享（真实 App 页面一加载完就接通）不回话，登录页上说一句收到几份、进入系统后传；登录（页面重新加载）后 App 重新接通、重发清单，
 //     这回自动到 AI 导入、回 share-ready，文件进工作区待识别、不自动识别，传完提示换成总结；
 //     几 MB 的虚构文件照样传上去（打印用时），清单里超过上限（10MB）的不解码、直接回 share-failed；
-// 二、返回键按层级：今日回 home，筛选浮层开着只关浮层，附属窗口 → 原订单 → 订单列表 → 今日，库存弹窗 → 原库存详情，独立业务页 → 今日；
+// 二、返回键按层级：今日回 home，筛选浮层开着只关浮层，列表选择模式里先退出选择，附属窗口 → 原订单 → 订单列表 → 今日，库存弹窗 → 原库存详情，独立业务页 → 今日；
 //     开着窗口时收到分享先提醒（不压住窗口的标题栏和底栏、不带对勾）、窗口都关了再进 AI 导入并换成“正在传”；手机上助手带去别的页时收起；
+//     全屏助手里的“更多”菜单先收起，助手下面后开的一层看不见、先关助手；
 // 三、导出订货单经通道交给 App 保存：App 回没存成时窗口里说原因、采购单不变，回存好了才变待到货；
 // 四、顶栏跟着滚动收起，滑到顶再往下拉只拉伸内容区；
 // 五、纯财务账号收到分享回 share-rejected、不跳页；没有 App 标记的浏览器不接通。虚构数据。
@@ -80,6 +81,13 @@ await step(page, '没登录时收到分享', async () => {
   await waitFor(page, 'bridge-ready');
   const pdf = fakePdf('ui-check 虚构分享文件');
   await send(page, offer('share-1', '虚构分享订单.pdf', pdf.size));
+  // 登录页上说一句收到几份、进入系统后传（info 口气的一行），不回话
+  const waiting = page.locator('.login-card .record-hint.tone-info');
+  await waiting.waitFor();
+  const said = (await waiting.textContent()) ?? '';
+  await shot(page, '没登录时收到分享');
+  if (said !== '收到 1 份分享的文件，进入系统后传进 AI 导入') fail('登录页上等登录的提示不对：' + said);
+  else ok('没登录时收到分享，登录页上说：' + said);
   await page.waitForTimeout(800);
   if ((await got(page)).some(ofShare('share-1'))) fail('还没登录就回了分享的话');
   // 登录后页面会重新加载；App 在页面加载完（这时登录状态多半还在读）就重新接通、重发这批的清单
@@ -142,6 +150,18 @@ await step(page, '筛选浮层', async () => {
   const still = await filters.isVisible().catch(() => false);
   if (result !== 'handled' || still || !(await hash(page)).startsWith('#orders')) fail('筛选浮层开着按返回应只关浮层：' + result + ' ' + still);
   else ok('筛选浮层开着按返回只关浮层，还在订单页');
+});
+
+await step(page, '列表选择模式', async () => {
+  await go(page, '#orders');
+  await page.getByRole('button', { name: '选择', exact: true, pressed: false }).tap();
+  await page.locator('[data-select-mode] table.m-cards tbody tr:has(> td.m-check > input)').first().tap();
+  await page.locator('.selection-bar').waitFor();
+  const result = await back(page);
+  const left = !(await page.locator('html[data-select-mode], .selection-bar').count());
+  if (result !== 'handled' || !left || !(await hash(page)).startsWith('#orders'))
+    fail('选择模式里按返回应先退出选择模式、清掉勾选、留在订单页：' + result + ' ' + left);
+  else ok('选择模式里按返回先退出选择模式，还在订单页');
 });
 
 await step(page, '订单附属窗口', async () => {
@@ -237,6 +257,31 @@ await step(page, '助手带去别的页时收起', async () => {
   await go(page, '#orders');
   if (await page.locator('[data-global-assistant] .ga-panel').isVisible().catch(() => false)) fail('手机上地址变了助手应收起');
   else await expectBack(page, '助手收起后按返回 → 今日', { result: 'handled', hash: '#dashboard' });
+});
+
+// 全屏助手盖住整页：助手里的“更多”菜单（浏览器顶层）先收起；助手开着时页面上又开的一层（这里直接点开助手下面的筛选浮层）
+// 看不见，返回键先关助手、再关它（modules/core/web/back-layers.ts 的 abovePage）
+await step(page, '全屏助手下面后开的一层', async () => {
+  await go(page, '#orders');
+  await openAssistant(page, { mobile: true });
+  const panel = page.locator('[data-global-assistant] .ga-panel'),
+    filters = page.getByRole('dialog', { name: '筛选条件' });
+  await panel.getByLabel('小甬小勒更多操作').tap();
+  await panel.getByRole('menu').waitFor();
+  const first = await back(page);
+  const menuOpen = await panel.getByRole('menu').isVisible().catch(() => false);
+  if (first !== 'handled' || menuOpen || !(await panel.isVisible())) fail('助手的更多菜单开着按返回应只收起菜单：' + first + ' ' + menuOpen);
+  else ok('助手的更多菜单开着按返回只收起菜单');
+  // 只发 click、不发 mousedown：手指点不到全屏助手下面，这里模拟页面自己又开了一层
+  await page.evaluate(() => document.querySelector('.filter-popover-toggle').click());
+  await filters.waitFor({ state: 'attached' });
+  const second = await back(page);
+  if (second !== 'handled' || (await panel.isVisible().catch(() => false)) || !(await filters.isVisible()))
+    fail('全屏助手下面后开了筛选浮层，按返回应先关助手、浮层还在');
+  else ok('全屏助手下面后开的一层看不见，按返回先关助手');
+  const third = await back(page);
+  if (third !== 'handled' || (await filters.isVisible().catch(() => false))) fail('再按返回应关掉筛选浮层：' + third);
+  else ok('再按返回关掉助手下面的筛选浮层');
 });
 
 const transformOf = (page, selector) => page.evaluate((s) => getComputedStyle(document.querySelector(s)).transform, selector);

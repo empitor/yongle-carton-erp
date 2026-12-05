@@ -42,7 +42,8 @@ export default function Combobox({
     setOpen(false);
     setQuery('');
   };
-  useBackLayer(close, { active: open });
+  // 列表在浏览器顶层，盖在页面弹层和展开的助手上面
+  useBackLayer(close, { active: open, abovePage: true });
   const selected = options.find((o) => o.value === String(value));
   const { matches, hidden } = useMemo(() => {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);

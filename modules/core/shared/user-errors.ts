@@ -82,6 +82,7 @@ const pathIssue = /^((?:\d+|[A-Za-z_]\w*)(?:\.(?:\d+|[A-Za-z_]\w*))*)?: ([\s\S]+
  * - 几条用“；”隔开，逐条处理；
  * - “字段路径: 提示”写成“界面叫法：提示”（中文冒号，“明细第2项的数量：……”“加工成本：……”），
  *   提示末尾的标点去掉，免得连起来出现“。；”；不在末尾补句号（页面会把几条再连起来）；
+ *   英文提示换成中文（“格式不对”“不在可选范围内”……），换不了的只说“无效”；
  * - 别的文字照老办法换掉字段代码和英文默认提示；已经是中文的原样返回，处理两遍结果一样。
  * name 是字段叫法，默认用上面的表；数据管理传自己编辑窗的叫法。
  */
@@ -92,13 +93,23 @@ export function userError(message: string, name: FieldNamer = defaultNamer) {
       const issue = pathIssue.exec(segment);
       if (!issue) return plainText(segment);
       const label = issueLabel(issue[1] || '', name),
-        reason = plainText(issue[2]).trim().replace(/[。；;.，,\s]+$/u, '');
+        reason = issueReason(issue[2]).trim().replace(/[。；;.，,\s]+$/u, '');
       return (label ? label + '：' : '') + reason;
     })
     .join('；');
 }
-/** 不是“路径: 提示”的文字：老办法，把明细路径、字段代码、zod 的英文默认提示换成中文 */
-function plainText(message: string) {
+/**
+ * 一条校验提示：zod 的英文默认提示换成中文；换完一个汉字都没有的（结构里自己写的英文、没收进来的默认提示）
+ * 只说“无效”，不把英文原话带给人看
+ */
+function issueReason(message: string) {
+  const said = zodText(message);
+  return /\p{Script=Han}/u.test(said) ? fieldText(said) : '无效';
+}
+/** 不是“路径: 提示”的文字：老办法，把 zod 的英文默认提示、明细路径、字段代码换成中文 */
+const plainText = (message: string) => fieldText(zodText(message));
+/** 文字里的明细路径、字段代码换成界面叫法 */
+function fieldText(message: string) {
   return message
     .replace(
       /\b(?:lines|items|materials|quantities)\.(\d+)\./g,
@@ -106,7 +117,14 @@ function plainText(message: string) {
     )
     // 预估成本里的几项按整条路径换名：material 单独出现时指“材质 / 配纸”，在预估成本里是“材料成本”
     .replace(/\bcosts\.(material|processing|waste|other|basis)\b/g, (s, key: string) => costName(key) || s)
-    .replace(/\b[A-Za-z][A-Za-z0-9_]*\b/g, (s) => plainName(s) || costName(s) || s)
+    .replace(/\b[A-Za-z][A-Za-z0-9_]*\b/g, (s) => plainName(s) || costName(s) || s);
+}
+/** zod 的英文默认提示换成中文（先换这些整句，再换字段代码，免得句子里的词先被换掉） */
+function zodText(message: string) {
+  return message
+    // 按格式认的（日期、会计期间、科目编码这类）写法不对；不在可选的几项里
+    .replace(/Invalid string: must match pattern \/.*\/[a-z]*/g, '格式不对')
+    .replace(/Invalid option: expected one of .*/g, '不在可选范围内')
     // 选择项（客户、订单明细、库存品……）没选时值是 null
     .replace(/Invalid input: expected number, received null/g, '还没选')
     .replace(

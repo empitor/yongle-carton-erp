@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID, createHash } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { Request } from 'express';
 import type { z } from 'zod';
 import {
@@ -17,13 +17,12 @@ import { sessionCookie } from './session-cookie.js';
 
 /*
  * 登录和建首个管理员（/api/auth/login、/api/auth/setup，正文规则在 modules/accounts/shared/account-input.ts）：
- * 限频 → 排队核对密码 → 建会话，各一个小函数。路由的其余部分在 auth-router.ts。
+ * 登录是限频 → 排队核对密码 → 建会话，建首个管理员是排队算哈希 → 建账号 → 建会话，各一个小函数。路由的其余部分在 auth-router.ts。
  * 被拒时只回 { message }（refuse，不带 code），和登录页认的一样。
  */
 
-/** 会话几小时有效；会话令牌的随机字节数 */
-const SESSION_HOURS = 8,
-  SESSION_TOKEN_BYTES = 32;
+/** 会话几小时有效 */
+const SESSION_HOURS = 8;
 /** 会话从登录起管多久：平常 8 小时，从域名登录、勾了“自动登录”的 KEEP_SIGNED_IN_DAYS 天；固定到期，不续 */
 const SESSION_LIFETIME = SESSION_HOURS * HOUR_MS,
   KEEP_SIGNED_IN_LIFETIME = KEEP_SIGNED_IN_DAYS * DAY_MS;
@@ -102,52 +101,69 @@ async function verifyLogin(auth: AuthRoutesHost, name: string, password: string,
 
 /** 建会话、写 Cookie，返回给页面的账号；lifetime 是这次会话管多久（库里、内存里的到期和 Cookie 有效期都用它） */
 function openSession(auth: AuthRoutesHost, req: Request, reply: RouteReply, user: UserRow, lifetime: number) {
-  const token = randomBytes(SESSION_TOKEN_BYTES).toString('hex'),
-    actor = {
-      id: user.id,
-      name: user.name,
-      permissions: accountPermissions(user.role, user.permissions),
-      role: user.role,
-      ...(user.must_change_password ? { mustChangePassword: true } : {}),
-    };
-  const key = createHash('sha256').update(token).digest('hex');
-  const expires = auth.now() + lifetime;
-  if (auth.options.deployment) {
-    auth.pruneSessions();
-    auth.db.prepare('INSERT INTO auth_sessions(token_hash,user_id,expires) VALUES(?,?,?)').run(key, actor.id, expires);
-  }
-  auth.sessions.set(key, { userId: actor.id, expires });
+  const actor = {
+    id: user.id,
+    name: user.name,
+    permissions: accountPermissions(user.role, user.permissions),
+    role: user.role,
+    ...(user.must_change_password ? { mustChangePassword: true } : {}),
+  };
+  const token = auth.sessions.open(actor.id, lifetime);
   const cookie = sessionCookie(req, auth.options.deployment);
   reply.cookie(cookie.name, token, { ...cookie.options, maxAge: lifetime });
   loginEvent(auth, actor.id, 'login');
   return actor;
 }
 
-/** 首个账号就是管理员级别 */
-function createFirstAdmin(auth: AuthRoutesHost, name: string, password: string) {
-  const { salt, hash } = auth.hashPassword(password),
-    grant = levelGrant.admin;
-  auth.db
-    .prepare('INSERT INTO users(id,name,salt,password_hash,permissions,role) VALUES(?,?,?,?,?,?)')
-    .run(randomUUID(), name, salt, hash, JSON.stringify(grant.permissions), grant.role);
+/**
+ * 首个账号就是管理员级别。在改账号的事务里再看一次有没有账号：算哈希的空当里别的请求（或服务器上的命令行）已经建了的，
+ * 不再建，返回 undefined
+ */
+function createFirstAdmin(auth: AuthRoutesHost, name: string, { salt, hash }: { salt: string; hash: string }) {
+  const grant = levelGrant.admin,
+    id = randomUUID();
+  return auth.changeCredentials(() => {
+    if (auth.configured()) return undefined;
+    auth.db
+      .prepare('INSERT INTO users(id,name,salt,password_hash,permissions,role) VALUES(?,?,?,?,?,?)')
+      .run(id, name, salt, hash, JSON.stringify(grant.permissions), grant.role);
+    return one(auth.db, accountRows.user, 'SELECT * FROM users WHERE id=?', id);
+  });
 }
 
-/** 登录、建首个管理员的一次请求：是不是建首个管理员、正文、请求、写会话 Cookie 用的 reply */
-type SignIn = { setup: boolean; body: unknown; req: Request; reply: RouteReply };
+/** 登录、建首个管理员的一次请求：正文、请求、写会话 Cookie 用的 reply */
+type SignIn = { body: unknown; req: Request; reply: RouteReply };
+/** 页面凭证对不上：登录页放久了，刷新换新的 */
+const staleLoginPage = (auth: AuthRoutesHost, req: Request) => req.headers['x-erp-auth-token'] !== auth.csrf;
+const STALE_LOGIN_PAGE = '登录页面已过期，请刷新。',
+  ALREADY_SET_UP = '管理员已经建立，请登录。';
 
-async function signIn(auth: AuthRoutesHost, { setup, body, req, reply }: SignIn) {
-  if (req.headers['x-erp-auth-token'] !== auth.csrf) return refuse(403, '登录页面已过期，请刷新。');
-  const parsed = (setup ? setupSchema : loginSchema).safeParse(body);
-  if (!parsed.success) return refuse(400, setup ? '请输入用户名，密码' + passwordHint + '。' : '请输入用户名和密码。');
+/**
+ * 建首个管理员，只在本机入口。先算新密码的哈希（和登录过同一道闸，本机入口走优先道），排不上队回“服务器正忙”、什么都没建，
+ * 页面重发照常能建；算完再建账号、直接开会话。没有密码可猜，不过登录限频。正文没有“自动登录”的勾，照平常时长
+ */
+async function setUp(auth: AuthRoutesHost, { body, req, reply }: SignIn) {
+  if (staleLoginPage(auth, req)) return refuse(403, STALE_LOGIN_PAGE);
+  const parsed = setupSchema.safeParse(body);
+  if (!parsed.success) return refuse(400, '请输入用户名，密码' + passwordHint + '。');
+  if (proxyIngress(req, auth.options.deployment)) return refuse(403, '请在服务器本机建立首个管理员账号。');
+  if (auth.configured()) return refuse(409, ALREADY_SET_UP);
+  const { name, password } = parsed.data;
+  const user = createFirstAdmin(auth, name, await auth.hashNewPassword(password, { priority: true, signal: disconnected(req) }));
+  if (!user) return refuse(409, ALREADY_SET_UP);
+  return { actor: openSession(auth, req, reply, user, SESSION_LIFETIME) };
+}
+
+async function logIn(auth: AuthRoutesHost, { body, req, reply }: SignIn) {
+  if (staleLoginPage(auth, req)) return refuse(403, STALE_LOGIN_PAGE);
+  const parsed = loginSchema.safeParse(body);
+  if (!parsed.success) return refuse(400, '请输入用户名和密码。');
   const v = parsed.data;
   const fromDomain = proxyIngress(req, auth.options.deployment);
-  if (setup && fromDomain) return refuse(403, '请在服务器本机建立首个管理员账号。');
-  if (setup && auth.configured()) return refuse(409, '管理员已经建立，请登录。');
   const client = auth.clientAddress(req),
     limits = loginLimits(client, v.name, fromDomain);
   const wait = throttled(auth, limits, v.name);
   if (wait) return refuse(429, '尝试次数过多，请' + retryMinutes(wait) + '分钟后重试。');
-  if (setup) createFirstAdmin(auth, v.name, v.password);
   // 从域名来的走普通道（同一网段同时在道里的有上限），本机入口（维护通道）走优先道，没登录的人刷再多也挤不掉
   const signal = disconnected(req);
   const user = await verifyLogin(auth, v.name, v.password, limits, fromDomain ? { network: client, signal } : { priority: true, signal });
@@ -165,13 +181,12 @@ async function signIn(auth: AuthRoutesHost, { setup, body, req, reply }: SignIn)
   if (!user.must_change_password)
     auth.db.prepare("DELETE FROM account_requests WHERE kind='reset' AND name=?").run(user.name);
   // “自动登录”只给从域名进来的：本机入口（单机版、维护通道）登录的最高管理员是本机管理员，一直全权限，
-  // 这层权限不能从 8 小时放大到好几天，所以本机入口带了勾也照平常时长（不报错，登录页在本机入口也不显示这个勾）。
-  // 建首个管理员的正文没有这个勾，也照平常时长
-  const keep = fromDomain && 'keepSignedIn' in v && v.keepSignedIn;
+  // 这层权限不能从 8 小时放大到好几天，所以本机入口带了勾也照平常时长（不报错，登录页在本机入口也不显示这个勾）
+  const keep = fromDomain && v.keepSignedIn;
   return { actor: openSession(auth, req, reply, user, keep ? KEEP_SIGNED_IN_LIFETIME : SESSION_LIFETIME) };
 }
 
 export function loginRoutes(on: AuthRoute, auth: AuthRoutesHost) {
-  on('POST /auth/setup', ({ body, req, reply }) => signIn(auth, { setup: true, body, req, reply }));
-  on('POST /auth/login', ({ body, req, reply }) => signIn(auth, { setup: false, body, req, reply }));
+  on('POST /auth/setup', (request) => setUp(auth, request));
+  on('POST /auth/login', (request) => logIn(auth, request));
 }

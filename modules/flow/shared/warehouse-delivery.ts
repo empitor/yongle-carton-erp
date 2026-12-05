@@ -115,8 +115,8 @@ export function pendingByOrderLine(deliveries: readonly (PendingDelivery | null 
       }
   return pending;
 }
-/** 订单明细还要排送货的数量：没发的减去已在待送货单上的。 */
-const openOf = (line: Pick<OrderLineFacts, 'id' | 'remainingQuantity'>, pending: Map<number, number>) =>
+/** 订单明细还要排送货的数量（千分整数）：没发的减去已在待送货单上的。 */
+export const unplannedUnits = (line: Pick<OrderLineFacts, 'id' | 'remainingQuantity'>, pending: Map<number, number>) =>
   Math.max(0, safeUnits(line.remainingQuantity) - (pending.get(line.id) || 0));
 /** 成品库存品现在能拿来排送货的数量（千分整数） */
 const freeUnits = (stock: PlannedStock) => Math.max(0, stock.availableUnits);
@@ -152,7 +152,7 @@ export function planStockDelivery(
       .sort((a, b) => due(a.orderId).localeCompare(due(b.orderId)) || a.orderId - b.orderId || a.orderLineId - b.orderLineId);
     for (const c of candidates) {
       if (left <= 0) break;
-      const q = Math.min(left, openOf(c, pending) - (used.get(c.orderLineId) || 0));
+      const q = Math.min(left, unplannedUnits(c, pending) - (used.get(c.orderLineId) || 0));
       if (q <= 0) continue;
       used.set(c.orderLineId, (used.get(c.orderLineId) || 0) + q);
       left -= q;
@@ -205,7 +205,7 @@ export function planOrderDelivery(orders: OrderFacts[], stocks: PlannedStock[], 
       continue;
     }
     for (const line of order.lines) {
-      let need = openOf(line, pending);
+      let need = unplannedUnits(line, pending);
       if (need <= 0) continue;
       const stock = line.productId == null ? undefined : stockOf.get(line.productId);
       if (stock) need -= arrangeLine(plan, order, line, need, stock);

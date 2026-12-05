@@ -115,7 +115,26 @@ function changeCustomer(previousId: unknown, nextId: unknown): { siteId?: null }
   return previousId === nextId ? {} : { siteId: null };
 }
 
-export const deliverySites = { snapshot, changeCustomer };
+/** 送货单上存的厂区和收货信息 */
+type StoredDestination = { siteId?: number | null; siteName?: string; address?: string; contact?: string; phone?: string };
+/**
+ * 没挂厂区、单上却有手填收货信息的送货单（升级第 25 步没挂上的老单：超出厂区录入上限、带 NUL 的）：留着单上那份，
+ * 再保存时不拿默认厂区换掉，人选了厂区才按厂区取。挂了厂区的、三项都空的是 null（照常按厂区取）。
+ */
+function kept(doc: StoredDestination) {
+  if (doc.siteId != null || ![doc.address, doc.contact, doc.phone].some((v) => v?.trim())) return null;
+  return { siteId: null, siteName: doc.siteName, address: doc.address ?? '', contact: doc.contact ?? '', phone: doc.phone ?? '' };
+}
+
+/**
+ * 改送货单时还留不留原单上的收货信息（kept）：客户还是原单的客户、也没选厂区才留。服务端保存
+ * （validate-delivery.ts 的 savedDestination）和编辑窗显示（DeliveryForm.tsx）都用它，换走客户再换回也一样。
+ */
+function keptFor(original: (StoredDestination & { customerId: number | null }) | null | undefined, now: { customerId: number | null; siteId: number | null }) {
+  return original && original.customerId === now.customerId && now.siteId === null ? kept(original) : null;
+}
+
+export const deliverySites = { snapshot, changeCustomer, kept, keptFor };
 
 /** 超过订单还没发的数量（扣掉已经排在别的待送货单上的）的行：要写原因。数量可以是人在窗口里改过的 */
 export function overOrderLines<L extends Pick<PlanLine, 'orderId' | 'orderLineId' | 'quantity'>>(

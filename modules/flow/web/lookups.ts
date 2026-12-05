@@ -67,7 +67,7 @@ const labelFields: Record<
 /**
  * 当前打开的窗口和列表要用哪些档案，写成一个键（“items!,products”：带 ! 的要本次刷新后读的）。
  * 编辑窗要最新的；核对窗要最新的库存品；登记完工要最新的任务、产品、库存品；
- * 详情只拿名称；排产板要产品名；列表和调整排程窗里没存名称的行要对应的档案。生产任务列表本身就是任务清单时不读任务。
+ * 详情只拿名称；排产板要产品名；列表和调整排程窗里没存名称的行要对应的档案。
  */
 export function lookupNeedKey(o: {
   kind: FlowKind;
@@ -80,7 +80,6 @@ export function lookupNeedKey(o: {
   showBoard: boolean;
   /** 要显示名称的行（列表这一页、调整排程的那张） */
   unnamed: (NamedRow | null)[];
-  tasksFromRows: boolean;
 }) {
   const needs = new Map<LookupKey, boolean>();
   const want = (list: LookupNeed[]) => {
@@ -95,7 +94,6 @@ export function lookupNeedKey(o: {
   if (o.unnamed.some((r) => r && !r[nameField] && r[idField] !== null && r[idField] !== undefined))
     want([[nameLookup, false]]);
   return [...needs]
-    .filter(([key]) => !(key === 'tasks' && o.tasksFromRows))
     .map(([key, fresh]) => key + (fresh ? '!' : ''))
     .sort()
     .join(',');

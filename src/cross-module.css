@@ -9,6 +9,28 @@ body:has(.ga-launcher) .aii-footer {
     padding-right: var(--space-md);
   }
 }
+body:has(.ga-launcher) main.import-main {
+  padding-bottom: var(--space-md);
+}
 body:has(.ga-launcher) .order-import {
   height: calc(100dvh - var(--topbar-h) - 24px);
+}
+
+/* 手机卡片（装配的 m-cards，src/mobile/mobile.css）碰到别的模块的表：模块不能写 m-cards，只能在这里写。
+   这几条特异性都高过 mobile.css 里同属性的卡片写法，排在它前面也压得住 */
+@media (max-width: 700px) {
+  /* 单据流转、采购库存的流水表：一条两三行高，字段之间不画线 */
+  main table.m-cards:is(.flow-table, .op-flow-table, .movement-summary-table) td {
+    height: auto;
+    padding: 0;
+    border-bottom: 0;
+  }
+  main table.m-cards:is(.flow-table, .op-flow-table, .movement-summary-table) tr {
+    height: auto;
+    border-bottom: 0.5px solid var(--sep, var(--border));
+  }
+  /* 财务表“没有记录”那一格不受行高 40px 限制，否则说明文字被卡片裁掉 */
+  main .fin-page table.m-cards td.m-plain {
+    height: auto;
+  }
 }

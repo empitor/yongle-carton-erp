@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { pageHref, pageTitle } from '../../../core/shared/index';
-import { FormMessage, DetailPanel, Hint, PageHeading, yuan, loadingText, DataTable, col, mon } from '../../../core/web/index';
+import { pageHref, pageTitle, fieldRegistry } from '../../../core/shared/index';
+import {
+  FormMessage, DetailPanel, Hint, PageHeading, yuan, loadingText, DataTable, col, mon, prefersReducedMotion,
+} from '../../../core/web/index';
 import { SourceDetail, SourceActions, sourceHeader } from '../SourceDetail';
 import { useEnable } from '../enable';
 import { overviewTodos } from './todos';
@@ -24,10 +26,10 @@ const sign = (v: number) => (v < 0 ? 'fin-negative' : undefined);
 /** 不算进理论、实际盈亏，另外列出的几项；只显示不为 0 的。 */
 const extras = [
   ['ordered', '本月接单'],
-  ['discountExpense', '给客户的优惠'],
-  ['discountIncome', '供应商给的优惠'],
-  ['interestIncome', '利息收入'],
-  ['interestExpense', '利息支出'],
+  ['discountExpense', metricNames.discountExpense],
+  ['discountIncome', metricNames.discountIncome],
+  ['interestIncome', metricNames.interestIncome],
+  ['interestExpense', metricNames.interestExpense],
   // 保证金按钱的进出：收到的（客户交的、或我们交出去被退回的）、付出的（交给供应商的、或退给客户的），和月度台账、导出同一叫法
   ['depositIncome', metricNames.depositIncome],
   ['depositExpense', metricNames.depositExpense],
@@ -79,13 +81,13 @@ function ProfitCompare(props: { period: string; m: Report | null; drill: Drill |
           <tr>
             <th scope="col">{period}</th>
             <th scope="col" className="num">
-              收入 / 元
+              {fieldRegistry.unitLabel('收入', '元')}
             </th>
             <th scope="col" className="num">
-              支出 / 元
+              {fieldRegistry.unitLabel('支出', '元')}
             </th>
             <th scope="col" className="num">
-              盈亏 / 元
+              {fieldRegistry.unitLabel('盈亏', '元')}
             </th>
           </tr>
         </thead>
@@ -209,7 +211,9 @@ export default function OverviewPage() {
   const [row, setRow] = useState<DrillRow | null>(null);
   const drillRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (drill) drillRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    // 系统开了“减少动态效果”时直接跳过去，不平滑滚动
+    if (drill)
+      drillRef.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }, [drill]);
   const { report, summary, soon, discounts } = useOverviewData(period);
   const m = report.data;

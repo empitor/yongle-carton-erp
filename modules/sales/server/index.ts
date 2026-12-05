@@ -2,6 +2,8 @@ import './deletion.js';
 import './rehearsal-observation.js';
 import './marks-deletion.js';
 import './core-hooks.js';
+import { recordsRouter } from './records-router.js';
+import { marksRouter } from './mark-router.js';
 
 export { sales, setDerivedOrderStatus, recomputeOrderTotals } from './records.js';
 export { unassignedProducts } from './products.js';
@@ -9,11 +11,11 @@ export { assertNewProductAllowed, assertPlannedProductsUnique, describeProduct, 
 export type { DuplicateRecord } from './duplicate-records.js';
 export { salesRegistry } from './registry.js';
 export type { MaterialProgress, OrderEditCheck } from './registry.js';
-export { saveBusinessRecord } from './save-record.js';
+export { createOrder, saveBusinessRecord } from './save-record.js';
 export { changeOrderStatus } from './order-status.js';
 export { trackedOrder, trackOrders } from './tracked-orders.js';
 export { listFields } from './record-lists.js';
 export { salesReads } from './read-lookups.js';
-export { recordsRouter } from './records-router.js';
-export { marksRouter } from './mark-router.js';
+/** 装配挂的两组地址（server/app.ts，都挂在 /api 下）：档案和订单、产品唛头 */
+export const salesRouters = { recordsRouter, marksRouter };
 export { MarkService } from './product-marks.js';

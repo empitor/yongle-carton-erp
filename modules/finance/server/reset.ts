@@ -118,6 +118,10 @@ registerReset({
       count: (db) => count(db, 'SELECT COUNT(*) AS n FROM fin_vouchers'),
       clear: (db) => db.exec('DELETE FROM fin_vouchers'),
     },
+    fin_event_lines: {
+      count: (db) => count(db, 'SELECT COUNT(*) AS n FROM fin_event_lines'),
+      clear: (db) => db.exec('DELETE FROM fin_event_lines'),
+    },
     fin_events: {
       count: (db) => count(db, 'SELECT COUNT(*) AS n FROM fin_events'),
       clear: (db) => db.exec('DELETE FROM fin_events'),

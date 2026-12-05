@@ -3,13 +3,14 @@ import { flowKinds } from '../shared/index.js';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { type Actor, type RequestAuth, type Store } from '../../core/server/index.js';
-import { AppError, includeArchivedFor, one, requirePermission, route } from '../../core/server/index.js';
-import { arrivalRecordsQuerySchema, flowListQuerySchema, flowSaveRequestSchema, flowUndoActions, returnsQuerySchema, stockBatchesQuerySchema, type FlowApi } from '../shared/index.js';
+import { AppError, includeArchivedFor, one, pageRows, requirePermission, requireSignedIn, route } from '../../core/server/index.js';
+import { arrivalRecordsQuerySchema, flowLists, flowSaveRequestSchema, flowUndoActions, returnsQuerySchema, stockBatchesQuerySchema, type FlowApi, type FlowDocView } from '../shared/index.js';
 import { FlowService } from './rules/service.js';
 import { WarehouseDaily } from './daily.js';
 import { ManualProductionCompletion } from './production/production-completion.js';
 import { PurchaseReturns } from './arrival/returns.js';
 import { archiveFlowDocuments } from './documents/archive.js';
+import { datedIds, openIds, tabCount, withPurchaseRefs } from './documents/list-ids.js';
 import { updateDocumentInfo } from './correction/document-info.js';
 import { correctDocument, planCorrection } from './correction/correction.js';
 
@@ -41,9 +42,7 @@ function requester(auth: RequestAuth | undefined): Who {
       return requirePermission(auth.actor(req), 'business:edit');
     },
     viewer(req) {
-      const actor = auth?.actor(req);
-      if (!actor) throw new AppError('请先登录管理账号。', 401);
-      return actor;
+      return requireSignedIn(auth?.actor(req));
     },
   };
 }
@@ -81,16 +80,86 @@ function returnRoutes({ on, store, who }: FlowRoutes) {
   on('POST /flow/returns/:id/reverse', ({ param, body, req }) => returns.reverse(who.editor(req), param('id'), body));
 }
 
+/** 地址上的 withMetrics 只认 '1'（定回答的形状，写在接口表的键里） */
+const withMetrics = (query: unknown) => z.record(z.string(), z.unknown()).parse(query).withMetrics === '1';
+type FlowListQuery = z.output<typeof flowLists.querySchema>;
+
+/** 列表这一回怎么读：查询参数、只看已归档的、到货送货页的规则、只组装没办完的（单据页“待处理”）、先按日期圈 */
+type ListPlan = { q: FlowListQuery; archivedOnly: boolean; warehouse: 'arrival' | 'delivery' | undefined; open: boolean; dated: boolean };
+function listPlan(query: unknown): ListPlan {
+  const q = flowLists.querySchema.parse(query),
+    archivedOnly = q.archived === '1',
+    warehouse = q.rules ? warehouseKind(q.kind) : undefined;
+  // 到货、送货页的日期是实际发生的那天，不在库里，不按日期圈
+  return { q, archivedOnly, warehouse, open: q.scope === 'open' && !archivedOnly && !warehouse, dated: !!(q.from || q.to) && !warehouse };
+}
+
+/** 先圈候选编号（只多不漏）：status=draft 只要还没核对的，“待处理”只要没办完的（open），日期范围按计划日或单据日期圈；都没有的整类读 */
+function candidateIds({ store, service }: FlowRoutes, p: ListPlan, open: number[] | undefined) {
+  const { q } = p;
+  const sets = [
+    ...(q.status === 'draft' ? [service.draftIds(q.kind)] : []),
+    ...(p.open && open ? [open] : []),
+    ...(p.dated ? [datedIds(store, q.kind, q.from, q.to)] : []),
+  ];
+  return sets.reduce<number[] | undefined>((ids, more) => {
+    const kept = ids && new Set(ids);
+    return kept ? more.filter((id) => kept.has(id)) : more;
+  }, undefined);
+}
+
+/** rules=warehouse（到货、送货页的规则）只认到货单、送货单 */
+function warehouseKind(kind: FlowListQuery['kind']) {
+  if (kind === 'arrival' || kind === 'delivery') return kind;
+  throw new AppError('到货、送货页的列表规则只用于到货单、送货单。', 400);
+}
+const isWarehouseDoc = (d: FlowDocView): d is FlowDocView<'arrival' | 'delivery'> => d.kind === 'arrival' || d.kind === 'delivery';
+
+/** 按列表规则筛、排：到货、送货页的（到货行先补上采购单）或单据页的 */
+function listRows(store: Store, p: ListPlan, docs: FlowDocView[]): FlowDocView[] {
+  const { q } = p,
+    from = q.from ?? '',
+    to = q.to ?? '';
+  return p.warehouse
+    ? flowLists.warehouseRows(p.warehouse, withPurchaseRefs(store, docs.filter(isWarehouseDoc)), {
+        scope: 'all', q: q.q, party: q.party, status: q.state, from, to, purchaseFilter: q.purchase,
+      })
+    : flowLists.rows(q.kind, docs, { archived: p.archivedOnly, scope: p.open ? 'open' : 'all', q: q.q, state: q.state, from, to });
+}
+
+/**
+ * 单据列表：按种类、看哪些、搜索、状态、日期筛好排好（规则在 shared/flow-list.ts）。不带 withMetrics 回数组（下拉、助手用），
+ * 带了回 { rows、筛出多少、页码、totalRecords（这一档没筛之前有几张）、metrics（页头统计，按没归档、没办完的单据算，看已归档的全是 0） }，
+ * 带 page 才分页。rules=warehouse 按到货、送货页的规则筛、排（只认到货单、送货单，不看 scope、不按日期圈）。
+ */
+function flowList(routes: FlowRoutes, viewer: Actor, query: unknown) {
+  const { store, service } = routes,
+    p = listPlan(query),
+    { q } = p,
+    metrics = withMetrics(query);
+  // 没办完的单据编号：“待处理”按它圈，页头统计按它算；只看已归档的都不要
+  const open = !p.archivedOnly && (p.open || metrics) ? openIds(store, q.kind) : undefined;
+  const ids = candidateIds(routes, p, open);
+  // 带不带已归档的：和档案列表同一个判断（modules/core/server/http/permissions.ts 的 includeArchivedFor）
+  const docs = service.list(q.kind, includeArchivedFor(viewer, q.archived), undefined, ids).filter((d) => !p.archivedOnly || d.archived);
+  const rows = listRows(store, p, docs);
+  if (!metrics) return rows;
+  // 没归档、没办完的单据：圈的正好是全部没办完的就用圈到的，否则按编号另组装
+  const live = !open
+    ? []
+    : p.open && !p.dated && q.status !== 'draft'
+      ? docs.filter((d) => !d.archived)
+      : service.list(q.kind, false, undefined, open);
+  // 这一档没筛之前有几张：待处理的就是没办完的那些；没另圈的读到的就是整档，圈过的另数
+  const tab = p.archivedOnly ? 'archived' : q.archived === 'all' ? 'every' : 'live';
+  const totalRecords = p.open ? live.length : ids === undefined ? docs.length : tabCount(store, q.kind, tab);
+  return { ...pageRows(rows, query), totalRecords, metrics: flowLists.metrics(q.kind, live) };
+}
+
 /** 只看的：单据列表、成品批次、到货记录、仓库台账、单张单据（单张放最后，不盖住上面几个地址） */
-function readRoutes({ on, store, service, who }: FlowRoutes) {
-  on('GET /flow', ({ query, req }) => {
-    const viewer = who.viewer(req),
-      q = flowListQuerySchema.parse(query);
-    // status=draft：只读还没核对的单据（安排送货时扣掉已排的数量用），不组装全部
-    const ids = q.status === 'draft' ? service.draftIds(q.kind) : undefined;
-    // 带不带已归档的：和档案列表同一个判断（modules/core/server/http/permissions.ts 的 includeArchivedFor）
-    return service.list(q.kind, includeArchivedFor(viewer, q.archived), undefined, ids).filter((d) => q.archived !== '1' || d.archived);
-  });
+function readRoutes(routes: FlowRoutes) {
+  const { on, store, service, who } = routes;
+  on('GET /flow', ({ query, req }) => flowList(routes, who.viewer(req), query));
   // 成品库存按每次完工分批（只读）：和库存流水一样，登录就能看。depleted=all 取全部已发完的批次，默认只给最近 20 个
   on('GET /flow/stock-batches/:id', ({ param, query, req }) => {
     who.viewer(req);

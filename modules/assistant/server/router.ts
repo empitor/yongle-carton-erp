@@ -27,8 +27,7 @@ const speakBody = z.strictObject({
 function speechRoutes(router: Router, manager: AssistantManager, auth: RequestAuth) {
   // 语音识别：录音在内存里包成 WAV 发给 DeepSeek 识别，不落盘；浏览器断开就取消上游。
   router.post('/transcribe', express.raw({ type: 'application/octet-stream', limit: '3mb' }), async (req, res) => {
-    const owner = auth.actor(req);
-    if (!owner) throw new AppError('登录状态已失效，请重新登录。', 401, 'speech');
+    const owner = auth.signedIn(req);
     const body: unknown = req.body;
     if (!Buffer.isBuffer(body) || !body.length) throw new AppError('请通过语音识别入口提交 16kHz 单声道音频。', 415, 'speech');
     const upstream = new AbortController();

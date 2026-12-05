@@ -8,6 +8,7 @@ import {
   managementSchemas,
   pageWorkspaceActionSchema,
   resetPreviewQuerySchema,
+  resetRequestSchema,
   type DataManagementApi,
 } from '../shared/index.js';
 import { DataManagementService } from './data-management-service.js';
@@ -45,11 +46,12 @@ export function dataManagementRouter(store: Store, auth: RequestAuth, imports?: 
     return new BusinessReset(store).preview(q.scope, admin(req), { clearClosedFinance: q.clearClosedFinance === '1' });
   });
   on('POST /management/reset', async ({ body, req }) => {
-    // 本人密码单独拿出来交给验密码（本机管理员也要；限流、登录记录和删除确认同一套），验过才清；其余进初始化再按结构校验
+    // 本人密码单独拿出来交给验密码（本机管理员也要；限流、登录记录和删除确认同一套），验过才清；其余在这里按结构校验一次
     const { password, input } = splitPassword(body);
+    const request = resetRequestSchema.parse(input);
     await auth.verifyPassword(req, password);
     // 验密码要排队算哈希：空当里可能退出、被停用，按现在的身份再认一次本机管理员
-    return new BusinessReset(store, imports).execute(input, dataManager(req));
+    return new BusinessReset(store, imports).execute(request, dataManager(req));
   });
   on('POST /management/execute', ({ body, req }) => service.execute(body, auth.actor(req), auth.sessionBinding(req)));
   on('GET /management/workspaces', () => workspaces().workspaceLists());

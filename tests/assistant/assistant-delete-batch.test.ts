@@ -12,6 +12,7 @@ import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
 import { flowDocumentExists } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { lifecycleForAssistant } from '../../modules/lifecycle/shared/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
 import { customerSchema } from '../../modules/sales/shared/index.js';
 import { today } from '../../modules/core/shared/index.js';
 import { createElement } from 'react';
@@ -19,6 +20,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { LifecycleParts } from '../../modules/lifecycle/web/index.js';
 import { assistantFixture, cardDigest, lastCard } from '../support/assistant-fixture.js';
 import { actor, grant, superActor } from '../support/actor-fixture.js';
+import { readsOf } from '../support/sql-reads.js';
 
 const local = () => localAdministratorActor(superActor());
 const noEffects = { read: () => {}, business: () => {}, workflow: () => {} };
@@ -30,7 +32,6 @@ const deletedCustomerAudits = (store: Store) =>
   auditRows(store, { action: 'delete', entity: 'customers' })
     .map((r) => Number(r.record_id))
     .sort((a, b) => a - b);
-
 test('一次删三个客户：一张卡片，卡片上三条都在、写明删 3 个；人点了才删，三条都删、各留一条删除审计', async () => {
   const f = assistantFixture();
   try {
@@ -160,4 +161,36 @@ test('一次删几条照样先留恢复快照；同一张方案重放只回上�
     f.close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('一次删几条出卡片：选中的记录按编号一次批量读，除了删除预览本身，3 条和 30 条发出的语句一样多；卡片上的记录顺序照给的编号、和一条一条出卡片读的一样', () => {
+  const counts = [3, 30].map((n) => {
+    const f = assistantFixture();
+    try {
+      const who = local(),
+        base = businessBase(actor, f.store),
+        product = base.product(),
+        supplier = base.supplier({ name: '虚构计数供应商' }),
+        [customer] = customers(f, ['虚构计数客户']);
+      const orders = Array.from({ length: n }, () => base.order(customer, [base.line(product, 10)])).map((o) => o.id),
+        arrivals = Array.from({ length: n }, (_, i) =>
+          base.flow.save('arrival', { date: today(), supplierId: supplier.id, reference: '虚构计数-' + i, lines: [{ item: { name: '虚构纸板', unit: '张' }, quantity: '10' }] }, actor).id,
+        );
+      /** 出一张删除卡片发的语句，减去单独跑一遍同一份删除预览发的 */
+      const readCount = (module: string, ids: number[]) => {
+        let plan: ReturnType<typeof f.manager.tools.prepare> | undefined;
+        const card = readsOf(f.store, () => (plan = f.manager.tools.prepare('records.delete', { module, ids }, who, 's'))).seen;
+        const shown = z.array(z.object({ id: z.number() })).parse(plan?.before);
+        assert.deepEqual(shown.map((r) => r.id), ids, '卡片上的记录顺序照给的编号');
+        const one = f.manager.tools.prepare('records.delete', { module, id: ids[1] }, who, 's');
+        assert.deepEqual(z.array(z.unknown()).parse(plan?.before)[1], z.array(z.unknown()).parse(one.before)[0], '和一条一条出卡片读的一样');
+        const selection = previewOf.parse(plan?.after).selection;
+        return card.length - readsOf(f.store, () => new DatabaseMaintenanceService(f.store).preview(selection, who)).seen.length;
+      };
+      return { orders: readCount('orders', orders.reverse()), arrivals: readCount('arrivals', arrivals) };
+    } finally {
+      f.close();
+    }
+  });
+  assert.deepEqual(counts[0], counts[1], '3 条和 30 条：' + JSON.stringify(counts));
 });

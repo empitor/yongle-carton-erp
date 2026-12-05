@@ -62,8 +62,15 @@ export function undoneArrivals(db: DatabaseSync, q: ReversalScope) {
   return reversals.filter((row) => reversed.has(row.sourceId)).map(({ sourceId, itemId }) => ({ sourceId, stockId: itemId }));
 }
 
-export function reversedArrivals(db: DatabaseSync) {
-  return flowReads.reversedArrivalLinks(db).map(({ id }) => id);
+/**
+ * 已撤销（含被更正替代）的到货单编号。给 ids 时只查这几张、只回其中已撤销的（业务单据列表一页、转成本单张用），
+ * 不给是全部（成本计算按月要整份）。
+ */
+export function reversedArrivals(db: DatabaseSync, scope?: { ids: readonly string[] }) {
+  if (!scope) return flowReads.reversedArrivalLinks(db).map(({ id }) => id);
+  // 底层按编号查时连带回“被这几张替代的原单”，那些不是要问的，筛掉
+  const wanted = new Set(scope.ids);
+  return flowReads.reversedArrivalLinks(db, scope).map(({ id }) => id).filter((id) => wanted.has(id));
 }
 
 /** 到货撤销日期分原单和替代单取。找不到冲回日期时交回 null。 */

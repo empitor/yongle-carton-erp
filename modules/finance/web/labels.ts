@@ -36,7 +36,9 @@ export const voucherModuleNames: Record<string, string> = {
   deposit: financeRecordNames.deposit,
   interest: financeRecordNames.interest,
   event_reversal: '红字冲销',
-  purchase_return: '退货冲暂估',
+  // 三种退货凭证有 record.kind 时按 financeRecordNames 写全称；认不出的（到票红冲暂估的红字）用这个泛称
+  purchase_return: '采购退货暂估',
+  red_waiver: '红票不来转成本',
 };
 /** 按月生成的凭证，module_id 是期间（如 202610） */
 const periodModules = ['depreciation', 'tax', 'profit_close', 'annual_close', 'costing', 'payroll'];
@@ -59,6 +61,9 @@ const isRecordKind = (kind: string | null): kind is keyof typeof financeRecordNa
 /** 没有单号的记录的叫法：保证金和退回、转抵按 kind；别的（利息的 kind 是空）用生成凭证的功能名 */
 const recordName = (kind: string | null, fallback: string) =>
   isRecordKind(kind) ? financeRecordNames[kind] : fallback;
+/** 退货撤销恢复暂估的凭证：红冲不在生成它的地方，在那笔应付详情的“更多”里（ObligationPanel 的“红字冲销恢复暂估”） */
+export const isReturnRestore = (source: VoucherSource | null) =>
+  !!source && 'module' in source && source.record?.kind === 'return_restore';
 /** 凭证面板“来源”一栏：中文叫法加单号，不露出内部代码 */
 export function voucherSourceText(source: VoucherSource | null): string | null {
   if (!source) return null;
@@ -104,5 +109,14 @@ export const sourceVoucherActions = {
     notice: '已红字冲销。',
   },
 } as const;
+/**
+ * 红字冲销成对的两笔（reversal_state）：原来那笔已冲销，冲销那笔是红字冲销，两笔一起看不欠钱。
+ * 单据的财务记录、欠款明细（列表和详情）、对账单的状态标签共用。
+ */
+export const reversalStateNames = { reversed: '已冲销', reversal: '红字冲销' } as const;
+const isReversalState = (s: unknown): s is keyof typeof reversalStateNames =>
+  typeof s === 'string' && Object.hasOwn(reversalStateNames, s);
+/** 冲销状态的叫法；不是冲销成对的那两笔是 undefined */
+export const reversalStateName = (s: unknown) => (isReversalState(s) ? reversalStateNames[s] : undefined);
 /** 保证金本身的凭证撤回或红冲以后（deposits 的 voucher_state），列表上的标记 */
 export const voucherStateNames: Record<string, string> = { withdrawn: '已撤回', reversed: '已红冲' };

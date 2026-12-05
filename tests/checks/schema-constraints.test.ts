@@ -10,6 +10,7 @@ import { format } from 'node:util';
 import { createApp } from '../../server/app.js';
 import { listen, testProblems } from '../support/http-fixture.js';
 import { assistantMessageRoles, assistantRunStates } from '../../modules/assistant/server/conversation.js';
+import { memorySources } from '../../modules/assistant/shared/index.js';
 import { markSourceKinds } from '../../modules/sales/shared/index.js';
 import { purchaseReturnStatuses, flowForDataManagement } from '../../modules/flow/shared/index.js';
 import {
@@ -151,6 +152,7 @@ function enumOwners(): Record<string, readonly string[]> {
     'assistant_messages.role': assistantMessageRoles,
     'assistant_runs.state': assistantRunStates,
     'assistant_attachments.kind': attachmentKinds,
+    'assistant_memories.source': memorySources,
     // 财务
     'fin_settings.taxpayer': taxpayerSchema.options,
     'fin_settings.revenue_recognition': revenue,

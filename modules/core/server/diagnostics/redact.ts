@@ -62,3 +62,5 @@ export function clip(text: string, max: number): string {
 
 /** 打码再截断：存进诊断记录、交给读取方的文字都过这一道 */
 export const safeText = (text: unknown, max: number) => clip(redactSecrets(String(text ?? '')), max);
+/** 读程序代码用：按轻一档（redactCodeSecrets）打码再截断 */
+export const safeCodeText = (text: string, max: number) => clip(redactCodeSecrets(text), max);

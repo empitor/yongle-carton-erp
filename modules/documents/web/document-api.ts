@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { DocumentTemplate, DocumentsApi, previewFileSchema } from '../shared/index';
-import { call, readAuthState, request, throwIfFailed, signedOutMessage } from '../../core/web/index';
+import { call, readAuthState, request, throwIfFailed } from '../../core/web/index';
+import { signedOutMessage } from '../../core/shared/index';
 
 /**
  * 单据导出的请求：预览内容、模板设置、正式导出、交付确认、导出文件本身。

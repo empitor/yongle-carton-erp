@@ -1,11 +1,11 @@
-// 模拟从域名访问（请求带 X-Forwarded-For，服务器不当成本机管理员）：账号菜单“系统维护”输错密码、进入超级管理员模式，
+// 从域名访问（经替身 Caddy 的入口 DOMAIN，服务器不当成本机管理员）：账号菜单“系统维护”输错密码、进入超级管理员模式，
 // 横幅和窗口说明同一句；删除账号要再输本人密码（没填不能点、输错有提示）；助手删除卡片改选库存处理，另一页改过后旧卡片被拒。和 operations 同一组，接在它后面。全部虚构数据。
-import { BASE, SP, fail, login, ok, openAssistant, openChrome, passwordOf, reviewButtonsFit, step as stepOn } from './lib.mjs';
+import { DOMAIN, SP, fail, login, ok, openAssistant, openChrome, passwordOf, reviewButtonsFit, step as stepOn } from './lib.mjs';
 // 超级管理员模式的说明：页面顶上的横幅和“系统维护”窗口是同一句（src/App.tsx、modules/admin/web/MaintenancePanel.tsx）
 const SUPER_SCOPE =
   '可以做平时会被拦下的维护操作，比如管理账号，修改 AI 设置、提示词、消息接入和助手工具启停，查看和修改已归档的记录，删除已核对的单据和档案，撤销生产任务、完工和采购退货，批准超出订单数量的发货；删已核对的单据和档案时，每次仍要核对会一起处理的记录，并输本人密码确认；删除账号也要再输本人密码。';
 const adminPassword = passwordOf('虚构管理员');
-const remote = await openChrome({ width: 1440, height: 900, extraHTTPHeaders: { 'X-Forwarded-For': '203.0.113.9' } });
+const remote = await openChrome({ width: 1440, height: 900 });
 const rp = remote.page;
 const step = (name, fn) => stepOn(rp, name, fn);
 const rshot = (label) => rp.screenshot({ path: `${SP}/o-域名-${label}.png` });
@@ -25,7 +25,7 @@ const rcall = (path, body) =>
   );
 let superOn = false;
 await step('域名模式：系统维护进入超级管理员模式', async () => {
-  await login(rp);
+  await login(rp, '虚构管理员', DOMAIN);
   const state = (await rcall('/api/auth/state')).body;
   if (state.actor?.localAdministrator) throw new Error('模拟从域名访问没有生效：还是本机管理员');
   await rp.getByRole('button', { name: /^账号菜单/ }).click();
@@ -72,7 +72,7 @@ await step('域名模式：删除账号要再输本人密码', async () => {
   const made = await rcall('/api/auth/users', { name: doomed, password: 'Fictional-Remote-2026', level: 'viewer' });
   if (made.status !== 201) throw new Error('建待删账号失败：' + JSON.stringify(made.body));
   const exists = async () => (await rcall('/api/auth/users')).body.users.some((u) => u.name === doomed);
-  await rp.goto(BASE + '#accounts');
+  await rp.goto(DOMAIN + '#accounts');
   await rp.locator('.record-row', { hasText: doomed }).click();
   await rp.locator('.detail-panel summary', { hasText: '更多' }).click();
   await rp.locator('.detail-panel [role="menuitem"]', { hasText: '删除' }).click();
@@ -135,7 +135,7 @@ await step('域名模式：助手删除卡片改选库存处理，旧卡片不�
       }),
     target.id,
   );
-  await rp.goto(BASE + '#dashboard');
+  await rp.goto(DOMAIN + '#dashboard');
   await rp.locator('main').first().waitFor();
   const ga = rp.locator('[data-global-assistant]');
   const box = await openAssistant(rp);

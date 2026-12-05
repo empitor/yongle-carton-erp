@@ -1,13 +1,26 @@
 import { useState } from 'react';
-import { DetailPanel, ActionBar, Facts, FormMessage, Hint, Section, yuan, notify, useAction } from '../../../core/web/index';
+import {
+  DetailPanel,
+  ActionBar,
+  Facts,
+  FormMessage,
+  Hint,
+  Section,
+  yuan,
+  notify,
+  useAction,
+  useConfirm,
+} from '../../../core/web/index';
 import { pageHref, today } from '../../../core/shared/index';
 import { useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { FormDialog } from '../FormDialog';
 import { FinStatusChip } from '../status';
 import { eventSourceNames } from '../labels';
-import { acknowledgeEvent, correctEvent, generateEventVoucher } from './ledger-api';
+import { acknowledgeEvent, correctEvent, generateEventVoucher, withdrawRedWaiver } from './ledger-api';
+import RedWaiverDialog from './RedWaiverDialog';
+import type { Steps } from '../detail';
 
-/* 业务单据的详情：生成凭证、去补税率、核对无误、红字冲销（并重做）。列表在 EventsTab.tsx。 */
+/* 业务单据的详情：生成凭证、去补税率、核对无误、红字冲销（并重做）、红票不来转成本。列表在 EventsTab.tsx。 */
 
 /** 业务单据列表的一行 */
 export type EventRow = FinData<'GET /finance/events'>['rows'][number];
@@ -30,6 +43,18 @@ export const problemOf = (r: EventRow) =>
   r.problem || (r.reversal_state === 'reversed' ? '凭证已红字冲销，处理经过见同一单号的另一条。' : null);
 export const sourceName = (r: EventRow) => eventSourceNames[r.source_kind] || r.source_kind;
 export const eventTitle = (r: EventRow) => sourceName(r) + ' ' + (r.number || r.source_id);
+/**
+ * 撤销、被更正替代的到货可能还有到过票的钱留在原材料里等红票。按列表带的 red_waiver（服务端 listedWaivers）给，
+ * 同一张到货的几条给法一样：还留着等红票的钱、没转过给“核对无误，转主营业务成本”，转了还没记账给“撤回转成本”，
+ * 记了账两个都不给。还有没记账的红票这类边角照给，点了先预览，服务端拦下的原话显示。
+ */
+export const redWaiverActions = (r: Pick<EventRow, 'red_waiver'>) => {
+  const w = r.red_waiver;
+  return {
+    waive: !!w && w.voucher_id === null && w.held_cents > 0,
+    withdraw: !!w && w.voucher_id !== null && w.voucher_status !== 'posted',
+  };
+};
 /** 可以生成凭证：可记账、还没有凭证 */
 export const canGenerate = (r: EventRow) => r.status === 'ready' && !r.voucher_id;
 /** 红字冲销并重做之后按实际结果提示：重做了说重做，单据已撤销、被替代就说不再重做。 */
@@ -100,10 +125,30 @@ function EventFacts({ row }: { row: EventRow }) {
             value: <a href={pageHref('finance-ledger', { voucher: row.previous_voucher_id ?? undefined })}>查看凭证</a>,
             hidden: !!row.voucher_id || !row.previous_voucher_id,
           },
+          {
+            label: '转成本凭证',
+            value: <a href={pageHref('finance-ledger', { voucher: row.red_waiver?.voucher_id ?? undefined })}>查看凭证</a>,
+            hidden: !row.red_waiver?.voucher_id,
+          },
         ]}
       />
     </Section>
   );
+}
+
+/**
+ * 红字冲销窗口的说明。撤销、更正过的到货开过票的，原凭证（发票凭证）不动：只冲没到票的暂估，
+ * 到过票的留在应付上等红字发票；没到票的就是红冲原来的暂估凭证，两种都照实说。
+ */
+function correctIntro(row: EventRow) {
+  const head =
+    row.source_kind === 'arrival' && row.status === 'difference'
+      ? '红冲原来记的暂估，到过票的部分不冲、留在应付上等供应商开红字发票。'
+      : '原凭证红冲。';
+  const redo = row.rebuild
+    ? '按单据现在的内容重新登记。'
+    : '这张单据已' + (row.status === 'source_deleted' ? '删除' : '撤销或被更正替代') + '，不再重做。';
+  return head + redo + '已核销的要先撤销核销。';
 }
 
 /** 红字冲销（并重做）、核对无误两个窗口，办完关掉详情。 */
@@ -126,13 +171,7 @@ function EventDialog({
         subtitle={title}
         size="sm"
         columns={1}
-        intro={
-          row.rebuild
-            ? '原凭证红冲，按单据现在的内容重新登记。已核销的要先撤销核销。'
-            : '原凭证红冲。这张单据已' +
-              (row.status === 'source_deleted' ? '删除' : '撤销或被更正替代') +
-              '，不再重做。已核销的要先撤销核销。'
-        }
+        intro={correctIntro(row)}
         submitLabel={row.rebuild ? '确认冲销并重做' : '确认红字冲销'}
         fields={[
           { name: 'date', label: '更正日期', type: 'date', required: true },
@@ -171,18 +210,32 @@ function EventDialog({
 export default function EventPanel({
   row,
   close,
-  previous,
-  next,
+  steps,
 }: {
   row: EventRow;
   close: () => void;
-  previous?: () => void;
-  next?: () => void;
+  steps: Steps;
 }) {
   const perms = useFinPerms();
   const action = useAction();
-  const [dialog, setDialog] = useState<'correct' | 'ack' | null>(null);
+  const [dialog, setDialog] = useState<'correct' | 'ack' | 'waive' | null>(null);
+  const [confirmDialog, confirm] = useConfirm();
   const title = eventTitle(row);
+  const waiver = redWaiverActions(row);
+  const withdrawWaiver = async () => {
+    const ok = await confirm({
+      title: '撤回转成本',
+      message: '作废这张到货还没记账的转主营业务成本凭证，钱回到原材料里继续等红票。',
+      confirmLabel: '撤回转成本',
+      danger: true,
+    });
+    if (ok)
+      void action.run(async () => {
+        await withdrawRedWaiver(row.id);
+        close();
+        notify(title + ' 的转主营业务成本凭证已撤回。');
+      });
+  };
   const differs = row.status === 'difference';
   return (
     <DetailPanel
@@ -193,8 +246,7 @@ export default function EventPanel({
         .join(' · ')}
       status={<FinStatusChip value={statusOf(row)} />}
       close={close}
-      previous={previous}
-      next={next}
+      {...steps}
       actions={
         perms.edit ? (
           <ActionBar
@@ -230,11 +282,25 @@ export default function EventPanel({
                 onClick: () => setDialog('correct'),
               },
             ]}
+            secondary={[
+              {
+                label: '核对无误，转主营业务成本',
+                hidden: !waiver.waive,
+                onClick: () => setDialog('waive'),
+              },
+            ]}
             more={[
               {
                 label: '核对无误，保留凭证',
                 hidden: !(row.status === 'source_deleted' && row.keepable),
                 onClick: () => setDialog('ack'),
+              },
+              {
+                label: '撤回转成本',
+                danger: true,
+                hidden: !waiver.withdraw,
+                disabled: action.busy,
+                onClick: () => void withdrawWaiver(),
               },
             ]}
           />
@@ -252,7 +318,12 @@ export default function EventPanel({
       )}
       {differs && <EventChanges id={row.id} />}
       <EventFacts row={row} />
-      {dialog && <EventDialog row={row} dialog={dialog} close={() => setDialog(null)} done={close} />}
+      {dialog === 'waive' ? (
+        <RedWaiverDialog eventId={row.id} title={title} close={() => setDialog(null)} done={close} />
+      ) : (
+        dialog && <EventDialog row={row} dialog={dialog} close={() => setDialog(null)} done={close} />
+      )}
+      {confirmDialog}
     </DetailPanel>
   );
 }

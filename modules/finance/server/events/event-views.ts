@@ -4,7 +4,6 @@ import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import type { Store } from '../../../core/server/index.js';
 import { clampPage, count, many, parsePaging } from '../../../core/server/index.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
 import { financeActor } from '../base/core.js';
 import { lapsedStatuses, readSourceOrSkip, sourceIs, sourceKey, sourceTexts, unseenConfirmed } from './source-scan.js';
 import { periodOf } from '../base/days.js';
@@ -16,8 +15,10 @@ import { id as recordId } from '../base/query.js';
 import { isReversed } from '../base/reversal-pairs.js';
 import { sourceBooked } from './event-source-obligations.js';
 import { eventColumns } from './event-columns.js';
+import { correctionDate, replacementBooked, reversalDates } from './event-correction.js';
 import { readSnapshot } from './source-snapshot.js';
 import { eventStatuses } from '../base/stored-values.js';
+import { listedWaivers } from './red-waiver.js';
 
 // 事件列表能筛的状态：存进库的状态里，被新版本替代的、启用前的不在列表里出现
 const eventStatus = z.enum(eventStatuses).exclude(['superseded', 'before_opening']);
@@ -47,9 +48,6 @@ const listedEvent = rows.fin_events
     replacement_booked: z.number().nullable(),
   });
 type ListedEvent = z.output<typeof listedEvent>;
-/** 红字冲销的默认日期：撤销（更正）那天所在月份已结账的，记到最早没结账月份的 1 号（movedTo）；没有那天是 null */
-const correctionDate = (reversedOn: string | undefined, movedTo: (date: string) => string | null) =>
-  reversedOn === undefined ? null : (movedTo(reversedOn) ?? reversedOn);
 /** 沿着“上一条”找原来那张凭证时每一步读的：事件编号、凭证号、它的上一条 */
 const chainStep = z.object({ id: z.number(), voucher_id: z.number().nullable(), previous: z.number().nullable() });
 
@@ -142,25 +140,33 @@ export class FinanceEventViews {
       listedEvent,
       // 同一张单据的几条（原来那条、做红字冲销的那条、重做的那条）排在一起，组内按先后；组按组里最晚的日期倒序，编号兜底保证翻页稳定。
       `SELECT * FROM (SELECT *,max(date) OVER (PARTITION BY group_kind,group_id) AS group_date FROM (
-      SELECT id,source_kind,source_id,source_number AS number,event_type,date,amount_cents,status,
+      -- 金额：“有差异”的有效更正单 amount_cents 还空着，和详情（get）一样用同步时算出的 document_cents
+      SELECT id,source_kind,source_id,source_number AS number,event_type,date,
+      CASE WHEN status='difference' THEN coalesce(amount_cents,document_cents) ELSE amount_cents END AS amount_cents,
+      status,
       voucher_id,problem,version,
       source_kind AS group_kind,
       source_id AS group_id,
+      -- 冲销标记：有往来的（送货、到货）按往来成对看；到票红冲暂估也是凭证 reversal_of 指着原暂估，不算冲销，
+      -- 所以凭证被红冲只对没有往来的（完工、盘点）算。处理的那条标“红字冲销”：记了冲销往来的，
+      -- 或部分到票撤销后只冲余量暂估的（红字凭证记在处理的那条名下，event-correction.ts 的 redVoucher）
       CASE WHEN status NOT IN ('corrected','superseded') AND (
-          EXISTS(SELECT 1 FROM fin_vouchers red WHERE red.reversal_of=e.voucher_id AND red.status<>'void')
+          (NOT EXISTS(SELECT 1 FROM fin_obligations x WHERE x.event_id=e.id)
+            AND EXISTS(SELECT 1 FROM fin_vouchers red WHERE red.reversal_of=e.voucher_id AND red.status<>'void'))
           OR EXISTS(SELECT 1 FROM fin_obligations o WHERE o.event_id=e.id AND o.reversal_of IS NULL AND ${isReversed('o')}))
         THEN 'reversed'
-        WHEN status='corrected' AND EXISTS(SELECT 1 FROM fin_obligations r JOIN fin_vouchers rv ON rv.id=r.voucher_id
-          WHERE r.event_id=e.id AND r.reversal_of IS NOT NULL AND rv.status<>'void') THEN 'reversal' END AS reversal_state,
+        WHEN status='corrected' AND (EXISTS(SELECT 1 FROM fin_obligations r JOIN fin_vouchers rv ON rv.id=r.voucher_id
+            WHERE r.event_id=e.id AND r.reversal_of IS NOT NULL AND rv.status<>'void')
+          OR EXISTS(SELECT 1 FROM fin_vouchers rv WHERE rv.module_source='event_reversal' AND rv.module_id=e.id
+            AND rv.reversal_of IS NOT NULL AND rv.status<>'void')) THEN 'reversal' END AS reversal_state,
       previous_event_id,
       -- 红字冲销后会不会重做：和 correct() 一样，单据还有效、没被更正替代才重做；已撤销、被替代、删掉的只红冲。
       -- 来源现在的状态（被更正替代的原单也是已撤销，还没补扫进来的撤销、删除也算，sourceIs）
       CASE WHEN e.source_kind IN ('delivery','arrival') AND ${sourceIs('e', 'confirmed')} THEN 1 ELSE 0 END AS rebuild,
       -- 单据已删的：名下有出过凭证的往来才能“核对无误，保留凭证”
       CASE WHEN e.status='source_deleted' AND ${sourceBooked('e')} THEN 1 ELSE 0 END AS keepable,
-      -- “有差异”的到货要算红字冲销的默认日期（reversalDates）；替代单记过账（有已生成凭证的事件）以后再改的不算原单撤销那天
-      CASE WHEN e.source_kind='arrival' AND e.status='difference' THEN EXISTS(SELECT 1 FROM fin_events g
-        WHERE g.source_kind='arrival' AND g.source_id=e.source_id AND g.status='generated') END AS replacement_booked
+      -- “有差异”的到货要算红字冲销的默认日期（event-correction.ts 的 reversalDates，红冲时按同一个算法核对日期）
+      ${replacementBooked('e')} AS replacement_booked
       FROM fin_events e ${where}))
       ORDER BY group_date DESC,group_kind,cast(group_id AS INTEGER) DESC,group_id DESC,id LIMIT ? OFFSET ?`,
       lapsedStatuses(this.db),
@@ -170,7 +176,9 @@ export class FinanceEventViews {
     );
     const voucherOf = this.previousVouchers(listed);
     const movedTo = this.bookingDates();
-    const reversedOn = this.reversalDates(listed);
+    const reversedOn = reversalDates(this.db, listed);
+    // 这一页已撤销、被替代的到货单一起查转成本（同一张到货单的几条带同一份）
+    const waivers = listedWaivers(this.db, listed.filter((r) => r.source_kind === 'arrival').map((r) => r.source_id));
     return {
       rows: listed.map(({ previous_event_id: _previous, group_date: _date, group_kind: _kind, group_id: _group, replacement_booked: _booked, ...r }) => ({
         ...r,
@@ -179,29 +187,13 @@ export class FinanceEventViews {
         booking_date: r.status === 'ready' && r.voucher_id == null ? movedTo(r.date) : null,
         // 撤销、更正过的到货红字冲销的默认日期：撤销（更正）那天，那个月已结账的记到最早没结账月份的 1 号；别的是 null
         correction_date: correctionDate(reversedOn.get(r.id), movedTo),
+        // 已撤销、被替代的到货：还留着等红票的金额和没作废的转成本凭证，界面据此给转成本或撤回；别的是 null
+        red_waiver: (r.source_kind === 'arrival' && waivers.get(r.source_id)) || null,
       })),
       page,
       pageSize,
       filteredRecords: total,
     };
-  }
-
-  /**
-   * 这一页里“有差异”的到货撤销（更正）那天（事件编号 → 日期）：已撤销的是冲回它库存的流水日期；更正出来的替代单还没记过账时
-   * （更正带出来的那一次“有差异”）取原单冲回流水的日期，记过账以后再改的不算。都取最晚的，没有的不在结果里。
-   */
-  private reversalDates(listed: ListedEvent[]) {
-    const out = new Map<number, string>();
-    const arrivals = listed.filter((r) => r.replacement_booked !== null);
-    if (!arrivals.length) return out;
-    const found = financeFacts.stock.arrivalReversalDates(this.db, arrivals.map((r) => r.source_id));
-    for (const r of arrivals) {
-      const dates = found.get(r.source_id);
-      const days = [dates?.own, r.replacement_booked ? null : dates?.replaced].filter((d): d is string => !!d);
-      const latest = days.sort().at(-1);
-      if (latest) out.set(r.id, latest);
-    }
-    return out;
   }
 
   /** 原来那张凭证：沿着“上一条”往前找最近一张有凭证的。同一张单改了几次，中间的“有差异”自己都没有凭证 */

@@ -181,12 +181,6 @@
 .fin-subbar-side {
   margin-left: auto;
 }
-.fin-segmented {
-  flex-wrap: nowrap;
-}
-.fin-segmented button {
-  white-space: nowrap;
-}
 
 /* 分节卡片：白色圆角卡片里一个小标题，右边放这节自己的条件或次要操作 */
 .fin-section {
@@ -250,12 +244,6 @@ details.fin-fold > .fin-section-extra {
   justify-content: flex-end;
   margin: 0 0 var(--space-sm);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  details.fin-fold > summary.fin-section-head::before {
-    transition: none;
-  }
-}
 /* 卡片里的列表不再套一层卡片，也不要通用列表的最小高度 */
 main .fin-section .panel,
 main .fin-section .unified-table-region {
@@ -269,9 +257,6 @@ main .fin-section .unified-table-region {
   min-height: 0;
   max-height: none;
   border-top: 0;
-}
-.fin-section .list-summary {
-  margin: 0 0 var(--space-sm);
 }
 
 /* 概览：对照表下面一行说明，加上不算进盈亏的几项（只列不为 0 的） */
@@ -302,9 +287,6 @@ main .fin-section .unified-table-region {
   .fin-nav-track {
     padding: 0 var(--space-md);
   }
-  .fin-subbar {
-    flex-wrap: wrap;
-  }
   .fin-subbar > .fin-segmented,
   .fin-subbar-side {
     max-width: 100%;
@@ -322,11 +304,6 @@ main .fin-section .unified-table-region {
   .fin-overview-foot {
     padding: var(--space-sm) var(--space-2xs) var(--space-sm);
   }
-}
-
-/* 页头“更多”里的按钮和导出链接对齐（页头按钮的通用内边距比菜单项宽） */
-:root .fin-page .page-actions .more-menu-list > :is(button, a) {
-  padding: 0 var(--space-sm);
 }
 
 /* 分节右上角的导出链接和按钮一个样子 */

@@ -1,10 +1,10 @@
 // 只管：管理后台的只读视图——账号列表（accounts.list）、登录记录（accounts.events）和各项设置现在的值（settings.view），都只给超级管理员。
 // 数据来自建助手时给的现成对象（ToolServices），返回值逐项挑，不整个展开：不含密码、密钥、Secret、页面凭证，也不给机器人 ID。
 import { z } from 'zod';
-import type { Actor } from '../../../core/server/index.js';
+import { requireSuperAdminAccount, type Actor } from '../../../core/server/index.js';
 import { accountLevelNames } from '../../../core/shared/index.js';
 import { botStateLabels } from '../../../inbox/shared/index.js';
-import { paging, requireSuperAdmin, SHORT_TEXT_CHARS, timeText, type ToolContext } from './context.js';
+import { paging, SHORT_TEXT_CHARS, timeText, type ToolContext } from './context.js';
 import { readTool } from './define.js';
 
 /** 事件叫法最多几个字 */
@@ -45,7 +45,7 @@ export const adminViewTools = [
 const levelNames: Record<string, string> = accountLevelNames;
 
 function listAccounts(ctx: ToolContext, who: Actor | null | undefined) {
-  requireSuperAdmin(who, '账号');
+  requireSuperAdminAccount(who, '查看账号');
   const rows = ctx.services.accounts.listAccounts();
   return {
     共: rows.length,
@@ -63,7 +63,7 @@ function loginEvents(ctx: ToolContext, filter: z.output<typeof eventsSchema>, wh
 }
 
 function viewSettings(ctx: ToolContext, who: Actor | null | undefined) {
-  const actor = requireSuperAdmin(who, '设置');
+  const actor = requireSuperAdminAccount(who, '查看设置');
   const { ai, bots, deployment, registry } = ctx.services;
   const tools = registry.view(actor).tools;
   return {

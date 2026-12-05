@@ -7,6 +7,7 @@ import { voucherStateNames } from '../labels';
 import { FormDialog } from '../FormDialog';
 import { useFinPerms } from '../fin-api';
 import { depositAction, type DepositRow } from './parties-api';
+import type { Steps } from '../detail';
 
 /* 保证金详情：基本信息、退回和转抵的记录（每笔可撤回），退回、转抵货款两个窗口。列表在 DepositsSection.tsx。 */
 
@@ -110,13 +111,11 @@ function DepositDialog({
 export default function DepositPanel({
   current,
   close,
-  previous,
-  next,
+  steps,
 }: {
   current: DepositRow;
   close: () => void;
-  previous?: () => void;
-  next?: () => void;
+  steps: Steps;
 }) {
   const perms = useFinPerms();
   const [dialog, setDialog] = useState<'refund' | 'apply' | null>(null);
@@ -130,8 +129,7 @@ export default function DepositPanel({
         title={current.party_name}
         subtitle={[depositDirection(current), current.date, yuan(current.amount_cents) + ' 元'].join(' · ')}
         close={close}
-        previous={previous}
-        next={next}
+        {...steps}
         actions={
           <ActionBar
             primary={[{ label: '退回', hidden: !(perms.cash && hasBalance), onClick: () => setDialog('refund') }]}

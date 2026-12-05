@@ -103,8 +103,12 @@ export default function ImportPageDialogs({
           files={importTargets}
           token={api.token}
           close={close}
-          done={() => {
+          done={(imported) => {
             void api.refresh();
+            // 和单份导入一样，导入成了的重读一遍：右栏换成“查看订单”，不再显示导入前的客户、产品选择
+            void (async () => {
+              for (const id of imported) await api.load(id);
+            })();
             emit('erp-business-changed');
           }}
         />

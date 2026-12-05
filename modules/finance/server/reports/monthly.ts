@@ -36,13 +36,17 @@ const filters = z.object({
   sourceMonth: z.string().max(SOURCE_MONTH_MAX).optional(),
   missingTax: z.enum(['0', '1']).optional(),
 });
-/** 一个月里按金额类型、单据月份的合计：金额（都没价格是 null）、缺价格几条、共几条、缺税率几条 */
+/**
+ * 一个月里按金额类型、单据月份的合计：金额（都没金额是 null）、金额为空几条（其中缺数量几条，其余算缺价格，
+ * 和 shared/labels.ts 的认法一样）、共几条、缺税率几条
+ */
 const aggregateRow = z.object({
   period: z.string(),
   metric: z.string(),
   source_month: z.string(),
   amount: z.number().nullable(),
   missing: z.number(),
+  missing_quantity: z.number(),
   count: z.number(),
   missing_tax: z.number(),
 });
@@ -114,7 +118,7 @@ export class FinanceMonthly {
       this.db,
       aggregateRow,
       `SELECT substr(date,1,7) AS period,metric,source_month,sum(amount) AS amount,
-      sum(amount IS NULL) AS missing,count(*) AS count,sum(missing_tax) AS missing_tax
+      sum(amount IS NULL) AS missing,sum(missing_quantity) AS missing_quantity,count(*) AS count,sum(missing_tax) AS missing_tax
       FROM (${monthlyObserved}) WHERE date BETWEEN ? AND ? GROUP BY period,metric,source_month`,
       ...monthlyObservedParams(this.db, pending, { from, to }),
       from,
@@ -132,9 +136,13 @@ export class FinanceMonthly {
       const metric = row.source_kind === 'delivery' ? 'theoreticalIncome' : 'theoreticalExpense';
       const rows = monthRows(period);
       const key = JSON.stringify([metric, period]);
-      const group = rows.get(key) ?? { metric, source_month: period, amount: null, count: 0, missing: 0, missing_tax: 0 };
+      const group =
+        rows.get(key) ?? { metric, source_month: period, amount: null, count: 0, missing: 0, missing_quantity: 0, missing_tax: 0 };
       if (row.theoretical !== null) group.amount = (group.amount ?? 0) + row.theoretical;
-      else group.missing++;
+      else {
+        group.missing++;
+        if (row.missing.includes('quantity')) group.missing_quantity++;
+      }
       group.count++;
       if (row.missing.includes('tax')) group.missing_tax++;
       rows.set(key, group);
@@ -186,7 +194,9 @@ export class FinanceMonthly {
       ...totals,
       theoreticalProfit: totals.theoreticalIncome - totals.theoreticalExpense,
       actualProfit: totals.actualIncome - totals.actualExpense,
-      missingPrice: rows.reduce((n, r) => n + r.missing, 0),
+      // 金额为空的单据：缺数量（含数量单位）的、其余的算缺价格
+      missingPrice: rows.reduce((n, r) => n + r.missing - r.missing_quantity, 0),
+      missingQuantity: rows.reduce((n, r) => n + r.missing_quantity, 0),
       missingTax: rows.reduce((n, r) => n + r.missing_tax, 0),
       sources: rows.filter(
         (r) => ['actualIncome', 'actualExpense'].includes(r.metric) && Number(r.amount) !== 0,

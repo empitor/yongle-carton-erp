@@ -9,7 +9,7 @@ import ChangePasswordForm from './ChangePasswordForm';
 import { useBackLayer, useIsPhone } from '../modules/core/web/index';
 import { EditorFooter, FormMessage } from '../modules/core/web/index';
 import { superModeViews } from '../modules/admin/web/index';
-import ThemeSwitcher from './ThemeSwitcher';
+import ThemeChoices from './ThemeChoices';
 import { listen, MenuItem, notify } from '../modules/core/web/index';
 
 type Dialog = 'password' | 'maintenance' | null;
@@ -187,10 +187,8 @@ function AccountMenu({ menu, actor, level, busy, password, dataManagement, maint
           系统维护
         </MenuItem>
       )}
-      <div className="account-menu-theme">
-        <span>外观</span>
-        <ThemeSwitcher />
-      </div>
+      <hr />
+      <ThemeChoices />
       <hr />
       <MenuItem disabled={busy} onClick={leave}>
         <LogOut size={16} aria-hidden="true" />

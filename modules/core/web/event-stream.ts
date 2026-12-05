@@ -1,5 +1,6 @@
 import { SseParser } from '../shared/index';
 import { textField, trustedReply } from './read-body';
+import { inFlight } from './server-upgrade';
 
 /** 流断了时抛的错：和 request（http.ts）换过的网络错误一样带 code: 'network'，isNetworkError 认得出 */
 const lostError = (message: string) => Object.assign(new TypeError(message), { code: 'network' });
@@ -10,8 +11,17 @@ const lostError = (message: string) => Object.assign(new TypeError(message), { c
  * 调用方按事件种类自己认）。result 的类型由调用方给，前端不做运行时校验（read-body.ts 的 trustedReply）。
  * error 事件交给 onEvent 之后抛出服务器给的说明（带 code）。响应里没有正文、读到一半网断了、读完没收到 result，
  * 都按调用方给的 interrupted 说（服务器可能已经办了，说法由调用方定）；主动停止、超时原样抛出。
+ * 读流期间算请求在途（服务器升级后不在读到一半时刷新页面，server-upgrade.ts）。
  */
-export async function readEventStream<T>(
+export function readEventStream<T>(
+  response: Response,
+  onEvent: (event: string, data: unknown) => void,
+  interrupted: string,
+): Promise<T> {
+  return inFlight(readStream<T>(response, onEvent, interrupted));
+}
+
+async function readStream<T>(
   response: Response,
   onEvent: (event: string, data: unknown) => void,
   interrupted: string,

@@ -16,11 +16,29 @@ export const flowSourceFileUrl = (sourceId: string) => '/api/flow/sources/' + so
 /** 读一张单据（按钮按它现在的状态算） */
 export const readFlow = (id: number) => flow('GET /flow/:id', { params: { id } });
 
-/** 一类单据的列表；archived 为真时读已归档的 */
+/** 一类单据的列表（不分页：对照档案、下拉用）；archived=1 读已归档的 */
 export const readFlowCatalog = (query: FlowApi['GET /flow']['query']) => flow('GET /flow', { query });
 
-export const readFlowList = (kind: FlowKind, archived: boolean) =>
-  readFlowCatalog({ kind, archived: archived ? '1' : undefined });
+/** 单据列表的一页要给的条件（规则在 modules/flow/shared/flow-list.ts） */
+export type FlowPageQuery = NonNullable<FlowApi['GET /flow?withMetrics=1']['query']>;
+/** 单据页、到货送货页“已归档”档的列表：服务端筛、排，给了 page 才分页；带页头统计 */
+export const readFlowPage = (query: FlowPageQuery) => flow('GET /flow?withMetrics=1', { query });
+/** 读到的一页：这一页的单据、筛出多少、实际页码、页头统计 */
+export type FlowPageResult = Awaited<ReturnType<typeof readFlowPage>>;
+/** 单据页页头的统计：未完工、逾期、能登记完工的、待入库 */
+export type FlowMetrics = FlowPageResult['metrics'];
+
+/**
+ * 排产板：没做完的生产任务（带页头统计，逾期未完工那一栏也从这里出），加上计划在 from～to 这一周的（做完的也显示在当天那一格）。
+ * 回答和单据列表一页的样子一样，rows 是两份合起来（同一张只一次）。
+ */
+export const readProductionBoard = (from: string, to: string): Promise<FlowPageResult> =>
+  Promise.all([readFlowPage({ kind: 'task', scope: 'open' }), readFlowCatalog({ kind: 'task', from, to })]).then(
+    ([open, week]) => {
+      const listed = new Set(open.rows.map((r) => r.id));
+      return { ...open, rows: [...open.rows, ...week.filter((r) => !listed.has(r.id))] };
+    },
+  );
 
 const readDaily = (query: FlowApi['GET /flow/daily']['query']) => flow('GET /flow/daily', { query });
 /** 到货、送货的台账回答（按到货、送货读的，不会是生产任务） */
