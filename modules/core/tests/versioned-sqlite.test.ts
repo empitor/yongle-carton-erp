@@ -5,13 +5,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { defaultAccountPath } from '../../accounts/server/index.js';
 import { openVersionedSqlite, VersionedSqliteError, type VersionedSqliteSpec } from '../server/index.js';
-import { checkVersionedSqlite } from '../server/backup/versioned-sqlite.js';
+import { SNAPSHOT_DIRECTORY, stamp } from '../schema/index.js';
+import { checkVersionedSqlite, precheckVersionedSqlite } from '../server/backup/versioned-sqlite.js';
 import { resolveHomes, type VersionedSqliteState } from '../server/backup/versioned-sqlite-spec.js';
+import { accountsNow } from '../../../tests/support/backup-fixture.js';
 
 /** 一个虚构的配置库：基线和当前都是第 3 版，notes 带 pinned 列，另有 tags 表。 */
 const notesOld = 'CREATE TABLE notes(id INTEGER PRIMARY KEY,body TEXT NOT NULL)';
@@ -119,6 +121,64 @@ test('配置库：不是数据库的文件不删，拒绝打开，文件不变',
     const before = sha(f.file);
     assert.match(refused(f.file, spec()), /便签库不能打开：文件不是 SQLite 数据库，或者已经损坏/);
     assert.equal(sha(f.file), before);
+  } finally {
+    f.done();
+  }
+});
+
+test('开业务库之前的预检：比程序新、上次升级没做完、不是数据库的，按打开时一模一样的说法拒绝；只读，文件不变、不建目录', () => {
+  const f = workspace();
+  try {
+    const precheck = (file: string) => precheckVersionedSqlite({ found: [{ spec: spec(), file }], unresolved: [] });
+    /** 预检的拒绝和打开时的拒绝一字不差，两次都不改文件 */
+    const sameRefusal = (file: string, why: string) => {
+      const before = sha(file);
+      let message = '';
+      try {
+        precheck(file);
+      } catch (error) {
+        assert.ok(error instanceof VersionedSqliteError, why + '：' + String(error));
+        message = error.message;
+      }
+      assert.equal(message, refused(file, spec()), why);
+      assert.equal(sha(file), before, why + '：文件不变');
+    };
+    const make = (name: string, sql: string) => {
+      const file = join(f.dir, name);
+      const db = new DatabaseSync(file);
+      try {
+        db.exec(sql);
+      } finally {
+        db.close();
+      }
+      return file;
+    };
+    sameRefusal(make('newer.sqlite', `${notesOld}; PRAGMA user_version=4;`), '比程序新');
+    const junk = join(f.dir, 'junk.sqlite');
+    writeFileSync(junk, '这不是数据库，是一段虚构的文字。'.repeat(40));
+    sameRefusal(junk, '不是数据库');
+    const unfinished = make('unfinished.sqlite', `${notesOld}; PRAGMA user_version=3;`);
+    mkdirSync(join(f.dir, SNAPSHOT_DIRECTORY));
+    writeFileSync(join(f.dir, SNAPSHOT_DIRECTORY, `unfinished-before-unfinished-v3-to-v4-${stamp()}.sqlite`), '');
+    sameRefusal(unfinished, '上次升级没做完');
+
+    // 放过的：不存在的（之后照常新建，预检不建目录）、旧库（不在预检里删）、要升级的、当前版本的
+    const missing = join(f.dir, 'not-yet', 'notes.sqlite');
+    precheck(missing);
+    assert.equal(existsSync(join(f.dir, 'not-yet')), false, '不建目录');
+    for (const [name, sql] of [
+      ['legacy.sqlite', `${notesOld}; PRAGMA user_version=1;`],
+      ['upgrade.sqlite', `${notesOld}; PRAGMA user_version=2;`],
+      ['current.sqlite', `${notesOld}; PRAGMA user_version=3;`],
+    ]) {
+      const file = make(name, sql);
+      const before = sha(file);
+      precheckVersionedSqlite({
+        found: [{ spec: spec({ baseline: 2, steps: [{ version: 3, name: '虚构', up: () => {} }] }), file }],
+        unresolved: [],
+      });
+      assert.equal(sha(file), before, name + '：文件不变');
+    }
   } finally {
     f.done();
   }
@@ -232,7 +292,7 @@ test('配置库登记表：打开过的位置、主人模块登记的默认位�
     make('PRAGMA user_version=0');
     const home = defaultAccountPath();
     const existed = existsSync(home);
-    assert.deepEqual(checkVersionedSqlite(candidate, home), { label: '账号库', version: 0, baseline: 1, latest: 1, state: 'empty' });
+    assert.deepEqual(checkVersionedSqlite(candidate, home), { label: '账号库', version: 0, baseline: 1, latest: accountsNow(), state: 'empty' });
     assert.equal(existsSync(home), existed, '认库不建文件');
     assert.equal(checkVersionedSqlite(candidate, join(f.dir, 'nobody.sqlite')), null);
     assert.equal(existsSync(join(f.dir, 'nobody.sqlite')), false);

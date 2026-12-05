@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
 import { retryWhenBusy } from '../../modules/core/web/index.js';
-import { SERVER_BUSY_CODE, SERVER_BUSY_MESSAGE } from '../../modules/core/shared/index.js';
+import { serverBusy } from '../../modules/core/shared/index.js';
 
 const busy = () =>
-  new Response(JSON.stringify({ message: SERVER_BUSY_MESSAGE, code: SERVER_BUSY_CODE }), {
+  new Response(JSON.stringify({ message: serverBusy.message, code: serverBusy.code }), {
     status: 429,
     headers: { 'Content-Type': 'application/json', 'Retry-After': '1' },
   });
@@ -41,7 +41,7 @@ test('第二次还忙：不再发，把正忙的回答交给调用方显示', as
   const s = sender(busy, busy, ok);
   const r = await retryWhenBusy(s.send, s.wait);
   assert.equal(r.status, 429);
-  assert.equal(z.object({ message: z.string() }).parse(await r.json()).message, SERVER_BUSY_MESSAGE);
+  assert.equal(z.object({ message: z.string() }).parse(await r.json()).message, serverBusy.message);
   assert.equal(s.sent, 2);
 });
 

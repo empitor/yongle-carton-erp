@@ -1,6 +1,6 @@
 import { rows } from '../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
-import { count, isoTime, many, pageWindow, requireSuperAdmin, type Actor } from '../../core/server/index.js';
+import { count, isoTime, many, pageWindow, requireSuperAdminAccount, type Actor } from '../../core/server/index.js';
 
 /** 一条登录记录：做事的账号名从 LEFT JOIN 来，账号删了是空 */
 const eventRow = rows.auth_events.pick({ at: true, action: true }).extend({ name: rows.users.shape.name.nullable() });
@@ -53,7 +53,7 @@ export type LoginRecordFilter = { from?: string; to?: string; account?: string; 
  * 分页（默认 20，最多 50），新的在前。
  */
 export function readLoginRecords(accounts: DatabaseSync, actor: Actor | null | undefined, filter: LoginRecordFilter = {}) {
-  requireSuperAdmin(actor, '登录记录');
+  requireSuperAdminAccount(actor, '查看登录记录');
   const { account, event } = filter;
   const from = filter.from && isoTime(filter.from, '开始');
   const to = filter.to && isoTime(filter.to, '结束');

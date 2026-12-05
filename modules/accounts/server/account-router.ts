@@ -9,7 +9,9 @@ import {
 } from '../shared/index.js';
 import type { AccountLevel } from '../../core/shared/index.js';
 import { accountRows, levelGrant } from './account-db.js';
-import { AppError, exists, isLocalAdministrator, notFound, one, splitPassword } from '../../core/server/index.js';
+import {
+  AppError, exists, isLocalAdministrator, notFound, one, requireSignedIn, splitPassword,
+} from '../../core/server/index.js';
 import { authRoute, type AuthRoute, type AuthRoutesHost } from './auth-router.js';
 
 /*
@@ -22,8 +24,7 @@ type AccountRequest = NonNullable<ReturnType<typeof readRequest>>;
 
 /** 看账号列表、申请列表：登录了、是管理员就行（不用进超级管理员模式） */
 function requireAccountViewer(auth: AuthRoutesHost, req: Request) {
-  const actor = auth.actor(req);
-  if (!actor) throw new AppError('请先登录账号。', 401, 'authentication');
+  const actor = requireSignedIn(auth.actor(req));
   if (actor.role !== 'super_admin') throw new AppError('仅管理员可管理账号。', 403, 'permission');
 }
 
@@ -76,7 +77,7 @@ function userRoutes(on: AuthRoute, auth: AuthRoutesHost) {
       auth.changeCredentials(() => {
         auth.db.prepare('UPDATE users SET disabled_at=? WHERE id=?')
           .run(input.disabled ? new Date(auth.now()).toISOString() : null, id);
-        if (input.disabled) auth.revokeSessions(id);
+        if (input.disabled) auth.sessions.revoke(id);
       });
     }
     auth.event(actor.id, 'account-updated:' + id);
@@ -98,7 +99,7 @@ function userRoutes(on: AuthRoute, auth: AuthRoutesHost) {
     }
     auth.changeCredentials(() => {
       // 会话表指向账号，先清会话再删账号
-      auth.revokeSessions(id);
+      auth.sessions.revoke(id);
       auth.db.prepare("DELETE FROM account_requests WHERE kind='reset' AND name=?").run(user.name);
       // 验密码的空当里别的管理员可能已经删了它：没删到就当不存在，整段撤回、不记事件
       if (!auth.db.prepare('DELETE FROM users WHERE id=?').run(id).changes) notFound('账号不存在。');

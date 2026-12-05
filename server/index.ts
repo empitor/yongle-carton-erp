@@ -6,7 +6,7 @@ import { ProblemLog, defaultProblemLogPath } from '../modules/core/server/index.
 import { RunLog, captureProcessOutput, defaultRunLogPath, programSource } from '../modules/system/server/index.js';
 import { AiSettingsManager } from '../modules/ai/server/index.js';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
-import { SchemaError, VersionedSqliteError, scheduleDailyBackup } from '../modules/core/server/index.js';
+import { SchemaError, VersionedSqliteError, precheckVersionedSqlite, scheduleDailyBackup } from '../modules/core/server/index.js';
 import { writeSync } from 'node:fs';
 import { purgeOperationRequests, scheduleDailyCleanup } from '../modules/core/server/index.js';
 import { defaultAiSettingsPath } from '../modules/ai/server/index.js';
@@ -61,6 +61,8 @@ function opening<T>(open: () => T): T {
 
 /** 按真实目录打开各个库和服务；助手要用的一次给全 */
 function openServices(deployment: Deployment | undefined, runLog: RunLog) {
+  // 配置库一定会被拒的（比程序新、上次升级没做完、不是数据库），在建业务库之前就拒绝，不留下一个新建的空业务库
+  opening(() => precheckVersionedSqlite());
   const store = opening(() => new Store());
   const problems = opening(() => new ProblemLog(defaultProblemLogPath()));
   const auth = opening(

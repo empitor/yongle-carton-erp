@@ -60,7 +60,7 @@ const ROUTE_LIMITS = { segments: 2, segmentChars: 30, pathChars: 80 };
 
 /**
  * 记录里存的地址：不存原样（地址可以被人写成任意文字），只按路由留 /api 加前两段，
- * 每段只留小写字母、数字、-，整串 80 字以内；第一段不是已知接口的只记 /api。
+ * 每段只留小写字母、数字、-、_（档案名 stock_items 这类），整串 80 字以内；第一段不是已知接口的只记 /api。
  */
 export function routePath(path: string): string {
   const parts = path
@@ -70,7 +70,7 @@ export function routePath(path: string): string {
     .split('/')
     .filter(Boolean)
     .slice(0, ROUTE_LIMITS.segments)
-    .map((p) => p.replace(/[^a-z0-9-]/g, '').slice(0, ROUTE_LIMITS.segmentChars))
+    .map((p) => p.replace(/[^a-z0-9_-]/g, '').slice(0, ROUTE_LIMITS.segmentChars))
     .filter(Boolean);
   return parts.length && knownRoots.has(parts[0]) ? ('/api/' + parts.join('/')).slice(0, ROUTE_LIMITS.pathChars) : '/api';
 }

@@ -28,7 +28,7 @@ const firstSucceeded = async (r: Response) => batchAnswer.parse(await r.json()).
 function seedAccounts(authFile: string) {
   const salt = 'fictional-salt',
     passwordHash = scryptSync(password, salt, 64).toString('hex'),
-    permissions = JSON.stringify(['business:edit', 'import:execute', 'import:restore']);
+    permissions = JSON.stringify(['business:edit', 'import:execute']);
   const adminDb = new DatabaseSync(authFile);
   const addUser = adminDb.prepare('INSERT INTO users(id,name,salt,password_hash,permissions,role) VALUES(?,?,?,?,?,?)');
   addUser.run(randomUUID(), '原管理员', salt, passwordHash, permissions, 'super_admin');

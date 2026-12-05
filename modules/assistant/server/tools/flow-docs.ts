@@ -6,7 +6,8 @@ import type { Actor } from '../../../core/server/index.js';
 import { flowForAssistant, dailyQuerySchema } from '../../../flow/shared/index.js';
 import { flowActions, WarehouseDaily, documentCorrections } from '../../../flow/server/index.js';
 import type { ToolPlan } from '../plan-rules.js';
-import { fail, idAndInput, positive, requireActor, type ToolContext } from './context.js';
+import { fail, idAndInput, positive, type ToolContext } from './context.js';
+import { requireSignedIn } from '../../../core/server/index.js';
 import { planTool, readTool } from './define.js';
 import {
   buildCancel,
@@ -45,7 +46,7 @@ export const flowDocTools = [
       schema: dailyQuerySchema,
     },
     (ctx, v, who) => {
-      requireActor(who);
+      requireSignedIn(who);
       return new WarehouseDaily(ctx.store).get(v);
     },
   ),
@@ -77,7 +78,7 @@ export const flowDocTools = [
         .refine((x) => !!x.stockId !== !!x.productId, PICK_ONE_STOCK),
     },
     (ctx, v, who) => {
-      requireActor(who);
+      requireSignedIn(who);
       // 结构上的检查保证二者有一个；和人工接口同一份数据（modules/operations/server/stock/stock-batches.ts），不另写查询
       const stockId = v.stockId ?? (v.productId ? ctx.ops.finishedStockOfProduct(v.productId) : fail(PICK_ONE_STOCK));
       return ctx.ops.stockItemBatches(stockId, { allDepleted: v.allDepleted });

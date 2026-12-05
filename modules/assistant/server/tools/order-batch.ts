@@ -4,7 +4,8 @@ import type { Actor } from '../../../core/server/index.js';
 import { OrderBatchService } from '../../../operations/server/index.js';
 import { dateSchema, pageHref, quantityText, quantityString } from '../../../core/shared/index.js';
 import type { ToolPlan } from '../plan-rules.js';
-import { uuid, fail, idAndInput, positive, requireActor, type ToolContext } from './context.js';
+import { uuid, fail, idAndInput, positive, type ToolContext } from './context.js';
+import { requireSignedIn } from '../../../core/server/index.js';
 import { planTool, readTool } from './define.js';
 import { rehearse } from '../../../core/server/index.js';
 import {
@@ -37,7 +38,7 @@ export const orderBatchTools = [
       description: '看合并订货单：几张采购单要合成一份订货单导出前用，先看合并后的样子。传同一供应商的几张采购单 id，返回合并后的行（row 行号）、各单版本和默认到货安排；已在订货单里的返回整份。只读。',
       schema: z.strictObject({ purchaseIds: z.array(positive).min(1).max(MAX_BATCH_PURCHASES) }),
     },
-    (ctx, v, who) => aiBatch(new OrderBatchService(ctx.store).draft(v.purchaseIds, requireActor(who))),
+    (ctx, v, who) => aiBatch(new OrderBatchService(ctx.store).draft(v.purchaseIds, requireSignedIn(who))),
   ),
   readTool(
     {
@@ -46,7 +47,7 @@ export const orderBatchTools = [
       schema: z.strictObject({ supplierId: positive.optional(), purchaseId: positive.optional() }),
     },
     (ctx, v, who) => {
-      requireActor(who);
+      requireSignedIn(who);
       // 和到货页“待到货”同一个口径（views.openBatches：先在库里按供应商、采购单和还没到齐圈出来再组装，带到货单）
       return { batches: ctx.ops.views.openBatches(v).map(aiBatch), url: pageHref('warehouse', { arrivals: true }) };
     },
@@ -58,7 +59,7 @@ export const orderBatchTools = [
       schema: z.strictObject({ id: positive.optional(), purchaseId: positive.optional() }),
     },
     (ctx, v, who) => {
-      requireActor(who);
+      requireSignedIn(who);
       const batches = new OrderBatchService(ctx.store);
       const id = v.id ?? (v.purchaseId ? batches.batchIdOf(v.purchaseId) : fail('请传订货单id或purchaseId。'));
       return id === null ? null : aiBatch(ctx.ops.views.batch(id));

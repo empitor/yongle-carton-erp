@@ -6,7 +6,8 @@ import { pageHref, quantityString } from '../../../core/shared/index.js';
 import { finishedIdsOfProducts, orderIdsOfProducts } from '../../../operations/server/index.js';
 import { flowForAssistant, pendingByOrderLine } from '../../../flow/shared/index.js';
 import { flowReads } from '../../../flow/server/index.js';
-import { fail, positive, requireActor, type ToolContext } from './context.js';
+import { fail, positive, type ToolContext } from './context.js';
+import { requireSignedIn } from '../../../core/server/index.js';
 import { readTool } from './define.js';
 
 /** 一次安排生产最多几张订单 */
@@ -54,7 +55,7 @@ function deliverySources(ctx: ToolContext, v: z.output<typeof deliveryPlanSchema
 
 /** 按编号取库存品、订单、客户和待送货单，交给和人工“安排送货”窗口同一份的 deliveryPlan 算，再补上单号、名称给模型看 */
 function planDelivery(ctx: ToolContext, v: z.output<typeof deliveryPlanSchema>, who: Actor | null | undefined) {
-  requireActor(who);
+  requireSignedIn(who);
   const { items, orders } = deliverySources(ctx, v);
   const customerIds = [...new Set(orders.map((o) => o.customerId).filter((id): id is number => id != null))];
   const customers = sales(ctx.store).customers(true, customerIds);
@@ -90,7 +91,7 @@ function planDelivery(ctx: ToolContext, v: z.output<typeof deliveryPlanSchema>, 
 }
 
 function planProduction(ctx: ToolContext, v: z.output<typeof productionPlanSchema>, who: Actor | null | undefined) {
-  requireActor(who);
+  requireSignedIn(who);
   const orders = trackOrders(ctx.store, sales(ctx.store).ordersByIds(v.orderIds));
   // 算法只看这些订单产品的成品可用，只读这几种成品（和 delivery.plan 同一个读法）
   const productIds = [...new Set(orders.flatMap((o) => o.lines.map((l) => Number(l.productId))))];

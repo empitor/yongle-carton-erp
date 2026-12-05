@@ -11,7 +11,8 @@ import { financeForModel } from '../../finance/shared/index.js';
 import { financeOnlyAccount, financeOnlyToolAllowed } from '../../core/shared/index.js';
 import { localOnlyMessage, localOnlyPlan, type ToolPlan } from './plan-rules.js';
 import { planStamp } from './card-stamp.js';
-import { requireActor, type ReadExtra, type ToolContext, type ToolServices } from './tools/context.js';
+import type { ReadExtra, ToolContext, ToolServices } from './tools/context.js';
+import { requireSignedIn } from '../../core/server/index.js';
 import type { CheckedCall } from './tools/define.js';
 import { recordLink, type Module } from './tools/modules.js';
 import { moduleOfPageRecord, snapshotForModel } from './tools/page-record.js';
@@ -93,7 +94,7 @@ export class AssistantTools {
   /** 各领域的读取各自做身份检查；没有读取函数的先要求登录，再报没注册。 */
   private readWith(call: CheckedCall | undefined, who: Who, extra?: ReadExtra) {
     if (call?.read) return call.read(this.ctx, who, extra);
-    requireActor(who);
+    requireSignedIn(who);
     throw new AppError('未注册的只读工具。', 403);
   }
   /**

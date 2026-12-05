@@ -6,7 +6,8 @@ import { DAY_MS, MINUTE_MS, PROBLEM_TEXT, errorMessage } from '../../shared/inde
 import { count, many } from '../storage/sqlite/sql.js';
 import { openVersionedSqlite } from '../backup/versioned-sqlite.js';
 import { problemLogDatabase } from './schema/problems.js';
-import { isSuperAdmin, isoTime, pageWindow, RECORD_PAGE, requireSignedIn } from './reading.js';
+import { canEnterSuperMode, requireSignedIn } from '../http/permissions.js';
+import { isoTime, pageWindow, RECORD_PAGE } from './reading.js';
 import { safeText } from './redact.js';
 import type { ProblemCategory } from './problem-kinds.js';
 
@@ -148,5 +149,5 @@ export class ProblemLog {
  */
 export function readRecentProblems(log: ProblemLog, actor: Actor | null | undefined, filter: ProblemFilter = {}) {
   const who = requireSignedIn(actor);
-  return log.list(isSuperAdmin(who) ? filter : { ...filter, account: who.name });
+  return log.list(canEnterSuperMode(who) ? filter : { ...filter, account: who.name });
 }

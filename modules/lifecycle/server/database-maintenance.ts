@@ -5,7 +5,7 @@ import { exists, isLocalAdministrator } from '../../core/server/index.js';
 import { AppError, assertPreviewCurrent } from '../../core/server/index.js';
 import { beforeRecordDeleted, deletionOps } from '../../core/server/index.js';
 import type { DeletionContext, DeletionRow } from '../../core/server/index.js';
-import { audit, deletedRecords, isSuperMode, superModeDenied } from '../../core/server/index.js';
+import { audit, deletedRecords, isSuperMode, requireSignedIn, superModeDenied } from '../../core/server/index.js';
 import { inventoryEffectText } from './deletion-summary.js';
 import { textOf } from '../../core/server/index.js';
 import { planDeletion } from './deletion-plan.js';
@@ -48,18 +48,18 @@ export class DatabaseMaintenanceService {
       );
     if (who && (isLocalAdministrator(who) || isSuperMode(who))) return { actor: who, draftsOnly };
     if (draftsOnly && who?.permissions.includes('business:edit')) return { actor: who, draftsOnly };
-    if (!who) throw new AppError('请先登录管理账号。', 401, 'authentication');
+    const signedIn = requireSignedIn(who);
     // 选的全是还没核对的单据：缺的是编辑权限（只读、财务账号），和超级管理员模式无关，按实际原因说
     if (draftsOnly)
       throw new AppError('删除还没核对的单据要有业务编辑权限，当前账号没有这个权限。', 403, 'permission');
     // 其余要超级管理员模式：进不了模式的账号（业务员、只读、财务）直接说没有权限，不叫人去系统维护；
     // 没进模式的超级管理员提示去“系统维护”进入。分法和类别见 modules/core/server/http/permissions.ts 的 superModeDenied
     throw flowModule
-      ? superModeDenied(who, '删除已核对的单据', {
-          permission: who.permissions.includes('business:edit') ? '还没核对的单据可以直接删' : undefined,
+      ? superModeDenied(signedIn, '删除已核对的单据', {
+          permission: signedIn.permissions.includes('business:edit') ? '还没核对的单据可以直接删' : undefined,
           superMode: '还没核对的单据有编辑权限就能直接删',
         })
-      : superModeDenied(who, '删除客户、产品、订单、采购单和库存品');
+      : superModeDenied(signedIn, '删除客户、产品、订单、采购单和库存品');
   }
   private deletionActor(who: Actor | null | undefined, raw: unknown): Actor {
     return this.deletionAccess(who, raw).actor;

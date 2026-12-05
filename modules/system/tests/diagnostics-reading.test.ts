@@ -12,7 +12,7 @@ import {
   defaultDbPath,
   type Actor,
   type AppError,
-  redactSecrets,
+  safeText,
   ProblemLog,
   readRecentProblems,
 } from '../../core/server/index.js';
@@ -26,6 +26,8 @@ import { readLoginRecords } from '../../accounts/server/index.js';
 const boss: Actor = pageActor({ id: 'a1', name: '虚构管理员', permissions: [], role: 'super_admin' });
 const clerk: Actor = pageActor({ id: 's1', name: '虚构业务员', permissions: ['business:edit'], role: 'admin' });
 const hex64 = 'ab12'.repeat(16);
+/** 只看打码（诊断记录的写法 safeText，不截断） */
+const redacted = (text: string) => safeText(text, Infinity);
 
 test('打码：口令、令牌、密钥、页面凭证、会话、网址里的账号口令都遮掉，编号和普通文字不动', () => {
   const cases: [string, string][] = [
@@ -39,7 +41,7 @@ test('打码：口令、令牌、密钥、页面凭证、会话、网址里的�
     ['凭证 ' + hex64, '凭证 ***'],
     ['连 https://user:Fictional@db.example.com/x', '连 https://***@db.example.com/x'],
   ];
-  for (const [input, expected] of cases) assert.equal(redactSecrets(input), expected, input);
+  for (const [input, expected] of cases) assert.equal(redacted(input), expected, input);
   // 安全审查（低-2）找出来漏过的样子：每条打码后都不能再带原来的机密
   const leaked: [string, RegExp][] = [
     ['aes: Qx7/9fK2mZ1pLw3/Tn8vB5cR0yH/6dJ4sG2aXe9/uI=', /Tn8vB5cR0yH|9fK2mZ1p/],
@@ -55,12 +57,12 @@ test('打码：口令、令牌、密钥、页面凭证、会话、网址里的�
     ['tokenless ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmn', /ABCDEFGHIJ/],
     ['MIIEvQIBADANBgkqhkiG9w0BAQEFAASC/BKcwggSjAgEAAoIBAQC7', /BKcwggSj|MIIEvQIB/],
   ];
-  for (const [input, secret] of leaked) assert.doesNotMatch(redactSecrets(input), secret, input);
+  for (const [input, secret] of leaked) assert.doesNotMatch(redacted(input), secret, input);
   // 短名字单独成词才遮：错误码、路径不受影响
   for (const kept of ['errcode=19', 'modules/core/server/diagnostics/request-recorder', 'monkey patch'])
-    assert.equal(redactSecrets(kept), kept);
+    assert.equal(redacted(kept), kept);
   const plain = '订单 550e8400-e29b-41d4-a716-446655440000 保存失败：modules/flow/server/service.ts:120';
-  assert.equal(redactSecrets(plain), plain);
+  assert.equal(redacted(plain), plain);
 });
 
 test('运行日志：写入前打码、超过上限换文件只留两份、看最近 N 行、按文字和时间找；只给超级管理员', () => {

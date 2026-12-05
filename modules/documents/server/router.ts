@@ -122,10 +122,9 @@ function exportRoutes({ router, on, service, actor }: Routes) {
 export function documentsRouter(store: Store, auth?: RequestAuth) {
   const router = Router();
   const actor = (req: Request, write = false) => {
-    if (!auth) throw new AppError('请先登录。', 401);
-    // 写接口的页面凭证装配层已经统一查过；读接口带 write=true 的在这里补查
-    if (write && req.method === 'GET') auth.requireCsrf(req);
-    return requirePermission(auth.actor(req), 'business:edit');
+    // 没装账号体系的当没登录（requirePermission 拒）。写接口的页面凭证装配层已经统一查过；读接口带 write=true 的在这里补查
+    if (write && req.method === 'GET') auth?.requireCsrf(req);
+    return requirePermission(auth?.actor(req), 'business:edit');
   };
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');

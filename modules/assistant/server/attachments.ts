@@ -4,7 +4,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Store } from '../../core/server/index.js';
 import type { Actor } from '../../core/server/index.js';
-import { AppError, count, exists, inSavepoint, many, one, parseStoredJson } from '../../core/server/index.js';
+import {
+  AppError, count, exists, inSavepoint, many, one, parseStoredJson, requireSignedIn,
+} from '../../core/server/index.js';
 import { attachmentKinds, attachmentLimitMb, attachmentLimits } from '../../core/shared/index.js';
 import type { AssistantAttachment } from '../shared/index.js';
 import { validateAttachment } from '../../core/server/index.js';
@@ -45,22 +47,22 @@ export class AssistantAttachments {
     if (!row) throw new AppError('会话不存在或无权访问。', 404);
     return row.document;
   }
-  private owner(thread: string, actor: Actor | null | undefined) {
-    if (!actor) throw new AppError('请先登录。', 401);
+  private owner(thread: string, who: Actor | null | undefined) {
+    const actor = requireSignedIn(who);
     if (!exists(this.store.db, 'SELECT id FROM assistant_threads WHERE id=? AND user_id=?', z.uuid().parse(thread), actor.id))
       throw new AppError('会话不存在或无权访问。', 404);
     return actor;
   }
-  private row(id: string, actor: Actor | null | undefined): PublicRow {
-    if (!actor) throw new AppError('请先登录。', 401);
+  private row(id: string, who: Actor | null | undefined): PublicRow {
+    const actor = requireSignedIn(who);
     const r = one(this.store.db, publicRow, 'SELECT ' + publicColumns + ' FROM assistant_attachments WHERE id=? AND user_id=?', z.uuid().parse(id), actor.id);
     if (!r) throw new AppError('附件不存在或无权访问。', 404);
     this.owner(r.thread_id, actor);
     return r;
   }
   /** 带原件读一份（交给模型、给人下载） */
-  private withContent(id: string, actor: Actor | null | undefined) {
-    if (!actor) throw new AppError('请先登录。', 401);
+  private withContent(id: string, who: Actor | null | undefined) {
+    const actor = requireSignedIn(who);
     const r = one(this.store.db, contentRow, 'SELECT * FROM assistant_attachments WHERE id=? AND user_id=?', z.uuid().parse(id), actor.id);
     if (!r) throw new AppError('附件不存在或无权访问。', 404);
     this.owner(r.thread_id, actor);
@@ -251,8 +253,8 @@ export class AssistantAttachments {
       return { cancelled: true };
     });
   }
-  remove(id: string, who: Actor | null | undefined) {
-    if (!who) throw new AppError('请先登录。', 401);
+  remove(id: string, actor: Actor | null | undefined) {
+    const who = requireSignedIn(actor);
     const r = this.row(id, who);
     if (!r.deleted_at) {
       inSavepoint(this.store.db, () => {

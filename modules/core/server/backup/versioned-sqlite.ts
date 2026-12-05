@@ -13,7 +13,9 @@ import {
   latestOf,
   rememberOpened,
   specAt,
+  registeredHomes,
   stateOf,
+  type ResolvedHomes,
   type SeenVersion,
   type VersionedSqliteSpec,
   type VersionedSqliteState,
@@ -112,6 +114,15 @@ function unreadableAdvice(error: unknown) {
     return '文件不是 SQLite 数据库，或者已经损坏。请从备份恢复这个文件，或把它移走保存后再启动。';
   return '文件读不出来。请检查文件和目录的读写权限。';
 }
+/** 读不出来时的拒绝：打开、拿写锁、预检共用一个说法 */
+const unreadable = (spec: VersionedSqliteSpec, file: string, error: unknown) =>
+  new VersionedSqliteError(`${spec.label}不能打开：${unreadableAdvice(error)}（${errorMessage(error)}）` + closing(file));
+/** 比程序新时的拒绝：打开和预检共用一个说法 */
+const newer = (spec: VersionedSqliteSpec, version: number, file: string) =>
+  new VersionedSqliteError(
+    `${spec.label}比当前程序新，不能打开：它是第 ${version} 版，当前程序最多支持第 ${latestOf(spec)} 版，多半是程序被换回了旧版本。请换回新版本的程序再启动。` +
+      closing(file),
+  );
 
 /** 退回事务。退回失败时要报的是原来的错；没退回成的改动留在日志里，下次打开时 SQLite 会自己退回 */
 function rollback(db: DatabaseSync) {
@@ -128,7 +139,7 @@ function lockOrRefuse(o: Opening) {
   try {
     o.db.exec('BEGIN IMMEDIATE');
   } catch (error) {
-    throw new VersionedSqliteError(`${o.spec.label}不能打开：${unreadableAdvice(error)}（${errorMessage(error)}）` + closing(o.file));
+    throw unreadable(o.spec, o.file, error);
   }
 }
 /** 拿到写锁后再看一眼：两次看之间被别的程序改过，就不能照原来的判断做 */
@@ -267,10 +278,7 @@ function settle(o: Opening) {
     case 'current':
       return true;
     case 'newer':
-      throw new VersionedSqliteError(
-        `${o.spec.label}比当前程序新，不能打开：它是第 ${seen.version} 版，当前程序最多支持第 ${latestOf(o.spec)} 版，多半是程序被换回了旧版本。请换回新版本的程序再启动。` +
-          closing(o.file),
-      );
+      throw newer(o.spec, seen.version, o.file);
     case 'legacy':
       // 旧库在打开前已经删掉；别的程序刚好在这一刻放进来旧库，不在这里删
       throw new VersionedSqliteError(
@@ -295,6 +303,33 @@ function openFile(file: string, spec: VersionedSqliteSpec) {
   }
 }
 
+/**
+ * 启动时开业务库之前用：把登记过的默认位置都看一眼，打开时一定会拒绝的（上次升级没做完、比程序新、不是数据库或已损坏）
+ * 先按打开时同样的说法拒绝，免得配置库被拒时已经新建了一个空业务库。只读：文件一个字节不动、不建目录。
+ * 放过的照旧由打开时处理：不存在的（打开时新建）、比基线旧的（打开时删掉重建）、要升级的；读的时候被占用、
+ * 有没退回的日志这类读不出来的也放过（打开时会等锁、会退回日志，不一定被拒）；算不出位置的也放过（打开时报）。
+ */
+export function precheckVersionedSqlite(homes: ResolvedHomes = registeredHomes()) {
+  for (const { spec, file } of homes.found) {
+    refuseUnfinished(file, spec);
+    if (!existsSync(file)) continue;
+    let seen: SeenVersion;
+    try {
+      const db = new DatabaseSync(file, { readOnly: true });
+      try {
+        seen = inspect(db);
+      } finally {
+        db.close();
+      }
+    } catch (error) {
+      const code = sqliteCode(error);
+      if (code === SQLITE_CODE.corrupt || code === SQLITE_CODE.notADatabase) throw unreadable(spec, file, error);
+      continue;
+    }
+    if (stateOf(seen, spec) === 'newer') throw newer(spec, seen.version, file);
+  }
+}
+
 /** 打开一个配置库并带到当前版本（规则见文件开头）。':memory:' 也能用（每次都是空库，直接建）。 */
 export function openVersionedSqlite(file: string, spec: VersionedSqliteSpec): DatabaseSync {
   const steps = checkedSteps(spec);
@@ -308,7 +343,7 @@ export function openVersionedSqlite(file: string, spec: VersionedSqliteSpec): Da
     try {
       inspect(db);
     } catch (error) {
-      throw new VersionedSqliteError(`${spec.label}不能打开：${unreadableAdvice(error)}（${errorMessage(error)}）` + closing(file));
+      throw unreadable(spec, file, error);
     }
     spec.configure?.(db);
     const o = { db, file, spec, steps };

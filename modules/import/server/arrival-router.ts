@@ -16,11 +16,7 @@ import { aiFailureMessage, replyAi } from './ai-stream.js';
 export function arrivalRouter(manager: ImportManager, operator: Operator, receiptAi: ReceiptAi) {
   const router = Router(),
     on = route<ImportsApi>(router, '/ai/imports');
-  const actor = (req: Request): Actor => {
-    const who = operator(req);
-    if (!who) throw new AppError('请登录有业务编辑权限的账号。', 403);
-    return requirePermission(who, 'business:edit');
-  };
+  const actor = (req: Request): Actor => requirePermission(operator(req), 'business:edit');
   on('POST /ai/imports/:id/arrival/link', ({ param, body, req }) => {
     actor(req);
     const workspace = manager.get(param('id'));

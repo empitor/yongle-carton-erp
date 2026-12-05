@@ -30,6 +30,7 @@ export {
   includeArchivedForRecord,
   isSuperMode,
   requirePermission,
+  requireSignedIn,
   requireSuperAdminAccount,
   requireSuperModeFor,
   superModeDenied,
@@ -47,7 +48,7 @@ export { assertPreviewCurrent, previewDigest } from './storage/preview-digest.js
 export { peekSequence, takeSequence } from './storage/sequences.js';
 export { scheduleDailyCleanup } from './backup/cleanup.js';
 export { openEventStream, pipeBytes, watchDisconnect } from './http/stream.js';
-export { openVersionedSqlite } from './backup/versioned-sqlite.js';
+export { openVersionedSqlite, precheckVersionedSqlite } from './backup/versioned-sqlite.js';
 export { VersionedSqliteError, registerVersionedSqlite } from './backup/versioned-sqlite-spec.js';
 export type { VersionedSqliteSpec } from './backup/versioned-sqlite-spec.js';
 // 补丁回滚、换回旧程序以后把配置库换回升级前的备份（维护命令行 revert-config-upgrades 用）
@@ -61,9 +62,9 @@ export { errorReason, problemCategories } from './diagnostics/problem-kinds.js';
 export { recordFailedRequests } from './diagnostics/request-recorder.js';
 export { pageProblemRouter } from './diagnostics/page-problems.js';
 export { defaultProblemLogPath, programRoot } from './diagnostics/paths.js';
-export { isoTime, pageWindow, requireSuperAdmin } from './diagnostics/reading.js';
+export { isoTime, pageWindow } from './diagnostics/reading.js';
 export type { PageSize } from './diagnostics/reading.js';
-export { clip, redactCodeSecrets, redactSecrets } from './diagnostics/redact.js';
+export { safeCodeText, safeText } from './diagnostics/redact.js';
 // 各模块从自己的 schema/rows.ts 取行结构，在读库时用 one、many、exists、count 校验（sql.ts）
 export { count, exists, many, one } from './storage/sqlite/sql.js';
 // 库里读出来的数据（行、JSON 列）不合结构：抛 StoredDataError（回 500、记日志），单据内容等 JSON 列用 parseStoredJson 读

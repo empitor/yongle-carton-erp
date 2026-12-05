@@ -5,7 +5,7 @@ import { AuthManager } from '../server/index.js';
 import type { AuthOptions } from '../server/auth.js';
 import { Store, count, clientNetwork, Throttle } from '../../core/server/index.js';
 import { HashQueue } from '../server/hash-queue.js';
-import { SERVER_BUSY_CODE, SERVER_BUSY_MESSAGE } from '../../core/shared/index.js';
+import { serverBusy } from '../../core/shared/index.js';
 import { hashGate } from './hash-gate.js';
 import { cookieOf, startProxied, testAdmin } from '../../../tests/support/http-fixture.js';
 
@@ -185,7 +185,7 @@ test('登录：同一网段同时发来一批，同时只算 2 个，其余回�
   try {
     const results = await Promise.all(Array.from({ length: 10 }, () => s.login('192.0.2.30')));
     assert.equal(results.filter((r) => r.code === 401).length, 2);
-    assert.equal(results.filter((r) => r.value.code === SERVER_BUSY_CODE).length, 8);
+    assert.equal(results.filter((r) => r.value.code === serverBusy.code).length, 8);
     // 只算了 2 次输错：还能再错 3 次才被限流
     const codes: number[] = [];
     for (let i = 0; i < 4; i++) codes.push((await s.login('192.0.2.30')).code);
@@ -253,7 +253,7 @@ test('登录：核对密码的队伍满了回 429“服务器正忙”、带 Ret
     await gate.reached(before + 1);
     const busy = await s.login('192.0.2.70', name(1));
     assert.equal(busy.code, 429);
-    assert.deepEqual(busy.value, { message: SERVER_BUSY_MESSAGE, code: SERVER_BUSY_CODE });
+    assert.deepEqual(busy.value, { message: serverBusy.message, code: serverBusy.code });
     assert.equal(busy.headers['retry-after'], '1');
     assert.equal(gate.calls, before + 1, '没排上的没算哈希');
     gate.release();
@@ -287,7 +287,7 @@ test('普通道被没登录的登录占满时，本机入口（维护通道）�
     const anonymous = [s.login('198.51.100.1'), s.login('198.51.100.2')];
     await gate.reached(before + 1);
     await until(() => queue.queued.open === 1);
-    assert.equal((await s.login('198.51.100.3')).value.code, SERVER_BUSY_CODE, '普通道满了');
+    assert.equal((await s.login('198.51.100.3')).value.code, serverBusy.code, '普通道满了');
     const local = s.p.call(s.p.localPort, '/auth/login', { body: testAdmin });
     const enter = s.p.call(s.p.proxyPort, '/auth/super-admin/enter', { body: { password: testAdmin.password }, headers: s.from('192.0.2.90'), cookie });
     await until(() => queue.queued.priority === 2);
@@ -314,7 +314,7 @@ test('验证本人密码：优先道也满了时回“服务器正忙”，不�
     await gate.reached(before + 1);
     const busy = await enter('Fictional-wrong-password');
     assert.equal(busy.code, 429);
-    assert.equal(busy.value.code, SERVER_BUSY_CODE);
+    assert.equal(busy.value.code, serverBusy.code);
     gate.release();
     await other;
     for (let i = 0; i < 4; i++) assert.equal((await enter('Fictional-wrong-password')).code, 401);
@@ -334,7 +334,7 @@ test('登录：输错计数表满了，新来的回“服务器正忙”、不�
     assert.equal((await s.login('192.0.2.80')).code, 401);
     const other = await s.login('192.0.2.81', { name: '虚构别人', password: 'Fictional-wrong-password' });
     assert.equal(other.code, 429);
-    assert.deepEqual(other.value, { message: SERVER_BUSY_MESSAGE, code: SERVER_BUSY_CODE });
+    assert.deepEqual(other.value, { message: serverBusy.message, code: serverBusy.code });
     assert.equal(gate.calls, before + 1);
     for (let i = 0; i < 4; i++) assert.equal((await s.login('192.0.2.80')).code, 401);
     assert.equal((await s.login('192.0.2.80')).value.message, '尝试次数过多，请5分钟后重试。', '旧的计数没丢');

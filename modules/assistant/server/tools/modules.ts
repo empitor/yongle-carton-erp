@@ -12,7 +12,8 @@ import { flowEntityPrefix } from '../../../operations/shared/index.js';
 import { assistantModules, stockKindOf, type AssistantModule } from '../../shared/index.js';
 import { DataManagementService } from '../../../admin/server/index.js';
 import { operationsForAssistant, operationsReads } from '../../../operations/server/index.js';
-import { requireActor, type ToolContext } from './context.js';
+import type { ToolContext } from './context.js';
+import { requireSignedIn } from '../../../core/server/index.js';
 
 export type Module = AssistantModule;
 export const moduleSchema = z.enum(assistantModules);
@@ -119,7 +120,7 @@ export const recordVersion = (r: ModuleRecord) => ('version' in r ? r.version : 
 
 export function recordRows<M extends Module>(ctx: ToolContext, module: M, actor: Actor, archived?: boolean): ModuleRows[M];
 export function recordRows(ctx: ToolContext, module: Module, actor: Actor, archived = false): ModuleRows[Module] {
-  requireActor(actor);
+  requireSignedIn(actor);
   if (isBusinessModule(module)) return businessRowsOf(ctx, module, archived);
   switch (module) {
     case 'raw_inventory':
@@ -171,7 +172,7 @@ export function recordRow(ctx: ToolContext, module: Module, actor: Actor, archiv
  */
 export function recordRowsByIds<M extends Module>(ctx: ToolContext, module: M, actor: Actor, archived: boolean, wanted: readonly (number | string)[]): (ModuleRecords[M] | undefined)[];
 export function recordRowsByIds(ctx: ToolContext, module: Module, actor: Actor, archived: boolean, wanted: readonly (number | string)[]): (ModuleRecord | undefined)[] {
-  requireActor(actor);
+  requireSignedIn(actor);
   if (module === 'movements') return wanted.map((id) => movementRow(ctx, String(id)));
   const numbers = [...new Set(wanted.map(numericId).filter((n) => n !== null))];
   const found = new Map<number, ModuleRecord>();

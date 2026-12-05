@@ -11,7 +11,7 @@ import {
   type DocumentTemplate,
   type DocumentTemplateState,
 } from '../shared/index';
-import { errorMessage } from '../../core/shared/index';
+import { errorMessage, signedOutMessage } from '../../core/shared/index';
 import BusinessFormPreview from './BusinessFormPreview';
 import { WordFilePreview, type WordFile } from './export-file';
 import { MenuItem, MoreMenu, Segmented } from '../../core/web/index';
@@ -22,8 +22,6 @@ import TemplateForm from './TemplateForm';
 const MAX_TEMPLATES = 12;
 /** 复制模板时原名称最多留几个字（后面接“ 副本”） */
 const COPY_NAME_CHARS = 50;
-/** 没登录时这一页说的话 */
-const signedOutNotice = '请先登录管理账号。';
 
 const cleanSignatures = <T extends { signatures: string[] }>(t: T): T => ({
   ...t,
@@ -78,7 +76,7 @@ function useTemplateSettings() {
     return action.run(job);
   };
   const sample = async (t: DocumentTemplate, format: 'docx' | 'xlsx', display = false) => {
-    if (!auth) throw new Error(signedOutNotice);
+    if (!auth) throw new Error(signedOutMessage);
     const response = await documentTemplateSample(auth.csrf, cleanSignatures(t), format);
     const bytes = await response.arrayBuffer();
     if (display) setWord({ bytes, exportId: crypto.randomUUID() });
@@ -245,7 +243,7 @@ export default function DocumentTemplateSettings() {
     });
   return (
     <div className="adm-template">
-      {!s.auth?.actor && <p className="adm-muted">{signedOutNotice}</p>}
+      {!s.auth?.actor && <p className="adm-muted">{signedOutMessage}</p>}
       <FormMessage>{s.action.error || s.loadError}</FormMessage>
       <FormMessage tone="info">{s.message}</FormMessage>
       {state && template && (

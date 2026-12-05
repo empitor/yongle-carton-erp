@@ -1,6 +1,8 @@
 import { sales, salesReads, trackOrders } from '../../sales/server/index.js';
 import { z } from 'zod';
-import { AppError, parseStoredJson, registries, type Actor, type Store } from '../../core/server/index.js';
+import {
+  AppError, parseStoredJson, registries, requireSignedIn, type Actor, type Store,
+} from '../../core/server/index.js';
 import { auditSourceNames, financeOnlyAccount } from '../../core/shared/index.js';
 import { businessRecords } from '../../lifecycle/server/index.js';
 import { flowKinds, isFlowKind, recordKinds } from '../../flow/shared/index.js';
@@ -46,8 +48,7 @@ export function auditTrail(
 
 /** 能看业务记录的人就能看它的关联和修改历史（只读账号也行，用户定的）；纯财务账号看不到业务记录。页面和助手都用这一个判断。 */
 export function requireRecordReader(who: Actor | null | undefined) {
-  if (!who) throw new AppError('请先登录管理账号。', 401, 'authentication');
-  if (financeOnlyAccount(who)) throw new AppError('当前账号没有执行此操作的权限。', 403, 'permission');
+  if (financeOnlyAccount(requireSignedIn(who))) throw new AppError('当前账号没有执行此操作的权限。', 403, 'permission');
 }
 
 /** 能列进“关联记录”的一条：档案、订单、采购单、库存品、单据都有的几项，单据和订单另有显示状态用的几项 */

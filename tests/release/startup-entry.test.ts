@@ -2,8 +2,9 @@
 // 这两条只有起子进程才测得到，放 tests/release/；目录都指到临时目录、端口随机（PORT=0），碰不到真实数据和正式实例。
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { legacyDatabase, sha256, workspace } from '../support/schema-fixture.js';
@@ -32,23 +33,33 @@ const run = (dir: string, args: string[], timeout: number) =>
     child.on('close', (status) => (clearTimeout(timer), done({ status, stdout, stderr, timedOut })));
   });
 
-// 两个进程在第一条测试开始时一起起，各条测试只等自己那个
-const old = workspace('erp-entry-old-'), imported = workspace('erp-entry-import-');
-let runs: { refused: ReturnType<typeof run>; loaded: ReturnType<typeof run>; hash: string } | undefined;
+// 三个进程在第一条测试开始时一起起，各条测试只等自己那个
+const old = workspace('erp-entry-old-'), imported = workspace('erp-entry-import-'), newer = workspace('erp-entry-newer-');
+/** 比程序新的账号库（虚构）：放在默认位置，业务库目录下的 security/users.sqlite */
+const newerAccounts = join(newer.dir, 'security', 'users.sqlite');
+type Runs = { refused: ReturnType<typeof run>; loaded: ReturnType<typeof run>; newer: ReturnType<typeof run>; hash: string; newerHash: string };
+let runs: Runs | undefined;
 const started = () =>
   (runs ??= (() => {
     legacyDatabase(old.path);
+    mkdirSync(dirname(newerAccounts));
+    const db = new DatabaseSync(newerAccounts);
+    db.exec('CREATE TABLE future_table(id INTEGER PRIMARY KEY); PRAGMA user_version=999999;');
+    db.close();
     return {
       hash: sha256(old.path),
+      newerHash: sha256(newerAccounts),
       refused: run(old.dir, [entry], 120_000),
       // 万一入口检查失效：监听了端口进程就不会自己结束，按超时判失败
       loaded: run(imported.dir, ['--input-type=module', '-e', `await import(${JSON.stringify(pathToFileURL(entry).href)}); console.log('只加载、没启动');`], 60_000),
+      newer: run(newer.dir, [entry], 120_000),
     };
   })());
 after(async () => {
-  if (runs) await Promise.all([runs.refused, runs.loaded]);
+  if (runs) await Promise.all([runs.refused, runs.loaded, runs.newer]);
   old.close();
   imported.close();
+  newer.close();
 });
 
 test('启动入口遇到旧库：原样打出提示、以非零码退出、不打堆栈，旧库不动、运行锁放掉', async () => {
@@ -63,6 +74,16 @@ test('启动入口遇到旧库：原样打出提示、以非零码退出、不�
   assert.doesNotMatch(refused.stderr, /SchemaError|node:internal/);
   assert.equal(sha256(old.path), hash);
   assert.deepEqual(readdirSync(old.dir).filter((name) => name.endsWith('.running')), [], '运行锁已经放掉');
+});
+
+test('启动入口遇到比程序新的配置库：开业务库之前就拒绝，业务库文件没建，配置库不动', async () => {
+  const { newer: running, newerHash } = started();
+  const refused = await running;
+  assert.equal(refused.status, 1, refused.stderr + refused.stdout);
+  assert.match(refused.stderr, /账号库比当前程序新，不能打开：它是第 999999 版/);
+  assert.equal(existsSync(newer.path), false, '业务库文件没建');
+  assert.equal(sha256(newerAccounts), newerHash);
+  assert.deepEqual(readdirSync(newer.dir).filter((name) => name.endsWith('.running')), [], '运行锁已经放掉');
 });
 
 test('启动入口被别的文件 import 时什么都不做：不打开任何库、不写运行锁、不监听端口，进程自己结束', async () => {

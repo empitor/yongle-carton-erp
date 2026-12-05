@@ -2,7 +2,10 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import helmet from 'helmet';
 import { financeOnlyAccount, financeOnlyApiAllowed } from '../modules/core/shared/index.js';
 import type { AuthManager } from '../modules/accounts/server/index.js';
-import { forwardedClient, hasProxyHeaders, proxyIngress, recordFailedRequests, type Deployment, type ProblemLog } from '../modules/core/server/index.js';
+import {
+  forwardedClient, hasProxyHeaders, proxyIngress, recordFailedRequests, requireSignedIn,
+  type Deployment, type ProblemLog,
+} from '../modules/core/server/index.js';
 import { DEFAULT_PORT } from './local-service.js';
 
 /*
@@ -80,9 +83,9 @@ const ingressGuard = (deployment: Deployment | undefined) => (req: Request, res:
 
 /** 启用账号体系后：除健康检查与登录接口外的全部 API 都要有效会话（写入权限仍由各业务服务校验），写接口都要页面凭证 */
 function installSessionGuards(app: Express, auth: AuthManager) {
-  app.use('/api', (req, res, next) => {
+  app.use('/api', (req, _res, next) => {
     if (req.path === '/health' || req.path === '/auth' || req.path.startsWith('/auth/')) return next();
-    if (!auth.actor(req)) return res.status(401).json({ message: '请先登录账号。', code: 'authentication' });
+    requireSignedIn(auth.actor(req));
     next();
   });
   // 写接口都要页面凭证，全站在这里查一次（说法见 AuthManager.requireCsrf）。

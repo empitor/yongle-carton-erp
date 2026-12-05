@@ -52,6 +52,17 @@ export const versionOf = (path: string) => {
   }
 };
 
+/** 账号库当前的版本：让账号模块在临时目录里建一份，读它记的版本（账号库以后再加升级步骤，不用改这里） */
+export const accountsNow = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'carton-erp-accounts-now-'));
+  try {
+    new AuthManager(join(dir, 'users.sqlite')).close();
+    return versionOf(join(dir, 'users.sqlite'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
 /** 改备份里的一个数据库文件（默认是业务库），再把清单里的哈希改成对的：只剩“这个库本身不对”这一个拒绝理由 */
 export function alterBackupDatabase(dir: string, change: (path: string) => void, name = 'erp.sqlite') {
   const path = join(dir, name);

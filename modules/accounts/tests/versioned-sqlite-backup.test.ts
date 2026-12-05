@@ -124,10 +124,15 @@ test('清理旧备份失败不影响这次升级，打一行日志说清是哪�
   }
 });
 
-/** 账号库加一个虚构的第 2 步（登录记录加一列）：create 跟着加，和走完步骤的一样 */
-const accountsV2: VersionedSqliteSpec = {
+/** 账号库现在是第几版 */
+const ACCOUNTS_NOW = accountDatabase.baseline + accountDatabase.steps.length;
+/** 新程序的账号库：在现有步骤后面加一个虚构的步骤（登录记录加一列），create 跟着加，和走完步骤的一样 */
+const accountsNext: VersionedSqliteSpec = {
   ...accountDatabase,
-  steps: [{ version: 2, name: '虚构：登录记录加一列', up: (db) => db.exec('ALTER TABLE auth_events ADD COLUMN fictional TEXT') }],
+  steps: [
+    ...accountDatabase.steps,
+    { version: ACCOUNTS_NOW + 1, name: '虚构：登录记录加一列', up: (db) => db.exec('ALTER TABLE auth_events ADD COLUMN fictional TEXT') },
+  ],
   create(db) {
     accountDatabase.create(db);
     db.exec('ALTER TABLE auth_events ADD COLUMN fictional TEXT');
@@ -140,8 +145,8 @@ const noTokens = (file: string, why: string) => {
   const bytes = readFileSync(file).toString('latin1');
   for (const token of [tokenA, tokenB]) assert.ok(!bytes.includes(token), why + '：按字节也找不到会话令牌');
 };
-/** 第 1 版的账号库：一个虚构管理员，登录着（会话 A） */
-function accountsV1(file: string) {
+/** 当前程序的账号库：一个虚构管理员，登录着（会话 A） */
+function accountsNow(file: string) {
   openVersionedSqlite(file, accountDatabase).close();
   runSql(
     file,
@@ -154,10 +159,10 @@ test('账号库：升级前备份里没有登录会话（按字节也找不到�
   quietLog(t);
   const f = configWorkspace();
   try {
-    accountsV1(f.file);
-    openVersionedSqlite(f.file, accountsV2).close();
+    accountsNow(f.file);
+    openVersionedSqlite(f.file, accountsNext).close();
     const backup = backupIn(f.file, snapshotNames(f.file)[0]);
-    assert.equal(userVersion(backup), 1);
+    assert.equal(userVersion(backup), ACCOUNTS_NOW);
     assert.equal(sessionCount(backup), 0);
     assert.equal(tableRows(backup, 'users').length, 1, '账号留着');
     noTokens(backup, '升级前备份');
@@ -253,20 +258,20 @@ test('换回账号库：换进去的和换下来留着的那份里都没有登�
   quietLog(t);
   const f = configWorkspace();
   try {
-    accountsV1(f.file);
+    accountsNow(f.file);
     chmodSync(f.file, 0o600);
-    openVersionedSqlite(f.file, accountsV2).close();
+    openVersionedSqlite(f.file, accountsNext).close();
     runSql(f.file, `INSERT INTO auth_sessions(token_hash,user_id,expires) VALUES('${tokenB}','u1',4102444800000)`);
     assert.equal(sessionCount(f.file), 2, '新程序运行时又登录了一次');
     const { reverted, failed } = revertConfigUpgrades(undefined, at({ spec: accountDatabase, file: f.file }));
     assert.deepEqual(failed, []);
     const { keptAs } = reverted[0];
-    assert.equal(userVersion(keptAs), 2);
+    assert.equal(userVersion(keptAs), ACCOUNTS_NOW + 1);
     assert.equal(sessionCount(keptAs), 0);
     assert.equal(tableRows(keptAs, 'users').length, 1, '账号留着供人工核对');
     noTokens(keptAs, '换下来的账号库');
     assert.equal(mode(keptAs), mode(f.file));
-    assert.equal(userVersion(f.file), 1);
+    assert.equal(userVersion(f.file), ACCOUNTS_NOW);
     assert.equal(sessionCount(f.file), 0, '换回以后所有人重新登录');
     noTokens(f.file, '换回的账号库');
   } finally {
