@@ -1,17 +1,55 @@
 // 界面实测用的隔离实例：临时目录、纯虚构数据、模型替身，不接触 data/ 或用户配置。账号密码都是虚构的。
-// UI_CHECK_PORT 换端口（默认 3199）；UI_CHECK_REMOTE=1 关掉“本机管理员”，模拟从域名访问。
+// 和服务器上一样开部署模式（虚构域名、虚构备案号），两个入口：
+//   本机入口（服务器上的维护通道，超级管理员在这里是本机管理员）UI_CHECK_PORT，默认 3199；
+//   从域名访问的入口（替身 Caddy，domain-entrance.mts）UI_CHECK_DOMAIN_PORT，不设就挑一个空端口。端口写 0 也是挑空端口。
+// UI_CHECK_REMOTE=1 时 READY 行先写从域名访问的入口（preview.mjs --remote）。
 // UI_CHECK_REAL_MODEL=1 是真实模型模式（不装模型替身，见 real-model.mts），由 preview.mjs --real-model 设。
+// 临时目录：自己建一个（temp-dirs.mjs，名字带进程号），这个进程里建的临时目录都在它下面；退出时（正常、出错、Ctrl+C、
+// 起它的进程断开通道）关掉各个库后整个删，被强行结束的下次启动时清。
 import { randomUUID, scryptSync } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { Actor } from '../../modules/core/server/index.ts';
 import type { FlowDocView } from '../../modules/flow/shared/index.js';
-const port = Number(process.env.UI_CHECK_PORT || 3199);
-const remote = process.env.UI_CHECK_REMOTE === '1';
+import { ownTempDir, removeDir } from './temp-dirs.mjs';
+import { DOMAIN_HOST, domainEntrance } from './domain-entrance.mts';
+const own = ownTempDir('server');
+process.env.TEMP = process.env.TMP = process.env.TMPDIR = own;
+/** 退出时要关的（倒着关），关完再删自己的临时目录（Windows 上开着的库文件删不掉） */
+const closing: (() => void)[] = [];
+process.on('exit', () => {
+  for (const close of closing.reverse())
+    try {
+      close();
+    } catch (error) {
+      console.error('关闭时出错：' + String(error));
+    }
+  removeDir(own);
+});
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => process.exit(0));
+// 起它的 run.mjs、preview.mjs 断开通道就是要它停（processes.mjs 的 stopChild）
+process.once('disconnect', () => process.exit(0));
 const realModel = process.env.UI_CHECK_REAL_MODEL === '1';
+const leadWithDomain = process.env.UI_CHECK_REMOTE === '1';
+// 先占好端口（部署配置要用到本机入口和代理入口的端口）；实例造好以前进来的请求直接断开，连得上就是好了
+let serve = (req: IncomingMessage, _res: ServerResponse) => void req.socket.destroy();
+const listen = (server: Server, at: number) =>
+  new Promise<number>((done, fail) => {
+    server.once('error', fail);
+    server.listen(at, '127.0.0.1', () => {
+      const address = server.address();
+      if (address === null || typeof address === 'string') fail(new Error('没拿到监听的端口'));
+      else done(address.port);
+    });
+  });
+const local = createServer((req, res) => serve(req, res)),
+  proxy = createServer((req, res) => serve(req, res));
+const port = await listen(local, Number(process.env.UI_CHECK_PORT || 3199)),
+  proxyPort = await listen(proxy, 0);
+const domainPort = await listen(domainEntrance(proxyPort), Number(process.env.UI_CHECK_DOMAIN_PORT || 0));
 process.env.PORT = String(port);
 // 先设好端口等环境变量再加载服务端代码，所以用 import()；引用模块只走公开入口
 await import('../../server/database.ts');
@@ -50,8 +88,17 @@ const slowRecognition = (next: (request: Request) => Promise<Response>) => async
 const { makeSettings } = await import('../../tests/support/assistant-fixture.ts');
 const receiptSettings = real ? real.settings : makeSettings(() => supplierReply);
 const f = createOrderWorkflowFixture(undefined, { ...(real ? { settings: real.settings } : { wrap: slowRecognition }), receiptSettings });
+closing.push(() => f.close());
+// 部署配置照服务器上的 erp.env 读（docs/运维/部署.md“部署设置”），代理入口只有替身 Caddy 连
+const { readDeployment } = await import('../../modules/core/server/index.ts');
+const FAKE_ICP = '虚构ICP备00000000号';
+const deployment = readDeployment(
+  { ERP_DEPLOYMENT: '1', ERP_ALLOWED_HOSTS: DOMAIN_HOST, ERP_PROXY_PORT: String(proxyPort), ERP_ICP_RECORD: FAKE_ICP },
+  port,
+);
 const authPath = join(f.dir, 'users.sqlite');
-const auth = new AuthManager(authPath, Date.now, { localAdministration: !remote });
+const auth = new AuthManager(authPath, Date.now, { localAdministration: true, deployment });
+closing.push(() => auth.close());
 const db = new DatabaseSync(authPath);
 const add = (name: string, pw: string, role: string, permissions = ['business:edit', 'import:execute', 'import:restore']) => {
   const salt = randomUUID();
@@ -212,11 +259,13 @@ if (!real) {
   await receiptAi.analyze(source.id, { force: false }, actor);
 }
 // 出错记录和运行日志放在这个实例的临时目录里；助手的只读工具接法和 server/index.ts 一样
-const { ProblemLog, hasProxyHeaders } = await import('../../modules/core/server/index.ts');
+const { ProblemLog } = await import('../../modules/core/server/index.ts');
 const { RunLog, captureProcessOutput, programSource } = await import('../../modules/system/server/index.ts');
 const problems = new ProblemLog(join(f.dir, 'logs', 'problems.sqlite'));
+closing.push(() => problems.close(), () => botSettings.close(), () => bots.stop());
 const runLog = new RunLog(join(f.dir, 'logs', 'run.log'));
-captureProcessOutput(runLog);
+// 最后登记、最先放开：关库时的报错照常打到终端，不再往要删的日志里写
+closing.push(captureProcessOutput(runLog));
 // 联网替身（只在模型替身实例）：搜索每个词回三条虚构结果（一条网址不是 http 的，来源里不该出现），读网页回一段虚构正文；
 // 各等一会儿，界面上看得到“正在联网搜索：……”
 if (!real) {
@@ -234,36 +283,20 @@ if (!real) {
     return { url, title: '虚构网页全文', content: '虚构正文：本周瓦楞纸价格持平。' };
   };
 }
-const backupRoot = mkdtempSync(join(tmpdir(), 'erp-ui-check-backups-'));
-// 页面用的助手和正式装配（server/index.ts）一样一次给全；提示词表同一张也挂设置页，备份目录是这个实例自己的临时目录
+const backupRoot = join(own, 'backups');
+mkdirSync(backupRoot);
+// 页面用的助手和正式装配（server/index.ts）一样一次给全；提示词表同一张也挂设置页，备份目录在这个实例自己的临时目录里
 const { AssistantManager } = await import('../../modules/assistant/server/index.ts');
 const promptModules = f.deps.prompts;
 const assistant = new AssistantManager({
   store: f.store, ai: f.settings, prompts: promptModules, imports: f.imports, execution: f.execution, receiptAi,
-  accounts: auth, loginRecords: (who, filter) => readLoginRecords(auth.db, who, filter), bots, deployment: null, problems, runLog,
+  accounts: auth, loginRecords: (who, filter) => readLoginRecords(auth.db, who, filter), bots, deployment: deployment ?? null, problems, runLog,
   source: programSource(), backup: { dataDir: f.dir, backupRoot }, toolSettingsFile: ':memory:',
 });
-const app = createApp(f.store, { auth, assistant, imports: f.imports, execution: f.execution, aiSettings: f.settings, receiptAi, problems, promptModules, bots });
-// 只有这个隔离实例有：界面实测往模型替身里排好下一次的回复（比如让助手提出删除方案），再在页面上点确认卡片
-const { createServer } = await import('node:http');
-/**
- * 模拟从域名访问（--remote，或请求带转发头）时给登录状态补上“从域名进来”才有的两样：虚构备案号（看页面底部的备案号，
- * scripts/ui-check/flow-filing.mjs）和 proxyAccess（登录页据此显示“自动登录”的勾，scripts/ui-check/flow-account.mjs）。
- * 真实服务只在部署模式的域名入口带出（modules/accounts/server/auth-router.ts，tests/core/deployment.test.ts 守着）；这个实例没开部署模式，在这里补。
- * 只补页面看到的登录状态：服务端仍按本机入口办，勾了“自动登录”也只给 8 小时，真给 7 天由 tests/core/deployment.test.ts 守。
- */
-const FAKE_FILING = { icp: '虚构ICP备00000000号' };
-function asFromDomain(res: import('node:http').ServerResponse) {
-  const end = res.end.bind(res);
-  res.end = ((chunk: unknown) => {
-    const state = z.record(z.string(), z.unknown()).parse(JSON.parse(String(chunk)));
-    const body = JSON.stringify({ ...state, filing: FAKE_FILING, proxyAccess: true });
-    res.setHeader('content-length', Buffer.byteLength(body));
-    return end(body);
-  }) as typeof res.end;
-}
+const app = createApp(f.store, { auth, assistant, imports: f.imports, execution: f.execution, aiSettings: f.settings, receiptAi, problems, promptModules, bots, deployment });
 const smoke = real ? (await import('./real-model.mts')).realSmokeHandler(real, (req) => auth.actor(req), assistant.agent) : null;
-const server = createServer((req, res) => {
+// 只有这个隔离实例有：界面实测往模型替身里排好下一次的回复（比如让助手提出删除方案），再在页面上点确认卡片
+serve = (req, res) => {
   if (smoke?.(req, res)) return;
   if (!real && req.method === 'POST' && req.url === '/__ui-check/replies') {
     let body = '';
@@ -279,15 +312,16 @@ const server = createServer((req, res) => {
     });
     return;
   }
-  if ((remote || hasProxyHeaders(req)) && req.method === 'GET' && req.url === '/api/auth/state') asFromDomain(res);
   app(req, res);
-}).listen(port, '127.0.0.1', () => {
-  if (real) {
-    console.log(real.fake ? '真实模型模式（自测：连的是假 DeepSeek）' : '真实模型模式：会调用 DeepSeek 并产生费用，密钥在设置页填');
-    // 只说有没有，绝不打印密钥
-    console.log('已保存密钥：' + (real.settings.view().hasKey ? '是' : '否'));
-  }
-  console.log('READY http://127.0.0.1:' + port + (remote ? '（模拟从域名访问）' : '') + ' data=' + f.dir);
-});
-const shutdown = async () => { bots.stop(); await fakeBots.close(); botSettings.close(); auth.close(); problems.close(); f.close(); rmSync(backupRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); process.exit(0); };
-process.on('SIGINT', () => server.close(() => void shutdown()));
+};
+if (real) {
+  console.log(real.fake ? '真实模型模式（自测：连的是假 DeepSeek）' : '真实模型模式：会调用 DeepSeek 并产生费用，密钥在设置页填');
+  // 只说有没有，绝不打印密钥
+  console.log('已保存密钥：' + (real.settings.view().hasKey ? '是' : '否'));
+}
+const localUrl = `http://127.0.0.1:${port}/`, domainUrl = `http://127.0.0.1:${domainPort}/`;
+console.log(
+  'READY ' +
+    (leadWithDomain ? `${domainUrl}（从域名访问；本机入口 ${localUrl}）` : `${localUrl}（本机入口；从域名访问 ${domainUrl}）`) +
+    ' data=' + f.dir,
+);

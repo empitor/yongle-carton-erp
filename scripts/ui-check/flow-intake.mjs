@@ -99,7 +99,7 @@ await step('AI 导入改一格后导入订单', async () => {
   const quantity = page.getByLabel('明细1 数量', { exact: true });
   await quantity.waitFor({ timeout: 10000 });
   // 第 1 行规格没写单位（300×200×150），不猜自动匹配，由人确认候选；数量 100 → 120：导入时先存下修改，合计 120×1.2345 + 100×1.2345 = 148.14 + 123.45
-  await page.getByRole('button', { name: '明细1 确认产品候选 聊天纸箱甲', exact: true }).click();
+  await page.getByRole('button', { name: '确认此候选：明细1 聊天纸箱甲', exact: true }).click();
   await quantity.fill('120');
   await page.getByRole('button', { name: '导入订单', exact: true }).first().click();
   await dialog().waitFor();

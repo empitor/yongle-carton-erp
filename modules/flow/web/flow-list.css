@@ -134,6 +134,15 @@ button.wh-link.danger-text:where(:not(:is(.page-actions, .record-actions, .edito
   font-weight: 500;
   white-space: nowrap;
 }
+/* 已完工的卡片变淡、比进行中的不显眼：不要底色、边框淡一档、标题用次要文字色；
+   不降透明度，文字对比度要够 4.5:1（docs/界面/样式和主题.md“对比度”）。悬停时标题和小字一样换回正文色 */
 .board-card.done {
-  opacity: 0.65;
+  background: transparent;
+  border-color: var(--border);
+}
+.board-card.done strong {
+  color: var(--text-secondary);
+}
+.board-card.done:hover:not(:disabled) strong {
+  color: var(--ink);
 }

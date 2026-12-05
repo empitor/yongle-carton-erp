@@ -1,16 +1,29 @@
 // 栏目叫法只有一套（各模块登记，docs/界面/叫法词表.md“栏目叫法”）：
 // 1. 统一叫法时退掉的旧说法不许再出现在给人看的文字里（服务端、共用、页面的字符串和 JSX 文字），免得改回去；
-// 2. “哪个栏目指向哪张表”登记的都是库里真有的表。
+// 2. “哪个栏目指向哪张表”登记的都是库里真有的表（遍历各模块共用出口找登记，不手列是哪几家；新模块的共用出口要加进 sharedExits）。
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import ts from 'typescript';
 import { all, scriptKind } from './module-refs.js';
 import { rows } from '../support/table-rows.js';
 import { fieldRegistry, fieldTitle } from '../../modules/core/shared/index.js';
-import { salesFields } from '../../modules/sales/shared/index.js';
-import { operationsFieldReferences } from '../../modules/operations/shared/index.js';
-import { flowForDataManagement } from '../../modules/flow/shared/index.js';
+import * as accountsShared from '../../modules/accounts/shared/index.js';
+import * as adminShared from '../../modules/admin/shared/index.js';
+import * as aiShared from '../../modules/ai/shared/index.js';
+import * as assistantShared from '../../modules/assistant/shared/index.js';
+import * as coreShared from '../../modules/core/shared/index.js';
+import * as documentsShared from '../../modules/documents/shared/index.js';
+import * as financeShared from '../../modules/finance/shared/index.js';
+import * as financeFactsShared from '../../modules/finance-facts/shared/index.js';
+import * as flowShared from '../../modules/flow/shared/index.js';
+import * as importShared from '../../modules/import/shared/index.js';
+import * as inboxShared from '../../modules/inbox/shared/index.js';
+import * as lifecycleShared from '../../modules/lifecycle/shared/index.js';
+import * as operationsShared from '../../modules/operations/shared/index.js';
+import * as overviewShared from '../../modules/overview/shared/index.js';
+import * as salesShared from '../../modules/sales/shared/index.js';
+import * as systemShared from '../../modules/system/shared/index.js';
 
 /** 退掉的旧说法 → 现在的叫法。文字里出现这段就算（这些说法不会是别的词的一部分） */
 const retired: Record<string, string> = {
@@ -140,16 +153,71 @@ test('登记的旧说法例外都还用得着（文件还在、旧说法还在�
   assert.deepEqual(stale, [], '从本测试 allowed 删掉这几条');
 });
 
+type FieldReference = { table: string };
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** 对象自己的普通属性值；取值函数（get）不调，有的出口要装配好才能取 */
+function dataValues(v: unknown) {
+  const values: unknown[] = [];
+  if (isObject(v)) for (const d of Object.values(Object.getOwnPropertyDescriptors(v))) if ('value' in d) values.push(d.value);
+  return values;
+}
+/** 一份“栏目 → 表”登记：每一项都是带 table 和 picker 或 history 的对象 */
+const isReferenceMap = (v: unknown): v is Record<string, FieldReference> =>
+  isObject(v) &&
+  Object.keys(v).length > 0 &&
+  dataValues(v).length === Object.keys(v).length &&
+  dataValues(v).every((r) => isObject(r) && typeof r.table === 'string' && ('picker' in r || 'history' in r));
+
+/** 各模块的共用出口 modules/<模块>/shared/index.ts（测试只经出口引用，路径要写明；下面有一条核对一个不漏） */
+const sharedExits: Record<string, unknown> = {
+  accounts: accountsShared,
+  admin: adminShared,
+  ai: aiShared,
+  assistant: assistantShared,
+  core: coreShared,
+  documents: documentsShared,
+  finance: financeShared,
+  'finance-facts': financeFactsShared,
+  flow: flowShared,
+  import: importShared,
+  inbox: inboxShared,
+  lifecycle: lifecycleShared,
+  operations: operationsShared,
+  overview: overviewShared,
+  sales: salesShared,
+  system: systemShared,
+};
+/** 各模块共用出口登记的“栏目 → 表”：出口值和它下一层里的登记都算，不手列是哪几家 */
+function fieldReferences() {
+  const found: [module: string, key: string, ref: FieldReference][] = [];
+  const seen = new Set<unknown>();
+  for (const [module, exits] of Object.entries(sharedExits)) {
+    for (const value of dataValues(exits))
+      for (const candidate of [value, ...dataValues(value)]) {
+        if (seen.has(candidate) || !isReferenceMap(candidate)) continue;
+        seen.add(candidate);
+        found.push(...Object.entries(candidate).map(([key, ref]): [string, string, FieldReference] => [module, key, ref]));
+      }
+  }
+  return found;
+}
+
+test('sharedExits 列全了 modules/ 下每个模块的共用出口', () => {
+  const modules = readdirSync('modules').filter((m) => existsSync(`modules/${m}/shared/index.ts`));
+  assert.deepEqual(Object.keys(sharedExits).sort(), modules.sort(), '新模块的共用出口加进本测试的 sharedExits');
+});
+
 test('“哪个栏目指向哪张表”登记的都是库里真有的表，栏目都有叫法', () => {
   const tables = new Set(Object.keys(rows));
-  const fieldTables = { ...salesFields.references, ...operationsFieldReferences, ...flowForDataManagement.references };
+  const references = fieldReferences();
+  assert.ok(references.length > 0, '各模块共用出口里一份“栏目 → 表”登记都没找到，看 isReferenceMap 认的形状是否还对');
   assert.deepEqual(
-    Object.values(fieldTables).map((ref) => ref.table).filter((table) => !tables.has(table)),
+    references.filter(([, , ref]) => !tables.has(ref.table)).map(([m, k, ref]) => `${m} ${k} → ${ref.table}`),
     [],
     '各模块登记的栏目引用在建表结构中都要能查到',
   );
   assert.deepEqual(
-    Object.keys(fieldTables).filter((k) => !fieldRegistry.name(k)),
+    references.filter(([, key]) => !fieldRegistry.name(key)).map(([m, k]) => `${m} ${k}`),
     [],
     '指向表的栏目在栏目登记表里没有叫法',
   );

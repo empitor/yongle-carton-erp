@@ -26,8 +26,23 @@ async function checkSourceLinks(last, tag) {
   if (!firstSource.includes('example.com') || /虚构资讯网/.test(firstSource)) fail(tag + '来源小字没写真实主机：' + firstSource);
 }
 
+/** 记着发出去还没回来的助手请求（/api/assistant 开头）；返回的函数等到它们都回来、又静了 1 秒（读列表和载入一段是先后两个请求） */
+function assistantRequests(page) {
+  let pending = 0,
+    last = Date.now();
+  const mine = (r) => new URL(r.url()).pathname.startsWith('/api/assistant');
+  const done = (r) => mine(r) && (pending--, (last = Date.now()));
+  page.on('request', (r) => mine(r) && (pending++, (last = Date.now())));
+  page.on('requestfinished', done);
+  page.on('requestfailed', done);
+  return async () => {
+    for (let i = 0; i < 400 && (pending > 0 || Date.now() - last < 1000); i++) await page.waitForTimeout(50);
+  };
+}
+
 async function walk({ tag, chrome, dark, mobile }) {
   const { context, page, consoleErrors } = await openChrome(chrome);
+  const settled = assistantRequests(page);
   if (dark) await page.emulateMedia({ colorScheme: 'dark' });
   const panel = page.locator('.ga-panel');
   let shots = 0;
@@ -44,9 +59,20 @@ async function walk({ tag, chrome, dark, mobile }) {
   await page.evaluate(async (list) => fetch('/__ui-check/replies', { method: 'POST', body: JSON.stringify(list) }), replies);
   if (mobile) await go(page, '#dashboard');
   const box = await openAssistant(page, { mobile });
-  // 两遍用同一个账号：开新会话，这一遍的断言不会被上一遍留下的消息满足
-  const fresh = panel.getByRole('button', { name: '新会话' });
-  if (await fresh.isEnabled()) await fresh.click();
+  // 两遍用同一个账号：开新会话，这一遍的断言不会被上一遍留下的消息满足。
+  // 登录后、打开面板时页面各会读一次会话列表、载入最近一段（GlobalAssistant 的 loadLatest）：要等它们都回来再开新会话，
+  // 晚到的会把新会话换回最近那段；新会话也要等建好、会话下拉换过去再发，没建好就发会接着用最近那段。
+  // 两种都让这一遍的回答落进上一遍的会话、断言落空（机器忙时第二遍“手机深色”偶发失败就是这样）
+  await settled();
+  const [created] = await Promise.all([
+    page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/assistant/threads'),
+    panel.getByRole('button', { name: '新会话' }).click(),
+  ]);
+  const { id } = await created.json();
+  await page
+    .waitForFunction((want) => document.querySelector('.ga-panel select[aria-label="切换会话"]')?.value === want, id, { timeout: 8000 })
+    .catch(() => fail(tag + '8 秒内会话下拉没换到新会话'));
+  await settled();
   // 回答收到以后页面还要再读一次助手状态：故意放慢它，好看出这段时间里先说的那句有没有显示两遍
   await page.route('**/api/assistant', async (route) => {
     if (route.request().method() === 'GET') await new Promise((r) => setTimeout(r, 1500));

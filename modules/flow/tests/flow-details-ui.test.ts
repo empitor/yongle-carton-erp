@@ -141,7 +141,7 @@ test('已归档的到货单详情和在用的一样：有验收 / 入库、采�
     const { doc, record } = stockedArrival(archived);
     const html = renderToStaticMarkup(h(FlowDetails, { doc, data: {}, record }));
     assert.match(html, /验收 \/ 入库.*全部合格 · 已入库/, '归档 ' + archived);
-    assert.match(html, /<a class="nowrap" href="#purchases\?record=2">CG-虚构-2<\/a> · 订 200 · 已到 200/);
+    assert.match(html, /<a class="nowrap purchase-note-link" href="#purchases\?record=2">CG-虚构-2<\/a> · 订 200 · 已到 200/);
     const flows = html.split('入库流水')[1] || '';
     assert.equal((flows.match(/<tr[ >]/g) || []).length, 2, '表头一行 + 一笔流水');
   }

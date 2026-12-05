@@ -57,6 +57,14 @@
 .adm-data-bulk .adm-data-clear {
   margin-left: auto;
 }
+/* 勾选条是浅蓝底，按钮的半透明底叠上去，“删除”的红字对比度不够 4.5:1：平时用纸面底色，
+   悬停时公共样式的 --fill-2 叠在纸面底色上（不透到浅蓝底） */
+.adm-data-bulk button:is(.secondary, .danger) {
+  background: var(--surface);
+}
+.adm-data-bulk button:is(.secondary, .danger):hover:not(:disabled) {
+  background: linear-gradient(var(--fill-2), var(--fill-2)) var(--surface);
+}
 /* 记录列表：卡片、表头、分隔线、悬停和别处的列表共用（src/ui/list-layout-5.css 认窗口里的 .unified-table-region），
    这里只放数据管理自己的：窗口里限高、表头吸顶、行高和留白、勾上的行用选中底色（docs/界面/样式和主题.md“选中”）、勾选列和“更多”列宽 */
 .adm-data-table > .unified-table-region {

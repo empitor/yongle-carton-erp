@@ -35,7 +35,7 @@ test('到货明细：采购单和到货进度放在纸板下面一行，表格�
   );
   assert.equal((html.match(/<th[ >]/g) || []).length, 4);
   assert.doesNotMatch(html, /<th>采购单<\/th>/);
-  assert.match(html, /采购单 <a class="nowrap" href="#purchases\?record=3">CG-20261103-0001<\/a> · 订 1100 · 已到 0 · 还差 1100 · 未到货/);
+  assert.match(html, /采购单 <a class="nowrap purchase-note-link" href="#purchases\?record=3">CG-20261103-0001<\/a> · 订 1100 · 已到 0 · 还差 1100 · 未到货/);
   assert.match(html, /无采购单<\/small><small>虚构补货<\/small>/);
 });
 

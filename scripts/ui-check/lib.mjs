@@ -1,12 +1,16 @@
-// 用本机 Chrome 打开隔离实例，临时配置目录，不碰用户的 Chrome 配置和真实数据。
+// 用本机 Chrome 打开隔离实例，临时配置目录（退出时删，temp-dirs.mjs），不碰用户的 Chrome 配置和真实数据。
 // 流程中途出错（没接住的异常）时，把每个打开着的页面截图、存 Playwright trace（npx playwright show-trace 回放），再退出。
 import { createRequire } from 'node:module';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename } from 'node:path';
+import { ownTempDir, removeAtExit } from './temp-dirs.mjs';
 const require = createRequire(new URL('../../package.json', import.meta.url));
 const { chromium } = require('playwright-core');
+/** 隔离实例的本机入口（服务器上的维护通道，超级管理员在这里是本机管理员） */
 export const BASE = 'http://127.0.0.1:' + (process.env.UI_CHECK_PORT || '3199') + '/';
+/** 隔离实例的从域名访问入口（替身 Caddy，server.mts）：看登录 Cookie、自动登录、备案号、超级管理员模式都从这里进 */
+export const DOMAIN = 'http://127.0.0.1:' + (process.env.UI_CHECK_DOMAIN_PORT || '3198') + '/';
 export const SP = process.env.UI_CHECK_DIR;
 export const SERVER_SOURCE = new URL('./server.mts', import.meta.url);
 
@@ -16,7 +20,8 @@ export const dialogOf = (page) => page.locator('[role="dialog"][aria-modal="true
 
 const opened = new Set();
 export async function openChrome({ width = 1440, height = 900, deviceScaleFactor = 1, ...device } = {}) {
-  const profile = mkdtempSync(join(tmpdir(), 'erp-chrome-'));
+  const profile = ownTempDir('chrome');
+  removeAtExit(profile);
   const context = await chromium.launchPersistentContext(profile, {
     executablePath: process.env.CHROME_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/chromium'),
     headless: true,
@@ -26,6 +31,8 @@ export async function openChrome({ width = 1440, height = 900, deviceScaleFactor
     locale: 'zh-CN',
     timezoneId: 'Asia/Shanghai',
   });
+  // Playwright 启动 Chrome 时挂了自己的退出处理（结束 Chrome）；再登记一次排到它后面，Chrome 先结束、配置目录才删得掉
+  removeAtExit(profile);
   await context.tracing.start({ screenshots: true, snapshots: true });
   opened.add(context);
   context.on('close', () => opened.delete(context));
@@ -92,6 +99,30 @@ export async function signIn(page, name = '虚构管理员') {
   await page.locator('.login-screen input').nth(1).fill(passwordOf(name));
   await page.locator('.login-screen input').nth(1).press('Enter');
   await page.locator('.shell').waitFor();
+}
+/**
+ * 电脑宽度（1440×900）、用虚构管理员从本机入口登录好的一个流程：shot 截图按“前缀+序号-说明”起名（p01-附属品.png），
+ * open 打开页面、等列表第一行（或 rows 那个元素）出来，api 读接口，step 一步出错只记一条 ERR、接着走下一步
+ */
+export async function desktopFlow(prefix) {
+  const { context, page, consoleErrors } = await openChrome({ width: 1440, height: 900 });
+  let shots = 0;
+  const shot = (label) => page.screenshot({ path: `${SP}/${prefix}${String(++shots).padStart(2, '0')}-${label}.png` });
+  const open = async (hash, rows = 'main tbody tr') => {
+    await page.goto(BASE + hash);
+    await page.locator(rows).first().waitFor();
+  };
+  await login(page);
+  return {
+    context,
+    page,
+    consoleErrors,
+    shot,
+    open,
+    dialog: () => dialogOf(page),
+    api: (path) => page.evaluate(async (p) => (await fetch(p)).json(), path),
+    step: (name, fn) => step(page, name, fn),
+  };
 }
 export function passwordOf(name) {
   const account = new RegExp("add\\('" + name + "',\\s*'([^']+)'").exec(readFileSync(SERVER_SOURCE, 'utf8'));

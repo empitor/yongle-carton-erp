@@ -1,12 +1,14 @@
 // 样式比对（style-compare.mjs）的“跑一遍”：构建、起隔离实例、
 // 每种模式开一个 Chrome、登录、逐个状态打开页面做动作，到了那个样子交给调用方截图取样式。
 // 页面和状态清单在 style-scenes.mjs。时钟在 style-clock.mjs：浏览器和服务端都定在业务日中午。
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { clockAnchor, fakeDate } from './style-clock.mjs';
 import { loginScenes, scenes, setupActions, setupScenes, screenshotMask } from './style-scenes.mjs';
+import { spawnServer, stopChild } from './processes.mjs';
+import { sweepLeftovers } from './temp-dirs.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const here = fileURLToPath(new URL('./', import.meta.url));
@@ -58,6 +60,7 @@ async function buildAndServe({ work, port, anchor, reuseBuild }) {
     ...process.env,
     UI_CHECK_DIR: work.replaceAll('\\', '/'),
     UI_CHECK_PORT: port,
+    UI_CHECK_DOMAIN_PORT: '0',
     UI_CHECK_REMOTE: '',
     LOCALAPPDATA: join(work, 'localappdata'),
     ERP_CONFIG_DIR: join(work, 'config'),
@@ -70,6 +73,7 @@ async function buildAndServe({ work, port, anchor, reuseBuild }) {
     );
   if (await alive())
     throw new Error(`端口 ${port} 已被占用，先关掉上一个实例，或用 --port 换一个。`);
+  sweepLeftovers();
   if (!keep) {
     const vite = join(root, 'node_modules/vite/bin/vite.js');
     const built = spawnSync(process.execPath, [vite, 'build', '--outDir', dist, '--emptyOutDir'], {
@@ -84,20 +88,14 @@ async function buildAndServe({ work, port, anchor, reuseBuild }) {
       );
   }
   const clock = pathToFileURL(join(here, 'style-clock.mjs')).href + '?at=' + anchor;
-  const server = spawn(
-    process.execPath,
-    ['--import', import.meta.resolve('tsx'), '--import', clock, join(here, 'server.mts')],
-    { cwd: work, env, stdio: 'ignore' },
-  );
+  const server = spawnServer({ cwd: work, env, stdio: ['ignore', 'ignore', 'ignore'] }, [clock]);
   for (let i = 0; i < 90 && !(await alive()); i++) await new Promise((r) => setTimeout(r, 1000));
+  // 停的时候让实例自己退出（关库、删它的临时目录），不强行结束
   if (!(await alive())) {
-    server.kill();
+    await stopChild(server);
     throw new Error('隔离实例没有启动');
   }
-  return async () => {
-    server.kill();
-    await new Promise((r) => (server.exitCode === null ? server.once('close', r) : r()));
-  };
+  return () => stopChild(server);
 }
 
 // ---------- 等页面停稳 ----------

@@ -2,7 +2,7 @@
 // 手机抽屉、“新建”菜单；经营概况、AI 导入工作区、到货、完工、送货编辑窗、导出窗、排产板、助手对话和卡片、
 // 数据管理编辑窗（里面有禁用的输入框和危险按钮）。和 style-scenes.mjs 一样只点开、不保存。
 // 步骤照 scripts/ui-check/flow-*.mjs 里现成的走法：到货在 flow-mobile.mjs，完工在 flow-batches.mjs，
-// 送货导出在 flow-operations.mjs，AI 导入在 flow-intake.mjs，数据管理在 flow-settings.mjs。
+// 送货导出在 flow-shipping.mjs，AI 导入在 flow-intake.mjs，数据管理在 flow-settings.mjs。
 import {
   api,
   dataEditor,

@@ -15,7 +15,7 @@ description: 改数据库结构时照着一步步做：业务库加表、加字�
 2. 同一步把表主人的 `schema/` 改成改完后的完整结构，`modules/core/schema/version.ts` 的 `SCHEMA_LATEST` 加一。
    - 建表顺序在 `server/database.ts`。按登记的分组依次建表，全部建完再写预置数据。
 3. 带一份升级前后的数据样例 `tests/fixtures/upgrade-samples/v<版本号>.json`（写法见 `modules/core/tests/upgrade-step-samples.test.ts` 开头，没有样例就失败）。自增表改名、删除另在 `modules/core/tests/schema-evolution.test.ts` 的 `autoIncrementTableChanges` 登记。
-4. 跑 `npm run schema:dump` 重新生成各模块的 `schema/rows.ts`。最后导出第 20 版快照的步骤会报错退出，保留发布时的快照。再跑 `npm run docs:gen` 更新 `docs/生成/表结构.md`。
+4. 跑 `npm run schema:dump` 重新生成各模块的 `schema/rows.ts`。最后一步打印“跳过第 20 版结构快照”（0.9.0 后快照不再导出，保留发布时的）。再跑 `npm run docs:gen` 更新 `docs/生成/表结构.md`。
 5. 同步直接写 SQL 的地方：预览实例的种子 `scripts/ui-check/server.mts` 和测试里的插入语句（插入一律写列名）。
 6. 业务库从 0.9.0 起不兼容更早的数据，不要新加“兼容老数据”的读取分支。读取规则改了、而库里可能留着现行程序不再写出的记录时，对应功能的测试里加直接改库造出老样子的用例。
 

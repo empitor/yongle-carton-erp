@@ -6,6 +6,8 @@ import { FAKE_APP, field } from '../../../tests/import/bot-fakes-http.js';
 import { botHarness, until } from './bot-harness.js';
 import { DINGTALK_TOPIC } from '../../../tests/import/bot-fakes-dingtalk.js';
 
+/** 钉钉的 WebSocket 心跳间隔（modules/inbox/server/bots/dingtalk.ts） */
+const HEARTBEAT_MS = 60_000;
 let n = 0;
 const msg = (fields: Record<string, unknown> = {}) => ({
   msgId: 'fictional-msg-' + ++n,
@@ -130,6 +132,23 @@ test('凭据被拒不重连、不带 Secret；钉钉要求断开后回包、1 �
     assert.ok(!wrong.status().lastError.includes('fictional-wrong-secret'));
     assert.equal(f.clock.pending(), 0, '没有排着的重连');
     wrong.stop();
+  } finally {
+    await f.close();
+  }
+});
+
+test('服务端不回心跳（连接半死，关闭握手也不回）：第三个心跳周期到点就断开，不等关闭握手；1 秒后重新换 ticket 连上', async () => {
+  const f = await setup();
+  try {
+    await f.connect();
+    f.fake.stall();
+    f.clock.advance(HEARTBEAT_MS * 3 - 1);
+    assert.equal(f.bot.status().state, 'connected', '发了两次心跳都没回应，还不断');
+    f.clock.advance(1);
+    await until(() => f.bot.status().state === 'retrying', '第三个周期到点断开');
+    assert.equal(f.bot.status().lastError, '心跳没有回应，正在重连');
+    f.clock.advance(1000);
+    await until(() => f.dt.registrations.length === 2 && f.bot.status().state === 'connected', '重新换 ticket 连上');
   } finally {
     await f.close();
   }

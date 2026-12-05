@@ -245,6 +245,12 @@ test('实际 HTTP 健康检查必须成功且服务 PID 匹配运行锁；503 �
   assert.equal(await checkHealth(url, lock), false);
 });
 
+/**
+ * CMD 实测里等各步的上限，只在出错时等满。CMD → 启动器 → 构建替身 → CMD → 虚构服务要起好几个进程，
+ * 机器忙时（几路测试、浏览器一起跑）要好几秒；以前按 3 秒、5 秒、7 秒等，忙时偶发失败。
+ */
+const CMD_WAIT_MS = 60_000;
+
 /** 在临时目录里写好替身：启动脚本副本、node/npm 替身命令、调启动器的脚本、虚构的后端服务 */
 function writeCmdHarness(dir) {
   const launcher = pathToFileURL(resolve('scripts/start-system.mjs')).href;
@@ -260,7 +266,7 @@ function writeCmdHarness(dir) {
   );
   writeFileSync(
     join(dir, 'harness.mjs'),
-    `import {runLauncher} from ${JSON.stringify(launcher)};import{appendFileSync}from'node:fs';await runLauncher({directory:process.cwd(),pollMs:10,timeoutMs:5000,open:async url=>{appendFileSync('events.txt','browser-open\\n');await fetch(url+'/stop');}});`,
+    `import {runLauncher} from ${JSON.stringify(launcher)};import{appendFileSync}from'node:fs';await runLauncher({directory:process.cwd(),pollMs:10,timeoutMs:${CMD_WAIT_MS},open:async url=>{appendFileSync('events.txt','browser-open\\n');await fetch(url+'/stop');}});`,
   );
   writeFileSync(
     join(dir, 'fixture-server.mjs'),
@@ -306,7 +312,7 @@ test(
       child.once('exit', (code) => exited.resolve(code));
       child.once('error', (e) => exited.resolve(e.message));
       let seenPending = false;
-      for (let attempt = 0; attempt < 300; attempt++) {
+      for (const until = Date.now() + CMD_WAIT_MS; Date.now() < until; ) {
         let events = '';
         try {
           events = readFileSync(eventsFile, 'utf8');
@@ -323,7 +329,7 @@ test(
       }
       assert.ok(seenPending, output);
       writeFileSync(join(dir, 'ready.signal'), 'ready');
-      const code = await Promise.race([exited.promise, delay(7000).then(() => 'timeout')]);
+      const code = await Promise.race([exited.promise, delay(CMD_WAIT_MS, 'timeout', { ref: false })]);
       assert.equal(code, 0, output);
       const events = readFileSync(eventsFile, 'utf8');
       assert.ok(events.indexOf('build') < events.indexOf('server-listening'));
@@ -340,6 +346,9 @@ test(
           killer.once('error', r);
         });
       }
+      // 虚构服务是启动器另起的：启动器刚被结束时它可能还在起、没被一起结束，留着会占住测试的输出管道，
+      // 整个测试进程就一直不退出。叫它自己停（只叫本测试端口上的），没在跑就算了
+      await fetch(`http://127.0.0.1:${port}/stop`, { signal: AbortSignal.timeout(2000) }).catch(() => {});
       // Windows可能在子进程退出后短暂保留其工作目录句柄；仅重试本测试创建的临时目录。
       const target = resolve(dir);
       assert.ok(target.startsWith(resolve(tmpdir()) + sep));

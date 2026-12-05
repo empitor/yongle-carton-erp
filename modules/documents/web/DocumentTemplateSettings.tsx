@@ -13,6 +13,7 @@ import {
 } from '../shared/index';
 import { errorMessage } from '../../core/shared/index';
 import BusinessFormPreview from './BusinessFormPreview';
+import PaperScroll from './PaperScroll';
 import { WordFilePreview, type WordFile } from './export-file';
 import { MenuItem, MoreMenu, Segmented } from '../../core/web/index';
 import { FormMessage } from '../../core/web/index';
@@ -206,12 +207,10 @@ function TemplatePreviewPane({ s, template }: { s: Settings; template: DocumentT
           </MenuItem>
         </MoreMenu>
       </header>
-      {s.word ? (
-        <WordFilePreview file={s.word} />
-      ) : s.preview ? (
-        <div className="template-paper-scroll" role="region" aria-label="测试单据预览，可左右滚动" tabIndex={0}>
-          <BusinessFormPreview form={s.preview} />
-        </div>
+      {s.word || s.preview ? (
+        <PaperScroll label="测试单据预览，可左右滚动" className="template-paper-scroll">
+          {s.word ? <WordFilePreview file={s.word} /> : s.preview && <BusinessFormPreview form={s.preview} />}
+        </PaperScroll>
       ) : (
         <div className="adm-template-empty">
           <Eye size={24} aria-hidden="true" />

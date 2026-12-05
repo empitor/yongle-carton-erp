@@ -1,7 +1,7 @@
 // 服务器正忙（429、代码 busy）时页面自己停一下再发一次，按钮一直是“正在……”，第二次还忙才显示“服务器正忙，请稍后再试。”。
 // 用路由拦截造“正忙”：登录（第一次忙第二次成、两次都忙）、从域名访问进超级管理员模式（第一次忙第二次成）、改密码（两次都忙，密码没改）。
 // 页面凭证换新后，业务请求被 403 拒收时最多用新凭证再发一次。
-import { BASE, SP, fail, login, ok, openChrome, passwordOf } from './lib.mjs';
+import { BASE, DOMAIN, SP, fail, login, ok, openChrome, passwordOf } from './lib.mjs';
 
 const BUSY = '服务器正忙，请稍后再试。';
 const AUTH_HEADER = 'x-erp-auth-token';
@@ -87,8 +87,8 @@ async function checkCredentialRetry() {
 }
 // 从域名访问进超级管理员模式：第一次正忙、第二次成功
 {
-  const { context, page } = await openChrome({ extraHTTPHeaders: { 'X-Forwarded-For': '203.0.113.9' } });
-  await login(page);
+  const { context, page } = await openChrome();
+  await login(page, '虚构管理员', DOMAIN);
   const seen = await busy(page, '/api/auth/super-admin/enter', 1);
   await page.getByRole('button', { name: /^账号菜单/ }).click();
   await page.getByRole('menuitem', { name: '系统维护' }).click();
@@ -97,8 +97,10 @@ async function checkCredentialRetry() {
   await box.getByRole('button', { name: '进入超级管理员模式' }).click();
   await midway(page, box, '进超级管理员模式');
   const closed = await box.waitFor({ state: 'detached', timeout: 8000 }).then(() => true, () => false);
-  if (!closed || seen.count !== 2 || !(await page.locator('.super-mode-banner').count()))
-    fail('进超级管理员模式第一次正忙后没自动再试进去：' + JSON.stringify({ closed, sent: seen.count }));
+  // 窗口先关，横幅等页面重新读到登录状态才出来（MaintenancePanel 的 authChanged），等它一会儿
+  const banner = await page.locator('.super-mode-banner').waitFor({ timeout: 8000 }).then(() => true, () => false);
+  if (!closed || seen.count !== 2 || !banner)
+    fail('进超级管理员模式第一次正忙后没自动再试进去：' + JSON.stringify({ closed, sent: seen.count, banner }));
   else ok('进超级管理员模式第一次正忙：自动再发，窗口关掉、横幅出来');
   await context.close();
 }

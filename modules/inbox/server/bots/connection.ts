@@ -17,13 +17,15 @@ const CREDENTIALS_UNREADABLE = '已保存的 Secret 在这台机器上解不开�
 const CONNECT_FAILED = '连接出错，正在重试';
 
 /**
- * 连接用到的 WebSocket 的那几样。ws 的 WebSocket 和浏览器标准的 WebSocket（测试替身按它写）都合得上；
+ * 连接用到的 WebSocket 的那几样，照 ws 的 WebSocket 写（测试替身也照它）；
  * on('pong')、ping() 只有 ws 有（钉钉的心跳用），替身没有就不挂、不发。
  */
 type BotSocket = {
   readonly readyState: number;
   send(data: string | Uint8Array): void;
   close(): void;
+  /** 直接断开，不等关闭握手：订阅、心跳没回应的连接多半半死，close() 要等对方回关闭帧，ws 最多等 30 秒才算断 */
+  terminate(): void;
   addEventListener(type: 'open' | 'error' | 'close', listener: () => void): void;
   addEventListener(type: 'message', listener: (event: { data: unknown }) => void): void;
   on?(event: 'pong', listener: () => void): unknown;
@@ -33,10 +35,9 @@ type BotSocketClass = new (url: string) => BotSocket;
 /** WebSocket 的 readyState：已打开 */
 const SOCKET_OPEN = 1;
 
-/** 收到的一帧转成字节：文字按 UTF-8；ws 给 Buffer，标准 WebSocket 给 ArrayBuffer（Blob 由调用方先读出来）；别的认不出（交给调用方当坏帧丢掉） */
+/** 收到的一帧转成字节：ws 的文字帧是字符串（按 UTF-8），二进制帧是 Buffer；别的认不出（交给调用方当坏帧丢掉） */
 function frameBytes(data: unknown) {
   if (typeof data === 'string') return Buffer.from(data, 'utf8');
-  if (data instanceof ArrayBuffer) return Buffer.from(data);
   if (data instanceof Uint8Array) return Buffer.from(data);
   throw new Error('收到的帧既不是文字也不是二进制');
 }
@@ -183,13 +184,13 @@ export class BotConnection<M = unknown, R = unknown> {
       this.authTimer = this.timers.setTimeout(() => {
         if (live()) {
           this.current.lastError = this.protocol.name + '没有回应订阅请求';
-          socket.close();
+          socket.terminate();
         }
       }, AUTH_TIMEOUT_MS);
       this.protocol.onOpen(link, credentials);
     });
     socket.addEventListener('message', (event) => {
-      if (live()) void this.onData(event.data, link);
+      if (live()) this.onData(event.data, link);
     });
     socket.addEventListener('error', () => {
       if (live()) this.current.lastError = '连接' + this.protocol.name + '失败，正在重试';
@@ -260,7 +261,7 @@ export class BotConnection<M = unknown, R = unknown> {
     this.heartbeat = this.timers.setInterval(() => {
       if (this.missedPongs >= MAX_MISSED_PONGS) {
         this.current.lastError = '心跳没有回应，正在重连';
-        socket.close();
+        socket.terminate();
         return;
       }
       this.missedPongs++;
@@ -275,11 +276,10 @@ export class BotConnection<M = unknown, R = unknown> {
       if (generation === this.generation) this.open(credentials);
     }, delay);
   }
-  private async onData(data: unknown, link: BotLink<M, R>) {
+  private onData(data: unknown, link: BotLink<M, R>) {
     try {
-      // 只有 Blob 要等读出来；文字和二进制当场交给本家（同一轮事件里处理完，和收到的顺序一致）
-      const bytes = data instanceof Blob ? Buffer.from(await data.arrayBuffer()) : frameBytes(data);
-      this.protocol.onFrame(bytes, link);
+      // 当场交给本家：同一轮事件里处理完，和收到的顺序一致
+      this.protocol.onFrame(frameBytes(data), link);
     } catch {
       // 坏帧丢掉，不影响连接
     }
