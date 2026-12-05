@@ -25,6 +25,10 @@ async function prepareBooksVia(books) {
   await sync();
   const enabled = await fin('GET', '/settings');
   await must('关审核分离', fin('PUT', '/settings', { version: enabled.version, requireSeparateApprover: false }));
+  await bookPendingVia(books);
+}
+/** 本月待补税率的单据按 13% 未税一起补上，可记账的生成凭证，再把凭证都记账 */
+async function bookPendingVia({ fin, must, postAll }) {
   const missing = ((await fin('GET', `/monthly-ledger?period=${period}&missingTax=1&pageSize=200`)).rows || []).filter(
     (r) => Number(r.missing_tax) && r.id,
   );
@@ -34,6 +38,24 @@ async function prepareBooksVia(books) {
   for (const e of (await fin('GET', '/events?status=ready&pageSize=200')).rows || [])
     if (!e.voucher_id) await must('生成凭证', fin('POST', '/events/' + e.id + '/generate', { version: e.version }));
   await postAll();
+}
+/** 照第一张到货的供应商和第一行料新建一张到货（lines 给数量、单价等），核对入库确认，回确认结果（出错带 error） */
+async function confirmArrivalVia(page, reference, line) {
+  const seed = ((await call(page, 'GET', '/flow?kind=arrival')) || [])[0];
+  const first = seed.lines[0];
+  const saved = await call(page, 'POST', '/flow/arrival', {
+    requestId: crypto.randomUUID(),
+    supplierId: seed.supplierId,
+    date: today,
+    reference,
+    lines: [{ stockId: first.stockId, item: first.item, ...line(first) }],
+  });
+  const preview = await call(page, 'POST', '/flow/' + saved.id + '/preview', {});
+  return call(page, 'POST', '/flow/' + saved.id + '/confirm', {
+    previewDigest: preview.previewDigest,
+    requestId: crypto.randomUUID(),
+    acknowledged: true,
+  });
 }
 /** 收某个客户一笔款，全额核销它余额最大的那张应收（ledger 第 D 节点出来的那种），再记账 */
 async function prepareReceiptVia({ fin, must, postAll }, partyName) {
@@ -89,9 +111,13 @@ async function checkEventsLinkVia(page, closing) {
       await page.getByRole('button', { name: /计算 .* 成本/ }).waitFor({ timeout: 5000 })
         .then(() => console.log('结账页去计算成本 ok'), () => fail('“去计算成本”落到成本页后没有“计算 某月 成本”按钮'));
     else {
-      await page.getByLabel('单据状态').waitFor({ timeout: 5000 }).catch(() => {});
-      // 业务单据页按地址的 status 落筛选由第 7 组接（ledger/EventsTab.tsx）；接好以前筛选还是默认，这里先只记下来
-      console.log('结账页去处理 ok', part.status, '筛选', JSON.stringify(await page.getByLabel('单据状态').inputValue()));
+      // 业务单据页按地址的 status 落筛选（ledger/EventsTab.tsx 的 initialStatus）：还没同步的链到“全部”，下拉值是空串
+      const want = part.status === 'unsynced' ? '' : part.status;
+      const picked = await page.getByLabel('单据状态').waitFor({ timeout: 5000 })
+        .then(() => page.getByLabel('单据状态').inputValue(), () => null);
+      if (picked !== want)
+        fail('分项 ' + part.status + ' 落到业务单据页后筛选是 ' + JSON.stringify(picked) + '，应为 ' + JSON.stringify(want));
+      else console.log('结账页去处理 ok', part.status);
     }
     await go(page, back);
     await page.locator('.fb-closing').first().waitFor();
@@ -178,8 +204,10 @@ export function financeKit(page) {
   const prepareBooks = () => prepareBooksVia(books);
   const prepareReceipt = (partyName) => prepareReceiptVia(books, partyName);
   const checkEventsLink = (closing) => checkEventsLinkVia(page, closing);
+  const bookPending = () => bookPendingVia(books);
+  const confirmArrival = (reference, line) => confirmArrivalVia(page, reference, line);
   return {
     dlg, modals, field, text, pick, combo, closed, save, confirmDialog, fin, must, postAll, refresh, sync,
-    openBooks, prepareBooks, prepareReceipt, checkEventsLink,
+    openBooks, prepareBooks, prepareReceipt, checkEventsLink, bookPending, confirmArrival,
   };
 }

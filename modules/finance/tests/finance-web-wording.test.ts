@@ -168,12 +168,15 @@ test('财务的金额列（mon、带 money: true 的 col）标签都带“（元
   );
 });
 
-test('凭证详情的分录表头和凭证编辑窗一样写“借方（元）”“贷方（元）”', () => {
-  for (const file of ['ledger/VoucherPanel.tsx', 'ledger/VoucherEditor.tsx']) {
+test('凭证详情的分录表头和凭证编辑窗一样写“借方（元）”“贷方（元）”（编辑窗的列名在 VoucherEntryRow.tsx 的 entryHeads）', () => {
+  for (const file of ['ledger/VoucherPanel.tsx', 'ledger/VoucherEntryRow.tsx']) {
     const text = source(file);
     assert.match(text, /fieldRegistry\.unitLabel\('借方', '元'\)/, file);
     assert.match(text, /fieldRegistry\.unitLabel\('贷方', '元'\)/, file);
   }
+  // 手机上表头藏起来，凭证详情合计行的两个数要自己标上借方、贷方
+  const tfoot = /<tfoot>[\s\S]*<\/tfoot>/.exec(source('ledger/VoucherPanel.tsx'))?.[0] ?? '';
+  assert.match(tfoot, /data-label=\{debitHead\}[\s\S]*data-label=\{creditHead\}/);
 });
 
 test('点开明细的滚动跟系统“减少动态效果”：财务页面不写死平滑滚动', () => {

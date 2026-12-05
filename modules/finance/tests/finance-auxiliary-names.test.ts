@@ -8,7 +8,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { auxiliaryInputNames } from '../shared/labels.js';
 import { OpeningTable } from '../web/enable.js';
-import { EntryRow } from '../web/ledger/VoucherEntryRow.js';
+import { EntryRow, entryHeads } from '../web/ledger/VoucherEntryRow.js';
 import { auxiliaryRequired } from '../web/ledger/AuxiliaryInput.js';
 
 const FINANCE_DIR = 'modules/finance';
@@ -57,4 +57,13 @@ test('凭证窗的分录：按员工记的科目和启用期初一样是工号�
   for (const label of ['第 2 行员工工号', '第 2 行员工姓名']) assert.match(html, new RegExp(`aria-label="${label}"`));
   assert.equal(auxiliaryRequired('employee'), '要填员工工号和姓名');
   assert.equal(auxiliaryRequired('customer'), '要选客户');
+});
+
+test('凭证窗的分录：手机上表头藏起来，每格上面的列名和表头同一份（entryHeads），删除那格不标', () => {
+  const accounts = { options: [], cashCodes: new Set(['1002']), auxKinds: new Map([['1002', 'employee' as const]]) };
+  const line = { accountCode: '1002', description: '', debit: '', credit: '', cashFlow: '', auxId: '', auxName: '' };
+  const html = renderToStaticMarkup(h(EntryRow, { line, index: 0, accounts, update: () => {}, remove: () => {} }));
+  const labels = [...html.matchAll(/<td[^>]*data-label="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(labels, Object.values(entryHeads));
+  assert.equal((html.match(/<td/g) ?? []).length, labels.length + 1);
 });

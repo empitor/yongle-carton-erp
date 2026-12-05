@@ -10,7 +10,17 @@ import { FinanceCosting } from '../server/costing/costing.js';
 import { FinanceClosing } from '../server/reports/closing.js';
 import { stockOpeningCheck } from '../server/costing/costing-opening-check.js';
 import { maker } from './finance-fixture.js';
-import { openingInputTotal, stockOpeningValue } from '../web/stock-opening.js';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import {
+  StockOpeningAdvice,
+  StockOpeningRows,
+  openingInputLines,
+  openingInputTotal,
+  openingTotalsByKind,
+  stockOpeningValue,
+  stockOpeningWarns,
+} from '../web/stock-opening.js';
 
 /**
  * 启用前已有 10 张虚构纸板，财务从 2026-02 启用，期初存货填在 code 上 ledger 分（对实收资本）；
@@ -123,6 +133,39 @@ test('页面上的说法：两边和差额；没算成本只写总账；计算�
   assert.equal(openingInputTotal(['900', '1,000.5']), 190050);
   assert.equal(openingInputTotal(['900', undefined]), null);
   assert.equal(openingInputTotal(['900', '9.999']), null);
+});
+
+test('计算成本窗口按原材料、库存商品分开比：一类一句，只有差的那类写差额；这一类没有库存品时这里记 0', () => {
+  const opening = [
+    { stockId: 1, kind: 'raw' },
+    { stockId: 2, kind: 'raw' },
+  ];
+  const totals = openingTotalsByKind(opening, { s1: '600', s2: '400' });
+  assert.deepEqual(totals, { raw: 100000 });
+  const rows = [row('raw', '1403', '原材料', 100000, null), row('finished', '1405', '库存商品', 50000, null)];
+  assert.deepEqual(openingInputLines(rows, totals), [
+    { account: '1403', differs: false, text: '原材料（1403）总账期初 1,000.00，这里 1,000.00' },
+    { account: '1405', differs: true, text: '库存商品（1405）总账期初 500.00，这里 0.00，差 500.00' },
+  ]);
+  const half = openingInputLines(rows, openingTotalsByKind(opening, { s1: '600' }));
+  assert.equal(half[0].text, '原材料（1403）总账期初 1,000.00，这里 —（还有没填或填得不对的）');
+  assert.equal(half[0].differs, false, '没填完不算差额');
+});
+
+test('启用月结账以后只列两边的数、不标黄提醒；没结账时有差额才提醒', () => {
+  const rows = [row('raw', '1403', '原材料', 100000, 90000), row('finished', '1405', '库存商品', 0, 0)];
+  const open = { state: 'checked' as const, rows, startClosed: false };
+  const closed = { ...open, startClosed: true };
+  assert.equal(stockOpeningWarns(open), true);
+  assert.equal(stockOpeningWarns(closed), false);
+  assert.equal(stockOpeningWarns({ ...open, rows: [row('raw', '1403', '原材料', 0, 0)] }), false);
+  const listed = renderToStaticMarkup(h(StockOpeningRows, { check: closed, canRedo: true }));
+  assert.match(listed, /差 100.00/, '数照样列');
+  assert.doesNotMatch(listed, /不强制/, '不再给怎么办');
+  assert.match(renderToStaticMarkup(h(StockOpeningRows, { check: open, canRedo: true })), /不强制/);
+  const advice = renderToStaticMarkup(h(StockOpeningAdvice, { canRedo: false }));
+  assert.match(advice, /启用月结账以后只列数、不再提醒/);
+  assert.doesNotMatch(advice, /调整后差额还会显示/);
 });
 
 test('还没启用财务：不比', () => {

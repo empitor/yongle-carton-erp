@@ -8,7 +8,7 @@ import { saveSettings } from './settings-api';
 import { costOptions, rateFields, revenueOptions, settingsBody, settingsInitial } from './settings-forms';
 import { FormDialog } from '../FormDialog';
 import type { Field } from '../form-values';
-import { StockOpeningAdvice, stockOpeningLabel, stockOpeningValue } from '../stock-opening';
+import { StockOpeningAdvice, stockOpeningLabel, stockOpeningValue, stockOpeningWarns } from '../stock-opening';
 
 type Settings = FinData<'GET /finance/settings'>;
 
@@ -60,7 +60,7 @@ function StockOpening() {
   return (
     <FinSection title="存货期初和总账">
       {data.state === 'waiting_costing' && <Hint>启用月的成本算完以后，在这里对比两边的存货期初。</Hint>}
-      {data.rows.some((r) => r.difference) && (
+      {stockOpeningWarns(data) && (
         <Hint tone="warning">
           <StockOpeningAdvice canRedo={perms.close} />
         </Hint>

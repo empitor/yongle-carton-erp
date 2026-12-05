@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { FormMessage, FormSection, centsInput, toCents, Loading, yuan } from '../../../core/web/index';
+import { FormMessage, FormSection, centsInput, toCents, Loading } from '../../../core/web/index';
 import { UNITS_PER_QUANTITY } from '../../../core/shared/index';
 import { EditorShell } from '../editor';
 import { useAccounts, useFinRead, type FinData } from '../fin-api';
-import { openingInputTotal, stockOpeningLabel } from '../stock-opening';
+import { openingInputLines, openingTotalsByKind } from '../stock-opening';
 import { runCosting } from './costs-api';
 
 /* 月末算成本的窗口：先填系统算不出来的金额和对方科目。页签在 CostingTab.tsx。 */
@@ -41,19 +41,18 @@ function costingBody(period: string, data: Requirements, amounts: Texts, counter
 }
 
 /**
- * 填的时候就对一下总账：启用期初里原材料、库存商品科目（连同下级）的合计，和这里填的期初合计；
- * 有一格没填或填得不对时合计写“—”。表里的库存品不分种类，所以按两类合计比。
+ * 填的时候就对一下总账：原材料、库存商品分开，启用期初里这个科目（连同下级）的数和这里填的这一类合计各写一句；
+ * 有一类有差额就整块标黄。
  */
-function OpeningTotals({ total }: { total: number | null }) {
+function OpeningTotals({ totals }: { totals: Record<string, number | null> }) {
   const { data } = useFinRead(['GET /finance/opening/stock-check']);
   if (!data) return null;
-  const ledger = data.rows.reduce((n, r) => n + r.ledger, 0);
-  const differs = total !== null && total !== ledger;
+  const lines = openingInputLines(data.rows, totals);
   return (
-    <FormMessage tone={differs ? 'warning' : 'info'}>
-      总账期初（{data.rows.map(stockOpeningLabel).join('、')}合计）{yuan(ledger)}，这里合计{' '}
-      {total === null ? '—（还有没填或填得不对的）' : yuan(total)}
-      {differs && '，差 ' + yuan(ledger - total)}
+    <FormMessage tone={lines.some((l) => l.differs) ? 'warning' : 'info'}>
+      {lines.map((l) => (
+        <div key={l.account}>{l.text}</div>
+      ))}
     </FormMessage>
   );
 }
@@ -61,11 +60,11 @@ function OpeningTotals({ total }: { total: number | null }) {
 function OpeningTable({
   opening,
   amountInput,
-  total,
+  totals,
 }: {
   opening: Requirements['opening'];
   amountInput: (key: string, label: string) => ReactNode;
-  total: number | null;
+  totals: Record<string, number | null>;
 }) {
   return (
     <FormSection
@@ -95,7 +94,7 @@ function OpeningTable({
           </tbody>
         </table>
       </div>
-      <OpeningTotals total={total} />
+      <OpeningTotals totals={totals} />
     </FormSection>
   );
 }
@@ -257,7 +256,7 @@ export default function CostingDialog({ period, close }: { period: string; close
             <OpeningTable
               opening={opening}
               amountInput={amountInput}
-              total={openingInputTotal(opening.map((o) => amounts['s' + o.stockId]))}
+              totals={openingTotalsByKind(opening, amounts)}
             />
           )}
           {needed.length > 0 && (

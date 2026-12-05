@@ -63,6 +63,11 @@ type EventListRow = {
   previous_voucher_id: number | null;
   booking_date: string | null;
   correction_date: string | null;
+  /**
+   * 已撤销、被替代的到货（照 modules/finance/server/events/red-waiver.ts 的 listedWaivers）：还留着等红票的金额（分，大于 0 才能转），
+   * 原应付上没作废的转成本凭证编号和状态（没转过是 null）；没记过账的应付、别的单据是 null
+   */
+  red_waiver: { held_cents: number; voucher_id: number | null; voucher_status: string | null } | null;
 };
 
 /** 红票不来转成本的预览：金额单位分，digest 确认时原样带回 */

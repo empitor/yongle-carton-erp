@@ -3,7 +3,7 @@ import { FormMessage, DetailPanel, ActionBar, Facts, Hint, Section, StatusChip, 
 import { today, fieldRegistry } from '../../../core/shared/index';
 import { FormDialog } from '../FormDialog';
 import { useFinPerms, useFinRead, type FinData } from '../fin-api';
-import { recordText } from '../../shared/index';
+import { obligationSource } from '../parties/shared';
 import { invoiceStateName, invoiceStateTone } from './shared';
 import {
   changeInvoiceStatus,
@@ -21,11 +21,12 @@ type InvoiceDetail = FinData<'GET /finance/invoices/:id'>;
 type Invoice = InvoiceDetail['invoice'];
 type LinkRow = InvoiceDetail['links'][number];
 
-/**
- * 关联单据：有单号的写单号；没单号的照叫法词表写“应收 / 应付 月-日 金额”（关联里没有往来是期初、利息还是手工新建的，
- * 只按发票方向写应收、应付）
- */
-function LinkedDocs({ links, kindWord }: { links: readonly LinkRow[]; kindWord: '应收' | '应付' }) {
+/** 关联单据一行的叫法：和应收应付页同一种写法（有单号写单号；没单号的分期初往来、压款利息、手工应收 / 手工应付） */
+export const linkSource = (
+  l: Pick<LinkRow, 'source_number' | 'record_kind' | 'kind' | 'date' | 'obligation_amount'>,
+) => obligationSource({ ...l, amount_cents: l.obligation_amount });
+
+function LinkedDocs({ links }: { links: readonly LinkRow[] }) {
   return (
     <Section title="关联单据">
       {links.length ? (
@@ -33,15 +34,15 @@ function LinkedDocs({ links, kindWord }: { links: readonly LinkRow[]; kindWord: 
           <thead>
             <tr>
               <th>单据</th>
-              <th className="num">单据金额</th>
-              <th className="num">本票金额</th>
+              <th className="num">{fieldRegistry.unitLabel('单据金额', '元')}</th>
+              <th className="num">{fieldRegistry.unitLabel('本票金额', '元')}</th>
             </tr>
           </thead>
           <tbody>
             {links.map((l) => (
               <tr key={l.obligation_id}>
                 <td>
-                  {l.source_number || recordText(kindWord, l.date, l.obligation_amount)}
+                  {linkSource(l)}
                   <small>单据日 {l.date}</small>
                 </td>
                 <td className="num">{yuan(l.obligation_amount)}</td>
@@ -271,7 +272,7 @@ export default function InvoicePanel({
         />
       </Section>
       {(data.links.length > 0 || !red) && (
-        <LinkedDocs links={data.links} kindWord={inv.direction === 'sale' ? '应收' : '应付'} />
+        <LinkedDocs links={data.links} />
       )}
       {dialog && <InvoiceDialogs inv={inv} links={data.links} dialog={dialog} close={() => setDialog(null)} />}
     </DetailPanel>

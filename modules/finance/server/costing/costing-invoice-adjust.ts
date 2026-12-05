@@ -10,7 +10,7 @@ import { proportion } from '../base/amounts.js';
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { count, exists, many } from '../../../core/server/index.js';
+import { exists, many } from '../../../core/server/index.js';
 import { financeError } from '../base/core.js';
 import { readSnapshot, type EventSnapshot, type FinanceSourceLine } from '../events/source-snapshot.js';
 import { expectRow } from '../base/finance-rows.js';
@@ -269,14 +269,26 @@ export function adjustedSplit(db: DatabaseSync, end: string, events: number[], o
  * 这条到货事件名下的暂估，到票时已经转走了多少（分）：已确认的采购蓝票关联上记的对应暂估合计。
  * 撤销到货时只冲还挂着的那部分（原暂估减去它），转走的部分由红票冲。
  */
-export function clearedEstimate(db: DatabaseSync, eventId: number) {
-  return count(
+export const clearedEstimate = (db: DatabaseSync, eventId: number) =>
+  clearedEstimates(db, [eventId]).get(eventId) ?? 0;
+
+const clearedRow = z.object({ event: z.number(), cents: z.number() });
+/** 同 clearedEstimate，几条到货事件一句查完（事件 → 分，没到过票的是 0） */
+export function clearedEstimates(db: DatabaseSync, eventIds: readonly number[]) {
+  const cleared = new Map(eventIds.map((id) => [id, 0]));
+  if (!eventIds.length) return cleared;
+  const sums = many(
     db,
-    `SELECT coalesce(sum(l.estimate_cents),0) FROM fin_invoice_links l JOIN fin_invoices i ON i.id=l.invoice_id
-      JOIN fin_obligations o ON o.id=l.obligation_id
-      WHERE o.event_id=? AND i.direction='purchase' AND i.gross>0 AND i.status NOT IN ('draft','void')`,
-    eventId,
+    clearedRow,
+    `SELECT o.event_id AS event,coalesce(sum(l.estimate_cents),0) AS cents FROM fin_invoice_links l
+      JOIN fin_invoices i ON i.id=l.invoice_id JOIN fin_obligations o ON o.id=l.obligation_id
+      WHERE o.event_id IN (SELECT value FROM json_each(?)) AND i.direction='purchase' AND i.gross>0
+        AND i.status NOT IN ('draft','void')
+      GROUP BY o.event_id`,
+    JSON.stringify(eventIds),
   );
+  for (const s of sums) cleared.set(s.event, s.cents);
+  return cleared;
 }
 
 // 按到货各行原暂估不含税额的占比分摊。按累计口径：先分摊以前月份已调的累计，再分摊加上这次后的累计，

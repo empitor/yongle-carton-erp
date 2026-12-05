@@ -4,7 +4,7 @@ import { finRead, finWritten, requestId, type FinanceWrites, type FinQuery } fro
 import type { SubmitValues } from '../form-values';
 
 /*
- * 凭证账簿的读写：凭证、业务单据（生成凭证、红字冲销、核对无误）、账簿、修改记录、记账模板，和来源页面生成的凭证撤回、红冲。
+ * 凭证账簿的读写：凭证、业务单据（生成凭证、红字冲销、核对无误、红票不来转成本）、账簿、修改记录、记账模板，和来源页面生成的凭证撤回、红冲。
  * 报表页的期初变动也用“核对无误”。写都带防重复的请求号，写完让财务页面重读。
  */
 
@@ -50,6 +50,15 @@ export const acknowledgeEvent = (row: Versioned, body: SubmitValues) =>
       body: { ...body, version: row.version, requestId: requestId() },
     }),
   );
+
+/** 红票不来转成本：带预览的 digest 和转成本日期确认，回生成的凭证和金额 */
+export const confirmRedWaiver = (eventId: number, body: { date: string; digest: string }) =>
+  finWritten(
+    send('POST /finance/events/:id/red-waiver', { params: { id: eventId }, body: { ...body, requestId: requestId() } }),
+  );
+/** 撤回转成本：作废还没记账的转成本凭证 */
+export const withdrawRedWaiver = (eventId: number) =>
+  finWritten(send('POST /finance/events/:id/red-waiver/withdraw', { params: { id: eventId }, body: { requestId: requestId() } }));
 
 /* ---------- 凭证 ---------- */
 

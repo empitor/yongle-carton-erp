@@ -20,6 +20,9 @@ export function stockOpeningValue(r: Row) {
   return head + '，成本期初 ' + yuan(r.costing) + (r.difference ? '，差 ' + yuan(r.difference) : '，一致');
 }
 
+/** 要不要标黄提醒：有差额、启用月还没结账（结账以后只列两边的数） */
+export const stockOpeningWarns = (check: Check) => !check.startClosed && check.rows.some((r) => r.difference);
+
 /** 计算成本窗口里人填的期初金额合计（分）；有一格没填或填得不对是 null（合计显示“—”，不只算能算的几格） */
 export function openingInputTotal(texts: (string | undefined)[]) {
   try {
@@ -27,6 +30,31 @@ export function openingInputTotal(texts: (string | undefined)[]) {
   } catch {
     return null;
   }
+}
+
+/** 计算成本窗口按种类（原材料 raw、库存商品 finished）分别合计人填的期初金额（分），种类的值同 stock-check 的 rows[].kind */
+export function openingTotalsByKind(opening: { stockId: number; kind: string }[], amounts: Record<string, string>) {
+  const kinds = [...new Set(opening.map((o) => o.kind))];
+  return Object.fromEntries(
+    kinds.map((k) => [k, openingInputTotal(opening.filter((o) => o.kind === k).map((o) => amounts['s' + o.stockId]))]),
+  );
+}
+
+/**
+ * 计算成本窗口期初表下面那几句：一个存货科目一句“原材料（1403）总账期初 X，这里 Y，差 Z”。这一类窗口里没有库存品时
+ * 这里记 0（总账有数就显示差额）；有一格没填或填得不对写“—”，不算差额。differs 有差额。
+ */
+export function openingInputLines(rows: Row[], totals: Record<string, number | null>) {
+  return rows.map((r) => {
+    const total = r.kind in totals ? totals[r.kind] : 0;
+    const diff = total === null ? 0 : r.ledger - total;
+    const here = total === null ? '—（还有没填或填得不对的）' : yuan(total);
+    return {
+      account: r.account,
+      differs: diff !== 0,
+      text: stockOpeningLabel(r) + '总账期初 ' + yuan(r.ledger) + '，这里 ' + here + (diff ? '，差 ' + yuan(diff) : ''),
+    };
+  });
 }
 
 /**
@@ -39,7 +67,7 @@ export function StockOpeningAdvice({ canRedo }: { canRedo: boolean }) {
     : '成本期初填错，请财务负责人重做启用月成本';
   return (
     <>
-      不强制。{redo}；总账期初填错要做调整凭证（期初已锁定，这里仍按期初比，调整后差额还会显示）。
+      不强制。{redo}；总账期初填错要做调整凭证（期初已锁定，这里仍按期初比，启用月结账以后只列数、不再提醒）。
       {canRedo && (
         <a className="fb-inline-link" href={pageHref('finance-costs', { tab: 'costing' })}>
           去重做成本
@@ -58,7 +86,7 @@ export function StockOpeningRows({ check, canRedo }: { check: Check; canRedo: bo
           {stockOpeningLabel(r)}：{stockOpeningValue(r)}
         </small>
       ))}
-      {check.rows.some((r) => r.difference) && (
+      {stockOpeningWarns(check) && (
         <small>
           <StockOpeningAdvice canRedo={canRedo} />
         </small>

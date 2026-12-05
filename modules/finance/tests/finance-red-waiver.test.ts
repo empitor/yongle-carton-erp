@@ -5,10 +5,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { FinanceRedWaiver } from '../server/events/red-waiver.js';
+import { FinanceEventViews } from '../server/events/event-views.js';
 import { FinanceInvoiceConfirm } from '../server/cash/invoice-confirm.js';
 import { event, obligationRow } from '../../../tests/finance/finance-fixture.js';
 import { maker, fixture } from '../../../tests/finance/finance-costing-fixture.js';
 import { partlyInvoicedUndone } from './finance-costing-invoiced-fixture.js';
+import { readsOf } from '../../../tests/support/sql-reads.js';
 
 const confirm = (waiver: FinanceRedWaiver, eventId: number, digest: string) =>
   waiver.confirm(maker, eventId, { requestId: randomUUID(), date: '2026-04-02', digest });
@@ -96,6 +98,82 @@ test('没记账的转成本凭证可以撤回，撤回后能重新转；没撤�
     assert.equal(waiver.preview(maker, eventId).amount, 6600);
     const kept = f.receive(f.raw(), '2026-02-06');
     assert.throws(() => waiver.preview(maker, event(f.s, kept.received.id, 'arrival').id), /已撤销或被更正替代/);
+  } finally {
+    f.s.close();
+  }
+});
+
+/** 业务单据列表里这张到货单的几条：同一张到货的几条带同一份 red_waiver，回这一份 */
+function listedWaiver(f: ReturnType<typeof fixture>, arrivalId: number) {
+  const listed = new FinanceEventViews(f.s).list(maker, { pageSize: 200 }).rows;
+  const arrivals = listed.filter((r) => r.source_kind === 'arrival' && r.source_id === String(arrivalId));
+  assert.ok(arrivals.length > 0);
+  assert.ok(listed.filter((r) => r.source_kind !== 'arrival').every((r) => r.red_waiver === null));
+  assert.equal(new Set(arrivals.map((r) => JSON.stringify(r.red_waiver))).size, 1, '同一张到货的几条给法一样');
+  return arrivals[0].red_waiver;
+}
+
+test('业务单据列表的到货行带转成本信号：等红票 66 元没转 → 转了待记账 → 撤回 → 再转记账；和预览同一个金额', () => {
+  const f = fixture();
+  try {
+    const { received } = partlyInvoicedUndone(f);
+    const waiver = new FinanceRedWaiver(f.s);
+    const eventId = event(f.s, received.id, 'arrival').id;
+    const none = { held_cents: 6600, voucher_id: null, voucher_status: null };
+    assert.deepEqual(listedWaiver(f, received.id), none);
+    assert.equal(waiver.preview(maker, eventId).amount, 6600);
+    const first = confirm(waiver, eventId, waiver.preview(maker, eventId).digest);
+    assert.deepEqual(listedWaiver(f, received.id), { held_cents: 6600, voucher_id: first.voucherId, voucher_status: 'draft' });
+    waiver.withdraw(maker, eventId, { requestId: randomUUID() });
+    assert.deepEqual(listedWaiver(f, received.id), none);
+    const second = confirm(waiver, eventId, waiver.preview(maker, eventId).digest);
+    f.postDrafts();
+    const posted = listedWaiver(f, received.id);
+    assert.deepEqual([posted?.voucher_id, posted?.voucher_status], [second.voucherId, 'posted']);
+  } finally {
+    f.s.close();
+  }
+});
+
+test('没到过票就撤销、红冲的到货：列表说没有等红票的钱（界面不给转成本），预览也拒；没撤销的到货是 null', () => {
+  const f = fixture();
+  try {
+    const item = f.raw();
+    const undone = f.receive(item, '2026-02-05');
+    const kept = f.receive(item, '2026-02-06');
+    f.postDrafts();
+    f.reverse(undone.received, '2026-03-03');
+    f.redReverse('2026-03-03');
+    assert.deepEqual(listedWaiver(f, undone.received.id), { held_cents: 0, voucher_id: null, voucher_status: null });
+    assert.equal(listedWaiver(f, kept.received.id), null);
+    const eventId = event(f.s, undone.received.id, 'arrival').id;
+    assert.throws(() => new FinanceRedWaiver(f.s).preview(maker, eventId), /没有留着等红票的金额/);
+  } finally {
+    f.s.close();
+  }
+});
+
+test('业务单据列表查转成本的语句数不随到货张数涨：撤销的、没撤销的到货多几张，一页的语句一样多', () => {
+  const f = fixture();
+  try {
+    const item = f.raw();
+    const statements = () => readsOf(f.s, () => new FinanceEventViews(f.s).list(maker, { pageSize: 200 })).seen.length;
+    const undo = (date: string) => {
+      const a = f.receive(item, date);
+      f.postDrafts();
+      f.reverse(a.received, '2026-03-03');
+    };
+    undo('2026-02-05');
+    f.receive(item, '2026-02-06');
+    f.postDrafts();
+    f.redReverse('2026-03-03');
+    const few = statements();
+    undo('2026-02-07');
+    undo('2026-02-08');
+    for (const date of ['2026-02-09', '2026-02-10', '2026-02-11']) f.receive(item, date);
+    f.postDrafts();
+    f.redReverse('2026-03-03');
+    assert.equal(statements(), few);
   } finally {
     f.s.close();
   }

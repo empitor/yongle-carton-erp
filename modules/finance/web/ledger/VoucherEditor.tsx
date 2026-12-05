@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { FormSection, toCents, yuan, FormField } from '../../../core/web/index';
 import { EditorShell } from '../editor';
-import { today, fieldRegistry } from '../../../core/shared/index';
+import { today } from '../../../core/shared/index';
 import { useAccounts } from '../fin-api';
 import { saveVoucher } from './ledger-api';
 import type { VoucherDetail } from './VoucherPanel';
 import { UnitInput } from '../fields';
-import { EntryRow, accountsInfo, type Line } from './VoucherEntryRow';
+import { EntryRow, accountsInfo, entryHeads, type Line } from './VoucherEntryRow';
 import { auxiliaryRequired } from './AuxiliaryInput';
 
 const blank = (): Line => ({
@@ -137,12 +137,12 @@ export default function VoucherEditor({
           <table>
             <thead>
               <tr>
-                <th className="fb-col-account">科目</th>
-                <th>辅助项</th>
-                <th>摘要</th>
-                <th className="num">{fieldRegistry.unitLabel('借方', '元')}</th>
-                <th className="num">{fieldRegistry.unitLabel('贷方', '元')}</th>
-                <th>现金流量</th>
+                <th className="fb-col-account">{entryHeads.account}</th>
+                <th>{entryHeads.auxiliary}</th>
+                <th>{entryHeads.description}</th>
+                <th className="num">{entryHeads.debit}</th>
+                <th className="num">{entryHeads.credit}</th>
+                <th>{entryHeads.cashFlow}</th>
                 <th />
               </tr>
             </thead>
@@ -161,8 +161,12 @@ export default function VoucherEditor({
             <tfoot>
               <tr className="fb-total">
                 <td colSpan={3}>合计</td>
-                <td className="num">{yuan(debit)}</td>
-                <td className="num">{yuan(credit)}</td>
+                <td className="num" data-label={entryHeads.debit}>
+                  {yuan(debit)}
+                </td>
+                <td className="num" data-label={entryHeads.credit}>
+                  {yuan(credit)}
+                </td>
                 <td colSpan={2} className={balanced ? 'fb-ok' : 'fin-negative'}>
                   {balanced
                     ? '借贷平衡'

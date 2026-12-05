@@ -12,6 +12,7 @@ const { context, page, consoleErrors } = await openChrome({ width: 1440, height:
 await login(page);
 const { dlg, field, text, pick, combo, save, confirmDialog, fin, postAll, sync, prepareBooks, prepareReceipt, checkEventsLink } =
   financeKit(page);
+const { bookPending, confirmArrival } = financeKit(page);
 await prepareBooks();
 await prepareReceipt('虚构北仑灯具');
 const log = (...a) => console.log(...a);
@@ -283,12 +284,23 @@ await save('导入工资表');
 await shot('payroll-imported');
 
 // 8 结账全程
+// 再确认一张有单价的到货、先不生成凭证：结账页“业务单据”除了待算成本还有一项（待补税率或可记账），
+// checkEventsLink 的“去处理”那一支（落到业务单据页、筛选对上状态）才在正式流程里真点到；点完补税、生成凭证、记账
+{
+  const confirmed = await confirmArrival('GYS-SD-去处理', (l) => ({ quantity: '5', unitPrice: l.unitPrice || '1', priceBasis: 'quantity' }));
+  if (confirmed.error) fail('确认结账前那张到货失败：' + confirmed.error);
+  await sync();
+}
 await go(page, '#finance-reports?tab=closing');
 await page.locator('.fb-closing').first().waitFor();
 await shot('closing-start');
 const closing0 = await api('/closing?period=' + period);
 log('待结期间', closing0.next, 'steps', JSON.stringify(closing0.steps.map((s) => [s.key, s.ok])));
 await checkEventsLink(closing0);
+if (!closing0.steps.find((s) => s.key === 'events')?.parts?.some((p) => p.status !== 'cost_pending'))
+  fail('结账页业务单据只有待算成本一项，“去处理”那一支没测到');
+// 上面那张到货补税率、生成凭证、记账（和 prepareBooks 同一个做法），算成本要它先记过账
+await bookPending();
 // 先填税率，这是真实用户结账前要做的
 await go(page, '#finance-settings');
 await page.getByRole('button', { name: '编辑设置', exact: true }).click();
@@ -296,28 +308,15 @@ for (const label of ['城建税率（%）', '教育费附加率（%）', '地方
 await save('保存设置');
 // 当月确认一张无单价到货又在当月冲销：没记过账的作废到货算成本时两条流水都不计，不拦算成本也不拦结账
 {
-  const seed = ((await callOn(page, 'GET', '/flow?kind=arrival')) || [])[0];
-  const saved = await callOn(page, 'POST', '/flow/arrival', {
-    requestId: crypto.randomUUID(),
-    supplierId: seed.supplierId,
-    date: today,
-    reference: 'GYS-SD-无价冲销',
-    lines: [{ stockId: seed.lines[0].stockId, item: seed.lines[0].item, quantity: '10' }],
-  });
-  const preview = await callOn(page, 'POST', '/flow/' + saved.id + '/preview', {});
-  const confirmed = await callOn(page, 'POST', '/flow/' + saved.id + '/confirm', {
-    previewDigest: preview.previewDigest,
-    requestId: crypto.randomUUID(),
-    acknowledged: true,
-  });
+  const confirmed = await confirmArrival('GYS-SD-无价冲销', () => ({ quantity: '10' }));
   if (confirmed.error) fail('核对入库无单价到货单失败：' + confirmed.error);
-  const rev = await callOn(page, 'POST', '/flow/' + saved.id + '/reverse', {
+  const rev = await callOn(page, 'POST', '/flow/' + confirmed.id + '/reverse', {
     version: confirmed.version,
     reason: '虚构无价到货冲销',
     acknowledged: true,
   });
   if (rev.error) fail('冲销无单价到货单失败：' + rev.error);
-  else log('无单价到货当月确认并冲销 ok', saved.number);
+  else log('无单价到货当月确认并冲销 ok', confirmed.number);
   await sync();
 }
 await go(page, '#finance-reports?tab=closing');

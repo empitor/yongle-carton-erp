@@ -245,7 +245,8 @@ fieldset.fin-term-body {
   .line-table.fin-alloc-table tr > td:nth-child(5) {
     grid-column-start: 2;
   }
-  .line-table.fin-alloc-table td[data-label]::before {
+  /* 凭证分录（finance-forms.css 的 fb-entries）也用这条 */
+  .line-table:is(.fin-alloc-table, .fb-entries) td[data-label]::before {
     content: attr(data-label);
     display: block;
     color: var(--text-secondary);

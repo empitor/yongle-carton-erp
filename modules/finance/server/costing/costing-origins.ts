@@ -11,7 +11,7 @@ import { one } from '../../../core/server/index.js';
 import { financeFacts } from '../../../finance-facts/server/index.js';
 import type { ReversalOriginal, StockMovement as Movement } from '../base/finance-facts-types.js';
 import { bookedArrivalEvent, costedArrivalEvent, excludeArrivalMovements } from './costing-arrivals.js';
-import { adjustedSplit, adjustedTotals, clearedEstimate, spreadAdjustment } from './costing-invoice-adjust.js';
+import { adjustedSplit, adjustedTotals, clearedEstimate, clearedEstimates, spreadAdjustment } from './costing-invoice-adjust.js';
 import { readSnapshot, type EventSnapshot } from '../events/source-snapshot.js';
 import { returnCosts } from '../events/return-estimates.js';
 import { proportion } from '../base/amounts.js';
@@ -157,9 +157,13 @@ export function awaitingRed(
 /**
  * 一批撤销的到货还留在库存里等红票的金额（分，各种料合计），和 awaitingRed 同一个口径：进了库存的（原暂估加上到票调差、
  * 红票冲减、转成本）减去撤销冲回的（原暂估减去到票时转走的），合起来就是转走的暂估加上调差和冲减。end 为止已记账的才算。
+ * 几条到货事件一起算（事件 → 分），语句数不随事件条数涨（业务单据列表批量用）。
  */
-export const heldForRed = (db: DatabaseSync, eventId: number, end: string) =>
-  clearedEstimate(db, eventId) + (adjustedTotals(db, end, [eventId]).get(eventId) ?? 0);
+export function heldForRed(db: DatabaseSync, eventIds: readonly number[], end: string) {
+  const cleared = clearedEstimates(db, eventIds);
+  const adjusted = adjustedTotals(db, end, [...eventIds]);
+  return new Map(eventIds.map((id) => [id, (cleared.get(id) ?? 0) + (adjusted.get(id) ?? 0)]));
+}
 
 /** 只取采购退货流水时排除掉的来源（取出来以后仍按来源再筛一遍） */
 const notReturns = (['manual', 'arrival', 'production', 'delivery', 'reversal', 'maintenance'] as const).map((origin) => ({ origin }));

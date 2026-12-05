@@ -18,6 +18,7 @@ import { eventColumns } from './event-columns.js';
 import { correctionDate, replacementBooked, reversalDates } from './event-correction.js';
 import { readSnapshot } from './source-snapshot.js';
 import { eventStatuses } from '../base/stored-values.js';
+import { listedWaivers } from './red-waiver.js';
 
 // 事件列表能筛的状态：存进库的状态里，被新版本替代的、启用前的不在列表里出现
 const eventStatus = z.enum(eventStatuses).exclude(['superseded', 'before_opening']);
@@ -176,6 +177,8 @@ export class FinanceEventViews {
     const voucherOf = this.previousVouchers(listed);
     const movedTo = this.bookingDates();
     const reversedOn = reversalDates(this.db, listed);
+    // 这一页已撤销、被替代的到货单一起查转成本（同一张到货单的几条带同一份）
+    const waivers = listedWaivers(this.db, listed.filter((r) => r.source_kind === 'arrival').map((r) => r.source_id));
     return {
       rows: listed.map(({ previous_event_id: _previous, group_date: _date, group_kind: _kind, group_id: _group, replacement_booked: _booked, ...r }) => ({
         ...r,
@@ -184,6 +187,8 @@ export class FinanceEventViews {
         booking_date: r.status === 'ready' && r.voucher_id == null ? movedTo(r.date) : null,
         // 撤销、更正过的到货红字冲销的默认日期：撤销（更正）那天，那个月已结账的记到最早没结账月份的 1 号；别的是 null
         correction_date: correctionDate(reversedOn.get(r.id), movedTo),
+        // 已撤销、被替代的到货：还留着等红票的金额和没作废的转成本凭证，界面据此给转成本或撤回；别的是 null
+        red_waiver: (r.source_kind === 'arrival' && waivers.get(r.source_id)) || null,
       })),
       page,
       pageSize,
