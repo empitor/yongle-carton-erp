@@ -60,7 +60,7 @@ type ResetBody = z.input<typeof resetRequestSchema> & { password: string };
 
 export type DataManagementApi = {
   'GET /management/records': { query: z.input<typeof managementSchemas.recordsQuery>; response: ManagedList };
-  /** 编辑窗的关联候选：ids 是当前选着的那几条（“1,2,3”），不给按 q 搜单号或名称，从新到旧最多一页 */
+  /** 编辑窗的关联候选：ids 是当前选着的那几条（“1,2,3”），不给按 q 搜（同列表），从新到旧最多一页 */
   'GET /management/refs': {
     query: z.input<typeof managementSchemas.refsQuery>;
     response: { module: DataManagementModule; records: ManagedRecord[] };

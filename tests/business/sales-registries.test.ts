@@ -118,7 +118,7 @@ test('上层未加载或只加载一半：改客户、改产品、保存订单�
     // 只登记单据流转、仍缺采购库存：新建订单与读进度仍报 500
     const flowStub = {
       orderEditGuard: () => undefined,
-      prepareOrderEdit: () => undefined,
+      planOrderEdit: () => ({ touchesDocuments: false, apply: () => undefined }),
       finishOrderEdit: () => undefined,
       refreshSavedOrder: () => false,
       pendingDeliveryNumbers: () => [],
@@ -154,7 +154,7 @@ test('正式装配下重复登记 salesRegistry 报 500 且保留原有真实回
     () =>
       salesRegistry.registerFlow({
         orderEditGuard: () => undefined,
-        prepareOrderEdit: () => undefined,
+        planOrderEdit: () => ({ touchesDocuments: false, apply: () => undefined }),
         finishOrderEdit: () => undefined,
         refreshSavedOrder: () => false,
         pendingDeliveryNumbers: () => [],

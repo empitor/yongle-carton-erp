@@ -72,11 +72,14 @@ export function pendingDeliveryNumbers(store: Store, siteIds: readonly number[])
   ).map(({ number }) => number);
 }
 
-/** 按 flow_refs 索引取关联单据编号。详情的关联业务和改订单的单据连带按各自的规则核对查到的单据。 */
+/**
+ * 按 flow_refs 索引取关联单据编号。详情的关联业务和改订单的单据连带按各自的规则核对查到的单据；
+ * 数据管理按客户名、供应商名搜送货单、到货单按 customer_id、supplier_id 找。每列一句整句（列名不拼进 SQL）。
+ */
 export function referencingDocuments(
   store: Store,
   kind: 'arrival' | 'task' | 'production' | 'delivery',
-  column: 'order_id' | 'task_id' | 'purchase_line_id',
+  column: 'order_id' | 'task_id' | 'purchase_line_id' | 'customer_id' | 'supplier_id',
   ids: readonly number[],
 ) {
   if (!ids.length) return [];
@@ -86,7 +89,11 @@ export function referencingDocuments(
     ? many(db, idRow, select + '(SELECT document_id FROM flow_refs WHERE order_id IN (SELECT value FROM json_each(?)))', kind, list)
     : column === 'task_id'
       ? many(db, idRow, select + '(SELECT document_id FROM flow_refs WHERE task_id IN (SELECT value FROM json_each(?)))', kind, list)
-      : many(db, idRow, select + '(SELECT document_id FROM flow_refs WHERE purchase_line_id IN (SELECT value FROM json_each(?)))', kind, list);
+      : column === 'purchase_line_id'
+        ? many(db, idRow, select + '(SELECT document_id FROM flow_refs WHERE purchase_line_id IN (SELECT value FROM json_each(?)))', kind, list)
+        : column === 'customer_id'
+          ? many(db, idRow, select + '(SELECT document_id FROM flow_refs WHERE customer_id IN (SELECT value FROM json_each(?)))', kind, list)
+          : many(db, idRow, select + '(SELECT document_id FROM flow_refs WHERE supplier_id IN (SELECT value FROM json_each(?)))', kind, list);
   return found.map((r) => r.id);
 }
 

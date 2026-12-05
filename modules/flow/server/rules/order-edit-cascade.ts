@@ -148,27 +148,37 @@ function leavingMovements(d: Delivery, lines: DeliveryLine[], movements: Movemen
   return leaving;
 }
 
-/** 订单里没有这种产品了：生产任务不再关联这张订单（只读挂着它的任务）。返回有没有改过 */
-export function detachTasks(store: Store, flow: FlowService, after: Order) {
-  let detached = false;
-  for (const task of flow
-    .list('task', true, undefined, referencingDocuments(store, 'task', 'order_id', [after.id]))
-    .filter((t) => t.orderIds.includes(after.id)))
-    if (!after.lines.some((l) => l.productId === task.productId)) {
-      detached = true;
-      replaceFlowDocument(store, task.id, { ...task, orderIds: task.orderIds.filter((id) => id !== after.id) });
-      flow.maintenanceReferences(task.id);
-    }
-  return detached;
+/**
+ * 订单改成只有 lines 这几种产品后，要不再关联这张订单的生产任务（挂着它、产品不在订单里了的；只读挂着它的任务）。
+ * 改之前算连带方案（sales-order-cascade.ts 的 planOrderEdit）和改之后真正去掉（detachTasks）用这同一份。
+ */
+export function tasksToDetach(store: Store, flow: FlowService, orderId: number, lines: readonly { productId: number }[]) {
+  return flow
+    .list('task', true, undefined, referencingDocuments(store, 'task', 'order_id', [orderId]))
+    .filter((t) => t.orderIds.includes(orderId) && !lines.some((l) => l.productId === t.productId));
 }
+
+/** 订单里没有这种产品了：生产任务不再关联这张订单。返回有没有改过 */
+export function detachTasks(store: Store, flow: FlowService, after: Order) {
+  const tasks = tasksToDetach(store, flow, after.id, after.lines);
+  for (const task of tasks) {
+    replaceFlowDocument(store, task.id, { ...task, orderIds: task.orderIds.filter((id) => id !== after.id) });
+    flow.maintenanceReferences(task.id);
+  }
+  return tasks.length > 0;
+}
+
+/** 有这张订单的行的送货单（含已归档的）：改订单删行、换客户时要跟着动的就在这里面 */
+export const orderDeliveries = (store: Store, flow: FlowService, orderId: number) =>
+  flow
+    .list('delivery', true, undefined, referencingDocuments(store, 'delivery', 'order_id', [orderId]))
+    .filter((d) => d.lines.some((l) => l.orderId === orderId));
 
 type CustomerChange = { flow: FlowService; after: Order; actor: Actor };
 /** 订单换了客户：只有这张订单的行的送货单整张改客户；和别的订单合送的，把这张订单的行拆到新送货单上 */
 export function moveDeliveries(store: Store, job: CustomerChange) {
   const { flow, after } = job;
-  for (const d of flow
-    .list('delivery', true, undefined, referencingDocuments(store, 'delivery', 'order_id', [after.id]))
-    .filter((d) => d.lines.some((l) => l.orderId === after.id))) {
+  for (const d of orderDeliveries(store, flow, after.id)) {
     const other = d.lines.filter((l) => l.orderId !== after.id);
     if (other.length) splitDelivery(store, { ...job, d, other });
     else changeCustomer(store, { ...job, d });

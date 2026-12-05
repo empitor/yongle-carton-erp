@@ -18,7 +18,7 @@ export const testSqlExceptions: TestSqlException[] = [
   { file: core + 'schema-site-refs.test.ts', kind: '建表升级', tables: ['customers', '写 customer_sites', 'flow_refs', '写 ' + SPLICED], why: '厂区引用的建表约束和升级：直接写客户、厂区、单据关联表，按表名插样例行' },
   { file: core + 'schema-upgrade.test.ts', kind: '建表升级', tables: ['customers', 'orders', '读 flow_documents', '读 flow_refs', '写 ' + SPLICED], why: '升级步骤前后逐表核对各模块的数据，按表名往旧版本库插样例行' },
   { file: core + 'upgrade-step-samples.test.ts', kind: '建表升级', tables: ['写 customers', '读 document_export_order_batches', '读 flow_documents', SPLICED], why: '每个升级步骤带数据样例，从快照建库、按表名插样例、跑这一步、逐表比对' },
-  { file: core + 'snapshots.test.ts', kind: '快照', tables: ['customers', '读 assistant_threads', '读 flow_documents', '读 orders'], why: '升级快照：旧版本快照里写数据，升级后读各模块的表核对' },
+  { file: core + 'snapshots.test.ts', kind: '快照', tables: ['customers', '读 assistant_threads', '读 flow_documents'], why: '升级快照：旧版本快照里写数据，升级后读各模块的表核对' },
   {
     file: core + 'core-support-fixture.ts',
     kind: '整库核对',

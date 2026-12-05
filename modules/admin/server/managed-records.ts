@@ -12,7 +12,7 @@ import type { FlowService } from '../../flow/server/index.js';
 import { clampPage } from '../../core/server/index.js';
 import { DEFAULT_PAGE_SIZE } from '../../core/shared/index.js';
 import { entityRecords, namedDocuments, type EntityRecordOf } from './module-records.js';
-import { labelHas, recordIndex } from './record-index.js';
+import { recordIndex, searchIndex } from './record-index.js';
 // 数据管理读记录：一个模块的全部记录或选中的几条，每条给列表显示用的 record 和编辑窗用的 input（补上名字、单号、用没用过）。
 
 /** 数据管理的模块：档案、订单、采购单、库存品和四种单据 */
@@ -77,7 +77,7 @@ export type Listed<M extends ManagedModule = ManagedModule> = {
   input: InputOf<M>;
 };
 export const isFlowModule = (module: string): module is FlowKind => flowKinds.some((k) => k === module);
-/** 列表读哪一页：关键字（单号或名称）、页码（不给是全部）、一页几条 */
+/** 列表读哪一页：关键字（名称、单号、客户名、供应商名或内部编号）、页码（不给是全部）、一页几条 */
 export type ListQuery = { q?: string; page?: number; pageSize?: number };
 /** 列表的一页：这一页的记录、筛出来的条数、这个模块一共几条；按页读的另带实际页码和一页几条（同全站列表） */
 export type ListPage<T> = { records: T[]; filteredRecords: number; totalRecords: number; page?: number; pageSize?: number };
@@ -108,7 +108,8 @@ export class ManagedRecords {
     return ids.flatMap((id) => byId.get(id) ?? []);
   }
   /**
-   * 数据管理列表的一页：按单号或名称搜、按编号从新到旧，先在目录里挑出这一页的编号，只组装这一页。
+   * 数据管理列表的一页：按关键字搜（record-index.ts 的 searchIndex）、按编号从新到旧，
+   * 先在目录里挑出这一页的编号，只组装这一页。
    * 不带 page 回全部筛出来的（助手读一个模块的全部记录）；什么都不筛时直接整类读，不先读目录。
    */
   page<M extends ManagedModule>(module: M, query: ListQuery): ListPage<Listed<M>>;
@@ -118,7 +119,7 @@ export class ManagedRecords {
       return { records, filteredRecords: records.length, totalRecords: records.length };
     }
     const all = recordIndex(this.store, module),
-      found = q ? all.filter(labelHas(q)) : all;
+      found = searchIndex(this.store, module, all, q ?? '');
     const at = page && clampPage(page, pageSize, found.length);
     const chosen = at ? found.slice((at - 1) * pageSize, at * pageSize) : found;
     return {
@@ -129,11 +130,12 @@ export class ManagedRecords {
     };
   }
   /**
-   * 编辑窗的关联候选：给了编号只读这几条（编辑窗里当前选着的）；没给按单号或名称搜，
+   * 编辑窗的关联候选：给了编号只读这几条（编辑窗里当前选着的）；没给按关键字搜（同列表），
    * 从新到旧最多一页（DEFAULT_PAGE_SIZE，和可搜索下拉一次列出的一样多）。只给列表显示用的 record。
    */
   candidates(module: ManagedModule, { q, ids }: { q?: string; ids?: readonly number[] }) {
-    const chosen = ids ?? recordIndex(this.store, module).filter(labelHas(q ?? '')).slice(0, DEFAULT_PAGE_SIZE).map((r) => r.id);
+    const chosen =
+      ids ?? searchIndex(this.store, module, recordIndex(this.store, module), q ?? '').slice(0, DEFAULT_PAGE_SIZE).map((r) => r.id);
     return this.list(module, chosen).map((x) => x.record);
   }
   /**

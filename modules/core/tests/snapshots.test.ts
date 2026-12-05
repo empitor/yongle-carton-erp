@@ -183,12 +183,13 @@ test('删除引擎删记录放在外层 SAVEPOINT 里（助手确认执行）也
   }
 });
 
-// 管理员改订单可能物理删除送货单，所以改前拍快照；普通改订单不删东西，不拍
+// 管理员改订单只在会连带删掉或改动单据时改前拍快照（modules/sales/tests/order-maintenance-snapshot.test.ts）；
+// 只改备注不碰单据，数据管理和业务页面都不拍
 for (const [who, viaAdmin] of [
   ['数据管理', true],
   ['业务页面', false],
 ] as const)
-  test(`${who}改订单：${viaAdmin ? '改之前留下快照' : '不额外拍快照'}`, () => {
+  test(`${who}改订单只改备注：不拍快照`, () => {
     const f = tempStore('erp-snapshot-order-');
     try {
       const base = businessBase(admin(), f.store),
@@ -223,19 +224,16 @@ for (const [who, viaAdmin] of [
           { source: 'manual-ui', operatorId: 'audit-user' },
         );
       assert.equal(salesWrites(f.store).order(order.id, true)?.notes, '虚构备注');
-      if (!viaAdmin) return assert.deepEqual(f.snapshots(), []);
-      assert.equal(f.snapshots().length, 1);
-      const notes = read(join(f.dir, 'snapshots', f.snapshots()[0]), 'SELECT notes FROM orders', (r) => r.notes);
-      assert.deepEqual(notes, [''], '快照是改之前的订单');
+      assert.deepEqual(f.snapshots(), []);
     } finally {
       f.close();
     }
   });
 
-// 页面上超级管理员模式改订单：本机管理员走连带改写单据的那条路，只留一份改之前的快照；
-// 从域名进来的超级管理员走普通保存，不删不改单据，不拍
-for (const [who, actor, kept] of [
-  ['本机管理员', admin, 1],
+// 页面上超级管理员模式只改备注：本机管理员走连带改写单据的那条路，没有要连带的单据，不拍；
+// 从域名进来的超级管理员走普通保存，不删不改单据，也不拍
+for (const [who, actor] of [
+  ['本机管理员', admin],
   [
     '从域名进来的超级管理员',
     (): Actor =>
@@ -247,20 +245,16 @@ for (const [who, actor, kept] of [
         superAdminMode: true,
         superAdminUntil: Date.now() + 60_000,
       })),
-    0,
   ],
 ] as const)
-  test(`${who}在页面上用超级管理员模式改订单：${kept ? '改之前只留一份快照' : '不拍快照'}`, () => {
+  test(`${who}在页面上用超级管理员模式改订单只改备注：不拍快照`, () => {
     const f = tempStore('erp-snapshot-manual-order-');
     try {
       const b = orderBasics(f.store),
         order = b.order([b.line(b.pa)]);
       manualWrite(f.store, { entity: 'orders', action: 'update', id: order.id, input: { ...order, notes: '虚构备注', version: order.version } }, actor());
       assert.equal(salesWrites(f.store).order(order.id, true)?.notes, '虚构备注');
-      assert.equal(f.snapshots().length, kept);
-      if (!kept) return;
-      const notes = read(join(f.dir, 'snapshots', f.snapshots()[0]), 'SELECT notes FROM orders', (r) => r.notes);
-      assert.deepEqual(notes, [''], '快照是改之前的订单');
+      assert.deepEqual(f.snapshots(), []);
     } finally {
       f.close();
     }

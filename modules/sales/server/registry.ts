@@ -7,15 +7,15 @@ import type { Customer, Order, OrderInput, Product, TrackedOrder } from '../shar
 export type OrderEditCheck = (next: Pick<OrderInput, 'customerId' | 'status' | 'lines'>) => void;
 export type MaterialProgress = Exclude<TrackedOrder['materialProgress'], 'none'>;
 
+/**
+ * 本机管理员改订单的连带方案（单据流转改之前算好）：touchesDocuments 是会不会删掉或改动送货单、生产任务；
+ * 会的话改之前拍整库快照，再在保存点里 apply 照方案先动送货单（整张删的复用这份快照）
+ */
+export type OrderEditPlan = { touchesDocuments: boolean; apply(actor: Actor, snapshot: TakenSnapshot): void };
+
 export type FlowSalesHooks = {
   orderEditGuard(store: Store, before: Order, mode: 'normal' | 'maintenance'): OrderEditCheck | undefined;
-  prepareOrderEdit(
-    store: Store,
-    before: Order,
-    lines: readonly { id?: number }[],
-    actor: Actor,
-    snapshot: TakenSnapshot,
-  ): void;
+  planOrderEdit(store: Store, before: Order, next: Pick<OrderInput, 'customerId' | 'lines'>): OrderEditPlan;
   finishOrderEdit(store: Store, before: TrackedOrder, after: Order, actor: Actor): void;
   refreshSavedOrder(store: Store, orderId: number): boolean;
   pendingDeliveryNumbers(store: Store, removedSiteIds: readonly number[]): readonly string[];

@@ -16,7 +16,7 @@ import { useRecordRefs } from './useRecordRefs';
 import { useDataManagementActions } from './useDataManagementActions';
 
 /**
- * 本机数据管理：上面选模块和搜索（按单号或名称，到服务端搜），中间是记录列表，一页 DEFAULT_PAGE_SIZE 条、下面翻页
+ * 本机数据管理：上面选模块和搜索（按名称、单号、客户名、供应商名，到服务端搜），中间是记录列表，一页 DEFAULT_PAGE_SIZE 条、下面翻页
  * （点行就是编辑，其余收进每行的“更多”）；勾选只在这一页，选中多条时出现批量操作。编辑在单独的窗口里做；
  * 最下面是初始化业务数据。办事在 useDataManagementActions。
  */

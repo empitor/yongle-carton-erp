@@ -25,7 +25,7 @@ const command = z.strictObject({
 const pageCommand = command.extend({
   entry: z.literal(AUDIT_SOURCE.dataManagement).optional(),
 });
-/** 搜索框里的字：按单号或名称搜，前后空格不算 */
+/** 搜索框里的字：按名称、单号、客户名、供应商名或内部编号搜，前后空格不算 */
 const searchText = z.string().trim().max(salesSearch.SEARCH_MAX_LENGTH).optional();
 /** 地址上的一串编号“1,2,3”：关联候选按编号补读当前选着的那几条，一次最多 MAX_PAGE_SIZE 条 */
 const idList = z
@@ -34,7 +34,7 @@ const idList = z
   .transform((text) => [...new Set(text.split(',').map(Number))])
   .pipe(z.array(z.number().int().positive()).max(MAX_PAGE_SIZE));
 /**
- * 数据管理列表：按单号或名称搜、按编号从新到旧分页（分页参数同全站列表 pagingSchema，不带 page 时回全部筛出来的，
+ * 数据管理列表：按关键字搜、按编号从新到旧分页（分页参数同全站列表 pagingSchema，不带 page 时回全部筛出来的，
  * 助手读一个模块的全部记录靠这个）。关联候选：按关键字搜最新的一页，或按编号补读当前选着的几条。
  */
 export const managementSchemas = {

@@ -34,6 +34,8 @@ const stepNames: Record<string, string> = {
   balance: '资产负债表平衡',
   profit: '损益已结转',
 };
+/** 一步后面的数用什么量词：数的是单据（业务单据、财务同步时漏看的单据）写“张”，和“业务单据”分项一样；别的写“项” */
+const countUnits: Partial<Record<Step['key'], string>> = { events: '张', sourceScan: '张' };
 const jobNames: Record<JobKind, string> = {
   depreciation: '计提折旧',
   payroll: '计提工资',
@@ -200,8 +202,8 @@ function stepAction(
   return null;
 }
 
-/** 一步的说明：叫什么、几项；银行流水、启用前单据的变动、存货期初不强制；月末几步带上去跑的按钮 */
-function StepText({
+/** 一步的说明：叫什么、几张或几项；银行流水、启用前单据的变动、存货期初不强制；月末几步带上去跑的按钮 */
+export function StepText({
   s,
   canAck,
   canRedo,
@@ -218,7 +220,7 @@ function StepText({
     <div className="fb-step-text">
       <span>
         {stepNames[s.key] || s.key}
-        {'count' in s && s.count ? <em>{s.count} 项</em> : null}
+        {'count' in s && s.count ? <em>{s.count} {countUnits[s.key] ?? '项'}</em> : null}
       </span>
       {s.key === 'bank' && !s.ok && <small>不强制，没匹配也能结账</small>}
       {s.key === 'sourceScan' && 'sources' in s && (

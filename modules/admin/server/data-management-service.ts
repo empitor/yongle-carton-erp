@@ -67,7 +67,7 @@ export class DataManagementService {
     this.saves = new ManagedSaves(store, this.ops, this.flow);
   }
   /**
-   * 一个模块的新建模板和记录（含归档的）：给了页码只组装这一页，按单号或名称搜；不给页码是全部筛出来的（助手读整个模块）。
+   * 一个模块的新建模板和记录（含归档的）：给了页码只组装这一页，按关键字搜（名称、单号、客户名、供应商名、内部编号）；不给页码是全部筛出来的（助手读整个模块）。
    * 模块写死的调用拿到这个模块的记录类型
    */
   list<M extends ManagedModule>(module: M, who: Actor | null | undefined, query?: ListQuery): Managed<M>;

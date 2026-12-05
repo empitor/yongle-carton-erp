@@ -9,7 +9,7 @@ const management = call<DataManagementApi>();
 type ManagementCommand = DataManagementApi['POST /management/execute']['body'];
 
 /**
- * 一个模块的记录：给页码是数据管理列表的一页（q 按单号或名称搜）；不给是整个模块
+ * 一个模块的记录：给页码是数据管理列表的一页（q 按名称、单号、客户名、供应商名搜）；不给是整个模块
  * （编辑窗里客户、产品、供应商、库存品这几类关联候选，条数不随年头涨）
  */
 export const readRecords = (module: ManagedModule, list: { q?: string; page?: number } = {}) =>

@@ -3,32 +3,46 @@ import type { FlowDocView } from '../../shared/index.js';
 import type { Order, TrackedOrder } from '../../../sales/shared/index.js';
 import { exists, requireLocalAdministrator, type Actor, type Store } from '../../../core/server/index.js';
 import { DatabaseMaintenanceService, deleteAfterSnapshot, type TakenSnapshot } from '../../../lifecycle/server/index.js';
-import { referencingDocuments } from '../documents/document-lookups.js';
-import { detachTasks, moveDeliveries, retainDeliveryLines } from './order-edit-cascade.js';
+import { detachTasks, moveDeliveries, orderDeliveries, retainDeliveryLines, tasksToDetach } from './order-edit-cascade.js';
 import { FlowService } from './service.js';
 
 type Delivery = FlowDocView<'delivery'>;
 
+/** 要拿走这张订单删掉的明细的送货单，和它留下的行（留下的为空就整张删） */
+type DeliveryChange = { delivery: Delivery; lines: Delivery['lines'] };
+
 /**
- * 改订单前先从送货单拿走将删除的订单明细。整张都要拿走时，删除引擎复用销售保存入口拍好的快照。
+ * 本机管理员改订单的连带方案，改之前算（只读）：哪些送货单要拿走删掉的明细或整张删、要不要把送货单搬到新客户、
+ * 要不要让生产任务不再挂这张订单。touchesDocuments 为真时客户产品订单（save-order.ts）改之前拍整库快照，
+ * 再在保存点里 apply 照算好的先动送货单；换客户和生产任务由保存后的 finishOrderEdit 按同一份圈法
+ * （order-edit-cascade.ts 的 orderDeliveries、tasksToDetach）去做。
  */
-export function prepareOrderEdit(
+export function planOrderEdit(
   store: Store,
   before: Order,
-  lines: readonly { id?: number }[],
-  actor: Actor,
-  snapshot: TakenSnapshot,
+  next: { customerId: number; lines: readonly { id?: number; productId: number }[] },
 ) {
-  requireLocalAdministrator(actor);
-  const keep = new Set(lines.flatMap((l) => (l.id ? [l.id] : []))),
+  const keep = new Set(next.lines.flatMap((l) => (l.id ? [l.id] : []))),
     flow = new FlowService(store),
-    engine = new DatabaseMaintenanceService(store);
-  const deliveries = referencingDocuments(store, 'delivery', 'order_id', [before.id]);
-  for (const d of flow.list('delivery', true, undefined, deliveries)) {
-    const next = d.lines.filter((l) => l.orderId !== before.id || keep.has(l.orderLineId));
-    if (next.length === d.lines.length) continue;
-    if (next.length) retainDeliveryLines(store, d, next, actor);
-    else deleteWholeDelivery(engine, d, actor, snapshot);
+    linked = orderDeliveries(store, flow, before.id);
+  const deliveries = linked.flatMap((delivery): DeliveryChange[] => {
+    const lines = delivery.lines.filter((l) => l.orderId !== before.id || keep.has(l.orderLineId));
+    return lines.length === delivery.lines.length ? [] : [{ delivery, lines }];
+  });
+  const moves = before.customerId !== next.customerId && linked.length > 0;
+  return {
+    touchesDocuments: deliveries.length > 0 || moves || tasksToDetach(store, flow, before.id, next.lines).length > 0,
+    apply: (actor: Actor, snapshot: TakenSnapshot) => prepareOrderEdit(store, deliveries, actor, snapshot),
+  };
+}
+
+/** 改订单前先从送货单拿走将删除的订单明细。整张都要拿走时，删除引擎复用销售保存入口拍好的快照。 */
+function prepareOrderEdit(store: Store, deliveries: readonly DeliveryChange[], actor: Actor, snapshot: TakenSnapshot) {
+  requireLocalAdministrator(actor);
+  const engine = new DatabaseMaintenanceService(store);
+  for (const { delivery, lines } of deliveries) {
+    if (lines.length) retainDeliveryLines(store, delivery, lines, actor);
+    else deleteWholeDelivery(engine, delivery, actor, snapshot);
   }
 }
 

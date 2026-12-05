@@ -46,11 +46,13 @@ function saveMaintenanceOrder(store: Store, input: OrderInput, edit: OrderEdit, 
   const before = requireTrackedOrder(store, id, true);
   // 别处先改过：和普通改单（orders.ts 的 updateOrderRow）一样回 409、同一句话
   if (before.version !== version) throw new ConflictError();
-  // 连带删除整张送货单也用这一份快照。改单前先取好已发数量等核对依据。
-  const snapshot = TakenSnapshot.take(store, 'order-maintenance-edit');
+  // 改单前先取好已发数量等核对依据，再算这次会不会连带删掉或改动送货单、生产任务（单据流转算，执行也照它）。
+  // 会连带才在改之前拍整库快照，连带删除整张送货单也用这一份；只改备注、数量这些不碰单据的不拍（一年量的库要拷一两秒）。
   const checkEdit = flow.orderEditGuard(store, before, 'maintenance');
+  const plan = flow.planOrderEdit(store, before, input);
+  const snapshot = plan.touchesDocuments ? TakenSnapshot.take(store, 'order-maintenance-edit') : undefined;
   return inSavepoint(store.db, () => {
-    flow.prepareOrderEdit(store, before, input.lines, actor, snapshot);
+    if (snapshot) plan.apply(actor, snapshot);
     carryProducts(store, before, input, actor, true);
     // 前面的连带操作可能已经改变这张订单的版本。
     const current = sales(store).order(id, true) ?? notFound(ORDER_NOT_FOUND);
