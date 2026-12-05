@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h, type ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { DataRow } from '../../modules/core/web/index.js';
 
 type RowProps = { onClick: (e: { target: EventTarget; currentTarget: EventTarget }) => void };
@@ -47,7 +48,13 @@ test('点行里的控件和“更多”菜单（含菜单的空白处）不打�
   const { path, restore } = fakeElements();
   try {
     let opened = 0;
-    const row = DataRow({ open: () => opened++, children: h('td') }) as ReactElement<RowProps>;
+    // DataRow 用了 hook（选择模式登记带勾选框的行），要在组件渲染里调，拿到它画出的那个 tr
+    let row!: ReactElement<RowProps>;
+    const Capture = () => {
+      row = DataRow({ open: () => opened++, children: h('td') }) as ReactElement<RowProps>;
+      return null;
+    };
+    renderToStaticMarkup(h(Capture));
     const click = (inside: string[], outside = ['main', 'table', 'tbody']) => {
       const { row: tr, target } = path(outside, inside);
       row.props.onClick({ target, currentTarget: tr });

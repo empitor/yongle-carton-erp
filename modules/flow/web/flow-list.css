@@ -122,18 +122,6 @@ button.wh-link.danger-text:where(:not(:is(.page-actions, .record-actions, .edito
 }
 
 /* 列表样式同样用于单据表 */
-.flow-table {
-  min-width: 780px;
-  font-size: var(--text-sm);
-}
-.flow-table th {
-  height: 32px;
-  background: var(--surface-muted);
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  white-space: nowrap;
-}
 .board-card.done {
   opacity: 0.65;
 }

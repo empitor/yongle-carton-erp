@@ -212,9 +212,6 @@ table.wh-table td {
 .wh-nowrap {
   white-space: nowrap;
 }
-.line-table td.pb-remove {
-  width: 40px;
-}
 
 @media (min-width: 701px) {
   .line-table:is(.pb-tasks, .pb-distribution) td.num {
@@ -250,6 +247,11 @@ table.wh-table td {
 }
 .inline-progress .board-progress {
   width: 64px;
+}
+@media (max-width: 700px) {
+  .flow-table .inline-progress .board-progress {
+    width: 48px;
+  }
 }
 .detail-panel-body .flow-details {
   font-size: var(--text-sm);

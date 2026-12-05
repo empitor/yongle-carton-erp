@@ -12,7 +12,9 @@ a:is(.button, .secondary, .button-link):not(.primary) {
 a:is(.button, .secondary, .button-link):not(.primary):hover {
   background: var(--fill-2);
 }
+/* 做成主按钮样子的链接（页头、详情里带地址的主操作）：主按钮本身的样子在 buttons-3.css */
 a.primary {
+  padding: var(--space-sm) var(--space-lg);
   border: 0;
   border-radius: var(--r-control);
   background: var(--teal);

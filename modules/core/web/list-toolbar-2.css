@@ -1,13 +1,6 @@
 /* 列表工具栏（第 2 份）：这几条要压过排在前面的别的文件里同特异性的写法，所以单独成份、排在后面。顺序见 src/main.tsx */
 
 @media (max-width: 700px) {
-
-  /* 筛选默认收起 */
-  .list-filters-primary {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-sm);
-  }
   .list-search > span {
     display: none;
   }

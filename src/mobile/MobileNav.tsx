@@ -17,7 +17,9 @@ import { useIsPhone } from '../../modules/core/web/index';
 import { emit } from '../../modules/core/web/index';
 
 /**
- * 手机上把表格变成卡片：给每个单元格写上列名，第一列当标题，空值和批量勾选不显示。
+ * 手机上把表格变成卡片：给每个单元格写上列名，第一列当标题，空值不显示。
+ * 表头带勾选框的列（批量勾选）标 m-check：平时不显示，点“选择”进入选择模式后显示在卡片左边
+ * （modules/core/web/select-mode.ts 在 <html> 上标 data-select-mode，样式在 src/mobile/mobile.css）。
  * 表格很多，统一在这里处理，页面代码不用改。
  */
 export function useMobileTables() {
@@ -39,9 +41,15 @@ export function useMobileTables() {
               cell.classList.add('m-plain');
               return;
             }
+            if (batch[index]) {
+              cell.classList.add('m-check');
+              cell.classList.remove('m-hide', 'm-title');
+              delete cell.dataset.label;
+              return;
+            }
             const text = cell.textContent?.trim() || '';
             const hasControl = !!cell.querySelector('button,a,input,select,summary');
-            const hide = batch[index] || (!hasControl && (text === '' || text === '—'));
+            const hide = !hasControl && (text === '' || text === '—');
             cell.classList.toggle('m-hide', hide);
             if (hide) return;
             if (!titled && text) {

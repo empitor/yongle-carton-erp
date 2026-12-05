@@ -133,7 +133,7 @@ export const baseScenes = [
       await boxes.nth(1).waitFor({ timeout: 8000 });
       await boxes.nth(0).check();
       await boxes.nth(1).check();
-      await dialog(page).locator('.adm-data-bulk').waitFor({ timeout: 3000 });
+      await dialog(page).locator('.adm-data-selection .selection-bar').waitFor({ timeout: 3000 });
     },
   },
 ];
@@ -199,3 +199,18 @@ export const businessScenes = [
     },
   },
 ];
+
+/** 打印的样子：先把页面点到那个样子，再按打印媒体排（style-run.mjs 每个状态开始前换回屏幕） */
+const printed = (prepare) => async (page) => {
+  if (prepare) await prepare(page);
+  await page.emulateMedia({ media: 'print' });
+};
+const PRINT_MODES = ['desktop-light', 'desktop-dark', 'mobile-light'];
+export const printScenes = [
+  ['订单', '#orders'],
+  ['订单详情', '#orders', openFirstRow],
+  ['成品库存', '#warehouse?kind=finished'],
+  ['库存流水', '#warehouse?flow=1'],
+  ['生产任务', '#production'],
+  ['助手面板', '#orders', assistant],
+].map(([id, hash, prepare]) => ({ id: '打印-' + id, hash, modes: PRINT_MODES, act: printed(prepare) }));

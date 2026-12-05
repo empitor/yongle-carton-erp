@@ -84,7 +84,7 @@
 @media (min-width: 1200px) {
   .detail-panel {
     width: var(--panel-w);
-    min-width: 420px;
+    min-width: var(--panel-min-w);
   }
 }
 .detail-panel-head {

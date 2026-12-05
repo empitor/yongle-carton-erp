@@ -31,9 +31,6 @@
   border-radius: var(--r-control);
   cursor: pointer;
 }
-.guide-toc button:hover {
-  background: var(--surface-hover);
-}
 .guide-toc button.active {
   background: var(--selected-bg);
   color: var(--accent-ink);

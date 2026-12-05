@@ -5,7 +5,7 @@ import { RecordKit } from '../../core/web/index';
 import { flowStatusTone as toneForFlowStatus } from './status-tone';
 import { SalesParts } from '../../sales/web/index';
 import { operationsForFlow } from '../../operations/shared/index.js';
-import { Facts, FormMessage, Hint, Progress, Section, StatusChip, type Tone } from '../../core/web/index';
+import { Facts, Hint, Progress, Section, StatusChip, type Tone } from '../../core/web/index';
 import { MaterialsTable, TaskProduction } from './FlowTaskSections';
 import { waitingText } from './task-progress';
 import CorrectionNote from './CorrectionNote';
@@ -96,9 +96,9 @@ export default function FlowDetails({ doc: d, data, record }: DetailProps) {
     >
       <CorrectionNote d={d} />
       {d.reversal && !d.replacedBy && (
-        <FormMessage>
+        <Hint tone="warning">
           已撤销：{d.reversal.reason}（{d.reversal.by}，{d.reversal.at}）
-        </FormMessage>
+        </Hint>
       )}
       {d.cancellation && (
         <Hint tone="warning">

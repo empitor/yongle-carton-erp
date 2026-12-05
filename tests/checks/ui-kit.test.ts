@@ -265,6 +265,13 @@ test('出错提示：红色一块、读屏立刻念；给了关闭就带“关�
   assert.match(renderToStaticMarkup(h(FormMessage, { tone: 'info', children: '虚构说明' })), /tone-info" role="status"/);
 });
 
+// 说明和提醒用 Hint、红色出错才用 FormMessage（docs/界面/公共件.md）：Hint 不带 role="alert"，要读屏念出来的用 status，
+// 不然不是出错的也被读屏抢着念
+test('Hint 是说明和提醒，不带 role="alert"（出错改用 FormMessage）', () => {
+  for (const file of [...files('src'), ...files('modules')].filter((f) => isWebPath(f) && f.endsWith('.tsx')))
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /<Hint\b[^>]*\brole="alert"/, file);
+});
+
 test('正在读取：一句小字、读屏会念，说明读的是什么', async () => {
   const { Loading, loadingText } = await import('../../modules/core/web/Message.js');
   assert.equal(loadingText(), '正在读取…');

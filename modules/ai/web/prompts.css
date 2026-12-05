@@ -249,9 +249,6 @@
   .adm-prompt-editor {
     padding: var(--space-md);
   }
-  .adm-prompt-entry > header {
-    gap: var(--space-sm);
-  }
   .adm-prompt-save > .primary {
     flex: 1;
   }

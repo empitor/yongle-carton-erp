@@ -48,7 +48,7 @@ description: 写测试、跑测试和交之前自查时照着做：点名跑哪�
    | 加文件、目录、跨模块引用、地址、表、测试 | `tests/checks/module-boundaries.test.ts` 等模块检查 |
    | 改 `tests/checks/module-map.ts` 的终态登记；碰了模块基线 | `tests/checks/module-*.test.ts`；`npm run modules:baseline` 比对 |
    | 改样式 | `tests/checks/css-modules.test.ts`、`tests/checks/css-order.test.ts` |
-   | 改 `stylelint.config.mjs` 的断点规则 | `tests/checks/css-breakpoints.test.mjs` |
+   | 改 `stylelint.config.mjs` 的断点规则 / 间距函数规则 | `tests/checks/css-breakpoints.test.mjs` / `tests/checks/css-spacing.test.mjs` |
    | 改建表、加升级步骤 | `tests/checks/schema-constraints.test.ts`、`modules/core/tests/schema-evolution.test.ts` |
    | 改升级步骤、配置库规格 | `modules/core/tests/upgrade-step-samples.test.ts`、`modules/core/tests/config-db-evolution.test.ts`、`modules/core/tests/versioned-sqlite*.test.ts` |
    | 加页面、写地址、助手工具、按钮 | `tests/checks/feature-links.test.ts`、`tests/checks/feature-links-actions.test.ts`、`tests/checks/feature-links-senders.test.ts`、`tests/checks/feature-links-status.test.ts`、`tests/checks/feature-links-labels.test.ts` |

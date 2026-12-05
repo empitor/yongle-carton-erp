@@ -96,22 +96,6 @@
   font-size: var(--text-md);
   font-weight: 400;
 }
-.adm-form .password-field-box .password-toggle {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: inline-flex;
-  width: 36px;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  background: none;
-  color: var(--text-secondary);
-}
 .adm-form .password-field input::placeholder {
   font-size: var(--text-sm);
 }

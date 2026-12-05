@@ -30,17 +30,6 @@
     padding: var(--space-sm) 0;
     border-bottom: 1px solid var(--border);
   }
-  .pb-tasks td,
-  .pb-materials td {
-    display: block;
-    order: 1;
-    flex: 1 1 40%;
-    width: auto !important;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    text-align: left;
-  }
   .pb-tasks td:empty,
   .pb-materials td:empty {
     display: none;

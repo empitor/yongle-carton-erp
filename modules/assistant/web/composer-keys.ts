@@ -7,7 +7,15 @@ export type PressedKey = {
   altKey: boolean;
   /** 输入法正在选字：这时的回车是上屏，不是发送 */
   isComposing: boolean;
+  /**
+   * 浏览器交给输入法处理的键是 229。Safari（苹果手机、苹果电脑）选字时按回车上屏，先发选字结束
+   * （compositionend）再发这次按键，isComposing 已经是假，只有按键码还是 229
+   */
+  keyCode: number;
 };
+
+/** 输入法处理的按键：选字中（Chrome、火狐）或刚用这次按键上屏（Safari） */
+const COMPOSING_KEY_CODE = 229;
 
 /**
  * 这次按键是不是“回车发送”：电脑上单按回车。
@@ -15,5 +23,6 @@ export type PressedKey = {
  */
 export function sendsOnEnter(pressed: PressedKey, phone: boolean) {
   const plain = !pressed.shiftKey && !pressed.ctrlKey && !pressed.metaKey && !pressed.altKey;
-  return pressed.key === 'Enter' && plain && !pressed.isComposing && !phone;
+  const composing = pressed.isComposing || pressed.keyCode === COMPOSING_KEY_CODE;
+  return pressed.key === 'Enter' && plain && !composing && !phone;
 }

@@ -48,7 +48,7 @@ function home(atHome: boolean) {
 test('开着弹层时按返回只关那一层，不回首页', () => {
   const went = home(false),
     closed: string[] = [];
-  cleanup.push(registerBackLayer({ close: () => closed.push('编辑库存'), busy: () => false }));
+  cleanup.push(registerBackLayer({ close: () => closed.push('编辑库存'), busy: () => false, abovePage: () => false }));
   assert.equal(backResult(), 'handled');
   assert.deepEqual(closed, ['编辑库存']);
   assert.deepEqual(went, []);
@@ -56,7 +56,7 @@ test('开着弹层时按返回只关那一层，不回首页', () => {
 
 test('提交中的弹层拦下返回时留在当前层，也不算在首页', () => {
   home(true);
-  cleanup.push(registerBackLayer({ close: () => assert.fail('不该关'), busy: () => true }));
+  cleanup.push(registerBackLayer({ close: () => assert.fail('不该关'), busy: () => true, abovePage: () => false }));
   assert.equal(backResult(), 'handled');
 });
 

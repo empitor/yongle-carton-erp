@@ -30,9 +30,6 @@
   overflow-y: auto;
   overflow-wrap: anywhere;
 }
-.management-danger .modal-head {
-  border-bottom-color: var(--danger-border);
-}
 
 /* 桌面业务工作台：流程、单据和高频表格共同使用语义主题。 */
 .management-dialog {
@@ -40,13 +37,6 @@
   max-height: calc(100vh - 48px);
 }
 
-/* 弹层 */
-.modal,
-.management-dialog {
-  border: 1px solid var(--border);
-  border-radius: var(--r-panel);
-  box-shadow: var(--shadow);
-}
 .modal-head {
   display: flex;
   justify-content: space-between;
@@ -54,9 +44,6 @@
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
   padding: var(--space-md) var(--space-lg);
-}
-.modal-head h2 {
-  font-size: var(--text-lg);
 }
 
 /* 订单表单：抬头字段一行放下，明细表紧凑 */

@@ -19,9 +19,6 @@
   flex: 1 1 220px;
   max-width: 360px;
 }
-.list-toolbar .list-toolbar-scope {
-  flex: none;
-}
 .list-toolbar .list-toolbar-key select {
   max-width: 200px;
 }
@@ -71,12 +68,6 @@
   display: flex;
   align-items: center;
   position: relative;
-}
-.list-filters-primary {
-  align-items: flex-end;
-  gap: var(--space-md);
-  flex-wrap: wrap;
-  display: contents;
 }
 .list-search {
   display: flex;

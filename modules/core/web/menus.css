@@ -88,9 +88,6 @@
   text-align: left;
   white-space: nowrap;
 }
-.more-menu-list button.danger-text {
-  color: var(--danger);
-}
 .more-menu-list small {
   padding: var(--space-2xs) var(--space-sm);
   color: var(--muted);
@@ -101,9 +98,6 @@
   .combobox-list li {
     min-height: 44px;
   }
-}
-.more-menu-list .danger-text {
-  color: var(--danger);
 }
 .more-menu > summary {
   display: inline-flex;

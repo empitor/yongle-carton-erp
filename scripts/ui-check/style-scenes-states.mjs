@@ -9,7 +9,19 @@
 // 多开一次工作区会和别的模式同时打开的那一份抢版本（“识别结果已变化”），把 AI导入-*工作区 弄成造不准。
 // 要加按钮：在下面 groups 的 targets 里加选择器（每个选择器取看得见的第一个，这一种模式里没有就跳过）；
 // states 只写要的几种（不写是悬停、聚焦、按下、禁用四种），modes 只写要的几种模式（不写是全部）。
-import { dataEditor, disableConfirm, emit, openFirstRow, openMore, openPrimary } from './style-act.mjs';
+// 按钮以外只有悬停会变的（表头排序、列表行、侧栏、今日页和概况的条目、菜单项这类）在后面 hoverGroups，
+// 状态名“悬停-组名”，同样强加 :hover。
+import {
+  dataEditor,
+  dialog,
+  disableConfirm,
+  emit,
+  fromAccountMenu,
+  openFirstRow,
+  openMore,
+  openPrimary,
+  press,
+} from './style-act.mjs';
 
 const DIALOG = '[role="dialog"][aria-modal="true"]';
 const nothing = async () => {};
@@ -17,6 +29,21 @@ const nothing = async () => {};
 async function assistantPanel(page) {
   await emit(page, 'erp-open-assistant');
   await page.locator('.ga-panel .ga-head-actions').waitFor({ timeout: 5000 });
+}
+/** 打开数据管理窗口（订单），等记录表出来 */
+async function dataList(page) {
+  await fromAccountMenu(page, '数据管理');
+  await dialog(page).locator('tbody tr.record-row').first().waitFor({ timeout: 8000 });
+}
+/** 打开右上角账号菜单 */
+async function accountMenu(page) {
+  await press(page.locator('.oi-account'));
+  await page.locator('.account-menu').waitFor({ timeout: 3000 });
+}
+/** 打开顶栏“新建”菜单 */
+async function newMenu(page) {
+  await press(page.locator('.top-new > button'));
+  await page.locator('.top-new-menu').waitFor({ timeout: 3000 });
 }
 
 const groups = [
@@ -79,7 +106,58 @@ const groups = [
   },
 ];
 
-// 名字 → [强加的伪类（null 是不强加）, 外层加 :focus-within, 设成 disabled]
+// 按钮以外只有悬停会变的：每组只强加 :hover（列表行和行里的东西分开两组，免得行的底色盖住格子里的变化）
+const hoverGroups = [
+  {
+    id: '订单列表',
+    hash: '#orders',
+    prepare: nothing,
+    targets: [
+      'main th > button.th-sort',
+      'main .panel tbody tr.record-row',
+      '.erp-nav-item:not(.selected)',
+      'main .list-search input',
+      'main .page-actions .more-menu > summary',
+      '.mobile-tab:not(.selected)',
+    ],
+  },
+  {
+    id: '订单详情',
+    hash: '#orders',
+    prepare: openFirstRow,
+    targets: [
+      '.detail-panel .record-view-tabs button:not(.selected)',
+      '.detail-panel .more-menu > summary',
+      '.detail-panel a',
+      'main .row-key',
+    ],
+  },
+  {
+    id: '库存流水',
+    hash: '#warehouse?flow=1',
+    prepare: nothing,
+    targets: ['main .unified-table-region tbody tr', 'main .unified-table-region th'],
+  },
+  { id: '账号列表', hash: '#accounts', prepare: nothing, targets: ['.accounts-section tbody tr.record-row'] },
+  {
+    id: '数据管理',
+    hash: '#orders',
+    prepare: dataList,
+    targets: [`${DIALOG} .unified-table-region tbody tr.record-row`, `${DIALOG} .list-search input`],
+  },
+  { id: '今日页', hash: '#', prepare: nothing, targets: ['.td-row', '.td-group .td-all', '.td-act button'] },
+  {
+    id: '经营概况',
+    hash: '#dashboard?view=overview',
+    prepare: (page) => page.locator('main .bo-metric').first().waitFor({ timeout: 8000 }),
+    targets: ['.bo-metric', '.bo-stock', '.bo-movements > a', '.bo-activity a'],
+  },
+  { id: '使用说明', hash: '#guide', prepare: nothing, targets: ['.guide-toc button:not(.selected)'] },
+  { id: '账号菜单', hash: '#orders', prepare: accountMenu, targets: ['.account-menu > button'] },
+  { id: '新建菜单', hash: '#orders', prepare: newMenu, targets: ['.top-new-menu a'] },
+];
+
+// 名字 →[强加的伪类（null 是不强加）, 外层加 :focus-within, 设成 disabled]
 const STATES = {
   悬停: [['hover'], false, false],
   聚焦: [['focus', 'focus-visible'], true, false],
@@ -138,9 +216,16 @@ const enter = (group, [classes, around, disable]) => async (page) => {
     await page.evaluate(() => window.__styleForce.forEach((el) => (el.disabled = true)));
   }
   if (!classes) return;
-  const s = await cdp(page);
-  await forceAll(s, '__styleForce', classes);
-  if (around) await forceAll(s, '__styleForceAround', ['focus-within']);
+  // 列表读完数换一批行时，强加在旧元素上的状态跟着没了：强加后等一会儿，挑中的元素被换掉了就重挑重加（最多三次）
+  for (let i = 0; i < 3; i++) {
+    const s = await cdp(page);
+    await forceAll(s, '__styleForce', classes);
+    if (around) await forceAll(s, '__styleForceAround', ['focus-within']);
+    await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    if (await page.evaluate(() => window.__styleForce.every((el) => el.isConnected))) return;
+    await pick(page, group.targets, around);
+  }
 };
 
 export const buttonStateScenes = groups.flatMap((g) =>
@@ -151,3 +236,9 @@ export const buttonStateScenes = groups.flatMap((g) =>
     act: enter(g, STATES[state]),
   })),
 );
+
+export const hoverScenes = hoverGroups.map((g) => ({
+  id: `悬停-${g.id}`,
+  hash: g.hash,
+  act: enter(g, STATES['悬停']),
+}));

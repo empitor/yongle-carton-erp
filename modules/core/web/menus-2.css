@@ -92,6 +92,38 @@
     max-width: none;
     margin: 0;
   }
+  /* 手机上排两行：第一行“已选 N 条”在左、“清除选择”在右，按钮另起一行；按钮不折字，放不下整个换行。
+     行距用按钮的上外边距（换行用的空项不占一行行距） */
+  .selection-bar {
+    row-gap: 0;
+  }
+  .selection-actions {
+    display: contents;
+  }
+  .selection-actions > * {
+    flex: none;
+    white-space: nowrap;
+  }
+  .selection-actions > :not(.selection-clear),
+  .selection-note {
+    margin-top: var(--space-sm);
+  }
+  .selection-count {
+    flex: 1;
+    order: -4;
+  }
+  .selection-bar button.selection-clear {
+    order: -3;
+  }
+  .selection-note {
+    flex-basis: 100%;
+    order: -2;
+  }
+  .selection-bar:not(:has(.selection-note))::after {
+    content: '';
+    flex-basis: 100%;
+    order: -1;
+  }
 }
 /* “更多”菜单项：不吃页头按钮的通用内边距，按钮和链接左对齐 */
 .more-menu-list > :is(button, a) {

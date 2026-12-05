@@ -19,13 +19,13 @@ export default function MoreMenu({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
-  // 安卓 App 的返回键：菜单开着时先收起菜单
+  // 安卓 App 的返回键：菜单开着时先收起菜单。菜单在浏览器顶层，盖在页面弹层和展开的助手上面
   const [open, setOpen] = useState(false);
   useBackLayer(
     () => {
       if (ref.current) ref.current.open = false;
     },
-    { active: open },
+    { active: open, abovePage: true },
   );
   useEffect(() => {
     const details = ref.current;

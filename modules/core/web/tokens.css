@@ -24,12 +24,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * {
-    scroll-behavior: auto !important;
-  }
-}
-
 html {
   scrollbar-color: var(--border-strong) var(--page-bg);
 }
@@ -133,6 +127,8 @@ html {
   --ring: 0 0 0 3px color-mix(in srgb, var(--teal) 24%, transparent);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --panel-w: min(480px, calc(100vw - var(--sidebar-w) - var(--assistant-w) - 600px));
+  /* 右侧详情最窄的宽度（详情本身和宽屏时主区域给它让的位置一起用） */
+  --panel-min-w: 420px;
 }
 /* 深色“墨纸留光”：同一张纸到了晚上。纸是带一点暖的墨色，字是米色；明暗次序和浅色一样
    （侧栏 < 页面底 < 卡片 < 要填的格子 < 正在用的），浅色里“白的”在这里是“亮一档的”。没写的变量和浅色同一个写法。 */
@@ -253,10 +249,13 @@ html {
   font-weight: 500;
 }
 
+/* 系统开了“减少动态效果”：全站的动画、过渡、平滑滚动都在这一处关掉，各模块不再各写一份
+   （脚本里的动画用 modules/core/web/phone.ts 的 prefersReducedMotion 自己判断） */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
+    scroll-behavior: auto !important;
     animation: none !important;
     transition: none !important;
   }
