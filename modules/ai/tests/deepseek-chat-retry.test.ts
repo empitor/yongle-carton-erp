@@ -3,10 +3,10 @@
 // 等时限的几条用这份测试自己的假时钟推时间，不真等，也不吞同一进程别处的计时器。假 DeepSeek，不发真实请求。
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { FakeHttp, fakeAiSettings, fakeKey, httpError, replyCutOff, replyFinish, replyNative } from '../../../tests/support/fake-deepseek.js';
 import { CHAT_FIRST_CONTENT_TIMEOUT_MS, CHAT_IDLE_TIMEOUT_MS, CHAT_RETRY, retryDelay } from '../server/chat-retry.js';
 import { AiConnectionError } from '../server/errors.js';
+import { scopedTimers } from '../../../tests/support/scoped-timers.js';
 import type { ChatTool, ToolChatMessage } from '../server/chat-tools.js';
 import type { ChatMessage } from '../server/chat.js';
 
@@ -157,67 +157,14 @@ function streaming(plan: (call: number) => Step[]) {
   const { settings } = fakeAiSettings({ wrap: () => async (request) => sse(request, plan(++calls)) });
   return { settings, calls: () => calls };
 }
-/** 假时钟排下的一个计时器（Deadline 存着它、到时 clearTimeout；排队那层会调 unref） */
-class FakeTimer {
-  constructor(
-    readonly at: number,
-    readonly order: number,
-    readonly fire: () => void,
-  ) {}
-  unref() {
-    return this;
-  }
-  ref() {
-    return this;
-  }
-}
-/**
- * 这份测试自己的假时钟。npm test 让同一组的测试文件共用一个进程，t.mock.timers 换掉的是全进程的 setTimeout：
- * 别的文件留下还在跑的活这时排的计时器也会变成假的，测试一结束就被丢掉、永远不跑。所以只接管在 run() 引出的
- * 异步链里排的计时器（按异步上下文认），别处排的照真时间跑；setTimeout、clearTimeout 用 t.mock.method 换，测试结束自动还原。
- */
-function fakeClock(t: TestContext) {
-  const scope = new AsyncLocalStorage<true>();
-  const realSet = globalThis.setTimeout,
-    realClear = globalThis.clearTimeout;
-  const pending = new Set<FakeTimer>();
-  let now = 0,
-    order = 0;
-  t.mock.method(globalThis, 'setTimeout', (fn: (...a: unknown[]) => void, ms?: number, ...args: unknown[]) => {
-    if (!scope.getStore()) return realSet(fn, ms, ...args);
-    const timer = new FakeTimer(now + Math.max(1, ms ?? 0), order++, () => fn(...args));
-    pending.add(timer);
-    return timer;
-  });
-  t.mock.method(globalThis, 'clearTimeout', (timer: Parameters<typeof clearTimeout>[0] | FakeTimer) => {
-    if (timer instanceof FakeTimer) pending.delete(timer);
-    else realClear(timer);
-  });
-  return {
-    now: () => now,
-    run: <T>(job: () => Promise<T>) => scope.run(true, job),
-    /** 往前推 ms 毫秒，到点的按时间先后跑（跑的时候仍在假时钟里，它们再排的也是假的） */
-    tick(ms: number) {
-      const until = now + ms;
-      for (;;) {
-        const next = [...pending].filter((x) => x.at <= until).sort((a, b) => a.at - b.at || a.order - b.order)[0];
-        if (!next) break;
-        pending.delete(next);
-        now = next.at;
-        scope.run(true, next.fire);
-      }
-      now = until;
-    },
-  };
-}
-/** 开这份测试自己的假时钟，每 10 毫秒推一次，直到 promise 有结果；run 拿到的 now() 是假时钟的毫秒数 */
+/** 开只管这条测试的假计时器（同一进程别处的计时器照真的跑），每 10 毫秒推一次，直到 promise 有结果；run 拿到的 now() 是假时间的毫秒数 */
 async function drive<T>(t: TestContext, run: (now: () => number) => Promise<T>, limitMs = 20_000): Promise<T> {
-  const clock = fakeClock(t);
+  const clock = scopedTimers(t, { apis: ['setTimeout'] });
   const flush = async () => {
     for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
   };
   let settled = false;
-  const promise = clock.run(() => run(clock.now));
+  const promise = run(clock.now);
   promise.then(
     () => (settled = true),
     () => (settled = true),

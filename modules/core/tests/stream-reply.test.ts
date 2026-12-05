@@ -1,4 +1,5 @@
 // 流式回复的写出（modules/core/server/http/stream.ts）和读取（modules/core/web/event-stream.ts）：用假连接、假计时器，不起服务、不真等。
+import { scopedTimers } from '../../../tests/support/scoped-timers.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { IncomingMessage, ServerResponse } from 'node:http';
@@ -74,7 +75,7 @@ const events = (out: unknown[]) =>
   out.map((s) => (s === ': heartbeat\n\n' ? 'heartbeat' : String(s).replace(/^event: (\S+)\ndata: (.*)\n\n$/, '$1 $2')));
 
 test('事件流：发响应头和超时，一条写成 event、data 加空行，每 10 秒一行心跳注释，收尾后不再写', (t) => {
-  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
+  const timers = scopedTimers(t, { apis: ['setInterval', 'setTimeout', 'Date'] });
   const c = connection();
   const stream = openEventStream(c.req, c.res, { timeoutMs: 1234 });
   assert.deepEqual(c.timeouts, [1234, 1234]);
@@ -83,15 +84,15 @@ test('事件流：发响应头和超时，一条写成 event、data 加空行，
   assert.equal(c.headers['x-accel-buffering'], 'no', '代理不攒着');
   stream.send('tool', { label: '虚构命令' });
   assert.equal(c.out[0], 'event: tool\ndata: {"label":"虚构命令"}\n\n');
-  t.mock.timers.tick(STREAM_HEARTBEAT_MS * 2);
+  timers.tick(STREAM_HEARTBEAT_MS * 2);
   stream.end('result', { ok: true });
-  t.mock.timers.tick(STREAM_HEARTBEAT_MS * 3);
+  timers.tick(STREAM_HEARTBEAT_MS * 3);
   assert.deepEqual(events(c.out), ['tool {"label":"虚构命令"}', 'heartbeat', 'heartbeat', 'result {"ok":true}']);
   assert.equal(c.res.writableEnded, true);
 });
 
 test('只算最新一条的事件：同一段 250 毫秒内攒着、新的替掉旧的，到点写出；换段、别的事件、收尾前先写出攒着的', (t) => {
-  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
+  const timers = scopedTimers(t, { apis: ['setInterval', 'setTimeout', 'Date'] });
   const c = connection();
   const stream = openEventStream<Record<string, unknown>>(c.req, c.res, {
     timeoutMs: 1000,
@@ -102,7 +103,7 @@ test('只算最新一条的事件：同一段 250 毫秒内攒着、新的替掉
   progress('receiving', 2);
   progress('receiving', 3);
   assert.equal(c.out.length, 1, '同一段里没到点的先攒着');
-  t.mock.timers.tick(STREAM_LATEST_MS);
+  timers.tick(STREAM_LATEST_MS);
   progress('receiving', 4);
   progress('validating');
   stream.send('draft', { text: '虚' });
@@ -125,14 +126,14 @@ test('只算最新一条的事件：同一段 250 毫秒内攒着、新的替掉
 });
 
 test('事件流断开：回完之前断了调一次 onLost、之后不再写；回完以后再断不算', (t) => {
-  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
+  const timers = scopedTimers(t, { apis: ['setInterval', 'setTimeout', 'Date'] });
   let lost = 0;
   const c = connection();
   const stream = openEventStream(c.req, c.res, { timeoutMs: 1000, onLost: () => lost++ });
   c.res.destroy();
   c.res.emit('close');
   stream.send('progress', { stage: 'receiving' });
-  t.mock.timers.tick(STREAM_HEARTBEAT_MS);
+  timers.tick(STREAM_HEARTBEAT_MS);
   stream.end('error', { message: '已停止回复。' });
   assert.equal(lost, 1);
   assert.deepEqual(c.out, []);

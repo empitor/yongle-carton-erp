@@ -1,5 +1,6 @@
 // 公网 DNS 兜底（modules/inbox/server/bots/public-dns.ts 的 publicDns）：只问固定的 1.1.1.1、只问 A 记录；
 // 不通、超时、回答过大、回答不对都报中文原因。https.request 换成本地替身（tests/import/https-request-fake.ts），不连网。
+import { scopedTimers } from '../../../tests/support/scoped-timers.js';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import https from 'node:https';
@@ -55,10 +56,10 @@ test('连不上报“公网 DNS 查询失败”，不带英文原文', async (t)
 });
 
 test('12 秒没回答就断开，报“查询超时”（假计时器，不真等）', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const timers = scopedTimers(t, { apis: ['setTimeout'] });
   serveDns(t, [{ hang: true }]);
   const pending = publicDns(HOST);
-  t.mock.timers.tick(11_999);
-  t.mock.timers.tick(1);
+  timers.tick(11_999);
+  timers.tick(1);
   await assert.rejects(pending, dnsFailure(/查询超时/));
 });

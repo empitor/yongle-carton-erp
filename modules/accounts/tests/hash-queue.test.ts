@@ -1,6 +1,7 @@
 // 核对密码的那道闸（modules/accounts/server/hash-queue.ts）：同时算的有上限；普通道先来先算、同一网段有上限；优先道（维护通道、
 // 已登录的人）空出名额先叫、不占普通道名额；道满、超时才说服务器正忙；断开的从队里拿掉。
 // 哈希换成手动放行的，超时用假计时器，不靠真实时间。
+import { scopedTimers } from '../../../tests/support/scoped-timers.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HashQueue, ServerBusyError } from '../server/hash-queue.js';
@@ -129,12 +130,12 @@ test('优先道不占普通道的名额：普通道排满了它照样能排上�
 });
 
 test('排队等超时回“服务器正忙”，从队里拿掉，后面放开也不再算它', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const timers = scopedTimers(t, { apis: ['setTimeout'] });
   const h = manualHash(),
     queue = new HashQueue(h.hash, limits);
   const running = ['a', 'b'].map((p) => queue.run(p, 'salt', open(p)));
   const waiting = queue.run('c', 'salt', open('c'));
-  t.mock.timers.tick(limits.waitMs);
+  timers.tick(limits.waitMs);
   await assert.rejects(waiting, isBusy);
   h.finish('a');
   h.finish('b');

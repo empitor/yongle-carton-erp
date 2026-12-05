@@ -1,5 +1,6 @@
 // 初始化删文件：原件归档只在清了导入台账时删；最后删，删不掉只给警告不推翻；工作区搬不动什么都不清、删不掉原件归档不删；
 // 在外层事务里时工作区和原件归档都等外层提交了再删，外层回滚就搬回去、留着。
+import { scopedTimers } from '../../../tests/support/scoped-timers.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { auditRows, failResetAudit } from '../../core/tests/core-support-fixture.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
@@ -364,7 +365,7 @@ test('等外层提交再删文件时库已经关了：没法核对提没提交�
 });
 
 test('第一次看时外层事务还没结束：过一会儿再看，还没结束就接着等，提交以后才删原件', (t) => {
-  t.mock.timers.enable({ apis: ['setImmediate', 'setTimeout'] });
+  const timers = scopedTimers(t, { apis: ['setImmediate', 'setTimeout'] });
   const store = new Store(':memory:');
   let calls = 0;
   const imports: ResetImports = {
@@ -375,12 +376,12 @@ test('第一次看时外层事务还没结束：过一会儿再看，还没结�
     seedBusiness(store);
     store.db.exec('SAVEPOINT fictional_outer');
     assert.equal(new BusinessReset(store, imports).execute({ scope: 'business' }, owner()).cleanup, 'after-commit');
-    t.mock.timers.tick(0);
+    timers.tick(0);
     assert.equal(calls, 0, '第一次看：还在外层事务里，不删');
-    t.mock.timers.runAll();
+    timers.runAll();
     assert.equal(calls, 0, '过一会儿再看：外层还没结束，接着等');
     store.db.exec('RELEASE fictional_outer');
-    t.mock.timers.runAll();
+    timers.runAll();
     assert.equal(calls, 1, '外层提交后，下一次再看时删了');
   } finally {
     store.close();
