@@ -11,6 +11,7 @@ import { AiSettingsManager } from '../../ai/server/index.js';
 import { PromptPresetManager } from '../../ai/server/index.js';
 import { defaultPromptPreset } from '../server/default-prompts/sales-order.js';
 import { InboxService } from '../../inbox/server/index.js';
+import { ImportManager } from '../../import/server/index.js';
 import { ReceiptAi } from '../server/index.js';
 import { testProtector as protector } from '../../../tests/support/fake-deepseek.js';
 import { tempDir, testImports } from '../../../tests/support/order-import-fixture.js';
@@ -149,7 +150,7 @@ test('到货单已确认或取消就锁定识别类型；锁在 setMode 里，�
 test('收件转订单拿到的任务类型和要求一致，到货任务原样保留；不能再转唛头', async () => {
   const f = fixture();
   try {
-    const inbox = new InboxService(f.store);
+    const inbox = new InboxService(f.store, ImportManager.importRecords(f.store));
     const bytes = png('收件');
     // 同一文件之前已在 AI 导入里作为到货单处理，并关联了已确认的到货单
     let arrival = (await f.manager.upload(bytes, '收件.png', false, 'arrival')).workspace;

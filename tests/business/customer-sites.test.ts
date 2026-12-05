@@ -103,6 +103,27 @@ test('录入时按所属厂区写快照，没厂区留空，改厂区资料时�
   assert.deepEqual(destination(refreshed), destination(synced));
 });
 
+test('没挂厂区、单上有手填收货信息的待送货单（升级第 25 步没挂上的老单）再保存不拿默认厂区换掉，选了厂区才按厂区取', (t) => {
+  const f = shipping(t), a = f.customer, input = f.input(a);
+  const d = f.flow.save('delivery', input, actor);
+  // 造第 25 步没挂上的老单：没有厂区编号和厂区名，收货信息是当年手填的
+  f.store.db
+    .prepare(
+      "UPDATE flow_documents SET document=json_remove(json_set(document,'$.siteId',NULL,'$.address','虚构手填地址'," +
+        "'$.contact','虚构赵工','$.phone','0009'),'$.siteName') WHERE id=?",
+    )
+    .run(d.id);
+  f.store.db.prepare('DELETE FROM flow_refs WHERE document_id=? AND site_id IS NOT NULL').run(d.id);
+  const legacy = f.flow.get(d.id, 'delivery');
+  const handwritten = [null, undefined, '虚构手填地址', '虚构赵工', '0009'];
+  assert.deepEqual(destination(legacy), handwritten);
+  const resaved = f.flow.save('delivery', { ...input, notes: '虚构备注', version: legacy.version }, actor, d.id);
+  assert.equal(resaved.notes, '虚构备注');
+  assert.deepEqual(destination(resaved), handwritten, '没选厂区再保存：手填的留着');
+  const picked = f.flow.save('delivery', { ...input, siteId: a.sites[1].id, version: resaved.version }, actor, d.id);
+  assert.deepEqual(destination(picked), [a.sites[1].id, west.name, west.address, west.contact, west.phone]);
+});
+
 test('待送货单占用厂区时列出全部单号并回滚客户修改', (t) => {
   const f = shipping(t), a = f.customer;
   const drafts = [f.input(a), f.input(a)].map((input) => f.flow.save('delivery', { ...input, siteId: a.sites[1].id }, actor));

@@ -30,6 +30,8 @@ export const originalFormats = {
 /** 一次最多改几处识别结果（页面和助手同一个上限）、最多永久删除几份 */
 export const MAX_DRAFT_OPERATIONS = 100;
 const MAX_DELETE = 200;
+/** 按批导入时一批最多几份 */
+const MAX_BATCH = 200;
 /** 正式导入时页面上勾了“是另一个产品”的行最多几行、每个行编号多长 */
 const DISTINCT_MAX = 500;
 const LINE_ID_MAX = 100;
@@ -49,8 +51,13 @@ export const arrivalLinkSchema = workspaceRevisionSchema.extend({
   docId: z.number().int().positive().nullable(),
   sourceId: z.uuid().nullable().optional(),
 });
-/** 按导入预览正式导入：带回预览时识别结果的版本号和预览摘要，确认看过了 */
-export const importExecuteSchema = workspaceRevisionSchema.extend({
+/**
+ * 导入预览带的：识别结果的版本号；按批导入（批量导入窗按顺序一份份导）时，这一批里前面已经导入了的几份工作区（batch），
+ * 它们刚建的、和这一份某行资料完全一样的产品直接用。预览的正文就是这两项（服务端从 importExecuteSchema 里挑出来认）。
+ */
+const importBatchSchema = workspaceRevisionSchema.extend({ batch: z.array(workspaceId).max(MAX_BATCH).default([]) });
+/** 按导入预览正式导入：带回预览时识别结果的版本号、同一批和预览摘要，确认看过了 */
+export const importExecuteSchema = importBatchSchema.extend({
   previewDigest: previewDigestSchema,
   acknowledged: z.literal(true),
   // 页面上勾了“是另一个产品”的行（已有同名、尺寸或材质不同的新产品）

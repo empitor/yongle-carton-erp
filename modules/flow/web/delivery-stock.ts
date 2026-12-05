@@ -11,8 +11,11 @@ export type DeliveryEditLine = Omit<DeliveryDoc['lines'][number], 'orderId' | 'o
   orderId: number | null;
   orderLineId: number | null;
 };
-/** 编辑窗按所选厂区现场预览收货信息，单据上原有的收货快照不参与录入。 */
-export type DeliveryEditing = Omit<DeliveryDoc, 'customerId' | 'lines' | 'siteName' | 'address' | 'contact' | 'phone'> & {
+/**
+ * 编辑窗按所选厂区现场预览收货信息，单据上原有的收货快照不参与录入（flowInput 不收），
+ * 只在没挂厂区的老单上、客户还是原客户时照原样显示（deliverySites.keptFor）。
+ */
+export type DeliveryEditing = Omit<DeliveryDoc, 'customerId' | 'lines'> & {
   customerId: number | null;
   lines: DeliveryEditLine[];
 };

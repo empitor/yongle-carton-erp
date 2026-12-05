@@ -9,6 +9,7 @@ import {
   stepper,
   useAction,
   emit,
+  isConflict,
   FormMessage,
   useSlots,
 } from '../../core/web/index';
@@ -20,7 +21,7 @@ import InboxRowActions from './InboxRowActions';
 import InboxPasteDialog from './InboxPasteDialog';
 import { ChannelNote, InboxFilters } from './InboxFilters';
 import type { ConvertedKind, InboxItem, InboxStatus as Status } from '../shared/index';
-import { addInboxText, convertInboxItem, inboxFileUrl, setInboxStatus, uploadInboxFiles } from './inbox-api';
+import { addInboxText, convertInboxItem, createInboxOrder, inboxFileUrl, setInboxStatus, uploadInboxFiles } from './inbox-api';
 import { useInboxList } from './useInboxList';
 
 /** 收件箱：发给机器人的、手动上传和粘贴的内容；点行看详情，在详情里转订单、转到货或标记处理。 */
@@ -45,6 +46,20 @@ export default function InboxPage() {
       changed();
       location.hash = pageHref('ai-import', { workspace: result.workspaceId });
     });
+  /**
+   * 从收件新建订单：订单和已处理一个请求办成；详情立刻换成标好的收件（不等列表重读），不会再点出一张。
+   * 回 409（别的窗口已经建了、收件已不是待处理）：列表和详情重读成现在的样子，报错照旧留在窗里显示。
+   */
+  const createOrder = async (row: InboxItem, order: Record<string, unknown>, requestId: string) => {
+    try {
+      const result = await createInboxOrder(row, order, requestId);
+      setSelected((open) => (open?.id === result.item.id ? result.item : open));
+      return result.order;
+    } catch (e) {
+      if (isConflict(e)) changed();
+      throw e;
+    }
+  };
   /** 改处理状态：办完在页面底部提示一句。 */
   const setRowStatus = (row: InboxItem, next: Status, message: string) =>
     void run(async () => {
@@ -144,7 +159,7 @@ export default function InboxPage() {
           <OrderDialog
             row={orderRow}
             fileUrl={orderRow.fileName ? inboxFileUrl(orderRow.id) : null}
-            markConverted={(item) => setInboxStatus(item, 'converted', 'order')}
+            createOrder={(order, requestId) => createOrder(orderRow, order, requestId)}
             close={() => setOrderRow(null)}
           />
         </Suspense>

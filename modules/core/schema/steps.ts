@@ -50,7 +50,7 @@ const registeredStep = (version: number): UpgradeStep => ({
   up: (db) => schemaDefinitions.step(version).up(db),
 });
 
-const V21 = 21, V23 = 23, V24 = 24, V25 = 25, V26 = 26, V27 = 27, V28 = 28, V29 = 29, V30 = 30;
+const V21 = 21, V23 = 23, V24 = 24, V25 = 25, V26 = 26, V27 = 27, V28 = 28, V29 = 29, V30 = 30, V31 = 31;
 export const upgradeSteps: readonly UpgradeStep[] = [
   registeredStep(V21),
   {
@@ -88,4 +88,5 @@ export const upgradeSteps: readonly UpgradeStep[] = [
   registeredStep(V28),
   registeredStep(V29),
   registeredStep(V30),
+  registeredStep(V31),
 ];

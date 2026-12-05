@@ -8,6 +8,11 @@ import { salesForImport } from '../../sales/shared/index.js';
 export type ParsedFile = {
   format: 'xls' | 'xlsx' | 'docx' | 'doc' | 'pdf' | 'png' | 'jpg';
 };
+/*
+ * 识别结果的栏目。存着的识别结果（含修改历史）按下面的 draftHeaderSchema、draftLineFieldsSchema 严格读，
+ * 栏目一个不能少、也不能多：加、删、改名栏目要在 modules/import/schema/workspace.ts 加一步升工作区库版本，
+ * 把存着的识别结果一起改过来，否则已有的工作区都读不出来。
+ */
 export const headerFields = [
   'buyerName',
   'supplierName',

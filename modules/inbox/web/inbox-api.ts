@@ -24,20 +24,25 @@ export const readInboxItem = (id: number) => inbox('GET /inbox/:id', { params: {
 export const readInboxChannels = () => inbox('GET /inbox/channels');
 export const inboxFileUrl = (id: number) => '/api/inbox/' + id + '/file';
 
-/** 改处理状态；转成订单时带上转成了什么 */
-export const setInboxStatus = (
-  row: { id: number; version: number },
-  status: InboxStatus,
-  convertedKind?: ConvertedKind,
-) =>
-  inbox('POST /inbox/:id/status', {
-    params: { id: row.id },
-    body: { status, expectedVersion: row.version, ...(convertedKind ? { convertedKind } : {}) },
-  });
+/** 改处理状态（标为已处理、忽略、恢复待处理）；从收件新建订单走 createInboxOrder */
+export const setInboxStatus = (row: { id: number; version: number }, status: InboxStatus) =>
+  inbox('POST /inbox/:id/status', { params: { id: row.id }, body: { status, expectedVersion: row.version } });
 
 /** 交给 AI 识别：建一份识别文件，返回 workspaceId */
 export const convertInboxItem = (row: { id: number; version: number }, kind: ConvertedKind) =>
   inbox('POST /inbox/:id/convert', { params: { id: row.id }, body: { kind, expectedVersion: row.version } });
+
+/**
+ * 从收件新建订单：订单和“已处理”一个请求办成；requestId 是订单编辑窗这一次的防重复请求号。
+ * 回标好的收件（详情立刻换成它）和新订单。
+ */
+export const createInboxOrder = (
+  row: { id: number; version: number },
+  order: Record<string, unknown>,
+  requestId: string,
+) => inbox('POST /inbox/:id/order', { params: { id: row.id }, body: { expectedVersion: row.version, requestId, order } });
+/** 这张订单是从哪几条收件来的 */
+export const readOrderSources = (orderId: number) => inbox('GET /inbox/by-order/:orderId', { params: { orderId } });
 
 export const addInboxText = (text: string) => inbox('POST /inbox', { body: { text } });
 

@@ -32,7 +32,6 @@ function startRouter(options: { chat?: () => unknown; withBusiness?: boolean } =
     importRouter(
       f.manager,
       () => editor,
-      undefined,
       store ? { store, execution } : undefined,
     ),
   );
@@ -247,23 +246,15 @@ test('匹配路由返回档案候选和每条识别明细对应的产品候选',
   assert.deepEqual(reply.productCandidates, Object.fromEntries(current.draft.lines.map((line) => [line.id, []])));
 });
 
-test('标准订单投影使用保存后的档案映射，返回客户和明细且不写入', async (t) => {
+test('标准订单检查按保存后的档案映射算，回答只有还要补的和能后补的提示', async (t) => {
   const fixture = await businessWorkspace(t);
   await mapNewRecords(fixture);
   const standard = await fixture.s.get(fixture.path + '/standard-order');
   assert.equal(standard.status, 200);
-  const reply = z.object({
-    fields: z.object({
-      externalPurchaseOrder: z.string(),
-      lines: z.array(z.object({ productName: z.string(), quantity: z.number() })),
-    }),
-    newCustomerPlan: z.object({ name: z.string() }),
-    writesEnabled: z.boolean(),
-  }).parse(await standard.json());
-  assert.equal(reply.newCustomerPlan.name, '虚构客户');
-  assert.equal(reply.fields.externalPurchaseOrder, 'TEST-01');
-  assert.deepEqual(reply.fields.lines, [{ productName: '纸箱A', quantity: 1000 }, { productName: '纸箱B', quantity: 2000 }]);
-  assert.equal(reply.writesEnabled, false);
+  const reply = z
+    .strictObject({ issues: z.array(z.string()), notices: z.array(z.string()) })
+    .parse(await standard.json());
+  assert.ok(!reply.issues.some((x) => x.includes('客户尚未选择')), '用了保存的“新建客户”');
 });
 
 test('导入预览缺版本时按全站校验返回 400，不记识别失败档案', async (t) => {

@@ -10,6 +10,7 @@ import { today } from '../../core/shared/index.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { editableFields } from '../server/tools/card-summary.js';
 import { InboxService } from '../../inbox/server/index.js';
+import { ImportManager } from '../../import/server/index.js';
 import { OrderBatchService } from '../../operations/server/index.js';
 import { FlowService } from '../../flow/server/index.js';
 import { autoConfirmAssistant } from '../../../tests/support/assistant-fixture.js';
@@ -232,7 +233,7 @@ test('到货、库存、生产任务、收件的卡片：单据每行、库存�
       '产品：虚构纸箱甲 10 只',
       '原因：虚构取消',
     ]);
-    const item = new InboxService(f.store).ingest({ channel: 'manual', externalId: randomUUID(), kind: 'text', text: '虚构收件内容', receivedAt: '2026-11-01T00:00:00.000Z' });
+    const item = new InboxService(f.store, ImportManager.importRecords(f.store)).ingest({ channel: 'manual', externalId: randomUUID(), kind: 'text', text: '虚构收件内容', receivedAt: '2026-11-01T00:00:00.000Z' });
     assert.deepEqual(shown(prepare('inbox.set_status', { id: Number(item.id), status: 'ignored', expectedVersion: item.version })), [
       '更新收件箱状态：收件 虚构收件内容',
       '记录：收件 虚构收件内容',
@@ -378,12 +379,12 @@ test('采购退货和撤销退货：卡片逐字不变', () => {
     ]);
     tools.commit(create, who, 'card');
     const returned = numbered.extend({ version: z.number() }).parse(f.store.db.prepare('SELECT id,number,version FROM purchase_returns').get());
-    // 采购退货的状态在修改历史那套里还没有叫法：卡片上写的是“有改动但列不出明细”那句
+    // 退货单的状态和到货单“退货”区同一种说法（已退货、已撤销）
     const name = '采购退货 ' + returned.number;
     assert.deepEqual(shown(prepare('purchase_return.reverse', { id: returned.id, version: returned.version, reason: '虚构退错了' })), [
       '撤销' + name,
       '记录：' + name,
-      name + '：有改动但列不出明细',
+      '状态：已退货 → 已撤销',
       '库存：虚构退货纸板：25 张 → 30 张（加 5 张）',
       '原因：虚构退错了',
     ]);

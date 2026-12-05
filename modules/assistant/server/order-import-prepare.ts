@@ -4,8 +4,7 @@ import { ZodError } from 'zod';
 import { AppError, failureMessage } from '../../core/server/index.js';
 import { formatZodIssues } from '../../import/server/index.js';
 import { resolveImportCustomer } from '../../import/server/index.js';
-import { productFieldsFromDraft } from '../../import/server/index.js';
-import { productFitsCustomer, salesForAssistant } from '../../sales/shared/index.js';
+import { reuseBatchProducts } from '../../import/server/index.js';
 import type { ImportMapping, ImportWorkspaceView } from '../../import/shared/index.js';
 import type { ImportPreview, OrderImportState, Task, TaskState, WorkflowContext, WorkflowState } from './order-import-state.js';
 
@@ -41,23 +40,15 @@ function reuseCustomer(wf: OrderImportState, ctx: WorkflowContext, state: Workfl
   mapping.customer = { mode: 'existing', id: c.id, version: c.version };
   return true;
 }
-/** 要新建的产品：同任务已正式建档、完整身份完全相同且归属不冲突的只有一个，就用它（相似、不完整的仍询问）。改了返回 true */
+/**
+ * 要新建或还没选的产品：同任务已正式建档的产品里算同一个产品的只有一个就用它，和页面批量导入同一条规则
+ * （reuseBatchProducts；相似、不完整又不完全一样的仍询问）。改了返回 true
+ */
 function reuseProducts(wf: OrderImportState, w: ImportWorkspaceView, mapping: ImportMapping, created: number[]) {
+  if (!w.draft) return false;
   const customerId = mapping.customer.mode === 'existing' ? mapping.customer.id : null;
-  let changed = false;
-  for (const line of w.draft?.lines || [])
-    if (mapping.products[line.id]?.mode === 'new') {
-      const definition = productFieldsFromDraft(line.fields);
-      const exact = sales(wf.store)
-        .products()
-        .filter((p) =>
-          created.includes(p.id) && productFitsCustomer(p, customerId) && salesForAssistant.sameProductInBatch(p, definition));
-      if (exact.length === 1) {
-        mapping.products[line.id] = { mode: 'existing', id: exact[0].id, version: exact[0].version };
-        changed = true;
-      }
-    }
-  return changed;
+  const batch = sales(wf.store).products().filter((p) => created.includes(p.id));
+  return reuseBatchProducts(w.draft, mapping, batch, customerId);
 }
 const choice = (ref: PlanRef) => (ref.mode === 'existing' ? { mode: 'existing', id: ref.id, version: ref.version } : { mode: 'new' });
 /** 按预览定下来的客户、产品回写到识别结果的对应关系；和原来不一样就写回去再出一次预览 */

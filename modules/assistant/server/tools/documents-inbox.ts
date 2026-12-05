@@ -5,9 +5,8 @@ import type { Actor } from '../../../core/server/index.js';
 import { canEnterSuperMode } from '../../../core/server/index.js';
 import { BusinessDocuments, listExports } from '../../../documents/server/index.js';
 import { DocumentTemplateSettings } from '../../../documents/server/index.js';
-import { InboxService } from '../../../inbox/server/index.js';
 import type { ToolPlan } from '../plan-rules.js';
-import { paging, uuid, positive, requireActor, type ToolContext } from './context.js';
+import { inboxService, paging, uuid, positive, requireActor, type ToolContext } from './context.js';
 import { planTool, readTool, toolSpec } from './define.js';
 import { rehearse } from '../../../core/server/index.js';
 import { dateSchema, quantityText } from '../../../core/shared/index.js';
@@ -60,7 +59,7 @@ export const documentInboxTools = [
       build: buildInboxStatus,
       commit: (ctx, plan, actor) => {
         const { id, input } = inboxStatusArgs.parse(plan.args);
-        return new InboxService(ctx.store).setStatus(id, input, actor);
+        return inboxService(ctx.store).setStatus(id, input, actor);
       },
     },
   ),
@@ -128,7 +127,7 @@ function listInbox(ctx: ToolContext, { id, limit, ...filters }: z.output<typeof 
   requireActor(who);
   // 传 id 读一条的全文（列表里的文字截到 200 字）
   if (id) return getInbox(ctx, id);
-  const result = new InboxService(ctx.store).list(filters, {
+  const result = inboxService(ctx.store).list(filters, {
     page: 1,
     pageSize: limit ?? INBOX_LIST_DEFAULT,
   });
@@ -139,7 +138,7 @@ function listInbox(ctx: ToolContext, { id, limit, ...filters }: z.output<typeof 
 }
 
 function getInbox(ctx: ToolContext, id: number) {
-  return new InboxService(ctx.store).get(id);
+  return inboxService(ctx.store).get(id);
 }
 
 /** 一条导出记录写成中文（jobs.status 也用） */
@@ -163,7 +162,7 @@ function listRecentExports(ctx: ToolContext, v: z.output<typeof exportsSchema>, 
 }
 
 function buildInboxStatus(ctx: ToolContext, tool: string, { id, ...input }: z.output<typeof inboxStatusSchema>, actor: Actor): ToolPlan {
-  const inbox = new InboxService(ctx.store);
+  const inbox = inboxService(ctx.store);
   const after = rehearse(ctx.store.db, () =>
     inbox.setStatus(id, input, actor),
   );

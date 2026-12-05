@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { customerSchema, productSchema, type Customer, type CustomerInput, type Product, type ProductInput, type TrackedOrder } from '../shared/index.js';
+import { trackedOrderViewSchema } from '../shared/index.js';
 import {
   AppError, ConflictError, audit, inSavepoint, isSuperMode, notFound, requirePermission,
   snapshotBeforeDestructive, validAssistantGrant, type Actor, type Store,
 } from '../../core/server/index.js';
+import { InputError, onceByRequest, operationRequest } from '../../core/server/index.js';
 import { planCustomerSites } from './customer-sites.js';
 import { assertNewProductAllowed, productIdentityChanged } from './duplicate-records.js';
 import { createCustomer, createProduct, sales, updateCustomer, updateProduct } from './records.js';
@@ -162,4 +164,24 @@ export function manualWrite<E extends Entity>(store: Store, command: SaveBusines
       });
     return result;
   });
+}
+
+/** 新建订单正文里的防重复请求号：必带（编辑窗每开一次给一个） */
+const orderRequestSchema = z.object({ requestId: z.uuid() });
+/** 正文没带请求号：多半是升级前就开着的页面、外壳里缓存的旧网页，窗口里没有这一格，叫人刷新 */
+const STALE_PAGE = '页面版本旧了，请刷新页面后重新保存（这张订单没有建）。';
+
+/**
+ * 人工新建订单（订单页的新建、收件箱的从收件新建都走这里）。
+ * 同一个账号用同一个请求号重试时回原订单；没启用登录的测试也要给请求号。
+ */
+export function createOrder(store: Store, body: unknown, actor: Actor | null) {
+  const parsed = orderRequestSchema.safeParse(body);
+  if (!parsed.success) throw new InputError(STALE_PAGE);
+  requireOrderHooks();
+  const command = { entity: 'orders', action: 'create', input: body } as const;
+  const create = () => manualWrite(store, command, actor);
+  return actor
+    ? onceByRequest(store, operationRequest('order-create', parsed.data.requestId, actor, body), create, trackedOrderViewSchema)
+    : create();
 }

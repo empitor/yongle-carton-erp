@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import type { Store } from '../../core/server/index.js';
 import { FINISHED_UNIT, fieldRegistry, finishedUnit, percentFromTaxRateBp, readTaxRate } from '../../core/shared/index.js';
 import {
-  type Product, type ProductInput, customerSchema, orderSchema, productCustomerIssue, productSchema,
+  type Product, type ProductInput, customerSchema, productCustomerIssue, productSchema,
   salesForImport,
 } from '../../sales/shared/index.js';
 import { legacyCents, MAX_PRICE_YUAN, PRICE_DECIMALS } from '../../core/shared/index.js';
@@ -175,9 +175,14 @@ function headerFields(d: OrderDraft, m: Mapping, customerId: number | null, curr
   };
 }
 
-/** 识别结果投影成正式订单（识别结果页的“标准订单”、导入计划都用它）；还没识别的没有 */
+/**
+ * 识别结果页的“标准订单”检查（接口回答 StandardOrderCheck，只有这两项）：按投影（projectOrder）还要补的、能后补的提示；
+ * 还没识别的没有
+ */
 export function standardOrderDraft(store: Store, w: ImportWorkspaceView) {
-  return w.draft ? projectOrder(store, w.draft, w.mapping) : null;
+  if (!w.draft) return null;
+  const { issues, notices } = projectOrder(store, w.draft, w.mapping);
+  return { issues, notices };
 }
 
 /** 投影客户：已有的确认存在，新建的按客户结构校验 */
@@ -194,7 +199,7 @@ function projectCustomer(store: Store, d: OrderDraft, m: Mapping, out: Collected
   return { id, name, newCustomerPlan: created?.success ? created.data : null };
 }
 
-// 将带来源的识别字段确定性投影为正式业务同名字段。没有内部ID时保留null及新增计划，不编造ID。
+// 将带来源的识别字段确定性投影为正式业务同名字段（导入计划用它）。没有内部ID时保留null及新增计划，不编造ID。
 export function projectOrder(store: Store, d: OrderDraft, m: Mapping) {
   const out: Collected = { issues: [], newProducts: [], optionalProducts: [] };
   const currency = inspectCurrency(d.header.currency.value);
@@ -213,7 +218,5 @@ export function projectOrder(store: Store, d: OrderDraft, m: Mapping) {
       ...salesForImport.productNotices(out.optionalProducts),
       ...(currency.defaulted && currency.message ? [currency.message] : []),
     ]),
-    validatedInput: parsed.success && customer.id && lines.every((l) => l.productId) ? orderSchema.parse(fields) : null,
-    writesEnabled: false as const,
   };
 }

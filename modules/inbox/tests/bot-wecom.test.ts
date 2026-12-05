@@ -6,6 +6,8 @@ import { WebSocketServer } from 'ws';
 import { z } from 'zod';
 import { Store } from '../../core/server/index.js';
 import { InboxService } from '../server/index.js';
+import { hasIncoming, storeIncoming } from '../server/incoming.js';
+import { ImportManager } from '../../import/server/index.js';
 import { BotConnection, type BotConnectionOptions } from '../server/bots/connection.js';
 import { decryptWecomMedia, wecomMessageParts, wecomProtocol, type WecomOptions } from '../server/bots/wecom.js';
 import { INBOX_MAX_FILE as WECOM_MAX_FILE } from '../shared/index.js';
@@ -42,12 +44,12 @@ type SentFrame = z.output<typeof sentFrame>;
 function setup(options: Partial<WecomOptions & BotConnectionOptions> = {}) {
   FakeSocket.all = [];
   const store = new Store(':memory:'),
-    inbox = new InboxService(store),
+    inbox = new InboxService(store, ImportManager.importRecords(store)),
     clock = manualTimers();
   const bot = wecomBot({
     credentials: () => creds,
-    ingest: (incoming) => inbox.ingest(incoming),
-    exists: (channel, id) => inbox.has(channel, id),
+    ingest: (incoming) => storeIncoming(store, incoming),
+    exists: (channel, id) => hasIncoming(store, channel, id),
     url: 'wss://fake.invalid',
     WebSocketImpl: FakeSocket,
     checkHost: async () => '203.0.114.1',
@@ -280,8 +282,8 @@ test('断线重连后，旧连接上来的消息不收，新连接的照存并�
     text(first, 'stale-socket');
     text(next, 'active-socket');
     await f.bot.idle();
-    assert.equal(f.inbox.has('wecom_bot', 'stale-socket'), false);
-    assert.equal(f.inbox.has('wecom_bot', 'active-socket'), true);
+    assert.equal(hasIncoming(f.store, 'wecom_bot', 'stale-socket'), false);
+    assert.equal(hasIncoming(f.store, 'wecom_bot', 'active-socket'), true);
     assert.equal(next.sent.at(-1)?.headers.req_id, 'active-socket');
   } finally {
     f.close();

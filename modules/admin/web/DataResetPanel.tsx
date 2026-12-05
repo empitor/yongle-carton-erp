@@ -7,15 +7,15 @@ import { errorMessage } from '../../core/shared/index';
 import { readResetPreview } from './data-api';
 import ResetConfirmDialog, { resetImpact, resetScopeNames } from './ResetConfirmDialog';
 
-/** 清完怎么说：清了多少条、几份 AI 工作区，原件归档删了几份或等整体提交后再删 */
+/** 清完怎么说：清了多少条、几份 AI 工作区，原件归档删了几份；文件等整体提交后再删的照实说 */
 function resetDoneMessage(scope: BusinessResetScope, r: ResetResult) {
   return (
     '已按实际范围清理 ' +
     r.count +
     ' 条' +
     (scope === 'all' ? '业务数据及' + r.aiImports + '份AI工作区' : '') +
-    (r.archiveCleanup === 'after-commit'
-      ? '；原件归档会在本次操作整体提交后再删除，若整体回滚则保留。'
+    (r.cleanup === 'after-commit'
+      ? '；AI工作区和原件归档会在本次操作整体提交后再删除，若整体回滚则保留。'
       : r.archives
         ? '，删除原件归档 ' + r.archives + ' 份。'
         : '。')

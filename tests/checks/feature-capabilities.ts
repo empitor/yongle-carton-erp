@@ -17,8 +17,11 @@ export const uiCapabilities = [
     id: 'inbox',
     name: '收件箱',
     page: pageHref('inbox'),
-    entry: '外来消息和文件一条条显示，可转订单、转到货、标为已处理或忽略；可手动上传和粘贴；企业微信、飞书、钉钉机器人在设置→消息接入连接',
-    api: ['/api/inbox', '/api/inbox/channels', '/api/inbox/bots', '/api/inbox/upload', '/api/inbox/:id/convert', '/api/inbox/:id/status'],
+    entry: '外来消息和文件一条条显示，可转订单、转到货、新建订单、标为已处理或忽略；可手动上传和粘贴；企业微信、飞书、钉钉机器人在设置→消息接入连接；订单详情的“来源”列出它是从哪几条收件建的',
+    api: [
+      '/api/inbox', '/api/inbox/channels', '/api/inbox/bots', '/api/inbox/upload', '/api/inbox/:id/convert', '/api/inbox/:id/status',
+      '/api/inbox/:id/order', '/api/inbox/by-order/:orderId',
+    ],
     tools: ['inbox.list', 'inbox.add', 'inbox.set_status', 'order_import.from_inbox'],
     kind: 'business',
   },

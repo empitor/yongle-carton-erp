@@ -2,35 +2,19 @@ import { orderedCustomersByProduct, productHasOrders } from './products.js';
 import { sales } from './records.js';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import { InputError, includeArchivedFor, includeArchivedForRecord, isSuperMode, notFound, onceByRequest, operationRequest, requirePermission, route, type Actor, type RequestAuth, type Store } from '../../core/server/index.js';
+import { includeArchivedFor, includeArchivedForRecord, isSuperMode, notFound, requirePermission, route, type RequestAuth, type Store } from '../../core/server/index.js';
 import { customerList, listFields, orderList, productList } from './record-lists.js';
-import { manualWrite } from './save-record.js';
-import { assertOrderStatusKept, requireOrderHooks } from './save-order.js';
+import { createOrder, manualWrite } from './save-record.js';
+import { assertOrderStatusKept } from './save-order.js';
 import { changeOrderStatus } from './order-status.js';
 import { ORDER_NOT_FOUND, trackedOrder } from './tracked-orders.js';
-import { recordStatusActions, type RecordsApi, trackedOrderViewSchema } from '../shared/index.js';
+import { recordStatusActions, type RecordsApi } from '../shared/index.js';
 
 /*
  * 客户、产品、订单的接口（挂在 /api 下，接口表 modules/sales/shared/records-api.ts）：列表、单条、新建、修改，订单的状态动作。
  * 只取参数、判断权限、调服务；页面凭证由装配层对写接口统一检查。六类档案的批量归档、恢复在删除归档（modules/lifecycle/server/lifecycle-router.ts）。
+ * 新建订单（防重复请求号）在 save-record.ts 的 createOrder，收件箱的从收件新建订单也用它。
  */
-/** 新建订单正文里的防重复请求号：必带（编辑窗每开一次给一个） */
-const orderRequestSchema = z.object({ requestId: z.uuid() });
-/** 正文没带请求号：多半是升级前就开着的页面、外壳里缓存的旧网页，窗口里没有这一格，叫人刷新 */
-const STALE_PAGE = '页面版本旧了，请刷新页面后重新保存（这张订单没有建）。';
-
-/** 同一个账号用同一个请求号重试时回原订单；没启用登录的测试也要给请求号。 */
-function createOrder(store: Store, body: unknown, actor: Actor | null) {
-  const parsed = orderRequestSchema.safeParse(body);
-  if (!parsed.success) throw new InputError(STALE_PAGE);
-  requireOrderHooks();
-  const command = { entity: 'orders', action: 'create', input: body } as const;
-  const create = () => manualWrite(store, command, actor);
-  return actor
-    ? onceByRequest(store, operationRequest('order-create', parsed.data.requestId, actor, body), create, trackedOrderViewSchema)
-    : create();
-}
-
 export function recordsRouter(store: Store, auth?: RequestAuth) {
   const router = Router();
   const on = route<RecordsApi>(router);

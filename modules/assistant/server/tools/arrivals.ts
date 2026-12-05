@@ -7,7 +7,7 @@ import { AppError, requireSuperModeFor } from '../../../core/server/index.js';
 import { pageHref } from '../../../core/shared/index.js';
 import { arrivalQuerySchema } from '../../../flow/shared/index.js';
 import { flowActions } from '../../../flow/server/index.js';
-import { purchaseReturnSchema, returnReversalSchema } from '../../../flow/shared/index.js';
+import { flowForAssistant, purchaseReturnSchema, returnReversalSchema } from '../../../flow/shared/index.js';
 import type { ToolPlan } from '../plan-rules.js';
 import { idAndInput, uuid, positive, requireActor, type ToolContext } from './context.js';
 import { planTool, readTool } from './define.js';
@@ -106,7 +106,7 @@ function returnable(ctx: ToolContext, arrivalId: number) {
       id: x.id,
       number: x.number,
       date: x.date,
-      status: x.status === 'reversed' ? '已撤销' : '有效',
+      status: flowForAssistant.purchaseReturnStatusNames[x.status],
       version: x.version,
       reason: x.reason,
       lines: x.lines,

@@ -61,7 +61,9 @@ test('对不上结构的工作区：列表里单独标出来（编号、版本�
     assert.deepEqual(f.manager.workspaceLists().unreadable, []);
     const again = await f.upload(Buffer.from('%PDF-虚构坏文件二'), '坏二.pdf');
     damage(join(f.directory, 'workspaces.sqlite'), again.id, '$.task');
-    const cleared = f.manager.deleteAllWorkspaces(admin());
+    const staged = f.manager.stageAllWorkspaces(admin());
+    assert.deepEqual(staged.failed, []);
+    const cleared = staged.commit();
     assert.deepEqual(cleared.failed, []);
     assert.equal(cleared.count, 2);
   } finally {

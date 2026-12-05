@@ -1,6 +1,4 @@
 import { lazy, Suspense, useEffect, useEffectEvent } from 'react';
-import { errorMessage } from '../../core/shared/index';
-import type { Order } from '../../sales/shared/index.js';
 import { salesApi } from '../../sales/web/index';
 import { emit, notify, useLoad } from '../../core/web/index';
 
@@ -13,10 +11,16 @@ type Row = {
   text: string;
   fileName: string | null;
 };
+/** 新建出的订单：编号和单号 */
+type NewOrder = { id: number; number: string };
 type Props = {
   row: Row;
   fileUrl: string | null;
-  markConverted(item: Pick<Row, 'id' | 'version'>): Promise<unknown>;
+  /**
+   * 新建订单并把这条收件标为已处理（收件箱页给，一个请求办成：订单和已处理要么都成、要么都不成）。
+   * requestId 是这个窗口的防重复请求号；别的窗口先建过会报错，错误留在窗里。
+   */
+  createOrder(order: Record<string, unknown>, requestId: string): Promise<NewOrder>;
   close(): void;
 };
 
@@ -31,31 +35,20 @@ export function inboxOrderSource(
   return {
     title: '收件箱原文',
     meta: [row.senderName, row.conversation].filter(Boolean).join(' · ') || '手动添加',
-    hint: row.status === 'pending' ? '保存订单后标为已处理' : undefined,
+    hint: row.status === 'pending' ? '保存订单时一起标为已处理' : undefined,
     text: row.text || undefined,
     file: row.fileName && fileUrl ? { name: row.fileName, url: fileUrl } : undefined,
   };
 }
 
-/** 订单存好后用收件箱页给的 mark 标“已转订单”；标记失败明确提示，不吞错 */
-export async function finishInboxOrder(
-  row: Pick<Row, 'id' | 'version' | 'status'>,
-  record: Pick<Order, 'number'>,
-  savedMessage: string,
-  mark: Props['markConverted'],
-): Promise<{ message: string; tone: 'done' | 'error' }> {
-  if (row.status !== 'pending') return { message: savedMessage, tone: 'done' };
-  try {
-    await mark(row);
-    return { message: savedMessage.replace(/。$/, '') + '，收件已标为已处理。', tone: 'done' };
-  } catch (err: unknown) {
-    const head = record.number ? '订单 ' + record.number + ' 已建立' : '订单已建立';
-    return { message: head + '，但收件没能标为已处理：' + errorMessage(err), tone: 'error' };
-  }
-}
+/** 建好后的提示：订单的保存提示后面接一句收件已标为已处理 */
+export const inboxOrderSaved = (savedMessage: string) => savedMessage.replace(/。$/, '') + '，收件已标为已处理。';
 
-/** 在收件箱页直接打开新建订单窗（收件箱页经插槽 InboxOrderDialog 打开）：传入原文和原文件下载链接，保存后标记收件为已处理，人留在收件箱页 */
-export default function InboxOrderDialog({ row, fileUrl, markConverted, close }: Props) {
+/**
+ * 在收件箱页直接打开新建订单窗（收件箱页经插槽 InboxOrderDialog 打开）：传入原文和原文件下载链接；
+ * 保存走收件箱给的 createOrder（订单和已处理一起办成），人留在收件箱页
+ */
+export default function InboxOrderDialog({ row, fileUrl, createOrder, close }: Props) {
   const catalog = useLoad('inbox-order-' + row.id, () => salesApi.readCatalog(['customers', 'products']));
   const onLoadFailed = useEffectEvent((message: string) => {
     notify('没读到客户和产品档案：' + message, 'error');
@@ -65,11 +58,10 @@ export default function InboxOrderDialog({ row, fileUrl, markConverted, close }:
     if (catalog.error) onLoadFailed(catalog.error);
   }, [catalog.error]);
   if (catalog.error) return null;
-  const saved = async (record: Order, message: string) => {
-    const outcome = await finishInboxOrder(row, record, message, markConverted);
+  const saved = (_order: NewOrder, message: string) => {
     emit('erp-business-changed');
     close();
-    notify(outcome.message, outcome.tone);
+    notify(inboxOrderSaved(message));
   };
   return (
     <Suspense fallback={<p role="status">正在打开…</p>}>
@@ -79,6 +71,7 @@ export default function InboxOrderDialog({ row, fileUrl, markConverted, close }:
         customers={catalog.data?.customers ?? []}
         products={catalog.data?.products ?? []}
         close={close}
+        create={createOrder}
         saved={saved}
       />
     </Suspense>

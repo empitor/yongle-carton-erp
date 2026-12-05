@@ -55,6 +55,11 @@ export type BotView = {
   enabled: boolean;
   status: BotStatus;
 };
+/**
+ * 收件建出的订单：从这条直接新建的记在收件上，转订单（AI）的按导入记录查。
+ * archived 是订单归档了，deleted 是订单永久删除了（只剩单号，不给链接）。
+ */
+export type InboxOrderRef = { id: number; number: string; archived: boolean; deleted: boolean };
 /** 收件箱的一条（接口、助手看到的样子；不含文件内容） */
 export type InboxItem = {
   id: number;
@@ -77,6 +82,8 @@ export type InboxItem = {
   version: number;
   receivedAt: string;
   createdAt: string;
+  /** 建出的订单，没有是 null */
+  order: InboxOrderRef | null;
 };
 export type InboxIncoming = {
   channel: InboxChannel;
@@ -101,11 +108,12 @@ export const inboxFilterSchema = z.object({
 });
 /** 手动添加一段文字 */
 export const inboxTextSchema = z.object({ text: z.string().min(1) });
-/** 改处理状态（转入 AI 导入时带上转成了什么） */
-export const inboxStatusSchema = z.object({
+/**
+ * 手工改处理状态：标为已处理、忽略、恢复待处理。不带转成了什么：转入 AI 导入走 /convert，
+ * 建订单走 /order（订单和已处理一起办成、记下是哪张），不能先建单、再来这里标“已转订单”。
+ */
+export const inboxStatusSchema = z.strictObject({
   status: z.enum(inboxStatuses),
-  convertedKind: z.enum(convertedKinds).optional(),
-  convertedRef: z.string().optional(),
   expectedVersion: z.number().int().positive(),
 });
 /** 转入 AI 导入，按哪种识别 */
@@ -113,6 +121,17 @@ export const inboxConvertSchema = z.strictObject({
   kind: z.enum(convertedKinds),
   expectedVersion: z.number().int().positive(),
 });
+/**
+ * 从收件新建订单：requestId 是这个窗口的防重复请求号（订单也用它）。
+ * 订单内容由订单的保存入口校验，收件箱不认订单有哪些栏目。
+ */
+export const inboxOrderSchema = z.strictObject({
+  expectedVersion: z.number().int().positive(),
+  requestId: z.uuid(),
+  order: z.record(z.string(), z.unknown()),
+});
+/** 从收件新建出的订单：编号、单号、版本号 */
+export type InboxNewOrder = { id: number; number: string; version: number };
 /** 应用编号、Secret 最多多少字（各家后台给的都远短于这个数） */
 const APP_ID_MAX = 128;
 const SECRET_MAX = 512;

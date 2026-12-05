@@ -9,10 +9,10 @@ import type { AssistantAttachments } from './attachments.js';
 import type { WorkflowContext } from './order-import-state.js';
 import { AppError, audit } from '../../core/server/index.js';
 import { pageHref } from '../../core/shared/index.js';
-import { InboxService } from '../../inbox/server/index.js';
+import type { InboxService } from '../../inbox/server/index.js';
 import { prepareArrivalRecognition } from '../../import/server/index.js';
 import { resetPreview, systemBackup, systemCheck, systemStatus, systemTools, type BackupSettings } from './tools/system.js';
-import { positive, uuid } from './tools/context.js';
+import { inboxService, positive, uuid } from './tools/context.js';
 import { toolSpec } from './tools/define.js';
 
 /** 唛头标题最多几个字 */
@@ -124,7 +124,7 @@ export class AssistantExtraTools {
     const v = inboxAddSchema.parse(raw);
     if (!!v.text === !!v.attachmentId && !(ctx.files.length === 1 && !v.text))
       throw new AppError('text 和 attachmentId 给一个。');
-    const inbox = new InboxService(this.store);
+    const inbox = inboxService(this.store);
     const base = { channel: 'manual' as const, externalId: randomUUID(), receivedAt: new Date().toISOString() };
     const item = v.text ? inbox.ingest({ ...base, kind: 'text', text: v.text }) : this.inboxFile(inbox, base, ctx, v.attachmentId);
     audit(this.store, actor, { action: 'inbox-add', entity: 'inbox_item', id: item.id, document: {} });

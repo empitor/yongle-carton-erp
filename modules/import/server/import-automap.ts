@@ -52,6 +52,25 @@ function definitionOf(line: OrderDraft['lines'][number]) {
 }
 
 /**
+ * 按批导入（页面批量导入窗和助手按批导入都走这里）：同一批前面几份刚建的产品（batch）里，
+ * 和这一行算同一个产品（salesForImport.sameProductInBatch）、归属合得上的只有一个，就直接用它，没选和选了新建的都改成它。
+ * 这批之前就有的产品不在 batch 里，照旧按候选问人。改了返回 true。
+ */
+export function reuseBatchProducts(draft: OrderDraft, mapping: ImportMapping, batch: Product[], customerId: number | null) {
+  const eligible = productsForCustomer(batch, customerId);
+  let changed = false;
+  for (const l of draft.lines) {
+    if (mapping.products[l.id]?.mode === 'existing') continue;
+    const definition = definitionOf(l);
+    const same = eligible.filter((p) => salesForImport.sameProductInBatch(p, definition));
+    if (same.length !== 1) continue;
+    mapping.products[l.id] = { mode: 'existing', id: same[0].id, version: same[0].version };
+    changed = true;
+  }
+  return changed;
+}
+
+/**
  * 产品没选的按名称、尺寸自动对应：只在该客户的产品和没定客户的通用产品里找；
  * 唯一对上用已有档案，有必须确认的候选就停下，什么都没有才计划新建。
  */

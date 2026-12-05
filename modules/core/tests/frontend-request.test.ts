@@ -17,6 +17,7 @@ import {
   uploadFile,
 } from '../web/http.js';
 import { readJson } from '../web/read-body.js';
+import { call } from '../web/call.js';
 // 测 userError 翻译业务字段名时需要加载业务模块的栏目登记
 import "../../../shared/business-pages/index.js";
 import { userError } from '../shared/user-errors.js';
@@ -130,6 +131,30 @@ test('带凭证的请求（authorizedRequest，call() 经它发）先看状态�
     assert.equal(down.calls.length, 1, '读不到登录状态就不再发业务请求');
   } finally {
     down.restore();
+  }
+});
+
+test('AI 页面凭证（call({ aiToken })）：写带 X-ERP-AI-Token，读不带凭证、不缓存；给了 signal 读写都带上', async () => {
+  type Table = {
+    'GET /ai/things/:id': { response: { id: string } };
+    'POST /ai/things/:id/save': { body: { n: number }; response: { id: string } };
+  };
+  const browser = stubBrowser(() => json(200, { id: 'w1' }));
+  const stop = new AbortController();
+  try {
+    const things = call<Table>({ aiToken: 'ai-token', failure: '虚构失败', signal: stop.signal });
+    await things('POST /ai/things/:id/save', { params: { id: 'w1' }, body: { n: 1 } });
+    await things('GET /ai/things/:id', { params: { id: 'w1' } });
+    const [write, read] = browser.calls;
+    assert.equal(write.url, '/api/ai/things/w1/save');
+    assert.equal(headersOf(write.init)?.['X-ERP-AI-Token'], 'ai-token');
+    assert.equal(write.init?.signal, stop.signal);
+    assert.equal(read.url, '/api/ai/things/w1');
+    assert.equal(headersOf(read.init), undefined, '读不带凭证');
+    assert.equal(read.init?.cache, 'no-store');
+    assert.equal(read.init?.signal, stop.signal);
+  } finally {
+    browser.restore();
   }
 });
 

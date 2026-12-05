@@ -81,7 +81,9 @@ export const managementTools = [
     },
     {
       build: buildReset,
-      commit: (ctx, plan, actor) => new BusinessReset(ctx.store, ctx.imports).execute(plan.args, actor, { by: 'assistant' }),
+      // 方案里存的是出卡片时校验过的范围（buildReset 只存 scope），读回来按同一份结构认
+      commit: (ctx, plan, actor) =>
+        new BusinessReset(ctx.store, ctx.imports).execute(businessResetSchema.parse(plan.args), actor, { by: 'assistant' }),
     },
   ),
   readTool(

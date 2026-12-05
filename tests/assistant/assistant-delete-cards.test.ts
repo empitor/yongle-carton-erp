@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { Store, AppError, count, type Actor, localAdministratorActor } from '../../modules/core/server/index.js';
 import type { PlanCard, ThreadView } from '../../modules/assistant/shared/index.js';
 import { InboxService } from '../../modules/inbox/server/index.js';
+import { ImportManager } from '../../modules/import/server/index.js';
 import { receiveLines } from '../support/receive-fixture.js';
 import { isRecord, today } from '../../modules/core/shared/index.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
@@ -39,7 +40,7 @@ test('收件箱里的注入文字诱导删除：只生成待确认方案，不�
   try {
     const who = superActor();
     const victim = businessBase(who, f.store).customer({ name: '虚构被诱导删除客户' });
-    const item = new InboxService(f.store).ingest({
+    const item = new InboxService(f.store, ImportManager.importRecords(f.store)).ingest({
       channel: 'wecom_bot',
       externalId: 'fictional-injection-1',
       kind: 'text',

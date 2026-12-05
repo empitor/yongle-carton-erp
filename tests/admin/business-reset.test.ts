@@ -29,6 +29,7 @@ import { businessBase } from '../support/business-base-fixture.js';
 import { assistantDeps, assistantFixture, makeSettings, toolsOf } from '../support/assistant-fixture.js';
 import { listen, testProblems } from '../support/http-fixture.js';
 import { InboxService } from '../../modules/inbox/server/index.js';
+import { ImportManager } from '../../modules/import/server/index.js';
 import { BotSettings } from '../../modules/inbox/server/index.js';
 import { imageFixture } from '../support/import-fixtures.js';
 import { createOrderWorkflowFixture } from '../support/assistant-workflow-fixture.js';
@@ -241,7 +242,7 @@ test('助手清空业务数据时，财务已有记录就拒绝，不留孤儿�
 });
 
 test('业务删除保留独立收件及附件，业务初始化清理两张表并保留机器人设置', () => {
-  const store = new Store(':memory:'), inbox = new InboxService(store),
+  const store = new Store(':memory:'), inbox = new InboxService(store, ImportManager.importRecords(store)),
     settings = new BotSettings(':memory:', { protect: (s) => s, unprotect: (s) => s });
   try {
     const id = seedInbox(inbox);
@@ -264,7 +265,8 @@ test('业务删除保留独立收件及附件，业务初始化清理两张表�
     assert.equal(sales(store).customer(customer.id, true), undefined);
     assert.equal(sales(store).product(product.id, true), undefined);
     // 识别导入用一个空的替身：只清工作区时什么都不删
-    const reset = new BusinessReset(store, { deleteAllWorkspaces: () => ({ count: 0, ids: [], failed: [] }), clearArchive: () => 0 }),
+    const none = { staged: [], failed: [], commit: () => ({ count: 0, failed: [] }), restore: () => {} };
+    const reset = new BusinessReset(store, { stageAllWorkspaces: () => none, clearArchive: () => 0 }),
       who = localAdministratorActor(superActor());
     const counts = reset.preview('business', who).tables;
     assert.equal(counts.inbox_items, 1);
@@ -404,6 +406,43 @@ test('清空全部数据同时删除AI识别工作区和原件', async () => {
     assert.equal(f.imports.status().workspaces.length, 0);
     assert.equal(f.imports.archives().length, 0);
     assert.equal(sales(f.store).customers().length, 0);
+  } finally {
+    f.close();
+  }
+});
+
+test('助手执行一键清空时外层事务回滚：识别工作区的原件和记录都还在；外层提交后才真删', async () => {
+  const f = createOrderWorkflowFixture();
+  const settle = async () => {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  };
+  try {
+    const { workspace } = await f.imports.upload(imageFixture(true), 'invoice.jpg', true);
+    const who = localAdministratorActor(assistantSuperActor());
+    const plan = f.manager.tools.prepare('management.reset', { scope: 'all' }, who, 'binding');
+    f.store.db.exec('SAVEPOINT fictional_outer');
+    f.manager.tools.commit(plan, who, 'binding');
+    f.store.db.exec('ROLLBACK TO fictional_outer; RELEASE fictional_outer');
+    await settle();
+    assert.equal(sales(f.store).customers().length, 1, '外层回滚后业务数据还在');
+    assert.deepEqual(f.imports.status().workspaces.map((w) => w.id), [workspace.id], '工作区记录还在');
+    assert.deepEqual((await f.imports.original(workspace.id)).bytes, imageFixture(true), '原件还在');
+
+    // 只清工作区也一样：外层回滚就留着
+    const only = f.manager.tools.prepare('management.reset', { scope: 'ai-imports' }, who, 'binding');
+    f.store.db.exec('SAVEPOINT fictional_outer');
+    f.manager.tools.commit(only, who, 'binding');
+    f.store.db.exec('ROLLBACK TO fictional_outer; RELEASE fictional_outer');
+    await settle();
+    assert.deepEqual((await f.imports.original(workspace.id)).bytes, imageFixture(true));
+
+    f.store.db.exec('SAVEPOINT fictional_outer');
+    f.manager.tools.commit(plan, who, 'binding');
+    f.store.db.exec('RELEASE fictional_outer');
+    await settle();
+    assert.equal(f.imports.status().workspaces.length, 0, '外层提交后工作区删掉了');
+    await assert.rejects(f.imports.original(workspace.id));
   } finally {
     f.close();
   }
