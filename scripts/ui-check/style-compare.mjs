@@ -1,6 +1,6 @@
-// 样式改前改后比对：同一批页面和状态（style-scenes.mjs），电脑和手机宽度、浅色和深色，另加 1366、1024 两档浅色，
-// 每个状态截图、导出每个元素计算后的样式（只留和版式有关的属性）和位置大小、记下哪些样式规则命中过。
-// 先存基线，改完样式再跑一次对比：哪些元素的样式变了、截图差多少像素、哪些规则从没命中。
+// 样式改前改后比对：同一批页面和状态（style-scenes.mjs），电脑和手机宽度、浅色和深色，另加 1366、1024、800 三档浅色，
+// 每个状态截图、导出每个元素计算后的样式（只留和版式有关的属性）和位置大小、记下哪些样式规则命中过、规则写的属性赢过哪些。
+// 先存基线，改完样式再跑一次对比：哪些元素的样式变了、截图差多少像素、哪些规则从没命中、命中过的规则里哪些属性从没赢过。
 //
 // 用法：
 //   node scripts/ui-check/style-compare.mjs baseline   存基线（默认跑两遍，两遍之间会变的元素和像素记成“抖动”，以后对比时跳过）
@@ -23,7 +23,15 @@ import { join } from 'node:path';
 import { scenes, setupScenes, loginScenes, ignoreSelectors, screenshotMask } from './style-scenes.mjs';
 import { MODES, failedLines, readOptions, runPass, settle } from './style-run.mjs';
 import { compare, computeUnstable } from './style-diff.mjs';
-import { PROPS, PSEUDO_PROPS, hitsInPage, snapshotInPage } from './style-page.mjs';
+import {
+  PROPS,
+  PSEUDO_PROPS,
+  cascadeHelpersInPage,
+  cascadeRulesInPage,
+  hitsInPage,
+  snapshotInPage,
+  winsInPage,
+} from './style-page.mjs';
 
 const args = process.argv.slice(2);
 const command = args[0] && !args[0].startsWith('--') ? args[0] : '';
@@ -59,10 +67,16 @@ async function capture(page, { out, known, log }, id, { fullPage = true } = {}) 
     ignore: ignoreSelectors,
   });
   writeFileSync(join(out, id + '.json'), JSON.stringify({ url: page.url(), fullPage, ...snap }));
+  await page.evaluate(cascadeHelpersInPage);
   const h = await page.evaluate(hitsInPage, known);
   for (const k of h.hit) known[k] = id;
   for (const k of h.all) log.all.add(k);
   for (const k of h.untestable) log.untestable.add(k);
+  await page.evaluate(cascadeRulesInPage);
+  for (const [k, { p, w }] of Object.entries(await page.evaluate(winsInPage))) {
+    const rec = (log.wins[k] ??= { p, w: [] });
+    for (const x of w) if (!rec.w.includes(x)) rec.w.push(x);
+  }
   await page.screenshot({
     path: join(out, id + '.png'),
     fullPage,
@@ -79,7 +93,7 @@ const captureHandler = (passDir) => async (mode, page, { setup }) => {
   const out = join(passDir, mode);
   mkdirSync(out, { recursive: true });
   const coverage = [];
-  const sink = { out, known: {}, log: { all: new Set(), untestable: new Set() } };
+  const sink = { out, known: {}, log: { all: new Set(), untestable: new Set(), wins: {} } };
   const collect = async () => {
     const cov = await page.coverage.stopCSSCoverage().catch(() => []);
     for (const c of cov) coverage.push({ url: c.url, total: c.text.length, ranges: c.ranges });
@@ -97,7 +111,7 @@ const captureHandler = (passDir) => async (mode, page, { setup }) => {
       const prefix = setup ? '_setup' : '';
       writeFileSync(join(out, prefix + '_coverage.json'), JSON.stringify(coverage));
       const { known, log } = sink;
-      const hits = { hit: known, all: [...log.all], untestable: [...log.untestable] };
+      const hits = { hit: known, all: [...log.all], untestable: [...log.untestable], wins: log.wins };
       writeFileSync(join(out, prefix + '_hits.json'), JSON.stringify(hits));
     },
   };

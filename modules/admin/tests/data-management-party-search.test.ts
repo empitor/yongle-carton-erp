@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto';
 import type { ManagedModule } from '../server/managed-records.js';
 import { fixture } from '../../../tests/support/maintenance-fixture.js';
 import { saveDoc } from '../../../tests/support/receive-fixture.js';
+import { readsOf } from '../../../tests/support/sql-reads.js';
+import { recordIndex } from '../server/record-index.js';
 
 type F = ReturnType<typeof fixture>;
 /** 搜这个关键字在这个模块列出的编号 */
@@ -80,6 +82,21 @@ test('数据管理按内部编号搜（编辑窗最下面看得到的那个）',
     const o = otherParties(f);
     // 客户名里没有数字，搜出来只能是按编号对上的
     assert.deepEqual(searched(f, 'customers', String(o.customer.id)), [o.customer.id]);
+  } finally {
+    f.store.close();
+  }
+});
+
+test('库存品目录只读编号和名称，不碰流水（不为每个库存品算一遍结余）', () => {
+  const f = fixture();
+  try {
+    f.arrival();
+    const o = otherParties(f);
+    const traced = readsOf(f.store, () => recordIndex(f.store, 'stock_items'));
+    assert.deepEqual(traced.seen.filter((sql) => /stock_movements/.test(sql)), [], '目录不读流水');
+    const labels = new Map(traced.result.map((r) => [r.id, r.label]));
+    assert.equal(labels.get(o.finished.id), o.finished.name);
+    assert.equal(labels.get(f.raw.id), f.raw.name);
   } finally {
     f.store.close();
   }

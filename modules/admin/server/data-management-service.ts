@@ -114,11 +114,7 @@ export class DataManagementService {
     if (prior !== undefined) return prior;
     const run: Run = { v, actor, origin };
     try {
-      return inSavepoint(this.store.db, () => {
-        const response = this.runCommand(run);
-        saveRequest(this.store, request, response);
-        return response;
-      });
+      return inSavepoint(this.store.db, () => saveRequest(this.store, request, this.runCommand(run), priorResult));
     } catch (e) {
       throw this.failed(run, e);
     }

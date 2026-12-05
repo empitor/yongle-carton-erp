@@ -41,17 +41,20 @@ const age = (store: Store, kind: string, days: number) =>
     .prepare('UPDATE operation_requests SET created_at=? WHERE kind=?')
     .run(new Date(Date.now() - days * DAY).toISOString(), kind);
 
+/** 直接存的记录不关心结果时用的结构 */
+const nothing = z.object({});
+
 test('防重复提交记录带时间：保存时记下，结果必须是 JSON，同一个请求号存不了两次', () => {
   const store = new Store(':memory:');
   try {
     const before = Date.now();
-    saveRequest(store, record('flow-save', 'fictional-1'), { ok: true });
+    saveRequest(store, record('flow-save', 'fictional-1'), { ok: true }, z.object({ ok: z.boolean() }));
     const row = one(store.db, rows.operation_requests, "SELECT * FROM operation_requests WHERE kind='flow-save'");
     assert.ok(row, '记下了这条防重复记录');
     assert.match(row.created_at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     assert.ok(Date.parse(row.created_at) >= before && Date.parse(row.created_at) <= Date.now());
     assert.deepEqual(JSON.parse(row.result), { ok: true });
-    assert.throws(() => saveRequest(store, record('flow-save', 'fictional-1'), {}), /UNIQUE/);
+    assert.throws(() => saveRequest(store, record('flow-save', 'fictional-1'), {}, nothing), /UNIQUE/);
     assert.throws(
       () =>
         store.db
@@ -65,19 +68,46 @@ test('防重复提交记录带时间：保存时记下，结果必须是 JSON，
   }
 });
 
+/** 先占住、办完补写的结果结构：还在办，或办完了 */
+const pendingOrDone = z.union([z.object({ pending: z.literal(true) }), z.object({ done: z.literal(true) })]);
+
 test('补写结果只改摘要一致的那条', () => {
   const store = new Store(':memory:');
   try {
-    saveRequest(store, record('workspace-management', 'fictional-1', 'digest-1'), { pending: true });
+    saveRequest(store, record('workspace-management', 'fictional-1', 'digest-1'), { pending: true }, pendingOrDone);
     const result = (): unknown => {
       const row = one(store.db, rows.operation_requests.pick({ result: true }), "SELECT result FROM operation_requests WHERE request_id='fictional-1'");
       if (!row) throw new Error('测试数据：没有 fictional-1 这条防重复记录');
       return JSON.parse(row.result);
     };
-    updateRequestResult(store, record('workspace-management', 'fictional-1', '别的摘要'), { done: true });
+    updateRequestResult(store, record('workspace-management', 'fictional-1', '别的摘要'), { done: true }, pendingOrDone);
     assert.deepEqual(result(), { pending: true });
-    updateRequestResult(store, record('workspace-management', 'fictional-1', 'digest-1'), { done: true });
+    updateRequestResult(store, record('workspace-management', 'fictional-1', 'digest-1'), { done: true }, pendingOrDone);
     assert.deepEqual(result(), { done: true });
+  } finally {
+    store.close();
+  }
+});
+
+test('查和办分开的直接存、补写也过结构核对：多出键第一次就报错、不记；合结构的交回读回的样子，和重放回的一样', () => {
+  const store = new Store(':memory:');
+  try {
+    const shape = z.object({ saved: z.number() });
+    // 经变量传进去：类型检查只拦直接写在调用里的多余键
+    const extra = { saved: 1, extra: true },
+      first = record('fictional-kind', 'fictional-1');
+    assert.throws(() => saveRequest(store, first, extra, shape), /和登记的结构对不上：extra/);
+    assert.equal(count(store.db, 'SELECT count(*) FROM operation_requests'), 0, '对不上的不记');
+    // 带 undefined 的键存成 JSON 就没了：交回的是读回的样子，和以后重放回的一模一样
+    const loose = { saved: 1, note: undefined };
+    const done = saveRequest(store, first, loose, shape.extend({ note: z.string().optional() }));
+    assert.deepEqual(done, { saved: 1 });
+    assert.ok(!('note' in done), '交回的是存一遍读回的样子');
+    assert.deepEqual(replayRequest(store, first, shape), done);
+    assert.throws(() => updateRequestResult(store, first, extra, shape), /和登记的结构对不上：extra/);
+    assert.deepEqual(replayRequest(store, first, shape), { saved: 1 }, '补写对不上的不改');
+    assert.deepEqual(updateRequestResult(store, first, { saved: 2 }, shape), { saved: 2 });
+    assert.deepEqual(replayRequest(store, first, shape), { saved: 2 });
   } finally {
     store.close();
   }
@@ -215,8 +245,8 @@ test('写入失败：办了的整段撤回，不留请求记录，同一个号�
 test('过了保留期的防重复记录清掉，没到期的留着', () => {
   const store = new Store(':memory:');
   try {
-    saveRequest(store, record('flow-save', 'fictional-1'), {});
-    saveRequest(store, record('movement', 'fictional-3'), {});
+    saveRequest(store, record('flow-save', 'fictional-1'), {}, nothing);
+    saveRequest(store, record('movement', 'fictional-3'), {}, nothing);
     assert.equal(purgeOperationRequests(store), 0, '刚记下的不清');
     age(store, 'flow-save', OPERATION_REQUEST_KEEP_DAYS + 1);
     age(store, 'movement', OPERATION_REQUEST_KEEP_DAYS - 1);
@@ -234,7 +264,7 @@ test('过了保留期的防重复记录清掉，没到期的留着', () => {
 test('每日清理：库正开着事务时整轮跳过，一项失败只记日志、不影响别的项', async () => {
   const store = new Store(':memory:');
   try {
-    saveRequest(store, record('flow-save', 'fictional-1'), {});
+    saveRequest(store, record('flow-save', 'fictional-1'), {}, nothing);
     age(store, 'flow-save', OPERATION_REQUEST_KEEP_DAYS + 1);
     const jobs = [{ name: '过期的防重复提交记录', run: () => purgeOperationRequests(store) }];
     // 助手执行方案时保存点会跨着 await 开着：这时清理不能混进去
@@ -314,7 +344,7 @@ test('每日清理的一项可以带单位：回收空间作为一项能跑，�
     store.db.exec('DELETE FROM fictional_bulk');
     const free = pragmaInteger(store.db, 'freelist_count');
     assert.ok(free > 10, '删掉的数据占的页成了空闲页');
-    saveRequest(store, record('flow-save', 'fictional-1'), {});
+    saveRequest(store, record('flow-save', 'fictional-1'), {}, nothing);
     age(store, 'flow-save', OPERATION_REQUEST_KEEP_DAYS + 1);
     const stop = scheduleDailyCleanup(store, [
       { name: '过期的防重复提交记录', run: () => purgeOperationRequests(store) },

@@ -18,6 +18,8 @@ import { workbenchFixture } from '../../../tests/support/flow-fixture.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { shipOnDocDate } from '../../../tests/support/ship-date.js';
 import { startTestApp } from '../../../tests/support/http-fixture.js';
+import { must } from '../../../tests/support/read-result.js';
+import { readsOf } from '../../../tests/support/sql-reads.js';
 import { buildToday } from '../server/workbench.js';
 import { orderDashboard } from '../server/dashboard.js';
 
@@ -93,6 +95,29 @@ test('今日：坏的那张送货单不列，另一张照常列', (t) => {
   const other = scene(t);
   other.spoil.document(other.shipped.id);
   assert.deepEqual(ids(buildToday(other.f.store, date)), [[other.draft.id], [other.draft.id]]);
+});
+
+test('经营概况最近流水：坏库存品的流水略过后接着往下取，照样凑满 8 条，坏的那个库存品记一条出错记录', (t) => {
+  const s = scene(t);
+  // 原材料再进 9 笔，日期都比完工、送货早：最新的几笔是坏掉的成品库存的
+  let version = must(s.views.items(false, s.f.raw.id)[0], '原材料在库里').version;
+  for (let i = 1; i <= 9; i++)
+    version = s.f.ops.move(s.f.raw.id, {
+      action: 'in', quantity: '1', date: '2026-10-1' + i, notes: '虚构补入库', acknowledged: true, requestId: randomUUID(), expectedVersion: version,
+    }, actor).item.version;
+  const newest = s.views.movements({}, { limit: 8 }).map((m) => m.itemName);
+  assert.ok(newest.slice(0, 2).every((name) => name === s.stock.name), '最新的两笔是成品库存的');
+  s.spoil.stock(s.stock.id);
+  const shown = orderDashboard(s.f.store, {}).overview.movements;
+  assert.equal(shown.length, 8);
+  assert.ok(shown.every((m) => m.item_id !== s.stock.id), '坏的那个库存品的流水不列');
+  const got = newlySkipped(s);
+  assert.equal(got.length, 1);
+  assert.ok(got[0].startsWith(`库存品 ${s.stock.name} 的内容`), got[0]);
+  // 再打开：已知坏的库存品在 SQL 里排除，最近流水只取一回（不按段往下翻它的流水）
+  const again = readsOf(s.f.store, () => orderDashboard(s.f.store, {}));
+  assert.deepEqual(again.result.overview.movements.map((m) => m.id), shown.map((m) => m.id));
+  assert.equal(again.seen.filter((sql) => sql.includes('m.item_id NOT IN')).length, 1);
 });
 
 test('列表、汇总之外照常报错：读单张、写入共用的读取、在略过范围里读单张，都不悄悄少一张', (t) => {

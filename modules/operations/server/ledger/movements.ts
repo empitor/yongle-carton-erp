@@ -84,6 +84,12 @@ function movementArgs(query: MovementFilters, extra: { inbound?: boolean; source
   ];
 }
 
+/**
+ * 取流水列表的哪一段：offset、limit；withoutItems 是不列的库存品（列表里已知内容读不出来的，
+ * 在 SQL 里排除，见 stock-document.ts 的 skippedStockIds）
+ */
+export type MovementSlice = { offset?: number; limit?: number; withoutItems?: readonly number[] };
+
 /** 流水上显示的库存品规格、材质、楞型 */
 type ItemDetail = { itemSpecification: string; material: string; flute: string };
 type PresentedRow = { row: MovementRow; detail: ItemDetail };
@@ -151,15 +157,15 @@ export class MovementQueries {
    * 按筛选条件取整行流水，日期、库存品、类型、动作在 SQL 里筛；关键词要用库存品规格等派生字段，
    * 仍按 matchesMovement 匹配。没有关键词时分页也在 SQL 里做。
    */
-  private movementRows(query: MovementFilters, page?: { offset?: number; limit?: number }) {
+  private movementRows(query: MovementFilters, page?: MovementSlice) {
     const offset = page?.offset ?? 0,
       limit = page?.limit,
       paged = !query.q && limit !== undefined;
     const found = many(
       this.store.db,
       movementRow,
-      `${movementSelect}${movementWhere}${movementOrder} LIMIT ? OFFSET ?`,
-      ...movementArgs(query), paged ? limit : -1, paged ? offset : 0,
+      `${movementSelect}${movementWhere} AND m.item_id NOT IN (SELECT value FROM json_each(?))${movementOrder} LIMIT ? OFFSET ?`,
+      ...movementArgs(query), JSON.stringify(page?.withoutItems ?? []), paged ? limit : -1, paged ? offset : 0,
     );
     const matched = this.withDetails(found).filter(({ row, detail }) => !query.q || matchesMovement({ ...row, ...detail }, query));
     if (paged) return matched;
@@ -222,12 +228,14 @@ export class MovementQueries {
   }
   /**
    * 库存流水列表（业务日期最新在前，同一天按记录时间）。page 只取其中一段，只组装这一段。
-   * 结果与读出全部流水后按 matchesMovement 筛选、再截取的相同。
+   * 结果与读出全部流水后按 matchesMovement 筛选、再截取的相同。page.withoutItems 的库存品的流水不算在内。
    */
-  movements(query: MovementFilters = {}, page?: { offset?: number; limit?: number }) {
+  movements(query: MovementFilters = {}, page?: MovementSlice) {
     if (query.q && page?.limit !== undefined) {
-      const offset = page.offset ?? 0;
-      return this.movementsByRowid(this.movementKeys(query).slice(offset, offset + page.limit).map((r) => r.movementRowid));
+      const offset = page.offset ?? 0,
+        without = new Set(page.withoutItems);
+      const keys = this.movementKeys(query).filter((r) => !without.has(r.item_id));
+      return this.movementsByRowid(keys.slice(offset, offset + page.limit).map((r) => r.movementRowid));
     }
     return this.presentMovements(this.movementRows(query, page));
   }

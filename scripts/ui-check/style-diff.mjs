@@ -304,17 +304,44 @@ function ruleHits(curDir, MODES) {
   const hit = new Set(),
     all = new Set(),
     untestable = new Set();
-  for (const mode of readdirSync(curDir).filter((m) => MODES[m]))
-    for (const f of ['_hits.json', '_setup_hits.json']) {
-      const p = join(curDir, mode, f);
-      if (!existsSync(p)) continue;
-      const h = JSON.parse(readFileSync(p, 'utf8'));
-      Object.keys(h.hit).forEach((k) => hit.add(k));
-      h.all.forEach((k) => all.add(k));
-      h.untestable.forEach((k) => untestable.add(k));
-    }
+  const files = readdirSync(curDir)
+    .filter((m) => MODES[m])
+    .flatMap((mode) => ['_hits.json', '_setup_hits.json'].map((f) => join(curDir, mode, f)))
+    .filter((p) => existsSync(p))
+    .map((p) => JSON.parse(readFileSync(p, 'utf8')));
+  for (const h of files) {
+    Object.keys(h.hit).forEach((k) => hit.add(k));
+    h.all.forEach((k) => all.add(k));
+    h.untestable.forEach((k) => untestable.add(k));
+  }
   const never = [...all].filter((k) => !hit.has(k) && !untestable.has(k));
-  return { hit, all, untestable, never };
+  return { hit, all, untestable, never, lost: lostProps(files) };
+}
+/** 命中过的规则里从没赢过的属性：所有模式、所有状态的 _hits.json 合起来，{ 键: [属性…] }（键同 _hits.json 的 wins） */
+function lostProps(files) {
+  const wins = {};
+  for (const h of files)
+    for (const [k, { p: props, w }] of Object.entries(h.wins || {})) {
+      const rec = (wins[k] ??= { p: props, w: new Set() });
+      w.forEach((x) => rec.w.add(x));
+    }
+  return Object.fromEntries(
+    Object.entries(wins)
+      .map(([k, { p, w }]) => [k, p.filter((x) => !w.has(x))])
+      .filter(([, l]) => l.length),
+  );
+}
+/** 从没赢过的属性，一条规则一行：源码位置  @media  选择器（第几次出现）：属性 */
+function lostLines(lost, idx) {
+  return Object.entries(lost)
+    .map(([k, props]) => {
+      const [media, rest] = k.split('⟫');
+      const [sel, nth] = rest.split(/#(?=\d+$)/);
+      const at = idx.get(normSel(sel));
+      const where = at ? at.join('、') : '（源码里没对上）';
+      return `${where}  ${media ? media.replace(/ \/ $/, '') + ' ' : ''}${sel}${nth ? `（样式表里第 ${nth} 次出现）` : ''}：${props.join(' ')}`;
+    })
+    .sort();
 }
 /** 规则在哪一块：src/ui 是基础件，src 根目录和 src/mobile 是外壳，别的是业务模块 */
 const area = (at) =>
@@ -383,7 +410,7 @@ const maskCount = (baseDir) =>
 
 function reportHead({ baseDir, curDir, modeCount, unstable, scenes, rules, covLines, areas }) {
   const { compared, scenesWithDiff, totalStyle, totalDom, totalPx, missing } = scenes;
-  const { all, hit, never, untestable } = rules;
+  const { all, hit, never, untestable, lost } = rules;
   return [
     '# 样式比对结果',
     '',
@@ -397,6 +424,7 @@ function reportHead({ baseDir, curDir, modeCount, unstable, scenes, rules, covLi
       : '- 基线里的状态这一遍都截到了。',
     `- 样式规则（按选择器算，伪类按元素在就算${missing.length ? '；这一遍没跑全，下面的数只算跑了的状态' : ''}）：共 ${all.size} 条，命中过 ${hit.size} 条，**从没命中 ${never.length} 条**（清单：从没命中的规则.txt），查不了的 ${untestable.size} 条。`,
     `- 从没命中按块分（从没命中/共）：${areas}`,
+    `- 命中过、写的属性里有从没赢过的规则 ${Object.keys(lost).length} 条（清单：从没赢过的属性.txt；按层叠算，@container 和“减少动画”里的不报，行内样式压住的照报）。`,
     `- Chrome 覆盖率：${covLines.join('；') || '没有记录'}`,
     '',
     '## 有差异的状态',
@@ -419,6 +447,7 @@ export async function compare({ dir, MODES, modeCount }) {
   const rules = ruleHits(curDir, MODES);
   const idx = sourceIndex();
   writeFileSync(join(dir, '从没命中的规则.txt'), neverHitLines(rules.never, idx).join('\n') + '\n');
+  writeFileSync(join(dir, '从没赢过的属性.txt'), lostLines(rules.lost, idx).join('\n') + '\n');
   const covLines = coverageLines(curDir, MODES);
   const areas = areaLine(rules, idx);
   const head = reportHead({ baseDir, curDir, modeCount, unstable, scenes, rules, covLines, areas });
@@ -426,7 +455,7 @@ export async function compare({ dir, MODES, modeCount }) {
     join(dir, '对比结果.md'),
     [...head, ...(scenes.lines.length ? scenes.lines : ['没有。'])].join('\n') + '\n',
   );
-  console.log(head.slice(4, 11).join('\n'));
+  console.log(head.slice(4, 12).join('\n'));
   console.log('详情：' + join(dir, '对比结果.md'));
   return scenes.scenesWithDiff;
 }

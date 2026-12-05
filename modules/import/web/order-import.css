@@ -309,13 +309,9 @@
   position: sticky;
   top: 0;
   z-index: var(--z-above);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   min-height: 36px;
   padding: 0 var(--space-sm);
   border-bottom: 1px solid var(--border);
-  background: var(--surface);
 }
 .oi-file-list > header label {
   display: flex;

@@ -87,16 +87,13 @@
     right: 8px;
     bottom: calc(var(--tabbar-h, 56px) + env(safe-area-inset-bottom) + 8px);
     flex-wrap: wrap;
-    gap: var(--space-sm);
+    gap: 0 var(--space-sm);
     width: auto;
     max-width: none;
     margin: 0;
   }
   /* 手机上排两行：第一行“已选 N 条”在左、“清除选择”在右，按钮另起一行；按钮不折字，放不下整个换行。
-     行距用按钮的上外边距（换行用的空项不占一行行距） */
-  .selection-bar {
-    row-gap: 0;
-  }
+     行距用按钮的上外边距（换行用的空项不占一行行距，所以上面行距是 0） */
   .selection-actions {
     display: contents;
   }

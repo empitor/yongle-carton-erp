@@ -82,25 +82,35 @@ export function onceByRequest<S extends z.ZodType>(
 ): z.output<S> {
   const prior = replayRequest(store, request, result);
   if (prior !== undefined) return prior;
-  return inSavepoint(store.db, () => {
-    const done = exactlyStorable(result, write(), `${request.kind} 请求 ${request.requestId} 的结果`);
-    saveRequest(store, request, done);
-    return done;
-  });
+  return inSavepoint(store.db, () => saveRequest(store, request, write(), result));
 }
 
-/** 记下办完的结果：onceByRequest 自己会记；查和办分开的，在办的同一个事务里调它 */
-export function saveRequest(store: Store, request: OperationRequest, result: unknown) {
+/** 要记的结果过 exactlyStorable（同 onceByRequest），交回读回的样子（和以后重放回的一样） */
+const storable = <S extends z.ZodType>(request: OperationRequest, value: unknown, result: S) =>
+  exactlyStorable(result, value, `${request.kind} 请求 ${request.requestId} 的结果`);
+
+/**
+ * 记下办完的结果：onceByRequest 自己会记；查和办分开的，在办的同一个事务里调它，交回它返回的。
+ * 结果按 result（重放时 replayRequest 用的同一个结构）先过 exactlyStorable，对不上当场报错、不记。
+ */
+export function saveRequest<S extends z.ZodType>(store: Store, request: OperationRequest, value: unknown, result: S): z.output<S> {
+  const done = storable(request, value, result);
   store.db
     .prepare('INSERT INTO operation_requests(kind,actor_id,request_id,digest,created_at,result) VALUES(?,?,?,?,?,?)')
-    .run(request.kind, request.actorId, request.requestId, request.digest, new Date().toISOString(), JSON.stringify(result));
+    .run(request.kind, request.actorId, request.requestId, request.digest, new Date().toISOString(), JSON.stringify(done));
+  return done;
 }
 
-/** 先占住请求号、办完再写结果的（跨文件和数据库的操作）用它补写结果；只改摘要一致的那条 */
-export function updateRequestResult(store: Store, request: OperationRequest, result: unknown) {
+/**
+ * 先占住请求号、办完再写结果的（跨文件和数据库的操作）用它补写结果；只改摘要一致的那条。
+ * 和 saveRequest 一样先过 exactlyStorable，交回读回的样子。
+ */
+export function updateRequestResult<S extends z.ZodType>(store: Store, request: OperationRequest, value: unknown, result: S): z.output<S> {
+  const done = storable(request, value, result);
   store.db
     .prepare('UPDATE operation_requests SET result=? WHERE kind=? AND actor_id=? AND request_id=? AND digest=?')
-    .run(JSON.stringify(result), request.kind, request.actorId, request.requestId, request.digest);
+    .run(JSON.stringify(done), request.kind, request.actorId, request.requestId, request.digest);
+  return done;
 }
 
 /** 防重复提交记录保留多少天：过了这么久，拿同一个请求号重试不再原样返回上次的结果 */

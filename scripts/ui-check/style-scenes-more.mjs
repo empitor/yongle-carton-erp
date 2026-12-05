@@ -15,6 +15,8 @@ import {
   openFirstRow,
   openMore,
   openPrimary,
+  openRow,
+  DESKTOP,
   press,
   visible,
 } from './style-act.mjs';
@@ -80,6 +82,77 @@ async function assistant(page) {
   await visible(page.getByRole('button', { name: '查看修改内容并确认' })).waitFor({ timeout: 8000 });
 }
 
+/** 新建订单窗里第 1 行产品的可搜索下拉，打了字的再等列表刷新 */
+const productPicker = (typed) => async (page) => {
+  await dialog(page).waitFor({ timeout: 5000 });
+  const box = dialog(page).getByRole('combobox', { name: '第 1 行产品' });
+  await press(box);
+  if (typed) await box.fill(typed);
+  await page.locator(typed ? '.combobox-list .combobox-empty' : '.combobox-list li[role="option"]').first().waitFor({ timeout: 5000 });
+};
+
+/** 顶栏搜索面板打了字 */
+const searchFor = (typed, shown) => async (page) => {
+  await press(page.locator('.top-search'));
+  await page.locator('[role="dialog"]').last().waitFor({ timeout: 3000 });
+  await page.keyboard.type(typed);
+  await page.locator(shown).first().waitFor({ timeout: 5000 });
+};
+
+/** 助手头部“更多”菜单里的一项 */
+const assistantMenu = (name, shown) => async (page) => {
+  await emit(page, 'erp-open-assistant');
+  await page.locator('.ga-panel .ga-head-actions').waitFor({ timeout: 5000 });
+  await press(page.locator('.ga-head-actions .more-menu > summary'));
+  await press(visible(page.getByRole('menuitem', { name, exact: true })));
+  await page.locator(shown).first().waitFor({ timeout: 5000 });
+  await page.waitForTimeout(400);
+};
+
+/** 成品库存里完工批次最多的那个库存品的详情，展开“估计已发完”的几批 */
+async function finishedBatches(page) {
+  let best = null;
+  for (const it of await api(page, '/warehouse/items?kind=finished')) {
+    const b = await api(page, '/flow/stock-batches/' + it.id);
+    const n = Object.values(b).reduce((a, v) => a + (Array.isArray(v) ? v.length : 0), 0);
+    if (!best || n > best.n) best = { it, n };
+  }
+  if (!best?.n) throw new Error('种子里没有完工批次');
+  await openRow(page, visible(page.locator('main tbody tr', { hasText: best.it.name })));
+  const done = visible(page.locator('.detail-panel .pur-batches-done > summary'));
+  if (await done.count()) await press(done);
+  await page.waitForTimeout(300);
+}
+
+/** 从账号菜单打开数据管理，勾上前 count 行 */
+async function checkDataRows(page, count) {
+  await fromAccountMenu(page, '数据管理');
+  const boxes = dialog(page).locator('tbody input[type=checkbox]');
+  await boxes.nth(1).waitFor({ timeout: 8000 });
+  for (let i = 0; i < count; i++) await boxes.nth(i).check();
+}
+
+/** 不保存的几种：下拉、搜索面板打了字、助手的记忆和放大、数据管理的批量修改、成品批次 */
+export const pickerScenes = [
+  { id: '下拉-新订单产品', hash: '#orders?create=1', act: productPicker('') },
+  { id: '下拉-没有匹配', hash: '#orders?create=1', act: productPicker('虚构查不到的产品') },
+  { id: '全局-搜索有结果', hash: '#orders', modes: DESKTOP, act: searchFor('虚构', '.palette-item') },
+  { id: '全局-搜索没结果', hash: '#orders', modes: DESKTOP, act: searchFor('查不到的东西', '.palette-empty') },
+  { id: '助手-记忆', hash: '#orders', act: assistantMenu('记忆', '.ga-memory') },
+  { id: '助手-放大窗口', hash: '#orders', modes: DESKTOP, act: assistantMenu('放大窗口', '.ga-panel.ga-large') },
+  { id: '助手-浮动窗口', hash: '#orders', modes: DESKTOP, act: assistantMenu('改为浮动窗口', '.ga-panel:not(.ga-docked)') },
+  {
+    id: '数据管理-批量修改',
+    hash: '#orders',
+    act: async (page) => {
+      await checkDataRows(page, 1);
+      await press(visible(dialog(page).getByRole('button', { name: '批量修改' })));
+      await dialog(page).locator('.adm-data-batch').waitFor({ timeout: 3000 });
+    },
+  },
+  { id: '详情-成品批次', hash: '#warehouse?kind=finished', act: finishedBatches },
+];
+
 export const baseScenes = [
   { id: '确认窗-停用账号', hash: '#accounts', act: disableConfirm },
   { id: '页面提示-办完', hash: '#orders', act: toast('虚构提示：已保存订单。', 'done') },
@@ -128,11 +201,7 @@ export const baseScenes = [
     id: '数据管理-勾选条',
     hash: '#orders',
     act: async (page) => {
-      await fromAccountMenu(page, '数据管理');
-      const boxes = dialog(page).locator('tbody input[type=checkbox]');
-      await boxes.nth(1).waitFor({ timeout: 8000 });
-      await boxes.nth(0).check();
-      await boxes.nth(1).check();
+      await checkDataRows(page, 2);
       await dialog(page).locator('.adm-data-selection .selection-bar').waitFor({ timeout: 3000 });
     },
   },

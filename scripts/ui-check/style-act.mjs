@@ -1,6 +1,9 @@
 // 样式比对造状态用的小动作（style-scenes*.mjs 用）：点开详情、更多菜单、编辑窗、页头按钮、账号菜单，读接口。
 // 只打开、点开，不保存；要读数据只发 GET。
 
+/** 电脑版式的几种模式（style-run.mjs 的 MODES 里除了手机的；手机上没有的状态只截这几种） */
+export const DESKTOP = ['desktop-light', 'desktop-dark', 'w1366-light', 'w1024-light', 'w800-light'];
+
 export const dialog = (page) => page.locator('[role="dialog"][aria-modal="true"]').last();
 export const visible = (locator) => locator.filter({ visible: true }).first();
 

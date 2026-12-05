@@ -244,18 +244,67 @@ const parseOptions: ts.CreateSourceFileOptions = {
   languageVersion: ts.ScriptTarget.Latest,
   jsDocParsingMode: ts.JSDocParsingMode.ParseForTypeInfo,
 };
+/**
+ * 文字里有这些的文件要整份解析、走整棵树：import(…)（含 import('x').类型）、require 和 createRequire、new URL(…)、
+ * 引号开头的项目路径、declare module / global 块。别的文件的引用只可能是顶层的 import、export ... from，走 importStatementsOnly
+ */
+const needsFullParse = /import\s*\(|\brequire\b|createRequire|URL\s*\(|['"`](?:server|shared|src|modules)\/|declare\s+(?:module|global)/;
+/** 行首的 import、export（引用语句的开头） */
+const statementStart = /^[ \t]*(?:import|export)\b/gm;
+/** 行首起的引用语句（import … from '…'、export … from '…'、import '…'）：和预扫描各数一遍，对不上就整份解析 */
+const fromStatements = /^[ \t]*(?:import|export)\b[^;]*?\bfrom\s*['"]|^[ \t]*import\s*['"]/gm;
+const blank = (s: string) => s.replace(/[^\r\n]/g, ' ');
+
+/**
+ * 只有静态引用的文件省掉整份解析（取引用的大头）：TypeScript 的预扫描（preProcessFile）找出每处引用的位置，
+ * 往前找到这句开头的行首 import、export，只留这几句、句间换成空格（换行照留，位置和行号不变）再解析。
+ * 预扫描漏掉的写法（比如 export * as X from）靠和 fromStatements 数的句数对不上拦下；
+ * 句数对不上、留下的解析出错、每句引的路径和预扫描对不上都回 null，照旧整份解析。
+ */
+function importStatementsOnly(f: string, text: string): ts.SourceFile | null {
+  const specs = ts.preProcessFile(text, true, false).importedFiles.sort((a, b) => a.pos - b.pos);
+  if ((text.match(fromStatements)?.length ?? 0) !== specs.length) return null;
+  let kept = '',
+    at = 0;
+  for (const { pos, fileName } of specs) {
+    let start = -1;
+    statementStart.lastIndex = at;
+    for (let m = statementStart.exec(text); m && m.index < pos; m = statementStart.exec(text)) start = m.index;
+    if (start < 0) return null;
+    // pos 是引号的位置，路径后面还有一个引号
+    const end = pos + fileName.length + 2;
+    kept += blank(text.slice(at, start)) + text.slice(start, end);
+    at = end;
+  }
+  // 最后一句后面的不用留：位置和行号都从文件开头算，后面截掉不影响
+  const source = ts.createSourceFile(f, kept, parseOptions, false, scriptKind(f));
+  // 解析出的错不在公开类型里：读不到就当解析出错，整份解析
+  const clean = 'parseDiagnostics' in source && Array.isArray(source.parseDiagnostics) && !source.parseDiagnostics.length;
+  const same =
+    clean &&
+    source.statements.length === specs.length &&
+    source.statements.every((n, i) => {
+      const spec = ts.isImportDeclaration(n) || ts.isExportDeclaration(n) ? n.moduleSpecifier : undefined;
+      return !!spec && ts.isStringLiteral(spec) && spec.text === specs[i].fileName;
+    });
+  return same ? source : null;
+}
+
 /** 用 TypeScript 自己的解析器取一个文件的全部引用（text 不给就读文件并记住结果；回归测试直接喂样例） */
 export function refsOf(f: string, text?: string): Ref[] {
   const cached = text === undefined ? parsed.get(f) : undefined;
   if (cached) return cached;
-  const source = ts.createSourceFile(f, text ?? readFileSync(f, 'utf8'), parseOptions, false, scriptKind(f));
+  const content = text ?? readFileSync(f, 'utf8');
+  const statements = needsFullParse.test(content) ? null : importStatementsOnly(f, content);
+  const source = statements ?? ts.createSourceFile(f, content, parseOptions, false, scriptKind(f));
   const out: Ref[] = [];
   const c = collector(f, source, out);
   const visit = (n: ts.Node, parent: ts.Node) => {
     if (!staticRef(n, c) && !dynamicRef(n, c)) projectPathRef(n, parent, c);
     ts.forEachChild(n, (child) => visit(child, n));
   };
-  visit(source, source);
+  if (statements) for (const n of statements.statements) staticRef(n, c);
+  else visit(source, source);
   if (text === undefined) parsed.set(f, out);
   return out;
 }

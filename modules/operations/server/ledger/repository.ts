@@ -9,7 +9,7 @@ import {
   type SupplierView, type purchaseBusinessStatuses, stockKind,
 } from '../../shared/index.js';
 import { quantityString } from '../../../core/shared/index.js';
-import { MovementQueries } from './movements.js';
+import { MovementQueries, type MovementSlice } from './movements.js';
 import { assemblePurchases, purchaseHeads, purchaseScope } from './purchase-rows.js';
 import { noRecords, recordScopeJson, type RecordIds } from './record-scope.js';
 import { listedStockItem, readStockDocument } from './stock-document.js';
@@ -181,7 +181,7 @@ export class OperationsRepository {
       });
   }
   // 库存流水的查询在 movements.ts，这里保留原来的调用方式
-  movements(query: MovementFilters = {}, page?: { offset?: number; limit?: number }) {
+  movements(query: MovementFilters = {}, page?: MovementSlice) {
     return this.moves.movements(query, page);
   }
   movementPage(query: MovementFilters, page: number, pageSize: number) {

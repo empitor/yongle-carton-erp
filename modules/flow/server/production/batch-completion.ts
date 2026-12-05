@@ -61,11 +61,9 @@ export class ProductionCompletion {
     const materials = matchMaterials(this.flow, v, tasks, pending);
     allocate(v, rows, materials);
     try {
-      return inSavepoint(this.store.db, () => {
-        const result = this.register(v, actor, { rows, materials, pending });
-        saveRequest(this.store, request, result);
-        return result;
-      });
+      return inSavepoint(this.store.db, () =>
+        saveRequest(this.store, request, this.register(v, actor, { rows, materials, pending }), completionResultSchema),
+      );
     } catch (e) {
       // 实体名和别处单据统一（flow_production）；record_id 为空，不进修改历史
       audit(this.store, actor, {

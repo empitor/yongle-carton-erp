@@ -71,6 +71,18 @@ function unitBalances<T extends { unit: string }>(list: readonly T[], quantity: 
     .map((g) => ({ unit: g.unit, quantity: quantityString(g.quantity), itemCount: g.itemCount }));
 }
 
+/**
+ * 最近的库存流水，取 RECENT_MOVEMENTS 条：内容读不出来的库存品的流水不列（记出错记录），照样列满。
+ * 已知读不出来的库存品在 SQL 里排除；这一回又碰上新的，按新名单重取（core 的 storedData.readablePage）
+ */
+function recentMovements(ops: OperationsService, range: DateRange) {
+  const query = { start: range.start, end: range.end };
+  return storedData.readablePage(
+    () => ops.views.skippedItems(),
+    (withoutItems) => ops.views.movements(query, { limit: RECENT_MOVEMENTS, withoutItems }),
+  );
+}
+
 /** 下单日期新的在前，同一天编号大的在前，取前几条 */
 function newestFirst<T extends { orderDate: string; id: number }>(list: readonly T[], limit: number) {
   return [...list].sort((a, b) => b.orderDate.localeCompare(a.orderDate) || b.id - a.id).slice(0, limit);
@@ -209,13 +221,13 @@ export function buildDashboard(
 ): Dashboard {
   const archivedOrders = options.archivedOrders ?? store.archivedIds('orders'),
     archived = (o: TrackedOrder) => archivedOrders.has(o.id);
-  const views = new OperationsService(store).views,
+  const ops = new OperationsService(store),
     periodPurchase = periodPurchases(store, range);
   const inRange = (value: string) => (!range.start || value >= range.start) && (!range.end || value <= range.end);
   const currentPurchases = periodPurchase.current.filter((p) => inRange(p.orderDate)),
     purchases = [...currentPurchases, ...periodPurchase.archived];
   const deliveries = documentAmounts(store, 'delivery', range);
-  const movements = views.movements({ start: range.start, end: range.end }, { limit: RECENT_MOVEMENTS });
+  const movements = recentMovements(ops, range);
   const recentOrders = newestFirst(rows.filter((o) => !archived(o)), RECENT_ORDERS),
     recentPurchases = newestFirst(currentPurchases, RECENT_PURCHASES);
   const products = sales(store).products();
@@ -233,7 +245,7 @@ export function buildDashboard(
         documentAmounts(store, 'arrival', range),
         periodPurchase.archived.length,
       ),
-      inventory: inventoryOverview(views.items()),
+      inventory: inventoryOverview(ops.views.items()),
       products: { total: products.length, incomplete: productMetrics(products).incomplete },
       movements,
       activity: recentActivity(recentOrders, recentPurchases, movements),

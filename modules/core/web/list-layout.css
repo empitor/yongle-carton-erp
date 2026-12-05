@@ -65,9 +65,8 @@
 .business-records > .table-wrap > table > tbody > tr:hover {
   background: var(--surface-hover);
 }
-/* 操作列冻结在右侧：表格横向溢出时主要操作不被裁切。 */
-.business-records .unified-table-region > table > thead > tr > th:last-child,
-.business-records .unified-table-region > table > tbody > tr > td:last-child:not([colspan]) {
+/* 操作列冻结在右侧：表格横向溢出时主要操作不被裁切（格子的分隔线在 list-layout-5.css）。 */
+.business-records .unified-table-region > table > thead > tr > th:last-child {
   box-shadow: -1px 0 0 var(--border);
 }
 .business-records .unified-table-region > table > thead > tr > th:last-child {

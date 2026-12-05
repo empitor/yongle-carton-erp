@@ -23,7 +23,7 @@ description: 改完界面后在真实浏览器里看效果：起虚构数据的�
 - 同一端口不能起两个。3201 以下留给预览（3199、3198、3197）和样式比对（3195）；`npm run test:ui` 的各组用 3201 起的端口，每组两个（本机入口是起始端口加组的序号，从域名的入口再往后排一轮，一共占“组数 × 2”个），几路同时跑时用 `npm run test:ui -- --port 4201 <组>` 指定起始端口错开，各路之间隔开“组数 × 2”以上。
 - 预览的 AI 是模型替身：要让助手提出某个方案（比如删除），先往 `POST /__ui-check/replies` 发 `[{ message, toolCalls: [{ name, args }] }]` 排好下一次回复，再在页面上发消息（只有这种实例有这个入口，写法见 `scripts/ui-check/flow-shipping.mjs`）。发 `{ recognition: { chunkDelayMs } }` 能让下一次识别的回复按块慢慢吐，用来看流式识别的进度（`scripts/ui-check/flow-intake.mjs`）。
 - 自动流程：`npm run test:ui -- --list` 看有哪些组和各组走什么，改了哪块就跑哪组（写组名或组里任一流程名，如 `npm run test:ui -- production`）；不带组名跑全部，默认同时 6 组（`UI_CHECK_JOBS` 改），约三分钟。组表在 `scripts/ui-check/run.mjs` 的 `groups`，其中 `a11y-1`、`a11y-2`、`a11y-3` 三组（写 `a11y` 一起跑）用 axe 查无障碍，登记（`scripts/ui-check/a11y-known.json`）之外的违规会失败。新界面要把检查写进对应组的 `flow-*.mjs`，别只留临时脚本。
-- 删样式、搬样式前后用样式比对（自己起隔离实例，六种宽度和深浅逐元素、逐像素比），用法相关的见 `docs/架构/代码检查.md`“几组手动跑的比对和验证脚本”。
+- 删样式、搬样式前后用样式比对（自己起隔离实例，七种宽度和深浅逐元素、逐像素比），用法相关的见 `docs/架构/代码检查.md`“几组手动跑的比对和验证脚本”。
 - 流程中途出错时截图目录里留 `FAIL-<流程>-N.png` 和 trace（`npx playwright show-trace` 回放），每组的日志是 `group-<组名>.log`。
 - 临时目录用完就删（`scripts/ui-check/temp-dirs.mjs`，名字带建它的进程号）：实例、预览、Chrome 配置在退出时（正常、出错、Ctrl+C）删；`npm run test:ui` 跑完删构建和各组工作目录，截图和日志留一天。被强行结束的（停后台任务、按进程树结束）退出处理不跑，留下的由下次起 `test:ui`、预览、`shot.mjs`、样式比对时按进程号认出来删。
 

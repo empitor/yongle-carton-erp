@@ -19,7 +19,7 @@ const phone = (label, colorScheme) => ({
   isMobile: true,
   hasTouch: true,
 });
-/** 模式：电脑 1440、手机 390 各浅深两种；1366、1024 两档只跑浅色（701～1439 之间的断点） */
+/** 模式：电脑 1440、手机 390 各浅深两种；1366、1024、800 三档只跑浅色（701～1439 之间的断点，800 管 701～1023 那档） */
 export const MODES = {
   'desktop-light': desktop('电脑浅色', 1440, 900, 'light'),
   'desktop-dark': desktop('电脑深色', 1440, 900, 'dark'),
@@ -27,6 +27,7 @@ export const MODES = {
   'mobile-dark': phone('手机深色', 'dark'),
   'w1366-light': desktop('1366 宽浅色', 1366, 768, 'light'),
   'w1024-light': desktop('1024 宽浅色', 1024, 768, 'light'),
+  'w800-light': desktop('800 宽浅色', 800, 900, 'light'),
 };
 
 /** 命令行：--名字 值 */

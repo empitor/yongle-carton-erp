@@ -323,9 +323,11 @@ test('登记完工一个入口：不挂任务的完工（打样、补做）和�
     const doc = f.flow.get(done.results[0].productionId, 'production');
     assert.deepEqual([doc.status, doc.taskId ?? null, doc.goodQuantity], ['confirmed', null, '2']);
     // 挂任务的和不挂任务的一起登记：领料按产量比例分到每一张
-    const both = new flowActions.ProductionCompletion(f.store).execute({ ...f.input(), untasked: [{ productId, goodQuantity: '1', scrapQuantity: '0' }] }, actor);
+    const bothInput = { ...f.input(), untasked: [{ productId, goodQuantity: '1', scrapQuantity: '0' }] };
+    const both = new flowActions.ProductionCompletion(f.store).execute(bothInput, actor);
     assert.equal(both.results.length, f.tasks.length + 1);
     assert.equal(both.results.at(-1)?.taskId, null);
+    assert.deepEqual(new flowActions.ProductionCompletion(f.store).execute(bothInput, actor), both, '同号重放回的和第一次回的一模一样');
     // 逐任务给定领料时不能带不挂任务的行
     assert.throws(
       () => new flowActions.ProductionCompletion(f.store).execute({ ...alone, requestId: randomUUID(), allocation: 'explicit', distribution: [] }, actor),

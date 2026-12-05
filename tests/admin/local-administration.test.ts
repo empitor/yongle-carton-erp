@@ -81,8 +81,11 @@ test('本机登录的最高管理员就是本机管理员，过了 15 分钟仍�
     s.clock.now += 16 * 60000;
     assert.equal(stateActor(await body(await s.req('/auth/state')))?.localAdministrator, true);
     const command = cmd('customers', 'create', [], { name: '虚构无需模式客户' });
-    assert.equal((await s.req('/management/execute', command)).status, 200);
-    assert.equal((await s.req('/management/execute', command)).status, 200, '同一请求重放');
+    const first = await s.req('/management/execute', command),
+      again = await s.req('/management/execute', command);
+    assert.equal(first.status, 200);
+    assert.equal(again.status, 200, '同一请求重放');
+    assert.deepEqual(await again.json(), await first.json(), '重放回的和第一次回的一模一样');
     assert.equal(salesWrites(s.store).customers().length, 1);
     // 初始化预览按范围列出各表要清的条数，只看不动
     const preview = await s.req('/management/reset-preview?scope=business');
@@ -327,8 +330,11 @@ test('AI 工作区的复制、归档、恢复、删除走同一个服务：重�
   try {
     const raw = { requestId: randomUUID(), action: 'fork', items: [{ id: f.workspace.id }] };
     const concurrent = await Promise.allSettled([manage(raw), manage(raw)]);
-    assert.equal(concurrent.filter((r) => r.status === 'fulfilled').length, 1);
-    const cloned = firstWorkspace(await manage(raw)).result;
+    const done = concurrent.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+    assert.equal(done.length, 1);
+    const replayed = await manage(raw);
+    assert.deepEqual(replayed, done[0], '复制的重放回的和第一次回的一模一样');
+    const cloned = firstWorkspace(replayed).result;
     assert.ok(cloned);
     assert.notEqual(cloned.id, f.workspace.id);
     await manage({ requestId: randomUUID(), action: 'archive', items: [{ id: cloned.id, revision: cloned.revision }] });
@@ -338,8 +344,9 @@ test('AI 工作区的复制、归档、恢复、删除走同一个服务：重�
     await manage({ requestId: randomUUID(), action: 'restore', items: [{ id: cloned.id, revision: revision() }] });
     await manage({ requestId: randomUUID(), action: 'archive', items: [{ id: cloned.id, revision: revision() }] });
     const purge = { requestId: randomUUID(), action: 'delete', items: [{ id: cloned.id, revision: revision() }] };
-    assert.equal(firstWorkspace(await manage(purge)).success, true);
-    assert.equal(firstWorkspace(await manage(purge)).success, true, '重放原样返回');
+    const purged = await manage(purge);
+    assert.equal(firstWorkspace(purged).success, true);
+    assert.deepEqual(await manage(purge), purged, '重放原样返回');
     assert.ok(f.manager.get(f.workspace.id), '原工作区还在');
     assert.equal(f.ai.sources().length, 1, '正式来源保留');
     failAuditInsert(f.store);

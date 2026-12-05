@@ -23,7 +23,7 @@ const entityIndex: { [E in RecordEntity]: (store: Store) => IndexEntry[] } = {
   customers: (store) => named(operationsForAssistant.namedVersions(store, 'customers')),
   products: (store) => named(operationsForAssistant.namedVersions(store, 'products')),
   suppliers: (store) => named(operationsForAssistant.namedVersions(store, 'suppliers')),
-  stock_items: (store) => named(operationsForAssistant.stockVersions(store)),
+  stock_items: (store) => named(operationsForAssistant.namedVersions(store, 'stock_items')),
   orders: (store) => numbered(operationsForAssistant.numberedVersions(store, 'orders')),
   purchases: (store) => numbered(operationsForAssistant.numberedVersions(store, 'purchases')),
 };

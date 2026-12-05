@@ -10,7 +10,8 @@ import { readPurchaseLineDocument } from './ledger/ledger.js';
 import { purchaseListRows, skippedPurchaseIds } from './ledger/purchase-rows.js';
 import type { OperationsRepository } from './ledger/repository.js';
 import type { RecordIds } from './ledger/record-scope.js';
-import { readStockDocument } from './ledger/stock-document.js';
+import type { MovementSlice } from './ledger/movements.js';
+import { readStockDocument, skippedStockIds } from './ledger/stock-document.js';
 import { requireFlowHooks, type FlowOperationsHooks } from './registry.js';
 import type { StockItems } from './stock/stock-items.js';
 
@@ -125,9 +126,13 @@ export class StockViews {
   usage(id: number) {
     return this.usages([id]).get(id) ?? null;
   }
-  /** 库存流水（带来源单据的单号）；page 只取其中一段 */
-  movements(query: MovementFilters = {}, page?: { offset?: number; limit?: number }) {
+  /** 库存流水（带来源单据的单号）；page 只取其中一段，可以不列几个库存品的（page.withoutItems） */
+  movements(query: MovementFilters = {}, page?: MovementSlice) {
     return withNumbers(this.store, this.repo.movements(query, page));
+  }
+  /** 列表里已知内容读不出来、内容还是原样的库存品编号（流水列表按它排除，同 skippedPurchases） */
+  skippedItems() {
+    return skippedStockIds(this.store);
   }
   /** 带汇总的一页流水（汇总只要库存品和数量变化，整行只组装这一页） */
   movementPage(query: MovementFilters, page: number, pageSize: number) {

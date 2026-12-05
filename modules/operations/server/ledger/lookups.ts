@@ -28,12 +28,15 @@ const version = { id: z.number(), version: z.number(), archived: z.number() };
 const namedVersion = z.object({ ...version, name: z.string() });
 const numberedVersion = z.object({ ...version, number: z.string() });
 const stockVersion = namedVersion.extend({ balance: z.number() });
-/** 客户、供应商、产品的版本号（含归档的，带归档标记和名称），按编号排 */
-export function namedVersions(store: Store, table: 'customers' | 'suppliers' | 'products') {
-  if (table !== 'suppliers') return salesReads.namedVersions(store, table);
+/** 客户、供应商、产品、库存品的版本号（含归档的，带归档标记和名称），按编号排；库存品不算结余（要结余用 stockVersions） */
+export function namedVersions(store: Store, table: 'customers' | 'suppliers' | 'products' | 'stock_items') {
+  if (table !== 'suppliers' && table !== 'stock_items') return salesReads.namedVersions(store, table);
   const archived = store.archivedIds(table);
-  return many(store.db, namedVersion.omit({ archived: true }), 'SELECT id,version,name FROM suppliers ORDER BY id')
-    .map((r) => ({ ...r, archived: Number(archived.has(r.id)) }));
+  const found =
+    table === 'suppliers'
+      ? many(store.db, namedVersion.omit({ archived: true }), 'SELECT id,version,name FROM suppliers ORDER BY id')
+      : many(store.db, namedVersion.omit({ archived: true }), 'SELECT id,version,name FROM stock_items ORDER BY id');
+  return found.map((r) => ({ ...r, archived: Number(archived.has(r.id)) }));
 }
 
 /** 订单、采购单的版本号（含归档的，带归档标记和单号），按编号排 */

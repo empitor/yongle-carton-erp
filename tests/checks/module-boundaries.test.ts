@@ -368,3 +368,18 @@ test('回归：代码引用检查认得出 .mjs、变量动态导入、require�
   ];
   for (const [f, text] of allowed) assert.deepEqual(codeCheck(f, text), [], f + ' 不该拦：' + text);
 });
+
+test('回归：只有静态引用的文件只解析引用语句，取出的写法、名字、行号和整份解析一样；预扫描漏掉的写法照旧整份解析', () => {
+  const brief = (f: string, text: string) => refsOf(f, text).map(({ spec, typeOnly, line, names }) => ({ spec, typeOnly, line, names }));
+  const head = ["// 注释里的 import x from './no.js'", 'import type {', '  A, // import {', '  B,', "} from './a.js';", 'export const x = 1;'];
+  const a = { spec: './a.js', typeOnly: true, line: 2, names: ['A', 'B'] };
+  const d = { spec: './d.js', typeOnly: false, line: 7, names: ['d', 'e'] };
+  const f = 'modules/overview/server/sample.ts';
+  assert.deepEqual(brief(f, [...head, "export { d, e as f } from './d.js';"].join('\n')), [a, d]);
+  // export * as 预扫描认不出，一行两句行首只认得一句：句数对不上，整份解析
+  assert.deepEqual(brief(f, [...head, "export * as C from './c.js';"].join('\n')), [a, { spec: './c.js', typeOnly: false, line: 7, names: undefined }]);
+  assert.deepEqual(brief(f, "import { p } from './p.js'; import { q } from './q.js';"), [
+    { spec: './p.js', typeOnly: false, line: 1, names: ['p'] },
+    { spec: './q.js', typeOnly: false, line: 1, names: ['q'] },
+  ]);
+});

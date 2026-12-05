@@ -230,7 +230,6 @@
 .erp-nav-item {
   min-height: 32px;
   padding: var(--space-2xs) var(--space-sm);
-  border-left: 0;
   border-radius: var(--r-control);
   transition: background 0.15s var(--ease);
 }

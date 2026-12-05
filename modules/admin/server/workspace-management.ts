@@ -18,7 +18,14 @@ type WorkspaceCommand = z.output<typeof workspaceCommandSchema>;
  * 记下的执行回执：先占住时是“还在办”（pending，带着要办的文件和动作），办完补写成逐份的结果和那句说法。
  * 同一请求再来时按它判断：还在办的拒绝，办完的原样交回。
  */
-const savedResult = z.union([z.object({ pending: z.literal(true) }), workspaceResponseSchema]);
+const savedResult = z.union([
+  z.object({
+    pending: z.literal(true),
+    items: workspaceCommandSchema.shape.items,
+    action: workspaceCommandSchema.shape.action,
+  }),
+  workspaceResponseSchema,
+]);
 /** 一份识别文件办得怎样：打开、复制、归档、恢复给办完以后的识别文件，删除给编号；没办成的写原因 */
 type WorkspaceOutcome =
   | { id: string; success: true; result: ReturnType<ImportManager['get']> | { id: string; deleted: true } }
@@ -79,7 +86,7 @@ export async function manageWorkspaces(
     return saved;
   }
   // 跨文件/数据库操作不能共用SQLite事务；先记录待核验状态，重启后禁止盲目重放。
-  saveRequest(store, request, { pending: true, items: v.items, action: v.action });
+  saveRequest(store, request, { pending: true, items: v.items, action: v.action }, savedResult);
   const results: WorkspaceOutcome[] = [];
   for (const item of v.items) {
     try {
@@ -116,6 +123,5 @@ export async function manageWorkspaces(
     results,
     message: results.map((r) => r.id + '：' + (r.success ? doneText[v.action] : r.message)).join('；'),
   };
-  updateRequestResult(store, request, response);
-  return response;
+  return updateRequestResult(store, request, response, workspaceResponseSchema);
 }

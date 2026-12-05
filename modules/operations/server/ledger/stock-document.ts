@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { parseStoredJson, storedData } from '../../../core/server/index.js';
+import { many, parseStoredJson, storedData, type Store } from '../../../core/server/index.js';
+import { rows } from '../../schema/rows.js';
 import { stockDocumentSchema } from '../../shared/index.js';
 
 /*
@@ -12,16 +13,32 @@ type StockDocument = z.output<typeof stockDocumentSchema>;
 export const readStockDocument = (text: string, stockId: number) =>
   parseStoredJson(stockDocumentSchema, text, 'stock_items.document（库存品 ' + stockId + '）');
 
+/** 列表、汇总里略过的库存品记在哪一种下（core 的 storedData，键是“种类:编号”） */
+const LISTED_STOCK = 'stock_items.document';
+const stockIdOf = (key: string) => Number(key.slice(LISTED_STOCK.length + 1));
 /**
  * 列表、汇总里的一个库存品（库存品列表、流水列表同一条记录）：内容读不出来时出错记录写明是哪个（core 的 storedData.readListed）。
  * 不写内部编号，出错记录的原因摘要里有
  */
 export const listedStockItem = (r: { id: number; name: string; document: string }) => ({
-  kind: 'stock_items.document',
+  kind: LISTED_STOCK,
   id: String(r.id),
   content: r.document,
   problem: storedData.listedProblem(`库存品 ${r.name} 的内容`),
 });
+
+/**
+ * 列表里已经跳过（内容读不出来）、内容还是原样的库存品编号：流水列表在 SQL 里排除它们的流水；
+ * 这一页又碰上新的由列表整页重查（core 的 storedData.readablePage）
+ */
+export function skippedStockIds(store: Store) {
+  return storedData.skippedKeys(store.db, [LISTED_STOCK], (keys) =>
+    many(
+      store.db, rows.stock_items.pick({ id: true, document: true }),
+      'SELECT id,document FROM stock_items WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(keys.map(stockIdOf)),
+    ).map((r) => ({ kind: LISTED_STOCK, id: String(r.id), content: r.document })),
+  ).map(stockIdOf);
+}
 
 /**
  * 要写进 document 列的文字：写之前按同一份结构核对。对不上是服务端自己拼错了内容，

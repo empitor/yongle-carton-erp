@@ -4,6 +4,7 @@
 // 基础件和业务的状态、打印的样子在 style-scenes-more.mjs，按钮的四种状态和别的悬停在 style-scenes-states.mjs，
 // 小动作在 style-act.mjs。
 import {
+  DESKTOP,
   api,
   dialog,
   emit,
@@ -16,7 +17,7 @@ import {
   press,
   visible,
 } from './style-act.mjs';
-import { baseScenes, businessScenes, printScenes } from './style-scenes-more.mjs';
+import { baseScenes, businessScenes, pickerScenes, printScenes } from './style-scenes-more.mjs';
 import { buttonStateScenes, hoverScenes } from './style-scenes-states.mjs';
 
 const pages = [
@@ -120,7 +121,7 @@ const globals = [
   {
     id: '全局-搜索面板',
     hash: '#orders',
-    modes: ['desktop-light', 'desktop-dark', 'w1366-light', 'w1024-light'],
+    modes: DESKTOP,
     act: async (page) => {
       await press(page.locator('.top-search'));
       await page.locator('[role="dialog"]').last().waitFor({ timeout: 3000 });
@@ -147,7 +148,7 @@ const globals = [
     id: '全局-勾选条',
     hash: '#orders',
     // 手机上列表是卡片，没有勾选框
-    modes: ['desktop-light', 'desktop-dark', 'w1366-light', 'w1024-light'],
+    modes: DESKTOP,
     act: async (page) => {
       const box = page.locator('main tbody tr input[type="checkbox"]').first();
       await box.waitFor({ state: 'attached', timeout: 5000 });
@@ -170,14 +171,33 @@ export const scenes = [
   ...globals,
   ...baseScenes,
   ...businessScenes,
+  ...pickerScenes,
   ...buttonStateScenes,
   ...hoverScenes,
   ...printScenes,
 ];
 
-/** 登录前的状态（每种模式各截一次，登录之前）：登录页；记住了两个账号的登录页 */
+/** 登录页的链接点进去的那一页（忘记密码、申请账号），等表单换好 */
+const loginView = (name) => async (page) => {
+  await press(page.getByRole('button', { name, exact: true }));
+  await page.getByRole('button', { name: '登录', exact: true }).waitFor({ state: 'detached', timeout: 5000 });
+};
+
+/** 登录前的状态（每种模式各截一次，登录之前）：登录页、密码不对的提示、忘记密码、申请账号；记住了两个账号的登录页 */
 export const loginScenes = [
   { id: '登录页' },
+  {
+    id: '登录页-密码不对',
+    act: async (page) => {
+      // 用户名是种子里没有的，不给虚构账号攒失败次数
+      await page.getByLabel('用户名').fill('虚构没有的账号');
+      await page.getByLabel('密码', { exact: true }).fill('Fictional-wrong-1');
+      await press(page.getByRole('button', { name: '登录', exact: true }));
+      await page.locator('.auth-form [role="alert"]').waitFor({ timeout: 5000 });
+    },
+  },
+  { id: '登录页-忘记密码', act: loginView('忘记密码') },
+  { id: '登录页-申请账号', act: loginView('申请账号') },
   {
     id: '登录页-已记住账号',
     act: async (page) => {

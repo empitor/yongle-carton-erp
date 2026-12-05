@@ -1,5 +1,5 @@
-// 样式比对在页面里跑的两段（style-compare.mjs 用 page.evaluate 带进页面）：取每个元素的计算样式和位置大小、
-// 记下哪些样式规则命中过。page.evaluate 只带过去函数本身，所以用到的小函数都写在函数里面，不能引用这个文件里别的东西。
+// 样式比对在页面里跑的三段（style-compare.mjs 用 page.evaluate 带进页面）：取每个元素的计算样式和位置大小、
+// 记下哪些样式规则命中过、规则写的属性在层叠里赢过哪些。page.evaluate 只带过去函数本身，所以用到的小函数都写在函数里面，不能引用这个文件里别的东西。
 // 和版式有关的计算样式（宽高用元素的位置大小，另记）
 // prettier-ignore
 export const PROPS = [
@@ -108,22 +108,9 @@ export function snapshotInPage({ props, pseudoProps, ignore }) {
   };
 }
 
+/** 要先 page.evaluate(cascadeHelpersInPage)：拆选择器用它挂在 window.__cascade 上的 splitTop */
 export function hitsInPage(known) {
-  const splitTop = (s) => {
-    const out = [];
-    let depth = 0,
-      cur = '';
-    for (const ch of s) {
-      if (ch === '(' || ch === '[') depth++;
-      if (ch === ')' || ch === ']') depth--;
-      if (ch === ',' && depth === 0) {
-        out.push(cur.trim());
-        cur = '';
-      } else cur += ch;
-    }
-    if (cur.trim()) out.push(cur.trim());
-    return out;
-  };
+  const { splitTop } = window.__cascade;
   // 状态伪类和伪元素去掉再查：鼠标悬停、聚焦这类只要元素在就算命中
   const strip = (s) =>
     s
@@ -169,4 +156,144 @@ export function hitsInPage(known) {
     }
   }
   return { hit, all, untestable };
+}
+
+// 下面三段一起用，算规则写的属性在层叠里赢过哪些（按这个顺序各 page.evaluate 一次，前两段把东西挂在 window 上给后面用）：
+// cascadeHelpersInPage 装拆选择器、算分量的小函数（hitsInPage 也用它的 splitTop，所以先跑），cascadeRulesInPage 列出这一页当时生效的规则，winsInPage 逐个元素比。
+
+/** 拆选择器列表（括号里的逗号不拆）、选择器的分量 [id, 类和属性和伪类, 标签和伪元素]（:where 不算，:is、:not、:has 取括号里最大的） */
+export function cascadeHelpersInPage() {
+  const splitTop = (s) => {
+    const out = [];
+    let depth = 0,
+      cur = '';
+    for (const ch of s) {
+      if (ch === '(' || ch === '[') depth++;
+      if (ch === ')' || ch === ']') depth--;
+      if (ch === ',' && depth === 0) {
+        out.push(cur.trim());
+        cur = '';
+      } else cur += ch;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  };
+  const cmp = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  const max = (list) => list.map(specificity).reduce((a, b) => (cmp(a, b) >= 0 ? a : b));
+  const ELEMENT_PSEUDO = /::[\w-]+|:(?:before|after|first-line|first-letter)(?![\w-])/g;
+  function specificity(sel) {
+    const s = [0, 0, 0];
+    const add = (t) => t.forEach((v, i) => (s[i] += v));
+    let rest = '';
+    for (let i = 0; i < sel.length; i++) {
+      const fn = /^:(is|not|has|where|nth-child|nth-last-child)\(/.exec(sel.slice(i));
+      if (!fn) {
+        rest += sel[i];
+        continue;
+      }
+      let depth = 0,
+        j = i + fn[0].length - 1;
+      for (; j < sel.length && !(sel[j] === ')' && --depth === 0); j++) if (sel[j] === '(') depth++;
+      const inner = sel.slice(i + fn[0].length, j);
+      const of = fn[1].startsWith('nth') ? /\bof\s(.+)$/.exec(inner) : null;
+      if (fn[1].startsWith('nth')) add([0, 1, 0]);
+      if (fn[1].startsWith('nth') ? of : fn[1] !== 'where') add(max(splitTop(of ? of[1] : inner)));
+      rest += ' ';
+      i = j;
+    }
+    const t = rest.replace(/\[[^\]]*\]/g, () => (s[1]++, ' ')).replace(/"[^"]*"|'[^']*'/g, ' ');
+    s[0] += (t.match(/#[\w-]+/g) || []).length;
+    s[1] += (t.match(/\.[\w-]+/g) || []).length;
+    s[2] += (t.match(ELEMENT_PSEUDO) || []).length;
+    s[1] += (t.replace(ELEMENT_PSEUDO, ' ').match(/:[\w-]+/g) || []).length;
+    s[2] += (t.replace(/[#.:][\w-]+/g, ' ').match(/(^|[\s>+~])[a-zA-Z][\w-]*/g) || []).length;
+    return s;
+  }
+  window.__cascade = { splitTop, specificity, cmp };
+}
+
+/**
+ * 这一页当时生效的样式规则（不在生效的 @media 里的不算），按选择器分开，挂到 window.__cascade.rules：
+ * { key（同 hitsInPage 的键，同一个键出现几次的后面加 #2、#3）, part, props: [属性, 带 !important], order 先后, spec 分量, uncertain 生效不生效这里定不了 }
+ */
+export function cascadeRulesInPage() {
+  const { splitTop, specificity } = window.__cascade;
+  const rules = [];
+  const seen = new Map();
+  let order = 0;
+  const visit = (list, media, uncertain, active) => {
+    for (const r of list) {
+      if (r instanceof CSSStyleRule) {
+        order++;
+        const props = [...r.style].map((p) => [p, r.style.getPropertyPriority(p) === 'important']);
+        for (const part of splitTop(r.selectorText)) {
+          const n = (seen.get(media + '⟫' + part) || 0) + 1;
+          seen.set(media + '⟫' + part, n);
+          const key = media + '⟫' + part + (n > 1 ? '#' + n : '');
+          if (active) rules.push({ key, part, props, order, spec: specificity(part), uncertain });
+        }
+      } else if (r.cssRules) {
+        const head = r.cssText.slice(0, r.cssText.indexOf('{')).trim().replace(/\s+/g, ' ');
+        const on = !(r instanceof window.CSSMediaRule) || window.matchMedia(r.media.mediaText).matches;
+        // @container 看元素所在的容器多宽，比对时又把“减少动画”定死成开着：这两种里的规则生效不生效这里定不了
+        const unsure = r instanceof window.CSSContainerRule || /prefers-reduced-motion/.test(head);
+        visit(r.cssRules, media + head + ' / ', uncertain || unsure, active && on);
+      }
+    }
+  };
+  for (const sheet of document.styleSheets) {
+    try {
+      visit(sheet.cssRules, '', false, true);
+    } catch {
+      /* 别的来源的样式表读不了，跳过 */
+    }
+  }
+  window.__cascade.rules = rules;
+}
+
+/**
+ * 逐个元素（和它的 ::before 这类）按层叠比谁说了算：!important、选择器的分量、先后；行内样式压过不带 !important 的。
+ * @container 和“减少动画”里的规则生效不生效这里定不了：它们算赢，被它们压没压住的也按赢算（宁可少报）。
+ * 回 { 键: { p: 写了的属性, w: 这一页赢过的属性 } }，只含这一页里选中过元素的规则。
+ */
+export function winsInPage() {
+  const { rules, cmp } = window.__cascade;
+  const PSEUDO_ELEMENT =
+    /::?(?:-webkit-[\w-]+|-moz-[\w-]+|before|after|placeholder|selection|marker|backdrop|file-selector-button|first-line|first-letter)(?![\w-])/g;
+  // 元素 → { 伪元素|属性: [候选…] }
+  const byElement = new Map();
+  const out = {};
+  const candidates = (el, key) => {
+    if (!byElement.has(el)) byElement.set(el, new Map());
+    const m = byElement.get(el);
+    if (!m.has(key)) m.set(key, []);
+    return m.get(key);
+  };
+  for (const r of rules) {
+    const pseudo = (r.part.match(PSEUDO_ELEMENT) || []).pop() || '';
+    let els = [];
+    try {
+      els = document.querySelectorAll(r.part.replace(PSEUDO_ELEMENT, '').trim() || '*');
+    } catch {
+      /* 浏览器查不了的选择器（hitsInPage 记成查不了），跳过 */
+    }
+    if (els.length) out[r.key] = { p: r.props.map(([p]) => p), w: [] };
+    for (const el of els) for (const [p, imp] of r.props) candidates(el, pseudo + '|' + p).push({ r, imp });
+  }
+  const beats = (a, b) => (a.imp !== b.imp ? a.imp : cmp(a.r.spec, b.r.spec) || a.r.order - b.r.order) > 0;
+  const won = (c, p) => out[c.r.key].w.includes(p) || out[c.r.key].w.push(p);
+  /** 一个元素的一个属性：谁说了算 */
+  const settle = (el, k, list) => {
+    const [pseudo, p] = [k.slice(0, k.indexOf('|')), k.slice(k.indexOf('|') + 1)];
+    let w = null;
+    for (const c of list)
+      if (c.r.uncertain) won(c, p);
+      else if (!w || beats(c, w)) w = c;
+    const inline = !pseudo && el.style?.getPropertyValue(p);
+    if (!w || (inline && (el.style.getPropertyPriority(p) === 'important' || !w.imp))) return;
+    // 同一条规则的几个选择器都选中了这个元素：是同一句声明，都算赢
+    for (const c of list) if (c.r.order === w.r.order) won(c, p);
+  };
+  for (const [el, m] of byElement) for (const [k, list] of m) settle(el, k, list);
+  return out;
 }
