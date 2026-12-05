@@ -7,8 +7,6 @@ import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import type { Store } from '../../../core/server/index.js';
 import { exists, many, one } from '../../../core/server/index.js';
-import { dateSchema } from '../../../core/shared/index.js';
-import { periodSchema, versionSchema } from '../../shared/index.js';
 import { NO_TAX } from '../../shared/tax-rates.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { assertSourcesCaughtUp } from '../base/sync-health.js';
@@ -22,35 +20,18 @@ import { updateEventSnapshot } from './event-columns.js';
 import { assertSourceCurrent, currentSource, partyOf, provisionalObligation, readEvent, type FinanceEvent } from './event-shared.js';
 import { FinanceEventVouchers } from './event-voucher.js';
 import { expectRow } from '../base/finance-rows.js';
-import { edit, id as recordId, label, request } from '../base/query.js';
-import { evidenceLine, readSnapshot, type EventSnapshot } from './source-snapshot.js';
+import { id as recordId } from '../base/query.js';
+import { readSnapshot, type EventSnapshot } from './source-snapshot.js';
+import { acknowledgeBody, BATCH_MAX, eventResolveBody, taxCompletionBatchBody } from '../../shared/finance-bodies-events.js';
+import { datedReasonBody } from '../../shared/finance-inputs.js';
 import { partyKinds } from '../base/stored-values.js';
 
-/** 批量补税率一次最多几张 */
-const BATCH_MAX = 200;
-const resolveInput = edit.extend({
-  evidence: z.string().trim().max(1000).optional(),
-  lines: z.array(evidenceLine).min(1).max(1000),
-  /** 单张补时逐行标的无税、不开票（和 lines 一一对应）：标了的行由服务端按 NO_TAX 记，税率来源记 no_tax */
-  noTax: z.array(z.boolean()).max(1000).optional(),
-});
 /** 无税、不开票的一行：金额照旧，税率和口径按 NO_TAX（单张标了的行、批量的“无税、不开票”共用） */
 const noTaxLine = (line: { exact: string }) => ({ exact: line.exact, ...NO_TAX });
 /** 单张补没收到外面给的税率来源时：标了无税的行记 no_tax，别的是人填的 manual */
 const noTaxSource = { rate: 'no_tax', mode: 'no_tax' };
 const manualSource = { rate: 'manual', mode: 'manual' };
-const batchInput = request.extend({
-  items: z.array(z.strictObject({ id: recordId, version: versionSchema })).min(1).max(BATCH_MAX).optional(),
-  partyId: recordId.optional(),
-  kind: z.enum(partyKinds).optional(),
-  period: periodSchema.optional(),
-  rate: evidenceLine.shape.rate.optional(),
-  mode: evidenceLine.shape.mode.optional(),
-  noTax: z.boolean().default(false),
-  usePartyDefault: z.boolean().default(false),
-  evidence: z.string().trim().max(1000).optional(),
-});
-type BatchInput = z.output<typeof batchInput>;
+type BatchInput = z.output<typeof taxCompletionBatchBody>;
 /** 按往来单位和月份批量补：这个单位这个月还在资料待补的单据 */
 type PartyMonth = { partyId: number; kind: (typeof partyKinds)[number]; period: string };
 type BatchItem = { id: number; version: number };
@@ -85,7 +66,7 @@ export class FinanceEventHandling {
     const user = financeActor(actor, 'finance:edit'),
       id = recordId.parse(rawId);
     assertSourcesCaughtUp(this.db);
-    const input = resolveInput.parse(raw);
+    const input = eventResolveBody.parse(raw);
     if (input.noTax && input.noTax.length !== input.lines.length) financeError('无税标记须与明细行数一致。');
     const lines = input.lines.map((line, i) => (input.noTax?.[i] ? noTaxLine(line) : line));
     return financeWrite(this.store, user, { action: 'events.resolve', input: { ...input, id }, result: rows.fin_events }, () => {
@@ -132,7 +113,7 @@ export class FinanceEventHandling {
   resolveBatch(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:edit');
     assertSourcesCaughtUp(this.db);
-    const v = batchInput.parse(raw);
+    const v = taxCompletionBatchBody.parse(raw);
     const scope = batchScope(v);
     return financeWrite(this.store, user, { action: 'events.batch', input: { ...v }, result: z.array(rows.fin_events) }, () => {
       const selected = 'items' in scope ? scope.items : this.pendingOf(scope.party);
@@ -210,7 +191,7 @@ export class FinanceEventHandling {
     const user = financeActor(actor, 'finance:edit'),
       id = recordId.parse(rawId);
     assertSourcesCaughtUp(this.db);
-    const input = edit.extend({ date: dateSchema, reason: label }).parse(raw);
+    const input = datedReasonBody.parse(raw);
     return financeWrite(this.store, user, { action: 'events.correct', input: { ...input, id }, result: correctedEvent }, () => {
       const event = readEvent(this.db, id);
       checkVersion(event, input.version);
@@ -277,7 +258,7 @@ export class FinanceEventHandling {
     const user = financeActor(actor, 'finance:edit'),
       id = recordId.parse(rawId);
     assertSourcesCaughtUp(this.db);
-    const v = edit.extend({ reason: label }).parse(raw);
+    const v = acknowledgeBody.parse(raw);
     return financeWrite(this.store, user, { action: 'events.acknowledge', input: { ...v, id }, result: rows.fin_events }, () => {
       const before = readEvent(this.db, id);
       checkVersion(before, v.version);

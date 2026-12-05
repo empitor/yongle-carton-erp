@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Store } from '../../core/server/index.js';
+import { clearAudits } from '../../core/tests/core-support-fixture.js';
 import { FinanceSettings } from '../server/base/settings.js';
 import { FinanceEvents, unseenSources } from '../server/events/events.js';
 import { FinanceReports } from '../server/reports/reports.js';
@@ -144,7 +145,7 @@ test('收入确认口径按财务设置的变更历史判，不读审计：审�
     const at = ['2026-01-01T00:00:00.000Z', '2026-01-01T00:00:01.000Z', '2026-01-15T00:00:00.000Z', '2026-01-20T00:00:00.000Z'];
     history.forEach((r, i) => s.db.prepare('UPDATE fin_settings_history SET changed_at=? WHERE id=?').run(at[i], r.id));
     // 审计全部清空（只在测试里这样做）：口径判断不能受影响
-    s.db.exec('DELETE FROM business_audit');
+    clearAudits(s);
     physical(s, 1, 'delivery', '2026-01-10', deliveryDoc('1'));
     physical(s, 2, 'delivery', '2026-01-16', deliveryDoc('1'));
     physical(s, 3, 'delivery', '2026-01-21', deliveryDoc('1'));

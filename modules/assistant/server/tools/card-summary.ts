@@ -88,8 +88,13 @@ function ownCard(plan: ToolPlan): Line[] | undefined {
 const planAction = (plan: ToolPlan) => field(plan.args, 'action') ?? field(field(plan.args, 'input'), 'action');
 const archivingPlan = (plan: ToolPlan, action: unknown) =>
   plan.tool === 'records.propose_lifecycle' || plan.tool === 'records.propose_batch_lifecycle' || action === 'archive' || action === 'restore';
-/** 收件改成的状态 */
+/** 收件的状态叫法 */
 const inboxStatusNames: Record<string, string> = { pending: '待处理', converted: '已处理', ignored: '已忽略' };
+const inboxStatusName = (status: unknown) =>
+  (typeof status === 'string' && Object.hasOwn(inboxStatusNames, status) ? inboxStatusNames[status] : undefined) ?? String(status);
+/** 收件连带改了：写状态前后（收件不在修改历史那套叫法里；从收件新建订单时收件跟着标为已处理） */
+const inboxChanges = (before: Obj, after: Obj): Line[] =>
+  before.status === after.status ? [] : [{ label: '状态', value: inboxStatusName(before.status) + ' → ' + inboxStatusName(after.status) }];
 
 /** 改记录、单据、库存的卡片：在回滚点里试一遍，列出目标记录变了什么、顺带动到的记录和库存前后 */
 function changeCard(ctx: ToolContext, plan: ToolPlan, actor: Actor, binding: string): ToolPlan {
@@ -109,10 +114,7 @@ function changeCard(ctx: ToolContext, plan: ToolPlan, actor: Actor, binding: str
   if (archiving) lines.push(archiveLine(plan, action, titles));
   else lines.push(...targetLines(ctx, plan, { list, before, tried, titles }));
   lines.push(...sideLines(ctx, others, !list.length ? mainModule(plan) : ''));
-  if (plan.tool === 'inbox.set_status') {
-    const status = field(field(plan.args, 'input'), 'status');
-    lines.push({ label: '改成', value: (typeof status === 'string' && Object.hasOwn(inboxStatusNames, status) ? inboxStatusNames[status] : undefined) ?? String(status) });
-  }
+  if (plan.tool === 'inbox.set_status') lines.push({ label: '改成', value: inboxStatusName(field(field(plan.args, 'input'), 'status')) });
   lines.push(...stockLines(ctx, tried.moves));
   const reason = field(field(plan.args, 'input'), 'reason') ?? field(plan.args, 'reason');
   if (typeof reason === 'string' && reason.trim()) lines.push({ label: '原因', value: reason.trim() });
@@ -191,7 +193,10 @@ function createdLines(ctx: ToolContext, module: string, after: Obj, prefix: stri
 function changedLines(ctx: ToolContext, module: string, before: Obj, after: Obj): Line[] {
   const detached = overviewForAssistant.withRefsDetached(before, after);
   if (detached && stable(detached) === stable(after)) return [];
-  const items = overviewForAssistant.cardChanges(module, before, after, historyRefs(ctx.store, [{ before, after }]), editableFields(module));
+  const items =
+    module === 'inbox'
+      ? inboxChanges(before, after)
+      : overviewForAssistant.cardChanges(module, before, after, historyRefs(ctx.store, [{ before, after }]), editableFields(module));
   const out = items.map((item) => ({ label: '连带：' + recordTitle(module, before) + ' ' + item.label, value: item.value }));
   // 兜底：改了、但修改历史那套写法列不出来的（派生的进度、合计这类），也要说一声动了哪条
   // 库存品的余额变化在“库存”那几行里写了
@@ -200,7 +205,7 @@ function changedLines(ctx: ToolContext, module: string, before: Obj, after: Obj)
   return out;
 }
 
-/** 目标记录有改动、但字段叫法不全列不出来时卡片上写的话；tests/assistant-card-lines.test.ts 见到它就失败 */
+/** 目标记录有改动、但字段叫法不全列不出来时卡片上写的话；modules/assistant/tests/assistant-card-lines.test.ts 见到它就失败 */
 export const UNLISTED = '有改动但列不出明细';
 /** 每次保存都会变的版本号、时间：比较前去掉 */
 const VOLATILE = new Set(['version', 'updatedAt', 'updated_at', 'confirmedAt']);

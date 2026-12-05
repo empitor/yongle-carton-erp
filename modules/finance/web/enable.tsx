@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { FormMessage, FormSection, Hint, toCents, yuan, RowDelete, FormField, type RecordAction } from '../../core/web/index';
-import { today } from '../../core/shared/index';
+import { fieldRegistry, today } from '../../core/shared/index';
 import { EditorShell } from './editor';
 import { AuxiliaryInput, auxiliaryRequired } from './ledger/AuxiliaryInput';
 import { useAccounts, useFinPerms, useFinRead, type FinData } from './fin-api';
@@ -61,7 +61,7 @@ export function OpeningTable({
             <th>辅助明细</th>
             {openingColumns.map(([k, label]) => (
               <th key={k} className="num">
-                {label}
+                {fieldRegistry.unitLabel(label, '元')}
               </th>
             ))}
             <th />

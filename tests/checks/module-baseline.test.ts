@@ -21,6 +21,7 @@ import {
   parseBaselineArgs,
   readBaseline,
   trustedAt,
+  trustedBaselines,
   trustedProblems,
   type Baseline,
   type ExportMigration,
@@ -227,10 +228,8 @@ const movedChecks = ['own-tables', 'core-clean', 'own-apis'];
 const addedChecks = Object.values(followupBaseline);
 
 function mainBaselineProblems(checks: readonly string[]) {
-  const mains = mainCommits();
-  return checks.flatMap((check) =>
-    trustedProblems(check, readBaseline(check), mains.map((m) => movedTrusted(trustedAt(m, baselinePath(check))))),
-  );
+  const trusted = trustedBaselines(mainCommits(), checks.map(baselinePath));
+  return checks.flatMap((check, i) => trustedProblems(check, readBaseline(check), trusted[i].map((t) => movedTrusted(t))));
 }
 
 test('项目里的搬家表对得上实际文件、条条用得上', () => {

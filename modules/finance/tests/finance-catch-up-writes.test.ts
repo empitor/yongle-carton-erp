@@ -1,4 +1,4 @@
-// 补扫没成功时拦哪些财务写入（modules/finance/server/sync-health.ts）：要按来源单据状态核对的（核销、关联和确认发票、
+// 补扫没成功时拦哪些财务写入（modules/finance/server/base/sync-health.ts）：要按来源单据状态核对的（核销、关联和确认发票、
 // 业务单据财务事件的补资料、批量补税率、生成凭证、红字冲销并重做、核对无误）拦下，收付款和和来源单据无关的（登记收付款、
 // 不核销的确认收付款、收票时自动冲往来、登记发票、改往来条款）照常；补扫好了就放开（全部是虚构数据，只用内存库）
 import '../../flow/server/index.js';
@@ -15,6 +15,7 @@ import { FinanceParties } from '../server/parties/parties.js';
 import type { FinanceSettlements } from '../server/cash/settlements.js';
 import { quietLog } from './finance-catch-up-fixture.js';
 import { bill, deliveryDoc, event, maker, newSettings, obligation, physical } from '../../../tests/finance/finance-fixture.js';
+import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
 
 /** 拦下的样子：503，说要核对业务单据的操作先不能做 */
 const blocked = (e: unknown) => e instanceof AppError && e.status === 503 && /核对业务单据/.test(e.message);
@@ -36,7 +37,7 @@ function failedCatchUp() {
   const pending = event(s, 1),
     ready = event(s, 2);
   s.db.prepare(`UPDATE fin_events SET snapshot='{"doc":5}' WHERE id=?`).run(ready.id);
-  s.db.prepare("UPDATE flow_documents SET status='reversed',version=version+1 WHERE id=2").run();
+  businessChanges(s).reverse(2);
   assert.equal(catchUp(s, maker, quietLog).failed, true, '补扫没成功');
   return { s, cash, invoices, draft, receivable, pending, ready };
 }

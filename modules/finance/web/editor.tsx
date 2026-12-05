@@ -67,7 +67,6 @@ export function EditorShell({
       subtitle={subtitle}
       size={size}
       busy={busy}
-      danger={danger}
       close={close}
       footer={
         <EditorFooter note={note}>

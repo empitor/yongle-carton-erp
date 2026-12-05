@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { FlowService } from '../../flow/server/index.js';
+import { movementRows } from '../../operations/tests/stock-changes-fixture.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { inventoryBookCheck } from '../server/costing/costing-book-check.js';
 import { maker, fixture } from '../../../tests/finance/finance-costing-fixture.js';
@@ -46,8 +47,9 @@ test('算完成本以后改了当月流水数量：报数量对不上，要重�
   try {
     const item = f.raw();
     f.receive(item);
-    const version = Number(f.s.db.prepare('SELECT version FROM stock_items WHERE id=?').get(item.id)?.version);
-    const counted = new FlowService(f.s).ops.move(
+    const flow = new FlowService(f.s);
+    const version = flow.ops.items(true, item.id)[0].version;
+    const counted = flow.ops.move(
       item.id,
       { action: 'adjust', quantity: '4', date: '2026-02-20', notes: '虚构盘点', expectedVersion: version, acknowledged: true, requestId: randomUUID() },
       maker,
@@ -88,7 +90,7 @@ test('上月已结账时数量对不上：说下个月按跨期差异记，不�
     f.receive(item);
     f.cost('2026-02');
     f.s.db.prepare("INSERT INTO fin_periods(period,status) VALUES('2026-02','closed') ON CONFLICT(period) DO UPDATE SET status='closed'").run();
-    const ids = f.s.db.prepare('SELECT id FROM stock_movements WHERE item_id=?').all(item.id).map((r) => String(r.id));
+    const ids = movementRows(f.s, { itemId: item.id }).map((m) => m.id);
     businessChanges(f.s, maker).removeMovements(ids);
     const quantity = inventoryBookCheck(f.s).bookQuantity;
     assert.equal(quantity.length, 1);

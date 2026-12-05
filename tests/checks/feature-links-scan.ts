@@ -100,7 +100,7 @@ function callAt(sf: ts.SourceFile, ref: ApiRef): ts.CallExpression | undefined {
   });
   return found;
 }
-/** via 的开头是从别的文件引进来的：返回那个文件（src/ui 的请求入口不算，算调用它的文件） */
+/** via 的开头是从别的文件引进来的：返回那个文件（modules/core/web 的请求入口不算，算调用它的文件） */
 function importedFrom(sf: ts.SourceFile, file: string, name: string): string | undefined {
   for (const s of sf.statements) {
     if (!ts.isImportDeclaration(s) || !ts.isStringLiteral(s.moduleSpecifier)) continue;

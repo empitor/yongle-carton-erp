@@ -1,5 +1,6 @@
 import { CENTS_PER_YUAN, roundedQuotient } from '../../../core/shared/index.js';
 import { HUNDRED_PERCENT, percent, storedTaxModes } from '../../shared/index.js';
+import { TAX_RATE_RANGE_MESSAGE } from '../../shared/tax-rates.js';
 import { financeError } from './core.js';
 
 // 百分数文字的认法和放大（percentage、percent 这几样）定义在 modules/finance/shared/tax-rates.ts，财务页面也用；财务服务端照旧从这里引
@@ -38,8 +39,6 @@ function cents(value: Rational) {
   return Number(n);
 }
 
-/** 税率超过 100% 时的说法：算金额（documentMoney）和补税率时的校验（events/source-snapshot.ts 的 evidenceLine）共用 */
-export const TAX_RATE_RANGE_MESSAGE = '税率超出范围。';
 
 export function documentMoney(lines: { exact: string; mode: string; rate: string }[]) {
   const amounts = lines.map(({ exact, mode, rate }) => {

@@ -1,4 +1,4 @@
-// 接住的出错里给人看的那句话（shared/core 的 errorMessage）：抛出来的是什么都能拿到一句文字，不是 undefined。
+// 接住的出错里给人看的那句话（modules/core/shared 的 errorMessage）：抛出来的是什么都能拿到一句文字，不是 undefined。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { errorMessage } from '../shared/index.js';

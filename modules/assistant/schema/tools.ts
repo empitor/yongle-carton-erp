@@ -4,12 +4,12 @@ import { defaultDbPath, registerVersionedSqlite } from '../../core/server/index.
 
 export const defaultAssistantToolsPath = () =>
   join(dirname(defaultDbPath), 'ai-tools', 'tools.sqlite');
-/** 第 3 版删掉旧的长期记忆表（记忆搬进了业务库，见 server/memory-move.ts） */
+/** 第 3 版删掉旧的长期记忆表（记忆搬进了业务库，见 modules/assistant/server/memory-move.ts） */
 export const TOOL_SETTINGS_MEMORY_DROPPED = 3;
 /**
  * 助手工具设置库（ai-tools/tools.sqlite）：工具和插件的启停，第 2 版起还放按账号的助手设置（account-settings.ts），
  * 不进业务库，业务数据初始化不会清掉它们。长期记忆第 2 版也在这里，第 3 版起在业务库（modules/assistant/schema/tables.ts）：
- * 打开这个库之前先把第 2 版里的记忆搬过去（server/memory-move.ts），再由第 3 步删旧表；升级前备份（snapshots/）里留着搬之前的记忆。
+ * 打开这个库之前先把第 2 版里的记忆搬过去（modules/assistant/server/memory-move.ts），再由第 3 步删旧表；升级前备份（snapshots/）里留着搬之前的记忆。
  * 基线是 0.9.0 的第 2 版：0.8.4 留下的（没记版本）打开时删掉重建；以后改结构在 steps 加一步，设置留着
  * （规矩见 modules/core/server/backup/versioned-sqlite-spec.ts 开头）。
  */

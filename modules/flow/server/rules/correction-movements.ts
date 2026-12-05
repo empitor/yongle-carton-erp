@@ -4,7 +4,7 @@ import { operationsReads } from '../../../operations/server/index.js';
 import type { FlowDocument, FlowDocuments, FlowDocView, stockImpactSchema } from '../../shared/index.js';
 import { quantityString, today } from '../../../core/shared/index.js';
 import { MAX_STOCK_UNITS } from '../../../operations/shared/index.js';
-import { type FlowKind } from '../../shared/index.js';
+import { flowEntity, type FlowKind } from '../../shared/index.js';
 import { fail, type FlowCommands, type StockChange } from '../documents/base.js';
 import { movement } from './confirm.js';
 
@@ -105,7 +105,7 @@ export const signed = (units: number) => (units < 0 ? '-' : '+') + quantityStrin
 
 /** 原单名下的库存流水按库存品合计（千分整数，入库为正）：撤销、更正冲回都按它，一个库存品一笔 */
 export function sourceTotals(flow: FlowCommands, kind: FlowKind, id: number) {
-  return operationsReads.sourceTotals(flow.store.db, 'flow_' + kind, String(id));
+  return operationsReads.sourceTotals(flow.store.db, flowEntity(kind), String(id));
 }
 
 /** 两份按库存品的合计一样（0 和没有算一样） */

@@ -19,20 +19,22 @@ const proposal = z.strictObject({
 });
 const readArgs = z.strictObject({ module: z.string().optional(), presetId: z.uuid().optional() });
 
+/** 出确认卡片：卡片按 argsOf 取校验过的参数交给 propose（chat/workflow-cards.ts） */
+export const promptsPropose = toolSpec({
+  name: 'prompts.propose',
+  risk: 'workflow',
+  description: '提出修改一条提示词：先 prompts.get，content 传目标条目改完后的全文。出确认卡片（有前后对比），人确认后才保存。',
+  schema: proposal,
+});
 export const promptTools = [
-  {
+  toolSpec({
     name: 'prompts.get',
     risk: 'read',
-    description: '读提示词模块和预设，默认读活动预设。助手自己的是 assistant，订单识别是 sales-order，别混。',
+    description: '读提示词模块和预设：要看提示词时用，默认读活动预设。助手自己的是 assistant，订单识别是 sales-order，别混。',
     schema: readArgs,
-  },
-  {
-    name: 'prompts.propose',
-    risk: 'workflow',
-    description: '提出修改一条提示词：先 prompts.get，content 传目标条目改完后的全文。出确认卡片（有前后对比），人确认后才保存。',
-    schema: proposal,
-  },
-].map((t) => toolSpec<z.ZodType>(t));
+  }),
+  promptsPropose,
+];
 
 /** 确认卡片存下来、确认时原样执行的内容 */
 const promptChange = proposal.extend({ before: z.string(), presetName: z.string(), entryName: z.string() });
@@ -76,12 +78,11 @@ export class AssistantPromptEdit {
       presets: state.presets.filter((p) => p.id === presetId),
     };
   }
-  /** 提出修改：核对目标还是读到的那一版、改完的预设合规，返回卡片上要写的和确认时要存的。 */
-  propose(raw: unknown, actor: Actor): PromptChange {
+  /** 提出修改：args 是注册表按 prompts.propose 的结构校验过的。核对目标还是读到的那一版、改完的预设合规，返回卡片上要写的和确认时要存的。 */
+  propose(args: z.output<typeof proposal>, actor: Actor): PromptChange {
     // 提示词全员共用（进所有人助手的系统提示词）：改它和界面上一样要先进超级管理员模式
     requireSuperModeFor(actor, '保存提示词');
-    const args = proposal.parse(raw),
-      { state, preset, entry } = this.target(args);
+    const { state, preset, entry } = this.target(args);
     if (state.revision !== args.expectedRevision) throw new AppError('提示词已变化，请重新读取后再提。', 409);
     promptPresetSchema.parse({
       ...preset,

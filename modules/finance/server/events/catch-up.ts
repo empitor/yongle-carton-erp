@@ -28,7 +28,7 @@ import { ReturnEstimates } from './return-estimates.js';
 import { scanSources, sourceKey, sourceTexts } from './source-scan.js';
 import { noteCatchUp } from '../base/sync-health.js';
 
-/** 出错记录：只用到记一条（装配时给的 server/core 的 ProblemLog，测试给假的；必传，记过的才标成已记） */
+/** 出错记录：只用到记一条（装配时给的 modules/core/server 的 ProblemLog，测试给假的；必传，记过的才标成已记） */
 export type SkipLog = Pick<ProblemLog, 'record'>;
 
 /**

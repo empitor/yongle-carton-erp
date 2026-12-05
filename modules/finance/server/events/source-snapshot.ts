@@ -2,8 +2,6 @@ import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
 import { parseStoredJson, storedData } from '../../../core/server/index.js';
 import { financeFacts } from '../../../finance-facts/server/index.js';
-import { storedTaxModes, taxRateProblem } from '../../shared/index.js';
-import { TAX_RATE_RANGE_MESSAGE } from '../base/amounts.js';
 
 /*
  * 财务事件存的来源单据快照（fin_events.snapshot）：同步时（events.ts）写，补财务资料、红字冲销并重做时
@@ -51,22 +49,6 @@ const eventSnapshot = z.strictObject({
 });
 export type EventSnapshot = z.output<typeof eventSnapshot>;
 export type DocumentMoney = z.output<typeof documentMoney>;
-/**
- * 补财务资料时人填的一行：精确金额、含税口径、税率（event-handling.ts 收的，也是快照里 financialLines 的样子）。
- * 税率照往来条款同一份认法（modules/finance/shared/tax-rates.ts 的 taxRateProblem）：超过 100% 和算金额时报同一句（TAX_RATE_RANGE_MESSAGE）；
- * 写法不对不带中文说明，全站的报错（userError）说成“税率：无效”。
- */
-export const evidenceLine = z.strictObject({
-  exact: z.string().regex(/^\d{1,24}(\.\d{1,24})?$/),
-  mode: z.enum(storedTaxModes),
-  rate: z
-    .string()
-    .trim()
-    .superRefine((v, ctx) => {
-      const problem = taxRateProblem(v);
-      if (problem) ctx.addIssue({ code: 'custom', message: problem === 'range' ? TAX_RATE_RANGE_MESSAGE : 'invalid tax rate' });
-    }),
-});
 
 /** 读一条事件的快照 */
 export function readSnapshot(event: { id: number; snapshot: string }): EventSnapshot {

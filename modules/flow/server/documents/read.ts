@@ -5,7 +5,6 @@ import { exists, many, one, parseStoredJson, storedData } from '../../../core/se
 import { quantityText, quantityUnits } from '../../../core/shared/index.js';
 import { flowKinds, isFlowKind, type FlowKind } from '../../shared/index.js';
 import { flowDocNames, flowDocumentSchema, flowEntity, taskProgress, type FlowDocument, type FlowDocView, type FlowRow } from '../../shared/index.js';
-import { flowEntityPrefix } from '../../../operations/shared/index.js';
 import { fail } from './base.js';
 
 /*
@@ -16,6 +15,8 @@ import { fail } from './base.js';
  */
 
 type DocumentRow = z.output<typeof rows.flow_documents>;
+/** 读一张单据的整行：种类按单据种类读（和 document-lookups.ts 的版本号一样），不认识的种类报错 */
+const kindedRow = rows.flow_documents.extend({ kind: z.enum(flowKinds) });
 type Production = { date: string; good: number };
 
 /** 读内容要的列：编号、单号（对不上时说清是哪张）和内容；不知道种类的另带 kind */
@@ -34,7 +35,7 @@ const refsOnTasks = 'id IN (SELECT document_id FROM flow_refs WHERE task_id IN (
 const onTasks = ' AND ' + refsOnTasks;
 
 /**
- * 单据流转读库里单据内容只走这里：按种类核对（shared/business 的 flowDocumentSchema）。写入时核对过，正常不会对不上；
+ * 单据流转读库里单据内容只走这里：按种类核对（modules/flow/shared/flow-document.ts 的 flowDocumentSchema）。写入时核对过，正常不会对不上；
  * 对不上是库里的数据坏了，parseStoredJson 报服务端错误（500、记日志），说明里写明是哪张单据。
  */
 export function storedContent<K extends FlowKind>(kind: K, row: ContentRow): FlowDocument<K> {
@@ -292,13 +293,13 @@ export function viewOfKind<K extends FlowKind>(v: FlowDocView, kind: K | undefin
 }
 /** 读一张单据；给了 kind 就只认这一种 */
 export function get<K extends FlowKind = FlowKind>(store: Store, id: number, kind?: K): FlowDocView<K> {
-  const row = one(store.db, rows.flow_documents, 'SELECT * FROM flow_documents WHERE id=?', id);
+  const row = one(store.db, kindedRow, 'SELECT * FROM flow_documents WHERE id=?', id);
   if (!row) return fail('业务单据不存在。', 404);
   const task = row.kind === 'task';
   return viewOfKind(view(
     row,
     task ? confirmedProduction(store, [id]).get(id) || [] : [],
-    store.archived(flowEntityPrefix + row.kind, id),
+    store.archived(flowEntity(row.kind), id),
     task && !taskUntouched(store, id),
     task ? waitingGood(store, [id]).get(id) || 0 : 0,
   ), kind);

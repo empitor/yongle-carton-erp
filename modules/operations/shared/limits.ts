@@ -2,7 +2,7 @@ import { PRICE_DECIMALS, QUANTITY_DECIMALS } from '../../core/shared/index.js';
 
 /**
  * 本模块几处共用的数：输入文字的长度上限，金额、面积的小数位数。同一个数只在这里定义一处；
- * 数量、单价的小数位数在 shared/core（quantity.ts、precision.ts），这里由它们算出来。
+ * 数量、单价的小数位数在 modules/core/shared（quantity.ts、precision.ts），这里由它们算出来。
  */
 /** 说明类文字（备注、规格说明、原因、地址、联系人）最多多少字 */
 export const NOTE_MAX_LENGTH = 2000;

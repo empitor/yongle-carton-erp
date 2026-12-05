@@ -15,6 +15,7 @@ import { ImportManager } from '../../import/server/index.js';
 import { ReceiptAi } from '../server/index.js';
 import { testProtector as protector } from '../../../tests/support/fake-deepseek.js';
 import { tempDir, testImports } from '../../../tests/support/order-import-fixture.js';
+import { flowChanges } from '../../flow/tests/flow-changes-fixture.js';
 
 const actor: Actor = pageActor({ id: 'audit-fixture', name: '虚构验收员', permissions: ['business:edit'] });
 
@@ -39,22 +40,7 @@ function fixture() {
     receiptAi = new ReceiptAi(store, settings, receiptPrompts),
     manager = testImports({ directory: join(dir, 'imports'), settings, store, receiptAi });
   const arrivalDoc = (status: 'draft' | 'confirmed' | 'cancelled') =>
-    Number(
-      store.db
-        .prepare(
-          "INSERT INTO flow_documents(kind,number,date,status,document,actor_id,actor_name,created_at,updated_at) VALUES('arrival',?,?,?,?,?,?,?,?)",
-        )
-        .run(
-          'DH-虚构-' + randomUUID().slice(0, 8),
-          '2026-11-01',
-          status,
-          '{}',
-          actor.id,
-          actor.name,
-          new Date().toISOString(),
-          new Date().toISOString(),
-        ).lastInsertRowid,
-    );
+    flowChanges(store, actor).bare('arrival', status, { number: 'DH-虚构-' + randomUUID().slice(0, 8), date: '2026-11-01', document: {} });
   return {
     dir,
     store,

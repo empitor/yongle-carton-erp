@@ -14,6 +14,8 @@ import type { FlowService } from '../../modules/flow/server/index.js';
 import { flowForAssistant } from '../../modules/flow/shared/index.js';
 import type { BusinessForm } from '../../modules/documents/shared/index.js';
 import { actor } from '../support/actor-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
+import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 
 const owner = () => localAdministratorActor({ ...actor, role: 'super_admin', superAdminMode: true, superAdminUntil: Date.now() + 3600000 });
 /** 送货更正的一行（deliveryCorrectionPreviewSchema 收的样子） */
@@ -24,7 +26,9 @@ const correct = (f: { store: Store; flow: FlowService }, id: number, lines: Corr
   return f.flow.get(documentCorrections.correctDocument(f.store, id, { ...v, previewDigest: documentCorrections.planCorrection(f.store, id, v, who).previewDigest, requestId: randomUUID() }, who).replacementId, 'delivery');
 };
 const movementDates = (f: ReturnType<typeof deliverySetup>, id: number) =>
-  f.store.db.prepare("SELECT date FROM stock_movements WHERE source_kind='flow_delivery' AND source_id=?").all(String(id)).map((r) => r.date);
+  movementRows(f.store, { sourceKind: 'flow_delivery' })
+    .filter((m) => m.source_id === String(id))
+    .map((m) => m.date);
 
 test('出库按实际出库那天记：上个月安排的送货单今天出库，单据日期和出库流水都是今天，原来的日期留作计划送货日；补录可以指定出库日但不能晚于今天', (t) => {
   const f = deliverySetup(t);
@@ -48,7 +52,7 @@ test('补录出库日不能早于订单的下单日期，不是送货单不能�
   const f = deliverySetup(t, '3000');
   assert.throws(() => f.ship(f.arrange(shift(-1), '10').id, { shipDate: shift(-401) }), new RegExp('不能早于订单 .* 的下单日期 ' + shift(-400)));
   // 不是送货单：带了出库日期就拒收
-  const supplier = f.ops.saveSupplier({ name: '虚构供应商-出库日' }, actor);
+  const supplier = businessBase(actor, f.store).supplier({ name: '虚构供应商-出库日' });
   const arrival = f.flow.save('arrival', { date: shift(-1), supplierId: supplier.id, reference: '虚构送货单-出库日', lines: [{ item: { name: '虚构纸板', unit: '张' }, quantity: '10' }] }, actor);
   assert.throws(() => f.ship(arrival.id, { shipDate: shift(-1) }), /只有送货单出库时能填出库日期/);
   // 前天出库、昨天送达，今天发现数量错了：更正送货单，出库日和送达记录都照旧

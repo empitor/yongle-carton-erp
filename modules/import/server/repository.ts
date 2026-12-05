@@ -13,7 +13,8 @@ import {
   openVersionedSqlite,
   parseStoredJson,
 } from '../../core/server/index.js';
-import { FAILURE_PAGE, runningTaskStates, type ImportWorkspaceView, type UnreadableWorkspace, type WorkspaceSummary } from '../shared/index.js';
+import { aiQueueStates } from '../../ai/shared/index.js';
+import { FAILURE_PAGE, type ImportWorkspaceView, type UnreadableWorkspace, type WorkspaceSummary } from '../shared/index.js';
 import {
   checkedForWrite,
   restartSubject,
@@ -35,7 +36,7 @@ const failureRow = rows.recognition_failures.pick({ document: true });
  */
 const pickedRow = z.object({ id: z.string(), revision: z.number(), picked: z.string(), hasDraft: z.number() });
 /** 还没结束的识别任务状态，SQL 里一种一个占位符 */
-const RUNNING_SLOTS = runningTaskStates.map(() => '?').join(',');
+const RUNNING_SLOTS = aiQueueStates.map(() => '?').join(',');
 /** 按结构认一份工作区的几栏：对不上的抛 StoredDataError（已记日志、带工作区编号），由调用方决定这一份怎么办 */
 function readPicked<S extends z.ZodType>(schema: S, row: z.infer<typeof pickedRow>) {
   return parseStoredJson(schema, row.picked, `workspaces.document（工作区 ${row.id}）`);
@@ -61,7 +62,7 @@ export class ImportRepository {
       .prepare(
         `UPDATE workspaces SET document=json_set(document,'$.task',json_object('state','failed','error','上次处理被程序关闭中断，请重新识别。')) WHERE json_extract(document,'$.task.state') IN (${RUNNING_SLOTS})`,
       )
-      .run(...runningTaskStates);
+      .run(...aiQueueStates);
   }
   /**
    * 失败、或者上次没跑完的任务如果没有错误档案（写档案时出错、程序被关掉），启动时补记一条，
@@ -77,7 +78,7 @@ export class ImportRepository {
           'size',json(document->'$.size'),'parsed',json(document->'$.parsed'),'task',json(document->'$.task')
         ) AS picked,0 AS hasDraft FROM workspaces
         WHERE json_extract(document,'$.task.state') IN ('failed',${RUNNING_SLOTS})`,
-      ...runningTaskStates,
+      ...aiQueueStates,
     );
     for (const row of found) {
       let w: z.infer<typeof restartSubject>;

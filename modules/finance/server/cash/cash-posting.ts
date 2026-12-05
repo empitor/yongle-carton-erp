@@ -5,7 +5,6 @@ import { rows } from '../../schema/rows.js';
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { versionSchema } from '../../shared/index.js';
 import type { FinanceEntry } from '../../shared/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import type { Store } from '../../../core/server/index.js';
@@ -15,20 +14,13 @@ import { lapsedStatuses, sourceIs } from '../events/source-scan.js';
 import { assertSourcesCaughtUp } from '../base/sync-health.js';
 import type { FinanceLedger } from '../ledger/ledger.js';
 import { allocationReversalMessage, allocationSum, obligationBaseDate } from '../parties/obligation-sql.js';
-import { entry, id, label, money, row } from '../base/query.js';
+import { entry, row } from '../base/query.js';
 import { isReversed } from '../base/reversal-pairs.js';
 import { financeTemplate } from '../base/template.js';
+import type { allocationInput } from '../../shared/finance-bodies-cash.js';
 import { discount, snapshotOptions } from '../parties/terms.js';
 import { expectRow, expectSum, sumRow } from '../base/finance-rows.js';
 
-/** 一笔核销的输入 */
-export const allocationInput = z.strictObject({
-  obligationId: id,
-  version: versionSchema,
-  amount: money,
-  discount: z.number().int().nonnegative().default(0),
-  reason: label.optional(),
-});
 type AllocationInput = z.output<typeof allocationInput>;
 /** 资金单一行（fin_cash_documents） */
 export type CashRow = z.output<typeof rows.fin_cash_documents>;

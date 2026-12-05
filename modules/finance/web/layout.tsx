@@ -5,7 +5,7 @@ import { PageHeading } from '../../core/web/index';
 import { exportHref } from './fin-api';
 import { NeedEnable, type useEnable } from './enable';
 
-/* 财务各页的骨架：月份框、页签填页头的约定、分节、导出链接（出错提示用 src/ui 的 FormMessage）。月份和页签记在哪见 page-state.ts。 */
+/* 财务各页的骨架：月份框、页签填页头的约定、分节、导出链接（出错提示用 modules/core/web 的 FormMessage）。月份和页签记在哪见 page-state.ts。 */
 
 export function PeriodInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
@@ -45,7 +45,7 @@ export function SubBar({ children, side }: { children?: ReactNode; side?: ReactN
     </div>
   );
 }
-/** 页头就是 src/ui 的 PageHeading（标题、条件、“更多”、次要、主按钮），页签只填标题以外的部分。 */
+/** 页头就是 modules/core/web 的 PageHeading（标题、条件、“更多”、次要、主按钮），页签只填标题以外的部分。 */
 export type HeadProps = Omit<ComponentProps<typeof PageHeading>, 'title'>;
 /** 有页内切换的页面把页头交给当前页签来填：页签知道自己的主按钮是什么。 */
 export type HeadFn = (props: HeadProps) => ReactNode;

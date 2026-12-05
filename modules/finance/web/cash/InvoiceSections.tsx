@@ -8,7 +8,7 @@ import { listInvoiceMatching } from './cash-api';
 
 /** 开票对比一行：往来加还欠多少、已开票、来源事件快照（JSON 文字） */
 type MatchingRow = FinData<'GET /finance/invoice-matching'>['rows'][number];
-/** 来源事件快照里要的：单据的单号，盘点流水这类没有单号的用参考号（modules/finance/server/source-snapshot.ts 的 doc） */
+/** 来源事件快照里要的：单据的单号，盘点流水这类没有单号的用参考号（modules/finance/server/events/source-snapshot.ts 的 doc） */
 const snapshotDoc = z.object({
   doc: z.object({ number: z.string().optional(), reference: z.string().optional() }).nullish(),
 });

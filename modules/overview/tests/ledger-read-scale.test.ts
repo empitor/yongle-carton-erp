@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Store } from '../../core/server/index.js';
 import { WarehouseDaily } from '../../flow/server/index.js';
+import { copyFlowDocument } from '../../flow/tests/flow-changes-fixture.js';
 import { relatedBusiness } from '../server/related-business.js';
 import { buildWorkbench } from '../server/workbench.js';
 import { clerk, flowFixture } from '../../../tests/support/flow-fixture.js';
@@ -16,13 +17,7 @@ const DAY = '2026-10-22',
 
 /** 历史单据：把这几张单据各复制一份挪到 PAST（有计划日的计划日也挪过去），第 from 到 to 份；只为把表撑大，不建关联 */
 function seedHistory(store: Store, ids: readonly number[], from: number, to: number) {
-  const copy = store.db.prepare(
-    `INSERT INTO flow_documents(kind,number,date,status,planned_date,delivered_at,order_batch_id,actor_id,actor_name,created_at,updated_at,document)
-      SELECT kind,number||'-H'||?,?,status,iif(planned_date IS NULL,NULL,?),delivered_at,order_batch_id,actor_id,actor_name,created_at,updated_at,
-        iif(planned_date IS NULL,document,json_set(document,'$.plannedDate',?))
-      FROM flow_documents WHERE id=?`,
-  );
-  for (let i = from; i <= to; i++) for (const id of ids) copy.run(i, PAST, PAST, PAST, id);
+  for (let i = from; i <= to; i++) for (const id of ids) copyFlowDocument(store, id, '-H' + i, { date: PAST });
 }
 
 /** 这天：按订货单到货 100 张（已入库）、50 张（待入库）；送货 d1 计划这天、这天出库，d2 计划这天待送货 */

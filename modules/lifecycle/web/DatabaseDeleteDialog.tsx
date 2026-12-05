@@ -227,7 +227,6 @@ export default function DatabaseDeleteDialog({ module, rows, close, done }: Prop
       size="md"
       close={close}
       busy={preview.busy}
-      danger
       footer={
         <DeleteFooter
           busy={preview.busy}

@@ -3,63 +3,11 @@ import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
 import { many, one, parseStoredJson, storedData } from '../../../core/server/index.js';
 import { financeError } from '../base/core.js';
-import { HUNDRED_PERCENT, PERCENT_SCALE, percent, percentCents, percentage, safeCents } from '../base/amounts.js';
+import { HUNDRED_PERCENT, PERCENT_SCALE, percent, percentCents, safeCents } from '../base/amounts.js';
 import { adjacentPeriod, endOfMonth } from '../base/periods.js';
+import { termOptions } from '../../shared/finance-bodies-parties.js';
 import { DAYS_PER_YEAR, MAX_DAY_OF_MONTH, MONTHS_PER_YEAR, dayDistance, dayOf, periodOf, shiftDays } from '../base/days.js';
 
-/** 账期最长 3650 天（十年）、月结最多隔 120 个月；建表的 CHECK 同样的数 */
-const TERM_MAX_DAYS = 3650;
-const TERM_MAX_MONTHS = 120;
-/** 一个单位最多几条现结优惠、分几期 */
-const MAX_DISCOUNT_RULES = 20;
-const MAX_INSTALLMENTS = 24;
-
-export const termDays = z.number().int().min(0).max(TERM_MAX_DAYS);
-export const termMonths = z.number().int().min(0).max(TERM_MAX_MONTHS);
-/** 月结的付款日、截止日：1 到 31 号 */
-export const dayOfMonth = z.number().int().min(1).max(MAX_DAY_OF_MONTH);
-const calendar = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('days'), days: termDays }),
-  z.strictObject({
-    type: z.literal('monthly'),
-    months: termMonths,
-    paymentDay: dayOfMonth,
-    cutoffDay: dayOfMonth.optional(),
-  }),
-]);
-/** 账期里的其他约定（fin_party_terms.options）：现结优惠、分期、保证金、压款利息。存的就是它解析后的样子 */
-export const termOptions = z
-  .strictObject({
-    discounts: z
-      .array(
-        z.strictObject({
-          type: z.enum(['month', 'days', 'before_due']),
-          days: termDays.default(0),
-          rate: percentage,
-        }),
-      )
-      .max(MAX_DISCOUNT_RULES)
-      .default([]),
-    installments: z
-      .array(z.strictObject({ rate: percentage, rule: calendar }))
-      .max(MAX_INSTALLMENTS)
-      .default([])
-      .refine(
-        (v) => !v.length || v.reduce((n, r) => n + percent(r.rate), 0n) === HUNDRED_PERCENT,
-        '分期比例合计须为 100%。',
-      ),
-    deposits: z.boolean().default(false),
-    interest: z
-      .strictObject({
-        rate: percentage,
-        unit: z.enum(['annual', 'monthly']),
-        basis: z.enum(['overdue', 'document']),
-        freeDays: termDays.default(0),
-      })
-      .nullable()
-      .default(null),
-  })
-  .default(() => ({ discounts: [], installments: [], deposits: false, interest: null }));
 type TermOptions = z.output<typeof termOptions>;
 
 /** 一个单位的账期（fin_party_terms 一行）；kind 是 customer 或 supplier，没设过是 undefined */

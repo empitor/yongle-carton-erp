@@ -1,4 +1,4 @@
-// 当前订单任务上的工具：选中、读取、重试识别、改识别结果、匹配档案、撤销、刷新预览。正式导入在 order-import-card.ts（出确认卡片）。
+// 当前订单任务上的工具：读取、重试识别、改识别结果、匹配档案、撤销、刷新预览。正式导入在 order-import-card.ts（出确认卡片）。
 import { sales } from '../../sales/server/index.js';
 import { z } from 'zod';
 import { isDeepStrictEqual } from 'node:util';
@@ -129,12 +129,6 @@ function applyChange(wf: OrderImportState, name: string, args: Record<string, un
 export async function onTask(wf: OrderImportState, name: string, args: Record<string, unknown>, ctx: WorkflowContext) {
   const { state, task } = wf.selected(ctx, typeof args.taskId === 'string' ? args.taskId : undefined);
   state.activeId = task.id;
-  if (name === 'order_import.select') {
-    state.activeId = task.id;
-    wf.save(ctx, state);
-    wf.notify(ctx, task, true);
-    return wf.result(ctx, task);
-  }
   if (name === 'order_import.get') return wf.result(ctx, task);
   if (name === 'order_import.retry') {
     const retryable: readonly TaskState[] = ['failed', 'recognizing'];

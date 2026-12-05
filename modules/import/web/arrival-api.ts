@@ -6,7 +6,7 @@ import type { ImportsApi } from '../shared/index';
 
 /**
  * 到货单类型要用的业务请求：对照的档案、已登记的到货单和原件识别记录、登记到货。
- * 单据、订货单的请求走单据流转（src/flow）、采购库存（src/operations）的接口；原件识别记录是识别导入自己的地址（接口表 imports-api.ts）。
+ * 单据、订货单的请求走单据流转（modules/flow/web）、采购库存（modules/operations/web）的接口；原件识别记录是识别导入自己的地址（接口表 imports-api.ts）。
  */
 const imports = call<ImportsApi>();
 

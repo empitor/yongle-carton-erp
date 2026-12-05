@@ -38,7 +38,7 @@ const stockItemBaseViewSchema = z.object({ ...stockItemHead, ...stockItemTail })
 /** 库存品的基本视图：没有已安排、可用（那是单据的内容） */
 export type StockItemBaseView = z.output<typeof stockItemBaseViewSchema>;
 
-/** 采购明细的到货情况：取值照 shared/core 的 arrivalLineStatus（那边多了取值这里编译不过） */
+/** 采购明细的到货情况：取值照 modules/core/shared 的 arrivalLineStatus（那边多了取值这里编译不过） */
 const arrivalLineStates = ['已到齐', '部分到货', '未到货'] as const satisfies readonly ReturnType<typeof arrivalLineStatus>[];
 
 /** 采购明细：库里的明细内容加上列里的库存品、数量、已到货、关联订单，和由它们算出的剩余、到货情况、金额 */

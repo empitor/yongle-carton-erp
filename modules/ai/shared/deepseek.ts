@@ -1,3 +1,5 @@
+import { MIB } from '../../core/shared/index.js';
+
 /**
  * 只接 DeepSeek 官方接口：地址、模型、音色和各接口的上限都写死在这里，界面上不能改。
  * 接口细节以 https://api-docs.deepseek.com/zh-cn/ 为准。
@@ -18,8 +20,6 @@ export type DeepSeekVoice = (typeof DEEPSEEK_VOICES)[number];
 export const DEEPSEEK_DEFAULT_VOICE: DeepSeekVoice = 'stella';
 /** 文字转语音 pcm 格式：24 kHz、16 位有符号小端、单声道 */
 export const DEEPSEEK_TTS_SAMPLE_RATE = 24_000;
-const KIB = 1024;
-const MIB = KIB * KIB;
 /** 各接口收的文件上限，单位 MB */
 const fileMegabytes = { asr: 8, image: 64, document: 100, table: 32 } as const;
 export const DEEPSEEK_LIMITS = {

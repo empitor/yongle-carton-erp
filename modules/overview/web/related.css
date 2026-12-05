@@ -17,7 +17,8 @@
   max-width: 230px;
   min-width: 120px;
   font-size: var(--text-xs);
-  padding: var(--space-sm) var(--space-sm);
+  padding-right: var(--space-sm);
+  padding-left: var(--space-sm);
 }
 
 @media (max-width: 950px) {

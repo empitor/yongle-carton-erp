@@ -1,0 +1,15 @@
+/* AI 识别导入：明细格子的标记（第 2 份）。要压过 modules/core/web/dialogs.css 里同特异性的通用输入框边线，
+   所以单独成份、排在它后面；顺序见 src/main.tsx。
+   下边线染色再用内阴影加粗一道：看着是 2px 的线，格子高度不变，不把下面的格子往下挤 */
+/* 拿不准、要人核对的格子 */
+.aii-field.is-uncertain input,
+.aii-field.is-uncertain textarea {
+  border-bottom-color: var(--warning);
+  box-shadow: inset 0 -1px 0 var(--warning);
+}
+/* 助手改过的格子：紫色只用于 AI */
+.aii-field.is-assistant-edit input,
+.aii-field.is-assistant-edit textarea {
+  border-bottom-color: var(--purple);
+  box-shadow: inset 0 -1px 0 var(--purple);
+}

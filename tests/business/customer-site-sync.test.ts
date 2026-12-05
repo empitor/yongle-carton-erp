@@ -18,6 +18,7 @@ import { type FlowDocView } from '../../modules/flow/shared/index.js';
 import { actor, superActor } from '../support/actor-fixture.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';
+import { markArchived } from '../../modules/core/tests/core-support-fixture.js';
 
 const east = { name: '虚构东厂', contact: '王工', phone: '0001', address: '虚构一路', notes: '', isDefault: true };
 const west = { name: '虚构西厂', contact: '李工', phone: '0002', address: '虚构二路', notes: '', isDefault: false };
@@ -99,7 +100,7 @@ test('归档了的待送货单也跟着换', (t) => {
   const f = world(t), [e, w] = f.customer.sites;
   const d = f.pending(e.id);
   // 现在待送货单归档不了（归档前会拦），库里归档了的是以前留下的：直接打归档标记，和 record-context.test.ts 同一个做法
-  f.store.db.prepare('INSERT INTO record_lifecycle(entity,record_id,archived_at,actor_id) VALUES(?,?,?,?)').run('flow_delivery', d.id, '虚构归档', f.who.id);
+  markArchived(f.store, 'flow_delivery', d.id, f.who, '虚构归档');
   f.update([{ ...e, phone: '9999' }, w]);
   const after = f.flow.get(d.id, 'delivery');
   assert.equal(after.archived, true);

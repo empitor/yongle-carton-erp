@@ -13,8 +13,8 @@ const archivedRow = rows.record_lifecycle.pick({ record_id: true });
 /** 某类记录的归档编号：Store.archivedIds 用它；只拿到库连接的（财务的只读窗口）直接调 */
 export const archivedIdsIn = (db: DatabaseSync, entity: string) =>
   new Set(many(db, archivedRow, 'SELECT record_id FROM record_lifecycle WHERE entity=?', entity).map((r) => r.record_id));
-/** 一组编号（json_each 用的 JSON 数组文字）里归档了的，按主键查：Store.archivedAmong 用它；只拿到库连接的直接调 */
-export const archivedAmongIn = (db: DatabaseSync, entity: string, idsJson: string) =>
+/** 一组编号（json_each 用的 JSON 数组文字）里归档了的，按主键查：Store.archivedAmong 用它 */
+const archivedAmongIn = (db: DatabaseSync, entity: string, idsJson: string) =>
   new Set(
     many(
       db,
@@ -23,6 +23,21 @@ export const archivedAmongIn = (db: DatabaseSync, entity: string, idsJson: strin
       entity,
       idsJson,
     ).map((r) => r.record_id),
+  );
+const archivedPair = rows.record_lifecycle.pick({ entity: true, record_id: true });
+/**
+ * 几类记录各一组编号里归档了的，一句查完，按种类、编号排（同一编号写了几次只算一条）：
+ * 只拿到库连接、要一次看几类记录的（完工预览摘要）直接调。scopes 是 [记录种类, 编号] 的列表。
+ */
+export const archivedAmongEach = (db: DatabaseSync, scopes: readonly (readonly [string, readonly number[]])[]) =>
+  many(
+    db,
+    archivedPair,
+    `SELECT DISTINCT l.entity,l.record_id
+     FROM json_each(?) s JOIN json_each(s.value,'$[1]') i
+     JOIN record_lifecycle l ON l.entity=json_extract(s.value,'$[0]') AND l.record_id=i.value
+     ORDER BY l.entity,l.record_id`,
+    JSON.stringify(scopes),
   );
 export class Store {
   db: DatabaseSync;

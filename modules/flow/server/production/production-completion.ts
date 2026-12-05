@@ -2,7 +2,7 @@ import { rows } from '../../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Store } from '../../../core/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
-import { archivedAmongIn, assertPreviewCurrent, many, previewDigest, rehearse, requestDone, requirePermission } from '../../../core/server/index.js';
+import { archivedAmongEach, assertPreviewCurrent, many, previewDigest, rehearse, requestDone, requirePermission } from '../../../core/server/index.js';
 import { completionExecuteSchema, flowEntity, productionCompletionSchema, type CompletionPreview } from '../../shared/index.js';
 import { COMPLETION_REQUEST, ProductionCompletion } from './batch-completion.js';
 import type { CompletionInput } from './completion-plan.js';
@@ -51,18 +51,15 @@ function purchaseScope(db: DatabaseSync, orderIds: readonly number[]) {
   return { purchases, purchaseIds, lines };
 }
 
-/** 读到的生产任务、产品、订单、采购单、库存品里归档了的（按记录种类、编号排） */
+/** 读到的生产任务、产品、订单、采购单、库存品里归档了的（一句读完，按记录种类、编号排） */
 function archivedScope(db: DatabaseSync, ids: { taskIds: number[]; productIds: number[]; orderIds: number[]; purchaseIds: number[]; stockIds: number[] }) {
-  const scopes: [string, number[]][] = [
+  return archivedAmongEach(db, [
     [flowEntity('task'), ids.taskIds],
     ['orders', ids.orderIds],
     ['products', ids.productIds],
     ['purchases', ids.purchaseIds],
     ['stock_items', ids.stockIds],
-  ];
-  return scopes
-    .sort(([a], [b]) => a.localeCompare(b))
-    .flatMap(([entity, list]) => [...archivedAmongIn(db, entity, JSON.stringify(list))].map((record_id) => ({ entity, record_id })));
+  ]);
 }
 
 export class ManualProductionCompletion {

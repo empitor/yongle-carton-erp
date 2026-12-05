@@ -7,7 +7,7 @@ import type { useAssistantSpeech } from './useAssistantSpeech';
  * 助手聊天窗口各块共用的类型，放在最底下：hook、展示块、GlobalAssistant 都从这里拿，互相之间不为类型引用。
  */
 
-/** 聊天里的一份附件（会话里的，或刚传上去的）：shared/core 的 AssistantAttachment */
+/** 聊天里的一份附件（会话里的，或刚传上去的）：modules/core/shared 的 AssistantAttachment */
 export type ChatAttachment = MessageView['attachments'][number];
 
 /** 附件预览窗口：看哪几份、先看哪一份；没打开是 null */
@@ -34,5 +34,5 @@ export type LiveReasoning = { parts: ReasoningPart[]; chars: number };
 
 /** 人在确认卡片上的决定（发给服务器让助手接着办） */
 export type CardDecision = { id: string; decision: 'confirmed' | 'rejected' };
-/** 一轮回复里服务器实际做了什么（shared/assistant 的 TurnFacts） */
+/** 一轮回复里服务器实际做了什么（modules/assistant/shared 的 TurnFacts） */
 export type { TurnFacts } from '../shared/index';

@@ -34,6 +34,7 @@ import { BotSettings } from '../../modules/inbox/server/index.js';
 import { imageFixture } from '../support/import-fixtures.js';
 import { createOrderWorkflowFixture } from '../support/assistant-workflow-fixture.js';
 import { readAs } from '../support/read-result.js';
+import { flowChanges } from '../../modules/flow/tests/flow-changes-fixture.js';
 
 const field = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined);
 
@@ -180,26 +181,19 @@ test('连财务一起初始化：财务设置和它的变更历史都保留，�
     // 重新启用后来一张送货单（虚构，直接写单据）：按保留下来的口径等开票，不按默认的送货确认
     await f.send('POST', '/opening/enable', { period: '2026-01', taxpayer: 'general', version: kept.version, requestId: 'enable-again', rows: [] });
     const at = '2026-01-10T09:00:00.000Z';
-    store.db
-      .prepare(
-        `INSERT INTO flow_documents(kind,number,date,planned_date,status,document,actor_id,actor_name,created_at,updated_at)
-      VALUES('delivery','FICT-RESET-1','2026-01-10','2026-01-10','confirmed',?,?,?,?,?)`,
-      )
-      .run(
-        JSON.stringify({
-          date: '2026-01-10',
-          plannedDate: '2026-01-10',
-          customerId: 1,
-          customerName: '虚构客户',
-          // 确认时间晚于改口径的时间
-          confirmedAt: new Date(Date.now() + 1000).toISOString(),
-          lines: [{ orderId: 1, orderLineId: 1, stockId: 1, unit: '只', quantity: '1', unitPriceExact: '100.0000', taxMode: '未税', taxRate: '0' }],
-        }),
-        financeActor.id,
-        financeActor.name,
-        at,
-        at,
-      );
+    flowChanges(store, financeActor).confirmed(
+      'delivery',
+      '2026-01-10',
+      {
+        plannedDate: '2026-01-10',
+        customerId: 1,
+        customerName: '虚构客户',
+        // 确认时间晚于改口径的时间
+        confirmedAt: new Date(Date.now() + 1000).toISOString(),
+        lines: [{ orderId: 1, orderLineId: 1, stockId: 1, unit: '只', quantity: '1', unitPriceExact: '100.0000', taxMode: '未税', taxRate: '0' }],
+      },
+      { number: 'FICT-RESET-1', at },
+    );
     // 财务路由每次请求前会自动补扫尚未进财务的单据（router.ts）
     const events = z.object({ rows: z.array(z.unknown()) }).parse(await f.send('GET', '/events'));
     assert.equal(events.rows.length, 1);

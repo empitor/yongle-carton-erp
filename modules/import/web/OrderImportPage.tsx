@@ -1,4 +1,5 @@
 import { useState, type DragEvent } from 'react';
+import { superAdminAccount } from '../../core/shared/index';
 import { useAuthState } from '../../core/web/index';
 import { useOrderWorkspace } from './useOrderWorkspace';
 import FilePreview from './FilePreview';
@@ -44,7 +45,7 @@ function pageFiles(api: ReturnType<typeof useOrderWorkspace>) {
 export default function OrderImportPage() {
   const auth = useAuthState(),
     localAdmin = !!auth?.actor?.localAdministrator,
-    settingsLink = auth?.actor?.role === 'super_admin' || localAdmin;
+    settingsLink = superAdminAccount(auth?.actor) || localAdmin;
   const uploadMode = useUploadMode();
   const api = useOrderWorkspace(uploadMode);
   // 安卓 App 分享进来的文件：工作区读好后走同一个上传

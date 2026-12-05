@@ -56,7 +56,7 @@ export const orderBatchTools = [
   readTool(
     {
       name: 'order_batch.get',
-      description: '查一份订货单的到货进度（传 id 或 purchaseId）：版本、每行订货/已到/还差、到货安排和已登记的到货单；没有返回 null。看订货单文件上写的内容用 documents.preview。',
+      description: '查订货单到货进度：问一份订货单到了多少时用（传 id 或 purchaseId），给版本、每行订货/已到/还差、到货安排和已登记的到货单；没有返回 null。看订货单文件上写的内容用 documents.preview。',
       schema: z.strictObject({ id: positive.optional(), purchaseId: positive.optional() }),
     },
     (ctx, v, who) => {
@@ -70,7 +70,7 @@ export const orderBatchTools = [
     {
       name: 'order_batch.schedule',
       risk: 'review',
-      description: '改订货单的到货安排（每行可拆几段“多少在哪天前到”），不动采购单和库存。先 order_batch.get 拿 version 和 row；schedule 传改完的完整安排，空数组是全部日期待定；日期只用用户说的。',
+      description: '改订货单的到货安排：要改每行“多少在哪天前到”时用（每行可拆几段），不动采购单和库存。先 order_batch.get 拿 version 和 row；schedule 传改完的完整安排，空数组是全部日期待定；日期只用用户说的。',
       schema: scheduleSchema,
     },
     {

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { call, useAuthState, listen, notify, useLoad } from '../../core/web/index';
-import { financeViewer, MAX_PAGE_SIZE, type FinancePermission } from '../../core/shared/index';
+import { financeViewer, MAX_PAGE_SIZE, superAdminAccount, type FinancePermission } from '../../core/shared/index';
 import type { FinanceApi } from '../shared/index';
 
 /*
@@ -90,7 +90,7 @@ const qs = (query?: Record<string, unknown>) => {
 };
 
 /**
- * 上传走 src/ui 的 uploadFile，完整地址写在各子目录的接口文件里（cash-api.ts、costs-api.ts）；
+ * 上传走 modules/core/web 的 uploadFile，完整地址写在各子目录的接口文件里（cash-api.ts、costs-api.ts）；
  * 这里只补防重复编号（uploadQuery）、失败说法（uploadFailure），传完交给 finWritten 让财务页面重读。
  */
 export const uploadQuery = (query: Record<string, unknown>) => qs({ requestId: requestId(), ...query });
@@ -104,12 +104,14 @@ export function useFinPerms() {
   const auth = useAuthState();
   const has = (p: FinancePermission) => !!auth?.actor?.permissions.includes(p);
   return {
+    /** 按权限名问（要哪个权限由别处的表给出时用，比如来源凭证的撤回、红冲） */
+    has,
     view: financeViewer(auth?.actor),
     edit: has('finance:edit'),
     approve: has('finance:approve'),
     cash: has('finance:cash'),
     close: has('finance:close'),
-    isSuper: auth?.actor?.role === 'super_admin',
+    isSuper: superAdminAccount(auth?.actor),
     actorId: auth?.actor?.id,
   };
 }
@@ -121,6 +123,14 @@ export function useParties(kind: 'customer' | 'supplier' | null) {
     if (error) notify((kind === 'supplier' ? '供应商' : '客户') + '名单没读出来：' + error, 'error');
   }, [error, kind]);
   return (data ?? []).map((p) => ({ value: String(p.id), label: p.name }));
+}
+/** 已知员工（工号、姓名），给按员工记的科目做工号提示；used 为假时不读。读不出来时页面底部提示原因，工号照样能手填 */
+export function useEmployees(used: boolean) {
+  const { data, error } = useFinRead(used ? ['GET /finance/employees'] : null);
+  useEffect(() => {
+    if (error) notify('员工名单没读出来：' + error, 'error');
+  }, [error]);
+  return data ?? [];
 }
 /** 资金账户一次全取（服务端一页最多 MAX_PAGE_SIZE 条，账户不会有这么多）：选账户的下拉、资金发票页都这样读 */
 export const ALL_CASH_ACCOUNTS: FinRequest<'GET /finance/cash/accounts'> = [

@@ -44,9 +44,10 @@ function exportBody(
 /** 导出完给人看的一句 */
 function exportedMessage(draft: OperationsTypes['OrderBatchDraft'], markOrdered: boolean) {
   if (!markOrdered) return '订货单文件已导出，采购状态没有改变。';
+  // 单号和后面的字之间空一格，“N 张采购单”后面直接接字
   const which =
-    draft.purchases.length > 1 ? draft.purchases.length + ' 张采购单' : '采购单 ' + draft.purchases[0].number;
-  return which + (draft.batch ? ' 的订货单已重新导出。' : ' 已变成待到货，订货单已导出，到货页能看到。');
+    draft.purchases.length > 1 ? draft.purchases.length + ' 张采购单' : '采购单 ' + draft.purchases[0].number + ' ';
+  return which + (draft.batch ? '的订货单已重新导出。' : '已变成待到货，订货单已导出，到货页能看到。');
 }
 
 /**

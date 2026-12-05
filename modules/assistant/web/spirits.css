@@ -1,7 +1,10 @@
 /* 小甬小勒：身体、转轴、平时的动作 */
-[data-theme='dark'] .yl-duo {
-  --yl-y-ink: var(--yl-y-ink-dark);
-  --yl-y-open: var(--yl-y-ink-dark);
+/* 打印按浅色排（tokens.css），深色的这两笔也只在屏幕上用 */
+@media screen {
+  [data-theme='dark'] .yl-duo {
+    --yl-y-ink: var(--yl-y-ink-dark);
+    --yl-y-open: var(--yl-y-ink-dark);
+  }
 }
 .yl-duo * {
   transform-box: view-box;

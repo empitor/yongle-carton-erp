@@ -26,6 +26,7 @@ function costRoutes(routes: FinanceRoutes) {
   on('PUT /finance/expenses', ({ body, req }) => expenses.save(actor(req), body));
   on('POST /finance/expenses/:id/transition', ({ param, body, req }) => expenses.transition(actor(req), param('id'), body));
   on('POST /finance/employee-advances', ({ body, req }) => expenses.advance(actor(req), body));
+  on('GET /finance/employees', ({ req }) => expenses.employees(actor(req)));
   on('GET /finance/assets', ({ query, req }) => assets.list(actor(req), query));
   on('POST /finance/assets', ({ body, req }) => assets.add(actor(req), body));
   on('PUT /finance/assets/:id', ({ param, body, req }) => assets.change(actor(req), param('id'), body));

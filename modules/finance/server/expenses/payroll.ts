@@ -5,7 +5,7 @@ import type { Actor } from '../../../core/server/index.js';
 import { count, many, one } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { FinanceService } from '../ledger/finance-service.js';
-import { entryNet, expectedVoucher, periodJob, periodJobResult, sameNet, withdrawJob } from '../base/jobs.js';
+import { entryNet, periodJob, periodJobResult, sameNet, withdrawJob } from '../base/jobs.js';
 import { entry, label, pageQuery, request, type FinancePage } from '../base/query.js';
 import { sheetRows, yuan } from '../base/sheet-import.js';
 import { financeTemplate } from '../base/template.js';
@@ -13,7 +13,8 @@ import { snapshotBeforeDestructive } from '../../../core/server/index.js';
 import { endOfMonth } from '../base/periods.js';
 import { expectRow } from '../base/finance-rows.js';
 import { accrualDetails, payrollJob, readAccrual } from './payroll-jobs.js';
-import { paidOut, payInput, paymentStatus, payPayroll } from './payroll-pay.js';
+import { paidOut, paymentStatus, payPayroll } from './payroll-pay.js';
+import { payrollConfirmBody, payrollPayBody } from '../../shared/finance-bodies-costs.js';
 
 /** 一张工资表最多几个人 */
 const MAX_EMPLOYEES = 1000;
@@ -266,17 +267,7 @@ export class FinancePayroll extends FinanceService {
 
   confirm(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:close'),
-      v = request
-        .extend({
-          period: periodSchema,
-          socialAccount: accountCodeSchema.optional(),
-          housingAccount: accountCodeSchema.optional(),
-          taxAccount: accountCodeSchema.optional(),
-          /** 工资表改过，撤回原来的计提（已记账的红冲）按现在的工资表重做 */
-          redo: z.boolean().default(false),
-          expectedVoucherId: expectedVoucher,
-        })
-        .parse(raw);
+      v = payrollConfirmBody.parse(raw);
     return financeWrite(this.store, user, { action: 'payroll.confirm', input: v, result: accrued }, () => {
       const date = endOfMonth(v.period);
       this.ledger.openPeriod(user, date);
@@ -331,7 +322,7 @@ export class FinancePayroll extends FinanceService {
   /** 发一次工资（见 payroll-pay.ts） */
   pay(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:cash'),
-      v = payInput.parse(raw);
+      v = payrollPayBody.parse(raw);
     return financeWrite(this.store, user, { action: 'payroll.pay', input: v, result: paidOut }, () =>
       payPayroll(this.store, this.ledger, user, v),
     );

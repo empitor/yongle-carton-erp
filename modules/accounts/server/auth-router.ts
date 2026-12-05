@@ -8,7 +8,7 @@ import {
   type AccountRequestView,
   type AccountView,
 } from '../shared/index.js';
-import { MINUTE_MS } from '../../core/shared/index.js';
+import { MINUTE_MS, superAdminAccount } from '../../core/shared/index.js';
 import {
   AppError, canEnterSuperMode, done, isLocalAdministrator, proxyIngress, refuse, requireSignedIn, route,
   type Actor, type Deployment, type Throttle,
@@ -84,7 +84,7 @@ export function authRouter(auth: AuthRoutesHost) {
       configured: auth.configured(),
       actor,
       ...(actor ? { level: accountLevel(String(actor.role), actor.permissions) } : {}),
-      ...(actor?.role === 'super_admin' && !actor.mustChangePassword ? { pendingRequests: auth.pendingRequests() } : {}),
+      ...(actor && superAdminAccount(actor) && !actor.mustChangePassword ? { pendingRequests: auth.pendingRequests() } : {}),
       csrf: auth.csrf,
       ...(deployment ? { deploymentMode: true, proxyAccess: proxied } : {}),
       // 备案号跟着域名走：只给从域名进来的页面，本机入口不给

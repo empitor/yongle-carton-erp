@@ -1,4 +1,5 @@
 import { FormMessage, DetailPanel, ActionBar, Facts, Section, StatusChip, yuan, notify, useAction } from '../../../core/web/index';
+import { fieldRegistry } from '../../../core/shared/index';
 import { signedAmount, type Steps } from '../detail';
 import { useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { matchBankRow, type BankMatch } from './cash-api';
@@ -25,7 +26,7 @@ function Suggestions({ row, busy, match }: { row: BankRow; busy: boolean; match:
             <tr>
               <th>日期</th>
               <th>对方</th>
-              <th className="num">金额</th>
+              <th className="num">{fieldRegistry.unitLabel('金额', '元')}</th>
               <th aria-label="操作" />
             </tr>
           </thead>

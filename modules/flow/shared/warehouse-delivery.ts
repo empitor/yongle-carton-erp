@@ -20,7 +20,7 @@ type DeliveryStock = SizedStock & { id: number; productId?: number | null };
 /** 排送货用到的成品库存品：带可用量（扣掉待送货单占的，千分整数），库存品视图里一定有 */
 type PlannedStock = DeliveryStock & { availableUnits: number };
 /**
- * 排送货、排产、订单“下一步”要看的订单明细，字段取自订单视图（shared/core 的 TrackedOrder）：编号、产品、数量（整数“只”）、
+ * 排送货、排产、订单“下一步”要看的订单明细，字段取自订单视图（modules/core/shared 的 TrackedOrder）：编号、产品、数量（整数“只”）、
  * 还没发的、单位、规格。order-next-step.ts、production-plan.ts 也用它，订单视图改了字段这里一起报错。
  */
 export type OrderLineFacts = Pick<TrackedOrder['lines'][number], 'id' | 'productId' | 'productName' | 'quantity' | 'remainingQuantity' | 'unit'> & {

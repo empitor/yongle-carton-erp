@@ -1,5 +1,5 @@
 // 归前端财务-甲。财务接口表“概览和月度台账”一块（服务端 modules/finance/server/routes.ts 的 overviewRoutes）：概览、单据的财务记录、月度台账、经营报表。
-// 回答照服务端 modules/finance/server/overview.ts、monthly.ts、monthly-sql.ts 写（金额都是分）；服务端返回值由 route() 的类型检查对上。
+// 回答照服务端 modules/finance/server/reports/overview.ts、monthly.ts、monthly-sql.ts 写（金额都是分）；服务端返回值由 route() 的类型检查对上。
 import type { financeMetricNames } from './labels.js';
 import type { ApiJson } from '../../core/shared/index.js';
 import type { Page, Paging } from './finance-api-shapes.js';

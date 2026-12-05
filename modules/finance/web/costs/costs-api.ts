@@ -10,6 +10,8 @@ import {
   type FinRequest,
 } from '../fin-api';
 import type { SubmitValues } from '../form-values';
+import { filled, numbered, oneOf, optionalNumber, optionalText } from '../submit-pick';
+import { advanceKinds } from '../../shared/finance-bodies-costs';
 
 /*
  * 费用资产工资的请求：固定资产和折旧、费用报销和员工借还款、工资、月末成本，几个列表一页一页的读法（给 FinList）。
@@ -22,8 +24,10 @@ const send = call<FinanceWrites>();
 type Versioned = { id: number; version: number };
 /** FinList 往查询参数里补的翻页 */
 type PageQuery = { page: number; pageSize: number };
-/** 页面填的内容（通用表单窗口交上来的，规则在服务端校验） */
+/** 页面填的内容（通用表单窗口交上来的，逐个字段取成正文要的类型，规则在服务端校验） */
 type Values = SubmitValues;
+/** 新建资产的正文（asset-forms.ts 的 assetBody 取好的，不含请求号） */
+type NewAsset = Omit<FinanceWrites['POST /finance/assets']['body'], 'requestId'>;
 /** 月末一步在结账页重做时带上的：重做、原凭证号；12 月的年度利润另带 annual */
 export type PeriodJobExtra = { redo?: true; expectedVoucherId?: number | null; annual?: true };
 
@@ -58,21 +62,36 @@ export const listDepreciation = (query: { period: string } & PageQuery) =>
 /** 计提折旧；结账页重做时带上 redo 和原凭证号 */
 export const depreciate = (period: string, extra: PeriodJobExtra = {}) =>
   finWritten(send('POST /finance/depreciation', { body: { requestId: requestId(), period, ...extra } }));
-export const saveAsset = (values: Values) =>
-  finWritten(send('POST /finance/assets', { body: { requestId: requestId(), ...values } }));
+export const saveAsset = (asset: NewAsset) =>
+  finWritten(send('POST /finance/assets', { body: { requestId: requestId(), ...asset } }));
 /** 调部门或折旧科目 */
 export const changeAsset = (asset: Versioned, values: Values) =>
   finWritten(
     send('PUT /finance/assets/:id', {
       params: { id: asset.id },
-      body: { requestId: requestId(), ...values, version: asset.version },
+      body: {
+        requestId: requestId(),
+        date: filled(values.date, '生效日期'),
+        department: filled(values.department, '部门'),
+        expenseAccount: filled(values.expenseAccount, '折旧费用科目'),
+        reason: filled(values.reason, '原因'),
+        version: asset.version,
+      },
     }),
   );
+/** 处置：有处置收入的要资金账户 */
 export const disposeAsset = (asset: Versioned, values: Values) =>
   finWritten(
     send('POST /finance/assets/:id/dispose', {
       params: { id: asset.id },
-      body: { requestId: requestId(), ...values, version: asset.version },
+      body: {
+        requestId: requestId(),
+        date: filled(values.date, '日期'),
+        proceeds: optionalNumber(values.proceeds),
+        accountId: optionalNumber(values.accountId),
+        reason: filled(values.reason, '原因'),
+        version: asset.version,
+      },
     }),
   );
 
@@ -83,12 +102,18 @@ export const saveExpense = (values: Values, editing?: Versioned) =>
     send('PUT /finance/expenses', {
       body: {
         requestId: requestId(),
-        ...values,
+        employeeId: filled(values.employeeId, '员工工号'),
+        employeeName: filled(values.employeeName, '员工姓名'),
+        department: filled(values.department, '部门'),
+        date: filled(values.date, '日期'),
+        amount: numbered(values.amount, '金额'),
+        accountCode: filled(values.accountCode, '费用科目'),
+        description: filled(values.description, '说明'),
         ...(editing ? { id: editing.id, version: editing.version } : {}),
       },
     }),
   );
-/** 费用单往下走一步：提交审批、批准、付款、退回 */
+/** 费用单往下走一步：提交审批、批准、付款（日期、资金账户）、退回（原因） */
 export const moveExpense = (
   expense: Versioned,
   action: 'submit' | 'approve' | 'pay' | 'reject',
@@ -97,11 +122,32 @@ export const moveExpense = (
   finWritten(
     send('POST /finance/expenses/:id/transition', {
       params: { id: expense.id },
-      body: { requestId: requestId(), ...values, action, version: expense.version },
+      body: {
+        requestId: requestId(),
+        date: optionalText(values.date),
+        accountId: optionalNumber(values.accountId),
+        reason: optionalText(values.reason),
+        action,
+        version: expense.version,
+      },
     }),
   );
 export const saveEmployeeAdvance = (values: Values) =>
-  finWritten(send('POST /finance/employee-advances', { body: { requestId: requestId(), ...values } }));
+  finWritten(
+    send('POST /finance/employee-advances', {
+      body: {
+        requestId: requestId(),
+        kind: oneOf(values.kind, advanceKinds, '类型'),
+        employeeId: filled(values.employeeId, '员工工号'),
+        employeeName: filled(values.employeeName, '员工姓名'),
+        date: filled(values.date, '日期'),
+        amount: numbered(values.amount, '金额'),
+        accountId: numbered(values.accountId, '资金账户'),
+        accountCode: filled(values.accountCode, '其他应收科目'),
+        description: filled(values.description, '说明'),
+      },
+    }),
+  );
 
 /* ---------- 工资 ---------- */
 /** 工资列表：看员工明细（detail 是 1，要结账权限）或按部门的合计 */
@@ -126,12 +172,22 @@ export const uploadPayroll = (period: string, file: File) =>
 export const accruePayroll = (period: string, extra: PeriodJobExtra = {}) =>
   finWritten(send('POST /finance/payroll/confirm', { body: { requestId: requestId(), period, ...extra } }));
 export const payPayroll = (period: string, values: Values) =>
-  finWritten(send('POST /finance/payroll/pay', { body: { requestId: requestId(), ...values, period } }));
+  finWritten(
+    send('POST /finance/payroll/pay', {
+      body: {
+        requestId: requestId(),
+        amount: optionalNumber(values.amount),
+        date: filled(values.date, '发放日期'),
+        accountId: numbered(values.accountId, '资金账户'),
+        period,
+      },
+    }),
+  );
 
 /* ---------- 月末成本、毛利 ---------- */
 export const listCosting = (query: { period: string } & PageQuery) => finRead('GET /finance/costing', { query });
 export const listMargin = (query: { period: string; group: 'order' | 'customer' | 'product' | 'month' } & PageQuery) =>
   finRead('GET /finance/margin', { query });
 /** 算（或重做）一个月的成本：期初成本、要补金额或对方科目的出入库 */
-export const runCosting = (body: FinanceWrites['POST /finance/costing']['body']) =>
+export const runCosting = (body: Omit<FinanceWrites['POST /finance/costing']['body'], 'requestId'>) =>
   finWritten(send('POST /finance/costing', { body: { requestId: requestId(), ...body } }));

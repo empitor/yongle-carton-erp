@@ -46,7 +46,7 @@ test('库存余额、期初只读覆盖索引，不回表读流水', () => {
     assert.equal(sums.length, 2, '全部余额、单个余额各一句');
     const plan = (sql: string) => planOf(store, sql, item.id);
     for (const sql of sums) assert.match(plan(sql), /USING COVERING INDEX stock_movements_item/, sql);
-    // 成本计算取期初结存的写法（modules/finance/server/costing.ts）：某个库存品某天以前的变动合计
+    // 成本计算取期初结存的写法（modules/finance/server/costing/costing.ts）：某个库存品某天以前的变动合计
     assert.match(
       plan('SELECT sum(x.delta_units) FROM stock_movements x WHERE x.item_id=? AND x.date<?'),
       /USING COVERING INDEX stock_movements_item \(item_id=\? AND date<\?\)/,

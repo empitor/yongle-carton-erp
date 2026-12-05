@@ -13,7 +13,7 @@ export const attachmentLimits = {
 /** 单份附件太大或是空的：服务端拒收、页面选文件时都说这一句 */
 export const attachmentSizeMessage = '每份附件须大于0且不超过' + attachmentLimitMb.file + 'MB。';
 export const attachmentAccept = '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt';
-/** 助手附件的种类（assistant_attachments.kind）能存的全部值，和建表里的 CHECK 一致（tests/schema-constraints.test.ts 比对） */
+/** 助手附件的种类（assistant_attachments.kind）能存的全部值，和建表里的 CHECK 一致（tests/checks/schema-constraints.test.ts 比对） */
 export const attachmentKinds = ['image', 'pdf', 'office', 'text'] as const;
 /** 附件交给模型的方式：图片、上传成文件、文字内联 */
 export const attachmentTransfers = ['image', 'file', 'text'] as const;

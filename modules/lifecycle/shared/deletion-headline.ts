@@ -3,21 +3,12 @@
  * 页面删除窗口、助手核对区的按钮（modules/lifecycle/web/deletion-impact.ts）和助手删除卡片的标题
  * （modules/assistant/server/tools/records-lifecycle.ts）都用这里，数字都是同一份删除预览列出的条数。叫法在 deletion-words.ts。
  */
+import type { z } from 'zod';
+import type { impactRowSchema } from './deletion-request.js';
 import { deletionWords, type DeletionDisplay } from './deletion-words.js';
 
-/** 删除预览影响清单里的一行（服务器 DatabaseMaintenanceService.preview 给的） */
-export type DeletionImpactRow = {
-  table: string;
-  id?: unknown;
-  name: string;
-  action: string;
-  kind?: string;
-  fields?: string[];
-  direction?: 'in' | 'out';
-  partOf?: string;
-  keptBatch?: string;
-  removedMovements?: 'in' | 'out' | 'both';
-};
+/** 删除预览影响清单里的一行（服务器 DatabaseMaintenanceService.preview 给的，结构是 deletion-request.ts 的 impactRowSchema） */
+export type DeletionImpactRow = z.output<typeof impactRowSchema>;
 
 /** 按出现顺序数每一类有几条：[叫法, { 条数, 量词 }] */
 function tally(rows: DeletionImpactRow[], labelOf: (r: DeletionImpactRow) => string, measure: (table: string) => string) {
@@ -90,7 +81,7 @@ function deletionHeadline(
 
 export function deletionDisplay(display: DeletionDisplay) {
   const words = deletionWords(display);
-  const deletionInternalTables = new Set(Object.keys(display.tables).filter((table) => display.tables[table].internal));
+  const deletionInternalTables = new Set(Object.keys(display.tables).filter((table) => display.tables[table]?.internal));
   const deletionSummaryLabel = (r: DeletionImpactRow) => display.tables[r.table]?.summaryLabel?.(r.direction) ?? words.deletionTableLabel(r);
   const helpers = {
     ...words,

@@ -7,20 +7,19 @@ import type { Actor } from '../../../core/server/index.js';
 import { count, exists, isConstraintError, many, rehearse } from '../../../core/server/index.js';
 import { financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { FinanceService } from '../ledger/finance-service.js';
-import { entryNet, expectedVoucher, jobVoucherNet, periodJob, periodJobResult, sameNet, withdrawJob } from '../base/jobs.js';
-import { id, pageQuery, request } from '../base/query.js';
+import { entryNet, jobVoucherNet, periodJob, periodJobResult, sameNet, withdrawJob } from '../base/jobs.js';
+import { costingBody, type manual, type opening } from '../../shared/finance-bodies-reports.js';
+import { id, pageQuery } from '../base/query.js';
 import { financeFacts } from '../../../finance-facts/server/index.js';
 import { excludeArrivalMovements, unbookedVoidArrivals } from './costing-arrivals.js';
 import { invoiceAdjustments } from './costing-invoice-adjust.js';
 import { computeCosting } from './costing-compute.js';
-import { costingDetails, manual, markOf, opening, readCostingDetails, type Mark } from './costing-details.js';
+import { costingDetails, markOf, readCostingDetails, type Mark } from './costing-details.js';
 import type { Item } from './costing-month.js';
 import { costingJob, lateMovements, originsOf } from './costing-origins.js';
 import { adjacentPeriod, endOfMonth } from '../base/periods.js';
 import { readFinanceSettings } from '../base/settings.js';
 
-/** 一次计算成本最多填几行期初成本、几笔出入库金额 */
-const COSTING_INPUT_MAX = 2000;
 type Opening = z.output<typeof opening>;
 type Valuation = z.output<typeof manual>;
 
@@ -220,16 +219,7 @@ export class FinanceCosting extends FinanceService {
 
   run(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:close');
-    const v = request
-      .extend({
-        period: periodSchema,
-        opening: z.array(opening).max(COSTING_INPUT_MAX).default([]),
-        valuations: z.array(manual).max(COSTING_INPUT_MAX).default([]),
-        /** 这个月已经算过：撤回原来的（以后月份算过的一起撤回），按现在的数重算 */
-        redo: z.boolean().default(false),
-        expectedVoucherId: expectedVoucher,
-      })
-      .parse(raw);
+    const v = costingBody.parse(raw);
     return financeWrite(this.store, user, { action: 'costing.run', input: v, result: periodJobResult(costingDetails) }, () => {
       this.ledger.openPeriod(user, endOfMonth(v.period));
       if (v.redo) this.withdraw(user, v.period, v.expectedVoucherId);

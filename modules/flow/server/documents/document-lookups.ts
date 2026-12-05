@@ -2,9 +2,8 @@ import { rows } from '../../schema/rows.js';
 import type { FlowKind } from '../../shared/index.js';
 import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
-import { many } from '../../../core/server/index.js';
-import { flowEntityPrefix } from '../../../operations/shared/index.js';
-import { flowStatus } from '../../shared/index.js';
+import { archivedAmongEach, many } from '../../../core/server/index.js';
+import { flowEntity, flowKinds, flowStatus } from '../../shared/index.js';
 
 /*
  * 单据流转的轻量只读：按编号或条件只取关联编号、版本号、单号等，不组装单据视图。
@@ -13,18 +12,18 @@ import { flowStatus } from '../../shared/index.js';
 
 const PRODUCTION: FlowKind = 'production',
   ARRIVAL: FlowKind = 'arrival';
-const versionRow = rows.flow_documents.pick({ id: true, version: true, number: true, kind: true });
+const versionRow = rows.flow_documents
+  .pick({ id: true, version: true, number: true })
+  .extend({ kind: z.enum(flowKinds) });
 const versionSelect = 'SELECT id,version,number,kind FROM flow_documents';
 
+/** 带上归档没有：几种单据的归档标记一句读完（归档标记按 flowEntity(种类) 记） */
 function withArchived(store: Store, found: z.output<typeof versionRow>[]) {
-  const byKind = new Map<string, number[]>();
-  for (const { id, kind } of found) {
-    const group = byKind.get(kind) ?? [];
-    group.push(id);
-    byKind.set(kind, group);
-  }
-  const archived = new Map([...byKind].map(([kind, ids]) => [kind, store.archivedAmong(flowEntityPrefix + kind, ids)]));
-  return found.map(({ kind, ...r }) => ({ ...r, archived: Number(archived.get(kind)?.has(r.id) ?? false) }));
+  if (!found.length) return [];
+  const key = (entity: string, id: number) => JSON.stringify([entity, id]);
+  const scopes = flowKinds.map((kind) => [flowEntity(kind), found.filter((r) => r.kind === kind).map((r) => r.id)] as const);
+  const archived = new Set(archivedAmongEach(store.db, scopes).map((r) => key(r.entity, r.record_id)));
+  return found.map(({ kind, ...r }) => ({ ...r, archived: Number(archived.has(key(flowEntity(kind), r.id))) }));
 }
 
 /** 单据的版本号（含归档的），按编号排；不给种类就是全部 */

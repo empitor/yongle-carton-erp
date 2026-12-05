@@ -7,7 +7,7 @@ import { draftIds, listOrder, readableDocumentIds, skippedDocumentIds } from './
 
 /*
  * 单据列表（GET /flow）的读法：先圈候选编号、再按编号组装视图（read.ts 的 list），只看没办完的、已归档的、按日期范围筛的不整类组装；
- * 圈出来的只多不漏，列表规则（shared/flow-list.ts）再按组装好的视图逐条筛。不搜索、不按状态筛的一页在 SQL 里数、取编号（pageIds），
+ * 圈出来的只多不漏，列表规则（modules/flow/shared/flow-list.ts）再按组装好的视图逐条筛。不搜索、不按状态筛的一页在 SQL 里数、取编号（pageIds），
  * 到货、送货页“已归档”档不搜索、不按采购单筛的一页按每张的几项筛排、取编号（warehouseArchivedPage），都只组装这一页。
  * 另有这一档的张数、没做完的生产任务计数、到货行补采购单。只读，不写库。
  */
@@ -53,7 +53,7 @@ const EARLIEST = '0000-00-00',
 
 /**
  * 日期在 from～to 里的单据编号（只给了一头的只比那一头）：生产任务、送货单按计划日，别的按单据日期，
- * 和单据页的日期筛选（shared/flow-list.ts）同一个口径。生产任务、送货单的计划日就是 planned_date 列（建表时约束必有、和单据里的一致）。
+ * 和单据页的日期筛选（modules/flow/shared/flow-list.ts）同一个口径。生产任务、送货单的计划日就是 planned_date 列（建表时约束必有、和单据里的一致）。
  */
 export function datedIds(store: Store, kind: FlowKind | undefined, from?: string, to?: string) {
   const low = from ?? EARLIEST,

@@ -27,8 +27,11 @@ export const itemRow = rows.inbox_items.extend({
 export const fileRow = rows.inbox_items.pick({ file_name: true, file_mime: true }).extend({ content: rows.inbox_files.shape.content });
 const statusCount = z.object({ status: z.enum(inboxStatuses), n: z.number() });
 
-/** 一行收件给页面和助手的样子；order 是建出的订单（item-orders.ts 按这一批算好） */
-export function itemView(row: z.infer<typeof itemRow>, order: InboxOrderRef | null): InboxItem {
+/**
+ * 一行收件给页面和助手的样子；order 是建出的订单（item-orders.ts 按这一批算好），handledByName 是处理人的账号名
+ * （service.ts 按这一批查好）
+ */
+export function itemView(row: z.infer<typeof itemRow>, order: InboxOrderRef | null, handledByName: string | null): InboxItem {
   return {
     id: row.id,
     channel: row.channel,
@@ -46,6 +49,7 @@ export function itemView(row: z.infer<typeof itemRow>, order: InboxOrderRef | nu
     convertedKind: row.converted_kind,
     convertedRef: row.converted_ref,
     handledBy: row.handled_by,
+    handledByName,
     handledAt: row.handled_at,
     version: row.version,
     receivedAt: row.received_at,

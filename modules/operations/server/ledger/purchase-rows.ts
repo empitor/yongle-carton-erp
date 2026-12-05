@@ -73,7 +73,7 @@ export function purchaseHeads(store: Store, scope: PurchaseScope, include: boole
 /**
  * 把单头组装成采购单：明细、关联订单的单号、到货进度和金额。
  * received 是每条明细的已到货（千分整数，单据流转按有效到货单现算的）；不给时取明细的缓存列 received_units
- * （单据流转按有效到货单、退货维护，见 modules/flow/server/receipt-events.ts 的 syncReceivedUnits）。
+ * （单据流转按有效到货单、退货维护，见 modules/flow/server/rules/receipt-events.ts 的 syncReceivedUnits）。
  * 有明细内容读不出来的采购单：在只给人看的列表、汇总里（core 的 storedData.skipUnreadable 包住的）整张不列、待记出错记录，
  * 别处（单张、写入和写入前的校验）照常报错。
  */

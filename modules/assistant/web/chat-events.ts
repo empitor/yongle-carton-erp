@@ -4,11 +4,11 @@ import { exportFileSchema, interimSaid, readSpeaker, type AssistantSpeaker, type
 /*
  * 一次回复的事件流里各种事件带的内容（服务端 modules/assistant/server/chat/、page-bridge.ts、order-import-state.ts 发的）。
  * 事件流不走接口表，读到的是 unknown，按事件种类在这里认：页面要看的项列出来，服务端不一定带的写可选，别的键不管。
- * 注意 zod 4 里对象的 z.unknown() 键也是必填的，可能没有的要写 .optional()（tests/assistant-page-reads-server.test.ts 用服务端真实发的事件守着）。
+ * 注意 zod 4 里对象的 z.unknown() 键也是必填的，可能没有的要写 .optional()（modules/assistant/tests/assistant-page-reads-server.test.ts 用服务端真实发的事件守着）。
  * 最后的 result（整份会话）由读事件流的 readEventStream 交回；page_command 的内容由执行它的 assistant-page.ts 认。
  */
 
-/** 模型进度（shared/ai 的 AiProgress，加上重发第几次、第几轮） */
+/** 模型进度（modules/ai/shared 的 AiProgress，加上重发第几次、第几轮） */
 const progressEvent = z.object({
   stage: z.string().optional(),
   attempt: z.number().optional(),

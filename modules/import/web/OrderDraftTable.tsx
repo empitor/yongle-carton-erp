@@ -21,6 +21,8 @@ import { MappingSaveState, OrderNotices } from './OrderDraftNotices';
 
 const mainHeader = ['buyerName', 'purchaseOrderNumber', 'orderDate', 'deliveryDate'] as const;
 const mainLine: readonly string[] = ['productName', 'specification', 'quantity', 'unit', 'unitPrice'];
+/** 程序按单价和数量算的金额：表头和手机卡片上的列名 */
+const computedAmount = fieldRegistry.unitLabel('计算金额', '元');
 type Match = ReturnType<typeof useImportMatching>;
 type DraftLine = OrderDraft['lines'][number];
 /** 画一栏的输入框：明细的带哪一行、第几行 */
@@ -130,7 +132,7 @@ function OrderLines({
               <th>规格</th>
               <th>数量 / 单位</th>
               <th className="num">{fieldTitle('unitPrice')}</th>
-              <th className="num">计算金额</th>
+              <th className="num">{computedAmount}</th>
             </tr>
           </thead>
           <tbody>
@@ -155,7 +157,7 @@ function OrderLines({
                     <td className="num" data-label={fieldTitle('unitPrice')}>
                       {input('unitPrice', l.fields.unitPrice, at)}
                     </td>
-                    <td className="num aii-amount" data-label="计算金额">
+                    <td className="num aii-amount" data-label={computedAmount}>
                       {workspace.evaluation?.lineAmounts[l.id] || '待核对'}
                       <small>原文 {l.fields.statedAmount.value || '—'}</small>
                     </td>

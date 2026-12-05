@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { businessSettingsTab } from '../modules/assistant/shared/index';
 import type { SettingsTab } from '../modules/ai/shared/index';
-import { financeOnlyPageAllowed, pageHref, pageIdOf, type PageId } from '../modules/core/shared/index';
+import { financeOnlyPageAllowed, pageHref, pageIdOf, superAdminAccount, type PageId } from '../modules/core/shared/index';
 import { isFinancePage } from '../modules/finance/shared/index';
 import { importServices } from '../modules/import/web/index';
 import { inboxService } from '../modules/inbox/web/index';
 import { canEditBusiness, listen, pageRefresh, readNotice, type AuthState, type NoticeDetail, type NoticeTone } from '../modules/core/web/index';
+import { setAutoReloadPage } from './app-start';
 
 /* 外壳（App）的几件事：地址栏上的页面、导航角标、底部提示、快捷键、换账号后重新加载。 */
 
@@ -43,16 +44,11 @@ const AUTO_RELOAD_PAGES = new Set<Page>([
   // 使用说明：只读
   'guide',
 ]);
-let autoReloadHere = false;
-/** 现在显示的这一页能不能在服务器升级后自己刷新（src/main.tsx 交给 reloadAfterUpgrade；没登录时为假） */
-export const autoReloadPage = () => autoReloadHere;
-/** 登录后的外壳记下当前页面在不在 AUTO_RELOAD_PAGES；外壳卸下（退出到登录页）就不算 */
+/** 登录后的外壳记下当前页面在不在 AUTO_RELOAD_PAGES（入口经 src/app-start.ts 的 autoReloadPage 读）；外壳卸下（退出到登录页）就不算 */
 export function useAutoReloadPage(page: Page) {
   useEffect(() => {
-    autoReloadHere = AUTO_RELOAD_PAGES.has(page);
-    return () => {
-      autoReloadHere = false;
-    };
+    setAutoReloadPage(AUTO_RELOAD_PAGES.has(page));
+    return () => setAutoReloadPage(false);
   }, [page]);
 }
 
@@ -78,7 +74,7 @@ const settingsTabs: readonly (readonly [SettingsTab, string])[] = [
  * 别的账号（只读、纯财务）一个没有，侧栏也不显示“设置”。
  */
 export function settingsTabsOf(actor: NonNullable<AuthState['actor']>) {
-  if (actor.role === 'super_admin') return settingsTabs;
+  if (superAdminAccount(actor)) return settingsTabs;
   return canEditBusiness({ actor }) ? settingsTabs.filter(([key]) => key === businessSettingsTab) : [];
 }
 

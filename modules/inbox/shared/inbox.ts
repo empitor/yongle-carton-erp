@@ -77,7 +77,12 @@ export type InboxItem = {
   status: InboxStatus;
   convertedKind: ConvertedKind | null;
   convertedRef: string | null;
+  /** 处理人的账号编号 */
   handledBy: string | null;
+  /**
+   * 处理人的账号名（页面显示它）：账号删了是“已删除的账号”；没处理过是 null（还没接账号读法的几个助手入口也是 null，见 InboxService）
+   */
+  handledByName: string | null;
   handledAt: string | null;
   version: number;
   receivedAt: string;
@@ -98,7 +103,7 @@ export type InboxIncoming = {
 };
 
 /*
- * 收件箱接口收的正文和查询参数（服务端 server/inbox 按它们校验，接口表 inbox-api.ts 照它们的输入写类型）。
+ * 收件箱接口收的正文和查询参数（服务端 modules/inbox/server 按它们校验，接口表 inbox-api.ts 照它们的输入写类型）。
  */
 /** 列表筛选：处理状态、来源、关键词 */
 export const inboxFilterSchema = z.object({

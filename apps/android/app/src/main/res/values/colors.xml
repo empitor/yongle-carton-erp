@@ -3,6 +3,9 @@
     <color name="shell_dark">#FF1F3D44</color>
     <color name="offline_background">#FFF4F1EC</color>
     <color name="offline_text">#FF1F2A2E</color>
+    <!-- 离线页的“重试”：网页浅色主题的主按钮（modules/core/web/tokens.css 的 teal、on-accent）；深色模式见 values-night -->
+    <color name="offline_accent">#FF243C76</color>
+    <color name="offline_on_accent">#FFFFFDF8</color>
     <!-- 启动动画：浅色模式白底、商标浅色底版的颜色（深色模式见 values-night） -->
     <color name="splash_background">#FFFFFFFF</color>
     <color name="splash_y">#FF27407A</color>

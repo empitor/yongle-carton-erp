@@ -29,7 +29,7 @@ export const deleteThread = (id: string) =>
 /** 停止回复：告诉服务器别再往下办 */
 export const cancelReply = (id: string) => assistant('POST /assistant/threads/:id/cancel', { params: { id }, body: {} });
 
-/** 发一句话（或卡片确认、拒绝的结果）：返回回复的事件流响应，由 readEventStream（src/ui）读 */
+/** 发一句话（或卡片确认、拒绝的结果）：返回回复的事件流响应，由 readEventStream（modules/core/web）读 */
 export async function postChat(threadId: string, csrf: string, body: object, signal: AbortSignal): Promise<Response> {
   const r = await request('/api/assistant/threads/' + threadId + '/chat', {
     method: 'POST',
@@ -67,7 +67,7 @@ export const rejectPreview = (id: string) =>
 
 /**
  * 上传附件的回答（服务端 modules/assistant/server/router.ts 交回的 AssistantAttachment）。上传地址不在接口表里，回答按它核对；
- * kind、transfer 按 shared/core 列的取值收，和会话里的附件（ChatAttachment）同一个类型。
+ * kind、transfer 按 modules/core/shared 列的取值收，和会话里的附件（ChatAttachment）同一个类型。
  */
 export const chatAttachmentSchema: z.ZodType<ChatAttachment> = z.looseObject({
   id: z.string(),
@@ -117,7 +117,7 @@ export async function readAttachmentBytes(file: ChatAttachment, signal: AbortSig
 
 // ---- 记忆（只动当前账号自己的） ----
 
-/** 记忆面板一次要的全部（shared/assistant 的 MemoryView）：下面几个都返回改完后的全部记忆 */
+/** 记忆面板一次要的全部（modules/assistant/shared 的 MemoryView）：下面几个都返回改完后的全部记忆 */
 export type AssistantMemoryView = Reply<'GET /assistant/memory'>;
 /** 一条记忆。source：assistant 助手记的，manual 自己加的 */
 export type AssistantMemoryItem = AssistantMemoryView['memories'][number];
@@ -173,7 +173,7 @@ export async function speechToken(userId: string | undefined, signal: AbortSigna
   return auth.csrf;
 }
 
-/** 录音识别的回答（shared/assistant 的 SpeechResult）：只用识别出的文字 */
+/** 录音识别的回答（modules/assistant/shared 的 SpeechResult）：只用识别出的文字 */
 export const speechReplySchema = z.object({ text: z.string() });
 /** 录音交给 DeepSeek 识别，返回识别出的文字（去掉首尾空白） */
 export async function transcribe(csrf: string, pcm: ArrayBuffer, signal: AbortSignal) {

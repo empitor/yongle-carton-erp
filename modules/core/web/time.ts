@@ -2,7 +2,7 @@ import { BUSINESS_TIME_ZONE } from '../shared/index';
 
 /*
  * 系统里的时间一律按北京时间显示（工厂在宁波，业务日期也按北京时间算），不跟着浏览器所在的时区走。
- * 时区只在 shared/core 的 BUSINESS_TIME_ZONE（Asia/Shanghai）定一处。
+ * 时区只在 modules/core/shared 的 BUSINESS_TIME_ZONE（Asia/Shanghai）定一处。
  */
 
 /**

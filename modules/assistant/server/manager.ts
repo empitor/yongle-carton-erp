@@ -132,8 +132,6 @@ export class AssistantManager {
       thinking: thinkingLevel(this.registry, actor),
       ai: this.settings.status(),
       tools: this.registry.view(actor).tools,
-      toolRevision: this.registry.view().revision,
-      canManageTools: actor.role === 'super_admin',
       threads: many(
         this.store.db,
         recentThread,

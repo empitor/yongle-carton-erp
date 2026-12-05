@@ -13,10 +13,11 @@ import { FinanceEventHandling } from '../server/events/event-handling.js';
 import { FinanceInvoiceConfirm } from '../server/cash/invoice-confirm.js';
 import { maker, newSettings, postDrafts, physical, deliveryDoc, arrivalDoc, event, obligationRow, ledgerBalance, bill, arrived, confirmBlue, confirmRed } from '../../../tests/finance/finance-fixture.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
+import { flowDocumentRow } from '../../flow/tests/flow-changes-fixture.js';
 
 /** 1 号单据的日期（送货单还有计划日）：直接改写单据内容时照原样带上 */
 function documentDates(s: Store) {
-  const current = s.db.prepare('SELECT kind,date FROM flow_documents WHERE id=1').get();
+  const current = flowDocumentRow(s, 1);
   assert.ok(current);
   return current.kind === 'delivery' ? { date: current.date, plannedDate: current.date } : { date: current.date };
 }

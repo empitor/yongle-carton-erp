@@ -8,6 +8,7 @@ import { orderSchema } from '../../sales/shared/index.js';
 import { shippedByLine, shippedUnits } from '../server/documents/shipped.js';
 import { businessFixture } from '../../../tests/support/flow-fixture.js';
 import { saveDoc } from '../../../tests/support/receive-fixture.js';
+import { markArchived } from '../../core/tests/core-support-fixture.js';
 
 type Fixture = ReturnType<typeof businessFixture>;
 
@@ -97,9 +98,7 @@ test('生产任务的完工进度：已入库、待入库、开工和完工日�
     reverse(f, production(f, raw, { taskId: partly.id, good: '10', date: '2026-10-29' }).id);
     const pending = production(f, raw, { taskId: partly.id, good: '5' }, false);
     const archived = production(f, raw, { taskId: partly.id, good: '7' }, false);
-    f.store.db
-      .prepare("INSERT INTO record_lifecycle(entity,record_id,archived_at,actor_id) VALUES('flow_production',?,?,?)")
-      .run(archived.id, '2026-10-30T00:00:00.000Z', f.actor.id);
+    markArchived(f.store, 'flow_production', archived.id, f.actor, '2026-10-30T00:00:00.000Z');
     production(f, raw, { taskId: done.id, good: '50', date: '2026-10-25' });
     production(f, raw, { taskId: waiting.id, good: '3' }, false);
     production(f, raw, { taskId: null, good: '9' });

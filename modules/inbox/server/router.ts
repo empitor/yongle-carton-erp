@@ -6,7 +6,7 @@ import type { RequestAuth } from '../../core/server/index.js';
 import { AppError, route } from '../../core/server/index.js';
 import { audit, requirePermission, requireSuperAdminAccount, requireSuperModeFor } from '../../core/server/index.js';
 import { INBOX_MAX_FILE, botChannels, inboxFilterSchema, inboxStatusSchema, inboxTextSchema, type InboxApi } from '../shared/index.js';
-import { InboxService, type InboxImportUpload, type InboxOrderTarget } from './service.js';
+import { InboxService, type InboxAccounts, type InboxImportUpload, type InboxOrderTarget } from './service.js';
 import type { InboxImportLinks } from './item-orders.js';
 import { inboxChannelList, type BotManager } from './bots/manager.js';
 
@@ -20,6 +20,8 @@ import { inboxChannelList, type BotManager } from './bots/manager.js';
  */
 type InboxRouterDeps = {
   records: InboxImportLinks;
+  /** 账号的读法：处理人的编号换成名字（账号模块的出口给） */
+  accounts?: InboxAccounts;
   auth?: RequestAuth;
   imports?: InboxImportUpload;
   bots?: BotManager;
@@ -150,7 +152,7 @@ function itemRoutes({ router, on, service, imports, orders, actor, id }: InboxRo
 export function inboxRouter(store: Store, deps: InboxRouterDeps) {
   const { auth, bots } = deps;
   const router = Router(),
-    service = new InboxService(store, deps.records);
+    service = new InboxService(store, deps.records, deps.accounts);
   const routes: InboxRoutes = {
     ...deps,
     router,

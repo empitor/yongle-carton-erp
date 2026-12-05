@@ -29,7 +29,7 @@ export const arrivalTools = [
   readTool(
     {
       name: 'arrival.records',
-      description: '查到货记录（已登记的正式到货单）：采购逐行累计和剩余、合格/拒收/入库、库存流水、更正链和待核对差异。',
+      description: '查到货记录：要看已登记的正式到货单时用，给采购逐行累计和剩余、合格/拒收/入库、库存流水、更正链和待核对差异。',
       schema: arrivalQuerySchema,
     },
     (ctx, v, who) => {
@@ -52,7 +52,7 @@ export const arrivalTools = [
     {
       name: 'purchase_return.create',
       risk: 'review',
-      description: '对已入库的到货单登记采购退货：扣库存、冲减采购已到货，不记金额（以供应商发票为准）。先 purchase_return.returnable 看 lineIndex 和可退数；date、reason 用用户说的，没说先问；纸板按整张。出确认卡片，回复说待确认。',
+      description: '登记采购退货：已入库的到货单要退货时用，扣库存、冲减采购已到货，不记金额（以供应商发票为准）。先 purchase_return.returnable 看 lineIndex 和可退数；date、reason 用用户说的，没说先问；纸板按整张。出确认卡片，回复说待确认。',
       schema: returnSchema,
     },
     {
@@ -139,7 +139,7 @@ function buildReturn(ctx: ToolContext, tool: string, args: z.output<typeof retur
 
 function buildReturnReversal(ctx: ToolContext, tool: string, v: z.output<typeof reversalSchema>, actor: Actor): ToolPlan {
   // 和人工“撤销退货”一样要超级管理员模式；生成方案时就说明，不出必然失败的卡片。
-  // 进不了这个模式的账号直接说没有权限，和页面同一句（modules/flow/server/returns.ts 的 reverse）
+  // 进不了这个模式的账号直接说没有权限，和页面同一句（modules/flow/server/arrival/returns.ts 的 reverse）
   requireSuperModeFor(actor, '撤销采购退货');
   // 按主键读这张退货单（查不到 404），卡片上只列这几项
   const returns = new flowActions.PurchaseReturns(ctx.store),

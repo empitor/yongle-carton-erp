@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { AuthManager } from '../../modules/accounts/server/index.js';
-import { localAdministratorActor, count } from '../../modules/core/server/index.js';
+import { localAdministratorActor } from '../../modules/core/server/index.js';
+import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
 import { saveDoc } from '../support/receive-fixture.js';
 import { startHttp } from '../support/http-fixture.js';
 import { setup } from '../support/delete-fixture.js';
@@ -56,7 +57,7 @@ test('已确认的单据：普通编辑账号删不了，提示没有权限（�
   const plan = f.service.preview(f.selection(f.live), admin);
   f.service.delete({ ...f.selection(f.live), requestId: randomUUID(), deletionDigest: plan.digest }, admin, 'test-binding');
   assert.equal(f.exists(f.live.id), false);
-  assert.equal(count(f.store.db, "SELECT COUNT(*) FROM business_audit WHERE action='delete' AND entity='flow_task'"), 1, '删除留了审计');
+  assert.equal(auditRows(f.store, { action: 'delete', entity: 'flow_task' }).length, 1, '删除留了审计');
 });
 
 test('没有编辑权限的账号连草稿也删不了：按实际原因说缺编辑权限，不说成“已核对的单据”', () => {

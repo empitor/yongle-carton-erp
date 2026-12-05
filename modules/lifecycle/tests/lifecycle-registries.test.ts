@@ -15,6 +15,7 @@ import { fixture } from '../../../tests/support/maintenance-fixture.js';
 import { must } from '../../../tests/support/read-result.js';
 import { saveDoc } from '../../../tests/support/receive-fixture.js';
 import { copyDatabaseSchema } from '../../../tests/support/database-fixture.js';
+import { skewOrderTotal } from '../../sales/tests/sales-support-fixture.js';
 
 /** 报的是 500（程序或登记的问题），说法对得上 */
 const serverError = (pattern: RegExp) => (e: unknown) => e instanceof AppError && e.status === 500 && pattern.test(e.message);
@@ -165,7 +166,7 @@ test('删了没挂单据的记录也照样删后重算：对不上的订单合�
   try {
     const order = () => must(sales(f.store).order(f.order.id, true), '订单');
     const right = order();
-    f.store.db.prepare('UPDATE orders SET total_cents=total_cents+1 WHERE id=?').run(f.order.id);
+    skewOrderTotal(f.store, f.order.id);
     const lonely = f.base.customer({ name: '虚构无关客户' });
     f.del('customers', lonely);
     assert.equal(sales(f.store).customer(lonely.id, true), undefined);

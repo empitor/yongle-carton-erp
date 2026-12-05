@@ -27,9 +27,27 @@ export type ToolDefinition = {
 };
 type Info<S extends z.ZodType> = { name: string; description: string; schema: S };
 
-/** 执行不在 tools/ 下的工具（流程类、外加工具、财务、页面、提示词）：只按结构校验，执行方拿 args */
-export function toolSpec<S extends z.ZodType>(info: Info<S> & { risk: string }): ToolDefinition {
-  return { ...info, check: (raw) => ({ args: info.schema.parse(raw ?? {}) }) };
+/** 执行不在 tools/ 下的工具：argsOf 取回这条工具校验过的那次调用的参数（带类型），执行方不再校验 */
+export type ToolSpec<S extends z.ZodType> = ToolDefinition & { schema: S; argsOf(call: CheckedCall): z.output<S> };
+
+/** 执行不在 tools/ 下的工具（流程类、外加工具、财务、页面、提示词）：只按结构校验，执行方拿 args 或 argsOf(call) */
+export function toolSpec<S extends z.ZodType>(info: Info<S> & { risk: string }): ToolSpec<S> {
+  // 这条工具校验过的调用和校验后的参数：argsOf 只认这里登记过的调用对象
+  const checked = new WeakMap<CheckedCall, z.output<S>>();
+  return {
+    ...info,
+    check: (raw) => {
+      const args = info.schema.parse(raw ?? {}),
+        call = { args };
+      checked.set(call, args);
+      return call;
+    },
+    argsOf: (call) => {
+      const args = checked.get(call);
+      if (args === undefined) throw new Error('这次调用不是 ' + info.name + ' 校验过的。');
+      return args;
+    },
+  };
 }
 
 /** 只读工具：read 拿校验过的参数 */

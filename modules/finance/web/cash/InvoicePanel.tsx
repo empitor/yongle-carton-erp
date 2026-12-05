@@ -9,9 +9,12 @@ import {
   changeInvoiceStatus,
   confirmInvoice,
   invoiceAttachmentHref,
+  invoiceLinkOf,
   saveInvoiceLinks,
 } from './cash-api';
 import type { Steps } from '../detail';
+import { listOptions } from '../form-values';
+import { invoiceStatusChanges } from '../../shared/finance-bodies-cash';
 
 /* 发票详情：基本信息、票面金额、关联单据，和关联单据、确认红字发票、变更状态三个窗口。列表在 InvoicesTab.tsx。 */
 
@@ -98,7 +101,7 @@ function LinkDialog({ inv, links, close }: { inv: Invoice; links: readonly LinkR
       initial={{ amount: inv.gross }}
       notice="已关联单据。"
       close={close}
-      submit={(v) => saveInvoiceLinks(inv, [...keptLinks(links), v])}
+      submit={(v) => saveInvoiceLinks(inv, [...keptLinks(links), invoiceLinkOf(v)])}
     />
   );
 }
@@ -128,6 +131,13 @@ function RedConfirmDialog({ inv, close }: { inv: Invoice; close: () => void }) {
 }
 
 /** 变更发票状态：认证、不可抵扣（进项转出）、作废 */
+/** 发票能变更成的状态 */
+export const invoiceStatusOptions = listOptions(invoiceStatusChanges, {
+  certified: '已认证',
+  nondeductible: '不可抵扣（进项转出）',
+  void: '作废',
+});
+
 function StatusDialog({ inv, close }: { inv: Invoice; close: () => void }) {
   return (
     <FormDialog
@@ -140,11 +150,7 @@ function StatusDialog({ inv, close }: { inv: Invoice; close: () => void }) {
           label: '变更为',
           type: 'select',
           required: true,
-          options: [
-            ['certified', '已认证'],
-            ['nondeductible', '不可抵扣（进项转出）'],
-            ['void', '作废'],
-          ],
+          options: invoiceStatusOptions,
         },
         { name: 'date', label: '日期', type: 'date', required: true },
         {

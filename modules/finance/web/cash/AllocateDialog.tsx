@@ -44,7 +44,7 @@ function OfferButton({ line, change }: { line: Line; change: (patch: Partial<Lin
 /** 明细表的列名：电脑上是表头，手机上表头藏起来、写在每格上面（data-label，样式在 cash.css） */
 const allocHeads = {
   due: '到期日',
-  balance: '未结',
+  balance: fieldRegistry.unitLabel('未结', '元'),
   amount: fieldRegistry.unitLabel('核销', '元'),
   discount: fieldRegistry.unitLabel('优惠', '元'),
 };

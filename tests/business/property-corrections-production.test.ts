@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import fc from 'fast-check';
 import type { FlowDocView } from '../../modules/flow/shared/index.js';
-import { productSchema } from '../../modules/sales/shared/index.js';
 import { quantityUnits } from '../../modules/core/shared/index.js';
 import { businessFixture, localAdmin } from '../support/flow-fixture.js';
 import { ofKind } from '../support/receive-fixture.js';
@@ -28,8 +27,8 @@ type Done = [number, number, number];
 function setup(done: Done[]) {
   const f = businessFixture(),
     actor = f.actor;
-  const other = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构纸箱乙' }));
-  const otherStock = f.ops.saveItem({ name: '虚构成品乙', kind: 'finished', unit: '只', productId: other.id }, actor);
+  const other = f.base.product({ name: '虚构纸箱乙' });
+  const otherStock = f.base.finished(other, { name: '虚构成品乙' });
   const opening = (id: number) => {
     const it = f.ops.items(true, id)[0];
     f.ops.move(id, { action: 'in', quantity: '500', date: '2026-10-01', notes: '虚构期初', acknowledged: true, requestId: randomUUID(), expectedVersion: it.version }, actor);

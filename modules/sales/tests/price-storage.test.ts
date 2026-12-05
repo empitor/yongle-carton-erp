@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store, count, one } from '../../core/server/index.js';
 import { salesForImport, orderSchema, productSchema } from '../shared/index.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { actor } from '../../../tests/support/actor-fixture.js';
 import { legacyCents, precisionTotal, priceFromE4, priceToE4 } from '../../core/shared/index.js';
 
 const priceList = ['1.3000', '8.7800', '0.1700'],
@@ -14,10 +16,9 @@ const priceList = ['1.3000', '8.7800', '0.1700'],
 test('订单的四位单价、客户采购单号、税率、条款原样存回；四位单价乘数量合计到分（2936 元，数量 2900）', () => {
   const s = new Store(':memory:');
   try {
-    const c = salesWrites(s).createCustomer({ name: '虚构客户', contact: '', phone: '', address: '', notes: '' }),
-      p = salesWrites(s).createProduct(
-        productSchema.parse({ name: 'ES001', length: 300, width: 200, height: 150, material: '牛卡', flute: 'B楞', requirements: '粘箱', priceCents: 130, priceExact: '1.3000', customerProductCode: 'ES001' }),
-      );
+    const base = businessBase(actor, s),
+      c = base.customer(),
+      p = base.product({ name: 'ES001', length: 300, width: 200, height: 150, material: '牛卡', flute: 'B楞', requirements: '粘箱', priceCents: 130, priceExact: '1.3000', customerProductCode: 'ES001' });
     const input = orderSchema.parse({
       customerId: c.id,
       orderDate: '2026-11-01',
@@ -136,8 +137,9 @@ test('参考单价只存一份：没定价和 0 元分得开，清空价格回�
 test('订单明细单价只存一份：每条明细都有四位精确单价，精确合计按明细现算，合计的分和明细对得上', () => {
   const s = new Store(':memory:');
   try {
-    const c = salesWrites(s).createCustomer({ name: '虚构客户', contact: '', phone: '', address: '', notes: '' }),
-      p = salesWrites(s).createProduct(productSchema.parse({ name: '虚构单价纸箱' }));
+    const base = businessBase(actor, s),
+      c = base.customer(),
+      p = base.product({ name: '虚构单价纸箱' });
     const input = orderSchema.parse({
       customerId: c.id,
       orderDate: '2026-11-01',
@@ -201,8 +203,9 @@ test('订单明细单价只存一份：每条明细都有四位精确单价，�
 test('合计的分是存着的，和明细对得上；管理员直接改了数据以后重算只动对不上的；直接写库越界的都被拦', () => {
   const s = new Store(':memory:');
   try {
-    const c = salesWrites(s).createCustomer({ name: '虚构客户', contact: '', phone: '', address: '', notes: '' }),
-      p = salesWrites(s).createProduct(productSchema.parse({ name: '虚构合计纸箱' }));
+    const base = businessBase(actor, s),
+      c = base.customer(),
+      p = base.product({ name: '虚构合计纸箱' });
     const order = salesWrites(s).saveOrder(
       orderSchema.parse({
         customerId: c.id,
@@ -324,8 +327,9 @@ test('订单明细单价的精确价和分都给了：只改了一头按改的�
   const s = new Store(':memory:');
   try {
     // 和上一条结束时一样的产品：参考单价 3.0049 元（300 分）
-    const p = salesWrites(s).createProduct(productSchema.parse({ name: '虚构带回纸箱', priceExact: '3.0049' }));
-    const c = salesWrites(s).createCustomer({ name: '虚构客户', contact: '', phone: '', address: '', notes: '' });
+    const base = businessBase(actor, s);
+    const p = base.product({ name: '虚构带回纸箱', priceExact: '3.0049' });
+    const c = base.customer();
     let order = salesWrites(s).saveOrder(
       orderSchema.parse({
         customerId: c.id,

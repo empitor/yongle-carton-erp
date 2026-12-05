@@ -28,9 +28,9 @@ export type JsonView = string | number | boolean | null | readonly JsonView[] | 
 export const jsonValue = z.json();
 
 /**
- * 助手导出的一份文件：单据导出交回的导出状态（shared/documents 的 DocumentExportStatus）里页面下载、显示要用的几项。
+ * 助手导出的一份文件：单据导出交回的导出状态（modules/documents/shared 的 DocumentExportStatus）里页面下载、显示要用的几项。
  * 回复事件流的下载（effect 的 file）、消息里的导出文件（exports 的每一项）、导出卡片执行结果的 file 都是它，页面按这份结构认。
- * 共用-助手引不到 shared/documents，照那边的样子写在这里；别的键原样留着。
+ * 共用-助手引不到 modules/documents/shared，照那边的样子写在这里；别的键原样留着。
  */
 export const exportFileSchema = z.looseObject({
   exportId: z.string(),
@@ -185,11 +185,6 @@ export type ToolView = {
   status: string;
 };
 export type ToolsView = { revision: number; tools: ToolView[] };
-/** 工具清单页：多带每个工具最后一次执行的情况、能不能启停 */
-export type ToolsPage = ToolsView & {
-  canManage: boolean;
-  tools: (ToolView & { lastExecution: { state: string; at: string } | null })[];
-};
 export type PluginView = { id: string; name: string; description: string; enabled: boolean; tools: ToolView[] };
 export type PluginsView = { revision: number; plugins: PluginView[] };
 
@@ -199,7 +194,5 @@ export type AssistantStateView = {
   thinking: DeepSeekThinking;
   ai: AiStatus;
   tools: ToolView[];
-  toolRevision: number;
-  canManageTools: boolean;
   threads: { id: string; title: string; updatedAt: string }[];
 };

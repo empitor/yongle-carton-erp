@@ -1,7 +1,24 @@
 // apply-patch.mjs 的纯逻辑部分：路径和设置的解析、补丁锁、回滚时业务库怎么处理（换回配置库在 patch-rollback.mjs）。
 // 只用 Node 自带模块，不引 server 代码（补丁脚本和它一起上传到服务器、单独运行）。测试直接导入这个文件。
-import { closeSync, openSync, readFileSync, rmSync, statSync, writeSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, realpathSync, rmSync, statSync, writeSync } from 'node:fs';
 import { posix } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+/**
+ * erp.env 没写 PORT 时服务监听的端口：照程序的 DEFAULT_PORT（server/local-service.ts）另写一份（补丁脚本不引 server 代码），
+ * tests/core/local-service.test.ts 核对两边一样。
+ */
+export const DEFAULT_PORT = 3001;
+
+/** 脚本是不是被直接运行的（测试导入时不是）：apply-patch.mjs、patch-server.mjs 共用，传入调用方自己的 import.meta */
+export function ranDirectly(meta) {
+  if (typeof meta.main === 'boolean') return meta.main;
+  try {
+    return !!process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === meta.url;
+  } catch {
+    return false;
+  }
+}
 
 export const app = '/opt/yongle-carton-erp';
 export const service = 'yongle-carton-erp';

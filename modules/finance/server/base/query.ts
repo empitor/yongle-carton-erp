@@ -1,26 +1,19 @@
 import { rows as tableRows } from '../../schema/rows.js';
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
-import { centsSchema, requestIdSchema, versionSchema } from '../../shared/index.js';
-import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, dateSchema } from '../../../core/shared/index.js';
+import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../../core/shared/index.js';
 import type { FinanceEntry } from '../../shared/index.js';
 import { clampPage, one, storedData } from '../../../core/server/index.js';
 import { financeError } from './core.js';
-import { obligationKinds } from './stored-values.js';
 
-/** 名称、说明这类短文字最多几个字 */
-const LABEL_MAX = 200;
+// 写接口正文的几样规则定义在 modules/finance/shared/finance-inputs.ts（接口表也引），财务服务端照旧从这里引
+export { edit, label, partyId, partyKind, range, request } from '../../shared/finance-inputs.js';
+
 /** 列表按状态筛时状态文字最多几个字 */
 export const STATUS_FILTER_MAX = 30;
 
+/** 路径参数、查询参数里的编号（文字转成数）；正文里的编号用 modules/finance/shared/finance-inputs.ts 的 bodyId，只收数 */
 export const id = z.coerce.number().int().positive();
-export const money = centsSchema.positive();
-export const label = z.string().trim().min(1).max(LABEL_MAX);
-export const request = z.strictObject({ requestId: requestIdSchema });
-export const edit = request.extend({ version: versionSchema });
-export const range = z.object({ from: dateSchema, to: dateSchema }).refine((v) => v.from <= v.to);
-export const partyKind = z.enum(obligationKinds);
-export const partyId = z.string().trim().min(1).max(100);
 const listQuery = z.object({
   page: id.default(1),
   pageSize: id.max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),

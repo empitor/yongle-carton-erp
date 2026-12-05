@@ -8,12 +8,13 @@ import assert from 'node:assert/strict';
 const completed = z.looseObject({ results: z.array(z.looseObject({})) });
 import { randomUUID } from 'node:crypto';
 import { autoConfirmAssistant } from '../../../tests/support/assistant-fixture.js';
-import { localAdministratorActor, count as countOf } from '../../core/server/index.js';
+import { localAdministratorActor } from '../../core/server/index.js';
 import { today } from '../../core/shared/index.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { asList, field } from '../server/chat/result-fields.js';
 import type { AssistantManager } from '../server/manager.js';
 import { actor, superActor } from '../../../tests/support/actor-fixture.js';
+import { movementRows } from '../../operations/tests/stock-changes-fixture.js';
 const request = (name: string, args: Record<string, unknown>) => ({ message: '', toolCalls: [{ name, args }] });
 /** 用户说了的完工事实：完工日期和每个任务的实际良品、废品（全部做完、100%良品）。助手登记完工这两项必填。 */
 const completionFacts = (f: { manager: AssistantManager }) => ({
@@ -48,7 +49,7 @@ function setup() {
   const arrival = flow.save('arrival', { date: today(), supplierId: supplier.id, reference: 'FICTION-ARRIVAL', lines: [{ stockId: item.id, purchaseLineId: purchase.lines[0].id, item: raw, ...priced }] }, who);
   base.check(arrival);
   products.forEach((p, i) => flow.save('task', { date: today(), productId: p.id, quantity: String(quantities[i]), unit: '只', orderIds: [order.id] }, who));
-  return { ...f, manager: f.manager, who, send: (text: string) => f.manager.chat(t.id, f.input(text, randomUUID()), who, 'real-session', () => {}, () => who) };
+  return { ...f, manager: f.manager, who, base, send: (text: string) => f.manager.chat(t.id, f.input(text, randomUUID()), who, 'real-session', () => {}, () => who) };
 }
 
 test('所有生产任务100%良品，整批547张共享领料完工入库，自动创建成品档案且幂等', async () => {
@@ -178,7 +179,7 @@ test('无效完工分配、库存不足整批不写，成品入这个产品唯�
     assert.equal(f.manager.tools.flow.list('production').length, 0);
     assert.equal(f.manager.tools.ops.items().filter((i) => i.kind === 'finished').length, 0);
     const task = f.manager.tools.flow.list('task')[0];
-    const first = f.manager.tools.ops.saveItem({ name: '虚构待选成品A', kind: 'finished', unit: task.unit, productId: task.productId }, actor);
+    const first = f.base.finished({ id: Number(task.productId) }, { name: '虚构待选成品A', unit: task.unit });
     const valid = { ...args, materials: [{ unit: '张', issued: '547' }] };
     // 入哪个成品库存由产品决定，工具参数里没有“指定成品库存”这一项
     assert.throws(
@@ -220,7 +221,7 @@ test('无效完工分配、库存不足整批不写，成品入这个产品唯�
 test('助手登记完工可以只登记、稍后核对入库：和直接入库同样拆分，存成待入库不动库存，之后逐张核对入库', async () => {
   const f = setup();
   try {
-    const count = () => countOf(f.store.db, 'SELECT COUNT(*) AS n FROM stock_movements');
+    const count = () => movementRows(f.store).length;
     const movements = count();
     const args = {
       allActive: true,

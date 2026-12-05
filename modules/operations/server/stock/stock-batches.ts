@@ -14,7 +14,7 @@ import { requireFlowHooks, type ProductionFact } from '../registry.js';
 const RECENT_DEPLETED = 20;
 
 type Entry = ReturnType<typeof stockBatches>['entries'][number];
-/** 推算批次用的一笔流水（shared/business 的 BatchMovement），加上其他入库显示的备注和登记人 */
+/** 推算批次用的一笔流水（modules/operations/shared/stock-batches.ts 的 BatchMovement），加上其他入库显示的备注和登记人 */
 type Movement = {
   id: string;
   seq: number;
@@ -44,7 +44,7 @@ const movementRow = rows.stock_movements.pick({
   notes: true,
   actor_name: true,
 });
-/** 修订记录里改写前那一行流水（整行，见 server/operations 的 recordMovementRevision）：只看来源 */
+/** 修订记录里改写前那一行流水（整行，见 modules/operations/server 的 recordMovementRevision）：只看来源 */
 const revisedSource = rows.stock_movements.pick({ source_kind: true, source_id: true });
 
 /** 这个库存品的全部流水（推算批次用）；其他入库显示“原因”“操作人”用它的备注和登记人 */

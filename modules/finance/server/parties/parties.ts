@@ -2,21 +2,11 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
 import { count, many, one, parsePaging, storedData, type Actor } from '../../../core/server/index.js';
-import { accountCodeSchema, centsSchema, partyTaxRate, requestIdSchema, storedTaxModes, termTypes, versionSchema } from '../../shared/index.js';
 import { dateSchema, today } from '../../../core/shared/index.js';
 import { FinanceService } from '../ledger/finance-service.js';
-import {
-  dayOfMonth,
-  dueDate,
-  installments,
-  partyTerms,
-  readTermOptions,
-  termDays,
-  termMonths,
-  termOptions,
-  termsSnapshotText,
-} from './terms.js';
-import { edit, entry, id, label, money, pageQuery, readablePageQuery, request, row } from '../base/query.js';
+import { dueDate, installments, partyTerms, readTermOptions, termsSnapshotText } from './terms.js';
+import { badDebtBody, obligationBody, termsBody } from '../../shared/finance-bodies-parties.js';
+import { entry, id, pageQuery, readablePageQuery, row } from '../base/query.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite, requirePartyName } from '../base/core.js';
 import { financeFacts } from '../../../finance-facts/server/index.js';
 import { financeTemplate } from '../base/template.js';
@@ -29,23 +19,9 @@ import { readFinanceSettings } from '../base/settings.js';
 
 const partyKind = z.enum(partyKinds);
 const kind = z.enum(obligationKinds);
-const terms = z
-  .strictObject({
-    kind: partyKind,
-    partyId: z.number().int().positive(),
-    // none 是“没有约定”：到期日留空，和压 0 天（当天到期）分开存
-    termType: z.enum(termTypes).default('days'),
-    termDays: termDays.optional(),
-    termMonths: termMonths.optional(),
-    paymentDay: dayOfMonth.optional(),
-    cutoffDay: dayOfMonth.nullable().default(null),
-    options: termOptions.optional(),
-    creditLimit: centsSchema.nullable().default(null),
-    taxRate: partyTaxRate.nullable().optional(),
-    taxMode: z.enum(storedTaxModes).nullable().optional(),
-    version: versionSchema.optional(),
-    requestId: requestIdSchema,
-  })
+/** 一个单位的账期：正文加地址里的客户还是供应商、单位编号 */
+const terms = termsBody
+  .extend({ kind: partyKind, partyId: z.number().int().positive() })
   .refine(
     (v) =>
       v.termType === 'none' ||
@@ -104,15 +80,7 @@ export class FinanceParties extends FinanceService {
   badDebt(actor: Actor | null, rawId: unknown, raw: unknown) {
     const user = financeActor(actor, 'finance:edit'),
       key = id.parse(rawId);
-    const v = edit
-      .extend({
-        kind: z.enum(['writeoff', 'provision']),
-        date: dateSchema,
-        amount: money,
-        reason: label,
-        counterAccount: accountCodeSchema.optional(),
-      })
-      .parse(raw);
+    const v = badDebtBody.parse(raw);
     const input = { ...v, key };
     return financeWrite(this.store, user, { action: 'bad-debt', input, result: rows.fin_bad_debts }, () => {
       const db = this.store.db;
@@ -188,17 +156,7 @@ export class FinanceParties extends FinanceService {
 
   create(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:edit');
-    const v = request
-      .extend({
-        kind,
-        partyId: id,
-        date: dateSchema,
-        dueDate: dateSchema.nullable().optional(),
-        amount: money,
-        description: label,
-        counterAccount: accountCodeSchema,
-      })
-      .parse(raw);
+    const v = obligationBody.parse(raw);
     if (v.dueDate && v.dueDate < v.date) financeError('到期日不得早于单据日期。');
     return financeWrite(this.store, user, { action: 'obligations.create', input: v, result: rows.fin_obligations }, () => {
       const db = this.store.db,

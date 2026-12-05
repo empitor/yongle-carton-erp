@@ -5,7 +5,7 @@ import { financeKit, shotsDir } from './finance-kit.mjs';
 const out = shotsDir;
 const { context, page, consoleErrors } = await openChrome({ width: 1440, height: 900 });
 await login(page);
-const { dlg, field, text, pick, combo, save, postAll } = financeKit(page);
+const { dlg, field, text, pick, combo, save, postAll, addAsset } = financeKit(page);
 const log = (...a) => console.log(...a);
 let n = 400;
 const shot = async (label) => {
@@ -105,18 +105,7 @@ await shot('advance-done');
 await postAll();
 
 // E 固定资产新增 → 处置
-await go(page, '#finance-costs?tab=assets');
-await page.getByRole('button', { name: '新建固定资产' }).click();
-await page.waitForTimeout(400);
-await text('编号', 'FICT-A1');
-await text('名称', '虚构设备');
-await text('类别', '设备');
-await text('部门', '虚构部门');
-await text('原值', '1200');
-await text('使用月数', '12');
-await combo('折旧费用科目', '560205');
-await combo('付款科目', '1002');
-await save('保存资产');
+await addAsset();
 await postAll();
 await go(page, '#finance-costs?tab=assets');
 await page.waitForTimeout(500);

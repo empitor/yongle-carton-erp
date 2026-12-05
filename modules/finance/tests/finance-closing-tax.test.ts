@@ -1,4 +1,4 @@
-// 月末税费计提怎么算（modules/finance/server/closing-tax.ts 的 taxPlan）：附加税、所得税的分录和缺税率时的提示。全部虚构数据，内存库。
+// 月末税费计提怎么算（modules/finance/server/reports/closing-tax.ts 的 taxPlan）：附加税、所得税的分录和缺税率时的提示。全部虚构数据，内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Store } from '../../core/server/index.js';

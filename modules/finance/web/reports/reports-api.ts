@@ -2,6 +2,7 @@ import { call } from '../../../core/web/index';
 import { finRead, finWritten, requestId, type FinanceWrites, type FinQuery, type FinRequest } from '../fin-api';
 import { accruePayroll, depreciate, type PeriodJobExtra } from '../costs/costs-api';
 import type { SubmitValues } from '../form-values';
+import { filled, numbered } from '../submit-pick';
 
 /*
  * 报表结账的请求：月末几步（折旧、工资和费用资产页同一个提交）、结账、反结账、预算，
@@ -48,5 +49,15 @@ export const reopenPeriod = (period: string, reason: string, version: number) =>
 export const listBudgets = (query: FinQuery<'GET /finance/budgets'> & PageQuery) =>
   finRead('GET /finance/budgets', { query });
 /** 保存一个科目这个月的预算；改已有的带上版本 */
-export const saveBudget = (values: SubmitValues & { period: string; version?: number }) =>
-  finWritten(send('PUT /finance/budgets', { body: { requestId: requestId(), ...values } }));
+export const saveBudget = (values: SubmitValues, period: string, version?: number) =>
+  finWritten(
+    send('PUT /finance/budgets', {
+      body: {
+        requestId: requestId(),
+        accountCode: filled(values.accountCode, '科目'),
+        amount: numbered(values.amount, '金额'),
+        period,
+        version,
+      },
+    }),
+  );

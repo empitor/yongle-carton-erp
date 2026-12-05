@@ -3,13 +3,9 @@ import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
 import { exists, many, one, parseStoredJson, storedData, type Actor, type Store } from '../../../core/server/index.js';
 import { accountCodeSchema, templatePartyAccounts, templateTitles } from '../../shared/index.js';
+import { templateBody, templateMapping } from '../../shared/templates.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from './core.js';
-import { edit, label } from './query.js';
 
-/** 模板里一项用途的名字最长几个字 */
-const FIELD_NAME_MAX = 40;
-/** fin_templates.mapping：用途 → 科目编码。保存时按它收，读出来也按它解析 */
-const templateMapping = z.record(z.string().max(FIELD_NAME_MAX), accountCodeSchema);
 /** 凭证模板的样子：名称、版本、各项对应的科目 */
 const templateView = rows.fin_templates.pick({ name: true, version: true }).extend({ mapping: templateMapping });
 type TemplateView = z.output<typeof templateView>;
@@ -58,7 +54,7 @@ export class FinanceTemplates {
 
   save(actor: Actor | null, raw: unknown): TemplateView {
     const user = financeActor(actor, 'finance:close');
-    const input = edit.extend({ name: label, mapping: templateMapping }).parse(raw);
+    const input = templateBody.parse(raw);
     return financeWrite(this.store, user, { action: 'templates.update', input, result: templateView }, () => {
       const db = this.store.db;
       const get = () => {

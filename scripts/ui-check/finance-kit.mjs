@@ -124,6 +124,25 @@ async function checkEventsLinkVia(page, closing) {
   }
 }
 
+/**
+ * 在固定资产页签点“新建固定资产”，填一项虚构设备（FICT-A1，原值 1200、用 12 个月，
+ * 折旧进 560205、从 1002 付款）并保存；记账由调用方接着做
+ */
+async function addAssetVia(page, { text, combo, save }) {
+  await go(page, '#finance-costs?tab=assets');
+  await page.getByRole('button', { name: '新建固定资产' }).click();
+  await page.waitForTimeout(400);
+  await text('编号', 'FICT-A1');
+  await text('名称', '虚构设备');
+  await text('类别', '设备');
+  await text('部门', '虚构部门');
+  await text('原值', '1200');
+  await text('使用月数', '12');
+  await combo('折旧费用科目', '560205');
+  await combo('付款科目', '1002');
+  await save('保存资产');
+}
+
 export function financeKit(page) {
   const dlg = () => page.locator('[role="dialog"][aria-modal="true"]').last();
   const modals = () => page.locator('[role="dialog"][aria-modal="true"]').count();
@@ -199,6 +218,7 @@ export function financeKit(page) {
     for (let i = 0; i < 20; i++)
       if (!(await must('读资料检查', fin('GET', `/reports/readiness?period=${period}`))).unsynced) return;
   };
+  const addAsset = () => addAssetVia(page, { text, combo, save });
   const books = { fin, must, sync, postAll };
   const openBooks = () => openBooksVia(books);
   const prepareBooks = () => prepareBooksVia(books);
@@ -207,7 +227,7 @@ export function financeKit(page) {
   const bookPending = () => bookPendingVia(books);
   const confirmArrival = (reference, line) => confirmArrivalVia(page, reference, line);
   return {
-    dlg, modals, field, text, pick, combo, closed, save, confirmDialog, fin, must, postAll, refresh, sync,
+    dlg, modals, field, text, pick, combo, closed, save, confirmDialog, fin, must, postAll, refresh, sync, addAsset,
     openBooks, prepareBooks, prepareReceipt, checkEventsLink, bookPending, confirmArrival,
   };
 }

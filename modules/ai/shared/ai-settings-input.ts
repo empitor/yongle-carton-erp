@@ -7,9 +7,11 @@ export const CONCURRENCY = { min: 1, max: 6, initial: 3 } as const;
 export const concurrencySchema = z.number().int().min(CONCURRENCY.min).max(CONCURRENCY.max);
 const API_KEY_MAX_CHARS = 4096;
 /** 每次改设置都带打开页面时的版本号，别的页面先改过就拒绝 */
-export const aiRevisionSchema = z.strictObject({ expectedRevision: z.number().int().nonnegative() });
-export const aiKeySchema = aiRevisionSchema.extend({
-  apiKey: z.string().trim().min(1).max(API_KEY_MAX_CHARS),
-});
-export const aiKeyDeleteSchema = aiRevisionSchema.extend({ confirmed: z.literal(true) });
-export const aiPreferencesSchema = aiRevisionSchema.extend({ recognitionConcurrency: concurrencySchema });
+const aiRevisionSchema = z.strictObject({ expectedRevision: z.number().int().nonnegative() });
+/** 几个写接口的正文：只有设置页的服务端（settings-manager.ts）用，合成一个出口 */
+export const aiSettingsInput = {
+  aiRevisionSchema,
+  aiKeySchema: aiRevisionSchema.extend({ apiKey: z.string().trim().min(1).max(API_KEY_MAX_CHARS) }),
+  aiKeyDeleteSchema: aiRevisionSchema.extend({ confirmed: z.literal(true) }),
+  aiPreferencesSchema: aiRevisionSchema.extend({ recognitionConcurrency: concurrencySchema }),
+};

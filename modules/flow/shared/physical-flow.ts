@@ -17,7 +17,7 @@ type FlowStatus = (typeof flowStatus)[keyof typeof flowStatus];
  * 前缀常量 flowEntityPrefix 定义在 operations/movement-filters.ts。
  */
 export const flowEntity = <K extends FlowKind>(kind: K): `${typeof flowEntityPrefix}${K}` => `${flowEntityPrefix}${kind}`;
-/** 单据存的状态的叫法（建表的枚举，tests/schema-constraints.test.ts 比对）；给人看的叫法按单据种类，见 storedFlowStatusName */
+/** 单据存的状态的叫法（建表的枚举，tests/checks/schema-constraints.test.ts 比对）；给人看的叫法按单据种类，见 storedFlowStatusName */
 export const flowStates: Record<string, string> = {
   draft: '待核对',
   confirmed: '已确认',
@@ -57,7 +57,7 @@ export function flowStatusLabel(doc: {
   if (doc.status !== 'confirmed') return flowStates[doc.status] || doc.status;
   // 送货：出库后“送货中”，客户收到后“已送达”
   if (doc.kind === 'delivery') return doc.deliveredAt ? '已送达' : '送货中';
-  // 生产任务：登记了完工单就算开工（待核对入库的也算，和 modules/flow/server/read.ts 的 taskUntouched 同一口径）
+  // 生产任务：登记了完工单就算开工（待核对入库的也算，和 modules/flow/server/documents/read.ts 的 taskUntouched 同一口径）
   if (doc.kind === 'task') {
     const done = quantityUnits(doc.completed || '0'),
       waiting = quantityUnits(doc.pendingCompleted || '0'),
@@ -134,7 +134,7 @@ const optionalId = (what: string) => chosenId(what, true).nullable().default(nul
 /** 完工单的机台操作（说明编辑也用它） */
 export const operatorText = z.string().trim().min(1, '请填写机台操作').max(100);
 const text = arrivalInput.noteText.default('');
-// 更正关系（correctionOf、replacedBy）只由更正（modules/flow/server/correction.ts）写，单据输入里不收
+// 更正关系（correctionOf、replacedBy）只由更正（modules/flow/server/correction/correction.ts）写，单据输入里不收
 const base = { date: dateSchema, notes: text };
 export const arrivalLineSchema = z.object({
   stockId: optionalId('库存品'),
@@ -173,7 +173,7 @@ export const arrivalSchema = z
  * 库里的到货单内容：和 arrivalSchema 只差一处，明细数量可以是 0。到货更正能把某一行改成 0（这一行其实没到货），
  * 替代单里就留着这一行，以后还能再更正回来；这样的单据要读得出来，管理员也要改得了。
  * flowInput 用这一份；新登记、待入库的到货单每行必须大于 0，由服务端保存时按 arrivalSchema 拦
- * （modules/flow/server/validate.ts 的 documentInput）。
+ * （modules/flow/server/rules/validate.ts 的 documentInput）。
  */
 const arrivalDocumentSchema = z
   .object({
@@ -251,7 +251,7 @@ type FlowInputs = {
   delivery: z.output<typeof deliverySchema>;
 };
 // 生产任务的单位存成“只”（“个”、没写都算“只”）；到货明细的单位存成“张”（空、没写都算“张”）。
-// 归一后仍是别的单位的原样返回，由服务端 modules/flow/server/validate.ts 的 documentInput 拒收
+// 归一后仍是别的单位的原样返回，由服务端 modules/flow/server/rules/validate.ts 的 documentInput 拒收
 const inputOf: { [K in FlowKind]: (raw: unknown) => FlowInputs[K] } = {
   arrival: (raw) => {
     const v = arrivalDocumentSchema.parse(raw);

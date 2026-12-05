@@ -6,7 +6,7 @@ export type UploadJob = { slot: AttachmentSlot; file: File; threadId: string; ac
 /**
  * 聊天附件的上传排队：一份传完再传下一份（upload 自己接住出错，不往外抛）。
  * 每份传到哪段会话在排进来时就定好，排到它时不再去读“当前会话”：那时可能已经换了账号、会话清掉了，
- * 读空了会抛错，排在后面的就再也不传了。不依赖 React，测试里直接调（tests/assistant-upload-queue.test.ts）。
+ * 读空了会抛错，排在后面的就再也不传了。不依赖 React，测试里直接调（modules/assistant/tests/assistant-upload-queue.test.ts）。
  */
 export function uploadQueue(upload: (job: UploadJob) => Promise<void>) {
   let tail: Promise<void> = Promise.resolve();

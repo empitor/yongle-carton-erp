@@ -1,4 +1,4 @@
-// 列表的筛选和分页（modules/core/server/http/paging.ts、modules/sales/server/record-lists.ts、modules/operations/server/party-links.ts）：
+// 列表的筛选和分页（modules/core/server/http/paging.ts、modules/sales/server/record-lists.ts、modules/operations/server/ledger/party-links.ts）：
 // 流水的日期范围、接口组合筛选、分页统计，产品和库存按客户、供应商筛，页面和助手同一套。内存库、虚构数据。
 import { salesWrites } from '../support/sales-writes.js';
 import { pageActor, actor as assistantActor } from '../support/actor-fixture.js';
@@ -22,6 +22,8 @@ import { Pagination, TableRegion } from '../../modules/core/web/index.js';
 import { toolsOf } from '../support/assistant-fixture.js';
 import { stockIdsOfParty } from '../../modules/operations/server/index.js';
 import { OperationsService } from '../../modules/operations/server/index.js';
+import { archiveMarks, auditRows } from '../../modules/core/tests/core-support-fixture.js';
+import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { receiveLines } from '../support/receive-fixture.js';
 import { readAs } from '../support/read-result.js';
 import { catalogItems } from '../../src/palette-items.js';
@@ -188,9 +190,9 @@ function movementHistory() {
 
 /** 库里会被写的几张表和库存品的样子：查询前后要一模一样 */
 const tablesOf = (store: Store) => ({
-  movements: store.db.prepare('SELECT * FROM stock_movements ORDER BY rowid').all(),
-  audit: store.db.prepare('SELECT * FROM business_audit ORDER BY rowid').all(),
-  life: store.db.prepare('SELECT * FROM record_lifecycle ORDER BY rowid').all(),
+  movements: movementRows(store),
+  audit: auditRows(store),
+  life: archiveMarks(store),
   items: new OperationsService(store).items(),
 });
 

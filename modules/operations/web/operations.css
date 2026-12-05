@@ -324,11 +324,13 @@
 }
 /* 深色主题里卡片和浅灰块本来只差一点，按上面的比例混出来的已发完块几乎和卡片一样：
    深色里改成不填底、虚线细边（和“其他入库”已发完的一样），和填了底的在库批次、和卡片都分得开。
-   边框占的 1px 从内边距里扣，块的大小不变。 */
-:root[data-theme='dark'] .pur-batch.is-depleted:not(.is-other) {
-  padding: var(--space-sm) var(--space-md);
-  border: 1px dashed var(--border-strong);
-  background: transparent;
+   边框占的 1px 从内边距里扣，块的大小不变。打印按浅色排（tokens.css），这条也只在屏幕上用。 */
+@media screen {
+  :root[data-theme='dark'] .pur-batch.is-depleted:not(.is-other) {
+    padding: var(--space-sm) var(--space-md);
+    border: 1px dashed var(--border-strong);
+    background: transparent;
+  }
 }
 .pur-batches-done {
   margin-top: var(--space-lg);

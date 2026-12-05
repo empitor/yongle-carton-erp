@@ -1,5 +1,5 @@
 // 公网 DNS 兜底（modules/inbox/server/bots/public-dns.ts 的 publicDns）：只问固定的 1.1.1.1、只问 A 记录；
-// 不通、超时、回答过大、回答不对都报中文原因。https.request 换成本地替身（tests/https-request-fake.ts），不连网。
+// 不通、超时、回答过大、回答不对都报中文原因。https.request 换成本地替身（tests/import/https-request-fake.ts），不连网。
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import https from 'node:https';

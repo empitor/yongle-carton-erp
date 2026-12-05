@@ -1,10 +1,9 @@
-import { rows } from '../support/table-rows.js';
 // 采购库存接口测试（purchasing-http.test.ts）的准备：起服务、建一套虚构档案和订单，发请求的几种写法。
 // 回答按 shared/business 的视图结构（采购单、库存品、订货单、单据、删除影响）读；只取几项的用 readAs，别的项原样留着。内存库、虚构数据。
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store, one } from '../../modules/core/server/index.js';
+import { Store } from '../../modules/core/server/index.js';
 import { OperationsService } from '../../modules/operations/server/index.js';
 import '../../modules/flow/server/index.js';
 import { batchRowKey, operationsForFlow, purchaseViewSchema, stockItemViewSchema, type PurchaseView } from '../../modules/operations/shared/index.js';
@@ -12,6 +11,7 @@ import { flowViewSchema } from '../../modules/flow/shared/index.js';
 import { lifecycleForAssistant } from '../../modules/lifecycle/shared/index.js';
 import { startHttp } from '../support/http-fixture.js';
 import { readAs } from '../support/read-result.js';
+import { addAccount } from '../../modules/accounts/tests/accounts-support-fixture.js';
 
 export const password = 'Fictional-operations-password-123';
 
@@ -61,11 +61,7 @@ type Good = ReturnType<typeof succeeder>;
 
 /** 一个没有业务权限的账号（密码和管理员一样），登录后返回 cookie */
 async function reader(h: Http) {
-  const row = one(h.auth.db, rows.users.pick({ salt: true, password_hash: true }), 'SELECT * FROM users LIMIT 1');
-  if (!row) throw new Error('测试数据：账号库里还没有管理员');
-  h.auth.db
-    .prepare('INSERT INTO users(id,name,salt,password_hash,permissions,role) VALUES(?,?,?,?,?,?)')
-    .run(randomUUID(), '只读', row.salt, row.password_hash, '[]', 'admin');
+  addAccount(h.auth.db, { name: '只读', password, permissions: [], role: 'admin' });
   return h.login('只读', password);
 }
 

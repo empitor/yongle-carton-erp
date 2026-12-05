@@ -242,7 +242,6 @@ export function FlowActionDialog({
       size="md"
       close={close}
       busy={busy}
-      danger
       footer={
         <EditorFooter>
           {/* 这一步本身就是“取消这次××”时，退出写“不取消”，免得两个“取消”挨着分不清 */}

@@ -1,47 +1,19 @@
 import { rows } from '../../schema/rows.js';
 /** 发票：录入、列表、详情、关联往来、进项认证和转出、作废。确认发票见 invoice-confirm.ts。 */
 import { z } from 'zod';
-import { dateSchema } from '../../../core/shared/index.js';
-import { positiveQuantity, quantityUnits } from '../../../core/shared/index.js';
-import { accountCodeSchema, periodSchema } from '../../shared/index.js';
+import { quantityUnits } from '../../../core/shared/index.js';
+import { periodSchema } from '../../shared/index.js';
 import { count, exists, many, one, type Actor } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite, requirePartyName } from '../base/core.js';
 import { expectSum, sumRow } from '../base/finance-rows.js';
 import { assertInvoiceableObligation, invoiceDetail, invoiceDetailSchema, reissueCapacity, saleInvoiceRoom } from './invoice-rules.js';
 import { FinanceService } from '../ledger/finance-service.js';
-import { dateOrder, STATUS_FILTER_MAX, edit, entry, id, label, money, pageQuery, request, row } from '../base/query.js';
-import { percentage } from '../base/amounts.js';
+import { dateOrder, STATUS_FILTER_MAX, entry, id, pageQuery, row } from '../base/query.js';
 import { invoiceDirections } from '../base/stored-values.js';
+import { invoiceBody, invoiceFields, invoiceLinksBody, invoiceStatusBody } from '../../shared/finance-bodies-cash.js';
 
-/** 纳税人识别号最多几个字 */
-const TAX_ID_MAX = 40;
-/** 一张发票最多关联几笔往来 */
-const LINKS_MAX = 200;
 
 const direction = z.enum(invoiceDirections);
-const invoiceFields = z.strictObject({
-  direction,
-  type: label,
-  number: label,
-  date: dateSchema,
-  partyId: id,
-  taxId: z.string().trim().max(TAX_ID_MAX).default(''),
-  net: z.number().int(),
-  rate: percentage,
-  tax: z.number().int(),
-  gross: z.number().int(),
-  originalId: id.optional(),
-  attachmentId: id.optional(),
-});
-const link = z
-  .strictObject({
-    obligationId: id,
-    amount: money,
-    estimateAmount: money.optional(),
-    quantity: positiveQuantity.optional(),
-    unit: label.optional(),
-  })
-  .refine((v) => !!v.quantity === !!v.unit, '发票数量和单位须一起填写。');
 type InvoiceFields = z.infer<typeof invoiceFields>;
 
 /** 不含税金额 + 税额 = 价税合计，都不是 0，正负方向一致（税额是 0 的不看它的方向） */
@@ -119,7 +91,7 @@ export class FinanceInvoices extends FinanceService {
 
   create(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:edit'),
-      v = invoiceFields.extend({ requestId: request.shape.requestId }).parse(raw);
+      v = invoiceBody.parse(raw);
     return financeWrite(this.store, user, { action: 'invoice.create', input: v, result: rows.fin_invoices }, () => this.add(user, v));
   }
 
@@ -161,7 +133,7 @@ export class FinanceInvoices extends FinanceService {
   link(actor: Actor | null, rawId: unknown, raw: unknown) {
     const user = financeActor(actor, 'finance:edit'),
       key = id.parse(rawId);
-    const v = edit.extend({ links: z.array(link).max(LINKS_MAX) }).parse(raw);
+    const v = invoiceLinksBody.parse(raw);
     return financeWrite(this.store, user, { action: 'invoice.link', input: { ...v, key }, result: invoiceDetailSchema }, () => {
       const before = this.get(user, key),
         invoice = before.invoice;
@@ -209,14 +181,7 @@ export class FinanceInvoices extends FinanceService {
   status(actor: Actor | null, rawId: unknown, raw: unknown) {
     const user = financeActor(actor, 'finance:edit'),
       key = id.parse(rawId);
-    const v = edit
-      .extend({
-        status: z.enum(['certified', 'nondeductible', 'void']),
-        date: dateSchema,
-        counterAccount: accountCodeSchema.optional(),
-        reason: label,
-      })
-      .parse(raw);
+    const v = invoiceStatusBody.parse(raw);
     return financeWrite(this.store, user, { action: 'invoice.status', input: { ...v, key }, result: rows.fin_invoices }, () => {
       const before = row(this.db, 'fin_invoices', key);
       checkVersion(before, v.version);

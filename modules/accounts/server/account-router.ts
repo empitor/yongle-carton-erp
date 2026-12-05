@@ -7,7 +7,7 @@ import {
   emptyBodySchema,
   requestApproveSchema,
 } from '../shared/index.js';
-import type { AccountLevel } from '../../core/shared/index.js';
+import { superAdminAccount, type AccountLevel } from '../../core/shared/index.js';
 import { accountRows, levelGrant } from './account-db.js';
 import {
   AppError, exists, isLocalAdministrator, notFound, one, requireSignedIn, splitPassword,
@@ -27,7 +27,7 @@ type AccountRequest = NonNullable<ReturnType<typeof readRequest>>;
 /** 看账号列表、申请列表：登录了、是管理员就行（不用进超级管理员模式） */
 function requireAccountViewer(auth: AuthRoutesHost, req: Request) {
   const actor = requireSignedIn(auth.actor(req));
-  if (actor.role !== 'super_admin') throw new AppError('仅管理员可管理账号。', 403, 'permission');
+  if (!superAdminAccount(actor)) throw new AppError('仅管理员可管理账号。', 403, 'permission');
 }
 
 export function accountRouter(auth: AuthRoutesHost) {

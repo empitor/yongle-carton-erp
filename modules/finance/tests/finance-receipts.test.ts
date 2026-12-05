@@ -1,9 +1,8 @@
 // 一笔收款跨多张单据、多个收款冲同一往来、欠款按单位的合计（全部是虚构数据，只用内存库）
-import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Store } from '../../core/server/index.js';
-import { customerSchema } from '../../sales/shared/index.js';
 import { FinanceParties } from '../server/parties/parties.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { FinanceMonthly } from '../server/reports/monthly.js';
@@ -76,8 +75,9 @@ test('欠款按单位：页顶合计按全部单位算，不只加当前页', ()
   const s = new Store(':memory:');
   try {
     newSettings(s, '2026-01');
-    salesWrites(s).createCustomer(customerSchema.parse({ name: '虚构客户二' }));
-    salesWrites(s).createCustomer(customerSchema.parse({ name: '虚构客户三' }));
+    const base = businessBase(maker, s);
+    base.customer({ name: '虚构客户二' });
+    base.customer({ name: '虚构客户三' });
     const parties = new FinanceParties(s);
     const owe = (partyId: number, amount: number, dueDate?: string) =>
       parties.create(maker, {

@@ -4,7 +4,7 @@ import { finChanged, useFinRead, type FinData } from '../fin-api';
 import { readinessOf } from './reports-api';
 
 /*
- * 还没进财务的业务单据：服务端在每个财务请求前补扫（modules/finance/server/catch-up.ts），页面不另发补扫，
+ * 还没进财务的业务单据：服务端在每个财务请求前补扫（modules/finance/server/events/catch-up.ts），页面不另发补扫，
  * 只读正式报表的资料检查（GET /finance/reports/readiness）看还剩几张、补扫成没成功。
  *
  * 服务端一次最多扫两批，大批单据（刚启用、批量导入后）要几个请求才扫完。所以剩下的不是 0 时页面再读一次：

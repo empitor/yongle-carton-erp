@@ -5,6 +5,7 @@ import '../server/index.js';
 import { audit, viaEntry, Store } from '../../core/server/index.js';
 import { AUDIT_SOURCE } from '../../core/shared/index.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 
 const NOW = '2026-11-15T03:04:05.678Z';
 const maker = pageActor({ id: 'audit-row-fixture', name: '虚构审计员', permissions: [] });
@@ -16,10 +17,16 @@ test('记审计：时间、账号、来源、动作、对象、编号照传入�
     const detail = { before: { name: '虚构甲' }, after: { name: '虚构乙' }, reason: '改名' };
     audit(store, maker, { action: 'update', entity: 'customers', id: 7, document: detail });
     audit(store, viaEntry(maker, AUDIT_SOURCE.assistant), { action: 'execute', entity: 'assistant_previews', id: null, document: {} });
-    const rows = store.db
-      .prepare('SELECT at,actor_id,actor_name,source,action,entity,record_id,document FROM business_audit WHERE actor_id=? ORDER BY rowid')
-      .all(maker.id)
-      .map((r) => ({ ...r }));
+    const rows = auditRows(store, { actorId: maker.id }).map(({ at, actor_id, actor_name, source, action, entity, record_id, document }) => ({
+      at,
+      actor_id,
+      actor_name,
+      source,
+      action,
+      entity,
+      record_id,
+      document,
+    }));
     assert.deepEqual(rows, [
       {
         at: NOW,

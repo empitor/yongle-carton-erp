@@ -18,7 +18,7 @@ import { archiveDoc, orderedPurchase, saveDoc } from '../../../tests/support/rec
  */
 function world() {
   const f = flowFixture();
-  const s2 = f.ops.saveSupplier({ name: '虚构供应商乙' }, clerk);
+  const s2 = f.base.supplier({ name: '虚构供应商乙' });
   const p1 = orderedPurchase(f, clerk),
     p2 = orderedPurchase({ ...f, supplier: s2 }, clerk, ['500']),
     p3 = orderedPurchase(f, clerk, ['200']);

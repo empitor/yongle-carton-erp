@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { cookieOf, startHttp, testProblems } from '../../../tests/support/http-fixture.js';
 import { financeRouter } from '../server/index.js';
 import { Store, one } from '../../core/server/index.js';
+import { auditAt } from '../../core/tests/core-support-fixture.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { FinanceEventVouchers } from '../server/events/event-voucher.js';
 import { FinanceSettings } from '../server/base/settings.js';
@@ -257,13 +258,7 @@ test('财务修改记录按北京时间的日期筛选，只收日期', () => {
   const s = new Store(':memory:');
   try {
     newSettings(s);
-    const add = (at: string, recordId: number) =>
-      s.db
-        .prepare(
-          `INSERT INTO business_audit(at,actor_id,actor_name,source,action,entity,record_id,document)
-        VALUES(?,?,?,'page','fixture','fin_vouchers',?,'{}')`,
-        )
-        .run(at, maker.id, maker.name, recordId);
+    const add = (at: string, recordId: number) => auditAt(s, maker, at, { action: 'fixture', entity: 'fin_vouchers', recordId, document: {} });
     add('2026-03-31T15:30:00.000Z', 1); // 北京时间 3 月 31 日 23:30
     add('2026-03-31T16:30:00.000Z', 2); // 北京时间 4 月 1 日 00:30
     const ids = (q: Record<string, string>) =>

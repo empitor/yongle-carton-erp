@@ -24,6 +24,8 @@ export type WorkspaceCtx = {
   cancelled: Set<string>;
   /** 正在识别到货单的文件：刷新列表时不动它们的进度 */
   arrivalJobs: Set<string>;
+  /** 每份文件正在办的那件事（act）：批量导入窗等它办完再读版本（settled） */
+  running: Map<string, Promise<unknown>>;
   setStatus: (s: ImportList) => void;
   select: (id: string) => void;
   setJob: (id: string, label: string | null) => void;
@@ -97,6 +99,25 @@ function startClock(ctx: WorkspaceCtx, id: string) {
  * clock：当场识别，办的时候走“已等几秒”。
  */
 export async function act(ctx: WorkspaceCtx, id: string, send: WorkspaceSend, label = '处理中', clock = false) {
+  const doing = actNow(ctx, id, send, label, clock);
+  ctx.running.set(id, doing);
+  try {
+    return await doing;
+  } finally {
+    if (ctx.running.get(id) === doing) ctx.running.delete(id);
+  }
+}
+
+/** 等这份文件正在办的事（act）都办完；办的中途又开了一件的接着等。办没办成由发起的那边说，这里只等它结束 */
+export async function settled(ctx: WorkspaceCtx, id: string) {
+  for (let doing = ctx.running.get(id); doing; doing = ctx.running.get(id))
+    await doing.then(
+      () => undefined,
+      () => undefined,
+    );
+}
+
+async function actNow(ctx: WorkspaceCtx, id: string, send: WorkspaceSend, label: string, clock: boolean) {
   const w = ctx.cache.current[id] || (await readWorkspace(id));
   ctx.setJob(id, label);
   ctx.setError(id, '');

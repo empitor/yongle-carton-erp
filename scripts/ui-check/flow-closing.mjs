@@ -12,7 +12,7 @@ const { context, page, consoleErrors } = await openChrome({ width: 1440, height:
 await login(page);
 const { dlg, field, text, pick, combo, save, confirmDialog, fin, postAll, sync, prepareBooks, prepareReceipt, checkEventsLink } =
   financeKit(page);
-const { bookPending, confirmArrival } = financeKit(page);
+const { bookPending, confirmArrival, addAsset } = financeKit(page);
 await prepareBooks();
 await prepareReceipt('虚构北仑灯具');
 const log = (...a) => console.log(...a);
@@ -256,17 +256,7 @@ await shot('expense-paid');
 await postAll();
 
 // 6 固定资产
-await go(page, '#finance-costs?tab=assets');
-await page.getByRole('button', { name: '新建固定资产' }).click();
-await text('编号', 'FICT-A1');
-await text('名称', '虚构设备');
-await text('类别', '设备');
-await text('部门', '虚构部门');
-await text('原值', '1200');
-await text('使用月数', '12');
-await combo('折旧费用科目', '560205');
-await combo('付款科目', '1002');
-await save('保存资产');
+await addAsset();
 await shot('asset-added');
 await postAll();
 

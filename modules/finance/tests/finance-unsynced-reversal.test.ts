@@ -1,5 +1,5 @@
 // 单据撤销了、还没补扫进财务时（补扫一次最多几批没扫到、内容读不出来被跳过），财务看来源状态的地方照样按撤销算
-// （modules/finance/server/source-scan.ts 的 sourceIs）：只读页面和补扫完一样，写入照样拦下。全部是虚构数据，只用内存库。
+// （modules/finance/server/events/source-scan.ts 的 sourceIs）：只读页面和补扫完一样，写入照样拦下。全部是虚构数据，只用内存库。
 import '../../flow/server/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

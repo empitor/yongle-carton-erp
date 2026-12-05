@@ -16,12 +16,16 @@ import {
   reversalState,
   reversedCents,
 } from '../base/reversal-pairs.js';
-import { allocationSum, arrivalLapsed, latestSourceVoucher, recordKind, voucherColumns } from './obligation-sql.js';
+import {
+  allocationSum,
+  arrivalLapsed,
+  latestSourceVoucher,
+  recordKind,
+  sourceNumber,
+  voucherColumns,
+} from './obligation-sql.js';
 import { lapsedStatuses } from '../events/source-scan.js';
 import { listedSnapshot } from '../events/source-snapshot.js';
-
-/** 往来来源单据的号：送货单号、到货单号（没有单号的取对方单号）；手工记的往来没有。 */
-const sourceNumber = (o: string) => `(SELECT e.source_number FROM fin_events e WHERE e.id=${o}.event_id)`;
 
 
 const obligation = rows.fin_obligations.shape;

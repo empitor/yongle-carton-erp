@@ -1,4 +1,4 @@
-// 辅助核算（客户、供应商、部门、员工、项目）的叫法和“每种怎么填”只在 shared/labels.ts 写一份；
+// 辅助核算（客户、供应商、部门、员工、项目）的叫法和“每种怎么填”只在 modules/finance/shared/labels.ts 写一份；
 // 启用期初表和凭证窗按员工记的两个框（web/ledger/AuxiliaryInput.tsx），读屏名带行号。虚构数据，渲染成 HTML 看。
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';

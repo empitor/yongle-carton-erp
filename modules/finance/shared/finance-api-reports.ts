@@ -1,8 +1,18 @@
 // 归前端财务-乙（reports 页，成本毛利在 costs 页）。财务接口表“报表结账”一块（服务端 modules/finance/server/routes-period.ts 的 periodRoutes）：
 // 成本、毛利，正式报表、预算、结账和归档。
-// 看板（reports/dashboard）是甲在第 1 批给概览写的（照 modules/finance/server/reports.ts 的 dashboard）。
+// 看板（reports/dashboard）是甲在第 1 批给概览写的（照 modules/finance/server/reports/reports.ts 的 dashboard）。
 import type { FinanceSourceKind } from '../../finance-facts/shared/index.js';
-import type { Body, Data, Page, Paging } from './finance-api-shapes.js';
+import type { z } from 'zod';
+import type { Data, Page, Paging } from './finance-api-shapes.js';
+// 正文类型从 finance-bodies-reports.ts 的规则推出（服务端照同一份校验）
+import type {
+  budgetBody,
+  closeBody,
+  closingProfitBody,
+  closingTaxBody,
+  costingBody,
+  reopenBody,
+} from './finance-bodies-reports.js';
 import type { PeriodJobResult } from './finance-api-costs.js';
 import type { BookBalanceRow } from './finance-api-ledger.js';
 import type { MonthlyReport } from './finance-api-overview.js';
@@ -66,7 +76,7 @@ type CostingValuation = {
 /** 算成本时填的一笔金额（重做时带出来） */
 type CostingValuationInput = { movementId: string; unit: string; amount: number; reason: string; counterAccount?: string };
 /**
- * 算成本前要准备的（照 modules/finance/server/costing.ts 的 requirements）：算过没有（done 是重做）、是不是启用月、
+ * 算成本前要准备的（照 modules/finance/server/costing/costing.ts 的 requirements）：算过没有（done 是重做）、是不是启用月、
  * 启用前已有库存要填的期初（kind 是库存品种类 raw、finished，对得上 GET /finance/opening/stock-check 每行的 kind；
  * 原材料在前、按名称排）、跨期补登的流水、上次填的金额和期初、要人填的出入库
  */
@@ -81,7 +91,7 @@ type CostingRequirements = {
   voucherId: number | null;
   valuations: CostingValuation[];
 };
-/** 算成本的明细（照 modules/finance/server/costing.ts 的 costingDetails） */
+/** 算成本的明细（照 modules/finance/server/costing/costing.ts 的 costingDetails） */
 type CostingDetails = {
   rows: {
     stockId: number;
@@ -137,7 +147,7 @@ type ClosingReadinessRow =
     };
 /** 挡结账的业务单据按什么分项：还没同步进财务的，和几种没处理完的财务事件状态 */
 type ClosingEventStatus = 'unsynced' | OutstandingEventStatus;
-/** 结账检查的一步（照 modules/finance/server/closing.ts 的 check）：各步带的东西不一样，月末几步（key 是 jobs）带还没做的 missing 和要重做的 stale */
+/** 结账检查的一步（照 modules/finance/server/reports/closing.ts 的 check）：各步带的东西不一样，月末几步（key 是 jobs）带还没做的 missing 和要重做的 stale */
 type ClosingStep =
   | { key: string; ok: boolean; stale: boolean; annualStale: boolean; annualNext: boolean; blocking: boolean }
   /** “业务单据”一步：几张没处理完，parts 按状态分项（还没同步进财务的是 unsynced，其余是财务事件状态），没有的不列 */
@@ -170,7 +180,7 @@ type ClosingStep =
   | ({ key: string; ok: boolean; blocking: boolean } & StockOpeningCheck)
   | { key: string; ok: boolean; blocking: boolean };
 /**
- * 出正式报表、结账前资料补没补完（照 modules/finance/server/reports.ts 的 readiness）：补完了没有、还卡着几张、
+ * 出正式报表、结账前资料补没补完（照 modules/finance/server/reports/reports.ts 的 readiness）：补完了没有、还卡着几张、
  * 其中几张是已冲销的送货单、涉及金额（分）、其中送货的金额、还没登记进财务的几张和其中前几张是哪几张
  * （读之前已补扫到完，剩下的是内容读不出来、补扫跳过的）、列出来的前几张
  */
@@ -197,7 +207,7 @@ type ClosingCheck = {
   canClose: boolean;
 };
 
-/* 正式报表（照 modules/finance/server/report-shapes.ts、report-sheets.ts）：金额是分，已结账的月份是结账时存的快照 */
+/* 正式报表（照 modules/finance/server/reports/report-shapes.ts、report-sheets.ts）：金额是分，已结账的月份是结账时存的快照 */
 
 /** 报表一行点进去看的：这个科目这个月的明细账 */
 type ReportDrill = { kind: 'detail'; period: string; account: string };
@@ -256,7 +266,7 @@ export type ReportsApi = {
   'GET /finance/costing': { query: { period: string; stockId?: number } & Paging; response: Page<CostingRow> };
   'GET /finance/costing/requirements': { query: { period: string }; response: CostingRequirements };
   /** 算（或重做）一个月的成本 */
-  'POST /finance/costing': { body: Body; response: PeriodJobResult<CostingDetails> };
+  'POST /finance/costing': { body: z.input<typeof costingBody>; response: PeriodJobResult<CostingDetails> };
   /** 毛利，按订单、客户、产品或月份分组 */
   'GET /finance/margin': {
     query: { period: string; group?: 'order' | 'customer' | 'product' | 'month' } & Paging;
@@ -271,20 +281,20 @@ export type ReportsApi = {
   };
   'GET /finance/budgets': { query: { period: string } & Paging; response: Page<BudgetRow> };
   /** 新建或改一个科目这个月的预算（改要带版本） */
-  'PUT /finance/budgets': { body: Body; response: BudgetRecord };
+  'PUT /finance/budgets': { body: z.input<typeof budgetBody>; response: BudgetRecord };
   /** 结账检查；stale=0 只看各步跑没跑（工资、资产页面用），不重算看要不要重做 */
   'GET /finance/closing': { query: { period: string; stale?: '0' | '1' }; response: ClosingCheck };
   /** 计提税费：明细是增值税工作底稿各项，加税前利润和所得税 */
   'POST /finance/closing/tax': {
-    body: Body;
+    body: z.input<typeof closingTaxBody>;
     response: PeriodJobResult<Data & { pretax: number; income: number }>;
   };
   /** 结转损益（12 月带 annual 是年度利润）：几行分录，补结转时带原来那张凭证 */
   'POST /finance/closing/profit': {
-    body: Body;
+    body: z.input<typeof closingProfitBody>;
     response: PeriodJobResult<{ entries: number; previousVoucher?: number | null }>;
   };
   /** 结账、反结账：回这个月改好的期间记录 */
-  'POST /finance/closing/close': { body: Body; response: FinancePeriod };
-  'POST /finance/closing/reopen': { body: Body; response: FinancePeriod };
+  'POST /finance/closing/close': { body: z.input<typeof closeBody>; response: FinancePeriod };
+  'POST /finance/closing/reopen': { body: z.input<typeof reopenBody>; response: FinancePeriod };
 };

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { salesWrites } from '../support/sales-writes.js';
 import { z } from 'zod';
-import { localAdministratorActor, many, type Actor } from '../../modules/core/server/index.js';
+import { localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
 import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
 import { DataManagementService } from '../../modules/admin/server/index.js';
 import { orderSchema, productCustomerIssue } from '../../modules/sales/shared/index.js';
@@ -15,6 +15,7 @@ import { businessBase, manualWrite } from '../support/business-base-fixture.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { listen, testProblems } from '../support/http-fixture.js';
 import { createApp } from '../../server/app.js';
+import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
 
 const editor = pageActor({ id: 'u1', name: '虚构业务员', permissions: ['business:edit'] });
 const localAdmin = localAdministratorActor({ ...baseActor, role: 'super_admin' });
@@ -44,9 +45,8 @@ const changeTo = (base: Base, orderId: number, customerId: number, who: Actor = 
   assert.ok(o);
   return manualWrite(base.store, { entity: 'orders', action: 'update', id: orderId, input: { ...orderInput(customerId, lines ?? o.lines), version: o.version } }, who);
 };
-const auditRow = z.object({ source: z.string(), document: z.string() });
 const productAudits = (base: Base, id: number) =>
-  many(base.store.db, auditRow, "SELECT source,document FROM business_audit WHERE entity='products' AND record_id=? ORDER BY id", id);
+  auditRows(base.store, { entity: 'products', recordId: id }).map((r) => ({ source: r.source, document: r.document }));
 /** 订单换客户带过去的那条产品修改历史 */
 const movedAudit = z.object({
   before: z.object({ customerId: z.number() }),

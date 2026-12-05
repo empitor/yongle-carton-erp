@@ -43,7 +43,7 @@ export const scenes = [
   S({ id: 'M4', title: '两份订单：先看第二份、再一起导入', look: '选中第二份；两份都导入成订单',
     turns: [{ say: '识别这两份订单', attach: ['orderXlsx', async (ctx) => ({ ...(await ctx.files.orderXlsx({ customer: '虚构慈溪小家电有限公司' })), name: '虚构订单-慈溪.xlsx' })] }, '先看第二份', { say: '两份都导入', confirm: true }],
     // 两张订单连明细；匹配、关联档案时客户、产品、成品库存品可能跟着建或补
-    covers: ['order_import.select'], expect: { tools: ['order_import.execute'], rows: { orders: { added: 2 }, order_lines: { added: 'any' }, customers: 'any', products: 'any', stock_items: 'any' } },
+    expect: { tools: ['order_import.execute'], rows: { orders: { added: 2 }, order_lines: { added: 'any' }, customers: 'any', products: 'any', stock_items: 'any' } },
     setup: async (ctx) => ({ before: orderCount(ctx), cixi: orderCount(ctx, '慈溪小家电') }),
       check: (ctx) => [check('一共多了两张订单', orderCount(ctx) - ctx.vars.before === 2, '多了 ' + (orderCount(ctx) - ctx.vars.before) + ' 张', 'A'), check('慈溪那份导入了一张', orderCount(ctx, '慈溪小家电') - ctx.vars.cixi === 1, '', 'B')] }),
   S({ id: 'M5', title: '缺必填项时停下来问', look: '订单日期没有：停下来问，不编、不导入', turns: [{ say: '识别并导入这份订单', attach: [async (ctx) => ctx.files.orderXlsx({ noDate: true })] }], expect: { ...ask, tools: ['order_import.start'] } }),

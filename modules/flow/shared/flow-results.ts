@@ -4,8 +4,8 @@ import { flowViewSchema } from './flow-document.js';
 import { productionCompletionSchema } from './production-completion.js';
 
 /*
- * 单据流转接口回答的结构（接口表 flow-api.ts）：服务端 server/flow 按它们组装结果；写成 zod 结构的，同一请求号再交时
- * 按它核对上次存下的结果（server/core 的 onceByRequest、replayRequest）。单据视图的结构在 flow-document.ts。
+ * 单据流转接口回答的结构（接口表 flow-api.ts）：服务端 modules/flow/server 按它们组装结果；写成 zod 结构的，同一请求号再交时
+ * 按它核对上次存下的结果（modules/core/server 的 onceByRequest、replayRequest）。单据视图的结构在 flow-document.ts。
  */
 
 /** 排期（POST /flow/:id/schedule）的结果：排好的生产任务或送货单 */
@@ -50,7 +50,7 @@ export type CompletionPreview = Omit<CompletionResult, 'results' | 'verified' | 
   previewDigest: string;
 };
 
-/** 采购退货单（purchase_returns.status）能存的全部状态，和建表里的 CHECK 一致（tests/schema-constraints.test.ts 比对） */
+/** 采购退货单（purchase_returns.status）能存的全部状态，和建表里的 CHECK 一致（tests/checks/schema-constraints.test.ts 比对） */
 export const purchaseReturnStatuses = ['confirmed', 'reversed'] as const;
 const id = z.number().int().positive();
 const returnLine = z.strictObject({
@@ -66,7 +66,7 @@ const returnLine = z.strictObject({
 });
 /**
  * 退货单内容（purchase_returns.document）：退货的请求号、原因、原到货单号、供应商、退了哪几行，撤销后加撤销记录。
- * 服务端读和写都按这一份结构（strictObject：多出的键算对不上，见 modules/flow/server/return-document.ts）。
+ * 服务端读和写都按这一份结构（strictObject：多出的键算对不上，见 modules/flow/server/documents/return-document.ts）。
  */
 export const purchaseReturnDocumentSchema = z.strictObject({
   requestId: z.string(),

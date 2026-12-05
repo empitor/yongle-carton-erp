@@ -3,6 +3,7 @@ import { createServer, createConnection } from 'node:net';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { SERVICE_APP_NAME } from '../server/local-service.ts';
 
 export const controlFile = (database) => resolve(database) + '.control';
 export function readControl(database) {
@@ -19,7 +20,7 @@ export function readControl(database) {
   if (
     !record ||
     typeof record !== 'object' ||
-    record.app !== 'carton-workshop-erp' ||
+    record.app !== SERVICE_APP_NAME ||
     !Number.isInteger(record.pid) ||
     record.pid < 1 ||
     !Number.isInteger(record.port) ||
@@ -94,7 +95,7 @@ export async function createRuntimeControl(database, onStop, afterStop = () => {
     // 数据库的原运行锁已由调用方取得，只有同一实例可创建/替换此运行凭据。
     writeFileSync(
       file,
-      JSON.stringify({ app: 'carton-workshop-erp', pid: process.pid, port, token }),
+      JSON.stringify({ app: SERVICE_APP_NAME, pid: process.pid, port, token }),
       { mode: 0o600 },
     );
   } catch (error) {

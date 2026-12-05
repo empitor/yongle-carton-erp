@@ -8,9 +8,8 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { DatabaseSync } from 'node:sqlite';
 import '../../modules/flow/server/index.js';
-import { Store, count, InputError } from '../../modules/core/server/index.js';
+import { Store, InputError } from '../../modules/core/server/index.js';
 import { AuthManager } from '../../modules/accounts/server/index.js';
 import { z } from 'zod';
 import { cookieOf, startHttp } from '../support/http-fixture.js';
@@ -23,6 +22,8 @@ import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { readAs, must } from '../support/read-result.js';
 import { businessBase } from '../support/business-base-fixture.js';
+import { auditRows, requestRows } from '../../modules/core/tests/core-support-fixture.js';
+import { addAccount } from '../../modules/accounts/tests/accounts-support-fixture.js';
 
 const actor = pageActor({ id: 'fictional-status-user', name: '虚构状态操作员', permissions: ['business:edit'], role: 'admin' as const });
 const reader = pageActor({ id: 'fictional-reader', name: '虚构只读', permissions: [], role: 'admin' as const });
@@ -45,10 +46,7 @@ function fixture() {
     actor,
   );
   const audits = (entity: string, id: number) =>
-    store.db
-      .prepare('SELECT action,document FROM business_audit WHERE entity=? AND record_id=? ORDER BY id')
-      .all(entity, id)
-      .map((r) => ({ action: String(r.action), document: auditDocument.parse(JSON.parse(String(r.document))) }));
+    auditRows(store, { entity, recordId: id }).map((r) => ({ action: r.action, document: auditDocument.parse(JSON.parse(r.document)) }));
   return { store, ops, flow, order, purchase, audits };
 }
 /** 状态动作的审计内容里测试要看的：原因、改前改后的状态 */
@@ -131,13 +129,13 @@ test('已有出库送货单的订单：状态动作被拒（接口回 400），�
     f.confirm('delivery', { customerId: f.customer.id, lines: [{ orderId: order.id, orderLineId: order.lines[0].id, stockId: f.finished.id, quantity: '50' }] });
     const now = must(salesWrites(f.store).order(order.id), '订单'),
       once = input(now, '虚构：客户不要了'),
-      audits = () => count(f.store.db, "SELECT count(*) FROM business_audit WHERE entity='orders'");
+      audits = () => auditRows(f.store, { entity: 'orders' }).length;
     const before = [audits(), now.status];
     const rejected = (e: unknown) => e instanceof InputError && /已产生送货记录的订单状态由实际交付进度维护/.test(e.message);
     assert.throws(() => changeOrderStatus(f.store, order.id, 'cancel', once, clerk), rejected);
     assert.throws(() => changeOrderStatus(f.store, order.id, 'cancel', once, clerk), rejected, '没被当成已办的请求');
     assert.deepEqual([audits(), salesWrites(f.store).order(order.id)?.status], before);
-    assert.equal(f.store.db.prepare("SELECT 1 FROM operation_requests WHERE request_id=?").get(once.requestId), undefined);
+    assert.equal(requestRows(f.store, { requestId: once.requestId }).length, 0);
   } finally {
     f.store.close();
   }
@@ -222,21 +220,6 @@ test('采购单状态动作：没权限、版本对不上、当前状态不对�
   }
 });
 
-/** 在账号库里加一个没有业务编辑权限的“虚构只读”账号，口令和第一个账号（管理员）一样 */
-function addReader(authFile: string) {
-  const db = new DatabaseSync(authFile),
-    row = must(db.prepare('SELECT * FROM users LIMIT 1').get(), '管理员账号');
-  db.prepare('INSERT INTO users(id,name,salt,password_hash,permissions,role) VALUES(?,?,?,?,?,?)').run(
-    randomUUID(),
-    '虚构只读',
-    row.salt,
-    row.password_hash,
-    '[]',
-    'admin',
-  );
-  db.close();
-}
-
 test('HTTP：POST /orders/:id/cancel 要原因；PUT 改状态被拒；/purchases/:id/confirm 走同一个动作', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'erp-record-status-')),
     store = new Store(':memory:'),
@@ -281,7 +264,7 @@ test('HTTP：POST /orders/:id/cancel 要原因；PUT 改状态被拒；/purchase
     assert.equal(cancelled.status, 200, JSON.stringify(cancelled.body));
     assert.equal(cancelled.body.status, '已取消');
     // 只读账号（没有业务编辑权限）不能改状态
-    addReader(authFile);
+    addAccount(h.auth.db, { name: '虚构只读', password: 'Fictional-status-password-123', permissions: [] });
     const login = await req('/auth/login', { name: '虚构只读', password: 'Fictional-status-password-123' });
     const owner = cookie;
     cookie = cookieOf(login);

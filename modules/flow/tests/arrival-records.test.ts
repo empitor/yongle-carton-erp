@@ -1,11 +1,10 @@
-import { rows as tableRows } from '../../../tests/support/table-rows.js';
 // 到货记录（modules/flow/server/rules/arrivals.ts、receipt-events.ts、operations-facts.ts）：验收和入库状态、逐行入库流水、采购库存要看的到货数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { flowFixture, clerk } from '../../../tests/support/flow-fixture.js';
 import { orderedPurchase, saveDoc } from '../../../tests/support/receive-fixture.js';
-import { many } from '../../core/server/index.js';
+import { dropMovements, movementRows } from '../../operations/tests/stock-changes-fixture.js';
 import { batchArrivals, batchHasArrivals, documentNumbers, purchaseArrivals, purchaseReferenced, referencedStock, reservedUnits } from '../server/rules/operations-facts.js';
 import { receiptEvents } from '../server/rules/receipt-events.js';
 import { DataManagementService } from '../../admin/server/index.js';
@@ -28,9 +27,10 @@ function fixture() {
   const item = { name: f.raw.name, unit: '张' };
   const linked = (quantity: string, extra = {}) => ({ stockId: f.raw.id, purchaseLineId: p.purchase.lines[0].id, item, quantity, ...extra });
   const loose = (quantity: string, extra = {}) => ({ stockId: f.raw.id, item, quantity, differenceReason: '虚构无采购单到货', ...extra });
-  const moves = () =>
-    many(f.store.db, tableRows.stock_movements, 'SELECT * FROM stock_movements ORDER BY rowid');
-  return { ...f, ...p, draft, confirm, record, linked, loose, moves };
+  const moves = () => movementRows(f.store);
+  /** 某张到货单的入库流水（按记流水的顺序） */
+  const arrivalMoves = (id: number) => movementRows(f.store, { sourceKind: 'flow_arrival' }).filter((m) => m.source_id === String(id));
+  return { ...f, ...p, draft, confirm, record, linked, loose, moves, arrivalMoves };
 }
 
 test('待核对的到货写明尚未入库；核对后按实际入库数入库，原始流水缺了不虚报实际入库', () => {
@@ -44,7 +44,7 @@ test('待核对的到货写明尚未入库；核对后按实际入库数入库�
     f.confirm(d);
     assert.equal(f.record(d.id).lines[0].stockedQuantity, '90');
     assert.equal(f.current().lines[0].receivedQuantity, '100');
-    f.store.db.prepare("DELETE FROM stock_movements WHERE source_kind='flow_arrival' AND source_id=?").run(String(d.id));
+    dropMovements(f.store, f.arrivalMoves(d.id).map((m) => m.id));
     assert.equal(f.record(d.id).inventoryStatus, '入库待核对');
     assert.equal(f.record(d.id).lines[0].stockedQuantity, null);
   } finally {
@@ -89,9 +89,7 @@ test('到货详情逐行列入库流水：同一库存品的几行各挂各的�
     assert.equal(f.record(zero.id).inventoryStatus, '部分入库');
     // 流水和行数对不上（删掉一条模拟）：两行都待核对
     const both = f.confirm(f.draft([f.loose('3'), f.loose('7')]));
-    f.store.db
-      .prepare("DELETE FROM stock_movements WHERE rowid=(SELECT max(rowid) FROM stock_movements WHERE source_kind='flow_arrival' AND source_id=?)")
-      .run(String(both.id));
+    dropMovements(f.store, [f.arrivalMoves(both.id).at(-1)?.id ?? assert.fail('到货单没有入库流水')]);
     assert.deepEqual(f.record(both.id).lines.map((l) => l.stockedQuantity), [null, null]);
     assert.equal(f.record(both.id).inventoryStatus, '入库待核对');
   } finally {

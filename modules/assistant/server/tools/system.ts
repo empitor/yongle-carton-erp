@@ -17,6 +17,14 @@ import { createFullBackup } from '../../../core/server/index.js';
 import { APP_VERSION, MIB, UNITS_PER_QUANTITY } from '../../../core/shared/index.js';
 
 const resetPreviewSchema = z.strictObject({ scope: z.enum(businessResetScope) });
+/** 备份出确认卡片（chat/workflow-cards.ts） */
+export const backupTool = toolSpec({
+  name: 'system.backup',
+  description:
+    '马上做一次完整备份：用户要求才做，和每日自动备份内容一样。恢复备份助手做不了，告诉用户停机后运行 npm run restore。',
+  risk: 'workflow',
+  schema: z.strictObject({}),
+});
 // 执行在 extra-tools.ts（AssistantExtraTools 的 read、call）
 export const systemTools = [
   toolSpec({
@@ -35,16 +43,10 @@ export const systemTools = [
     risk: 'read',
     schema: z.strictObject({}),
   }),
-  toolSpec({
-    name: 'system.backup',
-    description:
-      '马上做一次完整备份，和每日自动备份内容一样，用户要求才做。恢复备份助手做不了，告诉用户停机后运行 npm run restore。',
-    risk: 'workflow',
-    schema: z.strictObject({}),
-  }),
+  backupTool,
   toolSpec({
     name: 'management.reset_preview',
-    description: '查一键清空会删多少条数据，不删东西；清空前先用它把数量告诉用户。',
+    description: '查清空数量：一键清空前用，先把会删多少条数据告诉用户，不删东西。',
     risk: 'read',
     schema: resetPreviewSchema,
   }),

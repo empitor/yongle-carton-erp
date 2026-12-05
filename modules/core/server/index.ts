@@ -16,7 +16,7 @@ export { backupDirectory, configDirectory } from './backup/config-paths.js';
 // 凭据加密（AI 密钥、机器人 Secret）：启动前核对平台和主密钥权限，存配置库前加密
 export { credentialProtection } from './backup/credential-store.js';
 export type { SecretProtector } from './backup/credential-store.js';
-export { Store, archivedAmongIn, archivedIdsIn, defaultDbPath } from './storage/db.js';
+export { Store, archivedAmongEach, archivedIdsIn, defaultDbPath } from './storage/db.js';
 export { clientNetwork, forwardedClient, hasProxyHeaders, proxyIngress, readDeployment } from './http/deployment.js';
 export type { Deployment } from './http/deployment.js';
 export { isLocalAdministrator, localAdministratorActor, requireLocalAdministrator } from './http/local-administrator.js';

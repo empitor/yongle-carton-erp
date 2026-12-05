@@ -5,7 +5,6 @@
 
 @media (max-width: 700px) {
   .sidebar.open {
-    transform: translateX(0);
     box-shadow: var(--drawer-shadow);
   }
 }

@@ -1,18 +1,18 @@
 import { rows } from '../../../tests/support/table-rows.js';
-// 库存流水的底线（modules/operations/server/ledger.ts）：写流水时结余不能负、不能超上限、必须是整数；
+// 库存流水的底线（modules/operations/server/ledger/ledger.ts）：写流水时结余不能负、不能超上限、必须是整数；
 // 按流水重算结余时逐笔算出前后结余，会变负或超上限的交给调用方报错；重算、核对和“最近几次出库”都按登记先后（seq），
 // 不看写入时间（时钟回拨时写入时间会倒着走）。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store, many } from '../../core/server/index.js';
-import { OperationsService, operationsReads } from '../server/index.js';
-import { stockLedger } from '../server/index.js';
+import { operationsReads, stockLedger } from '../server/index.js';
 import { MAX_STOCK_UNITS } from '../shared/index.js';
 import { rawInput, stackActor } from '../../../tests/support/stack-fixture.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 
 function setup() {
   const store = new Store(':memory:');
-  const item = new OperationsService(store).saveItem(rawInput, stackActor);
+  const item = businessBase(stackActor, store).raw(rawInput);
   const move = (delta: number, before = 0, after = 0) =>
     stockLedger.insertMovement(store, {
       stockId: item.id,

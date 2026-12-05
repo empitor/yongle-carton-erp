@@ -20,7 +20,7 @@ import { readFinanceSettings } from './base/settings.js';
  * 读工具返回里单位是“分”的字段，按字段名逐个列出，不再按名字里的片段猜：
  * 以前按片段猜，year_debit、yearProfit 被“year”排除，discountIncome 被“count”排除，
  * ending、ytd、difference 又没列进去，模型拿到的还是分。
- * 列名以 _cents 结尾的本身就是分。工具新返回了金额字段，要加到这里（tests/finance-money.test.ts 会查）。
+ * 列名以 _cents 结尾的本身就是分。工具新返回了金额字段，要加到这里（modules/finance/tests/finance-money.test.ts 会查）。
  */
 export const financeMoneyFields = new Set([
   // 往来、资金、发票

@@ -8,7 +8,7 @@ import type { TurnFacts } from './assistant-types';
 
 /**
  * 卡片上要看的几项：编号、命令、标题、服务器标的现在的状态，和删除类方案的标记（requiresPassword 这些）。
- * 卡片除了编号、命令、标题，别的各命令不同、原样是 JSON（shared/assistant 的 PlanCard），所以这些标记按 JSON 收、按真假读。
+ * 卡片除了编号、命令、标题，别的各命令不同、原样是 JSON（modules/assistant/shared 的 PlanCard），所以这些标记按 JSON 收、按真假读。
  */
 type PlanView = {
   id?: string;

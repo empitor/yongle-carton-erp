@@ -5,7 +5,7 @@ import { isSelecting, rowCheckbox, useSelectableRow } from './select-mode';
 
 /*
  * 列表表格：列定义、勾选列、点行开详情。财务、单据、到货送货、流水、收件箱、账号这些列表都用它；
- * 行上“点一下或按回车打开详情”和勾选框只在这里写（tests/ui-kit.test.ts 守着）。
+ * 行上“点一下或按回车打开详情”和勾选框只在这里写（tests/checks/ui-kit.test.ts 守着）。
  * 手机上表格变卡片由 src/mobile/MobileNav.tsx 的 useMobileTables 统一处理：列名取表头，勾选列平时不显示，
  * 点工具栏“选择”进入选择模式后才显示（select-mode.ts）。
  */

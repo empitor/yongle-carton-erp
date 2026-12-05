@@ -10,7 +10,7 @@ import { arrivalSourceDocument } from '../../shared/arrival-source-document.js';
  * 识别导入上传、读取原件、保存识别结果都调这里。
  * 种类（现在只有到货原件 arrival）只存在 kind 列里，建了就不变；document 里不再带 kind。
  */
-/** 原件的种类（flow_sources.kind）能存的全部值，和建表里的 CHECK 一致（tests/schema-constraints.test.ts 比对） */
+/** 原件的种类（flow_sources.kind）能存的全部值，和建表里的 CHECK 一致（tests/checks/schema-constraints.test.ts 比对） */
 export const flowSourceKinds = ['arrival'] as const;
 type SourceKind = (typeof flowSourceKinds)[number];
 type SourceDocument = z.input<typeof arrivalSourceDocument> & { kind?: SourceKind };

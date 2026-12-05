@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { errorMessage } from '../../core/shared/index';
+import { errorMessage, superAdminAccount } from '../../core/shared/index';
 import { useAuthState, useConfirm, useSaveFile } from '../../core/web/index';
 import { AttachmentPreview } from './AttachmentPreview';
 import { useAssistantUploads } from './useAssistantUploads';
@@ -17,19 +17,13 @@ import AssistantLauncher from './AssistantLauncher';
 import AssistantPanel from './AssistantPanel';
 import type { CardDecision, PreviewFiles } from './assistant-types';
 
-/** 读会话列表；onlyIfNone 时眼前已经有会话就不换，否则载入最近的一段 */
+/** 读会话列表、打开最近一段（thread-loaders.ts 的 loadLatest），没读成说原因 */
 function loadLatest(
   threads: ReturnType<typeof useAssistantThreads>,
   setError: (message: string) => void,
   onlyIfNone: boolean,
 ) {
-  void threads
-    .loadState()
-    .then((s) => {
-      if (s.threads[0] && !(onlyIfNone && threads.threadRef.current))
-        return threads.loadThread(s.threads[0].id);
-    })
-    .catch((e: unknown) => setError(errorMessage(e)));
+  threads.loadLatest(onlyIfNone).catch((e: unknown) => setError(errorMessage(e)));
 }
 
 /**
@@ -153,7 +147,7 @@ export default function GlobalAssistant() {
           panel={panel}
           parts={parts}
           userId={userId}
-          superAdmin={auth?.actor?.role === 'super_admin'}
+          superAdmin={superAdminAccount(auth?.actor)}
           floatingLauncher={floatingLauncher}
           speaker={activeSpeaker}
           speakTick={cue.speak.tick}

@@ -1,14 +1,12 @@
-import { rows as tableRows } from '../../../tests/support/table-rows.js';
 // 同一种货只有一个库存品（modules/operations/shared/stock-identity.ts 的查重键、modules/operations/server/stock/stock-items.ts、到货自动对应）：
 // 原材料按查重键不重复（归档的也算），到货没选库存品时入到一样的那个，核对入库的预览和实际一致。内存库、虚构数据。
-import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { count, one } from '../../core/server/index.js';
+import { count } from '../../core/server/index.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 import type { Actor } from '../../core/server/index.js';
-import { productSchema } from '../../sales/shared/index.js';
 import { AUDIT_SOURCE } from '../../core/shared/index.js';
 import { rawStockKey, sameRawSpec } from '../shared/index.js';
 import { StockConflictError } from '../server/stock/stock-items.js';
@@ -104,7 +102,7 @@ test('同一种货只有一个库存品：成品要先选产品、一个产品�
       () => f.ops.saveItem({ name: '虚构衬板', kind: 'raw', unit: '张' }, f.actor),
       conflict(f.glue.id, true, /^已经有一样的原材料“虚构衬板”（已归档）：.*请到已归档里恢复它，不用再建。$/),
     );
-    const spare = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构备用纸箱' })),
+    const spare = f.base.product({ name: '虚构备用纸箱' }),
       parked = f.ops.saveItem({ name: '虚构备用成品', kind: 'finished', unit: '只', productId: spare.id }, f.actor);
     assert.ok(changeLifecycle(f.store, 'stock_items', { action: 'archive', items: [{ id: parked.id, version: parked.version }] }, f.actor).results[0].success);
     assert.throws(
@@ -139,21 +137,21 @@ test('到货没选库存品：已经有一样的原材料（归档的也算）�
     assert.equal(doc.lines[1].stockId, doc.lines[2].stockId);
     assert.equal(f.ops.balance(Number(doc.lines[1].stockId)), 15000);
     assert.equal(f.ops.items(true).filter((i) => i.kind === 'raw').length, before + 1, '只新建了“虚构新纸板”一个');
-    const restored = one(f.store.db, tableRows.business_audit.pick({ document: true }), "SELECT document FROM business_audit WHERE entity='stock_items' AND record_id=? AND action='restore'", f.glue.id);
+    const [restored] = auditRows(f.store, { entity: 'stock_items', recordId: f.glue.id, action: 'restore' });
     assert.ok(restored);
     // 审计看得出是哪张到货单自动恢复、自动新建的，和人手动新建分得开
     const auditDocument = z.object({ reason: z.string(), document: z.string() });
     const restoredDoc = auditDocument.parse(JSON.parse(restored.document) as unknown);
     assert.match(restoredDoc.reason, /到货入库时自动恢复已归档的库存品/);
     assert.equal(restoredDoc.document, '到货单 ' + doc.number);
-    const created = one(f.store.db, tableRows.business_audit.pick({ source: true, document: true }), "SELECT source,document FROM business_audit WHERE entity='stock_items' AND record_id=? AND action='create'", doc.lines[1].stockId);
+    const [created] = auditRows(f.store, { entity: 'stock_items', recordId: Number(doc.lines[1].stockId), action: 'create' });
     assert.ok(created);
     assert.equal(created.source, AUDIT_SOURCE.page, '登记到货是在页面上做的，自动新建的那条也记页面，靠原因分');
     assert.deepEqual(
       [auditDocument.parse(JSON.parse(created.document) as unknown).reason, auditDocument.parse(JSON.parse(created.document) as unknown).document],
       ['到货入库时自动新建', '到货单 ' + doc.number],
     );
-    const manual = one(f.store.db, tableRows.business_audit.pick({ source: true, document: true }), "SELECT source,document FROM business_audit WHERE entity='stock_items' AND record_id=? AND action='create'", f.glue.id);
+    const [manual] = auditRows(f.store, { entity: 'stock_items', recordId: f.glue.id, action: 'create' });
     assert.ok(manual);
     assert.equal(manual.source, AUDIT_SOURCE.page);
     assert.equal(auditDocument.partial().parse(JSON.parse(manual.document) as unknown).reason, undefined, '人手动新建的没有自动新建的原因');

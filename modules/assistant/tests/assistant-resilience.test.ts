@@ -13,7 +13,6 @@ import { z } from 'zod';
 import { assistantFixture, autoConfirmAssistant, lastCard, scriptModel } from '../../../tests/support/assistant-fixture.js';
 import { messageText, replyCutOff, toolResultSent } from '../../../tests/support/fake-deepseek.js';
 import type { ChatBody } from '../../../tests/support/fake-deepseek-wire.js';
-import { count } from '../../core/server/index.js';
 import { field } from '../server/chat/result-fields.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
@@ -217,7 +216,7 @@ test('进程中断后恢复：做完的结果还在，卡在半路的写入写�
     assert.deepEqual(results[1], { ok: false, ...INTERRUPTED.write });
     assert.deepEqual(results[2], { ok: false, state: 'not_run', message: NOT_RUN_NOTE });
     assert.ok(body.messages.some((m) => m.role === 'system' && m.content === SHOWN_NOTE + RESTARTED_TEXT), '模型也看得到这一轮断在半路');
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) AS n FROM customers'), 0, '没有默默重做');
+    assert.equal(sales(f.store).customers(true).length, 0, '没有默默重做');
 
     // 收场：让卡住的那一轮停下（清掉它的计时器）
     first.cancel(f.thread.id, actor);
@@ -244,7 +243,7 @@ test('进程中断时已经出了、还没显示给人的确认卡片：恢复�
     await f.say('刚才那张卡片呢');
     const sent = JSON.stringify(f.fake.chatCalls().at(-1)?.body.messages);
     assert.ok(sent.includes('已作废，没有执行'), '卡片作废写进了下一轮的上下文');
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) AS n FROM customers'), 0);
+    assert.equal(sales(f.store).customers(true).length, 0);
     first.cancel(f.thread.id, actor);
     await stuck;
   } finally {
@@ -365,7 +364,7 @@ test('写入执行后模型接口断了：已经执行的照实记在这一轮�
   }
 });
 
-// 假的正文流一直不结束时，留住请求对象：没人引用的话整条等待链会被回收，中止信号传不到流上（见 tests/deepseek-chat-retry.test.ts 的说明）
+// 假的正文流一直不结束时，留住请求对象：没人引用的话整条等待链会被回收，中止信号传不到流上（见 modules/ai/tests/deepseek-chat-retry.test.ts 的说明）
 const heldRequests: Request[] = [];
 test('模型那边只发保活行、迟迟不来内容：整轮的总时限到了照样停下，回复写明超时，不再重发', async () => {
   let sent = 0;

@@ -2,11 +2,10 @@ import { rows } from '../../schema/rows.js';
 /** 资金账户：列表和余额、新增修改、资金日报（期初、当天收入支出、期末）。 */
 import { z } from 'zod';
 import { dateSchema, today } from '../../../core/shared/index.js';
-import { accountCodeSchema, versionSchema } from '../../shared/index.js';
 import { count, many, exists, one, type Actor, type Store } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
-import { id, label, pageQuery, request, row } from '../base/query.js';
-import { cashAccountKinds } from '../base/stored-values.js';
+import { pageQuery, row } from '../base/query.js';
+import { cashAccountBody } from '../../shared/finance-bodies-cash.js';
 
 /** 按类型筛选时类型文字最长几个字 */
 const KIND_FILTER_MAX = 20;
@@ -24,19 +23,6 @@ const dailyRow = z.object({
   opening: z.number(),
   closing: z.number(),
   insufficient: z.number(),
-});
-const accountInput = request.extend({
-  id: id.optional(),
-  version: versionSchema.optional(),
-  name: label,
-  kind: z.enum(cashAccountKinds),
-  accountCode: accountCodeSchema,
-  lastFour: z
-    .string()
-    .regex(/^\d{4}$/)
-    .nullable()
-    .default(null),
-  enabled: z.boolean().default(true),
 });
 
 export class FinanceCashAccounts {
@@ -70,7 +56,7 @@ export class FinanceCashAccounts {
 
   saveAccount(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:close');
-    const v = accountInput.parse(raw);
+    const v = cashAccountBody.parse(raw);
     if (v.kind !== 'bank' && v.lastFour) financeError('只有银行账户可保存账号后四位。');
     return financeWrite(this.store, user, { action: 'cash.account', input: v, result: rows.fin_cash_accounts }, () => {
       const before = v.id ? row(this.db, 'fin_cash_accounts', v.id) : null;
@@ -101,7 +87,7 @@ export class FinanceCashAccounts {
   }
 
   /** 资金账户要对应一个启用的末级资产科目，类型和科目对得上，名称和科目都没被别的账户用 */
-  private checkAccount(v: z.output<typeof accountInput>) {
+  private checkAccount(v: z.output<typeof cashAccountBody>) {
     const account = one(
       this.db,
       rows.fin_accounts,

@@ -8,7 +8,7 @@ import { FinanceClosing } from '../server/reports/closing.js';
 import { FinanceEventViews } from '../server/events/event-views.js';
 import { FinanceEventVouchers } from '../server/events/event-voucher.js';
 import { FinanceEventHandling } from '../server/events/event-handling.js';
-import { count as countRows, many, one, parseStoredJson } from '../../core/server/index.js';
+import { count as countRows, many, parseStoredJson } from '../../core/server/index.js';
 import type { Actor } from '../../core/server/index.js';
 import { maker, postDrafts, event } from './finance-fixture.js';
 import { receiveLines } from '../../../tests/support/receive-fixture.js';
@@ -16,6 +16,7 @@ import { applyCorrection, previewCorrection } from '../../../tests/support/recei
 import { documentCorrections } from '../../flow/server/index.js';
 import { operationsForFlow } from '../../operations/shared/index.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
+import { flowDocumentRow } from '../../flow/tests/flow-changes-fixture.js';
 
 type FlowBase = ReturnType<(typeof import('../../../tests/support/flow-fixture.js'))['flowFixture']>;
 /** 送货要的订单：编号和明细编号（送每张订单的第一行） */
@@ -115,12 +116,12 @@ function documentEdits(f: FlowBase, admin: Actor, newId: () => string) {
     return f.flow.get(replacementId);
   };
   /**
-   * 不经业务服务直接改单据内容：把单据每行的数量改掉（按单价重算金额），版本号加一（tests/business-changes-fixture.ts 的 rewrite）。
+   * 不经业务服务直接改单据内容：把单据每行的数量改掉（按单价重算金额），版本号加一（tests/support/business-changes-fixture.ts 的 rewrite）。
    * 程序里改数量只能走更正（原单撤销、出替代单），这里只给“单据被直接改动，财务能发现”的防篡改测试用（finance-source-fingerprint）。
    */
   const tamperQuantity = (id: number, quantity: string) => {
     const where = 'flow_documents.document（单据 ' + id + '）';
-    const stored = one(f.store.db, rows.flow_documents.pick({ document: true }), 'SELECT document FROM flow_documents WHERE id=?', id);
+    const stored = flowDocumentRow(f.store, id);
     if (!stored) throw new Error('测试数据：没有单据 ' + id);
     const doc = parseStoredJson(pricedLines, stored.document, where);
     const lines = doc.lines.map((l) => ({ ...l, quantity, amountExact: operationsForFlow.lineMoney(quantity, l.unitPriceExact) }));
@@ -154,7 +155,7 @@ function financeReads(f: FlowBase) {
     return row;
   };
   const number = (id: number) => {
-    const row = one(f.store.db, rows.flow_documents.pick({ number: true }), 'SELECT number FROM flow_documents WHERE id=?', id);
+    const row = flowDocumentRow(f.store, id);
     if (!row) throw new Error('测试数据：没有单据 ' + id);
     return row.number;
   };

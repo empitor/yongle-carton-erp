@@ -18,7 +18,7 @@ export const sourceTools = [
     {
       name: 'source.search',
       description:
-        '在程序代码里找字（普通文字，不分大小写），可用 directory 限定目录，返回文件、行号和那一行。排查报错时按出错位置或报错原话找。只能看，不能改或执行。',
+        '在程序代码里找字：排查报错时按出错位置或报错原话找（普通文字，不分大小写），可用 directory 限定目录，返回文件、行号和那一行。只能看，不能改或执行。',
       schema: z.strictObject({
         text: z.string().trim().min(2).max(TEXT_MAX_CHARS),
         directory: z.string().trim().min(1).max(TEXT_MAX_CHARS).optional(),
@@ -37,7 +37,7 @@ export const sourceTools = [
   readTool(
     {
       name: 'source.read',
-      description: '按行读一个程序文件，file 用 source.search 找到的相对路径，一次最多 200 行。',
+      description: '按行读一个程序文件：要看代码细节时用，file 用 source.search 找到的相对路径，一次最多 200 行。',
       schema: z.strictObject({ file: z.string().trim().min(1).max(FILE_MAX_CHARS), from: positive.optional(), to: positive.optional() }),
     },
     (ctx, args, who) => {

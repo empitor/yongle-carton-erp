@@ -1,4 +1,7 @@
 import { salesDeletion } from '../../sales/shared/index.js';
+import type { movementDirections } from './operations.js';
+
+type Direction = (typeof movementDirections)[number];
 
 export const operationsRecordEntities = ['suppliers', 'purchases', 'stock_items'] as const;
 const operationsRecordNames = { suppliers: '供应商', purchases: '采购单', stock_items: '库存品', movements: '流水' };
@@ -15,13 +18,13 @@ const stockWord = (kinds: readonly string[]) =>
       ? '原材料库存'
       : operationsRecordNames.stock_items;
 
-const purchasedForOrder = { before: '不再记给', table: salesDeletion.orderTable, after: '订料' };
+const purchasedForOrder = { before: '不再记给', table: salesDeletion.orderTable, after: '订料' } as const;
 
 const operationsDeletionTables = {
   suppliers: { label: operationsRecordNames.suppliers, measure: '家' },
   purchases: {
     label: operationsRecordNames.purchases, alarming: true, headlineRank: 40,
-    inventorySubject: true as const,
+    inventorySubject: true,
     keptInventoryNote: (subject: string) => '只是不再挂' + subject,
     fieldNotes: { customer_order_id: purchasedForOrder },
   },
@@ -31,7 +34,7 @@ const operationsDeletionTables = {
   },
   stock_items: {
     label: operationsRecordNames.stock_items,
-    inventorySubject: true as const,
+    inventorySubject: true,
     measure: '个',
     headlineRank: 20,
     kindLabel: (kind?: string) => kind === 'finished' || kind === 'raw' ? stockWord([kind]) : undefined,
@@ -43,11 +46,11 @@ const operationsDeletionTables = {
     omitFromHeadline: true,
     alarming: true,
     fieldNotes: { customer_order_id: { before: '不再记在', table: salesDeletion.orderTable, after: '名下' } },
-    summaryLabel: (direction?: 'in' | 'out') => movementWord({ in: Number(direction === 'in'), out: Number(direction === 'out') }),
+    summaryLabel: (direction?: Direction) => movementWord({ in: Number(direction === 'in'), out: Number(direction === 'out') }),
   },
   // 订货批次界面上叫“订货单”。
   order_batches: {
-    label: '订货单', headlineRank: 50, keptGroupHeader: true as const,
+    label: '订货单', headlineRank: 50, keptGroupHeader: true,
     deletedNote: '订货单里已经没有采购单，一起删掉',
   },
   order_batch_purchases: {
@@ -59,7 +62,7 @@ const operationsDeletionTables = {
         '保留，去掉' + (count === 1 ? name : '其中 ' + count + ' 张采购单') + '（订货单里还有别的采购单）',
     },
   },
-};
+} as const;
 
 const operationsDeletionFields = {
   purchase_line_id: operationsDeletionTables.purchase_lines.label,
@@ -74,8 +77,8 @@ const operationsDeletionFields = {
   supplier_id: operationsRecordNames.suppliers,
 };
 
-const unlinkPurchase = { before: '不再挂', table: 'purchases' };
-const unlinkStock = { before: '不再对应', table: 'stock_items' };
+const unlinkPurchase = { before: '不再挂', table: 'purchases' } as const;
+const unlinkStock = { before: '不再对应', table: 'stock_items' } as const;
 const keptAsMaintenance = '改成系统维护流水，库存数量不动';
 const operationsFieldNotes = {
   purchase_line_id: unlinkPurchase,
@@ -85,11 +88,11 @@ const operationsFieldNotes = {
   supplier_id: { before: '不再关联', table: 'suppliers' },
   source_id: keptAsMaintenance,
   source_kind: keptAsMaintenance,
-  movements: (direction?: 'in' | 'out' | 'both') =>
+  movements: (direction?: Direction | 'both') =>
     '去掉已删的' + movementWord({ in: direction === 'out' ? 0 : 1, out: direction === 'in' ? 0 : 1 }),
   order_batch_id: '不再属于删掉的订货单',
   schedule: { before: '到货安排去掉', table: 'purchases', after: '的行' },
-};
+} as const;
 
 export const operationsDeletion = {
   tables: operationsDeletionTables, fields: operationsDeletionFields, fieldNotes: operationsFieldNotes,

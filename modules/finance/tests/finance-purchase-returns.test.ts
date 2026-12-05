@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { bill as invoiceInput, maker, postDrafts, supervisor } from '../../../tests/finance/finance-fixture.js';
 import { returnFixture } from '../../../tests/finance/finance-costing-fixture.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
+import { movementRows } from '../../operations/tests/stock-changes-fixture.js';
 import { FinanceInvoiceConfirm } from '../server/cash/invoice-confirm.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { FinanceCosting } from '../server/costing/costing.js';
@@ -123,8 +124,7 @@ test('未到票的退货撤销：剩下那张暂估红冲、按原数另出一�
     const back = giveBack('return-1');
     sync();
     postDrafts(f.s);
-    const current = f.s.db.prepare('SELECT version FROM purchase_returns WHERE id=?').get(back.id);
-    f.returns.reverse(supervisor, back.id, { version: Number(current?.version), reason: '虚构退错了' });
+    f.returns.reverse(supervisor, back.id, { version: f.returns.get(back.id).version, reason: '虚构退错了' });
     // 撤销退货默认记在今天，挪到 3 月 5 日（虚构），只算 2、3 两个月，不随真实日期变
     businessChanges(f.s).moveMovements({ kind: 'purchase_return', id: back.id }, '2026-03-05', true);
     businessChanges(f.s).returnReversedAt(back.id, '2026-03-05T02:00:00.000Z');
@@ -136,7 +136,7 @@ test('未到票的退货撤销：剩下那张暂估红冲、按原数另出一�
     sync();
     assert.equal(estimates().length, 4, '恢复过的不再恢复');
     // 成本：退货那天按 30 元冲减，撤销那天加回，数量和金额一起回来
-    const moves = f.s.db.prepare("SELECT date,delta_units FROM stock_movements WHERE source_kind='purchase_return'").all();
+    const moves = movementRows(f.s, { sourceKind: 'purchase_return' });
     assert.equal(moves.length, 2, '退货一条、撤销一条');
     const undone = moves.find((m) => Number(m.delta_units) > 0);
     assert.ok(undone, '有撤销那条流水');

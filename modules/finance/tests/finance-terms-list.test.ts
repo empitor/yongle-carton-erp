@@ -1,4 +1,4 @@
-// 账期列表（GET /finance/party-terms，modules/finance/server/parties.ts 的 terms）：每行的约定 options 和读一个单位的一样解析补齐，
+// 账期列表（GET /finance/party-terms，modules/finance/server/parties/parties.ts 的 terms）：每行的约定 options 和读一个单位的一样解析补齐，
 // 页面直接显示现结优惠、利息、保证金，不再自己解析存的文字（全部是虚构数据，只用内存库）
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

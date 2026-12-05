@@ -141,8 +141,6 @@
   border-radius: var(--r-control);
   min-height: 30px;
 }
-.ga-header button,
-.ga-toolbar button,
 .ga-context button {
   padding: var(--space-xs);
   display: inline-flex;

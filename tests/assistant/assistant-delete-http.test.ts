@@ -3,29 +3,25 @@
 import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { Store, AppError, localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
 import { AuthManager } from '../../modules/accounts/server/index.js';
 import { FlowService } from '../../modules/flow/server/index.js';
-import { OperationsService } from '../../modules/operations/server/index.js';
-import { customerSchema } from '../../modules/sales/shared/index.js';
 import { today } from '../../modules/core/shared/index.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { cookieOf, startHttp, startProxied, stateActor } from '../support/http-fixture.js';
 import { readAs } from '../support/read-result.js';
 import { superActor } from '../support/actor-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
+import { seedPreview } from '../../modules/assistant/tests/assistant-support-fixture.js';
 
 const sessionBinding = (cookie: string) => createHash('sha256').update(cookie.split('=')[1]).digest('hex');
 /** 卡片存在哪：哪个会话、谁的、绑定哪次登录 */
 type PreviewOwner = { thread: string; who: { id: string }; binding: string };
 /** 把一张卡片直接存成这个会话里待确认的一张（不经模型），返回执行地址 */
 function savePreview(store: Store, owner: PreviewOwner, plan: unknown, stamp: unknown = null) {
-  const id = randomUUID(),
-    document = JSON.stringify({ plan, stamp });
-  store.db
-    .prepare('INSERT INTO assistant_previews(id,thread_id,user_id,session_binding,expires_at,digest,document,result) VALUES(?,?,?,?,?,?,?,NULL)')
-    .run(id, owner.thread, owner.who.id, owner.binding, Date.now() + 600000, createHash('sha256').update(document).digest('hex'), document);
+  const id = seedPreview(store, { threadId: owner.thread, userId: owner.who.id, binding: owner.binding, document: { plan, stamp } });
   return '/assistant/previews/' + id + '/execute';
 }
 /** 部署模式：本机建好管理员，从域名登录、建一个会话 */
@@ -54,15 +50,16 @@ async function overDomain() {
   };
 }
 function looseArrival(store: Store, who: Actor, reference: string) {
-  const supplier = new OperationsService(store).saveSupplier({ name: '虚构供应商-' + reference }, who);
-  return new FlowService(store).save('arrival', { date: today(), supplierId: supplier.id, reference, lines: [{ item: { name: '虚构纸板', unit: '张' }, quantity: '10' }] }, who);
+  const base = businessBase(who, store),
+    supplier = base.supplier({ name: '虚构供应商-' + reference });
+  return base.flow.save('arrival', { date: today(), supplierId: supplier.id, reference, lines: [{ item: { name: '虚构纸板', unit: '张' }, quantity: '10' }] }, who);
 }
 
 test('从域名删档案：没进模式不出卡片；执行时卡片版本不对 409、没密码或密码错不删、中途退出模式不删，模式加本人密码才删；一键清空出不了也执行不了', async () => {
   const d = await overDomain();
   const { f, send, owner } = d;
   try {
-    const victim = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构代理入口客户' }));
+    const victim = businessBase(superActor(), f.store).customer({ name: '虚构代理入口客户' });
     const args = { module: 'customers', id: victim.id };
     const plain = await d.actorNow();
     assert.equal(plain.superAdminMode, false);
@@ -95,7 +92,7 @@ test('从域名删档案：没进模式不出卡片；执行时卡片版本不�
     const done = await execute({ password: owner.password });
     assert.equal(done.code, 200, JSON.stringify(done.value));
     assert.equal(salesWrites(f.store).customer(victim.id, true), undefined);
-    const kept = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构清空不掉的客户' }));
+    const kept = businessBase(superActor(), f.store).customer({ name: '虚构清空不掉的客户' });
     assert.throws(
       () => f.manager.tools.prepare('management.reset', { scope: 'business' }, who, d.binding, { proxy: true }),
       (e: unknown) => e instanceof AppError && e.status === 403 && /一键清空只能在服务器本机做/.test(e.message),
@@ -141,7 +138,7 @@ test('不是部署的本机入口：不是本机最高管理员的执行删除�
     assert.ok(who, '还在登录');
     assert.notEqual(who.localAdministrator, true);
     const thread = readAs(await (await send('/assistant/threads', {})).json(), { id: z.string() });
-    const victim = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构要密码客户' }));
+    const victim = businessBase(superActor(), f.store).customer({ name: '虚构要密码客户' });
     const binding = sessionBinding(h.cookie);
     const plan = f.manager.tools.prepare('records.delete', { module: 'customers', id: victim.id }, who, binding);
     const path = savePreview(f.store, { thread: thread.id, who, binding }, plan, f.manager.tools.stamp(plan, who));
@@ -175,7 +172,7 @@ test('在服务器本机：本机最高管理员点一键清空卡片也要带�
     assert.ok(who, '还在登录');
     assert.equal(who.localAdministrator, true, '本机登录的最高管理员');
     const thread = readAs(await (await send('/assistant/threads', {})).json(), { id: z.string() });
-    const kept = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构清空前客户' }));
+    const kept = businessBase(superActor(), f.store).customer({ name: '虚构清空前客户' });
     const binding = sessionBinding(h.cookie),
       plan = f.manager.tools.prepare('management.reset', { scope: 'business' }, localAdministratorActor(superActor()), binding);
     const path = savePreview(f.store, { thread: thread.id, who, binding }, plan, f.manager.tools.stamp(plan, who));

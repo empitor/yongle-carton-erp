@@ -17,7 +17,7 @@ import { requireSignedIn } from '../../../core/server/index.js';
 import { readTool } from './define.js';
 import { recordKindOf, stockKindOf } from '../../shared/index.js';
 import { moduleSchema, recordRow, recordLink, type Module, type ModuleRecord } from './modules.js';
-import { filterSchema, matchingRows, recordLifecycles, type RecordFilters } from './records-filter.js';
+import { filterSchema, matchingRows, purchaseStatusLabels, purchaseStatusValue, recordLifecycles, type RecordFilters } from './records-filter.js';
 import { allocateSheets, allocationSchema, summarizeRecords } from './records-summary.js';
 
 /** 一页最多几条、默认几条；一页结果最多多少字（超出的从后面去掉）。跳过的条数和别的列表工具同一个上限 */
@@ -58,7 +58,7 @@ export const recordReadTools = [
     {
       name: 'records.search',
       description:
-        '查业务记录列表，limit 最多 20，用 offset 翻页；问合计用 records.summarize。默认只查没归档的；要看已归档才传 lifecycle=archived，lifecycle=all 要超级管理员模式，没提归档就不要带。库存余额不受日期筛选。产品和成品的 customerId 是所属客户，原料的 supplierId 是采购过的供应商。',
+        '查业务记录列表：要按条件列出业务记录时用，limit 最多 20，用 offset 翻页；问合计用 records.summarize。默认只查没归档的；要看已归档才传 lifecycle=archived，lifecycle=all 要超级管理员模式，没提归档就不要带。库存余额不受日期筛选。产品和成品的 customerId 是所属客户，原料的 supplierId 是采购过的供应商。',
       schema: searchSchema,
     },
     searchRecords,
@@ -135,17 +135,22 @@ function describeModule(module: Module) {
   };
 }
 
-/** 筛选条件先核对：最近几个月换成日期范围，开始不能晚于结束，订单状态写错了直接说清楚 */
+/** 筛选条件先核对：最近几个月换成日期范围，开始不能晚于结束，订单、采购单状态写错了直接说清楚 */
 function checkedFilters(module: Module, f: RecordFilters) {
   if (f.months) {
     f.start = monthsBefore(today(), f.months);
     f.end = today();
   }
   if (f.start && f.end && f.start > f.end) throw new AppError('开始日期不能晚于结束日期。');
-  // 订单状态只收页面上的叫法：写错了直接说清楚并列出能用的，不悄悄查出 0 条，也不按字眼猜成别的状态
+  // 订单、采购单状态只收页面上的叫法：写错了直接说清楚并列出能用的，不悄悄查出 0 条，也不按字眼猜成别的状态
   if (module === 'orders' && f.status && !displayOrderStatuses.some((s) => s === f.status))
     throw new AppError(
       '订单状态没有“' + f.status + '”。可用的状态：' + displayOrderStatuses.join('、') + '；按发货进度筛选请用 shippingProgress。',
+    );
+  if (module === 'purchases' && f.status && !purchaseStatusValue(f.status))
+    throw new AppError(
+      '采购单状态没有“' + f.status + '”。可用的状态：' + purchaseStatusLabels.join('、') +
+        '；按到货进度筛选请用 arrivalProgress。',
     );
   return f;
 }

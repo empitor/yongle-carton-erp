@@ -4,8 +4,8 @@ import type { TrackedOrder } from '../../sales/shared/index.js';
 import { flowContentSchema, type FlowDocuments, type FlowDocView } from './flow-document.js';
 
 /*
- * 单据流转只读接口的回答（接口表 flow-api.ts）：到货事件和到货记录、仓库台账、核对窗口。服务端（server/flow）的类型都由这里推出。
- * 到货记录、台账里原样带着库存流水（库里 stock_movements 的一行）：那一行的结构是服务端按建表生成的（server/core 的 rows），
+ * 单据流转只读接口的回答（接口表 flow-api.ts）：到货事件和到货记录、仓库台账、核对窗口。服务端（modules/flow/server）的类型都由这里推出。
+ * 到货记录、台账里原样带着库存流水（库里 stock_movements 的一行）：那一行的结构是服务端按建表生成的（modules/core/server 的 rows），
  * shared 拿不到，这里按类型参数 M 留着；服务端填那一行的结构，接口表用 MovementJson（只认是一行列值）。
  */
 
@@ -17,7 +17,7 @@ const arrivalContent = flowContentSchema('arrival');
 type ReceiptLine = z.output<typeof operationsForFlow.receiptLineSchema>;
 
 /**
- * 到货事件：一张到货单读成采购单、到货记录、到货更正能用的样子（modules/flow/server/receipt-events.ts 组装）。
+ * 到货事件：一张到货单读成采购单、到货记录、到货更正能用的样子（modules/flow/server/rules/receipt-events.ts 组装）。
  * 单头和明细的结构在 stock-flow-views.ts（采购单视图里的到货记录也用）；document 是库里的原单内容（带种类）。
  */
 export const receiptEventSchema = operationsForFlow.receiptHeadSchema.extend({
@@ -38,7 +38,7 @@ type ArrivalRecordLine<M> = ReceiptLine & {
 };
 /**
  * 到货记录（GET /flow/arrival-records，台账里的到货单也是它）：到货事件加上单号、供应商名、到货时间、每行的入库情况、
- * 整张的入库和冲销流水、验收情况和入库情况（modules/flow/server/arrivals.ts）
+ * 整张的入库和冲销流水、验收情况和入库情况（modules/flow/server/rules/arrivals.ts）
  */
 export type ArrivalRecord<M = MovementJson> = Omit<ReceiptEvent, 'lines'> & {
   number?: string;
@@ -71,7 +71,7 @@ type DeliveryLineExtra<M> = Partial<Pick<DeliveryLine, 'orderNumber' | 'productN
 type DeliveryDailyLine<M> = Partial<Omit<OrderLine, keyof DeliveryLine | keyof DeliveryLineExtra<M>>> &
   Omit<DeliveryLine, keyof DeliveryLineExtra<M>> &
   DeliveryLineExtra<M>;
-/** 台账里的送货单：单据视图加上客户名、状态、每行的订单明细和流水（modules/flow/server/daily-deliveries.ts） */
+/** 台账里的送货单：单据视图加上客户名、状态、每行的订单明细和流水（modules/flow/server/delivery/daily-deliveries.ts） */
 export type DeliveryDaily<M = MovementJson> = Omit<FlowDocView<'delivery'>, 'lines'> & {
   customerName: string;
   completed: boolean;
@@ -118,7 +118,7 @@ type StockChange = {
   afterUnits?: number;
 };
 /**
- * 核对窗口（POST /flow/:id/preview，modules/flow/server/preview.ts）：库存会怎么变、提示、补全后的明细（到货、送货才有，别的单据是空的）、
+ * 核对窗口（POST /flow/:id/preview，modules/flow/server/rules/preview.ts）：库存会怎么变、提示、补全后的明细（到货、送货才有，别的单据是空的）、
  * 明细补全后的单据视图、预览摘要（确认时带回）、来源原件的哈希
  */
 export type FlowPreview = {

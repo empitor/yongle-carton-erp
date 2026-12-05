@@ -125,7 +125,7 @@ test('同一种记录上同一个动作只有一条（已知两套的除外，�
   assert.deepEqual([...known].filter((k) => (seen.get(k) ?? 0) < 2), [], '已知两套已经合掉了，删掉登记');
 });
 
-/** 实现一个命令的文件：server/assistant 下写了 '命令名' 的文件（工具目录、分组、命令目录、注册表这几张名单不算） */
+/** 实现一个命令的文件：modules/assistant/server 下写了 '命令名' 的文件（工具目录、分组、命令目录、注册表这几张名单不算） */
 const listFiles = new Set(['tool-catalog.ts', 'plugins.ts', 'command-directory.ts', 'tool-registry.ts']);
 const assistantFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

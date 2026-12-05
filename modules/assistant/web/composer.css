@@ -106,7 +106,8 @@
 .ga-compose .ga-thinking select {
   width: auto;
   height: var(--ga-row);
-  padding: 0 var(--space-2xs) 0 var(--space-sm);
+  padding-right: var(--space-2xs);
+  padding-left: var(--space-sm);
   font-size: var(--text-sm);
 }
 /* 手机上思考档位的下拉也是 16：苹果手机点开字号小于 16 的下拉同样会放大页面（页面上的下拉手机上都是 16）。

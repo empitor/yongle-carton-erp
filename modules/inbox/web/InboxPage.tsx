@@ -1,11 +1,10 @@
 import { Suspense, useRef, useState } from 'react';
 import { Plus, Upload } from 'lucide-react';
-import { pageHref } from '../../core/shared/index';
+import { DEFAULT_PAGE_SIZE, pageHref, superAdminAccount } from '../../core/shared/index';
 import {
   canEditBusiness,
   useAuthState,
   notify,
-  LIST_PAGE_SIZE,
   stepper,
   useAction,
   emit,
@@ -108,7 +107,7 @@ export default function InboxPage() {
         />
       </PageHeading>
       <InboxFilters list={list} />
-      <ChannelNote channels={list.channels} isAdmin={auth?.actor?.role === 'super_admin'} />
+      <ChannelNote channels={list.channels} isAdmin={superAdminAccount(auth?.actor)} />
       <FormMessage
         close={() => {
           list.clearError();
@@ -122,7 +121,7 @@ export default function InboxPage() {
         <Pagination
           page={data?.page ?? 1}
           total={data?.filteredRecords ?? 0}
-          pageSize={LIST_PAGE_SIZE}
+          pageSize={DEFAULT_PAGE_SIZE}
           onChange={list.setPage}
         />
       </section>

@@ -71,7 +71,7 @@ export const financeMetricNames = {
 /** 状态的颜色档：页面按它给状态上色，导出只用叫法 */
 type StatusLevel = 'muted' | 'warning' | 'info' | 'success';
 /**
- * 财务各表存进库的状态（modules/finance/server/stored-values.ts，有测试逐个比对）和界面派生的几种 → 叫法、颜色档。
+ * 财务各表存进库的状态（modules/finance/server/base/stored-values.ts，有测试逐个比对）和界面派生的几种 → 叫法、颜色档。
  * 发票、承兑票据有自己的叫法表（modules/finance/web/cash/shared.ts）。
  */
 export const financeStatuses: Record<string, readonly [string, StatusLevel]> = {

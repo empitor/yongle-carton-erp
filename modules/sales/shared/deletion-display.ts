@@ -15,7 +15,7 @@ const salesDeletionTables = {
   customer_sites: { label: '厂区' },
   product_marks: { label: '唛头', measure: '个' },
   mark_files: { label: '唛头原文件', measure: '份' },
-};
+} as const;
 
 const salesDeletionFields = {
   customer_order_id: '客户订单',
@@ -25,15 +25,15 @@ const salesDeletionFields = {
   customer_id: salesRecordNames.customers,
 };
 
-const orderTable = 'orders';
-const orderReference = { before: '不再关联', table: orderTable };
+const orderTable = 'orders' as const;
+const orderReference = { before: '不再关联', table: orderTable } as const;
 const salesFieldNotes = {
   parent_product_id: { before: '不再附属于', table: 'products' },
   customer_order_id: orderReference,
   order_id: orderReference,
   product_id: { before: '不再对应', table: 'products' },
   customer_id: { before: '不再关联', table: 'customers' },
-};
+} as const;
 
 export const salesDeletion = {
   tables: salesDeletionTables, fields: salesDeletionFields, fieldNotes: salesFieldNotes, orderTable,

@@ -1,10 +1,10 @@
 // 对外接口：别的模块只能从这里引用这个模块
 import './page-routes.js';
 export type { SettingsTab } from './page-routes.js';
-export { AI_HTTP_TIMEOUT_MS, AI_REQUEST_TIMEOUT_MS } from './ai-runtime.js';
+export { AI_HTTP_TIMEOUT_MS, AI_REQUEST_TIMEOUT_MS, aiQueueStates } from './ai-runtime.js';
 export type { AiProgress } from './ai-runtime.js';
 export type { AiBalance, AiFailureCode, AiKeyCheck, AiKeyState, AiSettingsView, AiStatus } from './ai-settings.js';
-export { aiKeyDeleteSchema, aiKeySchema, aiPreferencesSchema, aiRevisionSchema, CONCURRENCY, concurrencySchema } from './ai-settings-input.js';
+export { aiSettingsInput, CONCURRENCY, concurrencySchema } from './ai-settings-input.js';
 export type { AiSettingsApi } from './ai-settings-api.js';
 export type { PromptApi } from './prompt-api.js';
 export {

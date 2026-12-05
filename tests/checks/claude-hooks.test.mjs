@@ -244,6 +244,14 @@ test('文件变长提醒通过 Claude 和 Codex 的 PostToolUse 输出，缩短�
   const shrank = patch('*** Update File: src/长文件.ts', '@@', '-one', '-two', '+one');
   assert.equal(output(codexCall('apply_patch', shrank, checkout), options), '');
 });
+test('模块目录里的文件写长了也提醒，建表文件不例外', (t) => {
+  const { checkout, options } = reminderFixture(t);
+  const file = join('modules', 'sales', 'schema', 'tables.ts');
+  mkdirSync(join(checkout, 'modules', 'sales', 'schema'), { recursive: true });
+  writeFileSync(join(checkout, file), Array(301).fill('// example').join('\n'));
+  const result = JSON.parse(output(claudeCall('Write', { file_path: file }, checkout), options)).hookSpecificOutput;
+  assert.match(result.additionalContext, /modules\/sales\/schema\/tables\.ts 现在 301 行/);
+});
 test('文件变长提醒在 cwd 为空时以项目根目录为准', (t) => {
   const { options } = reminderFixture(t);
   assertReminder(claudeCall('Write', { file_path: 'src/长文件.ts' }, ''), options);

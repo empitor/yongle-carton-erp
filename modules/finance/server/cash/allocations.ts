@@ -8,7 +8,6 @@ import { checkVersion, financeActor, financeAudit, financeError, financeWrite } 
 import {
   addAllocation,
   allocatedCents,
-  allocationInput,
   cashDocument,
   cashDocumentView,
   cashEntries,
@@ -17,11 +16,14 @@ import {
   roleOf,
   type CashRow,
 } from './cash-posting.js';
-import { transferCredit, transferInput, transferred } from '../parties/credit-transfer.js';
+import { transferCredit, transferred } from '../parties/credit-transfer.js';
 import { refreshPendingDeliveryReversals } from '../events/event-status.js';
 import { FinanceService } from '../ledger/finance-service.js';
-import { allocationSum, obligationBaseDate } from '../parties/obligation-sql.js';
-import { edit, entry, id, label, row } from '../base/query.js';
+import { allocationSum, obligationBaseDate, sourceNumber } from '../parties/obligation-sql.js';
+import { entry, id, row } from '../base/query.js';
+import { cashAllocateBody } from '../../shared/finance-bodies-cash.js';
+import { datedReasonBody } from '../../shared/finance-inputs.js';
+import { transferCreditBody } from '../../shared/finance-bodies-parties.js';
 import { isReversed } from '../base/reversal-pairs.js';
 import { discount, listedSnapshotOptions } from '../parties/terms.js';
 
@@ -69,7 +71,7 @@ export class FinanceAllocations extends FinanceService {
       `SELECT * FROM (SELECT o.*,${obligationBaseDate('o')} AS base_date,
       o.amount_cents-${allocationSum('a.obligation_id=o.id')} AS balance,
       (SELECT min(i.due_date) FROM fin_installments i WHERE i.obligation_id=o.id) AS first_installment,
-      (SELECT e.source_number FROM fin_events e WHERE e.id=o.event_id) AS source_number
+      ${sourceNumber('o')} AS source_number
       FROM fin_obligations o LEFT JOIN fin_vouchers v ON v.id=o.voucher_id WHERE o.kind=? AND o.party_id=? AND o.date<=?
       AND o.tax_status<>'superseded' AND (o.voucher_id IS NULL OR v.status='posted') AND NOT ${isReversed('o')}
       ) WHERE balance>0 ORDER BY coalesce(first_installment,due_date,date),date,id LIMIT 100`,
@@ -103,9 +105,7 @@ export class FinanceAllocations extends FinanceService {
   allocate(actor: Actor | null, rawId: unknown, raw: unknown) {
     const user = financeActor(actor, 'finance:edit'),
       key = id.parse(rawId);
-    const v = edit
-      .extend({ date: dateSchema, allocations: z.array(allocationInput).min(1).max(100) })
-      .parse(raw);
+    const v = cashAllocateBody.parse(raw);
     const input = { ...v, key };
     return financeWrite(this.store, user, { action: 'cash.allocate', input, result: cashDocumentView }, () => {
       const before = row(this.db, 'fin_cash_documents', key);
@@ -132,7 +132,7 @@ export class FinanceAllocations extends FinanceService {
   revoke(actor: Actor | null, rawId: unknown, raw: unknown) {
     const user = financeActor(actor, 'finance:edit'),
       key = id.parse(rawId);
-    const v = edit.extend({ date: dateSchema, reason: label }).parse(raw);
+    const v = datedReasonBody.parse(raw);
     const input = { ...v, key };
     return financeWrite(this.store, user, { action: 'cash.revoke', input, result: revoked }, () => {
       const before = row(this.db, 'fin_allocations', key),
@@ -261,7 +261,7 @@ export class FinanceAllocations extends FinanceService {
   /** 多付转抵（见 credit-transfer.ts） */
   transferCredit(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:edit');
-    const v = transferInput.parse(raw);
+    const v = transferCreditBody.parse(raw);
     return financeWrite(this.store, user, { action: 'cash.transferCredit', input: v, result: transferred }, () =>
       transferCredit(this.store, this.ledger, user, v),
     );

@@ -1,6 +1,6 @@
 import { isRecord } from '../../core/shared/index.js';
 import { isFlowKind, flowStatusText } from '../../flow/shared/index.js';
-import { historyFieldLabel, type HistoryRefs } from './history-fields.js';
+import { field, historyFieldLabel, type HistoryField, type HistoryRefs, type HistoryRow } from './history-fields.js';
 import { blank, EMPTY, labelOf, linesText, orderRefName, statusOf, unitOf, valueText, withUnit, type Ctx, type Row } from './history-text.js';
 import { purchaseDisplay } from '../../operations/shared/index.js';
 import { changeItem, contents, recordChanges, type HistoryItem } from './record-changes.js';
@@ -23,25 +23,25 @@ const afterOf = (d: Row) =>
 const statusActions = new Set(['confirm', 'cancel', 'reverse', 'delivered', 'archive', 'restore']);
 
 /**
- * 更正（modules/flow/server/correction.ts）的前后：记在原单、替代单上，到货的还记在采购单上，前后是原单和替代单。
+ * 更正（modules/flow/server/correction/correction.ts）的前后：记在原单、替代单上，到货的还记在采购单上，前后是原单和替代单。
  * 列单号、日期；到货、送货列明细，完工列合格、报废和领料。
  */
-function correctionItems(ctx: Ctx, b: Row, a: Row): HistoryItem[] {
+function correctionItems(ctx: Ctx, b: HistoryRow, a: HistoryRow): HistoryItem[] {
   const kind = ctx.module === 'purchases' ? 'arrival' : ctx.module,
     flow: Ctx = { ...ctx, module: kind };
-  const pairs: [string, string, string][] = ['reference', 'date']
+  const pairs: [string, string, string][] = (['reference', 'date'] satisfies HistoryField[])
     .filter((key) => !blank(b[key]) && !blank(a[key]))
     .map((key) => [labelOf(key), String(b[key]), String(a[key])]);
   if (kind === 'production')
     pairs.push(
-      ...['goodQuantity', 'scrapQuantity'].map((key): [string, string, string] => [
+      ...(['goodQuantity', 'scrapQuantity'] satisfies HistoryField[]).map((key): [string, string, string] => [
         labelOf(key, '', kind),
         valueText(flow, key, b[key], b, '') ?? EMPTY,
         valueText(flow, key, a[key], a, '') ?? EMPTY,
       ]),
-      ['领料', linesText(flow, b.materials, 'materials'), linesText(flow, a.materials, 'materials')],
+      ['领料', linesText(flow, b.materials, field('materials')), linesText(flow, a.materials, field('materials'))],
     );
-  else pairs.push([kind === 'delivery' ? '送货明细' : '到货明细', linesText(flow, b.lines, 'lines'), linesText(flow, a.lines, 'lines')]);
+  else pairs.push([kind === 'delivery' ? '送货明细' : '到货明细', linesText(flow, b.lines, field('lines')), linesText(flow, a.lines, field('lines'))]);
   return pairs.filter(([, before, after]) => before !== after).map(([label, before, after]) => ({ label, value: before + ' → ' + after }));
 }
 
@@ -68,10 +68,11 @@ function downloadItems(ctx: Ctx, d: Row): HistoryItem[] {
 function movementItems(ctx: Ctx, before: string, after: string, source: unknown): HistoryItem[] {
   const unit = unitOf(ctx, undefined, '');
   const items: HistoryItem[] = [{ label: '库存', value: withUnit(before, unit) + ' → ' + withUnit(after, unit) }];
-  const s = isRecord(source) ? source : {};
-  if (!blank(s.date)) items.push({ label: historyFieldLabel('date') || '日期', value: String(s.date) });
-  if (typeof s.orderId === 'number') items.push({ label: historyFieldLabel('customerOrderId') || '订单', value: orderRefName(ctx, s.orderId) });
-  if (!blank(s.notes)) items.push({ label: historyFieldLabel('notes') || '备注', value: String(s.notes) });
+  const s: HistoryRow = isRecord(source) ? source : {};
+  if (!blank(s.date)) items.push({ label: historyFieldLabel(field('date')) || '日期', value: String(s.date) });
+  if (typeof s.orderId === 'number')
+    items.push({ label: historyFieldLabel(field('customerOrderId')) || '订单', value: orderRefName(ctx, s.orderId) });
+  if (!blank(s.notes)) items.push({ label: historyFieldLabel(field('notes')) || '备注', value: String(s.notes) });
   return items;
 }
 

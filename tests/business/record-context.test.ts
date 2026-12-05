@@ -9,6 +9,8 @@ import { flowStatusText } from '../../modules/flow/shared/index.js';
 import { saveDoc } from '../support/receive-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 import { businessBase, damageOrderCost } from '../support/business-base-fixture.js';
+import { markArchived } from '../../modules/core/tests/core-support-fixture.js';
+import { corruptPurchaseLineDocuments } from '../../modules/operations/tests/stock-changes-fixture.js';
 
 /** 按编号读的参数：一个编号或一组编号，不给就是全部（照采购库存读库存品的参数） */
 type RecordIds = Parameters<OperationsService['items']>[1];
@@ -96,7 +98,7 @@ test('关联记录：六类业务、四类单据各列出上下游（共享的�
       const flows = want.related.map((r) => r.split(':')[0]).filter((r) => /^(arrival|task|production|delivery)$/.test(r));
       assert.deepEqual(got.alternatives, flows.map((r) => r + ':reverse'), module);
     }
-    f.store.db.prepare('INSERT INTO record_lifecycle(entity,record_id,archived_at,actor_id) VALUES(?,?,?,?)').run('flow_delivery', f.delivery.id, '虚构归档', actor.id);
+    markArchived(f.store, 'flow_delivery', f.delivery.id, actor, '虚构归档');
     for (const [module, want] of Object.entries(expected))
       assert.deepEqual(related(f, module, ids[module]).related, want.related.map((r) => (r === 'delivery' ? 'delivery:archived' : r)), '含归档：' + module);
   } finally { f.store.close(); }
@@ -128,10 +130,8 @@ test('关联记录只按编号读，不装配全表；单条采购单、供应�
       views = new OperationsService(f.store).views;
     const purchase = views.purchases(true, f.purchases[0].id)[0];
     const supplier = ops.suppliers(true, f.supplier.id)[0];
-    // 模拟与本次读取无关的坏明细：定向读取不得解析它。库里有约束不让写坏内容，这里临时关掉约束检查来造。
-    f.store.db.exec('PRAGMA ignore_check_constraints=ON');
-    f.store.db.prepare('UPDATE purchase_lines SET document=? WHERE purchase_id=?').run('not-json', f.purchases[2].id);
-    f.store.db.exec('PRAGMA ignore_check_constraints=OFF');
+    // 模拟与本次读取无关的坏明细：定向读取不得解析它
+    corruptPurchaseLineDocuments(f.store, f.purchases[2].id);
     assert.deepEqual(views.purchases(true, f.purchases[0].id), [purchase]);
     assert.deepEqual(ops.suppliers(true, f.supplier.id), [supplier]);
     assert.deepEqual(views.purchases(true, []), []);

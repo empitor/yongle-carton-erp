@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { Store, count } from '../../core/server/index.js';
 import { financeWrite } from '../server/base/core.js';
 import { periodJob } from '../server/base/jobs.js';
+import { requestRows } from '../../core/tests/core-support-fixture.js';
 import { maker, newSettings } from './finance-fixture.js';
 
 const result = z.object({ a: z.number(), lines: z.array(z.object({ b: z.string() })) });
@@ -23,7 +24,7 @@ test('财务写入：结果和结构一样的照常办、重放回同样的结�
       nested = { a: 1, lines: [{ b: 'x', c: 3 }] };
     assert.throws(() => write(s, 'extra', extra), /extra/);
     assert.throws(() => write(s, 'nested', nested), /lines\.0\.c/);
-    assert.equal(count(s.db, `SELECT count(*) FROM operation_requests WHERE request_id IN ('extra','nested')`), 0);
+    assert.equal(requestRows(s).filter((r) => ['extra', 'nested'].includes(r.request_id)).length, 0);
   } finally {
     s.close();
   }

@@ -138,7 +138,6 @@ h2 {
   min-height: 32px;
 }
 a:focus-visible {
-  outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 .brand-logo {

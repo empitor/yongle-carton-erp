@@ -15,6 +15,7 @@ import { OrderBatchService } from '../../operations/server/index.js';
 import { FlowService } from '../../flow/server/index.js';
 import { autoConfirmAssistant } from '../../../tests/support/assistant-fixture.js';
 import { superActor } from '../../../tests/support/actor-fixture.js';
+import { purchaseReturnRows } from '../../flow/tests/flow-changes-fixture.js';
 
 type Line = { label: string; value: string };
 const shown = (plan: { label: string; summary?: Line[] }) => [plan.label, ...(plan.summary ?? []).map((l) => l.label + '：' + l.value)];
@@ -378,7 +379,7 @@ test('采购退货和撤销退货：卡片逐字不变', () => {
       '原因：虚构退货原因',
     ]);
     tools.commit(create, who, 'card');
-    const returned = numbered.extend({ version: z.number() }).parse(f.store.db.prepare('SELECT id,number,version FROM purchase_returns').get());
+    const returned = numbered.extend({ version: z.number() }).parse(purchaseReturnRows(f.store)[0]);
     // 退货单的状态和到货单“退货”区同一种说法（已退货、已撤销）
     const name = '采购退货 ' + returned.number;
     assert.deepEqual(shown(prepare('purchase_return.reverse', { id: returned.id, version: returned.version, reason: '虚构退错了' })), [

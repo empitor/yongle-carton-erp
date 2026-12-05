@@ -22,6 +22,8 @@ import '../../import/server/index.js';
 import '../../inbox/server/index.js';
 import '../../flow/server/index.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
+import { auditRows, requestRows, sequenceRows } from '../../core/tests/core-support-fixture.js';
+import { batchRows } from '../../operations/tests/stock-changes-fixture.js';
 
 const [purchase, delivery] = defaultDocumentTemplates().templates;
 
@@ -235,7 +237,7 @@ test('虚构样张按当前未保存配置生成，Excel保留前导零编码，
         ...state.templates[1],
         columns: ['name', 'productCode', 'quantity', 'unit', 'orderNumber', 'unitPrice'] satisfies DocumentColumn[],
       },
-      before = countRows(f.store.db, 'SELECT COUNT(*) n FROM operation_requests'),
+      before = requestRows(f.store).length,
       exportsBefore = countRows(f.store.db, 'SELECT COUNT(*) n FROM document_exports');
     const form = sampleDocument(template);
     assert.equal(form.sample, true);
@@ -250,7 +252,7 @@ test('虚构样张按当前未保存配置生成，Excel保留前导零编码，
     assert.ok(header);
     assert.equal(sheet.getRow(header.number + 1).getCell(2).value, '000123');
     assert.match(String(sheet.headerFooter.oddHeader), /测试样张 · 非正式/);
-    assert.equal(countRows(f.store.db, 'SELECT COUNT(*) n FROM operation_requests'), before);
+    assert.equal(requestRows(f.store).length, before);
     assert.equal(countRows(f.store.db, 'SELECT COUNT(*) n FROM document_exports'), exportsBefore, '样张不留导出记录');
     assert.equal(sales(f.store).orders().length, 1);
     assert.equal(new OperationsService(f.store).views.purchases().length, 1);
@@ -281,7 +283,7 @@ test('模板设置：没保存过是出厂默认；每保存一次修订号加�
     assert.deepEqual(settings.get(), second);
     assert.equal(settings.get().templates[0].companyName, '虚构工厂乙');
     assert.equal(
-      countRows(f.store.db, "SELECT COUNT(*) n FROM business_audit WHERE action='template-settings'"),
+      auditRows(f.store, { action: 'template-settings' }).length,
       2,
       '审计照常记',
     );
@@ -326,9 +328,9 @@ test('初始化（清空业务数据）清掉导出记录；单据模板设置�
     assert.match(file.batchNumber ?? '', /^DG-\d{8}-01$/);
     docs.delivered(file.exportId, actor);
     docs.complete(file.exportId, file.sha256, actor);
-    const count = (table: string) => countRows(f.store.db, 'SELECT COUNT(*) n FROM ' + table);
+    const count = (table: 'document_exports' | 'document_export_order_batches') => countRows(f.store.db, 'SELECT COUNT(*) n FROM ' + table);
     assert.deepEqual(
-      [count('document_exports'), count('order_batches'), count('document_export_order_batches'), count('number_sequences')],
+      [count('document_exports'), batchRows(f.store).length, count('document_export_order_batches'), sequenceRows(f.store).length],
       [1, 1, 1, 1],
     );
     const owner = localAdministratorActor({ ...actor, role: 'super_admin' });
@@ -339,10 +341,10 @@ test('初始化（清空业务数据）清掉导出记录；单据模板设置�
     assert.equal('number_sequences' in tables, false);
     const result = new BusinessReset(f.store).execute({ scope: 'business' }, owner);
     assert.equal(result.count, Object.values(tables).reduce((sum, n) => sum + n, 0));
-    assert.deepEqual([count('document_exports'), count('order_batches'), count('document_export_order_batches')], [0, 0, 0]);
+    assert.deepEqual([count('document_exports'), batchRows(f.store).length, count('document_export_order_batches')], [0, 0, 0]);
     assert.equal(settings.get().templates[0].companyName, '虚构初始化前工厂');
     assert.equal(settings.get().revision, 1);
-    assert.equal(count('number_sequences'), 1);
+    assert.equal(sequenceRows(f.store).length, 1);
     const { OrderBatchService } = await import('../../operations/server/index.js');
     assert.match(new OrderBatchService(f.store).nextNumber(), /^DG-\d{8}-02$/, '初始化后订货单号接着往后排');
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);

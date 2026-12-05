@@ -175,10 +175,6 @@
   .oi-workspace-head > div:last-child {
     justify-content: flex-end;
   }
-  .oi-left {
-    height: 420px;
-    flex: none;
-  }
   .oi-preview-content {
     min-height: 150px;
   }
@@ -419,8 +415,6 @@
   .oi-workspace-body.no-preview {
     display: flex !important;
     flex-direction: column;
-    height: auto;
-    overflow: visible;
   }
   .oi-left {
     display: block;

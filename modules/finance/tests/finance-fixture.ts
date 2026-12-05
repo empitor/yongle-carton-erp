@@ -2,7 +2,7 @@ import { rows } from '../../../tests/support/table-rows.js';
 // 财务测试共用的搭建（只用内存库、虚构数据）：账号、启用财务、记账、直接插单据、找事件和往来、收付款、发票、红冲重做
 import type { FlowKind } from '../../flow/shared/index.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
-import { Store, count, one } from '../../core/server/index.js';
+import { Store, count, many, one } from '../../core/server/index.js';
 import { FinanceSettings } from '../server/base/settings.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { FinanceParties } from '../server/parties/parties.js';
@@ -109,7 +109,7 @@ export function physical(s: Store, id: number, kind: FlowKind, date: string, doc
         : kind === 'arrival'
           ? supplierTax(s, doc)
           : doc;
-  // 按库里的单据结构核对后写（tests/business-changes-fixture.ts）：造出来的必须是程序自己也会存的样子
+  // 按库里的单据结构核对后写（tests/support/business-changes-fixture.ts）：造出来的必须是程序自己也会存的样子
   businessChanges(s, maker).confirmed(kind, date, { ...content, confirmedAt }, { id, at });
 }
 
@@ -400,3 +400,11 @@ export function reverseSource(s: Store, source: number, date: string) {
 
 /** 改单据内容里的一项（虚构数据），值按 JSON 写进去，版本号加一 */
 export const setDoc = (s: Store, id: number, path: string, value: unknown) => businessChanges(s, maker).edit(id, path, value);
+
+/** 还等财务处理的事件：“有差异”（要红冲重做）和“待生成凭证”的，每张单据每种状态一行，按事件编号排 */
+export const eventsToHandle = (s: Store) =>
+  many(
+    s.db,
+    rows.fin_events.pick({ status: true, source_kind: true, source_id: true }),
+    "SELECT DISTINCT status,source_kind,source_id FROM fin_events WHERE status IN ('difference','ready') ORDER BY id",
+  );

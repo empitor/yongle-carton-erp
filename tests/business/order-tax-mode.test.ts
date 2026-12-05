@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
-import { count } from '../../modules/core/server/index.js';
-import { changeOrderStatus } from '../../modules/sales/server/index.js';
+import { changeOrderStatus, sales } from '../../modules/sales/server/index.js';
+import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
+import { orderLineRows, orderRow, storeOrderTax } from '../../modules/sales/tests/sales-support-fixture.js';
 import { clearRecognizedTaxText, fieldNamer, hasUnrecognizedTax, userError } from '../../modules/core/shared/index.js';
 import { orderSchema, orderTaxSnapshot, salesTaxRead } from '../../modules/sales/shared/index.js';
 const { orderTaxOriginal } = salesTaxRead;
@@ -51,9 +52,9 @@ test('页面保存订单：别的写法被拒、不落库不记审计；三项�
     customer = base.customer(),
     product = base.product();
   const input = (taxMode: string) => order({ customerId: customer.id, taxMode }, { productId: product.id });
-  const audits = () => count(base.store.db, 'SELECT COUNT(*) n FROM business_audit');
+  const audits = () => auditRows(base.store).length;
   assert.throws(() => manualWrite(base.store, { entity: 'orders', action: 'create', input: input('不含税') }, actor), ZodError);
-  assert.equal(count(base.store.db, 'SELECT COUNT(*) n FROM orders'), 0);
+  assert.equal(sales(base.store).orders(true).length, 0);
   assert.equal(audits(), 0);
   const saved = manualWrite(base.store, { entity: 'orders', action: 'create', input: input('含税') }, actor);
   assert.equal(salesWrites(base.store).order(saved.id)?.taxMode, '含税');
@@ -67,9 +68,8 @@ test('规范税率写入整数万分比，省略沿用、显式留空清除，�
   try {
     const line = { productId: product.id, quantity: 10, unitPriceCents: 100 };
     const created = base.order(customer, [{ ...line, taxRate: 0.5, taxText: '０．５％' }], { taxRate: 0, taxText: '0%' });
-    const db = base.store.db;
-    assert.equal(db.prepare('SELECT tax_rate_bp FROM orders WHERE id=?').get(created.id)?.tax_rate_bp, 0);
-    assert.equal(db.prepare('SELECT tax_rate_bp FROM order_lines WHERE order_id=?').get(created.id)?.tax_rate_bp, 50);
+    assert.equal(orderRow(base.store, created.id)?.tax_rate_bp, 0);
+    assert.equal(orderLineRows(base.store).find((l) => l.order_id === created.id)?.tax_rate_bp, 50);
     const carried = salesWrites(base.store).saveOrder(orderSchema.parse(order(
       { customerId: customer.id }, { ...line, id: created.lines[0].id },
     )), created.id, created.version);
@@ -95,8 +95,7 @@ test('升级来的税率原话首尾带空白（如“ 13 % ”）：编辑窗�
   try {
     const created = base.order(customer, [{ productId: product.id, quantity: 10, unitPriceCents: 100, taxRate: 13 }], { taxRate: 13 });
     // 第 24 步逐字照存原话，首尾空白也留着
-    base.store.db.prepare('UPDATE orders SET tax_text=? WHERE id=?').run(' 13 % ', created.id);
-    base.store.db.prepare('UPDATE order_lines SET tax_text=? WHERE order_id=?').run('　13%\n口径：按约定　', created.id);
+    storeOrderTax(base.store, created.id, { tax_text: ' 13 % ' }, '　13%\n口径：按约定　');
     const stored = salesWrites(base.store).order(created.id) ?? assert.fail('订单读不到');
     // 编辑窗把读到的原话原样交回（orderPayload），只把税率清空
     const cleared = salesWrites(base.store).saveOrder(orderSchema.parse({
@@ -127,8 +126,7 @@ test('税率原话 taxText 去首尾空白、有上限；升级第 24 步写出�
     product = base.product();
   try {
     const created = base.order(customer, [{ productId: product.id, quantity: 10, unitPriceCents: 100 }], { status: '待确认' });
-    base.store.db.prepare('UPDATE orders SET tax_text=? WHERE id=?').run('\n' + longestV24, created.id);
-    base.store.db.prepare('UPDATE order_lines SET tax_text=? WHERE order_id=?').run(longestV24 + '　', created.id);
+    storeOrderTax(base.store, created.id, { tax_text: '\n' + longestV24 }, longestV24 + '　');
     const confirmed = changeOrderStatus(base.store, created.id, 'confirm', { requestId: randomUUID(), expectedVersion: created.version }, actor);
     assert.deepEqual([confirmed.status, confirmed.taxText, confirmed.lines[0].taxText], ['已确认', longestV24, longestV24]);
   } finally {
@@ -241,8 +239,7 @@ test('数据管理改订单：别的写法被拒、提示说清；改成三项�
 test('数据管理的订单录入值分别带上规范税率与原件写法', () => {
   const f = basics();
   try {
-    f.store.db.prepare("UPDATE orders SET tax_rate_bp=150,tax_mode='未税',tax_text='1.5%' WHERE id=?").run(f.order.id);
-    f.store.db.prepare("UPDATE order_lines SET tax_text='口径：含13%' WHERE order_id=?").run(f.order.id);
+    storeOrderTax(f.store, f.order.id, { tax_rate_bp: 150, tax_mode: '未税', tax_text: '1.5%' }, '口径：含13%');
     const listed = f.service.list('orders', f.who).records.find((r) => r.record.id === f.order.id) ?? assert.fail('订单没列出来');
     const input = orderSchema.parse(listed.input);
     assert.deepEqual([input.taxRate, input.taxMode, input.taxText, input.lines[0].taxText], [1.5, '未税', '1.5%', '口径：含13%']);

@@ -1,4 +1,5 @@
 import { ShieldCheck } from 'lucide-react';
+import { superAdminAccount } from '../shared/index';
 import { FormMessage } from './Message';
 import { emit } from './events';
 import { useAuthState } from './auth-state';
@@ -10,7 +11,7 @@ import { useAuthState } from './auth-state';
  */
 export function SuperModeNotice({ what }: { what: string }) {
   const actor = useAuthState()?.actor;
-  if (!actor || actor.role !== 'super_admin' || actor.superAdminMode) return null;
+  if (!actor || !superAdminAccount(actor) || actor.superAdminMode) return null;
   return (
     // 说明和按钮分两行：按钮不跟在句号后面，手机上折行也不会挤在句尾
     <FormMessage tone="info">

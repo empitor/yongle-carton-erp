@@ -1,6 +1,7 @@
 import { FINISHED_UNIT } from '../../core/shared/index';
 import { costCents, legacyCents, plainPrice, precisionTotal, priceFromCents } from '../../core/shared/index';
 import { salesForOperations, type Order, type OrderInput, type Product } from '../shared/index.js';
+import { productPrice } from '../shared/product-details.js';
 
 /** 订单编辑窗里的数据：明细行的初始值、合计、提交的内容。只算数据，不碰界面。 */
 
@@ -47,9 +48,6 @@ export type OrderExtras = {
 /** 只有分的单价换成元（全站单价写法：100 → “1.00”），整数乘 100 用 BigInt，不经过浮点除法 */
 const priceOfCents = (c: number) => plainPrice(priceFromCents(c));
 /** 预估成本是金额，照原来的写法（100 → “1”，250 → “2.5”），没填是 0；同样不经过浮点除法 */
-/** 产品档案的参考单价：没定过价的留空，不填 0；定了价的按全站单价写法（plainPrice），只有分的按分换成元，不经过浮点。 */
-export const productPrice = (p: Product) =>
-  p.priceExact != null ? plainPrice(p.priceExact) : p.priceCents ? priceOfCents(p.priceCents) : '';
 
 /** 一行空白明细。key 只在页面里用来记住哪一行展开了，不提交。 */
 export const blankLine = (key: string): OrderLineDraft => ({

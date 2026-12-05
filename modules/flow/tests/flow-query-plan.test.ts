@@ -53,7 +53,7 @@ test('单据按镜像列查都走索引：今日页送货分三段各用各的�
     assert.match(delivery, /INDEX flow_documents_kind \(kind=\? AND status=\? AND date>\?\)/, '本月已出库的');
     assert.match(delivery, /INDEX flow_documents_plan \(kind=\? AND planned_date=\?\)/, '计划在这天的');
     assert.doesNotMatch(delivery, /SCAN flow_documents|flow_documents_kind \(kind=\?\)/, '不扫全部送货单：' + delivery);
-    // 订货批次详情和“批次是否已空”（modules/operations/server/batches.ts）的写法
+    // 订货批次详情和“批次是否已空”（modules/operations/server/batches/batches.ts）的写法
     assert.match(plan('SELECT id,number,date,status,document FROM flow_documents WHERE order_batch_id=? ORDER BY date,id'), /INDEX flow_documents_batch \(order_batch_id=\?\)/);
     assert.match(plan('SELECT 1 FROM flow_documents WHERE order_batch_id=? LIMIT 1'), /INDEX flow_documents_batch \(order_batch_id=\?\)/);
     // 某天的生产任务（modules/flow/server/daily.ts）：只在生产任务里找，不扫别的单据

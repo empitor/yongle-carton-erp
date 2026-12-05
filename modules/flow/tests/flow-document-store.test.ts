@@ -11,6 +11,7 @@ import { storedDocument } from '../server/documents/read.js';
 import { flowReads, flowSources } from '../server/index.js';
 import { randomUUID } from 'node:crypto';
 import { flowFixture, clerk as actor } from '../../../tests/support/flow-fixture.js';
+import { deleteBatchRow, mergeIntoBatch } from '../../operations/tests/stock-changes-fixture.js';
 import type { FlowDocument } from '../shared/index.js';
 import { z } from 'zod';
 
@@ -97,17 +98,13 @@ test('单据表的镜像列：写入函数按单据内容算列；库里 CHECK �
       direct,
     );
     // 订货批次：只有到货单能挂；不存在的批次挂不上；被到货单引用着的批次删不掉
-    const batch = Number(
-      db
-        .prepare("INSERT INTO order_batches(number,supplier_id,order_date,actor_id,actor_name,created_at,updated_at) VALUES('虚构批次-1',?,'2026-10-01','t','虚构','t','t')")
-        .run(f.supplier.id).lastInsertRowid,
-    );
+    const batch = mergeIntoBatch(f.store, f.supplier.id, '虚构批次-1', [], '2026-10-01');
     const setBatch = "UPDATE flow_documents SET order_batch_id=?,document=json_set(document,'$.orderBatchId',?) WHERE id=?";
     rejects(/order_batch_id IS NULL OR kind='arrival'/, setBatch, batch, batch, deliveryId);
     rejects(/FOREIGN KEY constraint failed/, setBatch, batch + 999, batch + 999, direct);
     db.prepare(setBatch).run(batch, batch, direct);
     assert.equal(columns(direct)?.order_batch_id, batch);
-    rejects(/FOREIGN KEY constraint failed/, 'DELETE FROM order_batches WHERE id=?', batch);
+    assert.throws(() => deleteBatchRow(f.store, batch), /FOREIGN KEY constraint failed/, '被到货单引用着的订货单删不掉');
     // 更正关系：替代单引用着原单、原单指向替代单，两边都删不掉；不存在的原单引用不上
     const original = add('confirmed', arrival({ reference: '虚构-3' }));
     const replacement = add('confirmed', arrival({ reference: '虚构-3', correctionOf: original }));

@@ -83,7 +83,7 @@ export default function InboxDetail({ row }: { row: InboxItem }) {
             { label: '发送人', value: row.senderName },
             { label: '会话', value: row.conversation },
             { label: '收到时间', value: beijingTime(row.receivedAt) },
-            { label: '处理人', value: row.handledBy },
+            { label: '处理人', value: row.handledByName },
             { label: '订单', value: row.order && <OrderFact order={row.order} />, hidden: !row.order },
           ]}
         />

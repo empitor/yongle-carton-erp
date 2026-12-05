@@ -9,4 +9,10 @@
     <color name="update_text">#FFECEEF0</color>
     <color name="update_text_secondary">#FFADB4BA</color>
     <color name="update_card_line">#33FFFFFF</color>
+    <!-- 深色模式的离线页：照网页深色主题（modules/core/web/tokens.css 的 :root[data-theme='dark']）：
+         页面底 page-bg、字 ink，“重试”是主按钮的 teal 底、on-accent 字 -->
+    <color name="offline_background">#FF1F1D19</color>
+    <color name="offline_text">#FFEDE6D7</color>
+    <color name="offline_accent">#FF86A9EA</color>
+    <color name="offline_on_accent">#FF0F1A2E</color>
 </resources>

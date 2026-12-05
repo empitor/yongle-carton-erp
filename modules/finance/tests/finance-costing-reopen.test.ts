@@ -14,8 +14,9 @@ test('反结账后改了已算成本月份的盘点数量：结账检查提示�
   try {
     const item = f.raw();
     f.receive(item);
-    const version = Number(f.s.db.prepare('SELECT version FROM stock_items WHERE id=?').get(item.id)?.version);
-    const counted = new FlowService(f.s).ops.move(
+    const flow = new FlowService(f.s);
+    const version = flow.ops.items(true, item.id)[0].version;
+    const counted = flow.ops.move(
       item.id,
       { action: 'adjust', quantity: '4', date: '2026-02-20', notes: '虚构盘点', expectedVersion: version, acknowledged: true, requestId: randomUUID() },
       maker,

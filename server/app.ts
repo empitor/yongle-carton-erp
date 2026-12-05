@@ -125,11 +125,13 @@ export function createApp(store: Store, options: AppOptions) {
     app.use('/api/assistant', assistantRouter(options.assistant, options.auth));
   }
   app.use('/api', salesRouters.marksRouter(store, options.auth));
-  // 收件箱不引识别导入和订单模块：导入记录的读法、转入 AI 导入的上传、订单的新建（防重复请求号、校验、审计）从这里传进去
+  // 收件箱不引识别导入、订单和账号模块：导入记录的读法、转入 AI 导入的上传、订单的新建（防重复请求号、校验、审计）、
+  // 账号的读法（处理人的编号换成名字）从这里传进去
   app.use(
     '/api/inbox',
     inboxRouter(store, {
       records: ImportManager.importRecords(store),
+      accounts: options.auth,
       auth: options.auth,
       imports: options.imports,
       bots: options.bots,

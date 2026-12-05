@@ -4,12 +4,14 @@ import { periodSchema } from '../../shared/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import type { Store } from '../../../core/server/index.js';
 import { exists, one } from '../../../core/server/index.js';
+import { superAdminAccount } from '../../../core/shared/index.js';
 import { expectRow } from '../base/finance-rows.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { FinanceService } from '../ledger/finance-service.js';
 import { FinanceReports } from './reports.js';
-import { expectedVoucher, periodJob, periodJobResult, withdrawJob } from '../base/jobs.js';
-import { edit, entry, label, request } from '../base/query.js';
+import { periodJob, periodJobResult, withdrawJob } from '../base/jobs.js';
+import { closeBody, closingProfitBody, closingTaxBody, reopenBody } from '../../shared/finance-bodies-reports.js';
+import { entry } from '../base/query.js';
 import { endOfMonth } from '../base/periods.js';
 import { closingCheck } from './closing-check.js';
 import { taxJobDetails, taxPlan } from './closing-tax.js';
@@ -44,14 +46,7 @@ export class FinanceClosing extends FinanceService {
 
   accrueTax(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:close');
-    const v = request
-      .extend({
-        period: periodSchema,
-        /** 收入、费用或税率变了，撤回原来的计提（已记账的红冲）按现在的数重做 */
-        redo: z.boolean().default(false),
-        expectedVoucherId: expectedVoucher,
-      })
-      .parse(raw);
+    const v = closingTaxBody.parse(raw);
     return financeWrite(this.store, user, { action: 'closing.tax', input: v, result: periodJobResult(taxJobDetails) }, () => {
       const date = endOfMonth(v.period);
       this.ledger.openPeriod(user, date);
@@ -96,9 +91,7 @@ export class FinanceClosing extends FinanceService {
 
   settleProfit(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:close');
-    const v = request
-      .extend({ period: periodSchema, annual: z.boolean().default(false) })
-      .parse(raw);
+    const v = closingProfitBody.parse(raw);
     return financeWrite(this.store, user, { action: 'closing.profit', input: v, result: periodJobResult(profitJobDetails) }, () => {
       const date = endOfMonth(v.period);
       this.ledger.openPeriod(user, date);
@@ -141,7 +134,7 @@ export class FinanceClosing extends FinanceService {
 
   close(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:close');
-    const v = edit.extend({ period: periodSchema }).parse(raw);
+    const v = closeBody.parse(raw);
     return financeWrite(this.store, user, { action: 'closing.close', input: v, result: rows.fin_periods }, () => {
       this.reports.assertReady(user, v.period);
       const before = this.check(user, v);
@@ -169,8 +162,8 @@ export class FinanceClosing extends FinanceService {
 
   reopen(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:close');
-    const v = edit.extend({ period: periodSchema, reason: label }).parse(raw);
-    if (v.period.endsWith('-12') && user.role !== 'super_admin')
+    const v = reopenBody.parse(raw);
+    if (v.period.endsWith('-12') && !superAdminAccount(user))
       financeError('年度反结账只允许管理员。', 403);
     return financeWrite(this.store, user, { action: 'closing.reopen', input: v, result: rows.fin_periods }, () => {
       const before = one(

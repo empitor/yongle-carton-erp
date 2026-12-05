@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { problemCategories, readRecentProblems } from '../../../core/server/index.js';
+import { superAdminAccount } from '../../../core/shared/index.js';
 import { readRunLog, searchRunLog } from '../../../system/server/index.js';
 import { paging, SHORT_TEXT_CHARS, timeText as time, type ToolContext } from './context.js';
 import { readTool } from './define.js';
@@ -43,7 +44,7 @@ export const diagnosticsTools = [
     {
       name: 'logs.read',
       description:
-        '查程序运行日志（排查出错原因）。不传参数给最后 lines 行；传 text（普通文字，不是正则）或 from/to 就在日志里找。',
+        '查程序运行日志：排查出错原因时用。不传参数给最后 lines 行；传 text（普通文字，不是正则）或 from/to 就在日志里找。',
       schema: logSchema,
     },
     readLog,
@@ -57,7 +58,7 @@ function logLine(l: { time: string; stream: string; text: string }) {
 function recentErrors(ctx: ToolContext, filter: z.output<typeof errorsSchema>, who: Actor | null | undefined) {
   const log = ctx.services.problems;
   // 超级管理员默认只看服务端记的：页面上报的文字谁都能写，要看再明说 source: page
-  const r = readRecentProblems(log, who,who?.role === 'super_admin' && !filter.source ? { ...filter, source: 'server' } : filter);
+  const r = readRecentProblems(log, who, superAdminAccount(who) && !filter.source ? { ...filter, source: 'server' } : filter);
   return {
     共: r.total,
     列表: r.items.map((p) => ({

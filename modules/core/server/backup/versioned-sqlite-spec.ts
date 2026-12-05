@@ -15,15 +15,15 @@ import { count, pragmaInteger } from '../storage/sqlite/sql.js';
  * 基线到当前之间的，打开时先留备份再一步步升级，数据留着。
  *
  * 改结构的做法：在 steps 末尾加一步，同时把 create 改成改完以后的完整结构；规矩和业务库一样（modules/core/schema/steps.ts 开头），另外：
- * - 步骤写在规格所在的文件里（tests/schema-layout.test.ts 只放行这些文件写改表语句）；已发布的步骤不许改，编号不许复用；
+ * - 步骤写在规格所在的文件里（modules/core/tests/schema-layout.test.ts 只放行这些文件写改表语句）；已发布的步骤不许改，编号不许复用；
  * - 步骤里不许自己 COMMIT、ROLLBACK（执行器每步之后查，结束了事务就停下报错）；
- * - 配置库的表不用 AUTOINCREMENT（执行器不补自增计数；tests/config-db-evolution.test.ts 查）；
+ * - 配置库的表不用 AUTOINCREMENT（执行器不补自增计数；modules/core/tests/config-db-evolution.test.ts 查）；
  * - 账号库的会话表 auth_sessions 的表名、“删光就是清空会话”的做法以后不许改：补丁回滚时由旧程序的 clearSessions
- *   去清新程序的库（见 scrubBackup），表名一变旧程序就清不掉、也不报错（tests/config-db-evolution.test.ts 查表还在）；
- * - 每一步带一份数据样例：tests/fixtures/upgrade-samples/<短名>/v<版本号>.json（短名见 scripts/config-db-dump.ts，写法见 tests/upgrade-step-samples.test.ts 开头）；
+ *   去清新程序的库（见 scrubBackup），表名一变旧程序就清不掉、也不报错（modules/core/tests/config-db-evolution.test.ts 查表还在）；
+ * - 每一步带一份数据样例：tests/fixtures/upgrade-samples/<短名>/v<版本号>.json（短名见 scripts/config-db-dump.ts，写法见 modules/core/tests/upgrade-step-samples.test.ts 开头）；
  * - 基线快照 tests/fixtures/config-db/<短名>-v<基线>.sql 定下以后不许改。
  * 升级完不在运行时核对结构（业务库要核对，schema/index.ts）：配置库的“步骤走完和 create 建的一样”由
- * tests/config-db-evolution.test.ts 从基线快照一路升级来比，运行时再核对挡不住任何测试没挡住的东西。
+ * modules/core/tests/config-db-evolution.test.ts 从基线快照一路升级来比，运行时再核对挡不住任何测试没挡住的东西。
  */
 export type VersionedSqliteSpec = {
   /** 中文名，写进提示里，例如“账号库” */

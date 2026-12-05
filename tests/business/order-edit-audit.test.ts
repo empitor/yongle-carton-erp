@@ -1,14 +1,13 @@
-import { rows as dbRows } from '../support/table-rows.js';
 // 本机管理员改订单连带改送货单留下的记录（modules/flow/server/rules/order-edit-cascade.ts）：每张被拆、减行、换客户的送货单一条审计，
 // 改挂的出库流水备注里的单号跟着换、修订记录留着原备注。
 import { salesWrites } from '../support/sales-writes.js';
+import { auditRows, lastAuditId } from '../../modules/core/tests/core-support-fixture.js';
+import { movementRow, revisionRows, tamperMovement } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { AUDIT_SOURCE } from '../../modules/core/shared/index.js';
 import { test } from 'node:test';
 import '../../modules/import/server/index.js';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { many, one } from '../../modules/core/server/index.js';
-import { customerSchema } from '../../modules/sales/shared/index.js';
 import { splitDeliveryFixture } from '../support/maintenance-fixture.js';
 
 const movements = z.array(z.string());
@@ -27,20 +26,14 @@ test('拆分、减行、换客户的送货单各记一条单据级审计：带�
   const f = splitDeliveryFixture();
   try {
     const audits = (after: number) =>
-      many(f.store.db, dbRows.business_audit.pick({ source: true, action: true, record_id: true, document: true }),
-        "SELECT source,action,record_id,document FROM business_audit WHERE id>? AND entity='flow_delivery' ORDER BY id", after)
-        .map((r) => ({ key: [r.source, r.action, Number(r.record_id)].join('/'), detail: r.document }));
-    const mark = () => {
-      const row = one(f.store.db, z.object({ n: z.number() }), 'SELECT coalesce(max(id),0) AS n FROM business_audit');
-      assert.ok(row);
-      return row.n;
-    };
+      auditRows(f.store, { afterId: after, entity: 'flow_delivery' }).map((r) => ({ key: [r.source, r.action, Number(r.record_id)].join('/'), detail: r.document }));
+    const mark = () => lastAuditId(f.store);
 
     // 已出库的送货单：两张订单各一行，其中一张换客户
     const a = f.order([100]),
       b = f.order([100]);
     const d = f.ship([{ order: a }, { order: b }]);
-    const other = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构审计客户' }));
+    const other = f.base.customer({ name: '虚构审计客户' });
     let from = mark();
     f.editOrder(a.id, { customerId: other.id });
     const split = f.deliveries().find((x) => x.id !== d.id);
@@ -105,16 +98,10 @@ test('拆分、减行、换客户的送货单各记一条单据级审计：带�
 test('拆出去的出库流水改挂到新送货单时，备注里的单号跟着换成新单的，修订记录里留着原备注；留成独立流水的、不是“单号 · 说明”写法的备注不动', () => {
   const f = splitDeliveryFixture();
   try {
-    const row = (id: unknown) => {
-      const movement = one(f.store.db, dbRows.stock_movements.pick({ notes: true, source_kind: true, source_id: true }),
-        'SELECT notes,source_kind,source_id FROM stock_movements WHERE id=?', String(id));
-      assert.ok(movement);
-      return movement;
-    };
+    const row = (id: unknown) => movementRow(f.store, String(id));
     const notesOf = (id: unknown) => row(id).notes;
     const lastRevision = (id: unknown) => {
-      const r = one(f.store.db, dbRows.stock_movement_revisions.pick({ before_document: true, after_document: true }),
-        'SELECT before_document,after_document FROM stock_movement_revisions WHERE movement_id=? ORDER BY id DESC LIMIT 1', String(id));
+      const r = revisionRows(f.store, { movementId: String(id) }).at(-1);
       assert.ok(r);
       assert.ok(r.after_document);
       return {
@@ -127,7 +114,7 @@ test('拆出去的出库流水改挂到新送货单时，备注里的单号跟�
       assert.ok(delivery);
       return delivery;
     };
-    const other = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构备注客户' }));
+    const other = f.base.customer({ name: '虚构备注客户' });
 
     // 出库确认时的备注：“单号 · 客户发货”
     const a = f.order([100]),
@@ -159,7 +146,7 @@ test('拆出去的出库流水改挂到新送货单时，备注里的单号跟�
     const d3 = f.ship([{ order: g, quantity: '50' }, { order: h, quantity: '50' }]);
     const mg = f.moves().find((m) => m.source_id === String(d3.id) && Number(m.customer_order_id) === g.id);
     assert.ok(mg);
-    f.store.db.prepare("UPDATE stock_movements SET notes='虚构手写备注' WHERE id=?").run(mg.id);
+    tamperMovement(f.store, String(mg.id), { notes: '虚构手写备注' });
     f.editOrder(g.id, { customerId: other.id });
     const split3 = splitOf(g.id, d3.id);
     assert.deepEqual([notesOf(mg.id), String(row(mg.id).source_id)], ['虚构手写备注', String(split3.id)]);

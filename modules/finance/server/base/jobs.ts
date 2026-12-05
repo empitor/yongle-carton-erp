@@ -31,8 +31,6 @@ type JobLedger = {
   ): unknown;
 };
 
-/** 重做时带上页面看到的原凭证号，防止从旧页面再点一次又冲一遍 */
-export const expectedVoucher = z.number().int().positive().nullable().optional();
 type PeriodJobKind = (typeof periodJobKinds)[number];
 
 /** 一次期末执行：哪个月、哪一步、挂的凭证（没有凭证是 null），明细和它的结构 */

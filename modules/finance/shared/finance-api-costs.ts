@@ -1,6 +1,19 @@
 // 归前端财务-乙（costs 页）。财务接口表“费用资产工资”一块（服务端 modules/finance/server/routes-period.ts 的 costRoutes）：费用和员工借还款、固定资产和折旧、工资。
 // 回答照服务端各服务的返回值写（assets.ts、expenses.ts、payroll.ts、jobs.ts），服务端 route() 按它检查。
-import type { Body, Page, Paging } from './finance-api-shapes.js';
+// 正文类型从 finance-bodies-costs.ts 的规则推出（服务端照同一份校验）。
+import type { z } from 'zod';
+import type { Page, Paging } from './finance-api-shapes.js';
+import type {
+  assetBody,
+  assetChangeBody,
+  assetDisposeBody,
+  depreciationBody,
+  employeeAdvanceBody,
+  expenseBody,
+  expenseTransitionBody,
+  payrollConfirmBody,
+  payrollPayBody,
+} from './finance-bodies-costs.js';
 import type { VoucherRecord } from './finance-api-ledger.js';
 
 /** 固定资产（fin_assets 整行，金额是分，残值率按万分比存） */
@@ -37,7 +50,7 @@ type DepreciationRow = {
   department: string;
 };
 /**
- * 月末一步（计提折旧、计提工资、发放工资……，照 modules/finance/server/jobs.ts）办完的结果：哪个月、哪一步、生成的凭证
+ * 月末一步（计提折旧、计提工资、发放工资……，照 modules/finance/server/base/jobs.ts）办完的结果：哪个月、哪一步、生成的凭证
  * （没有要记的数时是 null）和这一步的明细
  */
 export type PeriodJobResult<Details> = { period: string; kind: string; voucherId: number | null; details: Details };
@@ -85,20 +98,25 @@ type PayrollQuery = { period: string; department?: string } & Paging;
 export type CostsApi = {
   /** 费用单列表，可按状态、员工筛 */
   'GET /finance/expenses': { query?: { status?: string; employeeId?: string } & Paging; response: Page<ExpenseRow> };
-  'PUT /finance/expenses': { body: Body; response: ExpenseRow };
-  'POST /finance/expenses/:id/transition': { body: Body; response: ExpenseRow };
+  'PUT /finance/expenses': { body: z.input<typeof expenseBody>; response: ExpenseRow };
+  'POST /finance/expenses/:id/transition': { body: z.input<typeof expenseTransitionBody>; response: ExpenseRow };
   /** 员工借还款直接生成凭证，回凭证头和分录（页面不读） */
-  'POST /finance/employee-advances': { body: Body; response: VoucherRecord };
+  'POST /finance/employee-advances': { body: z.input<typeof employeeAdvanceBody>; response: VoucherRecord };
+  /** 已知员工的工号和姓名（期初、凭证分录、报销单，有结账权限再加工资表）：按员工记的科目给工号下拉提示 */
+  'GET /finance/employees': { response: { id: string; name: string }[] };
   /** 固定资产列表，可按状态、部门筛 */
   'GET /finance/assets': { query?: { status?: string; department?: string } & Paging; response: Page<AssetRow> };
-  'POST /finance/assets': { body: Body; response: AssetRecord };
-  'PUT /finance/assets/:id': { body: Body; response: AssetRecord };
+  'POST /finance/assets': { body: z.input<typeof assetBody>; response: AssetRecord };
+  'PUT /finance/assets/:id': { body: z.input<typeof assetChangeBody>; response: AssetRecord };
   /** 处置，回资产和处置凭证的编号 */
-  'POST /finance/assets/:id/dispose': { body: Body; response: AssetRecord & { disposalVoucherId: number } };
+  'POST /finance/assets/:id/dispose': {
+    body: z.input<typeof assetDisposeBody>;
+    response: AssetRecord & { disposalVoucherId: number };
+  };
   'GET /finance/depreciation': { query: { period: string } & Paging; response: Page<DepreciationRow> };
   /** 计提折旧：这个月的折旧合计和按科目分的几行 */
   'POST /finance/depreciation': {
-    body: Body;
+    body: z.input<typeof depreciationBody>;
     response: PeriodJobResult<{ total: number; lines: { id: number; account: string; amount: number }[] }>;
   };
   /** 工资按部门的合计（detail=0） */
@@ -107,7 +125,7 @@ export type CostsApi = {
   'GET /finance/payroll?detail=1': { query: PayrollQuery; response: Page<PayrollRow> };
   /** 计提工资：工资成本、实发、各项挂账的合计和科目 */
   'POST /finance/payroll/confirm': {
-    body: Body;
+    body: z.input<typeof payrollConfirmBody>;
     response: PeriodJobResult<{
       cost: number;
       net: number;
@@ -118,7 +136,7 @@ export type CostsApi = {
   };
   /** 发放工资（可以分几次）：这次按收付款单拆开的几笔、已发、实发 */
   'POST /finance/payroll/pay': {
-    body: Body;
+    body: z.input<typeof payrollPayBody>;
     response: PeriodJobResult<{ payments: { cashId: number; amount: number }[]; paid: number; net: number }>;
   };
   /** 这个月工资的实发合计、已发、还剩、发了几次 */

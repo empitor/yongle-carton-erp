@@ -5,10 +5,12 @@ import '../../modules/documents/server/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { localAdministratorActor, count } from '../../modules/core/server/index.js';
+import { localAdministratorActor } from '../../modules/core/server/index.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
 import { maker } from '../finance/finance-fixture.js';
 import { returnFixture } from '../finance/finance-costing-fixture.js';
+import { purchaseReturnRows } from '../../modules/flow/tests/flow-changes-fixture.js';
+import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 
 test('采购退货：扣库存、冲减采购已到货，超量和带退货冲销到货都拦下，冲销退货后恢复', () => {
   const f = returnFixture();
@@ -56,9 +58,9 @@ test('采购退货：数据维护删除到货单时，退货记录一起删掉�
     const selection = { module: 'arrival', items: [{ id: f.received.id, version: f.flow.get(f.received.id).version }] };
     const preview = maintenance.preview(selection, owner);
     maintenance.delete({ ...selection, requestId: randomUUID(), deletionDigest: preview.digest }, owner, 'session');
-    assert.equal(count(f.s.db, 'SELECT count(*) AS n FROM purchase_returns'), 0);
+    assert.equal(purchaseReturnRows(f.s).length, 0);
     assert.equal(
-      count(f.s.db, "SELECT count(*) AS n FROM stock_movements WHERE source_kind='purchase_return'"),
+      movementRows(f.s, { sourceKind: 'purchase_return' }).length,
       0,
       '退货流水不再指向已删除的退货单',
     );

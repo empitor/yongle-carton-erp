@@ -1,4 +1,3 @@
-import { rows } from '../support/table-rows.js';
 // 送货单（modules/flow/server/）：预览和会话、版本绑定，超订单数量，多订单送货，改期，管理员改已出库的送货单。内存库、虚构数据。
 import { salesWrites } from '../support/sales-writes.js';
 import { trackedOrder } from '../../modules/sales/server/index.js';
@@ -8,7 +7,9 @@ import { randomUUID } from 'node:crypto';
 import { orderSchema } from '../../modules/sales/shared/index.js';
 import { today } from '../../modules/core/shared/index.js';
 import { flowDocumentSchema, flowStatusText, selectedStockUnits } from '../../modules/flow/shared/index.js';
-import { Store, one as oneRow, parseStoredJson } from '../../modules/core/server/index.js';
+import { Store, parseStoredJson } from '../../modules/core/server/index.js';
+import { databaseSnapshot } from '../../modules/core/tests/core-support-fixture.js';
+import { flowDocumentRow } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { flowFixture, clerk, clerk as actor, localAdmin } from '../support/flow-fixture.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
@@ -31,13 +32,8 @@ function fixture(stock = '0') {
       { date: '2026-10-22', customerId: f.customer.id, lines: [{ orderId: order.id, orderLineId: order.lines[0].id, stockId: f.finished.id, quantity }], ...extra },
       who,
     );
-  const snapshot = () =>
-    Object.fromEntries(
-      ['stock_movements', 'flow_documents', 'flow_refs', 'operation_requests', 'business_audit', 'order_lines'].map((t) => [
-        t,
-        f.store.db.prepare('SELECT * FROM ' + t + ' ORDER BY rowid').all(),
-      ]),
-    );
+  /** 整库每张表的全部行：拦下的操作哪张表都不能动 */
+  const snapshot = () => databaseSnapshot(f.store);
   return { ...f, delivery, snapshot };
 }
 
@@ -130,7 +126,7 @@ test('改已送达的送货单的说明（编辑只改备注）：出库、送�
     assert.deepEqual([edited.notes, edited.plannedDate], ['虚构备注', '2026-10-25']);
     for (const k of ['shippedAt', 'shippedBy', 'deliveredAt', 'deliveredBy'] as const) assert.equal(edited[k], done[k], k);
     assert.equal(flowStatusText(edited), '已送达');
-    const stored = oneRow(f.store.db, rows.flow_documents.pick({ planned_date: true, document: true }), 'SELECT planned_date,document FROM flow_documents WHERE id=?', shipped.id);
+    const stored = flowDocumentRow(f.store, shipped.id);
     assert.ok(stored, '送货单在库里');
     assert.equal(stored.planned_date, '2026-10-25');
     assert.equal(parseStoredJson(flowDocumentSchema('delivery'), stored.document, 'flow_documents.document').plannedDate, '2026-10-25');

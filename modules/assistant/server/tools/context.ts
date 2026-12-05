@@ -17,8 +17,13 @@ export const fail = (message: string): never => {
   throw new AppError(message);
 };
 export const positive = z.number().int().positive();
-/** 助手读写收件箱都用它建：和页面的路由一样带上识别导入的导入记录读法，转订单（AI）的收件也看得到建出的订单 */
-export const inboxService = (store: Store) => new InboxService(store, ImportManager.importRecords(store));
+/**
+ * 助手读写收件箱都用它建：和页面的路由一样带上识别导入的导入记录读法，转订单（AI）的收件也看得到建出的订单；
+ * 给了账号读法，处理人的编号由 InboxService 换成名字（和 server/app.ts 给收件箱路由的是同一个账号对象）。把收件给模型看的工具都给，
+ * 只用收件编号、文字、文件名的入口（转进 AI 导入、放进收件箱）不给
+ */
+export const inboxService = (store: Store, accounts?: ToolServices['accounts']) =>
+  new InboxService(store, ImportManager.importRecords(store), accounts);
 export const uuid = z.uuid();
 /** 列表工具共用的分页：默认 20 条，最多 50 条；跳过的条数最多 10 万（查记录一页的条数另定，跳过的条数也是它）。 */
 const PAGE_DEFAULT = 20;
@@ -38,8 +43,6 @@ export const paging = {
   limit: z.number().int().min(1).max(PAGE_MAX).default(PAGE_DEFAULT),
   offset: z.number().int().min(0).max(OFFSET_MAX).default(0),
 };
-/** 流程类卡片存下的参数：要是个对象（chat/tool-step.ts） */
-export const objectArgs = z.looseObject({});
 /** 方案里存的“哪条记录 + 交给服务的输入”（确认后执行时取出来，输入仍由服务自己核对） */
 export const idAndInput = z.object({ id: positive, input: z.unknown() });
 /** 按字段名读的记录（各模块字段不同，没有的字段是 undefined） */

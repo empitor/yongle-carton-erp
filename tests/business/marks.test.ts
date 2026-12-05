@@ -1,6 +1,7 @@
 // 产品的唛头：像产品的备注一样挂在产品上（看、传、删、写一句说明）。唛头不识别。
-import { MarkService } from '../../modules/sales/server/index.js';
-import { salesWrites } from '../support/sales-writes.js';
+import { MarkService, sales } from '../../modules/sales/server/index.js';
+import { markFileRows, productMarkRows } from '../../modules/sales/tests/sales-support-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -8,11 +9,10 @@ import { mkdtempSync, rmSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { Store, count } from '../../modules/core/server/index.js';
+import { Store } from '../../modules/core/server/index.js';
 import { startHttp } from '../support/http-fixture.js';
 import { fixtureOwner } from '../support/flow-fixture.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
-import { productSchema } from '../../modules/sales/shared/index.js';
 import { superActor as fixtureSuperActor } from '../support/actor-fixture.js';
 
 async function fixture() {
@@ -21,16 +21,7 @@ async function fixture() {
   const http = await startHttp(store, { admin: false }),
     base = http.origin;
   const save = (name: string, customerProductCode: string, l: number, w: number, h: number) =>
-    salesWrites(store).createProduct(
-      productSchema.parse({
-        name,
-        customerProductCode,
-        length: l,
-        width: w,
-        height: h,
-        dimensionUnit: 'mm',
-      }),
-    );
+    businessBase(who(), store).product({ name, customerProductCode, length: l, width: w, height: h, dimensionUnit: 'mm' });
   const one = save('虚构彩箱甲', 'fake-1001', 940, 360, 190);
   const cookie = await http.setup({ name: '虚构唛头验收', password: 'Fictional-marks-pass-123' });
   const api = (path: string, init: RequestInit = {}, token: 'auth' | 'none' = 'auth') => {
@@ -115,7 +106,7 @@ test('手动上传和文件接口：要 CSRF，脚本类文件不内联；编辑
       'auth',
     );
     assert.equal(removed.status, 200);
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) FROM mark_files'), 1);
+    assert.equal(markFileRows(f.store).length, 1);
   } finally {
     await f.close();
   }
@@ -126,7 +117,7 @@ test('不在本机的超级管理员模式删带唛头的产品，唛头和原�
   try {
     const actor = who();
     const superActor = fixtureSuperActor();
-    const product = salesWrites(store).createProduct(productSchema.parse({ name: '虚构带唛头产品' }));
+    const product = businessBase(actor, store).product({ name: '虚构带唛头产品' });
     new MarkService(store).add(
       {
         productId: product.id,
@@ -141,9 +132,9 @@ test('不在本机的超级管理员模式删带唛头的产品，唛头和原�
       selection = { module: 'products', items: [{ id: product.id, version: product.version }] },
       { digest } = engine.preview(selection, superActor);
     engine.delete({ ...selection, requestId: randomUUID(), deletionDigest: digest }, superActor, 's');
-    assert.equal(salesWrites(store).product(product.id, true), undefined);
-    assert.equal(count(store.db, 'SELECT count(*) FROM product_marks'), 0);
-    assert.equal(count(store.db, 'SELECT count(*) FROM mark_files'), 0);
+    assert.equal(sales(store).product(product.id, true), undefined);
+    assert.equal(productMarkRows(store).length, 0);
+    assert.equal(markFileRows(store).length, 0);
   } finally {
     store.close();
   }
@@ -154,7 +145,7 @@ test('从产品上移除唛头前留快照', () => {
   const store = new Store(join(dir, 'erp.sqlite'));
   try {
     const actor = who();
-    const product = salesWrites(store).createProduct(productSchema.parse({ name: '虚构带唛头产品' }));
+    const product = businessBase(actor, store).product({ name: '虚构带唛头产品' });
     const marks = new MarkService(store);
     const mark = marks.add(
       {

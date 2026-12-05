@@ -21,7 +21,7 @@ const units = (q: string | null | undefined) => quantityUnits(q ?? '0');
 /** 采购单三条明细各挂一种纸板，按 arrivals 登记几张到货（每张前两条明细各一行，数量是张；第三条留给加行、换挂） */
 function setup(arrivals: [number, number][]) {
   const f = flowFixture();
-  const [second, third] = ['虚构纸板乙', '虚构纸板丙'].map((name) => f.ops.saveItem({ name, kind: 'raw', unit: '张' }, clerk));
+  const [second, third] = ['虚构纸板乙', '虚构纸板丙'].map((name) => f.base.raw({ name }));
   const p = orderedPurchase(f, clerk, [
     [f.raw, '1000'],
     [second, '1000'],

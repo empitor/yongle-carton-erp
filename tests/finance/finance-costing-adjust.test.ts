@@ -6,6 +6,7 @@ import { flowActions } from '../../modules/flow/server/index.js';
 import { supervisor } from './finance-fixture.js';
 import { businessChanges } from '../support/business-changes-fixture.js';
 import { maker, fixture } from './finance-costing-fixture.js';
+import { obligationRow } from './finance-fixture.js';
 
 type Costing = ReturnType<typeof fixture>;
 
@@ -257,9 +258,7 @@ test('一张蓝票三批到货、两张红票：成本按蓝票累计分摊，�
     f.postDrafts();
     f.cost('2026-02');
     const costs = stocks.map((item) => f.row('2026-02', item.id).inCents);
-    const owed = payables.map((p) =>
-      Number(f.s.db.prepare('SELECT amount_cents FROM fin_obligations WHERE id=?').get(p)?.amount_cents),
-    );
+    const owed = payables.map((p) => obligationRow(f.s, p).amount_cents);
     assert.deepEqual(costs, [6667, 6666, 6667]);
     assert.deepEqual(costs, owed, '未税时每批的成本冲减和应付冲减相同');
     assert.equal(f.gl('1403', '2026-02'), 20000);

@@ -18,7 +18,7 @@ const TEXT_MAX = {
   unit: 20,
   taxMode: 60,
   /**
-   * 订单和明细的税率原件写法：要装得下识别原值（shared/import 的 DRAFT_VALUE_MAX，2000 字）和升级第 24 步写出的最长原话
+   * 订单和明细的税率原件写法：要装得下识别原值（modules/import/shared 的 DRAFT_VALUE_MAX，2000 字）和升级第 24 步写出的最长原话
    * （0.9.x 的税率文字最多 30 字、口径最多 60 字，接成“税率\n口径：口径”最长 94 字）。改状态、数据管理读老订单也过这一条
    */
   taxText: 2000,

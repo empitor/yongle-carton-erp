@@ -1,6 +1,6 @@
 import type { DatePreset, RecordSort } from '../../core/shared/index';
+import { DEFAULT_PAGE_SIZE } from '../../core/shared/index';
 import { operationsForAssistant, type PurchaseView, type StockItemView, type SupplierView } from '../shared/index.js';
-import { LIST_PAGE_SIZE } from '../../core/web/index';
 import { loadPurchaseLookups, loadPurchases } from './list-api';
 import { useRecordData, type useRecordPage } from './useRecordPage';
 
@@ -57,7 +57,7 @@ export function usePurchaseData(o: {
           status,
           pendingOnly: p.scope === 'pending',
           page,
-          pageSize: LIST_PAGE_SIZE,
+          pageSize: DEFAULT_PAGE_SIZE,
           sort,
         }),
       ]).then(

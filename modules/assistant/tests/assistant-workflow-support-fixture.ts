@@ -1,5 +1,6 @@
 // 聊天里识别导入订单的夹具：文件库（临时目录）、导入管理器、助手，模型替身按用户这句话调识别或正式导入。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { executeImports, importCard } from '../server/order-import-card.js';
 import type { OrderImportState, WorkflowContext } from '../server/order-import-state.js';
 import { randomUUID } from 'node:crypto';
@@ -17,7 +18,6 @@ import { fakeAiSettings, freshUserText, httpError, turnFailure, type AiTransport
 import type { ChatBody, ChatCall } from '../../../tests/support/fake-deepseek-wire.js';
 import { imageFixture } from '../../../tests/support/import-fixtures.js';
 import type { AiSettingsManager } from '../../ai/server/index.js';
-import { customerSchema, productSchema } from '../../sales/shared/index.js';
 import { today } from '../../core/shared/index.js';
 import { actor as baseActor, grant } from '../../../tests/support/actor-fixture.js';
 
@@ -103,7 +103,7 @@ async function reviewWorkspace(store: Store, imports: ImportManager, o: Reviewed
     w.draft.lines.map((line) => {
       const name = line.fields.productName.value;
       if (name === null) throw new Error('识别结果里有一行没有产品名');
-      const p = salesWrites(store).products().find((p) => p.name === name) || salesWrites(store).createProduct(productSchema.parse({ name }));
+      const p = salesWrites(store).products().find((p) => p.name === name) || businessBase(actor, store).product({ name });
       return [line.id, { mode: 'existing' as const, id: p.id, version: p.version }];
     }),
   );
@@ -149,7 +149,7 @@ export function createOrderWorkflowFixture(
   const { prompts, imports, built } = workflowDeps(store, dir, settings, options.receiptSettings ?? settings),
     { execution } = built.deps,
     manager = new AssistantManager(built.deps, { agent: options.agent });
-  salesWrites(store).createCustomer(customerSchema.parse({ name: '聊天验收客户' }));
+  businessBase(actor, store).customer({ name: '聊天验收客户' });
   const thread = manager.create(actor),
     events: { event: string; data: Record<string, unknown> }[] = [];
   const send = (text: string, attachmentIds: string[] = [], requestId = randomUUID(), who: Actor = actor) =>

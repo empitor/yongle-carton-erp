@@ -22,7 +22,6 @@ import { noteSources, stepLabel } from './turn-trail.js';
 import { WORKFLOW_DIRECT } from './workflow-direct.js';
 import { moduleSchema } from '../tools/modules.js';
 import { observeForPage } from '../tools/page-record.js';
-import { objectArgs } from '../tools/context.js';
 import { field, firstText, listField } from './result-fields.js';
 import { planCard } from '../json-view.js';
 
@@ -70,10 +69,10 @@ async function proposeCard(svc: ChatServices, run: ChatRun, plan: ToolPlan, stam
   };
 }
 
-/** 流程类卡片（workflow-cards.ts 给的内容）变成存下来的方案 */
-const cardPlan = (tool: string, args: unknown, card: WorkflowCard): ToolPlan => ({
+/** 流程类卡片（workflow-cards.ts 给的内容，args 是确认时原样执行的参数）变成存下来的方案 */
+const cardPlan = (tool: string, card: WorkflowCard & { args: Record<string, unknown> }): ToolPlan => ({
   tool,
-  args: card.args ?? objectArgs.parse(args),
+  args: card.args,
   label: card.label,
   highRisk: false,
   before: null,
@@ -154,14 +153,13 @@ function handlers(svc: ChatServices, run: ChatRun, signal: AbortSignal): ToolHan
   return {
     business: planned,
     workflow: async (name, call) => {
-      const { args } = call;
-      const write = workflowWrite(name, args, svc, workflow);
+      const write = workflowWrite(name, call.args, svc, workflow);
       if (write && 'planned' in write) return planned(name, call);
-      if (write) return proposeCard(svc, run, cardPlan(name, args, await write.card(svc, workflow, args)), null);
+      if (write) return proposeCard(svc, run, cardPlan(name, await write.card(svc, workflow, call)), null);
       const direct = Object.hasOwn(WORKFLOW_DIRECT, name) ? WORKFLOW_DIRECT[name] : undefined;
       // 新加的流程类工具两张表都没登记：不执行（测试也会拦）
       if (!direct) throw new AppError('这个工具还没有登记是不是写入，不能执行。', 403, 'unknown-tool');
-      const result = await direct.run(svc, workflow, args, name);
+      const result = await direct.run(svc, workflow, call, name);
       noteDirectResult(run, name, typeof direct.does === 'function' ? direct.does(result) : direct.does, result);
       return result;
     },
@@ -234,7 +232,7 @@ async function runCall(svc: ChatServices, run: ChatRun, asked: ToolCall, callId:
       svc.registry.dispatch(call.name, call.args, current, handlers(svc, run, signal), { check, signal }),
       expired,
     ]);
-    // 带执行函数的工具（查长期记忆）由注册表直接执行，都是只读的（tests/assistant-boundaries.test.ts 守着）
+    // 带执行函数的工具（查长期记忆）由注册表直接执行，都是只读的（modules/assistant/tests/assistant-boundaries.test.ts 守着）
     if (definition?.execute) facts.reads++;
     emit('tool', { name: call.name, state: 'completed', label });
     return { command: call.name, value: dispatched.value };

@@ -18,12 +18,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { app as installRoot, ranDirectly } from './linux/patch-logic.mjs';
 import { releaseFiles } from './release-files.mjs';
 import { scanFileList } from './release-scan.mjs';
-
-const installRoot = '/opt/yongle-carton-erp';
 const remoteDir = '/home/ubuntu/erp-patches';
 const patchHistoryRoot = '/var/backups/yongle-carton-erp-patches';
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -479,12 +478,4 @@ async function main() {
 }
 
 // 只在直接运行时执行；测试导入时不碰服务器。
-const isMain = (() => {
-  if (typeof import.meta.main === 'boolean') return import.meta.main;
-  try {
-    return !!process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url;
-  } catch {
-    return false;
-  }
-})();
-if (isMain) await main();
+if (ranDirectly(import.meta)) await main();

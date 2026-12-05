@@ -1,26 +1,9 @@
 /* 登录页和密码框 */
-.auth-form label {
-  display: block;
-  margin: var(--space-md) 0;
-  font-size: var(--text-xs);
-}
 .auth-form label input {
   display: block;
-  width: 100%;
-  margin-top: var(--space-2xs);
-}
-.auth-form button {
-  margin-top: var(--space-md);
 }
 .auth-form p[role='alert'] {
   color: var(--danger);
-}
-
-@media (max-width: 700px) {
-  .login-screen input {
-    min-height: 44px;
-    font-size: var(--text-lg);
-  }
 }
 
 /* ---- 登录页 ---- */

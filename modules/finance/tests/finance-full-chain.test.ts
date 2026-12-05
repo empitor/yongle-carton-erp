@@ -1,9 +1,10 @@
-import { rows } from '../../../tests/support/table-rows.js';
 // 虚构制造业全链路：计价、费用、工资、折旧、三张报表、按顺序结账（全部是虚构数据，只用内存库）
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Store, one } from '../../core/server/index.js';
+import { Store } from '../../core/server/index.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
+import { stockItemRow } from '../../operations/tests/stock-changes-fixture.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
 import { FinanceParties } from '../server/parties/parties.js';
 import { FinanceEvents } from '../server/events/events.js';
@@ -162,7 +163,7 @@ function februaryExpenseAndWages(s: Store, payroll: FinancePayroll) {
 function assertUnitFollowsKind(s: Store, raw: { id: number }, cost: FinanceCosting) {
   const changes = businessChanges(s, maker);
   assert.throws(() => changes.stockItem(raw.id, { unit: '卷' }), /CHECK constraint failed/);
-  const before = one(s.db, rows.stock_items.pick({ raw_key: true }), 'SELECT raw_key FROM stock_items WHERE id=?', raw.id);
+  const before = stockItemRow(s, raw.id);
   if (!before) throw new Error('测试数据：没有库存品 ' + raw.id);
   const spare = businessBase(maker, s).product({ name: '虚构改类别用的产品' });
   changes.stockItem(raw.id, { kind: 'finished', unit: '只', product_id: spare.id, raw_key: null });
@@ -221,7 +222,7 @@ test('虚构制造业全链路的计价、费用、工资、折旧和三张报�
       closing.reopen(maker, { period: '2026-02', version: 2, reason: '虚构核验', requestId: 'reopen' }).status,
       'open',
     );
-    assert.ok(s.db.prepare("SELECT id FROM business_audit WHERE entity='fin_periods' AND action='reopen'").get());
+    assert.ok(auditRows(s, { entity: 'fin_periods', action: 'reopen' }).length);
   } finally {
     s.close();
   }

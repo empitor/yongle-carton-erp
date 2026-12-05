@@ -5,33 +5,25 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // 删除引擎要各模块登记的删除规则
 import '../../modules/import/server/index.js';
-import type { Store } from '../../modules/core/server/index.js';
-import { customerSchema } from '../../modules/sales/shared/index.js';
-import { salesWrites } from '../support/sales-writes.js';
+import { databaseSnapshot } from '../../modules/core/tests/core-support-fixture.js';
+import { isWholeStockRecompute } from '../../modules/operations/tests/stock-changes-fixture.js';
+import { isWholeOrderTotalsUpdate } from '../../modules/sales/tests/sales-support-fixture.js';
 import { splitDeliveryFixture } from '../support/maintenance-fixture.js';
 import { orderOf } from '../support/flow-fixture.js';
 import { readsOf } from '../support/sql-reads.js';
 
-/** 全库重算会改的表（库存品、流水结余、采购单和已到货、订单合计），整张按写入顺序读出来 */
-const TABLES = ['stock_items', 'stock_movements', 'purchases', 'purchase_lines', 'orders', 'order_lines'];
-const snapshot = (store: Store) =>
-  Object.fromEntries(TABLES.map((t) => [t, store.db.prepare('SELECT * FROM ' + t + ' ORDER BY rowid').all().map((r) => ({ ...r }))]));
-
 /** 全库重算的三句：逐个库存品重排流水结余、读全部采购明细的已到货、整表改订单合计 */
-const wholeRecompute = (sql: string) =>
-  sql === 'SELECT id,name FROM stock_items' ||
-  sql === 'SELECT id,purchase_id,received_units FROM purchase_lines ORDER BY id' ||
-  sql.startsWith('UPDATE orders SET total_cents=(SELECT');
+const wholeRecompute = (sql: string) => isWholeStockRecompute(sql) || isWholeOrderTotalsUpdate(sql);
 
 test('改订单的几种连带改完，再全库重算一遍到货数、库存结余和订单合计，一行都不变', () => {
   const f = splitDeliveryFixture();
   try {
     const lines = (id: number) => orderOf(f.store, id).lines;
-    /** 改完一张订单再全库重算一遍（原来改订单时顺带做的那一遍）：一行都不变 */
+    /** 改完一张订单再全库重算一遍（原来改订单时顺带做的那一遍）：整库一行都不变 */
     const unchangedByRecompute = (what: string) => {
-      const after = snapshot(f.store);
+      const after = databaseSnapshot(f.store);
       f.flow.recomputeAfterMaintenance([]);
-      assert.deepEqual(snapshot(f.store), after, what);
+      assert.deepEqual(databaseSnapshot(f.store), after, what);
     };
 
     // 改明细数量（已出库一部分）：订单合计跟着变
@@ -61,7 +53,7 @@ test('改订单的几种连带改完，再全库重算一遍到货数、库存�
       g = f.order([100]);
     f.ship([{ order: e, quantity: '50' }, { order: g }]);
     f.ship([{ order: e, quantity: '20' }]);
-    const other = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构新客户' }));
+    const other = f.base.customer({ name: '虚构新客户' });
     f.editOrder(e.id, { customerId: other.id });
     assert.equal(f.deliveries().filter((x) => x.customerId === other.id).length, 2);
     unchangedByRecompute('订单换客户挪送货单');

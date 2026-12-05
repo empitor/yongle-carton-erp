@@ -4,7 +4,7 @@ import { arrivalInput } from '../../operations/shared/index.js';
 import { arrivalDatedMessage, arrivalLineSchema } from './physical-flow.js';
 
 /*
- * 更正已生效单据的输入（modules/flow/server/correction.ts）：到货、送货、完工三种，各一份预览输入；
+ * 更正已生效单据的输入（modules/flow/server/correction/correction.ts）：到货、送货、完工三种，各一份预览输入；
  * 提交时在同一份输入上加请求号和预览摘要（correctionCommit）。更正 = 撤销原单 + 另出一张替代单，流水只追加。
  * 明细都按“更正后整张单”写：带 index 的行是原单第几行（从 0 起），没写的内容沿用原单那一行；
  * 不带 index 的是新加的行；原单里没被引用的行就是删掉了。哪些人能改哪些内容由服务核对。

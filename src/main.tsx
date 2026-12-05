@@ -3,9 +3,11 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '../modules/ai/shared/index';
 import '../modules/system/shared/index';
+// 财务、收件箱的页面登记不在上面的业务页面登记里，以前靠外壳顺带加载；外壳按需加载后在这里点名
+import '../modules/finance/shared/index';
+import '../modules/inbox/shared/index';
 import App from './App';
 import { SlotProvider } from '../modules/core/web/index';
-import { assembleSlots } from './slots';
 // 样式都在这里引入，顺序就是优先级。页面里不要再 import 样式：懒加载的样式会排到这里列的之后，结果取决于先打开哪一页。
 // 每个模块的样式放在自己的目录，只管自己的类名（tests/css-modules.test.ts）；全站共用的在 ui/。
 // 先后是按冲突排出来的：两条规则特异性相同、可能落在同一个元素上、改同一个属性时，后写的说了算，这个先后和整理前一样。
@@ -143,8 +145,9 @@ import '../modules/core/web/menus-2.css';
 // 排在 ../modules/core/web/dialogs.css 之后
 import '../modules/overview/web/related-2.css';
 import '../modules/sales/web/records-2.css';
-import '../modules/operations/web/records-2.css';
 import '../modules/core/web/record-table-2.css';
+// 排在 ../modules/import/web/ai-import-lines.css、../modules/core/web/dialogs.css 之后
+import '../modules/import/web/ai-import-lines-2.css';
 // 排在 ../modules/core/web/dialogs.css 之后
 import '../modules/core/web/warehouse-layout-2.css';
 import '../modules/operations/web/warehouse-2.css';
@@ -164,14 +167,14 @@ import '../modules/core/web/buttons-4.css';
 // 排在 ../modules/core/web/detail-3.css 之后
 import '../modules/core/web/list-layout-5.css';
 import { pageRefresh, theme } from '../modules/core/web/index';
-import { autoReloadPage } from './app-shell';
+import { autoReloadPage, startApp } from './app-start';
 theme.load();
 // 页面一直开着，不用停
 theme.followSystem();
 // 服务器升级后自己刷新（只在 app-shell.ts 登记了的页面上）；要在按需加载之前装上，才接得到按需加载的文件拿不到
 pageRefresh.reloadAfterUpgrade(autoReloadPage);
-// 插槽和安卓 App 的接通通道一起装好（src/slots.ts）
-const slots = assembleSlots();
+// 读会话、安卓 App 的接通通道和登录前就要的插槽一起装好（src/app-start.ts）；其余插槽登录后由外壳补齐（src/slots.ts）
+const slots = startApp();
 const container = document.getElementById('root');
 if (!container) throw new Error('页面缺少放程序的 #root（index.html）');
 createRoot(container).render(

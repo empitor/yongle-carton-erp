@@ -36,7 +36,7 @@ export const cashKinds: readonly Option<'cash' | 'bank'>[] = [
   ['cash', '现金'],
   ['bank', '银行'],
 ];
-/** 辅助核算的下拉选项：按 auxiliaryKinds 的顺序，叫法取 shared/labels.ts 的 auxiliaryNames */
+/** 辅助核算的下拉选项：按 auxiliaryKinds 的顺序，叫法取 modules/finance/shared/labels.ts 的 auxiliaryNames */
 export const auxiliaries: readonly Option<AuxiliaryKind>[] = auxiliaryKinds.map((k) => [k, auxiliaryNames[k]] as const);
 /** 小税种税率的几个字段：键和标签 */
 export const rateFields = [

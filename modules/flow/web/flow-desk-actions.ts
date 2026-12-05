@@ -23,7 +23,7 @@ import { detailLookups, latest, type LookupNeed } from './lookups';
 /**
  * 单据办理里“点一下就去办”的那一步：同一时间只办一件（防连点），办理中按钮不让点；
  * 没办成的原因给窗口显示。前端校验没过（ZodError）逐项说清是哪一行哪个字段。
- * 不用 src/ui 的 useAction：要防重复、要格式化校验错误，原因也会由别处（读档案、批量结果）写进来。
+ * 不用 modules/core/web 的 useAction：要防重复、要格式化校验错误，原因也会由别处（读档案、批量结果）写进来。
  */
 export function useDeskWork() {
   const working = useRef(false);
