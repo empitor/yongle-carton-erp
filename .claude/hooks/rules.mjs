@@ -32,12 +32,12 @@ const LOCAL_IN_COMMAND = new RegExp(
 const LOCKED = [
   {
     path: 'tests/fixtures/schema-v20.sql',
-    reason: '第 20 版结构快照已发布，不许改；改结构在 server/core/schema/steps.ts 末尾加编号的升级步骤（.claude/skills/schema-change/SKILL.md）。',
+    reason: '第 20 版结构快照已发布，不许改；改结构在 modules/core/schema/steps.ts 末尾加编号的升级步骤（.claude/skills/schema-change/SKILL.md）。',
   },
   {
     path: 'tests/fixtures/config-db/',
     existing: true,
-    reason: '配置库的基线快照定下以后不许改；改配置库在它规格的 steps 末尾加一步（规矩在 server/core/backup/versioned-sqlite-spec.ts 开头）。',
+    reason: '配置库的基线快照定下以后不许改；改配置库在它规格的 steps 末尾加一步（规矩在 modules/core/server/backup/versioned-sqlite-spec.ts 开头）。',
   },
   {
     path: 'eslint-suppressions.json',
