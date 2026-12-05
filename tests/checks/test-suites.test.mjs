@@ -1,10 +1,13 @@
 // 每个测试文件都被跑到：tests/ 下（含子目录）每个测试文件恰好属于一个套件。列文件用运行器自己的 suites（scripts/run-tests.mjs），
 // 不另抄一份。子目录里的测试归主套件；tests/release/ 是发布检查、tests/serial/ 是串行组；tests/fixtures/ 放测试数据，不放测试。
+// 同一组的测试文件共用一个进程，所以假计时器只许用 tests/support/scoped-timers.ts 的 scopedTimers，别处不许直接开 mock.timers。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { SAME_SHARD, SUITE_DIRS, TEST_FILE, packTogether, suites, testTree } from '../../scripts/run-tests.mjs';
 
 /** 看着像测试的文件，不管后缀是不是运行器认的 */
@@ -95,4 +98,66 @@ test('分组装箱：SAME_SHARD 的一组排进同一组、用时相加；只点
   const shards = packTogether([a, b, c, 'tests/x.test.ts', 'tests/y.test.ts'], timings, 3);
   assert.deepEqual(shards.map((s) => [s.files, s.weight]), [[[a, b, c], 90], [['tests/x.test.ts'], 50], [['tests/y.test.ts'], 50]]);
   assert.deepEqual(packTogether([c, 'tests/x.test.ts', a], timings, 8).map((s) => s.files), [[a, c], ['tests/x.test.ts']]);
+});
+
+// ---- 假计时器只用共用件 ----
+
+const PROJECT_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+/** 共用件：只管这条测试自己的假计时器（它换全局用的是 defineProperty，不开 mock.timers） */
+const SCOPED_TIMERS = 'tests/support/scoped-timers.ts';
+/** 还没换成 scopedTimers 的，写明为什么；只许减少（换好了就从这里删） */
+const TIMERS_PENDING = {};
+/** 按语法树找开 mock.timers 的调用：`….timers.enable(…)`、可选链、换行写的、先解构出 timers 再 `timers.enable(…)` 都算，注释里写到的不算 */
+function opensGlobalTimers(file, text) {
+  let found = false;
+  const visit = (node) => {
+    if (found) return;
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'enable') {
+      const target = node.expression.expression;
+      if ((ts.isPropertyAccessExpression(target) && target.name.text === 'timers') || (ts.isIdentifier(target) && target.text === 'timers')) found = true;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false));
+  return found;
+}
+/** base 下测试目录里直接开 mock.timers 的文件（pending 里登记的不算），一个一句写明怎么改；登记了却不再开的也报 */
+function globalTimerProblems(base, pending) {
+  const opened = testTree(base).filter((f) => /\.[cm]?[jt]sx?$/.test(f) && opensGlobalTimers(f, readFileSync(join(base, f), 'utf8')));
+  return [
+    ...opened
+      .filter((f) => !(f in pending))
+      .map((f) => f + '：直接开了 mock.timers，换掉的是整个进程的计时器和时间，会吞掉同一组别的测试文件排的计时器；改用 ' + SCOPED_TIMERS + ' 的 scopedTimers（见 .claude/skills/testing/references/准备代码.md）'),
+    ...Object.keys(pending)
+      .filter((f) => !opened.includes(f))
+      .map((f) => f + '：已经不直接开 mock.timers 了（或文件没了），从 tests/checks/test-suites.test.mjs 的 TIMERS_PENDING 删掉'),
+  ];
+}
+
+test('假计时器只用 scopedTimers：测试目录里没有直接开 mock.timers 的', () => {
+  assert.deepEqual(globalTimerProblems(PROJECT_ROOT, TIMERS_PENDING), []);
+});
+
+test('直接开 mock.timers 的报出来（换行写、可选链、解构出来再开都算，注释里提到的不算），写明改用 scopedTimers；登记了却不再开的也报', () => {
+  const base = mkdtempSync(join(tmpdir(), 'erp-test-timers-'));
+  try {
+    for (const [file, text] of [
+      ['tests/a.test.ts', 't.mock.timers' + '.enable({ apis: ["Date"] });'],
+      ['tests/b.test.ts', 't.mock.timers\n  .enable({ apis: ["Date"] });'],
+      ['tests/c.test.ts', 't.mock?.timers' + '.enable({ apis: ["Date"] });'],
+      ['tests/d.test.ts', 'const { timers } = t.mock;\ntimers' + '.enable({ apis: ["Date"] });'],
+      ['tests/e.test.ts', '// 原来用 t.mock.timers' + '.enable(…) 换全进程的\nconst timers = scopedTimers(t, { apis: ["Date"] });\ntimers.tick(1);'],
+      ['modules/sales/tests/f.test.ts', 'scopedTimers(t, { apis: ["Date"] });'],
+      ['tests/pending.test.ts', 'const x = 1;'],
+    ]) {
+      mkdirSync(dirname(join(base, file)), { recursive: true });
+      writeFileSync(join(base, file), text);
+    }
+    const problems = globalTimerProblems(base, { 'tests/pending.test.ts': '虚构' });
+    assert.deepEqual(problems.map((p) => p.split('：')[0]), ['tests/a.test.ts', 'tests/b.test.ts', 'tests/c.test.ts', 'tests/d.test.ts', 'tests/pending.test.ts']);
+    assert.match(problems[0], /直接开了 mock\.timers.*改用 tests\/support\/scoped-timers\.ts 的 scopedTimers/);
+    assert.match(problems[4], /已经不直接开 mock\.timers 了/);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
 });

@@ -1,3 +1,4 @@
+import { scopedTimers } from '../../../tests/support/scoped-timers.js';
 import { rows } from '../schema/rows.js';
 // 防重复提交记录（operation_requests）、按天的流水号计数（number_sequences）和每日清理
 import { test } from 'node:test';
@@ -264,7 +265,7 @@ test('每日清理：库正开着事务时整轮跳过，一项失败只记日�
 });
 
 test('每日清理的定时：启动五分钟后第一次，之后满 24 小时才再清；碰上事务的那次不算，下个小时补上；停了就不再跑', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: new Date('2026-11-12T00:00:00Z') });
+  const timers = scopedTimers(t, { apis: ['setTimeout', 'setInterval', 'Date'], now: new Date('2026-11-12T00:00:00Z') });
   const store = new Store(':memory:');
   try {
     let runs = 0;
@@ -277,20 +278,20 @@ test('每日清理的定时：启动五分钟后第一次，之后满 24 小时�
         },
       },
     ]);
-    t.mock.timers.tick(5 * 60_000 - 1);
+    timers.tick(5 * 60_000 - 1);
     assert.equal(runs, 0);
-    t.mock.timers.tick(1);
+    timers.tick(1);
     assert.equal(runs, 1);
-    t.mock.timers.tick(23 * 3600_000);
+    timers.tick(23 * 3600_000);
     assert.equal(runs, 1, '不满 24 小时不再清');
     store.db.exec('SAVEPOINT fictional_busy');
-    t.mock.timers.tick(3600_000);
+    timers.tick(3600_000);
     assert.equal(runs, 1, '库正开着事务，跳过');
     store.db.exec('RELEASE fictional_busy');
-    t.mock.timers.tick(3600_000);
+    timers.tick(3600_000);
     assert.equal(runs, 2, '下个小时补上');
     stop();
-    t.mock.timers.tick(48 * 3600_000);
+    timers.tick(48 * 3600_000);
     assert.equal(runs, 2);
   } finally {
     store.close();
@@ -299,7 +300,7 @@ test('每日清理的定时：启动五分钟后第一次，之后满 24 小时�
 
 test('每日清理的一项可以带单位：回收空间作为一项能跑，日志写“页”，其余默认写“条”，什么都没清的项不写', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'erp-cleanup-reclaim-'));
-  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: new Date('2026-11-12T00:00:00Z') });
+  const timers = scopedTimers(t, { apis: ['setTimeout', 'setInterval', 'Date'], now: new Date('2026-11-12T00:00:00Z') });
   const logs: string[] = [];
   t.mock.method(console, 'log', (message: string) => logs.push(message));
   const store = new Store(join(dir, 'fictional.sqlite'));
@@ -320,7 +321,7 @@ test('每日清理的一项可以带单位：回收空间作为一项能跑，�
       { name: '虚构的空清理', run: () => 0 },
       { name: '业务库还给磁盘的空间', run: () => store.reclaimSpace(), unit: '页' },
     ]);
-    t.mock.timers.tick(5 * 60_000);
+    timers.tick(5 * 60_000);
     stop();
     // 回收空间分段做、段间让出事件循环：等这一轮做完打出日志
     for (let turn = 0; turn < 1000 && !logs.length; turn++) await new Promise((resume) => setImmediate(resume));
