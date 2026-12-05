@@ -126,7 +126,7 @@ function enumOwners(): Record<string, readonly string[]> {
     'order_lines.tax_mode': orderTaxModes,
     'orders.rounding_policy': orderSchema.shape.roundingPolicy.unwrap().options,
     'products.dimension_unit': productSchema.shape.dimensionUnit.unwrap().unwrap().options,
-    // 归档标记、墓碑的记录种类不列枚举，由各模块登记（modules/core/server/records/kinds/record-kinds.ts，tests/record-kinds.test.ts 守）
+    // 归档标记、墓碑的记录种类不列枚举，由各模块登记（modules/core/server/records/kinds/record-kinds.ts，modules/core/tests/record-kinds.test.ts 守）
     'business_audit.source': auditSources,
     // 采购库存
     'stock_items.kind': stockKind.values,

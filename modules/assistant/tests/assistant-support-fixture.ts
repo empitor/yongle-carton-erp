@@ -208,7 +208,7 @@ export function assistantFixture(replies: unknown[] = [], options: FixtureOption
 
 /**
  * 开了自动确认的助手夹具：出了确认卡片立刻替人点确认（走和人点确认同一个执行函数；删除、清空照样只出卡片）。
- * 给只测业务流程本身的测试用；“不点确认就不落库”等界限集中在 tests/assistant-boundaries.test.ts。
+ * 给只测业务流程本身的测试用；“不点确认就不落库”等界限集中在 modules/assistant/tests/assistant-boundaries.test.ts。
  */
 export const autoConfirmAssistant = (replies: unknown[] = []) => assistantFixture(replies, { agent: { autoConfirm: true } });
 

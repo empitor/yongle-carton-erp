@@ -13,6 +13,11 @@ import {
   type FinQuery,
 } from '../fin-api';
 import type { SubmitValues } from '../form-values';
+import { chosen, filled, numbered, oneOf, optionalNumber, optionalText } from '../submit-pick';
+import { cashAccountKinds, cashDocumentKinds, invoiceDirections, obligationKinds } from '../../shared/finance';
+import { invoiceStatusChanges } from '../../shared/finance-bodies-cash';
+import { cashMethods } from '../../shared/index';
+import { noteStates } from './shared';
 
 /*
  * 资金发票的读写：资金账户、收付款和核销、发票、票据、银行流水。列表的读法给 FinList，详情、日报这类单次读在页面里用 useFinRead。
@@ -22,9 +27,11 @@ import type { SubmitValues } from '../form-values';
 const send = call<FinanceWrites>();
 /** 带版本号的一条记录：写入时带上版本，别人改过就被拒。 */
 type Versioned = { id: number; version: number };
-/** 上传不在接口表里，回答按结构校验：发票原件存好后的编号（modules/finance/server/attachments.ts 的 save） */
+/** 撤销收付款、撤销核销窗填的：哪天撤、为什么 */
+const datedReason = (v: SubmitValues) => ({ date: filled(v.date, '撤销日期'), reason: filled(v.reason, '原因') });
+/** 上传不在接口表里，回答按结构校验：发票原件存好后的编号（modules/finance/server/base/attachments.ts 的 save） */
 const savedAttachment = z.object({ id: z.number() });
-/** 银行流水导入了几笔、跳过重复几笔（modules/finance/server/bank.ts 的 upload） */
+/** 银行流水导入了几笔、跳过重复几笔（modules/finance/server/cash/bank.ts 的 upload） */
 const bankImported = z.object({ imported: z.number(), duplicates: z.number() });
 /** 上传的回答对不上结构时报中文（不把英文的校验说明给人看） */
 function uploadedAs<T>(schema: z.ZodType<T>, value: unknown, what: string): T {
@@ -46,15 +53,21 @@ export const listInvoiceMatching = (query: FinQuery<'GET /finance/invoice-matchi
 /* ---------- 资金账户 ---------- */
 /** 新建（不带 id）或编辑资金账户；编辑时先取最新版本号，账户列表里的那份可能是旧的。 */
 export async function saveCashAccount(values: SubmitValues, id?: number) {
-  if (!id) {
-    const { enabled: _enabled, ...rest } = values;
-    return finWritten(send('PUT /finance/cash/accounts', { body: { ...rest, requestId: requestId() } }));
-  }
+  const account = {
+    name: filled(values.name, '名称'),
+    kind: oneOf(values.kind, cashAccountKinds, '类型'),
+    accountCode: filled(values.accountCode, '对应科目'),
+    lastFour: optionalText(values.lastFour) ?? null,
+    requestId: requestId(),
+  };
+  if (!id) return finWritten(send('PUT /finance/cash/accounts', { body: account }));
   const { rows } = await finRead(...ALL_CASH_ACCOUNTS);
   const current = rows.find((a) => a.id === id);
   if (!current) throw new Error('这个资金账户已经不在了，请刷新后再试。');
   return finWritten(
-    send('PUT /finance/cash/accounts', { body: { ...values, id, version: current.version, requestId: requestId() } }),
+    send('PUT /finance/cash/accounts', {
+      body: { ...account, enabled: !!values.enabled, id, version: current.version },
+    }),
   );
 }
 
@@ -66,7 +79,16 @@ export const saveCashDocument = (values: SubmitValues, editing?: Versioned) =>
   finWritten(
     send('PUT /finance/cash/documents', {
       body: {
-        ...values,
+        kind: oneOf(values.kind, cashDocumentKinds, '类型'),
+        date: filled(values.date, '日期'),
+        amount: numbered(values.amount, '金额'),
+        method: oneOf(values.method, cashMethods, '方式'),
+        partyId: optionalNumber(values.partyId),
+        accountId: numbered(values.accountId, '资金账户'),
+        targetAccountId: optionalNumber(values.targetAccountId),
+        counterAccount: optionalText(values.counterAccount),
+        cashFlow: optionalText(values.cashFlow),
+        description: filled(values.description, '说明'),
         ...(editing ? { id: editing.id, version: editing.version } : {}),
         requestId: requestId(),
       },
@@ -98,7 +120,7 @@ export async function cancelCashDocument(doc: Versioned, body: SubmitValues) {
     return await finWritten(
       send('POST /finance/cash/documents/:id/cancel', {
         params: { id: doc.id },
-        body: { ...body, version: doc.version, requestId: requestId() },
+        body: { ...datedReason(body), version: doc.version, requestId: requestId() },
       }),
     );
   } catch (e) {
@@ -116,13 +138,26 @@ export const revokeAllocation = (row: Versioned, body: SubmitValues) =>
   finWritten(
     send('POST /finance/allocations/:id/revoke', {
       params: { id: row.id },
-      body: { ...body, version: row.version, requestId: requestId() },
+      body: { ...datedReason(body), version: row.version, requestId: requestId() },
     }),
   );
 
 /* ---------- 发票 ---------- */
-/** 新建发票；带了原件先上传，再把原件编号写进发票。 */
-export async function saveInvoice(values: SubmitValues, file?: File) {
+/** 新建发票（销项或进项）；带了原件先上传，再把原件编号写进发票。 */
+export async function saveInvoice(values: SubmitValues, direction: string, file?: File) {
+  const invoice = {
+    direction: oneOf(direction, invoiceDirections, '发票方向'),
+    type: filled(values.type, '发票类型'),
+    number: filled(values.number, '票号'),
+    date: filled(values.date, '开票日期'),
+    partyId: numbered(values.partyId, '往来单位'),
+    taxId: optionalText(values.taxId),
+    net: numbered(values.net, '不含税金额'),
+    rate: filled(values.rate, '税率'),
+    tax: numbered(values.tax, '税额'),
+    gross: numbered(values.gross, '价税合计'),
+    originalId: optionalNumber(values.originalId),
+  };
   const attachment = file
     ? uploadedAs(
         savedAttachment,
@@ -134,7 +169,7 @@ export async function saveInvoice(values: SubmitValues, file?: File) {
     : null;
   return finWritten(
     send('POST /finance/invoices', {
-      body: { ...values, ...(attachment ? { attachmentId: attachment.id } : {}), requestId: requestId() },
+      body: { ...invoice, attachmentId: attachment?.id, requestId: requestId() },
     }),
   );
 }
@@ -146,8 +181,24 @@ export const confirmInvoice = (inv: Versioned, counterAccount?: string) =>
       body: { version: inv.version, ...(counterAccount ? { counterAccount } : {}), requestId: requestId() },
     }),
   );
-/** 发票关联的全部往来（已有的原样带上，加这一条）：往来编号、本票金额、对应暂估、数量和单位 */
-export const saveInvoiceLinks = (inv: Versioned, links: readonly SubmitValues[]) =>
+/** 发票关联的一笔往来：往来编号、本票金额、对应暂估，数量和单位一起填 */
+type InvoiceLink = {
+  obligationId: number;
+  amount: number;
+  estimateAmount?: number;
+  quantity?: string;
+  unit?: string;
+};
+/** 关联单据窗填的这一笔 */
+export const invoiceLinkOf = (v: SubmitValues): InvoiceLink => ({
+  obligationId: numbered(v.obligationId, '往来单'),
+  amount: numbered(v.amount, '本票金额'),
+  estimateAmount: optionalNumber(v.estimateAmount),
+  quantity: optionalText(v.quantity),
+  unit: optionalText(v.unit),
+});
+/** 发票关联的全部往来（已有的原样带上，加这一条） */
+export const saveInvoiceLinks = (inv: Versioned, links: InvoiceLink[]) =>
   finWritten(
     send('PUT /finance/invoices/:id/links', {
       params: { id: inv.id },
@@ -155,17 +206,37 @@ export const saveInvoiceLinks = (inv: Versioned, links: readonly SubmitValues[])
     }),
   );
 /** 变更发票状态：变更为、日期、转出科目、原因 */
-export const changeInvoiceStatus = (inv: Versioned, body: SubmitValues) =>
+export const changeInvoiceStatus = (inv: Versioned, v: SubmitValues) =>
   finWritten(
     send('POST /finance/invoices/:id/status', {
       params: { id: inv.id },
-      body: { ...body, version: inv.version, requestId: requestId() },
+      body: {
+        status: oneOf(v.status, invoiceStatusChanges, '变更为'),
+        date: filled(v.date, '日期'),
+        counterAccount: optionalText(v.counterAccount),
+        reason: filled(v.reason, '原因'),
+        version: inv.version,
+        requestId: requestId(),
+      },
     }),
   );
 
 /* ---------- 票据 ---------- */
-export const saveNote = (values: SubmitValues) =>
-  finWritten(send('POST /finance/notes', { body: { ...values, requestId: requestId() } }));
+export const saveNote = (v: SubmitValues) =>
+  finWritten(
+    send('POST /finance/notes', {
+      body: {
+        kind: oneOf(v.kind, obligationKinds, '类型'),
+        partyId: numbered(v.partyId, '往来单位'),
+        number: filled(v.number, '票号'),
+        bank: filled(v.bank, '承兑行'),
+        date: filled(v.date, '出票日'),
+        dueDate: filled(v.dueDate, '到期日'),
+        amount: numbered(v.amount, '金额'),
+        requestId: requestId(),
+      },
+    }),
+  );
 export const allocateNote = (note: Versioned, date: string) =>
   finWritten(
     send('POST /finance/notes/:id/allocate', {
@@ -174,11 +245,21 @@ export const allocateNote = (note: Versioned, date: string) =>
     }),
   );
 /** 变更票据状态：变更为、日期、资金账户、实收、背书给谁、对方科目、原因 */
-export const changeNoteStatus = (note: Versioned, body: SubmitValues) =>
+export const changeNoteStatus = (note: Versioned, v: SubmitValues) =>
   finWritten(
     send('POST /finance/notes/:id/status', {
       params: { id: note.id },
-      body: { ...body, version: note.version, requestId: requestId() },
+      body: {
+        status: chosen(v.status, noteStates, '变更为'),
+        date: filled(v.date, '日期'),
+        accountId: optionalNumber(v.accountId),
+        proceeds: optionalNumber(v.proceeds),
+        counterPartyId: optionalNumber(v.counterPartyId),
+        counterAccount: optionalText(v.counterAccount),
+        reason: filled(v.reason, '原因'),
+        version: note.version,
+        requestId: requestId(),
+      },
     }),
   );
 
@@ -193,7 +274,7 @@ export const readBankReconcile = (query: FinQuery<'GET /finance/bank/reconcile'>
   finRead('GET /finance/bank/reconcile', { query });
 /** 匹配凭证分录：一组分录（entries）或单行（voucherId、position）；voucherId 为 null 是解除匹配。 */
 export type BankMatch =
-  | { entries: readonly { voucherId: number; position: number }[] }
+  | { entries: { voucherId: number; position: number }[] }
   | { voucherId: number | null; position?: number };
 export const matchBankRow = (row: Versioned, match: BankMatch) =>
   finWritten(

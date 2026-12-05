@@ -1,5 +1,6 @@
-import { fieldTitle, fieldRegistry, textRules, errorMessage, legacyCents, plainPrice, priceFromCents } from '../../core/shared/index';
+import { fieldTitle, fieldRegistry, textRules, errorMessage, legacyCents } from '../../core/shared/index';
 import { salesForDataManagement, normalizeDimensionUnit, salesForOperations, type Customer, type Product, type ProductInput, descendantIds, type ProductDetailRecord, salesDimensions } from '../shared/index.js';
+import { productPrice } from '../shared/product-details.js';
 import { useEffect, useId, useState, type SubmitEvent } from 'react';
 import DimensionUnitSelect from './DimensionUnitSelect';
 import { ManagementDialog, notify, RecordKit } from '../../core/web/index';
@@ -27,14 +28,6 @@ const blankProduct: ProductForm = {
   requirements: '',
   priceCents: 0,
 };
-
-/** 没定过价的留空，不显示成 0；定了价的去掉多余尾零（接口里固定四位小数） */
-const initialPrice = (value?: Product) =>
-  value?.priceExact != null
-    ? plainPrice(value.priceExact)
-    : value?.priceCents
-      ? plainPrice(priceFromCents(value.priceCents))
-      : '';
 
 /** 服务端说已有同名、尺寸或材质不同的产品（要人确认“是另一个产品”） */
 const isSameName = (e: unknown): e is Error => e instanceof Error && 'code' in e && e.code === 'same-name-product';
@@ -328,7 +321,7 @@ export default function ProductEditor({
   const [form, setForm] = useState<ProductForm>(() =>
       value || { ...blankProduct, ...(defaultCustomerId ? { customerId: defaultCustomerId } : {}) },
     ),
-    [price, setPrice] = useState(() => initialPrice(value)),
+    [price, setPrice] = useState(() => (value ? productPrice(value) : '')),
     [error, setError] = useState(''),
     // 已有同名、尺寸或材质不同的产品：服务端列出来，在这个窗口里确认“是另一个产品”再保存（不另弹窗）
     [sameName, setSameName] = useState(''),

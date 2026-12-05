@@ -5,13 +5,13 @@ import { rows } from '../../schema/rows.js';
  */
 import type { Actor } from '../../../core/server/index.js';
 import { exists, many } from '../../../core/server/index.js';
-import { accountCodeSchema } from '../../shared/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { blueInvoiceVoucher, type ConfirmContext } from './invoice-blue.js';
 import { assertInvoiceableObligation, invoiceDetail, invoiceDetailSchema, saleInvoiceRoom } from './invoice-rules.js';
 import { FinanceService } from '../ledger/finance-service.js';
-import { edit, entry, id, row } from '../base/query.js';
+import { entry, id, row } from '../base/query.js';
 import { redReleasedByObligation } from './red-invoices.js';
+import { invoiceConfirmBody } from '../../shared/finance-bodies-cash.js';
 import { assertNoPendingWaiver } from '../events/red-waiver.js';
 import { rescaleInstallments } from '../parties/terms.js';
 
@@ -20,7 +20,7 @@ export class FinanceInvoiceConfirm extends FinanceService {
   confirm(actor: Actor | null, rawId: unknown, raw: unknown) {
     const user = financeActor(actor, 'finance:edit'),
       key = id.parse(rawId);
-    const v = edit.extend({ counterAccount: accountCodeSchema.optional() }).parse(raw);
+    const v = invoiceConfirmBody.parse(raw);
     return financeWrite(this.store, user, { action: 'invoice.confirm', input: { ...v, key }, result: invoiceDetailSchema }, () => {
       const before = invoiceDetail(this.db, key),
         i = before.invoice;

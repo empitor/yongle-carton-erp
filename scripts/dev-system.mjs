@@ -5,15 +5,12 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createServer } from 'vite';
-import { checkHealth } from './start-system.mjs';
+import { checkHealth, launchUrl } from './start-system.mjs';
 import { requestRuntimeStop } from './runtime-control.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const database = resolve(process.env.DB_PATH || 'data/erp.sqlite');
-const port = process.env.PORT || '3001';
-if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535)
-  throw new Error('PORT 必须是1至65535。');
-const url = `http://127.0.0.1:${Number(port)}`;
+const url = launchUrl(process.env);
 let backend,
   web,
   closing = false,

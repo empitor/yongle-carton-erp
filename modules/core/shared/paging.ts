@@ -3,7 +3,7 @@ import { recordSorts } from './record-sort.js';
 
 /** 列表一页最多几条（业务列表、财务列表同一个上限） */
 export const MAX_PAGE_SIZE = 200;
-/** 全站列表一页几条：服务端不给页大小时用它，前端列表的 LIST_PAGE_SIZE（modules/core/web/ListLayout.tsx）也是它 */
+/** 全站列表一页几条：服务端不给页大小时用它，前端列表分页和按页读的请求也直接用它 */
 export const DEFAULT_PAGE_SIZE = 50;
 
 /**

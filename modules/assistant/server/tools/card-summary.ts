@@ -205,7 +205,7 @@ function changedLines(ctx: ToolContext, module: string, before: Obj, after: Obj)
   return out;
 }
 
-/** 目标记录有改动、但字段叫法不全列不出来时卡片上写的话；tests/assistant-card-lines.test.ts 见到它就失败 */
+/** 目标记录有改动、但字段叫法不全列不出来时卡片上写的话；modules/assistant/tests/assistant-card-lines.test.ts 见到它就失败 */
 export const UNLISTED = '有改动但列不出明细';
 /** 每次保存都会变的版本号、时间：比较前去掉 */
 const VOLATILE = new Set(['version', 'updatedAt', 'updated_at', 'confirmedAt']);

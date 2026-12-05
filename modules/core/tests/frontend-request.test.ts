@@ -1,5 +1,5 @@
 // 前端请求：读响应、出错说中文、401 回登录、页面凭证、上传、断网。不开浏览器、不连真实服务：fetch 和 window 换成替身。
-// 另扫 src/：只有 src/ui 的请求入口直接调 fetch，上传只走 uploadFile。
+// 另扫 src/：只有 modules/core/web 的请求入口直接调 fetch，上传只走 uploadFile。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -213,7 +213,7 @@ test('网络断开、响应丢了：请求入口统一说中文，不露浏览�
 });
 
 /**
- * src/ui 里可以直接调浏览器 fetch 的文件（请求入口），别处一律经它们发请求，网断才都说中文、401 才都回登录。
+ * modules/core/web 里可以直接调浏览器 fetch 的文件（请求入口），别处一律经它们发请求，网断才都说中文、401 才都回登录。
  * 名单只列真调 fetch 的；多了少了下面那条测试都会报。
  */
 const fetchEntries: Record<string, string> = {

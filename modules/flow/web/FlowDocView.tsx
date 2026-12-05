@@ -100,18 +100,7 @@ function FlowDocBody({ desk, view, dialog }: { desk: FlowDesk; view: DocView; di
       ) : (
         <Loading what="关联档案" />
       )}
-      {view.kind === 'arrival' && (
-        <ArrivalReturns
-          arrivalId={view.id}
-          canEdit={desk.canEdit && !dialog}
-          superMode={desk.superMode}
-          revision={desk.returnRevision}
-          changed={() => {
-            desk.setReturnRevision((v) => v + 1);
-            desk.refresh();
-          }}
-        />
-      )}
+      {view.kind === 'arrival' && <ArrivalReturns desk={desk} arrivalId={view.id} dialog={dialog} />}
       {purchase && (
         <ArrivalHistorySection
           arrivalId={view.id}

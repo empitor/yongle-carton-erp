@@ -1,4 +1,4 @@
-// 补扫里的采购退货暂估（modules/finance/server/catch-up.ts、return-estimates.ts）：退货单内容坏了逐张跳过，
+// 补扫里的采购退货暂估（modules/finance/server/events/catch-up.ts、return-estimates.ts）：退货单内容坏了逐张跳过，
 // 这次记不了的退货不算“有要补的”（全部是虚构数据，只用内存库）
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { DEEPSEEK_LIMITS } from '../shared/index.js';
 import { MIB } from '../../core/shared/index.js';
 import { AiConnectionError } from './errors.js';
-import { closeAfter, openDeepSeek, readShaped, type AiTransport } from './transport.js';
+import { DEEPSEEK_TIMEOUT_MS, closeAfter, openDeepSeek, readShaped, type AiTransport } from './transport.js';
 
 /** DeepSeek 联网：搜索（/v1/tools/search）和读网页（/v1/tools/fetch）。结果都是外部数据，由调用方标明来源。 */
 export type WebSearchResult = {
@@ -104,7 +104,7 @@ export async function webSearch(
   const question = collapsed ? [...collapsed].slice(0, DEEPSEEK_LIMITS.searchQueryChars).join('') : undefined;
   await slot(signal);
   const { response, deadline } = await openDeepSeek(transport, {
-    op: 'search', path: '/v1/tools/search', key, timeoutMs: 60_000, signal,
+    op: 'search', path: '/v1/tools/search', key, timeoutMs: DEEPSEEK_TIMEOUT_MS.search, signal,
     json: {
       query,
       count: Math.max(1, Math.min(DEEPSEEK_LIMITS.searchCount, Math.floor(input.count))),
@@ -124,7 +124,8 @@ export async function webSearch(
 export async function webFetch(transport: AiTransport, key: string, url: string, signal?: AbortSignal) {
   const target = publicWebUrl(url);
   const { response, deadline } = await openDeepSeek(transport, {
-    op: 'fetch', path: '/v1/tools/fetch', key, timeoutMs: 90_000, signal, json: { url: target },
+    op: 'fetch', path: '/v1/tools/fetch', key, timeoutMs: DEEPSEEK_TIMEOUT_MS.fetch, signal,
+    json: { url: target },
   });
   return closeAfter(deadline, async () => {
     const body = await readShaped(response, fetchReplySchema, FETCH_REPLY_BYTES, deadline);

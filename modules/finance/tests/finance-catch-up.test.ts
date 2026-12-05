@@ -1,4 +1,4 @@
-// 服务端补扫（modules/finance/server/catch-up.ts）：坏单据逐条跳过、原处改好就补上，别的错不跳过；没有要补的不开写事务；
+// 服务端补扫（modules/finance/server/events/catch-up.ts）：坏单据逐条跳过、原处改好就补上，别的错不跳过；没有要补的不开写事务；
 // 一次最多扫几批；已撤销送货的自动收尾；只读账号补扫记谁；助手查财务前补扫（全部是虚构数据，只用内存库）
 import '../../flow/server/index.js';
 import assert from 'node:assert/strict';

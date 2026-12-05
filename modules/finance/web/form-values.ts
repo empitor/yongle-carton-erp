@@ -59,6 +59,13 @@ function initialValue(f: Field, v: unknown) {
   return (v ?? '') === '' ? '' : String(v);
 }
 
+/**
+ * 下拉选项按取值清单生成：清单在 shared（和服务端校验同一份），叫法另给一张表，
+ * 清单加了值没写叫法编译不过
+ */
+export const listOptions = <T extends string>(values: readonly T[], names: Record<T, string>) =>
+  values.map((v) => [v, names[v]] as const);
+
 /** 输入框里的初值：每个字段按 initialValue 转好，初值里别的项原样留着 */
 export function initialValues(fields: readonly Field[], initial: FormValues): FormValues {
   const out: Record<string, string | boolean> = {};

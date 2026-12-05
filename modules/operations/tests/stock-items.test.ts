@@ -1,5 +1,5 @@
 import { rows as tableRows } from '../../../tests/support/table-rows.js';
-// 库存品（modules/operations/server/stock-items.ts、product-stock.ts、ledger.ts）：用过的不能改种类和关联产品，成品跟着产品，0 数量不记流水。
+// 库存品（modules/operations/server/stock/stock-items.ts、product-stock.ts、ledger.ts）：用过的不能改种类和关联产品，成品跟着产品，0 数量不记流水。
 // 内存库、虚构数据。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { trackedOrder, saveBusinessRecord } from '../../sales/server/index.js';

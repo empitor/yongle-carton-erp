@@ -13,7 +13,7 @@ export const businessResetSchema = z.strictObject({
 /** 页面提交的初始化：范围，加上有已结账期间时预览里勾选的结果和摘要 */
 export const resetRequestSchema = businessResetSchema.extend({
   clearClosedFinance: z.boolean().optional(),
-  financeDigest: previewDigestSchema.optional(),
+  previewDigest: previewDigestSchema.optional(),
 });
 /** 初始化预览的查询参数：范围必填；clearClosedFinance=1 是勾选了“连已结账的一起清” */
 export const resetPreviewQuerySchema = z.object({

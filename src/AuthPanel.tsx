@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Database, Lock, LogOut, ShieldCheck, Wrench } from 'lucide-react';
-import { accountLevelNames, errorMessage } from '../modules/core/shared/index';
+import { accountLevelNames, errorMessage, superAdminAccount } from '../modules/core/shared/index';
 import { ManagementDialog, BusinessSlots } from '../modules/core/web/index';
 import { useAuthState, type AuthState } from '../modules/core/web/index';
 import { accountActions } from '../modules/accounts/web/index';
@@ -155,7 +155,7 @@ type MenuProps = {
 
 /** 点开的账号菜单 */
 function AccountMenu({ menu, actor, level, busy, password, dataManagement, maintenance, leave }: MenuProps) {
-  const admin = actor.role === 'super_admin';
+  const admin = superAdminAccount(actor);
   return (
     <div className="account-menu" role="menu" aria-label="账号菜单" ref={menu} data-agent-private>
       <div className="account-menu-head">

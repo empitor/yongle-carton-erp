@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { call, useAuthState, listen, notify, useLoad } from '../../core/web/index';
-import { financeViewer, MAX_PAGE_SIZE, type FinancePermission } from '../../core/shared/index';
+import { financeViewer, MAX_PAGE_SIZE, superAdminAccount, type FinancePermission } from '../../core/shared/index';
 import type { FinanceApi } from '../shared/index';
 
 /*
@@ -90,7 +90,7 @@ const qs = (query?: Record<string, unknown>) => {
 };
 
 /**
- * 上传走 src/ui 的 uploadFile，完整地址写在各子目录的接口文件里（cash-api.ts、costs-api.ts）；
+ * 上传走 modules/core/web 的 uploadFile，完整地址写在各子目录的接口文件里（cash-api.ts、costs-api.ts）；
  * 这里只补防重复编号（uploadQuery）、失败说法（uploadFailure），传完交给 finWritten 让财务页面重读。
  */
 export const uploadQuery = (query: Record<string, unknown>) => qs({ requestId: requestId(), ...query });
@@ -104,12 +104,14 @@ export function useFinPerms() {
   const auth = useAuthState();
   const has = (p: FinancePermission) => !!auth?.actor?.permissions.includes(p);
   return {
+    /** 按权限名问（要哪个权限由别处的表给出时用，比如来源凭证的撤回、红冲） */
+    has,
     view: financeViewer(auth?.actor),
     edit: has('finance:edit'),
     approve: has('finance:approve'),
     cash: has('finance:cash'),
     close: has('finance:close'),
-    isSuper: auth?.actor?.role === 'super_admin',
+    isSuper: superAdminAccount(auth?.actor),
     actorId: auth?.actor?.id,
   };
 }

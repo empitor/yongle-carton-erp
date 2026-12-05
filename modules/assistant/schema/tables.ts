@@ -120,7 +120,7 @@ CREATE TABLE assistant_message_attachments(
 CREATE INDEX assistant_message_attachments_attachment ON assistant_message_attachments(attachment_id);
 `;
 
-/** 第 29 步建长期记忆表（以前在助手设置库，旧记忆由 server/memory-move.ts 在启动时搬进来） */
+/** 第 29 步建长期记忆表（以前在助手设置库，旧记忆由 modules/assistant/server/memory-move.ts 在启动时搬进来） */
 const V29 = 29;
 const assistantMemoriesSql = `
 -- 长期记忆，只给本人看和改；记用到的次数和时间，上下文按它挑；上限在 modules/assistant/server/memory-rules.ts。

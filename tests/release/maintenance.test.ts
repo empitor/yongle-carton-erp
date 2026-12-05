@@ -167,7 +167,7 @@ test('命令行备份和恢复整份备份：清单记着各配置库的版本�
     };
     const newer = (name: string, label: string) =>
       refused(name, latest[name] + 1, `备份里的 ${name}（${label}）是第 ${latest[name] + 1} 版，比当前程序新（当前程序最多支持第 ${latest[name]} 版），不能恢复。请用更新的程序恢复这份备份。`);
-    // 每个库的位置有没有登记，tests/backup-recovery.test.ts 逐个查过；这里只走命令行特有的路：
+    // 每个库的位置有没有登记，modules/core/tests/backup-create.test.ts 逐个查过；这里只走命令行特有的路：
     // 助手工具设置库、AI 识别工作区的主人模块是恢复时才加载的
     newer('ai-tools/tools.sqlite', '助手工具设置库');
     refused(

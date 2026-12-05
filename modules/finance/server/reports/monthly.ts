@@ -38,7 +38,7 @@ const filters = z.object({
 });
 /**
  * 一个月里按金额类型、单据月份的合计：金额（都没金额是 null）、金额为空几条（其中缺数量几条，其余算缺价格，
- * 和 shared/labels.ts 的认法一样）、共几条、缺税率几条
+ * 和 modules/finance/shared/labels.ts 的认法一样）、共几条、缺税率几条
  */
 const aggregateRow = z.object({
   period: z.string(),

@@ -72,7 +72,7 @@ export const recordLifecycleTools = [
   planTool(
     {
       name: 'records.propose_batch_lifecycle',
-      description: '批量归档或恢复（最多 100 条），全部成功或全部回滚；流水不能归档。',
+      description: '批量归档或恢复：一次归档或恢复多条记录时用（最多 100 条），全部成功或全部回滚；流水不能归档。',
       risk: 'high',
       schema: batchLifecycleSchema,
     },
@@ -88,7 +88,7 @@ export const recordLifecycleTools = [
   planTool(
     {
       name: 'records.propose_lifecycle',
-      description: '归档或恢复一条记录，不是删除，历史引用保留；归档要满足对应的完成条件。',
+      description: '归档或恢复一条记录：要归档或恢复单条记录时用，不是删除，历史引用保留；归档要满足对应的完成条件。',
       risk: 'review',
       schema: lifecycleSchema,
     },

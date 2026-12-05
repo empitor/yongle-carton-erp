@@ -10,6 +10,8 @@ import {
   type DuePreview,
   type ObligationRow,
 } from './parties-api';
+import { listOptions } from '../form-values';
+import { badDebtChoices } from '../../shared/finance-bodies-parties';
 
 /* 欠款明细的窗口：手工新建应收应付、编辑到期日、坏账处理、按新账期重算到期日。多付转抵在 CreditTransferDialog.tsx。 */
 
@@ -95,6 +97,9 @@ export function DueDateDialog(props: RowDialogProps) {
   );
 }
 
+/** 坏账处理的方式 */
+export const badDebtOptions = listOptions(badDebtChoices, { writeoff: '直接核销', provision: '计提准备' });
+
 export function BadDebtDialog(props: RowDialogProps) {
   const { row, label, close, done } = props;
   return (
@@ -110,10 +115,7 @@ export function BadDebtDialog(props: RowDialogProps) {
           label: '方式',
           type: 'select',
           required: true,
-          options: [
-            ['writeoff', '直接核销'],
-            ['provision', '计提准备'],
-          ],
+          options: badDebtOptions,
         },
         { name: 'date', label: '日期', type: 'date', required: true },
         { name: 'amount', label: '金额（元）', type: 'money', required: true },

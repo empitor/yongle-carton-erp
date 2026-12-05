@@ -4,7 +4,7 @@ import type { Actor } from '../../../core/server/index.js';
 import { assertPreviewCurrent, audit, exists, onceByRequest, one, operationRequest, requirePermission } from '../../../core/server/index.js';
 import { today } from '../../../core/shared/index.js';
 import { MAX_STOCK_UNITS } from '../../../operations/shared/index.js';
-import { type FlowKind } from '../../shared/index.js';
+import { flowEntity, type FlowKind } from '../../shared/index.js';
 import { flowConfirmSchema, flowViewSchema, type FlowDocument, type FlowDocView } from '../../shared/index.js';
 import { stockLedger } from '../../../operations/server/index.js';
 import { fail, newItemOf, taskOf, type FlowCommands } from '../documents/base.js';
@@ -52,7 +52,7 @@ export function movement(flow: FlowCommands, m: MovementInput) {
     delta,
     before,
     after,
-    sourceKind: m.sourceKind || 'flow_' + doc.kind,
+    sourceKind: m.sourceKind || flowEntity(doc.kind),
     sourceId: String(doc.id),
     purchaseLineId: m.lineId ?? null,
     orderId: m.orderId ?? null,
@@ -184,7 +184,7 @@ export function confirm(flow: FlowCommands, id: number, raw: unknown, who: Actor
     const result = flow.get(id);
     audit(flow.store, actor, {
       action: 'confirm',
-      entity: 'flow_' + doc.kind,
+      entity: flowEntity(doc.kind),
       id,
       document: {
         // 出库的送货单：确认前的样子也按出库日期记（原来安排的日期在计划日里），修改历史的确认这一条不另列日期变化

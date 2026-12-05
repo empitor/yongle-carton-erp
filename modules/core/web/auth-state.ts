@@ -12,7 +12,7 @@ export type AuthState = RecordSlotData['session'];
 export function canEditBusiness(auth: Pick<AuthState, 'actor'> | null | undefined): boolean {
   return !!auth?.actor && (!!auth.actor.superAdminMode || auth.actor.permissions.includes('business:edit'));
 }
-/** 能不能看财务（财务页、详情里的财务段、到期应收应付）：规则在 shared/core 的 financeViewer。还没读到登录状态时算不能。 */
+/** 能不能看财务（财务页、详情里的财务段、到期应收应付）：规则在 modules/core/shared 的 financeViewer。还没读到登录状态时算不能。 */
 export function canViewFinance(auth: Pick<AuthState, 'actor'> | null | undefined): boolean {
   return financeViewer(auth?.actor);
 }

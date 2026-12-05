@@ -1,7 +1,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { AI_HTTP_TIMEOUT_MS } from './modules/ai/shared/index';
-const apiPort = process.env.PORT || '3001';
+import { DEFAULT_PORT } from './server/local-service';
+const apiPort = process.env.PORT || String(DEFAULT_PORT);
 const webPort = process.env.WEB_PORT || '5173';
 if (!/^\d+$/.test(apiPort) || Number(apiPort) < 1 || Number(apiPort) > 65535)
   throw new Error('PORT 必须是 1 至 65535 的端口号。');

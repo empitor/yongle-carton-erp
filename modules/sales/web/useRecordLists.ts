@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { salesForOperations, matchesProduct, orderMetrics, productIncomplete, productMetrics } from '../shared/index.js';
 import { salesRecordEntities } from '../shared/deletion-display.js';
 import type { RecordSort } from '../../core/shared/index';
-import { useResettingPage, useBusinessRevision, useLoad, LIST_PAGE_SIZE, RecordKit, type BusinessSlotTypes } from '../../core/web/index';
+import { DEFAULT_PAGE_SIZE } from '../../core/shared/index';
+import { useResettingPage, useBusinessRevision, useLoad, RecordKit, type BusinessSlotTypes } from '../../core/web/index';
 import { recordListQueries } from './record-filters';
 import { loadCustomers, loadOrders, loadProducts } from './list-api';
 import { useListFilters, type ListFilters } from './useListFilters';
@@ -59,7 +60,7 @@ function useListData(props: Props, filters: ListFilters, paging: OrderPaging) {
   const reads = signedIn && readsLists({ page, financeOnly, trashEntity });
   const q = recordListQueries({
     page, search, customerId, status, start, end, orderView, archivedView, allRecordsView, productAttention,
-    superMode, orderPage, orderSort, pageSize: LIST_PAGE_SIZE,
+    superMode, orderPage, orderSort, pageSize: DEFAULT_PAGE_SIZE,
   });
   const keyOf = (kind: keyof typeof pagesReading) =>
     reads && pagesReading[kind].includes(page) ? JSON.stringify([page, actorId, q[kind]]) : null;

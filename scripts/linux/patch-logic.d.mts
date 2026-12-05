@@ -1,4 +1,7 @@
-// patch-logic.mjs 里测试用到的那部分的类型（modules/core/tests/patch-rollback.test.ts、tests/release/patch-and-package.test.ts）。
+// patch-logic.mjs 里测试用到的那部分的类型（modules/core/tests/patch-rollback.test.ts、tests/release/patch-and-package.test.ts、
+// tests/core/local-service.test.ts）。
+/** erp.env 没写 PORT 时服务监听的端口（照 server/local-service.ts 的 DEFAULT_PORT） */
+export const DEFAULT_PORT: number;
 /** 业务库的结构版本：库在不在、schema_migrations 里记的各版 */
 export type SchemaState = { exists: boolean; versions: number[] };
 /** 回滚时业务库怎么处理：只换文件、用补丁前的完整备份恢复、转人工 */

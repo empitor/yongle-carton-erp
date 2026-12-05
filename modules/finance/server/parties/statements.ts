@@ -1,6 +1,5 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
-import { versionSchema } from '../../shared/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import type { Store } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
@@ -8,16 +7,17 @@ import { financeFacts } from '../../../finance-facts/server/index.js';
 import { centsText } from '../../../core/shared/index.js';
 import { cashRecordText, financeRecordText } from '../../shared/index.js';
 import { partyBalanceArgs, partyBalances } from './obligation-sql.js';
-import { partyKind, range, request } from '../base/query.js';
+import { partyKind, range } from '../base/query.js';
 import { revokedToAdvance } from '../cash/cash-posting.js';
-import { statementStatuses } from '../base/stored-values.js';
 import { many, one, parseStoredJson } from '../../../core/server/index.js';
 import { moduleRecordRow } from '../ledger/voucher-read.js';
 import { expectRow } from '../base/finance-rows.js';
 import { dayDistance } from '../base/days.js';
 import { statementRow, statementSql, type StatementRow } from './statement-sql.js';
+import { statementMarkBody } from '../../shared/finance-bodies-parties.js';
+import { partyId } from '../../shared/finance-inputs.js';
 
-const statementInput = range.extend({ kind: partyKind, partyId: z.string().min(1).max(100) });
+const statementInput = range.extend({ kind: partyKind, partyId });
 type StatementQuery = z.output<typeof statementInput>;
 /** 一个单位截至某天的余额（按应收、应付方向，已扣预收、预付）和其中还没抵货款的预收（预付） */
 const partyBalance = z.object({ amount: z.number(), advance: z.number() });
@@ -201,16 +201,7 @@ export class FinanceStatements {
 
   mark(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:edit');
-    const q = range
-      .extend({
-        kind: partyKind,
-        partyId: z.string().min(1).max(100),
-        status: z.enum(statementStatuses),
-        discrepancy: z.string().trim().max(1000).default(''),
-        requestId: request.shape.requestId,
-        version: versionSchema.optional(),
-      })
-      .parse(raw);
+    const q = statementMarkBody.parse(raw);
     return financeWrite(this.store, user, { action: 'statement.mark', input: q, result: rows.fin_statements }, () => {
       const before = this.statementState(q);
       if (before) checkVersion(before, q.version ?? 0);

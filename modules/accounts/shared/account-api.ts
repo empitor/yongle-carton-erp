@@ -15,7 +15,7 @@ import type {
 } from './account-input.js';
 
 /*
- * 登录和账号的接口表（/api/auth，服务端 server/accounts 的 auth-router.ts、login-route.ts、account-request-router.ts、
+ * 登录和账号的接口表（/api/auth，服务端 modules/accounts/server 的 auth-router.ts、login-route.ts、account-request-router.ts、
  * account-router.ts）。表的写法见 modules/core/shared/api-table.ts；正文照服务端的 zod 规则（account-input.ts）的输入写。
  * 没登录也能调的：GET /auth/state、POST /auth/setup、/auth/login、/auth/apply、/auth/forgot（要登录页拿到的页面凭证）。
  * 登录、建首个管理员、申请、忘记密码、退出被拒时只回 { message }（不带 code），退出的页面凭证不对只回 403 状态码。

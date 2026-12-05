@@ -4,7 +4,8 @@ import { EditorShell } from '../editor';
 import { FormDialog } from '../FormDialog';
 import { useFinRead, type FinData } from '../fin-api';
 import { defaultAdvanceAccount } from '../../shared/advance-accounts';
-import type { Field } from '../form-values';
+import { listOptions, type Field } from '../form-values';
+import { advanceKinds } from '../../shared/finance-bodies-costs';
 import { moveExpense, saveEmployeeAdvance, saveExpense, type ExpenseRow } from './costs-api';
 
 /* 费用报销的几个窗口：新建或编辑费用单、付款、退回，和员工借还款。 */
@@ -108,6 +109,9 @@ export function ExpenseRejectDialog({ row, close, done }: RowDialog) {
 }
 
 /** 员工借还款不走审批，直接生成凭证；科目表里有启用的员工借款（122101）就预选它，没有空着让人选 */
+/** 员工借还款的类型 */
+export const advanceOptions = listOptions(advanceKinds, { loan: '借款', repayment: '还款' });
+
 export function AdvanceDialog({ close }: { close: () => void }) {
   const { data, error } = useFinRead(['GET /finance/accounts']);
   return <AdvanceForm accounts={data} error={error} close={close} />;
@@ -149,10 +153,7 @@ export function AdvanceForm({
           type: 'select',
           required: true,
           section: '谁借还',
-          options: [
-            ['loan', '借款'],
-            ['repayment', '还款'],
-          ],
+          options: advanceOptions,
         },
         { name: 'employeeId', label: '员工工号', required: true, section: '谁借还' },
         { name: 'employeeName', label: '员工姓名', required: true, section: '谁借还' },

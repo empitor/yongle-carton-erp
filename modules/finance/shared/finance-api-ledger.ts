@@ -9,12 +9,13 @@ import type {
   voucherSchema,
   VoucherTransition,
 } from './finance.js';
-import type { Body, Page } from './finance-api-shapes.js';
+import type { Page } from './finance-api-shapes.js';
+import type { sourceVoucherReverseBody, sourceVoucherWithdrawBody } from './finance-bodies-events.js';
 
 /** 按 modules/core/server/http/paging.ts 分页的列表：第几页（不给回全部）、每页几条、排序 */
 type CorePaging = z.input<typeof pagingSchema>;
 
-/** 凭证头（fin_vouchers 整行，照 modules/finance/server/voucher-read.ts）：状态是 draft、pending、approved、posted、void 之一 */
+/** 凭证头（fin_vouchers 整行，照 modules/finance/server/ledger/voucher-read.ts）：状态是 draft、pending、approved、posted、void 之一 */
 type VoucherHeader = {
   id: number;
   number: number;
@@ -60,9 +61,17 @@ type VoucherSourceEvent = {
   status: string;
   number: string | null;
 };
+/** 手工往来生成的凭证的那笔往来（照 voucher-read.ts 的 obligationOf）：种类、哪种没单号的、日期、金额（分）、来源单号 */
+type VoucherObligation = {
+  kind: string;
+  record_kind: 'opening' | 'interest' | null;
+  date: string;
+  amount_cents: number;
+  source_number: string | null;
+};
 /** 凭证头和分录（照 voucher-read.ts 的 voucherRecordSchema）：新建、改、推进一步、作废、红冲的结果；费用块的员工借款也回它 */
 export type VoucherRecord = { header: VoucherHeader; entries: VoucherEntry[] };
-/** 明细账、序时账、日记账一行（照 modules/finance/server/books.ts 的 detailRow）：一条分录，红字凭证的金额取负 */
+/** 明细账、序时账、日记账一行（照 modules/finance/server/ledger/books.ts 的 detailRow）：一条分录，红字凭证的金额取负 */
 type BookEntryRow = {
   voucher_id: number;
   date: string;
@@ -96,7 +105,7 @@ export type BookBalanceRow = {
 };
 /** 一页账簿：总账、科目余额表、辅助明细账是汇总行，别的是分录行；带期间和谁在看 */
 type BookPage<Row> = Page<Row> & { period: string; viewer: string };
-/** 一条修改记录（business_audit 一行，照 modules/finance/server/audit-log.ts）：document 是操作自己记的改前改后 */
+/** 一条修改记录（business_audit 一行，照 modules/finance/server/base/audit-log.ts）：document 是操作自己记的改前改后 */
 type AuditRow = {
   id: number;
   at: string;
@@ -121,6 +130,7 @@ type VoucherDetail = {
         id: number | null;
         event: VoucherSourceEvent | null;
         record: { kind: string | null; date: string; amount: number } | null;
+        obligation: VoucherObligation | null;
       }
     | null;
 };
@@ -132,9 +142,9 @@ export type LedgerApi = {
   'GET /finance/vouchers/:id': { response: VoucherDetail };
   'PUT /finance/vouchers/:id': { body: z.input<typeof voucherEditSchema>; response: VoucherRecord };
   'POST /finance/vouchers/:id/reverse': { body: z.input<typeof voucherReversalSchema>; response: VoucherRecord };
-  /** 来源页面生成的凭证撤回、红冲（正文规则在 modules/finance/server/derived-vouchers.ts）：回原凭证的凭证头 */
-  'POST /finance/source-vouchers/:id/withdraw': { body: Body; response: VoucherHeader };
-  'POST /finance/source-vouchers/:id/reverse': { body: Body; response: VoucherHeader };
+  /** 来源页面生成的凭证撤回、红冲（正文规则在 modules/finance/server/ledger/derived-vouchers.ts）：回原凭证的凭证头 */
+  'POST /finance/source-vouchers/:id/withdraw': { body: z.input<typeof sourceVoucherWithdrawBody>; response: VoucherHeader };
+  'POST /finance/source-vouchers/:id/reverse': { body: z.input<typeof sourceVoucherReverseBody>; response: VoucherHeader };
   /** kind 是 general、balance、auxiliary（汇总行）或 detail、journal、cash、bank（分录行）；account 只看一个科目 */
   'GET /finance/books/:kind': {
     query: { period: string; account?: string; auxiliaryKind?: string; auxiliaryId?: string } & CorePaging;

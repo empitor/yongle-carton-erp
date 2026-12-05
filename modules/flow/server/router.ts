@@ -128,7 +128,7 @@ function listRows(store: Store, p: ListPlan, docs: FlowDocView[]): FlowDocView[]
 }
 
 /**
- * 单据列表：按种类、看哪些、搜索、状态、日期筛好排好（规则在 shared/flow-list.ts）。不带 withMetrics 回数组（下拉、助手用），
+ * 单据列表：按种类、看哪些、搜索、状态、日期筛好排好（规则在 modules/flow/shared/flow-list.ts）。不带 withMetrics 回数组（下拉、助手用），
  * 带了回 { rows、筛出多少、页码、totalRecords（这一档没筛之前有几张）、metrics（页头统计，按没归档、没办完的单据算，看已归档的全是 0） }，
  * 带 page 才分页。rules=warehouse 按到货、送货页的规则筛、排（只认到货单、送货单，不看 scope、不按日期圈）。
  */

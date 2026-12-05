@@ -3,8 +3,8 @@ import {
   matchesMovement, movementLabels, type MovementSummary, type MovementView, type StockItemView,
   stockKind, movementListFilters,
 } from '../shared/index.js';
-import { pageParams, presetRange, type DatePreset } from '../../core/shared/index';
-import { PageHeading, useResettingPage, DateFilter, LIST_PAGE_SIZE, ListToolbar, FilterRow } from '../../core/web/index';
+import { DEFAULT_PAGE_SIZE, pageParams, presetRange, type DatePreset } from '../../core/shared/index';
+import { PageHeading, useResettingPage, DateFilter, ListToolbar, FilterRow } from '../../core/web/index';
 import MovementRecords from './MovementRecords';
 import { loadMovements, loadStockItems } from './list-api';
 import { recordRange } from './page-state';
@@ -69,7 +69,7 @@ function useMovementData(o: {
           search: p.search,
           itemId: flowItem?.id,
           page,
-          pageSize: LIST_PAGE_SIZE,
+          pageSize: DEFAULT_PAGE_SIZE,
         }),
       ]).then(
         ([items, movements]): MovementData => ({
@@ -219,7 +219,7 @@ export default function MovementsPage() {
             summary={data.movementGroups}
             totalRecords={data.movementTotal}
             filteredRecords={data.movementFiltered}
-            pageSize={LIST_PAGE_SIZE}
+            pageSize={DEFAULT_PAGE_SIZE}
             page={movementView === 'summary' ? summaryPage : data.movementPage}
             onPage={movementView === 'summary' ? setSummaryPage : setMovementPage}
             item={flowItem && { ...flowItem, name: itemName(flowItem, data.items, movements) }}

@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { pageParams, type DatePreset } from '../../core/shared/index';
-import { LIST_PAGE_SIZE, useResettingPage } from '../../core/web/index';
+import { DEFAULT_PAGE_SIZE, pageParams } from '../../core/shared/index';
+import { useResettingPage } from '../../core/web/index';
 import { flowLists } from '../shared/index.js';
 import type { FlowPageQuery } from './flow-api';
+import { useDateRange } from './useDateRange';
 import { useWarehouseData } from './useWarehouseData';
 import type { WarehouseKind, WarehouseRecord, WarehouseRow, WarehouseScope } from './warehouse-list';
 
@@ -28,7 +29,7 @@ const archivedQuery = (kind: WarehouseKind, f: WarehouseFilter, page: number): F
   to: f.to || undefined,
   purchase: f.purchaseFilter,
   page,
-  pageSize: LIST_PAGE_SIZE,
+  pageSize: DEFAULT_PAGE_SIZE,
 });
 
 /**
@@ -45,10 +46,9 @@ export function useWarehouseList(kind: WarehouseKind, actorId: unknown) {
     [scope, setScope] = useState<WarehouseScope>(() => routeWarehouseScope(kind, location.hash)),
     [status, setStatus] = useState(''),
     // 到货按供应商、送货按客户：记录上有编号的按编号（改过名的也算一家），老记录没有编号的按名称
-    [party, setParty] = useState(''),
-    [datePreset, setDatePreset] = useState<DatePreset>(route.date ? 'custom' : 'all'),
-    [from, setFrom] = useState(route.date ?? ''),
-    [to, setTo] = useState(route.date ?? '');
+    [party, setParty] = useState('');
+  const { clearDates, ...dates } = useDateRange(route.date),
+    { from, to } = dates;
   const [page, setPage] = useResettingPage(JSON.stringify([q, scope, party, status, from, to]));
   const archivedScope = scope === 'archived',
     filters = { q, party, status, from, to, purchaseFilter };
@@ -69,26 +69,24 @@ export function useWarehouseList(kind: WarehouseKind, actorId: unknown) {
   const total = archivedScope ? data.archivedTotal : filtered.length;
   // 页码超出（记录少了）时退到最后一页；已归档的按服务端给的实际页码
   const settle = useEffectEvent(() => {
-    const last = Math.max(1, Math.ceil(total / LIST_PAGE_SIZE)),
+    const last = Math.max(1, Math.ceil(total / DEFAULT_PAGE_SIZE)),
       next = archivedScope ? (data.archivedPage ?? page) : Math.min(page, last);
     if (next !== page) setPage(next);
   });
   useEffect(() => settle(), [total, data.archivedPage]);
   const pageRows: readonly WarehouseRow[] = archivedScope
     ? data.archivedRows
-    : filtered.slice((page - 1) * LIST_PAGE_SIZE, page * LIST_PAGE_SIZE);
+    : filtered.slice((page - 1) * DEFAULT_PAGE_SIZE, page * DEFAULT_PAGE_SIZE);
   const filterCount = (party ? 1 : 0) + (status ? 1 : 0) + (from || to ? 1 : 0);
   const clearFilters = () => {
     setParty('');
     setStatus('');
-    setDatePreset('all');
-    setFrom('');
-    setTo('');
+    clearDates();
   };
   return {
     ...data,
-    full, setFull, q, setQ, scope, setScope, status, setStatus, party, setParty,
-    datePreset, setDatePreset, from, setFrom, to, setTo, page, setPage,
+    ...dates,
+    full, setFull, q, setQ, scope, setScope, status, setStatus, party, setParty, page, setPage,
     archivedScope, filtered, total, filterCount, clearFilters,
     /** 这一页：已归档的就是读到的这一页 */
     pageRows,

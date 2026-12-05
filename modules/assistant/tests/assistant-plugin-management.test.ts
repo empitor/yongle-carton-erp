@@ -144,19 +144,17 @@ test('分组界面：每组名字、说明、整组开关，组里每个工具�
   }
 });
 
-test('经接口管工具：未登录 401、没页面凭证 403；整组和单个启停照改、记审计，版本过期 409；分组接口和工具接口一致', async () => {
+test('经接口管工具：未登录 401、没页面凭证 403；整组和单个启停照改、记审计，版本过期 409；分组接口和助手窗口的工具清单一致', async () => {
   const f = assistantFixture(),
     // 本机管理：从本机进来的最高管理员能管工具
     h = await startHttp(f.store, { assistant: f.manager, aiSettings: f.settings, auth: new AuthManager(':memory:', Date.now, { localAdministration: true }) });
   try {
-    for (const path of ['/assistant/plugins', '/assistant/tools']) assert.equal((await h.send(path)).status, 401);
+    for (const path of ['/assistant/plugins', '/assistant']) assert.equal((await h.send(path)).status, 401);
     const grouped = readAs(await (await fetch(h.api + '/assistant/plugins', { headers: h.headers })).json(), {
-      plugins: z.array(z.looseObject({ id: z.string(), tools: z.array(listedTool) })),
+      canManage: z.boolean(), revision: z.number(), plugins: z.array(z.looseObject({ id: z.string(), tools: z.array(listedTool) })),
     });
-    const flat = readAs(await (await fetch(h.api + '/assistant/tools', { headers: h.headers })).json(), {
-      canManage: z.boolean(), revision: z.number(), tools: z.array(listedTool),
-    });
-    assert(flat.canManage);
+    const flat = { revision: grouped.revision, ...readAs(await (await fetch(h.api + '/assistant', { headers: h.headers })).json(), { tools: z.array(listedTool) }) };
+    assert(grouped.canManage);
     assert.equal(flat.tools.length, toolCatalog.length);
     assert.deepEqual(grouped.plugins.flatMap((p) => p.tools).map((t) => t.name).sort(), flat.tools.map((t) => t.name).sort());
 
@@ -166,7 +164,7 @@ test('经接口管工具：未登录 401、没页面凭证 403；整组和单个
     const plugin = { id: 'erp-page', enabled: false, expectedRevision: flat.revision + 1 };
     assert.equal((await h.post('/assistant/plugins/settings', plugin)).status, 200);
     assert.equal((await h.post('/assistant/plugins/settings', plugin)).status, 409);
-    const after = readAs(await (await fetch(h.api + '/assistant/tools', { headers: h.headers })).json(), {
+    const after = readAs(await (await fetch(h.api + '/assistant', { headers: h.headers })).json(), {
       tools: z.array(z.looseObject({ pluginId: z.string(), enabled: z.boolean() })),
     });
     assert(after.tools.filter((t) => t.pluginId === 'erp-page').every((t) => !t.enabled));

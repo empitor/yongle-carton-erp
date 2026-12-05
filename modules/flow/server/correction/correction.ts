@@ -1,6 +1,6 @@
 import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError, assertPreviewCurrent, audit, onceByRequest, operationRequest, previewDigest as digestOf, rehearse, requirePermission } from '../../../core/server/index.js';
-import { correctionResultSchema, type FlowDocument, type FlowDocView } from '../../shared/index.js';
+import { correctionResultSchema, flowEntity, type FlowDocument, type FlowDocView } from '../../shared/index.js';
 import { pendingLabels } from '../../shared/physical-flow.js';
 import { today } from '../../../core/shared/index.js';
 import { fail, type FlowCommands } from '../documents/base.js';
@@ -199,13 +199,13 @@ function commit<K extends CorrectableKind, I extends CorrectionHead, V extends o
     after = done.audit?.after ?? flow.get(replacementId);
   audit(store, actor, {
     action: 'correct',
-    entity: 'flow_' + kind.kind,
+    entity: flowEntity(kind.kind),
     id,
     document: { requestId, reason, before, after, replacementId, result },
   });
   audit(store, actor, {
     action: 'correct',
-    entity: 'flow_' + kind.kind,
+    entity: flowEntity(kind.kind),
     id: replacementId,
     document: { requestId, reason, correctionOf: id, before, after },
   });
@@ -213,7 +213,7 @@ function commit<K extends CorrectableKind, I extends CorrectionHead, V extends o
 }
 
 /**
- * 一种单据的提交：同一个请求号重发返回上次的结果（按 shared/business 的 correctionResultSchema 读回，和第一次交回的一样）；
+ * 一种单据的提交：同一个请求号重发返回上次的结果（按 modules/flow/shared/flow-correction-views.ts 的 correctionResultSchema 读回，和第一次交回的一样）；
  * 事务里按当前的原单重新出方案
  */
 function correctAs<K extends CorrectableKind, I extends CorrectionHead, V extends object, D, R extends object>(

@@ -79,7 +79,7 @@ function ResetConfirmation({ state }: { state: ReturnType<typeof useResetPanel> 
       scope={scope}
       preview={preview}
       // 勾选过已结账的月份：带上这次范围的摘要，服务端核对范围没变才清
-      choice={{ scope, ...(finance && closed.length ? { clearClosedFinance: true, financeDigest: finance.digest } : {}) }}
+      choice={{ scope, ...(finance && closed.length ? { clearClosedFinance: true, previewDigest: finance.digest } : {}) }}
       done={(r) => {
         settle(Array.isArray(r.warnings) ? r.warnings.filter((w: unknown) => typeof w === 'string' && w) : []);
         notify(resetDoneMessage(scope, r));

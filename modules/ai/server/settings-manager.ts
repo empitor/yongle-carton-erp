@@ -2,10 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { ConflictError, StoredDataError, credentialProtection, type SecretProtector } from '../../core/server/index.js';
 import { errorMessage } from '../../core/shared/index.js';
 import {
-  aiKeyDeleteSchema,
-  aiKeySchema,
-  aiPreferencesSchema,
-  aiRevisionSchema,
+  aiSettingsInput,
   CONCURRENCY,
   DEEPSEEK_MODEL,
   type AiBalance,
@@ -207,7 +204,7 @@ export class AiSettingsManager {
     }
   }
   private keyInput(raw: unknown) {
-    const input = aiKeySchema.parse(raw);
+    const input = aiSettingsInput.aiKeySchema.parse(raw);
     this.checkRevision(input.expectedRevision);
     if (!/^[\x21-\x7e]+$/.test(input.apiKey))
       throw new AiConnectionError('validation', 'API Key 不能包含空格、换行或中文字符。');
@@ -250,7 +247,7 @@ export class AiSettingsManager {
   }
   /** 用已存的密钥查余额（免费）。 */
   async testKey(raw: unknown): Promise<AiSettingsView & { balance: AiBalance }> {
-    const { expectedRevision } = aiRevisionSchema.parse(raw);
+    const { expectedRevision } = aiSettingsInput.aiRevisionSchema.parse(raw);
     this.checkRevision(expectedRevision);
     return this.operation(async () => {
       const balance = await this.probe(this.secret());
@@ -261,14 +258,14 @@ export class AiSettingsManager {
     return this.probe(this.secret(), signal);
   }
   removeKey(raw: unknown): AiSettingsView {
-    const { expectedRevision } = aiKeyDeleteSchema.parse(raw);
+    const { expectedRevision } = aiSettingsInput.aiKeyDeleteSchema.parse(raw);
     this.checkRevision(expectedRevision);
     this.persist({ ...this.document, encryptedKey: null, keySavedAt: null });
     this.check = missingCheck();
     return this.view();
   }
   preferences(raw: unknown): AiSettingsView {
-    const { expectedRevision, recognitionConcurrency } = aiPreferencesSchema.parse(raw);
+    const { expectedRevision, recognitionConcurrency } = aiSettingsInput.aiPreferencesSchema.parse(raw);
     this.checkRevision(expectedRevision);
     this.persist({ ...this.document, recognitionConcurrency });
     return this.view();

@@ -1,22 +1,18 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { dateSchema } from '../../../core/shared/index.js';
-import { accountCodeSchema, versionSchema } from '../../shared/index.js';
 import { OTHER_RECEIVABLE_ACCOUNT } from '../../shared/advance-accounts.js';
-import { AUXILIARY_TEXT_MAX } from '../../shared/finance.js';
 import { count, isSuperMode, many, one, type Actor } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { FinanceService } from '../ledger/finance-service.js';
 import { FinanceSettlements } from '../cash/settlements.js';
 import { financeTemplate } from '../base/template.js';
-import { dateOrder, STATUS_FILTER_MAX, edit, entry, id, label, money, pageQuery, request, row } from '../base/query.js';
+import { dateOrder, STATUS_FILTER_MAX, entry, id, pageQuery, row } from '../base/query.js';
 import { voucherRecordSchema } from '../ledger/voucher-read.js';
+import { employeeAdvanceBody, expenseBody, expenseTransitionBody } from '../../shared/finance-bodies-costs.js';
 
 /** 分录摘要最多 200 字（员工借还款没有员工辅助核算时，员工写进摘要） */
 const ENTRY_DESCRIPTION_MAX = 200;
-/** 员工借还款的工号、姓名：会记成分录的员工辅助，上限和辅助项一样；超了按窗口里的格子叫法说 */
-const employeeText = (name: string) =>
-  z.string().trim().min(1, `${name}要填。`).max(AUXILIARY_TEXT_MAX, `${name}最多 ${AUXILIARY_TEXT_MAX} 个字。`);
 /** 已知员工一行：工号、姓名 */
 const knownEmployee = z.object({ id: z.string(), name: z.string() });
 /** 费用单每个动作把状态改成什么、要求原来是什么 */
@@ -26,12 +22,6 @@ const transitions = {
   reject: { from: 'pending', to: 'rejected' },
   pay: { from: 'approved', to: 'paid' },
 } as const;
-const transitionInput = edit.extend({
-  action: z.enum(['submit', 'approve', 'reject', 'pay']),
-  date: dateSchema.optional(),
-  accountId: id.optional(),
-  reason: label.optional(),
-});
 type ExpenseRow = z.output<typeof rows.fin_expenses>;
 
 export class FinanceExpenses extends FinanceService {
@@ -93,21 +83,7 @@ export class FinanceExpenses extends FinanceService {
   }
   save(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:edit');
-    const v = request
-      .extend({
-        id: id.optional(),
-        version: versionSchema.optional(),
-        employeeId: label,
-        employeeName: label,
-        department: label,
-        date: dateSchema,
-        accountCode: accountCodeSchema,
-        amount: money,
-        description: label,
-        invoiceId: id.optional(),
-        attachmentId: id.optional(),
-      })
-      .parse(raw);
+    const v = expenseBody.parse(raw);
     return financeWrite(this.store, user, { action: 'expenses.save', input: v, result: rows.fin_expenses }, () => {
       const before = v.id ? row(this.db, 'fin_expenses', v.id) : null;
       this.ledger.openPeriod(user, v.date);
@@ -150,7 +126,7 @@ export class FinanceExpenses extends FinanceService {
   }
   transition(actor: Actor | null, rawId: unknown, raw: unknown) {
     const key = id.parse(rawId);
-    const v = transitionInput.parse(raw);
+    const v = expenseTransitionBody.parse(raw);
     const permission = v.action === 'pay' ? 'finance:cash' : v.action === 'submit' ? 'finance:edit' : 'finance:approve';
     const user = financeActor(actor, permission);
     const input = { ...v, key };
@@ -197,7 +173,7 @@ export class FinanceExpenses extends FinanceService {
     });
   }
   /** 付款：费用凭证要已记账，出一张其他支出的资金单（冲费用凭证贷方的应付）并确认，返回资金单编号 */
-  private pay(user: Actor, before: ExpenseRow, v: z.output<typeof transitionInput>) {
+  private pay(user: Actor, before: ExpenseRow, v: z.output<typeof expenseTransitionBody>) {
     if (!v.accountId || !v.date || v.date < before.date) financeError('请填写合法付款账户及日期。');
     const accrued = this.ledger.get(user, before.voucher_id);
     if (accrued.header.status !== 'posted') financeError('请先记账费用凭证。');
@@ -221,18 +197,7 @@ export class FinanceExpenses extends FinanceService {
   }
   advance(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:cash');
-    const v = request
-      .extend({
-        date: dateSchema,
-        accountId: id,
-        employeeId: employeeText('员工工号'),
-        employeeName: employeeText('员工姓名'),
-        amount: money,
-        kind: z.enum(['loan', 'repayment']),
-        description: label,
-        accountCode: accountCodeSchema,
-      })
-      .parse(raw);
+    const v = employeeAdvanceBody.parse(raw);
     return financeWrite(this.store, user, { action: 'expenses.advance', input: v, result: voucherRecordSchema }, () => {
       const account = row(this.db, 'fin_cash_accounts', v.accountId);
       if (!account.enabled) financeError('员工借还款须使用启用的资金账户。');

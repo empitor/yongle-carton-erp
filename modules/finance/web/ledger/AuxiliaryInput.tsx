@@ -6,7 +6,7 @@ import { useEmployees } from '../fin-api';
 
 /*
  * 按辅助核算记的科目写明是谁：凭证窗的分录（VoucherEntryRow.tsx）和启用期初表（enable.tsx）共用。
- * 客户、供应商从档案选；员工填工号和姓名，部门、项目填编号和名称（见 shared/labels.ts 的 auxiliaryInputNames），两格都要填。
+ * 客户、供应商从档案选；员工填工号和姓名，部门、项目填编号和名称（见 modules/finance/shared/labels.ts 的 auxiliaryInputNames），两格都要填。
  * 员工的工号从已知员工（期初、凭证、报销、工资里出现过的）给下拉提示，选了或填的工号对上一位已知员工就带出姓名；
  * 新员工照样手填（所以用输入框自带的提示列表，不用只能从选项里选的 Combobox）。
  */

@@ -30,6 +30,18 @@ const requiredUnknown = {
     '一定有的换成具体结构（见 docs/架构/代码检查.md“代码检查”的 zod 那条）。',
 };
 
+/** 脚本里用到的 Node 全局名 */
+const nodeGlobals = [
+  'process', 'console', 'Buffer', 'URL', 'URLSearchParams', 'fetch', 'crypto', 'setTimeout', 'clearTimeout',
+  'structuredClone', 'TextDecoder', 'Blob', 'AbortSignal',
+];
+/** 浏览器流程脚本 page.evaluate 回调里用到的浏览器全局名 */
+const pageGlobals = [
+  'window', 'document', 'location', 'navigator', 'localStorage', 'sessionStorage', 'getComputedStyle',
+  'innerWidth', 'innerHeight', 'scrollX', 'scrollY', 'Event', 'CustomEvent', 'KeyboardEvent', 'MessageEvent',
+  'MessageChannel', 'MutationObserver', 'CSSStyleRule',
+];
+
 export default [
   { ignores: ['dist/**', '**/node_modules/**'] },
   {
@@ -180,6 +192,13 @@ export default [
     files: ['server/**/*.{ts,mts}', 'modules/*/{server,schema}/**/*.{ts,mts}'],
     ignores: ['modules/flow/{server,schema}/**', 'modules/core/schema/**', 'modules/finance/{server,schema}/**'],
     rules: { 'local/no-flow-literals': 'error' },
+  },
+  {
+    // 脚本（.mjs 不在类型检查里）用了没引进来的名字要报：全局名只认下面两份手写名单，名单只放真用到的。
+    // 报的是真漏引用就修脚本，不往名单里塞
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: Object.fromEntries([...nodeGlobals, ...pageGlobals].map((name) => [name, 'readonly'])) },
+    rules: { 'no-undef': 'error' },
   },
   {
     // 财务从业务拿数据的只读窗口：只用基础模块的 one、many、exists、count 读，能写库的入口一个都不碰（SQL 里的写由 tests/checks/module-table-owners.test.ts 查）

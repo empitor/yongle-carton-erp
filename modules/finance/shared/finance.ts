@@ -20,11 +20,35 @@ export const reportKinds = ['balance', 'profit', 'cashflow', 'trial'] as const;
 /** 结账时存快照、归档时打包的三张报表（试算平衡表不存） */
 export const snapshotKinds = ['balance', 'profit', 'cashflow'] as const;
 /**
- * 存进库、页面下拉也按这个顺序列的两组（建表 CHECK 由 tests/schema-constraints.test.ts 比对）：
+ * 存进库、页面下拉也按这个顺序列的两组（建表 CHECK 由 tests/checks/schema-constraints.test.ts 比对）：
  * 收付方式（fin_cash_documents.method）；账期方式（fin_party_terms.term_type）：没有账期、月结、按天
  */
 export const cashMethods = ['银行', '现金', '承兑汇票', '微信', '支付宝', '其他'] as const;
 export const termTypes = ['none', 'monthly', 'days'] as const;
+/*
+ * 写接口正文也要认的几组存库取值（全部存库取值的清单仍是 modules/finance/server/base/stored-values.ts，从这里转出，
+ * 建表 CHECK 由 tests/checks/schema-constraints.test.ts 照那份比对）
+ */
+/** fin_obligations.kind、fin_statements.kind、fin_notes.kind：应收还是应付 */
+export const obligationKinds = ['receivable', 'payable'] as const;
+/** fin_cash_accounts.kind */
+export const cashAccountKinds = ['cash', 'bank', 'wechat', 'alipay', 'other'] as const;
+/** fin_cash_documents.kind：收款、付款、转账、其他收入、其他支出 */
+export const cashDocumentKinds = ['receipt', 'payment', 'transfer', 'income', 'outlay'] as const;
+/** fin_notes.status */
+export const noteStatuses = ['held', 'endorsed', 'discounted', 'matured', 'returned', 'cancelled'] as const;
+/** fin_invoices.direction */
+export const invoiceDirections = ['sale', 'purchase'] as const;
+/** fin_party_terms.kind、fin_deposits.party_kind、fin_events.party_kind：往来单位是客户还是供应商 */
+export const partyKinds = ['customer', 'supplier'] as const;
+/** fin_deposits.kind：付出去的、收进来的 */
+export const depositKinds = ['paid', 'received'] as const;
+/** fin_deposit_actions.kind：退还、抵扣 */
+export const depositActionKinds = ['refund', 'apply'] as const;
+/** fin_statements.status */
+export const statementStatuses = ['sent', 'confirmed', 'difference'] as const;
+/** 一个月最多 31 天（月结的付款日、截止日最大填 31，月份不够大的取月末） */
+export const MAX_DAY_OF_MONTH = 31;
 
 /*
  * 含税口径只定义一处：modules/core/shared/tax-rate.ts 的 taxModes（含税、未税、未明确，按这个顺序）。财务从它取：

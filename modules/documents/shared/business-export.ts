@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { MAX_BATCH_PURCHASES, MAX_SCHEDULE_ENTRIES, operationsForDocuments } from '../../operations/shared/index.js';
 import { documentKinds, templateIdSchema, templateSchema } from './document-templates.js';
 /*
- * 单据导出收的请求（服务端 server/documents 先按这里校验，接口表 documents-api.ts 照这里的输入写）。
+ * 单据导出收的请求（服务端 modules/documents/server 先按这里校验，接口表 documents-api.ts 照这里的输入写）。
  */
 /** 预览时模板编号最长几个字（一份订货单最多合几张采购单、到货安排最多几段是共用-业务的 MAX_BATCH_PURCHASES、MAX_SCHEDULE_ENTRIES）。 */
 const MAX_PREVIEW_TEMPLATE_ID = 80;

@@ -46,7 +46,7 @@ const financeParticipants = () => resetParticipants(financeModules).filter((r) =
 /** 真正清空时调用方给的：预览里勾选的结果和摘要，有识别导入时清工作区、删原件归档的办法 */
 type ResetOptions = {
   clearClosedFinance?: boolean;
-  financeDigest?: string;
+  previewDigest?: string;
   /** 把全部 AI 工作区搬到一旁（初始化办成了再真删，没办成搬回去） */
   workspaces?: () => NonNullable<ResetFiles['staged']>;
   /** 清空导入台账后一并删掉原件归档，返回删掉的份数。 */
@@ -130,7 +130,7 @@ export class BusinessReset {
       throw new AppError('AI导入服务未配置，未执行清理。', 503);
     return runReset(this.store, v.scope, who, by, {
       clearClosedFinance: v.clearClosedFinance,
-      financeDigest: v.financeDigest,
+      previewDigest: v.previewDigest,
       ...(imports ? { workspaces: () => imports.stageAllWorkspaces(who) } : {}),
       // 只清工作区时导入台账还在，原件归档要留着；清业务记录时台账没了，归档跟着清。
       ...(imports && v.scope !== 'ai-imports' ? { archive: () => imports.clearArchive(who) } : {}),
@@ -168,7 +168,7 @@ function assertClosedFinanceChosen(store: Store, scope: BusinessResetScope, acto
       409,
       'finance-reset-preview',
     );
-  assertPreviewCurrent(options.financeDigest, preview.finance.digest);
+  assertPreviewCurrent(options.previewDigest, preview.finance.digest);
 }
 
 /** 各模块清自己的表（财务连带清掉启用月份、科目的“用过”标记）：返回清之前各表的条数和范围摘要 */

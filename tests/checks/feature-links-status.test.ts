@@ -2,7 +2,7 @@ import { isServerPath } from './module-refs.js';
 /**
  * 一件事一条链路（AGENTS.md）的自动检查之三：关键状态只许一处改。把单据标成待核对、已生效（已入库、已出库、已下达）、
  * 已撤销（含更正时原单被替代）、已取消的写法，只许出现在登记的文件里；订单、采购单、采购退货改状态的语句也一样。
- * 照“表只由主人写、单据只由 document-store.ts 写”的做法（tests/module-table-owners.test.ts）：
+ * 照“表只由主人写、单据只由 document-store.ts 写”的做法（tests/checks/module-table-owners.test.ts）：
  * 单据表的状态只经 writeFlowDocument、insertFlowDocument 的 status 改，这里再管“谁能传哪种状态”。
  * 新的地方要改状态，先想是不是该调登记文件里现成的服务；确实要加的在 statusWriters 登记并写明原因。
  */

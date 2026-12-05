@@ -25,7 +25,7 @@ const production = flowContentSchema('production').shape;
 
 /**
  * 每种来源的财务口径。库里的单据已经补过默认值，这里取业务结构时去掉默认值（unwrap）：
- * 快照不记种类，读快照时四种合在一起读（modules/finance/server/source-snapshot.ts），补了默认值别的种类会多出不相干的项。
+ * 快照不记种类，读快照时四种合在一起读（modules/finance/server/events/source-snapshot.ts），补了默认值别的种类会多出不相干的项。
  * 盘点流水没有单据，是库存流水的几项拼成的（modules/finance-facts/server/sources.ts 的 texts）。
  */
 export const financeSourceSchemas = {
@@ -247,7 +247,7 @@ type Production = FlowDocuments['production'];
 
 /**
  * 算进来源指纹的内容怎么从业务内容里取：每种来源一层层的改名表（names）和往下的层（nested）。层的位置只在这里写
- * （tests/finance-source-contract.test.ts 按它找归类表的每一层）。现在财务口径的名字和业务一样；业务改了栏目名
+ * （modules/flow/tests/finance-source-contract.test.ts 按它找归类表的每一层）。现在财务口径的名字和业务一样；业务改了栏目名
  * （含 lines 这种外层栏目），归类表、改名表、往下的层的键跟着改（不改编译不过），值（财务口径的名字）不动，库里的指纹就不变。
  */
 export const fingerprintRules = {

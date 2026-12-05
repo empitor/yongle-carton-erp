@@ -37,7 +37,7 @@ export function textField(body: unknown, name: string): string | undefined {
 
 /**
  * 把接口回答当成调用方说的类型。前后端同版本发布，回答的形状由服务端按接口表做类型检查保证，前端不逐个校验（call.ts 开头）。
- * 前端只有这一处把读出来的 unknown 当成具体类型（responseData、readEventStream 用它）；不从 src/ui 导出，
+ * 前端只有这一处把读出来的 unknown 当成具体类型（responseData、readEventStream 用它）；不从 modules/core/web 导出，
  * 页面经 call<表>() 拿有类型的回答。
  */
 export function trustedReply<T>(body: unknown): T;

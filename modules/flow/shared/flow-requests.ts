@@ -7,7 +7,7 @@ import { productionCompletionSchema } from './production-completion.js';
 import { purchaseReturnSchema } from './purchase-return.js';
 
 /*
- * 单据流转接口的查询参数和正文（接口表 flow-api.ts）：服务端 server/flow 按这里的规则校验，接口表照它们的输入（z.input）写类型。
+ * 单据流转接口的查询参数和正文（接口表 flow-api.ts）：服务端 modules/flow/server 按这里的规则校验，接口表照它们的输入（z.input）写类型。
  * 单据内容的录入规则在 physical-flow.ts，更正在 flow-correction.ts，登记完工在 production-completion.ts，登记到货在 order-batch.ts，
  * 采购退货在 purchase-return.ts。
  */

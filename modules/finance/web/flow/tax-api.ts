@@ -1,5 +1,7 @@
 import { call } from '../../../core/web/index';
 import { finRead, finWritten, requestId, type FinanceWrites, type FinRequest } from '../fin-api';
+import { storedTaxModes } from '../../shared/index';
+import { oneOf } from '../submit-pick';
 
 /* 月度台账的读（一页明细）和补税率的写入：单张补、选中几张一起补、按单位补一个月。都先取单据最新的版本号。 */
 
@@ -8,6 +10,11 @@ const send = call<FinanceWrites>();
 type LedgerQuery = FinRequest<'GET /finance/monthly-ledger'>[1]['query'];
 /** 月度台账的一页（FinList 按它翻页），带这个月的合计 */
 export const listMonthlyLedger = (query: LedgerQuery) => finRead('GET /finance/monthly-ledger', { query });
+
+/** 含税口径取成清单里的值（没选的说清楚，不发出去） */
+const taxMode = (mode: string) => oneOf(mode, storedTaxModes, '含税口径');
+/** 几张一起补的填法：填了口径的取成清单里的值 */
+const batchHow = ({ mode, ...how }: TaxHow) => ({ ...how, mode: mode === undefined ? undefined : taxMode(mode) });
 
 /** 补税率要带这张单据现在的版本号（台账的一行里没有） */
 const eventVersion = async (id: number) => (await finRead('GET /finance/events/:id', { params: { id } })).version;
@@ -21,17 +28,28 @@ export type TaxHow = { rate?: string; mode?: string; noTax?: boolean; usePartyDe
 export const resolveEventTax = async (id: number, body: { evidence?: string; lines: ResolveLine[]; noTax?: boolean[] }) => {
   const version = await eventVersion(id);
   return finWritten(
-    send('POST /finance/events/:id/resolve', { params: { id }, body: { ...body, version, requestId: requestId() } }),
+    send('POST /finance/events/:id/resolve', {
+      params: { id },
+      body: {
+        ...body,
+        lines: body.lines.map((l) => ({ ...l, mode: taxMode(l.mode) })),
+        version,
+        requestId: requestId(),
+      },
+    }),
   );
 };
 
 /** 几张一起补 */
 export const completeTaxForEvents = async (ids: number[], how: TaxHow) => {
   const items = await Promise.all(ids.map(async (id) => ({ id, version: await eventVersion(id) })));
-  return finWritten(send('POST /finance/tax-completion/batch', { body: { items, ...how, requestId: requestId() } }));
+  return finWritten(
+    send('POST /finance/tax-completion/batch', { body: { items, ...batchHow(how), requestId: requestId() } }),
+  );
 };
 /** 按单位补一个月所有待补的 */
 export const completeTaxForParty = (
-  body: { kind: 'customer' | 'supplier'; partyId: string; period: string },
+  body: { kind: 'customer' | 'supplier'; partyId: number; period: string },
   how: TaxHow,
-) => finWritten(send('POST /finance/tax-completion/batch', { body: { ...body, ...how, requestId: requestId() } }));
+) =>
+  finWritten(send('POST /finance/tax-completion/batch', { body: { ...body, ...batchHow(how), requestId: requestId() } }));

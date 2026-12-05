@@ -25,7 +25,7 @@ export const flowEntityPrefix = 'flow_';
 /** 流水来源是否挂着流转单据，含历史的 flow_ 来源编码。 */
 export const isFlowMovementSource = (source: string): boolean => source.startsWith(flowEntityPrefix);
 
-/** 流水来源能存的全部值，和建表里的 CHECK 一致（tests/schema-constraints.test.ts 比对） */
+/** 流水来源能存的全部值，和建表里的 CHECK 一致（tests/checks/schema-constraints.test.ts 比对） */
 export const movementSourceKinds = [
   movementSource.manual,
   movementSource.arrival,
@@ -44,7 +44,7 @@ export const movementSourceKinds = [
  * - flow_reversal：单据撤销
  * - database-maintenance：系统维护时原单据已删除或核对差额留下的流水
  * 没有来源单据的（manual）才按动作分手动入库、手动出库、盘点调整。
- * 服务端 SQL 里的 movementTypeSql（modules/operations/server/repository.ts）必须与 movementTypeOf 一一对应。
+ * 服务端 SQL 里的 movementTypeSql（modules/operations/server/ledger/repository.ts）必须与 movementTypeOf 一一对应。
  * 顺序就是筛选下拉的顺序：常用的业务单据在前，手工的在后。
  */
 const movementTypes = [

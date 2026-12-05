@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * 前端各模块之间互相通知只用这里的事件：事件名和带的数据都在下面登记，发用 emit，收用 listen。
- * 别处不直接写 dispatchEvent(new CustomEvent(...)) 或 addEventListener('erp-...')（tests/module-boundaries.test.ts 检查），
+ * 别处不直接写 dispatchEvent(new CustomEvent(...)) 或 addEventListener('erp-...')（tests/checks/module-boundaries.test.ts 检查），
  * 这样改名、改数据时类型检查能找到所有发的和收的地方，不会一处漏改就悄悄失效。
  * 浏览器自带的事件（hashchange、focus、keydown 等）照常用 window.addEventListener。
  */

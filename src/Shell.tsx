@@ -1,6 +1,6 @@
 import { Suspense, useMemo, useState } from 'react';
 import { AlertCircle, Check, Info } from 'lucide-react';
-import { APP_VERSION, financeOnlyAccount, pageHref, pageTitle } from '../modules/core/shared/index';
+import { APP_VERSION, financeOnlyAccount, pageHref, pageTitle, superAdminAccount } from '../modules/core/shared/index';
 import { isFinancePage } from '../modules/finance/shared/index';
 import {
   BrandLogo,
@@ -108,7 +108,7 @@ function Shell({ auth, actor }: ShellProps) {
           importCount={counts.imports}
           finance={finance}
           financeOnly={financeOnly}
-          accounts={actor.role === 'super_admin'}
+          accounts={superAdminAccount(actor)}
           settings={settingsTabsOf(actor).length > 0}
           accountRequests={auth.pendingRequests || 0}
         />
@@ -205,7 +205,7 @@ function CurrentPage({
   if (page === 'ai-import') return <OrderImportPage />;
   if (page === 'inbox') return <InboxPage />;
   if (page === 'accounts')
-    return <AccountManagement selfId={actor.id} isAdmin={actor.role === 'super_admin'} pending={pending} />;
+    return <AccountManagement selfId={actor.id} isAdmin={superAdminAccount(actor)} pending={pending} />;
   if (isFinancePage(page))
     return finance ? (
       <FinancePages page={page} />

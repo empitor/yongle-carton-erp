@@ -27,7 +27,7 @@ export const memoryTools = [
     name: 'memory.search',
     risk: 'read',
     description:
-      '查当前账号记住的偏好和说法（长期记忆）和自动记忆开没开，上下文里没列、又可能记过时先查。传 query 按关键字找（空格分开，任一个对上就算），不传列出全部。',
+      '查记忆：上下文里没列、又可能记过时先查，给当前账号记住的偏好和说法（长期记忆）和自动记忆开没开。传 query 按关键字找（空格分开，任一个对上就算），不传列出全部。',
     schema: searchSchema,
   },
   {

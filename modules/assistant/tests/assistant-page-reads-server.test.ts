@@ -1,5 +1,5 @@
 // 助手页面按结构认服务端发来的数据（modules/assistant/web/chat-events.ts 的回复事件、assistant-api.ts 的上传和语音回答、
-// shared/assistant 的导出文件结构）：喂的都是内存里的助手服务真实产生的（模型用替身），经 JSON 来回一次，和浏览器收到的一样。
+// modules/assistant/shared 的导出文件结构）：喂的都是内存里的助手服务真实产生的（模型用替身），经 JSON 来回一次，和浏览器收到的一样。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { test } from 'node:test';

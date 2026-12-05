@@ -1,5 +1,5 @@
 import {
-  matchesPurchase, purchaseDisplay, pendingPurchase, purchaseBusinessStatuses, stockKind,
+  matchesPurchase, operationsForAssistant, purchaseDisplay, pendingPurchase, purchaseBusinessStatuses, stockKind,
 } from '../../../operations/shared/index.js';
 // 只管：records.search、records.summarize 的筛选——能用的筛选键（给模型看的参数结构和执行时的校验同一份），
 // 和按筛选条件挑记录：各模块共用的条件读记录上的字段，订单、采购单、单据各自的状态、待办、日期范围用各自的类型。
@@ -48,7 +48,7 @@ const filterShape = {
   lifecycle: z.enum(recordLifecycles).optional(),
   view: z.enum([...salesForAssistant.orderViews, 'all']).optional(),
   kind: z.enum(stockKind.values).optional(),
-  direction: z.enum(['in', 'out']).optional(),
+  direction: z.enum(operationsForAssistant.movementDirections).optional(),
 };
 export const FILTER_KEYS_HINT = '能用的筛选键：' + Object.keys(filterShape).join('、') + '；按单号、名称、规格找用 q，日期用 start、end。';
 export const filterSchema = z.strictObject(filterShape, {

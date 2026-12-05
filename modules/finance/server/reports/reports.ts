@@ -1,6 +1,6 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
-import { periodSchema, accountCodeSchema, centsSchema, reportKinds, versionSchema } from '../../shared/index.js';
+import { periodSchema, reportKinds } from '../../shared/index.js';
 import { count, AppError, exists, many, one, type Actor, type Store } from '../../../core/server/index.js';
 import { expectRow } from '../base/finance-rows.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
@@ -8,7 +8,7 @@ import { FinanceMonthly } from './monthly.js';
 import { FinanceEventViews } from '../events/event-views.js';
 import { FinanceOverview } from './overview.js';
 import { FinanceParties } from '../parties/parties.js';
-import { entry, pageQuery, request } from '../base/query.js';
+import { entry, pageQuery } from '../base/query.js';
 import { activeCashAllocation, allocationReversalMessage } from '../parties/obligation-sql.js';
 import { listedSnapshot } from '../events/source-snapshot.js';
 import { endOfMonth } from '../base/periods.js';
@@ -16,6 +16,7 @@ import { unseenSourceList } from '../events/catch-up.js';
 import { catchUpFailed } from '../base/sync-health.js';
 import { lapsedStatuses, scanSources, sourceIs, unseenCount } from '../events/source-scan.js';
 import { readReportSnapshot, type BalanceReport, type CashflowReport, type ProfitReport } from './report-shapes.js';
+import { budgetBody } from '../../shared/finance-bodies-reports.js';
 import {
   balanceSheet,
   cashflowStatement,
@@ -243,14 +244,7 @@ export class FinanceReports {
   }
   budget(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:close');
-    const v = request
-      .extend({
-        period: periodSchema,
-        accountCode: accountCodeSchema,
-        amount: centsSchema,
-        version: versionSchema.optional(),
-      })
-      .parse(raw);
+    const v = budgetBody.parse(raw);
     return financeWrite(this.store, user, { action: 'budget.save', input: v, result: rows.fin_budgets }, () => {
       if (closedPeriod(this.db, v.period)) financeError('该期间已结账，不能修改预算。', 409);
       const get = () =>

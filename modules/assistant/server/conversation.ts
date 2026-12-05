@@ -12,12 +12,13 @@ import { snapshotBeforeDestructive } from '../../core/server/index.js';
 import { DEFAULT_SPEAKER, readSpeaker, type AssistantSpeaker } from '../shared/index.js';
 import { errorMessage } from '../../core/shared/index.js';
 import type { AssistantAttachments } from './attachments.js';
+import type { chatDelete } from './tools/session.js';
 import { storedMessageSchema } from '../shared/index.js';
 
 /** 消息 document 的结构在 modules/assistant/shared/assistant-views.ts（写入、读出、给页面都按它） */
 type MessageDocument = z.input<typeof storedMessageSchema>;
 
-/** 消息是谁说的（assistant_messages.role）、一次运行的状态（assistant_runs.state）能存的全部值，和建表里的 CHECK 一致（tests/schema-constraints.test.ts 比对） */
+/** 消息是谁说的（assistant_messages.role）、一次运行的状态（assistant_runs.state）能存的全部值，和建表里的 CHECK 一致（tests/checks/schema-constraints.test.ts 比对） */
 export const assistantMessageRoles = ['user', 'assistant'] as const;
 export const assistantRunStates = ['running', 'completed', 'failed'] as const;
 /** chat.list 一次最多列多少个会话；删除结果里最多列多少个标题 */
@@ -28,8 +29,7 @@ const listedThread = rows.assistant_threads
   .pick({ id: true, title: true })
   .extend({ updatedAt: rows.assistant_threads.shape.updated_at, messages: z.number() });
 type ListedThread = z.infer<typeof listedThread>;
-/** chat.delete 要删哪些（模型给的，命令的参数结构见 tools/session.ts）；卡片算定以后存下来、确认时照删的 */
-const deletionRequest = z.object({ threadIds: z.array(z.string()).optional(), all: z.boolean().optional(), includeCurrent: z.boolean().optional() });
+/** 卡片算定以后存下来、确认时照删的（模型给的 chat.delete 参数结构见 tools/session.ts） */
 const threadDeletion = z.object({ threadIds: z.array(z.string()), includeCurrent: z.boolean() });
 
 /**
@@ -135,9 +135,8 @@ export class AssistantConversations {
       threads: rows.slice(0, MAX_LISTED_THREADS).map((t) => ({ ...t, current: t.id === currentId })),
     };
   }
-  /** chat.delete 的确认卡片：把“全部”“指定的几个”“连当前会话”算成确定的会话编号和标题，确认时就删这几个。 */
-  deletionTargets(input: unknown, currentId: string, actor: Actor) {
-    const raw = deletionRequest.parse(input);
+  /** chat.delete 的确认卡片：把“全部”“指定的几个”“连当前会话”算成确定的会话编号和标题，确认时就删这几个。raw 是注册表校验过的参数。 */
+  deletionTargets(raw: z.output<typeof chatDelete.schema>, currentId: string, actor: Actor) {
     const rows = this.threads(actor),
       known = new Map(rows.map((t) => [t.id, t]));
     const asked = raw.all ? rows.map((t) => t.id) : raw.threadIds || [];

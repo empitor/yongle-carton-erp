@@ -15,7 +15,7 @@ export function recognizedEditing(source: ArrivalSource, catalog: ArrivalCatalog
   const result = source.result;
   if (!result) return null;
   const next = flowForImport.recognizedArrivalDraft({ id: source.id, result }, catalog.suppliers, saved, catalog.batches);
-  // 原文数量：识别结果里没写是 null；shared/business 的 recognizedArrivalDraft 收的识别结果类型宽，推出来还可能是 undefined
+  // 原文数量：识别结果里没写是 null；modules/flow/shared/arrival-draft.ts 的 recognizedArrivalDraft 收的识别结果类型宽，推出来还可能是 undefined
   const lines = next.draft.lines.map((l) => ({ ...l, statedQuantity: l.statedQuantity ?? null }));
   const editing: ArrivalEditing = { kind: 'arrival', ...next.draft, lines };
   return { warnings: next.warnings, editing };

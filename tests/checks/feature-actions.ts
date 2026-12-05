@@ -215,7 +215,7 @@ const imports: UiAction[] = [
   { capability: 'imports', record: '识别文件', verb: '永久删除', labels: ['永久删除'], api: 'POST /ai/imports/delete-many', service: 'deleteMany' },
 ];
 
-/** 财务（server/finance）：财务写入不开放给助手（AGENTS.md），都不写 tools */
+/** 财务（modules/finance/server）：财务写入不开放给助手（AGENTS.md），都不写 tools */
 const finance: UiAction[] = [
   { capability: 'finance-settings', record: '财务设置', verb: '保存', labels: ['编辑设置', '保存设置'], api: 'PUT /finance/settings', service: 'FinanceSettings.update' },
   { capability: 'finance-settings', record: '科目', verb: '新建或编辑', labels: ['新建科目', '编辑科目', '保存科目'], api: 'PUT /finance/accounts', service: 'FinanceSettings.saveAccount' },

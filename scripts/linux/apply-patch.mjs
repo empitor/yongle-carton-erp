@@ -11,14 +11,13 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   appendFileSync, chmodSync, chownSync, existsSync, mkdirSync, readFileSync,
-  readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
+  readdirSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import {
-  acquireLock, app, configDirOf, historyRoot, latest, lockPath, manualSteps, parseBackupDir, parseEnv,
-  parseSchema, patchTarget, schemaProbe, service, serviceUser,
+  DEFAULT_PORT, acquireLock, app, configDirOf, historyRoot, latest, lockPath, manualSteps, parseBackupDir, parseEnv,
+  parseSchema, patchTarget, ranDirectly, schemaProbe, service, serviceUser,
 } from './patch-logic.mjs';
 import { REVERT_ACTION, parseVersion, rollbackData, versionProbe } from './patch-rollback.mjs';
 const envFile = '/etc/yongle-carton-erp/erp.env';
@@ -153,7 +152,7 @@ function serverPaths() {
   }
   // erp.sh 在程序目录里启动，相对路径按程序目录解析。
   return {
-    port: env.PORT || '3001',
+    port: env.PORT || String(DEFAULT_PORT),
     dbPath: resolve(app, env.DB_PATH || 'data/erp.sqlite'),
     backupRoot: resolve(app, env.ERP_BACKUP_DIR || 'backups'),
     configDir,
@@ -366,12 +365,4 @@ function main() {
   startAndCheck(ctx);
 }
 
-const isMain = (() => {
-  if (typeof import.meta.main === 'boolean') return import.meta.main;
-  try {
-    return !!process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url;
-  } catch {
-    return false;
-  }
-})();
-if (isMain) main();
+if (ranDirectly(import.meta)) main();

@@ -39,7 +39,7 @@ type ChatOptions = {
 
 /**
  * 发一句话（或者把卡片确认、拒绝的结果交给助手接着办）、收一次回复：输入框的字、状态行、谁在说、调命令前先说的话、半截回复、没收全的回复；
- * 发请求、按事件更新界面（读流用 src/ui 的 readEventStream，分事件在 chat-stream.ts，发的内容和每种事件怎么处理在 chat-reply.ts）、出错时重新载入核实；停止回复。
+ * 发请求、按事件更新界面（读流用 modules/core/web 的 readEventStream，分事件在 chat-stream.ts，发的内容和每种事件怎么处理在 chat-reply.ts）、出错时重新载入核实；停止回复。
  */
 export function useAssistantChat(o: ChatOptions) {
   const s = useChatState();

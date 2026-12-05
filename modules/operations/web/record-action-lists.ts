@@ -4,7 +4,7 @@ import { pageHref } from '../../core/shared/index';
 import type { ActionContext, RecordAction, RecordKitTypes } from '../../core/web/index';
 import { newPurchaseFrom } from './launch';
 
-/** 采购单的动作只看这几项（采购单视图在服务端 modules/operations/server/views.ts 的 PurchaseView） */
+/** 采购单的动作只看这几项（采购单视图在modules/operations/shared/stock-flow-views.ts 的 PurchaseView） */
 type PurchaseRow = { id: number; number: string; businessStatus: string; arrivalProgress: string; receipts?: readonly unknown[] };
 
 export function purchaseActions(c: ActionContext<PurchaseRow, RecordStatusAction>): RecordKitTypes['ActionLists'] {

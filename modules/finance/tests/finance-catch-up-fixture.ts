@@ -1,4 +1,4 @@
-// 补扫测试共用（modules/finance/server/catch-up.ts）：数开了几次事务、库的改动数，出错记录里补扫记的几条
+// 补扫测试共用（modules/finance/server/events/catch-up.ts）：数开了几次事务、库的改动数，出错记录里补扫记的几条
 import { type Store, count, type ProblemLog } from '../../core/server/index.js';
 import type { SkipLog } from '../server/events/catch-up.js';
 

@@ -5,23 +5,25 @@ import { BusinessDocuments } from '../../../documents/server/index.js';
 import { importStateLabel } from '../../../import/shared/index.js';
 import { memoryExecutors } from '../tools/memory.js';
 import type { WorkflowContext } from '../order-import-state.js';
+import type { CheckedCall } from '../tools/define.js';
+import { documentsExport } from '../tools/documents-inbox.js';
 import type { ChatServices } from './run-state.js';
 import { exportArgs } from './workflow-args.js';
 import { field } from './result-fields.js';
 
-/** args：按命令的结构校验过的参数 */
-type Run = (svc: ChatServices, ctx: WorkflowContext, args: unknown, name: string) => unknown;
+/** call：注册表按命令的结构校验过的那次调用（参数在 call.args，要带类型的用命令的 argsOf 取） */
+type Run = (svc: ChatServices, ctx: WorkflowContext, call: CheckedCall, name: string) => unknown;
 type Direct = { run: Run; does?: string | ((result: unknown) => string) };
 
 /** 等浏览器把导出的文件下载完、交回执：最多等这么多次，每次隔这么久 */
 const DELIVERY_POLLS = 60;
 const DELIVERY_POLL_MS = 100;
 
-const orderImport: Run = (svc, ctx, args, name) => svc.orderWorkflow.call(name, args, ctx);
-const extra: Run = (svc, ctx, args, name) => svc.extras.call(name, args, ctx);
+const orderImport: Run = (svc, ctx, call, name) => svc.orderWorkflow.call(name, call.args, ctx);
+const extra: Run = (svc, ctx, call, name) => svc.extras.call(name, call.args, ctx);
 /** 长期记忆的记、改、忘、开关：回复下面那一行照执行结果写（“已记住：……”“已改记忆：改之前 → 改之后”） */
 const memory: Direct = {
-  run: (svc, ctx, args, name) => memoryExecutors(svc.registry.memory)[name](args, ctx.check()),
+  run: (svc, ctx, call, name) => memoryExecutors(svc.registry.memory)[name](call.args, ctx.check()),
   does: (result) => String(field(result, 'message')),
 };
 
@@ -63,10 +65,10 @@ export const WORKFLOW_DIRECT: Record<string, Direct> = {
   // 不带“交付后标记出库/已订货”的导出：只生成文件给浏览器下载，单据状态不变
   'documents.export': {
     does: '导出单据文件（单据状态不变）',
-    run: async (svc, ctx, args) => {
+    run: async (svc, ctx, call) => {
       const documents = new BusinessDocuments(svc.store);
       // 导出服务的回执（单据导出模块给的样子，这里只取导出编号）
-      const file: unknown = await documents.generate(exportArgs(svc.store, args, ctx.check()), ctx.check());
+      const file: unknown = await documents.generate(exportArgs(svc.store, documentsExport.argsOf(call), ctx.check()), ctx.check());
       ctx.emit('effect', { type: 'download', file });
       const exportId = String(field(file, 'exportId'));
       for (let i = 0; i < DELIVERY_POLLS; i++) {

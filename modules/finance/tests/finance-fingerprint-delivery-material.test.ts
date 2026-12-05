@@ -1,4 +1,4 @@
-// 财务来源指纹（modules/finance/server/source-fingerprint.ts）：送货明细里出库核对时抄进来的产品材质、楞型不影响财务，
+// 财务来源指纹（modules/finance/server/events/source-fingerprint.ts）：送货明细里出库核对时抄进来的产品材质、楞型不影响财务，
 // 只改这两项指纹不变；数量变了指纹照样变。纯函数、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

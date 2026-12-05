@@ -6,7 +6,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import KindRecords from '../web/KindRecords.js';
 import OrderLinesView from '../web/OrderLinesView.js';
-import { productPrice } from '../web/PartyProductDetails.js';
+import { productPrice } from '../shared/product-details.js';
 import { Store } from '../../core/server/index.js';
 import { orderSchema } from '../shared/index.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';

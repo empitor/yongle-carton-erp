@@ -1,9 +1,10 @@
 // 归前端财务-甲。财务接口表“设置”一块（服务端 modules/finance/server/routes.ts 的 settingsRoutes）：启用、科目、期间、记账模板。
 import type { z } from 'zod';
 import type { accountChangeSchema, openingSchema, settingsPatchSchema } from './finance.js';
-import type { Body, Read } from './finance-api-shapes.js';
+import type { Read } from './finance-api-shapes.js';
+import type { templateBody } from './templates.js';
 
-/** 科目（fin_accounts 整行，照 modules/finance/server/settings.ts）：enabled、used 是 0 或 1 */
+/** 科目（fin_accounts 整行，照 modules/finance/server/base/settings.ts）：enabled、used 是 0 或 1 */
 type StoredAccount = {
   code: string;
   parent_code: string | null;
@@ -21,12 +22,12 @@ type FinanceAccountRow = StoredAccount & { leaf: number };
 /** 会计期间（fin_periods 一行）：状态是 open 或 closed；结账检查、结账、反结账也回它 */
 export type FinancePeriod = { period: string; status: string; version: number };
 
-/** 记账模板（照 modules/finance/server/template.ts 的 templateView）：每个用途用哪个科目 */
+/** 记账模板（照 modules/finance/server/base/template.ts 的 templateView）：每个用途用哪个科目 */
 type TemplateView = { name: string; version: number; mapping: Record<string, string> };
 
 type SettingsPatch = z.output<typeof settingsPatchSchema>;
 /**
- * 页面看到的财务设置（照 modules/finance/server/settings.ts 的 settingsView：读、改设置、启用财务都回它）：
+ * 页面看到的财务设置（照 modules/finance/server/base/settings.ts 的 settingsView：读、改设置、启用财务都回它）：
  * 启用月份（没启用是 null）、纳税人身份（启用前可能没定）、记账规则、账龄分段、小税种税率（万分之几，没填是 null）、归档年限的说明。
  * 资金发票块的税务底稿也用纳税人身份、税率这两项
  */
@@ -74,6 +75,6 @@ export type SettingsApi = {
   /** 启用期初的存货科目和启用月成本里的存货期初对不对得上（只提示） */
   'GET /finance/opening/stock-check': { response: StockOpeningCheck };
   'GET /finance/templates': { response: TemplateView[] };
-  /** 改一个记账模板的科目（正文规则在 modules/finance/server/template.ts） */
-  'PUT /finance/templates': { body: Body; response: TemplateView };
+  /** 改一个记账模板的科目（正文规则在 modules/finance/server/base/template.ts） */
+  'PUT /finance/templates': { body: z.input<typeof templateBody>; response: TemplateView };
 };

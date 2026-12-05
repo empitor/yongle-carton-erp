@@ -1,13 +1,13 @@
 /**
  * 建表里反复用到的 CHECK 片段，只拼 SQL 文字。各表文件用模板字符串套进去：CHECK(${isDate('order_date')})。
- * 写法都实测过（tests/schema-constraints.test.ts），改之前先看那边的用例。
+ * 写法都实测过（tests/checks/schema-constraints.test.ts），改之前先看那边的用例。
  *
  * 约定：
  * - 业务日期存 YYYY-MM-DD，会计期间存 YYYY-MM，都加格式约束。
  * - 时间戳（created_at、updated_at、at 这类）存 ISO 文本，不加格式约束。
  * - 可以为空的列写 x IS NULL OR (…)：CHECK 算出 NULL 也算通过，这样写只是让人一眼看出允许空。
- * - 枚举值在各表文件里写死，不从 shared/ 拼（基础模块只能引用 shared/core）；
- *   和各模块常量是否一致由 tests/schema-constraints.test.ts 逐个比对。
+ * - 枚举值在各表文件里写死，不从 shared/ 拼（基础模块只能引用 modules/core/shared）；
+ *   和各模块常量是否一致由 tests/checks/schema-constraints.test.ts 逐个比对。
  */
 
 /**

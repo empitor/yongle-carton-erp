@@ -5,20 +5,18 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { z } from 'zod';
-import { dateSchema } from '../../../core/shared/index.js';
-import { periodSchema } from '../../shared/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import type { Store } from '../../../core/server/index.js';
 import { financeAudit, financeError } from '../base/core.js';
 import type { FinanceLedger } from '../ledger/ledger.js';
 import { FinanceSettlements } from '../cash/settlements.js';
 import { periodJob, periodJobResult } from '../base/jobs.js';
-import { id, money, request, row } from '../base/query.js';
+import { row } from '../base/query.js';
 import { endOfMonth } from '../base/periods.js';
 import { paymentDetails, payrollJob, readAccrual, readPayments } from './payroll-jobs.js';
+import type { payrollPayBody } from '../../shared/finance-bodies-costs.js';
 
-export const payInput = request.extend({ period: periodSchema, date: dateSchema, accountId: id, amount: money.optional() });
-type PayInput = z.output<typeof payInput>;
+type PayInput = z.output<typeof payrollPayBody>;
 /** 发一次工资的结果：这个月的工资发放记录 */
 export const paidOut = periodJobResult(paymentDetails);
 

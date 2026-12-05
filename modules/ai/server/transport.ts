@@ -13,12 +13,25 @@ import {
 
 /**
  * 发给 DeepSeek 的唯一出口：标准 Request 进、标准 Response 出。正式运行用 Node 自带的 fetch，
- * 测试换成假 DeepSeek（tests/fake-deepseek.ts）。地址写死成官方地址，不跟随跳转、不记请求和响应正文。
+ * 测试换成假 DeepSeek（tests/support/fake-deepseek.ts）。地址写死成官方地址，不跟随跳转、不记请求和响应正文。
  */
 export type AiTransport = (request: Request) => Promise<Response>;
 export const deepSeekTransport: AiTransport = (request) => fetch(request);
 /** 小的 JSON 回答（报错正文、文件、余额）最多读 64 KB */
 export const SMALL_JSON_BYTES = 65_536;
+/**
+ * 对话以外各接口一次请求的时限（毫秒），都在这一张表里；对话按 AI_REQUEST_TIMEOUT_MS 或调用方给的空闲时限（chat-exchange.ts）。
+ * 上传：传文件、解析各限 120 秒，期间不发数据。
+ */
+export const DEEPSEEK_TIMEOUT_MS = {
+  balance: 20_000,
+  upload: 300_000,
+  delete: 30_000,
+  asr: 60_000,
+  tts: 180_000,
+  search: 60_000,
+  fetch: 90_000,
+} as const satisfies Record<Exclude<DeepSeekOperation, 'chat'>, number>;
 
 /**
  * 合并调用方的取消和本地超时，事后分得清是哪一个。正文读完之前都要用同一个 signal。

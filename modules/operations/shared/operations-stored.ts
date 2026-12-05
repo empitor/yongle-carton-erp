@@ -3,7 +3,7 @@ import { stockItemSchema } from './operations.js';
 import { scheduleEntrySchema, type ScheduleEntry } from './order-batch.js';
 
 /*
- * 采购库存存进库的几列 JSON 内容（服务端 server/operations 写之前、读出来都按这里核对）：库存品的 document、
+ * 采购库存存进库的几列 JSON 内容（服务端 modules/operations/server 写之前、读出来都按这里核对）：库存品的 document、
  * 订货单到货安排的每一段、库存流水修订记录的前后内容。单据导出存订货单的到货安排（modules/documents/shared/export-record.ts）也按这里。
  */
 

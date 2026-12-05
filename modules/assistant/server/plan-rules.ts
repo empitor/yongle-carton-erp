@@ -39,7 +39,7 @@ const planShape = z.looseObject({
 });
 export const storedToolPlan = z.custom<ToolPlan>((value) => planShape.safeParse(value).success, '不是助手方案');
 
-/** 方案参数、方案里的记录：各命令不同，按列名取（chat/result-fields.ts 的 field、shared/core 的 isRecord） */
+/** 方案参数、方案里的记录：各命令不同，按列名取（chat/result-fields.ts 的 field、modules/core/shared 的 isRecord） */
 export type Obj = Record<string, unknown>;
 
 /**

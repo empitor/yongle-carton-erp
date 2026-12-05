@@ -68,7 +68,7 @@ export function DimensionFields({
    * 刚填的数字本来就按所选单位理解，先填长再选毫米不弹确认窗（和产品编辑窗同一口径）。
    */
   saved?: Sized | null;
-  /** 必填的几栏（采购明细按 shared/business 的 requiredPurchaseSize） */
+  /** 必填的几栏（采购明细按 modules/operations/shared/operations.ts 的 requiredPurchaseSize） */
   required?: readonly string[];
 }) {
   const savedUnknown =

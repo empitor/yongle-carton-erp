@@ -10,7 +10,7 @@ import type {
   pluginSettingBody,
   toolSettingBody,
 } from './assistant-requests.js';
-import type { AssistantAttachment, AssistantStateView, JsonView, PlanCard, PluginsView, ThreadView, ToolsPage, ToolsView } from './assistant-views.js';
+import type { AssistantAttachment, AssistantStateView, JsonView, PlanCard, PluginsView, ThreadView, ToolsView } from './assistant-views.js';
 
 /*
  * 助手的接口表（服务端 modules/assistant/server/router.ts、memory-router.ts、preview-router.ts 用 route() 注册，挂在 /api/assistant 下）。
@@ -41,7 +41,6 @@ export type AssistantApi = MemoryApi &
     'POST /assistant/page/results': { body: z.input<typeof pageResultBody>; response: { accepted: boolean } };
     'GET /assistant/plugins': { response: PluginsView & { canManage: boolean } };
     'POST /assistant/plugins/settings': { body: z.input<typeof pluginSettingBody>; response: PluginsView };
-    'GET /assistant/tools': { response: ToolsPage };
     'POST /assistant/tools/settings': { body: z.input<typeof toolSettingBody>; response: ToolsView };
     'POST /assistant/threads': { body: Empty; response: ThreadView };
     'GET /assistant/threads/:id': { response: ThreadView };

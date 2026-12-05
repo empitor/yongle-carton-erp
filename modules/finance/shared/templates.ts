@@ -1,6 +1,16 @@
-/* 记账模板（fin_templates）给人看的叫法，和送货、到货模板往来科目的限制：页面和服务端校验用同一份。 */
+/* 记账模板（fin_templates）给人看的叫法，送货、到货模板往来科目的限制，和改模板的正文规则：页面和服务端校验用同一份。 */
+import { z } from 'zod';
+import { accountCodeSchema } from './finance.js';
+import { edit, label } from './finance-inputs.js';
 
-/** 模板名 → 叫法（tests/finance-settings.test.ts 比对建库预置的每个模板） */
+/** 模板里一项用途的名字最长几个字 */
+const FIELD_NAME_MAX = 40;
+/** fin_templates.mapping：用途 → 科目编码。保存时按它收，读出来也按它解析 */
+export const templateMapping = z.record(z.string().max(FIELD_NAME_MAX), accountCodeSchema);
+/** 改一个记账模板各用途对应的科目（接口表 finance-api-settings.ts 从这里推出正文类型） */
+export const templateBody = edit.extend({ name: label, mapping: templateMapping });
+
+/** 模板名 → 叫法（modules/finance/tests/finance-settings.test.ts 比对建库预置的每个模板） */
 export const templateTitles: Record<string, string> = {
   'delivery.confirmed': '送货确认',
   'arrival.confirmed': '到货暂估',

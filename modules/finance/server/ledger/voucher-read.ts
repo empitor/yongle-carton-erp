@@ -6,6 +6,7 @@ import { auxiliaryKinds, financeRecordNames, periodSchema, type FinanceEntry } f
 import { clampPage, count, many, one, parsePaging, parseStoredJson } from '../../../core/server/index.js';
 import { financeError } from '../base/core.js';
 import { voucherStatuses } from '../base/stored-values.js';
+import { recordKind, sourceNumber } from '../parties/obligation-sql.js';
 
 const statusSchema = z.enum(voucherStatuses);
 /** 凭证头一行（状态收窄成存进库的那几种） */
@@ -46,7 +47,7 @@ export const financeRecordSql = (v: string) => `CASE ${v}.module_source
  * 凭证“来源”里没有单号的记录（收付款、保证金、压款利息）：界面写“收客户款 11-12 100.00”，不露内部编号。
  * 收付款的 kind 是收付款类型，保证金、利息见 financeRecordSql。
  */
-function moduleRecord(db: DatabaseSync, module: string, moduleId: number | null, voucherId: number) {
+export function moduleRecord(db: DatabaseSync, module: string, moduleId: number | null, voucherId: number) {
   if (moduleId == null) return null;
   if (module === 'purchase_return') return purchaseReturnRecord(db, voucherId);
   if (module === 'cash')
@@ -69,6 +70,18 @@ function purchaseReturnRecord(db: DatabaseSync, voucherId: number) {
   );
   const kind = v && purchaseReturnKinds.find((k) => v.description.startsWith(financeRecordNames[k] + ' '));
   return v && kind ? { kind, date: v.date, amount: v.amount } : null;
+}
+
+/** 手工往来生成的凭证（module_source 'obligation'）的那笔往来：种类、哪种没单号的、日期、金额、来源单号 */
+const voucherObligation = rows.fin_obligations
+  .pick({ kind: true, date: true, amount_cents: true })
+  .extend({ record_kind: z.enum(['opening', 'interest']).nullable(), source_number: z.string().nullable() });
+/** 凭证“来源”写成和往来页一样的“手工应收 01-31 1.00”（前端 parties/shared.ts 的 obligationSource） */
+function obligationOf(db: DatabaseSync, module: string, moduleId: number | null) {
+  if (module !== 'obligation' || moduleId == null) return null;
+  const sql = `SELECT o.kind,o.date,o.amount_cents,${recordKind('o', 'ov')} AS record_kind,
+    ${sourceNumber('o')} AS source_number FROM fin_obligations o LEFT JOIN fin_vouchers ov ON ov.id=o.voucher_id WHERE o.id=?`;
+  return one(db, voucherObligation, sql, moduleId) ?? null;
 }
 
 /** 凭证的来源事件：种类、编号、事件类型、状态和单号 */
@@ -121,6 +134,7 @@ export function voucherDetail(db: DatabaseSync, id: number) {
             // 撤销、更正后只冲余量暂估的是处理的那条（events/event-correction.ts 的 redVoucher）
             event: header.module_source === 'event_reversal' ? eventOf(header.module_id) : null,
             record: moduleRecord(db, header.module_source, header.module_id, header.id),
+            obligation: obligationOf(db, header.module_source, header.module_id),
           }
         : null),
   };

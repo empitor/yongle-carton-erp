@@ -4,7 +4,7 @@ import type { FinData } from './fin-api';
 /*
  * 月度台账、概览明细的一行，和它的“明细”（detail）里页面要显示的几项。detail 按来源形状各不相同
  * （送货、到货是事件快照；收付款核销把快照放在 source 里；收付款、凭证分录、利息、保证金、接单是各自的几项），
- * 服务端按 JSON 原样给（modules/finance/server/monthly-sql.ts）。这里只认要显示的几项，类型不对的当没有，不影响别的项。
+ * 服务端按 JSON 原样给（modules/finance/server/reports/monthly-sql.ts）。这里只认要显示的几项，类型不对的当没有，不影响别的项。
  */
 
 /** 月度台账、概览明细的一行（两个地址回的是同一种行） */
@@ -12,7 +12,7 @@ export type SourceRow = FinData<'GET /finance/monthly-ledger'>['rows'][number];
 
 const text = z.string().optional().catch(undefined);
 const id = z.number().optional().catch(undefined);
-/** 来源单据的一行明细（送货、到货明细，照 modules/finance/server/source-snapshot.ts 的 sourceLine），和补税率的一行（exact、rate、mode） */
+/** 来源单据的一行明细（送货、到货明细，照 modules/finance/server/events/source-snapshot.ts 的 sourceLine），和补税率的一行（exact、rate、mode） */
 const lineView = z.object({
   productName: text,
   name: text,

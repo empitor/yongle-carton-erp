@@ -224,8 +224,9 @@ test('助手改提示词：没进模式的超级管理员出不了确认卡片�
   try {
     const admin = pageActor({ id: 'fictional-admin', name: '虚构管理员', role: 'super_admin' as const, permissions: [] });
     const superMode = (e: unknown) => typeof e === 'object' && e !== null && 'code' in e && e.code === 'super-mode';
-    // 两个入口都收 unknown：空对象原样传进去，没进模式就先被拦
-    assert.throws(() => assistant.promptEdit.propose({}, admin), superMode);
+    // 提出修改收注册表校验过的参数、保存收存下来的方案：没进模式都先被拦
+    const proposal = { module: 'assistant', presetId: '00000000-0000-4000-8000-000000000001', entryId: '00000000-0000-4000-8000-000000000002', expectedRevision: 0, content: '虚构' };
+    assert.throws(() => assistant.promptEdit.propose(proposal, admin), superMode);
     assert.throws(() => assistant.promptEdit.save({}, admin), superMode);
   } finally {
     assistant.registry.close();
@@ -238,9 +239,9 @@ test('助手改提示词：没进模式的超级管理员出不了确认卡片�
 test('工具管理页的“能不能改”跟着模式走', async () => {
   const s = await setup();
   try {
-    assert.equal((await s.remote('/assistant/tools', s.admin)).value.canManage, false);
+    assert.equal((await s.remote('/assistant/plugins', s.admin)).value.canManage, false);
     await s.enter();
-    assert.equal((await s.remote('/assistant/tools', s.admin)).value.canManage, true);
+    assert.equal((await s.remote('/assistant/plugins', s.admin)).value.canManage, true);
   } finally {
     await s.close();
   }

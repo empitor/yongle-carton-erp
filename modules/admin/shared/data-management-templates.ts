@@ -47,7 +47,7 @@ const stockTemplate = () => {
 };
 const orderLineTemplate = () => ({
   productId: null,
-  // 本单名称不放进模板（原因写在 tests/data-management-template-fields.test.ts 的 notInTemplate）
+  // 本单名称不放进模板（原因写在 modules/admin/tests/data-management-template-fields.test.ts 的 notInTemplate）
   specification: '',
   notes: '',
   // 数量、单价留空让人填（漏填时校验报“请填写有效数量”“请填写单价”），不拿 1 和 0 冒充真值，和订单编辑窗一致
@@ -154,7 +154,7 @@ const templates = (today: string) =>
     orders: orderTemplate(today),
     purchases: purchaseTemplate(today),
     arrival: arrivalTemplate(today),
-    // 计划生产日期空着按单据日期补（modules/flow/server/validate.ts 的 inputDocument）
+    // 计划生产日期空着按单据日期补（modules/flow/server/rules/validate.ts 的 inputDocument）
     task: { date: today, plannedDate: null, plannedTime: null, notes: '', productId: null, quantity, unit: FINISHED_UNIT, orderIds: [] },
     production: productionTemplate(today),
     delivery: deliveryTemplate(today),

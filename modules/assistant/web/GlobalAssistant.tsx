@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { errorMessage } from '../../core/shared/index';
+import { errorMessage, superAdminAccount } from '../../core/shared/index';
 import { useAuthState, useConfirm, useSaveFile } from '../../core/web/index';
 import { AttachmentPreview } from './AttachmentPreview';
 import { useAssistantUploads } from './useAssistantUploads';
@@ -147,7 +147,7 @@ export default function GlobalAssistant() {
           panel={panel}
           parts={parts}
           userId={userId}
-          superAdmin={auth?.actor?.role === 'super_admin'}
+          superAdmin={superAdminAccount(auth?.actor)}
           floatingLauncher={floatingLauncher}
           speaker={activeSpeaker}
           speakTick={cue.speak.tick}

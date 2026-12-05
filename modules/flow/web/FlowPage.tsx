@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState } from 'react';
 import type { FlowDocView as DocView, FlowKind } from '../shared/index.js';
-import { DateFilter, FormMessage, LIST_PAGE_SIZE, ListToolbar, Pagination, RecordKit, loadingText } from '../../core/web/index';
+import { DEFAULT_PAGE_SIZE } from '../../core/shared/index';
+import { DateFilter, FormMessage, ListToolbar, Pagination, RecordKit, loadingText } from '../../core/web/index';
 import FlowPageHeading from './FlowPageHeading';
 import FlowSelectionBar from './FlowSelectionBar';
 import FlowDocView from './FlowDocView';
@@ -257,7 +258,7 @@ function FlowListBody({
           }
         />
       )}
-      <Pagination page={list.page} total={list.total} pageSize={LIST_PAGE_SIZE} onChange={list.setPage} />
+      <Pagination page={list.page} total={list.total} pageSize={DEFAULT_PAGE_SIZE} onChange={list.setPage} />
     </section>
   );
 }

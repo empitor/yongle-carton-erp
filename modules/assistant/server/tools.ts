@@ -122,7 +122,7 @@ export class AssistantTools {
     if (context?.proxy && localOnlyPlan(plan)) throw new AppError(localOnlyMessage(plan.tool), 403, 'proxy-deletion');
     return plan;
   }
-  /** 这条命令有没有方案生成器（有的才能出业务类的确认卡片；tests/assistant-boundaries.test.ts 用它核对每条写入命令都有路可走） */
+  /** 这条命令有没有方案生成器（有的才能出业务类的确认卡片；modules/assistant/tests/assistant-boundaries.test.ts 用它核对每条写入命令都有路可走） */
   plans(tool: string) {
     return !!definitions.get(tool)?.commit;
   }

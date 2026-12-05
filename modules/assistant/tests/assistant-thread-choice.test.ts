@@ -23,8 +23,6 @@ const stateWith = (ids: string[]): AssistantState => ({
   thinking: 'high',
   ai,
   tools: [],
-  toolRevision: 0,
-  canManageTools: false,
   threads: ids.map((id) => ({ id, title: '虚构会话' + id, updatedAt: '2026-12-01T00:00:00.000Z' })),
 });
 

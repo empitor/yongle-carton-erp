@@ -5,7 +5,7 @@ import { purchaseStatuses } from './operations.js';
 
 /*
  * 采购库存的接口收的查询参数和正文（服务端 modules/operations/server/router.ts 先按这里校验，接口表 operations-api.ts 照它的输入写）。
- * 采购单、流水列表的筛选条件在 purchase-filters.ts、movement-filters.ts；withMetrics 写在接口表的键里，分页参数是 shared/core 的 pagingSchema。
+ * 采购单、流水列表的筛选条件在 purchase-filters.ts、movement-filters.ts；withMetrics 写在接口表的键里，分页参数是 modules/core/shared 的 pagingSchema。
  */
 
 /** 一份订货单最多合几张采购单：订货单预览、导出订货单（modules/documents/shared/business-export.ts）都按它 */

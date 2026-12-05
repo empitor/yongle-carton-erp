@@ -21,48 +21,48 @@ const MARK_TITLE_MAX = 200;
 const INBOX_TEXT_MAX = 20000;
 
 // 参数结构：定义里给模型、注册表先按它校验；执行时（下面的 call）拿到的是校验过的、或确认卡片存下来的参数，按同一份结构取类型
-export const markAddSchema = z.strictObject({
+const markAddSchema = z.strictObject({
   productId: positive,
   attachmentId: uuid.optional(),
   title: z.string().trim().max(MARK_TITLE_MAX).optional(),
 });
-export const markRemoveSchema = z.strictObject({ id: positive, expectedVersion: positive });
-export const inboxAddSchema = z.strictObject({
+const markRemoveSchema = z.strictObject({ id: positive, expectedVersion: positive });
+const inboxAddSchema = z.strictObject({
   text: z.string().trim().min(1).max(INBOX_TEXT_MAX).optional(),
   attachmentId: uuid.optional(),
 });
-export const recognizeSchema = z.strictObject({
+const recognizeSchema = z.strictObject({
   attachmentId: uuid.optional(),
   workspaceId: uuid.optional(),
   force: z.boolean().default(false),
 });
-export const extraToolDefinitions = [
-  toolSpec({
-    name: 'marks.add',
-    description: '把会话附件里的唛头文件挂到指定产品下，不识别；用户没说清是哪个产品先问。',
-    risk: 'workflow',
-    schema: markAddSchema,
-  }),
-  toolSpec({
-    name: 'marks.remove',
-    description: '从产品上移除一份唛头，不影响产品和订单；先 marks.list 拿 id 和 version。',
-    risk: 'workflow',
-    schema: markRemoveSchema,
-  }),
-  toolSpec({
-    name: 'inbox.add',
-    description: '把一段文字或会话附件放进收件箱，不建业务单据；text 和 attachmentId 给一个。',
-    risk: 'workflow',
-    schema: inboxAddSchema,
-  }),
-  toolSpec({
-    name: 'arrival.recognize',
-    description:
-      '识别供应商送货单（附件或工作区），存为到货识别结果，不入库。登记到货要先找到订货单（order_batch.list）、用户说了验收结果再用 order_batch.receive；不挂采购单的货用 records.propose_save 存到货单。',
-    risk: 'workflow',
-    schema: recognizeSchema,
-  }),
-];
+// 这几条都出确认卡片（arrival.recognize 只在点名工作区时）：卡片按 argsOf 取校验过的参数（chat/workflow-cards.ts）
+export const marksAdd = toolSpec({
+  name: 'marks.add',
+  description: '挂唛头：要把会话附件里的唛头文件挂到产品下时用，不识别；用户没说清是哪个产品先问。',
+  risk: 'workflow',
+  schema: markAddSchema,
+});
+export const marksRemove = toolSpec({
+  name: 'marks.remove',
+  description: '从产品上移除一份唛头：要拿掉产品上的唛头时用，不影响产品和订单；先 marks.list 拿 id 和 version。',
+  risk: 'workflow',
+  schema: markRemoveSchema,
+});
+export const inboxAdd = toolSpec({
+  name: 'inbox.add',
+  description: '放进收件箱：要把一段文字或会话附件放进收件箱时用，不建业务单据；text 和 attachmentId 给一个。',
+  risk: 'workflow',
+  schema: inboxAddSchema,
+});
+export const arrivalRecognize = toolSpec({
+  name: 'arrival.recognize',
+  description:
+    '识别供应商送货单：附件或工作区里的送货单要识别时用，存为到货识别结果，不入库。登记到货要先找到订货单（order_batch.list）、用户说了验收结果再用 order_batch.receive；不挂采购单的货用 records.propose_save 存到货单。',
+  risk: 'workflow',
+  schema: recognizeSchema,
+});
+export const extraToolDefinitions = [marksAdd, marksRemove, inboxAdd, arrivalRecognize];
 const names = new Set([...systemTools, ...extraToolDefinitions].map((t) => t.name));
 
 /** 系统维护、唛头、收件箱和到货识别的助手工具。都复用页面用的原服务，权限和审计不另开一套。 */

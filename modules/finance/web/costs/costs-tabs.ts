@@ -1,6 +1,6 @@
 /*
  * 费用资产工资的页签叫法：页签条（CostsPage.tsx）和别处说“到哪个页签”（存货期初的“怎么办”）都用这一份。
- * 页签取值在 shared/page-routes.ts 登记。毛利并进“成本毛利”，员工借还款在“费用报销”页头的“更多”里。
+ * 页签取值在 modules/finance/shared/page-routes.ts 登记。毛利并进“成本毛利”，员工借还款在“费用报销”页头的“更多”里。
  */
 
 export const costsTabNames = {

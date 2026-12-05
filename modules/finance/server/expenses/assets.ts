@@ -1,12 +1,11 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
-import { dateSchema } from '../../../core/shared/index.js';
-import { accountCodeSchema, BASIS_POINTS, centsSchema, periodSchema } from '../../shared/index.js';
+import { BASIS_POINTS, periodSchema } from '../../shared/index.js';
 import { count, exists, many, one, type Actor } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { FinanceService } from '../ledger/finance-service.js';
-import { dateOrder, entry, id, label, money, pageQuery, request, row, edit } from '../base/query.js';
-import { entryNet, expectedVoucher, jobVoucherNet, periodJob, periodJobResult, sameNet, withdrawJob } from '../base/jobs.js';
+import { dateOrder, entry, id, label, pageQuery, row } from '../base/query.js';
+import { entryNet, jobVoucherNet, periodJob, periodJobResult, sameNet, withdrawJob } from '../base/jobs.js';
 import { financeTemplate } from '../base/template.js';
 import { proportion } from '../base/amounts.js';
 import { endOfMonth } from '../base/periods.js';
@@ -14,9 +13,7 @@ import { latestSourceVoucher, voucherColumns } from '../parties/obligation-sql.j
 import { assetStatuses } from '../base/stored-values.js';
 import { MONTHS_PER_YEAR } from '../base/days.js';
 import { expectRow } from '../base/finance-rows.js';
-
-/** 折旧最长 1200 个月（一百年） */
-const ASSET_MAX_MONTHS = 1200;
+import { assetBody, assetChangeBody, assetDisposeBody, depreciationBody } from '../../shared/finance-bodies-costs.js';
 
 /** 资产列表一行：资产加累计折旧，和处置凭证三列（disposal_ 开头） */
 const listRow = rows.fin_assets.extend({
@@ -45,37 +42,22 @@ export class FinanceAssets extends FinanceService {
     const q = z
       .object({ status: z.enum(assetStatuses).optional(), department: label.optional() })
       .parse(raw);
+    // 筛出来的资产：计数、读一页共用（计数不用算累计折旧和处置凭证）
+    const filtered = 'FROM fin_assets a WHERE (? IS NULL OR status=?) AND (? IS NULL OR department=?)';
     const listSql = `SELECT a.*,coalesce((SELECT sum(d.amount_cents) FROM fin_depreciation d WHERE asset_id=a.id),0) AS accumulated,
         ${voucherColumns(latestSourceVoucher('asset_disposal', 'a.id'), 'disposal_')}
-      FROM fin_assets a WHERE (? IS NULL OR status=?) AND (? IS NULL OR department=?)`;
+      ${filtered}`;
     const listValues = [q.status ?? null, q.status ?? null, q.department ?? null, q.department ?? null];
     return pageQuery(raw, {
-      count: () => count(this.db, 'SELECT count(*) FROM (' + listSql + ')', ...listValues),
-      read: (oldest, limit, offset) => many(
-        this.db, listRow,
-        'SELECT * FROM (' + listSql + ') ' +
-          dateOrder(oldest) + ' LIMIT ? OFFSET ?',
-        ...listValues, limit, offset,
-      ),
+      count: () => count(this.db, 'SELECT count(*) ' + filtered, ...listValues),
+      read: (oldest, limit, offset) =>
+        many(this.db, listRow, listSql + ' ' + dateOrder(oldest) + ' LIMIT ? OFFSET ?',
+          ...listValues, limit, offset),
     });
   }
   add(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:edit');
-    const v = request
-      .extend({
-        number: label,
-        name: label,
-        category: label,
-        original: money,
-        date: dateSchema,
-        months: z.number().int().min(1).max(ASSET_MAX_MONTHS),
-        residualBp: z.number().int().min(0).max(BASIS_POINTS),
-        department: label,
-        expenseAccount: accountCodeSchema,
-        counterAccount: accountCodeSchema,
-        cashFlow: label.optional(),
-      })
-      .parse(raw);
+    const v = assetBody.parse(raw);
     return financeWrite(this.store, user, { action: 'assets.add', input: v, result: rows.fin_assets }, () => {
       if (exists(this.db, 'SELECT 1 FROM fin_assets WHERE number=?', v.number)) financeError('资产编号已存在。', 409);
       const key = Number(
@@ -166,9 +148,7 @@ export class FinanceAssets extends FinanceService {
 
   depreciate(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:close');
-    const v = request
-      .extend({ period: periodSchema, redo: z.boolean().default(false), expectedVoucherId: expectedVoucher })
-      .parse(raw);
+    const v = depreciationBody.parse(raw);
     const result = periodJobResult(depreciationDetails);
     return financeWrite(this.store, user, { action: 'assets.depreciate', input: v, result }, () => {
       const date = endOfMonth(v.period);
@@ -222,30 +202,21 @@ export class FinanceAssets extends FinanceService {
   depreciation(actor: Actor | null, raw: unknown) {
     financeActor(actor);
     const q = z.object({ period: periodSchema }).parse(raw);
-    const listSql = `SELECT d.*,a.number,a.name,a.department FROM fin_depreciation d
-      JOIN fin_assets a ON a.id=d.asset_id WHERE d.period=?`;
+    const filtered = 'FROM fin_depreciation d JOIN fin_assets a ON a.id=d.asset_id WHERE d.period=?';
+    const listSql = 'SELECT d.*,a.number,a.name,a.department ' + filtered;
     const listValues = [q.period];
     return pageQuery(raw, {
-      count: () => count(this.db, 'SELECT count(*) FROM (' + listSql + ')', ...listValues),
-      read: (oldest, limit, offset) => many(
-        this.db, depreciationRow,
-        'SELECT * FROM (' + listSql + ') ' +
-          (oldest ? 'ORDER BY asset_id ASC' : 'ORDER BY asset_id DESC') + ' LIMIT ? OFFSET ?',
-        ...listValues, limit, offset,
-      ),
+      count: () => count(this.db, 'SELECT count(*) ' + filtered, ...listValues),
+      read: (oldest, limit, offset) =>
+        many(this.db, depreciationRow,
+          listSql + (oldest ? ' ORDER BY d.asset_id ASC' : ' ORDER BY d.asset_id DESC') + ' LIMIT ? OFFSET ?',
+          ...listValues, limit, offset),
     });
   }
   change(actor: Actor | null, rawId: unknown, raw: unknown) {
     const user = financeActor(actor, 'finance:edit'),
       key = id.parse(rawId);
-    const v = edit
-      .extend({
-        date: dateSchema,
-        department: label,
-        expenseAccount: accountCodeSchema,
-        reason: label,
-      })
-      .parse(raw);
+    const v = assetChangeBody.parse(raw);
     const input = { ...v, key };
     return financeWrite(this.store, user, { action: 'assets.change', input, result: rows.fin_assets }, () => {
       const before = row(this.db, 'fin_assets', key);
@@ -269,14 +240,7 @@ export class FinanceAssets extends FinanceService {
   dispose(actor: Actor | null, rawId: unknown, raw: unknown) {
     const user = financeActor(actor, 'finance:edit'),
       key = id.parse(rawId);
-    const v = edit
-      .extend({
-        date: dateSchema,
-        proceeds: centsSchema.default(0),
-        accountId: id.optional(),
-        reason: label,
-      })
-      .parse(raw);
+    const v = assetDisposeBody.parse(raw);
     const input = { ...v, key };
     return financeWrite(this.store, user, { action: 'assets.dispose', input, result: disposed }, () => {
       const before = row(this.db, 'fin_assets', key);

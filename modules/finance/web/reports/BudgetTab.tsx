@@ -33,7 +33,7 @@ function BudgetDialog({ period, row, close }: { period: string; row: BudgetRow |
       submitLabel="保存预算"
       notice="预算已保存。"
       close={close}
-      submit={(v) => saveBudget({ ...v, period, ...(row ? { version: row.version } : {}) })}
+      submit={(v) => saveBudget(v, period, row?.version)}
     />
   );
 }

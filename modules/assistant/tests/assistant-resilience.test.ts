@@ -364,7 +364,7 @@ test('写入执行后模型接口断了：已经执行的照实记在这一轮�
   }
 });
 
-// 假的正文流一直不结束时，留住请求对象：没人引用的话整条等待链会被回收，中止信号传不到流上（见 tests/deepseek-chat-retry.test.ts 的说明）
+// 假的正文流一直不结束时，留住请求对象：没人引用的话整条等待链会被回收，中止信号传不到流上（见 modules/ai/tests/deepseek-chat-retry.test.ts 的说明）
 const heldRequests: Request[] = [];
 test('模型那边只发保活行、迟迟不来内容：整轮的总时限到了照样停下，回复写明超时，不再重发', async () => {
   let sent = 0;

@@ -1,19 +1,20 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { dateSchema, today } from '../../../core/shared/index.js';
-import { centsSchema, periodSchema } from '../../shared/index.js';
+import { periodSchema } from '../../shared/index.js';
 import type { FinanceEntry } from '../../shared/index.js';
 import { count, exists, many, one, parseStoredJson, type Actor } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite, requirePartyName } from '../base/core.js';
 import { financeTemplate } from '../base/template.js';
 import { FinanceService } from '../ledger/finance-service.js';
-import { dateOrder, edit, entry, id, label, money, pageQuery, partyKind, request, row } from '../base/query.js';
+import { dateOrder, entry, id, pageQuery, partyKind, row } from '../base/query.js';
 import { overdueInterest } from './terms.js';
-import { depositActionKinds, depositKinds, partyKinds } from '../base/stored-values.js';
+import { depositActionKinds, depositKinds } from '../base/stored-values.js';
 import { allocationsByDate, arrivalLapsed, openItems, voucherReversed, voucherStands, voucherState } from './obligation-sql.js';
 import { lapsedStatuses } from '../events/source-scan.js';
 import { endOfMonth } from '../base/periods.js';
 import { openItemRow, expectSum, sumRow } from '../base/finance-rows.js';
+import { depositActionBody, depositBody, interestConfirmBody } from '../../shared/finance-bodies-parties.js';
 
 /** 保证金 d 已经退回、转抵掉的（只算凭证还算数的） */
 const depositUsed = (d: string) => `coalesce((SELECT sum(a.amount_cents) FROM fin_deposit_actions a
@@ -51,15 +52,7 @@ const interestRow = openItemRow.extend({
   confirmed: z.number(),
   last_paid: z.string().nullable(),
 });
-const actionInput = edit.extend({
-  kind: z.enum(depositActionKinds),
-  date: dateSchema,
-  amount: money,
-  reason: label,
-  accountId: id.optional(),
-  obligationId: id.optional(),
-});
-type ActionInput = z.output<typeof actionInput>;
+type ActionInput = z.output<typeof depositActionBody>;
 type DepositRow = z.output<typeof rows.fin_deposits>;
 
 /** 保证金（收、付、退回、转抵）和压款利息 */
@@ -105,17 +98,7 @@ export class FinanceDepositsInterest extends FinanceService {
   }
   deposit(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:cash');
-    const v = request
-      .extend({
-        kind: z.enum(depositKinds),
-        partyKind: z.enum(partyKinds),
-        partyId: id,
-        accountId: id,
-        date: dateSchema,
-        amount: money,
-        description: label,
-      })
-      .parse(raw);
+    const v = depositBody.parse(raw);
     return financeWrite(this.store, user, { action: 'deposit.create', input: v, result: rows.fin_deposits }, () => {
       const name = requirePartyName(this.db, v.partyKind, v.partyId);
       const key = Number(
@@ -147,7 +130,7 @@ export class FinanceDepositsInterest extends FinanceService {
   }
   depositAction(actor: Actor | null, rawId: unknown, raw: unknown) {
     const key = id.parse(rawId);
-    const v = actionInput.parse(raw);
+    const v = depositActionBody.parse(raw);
     const permission = v.kind === 'refund' ? 'finance:cash' : 'finance:edit';
     const user = financeActor(actor, permission);
     const input = { ...v, key };
@@ -272,16 +255,7 @@ export class FinanceDepositsInterest extends FinanceService {
    */
   confirmInterest(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:edit');
-    const v = request
-      .extend({
-        period: periodSchema,
-        obligationId: id,
-        version: z.number().int().positive(),
-        date: dateSchema.optional(),
-        amount: centsSchema.optional(),
-        reason: label.optional(),
-      })
-      .parse(raw);
+    const v = interestConfirmBody.parse(raw);
     return financeWrite(this.store, user, { action: 'interest.confirm', input: v, result: rows.fin_interest }, () => {
       const o = one(this.db, openItemRow, 'SELECT * FROM (' + openItems + ') WHERE id=?', v.obligationId);
       if (!o) financeError('没有可计息的往来。');

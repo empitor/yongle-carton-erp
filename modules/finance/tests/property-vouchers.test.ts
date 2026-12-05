@@ -74,7 +74,7 @@ function postAndReverse(s: Store, debits: number[], credits: number[]) {
 
 const reversalSign = z.object({ id: z.number(), reversal_of: z.number().nullable() });
 /**
- * 红字冲销以后原凭证和红冲凭证每个科目合起来为零。红冲凭证的存法（modules/finance/server/ledger.ts 的 reverse）是照抄原凭证的分录、
+ * 红字冲销以后原凭证和红冲凭证每个科目合起来为零。红冲凭证的存法（modules/finance/server/ledger/ledger.ts 的 reverse）是照抄原凭证的分录、
  * 金额同号，靠 fin_vouchers.reversal_of 标明是红冲；账簿、报表一律按“红冲凭证的借贷取负”算（books.ts、cash-accounts.ts 等的
  * CASE WHEN v.reversal_of IS NULL THEN 1 ELSE -1 END）。这里照同一个口径算，再用总账余额（报表的算法）核对一遍。
  */

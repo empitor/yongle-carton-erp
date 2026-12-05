@@ -1,5 +1,6 @@
 import { percentToBp } from '../percent';
 import type { Field, SubmitValues } from '../form-values';
+import { filled, numbered, optionalText } from '../submit-pick';
 
 /* 新建固定资产窗口的字段表和提交内容。 */
 
@@ -36,8 +37,17 @@ export const assetFields: Field[] = [
   },
 ];
 
-/** 残值率按百分比填，存万分比：5 → 500，2.5 → 250 */
-export const assetBody = ({ residual, ...values }: SubmitValues) => ({
-  ...values,
-  residualBp: percentToBp(String(residual ?? '0'), '残值率'),
+/** 新建资产的正文：逐个字段取；残值率按百分比填，存万分比：5 → 500，2.5 → 250 */
+export const assetBody = (v: SubmitValues) => ({
+  number: filled(v.number, '编号'),
+  name: filled(v.name, '名称'),
+  category: filled(v.category, '类别'),
+  department: filled(v.department, '部门'),
+  date: filled(v.date, '入账日期'),
+  original: numbered(v.original, '原值'),
+  months: numbered(v.months, '使用月数'),
+  residualBp: percentToBp(String(v.residual ?? '0'), '残值率'),
+  expenseAccount: filled(v.expenseAccount, '折旧费用科目'),
+  counterAccount: filled(v.counterAccount, '付款科目'),
+  cashFlow: optionalText(v.cashFlow),
 });

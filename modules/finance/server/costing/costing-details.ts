@@ -3,29 +3,13 @@
  * 和算完记进执行记录（fin_period_jobs.details）的明细。写入（costing.ts 的 commit，经 periodJob）和读出都按这里的结构核对。
  */
 import { z } from 'zod';
-import { accountCodeSchema, centsSchema } from '../../shared/index.js';
 import { parseStoredJson } from '../../../core/server/index.js';
 import { costingItem, costingResidual, costingSale } from './costing-month.js';
-import { id, label } from '../base/query.js';
+import { manual } from '../../shared/finance-bodies-reports.js';
 
 /** 某次成本计算的时间点：那次计算的时间，和当时库存流水的最大行号。 */
 export type Mark = { ranAt: string; maxRowid: number };
 
-/** 启用月已有库存的期初成本：库存品、单位、数量（要和流水结存对上）、金额 */
-export const opening = z.strictObject({
-  stockId: id,
-  unit: label,
-  quantity: z.number().int().nonnegative(),
-  amount: centsSchema,
-});
-/** 人填的一笔出入库金额和对方科目 */
-export const manual = z.strictObject({
-  movementId: label,
-  unit: label,
-  amount: centsSchema,
-  counterAccount: accountCodeSchema.optional(),
-  reason: label,
-});
 
 /** 每笔出库、完工入库的成本和对方科目：[流水, 分, 科目]，以后月份冲销时按 SQL 的 $[0]、$[1]、$[2] 读 */
 const costLink = z.tuple([z.string(), z.number(), z.string()]);

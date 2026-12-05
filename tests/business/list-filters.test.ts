@@ -1,4 +1,4 @@
-// 列表的筛选和分页（modules/core/server/http/paging.ts、modules/sales/server/record-lists.ts、modules/operations/server/party-links.ts）：
+// 列表的筛选和分页（modules/core/server/http/paging.ts、modules/sales/server/record-lists.ts、modules/operations/server/ledger/party-links.ts）：
 // 流水的日期范围、接口组合筛选、分页统计，产品和库存按客户、供应商筛，页面和助手同一套。内存库、虚构数据。
 import { salesWrites } from '../support/sales-writes.js';
 import { pageActor, actor as assistantActor } from '../support/actor-fixture.js';

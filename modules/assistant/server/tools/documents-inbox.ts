@@ -47,9 +47,29 @@ const inboxOrderArgs = z.strictObject({
   inboxId: positive,
   input: z.strictObject({ expectedVersion: positive, requestId: uuid, order }),
 });
+/** documents.export：卡片和直接导出按 argsOf 取校验过的参数（chat/workflow-cards.ts、workflow-direct.ts） */
+export const documentsExport = toolSpec({
+  name: 'documents.export',
+  risk: 'workflow',
+  description:
+    '导出订货单或送货单：要出文件时用，先查最新 version。采购传 markOrdered=true，交付后标为已订货，不要另改采购单状态；送货单传 markShipped=true，交付后出库扣库存。同一供应商几张采购单合一份：先 order_batch.draft，再传 purchases，schedule 的 row 用 draft 行号，日期只写用户说的。重试沿用原 requestId。',
+  // 助手合并导出时到货安排按行号写（order_batch.draft 里的 row），服务端换成行键
+  schema: z
+    .strictObject({
+      ...documentExportSchema.shape,
+      schedule: z
+        .array(z.strictObject({ row: positive, quantity: quantityText, dueDate: dateSchema.nullable() }))
+        .max(MAX_SCHEDULE_ENTRIES)
+        .optional(),
+    })
+    .refine((v) => !v.markOrdered || v.kind === 'purchase', '只有采购订货单可以标记已订货')
+    .refine((v) => !v.markShipped || v.kind === 'delivery', '只有送货单可以导出出库'),
+});
+/** documents.export 校验过的参数 */
+export type ExportToolArgs = z.output<typeof documentsExport.schema>;
 
 export const documentInboxTools = [
-  readTool({ name: 'marks.list', description: '查产品下挂的参考唛头。', schema: z.strictObject({ productId: positive }) }, (ctx, v, who) => {
+  readTool({ name: 'marks.list', description: '查产品下挂的参考唛头：要看产品有哪些唛头时用。', schema: z.strictObject({ productId: positive }) }, (ctx, v, who) => {
     requireSignedIn(who);
     return new MarkService(ctx.store).list(v.productId);
   }),
@@ -57,7 +77,7 @@ export const documentInboxTools = [
     {
       name: 'inbox.list',
       description:
-        '查收件箱里外来的消息和文件（手动添加的，或企业微信、飞书、钉钉机器人收来的）。列表里文字只给前 200 字；传 id 读那一条的完整文字、发件人、文件名和状态（不含文件内容）。',
+        '查收件箱：要看外来的消息和文件（手动添加的，或企业微信、飞书、钉钉机器人收来的）时用。列表里文字只给前 200 字；传 id 读那一条的完整文字、发件人、文件名和状态（不含文件内容）。',
       schema: inboxListSchema,
     },
     listInbox,
@@ -66,7 +86,7 @@ export const documentInboxTools = [
     {
       name: 'inbox.set_status',
       risk: 'review',
-      description: '把收件标为已处理、已忽略或恢复待处理，不建业务单据。expectedVersion 用 inbox.list 读到的 version。',
+      description: '改收件状态：要把收件标为已处理、已忽略或恢复待处理时用，不建业务单据。expectedVersion 用 inbox.list 读到的 version。',
       schema: inboxStatusSchema,
     },
     {
@@ -132,28 +152,12 @@ export const documentInboxTools = [
     {
       name: 'documents.status',
       description:
-        '查一次导出的文件交付到哪一步、采购单订没订上（按 exportId）。ready 只是生成了，completed 才算交付，交付前不能说已订货。fileExpired=true（或下载返回 410）时用新 requestId 重新 documents.export；message 说订货单已作废时照原话告诉用户。',
+        '查导出进度：要知道一次导出的文件交付到哪一步、采购单订没订上时用（按 exportId）。ready 只是生成了，completed 才算交付，交付前不能说已订货。fileExpired=true（或下载返回 410）时用新 requestId 重新 documents.export；message 说订货单已作废时照原话告诉用户。',
       schema: z.strictObject({ exportId: uuid }),
     },
     (ctx, v, who) => new BusinessDocuments(ctx.store).status(v.exportId, requireSignedIn(who)),
   ),
-  toolSpec({
-    name: 'documents.export',
-    risk: 'workflow',
-    description:
-      '导出订货单、送货单文件，先查最新 version。采购传 markOrdered=true，交付后就标为已订货，不要另外改采购单状态；送货单传 markShipped=true，交付后出库扣库存。同一供应商几张采购单合一份：先 order_batch.draft，再传 purchases，schedule 的 row 用 draft 行号，日期只写用户说的。重试沿用原 requestId。',
-    // 助手合并导出时到货安排按行号写（order_batch.draft 里的 row），服务端换成行键
-    schema: z
-      .strictObject({
-        ...documentExportSchema.shape,
-        schedule: z
-          .array(z.strictObject({ row: positive, quantity: quantityText, dueDate: dateSchema.nullable() }))
-          .max(MAX_SCHEDULE_ENTRIES)
-          .optional(),
-      })
-      .refine((v) => !v.markOrdered || v.kind === 'purchase', '只有采购订货单可以标记已订货')
-      .refine((v) => !v.markShipped || v.kind === 'delivery', '只有送货单可以导出出库'),
-  }),
+  documentsExport,
   readTool(
     {
       name: 'exports.list',

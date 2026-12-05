@@ -3,7 +3,7 @@ import type { JsonView } from '../shared/index';
 
 /*
  * 会话里识别任务的导入预览和导入结果给人看的几项。任务里的 preview、result 原样是 JSON
- * （shared/assistant 的 WorkflowTaskView）；预览是导入方案（modules/import/server/import-plan.ts 的 Plan），
+ * （modules/assistant/shared 的 WorkflowTaskView）；预览是导入方案（modules/import/server/import-plan.ts 的 Plan），
  * 这里只按订单任务卡要显示的字段认，认不出就不显示预览。
  */
 

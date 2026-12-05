@@ -106,7 +106,7 @@ export const readMatches = (id: string, signal: AbortSignal) =>
 /** 按标准订单检查：还要补的、能后补的提示（还没识别是 null） */
 export const readStandardOrder = (id: string) => imports()('GET /ai/imports/:id/standard-order', { params: { id } });
 
-/** 识别失败记录，一页 FAILURE_PAGE（shared/import）条；给了 workspaceId 只看这份文件的 */
+/** 识别失败记录，一页 FAILURE_PAGE（modules/import/shared）条；给了 workspaceId 只看这份文件的 */
 export const readFailures = (offset: number, workspaceId: string) =>
   imports({ failure: '读取识别失败记录失败' })('GET /ai/imports/diagnostics', {
     query: { offset, ...(workspaceId ? { workspaceId } : {}) },

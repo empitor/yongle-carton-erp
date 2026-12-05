@@ -1,5 +1,5 @@
 import { centsInput, toCents } from '../../../core/web/index';
-import type { termTypes } from '../../shared/index';
+import { storedTaxModes, type termTypes } from '../../shared/index';
 import type { FinData } from '../fin-api';
 
 /* 账期窗口的数据：服务端存的账期 ⇄ 窗口里填的内容。比例全部由人填。 */
@@ -95,12 +95,12 @@ export function termsBody(f: TermsForm) {
           cutoffDay: f.cutoffDay ? Number(f.cutoffDay) : null,
         }
       : f.termType === 'none'
-        ? { termType: 'none' }
-        : { termType: 'days', termDays: Number(f.termDays) };
+        ? { termType: f.termType }
+        : { termType: f.termType, termDays: Number(f.termDays) };
   return {
     ...term,
     taxRate: f.taxRate.trim() || null,
-    taxMode: f.taxMode || null,
+    taxMode: optionOf(storedTaxModes, f.taxMode) ?? null,
     creditLimit: f.creditLimit.trim() ? toCents(f.creditLimit) : null,
     options: {
       discounts: f.discounts,
