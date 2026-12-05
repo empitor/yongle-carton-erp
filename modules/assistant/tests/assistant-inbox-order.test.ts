@@ -10,7 +10,7 @@ import { InboxService } from '../../inbox/server/index.js';
 import { ImportManager } from '../../import/server/index.js';
 import { sales } from '../../sales/server/index.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
-import { actor, pageActor } from '../../../tests/support/actor-fixture.js';
+import { actor, pageActor, noAccounts } from '../../../tests/support/actor-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
 import { assistantFixture, confirmCard, lastCard, toolsOf } from './assistant-support-fixture.js';
 
@@ -22,7 +22,7 @@ function setup() {
   const base = businessBase(actor, f.store);
   const customer = base.customer({ name: '虚构客户丙', phone: '333' });
   const product = base.product({ name: '虚构纸箱丙' });
-  const inbox = new InboxService(f.store, ImportManager.importRecords(f.store));
+  const inbox = new InboxService(f.store, ImportManager.importRecords(f.store), noAccounts);
   const mail = inbox.ingest({ channel: 'manual', externalId: randomUUID(), kind: 'text', text: '虚构客户丙下周要纸箱丙500只', receivedAt: '2026-11-05T10:00:00Z' });
   const order = {
     customerId: customer.id,

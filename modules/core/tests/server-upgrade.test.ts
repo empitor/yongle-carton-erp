@@ -1,13 +1,14 @@
 // 服务器升级后页面自己刷新：什么时候刷、什么时候等、什么时候只留提示（纯判断）；请求入口按版本头记下、清掉服务器已升级；
 // 装上的监听（reloadAfterUpgrade）按页面藏没藏、弹层、请求在途、页面登记表刷新。
-// 不开浏览器：fetch、window、document、sessionStorage、location 换成替身，时间用 node:test 的假时钟，回答是虚构的。
-import { mock, test } from 'node:test';
+// 不开浏览器：fetch、window、document、sessionStorage、location 换成替身，时间用只管这条测试的假计时器（tests/support/scoped-timers.ts），回答是虚构的。
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { APP_VERSION, APP_VERSION_HEADER } from '../shared/index.js';
 import { request } from '../web/http.js';
 import { registerBackLayer } from '../web/back-layers.js';
 import { UPGRADE_QUIET_MS, holdUnsaved, reloadAfterUpgrade, serverUpgrade, upgradeStep, type UpgradeStep } from '../web/server-upgrade.js';
 import { stubBrowser } from '../../../tests/support/browser-fixture.js';
+import { scopedTimers } from '../../../tests/support/scoped-timers.js';
 
 const calm = { autoReloadPage: true, unsaved: false, reloadedBefore: false, openLayers: false, hidden: true, quiet: true };
 
@@ -74,16 +75,17 @@ function stubPage(headers: (string | null)[]) {
     configurable: true,
   });
   Object.defineProperty(globalThis, 'location', { value: { reload: () => page.reloads++ }, configurable: true });
-  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+  const timers = scopedTimers(null, { apis: ['setTimeout', 'Date'], now: 1_000_000 });
   const uninstall = reloadAfterUpgrade(() => page.allowed);
   return Object.assign(page, {
     send,
+    timers,
     async restore() {
       // 换回本页的版本：清掉记录，下一条用例从“没发现升级”开始
       headers.splice(0, headers.length, APP_VERSION);
       await send();
       uninstall();
-      mock.timers.reset();
+      timers.reset();
       browser.restore();
       for (const [key, descriptor] of saved)
         if (descriptor) Object.defineProperty(globalThis, key, descriptor);
@@ -99,12 +101,12 @@ test('装上的监听：藏着时发现升级，等请求停一阵再刷新；�
   try {
     await page.send();
     assert.equal(page.reloads, 0, '刚收到回答（请求刚停）不马上刷');
-    mock.timers.tick(UPGRADE_QUIET_MS);
+    page.timers.tick(UPGRADE_QUIET_MS);
     assert.equal(page.reloads, 1, '停了一阵后刷新');
     page.show('visible');
     page.show('hidden');
     await page.send();
-    mock.timers.tick(UPGRADE_QUIET_MS * 2);
+    page.timers.tick(UPGRADE_QUIET_MS * 2);
     assert.equal(page.reloads, 1, '这一版刷过一次，刷新后还是旧页面也不再刷');
   } finally {
     await page.restore();
@@ -116,23 +118,23 @@ test('装上的监听：开着弹层不刷，关掉后再等请求停一阵；�
   try {
     const close = registerBackLayer({ close: () => {}, busy: () => false, abovePage: () => false });
     await page.send();
-    mock.timers.tick(UPGRADE_QUIET_MS * 2);
+    page.timers.tick(UPGRADE_QUIET_MS * 2);
     assert.equal(page.reloads, 0, '弹层开着');
     close();
     await settle();
-    mock.timers.tick(UPGRADE_QUIET_MS);
+    page.timers.tick(UPGRADE_QUIET_MS);
     assert.equal(page.reloads, 1, '弹层关掉、请求停了一阵后刷新');
 
     page.show('visible');
     await page.send();
-    mock.timers.tick(UPGRADE_QUIET_MS * 2);
+    page.timers.tick(UPGRADE_QUIET_MS * 2);
     assert.equal(page.reloads, 1, '看得见时不刷');
     page.show('hidden');
     assert.equal(page.reloads, 2, '藏起来（请求早停了）马上刷新');
 
     page.allowed = false;
     await page.send();
-    mock.timers.tick(UPGRADE_QUIET_MS * 2);
+    page.timers.tick(UPGRADE_QUIET_MS * 2);
     page.show('visible');
     page.show('hidden');
     assert.equal(page.reloads, 2, '没登记能自动刷新的页面：只留提示');
@@ -147,7 +149,7 @@ test('装上的监听：登记了没存的内容（如助手输入框里没发�
   try {
     const release = holdUnsaved();
     await page.send();
-    mock.timers.tick(UPGRADE_QUIET_MS * 2);
+    page.timers.tick(UPGRADE_QUIET_MS * 2);
     page.show('visible');
     page.show('hidden');
     assert.equal(page.reloads, 0, '登记着没存的内容');
@@ -165,7 +167,7 @@ test('装上的监听：等请求停的时候服务器换回本页的版本，�
   try {
     await page.send();
     await page.send();
-    mock.timers.tick(UPGRADE_QUIET_MS * 2);
+    page.timers.tick(UPGRADE_QUIET_MS * 2);
     assert.equal(page.reloads, 0);
     assert.equal(serverUpgrade.current(), null);
   } finally {

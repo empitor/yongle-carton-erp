@@ -14,7 +14,7 @@ import { ImportManager } from '../../import/server/index.js';
 import { OrderBatchService } from '../../operations/server/index.js';
 import { FlowService } from '../../flow/server/index.js';
 import { autoConfirmAssistant } from '../../../tests/support/assistant-fixture.js';
-import { superActor } from '../../../tests/support/actor-fixture.js';
+import { superActor, noAccounts } from '../../../tests/support/actor-fixture.js';
 import { purchaseReturnRows } from '../../flow/tests/flow-changes-fixture.js';
 
 type Line = { label: string; value: string };
@@ -234,7 +234,7 @@ test('到货、库存、生产任务、收件的卡片：单据每行、库存�
       '产品：虚构纸箱甲 10 只',
       '原因：虚构取消',
     ]);
-    const item = new InboxService(f.store, ImportManager.importRecords(f.store)).ingest({ channel: 'manual', externalId: randomUUID(), kind: 'text', text: '虚构收件内容', receivedAt: '2026-11-01T00:00:00.000Z' });
+    const item = new InboxService(f.store, ImportManager.importRecords(f.store), noAccounts).ingest({ channel: 'manual', externalId: randomUUID(), kind: 'text', text: '虚构收件内容', receivedAt: '2026-11-01T00:00:00.000Z' });
     assert.deepEqual(shown(prepare('inbox.set_status', { id: Number(item.id), status: 'ignored', expectedVersion: item.version })), [
       '更新收件箱状态：收件 虚构收件内容',
       '记录：收件 虚构收件内容',

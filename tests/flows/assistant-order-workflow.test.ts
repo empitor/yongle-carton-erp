@@ -1,3 +1,4 @@
+import { noAccounts } from '../support/actor-fixture.js';
 import { OperationsService } from '../../modules/operations/server/index.js';
 // 聊天里识别导入客户订单：附件→识别→改→确认导入的整条流程、批量识别、各格式原件、型号匹配、改别人那份出卡片、
 // 识别失败重试、权限隔离、到货模式不能当订单、收件箱转进对话、HTTP+SSE、多会话去重。
@@ -210,7 +211,7 @@ test('改识别结果：这次对话里上传后识别的直接改；关联进�
 test('收件箱转进对话：出卡片，点了才转成工作区并关联；版本不对拒绝；转进来的那份改识别结果不出卡片', async () => {
   const f = createOrderWorkflowFixture();
   try {
-    const inbox = new InboxService(f.store, ImportManager.importRecords(f.store));
+    const inbox = new InboxService(f.store, ImportManager.importRecords(f.store), noAccounts);
     const item = inbox.ingest({
       channel: 'manual',
       externalId: 'fictional-inbox-1',

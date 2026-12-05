@@ -1,8 +1,9 @@
 // 安卓 App 里保存文件（src/app-save.ts）：发 save-file 等 App 回 save-result，存好才算完；没接通、没存成、等不到、重新接通都报错
-import { afterEach, mock, test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { createAppSaver } from '../../src/app-save.js';
+import { scopedTimers } from '../support/scoped-timers.js';
 
 const TIMEOUT_MS = 5000;
 function setup() {
@@ -15,8 +16,6 @@ function setup() {
 const sentFile = z.object({ id: z.number(), data: z.string() });
 const bytesOf = (text: string) => new TextEncoder().encode(text).buffer;
 const result = (id: number, ok: boolean, message?: string) => ({ type: 'save-result', id, ok, ...(message ? { message } : {}) });
-
-afterEach(() => mock.timers.reset());
 
 test('没接通时保存直接报错，不发消息', async () => {
   const { saver, sent } = setup();
@@ -73,8 +72,8 @@ test('页面重新接通时还在等的保存一律按没存成，说法留余�
   await assert.rejects(save, { message: '页面重新连上了安卓 App，没等到保存结果，文件可能没有保存。请到手机“下载”里看一看，没有就再试一次。' });
 });
 
-test('发不出去时马上报没存成，不等到超时', async () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
+test('发不出去时马上报没存成，不等到超时', async (t) => {
+  scopedTimers(t, { apis: ['setTimeout'] });
   const saver = createAppSaver(TIMEOUT_MS);
   saver.connect(() => {
     throw new Error('端口坏了');
@@ -82,12 +81,12 @@ test('发不出去时马上报没存成，不等到超时', async () => {
   await assert.rejects(saver.save(bytesOf('x'), 'text/plain', 'a.txt'), { message: '没能把文件交给安卓 App，文件没有保存。请再试一次。' });
 });
 
-test('等不到回话时到点报错，之后来的回话不再算', async () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
+test('等不到回话时到点报错，之后来的回话不再算', async (t) => {
+  const timers = scopedTimers(t, { apis: ['setTimeout'] });
   const { saver, connect } = setup();
   connect();
   const save = saver.save(bytesOf('x'), 'text/plain', 'a.txt');
-  mock.timers.tick(TIMEOUT_MS);
+  timers.tick(TIMEOUT_MS);
   await assert.rejects(save, { message: '安卓 App 没有回话，文件可能没有保存。请到手机“下载”里看一看，没有就再试一次。' });
   assert.equal(saver.receive(result(1, true)), true);
 });

@@ -21,7 +21,7 @@ import { inboxChannelList, type BotManager } from './bots/manager.js';
 type InboxRouterDeps = {
   records: InboxImportLinks;
   /** 账号的读法：处理人的编号换成名字（账号模块的出口给） */
-  accounts?: InboxAccounts;
+  accounts: InboxAccounts;
   auth?: RequestAuth;
   imports?: InboxImportUpload;
   bots?: BotManager;

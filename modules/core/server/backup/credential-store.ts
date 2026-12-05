@@ -39,7 +39,9 @@ try {
   } else { exit 1 }
 } catch { exit 1 }
 `;
-function dpapi(action: string, value: string) {
+/** 等 PowerShell 加解密的上限（毫秒）：启动和读写密钥时用，平时一秒内办完，机器忙时也够；超时按读不出处理 */
+const DPAPI_TIMEOUT_MS = 15000;
+function dpapi(action: string, value: string, timeout: number) {
   if (process.platform !== 'win32')
     throw new CredentialProtectionError('本版本密钥持久保存需要 Windows DPAPI，不会降级为明文存储。');
   const executable = join(
@@ -61,7 +63,7 @@ function dpapi(action: string, value: string) {
       input: JSON.stringify({ action, value }),
       encoding: 'utf8',
       windowsHide: true,
-      timeout: 15000,
+      timeout,
       maxBuffer: 65536,
     },
   );
@@ -74,13 +76,17 @@ function dpapi(action: string, value: string) {
 /** 带版本的密文前缀：哪种加密方式加的 */
 const DPAPI_PREFIX = 'dpapi:v1:';
 const AES_PREFIX = 'aes256gcm:v1:';
-export const windowsProtector: SecretProtector = {
-  protect: (secret) => DPAPI_PREFIX + dpapi('protect', secret),
-  unprotect: (ciphertext) => {
-    if (!ciphertext.startsWith(DPAPI_PREFIX)) throw platformMismatch();
-    return dpapi('unprotect', ciphertext.slice(DPAPI_PREFIX.length));
-  },
-};
+/** Windows DPAPI 的加密器，timeout 是等 PowerShell 的毫秒数（正式用 windowsProtector；测试全量并行时机器很忙，另给长的） */
+export function dpapiProtector(timeout: number): SecretProtector {
+  return {
+    protect: (secret) => DPAPI_PREFIX + dpapi('protect', secret, timeout),
+    unprotect: (ciphertext) => {
+      if (!ciphertext.startsWith(DPAPI_PREFIX)) throw platformMismatch();
+      return dpapi('unprotect', ciphertext.slice(DPAPI_PREFIX.length), timeout);
+    },
+  };
+}
+export const windowsProtector = dpapiProtector(DPAPI_TIMEOUT_MS);
 const platformMismatch = () => new CredentialProtectionError('凭据加密方式不属于当前平台；迁移后请重新填写 AI 密钥或机器人 Secret，原配置未清空。');
 const keyError = () => new CredentialProtectionError('Linux 主密钥无法安全读取：目录须为当前服务账号所有且权限 0700，主密钥须为该账号所有的 0600 常规文件（32 字节、非链接）。请检查权限或恢复原主密钥；不会改用明文或覆盖原文件。');
 

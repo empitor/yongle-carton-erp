@@ -2,6 +2,7 @@
  * 机器人测试的准备代码：手拨的计时器（退避、心跳不真等）、等条件成立、企业微信的假套接字，
  * 以及连本机假服务端（bot-fakes.ts）的一条连接。凭据都是虚构的。
  */
+import { noAccounts } from '../../../tests/support/actor-fixture.js';
 import { z } from 'zod';
 import '../../flow/server/index.js';
 import { Store } from '../../core/server/index.js';
@@ -116,7 +117,7 @@ export class FakeSocket {
 export async function botHarness(protocol: (deps: ProtocolDeps) => BotProtocol, wrapFetch?: (f: typeof fetch) => typeof fetch) {
   const fake = await startFakeBots();
   const store = new Store(':memory:'),
-    inbox = new InboxService(store, ImportManager.importRecords(store)),
+    inbox = new InboxService(store, ImportManager.importRecords(store), noAccounts),
     clock = manualTimers();
   const fetchImpl = wrapFetch ? wrapFetch(fake.fetchImpl) : fake.fetchImpl;
   /** 另开一条连接：换凭据，或换发请求的函数（模拟网络不通）。 */

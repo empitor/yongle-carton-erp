@@ -32,7 +32,7 @@ test('订单任务卡：识别好、生成导入预览后，页面认得出预�
       expectedRevision: w.revision,
       operations: [{ op: 'set-header', field: 'taxRate', value: '0%', reason: '虚构核对税率' }],
     }, 'manual', importer);
-    const wf = new AssistantOrderWorkflow(f.store, f.imports, f.execution, f.manager.attachments);
+    const wf = new AssistantOrderWorkflow(f.store, f.imports, f.execution, f.manager.attachments, f.manager.accounts);
     await attach(wf, { workspaceId: w.id }, f.ctx());
     // 第 2 行建新产品：预览里有一份新建产品的资料
     await onTask(wf, 'order_import.match', { line: 2, createNew: true }, f.ctx());

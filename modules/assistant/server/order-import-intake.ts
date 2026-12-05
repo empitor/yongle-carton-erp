@@ -42,7 +42,7 @@ export async function list(wf: OrderImportState, _args: Record<string, unknown>,
 /** order_import.from_inbox */
 export async function fromInbox(wf: OrderImportState, args: Record<string, unknown>, ctx: WorkflowContext) {
   const v = fromInboxArgs.parse(args);
-  const converted = await inboxService(wf.store).toImport(
+  const converted = await inboxService(wf.store, wf.accounts).toImport(
     v.inboxId,
     { kind: v.recognitionType, expectedVersion: v.expectedVersion },
     ctx.check(),

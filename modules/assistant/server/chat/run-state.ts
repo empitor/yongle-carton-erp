@@ -18,6 +18,7 @@ import type { AssistantExtraTools } from '../extra-tools.js';
 import type { AssistantConversations } from '../conversation.js';
 import type { AssistantPreviews } from '../previews.js';
 import type { AssistantPageBridge } from '../page-bridge.js';
+import type { ToolServices } from '../tools/context.js';
 import type { ChatInput } from './input.js';
 import type { UploadedFiles } from './model-attachments.js';
 import type { AgentConfig } from './agent-config.js';
@@ -39,6 +40,8 @@ export interface ChatServices {
   readonly conversations: AssistantConversations;
   readonly previews: AssistantPreviews;
   readonly pageBridge: AssistantPageBridge;
+  /** 账号的读法（建助手时给的 accounts）：收件的处理人编号换成名字 */
+  readonly accounts: ToolServices['accounts'];
   /** 会话给页面看的样子（回复结束、同一请求重发时返回）。 */
   view(id: string, who: Actor | null | undefined): ThreadView;
   /** 测试用的自动确认、命令怎么发给模型、会话上下文的数（agent-config.ts）。 */

@@ -1,7 +1,8 @@
 // 做完整备份：带上哪些文件、清单记什么、数据库副本整理成单个文件；自动备份的调度、复制到另一个目录和按份数清理。
+import { scopedTimers } from '../../../tests/support/scoped-timers.js';
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
-import { actor } from '../../../tests/support/actor-fixture.js';
+import { actor, noAccounts } from '../../../tests/support/actor-fixture.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, rmSync, existsSync, utimesSync } from 'node:fs';
@@ -114,7 +115,7 @@ test('完整备份带上账号、收件箱原件、识别工作区，不带运�
     businessBase(actor, store).customer({ name: '虚构备份客户' });
     const file = { name: '虚构附件.bin', mime: 'application/octet-stream', bytes: new Uint8Array([1, 2, 3]) };
     const inboxId = Number(
-      new InboxService(store, ImportManager.importRecords(store)).ingest({ channel: 'manual', externalId: 'fictional-inbox', kind: 'file', receivedAt: '2026-11-05T10:00:00Z', file }).id,
+      new InboxService(store, ImportManager.importRecords(store), noAccounts).ingest({ channel: 'manual', externalId: 'fictional-inbox', kind: 'file', receivedAt: '2026-11-05T10:00:00Z', file }).id,
     );
     const auth = new AuthManager(join(data, 'security', 'users.sqlite'));
     // 只为看会话会不会跟着备份走，不建账号：临时关掉外键检查直接写一条
@@ -143,7 +144,7 @@ test('完整备份带上账号、收件箱原件、识别工作区，不带运�
     const back = new Store(join(fresh, 'erp.sqlite'));
     try {
       assert.deepEqual(salesWrites(back).customers().map((c) => c.name), ['虚构备份客户']);
-      const restoredInbox = new InboxService(back, ImportManager.importRecords(back));
+      const restoredInbox = new InboxService(back, ImportManager.importRecords(back), noAccounts);
       assert.equal(restoredInbox.get(inboxId).externalId, 'fictional-inbox');
       assert.deepEqual(restoredInbox.file(inboxId).content, file.bytes);
     } finally {
@@ -240,7 +241,7 @@ async function until(done: () => boolean) {
 
 test('自动备份调度：启动一分钟后做第一份；24 小时内不重做但配置了复制目录照样复制；失败记下、下次成功清掉；按份数清理', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'erp-auto-schedule-'));
-  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
+  const timers = scopedTimers(t, { apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
   const stops: (() => void)[] = [];
   try {
     const data = join(dir, 'data'), backups = join(dir, 'backups'), replica = join(dir, 'replica');
@@ -259,22 +260,22 @@ test('自动备份调度：启动一分钟后做第一份；24 小时内不重�
       stop();
     };
     stops.push(scheduleDailyBackup({ dataDir: data, backupRoot: backups, onError: (e) => errors.push(e) }));
-    t.mock.timers.tick(59_000);
+    timers.tick(59_000);
     assert.deepEqual(autos(), old, '一分钟之前不做');
-    t.mock.timers.tick(1_000);
+    timers.tick(1_000);
     await until(() => autos().length === 14 && !autos().includes(old[0]));
     const first = autos().at(-1);
     assert.ok(first);
     assert.ok(!old.includes(first), '做了一份新的');
     assert.equal(autos().length, 14, '超过 14 份清掉最早的');
     // 之后每小时看一次：24 小时内不重做
-    t.mock.timers.tick(3600_000);
+    timers.tick(3600_000);
     assert.equal(autos().at(-1), first);
     stopLast();
 
     // 配置了复制目录：本地这份还新鲜，不重做，只复制
     stops.push(scheduleDailyBackup({ dataDir: data, backupRoot: backups, copyDir: replica, copyKeep: 3 }));
-    t.mock.timers.tick(60_000);
+    timers.tick(60_000);
     await until(() => existsSync(join(replica, first)));
     assert.equal(autos().at(-1), first);
     stopLast();
@@ -283,16 +284,16 @@ test('自动备份调度：启动一分钟后做第一份；24 小时内不重�
     const blocked = join(dir, 'blocked');
     writeFileSync(blocked, '占住备份目录');
     stops.push(scheduleDailyBackup({ dataDir: data, backupRoot: blocked, onError: (e) => errors.push(e) }));
-    t.mock.timers.tick(60_000);
+    timers.tick(60_000);
     await until(() => errors.length > 0);
     assert.equal(autoBackupFailure()?.message, errors[0].message);
     rmSync(blocked);
-    t.mock.timers.tick(3600_000);
+    timers.tick(3600_000);
     await until(() => autoBackupFailure() === null);
     assert.equal(readdirSync(blocked).filter((n) => n.startsWith('auto-')).length, 1);
   } finally {
     stops.forEach((stop) => stop());
-    t.mock.timers.reset();
+    timers.reset();
     // Windows 上最后一次备份的文件句柄要等事件循环转几圈才放掉
     await until(() => {
       try {

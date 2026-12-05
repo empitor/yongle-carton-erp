@@ -1,3 +1,4 @@
+import { noAccounts } from '../../../tests/support/actor-fixture.js';
 import { sales } from '../../sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,7 +47,7 @@ type SentFrame = z.output<typeof sentFrame>;
 function setup(options: Partial<WecomOptions & BotConnectionOptions> = {}) {
   FakeSocket.all = [];
   const store = new Store(':memory:'),
-    inbox = new InboxService(store, ImportManager.importRecords(store)),
+    inbox = new InboxService(store, ImportManager.importRecords(store), noAccounts),
     clock = manualTimers();
   const bot = wecomBot({
     credentials: () => creds,
