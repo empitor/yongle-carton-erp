@@ -110,8 +110,9 @@ function view(r: DocumentRow, production: Production[], archived: boolean, start
 /**
  * 已确认完工按任务汇总（完工日期、合格数，千分整数）。
  * 传 taskIds 时只读挂在这些任务上的完工（按 flow_refs.task_id 找），结果与全量汇总里这些任务的部分相同。
+ * 单据列表圈“没办完的任务”（list-ids.ts 的 openIds）也按它合计，和任务视图的完工进度同一个口径。
  */
-function confirmedProduction(store: Store, taskIds?: readonly number[]) {
+export function confirmedProduction(store: Store, taskIds?: readonly number[]) {
   const groups = new Map<number, Production[]>();
   if (taskIds && !taskIds.length) return groups;
   for (const row of many(
@@ -159,17 +160,19 @@ const ofKind =
   <K extends FlowKind>(kind: K | undefined) =>
   (v: FlowDocView): v is FlowDocView<K> =>
     kind === undefined || v.kind === kind;
+const startedRow = rows.flow_refs.pick({ task_id: true });
 /** 生产任务的完工情况：已入库的完工、待入库的合格数、有完工登记（待入库或已入库）的任务；ids 给了只读这几张任务的 */
 function taskFacts(store: Store, taskIds: number[] | undefined) {
+  const startedSql =
+    "SELECT DISTINCT r.task_id FROM flow_refs r JOIN flow_documents d ON d.id=r.document_id WHERE r.task_id IS NOT NULL AND d.kind='production' AND d.status IN ('draft','confirmed')";
   return {
     production: confirmedProduction(store, taskIds),
     waiting: waitingGood(store, taskIds),
     started: new Set(
-      many(
-        store.db,
-        z.object({ task_id: z.number() }),
-        "SELECT DISTINCT r.task_id FROM flow_refs r JOIN flow_documents d ON d.id=r.document_id WHERE r.task_id IS NOT NULL AND d.kind='production' AND d.status IN ('draft','confirmed')",
-      ).map((r) => r.task_id),
+      (taskIds
+        ? many(store.db, startedRow, startedSql + ' AND r.task_id IN (SELECT value FROM json_each(?))', JSON.stringify(taskIds))
+        : many(store.db, startedRow, startedSql)
+      ).flatMap((r) => (r.task_id === null ? [] : [r.task_id])),
     ),
   };
 }

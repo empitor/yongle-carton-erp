@@ -3,20 +3,20 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { today } from '../../core/shared/index';
 import { flowStatusText, type FlowDocView } from '../shared/index.js';
 import { operationsForFlow } from '../../operations/shared/index.js';
+import { mondayOf } from './useFlowList';
 
 const weekNames = ['一', '二', '三', '四', '五', '六', '日'];
 type Task = FlowDocView<'task'>;
 /** 排产板上列的：没归档、待下达或已下达的生产任务（传进来的单据列表按种类认出任务） */
 const liveTask = (t: FlowDocView): t is Task => t.kind === 'task' && !t.archived && ['draft', 'confirmed'].includes(t.status);
 const unfinished = (t: Task) => t.progress < 100;
-function mondayOf(date: string) {
-  const day = new Date(date + 'T00:00:00Z').getUTCDay();
-  return operationsForFlow.shiftDate(date, -((day + 6) % 7));
-}
 
 type BoardProps = {
-  /** 生产任务（单据列表里种类是任务的那些） */
+  /** 生产任务：没做完的加上计划在这一周的（排产板读的那份，按种类认出任务） */
   tasks: readonly FlowDocView[];
+  /** 看的那一周的周一；换周由外面按新的一周重读 */
+  start: string;
+  setStart: (monday: string) => void;
   products: readonly { id: number; name: string }[];
   canEdit: boolean;
   open: (task: Task) => void;
@@ -24,10 +24,9 @@ type BoardProps = {
 };
 
 /** 排产板：按周看任务，拖到某天即改计划日期。只调整计划，不影响库存和实际记录。 */
-export default function ProductionBoard({ tasks, products, canEdit, open, reschedule }: BoardProps) {
+export default function ProductionBoard({ tasks, start, setStart, products, canEdit, open, reschedule }: BoardProps) {
   const current = today();
-  const [start, setStart] = useState(() => mondayOf(current)),
-    [dragging, setDragging] = useState<number | null>(null),
+  const [dragging, setDragging] = useState<number | null>(null),
     [over, setOver] = useState<string | null>(null);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => operationsForFlow.shiftDate(start, i)), [start]);
   const live = tasks.filter(liveTask);

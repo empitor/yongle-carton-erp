@@ -70,7 +70,7 @@ type OrderRelated = {
   /** 还在做的生产任务的进度 */
   production: (Pick<Task, 'id' | 'productId' | 'unit' | 'completed' | 'progress' | 'number'> & { planned: Task['quantity'] })[];
 };
-/** 采购单详情里的关联业务：到货记录（仓库台账的到货单，modules/flow/server/daily.ts 的 recordsFor）、库存品、关联订单 */
+/** 采购单详情里的关联业务：到货记录（仓库台账的到货单，modules/flow/server/daily.ts 的 records 按到货单编号读）、库存品、关联订单 */
 type PurchaseRelated = { arrivals: ArrivalDaily[]; stocks: StockItemView[]; orders: TrackedOrder[] };
 
 /** “关联记录”里的一条；view 只给界面算显示状态用 */

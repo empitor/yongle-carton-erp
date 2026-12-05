@@ -3,7 +3,7 @@ import type { Store } from '../../core/server/index.js';
 import { operationsReads, OperationsService } from '../../operations/server/index.js';
 
 /*
- * 按日期统计时要算上的已归档记录（今日页“本月接单”、经营概况、助手的经营概况）：归档只是把办完的收起来，
+ * 按日期统计时要算上的已归档记录（经营概况、助手的经营概况）：归档只是把办完的收起来，
  * 这段时间的统计照算；已归档的会越积越多，所以先按下单（采购）日期在 SQL 里圈出这段时间的编号，再按编号批量组装，
  * 不把全部历史读出来再筛。没归档的照旧整批读（实时的待办、待到货要用全部没归档的）。
  */

@@ -93,6 +93,22 @@ export function relatedPurchaseIds(db: DatabaseSync, { orderIds, purchaseId, sup
   ).map((r) => r.id);
 }
 
+const toOrder: PurchaseStatus = '待订货',
+  ordered: PurchaseStatus = '已订货';
+/**
+ * 今日页要的采购单编号（不含已归档的）：待订货的，已订货、预计 date 或更早到、还没到齐的。
+ * “还没到齐”按明细的已到货缓存（received_units，和订货单 open 同一个圈法）先圈，今日页再按完整视图核对剩余量。
+ */
+export function openPurchaseIds(store: Store, date: string): number[] {
+  return many(
+    store.db, purchaseIdRow,
+    `SELECT id FROM purchases WHERE id NOT IN (SELECT value FROM json_each(?)) AND (status=?
+        OR (status=? AND expected_date<=? AND id IN (SELECT purchase_id FROM purchase_lines WHERE received_units<quantity_units)))
+      ORDER BY id`,
+    JSON.stringify([...store.archivedIds('purchases')]), toOrder, ordered, date,
+  ).map((r) => r.id);
+}
+
 export function countPurchases(store: Store, { status, includeArchived }: { status: PurchaseStatus; includeArchived: boolean }): number {
   return count(
     store.db, 'SELECT COUNT(*) FROM purchases WHERE status=? AND id NOT IN (SELECT value FROM json_each(?))',

@@ -13,6 +13,7 @@ import { hasConfirmedReturn, readReturnLines, returnRows } from './documents/rea
 import {
   arrivalHeads, documentVersions, pendingCompletionVersions, referencingDocuments, sourceFileNames,
 } from './documents/document-lookups.js';
+import { orderDocuments } from './documents/order-documents.js';
 import { correctDocument, planCorrection } from './correction/correction.js';
 import { updateDocumentInfo } from './correction/document-info.js';
 import { ProductionCompletion } from './production/batch-completion.js';
@@ -23,6 +24,7 @@ export const flowReads = {
   returnRows, hasConfirmedReturn, readReturnLines, documentHeads, documentTexts, reversedArrivalLinks, documentsByIds,
   confirmedFacts, countConfirmed, parentLinks, relatedDocumentIds, arrivalSources, arrivalSourceStates, arrivalSourceFile, deliveryForExport,
   arrivalHeads, documentVersions, pendingCompletionVersions, referencingDocuments, sourceFileNames, inventoryConsistency,
+  orderDocuments,
 };
 
 export const flowSources = { insertSource, updateSourceDocument };

@@ -120,7 +120,7 @@ function scheduleUpkeep(store: Store, assistant: AssistantManager) {
   // 每日清理（启动五分钟后第一次，之后每小时看一次、满 24 小时再清，本机每天关机也能跑到）：
   // 清过期的防重复提交记录、导出文件内容（导出记录本身留着）和没转成单据的收件箱消息，保留天数是各清理函数自己的常量
   // OPERATION_REQUEST_KEEP_DAYS、EXPORT_FILE_KEEP_DAYS、INBOX_KEEP_DAYS；已删账号在助手里的对话、附件、记忆、设置；
-  // 最后把删掉数据后空出来的空间还给磁盘（按页计）。
+  // 最后把删掉数据后空出来的空间还给磁盘（按页计，分小段还、段间让出事件循环）。
   // 库正开着事务时整轮跳过，下个小时再看
   const stopCleanup = scheduleDailyCleanup(store, [
     { name: '过期的防重复提交记录', run: () => purgeOperationRequests(store) },

@@ -1,11 +1,10 @@
 import { fieldRegistry, quantityString } from '../../core/shared/index';
 import '../../sales/shared/index.js';
 import { operationsForFlow } from '../../operations/shared/index.js';
-import { type ArrivalDaily, type DeliveryDaily, type FlowDocView } from '../shared/index.js';
+import { flowLists, type ArrivalDaily, type DeliveryDaily, type FlowDocView } from '../shared/index.js';
 import type { CatalogLists } from './lookups-api';
 import { Facts, Section } from '../../core/web/index';
 import { ArrivalLines, DeliveryLines } from './DocLines';
-import { shipDate } from './flow-dates';
 import { flowSourceFileUrl } from './flow-api';
 
 /*
@@ -152,7 +151,7 @@ export function ArrivalSections({ d, record, data }: { d: FlowDocView<'arrival'>
 
 /** 送货单：送货明细（订单和发货进度）→ 基本信息（计划和实际发货、送达、联系人和地址）→ 出库流水。 */
 export function DeliverySections({ d, record, data }: { d: FlowDocView<'delivery'>; record?: DeliveryDaily; data: DetailData }) {
-  const shipped = shipDate(d);
+  const shipped = flowLists.shipDate(d);
   return (
     <>
       {record ? (

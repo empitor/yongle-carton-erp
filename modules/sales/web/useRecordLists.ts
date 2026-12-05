@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { salesForOperations, matchesProduct, orderMetrics, productIncomplete, productMetrics } from '../shared/index.js';
 import { salesRecordEntities } from '../shared/deletion-display.js';
 import type { RecordSort } from '../../core/shared/index';
-import { useResettingPage, useBusinessRevision, useLoad, LIST_PAGE_SIZE, type BusinessSlotTypes } from '../../core/web/index';
+import { useResettingPage, useBusinessRevision, useLoad, LIST_PAGE_SIZE, RecordKit, type BusinessSlotTypes } from '../../core/web/index';
 import { recordListQueries } from './record-filters';
 import { loadCustomers, loadOrders, loadProducts } from './list-api';
 import { useListFilters, type ListFilters } from './useListFilters';
@@ -30,8 +30,8 @@ const pagesReading = {
   products: ['products', 'orders', 'trash'],
   orders: ['orders', 'trash'],
 };
-/** 筛选、页码、排序连着改时等这么久再读，只读一次 */
-const READ_WAIT_MS = 180;
+/** 筛选、页码、排序连着改时等这么久再读，只读一次（前端基础共用的那一个） */
+const READ_WAIT_MS = RecordKit.READ_WAIT_MS;
 /** 还没读到时的空列表和统计：每次渲染给同一份（编辑窗按传入的列表变没变决定要不要自己读） */
 const noRows: never[] = [];
 const noOrderMetrics = orderMetrics([]),

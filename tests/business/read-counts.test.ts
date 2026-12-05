@@ -5,7 +5,7 @@ import { pageActor } from '../support/actor-fixture.js';
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { Store, localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
+import { localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
 import type { StockItemBaseView } from '../../modules/operations/shared/index.js';
 import { OperationsService } from '../../modules/operations/server/index.js';
 import { FlowService, flowActions } from '../../modules/flow/server/index.js';
@@ -17,6 +17,7 @@ import { saveDoc } from '../support/receive-fixture.js';
 import { stackActor as editorActor, stackFixture } from '../support/stack-fixture.js';
 import { DataManagementService } from '../../modules/admin/server/index.js';
 import { must } from '../support/read-result.js';
+import { planOf, readsOf } from '../support/sql-reads.js';
 
 const actor: Actor = pageActor({ id: 'perf-operator', name: '虚构测试操作员', permissions: ['business:edit'] });
 
@@ -28,28 +29,6 @@ const superActor = (): Actor => ({
 });
 
 const owner = () => localAdministratorActor(superActor());
-
-/** 运行 run 时发出的 SQL 语句和 run 的结果 */
-function sqlOf<T>(store: Store, run: () => T) {
-  const seen: string[] = [],
-    prepare = store.db.prepare.bind(store.db);
-  store.db.prepare = (sql: string) => {
-    seen.push(sql);
-    return prepare(sql);
-  };
-  try {
-    return { seen, result: run() };
-  } finally {
-    store.db.prepare = prepare;
-  }
-}
-/** 一句的查询计划（参数都填 fill，不执行） */
-const planOf = (store: Store, sql: string, fill: string | number = 1) =>
-  store.db
-    .prepare('EXPLAIN QUERY PLAN ' + sql)
-    .all(...Array<string | number>((sql.match(/\?/g) || []).length).fill(fill))
-    .map((r) => String(r.detail))
-    .join(' | ');
 
 test('数据管理改一条记录只按编号读选中的那条；本机管理员改订单只读挂着这张订单的送货单和生产任务，不组装全部记录', () => {
   const f = stackFixture(),
@@ -63,7 +42,7 @@ test('数据管理改一条记录只按编号读选中的那条；本机管理�
       if (o.lines[0].productId === f.pa.id)
         saveDoc(f.flow, 'delivery', { date: '2026-10-06', customerId: f.customer.id, lines: [{ orderId: o.id, orderLineId: o.lines[0].id, stockId: f.fa.id, quantity: '10' }] }, editorActor);
     }
-    const record = (run: () => void) => sqlOf(f.store, run).seen;
+    const record = (run: () => void) => readsOf(f.store, run).seen;
     const command = (module: string, row: { id: number; version: number }, patch: Record<string, unknown>) => ({
       requestId: randomUUID(),
       module,
@@ -102,12 +81,12 @@ test('读一张订单、读全部订单：语句条数不随订单量增长，�
     try {
       const created = seedBulkOrders(f.store, f.customer.id, f.pa.id, n);
       seedBulkDeliveries(f.store, f.customer.id, f.fa.id, created.filter((item) => item.orderId % 2 === 1));
-      const one = sqlOf(f.store, () => assert.equal(trackedOrder(f.store, 1)?.lines[0].shippedQuantity, 1)).seen;
+      const one = readsOf(f.store, () => assert.equal(trackedOrder(f.store, 1)?.lines[0].shippedQuantity, 1)).seen;
       for (const sql of one) assert.doesNotMatch(planOf(f.store, sql), /SCAN (flow_documents|flow_refs|order_lines)\b/, sql);
-      const ordinary = sqlOf(f.store, () => sales(f.store).orders());
+      const ordinary = readsOf(f.store, () => sales(f.store).orders());
       assert.equal(ordinary.result.length, n);
       assert.equal(ordinary.seen.some((sql) => /flow_documents|purchases|purchase_lines/.test(sql)), false);
-      const all = sqlOf(f.store, () => assert.equal(trackOrders(f.store, ordinary.result).length, n)).seen;
+      const all = readsOf(f.store, () => assert.equal(trackOrders(f.store, ordinary.result).length, n)).seen;
       assert.equal(all.length, 2, '一批订单只查一次送货、一次订料');
       assert.deepEqual(sales(f.store).ordersByIds([1, n], true).map((o) => o.id).sort((a, b) => a - b), [1, n]);
       return [one.length, all.length];

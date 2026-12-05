@@ -1,10 +1,9 @@
-// 单据页不渲染的纯函数（modules/flow/web/flow-words.ts、flow-dates.ts、flow-prefill.ts、lookups.ts、modules/core/web/quantity-sum.ts、modules/flow/shared/task-progress.ts）：
+// 单据页不渲染的纯函数（modules/flow/web/flow-words.ts、modules/flow/shared/flow-list.ts 的日期判断、flow-prefill.ts、lookups.ts、modules/core/web/quantity-sum.ts、modules/flow/shared/task-progress.ts）：
 // 日期、状态叫法和色调、办完的提示、合计、新建走哪个窗口、要读哪些档案、任务还差多少。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flowStatusTone } from '../web/FlowDetails.js';
-import { flowForOverview, flowStatusChoices, flowStatusText, flowForAssistant, completableTask, taskLeftUnits } from '../shared/index.js';
-import { flowOverdue, shipDate } from '../web/flow-dates.js';
+import { flowForOverview, flowLists, flowStatusChoices, flowStatusText, flowForAssistant, completableTask, taskLeftUnits } from '../shared/index.js';
 import { flowStatusTone as warehouseTone } from '../web/status-tone.js';
 import { sumByUnit } from '../../core/web/index.js';
 import { actionNotice, previewChangedMessage, savedMessage } from '../web/flow-words.js';
@@ -13,16 +12,16 @@ import { lookupNeedKey } from '../web/lookups.js';
 
 test('送货的实际发货日就是出库那天；待送货不是灰字；业务页面不说“冲销”', () => {
   const doc = { kind: 'delivery', status: 'confirmed', date: '2026-11-01', shippedAt: '2026-11-03T02:00:00.000Z' };
-  assert.equal(shipDate(doc), '2026-11-03');
+  assert.equal(flowLists.shipDate(doc), '2026-11-03');
   const pending = { kind: 'delivery', status: 'draft', date: '2026-11-01' };
-  assert.equal(shipDate(pending), '');
+  assert.equal(flowLists.shipDate(pending), '');
   assert.notEqual(flowStatusTone({ kind: 'delivery', status: 'draft' }), 'neutral');
   assert.notEqual(warehouseTone('待送货'), 'neutral');
   assert.notEqual(warehouseTone('待入库'), 'neutral');
   assert.equal(flowStatusText({ kind: 'delivery', status: 'reversed' }), '已撤销');
   assert.equal(flowStatusText({ kind: 'arrival', status: 'confirmed' }), '已入库');
-  assert.equal(flowOverdue({ kind: 'delivery', status: 'draft', date: '2000-01-01', plannedDate: '2000-01-01' }), true);
-  assert.equal(flowOverdue({ kind: 'delivery', status: 'confirmed', date: '2000-01-01', plannedDate: '2000-01-01' }), false);
+  assert.equal(flowLists.overdue({ kind: 'delivery', status: 'draft', date: '2000-01-01', plannedDate: '2000-01-01' }), true);
+  assert.equal(flowLists.overdue({ kind: 'delivery', status: 'confirmed', date: '2000-01-01', plannedDate: '2000-01-01' }), false);
 });
 
 test('单据状态筛选（matchesFlowStatus）：按界面叫法比，不认存的英文状态；没选状态全都算', () => {
@@ -109,11 +108,11 @@ test('新建任务、完工、送货不走单据编辑窗；要读哪些档案�
   // 新建只剩没有采购单的到货；安排生产、登记完工、安排送货各有自己的窗口，单据编辑窗只装已有的单据
   for (const kind of ['delivery', 'task', 'production'] as const) assert.throws(() => flowDocumentFor(kind, undefined), /请用“/, kind);
   assert.equal(flowDocumentFor('arrival', undefined).lines.length, 1);
-  // 要读哪些档案：编辑窗要最新的；生产任务列表本身就是任务清单时不读任务
-  const base = { kind: 'task' as const, editorKind: null, batch: false, view: null, showBoard: false, unnamed: [], tasksFromRows: false };
+  // 要读哪些档案：编辑窗要最新的；登记完工要最新的任务（生产任务列表分页了，不拿它当任务清单）
+  const base = { kind: 'task' as const, editorKind: null, batch: false, view: null, showBoard: false, unnamed: [] };
   assert.equal(lookupNeedKey({ ...base, editorKind: 'delivery' }), 'customers!,items!,orders!,products!');
   assert.equal(lookupNeedKey({ ...base, unnamed: [{ productId: 1 }] }), 'products');
-  assert.equal(lookupNeedKey({ ...base, batch: true, tasksFromRows: true }), 'items!,products!');
+  assert.equal(lookupNeedKey({ ...base, batch: true }), 'items!,products!,tasks!');
   assert.equal(lookupNeedKey(base), '');
   // 保存后的提示
   assert.equal(savedMessage({ kind: 'arrival', pageKind: 'arrival', editor: {}, result: { number: 'DH-虚构-1' } }), '已登记到货 DH-虚构-1，待核对入库。');

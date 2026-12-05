@@ -17,7 +17,7 @@ import type { ToolPlan } from '../plan-rules.js';
 import { positive, type ToolContext } from './context.js';
 import { planTool } from './define.js';
 import { inSavepoint, rehearse } from '../../../core/server/index.js';
-import { moduleSchema, recordRow, recordVersion } from './modules.js';
+import { moduleSchema, recordRow, recordRowsByIds, recordVersion } from './modules.js';
 
 /** 一次批量归档、恢复最多几条 */
 const BATCH_MAX = 100;
@@ -100,9 +100,11 @@ export const recordLifecycleTools = [
 ];
 
 function buildDelete(ctx: ToolContext, tool: string, v: z.output<typeof deleteInput>, actor: Actor): ToolPlan {
-  // 能删什么和人工一样由删除服务判断：草稿有编辑权限就能删，其余要超级管理员模式
-  const before = (v.ids ?? (v.id === undefined ? [] : [v.id])).map((id) => {
-    const row = recordRow(ctx, v.module, actor, true, id);
+  // 能删什么和人工一样由删除服务判断：草稿有编辑权限就能删，其余要超级管理员模式。选中的几条按编号一次读
+  const ids = v.ids ?? (v.id === undefined ? [] : [v.id]),
+    rows = recordRowsByIds(ctx, v.module, actor, true, ids);
+  const before = ids.map((id, i) => {
+    const row = rows[i];
     if (!row) throw new AppError('记录不存在：编号 ' + id + '。', 404);
     return row;
   });

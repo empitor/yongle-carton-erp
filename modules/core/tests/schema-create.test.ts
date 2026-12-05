@@ -214,7 +214,7 @@ test('建新库失败：建了一半的表全部退回，抛中文的 SchemaErro
   }
 });
 
-test('删掉数据后空出来的空间能还给磁盘：页数和文件都变小；正开着事务时不做，内存库和关掉的库跳过', () => {
+test('删掉数据后空出来的空间能还给磁盘：页数和文件都变小；正开着事务时不做，内存库和关掉的库跳过', async () => {
   const w = workspace('erp-schema-reclaim-');
   /** 写入一批虚构内容再删掉，返回空出来多少页。用自己的临时表，不依赖业务表长什么样 */
   const fillAndDelete = (db: DatabaseSync) => {
@@ -233,16 +233,16 @@ test('删掉数据后空出来的空间能还给磁盘：页数和文件都变�
     const store = new Store(w.path);
     try {
       const db = store.db;
-      assert.equal(store.reclaimSpace(), 0, '新建的库没有空闲页');
+      assert.equal(await store.reclaimSpace(), 0, '新建的库没有空闲页');
       const free = fillAndDelete(db);
       assert.ok(free > 100, '删掉的数据占的页都成了空闲页');
       const before = { pages: Number(one(db, 'page_count')), bytes: statSync(w.path).size };
       // 正开着事务：这次不做，留到下一次
       db.exec('BEGIN');
-      assert.equal(store.reclaimSpace(), 0);
+      assert.equal(await store.reclaimSpace(), 0);
       db.exec('ROLLBACK');
       assert.equal(Number(one(db, 'freelist_count')), free);
-      assert.equal(store.reclaimSpace(), free, '返回还了多少页');
+      assert.equal(await store.reclaimSpace(), free, '返回还了多少页');
       assert.equal(Number(one(db, 'freelist_count')), 0);
       const pages = Number(one(db, 'page_count'));
       assert.ok(pages <= before.pages - free, `页数从 ${before.pages} 降到 ${pages}`);
@@ -250,16 +250,16 @@ test('删掉数据后空出来的空间能还给磁盘：页数和文件都变�
       assert.equal(statSync(w.path).size, pages * Number(one(db, 'page_size')));
       assert.ok(statSync(w.path).size < before.bytes);
       assert.deepEqual(db.prepare('PRAGMA quick_check').all().map((row) => ({ ...row })), [{ quick_check: 'ok' }]);
-      assert.equal(store.reclaimSpace(), 0, '没有空闲页了');
+      assert.equal(await store.reclaimSpace(), 0, '没有空闲页了');
     } finally {
       store.close();
     }
-    assert.equal(store.reclaimSpace(), 0, '库已经关了：不报错');
+    assert.equal(await store.reclaimSpace(), 0, '库已经关了：不报错');
     const memory = new Store(':memory:');
     try {
       const free = fillAndDelete(memory.db);
       assert.ok(free > 100);
-      assert.equal(memory.reclaimSpace(), 0, '内存库没有文件可还');
+      assert.equal(await memory.reclaimSpace(), 0, '内存库没有文件可还');
       assert.equal(Number(one(memory.db, 'freelist_count')), free);
     } finally {
       memory.close();

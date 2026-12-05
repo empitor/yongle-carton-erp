@@ -12,15 +12,10 @@ function purchaseRelated(store: Store, id: number) {
   /** 到货记录的一行是不是这张采购单的：记着这张采购单，或挂在它的某条明细上（到货记录的行用 lineId 指采购明细） */
   const ofPurchase = (l: { purchaseId: number | null; lineId: number | null }) =>
     l.purchaseId === id || lineIds.some((lineId) => lineId === l.lineId);
-  const daily = new WarehouseDaily(store),
-    heads = daily.heads('arrival');
-  // 只组装明细里出现这张采购单明细的到货单（关联表 flow_refs 的 purchase_line_id，单据每次保存都重写）
-  const flowIds = new Set(flowReads.referencingDocuments(store, 'arrival', 'purchase_line_id', lineIds));
-  const arrivals = daily
-    .recordsFor(
-      'arrival',
-      heads.filter((h) => typeof h.flowId === 'number' && flowIds.has(h.flowId)),
-    )
+  // 只组装明细里出现这张采购单明细的到货单（关联表 flow_refs 的 purchase_line_id，单据每次保存都重写），已归档的不列
+  const flowIds = flowReads.referencingDocuments(store, 'arrival', 'purchase_line_id', lineIds);
+  const arrivals = new WarehouseDaily(store)
+    .records('arrival', undefined, { flowIds })
     .filter((r) => r.lines.some(ofPurchase));
   return {
     arrivals,
@@ -34,7 +29,7 @@ function orderRelated(store: Store, id: number) {
   const order = sales(store).order(id, true);
   if (!order) return null;
   const flow = new FlowService(store), ops = new OperationsService(store);
-  const tasks = flow.list('task', true, undefined, flowReads.referencingDocuments(store, 'task', 'order_id', [id])).filter((t) => t.orderIds.includes(id));
+  const [{ tasks, deliveries }] = flowReads.orderDocuments(store, [id]);
   const productions = flow
     .list('production', true, undefined, flowReads.referencingDocuments(store, 'production', 'task_id', tasks.map((t) => t.id)))
     .filter((p) => tasks.some((t) => t.id === p.taskId));
@@ -46,9 +41,7 @@ function orderRelated(store: Store, id: number) {
     marks: new MarkService(store).listForProducts(order.lines.map((l) => l.productId)),
     tasks,
     productions,
-    deliveries: flow
-      .list('delivery', true, undefined, flowReads.referencingDocuments(store, 'delivery', 'order_id', [id]))
-      .filter((d) => d.lines.some((l) => l.orderId === id)),
+    deliveries,
     purchases: ops.views.purchases(true, purchaseIds),
     stocks: ops.views.items(false, stockIds).filter((s) => s.kind === 'finished' && order.lines.some((l) => l.productId === s.productId)),
     production: tasks

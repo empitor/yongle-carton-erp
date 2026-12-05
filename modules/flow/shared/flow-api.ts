@@ -1,5 +1,6 @@
 import type { z } from 'zod';
-import type { ArchiveResult, Empty, recordArchiveInputSchema } from '../../core/shared/index.js';
+import type { ArchiveResult, Empty, pagingSchema, recordArchiveInputSchema } from '../../core/shared/index.js';
+import type { ListResult } from '../../sales/shared/index.js';
 import type { FlowKind } from './flow-kinds.js';
 import type {
   arrivalCorrectionPreviewSchema,
@@ -17,6 +18,7 @@ import type {
   productionCorrectionViewSchema,
 } from './flow-correction-views.js';
 import type { FlowDocView } from './flow-document.js';
+import type { flowLists } from './flow-list.js';
 import type {
   arrivalRecordsQuerySchema,
   completionExecuteSchema,
@@ -46,6 +48,8 @@ import type { StockBatchesResponse } from '../../operations/shared/index.js';
  */
 
 type ReturnView = z.output<typeof purchaseReturnViewSchema>;
+/** 单据列表的查询参数（规则在 flow-requests.ts，筛法在 flow-list.ts） */
+type FlowListQuery = z.input<typeof flowListQuerySchema>;
 /** 一种单据的保存：单据内容（各自的录入规则）加上请求号和打开时的版本 */
 type SaveBody<S extends z.ZodType> = z.input<S> & z.input<typeof flowSaveRequestSchema>;
 /** 新建：到货、生产任务、送货（完工只走登记完工） */
@@ -91,7 +95,15 @@ type ReturnsApi = {
 
 /** 只看的：单据列表、成品批次、到货记录、仓库台账、单张单据 */
 type ReadApi = {
-  'GET /flow': { query?: z.input<typeof flowListQuerySchema>; response: FlowDocView[] };
+  'GET /flow': { query?: FlowListQuery; response: FlowDocView[] };
+  /**
+   * 分页并带页头统计（单据页、归档页、到货送货的“已归档”档）；不给 page 回筛出来的全部（排产板）。
+   * filteredRecords 是筛出来的张数；totalRecords 是这一档（待处理、全部、已归档）没搜索、没按状态和日期筛之前的张数。
+   */
+  'GET /flow?withMetrics=1': {
+    query?: FlowListQuery & z.input<typeof pagingSchema>;
+    response: ListResult<FlowDocView, ReturnType<typeof flowLists.metrics>>;
+  };
   'GET /flow/stock-batches/:id': { query?: z.input<typeof stockBatchesQuerySchema>; response: StockBatchesResponse };
   'GET /flow/arrival-records': { query?: z.input<typeof arrivalRecordsQuerySchema>; response: ArrivalRecord[] };
   'GET /flow/daily': { query: z.input<typeof dailyQuerySchema>; response: WarehouseDailyResult };

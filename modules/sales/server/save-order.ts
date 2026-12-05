@@ -54,7 +54,7 @@ function saveMaintenanceOrder(store: Store, input: OrderInput, edit: OrderEdit, 
     // 前面的连带操作可能已经改变这张订单的版本。
     const current = sales(store).order(id, true) ?? notFound(ORDER_NOT_FOUND);
     const updated = writeOrder(store, input, { id, version: current.version, includeArchived: true, checkEdit });
-    // 由单据流转核对连带结果并重算进度、到货数、库存余额和订单金额。
+    // 由单据流转核对连带结果并重算受影响订单的进度。
     flow.finishOrderEdit(store, before, updated, actor);
     return requireTrackedOrder(store, id, true);
   });
