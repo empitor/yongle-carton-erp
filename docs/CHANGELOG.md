@@ -97,6 +97,7 @@
 - 苹果 Safari 上用拼音打字，回车选字上屏时，可搜索的下拉框不再选中第一项，全局搜索也不再直接打开第一条。
 - **深色主题下打印也是白纸黑字：** 打印一律按浅色排，选中的行、冻结的列、状态标签不再带深色底。
 - AI 导入识别结果里“拿不准”（黄）和“助手改过”（紫）的格子，下面那道彩色下划线又显示出来了，格子高度不变。
+- 浅色主题的绿色（成功）压深一点，鼠标停着的表格行上，绿色状态标签的字也看得清。
 
 ### Windows 客户端和安卓 App
 
@@ -137,7 +138,7 @@
 - 样式：删掉一批在任何情况下都被别的规则盖住的旧样式（约 20 处，`records-2.css` 连引入删掉，样式比对无差异）；AI 导入格子的标记搬进 `modules/import/web/ai-import-lines-2.css` 排在窗口输入框样式之后；“减少动态效果”全站只在 `modules/core/web/tokens.css` 一处关，stylelint 拦别处再写（样例 `tests/checks/css-reduced-motion.test.mjs`）；数据管理窗口和页面列表在 `modules/core/web/list-layout-5.css` 并写的六对合成一句；删掉被后面规则完全盖住、从不生效的旧规则四十多段，财务另删 12 条（样式比对无差异）；详情最窄宽度起名 `--panel-min-w`；返回键登记（`modules/core/web/back-layers.ts`）按开的先后在渲染时取号，加 `abovePage`；`RecordAction` 加 `pressed`（开关式按钮读屏念“已按下”）。
 - 检查：前端手写公共件改由代码检查 `local/use-ui-kit` 拦（取代 `tests/checks/ui-kit.test.ts` 里的正则，多认 `className={'form-error'}`、`cn('error')` 这类），`tests/checks/ui-kit.test.ts` 另拦 `Hint` 带 `role="alert"`；stylelint 新规则 `erp/spacing-function-length` 拦间距属性里 `calc()`、`max()` 这类函数中写死的长度（样例 `tests/checks/css-spacing.test.mjs`）；`tests/checks/css-modules.test.ts` 要求装配层（`src/`）样式只写装配和基础的类名，确实跨模块的几条登记在 `src/cross-module.css`；项目自写的检查报错都写明为什么、改成什么、看哪份文档；文档路径检查扩到光写的文件名、“文件的名字”和外壳文档；新加删除规则只经 `loadWithDeletionRules` 加载、测试引的脚本配 `.d.mts` 两条检查；栏目引用和编辑窗输入框上限两条检查改成真取数比对；新检查 `tests/checks/test-own-tables.test.ts` 拦测试里的 SQL 碰别家的表，测试改经表主人的出口或主人夹具拿数据（账号、单据导出、收件箱新加了主人夹具），零散建档换成 `businessBase`。
 - 界面实测：预览和 `npm run test:ui` 的实例和服务器上一样开部署模式，从域名访问经替身 Caddy；临时目录用完就删，被强行结束留下的下次启动时清；无障碍检查扫样式比对登记的页面和状态、分三组并行；两个近 500 行的流程按场景拆开；样式比对（`scripts/ui-check/style-compare.mjs`）加了别的元素悬停和打印两类状态，起实例最多等 180 秒。
-- 检查和实测补充：新检查 `tests/checks/money-heads.test.ts` 查全站金额列头带“（元）”（取代财务那条只认两种列的）；界面实测 operations 组加 `order-export`（订货单导出时被改要重读、已订货混选、整份重新导出，助手导出自动下载、文件过期、导出订货单确认后才改状态），`scripts/ui-check/flow-web.mjs` 不再绕开新会话的问题；真实模型套件加“从收件新建订单”一题；写长文件的提醒钩子也管 `modules/`。
+- 检查和实测补充：新检查 `tests/checks/money-heads.test.ts` 查全站金额列头带“（元）”（取代财务那条只认两种列的）；界面实测 operations 组加 `order-export`（订货单导出时被改要重读、已订货混选、整份重新导出，助手导出自动下载、文件过期、导出订货单确认后才改状态），`scripts/ui-check/flow-web.mjs` 不再绕开新会话的问题；真实模型套件加“从收件新建订单”一题；写长文件的提醒钩子也管 `modules/`；无障碍检查扫完打印状态切回屏幕再扫下一个，“打印-助手面板”先准备好带卡片的对话；`scripts/ui-check/flow-enter-send.mjs` 等输入框和面板大小稳定了再量；模块基线检查一次读齐主线上的几份基线、少起 git 进程，`tests/checks/module-baseline.test.ts` 单跑从贴着 1 秒线降到约 0.3 秒。
 - 助手真实模型套件（`scripts/ui-check/real-suite.mjs`）题库加到 220 道（不该动手的闲聊、只问不办不出卡片、附件到期重传、删会话删远端文件、先查系统再上网等），结尾打印账户余额差额，`--rejudge` 也重算只看记录的判定；冒烟的最短对话改成原样照抄、一字不差才过；按账号列工具改读 `GET /api/assistant` 的 `tools`（删掉 `GET /api/assistant/tools`），`tests/checks/real-suite-routes.test.ts` 不连模型查套件写死的地址服务端都挂着。全部题和高风险写入题在真实 DeepSeek 上连跑 3 轮都通过。
 - 安卓 App 的更新包地址只收 https，测试版另许 127.0.0.1、localhost 的 http（按系统网络安全配置，判断在 `WebRules.permittedWeb`）；测试页显示网页读到的安全区，真机验证脚本多一项观察。
 - 发布和测试工具：`npm run schema:dump` 不再在最后报错，打印跳过第 20 版快照；新加 `scripts/verify-package-local.mjs` 不打包在本机跑验包，验包脚本核对恢复后数据真回来、重置密码后原密码失效；共用同一份类型检查程序的几份测试排同一组；Windows CMD 启动器测试满载时不再误报；保护真实数据的钩子补上几种绕法（写成脚本再跑、从文件读地址、借 `PAGER` 这类变量跑别的程序）。依赖 `ws` 升到 8.23.1、`typescript-eslint` 升到 8.74、`cross-spawn`（锁文件）升到 7.1.2。

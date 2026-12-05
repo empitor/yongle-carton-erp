@@ -28,9 +28,44 @@ const measureRow = (page) =>
     };
   });
 const near = (a, b) => Math.abs(a - b) < 0.5;
+/** 最多等几帧（约 2 秒）发送那一排停下来 */
+const SETTLE_FRAMES = 120;
+
+/**
+ * 等发送那一排停下来再量：输入框按内容、按宽度重设高度要到下一次排版时才做完（ComposerInput.tsx 的 ResizeObserver；
+ * 刚打开时面板还没撑开，先按窄宽度量出好几行高，排版后才缩回一行），连着三帧输入框和面板的大小不变才算停下。
+ * 一直在变（超过 SETTLE_FRAMES 帧）报错，不硬量。
+ */
+async function rowSettled(page, tag) {
+  const settled = await page.evaluate(
+    (limit) =>
+      new Promise((done) => {
+        const size = () => {
+          const box = document.querySelector('[data-global-assistant] .ga-compose textarea')?.getBoundingClientRect();
+          const panel = document.querySelector('[data-global-assistant] .ga-panel')?.getBoundingClientRect();
+          return [box?.width, box?.height, panel?.width].join('×');
+        };
+        let last = size(),
+          same = 0,
+          frames = 0;
+        const tick = () => {
+          const now = size();
+          same = now === last ? same + 1 : 0;
+          last = now;
+          if (same >= 3) return done(true);
+          if (++frames > limit) return done(false);
+          window.requestAnimationFrame(tick);
+        };
+        window.requestAnimationFrame(tick);
+      }),
+    SETTLE_FRAMES,
+  );
+  if (!settled) fail(tag + '发送那一排 ' + SETTLE_FRAMES + ' 帧里一直在变，没停下来');
+}
 
 /** 空着时五样一样高、顶边底边对齐，提示字一行放得下；返回一行的高度 */
 async function rowAligned(page, tag) {
+  await rowSettled(page, tag);
   const { items, hintWidth, room } = await measureRow(page);
   const [first] = items;
   const off = items.filter((i) => !near(i.top, first.top) || !near(i.bottom, first.bottom) || !near(i.height, first.height));
@@ -44,7 +79,7 @@ async function rowAligned(page, tag) {
 /** 输了三行字输入框长高，另外四样不变、贴底；清空后缩回一行 */
 async function rowGrows(page, tag, box, row) {
   await box.fill('虚构一\n虚构二\n虚构三');
-  await page.waitForTimeout(200);
+  await rowSettled(page, tag + '三行字时');
   const { items } = await measureRow(page);
   const input = items.find((i) => i.name === '给小甬小勒的消息');
   const others = items.filter((i) => i !== input);
@@ -56,7 +91,7 @@ async function rowGrows(page, tag, box, row) {
 }
 
 async function rowShrunk(page, tag, row) {
-  await page.waitForTimeout(200);
+  await rowSettled(page, tag);
   const { items } = await measureRow(page);
   const input = items.find((i) => i.name === '给小甬小勒的消息');
   if (!near(input.height, row)) fail(tag + '输入框没缩回一行：' + input.height);

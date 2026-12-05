@@ -94,6 +94,9 @@ async function matchKnown(violations) {
 async function scan(name, prepare, close) {
   plannedScans++;
   await step(page, name, async () => {
+    // 打印的状态（style-scenes-more.mjs 的 printScenes）换成了打印媒体，扫下一个之前换回屏幕；
+    // 不换的话后面扫的都按打印排（白纸，深色的字落在白底上；助手面板打印时藏起来，等不到）
+    await page.emulateMedia({ media: null });
     await prepare();
     const violations = await a11yViolations(page);
     const matches = await matchKnown(violations);
@@ -142,10 +145,10 @@ const phoneOnly = (scene) => !!scene.modes?.every((mode) => mode.startsWith('mob
 const phoneScenes = (scene) => !financeSubTab(scene) && (/^(页面|新建窗)-/.test(scene.id) || phoneOnly(scene));
 const darkScenes = (scene) => !financeSubTab(scene) && /^(页面|新建窗|详情|全局|助手)-/.test(scene.id);
 
-// 助手卡片的两个状态要一段带确认卡片的对话：和样式比对准备阶段同一个动作（只出卡片，不点确认）。
-// 卡片过一阵就过期，所以每一遍都先准备、先扫这两个
+// 助手卡片的两个状态和助手面板的打印样子（style-scenes-more.mjs 里都是打开助手、等“查看修改内容并确认”）要一段带确认卡片的对话：
+// 和样式比对准备阶段同一个动作（只出卡片，不点确认）。哪一片分到其中一个就先准备；卡片过一阵就过期，所以每一遍都先准备、先扫这几个
 const [, assistantCard] = setupActions.find(([name]) => name === '助手留一段对话');
-const needsCard = (scene) => scene.id.startsWith('助手-');
+const needsCard = (scene) => scene.id.startsWith('助手-') || scene.id === '打印-助手面板';
 
 /** 第几片（从 0 起）和轮到第几个：每片按同一顺序走完整张清单，第 n 个要扫的页面归第 n % 3 片 */
 let shardIndex = 0;

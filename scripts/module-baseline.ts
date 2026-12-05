@@ -14,7 +14,7 @@ import {
   mainCommits,
   parseBaselineArgs,
   readBaseline,
-  trustedAt,
+  trustedBaselines,
   trustedProblems,
   writeBaseline,
   type Baseline,
@@ -83,8 +83,8 @@ const CHECK_NAMES = ['own-tables', 'core-clean', 'own-apis', 'exports', ...Objec
 const action = parseBaselineArgs(process.argv.slice(2), CHECK_NAMES);
 const results = await measure();
 console.log(summary(results));
-const mains = mainCommits();
-const trusted = new Map(results.map((r) => [r.check, mains.map((m) => movedTrusted(trustedAt(m, baselinePath(r.check))))]));
+const read = trustedBaselines(mainCommits(), results.map((r) => baselinePath(r.check)));
+const trusted = new Map(results.map((r, i) => [r.check, read[i].map((t) => movedTrusted(t))]));
 if (action.mode !== 'check') {
   for (const [check] of runWrites(results, action, trusted)) {
     console.log((action.mode === 'init' ? '按现在的生成：' : '已改小：') + baselinePath(check));

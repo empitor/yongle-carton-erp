@@ -204,28 +204,96 @@ const gitRaw = (args: string[], cwd?: string) =>
   execFileSync('git', ['--no-replace-objects', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const gitError = (e: unknown) => (e instanceof Error ? e.message.split('\n')[0] : String(e));
 
-/** 有哪几条主线，各指向哪个提交（禁用替换对象）：逐条问，确实没有的跳过，损坏或读不出来的整个报错 */
-export function mainCommits(cwd?: string): { ref: string; commit: string }[] {
-  return MAIN_REFS.flatMap((ref) => {
+type MainCommit = { ref: string; commit: string };
+
+/** 有哪几条主线，各指向哪个提交（禁用替换对象）：逐条问有没有，确实没有的跳过，损坏或读不出来的整个报错；有的一次解析成提交 */
+export function mainCommits(cwd?: string): MainCommit[] {
+  const refs = MAIN_REFS.filter((ref) => {
     try {
       gitRaw(['show-ref', '--exists', FULL_REFS[ref]], cwd);
+      return true;
     } catch (e) {
-      if (typeof e === 'object' && e !== null && 'status' in e && e.status === REF_MISSING) return [];
+      if (typeof e === 'object' && e !== null && 'status' in e && e.status === REF_MISSING) return false;
       throw new Error('读主线引用 ' + ref + ' 失败（' + gitError(e) + '），确认不了主线上登记的基线');
     }
-    return [{ ref, commit: gitRaw(['rev-parse', '--verify', FULL_REFS[ref] + '^{commit}'], cwd).trim() }];
   });
+  if (!refs.length) return [];
+  const commits = gitRaw(['rev-parse', ...refs.map((ref) => FULL_REFS[ref] + '^{commit}')], cwd).trim().split('\n');
+  if (commits.length !== refs.length) throw new Error('读主线引用 ' + refs.join('、') + ' 失败（解析出 ' + commits.length + ' 个提交）');
+  return refs.map((ref, i) => ({ ref, commit: commits[i] }));
 }
 
-/** 一条主线上的这份基线（禁用 git replace 替换对象）：ls-tree 成功且没列出来才算“确实没有”，读失败、格式不对都算读不出来 */
-export function trustedAt({ ref, commit }: { ref: string; commit: string }, path: string, cwd?: string): TrustedBaseline {
-  try {
-    if (!gitRaw(['ls-tree', '--name-only', commit, '--', path], cwd).trim()) return { ref, state: 'absent' };
-    return { ref, state: 'present', baseline: parseBaseline(gitRaw(['show', commit + ':' + path], cwd), ref + ':' + path) };
-  } catch (e) {
-    return { ref, state: 'unreadable', why: gitError(e) };
+/** 一次 cat-file --batch 读出几个“提交:路径”的内容（禁用替换对象）；不是文件、读不到的回原因 */
+function catFiles(names: string[], cwd?: string): Map<string, { text: string } | { why: string }> {
+  const out = execFileSync('git', ['--no-replace-objects', 'cat-file', '--batch'], {
+    cwd,
+    input: names.map((n) => n + '\n').join(''),
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const read = new Map<string, { text: string } | { why: string }>();
+  let at = 0;
+  for (const name of names) {
+    const end = out.indexOf(0x0a, at);
+    if (end < 0) throw new Error('git cat-file 的输出不完整');
+    const header = out.toString('utf8', at, end);
+    at = end + 1;
+    const head = /^[0-9a-f]+ (\w+) (\d+)$/.exec(header);
+    if (!head) {
+      read.set(name, { why: header });
+      continue;
+    }
+    const size = Number(head[2]);
+    read.set(name, head[1] === 'blob' ? { text: out.toString('utf8', at, at + size) } : { why: name + ' 不是文件（' + head[1] + '）' });
+    at += size + 1;
   }
+  return read;
 }
+
+/**
+ * 几条主线上的几份基线（禁用 git replace 替换对象），回 [第几份][第几条主线]。每条主线一次 ls-tree、全部内容一次 cat-file：
+ * ls-tree 成功且没列出来才算“确实没有”，读失败、格式不对都算读不出来
+ */
+export function trustedBaselines(mains: MainCommit[], paths: string[], cwd?: string): TrustedBaseline[][] {
+  const listed = new Map(
+    mains.map(({ commit }): [string, Set<string> | { why: string }] => {
+      try {
+        return [commit, new Set(gitRaw(['ls-tree', '-z', '--name-only', commit, '--', ...paths], cwd).split('\0'))];
+      } catch (e) {
+        return [commit, { why: gitError(e) }];
+      }
+    }),
+  );
+  // 列出了这个路径本身，或它下面的（几个路径一起问时，是目录的会被展开）
+  const inTree = (names: Set<string>, path: string) => names.has(path) || [...names].some((n) => n.startsWith(path + '/'));
+  const wanted = [...new Set(mains.flatMap(({ commit }) => paths.flatMap((path) => {
+    const names = listed.get(commit);
+    return names instanceof Set && inTree(names, path) ? [commit + ':' + path] : [];
+  })))];
+  let contents: Map<string, { text: string } | { why: string }> | { why: string } = new Map();
+  try {
+    if (wanted.length) contents = catFiles(wanted, cwd);
+  } catch (e) {
+    contents = { why: gitError(e) };
+  }
+  return paths.map((path) =>
+    mains.map(({ ref, commit }): TrustedBaseline => {
+      const names = listed.get(commit);
+      if (!(names instanceof Set)) return { ref, state: 'unreadable', why: names?.why ?? '' };
+      if (!inTree(names, path)) return { ref, state: 'absent' };
+      const got = contents instanceof Map ? contents.get(commit + ':' + path) : contents;
+      if (!got || 'why' in got) return { ref, state: 'unreadable', why: got?.why ?? '' };
+      try {
+        return { ref, state: 'present', baseline: parseBaseline(got.text, ref + ':' + path) };
+      } catch (e) {
+        return { ref, state: 'unreadable', why: gitError(e) };
+      }
+    }),
+  );
+}
+
+/** 一条主线上的一份基线，判定同 trustedBaselines */
+export const trustedAt = (main: MainCommit, path: string, cwd?: string): TrustedBaseline =>
+  trustedBaselines([main], [path], cwd)[0][0];
 
 const unreadable = (check: string, t: { ref: string; why: string }) =>
   baselinePath(check) + '：读 ' + t.ref + ' 里的这份失败（' + t.why + '），确认不了主线上登记的是什么';
