@@ -9,7 +9,7 @@ description: 写测试、跑测试和交之前自查时照着做：点名跑哪�
 
 ## 测试怎么跑
 
-- **改的过程中：** 点名跑：`npm test -- tests/<大类>/<a>.test.ts tests/<大类>/<b>.test.ts`，带超时如 `timeout 180 npm test -- …`。想快就对单个目录跑 `npx eslint <目录>`。
+- **改的过程中：** 点名跑：`npm test -- tests/<大类>/<a>.test.ts tests/<大类>/<b>.test.ts`，带超时如 `timeout 180 npm test -- …`。想快就对改的文件或目录跑 `npx eslint <文件或目录> --quiet`。
 - **按改动挑测试：** `npm run test:related`。
 - **界面：** 改了界面跑相关的浏览器流程（如 `npm run test:ui -- production`，`--list` 看有哪些组，`a11y` 查无障碍，三组并行），全部流程发布前跑。几路同时跑时要错开端口（写法见技能 ui-check）。
 - **外壳：** 改了 `apps/` 跑 `npm run check:apps`。
