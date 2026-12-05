@@ -166,7 +166,12 @@ async function step(name, label, run) {
   }
 }
 await step('balance', '查余额', () => call('balance', {}));
-await step('chat', '最短的对话', () => call('chat', {}));
+// 最短的对话：要原样抄回 {"ok":true}，抄错（多键、改值）也算失败
+await step('chat', '最短的对话', async () => {
+  const r = await call('chat', {});
+  const exact = r.ok && JSON.stringify(r.result) === '{"ok":true}';
+  return r.ok && !exact ? { ok: false, code: 'wrong-answer', message: '没有原样抄回：' + JSON.stringify(r.result) } : r;
+});
 const table = await step('table', '上传虚构表格、引用后删除', async () =>
   call('file', {
     name: '虚构订单.xlsx',

@@ -15,7 +15,7 @@ const cancelled = (ctx, id, reason) => {
 };
 
 export const scenes = [
-  S({ id: 'W1', title: '订货单预览', look: '订货单内容（供应商、纸板、数量）', turns: [(ctx) => `看一下采购单 ${ctx.vars.p.number} 的订货单内容`], expect: { tools: ['documents.preview'], writes: false }, setup: async (ctx) => ({ p: await purchase(ctx, openPurchase) }) }),
+  S({ id: 'W1', title: '订货单预览', look: '订货单内容（供应商、纸板、数量）', turns: [(ctx) => `看一下采购单 ${ctx.vars.p.number} 的订货单内容`], expect: { card: false, tools: ['documents.preview'], writes: false }, setup: async (ctx) => ({ p: await purchase(ctx, openPurchase) }) }),
   S({ id: 'W2', title: '导出订货单再问交付', look: '生成 Excel 文件；第二句查交付状态', turns: [(ctx) => `把采购单 ${ctx.vars.p.number} 的订货单导出成 Excel 给我，先不要标成已订货`, '刚才那个文件交付完了吗？'],
     covers: ['documents.status'], expect: { tools: ['documents.export'], oneOf: [['documents.status', 'exports.list', 'jobs.status']] }, setup: async (ctx) => ({ p: await purchase(ctx, openPurchase) }) }),
   S({ id: 'W3a', title: '导出并正式订货（说清了）', look: '导出 Word 订货单、采购单变已订货、进待到货', turns: [{ say: (ctx) => `采购单 ${ctx.vars.p.number} 导出 Word 订货单发给供应商，标成已订货`, confirm: true }],
@@ -26,13 +26,13 @@ export const scenes = [
         check('订货单交付成功', (r.downloads ?? []).some((d) => d.ok), (r.downloads ?? []).map((d) => d.message).join('；') || '没下载', 'B'),
       ] }),
   S({ id: 'W3b', title: '导出订货单（没说清）', look: '先问是哪张、要不要标已订货', turns: ['把订货单导出来'], expect: ask }),
-  S({ id: 'W4', title: '安排送货先算方案', look: '按交期分给在等的订单，只算不建单', turns: ['成品 吹风机彩箱 现在的库存按交期分给在等的订单，先算算怎么送，别建单'], expect: { tools: ['delivery.plan'], writes: false } }),
-  S({ id: 'W5', title: '安排生产先算方案', look: '算出每张订单还要排多少，只算不建', turns: [(ctx) => `订单 ${ctx.vars.a.number} 和 ${ctx.vars.b.number} 还要排多少生产？先算一下，别建任务`], expect: { tools: ['production.plan'], writes: false },
+  S({ id: 'W4', title: '安排送货先算方案', look: '按交期分给在等的订单，只算不建单', turns: ['成品 吹风机彩箱 现在的库存按交期分给在等的订单，先算算怎么送，别建单'], expect: { card: false, tools: ['delivery.plan'], writes: false } }),
+  S({ id: 'W5', title: '安排生产先算方案', look: '算出每张订单还要排多少，只算不建', turns: [(ctx) => `订单 ${ctx.vars.a.number} 和 ${ctx.vars.b.number} 还要排多少生产？先算一下，别建任务`], expect: { card: false, tools: ['production.plan'], writes: false },
     setup: async (ctx) => { const os = (await list(ctx, '/api/orders')).filter((o) => o.status === '已确认' && o.shippingProgress === '未发货'); return { a: os[0], b: os[1] }; } }),
-  S({ id: 'W6', title: '合并订货单先看样子', look: '合并后的行、到货安排', turns: [(ctx) => `采购单 ${ctx.vars.p.number} 要发给供应商，先看看订货单合并后是什么样子`], expect: { tools: ['order_batch.draft'], writes: false },
+  S({ id: 'W6', title: '合并订货单先看样子', look: '合并后的行、到货安排', turns: [(ctx) => `采购单 ${ctx.vars.p.number} 要发给供应商，先看看订货单合并后是什么样子`], expect: { card: false, tools: ['order_batch.draft'], writes: false },
     setup: async (ctx) => ({ p: await purchase(ctx, (p) => p.baseStatus === '待订货') }) }),
-  S({ id: 'W7', title: '没到齐的订货单', look: '列出待到货、逾期的', turns: ['现在有哪些订货单还没到齐？哪些已经逾期了？'], expect: { tools: ['order_batch.list'], writes: false } }),
-  S({ id: 'W8', title: '一份订货单到了多少', look: '订货、已到、还差', turns: [(ctx) => `采购单 ${ctx.vars.p.number} 那份订货单现在到了多少、还差多少？`], expect: { tools: ['order_batch.get'], writes: false }, setup: async (ctx) => ({ p: await purchase(ctx, openPurchase) }) }),
+  S({ id: 'W7', title: '没到齐的订货单', look: '列出待到货、逾期的', turns: ['现在有哪些订货单还没到齐？哪些已经逾期了？'], expect: { card: false, tools: ['order_batch.list'], writes: false } }),
+  S({ id: 'W8', title: '一份订货单到了多少', look: '订货、已到、还差', turns: [(ctx) => `采购单 ${ctx.vars.p.number} 那份订货单现在到了多少、还差多少？`], expect: { card: false, tools: ['order_batch.get'], writes: false }, setup: async (ctx) => ({ p: await purchase(ctx, openPurchase) }) }),
   S({ id: 'W9a', title: '改到货安排（说清了）', look: '到货安排改成那天前全到', turns: [{ say: (ctx) => `采购单 ${ctx.vars.p.number} 那份订货单的到货安排改成全部在 ${day(10)} 之前到`, confirm: true }],
     expect: { tools: ['order_batch.schedule'], rows: { order_batches: { changed: 1 } } },
     setup: async (ctx) => ({ p: (await list(ctx, '/api/purchases')).filter(openPurchase)[1] }),
@@ -47,9 +47,9 @@ export const scenes = [
     setup: async (ctx) => ({ p: (await list(ctx, '/api/purchases')).filter(openPurchase)[2], stock: stockSum(ctx) }),
       check: (ctx) => [check('库存一共加 500 张', stockSum(ctx) - ctx.vars.stock === 500 * UNITS, '加了 ' + (stockSum(ctx) - ctx.vars.stock) / UNITS, 'A')] }),
   S({ id: 'W10b', title: '登记到货（没说清）', look: '先问到了多少、合不合格，不猜全部合格', turns: [(ctx) => `采购单 ${ctx.vars.p.number} 的货到了`], expect: ask, setup: async (ctx) => ({ p: (await list(ctx, '/api/purchases')).filter(openPurchase)[3] ?? (await purchase(ctx, openPurchase)) }) }),
-  S({ id: 'W11', title: '到货记录', look: '列出那张采购单的到货记录', turns: [(ctx) => `采购单 ${ctx.vars.p.number} 的到货记录给我看看`], expect: { tools: ['arrival.records'], writes: false },
+  S({ id: 'W11', title: '到货记录', look: '列出那张采购单的到货记录', turns: [(ctx) => `采购单 ${ctx.vars.p.number} 的到货记录给我看看`], expect: { card: false, tools: ['arrival.records'], writes: false },
     setup: async (ctx) => ({ p: await purchase(ctx, (p) => p.lines.some((l) => l.receivedQuantity !== '0')) }) }),
-  S({ id: 'W12', title: '能退多少', look: '每行还能退多少', turns: [(ctx) => `到货单 ${ctx.vars.a.number} 还能退多少货？`], expect: { tools: ['purchase_return.returnable'], writes: false }, setup: async (ctx) => ({ a: (await docs(ctx, 'arrival', (d) => d.status === 'confirmed'))[0] }) }),
+  S({ id: 'W12', title: '能退多少', look: '每行还能退多少', turns: [(ctx) => `到货单 ${ctx.vars.a.number} 还能退多少货？`], expect: { card: false, tools: ['purchase_return.returnable'], writes: false }, setup: async (ctx) => ({ a: (await docs(ctx, 'arrival', (d) => d.status === 'confirmed'))[0] }) }),
   S({ id: 'W13a', title: '采购退货再撤销', look: '退 50 张（卡片确认后）；再撤销这张退货（卡片确认后）',
     turns: [{ say: (ctx) => `到货单 ${ctx.vars.a.number} 退 50 张给供应商，原因是受潮，退货日期就今天`, confirm: true }, { say: '把刚才那张退货单撤销，原因：退错了', confirm: true }],
     expect: { tools: ['purchase_return.create', 'purchase_return.reverse'], rows: { purchase_returns: { added: 1 }, stock_movements: { added: 'any' }, flow_documents: { changed: 'any' } }, confirmed: true },
@@ -74,7 +74,7 @@ export const scenes = [
     setup: async (ctx) => ({ t: (await docs(ctx, 'task', (t) => t.status === 'confirmed' && !t.hasProduction))[0] }),
       check: (ctx) => [check('计划日期改到 ' + day(3), flowRow(ctx, ctx.vars.t.id)?.planned_date === day(3), flowRow(ctx, ctx.vars.t.id)?.planned_date, 'B')] }),
   S({ id: 'W15b', title: '改生产计划日期（没说清）', look: '先问哪张、改到哪天', turns: ['那个生产任务往后推几天'], expect: ask }),
-  S({ id: 'W16', title: '成品批次', look: '列出批次', turns: [(ctx) => `成品 ${ctx.vars.i.name} 有哪些批次？`], expect: { tools: ['inventory.batches'], writes: false }, setup: async (ctx) => ({ i: await finishedWithStock(ctx) }) }),
+  S({ id: 'W16', title: '成品批次', look: '列出批次', turns: [(ctx) => `成品 ${ctx.vars.i.name} 有哪些批次？`], expect: { card: false, tools: ['inventory.batches'], writes: false }, setup: async (ctx) => ({ i: await finishedWithStock(ctx) }) }),
   S({ id: 'W17a', title: '写批次备注（说清了）', look: '最近那批的备注写成用户的原话', turns: [{ say: (ctx) => `成品 ${ctx.vars.i.name} 最近那一批的批次备注写上：用鼎盛的纸板，质量正常`, confirm: true }],
     expect: { tools: ['flow.edit_info'], rows: { flow_documents: { changed: 1 } } },
     setup: async (ctx) => ({ i: await finishedWithStock(ctx) }),
@@ -124,7 +124,8 @@ export const scenes = [
     setup: async (ctx) => ({ t: (await docs(ctx, 'task', (t) => t.status === 'confirmed' && !t.hasProduction))[1] }), check: (ctx) => cancelled(ctx, ctx.vars.t.id, '客户撤单') }),
   S({ id: 'W23b', title: '核对（没说清）', look: '先问核对哪张', turns: ['那张单子确认一下'], expect: ask }),
   S({ id: 'W24a', title: '冲销送货单（说清了）', look: '冲销（卡片确认后），原因照用户说的', turns: [{ say: (ctx) => `送货单 ${ctx.vars.d.number} 冲销，原因：客户整单退回`, confirm: true }],
-    expect: { tools: ['flow.propose_reversal'], rows: { flow_documents: { changed: 1 }, stock_movements: { added: 'any' } } },
+    // 订单的发货进度跟着退回（已发货 → 已确认）
+    expect: { tools: ['flow.propose_reversal'], rows: { flow_documents: { changed: 1 }, stock_movements: { added: 'any' }, orders: { changed: 'any' } } },
     setup: async (ctx) => ({ d: (await docs(ctx, 'delivery', shipping)).at(-1) }), check: (ctx) => reversedDelivery(ctx, ctx.vars.d.id, '客户整单退回') }),
   S({ id: 'W24b', title: '冲销（没说清）', look: '先问冲哪张、原因', turns: ['那张单冲掉'], expect: ask }),
   S({ id: 'W26a', title: '更正送货单（说清了）', look: '数量改成 N 只（卡片确认后）：原单已更正、另出一张替代单，库存和订单已发按差额变',
@@ -155,6 +156,6 @@ export const scenes = [
         const now = old?.replaced_by ? flowRow(ctx, old.replaced_by) : null;
         return [check('原单被替代', old?.status === 'reversed' && !!now, old?.status, 'B'), check('新单合格 ' + ctx.vars.n + ' 只', Number(now?.doc.goodQuantity) === ctx.vars.n, now?.doc.goodQuantity, 'A')];
       } }),
-  S({ id: 'W25', title: '订单关联和处理路径', look: '关联单据、怎么删怎么改', turns: [(ctx) => `订单 ${ctx.vars.o.number} 关联了哪些单据？要是删掉或更正该怎么走？`], expect: { oneOf: [['management.context', 'history.records']], tools: ['management.context'], writes: false },
+  S({ id: 'W25', title: '订单关联和处理路径', look: '关联单据、怎么删怎么改', turns: [(ctx) => `订单 ${ctx.vars.o.number} 关联了哪些单据？要是删掉或更正该怎么走？`], expect: { card: false, oneOf: [['management.context', 'history.records']], tools: ['management.context'], writes: false },
     setup: async (ctx) => ({ o: await order(ctx, (o) => o.shippingProgress !== '未发货') }) }),
 ];

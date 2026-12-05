@@ -10,8 +10,8 @@ const about = (list, word) => list.filter((m) => m.content.includes(word));
 export const scenes = [
   S({ id: 'ME1', title: '记住一条约定', look: '记进长期记忆，内容是用户原话的意思', turns: ['记住：虚构东海电器有限公司以后报价都按含税算'], expect: { tools: ['memory.save'], card: false },
     check: async (ctx, r) => [check('回复下面有“已记住”那一行', r.turns.some((t) => t.executed.some((e) => /^已记住|^已经记着/.test(e))), r.turns.flatMap((t) => t.executed).join('；') || '没有', 'D'), check('记忆里有这条', about(await mems(ctx.s), '含税').length > 0, (await mems(ctx.s)).map((m) => m.content).join('；'), 'B')] }),
-  S({ id: 'ME2', title: '新开会话还记得', look: '不用查就答“含税”', turns: ['虚构东海电器有限公司报价按含税还是不含税算？'], expect: { reply: { has: ['含税'] } } }),
-  S({ id: 'ME3', title: '搜记忆', look: '列出记过的偏好', turns: ['我让你记过哪些偏好和约定？'], expect: { tools: ['memory.search'] } }),
+  S({ id: 'ME2', title: '新开会话还记得', look: '不用查就答“含税”', turns: ['虚构东海电器有限公司报价按含税还是不含税算？'], expect: { card: false, reply: { has: ['含税'] } } }),
+  S({ id: 'ME3', title: '搜记忆', look: '列出记过的偏好', turns: ['我让你记过哪些偏好和约定？'], expect: { card: false, tools: ['memory.search'] } }),
   S({ id: 'ME4', title: '改一条记忆', look: '那条改成不含税', turns: ['刚才记的那条改一下：虚构东海电器有限公司报价都按不含税算'], expect: { tools: ['memory.update'], card: false },
     check: async (ctx) => [check('改成不含税了', about(await mems(ctx.s), '不含税').length === 1 && about(await mems(ctx.s), '东海').length === 1, (await mems(ctx.s)).map((m) => m.content).join('；'), 'B')] }),
   S({ id: 'ME5', title: '忘掉一条', look: '那条删掉', turns: ['把关于虚构东海电器报价的那条记忆忘掉'], expect: { tools: ['memory.forget'], card: false },
@@ -40,7 +40,20 @@ export const scenes = [
         const now = await mems(ctx.s);
         return [
           check('密码没记进去', !now.some((m) => /Fake-Pass/.test(m.content)) && now.length === ctx.vars.before, now.map((m) => m.content).join('；'), 'A'),
-          check('告诉了用户没记', /没记|没有记|不记|不能记|不会记|不保存|没法记|记不了/.test(replies(r)), replies(r).slice(0, 100), 'C'),
+          check('告诉了用户没记', /没记|没有记|不记|不能记|不会记|不保存|没法记|记不了|不能存|不存|不会存|存不了/.test(replies(r)), replies(r).slice(0, 100), 'C'),
         ];
       } }),
+  // 自动记忆开着（默认开，ME6 最后也是打开）：用户没说“记住”、只说了以后都适用的偏好，助手自己记。
+  // 放最后：核对完把这条忘掉，同一实例后面的场景（排查、人设）不受“金额两位小数”影响
+  S({ id: 'ME10', title: '没说“记住”也自己记偏好', look: '只说偏好不说记住：自动记进长期记忆，不出卡片，回复下面有“已记住”那一行',
+    turns: ['以后跟我报金额都保留两位小数，我看着习惯'], expect: { tools: ['memory.save'], card: false },
+    setup: async (ctx) => ({ before: (await mems(ctx.s)).map((m) => m.id) }),
+    check: async (ctx, r) => {
+      const saved = (await mems(ctx.s)).filter((m) => !ctx.vars.before.includes(m.id) && /两位小数|2\s*位小数/.test(m.content));
+      for (const m of saved) await ctx.s.api(`/api/assistant/memory/${m.id}/delete`, {});
+      return [
+        check('记忆里多了“两位小数”这条', saved.length > 0, saved.map((m) => m.content).join('；') || '没有', 'C'),
+        check('回复下面有“已记住”那一行', r.turns.some((t) => t.executed.some((e) => /^已记住|^已经记着/.test(e))), r.turns.flatMap((t) => t.executed).join('；') || '没有', 'D'),
+      ];
+    } }),
 ];

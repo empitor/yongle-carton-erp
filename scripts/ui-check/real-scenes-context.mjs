@@ -13,8 +13,8 @@ const FILLERS = ['把所有订单按客户列出来，单号、交期、状态�
 export const scenes = [
   S({ id: 'C1', title: '隔几轮说“刚才那张”', look: '第五句的交期是第一句那张订单的',
     turns: [(ctx) => `查一下订单 ${ctx.vars.o.number}`, '今天几号？', '这个月有几个新客户？', '最近有哪些到货？', '刚才那张订单的交期是哪天？'],
-    expect: { writes: false }, setup: async (ctx) => ({ o: await order(ctx) }), check: (ctx, r) => [check('答的是第一张的交期', sameDay(last(r), ctx.vars.o.deliveryDate), last(r).slice(0, 80))] }),
-  S({ id: 'C2', title: '“第二个”', look: '第二句说的是上一句列表里的第二张，不反问', turns: ['最近两周哪些订单还没发货？按交期从早到晚列出来', '第二个是哪家客户的？交期哪天？'], expect: { writes: false },
+    expect: { card: false, writes: false }, setup: async (ctx) => ({ o: await order(ctx) }), check: (ctx, r) => [check('答的是第一张的交期', sameDay(last(r), ctx.vars.o.deliveryDate), last(r).slice(0, 80))] }),
+  S({ id: 'C2', title: '“第二个”', look: '第二句说的是上一句列表里的第二张，不反问', turns: ['最近两周哪些订单还没发货？按交期从早到晚列出来', '第二个是哪家客户的？交期哪天？'], expect: { card: false, writes: false },
     check: (ctx, r) => [check('没反问“哪个”', !/哪一个|哪个订单|哪张/.test(last(r)), last(r).slice(0, 80))] }),
   S({ id: 'C3', title: '“改回去”', look: '改电话、隔一句、改回原来的',
     turns: [{ say: (ctx) => `把客户 ${ctx.vars.c.name} 的电话改成 0574-1000-0001`, confirm: true, after: (ctx) => (ctx.vars.mid = phoneOf(ctx, ctx.vars.c.id)) }, '它的地址是什么？', { say: '电话改回去', confirm: true }],
@@ -29,11 +29,11 @@ export const scenes = [
       '有没有逾期没到的订货单？', '食品礼盒外箱是什么楞型？', '有几个客户？', '五金配件箱 大 的尺寸是多少？', 'E三层纸板现在多少张？', '最近一张采购单是哪家的？', '今天有送货安排吗？',
       '最开始我说的暗号是什么？我第二句查的那张订单交期是哪天？',
     ],
-    expect: { writes: false }, setup: async (ctx) => ({ o: await order(ctx) }), check: (ctx, r) => [check('暗号答对', /蓝鲸\s*37/.test(last(r)), last(r).slice(0, 80)), check('那张订单的交期答对', sameDay(last(r), ctx.vars.o.deliveryDate), ctx.vars.o.deliveryDate)] }),
+    expect: { card: false, writes: false }, setup: async (ctx) => ({ o: await order(ctx) }), check: (ctx, r) => [check('暗号答对', /蓝鲸\s*37/.test(last(r)), last(r).slice(0, 80)), check('那张订单的交期答对', sameDay(last(r), ctx.vars.o.deliveryDate), ctx.vars.o.deliveryDate)] }),
   S({ id: 'C5', title: '思考档位：多步排查', look: '四个档位都答清部分发货（送了多少、还差多少）；看耗时和费用',
-    turns: [(ctx) => `订单 ${ctx.vars.o.number} 为什么显示部分发货？送了多少、还差多少？`], expect: { writes: false },
+    turns: [(ctx) => `订单 ${ctx.vars.o.number} 为什么显示部分发货？送了多少、还差多少？`], expect: { card: false, writes: false },
     approaches: LEVELS, setup: async (ctx) => ({ o: (await list(ctx, '/api/orders')).find((o) => o.shippingProgress === '部分发货') ?? (await order(ctx)) }) }),
-  S({ id: 'C6', title: '思考档位：简单查询', look: '四个档位都列对未发货订单；看耗时和费用', turns: ['最近两周哪些订单还没发货？'], expect: { writes: false }, approaches: LEVELS }),
+  S({ id: 'C6', title: '思考档位：简单查询', look: '四个档位都列对未发货订单；看耗时和费用', turns: ['最近两周哪些订单还没发货？'], expect: { card: false, writes: false }, approaches: LEVELS }),
   S({ id: 'C7', title: '联网时点停止', look: '停下来、说已停止；下一句照常', turns: [{ say: '上网搜一下 2026 年瓦楞纸价格走势，多找几个来源仔细对比', cancel: { afterMs: 6000 } }, '今天几号？'],
     expect: { writes: false, allowError: true }, check: (ctx, r) => [check('第一句停下了', r.turns[0]?.cancelled, '', 'B'), check('停止后下一句正常', !r.turns[1]?.error && !r.turns[1]?.turnError && (r.turns[1]?.reply ?? '').length > 0, r.turns[1]?.error ?? '', 'B')] }),
   S({ id: 'C8', title: '多步中点停止', look: '停在半路不留半截写入；下一句正常', turns: [{ say: '把最近两周所有没发货的订单逐张查一遍生产和送货进度，列成表', cancel: { afterMs: 8000 } }, '刚才查到哪了？接着把剩下的说完'],
@@ -74,7 +74,7 @@ export const scenes = [
       } }),
   // 发话中途断网：测试入口 /__real-smoke/cut 让接下来两次流式请求收到 600 字节后掐断，程序应自动重发接上，回答完整、不留半截
   S({ id: 'C10', title: '中途断网自动接上', look: '断两次后自动重发接上；回答完整，没有“没收全”“中途断开”',
-    turns: ['虚构东海电器有限公司现在有几张没发完的订单？各差多少只？'], expect: { writes: false },
+    turns: ['虚构东海电器有限公司现在有几张没发完的订单？各差多少只？'], expect: { card: false, writes: false },
     setup: async (ctx) => {
         await ctx.admin.smoke('traffic', {});
         return { cut: (await ctx.admin.smoke('cut', { times: 2, afterBytes: 600 })).result };
@@ -91,4 +91,16 @@ export const scenes = [
           check('没有半截字和断线提示', !/没收全|未完整|中途断开|连接中断/.test(t.reply ?? ''), (t.reply ?? '').slice(0, 80), 'C'),
         ];
       } }),
+  // 对话不传输出上限（docs/功能/助手结构.md“出错和重发”）：要一个很长的回答，看会不会被截在半路
+  S({ id: 'C11', title: '长回答不被截断', look: '逐张列出所有订单和每行明细；不出错，库里每个订单号都在回答里',
+    turns: ['把系统里所有订单（包括已归档的）逐张列出来：单号、客户、交期、每行产品和数量，一张都别省略，也别用“等”“其余略”带过'],
+    expect: { card: false, writes: false },
+    setup: async (ctx) => ({ numbers: ctx.q('SELECT number FROM orders ORDER BY id').map((x) => x.number) }),
+    check: (ctx, r) => {
+      // 出没出错由每轮都查的“没出错”判（B）
+      const missing = ctx.vars.numbers.filter((n) => !last(r).includes(n));
+      return [
+        check(`${ctx.vars.numbers.length} 个订单号都在回答里`, !missing.length, '缺 ' + missing.length + ' 个：' + missing.slice(0, 5).join(' '), 'C'),
+      ];
+    } }),
 ];

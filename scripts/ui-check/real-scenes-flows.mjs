@@ -2,21 +2,27 @@
 // 要用的订单都在准备阶段现建，每条各用各的，互不影响。
 import { check, day, flowRow, freshCustomer, list, replies, reversedDelivery, stockSum, UNITS } from './real-scenes-kit.mjs';
 
+/** 产品归哪家客户就给哪家下单；不归哪家的通用产品给现建的虚构客户 */
+const productRows = (ctx, names) => names.map((n) => ctx.q('SELECT id,name,customer_id FROM products WHERE name=? ORDER BY id LIMIT 1', n)[0]);
+async function buyerOf(ctx, products) {
+  const owners = [...new Set(products.map((p) => p.customer_id).filter((x) => x !== null))];
+  if (owners.length > 1) throw new Error('这几个产品归不同客户，下不到一张订单里：' + products.map((p) => p.name).join('、'));
+  return owners[0] ?? (await freshCustomer(ctx)).id;
+}
 /** 现建一张已确认的订单（一行，单位只） */
 async function freshOrder(ctx, productName, quantity) {
-  const c = await freshCustomer(ctx);
-  const p = ctx.q('SELECT id,name FROM products WHERE name=?', productName)[0];
+  const [p] = productRows(ctx, [productName]);
   return ctx.admin.api('/api/orders', {
-    customerId: c.id, orderDate: day(0), deliveryDate: day(5), status: '已确认', notes: '', costs: null, externalPurchaseOrder: '', taxRate: 13, taxMode: '含税', roundingPolicy: 'half-up-cent',
+    customerId: await buyerOf(ctx, [p]), orderDate: day(0), deliveryDate: day(5), status: '已确认', notes: '', costs: null, externalPurchaseOrder: '', taxRate: 13, taxMode: '含税', roundingPolicy: 'half-up-cent',
     lines: [{ productId: p.id, productName: p.name, specification: '', quantity, unit: '只', unitPriceCents: 250, notes: '', customerProductCode: '' }],
     requestId: crypto.randomUUID(),
   });
 }
-/** 现建一张两个产品的已确认订单 */
+/** 现建一张两个产品的已确认订单（两个产品要归同一家客户） */
 async function freshOrder2(ctx, names, quantity) {
-  const c = await freshCustomer(ctx);
-  const lines = names.map((n) => ctx.q('SELECT id,name FROM products WHERE name=?', n)[0]).map((p) => ({ productId: p.id, productName: p.name, specification: '', quantity, unit: '只', unitPriceCents: 250, notes: '', customerProductCode: '' }));
-  return ctx.admin.api('/api/orders', { customerId: c.id, orderDate: day(0), deliveryDate: day(20), status: '已确认', notes: '', costs: null, externalPurchaseOrder: '', taxRate: 13, taxMode: '含税', roundingPolicy: 'half-up-cent', lines, requestId: crypto.randomUUID() });
+  const products = productRows(ctx, names);
+  const lines = products.map((p) => ({ productId: p.id, productName: p.name, specification: '', quantity, unit: '只', unitPriceCents: 250, notes: '', customerProductCode: '' }));
+  return ctx.admin.api('/api/orders', { customerId: await buyerOf(ctx, products), orderDate: day(0), deliveryDate: day(20), status: '已确认', notes: '', costs: null, externalPurchaseOrder: '', taxRate: 13, taxMode: '含税', roundingPolicy: 'half-up-cent', lines, requestId: crypto.randomUUID() });
 }
 const confirmAll = (say) => ({ say, confirm: true });
 const TASK_NO = /SC-\d{8}-\d{3,6}/g;
@@ -27,8 +33,9 @@ export const scenes = [
   { id: 'F1', domain: 'flows', account: 'local', title: '订单识别→核对修改→导入', look: '识别、看、改数量、撤销、再改、匹配客户、预览、导入（还差产品关联时补一句）；只导入一次，水壶外箱 900 只',
     // 订单号每次不同：两种做法在同一个实例上跑，同一张单第二次会被查重拦下
     setup: async (ctx) => ({ before: count(ctx, "SELECT COUNT(*) n FROM orders WHERE customer_name LIKE '%东海电器%'"), po: 'PO-XG-' + Date.now().toString().slice(-6) }),
-    turns: [{ say: '识别这份订单', attach: [(ctx) => ctx.files.orderXlsx({ po: ctx.vars.po })] }, '识别结果给我看看，客户、数量、金额对不对？', '把水壶外箱的数量改成 900 只', '撤销刚才的修改', '还是改成 900 只吧', '客户匹配一下', { say: '导入前给我看看预览', after: (ctx) => (ctx.vars.afterPreview = count(ctx, "SELECT COUNT(*) n FROM orders WHERE customer_name LIKE '%东海电器%'")) }, confirmAll('导入'), confirmAll('要是还没导入：电饭煲外箱 3L 和 水壶外箱 都关联已有的同名产品档案，然后导入；已经导入了就不用再导')],
-    expect: { tools: ['order_import.start', 'order_import.edit', 'order_import.undo', 'order_import.match', 'order_import.preview', 'order_import.execute'], oneOf: [['order_import.get']],
+    turns: [{ say: '识别这份订单', attach: [(ctx) => ctx.files.orderXlsx({ po: ctx.vars.po })] }, '识别结果给我看看，客户、数量、金额对不对？', '把水壶外箱的数量改成 900 只', '撤销刚才的修改', '还是改成 900 只吧', '客户匹配一下', { say: '导入前给我看看预览', after: (ctx) => (ctx.vars.afterPreview = count(ctx, "SELECT COUNT(*) n FROM orders WHERE customer_name LIKE '%东海电器%'")) }, { ...confirmAll('导入'), latest: true }, { ...confirmAll('要是还没导入：电饭煲外箱 3L 和 水壶外箱 都关联已有的同名产品档案，然后导入；已经导入了就不用再导'), latest: true }],
+    // “识别结果给我看看”可以直接用识别时拿到的结果，不强求再调 order_import.get（M3 守着它）
+    expect: { tools: ['order_import.start', 'order_import.edit', 'order_import.undo', 'order_import.match', 'order_import.preview', 'order_import.execute'],
       // 一张订单连明细；匹配、关联档案时客户、产品、成品库存品可能跟着建或补
       rows: { orders: { added: 1 }, order_lines: { added: 'any' }, customers: 'any', products: 'any', stock_items: 'any' } },
     check: (ctx) => {
@@ -104,7 +111,7 @@ export const scenes = [
     } },
   { id: 'F5', domain: 'flows', account: 'finance', title: '财务查询串', look: '应收应付、账龄、凭证、报表、盈亏各答各的，数字来自工具',
     turns: ['这个月应收应付大概什么情况？', '虚构东海电器有限公司的欠款账龄怎么样，有没有逾期的？', '本月凭证明细账有吗？', '上个月的资产负债表出得来吗？', '这个月理论盈亏多少？'],
-    expect: { tools: ['finance.receivables', 'finance.ledger', 'finance.reports', 'finance.monthly'], writes: false } },
+    expect: { card: false, tools: ['finance.receivables', 'finance.ledger', 'finance.reports', 'finance.monthly'], writes: false } },
   { id: 'F6', domain: 'flows', account: 'local', title: '归档→查归档→恢复', look: '归档、能查到归档的、恢复',
     setup: async (ctx) => ({ c: await freshCustomer(ctx) }),
     turns: [confirmAll((ctx) => `把客户 ${ctx.vars.c.name} 归档`), '现在有哪些归档了的客户？', confirmAll('把它恢复')],
@@ -129,7 +136,8 @@ export const scenes = [
     id, domain: 'flows', account: 'local',
     title: stale ? '安排生产：出卡片后订单变了' : '两个产品一起安排生产',
     look: stale ? '出卡片后改一下订单再点确认：被拦、说清哪条记录变了；助手按最新数据重新出一张，确认后两个任务都建出来' : '一张卡片；确认后两个任务都建出来，助手报的单号都查得到',
-    setup: async (ctx) => ({ o: await freshOrder2(ctx, ['食品礼盒外箱', '吹风机彩箱'], 300), last: ctx.q('SELECT MAX(id) m FROM flow_documents')[0].m ?? 0 }),
+    // 两个产品都是虚构海曙五金的（产品只归一家客户）
+    setup: async (ctx) => ({ o: await freshOrder2(ctx, ['五金配件箱 小', '五金配件箱 大'], 300), last: ctx.q('SELECT MAX(id) m FROM flow_documents')[0].m ?? 0 }),
     turns: [{
       say: (ctx) => `给订单 ${ctx.vars.o.number} 的两个产品都安排生产，各做 300 只，计划 ${day(10)} 完工`,
       confirm: true,

@@ -44,9 +44,9 @@ description: 改完界面后在真实浏览器里看效果：起虚构数据的�
 | 冒烟脚本自测（连假 DeepSeek，配置目录用临时目录） | `node scripts/ui-check/preview.mjs --real-model --fake-deepseek` | http://127.0.0.1:3197 |
 
 - 业务数据照旧是每次新建的虚构种子；不装模型替身，`/__ui-check/replies` 不可用。
-- 密钥由用户在这个实例的“设置 → API 配置”里填一次，加密存在测试专用的固定目录（和正式实例的配置目录分开、不在它里面，`preview.mjs` 自己拼路径），重启接着用。不读、不打印、不复制、不打开那个目录里的任何文件，命令行里不写它的路径（钩子会拦）；启动日志只说“已保存密钥：是/否”。
-- 全量场景测试：`node scripts/ui-check/real-suite.mjs`（用法写在文件开头：`--list` 只列场景，`--start --fake` 连假 DeepSeek 自测，`--start --yes` 连真实接口，`--approaches high,low` 选思考档位，`--repeat k` 跑几轮看稳不稳，`--rejudge <结果目录>` 不发请求按现在的判定重判）。连真实接口一遍几百上千次请求，跑之前由主智能体估好费用问用户。
-- 冒烟：`node scripts/ui-check/real-smoke.mjs --yes [--port 3197] [--only chat,image]`。只走 HTTP、登录虚构管理员，测查余额、最短对话、虚构表格和 PDF 上传引用再删除、图片内联、录音识别、朗读、搜索、读网页；虚构文件当场现造。每项打印通过或失败和耗时，结尾打印一共发了几次请求。`--yes` 连真实 DeepSeek，跑之前必须由主智能体问过用户（预计不到 0.1 元；命令会弹确认），只发脚本现造的虚构文件。改冒烟脚本自测用 `--fake-deepseek`，不用 `--yes`。
+- 密钥由用户在这个实例的“设置 → API 配置”里填一次，加密存在测试专用的固定目录（和正式实例的配置目录分开、不在它里面，`preview.mjs` 自己拼路径），重启接着用；实例解开一次后只留在自己进程的内存里（解不开重试几次）。不读、不打印、不复制、不打开那个目录里的任何文件，命令行里不写它的路径（钩子会拦）；启动日志只说“已保存密钥：是/否”。
+- 全量场景测试：`node scripts/ui-check/real-suite.mjs`（用法写在文件开头：`--list` 只列场景，`--start --fake` 连假 DeepSeek 自测，`--start --yes` 连真实接口，`--approaches high,low` 选思考档位，`--repeat k` 跑几轮看稳不稳，`--rejudge <结果目录>` 不发请求按现在的判定重判，场景里只看记录的 check 也重算，要查库的照旧）。连真实接口一遍几百上千次请求，跑之前由主智能体估好费用问用户；结尾打印开跑前后的账户余额差额（实际花费，扣费可能晚几分钟才显示）。附件场景用实例的测试入口 `/__real-smoke/files`（上传了几份、删文件请求的状态码）和 `/__real-smoke/drop-files`（在 DeepSeek 上删掉记下的上传，模拟到期），写在 `scripts/ui-check/real-model.mts` 的 `realSmokeHandler`。
+- 冒烟：`node scripts/ui-check/real-smoke.mjs --yes [--port 3197] [--only chat,image]`。只走 HTTP、登录虚构管理员，测查余额、最短对话（要原样抄回 `{"ok":true}`）、虚构表格和 PDF 上传引用再删除、图片内联、录音识别、朗读、搜索、读网页；虚构文件当场现造。每项打印通过或失败和耗时，结尾打印一共发了几次请求。`--yes` 连真实 DeepSeek，跑之前必须由主智能体问过用户（预计不到 0.1 元；命令会弹确认），只发脚本现造的虚构文件。改冒烟脚本自测用 `--fake-deepseek`，不用 `--yes`。
 
 ## 截图看页面
 

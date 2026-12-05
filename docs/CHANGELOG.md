@@ -64,6 +64,7 @@
 - 样式比对（`scripts/ui-check/style-compare.mjs`）加了别的元素悬停和按打印媒体排的打印两类状态，起实例最多等 180 秒。
 - 返回键登记（`modules/core/web/back-layers.ts`）按开的先后在渲染时取号，加 `abovePage`；`RecordAction` 加 `pressed`（开关式按钮读屏念“已按下”）。
 - 安卓 App 的更新包地址只收 https，测试版另许 127.0.0.1、localhost 的 http（按系统网络安全配置，判断在 `WebRules.permittedWeb`）；测试页显示网页读到的安全区，真机验证脚本多一项观察。
+- 助手真实模型套件（`scripts/ui-check/real-suite.mjs`）题库加到 220 道（不该动手的闲聊、只问不办不出卡片、附件到期重传、删会话删远端文件、先查系统再上网等），结尾打印账户余额差额，`--rejudge` 也重算只看记录的判定；冒烟的最短对话改成原样照抄、一字不差才过。全部题和高风险写入题连跑 3 轮已在真实 DeepSeek 上跑过、都通过。
 
 ### 新功能
 

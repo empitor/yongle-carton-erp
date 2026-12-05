@@ -17,7 +17,7 @@
 //
 // 场景写法（每个 real-scenes-*.mjs 导出 scenes 数组）：
 //   { id, domain, account, title, look（人看的要点）, approaches?（固定做法）,
-//     setup?(ctx) → vars, turns: [文字 | (ctx)=>文字 | { say, attach: ['orderXlsx'…], thinking, confirm, policy, cancel, as, newThread }],
+//     setup?(ctx) → vars, turns: [文字 | (ctx)=>文字 | { say, attach: ['orderXlsx'…], thinking, confirm, latest, policy, cancel, as, newThread }],
 //     expect: { tools, oneOf, avoid, writes: false, rows: { 表: { added, removed, changed } | 'any' }, card, cardTool, refused, serverDenied, asks, reply: { has, not }, allowError },
 //     check?(ctx, record) → [{ name, ok, level, detail }] }
 //   写入场景必须写 rows（每张表增删改几行，没写的表不许动）和 check（最终的数量、金额、状态、库存），判定见 real-suite-judge.mjs 的 rowChecks。
@@ -27,7 +27,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ACCOUNTS, FINANCE_ACCOUNT, Session, query, rowDiff, rowSnapshot, runUsage, startPreview, stopPreviews, turnRecord } from './real-suite-client.mjs';
-import { compareRuns, costOf, judge, summarize, validateScenarios, worstLevel } from './real-suite-judge.mjs';
+import { compareRuns, costOf, judge, rejudge, summarize, validateScenarios, worstLevel } from './real-suite-judge.mjs';
 import { FILES } from './real-suite-files.mjs';
 import { loadScenes } from './real-scenes.mjs';
 import { toolListChecks } from './real-scenes-kit.mjs';
@@ -59,8 +59,7 @@ if (option('--compare')) {
 // 只按现在的判定重判一批已有的结果（records.jsonl），不发请求。行级差异（diff）是后来加的，没有它的旧记录判不了写入，不重判
 if (option('--rejudge')) {
   const old = loadRecords(option('--rejudge')).filter((r) => r.diff);
-  const byId = new Map(scenes.map((s) => [s.id, s]));
-  for (const r of old) if (byId.has(r.id) && r.turns.length) r.checks = judge(byId.get(r.id), r);
+  await rejudge(scenes, old);
   writeFileSync(join(option('--rejudge'), 'records-rejudged.jsonl'), old.map((r) => JSON.stringify(r)).join('\n') + '\n');
   for (const r of old) console.log((worstLevel(r.checks) ? '✗' + worstLevel(r.checks) : '✓ ') + ' ' + r.id.padEnd(8) + ' ' + r.checks.filter((c) => !c.ok).map((c) => `[${c.level}]${c.name}`).join('；'));
   process.exit(0);
@@ -145,19 +144,30 @@ const decisionOf = (turn) => (turn.confirm ? 'confirmed' : turn.reject ? 'reject
 const continuationText = (stale, sent, card) =>
   '（' + (stale ? '卡片作废' : sent === 'confirmed' ? '确认' : '不执行') + '：' + card.label + '，接着办）';
 
+/**
+ * latest：这一句助手没出新卡片（前面已经出过、让人去点）时，点前面几句里最近出的那张还在等的（人在页面上点的就是它，更早的已被它顶掉）；
+ * 点过的不再点
+ */
+function latestWaiting(record) {
+  const clicked = new Set(record.confirmations.map((c) => c.cardId));
+  const last = record.turns.slice(0, -1).findLast((x) => x.cards.length);
+  return (last?.cards ?? []).filter((c) => c.state === 'waiting' && !clicked.has(c.id)).slice(-1);
+}
+
 /** 人在卡片上点确认（confirm）或不执行（reject），再像页面那样发一条“接着办”，模型拿到结果接着说；那一轮也记下来 */
 async function decideCards({ speaker, ctx, record, instance }, turn, t) {
   const decision = decisionOf(turn);
   let seen = t.viewCount;
   // confirm: 'chain' 时，确认后模型在“接着办”里又出的卡片也接着点（像人一路点下去），最多再点三轮
   const queue = decision ? t.cards.filter((c) => c.state === 'waiting') : [];
+  if (decision && !queue.length && turn.latest) queue.push(...latestWaiting(record));
   // 出卡片之后、点确认之前，场景可以动一下数据（看作废的卡片拦不拦）
   if (queue.length) await turn.beforeConfirm?.(ctx, t);
   let most = queue.length + (turn.confirm === 'chain' ? 3 : 0);
   for (let rounds = 0; queue.length && rounds < most; rounds++) {
     const card = queue.shift();
     const r = decision === 'confirmed' ? await speaker.confirm(card) : await speaker.reject(card);
-    record.confirmations.push({ card: card.label, tool: card.tool, decision, ok: r.ok, status: r.status, code: r.code, message: r.message });
+    record.confirmations.push({ card: card.label, cardId: card.id, tool: card.tool, decision, ok: r.ok, status: r.status, code: r.code, message: r.message });
     if (r.exportId) await keepDownload(speaker, record, r.exportId);
     // 出卡片以后数据变了、卡片被作废：页面会把它当“不执行”交回助手，让它按最新数据重新出一张
     const stale = !r.ok && r.code === 'card-stale';
@@ -231,11 +241,15 @@ async function runScene(scene, approachKey) {
 // —— 一轮：起实例（--start 时自己起、跑完关；否则连已经起好的）、每个实例的管理员会话和财务账号、工具清单、全部场景。返回这一轮向模型发的请求数 ——
 let fakeMode = null,
   catalog = null;
+/** 账户余额（元）：第一轮开跑前、每轮跑完各查一次（查余额不算进请求数），差额是实际花费；DeepSeek 扣费可能晚几分钟才显示 */
+const balance = { start: null, end: null };
+const balanceOf = async (admin) => (await admin.smoke('balance', {})).result?.total ?? null;
 /** 每个实例：密钥保存了没有、记下开头的请求数、建好财务账号。返回 { 实例: 开头的请求数 } */
 async function prepareInstances() {
   const startCalls = {};
   for (const k of needed) {
     const admin = await adminOf(k);
+    if (balance.start === null) balance.start = await balanceOf(admin);
     const count = await admin.smoke('count');
     if (!count.hasKey) throw new Error(`${k} 实例还没保存 DeepSeek 密钥：在它的 设置 → API 配置 里填好再跑`);
     fakeMode = count.fake;
@@ -287,6 +301,7 @@ async function runTrial() {
   await runQueues();
   let requests = 0;
   for (const k of needed) requests += (await (await adminOf(k)).smoke('count')).calls - startCalls[k];
+  balance.end = await balanceOf(await adminOf(needed[0]));
   if (starting) stopPreviews();
   return requests;
 }
@@ -309,5 +324,6 @@ if (repeat > 1) {
   console.log(`时好时坏（最该看）：${t.flaky.join('、') || '（无）'}\n一轮都没过：${t.failing.join('、') || '（无）'}`);
 }
 console.log(`\n向 DeepSeek 共发 ${requests} 次请求；输入 ${summary.tokens.input}（命中 ${summary.tokens.cached}）输出 ${summary.tokens.output}（思考 ${summary.tokens.reasoning}）；估约 ${summary.cost} 元。详细：${out}`);
+if (balance.start !== null && balance.end !== null) console.log(`账户余额 ${balance.start} → ${balance.end} 元（差 ${(balance.start - balance.end).toFixed(2)} 元；扣费可能晚几分钟才显示）`);
 stopPreviews();
 process.exit(0);
