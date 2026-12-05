@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Log;
@@ -32,6 +33,8 @@ final class FileChooser {
     static final int REQUEST_CODE = 41;
     private static final String PHOTO_FOLDER = Environment.DIRECTORY_PICTURES + "/甬勒ERP";
     private static final String ANY = "*/*";
+    /** onSaveInstanceState 里记相机位置用的键 */
+    private static final String SAVED_PHOTO = "fileChooser.photo";
 
     private final Activity activity;
     private ValueCallback<Uri[]> pending;
@@ -40,6 +43,20 @@ final class FileChooser {
 
     FileChooser(Activity activity) {
         this.activity = activity;
+    }
+
+    /**
+     * 入口的 onSaveInstanceState 转过来：记下给相机的位置。拍照时外壳进程可能被系统收回，回来时网页的文件框已经没了，
+     * 但拍好的照片还要放开待定（否则相册里看不到、过几天被系统清掉），没拍成的照样删
+     */
+    void save(Bundle out) {
+        if (photo != null) out.putParcelable(SAVED_PHOTO, photo);
+    }
+
+    /** 入口的 onCreate（恢复时）转过来：取回 save 记下的相机位置，等 onResult 放开或删掉 */
+    @SuppressWarnings("deprecation") // 带类型的 getParcelable(String, Class) 安卓 13 起才有，minSdk 是 29
+    void restore(Bundle saved) {
+        photo = saved.getParcelable(SAVED_PHOTO);
     }
 
     /**
@@ -108,11 +125,15 @@ final class FileChooser {
         return true;
     }
 
-    /** 入口的 onActivityResult 转过来：交回 chosen 选出的；没交回的相机位置删掉；什么都没有交 null（网页才能再点） */
+    /**
+     * 入口的 onActivityResult 转过来：交回 chosen 选出的；没交回的相机位置删掉；什么都没有交 null（网页才能再点）。
+     * 进程被收回过时网页的文件框已经没了（没有可交的），拍好的照片照样放开、留在相册里
+     */
     void onResult(int resultCode, Intent data) {
         List<Uri> picked = resultCode == Activity.RESULT_OK && data != null ? urisOf(data) : new ArrayList<>();
         List<Uri> result = chosen(resultCode == Activity.RESULT_OK, picked, photo, this::surelyEmpty);
-        if (!result.contains(photo)) discardPhoto();
+        if (result.contains(photo)) publishPhoto();
+        else discardPhoto();
         photo = null;
         Log.i(Shell.TAG, "文件选择交回 " + result.size() + " 份");
         finish(result.isEmpty() ? null : result.toArray(new Uri[0]));
@@ -151,12 +172,16 @@ final class FileChooser {
         return intents.toArray(new Intent[0]);
     }
 
-    /** 拍照：先在相册里占一个位置交给相机写；占不到位置就不给拍照入口 */
+    /**
+     * 拍照：先在相册里占一个待定（IS_PENDING）的位置交给相机写；占不到位置就不给拍照入口。待定的记录别的应用和相册看不到，
+     * 交回网页前才放开（publishPhoto）；没交回又删不掉的，系统过一阵（安卓 11 起 7 天）自己清，不会在相册里一直留一张空图
+     */
     private Intent cameraIntent() {
         ContentValues values = new ContentValues();
         values.put(MediaStore.Images.Media.DISPLAY_NAME, "yongle-" + System.currentTimeMillis() + ".jpg");
         values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
         values.put(MediaStore.Images.Media.RELATIVE_PATH, PHOTO_FOLDER);
+        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
         photo = activity.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
         if (photo == null) return null;
         Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, photo);
@@ -164,6 +189,17 @@ final class FileChooser {
         camera.setClipData(ClipData.newRawUri("", photo));
         camera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
         return camera;
+    }
+
+    /** 拍好的照片要交回网页：放开待定，相册、别的应用才看得到；放不开只记日志，照片照样交回（外壳自己读得到，网页不受影响） */
+    private void publishPhoto() {
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+        try {
+            if (activity.getContentResolver().update(photo, values, null, null) != 1) Log.w(Shell.TAG, "刚拍的照片没放开待定");
+        } catch (RuntimeException e) {
+            Log.w(Shell.TAG, "刚拍的照片没放开待定：" + e.getMessage());
+        }
     }
 
     /**

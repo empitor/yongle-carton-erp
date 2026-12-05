@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- 外壳测试页（虚构内容）：测站内跳转、返回键、外部网页、blob 下载和普通下载。只给测试版用 -->
+<!-- 外壳测试页（虚构内容）：测站内跳转、返回键、外部网页、blob 下载和普通下载，显示网页读到的安全区。只给测试版用 -->
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
@@ -14,7 +14,9 @@
     <button class="block" id="blob" type="button">下载 blob 文件</button>
     <a class="block" href="sample-download.bin" download="yongle-http-test.bin">下载服务器文件</a>
     <p id="status">等待操作</p>
+    <p id="safe-area">安全区：读取中</p>
     <script src="blob-download.js"></script>
+    <script src="safe-area.js"></script>
     <script src="bridge.js"></script>
   </body>
 </html>

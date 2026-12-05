@@ -90,6 +90,10 @@
   font-size: var(--text-sm);
   color: var(--text-secondary);
 }
+/* 分享的文件等登录那一句：上下间距由卡片的 gap 给 */
+.login-card > .record-hint {
+  margin: 0;
+}
 .login-card .auth-form {
   display: flex;
   flex-direction: column;

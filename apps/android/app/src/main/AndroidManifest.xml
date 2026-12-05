@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- 应用内更新：把下载好的新版交给系统安装器，用户仍要在系统页面里确认 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- ERP 网页里录音（getUserMedia）：WebView 录音这两条都要；用到时才弹系统权限框问用户（MicPermission） -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <!-- 登录 Cookie 不随云备份、换机迁移带到别的手机（安卓 12 起换机迁移只认 dataExtractionRules，10、11 看 fullBackupContent）。
          enableOnBackInvokedCallback 只在安卓 13 起有用（13 起的返回手势），更早的版本忽略它，所以标 targetApi 33 -->
@@ -21,10 +24,11 @@
         android:supportsRtl="false"
         android:theme="@style/ShellTheme">
 
-        <!-- 转屏、换键盘不重建页面，免得网页里正在填的内容丢掉 -->
+        <!-- 转屏、换键盘、切深色模式、改语言、开关粗体字都不重建页面，免得网页里正在填的内容丢掉；
+             深浅色变了由 MainActivity.onConfigurationChanged 给原生界面换色 -->
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale|uiMode|locale|layoutDirection|fontWeightAdjustment"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">

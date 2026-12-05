@@ -9,6 +9,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.net.Uri;
 import android.provider.Settings;
+import android.security.NetworkSecurityPolicy;
 import android.util.Log;
 import android.widget.ProgressBar;
 import java.io.ByteArrayOutputStream;
@@ -28,6 +29,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntConsumer;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -36,7 +38,7 @@ import org.json.JSONObject;
  * 应用内更新：冷启动、以及回到前台时距上次检查满一天，在后台读版本清单（构建时配置的地址，没配就不查），比当前 versionCode 新
  * 就弹“发现新版本”卡片（UpdateCard）；点“稍后”（返回键、点卡片外面也算）一天内不再弹，冷启动也不弹。什么时候查、什么时候弹
  * 见 UpdateRules，两个时间记在 SharedPreferences。卡片开着、正在下载、待装的版本回到前台就会接着装时，不重复弹；
- * 卡片没答就没了（Activity 重建、进程被收回），回到前台马上再查再弹。
+ * 卡片没答就没了（Activity 重建、进程被收回），回到前台马上再查再弹；切深浅色时按新配色马上重弹。
  * 用户点“下载并安装”后在应用里下载 APK（能取消、有进度），核对清单给的 sha256、包名和版本号，交给系统安装器让用户确认
  * （结果由 InstallStatusReceiver 收）。还没允许“安装未知应用”时先带去系统设置，待装的版本记在 SharedPreferences，
  * 回到前台（哪怕进程被收回过）接着装。同一包名、同一签名的新包系统才肯装。查不到、出错只记日志、提示，不影响打开 ERP。
@@ -93,8 +95,9 @@ final class AppUpdater {
     private final int currentVersion;
     private final File folder;
     private final SharedPreferences prefs;
-    /** 主线程上的状态：开着的卡片（没开 = null）、正在下载 */
+    /** 主线程上的状态：开着的卡片（没开 = null）和它说的版本、正在下载 */
     private UpdateCard card;
+    private Release offered;
     private boolean downloading;
 
     AppUpdater(Activity activity, String manifestUrl, int currentVersion) {
@@ -105,10 +108,15 @@ final class AppUpdater {
         prefs = activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE);
     }
 
-    /** 清单里的这个版本能不能用：版本号更新、下载地址是 http(s)、sha256 是 64 位小写十六进制；能用返回 null，不能用返回原因 */
-    static String problemOf(Release r, int currentVersion) {
+    /**
+     * 清单里的这个版本能不能用：版本号更新、下载地址是带主机的 https（http 只在系统网络策略许这个主机走明文时收：正式版一律不许，
+     * 测试版只许 127.0.0.1、localhost，见 network_security_config.xml）、sha256 是 64 位小写十六进制；能用返回 null，不能用返回原因。
+     * cleartextPermitted 按主机名答许不许明文（正式代码传 NetworkSecurityPolicy 的判断）
+     */
+    static String problemOf(Release r, int currentVersion, Predicate<String> cleartextPermitted) {
         if (r.versionCode <= currentVersion) return "不比当前版本新";
-        if (!r.apkUrl.startsWith("https://") && !r.apkUrl.startsWith("http://")) return "下载地址不对";
+        if (!WebRules.isWeb(r.apkUrl)) return "下载地址不对";
+        if (!WebRules.permittedWeb(r.apkUrl, cleartextPermitted)) return "下载地址是系统不许的明文 http";
         if (!SHA256.matcher(r.sha256).matches()) return "缺校验值";
         return null;
     }
@@ -141,10 +149,17 @@ final class AppUpdater {
         });
     }
 
-    /** Activity 销毁（含切深色模式这类重建）：收起开着的卡片，不算“稍后”；“没答”的记号留着，新 Activity 回到前台马上再查再弹 */
+    /** Activity 销毁（含重建）：收起开着的卡片，不算“稍后”；“没答”的记号留着，新 Activity 回到前台马上再查再弹 */
     void close() {
         if (card != null) card.dismiss();
         card = null;
+    }
+
+    /** 深浅色变了（页面不重建）：开着的卡片收起，按新配色马上重新弹同一个版本，不算“稍后”、不重新读清单 */
+    void restyle() {
+        if (card == null) return;
+        close();
+        offer(offered);
     }
 
     /** 后台：记着的待装安装包（比当前新、文件还在）；记着的文件没了就忘掉记录；没有返回 null */
@@ -175,7 +190,7 @@ final class AppUpdater {
             Log.w(Shell.TAG, "检查更新没成功（不影响使用）：" + e);
             return;
         }
-        String problem = problemOf(release, currentVersion);
+        String problem = problemOf(release, currentVersion, NetworkSecurityPolicy.getInstance()::isCleartextTrafficPermitted);
         if (problem != null) Log.i(Shell.TAG, "版本清单没有可用的新版本：" + problem);
         else if (!UpdateRules.shouldOffer(now, prefs.getLong(LATER_AT, 0))) Log.i(Shell.TAG, "点过“稍后”，还不到一天，不弹");
         else if (pendingApk() != null && activity.getPackageManager().canRequestPackageInstalls()) {
@@ -192,6 +207,7 @@ final class AppUpdater {
     /** 主线程：弹卡片、（在后台）记下“没答”；卡片已经开着、正在下载就不重复弹 */
     private void offer(Release release) {
         if (activity.isFinishing() || card != null || downloading) return;
+        offered = release;
         card = UpdateCard.show(activity, release.versionName, release.notes, () -> {
             card = null;
             WORKER.execute(() -> prefs.edit().remove(UNANSWERED).apply());

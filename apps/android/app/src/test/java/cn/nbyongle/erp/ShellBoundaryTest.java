@@ -31,10 +31,11 @@ public class ShellBoundaryTest {
     /** 登记表：每个产品源码文件能引哪几个产品文件（只往下引，分层见 docs/架构说明.md“分层和登记表”） */
     private static final Map<String, List<String>> USES = Map.ofEntries(
             Map.entry("MainActivity", List.of("AppUpdater", "BackKey", "BridgeChannel", "FileChooser", "FileSaver", "LaunchScreen",
-                    "ShareInbox", "Shell", "SystemBars", "WebRules")),
+                    "MicPermission", "ShareInbox", "Shell", "SystemBars", "WebRules")),
             Map.entry("FileSaver", List.of("Shell")),
+            Map.entry("MicPermission", List.of("Shell", "WebRules")),
             Map.entry("ShareBatches", List.of("ShareRelay", "Shell")),
-            Map.entry("AppUpdater", List.of("InstallStatusReceiver", "Shell", "UpdateCard", "UpdateRules")),
+            Map.entry("AppUpdater", List.of("InstallStatusReceiver", "Shell", "UpdateCard", "UpdateRules", "WebRules")),
             Map.entry("InstallStatusReceiver", List.of("Shell")),
             Map.entry("UpdateCard", List.of()),
             Map.entry("UpdateRules", List.of()),
@@ -42,9 +43,10 @@ public class ShellBoundaryTest {
             Map.entry("BridgeChannel", List.of("Shell")),
             Map.entry("FileChooser", List.of("Shell")),
             Map.entry("LaunchScreen", List.of()),
-            Map.entry("ShareInbox", List.of("ShareBatches", "ShareRelay", "Shell")),
+            Map.entry("ShareInbox", List.of("ShareBatches", "ShareRelay", "Shell", "StallGuard")),
             Map.entry("ShareRelay", List.of()),
             Map.entry("Shell", List.of()),
+            Map.entry("StallGuard", List.of()),
             Map.entry("SystemBars", List.of("Shell")),
             Map.entry("WebRules", List.of()));
 
@@ -53,6 +55,7 @@ public class ShellBoundaryTest {
     private static final Map<String, String> IMPORTS = Map.of(
             "BackKey", "java\\..*",
             "ShareRelay", "java\\..*",
+            "StallGuard", "java\\..*",
             "UpdateRules", "java\\..*",
             "WebRules", "java\\..*|android\\.webkit\\.WebViewClient");
 
