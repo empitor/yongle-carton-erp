@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { Store } from '../../core/server/index.js';
-import { OperationsService } from '../../operations/server/index.js';
-import { FlowService } from '../../flow/server/index.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { FinanceSettings } from '../server/base/settings.js';
 import { FinanceCosting } from '../server/costing/costing.js';
 import { FinanceClosing } from '../server/reports/closing.js';
@@ -28,13 +27,9 @@ import {
  */
 function started(ledger: number, code = '1403', sub?: string) {
   const s = new Store(':memory:');
-  const ops = new OperationsService(s),
-    flow = new FlowService(s);
-  const item = ops.saveItem({ name: '虚构纸板', kind: 'raw', unit: '张', length: 1000, width: 800, dimensionUnit: 'mm' }, maker);
-  flow.ops.move(
-    item.id,
-    { action: 'in', quantity: '10', date: '2026-01-20', notes: '虚构手工入库', expectedVersion: item.version, acknowledged: true, requestId: randomUUID() },
-    maker,
+  const item = businessBase(maker, s).raw(
+    { length: 1000, width: 800, dimensionUnit: 'mm' },
+    { quantity: '10', date: '2026-01-20', notes: '虚构手工入库' },
   );
   const settings = new FinanceSettings(s);
   if (sub)

@@ -12,7 +12,7 @@ import { DatabaseMaintenanceService, changeLifecycle } from '../../modules/lifec
 import { DataManagementService } from '../../modules/admin/server/index.js';
 import { auditTrail } from '../../modules/overview/server/index.js';
 import { createApp } from '../../server/app.js';
-import { customerSchema, nameWithCustomer, orderSchema, productSchema } from '../../modules/sales/shared/index.js';
+import { nameWithCustomer, orderSchema, productSchema } from '../../modules/sales/shared/index.js';
 import { emptyImportMapping, type ImportWorkspaceView } from '../../modules/import/shared/index.js';
 import { LifecycleParts } from '../../modules/lifecycle/web/index.js';
 import { pageActor, actor as baseActor, grant, superActor } from '../support/actor-fixture.js';
@@ -305,13 +305,13 @@ test('回归④：产品编辑改归属或查重字段撞重被拒；超 50 条�
     // 超过 50 条排在前面的同名产品时，第 51 条占用的料号不能漏查
     const big = base.customer({ name: '虚构多品客户' });
     for (let i = 1; i <= 50; i++)
-      salesWrites(store).createProduct(productSchema.parse({ name: '海量同名箱', length: 100 + i, width: 100, height: 100, dimensionUnit: 'mm', material: 'K=A', customerId: big.id }));
-    salesWrites(store).createProduct(productSchema.parse({ name: '海量同名箱', length: 999, width: 100, height: 100, dimensionUnit: 'mm', material: 'K=A', customerProductCode: 'TAIL-51', customerId: big.id }));
+      base.product({ name: '海量同名箱', length: 100 + i, width: 100, height: 100, dimensionUnit: 'mm', material: 'K=A', customerId: big.id });
+    base.product({ name: '海量同名箱', length: 999, width: 100, height: 100, dimensionUnit: 'mm', material: 'K=A', customerProductCode: 'TAIL-51', customerId: big.id });
     assert.throws(
       () => manualWrite(store, { entity: 'products', action: 'create', input: { name: '海量同名箱', length: 888, width: 100, height: 100, dimensionUnit: 'mm', material: 'K=A', customerProductCode: 'TAIL-51', customerId: big.id, confirmDistinct: true } }, editor),
       /客户料号“TAIL-51”已经用在/,
     );
-    const mover = salesWrites(store).createProduct(productSchema.parse({ name: '待迁入产品', customerProductCode: 'TAIL-51', customerId: b.id }));
+    const mover = base.product({ name: '待迁入产品', customerProductCode: 'TAIL-51', customerId: b.id });
     assert.throws(
       () => manualWrite(store, { entity: 'products', action: 'update', id: mover.id, input: { ...mover, name: '海量同名箱', customerId: big.id, confirmDistinct: true } }, editor),
       /客户料号“TAIL-51”已经用在/,
@@ -338,7 +338,7 @@ test('识别导入新建客户和产品：不用假编号占位、同事务归�
     const createdProducts = receipt.created.filter((c) => c.entity === 'products');
     for (const c of createdProducts) assert.equal(salesWrites(f.store).product(c.id)?.customerId, order.customerId);
     // 不同客户允许同名同规格
-    const other = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构另家客户' }));
+    const other = base.customer({ name: '虚构另家客户' });
     const first = salesWrites(f.store).product(createdProducts[0].id);
     assert.ok(first);
     assert.equal(manualWrite(f.store, { entity: 'products', action: 'create', input: { ...first, customerId: other.id } }, editor).customerId, other.id);

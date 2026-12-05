@@ -43,13 +43,13 @@ test('订单换客户：已出库、已取消、已撤销的送货单留着当�
     const waiting = f.pending([{ order: a, line: 3 }]);
     const kept = [shipped, cancelled, reversed].map((d) => destination(f.flow.get(d.id, 'delivery')));
     assert.deepEqual(kept[0].slice(1), ['虚构东厂', '虚构手写地址', '虚构收货人', '9999']);
-    const bare = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构没有厂区的客户' }));
+    const bare = f.base.customer({ name: '虚构没有厂区的客户' });
     f.editOrder(a.id, { customerId: bare.id });
     [shipped, cancelled, reversed].forEach((d, i) =>
       assert.deepEqual(destination(f.flow.get(d.id, 'delivery')), [null, ...kept[i].slice(1)], d.number + ' 留着当时的收货信息'),
     );
     assert.deepEqual(destination(f.flow.get(waiting.id, 'delivery')), [null, '', '', '', ''], '待送货单取新客户默认厂区（没有就空）');
-    const next = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构有厂区的客户', address: '虚构新厂地址', contact: '虚构新联系人' }));
+    const next = f.base.customer({ name: '虚构有厂区的客户', address: '虚构新厂地址', contact: '虚构新联系人' });
     f.editOrder(a.id, { customerId: next.id });
     const s = next.sites[0];
     assert.deepEqual(destination(f.flow.get(waiting.id, 'delivery')), [s.id, s.name, s.address, s.contact, s.phone]);
@@ -69,7 +69,7 @@ test('订单换客户拆合送单：拆出的已出库新单带原单的收货�
     documentCorrections.updateDocumentInfo(f.store, shipped.id, { expectedVersion: shipped.version, address: '虚构合送地址', contact: '虚构合送人', phone: '8888' }, f.who);
     f.pending([{ order: a, line: 1 }, { order: b, line: 1 }]);
     const original = destination(f.flow.get(shipped.id, 'delivery'));
-    const other = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构拆单客户', address: '虚构拆单厂址' }));
+    const other = f.base.customer({ name: '虚构拆单客户', address: '虚构拆单厂址' });
     f.editOrder(a.id, { customerId: other.id });
     const split = f.deliveries().filter((d) => d.customerId === other.id);
     const fromShipped = split.find((d) => d.status === 'confirmed'),

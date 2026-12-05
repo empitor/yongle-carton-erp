@@ -22,6 +22,7 @@ import {
 } from '../shared/index.js';
 import { setup } from '../../../tests/support/document-fixture.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 
 /** 填满我方资料和条款的模板（这些格子只在填了时才印），hidden 是勾了隐藏的格子 */
 function fullTemplate(kind: DocumentKind, hidden: readonly string[] = []) {
@@ -45,7 +46,7 @@ function sampleForms(): Record<DocumentKind, BusinessForm[]> {
   const f = setup();
   const pending = f.saveDelivery('100'),
     shipped = f.confirm(f.saveDelivery('200'));
-  const other = f.ops.saveItem({ name: '虚构纸板B', kind: 'raw', unit: '张', length: 900, width: 700, dimensionUnit: 'mm' }, actor);
+  const other = businessBase(actor, f.store).raw({ name: '虚构纸板B', length: 900, width: 700, dimensionUnit: 'mm' });
   const second = f.ops.savePurchase(
     {
       supplierId: f.purchase.supplierId,

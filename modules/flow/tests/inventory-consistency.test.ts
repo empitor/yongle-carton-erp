@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { movementSource } from '../../operations/shared/index.js';
+import { movementRows, rehangMovement, shiftMovementBalance, tamperReceivedUnits } from '../../operations/tests/stock-changes-fixture.js';
+import { must } from '../../../tests/support/read-result.js';
 import { flowActions } from '../server/index.js';
 import { inventoryConsistency } from '../server/rules/inventory-check.js';
 import { clerk, flowFixture, localAdmin } from '../../../tests/support/flow-fixture.js';
@@ -56,9 +58,12 @@ test('已撤销的到货、采购退货名下流水没冲平：按单号和库�
   const w = world();
   try {
     // 把冲回的那笔（到货撤销是出库、退货撤销是入库）改挂到不存在的来源：结余不变，只是原单名下少了冲回
-    const move = w.store.db.prepare("UPDATE stock_movements SET source_id='999999' WHERE source_kind=? AND source_id=? AND action=?");
-    move.run(movementSource.reversal, String(w.second.id), 'out');
-    move.run(movementSource.purchaseReturn, String(w.back.id), 'in');
+    const move = (kind: string, id: number, action: string) => {
+      for (const m of movementRows(w.store, { sourceKind: kind }))
+        if (m.source_id === String(id) && m.action === action) rehangMovement(w.store, m.id, '999999');
+    };
+    move(movementSource.reversal, w.second.id, 'out');
+    move(movementSource.purchaseReturn, w.back.id, 'in');
     const found = inventoryConsistency(w.store);
     assert.deepEqual(found.reversedNotZero, [
       '到货单 ' + w.flow.get(w.second.id).number + '（已撤销）名下的流水合计应为 0，现在' + w.raw.name + ' +100 张',
@@ -88,9 +93,7 @@ test('待入库的单据记了流水：报单号、笔数和库存品；只列�
 test('流水的前后结余和逐笔重算对不上：报库存品、对不上的笔数、按流水合计和最后一笔记的结余', () => {
   const w = world();
   try {
-    w.store.db
-      .prepare('UPDATE stock_movements SET after_units=after_units+1000 WHERE seq=(SELECT max(seq) FROM stock_movements WHERE item_id=?)')
-      .run(w.finished.id);
+    shiftMovementBalance(w.store, must(movementRows(w.store, { itemId: w.finished.id }).at(-1), '成品最后一笔流水').id, 1000);
     const found = inventoryConsistency(w.store);
     assert.deepEqual(found.ledgerMismatches, [
       w.finished.name + '有 1 笔流水的前后结余和逐笔重算对不上（按流水合计 100 只，最后一笔记的结余 101 只）',
@@ -103,8 +106,8 @@ test('流水的前后结余和逐笔重算对不上：报库存品、对不上�
 test('采购明细的已到货缓存和按到货单现算的不一样：报采购单号、明细名称和两个数', () => {
   const w = world();
   try {
-    const lineId = w.p.purchase.lines[0].id;
-    w.store.db.prepare('UPDATE purchase_lines SET received_units=received_units+1000 WHERE id=?').run(lineId);
+    assert.equal(w.p.purchase.lines.length, 1, '采购单只有一条明细，改整张单的缓存就是改这一条');
+    tamperReceivedUnits(w.store, [w.p.purchase.id], 1000);
     const found = inventoryConsistency(w.store);
     assert.deepEqual(found.receivedMismatches, [
       '采购单 ' + w.p.purchase.number + ' 的' + w.raw.name + '已到货记 401 张，按到货单算 400 张',
@@ -118,9 +121,7 @@ test('有到货单内容读不出来：已到货这项报“没做完”并写�
   const w = world();
   try {
     w.store.db.prepare("UPDATE flow_documents SET document=json_set(document,'$.lines[0].quantity','虚构坏数') WHERE id=?").run(w.first.id);
-    w.store.db
-      .prepare('UPDATE stock_movements SET after_units=after_units+1000 WHERE seq=(SELECT max(seq) FROM stock_movements WHERE item_id=?)')
-      .run(w.finished.id);
+    shiftMovementBalance(w.store, must(movementRows(w.store, { itemId: w.finished.id }).at(-1), '成品最后一笔流水').id, 1000);
     const found = inventoryConsistency(w.store);
     assert.deepEqual(found.unfinished, [
       '库存一致性核对没做完：到货单 ' + w.first.number + ' 的内容读不出来，采购已到货没有核对',

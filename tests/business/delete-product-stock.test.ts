@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store, count, localAdministratorActor } from '../../modules/core/server/index.js';
+import { Store, localAdministratorActor } from '../../modules/core/server/index.js';
 import { AuthManager } from '../../modules/accounts/server/index.js';
 import { BusinessReset } from '../../modules/admin/server/index.js';
 import { lifecycleForAssistant } from '../../modules/lifecycle/shared/index.js';
@@ -14,6 +14,8 @@ import { startHttp } from '../support/http-fixture.js';
 import '../support/delete-fixture.js';
 import { actor, superActor } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
+import { movementRows, revisionRows, stockItemRow } from '../../modules/operations/tests/stock-changes-fixture.js';
+import { productRows } from '../../modules/sales/tests/sales-support-fixture.js';
 
 /** 删除预览的回答里测试要看的几项（影响清单按共用结构读） */
 const previewAnswer = z.looseObject({ digest: z.string(), inventoryChoice: z.number(), impact: z.array(lifecycleForAssistant.impactRowSchema) });
@@ -79,9 +81,8 @@ function productStocks(s: Server) {
 /** 经接口删一个产品：核对影响清单里它的成品库存和流水的写法，删完库存品、流水都没了，删掉的流水留了修订记录；交回预览 */
 async function removeProduct(s: Server, product: { id: number; name: string }, stockId: number, inventoryPolicy?: 'preserve' | 'recalculate') {
   const { store } = s;
-  const exists = (table: string, id: number) => !!store.db.prepare('SELECT 1 FROM ' + table + ' WHERE id=?').get(id);
-  const movesOf = (id: number) => count(store.db, 'SELECT count(*) FROM stock_movements WHERE item_id=?', id);
-  const revisionsOf = (id: number) => count(store.db, 'SELECT count(*) FROM stock_movement_revisions WHERE item_id=?', id);
+  const movesOf = (id: number) => movementRows(store, { itemId: id }).length;
+  const revisionsOf = (id: number) => revisionRows(store, { itemId: id }).length;
   const current = sales(store).product(product.id, true);
   assert.ok(current, '要删的产品还在');
   const selection = { module: 'products', items: [{ id: product.id, version: current.version }], ...(inventoryPolicy ? { inventoryPolicy } : {}) };
@@ -95,8 +96,8 @@ async function removeProduct(s: Server, product: { id: number; name: string }, s
     revisions = revisionsOf(stockId);
   assert.equal(plan.impact.filter((r) => r.table === 'stock_movements' && String(r.name).startsWith(product.name)).length, moves);
   await s.execute(selection, plan.digest);
-  assert.equal(exists('products', product.id), false);
-  assert.equal(exists('stock_items', stockId), false);
+  assert.equal(sales(store).product(product.id, true), undefined);
+  assert.equal(stockItemRow(store, stockId), undefined);
   assert.equal(movesOf(stockId), 0);
   assert.equal(revisionsOf(stockId), revisions + moves, '删掉的流水都留了修订记录');
   assert.deepEqual(store.db.prepare('PRAGMA foreign_key_check').all(), []);
@@ -150,7 +151,10 @@ test('删客户不动成品库存和它关联的产品；初始化（清空业�
     assert.deepEqual(store.db.prepare('PRAGMA foreign_key_check').all(), []);
     // 初始化（清空业务数据）：成品库存先于产品清掉，不撞“成品一定关联产品”
     new BusinessReset(store).execute({ scope: 'business' }, localAdministratorActor(superActor()));
-    for (const table of ['stock_items', 'products', 'stock_movements']) assert.equal(count(store.db, 'SELECT count(*) FROM ' + table), 0, table);
+    assert.deepEqual(
+      { stock_items: ops.items(true).length, products: productRows(store).length, stock_movements: movementRows(store).length },
+      { stock_items: 0, products: 0, stock_movements: 0 },
+    );
     assert.deepEqual(store.db.prepare('PRAGMA foreign_key_check').all(), []);
   } finally {
     await s.close();

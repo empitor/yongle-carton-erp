@@ -3,41 +3,18 @@
 // 内存库、虚构数据；历史按一份办完的样板在库里照抄（不经业务服务），只为把表撑大。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Store } from '../../core/server/index.js';
 import { changeLifecycle } from '../../lifecycle/server/index.js';
 import { OrderBatchService } from '../../operations/server/index.js';
+import { copyPurchase, copyStockedRaw, forcePurchasePlan } from '../../operations/tests/stock-changes-fixture.js';
+import { copyFlowDocument, type CopiedLinks } from '../../flow/tests/flow-changes-fixture.js';
+import { copyOrder } from '../../sales/tests/sales-support-fixture.js';
 import { buildToday } from '../server/workbench.js';
 import { clerk, flowFixture, orderOf } from '../../../tests/support/flow-fixture.js';
 import { orderedPurchase, saveDoc } from '../../../tests/support/receive-fixture.js';
 import { readsOf } from '../../../tests/support/sql-reads.js';
-import { copyRow, prepared } from './read-scale-fixture.js';
 
 const DAY = '2026-11-20',
   PAST = '2026-10-15';
-
-/** 单据内容里指向订单、订单明细、生产任务、采购明细的几项，换成抄出来的那份 */
-type Copied = { order: number; line: number; task: number; purchase: number; purchaseLine: number };
-function remapDocument(text: string, to: Copied) {
-  const keys: Record<string, keyof Copied> = { orderId: 'order', orderLineId: 'line', taskId: 'task', purchaseId: 'purchase', purchaseLineId: 'purchaseLine' };
-  return JSON.stringify(JSON.parse(text), (key: string, value: unknown) => {
-    if (key === 'orderIds') return [to.order];
-    const target = keys[key];
-    return target && typeof value === 'number' ? to[target] : value;
-  });
-}
-const documentText = (store: Store, id: number) => String(prepared(store, 'SELECT document FROM flow_documents WHERE id=?').get(id)?.document);
-/** 抄一张单据：单号加后缀，内容和关联（flow_refs）里指向的订单、明细、任务、采购换成 to 里的 */
-function copyDocument(store: Store, id: number, suffix: string, to: Copied) {
-  const copied = copyRow(store, 'flow_documents', id, { number: 'H' + suffix + '-' + id, document: remapDocument(documentText(store, id), to) });
-  prepared(
-    store,
-    `INSERT INTO flow_refs(document_id,customer_id,supplier_id,product_id,order_id,order_line_id,purchase_id,purchase_line_id,stock_id,task_id,site_id)
-      SELECT ?,customer_id,supplier_id,product_id,iif(order_id IS NULL,NULL,?),iif(order_line_id IS NULL,NULL,?),
-        iif(purchase_id IS NULL,NULL,?),iif(purchase_line_id IS NULL,NULL,?),stock_id,iif(task_id IS NULL,NULL,?),site_id
-      FROM flow_refs WHERE document_id=?`,
-  ).run(copied, to.order, to.line, to.purchase, to.purchaseLine, to.task, id);
-  return copied;
-}
 
 /**
  * 历史样板（上个月办完、没归档）：已发货的订单 old（任务完工、送货出库），给它订的纸板已到齐（采购单已订货、预计到货已过）。
@@ -49,7 +26,7 @@ function world() {
   const p = orderedPurchase(f, clerk);
   const arrival = p.receive('1000', '虚构送货-历史').arrival;
   const old = f.order(10, { orderDate: '2026-10-05', deliveryDate: PAST });
-  f.store.db.prepare('UPDATE purchases SET customer_order_id=?,expected_date=? WHERE id=?').run(old.id, PAST, p.purchase.id);
+  forcePurchasePlan(f.store, p.purchase.id, { customerOrderId: old.id, expectedDate: PAST });
   const oldTask = f.task({ productId: f.product.id, quantity: '10', unit: '只', orderIds: [old.id], date: PAST, plannedDate: PAST });
   const made = f.confirm('production', {
     date: PAST, taskId: oldTask.id, productId: f.product.id, finishedStockId: f.finished.id, goodQuantity: '10', scrapQuantity: '0',
@@ -74,10 +51,10 @@ function world() {
   // 已订货、预计 11-18 到、只到了一部分的纸板：今天该到还没到齐，订货单上安排 11-18 前到齐
   const due = orderedPurchase(f, clerk, ['500']);
   due.receive('100', '虚构送货-部分', { date: '2026-11-05' });
-  f.store.db.prepare('UPDATE purchases SET expected_date=? WHERE id=?').run('2026-11-18', due.purchase.id);
+  forcePurchasePlan(f.store, due.purchase.id, { expectedDate: '2026-11-18' });
   const batch = due.batch();
   new OrderBatchService(f.store).saveSchedule(batch.id, { expectedVersion: batch.version, schedule: [{ rowKey: batch.rows[0].key, quantity: '500', dueDate: '2026-11-18' }] }, clerk);
-  const template = { old, oldTask, made, purchase: p.purchase, purchaseLine: p.current().lines[0].id, arrival, raw: f.raw };
+  const template = { old, oldTask, made, purchase: p.purchase, arrival, raw: f.raw };
   return { ...f, active, late, monthShipped, task, toOrder, draft, empty, due: due.purchase, dueBatch: batch.id, template };
 }
 type World = ReturnType<typeof world>;
@@ -86,20 +63,16 @@ type World = ReturnType<typeof world>;
 function seedHistory(w: World, from: number, to: number) {
   const { store } = w,
     t = w.template;
-  const movement = String(store.db.prepare('SELECT id FROM stock_movements WHERE item_id=? ORDER BY rowid LIMIT 1').get(t.raw.id)?.id);
   store.db.exec('BEGIN');
   for (let i = from; i <= to; i++) {
-    const suffix = String(i);
-    const order = copyRow(store, 'orders', t.old.id, { number: t.old.number + '-H' + suffix });
-    const line = copyRow(store, 'order_lines', t.old.lines[0].id, { order_id: order });
-    const purchase = copyRow(store, 'purchases', t.purchase.id, { number: t.purchase.number + '-H' + suffix, customer_order_id: order });
-    const purchaseLine = copyRow(store, 'purchase_lines', t.purchaseLine, { purchase_id: purchase });
-    const ids: Copied = { order, line, task: 0, purchase, purchaseLine };
-    ids.task = copyDocument(store, t.oldTask.id, suffix, ids);
-    copyDocument(store, t.made.id, suffix, ids);
-    copyDocument(store, t.arrival.id, suffix, ids);
-    const raw = copyRow(store, 'stock_items', t.raw.id, { raw_key: 'history-' + suffix });
-    copyRow(store, 'stock_movements', movement, { id: movement + '-H' + suffix, item_id: raw });
+    const suffix = '-H' + i;
+    const order = copyOrder(store, t.old.id, suffix);
+    const purchase = copyPurchase(store, t.purchase.id, suffix, order.id);
+    const links: CopiedLinks = { order: order.id, line: order.lineIds[0], task: 0, purchase: purchase.id, purchaseLine: purchase.lineIds[0] };
+    links.task = copyFlowDocument(store, t.oldTask.id, suffix, { links });
+    copyFlowDocument(store, t.made.id, suffix, { links });
+    copyFlowDocument(store, t.arrival.id, suffix, { links });
+    copyStockedRaw(store, t.raw.id, suffix);
   }
   store.db.exec('COMMIT');
 }

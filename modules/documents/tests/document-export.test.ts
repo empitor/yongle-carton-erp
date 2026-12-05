@@ -9,6 +9,10 @@ import { localAdministratorActor, AppError, count } from '../../core/server/inde
 import { z } from 'zod';
 import { setup } from '../../../tests/support/document-fixture.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { auditRows, requestRows } from '../../core/tests/core-support-fixture.js';
+import { batchLinks, batchRows, movementRows } from '../../operations/tests/stock-changes-fixture.js';
+import { exportBatchLinks } from './documents-support-fixture.js';
 
 /** 抛的是给人看的业务错误：状态码对、说明对（文字或规则） */
 const failsWith = (status: number, message: string | RegExp) => (e: unknown) =>
@@ -18,7 +22,7 @@ test('导出交付的状态：已生成 → 已下载 → 交付完成；没下�
   const f = setup();
   try {
     const conflict = (pattern: RegExp) => failsWith(409, pattern);
-    const audits = (action: string) => count(f.store.db, 'SELECT COUNT(*) n FROM business_audit WHERE action=?', action);
+    const audits = (action: string) => auditRows(f.store, { action }).length;
     const file = await f.docs.generate(f.exp('purchase', f.purchase.id), actor);
     assert.equal(file.deliveryStatus, 'ready');
     assert.equal(file.message, '文件已生成；下载交付完成后才标记已订货。');
@@ -36,7 +40,7 @@ test('导出交付的状态：已生成 → 已下载 → 交付完成；没下�
     assert.equal(f.docs.status(file.exportId, actor).deliveredAt, delivered.deliveredAt, '重复下载不改已下载的时间');
     assert.throws(() => f.docs.complete(file.exportId, '0'.repeat(64), actor), conflict(/校验失败/));
     assert.equal(f.current().businessStatus, '待订货');
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM order_batches'), 0);
+    assert.equal(batchRows(f.store).length, 0);
     assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM document_export_order_batches'), 0);
     const done = f.docs.complete(file.exportId, file.sha256, actor);
     assert.equal(done.deliveryStatus, 'completed');
@@ -54,9 +58,11 @@ test('导出交付的状态：已生成 → 已下载 → 交付完成；没下�
     assert.equal(f.current().version, version);
     assert.deepEqual([f.ops.balance(f.raw.id), f.current().lines[0].receivedQuantity], [0, '0']);
     assert.equal(audits('download-complete'), 2, '原单和再导出的 Excel 各一次');
-    const batches = f.store.db.prepare(
-      'SELECT b.number,l.export_id FROM order_batches b LEFT JOIN document_export_order_batches l ON l.batch_id=b.id',
-    ).all();
+    const links = exportBatchLinks(f.store);
+    const batches = batchRows(f.store).flatMap((b): { number: string; export_id: string | null }[] => {
+      const own = links.filter((l) => l.batch_id === b.id);
+      return own.length ? own.map((l) => ({ number: b.number, export_id: l.export_id })) : [{ number: b.number, export_id: null }];
+    });
     assert.equal(batches.length, 1, '订货批次只有一个');
     assert.deepEqual([batches[0].number, batches[0].export_id], [f.current().number, file.exportId]);
     // 交付完成后照样能再下载，状态不变
@@ -67,7 +73,7 @@ test('导出交付的状态：已生成 → 已下载 → 交付完成；没下�
 
     // 送货单导出出库：交付确认时出库一次，重复确认不再出库
     const draft = f.saveDelivery(),
-      moves = () => count(f.store.db, 'SELECT COUNT(*) n FROM stock_movements'),
+      moves = () => movementRows(f.store).length,
       before = moves();
     const out = await f.docs.generate(f.exp('delivery', draft.id, { markShipped: true }), actor);
     assert.equal(out.deliveryStatus, 'ready');
@@ -100,8 +106,8 @@ test('订货批次的来源关联写入失败时，交付和采购状态可以�
     assert.throws(() => f.docs.complete(file.exportId, file.sha256, actor), /来源关联写入失败/);
     assert.equal(f.docs.status(file.exportId, actor).deliveryStatus, 'delivered');
     assert.deepEqual(f.current(), before);
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM order_batches'), 0);
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM order_batch_purchases'), 0);
+    assert.equal(batchRows(f.store).length, 0);
+    assert.equal(batchLinks(f.store).length, 0);
     f.store.db.exec('DROP TRIGGER fail_export_link');
     assert.equal(f.docs.complete(file.exportId, file.sha256, actor).deliveryStatus, 'completed');
     assert.equal(f.store.db.prepare('SELECT export_id FROM document_export_order_batches').get()?.export_id, file.exportId);
@@ -118,10 +124,10 @@ test('已交付的单张订货单换供应商时，删空批次并保留原导�
     const done = f.docs.complete(file.exportId, file.sha256, actor);
     const linked = f.store.db.prepare('SELECT batch_id FROM document_export_order_batches WHERE export_id=?').get(file.exportId);
     assert.ok(linked);
-    const other = f.ops.saveSupplier({ name: '虚构新供应商' }, actor);
+    const other = businessBase(actor, f.store).supplier({ name: '虚构新供应商' });
     const purchase = f.current();
     f.ops.savePurchase({ ...purchase, supplierId: other.id, version: purchase.version }, actor, purchase.id);
-    const batches = f.store.db.prepare('SELECT id,supplier_id FROM order_batches').all();
+    const batches = batchRows(f.store);
     assert.equal(batches.length, 1);
     assert.notEqual(batches[0].id, linked.batch_id);
     assert.equal(batches[0].supplier_id, other.id);
@@ -260,7 +266,7 @@ test('导出记录单独存表：文件是原始字节、摘要对得上，对�
       'scheduleEntries',
       'statusBefore',
     ]);
-    assert.equal(count(f.store.db, "SELECT COUNT(*) n FROM operation_requests WHERE kind='document-export'"), 0);
+    assert.equal(requestRows(f.store, { kind: 'document-export' }).length, 0);
     // 前端和助手在用的字段一个都不能少，文件内容和账号不往外给
     assert.deepEqual(Object.keys(file).sort(), [
       'batchNumber',
@@ -362,7 +368,7 @@ test('采购单删掉以后导出记录还在、文件还能下载；它的订�
     assert.equal(plan.impact.some((r) => r.table === 'document_export_order_batches'), false, '来源关联随批次处理，不另列');
     service.delete({ ...selection, requestId: randomUUID(), deletionDigest: plan.digest }, owner, 'test-binding');
     assert.equal(f.ops.views.purchases(true).length, 0);
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM order_batches'), 0);
+    assert.equal(batchRows(f.store).length, 0);
     assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM document_export_order_batches'), 0);
     assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM document_exports'), 1);
     assert.equal(f.docs.file(file.exportId, actor).buffer.length, file.size);

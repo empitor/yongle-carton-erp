@@ -19,6 +19,7 @@ import { readCostingDetails } from '../server/costing/costing-details.js';
 import type { StockItemBaseView } from '../../operations/shared/index.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
+import { movementRows } from '../../operations/tests/stock-changes-fixture.js';
 
 export { maker };
 
@@ -215,13 +216,7 @@ function afterwards({ s, flow, costing, reports, returns, postDrafts }: CostingB
   };
   /** 这张单据冲销时这个库存品的那条冲销流水编号 */
   const reversal = (doc: { id: number }, stockId: number) => {
-    const m = one(
-      s.db,
-      rows.stock_movements.pick({ id: true }),
-      "SELECT id FROM stock_movements WHERE source_kind='flow_reversal' AND source_id=? AND item_id=?",
-      String(doc.id),
-      stockId,
-    );
+    const m = movementRows(s, { sourceKind: 'flow_reversal', itemId: stockId }).find((r) => r.source_id === String(doc.id));
     if (!m) throw new Error('测试数据：单据 ' + doc.id + ' 没有库存品 ' + stockId + ' 的冲销流水');
     return m.id;
   };

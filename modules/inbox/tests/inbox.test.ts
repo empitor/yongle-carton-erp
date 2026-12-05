@@ -10,13 +10,13 @@ import { INBOX_KEEP_DAYS, purgeOldInbox } from '../server/retention.js';
 import { startHttp } from '../../../tests/support/http-fixture.js';
 import type { InboxIncoming } from '../shared/index.js';
 import { z } from 'zod';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 const actor = pageActor({ id: 'tester', name: '虚构测试', permissions: ['business:edit'] });
 /** 接口回的一条收件（只认用到的字段） */
 const itemAnswer = z.looseObject({ id: z.number(), kind: z.string(), text: z.string() });
 /** 收件箱交给导入替身的切换类型正文 */
 const modeChange = z.looseObject({ mode: z.string() });
 /** 收件箱的审计行和它的内容（只认用到的字段） */
-const auditRow = z.object({ source: z.string(), action: z.string(), record_id: z.number().nullable(), document: z.string() });
 const auditState = z.looseObject({ status: z.string().optional(), convertedRef: z.string().nullable().optional() });
 const auditDocument = z.looseObject({ before: auditState.optional(), after: auditState });
 const incoming = (externalId: string): InboxIncoming => ({
@@ -235,11 +235,7 @@ test('改处理状态和转入 AI 导入都写审计；审计不带消息正文�
     // 同一个账号经助手入口来的（助手的入口给账号标上来源，服务照它记）
     viaAssistant = viaEntry(who, AUDIT_SOURCE.assistant);
   const at = '2026-11-05T01:00:00.000Z';
-  const audits = () =>
-    store.db
-      .prepare("SELECT source,action,record_id,document FROM business_audit WHERE entity='inbox_items' ORDER BY id")
-      .all()
-      .map((r) => auditRow.parse(r));
+  const audits = () => auditRows(store, { entity: 'inbox_items' });
   try {
     const text = inbox.ingest({
       channel: 'wecom_bot',

@@ -12,6 +12,7 @@ import { AssistantManager } from '../../modules/assistant/server/index.js';
 import { KEEP_SIGNED_IN_DAYS } from '../../modules/accounts/shared/index.js';
 import { DAY_MS, HOUR_MS } from '../../modules/core/shared/index.js';
 import { assistantDeps } from '../support/assistant-fixture.js';
+import { sessionTokenHashes } from '../../modules/accounts/tests/accounts-support-fixture.js';
 import { fakeDeepSeek, testProtector } from '../support/fake-deepseek.js';
 import { cookieOf, setCookieOf, startProxied, stateActor, userList, type AppOptions } from '../support/http-fixture.js';
 
@@ -241,7 +242,7 @@ test('部署模式的会话存进账号库，只存令牌的哈希；重启后�
     const cookie = await s.remoteLogin();
     await s.p.call(s.p.proxyPort, '/auth/super-admin/enter', { headers: s.p.remote, cookie, body: { password: owner.password } });
     const token = cookie.split('=')[1];
-    const rows = s.p.auth.db.prepare('SELECT token_hash FROM auth_sessions').all().map((r) => r.token_hash);
+    const rows = sessionTokenHashes(s.p.auth.db);
     assert.ok(rows.includes(createHash('sha256').update(token).digest('hex')));
     assert.ok(!rows.includes(token));
     s.p.restart();

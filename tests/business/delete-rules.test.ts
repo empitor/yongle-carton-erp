@@ -1,7 +1,5 @@
-import { rows } from '../support/table-rows.js';
 // 删除时各模块按登记的规则配合（modules/core/server/records/deletion-rules.ts）：删除引擎只调登记的规则，表由它的主人写；
 // 没登记的表宁可拒绝。编号、单号删了不复用；合并订货单删一张时订货单跟着改。删产品连带成品库存在 delete-product-stock.test.ts。
-import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
@@ -12,13 +10,16 @@ import {
   resetClear,
   resetParticipants,
   AppError,
-  count,
-  many,
-  one,
 } from '../../modules/core/server/index.js';
+import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
+import { MarkService, sales } from '../../modules/sales/server/index.js';
+import { customerSiteRows, markFileRows, orderLineRows } from '../../modules/sales/tests/sales-support-fixture.js';
+import { batchRows } from '../../modules/operations/tests/stock-changes-fixture.js';
+import { flowDocumentRows } from '../../modules/flow/tests/flow-changes-fixture.js';
+import { inboxItemRows } from '../../modules/inbox/tests/inbox-support-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
 import { OrderBatchService } from '../../modules/operations/server/index.js';
-import { customerSchema, orderSchema, productSchema } from '../../modules/sales/shared/index.js';
 import { InboxService } from '../../modules/inbox/server/index.js';
 import { ImportManager } from '../../modules/import/server/index.js';
 import type { InboxIncoming } from '../../modules/inbox/shared/index.js';
@@ -42,8 +43,8 @@ for (const [where, actorOf] of [
       assert.ok(plan.impact.some((r) => r.table === 'import_executions' && r.action === 'detach'), '影响清单列出解除引用的导入记录');
       const requestId = randomUUID();
       service.delete({ ...selection, requestId, deletionDigest: plan.digest }, who, 'test-binding');
-      assert.ok(!f.store.db.prepare('SELECT 1 FROM orders WHERE id=?').get(f.target.id));
-      assert.equal(count(f.store.db, 'SELECT COUNT(*) FROM order_lines WHERE order_id=?', f.target.id), 0);
+      assert.equal(sales(f.store).order(f.target.id, true), undefined);
+      assert.equal(orderLineRows(f.store).filter((l) => l.order_id === f.target.id).length, 0);
       const linked = f.execution('linked');
       assert.equal(linked.orderId, null);
       assert.equal(linked.doc.permanentDeletion?.requestId, requestId, '记下是哪次删除');
@@ -59,27 +60,19 @@ for (const [where, actorOf] of [
 test('删除影响清单里唛头、唛头原文件、订单明细叫看得懂的名字，不显示内部编号；执行后没有唛头再用的原文件一起删', () => {
   const f = orderWithImports();
   try {
-    const product = must(salesWrites(f.store).product(f.target.lines[0].productId), '产品');
+    const product = must(sales(f.store).product(f.target.lines[0].productId), '产品'),
+      marks = new MarkService(f.store);
+    const mark = (productId: number, content: Buffer, name: string, title: string) =>
+      marks.add({ productId, bytes: content, name, mime: 'image/png', title, sourceKind: 'manual' }, actor);
     // 虚构一张唛头原文件和挂在产品上的唛头（只是几个字节，不是真实文件）
     const content = Buffer.from('fictional-mark'),
       sha = createHash('sha256').update(content).digest('hex');
-    f.store.db
-      .prepare('INSERT INTO mark_files(sha256,size,mime,file_name,content) VALUES(?,?,?,?,?)')
-      .run(sha, content.length, 'image/png', '虚构唛头.png', content);
-    f.store.db
-      .prepare("INSERT INTO product_marks(product_id,file_sha256,title,source_kind,created_by,created_at,updated_at) VALUES(?,?,'正面唛头','manual','tester','t','t')")
-      .run(product.id, sha);
+    mark(product.id, content, '虚构唛头.png', '正面唛头');
     // 另一张原文件这个产品和别的产品都在用：别的产品还用着，不删也不列
     const sharedContent = Buffer.from('fictional-shared-mark'),
       sharedSha = createHash('sha256').update(sharedContent).digest('hex'),
-      otherProduct = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构别的纸箱' }));
-    f.store.db
-      .prepare('INSERT INTO mark_files(sha256,size,mime,file_name,content) VALUES(?,?,?,?,?)')
-      .run(sharedSha, sharedContent.length, 'image/png', '虚构共用唛头.png', sharedContent);
-    for (const id of [product.id, otherProduct.id])
-      f.store.db
-        .prepare("INSERT INTO product_marks(product_id,file_sha256,title,source_kind,created_by,created_at,updated_at) VALUES(?,?,'共用唛头','manual','tester','t','t')")
-        .run(id, sharedSha);
+      otherProduct = businessBase(actor, f.store).product({ name: '虚构别的纸箱' });
+    for (const id of [product.id, otherProduct.id]) mark(id, sharedContent, '虚构共用唛头.png', '共用唛头');
     const who = localAdministratorActor(superActor()),
       selection = { module: 'products', items: [{ id: product.id, version: product.version }] },
       plan = new DatabaseMaintenanceService(f.store).preview(selection, who);
@@ -89,8 +82,9 @@ test('删除影响清单里唛头、唛头原文件、订单明细叫看得懂�
     assert.deepEqual(named('order_lines').sort(), [f.target.number + ' 虚构纸箱', f.other.number + ' 虚构纸箱'].sort());
     // 执行后原文件确实删掉了，和清单一致
     new DatabaseMaintenanceService(f.store).delete({ ...selection, requestId: randomUUID(), deletionDigest: plan.digest }, who, 'session');
-    assert.equal(f.store.db.prepare('SELECT 1 FROM mark_files WHERE sha256=?').get(sha), undefined);
-    assert.ok(f.store.db.prepare('SELECT 1 FROM mark_files WHERE sha256=?').get(sharedSha), '别的产品还在用的原文件留着');
+    const files = markFileRows(f.store).map((m) => m.sha256);
+    assert.equal(files.includes(sha), false);
+    assert.ok(files.includes(sharedSha), '别的产品还在用的原文件留着');
   } finally {
     f.store.close();
   }
@@ -101,7 +95,7 @@ test('新加的表引用了要删的记录、却没登记删除规则：预览�
   try {
     // 模拟以后新模块加了一张引用客户的表，忘了登记删除规则
     f.store.db.exec('CREATE TABLE fictional_customer_notes(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id))');
-    const lonely = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构新客户' }));
+    const lonely = businessBase(actor, f.store).customer({ name: '虚构新客户' });
     f.store.db.prepare('INSERT INTO fictional_customer_notes(id,customer_id) VALUES(1,?)').run(lonely.id);
     const service = new DatabaseMaintenanceService(f.store),
       who = localAdministratorActor(superActor()),
@@ -111,7 +105,7 @@ test('新加的表引用了要删的记录、却没登记删除规则：预览�
       () => service.delete({ ...selection, requestId: randomUUID() }, who, 'test-binding'),
       /fictional_customer_notes.*没有登记删除规则/,
     );
-    assert.ok(f.store.db.prepare('SELECT 1 FROM customers WHERE id=?').get(lonely.id), '客户还在');
+    assert.ok(sales(f.store).customer(lonely.id, true), '客户还在');
     assert.ok(f.store.db.prepare('SELECT 1 FROM fictional_customer_notes WHERE id=1').get(), '新表的行还在');
   } finally {
     f.store.close();
@@ -145,7 +139,7 @@ test('删掉最后一张单据后，新单据不复用单号和编号：单号�
     const third = f.arrival('虚构-600');
     assert.equal(third.id, again.id + 1);
     assert.equal(third.number, numberOf(third));
-    const numbers = f.store.db.prepare('SELECT number FROM flow_documents').all().map((r) => String(r.number));
+    const numbers = flowDocumentRows(f.store).map((d) => d.number);
     assert.equal(new Set(numbers).size, numbers.length, '库里没有重复单号');
   } finally {
     f.store.close();
@@ -167,31 +161,24 @@ test('删客户连带删厂区，删掉最后一个客户或订单后新编号�
     const admin = localAdministratorActor(superActor()),
       service = new DatabaseMaintenanceService(f.store);
     // 客户：建一个没有往来的，用删除引擎删掉，再建一个
-    const lonely = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构新客户', address: '虚构收货地址' }));
+    const base = businessBase(actor, f.store),
+      lonely = base.customer({ name: '虚构新客户', address: '虚构收货地址' });
     const selection = { module: 'customers', items: [{ id: lonely.id, version: lonely.version }] };
     const plan = service.preview(selection, admin);
     assert.ok(plan.impact.some((row) => row.table === 'customer_sites' && row.name === lonely.sites[0].name));
     service.delete({ ...selection, requestId: randomUUID(), deletionDigest: plan.digest }, admin, 'test-binding');
-    assert.ok(!f.store.db.prepare('SELECT 1 FROM customers WHERE id=?').get(lonely.id), '客户删掉了');
-    assert.equal(count(f.store.db, 'SELECT count(*) FROM customer_sites WHERE customer_id=?', lonely.id), 0);
-    const fresh = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构再建客户' }));
+    assert.equal(sales(f.store).customer(lonely.id, true), undefined, '客户删掉了');
+    assert.equal(customerSiteRows(f.store, lonely.id).length, 0);
+    const fresh = base.customer({ name: '虚构再建客户' });
     assert.ok(fresh.id > lonely.id, '新客户不接上被删客户的编号');
     // 订单：不在本机的超级管理员模式删掉最后一张，再建一张
     const who = superActor(),
       orderSelection = { module: 'orders', items: [{ id: f.other.id, version: f.other.version }] },
       p = service.preview(orderSelection, who);
     service.delete({ ...orderSelection, requestId: randomUUID(), deletionDigest: p.digest }, who, 'session');
-    assert.ok(!f.store.db.prepare('SELECT 1 FROM orders WHERE id=?').get(f.other.id), '订单删掉了');
-    const product = must(one(f.store.db, rows.products.pick({ id: true }), 'SELECT id FROM products LIMIT 1'), '产品');
-    const order = salesWrites(f.store).saveOrder(
-      orderSchema.parse({
-        customerId: f.customer.id,
-        orderDate: '2026-11-01',
-        deliveryDate: '2026-11-20',
-        status: '已确认',
-        lines: [{ productId: Number(product.id), quantity: 300, unit: '只', unitPriceCents: 100 }],
-      }),
-    );
+    assert.equal(sales(f.store).order(f.other.id, true), undefined, '订单删掉了');
+    const product = must(sales(f.store).products(true)[0], '产品');
+    const order = base.order(f.customer, [base.line(product, 300)], { orderDate: '2026-11-01', deliveryDate: '2026-11-20' });
     assert.ok(order.id > f.other.id, '新订单不接上被删订单的编号');
     assert.notEqual(order.number, f.other.number, '不接上被删订单的订单号');
     assert.equal(order.number, 'ZX-20261101-' + String(order.id).padStart(4, '0'), '订单号里的序号等于编号');
@@ -215,7 +202,7 @@ test('收件箱清空以后，新消息的编号接着往上走，不回到 1', 
     const second = inbox.ingest(incoming('b'));
     // 按收件箱登记的清空规则清（初始化用的就是它）；转单记录、审计里还留着旧消息的编号
     for (const rule of resetParticipants(['收件箱']).filter((r) => r.module === '收件箱')) resetClear(store, rule);
-    assert.equal(count(store.db, 'SELECT COUNT(*) FROM inbox_items'), 0, '收件箱清空了');
+    assert.equal(inboxItemRows(store).length, 0, '收件箱清空了');
     const next = inbox.ingest(incoming('c'));
     assert.equal(Number(next.id), Number(second.id) + 1);
   } finally {
@@ -234,12 +221,7 @@ const detachDocument = z.looseObject({
   reason: z.string(),
 });
 const batchAudits = (store: Store, batchId: number) =>
-  many(
-    store.db,
-    rows.business_audit.pick({ source: true, action: true, document: true }),
-    "SELECT source,action,document FROM business_audit WHERE entity='order_batches' AND record_id=? AND action='detach' ORDER BY id",
-    batchId,
-  ).map((r) => ({ source: r.source, action: r.action, ...detachDocument.parse(JSON.parse(r.document)) }));
+  auditRows(store, { entity: 'order_batches', recordId: batchId, action: 'detach' }).map((r) => ({ source: r.source, action: r.action, ...detachDocument.parse(JSON.parse(r.document)) }));
 
 /**
  * 三张采购单合成一份订货单 DG-20261102-01：a 订纸板 A、b 订纸板 B、a2 再订纸板 A（和 a 合成一行），各 500 张；
@@ -310,7 +292,7 @@ test('删合并订货单里的一张采购单、订货单保留：版本号加�
     );
     assert.deepEqual(batch.rows.map((r) => r.name), ['虚构安排纸板A']);
     assert.ok(batch.rows.every((r) => r.schedule.every((e) => e.rowKey === r.key)), '详情里没有孤立的安排行');
-    const stamped = must(one(f.store.db, rows.order_batches.pick({ updated_at: true }), 'SELECT updated_at FROM order_batches WHERE id=?', batchId), '订货单');
+    const stamped = must(batchRows(f.store).find((b) => b.id === batchId), '订货单');
     assert.notEqual(stamped.updated_at, 't');
     // 订货单的这次改动单独记一条审计（和删采购单那条在同一个事务里）：去掉了哪张采购单、安排少了哪几行、版本号前后
     let audits = batchAudits(f.store, batchId);
@@ -323,7 +305,7 @@ test('删合并订货单里的一张采购单、订货单保留：版本号加�
     assert.deepEqual(audits[0].before.map((e) => e.rowKey), [keyA, keyA, keyB]);
     assert.deepEqual(audits[0].after.map((e) => e.rowKey), [keyA, keyA]);
     assert.equal(audits[0].reason, '删除采购单 ' + b.number + '，订货单 DG-20261102-01 保留：去掉这张采购单，到货安排去掉只属于它的 1 行，版本号加一');
-    assert.equal(count(f.store.db, "SELECT COUNT(*) FROM business_audit WHERE entity='purchases' AND record_id=? AND action='delete'", b.id), 1, '删采购单那条照旧');
+    assert.equal(auditRows(f.store, { entity: 'purchases', recordId: b.id, action: 'delete' }).length, 1, '删采购单那条照旧');
     // 打开着的安排窗口按旧版本保存：提示已更新、请刷新，不报“有一行不在这份订货单里”
     assert.throws(
       () =>

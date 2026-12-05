@@ -1,12 +1,13 @@
 // 生产任务和完工单（modules/flow/server/）：进度、领料、预览失效、撤销完工、取消剩余、选错任务的提示。内存库、虚构数据。
 import { salesWrites } from '../support/sales-writes.js';
+import { databaseSnapshot } from '../../modules/core/tests/core-support-fixture.js';
+import { failSecondReversalMovement, movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
+import { flowDocumentRows } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { trackedOrder } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Actor } from '../../modules/core/server/index.js';
-import { count } from '../../modules/core/server/index.js';
-import { productSchema } from '../../modules/sales/shared/index.js';
 import { flowForAssistant, flowStatusText } from '../../modules/flow/shared/index.js';
 import { flowFixture, clerk, localAdmin } from '../support/flow-fixture.js';
 
@@ -26,13 +27,7 @@ function fixture() {
     });
   const task = (quantity: string, orderIds: number[] = []) =>
     f.task({ productId: f.product.id, quantity, unit: '只', orderIds });
-  const snapshot = () =>
-    Object.fromEntries(
-      ['stock_items', 'stock_movements', 'flow_documents', 'flow_refs', 'operation_requests', 'business_audit', 'orders', 'order_lines'].map((t) => [
-        t,
-        f.store.db.prepare('SELECT * FROM ' + t + ' ORDER BY rowid').all(),
-      ]),
-    );
+  const snapshot = () => databaseSnapshot(f.store);
   return { ...f, production, task, snapshot };
 }
 
@@ -79,10 +74,10 @@ test('完工单确认用同一个请求号重发：交回的单据和第一次�
     const doc = f.production('60'),
       request = { previewDigest: f.flow.preview(doc.id, clerk).previewDigest, requestId: randomUUID(), acknowledged: true };
     const first = f.flow.confirm(doc.id, request, clerk),
-      moves = f.store.db.prepare('SELECT count(*) n FROM stock_movements').get();
+      moves = movementRows(f.store).length;
     assert.equal(first.status, 'confirmed');
     assert.deepEqual(f.flow.confirm(doc.id, request, clerk), first);
-    assert.deepEqual(f.store.db.prepare('SELECT count(*) n FROM stock_movements').get(), moves);
+    assert.equal(movementRows(f.store).length, moves);
   } finally {
     f.store.close();
   }
@@ -116,14 +111,11 @@ test('撤销完工拒绝旧版本；第二笔流水写失败时整单回滚；�
     const input = { version: doc.version, acknowledged: true, reason: '虚构反向登记' };
     const before = f.snapshot();
     assert.throws(() => f.flow.reverse(doc.id, { ...input, version: doc.version - 1 }, localAdmin()), /单据已变更/);
-    f.store.db.exec(`CREATE TRIGGER fail_second_reversal BEFORE INSERT ON stock_movements
-      WHEN NEW.source_kind='flow_reversal' AND EXISTS (
-        SELECT 1 FROM stock_movements WHERE source_kind='flow_reversal' AND source_id=NEW.source_id
-      ) BEGIN SELECT RAISE(ABORT, 'fictional second reversal failed'); END;`);
+    const repair = failSecondReversalMovement(f.store);
     assert.throws(() => f.flow.reverse(doc.id, input, localAdmin()), /fictional second reversal failed/);
     assert.deepEqual(f.snapshot(), before);
     assert.equal(f.flow.get(task.id, 'task').completed, '10');
-    f.store.db.exec('DROP TRIGGER fail_second_reversal');
+    repair();
     const reversed = f.flow.reverse(doc.id, input, localAdmin());
     assert.equal(reversed.status, 'reversed');
     assert.equal(f.flow.get(task.id, 'task').completed, '0');
@@ -160,8 +152,8 @@ test('同一种纸板做两种产品：各入各的成品库存，一张送货�
   try {
     const order = f.order(100);
     f.confirmId(f.production('100').id);
-    const product2 = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构第二款纸箱' })),
-      stock2 = f.ops.saveItem({ name: '虚构第二款成品', kind: 'finished', unit: '只', productId: product2.id }, clerk),
+    const product2 = f.base.product({ name: '虚构第二款纸箱' }),
+      stock2 = f.base.finished(product2, { name: '虚构第二款成品' }),
       order2 = f.order(10, { lines: [{ productId: product2.id, quantity: 10, unit: '只', unitPriceCents: 1000 }] });
     f.confirmId(f.production('10', { productId: product2.id, finishedStockId: stock2.id, materials: [{ stockId: f.raw.id, issued: '30', returned: '0' }] }).id);
     f.confirm('delivery', {
@@ -186,7 +178,7 @@ test('完工登记选的生产任务对不上时，说清是哪里不对、下�
     const cancelled = f.draft('task', { productId: f.product.id, quantity: '100', unit: '只', orderIds: [] });
     f.flow.cancel(cancelled.id, { version: cancelled.version, reason: '虚构：不做了', acknowledged: true }, clerk);
     assert.throws(() => production(cancelled.id), new RegExp('所选生产任务 ' + cancelled.number + '已取消，不能登记完工，请重新选择生产任务。'));
-    const other = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构另一种纸箱' }));
+    const other = f.base.product({ name: '虚构另一种纸箱' });
     const otherTask = f.draft('task', { productId: other.id, quantity: '100', unit: '只', orderIds: [] });
     assert.throws(
       () => production(otherTask.id),
@@ -196,7 +188,7 @@ test('完工登记选的生产任务对不上时，说清是哪里不对、下�
     assert.throws(() => production(arrival.id), /所选的不是生产任务，请重新选择生产任务。/);
     const task = f.task('100');
     assert.equal(production(task.id).taskId, task.id);
-    assert.equal(count(f.store.db, "SELECT count(*) AS n FROM flow_documents WHERE kind='production'"), 1);
+    assert.equal(flowDocumentRows(f.store, { kind: 'production' }).length, 1);
   } finally {
     f.store.close();
   }

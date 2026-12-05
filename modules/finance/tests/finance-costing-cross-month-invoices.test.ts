@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { FinanceEvents } from '../server/events/events.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 import { event, eventsStep, obligationRow, subledger } from '../../../tests/finance/finance-fixture.js';
 import { maker, fixture } from '../../../tests/finance/finance-costing-fixture.js';
 import { invoicedArrival, lastVoucher, partlyInvoicedUndone, taxedInvoice, vouchersAfter } from './finance-costing-invoiced-fixture.js';
@@ -125,9 +126,7 @@ test('部分到票（66 元）后撤销、红票没到：撤销那个月只红�
     assert.deepEqual(vouchersAfter(f, last), [[before.estimate_voucher_id, 4000, 'event_reversal', handler]]);
     const after = obligationRow(f.s, payable);
     assert.deepEqual([after.amount_cents, after.estimate_remaining, after.estimate_voucher_id], [6600, 0, null]);
-    const audited = f.s.db
-      .prepare("SELECT action FROM business_audit WHERE entity='fin_obligations' AND record_id=? ORDER BY id DESC LIMIT 1")
-      .get(payable);
+    const audited = auditRows(f.s, { entity: 'fin_obligations', recordId: payable }).at(-1);
     assert.equal(audited?.action, 'reverse_remainder', '原应付改金额记“冲余量暂估”');
     assert.equal(subledger(f.s, 'payable'), 6600, '往来余额照样显示还欠的发票款');
     assert.equal(-f.gl('2202', '2026-03'), 6600);

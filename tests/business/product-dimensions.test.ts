@@ -1,11 +1,10 @@
-import { rows } from '../support/table-rows.js';
 // 产品尺寸可空、厘米毫米换算，识别导入时的尺寸（缺尺寸也能导、换单位不改实际大小、未知单位不猜、cm 档案对上 mm 草稿）。
 // 识别导入走服务层（ImportExecutionService）直调，接口那一层的登录和凭证由 order-import-execute 守着。假 DeepSeek、内存库、临时目录、虚构数据。
 import { salesWrites } from '../support/sales-writes.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Store, one } from '../../modules/core/server/index.js';
+import { Store } from '../../modules/core/server/index.js';
 import { ImportExecutionService } from '../../modules/import/server/index.js';
 import {
   productSchema, normalizeDimensionUnit, normalizedDimensions, salesDimensions,
@@ -13,6 +12,8 @@ import {
 import { stockItemSchema } from '../../modules/operations/shared/index.js';
 import { docxFixture } from '../support/import-fixtures.js';
 import { importWorkspace, tempDir } from '../support/order-import-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
+import { productRow } from '../../modules/sales/tests/sales-support-fixture.js';
 
 const importer = pageActor({ id: 'fictional-importer', name: '虚构导入员', permissions: ['business:edit', 'import:execute'] });
 
@@ -76,7 +77,7 @@ test('产品仅名称必填，真正NULL保存缺失尺寸；错误数值及错�
     const saved = salesWrites(store).createProduct(p);
     assert.equal(saved.length, null);
     assert.equal(saved.dimensionUnit, null);
-    const row = one(store.db, rows.products.pick({ length: true }), 'SELECT length FROM products WHERE id=?', saved.id);
+    const row = productRow(store, saved.id);
     assert.ok(row);
     assert.equal(row.length, null);
     for (const wrong of [
@@ -189,9 +190,9 @@ test('未知单位不当成毫米、无本地推算，保留原文且允许后�
 test('同一实际尺寸的cm档案与mm草稿能够正确匹配，不创建重复产品或改变旧档案', async () => {
   const f = await fixture(withLine({ length: '300', width: '200', height: '150', dimensionUnit: 'mm', material: '牛卡', flute: 'B' }));
   try {
-    const product = salesWrites(f.store).createProduct(
-      productSchema.parse({ name: '名称已明确的纸箱A', length: 30, width: 20, height: 15, dimensionUnit: 'cm', material: '牛卡', flute: 'B', priceCents: 139 }),
-    );
+    const product = businessBase(importer, f.store).product({
+      name: '名称已明确的纸箱A', length: 30, width: 20, height: 15, dimensionUnit: 'cm', material: '牛卡', flute: 'B', priceCents: 139,
+    });
     const planned = (await f.preview()).plan.products[0];
     assert.ok(planned.mode === 'existing');
     assert.deepEqual([planned.mode, planned.id], ['existing', product.id]);

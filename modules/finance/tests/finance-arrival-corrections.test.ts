@@ -1,10 +1,8 @@
-import { rows } from '../../../tests/support/table-rows.js';
 // 到货更正、改订单拆单、替代单落在已结账月份（全部是虚构数据，只用内存库）
 import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { flowDocumentRows } from '../../flow/tests/flow-changes-fixture.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { customerSchema } from '../../sales/shared/index.js';
-import { one } from '../../core/server/index.js';
 import { FinanceClosing } from '../server/reports/closing.js';
 import { FinanceMonthly } from '../server/reports/monthly.js';
 import { maker, postDrafts, subledger } from './finance-fixture.js';
@@ -14,12 +12,7 @@ type Flow = Awaited<ReturnType<typeof flowFinance>>;
 
 /** 到货单被更正后替代它的那张（没有就让测试失败） */
 function replacementOf(t: Flow, id: number) {
-  const row = one(
-    t.f.store.db,
-    rows.flow_documents.pick({ id: true }),
-    "SELECT id FROM flow_documents WHERE kind='arrival' AND correction_of=?",
-    id,
-  );
+  const [row] = flowDocumentRows(t.f.store, { kind: 'arrival', correctionOf: id });
   if (!row) throw new Error('测试数据：到货单 ' + id + ' 没有替代单');
   return row.id;
 }
@@ -146,7 +139,7 @@ test('改订单把已撤销的送货单拆开：原单的事件就地更新，�
     t.sync();
     const original = t.current(d.id);
     assert.equal(original.status, 'corrected');
-    const other = salesWrites(t.f.store).createCustomer(customerSchema.parse({ name: '虚构拆单客户' }));
+    const other = t.f.base.customer({ name: '虚构拆单客户' });
     const current = salesWrites(t.f.store).order(t.order.id);
     assert.ok(current, '订单还在');
     saveBusinessRecord(
@@ -154,10 +147,7 @@ test('改订单把已撤销的送货单拆开：原单的事件就地更新，�
       { entity: 'orders', action: 'update', id: current.id, input: { ...current, customerId: other.id } },
       { source: 'manual-ui', operatorId: t.admin.id, superAdminMode: true, actor: t.admin },
     );
-    const deliveries = t.f.store.db
-      .prepare("SELECT id,status FROM flow_documents WHERE kind='delivery' ORDER BY id")
-      .all()
-      .map((r) => ({ id: Number(r.id), status: String(r.status) }));
+    const deliveries = flowDocumentRows(t.f.store, { kind: 'delivery' }).map((r) => ({ id: r.id, status: r.status }));
     assert.equal(deliveries.length, 2, '拆成了两张');
     assert.ok(deliveries.every((x) => x.status === 'reversed'));
     t.sync();

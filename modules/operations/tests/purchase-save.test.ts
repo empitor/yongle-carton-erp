@@ -12,6 +12,7 @@ import { OperationsRepository } from '../server/ledger/repository.js';
 import { requiredPurchaseSize } from '../shared/index.js';
 import { businessFixture, flowFixture, clerk } from '../../../tests/support/flow-fixture.js';
 import { receiveLines } from '../../../tests/support/receive-fixture.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { errorMessage, userError } from '../../core/shared/index.js';
 import { ZodError } from 'zod';
 
@@ -19,7 +20,8 @@ test('没关联库存品的明细长、宽必填，缺哪栏说哪栏；材质�
   const store = new Store(':memory:'),
     ops = new OperationsService(store);
   try {
-    const supplier = ops.saveSupplier({ name: '虚构纸板厂' }, clerk);
+    const base = businessBase(clerk, store);
+    const supplier = base.supplier({ name: '虚构纸板厂' });
     const save = (line: Record<string, unknown>) =>
       ops.savePurchase({ supplierId: supplier.id, orderDate: '2026-11-01', status: '待订货', lines: [{ priceBasis: 'area', ...line }] }, clerk);
     assert.throws(
@@ -32,7 +34,7 @@ test('没关联库存品的明细长、宽必填，缺哪栏说哪栏；材质�
     const sized = save({ name: '虚构三层纸板', length: 1200, width: 900, unit: '张', quantity: '100' }).lines[0];
     assert.deepEqual([sized.length, sized.width, sized.material], [1200, 900, ''], '材质不填也能保存');
     // 选了库存里已有的纸板：尺寸跟着库存品（库存品自己没写尺寸也行）
-    const item = ops.saveItem({ name: '虚构只写名称的纸板', kind: 'raw', unit: '张' }, clerk);
+    const item = base.raw({ name: '虚构只写名称的纸板' });
     assert.equal(save({ name: item.name, stockItemId: item.id, unit: '张', quantity: '10' }).lines[0].stockItemId, item.id);
     // 页面的必填标记按同一份规则
     assert.deepEqual(requiredPurchaseSize({ stockItemId: null }), ['length', 'width']);
@@ -46,7 +48,7 @@ test('采购明细没写计价方式时不让建，提示选按平方米还是�
   const store = new Store(':memory:'),
     ops = new OperationsService(store);
   try {
-    const supplier = ops.saveSupplier({ name: '虚构纸板厂' }, clerk);
+    const supplier = businessBase(clerk, store).supplier({ name: '虚构纸板厂' });
     const line = { name: '虚构三层纸板', length: 1200, width: 900, unit: '张', quantity: '100', unitPrice: '2' };
     const save = (extra: Record<string, unknown>) =>
       ops.savePurchase({ supplierId: supplier.id, orderDate: '2026-11-01', status: '待订货', lines: [{ ...line, ...extra }] }, clerk);
@@ -123,7 +125,7 @@ test('已登记到货的采购单：普通业务账号、不在本机的超级�
       superAdminMode: true,
       superAdminUntil: Date.now() + 3600000,
     });
-    const other = f.ops.saveSupplier({ name: '虚构另一家供应商' }, f.actor);
+    const other = f.base.supplier({ name: '虚构另一家供应商' });
     const purchase = f.ops.savePurchase(
       {
         supplierId: f.supplier.id,
@@ -189,7 +191,7 @@ test('改已归档的供应商：要超级管理员模式，按账号分两类�
     const clerk = pageActor({ id: 'fictional-clerk', name: '虚构业务员', role: 'admin' as const, permissions: ['business:edit'] });
     const waiting = { ...clerk, id: 'fictional-super', role: 'super_admin' as const, superAdminMode: false };
     const elevated = { ...waiting, superAdminMode: true, superAdminUntil: Date.now() + 600000 };
-    const supplier = ops.saveSupplier({ name: '虚构归档供应商' }, clerk);
+    const supplier = businessBase(clerk, store).supplier({ name: '虚构归档供应商' });
     store.markArchived('suppliers', supplier.id, clerk.id);
     const edit = (who: Actor) => ops.saveSupplier({ name: '虚构归档供应商', notes: '虚构改备注', version: supplier.version }, who, supplier.id);
     assert.throws(() => edit(clerk), (e: unknown) => e instanceof AppError && e.status === 403 && e.code === 'permission' && e.message === '修改已归档的记录要用超级管理员账号，当前账号没有这个权限。');

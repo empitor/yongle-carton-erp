@@ -1,12 +1,13 @@
-import { rows } from '../support/table-rows.js';
-import { OperationsService } from '../../modules/operations/server/index.js';
+import { OperationsService, operationsReads } from '../../modules/operations/server/index.js';
 // 到货和更正到货单跟采购单走（modules/flow/server/correction/arrival-correction.ts、modules/operations/server/）：采购进度按有效到货算，
 // 多批次、多行、跨两张采购的更正，界面、概览、助手读到的一致，接口和输入的校验，改成 0 的行。内存库、虚构数据。
 import { z } from 'zod';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { Store, localAdministratorActor, one } from '../../modules/core/server/index.js';
+import { localAdministratorActor } from '../../modules/core/server/index.js';
+import { databaseSnapshot } from '../../modules/core/tests/core-support-fixture.js';
+import { dropMovements, movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { buildDashboard } from '../../modules/overview/server/index.js';
 import { toolsOf } from '../support/assistant-fixture.js';
@@ -78,13 +79,6 @@ function fixture(count = 1) {
   };
   return { store, ops, flow, supplier, items, purchase, current, confirm, arrival, correction, correct };
 }
-const snapshot = (store: Store) =>
-  Object.fromEntries(
-    ['flow_documents', 'purchase_lines', 'purchases', 'stock_items', 'stock_movements', 'operation_requests', 'business_audit', 'flow_refs', 'flow_receipt_keys'].map(
-      (t) => [t, store.db.prepare('SELECT * FROM ' + t + ' ORDER BY rowid').all()],
-    ),
-  );
-
 test('采购进度只算有效到货：多产品、多批次累加，待入库、取消、撤销的不算', () => {
   const f = fixture(3);
   try {
@@ -104,8 +98,7 @@ test('采购进度只算有效到货：多产品、多批次累加，待入库�
     f.flow.reverse(d.id, { version: d.version, reason: '虚构冲销', acknowledged: true }, superActor());
     assert.deepEqual([f.current().lines[0].receivedQuantity, f.current().lines[1].receivedQuantity], ['2000', '0']);
     assert.equal(
-      one(f.store.db, rows.purchase_lines.pick({ received_units: true }), 'SELECT received_units FROM purchase_lines WHERE id=?', p.lines[0].id)
-        ?.received_units,
+      operationsReads.purchaseLineReceived(f.store.db).find((l) => l.id === p.lines[0].id)?.received_units,
       2000000,
     );
   } finally {
@@ -235,7 +228,7 @@ test('更正的行重复、超过订购量、小数张、原始流水缺失都�
     f.confirm(f.arrival());
     const r = f.current().receipts[0],
       head = { expectedVersion: r.version, reason: '虚构验收：原登记数量录错' };
-    const before = snapshot(f.store);
+    const before = databaseSnapshot(f.store);
     for (const lines of [
       [
         { index: 0, quantity: '5000' },
@@ -245,8 +238,8 @@ test('更正的行重复、超过订购量、小数张、原始流水缺失都�
       [{ index: 0, quantity: '5.001' }],
     ])
       assert.throws(() => documentCorrections.planCorrection(f.ops.store, r.flowId, { ...head, lines }, actor));
-    assert.deepEqual(snapshot(f.store), before);
-    f.store.db.exec('DELETE FROM stock_movements');
+    assert.deepEqual(databaseSnapshot(f.store), before);
+    dropMovements(f.store, movementRows(f.store).map((m) => m.id));
     assert.throws(() => f.correction(r, ['5000']), /流水数量不一致/);
     assert.equal(f.current().lines[0].receivedQuantity, '10000');
   } finally {
@@ -258,11 +251,7 @@ test('到货更正把某一行改成 0：替代单留着这一行、不记 0 数
   const f = fixture(2);
   try {
     const admin = localAdministratorActor(superActor());
-    const moves = () =>
-      f.store.db
-        .prepare('SELECT seq,id,item_id,delta_units,source_kind,source_id FROM stock_movements ORDER BY seq')
-        .all()
-        .map((m) => ({ ...m }));
+    const moves = () => movementRows(f.store);
     const effective = () => f.current().receipts.find((r) => r.effective) ?? assert.fail('采购单上没有有效的到货记录');
     const record = (flowId: number) =>
       f.flow.arrivalRecords({ includeInactive: true }).find((r) => r.flowId === flowId) ?? assert.fail('没有到货单 ' + flowId + ' 的到货记录');

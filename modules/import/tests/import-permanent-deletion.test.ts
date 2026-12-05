@@ -2,6 +2,9 @@ import { rows } from '../../../tests/support/table-rows.js';
 // 识别导入和永久删除：正式导入的订单永久删除后来源、审计还在；同一原件可以再识别、再导入，编号不复用；
 // 导入台账的唯一约束；识别工作区库里同一原件能建多个识别任务。虚构数据。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { actor } from '../../../tests/support/actor-fixture.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
@@ -9,13 +12,13 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store, count, one, parseStoredJson } from '../../core/server/index.js';
+import { Store, one, parseStoredJson } from '../../core/server/index.js';
 import { storedReceipt } from '../server/import-receipt.js';
 import { testImports } from '../../../tests/support/order-import-fixture.js';
 import { findImport } from '../server/import-records.js';
 import { ImportExecutionService } from '../server/index.js';
 import { ImportRepository } from '../server/repository.js';
-import { customerSchema, productSchema, orderSchema } from '../../sales/shared/index.js';
+import { orderSchema } from '../../sales/shared/index.js';
 import { docxFixture, workspaceRecord } from '../../../tests/support/import-fixtures.js';
 import { fakeAiSettings } from '../../../tests/support/fake-deepseek.js';
 import { startHttp, testAdmin } from '../../../tests/support/http-fixture.js';
@@ -124,7 +127,7 @@ test('永久删除正式导入的订单：来源文件、审计和导入凭据�
     } finally {
       copy.close();
     }
-    const audits = count(f.store.db, 'SELECT COUNT(*) FROM business_audit WHERE record_id=? AND entity=?', order.id, 'orders');
+    const audits = auditRows(f.store, { recordId: order.id, entity: 'orders' }).length;
     assert.equal(audits, 2);
   } finally {
     await f.close();
@@ -181,8 +184,9 @@ test('同一原件：原订单有效或在归档里时入库被拦并说明；�
 test('导入台账：同一原件只能挂一张有效订单，订单已永久删除的那条（order_id 为空）不挡', () => {
   const store = new Store(':memory:');
   try {
-    const customer = salesWrites(store).createCustomer(customerSchema.parse({ name: '台账客户（虚构）' })),
-      product = salesWrites(store).createProduct(productSchema.parse({ name: '台账纸箱（虚构）' }));
+    const base = businessBase(actor, store),
+      customer = base.customer({ name: '台账客户（虚构）' }),
+      product = base.product({ name: '台账纸箱（虚构）' });
     const order = () =>
       salesWrites(store).saveOrder(
         orderSchema.parse({

@@ -1,7 +1,6 @@
 // 助手的第二批排查工具（diagnostics.errors、logs.read、accounts.events、source.search、source.read）：直接调用各工具；
 // 全部排查工具（连同第一批、系统状态、联网）的机密扫描。联网命令本身的测试在 assistant-web-search.test.ts。
 // 数据全是虚构的，库在内存或临时目录里。
-import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { grant, pageActor } from '../../../tests/support/actor-fixture.js';
 import { z } from 'zod';
 import { test } from 'node:test';
@@ -18,8 +17,7 @@ import { AssistantToolRegistry } from '../server/tool-registry.js';
 import { systemStatus } from '../server/tools/system.js';
 import type { ToolContext, ToolServices } from '../server/tools/context.js';
 import { field } from '../server/chat/result-fields.js';
-import { manualWrite } from '../../../tests/support/business-base-fixture.js';
-import { customerSchema } from '../../sales/shared/index.js';
+import { businessBase, manualWrite } from '../../../tests/support/business-base-fixture.js';
 import { fakeAiSettings, fakeKey } from '../../../tests/support/fake-deepseek.js';
 import { readAs } from '../../../tests/support/read-result.js';
 
@@ -156,7 +154,7 @@ test('机密一律不返回：每个排查工具（和系统状态、联网）�
     registry = new AssistantToolRegistry(store);
   const { settings } = fakeAiSettings({ pages: { 'https://example.com/k': { title: '虚构网页', content: '虚构的网页正文' } } });
   try {
-    const c = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构客户原名' }));
+    const c = businessBase(staff, store).customer({ name: '虚构客户原名' });
     manualWrite(store, { entity: 'customers', action: 'update', id: c.id, input: { ...c, name: '虚构客户新名' } }, staff);
     problems.record({
       source: 'page', account: boss.name, path: '/api/x?token=' + hex64, operation: '虚构', category: '页面报错', status: 0,

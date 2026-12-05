@@ -1,4 +1,3 @@
-import { rows } from '../support/table-rows.js';
 // 送货出库和送达（modules/flow/server/、modules/documents/server/）：导出送货单就是出库，确认送达只记送达，撤销送货加回库存。
 // 出库日期的规则见 delivery-ship-date.test.ts。
 import { salesWrites } from '../support/sales-writes.js';
@@ -13,7 +12,8 @@ import { AUDIT_SOURCE } from '../../modules/core/shared/index.js';
 import { flowStatusText, type DeliveryDaily } from '../../modules/flow/shared/index.js';
 import { deliverySetup, shift } from '../support/delivery-fixture.js';
 import { archiveDoc } from '../support/receive-fixture.js';
-import { AppError, count, one as oneRow, type Actor } from '../../modules/core/server/index.js';
+import { AppError, type Actor } from '../../modules/core/server/index.js';
+import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 
 const exportShip = (f: ReturnType<typeof deliverySetup>, id: number, version: number) =>
@@ -66,7 +66,7 @@ test('确认送达：不填日期按北京时间记今天，不能晚于今天�
   assert.deepEqual([done.deliveredAt, done.deliveredBy], [today(), actor.name]);
   // 双击、网络重试：拿着旧版本号再提交一次，不报错，也不再写一次
   assert.equal(mark({}).version, done.version);
-  assert.equal(count(f.store.db, "SELECT COUNT(*) n FROM business_audit WHERE action='delivered'"), 1);
+  assert.equal(auditRows(f.store, { action: 'delivered' }).length, 1);
   // 已归档的送货单不能确认送达
   const other = f.ship(f.arrange(today(), '10').id);
   archiveDoc(f.flow, other.id, false, actor, other.version);
@@ -82,7 +82,7 @@ test('送货发错发重了：普通业务账号（不进超级管理员模式�
   assert.deepEqual([undone.status, undone.reversal?.reason, flowStatusText(undone)], ['reversed', '虚构：同一批货发了两次', '已撤销']);
   assert.equal(f.balance(), 1000_000, '库存加回');
   assert.equal(trackedOrder(f.store, f.order.id)?.lines[0].remainingQuantity, 1000, '订单已发减回');
-  const trail = oneRow(f.store.db, rows.business_audit.pick({ source: true }), "SELECT source FROM business_audit WHERE action='reverse'");
+  const [trail] = auditRows(f.store, { action: 'reverse' });
   assert.ok(trail, '记了撤销的审计');
   assert.equal(trail.source, AUDIT_SOURCE.page, '在页面上撤销，来源记页面');
 });

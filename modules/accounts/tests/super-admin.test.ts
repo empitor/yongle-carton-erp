@@ -1,6 +1,10 @@
 // 超级管理员模式：谁能进、密码和页面凭证、按会话绑定、超时、退出；模式里能改归档记录、删客户产品订单；
 // 验密码的限流。识别导入和永久删除的几条在 import-permanent-deletion.test.ts。虚构账号。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { actor } from '../../../tests/support/actor-fixture.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
+import { orderLineRows } from '../../sales/tests/sales-support-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
@@ -9,12 +13,12 @@ import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { scryptSync, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store, count } from '../../core/server/index.js';
+import { Store } from '../../core/server/index.js';
 import { AuthManager } from '../server/index.js';
 import { startHttp, userList } from '../../../tests/support/http-fixture.js';
 import { HashQueue } from '../server/hash-queue.js';
 import { hashGate } from './hash-gate.js';
-import { customerSchema, productSchema, orderSchema } from '../../sales/shared/index.js';
+import { customerSchema, orderSchema } from '../../sales/shared/index.js';
 import { lifecycleForAssistant } from '../../lifecycle/shared/index.js';
 const password = 'Fictional-admin-password-123';
 
@@ -66,8 +70,9 @@ async function fixture() {
     admin = client('普通管理员'),
     reader = client('只读账号'),
     anonymous = client();
-  const customer = salesWrites(store).createCustomer(customerSchema.parse({ name: '已有客户（虚构）' })),
-    product = salesWrites(store).createProduct(productSchema.parse({ name: '已有纸箱（虚构）' }));
+  const base = businessBase(actor, store),
+    customer = base.customer({ name: '已有客户（虚构）' }),
+    product = base.product({ name: '已有纸箱（虚构）' });
   const addOrder = (status: '待确认' | '已发货' = '待确认') =>
     salesWrites(store).saveOrder(
       orderSchema.parse({
@@ -96,6 +101,7 @@ async function fixture() {
     file,
     authFile,
     store,
+    base,
     owner,
     admin,
     reader,
@@ -230,12 +236,12 @@ test('删除客户连带它的订单：影响清单列出整张订单；没带�
     assert.equal(salesWrites(f.store).customers(true).length, 0);
     assert.equal(salesWrites(f.store).orders(true).length, 0);
     assert.equal(salesWrites(f.store).products(true).length, 1);
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) FROM order_lines'), 0);
-    const audits = count(f.store.db, "SELECT COUNT(*) FROM business_audit WHERE source='page' AND action='delete'");
+    assert.equal(orderLineRows(f.store).length, 0);
+    const audits = auditRows(f.store, { source: 'page', action: 'delete' }).length;
     assert.equal(audits, 2);
     assert.equal(await firstSucceeded(await f.lifecycle(f.owner, 'customers', f.customer, 'restore')), false);
     // 删掉的编号不复用
-    const newCustomer = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '删除后新客户' }));
+    const newCustomer = f.base.customer({ name: '删除后新客户' });
     assert.ok(newCustomer.id > f.customer.id);
     const lines = f.order.lines.map(({ id: _oldLineId, ...line }) => line);
     assert.ok(salesWrites(f.store).saveOrder(orderSchema.parse({ ...f.order, customerId: newCustomer.id, lines })).id > f.order.id);
@@ -262,7 +268,7 @@ test('单条和批量删除客户、产品、订单（含已归档的）；看�
     p = await f.preview(f.owner, 'orders', [f.order, second]);
     assert.equal((await f.execute(f.owner, p)).status, 200);
     assert.equal(salesWrites(f.store).orders(true).length, 0);
-    const extra = salesWrites(f.store).createProduct(productSchema.parse({ name: '额外产品' }));
+    const extra = f.base.product({ name: '额外产品' });
     await f.lifecycle(f.owner, 'products', extra);
     p = await f.preview(f.owner, 'products', [f.product, extra]);
     assert.equal((await f.execute(f.owner, p)).status, 200);
@@ -289,7 +295,7 @@ test('删除确认排队验密码的空当里账号被降级：这次删除不�
     const id = account.id;
     const cookie = await h.login(other.name, other.password);
     await h.enterSuperMode(cookie, other.password);
-    const customer = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构待删客户' }));
+    const customer = businessBase(actor, store).customer({ name: '虚构待删客户' });
     const selection = { module: 'customers', items: [{ id: customer.id, version: customer.version }] };
     const digest = previewAnswer.parse(await (await h.send('/deletions/preview', selection, cookie)).json()).digest;
     const before = gate.calls;

@@ -12,16 +12,17 @@ import { assistantFixture, autoConfirmAssistant, lastCard, secret } from '../../
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 
 import { startHttp } from '../../../tests/support/http-fixture.js';
-import { Store, count } from '../../core/server/index.js';
+import { Store } from '../../core/server/index.js';
 import { PromptPresetManager } from '../../ai/server/index.js';
 import { assistantDefaultPreset } from '../server/default-prompt.js';
 import { field } from '../server/chat/result-fields.js';
 import { planCardSchema } from '../shared/index.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 
 const call = (name: string, args: unknown) => ({ message: '', toolCalls: [{ name, args }] });
-const audits = (f: { store: Store }) => count(f.store.db, 'SELECT COUNT(*) n FROM business_audit');
+const audits = (f: { store: Store }) => auditRows(f.store).length;
 /** 会话里每条消息的卡片（经接口读回来的会话） */
 const threadPlans = z.object({ messages: z.array(z.object({ plans: z.array(planCardSchema).optional() })) });
 

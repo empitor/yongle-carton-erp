@@ -1,19 +1,17 @@
-import { rows } from '../support/table-rows.js';
 // 管理员更正到货单：助手只有 arrival.correct 一个工具、网页走真实身份和原服务、入库 0 的行、新加的行、替代单的单号。
-import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { AuthManager } from '../../modules/accounts/server/index.js';
 import { assistantFixture, toolsOf } from '../support/assistant-fixture.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
-import { productSchema } from '../../modules/sales/shared/index.js';
 import { isRecord, today } from '../../modules/core/shared/index.js';
 import { ofKind, saveDoc } from '../support/receive-fixture.js';
 import { startHttp } from '../support/http-fixture.js';
 import { flowFixture, localAdmin, clerk } from '../support/flow-fixture.js';
 import { fixture, owner } from './admin-edit-fixture.js';
-import { count, one } from '../../modules/core/server/index.js';
+import { dropFlowDocument, flowDocumentRows } from '../../modules/flow/tests/flow-changes-fixture.js';
+import { movementRows, revisionRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { arrivalCorrectionExtraSchema, arrivalCorrectionViewSchema, correctionResultSchema, flowScheduledSchema, type flowForAssistant } from '../../modules/flow/shared/index.js';
 import type { z } from 'zod';
 import { actor } from '../support/actor-fixture.js';
@@ -96,7 +94,7 @@ test('HTTP更正到货单与排程复用真实身份、CSRF和原服务；改单
     const doc = f.flow.get(again.flowId);
     const put = await h.send('/flow/' + doc.id, { ...doc, notes: '虚构备注', requestId: randomUUID() }, h.cookie, { method: 'PUT' });
     assert.equal(put.status, 409);
-    const product = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构HTTP排程产品' }));
+    const product = f.base.product({ name: '虚构HTTP排程产品' });
     const task = saveDoc(f.flow, 
       'task',
       { date: today(), productId: product.id, quantity: '20', unit: '只' },
@@ -140,14 +138,9 @@ test('到货更正的替代单：最后一张单据删掉过，替代单不接�
       },
       actor,
     );
-    f.store.db.prepare('DELETE FROM flow_refs WHERE document_id=?').run(pending.id);
-    f.store.db.prepare('DELETE FROM flow_documents WHERE id=?').run(pending.id);
+    dropFlowDocument(f.store, pending.id);
     f.edit('4000');
-    const replacement = one(
-      f.store.db,
-      rows.flow_documents.pick({ id: true, number: true }),
-      'SELECT id,number FROM flow_documents ORDER BY id DESC LIMIT 1',
-    );
+    const replacement = flowDocumentRows(f.store).at(-1);
     assert.ok(replacement, '有替代单');
     assert.equal(replacement.id, pending.id + 1, '替代单的编号接着往上走');
     assert.notEqual(replacement.number, pending.number, '不接上被删单据的单号');
@@ -180,14 +173,10 @@ test('已入库到货单有一行入库 0：更正时入库 0 的行不记 0 数
         { stockId: f.raw.id, item: { name: f.raw.name, unit: '张' }, quantity: '3000' },
       ],
     });
-    const moves = () =>
-      f.store.db
-        .prepare('SELECT seq,id,item_id,delta_units,source_kind,source_id FROM stock_movements ORDER BY seq')
-        .all()
-        .map((m) => ({ ...m }));
+    const moves = () => movementRows(f.store);
     const record = (id: number) =>
       f.flow.arrivalRecords({ includeInactive: true }).find((r) => r.flowId === id) ?? assert.fail('没有到货单 ' + id + ' 的到货记录');
-    const revisions = () => count(f.store.db, 'SELECT count(*) AS n FROM stock_movement_revisions');
+    const revisions = () => revisionRows(f.store).length;
     const correct = (id: number, lines: CorrectionLines) => {
       const input = { expectedVersion: f.flow.get(id).version, reason: '虚构更正', lines };
       const plan = documentCorrections.planCorrection(f.store, id, input, clerk);
@@ -239,12 +228,8 @@ test('本机管理员更正到货单时加一行数量 0、没选库存品的新
     who = localAdmin();
   try {
     const d = f.arrive('虚构送货单-加行', '1000');
-    const items = () => count(f.store.db, 'SELECT count(*) AS n FROM stock_items');
-    const moves = () =>
-      f.store.db
-        .prepare('SELECT seq,id,item_id,delta_units,source_kind,source_id FROM stock_movements ORDER BY seq')
-        .all()
-        .map((m) => ({ ...m }));
+    const items = () => f.ops.items(true).length;
+    const moves = () => movementRows(f.store);
     const correct = (quantity: string) => {
       const input = {
         expectedVersion: f.flow.get(d.id).version,

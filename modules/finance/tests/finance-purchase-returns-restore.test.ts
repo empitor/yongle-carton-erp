@@ -27,8 +27,7 @@ function invoicedThenUndone(f: Returns, net = 7000) {
   f.invoices.link(maker, first.id, { version: 1, requestId: 'link-' + net, links: [{ obligationId: f.payable, amount: net, estimateAmount: net }] });
   new FinanceInvoiceConfirm(f.s).confirm(maker, first.id, { version: 2, requestId: 'confirm-' + net });
   postDrafts(f.s);
-  const current = f.s.db.prepare('SELECT version FROM purchase_returns WHERE id=?').get(back.id);
-  f.returns.reverse(supervisor, back.id, { version: Number(current?.version), reason: '虚构退错了' });
+  f.returns.reverse(supervisor, back.id, { version: f.returns.get(back.id).version, reason: '虚构退错了' });
   businessChanges(f.s).moveMovements({ kind: 'purchase_return', id: back.id }, '2026-02-20', true);
   businessChanges(f.s).returnReversedAt(back.id, '2026-02-20T02:00:00.000Z');
   return sync;
@@ -55,8 +54,7 @@ test('未到票退 3 张冲 30、按 70 到票、再撤销退货：恢复 30 元
     confirm.confirm(maker, first.id, { version: 2, requestId: 'confirm-70' });
     postDrafts(f.s);
     assert.equal(obligationRow(f.s, f.payable).estimate_remaining, 0, '到票以后暂估全部转回');
-    const current = f.s.db.prepare('SELECT version FROM purchase_returns WHERE id=?').get(back.id);
-    f.returns.reverse(supervisor, back.id, { version: Number(current?.version), reason: '虚构退错了' });
+    f.returns.reverse(supervisor, back.id, { version: f.returns.get(back.id).version, reason: '虚构退错了' });
     businessChanges(f.s).moveMovements({ kind: 'purchase_return', id: back.id }, '2026-02-20', true);
     businessChanges(f.s).returnReversedAt(back.id, '2026-02-20T02:00:00.000Z');
     sync();

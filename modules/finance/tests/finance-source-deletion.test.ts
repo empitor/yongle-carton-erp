@@ -10,7 +10,7 @@ import { FinanceEvents } from '../server/events/events.js';
 import { FinanceEventVouchers } from '../server/events/event-voucher.js';
 import { FinanceEventHandling } from '../server/events/event-handling.js';
 import { FinanceLedger } from '../server/ledger/ledger.js';
-import { OperationsService } from '../../operations/server/index.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { FlowService } from '../../flow/server/index.js';
 import { FinanceAllocations } from '../server/cash/allocations.js';
 import { FinanceMargin } from '../server/costing/margin.js';
@@ -139,9 +139,8 @@ test('已记账的送货单被删除后核对无误、保留凭证：凭证和�
 test('盘点流水被删除：核对前、核对后都直接已更正，不卡结账', () => {
   const t = books();
   try {
-    const ops = new OperationsService(t.s),
-      flow = new FlowService(t.s);
-    const item = ops.saveItem({ name: '虚构纸板', kind: 'raw', unit: '张' }, maker);
+    const flow = new FlowService(t.s);
+    const item = businessBase(maker, t.s).raw();
     const move = (action: 'in' | 'adjust', quantity: string) =>
       flow.ops.move(
         item.id,
@@ -150,7 +149,7 @@ test('盘点流水被删除：核对前、核对后都直接已更正，不卡�
           quantity,
           date: '2026-01-20',
           notes: '虚构盘点',
-          expectedVersion: Number(t.s.db.prepare('SELECT version FROM stock_items WHERE id=?').get(item.id)?.version),
+          expectedVersion: flow.ops.items(true, item.id)[0].version,
           acknowledged: true,
           requestId: randomUUID(),
         },

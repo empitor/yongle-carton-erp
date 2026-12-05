@@ -9,8 +9,8 @@ import { z } from 'zod';
 import { assistantFixture, confirmCard, lastCard } from '../support/assistant-fixture.js';
 import { messageText } from '../support/fake-deepseek.js';
 import type { ChatCall } from '../support/fake-deepseek-wire.js';
-import { AppError, count, localAdministratorActor } from '../../modules/core/server/index.js';
-import { customerSchema, productSchema } from '../../modules/sales/shared/index.js';
+import { AppError, localAdministratorActor } from '../../modules/core/server/index.js';
+import { customerSchema } from '../../modules/sales/shared/index.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { correctionFixture } from '../support/receive-fixture.js';
@@ -18,6 +18,10 @@ import { createOrderWorkflowFixture, importer } from '../support/assistant-workf
 import { imageFixture } from '../support/import-fixtures.js';
 import { actor, superActor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
+import { businessBase } from '../support/business-base-fixture.js';
+import { messageRows, renameThread } from '../../modules/assistant/tests/assistant-support-fixture.js';
+import { inboxItemRows } from '../../modules/inbox/tests/inbox-support-fixture.js';
+import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 
 const call = (name: string, args: Record<string, unknown> = {}, message = '') => ({ message, toolCalls: [{ name, args }] });
 /** 发给模型的第 at 次请求（负数从后数）里，最后一条以 prefix 开头的“用户”消息：服务器写的卡片结果 */
@@ -31,8 +35,9 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 test('一次动多条、一句话出几张卡片：每张都要点；拒绝的作废，再点确认也不执行', async () => {
   const f = assistantFixture();
   try {
-    const a = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构批量甲' })),
-      b = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构批量乙' }));
+    const base = businessBase(actor, f.store),
+      a = base.customer({ name: '虚构批量甲' }),
+      b = base.customer({ name: '虚构批量乙' });
     f.replies.push(
       {
         message: '',
@@ -67,11 +72,11 @@ test('流程类写入也只出卡片：挂唛头、移除唛头、放进收件�
   const f = assistantFixture();
   try {
     const boss = superActor();
-    const product = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构界限纸箱' }));
+    const product = businessBase(boss, f.store).product({ name: '虚构界限纸箱' });
     const t = f.manager.create(boss);
     const file = await f.manager.attachments.upload(t.id, png, '虚构唛头.png', randomUUID(), boss);
     const other = f.manager.create(boss);
-    f.store.db.prepare('UPDATE assistant_threads SET title=? WHERE id=?').run('虚构旧会话', other.id);
+    renameThread(f.store, other.id, '虚构旧会话');
     const preset = f.prompts.view().presets[0],
       entry = preset.entries[0];
     f.replies.push(
@@ -93,7 +98,7 @@ test('流程类写入也只出卡片：挂唛头、移除唛头、放进收件�
     // 一样都还没做
     const marks = new MarkService(f.store);
     assert.equal(marks.list(product.id).length, 0);
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM inbox_items'), 0);
+    assert.equal(inboxItemRows(f.store).length, 0);
     assert.ok(f.manager.view(other.id, boss));
     assert.equal(f.prompts.view().presets[0].entries[0].content, entry.content);
     // 卡片上逐行写明：哪个产品、哪份文件、哪个会话、提示词改之前和改之后
@@ -106,7 +111,7 @@ test('流程类写入也只出卡片：挂唛头、移除唛头、放进收件�
     // 逐张点确认：做的就是卡片上写的
     for (let i = 0; i < 4; i++) await f.manager.execute(plans[i].id, { acknowledged: true }, boss, 's');
     assert.equal(marks.list(product.id)[0].fileName, '虚构唛头.png');
-    assert.equal(String(f.store.db.prepare('SELECT text FROM inbox_items').get()?.text), '虚构客户来电：周五要货');
+    assert.equal(String(inboxItemRows(f.store)[0]?.text), '虚构客户来电：周五要货');
     assert.throws(() => f.manager.view(other.id, boss), /不存在/);
     assert.equal(f.prompts.view().presets[0].entries[0].content, entry.content + '\n回答先说结论。');
     // 移除唛头同样先出卡片
@@ -166,8 +171,9 @@ test('卡片确认或拒绝之后接着办：结果交回模型（不显示成�
 test('一句话给两种产品安排生产：一条命令（items）一张卡片，确认后建出两张任务', async () => {
   const f = assistantFixture();
   try {
-    const p1 = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构排产甲' })),
-      p2 = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构排产乙' }));
+    const base = businessBase(actor, f.store),
+      p1 = base.product({ name: '虚构排产甲' }),
+      p2 = base.product({ name: '虚构排产乙' });
     const task = (productId: number, quantity: string) => ({ date: '2026-11-14', productId, quantity, unit: '只', orderIds: [] });
     const t = f.manager.create(superActor());
     f.replies.push(call('records.propose_save', { module: 'production_tasks', items: [task(p1.id, '100'), task(p2.id, '200')] }), { message: '出了一张卡片。' });
@@ -188,7 +194,7 @@ test('一句话给两种产品安排生产：一条命令（items）一张卡片
 test('出卡片以后数据变了：确认时照旧拦下，说清哪条变了；卡片作废，交回助手的是“按最新数据重新出一张”', async () => {
   const f = assistantFixture();
   try {
-    const c = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构过期客户' }));
+    const c = businessBase(actor, f.store).customer({ name: '虚构过期客户' });
     const t = f.manager.create(actor);
     f.replies.push(call('records.propose_save', { module: 'customers', id: c.id, patch: { phone: '111' } }), { message: '出了卡片。' });
     const v = await f.say(t.id, '把虚构过期客户的电话改成 111');
@@ -207,7 +213,8 @@ test('出卡片以后数据变了：确认时照旧拦下，说清哪条变了�
     assert.throws(() => f.manager.execute(plan.id, { acknowledged: true }, actor, 's'), /已经作废/);
     assert.equal(f.manager.view(t.id, actor).messages.find((m) => m.plans?.length)?.plans?.[0].state, 'cancelled');
     await assert.rejects(f.say(t.id, '', { card: { id: plan.id, decision: 'rejected' } }), /已经交给助手了/);
-    const hidden = f.store.db.prepare("SELECT text FROM assistant_messages WHERE thread_id=? AND json_extract(document,'$.card.id')=?").get(t.id, plan.id);
+    const cardOf = z.looseObject({ card: z.looseObject({ id: z.string() }).optional() });
+    const hidden = messageRows(f.store, t.id).find((m) => cardOf.parse(JSON.parse(m.document)).card?.id === plan.id);
     assert.equal(hidden?.text, '（在确认卡片上点了确认，但数据已经变了，卡片作废）');
   } finally {
     f.close();
@@ -218,7 +225,8 @@ test('数据管理命令一次改几条：一张卡片，确认后按原单位�
   const f = assistantFixture();
   try {
     const owner = localAdministratorActor(superActor());
-    const products = [0, 1, 2].map((i) => salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构尺寸' + i, length: 30, width: 20, height: 10, dimensionUnit: 'cm' })));
+    const base = businessBase(owner, f.store),
+      products = [0, 1, 2].map((i) => base.product({ name: '虚构尺寸' + i, length: 30, width: 20, height: 10, dimensionUnit: 'cm' }));
     f.replies.push(
       call('management.execute', {
         requestId: randomUUID(),
@@ -247,7 +255,7 @@ test('删聊天记录：全部连当前会话一起删时，卡片列出自己�
       old = f.manager.create(actor),
       theirs = f.manager.create(other);
     for (const [id, title] of [[old.id, '虚构我的旧会话'], [theirs.id, '虚构别人的会话']])
-      f.store.db.prepare('UPDATE assistant_threads SET title=? WHERE id=?').run(title, id);
+      renameThread(f.store, id, title);
     f.replies.push(call('chat.delete', { all: true, includeCurrent: true }), { message: '出了卡片。' });
     const v = await f.say(current.id, '把聊天记录全删了');
     const card = lastCard(v);
@@ -291,7 +299,7 @@ test('改已入库到货单的备注和到货时间（flow.edit_info）：卡片
   const f = assistantFixture([], { store: flow.store });
   try {
     const thread = f.manager.create(actor).id;
-    const moves = () => flow.store.db.prepare('SELECT * FROM stock_movements ORDER BY rowid').all();
+    const moves = () => movementRows(flow.store);
     const before = moves();
     f.replies.push(call('flow.edit_info', { id: arrivalId, notes: '虚构：司机说下次走后门', actualTime: '14:30' }));
     const v = await f.say(thread, '把这张到货单备注改一下，下午两点半到的');

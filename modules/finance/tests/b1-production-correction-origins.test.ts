@@ -2,14 +2,14 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { one, type Actor } from '../../core/server/index.js';
+import type { Actor } from '../../core/server/index.js';
 import { documentCorrections } from '../../flow/server/index.js';
+import { movementRow } from '../../operations/tests/stock-changes-fixture.js';
 import { originsOf } from '../server/costing/costing-origins.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { businessFixture } from '../../../tests/support/flow-fixture.js';
 import { must } from '../../../tests/support/read-result.js';
 import { ofKind } from '../../../tests/support/receive-fixture.js';
-import { rows } from '../../../tests/support/table-rows.js';
 
 const superUser = (): Actor =>
   pageActor({ id: 'flow-super', name: '虚构超管', role: 'super_admin', permissions: ['business:edit'], superAdminMode: true, superAdminUntil: Date.now() + 3600000 });
@@ -39,9 +39,7 @@ test('完工更正后的成品与纸板冲回流水，成本溯源找得到原�
   const plan = documentCorrections.planCorrection(f.store, done.id, input, who);
   const result = ofKind(documentCorrections.correctDocument(f.store, done.id, { ...input, previewDigest: plan.previewDigest, requestId: randomUUID() }, who), 'production');
 
-  const movement = rows.stock_movements.pick({ id: true, item_id: true, delta_units: true, source_id: true, date: true });
-  const row = (id: string) => must(one(f.store.db, movement, 'SELECT id,item_id,delta_units,source_id,date FROM stock_movements WHERE id=?', id), '流水 ' + id);
-  const reversals = result.movements.reversal.map(row);
+  const reversals = result.movements.reversal.map((id) => movementRow(f.store, id));
   const finishedBack = reversals.find((m) => m.item_id === f.finished.id),
     rawBack = reversals.find((m) => m.item_id === f.raw.id);
   assert.ok(finishedBack && rawBack);

@@ -1,15 +1,17 @@
-import { rows } from '../support/table-rows.js';
 // 合并导出订货单（modules/documents/server/、modules/operations/server/batches.ts）：订货单号按天取号、交错生成不重号、预览不占号、作废的文件拦下。
 // 内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { Store, AppError, count, one as oneRow } from '../../modules/core/server/index.js';
-import { OperationsService, OrderBatchService } from '../../modules/operations/server/index.js';
-import { FlowService } from '../../modules/flow/server/index.js';
+import { Store, AppError } from '../../modules/core/server/index.js';
+import { OrderBatchService } from '../../modules/operations/server/index.js';
 import { BusinessDocuments } from '../../modules/documents/server/index.js';
 import { quantityUnits } from '../../modules/core/shared/index.js';
 import { actor } from '../support/actor-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
+import { auditRows, sequenceRows } from '../../modules/core/tests/core-support-fixture.js';
+import { batchRows } from '../../modules/operations/tests/stock-changes-fixture.js';
+import { exportBatchLinks, exportRows } from '../../modules/documents/tests/documents-support-fixture.js';
 
 /** 几张合并、还没建批次的导出记下的订货单号；没有就直接判失败 */
 function batchNo(e: { batchNumber?: string | null }) {
@@ -19,16 +21,13 @@ function batchNo(e: { batchNumber?: string | null }) {
 
 function setup() {
   const store = new Store(':memory:'),
-    ops = new OperationsService(store),
-    flow = new FlowService(store),
+    base = businessBase(actor, store),
+    { ops, flow } = base,
     docs = new BusinessDocuments(store, async () => Buffer.from('虚构订货单文件')),
     batches = new OrderBatchService(store);
-  const supplier = ops.saveSupplier({ name: '虚构春芳纸板厂', contact: '虚构联系人', phone: '000', address: '' }, actor);
-  const other = ops.saveSupplier({ name: '虚构另一家纸板厂', contact: '', phone: '', address: '' }, actor);
-  const item = ops.saveItem(
-    { name: '虚构纸板A', kind: 'raw', unit: '张', length: 1000, width: 800, dimensionUnit: 'mm', specification: 'K=A B楞' },
-    actor,
-  );
+  const supplier = base.supplier({ name: '虚构春芳纸板厂', contact: '虚构联系人', phone: '000', address: '' });
+  const other = base.supplier({ name: '虚构另一家纸板厂', contact: '', phone: '', address: '' });
+  const item = base.raw({ name: '虚构纸板A', length: 1000, width: 800, dimensionUnit: 'mm', specification: 'K=A B楞' });
   const purchase = (quantity: string, orderDate: string, supplierId = supplier.id) =>
     ops.savePurchase(
       { supplierId, orderDate, expectedDate: null, status: '待订货', notes: '', lines: [{ ...item, stockItemId: item.id, quantity, unitPrice: '1.2', priceBasis: 'quantity' }] },
@@ -58,11 +57,17 @@ const merged = (x: { id: number; version: number }, y: { id: number; version: nu
   ],
   requestId: randomUUID(),
 });
-const sequences = (store: Store) =>
-  store.db
-    .prepare('SELECT scope,last FROM number_sequences ORDER BY scope')
-    .all()
-    .map((r) => [String(r.scope), Number(r.last)]);
+const sequences = (store: Store) => sequenceRows(store).map((r) => [r.scope, r.last]);
+/** 订货单号配上生成它的导出记录；withUnlinked 为真时没有导出来源的订货单也列出（导出编号记 null） */
+const batchExports = (store: Store, withUnlinked = false) => {
+  const links = exportBatchLinks(store);
+  return batchRows(store).flatMap((b): { number: string; export_id: string | null }[] => {
+    const own = links.filter((l) => l.batch_id === b.id).map((l) => ({ number: b.number, export_id: l.export_id }));
+    return own.length || !withUnlinked ? own : [{ number: b.number, export_id: null }];
+  });
+};
+/** 订货单号末两位（按号排） */
+const batchTails = (numbers: (string | null)[]) => numbers.map((n) => String(n)).sort().map((n) => n.slice(-2));
 
 test('合并订货单用真实 Word/Excel 生成：几张采购单都有备注、分批交货也放得下，交货安排在条款区', async () => {
   const f = setup();
@@ -134,20 +139,14 @@ test('合并订货单号按天取号：预览只看不占，生成了导出记�
   assert.match(batchNo(fourth), /-04$/);
   assert.deepEqual(sequences(f.store), [[scope, 4]]);
   assert.deepEqual(
-    f.store.db
-      .prepare('SELECT batch_number FROM document_exports ORDER BY batch_number')
-      .all()
-      .map((r) => String(r.batch_number).slice(-2)),
+    batchTails(exportRows(f.store).map((e) => e.batch_number)),
     ['01', '02', '03', '04'],
     '导出记录里的订货单号不重复',
   );
   // 交付完成建批次用的就是纸上印的那个号，批次指向这条导出记录
   f.docs.delivered(third.exportId, actor);
   f.docs.complete(third.exportId, third.sha256, actor);
-  const batch = oneRow(
-    f.store.db, rows.document_export_order_batches.pick({ export_id: true }).extend({ number: rows.order_batches.shape.number }),
-    'SELECT b.number,l.export_id FROM order_batches b JOIN document_export_order_batches l ON l.batch_id=b.id',
-  );
+  const [batch] = batchExports(f.store);
   assert.ok(batch, '交付完成后应建出订货批次');
   assert.deepEqual([batch.number, batch.export_id], [third.batchNumber, third.exportId]);
   assert.deepEqual(sequences(f.store), [[scope, 4]], '交付完成不再占号');
@@ -196,8 +195,8 @@ test('两份合并导出交错生成：先存下的占住订货单号，后存�
   );
   assert.deepEqual(printed.map((n) => n.slice(-2)), ['01', '01']);
   assert.match(batchNo(done), /-01$/);
-  assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM document_exports'), 1, '被拒绝的那份不留导出记录');
-  assert.equal(count(f.store.db, "SELECT COUNT(*) n FROM business_audit WHERE action='generate'"), 1);
+  assert.equal(exportRows(f.store).length, 1, '被拒绝的那份不留导出记录');
+  assert.equal(auditRows(f.store, { action: 'generate' }).length, 1);
   assert.deepEqual(sequences(f.store), [[batchNo(done).slice(0, 11), 1]], '被拒绝的那次占号一起退回');
   // 重新导出拿到下一个号
   const retry = await f.docs.generate(merged(a, b), actor);
@@ -207,10 +206,7 @@ test('两份合并导出交错生成：先存下的占住订货单号，后存�
     f.docs.complete(file.exportId, file.sha256, actor);
   }
   assert.deepEqual(
-    f.store.db
-      .prepare('SELECT number FROM order_batches ORDER BY number')
-      .all()
-      .map((r) => String(r.number).slice(-2)),
+    batchTails(batchRows(f.store).map((b) => b.number)),
     ['01', '02'],
   );
 });
@@ -255,9 +251,9 @@ test('预览 Word 排版只排版不落库：订货单号、导出记录、审�
   });
   const snapshot = () => ({
     sequences: sequences(f.store),
-    exports: count(f.store.db, 'SELECT COUNT(*) n FROM document_exports'),
-    audits: count(f.store.db, 'SELECT COUNT(*) n FROM business_audit'),
-    batches: count(f.store.db, 'SELECT COUNT(*) n FROM order_batches'),
+    exports: exportRows(f.store).length,
+    audits: auditRows(f.store).length,
+    batches: batchRows(f.store).length,
     purchases: f.ops.views.purchases(true, [a.id, b.id]).map((p) => [p.id, p.version, p.businessStatus]),
   });
   const before = snapshot();
@@ -291,11 +287,11 @@ test('同一组采购单先后导出两份订货单：先完成的建批次，�
   const voided = (who: string, number: string) => (e: unknown) =>
     e instanceof AppError && e.status === 409 && e.message === who + '已按订货单 ' + number + ' 订货，这份文件作废，请不要发给供应商。';
   const completed = (id: string) => {
-    const row = oneRow(f.store.db, rows.document_exports.pick({ completed_at: true }), 'SELECT completed_at FROM document_exports WHERE id=?', id);
+    const row = exportRows(f.store).find((e) => e.id === id);
     assert.ok(row, '没有这条导出记录');
     return row.completed_at;
   };
-  const audits = () => count(f.store.db, "SELECT COUNT(*) n FROM business_audit WHERE action='download-complete'");
+  const audits = () => auditRows(f.store, { action: 'download-complete' }).length;
   // 两份都在采购单还没订货时生成（两个人先后点了导出），纸上分别是 01、02；另有人单独导出了其中一张
   const first = await f.docs.generate(merged(a, b), actor);
   const second = await f.docs.generate(merged(a, b), actor);
@@ -317,9 +313,7 @@ test('同一组采购单先后导出两份订货单：先完成的建批次，�
   assert.equal(f.docs.status(first.exportId, actor).deliveryStatus, 'delivered');
   assert.equal(f.docs.status(first.exportId, actor).message, '这几张采购单已按订货单 ' + second.batchNumber + ' 订货，这份文件作废，请不要发给供应商。');
   assert.deepEqual(
-    f.store.db.prepare(
-      'SELECT b.number,l.export_id FROM order_batches b LEFT JOIN document_export_order_batches l ON l.batch_id=b.id',
-    ).all().map((r) => [r.number, r.export_id]),
+    batchExports(f.store, true).map((r) => [r.number, r.export_id]),
     [[second.batchNumber, second.exportId]],
     '批次表里只有一个号',
   );
@@ -343,7 +337,7 @@ test('同一组采购单先后导出两份订货单：先完成的建批次，�
   assert.match(again.filename, new RegExp('^' + second.batchNumber + '-'));
   f.docs.delivered(again.exportId, actor);
   assert.equal(f.docs.complete(again.exportId, again.sha256, actor).deliveryStatus, 'completed');
-  assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM order_batches'), 1);
-  assert.equal(f.store.db.prepare('SELECT export_id FROM document_export_order_batches').get()?.export_id, second.exportId);
+  assert.equal(batchRows(f.store).length, 1);
+  assert.equal(exportBatchLinks(f.store)[0]?.export_id, second.exportId);
   assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
 });

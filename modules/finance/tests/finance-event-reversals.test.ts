@@ -6,6 +6,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { Store, one } from '../../core/server/index.js';
+import { flowDocumentRows } from '../../flow/tests/flow-changes-fixture.js';
+import { movementRow } from '../../operations/tests/stock-changes-fixture.js';
 import { readSnapshot } from '../server/events/source-snapshot.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { FinanceLedger } from '../server/ledger/ledger.js';
@@ -26,12 +28,7 @@ test('财务事件的单号以单据表的单号为准：到货更正的替代�
     t.correctArrival(arrival.id, '5000');
     t.info(shipped.id, { notes: '管理员补备注' });
     t.sync();
-    const replacement = one(
-      t.f.store.db,
-      rows.flow_documents.pick({ id: true }),
-      "SELECT id FROM flow_documents WHERE kind='arrival' AND correction_of=?",
-      arrival.id,
-    );
+    const [replacement] = flowDocumentRows(t.f.store, { kind: 'arrival', correctionOf: arrival.id });
     assert.ok(replacement, '到货更正有替代单');
     for (const id of [arrival.id, replacement.id, shipped.id]) {
       const e = t.current(id);
@@ -71,7 +68,7 @@ test('盘点调整的事件单号显示库存品名、规格和调整量，不�
           quantity,
           date,
           notes: '虚构盘点',
-          expectedVersion: Number(s.db.prepare('SELECT version FROM stock_items WHERE id=?').get(item.id)?.version),
+          expectedVersion: flow.ops.items(true, item.id)[0].version,
           acknowledged: true,
           requestId: randomUUID(),
         },
@@ -94,13 +91,8 @@ test('盘点调整的事件单号显示库存品名、规格和调整量，不�
     assert.ok(listed, '事件列表里有这条');
     assert.equal(listed.number, label, '事件列表的单号');
     assert.notEqual(listed.number, counted, '不是流水的内部编号');
-    const movement = s.db
-      .prepare(
-        `SELECT json_object('createdAt',created_at,'deltaUnits',delta_units,'stockId',item_id) AS d
-        FROM stock_movements WHERE id=?`,
-      )
-      .get(counted);
-    const doc: unknown = JSON.parse(String(movement?.d));
+    const movement = movementRow(s, counted);
+    const doc = { createdAt: movement.created_at, deltaUnits: movement.delta_units, stockId: movement.item_id };
     assert.equal(
       e.source_hash,
       createHash('sha256')

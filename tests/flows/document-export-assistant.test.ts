@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { assistantFixture, confirmCard, autoConfirmAssistant, lastCard, toolsOf } from '../support/assistant-fixture.js';
 import { setup } from '../support/document-fixture.js';
-import { count } from '../../modules/core/server/index.js';
+import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
+import { exportRows } from '../../modules/documents/tests/documents-support-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
 
@@ -46,7 +47,7 @@ test('助手导出订货单：只出确认卡片，模型说“已订货”也�
     f.docs.delivered(done.file.exportId, actor);
     f.docs.complete(done.file.exportId, done.file.sha256, actor);
     assert.equal(f.current().businessStatus, '已订货');
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM document_exports'), 1);
+    assert.equal(exportRows(f.store).length, 1);
     assert.equal(readAs(toolsOf(a.store).read('flow.daily', { kind: 'arrival', date: '2026-10-29' }, actor), { summary: z.looseObject({}) }).summary.completed, 0);
     await assert.rejects(
       () => a.manager.registry.dispatch('documents.export', request, { ...actor, permissions: [] }, { workflow: () => assert.fail('不应调用'), read: () => null, business: () => null }),
@@ -97,8 +98,8 @@ test('助手导出遇到超长规格保留具体中文原因，不生成文件�
     assert.match(failure.message, new RegExp(p.number));
     assert.match(failure.message, /第 1 行明细“规格及尺寸”.*缩短内容或换更大的纸张/);
     assert.equal(f.current().businessStatus, '待订货');
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM document_exports'), 0);
-    assert.equal(count(f.store.db, "SELECT COUNT(*) n FROM business_audit WHERE action='generate'"), 0);
+    assert.equal(exportRows(f.store).length, 0);
+    assert.equal(auditRows(f.store, { action: 'generate' }).length, 0);
   } finally {
     a.close();
   }

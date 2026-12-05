@@ -5,10 +5,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store } from '../../modules/core/server/index.js';
 import { createApp } from '../../server/app.js';
-import { OperationsService } from '../../modules/operations/server/index.js';
-import { FlowService } from '../../modules/flow/server/index.js';
+import { stockLedger } from '../../modules/operations/server/index.js';
+import { movementRow } from '../../modules/operations/tests/stock-changes-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
 import { buildDashboard } from '../../modules/overview/server/index.js';
 import type { MovementFilters } from '../../modules/operations/shared/index.js';
 import { pageActor } from '../support/actor-fixture.js';
@@ -22,14 +22,13 @@ const actor = pageActor({ id: 'movement-search', name: '虚构仓管', permissio
  * 10-05 甲到货 +10（采购单到货）；10-06 乙手工入库 +7“虚构盘盈 Ａ”（被管理员改写过一次）；10-07 甲手工出库 -3；10-08 乙手工入库 +2。
  */
 function world() {
-  const store = new Store(':memory:'),
-    ops = new OperationsService(store),
-    flow = new FlowService(store);
+  const base = businessBase(actor),
+    { store, ops, flow } = base;
   const board = (name: string, width: number, material: string) =>
-    ops.saveItem({ name, kind: 'raw', unit: '张', length: 100, width, dimensionUnit: 'cm', material, flute: 'BC' }, actor);
+    base.raw({ name, length: 100, width, dimensionUnit: 'cm', material, flute: 'BC' });
   const a = board('虚构五层纸板', 80, 'K=A'),
     b = board('虚构三层纸板', 60, 'B=B');
-  const supplier = ops.saveSupplier({ name: '虚构纸板厂' }, actor);
+  const supplier = base.supplier({ name: '虚构纸板厂' });
   const purchase = ops.savePurchase(
     { supplierId: supplier.id, status: '已订货', orderDate: '2026-10-01', lines: [{ ...a, stockItemId: a.id, quantity: '100', unitPrice: '1', priceBasis: 'quantity' }] },
     actor,
@@ -42,9 +41,7 @@ function world() {
   const gain = move(b.id, 'in', '7', '2026-10-06', '虚构盘盈 Ａ');
   move(a.id, 'out', '3', '2026-10-07', '虚构领用');
   move(b.id, 'in', '2', '2026-10-08', '虚构补录');
-  store.db
-    .prepare('INSERT INTO stock_movement_revisions(movement_id,item_id,at,actor_id,actor_name,reason,before_document,after_document) VALUES(?,?,?,?,?,?,?,?)')
-    .run(gain, b.id, new Date().toISOString(), actor.id, actor.name, '虚构修订', '{}', null);
+  stockLedger.recordMovementRevision(store, actor, '虚构修订', movementRow(store, gain), null);
   return { store, ops, flow, a, b, purchase, arrival, move };
 }
 

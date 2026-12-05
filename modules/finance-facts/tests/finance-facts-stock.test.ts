@@ -2,8 +2,9 @@
 // 真实单据服务造到货、撤销、领料完工、送货、盘点（虚构数据、内存库）；只读的通则在 finance-facts-parties.test.ts。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { z } from 'zod';
-import { one } from '../../core/server/index.js';
+import { sales } from '../../sales/server/index.js';
+import { movementRows, stockItemRow } from '../../operations/tests/stock-changes-fixture.js';
+import { flowDocumentRow } from '../../flow/tests/flow-changes-fixture.js';
 import { financeFacts } from '../server/index.js';
 import { quantityUnits } from '../../core/shared/index.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
@@ -173,8 +174,7 @@ test('撤销冲回过的到货：只看已撤销（含被更正替代）的到�
   assert.deepEqual(undone([w.a.id], '2026-02-28', []), [], '别的库存品的不算');
   assert.deepEqual(stock.reversedArrivals(w.db).sort(), [String(w.unpriced.id), String(corrected.id)].sort(), '有效的到货、替代单不算');
   // 带编号范围：只回问到的几张里已撤销的，不读别的到货（被替代的原单、替代单、没问到的已撤销单都不回）
-  const replacedBy = one(w.db, z.object({ id: z.number() }), 'SELECT replaced_by AS id FROM flow_documents WHERE id=?', corrected.id);
-  const replacement = String(must(replacedBy, '更正出来的替代单').id);
+  const replacement = String(must(flowDocumentRow(w.f.s, corrected.id)?.replaced_by, '更正出来的替代单'));
   assert.deepEqual(stock.reversedArrivals(w.db, { ids: [String(corrected.id)] }), [String(corrected.id)]);
   assert.deepEqual(stock.reversedArrivals(w.db, { ids: [replacement] }), [], '替代单有效，不带回它替代的原单');
   assert.deepEqual(stock.reversedArrivals(w.db, { ids: [] }), []);
@@ -184,13 +184,12 @@ test('盘点流水编号按日期截止；最大行号是现在流水的；成�
   const w = world();
   assert.deepEqual(stock.adjustIds(w.db, '2026-02-20'), ['fict-count']);
   assert.deepEqual(stock.adjustIds(w.db, '2026-02-19'), []);
-  const max = z.object({ n: z.number() });
-  assert.equal(stock.maxRowid(w.db), one(w.db, max, 'SELECT max(rowid) AS n FROM stock_movements')?.n);
+  assert.equal(stock.maxRowid(w.db), Math.max(...movementRows(w.f.s).map((m) => m.seq)));
   assert.equal(stock.maxRowid(businessBase(maker).store.db), 0, '没有流水是 0');
   const outflow = (period: string) =>
     stock.deliveryOutflows(w.db, period).map((r) => [r.orderId, r.customerId, r.productId, r.itemId, r.unit, r.quantity]);
-  const order = must(one(w.db, z.object({ id: z.number() }), 'SELECT id FROM orders'), '订单').id;
-  const product = must(one(w.db, z.object({ id: z.number() }), 'SELECT product_id AS id FROM stock_items WHERE id=?', w.f.finished.id), '产品').id;
+  const order = must(sales(w.f.s).orders(true)[0], '订单').id;
+  const product = must(stockItemRow(w.f.s, w.f.finished.id)?.product_id, '产品');
   const finished = w.f.finished.id;
   assert.deepEqual(outflow('2026-02'), [[order, 1, product, finished, '只', u('3')]]);
   assert.deepEqual(outflow('2026-03'), [[order, 1, product, finished, '只', u('1')]]);

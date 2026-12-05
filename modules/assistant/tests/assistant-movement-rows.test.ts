@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { ctxOf } from '../../../tests/support/assistant-fixture.js';
 import { recordRows } from '../server/tools/modules.js';
 import { clerk, flowFixture } from '../../../tests/support/flow-fixture.js';
+import { flowChanges } from '../../flow/tests/flow-changes-fixture.js';
 
 test('流水行的客户、供应商编号照旧取自来源；没被流水用到的单据不读（内容坏了也不影响）', () => {
   const f = flowFixture();
@@ -21,7 +22,7 @@ test('流水行的客户、供应商编号照旧取自来源；没被流水用�
     customerId: f.customer.id,
     lines: [{ orderId: waiting.id, orderLineId: waiting.lines[0].id, stockId: f.finished.id, quantity: '5' }],
   });
-  f.store.db.prepare("UPDATE flow_documents SET document=json_set(document,'$.虚构的坏内容',1) WHERE id=?").run(idle.id);
+  flowChanges(f.store, clerk).tamper('flow_documents', idle.id, '$.虚构的坏内容', 1);
   const ctx = { ...ctxOf(f.store), ops: f.ops, flow: f.flow };
   const rows = recordRows(ctx, 'movements', clerk);
   const parties = (id: number) => rows.filter((r) => Number(r.source_id) === id).map((r) => [r.customerId, r.supplierId]);

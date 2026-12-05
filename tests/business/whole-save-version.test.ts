@@ -2,7 +2,8 @@
 // 走保存入口（采购库存的 OperationsService），内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AppError, count } from '../../modules/core/server/index.js';
+import { AppError } from '../../modules/core/server/index.js';
+import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 import { businessBase, standardRecords } from '../support/business-base-fixture.js';
 
@@ -11,7 +12,7 @@ const conflict = (e: unknown) => e instanceof AppError && e.status === 409;
 function setup() {
   const base = businessBase(actor),
     records = standardRecords(base);
-  const audits = () => count(base.store.db, 'SELECT count(*) FROM business_audit');
+  const audits = () => auditRows(base.store).length;
   return { ...base, ...records, audits };
 }
 

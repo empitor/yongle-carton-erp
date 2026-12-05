@@ -4,7 +4,7 @@ import { sales } from '../../sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { OperationsService } from '../../operations/server/index.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { FlowService } from '../../flow/server/index.js';
 import { unknownFields } from '../server/input-fields.js';
 import { createElement as h } from 'react';
@@ -17,7 +17,7 @@ import { actor } from '../../../tests/support/actor-fixture.js';
 /** 一套虚构数据加一个供应商 */
 function withSupplier() {
   const f = basics();
-  const supplier = new OperationsService(f.store).saveSupplier({ name: '虚构栏目供应商' }, actor);
+  const supplier = businessBase(actor, f.store).supplier({ name: '虚构栏目供应商' });
   return { ...f, supplier };
 }
 

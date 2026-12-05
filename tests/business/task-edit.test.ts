@@ -2,11 +2,13 @@
 // 计划数不能少于已登记的完工数（已入库加待核对入库，取消、撤销的不算）。内存库、虚构数据。
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { type Actor, AppError, count } from '../../modules/core/server/index.js';
+import { type Actor, AppError } from '../../modules/core/server/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { toolsOf } from '../support/assistant-fixture.js';
 import { localAdmin } from '../support/flow-fixture.js';
 import { actor } from '../support/actor-fixture.js';
+import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
+import { flowChanges } from '../../modules/flow/tests/flow-changes-fixture.js';
 
 /** 一张已下达的生产任务（普通编辑账号，不是本机管理员），成品和原材料档案各一个；测试结束关库。 */
 function setup(t: TestContext) {
@@ -40,7 +42,7 @@ test('已下达但还没开工的生产任务可以改数量、日期和备注�
   const after = f.edit({ plannedDate: '2026-11-12', quantity: '150', notes: '客户要加量' });
   assert.deepEqual([after.status, after.quantity, after.plannedDate, after.notes], ['confirmed', '150', '2026-11-12', '客户要加量']);
   assert.equal(after.confirmedBy, f.task.confirmedBy, '下达人保留');
-  assert.equal(count(f.store.db, "SELECT COUNT(*) FROM business_audit WHERE action='update-confirmed-task'"), 1);
+  assert.equal(auditRows(f.store, { action: 'update-confirmed-task' }).length, 1);
 });
 
 test('有了完工单（哪怕还待入库）就不能再改，提示取消剩余或再安排一张；详情和列表都标出有完工单', (t) => {
@@ -157,7 +159,7 @@ test('生产任务只按“只”记：新建、改成“箱”都拒收（本�
   assert.equal(f.flow.get(f.task.id, 'task').unit, '只');
   assert.equal(f.flow.save('task', { ...f.input, unit: undefined }, actor).unit, '只');
   assert.throws(
-    () => f.store.db.prepare("UPDATE flow_documents SET document=json_set(document,'$.unit','箱') WHERE id=?").run(f.task.id),
+    () => flowChanges(f.store, actor).tamper('flow_documents', f.task.id, '$.unit', '箱'),
     /CHECK constraint failed/,
   );
 });

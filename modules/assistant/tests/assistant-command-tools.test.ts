@@ -1,6 +1,7 @@
 // 命令怎么发给模型（modules/assistant/server/chat/command-tools.ts）：常用的十二条作为原生工具直接调，其余常驻一份目录、用三个通用工具找、查用法、执行；
 // 两条路走同一条分派（只读直接执行、写入出卡片、权限照旧），经 run_command 执行时参数不对报错里带正确用法。假 DeepSeek、内存库、虚构数据。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -9,7 +10,6 @@ import { assistantFixture } from '../../../tests/support/assistant-fixture.js';
 import { toolResultSent } from '../../../tests/support/fake-deepseek.js';
 import type { ChatBody } from '../../../tests/support/fake-deepseek-wire.js';
 import { commonCommands } from '../server/command-directory.js';
-import { customerSchema } from '../../sales/shared/index.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
 
@@ -29,7 +29,7 @@ async function replyTo(f: ReturnType<typeof assistantFixture>, threadId: string,
 test('常用命令直接调，冷门命令找到、查过用法再执行：只读直接执行，写入出卡片；找命令、查用法不算办事', async () => {
   const f = assistantFixture();
   try {
-    const c = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构目录客户甲' }));
+    const c = businessBase(actor, f.store).customer({ name: '虚构目录客户甲' });
     f.replies.push(
       { message: '', toolCalls: [{ name: 'records.get', args: { module: 'customers', id: c.id } }] },
       { message: '', toolCalls: [{ name: 'find_command', args: { query: '修改历史' } }] },
@@ -101,7 +101,7 @@ test('执行命令时参数不对：报错里带上这条命令的正确用法�
 test('常用命令经 run_command 调也照样执行；只有这一种给法，没有换档的开关', async () => {
   const f = assistantFixture();
   try {
-    const c = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构目录客户乙' }));
+    const c = businessBase(actor, f.store).customer({ name: '虚构目录客户乙' });
     f.replies.push({ message: '', toolCalls: [{ name: 'run_command', args: { name: 'records.get', args: { module: 'customers', id: c.id } } }] }, { message: '查到了。' });
     const t = f.manager.create(actor);
     const reply = await replyTo(f, t.id, '看看虚构目录客户乙');

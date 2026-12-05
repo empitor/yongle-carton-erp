@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { count } from '../../core/server/index.js';
 import { stockItemSchema } from '../shared/index.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 import { json, password, problem, purchasingFixture, registered } from '../../../tests/business/purchasing-http-fixture.js';
 
 test('新建采购单：缺价格也能建；待订货的还没有订货单，无从登记到货；写审计', async () => {
@@ -24,7 +25,7 @@ test('新建采购单：缺价格也能建；待订货的还没有订货单，�
     assert.equal(p.status, '待订货');
     // 还没订货的采购单没有订货单，无从登记到货
     assert.equal(await json(await f.req('/order-batches/by-purchase/' + p.id)), null);
-    assert.ok(f.store.db.prepare("SELECT 1 FROM business_audit WHERE entity='purchases'").get());
+    assert.ok(auditRows(f.store, { entity: 'purchases' }).length);
   } finally {
     await f.close();
   }

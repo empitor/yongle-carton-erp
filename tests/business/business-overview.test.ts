@@ -16,6 +16,8 @@ import { displayAmount } from '../../modules/core/shared/index.js';
 import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
 import { receiveLines } from '../support/receive-fixture.js';
 import { z } from 'zod';
+import { archiveMarks } from '../../modules/core/tests/core-support-fixture.js';
+import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 
 const actor = pageActor({
   id: 'overview-test',
@@ -154,7 +156,7 @@ test('自然月回退跨年、月末、闰年及包含边界，不按60天近似
 test('HTTP订单日期分类保留历史未完成、归档可搜索、全部/自定义可查询且不写生命周期', async () => {
   const f = await fixture();
   try {
-    const before = f.store.db.prepare('SELECT * FROM record_lifecycle').all();
+    const before = archiveMarks(f.store);
     const get = async (q: string) => {
       const r = await fetch(f.base + q);
       assert.equal(r.status, 200);
@@ -181,7 +183,7 @@ test('HTTP订单日期分类保留历史未完成、归档可搜索、全部/自
     assert.equal(strict.length, 1);
     assert.equal((await get('/orders')).length, 4);
     assert.equal((await fetch(f.base + '/orders?start=' + f.date + '&end=' + f.old)).status, 400);
-    assert.deepEqual(f.store.db.prepare('SELECT * FROM record_lifecycle').all(), before);
+    assert.deepEqual(archiveMarks(f.store), before);
     const removed = changeLifecycle(
       f.store,
       'orders',
@@ -241,7 +243,8 @@ test('供应商名称、ID、采购日期、到货状态组合查询，筛选清
 test('经营概览来自订单/采购/流水：实时库存不截日期，不混合单位、金额精确、页面查询不改数据', async () => {
   const f = await fixture();
   try {
-    const before = f.store.db.prepare('SELECT SUM(delta_units) n FROM stock_movements').get();
+    const stockTotal = () => movementRows(f.store).reduce((n, m) => n + m.delta_units, 0);
+    const before = stockTotal();
     const result = dashboardAnswer.parse(await (
       await fetch(f.base + '/dashboard?start=' + f.boundary + '&end=' + f.date)
     ).json());
@@ -264,10 +267,7 @@ test('经营概览来自订单/采购/流水：实时库存不截日期，不混
     assert.equal(v.movements[0].action, 'purchase');
     assert.ok(v.activity.some((a) => a.category === '采购单'));
     assert.ok(v.activity.every((a) => a.date >= f.boundary));
-    assert.deepEqual(
-      f.store.db.prepare('SELECT SUM(delta_units) n FROM stock_movements').get(),
-      before,
-    );
+    assert.equal(stockTotal(), before);
     const empty = buildDashboard(f.store, [], { start: '2099-01-01', end: '2099-01-02' });
     assert.equal(empty.overview.purchases.total, 0);
     assert.equal(empty.overview.inventory.finished[0].quantity, '30');

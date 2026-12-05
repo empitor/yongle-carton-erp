@@ -17,6 +17,7 @@ import { httpError } from '../support/fake-deepseek.js';
 import { listen } from '../support/http-fixture.js';
 import { imageFixture } from '../support/import-fixtures.js';
 import { filledForm, importWorkspace, tempDir } from '../support/order-import-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
 
 const editor = pageActor({ id: 'router-editor', name: '虚构业务员', permissions: ['business:edit', 'import:execute'] });
 
@@ -233,7 +234,7 @@ test('识别结果的备注可以编辑，撤销后恢复原备注', async (t) =
 test('匹配路由返回档案候选和每条识别明细对应的产品候选', async (t) => {
   const { ctx, s, current, path } = await businessWorkspace(t);
   assert.ok(ctx.store);
-  const customer = salesWrites(ctx.store).createCustomer({ name: '虚构客户', contact: '', phone: '', address: '', notes: '' });
+  const customer = businessBase(editor, ctx.store).customer({ name: '虚构客户', contact: '', phone: '', address: '', notes: '' });
   const matches = await s.get(path + '/matches');
   assert.equal(matches.status, 200);
   const reply = z.object({

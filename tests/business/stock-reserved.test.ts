@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { businessFixture } from '../support/flow-fixture.js';
 import { saveDoc } from '../support/receive-fixture.js';
+import { markArchived } from '../../modules/core/tests/core-support-fixture.js';
 
 function reservedFixture() {
   const f = businessFixture();
@@ -21,10 +22,7 @@ function reservedFixture() {
   const cancel = (id: number) => flow.cancel(id, { version: flow.get(id).version, reason: '虚构取消', acknowledged: true }, actor);
   const reverse = (id: number) => flow.reverse(id, { version: flow.get(id).version, reason: '虚构撤销', acknowledged: true }, actor);
   /** 待核对的单据不能从页面归档，这里直接记一条归档，守“归档的不算”这一条 */
-  const archive = (kind: string, id: number) =>
-    f.store.db
-      .prepare('INSERT INTO record_lifecycle(entity,record_id,archived_at,actor_id) VALUES(?,?,?,?)')
-      .run('flow_' + kind, id, '2026-10-28T00:00:00.000Z', actor.id);
+  const archive = (kind: string, id: number) => markArchived(f.store, 'flow_' + kind, id, actor, '2026-10-28T00:00:00.000Z');
   return { ...f, delivery, production, confirm, cancel, reverse, archive };
 }
 

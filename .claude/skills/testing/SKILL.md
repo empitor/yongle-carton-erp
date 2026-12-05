@@ -46,6 +46,7 @@ description: 写测试、跑测试和交之前自查时照着做：点名跑哪�
    |---|---|
    | 文件变长 | `tests/checks/file-size.test.ts` |
    | 加文件、目录、跨模块引用、地址、表、测试 | `tests/checks/module-boundaries.test.ts` 等模块检查 |
+   | 测试里写 SQL、改主人夹具 | `tests/checks/test-own-tables.test.ts` |
    | 改 `tests/checks/module-map.ts` 的终态登记；碰了模块基线 | `tests/checks/module-*.test.ts`；`npm run modules:baseline` 比对 |
    | 改样式 | `tests/checks/css-modules.test.ts`、`tests/checks/css-order.test.ts` |
    | 改 `stylelint.config.mjs` 的断点规则 / 间距函数规则 / 减少动效规则 | `tests/checks/css-breakpoints.test.mjs` / `tests/checks/css-spacing.test.mjs` / `tests/checks/css-reduced-motion.test.mjs` |

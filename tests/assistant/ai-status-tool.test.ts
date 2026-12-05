@@ -1,12 +1,12 @@
 // ai.status（modules/assistant/server/tools/ai-status.ts）：补齐识别失败分页、七天用量汇总、无密钥与查余额失败的行为。
 // 内存库、临时目录、虚构数据、假模型。
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { z } from 'zod';
 import { Store } from '../../modules/core/server/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { ctxOf } from '../support/assistant-fixture.js';
+import { seedRun, seedThread } from '../../modules/assistant/tests/assistant-support-fixture.js';
 import { fakeAiSettings, httpError } from '../support/fake-deepseek.js';
 import { importWorkspace } from '../support/order-import-fixture.js';
 import { readAs } from '../support/read-result.js';
@@ -55,25 +55,14 @@ test('ai.status：统计最近七天助手每天的调用轮数、失败次数�
   const store = new Store(':memory:');
   const { settings } = fakeAiSettings();
   try {
-    const threadId = randomUUID();
-    const now = new Date().toISOString();
-    store.db.prepare('INSERT INTO assistant_threads(id,user_id,title,created_at,updated_at,document) VALUES(?,?,?,?,?,?)').run(threadId, boss.id, '虚构对话', now, now, '{}');
-    store.db.prepare('INSERT INTO assistant_runs(id,thread_id,user_id,state,created_at,document) VALUES(?,?,?,?,?,?)').run(
-      randomUUID(),
+    const threadId = seedThread(store, { userId: boss.id, title: '虚构对话' });
+    seedRun(store, {
       threadId,
-      boss.id,
-      'completed',
-      now,
-      JSON.stringify({ budget: { providerUsage: { inputTokens: 120, outputTokens: 30, cachedInputTokens: 50 } } }),
-    );
-    store.db.prepare('INSERT INTO assistant_runs(id,thread_id,user_id,state,created_at,document) VALUES(?,?,?,?,?,?)').run(
-      randomUUID(),
-      threadId,
-      boss.id,
-      'failed',
-      now,
-      JSON.stringify({}),
-    );
+      userId: boss.id,
+      state: 'completed',
+      document: { budget: { providerUsage: { inputTokens: 120, outputTokens: 30, cachedInputTokens: 50 } } },
+    });
+    seedRun(store, { threadId, userId: boss.id, state: 'failed' });
 
     const ctx = ctxOf(store, { ai: settings });
     const status = readAs(await ctx.tools.read('ai.status', {}, boss), { 最近七天助手用量: usageSchema });

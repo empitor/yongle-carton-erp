@@ -9,6 +9,9 @@ import { documentCorrections } from '../server/index.js';
 import { flowStatusText } from '../shared/index.js';
 import { today } from '../../core/shared/index.js';
 import { AppError, count } from '../../core/server/index.js';
+import { auditRows, databaseSnapshot } from '../../core/tests/core-support-fixture.js';
+import { failMovementInsert, revisionRows } from '../../operations/tests/stock-changes-fixture.js';
+import { repriceOrderLines } from '../../sales/tests/sales-support-fixture.js';
 import { clerk, localAdmin } from '../../../tests/support/flow-fixture.js';
 import { deliveryCorrectionSetup } from '../../../tests/support/delivery-correction-fixture.js';
 import { archiveDoc } from '../../../tests/support/receive-fixture.js';
@@ -49,10 +52,10 @@ test('两行 300 + 300 更正成 250 + 300：原单已更正、替代单沿用�
       ['flow_delivery', rep.id, -300000],
     ],
   );
-  assert.equal(count(f.store.db, 'SELECT count(*) n FROM stock_movement_revisions'), 0);
+  assert.equal(revisionRows(f.store).length, 0);
   // 修改历史：原单、替代单各一条
   assert.deepEqual(
-    f.store.db.prepare("SELECT entity,record_id FROM business_audit WHERE action='correct' ORDER BY id").all().map((r) => [r.entity, Number(r.record_id)]),
+    auditRows(f.store, { action: 'correct' }).map((r) => [r.entity, Number(r.record_id)]),
     [['flow_delivery', d.id], ['flow_delivery', rep.id]],
   );
 });
@@ -138,17 +141,10 @@ test('同一请求号重发原样返回、不会再出一张；换内容 409；�
 test('写库中途失败整笔回滚：单据、流水、订单、请求记录都不变', (t) => {
   const f = deliveryCorrectionSetup(t);
   const d = f.ship([[f.order, 0, '600']]);
-  const snapshot = () =>
-    Object.fromEntries(
-      ['stock_movements', 'flow_documents', 'flow_refs', 'orders', 'operation_requests', 'business_audit'].map((table) => [
-        table,
-        f.store.db.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all(),
-      ]),
-    );
+  const snapshot = () => databaseSnapshot(f.store);
   const before = snapshot();
-  f.store.db.exec(`CREATE TRIGGER fail_delivery_replacement BEFORE INSERT ON stock_movements
-    WHEN NEW.source_kind='flow_delivery' BEGIN SELECT RAISE(ABORT, 'fictional replacement failed'); END;`);
-  assert.throws(() => f.correct(d.id, [{ index: 0, quantity: '550' }]), /fictional replacement failed/);
+  failMovementInsert(f.store, 'flow_delivery');
+  assert.throws(() => f.correct(d.id, [{ index: 0, quantity: '550' }]), /虚构：写流水失败/);
   assert.deepEqual(snapshot(), before);
 });
 
@@ -157,7 +153,7 @@ test('出库后订单改了单价：只更正数量时替代单沿用出库时�
   const d = f.ship([[f.order, 0, '600']]);
   const shippedPrice = d.lines[0].unitPriceExact;
   // 出库以后订单这一行改成 2 元，另一张订单也是 2 元
-  f.store.db.prepare('UPDATE order_lines SET unit_price_e4=20000 WHERE order_id IN (?,?)').run(f.order.id, f.second.id);
+  repriceOrderLines(f.store, [f.order.id, f.second.id], 20000);
   const plan = f.preview(d.id, [{ index: 0, quantity: '550' }]);
   assert.deepEqual([Number(plan.beforeAmount), Number(plan.afterAmount)], [600, 550], '数量改少，金额只随数量变');
   assert.equal(plan.lines[0].unitPrice, shippedPrice);
