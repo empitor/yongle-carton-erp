@@ -140,8 +140,9 @@ export default function Combobox({
               }}
               onMouseEnter={() => setActive(index)}
             >
-              <span>{option.label}</span>
-              {option.hint && <small>{option.hint}</small>}
+              {/* 名称、说明各一行，放不下省略（menus.css）；title 给电脑上悬停看全文，读屏照旧念里面的字 */}
+              <span title={option.label}>{option.label}</span>
+              {option.hint && <small title={option.hint}>{option.hint}</small>}
             </li>
           ))}
           {!matches.length && <li className="combobox-empty">没有匹配项</li>}

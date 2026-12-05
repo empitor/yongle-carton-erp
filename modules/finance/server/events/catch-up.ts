@@ -56,7 +56,7 @@ export function catchUp(store: Store, actor: Actor | null | undefined, log: Skip
     result = { ...syncBatches(store, user, timing), failed: false };
     noteCatchUp(db, null);
   } catch (error) {
-    const reason = ProblemLog.reasonOf(error);
+    const reason = ProblemLog.errorReason(error);
     if (noteCatchUp(db, reason)) {
       console.error('[财务补扫] 业务单据没能同步进财务：' + errorMessage(error), error);
       log.record({

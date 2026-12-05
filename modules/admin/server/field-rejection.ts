@@ -42,6 +42,7 @@ const derivedNames: Record<string, string> = {
   amountExact: '金额',
   purchaseId: '采购单',
   purchaseNumber: '采购单号',
+  purchaseIds: '明细所在的采购单',
   orderNumber: '订单号',
   costCents: '预估成本合计',
   shippedQuantity: '已发数量',

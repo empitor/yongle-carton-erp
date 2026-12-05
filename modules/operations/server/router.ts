@@ -219,10 +219,11 @@ export function operationsRouter(store: Store, auth?: RequestAuth) {
   });
   routes.on('GET /suppliers', ({ query, req }) => supplierList(routes, query, req));
   // 供应商详情的采购单：打开详情时按这一家读（已归档的供应商、采购单也读得到，和按编号读一条同一条线）
-  routes.on('GET /suppliers/:id/purchases', ({ param }) => {
-    const id = recordId(param('id'));
-    if (routes.service.supplierName(id, true) === undefined) notFound('供应商不存在');
-    return routes.service.supplierPurchases(id);
+  routes.on('GET /suppliers/:id/purchases', ({ param, req }) => {
+    const id = recordId(param('id')),
+      include = routes.includeForRecord(req);
+    if (routes.service.supplierName(id, include) === undefined) notFound('供应商不存在');
+    return routes.service.supplierPurchases(id, include);
   });
   routes.on('POST /suppliers', ({ body, req }) => routes.service.saveSupplier(body, routes.actor(req)), created);
   routes.on('PUT /suppliers/:id', ({ param, body, req }) => routes.service.saveSupplier(body, routes.actor(req), recordId(param('id'))));

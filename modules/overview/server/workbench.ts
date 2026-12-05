@@ -9,6 +9,7 @@ import { DAY_MS, UNITS_PER_QUANTITY, quantityString } from '../../core/shared/in
 import { type TrackedOrder, deliverableOrder, effectiveOrder, orderDisplayStatus } from '../../sales/shared/index.js';
 import { orderNextSteps, type NextStep } from '../shared/index.js';
 import { pendingByOrderLine, flowForOverview } from '../../flow/shared/index.js';
+import { ordersWithSkipped } from './today-skipped.js';
 
 /**
  * 助手的今日概览（buildDashboard 带 workbench 时的 overview.workbench，首页不带）：今天的到货、入库、生产、送货各有几笔。
@@ -162,13 +163,21 @@ const orderRow = (o: TrackedOrder) => ({
 const byDeliveryDate = (a: { deliveryDate: string }, b: { deliveryDate: string }) =>
   a.deliveryDate.localeCompare(b.deliveryDate);
 
-type OrderFacts = { flow: FlowService; active: TrackedOrder[]; tasks: Task[]; links: readonly PurchaseLink[]; purchases: Purchase[]; finished: StockItem[] };
+type OrderFacts = {
+  active: TrackedOrder[];
+  tasks: Task[];
+  links: readonly PurchaseLink[];
+  purchases: Purchase[];
+  finished: StockItem[];
+  pendingDeliveries: FlowDocView<'delivery'>[];
+  /** 下一步算不准的订单（today-skipped.ts 的 ordersWithSkipped） */
+  unsure: ReadonlySet<number>;
+};
 /**
  * 每张进行中的订单的下一步，和订单详情用同一套规则（orderNextSteps）；成品库存先按交期分好（allotFinishedStock）。
- * 已经有待送货单的不在订单行里重复，送货单另外列。
+ * 已经有待送货单的不在订单行里重复，送货单另外列。unsure：挂着的记录有读不出来被略过的，下一步算不准。
  */
-function orderFacts({ flow, active, tasks, links, purchases, finished }: OrderFacts) {
-  const pendingDeliveries = flow.list('delivery', false, undefined, flow.draftIds('delivery'));
+function orderFacts({ active, tasks, links, purchases, finished, pendingDeliveries, unsure }: OrderFacts) {
   const purchaseLinks = purchasesByOrder(links, purchases);
   const allotted = allotFinishedStock(active, finished, pendingDeliveries);
   return active.map((o) => {
@@ -178,7 +187,7 @@ function orderFacts({ flow, active, tasks, links, purchases, finished }: OrderFa
       deliveries: pendingDeliveries.filter((d) => d.lines.some((l) => l.orderId === o.id)),
       purchases: purchaseLinks.get(o.id) || [],
     });
-    return { order: o, steps, mismatches, kinds: steps.map((x) => x.kind) };
+    return { order: o, steps, mismatches, kinds: steps.map((x) => x.kind), unsure: unsure.has(o.id) };
   });
 }
 type OrderFact = ReturnType<typeof orderFacts>[number];
@@ -186,11 +195,13 @@ type OrderFact = ReturnType<typeof orderFacts>[number];
 /**
  * 订单的几份清单。今日按下一步分组，每张单只进一组：有货该发、又是待发货或已发一部分的先发；
  * 要排产或订料的进待排产；逾期还在做的进待完工；其余有货能发的进可送货。
+ * 下一步算不准的（unsure）不进按下一步分的几栏（todo、unscheduled、ready），不按缺了的那条去叫人订料、排产、送货。
  */
 function orderQueues(facts: OrderFact[], overdue: TrackedOrder[], date: string) {
   const overdueIds = new Set(overdue.map((o) => o.id)),
+    sure = facts.filter((f) => !f.unsure),
     notOverdue = (f: OrderFact) => !overdueIds.has(f.order.id);
-  const todo = facts.flatMap(({ order, steps, mismatches }) => {
+  const todo = sure.flatMap(({ order, steps, mismatches }) => {
     const placed = todayGroup(order, steps, overdueIds.has(order.id));
     return placed ? [{ order, mismatches, ...placed }] : [];
   });
@@ -209,11 +220,11 @@ function orderQueues(facts: OrderFact[], overdue: TrackedOrder[], date: string) 
       step: { kind: step.kind, title: step.title, label: step.label, params: step.params || {} },
     })),
     // 下面两份是事实清单（不管今日把这张单放进哪一组）：还要排产或订料的、分到了库存能先发一批的
-    unscheduled: facts
+    unscheduled: sure
       .filter((f) => f.kinds.some((k) => k === 'schedule' || k === 'purchase') && notOverdue(f))
       .map((f) => orderRow(f.order))
       .sort(byDeliveryDate),
-    ready: facts
+    ready: sure
       .filter((f) => f.kinds.includes('delivery') && notOverdue(f))
       .map((f) => orderRow(f.order))
       .sort(byDeliveryDate),
@@ -312,7 +323,7 @@ function todayOrders(store: Store, date: string) {
  * 只读要用的那部分：进行中的订单挂着的生产任务、采购单和产品的成品库存，加上计划在今天的任务、
  * 待订货和今天该到还没到齐的采购单、结余为 0 的原材料；各自先圈编号再按编号批量组装。
  * 只给人看：内容读不出来的单据、采购单、库存品、订货单略过不列、待记出错记录（core 的 storedData.skipUnreadable），
- * 页面上不提示，由接口记进出错记录（workbench-router.ts）。
+ * 页面上不提示，由接口记进出错记录（workbench-router.ts）；挂着的记录有被略过的订单不按缺的推下一步（today-skipped.ts）。
  */
 export function buildToday(store: Store, date: string) {
   return storedData.skipUnreadable(store.db, () => todayPage(store, date));
@@ -326,14 +337,18 @@ function todayPage(store: Store, date: string) {
     productIds = [...new Set(active.flatMap((o) => o.lines.map((l) => l.productId)))];
   const links = operationsReads.purchaseOrderLinks(store.db, { orderIds: activeIds }),
     purchases = views.purchases(false, [...new Set([...links.map((l) => l.purchase_id), ...operationsReads.openPurchaseIds(store, date)])]),
-    items = views.items(false, [...finishedIdsOfProducts(store, productIds), ...operationsReads.emptyRawIds(store)]),
+    finishedIds = finishedIdsOfProducts(store, productIds),
+    items = views.items(false, [...finishedIds, ...operationsReads.emptyRawIds(store)]),
     tasks = daily.tasksFor(date, activeIds),
+    draftIds = flow.draftIds('delivery'),
+    pendingDeliveries = flow.list('delivery', false, undefined, draftIds),
     allDeliveries = daily.records('delivery', date, { includeArchived: true }),
     deliveryRecords = allDeliveries.filter((d) => !d.archived),
     // 今天要到的按订货单的到货安排：截止日是今天、还没到齐的段，逾期没到齐的排在前面（只用安排，不读订货单的到货单）
     dueArrivals = dueSegments(new OrderBatchService(store).open(), date);
   const finished = items.filter((i) => i.kind === 'finished');
-  const facts = orderFacts({ flow, active, tasks, links, purchases, finished });
+  const unsure = ordersWithSkipped(store, { active, links, purchases, finishedIds, items, tasks, draftIds, pendingDeliveries });
+  const facts = orderFacts({ active, tasks, links, purchases, finished, pendingDeliveries, unsure });
   return {
     date,
     summary: monthSummary(orders, allDeliveries, date),

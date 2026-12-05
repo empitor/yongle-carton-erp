@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sales } from '../../sales/server/index.js';
+import { forceProductParent } from '../../sales/tests/sales-support-fixture.js';
 import { basics, command } from '../../../tests/support/data-management-fixture.js';
 import { must } from '../../../tests/support/read-result.js';
 
@@ -10,7 +11,7 @@ test('库里别处有一条无关的坏外键：数据管理照常保存这次�
   const f = basics();
   try {
     // 造一条和这次保存无关的坏外键：产品的“附属于”指向不存在的产品（只能先关外键再写）
-    f.store.db.exec(`PRAGMA foreign_keys=OFF; UPDATE products SET parent_product_id=999999 WHERE id=${f.product.id}; PRAGMA foreign_keys=ON;`);
+    forceProductParent(f.store, f.product.id, 999999);
     assert.equal(f.store.db.prepare('PRAGMA foreign_key_check').all().length, 1, '库里确实有一条坏外键');
     const customer = must(sales(f.store).customer(f.customer.id), '客户');
     f.service.execute(command('customers', 'update', [customer], { notes: '虚构维护备注' }), f.who, 's');

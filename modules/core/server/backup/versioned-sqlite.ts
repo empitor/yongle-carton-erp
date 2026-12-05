@@ -336,7 +336,7 @@ function precheckLock(file: string, spec: VersionedSqliteSpec) {
 
 /**
  * 预检时演练升级：在临时目录的一致副本上照打开时一样跑一遍步骤和外键检查，退回、删掉副本，真库一个字节不动，也不做升级前备份。
- * 会失败的按打开时同样的说法拒绝（没有备份，不说备份在哪）。副本做不成的（比如有没退回的日志）放过，留给打开时处理。
+ * 会失败的按打开时同样的说法拒绝（没有备份，不说备份在哪）。副本做不成的（比如有没退回的日志）记一行警告后放过，留给打开时处理。
  */
 function rehearseUpgrade(file: string, spec: VersionedSqliteSpec, from: number) {
   const dir = mkdtempSync(join(tmpdir(), 'erp-precheck-'));
@@ -344,7 +344,8 @@ function rehearseUpgrade(file: string, spec: VersionedSqliteSpec, from: number) 
     const copy = join(dir, basename(file));
     try {
       consistentCopy(file, copy);
-    } catch {
+    } catch (error) {
+      console.warn(`${spec.label}预检时没演练升级（一致副本做不成：${errorMessage(error)}），留给打开时处理：${file}`);
       return;
     }
     const o: Opening = { db: new DatabaseSync(copy), file, spec, steps: checkedSteps(spec) };

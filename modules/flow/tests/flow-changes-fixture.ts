@@ -6,9 +6,8 @@ import { z } from 'zod';
 import type { Actor, DeletionContext, Store } from '../../core/server/index.js';
 import { deletionOps, many, nextAutoId, one } from '../../core/server/index.js';
 import '../server/index.js';
-import { flowColumns, writeFlowDocument } from '../server/documents/document-store.js';
+import { flowColumns, syncTaskProgress, writeFlowDocument } from '../server/documents/document-store.js';
 import { documentOf, storedDocument } from '../server/documents/read.js';
-import { refreshTaskProgress } from '../server/documents/task-progress.js';
 import { flowDocumentContent, flowDocumentSchema, type FlowKind } from '../shared/index.js';
 import { rows } from '../../../tests/support/table-rows.js';
 
@@ -16,10 +15,11 @@ import { rows } from '../../../tests/support/table-rows.js';
 export type MirroredFields = Omit<Parameters<typeof flowColumns>[0], 'kind'>;
 
 const deletionContext = (who: Actor): DeletionContext => ({ actor: who, at: new Date().toISOString(), mark: {}, updated: () => [] });
+/** 按库里的单据结构核对内容，交回核对过的单据 */
+const checked = (kind: FlowKind, content: Record<string, unknown>) => flowDocumentSchema(kind).parse(content);
 
 /** 单据和采购退货的测试变更：普通修改走 document-store，损坏数据和强制指定编号/时间由表主人封装 */
 export function flowChanges(store: Store, who: Actor) {
-  const checked = (kind: FlowKind, content: Record<string, unknown>) => flowDocumentSchema(kind).parse(content);
   return {
     /**
      * 直接造一张已确认的单据：单据日期写进内容，按库里的单据结构核对后存核对过的内容，镜像列由 flowColumns 从内容算。
@@ -52,8 +52,7 @@ export function flowChanges(store: Store, who: Actor) {
           at,
           at,
         );
-      if (doc.kind === 'task') refreshTaskProgress(store, [id]);
-      if (doc.kind === 'production') refreshTaskProgress(store, [doc.taskId], id);
+      syncTaskProgress(store, id, doc);
       return id;
     },
     /** 改单据内容里的一项（path 是 JSON 路径，值按 JSON 写），经 document-store 整份写回，版本号加一 */

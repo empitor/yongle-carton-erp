@@ -3,8 +3,13 @@
 // 各主人逐条现读库：没打开过页面（重启后）也报得出，在库里改好了就不再报。内存库、虚构数据。
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { z } from 'zod';
 import { financeForAssistant } from '../../finance/server/index.js';
+import { flowChanges, flowDocumentRow } from '../../flow/tests/flow-changes-fixture.js';
+import {
+  tamperBatchSchedule,
+  tamperPurchaseLineDocuments,
+  tamperStockItemDocument,
+} from '../../operations/tests/stock-changes-fixture.js';
 import { systemCheck } from '../server/tools/system.js';
 import { systemDeps } from '../../../tests/support/assistant-fixture.js';
 import { clerk, flowFixture } from '../../../tests/support/flow-fixture.js';
@@ -24,8 +29,8 @@ function scene(t: TestContext) {
   assert.ok(shipped.shippedAt, '确认送货单就记了出库时间');
   const task = f.task({ productId: f.product.id, quantity: '100', unit: '只', plannedDate: '2026-11-01' }),
     p = orderedPurchase(f, clerk);
-  const run = (sql: string, ...args: number[]) => void f.store.db.prepare(sql).run(...args);
-  return { f, shipped, task, purchase: p.purchase, batch: p.batch(), run, deps: systemDeps(f.store) };
+  const changes = flowChanges(f.store, clerk);
+  return { f, shipped, task, purchase: p.purchase, batch: p.batch(), changes, deps: systemDeps(f.store) };
 }
 
 /** 体检里报读不出来的记录的那一句 */
@@ -33,27 +38,27 @@ const said = (label: string) => label + '读不出来，列表和汇总里先略
 const unreadableSaid = (problems: string[]) => problems.filter((p) => p.endsWith('请联系维护人员在库里改好'));
 
 test('塞一张坏的生产任务、打开今日，体检报出它；在库里改好后不再报', async (t) => {
-  const s = scene(t),
-    db = s.f.store.db;
+  const s = scene(t);
   const clean = systemCheck(s.deps).problems,
-    original = z.object({ document: z.string() }).parse(db.prepare('SELECT document FROM flow_documents WHERE id=?').get(s.task.id));
-  s.run("UPDATE flow_documents SET document=json_set(document,'$.bogus',1) WHERE id=?", s.task.id);
+    original = flowDocumentRow(s.f.store, s.task.id)?.document;
+  assert.ok(original, '生产任务在库里');
+  s.changes.tamper('flow_documents', s.task.id, '$.bogus', 1);
   const app = await startTestApp(s.f.store);
   t.after(() => app.close());
   assert.equal((await fetch(app.api + '/business/today')).status, 200);
   const broken = systemCheck(s.deps);
   assert.deepEqual([unreadableSaid(broken.problems), broken.unreadable], [[said(`生产任务 ${s.task.number} 的内容`)], 1]);
-  db.prepare('UPDATE flow_documents SET document=? WHERE id=?').run(original.document, s.task.id);
+  s.changes.tamper('flow_documents', s.task.id, '$', JSON.parse(original)); // 在库里整份改回原样
   const fixed = systemCheck(s.deps);
   assert.deepEqual([fixed.problems, fixed.unreadable], [clean, 0]);
 });
 
 test('没打开过页面（重启后）也报得出各种坏记录，出库时间写坏的送货单也算；财务也读不出来的同一张只报一次', (t) => {
   const s = scene(t);
-  s.run("UPDATE flow_documents SET document=json_set(document,'$.shippedAt','虚构的坏时间') WHERE id=?", s.shipped.id);
-  s.run("UPDATE purchase_lines SET document=json_set(document,'$.bogus',1) WHERE purchase_id=?", s.purchase.id);
-  s.run("UPDATE stock_items SET document=json_set(document,'$.bogus',1) WHERE id=?", s.f.raw.id);
-  s.run(`UPDATE order_batches SET schedule='[{"bogus":1}]' WHERE id=?`, s.batch.id);
+  s.changes.tamper('flow_documents', s.shipped.id, '$.shippedAt', '虚构的坏时间');
+  tamperPurchaseLineDocuments(s.f.store, s.purchase.id, '$.bogus', 1);
+  tamperStockItemDocument(s.f.store, s.f.raw.id, '$.bogus', 1);
+  tamperBatchSchedule(s.f.store, s.batch.id, [{ bogus: 1 }]);
   assert.deepEqual(financeForAssistant.unreadableSources(s.f.store.db), [`送货单 ${s.shipped.number} 的内容`]);
   const check = systemCheck(s.deps);
   const labels = [

@@ -123,6 +123,15 @@ export function failAuditInsert(store: Store) {
   return () => store.db.exec('DROP TRIGGER fail_audit_insert');
 }
 
+/** 虚构故障：只在记“核对”那条业务审计（action 是 confirm）时库报“虚构记历史失败”，别的审计照写（测核对写完单据后出错整单回滚）；交回撤掉故障的函数 */
+export function failConfirmAudit(store: Store) {
+  store.db.exec("CREATE TRIGGER fail_confirm_audit BEFORE INSERT ON business_audit WHEN NEW.action='confirm' BEGIN SELECT RAISE(ABORT,'虚构记历史失败'); END");
+  return () => store.db.exec('DROP TRIGGER fail_confirm_audit');
+}
+
+/** 把一种记录的归档编号整份读进来的那句（core 的 archivedIdsIn；给监听 db.prepare 的测试数读了几遍）；读法改了只改这里 */
+export const isWholeArchivedRead = (sql: string) => sql === 'SELECT record_id FROM record_lifecycle WHERE entity=?';
+
 /** 虚构故障：只在记“初始化”那条业务审计（action 是 business-reset）时库报“虚构：写初始化审计失败”，别的审计照写；临时触发器，关库即没。交回撤掉故障的函数 */
 export function failResetAudit(store: Store) {
   store.db.exec(

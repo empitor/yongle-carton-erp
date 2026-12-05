@@ -4,6 +4,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pageRows } from '../../core/server/index.js';
+import { isWholeArchivedRead } from '../../core/tests/core-support-fixture.js';
 import { flowForDataManagement, flowLists, flowStatus, type FlowDocView, type FlowKind } from '../shared/index.js';
 import { writeFlowDocument } from '../server/documents/document-store.js';
 import { storedDocument } from '../server/documents/read.js';
@@ -131,7 +132,7 @@ test('待处理、搜索、按状态筛、另排序、不分页、不带 withMet
 
 /** 整类读单据的那句（不带编号、日期范围）；把一类归档编号整份读进来的那句（core 的 archivedIdsIn） */
 const wholeKind = (seen: readonly string[]) => seen.filter((sql) => /^SELECT \* FROM flow_documents (WHERE kind=\? )?ORDER BY/.test(sql));
-const allArchived = (seen: readonly string[]) => seen.filter((sql) => sql === 'SELECT record_id FROM record_lifecycle WHERE entity=?');
+const allArchived = (seen: readonly string[]) => seen.filter(isWholeArchivedRead);
 
 test('“全部”“已归档”档（含按日期、只看待核对的）不搜索、不按状态筛时不整类读单据，每种单据的归档编号最多读一遍，只组装这一页', async () => {
   const tabs: Query[] = [{}, { archived: '1' }, { archived: 'all' }, { from: '2026-09-02' }, { status: 'draft' }];

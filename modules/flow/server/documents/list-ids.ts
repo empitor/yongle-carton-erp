@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { clampPage, count, many, type Store } from '../../../core/server/index.js';
 import { operationsReads } from '../../../operations/server/index.js';
 import { flowEntity, flowKinds, flowLists, flowStatus, type FlowDocView, type FlowKind } from '../../shared/index.js';
+import { shipTimeReadable } from '../../shared/flow-document.js';
 import { draftIds, listOrder, readableDocumentIds, skippedDocumentIds } from './read.js';
 
 /*
@@ -71,7 +72,7 @@ export function datedIds(store: Store, kind: FlowKind | undefined, from?: string
 export type ListTab = 'archived' | 'live' | 'every';
 
 /** 列表看的单据种类：给了是这一种，不给是全部种类 */
-const kindsOf = (kind: FlowKind | undefined): readonly FlowKind[] => (kind ? [kind] : flowKinds);
+export const kindsOf = (kind: FlowKind | undefined): readonly FlowKind[] => (kind ? [kind] : flowKinds);
 
 /** 这一种单据（kind 不给是全部种类）里已归档的编号 */
 export const archivedFlowIds = (store: Store, kind: FlowKind | undefined) =>
@@ -175,7 +176,7 @@ const warehouseKeyRow = rows.flow_documents
   .extend({ shippedAt: extracted, supplierId: extracted, supplierName: extracted, customerId: extracted, customerName: extracted });
 /** 取的几项合单据结构（shared/flow-document.ts）的样子：出库时间换算得出日期，往来单位编号是整数、名称是文字 */
 const warehouseKeys = z.object({
-  shippedAt: z.string().refine(flowLists.shipTimeReadable).nullable(),
+  shippedAt: z.string().refine(shipTimeReadable).nullable(),
   supplierId: z.number().int().nullable(),
   supplierName: z.string().nullable(),
   customerId: z.number().int().nullable(),

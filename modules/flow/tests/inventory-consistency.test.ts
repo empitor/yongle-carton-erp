@@ -5,7 +5,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { movementSource } from '../../operations/shared/index.js';
-import { movementRows, rehangMovement, shiftMovementBalance, tamperReceivedUnits } from '../../operations/tests/stock-changes-fixture.js';
+import type { Store } from '../../core/server/index.js';
+import {
+  movementRows,
+  rehangMovement,
+  shiftMovementBalance,
+  tamperPurchaseLineDocuments,
+  tamperReceivedUnits,
+} from '../../operations/tests/stock-changes-fixture.js';
 import { must } from '../../../tests/support/read-result.js';
 import { flowActions } from '../server/index.js';
 import { inventoryConsistency } from '../server/rules/inventory-check.js';
@@ -13,6 +20,12 @@ import { clerk, flowFixture, localAdmin } from '../../../tests/support/flow-fixt
 import { correctionFixture, orderedPurchase } from '../../../tests/support/receive-fixture.js';
 
 const undo = (version: number, reason: string) => ({ version, reason, acknowledged: true as const });
+
+/** 把某种来源、某个来源编号名下的流水（给 action 只挑那一向的）改挂到 to（null 是没挂编号）：数量、结余不变 */
+function rehang(store: Store, from: { kind: string; id: number; action?: string }, to: string | null) {
+  for (const m of movementRows(store, { sourceKind: from.kind }))
+    if (m.source_id === String(from.id) && (from.action === undefined || m.action === from.action)) rehangMovement(store, m.id, to);
+}
 
 function world() {
   const f = flowFixture(clerk);
@@ -60,12 +73,8 @@ test('已撤销的到货、采购退货名下流水没冲平：按单号和库�
   const w = world();
   try {
     // 把冲回的那笔（到货撤销是出库、退货撤销是入库）改挂到不存在的来源：结余不变，只是原单名下少了冲回
-    const move = (kind: string, id: number, action: string) => {
-      for (const m of movementRows(w.store, { sourceKind: kind }))
-        if (m.source_id === String(id) && m.action === action) rehangMovement(w.store, m.id, '999999');
-    };
-    move(movementSource.reversal, w.second.id, 'out');
-    move(movementSource.purchaseReturn, w.back.id, 'in');
+    rehang(w.store, { kind: movementSource.reversal, id: w.second.id, action: 'out' }, '999999');
+    rehang(w.store, { kind: movementSource.purchaseReturn, id: w.back.id, action: 'in' }, '999999');
     const found = inventoryConsistency(w.store);
     assert.deepEqual(found.reversedNotZero, [
       '到货单 ' + w.flow.get(w.second.id).number + '（已撤销）名下的流水合计应为 0，现在' + w.raw.name + ' +100 张',
@@ -96,9 +105,7 @@ test('已入库的单据名下记了冲回流水：报单号、笔数和库存�
   const w = world();
   try {
     // 已撤销的到货单那笔冲回改挂到照常入库的到货单名下
-    w.store.db
-      .prepare('UPDATE stock_movements SET source_id=? WHERE source_kind=? AND source_id=?')
-      .run(String(w.loose.id), movementSource.reversal, String(w.second.id));
+    rehang(w.store, { kind: movementSource.reversal, id: w.second.id }, String(w.loose.id));
     const found = inventoryConsistency(w.store);
     assert.deepEqual(found.effectiveWithReversals, [
       '到货单 ' + w.loose.number + '（已入库）名下不该有冲回流水，现在记了 1 笔（' + w.raw.name + '）',
@@ -112,10 +119,8 @@ test('已入库的单据名下记了冲回流水：报单号、笔数和库存�
 test('流水挂在已不存在的单据、采购退货上或没挂编号：按库存品报笔数和净额', () => {
   const w = world();
   try {
-    w.store.db.prepare('UPDATE stock_movements SET source_id=NULL WHERE source_kind=? AND source_id=?')
-      .run(movementSource.arrival, String(w.loose.id));
-    w.store.db.prepare("UPDATE stock_movements SET source_id='999999' WHERE source_kind=? AND source_id=? AND action='out'")
-      .run(movementSource.purchaseReturn, String(w.back.id));
+    rehang(w.store, { kind: movementSource.arrival, id: w.loose.id }, null);
+    rehang(w.store, { kind: movementSource.purchaseReturn, id: w.back.id, action: 'out' }, '999999');
     assert.deepEqual(inventoryConsistency(w.store).orphanMovements, [
       w.raw.name + '有 1 笔流水挂在已不存在的单据上（合计 +30 张）',
       w.raw.name + '有 1 笔流水挂在已不存在的采购退货上（合计 -50 张）',
@@ -188,9 +193,10 @@ test('有采购退货内容读不出来：已到货这项报“没做完”并�
 test('对不上的采购明细内容读不出来：已到货这项报“没做完”和几条采购明细，不笼统说“采购明细或采购退货”', () => {
   const w = world();
   try {
-    w.store.db
-      .prepare("UPDATE purchase_lines SET received_units=received_units+1000,document=json_set(document,'$.name',1) WHERE id=?")
-      .run(w.p.purchase.lines[0].id);
+    // 这张采购单只有一行明细
+    assert.equal(w.p.purchase.lines.length, 1);
+    tamperReceivedUnits(w.store, [w.p.purchase.id], 1000);
+    tamperPurchaseLineDocuments(w.store, w.p.purchase.id, '$.name', 1);
     const found = inventoryConsistency(w.store);
     assert.deepEqual(found.unfinished, ['库存一致性核对没做完：有 1 条采购明细的内容读不出来，采购已到货没有核对']);
     assert.equal(found.receivedMismatches.length, 0);

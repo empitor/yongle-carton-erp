@@ -43,7 +43,7 @@ export const groups = [
   { name: 'finance-scenes', flows: ['scenes'], about: '已送货未开票、利息接着算、启用前单据、派生凭证撤回和红字冲销；被更正替代的单据说明、同一单号相邻、其他支出的对方科目' },
   { name: 'operations', flows: ['operations', 'shipping', 'display', 'remote', 'stock', 'corrections', 'order-export'], about: '新订单、完工入库、到货更正、退货撤销、助手删除卡片、网关出错、域名模式超级管理员；新建采购单到登记到货、安排送货到导出并出库、出入库和盘点；送货、完工更正和说明编辑（数据管理里也一样）；到货详情同一库存品两行各自的入库数和流水；订货单导出时单据被改要重读、已订货混选要按原订货单、整份重新导出，助手导出自动下载、文件过期、导出订货单确认后才改状态' },
   { name: 'access', flows: ['permission', 'cashier', 'supermode'], about: '业务员看不到财务、设置只有单据模板、自己的记忆照常管，出纳账号；从域名访问改账号和设置要先进超级管理员模式（电脑、手机宽度，横幅图标不挤扁），只读账号没有设置；业务员、只读账号的今日页不发到期提醒请求' },
-  { name: 'production', flows: ['production', 'overview', 'production-page', 'batches', 'product-editor'], about: '附属品、筛选、订单编辑窗明细和读失败后的“重试”、安排生产、登记完工窗；今日页规格对不上的订单只出现一次；成品批次块和批次备注；产品编辑窗所属客户锁定、能选、读失败，同名确认后按钮换字' },
+  { name: 'production', flows: ['production', 'overview', 'production-page', 'batches', 'product-editor', 'combobox'], about: '附属品、筛选、订单编辑窗明细和读失败后的“重试”、安排生产、登记完工窗；今日页规格对不上的订单只出现一次；成品批次块和批次备注；产品编辑窗所属客户锁定、能选、读失败，同名确认后按钮换字；可搜索下拉各行一样高、第二列对齐（电脑、手机 375）' },
   { name: 'account', flows: ['account', 'busy', 'filing'], about: '账号、改密、登录（“自动登录”的勾只在从域名访问时有）；服务器正忙时自动再试一次；从域名访问时最底部的备案号（安卓 App、Windows 客户端里不显示）' },
   { name: 'records', flows: ['intake', 'records'], about: '收件箱标为已处理和恢复、文件转订单、AI 导入改一格后导入订单；新建客户和供应商、归档页恢复、初始化业务数据（确认窗输错密码被拒、输对才清；最后一步，真清空）' },
   // 无障碍检查一张清单分三片（a11y-shard.mjs 轮流分），写 a11y 三组一起跑

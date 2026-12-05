@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { FinanceRedWaiver } from '../server/events/red-waiver.js';
 import { FinanceEventViews } from '../server/events/event-views.js';
+import { forgetScan } from '../server/events/source-scan.js';
 import { FinanceInvoiceConfirm } from '../server/cash/invoice-confirm.js';
 import { event, obligationRow } from '../../../tests/finance/finance-fixture.js';
 import { maker, fixture } from '../../../tests/finance/finance-costing-fixture.js';
@@ -157,7 +158,11 @@ test('业务单据列表查转成本的语句数不随到货张数涨：撤销�
   const f = fixture();
   try {
     const item = f.raw();
-    const statements = () => readsOf(f.s, () => new FinanceEventViews(f.s).list(maker, { pageSize: 200 })).seen.length;
+    // 两次都走全量对照来源（对照有全量、只对照改过的两种走法，语句条数不一样；这里比的是同一种走法下随到货张数涨不涨）
+    const statements = () => {
+      forgetScan(f.s.db);
+      return readsOf(f.s, () => new FinanceEventViews(f.s).list(maker, { pageSize: 200 })).seen.length;
+    };
     const undo = (date: string) => {
       const a = f.receive(item, date);
       f.postDrafts();

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inSavepoint, rehearse } from '../../core/server/index.js';
+import { forceProductParent } from '../../sales/tests/sales-support-fixture.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { completionFixture } from './completion-fixture.js';
 
@@ -12,9 +13,7 @@ test('库里别处有一条和这次无关的坏外键时，登记完工（预�
   try {
     const unrelated = f.base.product({ name: '虚构无关纸箱' });
     // 模拟升级前留下的老问题：关掉外键写一条指向不存在产品的父产品
-    f.store.db.exec('PRAGMA foreign_keys=OFF');
-    f.store.db.prepare('UPDATE products SET parent_product_id=? WHERE id=?').run(999999, unrelated.id);
-    f.store.db.exec('PRAGMA foreign_keys=ON');
+    forceProductParent(f.store, unrelated.id, 999999);
     assert.notDeepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
     const input = f.input();
     const preview = f.completion.preview(input, actor);

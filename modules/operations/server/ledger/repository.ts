@@ -80,9 +80,9 @@ export class OperationsRepository {
       .filter((r) => include || !archived.has(r.id))
       .map((r) => ({ ...supplierView(r), archived: archived.has(r.id), hasPurchases: purchased.has(r.id) }));
   }
-  /** 这家供应商的采购单（归档的也算，新的在前）：只带单号、日期和状态，到货进度按采购明细的已到货缓存算 */
-  supplierPurchases(supplierId: number) {
-    return this.purchases(true, undefined, [supplierId]).map((p) => ({
+  /** 这家供应商的采购单（include 时归档的也算，新的在前）：只带单号、日期和状态，到货进度按采购明细的已到货缓存算 */
+  supplierPurchases(supplierId: number, include: boolean) {
+    return this.purchases(include, undefined, [supplierId]).map((p) => ({
       id: p.id,
       number: p.number,
       orderDate: p.orderDate,

@@ -150,7 +150,8 @@ const adjustmentHead = movementId.extend({ version: z.number(), date: movement.s
 const adjustmentText = adjustmentHead.extend({ number: z.string().nullable(), at: movement.shape.created_at, text: z.string() });
 const adjustmentColumns = `m.id,m.date,
   1+coalesce((SELECT max(r.id) FROM stock_movement_revisions r WHERE r.movement_id=m.id),0) AS version`;
-const adjustmentAction = 'adjust';
+/** 盘点流水的 action（盘点改动记号的触发器也用它，adjustment-changes.ts） */
+export const adjustmentAction = 'adjust';
 
 /** 盘点流水的表头，按登记顺序；给了 ids 只看这几条（按编号找，先后和不给时一样） */
 export function adjustmentHeads(db: DatabaseSync, ids?: readonly string[]) {

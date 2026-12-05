@@ -69,7 +69,7 @@ const problemRow = rows.recent_problems.extend({ source: z.enum(problemSources) 
 
 export class ProblemLog {
   /** 一条的原因摘要（reason）按错误对象怎么写：problem-kinds.ts 的 errorReason，模块外记出错记录时经这里取 */
-  static readonly reasonOf = errorReason;
+  static readonly errorReason = errorReason;
   readonly db: DatabaseSync;
   constructor(
     file = ':memory:',

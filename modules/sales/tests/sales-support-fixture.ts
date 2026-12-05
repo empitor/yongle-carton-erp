@@ -101,6 +101,19 @@ export function forceProductCode(store: Store, id: number, code: string) {
   store.db.prepare('UPDATE products SET customer_product_code=? WHERE id=?').run(code, id);
 }
 
+/**
+ * 有人直接改了库（或升级前留下的老问题）：先关外键再把产品的“附属于”（parent_product_id）改成 parentId，
+ * 可以指向不存在的产品（造一条库里别处的坏外键），写完外键检查重新打开
+ */
+export function forceProductParent(store: Store, id: number, parentId: number) {
+  store.db.exec('PRAGMA foreign_keys=OFF');
+  try {
+    store.db.prepare('UPDATE products SET parent_product_id=? WHERE id=?').run(parentId, id);
+  } finally {
+    store.db.exec('PRAGMA foreign_keys=ON');
+  }
+}
+
 /** 抄订单表的一行：自增编号另取，set 里的列换成给的值，算出来的列（建表里 GENERATED 的）不抄；返回新编号 */
 function copySalesRow(store: Store, table: 'orders' | 'order_lines', id: number, set: Record<string, SQLInputValue>) {
   const columns = many(store.db, z.object({ name: z.string() }), 'PRAGMA table_info(' + table + ')')

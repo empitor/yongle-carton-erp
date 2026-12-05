@@ -24,7 +24,7 @@ type Redo = { voucherId: number | null };
 
 const stepNames: Record<string, string> = {
   events: '业务单据都已生成凭证或处理完',
-  sourceScan: '单据同步自检',
+  sourceScan: '财务同步单据时没有漏看',
   vouchers: '凭证都已记账',
   jobs: '折旧、工资、成本、税费都跑过，而且是按现在的数算的',
   bank: '银行流水都已匹配',
@@ -222,7 +222,12 @@ function StepText({
       </span>
       {s.key === 'bank' && !s.ok && <small>不强制，没匹配也能结账</small>}
       {s.key === 'sourceScan' && 'sources' in s && (
-        <small>这几张单据这次已重新核对，不影响结账；请把单号告诉维护人员：{s.sources.join('、')}</small>
+        <small>
+          这几张单据财务同步时漏看了，已重新全部核对，不影响结账；请把单号告诉维护人员：
+          {s.sources.map((n, i) => (
+            <span key={n + i} className="nowrap">{n + (i < s.sources.length - 1 ? '、' : '')}</span>
+          ))}
+        </small>
       )}
       {s.key === 'events' && !s.ok && 'parts' in s && <EventParts parts={s.parts} canHandle={canHandle} />}
       {s.key === 'opening' && !s.ok && 'items' in s && <OpeningChanges items={s.items} canAck={canAck} />}

@@ -1,7 +1,7 @@
 /**
  * 补扫对照的自检（结账检查、系统体检用）：全量对照一次，和平时只对照改过的结果（source-scan.ts 的 scanSources）逐条比。
  * 对不上说明有改动没记上改动记号：丢掉记下的结果（这以后先全量对照一次，结账检查接下来各步用的就是全量的），
- * 记一行运行日志，交出对不上的来源给人看的说法（单号；单据已删的用财务记下的单号，都没有的写种类和编号）。
+ * 记一行运行日志，交出对不上的来源给人看的说法（单号；单据已删的用财务记下的单号，都没有的写种类叫法和“单号未记”）。
  * 另给体检找内容读不出来、没同步进财务的来源（unreadableSources）。
  */
 import type { DatabaseSync } from 'node:sqlite';
@@ -23,8 +23,11 @@ function flatten({ unseen, missing }: Scan) {
   return out;
 }
 
+/** 来源种类给人看的叫法（种类见 finance-facts 的 financeSources），报读不出来、对不上又没单号的来源时用 */
+const sourceNames: Record<string, string> = { delivery: '送货单', arrival: '到货单', production: '完工单', stock: '盘点调整' };
+
 const recordedNumber = z.object({ kind: z.string(), id: z.string(), number: rows.fin_events.shape.source_number });
-/** 来源给人看的说法：现在的单号（盘点流水是拼的说明）；没有的用财务事件记下的单号；都没有写“种类:编号” */
+/** 来源给人看的说法：现在的单号（盘点流水是拼的说明）；没有的用财务事件记下的单号；都没有写“送货单（单号未记）” */
 function describe(db: DatabaseSync, refs: readonly SourceRef[]) {
   const texts = sourceTexts(db, refs);
   const recorded = new Map(
@@ -37,11 +40,9 @@ function describe(db: DatabaseSync, refs: readonly SourceRef[]) {
       JSON.stringify(refs),
     ).map((r) => [sourceKey(r), r.number]),
   );
-  return refs.map((r) => texts.get(sourceKey(r))?.number ?? recorded.get(sourceKey(r)) ?? sourceKey(r));
+  const unnumbered = (r: SourceRef) => (sourceNames[r.kind] ?? '单据') + '（单号未记）';
+  return refs.map((r) => texts.get(sourceKey(r))?.number ?? recorded.get(sourceKey(r)) ?? unnumbered(r));
 }
-
-/** 来源种类给人看的叫法（种类见 finance-facts 的 financeSources），报读不出来的来源时用 */
-const sourceNames: Record<string, string> = { delivery: '送货单', arrival: '到货单', production: '完工单', stock: '盘点调整' };
 
 /**
  * 内容读不出来、没有同步进财务的来源（补扫逐张跳过的）：这一版还没看过的来源逐张按补扫的同一份读法（readSource）现读，
@@ -66,6 +67,7 @@ export function sourceScanCheck(db: DatabaseSync): string[] {
   if (!differ.length) return [];
   forgetScan(db);
   const described = describe(db, differ.map(refOf));
-  console.error('[财务补扫] 只对照改过的来源和全量对照对不上，已改回全量对照：' + described.join('、'));
+  // 日志给维护人员看，带上种类和编号（单号未记的也找得到是哪张）
+  console.error('[财务补扫] 只对照改过的来源和全量对照对不上，已改回全量对照：' + described.join('、') + '（' + differ.join('、') + '）');
   return described;
 }

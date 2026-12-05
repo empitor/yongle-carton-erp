@@ -204,6 +204,26 @@ export function corruptPurchaseLineDocuments(store: Store, purchaseId: number) {
   }
 }
 
+/**
+ * 有人直接改了库：把一张采购单全部明细内容（purchase_lines.document）里的一项改成任意值（path 是 JSON 路径，值按 JSON 写，
+ * 可以不合结构），不加版本号；测“读不出来的采购明细”（区别于 corruptPurchaseLineDocuments 写成不是 JSON 的文字）
+ */
+export function tamperPurchaseLineDocuments(store: Store, purchaseId: number, path: string, value: unknown) {
+  store.db
+    .prepare('UPDATE purchase_lines SET document=json_set(document,?,json(?)) WHERE purchase_id=?')
+    .run(path, JSON.stringify(value), purchaseId);
+}
+
+/** 有人直接改了库：把库存品内容（stock_items.document）里的一项改成任意值（可以不合结构），不加版本号；测“读不出来的库存品” */
+export function tamperStockItemDocument(store: Store, id: number, path: string, value: unknown) {
+  store.db.prepare('UPDATE stock_items SET document=json_set(document,?,json(?)) WHERE id=?').run(path, JSON.stringify(value), id);
+}
+
+/** 有人直接改了库：把订货单的到货安排（order_batches.schedule）整份换成 schedule（按 JSON 写，可以不合结构），不加版本号 */
+export function tamperBatchSchedule(store: Store, batchId: number, schedule: unknown) {
+  store.db.prepare('UPDATE order_batches SET schedule=? WHERE id=?').run(JSON.stringify(schedule), batchId);
+}
+
 /** 采购库存按编号组装一张订货单时发的那句读法（给监听 db.prepare 的测试数“组装了几份”）；读法改了只改这里 */
 export const isBatchAssembly = (sql: unknown) => sql === 'SELECT * FROM order_batches WHERE id=?';
 
@@ -219,8 +239,8 @@ export function failSecondReversalMovement(store: Store) {
   return () => store.db.exec('DROP TRIGGER fail_second_reversal');
 }
 
-/** 有人直接改了库：把一笔流水改挂到另一个来源编号（source_id），数量、结余不动，不留修订记录 */
-export function rehangMovement(store: Store, id: string, sourceId: string) {
+/** 有人直接改了库：把一笔流水改挂到另一个来源编号（source_id，null 是没挂编号），数量、结余不动，不留修订记录 */
+export function rehangMovement(store: Store, id: string, sourceId: string | null) {
   store.db.prepare('UPDATE stock_movements SET source_id=? WHERE id=?').run(sourceId, id);
 }
 

@@ -20,7 +20,7 @@ test('体检核对财务补扫：改动漏记了报出单号，之后改回全�
     const logged = t.mock.method(console, 'error', () => {});
     const check = systemCheck(deps);
     assert.equal(check.healthy, false);
-    assert.deepEqual(check.problems, ['财务同步单据只对照改过的和全量对照对不上（已改回全量对照）：' + arrival.number]);
+    assert.deepEqual(check.problems, ['财务同步单据时漏看了这几张，已重新全部核对：' + arrival.number]);
     assert.equal(logged.mock.callCount(), 1);
     assert.equal(systemCheck(deps).healthy, true, '改回全量对照以后对得上');
   } finally {

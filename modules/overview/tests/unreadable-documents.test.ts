@@ -7,7 +7,13 @@ import { test, type TestContext } from 'node:test';
 import { z } from 'zod';
 import { ProblemLog, StoredDataError, storedData } from '../../core/server/index.js';
 import { flowActions } from '../../flow/server/index.js';
+import { flowChanges, flowDocumentRow } from '../../flow/tests/flow-changes-fixture.js';
 import { OperationsService } from '../../operations/server/index.js';
+import {
+  tamperBatchSchedule,
+  tamperPurchaseLineDocuments,
+  tamperStockItemDocument,
+} from '../../operations/tests/stock-changes-fixture.js';
 import { workbenchFixture } from '../../../tests/support/flow-fixture.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { shipOnDocDate } from '../../../tests/support/ship-date.js';
@@ -37,14 +43,12 @@ function scene(t: TestContext) {
   f.ops.savePurchase({ ...f.purchase, version: f.purchase.version, status: '已订货' }, actor, f.purchase.id);
   const batch = views.batchOfPurchase(f.purchase.id);
   assert.ok(batch, '订货时建了订货单');
-  const run = (sql: string, ...args: number[]) => void f.store.db.prepare(sql).run(...args);
   // 多一个库里结构没有的字段：内容还是 JSON，按结构读不出来
   const spoil = {
-    document: (id: number) => run("UPDATE flow_documents SET document=json_set(document,'$.bogus',1) WHERE id=?", id),
-    purchaseLines: (purchaseId: number) =>
-      run("UPDATE purchase_lines SET document=json_set(document,'$.bogus',1) WHERE purchase_id=?", purchaseId),
-    stock: (id: number) => run("UPDATE stock_items SET document=json_set(document,'$.bogus',1) WHERE id=?", id),
-    schedule: (id: number) => run(`UPDATE order_batches SET schedule='[{"bogus":1}]' WHERE id=?`, id),
+    document: (id: number) => flowChanges(f.store, actor).tamper('flow_documents', id, '$.bogus', 1),
+    purchaseLines: (purchaseId: number) => tamperPurchaseLineDocuments(f.store, purchaseId, '$.bogus', 1),
+    stock: (id: number) => tamperStockItemDocument(f.store, id, '$.bogus', 1),
+    schedule: (id: number) => tamperBatchSchedule(f.store, id, [{ bogus: 1 }]),
   };
   return { f, views, stock, shipped, draft, batch, spoil };
 }
@@ -117,7 +121,7 @@ test('采购单列表：按明细文字找时坏的那张不列、别的照常�
     lines: [{ ...s.f.raw, stockItemId: s.f.raw.id, quantity: '10', unitPrice: '1', priceBasis: 'quantity' }],
   }, actor);
   // 明细文字本身坏了：按文字找时就读不出来
-  s.f.store.db.prepare("UPDATE purchase_lines SET document=json_set(document,'$.name',5) WHERE purchase_id=?").run(s.f.purchase.id);
+  tamperPurchaseLineDocuments(s.f.store, s.f.purchase.id, '$.name', 5);
   assert.deepEqual(s.views.purchaseListRows(false, true).map((p) => p.id), [good.id]);
   assert.deepEqual(s.views.purchasePage(false, [s.f.purchase.id, good.id]).map((p) => p.id), [good.id]);
   assert.equal(newlySkipped(s).length, 1);
@@ -129,9 +133,8 @@ test('接口：今日、经营概况照常回答，每条坏记录只记一次�
   t.after(() => problems.close());
   const app = await startTestApp(s.f.store, { problems });
   t.after(() => app.close());
-  const original = z.object({ document: z.string() }).parse(
-    s.f.store.db.prepare('SELECT document FROM flow_documents WHERE id=?').get(s.draft.id),
-  ).document;
+  const original = flowDocumentRow(s.f.store, s.draft.id)?.document;
+  assert.ok(original, '草稿送货单在库里');
   const drafts = async () => {
     const answer = await fetch(app.api + '/business/today');
     assert.equal(answer.status, 200);
@@ -150,7 +153,7 @@ test('接口：今日、经营概况照常回答，每条坏记录只记一次�
   const messages = logged().map((p) => p.message);
   for (const label of [`送货单 ${s.draft.number} 的内容`, `采购单 ${s.f.purchase.number} 的一行明细的内容`])
     assert.ok(messages.some((m) => m.startsWith(label)), label);
-  s.f.store.db.prepare('UPDATE flow_documents SET document=? WHERE id=?').run(original, s.draft.id);
+  flowChanges(s.f.store, actor).tamper('flow_documents', s.draft.id, '$', JSON.parse(original)); // 在库里整份改回原样
   assert.deepEqual(await drafts(), [s.draft.id]);
   assert.equal(logged().length, 2);
   s.spoil.document(s.draft.id);

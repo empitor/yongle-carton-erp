@@ -111,7 +111,7 @@ export function insertFlowDocument(
 }
 
 /** 写完一张单据以后跟着改生产任务的完工进度缓存：任务是它自己；完工单是写之前（before）、写之后挂的任务，这张另按编号带上 */
-function syncTaskProgress(store: Store, id: number, document: FlowDocument, before?: number | null) {
+export function syncTaskProgress(store: Store, id: number, document: FlowDocument, before?: number | null) {
   if (document.kind === 'task') refreshTaskProgress(store, [id]);
   else if (document.kind === 'production') refreshTaskProgress(store, [before, document.taskId], id);
 }

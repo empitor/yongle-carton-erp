@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { type Store } from '../../../core/server/index.js';
 import { exists, many, one, parseStoredJson, storedData } from '../../../core/server/index.js';
 import { quantityText, quantityUnits } from '../../../core/shared/index.js';
-import { flowKinds, isFlowKind, type FlowKind } from '../../shared/index.js';
+import { flowKinds, type FlowKind } from '../../shared/index.js';
 import { flowDocNames, flowDocumentSchema, flowEntity, taskProgress, type FlowDocument, type FlowDocView, type FlowRow } from '../../shared/index.js';
 import { fail } from './base.js';
 
@@ -21,7 +21,7 @@ type Production = { date: string; good: number };
 
 /** 读内容要的列：编号、单号（对不上时说清是哪张）和内容；不知道种类的另带 kind */
 type ContentRow = Pick<DocumentRow, 'id' | 'number' | 'document'>;
-const storedRow = rows.flow_documents.pick({ id: true, number: true, kind: true, status: true, document: true });
+const storedRow = kindedRow.pick({ id: true, number: true, kind: true, status: true, document: true });
 /**
  * 完工单里算完工进度要的两项（挂的生产任务、合格数），在 SQL 里取出来，不解析整张单据：
  * 任务列表、今日页每次都要把全部完工单过一遍，只做合计。
@@ -202,14 +202,14 @@ function listRows(store: Store, kind?: FlowKind, workbenchDate?: string, ids?: r
   if (kind === 'delivery' && workbenchDate) {
     const params = [monthStart(workbenchDate), workbenchDate];
     return wanted === null
-      ? many(db, rows.flow_documents, 'SELECT * FROM flow_documents WHERE ' + workbenchWindow + listOrder, ...params)
-      : many(db, rows.flow_documents, `SELECT * FROM flow_documents WHERE ${workbenchWindow} AND ${byId}${listOrder}`, ...params, wanted);
+      ? many(db, kindedRow, 'SELECT * FROM flow_documents WHERE ' + workbenchWindow + listOrder, ...params)
+      : many(db, kindedRow, `SELECT * FROM flow_documents WHERE ${workbenchWindow} AND ${byId}${listOrder}`, ...params, wanted);
   }
   if (wanted !== null)
-    return many(db, rows.flow_documents, `SELECT * FROM flow_documents WHERE ${byId} AND (? IS NULL OR kind=?)${listOrder}`, wanted, kind ?? null, kind ?? null);
+    return many(db, kindedRow, `SELECT * FROM flow_documents WHERE ${byId} AND (? IS NULL OR kind=?)${listOrder}`, wanted, kind ?? null, kind ?? null);
   return kind
-    ? many(db, rows.flow_documents, 'SELECT * FROM flow_documents WHERE kind=?' + listOrder, kind)
-    : many(db, rows.flow_documents, 'SELECT * FROM flow_documents' + listOrder);
+    ? many(db, kindedRow, 'SELECT * FROM flow_documents WHERE kind=?' + listOrder, kind)
+    : many(db, kindedRow, 'SELECT * FROM flow_documents' + listOrder);
 }
 
 export function list<K extends FlowKind = FlowKind>(
@@ -246,8 +246,8 @@ const LISTED = 'flow_documents.document';
  * 列表、汇总里的一张单据：内容读不出来时出错记录写明是哪种单据、单号（storedData.readListed）。
  * 不写内部编号，出错记录的原因摘要里有
  */
-export function listedRecord(r: Pick<DocumentRow, 'id' | 'number' | 'kind' | 'document'>) {
-  const name = isFlowKind(r.kind) ? flowDocNames[r.kind] : '单据';
+export function listedRecord(r: Pick<z.output<typeof kindedRow>, 'id' | 'number' | 'kind' | 'document'>) {
+  const name = flowDocNames[r.kind];
   return {
     kind: LISTED,
     id: String(r.id),
@@ -261,7 +261,7 @@ export function listedRecord(r: Pick<DocumentRow, 'id' | 'number' | 'kind' | 'do
  */
 export function readableDocumentIds(store: Store, ids: readonly number[]) {
   const found = many(
-    store.db, storedRow.extend({ kind: z.enum(flowKinds) }),
+    store.db, storedRow,
     'SELECT id,number,kind,status,document FROM flow_documents WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(ids),
   );
   return new Set(found.flatMap((r) => (storedData.readListed(store.db, listedRecord(r), () => storedContent(r.kind, r)) ? [r.id] : [])));

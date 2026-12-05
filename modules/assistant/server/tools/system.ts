@@ -38,7 +38,7 @@ export const systemTools = [
     description:
       '数据库体检：完整性、断开的关联、负库存、库存一致性（撤销的单据流水冲平、没生效的单据没有流水、流水结余、采购已到货），' +
       '库存和账面价值（最近一个算过成本的月份：成本表和流水数量、成本表和总账存货金额、数量为 0 还有金额这类怪数），' +
-      '财务同步单据的自检（只对照改过的单据和全量对照对不上的单据），' +
+      '财务同步单据时有没有漏看的单据（漏看的会重新全部核对），' +
       '内容读不出来的记录（列表和汇总里略过的、财务同步不了的），还没定所属客户的产品。只读，不改数据。',
     risk: 'read',
     schema: z.strictObject({}),
@@ -211,7 +211,7 @@ export function systemCheck(tools: SystemDeps) {
     ...(brokenLinks ? [brokenLinks + ' 处关联断开'] : []),
     ...negative.map((n) => n.name + ' 库存为负：' + n.units / UNITS_PER_QUANTITY + ' ' + n.unit),
     ...inventory.flatMap(([, f]) => f.items),
-    ...(sourceScan.length ? ['财务同步单据只对照改过的和全量对照对不上（已改回全量对照）：' + sourceScan.join('、')] : []),
+    ...(sourceScan.length ? ['财务同步单据时漏看了这几张，已重新全部核对：' + sourceScan.join('、')] : []),
     ...unreadable.items,
   ];
   const notShown = [...inventory.map(([, f]) => f), unreadable].reduce((n, f) => n + f.total - f.items.length, 0);

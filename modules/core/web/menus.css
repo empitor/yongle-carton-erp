@@ -11,13 +11,18 @@
 }
 /*
  * 列表放进浏览器顶层，位置、宽度由 popup-position.ts 按输入框在屏幕上的位置写（不被表格、窗口正文截掉）。
- * 顶层元素的默认样式会把字色改成系统色，这里照旧跟着上一层
+ * 顶层元素的默认样式会把字色改成系统色，这里照旧跟着上一层。
+ * 字体、字重、折行、对齐都定死：下拉放在明细表格子里时，不跟着格子换成数据字体、加粗、不折行、靠右，各处的下拉一个样
  */
 .combobox-list {
   z-index: var(--z-overlay-menu);
   max-height: 260px;
   margin: 0;
   color: inherit;
+  font-family: var(--font-sans);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
   padding: var(--space-2xs);
   overflow: auto;
   list-style: none;
@@ -26,18 +31,33 @@
   border-radius: var(--r-panel);
   box-shadow: var(--shadow-sm);
 }
+/*
+ * 一项两列：名称（span）在左，说明（small，规格、客户、库存这类）是第二列，贴右、文字靠右。
+ * 名称、说明各只占一行，放不下省略（悬停看全文，Combobox.tsx 给了 title），每行一样高。
+ * 两列各按自己的字宽来，放不下时平分（网格把空间平均分给没到字宽的列）：名称短，说明拿剩下的全部；
+ * 都长就各一半。手机上说明换到名称下面，见文件末尾
+ */
 .combobox-list li {
-  display: flex;
-  gap: var(--space-sm);
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, max-content);
+  justify-content: space-between;
+  align-items: baseline;
+  column-gap: var(--space-sm);
   padding: var(--space-2xs) var(--space-sm);
   border-radius: var(--r-control);
   cursor: pointer;
   font-size: var(--text-sm);
 }
+.combobox-list li > span,
 .combobox-list li small {
-  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.combobox-list li small {
   color: var(--text-secondary);
   font-size: var(--text-xs);
+  text-align: right;
 }
 .combobox-list li.active {
   background: var(--accent-soft);
@@ -99,9 +119,18 @@
   font-size: var(--text-xs);
 }
 
+/*
+ * 手机：说明换到名称下面一行、和名称左边对齐（和手机列表“第一列做标题，其余小字”一样），
+ * 各自一行、放不下省略；有没有说明都一样高（够点的 48px 放得下名称加一行说明）
+ */
 @media (max-width: 700px) {
   .combobox-list li {
-    min-height: 44px;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    min-height: 48px;
+  }
+  .combobox-list li small {
+    text-align: left;
   }
 }
 .more-menu > summary {

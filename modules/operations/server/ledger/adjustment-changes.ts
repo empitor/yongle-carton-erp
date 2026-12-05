@@ -2,19 +2,22 @@
 // stock_movements 改前或改后是盘点的增删改记流水编号，stock_movement_revisions 增删改记它挂的流水编号。
 import type { DatabaseSync } from 'node:sqlite';
 import { registries } from '../../../core/server/index.js';
+import { adjustmentAction } from './read-movements.js';
 
 const ADJUSTMENTS = 'stock_adjustments';
+/** 触发器里不能带参数，盘点的 action 拼进 SQL */
+const ADJUST = `'${adjustmentAction}'`;
 
 registries.changeTrail.register('采购库存', {
   trails: [ADJUSTMENTS],
   install(db) {
     db.exec(`
-      CREATE TEMP TRIGGER trail_stock_movements_I AFTER INSERT ON main.stock_movements WHEN NEW.action='adjust'
+      CREATE TEMP TRIGGER trail_stock_movements_I AFTER INSERT ON main.stock_movements WHEN NEW.action=${ADJUST}
       BEGIN SELECT change_trail('stock_adjustments',NEW.id); END;
       CREATE TEMP TRIGGER trail_stock_movements_U AFTER UPDATE ON main.stock_movements
-        WHEN OLD.action='adjust' OR NEW.action='adjust'
+        WHEN OLD.action=${ADJUST} OR NEW.action=${ADJUST}
       BEGIN SELECT change_trail('stock_adjustments',OLD.id); SELECT change_trail('stock_adjustments',NEW.id); END;
-      CREATE TEMP TRIGGER trail_stock_movements_D AFTER DELETE ON main.stock_movements WHEN OLD.action='adjust'
+      CREATE TEMP TRIGGER trail_stock_movements_D AFTER DELETE ON main.stock_movements WHEN OLD.action=${ADJUST}
       BEGIN SELECT change_trail('stock_adjustments',OLD.id); END;
       CREATE TEMP TRIGGER trail_stock_movement_revisions_I AFTER INSERT ON main.stock_movement_revisions
       BEGIN SELECT change_trail('stock_adjustments',NEW.movement_id); END;

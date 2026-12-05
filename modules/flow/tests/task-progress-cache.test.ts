@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { inSavepoint, many, resetClear, resetCounts, resetParticipants, type Store } from '../../core/server/index.js';
 import { quantityUnits } from '../../core/shared/index.js';
+import { failConfirmAudit } from '../../core/tests/core-support-fixture.js';
 import { documentCorrections } from '../server/index.js';
 import { insertFlowDocument, writeFlowDocument } from '../server/documents/document-store.js';
 import { openIds } from '../server/documents/list-ids.js';
@@ -232,12 +233,12 @@ test('写完单据后出错回滚：缓存跟着回滚；删除后整表重算�
       waiting = w.pending(t.id, '30');
     const before = synced(w.f, '准备');
     // 核对已经写完单据、缓存，记修改历史时出错
-    w.f.store.db.exec("CREATE TRIGGER fictional_audit_failure BEFORE INSERT ON business_audit WHEN NEW.action='confirm' BEGIN SELECT RAISE(ABORT,'虚构记历史失败'); END");
+    const auditWorks = failConfirmAudit(w.f.store);
     const prepared = mock.method(w.f.store.db, 'prepare');
     assert.throws(() => w.check(waiting.id), /虚构记历史失败/);
     assert.ok(prepared.mock.calls.some((c) => String(c.arguments[0]).includes('INTO flow_task_progress')), '出错前缓存确实写过');
     prepared.mock.restore();
-    w.f.store.db.exec('DROP TRIGGER fictional_audit_failure');
+    auditWorks();
     assert.equal(w.f.flow.get(waiting.id).status, 'draft');
     assert.deepEqual(synced(w.f, '核对回滚'), before);
     // 同一保存点里直接写单据再出错

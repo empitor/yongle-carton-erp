@@ -10,7 +10,7 @@ import { WarehouseDaily } from './daily.js';
 import { ManualProductionCompletion } from './production/production-completion.js';
 import { PurchaseReturns } from './arrival/returns.js';
 import { archiveFlowDocuments } from './documents/archive.js';
-import { archivedFlowIds, datedIds, openIds, pageIds, tabCount, warehouseArchivedPage, withPurchaseRefs, type ListTab, type WarehouseKeyFilter } from './documents/list-ids.js';
+import { archivedFlowIds, datedIds, kindsOf, openIds, pageIds, tabCount, warehouseArchivedPage, withPurchaseRefs, type ListTab, type WarehouseKeyFilter } from './documents/list-ids.js';
 import { documentsByNumber, referencingDocuments } from './documents/document-lookups.js';
 import { skippedDocumentIds } from './documents/read.js';
 import { updateDocumentInfo } from './correction/document-info.js';
@@ -110,7 +110,7 @@ function listPlan(query: unknown): ListPlan {
 /**
  * 先圈候选编号（只多不漏）：status=draft 只要还没核对的，“待处理”只要没办完的（open），“已归档”只要归档了的
  * （在 SQL 里取页时由 pageIds 按这一档圈，byTab 为假，这里不圈），日期范围按计划日或单据日期圈；
- * task 只要挂在这张任务上的，number 只要单号含这段文字的最近几张；都没有的整类读
+ * task 只要挂在这张任务上的，number 只要单号含这段文字的最近几张（这两样不给 kind 是全部种类）；都没有的整类读
  */
 function candidateIds({ store, service }: FlowRoutes, p: ListPlan, open: number[] | undefined, byTab: boolean) {
   const { q } = p;
@@ -119,13 +119,24 @@ function candidateIds({ store, service }: FlowRoutes, p: ListPlan, open: number[
     ...(p.open && open ? [open] : []),
     ...(p.archivedOnly && byTab ? [archivedFlowIds(store, q.kind)] : []),
     ...(p.dated ? [datedIds(store, q.kind, q.from, q.to)] : []),
-    ...(q.task ? [referencingDocuments(store, q.kind ?? 'production', 'task_id', [q.task])] : []),
-    ...(q.number ? [documentsByNumber(store, q.kind ?? 'task', q.number, NUMBER_SEARCH_LIMIT)] : []),
+    ...(q.task ? [taskIds(store, q.kind, q.task)] : []),
+    ...(q.number ? [numberIds(store, q.kind, q.number)] : []),
   ];
   return sets.reduce<number[] | undefined>((ids, more) => {
     const kept = ids && new Set(ids);
     return kept ? more.filter((id) => kept.has(id)) : more;
   }, undefined);
+}
+
+/** 挂在这张生产任务上的（kind 不给是全部种类） */
+const taskIds = (store: Store, kind: FlowListQuery['kind'], task: number) =>
+  kindsOf(kind).flatMap((one) => referencingDocuments(store, one, 'task_id', [task]));
+/** 单号含这段文字的最近几张（kind 不给是全部种类：每种各取最近几张，合起来再取最近几张） */
+function numberIds(store: Store, kind: FlowListQuery['kind'], text: string) {
+  return kindsOf(kind)
+    .flatMap((one) => documentsByNumber(store, one, text, NUMBER_SEARCH_LIMIT))
+    .sort((a, b) => b - a)
+    .slice(0, NUMBER_SEARCH_LIMIT);
 }
 
 /** rules=warehouse（到货、送货页的规则）只认到货单、送货单 */
