@@ -12,7 +12,8 @@
 //       --reuse-build（目录里已有构建就不再构建；只在调场景时用，改了样式一定不要带）
 //
 // 自己构建到临时目录、起隔离实例（虚构数据，和 npm run test:ui 同一套 server.mts），用完关掉。不碰真实数据和项目的 dist。
-// 页面和状态清单在 style-scenes.mjs（按钮的悬停、聚焦、按下、禁用在 style-scenes-states.mjs，用 CDP 强制伪类），
+// 页面和状态清单在 style-scenes.mjs（按钮的悬停、聚焦、按下、禁用和别的元素的悬停在 style-scenes-states.mjs，
+// 用 CDP 强制伪类；打印的样子在 style-scenes-more.mjs，按打印媒体排），
 // 起实例和逐个状态走在 style-run.mjs，在页面里取样式、记命中的两段在 style-page.mjs，比较和出结果在 style-diff.mjs。
 // 浏览器和服务端的钟都定在业务日中午（style-clock.mjs），两遍之间时间不抖；两次要在同一个业务日（北京时间）里跑，
 // 改样式前后都用同一份组件代码跑，组件改了会算成“结构变了”。

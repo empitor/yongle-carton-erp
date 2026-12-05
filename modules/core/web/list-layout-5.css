@@ -12,11 +12,10 @@ main .panel {
   box-shadow: var(--card-shadow);
   overflow: hidden;
 }
-/* 窗口里的列表（数据管理）和页面上的同一个样子：下面几条在 main 之外另写一句 .management-dialog-body，
-   不用 :is() 合并，免得页面上那句的优先级跟着变 */
+/* 窗口里的列表（数据管理）和页面上的同一个样子：下面几条写成 :is(main, :where(.management-dialog-body))，
+   窗口那半句不算类名的分量，整句和原来只写 main 的一样重（页面上的优先级不变） */
 main .panel table th,
-main .unified-table-region table th,
-.management-dialog-body .unified-table-region table th {
+:is(main, :where(.management-dialog-body)) .unified-table-region table th {
   height: 34px;
   padding: 0 var(--space-md);
   background: var(--surface);
@@ -26,8 +25,8 @@ main .unified-table-region table th,
   font-weight: 500;
 }
 /* 表头那一行压深一档、下面一条实线（只是 thead 里的；财务表每行开头那格也是 th，不跟着变） */
-main :is(.panel, .unified-table-region) table thead th,
-.management-dialog-body .unified-table-region table thead th {
+main .panel table thead th,
+:is(main, :where(.management-dialog-body)) .unified-table-region table thead th {
   border-bottom-color: var(--rule-head);
   background: var(--surface-muted);
   font-weight: 600;
@@ -70,23 +69,19 @@ main .panel tbody tr.record-row:hover td {
   font-weight: 500;
 }
 /* 不在卡片里的列表表格（账号、收件箱、流水、财务、窗口里的数据管理等）也放进白色圆角卡片 */
-main .unified-table-region:not(.panel > *),
-.management-dialog-body .unified-table-region {
+:is(main, :where(.management-dialog-body)) .unified-table-region:not(.panel > *) {
   border: 0;
   border-radius: var(--r-panel);
   background: var(--surface);
   box-shadow: var(--card-shadow);
 }
-main .unified-table-region table td,
-.management-dialog-body .unified-table-region table td {
+:is(main, :where(.management-dialog-body)) .unified-table-region table td {
   border-bottom: 0.5px solid var(--sep);
 }
-main .unified-table-region tbody tr:last-child td,
-.management-dialog-body .unified-table-region tbody tr:last-child td {
+:is(main, :where(.management-dialog-body)) .unified-table-region tbody tr:last-child td {
   border-bottom: 0;
 }
-main .unified-table-region tbody tr:hover td,
-.management-dialog-body .unified-table-region tbody tr:hover td {
+:is(main, :where(.management-dialog-body)) .unified-table-region tbody tr:hover td {
   background: var(--surface-hover);
 }
 /* 列表选中的行（右边详情开着的那一行）：全站只这一处。最后一格是冻结的操作列，底色写死成卡片色，

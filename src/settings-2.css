@@ -1,8 +1,4 @@
 /* 设置总页的页签（第 2 份）：这几条要压过排在前面的别的文件里同特异性的写法，所以单独成份、排在后面。顺序见 src/main.tsx */
-body:has(.ga-launcher) main.import-main {
-  padding-bottom: var(--space-md);
-}
-
 @media (max-width: 700px) {
   main.import-main {
     padding: var(--space-sm) var(--space-md) calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--space-lg)) !important;

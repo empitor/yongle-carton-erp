@@ -11,13 +11,6 @@
 }
 
 @media (max-width: 700px) {
-  /* 手机卡片表格里“没有记录”那一格不受行高 40px 限制，否则说明文字被卡片裁掉 */
-  main .fin-page table.m-cards td.m-plain {
-    height: auto;
-  }
-}
-
-@media (max-width: 700px) {
   .business-records table.m-cards tr.record-row {
     display: flex;
     flex-wrap: wrap;
@@ -51,23 +44,6 @@
      （原来采购单的“金额”、订单的“进度”就是这样被藏掉的）。m-hide 由手机卡片脚本按“空值”开关，不能拿来标。 */
   .business-records table.m-cards td.m-long {
     display: none !important;
-  }
-}
-
-@media (max-width: 700px) {
-
-  /* 列表卡片：一条两三行高，字段之间不画线 */
-  main table.m-cards:is(.flow-table, .op-flow-table, .movement-summary-table) td {
-    height: auto;
-    padding: 0;
-    border-bottom: 0;
-  }
-  main table.m-cards:is(.flow-table, .op-flow-table, .movement-summary-table) tr {
-    height: auto;
-    border-bottom: 0.5px solid var(--sep, var(--border));
-  }
-  table.m-cards.flow-table .inline-progress .board-progress {
-    width: 48px;
   }
 }
 
@@ -131,7 +107,8 @@
     border-radius: var(--r-control);
     background: var(--purple-soft);
   }
-  .mobile-tab-ai span .yl-duo {
+  /* 小甬小勒（助手模块的 YlSpirits，一个 svg）缩成图标大小 */
+  .mobile-tab-ai span > svg {
     width: 22px;
     height: 23px;
   }
@@ -300,5 +277,42 @@
   }
   .unified-table-region > table:not(.m-cards) > tbody > tr > td.cell-wrap {
     max-width: 160px;
+  }
+}
+
+/* 手机列表的选择模式（modules/core/web/select-mode.ts 在 <html> 上标 data-select-mode；m-check 由 src/mobile/MobileNav.tsx 标）：
+   勾选列平时不显示；工具栏点“选择”后勾选框出在卡片左上、和标题同一行，点卡片哪里都是勾选
+   （卡片里的单号按钮、链接不接点按，落到行上），不能勾的卡片勾选框位置留空、字用次要字色（不用透明度，对比度够），
+   勾上的卡片和开着详情的行同一个底色、左边线 */
+@media (max-width: 700px) {
+  table.m-cards td.m-check {
+    display: none;
+  }
+  [data-select-mode] table.m-cards tr:has(> td.m-check) {
+    position: relative;
+    padding-left: calc(var(--space-md) + var(--space-xl) + var(--space-sm));
+  }
+  [data-select-mode] table.m-cards td.m-check {
+    position: absolute !important;
+    top: var(--space-sm);
+    left: var(--space-md);
+    display: flex;
+    align-items: center;
+    height: 20px;
+  }
+  [data-select-mode] table.m-cards td.m-check input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+  }
+  [data-select-mode] table.m-cards tr > td:not(.m-check) :is(a, button, summary, input, select) {
+    pointer-events: none;
+  }
+  [data-select-mode] table.m-cards tr:has(> td.m-check):not(:has(> td.m-check > input)) td {
+    color: var(--text-secondary);
+  }
+  [data-select-mode] table.m-cards tr:has(> td.m-check > input:checked) {
+    background: var(--selected-bg);
+    box-shadow: inset 3px 0 0 var(--teal);
   }
 }

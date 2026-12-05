@@ -322,6 +322,25 @@ await step('已归档的到货单、送货单详情和在用的一样', async ()
   }
 });
 
+// 送货页上面的“可发货”：过了交期的那行交期是红字（modules/flow/web/warehouse.css 的 .queue-note.wh-late，曾被灰字盖住）
+await step('可发货里过了交期的标红', async () => {
+  await page.goto(BASE + '#warehouse?kind=finished&deliveries=1');
+  // 上一步停在“已归档”，可发货只在待处理、全部里出现
+  await page.getByRole('tab', { name: '待处理', exact: true }).click();
+  const late = page.locator('.queue-row .queue-note.wh-late').first();
+  await late.waitFor({ timeout: 8000 });
+  const [color, danger] = await late.evaluate((el) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--danger)';
+    el.parentElement.append(probe);
+    const want = getComputedStyle(probe).color;
+    probe.remove();
+    return [getComputedStyle(el).color, want];
+  });
+  if (color !== danger) fail('可发货里过了交期的交期不是红字：' + color + '（应为 ' + danger + '）');
+  else ok('可发货里过了交期的交期是红字');
+});
+
 const real = [...new Set(consoleErrors)].filter((e) => !/status of (403|409)/.test(e));
 if (real.length) fail('控制台报错：' + real.join(' | ').slice(0, 300));
 await context.close();

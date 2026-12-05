@@ -10,6 +10,7 @@ const plainEnter: PressedKey = {
   metaKey: false,
   altKey: false,
   isComposing: false,
+  keyCode: 13,
 };
 
 test('电脑上单按回车发送', () => {
@@ -22,6 +23,11 @@ test('Shift+回车是换行，不发送', () => {
 
 test('输入法正在选字时按回车是上屏，不发送', () => {
   assert.equal(sendsOnEnter({ ...plainEnter, isComposing: true }, false), false);
+});
+
+test('Safari 拼音选字按回车上屏：选字结束先到、isComposing 已是假，按键码 229 认出来，不发送', () => {
+  // WebKit 先发 compositionend 再发这次 keydown，keydown 的 isComposing 是 false、keyCode 是 229
+  assert.equal(sendsOnEnter({ ...plainEnter, keyCode: 229 }, false), false);
 });
 
 test('手机上回车是换行，不发送', () => {

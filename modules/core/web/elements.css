@@ -75,9 +75,6 @@ footer {
 footer span {
   font-size: var(--text-xs);
 }
-.wide {
-  grid-column: 1/-1;
-}
 .markdown-table {
   overflow-x: auto;
   margin-bottom: var(--space-md);

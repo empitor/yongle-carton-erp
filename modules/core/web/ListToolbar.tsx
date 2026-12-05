@@ -2,13 +2,14 @@ import type { ReactNode } from 'react';
 import { Search } from 'lucide-react';
 import FilterPopover from './FilterPopover';
 import Segmented from './Segmented';
+import { SelectModeButton } from './SelectModeButton';
 
 type Scope = { value: string; label: string };
 
 /**
  * 列表的工具栏（订单、档案、采购、库存、流水，单据页的生产任务、完工记录，到货、送货，收件箱、财务台账），一行：
  * 搜索 + 一个分段（待处理 / 全部 / 已归档 这类，要带条数就写进分段的字里）+ 最多一个关键下拉
- * + “筛选”（其余条件收进弹层，有条件时按钮上显示个数）。
+ * + “筛选”（其余条件收进弹层，有条件时按钮上显示个数）；手机上这页有能勾选的卡片列表时末尾多一个“选择”（SelectModeButton）。
  * 不给 onSearch 就不放搜索框（排产板、财务台账上只留分段）。统计数只在页头出现，这里不写数字。
  * label 是整条工具栏读屏时的名字（收件箱、台账各叫各的）。
  */
@@ -67,6 +68,7 @@ export default function ListToolbar({
           {filters}
         </FilterPopover>
       )}
+      <SelectModeButton />
       {busy && (
         <span className="list-toolbar-busy" role="status">
           正在更新…

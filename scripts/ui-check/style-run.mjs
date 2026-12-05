@@ -89,7 +89,8 @@ async function buildAndServe({ work, port, anchor, reuseBuild }) {
     ['--import', import.meta.resolve('tsx'), '--import', clock, join(here, 'server.mts')],
     { cwd: work, env, stdio: 'ignore' },
   );
-  for (let i = 0; i < 90 && !(await alive()); i++) await new Promise((r) => setTimeout(r, 1000));
+  // 机器忙时（几路同时跑）起实例要一分半以上，等到三分钟
+  for (let i = 0; i < 180 && !(await alive()); i++) await new Promise((r) => setTimeout(r, 1000));
   if (!(await alive())) {
     server.kill();
     throw new Error('隔离实例没有启动');
@@ -164,6 +165,8 @@ async function oneScene(page, s, { base, handler }) {
   }, 'zhixu-erp.theme');
   // 只差 # 后面的地址，goto 不会重新加载，上一个状态打开的菜单、详情会留着；先离开再进来
   await handler.leave?.(page);
+  // 打印的状态（style-scenes-more.mjs 的 printScenes）换成了打印媒体，换回屏幕
+  await page.emulateMedia({ media: null });
   await page.goto('about:blank');
   await page.goto(base + (s.hash || '#'));
   await page.locator('.shell').waitFor({ timeout: 10000 });

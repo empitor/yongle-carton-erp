@@ -3,6 +3,8 @@
  * 滚到第一个并聚焦，返回这些字段的名字，让人一眼看出哪里没填。
  * 只看界面上能看见、能操作的控件；填上以后红框自动消失。
  */
+import { prefersReducedMotion } from './phone';
+
 const CONTROLS =
   'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]),select,textarea';
 
@@ -65,7 +67,8 @@ export function markMissing(root: HTMLElement): string[] {
   for (const m of found) m.target.classList.add('is-missing');
   const first = found[0];
   if (first) {
-    first.target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // 系统开了“减少动态效果”就直接跳过去（样式里关动效管不到脚本里的平滑滚动）
+    first.target.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     first.focus.focus({ preventScroll: true });
   }
   return [...new Set(found.map((m) => m.name).filter(Boolean))];

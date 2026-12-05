@@ -24,7 +24,29 @@
   font-size: var(--text-xs);
   white-space: nowrap;
 }
-.adm-data-bulk,
+/* 勾选后的选择条（全站的 SelectionBar）在窗口底栏里，批量修改那一行在它上面：
+   不再浮在屏幕底部，就是底栏里的一行，“已选 N 条”在左、按钮靠右 */
+.adm-data-selection {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.adm-data-selection .selection-bar {
+  position: static;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.adm-data-selection .selection-actions {
+  flex-wrap: wrap;
+  margin-left: auto;
+}
 .adm-data-batch {
   display: flex;
   flex-wrap: wrap;
@@ -32,11 +54,8 @@
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--r-panel);
-  background: var(--accent-soft);
-  font-size: var(--text-sm);
-}
-.adm-data-batch {
   background: var(--surface-muted);
+  font-size: var(--text-sm);
 }
 .adm-data-batch span {
   color: var(--text-secondary);
@@ -47,15 +66,6 @@
 .adm-data-batch input {
   flex: 1 1 160px;
   min-width: 0;
-}
-.adm-data-bulk button,
-.adm-data-batch button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2xs);
-}
-.adm-data-bulk .adm-data-clear {
-  margin-left: auto;
 }
 /* 记录列表：卡片、表头、分隔线、悬停和别处的列表共用（src/ui/list-layout-5.css 认窗口里的 .unified-table-region），
    这里只放数据管理自己的：窗口里限高、表头吸顶、行高和留白、勾上的行用选中底色（docs/界面/样式和主题.md“选中”）、勾选列和“更多”列宽 */
@@ -74,7 +84,13 @@
   height: 40px;
   padding: 0 var(--space-md);
 }
-/* 勾上的行压过列表共用的悬停底色（list-layout-5.css 那句带 .management-dialog-body，这里同样带上才排得过） */
+/* 不能点的行（已撤销、已取消、已被更正替代的单据，RecordTable 不给 record-row）悬停不变色，和能点的行分得出；
+   手形光标本来就只给 record-row。勾上的行不在这里，照下面那条用选中底色 */
+.management-dialog-body .adm-data-table tbody tr:not(.record-row, :has(> td > input:checked)):hover td {
+  background: none;
+}
+/* 勾上的行压过列表共用的悬停底色（list-layout-5.css 那句 :is(main, :where(.management-dialog-body)) 只算一个标签的分量，
+   这里带上 .management-dialog-body 稳稳压过） */
 .management-dialog-body .adm-data-table tbody tr:has(> td > input:checked) td,
 .adm-data-table tbody tr:has(> td > input:checked) td {
   background: var(--selected-bg);

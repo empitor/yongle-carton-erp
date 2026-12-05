@@ -1,11 +1,13 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { EmptyState, TableRegion } from './ListLayout';
 import { yuan } from './money';
+import { isSelecting, rowCheckbox, useSelectableRow } from './select-mode';
 
 /*
  * 列表表格：列定义、勾选列、点行开详情。财务、单据、到货送货、流水、收件箱、账号这些列表都用它；
  * 行上“点一下或按回车打开详情”和勾选框只在这里写（tests/ui-kit.test.ts 守着）。
- * 手机上表格变卡片由 src/mobile/MobileNav.tsx 的 useMobileTables 统一处理：列名取表头，勾选列不显示。
+ * 手机上表格变卡片由 src/mobile/MobileNav.tsx 的 useMobileTables 统一处理：列名取表头，勾选列平时不显示，
+ * 点工具栏“选择”进入选择模式后才显示（select-mode.ts）。
  */
 
 /** 列没写行类型（`Col[]`）时的行：按列名取值。放进有类型的表格照样能用（行类型从 rows 推）。 */
@@ -80,7 +82,18 @@ const onControl = (target: EventTarget, row: Element) => {
 };
 
 /**
+ * 点行或回车：手机选择模式里主区域的行改成点这一行自己的勾选框（select-mode.ts 的 rowCheckbox 写着约定：
+ * 勾选框是行里某格的直接子元素），走列表原来的 onChange，没有勾选框就什么都不做；别的时候开详情。
+ */
+function choose(row: HTMLTableRowElement, open: () => void) {
+  if (!isSelecting() || !row.closest('main')) return open();
+  const box = rowCheckbox(row);
+  if (box && !box.disabled) box.click();
+}
+
+/**
  * 列表的一行：给了 open 就能点开详情（点行或在行上按回车），开着的那一行标出来。
+ * 手机选择模式里（select-mode.ts）点行、回车改成勾选这一行，不开详情；这一行没有勾选框就什么都不做。
  * DataTable 用它画行；表头和格子按记录种类另写的业务列表（modules/core/web/RecordTable.tsx）也直接用它。
  */
 export function DataRow({
@@ -93,17 +106,21 @@ export function DataRow({
   opened?: boolean;
   children: ReactNode;
 }) {
-  if (!open) return <tr>{children}</tr>;
+  const ref = useRef<HTMLTableRowElement>(null);
+  // 带勾选框的行挂着时报给选择模式：手机工具栏据此出“选择”
+  useSelectableRow(ref);
+  if (!open) return <tr ref={ref}>{children}</tr>;
   return (
     <tr
+      ref={ref}
       tabIndex={0}
       className={'record-row' + (opened ? ' selected' : '')}
       aria-selected={opened}
       onClick={(e) => {
-        if (!onControl(e.target, e.currentTarget)) open();
+        if (!onControl(e.target, e.currentTarget)) choose(e.currentTarget, open);
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' && e.target === e.currentTarget) open();
+        if (e.key === 'Enter' && e.target === e.currentTarget) choose(e.currentTarget, open);
       }}
     >
       {children}

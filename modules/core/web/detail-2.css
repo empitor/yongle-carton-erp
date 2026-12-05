@@ -84,9 +84,6 @@
 .record-actions .more-menu summary::-webkit-details-marker {
   display: none;
 }
-.record-actions .danger-text {
-  color: var(--danger);
-}
 
 /* 基本信息：两列，标签在上 */
 .record-facts {

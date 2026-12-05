@@ -94,7 +94,7 @@ const closeDataManagement = async () => {
 };
 await page.keyboard.press('Escape');
 // I-0 记录表是列表样子：行能点开（点行、回车都打开编辑窗），行里只有“更多”，点“更多”不开编辑窗；
-//   勾两行出批量那一排（归档、恢复、批量修改、删除），“删除”打开和业务页面同一个删除窗
+//   勾两行，窗口底栏出选择条（批量修改，“更多”里批量归档、批量恢复、批量删除），“批量删除”打开和业务页面同一个删除窗
 {
   const dm = await openDataManagement('orders');
   const row = dm.locator('tbody tr.record-row').first();
@@ -133,11 +133,35 @@ await page.keyboard.press('Escape');
     const boxes = dlg().locator('tbody input[type=checkbox]');
     await boxes.nth(0).check();
     await boxes.nth(1).check();
-    const bulk = dlg().locator('.adm-data-bulk');
+    // 选择条在窗口底栏里（不浮在页面底部），列表滚到底最后一行也不被它压住
+    const bulk = dlg().locator('.editor-footer .selection-bar');
     const said = (await bulk.innerText().catch(() => '')).replace(/\s+/g, '');
-    for (const t of ['已选2条', '归档', '恢复', '批量修改', '删除'])
-      if (!said.includes(t)) bad('勾两行后批量那一排没有“' + t + '”：' + said);
-    await bulk.getByRole('button', { name: '删除' }).click();
+    for (const t of ['已选2条', '批量修改', '清除选择'])
+      if (!said.includes(t)) bad('勾两行后选择条上没有“' + t + '”：' + said);
+    const region = dlg().locator('.adm-data-table .unified-table-region');
+    await region.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    const lastRow = await dlg().locator('tbody tr').last().boundingBox();
+    const barBox = await bulk.boundingBox();
+    if (!lastRow || !barBox) bad('勾选后没找到选择条或列表最后一行');
+    else if (lastRow.y + lastRow.height > barBox.y + 1) bad('选择条压住了列表最后一行');
+    // 点“批量修改”在选择条上面出填值那一行，再点收起
+    await bulk.getByRole('button', { name: '批量修改' }).click();
+    const batchRow = dlg().locator('.adm-data-batch');
+    if (!(await batchRow.isVisible().catch(() => false))) bad('点“批量修改”没出填值那一行');
+    else {
+      await shot('dm-list-batch-row');
+      await bulk.getByRole('button', { name: '批量修改' }).click();
+      if (await batchRow.count()) bad('再点“批量修改”没收起填值那一行');
+    }
+    // “更多”：批量归档、批量恢复，分隔线下红色的批量删除
+    await bulk.locator('summary[aria-label="更多批量操作"]').click();
+    const menu = bulk.locator('.more-menu-list');
+    const items = (await menu.locator('[role=menuitem]').allInnerTexts()).map((t) => t.trim());
+    if (items.join('、') !== '批量归档、批量恢复、批量删除') bad('选择条“更多”里不是批量归档、批量恢复、批量删除：' + items.join('、'));
+    if (!(await menu.locator('hr.more-menu-sep + [role=menuitem].danger-text', { hasText: '批量删除' }).count()))
+      bad('“批量删除”不在分隔线下面或不是红色');
+    await shot('dm-list-bulk-more');
+    await page.getByRole('menuitem', { name: '批量删除', exact: true }).click();
     // 删除窗的标题“删除 N 张订单”；影响清单读到后里面还有“会删除 N”的小标题，只认第一个
     const opened = await dlg().getByRole('heading', { name: /^删除/ }).first().waitFor({ timeout: 5000 }).then(() => true, () => false);
     if (!opened) bad('批量“删除”没打开删除窗');

@@ -14,6 +14,7 @@ const PromptSettingsPage = lazy(() => import('../modules/ai/web/pages').then((m)
 /**
  * 设置：页签和财务各页用同一套样式（record-view-tabs fin-tabs）。
  * 插件与工具是开发和排查用的，归在最后的“高级”页签；链接参数仍是 tab=tools。
+ * 只有一个页签的账号（业务人员、财务只有单据模板）不画分段条，直接是那一页。
  */
 export default function AiSettingsHub({ actor }: { actor: NonNullable<AuthState['actor']> }) {
   const read = () => pageParams('ai-settings', location.hash).tab ?? 'api';
@@ -35,43 +36,48 @@ export default function AiSettingsHub({ actor }: { actor: NonNullable<AuthState[
   // 一个页签都没有的账号（只读、出纳）侧栏没有设置，从链接进来只说一句。
   if (!tabs.length) return <p className="adm-muted" role="note">当前账号没有可改的设置。</p>;
   const tab = shown(hashTab) ? hashTab : businessSettingsTab;
+  // 只有一页时没有页签条，各页就不是“页签的面板”
+  const single = tabs.length === 1,
+    panel = single ? undefined : 'tabpanel';
   return (
     <div className="adm-settings">
-      <nav
-        className="record-view-tabs fin-tabs ai-settings-tabs adm-settings-tabs"
-        aria-label="设置分类"
-        role="tablist"
-      >
-        {tabs.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            className={tab === key ? 'selected' : ''}
-            aria-selected={tab === key}
-            onClick={() => (location.hash = pageHref('ai-settings', { tab: key }))}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+      {!single && (
+        <nav
+          className="record-view-tabs fin-tabs ai-settings-tabs adm-settings-tabs"
+          aria-label="设置分类"
+          role="tablist"
+        >
+          {tabs.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              className={tab === key ? 'selected' : ''}
+              aria-selected={tab === key}
+              onClick={() => (location.hash = pageHref('ai-settings', { tab: key }))}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
       {tab === 'channels' && (
-        <section role="tabpanel" aria-label="消息接入">
+        <section role={panel} aria-label="消息接入">
           <ChannelSettings />
         </section>
       )}
       {tab === 'templates' && (
-        <section role="tabpanel" aria-label="单据模板">
+        <section role={panel} aria-label="单据模板">
           <DocumentTemplateSettings />
         </section>
       )}
       {shown('api') && (
-        <section role="tabpanel" aria-label="API 配置" hidden={tab !== 'api'}>
+        <section role={panel} aria-label="API 配置" hidden={tab !== 'api'}>
           <AiSettingsPage />
         </section>
       )}
       {tab === 'tools' && (
-        <section role="tabpanel" aria-label="高级：插件与工具">
+        <section role={panel} aria-label="高级：插件与工具">
           <AssistantPlugins />
         </section>
       )}

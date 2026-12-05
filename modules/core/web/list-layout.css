@@ -255,9 +255,6 @@
 }
 
 /* 页头：标题和操作同一行，副标题不占版面 */
-.unified-heading h1 {
-  font-size: var(--text-xl);
-}
 .unified-heading p {
   max-width: none;
   font-size: var(--text-xs);
@@ -266,14 +263,6 @@
   display: none;
 }
 
-/* 面板 */
-.panel {
-  background: var(--surface);
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--r-panel);
-  box-shadow: none;
-}
 
 /* 统计：行内标签，不再是大卡片 */
 .list-summary {

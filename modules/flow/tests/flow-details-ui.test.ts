@@ -180,3 +180,17 @@ test('送货单详情标题下面那行写客户和几种产品（和到货写�
   });
   assert.equal(flowSubtitle(delivery, {}), '虚构客户 · 1 种产品');
 });
+
+test('已撤销的单据：顶上“已撤销：原因”是说明（Hint），不是出错，读屏不抢着念', () => {
+  const doc = flowViewSchema('arrival').parse({
+    ...row(8, 'DH-虚构-8', 'reversed'),
+    kind: 'arrival',
+    date: '2026-11-01',
+    supplierId: 3,
+    lines: [{ item: { name: '虚构E三层' }, quantity: '100' }],
+    reversal: { reason: '虚构原因', by: '虚构经办人', at: '2026/11/02 08:00:00', movements: [] },
+  });
+  const html = renderToStaticMarkup(h(FlowDetails, { doc, data: {} }));
+  assert.match(html, /<p class="record-hint tone-warning">已撤销：虚构原因（虚构经办人，2026\/11\/02 08:00:00）<\/p>/);
+  assert.doesNotMatch(html, /role="alert"/);
+});

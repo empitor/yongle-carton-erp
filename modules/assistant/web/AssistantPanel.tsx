@@ -23,6 +23,7 @@ export default function AssistantPanel({
   speaker,
   speakTick,
   sessionLocked,
+  coveredByOwnWindow,
 }: {
   panel: ReturnType<typeof useAssistantPanel>;
   parts: AssistantParts;
@@ -33,12 +34,18 @@ export default function AssistantPanel({
   speakTick: number;
   /** 没有会话或正在发送、执行、上传时不能清空、删除会话 */
   sessionLocked: boolean;
+  /** 助手自己弹出的确认窗、附件预览正盖在面板上面 */
+  coveredByOwnWindow: boolean;
 }) {
   const { docked, large, floating } = panel,
     { threads, chat, review, uploads } = parts;
   const [dragging, setDragging] = useState(false);
-  // 安卓 App 的返回键：开着记忆面板先关记忆面板，再按才关聊天窗口（和各自的关闭按钮一样）
-  useBackLayer(() => (panel.memoryOpen ? panel.setMemoryOpen(false) : panel.setOpen(false)));
+  // 安卓 App 的返回键：开着记忆面板先关记忆面板，再按才关聊天窗口（和各自的关闭按钮一样）。
+  // 展开的助手叠在页面所有弹层上面（手机上全屏），之后页面上再开的窗口在它下面、看不见，先关助手；
+  // 自己的确认窗、附件预览盖住它时不算，按开的先后先关它们
+  useBackLayer(() => (panel.memoryOpen ? panel.setMemoryOpen(false) : panel.setOpen(false)), {
+    abovePage: !coveredByOwnWindow,
+  });
   const drop = fileDropHandlers(
     setDragging,
     () => !(chat.busy || uploads.working || parts.speech.active),

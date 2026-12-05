@@ -22,6 +22,8 @@ export type RecordAction = {
   hidden?: boolean;
   /** 和主按钮并列、同样高亮。只用于产品的“新建订单”（和“安排生产”并列，界面总规矩里登记的唯一例外） */
   emphasis?: boolean;
+  /** 开关式按钮现在开没开（读屏念“已按下”），例如数据管理选择条的“批量修改”；只用于按钮，不用于链接 */
+  pressed?: boolean;
 };
 
 /** 没有这一项时可以直接写 null、false */
@@ -106,7 +108,14 @@ export function ActionButton({ a, primary, head }: { a: RecordAction; primary?: 
       </a>
     );
   return (
-    <button type="button" className={className} disabled={a.disabled} title={a.title} onClick={a.onClick}>
+    <button
+      type="button"
+      className={className}
+      disabled={a.disabled}
+      title={a.title}
+      aria-pressed={a.pressed}
+      onClick={a.onClick}
+    >
       {a.icon}
       {a.label}
     </button>

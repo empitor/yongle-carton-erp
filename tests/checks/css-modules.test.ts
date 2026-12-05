@@ -4,6 +4,7 @@ import { isWebPath, isSharedPath } from './module-refs.js';
 // 全站公共的按钮变体、提示、表单小件（PUBLIC_CLASSES）归基础。
 // 一条选择器：
 // - 用到的类名只能是本模块的、或本模块能用的模块的（不往上、不往旁边改别人的类）；
+//   装配层（src/）的代码能用所有前端模块，样式却只写装配和基础的类名，别的模块的样子回那个模块的样式里写；
 // - 除了基础，至少有一个本模块自己的类名（不在自己的文件里改别的模块的东西）；
 // - 分了层的模块里，只能写本层和下层的类名（类名的层按写它的最低一层目录算；前端业务已拆成各自的模块，现在没有分层的前端模块）；
 // - 类名要“有人用”：组件代码的 className、classList 或字符串字面量里出现过（找不到的规则就是没人用的，删掉）。
@@ -33,6 +34,21 @@ export const exceptions: { file: string; selector: string; why: string }[] = [
     selector,
     why: '右下角有小甬小勒时，识别导入的底栏和整页要让开：助手和识别导入互相不能引用，只能由装配层写',
   })),
+  {
+    file: 'src/cross-module.css',
+    selector: 'body:has(.ga-launcher) main.import-main',
+    why: '右下角有小甬小勒时，AI 导入整页（装配给 main 标的 import-main）底下留白让开：助手的类名，只能由装配层写',
+  },
+  ...['td', 'tr'].map((cell) => ({
+    file: 'src/cross-module.css',
+    selector: 'main table.m-cards:is(.flow-table, .op-flow-table, .movement-summary-table) ' + cell,
+    why: '手机卡片（装配的 m-cards）里单据流转、采购库存的流水表排得更紧：卡片是装配标的，模块不能写 m-cards',
+  })),
+  {
+    file: 'src/cross-module.css',
+    selector: 'main .fin-page table.m-cards td.m-plain',
+    why: '手机卡片（装配的 m-cards、m-plain）里财务表“没有记录”那格不限行高：卡片是装配标的，财务不能写 m-cards',
+  },
 ];
 
 /**
@@ -89,6 +105,8 @@ function classIndex(code: [file: string, text: string][], shared: [file: string,
 }
 
 const base = ownerModule('modules/core/web/');
+/** 装配层（src/）：能用前端所有模块，但样式只写装配自己和基础的类名，别的模块的样子回那个模块的样式里写 */
+const assembly = ownerModule('src/main.tsx');
 const known = (ix: ClassIndex, w: string) => ix.words.has(w) || ix.vocab.has(w) || /^\d+$/.test(w);
 /** 写出类名的文件（动态拼的算拼它的目录）；公共类名、只在词表里的、找不到的是空 */
 function writersOf(ix: ClassIndex, c: string): string[] {
@@ -162,9 +180,11 @@ function moduleProblems(ix: ClassIndex, f: string, sel: string) {
   if (missing.length) out.push(f + '：' + sel + '（组件代码里找不到 ' + missing.join('、') + '，没人用就删掉这条规则）');
   const foreign = cls.flatMap((c) => {
     const o = owner(ix, c);
-    return o !== null && o !== '值' && o !== mod && !canUse(mod, o) ? [c + ' 归' + o.name] : [];
+    if (o === null || o === '值' || o === mod) return [];
+    return (mod === assembly ? o !== base : !canUse(mod, o)) ? [c + ' 归' + o.name] : [];
   });
-  if (foreign.length) out.push(f + '：' + sel + '（' + foreign.join('、') + '，' + mod.name + '不能用，规则搬到类名主人的样式里）');
+  const can = mod === assembly ? '装配层的样式只写装配和基础的类名' : mod.name + '不能用';
+  if (foreign.length) out.push(f + '：' + sel + '（' + foreign.join('、') + '，' + can + '，规则搬到类名主人的样式里）');
   else if (mod !== base && !missing.length && !cls.some((c) => owner(ix, c) === mod))
     out.push(f + '：' + sel + '（没有' + mod.name + '自己的类名，改的是别的模块的东西；加上本模块自己的类名，或把规则搬到类名主人的样式里）');
   return out;
@@ -207,6 +227,13 @@ test('分了层的模块里，样式只写本层和下层的类名', () => {
   assert.deepEqual(rules.flatMap(({ f, sel }) => layerProblem(index, f, sel) ?? []), []);
 });
 
+test('跨模块的例外只写在 src/cross-module.css 一份里（docs/架构/前端约定.md）', () => {
+  assert.deepEqual(
+    exceptions.filter((e) => e.file !== 'src/cross-module.css').map((e) => e.file + '：' + e.selector + '：搬进 src/cross-module.css'),
+    [],
+  );
+});
+
 test('登记的例外都还用得上', () => {
   const have = new Set(rules.map(({ f, sel }) => f + '\0' + sel));
   assert.deepEqual(
@@ -233,6 +260,7 @@ test('回归：样式检查拦住往上层写、改别的模块、没人用的�
       ['modules/finance/web/C.tsx', 'export const C = () => <div className="fin-x" />;'],
       ['modules/documents/web/D.tsx', "export const D = (p: string) => <div className={'paper-' + p} />;"],
       ['modules/operations/web/E.tsx', 'export const E = () => <div className="ops-x" />;'],
+      ['src/F.tsx', 'export const F = () => <div className="asm-x" />;'],
     ],
     [['modules/operations/shared/E.ts', "export const papers = ['a4'];"]],
   );
@@ -242,6 +270,9 @@ test('回归：样式检查拦住往上层写、改别的模块、没人用的�
     ['modules/flow/web/flow.css', '.flow-x .fin-x', 'fin-x 归前端-财务'],
     ['modules/flow/web/flow.css', '.flow-x .orphanName', '找不到 orphanName'],
     ['modules/flow/web/flow.css', '.flow-x .no-such', '找不到 no-such'],
+    // 装配层能用所有前端模块，但样式只写装配和基础的类名
+    ['src/shell.css', '.asm-x .flow-x', 'flow-x 归前端-单据流转'],
+    ['src/mobile/mobile.css', '.asm-x .kit-x', 'kit-x 归前端-客户产品订单'],
   ];
   for (const [f, sel, expect] of blocked)
     assert.ok(problems(f, sel).some((x) => x.includes(expect)), f + ' 应拦住：' + sel + '\n实际：' + JSON.stringify(problems(f, sel)));
@@ -251,6 +282,8 @@ test('回归：样式检查拦住往上层写、改别的模块、没人用的�
     ['modules/documents/web/paper.css', '.paper-a4 .ops-x'],
     ['modules/documents/web/paper.css', '.paper-a4'],
     ['modules/sales/web/sales.css', '.kit-x .danger'],
+    ['src/shell.css', '.asm-x .danger'],
+    ['src/shell.css', '.asm-x > svg'],
   ];
   for (const [f, sel] of allowed) assert.deepEqual(problems(f, sel), [], f + ' 不该拦：' + sel);
 });

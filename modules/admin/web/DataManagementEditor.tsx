@@ -7,7 +7,7 @@ import { type BusinessRecord, type DataAction, type JsonObject, type ListedRecor
 import DataResetPanel from './DataResetPanel';
 import DataManagementRecordDialog from './DataManagementRecordDialog';
 import RecordTable from './RecordTable';
-import BulkBar from './BulkBar';
+import BulkBar, { type BatchDraft } from './BulkBar';
 import DataManagementToolbar from './DataManagementToolbar';
 import { BatchUpdateDialog, RemoveWorkspacesDialog } from './ConfirmActions';
 import LinkedDialogs, { editable, linkedDelete, linkedEdit, linkedExtra, type Linked } from './LinkedDialogs';
@@ -34,6 +34,7 @@ export default function DataManagementEditor({
     // 要删的 AI 识别文件：先弹确认窗说清删了就没了
     [removing, setRemoving] = useState<ListedRecord[] | null>(null),
     [batch, setBatch] = useState(false),
+    [draft, setDraft] = useState<BatchDraft>({ key: 'notes', value: '' }),
     [linked, setLinked] = useState<Linked | null>(null);
   // 读列表失败的原因和办事的原因写在同一处（actions 在下面建，读列表的回调是渲染以后才调的）
   const { loaded, template, records, refs, load } = useRecordList(module, !!input, (text) => actions.setError(text));
@@ -106,8 +107,14 @@ export default function DataManagementEditor({
       />
     ) : null;
   if (sub) return sub;
+  // 勾选后的选择条放在窗口底栏：固定在窗口底部，列表在它上面滚，不被压住
+  const bulkBar = chosen.length > 0 && (
+    <BulkBar module={module} chosen={chosen} busy={busy} act={act} remove={remove} clear={() => setSelected([])}
+      batch={batch} setBatch={setBatch} draft={draft} setDraft={setDraft}
+      confirmBatch={(patch) => setAsk({ rows: chosen, patch })} />
+  );
   return (
-    <ManagementDialog title="业务数据管理" size="xl" close={close} busy={busy}>
+    <ManagementDialog title="业务数据管理" size="xl" close={close} busy={busy} footer={bulkBar}>
       <div className="adm-data">
         <FormMessage>{error}</FormMessage>
         <FormMessage tone="info">{actions.message}</FormMessage>
@@ -126,17 +133,6 @@ export default function DataManagementEditor({
               setEditing(null);
             })
           }
-        />
-        <BulkBar
-          module={module}
-          chosen={chosen}
-          busy={busy}
-          act={act}
-          remove={remove}
-          clear={() => setSelected([])}
-          batch={batch}
-          setBatch={setBatch}
-          confirmBatch={(patch) => setAsk({ rows: chosen, patch })}
         />
         <RecordTable
           module={module}

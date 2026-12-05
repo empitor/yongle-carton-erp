@@ -46,8 +46,9 @@
   background: var(--danger-fill);
   color: var(--on-danger);
 }
-/* 勾选条占着底部时，提示条抬到它上面，两个不互相挡 */
-body:has(.selection-bar) .toast {
+/* 列表页面的勾选条浮在底部时，提示条抬到它上面，两个不互相挡（弹窗底栏里的勾选条不算，弹窗不在 main 里）。
+   main 包在 :where 里不加特异性，后面 body:has(.overlay) 那条照样压得住 */
+body:has(:where(main) .selection-bar) .toast {
   bottom: 84px;
 }
 
@@ -56,7 +57,7 @@ body:has(.selection-bar) .toast {
   .toast {
     bottom: calc(var(--tabbar-h, 56px) + env(safe-area-inset-bottom) + var(--space-sm));
   }
-  body:has(.selection-bar) .toast {
+  body:has(:where(main) .selection-bar) .toast {
     bottom: calc(var(--tabbar-h, 56px) + env(safe-area-inset-bottom) + 112px);
   }
   /* 弹层开着时，提示条挪到顶上、再让出一个标题栏的高度：不盖住弹层底栏的按钮，也不盖住标题和 ×

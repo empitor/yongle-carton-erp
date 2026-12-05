@@ -174,19 +174,6 @@
 }
 
 @media (max-width: 600px) {
-  .ga-panel {
-    right: 8px;
-    bottom: 8px;
-    height: min(760px, calc(100dvh - 16px));
-    width: calc(100% - 16px);
-  }
-  .ga-launcher {
-    right: 12px;
-    bottom: 14px;
-  }
-  .ga-panel.ga-large {
-    height: calc(100dvh - 16px);
-  }
   .ga-history {
     padding: var(--space-md);
   }
@@ -378,11 +365,6 @@
   right: calc(var(--assistant-w, 0px) + var(--ga-yield-peek, 0px));
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .global-assistant .ga-launcher.ga-yield {
-    transition: none;
-  }
-}
 .ga-panel.ga-docked,
 .ga-panel.ga-docked.ga-large {
   inset: 0 0 0 auto;

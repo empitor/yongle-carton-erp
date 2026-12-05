@@ -1,6 +1,6 @@
 // 没有财务权限的账号：导航不显示财务，直接打开地址有明确提示，今日页不发到期提醒请求。顺带确认按需加载的页面都能打开。
 // 今日页“自动备份失败”：业务员只看到“请告诉管理员。”，管理员看到怎么处理。
-// 设置：业务员只有“单据模板”页签，从提示词、API 配置、高级的旧链接进来也落到单据模板，不发越权请求；
+// 设置：业务员只有“单据模板”一页、不画页签条，从提示词、API 配置、高级的旧链接进来也落到单据模板，不发越权请求；
 // 助手“更多”里没有插件与工具、管理提示词，自己的记忆照常加、改、删。管理员照常看到全部页签。
 import { BASE, SP, fail, go, login, ok, openAssistant, openChrome } from './lib.mjs';
 const { context, page, consoleErrors } = await openChrome({ width: 1440, height: 900 });
@@ -77,7 +77,9 @@ for (const [hash, text] of [
 
 /** 设置页最上面那一排页签（单据模板页里还有自己的分类页签） */
 const TABS = 'main nav[aria-label="设置分类"]';
-/** 打开设置的各个链接，记下看到的页签、选中的页签和这期间回 4xx 的请求 */
+/** 设置页里单据模板那一页 */
+const TEMPLATES = 'main section[aria-label="单据模板"]';
+/** 业务员打开设置的各个链接，记下有没有页签条、单据模板那页在不在和这期间回 4xx 的请求 */
 async function settingsTabs(hashes) {
   const denied = [];
   const watch = (res) => res.url().includes('/api/') && res.status() >= 400 && denied.push(res.status() + ' ' + new URL(res.url()).pathname);
@@ -85,23 +87,21 @@ async function settingsTabs(hashes) {
   const seen = [];
   for (const hash of hashes) {
     await go(page, hash);
-    await page.locator(TABS).waitFor();
+    await page.locator(TEMPLATES).waitFor();
     await page.waitForTimeout(500);
-    const tabs = (await page.locator(TABS + ' [role="tab"]').allInnerTexts()).map((t) => t.trim());
-    const selected = (await page.locator(TABS + ' [role="tab"][aria-selected="true"]').innerText()).trim();
-    seen.push({ hash, tabs, selected });
+    seen.push({ hash, tabBars: await page.locator(TABS).count(), panels: await page.locator('main [role="tabpanel"]').count() });
   }
   page.off('response', watch);
   return { seen, denied };
 }
 const staffSettings = await settingsTabs(['#ai-settings', '#ai-settings?tab=prompts', '#ai-settings?tab=api', '#ai-settings?tab=tools']);
-for (const { hash, tabs, selected } of staffSettings.seen)
-  if (tabs.join('、') !== '单据模板' || selected !== '单据模板') fail('业务员打开 ' + hash + ' 看到的页签：' + tabs.join('、') + '（选中 ' + selected + '）');
+for (const { hash, tabBars, panels } of staffSettings.seen)
+  if (tabBars || panels) fail('业务员打开 ' + hash + ' 还画了页签条（' + tabBars + '）或页签面板（' + panels + '）');
 if (staffSettings.denied.length) fail('业务员打开设置触发了 4xx 请求：' + staffSettings.denied.join(' | '));
 await go(page, '#ai-settings?tab=prompts');
-await page.locator('main [role="tabpanel"]').first().waitFor();
+await page.locator(TEMPLATES).waitFor();
 await page.screenshot({ path: SP + '/permission-业务员设置.png' });
-ok('业务员的设置只有单据模板，tab=prompts 等旧链接落到单据模板，零 4xx');
+ok('业务员的设置只有单据模板一页、没有页签条，tab=prompts 等旧链接落到单据模板，零 4xx');
 
 // 助手按需加载后要能打开；“更多”里没有去管理员页签的入口，记忆照常
 const box = await openAssistant(page);

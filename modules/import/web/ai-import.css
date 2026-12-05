@@ -222,9 +222,6 @@
   overflow: hidden;
   line-height: 20px;
 }
-.aii-compact {
-  gap: var(--space-sm) var(--space-md);
-}
 .aii-compact .form-field input,
 .aii-compact .form-field select,
 .aii-compact .form-field textarea {
