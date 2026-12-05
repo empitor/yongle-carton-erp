@@ -283,3 +283,15 @@ export function copyFlowDocument(store: Store, id: number, suffix: string, optio
       .run(copied, to.order, to.line, to.purchase, to.purchaseLine, to.task, id);
   return copied;
 }
+
+/** 虚构故障：删单据关联（flow_refs）时库报“虚构：删单据关联失败”（测连带改单据半路出错整笔退回）；交回撤掉故障的函数 */
+export function failFlowRefDelete(store: Store) {
+  store.db.exec("CREATE TRIGGER fail_flow_ref_delete BEFORE DELETE ON flow_refs BEGIN SELECT RAISE(ABORT,'虚构：删单据关联失败'); END");
+  return () => store.db.exec('DROP TRIGGER fail_flow_ref_delete');
+}
+
+/** 虚构故障：改单据行（flow_documents）时库报“虚构：改单据失败”（测改订单连带拆单半路出错全部回滚）；交回撤掉故障的函数 */
+export function failFlowDocumentUpdate(store: Store) {
+  store.db.exec("CREATE TRIGGER fail_flow_document_update BEFORE UPDATE ON flow_documents BEGIN SELECT RAISE(ABORT,'虚构：改单据失败'); END");
+  return () => store.db.exec('DROP TRIGGER fail_flow_document_update');
+}

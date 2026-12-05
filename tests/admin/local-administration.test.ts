@@ -26,9 +26,9 @@ import { fixture } from '../support/maintenance-fixture.js';
 import { command as cmd, firstResult, firstWorkspace } from '../support/data-management-fixture.js';
 import { superActor } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
-import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
+import { auditRows, failAuditInsert } from '../../modules/core/tests/core-support-fixture.js';
 import { addAccount, authEventRows } from '../../modules/accounts/tests/accounts-support-fixture.js';
-import { orderLineRows } from '../../modules/sales/tests/sales-support-fixture.js';
+import { failOrderDelete, orderLineRows } from '../../modules/sales/tests/sales-support-fixture.js';
 
 const password = 'Fictional-local-admin-123';
 const jsonObject = z.record(z.string(), z.unknown());
@@ -276,13 +276,13 @@ test('本机管理员删订单（删除引擎）：订单版本变了、看过�
     order = storedOrder(f.store, order.id);
     assert.throws(() => remove(old.digest), /范围|变化/);
     const fresh = maintenance.preview(selection(), f.who);
-    f.store.db.exec("CREATE TRIGGER fictional_delete_failure BEFORE DELETE ON orders BEGIN SELECT RAISE(ABORT,'fixture abort'); END");
-    assert.throws(() => remove(fresh.digest), /fixture abort/);
+    const restoreDelete = failOrderDelete(f.store);
+    assert.throws(() => remove(fresh.digest), /虚构：删订单失败/);
     assert.ok(salesWrites(f.store).order(order.id, true));
     assert.equal(f.flow.list('delivery', true).length, 1);
     assert.equal(f.ops.balance(f.finished.id), 760000);
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
-    f.store.db.exec('DROP TRIGGER fictional_delete_failure');
+    restoreDelete();
     remove(maintenance.preview(selection(), f.who).digest);
     assert.equal(salesWrites(f.store).order(order.id, true), undefined);
   } finally {
@@ -342,7 +342,7 @@ test('AI 工作区的复制、归档、恢复、删除走同一个服务：重�
     assert.equal(firstWorkspace(await manage(purge)).success, true, '重放原样返回');
     assert.ok(f.manager.get(f.workspace.id), '原工作区还在');
     assert.equal(f.ai.sources().length, 1, '正式来源保留');
-    f.store.db.exec("CREATE TRIGGER fictional_audit_failure BEFORE INSERT ON business_audit BEGIN SELECT RAISE(ABORT,'fictional audit unavailable'); END");
+    failAuditInsert(f.store);
     const uncertain = { requestId: randomUUID(), action: 'fork', items: [{ id: f.workspace.id }] };
     await assert.rejects(() => manage(uncertain), /待核验/);
     const count = f.manager.status().workspaces.length;

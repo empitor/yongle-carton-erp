@@ -126,3 +126,26 @@ export function copyOrder(store: Store, id: number, suffix: string) {
 
 /** 整表重算订单合计的那句（给监听 db.prepare 的测试核对“改一张订单不整表改合计”）；写法改了只改这里 */
 export const isWholeOrderTotalsUpdate = (sql: string) => sql.startsWith('UPDATE orders SET total_cents=(SELECT');
+
+/** 虚构故障：删订单行时库直接报“虚构：删订单失败”（测删除半路出错整单回滚）；交回撤掉故障的函数 */
+export function failOrderDelete(store: Store) {
+  store.db.exec("CREATE TRIGGER fail_order_delete BEFORE DELETE ON orders BEGIN SELECT RAISE(ABORT,'虚构：删订单失败'); END");
+  return () => store.db.exec('DROP TRIGGER fail_order_delete');
+}
+
+/**
+ * 虚构故障：写进一行订单明细后库报“虚构：写订单明细失败”。onInsert 每写一行先调一次（数写到第几行才出错）；
+ * keepRows 为真用 RAISE(FAIL)：本条语句已写的行留着，交给调用方的保存点、事务回滚（默认 ABORT，本条语句先撤掉）。交回撤掉故障的函数
+ */
+export function failOrderLineInsert(store: Store, options: { keepRows?: boolean; onInsert?: () => void } = {}) {
+  const { keepRows = false, onInsert } = options;
+  if (onInsert)
+    store.db.function('fail_order_line_noted', () => {
+      onInsert();
+      return 0;
+    });
+  const noted = onInsert ? 'SELECT fail_order_line_noted(); ' : '';
+  const raise = keepRows ? "RAISE(FAIL,'虚构：写订单明细失败')" : "RAISE(ABORT,'虚构：写订单明细失败')";
+  store.db.exec('CREATE TRIGGER fail_order_line_insert AFTER INSERT ON order_lines BEGIN ' + noted + 'SELECT ' + raise + '; END');
+  return () => store.db.exec('DROP TRIGGER fail_order_line_insert');
+}

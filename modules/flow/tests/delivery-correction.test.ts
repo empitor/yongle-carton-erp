@@ -10,7 +10,7 @@ import { flowStatusText } from '../shared/index.js';
 import { today } from '../../core/shared/index.js';
 import { AppError, count } from '../../core/server/index.js';
 import { auditRows, databaseSnapshot } from '../../core/tests/core-support-fixture.js';
-import { revisionRows } from '../../operations/tests/stock-changes-fixture.js';
+import { failMovementInsert, revisionRows } from '../../operations/tests/stock-changes-fixture.js';
 import { repriceOrderLines } from '../../sales/tests/sales-support-fixture.js';
 import { clerk, localAdmin } from '../../../tests/support/flow-fixture.js';
 import { deliveryCorrectionSetup } from '../../../tests/support/delivery-correction-fixture.js';
@@ -143,9 +143,8 @@ test('写库中途失败整笔回滚：单据、流水、订单、请求记录�
   const d = f.ship([[f.order, 0, '600']]);
   const snapshot = () => databaseSnapshot(f.store);
   const before = snapshot();
-  f.store.db.exec(`CREATE TRIGGER fail_delivery_replacement BEFORE INSERT ON stock_movements
-    WHEN NEW.source_kind='flow_delivery' BEGIN SELECT RAISE(ABORT, 'fictional replacement failed'); END;`);
-  assert.throws(() => f.correct(d.id, [{ index: 0, quantity: '550' }]), /fictional replacement failed/);
+  failMovementInsert(f.store, 'flow_delivery');
+  assert.throws(() => f.correct(d.id, [{ index: 0, quantity: '550' }]), /虚构：写流水失败/);
   assert.deepEqual(snapshot(), before);
 });
 

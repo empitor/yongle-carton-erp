@@ -277,3 +277,33 @@ export function copyStockedRaw(store: Store, itemId: number, suffix: string) {
 /** 全库重算库存的两句：逐个库存品重排流水结余时读全部库存品、读全部采购明细的已到货（给监听 db.prepare 的测试核对没整库重算）；写法改了只改这里 */
 export const isWholeStockRecompute = (sql: string) =>
   sql === 'SELECT id,name FROM stock_items' || sql === 'SELECT id,purchase_id,received_units FROM purchase_lines ORDER BY id';
+
+/** 虚构故障：改采购单时库直接报“虚构：改采购单失败”（测登记到货半路出错整单回滚）；交回撤掉故障的函数 */
+export function failPurchaseUpdate(store: Store) {
+  store.db.exec("CREATE TRIGGER fail_purchase_update BEFORE UPDATE ON purchases BEGIN SELECT RAISE(ABORT,'虚构：改采购单失败'); END");
+  return () => store.db.exec('DROP TRIGGER fail_purchase_update');
+}
+
+/** 拦全部流水，或只拦一种来源的（撤销单据冲回的、送货出库的）；整句写死在这里 */
+const failingMovementTriggers = {
+  all: "CREATE TRIGGER fail_movement_insert BEFORE INSERT ON stock_movements BEGIN SELECT RAISE(ABORT,'虚构：写流水失败'); END",
+  flow_reversal:
+    "CREATE TRIGGER fail_movement_insert BEFORE INSERT ON stock_movements WHEN NEW.source_kind='flow_reversal' BEGIN SELECT RAISE(ABORT,'虚构：写流水失败'); END",
+  flow_delivery:
+    "CREATE TRIGGER fail_movement_insert BEFORE INSERT ON stock_movements WHEN NEW.source_kind='flow_delivery' BEGIN SELECT RAISE(ABORT,'虚构：写流水失败'); END",
+} as const;
+
+/**
+ * 虚构故障：写库存流水时库直接报“虚构：写流水失败”（测入库、更正半路出错整单回滚）；给了 sourceKind 只拦这种来源的流水。
+ * 交回撤掉故障的函数
+ */
+export function failMovementInsert(store: Store, sourceKind?: 'flow_reversal' | 'flow_delivery') {
+  store.db.exec(failingMovementTriggers[sourceKind ?? 'all']);
+  return () => store.db.exec('DROP TRIGGER fail_movement_insert');
+}
+
+/** 虚构故障：写流水修订记录时库直接报“虚构：写修订记录失败”（测连带改单半路出错全部回滚）；交回撤掉故障的函数 */
+export function failRevisionInsert(store: Store) {
+  store.db.exec("CREATE TRIGGER fail_revision_insert BEFORE INSERT ON stock_movement_revisions BEGIN SELECT RAISE(ABORT,'虚构：写修订记录失败'); END");
+  return () => store.db.exec('DROP TRIGGER fail_revision_insert');
+}

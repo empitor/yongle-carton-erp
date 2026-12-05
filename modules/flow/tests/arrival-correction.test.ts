@@ -10,7 +10,7 @@ import { flowActions } from '../server/index.js';
 import { AppError, count } from '../../core/server/index.js';
 import { errorMessage } from '../../core/shared/index.js';
 import { auditRows, databaseSnapshot } from '../../core/tests/core-support-fixture.js';
-import { batchRows, detachPurchaseFromBatch, movementRows, revisionRows } from '../../operations/tests/stock-changes-fixture.js';
+import { batchRows, detachPurchaseFromBatch, failMovementInsert, movementRows, revisionRows } from '../../operations/tests/stock-changes-fixture.js';
 
 /** 出错是不是给人看的业务错误、状态码对得上 */
 const failed = (e: unknown, status: number) => e instanceof AppError && e.status === status;
@@ -205,11 +205,10 @@ test('更正写库失败（扣回原单那一步）整批回滚，库存、单�
     const lines = [{ index: 0, quantity: '9' }];
     assert.throws(() => documentCorrections.planCorrection(f.store, f.arrivalId, f.input(f.arrivalId, lines), { ...clerk, permissions: [] }), /权限/);
     const before = snapshot();
-    f.store.db.exec(`CREATE TRIGGER fail_receipt_reversal BEFORE INSERT ON stock_movements
-      WHEN NEW.source_kind='flow_reversal' BEGIN SELECT RAISE(ABORT, 'fictional receipt reversal failed'); END;`);
-    assert.throws(() => f.correct(f.arrivalId, lines), /fictional receipt reversal failed/);
+    const restoreMovements = failMovementInsert(f.store, 'flow_reversal');
+    assert.throws(() => f.correct(f.arrivalId, lines), /虚构：写流水失败/);
     assert.deepEqual(snapshot(), before);
-    f.store.db.exec('DROP TRIGGER fail_receipt_reversal');
+    restoreMovements();
     const corrected = f.correct(f.arrivalId, lines);
     assert.deepEqual([corrected.movements.replacement.length, corrected.movements.reversal.length], [1, 1]);
     assert.equal(f.balance(), 9000);

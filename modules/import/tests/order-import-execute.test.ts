@@ -4,7 +4,7 @@ import { rows } from '../../../tests/support/table-rows.js';
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { auditRows } from '../../core/tests/core-support-fixture.js';
-import { orderLineRows } from '../../sales/tests/sales-support-fixture.js';
+import { failOrderLineInsert, orderLineRows } from '../../sales/tests/sales-support-fixture.js';
 import { setAllPermissions } from '../../accounts/tests/accounts-support-fixture.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { test } from 'node:test';
@@ -185,12 +185,8 @@ test('正式导入写订单明细后报错时整批回滚，同一预览可以�
     const preview = previewReply.parse(await response.json());
     const confirmation = { expectedRevision: preview.plan.source.revision, previewDigest: preview.previewDigest };
     let attemptedLines = 0;
-    f.store.db.function('note_inserted_line', () => ++attemptedLines);
     // FAIL 保留当前语句已写的行，交给保存点和正式导入事务回滚。
-    f.store.db.exec(`CREATE TRIGGER fail_order_line AFTER INSERT ON order_lines BEGIN
-      SELECT note_inserted_line();
-      SELECT RAISE(FAIL, 'injected order line failure');
-    END`);
+    const restoreLines = failOrderLineInsert(f.store, { keepRows: true, onInsert: () => attemptedLines++ });
 
     assert.equal((await f.execute(w, confirmation)).status, 500);
     assert.equal(attemptedLines, 1, '已写入订单明细才报错');
@@ -201,7 +197,7 @@ test('正式导入写订单明细后报错时整批回滚，同一预览可以�
     assert.equal(auditRows(f.store).length, 0);
     assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM import_executions'), 0);
 
-    f.store.db.exec('DROP TRIGGER fail_order_line');
+    restoreLines();
     const retry = await f.execute(w, confirmation);
     assert.equal(retry.status, 200);
     const { orderId } = receiptReply.parse(await retry.json());

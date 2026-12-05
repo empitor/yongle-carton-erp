@@ -1,7 +1,7 @@
 // 初始化删文件：原件归档只在清了导入台账时删；最后删，删不掉只给警告不推翻；工作区搬不动什么都不清、删不掉原件归档不删；
 // 在外层事务里时工作区和原件归档都等外层提交了再删，外层回滚就搬回去、留着。
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
-import { auditRows } from '../../core/tests/core-support-fixture.js';
+import { auditRows, failResetAudit } from '../../core/tests/core-support-fixture.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
@@ -166,12 +166,10 @@ test('在外层事务里记初始化审计出错：搬走的工作区搬回去�
     const log: string[] = [];
     const imports: ResetImports = { clearArchive: () => 0, stageAllWorkspaces: fakeStage({ staged: ['fictional-ok'] }, log) };
     // 虚构的写审计失败（库坏了这类）：只拦初始化那一条
-    store.db.exec(
-      "CREATE TEMP TRIGGER fictional_audit_fails BEFORE INSERT ON business_audit WHEN NEW.action='business-reset' BEGIN SELECT RAISE(ABORT,'虚构写审计失败'); END",
-    );
+    failResetAudit(store);
     store.db.exec('SAVEPOINT fictional_outer');
     try {
-      assert.throws(() => new BusinessReset(store, imports).execute({ scope: 'ai-imports' }, owner()), /虚构写审计失败/);
+      assert.throws(() => new BusinessReset(store, imports).execute({ scope: 'ai-imports' }, owner()), /虚构：写初始化审计失败/);
     } finally {
       store.db.exec('ROLLBACK TO fictional_outer; RELEASE fictional_outer');
     }

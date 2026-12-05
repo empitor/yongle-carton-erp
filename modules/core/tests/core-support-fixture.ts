@@ -116,3 +116,17 @@ export function markDeleted(store: Store, t: { entity: string; id: number; actor
     .prepare('INSERT INTO permanent_record_deletions(entity,record_id,deleted_at,actor_id,label) VALUES(?,?,?,?,?)')
     .run(t.entity, t.id, t.at, t.actorId, t.label);
 }
+
+/** 虚构故障：写业务审计时库直接报“虚构：写审计失败”（测审计写不进时操作结果待核对）；交回撤掉故障的函数 */
+export function failAuditInsert(store: Store) {
+  store.db.exec("CREATE TRIGGER fail_audit_insert BEFORE INSERT ON business_audit BEGIN SELECT RAISE(ABORT,'虚构：写审计失败'); END");
+  return () => store.db.exec('DROP TRIGGER fail_audit_insert');
+}
+
+/** 虚构故障：只在记“初始化”那条业务审计（action 是 business-reset）时库报“虚构：写初始化审计失败”，别的审计照写；临时触发器，关库即没。交回撤掉故障的函数 */
+export function failResetAudit(store: Store) {
+  store.db.exec(
+    "CREATE TEMP TRIGGER fail_reset_audit BEFORE INSERT ON business_audit WHEN NEW.action='business-reset' BEGIN SELECT RAISE(ABORT,'虚构：写初始化审计失败'); END",
+  );
+  return () => store.db.exec('DROP TRIGGER fail_reset_audit');
+}

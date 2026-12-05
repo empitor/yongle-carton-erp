@@ -7,7 +7,7 @@ import ts from 'typescript';
 import { tableOwner, tableOwners, tablePrefixOwners } from './module-map.js';
 import { testFiles } from './module-refs.js';
 import { sqlFacts, type Facts } from './module-sql.js';
-import type { SqlString } from './module-sql-text.js';
+import { spliceIndex, type SqlString } from './module-sql-text.js';
 import { testOwner } from './module-test-refs.js';
 import { SPLICED, testSqlExceptions, type TestSqlException } from './test-own-tables-exceptions.js';
 
@@ -24,11 +24,10 @@ const TABLE_WORD = new RegExp(`\\b(?:${tableNames.join('|')}|(?:${prefixes.join(
 const SQL_ACTION =
   /\b(?:select\b[\s\S]{0,2000}?\bfrom|(?:insert|replace)\s+(?:or\s+\w+\s+)?into|update\s+(?:or\s+\w+\s+)?[\s\S]{0,200}?\bset|delete\s+from|create\s+(?:temp\w*\s+|unique\s+|virtual\s+)?(?:table|view|index|trigger)|alter\s+table|drop\s+(?:table|view|index|trigger))\b/i;
 /** 表名位置是拼进来的（模板 ${…} 或 ' + x） */
-const SPLICED_TABLE = /\b(?:from|join|into|update|table)\s*["`[]?(?:\$\{|['"`]\s*\+)/i;
+const SPLICED_TABLE = /\b(?:from|join|into|update|table|view|exists)\s*["`[]?(?:\$\{|['"`]\s*\+)/i;
 
-/** 可能碰表：有 SQL 动作，且有登记过的表名（tests/ 下另算表名拼出来的） */
-export const mayTouchTables = (text: string, strict: boolean) =>
-  SQL_ACTION.test(text) && (TABLE_WORD.test(text) || (strict && SPLICED_TABLE.test(text)));
+/** 可能碰表：有 SQL 动作，且有登记过的表名或拼进来的表名 */
+export const mayTouchTables = (text: string) => SQL_ACTION.test(text) && (TABLE_WORD.test(text) || SPLICED_TABLE.test(text));
 
 // ---- 喂给替身的文字：对象字面量的属性值不算测试执行的 SQL ----
 
@@ -51,41 +50,124 @@ function onlyInData(facts: Facts, line: number, table?: string) {
   return at.length > 0 && at.every((s) => isPropertyValue(s.node));
 }
 
+// ---- 拼进来的表名：拼的是形参、形参类型写成表名字面量联合的，按联合里的表判（主人夹具几张表共用一个函数的写法） ----
+
+/** 类型写成字符串字面量（或它们的联合、本文件里起名的这种联合）时的全部值；别的写法证明不了，是 undefined */
+function literalUnion(source: ts.SourceFile, type: ts.TypeNode | undefined): string[] | undefined {
+  if (!type) return undefined;
+  if (ts.isLiteralTypeNode(type)) return ts.isStringLiteral(type.literal) ? [type.literal.text] : undefined;
+  if (ts.isUnionTypeNode(type)) {
+    const parts = type.types.map((t) => literalUnion(source, t));
+    return parts.every((p) => p !== undefined) ? parts.flat() : undefined;
+  }
+  if (!ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName) || type.typeArguments) return undefined;
+  const name = type.typeName.text;
+  const alias = source.statements.find((s): s is ts.TypeAliasDeclaration => ts.isTypeAliasDeclaration(s) && s.name.text === name);
+  return alias && !alias.typeParameters ? literalUnion(source, alias.type) : undefined;
+}
+
+/** 拼进来的是外层函数的形参（没被重新赋值，见下）且类型是表名字面量联合：交回联合里的表 */
+function paramTables(source: ts.SourceFile, node: ts.Expression): string[] | undefined {
+  if (!ts.isIdentifier(node)) return undefined;
+  for (let n: ts.Node = node.parent; !ts.isSourceFile(n); n = n.parent) {
+    if (!ts.isFunctionLike(n)) continue;
+    const param = n.parameters.find((p) => ts.isIdentifier(p.name) && p.name.text === node.text);
+    if (!param) continue;
+    return param.initializer || reassigned(n, node.text) ? undefined : literalUnion(source, param.type);
+  }
+  return undefined;
+}
+
+/** 函数体里给这个名字赋过值（table = …、table += …） */
+function reassigned(fn: ts.Node, name: string) {
+  let found = false;
+  const visit = (n: ts.Node): void => {
+    if (
+      ts.isBinaryExpression(n) &&
+      n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+      n.operatorToken.kind <= ts.SyntaxKind.LastAssignment &&
+      ts.isIdentifier(n.left) &&
+      n.left.text === name
+    )
+      found = true;
+    ts.forEachChild(n, visit);
+  };
+  visit(fn);
+  return found;
+}
+
+/** 表名位置后面跟着拼进来的值：CREATE TABLE/VIEW 是建，FROM/JOIN 是读，INTO/UPDATE/DELETE FROM/ALTER、DROP TABLE 是写 */
+const SPLICE_AT =
+  /\b(create\s+(?:temp\w*\s+)?(?:table|view)(?:\s+if\s+not\s+exists)?|from|join|into|update(?:\s+or\s+\w+)?|table)\s*["`[]?\u0001/gi;
+
+const spliceVerb = (keyword: string, before: string): Verb =>
+  /^create/i.test(keyword) ? '建' : /^(from|join)$/i.test(keyword) && !/delete\s+$/i.test(before) ? '读' : '写';
+
+/** 每处表名拼进来的地方：行号、读写建、拼进来的名字、证明得了的表（证明不了是 undefined）；喂给替身的文字不算 */
+function spliceSites(facts: Facts) {
+  const out: { line: number; verb: Verb; name: string; tables?: string[] }[] = [];
+  for (const s of facts.strings.filter((x) => !isPropertyValue(x.node)))
+    for (const m of s.text.matchAll(SPLICE_AT)) {
+      const at = s.text.indexOf('\u0001', m.index);
+      const i = spliceIndex(s.text, at);
+      const verb = spliceVerb(m[1], s.text.slice(0, m.index));
+      out.push({ line: s.lines[at] ?? s.line, verb, name: s.splices[i], tables: paramTables(facts.source, s.spliceNodes[i]) });
+    }
+  return out;
+}
+
 // ---- 判定 ----
 
 export type Verb = '读' | '写' | '建';
-/** table 是 SPLICED 时表名位置是拼进来的（只在 tests/ 下报） */
+/** table 是 SPLICED 时表名位置是拼进来的 */
 export type Finding = { file: string; line: number; verb: Verb; table: string; what: string };
 
-/** 建表没有行号（module-sql.ts 只给表名）：取第一段不是喂给替身、含 CREATE 和这个表名的 SQL 文字所在行 */
-const createLine = (facts: Facts, table: string) =>
-  facts.strings.find((s) => /\bcreate\b/i.test(s.text) && mentions(s, table) && !isPropertyValue(s.node))?.line;
+/**
+ * 建表没有行号（module-sql.ts 只给表名）：取第一段不是喂给替身、含 CREATE 和这个表名的 SQL 文字所在行；
+ * 只出现在喂给替身的文字里是 undefined（不算）；哪段都对不上（拆成几段拼、表名在拼进来的片段里）记第 0 行，照报不放过。
+ */
+function createLine(facts: Facts, table: string) {
+  const hits = facts.strings.filter((s) => /\bcreate\b/i.test(s.text) && mentions(s, table));
+  if (hits.length && hits.every((s) => isPropertyValue(s.node))) return undefined;
+  return hits.find((s) => !isPropertyValue(s.node))?.line ?? 0;
+}
 
 /**
  * 一份测试文件用 SQL 碰了谁的表。owner 是测试所属的终态模块（modules/<模块>/tests/ 下）；tests/ 下没有主人，
- * 碰任何登记过主人的表都报，表名位置是拼进来的也报（证明不了碰的是谁的表）。
+ * 碰任何登记过主人的表都报。表名位置是拼进来的（证明不了碰的是谁的表）一律报，模块测试也一样。
  */
 export function testFileFindings(file: string, text: string): Finding[] {
   const owner = testOwner(file);
-  const strict = owner === undefined;
-  if (!mayTouchTables(text, strict)) return [];
+  if (!mayTouchTables(text)) return [];
   const facts = sqlFacts(file, text);
   const found = new Map<string, Finding>();
   const push = (line: number, verb: Verb, table: string, what: string) => {
     if (onlyInData(facts, line, table === SPLICED ? undefined : table)) return;
     found.set(`${line} ${what}`, { file, line, verb, table, what });
   };
-  const judge = (verb: Verb, table: string, line: number | undefined) => {
+  const judge = (verb: Verb, table: string, line: number, note = '') => {
     const tableOf = tableOwner(table, 'final');
-    if (tableOf && tableOf !== owner && line !== undefined) push(line, verb, table, `${verb} ${table}（${tableOf}）`);
+    if (tableOf && tableOf !== owner) push(line, verb, table, `${verb} ${table}（${tableOf}${note}）`);
   };
   for (const r of facts.reads) judge('读', r.table, r.line);
   for (const w of facts.writes) judge('写', w.table, w.line);
-  for (const c of facts.creates) judge('建', c, createLine(facts, c));
-  if (strict) {
-    for (const d of facts.dynamicReads) push(d.line, '读', SPLICED, `表名拼出来（拼进来的是 ${d.splice}）`);
-    for (const line of facts.dynamicWrites) push(line, '写', SPLICED, '写的表名拼出来');
+  // 触发器挂在别家的表上，等于改了那张表的写入行为（module-table-owners 也按写算）
+  for (const t of facts.triggerTargets) judge('写', t.table, t.line, '，建触发器');
+  for (const c of facts.creates) {
+    const line = createLine(facts, c);
+    if (line !== undefined) judge('建', c, line);
   }
+  // 表名拼进来的：形参类型是表名字面量联合的按联合里每张表判，别的证明不了照报
+  const sites = spliceSites(facts);
+  const spliced = (verb: Verb, line: number, what: string, name?: string) => {
+    const tables = sites.filter((p) => p.line === line && p.verb === verb && (name === undefined || p.name === name)).map((p) => p.tables);
+    if (!tables.length || tables.some((t) => t === undefined)) return push(line, verb, SPLICED, what);
+    for (const table of tables.flatMap((t) => t ?? [])) judge(verb, table, line);
+  };
+  for (const d of facts.dynamicReads) spliced('读', d.line, `表名拼出来（拼进来的是 ${d.splice}）`, d.splice);
+  for (const line of facts.dynamicWrites) spliced('写', line, '写的表名拼出来');
+  // 建表的表名拼进来的（module-sql.ts 不认，这里补上）
+  for (const c of sites.filter((p) => p.verb === '建')) spliced('建', c.line, `建的表名拼出来（拼进来的是 ${c.name}）`, c.name);
   return [...found.values()].sort((a, b) => a.line - b.line || a.what.localeCompare(b.what));
 }
 

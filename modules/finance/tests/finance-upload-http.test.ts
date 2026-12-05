@@ -54,7 +54,7 @@ async function served(
   }
 }
 
-const count = (store: Store, table: string) => Number(store.db.prepare(`SELECT count(*) AS n FROM ${table}`).get()?.n);
+const count = (store: Store, table: 'fin_attachments') => Number(store.db.prepare(`SELECT count(*) AS n FROM ${table}`).get()?.n);
 
 test('发票原件经 HTTP 上传：按文件头认类型、同一内容只存一份，取回的字节和文件名对得上', async () => {
   await served(async ({ store, cashier, upload, download }) => {

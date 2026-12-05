@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
 import { operationsReads } from '../../modules/operations/server/index.js';
-import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
+import { failMovementInsert, failPurchaseUpdate, movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { flowChanges, flowDocumentRow, receiptKeyRows } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { flowFixture, clerk, localAdmin } from '../support/flow-fixture.js';
 import { orderedPurchase, saveDoc, withArrivalView } from '../support/receive-fixture.js';
@@ -116,13 +116,13 @@ test('登记中途写库失败：整单回滚，不留半张到货单、不换�
     const input = f.input('5000', '虚构中断批次'),
       version = f.batch().version;
     const audits = auditRows(f.store).length;
-    f.store.db.exec("CREATE TRIGGER reject_actual BEFORE UPDATE ON purchases BEGIN SELECT RAISE(ABORT,'fictional interrupted'); END");
-    assert.throws(() => f.register(input), /fictional interrupted/);
+    const restorePurchases = failPurchaseUpdate(f.store);
+    assert.throws(() => f.register(input), /虚构：改采购单失败/);
     assert.equal(f.arrivals().length, 0);
     assert.equal(f.batch().version, version);
     assert.equal(f.moves().length, 0);
     assert.equal(auditRows(f.store).length, audits);
-    f.store.db.exec('DROP TRIGGER reject_actual');
+    restorePurchases();
     const done = f.register(input);
     assert.equal(f.register(input).arrival.id, done.arrival.id);
     assert.equal(f.moves().length, 1);
@@ -307,9 +307,9 @@ test('核对入库时写库失败：整单回滚，没建出库存品、没占�
     const before = items();
     const d = looseArrival(f, [{ item: { name: '虚构新独立规格', unit: '张' }, quantity: '10' }], 'ROLLBACK'),
       p = f.flow.preview(d.id, clerk);
-    f.store.db.exec("CREATE TRIGGER fail_flow BEFORE INSERT ON stock_movements BEGIN SELECT RAISE(ABORT,'test write failure'); END");
-    assert.throws(() => f.flow.confirm(d.id, { previewDigest: p.previewDigest, requestId: randomUUID(), acknowledged: true }, clerk), /test write failure/);
-    f.store.db.exec('DROP TRIGGER fail_flow');
+    const restoreMovements = failMovementInsert(f.store);
+    assert.throws(() => f.flow.confirm(d.id, { previewDigest: p.previewDigest, requestId: randomUUID(), acknowledged: true }, clerk), /虚构：写流水失败/);
+    restoreMovements();
     assert.equal(items(), before);
     assert.equal(f.flow.get(d.id).status, 'draft');
     assert.equal(receiptKeyRows(f.store).length, 0);

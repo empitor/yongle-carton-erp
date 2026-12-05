@@ -1,6 +1,8 @@
 // 测试里的 SQL 只碰自己的表（检查名 test-own-tables）。判定在 test-own-tables.ts，例外在 test-own-tables-exceptions.ts。
-// - 拦什么：模块测试（modules/<模块>/tests/，含主人夹具）SQL 里读、写、建的表终态主人不是本模块；tests/ 下（跨模块测试和
-//   tests/support/ 的共用准备代码，含 release/、serial/）读、写、建任何登记过主人的表，以及表名位置是拼进来的（证明不了碰谁的表）。
+// - 拦什么：模块测试（modules/<模块>/tests/，含主人夹具）SQL 里读、写、建（含在表上建触发器，算写）的表终态主人不是本模块；
+//   tests/ 下（跨模块测试和 tests/support/ 的共用准备代码，含 release/、serial/）读、写、建任何登记过主人的表。表名位置是拼进来的：
+//   拼的是外层函数没改过的形参、类型写成表名字面量联合（主人夹具几张表共用一个函数的写法）的，按联合里每张表判；别的证明不了碰
+//   谁的表，模块测试和 tests/ 都报。建表语句定位不到行号的记第 0 行照报。
 //   表的主人取 module-map.ts 的 tableOwner(…, 'final')，SQL 照 module-sql.ts 的 sqlFacts 解析（和服务端的 own-tables 同一套认法）。
 //   写在对象字面量属性值位置的文字（f.setReply({ sql: 'DROP TABLE orders' })、args: { sql: … }）是喂给模型替身、校验函数的
 //   输入，测试不执行它，不算；同一行同一张表另有不在属性值位置的 SQL 照报。
@@ -11,8 +13,8 @@
 // - 例外登记在哪：test-own-tables-exceptions.ts 的 testSqlExceptions，按“文件 + 允许的表（可限读、写、建）”登记，只收标准认的
 //   几类（基础的建表升级、快照、备份、SQL 入口测试；tests/ 下删除、初始化、维护、备份恢复、发布后核对整库的；直接测建表约束的），
 //   每条写为什么。登记的文件里碰别的表照报；登记了却用不上的表、文件不在或不扫、同一份登记两次都算失败。
-// - 已知边界：登记过的文件里，对登记过的表再加别的 SQL 不报；模块测试里表名拼进来的不报（主人夹具按字面量联合收表名是允许的
-//   写法，证明不了是不是自己的表）；把真要执行的 SQL 写成对象属性值再取出来执行的认不出；没有 SELECT … FROM、INSERT INTO、
+// - 已知边界：登记过的文件里，对登记过的表再加别的 SQL 不报；字面量联合只认本文件写的联合和起名的联合（别的文件导入的类型、
+//   keyof、数组遍历出来的表名证明不了，照报）；把真要执行的 SQL 写成对象属性值再取出来执行的认不出；没有 SELECT … FROM、INSERT INTO、
 //   UPDATE … SET、DELETE FROM、CREATE/ALTER/DROP TABLE 这类写法的文件不解析（只交 FROM 片段给别的函数拼的认不出）；
 //   把表名或关键字拆开拼、用转义写的认不出；不扫 tests/fixtures/（测试数据）和 tests/checks/（结构检查里的 SQL 是样例文字）。
 // - 速度：先按文字粗筛再解析，按目录分批、每批最多 30 份，每批一条测试（单条上限 1 秒）。
@@ -38,8 +40,45 @@ test('样例：模块测试用 SQL 碰本模块的表不报，碰别家的报（
     ),
     ['1 读 customers（客户产品订单）', '2 读 business_audit（基础）', '3 写 orders（客户产品订单）', '3 写 stock_movements（采购库存）', '4 建 fin_probe（财务）'],
   );
-  // 主人夹具：表名按字面量联合收进来拼的，模块测试不报
-  assert.deepEqual(whats('modules/operations/tests/fixture.ts', "db.prepare('SELECT * FROM ' + table + ' WHERE id=?').get(id);"), []);
+  // 在别家的表上建触发器算写；在本模块的表上建不报
+  assert.deepEqual(
+    whats(flowTest, "db.exec(\"CREATE TRIGGER t1 BEFORE INSERT ON stock_movements BEGIN SELECT RAISE(ABORT,'x'); END\");"),
+    ['1 写 stock_movements（采购库存，建触发器）'],
+  );
+  assert.deepEqual(whats(flowTest, "db.exec('CREATE TRIGGER t2 BEFORE UPDATE ON flow_documents BEGIN SELECT 1; END');"), []);
+  // 建表拆成几段写：照报；表名是拼进来的：报“建的表名拼出来”
+  assert.deepEqual(whats(flowTest, "db.exec(\n  'CREATE TABLE ' +\n    'orders(id INT)',\n);"), ['2 建 orders（客户产品订单）']);
+  assert.deepEqual(whats(flowTest, "const name = pick();\ndb.exec('CREATE TABLE IF NOT EXISTS ' + name + '(id INT)');"), [
+    '2 建的表名拼出来（拼进来的是 name）',
+  ]);
+});
+
+test('样例：表名拼进来的模块测试也报；形参类型是表名字面量联合的按联合里的表判', () => {
+  const ops = 'modules/operations/tests/fixture.ts';
+  // 字面量联合（直接写、起名）都是本模块的表：不报
+  assert.deepEqual(
+    whats(ops, [
+      "type Copied = 'stock_items' | 'stock_movements';",
+      "function read(table: 'stock_items' | 'purchases', id: number) { return db.prepare('SELECT * FROM ' + table + ' WHERE id=?').get(id); }",
+      'function copy(table: Copied) { db.prepare(`INSERT INTO ${table}(a) SELECT a FROM ${table}`).run(); }',
+      "function make(table: Copied) { db.exec('CREATE TABLE IF NOT EXISTS ' + table + '(id INT)'); }",
+    ].join('\n')),
+    [],
+  );
+  // 联合里有别家的表：按那张表报
+  assert.deepEqual(whats(ops, "const n = (table: 'stock_items' | 'orders') => count(db, 'SELECT COUNT(*) FROM ' + table);"), [
+    '1 读 orders（客户产品订单）',
+  ]);
+  // 形参是 string、改过值、外面的变量、数组遍历：证明不了，照报
+  assert.deepEqual(
+    whats(ops, [
+      "const a = (table: string) => db.prepare('SELECT * FROM ' + table).all();",
+      "function b(table: 'stock_items') { table = other; db.prepare('SELECT * FROM ' + table).all(); }",
+      "for (const t of names) db.prepare('SELECT * FROM \"' + t + '\"').all();",
+      "db.prepare('DELETE FROM ' + pick()).run();",
+    ].join('\n')),
+    ['1 表名拼出来（拼进来的是 table）', '2 表名拼出来（拼进来的是 table）', '3 表名拼出来（拼进来的是 t）', '4 表名拼出来（拼进来的是 pick）', '4 写的表名拼出来'],
+  );
 });
 
 test('样例：tests/ 下碰任何登记过主人的表都报，表名拼进来的也报；没登记主人的、不是 SQL 的不报', () => {
