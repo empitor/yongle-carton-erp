@@ -6,11 +6,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { Store, count, localAdministratorActor } from '../../modules/core/server/index.js';
+import { Store, localAdministratorActor } from '../../modules/core/server/index.js';
+import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
 import { AiSettingsManager } from '../../modules/ai/server/index.js';
 import { InboxService } from '../../modules/inbox/server/index.js';
 import { ImportManager } from '../../modules/import/server/index.js';
+import { seedWorkspaceImport } from '../../modules/import/tests/import-support-fixture.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { startHttp } from '../support/http-fixture.js';
 import { superActor } from '../support/actor-fixture.js';
 import { testProtector } from '../support/fake-deepseek.js';
@@ -23,7 +26,7 @@ const item = z.looseObject({ id: z.number(), version: z.number(), status: z.stri
 const created = z.object({ item, order: z.looseObject({ id: z.number(), number: z.string() }) });
 const message = z.object({ message: z.string() });
 const json = async <S extends z.ZodType>(schema: S, r: Response) => schema.parse(await r.json());
-const orders = (store: Store) => count(store.db, 'SELECT count(*) AS n FROM orders');
+const orders = (store: Store) => sales(store).orders(true).length;
 
 /** 起服务、建一条文字收件、一位客户和一个产品；body(n) 是一张订单的内容 */
 async function setup(options: Parameters<typeof startHttp>[1] = {}) {
@@ -140,9 +143,7 @@ test('订单归档后收件标着已归档；永久删除前不能恢复待处�
     assert.equal(back.status, 200);
     const restored = await json(item, back);
     assert.deepEqual([restored.status, restored.order], ['pending', null]);
-    const trail = z.object({ document: z.string() }).array().parse(
-      f.store.db.prepare("SELECT document FROM business_audit WHERE entity='inbox_items' ORDER BY id").all(),
-    );
+    const trail = auditRows(f.store, { entity: 'inbox_items' });
     assert.match(trail.at(-1)?.document ?? '', new RegExp(first.order.number), '恢复的审计里留着原单号');
     const again = await f.build(f.h.cookie, f.order(), randomUUID(), gone.version + 1);
     assert.equal(again.status, 201);
@@ -180,10 +181,7 @@ test('转订单（AI）的收件：导入出的订单从导入记录查，收件
       ).json(),
     );
     // 正式导入写下的导入记录（只造读的人要的几项）：这份工作区导入出了这张订单
-    store.db
-      .prepare('INSERT INTO import_executions(id,source_id,file_hash,fingerprint,order_id,actor_id,created_at,document) VALUES(?,?,?,?,?,?,?,?)')
-      .run('fictional-execution', converted.workspaceId, 'fictional-hash', 'fictional-fp', order.id, 'tester', '2026-12-04T09:00:00Z',
-        JSON.stringify({ orderId: order.id, orderNumber: order.number }));
+    seedWorkspaceImport(store, converted.workspaceId, order);
     const expected = { id: order.id, number: order.number, archived: false, deleted: false };
     assert.deepEqual((await json(item, await h.get('/inbox/' + mail.id))).order, expected);
     const sources = () => h.get('/inbox/by-order/' + order.id).then(async (r) => z.array(item).parse(await r.json()));

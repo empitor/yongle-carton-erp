@@ -3,7 +3,7 @@
 import '../../../shared/business-pages/index.js';
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { test } from 'node:test';
-import { productSchema } from '../../sales/shared/index.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { executeImports, importCard } from '../server/order-import-card.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -365,9 +365,10 @@ test('order-import-card：卡片上客户和每行产品都写明用已有档案
   const { f, w, wf, ctx } = await setup();
   try {
     const buyer = salesWrites(f.store).customers()[0];
-    const old = salesWrites(f.store).createProduct(productSchema.parse({ name: '聊天纸箱甲', length: 300, width: 200, height: 150, dimensionUnit: 'mm' }));
+    const base = businessBase(who, f.store);
+    const old = base.product({ name: '聊天纸箱甲', length: 300, width: 200, height: 150, dimensionUnit: 'mm' });
     // 和第 2 行同名、尺寸不同的老产品（同一客户下）：第 2 行要新建时它是“已有同名的产品”
-    salesWrites(f.store).createProduct(productSchema.parse({ name: '聊天纸箱乙', length: 210, width: 150, height: 100, dimensionUnit: 'mm', customerId: buyer.id }));
+    base.product({ name: '聊天纸箱乙', length: 210, width: 150, height: 100, dimensionUnit: 'mm', customerId: buyer.id });
     await attach(wf, { workspaceId: w.id }, ctx());
     await onTask(wf, 'order_import.match', {}, ctx());
     await onTask(wf, 'order_import.match', { line: 1, productId: old.id }, ctx());

@@ -6,6 +6,7 @@ import { DEFAULT_SITE_NAME, type Customer } from '../../modules/sales/shared/ind
 import { today } from '../../modules/core/shared/index.js';
 import { overviewForAssistant } from '../../modules/overview/shared/index.js';
 import { financeFingerprint, flowDocumentContent, flowDocumentOfView, type FlowDocView } from '../../modules/flow/shared/index.js';
+import { dropSiteRefs, flowChanges, stripFlowDocumentKey } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';
 import { deliveryCorrectionSetup } from '../support/delivery-correction-fixture.js';
@@ -107,13 +108,11 @@ test('没挂厂区、单上有手填收货信息的待送货单（升级第 25 �
   const f = shipping(t), a = f.customer, input = f.input(a);
   const d = f.flow.save('delivery', input, actor);
   // 造第 25 步没挂上的老单：没有厂区编号和厂区名，收货信息是当年手填的
-  f.store.db
-    .prepare(
-      "UPDATE flow_documents SET document=json_remove(json_set(document,'$.siteId',NULL,'$.address','虚构手填地址'," +
-        "'$.contact','虚构赵工','$.phone','0009'),'$.siteName') WHERE id=?",
-    )
-    .run(d.id);
-  f.store.db.prepare('DELETE FROM flow_refs WHERE document_id=? AND site_id IS NOT NULL').run(d.id);
+  const tamper = flowChanges(f.store, actor).tamper;
+  for (const [path, value] of [['$.siteId', null], ['$.address', '虚构手填地址'], ['$.contact', '虚构赵工'], ['$.phone', '0009']] as const)
+    tamper('flow_documents', d.id, path, value);
+  stripFlowDocumentKey(f.store, d.id, '$.siteName');
+  dropSiteRefs(f.store, d.id);
   const legacy = f.flow.get(d.id, 'delivery');
   const handwritten = [null, undefined, '虚构手填地址', '虚构赵工', '0009'];
   assert.deepEqual(destination(legacy), handwritten);

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { AppError } from '../../modules/core/server/index.js';
 import { flowFinance } from '../finance/finance-flow-fixture.js';
-import { postDrafts, subledger, unbalancedVouchers } from '../finance/finance-fixture.js';
+import { eventsToHandle, postDrafts, subledger, unbalancedVouchers } from '../finance/finance-fixture.js';
 import { quantityUnits } from '../../modules/core/shared/index.js';
 import { effectiveIds } from './property-corrections-fixture.js';
 
@@ -59,9 +59,7 @@ function step(t: Finance, op: Op) {
 function settle(t: Finance) {
   for (let round = 0; round < 10; round++) {
     t.sync();
-    const pending = t.f.store.db
-      .prepare("SELECT DISTINCT status,source_kind,source_id FROM fin_events WHERE status IN ('difference','ready') ORDER BY id")
-      .all();
+    const pending = eventsToHandle(t.f.store);
     if (!pending.length) return;
     for (const e of pending) {
       if (e.status === 'difference') t.correctAll(Number(e.source_id), String(e.source_kind));

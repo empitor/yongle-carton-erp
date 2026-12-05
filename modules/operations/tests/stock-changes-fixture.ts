@@ -1,7 +1,8 @@
 // 采购库存表主人夹具：为跨模块测试（如财务、删除、更正）构造库存流水与订货批次的读写与篡改。
 // 归表主人模块（modules/operations/tests/），封装 stock_movements / stock_movement_revisions / stock_items / purchase_lines / order_batches / order_batch_purchases 的直接 SQL；
 // 别的模块的测试读流水、修订记录、库存品、订货单也经这里。
-import type { SQLOutputValue } from 'node:sqlite';
+import type { SQLInputValue, SQLOutputValue } from 'node:sqlite';
+import { z } from 'zod';
 import type { Actor, DeletionContext, Store } from '../../core/server/index.js';
 import { count, deletionOps, many, one } from '../../core/server/index.js';
 import { rows } from '../schema/rows.js';
@@ -217,3 +218,62 @@ export function failSecondReversalMovement(store: Store) {
     ) BEGIN SELECT RAISE(ABORT, 'fictional second reversal failed'); END;`);
   return () => store.db.exec('DROP TRIGGER fail_second_reversal');
 }
+
+/** 有人直接改了库：把一笔流水改挂到另一个来源编号（source_id），数量、结余不动，不留修订记录 */
+export function rehangMovement(store: Store, id: string, sourceId: string) {
+  store.db.prepare('UPDATE stock_movements SET source_id=? WHERE id=?').run(sourceId, id);
+}
+
+/** 有人直接改了库：一笔流水记的结余（after_units，千分整数）加上 delta，数量不动，造“前后结余和逐笔重算对不上” */
+export function shiftMovementBalance(store: Store, id: string, delta: number) {
+  store.db.prepare('UPDATE stock_movements SET after_units=after_units+? WHERE id=?').run(delta, id);
+}
+
+/** 有人直接改了库：改采购单给哪张订单订的料（不给不动）和预计到货日，不加版本号、不留审计 */
+export function forcePurchasePlan(store: Store, id: number, plan: { customerOrderId?: number; expectedDate: string }) {
+  if (plan.customerOrderId !== undefined)
+    store.db.prepare('UPDATE purchases SET customer_order_id=? WHERE id=?').run(plan.customerOrderId, id);
+  store.db.prepare('UPDATE purchases SET expected_date=? WHERE id=?').run(plan.expectedDate, id);
+}
+
+type CopiedStockTable = 'purchases' | 'purchase_lines' | 'stock_items' | 'stock_movements';
+/** 抄采购库存表的一行（按 id 找）：自增编号另取，set 里的列换成给的值；返回新行的 rowid */
+function copyStockRow(store: Store, table: CopiedStockTable, id: number | string, set: Record<string, SQLInputValue>) {
+  const columns = many(store.db, z.object({ name: z.string(), type: z.string(), pk: z.number() }), 'PRAGMA table_info(' + table + ')')
+    .filter((c) => !(c.pk === 1 && c.type === 'INTEGER'))
+    .map((c) => c.name);
+  const values = columns.map((c) => (Object.hasOwn(set, c) ? '?' : c));
+  const params = columns.flatMap((c) => (Object.hasOwn(set, c) ? [set[c]] : []));
+  const sql = `INSERT INTO ${table}(${columns.join(',')}) SELECT ${values.join(',')} FROM ${table} WHERE id=?`;
+  return Number(store.db.prepare(sql).run(...params, id).lastInsertRowid);
+}
+
+/**
+ * 造历史数据（不经采购保存，量读测试把表撑大）：把一张采购单和它的全部明细照抄一份，单号后面加 suffix、改挂到订单
+ * customerOrderId；返回新采购单编号和新明细编号（和原明细同序）。状态、到货缓存都和原单一样，不抄到货流水。
+ */
+export function copyPurchase(store: Store, id: number, suffix: string, customerOrderId: number) {
+  const number = one(store.db, z.object({ number: z.string() }), 'SELECT number FROM purchases WHERE id=?', id)?.number;
+  if (number === undefined) throw new Error('测试数据：没有采购单 ' + id);
+  const copied = copyStockRow(store, 'purchases', id, { number: number + suffix, customer_order_id: customerOrderId });
+  const lines = many(store.db, rows.purchase_lines.pick({ id: true }), 'SELECT id FROM purchase_lines WHERE purchase_id=? ORDER BY id', id);
+  return { id: copied, lineIds: lines.map((l) => copyStockRow(store, 'purchase_lines', l.id, { purchase_id: copied })) };
+}
+
+/**
+ * 造历史数据（量读测试把表撑大）：把一种纸板照抄一份（查重键后面加 suffix），连同它的第一笔流水（编号后面加 suffix）；
+ * 返回新库存品编号。抄出来的纸板有和原来第一笔一样的库存。
+ */
+export function copyStockedRaw(store: Store, itemId: number, suffix: string) {
+  const item = stockItemRow(store, itemId);
+  if (!item?.raw_key) throw new Error('测试数据：' + itemId + ' 不是纸板');
+  const first = one(store.db, rows.stock_movements.pick({ id: true }), 'SELECT id FROM stock_movements WHERE item_id=? ORDER BY seq LIMIT 1', itemId);
+  if (!first) throw new Error('测试数据：纸板 ' + itemId + ' 没有流水');
+  const copied = copyStockRow(store, 'stock_items', itemId, { raw_key: item.raw_key + suffix });
+  copyStockRow(store, 'stock_movements', first.id, { id: first.id + suffix, item_id: copied });
+  return copied;
+}
+
+/** 全库重算库存的两句：逐个库存品重排流水结余时读全部库存品、读全部采购明细的已到货（给监听 db.prepare 的测试核对没整库重算）；写法改了只改这里 */
+export const isWholeStockRecompute = (sql: string) =>
+  sql === 'SELECT id,name FROM stock_items' || sql === 'SELECT id,purchase_id,received_units FROM purchase_lines ORDER BY id';

@@ -1,7 +1,8 @@
 // 单据流转表主人夹具：为跨模块测试（如财务）构造已确认单据、改内容、撤销、删除、采购退货与损坏内容。
 // 归表主人模块（modules/flow/tests/），封装 flow_documents / flow_refs / flow_sources / flow_receipt_keys / purchase_returns 的直接 SQL 和 document-store 写入；
 // 别的模块的测试读单据行、关联、原件、退货也经这里。
-import type { SQLOutputValue } from 'node:sqlite';
+import type { SQLInputValue, SQLOutputValue } from 'node:sqlite';
+import { z } from 'zod';
 import type { Actor, DeletionContext, Store } from '../../core/server/index.js';
 import { deletionOps, many, nextAutoId, one } from '../../core/server/index.js';
 import '../server/index.js';
@@ -217,4 +218,68 @@ export function stripFlowDocumentKey(store: Store, id: number, path: string) {
 /** 有人直接改了库：把采购退货的状态改成 status（confirmed / reversed），版本号不动、不动库存；造生产入口到不了的状态组合 */
 export function forceReturnStatus(store: Store, id: number, status: 'confirmed' | 'reversed') {
   store.db.prepare('UPDATE purchase_returns SET status=? WHERE id=?').run(status, id);
+}
+
+/** 有人直接改了库：去掉一张单据挂厂区的关联（flow_refs 里 site_id 不空的），造升级第 25 步没挂上厂区的老单 */
+export function dropSiteRefs(store: Store, documentId: number) {
+  store.db.prepare('DELETE FROM flow_refs WHERE document_id=? AND site_id IS NOT NULL').run(documentId);
+}
+
+/** 抄单据时换掉的指向：内容和关联里的订单、订单明细、生产任务、采购单、采购明细换成这几个编号 */
+export type CopiedLinks = { order: number; line: number; task: number; purchase: number; purchaseLine: number };
+
+const linkKeys: Record<string, keyof CopiedLinks> = {
+  orderId: 'order',
+  orderLineId: 'line',
+  taskId: 'task',
+  purchaseId: 'purchase',
+  purchaseLineId: 'purchaseLine',
+};
+/** 单据内容里指向订单、明细、任务、采购的几项（orderIds 整个换成 [links.order]）换成 links 里的 */
+const relinked = (text: string, links: CopiedLinks) =>
+  JSON.stringify(JSON.parse(text), (key: string, value: unknown) => {
+    if (key === 'orderIds') return [links.order];
+    const target = linkKeys[key];
+    return target && typeof value === 'number' ? links[target] : value;
+  });
+
+/**
+ * 造历史数据（不经单据保存，量读测试把表撑大）：把一张单据照抄一份，单号后面加 suffix，返回新编号。
+ * 给 date：单据日期挪到这天，有计划日的计划日（列和内容里的 plannedDate）也挪过去；
+ * 给 links：内容里指向的订单、明细、任务、采购换成 links 里的，并照抄它的关联（flow_refs，指向同样换掉）；不给 links 不抄关联。
+ */
+export function copyFlowDocument(store: Store, id: number, suffix: string, options: { date?: string; links?: CopiedLinks } = {}) {
+  const row = flowDocumentRow(store, id);
+  if (!row) throw new Error('测试数据：没有单据 ' + id);
+  const set: Record<string, SQLInputValue> = { number: row.number + suffix };
+  let document = row.document;
+  if (options.date !== undefined) {
+    set.date = options.date;
+    if (row.planned_date !== null) {
+      set.planned_date = options.date;
+      document = JSON.stringify({ ...JSON.parse(document), plannedDate: options.date });
+    }
+  }
+  set.document = options.links ? relinked(document, options.links) : document;
+  const columns = many(store.db, z.object({ name: z.string() }), 'PRAGMA table_info(flow_documents)')
+    .map((c) => c.name)
+    .filter((c) => c !== 'id');
+  const values = columns.map((c) => (Object.hasOwn(set, c) ? '?' : c));
+  const params = columns.flatMap((c) => (Object.hasOwn(set, c) ? [set[c]] : []));
+  const copied = Number(
+    store.db
+      .prepare(`INSERT INTO flow_documents(${columns.join(',')}) SELECT ${values.join(',')} FROM flow_documents WHERE id=?`)
+      .run(...params, id).lastInsertRowid,
+  );
+  const to = options.links;
+  if (to)
+    store.db
+      .prepare(
+        `INSERT INTO flow_refs(document_id,customer_id,supplier_id,product_id,order_id,order_line_id,purchase_id,purchase_line_id,stock_id,task_id,site_id)
+        SELECT ?,customer_id,supplier_id,product_id,iif(order_id IS NULL,NULL,?),iif(order_line_id IS NULL,NULL,?),
+          iif(purchase_id IS NULL,NULL,?),iif(purchase_line_id IS NULL,NULL,?),stock_id,iif(task_id IS NULL,NULL,?),site_id
+        FROM flow_refs WHERE document_id=?`,
+      )
+      .run(copied, to.order, to.line, to.purchase, to.purchaseLine, to.task, id);
+  return copied;
 }

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { FlowService } from '../../flow/server/index.js';
+import { movementRows } from '../../operations/tests/stock-changes-fixture.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { maker, fixture } from '../../../tests/finance/finance-costing-fixture.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
@@ -12,8 +13,9 @@ import { partlyInvoicedUndone } from './finance-costing-invoiced-fixture.js';
 /** 2 月到货 10 张、每张 10 元，2 月 20 日盘点成 4 张，算完 2 月成本；closed 为真时 2 月结账。返回改盘点数量的函数 */
 function countedFeb(f: ReturnType<typeof fixture>, item: ReturnType<ReturnType<typeof fixture>['raw']>, closed: boolean) {
   f.receive(item);
-  const version = Number(f.s.db.prepare('SELECT version FROM stock_items WHERE id=?').get(item.id)?.version);
-  const counted = new FlowService(f.s).ops.move(
+  const flow = new FlowService(f.s);
+  const version = flow.ops.items(true, item.id)[0].version;
+  const counted = flow.ops.move(
     item.id,
     { action: 'adjust', quantity: '4', date: '2026-02-20', notes: '虚构盘点', expectedVersion: version, acknowledged: true, requestId: randomUUID() },
     maker,
@@ -76,7 +78,7 @@ test('上月已结账、这种料的流水全被删了：这个月照样列出�
     f.receive(item);
     f.cost('2026-02');
     f.s.db.prepare("INSERT INTO fin_periods(period,status) VALUES('2026-02','closed') ON CONFLICT(period) DO UPDATE SET status='closed'").run();
-    const ids = f.s.db.prepare('SELECT id FROM stock_movements WHERE item_id=?').all(item.id).map((r) => String(r.id));
+    const ids = movementRows(f.s, { itemId: item.id }).map((m) => m.id);
     businessChanges(f.s, maker).removeMovements(ids);
     f.cost('2026-03');
     assert.deepEqual(f.costRow('2026-03', item.id), [-10000, -10000, 0, 0, 0, 0]);
@@ -97,7 +99,7 @@ test('数量 0、还挂着等红票金额的料（到过票后撤销的到货）
     f.s.db
       .prepare("INSERT INTO fin_periods(period,status) VALUES('2026-02','closed'),('2026-03','closed') ON CONFLICT(period) DO UPDATE SET status='closed'")
       .run();
-    const ids = f.s.db.prepare('SELECT id FROM stock_movements WHERE item_id=?').all(item.id).map((r) => String(r.id));
+    const ids = movementRows(f.s, { itemId: item.id }).map((m) => m.id);
     businessChanges(f.s, maker).removeMovements(ids);
     f.cost('2026-04');
     assert.deepEqual([f.row('2026-04', item.id).endQty, f.row('2026-04', item.id).endCents], [0, 6600]);

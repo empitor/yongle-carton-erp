@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sales } from '../../sales/server/index.js';
 import { movementRows, stockItemRow } from '../../operations/tests/stock-changes-fixture.js';
+import { flowDocumentRow } from '../../flow/tests/flow-changes-fixture.js';
 import { financeFacts } from '../server/index.js';
 import { quantityUnits } from '../../core/shared/index.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
@@ -173,8 +174,7 @@ test('撤销冲回过的到货：只看已撤销（含被更正替代）的到�
   assert.deepEqual(undone([w.a.id], '2026-02-28', []), [], '别的库存品的不算');
   assert.deepEqual(stock.reversedArrivals(w.db).sort(), [String(w.unpriced.id), String(corrected.id)].sort(), '有效的到货、替代单不算');
   // 带编号范围：只回问到的几张里已撤销的，不读别的到货（被替代的原单、替代单、没问到的已撤销单都不回）
-  const replacedBy = one(w.db, z.object({ id: z.number() }), 'SELECT replaced_by AS id FROM flow_documents WHERE id=?', corrected.id);
-  const replacement = String(must(replacedBy, '更正出来的替代单').id);
+  const replacement = String(must(flowDocumentRow(w.f.s, corrected.id)?.replaced_by, '更正出来的替代单'));
   assert.deepEqual(stock.reversedArrivals(w.db, { ids: [String(corrected.id)] }), [String(corrected.id)]);
   assert.deepEqual(stock.reversedArrivals(w.db, { ids: [replacement] }), [], '替代单有效，不带回它替代的原单');
   assert.deepEqual(stock.reversedArrivals(w.db, { ids: [] }), []);

@@ -106,3 +106,13 @@ export function databaseSnapshot(store: Store) {
 /** 出错记录库（ProblemLog 的 recent_problems）全部列，按编号；给 tests/core/ 数各类记录还剩几条（.filter(...).length） */
 export const problemRows = (log: { db: DatabaseSync }) =>
   many(log.db, rows.recent_problems, 'SELECT * FROM recent_problems ORDER BY id');
+
+/**
+ * 直接留一块永久删除的墓碑（permanent_record_deletions）：给只装了自己模块的测试造“那条记录已永久删除”，
+ * 不核对记录种类有没有登记（记录主人模块可能没加载）；正常删除走删除规则（deletedRecords.remember）。
+ */
+export function markDeleted(store: Store, t: { entity: string; id: number; actorId: string; label: string; at: string }) {
+  store.db
+    .prepare('INSERT INTO permanent_record_deletions(entity,record_id,deleted_at,actor_id,label) VALUES(?,?,?,?,?)')
+    .run(t.entity, t.id, t.at, t.actorId, t.label);
+}

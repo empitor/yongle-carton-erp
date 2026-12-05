@@ -34,7 +34,8 @@ test('算成本前列出要人填的期初和手工入库，填完才能算，�
   const s = new Store(':memory:');
   try {
     const flow = new FlowService(s);
-    const item = businessBase(maker, s).raw({ length: 1000, width: 800, dimensionUnit: 'mm' });
+    const base = businessBase(maker, s);
+    const item = base.raw({ length: 1000, width: 800, dimensionUnit: 'mm' });
     const move = (date: string, quantity: string, version: number) =>
       flow.ops.move(
         item.id,
@@ -43,11 +44,9 @@ test('算成本前列出要人填的期初和手工入库，填完才能算，�
       );
     move('2026-01-20', '10', item.version);
     // 后建、名称排在前面的另一种原材料：期初表按种类、名称排，不按建档先后
-    const pad = ops.saveItem({ name: '虚构垫板', kind: 'raw', unit: '张', length: 900, width: 800, dimensionUnit: 'mm' }, maker);
-    flow.ops.move(
-      pad.id,
-      { action: 'in', quantity: '2', date: '2026-01-21', notes: '虚构手工入库', expectedVersion: pad.version, acknowledged: true, requestId: randomUUID() },
-      maker,
+    const pad = base.raw(
+      { name: '虚构垫板', length: 900, width: 800, dimensionUnit: 'mm' },
+      { quantity: '2', date: '2026-01-21', notes: '虚构手工入库' },
     );
     new FinanceSettings(s).enable(maker, {
       period: '2026-02',

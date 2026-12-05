@@ -1,5 +1,7 @@
 // 客户产品订单模块主人夹具：向共享测试夹具暴露路由保存函数 manualWrite，并封装订单表的测试写入；
 // 别的模块的测试核对订单明细（order_lines）时也经这里。
+import type { SQLInputValue } from 'node:sqlite';
+import { z } from 'zod';
 import { many, one, type Store } from '../../core/server/index.js';
 import { rows } from '../schema/rows.js';
 
@@ -98,3 +100,29 @@ export const productMarkRows = (store: Store) => many(store.db, rows.product_mar
 export function forceProductCode(store: Store, id: number, code: string) {
   store.db.prepare('UPDATE products SET customer_product_code=? WHERE id=?').run(code, id);
 }
+
+/** 抄订单表的一行：自增编号另取，set 里的列换成给的值，算出来的列（建表里 GENERATED 的）不抄；返回新编号 */
+function copySalesRow(store: Store, table: 'orders' | 'order_lines', id: number, set: Record<string, SQLInputValue>) {
+  const columns = many(store.db, z.object({ name: z.string() }), 'PRAGMA table_info(' + table + ')')
+    .map((c) => c.name)
+    .filter((c) => c !== 'id');
+  const values = columns.map((c) => (Object.hasOwn(set, c) ? '?' : c));
+  const params = columns.flatMap((c) => (Object.hasOwn(set, c) ? [set[c]] : []));
+  const sql = `INSERT INTO ${table}(${columns.join(',')}) SELECT ${values.join(',')} FROM ${table} WHERE id=?`;
+  return Number(store.db.prepare(sql).run(...params, id).lastInsertRowid);
+}
+
+/**
+ * 造历史数据（不经订单保存，量读测试把表撑大）：把一张订单和它的全部明细照抄一份，单号后面加 suffix；
+ * 返回新订单编号和新明细编号（和原明细同序）。状态、金额、日期都和原订单一样。
+ */
+export function copyOrder(store: Store, id: number, suffix: string) {
+  const original = orderRow(store, id);
+  if (!original) throw new Error('测试数据：没有订单 ' + id);
+  const copied = copySalesRow(store, 'orders', id, { number: original.number + suffix });
+  const lines = many(store.db, rows.order_lines.pick({ id: true }), 'SELECT id FROM order_lines WHERE order_id=? ORDER BY id', id);
+  return { id: copied, lineIds: lines.map((l) => copySalesRow(store, 'order_lines', l.id, { order_id: copied })) };
+}
+
+/** 整表重算订单合计的那句（给监听 db.prepare 的测试核对“改一张订单不整表改合计”）；写法改了只改这里 */
+export const isWholeOrderTotalsUpdate = (sql: string) => sql.startsWith('UPDATE orders SET total_cents=(SELECT');

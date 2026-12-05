@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { AppError, ConflictError, Store } from '../../core/server/index.js';
 import { InboxService, type InboxOrderTarget } from '../server/service.js';
+import { auditRows, markDeleted, requestRows } from '../../core/tests/core-support-fixture.js';
 import type { ImportedOrder, InboxImportLinks } from '../server/item-orders.js';
 
 const actor = pageActor({ id: 'tester', name: '虚构测试', permissions: ['business:edit'] });
@@ -53,7 +54,7 @@ test('新建订单：订单内容带上请求号交给订单那一步；收件�
     assert.equal(done.item.version, f.mail.version + 1);
     assert.deepEqual(done.item.order, { id: 1, number: 'ZX-虚构-1', archived: false, deleted: false });
     assert.deepEqual(f.inbox.byOrder(1).map((i) => i.id), [f.mail.id]);
-    const trail = f.store.db.prepare("SELECT action, document FROM business_audit WHERE entity='inbox_items'").all();
+    const trail = auditRows(f.store, { entity: 'inbox_items' });
     assert.equal(trail.at(-1)?.action, 'to-order');
     assert.match(String(trail.at(-1)?.document), /ZX-虚构-1/);
   } finally {
@@ -97,7 +98,7 @@ test('订单那一步出错、或建完收件被别处改过：订单和已处�
     assert.throws(() => f.build(f.mail.version, randomUUID(), raced), ConflictError);
     const now = f.inbox.get(f.mail.id);
     assert.deepEqual([now.status, now.version, now.order], ['pending', f.mail.version, null]);
-    assert.equal(f.store.db.prepare("SELECT count(*) n FROM operation_requests WHERE kind='inbox-order'").get()?.n, 0);
+    assert.equal(requestRows(f.store, { kind: 'inbox-order' }).length, 0);
   } finally {
     f.store.close();
   }
@@ -126,9 +127,7 @@ test('不是待处理的不建：忽略的、标为已处理的说明怎么办�
     const toImport = () => f.inbox.toImport(f.mail.id, { kind: 'order', expectedVersion: done.item.version }, actor, imports);
     await assert.rejects(toImport(), /这条收件建了订单 ZX-虚构-1，不用再转入 AI 导入/);
     // 订单永久删除以后（数据管理删除时留墓碑）：说明要先恢复待处理，和改状态的说法一致
-    f.store.db
-      .prepare("INSERT INTO permanent_record_deletions(entity,record_id,deleted_at,actor_id,label) VALUES('orders',1,?,'tester','ZX-虚构-1')")
-      .run('2026-11-06T10:00:00Z');
+    markDeleted(f.store, { entity: 'orders', id: 1, actorId: 'tester', label: 'ZX-虚构-1', at: '2026-11-06T10:00:00Z' });
     await assert.rejects(toImport(), (e: unknown) =>
       e instanceof AppError && e.status === 409 && e.message === '这条收件建过的订单 ZX-虚构-1 已永久删除，要转入 AI 导入请先恢复待处理。');
     assert.deepEqual([uploads, f.made.length], [[], 1]);
