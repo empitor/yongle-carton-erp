@@ -12,8 +12,11 @@ import { InboxService } from '../../modules/inbox/server/index.js';
 import { ImportManager } from '../../modules/import/server/index.js';
 import { z } from 'zod';
 import { confirmCard, lastCard } from '../support/assistant-fixture.js';
-import { count as countOf } from '../../modules/core/server/index.js';
-import { productSchema } from '../../modules/sales/shared/index.js';
+import { runRows } from '../../modules/assistant/tests/assistant-support-fixture.js';
+import { importExecutionRows } from '../../modules/import/tests/import-support-fixture.js';
+import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
+import { forceProductCode } from '../../modules/sales/tests/sales-support-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
 import { imageFixture, docxFixture, xlsxFixture, pdfFixture } from '../support/import-fixtures.js';
 import { createOrderWorkflowFixture, importer as actor } from '../support/assistant-workflow-fixture.js';
 import { startHttp } from '../support/http-fixture.js';
@@ -27,7 +30,6 @@ const at = (value: unknown, ...path: (string | number)[]) =>
 
 // 测的是识别导入流程本身的规矩（开了自动确认；“不点确认就不落库”见 assistant-boundaries.test.ts）
 const fixture = () => createOrderWorkflowFixture(undefined, { agent: { autoConfirm: true } });
-const count = (f: ReturnType<typeof fixture>, sql: string) => countOf(f.store.db, sql);
 /** 工作区的识别内容；还没识别就让测试失败 */
 function draftOf<D>(w: { draft?: D | null }): D {
   assert.ok(w.draft, '工作区还没有识别内容');
@@ -56,7 +58,7 @@ test('聊天附件识别→跨轮改同一份→确认导入；用量计入这�
     assert.equal(task.state, 'awaiting_confirmation');
     assert(f.events.some((e) => e.event === 'effect' && e.data.type === 'navigate' && String(e.data.url).includes(task.workspaceId)));
     // 识别那次的真实用量（假 DeepSeek 每次 150）和对话的用量记在同一份运行记录里
-    const run = f.store.db.prepare('SELECT document FROM assistant_runs ORDER BY rowid DESC LIMIT 1').get();
+    const run = runRows(f.store).at(-1);
     assert.ok(run, '有运行记录');
     const budget = readAs(JSON.parse(String(run.document)), {
       budget: z.looseObject({
@@ -87,8 +89,8 @@ test('聊天附件识别→跨轮改同一份→确认导入；用量计入这�
     await f.send('没问题，确认导入');
     assert.equal(salesWrites(f.store).orders().length, 1);
     assert.equal(f.recognitionCalls(), 1);
-    assert.equal(count(f, 'SELECT COUNT(*) n FROM import_executions'), 1);
-    assert.equal(count(f, 'SELECT COUNT(*) n FROM stock_movements'), 0);
+    assert.equal(importExecutionRows(f.store).length, 1);
+    assert.equal(movementRows(f.store).length, 0);
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
     // 重开（新建一个助手对象）还认得：导入过的读回真实订单，不再是预览
     const reloadedManager = new AssistantManager(f.deps);
@@ -150,7 +152,8 @@ test('JPG、PDF、Word、Excel 附件原件原样交给识别', async () => {
 test('按客户料号匹配产品，之后改数量映射还在；料号对上两个产品时拒绝', async () => {
   const f = fixture();
   try {
-    const product = salesWrites(f.store).createProduct(productSchema.parse({ name: '型号产品', customerProductCode: 'A003' }));
+    const base = businessBase(actor, f.store),
+      product = base.product({ name: '型号产品', customerProductCode: 'A003' });
     const a = await f.manager.attachments.upload(f.thread.id, xlsxFixture(), '采购订单.xlsx', randomUUID(), actor);
     await f.send('识别订单', [a.id]);
     const match = { message: '匹配', toolCalls: [{ name: 'order_import.match', args: { line: 2, productCode: 'A003' } }] };
@@ -161,8 +164,8 @@ test('按客户料号匹配产品，之后改数量映射还在；料号对上�
     f.replies.push(editLine(f, () => line.id, '300'));
     await f.send('第二行数量改成300');
     assert.equal(field(f.current().mapping?.products[line.id], 'id'), product.id);
-    const secondProduct = salesWrites(f.store).createProduct(productSchema.parse({ name: '另一型号产品', customerProductCode: 'A003-TMP' }));
-    f.store.db.prepare("UPDATE products SET customer_product_code='A003' WHERE id=?").run(secondProduct.id);
+    const secondProduct = base.product({ name: '另一型号产品', customerProductCode: 'A003-TMP' });
+    forceProductCode(f.store, secondProduct.id, 'A003');
     f.replies.push(match);
     const result = await f.send('第二行对应A003型号');
     assert.match(result.messages.at(-1)?.text ?? '', /未唯一匹配/);

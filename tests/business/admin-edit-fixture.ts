@@ -6,6 +6,7 @@ import { shipOnDocDate } from '../support/ship-date.js';
 import { applyCorrection, previewCorrection, saveDoc } from '../support/receive-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { actor } from '../support/actor-fixture.js';
+import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 
 export const owner = () => localAdministratorActor({ ...actor, role: 'super_admin' });
 
@@ -64,6 +65,6 @@ export function fixture(store = new Store(':memory:')) {
     const request = { ...v, previewDigest: plan.previewDigest, requestId: randomUUID() };
     return { key, request, result: applyCorrection(ops.store, key, request, who) };
   };
-  const moves = () => store.db.prepare('SELECT * FROM stock_movements ORDER BY rowid').all();
+  const moves = () => movementRows(store);
   return { store, ops, flow, base, supplier, raw, purchase, current, confirm, receive, input, edit, moves };
 }

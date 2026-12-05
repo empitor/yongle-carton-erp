@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { Store, one } from '../../core/server/index.js';
-import { OperationsService } from '../../operations/server/index.js';
+import { movementRow } from '../../operations/tests/stock-changes-fixture.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { FlowService } from '../../flow/server/index.js';
 import { FinanceSettings } from '../server/base/settings.js';
 import { FinanceEvents } from '../server/events/events.js';
@@ -21,8 +22,7 @@ import { FinanceEventHandling } from '../server/events/event-handling.js';
 
 /** 管理员改一条流水（给的数量 delta_units、说明 notes）并留修订记录，再同步财务 */
 function reviseMovement(s: Store, movement: { id: string; itemId: number }, patch: { delta_units?: number; notes?: string }) {
-  const before = s.db.prepare('SELECT * FROM stock_movements WHERE id=?').get(movement.id);
-  assert.ok(before, '盘点流水还在');
+  movementRow(s, movement.id); // 盘点流水还在
   businessChanges(s, maker).reviseMovement(movement.id, patch);
   new FinanceEvents(s).sync(maker);
 }
@@ -33,12 +33,9 @@ const hasCompute = (o: object): o is { compute: () => unknown } => 'compute' in 
 test('算成本前列出要人填的期初和手工入库，填完才能算，算完不再要求', () => {
   const s = new Store(':memory:');
   try {
-    const ops = new OperationsService(s),
-      flow = new FlowService(s);
-    const item = ops.saveItem(
-      { name: '虚构纸板', kind: 'raw', unit: '张', length: 1000, width: 800, dimensionUnit: 'mm' },
-      maker,
-    );
+    const flow = new FlowService(s);
+    const base = businessBase(maker, s);
+    const item = base.raw({ length: 1000, width: 800, dimensionUnit: 'mm' });
     const move = (date: string, quantity: string, version: number) =>
       flow.ops.move(
         item.id,
@@ -47,11 +44,9 @@ test('算成本前列出要人填的期初和手工入库，填完才能算，�
       );
     move('2026-01-20', '10', item.version);
     // 后建、名称排在前面的另一种原材料：期初表按种类、名称排，不按建档先后
-    const pad = ops.saveItem({ name: '虚构垫板', kind: 'raw', unit: '张', length: 900, width: 800, dimensionUnit: 'mm' }, maker);
-    flow.ops.move(
-      pad.id,
-      { action: 'in', quantity: '2', date: '2026-01-21', notes: '虚构手工入库', expectedVersion: pad.version, acknowledged: true, requestId: randomUUID() },
-      maker,
+    const pad = base.raw(
+      { name: '虚构垫板', length: 900, width: 800, dimensionUnit: 'mm' },
+      { quantity: '2', date: '2026-01-21', notes: '虚构手工入库' },
     );
     new FinanceSettings(s).enable(maker, {
       period: '2026-02',
@@ -60,8 +55,7 @@ test('算成本前列出要人填的期初和手工入库，填完才能算，�
       requestId: 'enable',
       rows: [],
     });
-    const version = Number(s.db.prepare('SELECT version FROM stock_items WHERE id=?').get(item.id)?.version);
-    move('2026-02-03', '5', version);
+    move('2026-02-03', '5', flow.ops.items(true, item.id)[0].version);
     const costing = new FinanceCosting(s);
     const need = costing.requirements(maker, { period: '2026-02' });
     assert.equal(need.isStart, true);
@@ -107,7 +101,7 @@ test('已算成本的月份：完工单冲销、管理员改盘点流水，事�
     const item = f.raw();
     f.receive(item);
     const made = f.produce(item, '2026-02-08', '5');
-    const version = Number(f.s.db.prepare('SELECT version FROM stock_items WHERE id=?').get(item.id)?.version);
+    const version = flow.ops.items(true, item.id)[0].version;
     const counted = flow.ops.move(
       item.id,
       { action: 'adjust', quantity: '4', date: '2026-02-20', notes: '虚构盘点', expectedVersion: version, acknowledged: true, requestId: randomUUID() },
@@ -135,7 +129,7 @@ test('已算成本的月份：完工单冲销、管理员改盘点流水，事�
     revise({ notes: '虚构盘点（补说明）' });
     assert.equal(status('stock', counted), 'costed', '只改流水备注不算来源变了');
     // 改了数量：盘点事件有差异，可以核对掉
-    const delta = Number(f.s.db.prepare('SELECT delta_units FROM stock_movements WHERE id=?').get(counted)?.delta_units);
+    const delta = movementRow(f.s, counted).delta_units;
     revise({ delta_units: delta + 1000 });
     assert.equal(status('stock', counted), 'difference');
     const stuck = one(
@@ -181,7 +175,7 @@ test('补登日期在已算成本月份的流水：计入第一个还没算成�
     const item = f.raw();
     f.receive(item);
     f.cost('2026-02');
-    const version = Number(f.s.db.prepare('SELECT version FROM stock_items WHERE id=?').get(item.id)?.version);
+    const version = flow.ops.items(true, item.id)[0].version;
     const late = flow.ops.move(
       item.id,
       { action: 'in', quantity: '5', date: '2026-02-20', notes: '虚构补登', expectedVersion: version, acknowledged: true, requestId: randomUUID() },

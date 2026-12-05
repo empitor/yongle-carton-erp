@@ -1,18 +1,16 @@
-import { rows } from '../support/table-rows.js';
 // 更正完工单（modules/flow/server/correction/correction.ts + production-correction-plan.ts）：超级管理员模式改合格数、报废数、领料；
 // 本机管理员另能改完工日期、产品、生产任务。撤销原单、另出替代单，流水只追加。内存库、虚构数据。
 // 末尾一条守三种更正（到货、送货、完工）同一请求号重发交回的结果和第一次一样。
-import { salesWrites } from '../support/sales-writes.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { type Actor, AppError, count, one, type Store } from '../../modules/core/server/index.js';
+import { type Actor, AppError, type Store } from '../../modules/core/server/index.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
-import { productSchema } from '../../modules/sales/shared/index.js';
 import { businessFixture, clerk, flowFixture } from '../support/flow-fixture.js';
 import { correctionFixture, ofKind } from '../support/receive-fixture.js';
 import { deliveryCorrectionSetup } from '../support/delivery-correction-fixture.js';
+import { movementRow } from '../../modules/operations/tests/stock-changes-fixture.js';
 
 /** 进了超级管理员模式、但不是本机管理员（从域名访问的超级管理员） */
 const superUser = (): Actor =>
@@ -73,13 +71,7 @@ test('完工 1000 已发 800：撤销被拒，更正成 900（领料 100 → 90�
   assert.equal(batches.unmatchedUnits, 0);
   assert.deepEqual(batches.open.map((b) => [b.documentId, b.remaining]), [[rep.id, '100']]);
   // 冲回：成品一笔 -1000、纸板一笔 +100，都按库存品合计
-  const movement = rows.stock_movements.pick({ id: true, item_id: true, delta_units: true, source_id: true, date: true });
-  const row = (id: string) => {
-    const m = one(f.store.db, movement, 'SELECT id,item_id,delta_units,source_id,date FROM stock_movements WHERE id=?', id);
-    assert.ok(m, '流水 ' + id + ' 应在库里');
-    return m;
-  };
-  const reversals = result.movements.reversal.map(row);
+  const reversals = result.movements.reversal.map((id) => movementRow(f.store, id));
   assert.deepEqual(reversals.map((m) => m.delta_units).sort((a, b) => a - b), [-1000000, 100000]);
   const finishedBack = reversals.find((m) => m.item_id === f.finished.id),
     rawBack = reversals.find((m) => m.item_id === f.raw.id);
@@ -116,10 +108,10 @@ test('超计划只提示，“已入库”不算原单自己；加一行衬板�
 
 test('本机管理员换产品（换成品库存）、不挂任务、改完工日期：两个成品库存、任务已入库都对', (t) => {
   const f = setup(t, '300');
-  const other = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构另一款纸箱' }));
+  const other = f.base.product({ name: '虚构另一款纸箱' });
   const plan = f.preview(f.done.id, { productId: other.id, taskId: null, date: '2026-10-26' }, f.actor);
   assert.deepEqual([plan.product.before.name, plan.product.after.name], ['虚构纸箱', '虚构另一款纸箱']);
-  assert.equal(count(f.store.db, 'SELECT count(*) n FROM stock_items WHERE product_id=?', other.id), 0, '预览不建成品库存');
+  assert.equal(f.ops.items(true).filter((i) => i.productId === other.id).length, 0, '预览不建成品库存');
   const result = f.correct(f.done.id, { productId: other.id, taskId: null, date: '2026-10-26' }, f.actor);
   const rep = f.flow.get(result.replacementId, 'production');
   assert.deepEqual([rep.productId, rep.taskId, rep.date, rep.productName], [other.id, null, '2026-10-26', '虚构另一款纸箱']);

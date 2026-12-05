@@ -1,5 +1,7 @@
 // 做完整备份：带上哪些文件、清单记什么、数据库副本整理成单个文件；自动备份的调度、复制到另一个目录和按份数清理。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { actor } from '../../../tests/support/actor-fixture.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, rmSync, existsSync, utimesSync } from 'node:fs';
@@ -22,7 +24,6 @@ import { promptModules } from '../../ai/shared/index.js';
 import { copyAutomaticBackup } from '../server/backup/backup-auto.js';
 import { supportedDatabaseVersions } from '../server/backup/backup-check.js';
 import { APP_VERSION } from '../shared/version.js';
-import { customerSchema } from '../../sales/shared/index.js';
 import { AuthManager } from '../../accounts/server/index.js';
 import { InboxService } from '../../inbox/server/index.js';
 import { ImportManager } from '../../import/server/index.js';
@@ -110,7 +111,7 @@ test('完整备份带上账号、收件箱原件、识别工作区，不带运�
     data = join(dir, 'data');
   try {
     const store = new Store(join(data, 'erp.sqlite'));
-    salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构备份客户' }));
+    businessBase(actor, store).customer({ name: '虚构备份客户' });
     const file = { name: '虚构附件.bin', mime: 'application/octet-stream', bytes: new Uint8Array([1, 2, 3]) };
     const inboxId = Number(
       new InboxService(store, ImportManager.importRecords(store)).ingest({ channel: 'manual', externalId: 'fictional-inbox', kind: 'file', receivedAt: '2026-11-05T10:00:00Z', file }).id,
@@ -170,7 +171,7 @@ test('备份里的数据库副本都是回滚日志模式：只读校验、恢�
   const sidecars = (root: string) => Object.keys(files(root)).filter((name) => /-(wal|shm|journal)$/.test(name));
   try {
     const store = new Store(join(data, 'erp.sqlite'));
-    salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构备份客户' }));
+    businessBase(actor, store).customer({ name: '虚构备份客户' });
     const auth = new AuthManager(join(data, 'security', 'users.sqlite'));
     // 一个没人登记的 WAL 模式数据库文件：备份照样复制，副本也要切成回滚日志
     mkdirSync(join(data, 'misc'));

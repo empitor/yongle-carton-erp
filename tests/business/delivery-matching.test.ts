@@ -31,7 +31,7 @@ function setup(unit?: string, specification = '虚构纸箱A-300x200x150') {
     { quantity: '1000', date: '2026-11-09' },
   );
   const item = () => flow.ops.views.items(true, stock.id)[0];
-  return { store, ops, flow, check: base.check, customer, product, order, item };
+  return { store, ops, flow, base, check: base.check, customer, product, order, item };
 }
 
 test('订单规格只写了产品名称时不拿它和库存规格比对；写了别的规格仍要一致', () => {
@@ -46,7 +46,7 @@ test('“个”就是“只”：订单、库存品、生产任务写“个”�
   const f = setup('个');
   assert.equal(salesWrites(f.store).order(f.order.id)?.lines[0].unit, '只');
   // 成品一定关联产品，一个产品一个成品库存
-  const [productB, productC] = ['虚构成品B', '虚构成品C'].map((name) => salesWrites(f.store).createProduct(productSchema.parse({ name })));
+  const [productB, productC] = ['虚构成品B', '虚构成品C'].map((name) => f.base.product({ name }));
   const finished = f.ops.saveItem({ name: '虚构成品B', kind: 'finished', unit: '个', productId: productB.id }, actor);
   assert.equal(finished.unit, '只');
   const blank = f.ops.saveItem({ name: '虚构成品C', kind: 'finished', productId: productC.id }, actor);

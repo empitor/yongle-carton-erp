@@ -4,20 +4,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store } from '../../modules/core/server/index.js';
 import { createApp } from '../../server/app.js';
-import { OperationsService } from '../../modules/operations/server/index.js';
-import { FlowService } from '../../modules/flow/server/index.js';
+import { businessBase } from '../support/business-base-fixture.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { listen, testProblems } from '../support/http-fixture.js';
 
 const actor = pageActor({ id: 'movement-no-sort', name: '虚构仓管', permissions: ['business:edit'] });
 
 test('流水列表带了 sort（哪怕是不认识的值）也照常回答，仍按业务日期新的在前', async () => {
-  const store = new Store(':memory:'),
-    ops = new OperationsService(store),
-    flow = new FlowService(store);
-  const item = ops.saveItem({ name: '虚构纸板', kind: 'raw', unit: '张' }, actor);
+  const base = businessBase(actor),
+    { store, ops, flow } = base;
+  const item = base.raw({ name: '虚构纸板' });
   for (const [date, notes] of [['2026-10-05', '虚构早'], ['2026-10-07', '虚构晚']]) {
     const current = ops.items(true, item.id)[0];
     flow.ops.move(item.id, { expectedVersion: current.version, requestId: randomUUID(), action: 'in', quantity: '1', date, notes, acknowledged: true }, actor);

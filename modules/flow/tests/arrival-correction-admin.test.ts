@@ -7,7 +7,9 @@ import { flowFixture, clerk, localAdmin } from '../../../tests/support/flow-fixt
 import { errorMessage } from '../../core/shared/index.js';
 import { correctionFixture, ofKind, orderedPurchase, saveDoc } from '../../../tests/support/receive-fixture.js';
 import { documentCorrections } from '../server/index.js';
-import { AppError, count, type Actor } from '../../core/server/index.js';
+import { AppError, type Actor } from '../../core/server/index.js';
+import { operationsReads } from '../../operations/server/index.js';
+import { assignPurchaseToBatch, movementRows, revisionRows } from '../../operations/tests/stock-changes-fixture.js';
 import type { flowForAssistant } from '../shared/index.js';
 import type { z } from 'zod';
 
@@ -117,8 +119,7 @@ test('本机管理员更正时新挂上的采购明细照样查状态：同一�
       clerk,
     );
     // 两张采购单并在同一份订货单里，再把后一张取消
-    f.store.db.prepare('DELETE FROM order_batch_purchases WHERE purchase_id=?').run(other.id);
-    f.store.db.prepare('INSERT INTO order_batch_purchases(batch_id,purchase_id) VALUES(?,?)').run(batchId, other.id);
+    assignPurchaseToBatch(f.store, batchId, other.id);
     const current = f.ops.views.purchases(true, other.id)[0];
     f.ops.savePurchase({ ...current, status: '已取消', version: current.version }, clerk, other.id);
     assert.throws(
@@ -130,7 +131,7 @@ test('本机管理员更正时新挂上的采购明细照样查状态：同一�
       { supplierId: f.supplier.id, status: '待订货', orderDate: '2026-10-01', lines: [{ ...f.raw, stockItemId: f.raw.id, quantity: '300', unitPrice: '2', priceBasis: 'quantity' }] },
       clerk,
     );
-    f.store.db.prepare('INSERT INTO order_batch_purchases(batch_id,purchase_id) VALUES(?,?)').run(batchId, draft.id);
+    assignPurchaseToBatch(f.store, batchId, draft.id);
     assert.throws(
       () => f.correct(f.arrivalId, [{ index: 0, quantity: '600', purchaseLineId: draft.lines[0].id }], admin),
       /正常已订货的?采购单/,
@@ -154,8 +155,7 @@ test('本机管理员删一行、换挂同一订货单里的采购明细：撤�
       lines: [l0, l1].map((l) => ({ stockId: f.raw.id, purchaseLineId: l.id, item: { name: f.raw.name, unit: '张' }, quantity: '5', unitPrice: '2', priceBasis: 'quantity' })),
     }, clerk);
     const a = f.base.check(draft, {}, clerk);
-    const moves = (id: number) =>
-      f.store.db.prepare("SELECT * FROM stock_movements WHERE source_kind='flow_arrival' AND source_id=? ORDER BY rowid").all(String(id));
+    const moves = (id: number) => movementRows(f.store, { sourceKind: 'flow_arrival' }).filter((m) => m.source_id === String(id));
     const received = () => p.current().lines.map((l) => l.receivedQuantity);
     const original = moves(a.id);
     const correct = (id: number, lines: CorrectionLines, who: Actor) => {
@@ -174,11 +174,11 @@ test('本机管理员删一行、换挂同一订货单里的采购明细：撤�
     const second = correct(replacement, [{ index: 0, quantity: '5', purchaseLineId: l0.id }], admin);
     assert.deepEqual(received(), ['5', '0']);
     assert.deepEqual(
-      f.store.db.prepare('SELECT received_units FROM purchase_lines ORDER BY id').all().map((r) => Number(r.received_units)),
+      operationsReads.purchaseLineReceived(f.store.db).map((r) => Number(r.received_units)),
       [5000, 0],
       '已到货缓存按有效单据重算',
     );
-    assert.equal(count(f.store.db, 'SELECT count(*) n FROM stock_movement_revisions'), 0);
+    assert.equal(revisionRows(f.store).length, 0);
     assert.equal(f.ops.balance(f.raw.id), 5000);
     assert.equal(f.flow.get(Number(second.replacementFlowId)).correctionOf, replacement);
   } finally {
@@ -191,7 +191,7 @@ test('本机管理员更正也守登记的规矩：换成另一张到货单已�
   try {
     const admin = localAdmin();
     const loose = f.arrive('虚构送货单-02', '20');
-    const other = f.ops.saveItem({ name: '虚构纸板乙', kind: 'raw', unit: '张' }, clerk);
+    const other = f.base.raw({ name: '虚构纸板乙' });
     const before = [f.moves().length, f.balance(), f.flow.list('arrival').length];
     const same = [{ index: 0, quantity: '1000' }];
     assert.throws(

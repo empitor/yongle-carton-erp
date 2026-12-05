@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ZodError } from 'zod';
 import { Store } from '../../core/server/index.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 import { FinanceParties } from '../server/parties/parties.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { FinanceReports, FinanceInfoPending } from '../server/reports/reports.js';
@@ -294,11 +295,7 @@ test('收付计划和现结优惠：按分期预测、优惠期内收款扣优�
       reason: '虚构约定',
     });
     assert.equal(result.due_date, '2026-06-25');
-    assert.ok(
-      s.db
-        .prepare("SELECT id FROM business_audit WHERE action='due_change' AND record_id=?")
-        .get(o.id),
-    );
+    assert.ok(auditRows(s, { action: 'due_change', recordId: o.id }).length);
   } finally {
     s.close();
   }

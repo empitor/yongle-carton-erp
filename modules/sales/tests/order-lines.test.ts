@@ -8,14 +8,17 @@ import KindRecords from '../web/KindRecords.js';
 import OrderLinesView from '../web/OrderLinesView.js';
 import { productPrice } from '../shared/product-details.js';
 import { Store } from '../../core/server/index.js';
-import { customerSchema, orderSchema, productSchema } from '../shared/index.js';
+import { orderSchema } from '../shared/index.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { actor } from '../../../tests/support/actor-fixture.js';
 
 test('明细换了产品：名称跟着新产品的档案走，不收补丁里带的旧名称；产品没换时照旧用给的名称', () => {
   const s = new Store(':memory:');
   try {
-    const c = salesWrites(s).createCustomer(customerSchema.parse({ name: '虚构客户' })),
-      a = salesWrites(s).createProduct(productSchema.parse({ name: '虚构箱A' })),
-      b = salesWrites(s).createProduct(productSchema.parse({ name: '虚构箱B' }));
+    const base = businessBase(actor, s),
+      c = base.customer(),
+      a = base.product({ name: '虚构箱A' }),
+      b = base.product({ name: '虚构箱B' });
     let order = salesWrites(s).saveOrder(
       orderSchema.parse({
         customerId: c.id,
@@ -51,8 +54,9 @@ test('明细换了产品：名称跟着新产品的档案走，不收补丁里�
 test('订单拒收重复、外来明细编号，保存失败后原明细不变', () => {
   const s = new Store(':memory:');
   try {
-    const c = salesWrites(s).createCustomer(customerSchema.parse({ name: '虚构客户' }));
-    const p = salesWrites(s).createProduct(productSchema.parse({ name: '虚构纸箱' }));
+    const base = businessBase(actor, s);
+    const c = base.customer();
+    const p = base.product();
     const input = orderSchema.parse({
       customerId: c.id, orderDate: '2026-10-01', deliveryDate: '2026-10-25', status: '已确认',
       lines: [{ productId: p.id, quantity: 10, unitPriceCents: 130 }],
@@ -73,8 +77,9 @@ test('订单拒收重复、外来明细编号，保存失败后原明细不变',
 test('明细的名称、规格、备注原样存回（长名称、多行）；改订单时这一行没带名称、备注就沿用原来的，带了空串的清空', () => {
   const s = new Store(':memory:');
   try {
-    const c = salesWrites(s).createCustomer(customerSchema.parse({ name: '虚构客户' })),
-      p = salesWrites(s).createProduct(productSchema.parse({ name: '档案通用名' }));
+    const base = businessBase(actor, s),
+      c = base.customer(),
+      p = base.product({ name: '档案通用名' });
     const texts = { productName: '原订单存货名：加长纸箱' + '纸'.repeat(180), specification: '600 × 300 × 200 mm\n客户型号 ABC', notes: '每捆20只\n特殊说明：防潮包装' };
     let order = salesWrites(s).saveOrder(
       orderSchema.parse({ customerId: c.id, orderDate: '2026-10-01', deliveryDate: '2026-10-25', status: '已确认', lines: [{ productId: p.id, quantity: 1000, unitPriceCents: 130, ...texts }] }),

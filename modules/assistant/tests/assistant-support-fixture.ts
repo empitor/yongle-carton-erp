@@ -1,10 +1,11 @@
 import '../../../shared/business-pages/index.js';
 import { z } from 'zod';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store, ProblemLog } from '../../core/server/index.js';
+import { Store, ProblemLog, count, many } from '../../core/server/index.js';
+import { rows as tableRows } from '../schema/rows.js';
 import { RunLog } from '../../system/server/index.js';
 import { PromptPresetManager } from '../../ai/server/index.js';
 import { AssistantManager, type AssistantDeps } from '../server/manager.js';
@@ -225,4 +226,107 @@ export async function confirmCard(f: { manager: AssistantManager }, view: Thread
   const plan = lastCard(view, index);
   const digest = cardDigest(plan);
   return f.manager.execute(plan.id, { acknowledged: true, ...(digest ? { deletionDigest: digest } : {}) }, who, binding);
+}
+
+// 下面几样给别的模块的测试直接造、核对助手的表（assistant_threads / assistant_runs / assistant_previews），不经对话
+/** 直接造一个会话（document 默认空对象），返回会话编号 */
+export function seedThread(store: Store, thread: { userId: string; id?: string; title?: string; at?: string }) {
+  const id = thread.id ?? randomUUID(),
+    at = thread.at ?? new Date().toISOString();
+  store.db
+    .prepare('INSERT INTO assistant_threads(id,user_id,title,created_at,updated_at,document) VALUES(?,?,?,?,?,?)')
+    .run(id, thread.userId, thread.title ?? '虚构对话', at, at, '{}');
+  return id;
+}
+
+/** 直接改会话标题（不动更新时间） */
+export function renameThread(store: Store, id: string, title: string) {
+  store.db.prepare('UPDATE assistant_threads SET title=? WHERE id=?').run(title, id);
+}
+
+/** 直接造一轮已结束的对话记录（state 如 completed、failed；document 是这一轮的明细，按 JSON 存） */
+export function seedRun(store: Store, run: { threadId: string; userId: string; state: string; document?: unknown; at?: string }) {
+  store.db
+    .prepare('INSERT INTO assistant_runs(id,thread_id,user_id,state,created_at,document) VALUES(?,?,?,?,?,?)')
+    .run(randomUUID(), run.threadId, run.userId, run.state, run.at ?? new Date().toISOString(), JSON.stringify(run.document ?? {}));
+}
+
+/** 对话记录（assistant_runs）全部列，按写入顺序 */
+export const runRows = (store: Store) => many(store.db, tableRows.assistant_runs, 'SELECT * FROM assistant_runs ORDER BY rowid');
+
+/** 确认卡片的预览（assistant_previews）全部列，按写入顺序；result 不是 null 的是已执行过的 */
+export const previewRows = (store: Store) =>
+  many(store.db, tableRows.assistant_previews, 'SELECT * FROM assistant_previews ORDER BY rowid');
+
+// 下面几样给别的模块的测试直接造、核对消息、附件、待确认卡片和助手审计（assistant_messages / assistant_attachments /
+// assistant_message_attachments / assistant_previews / assistant_audit），不经对话和上传
+/** 直接存一张待确认的卡片（document 是 { plan, stamp } 这类内容，摘要按内容文字算；默认 10 分钟后过期），返回卡片编号 */
+export function seedPreview(store: Store, preview: { threadId: string; userId: string; binding: string; document?: unknown; expiresAt?: number }) {
+  const id = randomUUID(),
+    document = JSON.stringify(preview.document ?? {});
+  store.db
+    .prepare('INSERT INTO assistant_previews(id,thread_id,user_id,session_binding,expires_at,digest,document,result) VALUES(?,?,?,?,?,?,?,NULL)')
+    .run(id, preview.threadId, preview.userId, preview.binding, preview.expiresAt ?? Date.now() + 600000, createHash('sha256').update(document).digest('hex'), document);
+  return id;
+}
+
+/** 直接存一个附件（bytes 给 null 是内容已清掉的；摘要按内容算，没内容时是虚构的 64 位十六进制），返回附件编号 */
+export function seedAttachment(
+  store: Store,
+  file: { threadId: string; userId: string; name: string; mime: string; kind: 'image' | 'pdf' | 'office' | 'text'; size: number; bytes: Uint8Array | null; at?: string },
+) {
+  const id = randomUUID(),
+    sha256 = file.bytes ? createHash('sha256').update(file.bytes).digest('hex') : 'f'.repeat(64);
+  store.db
+    .prepare(
+      'INSERT INTO assistant_attachments(id,thread_id,user_id,upload_id,name,size,mime,kind,sha256,metadata,bytes,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+    )
+    .run(id, file.threadId, file.userId, randomUUID(), file.name, file.size, file.mime, file.kind, sha256, '{}', file.bytes, file.at ?? new Date().toISOString());
+  return id;
+}
+
+/** 直接存一条消息（document 默认空对象），带上几个附件；返回消息编号 */
+export function seedMessage(store: Store, message: { threadId: string; role: 'user' | 'assistant'; text: string; attachmentIds?: readonly string[] }) {
+  const id = randomUUID();
+  store.db
+    .prepare('INSERT INTO assistant_messages(id,thread_id,role,text,document,created_at) VALUES(?,?,?,?,?,?)')
+    .run(id, message.threadId, message.role, message.text, '{}', new Date().toISOString());
+  for (const attachment of message.attachmentIds ?? [])
+    store.db.prepare('INSERT INTO assistant_message_attachments(message_id,attachment_id) VALUES(?,?)').run(id, attachment);
+  return id;
+}
+
+/** 一个会话的消息（assistant_messages）全部列，按先后；含界面上不显示的（如卡片作废的说明），document 是 JSON 文字 */
+export const messageRows = (store: Store, threadId: string) =>
+  many(store.db, tableRows.assistant_messages, 'SELECT * FROM assistant_messages WHERE thread_id=? ORDER BY seq', threadId);
+
+/** 附件（assistant_attachments）除内容外的全部列，按上传先后；条数用 .length */
+export const attachmentRows = (store: Store) => {
+  const row = tableRows.assistant_attachments.omit({ bytes: true });
+  return many(store.db, row, 'SELECT ' + Object.keys(row.shape).join(',') + ' FROM assistant_attachments ORDER BY seq');
+};
+
+/** 一个会话在会话、消息、附件、卡片、运行记录这几张表里还剩几行（删会话后核对清干净了） */
+export function threadLeftovers(store: Store, threadId: string) {
+  const left = (table: 'assistant_messages' | 'assistant_attachments' | 'assistant_previews' | 'assistant_runs') =>
+    count(store.db, 'SELECT COUNT(*) FROM ' + table + ' WHERE thread_id=?', threadId);
+  return {
+    assistant_threads: count(store.db, 'SELECT COUNT(*) FROM assistant_threads WHERE id=?', threadId),
+    assistant_messages: left('assistant_messages'),
+    assistant_attachments: left('assistant_attachments'),
+    assistant_previews: left('assistant_previews'),
+    assistant_runs: left('assistant_runs'),
+  };
+}
+
+/** 助手审计（assistant_audit）全部列，按编号；只要某个会话、某个工具的给条件。条数用 .length */
+export function assistantAuditRows(store: Store, filter: { threadId?: string; tool?: string } = {}) {
+  return many(store.db, tableRows.assistant_audit, 'SELECT * FROM assistant_audit ORDER BY id').filter(
+    (r) => (filter.threadId === undefined || r.thread_id === filter.threadId) && (filter.tool === undefined || r.tool === filter.tool),
+  );
+}
+
+/** 附件的本地原件没了（assistant_attachments.bytes 清成 NULL，附件那一行留着）：测“原件没了不重传” */
+export function dropAttachmentBytes(store: Store, id: string) {
+  store.db.prepare('UPDATE assistant_attachments SET bytes=NULL WHERE id=?').run(id);
 }

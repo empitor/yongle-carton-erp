@@ -1,4 +1,3 @@
-import { rows } from '../../../tests/support/table-rows.js';
 // 本机管理员的“数据管理”（modules/admin/server/data-management-service.ts）：谁能用、改的版本幂等、新建模板、读记录和列表显示。
 // 删除不在数据管理命令里（data-management-delete.test.ts）。
 import { sales } from '../../sales/server/index.js';
@@ -6,13 +5,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z, ZodError } from 'zod';
-import { AppError, count, isLocalAdministrator, one, type Actor } from '../../core/server/index.js';
+import { AppError, isLocalAdministrator, type Actor } from '../../core/server/index.js';
 import { OperationsService } from '../../operations/server/index.js';
 import { FlowService } from '../../flow/server/index.js';
 import { recordStatus } from '../web/record-refs.js';
 import { basics, command, firstResult } from '../../../tests/support/data-management-fixture.js';
 import { superActor, actor } from '../../../tests/support/actor-fixture.js';
 import { must } from '../../../tests/support/read-result.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { flowDocumentRow, flowDocumentRows, flowRefRows } from '../../flow/tests/flow-changes-fixture.js';
 
 
 test('本机管理员的能力不能由普通对象属性伪造；普通账号、超级管理员模式都用不了数据管理', () => {
@@ -109,9 +110,9 @@ test('数据管理新建模板不预填数量、单价和交货日期：漏填�
 });
 test('数据管理改库存品：原材料单位只有张，本机管理员也改不了别的单位；数据管理命令里没有出入库（走库存页同一个窗口）', () => {
   const f = basics(),
-    ops = new OperationsService(f.store);
+    { ops, raw } = businessBase(f.who, f.store);
   try {
-    const item = ops.saveItem({ name: '虚构原料', kind: 'raw', unit: '张' }, f.who);
+    const item = raw({ name: '虚构原料' });
     assert.throws(() => f.service.execute(command('stock_items', 'update', [item], { unit: '平方米' }), f.who, 's'), /只有“张”/);
     assert.throws(
       () => f.service.execute(command('stock_items', 'move', [item], { action: 'adjust', quantity: '1', date: '2026-10-27', notes: '虚构' }), f.who, 's'),
@@ -130,9 +131,9 @@ const adjust = (flow: FlowService, item: { id: number; version: number }, who: A
 test('数据管理里的库存品：读的时候带上用没用过（只补显示用的 record），用过的改种类、改关联产品在编辑窗里是只读的', () => {
   const f = basics();
   try {
-    const ops = new OperationsService(f.store);
-    const unused = ops.saveItem({ name: '虚构没用过的纸板', kind: 'raw', unit: '张' }, actor);
-    const moved = ops.saveItem({ name: '虚构用过的纸板', kind: 'raw', unit: '张' }, actor);
+    const base = businessBase(actor, f.store);
+    const unused = base.raw({ name: '虚构没用过的纸板' });
+    const moved = base.raw({ name: '虚构用过的纸板' });
     adjust(new FlowService(f.store), moved, f.who);
     const rows = f.service.list('stock_items', f.who).records;
     const row = (id: number) => must(rows.find((r) => r.record.id === id), '库存品 ' + id);
@@ -156,15 +157,15 @@ test('数据管理里的库存品：读的时候带上用没用过（只补显�
 test('库存品用没用过：数据管理列表、单据流转的 usage（StockViews）和“被单据关联”（flow_refs.stock_id）是同一个判断，批量版一次查齐', () => {
   const f = basics();
   try {
-    const ops = new OperationsService(f.store),
-      flow = new FlowService(f.store);
-    const supplier = ops.saveSupplier({ name: '虚构用量供应商' }, actor);
-    const raw = (name: string) => ops.saveItem({ name, kind: 'raw', unit: '张' }, actor);
+    const base = businessBase(actor, f.store),
+      { ops, flow } = base;
+    const supplier = base.supplier({ name: '虚构用量供应商' });
+    const raw = (name: string) => base.raw({ name });
     const unused = raw('虚构没用过'),
       moved = raw('虚构有流水也被引用'),
       purchased = raw('虚构被采购引用'),
       referenced = raw('虚构被单据引用'),
-      finished = ops.saveItem({ name: '虚构成品', kind: 'finished', unit: '只', productId: f.product.id }, actor);
+      finished = base.finished(f.product, { name: '虚构成品' });
     adjust(flow, moved, f.who);
     ops.savePurchase(
       {
@@ -193,7 +194,7 @@ test('库存品用没用过：数据管理列表、单据流转的 usage（Stock
       '有流水优先算 moved；只被采购明细或单据引用算 referenced',
     );
     assert.deepEqual(
-      ids.map((id) => !!f.store.db.prepare('SELECT 1 FROM flow_refs WHERE stock_id=? LIMIT 1').get(id)),
+      ids.map((id) => flowRefRows(f.store, { stockId: id }).length > 0),
       [false, true, false, true, false],
       '被单据引用就是 flow_refs.stock_id 有它',
     );
@@ -243,10 +244,10 @@ test('数据管理列表的状态列按界面叫法：单据不显示 draft、co
 test('数据管理列表：待入库、已取消的到货单也显示供应商名（读的时候批量补，单据内容不改）', () => {
   const f = basics();
   try {
-    const ops = new OperationsService(f.store),
-      flow = new FlowService(f.store);
-    const supplier = ops.saveSupplier({ name: '虚构列表供应商' }, actor);
-    const raw = ops.saveItem({ name: '虚构列表纸板', kind: 'raw', unit: '张' }, actor);
+    const base = businessBase(actor, f.store),
+      { flow } = base;
+    const supplier = base.supplier({ name: '虚构列表供应商' });
+    const raw = base.raw({ name: '虚构列表纸板' });
     const arrival = (reference: string) =>
       flow.save(
         'arrival',
@@ -258,7 +259,7 @@ test('数据管理列表：待入库、已取消的到货单也显示供应商�
     flow.cancel(cancelled.id, { version: cancelled.version, reason: '虚构取消', acknowledged: true }, f.who);
     const storedDoc = z.looseObject({ supplierName: z.string().optional() });
     const stored = (id: number) =>
-      storedDoc.parse(JSON.parse(must(one(f.store.db, rows.flow_documents.pick({ document: true }), 'SELECT document FROM flow_documents WHERE id=?', id), '单据 ' + id).document));
+      storedDoc.parse(JSON.parse(must(flowDocumentRow(f.store, id), '单据 ' + id).document));
     assert.equal(stored(pending.id).supplierName, undefined, '待入库的到货单库里还没记供应商名');
     const listed = f.service.list('arrival', f.who).records;
     for (const id of [pending.id, cancelled.id]) {
@@ -293,8 +294,7 @@ test('数据管理读记录直接调用：列表每条给显示用的 record 和
 test('数据管理不能新建完工单：登记完工只有“登记完工”一个入口；已有的完工单照样能改', () => {
   const f = basics();
   try {
-    const ops = new OperationsService(f.store);
-    const raw = ops.saveItem({ name: '虚构开发纸板', kind: 'raw', unit: '张' }, f.who);
+    const raw = businessBase(f.who, f.store).raw({ name: '虚构开发纸板' });
     assert.throws(
       () =>
         f.service.execute(
@@ -304,7 +304,7 @@ test('数据管理不能新建完工单：登记完工只有“登记完工”�
         ),
       (e: unknown) => e instanceof AppError && e.status === 409 && /登记完工请到生产页用“登记完工”/.test(e.message),
     );
-    assert.equal(count(f.store.db, "SELECT COUNT(*) FROM flow_documents WHERE kind='production'"), 0);
+    assert.equal(flowDocumentRows(f.store, { kind: 'production' }).length, 0);
   } finally {
     f.store.close();
   }

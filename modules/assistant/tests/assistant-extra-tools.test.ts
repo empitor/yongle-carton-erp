@@ -3,6 +3,12 @@
 // 内存库或临时目录、虚构数据。
 import { MarkService } from '../../sales/server/index.js';
 import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { inboxItemRows, seedConvertedItem } from '../../inbox/tests/inbox-support-fixture.js';
+import { seedWorkspaceImport } from '../../import/tests/import-support-fixture.js';
+import { tamperReceivedUnits } from '../../operations/tests/stock-changes-fixture.js';
+import { flowChanges } from '../../flow/tests/flow-changes-fixture.js';
+import { operationsReads } from '../../operations/server/index.js';
 import { z } from 'zod';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +17,7 @@ import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { assistantDeps, assistantFixture, confirmCard, makeSettings, systemDeps } from '../../../tests/support/assistant-fixture.js';
-import { Store, count, type Actor, localAdministratorActor } from '../../core/server/index.js';
+import { Store, type Actor, localAdministratorActor } from '../../core/server/index.js';
 import { toolCatalog } from '../server/tool-catalog.js';
 import { builtinPluginFor } from '../server/plugins.js';
 import { AssistantExtraTools } from '../server/extra-tools.js';
@@ -21,7 +27,7 @@ import type { WorkflowContext } from '../server/order-import-state.js';
 import { field } from '../server/chat/result-fields.js';
 import { documentInboxTools } from '../server/tools/documents-inbox.js';
 import { resetPreview, systemBackup, systemCheck, systemStatus } from '../server/tools/system.js';
-import { customerSchema, orderSchema, productSchema } from '../../sales/shared/index.js';
+import { orderSchema } from '../../sales/shared/index.js';
 import type { AssistantAttachment } from '../shared/index.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { clerk, flowFixture } from '../../../tests/support/flow-fixture.js';
@@ -135,7 +141,7 @@ test('收件箱：手动添加文字和附件，不给内容就报错；列表�
     const attached = readAs(await tools.call('inbox.add', {}, context), {});
     assert.ok(attached.id);
     await assert.rejects(tools.call('inbox.add', {}, ctx()));
-    assert.equal(count(store.db, 'SELECT COUNT(*) FROM inbox_items'), 2);
+    assert.equal(inboxItemRows(store).length, 2);
     const long = '虚'.repeat(250);
     const added = readAs(await tools.call('inbox.add', { text: long }, ctx()), { id: z.number() });
     const readCtx = inboxReadContext(store);
@@ -154,10 +160,10 @@ test('收件箱：手动添加文字和附件，不给内容就报错；列表�
 test('收件箱：转订单（AI）导入出的订单，助手读一条、读列表都看得到单号（和页面同一个读法，按导入记录查）', () => {
   const store = new Store(':memory:');
   try {
-    const writes = salesWrites(store);
-    const customer = writes.createCustomer(customerSchema.parse({ name: '虚构客户' })),
-      product = writes.createProduct(productSchema.parse({ name: '虚构纸箱' }));
-    const order = writes.saveOrder(
+    const base = businessBase(actor, store);
+    const customer = base.customer({ name: '虚构客户' }),
+      product = base.product({ name: '虚构纸箱' });
+    const order = salesWrites(store).saveOrder(
       orderSchema.parse({
         customerId: customer.id,
         orderDate: '2026-12-04',
@@ -167,18 +173,8 @@ test('收件箱：转订单（AI）导入出的订单，助手读一条、读列
       }),
     );
     // 转进 AI 导入的收件，和那份工作区正式导入时写下的导入记录（只造读的人要的几项）
-    const mail = Number(
-      store.db
-        .prepare(
-          `INSERT INTO inbox_items(channel,external_id,kind,text,status,converted_kind,converted_ref,handled_by,handled_at,received_at,created_at)
-           VALUES('manual','fictional-ai','text','虚构客户要纸箱','converted','order','ws-fictional','tester','2026-12-04T08:00:00Z','2026-12-04T08:00:00Z','2026-12-04T08:00:00Z')`,
-        )
-        .run().lastInsertRowid,
-    );
-    store.db
-      .prepare('INSERT INTO import_executions(id,source_id,file_hash,fingerprint,order_id,actor_id,created_at,document) VALUES(?,?,?,?,?,?,?,?)')
-      .run('fictional-execution', 'ws-fictional', 'fictional-hash', 'fictional-fp', order.id, 'tester', '2026-12-04T09:00:00Z',
-        JSON.stringify({ orderId: order.id, orderNumber: order.number }));
+    const mail = seedConvertedItem(store, 'order', 'ws-fictional', '虚构客户要纸箱');
+    seedWorkspaceImport(store, 'ws-fictional', order);
     const inboxList = documentInboxTools.find((d) => d.name === 'inbox.list');
     const read = (args: unknown) => inboxList?.check(args).read?.(inboxReadContext(store), actor);
     const expected = { id: order.id, number: order.number, archived: false, deleted: false };
@@ -192,7 +188,7 @@ test('收件箱：转订单（AI）导入出的订单，助手读一条、读列
 test('唛头：挂到产品、从产品上移除；只影响唛头（聊天里这两件事都先出确认卡片，见 assistant-boundaries）', async () => {
   const store = new Store(':memory:');
   try {
-    const product = salesWrites(store).createProduct(productSchema.parse({ name: '虚构箱' }));
+    const product = businessBase(actor, store).product({ name: '虚构箱' });
     const { tools, context } = attachedFile(store, { name: '虚构唛头.png', ...pngInfo });
     const added = readAs(await tools.call('marks.add', { productId: product.id }, context), { id: z.number() });
     const service = new MarkService(store);
@@ -252,7 +248,10 @@ test('体检带上库存一致性核对：照常到货不报；已到货缓存�
     const deps = systemDeps(f.store);
     assert.equal(systemCheck(deps).healthy, true);
     const lineId = p.purchase.lines[0].id;
-    f.store.db.prepare('UPDATE purchase_lines SET received_units=1000 WHERE id=?').run(lineId);
+    const received = () => operationsReads.purchaseLineReceived(f.store.db, [p.purchase.id]).find((l) => l.id === lineId)?.received_units;
+    assert.equal(received(), 400_000);
+    // 已到货缓存从 400 张改成 1 张（千分整数；这张采购单只有这一条明细）
+    tamperReceivedUnits(f.store, [p.purchase.id], 1000 - 400_000);
     const check = systemCheck(deps);
     assert.equal(check.healthy, false);
     assert.deepEqual(check.problems, ['采购单 ' + p.purchase.number + ' 的' + f.raw.name + '已到货记 1 张，按到货单算 400 张']);
@@ -261,9 +260,9 @@ test('体检带上库存一致性核对：照常到货不报；已到货缓存�
       bookQuantity: 0, bookValue: 0, bookOddities: 0,
     });
     assert.match(check.message, /^发现 1 个问题。/);
-    assert.equal(count(f.store.db, 'SELECT received_units FROM purchase_lines WHERE id=?', lineId), 1000, '只报不修');
+    assert.equal(received(), 1000, '只报不修');
     // 到货单内容坏了：体检照样出结果，库存核对报“没做完”，完整性这些照常
-    f.store.db.prepare("UPDATE flow_documents SET document=json_set(document,'$.lines[0].quantity','虚构坏数') WHERE id=?").run(arrival.id);
+    flowChanges(f.store, clerk).tamper('flow_documents', arrival.id, '$.lines[0].quantity', '虚构坏数');
     const broken = systemCheck(deps);
     assert.deepEqual(broken.problems, ['库存一致性核对没做完：到货单 ' + arrival.number + ' 的内容读不出来，采购已到货没有核对']);
     assert.deepEqual(broken.integrity, ['ok']);

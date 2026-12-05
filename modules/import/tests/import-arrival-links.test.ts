@@ -21,6 +21,8 @@ import { workspaceRecord } from '../../../tests/support/import-fixtures.js';
 import type { Workspace } from '../server/workspace-document.js';
 import { importTaskStates } from '../shared/order-draft.js';
 import { asDraft, testImports } from '../../../tests/support/order-import-fixture.js';
+import { markArchived } from '../../core/tests/core-support-fixture.js';
+import { dropFlowDocument, flowChanges, rawSource } from '../../flow/tests/flow-changes-fixture.js';
 
 const aes = randomBytes(32);
 
@@ -63,34 +65,22 @@ const draft = () => asDraft();
 
 function seedDocuments(store: Store) {
   let numbering = 0;
-  const insertDoc = (kind: string, status: string) =>
-    Number(
-      store.db
-        .prepare(
-          "INSERT INTO flow_documents(kind,number,date,status,document,actor_id,actor_name,created_at,updated_at,planned_date) VALUES(?,?,?,?,?,?,?,?,?,json_extract(?5,'$.plannedDate'))",
-        )
-        .run(
-          kind,
-          'DH-虚构-' + ++numbering,
-          '2026-11-01',
-          status,
-          kind === 'task' ? '{"unit":"只","plannedDate":"2026-11-01"}' : '{"lines":[]}',
-          auditor.id,
-          auditor.name,
-          now,
-          now,
-        ).lastInsertRowid,
-    );
+  const docs = flowChanges(store, auditor);
+  const insertDoc = (kind: 'arrival' | 'task', status: string) =>
+    docs.bare(kind, status, {
+      number: 'DH-虚构-' + ++numbering,
+      date: '2026-11-01',
+      document: kind === 'task' ? { unit: '只', plannedDate: '2026-11-01' } : { lines: [] },
+      at: now,
+    });
   const draftDoc = insertDoc('arrival', 'draft'),
     confirmedDoc = insertDoc('arrival', 'confirmed'),
     cancelledDoc = insertDoc('arrival', 'cancelled'),
     archivedDoc = insertDoc('arrival', 'confirmed'),
     deletedDoc = insertDoc('arrival', 'draft'),
     taskDoc = insertDoc('task', 'confirmed');
-  store.db
-    .prepare("INSERT INTO record_lifecycle(entity,record_id,archived_at,actor_id) VALUES('flow_arrival',?,?,?)")
-    .run(archivedDoc, now, auditor.id);
-  store.db.prepare('DELETE FROM flow_documents WHERE id=?').run(deletedDoc);
+  markArchived(store, 'flow_arrival', archivedDoc, auditor, now);
+  dropFlowDocument(store, deletedDoc);
   return { draftDoc, confirmedDoc, cancelledDoc, archivedDoc, deletedDoc, taskDoc };
 }
 
@@ -107,19 +97,16 @@ function seedSources(store: Store) {
   // 种类只存在 kind 列里，document 里不带
   sourceDocs.forEach((document, i) =>
     document &&
-    store.db
-      .prepare('INSERT INTO flow_sources(id,kind,file_name,hash,format,bytes,document,actor_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
-      .run(
-        sourceIds[i],
-        'arrival',
-        '虚构到货' + i + '.png',
-        createHash('sha256').update(sourceIds[i]).digest('hex'),
-        'png',
-        Buffer.from('虚构'),
-        JSON.stringify(document),
-        auditor.id,
-        now,
-      ),
+    rawSource(store, {
+      id: sourceIds[i],
+      fileName: '虚构到货' + i + '.png',
+      hash: createHash('sha256').update(sourceIds[i]).digest('hex'),
+      format: 'png',
+      bytes: Buffer.from('虚构'),
+      document,
+      actorId: auditor.id,
+      at: now,
+    }),
   );
 }
 

@@ -6,13 +6,12 @@ import { Readable } from 'node:stream';
 import { SyntaxValidator } from 'fast-xml-validator';
 import { renderBusinessForm } from '../server/index.js';
 import { allRows, setup, wordXml, zipEntries } from '../../../tests/support/document-fixture.js';
-import { randomUUID } from 'node:crypto';
 import { workbenchFixture } from '../../../tests/support/flow-fixture.js';
 import { shipOnDocDate } from '../../../tests/support/ship-date.js';
 import { BusinessDocuments } from '../server/index.js';
 import { DocumentTemplateSettings } from '../server/index.js';
 import { salesForOperations } from '../../sales/shared/index.js';
-import { count } from '../../core/server/index.js';
+import { movementRows } from '../../operations/tests/stock-changes-fixture.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 
 test('采购Word和Excel完整多行、可容纳中文规格、原单位尺寸和精度可读回，标题与打印布局合法', async () => {
@@ -93,7 +92,7 @@ test('正式送货单按本批数量导出，待送货的标非正式；导出�
     const second = f.saveDelivery('6000');
     f.confirm(second);
     const before = f.ops.balance(f.stock.id),
-      moves = count(f.store.db, 'SELECT COUNT(*) n FROM stock_movements');
+      moves = movementRows(f.store).length;
     for (const [id, q] of [
       [draft.id, '4000'],
       [second.id, '6000'],
@@ -118,7 +117,7 @@ test('正式送货单按本批数量导出，待送货的标非正式；导出�
       }
     }
     assert.equal(f.ops.balance(f.stock.id), before);
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM stock_movements'), moves);
+    assert.equal(movementRows(f.store).length, moves);
   } finally {
     f.store.close();
   }
@@ -127,8 +126,11 @@ test('正式送货单按本批数量导出，待送货的标非正式；导出�
 test('送货单的栏位：料号保留前导零、带订单号、规格里尺寸只写一次；模板改了栏位，金额照订单单价算', () => {
   const f = workbenchFixture(actor);
   try {
-    const stock = f.ops.saveItem({ name: '虚构有料号成品', kind: 'finished', unit: '只', productId: f.product.id, specification: salesForOperations.specification(f.product) }, actor);
-    f.ops.move(stock.id, { expectedVersion: stock.version, requestId: randomUUID(), action: 'in', quantity: '100', date: f.order.orderDate, notes: '虚构期初', acknowledged: true }, actor);
+    const stock = f.base.finished(
+      f.product,
+      { name: '虚构有料号成品', specification: salesForOperations.specification(f.product) },
+      { quantity: '100', date: f.order.orderDate },
+    );
     const doc = f.flow.save(
       'delivery',
       { date: f.order.orderDate, customerId: f.customer.id, lines: [{ stockId: stock.id, orderId: f.order.id, orderLineId: f.order.lines[0].id, quantity: '40' }] },

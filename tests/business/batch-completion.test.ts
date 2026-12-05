@@ -1,4 +1,3 @@
-import { rows } from '../support/table-rows.js';
 // 整批登记完工（modules/flow/server/production/batch-completion.ts、production-completion.ts）：预览不扣库存、共用纸板按产量比例分，
 // 版本变化、库存不足整批拒绝，只登记稍后核对入库，剩余量扣掉待入库的，不挂任务的完工同一个入口。单张完工见 production-completion-single.test.ts。
 import { sales } from '../../modules/sales/server/index.js';
@@ -6,7 +5,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { Store, count, one, parseStoredJson } from '../../modules/core/server/index.js';
+import { Store, parseStoredJson } from '../../modules/core/server/index.js';
+import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
+import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { flowActions } from '../../modules/flow/server/index.js';
 import { today } from '../../modules/core/shared/index.js';
 import { AUDIT_SOURCE } from '../../modules/core/shared/index.js';
@@ -31,9 +32,8 @@ const split = (docs: FlowDocView<'production'>[]) =>
       notes: d.notes,
       materials: d.materials.map((m) => ({ issued: m.issued, returned: m.returned })),
     }));
-const movementCount = (store: Store) => count(store.db, 'SELECT COUNT(*) AS n FROM stock_movements');
-const auditCount = (store: Store, action: string) =>
-  count(store.db, "SELECT COUNT(*) AS n FROM business_audit WHERE entity='flow_production' AND action=?", action);
+const movementCount = (store: Store) => movementRows(store).length;
+const auditCount = (store: Store, action: string) => auditRows(store, { entity: 'flow_production', action }).length;
 /** 自动新建、恢复库存品时审计里记的原因和哪张单据 */
 const autoStockAudit = z.looseObject({ reason: z.string(), document: z.string() });
 
@@ -104,7 +104,7 @@ test('批量完工入哪个成品库存由产品决定：没有就按产品新�
   try {
     const [first, second] = f.tasks;
     // 第二个产品原来有成品库存，后来归档了（有没做完的任务时界面不让归档，这里直接打归档标记造出这种样子）
-    const parked = f.ops.saveItem({ name: '随便写', kind: 'finished', unit: '只', productId: second.productId }, actor);
+    const parked = f.base.finished({ id: second.productId }, { name: '随便写' });
     f.store.markArchived('stock_items', parked.id, actor.id);
     // 入哪个成品库存不用指定，参数里也没有这一项
     assert.throws(() =>
@@ -129,13 +129,7 @@ test('批量完工入哪个成品库存由产品决定：没有就按产品新�
     assert.equal(f.ops.balance(parked.id), 2000);
     // 审计看得出是登记哪张任务的完工时自动恢复、自动新建的，和人手动新建分得开
     const auditOf = (id: number, action: string) => {
-      const row = one(
-        f.store.db,
-        rows.business_audit.pick({ source: true, document: true }),
-        "SELECT source,document FROM business_audit WHERE entity='stock_items' AND record_id=? AND action=?",
-        id,
-        action,
-      );
+      const [row] = auditRows(f.store, { entity: 'stock_items', recordId: id, action });
       assert.ok(row, '库存品 ' + id + ' 应有 ' + action + ' 审计');
       return { source: row.source, document: parseStoredJson(autoStockAudit, row.document, 'business_audit.document') };
     };
@@ -249,7 +243,7 @@ test('只登记中途一张出错（产品归档了）：整批不写，失败�
     assert.equal(f.ops.items(true).filter((s) => s.kind === 'finished').length, 0);
     assert.equal(auditCount(f.store, 'create-draft'), 0);
     assert.equal(movementCount(f.store), movements);
-    assert.ok(f.store.db.prepare("SELECT 1 FROM business_audit WHERE action='failed-completion'").get());
+    assert.ok(auditRows(f.store, { action: 'failed-completion' }).length);
   } finally {
     f.store.close();
   }

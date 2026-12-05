@@ -11,6 +11,8 @@ import { financeFingerprint, flowDocumentContent, flowDocumentOfView } from '../
 import { startHttp } from '../support/http-fixture.js';
 import { z } from 'zod';
 import { AppError } from '../../modules/core/server/index.js';
+import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
+import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 
 /** 抛的是给人看的业务错误：状态码对；给了规则的，说明也要对得上 */
 const failsWith = (status: number, pattern?: RegExp) => (e: unknown) =>
@@ -35,12 +37,8 @@ function fixture() {
   });
   const edit = (id: number, input: Record<string, unknown>, who: Parameters<typeof documentCorrections.updateDocumentInfo>[3] = clerk) =>
     documentCorrections.updateDocumentInfo(f.store, id, { expectedVersion: f.flow.get(id).version, ...input }, who);
-  const audits = (id: number) =>
-    f.store.db
-      .prepare("SELECT document FROM business_audit WHERE action='edit-info' AND record_id=? ORDER BY id")
-      .all(id)
-      .map((r) => infoAudit.parse(JSON.parse(String(r.document))));
-  const movements = () => f.store.db.prepare('SELECT * FROM stock_movements ORDER BY rowid').all();
+  const audits = (id: number) => auditRows(f.store, { action: 'edit-info', recordId: id }).map((r) => infoAudit.parse(JSON.parse(r.document)));
+  const movements = () => movementRows(f.store);
   return { ...f, ...c, order, delivery, production, edit, audits, movements };
 }
 

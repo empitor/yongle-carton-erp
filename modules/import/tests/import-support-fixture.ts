@@ -1,6 +1,7 @@
-// 识别导入模块主人夹具：向共享测试夹具暴露默认提示词预设、工作区记录构造、导入执行记录读写与配置库初始化，避免跨模块直接引用内部文件或直接 SQL。
+// 识别导入模块主人夹具：向共享测试夹具暴露默认提示词预设、工作区记录构造、导入执行记录（import_executions）读写与配置库初始化，避免跨模块直接引用内部文件或直接 SQL。
+import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { one, parseStoredJson, type Store } from '../../core/server/index.js';
+import { count, many, one, parseStoredJson, type Store } from '../../core/server/index.js';
 import { rows } from '../schema/rows.js';
 import { ImportRepository } from '../server/repository.js';
 import type { Workspace } from '../server/workspace-document.js';
@@ -77,4 +78,40 @@ export function workspaceRecord(fields: Pick<Workspace, 'id' | 'fileHash' | 'rev
     promptVersion: 'fixture',
     ...fields,
   };
+}
+
+/** 导入执行记录（import_executions）全部列，按写入顺序；条数用 .length，按订单找用 .find((r) => r.order_id === id) */
+export const importExecutionRows = (store: Store) =>
+  many(store.db, rows.import_executions, 'SELECT * FROM import_executions ORDER BY rowid');
+
+
+/** 工作区库（按路径打开的 workspaces.sqlite）里这个工作区有几行（0 或 1）：核对归档后还在、永久删除后真删了 */
+export function workspaceRowCount(file: string, id: string) {
+  const db = new DatabaseSync(file);
+  try {
+    return count(db, 'SELECT COUNT(*) FROM workspaces WHERE id=?', id);
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * 写入一份工作区正式导入出某张订单的导入记录，只填按工作区查导入记录时读的几项（工作区编号、订单编号和单号）：
+ * 给收件箱、助手测“转订单的收件看得到单号”，不走整套识别导入。
+ */
+export function seedWorkspaceImport(store: Store, sourceId: string, order: { id: number; number: string }) {
+  store.db
+    .prepare(
+      'INSERT INTO import_executions(id,source_id,file_hash,fingerprint,order_id,actor_id,created_at,document) VALUES(?,?,?,?,?,?,?,?)',
+    )
+    .run(
+      'execution-' + sourceId,
+      sourceId,
+      'hash-' + sourceId,
+      'fp-' + sourceId,
+      order.id,
+      'tester',
+      '2026-12-04T09:00:00Z',
+      JSON.stringify({ orderId: order.id, orderNumber: order.number }),
+    );
 }

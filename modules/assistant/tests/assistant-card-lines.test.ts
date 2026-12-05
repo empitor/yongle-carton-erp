@@ -15,6 +15,7 @@ import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { editableFields, UNLISTED } from '../server/tools/card-summary.js';
 import { autoConfirmAssistant, ctxOf } from '../../../tests/support/assistant-fixture.js';
 import { superActor } from '../../../tests/support/actor-fixture.js';
+import { databaseSnapshot } from '../../core/tests/core-support-fixture.js';
 
 const owner = () => localAdministratorActor(superActor());
 /** 卡片上逐行给人看的内容；没有就让测试失败 */
@@ -376,10 +377,10 @@ async function assertCovered(s: ReturnType<typeof setup>, plan: ToolPlan) {
   const { rehearseChanges } = await import('../server/tools/card-rehearsal.js');
   const tables: Record<string, string> = { orders: 'number', purchases: 'number', flow_documents: 'number', order_batches: 'number', purchase_returns: 'number', customers: 'name', suppliers: 'name', products: 'name', stock_items: 'name' };
   const clean = (row: Row) => JSON.stringify(row, (k: string, v: unknown): unknown => (['version', 'updated_at', 'updatedAt', 'confirmedAt'].includes(k) ? undefined : typeof v === 'string' && v.startsWith('{') ? JSON.parse(v) : v));
-  const dump = () =>
-    Object.fromEntries(
-      Object.keys(tables).map((t) => [t, new Map(s.f.store.db.prepare('SELECT * FROM ' + t).all().map((r): [SQLOutputValue, Row] => [r.id, r]))]),
-    );
+  const dump = () => {
+    const all = databaseSnapshot(s.f.store);
+    return Object.fromEntries(Object.keys(tables).map((t) => [t, new Map(all[t].map((r): [SQLOutputValue, Row] => [r.id, r]))]));
+  };
   const before = dump();
   const ctx: ToolContext = { ...ctxOf(s.tools.store), ops: s.tools.ops, flow: s.tools.flow, tools: s.tools };
   const after = rehearseChanges(ctx, () => {

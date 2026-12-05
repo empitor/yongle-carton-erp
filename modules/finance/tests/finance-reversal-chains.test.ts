@@ -1,8 +1,7 @@
-import { rows } from '../../../tests/support/table-rows.js';
 // 同一张单据冲销重做多次的冲销链（全部是虚构数据，只用内存库）
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { one } from '../../core/server/index.js';
+import { flowDocumentRow } from '../../flow/tests/flow-changes-fixture.js';
 import { FinanceParties } from '../server/parties/parties.js';
 import { FinanceOverview } from '../server/reports/overview.js';
 import { FinanceStatements } from '../server/parties/statements.js';
@@ -64,12 +63,7 @@ test('到货单冲销重做两次：逐笔、对账单里整条链挨着，按�
     const change = (quantity: string) => {
       const before = current;
       t.correctArrival(before, quantity);
-      const doc = one(
-        t.f.store.db,
-        rows.flow_documents.pick({ replaced_by: true }),
-        'SELECT replaced_by FROM flow_documents WHERE id=?',
-        before,
-      );
+      const doc = flowDocumentRow(t.f.store, before);
       if (doc?.replaced_by == null) throw new Error('测试数据：到货单 ' + before + ' 更正后没有替代单');
       current = doc.replaced_by;
       docs.push(current);

@@ -4,14 +4,14 @@ import { rows } from '../../../tests/support/table-rows.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store, many } from '../../core/server/index.js';
-import { OperationsService } from '../server/index.js';
 import { stockLedger } from '../server/index.js';
 import { MAX_STOCK_UNITS } from '../shared/index.js';
 import { rawInput, stackActor } from '../../../tests/support/stack-fixture.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 
 function setup() {
   const store = new Store(':memory:');
-  const item = new OperationsService(store).saveItem(rawInput, stackActor);
+  const item = businessBase(stackActor, store).raw(rawInput);
   const move = (delta: number, before = 0, after = 0) =>
     stockLedger.insertMovement(store, {
       stockId: item.id,

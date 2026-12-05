@@ -10,7 +10,9 @@ import { AssistantManager } from '../../modules/assistant/server/index.js';
 import { resolveImportCustomer } from '../../modules/import/server/index.js';
 import { customerSchema } from '../../modules/sales/shared/index.js';
 import { isRecord } from '../../modules/core/shared/index.js';
-import { count } from '../../modules/core/server/index.js';
+import { markArchived } from '../../modules/core/tests/core-support-fixture.js';
+import { importExecutionRows } from '../../modules/import/tests/import-support-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 const field = (v: unknown, k: string) => (isRecord(v) ? v[k] : undefined);
 /** 工作流 call() 交回的结果（各命令不同）按路径取一项 */
@@ -53,7 +55,7 @@ test('两份页面上核对过的：查列表、关联、一张卡片正式导�
     f.replies.push(execute([a.id, b.id]));
     await f.send('继续导入这两份', [], randomUUID(), who);
     assert.equal(salesWrites(f.store).orders().length, 2);
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM import_executions'), 2);
+    assert.equal(importExecutionRows(f.store).length, 2);
     assert.equal(f.recognitionCalls(), before);
     const fresh = f.manager.create(who);
     const freshManager = new AssistantManager(f.deps);
@@ -76,10 +78,8 @@ test('两份页面上核对过的：查列表、关联、一张卡片正式导�
 test('一批里有过不了的（单位不对、客户已归档）：不出卡片、原因交给模型；先导能导的，改好后再导只导剩下的', async () => {
   const f = fixture();
   try {
-    const archived = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构归档客户有限公司' }));
-    f.store.db
-      .prepare('INSERT INTO record_lifecycle(entity,record_id,archived_at,actor_id) VALUES(?,?,?,?)')
-      .run('customers', archived.id, new Date().toISOString(), who.id);
+    const archived = businessBase(who, f.store).customer({ name: '虚构归档客户有限公司' });
+    markArchived(f.store, 'customers', archived.id, who);
     const a = await f.reviewedWorkspace({ poNumber: 'FICTION-A' }),
       b = await f.reviewedWorkspace({ poNumber: 'FICTION-B', file: xlsxFixture(), name: '人工乙.xlsx' }),
       c = await f.reviewedWorkspace({ poNumber: 'FICTION-C', buyerName: archived.name, newCustomer: true });

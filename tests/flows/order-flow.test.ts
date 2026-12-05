@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { manualWrite } from '../support/business-base-fixture.js';
 import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
-import { count } from '../../modules/core/server/index.js';
+import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { orderNextSteps } from '../../modules/overview/shared/index.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { orderedPurchase } from '../support/receive-fixture.js';
@@ -45,7 +45,7 @@ test('一整条：采购分两批到货 → 领料退料、分批完工 → 分�
     assert.ok(o);
     assert.deepEqual([o.status, o.lines[0].remainingQuantity], ['已发货', 0]);
     assert.deepEqual([f.ops.balance(f.raw.id), f.ops.balance(f.finished.id)], [90000, 0]);
-    assert.equal(count(f.store.db, "SELECT COUNT(*) FROM stock_movements WHERE source_kind='flow_production'"), 6);
+    assert.equal(movementRows(f.store, { sourceKind: 'flow_production' }).length, 6);
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
   } finally {
     f.store.close();

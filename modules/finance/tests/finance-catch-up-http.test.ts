@@ -5,7 +5,8 @@ import '../../flow/server/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { Store, ProblemLog, many } from '../../core/server/index.js';
+import { Store, ProblemLog } from '../../core/server/index.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 import { FinanceParties } from '../server/parties/parties.js';
 import { cookieOf, startHttp } from '../../../tests/support/http-fixture.js';
 import { deliveryDoc, event, maker, newSettings, physical } from './finance-fixture.js';
@@ -17,7 +18,6 @@ const relatedRows = page(z.object({ status: z.string(), obligation_id: z.number(
 const soonRows = page(z.object({ id: z.number(), balance: z.number() }));
 const readiness = z.object({ unsyncedSources: z.array(z.object({ number: z.string().nullable() })) });
 const closingSteps = z.object({ steps: z.array(z.looseObject({ key: z.string(), ok: z.boolean() })) });
-const auditActor = z.object({ actor_name: z.string() });
 
 test('业务确认、撤销以后不手动补扫：财务段、今日到期一请求就是新的', async () => {
   const t = await flowFinance();
@@ -74,7 +74,7 @@ test('补扫没成功（财务自己的数据坏了）：财务的读请求照�
     assert.equal((await h.get('/finance/summary?date=2026-01-31')).status, 200);
     const e = event(s, 1);
     s.db.prepare(`UPDATE fin_events SET snapshot='{"doc":5}'`).run();
-    s.db.prepare("UPDATE flow_documents SET status='reversed',version=version+1 WHERE id=1").run();
+    businessChanges(s).reverse(1);
     assert.equal((await h.get('/finance/summary?date=2026-01-31')).status, 200, '读照常');
     const ready = z.object({ syncFailed: z.boolean() }).parse(await (await h.get('/finance/reports/readiness?period=2026-01')).json());
     assert.equal(ready.syncFailed, true, '正式报表、结账照拦');
@@ -99,8 +99,8 @@ test('出纳账号（只有财务查看和收付款）发起读取：补扫照�
     assert.equal((await h.send('/auth/users', { ...cashier, level: 'cashier' }, h.cookie)).status, 201);
     const cookie = cookieOf(await h.send('/auth/login', cashier));
     assert.equal((await h.send('/finance/summary?date=2026-01-31', undefined, cookie)).status, 200);
-    const audits = many(s.db, auditActor, "SELECT actor_name FROM business_audit WHERE entity='fin_events' AND action='sync'");
-    assert.deepEqual(audits, [{ actor_name: cashier.name }]);
+    const audits = auditRows(s, { entity: 'fin_events', action: 'sync' }).map((r) => r.actor_name);
+    assert.deepEqual(audits, [cashier.name]);
     const voucher = { requestId: 'cashier-voucher', date: '2026-01-21', entries: [] };
     assert.equal((await h.send('/finance/vouchers', voucher, cookie)).status, 403, '补扫不替出纳开别的写入');
   } finally {

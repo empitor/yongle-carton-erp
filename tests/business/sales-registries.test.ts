@@ -19,6 +19,8 @@ import { businessBase } from '../support/business-base-fixture.js';
 import { fixture } from '../support/maintenance-fixture.js';
 import { viewAs } from '../support/read-result.js';
 import { saveDoc } from '../support/receive-fixture.js';
+import { failFlowDocumentUpdate } from '../../modules/flow/tests/flow-changes-fixture.js';
+import { failOrderLineInsert } from '../../modules/sales/tests/sales-support-fixture.js';
 
 const orderInputOf = (customerId: number, product: { id: number; name: string }) => ({
   customerId,
@@ -199,12 +201,12 @@ test('正式导入来源守卫：只允许事务内新建且必须具备 busines
         () => saveBusinessRecord(store, { entity: 'orders', action: 'create', input: { ...orderInputOf(c.id, p), lines: [] } }, imported),
         (e: unknown) => e instanceof Error && e.message.includes('至少要有一行明细'),
       );
-      store.db.exec("CREATE TEMP TRIGGER fail_order_line AFTER INSERT ON order_lines BEGIN SELECT RAISE(ABORT,'虚构明细落库故障'); END");
+      const restoreLines = failOrderLineInsert(store);
       assert.throws(
         () => saveBusinessRecord(store, { entity: 'orders', action: 'create', input: orderInputOf(c.id, p) }, imported),
-        /虚构明细落库故障/,
+        /虚构：写订单明细失败/,
       );
-      store.db.exec('DROP TRIGGER fail_order_line');
+      restoreLines();
       assert.ok(store.db.isTransaction, '保存入口出错不替外层收事务');
       assert.equal(sales(store).orders().length, 0, '订单头随保存点退回');
       assert.equal(sales(store).customers().length, 1, '外层回滚前客户还在事务里');
@@ -268,12 +270,12 @@ test('归档待送货单也拦删厂区；删厂区与改名同时改只同步�
     const other = base.customer({ name: '虚构转入客户' });
     const ordBefore = sales(f.store).order(ord.id);
     assert.ok(ordBefore);
-    f.store.db.exec("CREATE TEMP TRIGGER fail_flow_update BEFORE UPDATE ON flow_documents BEGIN SELECT RAISE(ABORT,'虚构连带故障'); END");
+    const restoreDocuments = failFlowDocumentUpdate(f.store);
     assert.throws(
       () => saveBusinessRecord(f.store, { entity: 'orders', action: 'update', id: ord.id, input: { ...ordBefore, customerId: other.id, version: ordBefore.version } }, adminCtx),
-      /虚构连带故障/,
+      /虚构：改单据失败/,
     );
-    f.store.db.exec('DROP TRIGGER fail_flow_update');
+    restoreDocuments();
     assert.equal(sales(f.store).order(ord.id)?.customerId, cust.id);
     assert.equal(viewAs(f.flow.get(open.id), 'delivery').customerId, cust.id);
   } finally {

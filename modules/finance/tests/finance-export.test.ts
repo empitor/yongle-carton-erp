@@ -1,5 +1,5 @@
 // 财务 Excel 下载（全部是虚构数据，只用内存库）
-import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import ExcelJS from 'exceljs';
@@ -9,7 +9,6 @@ import { FinanceAssets } from '../server/expenses/assets.js';
 import { FinanceBank } from '../server/cash/bank.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { FinanceSettlements } from '../server/cash/settlements.js';
-import { customerSchema } from '../../sales/shared/index.js';
 import { FinanceCashAccounts } from '../server/cash/cash-accounts.js';
 import { maker, period, request, workbook, findRow, checkLayout, fixture, prepare, next } from './finance-http-fixture.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
@@ -26,8 +25,9 @@ const blockedAnswer = z.object({ code: z.string() });
  */
 function exportWorld(store: Store) {
   const post = prepare(store);
-  const customer = salesWrites(store).createCustomer(customerSchema.parse({ name: '=1+1' }));
-  const other = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构预收客户' }));
+  const base = businessBase(maker, store);
+  const customer = base.customer({ name: '=1+1' });
+  const other = base.customer({ name: '虚构预收客户' });
   for (const [index, price] of ['300', '0.01', '0.02', undefined].entries()) {
     const date = next + '-05';
     const line = { orderId: 1, orderLineId: 1, stockId: 1, quantity: '1', unit: '只', unitPriceExact: price, taxMode: '未税' };

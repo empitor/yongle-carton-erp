@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { listen } from '../support/http-fixture.js';
 import express from 'express';
 import { z } from 'zod';
-import { type Actor, count as countRows, ProblemLog, recordFailedRequests } from '../../modules/core/server/index.js';
+import { type Actor, ProblemLog, recordFailedRequests } from '../../modules/core/server/index.js';
+import { problemRows } from '../../modules/core/tests/core-support-fixture.js';
 import { apiErrorHandler } from '../../server/http-errors.js';
 
 const clerk: Actor = pageActor({ id: 's1', name: '虚构业务员', permissions: ['business:edit'], role: 'admin' });
@@ -19,8 +20,11 @@ test('互相挤不掉：没登录的、页面上报的各灌到超过上限（50
     log.record({ source: 'page', account: '虚构只读', operation: '页面', category: '页面报错', status: 0, message: '灌' + i });
   }
   assert.equal(log.list({ category: '出错', account: '虚构业务员' }).items[0].message, '真正要查的那一条');
-  const count = (where: string) => countRows(log.db, 'SELECT COUNT(*) FROM recent_problems WHERE ' + where);
-  assert.deepEqual([count("source='server' AND account IS NULL"), count("source='page'")], [500, 1000]);
+  const left = problemRows(log);
+  assert.deepEqual(
+    [left.filter((r) => r.source === 'server' && r.account === null).length, left.filter((r) => r.source === 'page').length],
+    [500, 1000],
+  );
   log.close();
 });
 

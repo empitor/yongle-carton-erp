@@ -1,17 +1,19 @@
 // 订单状态由有效单据派生（modules/flow/server/rules/order-progress.ts、modules/sales/server/save-order.ts）：生产中、待发货、已发货跟着任务、完工、
 // 送货走，分批做分批发、一张任务挂多张单、撤销和删除单据后回退；人工只定待确认、已确认、已取消。下一步见 modules/overview/tests/order-next-step.test.ts。
-import { salesWrites } from '../support/sales-writes.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
 import { saveBusinessRecord } from '../../modules/sales/server/index.js';
-import { localAdministratorActor, count, type Actor } from '../../modules/core/server/index.js';
-import { closedOrder, deliverableOrder, effectiveOrder, productSchema, salesForDataManagement, uncountedOrderStatuses } from '../../modules/sales/shared/index.js';
+import { localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
+import { closedOrder, deliverableOrder, effectiveOrder, salesForDataManagement, uncountedOrderStatuses } from '../../modules/sales/shared/index.js';
 import { businessFixture, flowFixture, clerk, localAdmin, orderOf, trackedOrderOf } from '../support/flow-fixture.js';
 import { rawInput, stackActor as actor, stackFixture } from '../support/stack-fixture.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
 import { superActor } from '../support/actor-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
+import { forceOrderStatus } from '../../modules/sales/tests/sales-support-fixture.js';
+import { revisionRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 
 /** flowFixture 加纸板 100 张；make(订单, 数量) 安排一张任务并全部完工入库 */
 function madeFixture() {
@@ -35,9 +37,9 @@ function madeFixture() {
 test('订单逐行算未发、部分发货、已发完：待送货、取消、撤销的送货单不算；没有送货单的订单已发就是 0', () => {
   const f = flowFixture();
   try {
-    const products = ['甲', '乙', '丙'].map((name) => salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构纸箱' + name })));
+    const products = ['甲', '乙', '丙'].map((name) => f.base.product({ name: '虚构纸箱' + name }));
     const stocks = products.map((p) => {
-      const s = f.ops.saveItem({ name: p.name, kind: 'finished', unit: '只', productId: p.id }, clerk);
+      const s = f.base.finished(p, { name: p.name });
       f.stockIn('3000', s.id);
       return s;
     });
@@ -84,7 +86,7 @@ test('一张任务挂的另一张单改回了待确认：它的数量不算进�
       b = f.order(50);
     f.make([a.id, b.id], '100');
     assert.equal(orderOf(f.store, a.id).status, '生产中', '两张都有效时要做 150');
-    f.store.db.prepare("UPDATE orders SET status='待确认' WHERE id=?").run(b.id);
+    forceOrderStatus(f.store, b.id, '待确认');
     f.flow.recomputeAfterMaintenance([a.id, b.id]);
     assert.deepEqual([orderOf(f.store, a.id).status, orderOf(f.store, b.id).status], ['待发货', '待确认']);
   } finally {
@@ -95,7 +97,7 @@ test('一张任务挂的另一张单改回了待确认：它的数量不算进�
 test('多产品订单只完工部分产品时仍是生产中；全部完工后才待发货', () => {
   const f = stackFixture();
   try {
-    const fb = f.ops.saveItem({ ...rawInput, name: '成品B', kind: 'finished', unit: '只', productId: f.pb.id }, actor),
+    const fb = businessBase(actor, f.store).finished(f.pb, { ...rawInput, name: '成品B', kind: 'finished', unit: '只', productId: f.pb.id }),
       o = f.order([f.line(f.pa), f.line(f.pb)]);
     const a = f.task(o, f.pa);
     assert.equal(orderOf(f.store, o.id).status, '生产中');
@@ -124,7 +126,7 @@ test('撤销完工或生产任务后，订单状态随单据回退；已取消�
     assert.equal(orderOf(f.store, o.id).status, '已确认');
     const cancelled = f.order([f.line(f.pa)]),
       task = f.task(cancelled, f.pa);
-    f.store.db.prepare("UPDATE orders SET status='已取消' WHERE id=?").run(cancelled.id);
+    forceOrderStatus(f.store, cancelled.id, '已取消');
     undo(task.id);
     assert.equal(orderOf(f.store, cancelled.id).status, '已取消');
   } finally {
@@ -163,7 +165,7 @@ test('删除完工单后订单状态跟着重算，保留库存时改写流水�
     assert.equal(orderOf(f.store, f.order.id).status, '待发货');
     const service = new DatabaseMaintenanceService(f.store);
     const selection = { module: 'production', items: [{ id: done.id, version: f.flow.get(done.id).version }], inventoryPolicy: 'preserve' };
-    const revisions = () => count(f.store.db, 'SELECT count(*) FROM stock_movement_revisions');
+    const revisions = () => revisionRows(f.store).length;
     const before = revisions();
     service.delete({ ...selection, requestId: randomUUID(), deletionDigest: service.preview(selection, f.actor).digest }, f.actor, 's');
     assert.equal(orderOf(f.store, f.order.id).status, '生产中');

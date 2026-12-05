@@ -5,19 +5,19 @@ import { salesWrites } from '../support/sales-writes.js';
 import { trackedOrder } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID, scryptSync } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { Store, AppError, count, localAdministratorActor } from '../../modules/core/server/index.js';
+import { Store, AppError, localAdministratorActor } from '../../modules/core/server/index.js';
 import { AuthManager } from '../../modules/accounts/server/index.js';
 import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
 import { manageWorkspaces } from '../../modules/admin/server/index.js';
 import '../../modules/flow/server/index.js';
 import { recordContext } from '../../modules/overview/server/index.js';
-import { customerSchema, productSchema, orderSchema } from '../../modules/sales/shared/index.js';
+import { orderSchema } from '../../modules/sales/shared/index.js';
 import { AUDIT_SOURCE } from '../../modules/core/shared/index.js';
 import { overviewForAssistant } from '../../modules/overview/shared/index.js';
 import { arrivalAssistantFixture } from '../support/arrival-assistant-fixture.js';
@@ -25,6 +25,10 @@ import { startHttp, stateActor } from '../support/http-fixture.js';
 import { fixture } from '../support/maintenance-fixture.js';
 import { command as cmd, firstResult, firstWorkspace } from '../support/data-management-fixture.js';
 import { superActor } from '../support/actor-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
+import { auditRows, failAuditInsert } from '../../modules/core/tests/core-support-fixture.js';
+import { addAccount, authEventRows } from '../../modules/accounts/tests/accounts-support-fixture.js';
+import { failOrderDelete, orderLineRows } from '../../modules/sales/tests/sales-support-fixture.js';
 
 const password = 'Fictional-local-admin-123';
 const jsonObject = z.record(z.string(), z.unknown());
@@ -93,10 +97,10 @@ test('本机登录的最高管理员就是本机管理员，过了 15 分钟仍�
 test('本机管理员初始化也要输本人密码：没带、输错一条都不清，连错 5 次被限流（带对的也拒），输对才清', async () => {
   const s = await localServer();
   try {
-    salesWrites(s.store).createCustomer(customerSchema.parse({ name: '虚构待清客户' }));
+    businessBase(superActor(), s.store).customer({ name: '虚构待清客户' });
     const reset = (body: Record<string, unknown>, cookie = s.h.cookie) =>
       s.req('/management/reset', { scope: 'business', ...body }, {}, undefined, cookie);
-    const events = (action: string) => count(s.h.auth.db, 'SELECT count(*) FROM auth_events WHERE action=?', action);
+    const events = (action: string) => authEventRows(s.h.auth.db, { action }).length;
     const missing = await reset({});
     assert.equal(missing.status, 400);
     assert.equal((await body(missing)).message, '请输入当前账号密码。');
@@ -113,14 +117,14 @@ test('本机管理员初始化也要输本人密码：没带、输错一条都�
     assert.match(String((await body(throttled)).message), /密码验证次数过多/);
     assert.equal(events('step-up-throttled'), 1);
     assert.equal(salesWrites(s.store).customers().length, 1, '被拒的一条都没清');
-    assert.equal(count(s.store.db, "SELECT count(*) FROM business_audit WHERE action='business-reset'"), 0);
+    assert.equal(auditRows(s.store, { action: 'business-reset' }).length, 0);
     // 换一个登录会话（按会话计数），输对密码才清
     const done = await reset({ password }, await s.h.login('虚构最高管理员', password));
     assert.equal(done.status, 200);
     assert.equal(salesWrites(s.store).customers().length, 0);
-    assert.equal(count(s.store.db, "SELECT count(*) FROM business_audit WHERE action='business-reset' AND source='data-management'"), 1);
+    assert.equal(auditRows(s.store, { action: 'business-reset', source: 'data-management' }).length, 1);
     // 输错的、输对的密码原文都不进审计和登录记录
-    const stored = JSON.stringify([s.store.db.prepare('SELECT * FROM business_audit').all(), s.h.auth.db.prepare('SELECT * FROM auth_events').all()]);
+    const stored = JSON.stringify([auditRows(s.store), authEventRows(s.h.auth.db)]);
     for (const secret of [password, 'Fictional-wrong-1']) assert.ok(!stored.includes(secret), '审计和登录记录里有密码原文');
   } finally {
     await s.close();
@@ -147,7 +151,7 @@ test('本机管理员能直接改已核对的订单，在页面上删除不用�
     const updated = await s.req('/orders/' + order.id, { ...orderSchema.parse(order), version: order.version, notes: '直接编辑已确认订单' }, {}, 'PUT');
     assert.equal(updated.status, 200);
     assert.equal(salesWrites(s.store).order(order.id)?.notes, '直接编辑已确认订单');
-    const clean = salesWrites(s.store).createCustomer(customerSchema.parse({ name: '虚构待删客户' }));
+    const clean = f.base.customer({ name: '虚构待删客户' });
     const selection = { module: 'customers', items: [{ id: clean.id, version: clean.version }] };
     const preview = z.object({ digest: z.string() }).parse(await (await s.req('/deletions/preview', selection)).json());
     const r = await s.req('/deletions/execute', { ...selection, requestId: randomUUID(), deletionDigest: preview.digest });
@@ -161,16 +165,8 @@ test('本机管理员能直接改已核对的订单，在页面上删除不用�
 test('在服务器本机登录的业务账号不是本机管理员，用不了数据管理；退出后要重新登录', async () => {
   const s = await localServer();
   try {
-    const db = new DatabaseSync(s.file),
-      salt = 'fictional-local-admin-salt';
-    db.prepare('INSERT INTO users(id,name,salt,password_hash,permissions,role) VALUES(?,?,?,?,?,?)').run(
-      randomUUID(),
-      '虚构普通账号',
-      salt,
-      scryptSync(password, salt, 64).toString('hex'),
-      '["business:edit"]',
-      'admin',
-    );
+    const db = new DatabaseSync(s.file);
+    addAccount(db, { name: '虚构普通账号', password, permissions: ['business:edit'], role: 'admin' });
     db.close();
     const cookie = await s.h.login('虚构普通账号', password);
     const as = (path: string, body?: unknown) => s.req(path, body, {}, undefined, cookie);
@@ -280,13 +276,13 @@ test('本机管理员删订单（删除引擎）：订单版本变了、看过�
     order = storedOrder(f.store, order.id);
     assert.throws(() => remove(old.digest), /范围|变化/);
     const fresh = maintenance.preview(selection(), f.who);
-    f.store.db.exec("CREATE TRIGGER fictional_delete_failure BEFORE DELETE ON orders BEGIN SELECT RAISE(ABORT,'fixture abort'); END");
-    assert.throws(() => remove(fresh.digest), /fixture abort/);
+    const restoreDelete = failOrderDelete(f.store);
+    assert.throws(() => remove(fresh.digest), /虚构：删订单失败/);
     assert.ok(salesWrites(f.store).order(order.id, true));
     assert.equal(f.flow.list('delivery', true).length, 1);
     assert.equal(f.ops.balance(f.finished.id), 760000);
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
-    f.store.db.exec('DROP TRIGGER fictional_delete_failure');
+    restoreDelete();
     remove(maintenance.preview(selection(), f.who).digest);
     assert.equal(salesWrites(f.store).order(order.id, true), undefined);
   } finally {
@@ -298,8 +294,8 @@ test('订单只关联了生产任务时，数据管理能改客户、规格、�
   const f = fixture();
   try {
     f.task();
-    const another = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构更正客户' })),
-      otherProduct = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构新增产品' }));
+    const another = f.base.customer({ name: '虚构更正客户' }),
+      otherProduct = f.base.product({ name: '虚构新增产品' });
     const order = storedOrder(f.store, f.order.id);
     const input = {
       customerId: another.id,
@@ -316,7 +312,7 @@ test('订单只关联了生产任务时，数据管理能改客户、规格、�
     assert.ok(addedId !== undefined);
     const trimmed = firstResult(f.dataManagement.execute(cmd('orders', 'update', [updated], { lines: [editorLines(f, 'orders', updated.id)[0]] }), f.who, 's'));
     assert.equal(trimmed.lines.length, 1);
-    assert.ok(!f.store.db.prepare('SELECT 1 FROM order_lines WHERE id=?').get(addedId));
+    assert.ok(!orderLineRows(f.store).some((l) => l.id === addedId));
     assert.equal(f.store.db.prepare('PRAGMA foreign_key_check').all().length, 0);
   } finally {
     f.store.close();
@@ -346,7 +342,7 @@ test('AI 工作区的复制、归档、恢复、删除走同一个服务：重�
     assert.equal(firstWorkspace(await manage(purge)).success, true, '重放原样返回');
     assert.ok(f.manager.get(f.workspace.id), '原工作区还在');
     assert.equal(f.ai.sources().length, 1, '正式来源保留');
-    f.store.db.exec("CREATE TRIGGER fictional_audit_failure BEFORE INSERT ON business_audit BEGIN SELECT RAISE(ABORT,'fictional audit unavailable'); END");
+    failAuditInsert(f.store);
     const uncertain = { requestId: randomUUID(), action: 'fork', items: [{ id: f.workspace.id }] };
     await assert.rejects(() => manage(uncertain), /待核验/);
     const count = f.manager.status().workspaces.length;

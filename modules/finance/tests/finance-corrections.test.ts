@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { Store, localAdministratorActor } from '../../core/server/index.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 import { maker, newSettings, postDrafts, physical } from '../../../tests/finance/finance-fixture.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
 import { DatabaseMaintenanceService } from '../../lifecycle/server/index.js';
@@ -113,11 +114,7 @@ for (const state of ['unposted', 'open', 'closed'] as const) {
       );
       if (state === 'closed')
         assert.equal(new FinanceCashAccounts(s).accounts(cashier, { date: '2026-01-31' }).rows[0].balance, 3000);
-      const audit = s.db
-        .prepare(
-          "SELECT document FROM business_audit WHERE entity='fin_cash_documents' AND action='cancel'",
-        )
-        .get();
+      const [audit] = auditRows(s, { entity: 'fin_cash_documents', action: 'cancel' });
       assert.equal(cancelAudit.parse(JSON.parse(String(audit?.document))).after.reason, payload.reason);
     } finally {
       s.close();

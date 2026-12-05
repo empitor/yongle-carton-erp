@@ -10,7 +10,8 @@ import { assistantFixture, cardDigest, lastCard } from '../support/assistant-fix
 import { isRecord, today } from '../../modules/core/shared/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { saveDoc } from '../support/receive-fixture.js';
-import { count } from '../../modules/core/server/index.js';
+import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
+import { purchaseReturnRows } from '../../modules/flow/tests/flow-changes-fixture.js';
 import type { Actor } from '../../modules/core/server/index.js';
 import { actor, superActor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
@@ -165,12 +166,12 @@ test('采购退货：查可退数量；退货和撤销退货只出卡片，和�
     });
     base.raw({ name: '虚构无关纸板' }, { quantity: '5', date: today(), notes: '虚构无关入库' });
     assert.equal(ops.balance(raw.id), 100000, '没人确认前不扣库存');
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM purchase_returns'), 0);
+    assert.equal(purchaseReturnRows(f.store).length, 0);
     const created = f.manager.execute(plan.id, { acknowledged: true }, actor, 's');
     assert.equal(ops.balance(raw.id), 70000);
     assert.equal(field(f.manager.execute(plan.id, { acknowledged: true }, actor, 's'), 'id'), field(created, 'id'), '再点一次不重复退');
     assert.equal(ops.balance(raw.id), 70000);
-    assert.ok(f.store.db.prepare("SELECT 1 FROM business_audit WHERE entity='purchase_returns' AND action='create'").get());
+    assert.ok(auditRows(f.store, { entity: 'purchase_returns', action: 'create' }).length);
     assert.equal(returnable().lines[0].returnable, '70');
     // 给模型看的退货单状态和页面同一种说法
     assert.equal(returnable().returns[0].status, '已退货');
@@ -181,7 +182,7 @@ test('采购退货：查可退数量；退货和撤销退货只出卡片，和�
     f.manager.execute(reverse.id, { acknowledged: true }, owner, 's');
     assert.equal(ops.balance(raw.id), 100000);
     assert.equal(returnable().returns[0].status, '已撤销');
-    assert.ok(f.store.db.prepare("SELECT 1 FROM business_audit WHERE entity='purchase_returns' AND action='reverse'").get());
+    assert.ok(auditRows(f.store, { entity: 'purchase_returns', action: 'reverse' }).length);
   } finally {
     f.close();
   }

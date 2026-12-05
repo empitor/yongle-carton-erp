@@ -1,12 +1,13 @@
 // 助手页面按结构认服务端发来的数据（modules/assistant/web/chat-events.ts 的回复事件、assistant-api.ts 的上传和语音回答、
 // modules/assistant/shared 的导出文件结构）：喂的都是内存里的助手服务真实产生的（模型用替身），经 JSON 来回一次，和浏览器收到的一样。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { exportFileSchema } from '../shared/index.js';
-import { customerSchema, orderSchema, productSchema } from '../../sales/shared/index.js';
+import { orderSchema } from '../../sales/shared/index.js';
 import { transcribePcm } from '../server/index.js';
 import { routeChatEvent, type ChatEventHandlers } from '../web/chat-stream.js';
 import { readExportFile } from '../web/chat-events.js';
@@ -68,8 +69,9 @@ test('页面认得服务端发的说话人、先说的话、正文、思考、�
 test('页面认得服务端发的“业务变了、刷新”和“打开页面”两种效果', async () => {
   const f = autoConfirmAssistant();
   try {
-    const customer = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构客户' })),
-      product = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构纸箱' }));
+    const base = businessBase(actor, f.store),
+      customer = base.customer({ name: '虚构客户' }),
+      product = base.product({ name: '虚构纸箱' });
     const order = salesWrites(f.store).saveOrder(
       orderSchema.parse({
         customerId: customer.id,

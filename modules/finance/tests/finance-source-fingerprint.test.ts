@@ -2,7 +2,6 @@
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { customerSchema } from '../../sales/shared/index.js';
 import { Store, count } from '../../core/server/index.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { FinanceEventViews } from '../server/events/event-views.js';
@@ -10,6 +9,7 @@ import { FinanceEventVouchers } from '../server/events/event-voucher.js';
 import { maker, newSettings, postDrafts, physical, deliveryDoc, arrivalDoc, event, setDoc } from './finance-fixture.js';
 import { flowFinance } from './finance-flow-fixture.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
+import { flowDocumentRow } from '../../flow/tests/flow-changes-fixture.js';
 import { sourceHash, withNumber } from '../server/events/source-fingerprint.js';
 import { flowDocumentContent, flowDocumentSchema, financeFingerprint } from '../../flow/shared/index.js';
 
@@ -101,13 +101,15 @@ test('来源指纹只含财务用得到的内容：送货、到货、完工单�
     for (const [id, path, value] of NOISE) setDoc(s, id, path, value);
     events.sync(maker);
     assert.deepEqual(state(), before, '只改说明：事件条数、状态、版本、指纹、快照和观察记录都不变');
+    const lagging = s.db
+      .prepare('SELECT source_id,source_version FROM fin_source_observations')
+      .all()
+      .filter((o) => {
+        const doc = flowDocumentRow(s, Number(o.source_id));
+        return doc && doc.version !== o.source_version;
+      });
     assert.deepEqual(
-      s.db
-        .prepare(
-          `SELECT o.source_id FROM fin_source_observations o JOIN flow_documents f ON f.id=cast(o.source_id AS INTEGER)
-          WHERE o.source_version<>f.version`,
-        )
-        .all(),
+      lagging,
       [],
       '看到的版本号跟上了，不会每次同步都重扫',
     );
@@ -216,7 +218,7 @@ test('更正旧送货单，财务指纹保留原税率和口径，只反映数�
     const legacy = businessChanges(t.f.store, t.admin);
     legacy.edit(d.id, '$.lines[0].taxRate', '13%');
     legacy.edit(d.id, '$.lines[0].taxMode', '含税');
-    const row = t.f.store.db.prepare('SELECT document FROM flow_documents WHERE id=?').get(d.id);
+    const row = flowDocumentRow(t.f.store, d.id);
     const before = flowDocumentSchema('delivery').parse(JSON.parse(String(row?.document)));
     t.sync();
     const originalHash = t.current(d.id).source_hash;
@@ -301,7 +303,7 @@ test('单据在原处被程序改了（本机管理员改订单换客户，送�
     t.sync();
     const booked = t.book(d.id, true);
     const switchCustomer = (name: string) => {
-      const other = salesWrites(t.f.store).createCustomer(customerSchema.parse({ name }));
+      const other = t.f.base.customer({ name });
       const order = salesWrites(t.f.store).order(t.order.id);
       assert.ok(order, '订单还在');
       saveBusinessRecord(
@@ -352,14 +354,14 @@ test('库里的单据按写入时核对过的内容存：财务按单据结构�
     physical(s, 2, 'arrival', '2026-01-10', arrivalDoc('10'));
     // 单据流转写入时存的是按库里的单据结构核对后的内容（modules/flow/server/documents/document-store.ts 用 flowDocumentContent）
     for (const [id, kind] of [[1, 'delivery'], [2, 'arrival']] as const) {
-      const row = s.db.prepare('SELECT document FROM flow_documents WHERE id=?').get(id);
+      const row = flowDocumentRow(s, id);
       assert.ok(row);
       const content = flowDocumentContent(flowDocumentSchema(kind).parse(JSON.parse(String(row.document))));
       businessChanges(s).rewrite(id, content);
     }
     new FinanceEvents(s).sync(maker);
     for (const [id, kind] of [[1, 'delivery'], [2, 'arrival']] as const) {
-      const row = s.db.prepare('SELECT status,date,document FROM flow_documents WHERE id=?').get(id);
+      const row = flowDocumentRow(s, id);
       assert.ok(row);
       const source = { status: String(row.status), date: String(row.date) };
       assert.equal(event(s, id).source_hash, sourceHash(source, financeFingerprint(kind, JSON.parse(String(row.document)))));

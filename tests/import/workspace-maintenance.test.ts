@@ -6,14 +6,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
 import { FlowService } from '../../modules/flow/server/index.js';
-import { OperationsService } from '../../modules/operations/server/index.js';
 import { localAdministratorActor } from '../../modules/core/server/index.js';
 import { arrivalAssistantFixture } from '../support/arrival-assistant-fixture.js';
 import { createOrderWorkflowFixture } from '../support/assistant-workflow-fixture.js';
 import { imageFixture } from '../support/import-fixtures.js';
+import { businessBase } from '../support/business-base-fixture.js';
+import { importExecutionRows, workspaceRowCount } from '../../modules/import/tests/import-support-fixture.js';
 
 /** 工作区草稿的第一行；没有草稿说明识别没做成，直接报错 */
 function firstLine<L>(w: { draft?: { lines: L[] } | null }): L {
@@ -33,15 +33,14 @@ test('工作区归档后库里和原件都还在；永久删除后库里的行�
       id = f.workspace.id;
     f.manager.changeArchive({ action: 'archive', items: [{ id: id, version: f.manager.get(id).revision }] }, who);
     const archived = f.manager.get(id);
-    const db = new DatabaseSync(join(f.dir, 'imports', 'workspaces.sqlite'));
-    assert.equal(db.prepare('SELECT COUNT(*) n FROM workspaces WHERE id=?').get(id)?.n, 1);
+    const file = join(f.dir, 'imports', 'workspaces.sqlite');
+    assert.equal(workspaceRowCount(file, id), 1);
     assert.ok(f.manager.archives().some((r) => r.id === id));
     assert.ok(existsSync(join(f.dir, 'imports', id)));
     await f.manager.deleteMany({ items: [{ id, version: archived.revision }] }, who);
-    assert.equal(db.prepare('SELECT COUNT(*) n FROM workspaces WHERE id=?').get(id)?.n, 0);
+    assert.equal(workspaceRowCount(file, id), 0);
     assert.equal(existsSync(join(f.dir, 'imports', id)), false);
     assert.equal(f.manager.changeArchive({ action: 'restore', items: [{ id, version: archived.revision }] }, who).results[0].message, '记录不存在。');
-    db.close();
   } finally {
     f.close();
   }
@@ -56,10 +55,7 @@ test('物理删除到货后工作区解除跨库引用，保留独立识别草�
       role: 'super_admin',
       permissions: ['business:edit'],
     }));
-    const supplier = new OperationsService(f.store).saveSupplier(
-      { name: '解除关联虚构供应商' },
-      who,
-    );
+    const supplier = businessBase(who, f.store).supplier({ name: '解除关联虚构供应商' });
     const flow = new FlowService(f.store);
     const arrival = flow.save(
       'arrival',
@@ -159,7 +155,7 @@ test('已正式导入的工作区可由本机管理员编辑、撤销和归档�
     );
     assert.equal(firstLine(w).fields.quantity.value, '250');
     assert.equal(sales(f.store).order(original.id)?.lines[0].quantity, 100);
-    assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM import_executions').get()?.n, 1);
+    assert.equal(importExecutionRows(f.store).length, 1);
     w = f.imports.undo(w.id, { expectedRevision: w.revision }, who);
     assert.equal(firstLine(w).fields.quantity.value, '100');
     f.replies.push(

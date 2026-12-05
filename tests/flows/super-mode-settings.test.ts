@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
 import { AuthManager } from '../../modules/accounts/server/index.js';
-import { Store, count } from '../../modules/core/server/index.js';
+import { Store } from '../../modules/core/server/index.js';
+import { addAuthEvent, authEventRows } from '../../modules/accounts/tests/accounts-support-fixture.js';
 import { AiSettingsManager } from '../../modules/ai/server/index.js';
 import { assistantDeps } from '../support/assistant-fixture.js';
 import { AssistantManager } from '../../modules/assistant/server/index.js';
@@ -107,7 +108,7 @@ test('从域名进来的超级管理员进了模式：同样这些写入都过�
 test('没进模式管理账号被拦：同一个会话 5 分钟只记一笔“super-mode-denied”，进了模式的不记', async () => {
   const s = await setup();
   try {
-    const denied = () => count(s.p.auth.db, "SELECT COUNT(*) FROM auth_events WHERE action='super-mode-denied'");
+    const denied = () => authEventRows(s.p.auth.db, { action: 'super-mode-denied' }).length;
     const body = { name: '虚构新号', password: 'Fictional-new-123', level: 'viewer' };
     for (let i = 0; i < 3; i++) assert.equal((await s.remote('/auth/users', s.admin, body)).code, 403);
     assert.equal(denied(), 1);
@@ -126,9 +127,9 @@ test('“super-mode-denied”和别的登录记录一起清：超过 90 天的�
   const s = await setup();
   try {
     const old = new Date(s.clock.now - 91 * 24 * 3600_000).toISOString();
-    s.p.auth.db.prepare("INSERT INTO auth_events(at,actor_id,action) VALUES(?,NULL,'super-mode-denied')").run(old);
+    addAuthEvent(s.p.auth.db, { at: old, actorId: null, action: 'super-mode-denied' });
     await s.login(staff);
-    assert.equal(count(s.p.auth.db, 'SELECT COUNT(*) FROM auth_events WHERE at=?', old), 0);
+    assert.equal(authEventRows(s.p.auth.db, { at: old }).length, 0);
   } finally {
     await s.close();
   }

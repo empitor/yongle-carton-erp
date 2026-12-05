@@ -9,6 +9,7 @@ import { setup } from '../../../tests/support/document-fixture.js';
 import { Store, count as countRows } from '../../core/server/index.js';
 import { DocumentTemplateSettings } from '../server/settings.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
+import { auditRows, sequenceRows } from '../../core/tests/core-support-fixture.js';
 
 const allowedOrigin = 'http://127.0.0.1:3001';
 /** 导出接口回的文件：下载地址、编号、摘要、大小 */
@@ -163,8 +164,8 @@ test('预览 Word 排版经真实地址只回文件内容：不写导出记录�
     const count = (sql: string) => countRows(f.store.db, sql);
     const snapshot = () => [
       count('SELECT COUNT(*) n FROM document_exports'),
-      count('SELECT COUNT(*) n FROM business_audit'),
-      count('SELECT COUNT(*) n FROM number_sequences'),
+      auditRows(f.store).length,
+      sequenceRows(f.store).length,
       f.current().version,
       f.current().businessStatus,
       f.flow.get(draft.id).version,

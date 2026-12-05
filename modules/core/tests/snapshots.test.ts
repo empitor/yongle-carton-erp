@@ -19,7 +19,7 @@ import {
   snapshotBeforeDestructive,
 } from '../server/index.js';
 import { saveBusinessRecord } from '../../sales/server/index.js';
-import { manualWrite } from '../../../tests/support/business-base-fixture.js';
+import { businessBase, manualWrite } from '../../../tests/support/business-base-fixture.js';
 import { DatabaseMaintenanceService } from '../../lifecycle/server/index.js';
 import { BusinessReset, DataManagementService } from '../../admin/server/index.js';
 import { pruneSnapshots, snapshotTime } from '../server/backup/snapshots.js';
@@ -146,7 +146,7 @@ test('事务内也能拍快照，内容是事务开始前已提交的数据；�
   assert.equal(snapshotBeforeDestructive(orderBasics().store, 'memory'), null);
   const f = tempStore('erp-snapshot-tx-');
   try {
-    const customer = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构事务前客户' }));
+    const customer = businessBase(admin(), f.store).customer({ name: '虚构事务前客户' });
     f.store.db.exec('SAVEPOINT outer_tx');
     f.store.db.prepare('DELETE FROM customers WHERE id=?').run(customer.id);
     f.store.db.prepare("INSERT INTO customers(name,contact,phone,address,notes,created_at,updated_at) VALUES('虚构未提交客户','','','','',datetime('now'),datetime('now'))").run();
@@ -166,7 +166,7 @@ test('事务内也能拍快照，内容是事务开始前已提交的数据；�
 test('删除引擎删记录放在外层 SAVEPOINT 里（助手确认执行）也留下删之前的快照', () => {
   const f = tempStore('erp-snapshot-maint-');
   try {
-    const customer = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构待删客户' }));
+    const customer = businessBase(admin(), f.store).customer({ name: '虚构待删客户' });
     f.store.db.exec('SAVEPOINT assistant_commit');
     new DatabaseMaintenanceService(f.store).delete(
       { module: 'customers', items: [{ id: customer.id, version: customer.version }], requestId: randomUUID() },
@@ -191,8 +191,9 @@ for (const [who, viaAdmin] of [
   test(`${who}改订单：${viaAdmin ? '改之前留下快照' : '不额外拍快照'}`, () => {
     const f = tempStore('erp-snapshot-order-');
     try {
-      const customer = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构订单客户' })),
-        product = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构订单纸箱' }));
+      const base = businessBase(admin(), f.store),
+        customer = base.customer({ name: '虚构订单客户' }),
+        product = base.product({ name: '虚构订单纸箱' });
       const order = salesWrites(f.store).saveOrder(
         orderSchema.parse({
           customerId: customer.id,
@@ -318,7 +319,7 @@ test('助手删对话前拍快照，快照里还有删掉的对话；没有要�
 test('快照拍不成：删除和初始化整体不做，记录和数据都还在', (t) => {
   const f = tempStore('erp-snapshot-fail-');
   try {
-    const customer = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构留下的客户' }));
+    const customer = businessBase(admin(), f.store).customer({ name: '虚构留下的客户' });
     failSnapshots(t);
     const refused = /无法在操作前生成恢复快照，本次操作未执行/;
     assert.throws(
@@ -344,10 +345,10 @@ test('快照拍不成：删除和初始化整体不做，记录和数据都还�
 test('没有写入时复用上一份；有写入、其他连接写入后都重新拍', () => {
   const f = tempStore('erp-snapshot-reuse-');
   try {
-    salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构客户甲' }));
+    businessBase(admin(), f.store).customer({ name: '虚构客户甲' });
     const first = snapped(f.store, 'first');
     assert.equal(snapshotBeforeDestructive(f.store, 'again'), first, '没有任何写入，复用');
-    salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构客户乙' }));
+    businessBase(admin(), f.store).customer({ name: '虚构客户乙' });
     const second = snapped(f.store, 'after-write');
     assert.notEqual(second, first, '快照之后有写入，必须重新拍');
     assert.deepEqual(customerNames(second), ['虚构客户甲', '虚构客户乙']);
@@ -368,7 +369,7 @@ test('事务里拍的快照不复用：事务提交后再拍一份包含提交�
   const f = tempStore('erp-snapshot-txreuse-');
   try {
     f.store.db.exec('SAVEPOINT outer_tx');
-    salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构事务内客户' }));
+    businessBase(admin(), f.store).customer({ name: '虚构事务内客户' });
     const inside = snapped(f.store, 'inside');
     f.store.db.exec('RELEASE outer_tx');
     const after = snapped(f.store, 'after');

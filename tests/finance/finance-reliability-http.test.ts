@@ -1,13 +1,11 @@
 // 财务 HTTP 一条龙：从期初和辅助账走通票据、预算、员工借还款、保证金、资产处置和红票（内存库、虚构数据）
-import { salesWrites } from '../support/sales-writes.js';
 import { pageActor } from '../support/actor-fixture.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
 import { cookieOf, startHttp } from '../support/http-fixture.js';
 import { Store } from '../../modules/core/server/index.js';
-import { OperationsService } from '../../modules/operations/server/index.js';
-import { customerSchema } from '../../modules/sales/shared/index.js';
+import { businessBase } from '../support/business-base-fixture.js';
 
 const date = '2026-01-10',
   period = date.slice(0, 7);
@@ -282,11 +280,9 @@ async function redInvoice(f: Flow, supplier: number) {
 test('财务 HTTP 从期初和辅助账走通票据、预算、员工借还款、资产处置和红票', async () => {
   const store = new Store(':memory:');
   const h = await startHttp(store, { admin: { name: '虚构制单', password: 'Fictional-http-owner' } });
-  const customer = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构 HTTP 客户' }));
-  const supplier = new OperationsService(store).saveSupplier(
-    { name: '虚构 HTTP 供应商' },
-    pageActor({ id: 'seed', name: '虚构操作员', permissions: ['business:edit'] }),
-  );
+  const base = businessBase(pageActor({ id: 'seed', name: '虚构操作员', permissions: ['business:edit'] }), store);
+  const customer = base.customer({ name: '虚构 HTTP 客户' });
+  const supplier = base.supplier({ name: '虚构 HTTP 供应商' });
   const f = flow(h);
   try {
     await h.enterSuperMode();
