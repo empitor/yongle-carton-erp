@@ -1,5 +1,6 @@
 // ai.status（modules/assistant/server/tools/ai-status.ts）：补齐识别失败分页、七天用量汇总、无密钥与查余额失败的行为。
 // 内存库、临时目录、虚构数据、假模型。
+import { scopedTimers } from '../support/scoped-timers.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
@@ -51,7 +52,7 @@ test('ai.status：接上识别导入时列出最近失败、按 workspaceId 过�
 });
 
 test('ai.status：统计最近七天助手每天的调用轮数、失败次数和 Token 用量，缺预算字段按 0 算', async (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-12T06:00:00Z') });
+  scopedTimers(t, { apis: ['Date'], now: new Date('2026-11-12T06:00:00Z') });
   const store = new Store(':memory:');
   const { settings } = fakeAiSettings();
   try {

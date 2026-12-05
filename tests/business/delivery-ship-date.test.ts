@@ -1,5 +1,6 @@
 // 送货单的出库日（modules/flow/server/、modules/documents/server/export-delivery.ts）：按实际出库那天记，补录可以指定但有上下限，
 // 纸上印的和系统里记的一致，跨零点不挪；更正送货单时出库日的规则（沿用、本机管理员改出库日）。
+import { scopedTimers } from '../support/scoped-timers.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -79,7 +80,7 @@ test('本机管理员更正时改已出库送货单的日期：出库时间跟�
 });
 
 test('本机管理员更正时给已出库送货单加行：替代单的出库排在之后的入库后面，不算成负库存；改出库日不能晚于今天和送达日', (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const timers = scopedTimers(t, { apis: ['Date'], now: Date.now() });
   const admin = localAdmin();
   const f = flowFixture(admin);
   t.after(() => f.store.close());
@@ -87,7 +88,7 @@ test('本机管理员更正时给已出库送货单加行：替代单的出库�
     o2 = f.order(50);
   // 先建待送货（这时还没库存），过一会儿再入库、再出库：新加的行要是按建单时间排，会排到入库前面
   const d = f.draft('delivery', { customerId: f.customer.id, lines: [{ orderId: o1.id, orderLineId: o1.lines[0].id, stockId: f.finished.id, quantity: '20' }] });
-  t.mock.timers.tick(60_000);
+  timers.tick(60_000);
   f.stockIn('100');
   f.confirmId(d.id, { shipDate: '2026-10-28' });
   const added = correct(f, d.id, [{ index: 0, quantity: '20' }, { quantity: '10', orderLineId: o2.lines[0].id }], admin);
@@ -122,7 +123,7 @@ test('导出送货单出库：纸上印的是今天出库（送货日期），�
 
 test('导出并出库跨了北京时间零点：出库日按纸上印的送货日期，不挪到第二天', async (t) => {
   // 北京时间 2026-11-10 23:59:50 生成文件，过了零点才下载交付完成
-  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-10T15:59:50Z') });
+  const timers = scopedTimers(t, { apis: ['Date'], now: new Date('2026-11-10T15:59:50Z') });
   const f = deliverySetup(t);
   const printed: BusinessForm[] = [];
   const docs = new BusinessDocuments(f.store, async (form) => {
@@ -135,7 +136,7 @@ test('导出并出库跨了北京时间零点：出库日按纸上印的送货�
   );
   assert.deepEqual(printed[0].fields.find(([label]) => label === '送货日期'), ['送货日期', '2026-11-10'], '纸上印的是生成文件那天');
   assert.equal(file.shipDate, '2026-11-10', '印上去的日期记进导出记录');
-  t.mock.timers.tick(20_000);
+  timers.tick(20_000);
   assert.equal(today(), '2026-11-11');
   docs.delivered(file.exportId, actor);
   docs.complete(file.exportId, file.sha256, actor);

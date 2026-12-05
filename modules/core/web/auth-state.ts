@@ -29,8 +29,9 @@ export function authChanged() {
  */
 let knownAuth: { state: AuthState; at: number } | null = null;
 const KNOWN_AUTH_FOR = 60_000;
-export function rememberAuthState(state: AuthState) {
-  knownAuth = { state, at: Date.now() };
+/** at 是记下的时间（毫秒），默认现在 */
+export function rememberAuthState(state: AuthState, at = Date.now()) {
+  knownAuth = { state, at };
 }
 /** 忘掉记下的登录状态，下次带凭证的请求先重读。 */
 export function forgetAuthState() {

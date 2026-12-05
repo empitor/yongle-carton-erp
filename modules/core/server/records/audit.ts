@@ -19,15 +19,15 @@ interface AuditEntry {
 
 /**
  * 业务审计（business_audit）：各模块的写操作办完都记一条，修改历史、财务操作记录按它展示。
- * 来源照账号上入口标的记（Actor.source），服务不自己写来源。
+ * 来源照账号上入口标的记（Actor.source），服务不自己写来源。at 是记的时间，默认现在。
  */
-export function audit(store: Store, actor: Actor, { action, entity, id, document }: AuditEntry) {
+export function audit(store: Store, actor: Actor, { action, entity, id, document }: AuditEntry, at = new Date().toISOString()) {
   store.db
     .prepare(
       'INSERT INTO business_audit(at,actor_id,actor_name,source,action,entity,record_id,document) VALUES(?,?,?,?,?,?,?,?)',
     )
     .run(
-      new Date().toISOString(),
+      at,
       actor.id,
       actor.name,
       actor.source,
