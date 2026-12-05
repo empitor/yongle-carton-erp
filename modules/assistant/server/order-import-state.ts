@@ -5,6 +5,7 @@ import type { Actor } from '../../core/server/index.js';
 import type { ImportManager } from '../../import/server/index.js';
 import type { ImportExecutionService } from '../../import/server/index.js';
 import type { AssistantAttachments } from './attachments.js';
+import type { ToolServices } from './tools/context.js';
 import { one, parseStoredJson, requirePermission } from '../../core/server/index.js';
 import { AppError } from '../../core/server/index.js';
 import { matchDraft } from '../../import/server/index.js';
@@ -94,6 +95,8 @@ export abstract class OrderImportState {
     readonly imports: ImportManager,
     readonly execution: ImportExecutionService,
     readonly attachments: AssistantAttachments,
+    /** 账号的读法：从收件箱转入时，收件的处理人编号换成名字（建助手时给的 accounts） */
+    readonly accounts: ToolServices['accounts'],
   ) {}
   state(threadId: string, actor: Actor): WorkflowState {
     const row = one(

@@ -219,7 +219,7 @@ export const WORKFLOW_WRITES: Record<string, Entry> = {
   'order_import.from_inbox': {
     card: cardOf(orderImportFromInbox, (svc, ctx, a) => {
       ctx.check();
-      const item = inboxService(svc.store).get(a.inboxId);
+      const item = inboxService(svc.store, svc.accounts).get(a.inboxId);
       return {
         label: '把收件箱第 ' + a.inboxId + ' 条转进 AI 导入',
         summary: [

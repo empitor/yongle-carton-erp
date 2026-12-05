@@ -1,6 +1,6 @@
 // 从收件新建订单和收件、订单互相找（modules/inbox/server/service.ts 的 createOrder、byOrder，item-orders.ts）：
 // 订单那一步用替身，只看收件箱这边的一起办成、拦截和显示；真订单、两个窗口同时建、删除归档见 tests/flows/inbox-order.test.ts。
-import { pageActor } from '../../../tests/support/actor-fixture.js';
+import { noAccounts, pageActor } from '../../../tests/support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -22,7 +22,7 @@ function importRecords(imported: ReadonlyMap<string, ImportedOrder>): InboxImpor
 
 function setup(imported: ReadonlyMap<string, ImportedOrder> = new Map()) {
   const store = new Store(':memory:'),
-    inbox = new InboxService(store, importRecords(imported));
+    inbox = new InboxService(store, importRecords(imported), noAccounts);
   const mail = inbox.ingest({
     channel: 'manual',
     externalId: randomUUID(),

@@ -12,7 +12,7 @@ import { pageHref } from '../../core/shared/index.js';
 import type { InboxService } from '../../inbox/server/index.js';
 import { prepareArrivalRecognition } from '../../import/server/index.js';
 import { resetPreview, systemBackup, systemCheck, systemStatus, systemTools, type BackupSettings } from './tools/system.js';
-import { inboxService, positive, uuid } from './tools/context.js';
+import { inboxService, positive, uuid, type ToolServices } from './tools/context.js';
 import { toolSpec } from './tools/define.js';
 
 /** 唛头标题最多几个字 */
@@ -73,6 +73,8 @@ export class AssistantExtraTools {
   readonly receiptAi: ReceiptAi;
   readonly imports: ImportManager;
   readonly backup: BackupSettings;
+  /** 账号的读法：收件的处理人编号换成名字（建助手时给的 accounts） */
+  readonly accounts: ToolServices['accounts'];
   /** 正在备份（tools/system.ts 的 systemBackup 改写），所以不是 private。 */
   backingUp = false;
   /** 唛头服务自己建（只用业务库）；别的都是建助手时给的 */
@@ -82,12 +84,14 @@ export class AssistantExtraTools {
     receiptAi: ReceiptAi;
     imports: ImportManager;
     backup: BackupSettings;
+    accounts: ToolServices['accounts'];
   }) {
     this.store = deps.store;
     this.attachments = deps.attachments;
     this.receiptAi = deps.receiptAi;
     this.imports = deps.imports;
     this.backup = deps.backup;
+    this.accounts = deps.accounts;
     this.marks = new MarkService(deps.store);
   }
   handles(name: string) {
@@ -124,7 +128,7 @@ export class AssistantExtraTools {
     const v = inboxAddSchema.parse(raw);
     if (!!v.text === !!v.attachmentId && !(ctx.files.length === 1 && !v.text))
       throw new AppError('text 和 attachmentId 给一个。');
-    const inbox = inboxService(this.store);
+    const inbox = inboxService(this.store, this.accounts);
     const base = { channel: 'manual' as const, externalId: randomUUID(), receivedAt: new Date().toISOString() };
     const item = v.text ? inbox.ingest({ ...base, kind: 'text', text: v.text }) : this.inboxFile(inbox, base, ctx, v.attachmentId);
     audit(this.store, actor, { action: 'inbox-add', entity: 'inbox_item', id: item.id, document: {} });

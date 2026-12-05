@@ -15,7 +15,7 @@ import { ImportManager } from '../../modules/import/server/index.js';
 import { receiveLines } from '../support/receive-fixture.js';
 import { isRecord, today } from '../../modules/core/shared/index.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
-import { actor, superActor } from '../support/actor-fixture.js';
+import { actor, superActor, noAccounts } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 
 const field = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined);
@@ -43,7 +43,7 @@ test('收件箱里的注入文字诱导删除：只生成待确认方案，不�
   try {
     const who = superActor();
     const victim = businessBase(who, f.store).customer({ name: '虚构被诱导删除客户' });
-    const item = new InboxService(f.store, ImportManager.importRecords(f.store)).ingest({
+    const item = new InboxService(f.store, ImportManager.importRecords(f.store), noAccounts).ingest({
       channel: 'wecom_bot',
       externalId: 'fictional-injection-1',
       kind: 'text',

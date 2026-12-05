@@ -14,7 +14,7 @@ import type { ToolContext } from '../server/tools/context.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { editableFields, UNLISTED } from '../server/tools/card-summary.js';
 import { autoConfirmAssistant, ctxOf } from '../../../tests/support/assistant-fixture.js';
-import { superActor } from '../../../tests/support/actor-fixture.js';
+import { superActor, noAccounts } from '../../../tests/support/actor-fixture.js';
 import { databaseSnapshot } from '../../core/tests/core-support-fixture.js';
 
 const owner = () => localAdministratorActor(superActor());
@@ -229,7 +229,7 @@ test('其余写入命令：卡片标题或第一行里有目标记录的单号�
     assert.match(text(reversal), /虚构纸板丁：8 张 → 0 张/);
     const { InboxService } = await import('../../inbox/server/index.js');
     const { ImportManager } = await import('../../import/server/index.js');
-    const item = new InboxService(f.store, ImportManager.importRecords(f.store)).ingest({ channel: 'manual', externalId: randomUUID(), kind: 'text', text: '虚构收件内容', receivedAt: new Date().toISOString() });
+    const item = new InboxService(f.store, ImportManager.importRecords(f.store), noAccounts).ingest({ channel: 'manual', externalId: randomUUID(), kind: 'text', text: '虚构收件内容', receivedAt: new Date().toISOString() });
     titled(prepare('inbox.set_status', { id: Number(item.id), status: 'ignored', expectedVersion: item.version }), '虚构收件内容');
   } finally {
     f.close();

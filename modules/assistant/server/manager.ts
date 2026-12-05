@@ -73,8 +73,8 @@ export class AssistantManager {
   readonly extras: AssistantExtraTools;
   readonly previews: AssistantPreviews;
   readonly conversations: AssistantConversations;
-  /** 账号库里现有的账号（每日清理据此清掉已删账号在助手里的东西） */
-  private readonly accounts: AssistantDeps['accounts'];
+  /** 账号库里现有的账号（每日清理据此清掉已删账号在助手里的东西；读收件时处理人编号换成名字） */
+  readonly accounts: AssistantDeps['accounts'];
   isBusy(id: string) {
     return this.conversations.busy.has(id);
   }
@@ -97,8 +97,8 @@ export class AssistantManager {
     this.tools = new AssistantTools(store, { ...services, registry: this.registry });
     this.promptEdit = new AssistantPromptEdit(store, prompts);
     this.attachments = new AssistantAttachments(store);
-    this.extras = new AssistantExtraTools({ store, attachments: this.attachments, receiptAi, imports: services.imports, backup });
-    this.orderWorkflow = new AssistantOrderWorkflow(store, services.imports, execution, this.attachments);
+    this.extras = new AssistantExtraTools({ store, attachments: this.attachments, receiptAi, imports: services.imports, backup, accounts: services.accounts });
+    this.orderWorkflow = new AssistantOrderWorkflow(store, services.imports, execution, this.attachments, services.accounts);
     this.conversations = new AssistantConversations(store, this.attachments);
     // 流程类卡片确认后的执行：这时没有正在进行的对话，现建一份流程上下文（不发页面事件、不能中途停）
     this.previews = new AssistantPreviews(store, this.tools, this.registry, this.conversations, (plan, actor, _binding, threadId, previewId) => {

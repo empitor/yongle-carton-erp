@@ -2,7 +2,7 @@ import { rows } from '../support/table-rows.js';
 // 清空业务数据（人工和助手）：连带清哪些、保留哪些，财务已有记录时拒绝，编号不回头，初始化的范围登记全。
 import { sales } from '../../modules/sales/server/index.js';
 import { z } from 'zod';
-import { pageActor, actor as assistantActor, superActor as assistantSuperActor } from '../support/actor-fixture.js';
+import { pageActor, actor as assistantActor, superActor as assistantSuperActor, noAccounts } from '../support/actor-fixture.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -236,7 +236,7 @@ test('助手清空业务数据时，财务已有记录就拒绝，不留孤儿�
 });
 
 test('业务删除保留独立收件及附件，业务初始化清理两张表并保留机器人设置', () => {
-  const store = new Store(':memory:'), inbox = new InboxService(store, ImportManager.importRecords(store)),
+  const store = new Store(':memory:'), inbox = new InboxService(store, ImportManager.importRecords(store), noAccounts),
     settings = new BotSettings(':memory:', { protect: (s) => s, unprotect: (s) => s });
   try {
     const id = seedInbox(inbox);

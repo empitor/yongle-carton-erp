@@ -54,20 +54,19 @@ const DELETED_ACCOUNT = '已删除的账号';
 /**
  * 收件箱的读写（页面的路由、助手、数据管理都用它）。records 是识别导入的导入记录读法（item-orders.ts 的 InboxImportLinks），
  * 必须给：转订单（AI）导入出的订单靠它查，哪个入口读到的收件 order 都一样。
- * accounts 是账号的读法，处理人的编号在这里换成名字：页面的路由和助手看收件的工具给；助手只往收件箱放东西、转进 AI 导入、
- * 出转入卡片的三处（extra-tools.ts、order-import-intake.ts、workflow-cards.ts）还没接，那里的 handledByName 是 null。
+ * accounts 是账号的读法，也必须给：处理人的编号在这里换成名字，哪个入口读到的处理人都是名字。
  */
 export class InboxService {
   constructor(
     private store: Store,
     private records: InboxImportLinks,
-    private accounts?: InboxAccounts,
+    private accounts: InboxAccounts,
   ) {}
   /** 一批收件行整理成视图：建出的订单、处理人的名字按这一批一起查 */
   private views(rows: ItemRow[]): InboxItem[] {
     const orders = inboxOrders(this.store, rows, this.records),
-      names = this.accounts && new Map(this.accounts.listAccounts().map((a) => [a.id, a.name]));
-    const nameOf = (id: string | null) => (id === null || !names ? null : names.get(id) ?? DELETED_ACCOUNT);
+      names = new Map(this.accounts.listAccounts().map((a) => [a.id, a.name]));
+    const nameOf = (id: string | null) => (id === null ? null : names.get(id) ?? DELETED_ACCOUNT);
     return rows.map((r) => itemView(r, orders.get(r.id) ?? null, nameOf(r.handled_by)));
   }
   private row(id: number) {

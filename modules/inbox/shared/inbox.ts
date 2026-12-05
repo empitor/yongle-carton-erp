@@ -80,7 +80,7 @@ export type InboxItem = {
   /** 处理人的账号编号 */
   handledBy: string | null;
   /**
-   * 处理人的账号名（页面显示它）：账号删了是“已删除的账号”；没处理过是 null（还没接账号读法的几个助手入口也是 null，见 InboxService）
+   * 处理人的账号名（页面显示它）：账号删了是“已删除的账号”；没处理过是 null
    */
   handledByName: string | null;
   handledAt: string | null;

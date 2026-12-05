@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, chmodSync, statSync, mkdirSync, readFileSync, writ
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { CredentialProtectionError, aesProtector, initializeCredentialProtection, linuxMasterKey, windowsProtector } from '../server/backup/credential-store.js';
+import { CredentialProtectionError, aesProtector, dpapiProtector, initializeCredentialProtection, linuxMasterKey, windowsProtector } from '../server/backup/credential-store.js';
 import { configDirectory } from '../server/index.js';
 
 test('凭据目录按平台选择，Windows保持旧路径，Linux遵守XDG且覆盖项必须绝对路径', () => {
@@ -38,11 +38,14 @@ test('AES带算法版本、随机IV、跨实例可恢复；篡改、错误主密
   } finally { key.fill(0); }
 });
 
+// 全量并行时机器很忙，起一次 PowerShell 偶尔超过正式的 15 秒：这里等两分钟，只测加解密对不对（超时的报法另有一条）
+const PATIENT_MS = 120000;
 test('Windows DPAPI：密文带 dpapi:v1 标记、能解回；不带标记的不认', { skip: process.platform !== 'win32' }, () => {
-  const secret = randomBytes(24).toString('base64'), c = windowsProtector.protect(secret);
+  const dpapi = dpapiProtector(PATIENT_MS);
+  const secret = randomBytes(24).toString('base64'), c = dpapi.protect(secret);
   assert.match(c, /^dpapi:v1:/);
-  assert.ok(windowsProtector.unprotect(c) === secret);
-  assert.throws(() => windowsProtector.unprotect(c.slice(9)), /当前平台/);
+  assert.ok(dpapi.unprotect(c) === secret);
+  assert.throws(() => dpapi.unprotect(c.slice(9)), /当前平台/);
 });
 
 

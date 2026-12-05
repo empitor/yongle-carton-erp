@@ -1,8 +1,9 @@
 // 助手对话的自动重发和空闲超时（modules/ai/server/chat-retry.ts、transport.ts 的 Deadline）：
 // 连不上、断线、5xx、空回复、长时间没有新内容原样再发，最多 5 次；别的错不重发；用户停止就不再发；识别类不重发。
-// 等时限的几条用 node:test 的假计时器推时间，不真等。假 DeepSeek，不发真实请求。
+// 等时限的几条用这份测试自己的假时钟推时间，不真等，也不吞同一进程别处的计时器。假 DeepSeek，不发真实请求。
 import { test, type TestContext } from 'node:test';
-import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { FakeHttp, fakeAiSettings, fakeKey, httpError, replyCutOff, replyFinish, replyNative } from '../../../tests/support/fake-deepseek.js';
 import { CHAT_FIRST_CONTENT_TIMEOUT_MS, CHAT_IDLE_TIMEOUT_MS, CHAT_RETRY, retryDelay } from '../server/chat-retry.js';
 import { AiConnectionError } from '../server/errors.js';
@@ -116,7 +117,7 @@ test('识别类请求不自动重发：断流、参数校验、服务出错、�
   }
 });
 
-// ---- 空闲超时：假计时器推时间 ----
+// ---- 空闲超时：假时钟推时间 ----
 
 // 假的正文流停住不动时，没有任何真实的读写挂着，整条等待链（请求、流、等结果的函数）会被当成垃圾回收，
 // 中止信号就传不到流上、测试永远等不到结果；真实的 fetch 有连接挂着，不会这样。所以把请求留在模块级的变量里。
@@ -156,21 +157,74 @@ function streaming(plan: (call: number) => Step[]) {
   const { settings } = fakeAiSettings({ wrap: () => async (request) => sse(request, plan(++calls)) });
   return { settings, calls: () => calls };
 }
-/** 开假计时器，每 10 毫秒推一次，直到 promise 有结果 */
-async function drive<T>(t: TestContext, run: () => Promise<T>, limitMs = 20_000): Promise<T> {
-  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
+/** 假时钟排下的一个计时器（Deadline 存着它、到时 clearTimeout；排队那层会调 unref） */
+class FakeTimer {
+  constructor(
+    readonly at: number,
+    readonly order: number,
+    readonly fire: () => void,
+  ) {}
+  unref() {
+    return this;
+  }
+  ref() {
+    return this;
+  }
+}
+/**
+ * 这份测试自己的假时钟。npm test 让同一组的测试文件共用一个进程，t.mock.timers 换掉的是全进程的 setTimeout：
+ * 别的文件留下还在跑的活这时排的计时器也会变成假的，测试一结束就被丢掉、永远不跑。所以只接管在 run() 引出的
+ * 异步链里排的计时器（按异步上下文认），别处排的照真时间跑；setTimeout、clearTimeout 用 t.mock.method 换，测试结束自动还原。
+ */
+function fakeClock(t: TestContext) {
+  const scope = new AsyncLocalStorage<true>();
+  const realSet = globalThis.setTimeout,
+    realClear = globalThis.clearTimeout;
+  const pending = new Set<FakeTimer>();
+  let now = 0,
+    order = 0;
+  t.mock.method(globalThis, 'setTimeout', (fn: (...a: unknown[]) => void, ms?: number, ...args: unknown[]) => {
+    if (!scope.getStore()) return realSet(fn, ms, ...args);
+    const timer = new FakeTimer(now + Math.max(1, ms ?? 0), order++, () => fn(...args));
+    pending.add(timer);
+    return timer;
+  });
+  t.mock.method(globalThis, 'clearTimeout', (timer: Parameters<typeof clearTimeout>[0] | FakeTimer) => {
+    if (timer instanceof FakeTimer) pending.delete(timer);
+    else realClear(timer);
+  });
+  return {
+    now: () => now,
+    run: <T>(job: () => Promise<T>) => scope.run(true, job),
+    /** 往前推 ms 毫秒，到点的按时间先后跑（跑的时候仍在假时钟里，它们再排的也是假的） */
+    tick(ms: number) {
+      const until = now + ms;
+      for (;;) {
+        const next = [...pending].filter((x) => x.at <= until).sort((a, b) => a.at - b.at || a.order - b.order)[0];
+        if (!next) break;
+        pending.delete(next);
+        now = next.at;
+        scope.run(true, next.fire);
+      }
+      now = until;
+    },
+  };
+}
+/** 开这份测试自己的假时钟，每 10 毫秒推一次，直到 promise 有结果；run 拿到的 now() 是假时钟的毫秒数 */
+async function drive<T>(t: TestContext, run: (now: () => number) => Promise<T>, limitMs = 20_000): Promise<T> {
+  const clock = fakeClock(t);
   const flush = async () => {
     for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
   };
   let settled = false;
-  const promise = run();
+  const promise = clock.run(() => run(clock.now));
   promise.then(
     () => (settled = true),
     () => (settled = true),
   );
   for (let ms = 0; ms < limitMs && !settled; ms += 10) {
     await flush();
-    t.mock.timers.tick(10);
+    clock.tick(10);
   }
   await flush();
   return promise;
@@ -183,11 +237,11 @@ test('只有保活行、超过第一段时限还没内容：保活行骗不过�
   try {
     const retries: [number, string, string][] = [];
     await assert.rejects(
-      drive(t, () =>
+      drive(t, (now) =>
         s.settings.completeChatTools(user, tools, stop.signal, {
           ...twoStage,
           // 只看第一次：每次都是同一段代码
-          onRetry: (attempt, error) => (retries.push([Date.now(), error.code, error.message]), attempt === 1 && stop.abort()),
+          onRetry: (attempt, error) => (retries.push([now(), error.code, error.message]), attempt === 1 && stop.abort()),
         }),
       ),
     );
@@ -233,7 +287,7 @@ test('内容开始以后停住超过空闲时限：照旧断开重发（不按�
   const s = streaming((n) => (n === 1 ? [{ delta: { content: '【小甬】\n' } }, 'stall'] : [{ delta: { content: '【小甬】\n虚构回答。' } }]));
   try {
     let retriedAt = 0;
-    const result = await drive(t, () => s.settings.completeChatTools(user, tools, undefined, { ...twoStage, onRetry: () => (retriedAt = Date.now()) }));
+    const result = await drive(t, (now) => s.settings.completeChatTools(user, tools, undefined, { ...twoStage, onRetry: () => (retriedAt = now()) }));
     assert.equal(result.content, '【小甬】\n虚构回答。');
     assert.equal(s.calls(), 2);
     assert.ok(retriedAt >= 60 && retriedAt < 300, '停住约 60 毫秒就断开：' + retriedAt);
@@ -246,11 +300,27 @@ test('连接直接断了：不等时限，立刻按重发规则重发', async (t
   const s = streaming((n) => (n === 1 ? [1, 'close'] : [{ delta: { content: '【小甬】\n虚构回答。' } }]));
   try {
     let retriedAt = -1;
-    const result = await drive(t, () => s.settings.completeChatTools(user, tools, undefined, { ...twoStage, onRetry: () => (retriedAt = Date.now()) }));
+    const result = await drive(t, (now) => s.settings.completeChatTools(user, tools, undefined, { ...twoStage, onRetry: () => (retriedAt = now()) }));
     assert.equal(result.content, '【小甬】\n虚构回答。');
     assert.equal(s.calls(), 2);
     assert.ok(retriedAt >= 0 && retriedAt < 60, '断了就重发，没等时限：' + retriedAt);
   } finally {
     s.settings.close();
   }
+});
+
+// 别的测试文件留下还在跑的活（比如没关干净的连接在重连），在这份测试的假时钟开着时排的计时器，要照真时间跑完。
+// 原来用 t.mock.timers 换掉全进程的 setTimeout：那个计时器变成假的，假时间没推到它测试就结束了，它被丢掉、永远不跑。
+const realSetTimeout = setTimeout;
+test('假时钟只管这份测试自己排的计时器：同一进程别处这时排的计时器照真时间跑，不被吞掉', async (t) => {
+  let foreignFired = false;
+  // 假时钟开着的第一轮里，“别处”排一个 200 毫秒的计时器（比这条自己要推的 100 毫秒假时间长）
+  setImmediate(() => setTimeout(() => (foreignFired = true), 200));
+  const ownAt = await drive(t, async (now) => {
+    await new Promise((r) => setTimeout(r, 100));
+    return now();
+  });
+  assert.equal(ownAt, 100, '自己排的计时器走假时间');
+  await new Promise((r) => realSetTimeout(r, 500));
+  assert.ok(foreignFired, '别处排的计时器照真时间跑了');
 });

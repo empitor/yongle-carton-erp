@@ -1,6 +1,6 @@
 // 识别任务和原件的来源：同一原件复用哪个任务、到货单核对后锁定识别类型、收件转识别、到货原件按哈希查重。
 // 只用临时目录、:memory: 库和虚构数据。
-import { pageActor } from '../../../tests/support/actor-fixture.js';
+import { pageActor, noAccounts } from '../../../tests/support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -136,7 +136,7 @@ test('到货单已确认或取消就锁定识别类型；锁在 setMode 里，�
 test('收件转订单拿到的任务类型和要求一致，到货任务原样保留；不能再转唛头', async () => {
   const f = fixture();
   try {
-    const inbox = new InboxService(f.store, ImportManager.importRecords(f.store));
+    const inbox = new InboxService(f.store, ImportManager.importRecords(f.store), noAccounts);
     const bytes = png('收件');
     // 同一文件之前已在 AI 导入里作为到货单处理，并关联了已确认的到货单
     let arrival = (await f.manager.upload(bytes, '收件.png', false, 'arrival')).workspace;

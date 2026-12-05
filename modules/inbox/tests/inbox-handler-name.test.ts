@@ -1,4 +1,4 @@
-// 收件详情的“处理人”显示名字（modules/inbox/server/service.ts 的 accountNames）：库里只存账号编号，名字按装配给的读法查。
+// 收件详情的“处理人”显示名字（modules/inbox/server/service.ts 的 views）：库里只存账号编号，名字按装配给的读法查。
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,19 +30,6 @@ test('处理过的收件带处理人的账号名；没处理的是 null；账号
     assert.equal(service.list({ status: 'ignored' }).rows[0].handledByName, '虚构业务员');
     accounts = [];
     assert.equal(service.get(Number(done.id)).handledByName, '已删除的账号');
-  } finally {
-    store.close();
-  }
-});
-
-test('没接账号读法的入口（助手往收件箱放东西、转进 AI 导入那几处）只有账号编号，handledByName 是 null', () => {
-  const store = new Store(':memory:'),
-    service = new InboxService(store, ImportManager.importRecords(store));
-  try {
-    const item = service.ingest(incoming('a'));
-    const handled = service.setStatus(Number(item.id), { status: 'ignored', expectedVersion: item.version }, actor);
-    assert.equal(handled.handledBy, 'acc-1');
-    assert.equal(handled.handledByName, null);
   } finally {
     store.close();
   }

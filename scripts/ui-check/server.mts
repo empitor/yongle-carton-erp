@@ -220,7 +220,7 @@ for (let i = 0; i < 12; i++) {
 }
 const { InboxService } = await import('../../modules/inbox/server/index.ts');
 const { ImportManager } = await import('../../modules/import/server/index.ts');
-const inbox = new InboxService(f.store, ImportManager.importRecords(f.store));
+const inbox = new InboxService(f.store, ImportManager.importRecords(f.store), auth);
 const nowIso = (m: number) => new Date(Date.now() - m * 60000).toISOString();
 const { FILES } = await import('./real-suite-files.mjs');
 inbox.ingest({ channel: 'wecom_bot', externalId: 'v1', senderId: 'c1', senderName: '王经理', conversation: '虚构东海电器', kind: 'file', file: { name: '11月采购单.xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes: (await FILES.orderXlsx()).bytes }, receivedAt: nowIso(12) });

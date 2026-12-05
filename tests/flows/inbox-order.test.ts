@@ -15,7 +15,7 @@ import { seedWorkspaceImport } from '../../modules/import/tests/import-support-f
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
 import { sales } from '../../modules/sales/server/index.js';
 import { startHttp } from '../support/http-fixture.js';
-import { superActor } from '../support/actor-fixture.js';
+import { superActor, noAccounts } from '../support/actor-fixture.js';
 import { testProtector } from '../support/fake-deepseek.js';
 import { tempDir, testImports } from '../support/order-import-fixture.js';
 
@@ -160,7 +160,7 @@ test('转订单（AI）的收件：导入出的订单从导入记录查，收件
   const h = await startHttp(store, { imports });
   try {
     const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('虚构原件-转订单')]);
-    const mail = new InboxService(store, ImportManager.importRecords(store)).ingest({
+    const mail = new InboxService(store, ImportManager.importRecords(store), noAccounts).ingest({
       channel: 'manual',
       externalId: 'fictional-ai',
       kind: 'image',

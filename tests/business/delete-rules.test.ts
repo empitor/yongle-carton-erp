@@ -25,7 +25,7 @@ import { ImportManager } from '../../modules/import/server/index.js';
 import type { InboxIncoming } from '../../modules/inbox/shared/index.js';
 import { listingFixture, mergeIntoBatch, orderWithImports, setup } from '../support/delete-fixture.js';
 import { z } from 'zod';
-import { actor, superActor } from '../support/actor-fixture.js';
+import { actor, superActor, noAccounts } from '../support/actor-fixture.js';
 import { must } from '../support/read-result.js';
 
 
@@ -189,7 +189,7 @@ test('删客户连带删厂区，删掉最后一个客户或订单后新编号�
 
 test('收件箱清空以后，新消息的编号接着往上走，不回到 1', () => {
   const store = new Store(':memory:'),
-    inbox = new InboxService(store, ImportManager.importRecords(store));
+    inbox = new InboxService(store, ImportManager.importRecords(store), noAccounts);
   try {
     const incoming = (externalId: string): InboxIncoming => ({
       channel: 'manual',

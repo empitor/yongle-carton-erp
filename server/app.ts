@@ -50,6 +50,9 @@ type AppOptions = {
   problems: ProblemLog;
 };
 
+/** 不带登录的实例（只有测试这样建）没有账号：收件箱的写地址都要登录，处理人写不进去，用不上名字 */
+const NO_ACCOUNTS: Parameters<typeof inboxRouter>[1]['accounts'] = { listAccounts: () => [] };
+
 // 出错记录里叫“查看服务状态”，地址记 /api/health
 registries.operationLabels.register('装配', { resources: [['/health', '服务状态']] });
 
@@ -133,7 +136,7 @@ export function createApp(store: Store, options: AppOptions) {
     '/api/inbox',
     inboxRouter(store, {
       records: ImportManager.importRecords(store),
-      accounts: options.auth,
+      accounts: options.auth ?? NO_ACCOUNTS,
       auth: options.auth,
       imports: options.imports,
       bots: options.bots,

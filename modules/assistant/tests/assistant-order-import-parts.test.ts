@@ -19,7 +19,7 @@ import { orderImportTools } from '../server/tools/order-import.js';
 import { InboxService } from '../../inbox/server/index.js';
 import { ImportManager } from '../../import/server/index.js';
 import { AppError } from '../../core/server/index.js';
-import { actor, grant } from '../../../tests/support/actor-fixture.js';
+import { actor, grant, noAccounts } from '../../../tests/support/actor-fixture.js';
 
 const who = { ...actor, permissions: grant('business:edit', 'import:execute') };
 
@@ -27,7 +27,7 @@ async function setup() {
   const f = createOrderWorkflowFixture();
   let w = (await f.imports.upload(imageFixture(), '虚构订单.png', true)).workspace;
   w = await f.imports.analyze(w.id, { expectedRevision: w.revision }, undefined, who);
-  const wf = new AssistantOrderWorkflow(f.store, f.imports, f.execution, f.manager.attachments);
+  const wf = new AssistantOrderWorkflow(f.store, f.imports, f.execution, f.manager.attachments, f.manager.accounts);
   const thread = f.manager.create(who);
   const events: { event: string; data: unknown }[] = [];
   const ctx = (over: Partial<WorkflowContext> = {}): WorkflowContext => ({
@@ -69,7 +69,7 @@ test('order-import-state、intake：关联已有工作区建一个任务、重�
 test('从收件箱转进来的订单文件，order_import.start 不带参数：识别这一份，识别次数加 1，任务有识别结果', async () => {
   const { f, wf, ctx } = await setup();
   try {
-    const inbox = new InboxService(f.store, ImportManager.importRecords(f.store));
+    const inbox = new InboxService(f.store, ImportManager.importRecords(f.store), noAccounts);
     const item = inbox.ingest({
       channel: 'manual',
       externalId: 'fictional-inbox-start-1',

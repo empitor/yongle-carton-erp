@@ -8,6 +8,9 @@ import type { Permission } from '../../modules/core/shared/index.js';
 /** 一套权限：只收权限名单里的名字（modules/core/shared/accounts.ts），写错编译不过；放进 { ...actor, permissions: grant(...) } */
 export const grant = (...names: Permission[]) => names;
 
+/** 没有账号的账号读法：不看处理人名字的测试给收件箱用（读到处理过的收件，处理人一律是“已删除的账号”） */
+export const noAccounts = { listAccounts: () => [] };
+
 export const pageActor = <T extends Omit<Actor, 'source'>>(fields: T): T & Pick<Actor, 'source'> => ({
   source: AUDIT_SOURCE.page,
   ...fields,

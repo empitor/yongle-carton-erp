@@ -65,7 +65,7 @@ function attachedFile(store: Store, file: Pick<AssistantAttachment, 'name' | 'mi
   const attachments = new AssistantAttachments(store);
   attachments.file = () => ({ meta, bytes: png });
   const { deps } = assistantDeps(store, makeSettings());
-  const tools = new AssistantExtraTools({ store, attachments, receiptAi: deps.receiptAi, imports: deps.imports, backup: deps.backup });
+  const tools = new AssistantExtraTools({ store, attachments, receiptAi: deps.receiptAi, imports: deps.imports, backup: deps.backup, accounts: deps.accounts });
   return { tools, context: ctx([meta]) };
 }
 

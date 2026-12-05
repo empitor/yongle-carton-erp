@@ -1,7 +1,7 @@
 // 做完整备份：带上哪些文件、清单记什么、数据库副本整理成单个文件；自动备份的调度、复制到另一个目录和按份数清理。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
-import { actor } from '../../../tests/support/actor-fixture.js';
+import { actor, noAccounts } from '../../../tests/support/actor-fixture.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, rmSync, existsSync, utimesSync } from 'node:fs';
@@ -114,7 +114,7 @@ test('完整备份带上账号、收件箱原件、识别工作区，不带运�
     businessBase(actor, store).customer({ name: '虚构备份客户' });
     const file = { name: '虚构附件.bin', mime: 'application/octet-stream', bytes: new Uint8Array([1, 2, 3]) };
     const inboxId = Number(
-      new InboxService(store, ImportManager.importRecords(store)).ingest({ channel: 'manual', externalId: 'fictional-inbox', kind: 'file', receivedAt: '2026-11-05T10:00:00Z', file }).id,
+      new InboxService(store, ImportManager.importRecords(store), noAccounts).ingest({ channel: 'manual', externalId: 'fictional-inbox', kind: 'file', receivedAt: '2026-11-05T10:00:00Z', file }).id,
     );
     const auth = new AuthManager(join(data, 'security', 'users.sqlite'));
     // 只为看会话会不会跟着备份走，不建账号：临时关掉外键检查直接写一条
@@ -143,7 +143,7 @@ test('完整备份带上账号、收件箱原件、识别工作区，不带运�
     const back = new Store(join(fresh, 'erp.sqlite'));
     try {
       assert.deepEqual(salesWrites(back).customers().map((c) => c.name), ['虚构备份客户']);
-      const restoredInbox = new InboxService(back, ImportManager.importRecords(back));
+      const restoredInbox = new InboxService(back, ImportManager.importRecords(back), noAccounts);
       assert.equal(restoredInbox.get(inboxId).externalId, 'fictional-inbox');
       assert.deepEqual(restoredInbox.file(inboxId).content, file.bytes);
     } finally {
