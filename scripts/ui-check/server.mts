@@ -294,7 +294,7 @@ const assistant = new AssistantManager({
   accounts: auth, loginRecords: (who, filter) => readLoginRecords(auth.db, who, filter), bots, deployment: deployment ?? null, problems, runLog,
   source: programSource(), backup: { dataDir: f.dir, backupRoot }, toolSettingsFile: ':memory:',
 });
-const app = createApp(f.store, { auth, assistant, imports: f.imports, execution: f.execution, aiSettings: f.settings, receiptAi, problems, promptModules, bots, deployment });
+const app = createApp(f.store, { auth, assistant, imports: f.imports, execution: f.execution, aiSettings: f.settings, problems, promptModules, bots, deployment });
 const smoke = real ? (await import('./real-model.mts')).realSmokeHandler(real, (req) => auth.actor(req), assistant.agent) : null;
 // 只有这个隔离实例有：界面实测往模型替身里排好下一次的回复（比如让助手提出删除方案），再在页面上点确认卡片
 serve = (req, res) => {

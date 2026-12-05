@@ -420,7 +420,6 @@ test('推算函数：配不上原单的冲销按普通出入库算，算不平�
   const m = (delta: number, sourceKind: string, sourceId: string | null = null, orderId: number | null = null): BatchMovement => ({
     id: 'm' + ++seq,
     seq,
-    createdAt: '2026-10-01T00:00:0' + seq + '.000Z',
     date: '2026-10-01',
     delta,
     action: delta > 0 ? 'in' : 'out',

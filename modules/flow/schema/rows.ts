@@ -71,4 +71,9 @@ export const rows = {
     updated_at: z.string(),
     document: z.string(),
   }),
+  flow_task_progress: z.object({
+    task_id: z.number(),
+    planned_units: z.number(),
+    completed_units: z.number(),
+  }),
 };

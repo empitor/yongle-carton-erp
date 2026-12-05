@@ -104,7 +104,7 @@ test('失败了却没留错误档案、程序中断时还在跑的任务：重�
     temp.remove();
   }
 });
-test('诊断HTTP仅有业务管理权限的登录账号可查询下载，上传错误自动归档', async () => {
+test('诊断HTTP仅有业务管理权限的登录账号可查询下载（没登录 401、没权限 403），上传错误自动归档', async () => {
   const f = fixture(),
     app = express();
   app.use(express.json());
@@ -120,7 +120,7 @@ test('诊断HTTP仅有业务管理权限的登录账号可查询下载，上传�
   const server = await listen(app);
   const base = server.origin;
   try {
-    assert.equal((await fetch(base + '/diagnostics')).status, 403);
+    assert.equal((await fetch(base + '/diagnostics')).status, 401, '没登录 401');
     assert.equal(
       (await fetch(base + '/diagnostics', { headers: { 'x-test-user': 'reader' } })).status,
       403,
@@ -149,7 +149,7 @@ test('诊断HTTP仅有业务管理权限的登录账号可查询下载，上传�
     assert.ok(disposition);
     assert.match(disposition, /attachment/);
     assert.equal(z.looseObject({ id: z.string() }).parse(await r.json()).id, list.items[0].id);
-    assert.equal((await fetch(base + '/diagnostics/' + list.items[0].id)).status, 403);
+    assert.equal((await fetch(base + '/diagnostics/' + list.items[0].id)).status, 401, '没登录 401');
   } finally {
     await server.close();
     f.close();

@@ -4,9 +4,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import { count } from '../../core/server/index.js';
 import { stockItemSchema } from '../shared/index.js';
 import { json, password, problem, purchasingFixture, registered } from '../../../tests/business/purchasing-http-fixture.js';
+
+type Fixture = Awaited<ReturnType<typeof purchasingFixture>>;
+/** 供应商列表：只带有没有采购单，采购单打开详情时另读（准备代码里的 suppliers 还按带采购历史的旧样子读） */
+const supplierRows = async (f: Fixture, query: string) =>
+  z.array(z.looseObject({ id: z.number(), hasPurchases: z.boolean() })).parse(await f.good('/suppliers' + query));
+const supplierPurchases = async (f: Fixture, id: number) =>
+  z.array(z.object({ id: z.number(), number: z.string() }).loose()).parse(await f.good('/suppliers/' + id + '/purchases'));
 
 test('新建采购单：缺价格也能建；待订货的还没有订货单，无从登记到货；写审计', async () => {
   const f = await purchasingFixture();
@@ -39,9 +47,10 @@ test('供应商新建、编辑、按电话搜到并带历史采购；采购单�
     assert.equal(p.totalAmount, '1390.0000000');
     const s = await f.saveSupplier({ ...f.supplier, phone: '13800000000', notes: '送货时间协商' }, f.supplier.id);
     assert.equal(s.version, 2);
-    const rows = await f.suppliers('?q=13800000000');
+    const rows = await supplierRows(f, '?q=13800000000');
     assert.equal(rows.length, 1);
-    assert.equal(rows[0].purchaseHistory[0].id, p.id);
+    assert.equal(rows[0].hasPurchases, true);
+    assert.deepEqual((await supplierPurchases(f, s.id)).map((x) => x.id), [p.id]);
     assert.equal((await f.purchases('?supplierId=' + s.id + '&status=已订货')).length, 1);
     const other = await f.saveSupplier({ name: '第二供应商' });
     p = await f.savePurchase(p.id, { ...p, supplierId: other.id, status: p.baseStatus, notes: '变更供应商' });
@@ -291,7 +300,7 @@ test('供应商批量归档、恢复；删除没有往来的供应商只删它�
       b = await f.saveSupplier({ name: '待删供应商B' });
     const results = await f.batch('suppliers', [a, b]);
     assert.ok(results.results.every((r) => r.success));
-    assert.equal((await f.suppliers('?archived=1')).length, 2);
+    assert.equal((await supplierRows(f, '?archived=1')).length, 2);
     await f.good('/auth/super-admin/enter', { password });
     const selection = {
       module: 'suppliers',

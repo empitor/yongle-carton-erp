@@ -31,6 +31,24 @@ export function sourceMovementTotals(
   );
 }
 
+const orphanRow = item.extend({ units: z.number(), count: z.number() });
+/**
+ * 这些来源种类的流水里，挂的编号不在 ids 里（含没挂编号的）：按库存品合计净额（千分整数）、笔数，按名称排。
+ * ids 是调用方那边现在还在的单据编号；体检拿它找挂在已不存在的单据上的流水。
+ */
+export function orphanMovementTotals(db: DatabaseSync, q: { kinds: readonly string[]; ids: readonly string[] }) {
+  if (!q.kinds.length) return [];
+  return many(
+    db, orphanRow,
+    `SELECT i.name,i.unit,SUM(m.delta_units) AS units,COUNT(*) AS count
+      FROM stock_movements m JOIN stock_items i ON i.id=m.item_id
+      WHERE m.source_kind IN (SELECT value FROM json_each(?))
+        AND (m.source_id IS NULL OR m.source_id NOT IN (SELECT value FROM json_each(?)))
+      GROUP BY m.item_id ORDER BY i.name,m.item_id`,
+    JSON.stringify(q.kinds), JSON.stringify(q.ids),
+  );
+}
+
 const ledgerRow = item.extend({ wrong: z.number(), units: z.number(), recorded: z.number() });
 /**
  * 逐笔重算前后结余对不上的库存品（按入账顺序，和 rebalanceMovements 同一个顺序）：

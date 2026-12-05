@@ -160,8 +160,8 @@ export async function authorizedRequest<T>(path: string, body: unknown, method: 
 
 /**
  * AI 页面（AI 设置、提示词、AI 导入工作区）的请求：这几页有自己的页面凭证，放在请求头 X-ERP-AI-Token。
- * 不带 body 是读（不缓存、不带凭证），带 body 是 POST JSON。返回原始响应：调用方用 responseData 读，
- * 流式响应先看类型再读。
+ * 不带 body 是读（不缓存、不带凭证），带 body 是 POST JSON。只由 call({ aiToken })（call.ts）经它发：
+ * 返回原始响应，由 call 按 JSON 或事件流读。
  */
 export function tokenRequest(url: string, token: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   return request(

@@ -60,7 +60,6 @@ function collect(): ServerRoute[] {
       aiSettings: f.settings,
       imports: f.deps.imports,
       execution: f.deps.execution,
-      receiptAi: f.deps.receiptAi,
       promptModules: f.deps.prompts,
       problems,
     });

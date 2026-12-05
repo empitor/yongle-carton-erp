@@ -15,14 +15,13 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
-import { count, exists, many, one } from '../../../core/server/index.js';
+import { count, exists, many, one, storedData } from '../../../core/server/index.js';
 import { centsText, quantityString } from '../../../core/shared/index.js';
 import { rows } from '../../schema/rows.js';
 import { financeFacts } from '../../../finance-facts/server/index.js';
 import { readFinanceSettings } from '../base/settings.js';
 import { financeTemplate } from '../base/template.js';
 import { adjacentPeriod, endOfMonth } from '../base/periods.js';
-import { readOrSkip } from '../base/unreadable.js';
 import { excludeArrivalMovements, unbookedVoidArrivals } from './costing-arrivals.js';
 import { invoiceAdjustments } from './costing-invoice-adjust.js';
 import { pendingRestores, stockKindOfUnit } from './costing-compute.js';
@@ -70,8 +69,11 @@ type BookRow = { stockId: number; name: string; kind: string; unit: string; endQ
 
 /** 那次成本计算的明细（读不出来是 null，记一次出错记录）和成本表各行（明细读不出来时从成本明细表读） */
 function costedMonth(db: DatabaseSync, job: { period: string; details: string }) {
-  const record = { kind: 'fin_period_jobs', id: job.period, number: null, content: job.details, label: job.period + ' 的成本计算明细' };
-  const details = readOrSkip(db, record, () => readCostingDetails(job));
+  const record = {
+    kind: 'fin_period_jobs', id: job.period, content: job.details,
+    problem: storedData.listedProblem(job.period + ' 的成本计算明细'),
+  };
+  const details = storedData.readOrSkip(db, record, () => readCostingDetails(job));
   const table = (): BookRow[] =>
     many(db, costRow, 'SELECT stock_id,stock_name,unit,end_qty,end_cents FROM fin_inventory_costs WHERE period=?', job.period).map(
       (r) => ({

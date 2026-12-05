@@ -5,6 +5,8 @@ import type { Order, TrackedOrder } from './order-view.js';
 /*
  * 页面订单列表和经营概况经 modules/sales/server/record-lists.ts 筛选；助手查订单（records.search、records.summarize）也用这里的判断。
  * 都调这一份。状态只认页面上看到的叫法（displayOrderStatuses，“部分发货”由发货进度派生），不认别的说法。
+ * 订单列表在库里按同样的条件圈编号（modules/sales/server/order-list.ts、order-keyword.ts）：改这里的条件要一起改那边，
+ * modules/sales/tests/order-list-sql.test.ts 拿同一批订单比对两边。
  */
 
 /** 订单状态的筛选值：页面上看到的叫法 */

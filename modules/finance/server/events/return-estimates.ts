@@ -22,11 +22,10 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { quantityUnits, today } from '../../../core/shared/index.js';
 import { financeRecordNames } from '../../shared/index.js';
-import { isSuperMode, many, one, type Actor, type Store } from '../../../core/server/index.js';
+import { isSuperMode, many, one, storedData, type Actor, type Store } from '../../../core/server/index.js';
 import { financeFacts } from '../../../finance-facts/server/index.js';
 import { financeAudit, financeError } from '../base/core.js';
 import { proportion } from '../base/amounts.js';
-import { readOrSkip } from '../base/unreadable.js';
 import { FinanceLedger } from '../ledger/ledger.js';
 import { FinanceService } from '../ledger/finance-service.js';
 import { isReversed } from '../base/reversal-pairs.js';
@@ -35,6 +34,7 @@ import { rescaleInstallments } from '../parties/terms.js';
 import { bookingDate } from '../base/periods.js';
 import { bookedArrivalEvent } from '../costing/costing-arrivals.js';
 import { readSnapshot, type EventSnapshot } from './source-snapshot.js';
+import { unsyncedProblem } from './source-scan.js';
 import type { VoucherRecord } from '../ledger/voucher-read.js';
 
 const bookedRow = z.object({ id: z.number(), net: z.number() });
@@ -347,12 +347,19 @@ function returnRowsToBook(db: DatabaseSync) {
   return [...reduce, ...restore].sort((a, b) => a.id - b.id);
 }
 
-/** 这个人补扫时要看的采购退货：没有财务编辑权限的一张都不看，内容读不出来的逐张跳过（unreadable.ts，键是“purchase_return:编号”） */
+/** 要在财务记一笔、内容读不出来的采购退货（补扫逐张跳过的）的单号：体检报（source-scan-check.ts 的 unreadableSources） */
+export function unreadableReturns(db: DatabaseSync) {
+  return returnRowsToBook(db).flatMap(({ document, ...r }) =>
+    storedData.unreadable(() => financeFacts.purchases.returnLines({ ...r, document })) ? [r.number] : [],
+  );
+}
+
+/** 这个人补扫时要看的采购退货：没有财务编辑权限的一张都不看，内容读不出来的逐张跳过（core 的 storedData，键是“purchase_return:编号”） */
 function returnsToBook(store: Store, user: Actor): ReturnToBook[] {
   if (!booksReturns(user)) return [];
   return returnRowsToBook(store.db).flatMap(({ document, ...r }) => {
-    const record = { kind: 'purchase_return', id: String(r.id), number: r.number, content: document };
-    const lines = readOrSkip(store.db, record, () => financeFacts.purchases.returnLines({ ...r, document }));
+    const record = { kind: 'purchase_return', id: String(r.id), content: document, problem: unsyncedProblem(r.number) };
+    const lines = storedData.readOrSkip(store.db, record, () => financeFacts.purchases.returnLines({ ...r, document }));
     return lines ? [{ ...r, lines }] : [];
   });
 }

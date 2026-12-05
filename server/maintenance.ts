@@ -148,12 +148,12 @@ async function restore() {
   else restoreFile(source);
 }
 
-function resetPassword() {
+async function resetPassword() {
   const name = process.argv[3];
   if (!name) throw new Error('用法：npm run reset-password -- "用户名"');
   const auth = new AuthManager(defaultAccountPath());
   try {
-    const password = auth.resetPassword(name);
+    const password = await auth.resetPassword(name);
     console.log('临时密码（只显示这一次，24 小时内有效）：' + password + '\n登录后必须先改密码才能使用系统。');
   } finally {
     auth.close();
@@ -163,7 +163,7 @@ function resetPassword() {
 try {
   if (action === 'backup') await backup();
   else if (action === 'restore') await restore();
-  else if (action === 'reset-password') resetPassword();
+  else if (action === 'reset-password') await resetPassword();
   else if (action === 'revert-config-upgrades') await revertConfigs();
   else throw new Error('仅支持 backup / restore / reset-password / revert-config-upgrades');
 } catch (error) {

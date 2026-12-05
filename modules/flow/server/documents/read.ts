@@ -1,9 +1,9 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { type Store } from '../../../core/server/index.js';
-import { exists, many, one, parseStoredJson } from '../../../core/server/index.js';
+import { exists, many, one, parseStoredJson, storedData } from '../../../core/server/index.js';
 import { quantityText, quantityUnits } from '../../../core/shared/index.js';
-import { flowKinds, type FlowKind } from '../../shared/index.js';
+import { flowKinds, isFlowKind, type FlowKind } from '../../shared/index.js';
 import { flowDocNames, flowDocumentSchema, flowEntity, taskProgress, type FlowDocument, type FlowDocView, type FlowRow } from '../../shared/index.js';
 import { flowEntityPrefix } from '../../../operations/shared/index.js';
 import { fail } from './base.js';
@@ -11,6 +11,8 @@ import { fail } from './base.js';
 /*
  * 读单据：把 flow_documents 的一行组装成单据视图（生产任务带上完工进度），
  * 列表按主键或条件批量读，单张按主键读。只读，不写库。单据流转读库里的单据内容都走这里的 storedContent。
+ * 内容读不出来的：列表在只给人看的列表、汇总里（core 的 storedData.skipUnreadable 包住的，如今日、经营概况）跳过那一张、
+ * 待记出错记录；别处（写入、写入前的校验、单张）照常报错。
  */
 
 type DocumentRow = z.output<typeof rows.flow_documents>;
@@ -25,8 +27,11 @@ const storedRow = rows.flow_documents.pick({ id: true, number: true, kind: true,
  */
 const goodRow = rows.flow_documents.pick({ date: true }).extend({ taskId: z.number().int().positive().nullable(), goodQuantity: quantityText });
 const goodColumns = "date,json_extract(document,'$.taskId') AS taskId,json_extract(document,'$.goodQuantity') AS goodQuantity";
+/** 待入库的另带单据编号：按编号查归档（waitingGood） */
+const waitingRow = goodRow.extend(rows.flow_documents.pick({ id: true }).shape);
 /** 只看挂在这几张生产任务上的完工单（flow_refs.task_id 索引） */
-const onTasks = ' AND id IN (SELECT document_id FROM flow_refs WHERE task_id IN (SELECT value FROM json_each(?)))';
+const refsOnTasks = 'id IN (SELECT document_id FROM flow_refs WHERE task_id IN (SELECT value FROM json_each(?)))';
+const onTasks = ' AND ' + refsOnTasks;
 
 /**
  * 单据流转读库里单据内容只走这里：按种类核对（shared/business 的 flowDocumentSchema）。写入时核对过，正常不会对不上；
@@ -109,16 +114,19 @@ function view(r: DocumentRow, production: Production[], archived: boolean, start
 }
 /**
  * 已确认完工按任务汇总（完工日期、合格数，千分整数）。
- * 传 taskIds 时只读挂在这些任务上的完工（按 flow_refs.task_id 找），结果与全量汇总里这些任务的部分相同。
- * 单据列表圈“没办完的任务”（list-ids.ts 的 openIds）也按它合计，和任务视图的完工进度同一个口径。
+ * 传 taskIds 时只读挂在这些任务上的完工（按 flow_refs.task_id 找），结果与全量汇总里这些任务的部分相同；
+ * writing 是正在写的那张完工单（它的关联行还没跟着内容重写），另按编号带上，按它现在的内容归到任务。
+ * 生产任务完工进度缓存（task-progress.ts）也按它合计，和任务视图的完工进度同一个口径。
  */
-export function confirmedProduction(store: Store, taskIds?: readonly number[]) {
+export function confirmedProduction(store: Store, taskIds?: readonly number[], writing?: number) {
   const groups = new Map<number, Production[]>();
   if (taskIds && !taskIds.length) return groups;
+  const narrowed = writing === undefined ? onTasks : ' AND (id=? OR ' + refsOnTasks + ')';
   for (const row of many(
     store.db,
     goodRow,
-    'SELECT ' + goodColumns + " FROM flow_documents WHERE kind='production' AND status='confirmed'" + (taskIds ? onTasks : ''),
+    'SELECT ' + goodColumns + " FROM flow_documents WHERE kind='production' AND status='confirmed'" + (taskIds ? narrowed : ''),
+    ...(taskIds && writing !== undefined ? [writing] : []),
     ...(taskIds ? [JSON.stringify(taskIds)] : []),
   )) {
     if (row.taskId == null) continue;
@@ -137,18 +145,19 @@ export function confirmedProduction(store: Store, taskIds?: readonly number[]) {
 export function waitingGood(store: Store, taskIds?: readonly number[], excludeId?: number) {
   const sums = new Map<number, number>();
   if (taskIds && !taskIds.length) return sums;
-  for (const row of many(
+  const found = many(
     store.db,
-    goodRow,
-    'SELECT ' + goodColumns + " FROM flow_documents WHERE kind='production' AND status='draft'" +
+    waitingRow,
+    'SELECT id,' + goodColumns + " FROM flow_documents WHERE kind='production' AND status='draft'" +
       (taskIds ? onTasks : '') +
-      (excludeId === undefined ? '' : ' AND id<>?') +
-      ' AND id NOT IN (SELECT value FROM json_each(?))',
+      (excludeId === undefined ? '' : ' AND id<>?'),
     ...(taskIds ? [JSON.stringify(taskIds)] : []),
     ...(excludeId === undefined ? [] : [excludeId]),
-    JSON.stringify([...store.archivedIds(flowEntity('production'))]),
-  )) {
-    if (row.taskId == null) continue;
+  );
+  // 归档的按读到的这几张查（不读全部归档完工单编号，归档多了也不变慢）
+  const archived = store.archivedAmong(flowEntity('production'), found.map((row) => row.id));
+  for (const row of found) {
+    if (row.taskId == null || archived.has(row.id)) continue;
     sums.set(row.taskId, (sums.get(row.taskId) || 0) + quantityUnits(row.goodQuantity));
   }
   return sums;
@@ -176,8 +185,11 @@ function taskFacts(store: Store, taskIds: number[] | undefined) {
     ),
   };
 }
-/** ids：只按主键读这几张单据，排序和视图与全量列表一致（列表批量组装，不全量加载后再筛）。 */
-const listOrder = ' ORDER BY date DESC,id DESC';
+/**
+ * ids：只按主键读这几张单据，排序和视图与全量列表一致（列表批量组装，不全量加载后再筛）。
+ * 列表的顺序（日期新的在上，同一天编号大的在上）：单据列表在 SQL 里取一页编号（list-ids.ts 的 pageIds）也按它。
+ */
+export const listOrder = ' ORDER BY date DESC,id DESC';
 const byId = 'id IN (SELECT value FROM json_each(?))';
 const workbenchWindow = `id IN (SELECT id FROM flow_documents WHERE kind='delivery' AND status='draft'
   UNION SELECT id FROM flow_documents WHERE kind='delivery' AND status='confirmed' AND date>=?
@@ -218,16 +230,60 @@ export function list<K extends FlowKind = FlowKind>(
   return found
     .map((r) => ({ r, isArchived: !!archived.get(r.kind)?.has(r.id) }))
     .filter(({ isArchived }) => includeArchived || !isArchived)
-    .map(({ r, isArchived }) =>
-      view(r, tasks.production.get(r.id) || [], isArchived, tasks.started.has(r.id), tasks.waiting.get(r.id) || 0),
-    )
+    .flatMap(({ r, isArchived }) => {
+      // view 里只有读内容（documentOf）会抛 StoredDataError，别的都按读出来的内容算
+      const v = storedData.readListed(store.db, listedRecord(r), () =>
+        view(r, tasks.production.get(r.id) || [], isArchived, tasks.started.has(r.id), tasks.waiting.get(r.id) || 0),
+      );
+      return v ? [v] : [];
+    })
     .filter(ofKind(kind));
 }
-/** 还没核对的单据编号（kind 不给就是全部种类） */
-export function draftIds(store: Store, kind?: FlowKind) {
-  return many(store.db, rows.flow_documents.pick({ id: true }), "SELECT id FROM flow_documents WHERE status='draft' AND (? IS NULL OR kind=?)", kind ?? null, kind ?? null).map(
-    (row) => row.id,
+/** 列表里一张单据的内容在 core 的 storedData 里的种类 */
+const LISTED = 'flow_documents.document';
+/**
+ * 列表、汇总里的一张单据：内容读不出来时出错记录写明是哪种单据、单号（storedData.readListed）。
+ * 不写内部编号，出错记录的原因摘要里有
+ */
+export function listedRecord(r: Pick<DocumentRow, 'id' | 'number' | 'kind' | 'document'>) {
+  const name = isFlowKind(r.kind) ? flowDocNames[r.kind] : '单据';
+  return {
+    kind: LISTED,
+    id: String(r.id),
+    content: r.document,
+    problem: storedData.listedProblem(`${name} ${r.number} 的内容`),
+  };
+}
+/**
+ * 这几张单据里内容读得出来的编号：逐张按 storedContent 读（只读几项排列表、有一项看着坏了的，list-ids.ts）。
+ * 在只给人看的列表里读不出来的略过、待记出错记录；不在列表里照常报错
+ */
+export function readableDocumentIds(store: Store, ids: readonly number[]) {
+  const found = many(
+    store.db, storedRow.extend({ kind: z.enum(flowKinds) }),
+    'SELECT id,number,kind,status,document FROM flow_documents WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(ids),
   );
+  return new Set(found.flatMap((r) => (storedData.readListed(store.db, listedRecord(r), () => storedContent(r.kind, r)) ? [r.id] : [])));
+}
+/** 列表里已经跳过（内容读不出来）、内容还是原样的单据编号：分页列表在 SQL 里排除它们，总数也不算（list-ids.ts） */
+export function skippedDocumentIds(store: Store) {
+  const idOf = (key: string) => Number(key.slice(LISTED.length + 1));
+  return storedData.skippedKeys(store.db, [LISTED], (keys) =>
+    many(
+      store.db,
+      storedRow,
+      'SELECT id,number,kind,status,document FROM flow_documents WHERE id IN (SELECT value FROM json_each(?))',
+      JSON.stringify(keys.map(idOf)),
+    ).map(listedRecord),
+  ).map(idOf);
+}
+/** 还没核对的单据编号（kind 不给就是全部种类）：给了种类的按 (kind,status) 索引找，不扫全部单据 */
+export function draftIds(store: Store, kind?: FlowKind) {
+  const idRow = rows.flow_documents.pick({ id: true });
+  const found = kind
+    ? many(store.db, idRow, "SELECT id FROM flow_documents WHERE kind=? AND status='draft'", kind)
+    : many(store.db, idRow, "SELECT id FROM flow_documents WHERE status='draft'");
+  return found.map((row) => row.id);
 }
 /** 视图按种类收窄：种类对不上按这张单据不存在报（kind 不给就不收窄） */
 export function viewOfKind<K extends FlowKind>(v: FlowDocView, kind: K | undefined): FlowDocView<K> {

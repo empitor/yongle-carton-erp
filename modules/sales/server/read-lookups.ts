@@ -51,9 +51,14 @@ function orderCustomers(db: DatabaseSync, ids: readonly number[]): Map<number, n
   return new Map(found.map((row) => [row.id, row.customer_id]));
 }
 
+/** 订单的下单日期起止：开始不能晚于结束（订单列表在库里圈和按已读出的筛都先查它） */
+export function assertOrderRange(f: { start?: string; end?: string }) {
+  if (f.start && f.end && f.start > f.end) throw new InputError('开始日期不能晚于结束日期');
+}
+
 /** 订单列表和经营概况按同一套条件筛选已读出的订单。 */
 function filterOrders<T extends TrackedOrder>(f: z.output<typeof orderQuerySchema>, rows: T[]): T[] {
-  if (f.start && f.end && f.start > f.end) throw new InputError('开始日期不能晚于结束日期');
+  assertOrderRange(f);
   const filter = { ...f, retainPending: f.retainPending === '1' };
   return rows.filter((o) => orderMatches(o, filter));
 }
@@ -105,10 +110,12 @@ function orderIdsFor(store: Store, { customerId, productIds }: OrderSelection): 
 }
 
 const registeredKeys = new WeakSet<DatabaseSync>();
-function withImportKeys(db: DatabaseSync): DatabaseSync {
+/** 在这条连接上装客户产品订单 SQL 里用的 JS 函数：查重的比较键、名称键，按 JS 规则转小写（SQLite 的 lower 只管英文字母） */
+export function withSalesFunctions(db: DatabaseSync): DatabaseSync {
   if (!registeredKeys.has(db)) {
     db.function('sales_compare_key', { deterministic: true }, (v) => v == null ? null : looseKey(String(v)));
     db.function('sales_name_key', { deterministic: true }, (v) => v == null ? null : nameKey(String(v)));
+    db.function('sales_lower', { deterministic: true }, (v) => v == null ? null : String(v).toLowerCase());
     registeredKeys.add(db);
   }
   return db;
@@ -116,7 +123,7 @@ function withImportKeys(db: DatabaseSync): DatabaseSync {
 
 /** 含归档，最后仍按订单列表的顺序读回。 */
 function duplicateOrderCandidates(store: Store, customer: CustomerRef, keys: OrderKeys): Order[] {
-  const db = withImportKeys(store.db),
+  const db = withSalesFunctions(store.db),
     external = keys.externalPurchaseOrder ? looseKey(keys.externalPurchaseOrder) : null,
     date = keys.orderDate ?? null,
     delivery = keys.deliveryDate ?? null;
@@ -137,7 +144,7 @@ function ordersWithPurchaseOrder(store: Store, number: string): Order[] {
 
 function historyCustomerIds(store: Store, name: string): number[] {
   return many(
-    withImportKeys(store.db), z.object({ id: rows.orders.shape.customer_id }),
+    withSalesFunctions(store.db), z.object({ id: rows.orders.shape.customer_id }),
     'SELECT DISTINCT customer_id AS id FROM orders WHERE sales_name_key(customer_name)=?',
     nameKey(name),
   ).map((r) => r.id);

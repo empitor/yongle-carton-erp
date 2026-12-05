@@ -4,7 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { centsSchema, requestIdSchema, versionSchema } from '../../shared/index.js';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, dateSchema } from '../../../core/shared/index.js';
 import type { FinanceEntry } from '../../shared/index.js';
-import { clampPage, one } from '../../../core/server/index.js';
+import { clampPage, one, storedData } from '../../../core/server/index.js';
 import { financeError } from './core.js';
 import { obligationKinds } from './stored-values.js';
 
@@ -43,6 +43,26 @@ export function pageQuery<T>(raw: unknown, query: {
   const page = clampPage(requested, pageSize, filteredRecords);
   const rows = query.read(sort === 'oldest', pageSize, (page - 1) * pageSize);
   return { rows, page, pageSize, filteredRecords };
+}
+
+/**
+ * 逐行还要解析存的 JSON 的分页列表：读不出来的行略过（view 走 core 的 storedData.readOrSkip，读不出来回 null），
+ * 总条数和分页也不算它们。count、read 在 SQL 里排除 skipped() 给的那些（已知读不出来、内容没变的）；
+ * 这一页又碰上新读不出来的，按新的名单整页重查（core 的 storedData.readablePage）。
+ */
+export function readablePageQuery<T, R>(raw: unknown, query: {
+  skipped(): string[];
+  count(skipped: string[]): number;
+  read(skipped: string[], oldest: boolean, limit: number, offset: number): T[];
+  view(row: T): R | null;
+}): FinancePage<R> {
+  return storedData.readablePage(query.skipped, (skipped) => {
+    const page = pageQuery(raw, {
+      count: () => query.count(skipped),
+      read: (oldest, limit, offset) => query.read(skipped, oldest, limit, offset),
+    });
+    return { ...page, rows: page.rows.map((row) => query.view(row)).filter((row): row is R => row !== null) };
+  });
 }
 
 /** 走编号查询的财务表。只接受明确登记的表名，行类型仍取自生成的结构。 */

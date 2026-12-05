@@ -1,0 +1,33 @@
+{
+  "before": {
+    "flow_documents": [
+      { "id": 1, "kind": "task", "number": "SC-20261102-00001", "date": "2026-11-02", "status": "confirmed", "planned_date": "2026-11-02", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"quantity\":\"100\",\"unit\":\"只\",\"plannedDate\":\"2026-11-02\"}" },
+      { "id": 2, "kind": "task", "number": "SC-20261102-00002", "date": "2026-11-02", "status": "confirmed", "planned_date": "2026-11-03", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"quantity\":\"100\",\"unit\":\"只\",\"plannedDate\":\"2026-11-03\"}" },
+      { "id": 3, "kind": "task", "number": "SC-20261102-00003", "date": "2026-11-02", "status": "confirmed", "planned_date": "2026-11-02", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"quantity\":\"20\",\"unit\":\"只\",\"plannedDate\":\"2026-11-02\"}" },
+      { "id": 4, "kind": "task", "number": "SC-20261102-00004", "date": "2026-11-02", "status": "confirmed", "planned_date": "2026-11-02", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"quantity\":\"10\",\"unit\":\"只\",\"plannedDate\":\"2026-11-02\"}" },
+      { "id": 5, "kind": "task", "number": "SC-20261102-00005", "date": "2026-11-02", "status": "cancelled", "planned_date": "2026-11-02", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"quantity\":\"30\",\"unit\":\"只\",\"plannedDate\":\"2026-11-02\"}" },
+      { "id": 6, "kind": "task", "number": "SC-20261102-00006", "date": "2026-11-02", "status": "confirmed", "planned_date": "2026-11-02", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"quantity\":\"2.5\",\"unit\":\"只\",\"plannedDate\":\"2026-11-02\"}" },
+      { "id": 11, "kind": "production", "number": "DJ-20261103-00011", "date": "2026-11-03", "status": "confirmed", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"taskId\":2,\"goodQuantity\":\"40.5\"}" },
+      { "id": 12, "kind": "production", "number": "DJ-20261103-00012", "date": "2026-11-03", "status": "confirmed", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"taskId\":2,\"goodQuantity\":\"9.5\"}" },
+      { "id": 13, "kind": "production", "number": "DJ-20261103-00013", "date": "2026-11-03", "status": "confirmed", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"taskId\":3,\"goodQuantity\":\"20\"}" },
+      { "id": 14, "kind": "production", "number": "DJ-20261103-00014", "date": "2026-11-03", "status": "confirmed", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"taskId\":4,\"goodQuantity\":\"12\"}" },
+      { "id": 15, "kind": "production", "number": "DJ-20261103-00015", "date": "2026-11-03", "status": "reversed", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"taskId\":1,\"goodQuantity\":\"50\"}" },
+      { "id": 16, "kind": "production", "number": "DJ-20261103-00016", "date": "2026-11-03", "status": "draft", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"taskId\":1,\"goodQuantity\":\"7\"}" },
+      { "id": 19, "kind": "production", "number": "DJ-20261103-00019", "date": "2026-11-03", "status": "reversed", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"taskId\":4,\"goodQuantity\":\"5\"}" },
+      { "id": 20, "kind": "production", "number": "DJ-20261104-00020", "date": "2026-11-03", "status": "confirmed", "correction_of": 19, "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"taskId\":4,\"goodQuantity\":\"3\",\"correctionOf\":19}" },
+      { "id": 21, "kind": "production", "number": "DJ-20261104-00021", "date": "2026-11-04", "status": "confirmed", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"taskId\":null,\"goodQuantity\":\"8\"}" },
+      { "id": 22, "kind": "production", "number": "DJ-20261104-00022", "date": "2026-11-04", "status": "confirmed", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"taskId\":6,\"goodQuantity\":\"0.25\"}" },
+      { "id": 23, "kind": "production", "number": "DJ-20261104-00023", "date": "2026-11-04", "status": "cancelled", "actor_id": "fict-user", "actor_name": "虚构操作员", "created_at": "t", "updated_at": "t", "document": "{\"taskId\":6,\"goodQuantity\":\"1\"}" }
+    ]
+  },
+  "after": {
+    "flow_task_progress": [
+      { "task_id": 1, "planned_units": 100000, "completed_units": 0 },
+      { "task_id": 2, "planned_units": 100000, "completed_units": 50000 },
+      { "task_id": 3, "planned_units": 20000, "completed_units": 20000 },
+      { "task_id": 4, "planned_units": 10000, "completed_units": 15000 },
+      { "task_id": 5, "planned_units": 30000, "completed_units": 0 },
+      { "task_id": 6, "planned_units": 2500, "completed_units": 250 }
+    ]
+  }
+}

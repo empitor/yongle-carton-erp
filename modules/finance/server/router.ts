@@ -1,5 +1,5 @@
 import { Router, type Request } from 'express';
-import type { Actor, RequestAuth, ProblemLog } from '../../core/server/index.js';
+import type { RequestAuth, ProblemLog } from '../../core/server/index.js';
 import type { Store } from '../../core/server/index.js';
 import { route } from '../../core/server/index.js';
 import type { FinanceApi } from '../shared/index.js';
@@ -22,12 +22,10 @@ const FINANCE_MOUNT = '/finance';
  */
 export function financeRouter(store: Store, auth: RequestAuth | undefined, problems: ProblemLog) {
   const router = Router();
-  // 中间件认一次人、核过财务查看权限，记在这个请求上；各地址取操作人直接用它，不再查一次会话（要更高权限的由服务再查）
-  const actors = new WeakMap<Request, Actor>();
-  const actor = (req: Request) => actors.get(req) ?? financeActor(auth?.actor(req));
+  // 中间件和各地址取操作人都核财务查看权限（要更高权限的由服务再查）；会话按请求只读一次由 AuthManager.actor 管
+  const actor = (req: Request) => financeActor(auth?.actor(req));
   router.use((req, res, next) => {
     const user = actor(req);
-    actors.set(req, user);
     res.set('Cache-Control', 'no-store');
     if (!['GET', 'HEAD'].includes(req.method) && req.headers['x-erp-auth-token'] !== auth?.csrf)
       financeError('页面凭证已过期，请刷新。', 403);

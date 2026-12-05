@@ -161,6 +161,23 @@ CREATE INDEX purchase_returns_arrival ON purchase_returns(arrival_id);
 
 `;
 
+/** 生产任务完工进度缓存的建表（第 33 步照当时的样子另写了一份字面量，modules/flow/schema/upgrade-task-progress.ts） */
+const flowTaskProgressSql = `
+-- 生产任务的完工进度缓存，每张生产任务一行（不管状态）：planned_units 是任务内容的计划数，completed_units 是挂在它上面
+-- （完工单内容的 taskId）、已入库的完工单合格数之和，都是千分整数，和任务视图的完工进度同一个口径。
+-- 单据列表“待处理”、页头统计、助手今日概览按它圈没做完的任务（completed_units<planned_units 的部分索引），不再每次读全部完工单。
+-- 只由 modules/flow/server/documents/task-progress.ts 写：document-store.ts 写单据时在同一事务里调；删除引擎删改单据后
+-- rules/order-progress.ts 的删后重算在同一事务里整表重算；初始化时 deletion.ts 清空。体检的库存一致性核对逐张比对缓存和按单据现算的。
+-- task_id 是生产任务的单据编号；不设外键：删任务后跟着整表重算，删除引擎不用另管这张表。
+CREATE TABLE flow_task_progress(
+  task_id INTEGER PRIMARY KEY,
+  planned_units INTEGER NOT NULL CHECK(planned_units>=0),
+  completed_units INTEGER NOT NULL CHECK(completed_units>=0)
+) STRICT;
+CREATE INDEX flow_task_progress_open ON flow_task_progress(task_id) WHERE completed_units<planned_units;
+
+`;
+
 registries.schemaDefinitions.register('单据流转', {
   group: 'flow',
   tables: {
@@ -168,5 +185,6 @@ registries.schemaDefinitions.register('单据流转', {
     flow_file_uses: { sql: flowFileUsesSql, create: (db) => db.exec(flowFileUsesSql) },
     flow_sources: { sql: flowSourcesSql, create: (db) => db.exec(flowSourcesSql) },
     purchase_returns: { sql: purchaseReturnsSql, create: (db) => db.exec(purchaseReturnsSql) },
+    flow_task_progress: { sql: flowTaskProgressSql, create: (db) => db.exec(flowTaskProgressSql) },
   },
 });

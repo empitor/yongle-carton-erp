@@ -94,6 +94,7 @@ const calls: Calls = {
   },
   sources: {
     heads: (w) => financeFacts.sources.heads(w.db),
+    changes: (w) => financeFacts.sources.changes(w.db, 0),
     texts: (w) => financeFacts.sources.texts(w.db, [{ kind: 'delivery', id: '1' }]),
     checkSnapshotDocument: () => financeFacts.sources.checkSnapshotDocument({ number: '虚构到货' }),
     lineValue: () => financeFacts.sources.lineValue('delivery', { quantity: '1', unit: '只', unitPriceExact: '2.30' }),

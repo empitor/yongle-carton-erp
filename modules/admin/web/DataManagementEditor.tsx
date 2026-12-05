@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { errorMessage, pageHref } from '../../core/shared/index';
-import { FormMessage, ManagementDialog } from '../../core/web/index';
+import { DEFAULT_PAGE_SIZE, errorMessage, pageHref } from '../../core/shared/index';
+import { FormMessage, ManagementDialog, Pagination } from '../../core/web/index';
 import { RecordInputError, editableInput, submittedInput, valueAt } from './record-input';
 import type { RecordRefs } from './record-refs';
 import { type BusinessRecord, type DataAction, type JsonObject, type ListedRecord } from './record-types';
@@ -12,11 +12,13 @@ import DataManagementToolbar from './DataManagementToolbar';
 import { BatchUpdateDialog, RemoveWorkspacesDialog } from './ConfirmActions';
 import LinkedDialogs, { editable, linkedDelete, linkedEdit, linkedExtra, type Linked } from './LinkedDialogs';
 import { useRecordList } from './useRecordList';
+import { useRecordRefs } from './useRecordRefs';
 import { useDataManagementActions } from './useDataManagementActions';
 
 /**
- * 本机数据管理：上面选模块和搜索，中间是记录列表（点行就是编辑，其余收进每行的“更多”），
- * 选中多条时出现批量操作。编辑在单独的窗口里做；最下面是初始化业务数据。办事在 useDataManagementActions。
+ * 本机数据管理：上面选模块和搜索（按单号或名称，到服务端搜），中间是记录列表，一页 DEFAULT_PAGE_SIZE 条、下面翻页
+ * （点行就是编辑，其余收进每行的“更多”）；勾选只在这一页，选中多条时出现批量操作。编辑在单独的窗口里做；
+ * 最下面是初始化业务数据。办事在 useDataManagementActions。
  */
 export default function DataManagementEditor({
   close,
@@ -37,7 +39,10 @@ export default function DataManagementEditor({
     [draft, setDraft] = useState<BatchDraft>({ key: 'notes', value: '' }),
     [linked, setLinked] = useState<Linked | null>(null);
   // 读列表失败的原因和办事的原因写在同一处（actions 在下面建，读列表的回调是渲染以后才调的）
-  const { loaded, template, records, refs, load } = useRecordList(module, !!input, (text) => actions.setError(text));
+  const { loaded, template, records, count, page, setPage, load } = useRecordList(module, q, (text) => actions.setError(text));
+  const { refs, search } = useRecordRefs(module, input && { input: editing?.input ?? input, record: editing?.record ?? null }, (text) =>
+    actions.setError(text),
+  );
   // 办成一件事以后：收起编辑窗、选择、确认窗和批量修改那一行
   const settle = () => {
     setInput(null);
@@ -60,11 +65,8 @@ export default function DataManagementEditor({
     setSameName(false);
     setMessage('');
   }, [module, setError, setSameName, setMessage]);
-  const filtered = records.filter((r) =>
-    JSON.stringify([r.record.name, r.record.number, r.record.customerName, r.record.supplierName, r.record.id])
-      .toLowerCase()
-      .includes(q.toLowerCase()),
-  );
+  // 勾选只在这一页：翻页、换关键字就收起
+  useEffect(() => setSelected([]), [page, q]);
   const chosen = records.filter((r) => selected.includes(r.record.id));
   const act = (action: DataAction, rows: ListedRecord[]) => void actions.act(action, rows);
   // 删除：业务记录打开业务页面同一个删除窗（先看影响清单），AI 识别文件先确认（删了就没了）
@@ -81,7 +83,7 @@ export default function DataManagementEditor({
       <EditWindow
         module={module} editing={editing} input={input} setInput={setInput} busy={busy} error={error}
         sameName={actions.sameName} setError={actions.setError} clearSameName={() => actions.setSameName(false)}
-        refs={refs}
+        refs={refs} searchRef={search}
         close={() => { setInput(null); setEditing(null); actions.setError(''); actions.setSameName(false); }}
         submit={(patch, confirmDistinct) =>
           void actions.act(editing ? 'update' : 'create', editing ? [editing] : [], patch, confirmDistinct)
@@ -123,9 +125,9 @@ export default function DataManagementEditor({
           setModule={setModule}
           q={q}
           setQ={setQ}
-          count={loaded ? { shown: filtered.length, total: records.length } : null}
+          count={count}
           busy={busy}
-          reload={() => void load()}
+          reload={load}
           create={
             template &&
             (() => {
@@ -137,8 +139,8 @@ export default function DataManagementEditor({
         <RecordTable
           module={module}
           loaded={loaded}
-          searching={!!q}
-          rows={filtered}
+          searching={!!q.trim()}
+          rows={records}
           selected={selected}
           setSelected={setSelected}
           busy={busy}
@@ -159,10 +161,13 @@ export default function DataManagementEditor({
             close();
           }}
         />
+        {page !== null && count && count.shown > DEFAULT_PAGE_SIZE && (
+          <Pagination page={page} total={count.shown} pageSize={DEFAULT_PAGE_SIZE} onChange={setPage} />
+        )}
         <DataResetPanel
           cleared={() => {
             setSelected([]);
-            void load();
+            load();
           }}
         />
       </div>
@@ -196,6 +201,7 @@ function EditWindow({
   setError: (message: string) => void;
   clearSameName: () => void;
   refs: RecordRefs | null;
+  searchRef: (kind: keyof RecordRefs, text: string) => void;
   close: () => void;
   submit: (patch: JsonObject, confirmDistinct?: boolean) => void;
 }) {

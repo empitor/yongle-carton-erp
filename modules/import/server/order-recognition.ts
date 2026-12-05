@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { z } from 'zod';
 import {
   DRAFT_NOTE_MAX,
   draftFromForm,
@@ -7,6 +6,7 @@ import {
   orderFormTool,
   workspaceEnqueueSchema,
 } from '../shared/index.js';
+import { workspaceAnalyzeSchema } from '../shared/workspace-inputs.js';
 import type { AiProgress } from '../../ai/shared/index.js';
 import { AiConnectionError, retryBadModelOutput } from '../../ai/server/index.js';
 import type { ProviderTokenUsage } from '../../ai/server/index.js';
@@ -114,9 +114,7 @@ export class OrderRecognition {
     actor?: { id: string; name: string } | null,
     onUsage?: (usage: ProviderTokenUsage) => void,
   ) {
-    const { expectedRevision, stream, force } = workspaceEnqueueSchema
-      .extend({ force: z.boolean().default(false) })
-      .parse(raw);
+    const { expectedRevision, stream, force } = workspaceAnalyzeSchema.parse(raw);
     const attempt: FailureContext = { operation: 'analyze', stream, stage: 'authorization', startedAt: Date.now(), actor };
     const store = this.store;
     return this.exclusive(

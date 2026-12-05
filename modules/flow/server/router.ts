@@ -3,14 +3,16 @@ import { flowKinds } from '../shared/index.js';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { type Actor, type RequestAuth, type Store } from '../../core/server/index.js';
-import { AppError, includeArchivedFor, one, pageRows, requirePermission, requireSignedIn, route } from '../../core/server/index.js';
+import { AppError, includeArchivedFor, one, pageRows, parsePaging, requirePermission, requireSignedIn, route, storedData } from '../../core/server/index.js';
 import { arrivalRecordsQuerySchema, flowLists, flowSaveRequestSchema, flowUndoActions, returnsQuerySchema, stockBatchesQuerySchema, type FlowApi, type FlowDocView } from '../shared/index.js';
 import { FlowService } from './rules/service.js';
 import { WarehouseDaily } from './daily.js';
 import { ManualProductionCompletion } from './production/production-completion.js';
 import { PurchaseReturns } from './arrival/returns.js';
 import { archiveFlowDocuments } from './documents/archive.js';
-import { datedIds, openIds, tabCount, withPurchaseRefs } from './documents/list-ids.js';
+import { archivedFlowIds, datedIds, openIds, pageIds, tabCount, warehouseArchivedPage, withPurchaseRefs, type ListTab, type WarehouseKeyFilter } from './documents/list-ids.js';
+import { documentsByNumber, referencingDocuments } from './documents/document-lookups.js';
+import { skippedDocumentIds } from './documents/read.js';
 import { updateDocumentInfo } from './correction/document-info.js';
 import { correctDocument, planCorrection } from './correction/correction.js';
 
@@ -80,27 +82,45 @@ function returnRoutes({ on, store, who }: FlowRoutes) {
   on('POST /flow/returns/:id/reverse', ({ param, body, req }) => returns.reverse(who.editor(req), param('id'), body));
 }
 
+/** 按单号找（number）最多回几张 */
+const NUMBER_SEARCH_LIMIT = 20;
+
 /** 地址上的 withMetrics 只认 '1'（定回答的形状，写在接口表的键里） */
 const withMetrics = (query: unknown) => z.record(z.string(), z.unknown()).parse(query).withMetrics === '1';
 type FlowListQuery = z.output<typeof flowLists.querySchema>;
 
-/** 列表这一回怎么读：查询参数、只看已归档的、到货送货页的规则、只组装没办完的（单据页“待处理”）、先按日期圈 */
-type ListPlan = { q: FlowListQuery; archivedOnly: boolean; warehouse: 'arrival' | 'delivery' | undefined; open: boolean; dated: boolean };
+/**
+ * 列表这一回怎么读：查询参数、只看已归档的、到货送货页的规则、只组装没办完的（单据页“待处理”）、先按日期圈，
+ * 看的是哪一档（已归档的、连已归档的全部、没归档的）
+ */
+type ListPlan = { q: FlowListQuery; archivedOnly: boolean; warehouse: 'arrival' | 'delivery' | undefined; open: boolean; dated: boolean; tab: ListTab };
 function listPlan(query: unknown): ListPlan {
   const q = flowLists.querySchema.parse(query),
     archivedOnly = q.archived === '1',
     warehouse = q.rules ? warehouseKind(q.kind) : undefined;
-  // 到货、送货页的日期是实际发生的那天，不在库里，不按日期圈
-  return { q, archivedOnly, warehouse, open: q.scope === 'open' && !archivedOnly && !warehouse, dated: !!(q.from || q.to) && !warehouse };
+  return {
+    q, archivedOnly, warehouse,
+    open: q.scope === 'open' && !archivedOnly && !warehouse,
+    // 到货、送货页的日期是实际发生的那天，不在库里，不按日期圈
+    dated: !!(q.from || q.to) && !warehouse,
+    tab: archivedOnly ? 'archived' : q.archived === 'all' ? 'every' : 'live',
+  };
 }
 
-/** 先圈候选编号（只多不漏）：status=draft 只要还没核对的，“待处理”只要没办完的（open），日期范围按计划日或单据日期圈；都没有的整类读 */
-function candidateIds({ store, service }: FlowRoutes, p: ListPlan, open: number[] | undefined) {
+/**
+ * 先圈候选编号（只多不漏）：status=draft 只要还没核对的，“待处理”只要没办完的（open），“已归档”只要归档了的
+ * （在 SQL 里取页时由 pageIds 按这一档圈，byTab 为假，这里不圈），日期范围按计划日或单据日期圈；
+ * task 只要挂在这张任务上的，number 只要单号含这段文字的最近几张；都没有的整类读
+ */
+function candidateIds({ store, service }: FlowRoutes, p: ListPlan, open: number[] | undefined, byTab: boolean) {
   const { q } = p;
   const sets = [
     ...(q.status === 'draft' ? [service.draftIds(q.kind)] : []),
     ...(p.open && open ? [open] : []),
+    ...(p.archivedOnly && byTab ? [archivedFlowIds(store, q.kind)] : []),
     ...(p.dated ? [datedIds(store, q.kind, q.from, q.to)] : []),
+    ...(q.task ? [referencingDocuments(store, q.kind ?? 'production', 'task_id', [q.task])] : []),
+    ...(q.number ? [documentsByNumber(store, q.kind ?? 'task', q.number, NUMBER_SEARCH_LIMIT)] : []),
   ];
   return sets.reduce<number[] | undefined>((ids, more) => {
     const kept = ids && new Set(ids);
@@ -115,16 +135,52 @@ function warehouseKind(kind: FlowListQuery['kind']) {
 }
 const isWarehouseDoc = (d: FlowDocView): d is FlowDocView<'arrival' | 'delivery'> => d.kind === 'arrival' || d.kind === 'delivery';
 
+/**
+ * 到货、送货页的筛选里看每张几项就能筛的（往来单位、状态叫法、日期范围）：整档组装后筛的和“已归档”档只读几项筛的
+ * （list-ids.ts 的 warehouseArchivedPage）用同一份
+ */
+const warehouseKeyFilter = (q: FlowListQuery): WarehouseKeyFilter => ({
+  party: q.party, status: q.state, from: q.from ?? '', to: q.to ?? '',
+});
+
 /** 按列表规则筛、排：到货、送货页的（到货行先补上采购单）或单据页的 */
 function listRows(store: Store, p: ListPlan, docs: FlowDocView[]): FlowDocView[] {
-  const { q } = p,
-    from = q.from ?? '',
-    to = q.to ?? '';
+  const { q } = p;
   return p.warehouse
     ? flowLists.warehouseRows(p.warehouse, withPurchaseRefs(store, docs.filter(isWarehouseDoc)), {
-        scope: 'all', q: q.q, party: q.party, status: q.state, from, to, purchaseFilter: q.purchase,
+        ...warehouseKeyFilter(q), scope: 'all', q: q.q, purchaseFilter: q.purchase,
       })
-    : flowLists.rows(q.kind, docs, { archived: p.archivedOnly, scope: p.open ? 'open' : 'all', q: q.q, state: q.state, from, to });
+    : flowLists.rows(q.kind, docs, { archived: p.archivedOnly, scope: p.open ? 'open' : 'all', q: q.q, state: q.state, from: q.from ?? '', to: q.to ?? '' });
+}
+
+/**
+ * 要分页、不另排序时，回第几页、每页几张，由 list-ids.ts 数、取这一页的编号，只组装这一页；别的要按组装好的视图筛、排，回 undefined。
+ * 单据页不看待处理、不搜索、不按状态筛时，筛出来的就是圈出来的（pageIds）；到货、送货页只有“已归档”档，不搜索、不按采购单筛、
+ * 不按待核对、任务、单号另圈时，按每张几项筛排（warehouseArchivedPage，warehouse 是种类）。
+ */
+function sqlPaging(p: ListPlan, query: unknown) {
+  const { q } = p,
+    paging = parsePaging(query);
+  if (paging.sort || !paging.page) return undefined;
+  const size = { page: paging.page, pageSize: paging.pageSize };
+  if (!p.warehouse) return p.open || q.q || q.state ? undefined : { ...size, warehouse: undefined };
+  const narrowed = q.q || q.purchase || q.status || q.task || q.number;
+  return p.archivedOnly && !narrowed ? { ...size, warehouse: p.warehouse } : undefined;
+}
+type SqlPaging = NonNullable<ReturnType<typeof sqlPaging>>;
+
+/** 取这一页的编号（没有 paging 不取）：到货、送货页“已归档”档按每张几项筛排，单据页按圈好的编号（ids）在这一档里数、取 */
+function sqlPage({ store }: FlowRoutes, p: ListPlan, paging: SqlPaging | undefined, ids: number[] | undefined) {
+  if (!paging) return undefined;
+  return paging.warehouse
+    ? warehouseArchivedPage(store, paging.warehouse, warehouseKeyFilter(p.q), paging)
+    : pageIds(store, p.q.kind, p.tab, ids, paging);
+}
+
+/** 页头统计按的单据（没归档、没办完的）：圈的正好是全部没办完的就用组装好的，否则按编号另组装；只看已归档的没有 */
+function liveDocs({ service }: FlowRoutes, p: ListPlan, open: number[] | undefined, docs: FlowDocView[]) {
+  if (!open) return [];
+  return p.open && !p.dated && p.q.status !== 'draft' ? docs.filter((d) => !d.archived) : service.list(p.q.kind, false, undefined, open);
 }
 
 /**
@@ -139,27 +195,31 @@ function flowList(routes: FlowRoutes, viewer: Actor, query: unknown) {
     metrics = withMetrics(query);
   // 没办完的单据编号：“待处理”按它圈，页头统计按它算；只看已归档的都不要
   const open = !p.archivedOnly && (p.open || metrics) ? openIds(store, q.kind) : undefined;
-  const ids = candidateIds(routes, p, open);
+  const paging = metrics ? sqlPaging(p, query) : undefined;
+  // 到货、送货页“已归档”档在 list-ids.ts 里自己读这一档，不另圈
+  const ids = paging?.warehouse ? undefined : candidateIds(routes, p, open, !paging);
   // 带不带已归档的：和档案列表同一个判断（modules/core/server/http/permissions.ts 的 includeArchivedFor）
-  const docs = service.list(q.kind, includeArchivedFor(viewer, q.archived), undefined, ids).filter((d) => !p.archivedOnly || d.archived);
+  const includeArchived = includeArchivedFor(viewer, q.archived);
+  // 这一页组装时碰上新的读不出来的单据，按新名单整页重查（core 的 storedData.readablePage；已知的 list-ids.ts 在 SQL 里排除）
+  const { paged, docs } = storedData.readablePage(() => skippedDocumentIds(store), () => {
+    const found = sqlPage(routes, p, paging, ids),
+      listed = service.list(q.kind, includeArchived, undefined, found ? found.ids : ids);
+    return { paged: found, docs: listed.filter((d) => !p.archivedOnly || d.archived) };
+  });
   const rows = listRows(store, p, docs);
   if (!metrics) return rows;
-  // 没归档、没办完的单据：圈的正好是全部没办完的就用圈到的，否则按编号另组装
-  const live = !open
-    ? []
-    : p.open && !p.dated && q.status !== 'draft'
-      ? docs.filter((d) => !d.archived)
-      : service.list(q.kind, false, undefined, open);
-  // 这一档没筛之前有几张：待处理的就是没办完的那些；没另圈的读到的就是整档，圈过的另数
-  const tab = p.archivedOnly ? 'archived' : q.archived === 'all' ? 'every' : 'live';
-  const totalRecords = p.open ? live.length : ids === undefined ? docs.length : tabCount(store, q.kind, tab);
-  return { ...pageRows(rows, query), totalRecords, metrics: flowLists.metrics(q.kind, live) };
+  const live = liveDocs(routes, p, open, docs);
+  // 这一档没筛之前有几张：待处理的就是没办完的那些；SQL 取页的它数好了；没另圈的读到的就是整档，圈过的另数
+  const totalRecords = p.open ? live.length : paged ? paged.total : ids === undefined ? docs.length : tabCount(store, q.kind, p.tab);
+  const page = paged ? { rows, filteredRecords: paged.filtered, page: paged.page, pageSize: paged.pageSize } : pageRows(rows, query);
+  return { ...page, totalRecords, metrics: flowLists.metrics(q.kind, live) };
 }
 
 /** 只看的：单据列表、成品批次、到货记录、仓库台账、单张单据（单张放最后，不盖住上面几个地址） */
 function readRoutes(routes: FlowRoutes) {
   const { on, store, service, who } = routes;
-  on('GET /flow', ({ query, req }) => flowList(routes, who.viewer(req), query));
+  // 单据列表只给人看：内容读不出来的单据略过、待记出错记录（core 的 storedData.skipUnreadable）；单张（/flow/:id）照常报错
+  on('GET /flow', ({ query, req }) => storedData.skipUnreadable(store.db, () => flowList(routes, who.viewer(req), query)));
   // 成品库存按每次完工分批（只读）：和库存流水一样，登录就能看。depleted=all 取全部已发完的批次，默认只给最近 20 个
   on('GET /flow/stock-batches/:id', ({ param, query, req }) => {
     who.viewer(req);

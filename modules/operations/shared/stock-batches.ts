@@ -2,7 +2,7 @@ import { isFlowMovementSource, movementSource, movementTypeLabel } from './movem
 
 /**
  * 成品库存按“每次完工”分批：一笔有效的完工入库就是一批，仓库不用另外登记。
- * 送货不指定发哪一批，每批“估计还剩多少”是按流水推出来的，规则（和库存结余同一个顺序：created_at，再按 seq）：
+ * 送货不指定发哪一批，每批“估计还剩多少”是按流水推出来的，规则（和库存结余同一个顺序：按登记先后 seq，不看写入时间）：
  * - 冲销流水（flow_reversal，source_id 是原单据号）和原单据在这个库存品上的流水加起来正好抵消时，成对去掉，
  *   等于这张单据没发生过：被撤销的完工不算一批，被撤销的送货等于没发过；
  * - 完工入库（flow_production 入库，且完工单还有效）算一批；成品库存里别的入库（手工入库、盘点盘盈、系统维护、
@@ -40,7 +40,6 @@ export type BatchMovement = {
   id: string;
   /** 登记顺序（stock_movements.seq） */
   seq: number;
-  createdAt: string;
   date: string;
   /** 千分之一为单位的整数 */
   delta: number;
@@ -81,8 +80,7 @@ type StockBatchResult = {
   unmatchedUnits: number;
 };
 
-const ordered = (a: BatchMovement, b: BatchMovement) =>
-  a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.seq - b.seq;
+const ordered = (a: BatchMovement, b: BatchMovement) => a.seq - b.seq;
 
 /** 流水的来源；restored 为真时，来源被改写成系统维护的流水用改写前的来源 */
 const sourceOf = (m: BatchMovement, restored: boolean) =>

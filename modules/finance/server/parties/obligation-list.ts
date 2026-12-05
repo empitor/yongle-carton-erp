@@ -114,7 +114,7 @@ const eventSnapshotRow = z.object({ id: z.number(), snapshot: z.string() });
 
 /**
  * 往来来源单据的税率写法（详情的“税率”一栏）：逐行税率去重，“13%”“13%、6%”，税率 0 的写“无税”；
- * 还缺税率（有一行空着）、没有来源单据、启用前没记明细、快照读不出来（base/unreadable.ts 记下）的是 null。
+ * 还缺税率（有一行空着）、没有来源单据、启用前没记明细、快照读不出来（core 的 storedData 记下）的是 null。
  * 整页一次读快照。
  */
 function taxRateTexts(db: DatabaseSync, list: readonly ListRow[]) {

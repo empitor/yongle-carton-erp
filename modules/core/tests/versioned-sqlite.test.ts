@@ -184,6 +184,69 @@ test('开业务库之前的预检：比程序新、上次升级没做完、不�
   }
 });
 
+test('开业务库之前的预检：升级会失败的、被别的程序占着打开时也会被拒的，在建任何库之前就拒绝；文件不变、不留备份', () => {
+  const f = workspace();
+  const holders: DatabaseSync[] = [];
+  try {
+    const make = (name: string, versionNumber: number) => {
+      const file = join(f.dir, name);
+      const db = new DatabaseSync(file);
+      try {
+        db.exec(`${notesOld}; INSERT INTO notes(id,body) VALUES(1,'预检的虚构便签'); PRAGMA user_version=${versionNumber};`);
+      } finally {
+        db.close();
+      }
+      return file;
+    };
+    const precheck = (file: string, s: VersionedSqliteSpec) => precheckVersionedSqlite({ found: [{ spec: s, file }], unresolved: [] });
+    const refusal = (file: string, s: VersionedSqliteSpec) => {
+      try {
+        precheck(file, s);
+      } catch (error) {
+        assert.ok(error instanceof VersionedSqliteError, '拒绝时抛的是给人看的中文提示：' + String(error));
+        return error.message;
+      }
+      assert.fail('预检应当拒绝');
+    };
+    const upgrading = (up: (db: DatabaseSync) => void) =>
+      spec({ baseline: 2, busyTimeout: 50, steps: [{ version: 3, name: '虚构加列', up }] });
+    const works = upgrading((db) =>
+      db.exec('ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0; CREATE TABLE tags(note_id INTEGER NOT NULL REFERENCES notes(id),tag TEXT NOT NULL);'),
+    );
+
+    // 升级某一步会出错：预检就拒绝，说是哪个库、第几步、什么原因；真库一个字节不动，也不做升级前备份
+    const failing = make('failing.sqlite', 2);
+    const before = sha(failing);
+    const message = refusal(failing, upgrading(() => { throw new Error('虚构的升级失败'); }));
+    assert.match(message, /^便签库从第 2 版升级到第 3 版失败（第 3 步“虚构加列”：虚构的升级失败），已整体退回。/);
+    assert.ok(message.includes('文件：' + failing));
+    assert.equal(sha(failing), before, '文件不变');
+    // 能升级的放过，真库照样不动（升级留给打开时做，那时才做升级前备份）
+    precheck(failing, works);
+    assert.equal(sha(failing), before, '能升级的预检也不动文件');
+    assert.deepEqual(readdirSync(f.dir), ['failing.sqlite'], '不建 snapshots/，不留演练用的副本');
+
+    // 被占用：别的程序拿着写锁时，要升级的打开时拿不到写锁会被拒，预检就拒；当前版本的打开时只读，放过
+    const holder = new DatabaseSync(failing);
+    holders.push(holder);
+    holder.exec('BEGIN IMMEDIATE');
+    assert.match(refusal(failing, works), /^便签库不能打开：文件正被别的程序占用/);
+    const current = make('current.sqlite', 3);
+    const currentHolder = new DatabaseSync(current);
+    holders.push(currentHolder);
+    currentHolder.exec('BEGIN IMMEDIATE');
+    precheck(current, spec({ busyTimeout: 50 }));
+    // 连读都读不了（别的程序独占着）：和打开时一样拒绝，一字不差
+    currentHolder.exec('ROLLBACK');
+    currentHolder.exec('BEGIN EXCLUSIVE');
+    currentHolder.exec("INSERT INTO notes(id,body) VALUES(2,'独占时写的虚构便签')");
+    assert.equal(refusal(current, spec({ busyTimeout: 50 })), refused(current, spec({ busyTimeout: 50 })));
+  } finally {
+    for (const holder of holders) holder.close();
+    f.done();
+  }
+});
+
 test('配置库：文件被别的程序占着时说“被占用”，不说损坏、不叫人移走文件；放开后照常打开', () => {
   const f = workspace((db) => db.exec(`${notesOld}; INSERT INTO notes(id,body) VALUES(1,'被占用时的虚构便签'); PRAGMA user_version=3;`));
   const holder = new DatabaseSync(f.file);

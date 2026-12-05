@@ -19,6 +19,16 @@ export function loadSuppliers(o: { range: string; search: string; history: strin
   });
 }
 
+/** 供应商详情里的采购单：打开详情时按这一家读（列表不带） */
+export const loadSupplierPurchases = (id: number) => operations('GET /suppliers/:id/purchases', { params: { id } });
+
+/** 按单号找这家供应商的采购单（下拉里找已到齐的）：服务端只回最近的 limit 张 */
+export function findPurchases(o: { supplierId: number; number: string; limit: number }) {
+  return operations('GET /purchases?withMetrics=1', {
+    query: { supplierId: o.supplierId, number: o.number, page: 1, pageSize: o.limit, sort: 'recent' },
+  }).then((r) => r.rows);
+}
+
 /** 采购页要用的供应商（筛选下拉、编辑窗）和库存品（编辑窗选纸板）：超级管理员连同已归档的一起 */
 export function loadPurchaseLookups(superMode: boolean) {
   const query = { archived: superMode ? ('all' as const) : undefined };

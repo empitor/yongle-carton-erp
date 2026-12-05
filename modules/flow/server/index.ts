@@ -7,6 +7,7 @@ import './core-hooks.js';
 import {
   documentHeads, documentTexts, documentsByIds, reversedArrivalLinks, confirmedFacts, countConfirmed, parentLinks, relatedDocumentIds,
 } from './documents/read-documents.js';
+import { changedDocuments } from './documents/source-changes.js';
 import { deliveryForExport } from './delivery/line-facts.js';
 import { arrivalSourceFile, arrivalSources, arrivalSourceStates, insertSource, updateSourceDocument } from './documents/sources.js';
 import { hasConfirmedReturn, readReturnLines, returnRows } from './documents/read-returns.js';
@@ -24,7 +25,7 @@ export const flowReads = {
   returnRows, hasConfirmedReturn, readReturnLines, documentHeads, documentTexts, reversedArrivalLinks, documentsByIds,
   confirmedFacts, countConfirmed, parentLinks, relatedDocumentIds, arrivalSources, arrivalSourceStates, arrivalSourceFile, deliveryForExport,
   arrivalHeads, documentVersions, pendingCompletionVersions, referencingDocuments, sourceFileNames, inventoryConsistency,
-  orderDocuments,
+  orderDocuments, changedDocuments,
 };
 
 export const flowSources = { insertSource, updateSourceDocument };

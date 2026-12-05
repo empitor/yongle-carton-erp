@@ -11,7 +11,7 @@ import { DAY_MS, HOUR_MS, MINUTE_MS } from '../../core/shared/index.js';
 import { accountPermissions, accountRows, levelGrant } from './account-db.js';
 import type { AuthRoute, AuthRoutesHost } from './auth-router.js';
 import { proxyIngress, refuse, type RouteReply, one, LOG_ONCE_MS, retryMinutes } from '../../core/server/index.js';
-import { disconnected, ServerBusyError, type HashLane } from './hash-queue.js';
+import { disconnected, ServerBusyError, visitorLane, type HashLane } from './hash-queue.js';
 import { hashMatches } from './password-hash.js';
 import { sessionCookie } from './session-cookie.js';
 
@@ -165,8 +165,7 @@ async function logIn(auth: AuthRoutesHost, { body, req, reply }: SignIn) {
   const wait = throttled(auth, limits, v.name);
   if (wait) return refuse(429, '尝试次数过多，请' + retryMinutes(wait) + '分钟后重试。');
   // 从域名来的走普通道（同一网段同时在道里的有上限），本机入口（维护通道）走优先道，没登录的人刷再多也挤不掉
-  const signal = disconnected(req);
-  const user = await verifyLogin(auth, v.name, v.password, limits, fromDomain ? { network: client, signal } : { priority: true, signal });
+  const user = await verifyLogin(auth, v.name, v.password, limits, visitorLane(req, fromDomain, client));
   if (!user) return refuse(401, '用户名或密码错误。');
   if (user.disabled_at !== null) {
     loginEvent(auth, String(user.id), 'login-disabled');

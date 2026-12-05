@@ -4,7 +4,7 @@ import { rows } from '../schema/rows.js';
 // 所以这里拿建助手时给的账号清单（ToolServices.accounts）对一遍：账号库里已经没有的就是删掉了的。账号编号是随机的、不复用。
 // 删之前拍删除前快照（拍不成这一轮不清）；会话照删会话的同一份做法删（conversation.ts 的 deleteThreadRows），
 // 传到 DeepSeek 的附件同一个事务里记下、提交后由 manager 去删。审计（assistant_audit）只加不删。
-// 清不掉的账号记一条 account.removed（failed）、打一次日志，7 天内不再试：免得天天为它拍快照、把别的快照挤掉。
+// 清完记一条 account.removed（completed）；清不掉的记一条 failed、打一次日志，7 天内不再试：免得天天为它拍快照、把别的快照挤掉。
 import type { Store } from '../../core/server/index.js';
 import { exists, inSavepoint, many, snapshotBeforeDestructive } from '../../core/server/index.js';
 import { DAY_MS, errorMessage } from '../../core/shared/index.js';
@@ -25,13 +25,17 @@ function accountsWithData(store: Store, settings: AssistantAccountSettings) {
 }
 const threadsOf = (store: Store, userId: string) =>
   many(store.db, threadRow, 'SELECT id FROM assistant_threads WHERE user_id=?', userId).map((t) => t.id);
-const failedLately = (store: Store, userId: string) =>
-  exists(
+/** 7 天内清不掉过：记在“将来”的失败（时钟往回拨过）不算，不然要多等回拨的那几天 */
+function failedLately(store: Store, userId: string) {
+  const now = Date.now();
+  return exists(
     store.db,
-    "SELECT 1 FROM assistant_audit WHERE user_id=? AND tool='account.removed' AND state='failed' AND created_at>?",
+    "SELECT 1 FROM assistant_audit WHERE user_id=? AND tool='account.removed' AND state='failed' AND created_at>? AND created_at<=?",
     userId,
-    new Date(Date.now() - FAILED_RETRY_MS).toISOString(),
+    new Date(now - FAILED_RETRY_MS).toISOString(),
+    new Date(now).toISOString(),
   );
+}
 /** 记进助手自己的审计（assistant_audit，和工具调用、删会话记在一起），不是修改历史（business_audit） */
 const logRemoval = (store: Store, userId: string, state: 'completed' | 'failed', document: object) =>
   store.db
@@ -39,16 +43,27 @@ const logRemoval = (store: Store, userId: string, state: 'completed' | 'failed',
     .run(userId, 'account.removed', state, JSON.stringify(document), new Date().toISOString());
 
 /**
- * 清一个账号：业务库那边（会话、记忆、一条审计）在一个保存点里，提交以后再删助手设置库里的设置；
- * 业务库那边出错整段退回，设置也不删。
+ * 清一个账号：业务库那边（会话、记忆）在一个保存点里，提交以后再删助手设置库里的设置，都删完才记 completed；
+ * 业务库那边出错整段退回，设置也不删；只有删设置出错时业务库那边已清，只记 failed，下次再试时清掉设置。
  */
 function purgeAccount(store: Store, memory: AssistantMemory, settings: AssistantAccountSettings, userId: string) {
   const threads = threadsOf(store, userId);
-  inSavepoint(store.db, () => {
+  const memories = inSavepoint(store.db, () => {
     deleteThreadRows(store, userId, threads);
-    logRemoval(store, userId, 'completed', { threads: threads.length, memories: memory.clear(userId) });
+    return memory.clear(userId);
   });
   settings.forgetAccount(userId);
+  logRemoval(store, userId, 'completed', { threads: threads.length, memories });
+}
+
+/** 清不掉的账号记日志和一条失败审计；失败审计也写不进时另记一行日志，不中断这一轮（没记下的下次每日清理就再试） */
+function reportFailure(store: Store, userId: string, error: unknown) {
+  console.error('[助手] 已删账号 ' + userId + ' 的助手数据没清掉，7 天后的每日清理再试：' + errorMessage(error));
+  try {
+    logRemoval(store, userId, 'failed', { error: errorMessage(error) });
+  } catch (auditError) {
+    console.error('[助手] 已删账号 ' + userId + ' 清不掉的审计没写进，下次每日清理会再试：' + errorMessage(auditError));
+  }
 }
 
 /**
@@ -74,8 +89,7 @@ export function purgeRemovedAccounts(
       purgeAccount(store, memory, settings, userId);
       purged++;
     } catch (error) {
-      console.error('[助手] 已删账号 ' + userId + ' 的助手数据没清掉，7 天后的每日清理再试：' + errorMessage(error));
-      logRemoval(store, userId, 'failed', { error: errorMessage(error) });
+      reportFailure(store, userId, error);
     }
   return purged;
 }

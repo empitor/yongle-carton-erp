@@ -273,6 +273,68 @@ test('引用助手表的只有助手自己的表（所以删会话只核这几�
   }
 });
 
+/** 删账号清理在审计里记了几条 completed、几条 failed */
+const removals = (f: Fixture, userId: string) => ({
+  completed: count(f.store.db, "SELECT count(*) AS n FROM assistant_audit WHERE tool='account.removed' AND state='completed' AND user_id=?", userId),
+  failed: count(f.store.db, "SELECT count(*) AS n FROM assistant_audit WHERE tool='account.removed' AND state='failed' AND user_id=?", userId),
+});
+
+test('清不掉的账号连失败审计也写不进时：记日志，别的已删账号照清，不中断这一轮', (t) => {
+  const errors = captured(t, 'error');
+  const broken = pageActor({ ...gone, id: 'fictional-broken-account', name: '虚构坏数据账号' });
+  const f = assistantFixture([], { deps: onlyActor });
+  try {
+    seed(f, broken, 'file-broken', { 'file-broken': '虚构：不是文件记录' });
+    seed(f, gone, 'file-gone');
+    f.store.db.exec(
+      "CREATE TEMP TRIGGER fictional_no_failed BEFORE INSERT ON assistant_audit WHEN NEW.state='failed' BEGIN SELECT RAISE(ABORT, '虚构：审计写不进'); END;",
+    );
+    assert.equal(f.manager.purgeRemovedAccounts(), 1);
+    assert.deepEqual(left(f, gone.id), empty, '排在后面的已删账号照清');
+    assert.deepEqual(left(f, broken.id), full);
+    assert.match(errors.join('\n'), /虚构：审计写不进/);
+  } finally {
+    f.close();
+  }
+});
+
+test('业务库那边清完、只有删设置失败：审计只记一条 failed，不和 completed 并存；下次再试清掉设置', (t) => {
+  captured(t, 'error');
+  const f = assistantFixture([], { deps: onlyActor });
+  try {
+    seed(f, gone, 'file-gone');
+    const settings = f.manager.registry.accountSettings;
+    const forget = t.mock.method(settings, 'forgetAccount', () => {
+      throw new Error('虚构：设置库写不进');
+    });
+    assert.equal(f.manager.purgeRemovedAccounts(), 0);
+    assert.deepEqual(removals(f, gone.id), { completed: 0, failed: 1 });
+    assert.equal(left(f, gone.id).autoSave, false, '设置还在');
+    forget.mock.restore();
+    f.store.db.prepare("UPDATE assistant_audit SET created_at=? WHERE tool='account.removed'").run(new Date(Date.now() - 8 * 86_400_000).toISOString());
+    assert.equal(f.manager.purgeRemovedAccounts(), 1);
+    assert.deepEqual(left(f, gone.id), empty);
+    assert.deepEqual(removals(f, gone.id), { completed: 1, failed: 1 });
+  } finally {
+    f.close();
+  }
+});
+
+test('时钟往回拨过（失败审计记在“将来”）：不多等，这次就再试', (t) => {
+  captured(t, 'error');
+  const f = assistantFixture([], { deps: onlyActor });
+  try {
+    seed(f, gone, 'file-gone');
+    f.store.db
+      .prepare("INSERT INTO assistant_audit(user_id,thread_id,tool,state,document,created_at) VALUES(?,NULL,'account.removed','failed','{}',?)")
+      .run(gone.id, new Date(Date.now() + 3 * 86_400_000).toISOString());
+    assert.equal(f.manager.purgeRemovedAccounts(), 1);
+    assert.deepEqual(left(f, gone.id), empty);
+  } finally {
+    f.close();
+  }
+});
+
 test('删一个会话的整套（记下远端文件、删消息附件关联、消息、附件、卡片、运行记录和会话）只有一份：删会话和清账号都用它', () => {
   const f = assistantFixture();
   try {

@@ -2,7 +2,7 @@ import { purchaseDisplay } from '../../operations/shared/index.js';
 import { registries } from '../../core/server/index.js';
 import { sales, salesReads, trackOrders } from '../../sales/server/index.js';
 import { z } from 'zod';
-import type { Store } from '../../core/server/index.js';
+import { storedData, type Store } from '../../core/server/index.js';
 import { flowReads } from '../../flow/server/index.js';
 import { buildWorkbench } from './workbench.js';
 import { dateSchema, pageHref, today } from '../../core/shared/index.js';
@@ -22,15 +22,20 @@ registries.operationLabels.register('业务总览', {
   resources: [['/business', '业务总览'], ['/dashboard', '经营概览']],
 });
 
-/** 经营概况：按订单的筛选条件和统计日期算 */
+/**
+ * 经营概况：按订单的筛选条件和统计日期算。只给人看：内容读不出来的记录略过不算、待记出错记录
+ * （core 的 storedData.skipUnreadable），页面上不提示，由接口记进出错记录（workbench-router.ts）
+ */
 export function orderDashboard(store: Store, query: Record<string, unknown>) {
   const range = z.object({ start: dateSchema.optional(), end: dateSchema.optional() }).parse(query);
   // 页面不显示工作台统计，只有助手 overview.get 需要；这里不算，首页少卡几秒。
   // 所选日期的统计算上这段时间里已归档的订单（只按日期圈出来读），实时的待办用没归档的
-  const { current, archived } = periodOrders(store, range);
-  return buildDashboard(store, salesReads.filterOrders(orderQuerySchema.parse(query), [...current, ...archived]), range, undefined, {
-    allOrders: current,
-    workbench: false,
+  return storedData.skipUnreadable(store.db, () => {
+    const { current, archived } = periodOrders(store, range);
+    return buildDashboard(store, salesReads.filterOrders(orderQuerySchema.parse(query), [...current, ...archived]), range, undefined, {
+      allOrders: current,
+      workbench: false,
+    });
   });
 }
 

@@ -13,6 +13,7 @@ import {
   AppError, exists, isLocalAdministrator, notFound, one, requireSignedIn, splitPassword,
 } from '../../core/server/index.js';
 import { authRoute, type AuthRoute, type AuthRoutesHost } from './auth-router.js';
+import { signedInLane } from './hash-queue.js';
 
 /*
  * 管理员管理账号的接口（/api/auth 下，接口表 modules/accounts/shared/account-api.ts）：账号列表、建号、改级别和停用、删除、发临时密码，
@@ -20,6 +21,7 @@ import { authRoute, type AuthRoute, type AuthRoutesHost } from './auth-router.js
  */
 
 const accountId = z.uuid();
+const REQUEST_HANDLED = '这条申请已经处理过了。';
 type AccountRequest = NonNullable<ReturnType<typeof readRequest>>;
 
 /** 看账号列表、申请列表：登录了、是管理员就行（不用进超级管理员模式） */
@@ -42,13 +44,15 @@ function userRoutes(on: AuthRoute, auth: AuthRoutesHost) {
     requireAccountViewer(auth, req);
     return { users: auth.listAccounts() };
   });
-  on('POST /auth/users', ({ body, req }) => {
-    const actor = auth.requireAccountAdmin(req),
-      input = accountCreateSchema.parse(body);
+  on('POST /auth/users', async ({ body, req }) => {
+    auth.requireAccountAdmin(req);
+    const input = accountCreateSchema.parse(body);
+    // 先排队算哈希，算完按现在的样子再判：空当里可能退出了超级管理员模式、同名账号可能已经建了
+    const { salt, hash } = await auth.hashNewPassword(input.password, signedInLane(req));
+    const actor = auth.requireAccountAdmin(req);
     if (exists(auth.db, 'SELECT 1 FROM users WHERE name=?', input.name))
       throw new AppError('用户名已存在。', 409);
-    const { salt, hash } = auth.hashPassword(input.password),
-      grant = levelGrant[input.level],
+    const grant = levelGrant[input.level],
       id = randomUUID();
     auth.db
       .prepare(
@@ -108,15 +112,18 @@ function userRoutes(on: AuthRoute, auth: AuthRoutesHost) {
     });
     return { users: auth.listAccounts(), requests: auth.listRequests() };
   });
-  on('POST /auth/users/:id/password', ({ param, body, req }) => {
-    const actor = auth.requireAccountAdmin(req),
-      id = accountId.parse(param('id'));
+  on('POST /auth/users/:id/password', async ({ param, body, req }) => {
+    auth.requireAccountAdmin(req);
+    const id = accountId.parse(param('id'));
     emptyBodySchema.parse(body);
+    // 先排队算好临时密码的哈希，算完按现在的样子再判：空当里账号可能被删了、模式可能到期了
+    const temporary = await auth.newTemporaryPassword(signedInLane(req));
+    const actor = auth.requireAccountAdmin(req);
     const user = one(auth.db, accountRows.userNameRow, 'SELECT name FROM users WHERE id=?', id);
     if (!user) throw new AppError('账号不存在。', 404);
     if (id === actor.id) throw new AppError('自己的密码请在右上角菜单修改。', 409);
-    const temporary = auth.issueTemporaryPassword(id, user.name, actor.id, 'password-reset:' + id);
-    return { temporaryPassword: temporary, requests: auth.listRequests() };
+    const issued = auth.issueTemporaryPassword(id, user.name, actor.id, 'password-reset:' + id, temporary);
+    return { temporaryPassword: issued, requests: auth.listRequests() };
   });
 }
 
@@ -129,17 +136,17 @@ function requestRoutes(on: AuthRoute, auth: AuthRoutesHost) {
     requireAccountViewer(auth, req);
     return { requests: auth.listRequests() };
   });
-  on('POST /auth/requests/:id/approve', ({ param, body, req }) => {
+  on('POST /auth/requests/:id/approve', async ({ param, body, req }) => {
     const actor = auth.requireAccountAdmin(req),
       id = accountId.parse(param('id'));
     const input = requestApproveSchema.parse(body);
     const request = readRequest(auth, id);
-    if (!request) throw new AppError('这条申请已经处理过了。', 404);
+    if (!request) throw new AppError(REQUEST_HANDLED, 404);
     if (request.kind === 'register') {
       approveRegister(auth, actor.id, request, input);
       return { requests: auth.listRequests(), users: auth.listAccounts() };
     }
-    const temporary = approveReset(auth, actor.id, request);
+    const temporary = await approveReset(auth, req, id);
     return {
       temporaryPassword: temporary,
       requests: auth.listRequests(),
@@ -151,7 +158,7 @@ function requestRoutes(on: AuthRoute, auth: AuthRoutesHost) {
       id = accountId.parse(param('id'));
     emptyBodySchema.parse(body);
     const removed = auth.db.prepare('DELETE FROM account_requests WHERE id=?').run(id);
-    if (!removed.changes) throw new AppError('这条申请已经处理过了。', 404);
+    if (!removed.changes) throw new AppError(REQUEST_HANDLED, 404);
     auth.event(actor.id, 'account-request-rejected:' + id);
     return { requests: auth.listRequests() };
   });
@@ -179,8 +186,15 @@ function approveRegister(
   });
 }
 
-/** 批准忘记密码：给还在用的账号发临时密码；账号没了或停用了，申请删掉并说明 */
-function approveReset(auth: AuthRoutesHost, actorId: string, request: AccountRequest) {
+/**
+ * 批准忘记密码：给还在用的账号发临时密码；账号没了或停用了，申请删掉并说明。先排队算好临时密码的哈希，
+ * 算完按现在的样子再判：空当里申请可能被别的管理员处理了、模式可能到期了
+ */
+async function approveReset(auth: AuthRoutesHost, req: Request, id: string) {
+  const temporary = await auth.newTemporaryPassword(signedInLane(req));
+  const actorId = auth.requireAccountAdmin(req).id;
+  const request = readRequest(auth, id);
+  if (!request) throw new AppError(REQUEST_HANDLED, 404);
   const user = one(auth.db, accountRows.userStateRow, 'SELECT id,disabled_at FROM users WHERE name=?', request.name);
   if (!user || user.disabled_at !== null) {
     auth.db.prepare('DELETE FROM account_requests WHERE id=?').run(request.id);
@@ -188,5 +202,5 @@ function approveReset(auth: AuthRoutesHost, actorId: string, request: AccountReq
   }
   if (user.id === actorId)
     throw new AppError('自己的密码请在右上角菜单修改。这条申请如果不是你提交的，请拒绝。', 409);
-  return auth.issueTemporaryPassword(user.id, request.name, actorId, 'password-reset:' + user.id);
+  return auth.issueTemporaryPassword(user.id, request.name, actorId, 'password-reset:' + user.id, temporary);
 }

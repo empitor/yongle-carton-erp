@@ -24,7 +24,6 @@ import { inboxRouter, type BotManager } from '../modules/inbox/server/index.js';
 import { flowRouter } from '../modules/flow/server/index.js';
 import { financeRouter } from '../modules/finance/server/index.js';
 import { documentsRouter } from '../modules/documents/server/index.js';
-import type { ReceiptAi } from '../modules/import/server/index.js';
 import { receiptSourceRouter } from '../modules/import/server/index.js';
 import type { AssistantManager } from '../modules/assistant/server/index.js';
 import { assistantRouter } from '../modules/assistant/server/index.js';
@@ -41,7 +40,6 @@ type AppOptions = {
   execution?: ImportExecutionService;
   auth?: AuthManager;
   deployment?: Deployment;
-  receiptAi?: ReceiptAi;
   bots?: BotManager;
   assistant?: AssistantManager;
   /** 三个提示词模块各自的管理器：挂提示词设置页的地址，和交给助手、识别导入的是同一张表 */
@@ -112,7 +110,7 @@ export function createApp(store: Store, options: AppOptions) {
   installRequestGuards(app, options);
   healthRoute(app, options.deployment);
   // 业务总览：今日、概况、关联记录
-  app.use('/api', workbenchRouter(store, options.auth));
+  app.use('/api', workbenchRouter(store, options.auth, options.problems));
   // 新增核对身份仅服务于导入准备，不改变既有业务或AI设置的访问策略。
   if (options.auth) app.use('/api/auth', options.auth.router());
   // 使用手册（docs/使用手册.md），“使用说明”页显示它，助手的 guide.read 读同一份
@@ -140,8 +138,8 @@ export function createApp(store: Store, options: AppOptions) {
   );
   // 供应商、采购单、库存品和流水、订货单（含登记到货）归采购库存；单据事实与登记到货由单据流转经 operationsRegistry 登记
   app.use('/api', operationsRouter(store, options.auth));
-  // 送货单原件和 AI 识别属于识别导入，先挂，免得被单据的 /:id 路由接走
-  app.use('/api/flow', receiptSourceRouter(options.auth, options.receiptAi));
+  // 送货单原件和 AI 识别属于识别导入（到货识别用识别导入装配时给的那一个），先挂，免得被单据的 /:id 路由接走
+  if (options.imports) app.use('/api/flow', receiptSourceRouter(options.auth, options.imports.options.receiptAi));
   app.use('/api/flow', flowRouter(store, options.auth));
   app.use('/api/finance', financeRouter(store, options.auth, options.problems));
   app.use('/api/documents', documentsRouter(store, options.auth));

@@ -13,11 +13,11 @@ import type { FlowCommands } from '../documents/base.js';
 type MovementRow = ReturnType<typeof operationsReads.sourceMovements>[number];
 type ReceiptLine = ReceiptEvent['lines'][number];
 
-/** 这批到货单的入库及冲销流水，一次批量取回，按到货单分组；同一张单仍按 rowid 排序。 */
+/** 这批到货单的入库及冲销流水，一次批量取回，按到货单分组；同一张单按登记先后排。 */
 function movementGroups(flow: FlowCommands, flowIds: readonly number[]) {
   const groups = new Map<string, MovementRow[]>();
   for (const m of operationsReads.sourceMovements(flow.store.db, {
-    kinds: [movementSource.arrival, movementSource.reversal], ids: [...new Set(flowIds.map(String))], order: 'rowid',
+    kinds: [movementSource.arrival, movementSource.reversal], ids: [...new Set(flowIds.map(String))],
   })) {
     const key = String(m.source_id);
     const group = groups.get(key);

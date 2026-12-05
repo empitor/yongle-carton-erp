@@ -89,11 +89,10 @@ export const purchaseHead = {
 const purchaseRowViewSchema = z.strictObject({ ...purchaseHead, lines: z.array(purchaseLineViewSchema) });
 export type PurchaseRowView = z.output<typeof purchaseRowViewSchema>;
 
-/** 供应商：档案加上它的采购历史（只带单号、日期和状态；到货进度按采购明细的已到货缓存算） */
-export type SupplierView = Supplier & {
-  archived: boolean;
-  purchaseHistory: Pick<PurchaseRowView, 'id' | 'number' | 'orderDate' | 'status' | 'businessStatus' | 'arrivalProgress'>[];
-};
+/** 供应商：档案加上有没有采购单（归档的采购单也算）；采购历史打开详情时按这一家读（SupplierPurchase） */
+export type SupplierView = Supplier & { archived: boolean; hasPurchases: boolean };
+/** 供应商详情里的一张采购单：只带单号、日期和状态（到货进度按采购明细的已到货缓存算） */
+export type SupplierPurchase = Pick<PurchaseRowView, 'id' | 'number' | 'orderDate' | 'status' | 'businessStatus' | 'arrivalProgress'>;
 
 type BatchRow = ReturnType<typeof batchRows>[number];
 /** 到货安排一段的状态、订货单的到货进度：取值照 order-batch.ts 的 scheduleView、batchProgress（那边多了取值这里编译不过） */

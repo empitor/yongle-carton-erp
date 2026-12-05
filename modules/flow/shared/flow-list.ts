@@ -1,6 +1,6 @@
 import { today } from '../../core/shared/index.js';
 import { operationsForFlow } from '../../operations/shared/index.js';
-import type { FlowDocView } from './flow-document.js';
+import { shipTimeReadable, type FlowDocView } from './flow-document.js';
 import type { FlowKind } from './flow-kinds.js';
 import { flowListQuerySchema } from './flow-requests.js';
 import { matchesFlowStatus } from './physical-flow.js';
@@ -157,28 +157,33 @@ const kept = (kind: WarehouseKind, r: ListRow, o: RowFilter) =>
   (!o.to || warehouseDateOf(kind, r) <= o.to) &&
   (!o.purchaseFilter || r.lines.some((l) => l.purchaseId === o.purchaseFilter));
 
-/** 到货、送货列表：按条件筛、排好序：待处理的按计划日先后（最急的在上）；全部的待处理排前面，其余按日期新的在上。 */
+/**
+ * 到货、送货列表：按条件筛、排好序：待处理的按计划日先后（最急的在上）；全部的待处理排前面，其余按日期新的在上；
+ * 排不出先后的照交进来的先后。列表日期和要不要处理每张先算一次再排：出库日要按业务时区换算，比较时现算，几千张就要几十毫秒。
+ */
 function warehouseRows<R extends ListRow>(kind: WarehouseKind, rows: readonly R[], o: RowFilter) {
   return rows
     .filter((r) => kept(kind, r, o))
+    .map((r) => ({ r, date: warehouseDateOf(kind, r), work: needsWork(kind, r) ? 0 : 1 }))
     .sort((a, b) => {
-      if (o.scope === 'open') return byDate(warehouseDateOf(kind, a), warehouseDateOf(kind, b));
-      const pa = needsWork(kind, a) ? 0 : 1,
-        pb = needsWork(kind, b) ? 0 : 1;
-      if (pa !== pb) return pa - pb;
-      return byDate(warehouseDateOf(kind, b), warehouseDateOf(kind, a));
-    });
+      if (o.scope === 'open') return byDate(a.date, b.date);
+      if (a.work !== b.work) return a.work - b.work;
+      return byDate(b.date, a.date);
+    })
+    .map(({ r }) => r);
 }
 
 /**
  * 单据列表的查询参数和规则，前后端从这一个出口取：querySchema 是 GET /flow 的查询参数；rows、metrics 是单据页的筛排和页头统计；
  * warehouseRows 和 needsWork、actualOf、partyOf、partyKey 是到货、送货页的；isOpen、overdue、shipDate 两边共用。
+ * shipTimeReadable：出库时间换算得出日期没有（换算不出的单据算内容坏了，服务端只读几项排列表时先挑出来，list-ids.ts）。
  */
 export const flowLists = {
   querySchema: flowListQuerySchema,
   isOpen,
   overdue: flowOverdue,
   shipDate,
+  shipTimeReadable,
   rows: flowRows,
   metrics: flowMetrics,
   warehouseRows,

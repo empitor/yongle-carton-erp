@@ -1,9 +1,8 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
-import { many, one, parseStoredJson } from '../../../core/server/index.js';
+import { many, one, parseStoredJson, storedData } from '../../../core/server/index.js';
 import { financeError } from '../base/core.js';
-import { readOrSkip } from '../base/unreadable.js';
 import { HUNDRED_PERCENT, PERCENT_SCALE, percent, percentCents, percentage, safeCents } from '../base/amounts.js';
 import { adjacentPeriod, endOfMonth } from '../base/periods.js';
 import { DAYS_PER_YEAR, MAX_DAY_OF_MONTH, MONTHS_PER_YEAR, dayDistance, dayOf, periodOf, shiftDays } from '../base/days.js';
@@ -91,10 +90,13 @@ export function readTermsSnapshot(text: string | null, where: string) {
 export function snapshotOptions(text: string | null, where: string) {
   return readTermOptions(readTermsSnapshot(text, where)?.options, where + ' 的 options');
 }
-/** 列表逐笔读往来账期快照里的约定：读不出来的那笔记下（base/unreadable.ts）、返回 null */
+/** 列表逐笔读往来账期快照里的约定：读不出来的那笔记下（core 的 storedData.readOrSkip）、返回 null */
 export function listedSnapshotOptions(db: DatabaseSync, o: { id: number; terms_snapshot: string | null }) {
-  const record = { kind: 'fin_obligations.terms_snapshot', id: String(o.id), number: null, content: o.terms_snapshot ?? '' };
-  return readOrSkip(db, { ...record, label: `往来 ${o.id} 的账期快照` }, () =>
+  const record = {
+    kind: 'fin_obligations.terms_snapshot', id: String(o.id), content: o.terms_snapshot ?? '',
+    problem: storedData.listedProblem(`往来 ${o.id} 的账期快照`),
+  };
+  return storedData.readOrSkip(db, record, () =>
     snapshotOptions(o.terms_snapshot, `fin_obligations.terms_snapshot（往来 ${o.id}）`),
   );
 }

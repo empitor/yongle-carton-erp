@@ -284,7 +284,7 @@ test('数据管理编辑窗：单价按全站写法显示、没改的交回原�
   assert.match(order, /输入产品名称、尺寸或料号搜索/);
   assert.doesNotMatch(order, /输入名称或单号搜索/);
   assert.equal((order.match(/form-field span-2/g) || []).length, 2);
-  assert.match(fields('delivery', { customerId: null, lines: [{ orderId: null }] }), /输入订单号或客户搜索/);
+  assert.match(fields('delivery', { customerId: null, lines: [{ orderId: null }] }), /输入订单号搜索/);
   // 库存品的编辑窗只改档案：出入库 / 盘点在列表的“更多”里，打开库存页同一个窗口，编辑窗里没有；底部不露内部编号
   const stock = { record: { id: 4321, version: 1, name: '虚构周转箱', kind: 'finished', unit: '只', quantity: '5' }, input: stockItemSchema.parse({ name: '虚构周转箱', kind: 'finished', unit: '只', productId: 1 }) };
   const html = renderToStaticMarkup(

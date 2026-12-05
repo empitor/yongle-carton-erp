@@ -257,15 +257,20 @@ test('体检带上库存一致性核对：照常到货不报；已到货缓存�
     assert.equal(check.healthy, false);
     assert.deepEqual(check.problems, ['采购单 ' + p.purchase.number + ' 的' + f.raw.name + '已到货记 1 张，按到货单算 400 张']);
     assert.deepEqual(check.inventory, {
-      reversedNotZero: 0, pendingWithMovements: 0, ledgerMismatches: 0, receivedMismatches: 1, unfinished: 0,
+      reversedNotZero: 0, pendingWithMovements: 0, effectiveWithReversals: 0, orphanMovements: 0, ledgerMismatches: 0,
+      receivedMismatches: 1, taskProgressMismatches: 0, unfinished: 0,
       bookQuantity: 0, bookValue: 0, bookOddities: 0,
     });
     assert.match(check.message, /^发现 1 个问题。/);
     assert.equal(count(f.store.db, 'SELECT received_units FROM purchase_lines WHERE id=?', lineId), 1000, '只报不修');
-    // 到货单内容坏了：体检照样出结果，库存核对报“没做完”，完整性这些照常
+    // 到货单内容坏了：体检照样出结果，库存核对报“没做完”，另报这张内容读不出来（财务也读不出来的同一张只报一次），完整性这些照常
     f.store.db.prepare("UPDATE flow_documents SET document=json_set(document,'$.lines[0].quantity','虚构坏数') WHERE id=?").run(arrival.id);
     const broken = systemCheck(deps);
-    assert.deepEqual(broken.problems, ['库存一致性核对没做完：到货单 ' + arrival.number + ' 的内容读不出来，采购已到货没有核对']);
+    assert.deepEqual(broken.problems, [
+      '库存一致性核对没做完：到货单 ' + arrival.number + ' 的内容读不出来，采购已到货没有核对',
+      '到货单 ' + arrival.number + ' 的内容读不出来，列表和汇总里先略过了，请联系维护人员在库里改好',
+    ]);
+    assert.equal(broken.unreadable, 1);
     assert.deepEqual(broken.integrity, ['ok']);
     assert.equal(broken.inventory.unfinished, 1);
   } finally {

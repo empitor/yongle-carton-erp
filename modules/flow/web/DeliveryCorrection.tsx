@@ -3,6 +3,7 @@ import { finishedUnit } from '../../core/shared/index';
 import { deliverableOrder } from '../../sales/shared/index.js';
 import { FormField, FormSection, RowDelete, useAuthState, useLoad } from '../../core/web/index';
 import { readCatalog } from './lookups-api';
+import { readRefs, refIdsOf, withFound } from './lookup-refs';
 import { AddRow, CorrectionTable, CorrectQuantity } from './CorrectionParts';
 import CorrectionShell from './CorrectionShell';
 import { Overdelivery } from './DeliveryStockPicker';
@@ -31,8 +32,11 @@ export default function DeliveryCorrection(part: CorrectionPartProps<'delivery'>
     superMode = !!auth?.actor?.superAdminMode;
   const [head, setHead] = useState(() => deliveryHead(doc));
   const { rows, setRows, patch } = useCorrectionRows(() => deliveryRows(doc), doc.lines);
-  const catalog = useLoad('delivery-correction', () => readCatalog(['orders']));
-  const orders = catalog.data?.orders ?? [];
+  // 没发完的订单，加上原单挂着的（可能已发完）按编号补读
+  const catalog = useLoad('delivery-correction', () =>
+    Promise.all([readCatalog(['orders']), readRefs(refIdsOf([doc]))]).then(([c, refs]) => withFound(refs.orders, c.orders)),
+  );
+  const orders = catalog.data ?? [];
   const c = useCorrection(part, (reason) => deliveryCorrectionInput(doc, head, rows, reason));
   const busy = c.busy;
   const changeHead = (p: Partial<DeliveryHead>) => setHead((h) => ({ ...h, ...p }));

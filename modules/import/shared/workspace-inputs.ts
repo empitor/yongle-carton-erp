@@ -42,6 +42,8 @@ const MAX_OFFSET = 1_000_000;
 export const workspaceRevisionSchema = z.strictObject({ expectedRevision: z.number().int().nonnegative() });
 export const workspaceModeSchema = workspaceRevisionSchema.extend({ mode: z.enum(recognitionModes) });
 export const workspaceEnqueueSchema = workspaceRevisionSchema.extend({ stream: z.boolean().default(true) });
+/** 当场识别订单：stream 为真时边识别边推进度，force 为真时覆盖已有结果 */
+export const workspaceAnalyzeSchema = workspaceEnqueueSchema.extend({ force: z.boolean().default(false) });
 export const workspaceEditSchema = workspaceRevisionSchema.extend({
   operations: z.array(patchOperationSchema).min(1).max(MAX_DRAFT_OPERATIONS),
 });
@@ -51,6 +53,8 @@ export const arrivalLinkSchema = workspaceRevisionSchema.extend({
   docId: z.number().int().positive().nullable(),
   sourceId: z.uuid().nullable().optional(),
 });
+/** 识别到货单：stream 为真时边识别边推进度，force 为真时覆盖已有结果 */
+export const arrivalRecognizeSchema = z.object({ stream: z.boolean().default(true), force: z.boolean().default(false) });
 /**
  * 导入预览带的：识别结果的版本号；按批导入（批量导入窗按顺序一份份导）时，这一批里前面已经导入了的几份工作区（batch），
  * 它们刚建的、和这一份某行资料完全一样的产品直接用。预览的正文就是这两项（服务端从 importExecuteSchema 里挑出来认）。

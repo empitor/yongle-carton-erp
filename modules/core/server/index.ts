@@ -58,7 +58,7 @@ export * as registries from './registries.js';
 // 出错记录（modules/core/server/diagnostics/）：请求关卡记失败的请求、页面上报，最近出错的读取。
 // 系统资料和账号也用这里的读取权限、分页、遮密钥等公共规则。
 export { ProblemLog, readRecentProblems } from './diagnostics/problem-log.js';
-export { errorReason, problemCategories } from './diagnostics/problem-kinds.js';
+export { problemCategories } from './diagnostics/problem-kinds.js';
 export { recordFailedRequests } from './diagnostics/request-recorder.js';
 export { pageProblemRouter } from './diagnostics/page-problems.js';
 export { defaultProblemLogPath, programRoot } from './diagnostics/paths.js';
@@ -69,6 +69,9 @@ export { safeCodeText, safeText } from './diagnostics/redact.js';
 export { count, exists, many, one } from './storage/sqlite/sql.js';
 // 库里读出来的数据（行、JSON 列）不合结构：抛 StoredDataError（回 500、记日志），单据内容等 JSON 列用 parseStoredJson 读
 export { parseStoredJson } from './storage/sqlite/sql.js';
+// 库里存的记录（diagnostics/stored-data.ts）：写之前核对存进去和读回来一模一样（exactlyStorable：onceByRequest 的结果、财务期末明细），
+// 读不出来的跳过那一条、待记出错记录（readOrSkip 总是跳过；readListed 只在 skipUnreadable 包住的列表、汇总里跳过；recordSkips 记出错记录）
+export * as storedData from './diagnostics/stored-data.js';
 // 生成行结构用（scripts/schema-rows.ts）：登记过的配置库规格
 export { registeredVersionedSqlite } from './backup/versioned-sqlite-spec.js';
 export { schemaTools } from '../schema/tools.js';

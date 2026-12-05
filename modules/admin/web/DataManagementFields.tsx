@@ -44,6 +44,7 @@ export default function DataManagementFields({
   module = '',
   record,
   refs,
+  searchRef,
   errors,
 }: {
   value: JsonObject;
@@ -54,11 +55,13 @@ export default function DataManagementFields({
   record: ManagedRecord | null;
   /** 关联字段的候选；还在读是 null */
   refs: RecordRefs | null;
+  /** 在订单、生产任务、采购明细的下拉里打字：按单号到服务端搜 */
+  searchRef?: FieldContext['searchRef'];
   /** 没法提交的那几格：字段路径 → 原因 */
   errors?: Record<string, string>;
 }) {
   return (
-    <EditorContext.Provider value={{ module, record, refs, errors: errors ?? {}, form: value }}>
+    <EditorContext.Provider value={{ module, record, refs, searchRef, errors: errors ?? {}, form: value }}>
       <FieldGroup value={value} change={change} path="" module={module} />
     </EditorContext.Provider>
   );

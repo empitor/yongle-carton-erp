@@ -1,6 +1,6 @@
 import { sales, trackOrders } from '../../sales/server/index.js';
 import type { Store } from '../../core/server/index.js';
-import { batchNumbers } from '../../operations/server/index.js';
+import { batchNumbers, operationsReads } from '../../operations/server/index.js';
 import { flowReads, type FlowService } from '../../flow/server/index.js';
 import { businessRecords } from '../../lifecycle/server/index.js';
 import type { FlowDocView, FlowKind } from '../../flow/shared/index.js';
@@ -25,8 +25,14 @@ export function entityRecords(store: Store, entity: RecordEntity, includeArchive
   return businessRecords(store, entity, ids, includeArchived);
 }
 
-/** 单据上补的名称：产品名（生产任务、完工）、客户名（送货）、供应商名、订货单号和原件文件名（到货） */
-type DocumentNames = { productName?: string; customerName?: string; supplierName?: string; orderBatchNumber?: string; sourceFileName?: string };
+/**
+ * 单据上补的名称：产品名（生产任务、完工）、客户名（送货）、供应商名、订货单号和原件文件名（到货）；
+ * 到货单另补明细挂的采购明细在哪几张采购单上（purchaseIds），编辑窗按它补读当前选着的采购明细
+ */
+type DocumentNames = {
+  productName?: string; customerName?: string; supplierName?: string; orderBatchNumber?: string; sourceFileName?: string;
+  purchaseIds?: number[];
+};
 export type NamedDocument<K extends FlowKind = FlowKind> = FlowDocView<K> & DocumentNames;
 
 /** 去重的编号（空的、没有的不算） */
@@ -42,13 +48,15 @@ function documentNames(flow: FlowService, docs: readonly FlowDocView[]) {
     customers = unique(docs.map((d) => (d.kind === 'delivery' && !d.customerName ? d.customerId : undefined))),
     suppliers = unique(docs.map((d) => (d.kind === 'arrival' && !d.supplierName ? d.supplierId : undefined))),
     batches = unique(docs.map((d) => (d.kind === 'arrival' ? d.orderBatchId : undefined))),
-    sources = unique(docs.map((d) => (d.kind === 'arrival' ? d.sourceId : undefined)));
+    sources = unique(docs.map((d) => (d.kind === 'arrival' ? d.sourceId : undefined))),
+    lines = unique(docs.flatMap((d) => (d.kind === 'arrival' ? d.lines.map((l) => l.purchaseLineId) : [])));
   return {
     products: named(products.length ? sales(flow.store).products(true, products) : []),
     customers: named(customers.length ? sales(flow.store).customers(true, customers) : []),
     suppliers: named(suppliers.length ? flow.ops.suppliers(true, suppliers) : []),
     batches: batchNumbers(flow.store, batches),
     sources: flowReads.sourceFileNames(flow.store, sources),
+    purchaseLines: operationsReads.purchaseLines(flow.store.db, lines),
   };
 }
 /** 一张单据要补的名称：记了的用记的，没记的取档案；取不到的不写 */
@@ -63,6 +71,7 @@ function namesOf(d: FlowDocView, names: ReturnType<typeof documentNames>): Docum
             supplierName: fill(d.supplierName, names.suppliers, d.supplierId),
             orderBatchNumber: d.orderBatchId != null ? names.batches.get(d.orderBatchId) : undefined,
             sourceFileName: d.sourceId ? names.sources.get(d.sourceId) : undefined,
+            purchaseIds: unique(d.lines.map((l) => (l.purchaseLineId == null ? undefined : names.purchaseLines.get(l.purchaseLineId)?.purchaseId))),
           };
   return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
 }

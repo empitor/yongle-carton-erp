@@ -3,7 +3,9 @@ import { sales } from './records.js';
 import { trackOrders } from './tracked-orders.js';
 import { salesReads } from './read-lookups.js';
 import { z } from 'zod';
-import { pageRows, type Store } from '../../core/server/index.js';
+import { clampPage, pageRows, parsePaging, type Store } from '../../core/server/index.js';
+import { today } from '../../core/shared/index.js';
+import { orderListIds, orderListStats, orderSelection, orderSortKeys } from './order-list.js';
 import { customerQuerySchema, salesForOperations, matchesProduct, orderMetrics, orderQuerySchema, productIncomplete, productMetrics, productQuerySchema } from '../shared/index.js';
 
 /*
@@ -60,12 +62,39 @@ export function productList(store: Store, query: Record<string, unknown>, includ
   };
 }
 
-/** 订单列表。withMetrics=1 时分页并带统计（{ rows, filteredRecords, page…, totalRecords, metrics }），不带时直接返回数组 */
+/**
+ * 订单列表。withMetrics=1 时分页并带统计（{ rows, filteredRecords, page…, totalRecords, metrics }），不带时直接返回数组。
+ * 在库里圈出编号、算好统计，只组装要回的那些（order-list.ts）；状态筛选要看发货进度时，组装圈出的候选再按 filterOrders 核对。
+ */
 export function orderList(store: Store, query: Record<string, unknown>, includeArchived: boolean) {
-  const f = orderQuerySchema.parse(query);
-  const scoped = listed(trackOrders(store, sales(store).orders(includeArchived)), store.archivedIds('orders'), f.archived);
-  const rows = salesReads.filterOrders(f, scoped);
-  return query.withMetrics === '1'
-    ? { ...pageRows(rows, query, (row) => row.deliveryDate), totalRecords: scoped.length, metrics: orderMetrics(rows) }
-    : rows;
+  const f = orderQuerySchema.parse(query),
+    date = today();
+  const s = orderSelection(store, f, includeArchived, date);
+  const assemble = (ids: number[]) => {
+    const found = new Map(sales(store).ordersByIds(ids, true).map((o) => [o.id, o]));
+    return listed(trackOrders(store, ids.flatMap((id) => found.get(id) ?? [])), s.archivedIds, f.archived);
+  };
+  const withMetrics = query.withMetrics === '1';
+  if (!s.exact) {
+    const rows = salesReads.filterOrders(f, assemble(orderListIds(s, 'none')));
+    if (!withMetrics) return rows;
+    const page = pageRows(rows, query, (row) => row.deliveryDate);
+    return { ...page, totalRecords: orderListStats(s, date).scoped, metrics: orderMetrics(rows) };
+  }
+  if (!withMetrics) return assemble(orderListIds(s, 'none'));
+  const { scoped, ...metrics } = orderListStats(s, date);
+  return { ...orderPage(s, query, metrics.total, assemble), totalRecords: scoped, metrics };
+}
+
+/** 这一页（和 pageRows 同样的结果：不给页码回全部，页码超出落到最后一页）；按单号排的交给 pageRows 按中文规则排 */
+function orderPage<T>(s: ReturnType<typeof orderSelection>, query: unknown, total: number, assemble: (ids: number[]) => T[]) {
+  const q = parsePaging(query);
+  if (!q.page) return { rows: assemble(orderListIds(s, 'none')), filteredRecords: total };
+  if (q.sort === 'name') {
+    const keys = pageRows(orderSortKeys(s), query, (row) => row.delivery_date);
+    return { ...keys, rows: assemble(keys.rows.map((row) => row.id)) };
+  }
+  const page = clampPage(q.page, q.pageSize, total);
+  const ids = orderListIds(s, q.sort ?? 'none', { size: q.pageSize, offset: (page - 1) * q.pageSize });
+  return { rows: assemble(ids), filteredRecords: total, page, pageSize: q.pageSize };
 }

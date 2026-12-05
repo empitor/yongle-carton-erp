@@ -24,6 +24,11 @@ export const sessionKey = (token: string | undefined) => (token && TOKEN_FORMAT.
 export class Sessions {
   private readonly live = new Map<string, Session>();
   private readonly cleanup?: NodeJS.Timeout;
+  private changes = 0;
+  /** 本进程里开、关、作废会话，进出模式各加一：AuthManager 按请求记下的账号看它变了就重读 */
+  get version() {
+    return this.changes;
+  }
   /** persist：部署模式，会话存进账号库，开着时每小时清一次到点的 */
   constructor(
     private readonly db: DatabaseSync,
@@ -42,6 +47,7 @@ export class Sessions {
     const token = randomBytes(TOKEN_BYTES).toString('hex'),
       key = tokenHash(token),
       expires = this.now() + lifetime;
+    this.changes++;
     if (this.persist) {
       this.prune();
       this.db.prepare('INSERT INTO auth_sessions(token_hash,user_id,expires) VALUES(?,?,?)').run(key, userId, expires);
@@ -62,11 +68,13 @@ export class Sessions {
   }
   /** 关掉一个会话（退出登录） */
   end(key: string) {
+    this.changes++;
     this.live.delete(key);
     if (this.persist) this.db.prepare('DELETE FROM auth_sessions WHERE token_hash=?').run(key);
   }
   /** 作废一个账号的会话（改密码、停用、删除、重置密码）；except 是留下的那个（改密码的这台） */
   revoke(userId: string, except = '') {
+    this.changes++;
     for (const [key, session] of this.live)
       if (session.userId === userId && key !== except) this.live.delete(key);
     // 本机找回密码脚本也须让部署进程中的旧令牌失效（表一直在，本机模式里是空的）
@@ -75,6 +83,7 @@ export class Sessions {
   /** 进出超级管理员模式：until 是模式到哪一刻（退出给 0）；会话不在了（到点、被撤）返回 false */
   superMode(key: string, until: number) {
     const session = this.read(key);
+    this.changes++;
     if (session) session.superUntil = until;
     return session !== undefined;
   }

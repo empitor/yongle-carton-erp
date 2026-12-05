@@ -25,10 +25,39 @@ function adjustmentHead(row: ReturnType<typeof operationsReads.adjustmentHeads>[
   return { kind: financeSources.stock, id: row.id, version: row.version, status: 'confirmed' as const, date: row.date };
 }
 
-/** 先按原顺序交单据，最后交按登记顺序排列的盘点流水。表头扫描不读原文。 */
-export function heads(db: DatabaseSync) {
-  const documents = flowReads.documentHeads(db, documentKinds, documentStatuses).map(documentHead);
-  return [...documents, ...operationsReads.adjustmentHeads(db).map(adjustmentHead)];
+type SourceRef = { kind: string; id: string };
+const refKey = (ref: SourceRef) => ref.kind + ':' + ref.id;
+const isAdjustment = (ref: SourceRef) => ref.kind === financeSources.stock;
+
+/**
+ * 先按原顺序交单据，最后交按登记顺序排列的盘点流水。表头扫描不读原文。
+ * 给了 only 只交这几条来源（各主人按编号找，先后和不给时一样）。
+ */
+export function heads(db: DatabaseSync, only?: readonly SourceRef[]) {
+  const ids = (refs: readonly SourceRef[]) => [...new Set(refs.map((r) => r.id))];
+  const documentIds = only && ids(only.filter((r) => !isAdjustment(r))),
+    adjustmentIds = only && ids(only.filter(isAdjustment));
+  const found = [
+    ...flowReads.documentHeads(db, documentKinds, documentStatuses, documentIds).map(documentHead),
+    ...operationsReads.adjustmentHeads(db, adjustmentIds).map(adjustmentHead),
+  ];
+  if (!only) return found;
+  const wanted = new Set(only.map(refKey));
+  return found.filter((head) => wanted.has(refKey(head)));
+}
+
+/**
+ * 这条连接在游标（基础的 changeTrail）以后改过的来源：单据只知道编号，三种单据来源各交一条；盘点流水按编号。
+ * 单据、盘点流水有一家这条连接没装上记号就是 null（调用方全量对照）。
+ */
+export function changes(db: DatabaseSync, cursor: number): SourceRef[] | null {
+  const documents = flowReads.changedDocuments(db, cursor),
+    adjustments = operationsReads.changedAdjustments(db, cursor);
+  if (!documents || !adjustments) return null;
+  return [
+    ...documents.flatMap((id) => [...sourceKinds.values()].map((kind) => ({ kind, id }))),
+    ...adjustments.map((id) => ({ kind: financeSources.stock, id })),
+  ];
 }
 
 /** 每个有引用的模块只读一批。单据内容仍由补扫逐张解析。 */

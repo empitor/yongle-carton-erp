@@ -38,9 +38,14 @@ export function dataManagementRouter(store: Store, auth: RequestAuth, imports?: 
   const dataManager = (req: Request) => viaEntry(admin(req), AUDIT_SOURCE.dataManagement);
   const workspaces = () => imports ?? workspacesMissing();
 
-  on('GET /management/records', ({ query, req }) =>
-    service.list(managementSchemas.recordsQuery.parse(query).module, auth.actor(req)),
-  );
+  on('GET /management/records', ({ query, req }) => {
+    const { module, ...page } = managementSchemas.recordsQuery.parse(query);
+    return service.list(module, auth.actor(req), page);
+  });
+  on('GET /management/refs', ({ query, req }) => {
+    const { module, ...search } = managementSchemas.refsQuery.parse(query);
+    return service.refs(module, auth.actor(req), search);
+  });
   on('GET /management/reset-preview', ({ query, req }) => {
     const q = resetPreviewQuerySchema.parse(query);
     return new BusinessReset(store).preview(q.scope, admin(req), { clearClosedFinance: q.clearClosedFinance === '1' });

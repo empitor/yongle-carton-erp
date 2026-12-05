@@ -1,6 +1,6 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import { AppError, includeArchivedFor, includeArchivedForRecord, notFound, pageRows, requirePermission, route } from '../../core/server/index.js';
+import { AppError, includeArchivedFor, includeArchivedForRecord, notFound, pageRows, requirePermission, route, storedData } from '../../core/server/index.js';
 import { pagingSchema } from '../../core/shared/index.js';
 import type { Actor, RequestAuth, Store } from '../../core/server/index.js';
 import { archivedQuerySchema, operationsForAssistant, matchesPurchase, movementFilterSchema, operationsListQuerySchema, orderBatchDraftSchema, purchaseFilterSchema, summarizeMovements, type MovementFilters, type MovementSummary, type MovementView, type OperationsApi } from '../shared/index.js';
@@ -49,7 +49,7 @@ function supplierList({ service, include }: Routes, query: unknown, req: Request
       !q.supplierId &&
       !q.status &&
       q.zero !== '1' &&
-      (!q.history || (q.history === 'with') === r.purchaseHistory.length > 0),
+      (!q.history || (q.history === 'with') === r.hasPurchases),
   );
   return metrics ? { rows, totalRecords: scoped.length, metrics: null } : rows;
 }
@@ -76,20 +76,29 @@ function stockList({ store, service, include }: Routes, query: unknown, req: Req
   return { rows, totalRecords: scoped.length, metrics: { raw: operationsForAssistant.inventoryMetrics(rows, 'raw'), finished: operationsForAssistant.inventoryMetrics(rows, 'finished') } };
 }
 
-/** 采购单列表：archived=1 只看已归档；withMetrics=1 时分页并带统计 */
+/**
+ * 采购单列表：archived=1 只看已归档；withMetrics=1 时分页并带统计。
+ * 筛选、排序、统计和供应商下拉都按轻量行算（不解析明细内容、不读到货单），只把要回的那几张整张组装。
+ */
 function purchaseList({ service, include }: Routes, query: unknown, req: Request) {
   const filter = purchaseFilterSchema.parse(query),
-    { archived } = archivedQuerySchema.parse(query);
-  const scoped = service.views.purchases(include(req, archived)).filter((r) => archived !== '1' || r.archived),
-    rows = scoped.filter((r) => matchesPurchase(r, filter));
-  if (!withMetrics(query)) return rows;
-  return {
-    ...pageRows(rows, query, (row) => row.expectedDate),
-    totalRecords: scoped.length,
-    metrics: operationsForAssistant.purchaseMetrics(rows),
-    // 分页后当前页不含全部供应商，筛选下拉要用完整范围。
-    suppliers: [...new Map(scoped.map((r) => [r.supplierId, { id: r.supplierId, name: r.supplierName }])).values()],
-  };
+    { archived } = archivedQuerySchema.parse(query),
+    scope = include(req, archived);
+  // 这一页组装时碰上新的明细读不出来的采购单，按新名单整页重查（core 的 storedData.readablePage；已知的轻量行里不列）
+  return storedData.readablePage(() => service.views.skippedPurchases(), () => {
+    const scoped = service.views.purchaseListRows(scope, !!filter.q).filter((r) => archived !== '1' || r.archived),
+      rows = scoped.filter((r) => matchesPurchase(r, filter));
+    if (!withMetrics(query)) return service.views.purchasePage(scope, rows.map((r) => r.id));
+    const page = pageRows(rows, query, (row) => row.expectedDate);
+    return {
+      ...page,
+      rows: service.views.purchasePage(scope, page.rows.map((r) => r.id)),
+      totalRecords: scoped.length,
+      metrics: operationsForAssistant.purchaseMetrics(rows),
+      // 分页后当前页不含全部供应商，筛选下拉要用完整范围。
+      suppliers: [...new Map(scoped.map((r) => [r.supplierId, { id: r.supplierId, name: r.supplierName }])).values()],
+    };
+  });
 }
 
 /** 采购单 */
@@ -209,6 +218,12 @@ export function operationsRouter(store: Store, auth?: RequestAuth) {
     return routes.service.registerArrival({ batchId: recordId(param('id')) }, body, requirePermission(auth.actor(req), 'business:edit'));
   });
   routes.on('GET /suppliers', ({ query, req }) => supplierList(routes, query, req));
+  // 供应商详情的采购单：打开详情时按这一家读（已归档的供应商、采购单也读得到，和按编号读一条同一条线）
+  routes.on('GET /suppliers/:id/purchases', ({ param }) => {
+    const id = recordId(param('id'));
+    if (routes.service.supplierName(id, true) === undefined) notFound('供应商不存在');
+    return routes.service.supplierPurchases(id);
+  });
   routes.on('POST /suppliers', ({ body, req }) => routes.service.saveSupplier(body, routes.actor(req)), created);
   routes.on('PUT /suppliers/:id', ({ param, body, req }) => routes.service.saveSupplier(body, routes.actor(req), recordId(param('id'))));
   purchaseRoutes(routes);

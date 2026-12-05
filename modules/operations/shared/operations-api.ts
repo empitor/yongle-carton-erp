@@ -4,7 +4,7 @@ import type { MovementSummary, inventoryMetrics, purchaseMetrics } from './busin
 import type { movementFilterSchema } from './movement-filters.js';
 import type { movementSchema, purchaseSchema, stockItemSchema, supplierSchema } from './operations.js';
 import type { archivedQuerySchema, operationsListQuerySchema, orderBatchDraftSchema } from './operations-requests.js';
-import type { MovementRevision, OrderBatchDraft, SupplierView } from './operations-views.js';
+import type { MovementRevision, OrderBatchDraft, SupplierPurchase, SupplierView } from './operations-views.js';
 import type { batchReceiveSchema, batchScheduleSchema } from './order-batch.js';
 import type { purchaseFilterSchema } from './purchase-filters.js';
 import type { RecordStatusAction, recordStatusInputSchema, ListResult } from '../../sales/shared/index.js';
@@ -96,6 +96,8 @@ type BatchApi<A extends ApiJson> = {
 type SupplierApi = {
   'GET /suppliers': { query?: ListQuery; response: SupplierView[] };
   'GET /suppliers?withMetrics=1': { query?: ListQuery; response: { rows: SupplierView[]; totalRecords: number; metrics: null } };
+  /** 这家供应商的采购单（归档的也算，新的在前）：供应商详情打开时读，列表和下拉不带 */
+  'GET /suppliers/:id/purchases': { response: SupplierPurchase[] };
   'POST /suppliers': { body: z.input<typeof supplierSchema>; response: SupplierView };
   'PUT /suppliers/:id': { body: Versioned<z.input<typeof supplierSchema>>; response: SupplierView };
 };

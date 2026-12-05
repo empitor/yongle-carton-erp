@@ -9,7 +9,10 @@ import type { RecordEntity } from '../../operations/shared/index.js';
 import { salesReads } from '../../sales/server/index.js';
 import type { OperationsService } from '../../operations/server/index.js';
 import type { FlowService } from '../../flow/server/index.js';
+import { clampPage } from '../../core/server/index.js';
+import { DEFAULT_PAGE_SIZE } from '../../core/shared/index.js';
 import { entityRecords, namedDocuments, type EntityRecordOf } from './module-records.js';
+import { labelHas, recordIndex } from './record-index.js';
 // 数据管理读记录：一个模块的全部记录或选中的几条，每条给列表显示用的 record 和编辑窗用的 input（补上名字、单号、用没用过）。
 
 /** 数据管理的模块：档案、订单、采购单、库存品和四种单据 */
@@ -62,11 +65,11 @@ type RecordOf<M extends ManagedModule> = M extends RecordEntity
 /** 选中的一条：按编号读的 record，和编辑窗用的 input */
 export type Selected<M extends ManagedModule = ManagedModule> = { record: RecordOf<M>; input: InputOf<M> };
 type Usage = NonNullable<ReturnType<OperationsService['views']['usage']>>;
-/** 列表显示另补在 record 上的：产品下过单没有；库存品用没用过；到货单的订货单号和原件文件名 */
+/** 列表显示另补在 record 上的：产品下过单没有；库存品用没用过；到货单的订货单号、原件文件名和明细挂的采购单 */
 type Shown = {
   products: { ordered: boolean };
   stock_items: { usage: Usage | null };
-  arrival: { orderBatchNumber?: string; sourceFileName?: string };
+  arrival: { orderBatchNumber?: string; sourceFileName?: string; purchaseIds?: number[] };
 };
 /** 列表的一条：显示用的 record（补了 Shown 里的几项），和编辑窗用的 input */
 export type Listed<M extends ManagedModule = ManagedModule> = {
@@ -74,6 +77,10 @@ export type Listed<M extends ManagedModule = ManagedModule> = {
   input: InputOf<M>;
 };
 export const isFlowModule = (module: string): module is FlowKind => flowKinds.some((k) => k === module);
+/** 列表读哪一页：关键字（单号或名称）、页码（不给是全部）、一页几条 */
+export type ListQuery = { q?: string; page?: number; pageSize?: number };
+/** 列表的一页：这一页的记录、筛出来的条数、这个模块一共几条；按页读的另带实际页码和一页几条（同全站列表） */
+export type ListPage<T> = { records: T[]; filteredRecords: number; totalRecords: number; page?: number; pageSize?: number };
 
 export class ManagedRecords {
   constructor(
@@ -89,12 +96,45 @@ export class ManagedRecords {
   documents<K extends FlowKind>(kind: K, includeArchived: boolean, ids?: readonly number[]) {
     return namedDocuments(this.flow, kind, includeArchived, ids);
   }
-  /** 一个模块的全部记录（含归档的） */
-  list<M extends ManagedModule>(module: M): Listed<M>[];
-  list(module: ManagedModule): Listed[] {
-    if (isFlowModule(module))
-      return this.documents(module, true).map((record) => ({ record, input: flowInput(module, record) }));
-    return this.businessListed(module);
+  /** 一个模块的全部记录（含归档的）；给了编号只读这几条，照给的先后排 */
+  list<M extends ManagedModule>(module: M, ids?: readonly number[]): Listed<M>[];
+  list(module: ManagedModule, ids?: readonly number[]): Listed[] {
+    if (ids && !ids.length) return [];
+    const found: Listed[] = isFlowModule(module)
+      ? this.documents(module, true, ids).map((record) => ({ record, input: flowInput(module, record) }))
+      : this.businessListed(module, ids);
+    if (!ids) return found;
+    const byId = new Map(found.map((x) => [x.record.id, x]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
+  }
+  /**
+   * 数据管理列表的一页：按单号或名称搜、按编号从新到旧，先在目录里挑出这一页的编号，只组装这一页。
+   * 不带 page 回全部筛出来的（助手读一个模块的全部记录）；什么都不筛时直接整类读，不先读目录。
+   */
+  page<M extends ManagedModule>(module: M, query: ListQuery): ListPage<Listed<M>>;
+  page(module: ManagedModule, { q, page, pageSize = DEFAULT_PAGE_SIZE }: ListQuery): ListPage<Listed> {
+    if (!q && !page) {
+      const records = this.list(module);
+      return { records, filteredRecords: records.length, totalRecords: records.length };
+    }
+    const all = recordIndex(this.store, module),
+      found = q ? all.filter(labelHas(q)) : all;
+    const at = page && clampPage(page, pageSize, found.length);
+    const chosen = at ? found.slice((at - 1) * pageSize, at * pageSize) : found;
+    return {
+      records: this.list(module, chosen.map((r) => r.id)),
+      filteredRecords: found.length,
+      totalRecords: all.length,
+      ...(at ? { page: at, pageSize } : {}),
+    };
+  }
+  /**
+   * 编辑窗的关联候选：给了编号只读这几条（编辑窗里当前选着的）；没给按单号或名称搜，
+   * 从新到旧最多一页（DEFAULT_PAGE_SIZE，和可搜索下拉一次列出的一样多）。只给列表显示用的 record。
+   */
+  candidates(module: ManagedModule, { q, ids }: { q?: string; ids?: readonly number[] }) {
+    const chosen = ids ?? recordIndex(this.store, module).filter(labelHas(q ?? '')).slice(0, DEFAULT_PAGE_SIZE).map((r) => r.id);
+    return this.list(module, chosen).map((x) => x.record);
   }
   /**
    * 选中的那几条：按编号读、各自组装（含归档的），和 list 给的同一份 input。
@@ -118,8 +158,8 @@ export class ManagedRecords {
    * 直接用采购库存的 views.usages（保存库存品时拦截用的同一个判断）；用过的库存品服务端不让改种类、不让改成品关联的产品，
    * 编辑窗据此做成只读并写明原因。只补在显示用的 record 上，input 和库里都不改。
    */
-  private businessListed<E extends RecordEntity>(entity: E) {
-    const records = this.entities(entity, true);
+  private businessListed<E extends RecordEntity>(entity: E, ids?: readonly number[]) {
+    const records = this.entities(entity, true, ids);
     const usage = entity === 'stock_items' && records.length ? this.ops.views.usages(records.map((r) => r.id)) : undefined;
     const ordered = entity === 'products' && records.length ? salesReads.orderedProductIds(this.store, records.map((r) => r.id)) : undefined;
     return records.map((record) => ({

@@ -25,7 +25,7 @@ export const registered = (v: unknown) => readAs(v, { arrival: flowViewSchema('a
 
 /** 供应商（接口表的 SupplierView 只有类型）：测试用到的几项，别的项留着，整份带回去 PUT 时不丢 */
 const supplierShape = { id: z.number(), name: z.string(), version: z.number(), notes: z.string(), archived: z.boolean() };
-const supplierList = z.array(z.looseObject({ purchaseHistory: z.array(z.object({ id: z.number() })) }));
+const supplierList = z.array(z.looseObject({ hasPurchases: z.boolean() }));
 /** 流水列表的一行（接口表的 MovementView 只有类型）：测试用到的几项 */
 const movementList = z.array(
   z.object({

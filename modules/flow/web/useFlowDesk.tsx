@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { FlowDocView, FlowKind } from '../shared/index.js';
 import { errorMessage, pageParams } from '../../core/shared/index';
 import { canEditBusiness, emit, notify as bottomNotice, useAuthState } from '../../core/web/index';
@@ -8,7 +8,8 @@ import { deskActions, useDeskWork } from './flow-desk-actions';
 import { flowDocumentFor } from './flow-prefill';
 import { isCorrectable } from './flow-words';
 import { editorLookups, latest, lookupNeedKey, needsOfKey, type NamedRow } from './lookups';
-import { emptyCatalog, readLookup, type CatalogLists } from './lookups-api';
+import { emptyCatalog, readLookup, type CatalogLists, type DeskData } from './lookups-api';
+import { useRefs, withFound } from './lookup-refs';
 import { RecordKit } from '../../core/web/index';
 
 /** 从别处带来的链接参数（键和地址参数一样，开关写 '1'） */
@@ -82,7 +83,26 @@ function useDeskLookups(o: DeskOptions, w: ReturnType<typeof useDeskWindows>, se
       active = false;
     };
   }, [needKey, revision, lookupAll, signedIn, setError]);
-  return { ...catalog, auth, editorKind };
+  // 开着的详情、编辑窗、核对窗挂着的订单、采购单、生产任务按编号补读，并进清单（清单里只有没办完的）；任务详情的完工按任务读。
+  // 到货编辑窗不选采购单，不用补读
+  const editing = w.editor?.kind === 'arrival' ? null : w.editor;
+  const refs = useRefs([w.view, editing, w.preview?.document], revision);
+  useEffect(() => {
+    if (refs.error) setError(refs.error);
+  }, [refs.error, setError]);
+  const listed = catalog.data,
+    found = refs.lists;
+  const data = useMemo(
+    () => ({
+      ...listed,
+      orders: withFound(found.orders, listed.orders),
+      purchases: withFound(found.purchases, listed.purchases),
+      tasks: withFound(found.tasks, listed.tasks),
+      productions: found.productions,
+    }),
+    [listed, found],
+  );
+  return { ...catalog, data, refsReady: refs.ready, auth, editorKind };
 }
 
 /** 列表里一行的往来方或产品：单据上存了名称的用存的，没存的按档案补上（档案里也查不到时没有） */
@@ -100,7 +120,7 @@ function deskActionContext(o: {
   w: ReturnType<typeof useDeskWindows>;
   actions: ReturnType<typeof deskActions>;
   begin: (value?: FlowDocView) => Promise<void>;
-  data: CatalogLists;
+  data: DeskData;
   flags: Pick<FlowActionContext<FlowDocView>, 'local' | 'superMode' | 'canEdit' | 'busy'>;
 }): FlowActionContext<FlowDocView> {
   const { w, actions, data } = o;
@@ -147,7 +167,7 @@ export function useFlowDesk(o: DeskOptions) {
   const w = useDeskWindows();
   const { busy: workBusy, error, setError, work } = useDeskWork();
   const busy = workBusy || o.loading;
-  const { ensure: ensureLookups, data, loaded, ready, auth, editorKind } = useDeskLookups(o, w, setError);
+  const { ensure: ensureLookups, data, loaded, ready, refsReady, auth, editorKind } = useDeskLookups(o, w, setError);
   const canEdit = canEditBusiness(auth);
   const local = !!auth?.actor?.localAdministrator;
   const superMode = !!auth?.actor?.superAdminMode;
@@ -201,7 +221,7 @@ export function useFlowDesk(o: DeskOptions) {
   return {
     ...w, ...actions,
     auth, canEdit, local, superMode,
-    data, loaded, ready, busy, error, setError, editorKind,
+    data, loaded, ready, refsReady, busy, error, setError, editorKind,
     editorReady: ready(latest(editorLookups[editorKind])),
     errorShown, kind, setKind, dialogOnly, refresh, notify,
     clearSelection: () => setSelected([]),

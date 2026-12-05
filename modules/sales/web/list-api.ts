@@ -16,6 +16,13 @@ export function loadPendingConfirm(size: number) {
   return records('GET /orders?withMetrics=1', { query: { status, page: 1, pageSize: size, sort: 'due' } });
 }
 
+/** 按单号找这个客户的订单（下拉里找已发完的，补送用；品名也搜得到）：服务端只回最近的 limit 张 */
+export function findOrders(o: { customerId: number; q: string; limit: number }) {
+  return records('GET /orders?withMetrics=1', {
+    query: { customerId: o.customerId, q: o.q, page: 1, pageSize: o.limit, sort: 'recent' },
+  }).then((r) => r.rows);
+}
+
 /** 客户、产品详情里的相关订单（不分页，按条件筛） */
 export const loadOrdersWhere = (query: OrdersWhere) => records('GET /orders', { query });
 /** 客户详情里属于这个客户的产品（不分页） */

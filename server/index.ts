@@ -112,7 +112,7 @@ function openServices(deployment: Deployment | undefined, runLog: RunLog) {
         toolSettingsFile: defaultAssistantToolsPath(),
       }),
   );
-  return { store, problems, auth, aiSettings, promptManagers, receiptAi, assistant, imports, execution, botSettings, bots };
+  return { store, problems, auth, aiSettings, promptManagers, assistant, imports, execution, botSettings, bots };
 }
 type Services = ReturnType<typeof openServices>;
 type Listener = { server: Server; port: number };
@@ -204,7 +204,6 @@ async function startServer() {
       execution: services.execution,
       auth: services.auth,
       deployment,
-      receiptAi: services.receiptAi,
       problems: services.problems,
       bots,
   });

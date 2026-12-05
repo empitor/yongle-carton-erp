@@ -40,7 +40,7 @@ function useSuppliersPage(recycle: boolean) {
   const rows = data.suppliers.filter(
     (r) =>
       salesForOperations.matchesOperationalRecord(r, p.search) &&
-      (!historyFilter || (historyFilter === 'with') === r.purchaseHistory.length > 0),
+      (!historyFilter || (historyFilter === 'with') === r.hasPurchases),
   );
   const changeScope = (next: string) => {
     const scope = scopeOf(next);

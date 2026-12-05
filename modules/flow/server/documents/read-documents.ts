@@ -1,8 +1,9 @@
 import { rows } from '../../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { documentValueCents, flowDocumentSchema, flowEntity, flowKinds, flowStatus, type FlowKind } from '../../shared/index.js';
-import { count, many, parseStoredJson, type Store } from '../../../core/server/index.js';
+import { documentValueCents, flowEntity, flowKinds, flowStatus, type FlowKind } from '../../shared/index.js';
+import { count, many, storedData, type Store } from '../../../core/server/index.js';
+import { listedRecord, storedContent } from './read.js';
 
 type FlowStatus = (typeof flowStatus)[keyof typeof flowStatus];
 const document = rows.flow_documents;
@@ -17,13 +18,24 @@ const documentText = documentHead.extend({
 const matchedHead = documentHead.extend({ requestedId: z.string() });
 const headColumns = 'f.kind,cast(f.id AS TEXT) AS id,f.version,f.status,f.date';
 
-export function documentHeads(db: DatabaseSync, kinds: readonly FlowKind[], statuses: readonly FlowStatus[]) {
-  if (!kinds.length || !statuses.length) return [];
+const headOrder = 'ORDER BY f.kind,f.status,f.date,f.id';
+
+/** 这几种、这几个状态的单据表头；给了 ids 只看这几张（按编号找，先后和不给时一样） */
+export function documentHeads(
+  db: DatabaseSync, kinds: readonly FlowKind[], statuses: readonly FlowStatus[], ids?: readonly string[],
+) {
+  if (!kinds.length || !statuses.length || ids?.length === 0) return [];
+  const filter = 'f.kind IN (SELECT value FROM json_each(?)) AND f.status IN (SELECT value FROM json_each(?))';
+  if (ids)
+    return many(
+      db, documentHead,
+      `SELECT ${headColumns} FROM flow_documents f
+        WHERE f.id IN (SELECT cast(value AS INTEGER) FROM json_each(?)) AND ${filter} ${headOrder}`,
+      JSON.stringify(ids), JSON.stringify(kinds), JSON.stringify(statuses),
+    );
   return many(
     db, documentHead,
-    `SELECT ${headColumns} FROM flow_documents f
-      WHERE f.kind IN (SELECT value FROM json_each(?)) AND f.status IN (SELECT value FROM json_each(?))
-      ORDER BY f.kind,f.status,f.date,f.id`,
+    `SELECT ${headColumns} FROM flow_documents f WHERE ${filter} ${headOrder}`,
     JSON.stringify(kinds), JSON.stringify(statuses),
   );
 }
@@ -92,7 +104,10 @@ type RelatedScope = {
 const valueRow = document.pick({ id: true, number: true, document: true });
 const documentIdRow = rows.flow_refs.pick({ document_id: true });
 
-/** 有效单据按业务日期计，归档照算；缺价等原因仍返回这张单及不能算金额的结果。 */
+/**
+ * 有效单据按业务日期计，归档照算；缺价等原因仍返回这张单及不能算金额的结果。
+ * 内容读不出来的：经营概况（core 的 storedData.skipUnreadable 包住的）不算这张、待记出错记录，别处照常报错。
+ */
 export function confirmedFacts(store: Store, kind: ValueKind, range: DateRange) {
   const start = range.start || null, end = range.end || null;
   return many(
@@ -100,9 +115,9 @@ export function confirmedFacts(store: Store, kind: ValueKind, range: DateRange) 
     `SELECT id,number,document FROM flow_documents WHERE kind=? AND status=?
       AND (? IS NULL OR date>=?) AND (? IS NULL OR date<=?)`,
     kind, flowStatus.confirmed, start, start, end, end,
-  ).map(({ id, number, document: text }) => {
-    const row = parseStoredJson(flowDocumentSchema(kind), text, `flow_documents.document（单据 ${id}，单号 ${number}）`);
-    return { id, number, value: documentValueCents(kind, row.lines) };
+  ).flatMap((r) => {
+    const row = storedData.readListed(store.db, listedRecord({ ...r, kind }), () => storedContent(kind, r));
+    return row ? [{ id: r.id, number: r.number, value: documentValueCents(kind, row.lines) }] : [];
   });
 }
 

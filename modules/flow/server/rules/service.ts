@@ -18,6 +18,7 @@ import { savedDestination } from './validate-delivery.js';
 import { arrivalRecords } from './arrivals.js';
 import { recomputeAfterMaintenance, refreshOrderProgress, updateOrders } from './order-progress.js';
 import { draftIds, get, list, storedDocument, taskUntouched, viewOfKind, waitingGood } from '../documents/read.js';
+import { openTaskCounts } from '../documents/list-ids.js';
 import { preview } from './preview.js';
 import { confirm } from './confirm.js';
 import { cancel, reverse } from './undo.js';
@@ -41,6 +42,10 @@ export class FlowService implements FlowCommands {
   }
   draftIds(kind?: FlowKind) {
     return draftIds(this.store, kind);
+  }
+  /** 没归档、没做完的生产任务有几张，其中计划在 date 这天的有几张（只数，不组装视图；list-ids.ts） */
+  openTaskCounts(date: string) {
+    return openTaskCounts(this.store, date);
   }
   get<K extends FlowKind = FlowKind>(id: number, kind?: K): FlowDocView<K> {
     return get(this.store, id, kind);

@@ -62,10 +62,11 @@ export const contactFields = {
   address: blankText(TEXT_MAX.address).default(''),
 };
 export const BUSINESS_TIME_ZONE = 'Asia/Shanghai';
-export const today = (now = new Date()) =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone: BUSINESS_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
+/** 建一个格式器约 0.2 毫秒，逐张订单都要算今天，所以只建一次 */
+const businessDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: BUSINESS_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+export const today = (now = new Date()) => businessDate.format(now);

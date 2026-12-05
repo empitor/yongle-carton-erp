@@ -8,8 +8,15 @@ const management = call<DataManagementApi>();
 /** 数据管理的指令：改、归档、恢复都要写原因，留审计；entry 是从数据管理窗口做的标记（审计来源记成“数据管理”） */
 type ManagementCommand = DataManagementApi['POST /management/execute']['body'];
 
-/** 一个模块的记录（数据管理列表，和编辑窗里的关联候选） */
-export const readRecords = (module: ManagedModule) => management('GET /management/records', { query: { module } });
+/**
+ * 一个模块的记录：给页码是数据管理列表的一页（q 按单号或名称搜）；不给是整个模块
+ * （编辑窗里客户、产品、供应商、库存品这几类关联候选，条数不随年头涨）
+ */
+export const readRecords = (module: ManagedModule, list: { q?: string; page?: number } = {}) =>
+  management('GET /management/records', { query: { module, ...list } });
+/** 编辑窗里订单、采购单、生产任务的关联候选：按单号搜最新的一页（q），或按编号补读当前选着的几条（ids） */
+export const readRefs = (module: ManagedModule, { q, ids }: { q?: string; ids?: readonly number[] }) =>
+  management('GET /management/refs', { query: { module, ...(q ? { q } : {}), ...(ids?.length ? { ids: ids.join(',') } : {}) } });
 /** AI 识别工作区：进行中的和回收站的 */
 export const readWorkspaces = () => management('GET /management/workspaces');
 

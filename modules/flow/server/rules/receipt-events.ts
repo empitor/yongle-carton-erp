@@ -1,7 +1,7 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
-import { quantityUnits } from '../../../core/shared/index.js';
+import { quantityText, quantityUnits } from '../../../core/shared/index.js';
 import { operationsForFlow } from '../../../operations/shared/index.js';
 import { type ReceiptEvent } from '../../shared/index.js';
 import { many } from '../../../core/server/index.js';
@@ -93,8 +93,8 @@ export function effectiveReceiptUnits(events: ReceiptEvent[]) {
         units.set(line.lineId, (units.get(line.lineId) || 0) + quantityUnits(line.quantity));
   return units;
 }
-/** 采购退货的一行（退货单内容里的行号、数量，见 modules/flow/shared/purchase-return.ts） */
-const returnedLine = rows.purchase_returns.pick({ id: true, arrival_id: true }).extend({ line_index: z.number(), quantity: z.string() });
+/** 采购退货的一行（退货单内容里的行号、数量，见 modules/flow/shared/purchase-return.ts）：数量写法不对按库里的数据坏了报 */
+const returnedLine = rows.purchase_returns.pick({ id: true, arrival_id: true }).extend({ line_index: z.number(), quantity: quantityText });
 /**
  * 有效到货数量要扣掉没冲销的采购退货：退回去的货，供应商补货时可以再到货。
  * 退货挂哪条采购明细，以到货单“现在”的第 lineIndex 行为准（来自 events，明细存在才算），

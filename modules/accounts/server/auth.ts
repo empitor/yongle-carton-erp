@@ -1,9 +1,9 @@
 import { accountDatabase } from '../schema/config.js';
 import type { DatabaseSync } from 'node:sqlite';
-import { randomBytes, randomInt, scryptSync } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { Request } from 'express';
-import { authRouter, type SessionActor } from './auth-router.js';
+import { authRouter, type SessionActor, type TemporaryPassword } from './auth-router.js';
 import { accountRouter } from './account-router.js';
 import { accountRequestRouter } from './account-request-router.js';
 import {
@@ -15,8 +15,8 @@ import {
 import { accountLevel, accountPermissions, accountRows, permissionList } from './account-db.js';
 import { sessionCookie } from './session-cookie.js';
 import { sessionKey, Sessions } from './sessions.js';
-import { HASH_BYTES, hashMatches } from './password-hash.js';
-import { disconnected, HashQueue, ServerBusyError, type HashLane } from './hash-queue.js';
+import { hashMatches } from './password-hash.js';
+import { HashQueue, ServerBusyError, signedInLane, type HashLane } from './hash-queue.js';
 import { PASSWORD_MAX_LENGTH } from '../shared/index.js';
 import { AUDIT_SOURCE, DAY_MS, HOUR_MS } from '../../core/shared/index.js';
 export type AuthOptions = {
@@ -63,6 +63,8 @@ export class AuthManager implements RequestAuth {
   /** 每次提交都算的计数（申请账号、忘记密码、被拦时只记一次），满了从最早的丢；和上面分开，见 throttle.ts */
   readonly submissions: Throttle;
   private readonly hashes: HashQueue;
+  /** 按请求记下的会话账号和记下时的会话版本（见 sessionActor） */
+  private readonly seen = new WeakMap<IncomingMessage, { version: number; actor: SessionActor | null }>();
   constructor(
     file: string,
     readonly now: () => number = Date.now,
@@ -80,11 +82,10 @@ export class AuthManager implements RequestAuth {
     const client = forwardedClient(req);
     return client ? clientNetwork(client) : 'proxy';
   }
-  hashPassword(password: string) {
-    const salt = newSalt();
-    return { salt, hash: scryptSync(password, salt, HASH_BYTES).toString('hex') };
-  }
-  /** 新密码的哈希，和核对密码过同一道闸（verifyHash）：排不上回“服务器正忙”，调用方什么都还没写 */
+  /**
+   * 新密码的哈希（建首个管理员、建号、改密码、临时密码、申请账号都只经这里），和核对密码过同一道闸（verifyHash）：
+   * 排不上回“服务器正忙”，调用方什么都还没写；算的空当里账号、会话、模式可能变了，调用方算完按现在的样子再判
+   */
   async hashNewPassword(password: string, lane: HashLane) {
     const salt = newSalt();
     return { salt, hash: (await this.verifyHash(password, salt, lane)).toString('hex') };
@@ -130,10 +131,16 @@ export class AuthManager implements RequestAuth {
       disabled: u.disabled_at !== null,
     }));
   }
-  /** 换成临时密码：24 小时内有效，登录后必须先改，旧会话全部失效。明文只返回给调用方这一次。 */
-  issueTemporaryPassword(userId: string, name: string, actorId: string, action: string) {
-    const password = temporaryPassword(),
-      { salt, hash } = this.hashPassword(password);
+  /** 新的临时密码：明文和排队算好的哈希（hashNewPassword），交给 issueTemporaryPassword 写进账号 */
+  async newTemporaryPassword(lane: HashLane): Promise<TemporaryPassword> {
+    const password = temporaryPassword();
+    return { password, ...(await this.hashNewPassword(password, lane)) };
+  }
+  /** 换成临时密码（newTemporaryPassword 算好的）：24 小时内有效，登录后必须先改，旧会话全部失效。明文只返回给调用方这一次。 */
+  issueTemporaryPassword(
+    userId: string, name: string, actorId: string, action: string, temporary: TemporaryPassword,
+  ) {
+    const { password, salt, hash } = temporary;
     this.changeCredentials(() => {
       this.db
         .prepare('UPDATE users SET salt=?,password_hash=?,must_change_password=1,temp_password_expires=? WHERE id=?')
@@ -144,11 +151,12 @@ export class AuthManager implements RequestAuth {
     });
     return password;
   }
-  /** 命令行找回入口：管理员自己忘记密码时在服务器本机运行。 */
-  resetPassword(name: string) {
+  /** 命令行找回入口：管理员自己忘记密码时在服务器本机运行。先算好临时密码的哈希，再按现在的账号库查人、写入。 */
+  async resetPassword(name: string) {
+    const temporary = await this.newTemporaryPassword({ priority: true });
     const user = one(this.db, userIdRow, 'SELECT id FROM users WHERE name=?', name);
     if (!user) throw new AppError('账号不存在。', 404);
-    return this.issueTemporaryPassword(user.id, name, user.id, 'password-reset-cli');
+    return this.issueTemporaryPassword(user.id, name, user.id, 'password-reset-cli', temporary);
   }
   pruneRequests() {
     const before = this.now() - ACCOUNT_REQUEST_LIFETIME;
@@ -206,7 +214,20 @@ export class AuthManager implements RequestAuth {
   signedIn(req: IncomingMessage): Actor {
     return requireSignedIn(this.actor(req));
   }
+  /**
+   * 这个请求的会话账号（含还没改掉临时密码的）。关卡、路由、服务各问一次，只在同一段同步执行里记下、只读一次：
+   * 一有等待（算哈希、调模型，别的请求可能插进来改了账号）就重读；本进程里开、关、作废会话、进出模式（Sessions.version）也重读。
+   */
   sessionActor(req: IncomingMessage): SessionActor | null {
+    const seen = this.seen.get(req);
+    if (seen?.version === this.sessions.version) return seen.actor;
+    // 已记过的那次已排好清掉，不再排
+    if (!seen) process.nextTick(() => this.seen.delete(req));
+    const actor = this.readSessionActor(req);
+    this.seen.set(req, { version: this.sessions.version, actor });
+    return actor;
+  }
+  private readSessionActor(req: IncomingMessage): SessionActor | null {
     const key = this.sessionBinding(req);
     const s = key ? this.sessions.read(key) : undefined;
     if (!s) return null;
@@ -287,7 +308,7 @@ export class AuthManager implements RequestAuth {
     this.failures.failed(attemptKey, STEP_UP_LOCK_MS);
     let hash: Buffer;
     try {
-      hash = await this.verifyHash(password, user.salt, { priority: true, signal: disconnected(req) });
+      hash = await this.verifyHash(password, user.salt, signedInLane(req));
     } catch (error) {
       this.failures.forgive(attemptKey);
       throw error;

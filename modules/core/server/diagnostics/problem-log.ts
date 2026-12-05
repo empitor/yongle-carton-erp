@@ -9,7 +9,7 @@ import { problemLogDatabase } from './schema/problems.js';
 import { canEnterSuperMode, requireSignedIn } from '../http/permissions.js';
 import { isoTime, pageWindow, RECORD_PAGE } from './reading.js';
 import { safeText } from './redact.js';
-import type { ProblemCategory } from './problem-kinds.js';
+import { errorReason, type ProblemCategory } from './problem-kinds.js';
 
 const KEEP_DAYS = 30;
 /** 记不进去时服务端日志里那句原因最多几个字 */
@@ -68,6 +68,8 @@ const sourceNames: Record<ProblemSource, string> = { server: '服务端', page: 
 const problemRow = rows.recent_problems.extend({ source: z.enum(problemSources) });
 
 export class ProblemLog {
+  /** 一条的原因摘要（reason）按错误对象怎么写：problem-kinds.ts 的 errorReason，模块外记出错记录时经这里取 */
+  static readonly reasonOf = errorReason;
   readonly db: DatabaseSync;
   constructor(
     file = ':memory:',

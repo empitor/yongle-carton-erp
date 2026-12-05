@@ -1,10 +1,12 @@
 import { DatabaseSync } from 'node:sqlite';
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
 import { errorMessage } from '../../shared/index.js';
 import type { UpgradeStep } from '../../schema/index.js';
 import { SQLITE_CODE, sqliteCode } from '../http/errors.js';
 import { exists } from '../storage/sqlite/sql.js';
+import { consistentCopy } from '../storage/sqlite/sqlite-copy.js';
 import { keepUnfinishedBackup, takeUpgradeBackup, unfinishedAdvice, unfinishedBackup } from './versioned-sqlite-backup.js';
 import {
   VersionedSqliteError,
@@ -135,7 +137,7 @@ function rollback(db: DatabaseSync) {
 }
 
 /** 拿写锁，拿不到按“被占用”拒绝（这时什么都没改） */
-function lockOrRefuse(o: Opening) {
+function lockOrRefuse(o: Pick<Opening, 'db' | 'file' | 'spec'>) {
   try {
     o.db.exec('BEGIN IMMEDIATE');
   } catch (error) {
@@ -223,8 +225,9 @@ function refuseUnfinished(file: string, spec: VersionedSqliteSpec) {
 /**
  * 在已经开好的事务里一步步升级；哪一步出错就说清是哪一步。
  * 每步之后查事务还在：步骤自己 COMMIT、ROLLBACK 了（规矩不许），后面的不能接着做，这一步之前的改动可能已经写进文件。
+ * backup 是 null 的是预检在副本上演练（rehearseUpgrade）：没有升级前备份，步骤自己结束了事务也只按升级失败说。
  */
-function runSteps(o: Opening, from: number, backup: string) {
+function runSteps(o: Opening, from: number, backup: string | null) {
   for (const step of o.steps.filter((s) => s.version > from)) {
     const what = `第 ${step.version} 步“${step.name}”`;
     try {
@@ -232,7 +235,8 @@ function runSteps(o: Opening, from: number, backup: string) {
     } catch (error) {
       throw upgradeFailed(o, from, `${what}：${errorMessage(error)}`, backup);
     }
-    if (!o.db.isTransaction) throw selfEnded(o, from, what, backup);
+    if (!o.db.isTransaction)
+      throw backup ? selfEnded(o, from, what, backup) : upgradeFailed(o, from, `${what}自己结束了事务`, null);
   }
   if (exists(o.db, 'PRAGMA foreign_key_check')) throw upgradeFailed(o, from, '升级后数据关联校验没有通过', backup);
   setUserVersion(o);
@@ -303,30 +307,83 @@ function openFile(file: string, spec: VersionedSqliteSpec) {
   }
 }
 
+/** 预检只读看一眼版本：等锁和打开时一样久；不是数据库、已损坏、等不到锁的按打开时的说法拒绝，别的读不出来的返回 null 放过 */
+function precheckSeen(file: string, spec: VersionedSqliteSpec): SeenVersion | null {
+  try {
+    const db = new DatabaseSync(file, { readOnly: true, timeout: spec.busyTimeout ?? BUSY_TIMEOUT });
+    try {
+      return inspect(db);
+    } finally {
+      db.close();
+    }
+  } catch (error) {
+    const refusedCodes: (number | null)[] = [SQLITE_CODE.corrupt, SQLITE_CODE.notADatabase, SQLITE_CODE.busy, SQLITE_CODE.locked];
+    if (refusedCodes.includes(sqliteCode(error))) throw unreadable(spec, file, error);
+    return null;
+  }
+}
+
+/** 打开时要拿写锁的（空文件要建库、要升级的）：先拿一下试试，拿不到按“被占用”拒绝；拿到马上放开，什么都不写 */
+function precheckLock(file: string, spec: VersionedSqliteSpec) {
+  const db = new DatabaseSync(file, { timeout: spec.busyTimeout ?? BUSY_TIMEOUT });
+  try {
+    lockOrRefuse({ db, file, spec });
+    db.exec('ROLLBACK');
+  } finally {
+    db.close();
+  }
+}
+
 /**
- * 启动时开业务库之前用：把登记过的默认位置都看一眼，打开时一定会拒绝的（上次升级没做完、比程序新、不是数据库或已损坏）
- * 先按打开时同样的说法拒绝，免得配置库被拒时已经新建了一个空业务库。只读：文件一个字节不动、不建目录。
- * 放过的照旧由打开时处理：不存在的（打开时新建）、比基线旧的（打开时删掉重建）、要升级的；读的时候被占用、
- * 有没退回的日志这类读不出来的也放过（打开时会等锁、会退回日志，不一定被拒）；算不出位置的也放过（打开时报）。
+ * 预检时演练升级：在临时目录的一致副本上照打开时一样跑一遍步骤和外键检查，退回、删掉副本，真库一个字节不动，也不做升级前备份。
+ * 会失败的按打开时同样的说法拒绝（没有备份，不说备份在哪）。副本做不成的（比如有没退回的日志）放过，留给打开时处理。
+ */
+function rehearseUpgrade(file: string, spec: VersionedSqliteSpec, from: number) {
+  const dir = mkdtempSync(join(tmpdir(), 'erp-precheck-'));
+  try {
+    const copy = join(dir, basename(file));
+    try {
+      consistentCopy(file, copy);
+    } catch {
+      return;
+    }
+    const o: Opening = { db: new DatabaseSync(copy), file, spec, steps: checkedSteps(spec) };
+    try {
+      spec.configure?.(o.db);
+      o.db.exec('PRAGMA foreign_keys=OFF');
+      o.db.exec('BEGIN IMMEDIATE');
+      runSteps(o, from, null);
+    } catch (error) {
+      if (error instanceof VersionedSqliteError) throw error;
+      throw upgradeFailed(o, from, errorMessage(error), null);
+    } finally {
+      rollback(o.db);
+      o.db.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * 启动时开业务库之前用：把登记过的默认位置都看一眼，打开时会拒绝的先按打开时同样的说法拒绝，免得配置库被拒时
+ * 已经新建了一个空业务库、别的配置库。拒的：上次升级没做完、比程序新、不是数据库或已损坏、等不到锁读不了；
+ * 要建库或升级却等不到写锁的；要升级的在副本上演练一遍，会失败的（某一步出错、外键对不上）。
+ * 真库一个字节不动、不建目录、不做升级前备份（试锁要用读写连接，拿到马上放开）。
+ * 放过的照旧由打开时处理：不存在的（打开时新建）、比基线旧的（打开时删掉重建，删不删得掉预检不试）；
+ * 有没退回的日志这类读不出来的（打开时会退回日志，不一定被拒）；算不出位置的（打开时报）。
+ * 预检和打开之间别的程序再占住、改动文件的，仍由打开时拒绝。
  */
 export function precheckVersionedSqlite(homes: ResolvedHomes = registeredHomes()) {
   for (const { spec, file } of homes.found) {
     refuseUnfinished(file, spec);
     if (!existsSync(file)) continue;
-    let seen: SeenVersion;
-    try {
-      const db = new DatabaseSync(file, { readOnly: true });
-      try {
-        seen = inspect(db);
-      } finally {
-        db.close();
-      }
-    } catch (error) {
-      const code = sqliteCode(error);
-      if (code === SQLITE_CODE.corrupt || code === SQLITE_CODE.notADatabase) throw unreadable(spec, file, error);
-      continue;
-    }
-    if (stateOf(seen, spec) === 'newer') throw newer(spec, seen.version, file);
+    const seen = precheckSeen(file, spec);
+    if (!seen) continue;
+    const state = stateOf(seen, spec);
+    if (state === 'newer') throw newer(spec, seen.version, file);
+    if (state === 'empty' || state === 'upgrade') precheckLock(file, spec);
+    if (state === 'upgrade') rehearseUpgrade(file, spec, seen.version);
   }
 }
 

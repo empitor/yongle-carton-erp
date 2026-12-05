@@ -30,11 +30,18 @@ type ManagedInput =
   | z.output<typeof stockItemSchema>
   | ReturnType<typeof flowInput>;
 type DataManagementModule = (typeof recordKinds)[number];
-/** 一个模块的记录：新建模板，和每条列表显示的 record、编辑窗用的 input */
+/**
+ * 一个模块的记录：新建模板，和这一页每条列表显示的 record、编辑窗用的 input。
+ * filteredRecords 是按关键字筛出来的条数，totalRecords 是这个模块一共几条；按页读的另带实际页码和一页几条（同全站列表）
+ */
 type ManagedList = {
   module: DataManagementModule;
   template: ReturnType<typeof dataManagementTemplate>;
   records: { record: ManagedRecord; input: ManagedInput }[];
+  filteredRecords: number;
+  totalRecords: number;
+  page?: number;
+  pageSize?: number;
 };
 /**
  * 数据管理命令办完：办了几条、每条的结果（各模块保存、单据流转、归档给的，原样交出去；
@@ -53,6 +60,11 @@ type ResetBody = z.input<typeof resetRequestSchema> & { password: string };
 
 export type DataManagementApi = {
   'GET /management/records': { query: z.input<typeof managementSchemas.recordsQuery>; response: ManagedList };
+  /** 编辑窗的关联候选：ids 是当前选着的那几条（“1,2,3”），不给按 q 搜单号或名称，从新到旧最多一页 */
+  'GET /management/refs': {
+    query: z.input<typeof managementSchemas.refsQuery>;
+    response: { module: DataManagementModule; records: ManagedRecord[] };
+  };
   'GET /management/reset-preview': { query: z.input<typeof resetPreviewQuerySchema>; response: ResetPreview };
   'POST /management/reset': { body: ResetBody; response: ResetResult };
   'POST /management/execute': { body: z.input<typeof managementSchemas.pageCommand>; response: ManagementResult };

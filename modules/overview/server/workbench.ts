@@ -1,5 +1,5 @@
 import { sales, salesReads, trackOrders } from '../../sales/server/index.js';
-import type { Store } from '../../core/server/index.js';
+import { storedData, type Store } from '../../core/server/index.js';
 import { flowReads, FlowService, WarehouseDaily } from '../../flow/server/index.js';
 import { finishedIdsOfProducts, operationsReads, OperationsService, OrderBatchService } from '../../operations/server/index.js';
 import { dueSegments, sumMoney, type PurchaseView, type StockItemView } from '../../operations/shared/index.js';
@@ -13,16 +13,12 @@ import { pendingByOrderLine, flowForOverview } from '../../flow/shared/index.js'
 /**
  * 助手的今日概览（buildDashboard 带 workbench 时的 overview.workbench，首页不带）：今天的到货、入库、生产、送货各有几笔。
  * 只读取原服务的有效记录；计划、实物及不同单位分别统计。
- * 到货、送货在 SQL 里按状态和这天数，不读表头、不组装明细。
+ * 到货、送货在 SQL 里按状态和这天数，不读表头、不组装明细；生产任务只数没归档、没做完的和其中计划在这天的，不组装视图。
  */
 export function buildWorkbench(store: Store, date: string) {
-  const flow = new FlowService(store),
-    daily = new WarehouseDaily(store),
+  const daily = new WarehouseDaily(store),
     ops = new OperationsService(store);
-  const tasks = flow.list('task');
-  const activeTasks = tasks.filter(
-    (t) => t.status === 'confirmed' && t.progress < 100,
-  );
+  const tasks = new FlowService(store).openTaskCounts(date);
   return {
     date,
     toOrder: operationsReads.countPurchases(store, { status: '待订货', includeArchived: false }),
@@ -33,13 +29,8 @@ export function buildWorkbench(store: Store, date: string) {
       inbound: true,
       sourceKinds: [movementSource.arrival],
     }),
-    activeTasks: activeTasks.length,
-    tasksToday: tasks.filter(
-      (t) =>
-        (t.plannedDate || t.date) === date &&
-        t.status === 'confirmed' &&
-        t.progress < 100,
-    ).length,
+    activeTasks: tasks.active,
+    tasksToday: tasks.planned,
     productionToday: flowReads.countConfirmed(store, 'production', date, false),
     deliveriesToday: flowReads.countConfirmed(store, 'delivery', date, false),
     pendingDeliveries: daily.pendingCount('delivery'),
@@ -320,8 +311,13 @@ function todayOrders(store: Store, date: string) {
  * （归档只是把办完的收起来）；待办和今天的日程不带已归档的。
  * 只读要用的那部分：进行中的订单挂着的生产任务、采购单和产品的成品库存，加上计划在今天的任务、
  * 待订货和今天该到还没到齐的采购单、结余为 0 的原材料；各自先圈编号再按编号批量组装。
+ * 只给人看：内容读不出来的单据、采购单、库存品、订货单略过不列、待记出错记录（core 的 storedData.skipUnreadable），
+ * 页面上不提示，由接口记进出错记录（workbench-router.ts）。
  */
 export function buildToday(store: Store, date: string) {
+  return storedData.skipUnreadable(store.db, () => todayPage(store, date));
+}
+function todayPage(store: Store, date: string) {
   const flow = new FlowService(store),
     daily = new WarehouseDaily(store),
     views = new OperationsService(store).views;

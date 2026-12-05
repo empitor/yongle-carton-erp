@@ -41,6 +41,36 @@ export function parseStoredJson<S extends z.ZodType>(schema: S, text: string, wh
   return parseStored(schema, value, where);
 }
 
+/** 两份 JSON 数据第一处不一样的地方（“lines.0.amount”，整体不一样是“（整体）”）；一样是 null */
+function difference(a: unknown, b: unknown, path = ''): string | null {
+  if (a === b) return null;
+  const isObject = (v: unknown): v is object => typeof v === 'object' && v !== null;
+  if (!isObject(a) || !isObject(b) || Array.isArray(a) !== Array.isArray(b)) return path || '（整体）';
+  const left = new Map(Object.entries(a)),
+    right = new Map(Object.entries(b));
+  for (const key of new Set([...left.keys(), ...right.keys()])) {
+    const found = difference(left.get(key), right.get(key), path ? path + '.' + key : key);
+    if (found !== null) return found;
+  }
+  return null;
+}
+
+/**
+ * 要存成 JSON、以后按 schema 读回的值：按 JSON 存一遍再按 schema 读回，必须和原值一模一样，返回读回的（和以后读回的同一个样子）。
+ * 对不上（多出结构外的键会被悄悄去掉、类型不对、读回时被改了值）是程序写错了，抛错（回 500、进出错记录），写明是哪一处。
+ */
+export function exactlyStorable<S extends z.ZodType>(schema: S, value: unknown, what: string): z.output<S> {
+  const stored: unknown = JSON.parse(JSON.stringify(value) ?? 'null');
+  // 不合结构也是程序错，不抛 ZodError（出错处理会当成用户提交的内容不对回 400）
+  const read = schema.safeParse(stored);
+  const where = read.success
+    ? difference(stored, read.data)
+    : read.error.issues.map((issue) => issue.path.join('.') || '（整体）').join('、');
+  if (where !== null || !read.success)
+    throw new Error(what + '和登记的结构对不上：' + where + ' 这一处存进去和读回来不一样。');
+  return read.data;
+}
+
 /** 查一行：查不到返回 undefined，查到了按结构校验 */
 export function one<S extends z.ZodType>(
   db: DatabaseSync,

@@ -15,6 +15,8 @@ export type FieldContext = {
   module: string;
   record: ManagedRecord | null;
   refs: RecordRefs | null;
+  /** 在订单、生产任务、采购明细的下拉里打字：按单号到服务端搜（useRecordRefs 的 search），别的类不用 */
+  searchRef?: (kind: keyof RecordRefs, text: string) => void;
   errors?: Record<string, string>;
   /** 整份编辑窗内容（最外层）：明细里的格子要看单头的值（订单明细的产品按订单客户筛） */
   form?: JsonObject;
@@ -274,15 +276,18 @@ export function unitNote(module: string, path: string) {
     : '产品只有“' + FINISHED_UNIT + '”';
 }
 
-/** 选择器的占位文字：按这一类能搜到的写（搜索也查名称后面的小字），产品没有单号就不写单号 */
+/**
+ * 选择器的占位文字：按这一类能搜到的写（搜索也查名称后面的小字），产品没有单号就不写单号；
+ * 订单、生产任务、采购明细一开始只列最新的一页，打字按单号到服务端搜，所以只写单号
+ */
 export const refPlaceholders: Partial<Record<keyof RecordRefs, string>> = {
   customers: '输入客户名称、联系人或电话搜索',
   customerSites: '输入厂区名称或地址搜索',
   suppliers: '输入供应商名称、联系人或电话搜索',
   products: '输入产品名称、尺寸或料号搜索',
   stock_items: '输入库存品名称或规格搜索',
-  orders: '输入订单号或客户搜索',
-  task: '输入任务单号或产品搜索',
-  purchaseLines: '输入采购单号或纸板名称搜索',
+  orders: '输入订单号搜索',
+  task: '输入任务单号搜索',
+  purchaseLines: '输入采购单号搜索',
   orderLines: '输入产品名称搜索',
 };

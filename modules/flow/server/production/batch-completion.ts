@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
-import { requirePermission, audit, exists, inSavepoint, operationRequest, replayRequest } from '../../../core/server/index.js';
+import { requirePermission, audit, inSavepoint, operationRequest, replayRequest } from '../../../core/server/index.js';
 import { FlowService } from '../rules/service.js';
 import { AppError, failureMessage } from '../../../core/server/index.js';
 import { completionResultSchema, productionCompletionSchema, type FlowDocView } from '../../shared/index.js';
@@ -77,7 +77,7 @@ export class ProductionCompletion {
       throw e;
     }
   }
-  /** 按方案逐行登记完工单，核对关联，拼出这次登记的结果 */
+  /** 按方案逐行登记完工单，拼出这次登记的结果 */
   private register(v: CompletionInput, actor: Actor, plan: CompletionPlan): CompletionResult {
     const { pending } = plan;
     let writes = 0;
@@ -86,8 +86,7 @@ export class ProductionCompletion {
       writes += done.writes;
       return done.result;
     });
-    if (exists(this.store.db, 'PRAGMA foreign_key_check'))
-      throw new AppError('完工关联检查失败。', 409);
+    // 不事后查整库外键：业务库连接开着 foreign_keys、建表里没有延后的外键，每句写入当场就查（整库检查随库变大线性变慢）
     return {
       count: writes,
       results,

@@ -330,7 +330,7 @@ test('部署模式：服务器上命令行重置密码，正在跑的服务里�
     const cookie = await s.remoteLogin();
     const cli = new AuthManager(s.file);
     try {
-      cli.resetPassword(owner.name);
+      await cli.resetPassword(owner.name);
     } finally {
       cli.close();
     }

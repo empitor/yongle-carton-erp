@@ -4,12 +4,13 @@ import { AppError } from '../../core/server/index.js';
 import { scryptAsync } from './password-hash.js';
 
 /**
- * 核对密码（登录、进超级管理员模式、改密码、删除确认）和建首个管理员算新密码共用的一道闸。算一次 scrypt 占线程池一个线程几十毫秒，
+ * 核对密码（登录、进超级管理员模式、改密码、删除确认）和算新密码（AuthManager.hashNewPassword：建首个管理员、建号、改密码、
+ * 临时密码、申请账号）共用的一道闸。算一次 scrypt 占线程池一个线程几十毫秒，
  * 线程池还要给读写文件用（发页面的 js/css、上传、导出）：同时算的有上限，多出来的在程序里排队（不占线程池）。
  * 两条道：
- * - 优先道：本机入口（维护通道）的登录、建首个管理员、已经登录的人验本人密码。空出名额先叫它们，不占普通道的名额，
- *   没登录的人刷再多登录也挤不掉它们（管理员被人锁住时从维护通道登录这条退路一直在）。
- * - 普通道：从域名来的登录，先来先算；同一网段同时在道里（排着或在算）的有上限，少量网段占不满。
+ * - 优先道：本机入口（维护通道）的登录和申请账号、建首个管理员、已经登录的人验本人密码和算新密码（signedInLane）。
+ *   空出名额先叫它们，不占普通道的名额，没登录的人刷再多登录也挤不掉它们（管理员被人锁住时从维护通道登录这条退路一直在）。
+ * - 普通道：从域名来的登录和申请账号（visitorLane），先来先算；同一网段同时在道里（排着或在算）的有上限，少量网段占不满。
  * 只有道满了、同一网段超了、或等超时才回“服务器正忙”（ServerBusyError），不算输错。排着队时对方断开了的，从队里拿掉。
  * 这几个数按开发机上一次哈希约 30–60 毫秒估的；2 核服务器上大概慢一倍，部署后可以量一次再调。
  */
@@ -121,6 +122,15 @@ export class HashQueue {
 }
 
 const gone = () => new AppError('请求已经断开。', 400, 'aborted');
+
+/** 已经登录的人（验本人密码、改密码、管理员建号和发临时密码）走优先道 */
+export const signedInLane = (req: Request): HashLane => ({ priority: true, signal: disconnected(req) });
+
+/** 没登录的人（登录、申请账号）：从域名来的走普通道、按访客网段（network）排，本机入口（维护通道）走优先道 */
+export function visitorLane(req: Request, fromDomain: boolean, network: string): HashLane {
+  const signal = disconnected(req);
+  return fromDomain ? { network, signal } : { priority: true, signal };
+}
 
 /** 对方在回答之前断开了连接时触发（排队算密码的请求据此从队里拿掉） */
 export function disconnected(req: Request): AbortSignal {

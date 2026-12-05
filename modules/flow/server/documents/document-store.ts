@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError, nextAutoId, one } from '../../../core/server/index.js';
 import { flowDocNames, flowDocumentContent, flowDocumentOfView, flowStatus, type FlowDocument, type FlowDocView } from '../../shared/index.js';
+import { refreshTaskProgress } from './task-progress.js';
 
 /*
  * 单据表（flow_documents）的写入都在这个文件。别处只剩 deletion.ts 里登记给删除引擎和初始化的语句，
@@ -18,6 +19,9 @@ import { flowDocNames, flowDocumentContent, flowDocumentOfView, flowStatus, type
  *
  * 写之前按库里的单据结构（modules/flow/shared/flow-document.ts）核对一遍：多出、缺了必填的、类型不对的字段当场报错，
  * 读的时候（read.ts 的 storedContent）按同一份结构再核对。
+ *
+ * 写生产任务、完工单以后，在同一事务里跟着重算受影响的生产任务的完工进度缓存（task-progress.ts）：
+ * 任务是它自己，完工单是它写之前、写之后挂的任务。
  */
 
 /**
@@ -102,8 +106,18 @@ export function insertFlowDocument(
       input.at,
       json,
     );
+  syncTaskProgress(store, id, input.document);
   return id;
 }
+
+/** 写完一张单据以后跟着改生产任务的完工进度缓存：任务是它自己；完工单是写之前（before）、写之后挂的任务，这张另按编号带上 */
+function syncTaskProgress(store: Store, id: number, document: FlowDocument, before?: number | null) {
+  if (document.kind === 'task') refreshTaskProgress(store, [id]);
+  else if (document.kind === 'production') refreshTaskProgress(store, [before, document.taskId], id);
+}
+
+/** 写之前读的：种类、单号（报错用），完工单写之前挂的任务 */
+const beforeRow = rows.flow_documents.pick({ kind: true, number: true }).extend({ taskId: z.number().int().nullable() });
 
 /**
  * 整份写单据内容，镜像列跟着这份内容一起写。date、status、at（更新时间）给了才改；
@@ -116,7 +130,7 @@ export function writeFlowDocument(
   document: FlowDocument,
   options: { date?: string; status?: string; at?: string; bumpVersion?: boolean } = {},
 ) {
-  const row = one(store.db, rows.flow_documents.pick({ kind: true, number: true }), 'SELECT kind,number FROM flow_documents WHERE id=?', id);
+  const row = one(store.db, beforeRow, "SELECT kind,number,json_extract(document,'$.taskId') AS taskId FROM flow_documents WHERE id=?", id);
   if (!row) throw new AppError('业务单据不存在。', 404);
   const which = '单据 ' + id + '，单号 ' + row.number;
   if (row.kind !== document.kind) throw new Error('单据内容和单据种类对不上，没有写入（' + which + '，库里是 ' + row.kind + '，要写的是 ' + document.kind + '）');
@@ -139,6 +153,7 @@ export function writeFlowDocument(
       options.bumpVersion === false ? 0 : 1,
       id,
     );
+  syncTaskProgress(store, id, document, row.taskId);
 }
 
 /** 内容没变，只换版本号（给了 at 就同时改更新时间）：完工确认、冲销后提示打开着的生产任务刷新，归档和恢复 */

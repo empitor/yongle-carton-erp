@@ -13,15 +13,15 @@ test('试执行拒绝要等的函数：回滚之后它接着写的会真的落�
     const ctx: ToolContext = { ...ctxOf(tools.store), ops: tools.ops, flow: tools.flow, tools };
     assert.throws(() => rehearseChanges(ctx, async () => 1, () => undefined), (e: unknown) => e instanceof Error && e.message === PROMISE_REFUSED);
     assert.throws(() => rehearseChanges(ctx, () => Promise.resolve(1), () => undefined), (e: unknown) => e instanceof Error && e.message === PROMISE_REFUSED);
-    // 同步的照常试，登记的每张表拦住三种操作，试完不留触发器。
+    // 同步的照常试，登记的每张表拦住三种操作，试完不留触发器。连接上常驻的改动记号触发器（trail_ 开头）不算。
     const installed = rehearseChanges(ctx, () => f.store.db.prepare(
-      "SELECT name || ':' || tbl_name AS entry FROM sqlite_temp_master WHERE type='trigger' ORDER BY name",
+      "SELECT name || ':' || tbl_name AS entry FROM sqlite_temp_master WHERE type='trigger' AND name GLOB 'card_*' ORDER BY name",
     ).all().map(({ entry }) => entry), () => undefined).result;
     const expected = registries.rehearsalTables.names().flatMap(
       (table) => ['I', 'U', 'D'].map((event) => `card_${table}_${event}:${table}`),
     ).sort();
     assert.deepEqual(installed, expected);
-    assert.equal(count(f.store.db, "SELECT COUNT(*) n FROM sqlite_temp_master WHERE type='trigger'"), 0);
+    assert.equal(count(f.store.db, "SELECT COUNT(*) n FROM sqlite_temp_master WHERE type='trigger' AND name GLOB 'card_*'"), 0);
   } finally {
     f.close();
   }
@@ -43,6 +43,7 @@ const notTracked: Record<string, string> = {
   inbox_files: '收件箱的文件内容；收件本身记在 inbox_items（盯着）',
   flow_refs: '单据引用索引，从单据派生',
   flow_receipt_keys: '到货记录键，派生',
+  flow_task_progress: '生产任务的完工进度缓存，从单据派生，跟着单据写',
   flow_file_uses: '单据用到的文件引用',
   flow_sources: '单据的来源文件',
 };

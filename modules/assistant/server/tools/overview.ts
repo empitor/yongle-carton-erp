@@ -1,6 +1,6 @@
 // 助手工具：工作台概览（overview.get）、打开页面（ui.open）。财务只读工具在 tools.ts 的 read() 里直接转给财务模块。
 import { z } from 'zod';
-import { requirePermission, requireSuperAdminAccount } from '../../../core/server/index.js';
+import { requirePermission, requireSuperAdminAccount, storedData } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
 import { dateSchema, financeOnlyAccount, financeOnlyPageAllowed, monthsBefore, pageHref, today } from '../../../core/shared/index.js';
 import { isFinancePage } from '../../../finance/shared/index.js';
@@ -79,11 +79,14 @@ export const overviewTools = [
       if (f.allDates && (f.start || f.end || f.months)) throw new AppError('全部日期不能同时指定日期范围。');
       const range = !f.allDates && (f.months || (!f.start && !f.end)) ? { ...f, start: monthsBefore(today(), f.months || 2), end: today() } : f;
       if (range.start && range.end && range.start > range.end) throw new AppError('开始日期不能晚于结束日期。');
-      // 和经营概况页同一个口径：这段时间的统计算上这段时间里已归档的订单，实时的待办用没归档的
-      const { current, archived } = periodOrders(ctx.store, range),
-        rows = [...current, ...archived].filter((r) => (!range.start || r.orderDate >= range.start) && (!range.end || r.orderDate <= range.end));
-      // AI 概览要工作台汇总，这里明确要求；没归档的订单已读过，直接传入，不再读一遍。
-      return { ...buildDashboard(ctx.store, rows, range, today(), { allOrders: current, workbench: true }), url: pageHref('dashboard') };
+      // 和经营概况页同一个口径：这段时间的统计算上这段时间里已归档的订单，实时的待办用没归档的；
+      // 内容读不出来的记录同样略过、待记出错记录（core 的 storedData.skipUnreadable），体检照样报出来
+      return storedData.skipUnreadable(ctx.store.db, () => {
+        const { current, archived } = periodOrders(ctx.store, range),
+          rows = [...current, ...archived].filter((r) => (!range.start || r.orderDate >= range.start) && (!range.end || r.orderDate <= range.end));
+        // AI 概览要工作台汇总，这里明确要求；没归档的订单已读过，直接传入，不再读一遍。
+        return { ...buildDashboard(ctx.store, rows, range, today(), { allOrders: current, workbench: true }), url: pageHref('dashboard') };
+      });
     },
   ),
 ];

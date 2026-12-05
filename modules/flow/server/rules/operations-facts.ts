@@ -65,39 +65,50 @@ export function purchaseArrivals(store: Store, purchaseIds: number[]) {
 }
 
 /** 送货单每行、完工单每种领料：库存品和用掉的数（送货是数量，完工是领用和退回），在 SQL 里取，不解析整张单据 */
-const reservedLine = z.object({ stockId: z.number().int().positive(), used: quantityText, back: quantityText });
+const reservedLine = z.object({
+  docId: z.number().int().positive(),
+  kind: z.enum(['delivery', 'production']),
+  stockId: z.number().int().positive(),
+  used: quantityText,
+  back: quantityText,
+});
 
 /**
  * 已安排：待送货的送货单、待入库的完工单（没归档的）将要用掉、但还没核对出库的数量，按库存品。
  * ids 给了只读用到这些库存品的单据。库存列表每次都要算，只做合计：每行取两三个数，不解析整张单据。
+ * 归档只查读到的这几张（archivedAmong），不把全部归档单据的编号读出来。
  */
 export function reservedUnits(store: Store, ids?: readonly number[]) {
   if (ids?.length === 0) return new Map<number, number>();
-  const archived = JSON.stringify([...store.archivedIds(flowEntity('delivery')), ...store.archivedIds(flowEntity('production'))]);
   const stockIds = ids === undefined ? null : JSON.stringify(ids);
-  const units = new Map<number, number>();
-  for (const l of many(
+  const found = many(
     store.db,
     reservedLine,
     `WITH pending AS (
-      SELECT kind,document FROM flow_documents
-      WHERE status=? AND kind IN ('delivery','production') AND id NOT IN (SELECT value FROM json_each(?))
+      SELECT id,kind,document FROM flow_documents
+      WHERE status=? AND kind IN ('delivery','production')
         AND (? IS NULL OR EXISTS(SELECT 1 FROM json_each(document,'$.lines') l
           WHERE json_extract(l.value,'$.stockId') IN (SELECT value FROM json_each(?)))
         OR EXISTS(SELECT 1 FROM json_each(document,'$.materials') m
           WHERE json_extract(m.value,'$.stockId') IN (SELECT value FROM json_each(?))))
     )
-    SELECT json_extract(l.value,'$.stockId') AS stockId,json_extract(l.value,'$.quantity') AS used,'0' AS back
+    SELECT pending.id AS docId,pending.kind,json_extract(l.value,'$.stockId') AS stockId,
+      json_extract(l.value,'$.quantity') AS used,'0' AS back
     FROM pending, json_each(pending.document,'$.lines') l WHERE pending.kind='delivery'
     UNION ALL
-    SELECT json_extract(m.value,'$.stockId'),json_extract(m.value,'$.issued'),json_extract(m.value,'$.returned')
+    SELECT pending.id,pending.kind,json_extract(m.value,'$.stockId'),
+      json_extract(m.value,'$.issued'),json_extract(m.value,'$.returned')
     FROM pending, json_each(pending.document,'$.materials') m WHERE pending.kind='production'`,
     flowStatus.draft,
-    archived,
     stockIds,
     stockIds,
     stockIds,
-  ))
+  );
+  const archivedOf = (kind: 'delivery' | 'production') =>
+    store.archivedAmong(flowEntity(kind), [...new Set(found.filter((l) => l.kind === kind).map((l) => l.docId))]);
+  const archived = { delivery: archivedOf('delivery'), production: archivedOf('production') };
+  const units = new Map<number, number>();
+  for (const l of found.filter((l) => !archived[l.kind].has(l.docId)))
     units.set(l.stockId, (units.get(l.stockId) || 0) + quantityUnits(l.used) - quantityUnits(l.back));
   return units;
 }

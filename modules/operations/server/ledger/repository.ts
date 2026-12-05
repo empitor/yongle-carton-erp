@@ -3,7 +3,7 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { salesReads } from '../../../sales/server/index.js';
 import { type Store } from '../../../core/server/index.js';
-import { AppError, many, one } from '../../../core/server/index.js';
+import { AppError, many, one, storedData } from '../../../core/server/index.js';
 import {
   type MovementFilters, type PurchaseRowView, type StockItemBaseView, type Supplier,
   type SupplierView, type purchaseBusinessStatuses, stockKind,
@@ -12,10 +12,11 @@ import { quantityString } from '../../../core/shared/index.js';
 import { MovementQueries } from './movements.js';
 import { assemblePurchases, purchaseHeads, purchaseScope } from './purchase-rows.js';
 import { noRecords, recordScopeJson, type RecordIds } from './record-scope.js';
-import { readStockDocument } from './stock-document.js';
+import { listedStockItem, readStockDocument } from './stock-document.js';
 
 const totalRow = z.object({ n: z.number() });
 const stockTotalRow = z.object({ id: z.number(), n: z.number() });
+const openLineRow = stockTotalRow.extend({ purchaseId: z.number() });
 /** 采购单的“已订货”（SQL 里由它拼，不写字面值） */
 const ORDERED: (typeof purchaseBusinessStatuses)[number] = '已订货';
 const stockRow = rows.stock_items.extend({
@@ -23,16 +24,23 @@ const stockRow = rows.stock_items.extend({
 });
 type NamedStockRow = z.output<typeof stockRow> & { customer_id: number | null; customer_name: string | null };
 
-/** 供应商：库里的一行 → 供应商档案视图；归档和采购历史在 suppliers() 里补 */
+/** 供应商：库里的一行 → 供应商档案视图；归档和有没有采购单在 suppliers() 里补 */
 const supplierView = (r: Rows['suppliers']): Supplier => ({
   id: r.id, name: r.name, contact: r.contact, phone: r.phone, address: r.address,
   notes: r.notes, version: r.version, createdAt: r.created_at, updatedAt: r.updated_at,
 });
 
-/** 一个库存品的基本视图：库里的一行加上结余、在途（千分整数），archived 是否已归档；已安排、可用由单据流转补 */
-function stockItemView(r: NamedStockRow, n: { balance: number; onOrder: number; archived: boolean }): StockItemBaseView {
+/**
+ * 一个库存品的基本视图：库里的一行（document 是读好的内容）加上结余、在途（千分整数），archived 是否已归档；
+ * 已安排、可用由单据流转补
+ */
+function stockItemView(
+  r: NamedStockRow,
+  document: ReturnType<typeof readStockDocument>,
+  n: { balance: number; onOrder: number; archived: boolean },
+): StockItemBaseView {
   return {
-    ...readStockDocument(r.document, r.id),
+    ...document,
     id: r.id,
     name: r.name,
     kind: r.kind,
@@ -60,35 +68,28 @@ export class OperationsRepository {
   suppliers(include = false, ids?: RecordIds): SupplierView[] {
     if (noRecords(ids)) return [];
     const scope = recordScopeJson(ids);
-    const history = this.purchaseHistory(ids);
     const archived = this.store.archivedIds('suppliers');
+    // 有过采购单的供应商（归档的采购单也算）：走 purchases_supplier 索引，不读采购单本身
+    const purchased = new Set(
+      many(this.store.db, rows.purchases.pick({ supplier_id: true }), 'SELECT DISTINCT supplier_id FROM purchases').map((r) => r.supplier_id),
+    );
     const found = scope === null
       ? many(this.store.db, rows.suppliers, 'SELECT * FROM suppliers ORDER BY id DESC')
       : many(this.store.db, rows.suppliers, 'SELECT * FROM suppliers WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id DESC', scope);
     return found
       .filter((r) => include || !archived.has(r.id))
-      .map((r) => ({
-        ...supplierView(r),
-        archived: archived.has(r.id),
-        purchaseHistory: history.get(r.id) || [],
-      }));
+      .map((r) => ({ ...supplierView(r), archived: archived.has(r.id), hasPurchases: purchased.has(r.id) }));
   }
-  /** 这几家供应商的采购历史（归档的采购单也算），按供应商分组；到货进度按采购明细的已到货缓存算 */
-  private purchaseHistory(supplierIds: RecordIds) {
-    const history = new Map<number, SupplierView['purchaseHistory']>();
-    for (const p of this.purchases(true, undefined, supplierIds)) {
-      const group = history.get(p.supplierId) || [];
-      group.push({
-        id: p.id,
-        number: p.number,
-        orderDate: p.orderDate,
-        status: p.status,
-        businessStatus: p.businessStatus,
-        arrivalProgress: p.arrivalProgress,
-      });
-      history.set(p.supplierId, group);
-    }
-    return history;
+  /** 这家供应商的采购单（归档的也算，新的在前）：只带单号、日期和状态，到货进度按采购明细的已到货缓存算 */
+  supplierPurchases(supplierId: number) {
+    return this.purchases(true, undefined, [supplierId]).map((p) => ({
+      id: p.id,
+      number: p.number,
+      orderDate: p.orderDate,
+      status: p.status,
+      businessStatus: p.businessStatus,
+      arrivalProgress: p.arrivalProgress,
+    }));
   }
   /** 只需要确认供应商或取名称时不必加载全部采购历史。 */
   supplierName(id: number, include = false): string | undefined {
@@ -133,20 +134,23 @@ export class OperationsRepository {
     if (!row) throw new Error('合计库存流水的查询没有返回行');
     return row.n;
   }
-  /** 在途：已订货采购尚未到齐的数量。 */
+  /**
+   * 在途：已订货、没归档的采购明细还没到齐的数量。给了库存品就按库存品编号走索引等值查（写成“没给就不限”会让索引退成整段扫），
+   * 只看还没到齐的行；归档只查读到的这几张采购单（archivedAmong），不把全部归档采购单的编号读出来。
+   */
   private onOrderUnits(ids: RecordIds) {
     const scope = recordScopeJson(ids);
-    return new Map(
-      many(
-        this.store.db,
-        stockTotalRow,
-        `SELECT l.stock_item_id AS id,SUM(MAX(0,l.quantity_units-l.received_units)) AS n
-          FROM purchase_lines l JOIN purchases p ON p.id=l.purchase_id
-          WHERE p.status=? AND l.stock_item_id IS NOT NULL AND p.id NOT IN (SELECT value FROM json_each(?))
-            AND (? IS NULL OR l.stock_item_id IN (SELECT value FROM json_each(?))) GROUP BY l.stock_item_id`,
-        ORDERED, JSON.stringify([...this.store.archivedIds('purchases')]), scope, scope,
-      ).map((r) => [r.id, r.n]),
-    );
+    const open = `SELECT l.purchase_id AS purchaseId,l.stock_item_id AS id,SUM(l.quantity_units-l.received_units) AS n
+      FROM purchase_lines l JOIN purchases p ON p.id=l.purchase_id
+      WHERE l.received_units<l.quantity_units AND p.status=?`;
+    const byItem = ' GROUP BY l.purchase_id,l.stock_item_id';
+    const found = scope === null
+      ? many(this.store.db, openLineRow, open + ' AND l.stock_item_id IS NOT NULL' + byItem, ORDERED)
+      : many(this.store.db, openLineRow, open + ' AND l.stock_item_id IN (SELECT value FROM json_each(?))' + byItem, ORDERED, scope);
+    const archived = this.store.archivedAmong('purchases', [...new Set(found.map((r) => r.purchaseId))]);
+    const units = new Map<number, number>();
+    for (const r of found.filter((r) => !archived.has(r.purchaseId))) units.set(r.id, (units.get(r.id) || 0) + r.n);
+    return units;
   }
   /** 库存品的基本视图（结余、在途）；已安排、可用由 stock-views.ts 按单据事实补 */
   items(include = false, ids?: RecordIds): StockItemBaseView[] {
@@ -169,13 +173,12 @@ export class OperationsRepository {
         const customer_id = r.product_id === null ? null : owners.get(r.product_id) ?? null;
         return { ...r, customer_id, customer_name: customer_id === null ? null : customers.get(customer_id) ?? null };
       })
-      .map((r) =>
-        stockItemView(r, {
-          balance: balances.get(r.id) || 0,
-          onOrder: onOrder.get(r.id) || 0,
-          archived: archived.has(r.id),
-        }),
-      );
+      .flatMap((r) => {
+        // 内容读不出来的：只给人看的列表、汇总里（core 的 storedData.skipUnreadable 包住的）不列，别处照常报错
+        const document = storedData.readListed(this.store.db, listedStockItem(r), () => readStockDocument(r.document, r.id));
+        if (!document) return [];
+        return [stockItemView(r, document, { balance: balances.get(r.id) || 0, onOrder: onOrder.get(r.id) || 0, archived: archived.has(r.id) })];
+      });
   }
   // 库存流水的查询在 movements.ts，这里保留原来的调用方式
   movements(query: MovementFilters = {}, page?: { offset?: number; limit?: number }) {

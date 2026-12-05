@@ -40,6 +40,10 @@ export const flowListQuerySchema = z.object({
   rules: z.literal('warehouse').optional().catch(undefined),
   party: z.string().max(FILTER_MAX_LENGTH).default(''),
   purchase: recordId.optional(),
+  // 只要挂在这张生产任务上的（任务详情读它的完工记录）
+  task: recordId.optional(),
+  // 单号里含这段文字的，最近的几张（服务端定上限），已办完的也算（下拉里按单号找）
+  number: z.string().trim().min(1).max(FILTER_MAX_LENGTH).optional(),
 });
 
 /** 成品库存的批次（GET /flow/stock-batches/:id）：depleted=all 连已发完的批次全列，不给只列最近的；别的取值当没给 */

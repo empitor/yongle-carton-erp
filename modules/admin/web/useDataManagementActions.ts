@@ -48,7 +48,7 @@ const isSameNameProduct = (e: unknown) => e instanceof Error && 'code' in e && e
 export function useDataManagementActions(
   module: string,
   records: ListedRecord[],
-  load: () => Promise<void>,
+  load: () => void,
   settle: () => void,
   close: () => void,
 ) {
@@ -90,7 +90,7 @@ export function useDataManagementActions(
       if (forked) { location.hash = pageHref('ai-import', { workspace: forked }); close(); }
       emit('erp-business-changed');
       settle();
-      await load();
+      load();
     } catch (e) {
       setSameName(isSameNameProduct(e));
       setError(errorMessage(e));
@@ -103,7 +103,7 @@ export function useDataManagementActions(
     if (settled) settle();
     setMessage(text);
     emit('erp-business-changed');
-    void load();
+    load();
   };
   return { busy, error, sameName, setError, setSameName, message, setMessage, act, finished };
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { parseStoredJson } from '../../../core/server/index.js';
+import { parseStoredJson, storedData } from '../../../core/server/index.js';
 import { stockDocumentSchema } from '../../shared/index.js';
 
 /*
@@ -11,6 +11,17 @@ type StockDocument = z.output<typeof stockDocumentSchema>;
 /** 读一个库存品的 document 列：对不上按库里的数据报（StoredDataError，回 500、记日志） */
 export const readStockDocument = (text: string, stockId: number) =>
   parseStoredJson(stockDocumentSchema, text, 'stock_items.document（库存品 ' + stockId + '）');
+
+/**
+ * 列表、汇总里的一个库存品（库存品列表、流水列表同一条记录）：内容读不出来时出错记录写明是哪个（core 的 storedData.readListed）。
+ * 不写内部编号，出错记录的原因摘要里有
+ */
+export const listedStockItem = (r: { id: number; name: string; document: string }) => ({
+  kind: 'stock_items.document',
+  id: String(r.id),
+  content: r.document,
+  problem: storedData.listedProblem(`库存品 ${r.name} 的内容`),
+});
 
 /**
  * 要写进 document 列的文字：写之前按同一份结构核对。对不上是服务端自己拼错了内容，

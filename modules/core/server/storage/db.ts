@@ -6,6 +6,7 @@ import { exists, many } from './sqlite/sql.js';
 import { openBusinessDatabase, optimizeDatabase, reclaimSpace } from '../../schema/index.js';
 import { assertRecordKind } from '../records/kinds/record-kinds.js';
 import { businessAuditPage } from './audit-list.js';
+import { changeTrail } from './change-trail.js';
 
 export const defaultDbPath = resolve(process.env.DB_PATH || 'data/erp.sqlite');
 const archivedRow = rows.record_lifecycle.pick({ record_id: true });
@@ -30,6 +31,8 @@ export class Store {
     this.path = path;
     // 建表、认版本、升级都在 schema/：旧库、比程序新的库、不是本系统的文件会被拒绝（抛 SchemaError），数据不动
     this.db = openBusinessDatabase(path, { appVersion: APP_VERSION });
+    // 各模块登记的改动记号（财务补扫只对照改过的来源用），装在这条连接上
+    changeTrail.install(this.db);
   }
   /** 更新查询计划用的统计信息：关闭前会跑，服务运行中每天也跑一次（server/index.ts）。失败不影响业务。 */
   optimize() {

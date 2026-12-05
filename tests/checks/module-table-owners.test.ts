@@ -60,6 +60,8 @@ const singleWriterTables: Record<string, string[]> = {
   flow_documents: ['modules/flow/server/documents/document-store.ts', 'modules/flow/server/deletion.ts'],
   // 识别原件的用途（kind）是列，不在 document 里；存原件、去掉原件里的内容都在 sources.ts
   flow_sources: ['modules/flow/server/documents/sources.ts', 'modules/flow/server/deletion.ts'],
+  // 生产任务完工进度缓存按单据现算的只有一份定义，写缓存、整表重算都在 task-progress.ts（升级回填在第 33 步）
+  flow_task_progress: ['modules/flow/server/documents/task-progress.ts', 'modules/flow/server/deletion.ts', 'modules/flow/schema/upgrade-task-progress.ts'],
 };
 
 /**

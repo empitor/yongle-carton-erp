@@ -3,10 +3,10 @@ import StockBatches from './StockBatches';
 import { SalesParts } from '../../sales/web/index';
 import { movementTypeLabel, sizeText, type PurchaseView, type StockItemView, type SupplierView } from '../shared/index.js';
 import { purchaseDisplay } from '../shared/purchase-display.js';
-import { Facts, FormMessage, Hint, Loading, Section, StatusChip, useLoad, RecordKit, type BusinessSlotTypes, type ListPanelProps, BusinessSlots } from '../../core/web/index';
+import { Facts, FormMessage, Hint, Loading, Section, StatusChip, useBusinessRevision, useLoad, RecordKit, type BusinessSlotTypes, type ListPanelProps, BusinessSlots } from '../../core/web/index';
 import { fieldRegistry, pageHref, quantityString } from '../../core/shared/index';
 import '../../sales/shared/index.js';
-import { loadMovements } from './list-api';
+import { loadMovements, loadSupplierPurchases } from './list-api';
 import { PurchaseDetails } from './PurchaseDetails';
 import { operationsStatusTone } from './status-tone';
 
@@ -18,23 +18,31 @@ import { operationsStatusTone } from './status-tone';
 /** 库存品详情里“最近流水”读几笔 */
 const RECENT_MOVEMENTS = 5;
 
+/** 供应商详情：采购单打开时按这一家读（列表不带），业务变了跟着重读 */
 function SupplierDetails({ row }: { row: SupplierView }) {
-  const history = row.purchaseHistory;
+  const [revision] = useBusinessRevision();
+  const loaded = useLoad(String(row.id), () => loadSupplierPurchases(row.id), revision);
+  // 换了一家供应商还在读时先说在读，不显示上一家的
+  const history = loaded.loading || loaded.error ? null : loaded.data;
   const agent = RecordKit.useAgentRecord('suppliers', row);
   return (
     <div className="pur-details" {...agent}>
       <SalesParts.ContactSection row={row} />
       <Section
-        title={'采购单 · ' + history.length}
+        title={'采购单' + (history ? ' · ' + history.length : '')}
         extra={
-          history.length > 0 ? (
+          row.hasPurchases ? (
             <a className="pur-more-link" href={pageHref('purchases', { q: row.name, scope: 'all' })}>
               全部采购单
             </a>
           ) : undefined
         }
       >
-        {history.length ? (
+        {loaded.error && !loaded.loading ? (
+          <FormMessage>{loaded.error}</FormMessage>
+        ) : !history ? (
+          <Loading />
+        ) : history.length ? (
           <ul className="rb-docs">
             {history.map((p) => (
               <li key={p.id}>

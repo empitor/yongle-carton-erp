@@ -2,13 +2,13 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { salesReads } from '../../../sales/server/index.js';
 import { type Store } from '../../../core/server/index.js';
-import { clampPage, count, many, parseStoredJson } from '../../../core/server/index.js';
+import { clampPage, count, many, parseStoredJson, storedData } from '../../../core/server/index.js';
 import {
   formatStockSize, matchesMovement, movementColumnsSchema, movementSource, type MovementFilters,
   type MovementBaseView, type MovementRevision, stockKind,
 } from '../../shared/index.js';
 import { quantityString } from '../../../core/shared/index.js';
-import { readStockDocument } from './stock-document.js';
+import { listedStockItem, readStockDocument } from './stock-document.js';
 
 /*
  * 库存流水的查询：列表（筛选、分页、关键词）、计数、汇总、修订记录。只读，写流水在 ledger.ts。
@@ -104,18 +104,21 @@ export class MovementQueries {
       after: r.after ? parseStoredJson(movementColumnsSchema, r.after, where('after_document')) : null,
     }));
   }
-  /** 库存品的规格、材质、楞型按库存品各解析一次，同一库存品的流水共用；返回按库存品编号取的函数。 */
+  /**
+   * 库存品的规格、材质、楞型按库存品各解析一次，同一库存品的流水共用；返回按库存品编号取的函数。
+   * 库存品内容读不出来的：只给人看的列表、汇总里（core 的 storedData.skipUnreadable 包住的）取到 null、它的流水不列，别处照常报错
+   */
   private itemDetails(itemIds: readonly number[]) {
-    const details = new Map<number, ItemDetail>();
+    const details = new Map<number, ItemDetail | null>();
     if (itemIds.length)
       for (const r of many(
         this.store.db,
-        rows.stock_items.pick({ id: true, document: true }),
-        'SELECT id,document FROM stock_items WHERE id IN (SELECT value FROM json_each(?))',
+        rows.stock_items.pick({ id: true, name: true, document: true }),
+        'SELECT id,name,document FROM stock_items WHERE id IN (SELECT value FROM json_each(?))',
         JSON.stringify(itemIds),
       )) {
-        const document = readStockDocument(r.document, r.id);
-        details.set(r.id, {
+        const document = storedData.readListed(this.store.db, listedStockItem(r), () => readStockDocument(r.document, r.id));
+        details.set(r.id, document && {
           itemSpecification: document.specification || formatStockSize(document),
           material: document.material,
           flute: document.flute,
@@ -124,14 +127,17 @@ export class MovementQueries {
     return (itemId: number) => {
       const detail = details.get(itemId);
       // 流水和库存品是联表查出来的，库存品一定在
-      if (!detail) throw new Error('流水的库存品 ' + itemId + ' 没有读到');
+      if (detail === undefined) throw new Error('流水的库存品 ' + itemId + ' 没有读到');
       return detail;
     };
   }
-  /** 订单单号按编号批量补齐，库存品资料同批读取。 */
+  /** 订单单号按编号批量补齐，库存品资料同批读取；库存品读不出来、列表里跳过的流水不列 */
   private withDetails(found: RawMovement[]): PresentedRow[] {
     const detailOf = this.itemDetails([...new Set(found.map((r) => r.item_id))]);
-    return this.withOrderNumbers(found).map((row) => ({ row, detail: detailOf(row.item_id) }));
+    return this.withOrderNumbers(found).flatMap((row) => {
+      const detail = detailOf(row.item_id);
+      return detail ? [{ row, detail }] : [];
+    });
   }
   private withOrderNumbers<T extends { customer_order_id: number | null }>(found: T[]) {
     const ids = new Set(found.flatMap((r) => r.customer_order_id === null ? [] : [r.customer_order_id]));
@@ -175,7 +181,10 @@ export class MovementQueries {
       ...params,
     );
     const detailOf = this.itemDetails([...new Set(found.map((r) => r.item_id))]);
-    return this.withOrderNumbers(found).filter((r) => matchesMovement({ ...r, ...detailOf(r.item_id) }, query));
+    return this.withOrderNumbers(found).filter((r) => {
+      const detail = detailOf(r.item_id);
+      return !!detail && matchesMovement({ ...r, ...detail }, query);
+    });
   }
   /** 按 rowid 取整行流水，顺序与列表相同。 */
   private movementsByRowid(rowids: readonly number[]) {

@@ -170,6 +170,34 @@ test('同号重发时库里存的上次结果不合结构：抛 StoredDataError�
   }
 });
 
+test('结果和结果结构对不上（多出键、类型不对）：第一次就报错，办了的整段撤回、不记，重放不会和第一次不一样', () => {
+  const { store, writes, request } = onceSetup();
+  // 经变量传进去：类型检查只拦直接写在调用里的多余键，经变量传的拦不住，要防的正是这种
+  const extra = { saved: 1, extra: true },
+    nested = { saved: 1, lines: [{ b: 'x', c: 3 }] },
+    // 类型检查过得去、存成 JSON 就变了样的（NaN 存成 null）
+    notStorable = { saved: Number.NaN };
+  const write = <T>(value: T) => () => {
+    store.db.prepare('INSERT INTO fictional_writes(n) VALUES(1)').run();
+    return value;
+  };
+  try {
+    assert.throws(() => onceByRequest(store, request({ a: 1 }), write(extra), saved), /extra/);
+    const lines = z.object({ saved: z.number(), lines: z.array(z.object({ b: z.string() })) });
+    assert.throws(() => onceByRequest(store, request({ a: 2 }), write(nested), lines), /lines\.0\.c/);
+    // 读回来不合结构也是程序错（回 500），不抛 ZodError（出错处理会当成用户填错回 400）
+    assert.throws(
+      () => onceByRequest(store, request({ a: 3 }), write(notStorable), saved),
+      (e: unknown) => e instanceof Error && !(e instanceof z.ZodError) && /和登记的结构对不上：saved/.test(e.message),
+    );
+    assert.equal(writes(), 0);
+    assert.equal(count(store.db, 'SELECT count(*) FROM operation_requests'), 0);
+    assert.equal(requestDone(store, 'fictional-kind', { id: 'fictional-user' }, 'fictional-1'), false);
+  } finally {
+    store.close();
+  }
+});
+
 test('写入失败：办了的整段撤回，不留请求记录，同一个号之后还能重新办', () => {
   const { store, writes, request, write } = onceSetup();
   try {

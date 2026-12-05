@@ -8,6 +8,7 @@ import { nameWithCustomer } from '../../sales/shared/index.js';
 import DeliveryBlockers from './DeliveryBlockers';
 import { emit } from '../../core/web/index';
 import { readCatalog } from './lookups-api';
+import { readRefs, withFound } from './lookup-refs';
 import DeliveryPlanGroup, { type GroupInput } from './DeliveryPlanGroup';
 import { StockOwners, Unplanned } from './DeliveryPlanNotes';
 import { deliveryBody, emptyText, planGroupKey, planLookups, planProblem, shownGroups, type PlanData } from './delivery-plan';
@@ -24,26 +25,34 @@ type Props = {
 /** 还在读的时候按什么都没有排：没有送货单，也没有要提示的 */
 const NO_DATA: PlanData = { items: [], orders: [], customers: [], pending: new Map() };
 
-/** 打开时读一次库存品、订单、客户和待送货单（已经排在待送货单上的数量不再重复排，可用库存也已扣掉它们） */
-function usePlanData() {
+/**
+ * 打开时读一次库存品、订单、客户和待送货单（已经排在待送货单上的数量不再重复排，可用库存也已扣掉它们）。
+ * 订单只有没发完的；点名要送的订单里已发完的按编号补读，计划里照样写明为什么不送
+ */
+function usePlanData(orderIds: number[] | undefined) {
   const [data, setData] = useState<PlanData | null>(null),
-    [error, setError] = useState('');
+    [error, setError] = useState(''),
+    // 打开窗口时点名的订单
+    [named] = useState(orderIds);
   useEffect(() => {
     let live = true;
     readCatalog(['items', 'orders', 'customers', 'pendingDeliveries'])
-      .then(({ items, orders, customers, pendingDeliveries }) => {
-        if (live) setData({ items, orders, customers, pending: pendingByOrderLine(pendingDeliveries) });
+      .then(async ({ items, orders, customers, pendingDeliveries }) => {
+        const missing = (named ?? []).filter((id) => !orders.some((o) => o.id === id));
+        const refs = missing.length ? await readRefs({ orders: missing, purchases: [], tasks: [], productions: [] }) : null;
+        const all = refs ? withFound(refs.orders, orders) : orders;
+        if (live) setData({ items, orders: all, customers, pending: pendingByOrderLine(pendingDeliveries) });
       })
       .catch((e: unknown) => live && setError(errorMessage(e)));
     return () => {
       live = false;
     };
-  }, []);
+  }, [named]);
   return { data, error, setError };
 }
 
 function useDeliveryPlan({ stockIds, orderIds, preset, done }: Omit<Props, 'close'>) {
-  const { data, error, setError } = usePlanData();
+  const { data, error, setError } = usePlanData(orderIds);
   const [busy, setBusy] = useState(false),
     // 什么都没选进来的：给哪个客户
     [pickedCustomer, setPickedCustomer] = useState<number | null>(null),

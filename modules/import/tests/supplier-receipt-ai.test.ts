@@ -261,7 +261,7 @@ async function served() {
   const f = fixture(() => (broken ? replyFinish('length', JSON.stringify(analysis()).slice(0, 20)) : analysis())),
     dir = mkdtempSync(join(tmpdir(), 'erp-receipt-http-')),
     imports = testImports({ directory: join(dir, 'imports'), archiveDirectory: join(dir, 'archive'), settings: f.settings, store: f.store, receiptAi: f.ai }),
-    h = await startHttp(f.store, { aiSettings: f.settings, receiptAi: f.ai, imports, promptModules: promptTable({ 'sales-order': imports.promptPresets, 'supplier-delivery': f.ai.prompts }) });
+    h = await startHttp(f.store, { aiSettings: f.settings, imports, promptModules: promptTable({ 'sales-order': imports.promptPresets, 'supplier-delivery': f.ai.prompts }) });
   const headers = (login = true) => ({
     'Content-Type': 'application/json',
     'X-ERP-Auth-Token': h.auth.csrf,
@@ -372,7 +372,7 @@ test('识别结果关联到货单：拿不到登录账号时按全站没登录�
     dir = mkdtempSync(join(tmpdir(), 'erp-receipt-signed-out-')),
     imports = testImports({ directory: join(dir, 'imports'), archiveDirectory: join(dir, 'archive'), settings: f.settings, store: f.store, receiptAi: f.ai });
   // 不装账号体系：请求里认不出账号（operator 给 null），全站会话关卡也不在，直接走到到货关联这一道
-  const app = await startTestApp(f.store, { aiSettings: f.settings, receiptAi: f.ai, imports });
+  const app = await startTestApp(f.store, { aiSettings: f.settings, imports });
   try {
     const r = await fetch(app.origin + '/api/ai/imports/' + randomUUID() + '/arrival/link', {
       method: 'POST',

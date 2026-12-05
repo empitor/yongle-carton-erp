@@ -8,7 +8,7 @@ import { AppError, count as countRows, currentSchemaVersion, many, readBackupMan
 import { toolSpec } from './define.js';
 import { audit } from '../../../core/server/index.js';
 import { BusinessReset } from '../../../admin/server/index.js';
-import { negativeStock } from '../../../operations/server/index.js';
+import { negativeStock, operationsForAssistant } from '../../../operations/server/index.js';
 import { flowReads } from '../../../flow/server/index.js';
 import { financeForAssistant } from '../../../finance/server/index.js';
 import { unassignedProducts } from '../../../sales/server/index.js';
@@ -30,7 +30,8 @@ export const systemTools = [
     description:
       '数据库体检：完整性、断开的关联、负库存、库存一致性（撤销的单据流水冲平、没生效的单据没有流水、流水结余、采购已到货），' +
       '库存和账面价值（最近一个算过成本的月份：成本表和流水数量、成本表和总账存货金额、数量为 0 还有金额这类怪数），' +
-      '还没定所属客户的产品。只读，不改数据。',
+      '财务同步单据的自检（只对照改过的单据和全量对照对不上的单据），' +
+      '内容读不出来的记录（列表和汇总里略过的、财务同步不了的），还没定所属客户的产品。只读，不改数据。',
     risk: 'read',
     schema: z.strictObject({}),
   }),
@@ -173,6 +174,20 @@ function unassignedNote(item: { name: string; orderedCustomers: string[] }) {
 }
 /** 库存核对一项的结果：总共几处，前几处的说法 */
 type Finding = { total: number; items: string[] };
+/**
+ * 内容读不出来的记录：单据和采购退货（单据流转）、采购明细、库存品、订货单的到货安排（采购库存）是列表和汇总里略过的；
+ * 财务读不出来、没同步进财务的来源（财务）另报，和前面同一张的只报一次。各主人逐条现读库里的内容：改好就不再报，
+ * 重启后照样查得出来（列表略过时记的出错记录只是当时的，不按它报）。每项只列前 INVENTORY_SHOWN 条、另给总数。
+ */
+function unreadableRecords(store: Store, documents: readonly string[]): Finding {
+  const listed = [...documents, ...operationsForAssistant.unreadableRecords(store)];
+  const unsynced = financeForAssistant.unreadableSources(store.db).filter((name) => !listed.includes(name));
+  const said = [
+    ...listed.map((name) => name + '读不出来，列表和汇总里先略过了，请联系维护人员在库里改好'),
+    ...unsynced.map((name) => name + '财务读不出来，没有同步进财务，请联系维护人员在库里改好'),
+  ];
+  return { total: said.length, items: said.slice(0, INVENTORY_SHOWN) };
+}
 /** system.check */
 export function systemCheck(tools: SystemDeps) {
   const db = tools.store.db;
@@ -183,18 +198,23 @@ export function systemCheck(tools: SystemDeps) {
   // 库存数量核对（单据流转）和账面价值对比（财务）各交出全部说法，这里每项只列前 INVENTORY_SHOWN 条、另给总数。
   // 账面价值那边没比全的原因（bookUnfinished，比如有没记账的存货凭证）只在说明里提一句，不算问题
   const { bookUnfinished, ...book } = financeForAssistant.inventoryBook(tools.store);
-  const inventory = Object.entries({ ...flowReads.inventoryConsistency(tools.store), ...book }).map(
+  const { unreadableDocuments, ...flowInventory } = flowReads.inventoryConsistency(tools.store);
+  const inventory = Object.entries({ ...flowInventory, ...book }).map(
     ([key, items]): [string, Finding] => [key, { total: items.length, items: items.slice(0, INVENTORY_SHOWN) }],
   );
+  const sourceScan = financeForAssistant.sourceScan(db);
+  const unreadable = unreadableRecords(tools.store, unreadableDocuments);
   const problems = [
     ...(integrity.length === 1 && integrity[0] === 'ok' ? [] : ['数据库完整性检查没通过']),
     ...(brokenLinks ? [brokenLinks + ' 处关联断开'] : []),
     ...negative.map((n) => n.name + ' 库存为负：' + n.units / UNITS_PER_QUANTITY + ' ' + n.unit),
     ...inventory.flatMap(([, f]) => f.items),
+    ...(sourceScan.length ? ['财务同步单据只对照改过的和全量对照对不上（已改回全量对照）：' + sourceScan.join('、')] : []),
+    ...unreadable.items,
   ];
-  const notShown = inventory.reduce((n, [, f]) => n + f.total - f.items.length, 0);
+  const notShown = [...inventory.map(([, f]) => f), unreadable].reduce((n, f) => n + f.total - f.items.length, 0);
   const baseMessage = problems.length
-    ? '发现 ' + (problems.length + notShown) + ' 个问题' + (notShown ? '，库存核对每项只列前 ' + INVENTORY_SHOWN + ' 个' : '') + '。'
+    ? '发现 ' + (problems.length + notShown) + ' 个问题' + (notShown ? '，库存核对和读不出来的记录每项只列前 ' + INVENTORY_SHOWN + ' 个' : '') + '。'
     : '数据库正常，没有发现问题。';
   const bookNote = bookUnfinished.length ? baseMessage + ' ' + bookUnfinished[0] + '。' : baseMessage;
   return {
@@ -203,6 +223,7 @@ export function systemCheck(tools: SystemDeps) {
     brokenLinks,
     negativeStock: negative.length,
     inventory: Object.fromEntries(inventory.map(([key, f]) => [key, f.total])),
+    unreadable: unreadable.total,
     unassignedProducts: {
       total: unassigned.total,
       items: unassigned.shown.map((item) => ({ ...item, summary: unassignedNote(item) })),

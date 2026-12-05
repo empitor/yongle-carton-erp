@@ -52,13 +52,22 @@ export default function RefField({
   }
   const options = refOptions(field, value, ctx, line);
   return (
-    <Combobox
-      ariaLabel={'数据管理 ' + title}
-      value={value == null ? '' : String(value)}
-      options={options}
-      disabled={disabled}
-      placeholder={ctx.refs ? (kind && refPlaceholders[kind]) || '输入名称搜索' : loadingText()}
-      onChange={(v) => update(v === '' ? null : Number(v))}
-    />
+    // 下拉里打的字从外面这层接住（输入事件冒泡上来）：订单、生产任务、采购明细按单号到服务端搜，搜到的并进候选；
+    // display: contents 不多占版面
+    <div
+      style={{ display: 'contents' }}
+      onInput={(e) => {
+        if (kind && e.target instanceof HTMLInputElement) ctx.searchRef?.(kind, e.target.value);
+      }}
+    >
+      <Combobox
+        ariaLabel={'数据管理 ' + title}
+        value={value == null ? '' : String(value)}
+        options={options}
+        disabled={disabled}
+        placeholder={ctx.refs ? (kind && refPlaceholders[kind]) || '输入名称搜索' : loadingText()}
+        onChange={(v) => update(v === '' ? null : Number(v))}
+      />
+    </div>
   );
 }

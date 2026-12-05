@@ -7,8 +7,8 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
-import { count, exists, many, one } from '../../../core/server/index.js';
-import { exactly, financeAudit, financeError } from './core.js';
+import { count, exists, many, one, storedData } from '../../../core/server/index.js';
+import { financeAudit, financeError } from './core.js';
 import { endOfMonth } from './periods.js';
 import type { periodJobKinds } from './stored-values.js';
 
@@ -54,8 +54,8 @@ export function periodJob<S extends z.ZodType>(store: Store, user: Actor, job: P
   const { period, kind, voucher } = job;
   if (exists(store.db, 'SELECT 1 FROM fin_period_jobs WHERE period=? AND kind=?', period, kind))
     financeError('该期间已执行此步骤。', 409);
-  // 明细存的就是调用方给的：多出结构外的键、读回来会变样的，exactly 报错不记
-  const details = exactly(job.schema, job.details, `期末执行 ${kind} 的明细`);
+  // 明细存的就是调用方给的：多出结构外的键、读回来会变样的，exactlyStorable 报错不记
+  const details = storedData.exactlyStorable(job.schema, job.details, `期末执行 ${kind} 的明细`);
   store.db
     .prepare('INSERT INTO fin_period_jobs(period,kind,voucher_id,details) VALUES(?,?,?,?)')
     .run(period, kind, voucher, JSON.stringify(details));

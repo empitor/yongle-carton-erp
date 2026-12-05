@@ -2,7 +2,7 @@ import type { Rows } from '../../schema/rows.js';
 import { rows } from '../../schema/rows.js';
 import type { Store } from '../../../core/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
-import { audit, exists, inSavepoint, many, one, requirePermission } from '../../../core/server/index.js';
+import { audit, exists, inSavepoint, many, one, requirePermission, storedData } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
 import { peekSequence, takeSequence } from '../../../core/server/index.js';
 import { quantityString } from '../../../core/shared/index.js';
@@ -22,7 +22,8 @@ const fail = (message: string, status = 400): never => {
 type SourcePurchase = Parameters<typeof purchaseLinesOf>[0][number] & { baseStatus: string; archived: boolean };
 
 const memberRow = rows.order_batch_purchases.pick({ batch_id: true, purchase_id: true });
-const batchIdRow = rows.order_batches.pick({ id: true });
+/** 还没到齐的订货单（open）：编号、单号和到货安排（先核对读得出来再组装） */
+const openRow = rows.order_batches.pick({ id: true, number: true, schedule: true });
 /** 采购单的“已订货”（SQL 里由它拼，不写字面值） */
 const ORDERED: (typeof purchaseBusinessStatuses)[number] = '已订货';
 
@@ -216,20 +217,27 @@ export class OrderBatchService {
   /**
    * 还没到齐的订货单（到货页的“待到货”、今日页、助手 order_batch.list）。先在库里圈出还有没到齐明细
    * （已订货的采购单、已到货缓存小于订购数）的订货单，再逐份组装，不把到齐了的也组装一遍。
-   * 可以只看一家供应商、只看某张采购单所在的那份。
+   * 可以只看一家供应商、只看某张采购单所在的那份。到货安排读不出来的：只给人看的列表、汇总里（core 的
+   * storedData.skipUnreadable 包住的，如今日页）那份不列、待记出错记录，别处照常报错。
    */
   open(filter: { supplierId?: number; purchaseId?: number } = {}) {
     return many(
       this.store.db,
-      batchIdRow,
-      'SELECT id FROM order_batches WHERE id IN (SELECT b.batch_id FROM order_batch_purchases b JOIN purchases p ON p.id=b.purchase_id' +
+      openRow,
+      'SELECT id,number,schedule FROM order_batches WHERE id IN (SELECT b.batch_id FROM order_batch_purchases b JOIN purchases p ON p.id=b.purchase_id' +
         ` JOIN purchase_lines l ON l.purchase_id=p.id WHERE p.status='${ORDERED}' AND l.received_units<l.quantity_units)` +
         (filter.supplierId ? ' AND supplier_id=?' : '') +
         (filter.purchaseId ? ' AND id IN (SELECT batch_id FROM order_batch_purchases WHERE purchase_id=?)' : '') +
         ' ORDER BY order_date DESC,id DESC',
       ...[filter.supplierId, filter.purchaseId].filter((x): x is number => x !== undefined),
     )
-      .map((r) => this.view(r.id))
+      .flatMap((r) => {
+        const record = {
+          kind: 'order_batches.schedule', id: String(r.id), content: r.schedule,
+          problem: storedData.listedProblem(`订货单 ${r.number} 的到货安排`),
+        };
+        return storedData.readListed(this.store.db, record, () => readBatchSchedule(r.schedule, r.id)) ? [this.view(r.id)] : [];
+      })
       .filter((b) => b.progress.state !== '已到齐' && b.rows.length > 0);
   }
   /**

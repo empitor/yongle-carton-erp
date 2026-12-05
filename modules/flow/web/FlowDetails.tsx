@@ -1,6 +1,6 @@
 import { FINISHED_UNIT, finishedUnit, pageHref } from '../../core/shared/index';
 import { flowLists, flowStatusText, type ArrivalDaily, type DeliveryDaily, type FlowDocView, flowDocHref } from '../shared/index.js';
-import type { CatalogLists } from './lookups-api';
+import type { DeskData } from './lookups-api';
 import { RecordKit } from '../../core/web/index';
 import { flowStatusTone as toneForFlowStatus } from './status-tone';
 import { SalesParts } from '../../sales/web/index';
@@ -12,7 +12,7 @@ import CorrectionNote from './CorrectionNote';
 import { ArrivalSections, DeliverySections, handler } from './FlowDocSections';
 
 /** 详情要对照的档案（显示名称、单号、单位用）：单据页读的全部清单，AI 导入的到货单只读了到货要的几份 */
-type DetailData = Partial<CatalogLists>;
+type DetailData = Partial<DeskData>;
 /** 到货单、送货单在台账里的样子（flow-api.ts 的 readFlowRecord 读的）：验收入库、每行的进度和流水 */
 export type FlowRecord = ArrivalDaily | DeliveryDaily;
 type DetailProps = { doc: FlowDocView; data: DetailData; record?: FlowRecord };

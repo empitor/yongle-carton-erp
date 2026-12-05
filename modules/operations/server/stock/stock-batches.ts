@@ -18,7 +18,6 @@ type Entry = ReturnType<typeof stockBatches>['entries'][number];
 type Movement = {
   id: string;
   seq: number;
-  createdAt: string;
   date: string;
   delta: number;
   action: string;
@@ -36,7 +35,6 @@ function positiveIds(list: Iterable<string | number | null>): number[] {
 const movementRow = rows.stock_movements.pick({
   seq: true,
   id: true,
-  created_at: true,
   date: true,
   delta_units: true,
   action: true,
@@ -54,12 +52,11 @@ function movementsOf(store: Store, stockId: number) {
   return many(
     store.db,
     movementRow,
-    'SELECT seq,id,created_at,date,delta_units,action,source_kind,source_id,customer_order_id,notes,actor_name FROM stock_movements WHERE item_id=? ORDER BY created_at,seq',
+    'SELECT seq,id,date,delta_units,action,source_kind,source_id,customer_order_id,notes,actor_name FROM stock_movements WHERE item_id=? ORDER BY seq',
     stockId,
   ).map((r): Movement => ({
     id: r.id,
     seq: r.seq,
-    createdAt: r.created_at,
     date: r.date,
     delta: r.delta_units,
     action: r.action,

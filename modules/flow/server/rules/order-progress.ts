@@ -8,13 +8,14 @@ import { effectiveOrder } from '../../../sales/shared/index.js';
 import type { FlowDocView } from '../../shared/index.js';
 import { stockLedger } from '../../../operations/server/index.js';
 import { syncReceivedUnits } from './receipt-events.js';
+import { rebuildTaskProgress } from '../documents/task-progress.js';
 import type { FlowCommands } from '../documents/base.js';
 
 const { rebalanceMovements } = stockLedger;
 
 /*
  * 订单的生产中、待发货、已发货由有效单据派生（docs/业务规则.md“派生的状态要重算”）：按生产任务、完工、送货重算订单状态，
- * 删了记录以后（删除引擎）连同已到货、库存结余、订单合计一起重算。
+ * 删了记录以后（删除引擎）连同已到货、生产任务完工进度缓存、库存结余、订单合计一起重算。
  */
 
 type Task = FlowDocView<'task'>;
@@ -109,9 +110,13 @@ function producedEnough(flow: FlowCommands, orderId: number, productId: number, 
   const made = [...tasks.values()].reduce((n, t) => n + quantityUnits(t.completed || '0'), 0);
   return made >= need;
 }
-/** 删了记录以后（删除引擎）：已到货、库存流水的前后结余、订单合计全部重算，订单状态按 refreshOrderProgress 重算。 */
+/**
+ * 删了记录以后（删除引擎，和删除同一事务）：已到货、生产任务的完工进度缓存、库存流水的前后结余、订单合计全部重算，
+ * 订单状态按 refreshOrderProgress 重算。
+ */
 export function recomputeAfterMaintenance(flow: FlowCommands, affectedOrders?: number[]) {
   syncReceivedUnits(flow.store, true);
+  rebuildTaskProgress(flow.store);
   rebalanceMovements(flow.store, (name) => {
     throw new AppError(
       '库存改回后“' +

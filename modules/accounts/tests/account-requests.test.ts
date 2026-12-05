@@ -270,7 +270,7 @@ test('管理员不能给自己生成临时密码，命令行找回可以，且�
     assert.equal((await s.send('/auth/users/' + state.actor.id + '/password', {}, s.admin)).status, 409);
     await s.login('虚构管理员', adminPassword);
 
-    const temporary = s.auth.resetPassword('虚构管理员');
+    const temporary = await s.auth.resetPassword('虚构管理员');
     assert.equal((await s.send('/auth/state', undefined, s.admin)).status, 200);
     const cookie = await s.login('虚构管理员', temporary);
     const locked = await read(s.send('/auth/state', undefined, cookie), authStateSchema);

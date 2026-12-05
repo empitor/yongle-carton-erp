@@ -7,8 +7,9 @@ import { isJsonList, isJsonObject, textOf, type JsonObject, type ManagedModule }
 /** 可搜索选择器的一项：label 是名称或单号，hint 是名称后面的小字（规格、客户、日期这类能认出来的信息） */
 export type RefOption = { value: string; label: string; hint?: string; keywords?: string };
 /**
- * 编辑窗里关联字段的候选：客户、产品这些在编辑窗打开时按模块读一次（useRecordList）。
- * orderLines 按订单分组，purchaseLines 是全部采购单的明细。
+ * 编辑窗里关联字段的候选（useRecordRefs 读）：客户、产品、供应商、库存品在编辑窗打开时整类读一次；
+ * 订单、采购单、生产任务是最新的一页加当前选着的，在下拉里打字时再按单号搜。
+ * orderLines 按订单分组，purchaseLines 是读到的那些采购单的明细。
  */
 export type RecordRefs = {
   customers?: RefOption[];
@@ -37,10 +38,10 @@ export function recordStatus(module: string, record: JsonObject): string {
 export const recordLabel = (record: JsonObject | undefined) =>
   textOf(record?.number) || textOf(record?.name) || '没有单号';
 
-/** 编辑每个模块要读哪些关联的候选（自己模块的从列表里拿） */
+/** 编辑每个模块要读哪些关联的候选（产品的“附属于”选的是别的产品） */
 export const refModules: Record<string, readonly ManagedModule[]> = {
   orders: ['customers', 'products'],
-  products: ['customers'],
+  products: ['customers', 'products'],
   stock_items: ['products'],
   purchases: ['suppliers', 'orders', 'stock_items'],
   arrival: ['suppliers', 'stock_items', 'purchases'],
@@ -111,7 +112,7 @@ const orderLineOptions = (orders: readonly JsonObject[]) =>
 
 /**
  * 关联字段的候选：名称或单号做选项，后面小字带能认出来的信息（规格、客户、交期……），不带内部编号。
- * lists 是各模块 /management/records 的 records（自己模块的就是当前列表）。
+ * lists 是各模块读到的候选（记录显示用的 record）。
  */
 export function buildRefs(lists: Record<string, readonly JsonObject[]>): RecordRefs {
   const products = lists.products || [],

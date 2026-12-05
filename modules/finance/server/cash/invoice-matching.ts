@@ -87,7 +87,7 @@ function purchaseLineView(l: PurchaseLine) {
 
 /**
  * 应付一行的三单匹配：采购、到货（事件快照）、发票的数量和金额，各自对比；released 扣掉红票冲掉的部分。
- * 到货快照读不出来的，到货数量当没有（base/unreadable.ts 记一次出错记录）
+ * 到货快照读不出来的，到货数量当没有（core 的 storedData 记一次出错记录）
  */
 function threeWay(
   db: DatabaseSync,

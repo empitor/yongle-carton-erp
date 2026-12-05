@@ -1,14 +1,11 @@
 import { z } from 'zod';
-import { call, readEventStream, responseData, tokenRequest, uploadFile } from '../../core/web/index';
+import { call, uploadFile } from '../../core/web/index';
 import { AI_HTTP_TIMEOUT_MS, type AiProgress } from '../../ai/shared/index';
 import {
   aiProgressSchema,
   importWorkspaceViewSchema,
-  type ArrivalSource,
   type ImportPreview,
   type ImportsApi,
-  type ImportWorkspaceView as Workspace,
-  type workspaceEnqueueSchema,
 } from '../shared/index';
 import type { FileMode } from './fileStatus';
 
@@ -16,7 +13,7 @@ import type { FileMode } from './fileStatus';
  * AI 导入工作区的请求（/api/ai/imports 下），页面和 hook 都从这里发，不自己拼地址。
  * 按接口表（modules/import/shared/imports-api.ts）经 call({ aiToken }) 发：写入带工作区自己的页面凭证
  * （列表回答里的 csrfToken，放在请求头 X-ERP-AI-Token），读不要凭证。
- * 识别边算边推进度，回的是事件流，call 只读 JSON，这两处（streamRequest）直接经 tokenRequest 发、按事件流读。
+ * 识别边算边推进度：同样按表经 call({ aiToken, events }) 发，回的事件流由它读，progress 交给调用方给的 onProgress。
  * 每次请求等到 AI_HTTP_TIMEOUT_MS 为止。
  */
 
@@ -39,12 +36,13 @@ const imports = ({ token = '', signal, failure = '操作失败' }: Options = {})
 /** 识别的事件流没读到结果就断了：服务器那边可能已经存了，让人重新加载看 */
 const recognitionInterrupted = '流式响应中断，没收到完整识别结果；请重新加载确认状态';
 /** 识别（流式）：progress 交给 onProgress，只认收到 result 才算完成 */
-async function streamRequest<T>(url: string, token: string, body: unknown, onProgress: (p: AiProgress) => void) {
-  const r = await tokenRequest(url, token, body, limit());
-  if (r.ok && r.headers.get('content-type')?.includes('text/event-stream'))
-    return readEventStream<T>(r, (event, data) => showProgress(event, data, onProgress), recognitionInterrupted);
-  return responseData<T>(r, '操作失败');
-}
+const recognizing = (token: string, onProgress: (p: AiProgress) => void) =>
+  call<ImportsApi>({
+    aiToken: token,
+    failure: '操作失败',
+    signal: limit(),
+    events: { onEvent: (event, data) => showProgress(event, data, onProgress), interrupted: recognitionInterrupted },
+  });
 /** 进度只用来显示：认不出的那一条不显示，不挡识别 */
 function showProgress(event: string, data: unknown, onProgress: (p: AiProgress) => void) {
   if (event !== 'progress') return;
@@ -74,13 +72,13 @@ export const workspaceAction = <A extends WorkspaceAction>(token: string, id: st
 export const analyzeWorkspace = (
   token: string,
   id: string,
-  body: z.input<typeof workspaceEnqueueSchema> & { force?: boolean },
+  body: Omit<ImportsApi['POST /ai/imports/:id/analyze']['body'], 'stream'>,
   onProgress: (p: AiProgress) => void,
-) => streamRequest<Workspace>(base + '/' + id + '/analyze', token, { ...body, stream: true }, onProgress);
+) => recognizing(token, onProgress)('POST /ai/imports/:id/analyze', { params: { id }, body: { ...body, stream: true } });
 
 /** 到货单识别（流式），回到货原件的识别记录；force 为真时覆盖已有结果 */
 export const recognizeArrivalFile = (token: string, id: string, force: boolean, onProgress: (p: AiProgress) => void) =>
-  streamRequest<ArrivalSource>(base + '/' + id + '/arrival/recognize', token, { stream: true, force }, onProgress);
+  recognizing(token, onProgress)('POST /ai/imports/:id/arrival/recognize', { params: { id }, body: { stream: true, force } });
 
 /**
  * 导入订单的预览（按这一版识别结果生成），和按预览正式导入（带回预览的识别版本和摘要，预览以后数据变了会被拒）。

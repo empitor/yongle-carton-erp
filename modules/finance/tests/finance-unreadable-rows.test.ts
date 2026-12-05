@@ -1,5 +1,5 @@
 // 财务自己存的 JSON（账期约定、往来的账期快照、事件快照、记账模板）有一条结构对不上时：列表跳过那一条、
-// 别的照常，下一个财务请求补扫时记进出错记录，写明是哪一条（base/unreadable.ts）。结账检查那一行照旧拦着。
+// 别的照常，下一个财务请求补扫时记进出错记录，写明是哪一条（core 的 storedData）。结账检查那一行照旧拦着。
 // 全部是虚构数据，只用内存库；坏记录用 SQL 直接改出来
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -61,6 +61,29 @@ test('账期列表：一个单位的约定读不出来，列表跳过它、别�
   });
   assert.equal(logged.length, 1);
   assert.match(logged[0], /虚构客户（编号 1）的账期约定读不出来/);
+});
+
+test('账期列表：读不出来的那条不算进总条数，翻页不少一条；第一次碰上和以后再打开一样', () => {
+  const logged = withStore((s) => {
+    newSettings(s);
+    const parties = new FinanceParties(s);
+    parties.saveTerms(maker, { kind: 'customer', partyId: 1, termType: 'days', termDays: 30, requestId: 'c' });
+    parties.saveTerms(maker, { kind: 'supplier', partyId: 1, termType: 'days', termDays: 60, requestId: 's' });
+    s.db.prepare(`UPDATE fin_party_terms SET options='[]' WHERE kind='customer'`).run();
+    for (const time of ['第一次', '再打开']) {
+      const page = parties.terms(maker, { page: 1, pageSize: 1 });
+      assert.deepEqual(
+        { rows: page.rows.map((r) => r.kind), filteredRecords: page.filteredRecords },
+        { rows: ['supplier'], filteredRecords: 1 },
+        time,
+      );
+      assert.equal(parties.terms(maker, { page: 2, pageSize: 1 }).page, 1, time + '：没有第二页');
+    }
+    // 在库里改好以后又算进来（还没记进出错记录就改好了，不再记）
+    s.db.prepare(`UPDATE fin_party_terms SET options='{}' WHERE kind='customer'`).run();
+    assert.equal(parties.terms(maker, { page: 1, pageSize: 1 }).filteredRecords, 2);
+  });
+  assert.deepEqual(logged, []);
 });
 
 test('现结优惠和收付款自动分配：往来的账期快照读不出来，优惠列表跳过它，自动分配照分、只是不给优惠', () => {

@@ -2,7 +2,7 @@ import { fieldRegistry, quantityString } from '../../core/shared/index';
 import '../../sales/shared/index.js';
 import { operationsForFlow } from '../../operations/shared/index.js';
 import { flowLists, type ArrivalDaily, type DeliveryDaily, type FlowDocView } from '../shared/index.js';
-import type { CatalogLists } from './lookups-api';
+import type { DeskData } from './lookups-api';
 import { Facts, Section } from '../../core/web/index';
 import { ArrivalLines, DeliveryLines } from './DocLines';
 import { flowSourceFileUrl } from './flow-api';
@@ -14,7 +14,7 @@ import { flowSourceFileUrl } from './flow-api';
  */
 
 /** 详情要对照的档案（补采购单号、订单号用） */
-type DetailData = Partial<CatalogLists>;
+type DetailData = Partial<DeskData>;
 /** 单据带着的一笔库存流水：库里 stock_movements 的一行（列名是库里的） */
 type MovementCells = { readonly [column: string]: string | number | null };
 /** 列出来的一笔流水：流水本身，和它是哪个库存品、什么单位 */

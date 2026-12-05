@@ -4,7 +4,6 @@ import type { CatalogReaders } from '../../core/web/index';
 
 type CatalogLists = {
   tasks: FlowDocView<'task'>[];
-  productions: FlowDocView<'production'>[];
   pendingDeliveries: FlowDocView<'delivery'>[];
 };
 
@@ -15,8 +14,8 @@ const ofKind =
     docs.filter((d): d is FlowDocView<K> => d.kind === kind);
 
 export const flowCatalog: CatalogReaders<CatalogLists> = {
-  tasks: (scope) => readFlowCatalog({ kind: 'task', ...scope }).then(ofKind('task')),
-  productions: (scope) => readFlowCatalog({ kind: 'production', ...scope }).then(ofKind('production')),
+  // 没做完的生产任务（单据页生产任务“待处理”同一个口径）：登记完工、挂任务的下拉只要这些，已挂着的按编号补读（lookup-refs.ts）
+  tasks: (scope) => readFlowCatalog({ kind: 'task', scope: 'open', ...scope }).then(ofKind('task')),
   pendingDeliveries: (scope) =>
     readFlowCatalog({ kind: 'delivery', status: 'draft', ...scope }).then(ofKind('delivery')),
 };

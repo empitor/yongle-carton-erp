@@ -1,5 +1,5 @@
 // 库存全库一致性核对（modules/flow/server/rules/inventory-check.ts，系统体检 system.check 用）：
-// 照常办过到货、退货及撤销退货、撤销到货、更正到货、送货及撤销、待送货、取消的一套数据不报；直接改库造的四种对不上各自报出，
+// 照常办过到货、退货及撤销退货、撤销到货、更正到货、送货及撤销、待送货、取消的一套数据不报；直接改库造的六种对不上和几种读不出来的内容各自报出，
 // 说法里是单号、库存品名称和数量，不带内部编号。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,11 +41,13 @@ function world() {
 
 const nothing: string[] = [];
 
-test('照常办过的到货、退货、撤销、更正、送货、待送货和取消：四项核对都不报', () => {
+test('照常办过的到货、退货、撤销、更正、送货、待送货和取消：七项核对都不报', () => {
   const w = world();
   try {
     assert.deepEqual(inventoryConsistency(w.store), {
-      reversedNotZero: nothing, pendingWithMovements: nothing, ledgerMismatches: nothing, receivedMismatches: nothing, unfinished: nothing,
+      reversedNotZero: nothing, pendingWithMovements: nothing, effectiveWithReversals: nothing, orphanMovements: nothing,
+      ledgerMismatches: nothing, receivedMismatches: nothing, taskProgressMismatches: nothing, unfinished: nothing,
+      unreadableDocuments: nothing,
     });
   } finally {
     w.store.close();
@@ -80,6 +82,39 @@ test('待入库的单据记了流水：报单号、笔数和库存品；只列�
       '到货单 ' + w.loose.number + '（待入库）不该有流水，现在记了 1 笔（' + w.raw.name + '）',
     ]);
     assert.equal(found.reversedNotZero.length, 0);
+  } finally {
+    w.store.close();
+  }
+});
+
+test('已入库的单据名下记了冲回流水：报单号、笔数和库存品', () => {
+  const w = world();
+  try {
+    // 已撤销的到货单那笔冲回改挂到照常入库的到货单名下
+    w.store.db
+      .prepare('UPDATE stock_movements SET source_id=? WHERE source_kind=? AND source_id=?')
+      .run(String(w.loose.id), movementSource.reversal, String(w.second.id));
+    const found = inventoryConsistency(w.store);
+    assert.deepEqual(found.effectiveWithReversals, [
+      '到货单 ' + w.loose.number + '（已入库）名下不该有冲回流水，现在记了 1 笔（' + w.raw.name + '）',
+    ]);
+    assert.equal(found.pendingWithMovements.length, 0);
+  } finally {
+    w.store.close();
+  }
+});
+
+test('流水挂在已不存在的单据、采购退货上或没挂编号：按库存品报笔数和净额', () => {
+  const w = world();
+  try {
+    w.store.db.prepare('UPDATE stock_movements SET source_id=NULL WHERE source_kind=? AND source_id=?')
+      .run(movementSource.arrival, String(w.loose.id));
+    w.store.db.prepare("UPDATE stock_movements SET source_id='999999' WHERE source_kind=? AND source_id=? AND action='out'")
+      .run(movementSource.purchaseReturn, String(w.back.id));
+    assert.deepEqual(inventoryConsistency(w.store).orphanMovements, [
+      w.raw.name + '有 1 笔流水挂在已不存在的单据上（合计 +30 张）',
+      w.raw.name + '有 1 笔流水挂在已不存在的采购退货上（合计 -50 张）',
+    ]);
   } finally {
     w.store.close();
   }
@@ -127,6 +162,37 @@ test('有到货单内容读不出来：已到货这项报“没做完”并写�
     ]);
     assert.equal(found.receivedMismatches.length, 0);
     assert.equal(found.ledgerMismatches.length, 1);
+  } finally {
+    w.store.close();
+  }
+});
+
+test('有采购退货内容读不出来：已到货这项报“没做完”并写明是哪张退货', () => {
+  const w = world();
+  try {
+    const kept = new flowActions.PurchaseReturns(w.store).create(clerk, {
+      arrivalId: w.first.id, date: '2026-10-12', reason: '虚构破损', requestId: randomUUID(), lines: [{ lineIndex: 0, quantity: '10' }],
+    });
+    w.store.db.prepare("UPDATE purchase_returns SET document=json_set(document,'$.lines[0].quantity','虚构坏数') WHERE id=?").run(kept.id);
+    const found = inventoryConsistency(w.store);
+    assert.deepEqual(found.unfinished, [
+      '库存一致性核对没做完：采购退货 ' + kept.number + ' 的内容读不出来，采购已到货没有核对',
+    ]);
+    assert.equal(found.receivedMismatches.length, 0);
+  } finally {
+    w.store.close();
+  }
+});
+
+test('对不上的采购明细内容读不出来：已到货这项报“没做完”和几条采购明细，不笼统说“采购明细或采购退货”', () => {
+  const w = world();
+  try {
+    w.store.db
+      .prepare("UPDATE purchase_lines SET received_units=received_units+1000,document=json_set(document,'$.name',1) WHERE id=?")
+      .run(w.p.purchase.lines[0].id);
+    const found = inventoryConsistency(w.store);
+    assert.deepEqual(found.unfinished, ['库存一致性核对没做完：有 1 条采购明细的内容读不出来，采购已到货没有核对']);
+    assert.equal(found.receivedMismatches.length, 0);
   } finally {
     w.store.close();
   }

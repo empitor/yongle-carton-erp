@@ -115,7 +115,7 @@ export class FinanceEvents {
 
   /**
    * 补扫一批（一个写事务）：最多 BATCH_SIZE 条来源、BATCH_SIZE 条被删的来源；扫满了 remaining 是 true，再调一次接着扫。
-   * 先对照（不读内容），挑出的来源再按批读原文；内容读不出来的来源跳过（unreadable.ts），读出来以后的步骤出错照常抛、整批回滚。
+   * 先对照（不读内容），挑出的来源再按批读原文；内容读不出来的来源跳过（core 的 storedData），读出来以后的步骤出错照常抛、整批回滚。
    * 审计记的是 actor（发起这次读取或补扫的人）；财务未启用时什么都不做。
    * returns 是这次补扫要看的采购退货（catch-up.ts 和 pending 共用一次读取）；不给就现读。
    */

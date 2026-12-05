@@ -91,6 +91,12 @@ export function referencingDocuments(
   return found.map((r) => r.id);
 }
 
+/** 单号里含这段文字的这类单据（含已办完、归档的），最近的在前，最多 limit 张：下拉里按单号找已办完的单据 */
+export function documentsByNumber(store: Store, kind: FlowKind, text: string, limit: number) {
+  const sql = 'SELECT id FROM flow_documents WHERE kind=? AND instr(lower(number),lower(?))>0 ORDER BY id DESC LIMIT ?';
+  return many(store.db, idRow, sql, kind, text, limit).map((r) => r.id);
+}
+
 /**
  * 到货单（含归档的）的单号、状态和锁没锁（已确认、取消、撤销的不能再改），按编号批量取：
  * 识别导入的文件列表、换识别类型前看锁没锁用。找不到的不在结果里。

@@ -1,6 +1,7 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
-import { count, many, one, parsePaging, type Actor } from '../../../core/server/index.js';
+import type { DatabaseSync } from 'node:sqlite';
+import { count, many, one, parsePaging, storedData, type Actor } from '../../../core/server/index.js';
 import { accountCodeSchema, centsSchema, partyTaxRate, requestIdSchema, storedTaxModes, termTypes, versionSchema } from '../../shared/index.js';
 import { dateSchema, today } from '../../../core/shared/index.js';
 import { FinanceService } from '../ledger/finance-service.js';
@@ -15,7 +16,7 @@ import {
   termOptions,
   termsSnapshotText,
 } from './terms.js';
-import { edit, entry, id, label, money, pageQuery, request, row } from '../base/query.js';
+import { edit, entry, id, label, money, pageQuery, readablePageQuery, request, row } from '../base/query.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite, requirePartyName } from '../base/core.js';
 import { financeFacts } from '../../../finance-facts/server/index.js';
 import { financeTemplate } from '../base/template.js';
@@ -25,7 +26,6 @@ import { agingBucket, allocationSum, obligationBaseDate, openItems } from './obl
 import { obligationList } from './obligation-list.js';
 import { expectRow, openItemRow } from '../base/finance-rows.js';
 import { readFinanceSettings } from '../base/settings.js';
-import { readOrSkip } from '../base/unreadable.js';
 
 const partyKind = z.enum(partyKinds);
 const kind = z.enum(obligationKinds);
@@ -68,6 +68,22 @@ const withOptions = <T extends { kind: string; party_id: string; options: string
   ...t,
   options: readTermOptions(t.options, `fin_party_terms.options（${t.kind} ${t.party_id}）`),
 });
+/** 列表读不出来时略过的记录（core 的 storedData）：编号是“种类:单位编号” */
+const TERMS_RECORD = 'fin_party_terms.options';
+const termsRecord = (t: { kind: string; party_id: string; options: string }) =>
+  ({ kind: TERMS_RECORD, id: t.kind + ':' + t.party_id, content: t.options });
+/** 已知读不出来、约定还是原样的账期（“种类:单位编号”），列表在 SQL 里排除 */
+function skippedTerms(db: DatabaseSync) {
+  return storedData.skippedKeys(db, [TERMS_RECORD], (keys) =>
+    many(
+      db,
+      rows.fin_party_terms.pick({ kind: true, party_id: true, options: true }),
+      `SELECT kind,party_id,options FROM fin_party_terms WHERE ?||kind||':'||party_id IN (SELECT value FROM json_each(?))`,
+      TERMS_RECORD + ':',
+      JSON.stringify(keys),
+    ).map(termsRecord),
+  ).map((key) => key.slice(TERMS_RECORD.length + 1));
+}
 /** 账龄逐笔一行：往来加截至那天的余额、红字冲销待记账、账龄天数、离到期几天、分到哪一档 */
 const agingRow = rows.fin_obligations.extend({
   balance: z.number(),
@@ -144,28 +160,30 @@ export class FinanceParties extends FinanceService {
     const q = z
       .object({ kind: partyKind.optional(), partyId: z.string().max(100).optional() })
       .parse(raw);
+    const db = this.store.db;
+    // 已知读不出来的约定按“种类:单位编号”在 SQL 里排除，总条数也不算它们
     const listSql = `SELECT t.*,coalesce((SELECT sum(o.amount_cents-${allocationSum('a.obligation_id=o.id', true)})
       FROM fin_obligations o LEFT JOIN fin_vouchers v ON v.id=o.voucher_id
       WHERE o.kind='receivable' AND o.party_id=t.party_id AND (o.opening_id IS NOT NULL OR v.status='posted')),0) AS receivable
-      FROM fin_party_terms t WHERE (? IS NULL OR t.kind=?) AND (? IS NULL OR t.party_id=?)`;
-    const listValues = [q.kind ?? null, q.kind ?? null, q.partyId ?? null, q.partyId ?? null];
-    const page = pageQuery(raw, {
-      count: () => count(this.store.db, 'SELECT count(*) FROM (' + listSql + ')', ...listValues),
-      read: (oldest, limit, offset) => many(
-        this.store.db, termsListRow,
+      FROM fin_party_terms t WHERE (? IS NULL OR t.kind=?) AND (? IS NULL OR t.party_id=?)
+      AND t.kind||':'||t.party_id NOT IN (SELECT value FROM json_each(?))`;
+    const listValues = (skipped: string[]) =>
+      [q.kind ?? null, q.kind ?? null, q.partyId ?? null, q.partyId ?? null, JSON.stringify(skipped)];
+    // 列表上要显示现结优惠、利息、保证金，约定和读一个单位一样解析好给页面；读不出来的那个单位先略过（core 的 storedData）
+    return readablePageQuery(raw, {
+      skipped: () => skippedTerms(db),
+      count: (skipped) => count(db, 'SELECT count(*) FROM (' + listSql + ')', ...listValues(skipped)),
+      read: (skipped, oldest, limit, offset) => many(
+        db, termsListRow,
         'SELECT * FROM (' + listSql + ') ' +
           (oldest ? 'ORDER BY party_id ASC' : 'ORDER BY party_id DESC') + ' LIMIT ? OFFSET ?',
-        ...listValues, limit, offset,
+        ...listValues(skipped), limit, offset,
       ),
+      view: (t) => {
+        const problem = storedData.listedProblem(`${t.party_name}（编号 ${t.party_id}）的账期约定`);
+        return storedData.readOrSkip(db, { ...termsRecord(t), problem }, () => withOptions(t));
+      },
     });
-    // 列表上要显示现结优惠、利息、保证金，约定和读一个单位一样解析好给页面；读不出来的那个单位先略过（base/unreadable.ts）
-    const listed = page.rows.flatMap((t) => {
-      const record = { kind: 'fin_party_terms.options', id: t.kind + ':' + t.party_id, number: null, content: t.options };
-      const label = `${t.party_name}（编号 ${t.party_id}）的账期约定`;
-      const read = readOrSkip(this.store.db, { ...record, label }, () => withOptions(t));
-      return read ? [read] : [];
-    });
-    return { ...page, rows: listed };
   }
 
   create(actor: Actor | null, raw: unknown) {

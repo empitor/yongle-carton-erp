@@ -1,11 +1,12 @@
 import { fieldRegistry } from '../../core/shared/index.js';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { deliveryBlockers, deliveryCandidates } from '../shared/index.js';
 import { formatStockSize } from '../../operations/shared/index.js';
 import { FormField, FormSection } from '../../core/web/index';
 import DeliveryBlockers from './DeliveryBlockers';
 import DeliveryLineRows from './DeliveryLineRows';
 import { BlockedStock, DeliveryStockChoices } from './DeliveryStockChoices';
+import { useOrderSearch, withFound } from './lookup-refs';
 import { describeStock, seedLine, type DeliveryEditing, type DeliveryFormData, type DeliveryPick, type StockItem } from './delivery-stock';
 import '../../sales/shared/index.js';
 
@@ -27,6 +28,9 @@ export default function DeliveryStockPicker({
 }) {
   const [search, setSearch] = useState('');
   const customerId = value.customerId;
+  // 订单只有没发完的（和这张单原来挂的）；超订单补送已发完的订单要按单号找
+  const orderSearch = useOrderSearch(value.allowOverdelivery ? customerId : null);
+  const orders = withFound(orderSearch.found, data.orders);
   const all = data.items.filter((i) => i.kind === 'finished' && !i.archived);
   const products = new Map(data.products.map((p) => [p.id, p]));
   const productOf = (item: StockItem) => (item.productId == null ? undefined : products.get(item.productId));
@@ -37,7 +41,7 @@ export default function DeliveryStockPicker({
       .includes(search.toLowerCase()),
   );
   const lines = value.lines.filter((l) => l.stockId != null);
-  const candidates = (item: StockItem) => deliveryCandidates(item, customerId, data.orders, value.allowOverdelivery);
+  const candidates = (item: StockItem) => deliveryCandidates(item, customerId, orders, value.allowOverdelivery);
   const pick: DeliveryPick = {
     lines,
     candidates,
@@ -48,7 +52,7 @@ export default function DeliveryStockPicker({
   const eligible = rows.filter((i) => customerId && i.balanceUnits > 0 && candidates(i).length > 0);
   // 有库存、这个客户也有订单在等，却对不上的（没写单位、规格不一致……）
   const blockers = customerId
-    ? all.filter((i) => i.balanceUnits > 0).flatMap((i) => deliveryBlockers(i, data.orders, customerId))
+    ? all.filter((i) => i.balanceUnits > 0).flatMap((i) => deliveryBlockers(i, orders, customerId))
     : [];
   const shown = rows.filter((i) => isSelected(i) || eligible.includes(i));
   const blocked = rows.filter((i) => !shown.includes(i));
@@ -90,17 +94,42 @@ export default function DeliveryStockPicker({
           />
           {lines.length > 0 && <DeliveryLineRows pick={pick} pickedItems={pickedItems} />}
           {blocked.length > 0 && (
-            <BlockedStock blocked={blocked} candidates={candidates} orders={data.orders} customerId={customerId} />
+            <BlockedStock blocked={blocked} candidates={candidates} orders={orders} customerId={customerId} />
           )}
         </>
       )}
-      <Overdelivery value={value} change={change} />
+      <Overdelivery value={value} change={change}>
+        {customerId && (
+          <FormField
+            label="补送已发完的订单"
+            hint={
+              orderSearch.searching
+                ? '正在找…'
+                : orderSearch.count === null
+                  ? '没发完的订单已经在上面；补送已发完的，打订单号找'
+                  : '找到 ' + orderSearch.count + ' 张，有库存的成品列在上面'
+            }
+          >
+            <input
+              aria-label="按订单号找已发完的订单"
+              placeholder="订单号、品名"
+              value={orderSearch.text}
+              onChange={(e) => orderSearch.setText(e.currentTarget.value)}
+            />
+          </FormField>
+        )}
+      </Overdelivery>
     </FormSection>
   );
 }
 
 /** 超订单数量发货（特殊情况）：勾上要写原因，服务端还要有效的超级管理员；仍不能超库存。安排送货和更正送货单共用 */
-export function Overdelivery({ value, change }: { value: OverdeliveryFields; change: (patch: Partial<OverdeliveryFields>) => void }) {
+export function Overdelivery({ value, change, children }: {
+  value: OverdeliveryFields;
+  change: (patch: Partial<OverdeliveryFields>) => void;
+  /** 勾上以后另外要填的（安排送货时按单号找已发完的订单） */
+  children?: ReactNode;
+}) {
   return (
     <details className="line-card-more">
       <summary>超订单数量发货（特殊情况）</summary>
@@ -122,6 +151,7 @@ export function Overdelivery({ value, change }: { value: OverdeliveryFields; cha
             />
           </FormField>
         )}
+        {value.allowOverdelivery && children}
       </div>
     </details>
   );

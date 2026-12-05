@@ -22,6 +22,7 @@ export default function DataManagementRecordDialog({
   sameName = false,
   fieldErrors = {},
   refs,
+  searchRef,
   save,
   close,
 }: {
@@ -39,6 +40,8 @@ export default function DataManagementRecordDialog({
   fieldErrors?: Record<string, string>;
   /** 关联字段的候选（客户、产品、订单……），还在读是 null */
   refs: RecordRefs | null;
+  /** 在订单、生产任务、采购明细的下拉里打字：按单号到服务端搜 */
+  searchRef?: (kind: keyof RecordRefs, text: string) => void;
   save: () => void;
   close: () => void;
 }) {
@@ -101,6 +104,7 @@ export default function DataManagementRecordDialog({
           module={module}
           record={record}
           refs={refs}
+          searchRef={searchRef}
           errors={fieldErrors}
         />
       </div>

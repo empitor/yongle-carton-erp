@@ -3,6 +3,7 @@ import { priceBases, priceBasisNames, quantityString, RAW_UNIT } from '../../cor
 import { FormField, FormSection, RowDelete } from '../../core/web/index';
 import type { readCatalog } from './lookups-api';
 import { AddRow } from './CorrectionParts';
+import { usePurchaseSearch, withFound } from './lookup-refs';
 import Select from './Select';
 import { dateInput } from './form-inputs';
 import { newCorrectionRow, type CorrectionHead, type CorrectionRow, type PriceBasis } from './arrival-correction';
@@ -38,11 +39,14 @@ export default function ArrivalCorrectionAdmin({
   busy: boolean;
 }) {
   const raw = catalog.items.filter((s) => s.kind === 'raw');
-  const purchaseLines = purchaseChoices(catalog, head.supplierId);
+  // 下拉里只有没到齐的采购单（和原单挂着的）；换挂到已到齐的要打采购单号找
+  const search = usePurchaseSearch(head.supplierId);
+  const purchaseLines = purchaseChoices(withFound(search.found, catalog.purchases), head.supplierId);
+  const searchHint = search.searching ? '正在找…' : search.count === null ? undefined : '按单号找到 ' + search.count + ' 张';
   return (
     <FormSection
       title="管理员还能改"
-      hint="改了这里的内容也是撤销原单、另出一张更正后的到货单，库存按净变化调整"
+      hint="改了这里的内容也是撤销原单、另出一张更正后的到货单，库存按净变化调整；采购明细只列没到齐的，打采购单号能找到已到齐的"
       columns={4}
       extra={
         <AddRow busy={busy} add={() => setRows([...rows, newCorrectionRow()])}>
@@ -63,14 +67,15 @@ export default function ArrivalCorrectionAdmin({
       />
       {rows.map((r, i) => (
         <AdminRow key={i} r={r} i={i} raw={raw} purchaseLines={purchaseLines} patch={patch}
+          search={search.setText} searchHint={searchHint}
           blocked={busy || rows.length === 1} remove={() => setRows(rows.filter((_, j) => j !== i))} />
       ))}
     </FormSection>
   );
 }
 
-function purchaseChoices(catalog: AdminCatalog, supplierId: CorrectionHead['supplierId']) {
-  return catalog.purchases
+function purchaseChoices(purchases: AdminCatalog['purchases'], supplierId: CorrectionHead['supplierId']) {
+  return purchases
     .filter((p) => p.supplierId === supplierId)
     .flatMap((p) =>
       p.lines.map((x) => ({
@@ -82,8 +87,9 @@ function purchaseChoices(catalog: AdminCatalog, supplierId: CorrectionHead['supp
     );
 }
 
-function AdminRow({ r, i, raw, purchaseLines, patch, blocked, remove }: {
+function AdminRow({ r, i, raw, purchaseLines, patch, search, searchHint, blocked, remove }: {
   r: CorrectionRow; i: number; raw: AdminCatalog['items']; purchaseLines: ReturnType<typeof purchaseChoices>;
+  search(text: string): void; searchHint?: string;
   patch(index: number, next: Partial<CorrectionRow>): void; blocked: boolean; remove(): void;
 }) {
   return (
@@ -114,6 +120,8 @@ function AdminRow({ r, i, raw, purchaseLines, patch, blocked, remove }: {
           value={r.purchaseLineId}
           options={purchaseLines}
           empty="不挂采购单"
+          hint={searchHint}
+          onSearch={search}
           onChange={(purchaseLineId) => {
             const pl = purchaseLines.find((x) => x.id === purchaseLineId);
             patch(i, {

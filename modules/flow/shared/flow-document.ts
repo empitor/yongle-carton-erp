@@ -38,9 +38,14 @@ const correction = {
   replacedBy: id.optional(),
 };
 const lifecycle = { ...records, ...correction };
+/**
+ * 出库时间（confirm.ts 写的 ISO 时间）换算得出日期没有：列表按它算出库日（flow-list.ts 的 shipDate）。
+ * 换算不出的算单据内容坏了（读的时候不合结构），列表、汇总里略过、体检报出来，不让整个列表报错
+ */
+export const shipTimeReadable = (text: string) => !Number.isNaN(Date.parse(text));
 /** 送货单的出库（confirm.ts）、送达（FlowService.markDelivered）记录 */
 const shipping = {
-  shippedAt: z.string().optional(),
+  shippedAt: z.string().refine(shipTimeReadable, '出库时间换算不出日期').optional(),
   shippedBy: z.string().optional(),
   deliveredAt: z.string().optional(),
   deliveredBy: z.string().optional(),

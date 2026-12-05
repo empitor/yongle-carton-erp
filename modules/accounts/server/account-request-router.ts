@@ -4,7 +4,8 @@ import { ACCOUNT_NOTE_MAX, accountApplySchema, passwordForgotSchema, passwordHin
 import { HOUR_MS } from '../../core/shared/index.js';
 import { accountRows } from './account-db.js';
 import { authRoute, type AuthRoutesHost } from './auth-router.js';
-import { done, refuse, count, exists, one } from '../../core/server/index.js';
+import { visitorLane } from './hash-queue.js';
+import { done, refuse, count, exists, one, proxyIngress } from '../../core/server/index.js';
 
 /*
  * 不用登录的两个接口（/api/auth 下，接口表 modules/accounts/shared/account-api.ts）：申请账号、忘记密码。管理员处理申请在 account-router.ts。
@@ -18,10 +19,24 @@ const REQUEST_LIMITS = { applyPerHour: 5, forgotPerHour: 10, forgotPerName: 3, p
 const tooOften = '提交太频繁，请稍后再试，或直接联系管理员。';
 const accepted = { status: 202 };
 
+/**
+ * 申请账号收不收：待处理的太多、这个网段占满名额回拒绝；同名已在排队就不再收，也不覆盖（否则别人能改掉申请人自己设的密码），
+ * 回一样的话、不暴露谁申请过；能收回 undefined。算哈希前后各判一次
+ */
+function applyBlocked(auth: AuthRoutesHost, name: string, client: string) {
+  const waiting = count(auth.db, "SELECT COUNT(*) FROM account_requests WHERE kind='register'");
+  if (waiting >= PENDING_ACCOUNT_LIMIT) return refuse(429, '待处理的申请太多，请直接联系管理员。');
+  if (exists(auth.db, "SELECT 1 FROM account_requests WHERE kind='register' AND name=?", name)) return done;
+  // 同一网段最多占 3 个名额，少量地址占不满全局队列。
+  const mine = count(auth.db, "SELECT COUNT(*) FROM account_requests WHERE kind='register' AND client=?", client);
+  if (mine >= REQUEST_LIMITS.pendingPerNetwork) return refuse(429, tooOften);
+  return undefined;
+}
+
 export function accountRequestRouter(auth: AuthRoutesHost) {
   const router = Router();
   const on = authRoute(router);
-  on('POST /auth/apply', ({ body, req }) => {
+  on('POST /auth/apply', async ({ body, req }) => {
     if (req.headers['x-erp-auth-token'] !== auth.csrf) return refuse(403, '页面已过期，请刷新。');
     if (!auth.configured()) return refuse(409, '系统还没有管理员。');
     const input = accountApplySchema.safeParse(body);
@@ -29,16 +44,15 @@ export function accountRequestRouter(auth: AuthRoutesHost) {
     const client = auth.clientAddress(req);
     if (auth.submissions.hit('apply:' + client, REQUEST_LIMITS.applyPerHour, HOUR_MS)) return refuse(429, tooOften);
     auth.pruneRequests();
-    const waiting = count(auth.db, "SELECT COUNT(*) FROM account_requests WHERE kind='register'");
-    // 先判断再算哈希：算哈希很耗 CPU，不能让人靠提交申请拖慢系统。
-    if (waiting >= PENDING_ACCOUNT_LIMIT) return refuse(429, '待处理的申请太多，请直接联系管理员。');
-    // 同名已在排队就不再收，也不覆盖：否则别人能改掉申请人自己设的密码。回一样的话，不暴露谁申请过。
-    if (exists(auth.db, "SELECT 1 FROM account_requests WHERE kind='register' AND name=?", input.data.name)) return done;
-    // 同一网段最多占 3 个名额，少量地址占不满全局队列。
-    const mine = count(auth.db, "SELECT COUNT(*) FROM account_requests WHERE kind='register' AND client=?", client);
-    if (mine >= REQUEST_LIMITS.pendingPerNetwork) return refuse(429, tooOften);
-    const { salt, hash } = auth.hashPassword(input.data.password),
-      id = randomUUID();
+    // 先判断再算哈希：算哈希很耗 CPU，不能让人靠提交申请拖慢系统。算哈希和登录排同一道闸（从域名来的按网段排）
+    const blocked = applyBlocked(auth, input.data.name, client);
+    if (blocked) return blocked;
+    const lane = visitorLane(req, proxyIngress(req, auth.options.deployment), client);
+    const { salt, hash } = await auth.hashNewPassword(input.data.password, lane);
+    // 算的空当里别的申请可能占了名额、同名的可能已在排队：按现在的样子再判一次
+    const late = applyBlocked(auth, input.data.name, client);
+    if (late) return late;
+    const id = randomUUID();
     auth.db
       .prepare(
         "INSERT INTO account_requests(id,kind,name,note,salt,password_hash,client,created_at) VALUES(?,'register',?,?,?,?,?,?)",

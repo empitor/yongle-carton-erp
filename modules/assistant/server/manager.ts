@@ -3,7 +3,7 @@ import { rows } from '../schema/rows.js';
 // 对外给出会话的增删查、一轮对话（chat，各阶段在 chat/ 下）、确认卡片的改选、确认和拒绝。
 import { randomUUID } from 'node:crypto';
 import type { Actor, Store } from '../../core/server/index.js';
-import { AppError, many, viaEntry } from '../../core/server/index.js';
+import { AppError, many, requireSignedIn, viaEntry } from '../../core/server/index.js';
 import { AUDIT_SOURCE } from '../../core/shared/index.js';
 import type { AiSettingsManager, PromptPresetManager } from '../../ai/server/index.js';
 import type { ImportExecutionService, ReceiptAi } from '../../import/server/index.js';
@@ -124,12 +124,8 @@ export class AssistantManager {
   speechAvailable() {
     return this.settings.status().ready;
   }
-  private require(who: Actor | null | undefined) {
-    if (!who) throw new AppError('请先登录管理账号。', 401);
-    return who;
-  }
   state(who: Actor | null | undefined): AssistantStateView {
-    const actor = this.require(who);
+    const actor = requireSignedIn(who);
     return {
       speechAvailable: this.speechAvailable(),
       // 思考档位按账号存，聊天时带 thinking 改
@@ -147,7 +143,7 @@ export class AssistantManager {
     };
   }
   create(who: Actor | null | undefined) {
-    const actor = this.require(who),
+    const actor = requireSignedIn(who),
       id = randomUUID(),
       now = new Date().toISOString();
     this.store.db
@@ -156,23 +152,23 @@ export class AssistantManager {
     return this.view(id, actor);
   }
   view(id: string, who: Actor | null | undefined): ThreadView {
-    return threadView(this, id, this.require(who));
+    return threadView(this, id, requireSignedIn(who));
   }
   clear(id: string, who: Actor | null | undefined) {
-    const actor = this.require(who);
+    const actor = requireSignedIn(who);
     this.conversations.clear(id, actor);
     void this.deleteRemoteFiles(actor);
     return this.view(id, actor);
   }
   removeThread(id: string, who: Actor | null | undefined) {
-    const actor = this.require(who);
+    const actor = requireSignedIn(who);
     this.conversations.removeThread(id, actor);
     void this.deleteRemoteFiles(actor);
   }
   /** 删一份附件：本地删掉，传到 DeepSeek 的那份跟着删。 */
   removeAttachment(id: string, who: Actor | null | undefined) {
     const removed = this.attachments.remove(id, who);
-    void this.deleteRemoteFiles(this.require(who));
+    void this.deleteRemoteFiles(requireSignedIn(who));
     return removed;
   }
   private remoteDeletion: Promise<unknown> = Promise.resolve();
@@ -213,7 +209,7 @@ export class AssistantManager {
     }
   }
   cancel(id: string, who: Actor | null | undefined) {
-    const actor = this.require(who);
+    const actor = requireSignedIn(who);
     this.conversations.thread(id, actor);
     this.conversations.busy.get(id)?.abort();
   }
@@ -235,7 +231,7 @@ export class AssistantManager {
     const opened = openRun(this, {
       id,
       raw,
-      actor: viaEntry(this.require(who), AUDIT_SOURCE.assistant),
+      actor: viaEntry(requireSignedIn(who), AUDIT_SOURCE.assistant),
       binding,
       emit,
       liveActor: () => viaEntry(liveActor(), AUDIT_SOURCE.assistant),

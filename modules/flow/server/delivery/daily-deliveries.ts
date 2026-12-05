@@ -21,7 +21,7 @@ type StockItem = ReturnType<FlowService['ops']['repo']['items']>[number];
  * 送货单详情的出库流水按行挂（和到货的 FlowService.arrivalRecords 同一个做法）：同一成品库存几行时，
  * 每行挂和它同一张订单、同样数量的那一笔出库；配不上的（管理员改过数、撤销扣回的）挂在这个库存品的第一行。
  * 同一笔只出现在一行，详情不重复列；不然前端同一个 key 出现两次，换单时会留下上一张的残行。
- * movementsOf 给出这张单这个库存品的出库、撤销流水（按 created_at,id 排好）。
+ * movementsOf 给出这张单这个库存品的出库、撤销流水（按登记先后排好）。
  */
 export function deliveryLineMovements(
   lines: readonly Pick<DeliveryLine, 'stockId' | 'quantity' | 'orderId'>[],
@@ -48,11 +48,11 @@ export function deliveryLineMovements(
   return out;
 }
 
-/** 这批送货单的出库及冲销流水，一次取回，按“送货单:库存品”分组；同组按 created_at,id 排 */
+/** 这批送货单的出库及冲销流水，一次取回，按“送货单:库存品”分组；同组按登记先后排 */
 function movementGroups(store: Store, deliveryIds: readonly number[]) {
   const groups = new Map<string, MovementRow[]>();
   for (const m of operationsReads.sourceMovements(store.db, {
-    kinds: [movementSource.delivery, movementSource.reversal], ids: deliveryIds.map(String), order: 'recorded',
+    kinds: [movementSource.delivery, movementSource.reversal], ids: deliveryIds.map(String),
   })) {
     const key = String(m.source_id) + ':' + m.item_id;
     const group = groups.get(key);

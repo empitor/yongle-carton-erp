@@ -34,6 +34,9 @@ export class OperationsService {
   suppliers(include = false, ids?: RecordIds) {
     return this.repo.suppliers(include, ids);
   }
+  supplierPurchases(supplierId: number) {
+    return this.repo.supplierPurchases(supplierId);
+  }
   supplierName(id: number, include = false) {
     return this.repo.supplierName(id, include);
   }

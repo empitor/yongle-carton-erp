@@ -152,7 +152,16 @@ const adjustmentColumns = `m.id,m.date,
   1+coalesce((SELECT max(r.id) FROM stock_movement_revisions r WHERE r.movement_id=m.id),0) AS version`;
 const adjustmentAction = 'adjust';
 
-export function adjustmentHeads(db: DatabaseSync) {
+/** 盘点流水的表头，按登记顺序；给了 ids 只看这几条（按编号找，先后和不给时一样） */
+export function adjustmentHeads(db: DatabaseSync, ids?: readonly string[]) {
+  if (ids?.length === 0) return [];
+  if (ids)
+    return many(
+      db, adjustmentHead,
+      `SELECT ${adjustmentColumns} FROM stock_movements m
+        WHERE m.id IN (SELECT value FROM json_each(?)) AND m.action=? ORDER BY m.rowid`,
+      JSON.stringify(ids), adjustmentAction,
+    );
   return many(
     db, adjustmentHead,
     `SELECT ${adjustmentColumns} FROM stock_movements m WHERE m.action=? ORDER BY m.rowid`,
@@ -212,17 +221,14 @@ export function deliveryTotals(db: DatabaseSync, month: string, sourceIds: reado
   );
 }
 
-/** 按来源取流水；到货按入库写入顺序，送货台账按记录时间及编号顺序。 */
-export function sourceMovements(
-  db: DatabaseSync,
-  { kinds, ids, order }: { kinds: readonly string[]; ids: readonly string[]; order: 'rowid' | 'recorded' },
-) {
+/** 按来源取流水，按登记先后（seq，不看写入时间） */
+export function sourceMovements(db: DatabaseSync, { kinds, ids }: { kinds: readonly string[]; ids: readonly string[] }) {
   if (!ids.length || !kinds.length) return [];
-  const sql = 'SELECT * FROM stock_movements WHERE source_kind IN (SELECT value FROM json_each(?)) AND source_id IN (SELECT value FROM json_each(?))';
-  const args = [JSON.stringify(kinds), JSON.stringify(ids)];
-  return order === 'recorded'
-    ? many(db, rows.stock_movements, sql + ' ORDER BY created_at,id', ...args)
-    : many(db, rows.stock_movements, sql + ' ORDER BY rowid', ...args);
+  return many(
+    db, rows.stock_movements,
+    'SELECT * FROM stock_movements WHERE source_kind IN (SELECT value FROM json_each(?)) AND source_id IN (SELECT value FROM json_each(?)) ORDER BY seq',
+    JSON.stringify(kinds), JSON.stringify(ids),
+  );
 }
 
 /** 一张单据的流水按库存品合计，保留库存品首次出现的顺序。 */
@@ -236,10 +242,11 @@ export function sourceTotals(db: DatabaseSync, kind: string, id: string): Map<nu
   return totals;
 }
 
+/** 这个库存品最近登记的几次出库的备注（按登记先后倒排，不看写入时间） */
 export function recentOutboundNotes(db: DatabaseSync, stockId: number): string[] {
   return many(
     db, rows.stock_movements.pick({ notes: true }),
-    "SELECT notes FROM stock_movements WHERE item_id=? AND delta_units<0 AND notes<>'' ORDER BY created_at DESC,id DESC LIMIT 5",
+    "SELECT notes FROM stock_movements WHERE item_id=? AND delta_units<0 AND notes<>'' ORDER BY seq DESC LIMIT 5",
     stockId,
   ).map((r) => r.notes);
 }

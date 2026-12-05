@@ -25,7 +25,7 @@ type MoveTo = { id: number; number: string } | null;
 
 /** 这张送货单名下的出库流水（按顺序号） */
 const ownMovements = (store: Store, d: Delivery) =>
-  operationsReads.sourceMovements(store.db, { kinds: [movementSource.delivery], ids: [String(d.id)], order: 'rowid' });
+  operationsReads.sourceMovements(store.db, { kinds: [movementSource.delivery], ids: [String(d.id)] });
 
 /**
  * 送货单只留下 lines 这几行（改订单时删了明细，或者订单换客户、把它的行拆到另一张送货单 moveTo）。

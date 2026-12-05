@@ -142,6 +142,8 @@ type ClosingStep =
   | { key: string; ok: boolean; stale: boolean; annualStale: boolean; annualNext: boolean; blocking: boolean }
   /** “业务单据”一步：几张没处理完，parts 按状态分项（还没同步进财务的是 unsynced，其余是财务事件状态），没有的不列 */
   | { key: string; ok: boolean; count: number; parts: { status: ClosingEventStatus; count: number }[]; blocking: boolean }
+  /** 补扫自检（只在对不上时有）：只对照改过的和全量对照对不上的单据、盘点流水的说法（单号） */
+  | { key: string; ok: boolean; count: number; sources: string[]; blocking: boolean }
   | { key: string; ok: boolean; count: number; blocking: boolean }
   | {
       key: string;

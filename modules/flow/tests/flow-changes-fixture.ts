@@ -6,6 +6,7 @@ import { deletionOps, nextAutoId, one } from '../../core/server/index.js';
 import '../server/index.js';
 import { flowColumns, writeFlowDocument } from '../server/documents/document-store.js';
 import { documentOf, storedDocument } from '../server/documents/read.js';
+import { refreshTaskProgress } from '../server/documents/task-progress.js';
 import { flowDocumentContent, flowDocumentSchema, type FlowKind } from '../shared/index.js';
 import { rows } from '../../../tests/support/table-rows.js';
 
@@ -21,7 +22,7 @@ export function flowChanges(store: Store, who: Actor) {
     /**
      * 直接造一张已确认的单据：单据日期写进内容，按库里的单据结构核对后存核对过的内容，镜像列由 flowColumns 从内容算。
      * 只能写 SQL：document-store 的 insertFlowDocument 自己定编号和单号，测试要指定的编号、断言里写着 FICT-1 这样的单号；
-     * 且不写 flow_refs，财务测试的单据可能挂着不存在的订单/库存品。
+     * 且不写 flow_refs，财务测试的单据可能挂着不存在的订单/库存品。生产任务的完工进度缓存照 document-store 写单据时那样跟着重算。
      */
     confirmed(kind: FlowKind, date: string, content: Record<string, unknown>, options: { id?: number; number?: string; at?: string } = {}) {
       const doc = checked(kind, { ...content, date }),
@@ -49,6 +50,8 @@ export function flowChanges(store: Store, who: Actor) {
           at,
           at,
         );
+      if (doc.kind === 'task') refreshTaskProgress(store, [id]);
+      if (doc.kind === 'production') refreshTaskProgress(store, [doc.taskId], id);
       return id;
     },
     /** 改单据内容里的一项（path 是 JSON 路径，值按 JSON 写），经 document-store 整份写回，版本号加一 */

@@ -1,6 +1,6 @@
 // 财务读业务来源的语句条数不随单据多少变（modules/finance/server/events/source-scan.ts 和财务取数的 sources 一组）：补扫（有要补的、
 // 没有要补的）、结账检查、月度台账，5 张和 50 张来源发出的语句一样多；没有要补的时候不读来源内容；共用的对照结果
-// 不带出事务里没提交的改动。只数语句，不比快慢。
+// 不带出事务里没提交的改动；改一张以后接着对照（只对照改过的）语句完全一样、不读全量。只数语句，不比快慢。
 // 全部是虚构数据，只用内存库。
 import '../../flow/server/index.js';
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import { catchUp } from '../server/events/catch-up.js';
 import { FinanceClosing } from '../server/reports/closing.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { FinanceMonthly } from '../server/reports/monthly.js';
-import { scanSources } from '../server/events/source-scan.js';
+import { fullScan, scanSources } from '../server/events/source-scan.js';
 import { deliveryDoc, maker, newSettings, physical } from './finance-fixture.js';
 import { quietLog } from './finance-catch-up-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
@@ -129,6 +129,28 @@ test('对照结果共用：事务里算的不留下，事务回滚以后对照�
   } finally {
     s.close();
   }
+});
+
+test('改一张单据后接着对照：5 张和 50 张来源的语句完全一样，不读全量的表头和观察记录', () => {
+  const sources = (seen: string[]) => seen.filter((sql) => /\b(flow_documents|stock_movements|fin_source_observations)\b/.test(sql));
+  const s = synced(books(5));
+  const full = (() => {
+    try {
+      return sources(statementsOf(s, () => fullScan(s.db)));
+    } finally {
+      s.close();
+    }
+  })();
+  assert.ok(full.length >= 2, '全量对照读了表头和观察记录');
+  const changedOne = (store: Store) => {
+    synced(store);
+    assert.equal(scanSources(store.db).unseen.length, 0, '先对照一次记下');
+    businessChanges(store, maker).reverse(1);
+    return store;
+  };
+  const [few, many] = bothSizes(changedOne, (store) => assert.equal(scanSources(store.db).unseen.length, 1));
+  assert.deepEqual(few, many);
+  assert.deepEqual(sources(many).filter((sql) => full.includes(sql)), [], '没走全量对照');
 });
 
 test('补扫没有要补的：语句条数不随单据多少变，也不读来源内容', () => {

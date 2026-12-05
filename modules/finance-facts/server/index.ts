@@ -3,7 +3,7 @@ import { orders } from './orders.js';
 import { parties } from './parties.js';
 import { purchases } from './purchases.js';
 import { sourceContent } from './source-content.js';
-import { heads, texts } from './sources.js';
+import { changes, heads, texts } from './sources.js';
 import { balancesBefore } from './stock-balances.js';
 import { deliveryOutflows } from './stock-deliveries.js';
 import { adjustIds, kinds, maxRowid, movements, previewMovement } from './stock-movements.js';
@@ -13,7 +13,7 @@ export const financeFacts = {
   parties,
   orders,
   purchases,
-  sources: { heads, texts, ...sourceContent },
+  sources: { heads, changes, texts, ...sourceContent },
   stock: {
     kinds, movements, previewMovement, balancesBefore, completionOriginals, reversalOriginals,
     reversedArrivals, undoneArrivals, arrivalReversalDates, adjustIds, maxRowid, deliveryOutflows,

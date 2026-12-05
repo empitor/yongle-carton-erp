@@ -12,9 +12,11 @@ import { archivedOrConflict, changeLifecycle } from '../../lifecycle/server/inde
 import { OperationsService } from '../../operations/server/index.js';
 import { FlowService, archiveFlowDocuments } from '../../flow/server/index.js';
 import { AppError, failureMessage } from '../../core/server/index.js';
-import { exists, inSavepoint, operationRequest, replayRequest, saveRequest } from '../../core/server/index.js';
+import { inSavepoint, operationRequest, replayRequest, saveRequest } from '../../core/server/index.js';
 import { orderLinesPriceEdit, readableIssues, wholeRecordWithout } from './record-edit-rules.js';
-import { ManagedRecords, isFlowModule, type Listed, type ManagedModule, type Selected } from './managed-records.js';
+import {
+  ManagedRecords, isFlowModule, type Listed, type ListPage, type ListQuery, type ManagedModule, type Selected,
+} from './managed-records.js';
 import { ManagedSaves, type Origin } from './managed-save.js';
 
 registries.operationLabels.register('数据管理', {
@@ -27,12 +29,11 @@ registries.operationLabels.register('数据管理', {
 
 /** 页面发来的命令多认一项 entry，助手的没有这一项。 */
 type Command = z.infer<typeof managementSchemas.pageCommand>;
-/** 数据管理列表：模块、新建模板、每条记录（显示用的 record 和编辑窗用的 input） */
+/** 数据管理列表：模块、新建模板、这一页的记录（显示用的 record 和编辑窗用的 input）和条数 */
 type Managed<M extends ManagedModule = ManagedModule> = {
   module: M;
   template: ReturnType<typeof dataManagementTemplate<M>>;
-  records: Listed<M>[];
-};
+} & ListPage<Listed<M>>;
 /** 一次命令：校验过的命令、办事的账号（数据管理窗口发来的已标上入口）、从哪来 */
 type Run = { v: Command; actor: Actor; origin: Origin };
 /** 选中的一条：编号和看到时的版本 */
@@ -65,20 +66,28 @@ export class DataManagementService {
     this.records = new ManagedRecords(store, this.ops, this.flow);
     this.saves = new ManagedSaves(store, this.ops, this.flow);
   }
-  /** 一个模块的新建模板和全部记录（含归档的）；模块写死的调用拿到这个模块的记录类型 */
-  list<M extends ManagedModule>(module: M, who: Actor | null | undefined): Managed<M>;
-  list(module: string, who: Actor | null | undefined): Managed;
-  list(module: string, who: Actor | null | undefined): Managed {
+  /**
+   * 一个模块的新建模板和记录（含归档的）：给了页码只组装这一页，按单号或名称搜；不给页码是全部筛出来的（助手读整个模块）。
+   * 模块写死的调用拿到这个模块的记录类型
+   */
+  list<M extends ManagedModule>(module: M, who: Actor | null | undefined, query?: ListQuery): Managed<M>;
+  list(module: string, who: Actor | null | undefined, query?: ListQuery): Managed;
+  list(module: string, who: Actor | null | undefined, query: ListQuery = {}): Managed {
     requireLocalAdministrator(who);
     const checked = managementSchemas.command.shape.module.parse(module);
     return {
       module: checked,
       template: dataManagementTemplate(checked, today()),
-      records: this.records.list(checked),
+      ...this.records.page(checked, query),
     };
   }
+  /** 编辑窗的关联候选（只要显示用的 record）：按编号补读当前选着的几条，或按单号、名称搜最新的一页 */
+  refs(module: ManagedModule, who: Actor | null | undefined, query: { q?: string; ids?: readonly number[] }) {
+    requireLocalAdministrator(who);
+    return { module, records: this.records.candidates(module, query) };
+  }
   /**
-   * 执行一条数据管理命令：在一个事务里逐条办（create、applyAction），每条记审计，最后查外键、存防重放回执。
+   * 执行一条数据管理命令：在一个事务里逐条办（create、applyAction），每条记审计，最后存防重放回执。
    * 同一请求编号再来原样返回。删除不在这里（命令结构里没有 delete），页面和助手都走删除引擎的 /deletions/execute。
    */
   execute(
@@ -114,12 +123,13 @@ export class DataManagementService {
       throw this.failed(run, e);
     }
   }
-  /** 新建一条，或对选中的每一条办这条命令（各记一条审计）；最后查外键 */
+  /**
+   * 新建一条，或对选中的每一条办这条命令（各记一条审计）。外键由连接上的 foreign_keys 每句当场查（这条路上没有
+   * defer_foreign_keys），不再事后整库 foreign_key_check：一年量单次 200 毫秒以上，还会把别处的老问题算成这次失败
+   */
   private runCommand(run: Run) {
     const { v } = run;
     const results = v.action === 'create' ? [this.create(run)] : this.applyAll(run);
-    if (exists(this.store.db, 'PRAGMA foreign_key_check'))
-      throw new AppError('关联校验失败，全部回滚。', 409);
     return { module: v.module, action: v.action, count: results.length, results };
   }
   /** 新建一条，审计挂在新记录上 */

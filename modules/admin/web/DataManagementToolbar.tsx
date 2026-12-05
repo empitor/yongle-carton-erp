@@ -43,7 +43,7 @@ export default function DataManagementToolbar({
           ))}
         </select>
       </ListToolbarKey>
-      <ListSearch value={q} onChange={setQ} label="数据管理搜索" placeholder="搜索名称、单号、客户或供应商" />
+      <ListSearch value={q} onChange={setQ} label="数据管理搜索" placeholder="搜索单号或名称" />
       <span className="adm-data-count">
         {count ? (q ? count.shown + ' / ' : '') + count.total + ' 条' : loadingText()}
       </span>

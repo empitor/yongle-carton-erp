@@ -1,7 +1,7 @@
 import { quantityString, quantityUnits, RAW_UNIT } from '../../core/shared/index';
 import { flowStatusText, type FlowDocView, flowDocHref } from '../shared/index.js';
 import { specLine } from '../../operations/shared/index.js';
-import type { CatalogLists } from './lookups-api';
+import type { DeskData } from './lookups-api';
 import { flowStatusTone } from './status-tone';
 import { netQuantity as netUsed } from './quantity';
 import { Section, StatusChip } from '../../core/web/index';
@@ -9,7 +9,7 @@ import { Section, StatusChip } from '../../core/web/index';
 /* 单据详情里生产用的两段：生产任务名下的完工记录和领料合计、领料表（任务和完工单共用）。 */
 
 /** 详情要对照的档案：完工记录、库存品（还没读到时可能没有） */
-type SectionData = Partial<Pick<CatalogLists, 'productions' | 'items'>>;
+type SectionData = Partial<Pick<DeskData, 'productions' | 'items'>>;
 
 /** 生产任务的完工记录和领料：按任务列出每次登记，领料按纸板合计（同一单位才相加）。 */
 export function TaskProduction({ task, data }: { task: Pick<FlowDocView<'task'>, 'id' | 'unit'>; data: SectionData }) {

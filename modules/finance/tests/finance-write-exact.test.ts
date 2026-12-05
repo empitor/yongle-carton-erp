@@ -1,4 +1,4 @@
-// 财务写入的结果、期末执行的明细和登记的结构要一模一样（base/core.ts 的 exactly）：多出的键不能悄悄去掉，
+// 财务写入的结果、期末执行的明细和登记的结构要一模一样（core 的 exactlyStorable，onceByRequest 和 base/jobs.ts 用）：多出的键不能悄悄去掉，
 // 否则同一个请求号第一次和重放回的不一样、期末明细存的和调用方给的不一样。全部是虚构数据，只用内存库
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

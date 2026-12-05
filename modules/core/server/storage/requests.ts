@@ -5,7 +5,7 @@ import type { Store } from './db.js';
 import { AppError } from '../http/errors.js';
 import { inSavepoint } from './savepoint.js';
 import { rows } from '../../schema/rows.js';
-import { exists, one, parseStoredJson } from './sqlite/sql.js';
+import { exactlyStorable, exists, one, parseStoredJson } from './sqlite/sql.js';
 
 /**
  * 防重复提交记录（operation_requests）：同一个请求号再提交时（网络断了重试、连点两下），返回上次的结果，不重复办。
@@ -72,6 +72,7 @@ export function replayRequest<S extends z.ZodType>(store: Store, request: Operat
 /**
  * 带请求号的写入：办过就照 replayRequest 返回上次的结果（按 result 校验）或拒绝；没办过就在一个保存点里办 write、
  * 把结果和摘要记下来，write 出错整段回滚，不留请求记录。
+ * 结果先过 exactlyStorable：多出结构外的键、类型不对的当场报错（整段回滚、不记），重放回的和第一次回的一定一样。
  */
 export function onceByRequest<S extends z.ZodType>(
   store: Store,
@@ -82,7 +83,7 @@ export function onceByRequest<S extends z.ZodType>(
   const prior = replayRequest(store, request, result);
   if (prior !== undefined) return prior;
   return inSavepoint(store.db, () => {
-    const done = write();
+    const done = exactlyStorable(result, write(), `${request.kind} 请求 ${request.requestId} 的结果`);
     saveRequest(store, request, done);
     return done;
   });

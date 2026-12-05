@@ -1,10 +1,16 @@
-import type { Store } from '../../core/server/index.js';
+import { z } from 'zod';
+import { many, storedData, type Store } from '../../core/server/index.js';
 import { isFlowMovementSource } from '../shared/index.js';
 import type { MovementBaseView, MovementFilters, MovementView, OrderBatchBaseView, OrderBatchView, PurchaseView, StockItemBaseView, StockItemView } from '../shared/index.js';
 import { quantityString } from '../../core/shared/index.js';
+import { rows } from '../schema/rows.js';
+import { readBatchSchedule } from './batches/batch-schedule.js';
 import type { OrderBatchService } from './batches/batches.js';
+import { readPurchaseLineDocument } from './ledger/ledger.js';
+import { purchaseListRows, skippedPurchaseIds } from './ledger/purchase-rows.js';
 import type { OperationsRepository } from './ledger/repository.js';
 import type { RecordIds } from './ledger/record-scope.js';
+import { readStockDocument } from './ledger/stock-document.js';
 import { requireFlowHooks, type FlowOperationsHooks } from './registry.js';
 import type { StockItems } from './stock/stock-items.js';
 
@@ -75,6 +81,22 @@ export class StockViews {
     });
     return loaded.arrivals ? loaded.arrivals.apply(rows) : [];
   }
+  /**
+   * 采购单列表筛选、排序、统计用的轻量行（ledger/purchase-rows.ts 的 purchaseListRows）；withText 时带明细的文字。
+   * 列表只给人看：明细读不出来的那张不列、待记出错记录（core 的 storedData.skipUnreadable），下面的 purchasePage 一样
+   */
+  purchaseListRows(include: boolean, withText: boolean) {
+    return storedData.skipUnreadable(this.store.db, () => purchaseListRows(this.store, include, withText));
+  }
+  /** 列表里已知有明细读不出来、内容还是原样的采购单编号（上面的轻量行不列它们；列表按它判断这一页要不要重查） */
+  skippedPurchases() {
+    return skippedPurchaseIds(this.store);
+  }
+  /** 列表的这一页：只把这几张整张组装（走上面的 purchases），按给的编号顺序回 */
+  purchasePage(include: boolean, ids: readonly number[]): PurchaseView[] {
+    const byId = new Map(storedData.skipUnreadable(this.store.db, () => this.purchases(include, ids)).map((p) => [p.id, p]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
+  }
   /** 库存品的完整视图：结余、已安排、可用、在途 */
   items(include = false, ids?: RecordIds): StockItemView[] {
     if (Array.isArray(ids) && !ids.length) return [];
@@ -125,4 +147,47 @@ export class StockViews {
   openBatches(filter: Parameters<OrderBatchService['open']>[0] = {}) {
     return this.batches.open(filter).map((b) => withArrivals(this.store, b));
   }
+}
+
+/*
+ * 体检（assistant 的 system.check）：内容读不出来的采购明细、库存品、订货单的到货安排——采购单列表、今日、经营概况这些
+ * 列表和汇总里略过的（core 的 storedData）。逐条按读的同一份结构现读：改好了就不再报，重启后照样查得出来。
+ * 报单号、名称，不带内部编号。只读。
+ */
+
+/** 全库逐条核对采购明细时一批读多少条（不一次把全部明细的内容读进来） */
+const SCAN_BATCH = 500;
+const lineRow = rows.purchase_lines.pick({ id: true, document: true });
+const lineName = z.object({ number: z.string(), position: z.number() });
+const itemRow = rows.stock_items.pick({ id: true, name: true, document: true });
+const batchRow = rows.order_batches.pick({ id: true, number: true, schedule: true });
+
+/** 读不出来的采购明细：“采购单 CG-… 的第 n 行明细”（第几行按明细先后） */
+function unreadableLines(store: Store) {
+  const bad: number[] = [];
+  for (let after = 0; ; ) {
+    const sql = 'SELECT id,document FROM purchase_lines WHERE id>? ORDER BY id LIMIT ?',
+      batch = many(store.db, lineRow, sql, after, SCAN_BATCH);
+    if (!batch.length) break;
+    for (const l of batch) if (storedData.unreadable(() => readPurchaseLineDocument(l.document, l.id))) bad.push(l.id);
+    after = batch[batch.length - 1].id;
+  }
+  if (!bad.length) return [];
+  return many(
+    store.db, lineName,
+    `SELECT p.number,(SELECT COUNT(*) FROM purchase_lines x WHERE x.purchase_id=l.purchase_id AND x.id<=l.id) AS position
+      FROM purchase_lines l JOIN purchases p ON p.id=l.purchase_id WHERE l.id IN (SELECT value FROM json_each(?)) ORDER BY l.id`,
+    JSON.stringify(bad),
+  ).map((l) => '采购单 ' + l.number + ' 的第 ' + l.position + ' 行明细');
+}
+
+/** 内容读不出来的采购明细、库存品、订货单的到货安排，各一句说是哪条 */
+export function unreadableRecords(store: Store) {
+  const items = many(store.db, itemRow, 'SELECT id,name,document FROM stock_items ORDER BY id')
+    .filter((r) => storedData.unreadable(() => readStockDocument(r.document, r.id)))
+    .map((r) => '库存品 ' + r.name + ' 的内容');
+  const batches = many(store.db, batchRow, 'SELECT id,number,schedule FROM order_batches ORDER BY id')
+    .filter((r) => storedData.unreadable(() => readBatchSchedule(r.schedule, r.id)))
+    .map((r) => '订货单 ' + r.number + ' 的到货安排');
+  return [...unreadableLines(store), ...items, ...batches];
 }

@@ -409,6 +409,10 @@ registerReset({
       count: (db) => count(db, 'SELECT COUNT(*) AS n FROM flow_refs'),
       clear: (db) => db.exec('DELETE FROM flow_refs'),
     },
+    flow_task_progress: {
+      count: (db) => count(db, 'SELECT COUNT(*) AS n FROM flow_task_progress'),
+      clear: (db) => db.exec('DELETE FROM flow_task_progress'),
+    },
     flow_sources: {
       count: (db) => count(db, 'SELECT COUNT(*) AS n FROM flow_sources'),
       clear: (db) => db.exec('DELETE FROM flow_sources'),

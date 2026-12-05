@@ -10,15 +10,16 @@
  * 只做同步本身（建事件、挂暂估往来、记“来源已删除”、已撤销送货的自动收尾；采购退货暂估要财务编辑权限才记，
  * 见 return-estimates.ts），只读账号不会因此做到别的写入。助手查财务前也这样补，写什么助手决定不了。
  *
- * 出错怎么办：内容读不出来的单据、采购退货单逐条跳过（unreadable.ts），第一次跳过时记进出错记录，它一直算“还没同步”。
- * 财务列表略过的读不出来的财务记录（账期约定、快照、模板）也在这里记，跟着下一个财务请求的补扫进出错记录。
+ * 出错怎么办：内容读不出来的单据、采购退货单逐条跳过（core 的 storedData.readOrSkip），第一次跳过时记进出错记录，它一直算“还没同步”。
+ * 财务列表略过的读不出来的财务记录（账期约定、快照、模板）也在这里记，跟着下一个财务请求的补扫进出错记录；
+ * 业务列表、汇总略过的（今日、经营概况、采购单列表）谁先到谁记，这里碰上也一起记（storedData.recordSkips）。
  * 别的错（程序或财务自己的数据出了问题）这一批整批回滚，记进出错记录（同一个原因只记一次），读请求照常回答
  * 已经进财务的数；结账、正式报表按“补扫没成功”拦（sync-health.ts 的 catchUpFailed，reports.ts 的 readiness），
  * 要按来源单据状态核对的财务写入（核销、关联发票、红冲这类，名单见 sync-health.ts）拦下，别的写入照常。下次补扫成功就放开。
  */
 import type { DatabaseSync } from 'node:sqlite';
-import type { Actor, ProblemLog, Store } from '../../../core/server/index.js';
-import { errorReason } from '../../../core/server/index.js';
+import type { Actor, Store } from '../../../core/server/index.js';
+import { ProblemLog, storedData } from '../../../core/server/index.js';
 import { errorMessage } from '../../../core/shared/index.js';
 import type { SourceHead } from '../base/finance-facts-types.js';
 import { financeActor } from '../base/core.js';
@@ -26,7 +27,6 @@ import { FinanceEvents } from './events.js';
 import { ReturnEstimates } from './return-estimates.js';
 import { scanSources, sourceKey, sourceTexts } from './source-scan.js';
 import { noteCatchUp } from '../base/sync-health.js';
-import { unreportedSkips } from '../base/unreadable.js';
 
 /** 出错记录：只用到记一条（装配时给的 server/core 的 ProblemLog，测试给假的；必传，记过的才标成已记） */
 export type SkipLog = Pick<ProblemLog, 'record'>;
@@ -56,7 +56,7 @@ export function catchUp(store: Store, actor: Actor | null | undefined, log: Skip
     result = { ...syncBatches(store, user, timing), failed: false };
     noteCatchUp(db, null);
   } catch (error) {
-    const reason = errorReason(error);
+    const reason = ProblemLog.reasonOf(error);
     if (noteCatchUp(db, reason)) {
       console.error('[财务补扫] 业务单据没能同步进财务：' + errorMessage(error), error);
       log.record({
@@ -67,14 +67,7 @@ export function catchUp(store: Store, actor: Actor | null | undefined, log: Skip
     }
     result = { processed: 0, remaining: true, failed: true };
   }
-  for (const skip of unreportedSkips(db))
-    log.record({
-      ...entry(user, skip.error.status),
-      message: skip.label
-        ? `${skip.label}读不出来，页面上先略过它；请联系维护人员在库里改好。`
-        : `单据 ${skip.number ?? skip.id} 的内容读不出来，没有同步进财务；在库里改好后下次打开财务自动补上，结账前要修好。`,
-      reason: errorReason(skip.error),
-    });
+  storedData.recordSkips(db, log, { account: user.name, operation: OPERATION });
   return result;
 }
 

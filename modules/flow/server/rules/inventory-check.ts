@@ -1,64 +1,103 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
-import { StoredDataError, many } from '../../../core/server/index.js';
-import { quantityString } from '../../../core/shared/index.js';
+import { StoredDataError, many, storedData } from '../../../core/server/index.js';
+import { FINISHED_UNIT, quantityString } from '../../../core/shared/index.js';
 import { movementSource } from '../../../operations/shared/index.js';
-import { operationsReads } from '../../../operations/server/index.js';
+import { operationsReads, stockLedger } from '../../../operations/server/index.js';
 import { flowDocNames, flowKinds, flowStatus, flowStatusText, purchaseReturnStatuses } from '../../shared/index.js';
 import { signed } from './correction-movements.js';
 import { currentReceivedUnits } from './receipt-events.js';
 import { storedContent } from '../documents/read.js';
+import { readReturnDocument } from '../documents/return-document.js';
+import { taskProgressMismatches, type TaskProgress } from '../documents/task-progress.js';
 
 /*
- * 库存全库一致性核对（系统体检 system.check 用）：只读只报，不修数据。四项：
- * 已撤销、已更正的单据和已撤销的采购退货名下流水冲平；待核对、已取消的单据没有流水；
- * 每个库存品的流水逐笔重算前后结余对得上；采购明细的已到货缓存和按到货单现算的一致。
+ * 库存全库一致性核对（系统体检 system.check 用）：只读只报，不修数据。七项：
+ * 已撤销、已更正的单据和已撤销的采购退货名下流水冲平；待核对、已取消的单据没有流水；已生效的单据名下没有冲回流水；
+ * 单据和采购退货的流水都挂在还在的单据上（删单据时流水改成系统维护、不再挂编号）；
+ * 每个库存品的流水逐笔重算前后结余对得上；采购明细的已到货缓存和按到货单现算的一致；
+ * 生产任务的完工进度缓存（计划数、已入库合格数）和按单据现算的一致。
  * 这里只核对数量；和账面价值的对比在财务（costing-book-check.ts），体检把两边合起来报。每项交出全部说法，
  * 只列前几条、另给总数由体检统一做（assistant 的 system.ts）；报的话不带内部编号。
- * 已到货要解析到货单内容：有读不出来的，这一项记成“没做完”并写明是哪张单据，别的几项照常核对。
+ * 已到货要解析到货单、采购退货和采购明细的内容：有读不出来的，这一项记成“没做完”并写明是哪份，别的几项照常核对；
+ * 完工进度要读生产任务、完工单的数量，读不出来的同样记成“没做完”。
+ * 另交出内容读不出来的单据和采购退货（unreadableDocuments）：列表、汇总里略过的那些，体检另列，不算库存核对。
  */
 
 /** 单据流水的来源种类：撤销、更正冲回的流水记在原单编号下（来源 flow_reversal），和原单的流水合起来应为 0 */
 const documentSources = [movementSource.arrival, movementSource.production, movementSource.delivery, movementSource.reversal];
-const documentRow = rows.flow_documents.pick({ id: true, number: true, status: true, replaced_by: true }).extend({ kind: z.enum(flowKinds) });
+const idRow = rows.flow_documents.pick({ id: true });
+const documentRow = rows.flow_documents
+  .pick({ id: true, number: true, status: true, replaced_by: true, delivered_at: true })
+  .extend({ kind: z.enum(flowKinds) });
 const returnRow = rows.purchase_returns.pick({ id: true, number: true });
+const returnIdRow = rows.purchase_returns.pick({ id: true });
 const contentRow = rows.flow_documents.pick({ id: true, number: true, document: true });
+const returnContentRow = rows.purchase_returns.pick({ id: true, number: true, document: true });
 const REVERSED_RETURN: (typeof purchaseReturnStatuses)[number] = 'reversed';
+type SourceTotal = ReturnType<typeof operationsReads.sourceMovementTotals>[number];
+type OrphanTotal = ReturnType<typeof operationsReads.orphanMovementTotals>[number];
 
+/** 这几种状态的单据编号，写成流水 source_id 那样的文字 */
+function documentIds(store: Store, statuses: readonly string[]) {
+  return many(
+    store.db, idRow,
+    'SELECT id FROM flow_documents WHERE status IN (SELECT value FROM json_each(?)) ORDER BY id',
+    JSON.stringify(statuses),
+  ).map((d) => String(d.id));
+}
 
-function documentsIn(store: Store, statuses: readonly string[]) {
+/** 要报的那几张单据的叫法（如“到货单 DH-…（已撤销）”），按编号查 */
+function documentNames(store: Store, ids: readonly string[]) {
   const found = many(
     store.db, documentRow,
-    'SELECT id,kind,number,status,replaced_by FROM flow_documents WHERE status IN (SELECT value FROM json_each(?)) ORDER BY id',
-    JSON.stringify(statuses),
+    'SELECT id,kind,number,status,replaced_by,delivered_at FROM flow_documents WHERE id IN (SELECT value FROM json_each(?))',
+    JSON.stringify(ids.map(Number)),
   );
-  return new Map(found.map((d) => [String(d.id), flowDocNames[d.kind] + ' ' + d.number + '（' + flowStatusText({ ...d, replacedBy: d.replaced_by }) + '）']));
+  const status = (d: (typeof found)[number]) => flowStatusText({ ...d, replacedBy: d.replaced_by, deliveredAt: d.delivered_at });
+  return new Map(found.map((d) => [String(d.id), flowDocNames[d.kind] + ' ' + d.number + '（' + status(d) + '）']));
 }
 
 /** 已撤销、已更正的单据和已撤销的采购退货：名下每个库存品的流水净额不是 0 的 */
 function unbalancedReversals(store: Store) {
-  const docs = documentsIn(store, [flowStatus.reversed]);
+  const left = (totals: SourceTotal[], names: Map<string, string>) =>
+    totals.map((r) => names.get(r.sourceId) + '名下的流水合计应为 0，现在' + r.name + ' ' + signed(r.units) + ' ' + r.unit);
+  const docs = operationsReads
+    .sourceMovementTotals(store.db, { kinds: documentSources, ids: documentIds(store, [flowStatus.reversed]) })
+    .filter((r) => r.units !== 0);
   const returns = new Map(
     many(store.db, returnRow, 'SELECT id,number FROM purchase_returns WHERE status=? ORDER BY id', REVERSED_RETURN)
       .map((r) => [String(r.id), '采购退货 ' + r.number + '（已撤销）']),
   );
-  const left = (names: Map<string, string>, kinds: readonly string[]) =>
-    operationsReads.sourceMovementTotals(store.db, { kinds, ids: [...names.keys()] }).filter((r) => r.units !== 0).map(
-      (r) => names.get(r.sourceId) + '名下的流水合计应为 0，现在' + r.name + ' ' + signed(r.units) + ' ' + r.unit,
-    );
-  return [...left(docs, documentSources), ...left(returns, [movementSource.purchaseReturn])];
+  const returnTotals = operationsReads
+    .sourceMovementTotals(store.db, { kinds: [movementSource.purchaseReturn], ids: [...returns.keys()] })
+    .filter((r) => r.units !== 0);
+  return [...left(docs, documentNames(store, docs.map((r) => r.sourceId))), ...left(returnTotals, returns)];
 }
 
-/** 待核对（待入库、待送货）、已取消的单据不该有流水 */
-function pendingWithMovements(store: Store) {
-  const docs = documentsIn(store, [flowStatus.draft, flowStatus.cancelled]);
+/** 这几种状态的单据名下记了不该有的流水（kinds 是哪几种来源）：按单据报笔数和库存品，what 是说法 */
+function unexpectedMovements(store: Store, q: { statuses: readonly string[]; kinds: readonly string[]; what: string }) {
   const byDoc = new Map<string, { count: number; names: string[] }>();
-  for (const r of operationsReads.sourceMovementTotals(store.db, { kinds: documentSources, ids: [...docs.keys()] })) {
+  for (const r of operationsReads.sourceMovementTotals(store.db, { kinds: q.kinds, ids: documentIds(store, q.statuses) })) {
     const d = byDoc.get(r.sourceId) ?? { count: 0, names: [] };
     byDoc.set(r.sourceId, { count: d.count + r.count, names: [...d.names, r.name] });
   }
-  return [...byDoc].map(([id, d]) => docs.get(id) + '不该有流水，现在记了 ' + d.count + ' 笔（' + d.names.join('、') + '）');
+  const names = documentNames(store, [...byDoc.keys()]);
+  return [...byDoc].map(([id, d]) => names.get(id) + q.what + '，现在记了 ' + d.count + ' 笔（' + d.names.join('、') + '）');
+}
+
+/** 单据、采购退货来源的流水挂在已不存在的单据上（或没挂编号）：按库存品报笔数和净额 */
+function orphanMovements(store: Store) {
+  const returnIds = many(store.db, returnIdRow, 'SELECT id FROM purchase_returns').map((r) => String(r.id));
+  const said = (where: string) => (r: OrphanTotal) =>
+    r.name + '有 ' + r.count + ' 笔流水挂在已不存在的' + where + '上（合计 ' + signed(r.units) + ' ' + r.unit + '）';
+  return [
+    ...operationsReads
+      .orphanMovementTotals(store.db, { kinds: documentSources, ids: documentIds(store, Object.values(flowStatus)) })
+      .map(said('单据')),
+    ...operationsReads.orphanMovementTotals(store.db, { kinds: [movementSource.purchaseReturn], ids: returnIds }).map(said('采购退货')),
+  ];
 }
 
 /** 流水逐笔重算前后结余对不上的库存品 */
@@ -86,38 +125,97 @@ function receivedMismatches(store: Store) {
 }
 
 const unfinished = (what: string) => '库存一致性核对没做完：' + what + '的内容读不出来，采购已到货没有核对';
-/** 读不出内容的到货单（只在已到货核对读库出错时逐张找一遍，说清是哪张） */
-function unreadableArrivals(store: Store) {
-  return many(store.db, contentRow, "SELECT id,number,document FROM flow_documents WHERE kind='arrival' ORDER BY id").flatMap((row) => {
-    try {
-      storedContent('arrival', row);
-      return [];
-    } catch (e) {
-      if (e instanceof StoredDataError) return [unfinished(flowDocNames.arrival + ' ' + row.number + ' ')];
-      throw e;
-    }
-  });
+/**
+ * 已到货核对读库出错时，逐份找出读不出来的内容：到货单、采购退货写明单号，采购明细报几条（读不出来就没有名称可报）。
+ * 单据和退货行上的列不用找：表是 STRICT 的，行结构（schema/rows.ts）按建表生成，读不坏。
+ */
+function unreadableSources(store: Store) {
+  const arrivals = many(store.db, contentRow, "SELECT id,number,document FROM flow_documents WHERE kind='arrival' ORDER BY id")
+    .filter((row) => storedData.unreadable(() => storedContent('arrival', row)))
+    .map((row) => unfinished(flowDocNames.arrival + ' ' + row.number + ' '));
+  const returns = many(store.db, returnContentRow, 'SELECT id,number,document FROM purchase_returns ORDER BY id')
+    .filter((row) => storedData.unreadable(() => readReturnDocument(row)))
+    .map((row) => unfinished('采购退货 ' + row.number + ' '));
+  const lineIds = operationsReads.purchaseLineReceived(store.db).map((l) => l.id);
+  const lines = operationsReads.purchaseLineDocuments(store.db, lineIds)
+    .filter((l) => storedData.unreadable(() => stockLedger.readPurchaseLineDocument(l.document, l.id))).length;
+  return [...arrivals, ...returns, ...(lines ? [unfinished('有 ' + lines + ' 条采购明细')] : [])];
 }
 
-/** 已到货核对：到货单、采购明细或退货内容读不出来时，不报对不上，记成“没做完” */
+/** 全库逐张核对内容时一批读多少张（不一次把全部单据的内容读进来） */
+const SCAN_BATCH = 500;
+const kindContentRow = contentRow.extend({ kind: z.enum(flowKinds) });
+/**
+ * 内容读不出来的单据、采购退货：单据页、今日、经营概况这些列表和汇总里略过的（core 的 storedData），财务也同步不了。
+ * 逐张按读单据的同一份结构现读：改好了就不再报，重启后照样查得出来。报种类和单号，不带内部编号。
+ */
+function unreadableDocuments(store: Store) {
+  const found: string[] = [];
+  for (let after = 0; ; ) {
+    const batch = many(
+      store.db, kindContentRow,
+      'SELECT id,kind,number,document FROM flow_documents WHERE id>? ORDER BY id LIMIT ?', after, SCAN_BATCH,
+    );
+    if (!batch.length) break;
+    for (const row of batch)
+      if (storedData.unreadable(() => storedContent(row.kind, row)))
+        found.push(flowDocNames[row.kind] + ' ' + row.number + ' 的内容');
+    after = batch[batch.length - 1].id;
+  }
+  const returns = many(store.db, returnContentRow, 'SELECT id,number,document FROM purchase_returns ORDER BY id')
+    .filter((row) => storedData.unreadable(() => readReturnDocument(row)))
+    .map((row) => '采购退货 ' + row.number + ' 的内容');
+  return [...found, ...returns];
+}
+
+/** 已到货核对：到货单、采购明细或退货内容读不出来时，不报对不上，记成“没做完”并写明是哪份 */
 function receivedCheck(store: Store) {
   try {
     return { mismatches: receivedMismatches(store), unfinished: [] };
   } catch (e) {
     if (!(e instanceof StoredDataError)) throw e;
-    const arrivals = unreadableArrivals(store);
-    return { mismatches: [], unfinished: arrivals.length ? arrivals : [unfinished('有采购明细或采购退货')] };
+    const found = unreadableSources(store);
+    // 三种内容都读得出来，出错的就不是它们：照原样报错，不笼统记“没做完”
+    if (!found.length) throw e;
+    return { mismatches: [], unfinished: found };
   }
 }
 
-/** 库存全库一致性核对：四项各交出全部说法；unfinished 是没核对完的（哪张单据读不出来） */
+/** 生产任务的完工进度缓存和按单据现算的不一致（task-progress.ts）；生产任务、完工单的数量读不出来时记成没做完 */
+function taskProgressCheck(store: Store) {
+  const said = (p: TaskProgress | null) =>
+    p ? '计划 ' + quantityString(p.planned) + ' ' + FINISHED_UNIT + '、已入库 ' + quantityString(p.completed) + ' ' + FINISHED_UNIT : '没有';
+  try {
+    const mismatches = taskProgressMismatches(store).map(
+      (m) => (m.number ? '生产任务 ' + m.number : '一张已经不在的生产任务') + '的完工进度记' + said(m.cached) + '，按单据算' + said(m.current),
+    );
+    return { mismatches, unfinished: [] };
+  } catch (e) {
+    if (!(e instanceof StoredDataError)) throw e;
+    return { mismatches: [], unfinished: ['库存一致性核对没做完：有生产任务或完工单的数量读不出来，生产任务的完工进度没有核对'] };
+  }
+}
+
+/**
+ * 库存全库一致性核对：七项各交出全部说法；unfinished 是没核对完的（哪份内容读不出来）；
+ * unreadableDocuments 是内容读不出来的单据、采购退货（体检另列）
+ */
 export function inventoryConsistency(store: Store) {
-  const received = receivedCheck(store);
+  const received = receivedCheck(store),
+    progress = taskProgressCheck(store);
   return {
     reversedNotZero: unbalancedReversals(store),
-    pendingWithMovements: pendingWithMovements(store),
+    pendingWithMovements: unexpectedMovements(store, {
+      statuses: [flowStatus.draft, flowStatus.cancelled], kinds: documentSources, what: '不该有流水',
+    }),
+    effectiveWithReversals: unexpectedMovements(store, {
+      statuses: [flowStatus.confirmed], kinds: [movementSource.reversal], what: '名下不该有冲回流水',
+    }),
+    orphanMovements: orphanMovements(store),
     ledgerMismatches: ledgerMismatches(store),
     receivedMismatches: received.mismatches,
-    unfinished: received.unfinished,
+    taskProgressMismatches: progress.mismatches,
+    unfinished: [...received.unfinished, ...progress.unfinished],
+    unreadableDocuments: unreadableDocuments(store),
   };
 }

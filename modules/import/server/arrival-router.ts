@@ -1,8 +1,8 @@
 import { Router, type Request } from 'express';
-import { z } from 'zod';
 import { FlowService } from '../../flow/server/index.js';
 import { AppError, requirePermission, route, type Actor } from '../../core/server/index.js';
 import { arrivalLinkSchema, type ImportsApi } from '../shared/index.js';
+import { arrivalRecognizeSchema } from '../shared/workspace-inputs.js';
 import type { ImportManager } from './manager.js';
 import type { ReceiptAi } from './receipt-ai.js';
 import type { Operator } from './workspace-admin-router.js';
@@ -11,7 +11,8 @@ import { aiFailureMessage, replyAi } from './ai-stream.js';
 
 /**
  * AI 导入里到货单类型的两条地址（/api/ai/imports/:id/arrival/…）：识别送货单、把识别结果关联到登记好的到货单。
- * 识别结果不入库；登记到货、确认入库走单据流转。识别边收边推进度（replyAi），不是 JSON 来回，照旧用 express 注册。
+ * 识别结果不入库；登记到货、确认入库走单据流转。识别边收边推进度（replyAi），回的不一定是 JSON，照旧用 express 注册
+ * （接口表里有它，前端经 call({ aiToken, events }) 读事件流）。
  */
 export function arrivalRouter(manager: ImportManager, operator: Operator, receiptAi: ReceiptAi) {
   const router = Router(),
@@ -33,7 +34,7 @@ export function arrivalRouter(manager: ImportManager, operator: Operator, receip
     try {
       const who = actor(req),
         id = String(req.params.id);
-      const input = z.object({ stream: z.boolean().default(true), force: z.boolean().default(false) }).parse(req.body);
+      const input = arrivalRecognizeSchema.parse(req.body);
       const { workspace, source } = await prepareArrivalRecognition(manager, receiptAi, id, who);
       const startedAt = Date.now();
       const diagnose = (error: unknown) =>

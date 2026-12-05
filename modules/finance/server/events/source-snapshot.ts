@@ -1,10 +1,9 @@
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
-import { parseStoredJson } from '../../../core/server/index.js';
+import { parseStoredJson, storedData } from '../../../core/server/index.js';
 import { financeFacts } from '../../../finance-facts/server/index.js';
 import { storedTaxModes, taxRateProblem } from '../../shared/index.js';
 import { TAX_RATE_RANGE_MESSAGE } from '../base/amounts.js';
-import { readOrSkip } from '../base/unreadable.js';
 
 /*
  * 财务事件存的来源单据快照（fin_events.snapshot）：同步时（events.ts）写，补财务资料、红字冲销并重做时
@@ -73,10 +72,13 @@ export const evidenceLine = z.strictObject({
 export function readSnapshot(event: { id: number; snapshot: string }): EventSnapshot {
   return parseStoredJson(eventSnapshot, event.snapshot, `fin_events.snapshot（财务事件 ${event.id}）`);
 }
-/** 列表逐条读事件快照：读不出来的那条记下（base/unreadable.ts）、返回 null，页面先略过它 */
+/** 列表逐条读事件快照：读不出来的那条记下（core 的 storedData.readOrSkip）、返回 null，页面先略过它 */
 export function listedSnapshot(db: DatabaseSync, event: { id: number; snapshot: string }) {
-  const record = { kind: 'fin_events.snapshot', id: String(event.id), number: null, content: event.snapshot };
-  return readOrSkip(db, { ...record, label: `财务事件 ${event.id} 的单据快照` }, () => readSnapshot(event));
+  const record = {
+    kind: 'fin_events.snapshot', id: String(event.id), content: event.snapshot,
+    problem: storedData.listedProblem(`财务事件 ${event.id} 的单据快照`),
+  };
+  return storedData.readOrSkip(db, record, () => readSnapshot(event));
 }
 
 /** 写进 fin_events.snapshot 的文字：先按同一份结构核对，对不上是程序写错了（服务端错误，不是用户填错） */

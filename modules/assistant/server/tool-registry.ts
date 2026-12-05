@@ -4,7 +4,10 @@ import { builtinPlugins, builtinPluginFor, type PluginTool } from './plugins.js'
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { one, openVersionedSqlite, type Store } from '../../core/server/index.js';
-import { AppError, canEnterSuperMode, isLocalAdministrator, requirePermission, requireSuperModeFor, type Actor } from '../../core/server/index.js';
+import {
+  AppError, canEnterSuperMode, isLocalAdministrator, requirePermission, requireSignedIn, requireSuperModeFor,
+  type Actor,
+} from '../../core/server/index.js';
 import { financeOnlyAccount, financeOnlyToolAllowed, type Permission } from '../../core/shared/index.js';
 import { toolDefinitions } from './tool-catalog.js';
 import { localOnlyMessage } from './plan-rules.js';
@@ -66,10 +69,10 @@ function toolPermissions(t: PluginTool) {
 }
 
 /** 这个账号能不能用这个工具：不能就抛出说明原因的 AppError */
-function checkAccess(t: PluginTool, actor: Actor | null, required: Permission[]) {
+function checkAccess(t: PluginTool, who: Actor | null, required: Permission[]) {
   const local = isLocalTool(t.name);
   const superAdminRead = local && superAdminReads.has(t.name);
-  if (!actor) throw new AppError('尚未登录。', 401);
+  const actor = requireSignedIn(who);
   // 出纳这类纯财务账号只看财务，读业务数据的工具也不能用。
   if (financeOnlyAccount(actor) && !financeOnlyToolAllowed(t.name))
     throw new AppError('出纳账号只能查看财务数据。', 403);
@@ -234,7 +237,6 @@ export class AssistantToolRegistry {
     return this.view();
   }
   async dispatch(name: string, args: unknown, actor: Actor, handlers: ToolHandlers, context?: DispatchContext) {
-    if (!actor) throw new AppError('请先登录。', 401);
     // 参数只在这里按工具的结构校验一次：执行函数拿到的是校验过的（tools/define.ts）
     const t = this.assertAvailable(name),
       call = t.check(args);

@@ -12,6 +12,8 @@ import {
   type OrderBatch,
   type OrderBatchDraft,
 } from './order-batch-api';
+import { findPurchases } from './list-api';
+import { readPurchase } from './record-api';
 import { operationsStatusTone } from './status-tone';
 import { finishedStockByProduct } from './stock-lookup';
 
@@ -24,6 +26,8 @@ export const operationsApi = {
   scheduleOrderBatch,
   batchAfterSave,
   finishedStockByProduct,
+  findPurchases,
+  readPurchase,
   statusTone: operationsStatusTone,
 };
 

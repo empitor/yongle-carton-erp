@@ -158,7 +158,7 @@ export class FinanceReports {
         ...blocked.map(({ reverse_pending, snapshot, ...r }) => ({
           ...r,
           problem: reverse_pending ? allocationReversalMessage : r.problem,
-          // 快照读不出来的这一行照旧拦着，缺什么先空着（base/unreadable.ts 记一次出错记录）
+          // 快照读不出来的这一行照旧拦着，缺什么先空着（core 的 storedData 记一次出错记录）
           missing: reverse_pending
             ? ['allocation_reversal']
             : (listedSnapshot(this.db, { id: r.id, snapshot })?.missing ?? []),

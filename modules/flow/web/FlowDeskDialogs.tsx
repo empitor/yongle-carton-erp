@@ -100,7 +100,7 @@ function WorkDialogs({ desk }: { desk: FlowDesk }) {
           kind={preview.document.kind}
           preview={preview}
           data={data}
-          ready={desk.ready(detailLookups(preview.document))}
+          ready={desk.ready(detailLookups(preview.document)) && desk.refsReady}
           busy={busy}
           error={error}
           close={() => desk.setPreview(null)}

@@ -95,7 +95,7 @@ function FlowDocBody({ desk, view, dialog }: { desk: FlowDesk; view: DocView; di
   return (
     <>
       {error && <FormMessage>验收入库和库存流水读取失败：{error}</FormMessage>}
-      {desk.ready(detailLookups(view)) && ready ? (
+      {desk.ready(detailLookups(view)) && desk.refsReady && ready ? (
         <FlowDetails doc={view} data={desk.data} record={record} />
       ) : (
         <Loading what="关联档案" />

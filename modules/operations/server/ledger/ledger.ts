@@ -68,8 +68,11 @@ export function insertMovement(store: Store, m: MovementInput): string {
 }
 
 const balanceRow = rows.stock_movements.pick({ id: true, delta_units: true, before_units: true, after_units: true });
-/** 流水的入账顺序（SQL 的 ORDER BY）：前后结余按它一笔笔接下去，重算结余和体检核对都按它 */
-export const ledgerOrder = 'created_at,rowid';
+/**
+ * 流水的入账顺序（SQL 的 ORDER BY）：前后结余按它一笔笔接下去，重算结余和体检核对都按它。
+ * 按登记先后（seq 自增、永不变），不按写入时间：写流水时结余按当时的余额接上，时钟回拨会让写入时间倒着走
+ */
+export const ledgerOrder = 'seq';
 /**
  * 按入账顺序重算每个库存品流水的前后结余，只改对不上的。结余会变负时调 negative（由它报错，说清楚怎么办）。
  * 管理员直接改了单据、删了记录以后用。

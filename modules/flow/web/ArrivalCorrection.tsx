@@ -3,6 +3,7 @@ import { fieldRegistry, RAW_UNIT } from '../../core/shared/index';
 import '../../sales/shared/index.js';
 import { FormSection, useAuthState, useLoad } from '../../core/web/index';
 import { readCatalog } from './lookups-api';
+import { readRefs, refIdsOf, withFound } from './lookup-refs';
 import ArrivalCorrectionAdmin, { type AdminCatalog } from './ArrivalCorrectionAdmin';
 import { CorrectionTable, CorrectQuantity } from './CorrectionParts';
 import CorrectionShell from './CorrectionShell';
@@ -23,8 +24,12 @@ export default function ArrivalCorrection(part: CorrectionPartProps<'arrival'>) 
     admin = !!auth?.actor?.localAdministrator;
   const [head, setHead] = useState(() => correctionHead(arrival));
   const { rows, setRows, patch } = useCorrectionRows(() => correctionRows(arrival), arrival.lines);
-  // 管理员那一栏要选供应商、库存品、采购明细
-  const catalog = useLoad(admin ? 'arrival-correction' : null, () => readCatalog(['suppliers', 'items', 'purchases']));
+  // 管理员那一栏要选供应商、库存品、采购明细（没到齐的采购单，加上原单挂着的按编号补读）
+  const catalog = useLoad(admin ? 'arrival-correction' : null, () =>
+    Promise.all([readCatalog(['suppliers', 'items', 'purchases']), readRefs(refIdsOf([arrival]))]).then(
+      ([c, refs]) => ({ ...c, purchases: withFound(refs.purchases, c.purchases) }),
+    ),
+  );
   const c = useCorrection(part, (reason) => correctionInput(arrival, head, rows, reason));
   const busy = c.busy;
   return (

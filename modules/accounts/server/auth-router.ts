@@ -14,7 +14,7 @@ import {
   type Actor, type Deployment, type Throttle,
 } from '../../core/server/index.js';
 import { accountLevel } from './account-db.js';
-import type { HashLane } from './hash-queue.js';
+import { signedInLane, type HashLane } from './hash-queue.js';
 import { sessionCookie } from './session-cookie.js';
 import type { Sessions } from './sessions.js';
 import { loginRoutes } from './login-route.js';
@@ -27,6 +27,9 @@ export type SessionActor = Actor &
  * 登录相关的接口（/api/auth，接口表 modules/accounts/shared/account-api.ts）：登录状态、退出、改密码、进出超级管理员模式；登录和首个管理员在 login-route.ts。
  * 申请账号和忘记密码在 account-request-router.ts，管理员管理账号和处理申请在 account-router.ts。只管请求和回答，账号、密码的读写在 auth.ts 的 AuthManager（以参数传进来），会话在它持有的 sessions.ts。
  */
+
+/** 新的临时密码：明文（只给调用方这一次）和排队算好的盐、哈希（AuthManager.newTemporaryPassword） */
+export type TemporaryPassword = { password: string; salt: string; hash: string };
 
 /** 路由要用的 AuthManager 能力（AuthManager 按这个形状把自己传进来；这里和 account-router.ts 都不引用 auth.ts） */
 export type AuthRoutesHost = {
@@ -47,8 +50,8 @@ export type AuthRoutesHost = {
   checkPassword(req: Request, actor: Actor, password: unknown): Promise<Actor>;
   verifyHash(password: string, salt: string, lane: HashLane): Promise<Buffer>;
   clientAddress(req: Request): string;
-  hashPassword(password: string): { salt: string; hash: string };
   hashNewPassword(password: string, lane: HashLane): Promise<{ salt: string; hash: string }>;
+  newTemporaryPassword(lane: HashLane): Promise<TemporaryPassword>;
   changeCredentials<T>(action: () => T): T;
   pruneRequests(): void;
   pendingRequests(): number;
@@ -56,7 +59,9 @@ export type AuthRoutesHost = {
   listRequests(): AccountRequestView[];
   requireAccountAdmin(req: Request): Actor;
   activeAdmins(excluding?: string): number;
-  issueTemporaryPassword(userId: string, name: string, actorId: string, action: string): string;
+  issueTemporaryPassword(
+    userId: string, name: string, actorId: string, action: string, temporary: TemporaryPassword,
+  ): string;
   event(id: string | null, action: string): void;
 };
 
@@ -142,7 +147,9 @@ function passwordRoute(on: AuthRoute, auth: AuthRoutesHost) {
     const session = requireSignedIn(auth.sessionActor(req));
     const actor = await auth.checkPassword(req, session, input.current);
     if (input.current === input.password) throw new AppError('新密码不能和当前密码相同。');
-    const { salt, hash } = auth.hashPassword(input.password);
+    const { salt, hash } = await auth.hashNewPassword(input.password, signedInLane(req));
+    // 算新哈希的空当里会话可能被撤了（别处改了密码、停用、删了账号）：按现在的样子重读，不在了按没登录说、什么都不改
+    requireSignedIn(auth.sessionActor(req)?.id === actor.id);
     auth.changeCredentials(() => {
       auth.db
         .prepare('UPDATE users SET salt=?,password_hash=?,must_change_password=0,temp_password_expires=NULL WHERE id=?')
