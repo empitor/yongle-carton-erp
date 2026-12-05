@@ -6,6 +6,7 @@ import { FormDialog } from '../FormDialog';
 import { FinStatusChip } from '../status';
 import { eventSourceNames } from '../labels';
 import { acknowledgeEvent, correctEvent, generateEventVoucher } from './ledger-api';
+import type { Steps } from '../detail';
 
 /* 业务单据的详情：生成凭证、去补税率、核对无误、红字冲销（并重做）。列表在 EventsTab.tsx。 */
 
@@ -180,13 +181,11 @@ function EventDialog({
 export default function EventPanel({
   row,
   close,
-  previous,
-  next,
+  steps,
 }: {
   row: EventRow;
   close: () => void;
-  previous?: () => void;
-  next?: () => void;
+  steps: Steps;
 }) {
   const perms = useFinPerms();
   const action = useAction();
@@ -202,8 +201,7 @@ export default function EventPanel({
         .join(' · ')}
       status={<FinStatusChip value={statusOf(row)} />}
       close={close}
-      previous={previous}
-      next={next}
+      {...steps}
       actions={
         perms.edit ? (
           <ActionBar

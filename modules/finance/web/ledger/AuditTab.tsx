@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { financeAuditActions, financeAuditEntities } from '../../shared/index';
-import { beijingTime, col, type Col } from '../../../core/web/index';
+import type { DatePreset } from '../../../core/shared/index';
+import { DateFilter, beijingTime, col, type Col } from '../../../core/web/index';
 import { FinList } from '../table';
 import { type HeadFn } from '../layout';
 import type { FinData } from '../fin-api';
@@ -20,30 +21,28 @@ const auditColumns: Col<AuditRow>[] = [
 ];
 
 export default function AuditTab({ head }: { head: HeadFn }) {
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  // 默认“全部日期”：起止都空，不限
+  const [range, setRange] = useState<{ preset: DatePreset; start: string; end: string }>({
+    preset: 'all',
+    start: '',
+    end: '',
+  });
   return (
     <>
       {head({})}
       <div className="fin-toolbar">
-        <input
-          type="date"
-          aria-label="开始日期"
-          value={from}
-          onChange={(e) => setFrom(e.target.value)}
-        />
-        至
-        <input
-          type="date"
-          aria-label="结束日期"
-          value={to}
-          onChange={(e) => setTo(e.target.value)}
+        <DateFilter
+          label="修改日期"
+          preset={range.preset}
+          start={range.start}
+          end={range.end}
+          change={(preset, start, end) => setRange({ preset, start, end })}
         />
       </div>
       <FinList
         list={listAudit}
         label="修改记录"
-        query={{ from: from || undefined, to: to || undefined }}
+        query={{ from: range.start || undefined, to: range.end || undefined }}
         empty="没有记录"
         cols={auditColumns}
       />

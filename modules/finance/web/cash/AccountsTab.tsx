@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { FormMessage, DetailPanel, ActionBar, Facts, Hint, Section, yuan, stepper, loadingText, DataTable, col, mon, type Col, type RecordAction } from '../../../core/web/index';
 import BankSection, { type BankDialog } from './BankSection';
-import { MAX_PAGE_SIZE, today } from '../../../core/shared/index';
+import { MAX_PAGE_SIZE, today, fieldRegistry } from '../../../core/shared/index';
 import { FinSection, type HeadFn } from '../layout';
 import { FIN_TABLE } from '../table';
 import { FormDialog } from '../FormDialog';
 import { ALL_CASH_ACCOUNTS, useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { saveCashAccount } from './cash-api';
+import type { Steps } from '../detail';
 
 /** 资金账户档案一行（带截至今天的余额） */
 type CashAccountRow = FinData<'GET /finance/cash/accounts'>['rows'][number];
@@ -69,8 +70,7 @@ function AccountPanel({
   date,
   edit,
   close,
-  previous,
-  next,
+  steps,
 }: {
   row: DailyRow;
   /** 账户档案（列表是日报，没有账号后四位、启停） */
@@ -78,8 +78,7 @@ function AccountPanel({
   date: string;
   edit?: () => void;
   close: () => void;
-  previous?: () => void;
-  next?: () => void;
+  steps: Steps;
 }) {
   return (
     <DetailPanel
@@ -87,8 +86,7 @@ function AccountPanel({
       title={row.name}
       subtitle={date + ' · 期末 ' + yuan(row.closing) + ' 元'}
       close={close}
-      previous={previous}
-      next={next}
+      {...steps}
       actions={
         <ActionBar
           primary={[{ label: '编辑账户', hidden: !edit, onClick: edit }]}
@@ -126,10 +124,10 @@ const dailyColumns: Col<DailyRow>[] = [
   col('kind', '类型', { render: (r) => (r.kind === 'cash' ? '现金' : '银行') }),
   // 科目是编码，详情里有；右侧详情打开时先收
   col('account_code', '科目', { priority: 'low' }),
-  mon('opening', '期初'),
-  mon('income', '收入'),
-  mon('expense', '支出'),
-  col('closing', '期末', {
+  mon('opening', fieldRegistry.unitLabel('期初', '元')),
+  mon('income', fieldRegistry.unitLabel('收入', '元')),
+  mon('expense', fieldRegistry.unitLabel('支出', '元')),
+  col('closing', fieldRegistry.unitLabel('期末', '元'), {
     money: true,
     render: (r) => <span className={r.insufficient ? 'fin-negative' : undefined}>{yuan(r.closing)}</span>,
   }),
@@ -220,7 +218,7 @@ export default function AccountsTab({ head }: { head: HeadFn }) {
           date={date}
           edit={perms.close && full ? () => setEditing({ account: full }) : undefined}
           close={() => setRow(null)}
-          {...stepper(rows, (r) => r.id, row.id, setRow)}
+          steps={stepper(rows, (r) => r.id, row.id, setRow)}
         />
       )}
       {editing && (

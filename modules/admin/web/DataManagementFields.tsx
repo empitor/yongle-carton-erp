@@ -1,8 +1,8 @@
 import { createContext, useContext } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { dataManagementFieldName } from '../shared/managed-fields.js';
-import { FINISHED_UNIT, MAX_TAX_PERCENT, RAW_UNIT, TAX_PERCENT_STEP, type ApiJson } from '../../core/shared/index';
-import { FormField } from '../../core/web/index';
+import { FINISHED_UNIT, RAW_UNIT, type ApiJson } from '../../core/shared/index';
+import { FieldKit, FormField } from '../../core/web/index';
 import RefField from './RefField';
 import { withField } from './field-update';
 import type { RecordRefs } from './record-refs';
@@ -13,19 +13,14 @@ import {
   type ManagedRecord,
 } from './record-types';
 import {
-  allowsBlank,
   centsTwins,
-  fieldChoices,
   hiddenFields,
   listWords,
   lockedReason,
-  longText,
-  numberFields,
+  plainControl,
   refKind,
-  timeFields,
   unitNote,
   wideRef,
-  yuanFields,
   type FieldContext,
 } from './field-rules';
 
@@ -73,12 +68,12 @@ export default function DataManagementFields({
 function FieldValue({ value, change, path, module }: Where & { value: ApiJson | undefined; change: (v: ApiJson) => void }) {
   if (isJsonList(value)) return <FieldList value={value} change={change} path={path} module={module} />;
   if (isJsonObject(value)) return <FieldGroup value={value} change={change} path={path} module={module} />;
+  const name = path ? dataManagementFieldName(path) : '未填写';
   return (
-    <input
-      aria-label={path ? dataManagementFieldName(path) : '未填写'}
+    <FieldKit.Control
+      spec={{ label: name, ariaLabel: name, placeholder: '未填写' }}
       value={value == null ? '' : String(value)}
-      placeholder="未填写"
-      onChange={(e) => change(e.currentTarget.value === '' ? null : e.currentTarget.value)}
+      onChange={(text) => change(text === '' ? null : text)}
     />
   );
 }
@@ -193,23 +188,7 @@ function FieldCell({ field: key, v, value, change, path, module }: CellProps) {
   );
 }
 
-/** 输入框的种类：数字、日期、时间、文字 */
-const inputType = (key: string, numeric: boolean) =>
-  numeric ? 'number' : /Date$/.test(key) || key === 'date' ? 'date' : timeFields.has(key) ? 'time' : 'text';
-/** 输入框没填时的提示：金额写“元”（参考单价写“没定价就空着”），存的是空写“未填写” */
-const placeholderOf = (key: string, v: ApiJson | undefined, money: boolean) =>
-  money ? (key === 'priceExact' ? '没定价就空着' : '元') : v === null ? '未填写' : '';
-/** 这一格怎么填：长文字占满一行，金额按元填，数字用数字框 */
-function inputKind(key: string, v: ApiJson | undefined, path: string, editing: string) {
-  const money = yuanFields.has(key) || (path === 'costs' && key !== 'basis');
-  const taxRate = editing === 'orders' && key === 'taxRate';
-  // 订单数量和税率在新建模板里留空（null）时也用数字框。
-  const numeric =
-    !money && (numberFields.has(key) || typeof v === 'number' || taxRate || (editing === 'orders' && key === 'quantity'));
-  return { long: longText.includes(key), money, numeric, taxRate };
-}
-
-/** 普通的一格：有选项的是下拉，长文字是多行框，别的是输入框；没法提交的原因写在格子下面 */
+/** 普通的一格：控件按键名猜（field-rules.ts 的 plainControl），锁住的原因写在说明里，没法提交的原因写在格子下面 */
 function PlainField({
   field: key,
   v,
@@ -225,10 +204,9 @@ function PlainField({
     update = (x: ApiJson) => change({ ...value, [key]: x });
   // 这一格没法提交的原因（嵌套对象按“上一层.字段”记，明细数组里的不分行，不在这里标）
   const invalid = ctx.errors?.[path ? path + '.' + key : key];
-  const { long, money, numeric, taxRate } = inputKind(key, v, path, editing),
-    choices = fieldChoices(key, v, module);
-  // 库存品改种类：数量单位跟着种类走，改成原材料时清掉关联的产品（原材料不关联产品）
-  const choose = (x: string | null) =>
+  const { spec, read } = plainControl(key, v, path, editing);
+  // 库存品改种类（下拉）：数量单位跟着种类走，改成原材料时清掉关联的产品（原材料不关联产品）
+  const choose = (x: ApiJson) =>
     editing === 'stock_items' && !path && key === 'kind'
       ? change({
           ...value,
@@ -238,48 +216,17 @@ function PlainField({
         })
       : update(x);
   return (
-    <FormField label={title} span={long ? 'full' : 1} hint={locked || undefined} error={invalid}>
-      {choices ? (
-        <select
-          aria-label={'数据管理 ' + title}
-          aria-invalid={invalid ? true : undefined}
-          disabled={!!locked}
-          value={String(v ?? '')}
-          onChange={(e) => choose(e.currentTarget.value || null)}
-        >
-          {allowsBlank(key, v) && <option value="">未填写</option>}
-          {choices.map(([code, text]) => (
-            <option key={code} value={code}>
-              {text}
-            </option>
-          ))}
-        </select>
-      ) : long ? (
-        <textarea
-          aria-label={'数据管理 ' + title}
-          aria-invalid={invalid ? true : undefined}
-          disabled={!!locked}
-          value={String(v ?? '')}
-          onChange={(e) => update(e.currentTarget.value)}
-        />
-      ) : (
-        <input
-          aria-label={'数据管理 ' + title}
-          aria-invalid={invalid ? true : undefined}
-          disabled={!!locked}
-          type={inputType(key, numeric)}
-          inputMode={money ? 'decimal' : undefined}
-          min={taxRate ? 0 : undefined}
-          max={taxRate ? MAX_TAX_PERCENT : undefined}
-          step={taxRate ? TAX_PERCENT_STEP : numeric ? 'any' : undefined}
-          value={v == null ? '' : String(v)}
-          placeholder={placeholderOf(key, v, money)}
-          onChange={(e) => {
-            const text = e.currentTarget.value;
-            update(text === '' ? (money ? '' : null) : numeric ? Number(text) : text);
-          }}
-        />
-      )}
-    </FormField>
+    <FieldKit.Cell
+      spec={{
+        ...spec,
+        label: title,
+        ariaLabel: '数据管理 ' + title,
+        hint: locked || undefined,
+        error: invalid,
+        disabled: !!locked,
+      }}
+      value={v == null ? '' : String(v)}
+      onChange={(text) => choose(read(text))}
+    />
   );
 }

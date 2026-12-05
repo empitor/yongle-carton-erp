@@ -1,7 +1,8 @@
 import { FormMessage, DetailPanel, ActionBar, Facts, Section, StatusChip, yuan, notify, useAction } from '../../../core/web/index';
-import { signedAmount } from '../detail';
+import { signedAmount, type Steps } from '../detail';
 import { useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { matchBankRow, type BankMatch } from './cash-api';
+import { bankMatchName } from './shared';
 
 /* 银行流水的一行详情：基本信息、建议匹配的凭证分录，匹配和解除匹配。列表在 BankSection.tsx。 */
 
@@ -64,29 +65,29 @@ export default function BankRowPanel({
   row,
   accountName,
   action,
+  shown,
   close,
-  previous,
-  next,
+  steps,
 }: {
   row: BankRow;
   accountName?: string;
   action: ReturnType<typeof useAction>;
+  /** 匹配或解除匹配写完：服务端回的这笔流水，详情留着换成它（能接着解除匹配） */
+  shown: (row: BankRow) => void;
   close: () => void;
-  previous: () => void;
-  next: () => void;
+  steps: Steps;
 }) {
   const perms = useFinPerms();
   const match: Match = (body, message) =>
     void action.run(async () => {
-      await matchBankRow(row, body);
-      close();
+      shown(await matchBankRow(row, body));
       notify(message);
     });
   return (
     <DetailPanel
       kicker="银行流水"
       title={row.party_name || row.description || row.date}
-      status={<StatusChip tone={row.voucher_id ? 'success' : 'neutral'}>{row.voucher_id ? '已匹配' : '未匹配'}</StatusChip>}
+      status={<StatusChip tone={row.voucher_id ? 'success' : 'neutral'}>{bankMatchName(row.voucher_id)}</StatusChip>}
       subtitle={row.date + ' · ' + signedAmount(row.amount_cents)}
       actions={
         <ActionBar
@@ -101,8 +102,7 @@ export default function BankRowPanel({
         />
       }
       close={close}
-      previous={previous}
-      next={next}
+      {...steps}
     >
       <FormMessage close={action.clear}>{action.error}</FormMessage>
       <Section title="基本信息">

@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { FormMessage, StatusChip, yuan, stepper, col, mon, type Col } from '../../../core/web/index';
-import { errorMessage } from '../../../core/shared/index';
+import { FormMessage, StatusChip, yuan, col, mon, type Col } from '../../../core/web/index';
+import { errorMessage, fieldRegistry } from '../../../core/shared/index';
 import { AgingSection, HeldSection } from './BalanceSections';
 import CreditTransferDialog from './CreditTransferDialog';
-import { obligationSource, partyKindOf, type Kind } from './shared';
+import { kindWord, obligationSource, partyKindOf, type Kind } from './shared';
 import ObligationPanel, { type Dialog } from './ObligationPanel';
 import { FinSection, type HeadFn } from '../layout';
 import { FinList } from '../table';
+import { useDetailRow } from '../detail';
+import { reversalStateNames } from '../labels';
 import { PartyPicker } from '../fields';
 import { RedInk, Status } from '../status';
 import { useFinPerms } from '../fin-api';
@@ -17,7 +19,7 @@ import { BadDebtDialog, DueDateDialog, NewObligationDialog, RecalcDialog } from 
 const sourceCell = (r: ObligationRow) =>
   r.reversal_state === 'reversal' ? (
     <span className="fin-pair">
-      {r.pair_source_number || r.source_number || '手工'}
+      {r.pair_source_number || obligationSource(r)}
       <RedInk />
       <small>
         冲的是 {r.pair_date} {Number(r.pair_rerecorded) ? '重记的那笔' : '的原单'}
@@ -30,14 +32,14 @@ const sourceCell = (r: ObligationRow) =>
     // - 待补税率：只有它值得占位置，“已明确”是常态，不单开一列（右侧详情打开时表格窄，少一列金额就看得到）。
     //   重记的那笔照样会缺税率，要标；已冲销的不用再补，不标。
     <span className="fin-pair">
-      {obligationSource(r, '手工')}
+      {obligationSource(r)}
       {!!Number(r.rerecorded) && <StatusChip tone="neutral">重记</StatusChip>}
-      {r.reversal_state === 'reversed' && <StatusChip tone="neutral">已冲销</StatusChip>}
+      {r.reversal_state === 'reversed' && <StatusChip tone="neutral">{reversalStateNames.reversed}</StatusChip>}
       {r.tax_status === 'pending' && r.reversal_state !== 'reversed' && <Status value="info_pending" />}
     </span>
   ) : (
-    // 期初往来、压款利息写叫法（利息带日期和金额），手工新建的写“手工”
-    obligationSource(r, '手工')
+    // 没单号的写“叫法 月-日 金额”：期初往来、压款利息、手工新建的“手工应收”“手工应付”
+    obligationSource(r)
   );
 
 const obligationCols: Col<ObligationRow>[] = [
@@ -58,16 +60,16 @@ const obligationCols: Col<ObligationRow>[] = [
         yuan(r.amount_cents)
       ),
   }),
-  mon('allocated', '已收付'),
-  mon('balance', '还欠'),
+  mon('allocated', fieldRegistry.unitLabel('已收付', '元')),
+  mon('balance', fieldRegistry.unitLabel('还欠', '元')),
 ];
 
 /** 欠款明细：按单位汇总、逐笔明细（右侧详情）、账龄三节。手工新建应收应付、按新账期重算到期日在页头“更多”。 */
 export default function ObligationsTab({ kind, head }: { kind: Kind; head: HeadFn }) {
   const perms = useFinPerms();
   const [partyId, setPartyId] = useState('');
-  const [row, setRow] = useState<ObligationRow | null>(null);
-  const [rows, setRows] = useState<ObligationRow[]>([]);
+  const detail = useDetailRow<ObligationRow>();
+  const { row, setRow } = detail;
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [preview, setPreview] = useState<DuePreview | null>(null);
   const [error, setError] = useState('');
@@ -80,10 +82,8 @@ export default function ObligationsTab({ kind, head }: { kind: Kind; head: HeadF
       setError(errorMessage(e));
     }
   };
-  const label = row
-    ? obligationSource(row, '手工记的' + (kind === 'receivable' ? '应收' : '应付'))
-    : '';
-  const word = kind === 'receivable' ? '应收' : '应付';
+  const label = row ? obligationSource(row) : '';
+  const word = kindWord(kind);
   const closeDialog = () => setDialog(null);
   return (
     <>
@@ -114,23 +114,13 @@ export default function ObligationsTab({ kind, head }: { kind: Kind; head: HeadF
           list={listObligations}
           label={word + '逐笔'}
           query={{ kind, partyId: partyId || undefined }}
-          onRow={setRow}
-          onData={(d) => setRows(d.rows)}
-          selected={row?.id}
+          {...detail.list}
           empty={kind === 'receivable' ? '没有客户欠款' : '没有欠供应商的货款'}
           cols={obligationCols}
         />
       </FinSection>
       <AgingSection kind={kind} />
-      {row && (
-        <ObligationPanel
-          kind={kind}
-          row={row}
-          open={setDialog}
-          close={() => setRow(null)}
-          {...stepper(rows, (r) => r.id, row.id, setRow)}
-        />
-      )}
+      {detail.panel && <ObligationPanel kind={kind} open={setDialog} {...detail.panel} />}
       {dialog === 'new' && <NewObligationDialog kind={kind} partyId={partyId} close={closeDialog} />}
       {dialog === 'due' && row && (
         <DueDateDialog row={row} label={label} close={closeDialog} done={() => setRow(null)} />

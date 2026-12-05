@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { pageHref } from '../../../core/shared/index';
+import { fieldRegistry, pageHref } from '../../../core/shared/index';
 import { DetailPanel, ActionBar, Facts, FormMessage, Hint, Section, yuan, useConfirm, notify, useAction, Loading, loadingText } from '../../../core/web/index';
 import { useAccountNames } from '../editor';
 import VoucherDialogs from './VoucherDialogs';
@@ -8,6 +8,7 @@ import { useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { voucherStep } from './ledger-api';
 import { FinStatusChip, Status } from '../status';
 import { voucherSourceText } from '../labels';
+import type { Steps } from '../detail';
 
 /** 凭证详情：凭证头、分录、冲销关系、来源 */
 export type VoucherDetail = FinData<'GET /finance/vouchers/:id'>;
@@ -112,8 +113,8 @@ function VoucherEntries({ entries, red }: { entries: VoucherEntry[]; red: boolea
             <tr>
               <th>科目</th>
               <th>摘要</th>
-              <th className="num">借方</th>
-              <th className="num">贷方</th>
+              <th className="num">{fieldRegistry.unitLabel('借方', '元')}</th>
+              <th className="num">{fieldRegistry.unitLabel('贷方', '元')}</th>
             </tr>
           </thead>
           <tbody>
@@ -148,14 +149,12 @@ function VoucherEntries({ entries, red }: { entries: VoucherEntry[]; red: boolea
 export default function VoucherPanel({
   id,
   close,
-  previous,
-  next,
+  steps,
 }: {
   id: number;
   close: () => void;
   /** 列表里的上一张、下一张，用 ↑↓ 切换 */
-  previous?: () => void;
-  next?: () => void;
+  steps?: Steps;
 }) {
   const perms = useFinPerms();
   const { data, error } = useFinRead(['GET /finance/vouchers/:id', { params: { id } }]);
@@ -198,8 +197,7 @@ export default function VoucherPanel({
       subtitle={h.description}
       status={<FinStatusChip value={h.status}>{voucherStatusName(h.status)}</FinStatusChip>}
       close={close}
-      previous={previous}
-      next={next}
+      {...steps}
       actions={
         <ActionBar
           primary={[

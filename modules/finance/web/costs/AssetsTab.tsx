@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { FormMessage, useConfirm, notify, stepper, useAction, col, mon, type Col } from '../../../core/web/index';
-import { today } from '../../../core/shared/index';
+import { FormMessage, useConfirm, notify, useAction, col, mon, type Col } from '../../../core/web/index';
+import { today, fieldRegistry } from '../../../core/shared/index';
 import { FinSection, PeriodInput, type HeadFn } from '../layout';
 import { FinList } from '../table';
+import { useDetailRow } from '../detail';
 import { exportHref, useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { Status } from '../status';
 import { usePeriod } from '../page-state';
@@ -31,14 +32,14 @@ const assetCols: Col<AssetRow>[] = [
   col('department', '部门', { priority: 'mid' }),
   col('date', '入账日期'),
   col('months', '使用月数', { num: true, priority: 'mid' }),
-  mon('original_cents', '原值 / 元'),
+  mon('original_cents', fieldRegistry.unitLabel('原值', '元')),
   col('status', '状态', { render: (r) => <Status value={r.status} /> }),
 ];
 const depreciationCols: Col<DepreciationRow>[] = [
   col('number', '编号'),
   col('name', '名称', { wrap: true }),
   col('department', '部门'),
-  mon('amount_cents', '折旧 / 元'),
+  mon('amount_cents', fieldRegistry.unitLabel('折旧', '元')),
 ];
 
 /**
@@ -49,8 +50,7 @@ export default function AssetsTab({ head }: { head: HeadFn }) {
   const perms = useFinPerms();
   const [period, setPeriod] = usePeriod();
   const [dialog, setDialog] = useState(false);
-  const [row, setRow] = useState<AssetRow | null>(null);
-  const [rows, setRows] = useState<AssetRow[]>([]);
+  const detail = useDetailRow<AssetRow>();
   const [depreciated, setDepreciated] = useState<boolean | null>(null);
   const action = useAction();
   const [confirmDialog, confirm] = useConfirm();
@@ -67,7 +67,7 @@ export default function AssetsTab({ head }: { head: HeadFn }) {
       notify(accrualNotice(period + ' 计提折旧', await runDepreciation(period)));
     });
   };
-  const inUse = rows.some((r) => r.status !== 'disposed');
+  const inUse = detail.rows.some((r) => r.status !== 'disposed');
   // 这个月计提过没有：有折旧明细，或结账检查里折旧这一步已完成（新买的资产当月没折旧，明细是空的）
   const closing = useFinRead(closingJobs(period));
   const depreciationDone = jobDone(closing.data, 'depreciation');
@@ -100,9 +100,7 @@ export default function AssetsTab({ head }: { head: HeadFn }) {
         list={listAssets}
         query={{}}
         label="固定资产"
-        onData={(d) => setRows(d.rows)}
-        onRow={setRow}
-        selected={row?.id}
+        {...detail.list}
         empty={perms.edit ? '还没有固定资产，点页面上方的“新建固定资产”' : '还没有固定资产'}
         cols={assetCols}
       />
@@ -117,14 +115,7 @@ export default function AssetsTab({ head }: { head: HeadFn }) {
           cols={depreciationCols}
         />
       </FinSection>
-      {row && (
-        <AssetPanel
-          key={row.id}
-          row={row}
-          close={() => setRow(null)}
-          {...stepper(rows, (r) => r.id, row.id, setRow)}
-        />
-      )}
+      {detail.panel && <AssetPanel key={detail.panel.row.id} {...detail.panel} />}
       {dialog && (
         <FormDialog
           title="新建固定资产"

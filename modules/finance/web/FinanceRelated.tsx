@@ -1,17 +1,15 @@
-import { pageHref } from '../../core/shared/index';
+import { pageHref, fieldRegistry } from '../../core/shared/index';
 import { Section, StatusChip, yuan } from '../../core/web/index';
 import { useFinPerms, useFinRead, type FinData } from './fin-api';
 import { FinStatusChip, RedInk } from './status';
+import { reversalStateName } from './labels';
 
 /** 一张单据的一条财务记录：财务事件，和它挂的往来、已收付、冲销关系 */
 type RelatedRow = FinData<'GET /finance/related/:kind/:id'>['rows'][number];
 
-/** 红字冲销的两笔：原来那笔已冲销，冲销那笔记负数，两笔一起看不欠钱。 */
-const reversalName: Record<string, string> = { reversed: '已冲销', reversal: '红字冲销' };
-
 /** 状态标签：和应收逐笔一样，已冲销、红字冲销用中性色，红色只留给红字和负数金额。 */
 function RowStatus({ row }: { row: RelatedRow }) {
-  const reversal = row.reversal_state === null ? undefined : reversalName[row.reversal_state];
+  const reversal = reversalStateName(row.reversal_state);
   if (reversal) return <StatusChip tone="neutral">{reversal}</StatusChip>;
   if (shownStatuses.has(row.status)) return <FinStatusChip value={row.status} />;
   return <FinStatusChip value={row.voucher_id ? 'generated' : row.status} />;
@@ -53,8 +51,8 @@ export default function FinanceRelated({
             <tr>
               <th>日期</th>
               <th>状态</th>
-              <th className="num">{payable ? '应付 / 元' : '应收 / 元'}</th>
-              <th className="num">{payable ? '已付 / 元' : '已收 / 元'}</th>
+              <th className="num">{fieldRegistry.unitLabel(payable ? '应付' : '应收', '元')}</th>
+              <th className="num">{fieldRegistry.unitLabel(payable ? '已付' : '已收', '元')}</th>
             </tr>
           </thead>
           <tbody>

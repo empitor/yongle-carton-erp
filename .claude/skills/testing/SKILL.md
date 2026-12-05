@@ -48,7 +48,7 @@ description: 写测试、跑测试和交之前自查时照着做：点名跑哪�
    | 加文件、目录、跨模块引用、地址、表、测试 | `tests/checks/module-boundaries.test.ts` 等模块检查 |
    | 改 `tests/checks/module-map.ts` 的终态登记；碰了模块基线 | `tests/checks/module-*.test.ts`；`npm run modules:baseline` 比对 |
    | 改样式 | `tests/checks/css-modules.test.ts`、`tests/checks/css-order.test.ts` |
-   | 改 `stylelint.config.mjs` 的断点规则 / 间距函数规则 | `tests/checks/css-breakpoints.test.mjs` / `tests/checks/css-spacing.test.mjs` |
+   | 改 `stylelint.config.mjs` 的断点规则 / 间距函数规则 / 减少动效规则 | `tests/checks/css-breakpoints.test.mjs` / `tests/checks/css-spacing.test.mjs` / `tests/checks/css-reduced-motion.test.mjs` |
    | 改建表、加升级步骤 | `tests/checks/schema-constraints.test.ts`、`modules/core/tests/schema-evolution.test.ts` |
    | 改升级步骤、配置库规格 | `modules/core/tests/upgrade-step-samples.test.ts`、`modules/core/tests/config-db-evolution.test.ts`、`modules/core/tests/versioned-sqlite*.test.ts` |
    | 加页面、写地址、助手工具、按钮 | `tests/checks/feature-links.test.ts`、`tests/checks/feature-links-actions.test.ts`、`tests/checks/feature-links-senders.test.ts`、`tests/checks/feature-links-status.test.ts`、`tests/checks/feature-links-labels.test.ts` |
@@ -57,9 +57,10 @@ description: 写测试、跑测试和交之前自查时照着做：点名跑哪�
    | 改助手工具、对话层 | `modules/assistant/tests/command-directory.test.ts`、`modules/assistant/tests/assistant-boundaries.test.ts` |
    | 改前端 | `modules/core/tests/frontend-request.test.ts`、`tests/checks/ui-kit.test.ts`、`tests/checks/back-layers-registered.test.ts`、`tests/checks/deletion-rules-loading.test.ts` |
    | 改 `scripts/eslint-local-rules.mjs`、`eslint.config.js` 的规则或报错 | `tests/checks/eslint-ui-kit.test.mjs`、`tests/checks/eslint-flow-literals.test.mjs`、`tests/checks/eslint-messages.test.mjs` |
-   | 改给人看的文字 | `tests/checks/field-names.test.ts`、`tests/business/display-text.test.ts`、`modules/flow/tests/flow-words.test.ts`、`modules/admin/tests/data-management-form.test.ts` |
+   | 改给人看的文字 | `tests/checks/field-names.test.ts`、`tests/business/display-text.test.ts`、`modules/flow/tests/flow-words.test.ts`、`modules/admin/tests/data-management-form.test.ts`；财务页面另加 `modules/finance/tests/finance-web-wording.test.ts`、`modules/finance/tests/finance-web-structure.test.ts` |
    | 改单据字段、财务事件 | `modules/flow/tests/finance-source-contract.test.ts`、`modules/finance/tests/source-fingerprint-pinned.test.ts`、`modules/finance/tests/finance-event-columns.test.ts` |
    | 改只读窗口、业务模块 | `tests/finance/finance-facts-<组>.test.ts`、`modules/finance-facts/tests/`、`modules/finance/tests/finance-read-counts-sources.test.ts`、`modules/finance/tests/finance-read-counts-costing.test.ts`、`modules/finance/tests/finance-unsynced-reversal.test.ts` |
+   | 改 `modules/core/web/FieldKit.tsx`（财务通用表单窗、数据管理编辑窗共用） | `modules/core/tests/field-kit.test.ts` |
    | 改数据管理模板、单据导出 | `modules/admin/tests/data-management-template-fields.test.ts`、`modules/documents/tests/document-field-names.test.ts` |
    | 改文档 | `tests/checks/doc-paths.test.ts`、`tests/checks/docs-structure.test.ts` |
    | 改文档、改标题 | `tests/checks/doc-section-refs.test.ts` |

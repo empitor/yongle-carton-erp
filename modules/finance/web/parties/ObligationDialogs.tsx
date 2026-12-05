@@ -1,7 +1,7 @@
 import { yuan } from '../../../core/web/index';
-import { today } from '../../../core/shared/index';
+import { today, fieldRegistry } from '../../../core/shared/index';
 import { FormDialog } from '../FormDialog';
-import { partyKindOf, type Kind } from './shared';
+import { kindWord, partyKindOf, type Kind } from './shared';
 import {
   applyDueRecalculation,
   changeDueDate,
@@ -62,14 +62,14 @@ export function NewObligationDialog({
         { name: 'description', label: '摘要', required: true, section: '怎么记账' },
       ]}
       initial={{ date: today(), partyId }}
-      notice={(kind === 'receivable' ? '应收' : '应付') + '已新建，生成了待记账凭证。'}
+      notice={kindWord(kind) + '已新建，生成了待记账凭证。'}
       close={close}
       submit={(v) => createObligation(kind, v)}
     />
   );
 }
 
-/** label：这一笔的叫法（单据号或“手工记的应收”）；done：办完关掉详情 */
+/** label：这一笔的叫法（单据号或“手工应收 11-12 500.00”这类）；done：办完关掉详情 */
 type RowDialogProps = { row: ObligationRow; label: string; close: () => void; done: () => void };
 
 export function DueDateDialog(props: RowDialogProps) {
@@ -172,7 +172,7 @@ export function RecalcDialog({
                 <tr>
                   <th>原到期日</th>
                   <th>新到期日</th>
-                  <th className="num">余额 / 元</th>
+                  <th className="num">{fieldRegistry.unitLabel('余额', '元')}</th>
                 </tr>
               </thead>
               <tbody>

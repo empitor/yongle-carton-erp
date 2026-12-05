@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { pageParams } from '../../../core/shared/index';
+import { pageParams, fieldRegistry } from '../../../core/shared/index';
 import { Hint, yuan, notify, stepper, useAction, col, mon, type Col } from '../../../core/web/index';
 import { AccountDialog } from './AccountsTab';
 import CashPanel, { type CashDialog, type CashListRow, type RevokeRow } from './CashPanel';
@@ -35,7 +35,7 @@ const cashColumns: Col<CashListRow>[] = [
   mon('amount_cents', '金额（元）'),
   // 未核销标 mid：1280 宽打开详情时表格区域约 600px，日期、类型、往来单位、状态、金额、未核销估算约 610px 放不下；
   // 详情里“已核销”进度条写着核销了多少、一共多少
-  col('unallocated', '未核销', {
+  col('unallocated', fieldRegistry.unitLabel('未核销', '元'), {
     money: true,
     priority: 'mid',
     render: (r) => (isPartyKind(r.kind) ? yuan(r.unallocated) : '—'),
@@ -107,7 +107,7 @@ export default function DocumentsTab({ head }: { head: HeadFn }) {
           error={confirmAction.error}
           clearError={confirmAction.clear}
           close={() => setSelected(null)}
-          {...stepper(rows, (r) => r.id, selected, (r) => setSelected(r.id))}
+          steps={stepper(rows, (r) => r.id, selected, (r) => setSelected(r.id))}
           open={(d) => {
             if (d === 'confirm' && !isPartyKind(doc.kind))
               void confirmAction.run(async () => {

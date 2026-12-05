@@ -1,8 +1,9 @@
 import { Plus, RefreshCw } from 'lucide-react';
 import { recordKinds } from '../../flow/shared/index.js';
 import { dataManagementNames, dataManagementNoCreate } from '../shared/managed-fields.js';
-import { ListSearch, ListToolbarFrame, ListToolbarKey, loadingText } from '../../core/web/index';
+import { ListToolbarParts, loadingText } from '../../core/web/index';
 
+const { ListSearch, ListToolbarFrame, ListToolbarKey } = ListToolbarParts;
 /** 不能新建的模块和原因，按模块名查（识别工作区查不到） */
 const noCreate: Partial<Record<string, string>> = dataManagementNoCreate;
 

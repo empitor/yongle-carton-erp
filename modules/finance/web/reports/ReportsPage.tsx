@@ -1,10 +1,10 @@
 import { pageTitle } from '../../../core/shared/index';
 import { PageHeading, Segmented } from '../../../core/web/index';
-import { NeedEnable, useEnable } from '../enable';
+import { useEnable } from '../enable';
 import { ReportsTab } from './FormalReports';
 import ClosingPage from './ClosingPage';
 import BudgetTab from './BudgetTab';
-import { SubBar, type HeadProps } from '../layout';
+import { NotEnabledPage, SubBar, type HeadProps } from '../layout';
 import { useFocusSection, usePeriod, useTab } from '../page-state';
 
 /**
@@ -48,13 +48,7 @@ export default function ReportsPage() {
     </>
   );
   if (enable.known && !enable.enabled)
-    return (
-      <div className="fin-page">
-        <PageHeading title={pageTitle('finance-reports')} primary={enable.action} />
-        <NeedEnable what="出正式报表和结账" canEnable={enable.canEnable} />
-        {enable.dialog}
-      </div>
-    );
+    return <NotEnabledPage page="finance-reports" what="出正式报表和结账" enable={enable} />;
   const props = { head, period, setPeriod };
   return (
     <div className="fin-page">

@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent } from 'react';
-import { DataTable, FormMessage, Pagination, useResettingPage, LIST_PAGE_SIZE, loadingText, type Col, type RowKey } from '../../core/web/index';
+import { DataTable, FormMessage, Pagination, useResettingPage, loadingText, type Col, type RowKey } from '../../core/web/index';
+import { DEFAULT_PAGE_SIZE } from '../../core/shared/index';
 import { useFinLoad } from './fin-api';
 
 /* 财务各页带翻页的列表：自己按页读，表格用基础模块的 DataTable。 */
@@ -36,7 +37,7 @@ type FinListProps<Q, D extends FinPage<object>> = {
 
 /** 带翻页的列表：组件自己取数，条件变了自动回第一页。 */
 export function FinList<Q extends object, D extends FinPage<object>>(props: FinListProps<Q, D>) {
-  const { list, query, cols, rowKey, onRow, selected, empty, label = '财务记录表格', onData, pageSize = LIST_PAGE_SIZE } = props;
+  const { list, query, cols, rowKey, onRow, selected, empty, label = '财务记录表格', onData, pageSize = DEFAULT_PAGE_SIZE } = props;
   const [page, setPage] = useResettingPage(JSON.stringify(query));
   const { data, error } = useFinLoad(JSON.stringify({ ...query, page, pageSize }), () =>
     list({ ...query, page, pageSize }),

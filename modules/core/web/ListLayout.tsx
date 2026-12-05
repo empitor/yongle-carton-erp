@@ -126,8 +126,8 @@ export function useResettingPage(signature: string) {
 
 /**
  * 列表每页条数：全站的列表一样，前端分页和按页读的请求都用它。
- * 值只在共用层定义一次（DEFAULT_PAGE_SIZE，服务端不给页大小时也用它），这里是同一个值的另一个名字，
- * 等财务放手后统一成一个名字。
+ * 值只在共用层定义一次（DEFAULT_PAGE_SIZE，服务端不给页大小时也用它），这里是同一个值的另一个名字：
+ * core 里面已改用 DEFAULT_PAGE_SIZE，别的模块的引用换完就删掉这个名字。
  */
 export const LIST_PAGE_SIZE = DEFAULT_PAGE_SIZE;
 

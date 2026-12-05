@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { pageParams } from '../../../core/shared/index';
+import { voucherStatusName } from '../../shared/index';
 import { FormMessage, useConfirm, notify, stepper, useAction, col, type Col } from '../../../core/web/index';
 import VoucherEditor from './VoucherEditor';
 import VoucherPanel, { VoucherStatus } from './VoucherPanel';
@@ -10,15 +11,11 @@ import { listVouchers, voucherStep } from './ledger-api';
 import { usePeriod } from '../page-state';
 import { RedInk } from '../status';
 
-/** 凭证的“待确认”和业务单据撞名，这里叫“未提交”；已记账的规则不变。 */
+/** 状态下拉：凭证的几种状态，叫法和凭证详情、导出同一份（voucherStatusName）；空的是全部 */
 const voucherStates = [
   ['', '全部状态'],
-  ['draft', '未提交'],
-  ['pending', '待审核'],
-  ['approved', '已审核'],
-  ['posted', '已记账'],
-  ['void', '已作废'],
-] as const;
+  ...['draft', 'pending', 'approved', 'posted', 'void'].map((s) => [s, voucherStatusName(s) ?? s] as const),
+];
 /** 凭证列表的一行（凭证头） */
 type VoucherRow = FinData<'GET /finance/vouchers'>['rows'][number];
 
@@ -125,7 +122,7 @@ export default function VouchersTab({ head }: { head: HeadFn }) {
         <VoucherPanel
           id={selected}
           close={() => setSelected(null)}
-          {...stepper(
+          steps={stepper(
             rows,
             (r) => r.id,
             selected,

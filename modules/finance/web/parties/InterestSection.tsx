@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fieldRegistry } from '../../../core/shared/index';
 import { DetailPanel, ActionBar, Facts, Hint, Section, yuan, stepper, col, mon, type Col } from '../../../core/web/index';
 import type { Kind } from './shared';
 import { FinList } from '../table';
@@ -33,17 +34,17 @@ const interestCols: Col<InterestRow>[] = [
     render: (r) => r.due_date || '—',
     priority: 'low',
   }),
-  mon('balance', '还欠 / 元'),
+  mon('balance', fieldRegistry.unitLabel('还欠', '元')),
   col('confirmed_through', '已算到', {
     render: (r) => r.confirmed_through || '还没算过',
   }),
   // 右侧详情打开时：1440 宽收计算依据，1280 宽再收本月已确认；详情里都有
   col('basis', '这次怎么算', { render: basisText, priority: 'low' }),
-  col('estimate', '建议 / 元', {
+  col('estimate', fieldRegistry.unitLabel('建议', '元'), {
     num: true,
     render: (r) => yuan(confirmable(r)?.amount ?? null),
   }),
-  col('confirmed', '本月已确认 / 元', {
+  col('confirmed', fieldRegistry.unitLabel('本月已确认', '元'), {
     num: true,
     priority: 'mid',
     render: (r) => (Number(r.confirmed) ? yuan(r.confirmed) : '—'),

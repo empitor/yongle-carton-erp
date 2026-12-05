@@ -1,7 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { errorMessage, type RecordSort } from '../shared/index';
+import { DEFAULT_PAGE_SIZE, errorMessage, type RecordSort } from '../shared/index';
 import { useBusinessRevision } from './data-hooks';
-import { LIST_PAGE_SIZE } from './ListLayout';
 
 /** 提供时由服务端分页和排序，rows 只是当前页。 */
 export type RecordPaging = {
@@ -101,7 +100,7 @@ export function usePageEdge<R extends { id: number }>(rows: readonly R[], open: 
   useEffect(() => follow(rows), [rows]);
   return (delta: number) => {
     const target = (paging?.page ?? 0) + delta;
-    if (!paging || target < 1 || target > Math.ceil(paging.total / LIST_PAGE_SIZE)) return;
+    if (!paging || target < 1 || target > Math.ceil(paging.total / DEFAULT_PAGE_SIZE)) return;
     edge.current = pageEdge.mark(delta, rows);
     paging.onPage(target);
   };
@@ -187,7 +186,7 @@ export function useRecordSelection<R extends SelectRow>(o: {
   const rowIds = rows.map((r) => r.id).join(',');
   const prune = useEffectEvent(() => {
     setSelected((s) => s.filter((id) => rows.some((r) => r.id === id)));
-    setPage((p) => Math.min(p, Math.max(1, Math.ceil(rows.length / LIST_PAGE_SIZE))));
+    setPage((p) => Math.min(p, Math.max(1, Math.ceil(rows.length / DEFAULT_PAGE_SIZE))));
   });
   useEffect(() => prune(), [rowIds]);
   /** 面板上一条、下一条：到本页边上时由服务端分页的翻一页，新一页到了再选首行或末行 */
@@ -196,7 +195,7 @@ export function useRecordSelection<R extends SelectRow>(o: {
       next = o.sortedRows[index + delta];
     if (next) {
       setView(next);
-      if (!paging) setPage(Math.floor((index + delta) / LIST_PAGE_SIZE) + 1);
+      if (!paging) setPage(Math.floor((index + delta) / DEFAULT_PAGE_SIZE) + 1);
       return;
     }
     if (index >= 0) turnPage(delta);

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { stepper, col, mon, type Col } from '../../../core/web/index';
+import { col, mon, type Col } from '../../../core/web/index';
 import { FinList } from '../table';
+import { useDetailRow } from '../detail';
 import { Status } from '../status';
 import { useFinPerms } from '../fin-api';
 import { type HeadFn } from '../layout';
@@ -23,8 +24,7 @@ const expenseCols: Col<ExpenseRow>[] = [
  */
 export default function ExpensesTab({ head }: { head: HeadFn }) {
   const perms = useFinPerms();
-  const [row, setRow] = useState<ExpenseRow | null>(null);
-  const [rows, setRows] = useState<ExpenseRow[]>([]);
+  const detail = useDetailRow<ExpenseRow>();
   const [dialog, setDialog] = useState<'new' | 'advance' | null>(null);
   return (
     <>
@@ -36,21 +36,12 @@ export default function ExpensesTab({ head }: { head: HeadFn }) {
         list={listExpenses}
         query={{}}
         label="费用单"
-        onData={(d) => setRows(d.rows)}
-        onRow={setRow}
-        selected={row?.id}
+        {...detail.list}
         empty={perms.edit ? '还没有费用单，员工报销时点页面上方的“新建费用单”' : '还没有费用单'}
         cols={expenseCols}
       />
-      {row && (
-        <ExpensePanel
-          key={row.id}
-          row={row}
-          close={() => setRow(null)}
-          {...stepper(rows, (r) => r.id, row.id, setRow)}
-        />
-      )}
-      {dialog === 'new' && <ExpenseForm close={() => setDialog(null)} done={() => setRow(null)} />}
+      {detail.panel && <ExpensePanel key={detail.panel.row.id} {...detail.panel} />}
+      {dialog === 'new' && <ExpenseForm close={() => setDialog(null)} done={() => detail.setRow(null)} />}
       {dialog === 'advance' && <AdvanceDialog close={() => setDialog(null)} />}
     </>
   );

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import VoucherPanel from './VoucherPanel';
-import { pageParams } from '../../../core/shared/index';
+import { pageParams, fieldRegistry } from '../../../core/shared/index';
 import { col, mon, type Col } from '../../../core/web/index';
 import { FinList } from '../table';
 import { PeriodInput, type HeadFn } from '../layout';
@@ -25,12 +25,12 @@ const balanceColumns = (auxiliary: boolean): Col<BookRow>[] => [
   col('account_code', '科目编码'),
   col('account_name', '科目'),
   ...(auxiliary ? [col<BookRow>('auxiliary_name', '辅助项')] : []),
-  mon('opening', '期初'),
-  mon('debit', '本期借方'),
-  mon('credit', '本期贷方'),
-  mon('year_debit', '本年借方'),
-  mon('year_credit', '本年贷方'),
-  mon('ending', '期末'),
+  mon('opening', fieldRegistry.unitLabel('期初', '元')),
+  mon('debit', fieldRegistry.unitLabel('本期借方', '元')),
+  mon('credit', fieldRegistry.unitLabel('本期贷方', '元')),
+  mon('year_debit', fieldRegistry.unitLabel('本年借方', '元')),
+  mon('year_credit', fieldRegistry.unitLabel('本年贷方', '元')),
+  mon('ending', fieldRegistry.unitLabel('期末', '元')),
 ];
 /** 逐条分录的几种账簿 */
 const entryColumns: Col<BookRow>[] = [
@@ -44,8 +44,8 @@ const entryColumns: Col<BookRow>[] = [
     render: (r) => r.auxiliary_name || '—',
     priority: 'low',
   }),
-  mon('debit', '借方'),
-  mon('credit', '贷方'),
+  mon('debit', fieldRegistry.unitLabel('借方', '元')),
+  mon('credit', fieldRegistry.unitLabel('贷方', '元')),
 ];
 /** 一行的键：分录行按凭证和分录序号，汇总行按科目和辅助项 */
 const bookRowKey = (r: BookRow, i: number) =>

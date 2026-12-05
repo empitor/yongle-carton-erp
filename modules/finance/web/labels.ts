@@ -104,5 +104,14 @@ export const sourceVoucherActions = {
     notice: '已红字冲销。',
   },
 } as const;
+/**
+ * 红字冲销成对的两笔（reversal_state）：原来那笔已冲销，冲销那笔是红字冲销，两笔一起看不欠钱。
+ * 单据的财务记录、欠款明细（列表和详情）、对账单的状态标签共用。
+ */
+export const reversalStateNames = { reversed: '已冲销', reversal: '红字冲销' } as const;
+const isReversalState = (s: unknown): s is keyof typeof reversalStateNames =>
+  typeof s === 'string' && Object.hasOwn(reversalStateNames, s);
+/** 冲销状态的叫法；不是冲销成对的那两笔是 undefined */
+export const reversalStateName = (s: unknown) => (isReversalState(s) ? reversalStateNames[s] : undefined);
 /** 保证金本身的凭证撤回或红冲以后（deposits 的 voucher_state），列表上的标记 */
 export const voucherStateNames: Record<string, string> = { withdrawn: '已撤回', reversed: '已红冲' };
