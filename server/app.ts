@@ -177,3 +177,4 @@ export function createApp(store: Store, options: AppOptions) {
   app.use(apiErrorHandler);
   return app;
 }
+
