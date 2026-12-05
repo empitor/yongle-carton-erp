@@ -19,7 +19,7 @@ import { z } from 'zod';
  * 首屏脚本 gzip 后的总字节数上限。只许调低，不许调高。
  * measured 是量出来的大小，bytes = measured 加 MARGIN 余量后向上取整。
  */
-const FIRST_SCREEN_LIMIT = { date: '2026-11-30', measured: 170_441, bytes: 173_850 };
+const FIRST_SCREEN_LIMIT = { date: '2026-12-05', measured: 129_397, bytes: 131_985 };
 /** 定上限时在实测大小上加的余量（不超过 3%） */
 const MARGIN = 0.02;
 /** 实测比上限小这么多以上，算上限太松：首屏变小了就把上限跟着调低 */
