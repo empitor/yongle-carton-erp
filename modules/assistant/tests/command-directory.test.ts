@@ -167,6 +167,11 @@ test('相近命令的说明互相分得开（真实模型选错过的几对）',
   assert.match(describe('records.delete'), /确认执行.*卡片.*待确认/);
 });
 
+test('比价先读一两篇原文、说清日期；问在途另查没下出去的待订货采购单（和 DeepSeek Harness 对比后加的）', () => {
+  assert.match(describe('web.search'), /比价.*web\.read 读原文.*哪天的价格/);
+  assert.match(describe('order_batch.list'), /在途.*records\.search.*待订货.*不算在途/);
+});
+
 test('从提示词里删掉的用法句，在命令说明或查字段写法里能找到；查字段写法（describe）给出和人工表单同一份参数结构，流水没有，没登录拒绝', () => {
   assert.match(describe('records.propose_save'), /describe:true.*查不到档案.*直接新建.*选填项留空.*改订单、采购状态在 patch 写 status.*导出订货单会自动标已订货/);
   assert.match(describe('flow.propose_confirmation'), /不能确认订单，订单用 records\.propose_save 改 status/);

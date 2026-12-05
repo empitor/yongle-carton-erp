@@ -42,7 +42,8 @@ export const orderBatchTools = [
   readTool(
     {
       name: 'order_batch.list',
-      description: '查待到货的订货单：每行还差多少、到货截止日期、是否逾期。',
+      description:
+        '查待到货的订货单：每行还差多少、到货截止日期、是否逾期。还没下出去的采购单不在这里：问在途、缺口时另用 records.search 查 status 为“待订货”的采购单，有就一起说上（它们不算在途）。',
       schema: z.strictObject({ supplierId: positive.optional(), purchaseId: positive.optional() }),
     },
     (ctx, v, who) => {
