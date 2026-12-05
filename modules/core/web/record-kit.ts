@@ -10,11 +10,13 @@ import { archivedRoute, recordRoute, routeDates, type RouteDates } from './recor
 import { FixedValue, FormWarning, RecordContextKind, RecordContextLinks, RecordScopeCheck, RecordSectionHeading } from './RecordParts';
 import { useBusinessRecordActions } from './useBusinessRecordActions';
 import { useCatalog } from './useCatalog';
-import { recordLabel, type LifecycleOptions } from './useRecordSelection';
+import { READ_WAIT_MS } from './data-hooks';
+import { recordLabel, useFreshView, usePageEdge, type LifecycleOptions } from './useRecordSelection';
 import { useRelatedRecord } from './useRelatedRecord';
 import { edited } from './versioned-form';
 
 export const RecordKit = {
+  READ_WAIT_MS,
   BusinessRecords,
   InfoBlock,
   InfoBlocks,
@@ -27,6 +29,8 @@ export const RecordKit = {
   routeDates,
   edited,
   useCatalog,
+  useFreshView,
+  usePageEdge,
   useAgentRecord,
   useRecordContext,
   useBusinessRecordActions,

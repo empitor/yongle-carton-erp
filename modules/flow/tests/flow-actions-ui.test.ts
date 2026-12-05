@@ -54,8 +54,7 @@ test('生产任务列表变窄时先收实际完工、再收产品，计划日�
     renderToStaticMarkup(
       h(FlowTable, {
         kind,
-        filtered: rows,
-        sliced: rows,
+        rows,
         selected: [],
         setSelected: noop,
         view: null,

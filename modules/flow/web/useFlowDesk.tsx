@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { FlowDocView, FlowKind } from '../shared/index.js';
 import { errorMessage, pageParams } from '../../core/shared/index';
 import { canEditBusiness, emit, notify as bottomNotice, useAuthState } from '../../core/web/index';
@@ -30,9 +30,8 @@ type DeskOptions = {
   dialogOnly: boolean;
   /** 从别处带来的参数（没有时看地址栏） */
   launch?: Launch;
-  /** 当前读到的这一类单据 */
+  /** 列表这一页（或排产板）读到的单据：打开着的那张跟着它换成新读到的 */
   rows: FlowDocView[];
-  archived: boolean;
   revision: number;
   /** 列表这一页显示的行：没存名称的要读档案补上 */
   shownRows: FlowDocView[];
@@ -51,17 +50,11 @@ const isReceipt = (target: FlowDocView | { flowId: number }): target is { flowId
  * 同一份档案同时只读一次。当前打开的窗口和列表要用哪些档案写成一个键，键变了（或业务变了）才去读。
  */
 function useDeskLookups(o: DeskOptions, w: ReturnType<typeof useDeskWindows>, setError: (message: string) => void) {
-  const { kind, rows, archived, revision } = o;
+  const { kind, revision } = o;
   const auth = useAuthState();
   // 连同已归档的一起读要超级管理员模式（服务端 includeArchivedFor，全站列表同一个判断）
   const lookupAll = !!auth?.actor?.superAdminMode;
-  // 生产任务列表（非归档、看不了已归档的）本身就是任务清单，不再重复读一遍。
-  const tasksFromRows = kind === 'task' && !archived && !lookupAll;
-  const taskList = useMemo(
-    () => (tasksFromRows ? { tasks: rows.filter((r): r is FlowDocView<'task'> => r.kind === 'task') } : undefined),
-    [tasksFromRows, rows],
-  );
-  const catalog = RecordKit.useCatalog({ all: lookupAll, revision, given: taskList, defaults: emptyCatalog, read: readLookup });
+  const catalog = RecordKit.useCatalog({ all: lookupAll, revision, defaults: emptyCatalog, read: readLookup });
   // 编辑窗的单据类型：编辑已有单据时跟着那张单据，新建时就是这个页面的类型
   const editorKind: FlowKind = w.editor?.kind || kind;
   const needKey = lookupNeedKey({
@@ -72,7 +65,6 @@ function useDeskLookups(o: DeskOptions, w: ReturnType<typeof useDeskWindows>, se
     view: w.view,
     showBoard: o.showBoard,
     unnamed: [...o.shownRows, w.scheduling],
-    tasksFromRows,
   });
   // 读档案用这一次渲染的读法（读法每次渲染都是新函数，不当作重读的理由）
   const ensureNow = useRef(catalog.ensure);

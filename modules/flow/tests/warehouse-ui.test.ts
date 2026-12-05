@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ArrivalLines } from '../web/DocLines.js';
-import { partyChoices, warehouseRows } from '../web/warehouse-list.js';
-import { flowStatusChoices, flowForAssistant } from '../shared/index.js';
+import { lineRefs, partyChoices } from '../web/warehouse-list.js';
+import { flowLists, flowStatusChoices, flowForAssistant } from '../shared/index.js';
 import { correctionHead, correctionInput, correctionRows, newCorrectionRow } from '../web/arrival-correction.js';
 
 test('到货明细：采购单和到货进度放在纸板下面一行，表格只有四列，详情窄时不横向撑出去', () => {
@@ -44,11 +44,11 @@ test('到货、送货列表：待处理只列还要办的，按日期先后；�
     { id: 1, status: 'confirmed', shippedAt: '2026-11-03T02:00:00.000Z', deliveredAt: '2026-11-04', date: '2026-11-03', customerId: 1, customerName: '虚构甲', lines: [] },
     { id: 2, status: 'draft', pending: true, plannedDate: '2026-11-10', customerId: 2, customerName: '虚构乙', lines: [] },
     { id: 3, status: 'draft', pending: true, plannedDate: '2026-11-08', customerId: 1, customerName: '虚构甲', lines: [] },
-  ] as Parameters<typeof warehouseRows>[1];
-  type Filter = Parameters<typeof warehouseRows>[2];
-  const filters = { scope: 'all', q: '', party: '', status: '', from: '', to: '', purchases: [] } satisfies Filter;
+  ] as Parameters<typeof flowLists.warehouseRows>[1];
+  type Filter = Parameters<typeof flowLists.warehouseRows>[2];
+  const filters = { scope: 'all', q: '', party: '', status: '', from: '', to: '' } satisfies Filter;
   const ids = (over: Partial<Filter>) =>
-    warehouseRows('delivery', rows, { ...filters, ...over }).map((r) => r.id);
+    flowLists.warehouseRows('delivery', rows, { ...filters, ...over }).map((r) => r.id);
   assert.deepEqual(ids({ scope: 'open' }), [3, 2]);
   assert.deepEqual(ids({ scope: 'all' }), [2, 3, 1]);
   assert.deepEqual(ids({ scope: 'all', party: 'c1' }), [3, 1]);
@@ -57,6 +57,34 @@ test('到货、送货列表：待处理只列还要办的，按日期先后；�
   assert.deepEqual(ids({ scope: 'all', status: '已送达' }), [1]);
   assert.equal(flowForAssistant.matchesFlowStatus({ status: 'reversed', replacedBy: 9 }, 'arrival', '已更正'), true);
   assert.ok(flowStatusChoices.arrival.every((s) => !/计划/.test(s)));
+});
+
+test('到货列表不另读采购单：采购单号和“只看这张采购单”都只看行上记的采购单（台账记录、已归档的单据都带着）', () => {
+  const rows: Parameters<typeof flowLists.warehouseRows>[1] = [
+    // 台账记录：一张到货单挂两张采购单
+    { id: 11, flowId: 11, status: 'confirmed', pending: false, date: '2026-11-03', supplierId: 1, supplierName: '虚构纸板厂', lines: [
+      { purchaseId: 5, purchaseNumber: 'CG-20261101-0005', quantity: '100' },
+      { purchaseId: 6, purchaseNumber: 'CG-20261101-0006', quantity: '50' },
+    ] },
+    // “已归档”这一档的单据（/flow）：行上带着核对时记下的采购单
+    { id: 12, status: 'confirmed', date: '2026-11-04', supplierId: 1, lines: [
+      { purchaseId: 6, purchaseNumber: 'CG-20261101-0006', quantity: '10' },
+    ] },
+    // 没有采购单的到货
+    { id: 13, flowId: 13, status: 'confirmed', pending: false, date: '2026-11-05', supplierId: 2, lines: [
+      { purchaseId: null, purchaseNumber: '', quantity: '20' },
+    ] },
+  ];
+  type Filter = Parameters<typeof flowLists.warehouseRows>[2];
+  const filters = { scope: 'all', q: '', party: '', status: '', from: '', to: '' } satisfies Filter;
+  assert.deepEqual(
+    rows.map((r) => lineRefs('arrival', r)),
+    [['CG-20261101-0005', 'CG-20261101-0006'], ['CG-20261101-0006'], []],
+  );
+  const ids = (purchaseFilter: number) =>
+    flowLists.warehouseRows('arrival', rows, { ...filters, purchaseFilter }).map((r) => r.id);
+  assert.deepEqual(ids(6), [12, 11]);
+  assert.deepEqual(ids(5), [11]);
 });
 
 test('更正到货单的输入：按到货单取数，只传改了的；验收数没动不传（服务端按原批次算）；管理员改单价、加删行也只写改了的', () => {

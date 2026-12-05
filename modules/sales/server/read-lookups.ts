@@ -2,6 +2,7 @@ import { rows } from '../schema/rows.js';
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { z } from 'zod';
 import { orderMatches, uncountedOrderStatuses, type Order, type orderQuerySchema, type TrackedOrder } from '../shared/index.js';
+import { shippedOrderStatus } from '../shared/domain.js';
 import { looseKey, nameKey } from '../../core/shared/index.js';
 import { archivedIdsIn, InputError, many, type DeletionGraph, type Store } from '../../core/server/index.js';
 import { orderViews } from './orders.js';
@@ -74,6 +75,18 @@ function archivedOrderIds(store: Store, range: DateRange): number[] {
     `SELECT id FROM orders WHERE id IN (SELECT value FROM json_each(?))
       AND (? IS NULL OR order_date>=?) AND (? IS NULL OR order_date<=?)`,
     JSON.stringify([...store.archivedIds('orders')]), start, start, end, end,
+  ).map((r) => r.id);
+}
+
+/** 送不了的订单状态：不算数的（待确认、已取消）和已发货的，和 deliverableOrder 同一口径 */
+const undeliverableStatuses = JSON.stringify([...uncountedOrderStatuses, shippedOrderStatus]);
+/** 今日页要读的订单编号：没归档、还能送的（进行中），和 from 起下单的（归档的也算，本月接单要算）；在 SQL 里圈，不读全部订单 */
+function todayOrderIds(store: Store, from: string): number[] {
+  return many(
+    store.db, idRow,
+    `SELECT id FROM orders WHERE order_date>=?
+      OR (status NOT IN (SELECT value FROM json_each(?)) AND id NOT IN (SELECT value FROM json_each(?)))`,
+    from, undeliverableStatuses, JSON.stringify([...store.archivedIds('orders')]),
   ).map((r) => r.id);
 }
 
@@ -207,7 +220,7 @@ const orderNumberForDeletion = (graph: Pick<DeletionGraph, 'byId'>, id: SQLOutpu
   graph.byId('orders').get(id)?.number;
 
 export const salesReads = {
-  ordersBetween, customerNames, customerOptions, orderCustomers, filterOrders, archivedOrderIds, orderIdsFor,
+  ordersBetween, customerNames, customerOptions, orderCustomers, filterOrders, archivedOrderIds, todayOrderIds, orderIdsFor,
   duplicateOrderCandidates, ordersWithPurchaseOrder, historyCustomerIds, customerPatchInput, orderNumbers,
   productOwners, productIdsForCustomer, orderedProductIds, orderLinesByIds, versionsFor, namedVersions, numberedVersions,
   referenceSnapshots, deletionIds, deletedSiteIds, orderNumberForDeletion,

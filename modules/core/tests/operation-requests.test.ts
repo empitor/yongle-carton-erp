@@ -202,7 +202,7 @@ test('过了保留期的防重复记录清掉，没到期的留着', () => {
   }
 });
 
-test('每日清理：库正开着事务时整轮跳过，一项失败只记日志、不影响别的项', () => {
+test('每日清理：库正开着事务时整轮跳过，一项失败只记日志、不影响别的项', async () => {
   const store = new Store(':memory:');
   try {
     saveRequest(store, record('flow-save', 'fictional-1'), {});
@@ -214,7 +214,7 @@ test('每日清理：库正开着事务时整轮跳过，一项失败只记日�
     assert.deepEqual(kinds(store), ['flow-save']);
     store.db.exec('RELEASE fictional_busy');
     const logs: string[] = [];
-    const cleaned = runCleanup(
+    const cleaned = await runCleanup(
       store,
       [
         {
@@ -269,7 +269,7 @@ test('每日清理的定时：启动五分钟后第一次，之后满 24 小时�
   }
 });
 
-test('每日清理的一项可以带单位：回收空间作为一项能跑，日志写“页”，其余默认写“条”，什么都没清的项不写', (t) => {
+test('每日清理的一项可以带单位：回收空间作为一项能跑，日志写“页”，其余默认写“条”，什么都没清的项不写', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'erp-cleanup-reclaim-'));
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: new Date('2026-11-12T00:00:00Z') });
   const logs: string[] = [];
@@ -294,10 +294,12 @@ test('每日清理的一项可以带单位：回收空间作为一项能跑，�
     ]);
     t.mock.timers.tick(5 * 60_000);
     stop();
+    // 回收空间分段做、段间让出事件循环：等这一轮做完打出日志
+    for (let turn = 0; turn < 1000 && !logs.length; turn++) await new Promise((resume) => setImmediate(resume));
     assert.deepEqual(logs, ['每日清理：过期的防重复提交记录 1 条，业务库还给磁盘的空间 ' + free + ' 页']);
     assert.equal(pragmaInteger(store.db, 'freelist_count'), 0, '空闲页都还了');
     // 单独跑一轮：回收空间返回的是页数，没有空闲页就是 0，不报错
-    assert.deepEqual(runCleanup(store, [{ name: '业务库还给磁盘的空间', run: () => store.reclaimSpace(), unit: '页' }]), {
+    assert.deepEqual(await runCleanup(store, [{ name: '业务库还给磁盘的空间', run: () => store.reclaimSpace(), unit: '页' }]), {
       业务库还给磁盘的空间: 0,
     });
   } finally {

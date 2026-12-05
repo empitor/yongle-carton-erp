@@ -1,15 +1,15 @@
 // 订单和采购单的“下一步”（modules/overview/shared/order-next-step.ts）、履约链（order-chain.ts）、订料预填（modules/operations/web/purchase-seed.ts）：
 // 只按已有单据和库存判断。前面是纯函数，后面几条按真实单据算（待送货单占的数量）。全部是虚构数据。
-import { trackedOrder } from '../../modules/sales/server/index.js';
+import { trackedOrder } from '../../sales/server/index.js';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { orderNextSteps } from '../../modules/overview/shared/index.js';
-import { orderChain } from '../../modules/sales/shared/index.js';
-import { purchaseNextSteps } from '../../modules/operations/shared/index.js';
-import { planOrderDelivery, pendingByOrderLine, flowForAssistant } from '../../modules/flow/shared/index.js';
-import { relatedBusiness } from '../../modules/overview/server/index.js';
-import { flowFixture } from '../support/flow-fixture.js';
+import { orderNextSteps } from '../shared/index.js';
+import { orderChain } from '../../sales/shared/index.js';
+import { purchaseNextSteps } from '../../operations/shared/index.js';
+import { planOrderDelivery, pendingByOrderLine, flowForAssistant } from '../../flow/shared/index.js';
+import { relatedBusiness } from '../server/related-business.js';
+import { flowFixture } from '../../../tests/support/flow-fixture.js';
 
 type StepOrder = Parameters<typeof orderNextSteps>[0];
 type Related = Parameters<typeof orderNextSteps>[1];

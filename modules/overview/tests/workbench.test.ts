@@ -11,7 +11,7 @@ import { OrderBatchService } from '../../operations/server/index.js';
 import { WarehouseDaily, flowActions } from '../../flow/server/index.js';
 import { withArrivalView } from '../../../tests/support/receive-fixture.js';
 import { buildWorkbench, buildToday } from '../server/workbench.js';
-import { relatedBusiness } from '../server/index.js';
+import { relatedBusiness } from '../server/related-business.js';
 import { customerSchema, orderSchema, productSchema, salesForOperations } from '../../sales/shared/index.js';
 import { deliveryCandidates } from '../../flow/shared/index.js';
 import { workbenchFixture } from '../../../tests/support/flow-fixture.js';

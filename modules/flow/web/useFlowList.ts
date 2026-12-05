@@ -1,28 +1,28 @@
-import { useEffect, useState } from 'react';
-import { flowForAssistant, type FlowDocView } from '../shared/index.js';
+import { useEffect, useEffectEvent, useState } from 'react';
+import type { FlowDocView, FlowKind } from '../shared/index.js';
 import { operationsForFlow } from '../../operations/shared/index.js';
-import { pageHref, pageIdOf, pageParams, type DatePreset } from '../../core/shared/index';
-import type { FlowKind } from '../shared/index.js';
-import { isPhoneNow, LIST_PAGE_SIZE, useBusinessRevision, useLoad } from '../../core/web/index';
-import { readFlowList } from './flow-api';
-import { isOpen } from './flow-dates';
+import { pageHref, pageIdOf, pageParams, today, type DatePreset } from '../../core/shared/index';
+import { isPhoneNow, LIST_PAGE_SIZE, RecordKit, useBusinessRevision, useLoad, useResettingPage } from '../../core/web/index';
+import { readFlowPage, readProductionBoard, type FlowPageQuery } from './flow-api';
 
 export type FlowScope = 'open' | 'all';
 
-/** 列表的筛选条件：一行符不符合（搜索、状态、日期、待处理） */
-function flowFilter(
-  kind: FlowKind,
-  f: { archived: boolean; scope: FlowScope; q: string; status: string; from: string; to: string },
-  dateOf: (r: FlowDocView) => string,
-) {
-  const q = f.q.toLowerCase();
-  return (r: FlowDocView) =>
-    r.kind === kind &&
-    (f.archived || f.scope === 'all' || isOpen(r)) &&
-    (!q || JSON.stringify(r).toLowerCase().includes(q)) &&
-    flowForAssistant.matchesFlowStatus(r, kind, f.status) &&
-    (!f.from || dateOf(r) >= f.from) &&
-    (!f.to || dateOf(r) <= f.to);
+/** 列表的筛选条件：看已归档的、待处理还是全部、搜索、状态、日期（没有的是空串） */
+type FlowFilter = { archived: boolean; scope: FlowScope; q: string; status: string; from: string; to: string };
+
+/** 列表这一页要给服务端的条件（筛选、排序、分页的规则在 modules/flow/shared/flow-list.ts）：没有的不带 */
+function pageQuery(kind: FlowKind, f: FlowFilter, page: number): FlowPageQuery {
+  return {
+    kind,
+    archived: f.archived ? '1' : undefined,
+    scope: !f.archived && f.scope === 'open' ? 'open' : undefined,
+    q: f.q || undefined,
+    state: f.status || undefined,
+    from: f.from || undefined,
+    to: f.to || undefined,
+    page,
+    pageSize: LIST_PAGE_SIZE,
+  };
 }
 
 /** 地址栏带来的列表条件（日期是合法的 YYYY-MM-DD 才有）：单据页也会从别的页面弹出来，按地址所在那一页的登记表读 */
@@ -49,8 +49,52 @@ export function flowScopeHref(kind: FlowKind, key: string) {
 const routeScope = (route: FlowRoute, routeDate: string, kind: FlowKind): FlowScope =>
   route.scope === 'all' || routeDate ? 'all' : route.pending || kind === 'task' ? 'open' : 'all';
 
+/** 这一天所在那一周的周一（排产板按周看） */
+export function mondayOf(date: string) {
+  const day = new Date(date + 'T00:00:00Z').getUTCDay();
+  return operationsForFlow.shiftDate(date, -((day + 6) % 7));
+}
+
+/** 还没读到时的空列表（同一个，免得每次渲染都像换了一份） */
+const noRows: FlowDocView[] = [];
+
 /**
- * 单据页的列表：读这一类单据（业务数据变了就重读）、筛选（搜索、状态、日期、待处理）、排序、翻页、勾选。
+ * 读列表：条件变了回第一页；搜索连着打字、连着翻页等一会儿只读最后一次；从别处弹出来（dialogOnly）只开窗口，不读列表；
+ * 排产板读没做完的加这一周的。
+ * 业务数据变了（revision）是同一份再读一次。勾选只在这一页里：换了一页收拢，条件变了清掉。
+ */
+function useFlowRows(o: { kind: FlowKind; filters: FlowFilter; showBoard: boolean; dialogOnly: boolean }) {
+  const [revision] = useBusinessRevision();
+  const [week, setWeek] = useState(() => mondayOf(today())),
+    [selected, setSelected] = useState<number[]>([]);
+  const signature = JSON.stringify([o.kind, o.showBoard, o.filters]);
+  const [page, setPage] = useResettingPage(signature);
+  const query = pageQuery(o.kind, o.filters, page);
+  const list = useLoad(
+    o.dialogOnly ? null : JSON.stringify(o.showBoard ? ['board', week] : query),
+    () => (o.showBoard ? readProductionBoard(week, operationsForFlow.shiftDate(week, 6)) : readFlowPage(query)),
+    revision,
+    RecordKit.READ_WAIT_MS,
+  );
+  const rows = list.data?.rows ?? noRows;
+  useEffect(() => setSelected([]), [signature]);
+  const rowIds = rows.map((r) => r.id).join(',');
+  useEffect(() => setSelected((s) => s.filter((id) => rowIds.split(',').includes(String(id)))), [rowIds]);
+  // 页码超出（例如最后一页的都办完了）时服务端落到最后一页，这里跟上
+  const settle = useEffectEvent((actual: number | undefined) => {
+    if (actual && actual !== page) setPage(actual);
+  });
+  useEffect(() => settle(list.data?.page), [list.data?.page]);
+  return {
+    rows, revision, loading: list.loading, error: list.error, week, setWeek, page, setPage, selected, setSelected,
+    /** 筛出来一共多少条（翻页用） */
+    total: list.data?.filteredRecords ?? 0,
+    metrics: list.data?.metrics,
+  };
+}
+
+/**
+ * 单据页的列表：条件（搜索、状态、日期、待处理、已归档）交给服务端筛、排、分页，读回这一页和页头统计；业务数据变了就重读。
  * 地址栏带来的条件（看全部、只看待处理、某一天、已归档、完工记录）在打开时用一次。
  */
 export function useFlowList({ mode, recycle, dialogOnly }: { mode: FlowKind; recycle: boolean; dialogOnly: boolean }) {
@@ -70,30 +114,9 @@ export function useFlowList({ mode, recycle, dialogOnly }: { mode: FlowKind; rec
     [scope, setScope] = useState<FlowScope>(() => routeScope(route, routeDate, kind)),
     [datePreset, setDatePreset] = useState<DatePreset>(routeDate ? 'custom' : 'all'),
     [from, setFrom] = useState(routeDate),
-    [to, setTo] = useState(routeDate),
-    [page, setPage] = useState(1),
-    [selected, setSelected] = useState<number[]>([]);
-  const [revision] = useBusinessRevision();
-  // 打开和保存后只读当前列表；对照用的档案见 useFlowDesk 的 ensureLookups。
-  const list = useLoad(kind + '|' + archived, () => readFlowList(kind, archived), revision);
-  const rows = list.data || [];
+    [to, setTo] = useState(routeDate);
   const showBoard = kind === 'task' && mode === 'task' && !listView && !recycle && !archived && !dialogOnly;
-  const planned = kind === 'task' || kind === 'delivery';
-  const dateOf = (r: FlowDocView) => (planned ? operationsForFlow.planDate(r) : r.date);
-  const filtered = rows
-      .filter(flowFilter(kind, { archived, scope, q, status, from, to }, dateOf))
-      // 待处理的按计划日先后排，最急的在上面；其余按日期新的在上面（服务端顺序）
-      .sort((a, b) =>
-        scope === 'open' && !archived && planned ? (dateOf(a) < dateOf(b) ? -1 : dateOf(a) > dateOf(b) ? 1 : 0) : 0,
-      ),
-    sliced = filtered.slice((page - 1) * LIST_PAGE_SIZE, page * LIST_PAGE_SIZE);
-  useEffect(() => {
-    setSelected([]);
-    setPage(1);
-  }, [q, status, from, to, archived, scope, kind]);
-  useEffect(() => {
-    setPage((p) => Math.min(p, Math.max(1, Math.ceil(filtered.length / LIST_PAGE_SIZE))));
-  }, [filtered.length]);
+  const read = useFlowRows({ kind, filters: { archived, scope, q, status, from, to }, showBoard, dialogOnly });
   const filterCount = (status ? 1 : 0) + (from || to ? 1 : 0);
   const clearFilters = () => {
     setStatus('');
@@ -102,11 +125,9 @@ export function useFlowList({ mode, recycle, dialogOnly }: { mode: FlowKind; rec
     setTo('');
   };
   return {
-    kind, setKind, rows, revision, loading: list.loading, error: list.error,
-    // 列表读完时记下读的是哪一类、是否归档，用来判断“链接里的单据确实不在列表里”
-    listed: list.loading ? '' : kind + '|' + archived,
-    listView, setListView, q, setQ, status, setStatus, archived, setArchived, scope, setScope,
-    datePreset, setDatePreset, from, setFrom, to, setTo, page, setPage, selected, setSelected,
-    showBoard, planned, filtered, sliced, filterCount, clearFilters,
+    ...read,
+    kind, setKind, listView, setListView, q, setQ, status, setStatus, archived, setArchived, scope, setScope,
+    datePreset, setDatePreset, from, setFrom, to, setTo,
+    showBoard, planned: kind === 'task' || kind === 'delivery', filterCount, clearFilters,
   };
 }

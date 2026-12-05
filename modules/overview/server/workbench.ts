@@ -1,8 +1,7 @@
-import { sales } from '../../sales/server/index.js';
+import { sales, salesReads, trackOrders } from '../../sales/server/index.js';
 import type { Store } from '../../core/server/index.js';
 import { flowReads, FlowService, WarehouseDaily } from '../../flow/server/index.js';
-import { periodOrders } from './period-records.js';
-import { operationsReads, OperationsService } from '../../operations/server/index.js';
+import { finishedIdsOfProducts, operationsReads, OperationsService, OrderBatchService } from '../../operations/server/index.js';
 import { dueSegments, sumMoney, type PurchaseView, type StockItemView } from '../../operations/shared/index.js';
 import { type FlowDocView } from '../../flow/shared/index.js';
 import { movementSource } from '../../operations/shared/index.js';
@@ -14,7 +13,7 @@ import { pendingByOrderLine, flowForOverview } from '../../flow/shared/index.js'
 /**
  * 助手的今日概览（buildDashboard 带 workbench 时的 overview.workbench，首页不带）：今天的到货、入库、生产、送货各有几笔。
  * 只读取原服务的有效记录；计划、实物及不同单位分别统计。
- * 到货、送货只读台账表头（日期和状态），当天的计数按表头算，不组装明细。
+ * 到货、送货在 SQL 里按状态和这天数，不读表头、不组装明细。
  */
 export function buildWorkbench(store: Store, date: string) {
   const flow = new FlowService(store),
@@ -24,13 +23,11 @@ export function buildWorkbench(store: Store, date: string) {
   const activeTasks = tasks.filter(
     (t) => t.status === 'confirmed' && t.progress < 100,
   );
-  const arrivalRecords = daily.heads('arrival'),
-    deliveryRecords = daily.heads('delivery');
   return {
     date,
     toOrder: operationsReads.countPurchases(store, { status: '待订货', includeArchived: false }),
-    pendingArrivals: arrivalRecords.filter((r) => r.pending && !r.cancelled).length,
-    arrivalsToday: daily.daySummary(arrivalRecords, date).completed,
+    pendingArrivals: daily.pendingCount('arrival'),
+    arrivalsToday: flowReads.countConfirmed(store, 'arrival', date, false),
     // 当天原材料的采购入库流水（数量为 0 的也按“+”方向计）。
     stockedToday: ops.movementCount({ start: date, end: date, kind: 'raw' }, {
       inbound: true,
@@ -44,8 +41,8 @@ export function buildWorkbench(store: Store, date: string) {
         t.progress < 100,
     ).length,
     productionToday: flowReads.countConfirmed(store, 'production', date, false),
-    deliveriesToday: daily.daySummary(deliveryRecords, date).completed,
-    pendingDeliveries: deliveryRecords.filter((r) => r.pending && !r.cancelled).length,
+    deliveriesToday: flowReads.countConfirmed(store, 'delivery', date, false),
+    pendingDeliveries: daily.pendingCount('delivery'),
   };
 }
 
@@ -72,11 +69,12 @@ type DeliveryRecord = {
   lines: readonly { productName?: string; amountExact?: string | null }[];
 };
 
+type PurchaseLink = ReturnType<typeof operationsReads.purchaseOrderLinks>[number];
 /** 每张订单挂着的采购单（今日页判断还要不要订料）。只认 purchases 里有的（没归档的）。 */
-function purchasesByOrder(store: Store, purchases: Purchase[]) {
+function purchasesByOrder(links: readonly PurchaseLink[], purchases: Purchase[]) {
   const purchasesById = new Map(purchases.map((p) => [p.id, p]));
   const purchaseLinks = new Map<number, Purchase[]>();
-  for (const link of operationsReads.purchaseOrderLinks(store.db)) {
+  for (const link of links) {
     const purchase = purchasesById.get(link.purchase_id);
     if (!purchase) continue;
     const list = purchaseLinks.get(link.order_id) || [];
@@ -173,14 +171,14 @@ const orderRow = (o: TrackedOrder) => ({
 const byDeliveryDate = (a: { deliveryDate: string }, b: { deliveryDate: string }) =>
   a.deliveryDate.localeCompare(b.deliveryDate);
 
-type OrderFacts = { store: Store; flow: FlowService; active: TrackedOrder[]; tasks: Task[]; purchases: Purchase[]; finished: StockItem[] };
+type OrderFacts = { flow: FlowService; active: TrackedOrder[]; tasks: Task[]; links: readonly PurchaseLink[]; purchases: Purchase[]; finished: StockItem[] };
 /**
  * 每张进行中的订单的下一步，和订单详情用同一套规则（orderNextSteps）；成品库存先按交期分好（allotFinishedStock）。
  * 已经有待送货单的不在订单行里重复，送货单另外列。
  */
-function orderFacts({ store, flow, active, tasks, purchases, finished }: OrderFacts) {
+function orderFacts({ flow, active, tasks, links, purchases, finished }: OrderFacts) {
   const pendingDeliveries = flow.list('delivery', false, undefined, flow.draftIds('delivery'));
-  const purchaseLinks = purchasesByOrder(store, purchases);
+  const purchaseLinks = purchasesByOrder(links, purchases);
   const allotted = allotFinishedStock(active, finished, pendingDeliveries);
   return active.map((o) => {
     const { steps, mismatches = [] } = orderNextSteps(o, {
@@ -307,28 +305,42 @@ function daySchedule({ store, dueArrivals, tasks, deliveryRecords, date }: Sched
 }
 
 /**
+ * 今日页要的订单（带进度）：没归档、还在进行的，和这个月下单的（含已归档的，本月接单要算）；
+ * active 是其中没归档、还在进行的（待办用）。先在 SQL 里圈编号再批量组装，不读全部历史。
+ */
+function todayOrders(store: Store, date: string) {
+  const ids = salesReads.todayOrderIds(store, monthStart(date)),
+    archived = store.archivedAmong('orders', ids),
+    orders = trackOrders(store, sales(store).ordersByIds(ids, true));
+  return { orders, active: orders.filter((o) => !archived.has(o.id) && deliverableOrder(o)) };
+}
+
+/**
  * 今日页：把各模块的真实记录整理成待办队列，只读。本月接单、本月发货算上已归档的订单和送货单
  * （归档只是把办完的收起来）；待办和今天的日程不带已归档的。
+ * 只读要用的那部分：进行中的订单挂着的生产任务、采购单和产品的成品库存，加上计划在今天的任务、
+ * 待订货和今天该到还没到齐的采购单、结余为 0 的原材料；各自先圈编号再按编号批量组装。
  */
 export function buildToday(store: Store, date: string) {
   const flow = new FlowService(store),
-    daily = new WarehouseDaily(store);
-  // 本月接单算上这个月里已归档的订单（只按日期圈出来读），待办用没归档的
-  const orders = periodOrders(store, { start: monthStart(date) }),
-    tasks = flow.list('task'),
-    views = new OperationsService(store).views,
-    purchases = views.purchases(),
-    items = views.items(),
+    daily = new WarehouseDaily(store),
+    views = new OperationsService(store).views;
+  const { orders, active } = todayOrders(store, date),
+    activeIds = active.map((o) => o.id),
+    productIds = [...new Set(active.flatMap((o) => o.lines.map((l) => l.productId)))];
+  const links = operationsReads.purchaseOrderLinks(store.db, { orderIds: activeIds }),
+    purchases = views.purchases(false, [...new Set([...links.map((l) => l.purchase_id), ...operationsReads.openPurchaseIds(store, date)])]),
+    items = views.items(false, [...finishedIdsOfProducts(store, productIds), ...operationsReads.emptyRawIds(store)]),
+    tasks = daily.tasksFor(date, activeIds),
     allDeliveries = daily.records('delivery', date, { includeArchived: true }),
     deliveryRecords = allDeliveries.filter((d) => !d.archived),
-    // 今天要到的按订货单的到货安排：截止日是今天、还没到齐的段，逾期没到齐的排在前面
-    dueArrivals = dueSegments(views.openBatches(), date);
-  const active = orders.current.filter(deliverableOrder),
-    finished = items.filter((i) => i.kind === 'finished');
-  const facts = orderFacts({ store, flow, active, tasks, purchases, finished });
+    // 今天要到的按订货单的到货安排：截止日是今天、还没到齐的段，逾期没到齐的排在前面（只用安排，不读订货单的到货单）
+    dueArrivals = dueSegments(new OrderBatchService(store).open(), date);
+  const finished = items.filter((i) => i.kind === 'finished');
+  const facts = orderFacts({ flow, active, tasks, links, purchases, finished });
   return {
     date,
-    summary: monthSummary([...orders.current, ...orders.archived], allDeliveries, date),
+    summary: monthSummary(orders, allDeliveries, date),
     ...orderQueues(facts, active.filter((o) => o.deliveryDate < date), date),
     ...purchaseQueues(purchases, date),
     draftDeliveries: deliveryRecords

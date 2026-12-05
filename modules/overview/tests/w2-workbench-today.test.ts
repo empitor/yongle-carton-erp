@@ -6,7 +6,7 @@ import { readFinanceTool } from '../../finance/server/index.js';
 import { changeLifecycle } from '../../lifecycle/server/index.js';
 import { sales, trackedOrder } from '../../sales/server/index.js';
 import { orderDisplayStatus } from '../../sales/shared/index.js';
-import { relatedBusiness } from '../server/index.js';
+import { relatedBusiness } from '../server/related-business.js';
 import { buildToday } from '../server/workbench.js';
 import { orderNextSteps } from '../shared/index.js';
 import { maker } from '../../../tests/finance/finance-fixture.js';

@@ -1,55 +1,55 @@
-import { useBusinessRevision, useLoad } from '../../core/web/index';
+import { RecordKit, useBusinessRevision, useLoad } from '../../core/web/index';
 import { RECENT_DAYS } from '../shared/index.js';
-import { readCatalog } from './lookups-api';
-import { readFlowDaily, readFlowList } from './flow-api';
+import { readFlowDaily, readFlowPage, type FlowPageQuery } from './flow-api';
 import { type OperationsTypes, operationsApi } from '../../operations/web/index';
-import {
-  isWarehouseDoc,
-  type WarehouseKind,
-  type WarehousePurchase,
-  type WarehouseScope,
-} from './warehouse-list';
+import { isWarehouseDoc, type WarehouseKind } from './warehouse-list';
 
 // 默认只读还要处理的加最近 RECENT_DAYS 天的（和服务端不给天数时一样）；搜索、筛到更早的日期、打开更早的单据时再读全部。
 
-/** 到货页对照的采购单：另读一遍全部采购单（路线图“已知问题”记着，到送货页不读） */
-const readPurchases = (kind: WarehouseKind): Promise<WarehousePurchase[]> =>
-  kind === 'arrival' ? readCatalog(['purchases']).then((r) => r.purchases) : Promise.resolve([]);
 /** 到货页的待到货订货单：读不到时页头和待到货按没有订货单显示，不挡住到货记录 */
 const readBatches = (kind: WarehouseKind): Promise<OperationsTypes['OrderBatch'][]> =>
   kind === 'arrival' ? operationsApi.readOrderBatches().catch(() => []) : Promise.resolve([]);
 
+/** 还没读到已归档的时的空列表（同一个，免得每次渲染都像换了一份） */
+const noDocs: never[] = [];
+
 /**
  * 到货、送货页要读的数据：到货、送货记录（full 为 false 时只读待处理和最近 RECENT_DAYS 天的），
- * 到货页另读采购单和待到货的订货单，“已归档”这一档才读已归档的单据。业务数据变了（erp-business-changed）就重读。
+ * 到货页另读待到货的订货单；“已归档”这一档（archivedQuery 给了）才读已归档的单据，由服务端按到货、送货页的规则筛、分页，只读这一页。
+ * 记录的每行自己带着采购单编号和单号，不另读采购单。业务数据变了（erp-business-changed）就重读。
  */
-export function useWarehouseData(kind: WarehouseKind, scope: WarehouseScope, full: boolean, actorId: unknown) {
+export function useWarehouseData(kind: WarehouseKind, full: boolean, actorId: unknown, archivedQuery: FlowPageQuery | null) {
   const [revision] = useBusinessRevision();
   const main = useLoad(
     actorId ? [kind, full, actorId].join('|') : null,
     () =>
-      Promise.all([readFlowDaily(kind, full ? null : RECENT_DAYS), readPurchases(kind), readBatches(kind)]).then(
-        ([d, purchases, batches]) => ({
-          records: d.records,
-          recentFrom: full ? '' : d.from || '',
-          purchases,
-          batches,
-        }),
-      ),
+      Promise.all([readFlowDaily(kind, full ? null : RECENT_DAYS), readBatches(kind)]).then(([d, batches]) => ({
+        records: d.records,
+        recentFrom: full ? '' : d.from || '',
+        batches,
+      })),
     revision,
   );
-  // 已归档的单据（“已归档”这一档才读），和另两档同一张表、同一套筛选
+  // 已归档的单据（“已归档”这一档才读）：这一页，和另两档同一张表、同一套筛选；搜索连着打字等一会儿只读最后一次
   const archived = useLoad(
-    scope === 'archived' && actorId ? [kind, actorId].join('|') : null,
-    () => readFlowList(kind, true).then((rows) => rows.filter(isWarehouseDoc(kind))),
+    archivedQuery && actorId ? JSON.stringify([actorId, archivedQuery]) : null,
+    () =>
+      readFlowPage({ ...archivedQuery, kind }).then((page) => ({
+        rows: page.rows.filter(isWarehouseDoc(kind)),
+        total: page.filteredRecords,
+        page: page.page,
+      })),
     revision,
+    RecordKit.READ_WAIT_MS,
   );
   const data = actorId ? main.data : null;
   return {
     records: data?.records || [],
-    archivedRows: archived.data || [],
+    archivedRows: archived.data?.rows ?? noDocs,
+    /** 已归档的筛出一共多少条、服务端给的实际页码 */
+    archivedTotal: archived.data?.total ?? 0,
+    archivedPage: archived.data?.page,
     archivedLoading: archived.loading,
-    purchases: data?.purchases || [],
     batches: data?.batches || [],
     revision,
     // 第一次读完记录以后，才能判断链接打开的单据在不在里面
@@ -59,3 +59,4 @@ export function useWarehouseData(kind: WarehouseKind, scope: WarehouseScope, ful
     busy: main.loading,
   };
 }
+

@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Inbox,
 } from 'lucide-react';
+import { DEFAULT_PAGE_SIZE } from '../shared/index';
 import { pageActions, type PageActionProps } from './Actions';
 
 /**
@@ -123,8 +124,12 @@ export function useResettingPage(signature: string) {
   return [page, (next: number) => setState({ signature, page: next })] as const;
 }
 
-/** 列表每页条数：全站的列表一样，前端分页和按页读的请求都用它。 */
-export const LIST_PAGE_SIZE = 50;
+/**
+ * 列表每页条数：全站的列表一样，前端分页和按页读的请求都用它。
+ * 值只在共用层定义一次（DEFAULT_PAGE_SIZE，服务端不给页大小时也用它），这里是同一个值的另一个名字，
+ * 等财务放手后统一成一个名字。
+ */
+export const LIST_PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
 export function Pagination({
   page,

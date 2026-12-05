@@ -39,7 +39,11 @@ function deleteWholeDelivery(engine: DatabaseMaintenanceService, d: Delivery, ac
   deleteAfterSnapshot(engine, { ...selection, requestId: randomUUID(), deletionDigest: p.digest }, actor, 'order-edit', snapshot);
 }
 
-/** 本机管理员保存订单后，在同一保存点内完成单据连带和维护重算。 */
+/**
+ * 本机管理员保存订单后，在同一保存点内完成单据连带，按需重算这张订单的进度。
+ * 到货数、库存结余、订单合计不用重算：连带只改单据内容、出库流水整笔改挂（数量和顺序不变），不碰到货和退货；
+ * 订单合计保存订单时已写好；整张删掉的送货单由删除引擎删完自己重算。
+ */
 export function finishOrderEdit(store: Store, before: TrackedOrder, after: Order, actor: Actor) {
   const flow = new FlowService(store);
   const detachedTask = detachTasks(store, flow, after);
@@ -50,8 +54,6 @@ export function finishOrderEdit(store: Store, before: TrackedOrder, after: Order
     before.lines.some((l) => l.shippedQuantity > 0)
   )
     flow.refreshOrderProgress([after.id]);
-  // 到货数、库存余额和订单金额全库重算，订单进度已在上面按需重算。
-  flow.recomputeAfterMaintenance([]);
 }
 
 /** 普通保存后有单据关联才重算进度，状态没变时保留订单版本。 */

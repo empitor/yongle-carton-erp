@@ -53,12 +53,15 @@ const callers: [string, string, string, number, RegExp, RegExp][] = [
   ['modules/core/web/useRelatedRecord.ts', 'useLoad', 'export function useRelatedRecord', 2, /^row\.version \+ ':' \+ revision$/, /revision|version/],
   ['modules/flow/web/ReadyToShip.tsx', 'useLoad', 'function useShipData', 2, /^revision$/, /revision/],
 ];
+/** 搜索连着打字的列表（上表的文件|从哪段之后找）：refresh 后面再传共用的等待时长，连着改只读最后一次 */
+const typedLists = new Set(['modules/flow/web/useFlowList.ts|', 'modules/flow/web/useWarehouseData.ts|const archived']);
 
 for (const [file, name, after, index, refresh, notInKey] of callers) {
-  test(file + (after ? '（' + after + '）' : '') + '：版本号当 refresh 传，不拼进 key', () => {
+  test(file + (after ? '（' + after + '）' : '') + '：版本号当 refresh 传，不拼进 key；打字筛选的等一会儿再读', () => {
     const source = read(file);
     const args = callArguments(source, name, after ? source.indexOf(after) : 0);
-    assert.equal(args.length, index + 1, '参数个数不对：' + args.length);
+    const wait = typedLists.has(file + '|' + after) ? ['RecordKit.READ_WAIT_MS'] : [];
+    assert.deepEqual(args.slice(index + 1), wait, 'refresh 后面的参数（等待时长）：' + args.slice(index + 1).join(', '));
     assert.match(args[index], refresh, 'refresh 位置：' + args[index]);
     assert.doesNotMatch(args[0], notInKey, 'key 里不要再拼版本号：' + args[0]);
   });
@@ -72,6 +75,7 @@ test('订单、客户、产品列表：三类各用 useLoad，业务版本号当
     assert.equal(args[0], 'keys.' + kind);
     assert.deepEqual(args.slice(2), ['revision', 'READ_WAIT_MS'], kind + ' 的 refresh、等待：' + args.slice(2).join(', '));
   }
+  assert.match(source, /^const READ_WAIT_MS = RecordKit\.READ_WAIT_MS;/m, '等待时长用前端基础共用的那一个，不另写毫秒数');
   // key 只写读哪一份（页面、账号、查询参数），不拼业务版本号
   const keyOf = /const keyOf = [^;]*;/.exec(body)?.[0] ?? '';
   assert.match(keyOf, /JSON\.stringify\(\[page, actorId, q\[kind\]\]\)/, 'key 的写法：' + keyOf);

@@ -1,5 +1,5 @@
 // 订单状态由有效单据派生（modules/flow/server/rules/order-progress.ts、modules/sales/server/save-order.ts）：生产中、待发货、已发货跟着任务、完工、
-// 送货走，分批做分批发、一张任务挂多张单、撤销和删除单据后回退；人工只定待确认、已确认、已取消。下一步见 order-next-step.test.ts。
+// 送货走，分批做分批发、一张任务挂多张单、撤销和删除单据后回退；人工只定待确认、已确认、已取消。下一步见 modules/overview/tests/order-next-step.test.ts。
 import { salesWrites } from '../support/sales-writes.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

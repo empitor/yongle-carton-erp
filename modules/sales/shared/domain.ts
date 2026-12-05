@@ -19,10 +19,12 @@ type OrderStatus = (typeof statuses)[number];
 export const uncountedOrderStatuses: readonly OrderStatus[] = ['待确认', '已取消'];
 /** 订单算不算数：不是待确认、已取消 */
 export const effectiveOrder = (order: { status: string }) => !uncountedOrderStatuses.some((s) => s === order.status);
+/** 发完了的订单状态；SQL 里圈“还能送”的订单也用它 */
+export const shippedOrderStatus: OrderStatus = '已发货';
 /** 订单还能不能送（还在进行）：有效、还没发完 */
-export const deliverableOrder = (order: { status: string }) => effectiveOrder(order) && order.status !== '已发货';
+export const deliverableOrder = (order: { status: string }) => effectiveOrder(order) && order.status !== shippedOrderStatus;
 /** 订单是不是已结束：已发货或已取消 */
-export const closedOrder = (order: { status: string }) => order.status === '已发货' || order.status === '已取消';
+export const closedOrder = (order: { status: string }) => order.status === shippedOrderStatus || order.status === '已取消';
 export function orderDisplayStatus(order: { status: string; shippingProgress?: string }) {
   // 一万个先发了五千，剩下的不管在做还是做好了，用户要先看到“发了一半”。
   return order.shippingProgress === '部分发货' && deliverableOrder(order)

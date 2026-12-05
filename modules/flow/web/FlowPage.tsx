@@ -1,6 +1,6 @@
 import { Suspense, lazy, useState } from 'react';
 import type { FlowDocView as DocView, FlowKind } from '../shared/index.js';
-import { DateFilter, FormMessage, LIST_PAGE_SIZE, ListToolbar, Pagination, loadingText, stepper } from '../../core/web/index';
+import { DateFilter, FormMessage, LIST_PAGE_SIZE, ListToolbar, Pagination, RecordKit, loadingText } from '../../core/web/index';
 import FlowPageHeading from './FlowPageHeading';
 import FlowSelectionBar from './FlowSelectionBar';
 import FlowDocView from './FlowDocView';
@@ -9,6 +9,8 @@ import FlowDeskDialogs from './FlowDeskDialogs';
 import ProductionBoard from './ProductionBoard';
 import { ListEmpty, StatusFilter } from './ListParts';
 import { title } from './lookups';
+import { readFlow } from './flow-api';
+import { usePagedSteps } from './detail-follow';
 import { useFlowDesk, type FlowDesk } from './useFlowDesk';
 import { useFlowLaunch } from './useFlowLaunch';
 import { flowScopeHref, useFlowList, type FlowScope } from './useFlowList';
@@ -19,7 +21,8 @@ const TaskPlanDialog = lazy(() => import('./TaskPlanDialog'));
 /**
  * 生产任务、完工记录页；到货、送货页借它打开编辑窗和核对窗（dialogOnly）；归档页里列已归档的单据（recycle）。
  * 页头一个主按钮（安排生产 / 登记完工），列表默认只看待处理的，日期条件收在“筛选”里。
- * 列表在 useFlowList，办理（编辑、核对、撤销……）在 useFlowDesk，窗口在 FlowDeskDialogs，按链接打开窗口在 useFlowLaunch。
+ * 列表在 useFlowList（服务端筛、排、分页，这里只有这一页），办理（编辑、核对、撤销……）在 useFlowDesk，窗口在 FlowDeskDialogs，
+ * 按链接打开窗口在 useFlowLaunch。打开着的单据不一定在这一页里：业务数据变了按编号重读（useFreshView）。
  */
 export default function FlowPage({
   mode,
@@ -53,7 +56,7 @@ export default function FlowPage({
   onClose?: () => void;
 }) {
   const list = useFlowList({ mode, recycle, dialogOnly });
-  const { kind, rows, archived, showBoard, filtered, selected, setSelected } = list;
+  const { kind, rows, archived, showBoard, selected, setSelected } = list;
   const [notice, setNotice] = useState('');
   const desk = useFlowDesk({
     kind,
@@ -61,9 +64,8 @@ export default function FlowPage({
     dialogOnly,
     launch,
     rows,
-    archived,
     revision: list.revision,
-    shownRows: dialogOnly || showBoard ? [] : list.sliced,
+    shownRows: dialogOnly || showBoard ? [] : rows,
     showBoard,
     loading: list.loading,
     setSelected,
@@ -72,17 +74,24 @@ export default function FlowPage({
   const { view, setView } = desk;
   // 安排生产窗口：页头进来什么都没选（按产品排），链接带着订单进来按订单排
   const [planning, setPlanning] = useState<number[] | null>(null);
-  useFlowLaunch({ desk, mode, kind, setKind: list.setKind, archived, rows, listed: list.listed, onClose, planTask: setPlanning });
-  const steps = stepper(filtered, (r) => r.id, view?.id, (r, i) => {
-    setView(r);
-    list.setPage(Math.floor(i / LIST_PAGE_SIZE) + 1);
+  useFlowLaunch({ desk, mode, kind, setKind: list.setKind, archived, onClose, planTask: setPlanning });
+  // 打开着的单据不一定在这一页里：业务数据变了按编号重读，已经删掉的关掉详情
+  RecordKit.useFreshView({ viewId: view?.id, read: readFlow, setView, revision: list.revision, closeMissing: true });
+  // 排产板上的上一张下一张只在板上这些任务里切
+  const steps = usePagedSteps({
+    rows,
+    current: view?.id,
+    page: list.page,
+    total: showBoard ? rows.length : list.total,
+    setPage: list.setPage,
+    open: setView,
   });
   return (
     <div className="flow-page">
       {!dialogOnly && (
         <>
           {!embedded && !recycle && (
-            <FlowPageHeading desk={desk} kind={kind} rows={rows} plan={() => setPlanning([])} />
+            <FlowPageHeading desk={desk} kind={kind} metrics={list.metrics} plan={() => setPlanning([])} />
           )}
           <FormMessage>{desk.error || list.error}</FormMessage>
           {notice && (
@@ -195,7 +204,7 @@ const flowScopes = (board: boolean) => [
   { value: 'archived', label: '已归档' },
 ];
 
-/** 列表区：生产任务的排产板，或单据表格（空着时说为什么、给下一步）加翻页 */
+/** 列表区：生产任务的排产板，或单据表格（这一页；空着时说为什么、给下一步）加翻页 */
 function FlowListBody({
   list,
   desk,
@@ -207,12 +216,14 @@ function FlowListBody({
   recycle: boolean;
   plan: () => void;
 }) {
-  const { kind, rows, archived, showBoard, filtered, sliced, selected, setSelected } = list;
+  const { kind, rows, archived, showBoard, selected, setSelected } = list;
   const { canEdit, busy, data, view, setView } = desk;
   const searched = !!(list.q || list.filterCount);
   return showBoard ? (
     <ProductionBoard
-      tasks={rows.filter((r) => r.kind === 'task')}
+      tasks={rows}
+      start={list.week}
+      setStart={list.setWeek}
       // 产品档案读到之前先用任务单里存的产品名，避免卡片先显示“产品 编号”。
       products={desk.loaded('products') ? data.products : taskProducts(rows)}
       canEdit={canEdit}
@@ -223,15 +234,14 @@ function FlowListBody({
     <section className="panel business-records flow-records">
       <FlowTable
         kind={kind}
-        filtered={filtered}
-        sliced={sliced}
+        rows={rows}
         selected={selected}
         setSelected={setSelected}
         view={view}
         setView={setView}
         labelRow={desk.labelRow}
       />
-      {!sliced.length && (
+      {!rows.length && (
         <ListEmpty
           text={busy ? loadingText() : emptyText(kind, searched, archived, list.scope)}
           busy={busy}
@@ -247,7 +257,7 @@ function FlowListBody({
           }
         />
       )}
-      <Pagination page={list.page} total={filtered.length} pageSize={LIST_PAGE_SIZE} onChange={list.setPage} />
+      <Pagination page={list.page} total={list.total} pageSize={LIST_PAGE_SIZE} onChange={list.setPage} />
     </section>
   );
 }

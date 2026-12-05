@@ -3,11 +3,12 @@
 // 期望值都按下面的虚构数据手算写死。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WarehouseDaily } from '../../modules/flow/server/index.js';
-import { buildDashboard, relatedBusiness } from '../../modules/overview/server/index.js';
-import type { WarehouseDailyResult } from '../../modules/flow/shared/index.js';
-import { clerk, flowFixture } from '../support/flow-fixture.js';
-import { archiveDoc, orderedPurchase, saveDoc } from '../support/receive-fixture.js';
+import { WarehouseDaily } from '../../flow/server/index.js';
+import { buildDashboard } from '../server/index.js';
+import { relatedBusiness } from '../server/related-business.js';
+import type { WarehouseDailyResult } from '../../flow/shared/index.js';
+import { clerk, flowFixture } from '../../../tests/support/flow-fixture.js';
+import { archiveDoc, orderedPurchase, saveDoc } from '../../../tests/support/receive-fixture.js';
 
 /**
  * 供应商甲的采购单 p1（1000 张）、供应商乙的 p2（500 张）、供应商甲的 p3（200 张），都买 f.raw：
