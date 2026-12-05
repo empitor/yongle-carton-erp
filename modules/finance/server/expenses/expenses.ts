@@ -72,13 +72,24 @@ export class FinanceExpenses extends FinanceService {
   employees(actor: Actor | null) {
     const user = financeActor(actor);
     const payroll = isSuperMode(user) || user.permissions.includes('finance:close');
-    const sql = [
-      "SELECT auxiliary_id AS id, auxiliary_name AS name FROM fin_opening WHERE auxiliary_kind='employee'",
-      "SELECT auxiliary_id, auxiliary_name FROM fin_entries WHERE auxiliary_kind='employee'",
-      'SELECT employee_id, employee_name FROM fin_expenses',
-      ...(payroll ? ['SELECT employee_id, employee_name FROM fin_payroll'] : []),
-    ].join(' UNION ');
-    return many(this.db, knownEmployee, sql + ' ORDER BY id, name');
+    if (payroll)
+      return many(
+        this.db,
+        knownEmployee,
+        `SELECT auxiliary_id AS id, auxiliary_name AS name FROM fin_opening WHERE auxiliary_kind='employee'
+         UNION SELECT auxiliary_id, auxiliary_name FROM fin_entries WHERE auxiliary_kind='employee'
+         UNION SELECT employee_id, employee_name FROM fin_expenses
+         UNION SELECT employee_id, employee_name FROM fin_payroll
+         ORDER BY id, name`,
+      );
+    return many(
+      this.db,
+      knownEmployee,
+      `SELECT auxiliary_id AS id, auxiliary_name AS name FROM fin_opening WHERE auxiliary_kind='employee'
+       UNION SELECT auxiliary_id, auxiliary_name FROM fin_entries WHERE auxiliary_kind='employee'
+       UNION SELECT employee_id, employee_name FROM fin_expenses
+       ORDER BY id, name`,
+    );
   }
   save(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:edit');

@@ -93,6 +93,8 @@
 - 系统开了“减少动态效果”时，点保存有必填项没填，直接跳到那一格，不再平滑滚动。
 - **手机上编辑窗保存出错看得见了：** 点了保存出了报错（比如收件箱新建订单时这条已被别处改过），又没有空着的必填项时，窗口自动滚到报错那里，不会像没反应。
 - 苹果 Safari 上用拼音打字，回车选字上屏时，可搜索的下拉框不再选中第一项，全局搜索也不再直接打开第一条。
+- **深色主题下打印也是白纸黑字：** 打印一律按浅色排，选中的行、冻结的列、状态标签不再带深色底。
+- AI 导入识别结果里“拿不准”（黄）和“助手改过”（紫）的格子，下面那道彩色下划线又显示出来了，格子高度不变。
 
 ### Windows 客户端和安卓 App
 
@@ -124,10 +126,10 @@
 - 单据列表 `GET /flow` 加 `withMetrics=1`（服务端筛、排、分页和页头统计）和 `scope=open`，规则前后端共用 `modules/flow/shared/flow-list.ts`；列表连着改时的等待时长、详情跨页翻和重读收进 `RecordKit`；每页条数的值只定义在 `modules/core/shared/paging.ts`；总览的关联面板测试挪进 `modules/overview/tests/`，`relatedBusiness` 不再对外出口；更正到货窗的选项打开时才算，首屏少约 6.8 KB。
 - 财务前端：通用表单窗口和数据管理编辑窗的一格和通用控件合成基础的 `FieldKit`（`modules/core/web/FieldKit.tsx`），界面不变；详情面板的上下条统一收 `steps`（`modules/finance/web/detail.tsx` 的 `useDetailRow`）；重复的票据状态、匹配状态这类叫法表只定义一处；对账单、修改记录的日期改用基础的 `DateFilter`（加 `bounded`）；业务单据页的初始状态按地址带的 `status` 认（`initialStatus`）；数据管理工具栏的三个件合成 `ListToolbarParts` 一个出口；`modules/core/web/` 内部的每页条数改用 `DEFAULT_PAGE_SIZE`。叫法、结构和接上服务端新字段的几处由 `modules/finance/tests/finance-web-wording.test.ts`、`modules/finance/tests/finance-web-structure.test.ts`、`modules/finance/tests/finance-web-wiring.test.ts` 守。`npm run dup` 阈值从 0.26 降到 0.21。
 - 收件和导入：收件改状态的接口不再收“已转订单”的种类；AI 导入的读写改走统一的请求函数（边识别边报进度的两条除外）；标准订单检查只回问题和提醒；识别导入的路由用管理器自带的到货识别；初始化请求只校验一次；采购计价方式不再兜底；页面和助手按批导入认同一个产品用同一个函数。
-- 助手：新工具 `inbox.create_order` 走收件箱同一个 `InboxService.createOrder`，订单那一步和 `records.propose_save` 新建订单共用抽出来的核对后保存；删掉没用到的 `order_import.select`；`records.search` 的采购单状态改用采购库存出口的 `matchesPurchase`；换会话的先后收进 `modules/assistant/web/thread-loaders.ts`。收件箱服务带账号读法，处理人编号在服务里换成名字（收件箱不引账号模块）；选字中的按键判断合成基础的 `imeKey`，助手输入框、下拉、全局搜索共用。
+- 助手：新工具 `inbox.create_order` 走收件箱同一个 `InboxService.createOrder`，订单那一步和 `records.propose_save` 新建订单共用抽出来的核对后保存；删掉没用到的 `order_import.select`；`records.search` 的采购单状态改用采购库存出口的 `matchesPurchase`；换会话的先后收进 `modules/assistant/web/thread-loaders.ts`。收件箱服务带账号读法，处理人编号在服务里换成名字（收件箱不引账号模块）；选字中的按键判断合成基础的 `imeKey`，助手输入框、下拉、全局搜索共用（三个模块都要用，只能从前端-基础出口给，出口数基线因此加 1，用户同意过）。
 - 前端装配：登录后的外壳搬进 `src/Shell.tsx` 按需加载，登录前就要的读会话、安卓通道和入口插槽在 `src/app-start.ts`；包住外壳的出错兜底换了地址就再试；单据流转、财务、收件箱的页面登记仍在首屏。编辑窗 `ManagementDialog` 去掉从没生效过的 `danger` 属性和 `management-danger` 类名。
 - 账号：登录会话的开、读、关、作废、清过期、进出超级管理员模式收进 `modules/accounts/server/sessions.ts` 的 `Sessions`，路由不再直接碰内存表和库；没登录统一经 `requireSignedIn` 抛（说法在 `modules/core/shared/accounts.ts` 的 `signedOutMessage`），只给超级管理员账号的读取统一经 `requireSuperAdminAccount`；打码截断合成 `safeText`、`safeCodeText`，服务器正忙的三个常量合成 `serverBusy`。
-- 样式：“减少动态效果”全站只在 `modules/core/web/tokens.css` 一处关，stylelint 拦别处再写（样例 `tests/checks/css-reduced-motion.test.mjs`）；数据管理窗口和页面列表在 `modules/core/web/list-layout-5.css` 并写的六对合成一句；删掉被后面规则完全盖住、从不生效的旧规则四十多段，财务另删 12 条（样式比对无差异）；详情最窄宽度起名 `--panel-min-w`；返回键登记（`modules/core/web/back-layers.ts`）按开的先后在渲染时取号，加 `abovePage`；`RecordAction` 加 `pressed`（开关式按钮读屏念“已按下”）。
+- 样式：删掉一批在任何情况下都被别的规则盖住的旧样式（约 20 处，`records-2.css` 连引入删掉，样式比对无差异）；AI 导入格子的标记搬进 `modules/import/web/ai-import-lines-2.css` 排在窗口输入框样式之后；“减少动态效果”全站只在 `modules/core/web/tokens.css` 一处关，stylelint 拦别处再写（样例 `tests/checks/css-reduced-motion.test.mjs`）；数据管理窗口和页面列表在 `modules/core/web/list-layout-5.css` 并写的六对合成一句；删掉被后面规则完全盖住、从不生效的旧规则四十多段，财务另删 12 条（样式比对无差异）；详情最窄宽度起名 `--panel-min-w`；返回键登记（`modules/core/web/back-layers.ts`）按开的先后在渲染时取号，加 `abovePage`；`RecordAction` 加 `pressed`（开关式按钮读屏念“已按下”）。
 - 检查：前端手写公共件改由代码检查 `local/use-ui-kit` 拦（取代 `tests/checks/ui-kit.test.ts` 里的正则，多认 `className={'form-error'}`、`cn('error')` 这类），`tests/checks/ui-kit.test.ts` 另拦 `Hint` 带 `role="alert"`；stylelint 新规则 `erp/spacing-function-length` 拦间距属性里 `calc()`、`max()` 这类函数中写死的长度（样例 `tests/checks/css-spacing.test.mjs`）；`tests/checks/css-modules.test.ts` 要求装配层（`src/`）样式只写装配和基础的类名，确实跨模块的几条登记在 `src/cross-module.css`；项目自写的检查报错都写明为什么、改成什么、看哪份文档；文档路径检查扩到光写的文件名、“文件的名字”和外壳文档；新加删除规则只经 `loadWithDeletionRules` 加载、测试引的脚本配 `.d.mts` 两条检查；栏目引用和编辑窗输入框上限两条检查改成真取数比对。
 - 界面实测：预览和 `npm run test:ui` 的实例和服务器上一样开部署模式，从域名访问经替身 Caddy；临时目录用完就删，被强行结束留下的下次启动时清；无障碍检查扫样式比对登记的页面和状态、分三组并行；两个近 500 行的流程按场景拆开；样式比对（`scripts/ui-check/style-compare.mjs`）加了别的元素悬停和打印两类状态，起实例最多等 180 秒。
 - 检查和实测补充：新检查 `tests/checks/money-heads.test.ts` 查全站金额列头带“（元）”（取代财务那条只认两种列的）；界面实测 operations 组加 `order-export`（订货单导出时被改要重读、已订货混选、整份重新导出，助手导出自动下载、文件过期、导出订货单确认后才改状态），`scripts/ui-check/flow-web.mjs` 不再绕开新会话的问题；真实模型套件加“从收件新建订单”一题；写长文件的提醒钩子也管 `modules/`。
