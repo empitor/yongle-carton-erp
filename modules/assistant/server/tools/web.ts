@@ -30,7 +30,7 @@ export const webTools = [
     {
       name: 'web.search',
       description:
-        '联网搜索：要网上的信息（最新消息、行情、政策、资料）时用。queries 给 1～10 个搜索词，同时搜、合并去重，返回标题、网址、网站、日期和摘要；要全文再 web.read。',
+        '联网搜索：要网上的信息（最新消息、行情、政策、资料）时用。queries 给 1～10 个搜索词，同时搜、合并去重，返回标题、网址、网站、日期和摘要；要全文再 web.read。问行情、价格、比价时摘要不够下结论：挑一两篇最相关的 web.read 读原文，说清是哪天的价格。',
       schema: searchSchema,
     },
     search,
