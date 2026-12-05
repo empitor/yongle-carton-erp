@@ -33,7 +33,6 @@
 .topbar-right {
   color: var(--muted);
   font-size: var(--text-xs);
-  gap: var(--space-sm);
 }
 .top-search {
   display: flex;
@@ -100,11 +99,6 @@
 }
 
 @media (max-width: 700px) {
-  /* 顶栏右边那几个按钮的高度由 shell-2.css 统一给（加号、头像另有 40 高的写法） */
-  .topbar button:where(:not(.topbar-right *)) {
-    min-height: 44px;
-  }
-
   /* 顶栏 */
   .topbar {
     padding: 0 var(--space-sm);

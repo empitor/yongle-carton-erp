@@ -39,9 +39,6 @@
 table.wh-linked td a {
   color: var(--accent-ink);
 }
-table.wh-linked td {
-  white-space: normal;
-}
 
 .movement-positive {
   color: var(--accent-ink);

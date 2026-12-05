@@ -1,11 +1,4 @@
 /* 外壳：侧栏、导航、主区域、提示条（第 3 份）：这几条要压过排在前面的别的文件里同特异性的写法，所以单独成份、排在后面；另有几条设置总页的页签的写法也要排在这个位置，一起放在这里。顺序见 src/main.tsx */
-.ai-settings-tabs {
-  gap: var(--space-2xs);
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
 .record-view-tabs.fin-tabs button,
 .ai-settings-tabs button {
   min-height: 30px;

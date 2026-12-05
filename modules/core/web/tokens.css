@@ -132,67 +132,70 @@ html {
 }
 /* 深色“墨纸留光”：同一张纸到了晚上。纸是带一点暖的墨色，字是米色；明暗次序和浅色一样
    （侧栏 < 页面底 < 卡片 < 要填的格子 < 正在用的），浅色里“白的”在这里是“亮一档的”。没写的变量和浅色同一个写法。 */
-:root[data-theme='dark'] {
-  --focus-ring: #7f9fdc;
-  --teal: #86a9ea;
-  --accent-hover: #a3bff0;
-  --accent-soft: #24334d;
-  --accent-ink: #9cbbef;
-  --on-accent: #0f1a2e;
-  --kraft: #cc9c5e;
-  --kraft-deep: #b4884c;
-  --danger: #f09a8e;
-  --danger-fill: #b9483c;
-  --danger-hover: #c8574a;
-  --danger-soft: #45261f;
-  --danger-border: #6e3b32;
-  --warning: #eac462;
-  --warning-soft: #3b3117;
-  --warning-border: #6b5a2e;
-  --success: #7fcb9d;
-  --info: #7fc9da;
-  --info-soft: #1b363c;
-  --purple: #cba9f7;
-  --purple-soft: #3a2952;
-  --overlay: #000000a0;
-  --shadow: 0 12px 32px rgb(0 0 0 / 0.5);
-  --shadow-sm: 0 4px 12px rgb(0 0 0 / 0.35);
-  --sidebar-ink: #cfc8b9;
-  --sidebar-selected: #34302a;
-  --sidebar-active-ink: #f3eddf;
-  --sidebar-bg: #191714;
-  --page-bg: #1f1d19;
-  --surface-muted: #1f1d19;
-  --surface: #282521;
-  --field-bg: #302c27;
-  --input-bg: #3a352e;
-  --surface-hover: rgb(237 230 215 / 0.04);
-  --sidebar-hover: rgb(237 230 215 / 0.07);
-  --ink: #ede6d7;
-  --text-secondary: #b2aa9a;
-  --muted: #b2aa9a;
-  --placeholder: #aba393;
-  --border: rgb(237 230 215 / 0.1);
-  --border-strong: rgb(237 230 215 / 0.2);
-  --fill-1: rgb(237 230 215 / 0.09);
-  --fill-2: rgb(237 230 215 / 0.14);
-  --sep: rgb(237 230 215 / 0.08);
-  --line-strong: #5a5449;
-  --card-shadow: 0 0 0 1px rgb(237 230 215 / 0.09);
-  --pop-shadow: 0 0 0 1px rgb(237 230 215 / 0.12), 0 22px 60px rgb(0 0 0 / 0.55), 0 4px 14px rgb(0 0 0 / 0.3);
-  --btn-shadow: none;
-  --primary-btn-highlight: inset 0 1px 0 rgb(255 255 255 / 0.18);
-  --overlay-dim: rgb(0 0 0 / 0.52);
-  --drawer-shadow: 20px 0 50px rgb(0 0 0 / 0.45);
-  --assistant-panel-shadow: 0 18px 65px rgb(0 0 0 / 0.6);
-  --review-bar-shadow: 0 -10px 18px -14px rgb(0 0 0 / 0.6);
-  --on-success: #10241a;
-  --selected-bg: #3a352e;
-  --segment-shadow: 0 0 0 1px rgb(237 230 215 / 0.14), 0 1px 3px rgb(0 0 0 / 0.4);
-  --sidebar-selected-shadow: inset 3px 0 0 var(--kraft), 0 0 0 1px rgb(237 230 215 / 0.08);
-  --rule-head: rgb(237 230 215 / 0.26);
-  --rule-field: rgb(237 230 215 / 0.16);
-  --rule-field-hover: rgb(237 230 215 / 0.32);
+/* 只在屏幕上用：打印一律按浅色排（白纸黑字），深色的选中行、冻结列、状态标签底色不进打印 */
+@media screen {
+  :root[data-theme='dark'] {
+    --focus-ring: #7f9fdc;
+    --teal: #86a9ea;
+    --accent-hover: #a3bff0;
+    --accent-soft: #24334d;
+    --accent-ink: #9cbbef;
+    --on-accent: #0f1a2e;
+    --kraft: #cc9c5e;
+    --kraft-deep: #b4884c;
+    --danger: #f09a8e;
+    --danger-fill: #b9483c;
+    --danger-hover: #c8574a;
+    --danger-soft: #45261f;
+    --danger-border: #6e3b32;
+    --warning: #eac462;
+    --warning-soft: #3b3117;
+    --warning-border: #6b5a2e;
+    --success: #7fcb9d;
+    --info: #7fc9da;
+    --info-soft: #1b363c;
+    --purple: #cba9f7;
+    --purple-soft: #3a2952;
+    --overlay: #000000a0;
+    --shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+    --shadow-sm: 0 4px 12px rgb(0 0 0 / 0.35);
+    --sidebar-ink: #cfc8b9;
+    --sidebar-selected: #34302a;
+    --sidebar-active-ink: #f3eddf;
+    --sidebar-bg: #191714;
+    --page-bg: #1f1d19;
+    --surface-muted: #1f1d19;
+    --surface: #282521;
+    --field-bg: #302c27;
+    --input-bg: #3a352e;
+    --surface-hover: rgb(237 230 215 / 0.04);
+    --sidebar-hover: rgb(237 230 215 / 0.07);
+    --ink: #ede6d7;
+    --text-secondary: #b2aa9a;
+    --muted: #b2aa9a;
+    --placeholder: #aba393;
+    --border: rgb(237 230 215 / 0.1);
+    --border-strong: rgb(237 230 215 / 0.2);
+    --fill-1: rgb(237 230 215 / 0.09);
+    --fill-2: rgb(237 230 215 / 0.14);
+    --sep: rgb(237 230 215 / 0.08);
+    --line-strong: #5a5449;
+    --card-shadow: 0 0 0 1px rgb(237 230 215 / 0.09);
+    --pop-shadow: 0 0 0 1px rgb(237 230 215 / 0.12), 0 22px 60px rgb(0 0 0 / 0.55), 0 4px 14px rgb(0 0 0 / 0.3);
+    --btn-shadow: none;
+    --primary-btn-highlight: inset 0 1px 0 rgb(255 255 255 / 0.18);
+    --overlay-dim: rgb(0 0 0 / 0.52);
+    --drawer-shadow: 20px 0 50px rgb(0 0 0 / 0.45);
+    --assistant-panel-shadow: 0 18px 65px rgb(0 0 0 / 0.6);
+    --review-bar-shadow: 0 -10px 18px -14px rgb(0 0 0 / 0.6);
+    --on-success: #10241a;
+    --selected-bg: #3a352e;
+    --segment-shadow: 0 0 0 1px rgb(237 230 215 / 0.14), 0 1px 3px rgb(0 0 0 / 0.4);
+    --sidebar-selected-shadow: inset 3px 0 0 var(--kraft), 0 0 0 1px rgb(237 230 215 / 0.08);
+    --rule-head: rgb(237 230 215 / 0.26);
+    --rule-field: rgb(237 230 215 / 0.16);
+    --rule-field-hover: rgb(237 230 215 / 0.32);
+  }
 }
 
 @media (max-width: 1439px) {
@@ -221,6 +224,10 @@ html {
 @media print {
   html[data-assistant-dock] {
     --assistant-w: 0px;
+  }
+  /* theme.ts 在 <html> 行内写了 color-scheme，打印时复选框、滚动条这类也按浅色画 */
+  :root {
+    color-scheme: light !important;
   }
 }
 

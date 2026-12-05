@@ -103,9 +103,3 @@
     flex-wrap: wrap;
   }
 }
-
-@media (max-width: 700px) {
-  .ga-panel button {
-    min-height: 40px;
-  }
-}

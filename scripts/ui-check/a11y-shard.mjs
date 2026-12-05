@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BASE, DOMAIN, SP, a11yViolations, call, dialogOf, fail, go, login, ok, openAssistant, openChrome, step } from './lib.mjs';
-import { settle } from './style-run.mjs';
+import { clearStorageKeepTheme, settle } from './style-run.mjs';
 import { scenes, setupActions } from './style-scenes.mjs';
 import { buttonStateScenes } from './style-scenes-states.mjs';
 
@@ -126,13 +126,7 @@ const sceneList = scenes.filter((scene) => !buttonStateScenes.includes(scene));
 /** 和样式比对一样：清掉本地存储（留着主题），离开再进来，等页面停稳，做动作 */
 async function enterScene(scene) {
   // 上一个状态没打开（停在空白页）时读不了本地存储，跳过清理，免得一处出错连累后面每一个
-  if (new URL(page.url()).origin === new URL(BASE).origin)
-    await page.evaluate((key) => {
-      const theme = localStorage.getItem(key);
-      localStorage.clear();
-      sessionStorage.clear();
-      if (theme) localStorage.setItem(key, theme);
-    }, 'zhixu-erp.theme');
+  if (new URL(page.url()).origin === new URL(BASE).origin) await clearStorageKeepTheme(page);
   await page.goto('about:blank');
   await page.goto(new URL(scene.hash || '#', BASE).href);
   await page.locator('.shell').waitFor();

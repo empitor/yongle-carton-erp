@@ -145,8 +145,9 @@ import '../modules/core/web/menus-2.css';
 // 排在 ../modules/core/web/dialogs.css 之后
 import '../modules/overview/web/related-2.css';
 import '../modules/sales/web/records-2.css';
-import '../modules/operations/web/records-2.css';
 import '../modules/core/web/record-table-2.css';
+// 排在 ../modules/import/web/ai-import-lines.css、../modules/core/web/dialogs.css 之后
+import '../modules/import/web/ai-import-lines-2.css';
 // 排在 ../modules/core/web/dialogs.css 之后
 import '../modules/core/web/warehouse-layout-2.css';
 import '../modules/operations/web/warehouse-2.css';

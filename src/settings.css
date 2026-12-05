@@ -87,7 +87,4 @@
 /* 设置：页签统一成下划线样式 */
 .ai-settings-tabs {
   flex-direction: row;
-  flex-wrap: wrap;
-  display: flex;
-  margin: 0 0 var(--space-md);
 }

@@ -153,14 +153,18 @@ async function attempt(fn) {
   }
 }
 
-/** 一个状态：清掉本地存储、离开再进来、做动作，交给 handler.scene */
-async function oneScene(page, s, { base, handler }) {
-  await page.evaluate((key) => {
+/** 每个状态开始前清掉本地存储和会话存储，只留着主题（无障碍检查 a11y-shard.mjs 也用） */
+export const clearStorageKeepTheme = (page) =>
+  page.evaluate((key) => {
     const theme = localStorage.getItem(key);
     localStorage.clear();
     sessionStorage.clear();
     if (theme) localStorage.setItem(key, theme);
   }, 'zhixu-erp.theme');
+
+/** 一个状态：清掉本地存储、离开再进来、做动作，交给 handler.scene */
+async function oneScene(page, s, { base, handler }) {
+  await clearStorageKeepTheme(page);
   // 只差 # 后面的地址，goto 不会重新加载，上一个状态打开的菜单、详情会留着；先离开再进来
   await handler.leave?.(page);
   // 打印的状态（style-scenes-more.mjs 的 printScenes）换成了打印媒体，换回屏幕

@@ -64,15 +64,6 @@
 .aii-field textarea {
   width: 100%;
 }
-.aii-field.is-uncertain input,
-.aii-field.is-uncertain textarea {
-  border-bottom: 2px solid var(--warning);
-}
-/* 助手改过的格子：紫色只用于 AI */
-.aii-field.is-assistant-edit input,
-.aii-field.is-assistant-edit textarea {
-  border-bottom: 2px solid var(--purple);
-}
 .aii-lines .dimension-unit-control small {
   display: none;
 }

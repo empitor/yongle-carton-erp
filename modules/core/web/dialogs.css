@@ -91,8 +91,7 @@
     width: 100%;
     max-width: 100%;
   }
-  /* 输入框和下面“输入框”一节给窗口输入框定的 34 高同特异性、排在它前面，照那条 */
-  .management-dialog :is(input:not([type='checkbox'], [type='radio']), select),
+  /* 输入框和下拉照下面“输入框”一节给窗口定的高，这里只管多行框 */
   .management-dialog textarea {
     min-height: 44px;
   }
