@@ -119,10 +119,10 @@ test('命令行备份和恢复整份备份：清单记着各配置库的版本�
     const store = new Store(dbPath);
     salesWrites(store).createCustomer({ name: '备份前虚构客户', contact: '', phone: '', address: '', notes: '' });
     store.close();
-    // 各库按当前程序的版本造：账号库、机器人设置库第 1 版，助手工具设置、提示词库、AI 设置库第 2 版，AI 识别工作区第 3 版
+    // 各库按当前程序的版本造：账号库、机器人设置库第 1 版，提示词库、AI 设置库第 2 版，助手工具设置库、AI 识别工作区第 3 版
     const latest: Record<string, number> = {
       'security/users.sqlite': 1,
-      'ai-tools/tools.sqlite': 2,
+      'ai-tools/tools.sqlite': 3,
       'ai-imports/workspaces.sqlite': 3,
       'ai-prompts/presets.sqlite': 2,
       '_extra/bots.sqlite': 1,
@@ -139,7 +139,7 @@ test('命令行备份和恢复整份备份：清单记着各配置库的版本�
       Object.fromEntries(manifest.files.filter((file) => file.userVersion !== undefined).map((file) => [file.path, file.userVersion])),
       {
         'security/users.sqlite': 1,
-        'ai-tools/tools.sqlite': 2,
+        'ai-tools/tools.sqlite': 3,
         'ai-imports/workspaces.sqlite': 3,
         'ai-prompts/presets.sqlite': 2,
         '_extra/ai-settings.sqlite': 2,
@@ -222,11 +222,11 @@ test('命令行换回配置库：比程序新的换回补丁开始以后的升�
     assert.match(again.stdout, /没有比当前程序新的配置库/);
 
     // 助手工具设置库比程序新、没有升级前备份：列进失败，退出码非零
-    fakeConfigDatabase(tools, 3);
+    fakeConfigDatabase(tools, 4);
     const failed = run('revert-config-upgrades');
     assert.equal(failed.status, 1, failed.stderr + failed.stdout);
     assert.match(failed.stderr, /助手工具设置库没有换回/);
-    assert.equal(versionOf(tools), 3);
+    assert.equal(versionOf(tools), 4);
 
     // 配置目录设错了：AI 设置库、机器人设置库的默认位置算不出来，写明原因、退出码非零，不悄悄跳过
     rmSync(tools);
