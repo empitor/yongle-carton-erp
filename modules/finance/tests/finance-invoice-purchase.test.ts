@@ -250,7 +250,7 @@ test('确认发票时再查往来：草稿关联后来源单被更正，旧往�
 });
 
 test('部分到票的退货例外：到货退过货，按退后剩下的数量到票不用填对应暂估，整批暂估转回', () => {
-  // 已撤销、被更正替代的到货不能再关联发票（finance-costing-cross-month-invoices.test.ts），这条例外只会碰到有效的到货
+  // 已撤销、被更正替代的到货不能再关联发票（finance-invoice-reversed-arrivals.test.ts），这条例外只会碰到有效的到货
   const s = new Store(':memory:');
   try {
     newSettings(s, '2026-02');

@@ -11,8 +11,3 @@ export function balancesBefore(db: DatabaseSync, q: BalanceScope) {
   });
   return balances.map((row) => ({ stockId: row.id, name: row.name, ...stockIdentity(row), quantity: row.qty }));
 }
-
-/** 启用月的期初非零结存。 */
-export function openingBalances(db: DatabaseSync, before: string, excludeSources?: SourceExclusion) {
-  return operationsReads.balances(db, { before, nonzeroOnly: true, excludeSources: sourceExclusion(excludeSources) });
-}

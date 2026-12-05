@@ -7,14 +7,20 @@ const returnText = returnRow.pick({
   id: true, number: true, arrival_id: true, date: true, updated_at: true, document: true, status: true,
 });
 
-export function returnRows(db: DatabaseSync, by: 'id' | 'arrivalId', ids: readonly number[]) {
+/** 按编号或到货单圈退货单（带原文）；给了 status 只取这个状态的，不读别的原文 */
+export function returnRows(
+  db: DatabaseSync,
+  by: 'id' | 'arrivalId',
+  ids: readonly number[],
+  status?: (typeof purchaseReturnStatuses)[number],
+) {
   if (!ids.length) return [];
   const sql = by === 'id'
     ? `SELECT id,number,arrival_id,status,date,updated_at,document FROM purchase_returns
-        WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id`
+        WHERE id IN (SELECT value FROM json_each(?1)) AND (?2 IS NULL OR status=?2) ORDER BY id`
     : `SELECT id,number,arrival_id,status,date,updated_at,document FROM purchase_returns
-        WHERE arrival_id IN (SELECT value FROM json_each(?)) ORDER BY id`;
-  return many(db, returnText, sql, JSON.stringify(ids)).map((r) => ({
+        WHERE arrival_id IN (SELECT value FROM json_each(?1)) AND (?2 IS NULL OR status=?2) ORDER BY id`;
+  return many(db, returnText, sql, JSON.stringify(ids), status ?? null).map((r) => ({
     id: r.id, number: r.number, arrivalId: r.arrival_id, status: r.status,
     date: r.date, updatedAt: r.updated_at, document: r.document,
   }));

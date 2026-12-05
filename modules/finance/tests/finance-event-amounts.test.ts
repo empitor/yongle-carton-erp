@@ -13,6 +13,8 @@ import { maker, newSettings, physical, deliveryDoc, arrivalDoc, event, eventsSte
 import { evaluateSource } from '../server/events/event-evaluate.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
 import { readSnapshot } from '../server/events/source-snapshot.js';
+import { monthlyWorkbook } from '../server/reports/export-monthly.js';
+import { workbook } from './finance-http-fixture.js';
 
 test('启用前的单据启用后被改（补价格、编辑、冲销）：仍算启用前，不生成事件，结账不卡', () => {
   const s = new Store(':memory:');
@@ -184,7 +186,7 @@ test('金额为 0 的边界：单价没填仍是缺价格；一张单子有 0 �
   }
 });
 
-test('资料待补缺的是数量还是价格：按出错的那一步记，不看报错文字', () => {
+test('资料待补缺的是数量还是价格：按出错的那一步记，不看报错文字', async () => {
   const s = new Store(':memory:');
   try {
     newSettings(s);
@@ -221,6 +223,20 @@ test('资料待补缺的是数量还是价格：按出错的那一步记，不�
       [1, 2, 3, 4, 5, 6, 7].map(missing),
       ['quantity', 'quantity', 'quantity', 'price', 'price', 'quantity', 'price'],
     );
+    // 月度台账（概览“需要处理”读它）缺价格、缺数量分开数；还没同步进财务的单据按单据现在的内容一样分
+    physical(s, 8, 'delivery', '2026-01-18', { customerId: 1, customerName: '虚构客户', lines: [{ quantity: '3' }] });
+    physical(s, 9, 'delivery', '2026-01-19', {
+      customerId: 1,
+      customerName: '虚构客户',
+      lines: [{ unit: '只', quantity: '2', unitPriceExact: '1.23456' }],
+    });
+    const month = new FinanceMonthly(s).get(maker, { period: '2026-01' });
+    assert.deepEqual([month.missingQuantity, month.missingPrice], [5, 4], '缺数量 1、2、3、6、8，缺价格 4、5、7、9');
+    const trend = new FinanceMonthly(s).trend(maker, { period: '2026-01', months: 1 });
+    assert.deepEqual([trend[0].missingQuantity, trend[0].missingPrice], [5, 4], '趋势和单月同一个数法');
+    const sheet = (await workbook(await monthlyWorkbook(month))).worksheets[0];
+    const notes = sheet.getColumn(1).values.map(String);
+    assert.ok(notes.includes('缺价格 4 条，缺数量 5 条，缺税率 0 条。理论汇总仅计入已有金额。'), '经营报表导出分开写');
   } finally {
     s.close();
   }

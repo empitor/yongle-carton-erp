@@ -11,7 +11,7 @@ import { allocationSum } from '../parties/obligation-sql.js';
 import { pageQuery, type FinancePage } from '../base/query.js';
 import { redReleasedByObligation } from './red-invoices.js';
 import { isReversed } from '../base/reversal-pairs.js';
-import { readSnapshot } from '../events/source-snapshot.js';
+import { listedSnapshot } from '../events/source-snapshot.js';
 
 /** 发票匹配一行：往来一行，加上还欠多少、已开票（确认过的发票，没开过是空）、来源事件快照（JSON 文字）和它的理论金额 */
 const matchingRow = rows.fin_obligations.extend({
@@ -85,8 +85,12 @@ function purchaseLineView(l: PurchaseLine) {
   };
 }
 
-/** 应付一行的三单匹配：采购、到货（事件快照）、发票的数量和金额，各自对比；released 扣掉红票冲掉的部分 */
+/**
+ * 应付一行的三单匹配：采购、到货（事件快照）、发票的数量和金额，各自对比；released 扣掉红票冲掉的部分。
+ * 到货快照读不出来的，到货数量当没有（base/unreadable.ts 记一次出错记录）
+ */
 function threeWay(
+  db: DatabaseSync,
   o: MatchingRow,
   orders: PurchaseLine[],
   invoices: LinkedInvoice[],
@@ -94,7 +98,7 @@ function threeWay(
 ) {
   const purchases = orders.filter((l) => l.obligation_id === o.id).map(purchaseLineView);
   const source =
-    o.source === null || o.event_id === null ? null : readSnapshot({ id: o.event_id, snapshot: o.source });
+    o.source === null || o.event_id === null ? null : listedSnapshot(db, { id: o.event_id, snapshot: o.source });
   const lines = source?.doc?.lines ?? [];
   const orderedQty = sumByUnit(purchases.map((p) => ({ unit: p.unit, quantity: p.quantity_units })));
   const stockedQty = sumByUnit(
@@ -189,7 +193,7 @@ export class FinanceInvoiceMatching {
       ...list,
       rows: invoicedRows.map((o) => {
         const invoices = linked.filter((l) => l.obligation_id === o.id);
-        return { ...o, matching: threeWay(o, orders, invoices, (value) => net(o.id, value)) };
+        return { ...o, matching: threeWay(this.db, o, orders, invoices, (value) => net(o.id, value)) };
       }),
     };
   }

@@ -47,6 +47,7 @@ export const financeAuditActions = {
   replace_delete: '重新导入',
   resolve: '补税率',
   return_reduce: '退货冲暂估',
+  red_waiver: '红票不来转成本',
   return_restore: '退货撤销恢复暂估',
   reverse: '红字冲销',
   reverse_remainder: '冲余量暂估',

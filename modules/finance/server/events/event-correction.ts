@@ -164,14 +164,10 @@ function originalObligation(store: Store, event: FinanceEvent, doc: FinanceSourc
 }
 
 /**
- * 原往来上还挂着收付款核销的、开过发票还没红冲的，要人先处理，这里拦下；只有撤销、更正过的到货（keepInvoiced）
- * 到过票的不拦，留在原应付上等红票。返回发票是不是已被红票冲平（fullyRed），和到过票、还没被红票冲掉的价税
- * （waiting，只有 keepInvoiced 的可能大于 0）。只看已确认的蓝票，待确认和作废的关联不算；红票冲掉的额度扣掉。
+ * 原往来到过多少票：发票是不是已被红票冲平（fullyRed），和到过票、还没被红票冲掉的价税（invoicedNet）。
+ * 只看已确认的蓝票，待确认和作废的关联不算；红票冲掉的额度扣掉。
  */
-function assertSettlementsCleared(store: Store, original: Obligation, keepInvoiced: boolean) {
-  const db = store.db,
-    key = original.id;
-  const allocated = expectSum(one(db, sumRow, 'SELECT ' + allocationSum('a.obligation_id=?') + ' AS n', key));
+function invoicedOf(db: Store['db'], key: number) {
   const invoiced = expectSum(one(
     db, sumRow,
     `SELECT coalesce(sum(l.amount_cents),0) AS n FROM fin_invoice_links l
@@ -180,7 +176,19 @@ function assertSettlementsCleared(store: Store, original: Obligation, keepInvoic
     key,
   ));
   const invoicedNet = invoiced - (redReleasedByObligation(db, [key]).get(key) || 0);
-  const fullyRed = invoiced > 0 && invoicedNet <= 0;
+  return { fullyRed: invoiced > 0 && invoicedNet <= 0, invoicedNet };
+}
+type Invoiced = ReturnType<typeof invoicedOf>;
+
+/**
+ * 原往来上还挂着收付款核销的、开过发票还没红冲的，要人先处理，这里拦下；只有撤销、更正过的到货（keepInvoiced）
+ * 到过票的不拦，留在原应付上等红票。返回发票是不是已被红票冲平（fullyRed），和到过票、还没被红票冲掉的价税
+ * （waiting，只有 keepInvoiced 的可能大于 0）。
+ */
+function assertSettlementsCleared(store: Store, original: Obligation, keepInvoiced: boolean, { fullyRed, invoicedNet }: Invoiced) {
+  const db = store.db,
+    key = original.id;
+  const allocated = expectSum(one(db, sumRow, 'SELECT ' + allocationSum('a.obligation_id=?') + ' AS n', key));
   if (allocated && (fullyRed || original.amount_cents <= 0))
     financeError('原往来已全额红冲且仍有付款核销，请先转抵、退款或撤销核销后再更正。', 409);
   if (
@@ -232,12 +240,13 @@ function redVoucher(undo: Undo, target: Header, ref: VoucherRef) {
   const { store, user, original, input, ledger } = undo;
   const summary = reversalSummary(store.db, original, input.reason);
   const red = ledger.reverse(user, target.id, { ...ref, date: input.date, description: summary }, { linked: true });
-  // 冲的是退货、部分到票后另出的余量暂估凭证时，红字凭证记在这条往来的事件名下，不挂到退货单、发票上：
-  // 退货冲了多少按挂在退货单上的凭证算（return-estimates.ts 的 returnBooked、returnCosts），挂上去就算错了
+  // 冲的是退货、部分到票后另出的余量暂估凭证时，红字凭证记在处理它的这条事件名下，不挂到退货单、发票上：
+  // 退货冲了多少按挂在退货单上的凭证算（return-estimates.ts 的 returnBooked、returnCosts），挂上去就算错了；
+  // 这条路不记冲销往来，业务单据列表靠它认出处理的那条是“红字冲销”（event-views.ts 的 reversal_state）
   if (target.id !== original.voucher_id)
     store.db
       .prepare("UPDATE fin_vouchers SET module_source='event_reversal',module_id=? WHERE id=?")
-      .run(original.event_id, red.header.id);
+      .run(undo.event.id, red.header.id);
   return { red, summary };
 }
 
@@ -367,12 +376,19 @@ export function reverseOriginalObligation(
   const ledger = new FinanceLedger(store);
   ledger.openPeriod(user, input.date);
   if (!original) return '原单没有要冲销的往来';
-  if (booked === 1 && replacementHandled(store.db, event.source_kind, doc)) return '已由替代单那条处理';
+  // 替代单那条已经处理过（冲过原单的往来）：原单记过账的“有差异”、原单后来变“单据已删”的都没东西可冲
+  const settledBefore = booked === 1 || (event.source_kind === 'arrival' && event.status === 'source_deleted');
+  if (settledBefore && replacementHandled(store.db, event.source_kind, doc)) return '已由替代单那条处理';
+  const keepInvoiced = original.kind === 'payable' && event.status === 'difference';
+  const invoiced = invoicedOf(store.db, original.id);
+  const undo = { store, user, event, original, input, ledger };
+  // 到过票的留着等红票、没到票的余量暂估已经是 0（比如替代单那条冲过、替代单后来又被删）：这次什么都不冲，
+  // 原应付、付款和票据核销都不动，也就不用先撤销核销
+  if (keepInvoiced && invoiced.invoicedNet > 0 && !original.estimate_remaining)
+    return releaseRemainder(undo, invoiced.invoicedNet);
   // 票据冲过这笔往来的，先把票据的钱转回预收（预付），不拦更正；收付款核销仍要人先撤销
   const notes = releaseNoteSettlements(store, user, original.id, input.date, input.reason);
-  const keepInvoiced = original.kind === 'payable' && event.status === 'difference';
-  const { fullyRed, waiting } = assertSettlementsCleared(store, original, keepInvoiced);
-  const undo = { store, user, event, original, input, ledger };
+  const { fullyRed, waiting } = assertSettlementsCleared(store, original, keepInvoiced, invoiced);
   if (waiting <= 0) return undoOriginal(undo, fullyRed);
   // 原应付还留着到过票的钱，票据付的却已转回预付：说一句，免得以为票据还核销在上面
   const handled = releaseRemainder(undo, waiting);

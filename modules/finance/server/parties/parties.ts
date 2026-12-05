@@ -1,9 +1,9 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
-import { count, many, one, parsePaging, type Actor, type Store } from '../../../core/server/index.js';
+import { count, many, one, parsePaging, type Actor } from '../../../core/server/index.js';
 import { accountCodeSchema, centsSchema, partyTaxRate, requestIdSchema, storedTaxModes, termTypes, versionSchema } from '../../shared/index.js';
 import { dateSchema, today } from '../../../core/shared/index.js';
-import { FinanceLedger } from '../ledger/ledger.js';
+import { FinanceService } from '../ledger/finance-service.js';
 import {
   dayOfMonth,
   dueDate,
@@ -25,6 +25,7 @@ import { agingBucket, allocationSum, obligationBaseDate, openItems } from './obl
 import { obligationList } from './obligation-list.js';
 import { expectRow, openItemRow } from '../base/finance-rows.js';
 import { readFinanceSettings } from '../base/settings.js';
+import { readOrSkip } from '../base/unreadable.js';
 
 const partyKind = z.enum(partyKinds);
 const kind = z.enum(obligationKinds);
@@ -78,8 +79,7 @@ const agingRow = rows.fin_obligations.extend({
 /** 账龄合计：每一档的余额和笔数 */
 const agingTotal = z.object({ bucket: z.number(), balance: z.number(), count: z.number() });
 
-export class FinanceParties {
-  constructor(private readonly store: Store) {}
+export class FinanceParties extends FinanceService {
   /** 选客户、供应商用的单位名单（没归档的）：要财务查看权限就能读，出纳这类纯财务账号不用借业务的地址 */
   options(actor: Actor | null, raw: unknown) {
     financeActor(actor);
@@ -104,8 +104,7 @@ export class FinanceParties {
       if (!before || before.balance < v.amount || v.date < before.date || !before.voucher_id)
         financeError('坏账须对应有效往来单及可核销余额。');
       checkVersion(before, v.version);
-      const ledger = new FinanceLedger(this.store);
-      if (ledger.get(user, before.voucher_id).header.status !== 'posted')
+      if (this.ledger.get(user, before.voucher_id).header.status !== 'posted')
         financeError('往来凭证尚未记账。');
       const provision =
         v.kind === 'provision' ? (v.counterAccount ?? financeError('计提坏账须明确备抵科目。')) : null;
@@ -115,7 +114,7 @@ export class FinanceParties {
         provision !== null
           ? [entry(fee, v.amount, 0), entry(provision, 0, v.amount)]
           : [entry(v.counterAccount ?? fee, v.amount, 0), entry('1122', 0, v.amount, aux)];
-      const voucher = ledger.createLinked(user, 'bad_debt', key, {
+      const voucher = this.ledger.createLinked(user, 'bad_debt', key, {
         requestId: v.requestId,
         date: v.date,
         description: v.reason,
@@ -159,8 +158,14 @@ export class FinanceParties {
         ...listValues, limit, offset,
       ),
     });
-    // 列表上要显示现结优惠、利息、保证金，约定和读一个单位一样解析好给页面
-    return { ...page, rows: page.rows.map(withOptions) };
+    // 列表上要显示现结优惠、利息、保证金，约定和读一个单位一样解析好给页面；读不出来的那个单位先略过（base/unreadable.ts）
+    const listed = page.rows.flatMap((t) => {
+      const record = { kind: 'fin_party_terms.options', id: t.kind + ':' + t.party_id, number: null, content: t.options };
+      const label = `${t.party_name}（编号 ${t.party_id}）的账期约定`;
+      const read = readOrSkip(this.store.db, { ...record, label }, () => withOptions(t));
+      return read ? [read] : [];
+    });
+    return { ...page, rows: listed };
   }
 
   create(actor: Actor | null, raw: unknown) {
@@ -205,7 +210,7 @@ export class FinanceParties {
       const entries = ar
         ? [entry(account, v.amount, 0, aux), entry(v.counterAccount, 0, v.amount)]
         : [entry(v.counterAccount, v.amount, 0), entry(account, 0, v.amount, aux)];
-      const voucher = new FinanceLedger(this.store).createLinked(user, 'obligation', key, {
+      const voucher = this.ledger.createLinked(user, 'obligation', key, {
         entries,
         date: v.date,
         description: v.description,
@@ -334,7 +339,7 @@ export class FinanceParties {
     financeActor(actor);
     return obligationList(
       this.store.db,
-      z.object({ kind, partyId: z.string().max(100).optional() }).parse(raw),
+      z.object({ kind, partyId: z.string().max(100).optional(), date: dateSchema.optional() }).parse(raw),
       parsePaging(raw),
     );
   }

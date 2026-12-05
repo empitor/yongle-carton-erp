@@ -3,7 +3,6 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { dateSchema } from '../../../core/shared/index.js';
 import type { Actor } from '../../../core/server/index.js';
-import type { Store } from '../../../core/server/index.js';
 import { exists, many, one } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import {
@@ -20,11 +19,11 @@ import {
 } from './cash-posting.js';
 import { transferCredit, transferInput, transferred } from '../parties/credit-transfer.js';
 import { refreshPendingDeliveryReversals } from '../events/event-status.js';
-import { FinanceLedger } from '../ledger/ledger.js';
+import { FinanceService } from '../ledger/finance-service.js';
 import { allocationSum, obligationBaseDate } from '../parties/obligation-sql.js';
 import { edit, entry, id, label, row } from '../base/query.js';
 import { isReversed } from '../base/reversal-pairs.js';
-import { discount, snapshotOptions } from '../parties/terms.js';
+import { discount, listedSnapshotOptions } from '../parties/terms.js';
 
 /** 请求号最长 100 字；撤销用的子请求号超长时截前 60 字再接上编号和后缀 */
 const REQUEST_ID_MAX = 100;
@@ -52,14 +51,7 @@ type Revocation = {
   requestId: string;
 };
 
-export class FinanceAllocations {
-  private readonly ledger: FinanceLedger;
-  constructor(private readonly store: Store) {
-    this.ledger = new FinanceLedger(store);
-  }
-  private get db() {
-    return this.store.db;
-  }
+export class FinanceAllocations extends FinanceService {
 
   suggest(actor: Actor | null, rawId: unknown, raw: unknown) {
     financeActor(actor);
@@ -89,13 +81,14 @@ export class FinanceAllocations {
     for (const o of balances) {
       if (left <= 0) break;
       const amount = Math.min(left, o.balance);
-      const options = snapshotOptions(o.terms_snapshot, `fin_obligations.terms_snapshot（往来 ${o.id}）`);
+      // 账期快照读不出来的那笔照分，只是不给现结优惠
+      const options = listedSnapshotOptions(this.db, o);
       allocations.push({
         obligationId: o.id,
         version: o.version,
         amount,
         discount: 0,
-        offer: discount(o.base_date, o.due_date, date, o.balance, options),
+        offer: options && discount(o.base_date, o.due_date, date, o.balance, options),
         dueDate: o.due_date,
         date: o.date,
         description: o.description,

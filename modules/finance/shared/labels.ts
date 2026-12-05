@@ -36,12 +36,17 @@ export const auxiliaryInputNames = {
 /**
  * 没有单号的几种财务记录（压款利息、保证金和退回）：月度台账、导出、凭证“来源”里的标识
  * 和收付款一样写“叫法 月-日 金额”（“保证金 11-12 500.00”），不露内部编号。
+ * 采购退货暂估的三种凭证（凭证来源都是 purchase_return）只在凭证“来源”里用，叫法也是凭证摘要的开头
+ * （events/return-estimates.ts），凭证详情按摘要开头分（ledger/voucher-read.ts 的 moduleRecord）。
  */
 export const financeRecordNames = {
   interest: '压款利息',
   deposit: '保证金',
   deposit_refund: '退回保证金',
   deposit_apply: '保证金转抵',
+  return_reduce: '退货冲暂估',
+  return_restore: '退货撤销恢复暂估',
+  return_restore_undo: '撤销恢复暂估',
 } as const;
 /**
  * 月度台账、概览的金额类型（metric）：页面（类型一栏、详情、下钻标题）和导出用这一份。

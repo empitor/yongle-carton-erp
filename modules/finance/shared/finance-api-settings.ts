@@ -50,11 +50,13 @@ export type FinanceSettingsView = {
 
 /**
  * 存货期初和总账对不对得上（照 modules/finance/server/costing/costing-opening-check.ts）：没启用、启用月成本还没算、比过了；
- * 每行一个存货科目：库存品种类（raw、finished）、科目、科目名、总账期初、成本期初（还没算是 null）、差额（总账减成本），金额是分
+ * 每行一个存货科目：库存品种类（raw、finished）、科目、科目名、总账期初、成本期初（还没算是 null）、差额（总账减成本），金额是分；
+ * startClosed 是启用月已经结账（之后调整凭证改过总账，这里仍按启用时的期初比，设置页只列数、不标黄）
  */
 export type StockOpeningCheck = {
   state: 'not_enabled' | 'waiting_costing' | 'checked';
   rows: { kind: string; account: string; name: string; ledger: number; costing: number | null; difference: number | null }[];
+  startClosed: boolean;
 };
 
 export type SettingsApi = {

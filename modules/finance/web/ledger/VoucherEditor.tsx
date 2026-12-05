@@ -8,7 +8,7 @@ import { saveVoucher } from './ledger-api';
 import type { VoucherDetail } from './VoucherPanel';
 import { UnitInput } from '../fields';
 import { EntryRow, accountsInfo, type Line } from './VoucherEntryRow';
-import { auxiliaryNames } from '../../shared/labels';
+import { auxiliaryRequired } from './AuxiliaryInput';
 
 const blank = (): Line => ({
   accountCode: '',
@@ -69,14 +69,14 @@ export default function VoucherEditor({
   const submit = async () => {
     const entries = lines.map((l, i) => {
       const kind = auxKinds.get(l.accountCode);
-      if (kind && !l.auxName.trim())
-        throw new Error('第 ' + (i + 1) + ' 行的科目要填' + auxiliaryNames[kind] + '。');
+      if (kind && (!l.auxId.trim() || !l.auxName.trim()))
+        throw new Error('第 ' + (i + 1) + ' 行的科目' + auxiliaryRequired(kind) + '。');
       return {
         accountCode: l.accountCode,
         description: l.description,
         debit: l.debit.trim() ? toCents(l.debit) : 0,
         credit: l.credit.trim() ? toCents(l.credit) : 0,
-        auxiliary: kind ? { kind, id: l.auxId, name: l.auxName.trim() } : null,
+        auxiliary: kind ? { kind, id: l.auxId.trim(), name: l.auxName.trim() } : null,
         cashFlow: l.cashFlow || null,
       };
     });

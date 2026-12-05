@@ -97,9 +97,9 @@ export function monthlyWorkbook(data: ReturnType<FinanceMonthly['get']>) {
       ],
       ['盈亏', data.theoreticalProfit, data.actualProfit],
     );
-    if (data.missingPrice || data.missingTax)
+    if (data.missingPrice || data.missingQuantity || data.missingTax)
       sheet.note(
-        `缺价格 ${data.missingPrice} 条，缺税率 ${data.missingTax} 条。理论汇总仅计入已有金额。`,
+        `缺价格 ${data.missingPrice} 条，缺数量 ${data.missingQuantity} 条，缺税率 ${data.missingTax} 条。理论汇总仅计入已有金额。`,
       );
     for (const metric of ['actualIncome', 'actualExpense'] as const) {
       const rows = data.sources.filter((row) => row.metric === metric);
@@ -110,15 +110,16 @@ export function monthlyWorkbook(data: ReturnType<FinanceMonthly['get']>) {
         metricLabel(metric) + '来源月份',
       );
     }
+    // 列名照叫法词表（收到/给出优惠、利息收入/支出、收到/付出保证金），和页面、明细的类型一栏同一份
     for (const [title, income, expense] of [
-      ['优惠', data.discountIncome, data.discountExpense],
-      ['利息', data.interestIncome, data.interestExpense],
-      ['保证金', data.depositIncome, data.depositExpense],
+      ['优惠', 'discountIncome', 'discountExpense'],
+      ['利息', 'interestIncome', 'interestExpense'],
+      ['保证金', 'depositIncome', 'depositExpense'],
     ] as const) {
       sheet.table(
-        [itemColumn, moneyColumn('收入'), moneyColumn('支出')],
+        [itemColumn, moneyColumn(metricLabel(income)), moneyColumn(metricLabel(expense))],
         [],
-        ['合计', income, expense],
+        ['合计', data[income], data[expense]],
         title,
       );
     }
@@ -127,7 +128,7 @@ export function monthlyWorkbook(data: ReturnType<FinanceMonthly['get']>) {
       column('类型'),
       column('往来单位', widths.wide),
       moneyColumn('本期到期'),
-      moneyColumn('已核销'),
+      moneyColumn('已收付'),
       moneyColumn('未结余额'),
     ];
     for (const kind of ['receivable', 'payable'] as const) {

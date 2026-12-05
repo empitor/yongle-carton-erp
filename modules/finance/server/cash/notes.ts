@@ -3,11 +3,11 @@ import { z } from 'zod';
 import { dateSchema, today } from '../../../core/shared/index.js';
 import { accountCodeSchema } from '../../shared/index.js';
 import type { FinanceEntry } from '../../shared/index.js';
-import { count, exists, many, type Actor, type Store } from '../../../core/server/index.js';
+import { count, exists, many, type Actor } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite, requirePartyName } from '../base/core.js';
 import { financeTemplate } from '../base/template.js';
-import { FinanceLedger } from '../ledger/ledger.js';
 import { edit, entry, id, label, money, pageQuery, partyKind, request, row } from '../base/query.js';
+import { FinanceService } from '../ledger/finance-service.js';
 import { DAYS_PER_YEAR, shiftDays } from '../base/days.js';
 import { noteStatuses } from '../base/stored-values.js';
 import { voucherColumns } from '../parties/obligation-sql.js';
@@ -49,11 +49,7 @@ type Line = { obligationId: number; amount: number };
 /** 票据变更的分录，和要在往来上记的冲销（退票冲回、背书冲应付；到期收款、贴现没有） */
 type ChangePlan = { entries: FinanceEntry[]; settle: { lines: Line[] } | null };
 
-export class FinanceNotes {
-  constructor(private store: Store) {}
-  private get db() {
-    return this.store.db;
-  }
+export class FinanceNotes extends FinanceService {
   list(actor: Actor | null, raw: unknown) {
     financeActor(actor);
     const q = z
@@ -129,7 +125,7 @@ export class FinanceNotes {
       const partyEntries = sideEntries(side, aux, plan.total, v.amount - plan.total);
       const entries =
         side === 'receivable' ? [entry(note, v.amount, 0), ...partyEntries] : [...partyEntries, entry(note, 0, v.amount)];
-      const voucher = new FinanceLedger(this.store).createLinked(
+      const voucher = this.ledger.createLinked(
         user,
         'note',
         key,
@@ -161,10 +157,9 @@ export class FinanceNotes {
     const v = changeInput.parse(raw);
     const input = { ...v, key };
     return financeWrite(this.store, user, { action: 'notes.change', input, result: rows.fin_notes }, () => {
-      const before = row(this.db, 'fin_notes', key),
-        ledger = new FinanceLedger(this.store);
+      const before = row(this.db, 'fin_notes', key);
       checkVersion(before, v.version);
-      if (before.status !== 'held' || v.date < before.date || ledger.get(user, before.voucher_id).header.status !== 'posted')
+      if (before.status !== 'held' || v.date < before.date || this.ledger.get(user, before.voucher_id).header.status !== 'posted')
         financeError('只有已记账的持有票据可变更。');
       const note = this.noteAccount(before.kind);
       const { entries, settle } =
@@ -173,7 +168,7 @@ export class FinanceNotes {
           : v.status === 'endorsed'
             ? this.endorsed(before, note, v)
             : this.cashed(before, note, v);
-      const voucher = ledger.createLinked(
+      const voucher = this.ledger.createLinked(
         user,
         'note',
         key,
@@ -266,7 +261,6 @@ export class FinanceNotes {
       const open = positions(this.db, key).filter((p) => p.advance > 0);
       if (!open.length) financeError('这张票据没有记在预收、预付里的金额。', 409);
       const chosen = this.chosenBySide(open, v.allocations);
-      const ledger = new FinanceLedger(this.store);
       const done: Line[] = [];
       for (const p of open) {
         const picked = chosen.get(p.side + ':' + p.party.id);
@@ -278,7 +272,7 @@ export class FinanceNotes {
           p.side === 'receivable'
             ? [entry(rule.advance, plan.total, 0, p.party), entry(rule.party, 0, plan.total, p.party)]
             : [entry(rule.party, plan.total, 0, p.party), entry(rule.advance, 0, plan.total, p.party)];
-        const voucher = ledger.createLinked(
+        const voucher = this.ledger.createLinked(
           user,
           'note',
           key,

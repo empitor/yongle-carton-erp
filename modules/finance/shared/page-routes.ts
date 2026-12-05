@@ -1,7 +1,9 @@
 import { pageRegistry } from '../../core/shared/index.js';
+import { outstandingEventStatuses } from './event-statuses.js';
 
 const { flag, posInt, text, oneOf, readOnly } = pageRegistry.params;
-const onlyAll = ['all'] as const;
+/** 业务单据页带过去的状态筛选：all 是“全部”，其余是挡结账的几种财务事件状态（结账页“业务单据”一步按项落过去） */
+const ledgerStatuses = ['all', ...outstandingEventStatuses] as const;
 const arTabs = ['items', 'soon', 'statement', 'terms', 'held', 'aging', 'plan', 'discount', 'deposits', 'interest'] as const;
 const cashTabs = ['documents', 'accounts', 'notes', 'invoices', 'bank', 'matching', 'tax'] as const;
 const costsTabs = ['expenses', 'assets', 'payroll', 'costing', 'margin'] as const;
@@ -16,7 +18,7 @@ const readCosts = (p: URLSearchParams) => ({ tab: oneOf(costsTabs)(p.get('tab'))
 const readLedger = (p: URLSearchParams) => ({
   tab: oneOf(ledgerTabs)(p.get('tab')),
   voucher: posInt(p.get('voucher')),
-  status: oneOf(onlyAll)(p.get('status')),
+  status: oneOf(ledgerStatuses)(p.get('status')),
   account: text(p.get('account')),
   q: text(p.get('q')),
 });

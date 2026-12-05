@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { readFinanceTool } from '../../finance/server/index.js';
+import { financeForAssistant } from '../../finance/server/index.js';
 import { changeLifecycle } from '../../lifecycle/server/index.js';
 import { sales, trackedOrder } from '../../sales/server/index.js';
 import { orderDisplayStatus } from '../../sales/shared/index.js';
@@ -16,6 +16,8 @@ import { startTestApp } from '../../../tests/support/http-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
 import { archiveDoc } from '../../../tests/support/receive-fixture.js';
 import { stackActor, stackFixture } from '../../../tests/support/stack-fixture.js';
+
+const readFinanceTool = financeForAssistant.readTool;
 
 const yuanToCents = (yuan: string) => Math.round(Number(yuan) * 100);
 const monthlyOrderedCents = (store: Parameters<typeof readFinanceTool>[0], period: string) =>

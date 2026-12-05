@@ -138,6 +138,15 @@ async function monthlyReportExport({ download }: Ctx) {
   assert.equal(findRow(monthly, '预收预付').getCell(2).value, 7);
   assert.equal(findRow(monthly, '没核销到单据').getCell(2).value, 7);
   for (const label of ['优惠', '利息', '保证金', '到期对照 · 应收', '到期对照 · 应付']) findRow(monthly, label);
+  // 列名照叫法词表：收到/给出优惠、利息收入/支出、收到/付出保证金；到期对照写“已收付”，和往来详情一样
+  const headerAfter = (title: string) => {
+    const row = monthly.getRow(findRow(monthly, title).number + 1);
+    return [2, 3, 4, 5].map((n) => row.getCell(n).value).filter((v) => v != null);
+  };
+  assert.deepEqual(headerAfter('优惠'), ['收到优惠', '给出优惠']);
+  assert.deepEqual(headerAfter('利息'), ['利息收入', '利息支出']);
+  assert.deepEqual(headerAfter('保证金'), ['收到保证金', '付出保证金']);
+  assert.deepEqual(headerAfter('到期对照 · 应收'), ['往来单位', '本期到期', '已收付', '未结余额']);
 }
 
 async function formalReportsExport({ api, download }: Ctx) {
@@ -199,7 +208,7 @@ async function taxAndDepreciationExport({ download }: Ctx) {
 async function unknownReport({ api }: Ctx) {
   const invalid = await api(`/reports/invalid/export?period=${period}`);
   assert.equal(invalid.status, 400);
-  assert.deepEqual(await invalid.json(), { message: '填写内容或筛选条件无效，请检查后重试。' });
+  assert.deepEqual(await invalid.json(), { message: '类型：不在可选范围内' });
 }
 
 async function bulkLedgerExport({ store, download, customer }: Ctx) {

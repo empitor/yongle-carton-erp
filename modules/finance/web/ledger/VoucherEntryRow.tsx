@@ -1,11 +1,10 @@
 import { Combobox, RowDelete } from '../../../core/web/index';
 import { auxiliaryKinds } from '../../shared/index';
-import type { AuxiliaryKind } from '../../shared/finance';
-import { auxiliaryNames } from '../../shared/labels';
 import type { FinData } from '../fin-api';
-import { PartyField, cashFlowItems } from '../fields';
+import { cashFlowItems } from '../fields';
+import { AuxiliaryInput } from './AuxiliaryInput';
 
-/* 凭证编辑窗里的一条分录：科目、辅助项（客户供应商从档案选）、摘要、借贷、现金流量。窗口在 VoucherEditor.tsx。 */
+/* 凭证编辑窗里的一条分录：科目、辅助项（AuxiliaryInput.tsx）、摘要、借贷、现金流量。窗口在 VoucherEditor.tsx。 */
 
 export type Line = {
   accountCode: string;
@@ -16,37 +15,6 @@ export type Line = {
   auxId: string;
   auxName: string;
 };
-/** 科目要求辅助核算时才要填（叫法在 shared/labels.ts 的 auxiliaryNames）。客户和供应商从档案选，其他照填名称。 */
-function AuxiliaryCell({
-  kind,
-  line,
-  label,
-  onChange,
-}: {
-  kind: AuxiliaryKind;
-  line: Line;
-  label: string;
-  onChange: (patch: Partial<Line>) => void;
-}) {
-  if (kind === 'customer' || kind === 'supplier')
-    return (
-      <PartyField
-        kind={kind}
-        label={label}
-        placeholder={'选择' + auxiliaryNames[kind]}
-        value={line.auxId}
-        onChange={(v, name) => onChange({ auxId: v, auxName: name })}
-      />
-    );
-  return (
-    <input
-      aria-label={label}
-      placeholder={auxiliaryNames[kind]}
-      value={line.auxName}
-      onChange={(e) => onChange({ auxId: e.target.value.trim(), auxName: e.target.value })}
-    />
-  );
-}
 /** 能选的科目、哪些是现金银行科目（要选现金流量）、哪些要辅助核算 */
 export function accountsInfo(rows: FinData<'GET /finance/accounts'>) {
   return {
@@ -100,12 +68,7 @@ export function EntryRow({
       </td>
       <td>
         {auxKind ? (
-          <AuxiliaryCell
-            kind={auxKind}
-            line={l}
-            label={'第 ' + (i + 1) + ' 行辅助项'}
-            onChange={(patch) => update(patch)}
-          />
+          <AuxiliaryInput kind={auxKind} value={l} at={'第 ' + (i + 1) + ' 行'} onChange={update} />
         ) : (
           none
         )}

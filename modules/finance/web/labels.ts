@@ -37,6 +37,7 @@ export const voucherModuleNames: Record<string, string> = {
   interest: financeRecordNames.interest,
   event_reversal: '红字冲销',
   purchase_return: '退货冲暂估',
+  red_waiver: '红票不来转成本',
 };
 /** 按月生成的凭证，module_id 是期间（如 202610） */
 const periodModules = ['depreciation', 'tax', 'profit_close', 'annual_close', 'costing', 'payroll'];

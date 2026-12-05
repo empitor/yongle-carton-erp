@@ -2,8 +2,8 @@ import { rows } from '../../schema/rows.js';
 /** 凭证的读：凭证和分录、凭证详情（来源单据、红冲关系、来源记录的叫法）、凭证列表、分录转回输入格式。 */
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { auxiliaryKinds, periodSchema, type FinanceEntry } from '../../shared/index.js';
-import { clampPage, count, many, one, parsePaging } from '../../../core/server/index.js';
+import { auxiliaryKinds, financeRecordNames, periodSchema, type FinanceEntry } from '../../shared/index.js';
+import { clampPage, count, many, one, parsePaging, parseStoredJson } from '../../../core/server/index.js';
 import { financeError } from '../base/core.js';
 import { voucherStatuses } from '../base/stored-values.js';
 
@@ -24,34 +24,51 @@ export function voucherRecord(db: DatabaseSync, id: number): VoucherRecord {
   return { header, entries };
 }
 
-/** 凭证来源里没有单号的记录：种类（收付款类型、保证金的哪一笔；利息没有）、日期、金额（分） */
-const moduleRecordRow = z.object({ kind: z.string().nullable(), date: z.string(), amount: z.number() });
+/** 凭证来源里没有单号的记录：种类（收付款类型、保证金的哪一笔、利息）、日期、金额（分） */
+export const moduleRecordRow = z.object({ kind: z.string(), date: z.string(), amount: z.number() });
+
+/**
+ * 保证金、压款利息凭证 v（表别名）来源记录的 SQL（JSON 文字 {kind,date,amount}，按 moduleRecordRow 读；别的凭证是 NULL）：
+ * 保证金的退回、转抵凭证也挂在保证金上（module_id 是保证金），按凭证找到那次退回、转抵，取它自己的日期和金额，
+ * kind 写 deposit_refund、deposit_apply；保证金本身那张写 deposit，利息写 interest（叫法见 financeRecordNames）。
+ * 凭证“来源”和对账单都按它写“叫法 月-日 金额”。
+ */
+export const financeRecordSql = (v: string) => `CASE ${v}.module_source
+  WHEN 'deposit' THEN coalesce(
+    (SELECT json_object('kind',CASE WHEN da.kind='refund' THEN 'deposit_refund' ELSE 'deposit_apply' END,
+      'date',da.date,'amount',da.amount_cents) FROM fin_deposit_actions da WHERE da.deposit_id=${v}.module_id AND da.voucher_id=${v}.id),
+    (SELECT json_object('kind','deposit','date',d.date,'amount',d.amount_cents) FROM fin_deposits d WHERE d.id=${v}.module_id))
+  WHEN 'interest' THEN
+    (SELECT json_object('kind','interest','date',i.date,'amount',i.amount_cents) FROM fin_interest i WHERE i.id=${v}.module_id)
+  END`;
 
 /**
  * 凭证“来源”里没有单号的记录（收付款、保证金、压款利息）：界面写“收客户款 11-12 100.00”，不露内部编号。
- * 保证金的退回、转抵凭证也挂在保证金上（module_id 是保证金），按凭证找到那次退回、转抵，取它自己的日期和金额，
- * kind 写 deposit_refund、deposit_apply（叫法见 financeRecordNames）；保证金本身那张 kind 写 deposit。
- * 收付款的 kind 是收付款类型。
+ * 收付款的 kind 是收付款类型，保证金、利息见 financeRecordSql。
  */
 function moduleRecord(db: DatabaseSync, module: string, moduleId: number | null, voucherId: number) {
   if (moduleId == null) return null;
-  if (module === 'deposit') {
-    const action = one(
-      db,
-      moduleRecordRow,
-      `SELECT CASE WHEN kind='refund' THEN 'deposit_refund' ELSE 'deposit_apply' END AS kind,date,amount_cents AS amount
-        FROM fin_deposit_actions WHERE deposit_id=? AND voucher_id=?`,
-      moduleId,
-      voucherId,
-    );
-    if (action) return action;
-    return one(db, moduleRecordRow, "SELECT 'deposit' AS kind,date,amount_cents AS amount FROM fin_deposits WHERE id=?", moduleId) ?? null;
-  }
+  if (module === 'purchase_return') return purchaseReturnRecord(db, voucherId);
   if (module === 'cash')
     return one(db, moduleRecordRow, 'SELECT kind,date,amount_cents AS amount FROM fin_cash_documents WHERE id=?', moduleId) ?? null;
-  if (module === 'interest')
-    return one(db, moduleRecordRow, 'SELECT NULL AS kind,date,amount_cents AS amount FROM fin_interest WHERE id=?', moduleId) ?? null;
-  return null;
+  const text = one(db, recordText, `SELECT ${financeRecordSql('v')} AS record FROM fin_vouchers v WHERE v.id=?`, voucherId)?.record;
+  return text == null ? null : parseStoredJson(moduleRecordRow, text, '凭证 ' + voucherId + ' 的来源记录');
+}
+const recordText = z.object({ record: z.string().nullable() });
+
+/** 采购退货暂估的三种凭证摘要开头的叫法（financeRecordNames 里的），按摘要分 */
+const purchaseReturnKinds = ['return_reduce', 'return_restore', 'return_restore_undo'] as const;
+const returnVoucherRow = z.object({ description: z.string(), date: z.string(), amount: z.number() });
+/** 采购退货暂估凭证的来源记录：退货冲暂估、退货撤销恢复暂估、撤销恢复暂估（红冲恢复凭证），凭证自己的日期和借方合计 */
+function purchaseReturnRecord(db: DatabaseSync, voucherId: number) {
+  const v = one(
+    db,
+    returnVoucherRow,
+    'SELECT v.description,v.date,(SELECT coalesce(sum(debit),0) FROM fin_entries WHERE voucher_id=v.id) AS amount FROM fin_vouchers v WHERE v.id=?',
+    voucherId,
+  );
+  const kind = v && purchaseReturnKinds.find((k) => v.description.startsWith(financeRecordNames[k] + ' '));
+  return v && kind ? { kind, date: v.date, amount: v.amount } : null;
 }
 
 /** 凭证的来源事件：种类、编号、事件类型、状态和单号 */
@@ -100,7 +117,8 @@ export function voucherDetail(db: DatabaseSync, id: number) {
         ? {
             module: header.module_source,
             id: header.module_id,
-            // 业务单据凭证的红冲，module_id 是原来那条财务事件
+            // 业务单据的红字冲销，module_id 是做这次冲销的那条财务事件：红冲原凭证的是凭证所属的事件，
+            // 撤销、更正后只冲余量暂估的是处理的那条（events/event-correction.ts 的 redVoucher）
             event: header.module_source === 'event_reversal' ? eventOf(header.module_id) : null,
             record: moduleRecord(db, header.module_source, header.module_id, header.id),
           }

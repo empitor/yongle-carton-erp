@@ -1,5 +1,5 @@
 // 辅助核算（客户、供应商、部门、员工、项目）的叫法和“每种怎么填”只在 shared/labels.ts 写一份；
-// 启用期初表按员工记的两个框，读屏名带行号。虚构数据，渲染成 HTML 看。
+// 启用期初表和凭证窗按员工记的两个框（web/ledger/AuxiliaryInput.tsx），读屏名带行号。虚构数据，渲染成 HTML 看。
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,6 +8,8 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { auxiliaryInputNames } from '../shared/labels.js';
 import { OpeningTable } from '../web/enable.js';
+import { EntryRow } from '../web/ledger/VoucherEntryRow.js';
+import { auxiliaryRequired } from '../web/ledger/AuxiliaryInput.js';
 
 const FINANCE_DIR = 'modules/finance';
 const LABELS_FILE = 'shared/labels.ts';
@@ -46,4 +48,13 @@ test('启用期初表：按员工记的每一行，工号、姓名两个框的�
   );
   for (const label of ['第 1 行员工工号', '第 1 行员工姓名', '第 2 行员工工号', '第 2 行员工姓名'])
     assert.match(html, new RegExp(`aria-label="${label}"`));
+});
+
+test('凭证窗的分录：按员工记的科目和启用期初一样是工号、姓名两格，读屏名带行号；没填全时说要填哪两项', () => {
+  const accounts = { options: [], cashCodes: new Set<string>(), auxKinds: new Map([['122101', 'employee' as const]]) };
+  const line = { accountCode: '122101', description: '', debit: '', credit: '', cashFlow: '', auxId: 'E01', auxName: '虚构员工' };
+  const html = renderToStaticMarkup(h(EntryRow, { line, index: 1, accounts, update: () => {} }));
+  for (const label of ['第 2 行员工工号', '第 2 行员工姓名']) assert.match(html, new RegExp(`aria-label="${label}"`));
+  assert.equal(auxiliaryRequired('employee'), '要填员工工号和姓名');
+  assert.equal(auxiliaryRequired('customer'), '要选客户');
 });

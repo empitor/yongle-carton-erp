@@ -1,5 +1,7 @@
 /**
  * 补扫时内容读不出来的业务记录（送货、到货、完工单，盘点流水，采购退货单）：逐条跳过，别的照常。
+ * 财务列表逐行读自己存的 JSON（账期约定、往来的账期快照、事件快照、记账模板）也走这里：kind 用表名，带上给人看的 label；
+ * 这些不归补扫管（skippedKeys 按来源单据的种类筛），只借它记一次出错记录。
  * 只认“这条记录本身的内容读不出来”一种（读它时抛 StoredDataError）；读出来以后的步骤出错照常抛，由 catch-up.ts 接住。
  *
  * 跳过的记在进程里（每个库一份，不改表结构）：键是“种类:编号”，带上内容原文的 sha256。内容没变就不再重读、
@@ -9,8 +11,11 @@ import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { StoredDataError } from '../../../core/server/index.js';
 
-/** 一条业务记录：种类、编号、单号（盘点流水是拼的说明），内容原文 */
-export type StoredRecord = { kind: string; id: string; number: string | null; content: string };
+/**
+ * 一条记录：种类、编号、单号（盘点流水是拼的说明），内容原文；
+ * 财务自己的记录另带 label（出错记录里的叫法，如“客户 1 的账期约定”），业务单据不带、按单号说
+ */
+export type StoredRecord = { kind: string; id: string; number: string | null; content: string; label?: string };
 /** 跳过的一条：内容原文的 sha256、为什么读不出来、记没记进出错记录 */
 type Skipped = Omit<StoredRecord, 'content'> & { digest: string; error: StoredDataError; reported: boolean };
 
@@ -35,7 +40,8 @@ export function readOrSkip<T>(db: DatabaseSync, record: StoredRecord, read: () =
     return value;
   } catch (error) {
     if (!(error instanceof StoredDataError)) throw error;
-    known.set(key, { kind: record.kind, id: record.id, number: record.number, digest, error, reported: false });
+    const { content: _content, ...rest } = record;
+    known.set(key, { ...rest, digest, error, reported: false });
     return null;
   }
 }

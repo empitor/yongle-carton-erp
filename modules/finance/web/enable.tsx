@@ -3,11 +3,10 @@ import { Plus } from 'lucide-react';
 import { FormMessage, FormSection, Hint, toCents, yuan, RowDelete, FormField, type RecordAction } from '../../core/web/index';
 import { today } from '../../core/shared/index';
 import { EditorShell } from './editor';
-import { PartyField } from './fields';
+import { AuxiliaryInput, auxiliaryRequired } from './ledger/AuxiliaryInput';
 import { useAccounts, useFinPerms, useFinRead, type FinData } from './fin-api';
 import { auxiliaryKinds } from '../shared/index';
 import type { AuxiliaryKind } from '../shared/finance';
-import { auxiliaryInputNames, auxiliaryNames } from '../shared/labels';
 import { enableFinance } from './settings/settings-api';
 
 /*
@@ -38,52 +37,6 @@ const taxpayers: readonly (readonly [Taxpayer, string])[] = [
   ['general', '一般纳税人'],
   ['small', '小规模纳税人'],
 ];
-
-/**
- * 按辅助核算记的科目，这一行写明是谁：客户、供应商从档案选；员工填工号和姓名（部门、项目填编号和名称，
- * 见 auxiliaryInputNames）。两个框的读屏名带行号：“第 2 行员工工号”。
- */
-function OpeningAuxiliary({
-  kind,
-  row,
-  line,
-  onChange,
-}: {
-  kind: AuxiliaryKind;
-  row: OpeningRow;
-  /** 第几行（从 1 数） */
-  line: number;
-  onChange: (patch: Partial<OpeningRow>) => void;
-}) {
-  const word = auxiliaryNames[kind];
-  if (kind === 'customer' || kind === 'supplier')
-    return (
-      <PartyField
-        kind={kind}
-        label={'期初' + word}
-        placeholder={'选择' + word}
-        value={row.auxId}
-        onChange={(v, name) => onChange({ auxId: v, auxName: name })}
-      />
-    );
-  const [idName, nameName] = auxiliaryInputNames[kind];
-  return (
-    <div className="fb-aux-pair">
-      <input
-        aria-label={'第 ' + line + ' 行' + word + idName}
-        placeholder={idName}
-        value={row.auxId}
-        onChange={(e) => onChange({ auxId: e.target.value })}
-      />
-      <input
-        aria-label={'第 ' + line + ' 行' + word + nameName}
-        placeholder={nameName}
-        value={row.auxName}
-        onChange={(e) => onChange({ auxName: e.target.value })}
-      />
-    </div>
-  );
-}
 
 /** 期初余额表：每行一个科目（按辅助核算记的再写明是谁），底部是合计 */
 export function OpeningTable({
@@ -136,7 +89,7 @@ export function OpeningTable({
                   </select>
                 </td>
                 <td>
-                  {kind ? <OpeningAuxiliary kind={kind} row={r} line={i + 1} onChange={update} /> : '—'}
+                  {kind ? <AuxiliaryInput kind={kind} value={r} at={'第 ' + (i + 1) + ' 行'} onChange={update} /> : '—'}
                 </td>
                 {openingColumns.map(([k, label]) => (
                   <td key={k} className="num">
@@ -221,12 +174,8 @@ function EnableDialog({ settings, close }: { settings: FinData<'GET /finance/set
       submit={async () => {
         for (const r of rows) {
           const kind = auxKind(r.accountCode);
-          if (kind && (!r.auxId.trim() || !r.auxName.trim())) {
-            const fields = auxiliaryInputNames[kind];
-            throw new Error(
-              '科目 ' + r.accountCode + ' 要' + (fields ? '填' + auxiliaryNames[kind] + fields.join('和') : '选' + auxiliaryNames[kind]) + '。',
-            );
-          }
+          if (kind && (!r.auxId.trim() || !r.auxName.trim()))
+            throw new Error('科目 ' + r.accountCode + ' ' + auxiliaryRequired(kind) + '。');
         }
         const chosen = taxpayers.find(([key]) => key === taxpayer)?.[0];
         if (!chosen) throw new Error('请选择纳税人身份。');

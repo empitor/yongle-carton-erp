@@ -65,6 +65,18 @@ type EventListRow = {
   correction_date: string | null;
 };
 
+/** 红票不来转成本的预览：金额单位分，digest 确认时原样带回 */
+export type RedWaiverPreview = {
+  eventId: number;
+  obligationId: number;
+  number: string;
+  amount: number;
+  description: string;
+  digest: string;
+  /** 转成本日期最早能填哪天（到货撤销那个月 1 号，已结账的顺延到最早没结账月份）；查不到撤销日期是 null */
+  earliestDate: string | null;
+};
+
 export type EventsApi = {
   /** 记账前要处理的业务单据，可按状态筛；同一张单据的几条排在一起 */
   'GET /finance/events': { query?: { status?: string } & z.input<typeof pagingSchema>; response: Page<EventListRow> };
@@ -77,6 +89,12 @@ export type EventsApi = {
   'POST /finance/events/:id/correct': { body: Body; response: FinanceEventRow & { handled: string } };
   /** 核对无误（盘点调整，或单据已删时保留原凭证），回核对后的事件 */
   'POST /finance/events/:id/acknowledge': { body: Body; response: FinanceEventRow };
+  /** 撤销的到货等红票的金额转主营业务成本的预览：哪笔应付、转多少、凭证摘要，确认时带回 digest */
+  'GET /finance/events/:id/red-waiver': { response: RedWaiverPreview };
+  /** 按预览出转成本凭证（借主营业务成本、贷原材料，待记账）；body 是 requestId、date、digest */
+  'POST /finance/events/:id/red-waiver': { body: Body; response: { voucherId: number; amount: number } };
+  /** 撤回没记账的转成本凭证（作废）；body 是 requestId */
+  'POST /finance/events/:id/red-waiver/withdraw': { body: Body; response: { voucherId: number } };
   /** 勾选的几张，或某个单位一个月待补的，一起补税率；回补完的每一条事件 */
   'POST /finance/tax-completion/batch': { body: Body; response: FinanceEventRow[] };
 };

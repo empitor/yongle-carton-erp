@@ -6,7 +6,7 @@ import { requirePermission } from '../../core/server/index.js';
 import { OperationsService } from '../../operations/server/index.js';
 import { FlowService } from '../../flow/server/index.js';
 import { AppError } from '../../core/server/index.js';
-import { readFinanceTool } from '../../finance/server/index.js';
+import { financeForAssistant } from '../../finance/server/index.js';
 import { financeForModel } from '../../finance/shared/index.js';
 import { financeOnlyAccount, financeOnlyToolAllowed } from '../../core/shared/index.js';
 import { localOnlyMessage, localOnlyPlan, type ToolPlan } from './plan-rules.js';
@@ -82,7 +82,7 @@ export class AssistantTools {
     return this.readWith(call, who, extra);
   }
   private finance(name: string, raw: unknown, who: Who) {
-    return financeForModel(name, readFinanceTool(this.store, who, name, raw, this.ctx.services.problems));
+    return financeForModel(name, financeForAssistant.readTool(this.store, who, name, raw, this.ctx.services.problems));
   }
   /**
    * 出纳这类纯财务账号只能读财务和白名单里不碰业务数据的（打开页面只能开财务页、联网、使用说明、自己的出错记录）。

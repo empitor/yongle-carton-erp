@@ -12,6 +12,7 @@ import { FinanceDepositsInterest } from '../server/parties/deposits-interest.js'
 import { physical, deliveryDoc, funds, maker, newSettings, postDrafts, event, obligation, booked } from '../../../tests/finance/finance-fixture.js';
 import { FinanceEventVouchers } from '../server/events/event-voucher.js';
 import { overdueInterest } from '../server/parties/terms.js';
+import { FinanceDue } from '../server/parties/due.js';
 
 /** 月度台账里没有单号的财务记录那一行的明细：叫法、日期、金额（交给拼单号的函数） */
 const recordDetail = z.object({ recordKind: z.unknown(), recordDate: z.unknown(), recordTotal: z.unknown() });
@@ -272,6 +273,32 @@ test('补录到已结账月份的单据按开单日起息：从单据日期算�
     assert.equal(obligation(s, 1).date, '2026-02-01');
     const estimate = new FinanceDepositsInterest(s).interest(maker, { period: '2026-02', kind: 'receivable' }).rows[0].estimate;
     assert.equal(estimate?.days, 39, '01-20 到 02-28');
+  } finally {
+    s.close();
+  }
+});
+
+test('压款利息凭证还没记账时，“按单位”的还欠已算进去，和逐笔余额合计对得上；利息以利息日期为到期日，不落“没有账期”', () => {
+  const s = new Store(':memory:');
+  try {
+    newSettings(s);
+    const { term, parties } = interestDelivery(s, false);
+    const owed = obligation(s, 1);
+    term.confirmInterest(maker, {
+      period: '2026-01',
+      obligationId: owed.id,
+      version: Number(owed.version),
+      requestId: 'interest',
+      date: '2026-01-31',
+    });
+    const listed = parties.obligations(maker, { kind: 'receivable' }).rows;
+    const interest = listed.find((r) => r.record_kind === 'interest');
+    assert.ok(interest && interest.voucher_status !== 'posted', '利息凭证还没记账');
+    assert.equal(interest.due_date, '2026-01-31');
+    const held = new FinanceDue(s).held(maker, { kind: 'receivable', date: '2026-01-31' }).totals;
+    assert.equal(held.net, listed.reduce((n, r) => n + r.balance, 0), '还欠等于逐笔余额合计');
+    assert.equal(held.no_terms, 0, '利息有到期日');
+    assert.equal(held.due, held.net);
   } finally {
     s.close();
   }

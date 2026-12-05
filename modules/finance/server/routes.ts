@@ -14,6 +14,7 @@ import { FinanceDerivedVouchers } from './ledger/derived-vouchers.js';
 import { FinanceEventHandling } from './events/event-handling.js';
 import { FinanceEventViews } from './events/event-views.js';
 import { FinanceEventVouchers } from './events/event-voucher.js';
+import { FinanceRedWaiver } from './events/red-waiver.js';
 import { FinanceLedger } from './ledger/ledger.js';
 import { FinanceMonthly } from './reports/monthly.js';
 import { FinanceOverview } from './reports/overview.js';
@@ -111,6 +112,10 @@ function eventRoutes({ on, store, actor }: FinanceRoutes) {
     handling.acknowledgeStatisticalCorrection(actor(req), param('id'), body),
   );
   on('POST /finance/tax-completion/batch', ({ body, req }) => handling.resolveBatch(actor(req), body));
+  const redWaiver = new FinanceRedWaiver(store);
+  on('GET /finance/events/:id/red-waiver', ({ param, req }) => redWaiver.preview(actor(req), param('id')));
+  on('POST /finance/events/:id/red-waiver', ({ param, body, req }) => redWaiver.confirm(actor(req), param('id'), body));
+  on('POST /finance/events/:id/red-waiver/withdraw', ({ param, body, req }) => redWaiver.withdraw(actor(req), param('id'), body));
 }
 
 /** 概览、月度台账、经营报表 */

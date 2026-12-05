@@ -132,12 +132,13 @@ test('来源指纹只含财务用得到的内容：送货、到货、完工单�
   }
 });
 
-test('来源指纹：财务读的照旧发现——按面积计价的纸板长宽，“改了什么”列出来；只改了不在“改了什么”里的（明细关联的产品），说明不叫人去看“改了什么”', () => {
+// 只改了不在“改了什么”里的项（说明不叫人去看“改了什么”）走真实路径测，见 finance-source-unlisted-change.test.ts
+test('来源指纹：财务读的照旧发现——按面积计价的纸板长宽，“改了什么”列出来', () => {
   const s = new Store(':memory:');
   try {
     newSettings(s);
     const events = new FinanceEvents(s);
-    // 2：按面积计价的到货；3：普通送货
+    // 2：按面积计价的到货
     physical(s, 2, 'arrival', '2026-01-10', {
       supplierId: 1,
       supplierName: '虚构供应商',
@@ -154,18 +155,11 @@ test('来源指纹：财务读的照旧发现——按面积计价的纸板长�
         },
       ],
     });
-    physical(s, 3, 'delivery', '2026-01-10', {
-      customerId: 1,
-      customerName: '虚构客户',
-      lines: [{ orderLineId: 3, productId: 1, unit: '只', quantity: '1', unitPriceExact: '100.0000', taxMode: '未税', taxRate: '0' }],
-    });
     events.sync(maker);
     assert.equal(Number(event(s, 2).amount_cents), 1600, '0.8 m² × 10 张 × 2 元');
-    for (const source of [2, 3])
-      new FinanceEventVouchers(s).generate(maker, event(s, source).id, { version: 1, requestId: 'generate-' + source });
+    new FinanceEventVouchers(s).generate(maker, event(s, 2).id, { version: 1, requestId: 'generate-2' });
     postDrafts(s);
     setDoc(s, 2, '$.lines[0].item.length', 1200);
-    setDoc(s, 3, '$.lines[0].productId', 2);
     events.sync(maker);
     const changes = (source: number) => {
       const e = event(s, source);
@@ -179,10 +173,6 @@ test('来源指纹：财务读的照旧发现——按面积计价的纸板长�
       { label: '第 1 行（虚构纸板）：长宽', before: '1000 × 800 mm', after: '1200 × 800 mm' },
     );
     assert.deepEqual(area.changes.find((c) => c.label === '金额'), { label: '金额', before: '16.00 元', after: '19.20 元' });
-    const product = changes(3);
-    assert.deepEqual(product.changes, [], '关联的产品不在“改了什么”的比较范围里');
-    assert.doesNotMatch(product.problem, /改了什么/, '“改了什么”一节不显示，说明就不叫人去看它');
-    assert.match(product.problem, /^单据内容改过了，往来单位、日期、金额、数量、单价、税率都没变/);
   } finally {
     s.close();
   }

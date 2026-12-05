@@ -4,25 +4,18 @@ import { rows } from '../../schema/rows.js';
  * 红票按关联累计分摊冲减原蓝票关联的往来。
  */
 import type { Actor } from '../../../core/server/index.js';
-import type { Store } from '../../../core/server/index.js';
 import { exists, many } from '../../../core/server/index.js';
 import { accountCodeSchema } from '../../shared/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { blueInvoiceVoucher, type ConfirmContext } from './invoice-blue.js';
-import { assertInvoiceableObligation, invoiceDetail, invoiceDetailSchema } from './invoice-rules.js';
-import { FinanceLedger } from '../ledger/ledger.js';
+import { assertInvoiceableObligation, invoiceDetail, invoiceDetailSchema, saleInvoiceRoom } from './invoice-rules.js';
+import { FinanceService } from '../ledger/finance-service.js';
 import { edit, entry, id, row } from '../base/query.js';
 import { redReleasedByObligation } from './red-invoices.js';
+import { assertNoPendingWaiver } from '../events/red-waiver.js';
 import { rescaleInstallments } from '../parties/terms.js';
 
-export class FinanceInvoiceConfirm {
-  private readonly ledger: FinanceLedger;
-  constructor(private readonly store: Store) {
-    this.ledger = new FinanceLedger(store);
-  }
-  private get db() {
-    return this.store.db;
-  }
+export class FinanceInvoiceConfirm extends FinanceService {
 
   confirm(actor: Actor | null, rawId: unknown, raw: unknown) {
     const user = financeActor(actor, 'finance:edit'),
@@ -67,6 +60,10 @@ export class FinanceInvoiceConfirm {
       if (gross < 0) voucher = this.redInvoiceVoucher(c);
       else if (purchase || v.counterAccount || before.links.some((l) => this.invoiceRevenue(l.event_id)))
         voucher = blueInvoiceVoucher(this.store, this.ledger, c);
+      // 按送货确认收入的销售蓝票不出凭证（收入在送货时已入账），开票额度照样查：关联以后别的蓝票可能先确认了
+      else
+        for (const l of before.links)
+          saleInvoiceRoom(this.db, row(this.db, 'fin_obligations', l.obligation_id), l.amount_cents, key);
       // 红票要冲减原蓝票关联的往来（采购冲应付，销售冲应收）：按关联累计分摊，和发票页“已开票”扣红票的口径一致。
       // 已经收付过款的，冲减后会显示多付或多收，下次收付款抵扣或退款。
       // 只有红票生成了凭证（总账的应收应付真的被冲减）才冲往来；按送货确认收入的销售发票本身不记账，
@@ -121,12 +118,13 @@ export class FinanceInvoiceConfirm {
     let voucher: number | null = null;
     const blue = row(this.db, 'fin_invoices', Number(i.original_id));
     if (blue.status === 'draft' || blue.status === 'void') financeError('请先确认蓝票。');
-    if (
-      blue.voucher_id &&
-      gross === -Number(blue.gross) &&
-      net === -Number(blue.net) &&
-      tax === -Number(blue.tax)
-    ) {
+    if (purchase) assertNoPendingWaiver(this.db, blue.id);
+    const whole = gross === -Number(blue.gross) && net === -Number(blue.net) && tax === -Number(blue.tax);
+    // 按送货确认收入的销售蓝票没有凭证（收入在送货时已入账）：开错整张红冲不动账；折让、部分退货的部分红票
+    // 不选对方科目就只在发票上减了，账上收入没减
+    if (!purchase && !blue.voucher_id && !whole && !counterAccount)
+      financeError('部分红票要选对方科目（比如冲主营业务收入），否则账上收入没减。');
+    if (blue.voucher_id && whole) {
       const origin = this.ledger.get(user, blue.voucher_id).header;
       voucher = Number(
         this.ledger.reverse(

@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { z } from 'zod';
 import { buildDashboard } from '../../modules/overview/server/index.js';
-import { readFinanceTool } from '../../modules/finance/server/index.js';
+import { financeForAssistant } from '../../modules/finance/server/index.js';
 import { flowActions } from '../../modules/flow/server/index.js';
 import { quantityUnits } from '../../modules/core/shared/index.js';
 import { maker, physical, deliveryDoc } from '../finance/finance-fixture.js';
@@ -14,6 +14,8 @@ import { flowFinance } from '../finance/finance-flow-fixture.js';
 import { shipOnDocDate } from '../support/ship-date.js';
 import { clerk } from '../support/flow-fixture.js';
 import { readAs } from '../support/read-result.js';
+
+const readFinanceTool = financeForAssistant.readTool;
 
 const yuanToCents = (yuan: string) => Math.round(Number(yuan) * 100);
 function monthlyCents(store: Parameters<typeof readFinanceTool>[0], period: string) {

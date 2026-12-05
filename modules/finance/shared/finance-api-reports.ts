@@ -8,6 +8,7 @@ import type { BookBalanceRow } from './finance-api-ledger.js';
 import type { MonthlyReport } from './finance-api-overview.js';
 import type { AgingTotal } from './finance-api-parties.js';
 import type { FinancePeriod, StockOpeningCheck } from './finance-api-settings.js';
+import type { OutstandingEventStatus } from './event-statuses.js';
 
 /**
  * 经营看板：这个月和最近 12 个月的经营数，有没有缺税率、缺价格（数字是估算），
@@ -66,13 +67,14 @@ type CostingValuation = {
 type CostingValuationInput = { movementId: string; unit: string; amount: number; reason: string; counterAccount?: string };
 /**
  * 算成本前要准备的（照 modules/finance/server/costing.ts 的 requirements）：算过没有（done 是重做）、是不是启用月、
- * 启用前已有库存要填的期初、跨期补登的流水、上次填的金额和期初、要人填的出入库
+ * 启用前已有库存要填的期初（kind 是库存品种类 raw、finished，对得上 GET /finance/opening/stock-check 每行的 kind；
+ * 原材料在前、按名称排）、跨期补登的流水、上次填的金额和期初、要人填的出入库
  */
 type CostingRequirements = {
   period: string;
   done: boolean;
   isStart: boolean;
-  opening: { stockId: number; name: string; unit: string; quantity: number }[];
+  opening: { stockId: number; name: string; kind: string; unit: string; quantity: number }[];
   late: { id: string; date: string; name: string; unit: string; quantity: number; source_kind: string }[];
   previousValuations: CostingValuationInput[];
   previousOpening: { stockId: number; amount: number }[];
@@ -133,9 +135,13 @@ type ClosingReadinessRow =
       missing: ('quantity' | 'tax' | 'price')[];
       problem: string | null;
     };
+/** 挡结账的业务单据按什么分项：还没同步进财务的，和几种没处理完的财务事件状态 */
+type ClosingEventStatus = 'unsynced' | OutstandingEventStatus;
 /** 结账检查的一步（照 modules/finance/server/closing.ts 的 check）：各步带的东西不一样，月末几步（key 是 jobs）带还没做的 missing 和要重做的 stale */
 type ClosingStep =
   | { key: string; ok: boolean; stale: boolean; annualStale: boolean; annualNext: boolean; blocking: boolean }
+  /** “业务单据”一步：几张没处理完，parts 按状态分项（还没同步进财务的是 unsynced，其余是财务事件状态），没有的不列 */
+  | { key: string; ok: boolean; count: number; parts: { status: ClosingEventStatus; count: number }[]; blocking: boolean }
   | { key: string; ok: boolean; count: number; blocking: boolean }
   | {
       key: string;

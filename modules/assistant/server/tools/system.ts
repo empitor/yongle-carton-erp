@@ -10,6 +10,7 @@ import { audit } from '../../../core/server/index.js';
 import { BusinessReset } from '../../../admin/server/index.js';
 import { negativeStock } from '../../../operations/server/index.js';
 import { flowReads } from '../../../flow/server/index.js';
+import { financeForAssistant } from '../../../finance/server/index.js';
 import { unassignedProducts } from '../../../sales/server/index.js';
 import { businessResetScope } from '../../../admin/shared/index.js';
 import { createFullBackup } from '../../../core/server/index.js';
@@ -28,7 +29,8 @@ export const systemTools = [
     name: 'system.check',
     description:
       '数据库体检：完整性、断开的关联、负库存、库存一致性（撤销的单据流水冲平、没生效的单据没有流水、流水结余、采购已到货），' +
-      '还没定所属客户的产品。只读，不改数据；库存只核对数量，不比账面价值。',
+      '库存和账面价值（最近一个算过成本的月份：成本表和流水数量、成本表和总账存货金额、数量为 0 还有金额这类怪数），' +
+      '还没定所属客户的产品。只读，不改数据。',
     risk: 'read',
     schema: z.strictObject({}),
   }),
@@ -169,6 +171,8 @@ function unassignedNote(item: { name: string; orderedCustomers: string[] }) {
   if (item.orderedCustomers.length === 1) return item.name + '（给 ' + item.orderedCustomers[0] + ' 下过单）';
   return item.name + '（没下过单）';
 }
+/** 库存核对一项的结果：总共几处，前几处的说法 */
+type Finding = { total: number; items: string[] };
 /** system.check */
 export function systemCheck(tools: SystemDeps) {
   const db = tools.store.db;
@@ -176,7 +180,12 @@ export function systemCheck(tools: SystemDeps) {
   const brokenLinks = countRows(db, 'SELECT COUNT(*) FROM pragma_foreign_key_check');
   const negative = negativeStock(tools.store, NEGATIVE_SHOWN);
   const unassigned = unassignedProducts(tools.store, UNASSIGNED_SHOWN);
-  const inventory = Object.entries(flowReads.inventoryConsistency(tools.store, INVENTORY_SHOWN));
+  // 库存数量核对（单据流转）和账面价值对比（财务）各交出全部说法，这里每项只列前 INVENTORY_SHOWN 条、另给总数。
+  // 账面价值那边没比全的原因（bookUnfinished，比如有没记账的存货凭证）只在说明里提一句，不算问题
+  const { bookUnfinished, ...book } = financeForAssistant.inventoryBook(tools.store);
+  const inventory = Object.entries({ ...flowReads.inventoryConsistency(tools.store), ...book }).map(
+    ([key, items]): [string, Finding] => [key, { total: items.length, items: items.slice(0, INVENTORY_SHOWN) }],
+  );
   const problems = [
     ...(integrity.length === 1 && integrity[0] === 'ok' ? [] : ['数据库完整性检查没通过']),
     ...(brokenLinks ? [brokenLinks + ' 处关联断开'] : []),
@@ -187,6 +196,7 @@ export function systemCheck(tools: SystemDeps) {
   const baseMessage = problems.length
     ? '发现 ' + (problems.length + notShown) + ' 个问题' + (notShown ? '，库存核对每项只列前 ' + INVENTORY_SHOWN + ' 个' : '') + '。'
     : '数据库正常，没有发现问题。';
+  const bookNote = bookUnfinished.length ? baseMessage + ' ' + bookUnfinished[0] + '。' : baseMessage;
   return {
     healthy: !problems.length,
     integrity: integrity.slice(0, SHOW_MAX),
@@ -199,8 +209,8 @@ export function systemCheck(tools: SystemDeps) {
     },
     problems,
     message: unassigned.total
-      ? baseMessage + ' 另有 ' + unassigned.total + ' 个产品还没定所属客户，可在产品页确认。'
-      : baseMessage,
+      ? bookNote + ' 另有 ' + unassigned.total + ' 个产品还没定所属客户，可在产品页确认。'
+      : bookNote,
   };
 }
 /** system.backup */

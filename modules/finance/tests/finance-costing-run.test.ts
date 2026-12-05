@@ -46,6 +46,13 @@ test('算成本前列出要人填的期初和手工入库，填完才能算，�
         maker,
       );
     move('2026-01-20', '10', item.version);
+    // 后建、名称排在前面的另一种原材料：期初表按种类、名称排，不按建档先后
+    const pad = ops.saveItem({ name: '虚构垫板', kind: 'raw', unit: '张', length: 900, width: 800, dimensionUnit: 'mm' }, maker);
+    flow.ops.move(
+      pad.id,
+      { action: 'in', quantity: '2', date: '2026-01-21', notes: '虚构手工入库', expectedVersion: pad.version, acknowledged: true, requestId: randomUUID() },
+      maker,
+    );
     new FinanceSettings(s).enable(maker, {
       period: '2026-02',
       taxpayer: 'general',
@@ -59,8 +66,12 @@ test('算成本前列出要人填的期初和手工入库，填完才能算，�
     const need = costing.requirements(maker, { period: '2026-02' });
     assert.equal(need.isStart, true);
     assert.deepEqual(
-      need.opening.map((o) => [o.name, o.quantity, o.unit]),
-      [['虚构纸板', 10000, '张']],
+      need.opening.map((o) => [o.name, o.kind, o.quantity, o.unit]),
+      [
+        ['虚构垫板', 'raw', 2000, '张'],
+        ['虚构纸板', 'raw', 10000, '张'],
+      ],
+      '每行带种类（计算成本窗口按原材料、库存商品分开和总账比），原材料在前、按名称排',
     );
     assert.equal(need.valuations.length, 1);
     assert.equal(need.valuations[0].needsAmount, true);
@@ -68,12 +79,15 @@ test('算成本前列出要人填的期初和手工入库，填完才能算，�
     costing.run(maker, {
       period: '2026-02',
       requestId: 'filled',
-      opening: [{ stockId: item.id, unit: '张', quantity: 10000, amount: 10000 }],
+      opening: [
+        { stockId: item.id, unit: '张', quantity: 10000, amount: 10000 },
+        { stockId: pad.id, unit: '张', quantity: 2000, amount: 1000 },
+      ],
       valuations: [
         { movementId: need.valuations[0].id, unit: '张', amount: 6000, reason: '虚构计价' },
       ],
     });
-    const row = costing.list(maker, { period: '2026-02' }).rows[0];
+    const row = costing.list(maker, { period: '2026-02', stockId: item.id }).rows[0];
     assert.equal(row.end_qty, 15000);
     assert.equal(row.end_cents, 16000);
     assert.equal(costing.requirements(maker, { period: '2026-02' }).done, true);
@@ -291,7 +305,7 @@ test('一个月的库存账直接算：领料按加权平均出库、记进完�
     origins: new Map([['m2', { same: true, originals: ['m1'] }]]),
     completions: new Map(),
     production: new Map([['P1', job]]),
-    adjustments: { events: new Map(), prior: new Map(), delta: new Map(), keys: new Map() },
+    adjustments: { events: new Map(), prior: new Map(), delta: new Map(), keys: new Map(), back: new Map() },
     consumed: new Set(),
     adjustedStocks: new Set(),
     arrivalEvent: () => undefined,

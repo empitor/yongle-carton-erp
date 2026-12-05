@@ -4,10 +4,13 @@ import { proportion } from '../base/amounts.js';
  * 成本计算里的采购到票调差和红票冲减：按到货批次（财务事件）汇总，再按到货各行原暂估的占比分摊到库存品。
  * 每次成本计算都取“凭证已记账、发票日期不晚于本月末、到货不晚于本月末、以前的成本计算还没用过的”，
  * 用过的记进成本计算明细 details.applied，不会重复。
+ * 撤销的到货红票不来、核对无误转主营业务成本的（events/red-waiver.ts，凭证贷原材料）当成第三种红票冲减；
+ * 转了以后再来的红票不再冲库存（对方科目由人在确认红票时选）；整张红票直接红冲原蓝票凭证、又贷了原材料的，
+ * 由成本计算借原材料、贷主营业务成本转回（back）。
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { count, many } from '../../../core/server/index.js';
+import { count, exists, many } from '../../../core/server/index.js';
 import { financeError } from '../base/core.js';
 import { readSnapshot, type EventSnapshot, type FinanceSourceLine } from '../events/source-snapshot.js';
 import { expectRow } from '../base/finance-rows.js';
@@ -23,6 +26,8 @@ export type InvoiceAdjustments = {
   delta: Map<number, number>;
   /** 这次要调的各笔，算完记进成本计算明细 */
   keys: Map<number, string[]>;
+  /** 转了成本以后才来、凭证又贷了原材料的红票：这次要由成本计算借原材料、贷主营业务成本转回的（分） */
+  back: Map<number, number>;
 };
 
 const blueFrom = `FROM fin_invoice_links l JOIN fin_invoices i ON i.id=l.invoice_id
@@ -34,11 +39,15 @@ const redFrom = `FROM fin_invoices r JOIN fin_vouchers v ON v.id=r.voucher_id
     JOIN fin_obligations o ON o.id=l.obligation_id JOIN fin_events e ON e.id=o.event_id
     WHERE r.direction='purchase' AND r.status='red' AND r.date<=? AND e.date<=? AND v.status='posted'
     AND l.estimate_cents IS NOT NULL`;
+/** 红票不来转成本的凭证（w）、它的那条到货应付（o）和到货事件（e）：已记账、不晚于本月末，贷方那一行（x）是转出原材料的金额 */
+const waiverFrom = `FROM fin_vouchers w JOIN fin_entries x ON x.voucher_id=w.id AND x.credit>0
+    JOIN fin_obligations o ON o.id=w.module_id JOIN fin_events e ON e.id=o.event_id
+    WHERE w.module_source='red_waiver' AND w.reversal_of IS NULL AND w.status='posted' AND w.date<=? AND e.date<=?`;
 /** 这一笔（k）已被以前的成本计算用过（SQL 条件） */
 const done = `(k IN (SELECT a.value FROM fin_period_jobs j,json_each(j.details,'$.applied') a WHERE j.kind='costing'))`;
 
-/** 一笔调差：哪一笔（b:发票:往来、r:红票:往来）、哪个到货事件、多少分 */
-type AdjustmentPart = { k: string; event: number; amount: number };
+/** 一笔调差：哪一笔（b:发票:往来、r:红票:往来、w:转成本凭证:往来）、哪个到货事件、多少分；back 见 InvoiceAdjustments */
+type AdjustmentPart = { k: string; event: number; amount: number; back?: number };
 
 /** 有还没用过的到票调差或红票冲减的到货事件 */
 function pendingEvents(db: DatabaseSync, end: string) {
@@ -48,7 +57,10 @@ function pendingEvents(db: DatabaseSync, end: string) {
     `SELECT DISTINCT event FROM (
         SELECT 'b:'||l.invoice_id||':'||l.obligation_id AS k,o.event_id AS event ${blueFrom}
         UNION ALL SELECT 'r:'||r.id||':'||l.obligation_id,o.event_id ${redFrom}
+        UNION ALL SELECT 'w:'||w.id||':'||o.id,o.event_id ${waiverFrom}
       ) WHERE NOT ${done}`,
+    end,
+    end,
     end,
     end,
     end,
@@ -73,6 +85,7 @@ function blueParts(db: DatabaseSync, end: string, list: string) {
 /** 红票一张：不含税额、原蓝票、原蓝票价税合计，和同一张蓝票编号在前的红票不含税额累计 */
 const redRow = z.object({
   id: rows.fin_invoices.shape.id,
+  voucher: z.number(),
   net: rows.fin_invoices.shape.net,
   original_id: z.number(),
   gross: rows.fin_invoices.shape.gross,
@@ -93,7 +106,7 @@ function redParts(db: DatabaseSync, end: string, events: number[]): AdjustmentPa
   const reds = many(
     db,
     redRow,
-    `SELECT r.id,r.net,r.original_id,b.gross,
+    `SELECT r.id,v.id AS voucher,r.net,r.original_id,b.gross,
         coalesce((SELECT sum(x.net) FROM fin_invoices x WHERE x.original_id=r.original_id
           AND x.status='red' AND x.id<r.id),0) AS before_net
       FROM fin_invoices r JOIN fin_invoices b ON b.id=r.original_id JOIN fin_vouchers v ON v.id=r.voucher_id
@@ -104,6 +117,7 @@ function redParts(db: DatabaseSync, end: string, events: number[]): AdjustmentPa
     end,
     JSON.stringify(events),
   );
+  const waived = waiverVouchers(db);
   const parts: AdjustmentPart[] = [];
   for (const r of reds) {
     const before = -r.before_net,
@@ -128,14 +142,53 @@ function redParts(db: DatabaseSync, end: string, events: number[]): AdjustmentPa
       usedAfter = upAfter;
       if (l.estimate_cents == null || l.event_id == null || !wanted.has(l.event_id) || String(l.event_date) > end)
         continue;
-      parts.push({ k: 'r:' + r.id + ':' + l.obligation_id, event: l.event_id, amount: -released });
+      const k = 'r:' + r.id + ':' + l.obligation_id,
+        w = waived.get(l.obligation_id);
+      if (w && w.voucher < r.voucher) parts.push({ k, event: l.event_id, amount: 0, back: creditsRaw(db, w, r.voucher) ? released : 0 });
+      else parts.push({ k, event: l.event_id, amount: -released });
     }
   }
   return parts;
 }
 
+type Waiver = { voucher: number; account: string };
+
+/** 转过成本的到货应付 → 那张转成本凭证（已记账的，和 waiverFrom 同一个口径；一笔应付只转一次）和它贷记的原材料科目 */
+function waiverVouchers(db: DatabaseSync) {
+  const found = many(
+    db,
+    z.object({ obligation: z.number(), voucher: z.number(), account: z.string() }),
+    `SELECT w.module_id AS obligation,w.id AS voucher,x.account_code AS account
+      FROM fin_vouchers w JOIN fin_entries x ON x.voucher_id=w.id AND x.credit>0
+      WHERE w.module_source='red_waiver' AND w.reversal_of IS NULL AND w.status='posted'`,
+  );
+  return new Map<number, Waiver>(found.map((w) => [w.obligation, w]));
+}
+
+/**
+ * 这笔应付转了成本以后才来的红票，凭证贷没贷原材料：对方科目选了主营业务成本的没贷；
+ * 整张红票直接红冲原蓝票凭证的贷了，库存已经由转成本冲过，成本计算要借原材料、贷主营业务成本转回。
+ */
+function creditsRaw(db: DatabaseSync, waiver: Waiver, redVoucher: number) {
+  return exists(db, 'SELECT 1 FROM fin_entries WHERE voucher_id=? AND account_code=?', redVoucher, waiver.account);
+}
+
+/** 红票冲减：采购红票（redParts），加上红票不来转成本的凭证（贷原材料的金额记负数） */
+function reductionParts(db: DatabaseSync, end: string, events: number[]): AdjustmentPart[] {
+  const waivers = many(
+    db,
+    z.object({ k: z.string(), event: z.number(), amount: z.number() }),
+    `SELECT 'w:'||w.id||':'||o.id AS k,o.event_id AS event,-x.credit AS amount ${waiverFrom}
+      AND o.event_id IN (SELECT value FROM json_each(?))`,
+    end,
+    end,
+    JSON.stringify(events),
+  );
+  return [...redParts(db, end, events), ...waivers];
+}
+
 /** 这几笔里已被以前的成本计算用过的；before 给了只认那个月以前的成本计算 */
-function appliedKeys(db: DatabaseSync, keys: string[], before: string | null) {
+export function appliedKeys(db: DatabaseSync, keys: string[], before: string | null) {
   const found = many(
     db,
     z.object({ k: z.string() }),
@@ -155,21 +208,23 @@ function appliedKeys(db: DatabaseSync, keys: string[], before: string | null) {
  */
 export function invoiceAdjustments(db: DatabaseSync, end: string, only?: Set<string>): InvoiceAdjustments {
   const events = pendingEvents(db, end);
-  const result: InvoiceAdjustments = { events: new Map(), prior: new Map(), delta: new Map(), keys: new Map() };
+  const result: InvoiceAdjustments = { events: new Map(), prior: new Map(), delta: new Map(), keys: new Map(), back: new Map() };
   if (!events.length) return result;
   const list = JSON.stringify(events);
-  const add = (event: number, key: string, amount: number, applied: boolean) => {
+  const add = (event: number, key: string, amount: number, applied: boolean, back = 0) => {
     // 结账检查按那次计算时的口径重算：那次没用到的（之后才记账的）留给以后月份，这里不算
     if (!applied && only && !only.has(key)) return;
     const target = applied ? result.prior : result.delta;
     target.set(event, (target.get(event) ?? 0) + amount);
-    if (!applied) result.keys.set(event, [...(result.keys.get(event) ?? []), key]);
+    if (applied) return;
+    result.keys.set(event, [...(result.keys.get(event) ?? []), key]);
+    if (back) result.back.set(event, (result.back.get(event) ?? 0) + back);
   };
   for (const r of blueParts(db, end, list)) add(r.event, r.k, r.amount, !!r.applied);
-  const parts = redParts(db, end, events);
+  const parts = reductionParts(db, end, events);
   if (parts.length) {
     const applied = appliedKeys(db, parts.map((p) => p.k), null);
-    for (const p of parts) add(p.event, p.k, p.amount, applied.has(p.k));
+    for (const p of parts) add(p.event, p.k, p.amount, applied.has(p.k), p.back);
   }
   const found = many(
     db,
@@ -187,12 +242,26 @@ export function invoiceAdjustments(db: DatabaseSync, end: string, only?: Set<str
  * 撤销到货以后数量为 0 时，按它算还在等红票的余额。
  */
 export function adjustedTotals(db: DatabaseSync, end: string, events: number[], only?: Set<string>) {
-  const totals = new Map(events.map((e) => [e, 0]));
+  const split = adjustedSplit(db, end, events, only);
+  return new Map([...split].map(([event, { blue, red }]) => [event, blue + red]));
+}
+
+/** 同 adjustedTotals，蓝票调差（blue）和红票冲减（red）分开合计：已到票后才退的货按到票后的单价估等红票的金额时要分开 */
+export function adjustedSplit(db: DatabaseSync, end: string, events: number[], only?: Set<string>) {
+  const totals = new Map(events.map((e) => [e, { blue: 0, red: 0 }]));
   if (!events.length) return totals;
-  const parts = [...blueParts(db, end, JSON.stringify(events)), ...redParts(db, end, events)];
+  const parts = [
+    ...blueParts(db, end, JSON.stringify(events)).map((p) => ({ ...p, red: false })),
+    ...reductionParts(db, end, events).map((p) => ({ ...p, red: true })),
+  ];
   const earlier = appliedKeys(db, parts.map((p) => p.k), periodOf(end));
-  for (const p of parts)
-    if (earlier.has(p.k) || !only || only.has(p.k)) totals.set(p.event, (totals.get(p.event) ?? 0) + p.amount);
+  for (const p of parts) {
+    if (!earlier.has(p.k) && only && !only.has(p.k)) continue;
+    const total = totals.get(p.event) ?? { blue: 0, red: 0 };
+    if (p.red) total.red += p.amount;
+    else total.blue += p.amount;
+    totals.set(p.event, total);
+  }
   return totals;
 }
 

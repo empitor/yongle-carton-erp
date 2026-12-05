@@ -10,7 +10,7 @@ import { FinanceOverview } from './overview.js';
 import { FinanceParties } from '../parties/parties.js';
 import { entry, pageQuery, request } from '../base/query.js';
 import { activeCashAllocation, allocationReversalMessage } from '../parties/obligation-sql.js';
-import { readSnapshot } from '../events/source-snapshot.js';
+import { listedSnapshot } from '../events/source-snapshot.js';
 import { endOfMonth } from '../base/periods.js';
 import { unseenSourceList } from '../events/catch-up.js';
 import { catchUpFailed } from '../base/sync-health.js';
@@ -54,6 +54,9 @@ const accountingTotals = z.object({ revenue: z.number(), salesCost: z.number(), 
 
 const closedPeriod = (db: Store['db'], period: string) =>
   exists(db, "SELECT 1 FROM fin_periods WHERE period=? AND status='closed'", period);
+/** 已结账、存着结账快照的月份（只看有没有，不读快照内容）；结账检查（closing-check.ts）的“业务单据”一步同样认 */
+export const closedWithSnapshot = (db: Store['db'], period: string) =>
+  closedPeriod(db, period) && exists(db, 'SELECT 1 FROM fin_report_snapshots WHERE period=?', period);
 
 /**
  * 还有单据没同步进财务时的说法。读之前已经补扫到完（catch-up.ts），剩下的是内容读不出来、补扫跳过的，写明是哪几张；
@@ -130,7 +133,9 @@ export class FinanceReports {
     );
     return {
       period,
-      ready: !totals.count && pending.length === 0 && !unseen && !syncFailed,
+      // 已结账、有结账快照的月份：正式报表读快照，不会再变；补进来的单据记到最早没结账的月份（bookingDate），不拦这个月。
+      // 下面的各项照数，只作参考
+      ready: closedWithSnapshot(this.db, period) || (!totals.count && pending.length === 0 && !unseen && !syncFailed),
       count: totals.count + pending.length,
       reversalCount: totals.reversal_count,
       amount: totals.amount + pending.reduce((n, r) => n + Number(r.amount_cents), 0),
@@ -153,7 +158,10 @@ export class FinanceReports {
         ...blocked.map(({ reverse_pending, snapshot, ...r }) => ({
           ...r,
           problem: reverse_pending ? allocationReversalMessage : r.problem,
-          missing: reverse_pending ? ['allocation_reversal'] : (readSnapshot({ id: r.id, snapshot }).missing ?? []),
+          // 快照读不出来的这一行照旧拦着，缺什么先空着（base/unreadable.ts 记一次出错记录）
+          missing: reverse_pending
+            ? ['allocation_reversal']
+            : (listedSnapshot(this.db, { id: r.id, snapshot })?.missing ?? []),
         })),
         // 单号已由 unsynced 按 eventColumns 算好；快照、理论金额、往来单位是月度台账用的，这里不回
         ...pending
@@ -179,9 +187,10 @@ export class FinanceReports {
       kind = type.parse(rawType),
       { period } = filter.parse(raw);
     if (kind !== 'trial') {
-      this.assertReady(user, period);
+      // 已结账月份读结账时存的快照，不等补扫（见 readiness）
       const saved = snapshot ? this.closedSnapshot(period) : undefined;
       if (saved) return savedReport(saved, kind);
+      this.assertReady(user, period);
     }
     switch (kind) {
       case 'trial':
@@ -294,7 +303,7 @@ export class FinanceReports {
       period,
       current,
       trend,
-      estimated: current.missingTax > 0 || current.missingPrice > 0,
+      estimated: current.missingTax > 0 || current.missingPrice > 0 || current.missingQuantity > 0,
       missingTax: current.missingTax,
       accounting: {
         ...accounting,

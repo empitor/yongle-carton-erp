@@ -4,9 +4,9 @@ import { dateSchema } from '../../../core/shared/index.js';
 import { accountCodeSchema, versionSchema } from '../../shared/index.js';
 import { OTHER_RECEIVABLE_ACCOUNT } from '../../shared/advance-accounts.js';
 import { AUXILIARY_TEXT_MAX } from '../../shared/finance.js';
-import { count, many, one, type Actor, type Store } from '../../../core/server/index.js';
+import { count, many, one, type Actor } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
-import { FinanceLedger } from '../ledger/ledger.js';
+import { FinanceService } from '../ledger/finance-service.js';
 import { FinanceSettlements } from '../cash/settlements.js';
 import { financeTemplate } from '../base/template.js';
 import { dateOrder, STATUS_FILTER_MAX, edit, entry, id, label, money, pageQuery, request, row } from '../base/query.js';
@@ -32,14 +32,7 @@ const transitionInput = edit.extend({
 });
 type ExpenseRow = z.output<typeof rows.fin_expenses>;
 
-export class FinanceExpenses {
-  private ledger: FinanceLedger;
-  constructor(private store: Store) {
-    this.ledger = new FinanceLedger(store);
-  }
-  private get db() {
-    return this.store.db;
-  }
+export class FinanceExpenses extends FinanceService {
   list(actor: Actor | null, raw: unknown) {
     financeActor(actor);
     const q = z

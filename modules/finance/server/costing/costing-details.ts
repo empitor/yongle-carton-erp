@@ -33,7 +33,8 @@ export type CostLink = z.output<typeof costLink>;
 
 /**
  * 成本计算执行记录的明细：各库存品、销售成本、人填的金额、用掉的到票调差（b:发票:往来）和红票冲减（r:红票:往来）、
- * 出库和完工入库的成本、结清的余额、跨期补登的流水，和这次计算的时间、当时流水的最大行号（Mark）。
+ * 出库和完工入库的成本、结清的余额、跨期补登的流水、跨期数量差异（drifts，老记录没有这一栏，读成空数组），
+ * 和这次计算的时间、当时流水的最大行号（Mark）。
  */
 export const costingDetails = z.object({
   rows: z.array(costingItem),
@@ -44,6 +45,7 @@ export const costingDetails = z.object({
   receipts: z.array(costLink),
   residuals: z.array(costingResidual),
   late: z.array(z.string()),
+  drifts: z.array(z.object({ stockId: z.number(), qty: z.number(), cents: z.number() })).default([]),
   ranAt: z.string(),
   maxRowid: z.number(),
 });

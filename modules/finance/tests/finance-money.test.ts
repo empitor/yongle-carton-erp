@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { centsInput, toCents, yuan } from '../../core/web/index.js';
 import { bpText, percentOf, percentToBp } from '../web/percent.js';
 import { centsText as sharedCentsText } from '../../core/shared/index.js';
-import { readFinanceTool } from '../server/index.js';
+import { readFinanceTool } from '../server/assistant.js';
 import { financeAmountsInYuan, financeMoneyFields } from '../server/assistant.js';
 import { displayAmount } from '../../core/shared/index.js';
 import { Store } from '../../core/server/index.js';
@@ -146,7 +146,8 @@ test('助手财务查询：科目余额、本年累计、利润表本年数、�
     // 每个工具返回的整数字段，要么是金额（已换成元的文字），要么在下面登记过不是金额，免得新字段又漏掉
     const notMoney = new Set([
       'id', 'version', 'page', 'pageSize', 'filteredRecords', 'count', 'events', 'pendingApproval', 'missing',
-      'missingPrice', 'missingTax', 'missing_tax', 'position', 'number', 'entries', 'enabled', 'event_id',
+      'missingPrice', 'missingQuantity', 'missingTax', 'missing_tax', 'missing_quantity', 'position', 'number',
+      'entries', 'enabled', 'event_id',
       'voucher_id', 'reversal_of', 'opening_id', 'estimate_voucher_id', 'days_to_due', 'original_id',
       'transfer_voucher_id', 'attachment_id', 'attachment_count',
     ]);
