@@ -1,14 +1,15 @@
-import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Store, count, currentSchemaVersion, registries, type Actor } from '../../core/server/index.js';
+import { Store, currentSchemaVersion, registries, type Actor } from '../../core/server/index.js';
 import { FinanceSettings } from '../server/base/settings.js';
 import { FinanceTemplates } from '../server/base/template.js';
 import { financePermissions } from '../../core/shared/index.js';
 import { FinanceLedger } from '../server/ledger/ledger.js';
 import { entry } from '../server/base/query.js';
 import { maker, newSettings, post } from './finance-fixture.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 import { z } from 'zod';
 
 /** 财务设置审计里改前改后的“审核分离”这一项 */
@@ -72,9 +73,7 @@ test('财务设置权限和版本校验，审核分离配置修改前后都写�
     assert.throws(() => service.update({ ...admin, role: undefined }, patch), /仅管理员/);
     assert.equal(service.update(admin, patch).requireSeparateApprover, false);
     assert.throws(() => service.update(admin, { ...patch, requestId: 'stale' }), /已更新/);
-    const row = store.db
-      .prepare("SELECT document FROM business_audit WHERE entity='fin_settings'")
-      .get();
+    const [row] = auditRows(store, { entity: 'fin_settings' });
     const audit = settingsAudit.parse(JSON.parse(String(row?.document)));
     assert.equal(audit.before.requireSeparateApprover, true);
     assert.equal(audit.after.requireSeparateApprover, false);
@@ -118,7 +117,7 @@ test('财务设置的变更历史：新库没有预置行；每次保存、启�
     assert.equal(last.require_separate_approver, 0);
     assert.deepEqual(JSON.parse(String(last.aging_days)), [15, 45, 75, 120, 300]);
     assert.equal(
-      count(store.db, "SELECT count(*) FROM business_audit WHERE entity='fin_settings' AND action='update'"),
+      auditRows(store, { entity: 'fin_settings', action: 'update' }).length,
       2,
       '审计照常另写',
     );
@@ -128,14 +127,13 @@ test('财务设置的变更历史：新库没有预置行；每次保存、启�
 });
 
 test('启用财务：应收、应付、预收、预付按单位填期初就行，科目合计系统加出来，往来跟着建好', async () => {
-  const { customerSchema } = await import('../../sales/shared/index.js');
-  const { OperationsService } = await import('../../operations/server/index.js');
   const { FinanceParties } = await import('../server/parties/parties.js');
   const store = new Store(':memory:');
   try {
-    salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构客户甲' }));
-    salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构客户乙' }));
-    new OperationsService(store).saveSupplier({ name: '虚构供应商' }, { ...admin, permissions: [...admin.permissions, 'business:edit'] });
+    const base = businessBase({ ...admin, permissions: [...admin.permissions, 'business:edit'] }, store);
+    base.customer({ name: '虚构客户甲' });
+    base.customer({ name: '虚构客户乙' });
+    base.supplier({ name: '虚构供应商' });
     const service = new FinanceSettings(store);
     const customer = (id: string, name: string) => ({ kind: 'customer', id, name });
     const supplier = { kind: 'supplier', id: '1', name: '虚构供应商' };

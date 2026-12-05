@@ -1,5 +1,4 @@
 // 发布前检查：补丁和整包的文件清单、补丁脚本能单独运行、版本探针、命令行备份（只调纯函数的回滚判断和补丁锁在 modules/core/tests/patch-rollback.test.ts）。改业务代码用不着每次跑，发布时跑 npm run test:release。
-import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -9,9 +8,10 @@ import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { Store, createFullBackup, restoreFullBackup, readBackupManifest } from '../../modules/core/server/index.js';
 import { supportedDatabaseVersions } from '../../modules/core/server/backup/backup-check.js';
-import { customerSchema } from '../../modules/sales/shared/index.js';
 import { errorMessage } from '../../modules/core/shared/error-message.js';
 import { load, patchLogic, patchRollback, projectRoot } from '../support/patch-scripts-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
+import { actor } from '../support/actor-fixture.js';
 
 type Stray = { untracked: string[]; ignored: string[] };
 type PatchServer = {
@@ -75,7 +75,7 @@ test('完整备份接受比程序新的数据库版本并写进清单；恢复�
   try {
     const data = join(root, 'data');
     const store = new Store(join(data, 'erp.sqlite'));
-    salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构新版客户' }));
+    businessBase(actor, store).customer({ name: '虚构新版客户' });
     const max = Math.max(...supportedDatabaseVersions);
     const normal = await createFullBackup({ dataDir: data, backupRoot: join(root, 'normal') });
     const normalManifest = readBackupManifest(normal.dir);
@@ -105,7 +105,7 @@ test('命令行 backup 遇到更新的库照样备份并提示；restore 仍然�
     const dbPath = join(dir, 'data', 'erp.sqlite'),
       backups = join(dir, 'backups');
     const store = new Store(dbPath);
-    salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构命令行客户' }));
+    businessBase(actor, store).customer({ name: '虚构命令行客户' });
     const max = Math.max(...supportedDatabaseVersions);
     store.db.exec(`INSERT INTO schema_migrations(version,name,applied_at,app_version) VALUES(${max + 1},'虚构的将来版本',datetime('now'),'9.9.9')`);
     store.close();

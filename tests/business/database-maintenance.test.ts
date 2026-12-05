@@ -1,5 +1,4 @@
-import { rows } from '../support/table-rows.js';
-import { OperationsService } from '../../modules/operations/server/index.js';
+import { OperationsService, operationsReads } from '../../modules/operations/server/index.js';
 // 删除引擎删记录、归档和恢复、管理员直接改已确认的单据：原表、流水、归档标记、外键都对得上。
 import { salesWrites } from '../support/sales-writes.js';
 import { trackedOrder } from '../../modules/sales/server/index.js';
@@ -7,9 +6,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { count, exists, many, one } from '../../modules/core/server/index.js';
+import { archivedIdsIn, exists, one } from '../../modules/core/server/index.js';
+import { MarkService } from '../../modules/sales/server/index.js';
+import { forceOrderStatus, markFileRows } from '../../modules/sales/tests/sales-support-fixture.js';
+import { movementRows, revisionRows, stockItemRow, tamperPlannedUnits } from '../../modules/operations/tests/stock-changes-fixture.js';
+import { flowDocumentRow } from '../../modules/flow/tests/flow-changes-fixture.js';
+import { attachmentRows, previewRows, seedAttachment, seedThread } from '../../modules/assistant/tests/assistant-support-fixture.js';
 import { businessRecords, changeLifecycle } from '../../modules/lifecycle/server/index.js';
-import { orderSchema } from '../../modules/sales/shared/index.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { flowStatusText } from '../../modules/flow/shared/index.js';
 import { fixture } from '../support/maintenance-fixture.js';
@@ -45,7 +48,7 @@ test('删除客户、产品、供应商、订单、采购单、库存品和四�
       const table = flowKinds.includes(module) ? 'flow_documents' : module;
       assert.equal(exists(f.store.db, 'SELECT 1 FROM ' + table + ' WHERE id=?', row.id), false, module);
       const entity = flowKinds.includes(module) ? 'flow_' + module : module;
-      assert.equal(exists(f.store.db, 'SELECT 1 FROM record_lifecycle WHERE entity=? AND record_id=?', entity, row.id), false, module);
+      assert.equal(archivedIdsIn(f.store.db, entity).has(row.id), false, module);
       assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), [], module);
     } finally {
       f.store.close();
@@ -62,7 +65,7 @@ test('还有库存的库存品不能归档，但能删：库存品和它的流�
     const archived = changeLifecycle(f.store, 'stock_items', { action: 'archive', items: [{ id: current.id, version: current.version }] }, f.who);
     assert.equal(archived.results[0].success, false);
     f.del('stock_items', current);
-    assert.equal(f.store.db.prepare('SELECT id FROM stock_items WHERE id=?').get(current.id), undefined);
+    assert.equal(stockItemRow(f.store, current.id), undefined);
     assert.equal(f.ops.views.purchases(true)[0].lines[0].stockItemId, null);
     assert.deepEqual(f.flow.list('arrival', true)[0].movements, []);
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
@@ -95,10 +98,7 @@ test('零库存仍有未完成生产工作时不能归档，但库存档案仍�
     assert.equal(result.results[0].success, false);
     assert.match(result.results[0].message, /未完成的生产任务/);
     f.del('stock_items', stock);
-    assert.equal(
-      f.store.db.prepare('SELECT id FROM stock_items WHERE id=?').get(stock.id),
-      undefined,
-    );
+    assert.equal(stockItemRow(f.store, stock.id), undefined);
     assert.ok(f.flow.get(task.id));
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
   } finally {
@@ -119,7 +119,7 @@ test('归档只保留并隐藏记录，恢复只针对归档；未完成采购�
     );
     f.del('purchases', f.purchase);
     assert.equal(new OperationsService(f.store).views.purchases(true).length, 0);
-    f.store.db.prepare("UPDATE orders SET status='已发货' WHERE id=?").run(f.order.id);
+    forceOrderStatus(f.store, f.order.id, '已发货');
     const item = { id: f.order.id, version: f.order.version };
     assert.equal(
       changeLifecycle(f.store, 'orders', { action: 'archive', items: [item] }, f.who).results[0]
@@ -152,11 +152,7 @@ test('已确认生产和送货可直接物理删除并明确保留/重算库存�
     f.del('production', production);
     assert.equal(f.flow.list('production', true).length, 0);
     assert.equal(f.ops.balance(f.finished.id), 860000);
-    assert.ok(
-      f.store.db
-        .prepare("SELECT 1 FROM stock_movements WHERE source_kind='database-maintenance'")
-        .get(),
-    );
+    assert.ok(movementRows(f.store, { sourceKind: 'database-maintenance' }).length);
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
   } finally {
     f.store.close();
@@ -173,17 +169,17 @@ test('删单据选“库存数量不动”：留下的系统维护流水，修�
     f.del('production', production, 'preserve');
     assert.equal(f.ops.balance(f.finished.id), before, '库存数量不动');
     const revisionDoc = z.looseObject({ source_kind: z.string(), delta_units: z.number() });
-    const revisionRows = many(f.store.db, rows.stock_movement_revisions.pick({ reason: true, before_document: true, after_document: true }), 'SELECT reason,before_document,after_document FROM stock_movement_revisions ORDER BY id')
+    const revisions = revisionRows(f.store)
       .map((r) => ({ reason: r.reason, before: revisionDoc.parse(JSON.parse(r.before_document)), after: r.after_document ? z.record(z.string(), z.unknown()).parse(JSON.parse(r.after_document)) : null }));
-    const out = must(revisionRows.find((r) => r.before.source_kind === 'flow_delivery'), '送货单修订记录'),
-      made = revisionRows.find((r) => r.before.source_kind === 'flow_production' && r.before.delta_units > 0);
+    const out = must(revisions.find((r) => r.before.source_kind === 'flow_delivery'), '送货单修订记录'),
+      made = revisions.find((r) => r.before.source_kind === 'flow_production' && r.before.delta_units > 0);
     // 原来写“关联记录删除后保留库存”，修订表的数量列又只写大小（1000 → 1000），看不出这笔是 -1000
     assert.equal(out.before.delta_units, -100000);
     assert.equal(out.reason, '送货单删除，这笔出库 -100 只留着、库存数量不动，改成“系统维护”流水');
     assert.deepEqual(out.after, { source_kind: 'database-maintenance', source_id: null }, '改的只是来源，数量没动');
     assert.ok(made, '完工入库那笔也有修订记录');
     assert.match(made.reason, /^完工单删除，这笔入库 \+\d+ 只留着、库存数量不动，改成“系统维护”流水$/);
-    for (const r of revisionRows) assert.doesNotMatch(r.reason, /关联记录删除后保留库存/);
+    for (const r of revisions) assert.doesNotMatch(r.reason, /关联记录删除后保留库存/);
   } finally {
     f.store.close();
   }
@@ -223,7 +219,7 @@ test('AI删除、归档、恢复使用不同操作，已归档记录删除后在
     );
   };
   try {
-    f.store.db.prepare("UPDATE orders SET status='已发货' WHERE id=?").run(f.order.id);
+    forceOrderStatus(f.store, f.order.id, '已发货');
     await chat('归档订单 ' + f.order.number, 'records.propose_lifecycle', {
       module: 'orders',
       id: f.order.id,
@@ -250,12 +246,9 @@ test('AI删除、归档、恢复使用不同操作，已归档记录删除后在
     a.manager.execute(card.id, { acknowledged: true, deletionDigest: field(card.args, 'deletionDigest') }, f.who, 's');
     assert.equal(salesWrites(f.store).order(f.order.id, true), undefined);
     assert.equal(f.store.archived('orders', f.order.id), false);
-    const tools = f.store.db
-      .prepare(
-        "SELECT json_extract(document,'$.plan.tool') AS tool FROM assistant_previews WHERE result IS NOT NULL",
-      )
-      .all()
-      .map((r) => r.tool);
+    const tools = previewRows(f.store)
+      .filter((p) => p.result !== null)
+      .map((p) => field(field(JSON.parse(p.document), 'plan'), 'tool'));
     assert.ok(tools.includes('records.delete'));
     assert.equal(tools.filter((t) => t === 'records.propose_lifecycle').length, 2);
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
@@ -272,7 +265,7 @@ test('有到货的采购可改计划到实收以下或更换供应商，旧实�
     assert.equal(p.lines[0].quantity, '500');
     assert.equal(p.lines[0].receivedQuantity, '1000');
     assert.equal(p.status, '全部到货');
-    const supplier = f.ops.saveSupplier({ name: '明确更正的另一供应商' }, f.who);
+    const supplier = f.base.supplier({ name: '明确更正的另一供应商' });
     p = must(f.ops.savePurchase({ ...p, status: p.baseStatus, supplierId: supplier.id }, f.who, p.id), '改供应商后采购单');
     assert.equal(p.supplierId, supplier.id);
     assert.equal(p.lines[0].receivedQuantity, '0');
@@ -289,9 +282,9 @@ test('采购明细的计划数量可以改得比已到货少，已到货、库�
   try {
     f.arrival();
     const db = f.store.db,
-      before = db.prepare('SELECT * FROM purchase_lines').all();
-    db.prepare('UPDATE purchase_lines SET quantity_units=500000 WHERE id=?').run(before[0].id);
-    assert.equal(must(one(db, rows.purchase_lines.pick({ received_units: true }), 'SELECT received_units FROM purchase_lines'), '采购明细').received_units, 1000000);
+      [line] = operationsReads.purchaseLineReceived(db);
+    tamperPlannedUnits(f.store, line.id, 500000);
+    assert.equal(must(operationsReads.purchaseLineReceived(db)[0], '采购明细').received_units, 1000000);
     assert.equal(f.ops.balance(f.raw.id), 1000000);
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
     assert.equal(must(one(db, z.object({ foreign_keys: z.number() }), 'PRAGMA foreign_keys'), '外键开关').foreign_keys, 1);
@@ -323,15 +316,7 @@ test('已归档的完工单要先恢复再更正：归档时预览就拒，恢�
 test('删除订单时解除采购明细按行关联的这张订单（列进影响清单），之后这条采购照常到货入库', () => {
   const f = fixture();
   try {
-    const other = salesWrites(f.store).saveOrder(
-      orderSchema.parse({
-        customerId: f.customer.id,
-        orderDate: '2026-10-01',
-        deliveryDate: '2026-10-30',
-        status: '已确认',
-        lines: [{ productId: f.product.id, quantity: 500, unit: '只', unitPriceCents: 100 }],
-      }),
-    );
+    const other = f.base.order(f.customer, [f.base.line(f.product, 500)]);
     const created = f.ops.savePurchase(
       {
         supplierId: f.supplier.id,
@@ -354,7 +339,7 @@ test('删除订单时解除采购明细按行关联的这张订单（列进影�
     const after = f.ops.views.purchases(true, purchase.id)[0];
     assert.equal(after.lines[0].customerOrderId ?? null, null, '明细上不再记着删掉的订单');
     assert.equal(
-      must(one(f.store.db, rows.purchase_lines.pick({ customer_order_id: true }), 'SELECT customer_order_id FROM purchase_lines WHERE id=?', after.lines[0].id), '采购明细').customer_order_id,
+      must(operationsReads.purchaseLineLinks(f.store.db, { lineIds: [after.lines[0].id] })[0], '采购明细').customer_order_id,
       null,
       '订单外键列已置空（由通用的外键规划解除，不再靠单独的规划规则）',
     );
@@ -384,19 +369,12 @@ test('删除预览和删除不把唛头文件、助手附件这类大文件内�
   const f = fixture();
   try {
     const db = f.store.db,
-      big = new Uint8Array(4 * 1024 * 1024);
+      big = (n: number) => new Uint8Array(4 * 1024 * 1024).fill(n);
     // 虚构的大文件：两份唛头文件挂在产品上，一个助手附件
-    for (const n of [1, 2]) {
-      const sha = String(n).padStart(64, '0');
-      db.prepare('INSERT INTO mark_files(sha256,content,size,mime,file_name) VALUES(?,?,?,?,?)').run(sha, big, big.length, 'application/pdf', '虚构唛头' + n + '.pdf');
-      db.prepare(
-        "INSERT INTO product_marks(product_id,file_sha256,page,title,source_kind,created_by,created_at,updated_at) VALUES(?,?,0,'虚构唛头','manual','x','t','t')",
-      ).run(f.product.id, sha);
-    }
-    db.prepare("INSERT INTO assistant_threads(id,user_id,title,document,created_at,updated_at) VALUES('fictional-thread','x','虚构','{}','t','t')").run();
-    db.prepare(
-      "INSERT INTO assistant_attachments(id,thread_id,user_id,upload_id,name,size,mime,kind,sha256,metadata,bytes,created_at) VALUES('fictional-file','fictional-thread','x','u','虚构.pdf',?,'application/pdf','pdf',?,'{}',?,'t')",
-    ).run(big.length, '3'.padStart(64, '0'), big);
+    for (const n of [1, 2])
+      new MarkService(f.store).add({ productId: f.product.id, bytes: big(n), name: '虚构唛头' + n + '.pdf', mime: 'application/pdf', title: '虚构唛头', sourceKind: 'manual' }, f.who);
+    const threadId = seedThread(f.store, { userId: 'x', title: '虚构' });
+    seedAttachment(f.store, { threadId, userId: 'x', name: '虚构.pdf', mime: 'application/pdf', kind: 'pdf', size: big(3).length, bytes: big(3) });
     const task = f.flow.save('task', { date: '2026-10-27', productId: f.product.id, quantity: '10', unit: '只', orderIds: [] }, f.who);
     const sql: string[] = [],
       prepare = db.prepare.bind(db);
@@ -412,8 +390,8 @@ test('删除预览和删除不把唛头文件、助手附件这类大文件内�
       /"(content|bytes)"|\*\s+FROM\s+"?(mark_files|assistant_attachments|fin_attachments|flow_sources|inbox_files)\b/i.test(s),
     );
     assert.deepEqual(heavy, [], '没有读大文件内容的查询');
-    assert.equal(count(db, 'SELECT COUNT(*) FROM mark_files'), 0, '唛头文件按主键删掉了');
-    assert.equal(count(db, 'SELECT COUNT(*) FROM assistant_attachments'), 1, '不相干的附件不动');
+    assert.equal(markFileRows(f.store).length, 0, '唛头文件按主键删掉了');
+    assert.equal(attachmentRows(f.store).length, 1, '不相干的附件不动');
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   } finally {
     f.store.close();
@@ -436,9 +414,22 @@ test('删除有更正关系的到货单：替代单删了，原单不再指向�
         result = applyCorrection(f.store, receipt.id, { ...input, requestId: randomUUID(), previewDigest: plan.previewDigest }, f.who);
       const replacementId = Number(String(result.replacementReceiptId).slice(5));
       // 外键列，和单据内容里同名字段的类型（null 是没有这个键，'null' 是写成了 null）
-      const mirrorRow = rows.flow_documents.pick({ status: true, correction_of: true, replaced_by: true })
-        .extend({ correctionOfInDocument: z.string().nullable(), replacedByInDocument: z.string().nullable() });
-      const row = (id: number) => must(one(f.store.db, mirrorRow, "SELECT status,correction_of,replaced_by,json_type(document,'$.correctionOf') AS correctionOfInDocument,json_type(document,'$.replacedBy') AS replacedByInDocument FROM flow_documents WHERE id=?", id), '单据 ' + id);
+      const jsonType = (doc: unknown, key: string) => {
+        if (!isRecord(doc) || !(key in doc)) return null;
+        const value = doc[key];
+        return value === null ? 'null' : Number.isInteger(value) ? 'integer' : typeof value;
+      };
+      const row = (id: number) => {
+        const r = must(flowDocumentRow(f.store, id), '单据 ' + id),
+          doc: unknown = JSON.parse(r.document);
+        return {
+          status: r.status,
+          correction_of: r.correction_of,
+          replaced_by: r.replaced_by,
+          correctionOfInDocument: jsonType(doc, 'correctionOf'),
+          replacedByInDocument: jsonType(doc, 'replacedBy'),
+        };
+      };
       // 更正之后：原单已撤销并指向替代单，替代单引用原单，列和单据内容两边同值（原单内容里没有 correctionOf 这一项）
       assert.deepEqual(row(original.id), {
         status: 'reversed',
@@ -466,7 +457,7 @@ test('删除有更正关系的到货单：替代单删了，原单不再指向�
         const entry = done.impact.find((r) => r.table === 'flow_documents' && r.id === replacementId);
         assert.equal(entry?.action, 'detach');
         assert.deepEqual(entry?.fields, ['correction_of'], '影响清单按“更正的原单”显示，不另算一项单据内关联');
-        assert.equal(exists(f.store.db, 'SELECT 1 FROM flow_documents WHERE id=?', original.id), false);
+        assert.equal(flowDocumentRow(f.store, original.id), undefined);
         // 替代单留着，仍是有效到货；不再引用被删的原单（删除规则把单据内容里的这一项写成 null）
         assert.deepEqual(row(replacementId), { ...detached, status: 'confirmed', correctionOfInDocument: 'null' });
         assert.equal(current().lines[0].receivedQuantity, '600');
@@ -475,7 +466,7 @@ test('删除有更正关系的到货单：替代单删了，原单不再指向�
         const entry = done.impact.find((r) => r.table === 'flow_documents' && r.id === original.id);
         assert.equal(entry?.action, 'detach');
         assert.deepEqual(entry?.fields, ['replaced_by']);
-        assert.equal(exists(f.store.db, 'SELECT 1 FROM flow_documents WHERE id=?', replacementId), false);
+        assert.equal(flowDocumentRow(f.store, replacementId), undefined);
         // 原单留着，仍是已撤销，只是不再指向被删的替代单：界面上从“已更正”变成“已撤销”
         assert.deepEqual(row(original.id), detached);
         assert.equal(flowStatusText(f.flow.get(original.id)), '已撤销');

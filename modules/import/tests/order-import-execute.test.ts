@@ -2,6 +2,10 @@ import { rows } from '../../../tests/support/table-rows.js';
 // 识别导入的正式执行（modules/import/server/import-execution.ts）：按预览摘要确认、登录、事务回滚、去重、同名档案确认。
 // 文件库、临时目录、虚构数据；模型替身直接交回填好的表。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
+import { orderLineRows } from '../../sales/tests/sales-support-fixture.js';
+import { setAllPermissions } from '../../accounts/tests/accounts-support-fixture.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { Store, count, one as oneRow, parseStoredJson } from '../../core/server/index.js';
 import { AuthManager } from '../../accounts/server/index.js';
+import { sales } from '../../sales/server/index.js';
 import { testImports } from '../../../tests/support/order-import-fixture.js';
 import { ImportExecutionService } from '../server/index.js';
 import { customerSchema, productSchema } from '../../sales/shared/index.js';
@@ -142,7 +147,7 @@ test('正式导入要登录和绑定的预览、要确认；字段、精度、�
     const stored = parseStoredJson(storedReceipt, execution.document, 'import_executions.document');
     assert.equal(stored.actor.name, '测试管理员');
     assert.ok(readFileSync(stored.sourcePath).equals(imageFixture()));
-    assert.ok(count(f.store.db, 'SELECT COUNT(*) n FROM business_audit') >= 3);
+    assert.ok(auditRows(f.store).length >= 3);
     const replay = receiptReply.parse(await (await f.execute(w, { expectedRevision: preview.plan.source.revision, previewDigest: preview.previewDigest })).json());
     assert.equal(replay.orderId, receipt.orderId);
     assert.equal(salesWrites(f.store).orders().length, 1);
@@ -189,11 +194,11 @@ test('正式导入写订单明细后报错时整批回滚，同一预览可以�
 
     assert.equal((await f.execute(w, confirmation)).status, 500);
     assert.equal(attemptedLines, 1, '已写入订单明细才报错');
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM customers'), 0);
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM products'), 0);
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM orders'), 0);
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM order_lines'), 0);
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM business_audit'), 0);
+    assert.equal(sales(f.store).customers(true).length, 0);
+    assert.equal(sales(f.store).products(true).length, 0);
+    assert.equal(sales(f.store).orders(true).length, 0);
+    assert.equal(orderLineRows(f.store).length, 0);
+    assert.equal(auditRows(f.store).length, 0);
     assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM import_executions'), 0);
 
     f.store.db.exec('DROP TRIGGER fail_order_line');
@@ -214,7 +219,7 @@ test('预览以后档案变了、核对内容又改过、权限被撤销、采�
     let preview = previewReply.parse(await (await f.preview(w)).json());
     // 预览以后别人建了同名客户：导入计划变成用这个客户，摘要对不上，什么都不写
     assert.equal(preview.plan.customer.mode, 'new');
-    salesWrites(f.store).createCustomer(customerSchema.parse({ name: preview.plan.customer.name }));
+    businessBase(editor, f.store).customer({ name: preview.plan.customer.name });
     const stale = await f.execute(w, { expectedRevision: preview.plan.source.revision, previewDigest: preview.previewDigest });
     assert.deepEqual([stale.status, failureReply.parse(await stale.json()).code], [409, 'preview-changed'], '预览以后档案变了');
     assert.deepEqual([salesWrites(f.store).orders().length, salesWrites(f.store).products().length, salesWrites(f.store).customers().length], [0, 0, 1]);
@@ -226,9 +231,9 @@ test('预览以后档案变了、核对内容又改过、权限被撤销、采�
     });
     assert.equal((await f.execute(w, { expectedRevision: preview.plan.source.revision, previewDigest: preview.previewDigest })).status, 409, '预览后又改过');
     const users = new DatabaseSync(join(f.dir, 'users.sqlite'));
-    users.prepare('UPDATE users SET permissions=?').run(JSON.stringify(['business:edit']));
+    setAllPermissions(users, ['business:edit']);
     assert.equal((await f.preview(w)).status, 403, '没有导入权限');
-    users.prepare('UPDATE users SET permissions=?').run(JSON.stringify(['business:edit', 'import:execute', 'import:restore']));
+    setAllPermissions(users, ['business:edit', 'import:execute', 'import:restore']);
     users.close();
     preview = previewReply.parse(await (await f.preview(w)).json());
     assert.equal((await f.execute(w, { expectedRevision: preview.plan.source.revision, previewDigest: preview.previewDigest })).status, 200);

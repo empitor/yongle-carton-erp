@@ -7,6 +7,8 @@ import { Store, localAdministratorActor } from '../../modules/core/server/index.
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
 import { productSchema } from '../../modules/sales/shared/index.js';
 import { descendantIds, nestByFamily } from '../../modules/sales/shared/index.js';
+import { businessBase } from '../support/business-base-fixture.js';
+import { productRows } from '../../modules/sales/tests/sales-support-fixture.js';
 
 /** 产品附属关系（小箱套在大箱里）：只存一个“附属于哪个产品”，订单、价格、库存不受影响。全部虚构数据。 */
 /** 不在本机的超级管理员模式；本机管理员是 localAdministratorActor(admin()) */
@@ -75,9 +77,10 @@ test('列表按附属关系排：附属品紧跟在它附属的产品后面，�
 
 test('删除被附属的产品：附属品去掉附属关系、照常能保存；本机和不在本机的超级管理员模式一样', () => {
   const family = () => {
-    const store = new Store(':memory:');
-    const big = salesWrites(store).createProduct(productSchema.parse({ name: '虚构大箱' })),
-      small = salesWrites(store).createProduct(productSchema.parse({ name: '虚构小箱', parentProductId: big.id, priceExact: '1.2000' }));
+    const base = businessBase(admin()),
+      { store } = base;
+    const big = base.product({ name: '虚构大箱' }),
+      small = base.product({ name: '虚构小箱', parentProductId: big.id, priceExact: '1.2000' });
     return { store, big, small };
   };
   const stillSavable = (store: Store, small: { id: number; version: number }, stale: number) => {
@@ -123,15 +126,16 @@ test('删除被附属的产品：附属品去掉附属关系、照常能保存�
 
 test('附属关系是真外键：被附属的产品不能直接删；大箱和附属品一起删，本机和不在本机的超级管理员模式都能删干净', () => {
   const family = () => {
-    const store = new Store(':memory:');
-    const big = salesWrites(store).createProduct(productSchema.parse({ name: '虚构大箱' })),
-      small = salesWrites(store).createProduct(productSchema.parse({ name: '虚构小箱', parentProductId: big.id })),
-      tiny = salesWrites(store).createProduct(productSchema.parse({ name: '虚构小小箱', parentProductId: small.id })),
-      other = salesWrites(store).createProduct(productSchema.parse({ name: '虚构别的箱' }));
+    const base = businessBase(admin()),
+      { store } = base;
+    const big = base.product({ name: '虚构大箱' }),
+      small = base.product({ name: '虚构小箱', parentProductId: big.id }),
+      tiny = base.product({ name: '虚构小小箱', parentProductId: small.id }),
+      other = base.product({ name: '虚构别的箱' });
     return { store, big, small, tiny, other };
   };
   const left = (store: Store) =>
-    store.db.prepare('SELECT name,parent_product_id AS parent FROM products ORDER BY id').all().map((r) => ({ ...r }));
+    productRows(store).map((r) => ({ name: r.name, parent: r.parent_product_id }));
   {
     const { store, big, small } = family();
     // 直接写库：删被附属的产品、附属自己、附属不存在的产品，都被库拦下

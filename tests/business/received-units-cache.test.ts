@@ -1,11 +1,10 @@
-import { rows } from '../support/table-rows.js';
 // 采购明细的已到货缓存（purchase_lines.received_units）在到货、退货、撤销、更正、管理员改明细、删到货单、数据维护之后
 // 都等于按到货单现算的；订货单每行的已到货、还差多少也一样。采购库存自己读采购单、订货单用缓存列，完整视图现算，两者一致是前提。
 // 内存库、虚构数据。
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { many, type Store } from '../../modules/core/server/index.js';
+import type { Store } from '../../modules/core/server/index.js';
 import { OperationsService, OrderBatchService } from '../../modules/operations/server/index.js';
 import { documentCorrections, flowActions } from '../../modules/flow/server/index.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
@@ -13,6 +12,7 @@ import { batchRows } from '../../modules/operations/shared/index.js';
 import { today } from '../../modules/core/shared/index.js';
 import { clerk, flowFixture, localAdmin } from '../support/flow-fixture.js';
 import { ofKind, orderedPurchase, saveDoc } from '../support/receive-fixture.js';
+import { batchRows as batchTableRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 
 /**
  * 每条采购明细：缓存的已到货（采购库存的基本视图）等于现算的（采购库存的完整视图）；
@@ -32,7 +32,7 @@ function assertCacheMatches(store: Store, step: string) {
         step + '：采购单 ' + p.number + ' 明细 ' + l.id + ' 的已到货',
       );
   const batches = new OrderBatchService(store);
-  for (const { id } of many(store.db, rows.order_batches.pick({ id: true }), 'SELECT id FROM order_batches')) {
+  for (const { id } of batchTableRows(store)) {
     const view = batches.view(id),
       members = batches.memberIds(id);
     const shape = (list: { key: string; receivedUnits: number; remainingUnits: number }[]) => list.map((r) => [r.key, r.receivedUnits, r.remainingUnits]);

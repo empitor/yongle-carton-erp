@@ -4,38 +4,21 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { type Store, type Actor, AppError } from '../../modules/core/server/index.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
-import type { OperationsService } from '../../modules/operations/server/index.js';
+import { operationsReads, type OperationsService } from '../../modules/operations/server/index.js';
 import type { FlowService } from '../../modules/flow/server/index.js';
 import { quantityString, quantityUnits } from '../../modules/core/shared/index.js';
 import { clerk } from '../support/flow-fixture.js';
+import { databaseSnapshot } from '../../modules/core/tests/core-support-fixture.js';
+import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
+import { flowDocumentRow, flowDocumentRows } from '../../modules/flow/tests/flow-changes-fixture.js';
 
-/** 每个库按表备好的读全表语句（快照一步要做好几次，语句只备一次） */
-const readers = new WeakMap<Store, { name: string; read: () => unknown[] }[]>();
-function tableReaders(store: Store) {
-  const cached = readers.get(store);
-  if (cached) return cached;
-  const tables = store.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
-  const list = tables.map((t) => {
-    const statement = store.db.prepare('SELECT * FROM "' + String(t.name) + '"');
-    return { name: String(t.name), read: () => statement.all() };
-  });
-  readers.set(store, list);
-  return list;
-}
-
-/** 整库快照：每张表的全部行（拒绝以后库里要和之前完全一样）。测试里不建表，表的清单按库记一次 */
-function snapshot(store: Store) {
-  return JSON.stringify(tableReaders(store).map((t) => [t.name, t.read()]));
-}
+/** 整库快照：每张表的全部行（拒绝以后库里要和之前完全一样） */
+const snapshot = (store: Store) => JSON.stringify(databaseSnapshot(store));
 
 /** 每个库存品的余额等于它全部流水之和、不为负；返回 库存品 → 余额（千分整数） */
 export function assertLedger(store: Store, ops: OperationsService) {
-  const sums = new Map(
-    store.db
-      .prepare('SELECT item_id, SUM(delta_units) AS s FROM stock_movements GROUP BY item_id')
-      .all()
-      .map((r) => [Number(r.item_id), Number(r.s)]),
-  );
+  const sums = new Map<number, number>();
+  for (const m of movementRows(store)) addTo(sums, m.item_id, m.delta_units);
   const balances = new Map<number, number>();
   for (const it of ops.items(true)) {
     assert.equal(it.balanceUnits, sums.get(it.id) ?? 0, it.name + '的余额等于流水之和');
@@ -48,10 +31,7 @@ export function assertLedger(store: Store, ops: OperationsService) {
 
 /** 这种单据现在有效的那几张（已核对、没被撤销或更正掉） */
 export function effectiveIds(store: Store, kind: 'arrival' | 'delivery' | 'production') {
-  return store.db
-    .prepare("SELECT id FROM flow_documents WHERE kind=? AND status='confirmed' ORDER BY id")
-    .all(kind)
-    .map((r) => Number(r.id));
+  return flowDocumentRows(store, { kind, status: 'confirmed' }).map((r) => r.id);
 }
 
 /** 按库存品合计（千分整数）加一笔 */
@@ -88,11 +68,10 @@ function assertImpact(impact: Impact[], before: Map<number, number>, after: Map<
 /** 某条流水编号之后新写的流水，按库存品合计 */
 function movementsAfter(store: Store, rowid: number) {
   const m = new Map<number, number>();
-  for (const r of store.db.prepare('SELECT item_id, delta_units FROM stock_movements WHERE rowid>?').all(rowid))
-    addTo(m, Number(r.item_id), Number(r.delta_units));
+  for (const r of movementRows(store)) if (r.seq > rowid) addTo(m, r.item_id, r.delta_units);
   return m;
 }
-const lastRowid = (store: Store) => Number(store.db.prepare('SELECT coalesce(max(rowid),0) AS n FROM stock_movements').get()?.n ?? 0);
+const lastRowid = (store: Store) => operationsReads.maxMovementRowid(store.db);
 
 /**
  * 试一次更正：预览或提交被拒（说法要在 refusable 里）时库里和之前完全一样，返回拒绝的话；
@@ -114,7 +93,7 @@ export function attemptCorrection(store: Store, ops: OperationsService, a: Attem
   assert.deepEqual(result.stockImpact, plan.stockImpact, '执行交回的库存影响和预览一样');
   const done = snapshot(store);
   assert.deepEqual(documentCorrections.correctDocument(store, a.id, body, a.who), result, '同一请求号重发，结果和第一次一样');
-  const version = Number(store.db.prepare('SELECT version FROM flow_documents WHERE id=?').get(result.replacementId)?.version);
+  const version = Number(flowDocumentRow(store, result.replacementId)?.version);
   const rejected = (pattern: RegExp) => (e: unknown) => e instanceof AppError && e.status === 409 && pattern.test(e.message);
   assert.throws(() => documentCorrections.planCorrection(store, result.replacementId, { ...a.input, expectedVersion: version + 1 }, a.who), rejected(/版本已改变/));
   assert.throws(

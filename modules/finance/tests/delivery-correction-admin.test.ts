@@ -1,11 +1,12 @@
-import { rows } from '../../../tests/support/table-rows.js';
 // 更正送货单的本机管理员部分（出库日期、换挂、加行）、超订单发货、成品批次和成本配对、按原单重新填写留下的老数据。
 // 业务账号的基本用法在 delivery-correction.test.ts。内存库、虚构数据。
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Actor } from '../../core/server/index.js';
-import { AppError, one as oneRow } from '../../core/server/index.js';
+import { AppError } from '../../core/server/index.js';
+import { flowChanges, flowDocumentRow } from '../../flow/tests/flow-changes-fixture.js';
+import { movementRow, movementRows } from '../../operations/tests/stock-changes-fixture.js';
 import { originsOf } from '../server/costing/costing-origins.js';
 import { must, viewAs } from '../../../tests/support/read-result.js';
 import { today } from '../../core/shared/index.js';
@@ -32,7 +33,7 @@ test('改出库日期、换挂、加行只有本机管理员能做；出库日�
   assert.equal(rep.shippedAt, new Date('2026-11-01T12:00:00+08:00').toISOString(), '出库时间按新日期北京时间中午');
   assert.equal(rep.deliveredAt, '2026-11-03');
   assert.deepEqual(
-    f.store.db.prepare("SELECT date FROM stock_movements WHERE source_kind='flow_delivery' AND source_id=?").all(String(rep.id)).map((m) => m.date),
+    movementRows(f.store, { sourceKind: 'flow_delivery' }).filter((m) => m.source_id === String(rep.id)).map((m) => m.date),
     ['2026-11-01'],
   );
   assert.equal(f.balance(), 700000, '只改日期，库存不变');
@@ -78,13 +79,7 @@ test('一张送货单两行出同一个成品：更正后成品批次没有多�
   assert.equal(batches.unmatchedUnits, 0);
   assert.deepEqual(batches.open.map((b) => b.remaining), ['450'], '只剩期初一批，送货和冲回成对去掉');
   const [reversal] = rep.movements.reversal;
-  const m = oneRow(
-    f.store.db,
-    rows.stock_movements.pick({ id: true, item_id: true, delta_units: true, source_id: true, date: true }),
-    'SELECT id,item_id,delta_units,source_id,date FROM stock_movements WHERE id=?',
-    reversal,
-  );
-  assert.ok(m, '有冲回的那笔流水');
+  const m = movementRow(f.store, reversal);
   const movement = { id: m.id, stockId: m.item_id, quantity: m.delta_units, sourceId: m.source_id, date: m.date };
   const found = must(originsOf(f.store.db, [{ ...movement, kind: 'finished' }], '2026-11-01').get(m.id), '冲回找到的原单据');
   assert.equal(found.kind === 'reversal' && found.origin?.same, true);
@@ -100,7 +95,7 @@ test('保存单据不再收更正关系：带了 correctionOf 新建的送货单
     superUser(),
   );
   assert.equal(draft.correctionOf ?? null, null);
-  const stored = oneRow(f.store.db, rows.flow_documents.pick({ correction_of: true }), 'SELECT correction_of FROM flow_documents WHERE id=?', draft.id);
+  const stored = flowDocumentRow(f.store, draft.id);
   assert.ok(stored, '新建的送货单在库里');
   assert.equal(stored.correction_of, null);
   assert.equal(f.flow.get(d.id).replacedBy ?? null, null);
@@ -112,9 +107,7 @@ test('老数据：按原单重新填写留下的待送货单（指向已撤销�
   f.flow.reverse(d.id, { version: f.flow.get(d.id).version, reason: '虚构：按原单重填', acknowledged: true }, clerk);
   const legacy = () => {
     const draft = f.flow.save('delivery', { date: '2026-11-05', plannedDate: '2026-11-05', customerId: f.customer.id, lines: [{ orderId: f.order.id, orderLineId: f.order.lines[0].id, stockId: f.item.id, quantity: '280' }] }, clerk);
-    f.store.db
-      .prepare("UPDATE flow_documents SET correction_of=?,document=json_set(document,'$.correctionOf',?) WHERE id=?")
-      .run(d.id, d.id, draft.id);
+    flowChanges(f.store, clerk).edit(draft.id, '$.correctionOf', d.id);
     return f.flow.get(draft.id);
   };
   const first = legacy();

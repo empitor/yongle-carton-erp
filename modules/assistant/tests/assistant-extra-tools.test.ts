@@ -3,6 +3,8 @@
 // 内存库或临时目录、虚构数据。
 import { MarkService } from '../../sales/server/index.js';
 import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { inboxItemRows } from '../../inbox/tests/inbox-support-fixture.js';
 import { z } from 'zod';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +13,7 @@ import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { assistantDeps, assistantFixture, confirmCard, makeSettings, systemDeps } from '../../../tests/support/assistant-fixture.js';
-import { Store, count, type Actor, localAdministratorActor } from '../../core/server/index.js';
+import { Store, type Actor, localAdministratorActor } from '../../core/server/index.js';
 import { toolCatalog } from '../server/tool-catalog.js';
 import { builtinPluginFor } from '../server/plugins.js';
 import { AssistantExtraTools } from '../server/extra-tools.js';
@@ -21,7 +23,6 @@ import type { WorkflowContext } from '../server/order-import-state.js';
 import { field } from '../server/chat/result-fields.js';
 import { documentInboxTools } from '../server/tools/documents-inbox.js';
 import { resetPreview, systemBackup, systemCheck, systemStatus } from '../server/tools/system.js';
-import { productSchema } from '../../sales/shared/index.js';
 import type { AssistantAttachment } from '../shared/index.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
@@ -133,7 +134,7 @@ test('收件箱：手动添加文字和附件，不给内容就报错；列表�
     const attached = readAs(await tools.call('inbox.add', {}, context), {});
     assert.ok(attached.id);
     await assert.rejects(tools.call('inbox.add', {}, ctx()));
-    assert.equal(count(store.db, 'SELECT COUNT(*) FROM inbox_items'), 2);
+    assert.equal(inboxItemRows(store).length, 2);
     const long = '虚'.repeat(250);
     const added = readAs(await tools.call('inbox.add', { text: long }, ctx()), { id: z.number() });
     const readCtx = inboxReadContext(store);
@@ -152,7 +153,7 @@ test('收件箱：手动添加文字和附件，不给内容就报错；列表�
 test('唛头：挂到产品、从产品上移除；只影响唛头（聊天里这两件事都先出确认卡片，见 assistant-boundaries）', async () => {
   const store = new Store(':memory:');
   try {
-    const product = salesWrites(store).createProduct(productSchema.parse({ name: '虚构箱' }));
+    const product = businessBase(actor, store).product({ name: '虚构箱' });
     const { tools, context } = attachedFile(store, { name: '虚构唛头.png', ...pngInfo });
     const added = readAs(await tools.call('marks.add', { productId: product.id }, context), { id: z.number() });
     const service = new MarkService(store);

@@ -14,6 +14,7 @@ import { FinanceAllocations } from '../server/cash/allocations.js';
 import { FinanceCashAccounts } from '../server/cash/cash-accounts.js';
 import { one } from '../../core/server/index.js';
 import { invariantsWorld, maker, reviewer, sum } from './finance-invariants-fixture.js';
+import { movementRows } from '../../operations/tests/stock-changes-fixture.js';
 import { saveDoc } from '../../../tests/support/receive-fixture.js';
 
 type World = ReturnType<typeof invariantsWorld>;
@@ -264,8 +265,9 @@ function closeChecked(w: World, period: string, last: boolean) {
   w.costing.run(maker, { ...w.req(), period });
   w.post();
   for (const item of w.costing.list(maker, { period, pageSize: 200 }).rows) {
-    const movements = w.db.prepare('SELECT sum(delta_units) AS total FROM stock_movements WHERE item_id=? AND date<=?');
-    assert.equal(item.end_qty, movements.get(item.stock_id, endOfMonth(period))?.total);
+    const through = movementRows(w.store, { itemId: item.stock_id }).filter((m) => m.date <= endOfMonth(period));
+    assert.ok(through.length, '期末有数的库存品有流水');
+    assert.equal(item.end_qty, through.reduce((n, m) => n + m.delta_units, 0));
     assert.ok(Number(item.end_cents) >= 0);
   }
   w.closing.accrueTax(maker, { ...w.req(), period });

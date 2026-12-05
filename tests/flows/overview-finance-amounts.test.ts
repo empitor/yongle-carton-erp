@@ -12,7 +12,6 @@ import { quantityUnits } from '../../modules/core/shared/index.js';
 import { maker, physical, deliveryDoc } from '../finance/finance-fixture.js';
 import { flowFinance } from '../finance/finance-flow-fixture.js';
 import { shipOnDocDate } from '../support/ship-date.js';
-import { clerk } from '../support/flow-fixture.js';
 import { readAs } from '../support/read-result.js';
 
 const yuanToCents = (yuan: string) => Math.round(Number(yuan) * 100);
@@ -76,7 +75,7 @@ test('到货明细没写计价方式：照常核对入库，计价方式留空�
   try {
     const { f } = t;
     const size = { length: 1000, width: 800, dimensionUnit: 'mm' };
-    const board = f.ops.saveItem({ name: '虚构定尺纸板', kind: 'raw', unit: '张', ...size }, clerk);
+    const board = f.base.raw({ name: '虚构定尺纸板', ...size });
     const arrival = f.confirm('arrival', {
       supplierId: f.supplier.id,
       reference: '虚构送货单-没写计价方式',

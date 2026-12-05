@@ -1,15 +1,13 @@
 // 助手排查问题用的只读工具（history.records、ai.status、jobs.status、exports.list、settings.view、accounts.list，
 // 以及放开给超级管理员的系统状态）：直接调用各工具。机密扫描和第二批工具一起在 assistant-logs-web.test.ts，
 // guide.read 和使用说明页在 assistant-guide.test.ts。数据全是虚构的，库在内存里。
-import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { Store, type Actor } from '../../core/server/index.js';
-import { manualWrite } from '../../../tests/support/business-base-fixture.js';
+import { businessBase, manualWrite } from '../../../tests/support/business-base-fixture.js';
 import { setup as documentSetup } from '../../../tests/support/document-fixture.js';
-import { customerSchema } from '../../sales/shared/index.js';
 import { AssistantToolRegistry } from '../server/tool-registry.js';
 import type { ToolContext } from '../server/tools/context.js';
 import { field } from '../server/chat/result-fields.js';
@@ -30,7 +28,7 @@ const historyView = { 修改历史: listedRows };
 const lastCheck = z.looseObject({ 结果: z.string() });
 /** 和页面一样改一次客户名字（manualWrite 办完写修改记录） */
 function renamedCustomer(store: Store, who = staff) {
-  const c = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构客户原名' }));
+  const c = businessBase(who, store).customer({ name: '虚构客户原名' });
   manualWrite(store, { entity: 'customers', action: 'update', id: c.id, input: { ...c, name: '虚构客户新名' } }, who);
   return c;
 }

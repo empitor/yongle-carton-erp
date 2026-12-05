@@ -1,4 +1,3 @@
-import { rows } from '../support/table-rows.js';
 // 采购退货（modules/flow/server/arrival/returns.ts）：退货扣库存和已到货，撤销退货补回；挂账、编号、幂等、权限。内存库、虚构数据。
 import { pageActor } from '../support/actor-fixture.js';
 import assert from 'node:assert/strict';
@@ -10,8 +9,6 @@ import {
   Store,
   localAdministratorActor,
   AppError,
-  count,
-  one,
   parseStoredJson,
   type Actor,
 } from '../../modules/core/server/index.js';
@@ -26,6 +23,8 @@ import type { NextFunction, Request, Response } from 'express';
 import { AuthManager } from '../../modules/accounts/server/index.js';
 import { purchaseReturnDocumentSchema, purchaseReturnViewSchema } from '../../modules/flow/shared/index.js';
 import { errorMessage } from '../../modules/core/shared/index.js';
+import { flowChanges, forceReturnStatus, purchaseReturnRows, stripFlowDocumentKey } from '../../modules/flow/tests/flow-changes-fixture.js';
+import { movementRows, stockChanges } from '../../modules/operations/tests/stock-changes-fixture.js';
 
 // 全部是虚构数据，只用内存库或临时目录。
 const maker = pageActor({
@@ -41,12 +40,8 @@ const owner = () =>
 const failed = (status: number, pattern: RegExp) => (e: unknown) => e instanceof AppError && e.status === status && pattern.test(errorMessage(e));
 /** 撤销退货补回库存的那笔流水挂的采购明细 */
 const reversalMove = (s: Store, returnId: number) =>
-  one(
-    s.db,
-    rows.stock_movements.pick({ purchase_line_id: true }),
-    "SELECT purchase_line_id FROM stock_movements WHERE source_kind='purchase_return' AND source_id=? AND delta_units>0",
-    String(returnId),
-  ) ?? assert.fail('没有撤销退货补回库存的流水');
+  movementRows(s, { sourceKind: 'purchase_return' }).find((m) => m.source_id === String(returnId) && m.delta_units > 0) ??
+  assert.fail('没有撤销退货补回库存的流水');
 
 function fixture(quantities = ['10'], store = new Store(':memory:')) {
   const base = businessBase(maker, store),
@@ -122,14 +117,14 @@ test('失效到货上的退货：不再扣到货、到货不能再退，也不�
       items: [{ index: 0, lineId: f.purchase.lines[0].id, quantity: '8' }],
     });
     // 造出“退货仍有效、原到货已被更正替代”的状态（现在有退货时不让更正，先把退货临时标成已撤销再更正）
-    f.s.db.prepare("UPDATE purchase_returns SET status='reversed' WHERE id=?").run(r.id);
+    forceReturnStatus(f.s, r.id, 'reversed');
     const plan = previewCorrection(f.ops.store, 'flow-' + a.id, input(), maker);
     const corrected = applyCorrection(f.ops.store,
       'flow-' + a.id,
       { ...input(), previewDigest: plan.previewDigest, requestId: randomUUID() },
       maker,
     );
-    f.s.db.prepare("UPDATE purchase_returns SET status='confirmed' WHERE id=?").run(r.id);
+    forceReturnStatus(f.s, r.id, 'confirmed');
     assert.equal(f.received(), 8000, '替代到货 8 张，原到货上的旧退货不再重复扣');
     assert.equal(f.returns.returnable(Number(corrected.replacementFlowId)).lines[0].returnable, '8');
     assert.equal(f.returns.returnable(a.id).lines[0].returnable, '0', '失效到货不能再退');
@@ -166,7 +161,7 @@ test('采购明细删掉换新后，退货按到货单现在的明细挂账，�
     );
     const newLineId = edited.lines[0].id;
     assert.ok(newLineId > oldLineId, '删掉的明细编号不被新明细重用');
-    const row = one(f.s.db, rows.purchase_returns.pick({ document: true }), 'SELECT document FROM purchase_returns WHERE id=?', r.id);
+    const row = purchaseReturnRows(f.s).find((x) => x.id === r.id);
     assert.ok(row, '退货单在库里');
     const stored = parseStoredJson(purchaseReturnDocumentSchema, row.document, 'purchase_returns.document 第 ' + r.id + ' 行');
     assert.equal(stored.lines[0].purchaseLineId, null, '退货单里的旧明细编号已解除');
@@ -188,9 +183,7 @@ test('退货单里残留的旧明细编号不影响扣减和撤销，撤销按�
   try {
     const a = f.arrive([{ quantity: '10' }]);
     const r = f.ret(a.id, '3');
-    f.s.db
-      .prepare("UPDATE purchase_returns SET document=json_set(document,'$.lines[0].purchaseLineId',999) WHERE id=?")
-      .run(r.id);
+    flowChanges(f.s, maker).tamper('purchase_returns', r.id, '$.lines[0].purchaseLineId', 999);
     assert.equal(f.received(), 7000);
     f.returns.reverse(supervisor(), r.id, { version: r.version, reason: '虚构冲销' });
     const move = reversalMove(f.s, r.id);
@@ -250,11 +243,11 @@ test('退货不能让库存变负：到货 10 张、领用 8 张，退 3 张拦�
     const a = f.arrive([{ quantity: '10' }]);
     const it = f.ops.items(true, f.raw.id)[0];
     f.ops.move(f.raw.id, { expectedVersion: it.version, requestId: randomUUID(), action: 'out', quantity: '8', date: '2026-02-06', notes: '虚构领料', acknowledged: true }, maker);
-    const moves = count(f.s.db, 'SELECT count(*) n FROM stock_movements');
+    const moves = movementRows(f.s).length;
     assert.throws(() => f.ret(a.id, '3'), failed(409, /库存不足，不能退这么多：退货会让库存变成负数。/));
     assert.equal(f.balance(), 2000);
     assert.equal(f.returns.list(a.id).length, 0);
-    assert.equal(count(f.s.db, 'SELECT count(*) n FROM stock_movements'), moves);
+    assert.equal(movementRows(f.s).length, moves);
     assert.equal(f.received(), 10000);
   } finally {
     f.s.close();
@@ -276,7 +269,7 @@ test('只有有效的到货能退：已撤销、已被更正替代的到货单�
     f.flow.reverse(b.id, { version: f.flow.get(b.id).version, reason: '虚构登记重了', acknowledged: true }, supervisor());
     for (const id of [a.id, b.id])
       assert.throws(() => create(id, today()), failed(409, /只有已入库、没撤销的到货单可以退货。/));
-    assert.equal(count(f.s.db, 'SELECT count(*) n FROM purchase_returns'), 0);
+    assert.equal(purchaseReturnRows(f.s).length, 0);
   } finally {
     f.s.close();
   }
@@ -346,9 +339,18 @@ test('撤销退货后库存超过可保存上限时拦下', () => {
     const r = f.ret(a.id, '3');
     const before = f.balance(),
       delta = 999999999999 - before - 2000;
-    f.s.db
-      .prepare('INSERT INTO stock_movements(id,item_id,action,delta_units,before_units,after_units,source_kind,source_id,purchase_line_id,customer_order_id,date,notes,actor_id,actor_name,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .run(randomUUID(), f.raw.id, 'in', delta, before, before + delta, 'manual', null, null, null, '2026-02-09', '虚构大额盘盈', 'x', '虚构', new Date().toISOString());
+    stockChanges(f.s, maker).backdatedMovement({
+      id: randomUUID(),
+      item_id: f.raw.id,
+      action: 'in',
+      delta_units: delta,
+      before_units: before,
+      after_units: before + delta,
+      source_kind: 'manual',
+      date: '2026-02-09',
+      notes: '虚构大额盘盈',
+      created_at: new Date().toISOString(),
+    });
     assert.throws(
       () => f.returns.reverse(supervisor(), r.id, { version: r.version, reason: '虚构冲销' }),
       failed(409, /超出可保存范围/),
@@ -363,9 +365,7 @@ test('到货行没记实际入库数量时不可退，提示入库数量待核�
   const f = fixture();
   try {
     const a = f.arrive([{ quantity: '10' }]);
-    f.s.db
-      .prepare("UPDATE flow_documents SET document=json_remove(document,'$.lines[0].stockedQuantity') WHERE id=?")
-      .run(a.id);
+    stripFlowDocumentKey(f.s, a.id, '$.lines[0].stockedQuantity');
     const line = f.returns.returnable(a.id).lines[0];
     assert.equal(line.stocked, null);
     assert.equal(line.returnable, '0');

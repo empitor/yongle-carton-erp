@@ -1,7 +1,6 @@
 // 机器人设置库（modules/inbox/server/bots/settings.ts）、总管的视图和来源列表、设置接口 /api/inbox/bots
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID, scryptSync } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +12,8 @@ import { startHttp } from '../../../tests/support/http-fixture.js';
 import { BotSettings } from '../server/index.js';
 import { BotManager, inboxChannelList } from '../server/bots/manager.js';
 import { botChannels } from '../shared/index.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
+import { addAccount } from '../../accounts/tests/accounts-support-fixture.js';
 
 const SECRET = 'fictional-bot-secret-value';
 const protector = {
@@ -100,27 +101,16 @@ test('来源列表：手动添加和各家机器人；填好并启用才算配�
 });
 
 /** 账号库里直接加一个账号（虚构的名字和密码） */
-function addUser(authPath: string, name: string, password: string, role: string) {
-  const salt = 'fictional-salt-' + name;
-  const db = new DatabaseSync(authPath);
-  db.prepare('INSERT INTO users(id,name,salt,password_hash,permissions,role) VALUES(?,?,?,?,?,?)').run(
-    randomUUID(),
-    name,
-    salt,
-    scryptSync(password, salt, 64).toString('hex'),
-    JSON.stringify(['business:edit', 'import:execute']),
-    role,
-  );
-  db.close();
-}
+const addUser = (auth: AuthManager, name: string, password: string, role: string) =>
+  addAccount(auth.db, { name, password, permissions: ['business:edit', 'import:execute'], role });
 
 /** 设置接口那条用的整套服务：一个超级管理员、一个普通管理员，记下哪几家被重连 */
 async function botsHttp() {
   const dir = mkdtempSync(join(tmpdir(), 'erp-bots-http-'));
   const authPath = join(dir, 'users.sqlite');
   const auth = new AuthManager(authPath);
-  addUser(authPath, '虚构管理员', 'Fictional-Admin-2026', 'super_admin');
-  addUser(authPath, '虚构业务员', 'Fictional-Staff-2026', 'admin');
+  addUser(auth, '虚构管理员', 'Fictional-Admin-2026', 'super_admin');
+  addUser(auth, '虚构业务员', 'Fictional-Staff-2026', 'admin');
   const store = new Store(':memory:');
   const settings = new BotSettings(':memory:', protector);
   const bots = idleManager(settings);
@@ -131,18 +121,13 @@ async function botsHttp() {
     realRestart(channel);
   };
   const h = await startHttp(store, { auth, bots, admin: false });
-  const auditDocument = z.object({ document: z.string() });
   return {
     h,
     auth,
     restarted,
     post: (headers: Record<string, string>, channel: string, body: unknown) =>
       fetch(h.api + '/inbox/bots/' + channel, { method: 'POST', headers, body: JSON.stringify(body) }),
-    audits: () =>
-      store.db
-        .prepare("SELECT document FROM business_audit WHERE action='bot-settings' ORDER BY id")
-        .all()
-        .map((r) => auditDocument.parse(r).document),
+    audits: () => auditRows(store, { action: 'bot-settings' }).map((r) => r.document),
     close: async () => {
       bots.stop();
       await h.close();

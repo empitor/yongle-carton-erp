@@ -7,7 +7,9 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { Store, AppError, count, many, localAdministratorActor } from '../../modules/core/server/index.js';
+import { Store, AppError, localAdministratorActor } from '../../modules/core/server/index.js';
+import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
+import { flowDocumentExists } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { lifecycleForAssistant } from '../../modules/lifecycle/shared/index.js';
 import { customerSchema } from '../../modules/sales/shared/index.js';
@@ -25,7 +27,9 @@ const previewOf = z.object({ selection: lifecycleForAssistant.deletionSelection,
 /** 几个虚构客户（没有订单，删了不连带别的） */
 const customers = (f: { store: Store }, names: string[]) => names.map((name) => businessBase(actor, f.store).customer({ name }));
 const deletedCustomerAudits = (store: Store) =>
-  many(store.db, z.object({ id: z.number() }), "SELECT record_id AS id FROM business_audit WHERE action='delete' AND entity='customers' ORDER BY record_id").map((r) => r.id);
+  auditRows(store, { action: 'delete', entity: 'customers' })
+    .map((r) => Number(r.record_id))
+    .sort((a, b) => a - b);
 
 test('一次删三个客户：一张卡片，卡片上三条都在、写明删 3 个；人点了才删，三条都删、各留一条删除审计', async () => {
   const f = assistantFixture();
@@ -71,7 +75,7 @@ test('出卡片以后其中一条被人改了：确认时整张卡片作废，�
       (e: unknown) => e instanceof AppError && e.code === 'card-stale' && e.message.includes('虚构作废乙') && !e.message.includes('虚构作废甲'),
     );
     assert.equal(salesWrites(f.store).customers().length, 3, '一条都没删');
-    assert.equal(count(f.store.db, "SELECT COUNT(*) FROM business_audit WHERE action='delete'"), 0);
+    assert.equal(auditRows(f.store, { action: 'delete' }).length, 0);
     assert.equal(lastCard(f.manager.view(thread.id, who)).state, 'cancelled');
   } finally {
     f.close();
@@ -118,7 +122,7 @@ test('密码和页面批量删除一样：几张都是待核对的不用密码�
       stocked = arrival('虚构已入库');
     base.check(stocked);
     const who = superActor();
-    const exists = (id: number) => count(f.store.db, 'SELECT COUNT(*) FROM flow_documents WHERE id=?', id) === 1;
+    const exists = (id: number) => flowDocumentExists(f.store, id);
     const thread = f.manager.create(who);
     f.replies.push({ message: '', toolCalls: [{ name: 'records.delete', args: { module: 'arrivals', ids: drafts.map((d) => d.id) } }] });
     const draftCard = lastCard(await f.say(thread.id, '把这两张待入库的到货单删了', {}, who));

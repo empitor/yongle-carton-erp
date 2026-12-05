@@ -9,6 +9,7 @@ import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { businessBase, manualWrite } from '../../../tests/support/business-base-fixture.js';
 import { businessFixture } from '../../../tests/support/flow-fixture.js';
 import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 
 const actor = pageActor({ id: 'fictional-status-user', name: '虚构状态操作员', permissions: ['business:edit'], role: 'admin' as const });
 
@@ -46,7 +47,7 @@ test('客户、产品、订单列表和手工保存：直接调客户产品订�
     // 手工保存：在一个保存点里办，办完写审计；版本不对整笔不落库
     const saved = manualWrite(f.store, { entity: 'customers', action: 'update', id: f.customer.id, input: { ...f.customer, notes: '直接调' } }, f.actor);
     assert.equal(saved.notes, '直接调');
-    assert.ok(f.store.db.prepare("SELECT 1 FROM business_audit WHERE entity='customers' AND record_id=?").get(f.customer.id));
+    assert.ok(auditRows(f.store, { entity: 'customers', recordId: f.customer.id }).length);
     assert.throws(() => manualWrite(f.store, { entity: 'customers', action: 'update', id: f.customer.id, input: { ...f.customer, notes: '旧版本' } }, f.actor));
     assert.equal(salesWrites(f.store).customer(f.customer.id)?.notes, '直接调');
   } finally {

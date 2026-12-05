@@ -1,14 +1,12 @@
-import { rows } from '../support/table-rows.js';
 // 本机管理员改订单删掉明细时连带改单据（modules/flow/server/rules/order-edit-cascade.ts）：只挂这一行的送货单删掉、合送的去掉这一行，
 // 已出库那一行的出库留成“系统维护”的独立流水，已撤销的只改内容；流水和明细对不上的先拦下。
-import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 // 删除引擎要各模块登记的删除规则
 import '../../modules/import/server/index.js';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { many } from '../../modules/core/server/index.js';
-import { orderSchema } from '../../modules/sales/shared/index.js';
+import { dropMovements, revisionRows, tamperMovement } from '../../modules/operations/tests/stock-changes-fixture.js';
+import { flowDocumentRow } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { splitDeliveryFixture } from '../support/maintenance-fixture.js';
 import { orderOf, trackedOrderOf } from '../support/flow-fixture.js';
 
@@ -29,18 +27,10 @@ test('管理员改订单去掉一行：只挂这一行的送货单删掉、几�
       another = f.order([100]),
       otherOrder = deliver([line(another, another.lines[0], f.finished.id)]);
     // 另一张也订了第二种产品的订单：生产任务同时关联两张
-    const sameProduct = salesWrites(f.store).saveOrder(
-      orderSchema.parse({
-        customerId: f.customer.id,
-        orderDate: '2026-10-01',
-        deliveryDate: '2026-10-30',
-        status: '已确认',
-        lines: [{ productId: second.id, quantity: 50, unitPriceCents: 100 }],
-      }),
-    );
+    const sameProduct = f.base.order(f.customer, [{ productId: second.id, quantity: 50, unitPriceCents: 100 }]);
     const task = f.flow.save('task', { date: '2026-10-27', productId: second.id, quantity: '250', unit: '只', orderIds: [order.id, sameProduct.id] }, f.who);
     f.editOrder(order.id, { lines: [orderOf(f.store, order.id).lines[0]] });
-    assert.equal(f.store.db.prepare('SELECT 1 FROM flow_documents WHERE id=?').get(onlyDropped.id), undefined, '只挂这一行的送货单删掉');
+    assert.equal(flowDocumentRow(f.store, onlyDropped.id), undefined, '只挂这一行的送货单删掉');
     assert.deepEqual(f.flow.get(shared.id, 'delivery').lines.map((l) => l.orderLineId), [keep.id], '合送的只留下还在的那一行');
     assert.deepEqual(f.flow.get(otherOrder.id, 'delivery').lines, otherOrder.lines, '别的订单的送货单不动');
     assert.deepEqual(f.flow.get(task.id, 'task').orderIds, [sameProduct.id], '这种产品不在订单里了，生产任务不再关联它，另一张照旧');
@@ -126,9 +116,8 @@ test('改订单删掉明细：整张送货单都是被删的行，和只删其�
       );
       assert.equal(Number(after.customer_order_id), a.id, '独立流水还记着它原来的订单');
       assert.equal(Math.max(...f.moves().map((m) => Number(m.seq))), maxSeq, '没有新记流水');
-      const revisionRow = rows.stock_movement_revisions.pick({ movement_id: true, after_document: true });
       const revisionDocument = z.looseObject({ source_kind: z.string(), source_id: z.string().nullable() });
-      const revisions = many(f.store.db, revisionRow, 'SELECT movement_id,after_document FROM stock_movement_revisions ORDER BY id').map((r) => {
+      const revisions = revisionRows(f.store).map((r) => {
         assert.ok(r.after_document);
         const document = revisionDocument.parse(JSON.parse(r.after_document));
         return [r.movement_id, document.source_kind, document.source_id];
@@ -185,8 +174,8 @@ test('拆、减送货单行之前先核对流水和明细：流水被合并过�
       const a = f.order([100, 60]);
       const d = f.ship([{ order: a, line: 0 }, { order: a, line: 1, quantity: '60' }]);
       const [first, second] = f.moves().filter((m) => m.source_id === String(d.id));
-      f.store.db.prepare('DELETE FROM stock_movements WHERE id=?').run(second.id);
-      f.store.db.prepare('UPDATE stock_movements SET delta_units=-160000 WHERE id=?').run(first.id);
+      dropMovements(f.store, [String(second.id)]);
+      tamperMovement(f.store, String(first.id), { delta_units: -160000 });
       const snapshot = () => ({
         moves: f.moves(),
         lines: f.flow.get(d.id, 'delivery').lines.map((l) => [l.orderLineId, l.quantity]),
@@ -219,7 +208,7 @@ test('拆、减送货单行之前先核对流水和明细：流水被合并过�
       const d = f.ship([{ order: a, line: 0 }, { order: a, line: 1, quantity: '60' }, { order: b }]);
       const first = f.moves().find((m) => m.source_id === String(d.id));
       assert.ok(first);
-      f.store.db.prepare('UPDATE stock_movements SET delta_units=-90000 WHERE id=?').run(first.id);
+      tamperMovement(f.store, String(first.id), { delta_units: -90000 });
       const snapshot = () => ({
         moves: f.moves(),
         lines: f.flow.get(d.id, 'delivery').lines.map((l) => [l.orderLineId, l.quantity]),

@@ -1,6 +1,6 @@
 // 助手的会话内上下文：历史原样回放、前缀逐字节不变、太长时压成摘要、
 // 单个工具结果截到上限、卡片后来怎么样了、长期记忆的位置。用假 DeepSeek 记下每次请求，断言请求里带着什么；只用内存库和虚构数据。
-import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
@@ -8,7 +8,6 @@ import { estimateTokens } from '../server/chat/session-limits.js';
 import { capToolResult, pageHint } from '../server/chat/tool-result-cap.js';
 import { LONG_TERM_HEAD } from '../server/chat/long-term-memory.js';
 import type { AgentOptions } from '../server/chat/agent-config.js';
-import { customerSchema } from '../../sales/shared/index.js';
 import { field } from '../server/chat/result-fields.js';
 import { assistantFixture } from '../../../tests/support/assistant-fixture.js';
 import { messageText } from '../../../tests/support/fake-deepseek.js';
@@ -52,7 +51,7 @@ test('隔了几轮问“刚才那个再看看”：第一轮查到的编号和�
     answer('还是虚构客户甲，电话没填。'),
   ]);
   try {
-    salesWrites(f.store).createCustomer(customerSchema.parse({ name: '虚构客户甲' }));
+    businessBase(actor, f.store).customer({ name: '虚构客户甲' });
     await f.say('看一下客户编号1');
     await f.say('你好');
     await f.say('今天忙不忙');

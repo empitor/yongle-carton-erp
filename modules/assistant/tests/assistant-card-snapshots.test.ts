@@ -14,6 +14,7 @@ import { OrderBatchService } from '../../operations/server/index.js';
 import { FlowService } from '../../flow/server/index.js';
 import { autoConfirmAssistant } from '../../../tests/support/assistant-fixture.js';
 import { superActor } from '../../../tests/support/actor-fixture.js';
+import { purchaseReturnRows } from '../../flow/tests/flow-changes-fixture.js';
 
 type Line = { label: string; value: string };
 const shown = (plan: { label: string; summary?: Line[] }) => [plan.label, ...(plan.summary ?? []).map((l) => l.label + '：' + l.value)];
@@ -377,7 +378,7 @@ test('采购退货和撤销退货：卡片逐字不变', () => {
       '原因：虚构退货原因',
     ]);
     tools.commit(create, who, 'card');
-    const returned = numbered.extend({ version: z.number() }).parse(f.store.db.prepare('SELECT id,number,version FROM purchase_returns').get());
+    const returned = numbered.extend({ version: z.number() }).parse(purchaseReturnRows(f.store)[0]);
     // 采购退货的状态在修改历史那套里还没有叫法：卡片上写的是“有改动但列不出明细”那句
     const name = '采购退货 ' + returned.number;
     assert.deepEqual(shown(prepare('purchase_return.reverse', { id: returned.id, version: returned.version, reason: '虚构退错了' })), [

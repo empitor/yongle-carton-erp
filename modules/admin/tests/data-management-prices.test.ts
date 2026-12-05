@@ -2,11 +2,12 @@
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { productSchema, orderSchema } from '../../sales/shared/index.js';
+import { orderSchema } from '../../sales/shared/index.js';
 import { editableInput } from '../web/record-input.js';
 import { basics, command, firstResult } from '../../../tests/support/data-management-fixture.js';
 import { z } from 'zod';
 import { must } from '../../../tests/support/read-result.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 
 type Basics = ReturnType<typeof basics>;
 function findRecord<T extends { record: { id: number } }>(records: readonly T[], id: number): T {
@@ -23,7 +24,7 @@ const viaJson = (value: unknown) => z.record(z.string(), z.json()).parse(JSON.pa
 test('管理员直接编辑产品只改“分”：新价格生效，原来的四位精确价不会把它盖掉', () => {
   const f = basics();
   try {
-    let product = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构改价纸箱', priceExact: '1.2345' }));
+    let product = businessBase(f.who, f.store).product({ name: '虚构改价纸箱', priceExact: '1.2345' });
     const price = () => {
       product = must(salesWrites(f.store).product(product.id), '产品');
       return [product.priceCents, product.priceExact];
@@ -43,7 +44,7 @@ test('管理员直接编辑产品只改“分”：新价格生效，原来的�
 });
 
 function verifyWholeProductPricing(f: Basics) {
-  let product = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构整条改价纸箱', priceExact: '1.2345' }));
+  let product = businessBase(f.who, f.store).product({ name: '虚构整条改价纸箱', priceExact: '1.2345' });
   const price = () => {
     product = must(salesWrites(f.store).product(product.id), '产品');
     return [product.priceCents, product.priceExact];
@@ -145,7 +146,7 @@ test('数据管理只清空精确价：产品存成没定价（不是 0 元）�
   const f = basics();
   try {
     let n = 0;
-    const fresh = () => salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构清价纸箱' + ++n, priceExact: '1.2345' }));
+    const fresh = () => businessBase(f.who, f.store).product({ name: '虚构清价纸箱' + ++n, priceExact: '1.2345' });
     const price = (id: number) => {
       const p = must(salesWrites(f.store).product(id), '产品');
       return [p.priceCents, p.priceExact];
@@ -178,7 +179,7 @@ test('数据管理只清空精确价：产品存成没定价（不是 0 元）�
     f.service.execute(command('products', 'update', [p], { ...productInput(f, p.id), priceExact: null, priceCents: 0 }), f.who, 's');
     assert.deepEqual(price(p.id), [0, undefined]);
     // 定成 0 元的产品清空精确价：没定价
-    p = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构零元纸箱', priceExact: '0' }));
+    p = businessBase(f.who, f.store).product({ name: '虚构零元纸箱', priceExact: '0' });
     assert.deepEqual(price(p.id), [0, '0.0000']);
     f.service.execute(command('products', 'update', [p], { ...productInput(f, p.id), priceExact: '' }), f.who, 's');
     assert.deepEqual(price(p.id), [0, undefined]);

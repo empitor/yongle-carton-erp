@@ -2,15 +2,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { many, one } from '../../core/server/index.js';
+import { operationsReads } from '../../operations/server/index.js';
+import { tamperReceivedUnits } from '../../operations/tests/stock-changes-fixture.js';
 import { arrivalPurchaseIds, receiptEvents, syncReceivedUnits } from '../server/rules/receipt-events.js';
-import { rows } from '../../../tests/support/table-rows.js';
 import { clerk, flowFixture } from '../../../tests/support/flow-fixture.js';
 import { archiveDoc, orderedPurchase, saveDoc, withArrivalView } from '../../../tests/support/receive-fixture.js';
 
 function world() {
   const f = flowFixture();
-  const s2 = f.ops.saveSupplier({ name: '虚构供应商乙' }, clerk);
+  const s2 = f.base.supplier({ name: '虚构供应商乙' });
   const p1 = orderedPurchase(f, clerk),
     p2 = orderedPurchase({ ...f, supplier: s2 }, clerk, ['500']),
     p3 = orderedPurchase(f, clerk, ['200']);
@@ -36,10 +36,9 @@ test('只重算指定采购单的已到货：跨单到货算出两张采购单�
     assert.deepEqual(receiptEvents(w.store, undefined, { arrivalIds: [w.a3.id, w.a1.id] }).map((e) => e.flowId), [w.a1.id, w.a3.id]);
     assert.deepEqual(receiptEvents(w.store, undefined, { arrivalIds: [] }), []);
     // 已到货缓存（千分整数，明细按 p1、p2、p3 的顺序）：p1 = 100 + 20（归档不影响已到货）+ 10，待入库的不算；p2 = 30，取消的不算；p3 = 15
-    const cached = () =>
-      many(w.store.db, rows.purchase_lines.pick({ received_units: true }), 'SELECT received_units FROM purchase_lines ORDER BY id').map((r) => r.received_units);
+    const cached = () => operationsReads.purchaseLineReceived(w.store.db).map((r) => r.received_units);
     assert.deepEqual(cached(), [130000, 30000, 15000]);
-    w.store.db.prepare('UPDATE purchase_lines SET received_units=received_units+1000 WHERE purchase_id IN (?,?)').run(w.p1.purchase.id, w.p2.purchase.id);
+    tamperReceivedUnits(w.store, [w.p1.purchase.id, w.p2.purchase.id], 1000);
     syncReceivedUnits(w.store, false, [w.p1.purchase.id]);
     assert.deepEqual(cached(), [130000, 31000, 15000], '只修好 p1');
     syncReceivedUnits(w.store);
@@ -67,7 +66,7 @@ test('登记到货后用 syncReceivedUnits 现算的已到货缓存和登记写�
       clerk,
     ));
     syncReceivedUnits(f.store);
-    const cached = one(f.store.db, rows.purchase_lines.pick({ received_units: true }), 'SELECT received_units FROM purchase_lines WHERE id=?', line.id);
+    const cached = operationsReads.purchaseLineReceived(f.store.db).find((l) => l.id === line.id);
     assert.ok(cached);
     assert.equal(cached.received_units, 400000);
   } finally {

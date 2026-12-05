@@ -4,20 +4,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Store, AppError, localAdministratorActor } from '../../core/server/index.js';
-import { FlowService } from '../../flow/server/index.js';
-import { OperationsService } from '../../operations/server/index.js';
 import { AssistantToolRegistry } from '../server/tool-registry.js';
 import { autoConfirmAssistant, ctxOf, toolsOf } from '../../../tests/support/assistant-fixture.js';
 import { orderedPurchase } from '../../../tests/support/receive-fixture.js';
 import { actor, superActor } from '../../../tests/support/actor-fixture.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 
 test('助手按订货单登记到货：查采购、登记入库、核对到货记录各一步，和页面同一个服务，不另要确认；停用了不能执行，没有权限被拒', async () => {
   const a = autoConfirmAssistant();
   try {
-    const ops = new OperationsService(a.store),
-      flow = new FlowService(a.store);
-    const supplier = ops.saveSupplier({ name: '虚构春芳纸板厂' }, actor),
-      raw = ops.saveItem({ name: '虚构纸板', kind: 'raw', unit: '张' }, actor);
+    const base = businessBase(actor, a.store),
+      { ops, flow } = base;
+    const supplier = base.supplier({ name: '虚构春芳纸板厂' }),
+      raw = base.raw({ name: '虚构纸板' });
     const p = orderedPurchase({ store: a.store, ops, flow, supplier, raw }, actor, ['10000']);
     const batch = p.batch(),
       input = {

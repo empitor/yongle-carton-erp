@@ -2,31 +2,30 @@ import { z } from 'zod';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { OperationsService, OrderBatchService } from '../../operations/server/index.js';
-import { FlowService } from '../../flow/server/index.js';
+import { OrderBatchService } from '../../operations/server/index.js';
 import { BusinessDocuments } from '../../documents/server/index.js';
 import { AssistantToolRegistry } from '../server/tool-registry.js';
 import { quantityUnits } from '../../core/shared/index.js';
 import { autoConfirmAssistant, toolsOf } from '../../../tests/support/assistant-fixture.js';
-import { type Store, count } from '../../core/server/index.js';
+import { type Store } from '../../core/server/index.js';
 import { field } from '../server/chat/result-fields.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
+import { batchRows, clearBatches, isBatchAssembly } from '../../operations/tests/stock-changes-fixture.js';
 
 /** 改到货安排的结果：取出逐行的安排，其余键保留 */
 const scheduled = z.looseObject({ rows: z.array(z.looseObject({ schedule: z.array(z.looseObject({})) })) });
 
 /** 同一家供应商两张待订货采购单，同一种纸板（合并后一行）。 */
 function setup(store: Store) {
-  const ops = new OperationsService(store),
+  const base = businessBase(actor, store),
+    { ops, flow } = base,
     batches = new OrderBatchService(store),
-    flow = new FlowService(store),
     docs = new BusinessDocuments(store);
-  const supplier = ops.saveSupplier({ name: '虚构春芳纸板厂', contact: '', phone: '', address: '' }, actor);
-  const item = ops.saveItem(
-    { name: '虚构纸板A', kind: 'raw', unit: '张', length: 1000, width: 800, dimensionUnit: 'mm', material: 'K=A', flute: 'B' },
-    actor,
-  );
+  const supplier = base.supplier({ name: '虚构春芳纸板厂', contact: '', phone: '', address: '' });
+  const item = base.raw({ name: '虚构纸板A', length: 1000, width: 800, dimensionUnit: 'mm', material: 'K=A', flute: 'B' });
   const purchase = (quantity: string, orderDate: string) =>
     ops.savePurchase(
       {
@@ -204,10 +203,9 @@ test('以前订的采购单按 purchaseId 登记到货：生成方案（生成�
     // 模拟功能上线前订的采购单：已订货，但没有订货批次
     const current = f.ops.views.purchases(true, f.a.id)[0];
     f.ops.savePurchase({ ...current, status: '已订货', version: current.version }, actor, f.a.id);
-    fx.store.db.exec('DELETE FROM order_batch_purchases; DELETE FROM order_batches;');
-    const batches = () => count(fx.store.db, 'SELECT COUNT(*) n FROM order_batches');
-    const audits = () =>
-      count(fx.store.db, "SELECT COUNT(*) n FROM business_audit WHERE entity='order_batches'");
+    clearBatches(fx.store);
+    const batches = () => batchRows(fx.store).length;
+    const audits = () => auditRows(fx.store, { entity: 'order_batches' }).length;
     const auditsBefore = audits();
     const tools = toolsOf(fx.store);
     const args = { purchaseId: f.a.id, date: '2026-11-10', rows: [{ row: 1, quantity: '100', rejectedQuantity: '0' }], requestId: randomUUID() };
@@ -261,7 +259,7 @@ test('order_batch.list 先按供应商、采购单筛再组装，结果和全部
     assert.equal(all.length, 2);
     // 不先把全部待到货组装出来：按供应商、采购单在库里圈好，只组装圈出来的那几份
     const prepare = t.mock.method(fx.store.db, 'prepare');
-    const assembled = () => prepare.mock.calls.filter(({ arguments: [sql] }) => sql === 'SELECT * FROM order_batches WHERE id=?').length;
+    const assembled = () => prepare.mock.calls.filter(({ arguments: [sql] }) => isBatchAssembly(sql)).length;
     const bySupplier = readAs(tools.read('order_batch.list', { supplierId: f.supplier.id }, actor), { batches: z.array(z.looseObject({ id: z.unknown() })) }).batches;
     assert.deepEqual(bySupplier.map((b) => b.id), all.map((b) => b.id));
     prepare.mock.resetCalls();

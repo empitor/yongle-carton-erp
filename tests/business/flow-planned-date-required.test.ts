@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { Store } from '../../modules/core/server/index.js';
 import { accepts, rejects } from '../support/schema-fixture.js';
 import { flowFixture } from '../support/flow-fixture.js';
+import { flowDocumentRow } from '../../modules/flow/tests/flow-changes-fixture.js';
 
 test('保存生产任务、送货单时没写计划日：按单据日期补上，单据内容和计划日列都是这一天', () => {
   const f = flowFixture();
@@ -16,10 +17,9 @@ test('保存生产任务、送货单时没写计划日：按单据日期补上�
       customerId: f.customer.id,
       lines: [{ orderId: order.id, orderLineId: order.lines[0].id, stockId: f.finished.id, quantity: '10' }],
     });
-    const plannedColumn = f.store.db.prepare('SELECT planned_date FROM flow_documents WHERE id=?');
     assert.equal(f.flow.get(task.id, 'task').plannedDate, '2026-10-27');
     assert.equal(f.flow.get(delivery.id, 'delivery').plannedDate, '2026-10-27');
-    for (const id of [task.id, delivery.id]) assert.deepEqual({ ...plannedColumn.get(id) }, { planned_date: '2026-10-27' });
+    for (const id of [task.id, delivery.id]) assert.equal(flowDocumentRow(f.store, id)?.planned_date, '2026-10-27');
     const scheduled = f.task({ productId: f.product.id, quantity: '5', unit: '只', orderIds: [order.id], plannedDate: '2026-11-02' });
     assert.equal(f.flow.get(scheduled.id, 'task').plannedDate, '2026-11-02', '写了计划日的照写的存');
   } finally {

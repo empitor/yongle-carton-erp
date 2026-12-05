@@ -22,6 +22,8 @@ import { Pagination, TableRegion } from '../../modules/core/web/index.js';
 import { toolsOf } from '../support/assistant-fixture.js';
 import { stockIdsOfParty } from '../../modules/operations/server/index.js';
 import { OperationsService } from '../../modules/operations/server/index.js';
+import { archiveMarks, auditRows } from '../../modules/core/tests/core-support-fixture.js';
+import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { receiveLines } from '../support/receive-fixture.js';
 import { readAs } from '../support/read-result.js';
 import { catalogItems } from '../../src/palette-items.js';
@@ -188,9 +190,9 @@ function movementHistory() {
 
 /** 库里会被写的几张表和库存品的样子：查询前后要一模一样 */
 const tablesOf = (store: Store) => ({
-  movements: store.db.prepare('SELECT * FROM stock_movements ORDER BY rowid').all(),
-  audit: store.db.prepare('SELECT * FROM business_audit ORDER BY rowid').all(),
-  life: store.db.prepare('SELECT * FROM record_lifecycle ORDER BY rowid').all(),
+  movements: movementRows(store),
+  audit: auditRows(store),
+  life: archiveMarks(store),
   items: new OperationsService(store).items(),
 });
 

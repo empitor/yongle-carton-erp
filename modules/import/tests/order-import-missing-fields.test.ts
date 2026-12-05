@@ -1,6 +1,7 @@
 // 识别导入时原件缺项、币种、数量单位：没写的不编造，人民币各种写法和没写都按人民币，外币拒收要人改，
 // 金额对不上、超精度不导。规则在纯函数和服务层测，只留一条经请求走完核对、预览、正式导入。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -198,8 +199,9 @@ test('新建和已有档案都在预览前汇总所有缺项和错误，不重�
       assert.ok(w.draft, '有识别结果');
       const lineId = w.draft.lines[0].id;
       if (existing) {
-        const c = salesWrites(f.store).createCustomer(customerSchema.parse({ name: '币种兼容客户（虚构）' }));
-        const p = salesWrites(f.store).createProduct(productSchema.parse({ name: '缺项纸箱A（虚构）' }));
+        const base = businessBase(importer, f.store);
+        const c = base.customer({ name: '币种兼容客户（虚构）' });
+        const p = base.product({ name: '缺项纸箱A（虚构）' });
         w = { ...w, mapping: { customer: { mode: 'existing', id: c.id, version: c.version }, products: { [lineId]: { mode: 'existing', id: p.id, version: p.version } }, roundingPolicy: 'exact-cents' } };
       } else w = { ...w, mapping: { customer: { mode: 'new' }, products: { [lineId]: { mode: 'new' } }, roundingPolicy: 'exact-cents' } };
       const check = standardOrderDraft(f.store, w);

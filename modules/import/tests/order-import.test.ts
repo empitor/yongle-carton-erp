@@ -1,5 +1,7 @@
 // 订单识别：识别、核对修改、上传检查、接口权限（工作区并发、删除、正式导入在 order-import-workspace.test.ts）
 import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { flowChanges } from '../../flow/tests/flow-changes-fixture.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { z } from 'zod';
 import { test } from 'node:test';
@@ -150,9 +152,12 @@ test('导入文件默认识别订单；可切换为到货单并保留两种草�
     assert.ok(w.draft, '切换类型不得删除原订单草稿');
     // 关联的到货单要真在业务库里（不在的会被当成已删除、解除关联）
     const at = new Date().toISOString();
-    f.manager.options.store.db
-      .prepare("INSERT INTO flow_documents(id,kind,number,date,status,document,actor_id,actor_name,created_at,updated_at) VALUES(123,'arrival','DH-虚构-123','2026-11-01','draft','{\"lines\":[]}','虚构','虚构',?,?)")
-      .run(at, at);
+    flowChanges(f.manager.options.store, pageActor({ id: '虚构', name: '虚构', permissions: [] })).bare('arrival', 'draft', {
+      id: 123,
+      number: 'DH-虚构-123',
+      date: '2026-11-01',
+      at,
+    });
     w = f.manager.linkArrival(w.id, { expectedRevision: w.revision, docId: 123, sourceId: null });
     assert.equal(w.arrivalDocId, 123);
     const reopened = f.manager.get(w.id);
@@ -380,7 +385,9 @@ test('删除密钥后不外发；原件篡改拦截；工作区独立持久恢�
 test('识别接口要页面凭证、跨站请求被拒；没开正式导入时没有执行地址；识别全流程不改业务表、不外发业务档案', async () => {
   const f = await fixture(),
     store = new Store(':memory:');
-  salesWrites(store).createCustomer({ name: '保留的ERP虚构客户', contact: '', phone: '', address: '', notes: '' });
+  businessBase(pageActor({ id: 'test-actor', name: '验收', permissions: ['business:edit'] }), store).customer({
+    name: '保留的ERP虚构客户',
+  });
   const before = JSON.stringify(salesWrites(store).customers());
   const server = await listen(createApp(store, { aiSettings: f.settings, imports: f.manager, problems: testProblems() }));
   const base = server.origin + '/api/ai/imports';

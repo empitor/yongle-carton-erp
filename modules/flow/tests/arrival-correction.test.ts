@@ -1,4 +1,3 @@
-import { rows } from '../../../tests/support/table-rows.js';
 // 更正已入库的到货单（modules/flow/server/correction/arrival-correction.ts）：业务账号改每行的数量和验收数，撤销原单、另出替代单，流水只追加。
 // 本机管理员改单头、单价、增删行、换挂明细的在 arrival-correction-admin.test.ts。内存库、虚构数据。
 import { test } from 'node:test';
@@ -8,8 +7,10 @@ import { flowFixture, clerk, localAdmin } from '../../../tests/support/flow-fixt
 import { correctionFixture, ofKind, orderedPurchase } from '../../../tests/support/receive-fixture.js';
 import { documentCorrections } from '../server/index.js';
 import { flowActions } from '../server/index.js';
-import { AppError, count, one } from '../../core/server/index.js';
+import { AppError, count } from '../../core/server/index.js';
 import { errorMessage } from '../../core/shared/index.js';
+import { auditRows, databaseSnapshot } from '../../core/tests/core-support-fixture.js';
+import { batchRows, detachPurchaseFromBatch, movementRows, revisionRows } from '../../operations/tests/stock-changes-fixture.js';
 
 /** 出错是不是给人看的业务错误、状态码对得上 */
 const failed = (e: unknown, status: number) => e instanceof AppError && e.status === status;
@@ -56,10 +57,10 @@ test('数量改少：撤销原单、另出替代单，库存按净变化少 100�
         ['flow_reversal', String(f.arrivalId), -1000000],
       ],
     );
-    assert.equal(count(f.store.db, 'SELECT count(*) n FROM stock_movement_revisions'), 0);
+    assert.equal(revisionRows(f.store).length, 0);
     // 采购单、原到货单、替代单的修改历史各记一条（替代单的历史从这次更正开始，不是空的）
     assert.deepEqual(
-      f.store.db.prepare("SELECT entity,record_id FROM business_audit WHERE action='correct' ORDER BY id").all().map((r) => [r.entity, Number(r.record_id)]),
+      auditRows(f.store, { action: 'correct' }).map((r) => [r.entity, Number(r.record_id)]),
       [
         ['purchases', f.purchase.id],
         ['flow_arrival', f.arrivalId],
@@ -104,13 +105,13 @@ test('只改数量的更正不看订货单归属：没挂订货单的老到货�
     try {
       const batchId = Number(f.flow.get(f.arrivalId, 'arrival').orderBatchId);
       const version = () =>
-        one(f.store.db, rows.order_batches.pick({ version: true }), 'SELECT version FROM order_batches WHERE id=?', batchId)?.version ??
+        batchRows(f.store).find((b) => b.id === batchId)?.version ??
         assert.fail('订货单 ' + batchId + ' 读不到');
       if (make === '没挂订货单')
         f.store.db
           .prepare("UPDATE flow_documents SET order_batch_id=NULL,document=json_remove(document,'$.orderBatchId') WHERE id=?")
           .run(f.arrivalId);
-      else f.store.db.prepare('DELETE FROM order_batch_purchases WHERE purchase_id=?').run(f.purchase.id);
+      else detachPurchaseFromBatch(f.store, f.purchase.id);
       const before = version();
       const result = f.correct(f.arrivalId, [{ index: 0, quantity: '550' }]);
       assert.equal(f.current().lines[0].receivedQuantity, '550', make);
@@ -200,13 +201,7 @@ test('更正结果里的采购单、库存品是更正后读回的完整视图�
 test('更正写库失败（扣回原单那一步）整批回滚，库存、单据、采购单都不变；没有业务权限连方案都出不了', () => {
   const f = fixture('12');
   try {
-    const snapshot = () =>
-      Object.fromEntries(
-        ['stock_movements', 'flow_documents', 'flow_receipt_keys', 'purchase_lines', 'operation_requests', 'business_audit'].map((t) => [
-          t,
-          f.store.db.prepare('SELECT * FROM ' + t + ' ORDER BY rowid').all(),
-        ]),
-      );
+    const snapshot = () => databaseSnapshot(f.store);
     const lines = [{ index: 0, quantity: '9' }];
     assert.throws(() => documentCorrections.planCorrection(f.store, f.arrivalId, f.input(f.arrivalId, lines), { ...clerk, permissions: [] }), /权限/);
     const before = snapshot();
@@ -226,7 +221,7 @@ test('更正写库失败（扣回原单那一步）整批回滚，库存、单�
 test('原来有不合格或没全入库的行：改数量要把合格、不合格、实际入库写清；几种纸板各按净变化入库，零入库的行不出流水', () => {
   const f = flowFixture();
   try {
-    const glue = f.ops.saveItem({ name: '虚构衬板', kind: 'raw', unit: '张' }, clerk);
+    const glue = f.base.raw({ name: '虚构衬板' });
     const p = orderedPurchase(f, clerk, [[f.raw, '10000'], [glue, '10000']]);
     const arrival = p.receive(
       [
@@ -239,7 +234,7 @@ test('原来有不合格或没全入库的行：改数量要把合格、不合�
     const balances = () => [f.ops.balance(f.raw.id), f.ops.balance(glue.id)];
     assert.deepEqual([record().inspectionStatus, record().inventoryStatus], ['含不合格品', '部分入库']);
     assert.deepEqual(balances(), [4000000, 0]);
-    assert.equal(count(f.store.db, 'SELECT count(*) n FROM stock_movements'), 1, '零入库的行不出流水');
+    assert.equal(movementRows(f.store).length, 1, '零入库的行不出流水');
     const correct = (id: number, row: Record<string, string>) => {
       const v = { expectedVersion: f.flow.get(id).version, reason: '虚构验收更正', lines: [{ index: 0, ...row }, { index: 1, quantity: '1000' }] };
       const plan = documentCorrections.planCorrection(f.store, id, v, clerk);
@@ -299,7 +294,7 @@ test('一条完整的算例：登记 1000 → 更正成 900 → 用掉 880 以�
     // 四张到货单：前三张已撤销并各指向下一张，最后一张有效
     const chain = f.store.db.prepare("SELECT status,replaced_by IS NOT NULL AS replaced FROM flow_documents WHERE kind='arrival' ORDER BY id").all();
     assert.deepEqual(chain.map((d) => [d.status, Number(d.replaced)]), [['reversed', 1], ['reversed', 1], ['reversed', 1], ['confirmed', 0]]);
-    assert.equal(count(f.store.db, 'SELECT count(*) n FROM stock_movement_revisions'), 0);
+    assert.equal(revisionRows(f.store).length, 0);
   } finally {
     f.store.close();
   }

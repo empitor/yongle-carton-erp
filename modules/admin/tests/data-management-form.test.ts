@@ -1,4 +1,3 @@
-import { rows } from '../../../tests/support/table-rows.js';
 // 数据管理的编辑窗（src/admin）：新建时提示全是中文、每个字段有中文名、不露内部编号和英文代码、单价写法、订单的预估成本。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { test } from 'node:test';
@@ -6,7 +5,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { customerSchema, productSchema, orderSchema } from '../../sales/shared/index.js';
-import { OperationsService } from '../../operations/server/index.js';
 import { dataManagementFieldName } from '../shared/managed-fields.js';
 import { purchaseSchema, stockItemSchema, supplierSchema } from '../../operations/shared/index.js';
 import { arrivalSchema, deliverySchema, productionSchema, recordKinds, taskSchema } from '../../flow/shared/index.js';
@@ -15,7 +13,6 @@ import { dataManagementCommand } from '../web/data-api.js';
 import { RecordInputError, editableInput, submittedInput, valueAt } from '../web/record-input.js';
 import { buildRefs, refModules } from '../web/record-refs.js';
 import { ZodError, z } from 'zod';
-import { one } from '../../core/server/index.js';
 import DataManagementFields from '../web/DataManagementFields.js';
 import { fieldChoices, refOptions } from '../web/field-rules.js';
 import DataManagementRecordDialog from '../web/DataManagementRecordDialog.js';
@@ -25,6 +22,8 @@ import { basics, command, firstResult, shownError } from '../../../tests/support
 import { isJsonList, isJsonObject, type JsonObject } from '../web/record-types.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { must } from '../../../tests/support/read-result.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 
 const viaJsonList = (value: unknown) => z.array(z.record(z.string(), z.json())).parse(JSON.parse(JSON.stringify(value)));
 
@@ -172,8 +171,7 @@ const serverOrderCosts = (material: number) =>
 test('数据管理编辑窗不露内部编号和英文代码：关联字段的候选显示名称或单号，币种写人民币，金额按元填、存的还是分', () => {
   const f = basics();
   try {
-    const ops = new OperationsService(f.store);
-    const supplier = ops.saveSupplier({ name: '虚构候选供应商', contact: '虚构联系人' }, actor);
+    const supplier = businessBase(actor, f.store).supplier({ name: '虚构候选供应商', contact: '虚构联系人' });
     const lists = {
       customers: viaJsonList(f.service.list('customers', f.who).records.map((r) => r.record)),
       products: viaJsonList(f.service.list('products', f.who).records.map((r) => r.record)),
@@ -298,7 +296,7 @@ test('数据管理编辑窗：单价按全站写法显示、没改的交回原�
   try {
     const sent = dataManagementCommand({ requestId: randomUUID(), module: 'customers', action: 'archive', items: [{ id: f.customer.id, version: f.customer.version }] });
     f.service.execute(sent, f.who, 's');
-    const logged = one(f.store.db, rows.business_audit.pick({ source: true }), "SELECT source FROM business_audit WHERE entity='customers' AND action='archive' ORDER BY id DESC LIMIT 1");
+    const logged = auditRows(f.store, { entity: 'customers', action: 'archive' }).at(-1);
     assert.equal(logged?.source, AUDIT_SOURCE.dataManagement);
   } finally {
     f.store.close();
@@ -402,7 +400,7 @@ test('数据管理订单编辑窗：预估成本填得不对，原因写在那�
         e.message === '加工成本（元）：请填写有效金额；损耗成本（元）：请填写有效金额；其他成本（元）：请填写有效金额；估算依据：请说明估算依据',
     );
     // 失败的审计记的也是这句
-    const failed = one(f.store.db, rows.business_audit.pick({ document: true }), "SELECT document FROM business_audit WHERE action='failed-update' ORDER BY id DESC LIMIT 1");
+    const failed = auditRows(f.store, { action: 'failed-update' }).at(-1);
     assert.match(String(failed?.document), /加工成本（元）：请填写有效金额/);
     // 明细里的格子写第几行
     const line = command('orders', 'update', [record.record], { lines: [{ ...record.input.lines[0], quantity: -1 }] });
@@ -438,7 +436,7 @@ test('数据管理编辑产品：所属客户一格按编辑窗读的候选列�
 test('数据管理编辑没定客户的已有产品：编辑窗内容里有 customerId: null，“客户”一格在、能选客户', () => {
   const f = basics();
   try {
-    const free = salesWrites(f.store).createProduct(productSchema.parse({ name: '虚构没定客户的箱' }));
+    const free = businessBase(f.who, f.store).product({ name: '虚构没定客户的箱' });
     const listed = must(f.service.list('products', f.who).records.find((r) => r.record.id === free.id), '产品记录');
     const value = editableInput('products', viaJsonList([listed.input])[0]);
     assert.ok(Object.hasOwn(value, 'customerId'), '编辑窗内容里有客户这一项');

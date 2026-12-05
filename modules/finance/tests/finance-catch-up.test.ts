@@ -3,8 +3,8 @@
 import '../../flow/server/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { z } from 'zod';
-import { Store, ProblemLog, count, many } from '../../core/server/index.js';
+import { Store, ProblemLog, count } from '../../core/server/index.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 import { CATCH_UP_BATCHES, catchUp } from '../server/events/catch-up.js';
 import { readFinanceTool } from '../server/index.js';
 import { unseenSources } from '../server/events/events.js';
@@ -19,7 +19,6 @@ import { flowFinance } from '../../../tests/finance/finance-flow-fixture.js';
 
 /** 只能看财务的账号（只有财务查看权限） */
 const viewer = pageActor({ id: 'finance-viewer', name: '虚构只看财务', permissions: ['finance:view'] });
-const auditActors = z.object({ actor_id: z.string(), action: z.string() });
 const reversed = (s: Store, id: number) => businessChanges(s).reverse(id);
 
 test('有一张单据内容读不出来：别的照样同步，读取照常回答，结账拦下并写明是哪张；出错记录只记一次，修好后再补上', () => {
@@ -164,7 +163,7 @@ test('只能看财务的账号发起读取：补扫照样做，审计记发起�
     assert.equal(totalChanges(s), before, '没有财务权限的不补扫');
     catchUp(s, viewer, quietLog);
     const e = event(s, 1);
-    const audits = many(s.db, auditActors, "SELECT actor_id,action FROM business_audit WHERE entity='fin_events' AND record_id=?", e.id);
+    const audits = auditRows(s, { entity: 'fin_events', recordId: e.id }).map((r) => ({ actor_id: r.actor_id, action: r.action }));
     assert.deepEqual(audits, [{ actor_id: viewer.id, action: 'sync' }]);
     assert.equal(count(s.db, 'SELECT count(*) FROM fin_vouchers'), vouchers, '补扫不出凭证');
   } finally {

@@ -18,6 +18,7 @@ import { salesDeletion } from '../../sales/shared/index.js';
 import { toolsOf } from '../../../tests/support/assistant-fixture.js';
 import { saveDoc } from '../../../tests/support/receive-fixture.js';
 import { listingFixture, mergeIntoBatch, orderWithImports } from '../../../tests/support/delete-fixture.js';
+import { clearBatches } from '../../operations/tests/stock-changes-fixture.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { must } from '../../../tests/support/read-result.js';
 
@@ -49,18 +50,10 @@ function purchasing() {
         actor,
       );
     const [first, second, alone] = [buy(), buy(), buy()];
-    const batch = (number: string, purchases: number[]) => {
-      const id = Number(
-        store.db
-          .prepare("INSERT INTO order_batches(number,supplier_id,order_date,actor_id,actor_name,created_at,updated_at) VALUES(?,?,'2026-10-01','tester','虚构采购员','t','t')")
-          .run(number, supplier.id).lastInsertRowid,
-      );
-      for (const p of purchases) store.db.prepare('INSERT INTO order_batch_purchases(batch_id,purchase_id) VALUES(?,?)').run(id, p);
-    };
     // 已订货的采购单保存时各自有一张订货单：换成两张合一张、一张单独一张
-    store.db.exec('DELETE FROM order_batch_purchases; DELETE FROM order_batches;');
-    batch('DG-20261001-01', [first.id, second.id]);
-    batch(alone.number, [alone.id]);
+    clearBatches(store);
+    mergeIntoBatch(store, supplier.id, 'DG-20261001-01', [first, second], '2026-10-01');
+    mergeIntoBatch(store, supplier.id, alone.number, [alone], '2026-10-01');
     const saved = saveDoc(flow, 
       'arrival',
       {

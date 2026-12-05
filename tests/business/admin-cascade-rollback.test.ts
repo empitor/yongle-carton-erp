@@ -6,11 +6,7 @@ import { test } from 'node:test';
 import type { Store } from '../../modules/core/server/index.js';
 import { clerk, flowFixture, localAdmin } from '../support/flow-fixture.js';
 import { orderedPurchase } from '../support/receive-fixture.js';
-
-/** 连带会碰到的表，整张按写入顺序读出来 */
-const TABLES = ['purchases', 'purchase_lines', 'stock_items', 'flow_documents', 'flow_refs', 'stock_movements', 'stock_movement_revisions', 'business_audit', 'operation_requests'];
-const snapshot = (store: Store) =>
-  Object.fromEntries(TABLES.map((t) => [t, store.db.prepare('SELECT * FROM ' + t + ' ORDER BY rowid').all().map((r) => ({ ...r }))]));
+import { databaseSnapshot } from '../../modules/core/tests/core-support-fixture.js';
 
 /** 一张已订货、已到货 400 张的采购单（到货单挂在明细上、用着 f.raw） */
 function received() {
@@ -31,7 +27,7 @@ test('本机管理员改有到货的采购明细：解除到货关联的连带�
   const { f, p } = received();
   try {
     const cur = p.current(),
-      before = snapshot(f.store);
+      before = databaseSnapshot(f.store);
     failCascade(f.store);
     assert.throws(
       () =>
@@ -47,7 +43,7 @@ test('本机管理员改有到货的采购明细：解除到货关联的连带�
         ),
       /虚构的连带出错/,
     );
-    assert.deepEqual(snapshot(f.store), before);
+    assert.deepEqual(databaseSnapshot(f.store), before);
   } finally {
     f.store.close();
   }
@@ -57,10 +53,10 @@ test('本机管理员改被到货单用着的库存品：对齐单据的连带�
   const { f } = received();
   try {
     const item = f.ops.views.items(true, f.raw.id)[0],
-      before = snapshot(f.store);
+      before = databaseSnapshot(f.store);
     failCascade(f.store);
     assert.throws(() => f.ops.saveItem({ ...item, name: '虚构改名的纸板', version: item.version }, localAdmin(), item.id), /虚构的连带出错/);
-    assert.deepEqual(snapshot(f.store), before);
+    assert.deepEqual(databaseSnapshot(f.store), before);
   } finally {
     f.store.close();
   }

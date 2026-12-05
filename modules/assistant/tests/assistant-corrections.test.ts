@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { assistantFixture, confirmCard, lastCard } from '../../../tests/support/assistant-fixture.js';
 import { deliveryCorrectionSetup } from '../../../tests/support/delivery-correction-fixture.js';
 import { businessFixture } from '../../../tests/support/flow-fixture.js';
+import { movementRows } from '../../operations/tests/stock-changes-fixture.js';
 import { UNLISTED } from '../server/tools/card-summary.js';
 import { type Store, AppError, type Actor } from '../../core/server/index.js';
 import type { PlanCard } from '../shared/index.js';
@@ -169,7 +170,7 @@ test('改送货单的说明（flow.edit_info）：卡片逐项写改前改后，
 
 test('改完工单的批次备注（flow.edit_info）：卡片写明哪张完工单、备注改前改后；没点不改，点了才改，流水和批次数量不动', async (t) => {
   const { b, done, f } = completed(t);
-  const moves = () => b.store.db.prepare('SELECT * FROM stock_movements ORDER BY rowid').all();
+  const moves = () => movementRows(b.store);
   const batch = () => {
     const found = b.ops.stockItemBatches(b.finished.id).open.find((x) => x.documentId === done.id);
     assert.ok(found, '这张完工单的批次在');

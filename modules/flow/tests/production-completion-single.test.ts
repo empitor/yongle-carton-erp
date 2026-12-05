@@ -12,7 +12,7 @@ test('单张完工不用选成品库存：保存时按产品对应（没有就�
   const f = fixture();
   try {
     const [first, second] = f.tasks;
-    const other = f.ops.saveItem({ name: '虚构乙成品', kind: 'finished', unit: '只', productId: second.productId }, actor);
+    const other = f.base.finished({ id: second.productId }, { name: '虚构乙成品' });
     const save = (task: { id: number; productId: number }, patch: Record<string, unknown> = {}) =>
       f.flow.save(
         'production',

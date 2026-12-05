@@ -1,11 +1,13 @@
 import '../../shared/business-pages/index.js';
-import { rows as tableRows } from '../support/table-rows.js';
 // 登记到货（modules/flow/server/arrival/register-arrival.ts，唯一入口）和到货单的核对入库：入库、幂等、回滚、校验。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { count, many, one } from '../../modules/core/server/index.js';
+import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
+import { operationsReads } from '../../modules/operations/server/index.js';
+import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
+import { flowChanges, flowDocumentRow, receiptKeyRows } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { flowFixture, clerk, localAdmin } from '../support/flow-fixture.js';
 import { orderedPurchase, saveDoc, withArrivalView } from '../support/receive-fixture.js';
 import type { Actor } from '../../modules/core/server/index.js';
@@ -15,8 +17,7 @@ import { buildDashboard } from '../../modules/overview/server/index.js';
 
 function fixture(lines?: (string | [StockItemView, string])[]) {
   const f = flowFixture();
-  const moves = () =>
-    many(f.store.db, tableRows.stock_movements, 'SELECT * FROM stock_movements ORDER BY rowid');
+  const moves = () => movementRows(f.store);
   const arrivals = () => f.flow.list('arrival');
   return { ...f, ...orderedPurchase(f, clerk, lines), moves, arrivals, balance: () => f.ops.balance(f.raw.id) };
 }
@@ -49,7 +50,7 @@ test('登记到货：给采购单就按它的订货单登记，当场入库；�
     assert.equal(done.batch.rows[0].remainingUnits, 600000);
     assert.deepEqual(f.flow.arrivalRecords({ purchaseId: f.purchase.id }).map((r) => r.flowId), [done.arrival.id]);
     // 登记到货同步写好的已到货缓存
-    const cached = one(f.store.db, tableRows.purchase_lines.pick({ received_units: true }), 'SELECT received_units FROM purchase_lines WHERE id=?', line.id);
+    const cached = operationsReads.purchaseLineReceived(f.store.db).find((l) => l.id === line.id);
     assert.ok(cached);
     assert.equal(cached.received_units, 400000);
   } finally {
@@ -114,13 +115,13 @@ test('登记中途写库失败：整单回滚，不留半张到货单、不换�
   try {
     const input = f.input('5000', '虚构中断批次'),
       version = f.batch().version;
-    const audits = count(f.store.db, 'SELECT COUNT(*) n FROM business_audit');
+    const audits = auditRows(f.store).length;
     f.store.db.exec("CREATE TRIGGER reject_actual BEFORE UPDATE ON purchases BEGIN SELECT RAISE(ABORT,'fictional interrupted'); END");
     assert.throws(() => f.register(input), /fictional interrupted/);
     assert.equal(f.arrivals().length, 0);
     assert.equal(f.batch().version, version);
     assert.equal(f.moves().length, 0);
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM business_audit'), audits);
+    assert.equal(auditRows(f.store).length, audits);
     f.store.db.exec('DROP TRIGGER reject_actual');
     const done = f.register(input);
     assert.equal(f.register(input).arrival.id, done.arrival.id);
@@ -208,7 +209,7 @@ test('挂采购单的到货只能登记到货产生：通用保存带采购明�
       () => f.flow.save('arrival', { ...edited, orderBatchId: otherBatch, version: edited.version }, clerk, waiting.id),
       /到货明细的采购单不在这份订货单里|挂采购单的到货请在/,
     );
-    f.store.db.prepare("UPDATE flow_documents SET order_batch_id=?,document=json_set(document,'$.orderBatchId',?) WHERE id=?").run(otherBatch, otherBatch, waiting.id);
+    flowChanges(f.store, clerk).edit(waiting.id, '$.orderBatchId', otherBatch);
     assert.throws(() => f.flow.preview(waiting.id, clerk), /到货明细的采购单不在这份订货单里/);
     assert.equal(f.balance(), 0);
   } finally {
@@ -224,7 +225,7 @@ const looseArrival = (f: ReturnType<typeof fixture>, lines: unknown[], reference
 test('不挂采购单的到货：选的库存品规格不一致、数量和原文对不上没写原因都拒收；几种纸板一起收，一样的入已有的、不一样的新建，算不出面积的面积和金额留空', () => {
   const f = fixture();
   try {
-    const stock = f.ops.saveItem(board, clerk);
+    const stock = f.base.raw(board);
     const item = { ...board, kind: undefined };
     assert.throws(() => looseArrival(f, [{ stockId: stock.id, item: { ...item, length: 120 }, quantity: '10' }]), /不一致/);
     assert.throws(() => looseArrival(f, [{ stockId: stock.id, item, quantity: '10', statedQuantity: '12' }]), /差异原因/);
@@ -246,7 +247,7 @@ test('不挂采购单的到货：选的库存品规格不一致、数量和原�
 test('到货明细的单位：空、没写按“张”，单据和新建的库存品一致；别的单位拒收，不换算', () => {
   const f = fixture();
   try {
-    const stock = f.ops.saveItem(board, clerk);
+    const stock = f.base.raw(board);
     const { kind: _kind, unit: _unit, ...noUnit } = board;
     const draft = (item: Record<string, unknown>, stockId: number | null = stock.id) =>
       looseArrival(f, [{ stockId, item, quantity: '10', differenceReason: '虚构无采购单' }]);
@@ -256,7 +257,7 @@ test('到货明细的单位：空、没写按“张”，单据和新建的库�
     const d = draft({ ...noUnit, name: '虚构新纸板', length: 90, unit: '' }, null);
     const done = viewAs(f.base.check(d, {}, clerk), 'arrival');
     assert.equal(f.ops.items(true, Number(done.lines[0].stockId))[0].unit, '张');
-    const stored = one(f.store.db, tableRows.flow_documents.pick({ document: true }), 'SELECT document FROM flow_documents WHERE id=?', done.id);
+    const stored = flowDocumentRow(f.store, done.id);
     assert.ok(stored);
     const parsed = z
       .object({ lines: z.array(z.object({ item: z.object({ unit: z.string() }) })) })
@@ -311,7 +312,7 @@ test('核对入库时写库失败：整单回滚，没建出库存品、没占�
     f.store.db.exec('DROP TRIGGER fail_flow');
     assert.equal(items(), before);
     assert.equal(f.flow.get(d.id).status, 'draft');
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM flow_receipt_keys'), 0);
+    assert.equal(receiptKeyRows(f.store).length, 0);
   } finally {
     f.store.close();
   }
@@ -331,7 +332,7 @@ test('撤销到货：料被领用了不够扣时拦下（超级管理员也一�
     const version = f.current().version;
     reverse(clerk);
     assert.equal(f.current().lines[0].receivedQuantity, '0');
-    const actual = one(f.store.db, tableRows.purchase_lines.pick({ received_units: true }), 'SELECT received_units FROM purchase_lines WHERE id=?', f.purchase.lines[0].id);
+    const actual = operationsReads.purchaseLineReceived(f.store.db).find((l) => l.id === f.purchase.lines[0].id);
     assert.ok(actual);
     assert.equal(Number(actual.received_units), 0);
     assert.ok(f.current().version > version);

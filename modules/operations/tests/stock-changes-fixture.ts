@@ -1,8 +1,10 @@
 // 采购库存表主人夹具：为跨模块测试（如财务、删除、更正）构造库存流水与订货批次的读写与篡改。
-// 归表主人模块（modules/operations/tests/），封装 stock_movements / stock_movement_revisions / stock_items / purchase_lines / order_batches 的直接 SQL。
+// 归表主人模块（modules/operations/tests/），封装 stock_movements / stock_movement_revisions / stock_items / purchase_lines / order_batches / order_batch_purchases 的直接 SQL；
+// 别的模块的测试读流水、修订记录、库存品、订货单也经这里。
 import type { SQLOutputValue } from 'node:sqlite';
 import type { Actor, DeletionContext, Store } from '../../core/server/index.js';
-import { count, deletionOps } from '../../core/server/index.js';
+import { count, deletionOps, many, one } from '../../core/server/index.js';
+import { rows } from '../schema/rows.js';
 import { stockLedger } from '../server/index.js';
 
 const deletionContext = (who: Actor): DeletionContext => ({ actor: who, at: new Date().toISOString(), mark: {}, updated: () => [] });
@@ -119,4 +121,99 @@ export function listOrderedMovements(store: Store) {
 /** 库存流水修订记录总数 */
 export function countMovementRevisions(store: Store) {
   return count(store.db, 'SELECT count(*) FROM stock_movement_revisions');
+}
+
+/** 库存流水（stock_movements）全部列，按记流水的顺序（seq）；只要某一种来源或某个库存品的给条件。条数用 .length */
+export function movementRows(store: Store, filter: { sourceKind?: string; itemId?: number } = {}) {
+  return many(store.db, rows.stock_movements, 'SELECT * FROM stock_movements ORDER BY seq').filter(
+    (m) => (filter.sourceKind === undefined || m.source_kind === filter.sourceKind) && (filter.itemId === undefined || m.item_id === filter.itemId),
+  );
+}
+
+/** 一笔库存流水的全部列（按流水编号；没有就让测试失败） */
+export function movementRow(store: Store, id: string) {
+  const row = one(store.db, rows.stock_movements, 'SELECT * FROM stock_movements WHERE id=?', id);
+  if (!row) throw new Error('测试数据：没有流水 ' + id);
+  return row;
+}
+
+/** 有人直接改了库：改一笔流水的数量或备注，不留修订记录、不动库存品版本（区别于 stockChanges().reviseMovement） */
+export function tamperMovement(store: Store, id: string, patch: { delta_units?: number; notes?: string }) {
+  if (patch.delta_units != null) store.db.prepare('UPDATE stock_movements SET delta_units=? WHERE id=?').run(patch.delta_units, id);
+  if (patch.notes != null) store.db.prepare('UPDATE stock_movements SET notes=? WHERE id=?').run(patch.notes, id);
+}
+
+/** 有人直接改了库：删掉几笔流水，不走删除规则、不留修订记录（区别于 stockChanges().removeMovements） */
+export function dropMovements(store: Store, ids: readonly string[]) {
+  for (const id of ids) store.db.prepare('DELETE FROM stock_movements WHERE id=?').run(id);
+}
+
+/** 流水修订记录（stock_movement_revisions）全部列，按编号；只要某笔流水或某个库存品的给条件。条数用 .length */
+export function revisionRows(store: Store, filter: { movementId?: string; itemId?: number } = {}) {
+  return many(store.db, rows.stock_movement_revisions, 'SELECT * FROM stock_movement_revisions ORDER BY id').filter(
+    (r) => (filter.movementId === undefined || r.movement_id === filter.movementId) && (filter.itemId === undefined || r.item_id === filter.itemId),
+  );
+}
+
+/** 库存品那一行的全部列（含视图里没有的查重键 raw_key）；没有是 undefined（核对“删掉了”） */
+export const stockItemRow = (store: Store, id: number) => one(store.db, rows.stock_items, 'SELECT * FROM stock_items WHERE id=?', id);
+
+/** 订货单（order_batches）全部列，按编号；条数用 .length，到货安排 schedule 是 JSON 文字 */
+export const batchRows = (store: Store) => many(store.db, rows.order_batches, 'SELECT * FROM order_batches ORDER BY id');
+
+/** 订货单里有哪些采购单（order_batch_purchases），按订货单、采购单排 */
+export const batchLinks = (store: Store) =>
+  many(store.db, rows.order_batch_purchases, 'SELECT * FROM order_batch_purchases ORDER BY batch_id,purchase_id');
+
+/** 把采购单从它的订货单里去掉（订货单本身留着） */
+export function detachPurchaseFromBatch(store: Store, purchaseId: number) {
+  store.db.prepare('DELETE FROM order_batch_purchases WHERE purchase_id=?').run(purchaseId);
+}
+
+/** 清掉所有订货单和其中的采购单（已订货的采购单保存时各自有一张，测试要重新组合时先清） */
+export function clearBatches(store: Store) {
+  store.db.exec('DELETE FROM order_batch_purchases; DELETE FROM order_batches;');
+}
+
+/** 有人直接改了库：把几张采购单各条明细的已到货缓存（received_units，千分整数）加上 delta，模拟缓存和到货对不上 */
+export function tamperReceivedUnits(store: Store, purchaseIds: readonly number[], delta: number) {
+  for (const id of purchaseIds) store.db.prepare('UPDATE purchase_lines SET received_units=received_units+? WHERE purchase_id=?').run(delta, id);
+}
+
+/** 直接删订货单那一行（不走删除规则、不先拆开采购单）：给单据流转测“被到货单引用着的订货单删不掉”的外键 */
+export function deleteBatchRow(store: Store, batchId: number) {
+  store.db.prepare('DELETE FROM order_batches WHERE id=?').run(batchId);
+}
+
+/** 有人直接改了库：把一条采购明细的计划数量（quantity_units，千分整数）改掉，不动已到货、不加版本号 */
+export function tamperPlannedUnits(store: Store, lineId: number, quantityUnits: number) {
+  store.db.prepare('UPDATE purchase_lines SET quantity_units=? WHERE id=?').run(quantityUnits, lineId);
+}
+
+/**
+ * 有人直接改了库：把一张采购单全部明细的内容（purchase_lines.document）写成读不出来的文字，造“与本次读取无关的坏明细”。
+ * 库里有约束不让写坏内容，这里临时关掉约束检查来造，写完马上打开。
+ */
+export function corruptPurchaseLineDocuments(store: Store, purchaseId: number) {
+  store.db.exec('PRAGMA ignore_check_constraints=ON');
+  try {
+    store.db.prepare('UPDATE purchase_lines SET document=? WHERE purchase_id=?').run('not-json', purchaseId);
+  } finally {
+    store.db.exec('PRAGMA ignore_check_constraints=OFF');
+  }
+}
+
+/** 采购库存按编号组装一张订货单时发的那句读法（给监听 db.prepare 的测试数“组装了几份”）；读法改了只改这里 */
+export const isBatchAssembly = (sql: unknown) => sql === 'SELECT * FROM order_batches WHERE id=?';
+
+/**
+ * 造写入失败：同一张单据的第二笔冲回流水（flow_reversal）写入时报“fictional second reversal failed”，测撤销整单回滚；
+ * 返回去掉这个故障的函数
+ */
+export function failSecondReversalMovement(store: Store) {
+  store.db.exec(`CREATE TRIGGER fail_second_reversal BEFORE INSERT ON stock_movements
+    WHEN NEW.source_kind='flow_reversal' AND EXISTS (
+      SELECT 1 FROM stock_movements WHERE source_kind='flow_reversal' AND source_id=NEW.source_id
+    ) BEGIN SELECT RAISE(ABORT, 'fictional second reversal failed'); END;`);
+  return () => store.db.exec('DROP TRIGGER fail_second_reversal');
 }

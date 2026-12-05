@@ -5,18 +5,18 @@ import { trackedOrder, trackOrders } from '../../sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { Store } from '../../core/server/index.js';
 import { OperationsService } from '../../operations/server/index.js';
 import { OrderBatchService } from '../../operations/server/index.js';
 import { WarehouseDaily, flowActions } from '../../flow/server/index.js';
 import { withArrivalView } from '../../../tests/support/receive-fixture.js';
 import { buildWorkbench, buildToday } from '../server/workbench.js';
 import { relatedBusiness } from '../server/index.js';
-import { customerSchema, orderSchema, productSchema, salesForOperations } from '../../sales/shared/index.js';
+import { orderSchema, salesForOperations } from '../../sales/shared/index.js';
 import { deliveryCandidates } from '../../flow/shared/index.js';
 import { workbenchFixture } from '../../../tests/support/flow-fixture.js';
 import { shipOnDocDate } from '../../../tests/support/ship-date.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 
 const date = '2026-10-29';
 
@@ -65,10 +65,10 @@ test('工作台读取真实待办、跨日计划与当日实绩，读取及登�
 });
 
 test('今日队列把真实记录分到逾期、未排产、待下单和到货待登记', () => {
-  const store = new Store(':memory:'),
-    ops = new OperationsService(store),
-    customer = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构客户' })),
-    product = salesWrites(store).createProduct(productSchema.parse({ name: '虚构箱' }));
+  const base = businessBase(actor),
+    { store, ops } = base,
+    customer = base.customer({ name: '虚构客户' }),
+    product = base.product({ name: '虚构箱' });
   try {
     const order = (deliveryDate: string, status = '已确认') =>
       salesWrites(store).saveOrder(
@@ -83,7 +83,7 @@ test('今日队列把真实记录分到逾期、未排产、待下单和到货�
     const late = order('2026-11-01'),
       upcoming = order('2026-12-01');
     order('2026-11-01', '待确认');
-    const supplier = ops.saveSupplier({ name: '虚构供应商' }, actor);
+    const supplier = base.supplier({ name: '虚构供应商' });
     const purchase = (status: string, expectedDate: string) =>
       ops.savePurchase(
         {

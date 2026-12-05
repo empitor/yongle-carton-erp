@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { maker, fixture } from './finance-costing-fixture.js';
+import { obligationRow } from './finance-fixture.js';
 
 test('上月到票多调了 10 元，本月整张红冲或部分红冲：按累计暂估检查，本月成本照常算', () => {
   for (const [net, counter, end] of [
@@ -176,9 +177,7 @@ test('一张蓝票三批到货、两张红票：成本按蓝票累计分摊，�
     f.postDrafts();
     f.cost('2026-02');
     const costs = stocks.map((item) => f.row('2026-02', item.id).inCents);
-    const owed = payables.map((p) =>
-      Number(f.s.db.prepare('SELECT amount_cents FROM fin_obligations WHERE id=?').get(p)?.amount_cents),
-    );
+    const owed = payables.map((p) => obligationRow(f.s, p).amount_cents);
     assert.deepEqual(costs, [6667, 6666, 6667]);
     assert.deepEqual(costs, owed, '未税时每批的成本冲减和应付冲减相同');
     assert.equal(f.gl('1403', '2026-02'), 20000);

@@ -1,27 +1,22 @@
-import { rows } from '../support/table-rows.js';
 // 订货单的服务（modules/operations/server/batches.ts）：合并导出建批次、到货分几次登记、改到货安排、换供应商移出、删采购单时批次跟着改。
 // 合行、到货安排这些纯规则在 order-batch-rules.test.ts；合并导出和取号在 order-batch-export.test.ts。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import {
-  Store,
-  AppError,
-  count,
-  one as oneRow,
-  parseStoredJson,
-  localAdministratorActor,
-} from '../../modules/core/server/index.js';
+import { Store, AppError, parseStoredJson, localAdministratorActor } from '../../modules/core/server/index.js';
 import { purchaseNextSteps, storedScheduleEntrySchema } from '../../modules/operations/shared/index.js';
-import { OperationsService, OrderBatchService } from '../../modules/operations/server/index.js';
-import { FlowService } from '../../modules/flow/server/index.js';
+import { OrderBatchService } from '../../modules/operations/server/index.js';
 import { BusinessDocuments } from '../../modules/documents/server/index.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
 import { quantityUnits } from '../../modules/core/shared/index.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { withArrivalView } from '../support/receive-fixture.js';
 import { actor, superActor } from '../support/actor-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
+import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
+import { batchRows, mergeIntoBatch } from '../../modules/operations/tests/stock-changes-fixture.js';
+import { flowDocumentRow } from '../../modules/flow/tests/flow-changes-fixture.js';
 
 /** 移出订货单那条审计的内容：这里要看的几项（版本号前后原样取，整个对象比） */
 const detachAudit = z.object({
@@ -36,16 +31,13 @@ const detachAudit = z.object({
 
 function setup() {
   const store = new Store(':memory:'),
-    ops = new OperationsService(store),
-    flow = new FlowService(store),
+    base = businessBase(actor, store),
+    { ops, flow } = base,
     docs = new BusinessDocuments(store, async () => Buffer.from('虚构订货单文件')),
     batches = new OrderBatchService(store);
-  const supplier = ops.saveSupplier({ name: '虚构春芳纸板厂', contact: '虚构联系人', phone: '000', address: '' }, actor);
-  const other = ops.saveSupplier({ name: '虚构另一家纸板厂', contact: '', phone: '', address: '' }, actor);
-  const item = ops.saveItem(
-    { name: '虚构纸板A', kind: 'raw', unit: '张', length: 1000, width: 800, dimensionUnit: 'mm', specification: 'K=A B楞' },
-    actor,
-  );
+  const supplier = base.supplier({ name: '虚构春芳纸板厂', contact: '虚构联系人', phone: '000', address: '' });
+  const other = base.supplier({ name: '虚构另一家纸板厂', contact: '', phone: '', address: '' });
+  const item = base.raw({ name: '虚构纸板A', length: 1000, width: 800, dimensionUnit: 'mm', specification: 'K=A B楞' });
   const purchase = (quantity: string, orderDate: string, supplierId = supplier.id) =>
     ops.savePurchase(
       { supplierId, orderDate, expectedDate: null, status: '待订货', notes: '', lines: [{ ...item, stockItemId: item.id, quantity, unitPrice: '1.2', priceBasis: 'quantity' }] },
@@ -216,12 +208,12 @@ test('一次登记到货里同规格同名的新纸板只建一个库存品', as
   const batches = new OrderBatchService(f.store);
   const b = batches.create([p1.id, p2.id], clerk);
   f.ops.registerArrival({ batchId: b.id }, { expectedVersion: b.version, requestId: randomUUID(), date: '2026-10-27', rows: [{ key: b.rows[0].key, quantity: '150' }] }, clerk);
-  assert.equal(count(f.store.db, "SELECT COUNT(*) AS n FROM stock_items WHERE kind='raw' AND name='虚构五层板'"), 1);
+  assert.equal(f.ops.items(true).filter((i) => i.kind === 'raw' && i.name === '虚构五层板').length, 1);
 });
 
 test('采购单换供应商：移出原来那家的合并订货单、按新供应商另建；到货安排里只属于它的行一起去掉，版本号加一，打开着的安排窗口保存时提示刷新', async () => {
   const f = flowFixture();
-  const other = f.ops.saveSupplier({ name: '虚构供应商三' }, clerk);
+  const other = f.base.supplier({ name: '虚构供应商三' });
   const buy = (name: string, date: string) =>
     f.ops.savePurchase(
       { supplierId: f.supplier.id, orderDate: date, status: '待订货', lines: [{ name, unit: '张', stockItemId: f.raw.id, quantity: '100', priceBasis: 'quantity', unitPrice: '1' }] },
@@ -265,7 +257,7 @@ test('采购单换供应商：移出原来那家的合并订货单、按新供�
   assert.equal(after.version, opened.version + 1);
   // 以前移出后 B 的安排行留在库里（详情里看不到），打开着的窗口一保存就报“有一行不在这份订货单里”
   assert.deepEqual(after.schedule.map((e) => [e.rowKey, e.dueDate]), [[keyA, '2026-11-20']]);
-  const kept = oneRow(f.store.db, rows.order_batches.pick({ schedule: true }), 'SELECT schedule FROM order_batches WHERE id=?', b.id);
+  const kept = batchRows(f.store).find((r) => r.id === b.id);
   assert.ok(kept, '原来的订货单还在');
   const stored = parseStoredJson(z.array(storedScheduleEntrySchema), kept.schedule, 'order_batches.schedule');
   assert.deepEqual(stored.map((e) => e.rowKey), [keyA], '库里也没有孤立的安排行');
@@ -279,12 +271,7 @@ test('采购单换供应商：移出原来那家的合并订货单、按新供�
     (e: unknown) => e instanceof AppError && e.status === 409 && e.message === '订货单已更新，请刷新后再改。',
   );
   // 审计记下到货安排前后和版本号前后，和删除采购单时那条（auditBatchDetach）同一种写法
-  const detached = oneRow(
-    f.store.db,
-    rows.business_audit.pick({ document: true }),
-    "SELECT document FROM business_audit WHERE entity='order_batches' AND record_id=? AND action='detach' ORDER BY rowid DESC LIMIT 1",
-    b.id,
-  );
+  const detached = auditRows(f.store, { entity: 'order_batches', recordId: b.id, action: 'detach' }).at(-1);
   assert.ok(detached, '记了移出订货单的审计');
   const detail = detachAudit.parse(JSON.parse(detached.document));
   assert.equal(detail.purchaseId, pb.id);
@@ -310,7 +297,7 @@ function orderedWithArrival() {
     { expectedVersion: batch.version, requestId: randomUUID(), date: '2026-11-10', reference: '虚构送货单-删批次', rows: [{ key: batch.rows[0].key, quantity: '50' }] },
     actor,
   );
-  const batchCount = () => count(f.store.db, 'SELECT COUNT(*) AS n FROM order_batches');
+  const batchCount = () => batchRows(f.store).length;
   return { ...f, a, b, batch, arrivalId: withArrivalView(received).arrival.id, batchCount };
 }
 /** 删除时选中的那张采购单：编号和现在的版本号 */
@@ -351,13 +338,14 @@ test('删除采购单（本机维护）：从订货批次里去掉，批次空�
     '按批次登记的到货单解除批次',
   );
   assert.equal(f.batchCount(), 0, '不留空批次');
-  const extracted = oneRow(f.store.db, z.object({ b: z.unknown() }), "SELECT json_extract(document,'$.orderBatchId') AS b FROM flow_documents WHERE id=?", f.arrivalId);
-  assert.ok(extracted, '到货单还在');
-  assert.equal(extracted.b, null);
+  const arrivalRow = flowDocumentRow(f.store, f.arrivalId);
+  assert.ok(arrivalRow, '到货单还在');
+  const arrivalContent = z.record(z.string(), z.unknown()).parse(JSON.parse(arrivalRow.document));
+  assert.equal(arrivalContent.orderBatchId ?? null, null);
   // 批次是到货单上的外键列：列置空，单据内容里去掉这个键（不是写成 null，否则管理员再编辑这张到货单时校验不过）
   assert.deepEqual(
-    { ...f.store.db.prepare("SELECT order_batch_id,json_type(document,'$.orderBatchId') AS inDocument FROM flow_documents WHERE id=?").get(f.arrivalId) },
-    { order_batch_id: null, inDocument: null },
+    { order_batch_id: arrivalRow.order_batch_id, inDocument: 'orderBatchId' in arrivalContent },
+    { order_batch_id: null, inDocument: false },
   );
   assert.deepEqual(
     second.impact.find((r) => r.table === 'flow_documents' && r.id === f.arrivalId)?.fields,
@@ -395,15 +383,13 @@ test('删除采购单（不在本机的超级管理员模式）：和本机同�
   assert.deepEqual(f.batches.view(batch.id).purchases.map((p) => p.id), [b.id]);
   const second = del('purchases', currentPurchase(f, b.id));
   assert.ok(second.impact.some((r) => r.table === 'order_batches' && r.action === 'delete' && r.name === batch.number));
-  assert.equal(f.store.db.prepare('SELECT 1 FROM order_batches').get(), undefined);
+  assert.equal(batchRows(f.store).length, 0);
   // 名下留着空批次的供应商：删供应商时空批次一起删，不被它拦下
   const other = f.ops.suppliers(true, f.other.id)[0];
-  f.store.db
-    .prepare("INSERT INTO order_batches(number,supplier_id,order_date,actor_id,actor_name,created_at,updated_at) VALUES('虚构空批次',?,'2026-11-01','x','x','t','t')")
-    .run(other.id);
+  mergeIntoBatch(f.store, other.id, '虚构空批次', []);
   const supplierPlan = del('suppliers', { id: other.id, version: other.version });
   assert.ok(supplierPlan.impact.some((r) => r.table === 'order_batches' && r.name === '虚构空批次'));
   assert.equal(f.ops.suppliers(true, other.id).length, 0);
-  assert.equal(f.store.db.prepare('SELECT 1 FROM order_batches').get(), undefined);
+  assert.equal(batchRows(f.store).length, 0);
   assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
 });

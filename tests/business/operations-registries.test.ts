@@ -9,6 +9,7 @@ import type { FlowService } from '../../modules/flow/server/index.js';
 import { operationsRegistry, type OperationsService } from '../../modules/operations/server/index.js';
 import { clerk, flowFixture } from '../support/flow-fixture.js';
 import { orderedPurchase, withArrivalView } from '../support/receive-fixture.js';
+import { databaseSnapshot } from '../../modules/core/tests/core-support-fixture.js';
 
 type IsolatedRun = (loadFlow: () => Promise<typeof FlowService>, Ops: typeof OperationsService, ErrorType: typeof AppError) => Promise<void>;
 
@@ -37,15 +38,9 @@ async function withIsolatedOperations(run: IsolatedRun) {
   }
 }
 
+/** 写库次数和整库每张表的全部行：拒绝的读写一行都不能写 */
 function databaseState(store: Store) {
-  const tables = [
-    'suppliers', 'purchases', 'purchase_lines', 'stock_items', 'stock_movements', 'stock_movement_revisions',
-    'order_batches', 'order_batch_purchases', 'flow_documents', 'flow_refs', 'business_audit', 'operation_requests',
-  ];
-  return {
-    changes: store.db.prepare('SELECT total_changes()').get(),
-    tables: Object.fromEntries(tables.map((table) => [table, store.db.prepare('SELECT * FROM ' + table).all()])),
-  };
+  return { changes: store.db.prepare('SELECT total_changes()').get(), tables: databaseSnapshot(store) };
 }
 
 test('缺单据流转登记时依赖单据事实的读写报 500，装配后可改排程、登记到货并回读完整视图', async () => {

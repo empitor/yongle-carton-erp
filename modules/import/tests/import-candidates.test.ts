@@ -16,6 +16,7 @@ import { standardOrderDraft } from '../server/standard-order.js';
 import { salesForAssistant } from '../../sales/shared/index.js';
 import { workflowAnalysis } from '../../../tests/support/assistant-workflow-fixture.js';
 import { workspaceRecord } from '../../../tests/support/import-fixtures.js';
+import { markArchived } from '../../core/tests/core-support-fixture.js';
 
 type Line = OrderDraft['lines'][number];
 type Values = Partial<Record<LineField, string | null>>;
@@ -71,9 +72,7 @@ test('客户完全一致或只差排版唯一解析，同名及唯一相似均�
     assert.equal(same.state, 'ambiguous');
     assert.deepEqual(new Set(same.candidates.map((x) => x.id)), new Set([c.id, twin.id]));
     const archived = salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构归档客户有限公司' }));
-    store.db
-      .prepare('INSERT INTO record_lifecycle(entity,record_id,archived_at,actor_id) VALUES(?,?,?,?)')
-      .run('customers', archived.id, '2026-11-01T00:00:00.000Z', 'fictional-user');
+    markArchived(store, 'customers', archived.id, { id: 'fictional-user' }, '2026-11-01T00:00:00.000Z');
     assert.equal(resolveImportCustomer(store, archived.name).state, 'archived');
   } finally {
     store.close();

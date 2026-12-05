@@ -18,6 +18,7 @@ import { operationsForAssistant } from '../../operations/shared/index.js';
 import { recordStatusActions } from '../../sales/shared/index.js';
 import { overviewForAssistant } from '../shared/index.js';
 import { AUDIT_SOURCE } from '../../core/shared/index.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 import { HISTORY_UNKNOWN, type HistoryView } from '../shared/record-history.js';
 import { historyActionNames } from '../shared/history-fields.js';
 import { HistoryList } from '../web/RecordContext.js';
@@ -388,12 +389,12 @@ test('数据管理改单据（新建、改内容、确认、撤销、取消、�
     // 失败的那次也记审计，挂在同一个名字上，但不挂在某张单据上（不进修改历史）
     assert.throws(() => run('confirm', [flow.get(other.id)]));
     assert.deepEqual(
-      store.db.prepare('SELECT DISTINCT entity FROM business_audit WHERE source=?').all(AUDIT_SOURCE.dataManagement).map((r) => r.entity),
+      [...new Set(auditRows(store, { source: AUDIT_SOURCE.dataManagement }).map((r) => r.entity))],
       ['flow_task'],
       '数据管理对单据记的审计统一挂在 flow_<模块> 上',
     );
     assert.deepEqual(
-      store.db.prepare("SELECT entity,record_id FROM business_audit WHERE action='failed-confirm'").all().map((r) => [r.entity, r.record_id]),
+      auditRows(store, { action: 'failed-confirm' }).map((r) => [r.entity, r.record_id]),
       [['flow_task', null]],
     );
     /** 数据管理记的那几条（带原因的那条比下层服务记的晚、排在前面），按动作取出要显示的样子 */

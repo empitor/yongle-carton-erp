@@ -16,6 +16,8 @@ import {
 import { SCHEMA_LATEST } from '../../modules/core/schema/index.js';
 import { snapshotForUpgrade } from '../../modules/core/schema/upgrade.js';
 import { alterBackupDatabase, versionOf } from '../support/backup-fixture.js';
+import { businessBase } from '../support/business-base-fixture.js';
+import { actor } from '../support/actor-fixture.js';
 
 /** 在临时目录里起命令行维护脚本（server/maintenance.ts）；env 把业务库、备份目录这些指进临时目录 */
 const runner =
@@ -44,13 +46,13 @@ test('备份和恢复演练：数据可恢复，旧库保留，运行中恢复�
   const run = runner(dir, { DB_PATH: dbPath, LOCALAPPDATA: dir, ERP_BACKUP_DIR: join(dir, 'backups') });
   try {
     let store = new Store(dbPath);
-    salesWrites(store).createCustomer({ name: '备份前虚构客户', contact: '', phone: '', address: '', notes: '' });
+    businessBase(actor, store).customer({ name: '备份前虚构客户' });
     store.close();
     const backup = run('backup');
     assert.equal(backup.status, 0, backup.stderr + backup.stdout);
     const file = join(dir, 'backups', readdirSync(join(dir, 'backups'))[0]);
     store = new Store(dbPath);
-    salesWrites(store).createCustomer({ name: '备份后虚构客户', contact: '', phone: '', address: '', notes: '' });
+    businessBase(actor, store).customer({ name: '备份后虚构客户' });
     store.close();
     const unlock = acquireLock(dbPath);
     try {
@@ -82,7 +84,7 @@ test('命令行遇到 0.9.0 以前的库：restore 在动文件之前拒绝并�
     dbPath = join(dir, 'data', 'erp.sqlite');
   try {
     const store = new Store(dbPath);
-    salesWrites(store).createCustomer({ name: '现在的虚构客户', contact: '', phone: '', address: '', notes: '' });
+    businessBase(actor, store).customer({ name: '现在的虚构客户' });
     store.close();
     // 0.9.0 以前的库的样子：没有本系统的标识，版本记录只有两列、到第 19 版
     const legacy = join(dir, 'legacy.sqlite');
@@ -117,7 +119,7 @@ test('命令行备份和恢复整份备份：清单记着各配置库的版本�
   const database = fakeConfigDatabase;
   try {
     const store = new Store(dbPath);
-    salesWrites(store).createCustomer({ name: '备份前虚构客户', contact: '', phone: '', address: '', notes: '' });
+    businessBase(actor, store).customer({ name: '备份前虚构客户' });
     store.close();
     // 各库按当前程序的版本造：账号库、机器人设置库第 1 版，助手工具设置、提示词库、AI 设置库第 2 版，AI 识别工作区第 3 版
     const latest: Record<string, number> = {
@@ -251,7 +253,7 @@ test('命令行单文件恢复：WAL 模式的文件（直接复制出来的业�
   const leftovers = () => readdirSync(dataDir).filter((name) => /\.restore-|-wal$|-shm$|-journal$/.test(name));
   try {
     const store = new Store(dbPath);
-    salesWrites(store).createCustomer({ name: '单文件恢复虚构客户', contact: '', phone: '', address: '', notes: '' });
+    businessBase(actor, store).customer({ name: '单文件恢复虚构客户' });
     store.close();
     // 格式正确的单个文件：完整备份里的业务库副本
     const made = run('backup');
@@ -333,11 +335,11 @@ test('程序自动拍的快照（删除前、初始化前、升级前）都是�
   };
   try {
     const store = new Store(dbPath);
-    salesWrites(store).createCustomer({ name: '快照前虚构客户甲', contact: '', phone: '', address: '', notes: '' });
+    businessBase(actor, store).customer({ name: '快照前虚构客户甲' });
     // 删除、初始化前拍的快照
     const destructive = snapshotBeforeDestructive(store, 'delete');
     assert.ok(destructive);
-    salesWrites(store).createCustomer({ name: '快照后虚构客户乙', contact: '', phone: '', address: '', notes: '' });
+    businessBase(actor, store).customer({ name: '快照后虚构客户乙' });
     store.close();
     // 升级前拍的快照（和 openBusinessDatabase 升级前用的是同一个函数）
     const upgrade = snapshotForUpgrade(dbPath, SCHEMA_LATEST, SCHEMA_LATEST + 1);

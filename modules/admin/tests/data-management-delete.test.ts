@@ -11,8 +11,9 @@ import { DatabaseDeleteDialog } from '../../lifecycle/web/pages.js';
 import { SlotProvider } from '../../core/web/index.js';
 import { AUDIT_SOURCE } from '../../core/shared/index.js';
 import { customerSchema } from '../../sales/shared/index.js';
-import { AppError, count } from '../../core/server/index.js';
+import { AppError } from '../../core/server/index.js';
 import { basics, command } from '../../../tests/support/data-management-fixture.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 
 const noop = () => {};
 
@@ -26,7 +27,7 @@ test('数据管理命令收到删除：说一句中文“删除请用删除功�
       (e: unknown) => e instanceof AppError && e.status === 400 && /删除请用删除功能/.test(e.message) && !/[A-Za-z]/.test(e.message),
     );
     assert.ok(sales(f.store).order(row.id, true), '订单还在');
-    assert.equal(count(f.store.db, "SELECT COUNT(*) FROM business_audit WHERE action='delete'"), 0);
+    assert.equal(auditRows(f.store, { action: 'delete' }).length, 0);
   } finally {
     f.store.close();
   }

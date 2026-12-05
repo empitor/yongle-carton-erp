@@ -1,5 +1,6 @@
 // 订单识别工作区：并发和过期修订、多文件隔离、删除和取消、客户产品关联、同一原件同时正式导入、后台识别
 import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +9,6 @@ import { randomUUID } from 'node:crypto';
 import { localAdministratorActor, Store, AppError, count } from '../../core/server/index.js';
 import { docxFixture, imageFixture } from '../../../tests/support/import-fixtures.js';
 import { ImportExecutionService } from '../server/index.js';
-import { customerSchema, productSchema } from '../../sales/shared/index.js';
 import { filledForm, fixture, holdModel, importWorkspace, recognized, tempDir, testImports } from '../../../tests/support/order-import-fixture.js';
 import { httpError } from '../../../tests/support/fake-deepseek.js';
 
@@ -230,9 +230,10 @@ test('同一原件两份工作区同时正式导入：只成一张订单、台�
     store = new Store(':memory:'),
     f = importWorkspace(() => ({ header, lines: [line], warnings: [] }), { store, archiveDirectory: archive.dir }),
     actor = pageActor({ id: 'tester', name: '虚构业务员', permissions: ['business:edit', 'import:execute'] });
-  salesWrites(store).createCustomer(customerSchema.parse({ name: header.buyerName }));
+  const records = businessBase(actor, store);
+  records.customer({ name: header.buyerName });
   const { productName: _name, specification: _spec, quantity: _q, unit: _u, unitPrice: _p, ...size } = line;
-  salesWrites(store).createProduct(productSchema.parse({ name: line.productName, ...size, length: 300, width: 200, height: 150 }));
+  records.product({ name: line.productName, ...size, length: 300, width: 200, height: 150 });
   const manager = f.manager,
     service = new ImportExecutionService(store, manager);
   try {

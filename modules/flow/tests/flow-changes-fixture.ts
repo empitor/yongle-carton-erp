@@ -1,8 +1,9 @@
 // 单据流转表主人夹具：为跨模块测试（如财务）构造已确认单据、改内容、撤销、删除、采购退货与损坏内容。
-// 归表主人模块（modules/flow/tests/），封装 flow_documents / purchase_returns 的直接 SQL 和 document-store 写入。
+// 归表主人模块（modules/flow/tests/），封装 flow_documents / flow_refs / flow_sources / flow_receipt_keys / purchase_returns 的直接 SQL 和 document-store 写入；
+// 别的模块的测试读单据行、关联、原件、退货也经这里。
 import type { SQLOutputValue } from 'node:sqlite';
 import type { Actor, DeletionContext, Store } from '../../core/server/index.js';
-import { deletionOps, nextAutoId, one } from '../../core/server/index.js';
+import { deletionOps, many, nextAutoId, one } from '../../core/server/index.js';
 import '../server/index.js';
 import { flowColumns, writeFlowDocument } from '../server/documents/document-store.js';
 import { documentOf, storedDocument } from '../server/documents/read.js';
@@ -67,6 +68,22 @@ export function flowChanges(store: Store, who: Actor) {
     /** 整份换掉单据内容（按库里的单据结构核对），经 document-store 写回，版本号加一 */
     rewrite(id: number, content: Record<string, unknown>) {
       writeFlowDocument(store, id, checked(storedDocument(store, id).kind, content));
+    },
+    /**
+     * 只要库里有这么一张单据（给识别导入、收件箱这类只看单据编号和状态的测试）：内容不按单据结构核对，默认 {"lines":[]}；
+     * 计划日列取内容里的 plannedDate。可指定编号、单号、日期，返回单据编号。
+     */
+    bare(kind: FlowKind, status: string, options: { id?: number; number?: string; date?: string; document?: unknown; at?: string } = {}) {
+      const id = options.id ?? nextAutoId(store.db, 'flow_documents'),
+        at = options.at ?? new Date().toISOString(),
+        document = JSON.stringify(options.document ?? { lines: [] });
+      store.db
+        .prepare(
+          `INSERT INTO flow_documents(id,kind,number,date,status,planned_date,document,actor_id,actor_name,created_at,updated_at)
+          VALUES(?,?,?,?,?,json_extract(?,'$.plannedDate'),?,?,?,?,?)`,
+        )
+        .run(id, kind, options.number ?? 'FICT-' + id, options.date ?? '2026-11-01', status, document, document, who.id, who.name, at, at);
+      return id;
     },
     /** 单据撤销了：只改状态和版本（经 document-store），不写冲回流水 */
     reverse(id: number) {
@@ -137,4 +154,67 @@ export function seedBulkDeliveries(
     db.exec('ROLLBACK');
     throw error;
   }
+}
+
+/** 单据（flow_documents）那一行的全部列，含镜像列和内容 JSON 文字；没有是 undefined（核对“删掉了”） */
+export const flowDocumentRow = (store: Store, id: number) => one(store.db, rows.flow_documents, 'SELECT * FROM flow_documents WHERE id=?', id);
+
+/** 符合条件的单据行（全部列，按编号）：某种单据、某张原单的替代单、某个状态；条数用 .length */
+export function flowDocumentRows(store: Store, filter: { kind?: FlowKind; correctionOf?: number; status?: string } = {}) {
+  return many(store.db, rows.flow_documents, 'SELECT * FROM flow_documents ORDER BY id').filter(
+    (d) =>
+      (filter.kind === undefined || d.kind === filter.kind) &&
+      (filter.correctionOf === undefined || d.correction_of === filter.correctionOf) &&
+      (filter.status === undefined || d.status === filter.status),
+  );
+}
+
+/** 单据关联（flow_refs）：某张单据的、引用某个库存品的；都不给是全部（按单据编号） */
+export function flowRefRows(store: Store, filter: { documentId?: number; stockId?: number } = {}) {
+  return many(store.db, rows.flow_refs, 'SELECT * FROM flow_refs ORDER BY document_id,rowid').filter(
+    (r) => (filter.documentId === undefined || r.document_id === filter.documentId) && (filter.stockId === undefined || r.stock_id === filter.stockId),
+  );
+}
+
+/** 到货单号查重键（flow_receipt_keys）全部行 */
+export const receiptKeyRows = (store: Store) => many(store.db, rows.flow_receipt_keys, 'SELECT * FROM flow_receipt_keys ORDER BY rowid');
+
+/** 采购退货（purchase_returns）全部列，按编号；条数用 .length */
+export const purchaseReturnRows = (store: Store) => many(store.db, rows.purchase_returns, 'SELECT * FROM purchase_returns ORDER BY id');
+
+/** 送货单原件（flow_sources）那一行的全部列（含原文件 bytes）；没有是 undefined */
+export const flowSourceRow = (store: Store, id: string) => one(store.db, rows.flow_sources, 'SELECT * FROM flow_sources WHERE id=?', id);
+
+/** 有人直接从库里删了一张单据和它的关联（不走删除规则、不留记录；区别于 flowChanges().remove） */
+export function dropFlowDocument(store: Store, id: number) {
+  store.db.prepare('DELETE FROM flow_refs WHERE document_id=?').run(id);
+  store.db.prepare('DELETE FROM flow_documents WHERE id=?').run(id);
+}
+
+/**
+ * 直接往库里放一份到货原件（给识别导入测原件的各种状态）：内容不按原件结构核对、登记时间可指定，
+ * 区别于出口 flowSources.insertSource（核对内容、登记时间按现在）。
+ */
+export function rawSource(
+  store: Store,
+  s: { id: string; fileName: string; hash: string; format: string; bytes: Uint8Array; document: unknown; actorId: string; at: string },
+) {
+  store.db
+    .prepare('INSERT INTO flow_sources(id,kind,file_name,hash,format,bytes,document,actor_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+    .run(s.id, 'arrival', s.fileName, s.hash, s.format, s.bytes, JSON.stringify(s.document), s.actorId, s.at);
+}
+
+/** 有人直接改了原件文件内容（flow_sources.bytes），哈希不动：测识别前的完整性核对 */
+export function tamperSourceBytes(store: Store, id: string, bytes: Uint8Array) {
+  store.db.prepare('UPDATE flow_sources SET bytes=? WHERE id=?').run(bytes, id);
+}
+
+/** 有人直接改了库：去掉单据内容里的一项（path 是 JSON 路径，如 '$.lines[0].stockedQuantity'），版本号不动；测“老数据缺这一项” */
+export function stripFlowDocumentKey(store: Store, id: number, path: string) {
+  store.db.prepare('UPDATE flow_documents SET document=json_remove(document,?) WHERE id=?').run(path, id);
+}
+
+/** 有人直接改了库：把采购退货的状态改成 status（confirmed / reversed），版本号不动、不动库存；造生产入口到不了的状态组合 */
+export function forceReturnStatus(store: Store, id: number, status: 'confirmed' | 'reversed') {
+  store.db.prepare('UPDATE purchase_returns SET status=? WHERE id=?').run(status, id);
 }

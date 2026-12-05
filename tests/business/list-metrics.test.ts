@@ -16,6 +16,7 @@ import { monthsBefore } from '../../modules/core/shared/index.js';
 import { receiveLines } from '../support/receive-fixture.js';
 import { z } from 'zod';
 import { readAs } from '../support/read-result.js';
+import { databaseSnapshot } from '../../modules/core/tests/core-support-fixture.js';
 
 /** 库存统计收的一个库存品 */
 type InventoryRow = Parameters<typeof operationsForAssistant.inventoryMetrics>[0][number];
@@ -232,13 +233,7 @@ function seedStock(records: ReturnType<typeof businessBase>, d: { old: string; y
 }
 
 /** 全部表的全部行，看读接口有没有写库 */
-const tableDump = (store: Store) =>
-  JSON.stringify(
-    store.db
-      .prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
-      .all()
-      .map((t) => [t.name, store.db.prepare('SELECT * FROM "' + String(t.name) + '" ORDER BY rowid').all()]),
-  );
+const tableDump = (store: Store) => JSON.stringify(databaseSnapshot(store));
 
 /** 在 store 上起接口；get 读 200 的回答 */
 async function served(store: Store) {

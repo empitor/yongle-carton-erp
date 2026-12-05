@@ -1,4 +1,3 @@
-import { rows } from '../../../tests/support/table-rows.js';
 // 供应商送货单识别（modules/import/server/receipt-ai.ts、到货识别的接口）：原件怎么发给模型、结果怎么存、怎么变成待核对的到货单。
 // 假模型、内存库、临时目录、虚构数据。
 import { sales } from '../../sales/server/index.js';
@@ -9,7 +8,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store, count, one } from '../../core/server/index.js';
+import { Store } from '../../core/server/index.js';
 import { ReceiptAi } from '../server/index.js';
 import { supplierDefaultPreset } from '../server/default-prompts/supplier-delivery.js';
 import { PromptPresetManager } from '../../ai/server/index.js';
@@ -17,7 +16,6 @@ import { defaultPromptPreset } from '../server/default-prompts/sales-order.js';
 import { testImports } from '../../../tests/support/order-import-fixture.js';
 import { promptTable } from '../../../tests/support/assistant-fixture.js';
 import { ImportExecutionService } from '../server/index.js';
-import { FlowService } from '../../flow/server/index.js';
 import { OperationsService } from '../../operations/server/index.js';
 import { flowForImport } from '../../flow/shared/index.js';
 import { SseParser } from '../../core/shared/index.js';
@@ -25,6 +23,10 @@ import { z } from 'zod';
 import { contentParts, fakeAiSettings, fakeKey, replyCutOff, replyFinish, type FakeChat } from '../../../tests/support/fake-deepseek.js';
 import { imageFixture, docxFixture, xlsxFixture, pdfFixture } from '../../../tests/support/import-fixtures.js';
 import { startHttp } from '../../../tests/support/http-fixture.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
+import { movementRows } from '../../operations/tests/stock-changes-fixture.js';
+import { flowSourceRow, tamperSourceBytes } from '../../flow/tests/flow-changes-fixture.js';
 
 const actor = pageActor({
     id: 'fictional-ai-receiver',
@@ -121,7 +123,7 @@ test('供应商图片发原图、DOCX/XLSX/PDF原样上传后按文件编号引�
         assert.equal(result.result?.lines[0].quantity, '100');
         assert.equal(sales(f.store).orders().length, 0);
         assert.equal(new OperationsService(f.store).items().length, 0);
-        assert.equal(count(f.store.db, 'SELECT COUNT(*) FROM stock_movements'), 0);
+        assert.equal(movementRows(f.store).length, 0);
         const req = f.fake.chatCalls().at(-1);
         assert.ok(req);
         assert.equal(req.url.href, 'https://api.deepseek.com/chat/completions');
@@ -147,7 +149,7 @@ test('供应商图片发原图、DOCX/XLSX/PDF原样上传后按文件编号引�
         assert(!JSON.stringify(source).includes(secret));
         assert(progress > 0);
       }
-    const audit = JSON.stringify(f.store.db.prepare('SELECT * FROM business_audit').all());
+    const audit = JSON.stringify(auditRows(f.store));
     assert(!audit.includes(secret));
     assert(!audit.includes('FICTIONAL_SUPPLIER_RULE'));
     assert(!audit.includes('K=A'));
@@ -168,12 +170,10 @@ test('格式不对、模型回的不对、流中断都拒绝，不留结果；�
     await assert.rejects(() => f.ai.analyze(String(s.id), f.input(), actor));
     assert.equal(f.ai.sources()[0].result, null);
     fail = false;
-    const source = one(f.store.db, rows.flow_sources.pick({ bytes: true }), 'SELECT bytes FROM flow_sources WHERE id=?', s.id);
+    const source = flowSourceRow(f.store, s.id);
     assert.ok(source);
     assert.deepEqual(Buffer.from(source.bytes), bytes);
-    f.store.db
-      .prepare('UPDATE flow_sources SET bytes=? WHERE id=?')
-      .run(Buffer.from('tampered'), s.id);
+    tamperSourceBytes(f.store, s.id, Buffer.from('tampered'));
     await assert.rejects(() => f.ai.analyze(String(s.id), f.input(), actor), /完整性/);
   } finally {
     f.close();
@@ -193,9 +193,9 @@ test('同一份识别原件只能入库一次，预览绑定原件哈希', async
   try {
     const source = f.ai.upload(docxFixture(), '有来源.docx', actor);
     await f.ai.analyze(String(source.id), f.input(), actor);
-    const ops = new OperationsService(f.store),
-      supplier = ops.saveSupplier({ name: '虚构送货纸板厂' }, actor),
-      flow = new FlowService(f.store);
+    const base = businessBase(actor, f.store),
+      { ops, flow } = base,
+      supplier = base.supplier({ name: '虚构送货纸板厂' });
     const input = {
       date: '2026-10-25',
       supplierId: supplier.id,
@@ -340,9 +340,9 @@ test('识别结果关联到货单：要登录、换别的原件被拒；核对�
     w = f.imports.setMode(w.id, { mode: 'arrival', expectedRevision: w.revision });
     const source = streamedSource(await f.recognize(w.id));
     const path = '/api/ai/imports/' + w.id;
-    const ops = new OperationsService(f.store),
-      supplier = ops.saveSupplier({ name: '虚构送货纸板厂' }, actor),
-      flow = new FlowService(f.store);
+    const base = businessBase(actor, f.store),
+      { ops, flow } = base,
+      supplier = base.supplier({ name: '虚构送货纸板厂' });
     const doc = flow.save('arrival', { ...flowForImport.recognizedArrivalDraft(source, [supplier]).draft, requestId: randomUUID() }, actor);
     const link = (sourceId: string, login = true) =>
       f.post(path + '/arrival/link', { expectedRevision: f.imports.get(w.id).revision, docId: doc.id, sourceId }, login);

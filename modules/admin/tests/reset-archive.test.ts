@@ -1,6 +1,6 @@
-import { rows } from '../../../tests/support/table-rows.js';
 // 初始化删原件归档：只在清了导入台账时删；最后删，删不掉只给警告不推翻；工作区清理失败就不删；跟着外层事务走。
-import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { auditRows } from '../../core/tests/core-support-fixture.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -11,14 +11,12 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import {
   Store,
-  count,
-  many,
-  one,
   type Actor,
   localAdministratorActor,
   viaEntry,
 } from '../../core/server/index.js';
 import { testImports } from '../../../tests/support/order-import-fixture.js';
+import { sales } from '../../sales/server/index.js';
 import { BusinessReset } from '../server/business-reset.js';
 import { clearArchiveNow, deferArchiveCleanup } from '../server/reset-archive.js';
 // 初始化时各模块清自己的表，删除时各模块配合（modules/core/server/records/deletion-rules.ts）。
@@ -28,7 +26,6 @@ import '../../import/server/index.js';
 import '../../inbox/server/index.js';
 import '../../documents/server/index.js';
 import { AUDIT_SOURCE } from '../../core/shared/index.js';
-import { customerSchema, productSchema } from '../../sales/shared/index.js';
 import { AiSettingsManager } from '../../ai/server/index.js';
 import { testProtector as protector } from '../../../tests/support/fake-deepseek.js';
 
@@ -49,14 +46,14 @@ type ResetImports = NonNullable<ConstructorParameters<typeof BusinessReset>[1]>;
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 function seedBusiness(store: Store) {
-  salesWrites(store).createCustomer(customerSchema.parse({ name: '虚构初始化客户' }));
-  salesWrites(store).createProduct(productSchema.parse({ name: '虚构初始化产品' }));
+  const base = businessBase(auditor, store);
+  base.customer({ name: '虚构初始化客户' });
+  base.product({ name: '虚构初始化产品' });
 }
 
-const customerCount = (store: Store) => count(store.db, 'SELECT COUNT(*) FROM customers');
+const customerCount = (store: Store) => sales(store).customers(true).length;
 
-const auditCount = (store: Store, action: string) =>
-  count(store.db, 'SELECT COUNT(*) FROM business_audit WHERE action=?', action);
+const auditCount = (store: Store, action: string) => auditRows(store, { action }).length;
 
 test('初始化清空导入台账时一并删除原件归档；只清工作区时不删', () => {
   const dir = mkdtempSync(join(tmpdir(), 'erp-p0-archive-')),
@@ -190,11 +187,7 @@ test('在外层事务里初始化：外层回滚就保留原件归档，外层�
     await tick();
     assert.deepEqual(readdirSync(archive), [], '外层提交后删除原件归档');
     assert.equal(customerCount(store), 0);
-    const row = one(
-      store.db,
-      rows.business_audit.pick({ document: true }),
-      "SELECT document FROM business_audit WHERE action='business-reset-archive'",
-    );
+    const [row] = auditRows(store, { action: 'business-reset-archive' });
     assert.ok(row, '记了删原件归档的审计');
     assert.equal(z.object({ archives: z.number() }).parse(JSON.parse(row.document)).archives, 2);
 
@@ -225,16 +218,14 @@ test('初始化删原件归档直接调用：删成了记审计；删不掉只�
     assert.equal(failed.archives, 0);
     assert.ok(failed.warning, '带回了警告');
     assert.match(failed.warning, /原件归档没有删干净：虚构权限不足/);
-    const sources = many(
-      store.db,
-      rows.business_audit.pick({ action: true, source: true }),
-      "SELECT action,source FROM business_audit WHERE action LIKE 'business-reset%' ORDER BY id",
-    ).map((r) => r.action + '/' + r.source);
+    const sources = auditRows(store)
+      .filter((r) => r.action.startsWith('business-reset'))
+      .map((r) => r.action + '/' + r.source);
     assert.deepEqual(sources, ['business-reset-archive/data-management', 'business-reset-warning/data-management']);
     // 数据管理窗口（不带 by）清空业务数据：审计来源是数据管理，不是助手
     new BusinessReset(store, undefined).execute({ scope: 'business' }, who);
     assert.equal(
-      one(store.db, rows.business_audit.pick({ source: true }), "SELECT source FROM business_audit WHERE action='business-reset'")?.source,
+      auditRows(store, { action: 'business-reset' })[0]?.source,
       AUDIT_SOURCE.dataManagement,
     );
   } finally {

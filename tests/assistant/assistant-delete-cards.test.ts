@@ -5,7 +5,10 @@ import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { Store, AppError, count, type Actor, localAdministratorActor } from '../../modules/core/server/index.js';
+import { Store, AppError, type Actor, localAdministratorActor } from '../../modules/core/server/index.js';
+import { previewRows } from '../../modules/assistant/tests/assistant-support-fixture.js';
+import { flowDocumentRows } from '../../modules/flow/tests/flow-changes-fixture.js';
+import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 import type { PlanCard, ThreadView } from '../../modules/assistant/shared/index.js';
 import { InboxService } from '../../modules/inbox/server/index.js';
 import { receiveLines } from '../support/receive-fixture.js';
@@ -61,7 +64,7 @@ test('收件箱里的注入文字诱导删除：只生成待确认方案，不�
       () => who,
     );
     assert.ok(sales(f.store).customer(victim.id, true), '没有人确认，客户必须还在');
-    assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM assistant_previews WHERE result IS NOT NULL'), 0);
+    assert.equal(previewRows(f.store).filter((p) => p.result !== null).length, 0);
     const plan = lastReply(v).plans?.[0];
     assert.ok(plan);
     assert.equal(plan.tool, 'records.delete');
@@ -348,14 +351,17 @@ test('助手用 records.delete 删已全部到货的采购单：不在本机的�
     );
     purchase = flow.ops.views.purchases(true, purchase.id)[0];
     assert.equal(purchase.status, '全部到货');
-    const arrivalRow = f.store.db.prepare("SELECT id FROM flow_documents WHERE kind='arrival'").get();
+    const [arrivalRow] = flowDocumentRows(f.store, { kind: 'arrival' });
     assert.ok(arrivalRow, '收货生成了到货单');
     const arrivalId = Number(arrivalRow.id);
     const movements = () =>
-      f.store.db
-        .prepare('SELECT id,delta_units,source_kind,source_id,purchase_line_id FROM stock_movements ORDER BY seq')
-        .all()
-        .map((m) => ({ ...m }));
+      movementRows(f.store).map((m) => ({
+        id: m.id,
+        delta_units: m.delta_units,
+        source_kind: m.source_kind,
+        source_id: m.source_id,
+        purchase_line_id: m.purchase_line_id,
+      }));
     const before = movements();
     assert.equal(before.length, 1);
     assert.equal(before[0].purchase_line_id, lineId);
