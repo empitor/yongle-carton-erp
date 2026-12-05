@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { FormMessage, ListSummary, yuan, loadingText, DataTable, col, mon, type Col } from '../../../core/web/index';
 import { percentOf } from '../percent';
 import { type Kind, kindWord } from './shared';
-import { MAX_PAGE_SIZE, today } from '../../../core/shared/index';
+import { MAX_PAGE_SIZE, today, fieldRegistry } from '../../../core/shared/index';
 import { FinSection, type HeadFn } from '../layout';
 import { FinList, FIN_TABLE } from '../table';
 import { useFinRead, type FinData } from '../fin-api';
@@ -91,9 +91,9 @@ const discountCols: Col<DiscountRow>[] = [
   col('date', '单据日期'),
   col('party_name', '往来单位', { wrap: true }),
   col('due_date', '到期日', { render: (r) => r.due_date || '—' }),
-  mon('balance', '未结 / 元'),
+  mon('balance', fieldRegistry.unitLabel('未结', '元')),
   col('rate', '优惠', { num: true, render: (r) => r.offer.rate + '%' }),
-  col('offer', '可省 / 元', { num: true, render: (r) => yuan(r.offer.amount) }),
+  col('offer', fieldRegistry.unitLabel('可省', '元'), { num: true, render: (r) => yuan(r.offer.amount) }),
   col('deadline', '最晚付款', { render: (r) => r.offer.deadline }),
   col('annual', '年化', {
     num: true,
@@ -128,9 +128,9 @@ function DiscountSection({ kind }: { kind: Kind }) {
 
 const planCols: Col<PlanMonth>[] = [
   col('period', '月份', { render: (r) => (r.period === 'overdue' ? '已逾期' : r.period) }),
-  mon('receivable', '应收到'),
-  mon('payable', '应付出'),
-  col('forecastCash', '预计资金', {
+  mon('receivable', fieldRegistry.unitLabel('应收到', '元')),
+  mon('payable', fieldRegistry.unitLabel('应付出', '元')),
+  col('forecastCash', fieldRegistry.unitLabel('预计资金', '元'), {
     money: true,
     render: (r) => (
       <span className={Number(r.forecastCash) < 0 ? 'fin-negative' : undefined}>

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { fieldRegistry } from '../../../core/shared/index';
 import { FormMessage, Facts, Hint, Section, yuan, col, mon, type Col } from '../../../core/web/index';
 import { FinSection } from '../layout';
 import { FinList } from '../table';
@@ -32,13 +33,17 @@ const matchingColumns: Col<MatchingRow>[] = [
   // 和发票详情同屏，右侧详情打开时：1440 宽收已开票（= 单据金额 - 未开票，算得出来），
   // 1280 宽（区域约 600px）再收往来单位（单号认得出是哪张）。未收付意思接近“还欠”，不收
   col('party_name', '往来单位', { wrap: true, priority: 'mid' }),
-  mon('amount_cents', '单据金额'),
-  col('invoiced', '已开票', { money: true, render: (r) => yuan(r.invoiced ?? 0), priority: 'low' }),
-  col('rest', '未开票', {
+  mon('amount_cents', fieldRegistry.unitLabel('单据金额', '元')),
+  col('invoiced', fieldRegistry.unitLabel('已开票', '元'), {
+    money: true,
+    render: (r) => yuan(r.invoiced ?? 0),
+    priority: 'low',
+  }),
+  col('rest', fieldRegistry.unitLabel('未开票', '元'), {
     money: true,
     render: (r) => yuan(r.amount_cents - (r.invoiced ?? 0)),
   }),
-  mon('outstanding', '未收付'),
+  mon('outstanding', fieldRegistry.unitLabel('未收付', '元')),
 ];
 
 /** 开票对比：每张送货、到货单的金额，已开票多少、还没开多少。跟着发票的销项 / 进项走，默认收起。 */

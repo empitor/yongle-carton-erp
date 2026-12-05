@@ -1,14 +1,16 @@
 import { useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { FormMessage, ListSummary, yuan, notify, stepper, useAction, col, mon, type Col } from '../../../core/web/index';
-import { today } from '../../../core/shared/index';
+import { FormMessage, ListSummary, yuan, notify, useAction, col, mon, type Col } from '../../../core/web/index';
+import { fieldRegistry, today } from '../../../core/shared/index';
 import { FinSection } from '../layout';
 import { FinList } from '../table';
+import { useDetailRow } from '../detail';
 import { FormDialog } from '../FormDialog';
 import type { FinData } from '../fin-api';
 import type { SubmitValues } from '../form-values';
 import { filled, optionOf } from '../submit-pick';
 import BankRowPanel from './BankRowPanel';
+import { bankMatchName, bankMatchStates } from './shared';
 import { listBankRows, readBankReconcile, uploadBankStatement } from './cash-api';
 
 export type BankDialog = 'upload' | 'reconcile' | null;
@@ -16,11 +18,6 @@ export type BankDialog = 'upload' | 'reconcile' | null;
 type BankRow = FinData<'GET /finance/bank/rows'>['rows'][number];
 /** 生成的余额调节表，带上调节的起止日期 */
 type Recon = FinData<'GET /finance/bank/reconcile'> & { from: string; to: string };
-/** 按匹配状态筛：不选是全部 */
-const matchStates = [
-  ['unmatched', '未匹配'],
-  ['matched', '已匹配'],
-] as const;
 
 /** 导入银行流水：选文件、填各项在第几列。 */
 function BankUploadDialog({
@@ -153,7 +150,7 @@ function ReconcileDialog({
       fields={[
         { name: 'from', label: '开始日期', type: 'date', required: true },
         { name: 'to', label: '结束日期', type: 'date', required: true },
-        { name: 'bankBalance', label: '银行对账单余额 / 元', type: 'money', required: true },
+        { name: 'bankBalance', label: fieldRegistry.unitLabel('银行对账单余额', '元'), type: 'money', required: true },
       ]}
       initial={{ from: today().slice(0, 8) + '01', to: today() }}
       close={close}
@@ -170,7 +167,7 @@ const bankColumns: Col<BankRow>[] = [
   col('description', '摘要', { wrap: true, priority: 'mid' }),
   col('reference', '流水号', { priority: 'low' }),
   mon('amount_cents', '金额（元）'),
-  col('voucher_id', '匹配', { render: (r) => (r.voucher_id ? '已匹配' : '未匹配') }),
+  col('voucher_id', '匹配', { render: (r) => bankMatchName(r.voucher_id) }),
 ];
 
 /** 没有银行账户时：说明原因，能建账户的人去页头新建 */
@@ -208,9 +205,8 @@ export default function BankSection({
   setDialog: (d: BankDialog) => void;
   canCreateAccount: boolean;
 }) {
-  const [status, setStatus] = useState<(typeof matchStates)[number][0] | undefined>();
-  const [row, setRow] = useState<BankRow | null>(null);
-  const [rows, setRows] = useState<BankRow[]>([]);
+  const [status, setStatus] = useState<(typeof bankMatchStates)[number][0] | undefined>();
+  const detail = useDetailRow<BankRow>();
   const [recon, setRecon] = useState<Recon | null>(null);
   const action = useAction();
   const accountLabel = banks.find((a) => String(a.id) === account)?.name;
@@ -234,10 +230,10 @@ export default function BankSection({
           <select
             aria-label="匹配状态"
             value={status ?? ''}
-            onChange={(e) => setStatus(optionOf(e.currentTarget.value, matchStates))}
+            onChange={(e) => setStatus(optionOf(e.currentTarget.value, bankMatchStates))}
           >
             <option value="">全部</option>
-            {matchStates.map(([k, label]) => (
+            {bankMatchStates.map(([k, label]) => (
               <option key={k} value={k}>
                 {label}
               </option>
@@ -253,21 +249,13 @@ export default function BankSection({
           list={listBankRows}
           label="银行流水"
           query={{ accountId: Number(account), status }}
-          onRow={setRow}
-          onData={(d) => setRows(d.rows)}
-          selected={row?.id}
+          {...detail.list}
           empty={'还没有导入 ' + (accountLabel || '这个账户') + ' 的流水，点页面上方的“导入银行流水”'}
           cols={bankColumns}
         />
       )}
-      {row && (
-        <BankRowPanel
-          row={row}
-          accountName={accountLabel}
-          action={action}
-          close={() => setRow(null)}
-          {...stepper(rows, (r) => r.id, row.id, setRow)}
-        />
+      {detail.panel && (
+        <BankRowPanel accountName={accountLabel} action={action} shown={detail.setRow} {...detail.panel} />
       )}
       {dialog === 'upload' && (
         <BankUploadDialog account={account} accountLabel={accountLabel} close={() => setDialog(null)} />

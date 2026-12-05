@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { UNITS_PER_QUANTITY } from '../../../core/shared/index';
+import { UNITS_PER_QUANTITY, fieldRegistry } from '../../../core/shared/index';
 import CostingDialog from './CostingDialog';
 import { col, mon, type Col } from '../../../core/web/index';
 import { FinList } from '../table';
@@ -19,22 +19,22 @@ const marginCols = (group: Group): Col<MarginRow>[] => [
   col('group_id', groupNames[group] || '分组', {
     render: (r) => r.group_id ?? '未分配',
   }),
-  mon('revenue', '收入'),
-  mon('cost', '成本'),
-  mon('margin', '毛利'),
+  mon('revenue', fieldRegistry.unitLabel('收入', '元')),
+  mon('cost', fieldRegistry.unitLabel('成本', '元')),
+  mon('margin', fieldRegistry.unitLabel('毛利', '元')),
 ];
 /** 数量按千分之一存，显示时按 UNITS_PER_QUANTITY 换回 */
 const costingCols: Col<CostingRow>[] = [
   col('stock_name', '库存品', { wrap: true }),
   col('unit', '单位'),
   col('opening_qty', '期初数量', { num: true, render: (r) => r.opening_qty / UNITS_PER_QUANTITY }),
-  mon('opening_cents', '期初金额'),
+  mon('opening_cents', fieldRegistry.unitLabel('期初金额', '元')),
   col('in_qty', '入库数量', { num: true, render: (r) => r.in_qty / UNITS_PER_QUANTITY }),
-  mon('in_cents', '入库金额'),
+  mon('in_cents', fieldRegistry.unitLabel('入库金额', '元')),
   col('out_qty', '出库数量', { num: true, render: (r) => r.out_qty / UNITS_PER_QUANTITY }),
-  mon('out_cents', '出库金额'),
+  mon('out_cents', fieldRegistry.unitLabel('出库金额', '元')),
   col('end_qty', '期末数量', { num: true, render: (r) => r.end_qty / UNITS_PER_QUANTITY }),
-  mon('end_cents', '期末金额'),
+  mon('end_cents', fieldRegistry.unitLabel('期末金额', '元')),
 ];
 
 /** 毛利：会计口径，要先算当月成本。 */

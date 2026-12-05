@@ -5,7 +5,7 @@ import { resolveEventTax, type ResolveLine } from './tax-api';
 import { taxModeOptions } from '../fields';
 import { definiteTaxModes, financeTaxRateReady, legacyTaxMode, UNSPECIFIED_TAX_MODE } from '../../shared/index';
 import { NO_TAX } from '../../shared/tax-rates';
-import { plainPrice, snapshotModeOriginal } from '../../../core/shared/index';
+import { fieldRegistry, fieldTitle, plainPrice, snapshotModeOriginal } from '../../../core/shared/index';
 import { readSourceDetail, type SourceLine, type SourceRow } from '../source-detail-view';
 import { unreadRateText } from '../SourceDetail';
 
@@ -94,9 +94,9 @@ export default function ResolveTax({ row, done }: { row: SourceRow; done: () => 
           <thead>
             <tr>
               <th>行</th>
-              <th className="num">金额（元）</th>
-              <th className="num">税率（%）</th>
-              <th>口径</th>
+              <th className="num">{fieldTitle('amount')}</th>
+              <th className="num">{fieldTitle('taxRate')}</th>
+              <th>{fieldRegistry.label('taxMode')}</th>
             </tr>
           </thead>
           <tbody>
@@ -133,7 +133,7 @@ export default function ResolveTax({ row, done }: { row: SourceRow; done: () => 
                   </td>
                   <td className="fb-mode">
                     <select
-                      aria-label={'第 ' + (i + 1) + ' 行口径'}
+                      aria-label={'第 ' + (i + 1) + ' 行' + fieldRegistry.label('taxMode')}
                       value={l.mode}
                       onChange={(e) => update({ mode: e.target.value })}
                     >

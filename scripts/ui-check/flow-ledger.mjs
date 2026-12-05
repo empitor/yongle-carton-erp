@@ -68,7 +68,7 @@ await shot('settings-saved');
     await input.press('ArrowDown');
     await input.press('Enter');
     await field('税率（%）').locator('input').fill('13');
-    await field('口径').locator('select').selectOption('未税');
+    await field('含税口径').locator('select').selectOption('未税');
     await dlg().getByRole('button', { name: '保存税率', exact: true }).click();
     const text = await notice(page, '税率');
     if (!text.includes(`已补这个单位 ${period} 的 ${count} 张单据的税率。`))
@@ -110,7 +110,7 @@ await page.getByLabel('全选本页待补税率的单据').check();
 await page.locator('.selection-bar').getByRole('button', { name: '补税率', exact: true }).click();
 await page.waitForTimeout(300);
 await field('税率（%）').locator('input').fill('13');
-await field('口径').locator('select').selectOption('未税');
+await field('含税口径').locator('select').selectOption('未税');
 await shot('batch-dialog');
 await dlg().getByRole('button', { name: '保存税率', exact: true }).click();
 await close();

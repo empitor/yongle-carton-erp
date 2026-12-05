@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { FormMessage, DetailPanel, ActionBar, Facts, Hint, Section, StatusChip, type RecordAction, yuan, notify, useAction } from '../../../core/web/index';
-import { today } from '../../../core/shared/index';
+import { today, fieldRegistry } from '../../../core/shared/index';
 import { FormDialog } from '../FormDialog';
 import { useFinPerms, useFinRead, type FinData } from '../fin-api';
+import { recordText } from '../../shared/index';
 import { invoiceStateName, invoiceStateTone } from './shared';
 import {
   changeInvoiceStatus,
@@ -10,6 +11,7 @@ import {
   invoiceAttachmentHref,
   saveInvoiceLinks,
 } from './cash-api';
+import type { Steps } from '../detail';
 
 /* 发票详情：基本信息、票面金额、关联单据，和关联单据、确认红字发票、变更状态三个窗口。列表在 InvoicesTab.tsx。 */
 
@@ -19,7 +21,11 @@ type InvoiceDetail = FinData<'GET /finance/invoices/:id'>;
 type Invoice = InvoiceDetail['invoice'];
 type LinkRow = InvoiceDetail['links'][number];
 
-function LinkedDocs({ links }: { links: readonly LinkRow[] }) {
+/**
+ * 关联单据：有单号的写单号；没单号的照叫法词表写“应收 / 应付 月-日 金额”（关联里没有往来是期初、利息还是手工新建的，
+ * 只按发票方向写应收、应付）
+ */
+function LinkedDocs({ links, kindWord }: { links: readonly LinkRow[]; kindWord: '应收' | '应付' }) {
   return (
     <Section title="关联单据">
       {links.length ? (
@@ -35,7 +41,7 @@ function LinkedDocs({ links }: { links: readonly LinkRow[] }) {
             {links.map((l) => (
               <tr key={l.obligation_id}>
                 <td>
-                  {l.source_number || '手工记的一笔'}
+                  {l.source_number || recordText(kindWord, l.date, l.obligation_amount)}
                   <small>单据日 {l.date}</small>
                 </td>
                 <td className="num">{yuan(l.obligation_amount)}</td>
@@ -84,7 +90,7 @@ function LinkDialog({ inv, links, close }: { inv: Invoice; links: readonly LinkR
           },
         },
         { name: 'amount', label: '本票金额（元）', type: 'money', required: true, section: '金额' },
-        { name: 'estimateAmount', label: '对应暂估 / 元', type: 'money', section: '金额' },
+        { name: 'estimateAmount', label: fieldRegistry.unitLabel('对应暂估', '元'), type: 'money', section: '金额' },
         { name: 'quantity', label: '数量', section: '数量' },
         { name: 'unit', label: '单位', section: '数量' },
       ]}
@@ -96,7 +102,7 @@ function LinkDialog({ inv, links, close }: { inv: Invoice; links: readonly LinkR
   );
 }
 
-/** 确认红字发票：部分红冲且原票已生成凭证时要填对方科目 */
+/** 确认红字发票：部分红冲时要填对方科目（原票已生成凭证的，和按送货确认收入的销售蓝票都要，服务端拦着） */
 function RedConfirmDialog({ inv, close }: { inv: Invoice; close: () => void }) {
   return (
     <FormDialog
@@ -110,7 +116,7 @@ function RedConfirmDialog({ inv, close }: { inv: Invoice; close: () => void }) {
           label: '对方科目',
           type: 'account',
           wide: true,
-          hint: '部分红冲且原票已生成凭证时必填',
+          hint: '部分红冲时必填（比如冲主营业务收入）',
         },
       ]}
       notice={'红字发票 ' + inv.number + ' 已确认。'}
@@ -202,13 +208,11 @@ function invoiceActions(a: {
 export default function InvoicePanel({
   id,
   close,
-  previous,
-  next,
+  steps,
 }: {
   id: number;
   close: () => void;
-  previous: () => void;
-  next: () => void;
+  steps: Steps;
 }) {
   const perms = useFinPerms();
   const { data } = useFinRead(['GET /finance/invoices/:id', { params: { id } }]);
@@ -241,8 +245,7 @@ export default function InvoicePanel({
       subtitle={[inv.party_name, '价税合计 ' + yuan(inv.gross) + ' 元'].join(' · ')}
       actions={<ActionBar {...actions} />}
       close={close}
-      previous={previous}
-      next={next}
+      {...steps}
     >
       <FormMessage close={action.clear}>{action.error}</FormMessage>
       {needsLink && perms.edit && <Hint>确认前要先关联这张发票对应的送货单或到货单。</Hint>}
@@ -267,7 +270,9 @@ export default function InvoicePanel({
           ]}
         />
       </Section>
-      {(data.links.length > 0 || !red) && <LinkedDocs links={data.links} />}
+      {(data.links.length > 0 || !red) && (
+        <LinkedDocs links={data.links} kindWord={inv.direction === 'sale' ? '应收' : '应付'} />
+      )}
       {dialog && <InvoiceDialogs inv={inv} links={data.links} dialog={dialog} close={() => setDialog(null)} />}
     </DetailPanel>
   );

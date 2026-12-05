@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { call, uploadFile } from '../../../core/web/index';
+import { call, isConflict, uploadFile } from '../../../core/web/index';
 import {
   ALL_CASH_ACCOUNTS,
   exportHref,
+  finChanged,
   finRead,
   finWritten,
   requestId,
@@ -86,14 +87,27 @@ export const allocateCashDocument = (doc: Versioned, body: { date: string; alloc
       body: { version: doc.version, ...body, requestId: requestId() },
     }),
   );
-/** 撤销收付款：撤销日期、原因 */
-export const cancelCashDocument = (doc: Versioned, body: SubmitValues) =>
-  finWritten(
-    send('POST /finance/cash/documents/:id/cancel', {
-      params: { id: doc.id },
-      body: { ...body, version: doc.version, requestId: requestId() },
-    }),
-  );
+/** 撤销收付款时这笔刚被别人改过（版本变了）：详情和撤销窗已读回最新的，请人核对后再撤销 */
+export const cancelChangedMessage = '这笔收付款刚被改过，已读回最新的内容，请核对后再撤销。';
+/**
+ * 撤销收付款：撤销日期、原因。被 409 拒时让财务页面重读（撤销窗原地换成最新的这笔，填的留着）；
+ * 这笔的版本变了说 cancelChangedMessage，没变的拒绝（比如有核销要先撤）照服务端原话。
+ */
+export async function cancelCashDocument(doc: Versioned, body: SubmitValues) {
+  try {
+    return await finWritten(
+      send('POST /finance/cash/documents/:id/cancel', {
+        params: { id: doc.id },
+        body: { ...body, version: doc.version, requestId: requestId() },
+      }),
+    );
+  } catch (e) {
+    if (!isConflict(e)) throw e;
+    const latest = await finRead('GET /finance/cash/documents/:id', { params: { id: doc.id } });
+    finChanged();
+    throw latest.version === doc.version ? e : new Error(cancelChangedMessage);
+  }
+}
 /** 系统按到期先后给的核销建议 */
 export const readCashSuggestions = (id: number) =>
   finRead('GET /finance/cash/documents/:id/suggestions', { params: { id } });

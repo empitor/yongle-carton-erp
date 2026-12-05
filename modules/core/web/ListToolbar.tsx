@@ -120,6 +120,9 @@ export function ListSearch({
   );
 }
 
+/** 外框、关键下拉的位置、搜索框只有数据管理窗那一行从外面用，合成一个出口 */
+export const ListToolbarParts = { ListToolbarFrame, ListToolbarKey, ListSearch };
+
 /** 弹层里的一个条件：上面一行小字标签，下面是控件。 */
 export function FilterRow({ label, children }: { label: string; children: ReactNode }) {
   return (

@@ -1,4 +1,5 @@
 import { yuan, DataTable, col, mon } from '../../../core/web/index';
+import { fieldRegistry } from '../../../core/shared/index';
 import { FinSection } from '../layout';
 import { FIN_TABLE } from '../table';
 import { useFinRead, type FinData } from '../fin-api';
@@ -28,15 +29,15 @@ export default function TrendSection({
         cols={[
           col('period', '月份'),
           // 和经营明细的详情面板同屏：1280 宽打开详情时收送货、到货两列，盈亏和实收实付一直显示
-          { ...mon('theoreticalIncome', '送货'), priority: 'mid' },
-          { ...mon('theoreticalExpense', '到货'), priority: 'mid' },
-          col('theoreticalProfit', '理论盈亏', {
+          { ...mon('theoreticalIncome', fieldRegistry.unitLabel('送货', '元')), priority: 'mid' },
+          { ...mon('theoreticalExpense', fieldRegistry.unitLabel('到货', '元')), priority: 'mid' },
+          col('theoreticalProfit', fieldRegistry.unitLabel('理论盈亏', '元'), {
             money: true,
             render: (r: Month) => <span className={sign(r.theoreticalProfit)}>{yuan(r.theoreticalProfit)}</span>,
           }),
-          mon('actualIncome', '实收'),
-          mon('actualExpense', '实付'),
-          col('actualProfit', '实际盈亏', {
+          mon('actualIncome', fieldRegistry.unitLabel('实收', '元')),
+          mon('actualExpense', fieldRegistry.unitLabel('实付', '元')),
+          col('actualProfit', fieldRegistry.unitLabel('实际盈亏', '元'), {
             money: true,
             render: (r: Month) => <span className={sign(r.actualProfit)}>{yuan(r.actualProfit)}</span>,
           }),

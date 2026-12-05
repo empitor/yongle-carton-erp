@@ -142,7 +142,7 @@ const KIT_CLASSES = [
   ...['list-filters', 'list-toolbar', 'list-toolbar-row', 'list-search'].map((name) => ({
     name,
     prefix: false,
-    kit: 'ListToolbar（数据管理那样的用 ListToolbarFrame、ListSearch）',
+    kit: 'ListToolbar（数据管理那样的用 ListToolbarParts 里的 ListToolbarFrame、ListSearch）',
   })),
 ];
 const kitClass = (token) => KIT_CLASSES.find((c) => token === c.name || (c.prefix && token.startsWith(c.name + '-')));

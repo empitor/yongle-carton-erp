@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FormMessage } from '../../../core/web/index';
+import { Hint } from '../../../core/web/index';
 import { finChanged, useFinRead, type FinData } from '../fin-api';
 import { readinessOf } from './reports-api';
 
@@ -48,12 +48,15 @@ const numbersOf = (data: Readiness) => {
   return numbers.length ? '：' + numbers.join('、') + (numbers.length < data.unsynced ? ' 等' : '') : '';
 };
 
-/** 补扫没成功、还在进财务、有单据进不来时的一句话（都没有给 null） */
+/**
+ * 补扫没成功、还在进财务、有单据进不来时的一句话（都没有给 null）。是页面上的提醒、不是这一步办错了，用 Hint 的两档：
+ * 正在记进财务是 info，没能进、还没进财务是 warning；各页（概览、月度台账、业务单据、正式报表）同一个颜色。
+ */
 export function unsyncedNotice(data: Readiness | null, phase: Phase) {
   if (!data) return null;
   if (data.syncFailed)
     return {
-      tone: 'danger',
+      tone: 'warning',
       text: '业务单据没能进财务（原因已记进出错记录），这里的数可能不是最新的；结账、正式报表和财务的修改先拦下，请联系维护人员。',
     } as const;
   if (data.unsynced === 0 || phase === 'checking') return null;
@@ -71,5 +74,5 @@ export function unsyncedNotice(data: Readiness | null, phase: Phase) {
 export function UnsyncedNotice({ period, enabled = true }: { period: string; enabled?: boolean }) {
   const { data, phase } = useUnsynced(period, enabled);
   const notice = unsyncedNotice(data, phase);
-  return notice && <FormMessage tone={notice.tone}>{notice.text}</FormMessage>;
+  return notice && <Hint tone={notice.tone}>{notice.text}</Hint>;
 }

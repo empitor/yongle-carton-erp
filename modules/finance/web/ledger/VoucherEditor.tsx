@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { FormSection, toCents, yuan, FormField } from '../../../core/web/index';
 import { EditorShell } from '../editor';
-import { today } from '../../../core/shared/index';
+import { today, fieldRegistry } from '../../../core/shared/index';
 import { useAccounts } from '../fin-api';
 import { saveVoucher } from './ledger-api';
 import type { VoucherDetail } from './VoucherPanel';
@@ -140,8 +140,8 @@ export default function VoucherEditor({
                 <th className="fb-col-account">科目</th>
                 <th>辅助项</th>
                 <th>摘要</th>
-                <th className="num">借方 / 元</th>
-                <th className="num">贷方 / 元</th>
+                <th className="num">{fieldRegistry.unitLabel('借方', '元')}</th>
+                <th className="num">{fieldRegistry.unitLabel('贷方', '元')}</th>
                 <th>现金流量</th>
                 <th />
               </tr>

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { stepper, col, mon, type Col } from '../../../core/web/index';
-import { noteKind, noteStatusName } from './shared';
+import { col, mon, type Col } from '../../../core/web/index';
+import { noteKind, noteKinds, noteStatusName } from './shared';
 import NotePanel, { type NoteRow } from './NotePanel';
 import { today } from '../../../core/shared/index';
 import { type HeadFn } from '../layout';
 import { FinList } from '../table';
+import { useDetailRow } from '../detail';
 import { FormDialog } from '../FormDialog';
 import { useFinPerms } from '../fin-api';
 import { listNotes, saveNote } from './cash-api';
@@ -37,10 +38,7 @@ function NoteDialog({ close }: { close: () => void }) {
           type: 'select',
           required: true,
           section: '哪张票',
-          options: [
-            ['receivable', '应收票据'],
-            ['payable', '应付票据'],
-          ],
+          options: noteKinds,
         },
         {
           name: 'partyId',
@@ -102,8 +100,7 @@ function NoteDialog({ close }: { close: () => void }) {
 export default function NotesTab({ head }: { head: HeadFn }) {
   const perms = useFinPerms();
   const [dialog, setDialog] = useState(false);
-  const [row, setRow] = useState<NoteRow | null>(null);
-  const [rows, setRows] = useState<NoteRow[]>([]);
+  const detail = useDetailRow<NoteRow>();
   return (
     <>
       {head({
@@ -114,19 +111,10 @@ export default function NotesTab({ head }: { head: HeadFn }) {
         query={{}}
         label="承兑票据"
         empty={perms.cash ? '还没有票据，收到或开出承兑汇票时点页面上方的“新建票据”' : '还没有票据'}
-        onRow={setRow}
-        onData={(d) => setRows(d.rows)}
-        selected={row?.id}
+        {...detail.list}
         cols={noteColumns}
       />
-      {row && (
-        <NotePanel
-          key={row.id}
-          row={row}
-          close={() => setRow(null)}
-          {...stepper(rows, (r) => r.id, row.id, setRow)}
-        />
-      )}
+      {detail.panel && <NotePanel key={detail.panel.row.id} {...detail.panel} />}
       {dialog && <NoteDialog close={() => setDialog(false)} />}
     </>
   );

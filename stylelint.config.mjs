@@ -1,4 +1,4 @@
-// 样式检查（npm run lint:css）：管两件事——颜色、字号、圆角、层级、间距不写死，只引用变量；“多窄算手机”只有 700 一个标准。
+// 样式检查（npm run lint:css）：管三件事——颜色、字号、圆角、层级、间距不写死，只引用变量；“多窄算手机”只有 700 一个标准；减少动效只在一处关。
 // 变量只在 modules/core/web/tokens.css 定义（字号、圆角、间距的档位见 docs/界面/样式和主题.md）；别的风格规则不开。
 // - 颜色：tokens.css 以外不许出现色值（#hex、rgb()/hsl() 这类、颜色名），box-shadow、border、渐变里的也算；
 //   用变量调出来的 color-mix(in srgb, var(--a) 20%, transparent) 不算写死。
@@ -14,6 +14,7 @@
 //   700 以下的（600、480 这类更窄的手机再收一档）和 900 以上的（窄屏电脑、大屏多一栏）是别的用途，放行。
 //   只认 px 的 max-width、min-width 写法；width <= 760px 这种范围写法不许用，免得绕过。容器查询（@container）量的是
 //   组件自己的宽度，不归这条管。
+// - 系统“减少动态效果”（prefers-reduced-motion）只许在 tokens.css 那一处关动画。
 import stylelint from 'stylelint';
 
 const keywords = ['transparent', 'currentColor', 'currentcolor', 'inherit', 'initial', 'unset', '0', 'none', 'auto'];
@@ -96,12 +97,22 @@ export default {
       },
       { message: breakpointMessage },
     ],
+    // 系统“减少动态效果”全站只在 tokens.css 一处关动画（样例在 tests/checks/css-reduced-motion.test.mjs）
+    'media-feature-name-disallowed-list': [
+      ['/^prefers-reduced-motion$/i'],
+      { message: () => '“减少动态效果”全站只在 ' + tokens + ' 一处关动画，各模块不再各写一份' },
+    ],
   },
   overrides: [
     {
-      // 变量定义在这里，色值只许出现在这一份
+      // 变量定义在这里，色值只许出现在这一份；减少动效也只在这一份关
       files: [tokens],
-      rules: { 'color-no-hex': null, 'color-named': null, 'function-disallowed-list': null },
+      rules: {
+        'color-no-hex': null,
+        'color-named': null,
+        'function-disallowed-list': null,
+        'media-feature-name-disallowed-list': null,
+      },
     },
   ],
 };

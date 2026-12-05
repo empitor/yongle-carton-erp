@@ -1,4 +1,4 @@
-import { Combobox, loadingText } from '../../core/web/index';
+import { Combobox, FieldKit, loadingText } from '../../core/web/index';
 import { refKind, refOptions, refPlaceholders, type FieldContext } from './field-rules';
 import { textOf, type JsonObject } from './record-types';
 /** 关联字段：可搜索选择器，显示名称或单号，名称后面小字带能认出来的信息 */
@@ -34,16 +34,20 @@ export default function RefField({
     );
   if (kind === 'source') {
     const now = value == null ? '' : String(value);
+    const name = textOf(ctx.record?.sourceFileName) || '已挂的送货单原件';
     return (
-      <select
-        aria-label={'数据管理 ' + title}
+      <FieldKit.Control
+        spec={{
+          label: title,
+          kind: 'select',
+          ariaLabel: '数据管理 ' + title,
+          disabled,
+          blank: '不挂原件',
+          options: now ? [[now, name]] : [],
+        }}
         value={now}
-        disabled={disabled}
-        onChange={(e) => update(e.target.value || null)}
-      >
-        <option value="">不挂原件</option>
-        {now && <option value={now}>{textOf(ctx.record?.sourceFileName) || '已挂的送货单原件'}</option>}
-      </select>
+        onChange={(text) => update(text || null)}
+      />
     );
   }
   const options = refOptions(field, value, ctx, line);

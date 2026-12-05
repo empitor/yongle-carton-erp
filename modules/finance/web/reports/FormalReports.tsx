@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { pageHref } from '../../../core/shared/index';
+import { pageHref, fieldRegistry } from '../../../core/shared/index';
 import { FormMessage, ListSummary, Hint, yuan, Segmented, DataTable, col, mon, type Col } from '../../../core/web/index';
 import { snapshotKinds } from '../../shared/index';
 import { FinSection, PeriodInput, type HeadFn } from '../layout';
@@ -47,11 +47,7 @@ export function Readiness({ period }: { period: string }) {
     return (
       notice && (
         <FinSection title={data.syncFailed ? '业务单据没能进财务' : '有 ' + data.unsynced + ' 张业务单据还没进财务'}>
-          {notice.tone === 'danger' ? (
-            <FormMessage>{notice.text}业务和经营报表不受影响。</FormMessage>
-          ) : (
-            <Hint tone={notice.tone}>{notice.text}业务和经营报表不受影响。</Hint>
-          )}
+          <Hint tone={notice.tone}>{notice.text}业务和经营报表不受影响。</Hint>
         </FinSection>
       )
     );
@@ -84,8 +80,16 @@ const drill = (r: BalanceLine | ProfitLine) => {
   const d = r.drill[0];
   if (d) location.hash = pageHref('finance-ledger', { tab: 'books', account: d.account });
 };
-const balanceCols: Col<BalanceLine>[] = [col('name', '项目'), mon('opening', '年初 / 期初'), mon('amount', '期末')];
-const profitCols: Col<ProfitLine>[] = [col('name', '项目'), mon('amount', '本月'), mon('ytd', '本年累计')];
+const balanceCols: Col<BalanceLine>[] = [
+  col('name', '项目'),
+  mon('opening', fieldRegistry.unitLabel('年初 / 期初', '元')),
+  mon('amount', fieldRegistry.unitLabel('期末', '元')),
+];
+const profitCols: Col<ProfitLine>[] = [
+  col('name', '项目'),
+  mon('amount', fieldRegistry.unitLabel('本月', '元')),
+  mon('ytd', fieldRegistry.unitLabel('本年累计', '元')),
+];
 
 /** 资产负债表、利润表的一块：各行（点一行看明细账），有合计的写在下面 */
 function ReportLines<R extends BalanceLine | ProfitLine>(props: {

@@ -1,4 +1,4 @@
-import { FormMessage } from '../../../core/web/index';
+import { FormMessage, Hint } from '../../../core/web/index';
 import { today } from '../../../core/shared/index';
 import { EditorShell } from '../editor';
 import { FormDialog } from '../FormDialog';
@@ -42,9 +42,9 @@ export default function VoucherDialogs({
         >
           <FormMessage tone="warning">凭证号保留，只把状态改成已作废，作废后不能恢复。</FormMessage>
           {h.event_id !== null && (
-            <FormMessage>
+            <Hint>
               这张来自业务单据：作废后单据回到“可记账”，往来和已做的收付款核销、发票关联都保留，重新生成凭证时接着用。
-            </FormMessage>
+            </Hint>
           )}
         </EditorShell>
       )}

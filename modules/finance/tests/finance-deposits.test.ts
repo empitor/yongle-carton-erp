@@ -162,12 +162,12 @@ test('压款利息的往来：逐笔的“单据”写“压款利息 月-日 �
     assert.equal(delivered.record_kind, null, '送货的往来不标');
     const { obligationSource } = await import('../web/parties/shared.js');
     const { voucherSourceText } = await import('../web/labels.js');
-    const text = obligationSource(interest, '手工');
+    const text = obligationSource(interest);
     assert.equal(text, '压款利息 01-31 ' + (Number(interest.amount_cents) / 100).toFixed(2));
     assert.equal(text, voucherSourceText(new FinanceLedger(s).get(maker, interest.voucher_id).source), '和凭证来源一样');
-    const noDocument = { source_number: null, date: '2026-01-31', amount_cents: 100 };
-    assert.equal(obligationSource({ ...noDocument, record_kind: null }, '手工'), '手工', '手工新建的照旧');
-    assert.equal(obligationSource({ ...noDocument, record_kind: 'opening' }, '手工'), '期初往来');
+    const noDocument = { source_number: null, kind: 'receivable', date: '2026-01-31', amount_cents: 100 };
+    assert.equal(obligationSource({ ...noDocument, record_kind: null }), '手工应收 01-31 1.00', '手工新建的也写叫法、日期、金额');
+    assert.equal(obligationSource({ ...noDocument, record_kind: 'opening' }), '期初往来 01-31 1.00');
   } finally {
     s.close();
   }
