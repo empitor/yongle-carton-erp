@@ -81,6 +81,7 @@ const sourceRow = (lines: SourceLine[]): SourceRow => ({
   due_date: null,
   paid: 0,
   missing_tax: 1,
+  missing_quantity: 0,
 });
 /** 单据明细表里品名是 name 的那一行的税率格（口径小字之前） */
 function rateCell(html: string, name: string) {

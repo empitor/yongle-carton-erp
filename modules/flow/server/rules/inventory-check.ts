@@ -14,7 +14,8 @@ import { storedContent } from '../documents/read.js';
  * 库存全库一致性核对（系统体检 system.check 用）：只读只报，不修数据。四项：
  * 已撤销、已更正的单据和已撤销的采购退货名下流水冲平；待核对、已取消的单据没有流水；
  * 每个库存品的流水逐笔重算前后结余对得上；采购明细的已到货缓存和按到货单现算的一致。
- * 账面价值在财务里，体检不比，库存只核对数量。每项只列前 shown 条，另给总数；报的话不带内部编号。
+ * 这里只核对数量；和账面价值的对比在财务（costing-book-check.ts），体检把两边合起来报。每项交出全部说法，
+ * 只列前几条、另给总数由体检统一做（assistant 的 system.ts）；报的话不带内部编号。
  * 已到货要解析到货单内容：有读不出来的，这一项记成“没做完”并写明是哪张单据，别的几项照常核对。
  */
 
@@ -25,9 +26,6 @@ const returnRow = rows.purchase_returns.pick({ id: true, number: true });
 const contentRow = rows.flow_documents.pick({ id: true, number: true, document: true });
 const REVERSED_RETURN: (typeof purchaseReturnStatuses)[number] = 'reversed';
 
-/** 一项核对的结果：总共几处，前几处的说法 */
-type Finding = { total: number; items: string[] };
-const finding = (items: string[], shown: number): Finding => ({ total: items.length, items: items.slice(0, shown) });
 
 function documentsIn(store: Store, statuses: readonly string[]) {
   const found = many(
@@ -112,14 +110,14 @@ function receivedCheck(store: Store) {
   }
 }
 
-/** 库存全库一致性核对：四项各给总数和前 shown 条说法；unfinished 是没核对完的（哪张单据读不出来） */
-export function inventoryConsistency(store: Store, shown: number) {
+/** 库存全库一致性核对：四项各交出全部说法；unfinished 是没核对完的（哪张单据读不出来） */
+export function inventoryConsistency(store: Store) {
   const received = receivedCheck(store);
   return {
-    reversedNotZero: finding(unbalancedReversals(store), shown),
-    pendingWithMovements: finding(pendingWithMovements(store), shown),
-    ledgerMismatches: finding(ledgerMismatches(store), shown),
-    receivedMismatches: finding(received.mismatches, shown),
-    unfinished: finding(received.unfinished, shown),
+    reversedNotZero: unbalancedReversals(store),
+    pendingWithMovements: pendingWithMovements(store),
+    ledgerMismatches: ledgerMismatches(store),
+    receivedMismatches: received.mismatches,
+    unfinished: received.unfinished,
   };
 }

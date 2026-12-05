@@ -14,6 +14,10 @@ import { maker, newSettings, postDrafts, physical, deliveryDoc, event, obligatio
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
 import { workbook } from './finance-http-fixture.js';
 import type { FinanceSettlements } from '../server/cash/settlements.js';
+import { FinanceParties } from '../server/parties/parties.js';
+import { FinanceDepositsInterest } from '../server/parties/deposits-interest.js';
+import { FinanceDerivedVouchers } from '../server/ledger/derived-vouchers.js';
+import { rows } from '../../../tests/support/table-rows.js';
 
 /** 操作员在红字凭证、撤销核销上写的内部原因（对账单不能带出去） */
 const reason = '虚构：内部原因';
@@ -238,6 +242,51 @@ test('对账单：没核销直接记预收（预付）的收付款也列出来�
     assert.equal(paid.description, '付供应商款 01-04 50.00（预付款）');
     assert.equal(payable.closing, ledgerNet(['2202', '1123'], -1), '和总账的应付减预付一致');
     assert.equal(payable.advance, 5000);
+  } finally {
+    s.close();
+  }
+});
+
+test('对账单的保证金转抵、压款利息写“叫法 月-日 金额”，红冲的写“红字冲销 叫法 月-日 金额”，不带操作员填的原因', () => {
+  const s = new Store(':memory:');
+  try {
+    newSettings(s);
+    new FinanceParties(s).saveTerms(maker, {
+      requestId: 'term', kind: 'customer', partyId: 1, termDays: 0,
+      options: { deposits: true, interest: { rate: '36.5', unit: 'annual', basis: 'document', freeDays: 0 } },
+    });
+    physical(s, 1, 'delivery', '2026-01-01', deliveryDoc('1', { price: '100.00', taxed: false, line: { taxMode: '未税', taxRate: '0' } }));
+    new FinanceEvents(s).sync(maker);
+    new FinanceEventVouchers(s).generate(maker, event(s, 1).id, { version: 1, requestId: 'generate' });
+    postDrafts(s);
+    const term = new FinanceDepositsInterest(s);
+    const deposit = term.deposit(maker, {
+      requestId: 'deposit', kind: 'received', partyKind: 'customer', partyId: 1, accountId: 1,
+      date: '2026-01-03', amount: 1000, description: '虚构保证金',
+    });
+    postDrafts(s);
+    term.depositAction(maker, deposit.id, {
+      requestId: 'apply', version: 1, kind: 'apply', date: '2026-01-05', obligationId: obligation(s, 1).id, amount: 300, reason,
+    });
+    postDrafts(s);
+    const owed = obligation(s, 1);
+    term.confirmInterest(maker, { period: '2026-01', obligationId: owed.id, version: Number(owed.version), requestId: 'interest', date: '2026-01-31' });
+    const statement = () =>
+      new FinanceStatements(s).statement(maker, { kind: 'receivable', partyId: '1', from: '2026-01-01', to: '2026-01-31' });
+    // 利息凭证还没记账时按往来列，记账以后按凭证列，写法一样
+    const interest = Number(one(s.db, rows.fin_interest, 'SELECT * FROM fin_interest')?.amount_cents);
+    const interestText = '压款利息 01-31 ' + (interest / 100).toFixed(2);
+    assert.ok(statement().items.some((r) => r.description === interestText), '没记账的利息');
+    postDrafts(s);
+    const texts = statement().items.map((r) => r.description);
+    assert.ok(texts.includes('保证金转抵 01-05 3.00'), texts.join(' / '));
+    assert.ok(texts.includes(interestText), texts.join(' / '));
+    const applied = one(s.db, rows.fin_vouchers, "SELECT * FROM fin_vouchers WHERE module_source='deposit' AND reversal_of IS NULL ORDER BY id DESC");
+    new FinanceDerivedVouchers(s).reverse(maker, Number(applied?.id), { version: Number(applied?.version), requestId: 'red', reason, date: '2026-01-31' });
+    postDrafts(s);
+    const after = statement().items.map((r) => r.description);
+    assert.ok(after.includes('红字冲销 保证金转抵 01-05 3.00'), after.join(' / '));
+    assert.ok(!after.some((d) => d.includes(reason)), '不带操作员写的原因');
   } finally {
     s.close();
   }

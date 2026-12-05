@@ -18,9 +18,9 @@ export const financeToolDescriptions: Record<(typeof financeReadTools)[number], 
   'finance.monthly':
     '查某月理论盈亏（送货减到货）、实际盈亏（实收减实付）、接单额和缺价格/税率的条数，问这个月赚多少用它，理论和实际分开说。财务没启用也能查，period 默认本月。',
   'finance.receivables':
-    '查应收：问客户欠我们多少、到期没有时用。应收为空不等于不欠，已送货还没进应收的看 finance.monthly。date 是截至哪天（默认今天）。“按单位汇总”里预收款是还没抵货款的，还欠已扣掉预收款（负数是客户多付）；问还欠多少按“还欠”答，不要把 rows 的 balance 相加。reversal_state 有值的是冲销成对的两笔，不算欠款。',
+    '查应收：问客户欠我们多少、到期没有时用。应收为空不等于不欠，已送货还没进应收的看 finance.monthly。date 默认今天：rows 只列这天及以前的、到期天数按这天算，余额照今天。“按单位汇总”里预收款是还没抵货款的，还欠已扣掉预收款（负数是客户多付）；问还欠多少按“还欠”答，不要把 rows 的 balance 相加。reversal_state 有值的是冲销成对的两笔，不算欠款。',
   'finance.payables':
-    '查应付：问我们欠供应商多少、到期没有时用。date 是截至哪天（默认今天）。“按单位汇总”里预付款是还没抵货款的，还欠已扣掉预付款（负数是我们多付）；问还欠多少按“还欠”答，不要把 rows 的 balance 相加。reversal_state 有值的是冲销成对的两笔，不算欠款。',
+    '查应付：问我们欠供应商多少、到期没有时用。date 默认今天：rows 只列这天及以前的、到期天数按这天算，余额照今天。“按单位汇总”里预付款是还没抵货款的，还欠已扣掉预付款（负数是我们多付）；问还欠多少按“还欠”答，不要把 rows 的 balance 相加。reversal_state 有值的是冲销成对的两笔，不算欠款。',
   'finance.ledger': '查某月的凭证明细账（财务启用后才有数据）。必须传 period，可按 account 筛。',
   'finance.reports': '查正式报表（资产负债、利润、现金流量、试算平衡）。财务启用后才有数据。',
   'finance.invoices': '查发票。',

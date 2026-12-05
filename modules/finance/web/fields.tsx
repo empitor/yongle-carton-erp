@@ -160,8 +160,8 @@ export function ObligationSelect({
 }) {
   // 单位编号是空的不带（和原来拼地址时一样）
   const { data } = useFinRead(partyObligations(kind, String(partyId) || undefined));
-  // 红字冲销的两笔不算未结清
-  const rows = (data?.rows || []).filter((o) => !o.reversal_state && o.balance > 0);
+  // 红字冲销的两笔不算未结清；来源到货已撤销或被替代的只等红票，不能再挂发票、转抵
+  const rows = (data?.rows || []).filter((o) => !o.reversal_state && !o.source_lapsed && o.balance > 0);
   return (
     <select
       aria-label={label}

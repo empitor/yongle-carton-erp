@@ -14,6 +14,11 @@ import { expectRow } from '../base/finance-rows.js';
 import { readSnapshot } from '../events/source-snapshot.js';
 
 const stockKinds = financeFacts.stock.kinds();
+/** 冲销完工单、原完工成本里不冲回生产成本—直接材料的那部分转主营业务成本时的结转原因 */
+const completionReasons = {
+  same: '本月完工又本月冲销（本月没有别的完工批次）：分摊进这批的人工和制造费用转入主营业务成本',
+  earlier: '冲销以前月份的完工单：原完工成本里这次没冲回的部分（当时分摊的人工和制造费用，和没退回的领料）转入主营业务成本',
+};
 
 /** 一个库存品这个月的数量和金额（期初、入库、出库、期末），算完记进 fin_inventory_costs 和执行明细 */
 export const costingItem = z.object({
@@ -68,6 +73,8 @@ export class MonthCostBook {
   readonly residuals: z.output<typeof costingResidual>[] = [];
   /** 本月撤销或更正冲回过到货的库存品：成本冲成负数的先归零；数量为 0 的只留到过票、等红票冲的那部分，其余结清 */
   readonly undone = new Set<number>();
+  /** 冲销以前月份的完工单退回的原材料，冲回生产成本—直接材料的金额，按完工单（流水来源编号）合计 */
+  private readonly returnedMaterials = new Map<string | null, number>();
 
   constructor(
     private readonly c: {
@@ -100,6 +107,20 @@ export class MonthCostBook {
     return m.quantity > 0 && this.c.origins.get(m.id)?.same === true;
   }
 
+  /** 跨期数量差异的分录（数量金额在期初时已经算进入库）：借（少了是贷）库存，对方科目待处理财产损溢 */
+  drift(stockId: number, cents: number) {
+    const { mapping } = this.c;
+    this.post(mapping(this.stock(stockId).kind), cents);
+    this.post(mapping('adjustment'), -cents);
+  }
+
+  /** 红票不来转了成本以后、红票又来了且凭证贷了原材料：库存不再冲，借原材料、贷主营业务成本转回 */
+  redAfterWaiver(cents: number) {
+    const { mapping } = this.c;
+    this.post(mapping('raw'), cents);
+    this.post(mapping('sales'), -cents);
+  }
+
   /** 撤销或更正冲回到货、按原暂估冲减入库的流水 */
   isArrivalUndo(m: Movement) {
     return this.c.arrivals.has(m.id);
@@ -129,10 +150,13 @@ export class MonthCostBook {
     return { amount, parts: [] };
   }
 
-  /** 到货入库：按到货事件快照里这一行的暂估加上分到的到票调差；数量对不上一行时算不出（null） */
+  /**
+   * 到货入库：按到货事件快照里这一行的暂估加上分到的到票调差；数量对不上一行时算不出（null）。
+   * 明确填 0 单价的到货（事件“没有金额”，不出凭证）按 0 成本入库，数量照样核对。
+   */
   private arrivalInbound(m: Movement, item: Item): SystemInbound {
     const event = this.c.arrivalEvent(m);
-    if (event?.status !== 'generated')
+    if (event?.status !== 'generated' && event?.status !== 'no_amount')
       financeError('原材料到货财务资料未完成，请核对入库记录：' + item.name + '，' + m.date);
     const { adjustments, start } = this.c;
     this.c.consumed.add(event.id);
@@ -184,6 +208,8 @@ export class MonthCostBook {
     for (const [code, cents] of parts) {
       this.post(mapping(m.kind), cents);
       this.post(code, -cents);
+      if (m.origin === 'reversal' && m.kind === stockKinds.raw && code === mapping('material'))
+        this.returnedMaterials.set(m.sourceId, (this.returnedMaterials.get(m.sourceId) ?? 0) + cents);
     }
     if (!explicit && origin && !origin.same) this.sales.push(...origin.sales);
   }
@@ -251,29 +277,43 @@ export class MonthCostBook {
     }
   }
 
-  /** 冲销完工单扣回的成品按什么成本冲：本月完工的用本月算出的完工成本冲回生产成本，以前月份的按当时记下的 */
+  /**
+   * 冲销完工单扣回的成品按什么成本冲：本月完工的用本月算出的完工成本冲回生产成本，以前月份的按当时记下的。
+   * overhead 是不冲回生产成本—直接材料、转入主营业务成本的那部分，reason 是结转原因。
+   */
   private completionCost(m: Movement, item: Item) {
     const { completions, production, mapping } = this.c;
     const origin = completions.get(m.id);
     if (!origin) financeError('冲销完工单找不到原完工入库，请核对：' + item.name + '，' + m.date);
-    if (!origin.same) return { cost: origin.cost, counter: origin.counter };
+    if (!origin.same) {
+      const overhead =
+        origin.counter === mapping('material') ? Math.max(0, origin.cost - (this.returnedMaterials.get(m.sourceId) ?? 0)) : 0;
+      return { cost: origin.cost, counter: origin.counter, overhead, reason: completionReasons.earlier };
+    }
     const job = production.get(m.sourceId);
     if (!job) financeError('冲销完工单找不到本月的完工批次，请核对：' + item.name + '，' + m.date);
-    return { cost: job.cost, counter: mapping('material') };
+    return { cost: job.cost, counter: mapping('material'), overhead: job.cost - job.materials, reason: completionReasons.same };
   }
 
   /**
    * 冲销完工单扣回成品：按原完工成本冲减入库（借生产成本、贷库存商品），像退货一样在出库计价前算，
-   * 不按月末均价出库。本月完工的用本月算出的完工成本。
+   * 不按月末均价出库。本月完工的用本月算出的完工成本：同月冲销的那批一般不参加费用分摊，完工成本就是领料成本；
+   * 本月的完工全被冲销、又有费用时照旧分到了费用，分到的那部分转入主营业务成本。
+   * 以前月份完工的：借生产成本—直接材料的只是这个月冲回的领料额，原完工成本里其余的（当时分摊的人工、制造费用，
+   * 和没退回的领料）转入主营业务成本。
    */
   undoCompletion(m: Movement) {
+    const { mapping } = this.c;
     const item = this.stock(m.stockId);
-    const { cost, counter } = this.completionCost(m, item);
+    const { cost, counter, overhead, reason } = this.completionCost(m, item);
     item.inQty += m.quantity;
     item.inCents -= cost;
-    this.post(counter, cost);
-    this.post(this.c.mapping(m.kind), -cost);
+    this.post(counter, cost - overhead);
+    this.post(mapping(m.kind), -cost);
     this.valued.add(item.stockId);
+    if (!overhead) return;
+    this.post(mapping('sales'), overhead);
+    this.residuals.push({ stockId: item.stockId, name: item.name, cents: overhead, account: mapping('sales'), reason });
   }
 
   private settle(item: Item, cents: number, reason: string) {
@@ -286,14 +326,15 @@ export class MonthCostBook {
   /**
    * 出库计价之前：还有库存但成本成了负数（比如折让超过剩下库存的价值、按暂估退掉的单价高过均价，或按原完工成本冲回后不够），
    * 超出的部分属于已经领用、卖掉的货，转入主营业务成本，库存成本记为 0，不卡成本计算。
+   * reasonOf 按这种料怎么成了负数给结转原因（调差、撤销到货、按暂估退货、按原完工成本冲回）。
    */
-  floorNegative(keys: Set<number>) {
+  floorNegative(keys: Set<number>, reasonOf: (stockId: number) => string) {
     for (const key of keys) {
       const item = this.stock(key),
         cents = item.openingCents + item.inCents;
       if (item.openingQty + item.inQty <= 0 || cents >= 0) continue;
       item.inCents -= cents;
-      this.settle(item, cents, '调差后成本为负，超出剩余库存价值的部分转入主营业务成本');
+      this.settle(item, cents, reasonOf(key));
     }
   }
 

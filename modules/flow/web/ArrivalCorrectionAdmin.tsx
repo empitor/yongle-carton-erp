@@ -9,9 +9,11 @@ import { newCorrectionRow, type CorrectionHead, type CorrectionRow, type PriceBa
 
 /** 管理员这一栏要对照的档案：供应商、原材料库存品、采购单 */
 export type AdminCatalog = Awaited<ReturnType<typeof readCatalog<'suppliers' | 'items' | 'purchases'>>>;
-/** 计价方式下拉：和到货明细的计价方式同一组取值、同一套叫法 */
-const priceBasisOptions = priceBases.map((b): readonly [PriceBasis, string] => [b, priceBasisNames[b]]);
-const priceBasisOf = (value: string) => priceBasisOptions.find(([v]) => v === value)?.[0] ?? null;
+/**
+ * 计价方式下拉：和到货明细的计价方式同一组取值、同一套叫法。
+ * 不在模块顶层先算好选项：顶层的调用算副作用，会把这个窗口连同它引的文件打进首屏。
+ */
+const priceBasisOf = (value: string): PriceBasis | null => priceBases.find((b) => b === value) ?? null;
 
 /**
  * 更正到货单里只有本机管理员能改的一栏：到货日期、送货单号、供应商，每行的单价和计价方式、库存品、
@@ -129,9 +131,9 @@ function AdminRow({ r, i, raw, purchaseLines, patch, blocked, remove }: {
             onChange={(e) => patch(i, { priceBasis: priceBasisOf(e.currentTarget.value) })}
           >
             <option value="">待确认</option>
-            {priceBasisOptions.map(([value, text]) => (
+            {priceBases.map((value) => (
               <option key={value} value={value}>
-                {text}
+                {priceBasisNames[value]}
               </option>
             ))}
           </select>

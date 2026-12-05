@@ -73,6 +73,20 @@ test('启用时原材料 1403 填 1000 元、启用月成本填 900 元：结账
     assert.equal(step.ok, false);
     assert.equal(step.blocking, false, '只提醒，结账不受它影响');
     assert.equal(t.step('2026-03'), undefined, '启用月以后的结账清单不再列');
+    assert.equal(check.startClosed, false, '启用月还没结账');
+  } finally {
+    t.s.close();
+  }
+});
+
+test('启用月结账以后 startClosed 为真：差额照样列出，设置页据此只列数、不标黄（之后用调整凭证改过总账也一样）', () => {
+  const t = started(100000);
+  try {
+    t.cost(90000);
+    t.s.db.prepare("INSERT INTO fin_periods(period,status) VALUES('2026-02','closed') ON CONFLICT(period) DO UPDATE SET status='closed'").run();
+    const check = stockOpeningCheck(t.s);
+    assert.equal(check.startClosed, true);
+    assert.equal(check.rows[0].difference, 10000, '差额照样给');
   } finally {
     t.s.close();
   }
@@ -114,7 +128,7 @@ test('页面上的说法：两边和差额；没算成本只写总账；计算�
 test('还没启用财务：不比', () => {
   const s = new Store(':memory:');
   try {
-    assert.deepEqual(stockOpeningCheck(s), { state: 'not_enabled', rows: [] });
+    assert.deepEqual(stockOpeningCheck(s), { state: 'not_enabled', rows: [], startClosed: false });
   } finally {
     s.close();
   }

@@ -92,13 +92,9 @@ test('开票确认收入：整张红冲后应收为 0，重开蓝票恢复应收
     assert.ok(againLink, '重开的蓝票有关联');
     assert.equal(againLink.estimate_cents, 0, '重开的关联记 0 以示区分');
     const extra = invoices.create(maker, bill('sale', 'I-EXTRA', { date: '2026-02-13', gross: 100 }));
-    invoices.link(maker, extra.id, {
-      version: 1,
-      requestId: 'link-extra',
-      links: [{ obligationId: key, amount: 100 }],
-    });
+    // 关联时就按累计开票额度拦下，不等确认
     assert.throws(
-      () => new FinanceInvoiceConfirm(s).confirm(maker, extra.id, { version: 2, requestId: 'confirm-extra' }),
+      () => invoices.link(maker, extra.id, { version: 1, requestId: 'link-extra', links: [{ obligationId: key, amount: 100 }] }),
       /累计开票超过送货价税金额/,
     );
   } finally {
@@ -122,13 +118,9 @@ test('开票确认收入：折让红票冲减应收后，不能再开蓝票把�
     assert.equal(Number(obligationRow(s, key).amount_cents), 8000);
     assert.equal(ledgerBalance(s, '1122', '2026-02'), 8000);
     const extra = invoices.create(maker, bill('sale', 'D-EXTRA', { date: '2026-02-12', gross: 2000 }));
-    invoices.link(maker, extra.id, {
-      version: 1,
-      requestId: 'link-extra',
-      links: [{ obligationId: key, amount: 2000 }],
-    });
+    // 关联时就按累计开票额度拦下，不等确认
     assert.throws(
-      () => new FinanceInvoiceConfirm(s).confirm(maker, extra.id, { version: 2, requestId: 'confirm-extra' }),
+      () => invoices.link(maker, extra.id, { version: 1, requestId: 'link-extra', links: [{ obligationId: key, amount: 2000 }] }),
       /累计开票超过送货价税金额/,
     );
     assert.equal(Number(obligationRow(s, key).amount_cents), 8000);
@@ -279,7 +271,7 @@ test('部分红票按累计分摊释放额度，合计正好等于红票额', ()
       maker,
       bill({ requestId: 'r', number: 'R-1', date: '2026-02-11', net: -1, gross: -1, originalId: blue.id }),
     );
-    new FinanceInvoiceConfirm(store).confirm(maker, red.id, { version: 1, requestId: 'rc' });
+    new FinanceInvoiceConfirm(store).confirm(maker, red.id, { version: 1, requestId: 'rc', counterAccount: '5001' });
     const listed = new FinanceInvoiceMatching(store).list(maker, { kind: 'receivable' }).rows;
     const total = listed
       .filter((r) => [small, large].includes(r.id))

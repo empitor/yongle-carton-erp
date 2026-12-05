@@ -24,7 +24,7 @@ function tableReaders(store: Store) {
 }
 
 /** 整库快照：每张表的全部行（拒绝以后库里要和之前完全一样）。测试里不建表，表的清单按库记一次 */
-function snapshot(store: Store) {
+export function snapshot(store: Store) {
   return JSON.stringify(tableReaders(store).map((t) => [t.name, t.read()]));
 }
 

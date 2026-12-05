@@ -1,7 +1,6 @@
 import { rows } from '../../schema/rows.js';
 /** 可记账的送货、到货事件生成凭证和往来（送货确认收入、到货暂估）。 */
 import type { Actor } from '../../../core/server/index.js';
-import type { Store } from '../../../core/server/index.js';
 import { one } from '../../../core/server/index.js';
 import { dateSchema } from '../../../core/shared/index.js';
 import type { FinanceEntry } from '../../shared/index.js';
@@ -9,7 +8,7 @@ import { checkVersion, financeActor, financeAudit, financeError, financeWrite } 
 import { assertSourcesCaughtUp } from '../base/sync-health.js';
 import { partyOf, readEvent, redoMark, saveInstallments, assertSourceCurrent, type FinanceEvent } from './event-shared.js';
 import { expectRow } from '../base/finance-rows.js';
-import { FinanceLedger } from '../ledger/ledger.js';
+import { FinanceService } from '../ledger/finance-service.js';
 import { edit, id as recordId, row } from '../base/query.js';
 import { documentNumber, readSnapshot, type DocumentMoney, type FinanceSourceDocument } from './source-snapshot.js';
 import { financeTemplate } from '../base/template.js';
@@ -21,11 +20,7 @@ type Party = { kind: 'customer' | 'supplier'; id: string; name: string };
 /** 一张事件凭证的分录要的：记账日、摘要、金额、单据金额明细（送货要拆不含税和税额）和往来单位 */
 type VoucherPlan = { delivery: boolean; description: string; amount: number; money: DocumentMoney | null; party: Party };
 
-export class FinanceEventVouchers {
-  constructor(private readonly store: Store) {}
-  private get db() {
-    return this.store.db;
-  }
+export class FinanceEventVouchers extends FinanceService {
 
   generate(actor: Actor | null, rawId: unknown, raw: unknown, correctedDate?: string) {
     const user = financeActor(actor, 'finance:edit'),
@@ -56,7 +51,7 @@ export class FinanceEventVouchers {
         String(documentNumber(doc, before.source_id)) +
         (date === documentDate ? '' : '（单据日期 ' + documentDate + '）');
       const plan = { delivery, description, amount: Number(before.amount_cents), money: snapshot.money ?? null, party };
-      const voucher = new FinanceLedger(this.store).createFromEvent(user, id, {
+      const voucher = this.ledger.createFromEvent(user, id, {
         requestId: input.requestId,
         date,
         description,

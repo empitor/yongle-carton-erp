@@ -1,7 +1,7 @@
 import { sales } from '../../sales/server/index.js';
 import type { z } from 'zod';
 import type { Store } from '../../core/server/index.js';
-import { FINISHED_UNIT, fieldRegistry, finishedUnit, percentFromTaxRateBp, readTaxRate } from '../../core/shared/index.js';
+import { FINISHED_UNIT, fieldNamer, finishedUnit, percentFromTaxRateBp, readTaxRate } from '../../core/shared/index.js';
 import {
   type Product, type ProductInput, customerSchema, productCustomerIssue, productSchema,
   salesForImport,
@@ -14,9 +14,14 @@ import { productFieldsFromDraft } from './product-input.js';
 
 type DraftLine = OrderDraft['lines'][number];
 type Mapping = ImportMapping | undefined;
-/** 订单校验出错时栏目的中文名：订单的栏目按栏目登记表，识别表才有的栏按识别表的叫法 */
+/** 订单校验出错时栏目的中文名：订单的栏目按栏目登记表（订单的叫法），识别表才有的栏按识别表的叫法 */
 const importLabels = new Map<string, string>(Object.entries(fieldLabels));
-const labelOf = (field: string) => fieldRegistry.name(field) ?? importLabels.get(field) ?? field;
+const orderNamer = fieldNamer('orders');
+const importNamer: typeof orderNamer = (key, parent) => {
+  const named = orderNamer(key, parent),
+    label = importLabels.get(key);
+  return named.label === key && label ? { label } : named;
+};
 const value = (v: string | null) => v?.trim() || '';
 
 function taxFromDraft(field: DraftLine['fields']['taxRate']) {
@@ -132,7 +137,7 @@ function projectLine(
   };
 }
 
-/** 订单校验没过的和识别结果核对出的错误：按位置去重，各说一句 */
+/** 订单校验没过的和识别结果核对出的错误：按位置去重，各说一句（校验没过的和全站报错一个写法，见 userError） */
 function orderProblems(
   orderIssues: z.ZodError['issues'],
   currencyMessage: ReturnType<typeof inspectCurrency>['message'],
@@ -141,11 +146,8 @@ function orderProblems(
   const problems = new Map<string, string>();
   for (const i of orderIssues) {
     const path = i.path.join('.');
-    const field = String(i.path.at(-1) || 'order');
-    const label = labelOf(field);
-    const prefix = i.path[0] === 'lines' ? '第' + (Number(i.path[1]) + 1) + '项' : '';
-    if (!problems.has(path))
-      problems.set(path, prefix + label + '：' + (field === 'currency' ? currencyMessage : i.message));
+    const reason = (i.path.at(-1) === 'currency' && currencyMessage) || i.message;
+    if (!problems.has(path)) problems.set(path, userError(path + ': ' + reason, importNamer));
   }
   for (const i of evaluateDraft(d).issues.filter((i) => i.severity === 'error')) {
     const path = i.path

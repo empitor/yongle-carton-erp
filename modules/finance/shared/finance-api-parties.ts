@@ -53,7 +53,7 @@ type DiscountRow = Obligation & { base_date: string; balance: number; offer: Dis
 export type AgingTotal = { bucket: number; balance: number; count: number };
 /**
  * 逐笔往来一行（照 modules/finance/server/obligation-list.ts）：往来整行，加凭证状态、来源单据号、没有单据的是哪种（期初、利息）、
- * 已核销、坏账凭证、冲销关系（reversal 是红字冲销那笔，reversed 是被冲的原往来）、余额、离到期几天、已开票；
+ * 已核销、坏账凭证、冲销关系（reversal 是红字冲销那笔，reversed 是被冲的原往来）、余额、离到期几天（给了 date 按那天算）、已开票；
  * 红字冲销成对的两笔还带另一笔的编号、日期、金额、单据号、是不是重记过（pair_ 几项，不成对的没有）。
  */
 type ObligationListRow = Obligation & {
@@ -70,6 +70,10 @@ type ObligationListRow = Obligation & {
   balance: number;
   days_to_due: number | null;
   invoiced: number;
+  /** 来源到货已撤销或被更正替代（还没红冲、留着等红票的也算）：不能再关联发票、转抵保证金，下拉不列 */
+  source_lapsed: number;
+  /** 来源单据的税率写法（“13%”“13%、6%”“无税”）；还缺税率、没有来源单据的是 null */
+  tax_rate_text: string | null;
   pair_id?: number;
   pair_date?: string;
   pair_amount_cents?: number;
@@ -265,7 +269,7 @@ export type PartiesApi = {
   'GET /finance/parties': { query: { kind: 'customer' | 'supplier' }; response: { id: number; name: string }[] };
   /** 一种往来（应收或应付）的逐笔列表，可只看一个单位；红字冲销的两笔排在一起 */
   'GET /finance/obligations': {
-    query: { kind: ObligationKind; partyId?: string; page?: number; pageSize?: number };
+    query: { kind: ObligationKind; partyId?: string; date?: string; page?: number; pageSize?: number };
     response: Page<ObligationListRow>;
   };
   /** 手工新建一笔应收或应付，回新建的那笔 */

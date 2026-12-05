@@ -10,7 +10,6 @@ import { inventoryConsistency } from '../server/rules/inventory-check.js';
 import { clerk, flowFixture, localAdmin } from '../../../tests/support/flow-fixture.js';
 import { correctionFixture, orderedPurchase } from '../../../tests/support/receive-fixture.js';
 
-const SHOWN = 20;
 const undo = (version: number, reason: string) => ({ version, reason, acknowledged: true as const });
 
 function world() {
@@ -40,12 +39,12 @@ function world() {
   return { ...f, p, first, second, back, loose };
 }
 
-const nothing = { total: 0, items: [] };
+const nothing: string[] = [];
 
 test('照常办过的到货、退货、撤销、更正、送货、待送货和取消：四项核对都不报', () => {
   const w = world();
   try {
-    assert.deepEqual(inventoryConsistency(w.store, SHOWN), {
+    assert.deepEqual(inventoryConsistency(w.store), {
       reversedNotZero: nothing, pendingWithMovements: nothing, ledgerMismatches: nothing, receivedMismatches: nothing, unfinished: nothing,
     });
   } finally {
@@ -60,13 +59,13 @@ test('已撤销的到货、采购退货名下流水没冲平：按单号和库�
     const move = w.store.db.prepare("UPDATE stock_movements SET source_id='999999' WHERE source_kind=? AND source_id=? AND action=?");
     move.run(movementSource.reversal, String(w.second.id), 'out');
     move.run(movementSource.purchaseReturn, String(w.back.id), 'in');
-    const found = inventoryConsistency(w.store, SHOWN);
-    assert.deepEqual(found.reversedNotZero.items, [
+    const found = inventoryConsistency(w.store);
+    assert.deepEqual(found.reversedNotZero, [
       '到货单 ' + w.flow.get(w.second.id).number + '（已撤销）名下的流水合计应为 0，现在' + w.raw.name + ' +100 张',
       '采购退货 ' + w.back.number + '（已撤销）名下的流水合计应为 0，现在' + w.raw.name + ' -50 张',
     ]);
-    assert.equal(found.ledgerMismatches.total, 0);
-    assert.equal(found.receivedMismatches.total, 0);
+    assert.equal(found.ledgerMismatches.length, 0);
+    assert.equal(found.receivedMismatches.length, 0);
   } finally {
     w.store.close();
   }
@@ -76,12 +75,11 @@ test('待入库的单据记了流水：报单号、笔数和库存品；只列�
   const w = world();
   try {
     w.store.db.prepare("UPDATE flow_documents SET status='draft' WHERE id=?").run(w.loose.id);
-    const found = inventoryConsistency(w.store, SHOWN);
-    assert.deepEqual(found.pendingWithMovements.items, [
+    const found = inventoryConsistency(w.store);
+    assert.deepEqual(found.pendingWithMovements, [
       '到货单 ' + w.loose.number + '（待入库）不该有流水，现在记了 1 笔（' + w.raw.name + '）',
     ]);
-    assert.equal(found.reversedNotZero.total, 0);
-    assert.deepEqual(inventoryConsistency(w.store, 0).pendingWithMovements, { total: 1, items: [] });
+    assert.equal(found.reversedNotZero.length, 0);
   } finally {
     w.store.close();
   }
@@ -93,8 +91,8 @@ test('流水的前后结余和逐笔重算对不上：报库存品、对不上�
     w.store.db
       .prepare('UPDATE stock_movements SET after_units=after_units+1000 WHERE seq=(SELECT max(seq) FROM stock_movements WHERE item_id=?)')
       .run(w.finished.id);
-    const found = inventoryConsistency(w.store, SHOWN);
-    assert.deepEqual(found.ledgerMismatches.items, [
+    const found = inventoryConsistency(w.store);
+    assert.deepEqual(found.ledgerMismatches, [
       w.finished.name + '有 1 笔流水的前后结余和逐笔重算对不上（按流水合计 100 只，最后一笔记的结余 101 只）',
     ]);
   } finally {
@@ -107,8 +105,8 @@ test('采购明细的已到货缓存和按到货单现算的不一样：报采�
   try {
     const lineId = w.p.purchase.lines[0].id;
     w.store.db.prepare('UPDATE purchase_lines SET received_units=received_units+1000 WHERE id=?').run(lineId);
-    const found = inventoryConsistency(w.store, SHOWN);
-    assert.deepEqual(found.receivedMismatches.items, [
+    const found = inventoryConsistency(w.store);
+    assert.deepEqual(found.receivedMismatches, [
       '采购单 ' + w.p.purchase.number + ' 的' + w.raw.name + '已到货记 401 张，按到货单算 400 张',
     ]);
   } finally {
@@ -123,12 +121,12 @@ test('有到货单内容读不出来：已到货这项报“没做完”并写�
     w.store.db
       .prepare('UPDATE stock_movements SET after_units=after_units+1000 WHERE seq=(SELECT max(seq) FROM stock_movements WHERE item_id=?)')
       .run(w.finished.id);
-    const found = inventoryConsistency(w.store, SHOWN);
-    assert.deepEqual(found.unfinished.items, [
+    const found = inventoryConsistency(w.store);
+    assert.deepEqual(found.unfinished, [
       '库存一致性核对没做完：到货单 ' + w.first.number + ' 的内容读不出来，采购已到货没有核对',
     ]);
-    assert.equal(found.receivedMismatches.total, 0);
-    assert.equal(found.ledgerMismatches.total, 1);
+    assert.equal(found.receivedMismatches.length, 0);
+    assert.equal(found.ledgerMismatches.length, 1);
   } finally {
     w.store.close();
   }

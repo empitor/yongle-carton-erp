@@ -2,10 +2,9 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { accountCodeSchema, centsSchema, periodSchema, versionSchema } from '../../shared/index.js';
 import type { Actor } from '../../../core/server/index.js';
-import type { Store } from '../../../core/server/index.js';
 import { count, many, one } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
-import { FinanceLedger } from '../ledger/ledger.js';
+import { FinanceService } from '../ledger/finance-service.js';
 import { entryNet, expectedVoucher, periodJob, periodJobResult, sameNet, withdrawJob } from '../base/jobs.js';
 import { entry, label, pageQuery, request, type FinancePage } from '../base/query.js';
 import { sheetRows, yuan } from '../base/sheet-import.js';
@@ -67,14 +66,7 @@ type PayrollAccounts = z.output<typeof accrualDetails>['accounts'];
 const saved = z.object({ rows: z.array(rows.fin_payroll) });
 const accrued = periodJobResult(accrualDetails);
 
-export class FinancePayroll {
-  private ledger: FinanceLedger;
-  constructor(private store: Store) {
-    this.ledger = new FinanceLedger(store);
-  }
-  private get db() {
-    return this.store.db;
-  }
+export class FinancePayroll extends FinanceService {
   /** detail=1：员工明细（要结账权限） */
   list(actor: Actor | null, raw: PayrollQuery & { detail: '1' }): FinancePage<PayrollRow>;
   /** 不带 detail（或 detail=0）：按部门汇总 */

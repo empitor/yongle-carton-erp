@@ -4,6 +4,8 @@
  */
 import { z } from 'zod';
 import { chainCtes, chainRoot, inChain, isRerecorded, isReversed, reversedDocument } from '../base/reversal-pairs.js';
+import { financeRecordSql } from '../ledger/voucher-read.js';
+import { unposted } from './obligation-sql.js';
 
 /** 对账单查询的一行：前面几列给对方看，后面几列拼摘要用，拼好就去掉 */
 export const statementRow = z.object({
@@ -46,6 +48,10 @@ export const statementRow = z.object({
   cash_initial: z.number().nullable(),
   /** 红字凭证冲的原凭证是收付款生成的：那笔收付款的日期 */
   red_cash_date: z.string().nullable(),
+  /** 保证金、压款利息生成的凭证（没记账的利息往来按它的草稿凭证）：那笔记录（voucher-read.ts 的 financeRecordSql） */
+  record: z.string().nullable(),
+  /** 红字凭证冲的原凭证是保证金、压款利息生成的：那笔记录 */
+  red_record: z.string().nullable(),
 });
 export type StatementRow = z.output<typeof statementRow>;
 
@@ -60,7 +66,8 @@ export const statementSql = `WITH RECURSIVE ${chainCtes()}
       SELECT voucher_id,date,number,description,position,
       CASE WHEN red OR reversed THEN NULL ELSE due_date END AS due_date,delta,red,reversed,rerecorded,
       document_number,red_document,red_module,red_original_date,red_allocation,red_original_document,red_original_description,
-      module,adv,red_target_date,red_target_rerecorded,cash_kind,cash_date,cash_total,cash_initial,red_cash_date FROM (
+      module,adv,red_target_date,red_target_rerecorded,cash_kind,cash_date,cash_total,cash_initial,red_cash_date,
+      record,red_record FROM (
       -- 同一条冲销链（原来那笔、红字冲销、重记，再冲销、再重记……）的几行挨着，按链里的先后排，
       -- 整组放在链里第一行的位置；不在链上的行照旧按日期、凭证、分录排
       SELECT *,CASE WHEN grp IS NULL THEN date ELSE first_value(date) OVER chain END AS group_date,
@@ -93,7 +100,8 @@ export const statementSql = `WITH RECURSIVE ${chainCtes()}
         WHERE ro.voucher_id=v.id LIMIT 1) AS red_target_rerecorded,
       c.kind AS cash_kind,c.date AS cash_date,c.amount_cents AS cash_total,
       EXISTS(SELECT 1 FROM fin_allocations a WHERE a.voucher_id=v.id AND a.initial=1) AS cash_initial,
-      (SELECT oc.date FROM fin_cash_documents oc WHERE ov.module_source='cash' AND oc.id=ov.module_id) AS red_cash_date
+      (SELECT oc.date FROM fin_cash_documents oc WHERE ov.module_source='cash' AND oc.id=ov.module_id) AS red_cash_date,
+      ${financeRecordSql('v')} AS record,${financeRecordSql('ov')} AS red_record
       FROM fin_entries e JOIN fin_vouchers v ON v.id=e.voucher_id LEFT JOIN fin_vouchers ov ON ov.id=v.reversal_of
       LEFT JOIN fin_cash_documents c ON v.module_source='cash' AND c.id=v.module_id
       WHERE v.status='posted' AND (e.account_code LIKE ? OR e.account_code LIKE ?) AND e.auxiliary_kind=? AND e.auxiliary_id=?
@@ -107,10 +115,10 @@ export const statementSql = `WITH RECURSIVE ${chainCtes()}
         CASE WHEN ${inChain('o')} THEN ${chainRoot('o')} END,o.id,NULL,0,
         (SELECT x.date FROM fin_obligations x WHERE x.id=o.reversal_of),
         (SELECT ${isRerecorded('x')} FROM fin_obligations x WHERE x.id=o.reversal_of),
-        NULL,NULL,NULL,0,NULL
+        NULL,NULL,NULL,0,NULL,${financeRecordSql('v')},NULL
       FROM fin_obligations o LEFT JOIN fin_vouchers v ON v.id=o.voucher_id
       WHERE o.kind=? AND o.party_id=? AND o.opening_id IS NULL AND o.tax_status<>'superseded'
-        AND (o.voucher_id IS NULL OR (v.status<>'posted' AND v.status<>'void' AND o.event_id IS NOT NULL))
+        AND ${unposted('o', 'v')}
         AND o.date BETWEEN ? AND ?)
       WINDOW chain AS (PARTITION BY grp ORDER BY chain_pos,date,voucher_id,position))
       ORDER BY group_date,group_voucher,grp,chain_pos,date,voucher_id,position`;

@@ -87,7 +87,7 @@ test('流水：after 只要那个时间点以后才登记的（登记时间或�
   assert.equal(asOf.length, 7);
 });
 
-test('结存：end 以前有流水的库存品带 start 以前的数量（exclude 的不算）；期初结存只列不是 0 的，原材料在前、按名称排', () => {
+test('结存：end 以前有流水的库存品带 start 以前的数量（exclude 的不算），带财务口径的种类', () => {
   const w = world();
   const c = w.f.raw();
   w.f.receive(c, '2026-03-05');
@@ -97,11 +97,12 @@ test('结存：end 以前有流水的库存品带 start 以前的数量（exclud
   assert.deepEqual([...qty('2026-02-05', [])].sort(), [[w.a.id, u('10')], [w.b.id, u('10')], [w.f.finished.id, 0]].sort());
   assert.equal(qty('2026-02-05', [String(w.unpriced.id)]).get(w.b.id), 0);
   assert.equal(qty('2026-02-05', []).has(c.id), false);
-  const opening = (start: string, exclude: string[]) => stock.openingBalances(w.db, start, excludedArrivals(exclude)).map((s) => [s.stockId, s.quantity]);
-  assert.deepEqual(opening('2026-02-10', []), [[w.a.id, u('6')], [w.f.finished.id, u('4')]], '原材料在前；b 撤销后是 0 不列');
-  assert.deepEqual(opening('2026-02-05', [String(w.unpriced.id)]), [[w.a.id, u('10')]]);
-  const last = must(stock.openingBalances(w.db, '2026-02-10')[1], '成品的期初结存');
-  assert.deepEqual([last.name, last.unit], ['虚构纸箱', '只']);
+  // 带财务口径的种类和实存单位：启用月的期初表（成本计算的 openingStocks）按它分原材料、库存商品
+  const identity = new Map(
+    stock.balancesBefore(w.db, { start: '2026-02-10', end: '2026-02-10' }).map((s) => [s.stockId, [s.name, s.kind, s.unit, s.quantity]]),
+  );
+  assert.deepEqual(identity.get(w.f.finished.id), ['虚构纸箱', 'finished', '只', u('4')]);
+  assert.deepEqual(identity.get(w.a.id)?.slice(1), ['raw', '张', u('6')]);
 });
 
 test('流水可按财务给的来源、方向和库存品种类排除，并补查指定编号', () => {

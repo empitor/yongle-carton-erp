@@ -4,7 +4,21 @@
  * 红字冲销成对的判断在 reversal-pairs.ts。
  */
 import { isReversed } from '../base/reversal-pairs.js';
+import { sourceIs } from '../events/source-scan.js';
 
+/**
+ * 往来 o（表别名）的来源到货已撤销或被更正替代（还没红冲、红冲时留着等红票的都算）：带一个参数（source-scan.ts 的 lapsedStatuses）。
+ * 这样的往来不能再关联发票、转抵保证金，逐笔列表标出来（source_lapsed）让下拉不列。
+ */
+export const arrivalLapsed = (o: string) =>
+  `EXISTS(SELECT 1 FROM fin_events le WHERE le.id=${o}.event_id AND le.source_kind='arrival' AND ${sourceIs('le', 'reversed')})`;
+/**
+ * 没有来源单据的往来是哪一种：期初往来（opening）、压款利息（interest，凭证由利息功能生成）；
+ * 别的（手工新建的应收应付）是 null。逐笔的“单据”一栏、发票关联的往来据此写“期初往来”“压款利息 11-30 0.10”，
+ * 不笼统写“手工”。o 是往来、v 是连着的往来凭证（fin_vouchers）的表别名。
+ */
+export const recordKind = (o: string, v: string) =>
+  `CASE WHEN ${o}.opening_id IS NOT NULL THEN 'opening' WHEN ${v}.module_source='interest' THEN 'interest' END`;
 /**
  * 凭证 v（表别名）已被红冲（红字凭证没作废就算；posted 为真时只认已记账的红字凭证）。
  * 财务派生凭证（保证金、利息、坏账、票据……）红冲以后，来源记录的效果都按它排除，见 derived-vouchers.ts。
@@ -49,7 +63,7 @@ export const allocationsByDate = (o: string) =>
 /**
  * 往来单位的余额，对账单期初、期末和应收应付“按单位”的“还欠”共用这一个算法，两边对得上：
  * 总账里这个单位的应收（应付）加预收（预付）的期初和已记账发生额（红字凭证反号），
- * 再加还没记账的送货、到货往来（手工往来、期初往来不加，它们记账后才进总账）。
+ * 再加还没记账的送货、到货、压款利息往来（逐笔已列出它们；手工往来、期初往来不加，它们记账后才进总账）。
  * - amount：按应收（应付）方向的净额，预收（预付）已扣掉；
  * - advance：其中还没抵货款的预收（预付），正数是对方多付、钱还挂着。
  * before 为 true 时算到 date 前一天（对账单期初），否则算到 date 当天。partyId 为 null 时按单位分组返回全部。
@@ -60,6 +74,12 @@ export function partyBalanceArgs(kind: 'receivable' | 'payable', date: string, b
     ar ? 1 : -1, date, Number(before), partyId];
 }
 
+/**
+ * 往来 o（连着它的凭证 v）还没进总账、余额和对账单要按往来补上的：没有凭证的，或凭证还没记账（也没作废）的
+ * 送货、到货、压款利息往来。手工往来、期初往来记账后才进总账，不补。
+ */
+export const unposted = (o: string, v: string) => `(${o}.voucher_id IS NULL OR (${v}.status<>'posted' AND ${v}.status<>'void'
+  AND (${o}.event_id IS NOT NULL OR ${v}.module_source='interest')))`;
 const balanceRed = `(CASE WHEN v.reversal_of IS NULL THEN 1 ELSE -1 END)`;
 export const partyBalances = `WITH filters(kind,account,advance_account,aux,sign,cutoff,before_day,party) AS (VALUES(?,?,?,?,?,?,?,?))
     SELECT party_id,max(party_name) AS party_name,sum(amount) AS amount,sum(advance) AS advance FROM (
@@ -79,7 +99,7 @@ export const partyBalances = `WITH filters(kind,account,advance_account,aux,sign
         WHERE o.kind=f.kind AND (f.party IS NULL OR o.party_id=f.party)
           AND o.date<=f.cutoff AND (NOT f.before_day OR o.date<>f.cutoff)
           AND o.opening_id IS NULL AND o.tax_status<>'superseded'
-        AND (o.voucher_id IS NULL OR (v.status<>'posted' AND v.status<>'void' AND o.event_id IS NOT NULL))
+        AND ${unposted('o', 'v')}
       ) GROUP BY party_id`;
 
 /**

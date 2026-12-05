@@ -4,7 +4,7 @@ import { parties } from './parties.js';
 import { purchases } from './purchases.js';
 import { sourceContent } from './source-content.js';
 import { heads, texts } from './sources.js';
-import { balancesBefore, openingBalances } from './stock-balances.js';
+import { balancesBefore } from './stock-balances.js';
 import { deliveryOutflows } from './stock-deliveries.js';
 import { adjustIds, kinds, maxRowid, movements, previewMovement } from './stock-movements.js';
 import { arrivalReversalDates, completionOriginals, reversalOriginals, reversedArrivals, undoneArrivals } from './stock-reversals.js';
@@ -15,7 +15,7 @@ export const financeFacts = {
   purchases,
   sources: { heads, texts, ...sourceContent },
   stock: {
-    kinds, movements, previewMovement, balancesBefore, openingBalances, completionOriginals, reversalOriginals,
+    kinds, movements, previewMovement, balancesBefore, completionOriginals, reversalOriginals,
     reversedArrivals, undoneArrivals, arrivalReversalDates, adjustIds, maxRowid, deliveryOutflows,
   },
 };

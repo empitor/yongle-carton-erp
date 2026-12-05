@@ -2,9 +2,9 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { dateSchema } from '../../../core/shared/index.js';
 import { accountCodeSchema, BASIS_POINTS, centsSchema, periodSchema } from '../../shared/index.js';
-import { count, exists, many, one, type Actor, type Store } from '../../../core/server/index.js';
+import { count, exists, many, one, type Actor } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
-import { FinanceLedger } from '../ledger/ledger.js';
+import { FinanceService } from '../ledger/finance-service.js';
 import { dateOrder, entry, id, label, money, pageQuery, request, row, edit } from '../base/query.js';
 import { entryNet, expectedVoucher, jobVoucherNet, periodJob, periodJobResult, sameNet, withdrawJob } from '../base/jobs.js';
 import { financeTemplate } from '../base/template.js';
@@ -39,14 +39,7 @@ const depreciationDetails = z.object({
 });
 const disposed = rows.fin_assets.extend({ disposalVoucherId: z.number() });
 
-export class FinanceAssets {
-  private ledger: FinanceLedger;
-  constructor(private store: Store) {
-    this.ledger = new FinanceLedger(store);
-  }
-  private get db() {
-    return this.store.db;
-  }
+export class FinanceAssets extends FinanceService {
   list(actor: Actor | null, raw: unknown) {
     financeActor(actor);
     const q = z

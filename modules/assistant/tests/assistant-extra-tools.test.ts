@@ -256,7 +256,10 @@ test('体检带上库存一致性核对：照常到货不报；已到货缓存�
     const check = systemCheck(deps);
     assert.equal(check.healthy, false);
     assert.deepEqual(check.problems, ['采购单 ' + p.purchase.number + ' 的' + f.raw.name + '已到货记 1 张，按到货单算 400 张']);
-    assert.deepEqual(check.inventory, { reversedNotZero: 0, pendingWithMovements: 0, ledgerMismatches: 0, receivedMismatches: 1, unfinished: 0 });
+    assert.deepEqual(check.inventory, {
+      reversedNotZero: 0, pendingWithMovements: 0, ledgerMismatches: 0, receivedMismatches: 1, unfinished: 0,
+      bookQuantity: 0, bookValue: 0, bookOddities: 0,
+    });
     assert.match(check.message, /^发现 1 个问题。/);
     assert.equal(count(f.store.db, 'SELECT received_units FROM purchase_lines WHERE id=?', lineId), 1000, '只报不修');
     // 到货单内容坏了：体检照样出结果，库存核对报“没做完”，完整性这些照常

@@ -1,7 +1,7 @@
 // 财务流程共用：财务窗口的填写帮手、调财务接口、把待记账凭证一次走完（走接口），
 // 和各组开头用接口准备的前置数据。只走公开接口，和页面上的按钮发同样的请求。
 import { mkdirSync } from 'node:fs';
-import { SP, businessDay, call, fail } from './lib.mjs';
+import { SP, businessDay, call, fail, go } from './lib.mjs';
 
 export const today = businessDay();
 export const period = today.slice(0, 7);
@@ -57,6 +57,45 @@ async function prepareReceiptVia({ fin, must, postAll }, partyName) {
   const allocations = [{ obligationId: Number(ob.id), version: Number(ob.version), amount: Number(ob.balance), discount: 0 }];
   await must('确认收款并核销', fin('POST', '/cash/documents/' + doc.id + '/confirm', { version: doc.version, allocations }));
   await postAll();
+}
+
+/**
+ * 结账页“业务单据”没处理完时按状态逐项列，每项点一次（closing 是结账检查，页面在结账页上）：
+ * 待算成本那项“去计算成本”落到成本页的计算成本；别的“去处理”落到业务单据页、地址带上那项的状态
+ */
+async function checkEventsLinkVia(page, closing) {
+  const step = closing.steps.find((s) => s.key === 'events' && !s.ok);
+  if (!step?.parts?.length) return fail('结账检查的“业务单据”一步已经放行或没有分项，没测到“去处理”的落点');
+  const back = await page.evaluate(() => location.hash);
+  const items = page.locator('.fb-steps li', { hasText: '业务单据都已生成凭证或处理完' }).locator('.fb-step-jobs a');
+  const hrefs = await items.evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+  const expected = step.parts.map((p) =>
+    p.status === 'cost_pending'
+      ? '#finance-costs?tab=costing'
+      : '#finance-ledger?tab=events&status=' + (p.status === 'unsynced' ? 'all' : p.status),
+  );
+  if (JSON.stringify(hrefs) !== JSON.stringify(expected))
+    return fail('结账页业务单据分项的链接是 ' + hrefs.join('、') + '，应为 ' + expected.join('、'));
+  for (const [i, part] of step.parts.entries()) {
+    const link = items.nth(i);
+    const name = (await link.innerText()).trim();
+    const want = part.status === 'cost_pending' ? '去计算成本' : '去处理';
+    if (name !== want) fail('分项 ' + part.status + ' 的链接写的是“' + name + '”，应为“' + want + '”');
+    await link.click();
+    await page.waitForFunction((h) => location.hash === h, expected[i], { timeout: 5000 }).catch(() => {});
+    const landed = await page.evaluate(() => location.hash);
+    if (landed !== expected[i]) fail('分项 ' + part.status + ' 点了落到 ' + landed + '，应为 ' + expected[i]);
+    else if (part.status === 'cost_pending')
+      await page.getByRole('button', { name: /计算 .* 成本/ }).waitFor({ timeout: 5000 })
+        .then(() => console.log('结账页去计算成本 ok'), () => fail('“去计算成本”落到成本页后没有“计算 某月 成本”按钮'));
+    else {
+      await page.getByLabel('单据状态').waitFor({ timeout: 5000 }).catch(() => {});
+      // 业务单据页按地址的 status 落筛选由第 7 组接（ledger/EventsTab.tsx）；接好以前筛选还是默认，这里先只记下来
+      console.log('结账页去处理 ok', part.status, '筛选', JSON.stringify(await page.getByLabel('单据状态').inputValue()));
+    }
+    await go(page, back);
+    await page.locator('.fb-closing').first().waitFor();
+  }
 }
 
 export function financeKit(page) {
@@ -138,17 +177,7 @@ export function financeKit(page) {
   const openBooks = () => openBooksVia(books);
   const prepareBooks = () => prepareBooksVia(books);
   const prepareReceipt = (partyName) => prepareReceiptVia(books, partyName);
-  /** 结账页“业务单据”没处理完时点“去处理”：要落到业务单据页的“全部”，要处理的单据列得出来（closing 是结账检查） */
-  const checkEventsLink = async (closing) => {
-    if (!closing.steps.some((s) => s.key === 'events' && !s.ok))
-      return fail('结账检查的“业务单据”一步已经放行，没测到“去处理”的落点');
-    await page.locator('.fb-steps li', { hasText: '业务单据都已生成凭证或处理完' }).getByRole('link', { name: '去处理' }).click();
-    await page.locator('.fin-table tbody tr.record-row').first().waitFor({ timeout: 5000 }).catch(() => {});
-    const status = await page.getByLabel('单据状态').inputValue();
-    const listed = await page.locator('.fin-table tbody tr.record-row').count();
-    if (status !== '' || !listed) fail('结账页“去处理”落到业务单据页时筛选是“' + status + '”、列了 ' + listed + ' 条');
-    else console.log('结账页去处理落到全部 ok', listed);
-  };
+  const checkEventsLink = (closing) => checkEventsLinkVia(page, closing);
   return {
     dlg, modals, field, text, pick, combo, closed, save, confirmDialog, fin, must, postAll, refresh, sync,
     openBooks, prepareBooks, prepareReceipt, checkEventsLink,

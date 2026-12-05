@@ -4,10 +4,9 @@ import { z } from 'zod';
 import { periodSchema } from '../../shared/index.js';
 import { errorMessage } from '../../../core/shared/index.js';
 import type { Actor } from '../../../core/server/index.js';
-import type { Store } from '../../../core/server/index.js';
 import { count, exists, isConstraintError, many, rehearse } from '../../../core/server/index.js';
 import { financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
-import { FinanceLedger } from '../ledger/ledger.js';
+import { FinanceService } from '../ledger/finance-service.js';
 import { entryNet, expectedVoucher, jobVoucherNet, periodJob, periodJobResult, sameNet, withdrawJob } from '../base/jobs.js';
 import { id, pageQuery, request } from '../base/query.js';
 import { financeFacts } from '../../../finance-facts/server/index.js';
@@ -49,9 +48,20 @@ const automaticValuations = [
 ] as const;
 
 const costedStock = tableRows.fin_inventory_costs.pick({ stock_id: true });
-/** start 以前还有结存（不算 exclude 的到货）、previous 月份没有算过成本的库存品（启用月要填期初成本的），原材料在前、按名称排 */
+const stockKinds = financeFacts.stock.kinds();
+/** 期初表的顺序：原材料在前，同种按名称 */
+const rawFirst = (a: { kind: string; name: string }, b: { kind: string; name: string }) =>
+  Number(b.kind === stockKinds.raw) - Number(a.kind === stockKinds.raw) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+/**
+ * start 以前还有结存（不算 exclude 的到货）、previous 月份没有算过成本的库存品（启用月要填期初成本的），
+ * 带种类（计算成本窗口按原材料、库存商品分开和总账期初比），原材料在前、按名称排
+ */
 function openingStocks(db: DatabaseSync, start: string, previous: string, exclude: readonly string[]) {
-  const balances = financeFacts.stock.openingBalances(db, start, excludeArrivalMovements(exclude));
+  const balances = financeFacts.stock
+    .balancesBefore(db, { start, end: start, excludeSources: excludeArrivalMovements(exclude) })
+    .filter((b) => b.quantity !== 0)
+    .sort(rawFirst)
+    .map(({ stockId, name, kind, unit, quantity }) => ({ stockId, name, kind, unit, quantity }));
   const costed = new Set(
     many(
       db,
@@ -64,14 +74,7 @@ function openingStocks(db: DatabaseSync, start: string, previous: string, exclud
   return balances.filter((b) => !costed.has(b.stockId));
 }
 
-export class FinanceCosting {
-  private ledger: FinanceLedger;
-  constructor(private store: Store) {
-    this.ledger = new FinanceLedger(store);
-  }
-  private get db() {
-    return this.store.db;
-  }
+export class FinanceCosting extends FinanceService {
 
   list(actor: Actor | null, raw: unknown) {
     financeActor(actor);
@@ -299,7 +302,7 @@ export class FinanceCosting {
     );
     for (const m of sales) sale.run(v.period, m.id, m.orderId, m.customerId, m.productId, m.cost);
     this.markCosted(user, date);
-    const { applied, issues, receipts, residuals, late } = result;
+    const { applied, issues, receipts, residuals, late, drifts } = result;
     const details = {
       rows: items,
       sales,
@@ -309,6 +312,7 @@ export class FinanceCosting {
       receipts,
       residuals,
       late,
+      drifts,
       /** 这次计算的时间和当时流水的最大行号：以后才登记、日期在这个月及以前的流水算跨期补登 */
       ranAt: new Date().toISOString(),
       maxRowid: financeFacts.stock.maxRowid(this.db),

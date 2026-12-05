@@ -30,7 +30,10 @@ const listQuery = z.object({
 export const dateOrder = (oldest: boolean) => oldest ? 'ORDER BY date ASC' : 'ORDER BY date DESC';
 /** 财务分页列表的一页：这一页的行、实际页码（超出落到最后一页）、页大小、筛出来的总条数 */
 export type FinancePage<T> = { rows: T[]; page: number; pageSize: number; filteredRecords: number };
-/** 按原来的排序方向分页，计数和读取由列表的调用方提供。 */
+/**
+ * 按原来的排序方向分页，计数和读取由列表的调用方提供：整句得写在调用方的文件里交给 count、many，
+ * “读也只由主人”检查才认得出读了哪些表（收 SQL 字符串的分页函数过不了这条检查）。
+ */
 export function pageQuery<T>(raw: unknown, query: {
   count(): number;
   read(oldest: boolean, limit: number, offset: number): T[];

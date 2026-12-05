@@ -7,7 +7,8 @@ import { z } from 'zod';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { count, isConstraintError, many, one } from '../../../core/server/index.js';
 import { errorMessage } from '../../../core/shared/index.js';
-import type { FinanceReports } from './reports.js';
+import { outstandingEventStatuses, type OutstandingEventStatus } from '../../shared/event-statuses.js';
+import { closedWithSnapshot, type FinanceReports } from './reports.js';
 import { entryNet, jobVoucherNet, sameNet } from '../base/jobs.js';
 import { FinanceAssets } from '../expenses/assets.js';
 import { FinancePayroll } from '../expenses/payroll.js';
@@ -47,7 +48,8 @@ type StaleJob = { kind: RequiredJob; reason: string; voucherId: number | null };
  * 试算、资产负债平衡只有过没过；损益结转（profit）带要不要补结转
  */
 type ClosingStep = { ok: boolean; blocking: boolean } & (
-  | { key: 'events' | 'vouchers' | 'bank'; count: number }
+  | { key: 'events'; count: number; parts: EventPart[] }
+  | { key: 'vouchers' | 'bank'; count: number }
   | { key: 'jobs'; missing: RequiredJob[]; stale: StaleJob[] }
   | { key: 'opening'; count: number; items: z.output<typeof openingProblem>[] }
   | ({ key: 'stockOpening' } & StockOpeningCheck)
@@ -55,22 +57,37 @@ type ClosingStep = { ok: boolean; blocking: boolean } & (
   | { key: 'profit'; stale: boolean; annualStale: boolean; annualNext: boolean }
 );
 
-/** 截至这个月还没处理完的财务事件 */
+/** “业务单据”一步的一项：哪种状态（还没同步的是 unsynced）、几张 */
+type EventPart = { status: 'unsynced' | OutstandingEventStatus; count: number };
+const statusCount = z.object({ status: z.enum(outstandingEventStatuses), n: z.number() });
+
+/** 截至这个月还没处理完的财务事件，按状态数 */
 const outstandingEvents = (db: Store['db'], period: string) =>
-  count(
+  many(
     db,
-    `SELECT count(*) FROM fin_events e
-      WHERE substr(date,1,7)<=? AND status IN ('info_pending','ready','difference','source_deleted','cost_pending','waiting_invoice','awaiting_allocation_reversal')
+    statusCount,
+    `SELECT status,count(*) AS n FROM fin_events e
+      WHERE substr(date,1,7)<=? AND status IN (SELECT value FROM json_each(?))
       -- 那个月成本已经算完以后才出来的“待算成本”（比如算完又冲销了完工单）：冲销流水按跨期补登计入
       -- 下一次成本计算，那次会把它标成已处理，这里不拦结账
       AND NOT (status='cost_pending' AND EXISTS(SELECT 1 FROM fin_period_jobs j
         WHERE j.kind='costing' AND j.period=substr(e.date,1,7)))
       AND NOT (status='info_pending' AND source_kind='delivery' AND ${sourceIs('e', 'reversed')}
         AND NOT EXISTS(SELECT 1 FROM fin_obligations o JOIN fin_allocations a ON a.obligation_id=o.id
-          JOIN fin_vouchers original ON original.id=a.voucher_id WHERE o.event_id=e.id AND ${activeCashAllocation}))`,
+          JOIN fin_vouchers original ON original.id=a.voucher_id WHERE o.event_id=e.id AND ${activeCashAllocation}))
+      GROUP BY status`,
     period,
+    JSON.stringify(outstandingEventStatuses),
     lapsedStatuses(db),
   );
+
+/** “业务单据”一步的分项：还没同步的在前，其余按 outstandingEventStatuses 的顺序，没有的不列 */
+function eventParts(db: Store['db'], period: string, unsynced: number): EventPart[] {
+  const counted = new Map(outstandingEvents(db, period).map((r) => [r.status, r.n]));
+  const parts: EventPart[] = [{ status: 'unsynced', count: unsynced }];
+  for (const status of outstandingEventStatuses) parts.push({ status, count: counted.get(status) ?? 0 });
+  return parts.filter((p) => p.count > 0);
+}
 
 /**
  * 启用前的单据启用后被冲销或改价（只提醒核对期初往来）：带上单据现在的单号。启用前的事件快照是空的，单号向窗口按批读；
@@ -178,8 +195,12 @@ export function closingCheck(store: Store, reports: FinanceReports, user: Actor,
   const next = nextOpenPeriod(db) ?? start ?? null;
   const record = one(db, rows.fin_periods, 'SELECT * FROM fin_periods WHERE period=?', period);
   const readiness = reports.readiness(user, { period });
+  // 已结账、有结账快照的月份：后来才补扫、日期在这个月的单据记到最早没结账的月份（bookingDate），在那个月拦，
+  // 这个月“业务单据”一步算完成（和 readiness 的 ready 同一个认法）
+  const late = closedWithSnapshot(db, period);
   // 截至月底还没同步进财务的来源（readiness 里按 unseenSources 数过），加上已经是事件、还没处理完的
-  const outstanding = readiness.unsynced + outstandingEvents(db, period);
+  const parts = late ? [] : eventParts(db, period, readiness.unsynced);
+  const outstanding = parts.reduce((n, p) => n + p.count, 0);
   const unposted = count(db, "SELECT count(*) FROM fin_vouchers WHERE period<=? AND status NOT IN ('posted','void')", period);
   const runs = many(
     db,
@@ -197,7 +218,7 @@ export function closingCheck(store: Store, reports: FinanceReports, user: Actor,
   const opening = openingProblems(db);
   const steps: ClosingStep[] = [
     // 读之前的补扫没成功时这一步也不过（readiness.syncFailed，catch-up.ts）
-    { key: 'events', ok: !outstanding && !readiness.syncFailed, count: outstanding, blocking: true },
+    { key: 'events', ok: late || (!outstanding && !readiness.syncFailed), count: outstanding, parts, blocking: true },
     { key: 'vouchers', ok: !unposted, count: unposted, blocking: true },
     {
       key: 'jobs',

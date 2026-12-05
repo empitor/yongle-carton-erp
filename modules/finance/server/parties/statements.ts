@@ -6,12 +6,13 @@ import type { Store } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { financeFacts } from '../../../finance-facts/server/index.js';
 import { centsText } from '../../../core/shared/index.js';
-import { cashRecordText } from '../../shared/index.js';
+import { cashRecordText, financeRecordText } from '../../shared/index.js';
 import { partyBalanceArgs, partyBalances } from './obligation-sql.js';
 import { partyKind, range, request } from '../base/query.js';
 import { revokedToAdvance } from '../cash/cash-posting.js';
 import { statementStatuses } from '../base/stored-values.js';
-import { many, one } from '../../../core/server/index.js';
+import { many, one, parseStoredJson } from '../../../core/server/index.js';
+import { moduleRecordRow } from '../ledger/voucher-read.js';
 import { expectRow } from '../base/finance-rows.js';
 import { dayDistance } from '../base/days.js';
 import { statementRow, statementSql, type StatementRow } from './statement-sql.js';
@@ -51,6 +52,7 @@ function mergeAdvanceVouchers(raws: StatementRow[]) {
  *   多层链里两行红字冲销分得出冲的是哪一笔；
  * - 撤销核销（收付款还在，只是不再抵这笔账）：“撤销核销 原核销日期 金额”；
  * - 撤销整笔收付款：“撤销收款 / 撤销付款 原日期 金额”；
+ * - 冲的是保证金转抵、压款利息：“红字冲销 保证金转抵 01-05 3.00”（和原来那一行一样的写法）；
  * - 别的（手工凭证、发票凭证、没有单号的往来）：“红字冲销 原凭证或原往来的摘要”，和原来那一行对得上。
  */
 function redDescription(r: StatementRow, wording: Wording) {
@@ -67,6 +69,7 @@ function redDescription(r: StatementRow, wording: Wording) {
     const when = r.red_original_description === revokedToAdvance && r.red_cash_date ? r.red_cash_date : r.red_original_date;
     return (r.red_allocation ? '撤销核销 ' : wording.ar ? '撤销收款 ' : '撤销付款 ') + (when ? when + ' ' : '') + amount;
   }
+  if (r.red_record != null) return '红字冲销 ' + recordDescription(r.red_record, r.voucher_id);
   const original =
     r.red_original_document != null
       ? wording.word + r.red_original_document
@@ -85,6 +88,8 @@ function plainDescription(r: StatementRow, wording: Wording) {
   const name = wording.ar ? '预收款' : '预付款';
   const advanceVoucher = r.number != null && wording.advanceVouchers.has(r.voucher_id);
   if (r.document_number != null) return wording.word + r.document_number + (r.rerecorded ? '（更正后重记）' : '');
+  // 保证金转抵、压款利息：不用凭证摘要（转抵的是操作员填的原因），写“保证金转抵 01-05 3.00”
+  if (r.record != null) return recordDescription(r.record, r.voucher_id);
   if (r.module === 'cash' && advanceVoucher) {
     if (!r.adv) return '现结优惠';
     if (r.description === revokedToAdvance) return '转为' + name;
@@ -93,6 +98,12 @@ function plainDescription(r: StatementRow, wording: Wording) {
   if (advanceVoucher && r.adv) return r.description + '（' + name + '）';
   if (r.module === 'cash' && r.cash_initial && cashText) return cashText;
   return r.description;
+}
+
+/** 保证金、压款利息那笔记录的写法（“压款利息 01-31 2.50”，和凭证来源、月度台账一样） */
+function recordDescription(text: string, voucherId: number | null) {
+  const record = parseStoredJson(moduleRecordRow, text, '对账单凭证 ' + String(voucherId) + ' 的来源记录');
+  return financeRecordText(record.kind, record.date, record.amount);
 }
 
 /**

@@ -83,7 +83,6 @@ const calls: Calls = {
       orderId: null, customerId: null, productId: null, name: '虚构纸板', unit: '张', kind: 'raw', notes: '',
     }),
     balancesBefore: (w) => financeFacts.stock.balancesBefore(w.db, { start: '2026-02-01', end: '2026-02-28', asOf: mark }),
-    openingBalances: (w) => financeFacts.stock.openingBalances(w.db, '2026-02-01'),
     reversalOriginals: (w) => financeFacts.stock.reversalOriginals(w.db, [{ sourceId: '1', itemId: 1 }]),
     completionOriginals: (w) => financeFacts.stock.completionOriginals(w.db, [{ sourceId: '1', itemId: 1 }]),
     undoneArrivals: (w) => financeFacts.stock.undoneArrivals(w.db, { stockIds: [1], end: '2026-02-28', asOf: mark }),

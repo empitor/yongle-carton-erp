@@ -11,6 +11,7 @@ import { FinanceDue } from '../server/parties/due.js';
 import { FinanceEventVouchers } from '../server/events/event-voucher.js';
 import { FinanceEventHandling } from '../server/events/event-handling.js';
 import { FinanceInvoiceConfirm } from '../server/cash/invoice-confirm.js';
+import { FinanceDepositsInterest } from '../server/parties/deposits-interest.js';
 import { maker, newSettings, postDrafts, physical, deliveryDoc, arrivalDoc, event, obligationRow, confirmBlue, confirmRed, rawObligation } from '../../../tests/finance/finance-fixture.js';
 
 /** 财务事件名下那笔往来的编号（这些测试里一张单据只有一笔；没有就让测试失败） */
@@ -73,7 +74,8 @@ test('往来列表的已开票只算确认过的发票，并扣掉红票', () =>
       maker,
       bill({ requestId: 'r', number: 'R-1', date: '2026-02-11', net: -40, gross: -40, originalId: blue.id }),
     );
-    new FinanceInvoiceConfirm(store).confirm(maker, red.id, { version: 1, requestId: 'rc' });
+    // 收入早已入账、蓝票不出凭证：部分红票选冲收入的对方科目
+    new FinanceInvoiceConfirm(store).confirm(maker, red.id, { version: 1, requestId: 'rc', counterAccount: '5001' });
     // 只保存了草稿、没有确认的发票不算已开票
     const draft = invoices.create(maker, bill({ requestId: 'd', number: 'D-1', date: '2026-02-12', net: 100, gross: 100 }));
     invoices.link(maker, draft.id, { version: 1, requestId: 'dl', links: [{ obligationId: drafted, amount: 100 }] });
@@ -195,6 +197,45 @@ test('开票确认收入部分开票：按单位多一项“已送货未开票�
     assert.equal(row.uninvoiced, 4000, '逐个单位也带这一项');
     // 应付没有这一项
     assert.equal(new FinanceDue(s).held(maker, { kind: 'payable', date: '2026-02-28' }).totals.uninvoiced, 0);
+  } finally {
+    s.close();
+  }
+});
+
+test('发票详情的关联往来带应收应付和没有单据的是哪种：压款利息是 interest，送货来的、手工记的是 null', () => {
+  const s = new Store(':memory:');
+  try {
+    newSettings(s);
+    new FinanceParties(s).saveTerms(maker, {
+      requestId: 'term', kind: 'customer', partyId: 1, termDays: 0,
+      options: { interest: { rate: '36.5', unit: 'annual', basis: 'document', freeDays: 0 } },
+    });
+    physical(s, 1, 'delivery', '2026-01-01', deliveryDoc('1'));
+    new FinanceEvents(s).sync(maker);
+    new FinanceEventVouchers(s).generate(maker, event(s, 1).id, { version: 1, requestId: 'g' });
+    postDrafts(s);
+    const delivered = obligationOfEvent(s, event(s, 1).id),
+      manual = rawObligation(s, 5000, '2026-01-06');
+    const owed = obligationRow(s, delivered);
+    new FinanceDepositsInterest(s).confirmInterest(maker, {
+      period: '2026-01', obligationId: delivered, version: Number(owed.version), requestId: 'interest', date: '2026-01-31',
+    });
+    postDrafts(s);
+    const interest = Number(one(s.db, rows.fin_obligations.pick({ id: true }), 'SELECT max(id) AS id FROM fin_obligations')?.id);
+    const blue = confirmBlue(s, { direction: 'sale', number: 'K-1', date: '2026-01-31' }, [
+      { obligationId: delivered, amount: 10000 },
+      { obligationId: manual, amount: 5000 },
+      { obligationId: interest, amount: Number(obligationRow(s, interest).amount_cents) },
+    ]);
+    const links = new FinanceInvoices(s).get(maker, blue.id).links;
+    assert.deepEqual(
+      links.map((l) => [l.obligation_id, l.kind, l.record_kind]),
+      [
+        [delivered, 'receivable', null],
+        [manual, 'receivable', null],
+        [interest, 'receivable', 'interest'],
+      ],
+    );
   } finally {
     s.close();
   }

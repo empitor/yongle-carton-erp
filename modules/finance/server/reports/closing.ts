@@ -6,7 +6,7 @@ import type { Store } from '../../../core/server/index.js';
 import { exists, one } from '../../../core/server/index.js';
 import { expectRow } from '../base/finance-rows.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
-import { FinanceLedger } from '../ledger/ledger.js';
+import { FinanceService } from '../ledger/finance-service.js';
 import { FinanceReports } from './reports.js';
 import { expectedVoucher, periodJob, periodJobResult, withdrawJob } from '../base/jobs.js';
 import { edit, entry, label, request } from '../base/query.js';
@@ -28,15 +28,11 @@ const periodKey = (period: string) => Number(period.replace('-', ''));
 const readPeriod = (db: Store['db'], period: string) =>
   expectRow(one(db, rows.fin_periods, 'SELECT * FROM fin_periods WHERE period=?', period), '会计期间');
 
-export class FinanceClosing {
-  private ledger: FinanceLedger;
+export class FinanceClosing extends FinanceService {
   private reports: FinanceReports;
-  constructor(private store: Store) {
-    this.ledger = new FinanceLedger(store);
+  constructor(store: Store) {
+    super(store);
     this.reports = new FinanceReports(store);
-  }
-  private get db() {
-    return this.store.db;
   }
 
   check(actor: Actor | null, raw: unknown) {

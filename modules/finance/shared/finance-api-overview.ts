@@ -10,12 +10,13 @@ type MonthlyMetric = keyof typeof financeMetricNames;
 /** 月度台账、经营明细的筛选：哪个月，只看哪项、哪个单据月份（YYYY-MM、预收预付、没核销到单据），只看缺税率的 */
 type MonthlyQuery = { period: string; metric?: MonthlyMetric; sourceMonth?: string; missingTax?: '0' | '1' };
 
-/** 一个月里按金额类型、单据月份的合计：金额（都没价格是 null）、缺价格几条、共几条、缺税率几条 */
+/** 一个月里按金额类型、单据月份的合计：金额（都没金额是 null）、金额为空几条（其中缺数量几条）、共几条、缺税率几条 */
 type MonthlySource = {
   metric: string;
   source_month: string;
   amount: number | null;
   missing: number;
+  missing_quantity: number;
   count: number;
   missing_tax: number;
 };
@@ -28,11 +29,14 @@ type MonthlyDue = {
   settled: number;
   outstanding: number;
 };
-/** 一个月的经营数：各金额类型的合计，理论、实际盈亏，没算进理论金额的（缺价格或数量）、缺税率的条数 */
+/** 一个月的经营数：各金额类型的合计，理论、实际盈亏，没算进理论金额的（缺价格、缺数量分开数）、缺税率的条数 */
 export type MonthlyReport = { period: string } & { [M in MonthlyMetric]: number } & {
   theoreticalProfit: number;
   actualProfit: number;
+  /** 金额为空、不是缺数量的单据（缺单价、单价写坏了这类） */
   missingPrice: number;
+  /** 金额为空、缺数量或数量单位的单据 */
+  missingQuantity: number;
   missingTax: number;
   /** 实收、实付来自哪个月的单子（金额不为 0 的） */
   sources: MonthlySource[];
@@ -41,7 +45,8 @@ export type MonthlyReport = { period: string } & { [M in MonthlyMetric]: number 
 
 /**
  * 月度台账、经营明细的一行（各来源合在一起）：哪项、编号、日期、单据月份、单号、往来单位、金额（没价格或数量是 null）、
- * 明细（事件快照，或收付款、利息、保证金、凭证分录、订单几项，形状各不相同）、状态、到期日、已收付、是否缺税率
+ * 明细（事件快照，或收付款、利息、保证金、凭证分录、订单几项，形状各不相同）、状态、到期日、已收付、是否缺税率、
+ * 是否缺数量（金额为空的里面）
  */
 type MonthlyRow = {
   metric: string;
@@ -57,6 +62,7 @@ type MonthlyRow = {
   due_date: string | null;
   paid: number;
   missing_tax: number;
+  missing_quantity: number;
 };
 
 /** 概览的待处理数、逾期、资金账户余额（截至那天），和这个月、最近结账的会计期间 */

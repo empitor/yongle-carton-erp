@@ -10,9 +10,11 @@ import { quantityUnits } from '../../../core/shared/index.js';
 import { one } from '../../../core/server/index.js';
 import { financeFacts } from '../../../finance-facts/server/index.js';
 import type { ReversalOriginal, StockMovement as Movement } from '../base/finance-facts-types.js';
-import { bookedArrivalEvent, excludeArrivalMovements } from './costing-arrivals.js';
-import { adjustedTotals, clearedEstimate, spreadAdjustment } from './costing-invoice-adjust.js';
+import { bookedArrivalEvent, costedArrivalEvent, excludeArrivalMovements } from './costing-arrivals.js';
+import { adjustedSplit, adjustedTotals, clearedEstimate, spreadAdjustment } from './costing-invoice-adjust.js';
 import { readSnapshot, type EventSnapshot } from '../events/source-snapshot.js';
+import { returnCosts } from '../events/return-estimates.js';
+import { proportion } from '../base/amounts.js';
 import { markOf, readCostingDetails, type Mark } from './costing-details.js';
 import type { CompletionOrigin, ReversalOrigin, Sale } from './costing-month.js';
 import { periodOf } from '../base/days.js';
@@ -109,10 +111,11 @@ function completionOrigin(
 /**
  * 撤销或更正冲回到货（红字入库）：按这批到货还挂着的暂估冲减入库，返回金额（分），到票全部转走的是 0。
  * 还挂着的暂估 = 记账那条事件快照里这种料各行的暂估，减去到票时已经转走的（按各行暂估占比分摊，和到票调差同一个分摊）。
+ * 明确填 0 单价、按 0 成本入库的到货冲回也是 0（costedArrivalEvent）。
  * 冲回数量和原到货对不上、或这批到货没记过账（启用前的到货就是这样）返回 null，要人在“计算成本”窗口选对方科目。
  */
 function arrivalOrigin(db: DatabaseSync, m: ReversalMovement, originals: ReversalOriginal[]): number | null {
-  const event = m.sourceId == null ? undefined : bookedArrivalEvent(db, m.sourceId);
+  const event = m.sourceId == null ? undefined : costedArrivalEvent(db, m.sourceId);
   if (!event || originals.reduce((n, o) => n + o.quantity, 0) !== -m.quantity) return null;
   const lines = linesOfStock(readSnapshot(event), -clearedEstimate(db, event.id), m.stockId);
   if (lines.reduce((n, { line }) => n + quantityUnits(line.stockedQuantity ?? '0'), 0) !== -m.quantity) return null;
@@ -147,6 +150,73 @@ export function awaitingRed(
     const booked = sumAmounts(linesOfStock(snapshot, adjusted.get(event.id) ?? 0, stockId));
     const undone = sumAmounts(linesOfStock(snapshot, -clearedEstimate(db, event.id), stockId));
     held.set(stockId, (held.get(stockId) ?? 0) + booked - undone);
+  }
+  return held;
+}
+
+/**
+ * 一批撤销的到货还留在库存里等红票的金额（分，各种料合计），和 awaitingRed 同一个口径：进了库存的（原暂估加上到票调差、
+ * 红票冲减、转成本）减去撤销冲回的（原暂估减去到票时转走的），合起来就是转走的暂估加上调差和冲减。end 为止已记账的才算。
+ */
+export const heldForRed = (db: DatabaseSync, eventId: number, end: string) =>
+  clearedEstimate(db, eventId) + (adjustedTotals(db, end, [eventId]).get(eventId) ?? 0);
+
+/** 只取采购退货流水时排除掉的来源（取出来以后仍按来源再筛一遍） */
+const notReturns = (['manual', 'arrival', 'production', 'delivery', 'reversal', 'maintenance'] as const).map((origin) => ({ origin }));
+
+/** 这些库存品到 end 为止的采购退货流水，按退货单、库存品合计退掉的数量（退货撤销加回的抵掉） */
+function returnedQuantities(db: DatabaseSync, stockIds: number[], end: string, asOf?: Mark) {
+  const wanted = new Set(stockIds);
+  const before = adjacentPeriod(periodOf(end), 1) + '-01';
+  const returned = new Map<string, Map<number, number>>();
+  for (const m of financeFacts.stock.movements(db, { dates: { before }, asOf, exclude: notReturns })) {
+    if (m.origin !== 'purchaseReturn' || m.sourceId === null || !wanted.has(m.stockId)) continue;
+    const perStock = returned.get(m.sourceId) ?? new Map<number, number>();
+    perStock.set(m.stockId, (perStock.get(m.stockId) ?? 0) - m.quantity);
+    returned.set(m.sourceId, perStock);
+  }
+  return returned;
+}
+
+/**
+ * 这些库存品上已到票后才退的货还在等红票冲的金额（分，按库存品合计）：退货只扣了数量，到过票的金额还留在库存里等供应商红票。
+ * 按这批到货到票后的单价估：退掉的数量 × 到票后的单价。这批到货已经来过红票的不再留：红票到了就按到了的算，
+ * 和供应商少退、多退的差额照常结清（同只有一种退货时的规矩）。
+ * 按暂估冲过的退货（returnCosts 里有的）退货时已经冲了金额，不算；到货没到过票的也不算。
+ * 数量为 0 时和 awaitingRed 一起留着等红票，其余结清。month 同 awaitingRed。
+ */
+export function awaitingReturnRed(
+  db: DatabaseSync,
+  stockIds: number[],
+  month: { end: string; asOf?: { mark: Mark; applied: Set<string> } },
+) {
+  const held = new Map<number, number>();
+  if (!stockIds.length) return held;
+  const returned = returnedQuantities(db, stockIds, month.end, month.asOf?.mark);
+  const priced = returnCosts(db, [...returned.keys()]);
+  const unpriced = [...returned.keys()].filter((id) => !priced.has(id)).map(Number);
+  /** 到货事件 → 这批到货各库存品退掉的数量 */
+  const batches = new Map<number, { event: NonNullable<ReturnType<typeof bookedArrivalEvent>>; qty: Map<number, number> }>();
+  for (const r of unpriced.length ? financeFacts.purchases.returnRows(db, unpriced) : []) {
+    const event = bookedArrivalEvent(db, String(r.arrivalId));
+    if (!event || clearedEstimate(db, event.id) <= 0) continue;
+    const batch = batches.get(event.id) ?? { event, qty: new Map<number, number>() };
+    for (const [stockId, qty] of returned.get(String(r.id)) ?? []) batch.qty.set(stockId, (batch.qty.get(stockId) ?? 0) + qty);
+    batches.set(event.id, batch);
+  }
+  const split = adjustedSplit(db, month.end, [...batches.keys()], month.asOf?.applied);
+  for (const { event, qty } of batches.values()) {
+    const snapshot = readSnapshot(event);
+    const { blue, red } = split.get(event.id) ?? { blue: 0, red: 0 };
+    // 红票到过了就按到了的算（供应商少退的差额照常结清），只有一张红票都没到的才估着留
+    if (red) continue;
+    for (const [stockId, back] of qty) {
+      const invoiced = linesOfStock(snapshot, blue, stockId);
+      const stocked = invoiced.reduce((n, { line }) => n + quantityUnits(line.stockedQuantity ?? '0'), 0);
+      if (back <= 0 || !stocked) continue;
+      const value = proportion(sumAmounts(invoiced), back, stocked);
+      if (value > 0) held.set(stockId, (held.get(stockId) ?? 0) + value);
+    }
   }
   return held;
 }

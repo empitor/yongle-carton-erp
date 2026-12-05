@@ -2,6 +2,7 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { today, dateSchema } from '../../../core/shared/index.js';
 import { periodSchema } from '../../shared/index.js';
+import { outstandingEventStatuses } from '../../shared/event-statuses.js';
 import { count, many, one, type Actor, type Store } from '../../../core/server/index.js';
 import { financeActor } from '../base/core.js';
 import { periodOf } from '../base/days.js';
@@ -56,8 +57,8 @@ export class FinanceOverview {
     const q = z.object({ date: dateSchema.default(() => today()) }).parse(raw);
     const events = count(
       this.db,
-      `SELECT count(*) FROM fin_events
-      WHERE status IN ('ready','info_pending','difference','source_deleted','cost_pending','waiting_invoice','awaiting_allocation_reversal')`,
+      'SELECT count(*) FROM fin_events WHERE status IN (SELECT value FROM json_each(?))',
+      JSON.stringify(outstandingEventStatuses),
     );
     const pendingApproval = count(this.db, "SELECT count(*) FROM fin_vouchers WHERE status='pending'");
     const overdue = many(

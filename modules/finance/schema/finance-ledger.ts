@@ -127,7 +127,7 @@ CREATE TABLE fin_vouchers(
   posted_at TEXT,
   created_at TEXT NOT NULL,
   version INTEGER NOT NULL DEFAULT 1 CHECK(version>=1),
-  module_source TEXT CHECK(module_source IS NULL OR module_source IN ('asset','asset_disposal','depreciation','tax','profit_close','annual_close','costing','expense','employee_advance','invoice','note','bad_debt','obligation','payroll','cash','deposit','interest','event_reversal','purchase_return')),
+  module_source TEXT CHECK(module_source IS NULL OR module_source IN ('asset','asset_disposal','depreciation','tax','profit_close','annual_close','costing','expense','employee_advance','invoice','note','bad_debt','obligation','payroll','cash','deposit','interest','event_reversal','purchase_return','red_waiver')),
   module_id INTEGER,
   UNIQUE(period,number),
   CHECK(substr(date,1,7)=period),
@@ -204,8 +204,7 @@ CREATE INDEX fin_events_party ON fin_events(party_kind,party_id);
 
 `;
 
-/** 加明细子表的那一步升级原样建这张表（modules/finance/schema/upgrade-event-lines.ts） */
-export const finEventLinesSql = `
+const finEventLinesSql = `
 -- 财务事件的单据明细：和 fin_events.snapshot 的 doc.lines 逐行对应，只为按订单、产品、采购明细查和算毛利。
 -- 只由 modules/finance/server/events/event-columns.ts 和快照一起写（新记、换快照时整组删了重写），不单独改。
 -- 业务编号不加外键：财务不和业务表连带，业务删了编号留着（和快照一样）。行没有往来、状态，看事件那一行。

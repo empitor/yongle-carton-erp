@@ -11,7 +11,7 @@ description: 改数据库结构时照着一步步做：业务库加表、加字�
 
 ## 业务库加表或改字段
 
-1. 在表主人的 `schema/` 登记新的升级步骤，在 `modules/core/schema/steps.ts` 末尾加入该编号。STRICT、枚举、日期和 JSON 的约定见 `docs/架构/数据库约定.md`。
+1. 在表主人的 `schema/` 登记新的升级步骤，在 `modules/core/schema/steps.ts` 末尾加入该编号。步骤里要建的表照当时的样子写成字面量，不引现行建表常量（现行的以后会改；财务的由 `modules/finance/tests/finance-upgrade-frozen-ddl.test.ts` 守）。STRICT、枚举、日期和 JSON 的约定见 `docs/架构/数据库约定.md`。
 2. 同一步把表主人的 `schema/` 改成改完后的完整结构，`modules/core/schema/version.ts` 的 `SCHEMA_LATEST` 加一。
    - 建表顺序在 `server/database.ts`。按登记的分组依次建表，全部建完再写预置数据。
 3. 带一份升级前后的数据样例 `tests/fixtures/upgrade-samples/v<版本号>.json`（写法见 `modules/core/tests/upgrade-step-samples.test.ts` 开头，没有样例就失败）。自增表改名、删除另在 `modules/core/tests/schema-evolution.test.ts` 的 `autoIncrementTableChanges` 登记。

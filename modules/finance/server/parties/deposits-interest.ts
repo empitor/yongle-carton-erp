@@ -3,16 +3,15 @@ import { z } from 'zod';
 import { dateSchema, today } from '../../../core/shared/index.js';
 import { centsSchema, periodSchema } from '../../shared/index.js';
 import type { FinanceEntry } from '../../shared/index.js';
-import type { Actor } from '../../../core/server/index.js';
-import type { Store } from '../../../core/server/index.js';
-import { count, exists, many, one, parseStoredJson } from '../../../core/server/index.js';
+import { count, exists, many, one, parseStoredJson, type Actor } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite, requirePartyName } from '../base/core.js';
 import { financeTemplate } from '../base/template.js';
-import { FinanceLedger } from '../ledger/ledger.js';
+import { FinanceService } from '../ledger/finance-service.js';
 import { dateOrder, edit, entry, id, label, money, pageQuery, partyKind, request, row } from '../base/query.js';
 import { overdueInterest } from './terms.js';
 import { depositActionKinds, depositKinds, partyKinds } from '../base/stored-values.js';
-import { allocationsByDate, openItems, voucherReversed, voucherStands, voucherState } from './obligation-sql.js';
+import { allocationsByDate, arrivalLapsed, openItems, voucherReversed, voucherStands, voucherState } from './obligation-sql.js';
+import { lapsedStatuses } from '../events/source-scan.js';
 import { endOfMonth } from '../base/periods.js';
 import { openItemRow, expectSum, sumRow } from '../base/finance-rows.js';
 
@@ -64,14 +63,7 @@ type ActionInput = z.output<typeof actionInput>;
 type DepositRow = z.output<typeof rows.fin_deposits>;
 
 /** 保证金（收、付、退回、转抵）和压款利息 */
-export class FinanceDepositsInterest {
-  private ledger: FinanceLedger;
-  constructor(private store: Store) {
-    this.ledger = new FinanceLedger(store);
-  }
-  private get db() {
-    return this.store.db;
-  }
+export class FinanceDepositsInterest extends FinanceService {
   private template(name: string, key: string) {
     return financeTemplate(this.store, name)(key);
   }
@@ -220,6 +212,9 @@ export class FinanceDepositsInterest {
       v.date < o.date
     )
       financeError('转抵单方向、往来单位、金额或日期不符。');
+    // 来源到货已撤销或被更正替代的应付（红冲时留着等红票的也算）只等红票，转抵对着替代单的新往来做
+    if (exists(this.db, `SELECT 1 FROM fin_obligations o WHERE o.id=? AND ${arrivalLapsed('o')}`, v.obligationId, lapsedStatuses(this.db)))
+      financeError('这笔往来的来源到货已撤销或被更正替代，不能转抵保证金。');
     const aux = { kind: paid ? ('supplier' as const) : ('customer' as const), id: o.party_id, name: o.party_name };
     this.db.prepare('UPDATE fin_obligations SET version=version+1 WHERE id=?').run(v.obligationId);
     return paid
@@ -321,13 +316,14 @@ export class FinanceDepositsInterest {
           requestId: v.requestId,
         });
         this.db.prepare('UPDATE fin_interest SET voucher_id=? WHERE id=?').run(voucher.header.id, key);
+        // 利息算出来就该收付：到期日就是利息日期，到期提醒、“按单位”的已到期都算它
         const ob = Number(
           this.db
             .prepare(
-              `INSERT INTO fin_obligations(kind,party_id,party_name,date,amount_cents,description,voucher_id)
-          VALUES(?,?,?,?,?,'压款利息',?)`,
+              `INSERT INTO fin_obligations(kind,party_id,party_name,date,due_date,amount_cents,description,voucher_id)
+          VALUES(?,?,?,?,?,?,'压款利息',?)`,
             )
-            .run(o.kind, o.party_id, o.party_name, date, amount, voucher.header.id).lastInsertRowid,
+            .run(o.kind, o.party_id, o.party_name, date, date, amount, voucher.header.id).lastInsertRowid,
         );
         financeAudit(this.store, user, { action: 'interest', entity: 'fin_obligations', id: ob, before: null, after: row(this.db, 'fin_obligations', ob) });
       }

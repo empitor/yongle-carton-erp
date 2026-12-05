@@ -139,16 +139,25 @@ export class FinanceEventViews {
       listedEvent,
       // 同一张单据的几条（原来那条、做红字冲销的那条、重做的那条）排在一起，组内按先后；组按组里最晚的日期倒序，编号兜底保证翻页稳定。
       `SELECT * FROM (SELECT *,max(date) OVER (PARTITION BY group_kind,group_id) AS group_date FROM (
-      SELECT id,source_kind,source_id,source_number AS number,event_type,date,amount_cents,status,
+      -- 金额：“有差异”的有效更正单 amount_cents 还空着，和详情（get）一样用同步时算出的 document_cents
+      SELECT id,source_kind,source_id,source_number AS number,event_type,date,
+      CASE WHEN status='difference' THEN coalesce(amount_cents,document_cents) ELSE amount_cents END AS amount_cents,
+      status,
       voucher_id,problem,version,
       source_kind AS group_kind,
       source_id AS group_id,
+      -- 冲销标记：有往来的（送货、到货）按往来成对看；到票红冲暂估也是凭证 reversal_of 指着原暂估，不算冲销，
+      -- 所以凭证被红冲只对没有往来的（完工、盘点）算。处理的那条标“红字冲销”：记了冲销往来的，
+      -- 或部分到票撤销后只冲余量暂估的（红字凭证记在处理的那条名下，event-correction.ts 的 redVoucher）
       CASE WHEN status NOT IN ('corrected','superseded') AND (
-          EXISTS(SELECT 1 FROM fin_vouchers red WHERE red.reversal_of=e.voucher_id AND red.status<>'void')
+          (NOT EXISTS(SELECT 1 FROM fin_obligations x WHERE x.event_id=e.id)
+            AND EXISTS(SELECT 1 FROM fin_vouchers red WHERE red.reversal_of=e.voucher_id AND red.status<>'void'))
           OR EXISTS(SELECT 1 FROM fin_obligations o WHERE o.event_id=e.id AND o.reversal_of IS NULL AND ${isReversed('o')}))
         THEN 'reversed'
-        WHEN status='corrected' AND EXISTS(SELECT 1 FROM fin_obligations r JOIN fin_vouchers rv ON rv.id=r.voucher_id
-          WHERE r.event_id=e.id AND r.reversal_of IS NOT NULL AND rv.status<>'void') THEN 'reversal' END AS reversal_state,
+        WHEN status='corrected' AND (EXISTS(SELECT 1 FROM fin_obligations r JOIN fin_vouchers rv ON rv.id=r.voucher_id
+            WHERE r.event_id=e.id AND r.reversal_of IS NOT NULL AND rv.status<>'void')
+          OR EXISTS(SELECT 1 FROM fin_vouchers rv WHERE rv.module_source='event_reversal' AND rv.module_id=e.id
+            AND rv.reversal_of IS NOT NULL AND rv.status<>'void')) THEN 'reversal' END AS reversal_state,
       previous_event_id,
       -- 红字冲销后会不会重做：和 correct() 一样，单据还有效、没被更正替代才重做；已撤销、被替代、删掉的只红冲。
       -- 来源现在的状态（被更正替代的原单也是已撤销，还没补扫进来的撤销、删除也算，sourceIs）

@@ -9,17 +9,23 @@ import { assertSourcesCaughtUp } from '../base/sync-health.js';
 import { lapsedStatuses, sourceIs } from '../events/source-scan.js';
 import { expectSum, sumRow } from '../base/finance-rows.js';
 import { row } from '../base/query.js';
-import { reissueReleasedByObligation } from './red-invoices.js';
+import { redReleasedByObligation, reissueReleasedByObligation } from './red-invoices.js';
 import { isReversed } from '../base/reversal-pairs.js';
+import { recordKind } from '../parties/obligation-sql.js';
 
 const obligation = rows.fin_obligations.shape;
-/** 发票关联的一笔往来：关联一行，加上往来日期和金额、来源事件、来源单号和来源明细（JSON 文字） */
+/**
+ * 发票关联的一笔往来：关联一行，加上往来日期和金额、来源事件、来源单号和来源明细（JSON 文字）、
+ * 往来是应收还是应付（kind）、没有来源单据的是哪种（record_kind，见 obligation-sql.ts）
+ */
 const linkedObligation = rows.fin_invoice_links.extend({
   date: obligation.date,
   obligation_amount: obligation.amount_cents,
   event_id: obligation.event_id,
   source_number: z.string().nullable(),
   source_lines: z.string().nullable(),
+  kind: obligation.kind,
+  record_kind: z.enum(['opening', 'interest']).nullable(),
 });
 /** 发票详情：发票一行和它关联的往来（数量另给文字，页面回传关联时用） */
 export const invoiceDetailSchema = z.object({
@@ -33,8 +39,9 @@ export function invoiceDetail(db: DatabaseSync, key: number): InvoiceDetail {
     db,
     linkedObligation,
     `SELECT l.*,o.date,o.amount_cents AS obligation_amount,o.event_id,e.source_number,
-      json_extract(e.snapshot,'$.doc.lines') AS source_lines
+      json_extract(e.snapshot,'$.doc.lines') AS source_lines,o.kind,${recordKind('o', 'ov')} AS record_kind
       FROM fin_invoice_links l JOIN fin_obligations o ON o.id=l.obligation_id LEFT JOIN fin_events e ON e.id=o.event_id
+      LEFT JOIN fin_vouchers ov ON ov.id=o.voucher_id
       WHERE invoice_id=? ORDER BY obligation_id`,
     key,
   )
@@ -86,4 +93,30 @@ export function reissueCapacity(db: DatabaseSync, obligationId: number, exceptIn
     exceptInvoice,
   ));
   return released - reissued;
+}
+
+/**
+ * 销售发票关联一笔应收还能开多少：往来金额减去已确认蓝票关联的（被红票冲掉的不占额度）；超了只能用整张红冲释放的额度重开，
+ * 返回整笔算重开的金额（没用重开额度是 0），再超就拦。两种确认收入口径一样：关联时、确认时（出不出凭证都）查。
+ * exceptInvoice 是这张发票自己（它还是待确认，不算在已开里）。
+ */
+export function saleInvoiceRoom(
+  db: DatabaseSync,
+  o: { id: number; amount_cents: number },
+  amount: number,
+  exceptInvoice: number,
+) {
+  const prior =
+    expectSum(one(
+      db, sumRow,
+      `SELECT coalesce(sum(l.amount_cents),0) AS n FROM fin_invoice_links l
+          JOIN fin_invoices i ON i.id=l.invoice_id WHERE l.obligation_id=? AND i.status='normal'`,
+      o.id,
+    )) - (redReleasedByObligation(db, [o.id], true).get(o.id) || 0);
+  // 开票确认收入时红票会冲减应收，整张红冲后应收为 0；这时重开的蓝票只能用整张红冲释放的额度，
+  // 整笔算重开（确认时把应收加回）。折让红票不释放额度。
+  const room = o.amount_cents - prior;
+  if (amount <= room) return 0;
+  if (room < 0 || amount > reissueCapacity(db, o.id, exceptInvoice)) financeError('累计开票超过送货价税金额。');
+  return amount;
 }

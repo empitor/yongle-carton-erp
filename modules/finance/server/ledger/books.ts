@@ -168,7 +168,9 @@ export class FinanceBooks {
     const paging = parsePaging(rawQuery);
     const db = this.store.db;
     const start = one(db, startPeriod, 'SELECT start_period FROM fin_settings WHERE id=1')?.start_period;
-    if (!start || query.period < start) financeError('账簿期间必须在财务启用之后。');
+    // 没启用财务就还没有账：空的一页（页面在设置读到以前也会先来查一次）
+    if (!start) return { rows: [], page: 1, pageSize: paging.pageSize, filteredRecords: 0, period: query.period, viewer: user.id };
+    if (query.period < start) financeError('账簿从启用月份 ' + start + ' 起才有，请选这个月或以后的期间。');
     const group = groupedBooks.some((k) => k === kind);
     const account = query.account ? query.account + '%' : null;
     const cashKind = kind === 'cash' || kind === 'bank' ? kind : null;

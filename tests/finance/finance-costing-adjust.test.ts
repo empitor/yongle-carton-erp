@@ -58,6 +58,7 @@ test('未到票退掉单价高的那批一部分、剩下的成本成了负数�
     assert.equal(f.gl('1403', '2026-03'), 0);
     assert.equal(f.gl('5401', '2026-03'), -5200);
     assert.deepEqual(residuals(f, '2026-03'), [[item.id, -5200, '5401']]);
+    assert.match(f.details('2026-03').residuals[0].reason, /按暂估单价退货后成本为负/, '结转原因说清是退货，不说成调差');
   } finally {
     f.s.close();
   }

@@ -56,8 +56,9 @@
   display: flex;
   gap: var(--space-xs);
 }
+/* 手机上凭证行要左右滑着看，两格不压到看不全五个字的姓名 */
 .line-table .fb-aux-pair input {
-  min-width: 0;
+  min-width: 7em;
 }
 
 /* 一句提示里夹的链接（存货期初“去重做成本”）：全站链接默认随文字色，这里照结账清单“去处理”用强调色 */

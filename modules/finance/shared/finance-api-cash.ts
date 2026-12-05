@@ -185,7 +185,7 @@ type InvoiceLink = {
 };
 /**
  * 发票详情（照 modules/finance/server/invoice-rules.ts 的 invoiceDetail）：发票一行和它关联的往来
- * （加往来日期和金额、来源事件、来源单号、来源明细的 JSON 文字，数量另给文字）
+ * （加往来日期和金额、来源事件、来源单号、来源明细的 JSON 文字、应收应付、没有单据的是哪种，数量另给文字）
  */
 type InvoiceDetail = {
   invoice: Invoice;
@@ -195,6 +195,10 @@ type InvoiceDetail = {
     event_id: number | null;
     source_number: string | null;
     source_lines: string | null;
+    /** 往来是应收还是应付 */
+    kind: string;
+    /** 没有来源单据的往来是哪种：期初往来、压款利息；手工记的和有来源单据的是 null（同逐笔列表） */
+    record_kind: 'opening' | 'interest' | null;
     quantity: string | null;
   })[];
 };

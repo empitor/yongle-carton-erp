@@ -4,11 +4,11 @@ import { z } from 'zod';
 import { dateSchema } from '../../../core/shared/index.js';
 import { positiveQuantity, quantityUnits } from '../../../core/shared/index.js';
 import { accountCodeSchema, periodSchema } from '../../shared/index.js';
-import { count, many, exists, one, type Actor, type Store } from '../../../core/server/index.js';
+import { count, exists, many, one, type Actor } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite, requirePartyName } from '../base/core.js';
 import { expectSum, sumRow } from '../base/finance-rows.js';
-import { assertInvoiceableObligation, invoiceDetail, invoiceDetailSchema, reissueCapacity } from './invoice-rules.js';
-import { FinanceLedger } from '../ledger/ledger.js';
+import { assertInvoiceableObligation, invoiceDetail, invoiceDetailSchema, reissueCapacity, saleInvoiceRoom } from './invoice-rules.js';
+import { FinanceService } from '../ledger/finance-service.js';
 import { dateOrder, STATUS_FILTER_MAX, edit, entry, id, label, money, pageQuery, request, row } from '../base/query.js';
 import { percentage } from '../base/amounts.js';
 import { invoiceDirections } from '../base/stored-values.js';
@@ -56,14 +56,7 @@ function assertAmounts(v: InvoiceFields) {
     financeError('不含税金额、税额、价税合计或正负方向不一致。');
 }
 
-export class FinanceInvoices {
-  private ledger: FinanceLedger;
-  constructor(private store: Store) {
-    this.ledger = new FinanceLedger(store);
-  }
-  private get db() {
-    return this.store.db;
-  }
+export class FinanceInvoices extends FinanceService {
 
   /** 红票要关联同方向、同单位、日期不早于它、还没作废的蓝票，累计红冲不超过原金额；蓝票不能关联原蓝票 */
   private assertOriginal(v: InvoiceFields) {
@@ -191,6 +184,7 @@ export class FinanceInvoices {
           (Number(o.amount_cents) <= 0 && !reopenable)
         )
           financeError('往来单方向或单位与发票不符。');
+        if (invoice.direction === 'sale') saleInvoiceRoom(this.db, o, l.amount, key);
       }
       this.db.prepare('DELETE FROM fin_invoice_links WHERE invoice_id=?').run(key);
       const insert = this.db

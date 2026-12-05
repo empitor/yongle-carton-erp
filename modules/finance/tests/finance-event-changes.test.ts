@@ -125,6 +125,8 @@ test('改了什么：有效的更正单被改了数量，金额照样比（更�
       { label: '金额', before: '800.00 元', after: '900.00 元' },
       '更正单有金额，照样比',
     );
+    const listed = new FinanceEventViews(s).list(maker, { status: 'difference' }).rows.find((r) => r.id === edited.id);
+    assert.equal(listed?.amount_cents, 90000, '列表的金额和详情一样用单据现在的金额，不显示成“—”');
     assert.match(String(edited.problem), /改了什么见详情/);
   } finally {
     s.close();

@@ -137,7 +137,14 @@ export class FinanceEventHandling {
     return financeWrite(this.store, user, { action: 'events.batch', input: { ...v }, result: z.array(rows.fin_events) }, () => {
       const selected = 'items' in scope ? scope.items : this.pendingOf(scope.party);
       if (selected.length > BATCH_MAX) financeError('每批最多补录 ' + BATCH_MAX + ' 张。');
-      return selected.map((item) => this.resolveItem(user, v, item));
+      const plans = selected.map((item) => this.batchPlan(v, item));
+      // 选了用默认税率、有的单位没设默认：整批不补，点名是哪几家（只补一部分容易让人以为全补完了）
+      const missing = [...new Set(plans.flatMap((p) => p.noDefault ?? []))];
+      if (missing.length)
+        financeError(
+          (missing.length > 1 ? '这几家' : '这家') + '没设默认税率：' + missing.join('、') + '。先到往来单位设好，或改选手填税率。',
+        );
+      return plans.map((plan) => this.resolveItem(user, v, plan));
     });
   }
 
@@ -155,8 +162,11 @@ export class FinanceEventHandling {
     );
   }
 
-  /** 批量补税率里的一张：人给的税率口径，没给按往来单位的默认，再没有按快照里原来的；记下每行的税率从哪来 */
-  private resolveItem(user: Actor, v: BatchInput, item: BatchItem) {
+  /**
+   * 批量补税率里的一张要用的：快照、各行、往来单位的默认（没选用默认是 null）；
+   * 选了用默认、按人给的、单位默认、快照原来的都凑不齐税率或口径的，noDefault 是单位名
+   */
+  private batchPlan(v: BatchInput, item: BatchItem) {
     const event = readEvent(this.db, item.id),
       snapshot = readSnapshot(event);
     const party = partyOf(this.db, event, expectRow(snapshot.doc, '资料待补财务事件的单据快照'), event.date);
@@ -165,6 +175,15 @@ export class FinanceEventHandling {
       : null;
     const lines = snapshot.financialLines;
     if (!lines) financeError('缺少价格或数量，请逐行补录。');
+    const short = (line: (typeof lines)[number]) =>
+      !(v.rate ?? defaults?.tax_rate ?? line.rate) || !(v.mode ?? defaults?.tax_mode ?? line.mode);
+    const noDefault = v.usePartyDefault && !v.noTax && lines.some(short) ? party.name || String(event.party_name) : null;
+    return { item, snapshot, lines, defaults, noDefault };
+  }
+
+  /** 批量补税率里的一张：人给的税率口径，没给按往来单位的默认，再没有按快照里原来的；记下每行的税率从哪来 */
+  private resolveItem(user: Actor, v: BatchInput, plan: ReturnType<FinanceEventHandling['batchPlan']>) {
+    const { item, snapshot, lines, defaults } = plan;
     const pick = (given: string | undefined, fallback: string | null | undefined, kept: string | null | undefined) =>
       v.noTax ? 'no_tax' : given ? 'manual' : fallback ? 'party' : (kept ?? 'manual');
     return this.resolve(
