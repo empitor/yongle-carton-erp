@@ -42,7 +42,7 @@ export const flowDocTools = [
   readTool(
     {
       name: 'flow.daily',
-      description: '查某天的生产任务或送货、到货：当天计划、实际完成和待执行的；取消、冲销的不算待执行。',
+      description: '查某天的单据：要看某天的生产任务或送货、到货时用，给当天计划、实际完成和待执行的；取消、冲销的不算待执行。',
       schema: dailyQuerySchema,
     },
     (ctx, v, who) => {
@@ -54,7 +54,7 @@ export const flowDocTools = [
     {
       name: 'delivery.mark_delivered',
       risk: 'review',
-      description: '确认送货中的送货单已送达，只记送达日期，不动库存。先 records.get 或 flow.daily 拿 version；date 用用户说的，没说先问，不默认今天。',
+      description: '确认送达：送货中的送货单已送到时用，只记送达日期，不动库存。先 records.get 或 flow.daily 拿 version；date 用用户说的，没说先问，不默认今天。',
       schema: markDeliveredSchema,
     },
     { build: buildMarkDelivered, commit: byId((ctx, id, input, actor) => ctx.flow.markDelivered(id, input, actor)) },
@@ -63,7 +63,7 @@ export const flowDocTools = [
     {
       name: 'flow.schedule',
       risk: 'review',
-      description: '改未完成生产任务或待送货送货单的计划日期，不改实际日期、不确认单据、不动库存。',
+      description: '改计划日期：要改未完成生产任务或待送货送货单的计划日期时用，不改实际日期、不确认单据、不动库存。',
       schema: scheduleSchema,
     },
     { build: buildFlowSchedule, commit: byId((ctx, id, input, actor) => ctx.flow.schedule(id, input, actor)) },
@@ -72,7 +72,7 @@ export const flowDocTools = [
     {
       name: 'inventory.batches',
       description:
-        '查成品库存的批次（传 stockId 或 productId）：每批完工日期、单号、入库数、估计还剩、任务/订单/客户、用料和备注。“估计还剩”按流水推算不是实盘，unmatchedUnits 不为 0 要提醒用户核对流水。已发完的默认只给最近 20 批，allDepleted=true 给全部。原材料没有批次。',
+        '查成品库存的批次：要看成品分批情况时用（传 stockId 或 productId），给每批完工日期、单号、入库数、估计还剩、任务/订单/客户、用料和备注。“估计还剩”按流水推算不是实盘，unmatchedUnits 不为 0 要提醒用户核对流水。已发完的默认只给最近 20 批，allDepleted=true 给全部。原材料没有批次。',
       schema: z
         .strictObject({ stockId: positive.optional(), productId: positive.optional(), allDepleted: z.boolean().optional() })
         .refine((x) => !!x.stockId !== !!x.productId, PICK_ONE_STOCK),
@@ -87,7 +87,7 @@ export const flowDocTools = [
   planTool(
     {
       name: 'flow.propose_cancel',
-      description: '取消待送货、待入库的单据，或没完工任务的剩余计划；已产生的库存和生产记录保留。必须写原因。',
+      description: '取消单据：要取消待送货、待入库的单据，或没完工任务的剩余计划时用；已产生的库存和生产记录保留。必须写原因。',
       risk: 'review',
       schema: reasonSchema,
     },
@@ -147,7 +147,7 @@ export const flowDocTools = [
     {
       name: 'flow.propose_reversal',
       description:
-        '冲销已确认的单据，必须写原因，保留原件、生成反向流水；送货、到货发错或登记重了也用它（界面叫“撤销这次送货/到货”）。只是数量登记错了用对应的更正命令。',
+        '冲销已确认的单据：整张作废时用，必须写原因，保留原件、生成反向流水；送货、到货发错或登记重了也用它（界面叫“撤销这次送货/到货”）。只是数量登记错了用对应的更正命令。',
       risk: 'high',
       schema: reasonSchema,
     },

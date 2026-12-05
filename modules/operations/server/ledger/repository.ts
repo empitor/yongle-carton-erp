@@ -98,7 +98,7 @@ export class OperationsRepository {
   /**
    * 采购单的基本视图：单头、明细、已到货和到货进度，不读单据流转的表。
    * receivedOf：按这批采购单的编号给出每条明细的已到货（千分整数，单据流转按有效到货单现算的）；不给时取明细的缓存列
-   * received_units（单据流转按有效到货单、退货维护，见 modules/flow/server/receipt-events.ts 的 syncReceivedUnits）。
+   * received_units（单据流转按有效到货单、退货维护，见 modules/flow/server/rules/receipt-events.ts 的 syncReceivedUnits）。
    * 到货记录、到货金额由 stock-views.ts 按单据事实补。主记录、明细均按同一范围批量组装。
    */
   purchases(

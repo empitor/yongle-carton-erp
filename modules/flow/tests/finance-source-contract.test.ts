@@ -104,7 +104,7 @@ test('说明栏目的检查真的会拦：算进指纹的栏目被报出来，�
   assert.deepEqual(changesFingerprint('delivery', [[{ key: 'notes', list: false }], [{ key: '虚构的新说明', list: false }]]), [], '约定外的栏目也不进指纹');
 });
 
-/** 每种来源全填的虚构单据（tests/finance-source-fixture.ts），先走正式的读法（按库里的单据结构解析、补默认值） */
+/** 每种来源全填的虚构单据（modules/flow/tests/finance-source-fixture.ts），先走正式的读法（按库里的单据结构解析、补默认值） */
 const fullSamples: Record<Kind, Record<string, unknown>> = {
   delivery: storedContent('delivery', deliveryFull),
   arrival: storedContent('arrival', arrivalFull),

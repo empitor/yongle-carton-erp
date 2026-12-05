@@ -2,15 +2,15 @@ import { Facts, FormMessage, Hint, Loading, Section, useBusinessRevision, useLoa
 import ContactSection from './ContactSection';
 import { RecordKit } from '../../core/web/index';
 import ProductMarks from './ProductMarks';
-import { fieldRegistry, pageHref, plainPrice, priceFromCents } from '../../core/shared/index';
+import { fieldRegistry, pageHref } from '../../core/shared/index';
 import { normalizeDimensionUnit, salesForImport, salesDimensions } from '../shared/index.js';
+import { productPrice } from '../shared/product-details.js';
 import RelatedOrderList from './RelatedOrderList';
 import { loadCustomerProducts } from './list-api';
 import { useProductFamily } from './useProductFamily';
 import type { RecordRowOf } from './record-rows';
 
 type Sized = Parameters<typeof salesForImport.formatDimensions>[0];
-type Priced = { priceExact?: string | null; priceCents?: number | null };
 const PRODUCTS_SHOWN = 20;
 
 /** 客户详情里的“产品”一节：列出属于这家客户的产品，点开看详情，多的时候点“全部产品”跳产品页 */
@@ -100,15 +100,6 @@ export function productSize(row: Sized) {
   return salesDimensions.dimensionKeys.every((k) => row[k] == null) && !row.dimensionUnit
     ? ''
     : salesForImport.formatDimensions(row);
-}
-
-/**
- * 参考单价（不带“元”）：列表和详情同一个写法，按全站单价写法（plainPrice：至少两位、最多四位，尾零去掉）；
- * 没定过价（0 且没有精确单价）的返回空，不把 0 当成价格。
- */
-export function productPrice(row: Priced) {
-  if (row.priceExact) return plainPrice(String(row.priceExact));
-  return row.priceCents ? plainPrice(priceFromCents(row.priceCents)) : '';
 }
 
 /** 产品资料还缺哪几样（和“资料不全”的判断一致：尺寸和单位、材质、楞型）。 */

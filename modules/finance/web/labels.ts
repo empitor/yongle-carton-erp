@@ -6,6 +6,7 @@ import {
   recordText,
   sourceMonthName as sharedSourceMonthName,
 } from '../shared/index';
+import { obligationSource } from './parties/shared';
 
 /* 单据、凭证来源、金额类型这些给人看的叫法：不露内部代码和编号。 */
 
@@ -16,7 +17,7 @@ export const eventSourceNames: Record<string, string> = {
   production: '完工',
   stock: '盘点',
 };
-/** 凭证由哪个财务功能生成（fin_vouchers.module_source，和 modules/finance/server/stored-values.ts 的 voucherModuleSources 一一对应，有测试比对） */
+/** 凭证由哪个财务功能生成（fin_vouchers.module_source，和 modules/finance/server/base/stored-values.ts 的 voucherModuleSources 一一对应，有测试比对） */
 export const voucherModuleNames: Record<string, string> = {
   asset: '固定资产入账',
   asset_disposal: '固定资产处置',
@@ -45,14 +46,23 @@ const periodModules = ['depreciation', 'tax', 'profit_close', 'annual_close', 'c
 /** 期间 202610 写成 2026-10：年份占几位 */
 const YEAR_DIGITS = 4;
 
-/** 凭证来源里的业务单据（财务事件，modules/finance/server/voucher-read.ts 的 voucherDetail）：种类、编号和单号 */
+/** 凭证来源里的业务单据（财务事件，modules/finance/server/ledger/voucher-read.ts 的 voucherDetail）：种类、编号和单号 */
 type SourceEvent = { source_kind: string; source_id: string; number: string | null };
 /** 凭证来源里没有单号的那笔记录（收付款、保证金和退回转抵、压款利息）：种类、日期、金额（分） */
 type SourceRecord = { kind: string | null; date: string; amount: number };
-/** 凭证详情的“来源”：业务单据，或生成它的财务功能（module、module_id）、红冲的那条单据、没有单号的那笔记录（没有的是 null 或不带） */
+/**
+ * 凭证详情的“来源”：业务单据，或生成它的财务功能（module、module_id）、红冲的那条单据、没有单号的那笔记录、
+ * 手工往来生成的那笔往来（没有的是 null 或不带）
+ */
 type VoucherSource =
   | SourceEvent
-  | { module: string; id: number | null; event?: SourceEvent | null; record?: SourceRecord | null };
+  | {
+      module: string;
+      id: number | null;
+      event?: SourceEvent | null;
+      record?: SourceRecord | null;
+      obligation?: Parameters<typeof obligationSource>[0] | null;
+    };
 
 const eventText = (e: SourceEvent) =>
   (eventSourceNames[e.source_kind] || '业务单据') + ' ' + (e.number || e.source_id);
@@ -76,6 +86,8 @@ export function voucherSourceText(source: VoucherSource | null): string | null {
     return name + ' ' + period.slice(0, YEAR_DIGITS) + '-' + period.slice(YEAR_DIGITS);
   // 收付款、保证金、压款利息没有单号：服务端带上那笔记录（record），写“收客户款 11-12 100.00”，不露内部编号。
   // 保证金的退回、转抵也挂在保证金上，record.kind 写明是哪一种（deposit_refund、deposit_apply），按它的叫法和日期金额写
+  // 手工往来生成的：和往来页逐笔的“单据”同一写法（“手工应收 01-31 1.00”）
+  if (source.obligation) return obligationSource(source.obligation);
   const { record } = source;
   if (record)
     return source.module === 'cash'

@@ -10,12 +10,12 @@ import { movementsOfPurchaseLine } from './movements.js';
 /**
  * 库存流水、库存品和采购单的版本号、采购明细（内容、关联的库存品和客户订单、已到货），只由采购库存写，都在这个文件里。
  * 到货、送货、生产、退货、更正和管理员改数据（单据流转）要改这些，调这里的函数，不直接写这几张表。
- * 采购明细的增删改全部在这里（删除、初始化的语句登记在 deletion.ts），tests/module-table-owners.test.ts 会拦别的文件直接写。
+ * 采购明细的增删改全部在这里（删除、初始化的语句登记在 deletion.ts），tests/checks/module-table-owners.test.ts 会拦别的文件直接写。
  * 余额只由流水派生、不能为负（AGENTS.md）：写流水前调用方先按自己的说法检查并报错，这里再兜底检查一次；
  * 改写、删除已有流水前先用本文件末尾的 recordMovementRevision 留下原值（余额仍由当前流水派生，修订台账负责追溯）。
  */
 
-/** 库存流水的动作（stock_movements.action）能存的全部值，和建表里的 CHECK 一致（tests/schema-constraints.test.ts 比对） */
+/** 库存流水的动作（stock_movements.action）能存的全部值，和建表里的 CHECK 一致（tests/checks/schema-constraints.test.ts 比对） */
 export const stockMovementActions = ['in', 'out', 'adjust', 'purchase'] as const;
 const COLUMNS =
   'id,item_id,action,delta_units,before_units,after_units,source_kind,source_id,purchase_line_id,customer_order_id,date,notes,actor_id,actor_name,created_at';
@@ -116,7 +116,7 @@ export function setPurchaseLineStock(store: Store, purchaseLineId: number, stock
 }
 
 /*
- * 采购明细存进 document 的内容按共用的 purchaseLineDocumentSchema（shared/business，单据流转的只读窗口给财务解析采购明细也用它）。
+ * 采购明细存进 document 的内容按共用的 purchaseLineDocumentSchema（modules/operations/shared/operations.ts，单据流转的只读窗口给财务解析采购明细也用它）。
  * 关联的库存品、数量、已到货和这一行关联的客户订单存在列里（客户订单是真外键，订单删了由数据库和删除规则管），
  * 不在 JSON 里重复存；读的时候由 purchase-rows.ts 拼回，对外的对象形状不变。写和读都按这一份。
  */

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { DEEPSEEK_LIMITS, type UploadPurpose } from '../shared/index.js';
 import { AiConnectionError } from './errors.js';
 import {
+  DEEPSEEK_TIMEOUT_MS,
   closeAfter,
   openDeepSeek,
   readJson,
@@ -56,9 +57,9 @@ export async function uploadFile(
   form.append('expires_after[anchor]', 'created_at');
   form.append('expires_after[seconds]', String(expirySeconds(opts.expiresSeconds)));
   form.append('file', fileBlob(name, input.data), name);
-  // 上传限 120 秒、解析限 120 秒，期间不发数据
   const { response, deadline } = await openDeepSeek(transport, {
-    op: 'upload', path: '/files', key, form, timeoutMs: 300_000, signal: opts.signal,
+    op: 'upload', path: '/files', key, form,
+    timeoutMs: DEEPSEEK_TIMEOUT_MS.upload, signal: opts.signal,
   });
   return closeAfter(deadline, async () => {
     const body = await readShaped(response, uploadedSchema, SMALL_JSON_BYTES, deadline);
@@ -70,7 +71,8 @@ export async function uploadFile(
 export async function deleteFile(transport: AiTransport, key: string, id: string, signal?: AbortSignal) {
   try {
     const { response, deadline } = await openDeepSeek(transport, {
-      op: 'delete', path: '/files/' + encodeURIComponent(id), method: 'DELETE', key, timeoutMs: 30_000, signal,
+      op: 'delete', path: '/files/' + encodeURIComponent(id), method: 'DELETE', key,
+      timeoutMs: DEEPSEEK_TIMEOUT_MS.delete, signal,
     });
     await closeAfter(deadline, () => readJson(response, SMALL_JSON_BYTES, deadline));
   } catch (error) {

@@ -1,5 +1,5 @@
 // 助手工具：更正已生效的到货单、送货单、完工单（arrival.correct、delivery.correct、production.correct）。
-// 三种和页面上的更正窗走同一个服务（server/flow 的 planCorrection、correctDocument）：撤销原单、另出一张替代单，流水只追加。
+// 三种和页面上的更正窗走同一个服务（modules/flow/server 的 planCorrection、correctDocument）：撤销原单、另出一张替代单，流水只追加。
 // 卡片就是预览：方案里存着预览摘要，确认时服务按同一份方案核对，单据、库存或订单变了就拒绝。
 import type { z } from 'zod';
 import { randomUUID } from 'node:crypto';

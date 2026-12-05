@@ -261,7 +261,7 @@ export const batchScheduleSchema = z.strictObject({
   schedule: z.array(scheduleEntrySchema).max(MAX_SCHEDULE_ENTRIES),
 });
 /**
- * 登记到货（modules/flow/server/register-arrival.ts）：人工按送货单登记的当场入库；AI 识别的送货单传 pending，
+ * 登记到货（modules/flow/server/arrival/register-arrival.ts）：人工按送货单登记的当场入库；AI 识别的送货单传 pending，
  * 存成待入库，人核对后入库。每行实到、不合格，可选实际入库（不给就等于合格数）。
  */
 export const batchReceiveSchema = z.strictObject({

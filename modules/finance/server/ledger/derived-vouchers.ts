@@ -10,22 +10,26 @@ import { rows } from '../../schema/rows.js';
  * 凭证页不能直接作废、红冲这些凭证（ledger.ts 指回来源页面），都从这里走，来源页面给入口。
  */
 import { z } from 'zod';
-import { dateSchema } from '../../../core/shared/index.js';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { exists, many, one } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { expectSum, sumRow } from '../base/finance-rows.js';
 import { FinanceService } from './finance-service.js';
 import { allocationSum, voucherStands } from '../parties/obligation-sql.js';
-import { id, label, request, row } from '../base/query.js';
-import { voucherRecord, voucherRecordSchema, type VoucherRecord } from './voucher-read.js';
+import { id, row } from '../base/query.js';
+import { moduleRecord, voucherRecord, voucherRecordSchema, type VoucherRecord } from './voucher-read.js';
+import { sourceVoucherReverseBody, sourceVoucherWithdrawBody } from '../../shared/finance-bodies-events.js';
 import { restoreUndoBlocker, restoreUndoText, undoRestore } from '../events/return-estimates.js';
+import {
+  derivedVoucherPermission,
+  isDerivedVoucherSource,
+  type DerivedVoucherSource,
+} from '../../shared/derived-vouchers.js';
 
 type Header = VoucherRecord['header'];
 const headerSchema = voucherRecordSchema.shape.header;
+/** 各来源怎么撤；用哪个权限撤在 modules/finance/shared/derived-vouchers.ts（前端给不给按钮也按它） */
 type Source = {
-  /** 用哪个权限撤（和生成时一样） */
-  permission: 'finance:edit' | 'finance:cash';
   /** 不能撤的原因；能撤返回 null */
   blocker(store: Store, voucher: Header): string | null;
   /** 凭证撤回（red 为 null）或红冲（red 是红字凭证）以后，来源记录回到之前 */
@@ -72,9 +76,8 @@ const interestObligation = (store: Store, v: Header) =>
 
 const firstNoteVoucher = z.object({ id: z.number().nullable() });
 
-const derivedSources: Record<string, Source> = {
+const derivedSources: Record<DerivedVoucherSource, Source> = {
   deposit: {
-    permission: 'finance:cash',
     blocker(store, v) {
       const deposit = row(store.db, 'fin_deposits', Number(v.module_id));
       if (deposit.voucher_id !== v.id) return null;
@@ -92,7 +95,6 @@ const derivedSources: Record<string, Source> = {
     },
   },
   interest: {
-    permission: 'finance:edit',
     blocker(store, v) {
       const o = interestObligation(store, v);
       if (!o) return null;
@@ -122,14 +124,12 @@ const derivedSources: Record<string, Source> = {
     },
   },
   bad_debt: {
-    permission: 'finance:edit',
     blocker: () => null,
     undo(store, _user, v) {
       touchSettled(store, v);
     },
   },
   asset_disposal: {
-    permission: 'finance:edit',
     blocker(store, v) {
       return row(store.db, 'fin_assets', Number(v.module_id)).status === 'disposed' ? null : '资产不是已处置状态。';
     },
@@ -138,7 +138,6 @@ const derivedSources: Record<string, Source> = {
     },
   },
   expense: {
-    permission: 'finance:edit',
     blocker(store, v) {
       const e = row(store.db, 'fin_expenses', Number(v.module_id));
       if (e.voucher_id !== v.id) return '这张凭证不是费用单现在的凭证。';
@@ -152,7 +151,6 @@ const derivedSources: Record<string, Source> = {
     },
   },
   note: {
-    permission: 'finance:cash',
     blocker(store, v) {
       const note = row(store.db, 'fin_notes', Number(v.module_id));
       if (note.voucher_id === v.id)
@@ -182,7 +180,6 @@ const derivedSources: Record<string, Source> = {
   },
   // 退货撤销恢复暂估：发票其实含了那几件时红冲，应付和余量暂估改回；撤回（作废）不行，补扫会当成没恢复过又恢复一遍
   purchase_return: {
-    permission: 'finance:edit',
     blocker: (store, v) => restoreUndoBlocker(store.db, v),
     undo(store, user, v, red) {
       if (red) undoRestore(store, user, v, red);
@@ -191,8 +188,6 @@ const derivedSources: Record<string, Source> = {
   },
 };
 
-const withdrawInput = request.extend({ version: z.number().int().positive(), reason: label });
-const reverseInput = withdrawInput.extend({ date: dateSchema });
 
 export class FinanceDerivedVouchers extends FinanceService {
 
@@ -200,19 +195,19 @@ export class FinanceDerivedVouchers extends FinanceService {
   private source(rawId: unknown) {
     const key = id.parse(rawId);
     const header = voucherRecord(this.store.db, key).header;
-    const source = Object.hasOwn(derivedSources, String(header.module_source))
-      ? derivedSources[String(header.module_source)]
-      : undefined;
-    if (!source || header.reversal_of != null)
+    const kind = header.module_source;
+    if (!isDerivedVoucherSource(kind) || header.reversal_of != null)
       financeError('这张凭证不是票据、资产处置、费用、坏账、利息、保证金、退货撤销恢复暂估生成的。', 409);
-    return { key, header, source };
+    // 保证金的转抵凭证也挂在保证金上，按凭证来源的那笔记录分（和凭证详情、前端同一个判断）
+    const record = moduleRecord(this.store.db, kind, header.module_id, header.id);
+    return { key, header, source: derivedSources[kind], permission: derivedVoucherPermission(kind, record?.kind) };
   }
 
   /** 撤回：凭证还没记账，作废它，来源回到之前 */
   withdraw(actor: Actor | null, rawId: unknown, raw: unknown) {
-    const { key, header, source } = this.source(rawId);
-    const user = financeActor(actor, source.permission),
-      v = withdrawInput.parse(raw);
+    const { key, header, source, permission } = this.source(rawId);
+    const user = financeActor(actor, permission),
+      v = sourceVoucherWithdrawBody.parse(raw);
     const write = { action: 'derived.withdraw', input: { ...v, key }, result: headerSchema };
     return financeWrite(this.store, user, write, () => {
       checkVersion(header, v.version);
@@ -225,7 +220,7 @@ export class FinanceDerivedVouchers extends FinanceService {
         key,
         'void',
         { version: v.version, requestId: v.requestId + ':void' },
-        { linked: true, permission: source.permission },
+        { linked: true, permission },
       );
       source.undo(this.store, user, header, null);
       const after = voucherRecord(this.store.db, key).header;
@@ -242,9 +237,9 @@ export class FinanceDerivedVouchers extends FinanceService {
 
   /** 红冲：凭证已记账，生成红字凭证，来源回到之前 */
   reverse(actor: Actor | null, rawId: unknown, raw: unknown) {
-    const { key, header, source } = this.source(rawId);
-    const user = financeActor(actor, source.permission),
-      v = reverseInput.parse(raw);
+    const { key, header, source, permission } = this.source(rawId);
+    const user = financeActor(actor, permission),
+      v = sourceVoucherReverseBody.parse(raw);
     const write = { action: 'derived.reverse', input: { ...v, key }, result: headerSchema };
     return financeWrite(this.store, user, write, () => {
       checkVersion(header, v.version);
@@ -260,7 +255,7 @@ export class FinanceDerivedVouchers extends FinanceService {
           date: v.date,
           description: source.reversalText?.(this.store, header, v.reason) ?? '红冲：' + v.reason,
         },
-        { linked: true, permission: source.permission },
+        { linked: true, permission },
       ).header;
       source.undo(this.store, user, header, red);
       financeAudit(this.store, user, {

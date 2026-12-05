@@ -138,7 +138,7 @@ test('source.search、source.read（tools/source.ts）：只读、只给超级�
   }
 });
 
-/** 字段名像机密的、值像密钥令牌的都算漏（和 tests/diagnostics-reading.test.ts 的 leaks 同一个写法） */
+/** 字段名像机密的、值像密钥令牌的都算漏（和 modules/system/tests/diagnostics-reading.test.ts 的 leaks 同一个写法） */
 const secretName = /password|passwd|hash|salt|token|csrf|secret|key|cookie|session|credential/i;
 const secretValue = [/[0-9a-f]{32,}/i, /\bsk-[A-Za-z0-9]{8,}/, /Fictional-(pass|secret)/];
 function leaks(value: unknown, path = '结果'): string[] {

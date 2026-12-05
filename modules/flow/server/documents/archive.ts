@@ -1,6 +1,6 @@
 import type { Actor } from '../../../core/server/index.js';
 import { changeArchive, exists, recordArchiveTarget } from '../../../core/server/index.js';
-import type { FlowDocView } from '../../shared/index.js';
+import { flowEntity, type FlowDocView } from '../../shared/index.js';
 import type { FlowCommands } from './base.js';
 import { touchFlowDocument } from './document-store.js';
 
@@ -13,7 +13,7 @@ function target(flow: FlowCommands) {
     load(id: number) {
       if (!exists(flow.store.db, 'SELECT 1 FROM flow_documents WHERE id=?', id)) return undefined;
       const doc = flow.get(id);
-      return { entity: 'flow_' + doc.kind, version: doc.version, row: doc };
+      return { entity: flowEntity(doc.kind), version: doc.version, row: doc };
     },
     // doc 是上面 load 读出来的单据视图
     blocked(_id: number, doc: FlowDocView) {

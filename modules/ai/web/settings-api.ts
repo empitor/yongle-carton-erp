@@ -1,5 +1,5 @@
 // 设置页的请求：AI 设置（密钥、余额、识别并发）、提示词预设。
-// AI 设置和提示词按接口表（shared/ai 的 AiSettingsApi、PromptApi）给地址、正文和回答的类型；写入带这两页自己的页面凭证
+// AI 设置和提示词按接口表（modules/ai/shared 的 AiSettingsApi、PromptApi）给地址、正文和回答的类型；写入带这两页自己的页面凭证
 // （请求头 X-ERP-AI-Token），读取不缓存、不带凭证。
 import type { z } from 'zod';
 import type {

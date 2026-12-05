@@ -4,7 +4,7 @@ import { PartyField } from '../fields';
 
 /*
  * 按辅助核算记的科目写明是谁：凭证窗的分录（VoucherEntryRow.tsx）和启用期初表（enable.tsx）共用。
- * 客户、供应商从档案选；员工填工号和姓名，部门、项目填编号和名称（见 shared/labels.ts 的 auxiliaryInputNames），两格都要填。
+ * 客户、供应商从档案选；员工填工号和姓名，部门、项目填编号和名称（见 modules/finance/shared/labels.ts 的 auxiliaryInputNames），两格都要填。
  */
 
 /** 辅助项的两个值：选的单位或填的工号（编号），和名称 */

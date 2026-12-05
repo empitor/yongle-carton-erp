@@ -31,7 +31,7 @@ test('发票关联单据：没单号的分清期初往来、压款利息、手�
 
 const voucher = (status: string, kind: string | null) => ({
   header: { status },
-  source: { module: 'purchase_return', id: 1, event: null, record: { kind, date: '2026-03-05', amount: 12000 } },
+  source: { module: 'purchase_return', id: 1, event: null, record: { kind, date: '2026-03-05', amount: 12000 }, obligation: null },
 });
 
 test('应付往来详情的“红字冲销恢复暂估”：只给已记账的退货撤销恢复暂估凭证', () => {

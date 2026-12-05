@@ -6,16 +6,16 @@ import type { Actor } from '../../../core/server/index.js';
 import type { Store } from '../../../core/server/index.js';
 import { count, exists, many, one, parseStoredJson } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
-import { dateOrder, edit, id, pageQuery, range, request, row } from '../base/query.js';
+import { dateOrder, id, pageQuery, range, request, row } from '../base/query.js';
 import { SHEET_MAX_COLUMNS, SHEET_MAX_ROWS, sheetRows, yuan } from '../base/sheet-import.js';
 import { expectSum, sumRow } from '../base/finance-rows.js';
+import { bankMatchBody, matchedEntries } from '../../shared/finance-bodies-cash.js';
 
 /** 流水号、对方户名最多几个字，摘要最多几个字 */
 const REFERENCE_MAX = 200;
 const DESCRIPTION_MAX = 500;
 /** 对账建议最多给几条；一条流水最多匹配几行分录 */
 const SUGGESTION_LIMIT = 20;
-const MATCH_MAX_ENTRIES = 200;
 
 /** 表格里第几列是什么（从 1 数） */
 const column = id.max(SHEET_MAX_COLUMNS);
@@ -71,7 +71,6 @@ const groupedRow = z.object({
   amount: z.number(),
   entries: z.string(),
 });
-const matchedEntries = z.array(z.strictObject({ voucherId: id, position: id }));
 const matched = rows.fin_bank_rows.extend({ entries: matchedEntries });
 const imported = z.object({ imported: z.number(), duplicates: z.number() });
 
@@ -194,13 +193,7 @@ export class FinanceBank {
   match(actor: Actor | null, rawId: unknown, raw: unknown) {
     const user = financeActor(actor, 'finance:cash'),
       key = id.parse(rawId);
-    const v = edit
-      .extend({
-        voucherId: id.nullable().optional(),
-        position: id.optional(),
-        entries: matchedEntries.min(1).max(MATCH_MAX_ENTRIES).optional(),
-      })
-      .parse(raw);
+    const v = bankMatchBody.parse(raw);
     const input = { ...v, key };
     return financeWrite(this.store, user, { action: 'bank.match', input, result: matched }, () => {
       const before = row(this.db, 'fin_bank_rows', key);

@@ -12,24 +12,18 @@ import {
 } from '../../core/web/index';
 import { purchaseReturnStatusNames } from '../shared/labels.js';
 import { readReturns, reverseReturn } from './flow-api';
+import type { FlowDesk } from './useFlowDesk';
 
 /** 一张退货单（到货单下的退货记录） */
 type ReturnRow = Awaited<ReturnType<typeof readReturns>>[number];
 
-/** 到货单下的退货记录；有编辑权限并进入超级管理员模式后可以撤销退货（库存加回来）。 */
-export function ArrivalReturns({
-  arrivalId,
-  canEdit,
-  superMode,
-  revision,
-  changed,
-}: {
-  arrivalId: number;
-  canEdit: boolean;
-  superMode: boolean;
-  revision: number;
-  changed: () => void;
-}) {
+/**
+ * 到货单下的退货记录；有编辑权限并进入超级管理员模式后可以撤销退货（库存加回来）。
+ * 从别处弹出的窗口里（dialog）只列出来，不能撤销；撤销后退货记录、这张单据的台账和业务数据一起重读。
+ */
+export function ArrivalReturns({ desk, arrivalId, dialog }: { desk: FlowDesk; arrivalId: number; dialog: boolean }) {
+  const canEdit = desk.canEdit && !dialog,
+    revision = desk.returnRevision;
   // 读到的记录带着是哪张到货单的：换了一张，上一张的记录不再显示，不能对着上一张的退货操作
   const loaded = useLoad(
     String(arrivalId),
@@ -68,7 +62,8 @@ export function ArrivalReturns({
       setReversing(null);
       setReason('');
       notify('已撤销退货 ' + target.number + '，退回的数量已加回库存。');
-      changed();
+      desk.setReturnRevision((v) => v + 1);
+      desk.refresh();
     });
   return (
     <section className="record-section flow-returns">
@@ -102,7 +97,7 @@ export function ArrivalReturns({
                     ) : (
                       <StatusChip tone="success">{purchaseReturnStatusNames.confirmed}</StatusChip>
                     )}
-                    {r.status !== 'reversed' && canEdit && superMode && (
+                    {r.status !== 'reversed' && canEdit && desk.superMode && (
                       <button
                         type="button"
                         className="wh-link danger-text"

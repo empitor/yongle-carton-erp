@@ -1,4 +1,4 @@
-// 识别导入投影成订单校验没过时的说法（server/standard-order.ts 的 orderProblems）：和全站一个写法（userError），
+// 识别导入投影成订单校验没过时的说法（modules/import/server/standard-order.ts 的 orderProblems）：和全站一个写法（userError），
 // 明细说“明细第1项的数量：……”，识别表才有的栏位按识别表的叫法。全部是虚构数据，只用内存库
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

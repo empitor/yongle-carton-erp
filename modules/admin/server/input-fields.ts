@@ -8,7 +8,7 @@ type Schema = z.core.$ZodType;
 /** 一格的位置：字段名和明细的行号，如 ['lines', 0, 'kind'] */
 export type FieldPath = (string | number)[];
 
-/** 去掉可选、可空、默认值、只读、预处理这几层包装（数组不去）；tests/zod-fields.ts 也用这一份 */
+/** 去掉可选、可空、默认值、只读、预处理这几层包装（数组不去）；tests/support/zod-fields.ts 也用这一份 */
 export function unwrapped(schema: Schema): Schema {
   if (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable) return unwrapped(schema.unwrap());
   if (schema instanceof z.ZodDefault || schema instanceof z.ZodPrefault) return unwrapped(schema.unwrap());

@@ -9,7 +9,7 @@ import { receiptEventSchema } from './flow-views.js';
 import { arrivalLineSchema } from './physical-flow.js';
 
 /*
- * 更正到货单、送货单、完工单的预览（modules/flow/server/correction.ts 的 planCorrection，POST /flow/:id/correction-preview）：
+ * 更正到货单、送货单、完工单的预览（modules/flow/server/correction/correction.ts 的 planCorrection，POST /flow/:id/correction-preview）：
  * 更正后库存、采购或订单、生产任务各会变成多少。服务端方案的预览类型由这里推出（只有这一份定义）；
  * 助手的更正卡片按这里的结构读预览。提交更正的结果（correctDocument，POST /flow/:id/correct）也在这里，
  * 送货、完工多带的订单、任务影响取预览的同一份。输入在 flow-correction.ts。
@@ -50,7 +50,7 @@ const previewHead = <K extends Correctable>(kind: K) => ({
 /** 预览里这种单据自己的内容（服务端方案的 view）：去掉每种都有的那几项 */
 export type CorrectionDetail<V> = Omit<V, keyof ReturnType<typeof previewHead>>;
 
-/** 采购明细的到货情况：取值和 shared/core 的 arrivalLineStatus 一样（少写、多写了，服务端拼预览的地方就编译不过） */
+/** 采购明细的到货情况：取值和 modules/core/shared 的 arrivalLineStatus 一样（少写、多写了，服务端拼预览的地方就编译不过） */
 const arrivalLineStatuses = ['未到货', '部分到货', '已到齐'] as const satisfies readonly ReturnType<typeof arrivalLineStatus>[];
 /** 到货：采购明细更正前后（预览和提交结果的说法里用）：订购、已到货前后、剩余、到货情况 */
 const purchaseLineImpact = z.strictObject({

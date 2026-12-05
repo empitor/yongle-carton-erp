@@ -58,7 +58,7 @@ function referencesDeleted(doc: FlowDocument, d: Deleted) {
 }
 
 // 四种单据能归档、删了留墓碑：归档标记和墓碑里记成 flow_<种类>（modules/core/server/records/kinds/record-kinds.ts）
-registerRecordKinds('单据流转', flowKinds.map((kind) => 'flow_' + kind));
+registerRecordKinds('单据流转', flowKinds.map(flowEntity));
 
 const flowDocumentsForDeletion =
   'SELECT rowid AS __rowid,id,kind,number,status,version,order_batch_id,correction_of,replaced_by,document FROM flow_documents';

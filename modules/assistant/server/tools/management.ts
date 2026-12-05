@@ -41,7 +41,7 @@ export const managementTools = [
     {
       name: 'management.workspaces',
       description:
-        '管理 AI 识别的原件、任务和识别结果工作区：list 列出，open 打开，fork 复制成独立任务，archive 归档，restore 恢复归档，delete 真正删除（要删就用 delete，不用 archive 代替）。修改要新 requestId；版本可以不填，卡片按当时的版本，确认前被别人改过就拒绝。不会重新识别或收费。',
+        '管理识别工作区：要列出、打开、复制、归档、恢复或删除 AI 识别的原件、任务和识别结果时用。list 列出，open 打开，fork 复制成独立任务，archive 归档，restore 恢复归档，delete 真正删除（要删就用 delete，不用 archive 代替）。修改要新 requestId；版本可以不填，卡片按当时的版本，确认前被别人改过就拒绝。不会重新识别或收费。',
       risk: 'workflow',
       schema: workspacesSchema,
     },

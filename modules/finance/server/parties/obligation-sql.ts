@@ -12,6 +12,8 @@ import { sourceIs } from '../events/source-scan.js';
  */
 export const arrivalLapsed = (o: string) =>
   `EXISTS(SELECT 1 FROM fin_events le WHERE le.id=${o}.event_id AND le.source_kind='arrival' AND ${sourceIs('le', 'reversed')})`;
+/** 往来 o（表别名）来源单据的号：送货单号、到货单号（没有单号的取对方单号）；手工记的往来没有。 */
+export const sourceNumber = (o: string) => `(SELECT e.source_number FROM fin_events e WHERE e.id=${o}.event_id)`;
 /**
  * 没有来源单据的往来是哪一种：期初往来（opening）、压款利息（interest，凭证由利息功能生成）；
  * 别的（手工新建的应收应付）是 null。逐笔的“单据”一栏、发票关联的往来据此写“期初往来”“压款利息 11-30 0.10”，

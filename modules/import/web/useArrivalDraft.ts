@@ -136,7 +136,7 @@ function recognizeBlocked(canEdit: boolean, editable: boolean, ai: Api['status']
  * 到货单类型的数据和动作。识别完资料齐的直接登记成待入库到货单，之后改的都是这张到货单本身；
  * 资料不齐（比如供应商、订货单没对上）先留在表单里，补齐了点“保存”再登记。挂了订货单的按订货单登记
  * （服务端按订货单分到各张采购单），选了“不挂采购单”的走单据流转的到货单接口。核对入库和单据页同一套办理
- * （src/flow 的 previewFlow、confirmPreview）。界面在 ArrivalDraftPanel。
+ * （modules/flow/web 的 previewFlow、confirmPreview）。界面在 ArrivalDraftPanel。
  */
 export function useArrivalDraft(api: Api, workspace: Workspace | undefined) {
   const auth = useAuthState(),

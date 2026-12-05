@@ -1,5 +1,5 @@
 import { rows } from '../../../tests/support/table-rows.js';
-// 数据管理的编辑窗（src/admin）：新建时提示全是中文、每个字段有中文名、不露内部编号和英文代码、单价写法、订单的预估成本。
+// 数据管理的编辑窗（modules/admin/web）：新建时提示全是中文、每个字段有中文名、不露内部编号和英文代码、单价写法、订单的预估成本。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -293,7 +293,7 @@ test('数据管理编辑窗：单价按全站写法显示、没改的交回原�
   assert.doesNotMatch(html, /盘点/);
   assert.doesNotMatch(html, /内部编号/);
   assert.ok(!html.includes('4321'), '不露内部编号');
-  // 数据管理窗口发的命令带标记，服务端照它把审计来源记成数据管理（tests/record-history-audit.test.ts 核对标签）
+  // 数据管理窗口发的命令带标记，服务端照它把审计来源记成数据管理（modules/overview/tests/record-history-audit.test.ts 核对标签）
   const f = basics();
   try {
     const sent = dataManagementCommand({ requestId: randomUUID(), module: 'customers', action: 'archive', items: [{ id: f.customer.id, version: f.customer.version }] });

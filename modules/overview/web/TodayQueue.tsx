@@ -96,7 +96,7 @@ function ConfirmOrderDialog({ order, close }: { order: Order; close: () => void 
 }
 
 /**
- * 今日页顶上“自动备份失败”那句：管理员（shared/core 的 superAdminAccount）看到怎么处理，别的账号处理不了，只请他告诉管理员。
+ * 今日页顶上“自动备份失败”那句：管理员（modules/core/shared 的 superAdminAccount）看到怎么处理，别的账号处理不了，只请他告诉管理员。
  * 登录状态还没读到时不出这句：还不知道是不是管理员，今日数据先到的话管理员会先闪一下“请告诉管理员。”。
  */
 export function backupFailedText(at: string | null, auth: Pick<AuthState, 'actor'> | null) {

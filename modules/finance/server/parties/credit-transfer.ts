@@ -7,16 +7,15 @@ import { rows } from '../../schema/rows.js';
  * FinanceAllocations.transferCredit 查完权限、在一次写入里调这里。
  */
 import { z } from 'zod';
-import { dateSchema } from '../../../core/shared/index.js';
-import { versionSchema } from '../../shared/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import type { Store } from '../../../core/server/index.js';
 import { many, one } from '../../../core/server/index.js';
 import { checkVersion, financeAudit, financeError } from '../base/core.js';
 import { allocatedCents, cashVoucher, roleOf } from '../cash/cash-posting.js';
 import type { FinanceLedger } from '../ledger/ledger.js';
-import { entry, id, money, request, row } from '../base/query.js';
+import { entry, row } from '../base/query.js';
 import { reversedCents } from '../base/reversal-pairs.js';
+import type { transferCreditBody } from '../../shared/finance-bodies-parties.js';
 import { expectSum, sumRow } from '../base/finance-rows.js';
 
 /** 拆成几张资金单转时，每张的子请求号截请求号前 80 字再接资金单号（请求号最长 100 字） */
@@ -28,13 +27,7 @@ export const transferred = z.object({
   amount: z.number(),
   parts: z.array(z.object({ cashId: z.number(), amount: z.number(), voucherId: z.number() })),
 });
-export const transferInput = request.extend({
-  date: dateSchema,
-  from: z.strictObject({ id, version: versionSchema }),
-  to: z.strictObject({ id, version: versionSchema }),
-  amount: money,
-});
-type TransferInput = z.output<typeof transferInput>;
+type TransferInput = z.output<typeof transferCreditBody>;
 
 /** 转抵的两笔：同一单位同一方向、凭证已记账、都不是红字冲销那笔；转出那笔确实多付，被抵那笔还欠着，金额都够 */
 function checkTransfer(store: Store, ledger: FinanceLedger, user: Actor, pair: { v: TransferInput; from: ObligationRow; to: ObligationRow }) {

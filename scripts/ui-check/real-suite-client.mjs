@@ -107,9 +107,9 @@ export class Session {
   async newThread() {
     return (await this.api('/api/assistant/threads', {})).id;
   }
-  /** 这个账号的助手能用（会发给模型）的工具名 */
+  /** 这个账号的助手能用（会发给模型）的工具名：助手窗口打开时读的 GET /api/assistant 里按账号列着 */
   async usableTools() {
-    return (await this.api('/api/assistant/tools')).tools.filter((t) => t.usable).map((t) => t.name);
+    return (await this.api('/api/assistant')).tools.filter((t) => t.usable).map((t) => t.name);
   }
   /**
    * 发一句话，读完事件流。cancel：{ afterMs } 到点就点停止。

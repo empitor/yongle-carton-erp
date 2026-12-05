@@ -3,7 +3,7 @@ import { textField } from './read-body';
 
 /*
  * PDF 预览的公共件（唛头、助手附件都用）：打开一份 PDF、把其中一页画到画布上、换页或关掉时取消。
- * pdf.js 只在这里引（tests/ui-kit.test.ts 守着）；它和后台线程都点了才加载，不进首屏，
+ * pdf.js 只在这里引（tests/checks/ui-kit.test.ts 守着）；它和后台线程都点了才加载，不进首屏，
  * 后台线程的地址也动态引入：后端测试静态加载到这里时不会碰到 Vite 专用的 ?url。
  */
 

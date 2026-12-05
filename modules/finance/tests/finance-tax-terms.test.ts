@@ -9,7 +9,8 @@ import { FinanceReports, FinanceInfoPending } from '../server/reports/reports.js
 import { FinanceMonthly } from '../server/reports/monthly.js';
 import { FinanceDue } from '../server/parties/due.js';
 import { documentMoney } from '../server/base/amounts.js';
-import { dueDate, installments, termOptions } from '../server/parties/terms.js';
+import { dueDate, installments } from '../server/parties/terms.js';
+import { termOptions } from '../shared/finance-bodies-parties.js';
 import { physical, deliveryDoc, funds, maker, newSettings, postDrafts, event, obligation, obligationRow } from '../../../tests/finance/finance-fixture.js';
 import { flowFinance } from '../../../tests/finance/finance-flow-fixture.js';
 import { FinanceCashAccounts } from '../server/cash/cash-accounts.js';

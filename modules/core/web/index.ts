@@ -18,7 +18,7 @@ export { FormMessage, Loading, loadingText } from './Message';
 export { SuperModeNotice } from './SuperModeNotice';
 export { default as ErrorBoundary } from './ErrorBoundary';
 export { default as ListToolbar, FilterRow, ListToolbarParts } from './ListToolbar';
-export { EmptyState, LIST_PAGE_SIZE, ListSummary, PageHeading, Pagination, TableRegion, useResettingPage } from './ListLayout';
+export { EmptyState, ListSummary, PageHeading, Pagination, TableRegion, useResettingPage } from './ListLayout';
 export { Markdown } from './Markdown';
 export { default as ManagementDialog } from './ManagementDialog';
 export { centsInput, toCents, yuan } from './money';

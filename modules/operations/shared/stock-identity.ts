@@ -43,7 +43,7 @@ function specParts(item: RawStockIdentity) {
 
 /**
  * 规格是不是一样（不比名称）：选了库存品的到货行、关联了库存品的采购明细、到货行和采购明细之间，
- * 都用它判断“是不是同一种纸板”（modules/flow/server/service.ts、modules/operations/server/service.ts）。
+ * 都用它判断“是不是同一种纸板”（modules/flow/server/rules/service.ts、modules/operations/server/service.ts）。
  */
 function rawSpecKey(item: RawStockIdentity): string {
   return JSON.stringify(specParts(item));

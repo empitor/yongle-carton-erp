@@ -4,7 +4,7 @@ import { mappingSchema } from './import-mapping.js';
 import { patchOperationSchema, type ParsedFile } from './order-draft.js';
 
 /*
- * 识别工作区接口收的正文和查询参数（服务端 server/import 按它们校验，接口表 imports-api.ts 照它们的输入写类型）。
+ * 识别工作区接口收的正文和查询参数（服务端 modules/import/server 按它们校验，接口表 imports-api.ts 照它们的输入写类型）。
  * 改识别结果、换类型都带打开时的版本号，别人先改过就拒绝。
  */
 

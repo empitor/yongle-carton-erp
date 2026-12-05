@@ -6,7 +6,7 @@ import { textField } from '../../core/web/index';
 
 /*
  * 核对区按卡片里哪几项显示（只读出来，不改卡片）：卡片除了编号、命令、标题，别的原样是 JSON（PlanCard），
- * 删除方案的 after 是删除预览（shared/business 的 DeletionApi 里的 DeletionPreview），这里按它认。
+ * 删除方案的 after 是删除预览（modules/lifecycle/shared/deletion-api.ts 的 DeletionApi 里的 DeletionPreview），这里按它认。
  */
 
 const impactRows = z.array(lifecycleForAssistant.impactRowSchema);

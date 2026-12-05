@@ -115,7 +115,7 @@ function documentEdits(f: FlowBase, admin: Actor, newId: () => string) {
     return f.flow.get(replacementId);
   };
   /**
-   * 不经业务服务直接改单据内容：把单据每行的数量改掉（按单价重算金额），版本号加一（tests/business-changes-fixture.ts 的 rewrite）。
+   * 不经业务服务直接改单据内容：把单据每行的数量改掉（按单价重算金额），版本号加一（tests/support/business-changes-fixture.ts 的 rewrite）。
    * 程序里改数量只能走更正（原单撤销、出替代单），这里只给“单据被直接改动，财务能发现”的防篡改测试用（finance-source-fingerprint）。
    */
   const tamperQuantity = (id: number, quantity: string) => {

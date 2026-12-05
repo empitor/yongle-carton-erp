@@ -7,7 +7,7 @@ import { arrivalLineSchema, arrivalSchema, deliverySchema, productionSchema, tas
 /*
  * 库里的单据：flow_documents.document 这一列 JSON。等于录入规则（physical-flow.ts）整理出来的内容，加上服务端写进去的字段
  * （确认人、流水号、取消撤销记录、更正关系、出库送达记录、名称快照、到货和送货明细的补全）。单据流转读写单据内容只走这里：
- * 读的时候 modules/flow/server/documents/read.ts 的 storedContent 把 flowDocumentSchema 交给 parseStoredJson（server/core，不合结构报服务端错误），
+ * 读的时候 modules/flow/server/documents/read.ts 的 storedContent 把 flowDocumentSchema 交给 parseStoredJson（modules/core/server，不合结构报服务端错误），
  * 写之前 modules/flow/server/documents/document-store.ts 用 flowDocumentContent 按同一份结构再查一遍。
  *
  * 结构用 strictObject：库里有、这里没写的字段直接报错，不悄悄丢掉（z.object 会丢，读、改、写一圈就把字段弄丢了）。
@@ -21,7 +21,7 @@ const by = { reason: z.string(), by: z.string(), at: z.string() };
  * 单据内容的字段分三类：录入的（physical-flow.ts 的录入结构）、生命周期记录（下面这几组）、服务端抄下来的快照
  * （名称、单价税率、材质楞型、面积金额……，严格结构减去前两类，登记在 flow-snapshot.ts）。
  */
-/** 经办记录，每种单据都可能有：确认（modules/flow/server/confirm.ts）、取消和撤销（undo.ts）写进去的 */
+/** 经办记录，每种单据都可能有：确认（modules/flow/server/rules/confirm.ts）、取消和撤销（undo.ts）写进去的 */
 const records = {
   confirmedBy: z.string().optional(),
   confirmedAt: z.string().optional(),
@@ -29,7 +29,7 @@ const records = {
   cancellation: z.strictObject(by).optional(),
   reversal: operationsForFlow.reversalRecordSchema.optional(),
 };
-/** 更正关系，每种单据都可能有：更正（modules/flow/server/correction.ts）写进去的 */
+/** 更正关系，每种单据都可能有：更正（modules/flow/server/correction/correction.ts）写进去的 */
 const correction = {
   // 删除引擎删掉原单时写成 null（modules/flow/server/deletion.ts 的 mirrors）
   correctionOf: id.nullable().optional(),
@@ -55,7 +55,7 @@ const keysOf = <T extends object>(shape: T) => Object.keys(shape).filter((k): k 
 export const lifecycleFields = { records: keysOf({ ...records, ...shipping }), correction: keysOf({ ...correction, ...receiptCorrection }) };
 export type LifecycleField = (typeof lifecycleFields)[keyof typeof lifecycleFields][number];
 
-/** 到货明细：核对入库（modules/flow/server/validate-arrival.ts）补上面积、金额、采购单和供应商名 */
+/** 到货明细：核对入库（modules/flow/server/rules/validate-arrival.ts）补上面积、金额、采购单和供应商名 */
 const arrivalLine = z.strictObject({
   ...arrivalLineSchema.shape,
   item: z.strictObject(arrivalLineSchema.shape.item.shape),
@@ -75,7 +75,7 @@ const arrivalDocument = z.strictObject({
   supplierName: z.string().optional(),
   ...receiptCorrection,
 });
-/** 生产任务、送货单的计划日：保存时没写就按单据日期补上（server/flow），库里一定有 */
+/** 生产任务、送货单的计划日：保存时没写就按单据日期补上（modules/flow/server），库里一定有 */
 const plannedDate = dateSchema;
 const taskDocument = z.strictObject({
   ...taskSchema.shape,
@@ -91,7 +91,7 @@ const productionDocument = z.strictObject({
   productName: z.string().optional(),
 });
 /**
- * 送货明细：出库核对（modules/flow/server/validate-delivery.ts）补上订单明细的品名、规格、单价、税率和产品尺寸、材质、楞型
+ * 送货明细：出库核对（modules/flow/server/rules/validate-delivery.ts）补上订单明细的品名、规格、单价、税率和产品尺寸、材质、楞型
  * （待送货的还没补，这几项没有）
  */
 const deliveryLine = z.strictObject({
@@ -156,7 +156,7 @@ const documentSchemas = {
 };
 /**
  * 一种单据库里内容的结构（纯结构，不读库）：核对 document 列解析出来的对象，带上种类。
- * 服务端读库时交给 parseStoredJson（server/core），对不上报服务端错误，不当成“输入不对”。
+ * 服务端读库时交给 parseStoredJson（modules/core/server），对不上报服务端错误，不当成“输入不对”。
  */
 export function flowDocumentSchema<K extends FlowKind>(kind: K): z.ZodType<FlowDocument<K>>;
 export function flowDocumentSchema(kind: FlowKind): z.ZodType<FlowDocument> {
@@ -223,7 +223,7 @@ type Derived = { arrival: Record<never, never>; task: TaskDerived; production: R
 type Views = { [P in FlowKind]: FlowDocuments[P] & { kind: P } & FlowRow & Derived[P] }[FlowKind];
 /** 每种单据都有的：行上的列、种类、确认取消撤销更正的记录（种类还没定的泛型代码里也能直接读） */
 type Common<K extends FlowKind> = FlowRow & Pick<FlowDocuments['task'], keyof typeof lifecycle> & { kind: K };
-/** 单据视图（modules/flow/server/read.ts 组装，接口和别的模块读到的单据）：单据内容 + 行上的列 + 派生字段，按 kind 区分 */
+/** 单据视图（modules/flow/server/documents/read.ts 组装，接口和别的模块读到的单据）：单据内容 + 行上的列 + 派生字段，按 kind 区分 */
 export type FlowDocView<K extends FlowKind = FlowKind> = Extract<Views, { kind: K }> & Common<K>;
 
 /** 每种单据视图的结构：库里内容 + 种类 + 行上的列 + 派生字段（和上面的类型同一份字段） */
@@ -235,7 +235,7 @@ const viewSchemas = {
 };
 const anyView = z.discriminatedUnion('kind', [viewSchemas.arrival, viewSchemas.task, viewSchemas.production, viewSchemas.delivery]);
 /**
- * 单据视图的结构（纯结构）：同一个请求号再交时，按它核对上次存下的结果（server/core 的 onceByRequest）。
+ * 单据视图的结构（纯结构）：同一个请求号再交时，按它核对上次存下的结果（modules/core/server 的 onceByRequest）。
  * 给了种类只认这一种，不给是四种任一种。
  */
 export function flowViewSchema<K extends FlowKind>(kind: K): z.ZodType<FlowDocView<K>>;

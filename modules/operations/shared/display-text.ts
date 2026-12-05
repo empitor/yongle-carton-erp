@@ -5,7 +5,7 @@ import { formatStockSize } from './operations.js';
 
 /**
  * 界面上几样东西的统一写法（列表、详情、弹窗、导出预览都用这里，不各自拼）：
- * 尺寸、纸板 / 成品的规格行、单价和计价方式、金额。以分存的金额用 shared/core 的 centsText。
+ * 尺寸、纸板 / 成品的规格行、单价和计价方式、金额。以分存的金额用 modules/core/shared 的 centsText。
  */
 
 /** 尺寸：长宽高都不知道时返回空字符串，让调用处自己写“—”或“规格待补充”。 */

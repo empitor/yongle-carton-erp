@@ -1,14 +1,30 @@
 // 归前端财务-甲。财务接口表“资金发票”一块（服务端 modules/finance/server/routes-cash.ts 的 cashRoutes、bankRoutes、invoiceRoutes）：
 // 资金账户、收付款和核销、承兑汇票、银行流水，发票、税务底稿（保证金和利息在应收应付那一块）。
-// 回答照服务端代码写（行是各表整行，金额是分）；正文的规则还在服务端（各服务文件开头的 zod），这里照旧按 JSON 对象收。
-import type { Body, Page, Paging } from './finance-api-shapes.js';
+// 回答照服务端代码写（行是各表整行，金额是分）；正文类型从 finance-bodies-cash.ts 的规则推出（服务端照同一份校验）。
+import type { z } from 'zod';
+import type { Page, Paging } from './finance-api-shapes.js';
+import type {
+  bankMatchBody,
+  cashAccountBody,
+  cashAllocateBody,
+  cashConfirmBody,
+  cashDocumentBody,
+  invoiceBody,
+  invoiceConfirmBody,
+  invoiceLinksBody,
+  invoiceStatusBody,
+  noteAllocateBody,
+  noteBody,
+  noteChangeBody,
+} from './finance-bodies-cash.js';
+import type { datedReasonBody } from './finance-inputs.js';
 import type { DiscountOffer, Obligation } from './finance-api-parties.js';
 import type { FinanceSettingsView } from './finance-api-settings.js';
 
 /** 应收、应付 */
 type ObligationKind = 'receivable' | 'payable';
 
-/** 资金账户（fin_cash_accounts 整行，照 modules/finance/server/cash-accounts.ts）：kind 是 bank、cash 等；enabled 是 0 或 1 */
+/** 资金账户（fin_cash_accounts 整行，照 modules/finance/server/cash/cash-accounts.ts）：kind 是 bank、cash 等；enabled 是 0 或 1 */
 type CashAccount = {
   id: number;
   name: string;
@@ -31,7 +47,7 @@ type CashDailyRow = {
   insufficient: number;
 };
 
-/** 收付款单（fin_cash_documents 整行，照 modules/finance/server/settlements.ts）：kind 是 receipt、payment、transfer、income、outlay 之一 */
+/** 收付款单（fin_cash_documents 整行，照 modules/finance/server/cash/settlements.ts）：kind 是 receipt、payment、transfer、income、outlay 之一 */
 type CashDocument = {
   id: number;
   kind: string;
@@ -64,12 +80,12 @@ type Allocation = {
   discount_cents: number;
   discount_reason: string | null;
 };
-/** 收付款详情（照 modules/finance/server/cash-posting.ts 的 cashDocumentView）：收付款单、它的核销和凭证 */
+/** 收付款详情（照 modules/finance/server/cash/cash-posting.ts 的 cashDocumentView）：收付款单、它的核销和凭证 */
 type CashDocumentView = CashDocument & {
   allocations: Allocation[];
   vouchers: { id: number; number: number; period: string; status: string }[];
 };
-/** 建议核销的一笔往来（照 modules/finance/server/allocations.ts 的 suggest）：建议核销多少、按约定能拿的现结优惠、到期日、单据日、余额、来源单号 */
+/** 建议核销的一笔往来（照 modules/finance/server/cash/allocations.ts 的 suggest）：建议核销多少、按约定能拿的现结优惠、到期日、单据日、余额、来源单号 */
 type AllocationSuggestion = {
   obligationId: number;
   version: number;
@@ -83,7 +99,7 @@ type AllocationSuggestion = {
   sourceNumber: string | null;
 };
 
-/** 承兑票据（fin_notes 整行，照 modules/finance/server/notes.ts）：kind 是 receivable、payable；status 见 noteStatuses */
+/** 承兑票据（fin_notes 整行，照 modules/finance/server/cash/notes.ts）：kind 是 receivable、payable；status 见 noteStatuses */
 type Note = {
   id: number;
   number: string;
@@ -98,10 +114,10 @@ type Note = {
   voucher_id: number | null;
   version: number;
 };
-/** 票据能有的状态（modules/finance/server/stored-values.ts 的 noteStatuses） */
+/** 票据能有的状态（modules/finance/server/base/stored-values.ts 的 noteStatuses） */
 type NoteStatus = 'held' | 'endorsed' | 'discounted' | 'matured' | 'returned' | 'cancelled';
 
-/** 一笔银行流水（fin_bank_rows 整行，照 modules/finance/server/bank.ts）：金额收入为正、支出为负；voucher_id 是匹配上的第一张凭证 */
+/** 一笔银行流水（fin_bank_rows 整行，照 modules/finance/server/cash/bank.ts）：金额收入为正、支出为负；voucher_id 是匹配上的第一张凭证 */
 type BankRow = {
   id: number;
   account_id: number;
@@ -152,7 +168,7 @@ type BankReconcile = {
   bookUnmatched: CashEntry[];
 };
 
-/** 发票（fin_invoices 整行，照 modules/finance/server/invoices.ts）：direction 是 sale、purchase；rate 是百分数文字；红票的金额是负数 */
+/** 发票（fin_invoices 整行，照 modules/finance/server/cash/invoices.ts）：direction 是 sale、purchase；rate 是百分数文字；红票的金额是负数 */
 type Invoice = {
   id: number;
   direction: string;
@@ -184,7 +200,7 @@ type InvoiceLink = {
   unit: string | null;
 };
 /**
- * 发票详情（照 modules/finance/server/invoice-rules.ts 的 invoiceDetail）：发票一行和它关联的往来
+ * 发票详情（照 modules/finance/server/cash/invoice-rules.ts 的 invoiceDetail）：发票一行和它关联的往来
  * （加往来日期和金额、来源事件、来源单号、来源明细的 JSON 文字、应收应付、没有单据的是哪种，数量另给文字）
  */
 type InvoiceDetail = {
@@ -202,7 +218,7 @@ type InvoiceDetail = {
     quantity: string | null;
   })[];
 };
-/** 应付一行的三单匹配（照 modules/finance/server/invoice-matching.ts 的 threeWay）：采购、到货、发票各自的数量（按单位）和金额，两两的差 */
+/** 应付一行的三单匹配（照 modules/finance/server/cash/invoice-matching.ts 的 threeWay）：采购、到货、发票各自的数量（按单位）和金额，两两的差 */
 type ThreeWayMatching = {
   purchases: {
     obligation_id: number;
@@ -235,7 +251,7 @@ type InvoiceMatchingRow = Obligation & {
   source: string | null;
   matching?: ThreeWayMatching;
 };
-/** 税务底稿（照 modules/finance/server/vat.ts 的 worksheet）：增值税销项、进项、转出、留抵和应纳，附加税（缺税率是 null） */
+/** 税务底稿（照 modules/finance/server/base/vat.ts 的 worksheet）：增值税销项、进项、转出、留抵和应纳，附加税（缺税率是 null） */
 type TaxWorksheet = {
   period: string;
   taxpayer: FinanceSettingsView['taxpayer'];
@@ -258,7 +274,7 @@ export type CashApi = {
   /** date（默认今天）这一天各资金账户的收支 */
   'GET /finance/cash/daily': { query?: { date?: string } & Paging; response: Page<CashDailyRow> };
   /** 新建或改资金账户，回存好的那一行 */
-  'PUT /finance/cash/accounts': { body: Body; response: CashAccount };
+  'PUT /finance/cash/accounts': { body: z.input<typeof cashAccountBody>; response: CashAccount };
   /** 收付款列表：每行加已核销、未核销；accountId 转出转入都算 */
   'GET /finance/cash/documents': {
     query?: { kind?: string; accountId?: number; partyId?: string; from?: string; to?: string } & Paging;
@@ -266,22 +282,28 @@ export type CashApi = {
   };
   'GET /finance/cash/documents/:id': { response: CashDocumentView };
   /** 新建或改一笔待确认的收付款，回存好的那一行 */
-  'PUT /finance/cash/documents': { body: Body; response: CashDocument };
+  'PUT /finance/cash/documents': { body: z.input<typeof cashDocumentBody>; response: CashDocument };
   /** 确认（可以同时核销）：付出去的钱超过账户余额时带一句提醒 */
-  'POST /finance/cash/documents/:id/confirm': { body: Body; response: CashDocumentView & { warning: string | null } };
+  'POST /finance/cash/documents/:id/confirm': {
+    body: z.input<typeof cashConfirmBody>;
+    response: CashDocumentView & { warning: string | null };
+  };
   /** 撤销：作废了哪几张凭证、红冲出了哪几张 */
   'POST /finance/cash/documents/:id/cancel': {
-    body: Body;
+    body: z.input<typeof datedReasonBody>;
     response: CashDocumentView & { voidedVoucherIds: number[]; reversalVoucherIds: number[] };
   };
-  'POST /finance/cash/documents/:id/allocate': { body: Body; response: CashDocumentView };
+  'POST /finance/cash/documents/:id/allocate': { body: z.input<typeof cashAllocateBody>; response: CashDocumentView };
   /** 按到期先后建议核销哪几笔（date 默认收付款那天）；available 是还能核销多少，unallocated 是建议以后还剩多少（不是往来类的没有） */
   'GET /finance/cash/documents/:id/suggestions': {
     query?: { date?: string };
     response: { allocations: AllocationSuggestion[]; available: number; unallocated?: number };
   };
   /** 撤销一笔核销；多付转抵成对撤销时带上另一笔 */
-  'POST /finance/allocations/:id/revoke': { body: Body; response: Allocation & { paired?: Allocation } };
+  'POST /finance/allocations/:id/revoke': {
+    body: z.input<typeof datedReasonBody>;
+    response: Allocation & { paired?: Allocation };
+  };
   /** 票据列表：每行加还记在预收、预付里的金额和变更凭证三列；dueDays 只看 date 往后这么多天内到期、还持有的 */
   'GET /finance/notes': {
     query?: { kind?: ObligationKind; status?: NoteStatus; dueDays?: number; date?: string } & Paging;
@@ -294,16 +316,19 @@ export type CashApi = {
       }
     >;
   };
-  'POST /finance/notes': { body: Body; response: Note };
-  'POST /finance/notes/:id/status': { body: Body; response: Note };
-  'POST /finance/notes/:id/allocate': { body: Body; response: Note };
+  'POST /finance/notes': { body: z.input<typeof noteBody>; response: Note };
+  'POST /finance/notes/:id/status': { body: z.input<typeof noteChangeBody>; response: Note };
+  'POST /finance/notes/:id/allocate': { body: z.input<typeof noteAllocateBody>; response: Note };
   'GET /finance/bank/rows': {
     query?: { accountId?: number; from?: string; to?: string; status?: 'matched' | 'unmatched' } & Paging;
     response: Page<BankRow>;
   };
   'GET /finance/bank/rows/:id/suggestions': { response: BankSuggestion[] };
   /** 匹配凭证分录（单行给 voucherId、position，一组给 entries；voucherId 为 null 是解除匹配），回流水和匹配上的分录 */
-  'PUT /finance/bank/rows/:id/match': { body: Body; response: BankRow & { entries: BankEntryRef[] } };
+  'PUT /finance/bank/rows/:id/match': {
+    body: z.input<typeof bankMatchBody>;
+    response: BankRow & { entries: BankEntryRef[] };
+  };
   /** 余额调节表：一个账户 from 到 to，bankBalance 是银行对账单余额（分） */
   'GET /finance/bank/reconcile': {
     query: { accountId: number; from: string; to: string; bankBalance: number };
@@ -317,9 +342,9 @@ export type CashApi = {
   /** 开票对比：还没开完票的应收或应付 */
   'GET /finance/invoice-matching': { query: { kind: ObligationKind } & Paging; response: Page<InvoiceMatchingRow> };
   'GET /finance/invoices/:id': { response: InvoiceDetail };
-  'POST /finance/invoices': { body: Body; response: Invoice };
-  'PUT /finance/invoices/:id/links': { body: Body; response: InvoiceDetail };
-  'POST /finance/invoices/:id/confirm': { body: Body; response: InvoiceDetail };
-  'POST /finance/invoices/:id/status': { body: Body; response: Invoice };
+  'POST /finance/invoices': { body: z.input<typeof invoiceBody>; response: Invoice };
+  'PUT /finance/invoices/:id/links': { body: z.input<typeof invoiceLinksBody>; response: InvoiceDetail };
+  'POST /finance/invoices/:id/confirm': { body: z.input<typeof invoiceConfirmBody>; response: InvoiceDetail };
+  'POST /finance/invoices/:id/status': { body: z.input<typeof invoiceStatusBody>; response: Invoice };
   'GET /finance/tax': { query: { period: string }; response: TaxWorksheet };
 };

@@ -267,7 +267,7 @@ async function loadCatalog() {
     process.exit(2);
   }
   console.log(`${fakeMode ? '连的是假 DeepSeek（自测）' : '连的是真实 DeepSeek'}；${chosen.length} 条场景 × ${approaches.length} 种做法 × ${repeat} 轮；结果写到 ${out}`);
-  catalog = (await (await adminOf(needed.includes('local') ? 'local' : 'remote')).api('/api/assistant/tools')).tools.map((t) => t.name);
+  catalog = (await (await adminOf(needed.includes('local') ? 'local' : 'remote')).api('/api/assistant')).tools.map((t) => t.name);
   const problems = validateScenarios(scenes, catalog, ACCOUNTS);
   if (problems.length) throw new Error('场景定义有问题：\n' + problems.join('\n'));
 }

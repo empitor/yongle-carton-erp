@@ -1,5 +1,5 @@
 import { rows } from '../support/table-rows.js';
-// 订货单的服务（modules/operations/server/batches.ts）：合并导出建批次、到货分几次登记、改到货安排、换供应商移出、删采购单时批次跟着改。
+// 订货单的服务（modules/operations/server/batches/batches.ts）：合并导出建批次、到货分几次登记、改到货安排、换供应商移出、删采购单时批次跟着改。
 // 合行、到货安排这些纯规则在 order-batch-rules.test.ts；合并导出和取号在 order-batch-export.test.ts。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

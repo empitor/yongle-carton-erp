@@ -7,7 +7,7 @@ import { correctionChangedMessage } from './flow-words';
  * 人填的内容能留的留着，按最新的重新核验，再告诉人核对后再提交。
  */
 
-/** 被拒的错误带的状态码和类别（src/ui 的请求出错时带上；别的错误没有） */
+/** 被拒的错误带的状态码和类别（modules/core/web 的请求出错时带上；别的错误没有） */
 function rejection(error: unknown) {
   const e: object = typeof error === 'object' && error !== null ? error : {};
   return { status: 'status' in e ? e.status : undefined, code: 'code' in e ? e.code : undefined };

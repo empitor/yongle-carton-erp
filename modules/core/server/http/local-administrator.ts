@@ -1,3 +1,4 @@
+import { superAdminAccount } from '../../shared/index.js';
 import type { Actor } from './actor.js';
 import { AppError } from './errors.js';
 const ownerCapability = Symbol('authenticated-local-administrator');
@@ -9,7 +10,7 @@ export function localAdministratorActor<T extends Actor>(actor: T): T {
   return Object.assign(actor, { localAdministrator: true, [ownerCapability]: proof });
 }
 export function isLocalAdministrator(actor: Actor | null | undefined): actor is LocalAdministrator {
-  return !!actor && actor.role === 'super_admin' && ownerCapability in actor && actor[ownerCapability] === proof;
+  return !!actor && superAdminAccount(actor) && ownerCapability in actor && actor[ownerCapability] === proof;
 }
 export function requireLocalAdministrator(actor: Actor | null | undefined): Actor {
   // 错误类别 permission：和其它权限不够的拒绝同一类

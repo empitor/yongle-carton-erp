@@ -72,10 +72,10 @@ export const stockItemSchema = z
     productId: optionalId('产品'),
   })
   .refine(salesForOperations.withinCmLimit, salesForOperations.cmLimitIssue);
-/** 单据的说明文字（备注、地址、联系人这类）：去掉首尾空白，最多 2000 字；说明编辑（modules/flow/server/document-info.ts）也用它 */
+/** 单据的说明文字（备注、地址、联系人这类）：去掉首尾空白，最多 2000 字；说明编辑（modules/flow/server/correction/document-info.ts）也用它 */
 export const noteText = z.string().trim().max(NOTE_MAX_LENGTH);
 /**
- * 到货明细里的纸板（到货单一行的 item）：到货没选库存品时按它对上已有的原材料，没有就按它新建（modules/operations/server/stock-items.ts）。
+ * 到货明细里的纸板（到货单一行的 item）：到货没选库存品时按它对上已有的原材料，没有就按它新建（modules/operations/server/stock/stock-items.ts）。
  * 到货的纸板只有“张”：空、没写的 flowInput 归成“张”，别的单位由单据保存服务拦
  */
 export const arrivalItemSchema = z
@@ -92,7 +92,7 @@ export const arrivalPriceBasisSchema = z.enum(priceBases, { error: '计价方式
 export const priceInputSchema = z.preprocess((v) => (typeof v === 'string' ? v.trim() || null : v), exactPriceSchema.nullable());
 /**
  * 采购明细必须写的尺寸栏（用户定的）：没关联库存品的行要写长和宽（页面“尺寸”那组；高收在“更多”里、尺寸单位不确定可不选，都不要求），
- * 材质、楞型选填；关联了库存品的行尺寸跟着库存品走，不要求。服务端保存（modules/operations/server/purchase-save.ts）
+ * 材质、楞型选填；关联了库存品的行尺寸跟着库存品走，不要求。服务端保存（modules/operations/server/purchases/purchase-save.ts）
  * 和页面的必填标记（modules/operations/web/PurchaseLineCard.tsx）都按这一份。
  */
 export function requiredPurchaseSize(line: { stockItemId?: number | null }) {
@@ -134,10 +134,16 @@ export const purchaseSchema = z
     message: '预计到货日期不能早于采购日期',
     path: ['expectedDate'],
   });
+/**
+ * 库存流水的方向：入库、出库。唯一一份：手工出入库、删除窗里流水的说法、助手按方向筛流水都引它（助手经 operationsForAssistant）；
+ * 删除归档的影响清单在共用-业务最底层引不到这里，照抄了一份（modules/lifecycle/shared/deletion-request.ts），
+ * 由 modules/operations/tests/movement-directions.test.ts 核对两边一样。
+ */
+export const movementDirections = ['in', 'out'] as const;
 export const movementSchema = z.strictObject({
   expectedVersion: z.number().int().positive(),
   requestId: z.uuid(),
-  action: z.enum(['in', 'out', 'adjust']),
+  action: z.enum([...movementDirections, 'adjust']),
   quantity: quantityText,
   date: dateSchema,
   notes: z.string().trim().min(1, '请填写出入库用途或盘点原因').max(1000),

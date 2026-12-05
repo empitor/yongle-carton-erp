@@ -58,7 +58,7 @@ export const recordReadTools = [
     {
       name: 'records.search',
       description:
-        '查业务记录列表，limit 最多 20，用 offset 翻页；问合计用 records.summarize。默认只查没归档的；要看已归档才传 lifecycle=archived，lifecycle=all 要超级管理员模式，没提归档就不要带。库存余额不受日期筛选。产品和成品的 customerId 是所属客户，原料的 supplierId 是采购过的供应商。',
+        '查业务记录列表：要按条件列出业务记录时用，limit 最多 20，用 offset 翻页；问合计用 records.summarize。默认只查没归档的；要看已归档才传 lifecycle=archived，lifecycle=all 要超级管理员模式，没提归档就不要带。库存余额不受日期筛选。产品和成品的 customerId 是所属客户，原料的 supplierId 是采购过的供应商。',
       schema: searchSchema,
     },
     searchRecords,

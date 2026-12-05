@@ -6,7 +6,7 @@ import type { Store } from '../../../core/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import { audit, inSavepoint, isLocalAdministrator, onceByRequest, one, operationRequest, requirePermission } from '../../../core/server/index.js';
 import { quantityUnits, today } from '../../../core/shared/index.js';
-import type { FlowKind } from '../../shared/index.js';
+import { flowEntity, type FlowKind } from '../../shared/index.js';
 import { flowDeliveredSchema, flowSaveMetaSchema, flowScheduledSchema, flowScheduleSchema, flowViewSchema, keepSnapshot, type FlowDocument, type FlowDocView } from '../../shared/index.js';
 import { rawStockKey } from '../../../operations/shared/index.js';
 import { OperationsService } from '../../../operations/server/index.js';
@@ -91,7 +91,7 @@ export class FlowService implements FlowCommands {
     if (!target.moved)
       audit(this.store, actor, {
         action: task ? 'update-confirmed-task' : before ? 'update-draft' : issued ? 'issue-task' : 'create-draft',
-        entity: 'flow_' + v.kind,
+        entity: flowEntity(v.kind),
         id,
         document: { before, after },
       });
@@ -160,7 +160,7 @@ export class FlowService implements FlowCommands {
         const after = this.get(id, before.kind);
         audit(this.store, actor, {
           action: 'schedule',
-          entity: 'flow_' + before.kind,
+          entity: flowEntity(before.kind),
           id,
           document: { before, after, requestId: input.requestId },
         });

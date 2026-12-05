@@ -55,7 +55,7 @@ test('有已结账期间时初始化业务数据：不勾选清财务被拒，�
     const preview = reset.preview('business', local, { clearClosedFinance: true });
     assert.equal(preview.tables.fin_attachments, 1);
     assert.ok(preview.finance?.digest);
-    reset.execute({ scope: 'business', clearClosedFinance: true, financeDigest: preview.finance.digest }, local);
+    reset.execute({ scope: 'business', clearClosedFinance: true, previewDigest: preview.finance.digest }, local);
     assert.equal(s.db.prepare('SELECT count(*) AS n FROM fin_attachments').get()?.n, 0);
     assert.ok(s.db.prepare('SELECT 1 FROM fin_accounts LIMIT 1').get());
     assert.ok(s.db.prepare('SELECT 1 FROM fin_templates LIMIT 1').get());
@@ -79,7 +79,7 @@ test('有已结账期间时初始化业务数据：预览以后又多了记录�
     const finance = preview.finance;
     assert.ok(finance, '预览带财务那一段');
     assert.throws(
-      () => reset.execute({ scope: 'business', clearClosedFinance: true, financeDigest: finance.digest }, local),
+      () => reset.execute({ scope: 'business', clearClosedFinance: true, previewDigest: finance.digest }, local),
       (e: unknown) =>
         typeof e === 'object' && e !== null && 'status' in e && e.status === 409 && 'code' in e && e.code === 'preview-changed',
     );

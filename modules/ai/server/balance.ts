@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import type { AiBalance } from '../shared/index.js';
-import { closeAfter, openDeepSeek, readShaped, SMALL_JSON_BYTES, type AiTransport } from './transport.js';
+import {
+  DEEPSEEK_TIMEOUT_MS, closeAfter, openDeepSeek, readShaped, SMALL_JSON_BYTES, type AiTransport,
+} from './transport.js';
 
 /** 最多列几种币种的余额 */
 const MAX_BALANCES = 4;
@@ -25,7 +27,7 @@ const money = (v: unknown) => (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v
 /** DeepSeek 查余额（/user/balance）：免费，401 说明密钥不对，is_available 说明余额够不够。测试连接就用它。 */
 export async function getBalance(transport: AiTransport, key: string, signal?: AbortSignal): Promise<AiBalance> {
   const { response, deadline } = await openDeepSeek(transport, {
-    op: 'balance', path: '/user/balance', key, timeoutMs: 20_000, signal,
+    op: 'balance', path: '/user/balance', key, timeoutMs: DEEPSEEK_TIMEOUT_MS.balance, signal,
   });
   return closeAfter(deadline, async () => {
     const body = await readShaped(response, balanceSchema, SMALL_JSON_BYTES, deadline);

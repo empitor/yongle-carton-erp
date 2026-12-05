@@ -11,7 +11,7 @@ import type { HintRow, RecordPlan, RecordSlotData, RelatedData } from './record-
  * 本机管理员操作（useAdmin）会报错，不会悄悄跳过。
  */
 
-/** 处理一份识别文件的结果：办成了带新文件的编号，没办成带原因（数据管理 shared/admin 的 WorkspaceResponse 里的一条） */
+/** 处理一份识别文件的结果：办成了带新文件的编号，没办成带原因（数据管理 modules/admin/shared 的 WorkspaceResponse 里的一条） */
 export type WorkspaceFileResult =
   | { id: string; success: true; result: { id: string } }
   | { id: string; success: false; message: string };

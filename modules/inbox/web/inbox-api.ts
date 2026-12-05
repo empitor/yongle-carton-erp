@@ -1,4 +1,5 @@
-import { LIST_PAGE_SIZE, call, readAuthState, uploadFile } from '../../core/web/index';
+import { DEFAULT_PAGE_SIZE } from '../../core/shared/index';
+import { call, readAuthState, uploadFile } from '../../core/web/index';
 import {
   inboxChannels,
   type BotChannel,
@@ -14,7 +15,7 @@ const inbox = call<InboxApi>();
 export type InboxFilter = { status: InboxStatus; channel: string; q: string; page: number };
 
 /** 一页列表：rows、各状态的条数 counts、page、filteredRecords */
-export function readInbox({ status, channel, q, page }: InboxFilter, pageSize = LIST_PAGE_SIZE) {
+export function readInbox({ status, channel, q, page }: InboxFilter, pageSize = DEFAULT_PAGE_SIZE) {
   return inbox('GET /inbox', {
     query: { status, page, pageSize, channel: inboxChannels.find((c) => c === channel), q: q.trim() || undefined },
   });

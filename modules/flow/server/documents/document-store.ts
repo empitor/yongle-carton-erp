@@ -7,7 +7,7 @@ import { flowDocNames, flowDocumentContent, flowDocumentOfView, flowStatus, type
 
 /*
  * 单据表（flow_documents）的写入都在这个文件。别处只剩 deletion.ts 里登记给删除引擎和初始化的语句，
- * tests/module-table-owners.test.ts 会拦别的文件直接写这张表。
+ * tests/checks/module-table-owners.test.ts 会拦别的文件直接写这张表。
  *
  * 表里有 5 列是 document 里字段的镜像：计划日、送达日、订货批次、更正关系（更正的原单、替代它的单据）。
  * 查询和外键只看列，document 里的同名字段照旧保留（视图、财务快照、关联摘要都直接读这份 JSON）。

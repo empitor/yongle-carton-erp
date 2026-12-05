@@ -12,7 +12,7 @@ import { DatabaseMaintenanceService } from '../../lifecycle/server/index.js';
 
 import type { Order } from '../../sales/shared/index.js';
 import type { Actor } from '../../core/server/index.js';
-// 删除引擎要用到各模块登记的删除规则（和 tests/delete-rules.test.ts 一样先加载）
+// 删除引擎要用到各模块登记的删除规则（和 tests/business/delete-rules.test.ts 一样先加载）
 import '../../import/server/index.js';
 
 function setup() {

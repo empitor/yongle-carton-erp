@@ -12,7 +12,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { assertPreviewCurrent, exists, many, previewDigest } from '../../../core/server/index.js';
-import { centsText, dateSchema, previewDigestSchema } from '../../../core/shared/index.js';
+import { centsText } from '../../../core/shared/index.js';
 import { financeFacts } from '../../../finance-facts/server/index.js';
 import { financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { assertSourcesCaughtUp } from '../base/sync-health.js';
@@ -23,10 +23,10 @@ import { periodOf } from '../base/days.js';
 import { financeTemplate } from '../base/template.js';
 import { FinanceService } from '../ledger/finance-service.js';
 import { heldForRed } from '../costing/costing-origins.js';
+import { redWaiverBody } from '../../shared/finance-bodies-events.js';
 
 /** 算等红票的金额时取到哪天为止已记账的调差、红票（全部） */
 const ALL_POSTED = '9999-12-31';
-const confirmInput = request.extend({ date: dateSchema, digest: previewDigestSchema });
 const confirmed = z.object({ voucherId: z.number(), amount: z.number() });
 const withdrawn = z.object({ voucherId: z.number() });
 
@@ -119,7 +119,7 @@ export class FinanceRedWaiver extends FinanceService {
   confirm(actor: Actor | null, rawId: unknown, raw: unknown) {
     const user = financeActor(actor, 'finance:edit'),
       key = id.parse(rawId);
-    const v = confirmInput.parse(raw);
+    const v = redWaiverBody.parse(raw);
     const call = { action: 'events.red_waiver', input: { ...v, key }, result: confirmed };
     return financeWrite(this.store, user, call, () => {
       assertSourcesCaughtUp(this.store.db);

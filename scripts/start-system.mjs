@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
+import { DEFAULT_PORT, SERVICE_APP_NAME } from '../server/local-service.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const shell = process.env.ComSpec || 'C:\\Windows\\System32\\cmd.exe';
@@ -30,7 +31,7 @@ export async function checkHealth(url, lockFile, timeoutMs = 1500) {
   if (
     !response.ok ||
     health?.ok !== true ||
-    health.app !== 'carton-workshop-erp' ||
+    health.app !== SERVICE_APP_NAME ||
     !Number.isInteger(health.processId) ||
     health.processId <= 0
   )
@@ -115,9 +116,9 @@ async function stopOwnedProcess(backend) {
   } else backend.child.kill('SIGTERM');
 }
 
-/** 服务的本机地址：PORT 不写是 3001，写了必须是 1 至 65535 的端口号 */
-function launchUrl(env) {
-  const portText = env.PORT || '3001';
+/** 服务的本机地址：PORT 不写是 DEFAULT_PORT，写了必须是 1 至 65535 的端口号（开发启动 dev-system.mjs 也用它） */
+export function launchUrl(env) {
+  const portText = env.PORT || String(DEFAULT_PORT);
   if (!/^\d+$/.test(portText) || Number(portText) < 1 || Number(portText) > 65535)
     throw new Error('PORT 必须是 1 至 65535 的端口号。');
   return `http://127.0.0.1:${Number(portText)}`;

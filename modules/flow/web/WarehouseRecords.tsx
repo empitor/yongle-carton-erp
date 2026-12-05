@@ -1,11 +1,11 @@
 import { Suspense, lazy, useState, type ComponentProps } from 'react';
+import { DEFAULT_PAGE_SIZE } from '../../core/shared/index';
 import {
   canEditBusiness,
   useAuthState,
   notify,
   DateFilter,
   FormMessage,
-  LIST_PAGE_SIZE,
   Pagination,
   loadingText,
   stepper,
@@ -79,7 +79,7 @@ export default function WarehouseRecords({ kind }: { kind: WarehouseKind }) {
     ? archivedSteps
     : stepper(list.filtered, docIdOf, desk.view?.id, (r, i) => {
         open(r);
-        list.setPage(Math.floor(i / LIST_PAGE_SIZE) + 1);
+        list.setPage(Math.floor(i / DEFAULT_PAGE_SIZE) + 1);
       });
   return (
     <div className="arrival-warehouse">
@@ -234,7 +234,7 @@ function WarehouseListBody({
           }
         />
       )}
-      <Pagination page={list.page} total={list.total} pageSize={LIST_PAGE_SIZE} onChange={list.setPage} />
+      <Pagination page={list.page} total={list.total} pageSize={DEFAULT_PAGE_SIZE} onChange={list.setPage} />
       {!list.full && list.recentFrom && scope === 'all' && (
         <p className="help-text record-recent-note">
           列出的是还要处理的和 {list.recentFrom} 以后的{kind === 'arrival' ? '到货' : '送货'}记录。

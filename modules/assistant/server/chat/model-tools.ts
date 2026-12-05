@@ -16,7 +16,7 @@ const MODEL_TOOL_NAME = /^[a-zA-Z0-9_-]{1,128}$/;
 export const modelToolName = (name: string) => name.split('.').join('__');
 
 const patternOf = (schema: z.ZodType) => (z.toJSONSchema(schema) as { pattern?: string }).pattern;
-/** 数量、日期字段的正则（shared/core 里定义的那两个），给模型看时换成更短的写法 */
+/** 数量、日期字段的正则（modules/core/shared 里定义的那两个），给模型看时换成更短的写法 */
 const QUANTITY_PATTERN = patternOf(quantityText);
 const DATE_PATTERN = patternOf(dateSchema);
 const QUANTITY_HINT = '数量，十进制数字写成字符串';

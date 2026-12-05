@@ -1,8 +1,7 @@
-import { rows } from '../schema/rows.js';
 // 助手收发 JSON 的地址：按接口表（modules/assistant/shared/assistant-api.ts）用 route() 注册，正文先按表里同一份结构校验。
 // 原始字节、事件流、下载原件这几个在 router.ts，卡片的三个按钮在 preview-router.ts，记忆在 memory-router.ts。
 import type { Router } from 'express';
-import { isSuperMode, one, requireSuperAdminAccount, route } from '../../core/server/index.js';
+import { isSuperMode, requireSuperAdminAccount, route } from '../../core/server/index.js';
 import type { Actor, RequestAuth } from '../../core/server/index.js';
 import {
   acknowledgedBody,
@@ -14,7 +13,6 @@ import type { AssistantManager } from './manager.js';
 
 /** 这个 router 挂在 /api/assistant 下（app.ts） */
 export const ASSISTANT_MOUNT = '/assistant';
-const lastExecution = rows.assistant_audit.pick({ state: true }).extend({ at: rows.assistant_audit.shape.created_at });
 
 /** 插件和工具的启停（写助手操作记录）：先核对能不能改、再按 pluginSettingBody、toolSettingBody 校验，都在 tool-registry.ts */
 function toolSettingRoutes(router: Router, manager: AssistantManager, auth: RequestAuth) {
@@ -33,19 +31,6 @@ function toolSettingRoutes(router: Router, manager: AssistantManager, auth: Requ
     manager.registry.setPlugin(body, actor);
     logSetting(actor, 'plugins.configure', body);
     return manager.registry.pluginsView();
-  });
-  on('GET /assistant/tools', ({ req }) => {
-    const actor = auth.signedIn(req);
-    const state = manager.registry.view(actor);
-    const lastRun = (tool: string) =>
-      one(
-        manager.store.db,
-        lastExecution,
-        'SELECT state,created_at AS at FROM assistant_audit WHERE user_id=? AND tool=? ORDER BY id DESC LIMIT 1',
-        actor.id,
-        tool,
-      ) || null;
-    return { ...state, canManage: isSuperMode(actor), tools: state.tools.map((t) => ({ ...t, lastExecution: lastRun(t.name) })) };
   });
   on('POST /assistant/tools/settings', ({ body, req }) => {
     const actor = auth.signedIn(req);

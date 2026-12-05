@@ -1,5 +1,5 @@
 import { rows } from '../../schema/rows.js';
-import { flowKinds, type FlowKind } from '../../shared/index.js';
+import { flowEntity, flowKinds, type FlowKind } from '../../shared/index.js';
 import { z } from 'zod';
 import { type Actor, type Store } from '../../../core/server/index.js';
 import { AppError, audit, inSavepoint, one, requirePermission } from '../../../core/server/index.js';
@@ -49,7 +49,7 @@ export function updateDocumentInfo(store: Store, id: number, raw: unknown, who: 
     if (doc.replacedBy != null) throw new AppError('这张' + name + '已被更正替代，请改替代它的那张。', 409);
     if (row.status !== 'confirmed')
       throw new AppError('这张' + name + (row.status === 'cancelled' ? '已取消' : '已撤销') + '，不能再改。', 409);
-    if (store.archived('flow_' + kind, id)) throw new AppError('这张' + name + '已归档，请先恢复再改。', 409);
+    if (store.archived(flowEntity(kind), id)) throw new AppError('这张' + name + '已归档，请先恢复再改。', 409);
     const current: Partial<Record<Field, unknown>> = doc,
       before = Object.fromEntries(given.map((f) => [f, valueOf(f, current[f])])),
       after = Object.fromEntries(given.map((f) => [f, valueOf(f, input[f])]));
@@ -60,7 +60,7 @@ export function updateDocumentInfo(store: Store, id: number, raw: unknown, who: 
       writeFlowDocument(store, id, { ...doc, ...after }, { at: new Date().toISOString() });
       audit(store, actor, {
         action: 'edit-info',
-        entity: 'flow_' + kind,
+        entity: flowEntity(kind),
         id,
         document: { number, before, after, version },
       });

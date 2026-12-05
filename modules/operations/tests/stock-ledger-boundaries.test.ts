@@ -1,5 +1,5 @@
 import { rows } from '../../../tests/support/table-rows.js';
-// 库存流水的底线（modules/operations/server/ledger.ts）：写流水时结余不能负、不能超上限、必须是整数；
+// 库存流水的底线（modules/operations/server/ledger/ledger.ts）：写流水时结余不能负、不能超上限、必须是整数；
 // 按流水重算结余时逐笔算出前后结余，会变负或超上限的交给调用方报错。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

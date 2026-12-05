@@ -98,7 +98,7 @@ export type InboxIncoming = {
 };
 
 /*
- * 收件箱接口收的正文和查询参数（服务端 server/inbox 按它们校验，接口表 inbox-api.ts 照它们的输入写类型）。
+ * 收件箱接口收的正文和查询参数（服务端 modules/inbox/server 按它们校验，接口表 inbox-api.ts 照它们的输入写类型）。
  */
 /** 列表筛选：处理状态、来源、关键词 */
 export const inboxFilterSchema = z.object({

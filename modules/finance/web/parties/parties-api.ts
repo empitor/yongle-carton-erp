@@ -2,6 +2,9 @@ import { call, textField } from '../../../core/web/index';
 import { MAX_PAGE_SIZE, PREVIEW_CHANGED_CODE } from '../../../core/shared/index';
 import { finRead, finWritten, requestId, type FinData, type FinanceWrites, type FinRequest } from '../fin-api';
 import type { SubmitValues } from '../form-values';
+import { filled, numbered, oneOf, optionalNumber, optionalText } from '../submit-pick';
+import { depositKinds, partyKinds, statementStatuses } from '../../shared/finance';
+import { badDebtChoices } from '../../shared/finance-bodies-parties';
 import type { Kind } from './shared';
 import type { TermsBody } from './terms-form';
 
@@ -16,7 +19,7 @@ const send = call<FinanceWrites>();
 type Versioned = { id: number; version: number };
 /** FinList 往查询参数里补的翻页 */
 type PageQuery = { page: number; pageSize: number };
-/** 页面填的内容（通用表单窗口交上来的，规则在服务端校验） */
+/** 页面填的内容（通用表单窗口交上来的，逐个字段取成正文要的类型，规则在服务端校验） */
 type Values = SubmitValues;
 
 /** 欠款明细逐笔的一行 */
@@ -60,16 +63,40 @@ export type InterestRow = FinData<'GET /finance/interest'>['rows'][number];
 /* ---------- 欠款明细 ---------- */
 /** 手工新建一笔应收或应付 */
 export const createObligation = (kind: Kind, values: Values) =>
-  finWritten(send('POST /finance/obligations', { body: { requestId: requestId(), ...values, kind } }));
+  finWritten(send('POST /finance/obligations', {
+    body: {
+      requestId: requestId(),
+      kind,
+      partyId: numbered(values.partyId, '往来单位'),
+      amount: numbered(values.amount, '金额'),
+      date: filled(values.date, '日期'),
+      dueDate: optionalText(values.dueDate),
+      counterAccount: filled(values.counterAccount, '对方科目'),
+      description: filled(values.description, '摘要'),
+    },
+  }));
 export const changeDueDate = (row: Versioned, values: Values) =>
   finWritten(send('PUT /finance/obligations/:id/due', {
     params: { id: row.id },
-    body: { requestId: requestId(), ...values, version: row.version },
+    body: {
+      requestId: requestId(),
+      dueDate: filled(values.dueDate, '到期日'),
+      reason: filled(values.reason, '原因'),
+      version: row.version,
+    },
   }));
 export const writeOffBadDebt = (row: Versioned, values: Values) =>
   finWritten(send('POST /finance/obligations/:id/bad-debt', {
     params: { id: row.id },
-    body: { requestId: requestId(), ...values, version: row.version },
+    body: {
+      requestId: requestId(),
+      kind: oneOf(values.kind, badDebtChoices, '方式'),
+      date: filled(values.date, '日期'),
+      amount: numbered(values.amount, '金额'),
+      counterAccount: optionalText(values.counterAccount),
+      reason: filled(values.reason, '原因'),
+      version: row.version,
+    },
   }));
 export const transferCredit = (body: { date: string; amount: number; from: Versioned; to: Versioned }) =>
   finWritten(send('POST /finance/obligations/transfer-credit', { body: { requestId: requestId(), ...body } }));
@@ -99,16 +126,45 @@ export async function applyDueRecalculation(
 
 /* ---------- 保证金、压款利息 ---------- */
 export const saveDeposit = (values: Values) =>
-  finWritten(send('POST /finance/deposits', { body: { requestId: requestId(), ...values } }));
-/** 退回（refund）或转抵货款（apply） */
+  finWritten(send('POST /finance/deposits', {
+    body: {
+      requestId: requestId(),
+      kind: oneOf(values.kind, depositKinds, '方向'),
+      partyKind: oneOf(values.partyKind, partyKinds, '单位类型'),
+      partyId: numbered(values.partyId, '往来单位'),
+      amount: numbered(values.amount, '金额'),
+      date: filled(values.date, '日期'),
+      accountId: numbered(values.accountId, '资金账户'),
+      description: filled(values.description, '说明'),
+    },
+  }));
+/** 退回（refund，要资金账户）或转抵货款（apply，要往来单） */
 export const depositAction = (deposit: Versioned, kind: 'refund' | 'apply', values: Values) =>
   finWritten(send('POST /finance/deposits/:id/actions', {
     params: { id: deposit.id },
-    body: { requestId: requestId(), ...values, kind, version: deposit.version },
+    body: {
+      requestId: requestId(),
+      kind,
+      obligationId: optionalNumber(values.obligationId),
+      amount: numbered(values.amount, '金额'),
+      date: filled(values.date, '日期'),
+      accountId: optionalNumber(values.accountId),
+      reason: filled(values.reason, '原因'),
+      version: deposit.version,
+    },
   }));
+/** 确认一次利息：算到哪天、改过的金额和原因都可以不填 */
 export const confirmInterest = (period: string, row: Versioned, values: Values) =>
   finWritten(send('POST /finance/interest/confirm', {
-    body: { requestId: requestId(), ...values, period, obligationId: row.id, version: row.version },
+    body: {
+      requestId: requestId(),
+      date: optionalText(values.date),
+      amount: optionalNumber(values.amount),
+      reason: optionalText(values.reason),
+      period,
+      obligationId: row.id,
+      version: row.version,
+    },
   }));
 
 /* ---------- 对账单、账期 ---------- */
@@ -120,7 +176,10 @@ export const markStatement = (body: {
   status: string;
   discrepancy: string;
   version?: number;
-}) => finWritten(send('PUT /finance/statements', { body: { requestId: requestId(), ...body } }));
+}) =>
+  finWritten(send('PUT /finance/statements', {
+    body: { requestId: requestId(), ...body, status: oneOf(body.status, statementStatuses, '对账状态') },
+  }));
 export const readPartyTerms = (kind: 'customer' | 'supplier', partyId: string) =>
   finRead('GET /finance/party-terms/:kind/:id', { params: { kind, id: partyId } });
 export const savePartyTerms = (kind: 'customer' | 'supplier', partyId: string, body: TermsBody & { version?: number }) =>

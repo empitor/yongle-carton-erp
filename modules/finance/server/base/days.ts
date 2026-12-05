@@ -11,8 +11,8 @@ const DAY_DIGITS = 2;
 /** 一年按 365 天算（利息年化、现结优惠折算年利率、“最多往后看一年”） */
 export const DAYS_PER_YEAR = 365;
 export const MONTHS_PER_YEAR = 12;
-/** 一个月最多 31 天（月结的付款日、截止日最大填 31，月份不够大的取月末） */
-export const MAX_DAY_OF_MONTH = 31;
+// 一个月最多几天：账期规则（modules/finance/shared/finance-bodies-parties.ts）也要用，定义在 modules/finance/shared/finance.ts
+export { MAX_DAY_OF_MONTH } from '../../shared/finance.js';
 
 /** 时间点按 UTC 的那一天 */
 export const utcDay = (time: Date) => time.toISOString().slice(0, ISO_DATE_LENGTH);

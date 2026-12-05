@@ -1,4 +1,4 @@
-// 单据渲染（modules/documents/server/render*.ts、layout.ts、apply-template.ts，shared/documents）：纸张、联次、固定版式、
+// 单据渲染（modules/documents/server/render*.ts、layout.ts、apply-template.ts，modules/documents/shared）：纸张、联次、固定版式、
 // 缩字号和变高、放不下时的提示、合计行、套模板。纯渲染，不建库。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

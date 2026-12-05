@@ -36,6 +36,8 @@ export function taxRateProblem(text: string): 'format' | 'range' | null {
   // percentage 写法不对时带 invalid_format（上限那条也跟着不过），只差上限的只有上限那一条
   return checked.error.issues.some((issue) => issue.code === 'invalid_format') ? 'format' : 'range';
 }
+/** 税率超过 100% 时的说法：算金额（modules/finance/server/base/amounts.ts 的 documentMoney）和补税率时的校验（finance-bodies-events.ts 的 evidenceLine）共用 */
+export const TAX_RATE_RANGE_MESSAGE = '税率超出范围。';
 /** 往来单位的默认税率（往来条款的 taxRate；补扫、补税率窗口认往来默认税率也用它） */
 export const partyTaxRate = z
   .string()

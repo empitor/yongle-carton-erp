@@ -2,6 +2,7 @@ import { fieldTitle, isRecord } from '../../core/shared/index.js';
 import { isFlowKind } from '../../flow/shared/index.js';
 import '../../sales/shared/index.js';
 import {
+  field,
   historyFieldLabel,
   internalFields,
   lineFields,
@@ -25,17 +26,19 @@ type Field = { key: string; before: Row; after: Row; merged: Row; parent: string
 /** 这个字段要不要列（有中文名、不是内部字段、不和别的字段重复），要列返回它的中文名 */
 function shownLabel(ctx: Ctx, key: string, row: Row, parent: string) {
   const label = historyFieldLabel(key, parent, ctx.module);
-  if (!label || key === 'status' || sizeFields.has(key)) return null;
-  if (key === 'kind' && (isFlowKind(ctx.module) || parent)) return null;
+  if (!label || key === field('status') || sizeFields.has(key)) return null;
+  if (key === field('kind') && (isFlowKind(ctx.module) || parent)) return null;
   // 库存品的数量是流水算出来的余额，不是档案里的字段
-  if (key === 'quantity' && ctx.module === 'stock_items' && !parent) return null;
+  if (key === field('quantity') && ctx.module === 'stock_items' && !parent) return null;
   // 有引用编号的，名称快照不再单列（产品名称跟着产品走）
   if (Object.entries(snapshotNames).some(([id, name]) => name === key && id in row)) return null;
-  // 精确价和以分存的价都在时只列精确价
-  if (key === 'priceCents' && 'priceExact' in row) return null;
-  if (key === 'unitPriceCents' && 'unitPriceExact' in row) return null;
-  return label;
+  return coveredPrice(key, row) ? null : label;
 }
+
+/** 精确价和以分存的价都在时只列精确价 */
+const coveredPrice = (key: string, row: Row) =>
+  (key === field('priceCents') && field('priceExact') in row) ||
+  (key === field('unitPriceCents') && field('unitPriceExact') in row);
 
 /** 嵌套对象里的字段名：有“上一层.字段”专门名字的（预估成本里的几项）直接用，否则前面加上一层的名字（“纸板 名称”） */
 function nestedLabel(label: string, key: string, parent: string, parentLabel: string) {
@@ -79,9 +82,9 @@ function quietField({ key, before, after, merged }: Field) {
   // 名称快照只在它的编号没变时列（编号变了，那一行已经写了新名称）
   const idKey = Object.entries(snapshotNames).find(([, name]) => name === key)?.[0];
   if (idKey && !same(before[idKey], after[idKey])) return true;
-  if (internalFields.has(key) && key !== 'dimensionUnitRaw') return true;
-  if (key === 'status' || sizeFields.has(key) || key === 'kind') return true;
-  return (key === 'priceCents' && 'priceExact' in merged) || (key === 'unitPriceCents' && 'unitPriceExact' in merged);
+  if (internalFields.has(key) && key !== field('dimensionUnitRaw')) return true;
+  if (key === field('status') || sizeFields.has(key) || key === field('kind')) return true;
+  return coveredPrice(key, merged);
 }
 
 /** 卡片：人能改的字段不许悄悄略过，没有中文名的照字段名写 */
@@ -199,7 +202,7 @@ function contentItems(ctx: Ctx, row: Row, key: string, value: unknown): HistoryI
   if (lineFields.has(key)) return [{ label: historyFieldLabel(key) || '明细', value: linesText(ctx, value, key) }];
   const label = shownLabel(ctx, key, row, '');
   // 数量已经带着单位写了，单位不再单列（库存品没有数量这一项，单位照列）
-  if (!label || (key === 'unit' && ctx.module !== 'stock_items')) return [];
+  if (!label || (key === field('unit') && ctx.module !== 'stock_items')) return [];
   if (isRecord(value)) return nestedItems(ctx, key, label, value);
   if (Array.isArray(value) && !refTables[key]) return [];
   const text = valueText(ctx, key, value, row, '');
@@ -219,7 +222,7 @@ export function contents(ctx: Ctx, row: Row): HistoryItem[] {
 export const changeItem = (c: Change): HistoryItem => ({ label: c.label, value: c.before + ' → ' + c.after });
 /**
  * 确认卡片上“改了什么”：整份逐字段比，editable 里的字段（参数结构里人能改的）变了就一定有一行；
- * 没有中文名的照字段名写出来，不悄悄略过（tests/assistant-card-lines.test.ts 拦着，补叫法）。
+ * 没有中文名的照字段名写出来，不悄悄略过（modules/assistant/tests/assistant-card-lines.test.ts 拦着，补叫法）。
  */
 export function cardChanges(module: string, before: Row, after: Row, refs: HistoryRefs, editable: Editable): HistoryItem[] {
   return diff({ module, refs, editable }, before, after, '', true).map(changeItem);

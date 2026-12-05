@@ -14,6 +14,11 @@ export const DELETION_MAX_RECORDS = 100;
  * preserve 库存数量不动，它的流水留着、改成“系统维护”流水（来源 database-maintenance）
  */
 export const inventoryPolicies = ['preserve', 'recalculate'] as const;
+/**
+ * 影响清单里流水行的方向（入库、出库）。值归采购库存（modules/operations/shared/operations.ts 的 movementDirections）；
+ * 删除归档在共用-业务最底层、引不到采购库存，照抄一份，modules/operations/tests/movement-directions.test.ts 核对两边一样。
+ */
+export const movementDirections = ['in', 'out'] as const;
 /** 影响清单的一行（删除预览给界面和助手；删完的结果也带着它，同一请求重试时按它读回） */
 export const impactRowSchema = z.object({
   table: z.string(),
@@ -21,10 +26,10 @@ export const impactRowSchema = z.object({
   name: z.string(),
   action: z.enum(['delete', 'detach']),
   kind: z.string().optional(),
-  direction: z.enum(['in', 'out']).optional(),
+  direction: z.enum(movementDirections).optional(),
   partOf: z.string().optional(),
   keptBatch: z.string().optional(),
-  removedMovements: z.enum(['in', 'out', 'both']).optional(),
+  removedMovements: z.enum([...movementDirections, 'both']).optional(),
   fields: z.array(z.string()).optional(),
 });
 

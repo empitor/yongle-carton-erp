@@ -1,5 +1,5 @@
 // 成本计算读库的语句条数不随单据量变：5 张和 50 张来源（到货和跨期补登的盘点各一半），
-// 算成本前要填的、算成本、结账核对发出的语句条数相同。只数语句，不比快慢（tests/read-counts.test.ts 的写法）。虚构数据、内存库。
+// 算成本前要填的、算成本、结账核对发出的语句条数相同。只数语句，不比快慢（tests/business/read-counts.test.ts 的写法）。虚构数据、内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';

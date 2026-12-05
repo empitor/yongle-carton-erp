@@ -67,7 +67,7 @@ export function purchaseHeads(store: Store, scope: PurchaseScope, include: boole
 /**
  * 把单头组装成采购单：明细、关联订单的单号、到货进度和金额。
  * received 是每条明细的已到货（千分整数，单据流转按有效到货单现算的）；不给时取明细的缓存列 received_units
- * （单据流转按有效到货单、退货维护，见 modules/flow/server/receipt-events.ts 的 syncReceivedUnits）。
+ * （单据流转按有效到货单、退货维护，见 modules/flow/server/rules/receipt-events.ts 的 syncReceivedUnits）。
  */
 export function assemblePurchases(
   store: Store,

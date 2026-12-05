@@ -26,6 +26,7 @@ Object.assign(process.env, {
   ERP_DEPLOYMENT: '0', ERP_BACKUP_COPY_DIR: '',
 });
 await import('../../server/database.ts');
+const { DEFAULT_PORT } = await import('../../server/local-service.ts');
 const { transcribePcm } = await import('../../modules/assistant/server/index.ts');
 // 语音交给模型替身：1 秒录音包成 WAV，头 44 字节、采样率 16 kHz、16 位。
 const heard = await transcribePcm({ speechToText: async (wav) => ({ text: [wav.subarray(0, 4), wav.length, wav.readUInt32LE(24), wav.readUInt16LE(34)].join(' '), durationMs: 0 }) }, Buffer.alloc(32000), 'package-check');
@@ -52,7 +53,7 @@ const delivery = flow.save('delivery', { date: '2026-11-07', customerId: custome
 store.close();
 const socket = createServer(); socket.listen(0, '127.0.0.1'); await once(socket, 'listening');
 const port = socket.address().port; await new Promise((r) => socket.close(r));
-assert.notEqual(port, 3001); process.env.PORT = String(port);
+assert.notEqual(port, DEFAULT_PORT); process.env.PORT = String(port);
 const origin = `http://127.0.0.1:${port}`;
 const run = (action, ...args) => process.platform === 'linux'
   ? spawnSync('sh', [join(root, 'scripts/linux/erp.sh'), action, ...args], { cwd: root, env: process.env, encoding: 'utf8', timeout: 30000 })

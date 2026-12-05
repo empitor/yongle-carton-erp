@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { businessSettingsTab } from '../modules/assistant/shared/index';
 import type { SettingsTab } from '../modules/ai/shared/index';
-import { financeOnlyPageAllowed, pageHref, pageIdOf, type PageId } from '../modules/core/shared/index';
+import { financeOnlyPageAllowed, pageHref, pageIdOf, superAdminAccount, type PageId } from '../modules/core/shared/index';
 import { isFinancePage } from '../modules/finance/shared/index';
 import { importServices } from '../modules/import/web/index';
 import { inboxService } from '../modules/inbox/web/index';
@@ -78,7 +78,7 @@ const settingsTabs: readonly (readonly [SettingsTab, string])[] = [
  * 别的账号（只读、纯财务）一个没有，侧栏也不显示“设置”。
  */
 export function settingsTabsOf(actor: NonNullable<AuthState['actor']>) {
-  if (actor.role === 'super_admin') return settingsTabs;
+  if (superAdminAccount(actor)) return settingsTabs;
   return canEditBusiness({ actor }) ? settingsTabs.filter(([key]) => key === businessSettingsTab) : [];
 }
 

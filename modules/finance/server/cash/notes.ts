@@ -1,18 +1,17 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { dateSchema, today } from '../../../core/shared/index.js';
-import { accountCodeSchema } from '../../shared/index.js';
 import type { FinanceEntry } from '../../shared/index.js';
 import { count, exists, many, type Actor } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite, requirePartyName } from '../base/core.js';
 import { financeTemplate } from '../base/template.js';
-import { edit, entry, id, label, money, pageQuery, partyKind, request, row } from '../base/query.js';
+import { entry, id, pageQuery, partyKind, row } from '../base/query.js';
 import { FinanceService } from '../ledger/finance-service.js';
 import { DAYS_PER_YEAR, shiftDays } from '../base/days.js';
 import { noteStatuses } from '../base/stored-values.js';
 import { voucherColumns } from '../parties/obligation-sql.js';
+import { noteAllocateBody, noteAllocations, noteBody, noteChangeBody } from '../../shared/finance-bodies-cash.js';
 import {
-  noteAllocations,
   planSettlement,
   positions,
   recordSettlement,
@@ -33,17 +32,7 @@ const listRow = rows.fin_notes.extend({
   change_voucher_status: z.string().nullable(),
   change_voucher_state: z.string().nullable(),
 });
-const changeInput = edit.extend({
-  status: states.exclude(['held', 'cancelled']),
-  date: dateSchema,
-  reason: label,
-  accountId: id.optional(),
-  counterAccount: accountCodeSchema.optional(),
-  counterPartyId: id.optional(),
-  proceeds: money.optional(),
-  allocations: noteAllocations,
-});
-type ChangeInput = z.output<typeof changeInput>;
+type ChangeInput = z.output<typeof noteChangeBody>;
 type NoteRow = z.output<typeof rows.fin_notes>;
 type Line = { obligationId: number; amount: number };
 /** 票据变更的分录，和要在往来上记的冲销（退票冲回、背书冲应付；到期收款、贴现没有） */
@@ -60,13 +49,15 @@ export class FinanceNotes extends FinanceService {
         date: dateSchema.default(() => today()),
       })
       .parse(raw);
+    // 筛出来的票据：计数、读一页共用（计数不用算每张的未冲余额和凭证状态）
+    const filtered = `FROM fin_notes n WHERE (? IS NULL OR kind=?) AND (? IS NULL OR status=?)
+      AND (? IS NULL OR (status='held' AND due_date<=?))`;
     // unsettled_cents：还记在预收、预付里、没冲到具体欠款上的部分，可以在详情里“核销到欠款”。
     const listSql = `SELECT n.*,coalesce((SELECT sum((CASE WHEN e.account_code='2203' THEN e.credit-e.debit ELSE e.debit-e.credit END)
         *(CASE WHEN v.reversal_of IS NULL THEN 1 ELSE -1 END)) FROM fin_entries e JOIN fin_vouchers v ON v.id=e.voucher_id
         WHERE v.module_source='note' AND v.module_id=n.id AND v.status<>'void' AND e.account_code IN ('2203','1123')),0) AS unsettled_cents,
         ${voucherColumns("CASE WHEN n.status NOT IN ('held','cancelled') THEN n.voucher_id END", 'change_')}
-      FROM fin_notes n WHERE (? IS NULL OR kind=?) AND (? IS NULL OR status=?)
-      AND (? IS NULL OR (status='held' AND due_date<=?))`;
+      ${filtered}`;
     const listValues = [
       q.kind ?? null,
       q.kind ?? null,
@@ -76,13 +67,11 @@ export class FinanceNotes extends FinanceService {
       shiftDays(q.date, q.dueDays ?? 0),
     ];
     return pageQuery(raw, {
-      count: () => count(this.db, 'SELECT count(*) FROM (' + listSql + ')', ...listValues),
-      read: (oldest, limit, offset) => many(
-        this.db, listRow,
-        'SELECT * FROM (' + listSql + ') ' +
-          (oldest ? 'ORDER BY due_date ASC' : 'ORDER BY due_date DESC') + ' LIMIT ? OFFSET ?',
-        ...listValues, limit, offset,
-      ),
+      count: () => count(this.db, 'SELECT count(*) ' + filtered, ...listValues),
+      read: (oldest, limit, offset) =>
+        many(this.db, listRow,
+          listSql + (oldest ? ' ORDER BY due_date ASC' : ' ORDER BY due_date DESC') + ' LIMIT ? OFFSET ?',
+          ...listValues, limit, offset),
     });
   }
 
@@ -92,18 +81,7 @@ export class FinanceNotes extends FinanceService {
 
   add(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:cash');
-    const v = request
-      .extend({
-        kind: partyKind,
-        partyId: id,
-        number: label,
-        bank: label,
-        date: dateSchema,
-        dueDate: dateSchema,
-        amount: money,
-        allocations: noteAllocations,
-      })
-      .parse(raw);
+    const v = noteBody.parse(raw);
     if (v.dueDate < v.date) financeError('票据到期日不可早于出票日期。');
     return financeWrite(this.store, user, { action: 'notes.create', input: v, result: rows.fin_notes }, () => {
       const side: Side = v.kind;
@@ -154,7 +132,7 @@ export class FinanceNotes extends FinanceService {
   change(actor: Actor | null, rawId: unknown, raw: unknown) {
     const user = financeActor(actor, 'finance:cash'),
       key = id.parse(rawId);
-    const v = changeInput.parse(raw);
+    const v = noteChangeBody.parse(raw);
     const input = { ...v, key };
     return financeWrite(this.store, user, { action: 'notes.change', input, result: rows.fin_notes }, () => {
       const before = row(this.db, 'fin_notes', key);
@@ -252,7 +230,7 @@ export class FinanceNotes extends FinanceService {
   allocate(actor: Actor | null, rawId: unknown, raw: unknown) {
     const user = financeActor(actor, 'finance:cash'),
       key = id.parse(rawId);
-    const v = edit.extend({ date: dateSchema, allocations: noteAllocations }).parse(raw);
+    const v = noteAllocateBody.parse(raw);
     const input = { ...v, key };
     return financeWrite(this.store, user, { action: 'notes.allocate', input, result: rows.fin_notes }, () => {
       const before = row(this.db, 'fin_notes', key);

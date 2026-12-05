@@ -1,6 +1,6 @@
 // 助手读附件：附件直接放进用户这句话，模型自己看（modules/assistant/server/chat/model-attachments.ts）。
 // 各种类型怎么交给模型：图片发原图、TXT 和 CSV 发原文、PDF、Word、表格原样上传后按文件编号引用；DeepSeek 说文件失效时从原件重传。
-// 上传留多久、快到期时续、附件删掉以后怎么办在 tests/assistant-model-chat.test.ts。模型用假 DeepSeek，不发真实请求。
+// 上传留多久、快到期时续、附件删掉以后怎么办在 modules/assistant/tests/assistant-model-chat.test.ts。模型用假 DeepSeek，不发真实请求。
 import { sales } from '../server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

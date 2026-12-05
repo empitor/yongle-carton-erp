@@ -1,16 +1,17 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
-import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, today, dateSchema, previewDigestSchema } from '../../../core/shared/index.js';
+import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, today, dateSchema } from '../../../core/shared/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import type { Store } from '../../../core/server/index.js';
 import { count, assertPreviewCurrent, clampPage, many, previewDigest } from '../../../core/server/index.js';
 import { financeActor, financeWrite, financeError, financeAudit, checkVersion } from '../base/core.js';
-import { edit, id, label, pageQuery, partyKind, partyId, request, row } from '../base/query.js';
+import { id, pageQuery, partyKind, partyId, row } from '../base/query.js';
 import { dueDate, discount, installments, listedSnapshotOptions, partyTerms, termsSnapshotText } from './terms.js';
 import { DAYS_PER_YEAR, shiftDays } from '../base/days.js';
 import { dueItems, openItems } from './obligation-sql.js';
 import { dueItemRow, openItemRow } from '../base/finance-rows.js';
 import { heldByParty, paymentPlan } from './due-summary.js';
+import { dueChangeBody, dueRecalculationBody } from '../../shared/finance-bodies-parties.js';
 
 const selected = z.object({ kind: partyKind, partyId });
 /** 到期提醒默认往后看几天 */
@@ -104,9 +105,7 @@ export class FinanceDue {
 
   recalculate(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:edit');
-    const v = request
-      .extend({ ...selected.shape, digest: previewDigestSchema, reason: label })
-      .parse(raw);
+    const v = dueRecalculationBody.parse(raw);
     return financeWrite(this.store, user, { action: 'due.recalculate', input: v, result: recalculated }, () => {
       const plan = this.preview(user, v);
       assertPreviewCurrent(v.digest, plan.digest);
@@ -123,7 +122,7 @@ export class FinanceDue {
   change(actor: Actor | null, rawId: unknown, raw: unknown) {
     const user = financeActor(actor, 'finance:edit'),
       key = id.parse(rawId);
-    const v = edit.extend({ dueDate: dateSchema.nullable(), reason: label }).parse(raw);
+    const v = dueChangeBody.parse(raw);
     const input = { ...v, key };
     return financeWrite(this.store, user, { action: 'due.change', input, result: rows.fin_obligations }, () => {
       const before = row(this.db, 'fin_obligations', key);

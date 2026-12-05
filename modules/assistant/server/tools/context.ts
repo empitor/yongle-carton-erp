@@ -38,8 +38,6 @@ export const paging = {
   limit: z.number().int().min(1).max(PAGE_MAX).default(PAGE_DEFAULT),
   offset: z.number().int().min(0).max(OFFSET_MAX).default(0),
 };
-/** 流程类卡片存下的参数：要是个对象（chat/tool-step.ts） */
-export const objectArgs = z.looseObject({});
 /** 方案里存的“哪条记录 + 交给服务的输入”（确认后执行时取出来，输入仍由服务自己核对） */
 export const idAndInput = z.object({ id: positive, input: z.unknown() });
 /** 按字段名读的记录（各模块字段不同，没有的字段是 undefined） */

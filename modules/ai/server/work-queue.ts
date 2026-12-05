@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import type { aiQueueStates } from '../shared/index.js';
 import { AiConnectionError } from './errors.js';
 export type QueueState = {
-  state: 'queued' | 'running' | 'backoff';
+  state: (typeof aiQueueStates)[number];
   position: number;
   limit: number;
   attempt: number;

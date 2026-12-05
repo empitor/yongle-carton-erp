@@ -1,9 +1,10 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { FlowDocView, FlowKind } from '../shared/index.js';
 import { operationsForFlow } from '../../operations/shared/index.js';
-import { pageHref, pageIdOf, pageParams, today, type DatePreset } from '../../core/shared/index';
-import { isPhoneNow, LIST_PAGE_SIZE, RecordKit, useBusinessRevision, useLoad, useResettingPage } from '../../core/web/index';
+import { DEFAULT_PAGE_SIZE, pageHref, pageIdOf, pageParams, today } from '../../core/shared/index';
+import { isPhoneNow, RecordKit, useBusinessRevision, useLoad, useResettingPage } from '../../core/web/index';
 import { readFlowPage, readProductionBoard, type FlowPageQuery } from './flow-api';
+import { useDateRange } from './useDateRange';
 
 export type FlowScope = 'open' | 'all';
 
@@ -21,7 +22,7 @@ function pageQuery(kind: FlowKind, f: FlowFilter, page: number): FlowPageQuery {
     from: f.from || undefined,
     to: f.to || undefined,
     page,
-    pageSize: LIST_PAGE_SIZE,
+    pageSize: DEFAULT_PAGE_SIZE,
   };
 }
 
@@ -111,23 +112,20 @@ export function useFlowList({ mode, recycle, dialogOnly }: { mode: FlowKind; rec
     [status, setStatus] = useState(''),
     [archived, setArchived] = useState(recycle || !!route.archived),
     // 待处理：生产任务默认只看没做完的；完工记录默认全部（登记即入库，待入库的很少）
-    [scope, setScope] = useState<FlowScope>(() => routeScope(route, routeDate, kind)),
-    [datePreset, setDatePreset] = useState<DatePreset>(routeDate ? 'custom' : 'all'),
-    [from, setFrom] = useState(routeDate),
-    [to, setTo] = useState(routeDate);
+    [scope, setScope] = useState<FlowScope>(() => routeScope(route, routeDate, kind));
+  const { clearDates, ...dates } = useDateRange(routeDate),
+    { from, to } = dates;
   const showBoard = kind === 'task' && mode === 'task' && !listView && !recycle && !archived && !dialogOnly;
   const read = useFlowRows({ kind, filters: { archived, scope, q, status, from, to }, showBoard, dialogOnly });
   const filterCount = (status ? 1 : 0) + (from || to ? 1 : 0);
   const clearFilters = () => {
     setStatus('');
-    setDatePreset('all');
-    setFrom('');
-    setTo('');
+    clearDates();
   };
   return {
     ...read,
+    ...dates,
     kind, setKind, listView, setListView, q, setQ, status, setStatus, archived, setArchived, scope, setScope,
-    datePreset, setDatePreset, from, setFrom, to, setTo,
     showBoard, planned: kind === 'task' || kind === 'delivery', filterCount, clearFilters,
   };
 }

@@ -12,9 +12,10 @@ import { many } from '../../../core/server/index.js';
 import { financeAudit, financeError } from '../base/core.js';
 import { lapsedStatuses, sourceIs } from '../events/source-scan.js';
 import { FinanceLedger } from '../ledger/ledger.js';
-import { entry, id, money, row } from '../base/query.js';
+import { entry, row } from '../base/query.js';
 import { allocationSum, voucherReversed } from '../parties/obligation-sql.js';
 import { isReversed } from '../base/reversal-pairs.js';
+import type { noteAllocations } from '../../shared/finance-bodies-cash.js';
 
 /**
  * 票据结算在往来上留下的核销记录。借用往来调整表 fin_bad_debts（坏账核销是 kind='writeoff'），
@@ -95,11 +96,6 @@ export function settledLines(db: DatabaseSync, noteId: number, side: Side, party
   ).map((r) => ({ obligationId: r.obligation_id, amount: r.amount }));
 }
 
-/** 指定冲哪几笔往来、各冲多少 */
-export const noteAllocations = z
-  .array(z.strictObject({ obligationId: id, amount: money }))
-  .max(100)
-  .optional();
 type Line = { obligationId: number; amount: number };
 /** 还欠着的一笔往来，带余额和最早一期分期的到期日 */
 const openRow = rows.fin_obligations.extend({ balance: z.number(), first_installment: z.string().nullable() });

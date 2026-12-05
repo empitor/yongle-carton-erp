@@ -2,6 +2,7 @@ import { call } from '../../../core/web/index';
 import type { VoucherTransition } from '../../shared/index';
 import { finRead, finWritten, requestId, type FinanceWrites, type FinQuery } from '../fin-api';
 import type { SubmitValues } from '../form-values';
+import { filled } from '../submit-pick';
 
 /*
  * 凭证账簿的读写：凭证、业务单据（生成凭证、红字冲销、核对无误、红票不来转成本）、账簿、修改记录、记账模板，和来源页面生成的凭证撤回、红冲。
@@ -35,19 +36,24 @@ export const generateEventVoucher = (row: Versioned) =>
     }),
   );
 /** 红字冲销（并重做）：更正日期、原因 */
-export const correctEvent = (row: Versioned, body: SubmitValues) =>
+export const correctEvent = (row: Versioned, v: SubmitValues) =>
   finWritten(
     send('POST /finance/events/:id/correct', {
       params: { id: row.id },
-      body: { ...body, version: row.version, requestId: requestId() },
+      body: {
+        date: filled(v.date, '更正日期'),
+        reason: filled(v.reason, '原因'),
+        version: row.version,
+        requestId: requestId(),
+      },
     }),
   );
 /** 核对无误：说明 */
-export const acknowledgeEvent = (row: Versioned, body: SubmitValues) =>
+export const acknowledgeEvent = (row: Versioned, v: SubmitValues) =>
   finWritten(
     send('POST /finance/events/:id/acknowledge', {
       params: { id: row.id },
-      body: { ...body, version: row.version, requestId: requestId() },
+      body: { reason: filled(v.reason, '说明'), version: row.version, requestId: requestId() },
     }),
   );
 
@@ -97,10 +103,12 @@ export const saveTemplate = (body: { name: string; mapping: Record<string, strin
   finWritten(send('PUT /finance/templates', { body: { ...body, requestId: requestId() } }));
 
 /** 撤回（withdraw）、红冲（reverse）来源页面生成的凭证只走这一个提交：服务端按凭证的来源决定能不能撤、撤了以后来源怎么回去。 */
-export const sendSourceVoucher = (voucher: Versioned, kind: 'withdraw' | 'reverse', body: SubmitValues) =>
-  finWritten(
-    send(`POST /finance/source-vouchers/:id/${kind}`, {
-      params: { id: voucher.id },
-      body: { ...body, version: voucher.version, requestId: requestId() },
-    }),
+export function sendSourceVoucher(voucher: Versioned, kind: 'withdraw' | 'reverse', v: SubmitValues) {
+  const params = { id: voucher.id };
+  const body = { reason: filled(v.reason, '原因'), version: voucher.version, requestId: requestId() };
+  return finWritten(
+    kind === 'withdraw'
+      ? send('POST /finance/source-vouchers/:id/withdraw', { params, body })
+      : send('POST /finance/source-vouchers/:id/reverse', { params, body: { ...body, date: filled(v.date, '红冲日期') } }),
   );
+}

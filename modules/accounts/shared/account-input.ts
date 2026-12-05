@@ -3,7 +3,7 @@ import { accountLevels } from '../../core/shared/index.js';
 import { PASSWORD_MAX_LENGTH, passwordAllowed, passwordHint } from './password-policy.js';
 
 /*
- * 登录、账号、申请这些接口收的正文：服务端（server/accounts 的 auth-router、login-route、account-router、account-request-router）
+ * 登录、账号、申请这些接口收的正文：服务端（modules/accounts/server 的 auth-router、login-route、account-router、account-request-router）
  * 按它校验，接口表（account-api.ts）照它的输入写正文类型。
  */
 

@@ -93,7 +93,7 @@ function InvoiceDialog({
       submitLabel="保存发票"
       notice="发票已保存，待确认，关联单据后确认。"
       close={close}
-      submit={async (v) => saved((await saveInvoice({ ...v, direction }, fileRef.current?.files?.[0])).id)}
+      submit={async (v) => saved((await saveInvoice(v, direction, fileRef.current?.files?.[0])).id)}
     />
   );
 }

@@ -6,7 +6,7 @@ import type { arrivalLineSchema, arrivalSchema, deliverySchema, productionSchema
 /*
  * 单据里服务端抄下来的快照（名称、单价税率、材质楞型、尺寸、面积金额……）：库里的单据结构（flow-document.ts）比录入结构
  * （physical-flow.ts）多出来、又不是生命周期记录（确认、取消撤销、出库送达、更正关系）的字段。清单由类型从两份结构派生：
- * 单据结构多一个这样的字段，这里的登记缺一项就编译不过（tests/flow-snapshot.test.ts 另按运行时的结构比一遍）。
+ * 单据结构多一个这样的字段，这里的登记缺一项就编译不过（tests/business/flow-snapshot.test.ts 另按运行时的结构比一遍）。
  *
  * 每一项登记它跟着哪个引用（ref）：重新保存一张单据时（更正出替代单、改已下达的任务、管理员改订单和库存品连带改单据），
  * 引用没变的原样保留原单上的，引用换了才用新单上按新引用取的（用户 2026-11-21 定：档案改过名，更正出的替代单仍是原来的名字）。
@@ -30,12 +30,12 @@ type Production = FlowDocument<'production'>;
 type Input<S extends z.ZodType> = z.output<S>;
 type DeliveryInputLine = Input<typeof deliverySchema>['lines'][number];
 
-/** 到货明细的面积、金额按纸板资料、数量、单价、计价方式算（modules/flow/server/validate-arrival.ts） */
+/** 到货明细的面积、金额按纸板资料、数量、单价、计价方式算（modules/flow/server/rules/validate-arrival.ts） */
 const arrivalContent = (l: ArrivalLine) => [l.item, l.quantity, l.unitPrice, l.priceBasis];
 /** 送货明细抄的是订单明细（品名、规格、单价、税率）和它的产品（材质、楞型） */
 const orderLine = { ref: (l: DeliveryLine) => l.orderLineId };
 const deliverySite = { ref: (d: Delivery) => [d.customerId, d.siteId] };
-/** 尺寸先取成品库存品的，没填取产品的（modules/flow/server/validate-delivery.ts） */
+/** 尺寸先取成品库存品的，没填取产品的（modules/flow/server/rules/validate-delivery.ts） */
 const dimensions = { ref: (l: DeliveryLine) => [l.orderLineId, l.stockId] };
 
 const rules: {

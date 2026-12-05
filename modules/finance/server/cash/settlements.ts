@@ -3,7 +3,6 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { MAX_PAGE_SIZE, dateSchema } from '../../../core/shared/index.js';
-import { accountCodeSchema, cashMethods, versionSchema } from '../../shared/index.js';
 import { count, exists, many, one, type Actor } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite, requirePartyName } from '../base/core.js';
 import { FinanceCashAccounts } from './cash-accounts.js';
@@ -11,7 +10,6 @@ import {
   activeCashAccount,
   addAllocation,
   allocatedCents,
-  allocationInput,
   cashDocument,
   cashDocumentView,
   cashEntries,
@@ -19,25 +17,12 @@ import {
 } from './cash-posting.js';
 import { FinanceService } from '../ledger/finance-service.js';
 import { activeCashAllocation, allocationSum } from '../parties/obligation-sql.js';
-import { dateOrder, edit, id, label, money, pageQuery, request, row } from '../base/query.js';
+import { dateOrder, id, pageQuery, row } from '../base/query.js';
 import { cashDocumentKinds } from '../base/stored-values.js';
+import { cashConfirmBody, cashDocumentBody } from '../../shared/finance-bodies-cash.js';
+import { datedReasonBody } from '../../shared/finance-inputs.js';
 
-const methods = z.enum(cashMethods);
 const cashKind = z.enum(cashDocumentKinds);
-const cashSchema = request.extend({
-  id: id.optional(),
-  version: versionSchema.optional(),
-  kind: cashKind,
-  accountId: id,
-  targetAccountId: id.optional(),
-  partyId: id.optional(),
-  date: dateSchema,
-  amount: money,
-  method: methods,
-  description: label,
-  counterAccount: accountCodeSchema.optional(),
-  cashFlow: label.optional(),
-});
 /** 收付款单列表一行：资金单加已核销、未核销 */
 const cashListRow = rows.fin_cash_documents.extend({ allocated: z.number(), unallocated: z.number() });
 /** 确认收付款的结果：资金单详情，付出去的钱超过账户余额时带一句提醒 */
@@ -97,14 +82,14 @@ export class FinanceSettlements extends FinanceService {
 
   saveCash(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:cash'),
-      v = cashSchema.parse(raw);
+      v = cashDocumentBody.parse(raw);
     return financeWrite(this.store, user, { action: 'cash.save', input: v, result: rows.fin_cash_documents }, () =>
       this.writeCash(user, v),
     );
   }
 
   /** 新建或修改一张待确认的资金单（工资发放、费用付款也走这里），要在调用方的事务里 */
-  writeCash(user: Actor, v: z.output<typeof cashSchema>) {
+  writeCash(user: Actor, v: z.output<typeof cashDocumentBody>) {
     financeActor(user, 'finance:cash');
     if (!this.db.isTransaction) financeError('资金单须在同一事务生成。');
     this.ledger.openPeriod(user, v.date);
@@ -163,7 +148,7 @@ export class FinanceSettlements extends FinanceService {
   confirm(actor: Actor | null, rawId: unknown, raw: unknown) {
     const user = financeActor(actor, 'finance:cash'),
       key = id.parse(rawId);
-    const v = edit.extend({ allocations: z.array(allocationInput).max(100).default([]) }).parse(raw);
+    const v = cashConfirmBody.parse(raw);
     const input = { ...v, key };
     return financeWrite(this.store, user, { action: 'cash.confirm', input, result: confirmed }, () => {
       const before = row(this.db, 'fin_cash_documents', key);
@@ -203,7 +188,7 @@ export class FinanceSettlements extends FinanceService {
   cancel(actor: Actor | null, rawId: unknown, raw: unknown) {
     const user = financeActor(actor, 'finance:cash'),
       key = id.parse(rawId);
-    const v = edit.extend({ date: dateSchema, reason: label }).parse(raw);
+    const v = datedReasonBody.parse(raw);
     const input = { ...v, key };
     return financeWrite(this.store, user, { action: 'cash.cancel', input, result: cancelled }, () => {
       const before = row(this.db, 'fin_cash_documents', key);

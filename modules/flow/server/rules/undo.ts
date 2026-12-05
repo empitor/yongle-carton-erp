@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { audit, exists, inSavepoint, requirePermission, requireSuperModeFor } from '../../../core/server/index.js';
 import { today } from '../../../core/shared/index.js';
-import type { FlowKind } from '../../shared/index.js';
+import { flowEntity, type FlowKind } from '../../shared/index.js';
 import { flowUndoSchema, type FlowDocView } from '../../shared/index.js';
 import { stockLedger } from '../../../operations/server/index.js';
 import { fail, taskOf, type FlowCommands } from '../documents/base.js';
@@ -54,7 +54,7 @@ export function cancel(flow: FlowCommands, id: number, raw: unknown, who: Actor 
     if (remainingTask) updateOrders(flow, doc.orderIds);
     audit(flow.store, actor, {
       action: 'cancel',
-      entity: 'flow_' + doc.kind,
+      entity: flowEntity(doc.kind),
       id,
       document: { before: doc, reason: v.reason },
     });
@@ -143,7 +143,7 @@ export function reverse(flow: FlowCommands, id: number, raw: unknown, who: Actor
     afterReverse(flow, doc);
     audit(flow.store, actor, {
       action: 'reverse',
-      entity: 'flow_' + doc.kind,
+      entity: flowEntity(doc.kind),
       id,
       document: { before: doc, after: flow.get(id), reason: v.reason, movements },
     });

@@ -1,4 +1,4 @@
-// 财务页面上的税率，和补扫认税率同一套（shared/finance 的 financeTaxRateReady、documentTaxRate）：
+// 财务页面上的税率，和补扫认税率同一套（modules/finance/shared 的 financeTaxRateReady、documentTaxRate）：
 // 单张补税率按这一行税率从哪来预填，认不出的不预填（modules/finance/web/flow/ResolveTax.tsx 的 resolveLine）；
 // 来源单据详情的税率财务认得出的一律带 %，认不出的标出来，单价去尾零、表头带单位（modules/finance/web/SourceDetail.tsx）。纯函数和渲染成 HTML，虚构数据。
 import { test } from 'node:test';

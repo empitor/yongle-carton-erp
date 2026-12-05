@@ -7,7 +7,7 @@ import {
 import { z } from 'zod';
 import { MIB } from '../../core/shared/index.js';
 import { AiConnectionError, badResponse } from './errors.js';
-import { closeAfter, openDeepSeek, readShaped, type AiTransport } from './transport.js';
+import { DEEPSEEK_TIMEOUT_MS, closeAfter, openDeepSeek, readShaped, type AiTransport } from './transport.js';
 import { fileBlob } from './file-types.js';
 
 /** DeepSeek 语音：语音转文字（/v1/tools/asr，整段 WAV 进、文字出）和文字转语音（/v1/tools/tts，边合成边流回）。 */
@@ -29,7 +29,7 @@ export async function speechToText(
   const form = new FormData();
   form.append('file', fileBlob('recording.wav', wav), 'recording.wav');
   const { response, deadline } = await openDeepSeek(transport, {
-    op: 'asr', path: '/v1/tools/asr', key, form, timeoutMs: 60_000, signal,
+    op: 'asr', path: '/v1/tools/asr', key, form, timeoutMs: DEEPSEEK_TIMEOUT_MS.asr, signal,
   });
   return closeAfter(deadline, async () => {
     const body = await readShaped(response, recognizedSchema, ASR_REPLY_BYTES, deadline);
@@ -47,7 +47,8 @@ export async function textToSpeech(
   if (!text.trim()) throw new AiConnectionError('validation', '没有要朗读的文字。', 400);
   const format = opts.format || 'pcm';
   const { response, deadline } = await openDeepSeek(transport, {
-    op: 'tts', path: '/v1/tools/tts', key, accept: '*/*', timeoutMs: 180_000, signal: opts.signal,
+    op: 'tts', path: '/v1/tools/tts', key, accept: '*/*',
+    timeoutMs: DEEPSEEK_TIMEOUT_MS.tts, signal: opts.signal,
     json: { text, voice_id: opts.voice || DEEPSEEK_DEFAULT_VOICE, format, filter_markdown: true },
   });
   if (!response.body) {

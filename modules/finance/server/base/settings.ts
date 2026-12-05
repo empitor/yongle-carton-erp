@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../../core/server/index.js';
 import type { Store } from '../../../core/server/index.js';
 import { exists, many, one, parseStoredJson } from '../../../core/server/index.js';
+import { superAdminAccount } from '../../../core/shared/index.js';
 import { accountChangeSchema, openingSchema, settingsPatchSchema, type accountSchema } from '../../shared/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from './core.js';
 import { expectRow } from './finance-rows.js';
@@ -111,7 +112,7 @@ export class FinanceSettings {
   update(actor: Actor | null, raw: unknown) {
     const user = financeActor(actor, 'finance:close');
     const input = settingsPatchSchema.parse(raw);
-    if (input.requireSeparateApprover !== undefined && user.role !== 'super_admin')
+    if (input.requireSeparateApprover !== undefined && !superAdminAccount(user))
       financeError('仅管理员可修改制单与审核分离设置。', 403);
     return financeWrite(this.store, user, { action: 'settings.update', input, result: settingsView }, () => {
       const before = this.get(user);

@@ -7,7 +7,7 @@ import { financeKit, shotsDir as out } from './finance-kit.mjs';
 
 const { context, page, consoleErrors } = await openChrome({ width: 1440, height: 900 });
 await login(page);
-const { dlg, text, combo, save, confirmDialog } = financeKit(page);
+const { dlg, text, combo, save, confirmDialog, fin, must } = financeKit(page);
 /** 上一年 12 月和下一年 1 月 */
 const year = Number(businessDay().slice(0, 4)) - 1;
 const period = year + '-12',
@@ -19,13 +19,6 @@ const shot = async (label) => {
   const errs = await page.locator('main .form-message.tone-danger, .detail-panel .form-message.tone-danger').allInnerTexts();
   await page.screenshot({ path: `${out}/${++n}-${label}.png` });
   log(`[${n}] ${label}`, errs.length ? 'ERR: ' + errs.join(' | ').slice(0, 260) : 'ok');
-};
-const fin = (method, path, body) =>
-  call(page, method, '/finance' + path, method === 'GET' ? undefined : { requestId: crypto.randomUUID(), ...body });
-const must = async (what, promise) => {
-  const value = await promise;
-  if (value?.error) throw new Error(what + '失败：' + value.error);
-  return value;
 };
 /** 某科目 period 月的期末余额（分，借方为正；试算平衡表随时算） */
 const ending = async (code, month = period) =>

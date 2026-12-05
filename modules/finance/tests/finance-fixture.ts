@@ -109,7 +109,7 @@ export function physical(s: Store, id: number, kind: FlowKind, date: string, doc
         : kind === 'arrival'
           ? supplierTax(s, doc)
           : doc;
-  // 按库里的单据结构核对后写（tests/business-changes-fixture.ts）：造出来的必须是程序自己也会存的样子
+  // 按库里的单据结构核对后写（tests/support/business-changes-fixture.ts）：造出来的必须是程序自己也会存的样子
   businessChanges(s, maker).confirmed(kind, date, { ...content, confirmedAt }, { id, at });
 }
 

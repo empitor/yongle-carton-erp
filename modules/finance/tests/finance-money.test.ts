@@ -13,8 +13,9 @@ import { FinanceSettings } from '../server/base/settings.js';
 import { FinanceLedger } from '../server/ledger/ledger.js';
 import { financeReadTools } from '../shared/index.js';
 import { entry } from '../server/base/query.js';
-import { TAX_RATE_RANGE_MESSAGE, documentMoney } from '../server/base/amounts.js';
-import { evidenceLine } from '../server/events/source-snapshot.js';
+import { documentMoney } from '../server/base/amounts.js';
+import { TAX_RATE_RANGE_MESSAGE } from '../shared/tax-rates.js';
+import { evidenceLine } from '../shared/finance-bodies-events.js';
 import { deliveryLineValue } from '../../flow/shared/index.js';
 import { maker, post } from './finance-fixture.js';
 

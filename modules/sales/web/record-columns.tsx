@@ -2,7 +2,8 @@ import { finishedUnit, today } from '../../core/shared/index';
 import { deliverableOrder, orderDisplayStatus, productIncomplete, type TrackedOrder } from '../shared/index.js';
 import { StatusChip, type CellProps, type RecordKitTypes, RecordKit } from '../../core/web/index';
 import Chain from './Chain';
-import { productPrice, productSize } from './PartyProductDetails';
+import { productSize } from './PartyProductDetails';
+import { productPrice } from '../shared/product-details.js';
 import { salesStatusTone } from './status-tone';
 import { orderAmount, type RecordRowOf } from './record-rows';
 

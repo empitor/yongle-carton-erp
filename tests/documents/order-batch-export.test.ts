@@ -1,5 +1,5 @@
 import { rows } from '../support/table-rows.js';
-// 合并导出订货单（modules/documents/server/、modules/operations/server/batches.ts）：订货单号按天取号、交错生成不重号、预览不占号、作废的文件拦下。
+// 合并导出订货单（modules/documents/server/、modules/operations/server/batches/batches.ts）：订货单号按天取号、交错生成不重号、预览不占号、作废的文件拦下。
 // 内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
