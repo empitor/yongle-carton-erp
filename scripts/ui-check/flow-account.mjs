@@ -1,7 +1,7 @@
 // 账号流程：登录页版式、“自动登录”的勾（只在从域名打开时有）、申请账号、管理员审批、改级别要确认、删除账号、退出换账号、忘记密码、重置密码（临时密码）强制改密、手机菜单。虚构数据。
 // 只动这里新建的账号，不改种子账号的密码，其他流程还要用。
 import { readFileSync } from 'node:fs';
-import { BASE, SERVER_SOURCE, SP, notice, openChrome } from './lib.mjs';
+import { BASE, DOMAIN, SERVER_SOURCE, SP, notice, openChrome } from './lib.mjs';
 
 const seed = readFileSync(SERVER_SOURCE, 'utf8');
 const [, adminName, adminPassword] = /add\('(虚构管理员)',\s*'([^']+)'/.exec(seed);
@@ -20,8 +20,7 @@ const fillLogin = async (name, password, pg = page) => {
   await pg.locator('.login-screen input').nth(1).fill(password);
   await pg.locator('.login-card').getByRole('button', { name: '登录', exact: true }).click();
 };
-// 模拟从域名访问：带转发头（和 flow-filing.mjs 一样）。“自动登录”的勾只在从域名打开时有，本机打开没有
-const DOMAIN = { extraHTTPHeaders: { 'X-Forwarded-For': '203.0.113.9' } };
+// “自动登录”的勾只在从域名打开（lib.mjs 的 DOMAIN，和 flow-filing.mjs 一样）时有，本机打开没有。
 // “N 天内自动登录”的勾（天数只在 modules/accounts/shared/password-policy.ts 写，这里不写死）
 const keepBox = (pg = page) => pg.locator('.login-card').getByRole('checkbox', { name: /^\d+ 天内自动登录$/ });
 /** 登录 Cookie 还有几小时到期 */
@@ -331,20 +330,25 @@ const tab2 = await context.newPage();
 await tab2.goto(BASE + '#orders');
 await tab2.locator('.shell').waitFor();
 await openMenu();
-await page.locator('.account-menu .theme-switcher select').selectOption('dark');
+const themeChoice = (target, name) => target.locator('.account-menu').getByRole('menuitemradio', { name, exact: true });
+await themeChoice(page, '深色').click();
 await tab2.waitForFunction(() => document.documentElement.dataset.theme === 'dark', null, { timeout: 3000 });
 if ((await tab2.evaluate(() => document.documentElement.dataset.themePreference)) !== 'dark') {
   fail('第二个标签页未同步深色主题偏好');
 }
-await page.locator('.account-menu .theme-switcher select').selectOption('system');
+if ((await themeChoice(page, '深色').getAttribute('aria-checked')) !== 'true') fail('点了“深色”，菜单里没有勾上它');
+await themeChoice(page, '跟随系统').click();
 await tab2.waitForFunction(() => document.documentElement.dataset.themePreference === 'system', null, { timeout: 3000 });
-// 反过来：账号菜单一直开着的标签页，别的标签页换了外观，菜单里的下拉框也要跟着变
-const themeKey = await page.locator('.account-menu .theme-switcher select').getAttribute('name');
-for (const value of ['dark', 'system']) {
-  await tab2.evaluate(([key, theme]) => localStorage.setItem(key, theme), [themeKey, value]);
+// 反过来：账号菜单一直开着的标签页，别的标签页换了外观，菜单里打勾的那项也要跟着变（存的键见 modules/core/web/theme.ts）
+for (const [value, name] of [['dark', '深色'], ['system', '跟随系统']]) {
+  await tab2.evaluate((theme) => localStorage.setItem('zhixu-erp.theme', theme), value);
   await page
-    .waitForFunction((v) => document.querySelector('.account-menu .theme-switcher select')?.value === v, value, { timeout: 3000 })
-    .catch(() => fail('别的标签页换成“' + value + '”后，开着的账号菜单里下拉框没有跟着变'));
+    .waitForFunction(
+      (n) => document.querySelector('.account-menu [role="menuitemradio"][aria-checked="true"]')?.textContent === n,
+      name,
+      { timeout: 3000 },
+    )
+    .catch(() => fail('别的标签页换成“' + name + '”后，开着的账号菜单里打勾的那项没有跟着变'));
 }
 await tab2.close();
 console.log('跨标签页同步主题 ok');
@@ -395,19 +399,21 @@ await phoneShot('账号菜单');
 const sheet = await p.locator('.account-menu').boundingBox();
 if (!sheet || sheet.width < 389 || Math.abs(sheet.y + sheet.height - 844) > 1) fail('手机账号菜单没有贴底：' + JSON.stringify(sheet));
 const mobileTheme = await p.evaluate(() => {
-  const row = document.querySelector('.account-menu-theme');
-  const select = document.querySelector('.account-menu .theme-switcher select');
-  const label = row?.querySelector('span');
+  const label = document.querySelector('.account-menu-theme');
+  const choices = [...document.querySelectorAll('.account-menu [role="menuitemradio"]')];
   return {
-    visible: Boolean(select && getComputedStyle(select).display !== 'none' && select.getBoundingClientRect().width > 40),
+    choices: choices.map((c) => c.textContent),
+    heights: choices.map((c) => Math.round(c.getBoundingClientRect().height)),
     labelHeight: label ? Math.round(label.getBoundingClientRect().height) : 999,
   };
 });
-if (!mobileTheme.visible) fail('手机账号菜单里看不见主题切换下拉框：' + JSON.stringify(mobileTheme));
+if (mobileTheme.choices.join('、') !== '跟随系统、浅色、深色') fail('手机账号菜单里的外观选项不对：' + JSON.stringify(mobileTheme));
+if (mobileTheme.heights.some((h) => h < 44)) fail('手机账号菜单的外观选项太矮，不好点：' + JSON.stringify(mobileTheme));
 if (mobileTheme.labelHeight > 28) fail('手机账号菜单“外观”标签被挤换行：' + mobileTheme.labelHeight);
-await p.locator('.account-menu .theme-switcher select').selectOption('dark');
+const phoneChoice = (name) => p.locator('.account-menu').getByRole('menuitemradio', { name, exact: true });
+await phoneChoice('深色').tap();
 if ((await p.evaluate(() => document.documentElement.dataset.theme)) !== 'dark') fail('手机账号菜单切换深色模式未生效');
-await p.locator('.account-menu .theme-switcher select').selectOption('light');
+await phoneChoice('浅色').tap();
 if ((await p.evaluate(() => document.documentElement.dataset.theme)) !== 'light') fail('手机账号菜单切回浅色模式未生效');
 await p.locator('.account-menu-backdrop').tap({ position: { x: 200, y: 100 } });
 await p.evaluate(() => (location.hash = '#accounts'));
@@ -441,13 +447,11 @@ const phoneErrors = [...new Set(phone.consoleErrors)].filter((e) => !/status of 
 if (phoneErrors.length) fail('手机控制台报错 ' + phoneErrors.join(' | ').slice(0, 300));
 await phone.context.close();
 
-// 从域名打开：有“N 天内自动登录”的勾，默认不勾，和输入框、按钮左边齐、上下不挤；勾上登录请求带上；
+// 从域名打开：有“N 天内自动登录”的勾，默认不勾，和输入框、按钮左边齐、上下不挤；勾上登录，登录 Cookie 管 N 天；
 // 退出后再打开不勾，不勾登录的照旧 8 小时。没有勾就报错，后面几条没法查。
-// 这个实例没开部署模式（server.mts 只给页面补“从域名进来”的登录状态），服务端仍按本机入口只给 8 小时，
-// 所以这里只查页面把勾带给了服务端；勾了真管 7 天（Cookie 有效期、库里的到期）由 tests/core/deployment.test.ts 守
-const domain = await openChrome({ width: 1440, height: 900, ...DOMAIN });
+const domain = await openChrome({ width: 1440, height: 900 });
 const d = domain.page;
-await d.goto(BASE);
+await d.goto(DOMAIN);
 await d.locator('.login-card').waitFor();
 if (!(await keepBox(d).count())) fail('从域名打开的登录页没有“自动登录”的勾');
 else {
@@ -457,11 +461,14 @@ else {
   if (!(domainGaps.keepToButton >= 12)) fail('“自动登录”那一行和登录按钮太挤 ' + domainGaps.keepToButton);
   const offset = await keepOffset(d);
   if (!(offset < 1)) fail('“自动登录”的勾和输入框、按钮左边不齐 ' + offset);
+  const keepDays = Number(/(\d+) 天内自动登录/.exec(await d.locator('.login-card .login-keep').innerText())?.[1]);
   await keepBox(d).check();
   const keptLogin = d.waitForRequest((r) => r.url().endsWith('/api/auth/login'));
   await fillLogin(adminName, adminPassword, d);
   if ((await keptLogin).postDataJSON().keepSignedIn !== true) fail('勾了“自动登录”，登录请求没带上');
   await d.locator('.shell').waitFor();
+  const kept = await sessionHours(domain.context);
+  if (!(kept > keepDays * 24 - 1 && kept <= keepDays * 24)) fail(`勾了“${keepDays} 天内自动登录”，登录 Cookie 不是 ${keepDays} 天：${kept} 小时`);
   await d.locator('.oi-account').click();
   await d.locator('.account-menu').getByRole('menuitem', { name: '退出登录' }).click();
   await d.locator('.login-card .login-account', { hasText: adminName }).click();
@@ -473,8 +480,8 @@ else {
   console.log('从域名打开的自动登录 ok');
 }
 await domain.context.close();
-const domainPhone = await openChrome({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true, ...DOMAIN });
-await domainPhone.page.goto(BASE);
+const domainPhone = await openChrome({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await domainPhone.page.goto(DOMAIN);
 await domainPhone.page.locator('.login-card').waitFor();
 if (!(await keepBox(domainPhone.page).count())) fail('手机从域名打开的登录页没有“自动登录”的勾');
 else {

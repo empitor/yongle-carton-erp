@@ -22,6 +22,8 @@ const wecomBot = ({ url, fetchImpl, checkHost, ...rest }: WecomOptions & BotConn
   new BotConnection(wecomProtocol({ url, fetchImpl, checkHost }), rest);
 /** 企业微信的心跳间隔（wecom.ts）。 */
 const HEARTBEAT_MS = 30_000;
+/** 连上后等订阅回应的时限（connection.ts） */
+const AUTH_TIMEOUT_MS = 15_000;
 
 function encrypt(plain: Buffer, key: Buffer) {
   const pad = 32 - (plain.length % 32);
@@ -267,6 +269,33 @@ test('真实 WebSocket：本机模拟服务端走完订阅、收消息、回复�
     assert.equal(bot.status().state, 'connected');
   } finally {
     close();
+    await new Promise((r) => wss.close(r));
+  }
+});
+
+test('真实 WebSocket：服务端半死（订阅不回、关闭握手也不回），认证超时到点就断开，不等关闭握手；1 秒后重连', async () => {
+  const wss = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+  await new Promise((r) => wss.once('listening', r));
+  let connections = 0;
+  // 连上就不再读：收不到订阅，也不回关闭帧
+  wss.on('connection', (socket) => (connections++, socket.pause()));
+  const address = wss.address();
+  if (!address || typeof address === 'string') throw new Error('本机模拟服务端没有端口');
+  const { bot, clock, close } = setup({ url: 'ws://127.0.0.1:' + address.port, WebSocketImpl: undefined });
+  try {
+    bot.start();
+    // 认证超时是连上（open）以后才排的：等它排上
+    await until(() => connections === 1 && clock.pending() === 1, '连上并开始等订阅回应');
+    clock.advance(AUTH_TIMEOUT_MS - 1);
+    assert.equal(bot.status().state, 'connecting', '还没到认证超时');
+    clock.advance(1);
+    await until(() => bot.status().state === 'retrying', '认证超时到点断开');
+    assert.equal(bot.status().lastError, '企业微信没有回应订阅请求');
+    clock.advance(1000);
+    await until(() => connections === 2, '1 秒后重连');
+  } finally {
+    close();
+    for (const client of wss.clients) client.terminate();
     await new Promise((r) => wss.close(r));
   }
 });

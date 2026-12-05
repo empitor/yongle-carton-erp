@@ -1,7 +1,8 @@
-// 挡板规则（三家共用）：把 AGENTS.md“碰不得的”里能机器判断的几条变成挡板。判断写在本文件和 data-commands.mjs
-// （命令碰真实数据目录那几条）；路径怎么统一和比对在 paths.mjs，命令怎么拆成段和词在 shell-words.mjs。
+// 挡板规则（三家共用）：把 AGENTS.md“碰不得的”里能机器判断的几条变成挡板。判断写在本文件、data-commands.mjs
+// （命令碰真实数据目录那几条）、instance.mjs（连正式实例）和 script-scan.mjs（写脚本、跑脚本、从文件读进来的）；
+// 路径怎么统一和比对在 paths.mjs，命令怎么拆成段和词在 shell-words.mjs。
 // 拦（deny）：读写真实数据和本机受保护目录（含连带整个 data/、backups/ 的删除、复制：根目录、通配、git clean -x、git stash -a、
-// find -delete、管道删除）、密钥和 .env、覆盖 dist 的构建、启动正式服务和动真实数据的维护命令、
+// find -delete、管道删除）、密钥和 .env（含 .env* 这类通配）、覆盖 dist 的构建（grep、echo 里提到的不算）、启动正式服务和动真实数据的维护命令、
 // 不经 npm test 直接跑测试、改定下不许改的文件（文件工具和命令行写入都算）、往代码检查里登记豁免。
 // 先问（ask）：连正式实例的地址、启停正式实例（本机的停止、服务器上的正式服务）、连真实模型的脚本、改检查的配置；
 // 命令前缀清单另在 .claude/settings.json 的 permissions.ask。
@@ -10,9 +11,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dataCommandReason } from './data-commands.mjs';
-import { DATA_RULE, absolute, dataReason, longPath, norm, pathForms, protectedDataDir } from './paths.mjs';
-import { commandSegments, commandName, commandSteps, programOf, substitutions, writableText } from './shell-words.mjs';
-import { expandText, variableValues } from './variables.mjs';
+import { runningMention } from './instance.mjs';
+import { DATA_RULE, absolute, dataReason, longPath, norm, pathForms, protectedDataDir, segmentMatches } from './paths.mjs';
+import { commandSegments, commandName, commandSteps, commandWrites, programOf, shellTokens, unquote } from './shell-words.mjs';
+import { expand, unresolved, variableTail, variableValues } from './variables.mjs';
 
 /** 本机数据目录（%LOCALAPPDATA%）下不能碰的目录（小写）和理由 */
 const LOCAL_DIRS = {
@@ -56,21 +58,6 @@ const CHECK_CONFIGS = [
   'tests/checks/module-baseline/own-apis.json',
   'tests/checks/module-baseline/exports.json',
 ];
-/**
- * 正式实例的地址（真实数据），只在用户要求时只读查看：127.x.x.x 的各种简写、localhost、0、0.0.0.0、方括号里的 IPv6
- * （[::1]、[::ffff:127.0.0.1]）加 :3001。本机名、局域网地址和拼出来的端口认不出。
- */
-const OFFICIAL_INSTANCE =
-  /(?<![\w.-])(?:127(?:\.\d{1,3}){0,3}|localhost|0(?:\.0){0,3}|\[[0-9a-f:.]+\]):3001(?!\d)/i;
-/** 服务器上正式服务的启停、开机自启和屏蔽（服务名见 docs/运维/部署.md）：systemctl 前后带选项的、service 写法的都认 */
-const OFFICIAL_SERVICE = new RegExp(
-  'systemctl(?:\\s+-{1,2}[\\w-]+(?:=\\S+)?)*\\s+' +
-    '(?:start|stop|restart|try-restart|reload-or-restart|kill|reload|mask|disable|enable|isolate)' +
-    '(?:\\s+-{1,2}[\\w-]+(?:=\\S+)?)*\\s+(?:\\S+\\s+)*yongle-carton-erp\\b' +
-    '|\\bservice\\s+yongle-carton-erp(?:\\.service)?\\s+(?:start|stop|restart|reload|force-reload)\\b',
-  'i',
-);
-
 /** 本文件所在的项目（<根>/.claude/hooks/ 的上两级） */
 const HOOKS_HOME = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -104,39 +91,119 @@ export function checkPath(raw, roots, cwd) {
   return pathForms(absolute(cwd, raw)).map((abs) => pathReason(abs, roots)).find(Boolean) || '';
 }
 
-/** 写入的路径相对哪个项目根目录（小写、正斜杠），不在项目里返回 null */
-function inProject(raw, roots, cwd) {
+/**
+ * 命令会写到的路径（commandWrites 认出的）：同一条命令里赋的变量、认得的环境变量换成值（几个值就出几个）；
+ * 还有认不出的变量的原样留着，由 lockedReason、checkConfigReason 按“变量后面那截”看。
+ */
+export function commandWriteTargets(command, cwd) {
+  const raws = commandWrites(command);
+  if (!raws.some((raw) => unresolved(norm(raw)))) return raws;
+  const values = variableValues(norm(command), cwd, norm(command, true));
+  return raws.flatMap((raw) =>
+    unresolved(norm(raw)) ? (expand(norm(raw, true), (name) => values.get(name)) ?? [raw]) : [raw]);
+}
+
+const VARIABLE_NOTE = '（路径开头的变量挡板认不出，按项目根目录算；不是这里就写成字面路径。）';
+
+/**
+ * 写入的路径相对哪个项目根目录：{ rel（小写、正斜杠）, guessed }。开头是认不出的变量的（$R/tests/…、%X%\…），
+ * 取变量后面那截、guessed 为真（变量可能就是项目根目录）；不在项目里、别的写法返回 null。
+ */
+function projectTarget(raw, roots, cwd) {
   if (!raw || typeof raw !== 'string') return null;
+  const path = norm(raw);
+  if (unresolved(path)) {
+    const tail = variableTail(path);
+    return tail && !unresolved(tail) ? { rel: tail, guessed: true } : null;
+  }
   for (const abs of pathForms(absolute(cwd, raw))) {
     const root = roots.find((r) => abs.startsWith(r + '/'));
-    if (root) return abs.slice(root.length + 1);
+    if (root) return { rel: abs.slice(root.length + 1), guessed: false };
   }
   return null;
 }
 
 /** 写入定下不许改的文件：拦下的理由；可以写返回空串 */
 export function lockedReason(raw, roots, cwd) {
-  const rel = inProject(raw, roots, cwd);
-  if (rel === null) return '';
+  const target = projectTarget(raw, roots, cwd);
+  if (!target) return '';
+  const { rel, guessed } = target;
   const hit = LOCKED.find(({ path }) => (path.endsWith('/') ? rel.startsWith(path) : rel === path));
-  if (!hit || (hit.existing && !existsSync(absolute(cwd, raw)))) return '';
-  return hit.reason;
+  if (!hit) return '';
+  const exists = guessed ? roots.some((root) => existsSync(root + '/' + rel)) : existsSync(absolute(cwd, raw));
+  if (hit.existing && !exists) return '';
+  return hit.reason + (guessed ? VARIABLE_NOTE : '');
 }
 
 /** 写入检查的配置：要用户确认的理由；不是返回空串 */
 export function checkConfigReason(raw, roots, cwd) {
-  const rel = inProject(raw, roots, cwd);
-  if (rel === null || !CHECK_CONFIGS.includes(rel)) return '';
-  return '改 ' + rel + ' 可能放宽或关掉自动检查，要用户同意才能改（AGENTS.md“碰不得的”），请用户确认。';
+  const target = projectTarget(raw, roots, cwd);
+  if (!target || !CHECK_CONFIGS.includes(target.rel)) return '';
+  return '改 ' + target.rel + ' 可能放宽或关掉自动检查，要用户同意才能改（AGENTS.md“碰不得的”），请用户确认。' +
+    (target.guessed ? VARIABLE_NOTE : '');
 }
 
-/** 连正式实例、启停服务器上的正式服务（命令文字或浏览器地址）：要用户确认的理由 */
-export function officialInstanceReason(text) {
-  if (typeof text !== 'string') return '';
-  if (OFFICIAL_SERVICE.test(text))
-    return '这是启停服务器上的正式实例，要用户同意才能做（AGENTS.md“碰不得的”），请用户确认。';
-  if (!OFFICIAL_INSTANCE.test(text)) return '';
-  return '127.0.0.1:3001 是正式实例（真实数据），只在用户要求时只读查看，请用户确认；平时用测试实例（.claude/skills/ui-check/SKILL.md）。';
+const ENV_REASON = '不能读取或改动 .env，里面是密钥和本机配置，不进聊天和日志；参考字段看 .env.example。';
+/** 通配写法（.env*、.e*、.en?，--include=.env* 这类开关的值也算）配得上这几个名字就算会带上 .env */
+const ENV_NAMES = ['.env', '.env.local', '.env.production'];
+const envMatch = (raw) => {
+  const name = unquote(raw.toLowerCase().replace(/^-{1,2}[\w-]+=/, '')).split('/').at(-1);
+  return name.startsWith('.') && /[*?[]/.test(name) && ENV_NAMES.some((sample) => segmentMatches(name, sample));
+};
+/** 只列名字、看大小的程序：通配配上 .env 也只透露文件名（后面接管道的、find 带 -exec 这类动作的不算） */
+const ENV_LISTERS = new Set(['ls', 'dir', 'du', 'tree', 'find', 'get-childitem', 'gci']);
+const FIND_ACTIONS = /^-(?:exec|execdir|ok|okdir|delete|fprint\w*|fls)$/;
+/** 搜索程序：引号包住的正则（grep ".*"、Select-String -Pattern '.*'）不是文件名 */
+const SEARCHERS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'select-string', 'sls']);
+/** 搜索程序带值的开关（值不是正则）：短开关区分大小写（grep -A 3 带值、-a 不带），长开关不分 */
+const SEARCH_VALUE_SHORT = /^-[ABCmfgtTjMdD]$/;
+const SEARCH_VALUE_LONG =
+  /^-{1,2}(?:glob|iglob|include|exclude|exclude-dir|type|type-not|max-count|context|after-context|before-context|file|pre|pre-glob|max-depth|replace|path|literalpath|encoding)$/i;
+
+/** 搜索那一段里正则在第几个词：-e、--regexp、-Pattern 的值，没有就是第一个不是开关、也不是开关值的词；认不出返回 -1 */
+function patternAt(words, start) {
+  const flagged = words.findIndex((word, i) => i >= start && /^(?:-e|--regexp|-pattern)$/i.test(word));
+  if (flagged >= 0) return flagged + 1;
+  for (let i = start; i < words.length; i++) {
+    if (SEARCH_VALUE_SHORT.test(words[i]) || SEARCH_VALUE_LONG.test(words[i])) i += 1;
+    else if (!words[i].startsWith('-')) return i;
+  }
+  return -1;
+}
+
+/**
+ * 只列名字的程序这一段的输出交给了别的程序：后面接管道（中间隔着 PowerShell 的 ).FullName 这类也算）、写进文件（> l.txt）、
+ * 放在 $( )、括号里被外面那段用（整条命令开头的 (Get-ChildItem …).Name 不算）
+ */
+function handedOn(steps, i, written) {
+  if (steps[i].before.endsWith('(') && i > 0) return true;
+  if (steps[i].words.some((word) => written.has(norm(word)))) return true;
+  for (const { before } of steps.slice(i + 1)) {
+    if (/(?:^|[^|])\|(?!\|)/.test(before)) return true;
+    if (/[;&\n]/.test(before) || !before.startsWith(')')) return false;
+  }
+  return false;
+}
+
+/**
+ * 命令里有配得上 .env 的通配：只列名字的程序（ls、du、find 不带 -exec、Get-ChildItem）输出没交给别的程序的不算（见 handedOn）；
+ * 搜索程序引号包住的正则不算。rg 的 --glob、grep 的 --include 照算（rg 的 glob 会盖过忽略规则，真去搜 .env 的内容）。
+ * 反引号命令替换不拆段，里面的词去掉反引号再比。
+ */
+function envGlob(command) {
+  const steps = commandSteps(norm(command, true));
+  const written = new Set(commandWrites(command).map((path) => norm(path)));
+  return steps.some((step, i) => {
+    const lower = step.words.map((word) => word.toLowerCase());
+    const program = programOf(lower);
+    if (ENV_LISTERS.has(program.name) && !handedOn(steps, i, written) && !lower.some((word) => FIND_ACTIONS.test(word)))
+      return false;
+    const at = program.word ? lower.indexOf(program.word) + 1 : lower.length;
+    const gitGrep = program.name === 'git' && program.sub === 'grep';
+    const pattern = SEARCHERS.has(program.name) || gitGrep
+      ? patternAt(step.words, gitGrep ? lower.indexOf('grep', at) + 1 : at) : -1;
+    return step.raws.some((raw, k) => !(k === pattern && /^["']/.test(raw)) && envMatch(raw.replaceAll('`', '')));
+  });
 }
 
 /** 命令文字里带 ~数字 的路径换成展开短名后的绝对路径，别的原样 */
@@ -168,15 +235,21 @@ function commandReason(command, roots, cwd) {
     if (!/(?:^|\s)-i\s*["']?$/.test(before))
       return '不能读取、打印或复制密钥文件（.pem），密钥不进聊天和日志。用 ssh 连接时用 -i 指定即可。';
   }
-  if (/(?:^|[\s"'=(;|&<>/])\.env(?:\.(?!example\b)[\w-]+)?(?=$|[\s"';|&)<>])/.test(text))
-    return '不能读取或改动 .env，里面是密钥和本机配置，不进聊天和日志；参考字段看 .env.example。';
-  const build =
-    /\bnpm(?:\.cmd)?\s+(?:run|run-script)\s+build(?=$|[\s;&|)"'])/.test(text) ||
+  if (/(?:^|[\s"'=(;|&<>/])\.env(?:\.(?!example\b)[\w-]+)?(?=$|[\s"';|&)<>])/.test(text)) return ENV_REASON;
+  if (envGlob(command)) return '通配写法会带上 .env。' + ENV_REASON;
+  if (runningMention(command, buildsDist, cwd)) return BUILD_REASON;
+  return runReason(text, cwd);
+}
+
+export const BUILD_REASON =
+  '正式实例可能在运行，这样构建会覆盖它正在用的 dist（AGENTS.md“碰不得的”）。构建检查输出到临时目录：npx vite build --outDir <临时目录> --emptyOutDir。';
+
+/** 一段命令文字会构建到 dist：npm run build、scripts/build.mjs、没指定输出目录的 vite build（grep、echo 这类只读段里提到的不算，见 runningMention） */
+export function buildsDist(line) {
+  const text = norm(line);
+  return /\bnpm(?:\.cmd)?\s+(?:run|run-script)\s+build(?=$|[\s;&|)"'])/.test(text) ||
     /scripts\/build\.mjs/.test(text) ||
     (/\bvite(?:\.js)?["']?\s+build\b/.test(text) && !/--outdir|--out-dir/.test(text));
-  if (build)
-    return '正式实例可能在运行，这样构建会覆盖它正在用的 dist（AGENTS.md“碰不得的”）。构建检查输出到临时目录：npx vite build --outDir <临时目录> --emptyOutDir。';
-  return runReason(text, cwd);
 }
 
 const SERVICE_RULE =
@@ -240,85 +313,6 @@ const REAL_MODEL_REASON =
 
 /** 跑脚本的运行器（npx tsx 跳过 npx 以后也是 tsx） */
 const RUNNER_PROGRAMS = new Set(['node', 'tsx', 'bun', 'deno', 'ts-node']);
-/**
- * 只读、只打印、只比较文字的程序：这一段里只是提到正式实例地址、服务名，不算要连、要启停。
- * 名单外的程序（curl、ssh、plink、wsl、.NET 的类、认不出的工具）遇到这些字样都算要连，照问（只放行认得的，不猜）。
- */
-const READ_ONLY_PROGRAMS = new Set([
-  'grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'findstr', 'select-string', 'sls', 'echo', 'printf', 'write-output', 'write-host',
-  'cat', 'type', 'get-content', 'gc', 'head', 'tail', 'less', 'more', 'wc', 'sort', 'uniq', 'diff', 'fc', 'compare-object',
-  // 只把文字写进文件、排版的（写到哪由写入那几条规则管）
-  'tee', 'tee-object', 'set-content', 'add-content', 'out-file', 'out-string', 'out-null', 'select-object', 'sort-object',
-  'measure-object', 'format-table', 'format-list',
-]);
-const READ_ONLY_GIT = new Set(['grep', 'log', 'diff', 'show', 'blame', 'status', 'ls-files', 'shortlog']);
-/** git 能借来跑别的程序的配置和开关：-c 这些键、--ext-diff、-O（--open-files-in-pager）、GIT_PAGER 这类环境变量 */
-const GIT_RUNS_PROGRAM = /pager|external|command|editor|alias|textconv|filter|program|helper|fsmonitor|hookspath|askpass|proxy/;
-
-/**
- * 一段命令原样的词（带着引号）里会执行的 $( … )、反引号：里面每一段都是只读的才算只读。单引号包住的部分是文字，不找；
- * PowerShell 里反引号是转义符（`n），不当命令替换。不带引号的反引号会被拆到几个词里，所以连起来找。
- */
-const substitutionsReadOnly = (raws, powershell) => {
-  const line = raws.map((raw) => raw.replace(/'[^']*'/g, "''")).join(' ');
-  if (!(powershell ? /\$\(/ : /\$\(|`/).test(line)) return true;
-  return substitutions(line, !powershell).every((text) =>
-    commandSteps(text).every(({ words, raws }) => readOnlyStep(words.map((w) => w.toLowerCase()), raws, powershell)));
-};
-
-/** 写进去会被执行的目标：脚本、$PROFILE、.git/hooks/ 下的 */
-const EXECUTABLE_TARGET = /\.(?:ps1|psm1|sh|bash|cmd|bat|js|mjs|cjs|ts|mts|py|vbs)$|^\$profile\b|(?:^|[\\/])\.git[\\/]hooks[\\/]/;
-/** 只把文字写进文件的程序：写进会被执行的目标时不算只读 */
-const FILE_WRITERS = new Set(['tee', 'tee-object', 'set-content', 'add-content', 'out-file']);
-
-/** git 这一段有没有借配置、开关、环境变量去跑别的程序 */
-function gitRunsProgram(words) {
-  return words.some((word, i) =>
-    /^git_\w+=/.test(word) || /^--(?:ext-diff|open-files-in-pager|textconv|config-env)/.test(word) ||
-    (word === '-o' && words.includes('grep')) || (word === '-c' && GIT_RUNS_PROGRAM.test(words[i + 1] ?? '')));
-}
-
-/**
- * 这一段跑的是只读、只打印的程序（git grep/log/diff 这类、npm test 也算）。词里有 $( )、反引号的，
- * 里面也得是只读的；git 借 -c、--ext-diff、GIT_PAGER 这类跑别的程序的，不算只读；
- * tee、Set-Content 这类写进脚本、$PROFILE、.git/hooks/ 的，不算只读。raws 是原样的词（带引号），没有就用 words。
- */
-function readOnlyStep(words, raws = words, powershell = false) {
-  if (!substitutionsReadOnly(raws, powershell)) return false;
-  const { name, rest, sub } = programOf(words);
-  if (FILE_WRITERS.has(name) && rest.some((word) => EXECUTABLE_TARGET.test(word.replace(/^-{1,2}[\w-]+[=:]/, '')))) return false;
-  if (READ_ONLY_PROGRAMS.has(name)) return true;
-  if (name === 'git') return READ_ONLY_GIT.has(sub) && !gitRunsProgram(words);
-  return name === 'npm' && rest.find((word) => !word.startsWith('-')) === 'test';
-}
-
-/**
- * 命令行要连正式实例、启停服务器上的正式服务：要用户确认的理由。同一条命令里赋的变量先展开（地址可能赋在别的段里），
- * 写进文件的 heredoc、here-string 正文不算；哪一段里有正式实例地址或服务名，而那一段跑的不是只读、只打印的程序，就问。
- * 同一条管道里前头只读的段提到了、后头有一段不是只读的（echo 地址 | xargs curl），也问。
- */
-export function commandInstanceReason(command, cwd = '.', powershell = false) {
-  if (!command || typeof command !== 'string') return '';
-  const runnable = writableText(command);
-  const values = variableValues(norm(runnable), cwd, norm(runnable, true));
-  for (const text of [runnable, ...expandText(runnable, values)]) {
-    let piped = '';
-    let length = 0;
-    for (const { words, raws, before } of commandSteps(text)) {
-      // 管道接着的段：| 后面的，和管道里 { … } 花括号里的
-      const inPipe = before === '|' || (length > 1 && /^[{}()]+$/.test(before));
-      if (!inPipe) [piped, length] = ['', 0];
-      length += 1;
-      const line = words.join(' ');
-      const mentioned = OFFICIAL_SERVICE.test(line) || OFFICIAL_INSTANCE.test(line);
-      const readOnly = readOnlyStep(words.map((word) => word.toLowerCase()), raws, powershell);
-      if (!readOnly && (mentioned || piped)) return officialInstanceReason(mentioned ? line : piped);
-      if (mentioned) piped = line;
-    }
-  }
-  return '';
-}
-
 /**
  * 停本机正式实例、连真实模型（花钱）的命令：要用户确认的理由，三家都由挡板判（前缀清单只认一种写法）。
  * 只看真正跑的程序：npm 跑 stop、双击的停止脚本、运行器跑 server/stop 或带 --yes/--start 的真实模型脚本；搜索里提到的不算。

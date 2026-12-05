@@ -24,7 +24,7 @@ import { Store } from '../../modules/core/server/index.js';
 import { WORKFLOW_WRITES } from '../../modules/assistant/server/chat/workflow-cards.js';
 import { WORKFLOW_DIRECT } from '../../modules/assistant/server/chat/workflow-direct.js';
 import { serverRouteList } from './server-routes.js';
-import { isWriteMethod, routeKey } from './feature-links-pending.js';
+import { isWriteMethod, routeKey } from './route-key.js';
 
 /** 同一种记录同一个动作有两条、一时合不了的：哪条记录、哪个动作、在哪、为什么还没合。合掉了要删，不然测试提醒 */
 const knownDuplicates: { record: string; verb: string; where: string; why: string }[] = [];

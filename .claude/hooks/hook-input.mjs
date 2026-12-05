@@ -74,13 +74,15 @@ const stringsIn = (value) =>
 
 /**
  * 一次工具调用要查的东西：command 命令文字；paths 碰到的路径（读写都算）；writes 其中要写入的路径；
- * urls 浏览器要打开的地址和要在页面里跑的脚本（只查连没连正式实例）；globs Glob 工具的搜索目录和通配写法。
+ * urls 浏览器要打开的地址和要在页面里跑的脚本（只查连没连正式实例）；globs Glob 工具的搜索目录和通配写法；
+ * codex 是输入带 turn_id 的（Codex 0.166 实测带 turn_id、model，Claude Code 的不带）。
  */
 function claudeOrCodexCall(input, root) {
   const tool = input.tool_name;
   const args = isObject(input.tool_input) ? input.tool_input : {};
   const cwd = hookCwd(input, root);
-  const call = { antigravity: false, cwd, command: '', paths: [], writes: [], urls: [], globs: [] };
+  const codex = Object.hasOwn(input, 'turn_id');
+  const call = { antigravity: false, codex, cwd, command: '', paths: [], writes: [], urls: [], globs: [] };
   // Codex 的命令行不论实际是哪种 shell，tool_name 都是 Bash
   if (tool === 'Bash' || tool === 'PowerShell') return { ...call, command: args.command, powershell: tool === 'PowerShell' };
   if (tool === 'apply_patch') {

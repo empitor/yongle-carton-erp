@@ -4,9 +4,10 @@
 //   node scripts/ui-check/shot.mjs "#warehouse?kind=finished" "#orders" [--remote] [--user 虚构业务员]
 //                                  [--mobile] [--full] [--port 端口] [--out 目录]
 // 要点按钮、填表的多步检查，自己写脚本用 lib.mjs 的 openChrome、login、go。
-import { mkdirSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+// 不写 --out 时截图放在系统临时目录（erp-ui-check-p<进程号>-…），留一天，之后由下次启动时的清残留删（temp-dirs.mjs）。
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { ownTempDir, sweepLeftovers } from './temp-dirs.mjs';
 
 const args = process.argv.slice(2);
 const option = (name) => {
@@ -22,7 +23,8 @@ const remote = flag('--remote'),
   full = flag('--full');
 const user = option('--user') || '虚构管理员';
 const port = option('--port') || (remote ? '3198' : '3199');
-const out = option('--out') || mkdtempSync(join(tmpdir(), 'erp-shot-'));
+sweepLeftovers();
+const out = option('--out') || ownTempDir('output');
 const hashes = args.length ? args : ['#'];
 process.env.UI_CHECK_PORT = port;
 const { openChrome, login, BASE } = await import('./lib.mjs');

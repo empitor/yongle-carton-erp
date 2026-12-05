@@ -88,6 +88,11 @@
   text-align: left;
   white-space: nowrap;
 }
+/* 单选的一项（MenuItem 给了 checked）：选中的那项，勾靠右 */
+.menu-item-check {
+  flex: none;
+  margin-left: auto;
+}
 .more-menu-list small {
   padding: var(--space-2xs) var(--space-sm);
   color: var(--muted);

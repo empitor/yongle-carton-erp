@@ -6,7 +6,7 @@ import {
   DATA_DIRS, DATA_RULE, absolute, dataReason, norm, normRoot, pathForms, protectedDataDir, resolveArg, segmentMatches, sweepsData,
 } from './paths.mjs';
 import { commandSteps, programOf, shellTokens, unquote, writableText } from './shell-words.mjs';
-import { expandText, unresolved, variableValues } from './variables.mjs';
+import { expandText, unresolved, variableTail, variableValues } from './variables.mjs';
 
 /** 删、复制、搬、改名、打包、列目录、读文件的程序：后面裸写的 data、backups 也按当前目录解析 */
 const DIR_PROGRAMS = new Set([
@@ -112,15 +112,22 @@ function knownParent(parent, text) {
   return /[$%`(]/.test(parent.replace(/^(?:\$pwd|\$home|~)(?=$|\/)/, '')) ? '' : parent;
 }
 
-/** Join-Path 父目录写死时，拼出来的路径落在真实数据目录里的：目录名 */
+/**
+ * Join-Path 拼出来的路径落在真实数据目录里的：目录名。父目录写死的按拼出来的路径判；父目录是认不出、也不是临时目录的变量的
+ * （Join-Path $root 'data' 'erp.sqlite'），按后面那截判（见 dataSegment）。
+ */
 function joinedDir(rest, text, roots, cwd) {
   const [parent, child] = argumentsOf(rest);
-  const base = parent && child ? knownParent(parent, text) : '';
-  if (!base) return '';
+  if (!parent || !child) return '';
+  const base = knownParent(parent, text);
+  if (!base) return parent.startsWith('$') && !safeParent(parent, text, roots, cwd) ? dataSegment(unquote(child)) : '';
   return pathForms(resolveArg(cwd, base + '/' + child)).map((abs) => protectedDataDir(abs, roots)).find(Boolean) ?? '';
 }
 
-/** 相对路径写法 data/… 的第一处（Join-Path 拼在明确的项目外目录下的不算） */
+/**
+ * 相对路径写法 data/… 的第一处（Join-Path 拼在明确的项目外目录下的不算）。不论在哪个程序后面、先 cd 到哪都算碰到：
+ * 程序自己换目录（git -C ..、env -C ..、-WorkingDirectory ..、代码里 chdir）、子壳里再 cd 的认不全，不按 cd 后的目录放行。
+ */
 function relativeDir(text, roots, cwd) {
   for (const m of text.matchAll(RELATIVE)) {
     const before = text.slice(0, m.index + m[0].lastIndexOf(m[1])).replace(/\.\/$/, '');
@@ -344,8 +351,48 @@ function unknownTargetReason(steps, text) {
 }
 
 /**
+ * 认不出的变量后面那截（小写、正斜杠）从哪个真实数据目录开始：第一段可带通配、花括号（da*、[d]ata、{data,x}），结尾的点
+ * Windows 会去掉（data.）；第一段全是通配的（$R/*）只在下一段配得上数据库文件名时算（$R/*\/erp.sqlite），$OUT/* 这类不算。
+ */
+function dataSegment(tail) {
+  const parts = tail.toLowerCase().replaceAll('\\', '/').split('/');
+  const [first, next] = parts.filter((part) => part && part !== '..' && part !== '.');
+  const name = first?.replace(/[. ]+$/, '');
+  if (!name) return '';
+  if (!/[a-z]/.test(name)) return next && DATA_FILES.some((file) => segmentMatches(next, file)) ? 'data' : '';
+  return DATA_DIRS.find((dir) => segmentMatches(name, dir)) ?? '';
+}
+
+/**
+ * 开头是认不出的变量、变量后面那截从 data、backups 开始的路径（$ROOT/data/…、"$ROOT"/data、$R/./backups、$R/src/../data、
+ * %X%\backups、$root + '/data/…'、--file=$R/data、"{0}/data" -f $root、[IO.Path]::Combine($root, 'data')，通配写法见
+ * dataSegment）：变量可能就是项目根目录；命令替换算出来的（$(git rev-parse …)/data）同样。返回目录名，没有返回空串。
+ */
+function variableDataDir(text) {
+  const computed = /[)`]\/+(?:\.\/+)*(data|backups)(?=$|[/\s;|&)<>])/.exec(text.replace(/["']/g, ''));
+  if (computed) return computed[1];
+  for (const m of text.matchAll(/::combine\(\s*(\$[\w:{}]+)\s*,\s*["']?([^"',)\s]+)/g)) {
+    const dir = /^\$(?:env:)?(?:temp|tmp)$/.test(m[1]) ? '' : dataSegment(m[2]);
+    if (dir) return dir;
+  }
+  const joined = text.replace(/(\$\{?(?:env:)?[a-z_]\w*\}?|\$\(\$?[a-z_]\w*\))\s*\+\s*(?=["'])/g, '$1')
+    // 花括号里的逗号（$R/{data,x}）不当分隔
+    .replace(/\{[^{}\s]*\}/g, (braces) => braces.replaceAll(',', '\u0001'));
+  for (const word of joined.split(/[\s;|&<>,]+/)) {
+    const path = word.replaceAll('\u0001', ',').replace(/^\(+|\)+$/g, '').replace(/^(?:-{1,2}[\w-]+[=:]|[a-z_]\w*=)/, '');
+    const tail = variableTail(path);
+    const dir = tail ? dataSegment(tail) : '';
+    if (dir) return dir;
+  }
+  return '';
+}
+const variableDataReason = (dir) =>
+  '路径开头是认不出的变量或命令替换、后面接着 ' + dir + '/，挡板判断不了是不是真实业务数据目录' + DATA_RULE +
+  '写成字面路径，或在同一条命令里先赋值再用。';
+
+/**
  * 命令行碰到真实数据目录：拦下的理由，不碰返回空串。同一条命令里赋的变量、认得的环境变量先展开
- * （几个值就判几份，原样的也判），展开完删除、搬走的目标还认不出的也拦。
+ * （几个值就判几份，原样的也判），展开完删除、搬走的目标还认不出的、认不出的变量后面紧接着 data、backups 的也拦。
  */
 export function dataCommandReason(command, roots, cwd) {
   const text = pwd(norm(command));
@@ -363,22 +410,39 @@ export function dataCommandReason(command, roots, cwd) {
   const runCased = pwd(norm(runnable, true));
   const runValues = variableValues(runText, cwd, runCased);
   const runLower = expandText(runText, runValues).at(-1).toLowerCase();
+  const variableDir = variableDataDir(runLower);
+  if (variableDir) return variableDataReason(variableDir);
   return unknownTargetReason(stepsWithDirs(braces(expandText(runCased, runValues).at(-1)), cwd), braces(runLower));
 }
 
+/** 真实数据目录里一定有的文件（数据库）：目录段全是通配的写法，最后一段配得上它们就会列出 data 里的文件名 */
+const DATA_FILES = ['erp.sqlite', 'erp.sqlite-wal', 'erp.sqlite-shm'];
+const GLOB_HINT = '这个通配写法会列出 data/ 里的文件名，请从具体目录搜（path 指到 src 这类目录，或写成 src/**/*.ts）。';
+
+/** 项目根目录在 abs 或它下面至多 levels 层（Infinity 不限） */
+const rootWithin = (abs, roots, levels) => roots.some((root) =>
+  root === abs || (root.startsWith(abs + '/') && root.split('/').length - abs.split('/').length <= levels));
+
 /**
  * Glob 工具的通配写法列得出 data、backups 里的文件名：开头只有 ** 的、目录那一段配得上 data、backups 的
- * （**\/data/*.sqlite、d*\/*）。目录段只写 * 的不算（*\/x.json 太常用，留作已知没拦的）。
+ * （**\/data/*.sqlite、d*\/*）；目录段全是 * 或 **、最后一段配得上数据库文件名的（**\/*.sqlite、*\/*、**）。
+ * 目录段只写 * 而最后一段是别的名字的不算（*\/x.json 太常用，只会透露 data 里有没有这个名字，内容另有 Read 管）。
  */
 export function globReason(base, pattern, roots, cwd) {
   if (typeof pattern !== 'string') return '';
   const segments = norm(pattern).split('/').filter(Boolean);
-  const k = segments.findIndex((segment) => segment !== '**');
-  if (k < 0 || k === segments.length - 1 || segments[k] === '*') return '';
-  const dir = DATA_DIRS.find((name) => segmentMatches(segments[k], name));
-  if (!dir) return '';
   const bases = pathForms(absolute(cwd, typeof base === 'string' && base ? base : '.'));
-  const reaches = bases.some((abs) =>
-    k === 0 ? roots.includes(abs) : roots.some((root) => root === abs || root.startsWith(abs + '/')));
-  return reaches ? dataReason(dir) : '';
+  const k = segments.findIndex((segment) => segment !== '**');
+  const named = k < 0 || k === segments.length - 1 || segments[k] === '*'
+    ? '' : DATA_DIRS.find((name) => segmentMatches(segments[k], name));
+  if (named) {
+    const reaches = bases.some((abs) => (k === 0 ? roots.includes(abs) : rootWithin(abs, roots, Infinity)));
+    return reaches ? dataReason(named) : '';
+  }
+  const dirs = segments.slice(0, -1);
+  const wild = k < 0 || (dirs.length > 0 && dirs.every((segment) => segment === '*' || segment === '**') &&
+    DATA_FILES.some((name) => segmentMatches(segments.at(-1), name)));
+  if (!wild) return '';
+  const levels = k < 0 || dirs.includes('**') ? Infinity : dirs.length - 1;
+  return bases.some((abs) => rootWithin(abs, roots, levels)) ? GLOB_HINT + dataReason('data') : '';
 }

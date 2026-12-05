@@ -1,6 +1,7 @@
 // 三家共用挡板（.claude/hooks/）补上的漏拦和改掉的多拦：管道删除、$PWD/~ 这类变量、多层 $( )、npx -p、\\?\ 前缀、Glob 列
 // data 里的文件名、正式实例地址的别的写法、带选项的 systemctl、Antigravity 的 TargetFile/SearchDirectory（拦或先问）；
-// 子目录下 git clean -x、tar -C、node -e 只读锁定文件、先 cd 再列目录、-Filter data、Join-Path 拼在临时目录下、浏览器里找字（放行），
+// 子目录下 git clean -x、tar -C、node -e 只读锁定文件、先 cd 再列目录、-Filter data、Join-Path 拼在临时目录下、
+// 浏览器里找字、PowerShell 只给变量赋地址、只是提到 npm run build（放行），cd 进子目录后写的 data/…（照拦），
 // 每条多拦改掉的旁边都留着该拦的写法照拦。只喂字符串或在系统临时目录里建虚构目录，不碰真的东西。
 import { test as runTest } from 'node:test';
 import assert from 'node:assert/strict';
@@ -130,6 +131,100 @@ test('多拦改掉：同一条命令里 cd 进子目录后裸写的 data 按子�
   assert.equal(bash('cd src && rm -rf data'), 'allow');
   const still = ['cd src && cd .. && rm -rf data', 'cd src || rm -rf data', 'cd 没有的目录; rm -rf data', 'cd src | ls data', 'cd src && cat data/x'];
   assert.deepEqual(decisions(still), all(still, 'deny'));
+});
+
+test('cd 进子目录后写的 data/… 照拦：程序自己换目录（git -C、env -C、-WorkingDirectory）、子壳里再 cd 的认不全', (t) => {
+  const temp = mkdtempDisposableSync(join(tmpdir(), 'erp-hooks-cd-'));
+  t.after(() => temp.remove());
+  const main = realpathSync.native(temp.path);
+  const worktree = join(main, '.claude', 'worktrees', 'w');
+  mkdirSync(join(main, 'src'));
+  mkdirSync(worktree, { recursive: true });
+  const run = shellAt(main, main);
+  const ps = (command) => verdict({ tool_name: 'PowerShell', tool_input: { command }, cwd: main }, main);
+  const bypasses = [
+    'cd src && git -C .. add -f data/erp.sqlite',
+    'cd src && env -C .. cat data/erp.sqlite',
+    'cd src && env --chdir=.. base64 data/erp.sqlite',
+    'cd src && (cd .. && cat data/erp.sqlite)',
+    'cd src && { cd ..; cat data/erp.sqlite; }',
+    'cd src && cat data/x.ts',
+  ];
+  assert.deepEqual(decisions(bypasses, run), all(bypasses, 'deny'));
+  const psBypasses = ["cd src; Start-Process cmd -WorkingDirectory .. -ArgumentList '/c type data\\erp.sqlite'", 'cd src; & { cd ..; gc data/erp.sqlite }'];
+  assert.deepEqual(decisions(psBypasses, ps), all(psBypasses, 'deny'));
+  // 工作区里：原目录的上级在主项目里，子壳里 cd .. 读到的是主项目的 data
+  const inWorktree = (command) => decision(judge(readToolCall({ tool_name: 'Bash', tool_input: { command }, cwd: worktree }, worktree), [worktree, main]));
+  assert.equal(inWorktree('cd ../../../src && (cd .. && cat data/erp.sqlite)'), 'deny');
+  assert.equal(run('cd src && cat $(git rev-parse --show-toplevel)/data/erp.sqlite'), 'deny');
+});
+
+test('多拦改掉：PowerShell 只给变量赋写死的地址、别的段也都只读的不问；有一段不是只读的（不论怎么引用变量）照问', () => {
+  const ps = (command) => tool('PowerShell', { command });
+  const fine = [
+    "$base = 'http://127.0.0.1:3001'; Write-Output $base",
+    '$note = "记一下 127.0.0.1:3001"',
+    "$base='http://127.0.0.1:3001'",
+    "$u = 'http://127.0.0.1:3001'; Write-Output $script:u",
+  ];
+  assert.deepEqual(decisions(fine, ps), all(fine, 'allow'));
+  const asks = [
+    "$base = 'http://127.0.0.1:3001'; Invoke-RestMethod \"$base/api/health\"",
+    "$u = 'http://127.0.0.1:3001'; Start-Process $u",
+    "$c = 'curl http://127.0.0.1:3001'; iex $c",
+    "$env:ERP_BASE = 'http://127.0.0.1:3001'; node x.mjs",
+    "$r = Invoke-RestMethod 'http://127.0.0.1:3001/'",
+    '$u = "http://127.0.0.1:3001/$p"',
+    "$u = 'http://127.0.0.1:3001'; Invoke-RestMethod $script:u",
+    "$u = 'http://127.0.0.1:3001'; Invoke-RestMethod ${global:u}",
+    "$u = 'http://127.0.0.1:3001'; Invoke-RestMethod (Get-Variable u -ValueOnly)",
+    "$u = 'http://127.0.0.1:3001'; Invoke-RestMethod (gv u).Value",
+    "$u = 'http://127.0.0.1:3001'; Start-Job { Invoke-RestMethod $using:u } | Receive-Job -Wait",
+  ];
+  assert.deepEqual(decisions(asks, ps), all(asks, 'ask'));
+  // Codex 把 PowerShell 也按 Bash 报：bash 里 $u = '…' 会把 $u 的值当命令跑，不放宽
+  assert.equal(bash("$base = 'http://127.0.0.1:3001'"), 'ask');
+});
+
+test('多拦改掉：构建（npm run build 这类）只在真要跑时拦；grep、echo、git log 里提到的放行，交给 sh、bash -c 跑的照拦', () => {
+  const fine = [
+    'grep -rn "npm run build" docs',
+    'echo "npm run build"',
+    'git log -S "npm run build"',
+    'cat scripts/build.mjs',
+    "cat > C:/Temp/erp-x/n.md <<'EOF'\n先 npm run build\nEOF",
+    'npx vite build --outDir C:/Temp/erp-x --emptyOutDir',
+    'echo "npm run build" > C:/Temp/erp-x/n.txt && sh C:/Temp/erp-x/other.sh',
+    'echo "npm run build" > C:/Temp/erp-x/n.txt && ./other',
+    "cat >> C:/Temp/erp-x/n.md <<'EOF'\n- `echo \"npm run build\" > b && sh b`\nEOF\necho done",
+  ];
+  assert.deepEqual(decisions(fine), all(fine, 'allow'));
+  const builds = [
+    'npm run build',
+    'echo "npm run build" | sh',
+    'bash -c "npm run build"',
+    'npx vite build',
+    'node scripts/build.mjs',
+    'T=build; npm run $T',
+    'npm run build | tee C:/Temp/erp-x/build.log',
+    'echo "npm run build" > C:/Temp/erp-x/b.sh && sh C:/Temp/erp-x/b.sh',
+    "cat > C:/Temp/erp-x/b.sh <<'EOF'\nnpm run build\nEOF\nsh C:/Temp/erp-x/b.sh",
+    "less -f +'!npm run build' README.md",
+    // 写完又拿去跑的，不看扩展名
+    'echo "npm run build" > C:/Temp/erp-x/b && sh C:/Temp/erp-x/b',
+    'echo "npm run build" > C:/Temp/erp-x/b.txt && bash C:/Temp/erp-x/b.txt',
+    'echo "npm run build" > C:/Temp/erp-x/b.txt; cat C:/Temp/erp-x/b.txt | sh',
+    // 写完直接当程序跑的、xargs -a 读出来交给 sh -c 的
+    'echo "npm run build" > b && ./b',
+    'echo "npm run build" > C:/Temp/erp-x/b; chmod +x C:/Temp/erp-x/b; C:/Temp/erp-x/b',
+    "printf '%s' \"npm run build\" > C:/Temp/erp-x/b; xargs -a C:/Temp/erp-x/b -I{} sh -c {}",
+  ];
+  assert.deepEqual(decisions(builds), all(builds, 'deny'));
+  const psBuilds = [
+    "Write-Output 'npm run build' | Out-File b.ps1; ./b.ps1",
+    "Set-Content C:/Temp/erp-x/b.txt 'npm run build'; cmd /c (gc C:/Temp/erp-x/b.txt)",
+  ];
+  for (const command of psBuilds) assert.equal(tool('PowerShell', { command }), 'deny', command);
 });
 
 test('多拦改掉：cd 到真存在的子目录后用 ; 接着的也按子目录算', (t) => {

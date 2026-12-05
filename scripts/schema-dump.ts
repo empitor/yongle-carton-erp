@@ -5,7 +5,8 @@
 // - 输出是确定的：同一份代码导出多少次都逐字节相同。不带当前时间、程序版本号、机器信息；换行一律 LF。
 //   版本记录的时间和程序版本换成固定的占位值（结构比较 describeSchema 本来就不比这两列）。
 // - 顺序：建表、索引、触发器、视图按 sqlite_schema 里的先后（就是建库时的先后）；数据的表也按这个先后，行按 rowid。
-// - 当前建表已经不是第 20 版（steps.ts 里有了升级步骤）就拒绝导出：0.9.0 发布后这份快照不许再改。
+// - 当前建表已经不是第 20 版（steps.ts 里有了升级步骤）：命令跳过这一步并说明原因，不报错、不动快照
+//   （0.9.0 发布后这份快照不许再改）；直接调 dumpSchemaSnapshot 的照旧报错。
 // 守它的测试在 modules/core/tests/schema-evolution.test.ts（“第 20 版结构快照”几条）。
 // 同一个命令还按建表生成各模块的 schema/rows.ts（见 scripts/schema-rows.ts），
 // 并导出还没有升级步骤的配置库的基线快照（tests/fixtures/config-db/，见 scripts/config-db-dump.ts）。
@@ -78,17 +79,18 @@ function tableRows(db: DatabaseSync, table: string) {
   return rows.map((row) => head + Object.values(row).map(String).join(',') + ');');
 }
 
-/** 内存里建一个空业务库，导出成第 20 版快照的全文 */
-export function dumpSchemaSnapshot() {
+/** 内存里建一个空业务库，导出成第 20 版快照的全文；当前建表已经不是第 20 版就返回不导出的理由 */
+function buildSnapshot(): { text: string } | { skipped: string } {
   const store = new Store(':memory:');
   try {
     const db = store.db;
     const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((row) => Number(row.version));
     if (versions.length !== 1 || versions[0] !== SNAPSHOT_VERSION)
-      throw new Error(
-        `当前程序新建的库是第 ${versions.join('、')} 版，不是第 ${SNAPSHOT_VERSION} 版：已经有升级步骤，不能再导出第 ${SNAPSHOT_VERSION} 版快照。` +
+      return {
+        skipped:
+          `当前程序新建的库是第 ${versions.join('、')} 版，不是第 ${SNAPSHOT_VERSION} 版：已经有升级步骤，不再导出第 ${SNAPSHOT_VERSION} 版快照。` +
           `0.9.0 发布后 tests/fixtures/schema-v20.sql 不许改，要改结构请在 modules/core/schema/steps.ts 加升级步骤。`,
-      );
+      };
     const autoVacuum = AUTO_VACUUM[pragma(db, 'auto_vacuum')];
     const applicationId = pragma(db, 'application_id');
     const objects = db
@@ -102,10 +104,26 @@ export function dumpSchemaSnapshot() {
     out.push('', 'COMMIT;', '');
     const text = out.join('\n');
     if (text.includes('\r')) throw new Error('导出的内容里有回车符（\\r），换行必须统一是 LF');
-    return text;
+    return { text };
   } finally {
     store.close();
   }
+}
+
+/** 第 20 版快照的全文；当前建表已经不是第 20 版就报错 */
+export function dumpSchemaSnapshot() {
+  const snapshot = buildSnapshot();
+  if ('skipped' in snapshot) throw new Error(snapshot.skipped);
+  return snapshot.text;
+}
+
+/** 导出第 20 版快照写到 target；当前建表已经不是第 20 版就不写，返回跳过的理由 */
+export function writeSchemaSnapshot(target: string): { written: string } | { skipped: string } {
+  const snapshot = buildSnapshot();
+  if ('skipped' in snapshot) return snapshot;
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, snapshot.text);
+  return { written: target };
 }
 
 function isMain() {
@@ -117,12 +135,10 @@ function isMain() {
 }
 
 if (isMain()) {
-  // 同一个命令先按建表生成行结构（scripts/schema-rows.ts）：0.9.0 发布后快照不再导出（下面会报错），行结构照样跟着建表走
+  // 同一个命令先按建表生成行结构（scripts/schema-rows.ts）：0.9.0 发布后快照不再导出（下面跳过），行结构照样跟着建表走
   console.log('已生成行结构：' + writeRowSchemas());
   // 配置库的基线快照（scripts/config-db-dump.ts）：只给还没有升级步骤的库导出
   for (const file of writeConfigBaselines()) console.log('已导出配置库基线快照：' + file);
-  const target = resolve(process.argv[2] ?? SNAPSHOT_FILE);
-  mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, dumpSchemaSnapshot());
-  console.log('已导出第 20 版结构快照：' + target);
+  const result = writeSchemaSnapshot(resolve(process.argv[2] ?? SNAPSHOT_FILE));
+  console.log('written' in result ? '已导出第 20 版结构快照：' + result.written : '跳过第 20 版结构快照：' + result.skipped);
 }

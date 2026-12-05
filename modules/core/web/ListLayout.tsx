@@ -56,7 +56,7 @@ export function ListSummary({
   }[];
 }) {
   return (
-    <div className="list-summary" aria-label="列表统计">
+    <div className="list-summary" role="group" aria-label="列表统计">
       {items.map((item, i) => (
         <div key={i}>
           {item.onClick ? (

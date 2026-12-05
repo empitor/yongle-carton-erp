@@ -207,6 +207,10 @@ export async function startFakeBots(options: { feishuPingSeconds?: number } = {}
     fetchImpl: clients.fetchImpl,
     WebSocketImpl: clients.WebSocketImpl,
     checkHost: async () => FAKE_PUBLIC_IP,
+    /** 已开的连接都不再读（连接半死）：不回心跳，连关闭握手也不回。之后新连上的照常。 */
+    stall: () => {
+      for (const client of wss.clients) client.pause();
+    },
     close: () =>
       new Promise<void>((done) => {
         for (const client of wss.clients) client.terminate();

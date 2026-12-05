@@ -94,6 +94,10 @@ export class FakeSocket {
     this.readyState = 3;
     this.emit('close');
   }
+  /** 替身没有关闭握手，直接断开和 close 一样 */
+  terminate() {
+    this.close();
+  }
   frame(value: unknown) {
     this.emit('message', JSON.stringify(value));
   }

@@ -254,3 +254,7 @@ button.wh-ready-more {
   margin: 0 0 var(--space-sm);
   min-height: 32px;
 }
+/* 到货明细里夹在小字中间的采购单链接：只靠颜色和周围的字分不开，加下划线 */
+.purchase-note-link {
+  text-decoration: underline;
+}

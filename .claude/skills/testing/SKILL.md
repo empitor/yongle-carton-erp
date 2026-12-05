@@ -11,15 +11,15 @@ description: 写测试、跑测试和交之前自查时照着做：点名跑哪�
 
 - **改的过程中：** 点名跑：`npm test -- tests/<大类>/<a>.test.ts tests/<大类>/<b>.test.ts`，带超时如 `timeout 180 npm test -- …`。想快就对单个目录跑 `npx eslint <目录>`。
 - **按改动挑测试：** `npm run test:related`。
-- **界面：** 改了界面跑相关的浏览器流程（如 `npm run test:ui -- production`，`--list` 看有哪些组，`a11y` 组查无障碍），全部流程发布前跑。几路同时跑时要错开端口（写法见技能 ui-check）。
+- **界面：** 改了界面跑相关的浏览器流程（如 `npm run test:ui -- production`，`--list` 看有哪些组，`a11y` 查无障碍，三组并行），全部流程发布前跑。几路同时跑时要错开端口（写法见技能 ui-check）。
 - **外壳：** 改了 `apps/` 跑 `npm run check:apps`。
 - **收尾：** 跑一次 `npm run check`。类型检查 `npx tsc --noEmit`，构建检查 `npx vite build --outDir <临时目录> --emptyOutDir`。
-- **分组并行：** `npm test` 由 `scripts/run-tests.mjs` 分组跑（默认按 CPU 数、最多 8 组，`TEST_JOBS` 可改），按上次记下的每份文件用时装箱，所以同一份文件不一定每次在同一组。怀疑互相影响用 `npm run test:isolated` 对照。测试进程的 `LOCALAPPDATA`、`ERP_CONFIG_DIR`、`XDG_CONFIG_HOME`、`DB_PATH`、`ERP_BACKUP_DIR` 都指向新建的临时目录。
+- **分组并行：** `npm test` 由 `scripts/run-tests.mjs` 分组跑（默认按 CPU 数、最多 8 组，`TEST_JOBS` 可改），按上次记下的每份文件用时装箱，所以同一份文件不一定每次在同一组；共用一份很贵的缓存的几份登记在 `SAME_SHARD`，排同一组。怀疑互相影响用 `npm run test:isolated` 对照。测试进程的 `LOCALAPPDATA`、`ERP_CONFIG_DIR`、`XDG_CONFIG_HOME`、`DB_PATH`、`ERP_BACKUP_DIR` 都指向新建的临时目录。
 - **慢测试：** 单条上限 1 秒，单独重跑计时用 `scripts/test-slow.mjs`（串行、一轮最多 6 份、最慢的先判）；服务器上跑 Linux 测试时设 `CI=1`，只报不拦。
 - **覆盖：** `npm run test:coverage` 按文件报 `server/`、`shared/` 和各模块 `server/`、`shared/`、`schema/` 的行覆盖，低于 80% 的拦下。
 - **例外登记：** 快不了、测不到的登记在 `scripts/test-exemptions.mjs` 写原因。
 - **套件与目录：** `tests/release/` 发布检查（含要起构建、打包进程的，`npm run test:release`），`tests/serial/` 串行组（启动器验收），`tests/fixtures/` 只放数据（结构快照、配置库基线快照、公开格式样例、升级样例）。主套件：只测一个模块的放 `modules/<模块>/tests/`；跨模块的放 `tests/` 下按家族分的子目录，`tests/support/` 放共享准备代码和替身，`tests/checks/` 放结构检查，`tests/flows/` 放整条链路。运行器只认 `.test.ts`、`.test.mjs`。
-- **在哪台机器上跑：** 自己的检查不放在 GitHub 上跑（那边的机器慢，靠时间的测试会误报；GitHub 自带的代码扫描照常）。Windows 在开发机上跑 `npm run check`；Linux 在服务器的打包目录里、打包之前跑测试（相关的见 `docs/运维/打包和客户端更新.md`）。界面流程 `npm run test:ui` 只在开发机上跑，各组的流程登记在 `scripts/ui-check/run.mjs`。保护钩子的四份测试（`tests/checks/claude-hooks*.test.mjs`）只在 Windows 上跑，别的系统上整份跳过（钩子只在开发机上用、按 Windows 的路径写法判断）。红了先修，不接着发布。
+- **在哪台机器上跑：** 自己的检查不放在 GitHub 上跑（那边的机器慢，靠时间的测试会误报；GitHub 自带的代码扫描照常）。Windows 在开发机上跑 `npm run check`；Linux 在服务器的打包目录里、打包之前跑测试（相关的见 `docs/运维/打包和客户端更新.md`）。界面流程 `npm run test:ui` 只在开发机上跑，各组的流程登记在 `scripts/ui-check/run.mjs`。保护钩子的五份测试（`tests/checks/claude-hooks*.test.mjs`）只在 Windows 上跑，别的系统上整份跳过（钩子只在开发机上用、按 Windows 的路径写法判断）。红了先修，不接着发布。
 - **模块的入口：** `modules/<模块>/tests/` 可以直接测本模块内部；`tests/` 下的测试、夹具和别的模块的测试只经模块出口引用（`tests/checks/module-test-entries.test.ts` 查）。结构和发布检查要直接查内部的，在同一份的 `structuralTests` 写明理由。单据视图按种类收窄用 `tests/support/read-result.ts` 的 `viewAs`。测跨模块登记时加载负责登记的模块。客户、产品、订单只读测 `sales(store)`，写和连带走 `saveBusinessRecord`；造数用 `tests/support/sales-writes.ts` 的 `salesWrites`。数发出的语句、读出的行数和看查询计划用 `tests/support/sql-reads.ts` 的 `readsOf`（异步的 `readsOfAsync`）、`planOf`。
 
 ## 测试怎么写
@@ -55,7 +55,8 @@ description: 写测试、跑测试和交之前自查时照着做：点名跑哪�
    | 改 `docs/功能/功能链路-*.md`，加改页面、地址、助手工具 | `tests/checks/feature-links-doc.test.ts` |
    | 改页面地址、导航或新增页面链接 | `tests/checks/page-hrefs.test.ts` |
    | 改助手工具、对话层 | `modules/assistant/tests/command-directory.test.ts`、`modules/assistant/tests/assistant-boundaries.test.ts` |
-   | 改前端 | `modules/core/tests/frontend-request.test.ts`、`tests/checks/ui-kit.test.ts`、`tests/checks/back-layers-registered.test.ts` |
+   | 改前端 | `modules/core/tests/frontend-request.test.ts`、`tests/checks/ui-kit.test.ts`、`tests/checks/back-layers-registered.test.ts`、`tests/checks/deletion-rules-loading.test.ts` |
+   | 改 `scripts/eslint-local-rules.mjs`、`eslint.config.js` 的规则或报错 | `tests/checks/eslint-ui-kit.test.mjs`、`tests/checks/eslint-flow-literals.test.mjs`、`tests/checks/eslint-messages.test.mjs` |
    | 改给人看的文字 | `tests/checks/field-names.test.ts`、`tests/business/display-text.test.ts`、`modules/flow/tests/flow-words.test.ts`、`modules/admin/tests/data-management-form.test.ts` |
    | 改单据字段、财务事件 | `modules/flow/tests/finance-source-contract.test.ts`、`modules/finance/tests/source-fingerprint-pinned.test.ts`、`modules/finance/tests/finance-event-columns.test.ts` |
    | 改只读窗口、业务模块 | `tests/finance/finance-facts-<组>.test.ts`、`modules/finance-facts/tests/`、`modules/finance/tests/finance-read-counts-sources.test.ts`、`modules/finance/tests/finance-read-counts-costing.test.ts`、`modules/finance/tests/finance-unsynced-reversal.test.ts` |
@@ -64,8 +65,9 @@ description: 写测试、跑测试和交之前自查时照着做：点名跑哪�
    | 改文档、改标题 | `tests/checks/doc-section-refs.test.ts` |
    | 改建表（含注释）、配置库规格、`tests/checks/module-map.ts` | 先 `npm run docs:gen`，再跑 `tests/checks/docs-generated.test.ts` |
    | 改 `AGENTS.md`、`CLAUDE.md` | `tests/checks/rule-files-length.test.ts` |
-   | 改钩子或命令审批配置 | `tests/checks/claude-hooks.test.mjs`、`tests/checks/claude-hooks-rules.test.mjs`、`tests/checks/claude-hooks-gaps.test.mjs`、`tests/checks/claude-hooks-fallback.test.mjs` |
+   | 改钩子或命令审批配置 | `tests/checks/claude-hooks.test.mjs`、`tests/checks/claude-hooks-rules.test.mjs`、`tests/checks/claude-hooks-gaps.test.mjs`、`tests/checks/claude-hooks-fallback.test.mjs`、`tests/checks/claude-hooks-reach.test.mjs` |
    | 加测试、界面流程，改例外登记 | `tests/checks/test-suites.test.mjs`、`tests/checks/ui-check-groups.test.mjs`、`tests/checks/test-exemptions-current.test.mjs` |
+   | 改 TypeScript 测试引的 `scripts/` 下 `.mjs`（要配同名 `.d.mts`，只写用到的导出） | `tests/checks/scripts-types.test.ts` |
    | 改 `scripts/linux/` | `modules/core/tests/patch-rollback.test.ts`、`tests/release/patch-and-package.test.ts`、`tests/release/maintenance.test.ts`（命令见下一步） |
    | 改 `src/` 的引用关系 | `tests/release/first-screen-size.test.ts`（命令见下一步） |
    | 收尾 | `npm run lint:ratchet`、`npm run lint:css`、`npm run knip`、`npm run dup`（都在 `npm run check` 里） |

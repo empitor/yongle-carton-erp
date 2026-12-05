@@ -91,7 +91,7 @@ function ProductCandidates({
             type="button"
             className="secondary"
             disabled={locked}
-            aria-label={'明细' + n + ' 确认产品候选 ' + c.name}
+            aria-label={'确认此候选：明细' + n + ' ' + c.name}
             onClick={() => pick({ mode: 'existing', id: p.id, version: p.version })}
           >
             确认此候选

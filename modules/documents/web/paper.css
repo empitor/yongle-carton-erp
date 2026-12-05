@@ -1,8 +1,13 @@
 /* 单据导出的版式预览（纸张、表头、签字栏） */
-.word-file-preview {
+/* 预览外面那层滚动区（PaperScroll.tsx）：只有它滚，里面的 Word 预览、表格样张都不另滚 */
+.paper-scroll {
   max-height: 65vh;
   overflow: auto;
   min-width: 0;
+}
+/* docx-preview 把每页居中摆：页面比滚动区宽时，居中会把左边挤到看不见也滚不到的地方，所以放不下时改成靠左 */
+.word-file-preview > div {
+  align-items: safe center;
 }
 .word-file-preview article {
   color: var(--paper-ink);
@@ -29,8 +34,6 @@
   background: var(--paper-bg);
   color: var(--paper-ink);
   padding: var(--space-2xl);
-  max-height: 65vh;
-  overflow: auto;
   display: flex;
   gap: var(--paper-gap);
   line-height: 1.45;
@@ -52,13 +55,7 @@
 .business-form-pages {
   display: grid;
   gap: var(--space-lg);
-  max-height: 65vh;
-  overflow: auto;
   background: var(--paper-bg);
-}
-.business-form-pages .business-form-preview {
-  max-height: none;
-  overflow: visible;
 }
 .business-form-pages .business-form-preview + .business-form-preview {
   border-top: 1px dashed var(--paper-rule);

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { SUITE_DIRS, TEST_FILE, suites, testTree } from '../../scripts/run-tests.mjs';
+import { SAME_SHARD, SUITE_DIRS, TEST_FILE, packTogether, suites, testTree } from '../../scripts/run-tests.mjs';
 
 /** 看着像测试的文件，不管后缀是不是运行器认的 */
 const looksLikeTest = (f) => /\.test\.[cm]?[jt]sx?$/.test(f);
@@ -81,4 +81,18 @@ test('运行器不认的后缀、放进测试数据目录的测试：报出来�
 test('同一个测试文件被两个套件跑：报出来', () => {
   const problems = suiteProblems(['tests/a.test.ts'], { main: ['tests/a.test.ts'], serial: ['tests/a.test.ts'], release: [] });
   assert.deepEqual(problems, ['tests/a.test.ts：同时在 main、serial 几个套件里，会跑两遍；改 scripts/run-tests.mjs 的 suites 让它只归一个']);
+});
+
+test('要排同一组的文件（SAME_SHARD）都在主套件里，一份文件只在一组里', () => {
+  const main = suites().main;
+  assert.deepEqual(SAME_SHARD.flat().filter((f) => !main.includes(f)), [], '不在主套件里（改名、删了或挪走了）：改 scripts/run-tests.mjs 的 SAME_SHARD');
+  assert.equal(new Set(SAME_SHARD.flat()).size, SAME_SHARD.flat().length, '同一份文件登记在两组里');
+});
+
+test('分组装箱：SAME_SHARD 的一组排进同一组、用时相加；只点名跑其中几份时只带这几份', () => {
+  const [a, b, c] = SAME_SHARD[0];
+  const timings = { [a]: 30, [b]: 30, [c]: 30, 'tests/x.test.ts': 50, 'tests/y.test.ts': 50 };
+  const shards = packTogether([a, b, c, 'tests/x.test.ts', 'tests/y.test.ts'], timings, 3);
+  assert.deepEqual(shards.map((s) => [s.files, s.weight]), [[[a, b, c], 90], [['tests/x.test.ts'], 50], [['tests/y.test.ts'], 50]]);
+  assert.deepEqual(packTogether([c, 'tests/x.test.ts', a], timings, 8).map((s) => s.files), [[a, c], ['tests/x.test.ts']]);
 });
