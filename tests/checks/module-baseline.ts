@@ -7,6 +7,9 @@
 // 第一次登记一条新检查才用 --init <检查名> 按现在的生成：文件已经有了、或者这份基线已经进了 main（只是被删了）都报错；分支上做一批时，合进 main 之前还能重建。
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { staleRaises, validateRaises, type ApprovedRaise } from './module-baseline-raises.js';
+
+export type { ApprovedRaise } from './module-baseline-raises.js';
 
 /** 一条不合规：module 是按哪张模块表算出来的那个模块，what 写清违反什么（不带行号） */
 export type Violation = { module: string; file: string; line: number; what: string };
@@ -102,24 +105,6 @@ export function migratedCounts(
     for (const [k, v] of Object.entries(m.to)) if (v > 0) out[k] = v;
   }
   return out;
-}
-
-/**
- * 用户批准抬高一个模块出口上限的登记（docs/架构/模块规则.md）：approved 写用户原话和日期（如“用户 2026-12-06：可以，抬到 6”）。
- * 只在主线基线里这个模块还小于 to 时生效，把这个模块的有效上限当成 to；合进主线（基线已 >= to）后自动失效。
- */
-export type ApprovedRaise = { readonly module: string; readonly to: number; readonly approved: string };
-
-/** 核对批准登记自身合法：approved 不能空，一个模块只许一条，不和迁移表同一模块重叠 */
-function validateRaises(raises: readonly ApprovedRaise[], migrations: readonly ExportMigration[]) {
-  const migrated = new Set(migrations.flatMap((m) => [...Object.keys(m.from), ...Object.keys(m.to)]));
-  const seen = new Set<string>();
-  for (const r of raises) {
-    if (!r.approved.trim()) throw new Error('批准抬上限的 ' + r.module + ' 没写用户原话（approved 不能空）');
-    if (seen.has(r.module)) throw new Error('批准抬上限里模块 ' + r.module + ' 出现了不止一次，每家只许一条');
-    if (migrated.has(r.module)) throw new Error('批准抬上限的 ' + r.module + ' 也在出口迁移里，同一个模块只许走一条');
-    seen.add(r.module);
-  }
 }
 
 /** 主线基线换算成有效上限：先按迁移表换算，再按批准登记把还小于 to 的模块抬到 to */
@@ -362,7 +347,7 @@ export function migratedCeiling(
   return out;
 }
 
-/** 工作区的基线不许比主线上登记过的宽：不加新键、同一个键条数不涨、出口个数不涨（防止连基线一起改大） */
+/** 工作区的基线不许比主线上登记过的宽：不加新键、同一个键条数不涨、出口个数不涨（防止连基线一起改大）；批准抬上限过期的也报 */
 export function trustedProblems(
   check: string,
   working: Baseline,
@@ -371,7 +356,7 @@ export function trustedProblems(
   raises: readonly ApprovedRaise[] = [],
 ): string[] {
   if (!trusted.length) return [baselinePath(check) + '：找不到 main，没法和主线上登记的基线比'];
-  return trusted.flatMap((t) => {
+  const perMain = trusted.flatMap((t) => {
     if (t.state === 'absent') return [];
     if (t.state === 'unreadable') return [unreadable(check, t)];
     const fresh = compareEntries(working.entries, t.baseline.entries).fresh;
@@ -381,6 +366,7 @@ export function trustedProblems(
       ...grown.map((s) => '出口个数比 ' + t.ref + ' 里登记的大：' + s + '。只许变小'),
     ];
   });
+  return [...perMain, ...staleRaises(trusted, raises)];
 }
 
 /** 只改小的新基线：每个键取现在和基线里条数少的那个（行号用现在的），不加新键；counts 逐模块取工作区已有上限、主线上限与现在三者中最小的，绝不把已收窄的调大 */
