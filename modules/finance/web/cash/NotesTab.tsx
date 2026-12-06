@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { col, mon, type Col } from '../../../core/web/index';
+import { type Col } from '../../../core/web/index';
 import { noteKind, noteKinds, noteStatusName } from './shared';
 import NotePanel, { type NoteRow } from './NotePanel';
 import { today } from '../../../core/shared/index';
 import { type HeadFn } from '../layout';
-import { FinList } from '../table';
+import { FinList, col, mon } from '../table';
 import { useDetailRow } from '../detail';
 import { FormDialog } from '../FormDialog';
 import { useFinPerms } from '../fin-api';

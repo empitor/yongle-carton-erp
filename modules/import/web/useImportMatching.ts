@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { errorMessage } from '../../core/shared/index';
+import { errorMessage, nameKey } from '../../core/shared/index';
 import { productFitsCustomer, productsForCustomer } from '../../sales/shared/index.js';
 import {
   blocksNewProduct,
-  importNameKey,
   invalidateImportMapping,
   productCandidatesForLine,
   productMatchKey,
@@ -113,7 +112,7 @@ function useCustomerResolution(matches: ImportMatchData | null, draft: OrderDraf
     revision = workspace.revision;
   return useMemo(() => {
     if (!matches) return null;
-    return matches.revision === revision && importNameKey(buyer) === importNameKey(savedBuyer)
+    return matches.revision === revision && nameKey(buyer) === nameKey(savedBuyer)
       ? matches.customerResolution
       : resolveCustomerCandidates(matches.customerRecords, buyer);
   }, [matches, buyer, savedBuyer, revision]);

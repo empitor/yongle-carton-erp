@@ -1,7 +1,7 @@
-import { yuan, col } from '../../../core/web/index';
+import { yuan } from '../../../core/web/index';
 import { missingAmountName, type financeMetricNames } from '../../shared/index';
 import { exportHref, type FinData } from '../fin-api';
-import { FinList } from '../table';
+import { FinList, col } from '../table';
 import { listMonthlyDetail } from './overview-api';
 import { FinSection, ExportLink } from '../layout';
 import { FlowStatus } from '../status';

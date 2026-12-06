@@ -1,13 +1,15 @@
 // 共用层放什么（判定在 module-shared-sides.ts，规则见 docs/架构/插座.md“共用层放什么”）。
 // - 拦什么：shared-one-side：各模块 shared/ 里只有服务端或只有前端用的名字（算上经共用层别的文件转用的，出口里外都算），
 //   没有导出名字、只有一端引的共用层文件；
-//   core-shared-owner：基础三个出口（modules/core/{shared,server,web}/index.ts）里基础以外只有一家业务模块在用的名字，几家在用的
-//   合成件（export * as 合成的、成员都是别的声明或函数的对象常量）里只有一家在用的成员。都带基线，只许变少（core-shared-owner 清零了，不许再有）。
-// - 为什么：共用层只放两端都要的插座和全站标准，一家的东西放回那一家，重写一个模块才不牵动别人。
+//   core-shared-owner：基础三个出口（modules/core/{shared,server,web}/index.ts）里基础以外只有一家业务模块在用的名字、
+//   合成件（export * as 合成的、成员都是别的声明或函数的对象常量）一律按成员算，只有一家在用的成员；业务模块里基础名字的写法
+//   认得的才算用量、认不出的报“写法认不出”（转出、换名或存进别处再转、合成件整个用和下标取……放行名单见 module-core-forms.ts 开头）。
+//   都带基线，只许变少（core-shared-owner 清零了，不许再有）。
+// - 为什么：共用层只放两端都要的插座和全站标准，一家的东西放回那一家，重写一个模块才不牵动别人；转手不算用，经转手处引的用量看不见。
 // - 被拦了先想什么办法：只有一端用的放回那个模块的 server/ 或 web/；只有一家用的基础名字、合成件成员搬进那一家（服务端到 server/、
-//   前端到 web/，两端都用才进 shared/）。
-// - 例外登记在哪：确实是只有一家在用的全站标准登记在 module-shared-sides.ts 的 coreStandards 写理由（登记了却已不是
-//   “只有一家在用”的报过期）；插座类型要 typeof 的只有一端用的值登记在 socketContracts（不合条件的报过期）；别的没有例外清单，现在就有的记在 module-baseline/shared-one-side.json、core-shared-owner.json。
+//   前端到 web/，两端都用才进 shared/）；转出、换名再转基础名字的删掉转手，用的地方直接 import { X } 从基础出口引了点名或点成员。
+// - 例外登记在哪：确实是只有一家在用的全站标准登记在 module-shared-sides.ts 的 coreStandards 写理由（合成件按成员登记；登记了却已不是
+//   “只有一家在用”的、整个登记合成件的报过期）；插座类型要 typeof 的只有一端用的值登记在 socketContracts（不合条件的报过期）；别的没有例外清单，现在就有的记在 module-baseline/shared-one-side.json、core-shared-owner.json。
 import assert from 'node:assert/strict';
 import { posix } from 'node:path';
 import { test } from 'node:test';
@@ -242,14 +244,13 @@ const coreSides = {
     'dataTable.admin;',
     'const { looseKey } = nameKeys;',
   ].join('\n'),
-  // 整个传出去的（看不出取了哪个成员）算全部成员都用了
   'modules/flow/server/sample.ts': [
     "import { serverTwo, deletedRecords, dataTable, nameKeys } from '../../core/server/index.js';",
     'deletedRecords.among();',
     'dataTable.staff;',
-    'keep(nameKeys);',
+    'type Key = typeof nameKeys.duplicateKey;',
   ].join('\n'),
-  'modules/lifecycle/server/sample.ts': "import { deletedRecords } from '../../core/server/index.js';\ndeletedRecords['remember']();",
+  'modules/lifecycle/server/sample.ts': "import { deletedRecords } from '../../core/server/index.js';\nconst { remember: keep } = deletedRecords;\nkeep();",
   'modules/sales/web/Sample.tsx': [
     "import { moneyKit, RecordKit } from '../../core/web/index';",
     'moneyKit.costYuan;',
@@ -263,7 +264,7 @@ const coreSides = {
   'tests/business/sample.test.ts': "import { moneyKit } from '../../modules/core/web/index';\nmoneyKit.linePrice;",
 };
 
-test('core-shared-owner：基础服务端、前端出口也查；合成件按成员算（X.a、X[\'a\']、解构，整个传出去算全部），只有一家在用的成员报', () => {
+test('core-shared-owner：基础服务端、前端出口也查；合成件按成员算（X.a、typeof X.a、换名解构），只有一家在用的成员报', () => {
   const found = coreOwnerViolations(project(coreSides), []);
   assert.deepEqual(
     found.map((v) => [v.module, v.file, v.what]),
@@ -272,12 +273,13 @@ test('core-shared-owner：基础服务端、前端出口也查；合成件按成
       ['客户产品订单', CORE_SERVER, '基础以外只有 客户产品订单 在用 deletedRecords.has'],
       ['删除归档', CORE_SERVER, '基础以外只有 删除归档 在用 deletedRecords.remember'],
       ['单据流转', CORE_SERVER, '基础以外只有 单据流转 在用 nameKeys.duplicateKey'],
+      ['客户产品订单', CORE_SERVER, '基础以外只有 客户产品订单 在用 nameKeys.looseKey'],
       ['客户产品订单', CORE_SERVER, '基础以外只有 客户产品订单 在用 serverOne'],
       ['单据流转', CORE_WEB, '基础以外只有 单据流转 在用 RecordKit.useCatalog'],
       ['客户产品订单', CORE_WEB, '基础以外只有 客户产品订单 在用 moneyKit.costYuan'],
     ],
   );
-  assert.deepEqual(found.map((v) => v.line), [2, 2, 2, 3, 1, 2, 1]);
+  assert.deepEqual(found.map((v) => v.line), [2, 2, 2, 3, 3, 1, 2, 1]);
 });
 
 test('core-shared-owner：成员也能登记成全站标准；登记的成员已不是只有一家在用的报过期', () => {
@@ -291,6 +293,163 @@ test('core-shared-owner：成员也能登记成全站标准；登记的成员已
     'moneyKit.amountText：已经不是只有一家在用，从 coreStandards 删掉这条登记',
     'RecordKit.gone：基础的出口已经不导出它，从 coreStandards 删掉这条登记',
   ]);
+});
+
+// 只有一家在用的合成件：原来只报整个名字、整个登记以后成员就不查了，往里新加只有这一家用的成员永远报不出来
+const soloComposite = {
+  [CORE]: '',
+  [CORE_SERVER]: '',
+  [CORE_WEB]: "export { RecordKit } from './record-kit';",
+  'modules/core/web/record-kit.ts': 'const a = 1, b = 2, c = 3;\nexport const RecordKit = { a, b, c };',
+  'modules/sales/web/Sample.tsx': "import { RecordKit } from '../../core/web/index';\nRecordKit.a;\nRecordKit.b;",
+};
+
+test('core-shared-owner：合成件一律按成员报、按成员登记，只有一家在用的合成件也是；整个合成件登记报过期', () => {
+  const standards = [
+    { name: 'RecordKit', why: '样例' },
+    { name: 'RecordKit.a', why: '样例' },
+  ];
+  assert.deepEqual(
+    coreOwnerViolations(project(soloComposite), standards).map((v) => v.what),
+    ['基础以外只有 客户产品订单 在用 RecordKit.b'],
+  );
+  assert.deepEqual(staleStandards(project(soloComposite), standards), [
+    'RecordKit：是合成件，整个登记会盖住以后新加进来的成员，改成按成员登记（RecordKit.成员）',
+  ]);
+});
+
+// 本家文件转出基础的名字、本家别的文件从那里引：转手不算用，用量就藏起来了（原来 soloHelper 只有客户产品订单在用也报不出）
+const coreForward = {
+  [CORE]: '',
+  [CORE_SERVER]: '',
+  [CORE_WEB]: "export { RecordKit } from './record-kit';\nexport { soloHelper } from './solo';",
+  'modules/core/web/record-kit.ts': 'const a = 1, b = 2;\nexport const RecordKit = { a, b };',
+  'modules/core/web/solo.ts': 'export const soloHelper = 1;',
+  'modules/flow/web/Sample.tsx': "import { RecordKit } from '../../core/web/index';\nRecordKit.a;\nRecordKit.b;",
+  'modules/operations/web/Sample.tsx': "import { RecordKit } from '../../core/web/index';\nRecordKit.a;\nRecordKit.b;",
+  'modules/sales/web/kit.ts': "// 转手\nexport { RecordKit, soloHelper } from '../../core/web/index';",
+  'modules/sales/web/Sample.tsx': "import { RecordKit, soloHelper } from './kit';\nRecordKit.b;\nsoloHelper;",
+  // 装配不算家（业务模块也不许从装配引），转出不报
+  'src/kit.ts': "export { soloHelper } from '../modules/core/web/index';",
+};
+
+test('core-shared-owner：业务模块转出基础的名字（export … from 基础）一律报', () => {
+  assert.deepEqual(
+    coreOwnerViolations(project(coreForward), []).map((v) => [v.module, v.file, v.line, v.what]),
+    [['客户产品订单', 'modules/sales/web/kit.ts', 2, '客户产品订单 转出基础的 RecordKit、soloHelper（要用直接从基础的出口引）']],
+  );
+});
+
+// 基础名字的写法认得的才算用量、认不出的报：helper 函数、TABLE 对照表、LIMIT 常数、Shape 类型、kit 合成件
+const FORMS = "import { helper, TABLE, kit, type Shape } from '../../core/server/index.js';\n";
+const ASIDE = '（要用的地方直接从基础的出口引）';
+const ONLY = '（基础的名字只认 import { X } from 基础的出口）';
+const WHOLE = '整个拿来用（只认 kit.成员 和 const { 成员 } = kit）';
+const formSamples: Record<string, string> = {
+  'ns.ts': "import * as core from '../../core/server/index.js';\ncore.helper();",
+  'default.ts': "import core from '../../core/server/index.js';",
+  'dynamic.ts': "export const load = () => import('../../core/server/index.js');",
+  'require.ts': "const core = require('../../core/server/index.js');",
+  'equals-alias.ts': FORMS + 'export import run = kit.a;',
+  'import-type.ts': "export type H = import('../../core/server/index.js').Shape;",
+  'forward.ts': "export * from '../../core/server/index.js';",
+  'export-named.ts': FORMS + 'export { helper };',
+  'export-default.ts': FORMS + 'export default TABLE;',
+  'alias.ts': FORMS + 'export const run = helper;\nexport type Same = Shape;',
+  'packed.ts': FORMS + 'export const tools = { helper, list: [TABLE] };\nconst k = TABLE as object;\nexport { k };',
+  'returns.ts': FORMS + 'export const get = () => TABLE;\nexport const api = { run: () => helper, table() { return TABLE; } };',
+  'assign.ts': FORMS + 'export const box: Record<string, unknown> = {};\nbox.run = helper;\nglobalThis.table = TABLE;\nexport function install(to: Record<string, unknown>) {\n  to.a = kit.a;\n}',
+  'unwrap.ts': FORMS + "const t = { table: TABLE };\nexport const again = t.table;\nexport const pick = (k: 'table') => t[k];\nconst { table: h } = t;\nexport { h };",
+  'static.ts': FORMS + 'export class Tools {\n  static run = helper;\n  own = helper;\n}',
+  'whole.ts': FORMS + "keep(kit);\nconst all = { ...kit };\nkit['a']();\nconst { a, ...rest } = kit;",
+  'more.ts': FORMS + "export const byKey = new Map([['h', helper]]);\nexport let late: unknown;\nlate ??= helper;\nexport const { a: first } = kit;",
+  // 按文字筛时也不能放过：原样装起来的调用、await、yield 交出去，换名的句首正好落在截取的一段开头
+  'frozen.ts': FORMS + 'export const frozen = Object.freeze(TABLE);',
+  'awaited.ts': FORMS + 'export const wait = async () => await helper;',
+  'yielded.ts': FORMS + 'export function* each() {\n  yield TABLE;\n}',
+  'padded.ts': FORMS + 'export const padded: ' + 'T'.repeat(283) + ' = helper;',
+  // 像注释的代码：行内块注释后面、字符串里的 //、以 * 开头的续行
+  'comments.ts': FORMS + "/* 注 */ export const run = helper;\nconst note = 'a // b'; export const again = TABLE;\nexport const odd = 0\n  * 1 || helper;\n// 注释里的 helper、TABLE 不算",
+  // 认得的：调用、new、类型、取成员、按键取值、运算、当参数、本地换名和解构、常数、本类字段、本地对象、函数返回的新对象
+  'allowed.ts': [
+    "import { helper, TABLE, LIMIT, kit, type Shape } from '../../core/server/index.js';",
+    "import { z } from 'zod';",
+    'helper();',
+    'new Thing(helper);',
+    "const v: Shape = { a: TABLE.a.length + LIMIT + TABLE['a'].length };",
+    'const schema = z.object({ run: z.custom(helper), a: z.literal(TABLE.a) });',
+    'const local = helper;',
+    'local();',
+    'const { a, b: second } = kit;',
+    'kit.b(a, second);',
+    'type Local = Shape;',
+    'export const cfg = { limit: LIMIT };',
+    'class Own {\n  x = helper;\n  constructor() {\n    this.y = TABLE;\n  }\n}',
+    'const box: Record<string, unknown> = {};',
+    'box.table = TABLE;',
+    'export function build() {\n  return { run: helper, list: [TABLE] };\n}',
+    'const frozen = Object.freeze({ helper });',
+    'frozen.helper();',
+    'export async function load() {\n  return await helper();\n}',
+  ].join('\n'),
+};
+const formProject = {
+  [CORE]: '',
+  [CORE_WEB]: '',
+  [CORE_SERVER]: "export { helper, TABLE, LIMIT, type Shape } from './kit/parts.js';\nexport * as kit from './kit/members.js';",
+  'modules/core/server/kit/parts.ts': "export const helper = () => 1;\nexport const TABLE = { a: '甲' };\nexport const LIMIT = 5;\nexport type Shape = { a: number };",
+  'modules/core/server/kit/members.ts': 'export const a = () => 1;\nexport const b = () => 2;',
+  ...Object.fromEntries(Object.entries(formSamples).map(([name, text]) => ['modules/sales/server/' + name, text])),
+  // 认不出的写法不算用量：单据流转只经 import * as 用 helper，helper 仍是只有客户产品订单在用
+  'modules/flow/server/ns.ts': "import * as core from '../../core/server/index.js';\ncore.helper();",
+};
+
+test('core-shared-owner：基础的名字只认 import { X } 后点名、点成员等几种写法；转出、换名或存进别处再转、合成件整个用和下标取都报“写法认不出”，也不算用量', () => {
+  const found = coreOwnerViolations(project(formProject), []);
+  const forms = found.filter((v) => !v.what.startsWith('基础以外只有')).map((v) => [v.file.replace(/^modules\/\w+\/server\//, ''), v.line, v.what]);
+  const pass = (label: string) => '写法认不出：' + label;
+  assert.deepEqual(forms.sort((x, y) => String(x[0]).localeCompare(String(y[0])) || Number(x[1]) - Number(y[1]) || String(x[2]).localeCompare(String(y[2]))), [
+    ['alias.ts', 2, pass('helper 换名或存进 run 再转出' + ASIDE)],
+    ['alias.ts', 3, pass('Shape 换名或存进 Same 再转出' + ASIDE)],
+    ['assign.ts', 3, pass('helper 赋给别处（box.run = helper）')],
+    ['assign.ts', 4, pass('TABLE 赋给别处（globalThis.table = TABLE）')],
+    ['assign.ts', 6, pass('kit.a 赋给别处（to.a = kit.a）')],
+    ['awaited.ts', 2, pass('helper 由转出的函数原样交出去' + ASIDE)],
+    ['comments.ts', 2, pass('helper 换名或存进 run 再转出' + ASIDE)],
+    ['comments.ts', 3, pass('TABLE 换名或存进 again 再转出' + ASIDE)],
+    ['comments.ts', 4, pass('helper 换名或存进 odd 再转出' + ASIDE)],
+    ['default.ts', 1, pass("import core from '../../core/server/index.js';" + ONLY)],
+    ['dynamic.ts', 1, pass("import('../../core/server/index.js')" + ONLY)],
+    ['equals-alias.ts', 2, pass('kit.a 换名或存进 run 再转出' + ASIDE)],
+    ['export-default.ts', 2, pass('TABLE 转出去了' + ASIDE)],
+    ['export-named.ts', 2, pass('helper 转出去了' + ASIDE)],
+    ['forward.ts', 1, "客户产品订单 转出基础的 export * from '../../core/server/index.js';（要用直接从基础的出口引）"],
+    ['frozen.ts', 2, pass('TABLE 换名或存进 frozen 再转出' + ASIDE)],
+    ['import-type.ts', 1, pass("import('../../core/server/index.js').Shape" + ONLY)],
+    ['more.ts', 2, pass('helper 换名或存进 byKey 再转出' + ASIDE)],
+    ['more.ts', 4, pass('helper 赋给别处（late ??= helper）')],
+    ['more.ts', 5, pass('kit.a 换名或存进 first 再转出' + ASIDE)],
+    ['ns.ts', 1, pass("import * as core from '../../core/server/index.js';" + ONLY)],
+    ['ns.ts', 1, pass("import * as core from '../../core/server/index.js';" + ONLY)],
+    ['packed.ts', 2, pass('helper 换名或存进 tools 再转出' + ASIDE)],
+    ['packed.ts', 2, pass('TABLE 换名或存进 tools 再转出' + ASIDE)],
+    ['packed.ts', 3, pass('TABLE 换名或存进 k 再转出' + ASIDE)],
+    ['padded.ts', 2, pass('helper 换名或存进 padded 再转出' + ASIDE)],
+    ['require.ts', 1, pass("require('../../core/server/index.js')" + ONLY)],
+    ['returns.ts', 2, pass('TABLE 由转出的函数原样交出去' + ASIDE)],
+    ['returns.ts', 3, pass('helper 由转出的函数原样交出去' + ASIDE)],
+    ['returns.ts', 3, pass('TABLE 由转出的函数原样交出去' + ASIDE)],
+    ['static.ts', 3, pass('helper 换名或存进 Tools.run 再转出' + ASIDE)],
+    ['unwrap.ts', 3, pass('TABLE 换名或存进 again 再转出' + ASIDE)],
+    ['unwrap.ts', 4, pass('TABLE 由转出的函数原样交出去' + ASIDE)],
+    ['unwrap.ts', 5, pass('TABLE 换名或存进 h 再转出' + ASIDE)],
+    ['whole.ts', 2, pass('合成件 kit ' + WHOLE)],
+    ['whole.ts', 3, pass('合成件 kit ' + WHOLE)],
+    ['whole.ts', 4, pass('合成件 kit ' + WHOLE)],
+    ['whole.ts', 5, pass('合成件 kit ' + WHOLE)],
+    ['yielded.ts', 2, pass('TABLE 由转出的函数原样交出去' + ASIDE)],
+  ]);
+  assert.ok(found.some((v) => v.what === '基础以外只有 客户产品订单 在用 helper'));
 });
 
 /** 两条共用一份真实项目的取数（最贵的是解析全部模块源码） */

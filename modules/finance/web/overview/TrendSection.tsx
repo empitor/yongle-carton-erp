@@ -1,7 +1,7 @@
-import { yuan, DataTable, col, mon } from '../../../core/web/index';
+import { yuan, DataTable } from '../../../core/web/index';
 import { fieldRegistry } from '../../../core/shared/index';
 import { FinSection } from '../layout';
-import { FIN_TABLE } from '../table';
+import { FIN_TABLE, col, mon } from '../table';
 import { useFinRead, type FinData } from '../fin-api';
 
 /** 一个月的经营数 */

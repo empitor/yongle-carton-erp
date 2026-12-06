@@ -1,8 +1,8 @@
 import { isFlowKind } from '../../flow/shared/index.js';
 import { flowWebForAdmin } from '../../flow/web/index';
-import { orderTaxModes, productsForCustomer, salesFields, salesSharedForAdmin } from '../../sales/shared/index.js';
+import { productsForCustomer, salesFields, salesSharedForAdmin } from '../../sales/shared/index.js';
 import { codeNames, operationsFieldReferences, purchaseBusinessStatuses, purchaseDisplay } from '../../operations/shared/index.js';
-import { FINISHED_UNIT, MAX_TAX_PERCENT, RAW_UNIT, type ApiJson } from '../../core/shared/index';
+import { FINISHED_UNIT, MAX_TAX_PERCENT, RAW_UNIT, currencyNames, priceBasisNames, taxModes, type ApiJson } from '../../core/shared/index';
 import { type FieldKit, moneyKit } from '../../core/web/index';
 import type { RecordRefs, RefOption } from './record-refs';
 import type { JsonObject, ManagedRecord } from './record-types';
@@ -73,10 +73,19 @@ const orderStatuses: string[] = [...salesSharedForAdmin.statuses],
 /** 单据“待核对”的叫法按单据种类查（生产任务没有）；按模块名查，不是单据的查不到 */
 const pendingNames: Partial<Record<string, string>> = flowWebForAdmin.pendingLabels;
 /** 含税口径：值就是叫法 */
-const taxModeNames: Record<string, string> = Object.fromEntries(orderTaxModes.map((m) => [m, m]));
-/** 存代码的字段下拉里显示的字：和修改历史同一张（modules/operations/shared/record-choice-names.ts 的 codeNames），另加含税口径 */
+const taxModeNames: Record<string, string> = Object.fromEntries(taxModes.map((m) => [m, m]));
+/**
+ * 存代码的字段下拉里显示的字：和修改历史同一套（modules/operations/shared/record-choice-names.ts 的 codeNames 并上基础的
+ * 计价方式、币种），另加含税口径
+ */
+const choiceTables: Record<string, Readonly<Record<string, string>>> = {
+  ...codeNames,
+  priceBasis: priceBasisNames,
+  currency: currencyNames,
+  taxMode: taxModeNames,
+};
 const choiceNames = (key: string): Readonly<Record<string, string>> | undefined =>
-  key === 'taxMode' ? taxModeNames : Object.hasOwn(codeNames, key) ? codeNames[key] : undefined;
+  Object.hasOwn(choiceTables, key) ? choiceTables[key] : undefined;
 
 /** 状态下拉：订单原样，采购单用 purchaseStatusLabel，单据按单据种类叫（和页面上同一套词） */
 function statusChoices(module: string): { values: string[]; label: (v: string) => string } {

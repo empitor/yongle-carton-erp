@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Listed, Order } from '../../sales/shared/index.js';
-import { errorMessage } from '../../core/shared/index';
-import { canViewFinance, listen, useAuthState, useSlots, type Slots } from '../../core/web/index';
+import { errorMessage, financeViewer } from '../../core/shared/index';
+import { listen, useAuthState, useSlots, type Slots } from '../../core/web/index';
 import { TODAY_SHOWN } from './today-groups';
 import { salesWebForOverview } from '../../sales/web/index';
 import { loadToday } from './overview-api';
@@ -51,7 +51,7 @@ export function useTodayData() {
   }, [load]);
   // 到期应收应付：只有能看财务的账号才去取（业务员、只读账号不发这个请求，免得控制台一条 403），其他账号右栏不显示这一块。
   // 登录状态读到以后才知道有没有财务权限，所以单独取、跟着权限变。
-  const canSeeFinance = canViewFinance(auth);
+  const canSeeFinance = financeViewer(auth?.actor);
   useEffect(() => {
     if (!canSeeFinance || !finance) {
       setDueRows([]);

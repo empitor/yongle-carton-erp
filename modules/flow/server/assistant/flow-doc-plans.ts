@@ -10,11 +10,12 @@ import { UNDO_REASON_MAX_LENGTH } from '../../shared/flow-requests.js';
 import { assistantProductionCompletionSchema } from './completion-schema.js';
 import { updateDocumentInfo } from '../correction/document-info.js';
 import { ProductionCompletion } from '../production/batch-completion.js';
-import { type ToolContext, flowOf } from './context.js';
+import { flowOf } from './context.js';
 import { toolKit } from '../../../core/server/index.js';
 import { stockReads } from '../documents/stock-window.js';
 const { positive } = toolKit;
 type ToolPlan = toolKit.ToolPlan;
+type ToolContext = toolKit.ToolContext;
 
 /** 取消、冲销的原因最多几个字和页面取消、撤销同一个上限（UNDO_REASON_MAX_LENGTH） */
 export const reasonSchema = z.strictObject({ id: positive, reason: z.string().trim().min(1).max(UNDO_REASON_MAX_LENGTH) });

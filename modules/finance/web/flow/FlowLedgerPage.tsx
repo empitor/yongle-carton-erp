@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { pageParams } from '../../../core/shared/index';
-import { PageHeading, SelectionBar, yuan, col, type Col, pageKit } from '../../../core/web/index';
+import { PageHeading, SelectionBar, yuan, type Col, pageKit } from '../../../core/web/index';
 import { missingAmountName } from '../../shared/index';
 import { useEnable } from '../enable';
 import TaxBatchDialog from './TaxBatchDialog';
 import { PeriodInput } from '../layout';
-import { FinList } from '../table';
+import { FinList, col } from '../table';
 import { FlowStatus } from '../status';
 import { documentName, metricNames, sourceMonthName } from '../labels';
 import { exportHref, useFinPerms, useFinRead } from '../fin-api';

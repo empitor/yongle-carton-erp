@@ -1,6 +1,6 @@
 // 对外接口：别的模块只能从这里引用这个模块
 import './page-routes.js';
-export { CUSTOMER_NAME_MAX, closedOrder, customerSchema, deliverableOrder, displayOrderStatuses, effectiveOrder, orderDisplayStatus, orderSchema, orderTaxModes, productSchema, uncountedOrderStatuses } from './domain.js';
+export { CUSTOMER_NAME_MAX, closedOrder, customerSchema, deliverableOrder, displayOrderStatuses, effectiveOrder, orderDisplayStatus, orderSchema, productSchema, uncountedOrderStatuses } from './domain.js';
 export type { Customer, CustomerInput, CustomerSite, CustomerSiteInput, OrderInput, PlannedOrderInput, Product, ProductInput } from './domain.js';
 export { sameSpecification } from './specification.js';
 export { salesFields } from './field-names.js';

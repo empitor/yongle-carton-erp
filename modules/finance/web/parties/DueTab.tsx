@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { FormMessage, ListSummary, yuan, loadingText, DataTable, col, mon, type Col } from '../../../core/web/index';
+import { FormMessage, ListSummary, yuan, loadingText, DataTable, type Col } from '../../../core/web/index';
 import { percentOf } from '../percent';
 import { type Kind, kindWord } from './shared';
 import { MAX_PAGE_SIZE, today, fieldRegistry } from '../../../core/shared/index';
 import { FinSection, type HeadFn } from '../layout';
-import { FinList, FIN_TABLE } from '../table';
+import { FinList, FIN_TABLE, col, mon } from '../table';
 import { useFinRead, type FinData } from '../fin-api';
 import { listDiscountOpportunities } from './parties-api';
 

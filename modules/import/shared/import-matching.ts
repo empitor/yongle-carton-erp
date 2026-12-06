@@ -6,9 +6,7 @@ import type { ImportMapping, MappingInvalidations } from './import-mapping.js';
 import type { OrderDraft } from './order-draft.js';
 import { nameKey } from '../../core/shared/index.js';
 
-/** 识别结果对应客户、产品时比名字用的键（modules/core/shared/name-keys.ts 的 nameKey） */
-export const importNameKey = nameKey;
-const specKey = (s: string) => importNameKey(s).replace(/[x*]/g, '×');
+const specKey = (s: string) => nameKey(s).replace(/[x*]/g, '×');
 /** 两段文字有多像（0 到 1）。用来发现错别字和少字，只用于列候选，不单凭它自动合并。 */
 export function nameSimilarity(a: string, b: string) {
   // 名字里的数字不同（1厂和2厂、甲1和甲3）基本就是两个不同的档案，再像也不算
@@ -53,15 +51,15 @@ export function resolveCustomerCandidates(
     address,
     archived,
   }));
-  const key = importNameKey(name);
+  const key = nameKey(name);
   // 去掉公司后缀、括号、盖章字样后的名字。这些相同就是同一家。
   const similar = (s: string) =>
-    importNameKey(s)
+    nameKey(s)
       .replace(/有限责任公司|有限公司|公司/g, '')
       .replace(/盖章|公章/g, '')
       .replace(/[()]/g, '');
   const exact = records.filter(
-    (c) => !!key && (importNameKey(c.name) === key || historyIds.includes(c.id)),
+    (c) => !!key && (nameKey(c.name) === key || historyIds.includes(c.id)),
   );
   const fuzzy = records.filter((c) => {
     const a = similar(c.name),
@@ -200,7 +198,7 @@ const requiredAttributes = [
 ] as const;
 /** 名称、料号对不对得上：同名、名称互相包含、名称很像、客户料号一致 */
 function identityMatch({ f, name }: LineFacts, p: Product) {
-  const pName = importNameKey(p.name);
+  const pName = nameKey(p.name);
   const sameName = !!name && pName === name;
   const contained =
     !sameName && Math.min(name.length, pName.length) >= MIN_CONTAINED && (name.includes(pName) || pName.includes(name));
@@ -208,7 +206,7 @@ function identityMatch({ f, name }: LineFacts, p: Product) {
   const sameCode =
     !!f.productCode.value &&
     !!p.customerProductCode &&
-    importNameKey(p.customerProductCode) === importNameKey(f.productCode.value);
+    nameKey(p.customerProductCode) === nameKey(f.productCode.value);
   return { pName, sameName, contained, close, sameCode };
 }
 /** 单位都明确：按换算后的尺寸逐边比，交回三边是否都一致 */
@@ -281,11 +279,11 @@ function attributeNotes(f: Line['fields'], p: Product, notes: Notes) {
     const raw = f[field].value || '',
       value = field === 'productCode' ? p.customerProductCode : p[field];
     if (!raw || !value) continue;
-    if (importNameKey(raw) !== importNameKey(value)) notes.conflicts.push(label + '不一致');
+    if (nameKey(raw) !== nameKey(value)) notes.conflicts.push(label + '不一致');
     else notes.reasons.push(label + '一致');
   }
   // 加工要求每份订单写法都不一样，不影响是不是同一个产品
-  if (f.requirements.value && p.requirements && importNameKey(f.requirements.value) !== importNameKey(p.requirements))
+  if (f.requirements.value && p.requirements && nameKey(f.requirements.value) !== nameKey(p.requirements))
     notes.reasons.push('加工要求和档案写法不同，不影响对应');
 }
 /** 一个产品档案能不能作这一行的候选，能的话列出理由、冲突、缺什么 */
@@ -336,7 +334,7 @@ export function productCandidatesForLine(
   const facts: LineFacts = {
     f: line.fields,
     dims: lineDimensions(line),
-    name: importNameKey(line.fields.productName.value || ''),
+    name: nameKey(line.fields.productName.value || ''),
   };
   const scoped = customerId === undefined ? products : productsForCustomer(products, customerId);
   return (
@@ -359,15 +357,15 @@ export function productMatchKey(line: Line) {
   const f = line.fields,
     dims = lineDimensions(line);
   return JSON.stringify([
-    importNameKey(f.productName.value || ''),
+    nameKey(f.productName.value || ''),
     specKey(f.specification.value || ''),
     dims.explicit.some((v) => v !== null && !Number.isFinite(v))
       ? salesDimensions.dimensionKeys.map((k) => f[k].value)
       : dims.unit
         ? [...dims.values, dims.explicit.every((v) => v === null) ? dims.unit : 'known']
-        : [...dims.explicit, importNameKey(f.dimensionUnit.value || '')],
+        : [...dims.explicit, nameKey(f.dimensionUnit.value || '')],
     ...(['productCode', 'material', 'flute', 'requirements'] as const).map((k) =>
-      importNameKey(f[k].value || ''),
+      nameKey(f[k].value || ''),
     ),
   ]);
 }
@@ -382,8 +380,8 @@ export function invalidateImportMapping(
   const next = structuredClone(mapping),
     invalidated = structuredClone(previous);
   if (
-    importNameKey(before.header.buyerName.value || '') !==
-      importNameKey(after.header.buyerName.value || '') &&
+    nameKey(before.header.buyerName.value || '') !==
+      nameKey(after.header.buyerName.value || '') &&
     next.customer.mode !== 'pending'
   ) {
     next.customer = { mode: 'pending' };

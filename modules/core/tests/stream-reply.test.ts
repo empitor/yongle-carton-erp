@@ -1,75 +1,12 @@
-// 流式回复的写出（modules/core/server/http/stream.ts）和读取（modules/core/web/event-stream.ts）：用假连接、假计时器，不起服务、不真等。
+// 流式回复的写出（modules/core/server/http/stream.ts）和读取（modules/core/web/event-stream.ts）：用假连接（tests/support/fake-connection.ts）、假计时器，不起服务、不真等。
 import { scopedTimers } from '../../../tests/support/scoped-timers.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { IncomingMessage, ServerResponse } from 'node:http';
-import { Socket } from 'node:net';
-import { openEventStream, pipeBytes } from '../server/index.js';
+import { openEventStream } from '../server/index.js';
 import { STREAM_HEARTBEAT_MS, STREAM_LATEST_MS } from '../server/http/stream.js';
 import { readEventStream } from '../web/event-stream.js';
+import { connection } from '../../../tests/support/fake-connection.js';
 
-/** 假请求：只记下设的超时 */
-class FakeRequest extends IncomingMessage {
-  readonly timeouts: number[];
-  constructor(timeouts: number[]) {
-    super(new Socket());
-    this.timeouts = timeouts;
-  }
-  override setTimeout(ms: number) {
-    this.timeouts.push(ms);
-    return this;
-  }
-}
-
-/** 假响应：记下写出的每一段和响应头，不碰网络；write 返回 full() 的反面，模拟写缓冲满了 */
-class FakeResponse extends ServerResponse {
-  override destroyed = false;
-  override writableEnded = false;
-  override headersSent = false;
-  readonly out: (string | number[])[] = [];
-  readonly headers: Record<string, string> = {};
-  readonly full: () => boolean;
-  readonly timeouts: number[];
-  constructor(req: FakeRequest, full: () => boolean) {
-    super(req);
-    this.full = full;
-    this.timeouts = req.timeouts;
-  }
-  override setHeader(name: string, value: number | string | readonly string[]) {
-    this.headers[name.toLowerCase()] = String(value);
-    return this;
-  }
-  override flushHeaders() {
-    this.headersSent = true;
-  }
-  override setTimeout(ms: number) {
-    this.timeouts.push(ms);
-    return this;
-  }
-  override write(chunk: string | Uint8Array, done?: BufferEncoding | ((error?: Error | null) => void)) {
-    this.headersSent = true;
-    this.out.push(typeof chunk === 'string' ? chunk : [...chunk]);
-    if (typeof done === 'function') done(null);
-    return !this.full();
-  }
-  override end() {
-    this.writableEnded = true;
-    return this;
-  }
-  override destroy() {
-    this.destroyed = true;
-    this.emit('close');
-    return this;
-  }
-}
-
-/** 假连接：请求和响应共用一份超时记录 */
-function connection(full = () => false) {
-  const timeouts: number[] = [];
-  const req = new FakeRequest(timeouts);
-  const res = new FakeResponse(req, full);
-  return { req, res, out: res.out, headers: res.headers, timeouts };
-}
 /** 写出的事件，按“名字 data”列出；心跳记成 heartbeat */
 const events = (out: unknown[]) =>
   out.map((s) => (s === ': heartbeat\n\n' ? 'heartbeat' : String(s).replace(/^event: (\S+)\ndata: (.*)\n\n$/, '$1 $2')));
@@ -141,55 +78,6 @@ test('事件流断开：回完之前断了调一次 onLost、之后不再写；�
   openEventStream(done.req, done.res, { timeoutMs: 1000, onLost: () => lost++ }).end('result', {});
   done.res.emit('close');
   assert.equal(lost, 1, '正常结束不算断开');
-});
-
-/** 上游的字节流：chunks 一块块给；fail 在给完以后报错；hang 给完以后一直不结束，直到被取消 */
-function upstream(chunks: number[][], end: 'close' | 'fail' | 'hang' = 'close') {
-  const state = { cancelled: false };
-  const body = new ReadableStream<Uint8Array>({
-    pull(c) {
-      const next = chunks.shift();
-      if (next) return c.enqueue(new Uint8Array(next));
-      if (end === 'close') return c.close();
-      if (end === 'fail') return c.error(new Error('虚构的上游断开'));
-      return new Promise(() => {});
-    },
-    cancel: () => void (state.cancelled = true),
-  });
-  return { body, state };
-}
-const tick = () => new Promise((r) => setImmediate(r));
-
-test('边收边写字节：第一块到了才发响应头，写缓冲满了等它腾出来，写完收尾', async () => {
-  let full = true;
-  const c = connection(() => full);
-  const { body } = upstream([[1, 2], [3]]);
-  const piping = pipeBytes(c.res, body, new AbortController().signal, { 'Content-Type': 'audio/pcm' });
-  for (let i = 0; i < 5; i++) await tick();
-  assert.deepEqual(c.out, [[1, 2]], '缓冲满了，下一块等着');
-  assert.equal(c.headers['content-type'], 'audio/pcm');
-  full = false;
-  c.res.emit('drain');
-  await piping;
-  assert.deepEqual(c.out, [[1, 2], [3]]);
-  assert.equal(c.res.writableEnded, true);
-});
-
-test('边收边写字节出错：第一块之前出错原样抛出、还没发响应头；开始写以后出错断开连接；取消就停读上游', async () => {
-  const early = connection();
-  await assert.rejects(pipeBytes(early.res, upstream([], 'fail').body, new AbortController().signal, {}), /虚构的上游断开/);
-  assert.equal(early.res.headersSent, false, '还能回一句中文说明');
-  const late = connection();
-  await pipeBytes(late.res, upstream([[1]], 'fail').body, new AbortController().signal, {});
-  assert.deepEqual([late.out, late.res.destroyed], [[[1]], true]);
-  const stopped = connection();
-  const page = new AbortController();
-  const hanging = upstream([[1]], 'hang');
-  const piping = pipeBytes(stopped.res, hanging.body, page.signal, {});
-  for (let i = 0; i < 5; i++) await tick();
-  page.abort();
-  await piping;
-  assert.deepEqual([hanging.state.cancelled, stopped.res.destroyed], [true, true]);
 });
 
 /** 一个响应：text 按字节在 cuts 处切开分块到达（可以切在汉字中间） */

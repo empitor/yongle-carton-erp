@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { pageHref, fieldRegistry } from '../../../core/shared/index';
-import { FormMessage, ListSummary, Hint, yuan, Segmented, DataTable, col, mon, type Col } from '../../../core/web/index';
+import { FormMessage, ListSummary, Hint, yuan, Segmented, DataTable, type Col } from '../../../core/web/index';
 import { snapshotKinds } from '../../shared/index';
 import { FinSection, PeriodInput, type HeadFn } from '../layout';
-import { FIN_TABLE } from '../table';
+import { FIN_TABLE, col, mon } from '../table';
 import { exportHref, useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { readinessOf, reportOf } from './reports-api';
 import { unsyncedNotice, useUnsynced } from './unsynced';

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { col, mon, type Col } from '../../../core/web/index';
-import { FinList } from '../table';
+import { type Col } from '../../../core/web/index';
+import { FinList, col, mon } from '../table';
 import { useDetailRow } from '../detail';
 import { Status } from '../status';
 import { useFinPerms } from '../fin-api';

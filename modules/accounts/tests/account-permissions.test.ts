@@ -4,7 +4,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { canEnterSuperMode, StoredDataError } from '../../core/server/index.js';
 import { accountLevels, financeViewer, superAdminAccount, type AccountLevel } from '../../core/shared/index.js';
-import { canViewFinance } from '../../core/web/index.js';
 import { accountPermissions, levelGrant } from '../server/account-db.js';
 import { accountsWebForApp } from '../web/index.js';
 import { grant, pageActor } from '../../../tests/support/actor-fixture.js';
@@ -18,14 +17,12 @@ test('能进财务页（financeViewer）、是不是管理员（superAdminAccoun
   assert.deepEqual(accountLevels.filter((l) => superAdminAccount(stored(l))), ['admin']);
   for (const l of accountLevels) {
     const actor = pageActor({ id: 'fictional-' + l, name: '虚构' + l, ...stored(l) });
-    assert.equal(canViewFinance({ actor }), financeViewer(actor), l + '：前端看财务转调同一条');
     assert.equal(canEnterSuperMode(actor), superAdminAccount(actor), l + '：服务端能不能进模式就是管理员判断');
   }
   for (const nobody of [null, undefined, { role: 'admin', permissions: grant() }]) {
     assert.equal(financeViewer(nobody), false);
     assert.equal(superAdminAccount(nobody), false);
   }
-  assert.equal(canViewFinance(null), false, '还没读到登录状态算不能');
 });
 
 test('库里和登录状态里的权限名不在名单里：读出时报错，不悄悄当没有', () => {

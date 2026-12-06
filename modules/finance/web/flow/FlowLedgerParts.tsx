@@ -1,4 +1,5 @@
-import { DetailPanel, FilterRow, ListSummary, ListToolbar, Hint, yuan, stepper, col, type Col } from '../../../core/web/index';
+import { DetailPanel, FilterRow, ListSummary, ListToolbar, Hint, yuan, stepper, type Col } from '../../../core/web/index';
+import { col } from '../table';
 import type { financeMetricNames } from '../../shared/index';
 import { NeedEnable, useEnable } from '../enable';
 import { SourceActions, SourceDetail, sourceHeader } from '../SourceDetail';

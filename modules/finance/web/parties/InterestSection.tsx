@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { fieldRegistry } from '../../../core/shared/index';
-import { DetailPanel, ActionBar, Facts, Hint, Section, yuan, stepper, col, mon, type Col } from '../../../core/web/index';
+import { DetailPanel, ActionBar, Facts, Hint, Section, yuan, stepper, type Col } from '../../../core/web/index';
 import type { Kind } from './shared';
-import { FinList } from '../table';
+import { FinList, col, mon } from '../table';
 import { FinSection, PeriodInput } from '../layout';
 import { FormDialog } from '../FormDialog';
 import { useFinPerms } from '../fin-api';

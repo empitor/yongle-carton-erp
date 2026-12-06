@@ -3,15 +3,18 @@
 //   共用层文件里的名字也一样按名字报，没有导出名字、只靠加载时执行的文件只有一端引（算上经共用层别的文件转引的）的一份一条。服务端 = modules/*/server|schema/ 和 server/；
 //   前端 = modules/*/web/ 和 src/；测试、脚本不算。插座合同（登记在 socketContracts）不报，登记了却不合条件的报过期。
 // - core-shared-owner：基础三个出口（modules/core/{shared,server,web}/index.ts）的名字，基础以外只有一家在用的报（按终态模块
-//   算家，装配、基础自己、测试和脚本不算）；合成件（export * as 合成的命名空间、每个成员都是别的声明或函数的对象常量）按成员算，
-//   几家在用的合成件里只有一家在用的成员报 X.a。确实是只有一家在用的全站标准登记在 coreStandards 写理由。
+//   算家，装配、基础自己、测试和脚本不算）；合成件（export * as 合成的命名空间、每个成员都是别的声明或函数的对象常量）一律按成员算，
+//   只有一家在用的成员报 X.a。确实是只有一家在用的全站标准登记在 coreStandards 写理由（合成件只能按成员登记，往里新加的成员照样查）。
+//   业务模块里基础名字的写法认得的才算用量，认不出的报（转出、换名再转出、存进别的东西再转出、合成件整个拿来用、下标取等，
+//   放行名单见 module-core-forms.ts）：写法认不出就看不出谁真在用。
 // 谁用了哪些名字复用 module-exports.ts 的 exitUses（目标是全部共用层文件：经出口、同模块内部路径都算；export … from 转手不算用，
-// 看不出取了什么的按取了全部算），名字顺着转手找到声明（module-sockets-names.ts 的 exported），同一个声明合在一起算。
+// 看不出取了什么的按取了全部算，基础的名字只算认得的），名字顺着转手找到声明（module-sockets-names.ts 的 exported），同一个声明合在一起算。
 // 共用层文件 G 用了名字 N：G 被谁用、被谁加载（哪一端、哪一家），N 也算谁的。按文件近似、只会多算不会少算（宁可漏报不误报），
 // 反复传到没有新的为止，有循环也停得下。
 import ts from 'typescript';
 import type { Violation } from './module-baseline.js';
-import { exitNames, exitUses, isExit, isWrapper, MAY_COMPUTE, membersRead, primeCheckers } from './module-exports.js';
+import { coreForms, isConstantDecl } from './module-core-forms.js';
+import { exitNames, exitUses, isExit, isWrapper, MAY_COMPUTE } from './module-exports.js';
 import { finalModuleOf, ownerModule } from './module-map.js';
 import { inModules, isServerPath, isSharedPath, isWebPath } from './module-refs.js';
 import { declarations, declaredName, type Decl, type SourceInput } from './module-sockets-names.js';
@@ -20,7 +23,7 @@ export type SharedInput = SourceInput & { files: string[] };
 
 /**
  * 只有一家在用、但确实是全站标准（机制、写法、通用组件，只是眼下恰好一家在用）的基础名字：name 是基础三个出口导出的名字，
- * 合成件的成员写 X.a；why 写为什么不归那一家（不许是“搬起来麻烦”）
+ * 合成件只能逐个成员登记、写 X.a（整个登记报过期）；why 写为什么不归那一家（不许是“搬起来麻烦”）
  */
 export const coreStandards: { name: string; why: string }[] = [
   { name: 'isPageHref', why: '页面地址：认站内页面地址是全站页面地址引擎的一部分' },
@@ -31,7 +34,6 @@ export const coreStandards: { name: string; why: string }[] = [
   { name: 'SseParser', why: '推送格式：全站流式推送的统一解析' },
   { name: 'serverBusy', why: '报错：服务器忙的全站统一报错' },
   { name: 'APP_VERSION', why: '程序版本号：基础自己的备份、库文件和前端升级提示两端都在用，搬不出基础' },
-  { name: 'currencyNames', why: '币种叫法：全站的币种对照，几家页面经基础前端 moneyKit 的 currencyName 用（基础前端不算家，只数得到采购库存）' },
   { name: 'taxRateToBp', why: '税率精度：百分数换成库里的万分比，和几家都用的 percentFromTaxRateBp、readTaxRate 是同一套换算，拆开就有两份' },
   { name: 'pageRegistry.recordLink', why: '页面地址：按记录种类和编号拼记录的站内链接，和 recordHref 同属页面地址引擎' },
   { name: 'textRules.text', why: '文字字段写法：去首尾空白、限长的 zod 写法，基础的 blankText、联系方式字段 contactFields 都由它拼' },
@@ -39,14 +41,13 @@ export const coreStandards: { name: string; why: string }[] = [
   // 基础服务端
   { name: 'ArchiveTarget', why: '归档：归档、恢复只有基础这一份做法（changeArchive），调用方用这个形状描述自己的记录' },
   { name: 'RouteReply', why: '路由写法：route 包的处理函数回什么的形状' },
-  { name: 'done', why: '路由写法：写成功只回 { ok: true } 的统一回答，基础自己的升级、清理、出错上报也回它' },
+  { name: 'done', why: '路由写法：写成功只回 { ok: true } 的统一回答，和 route、refuse 同属 route 包，基础的页面出错上报（page-problems.ts）也回它' },
   { name: 'refuse', why: '路由写法：带状态码和原因拒绝的统一回答，基础的页面出错上报也用' },
   { name: 'Throttle', why: '限流：按键计次的限流机制，基础的出错记录（页面上报、请求记录）也用它' },
   { name: 'VersionedSqliteError', why: '配置库：带版本的配置库打不开、版本不对时的错误，基础的配置库机制自己抛' },
   { name: 'VersionedSqliteSpec', why: '配置库：登记带版本的配置库的形状，基础的出错记录库、备份也按它' },
   { name: 'archivedAmongEach', why: '归档标记：记在基础的 record_lifecycle 表，读它只能在基础' },
-  { name: 'backupDirectory', why: '备份：备份目录是全站备份机制的一部分，装配的维护命令也用' },
-  { name: 'clientNetwork', why: '部署：访客地址按网段认（IPv6 取 /64），和 forwardedClient 同属部署时怎么认访客地址' },
+  { name: 'backupDirectory', why: '部署配置：备份目录取环境变量 ERP_BACKUP_DIR，和配置目录 configDirectory（同在 config-paths.ts）、业务库路径 defaultDbPath 是同一套部署路径，不归哪一家' },
   { name: 'createFullBackup', why: '备份：整库备份，基础的每日自动备份也调它' },
   { name: 'readBackupManifest', why: '备份：读备份的清单，基础的备份、恢复自己也用' },
   { name: 'credentialProtection.Error', why: '凭据加密：凭据保护出错的类型，和加密器、启动核对同属一套凭据保护' },
@@ -54,22 +55,21 @@ export const coreStandards: { name: string; why: string }[] = [
   { name: 'deletedRecords.among', why: '永久删除记录：记在基础的 permanent_record_deletions 表，读写只能在基础' },
   { name: 'deletedRecords.has', why: '永久删除记录：记在基础的 permanent_record_deletions 表，读写只能在基础' },
   { name: 'deletedRecords.remember', why: '永久删除记录：记在基础的 permanent_record_deletions 表，读写只能在基础' },
-  { name: 'deletionRegistry', why: '登记口子：删除规则由各表主人登记在基础，读登记是口子的另一半（规划、执行在删除归档）' },
-  { name: 'forwardedClient', why: '部署：从代理转来的访客地址怎么认，装配的请求关卡也用' },
-  { name: 'hasProxyHeaders', why: '部署：请求带没带代理转发头，装配的请求关卡也用' },
-  { name: 'proxyIngress', why: '部署：请求是不是从代理入口进来，装配也用' },
+  { name: 'deletionRegistry.all', why: '登记口子：读文件私有的删除规则登记 allRules，只能和各表主人用的 registerTableDeletion 写在同一个文件' },
+  { name: 'deletionRegistry.recordHooks', why: '登记口子：读文件私有的 recordHooks，只能和别的模块用的 registerRecordDeletion 写在同一个文件' },
+  { name: 'deletionRegistry.table', why: '登记口子：读文件私有的删除规则登记 tableRules，只能和各表主人用的 registerTableDeletion 写在同一个文件' },
+  { name: 'forwardedClient', why: '部署配置：代理转来的访客地址（x-erp-client-ip）怎么认，和 readDeployment、proxyIngress、hasProxyHeaders 同一份 deployment.ts，不归哪一家' },
+  { name: 'hasProxyHeaders', why: '部署配置：请求带没带代理转发头，和 readDeployment、forwardedClient、proxyIngress 同一份 deployment.ts，不归哪一家' },
+  { name: 'proxyIngress', why: '部署配置：请求是不是从代理入口进来，比的就是 readDeployment 读出的 Deployment 里的代理端口，不归哪一家' },
   { name: 'localAdministratorActor', why: '权限：本机管理员凭证的签发和核对（isLocalAdministrator）靠同一个文件私有的符号，拆开就能伪造' },
   { name: 'peekSequence', why: '取号：编号计数表 number_sequences 归基础，读写只能在基础' },
   { name: 'takeSequence', why: '取号：编号计数表 number_sequences 归基础，读写只能在基础' },
-  { name: 'pipeBytes', why: '推送格式：把字节流原样转给页面，和 openEventStream 同属基础的流式回答' },
   { name: 'problemCategories', why: '出错记录：出错的分类归基础的出错记录' },
   { name: 'programRoot', why: '出错记录：程序目录，基础的出错分类也用它认路径' },
   { name: 'readRecentProblems', why: '出错记录：读基础自己的出错记录库（problems.sqlite）只能在基础' },
-  { name: 'registerRecordDeletion', why: '登记口子：某种记录删掉前别的模块要做的事登记在基础' },
-  { name: 'resetClear', why: '登记口子：初始化时各模块登记的清空做法，读登记是口子的另一半' },
-  { name: 'resetCounts', why: '登记口子：初始化时各模块登记的计数做法，读登记是口子的另一半' },
-  { name: 'reviewedAssistantGrant', why: '权限：助手来源写入的批准凭证，发（数据管理）和认（客户产品订单）共用文件私有的登记表，认的一方在下层' },
-  { name: 'validAssistantGrant', why: '权限：助手来源写入的批准凭证，发（数据管理）和认（客户产品订单）共用文件私有的登记表，认的一方在下层' },
+  { name: 'registerRecordDeletion', why: '登记口子：基础的机制，某种记录删掉前别的模块要做的事登记在这里（眼下只有识别导入登记），删除归档的删除引擎经 deletionRegistry.recordHooks 读' },
+  { name: 'reviewedAssistantGrant', why: '权限：助手来源写入的批准凭据，发证（数据管理）和验证（客户产品订单）共用文件私有的凭据表 grants、拆不开；两方分在两家，放进任一家都要把签发口露给别人' },
+  { name: 'validAssistantGrant', why: '权限：助手来源写入的批准凭据，发证（数据管理）和验证（客户产品订单）共用文件私有的凭据表 grants、拆不开；两方分在两家，放进任一家都要把签发口露给别人' },
   { name: 'safeCodeText', why: '遮密钥：给模型和人看的文字统一打码，和 safeText 同一套规则' },
   { name: 'safeText', why: '遮密钥：基础自己的出错记录、出错分类存之前也用它打码' },
   { name: 'storedData.exactlyStorable', why: '库里的数据：存之前核对存进和读回一样，基础的防重复提交、SQL 读写也用' },
@@ -87,26 +87,29 @@ export const coreStandards: { name: string; why: string }[] = [
   { name: 'updateRequestResult', why: '防重复提交：请求结果记在基础的 operation_requests 表，读写只能在基础' },
   { name: 'validateOffice', why: '附件校验：Office 文件的校验，基础的附件校验 validateAttachment 自己也用' },
   // 基础前端
-  { name: 'BrandLogo', why: '品牌标识：全站的公司标识组件，装配的登录页、导航也用' },
+  { name: 'BrandLogo', why: '品牌标识：全站同一个公司标识，装配的登录页、导航和单据导出的单据预览都画它，不是哪一家的东西' },
   { name: 'DataRow', why: '通用表格：DataTable 的行形状，基础的记录表格也用' },
   { name: 'SelectAll', why: '通用表格：全选格，基础的记录表格也用' },
   { name: 'SelectRow', why: '通用表格：选中的行的形状，基础的记录列表、选择条也用' },
   { name: 'TableRegion', why: '通用列表：表格区，基础的 DataTable、记录表格也用' },
-  { name: 'col', why: '通用表格：DataTable 的列写法，基础的记录单元格也用' },
-  { name: 'mon', why: '通用表格：DataTable 金额列的写法（col 的金额版，由 DataTable 按金额显示）' },
   { name: 'FieldKit.Control', why: '通用表单：按字段描述画控件，FieldKit 的格子 Cell 自己也用' },
-  { name: 'ListToolbarParts', why: '通用列表工具栏：外框、搜索框、关键下拉的位置，基础的 ListToolbar 自己也由它们拼' },
+  { name: 'ListToolbarParts.ListSearch', why: '通用列表工具栏：搜索框，基础的 ListToolbar 自己也由它拼' },
+  { name: 'ListToolbarParts.ListToolbarFrame', why: '通用列表工具栏：外框，基础的 ListToolbar 自己也由它拼' },
+  { name: 'ListToolbarParts.ListToolbarKey', why: '通用列表工具栏：关键下拉的位置，基础的 ListToolbar 自己也由它拼' },
   { name: 'NoticeTone', why: '页面提示：提示色调的形状，属全站页面提示 notify，装配也用' },
   { name: 'RecordKit.useFreshView', why: '记录列表：业务数据变了重读打开着的记录，基础的记录选择 useRecordSelection 自己也用' },
   { name: 'RecordKit.usePageEdge', why: '记录列表：详情的上一条、下一条走到页边时翻页，基础的记录选择 useRecordSelection 自己也用' },
   { name: 'afterBackLayersClosed', why: '返回键：安卓返回键的弹层登记，基础的升级提示也用' },
   { name: 'hasBackLayer', why: '返回键：安卓返回键的弹层登记，基础的升级提示也用' },
   { name: 'useBackLayer', why: '返回键：安卓返回键的弹层登记，基础的弹层、下拉、详情面板都用' },
-  { name: 'canViewFinance', why: '权限：能不能看财务，装配的导航也用' },
   { name: 'imeKey', why: '输入法：选字中的按键不算回车，基础的可搜索下拉也用' },
   { name: 'useIsPhone', why: '手机：按屏宽认手机，基础的选择模式按钮也用' },
-  { name: 'pageKit', why: '页面地址：页面登记的读法（标题、分组、页签地址），装配的导航也用' },
-  { name: 'pageRefresh', why: '页面刷新：切回页面重取、升级后刷新、没存内容登记，装配也用' },
+  { name: 'pageKit.PageTab', why: '页面登记的读法：页面能切哪些页签，类型只从基础页面引擎（shared/pages.ts）的 pageParams 推，哪一家的页面都一样' },
+  { name: 'pageKit.TabbedPageId', why: '页面登记的读法：登记了页签参数的页面，类型只从基础页面引擎的 pageParams 推，哪一家的页面都一样' },
+  { name: 'pageKit.pageTitle', why: '页面登记的读法：页面标题，只读基础页面引擎的 pages，哪一家的页面都一样取（装配的导航、顶栏也用）' },
+  { name: 'pageKit.pagesInGroup', why: '页面登记的读法：按分组列页面，只读基础页面引擎的 pages（装配的导航也用）' },
+  { name: 'pageKit.withPageTab', why: '页面地址：切页签的站内地址，只经基础页面引擎的 pageParams、pageHref 拼，哪一家的页面都一样' },
+  { name: 'pageRefresh.useUnsavedContent', why: '页面刷新：登记有没存的内容，登记表 unsavedHolders 是文件私有的，由基础的 reloadAfterUpgrade 读（登记着就不自动刷新）' },
   { name: 'readEventStream', why: '推送格式：读服务端推送，基础的请求写法 call、升级提示也用' },
   { name: 'readJson', why: '请求写法：读回答正文，基础的请求和登录状态也用' },
   { name: 'request', why: '请求写法：发请求（网络出错换中文、记在途、核对版本），基础的 call 也经它发' },
@@ -141,6 +144,8 @@ type Facts = {
   membersOf: (exit: string, name: string) => Map<string, string[]> | undefined;
   /** 声明在哪个文件 */
   declaredIn: Map<string, string>;
+  /** 按成员算时认不出的写法 */
+  problems: Violation[];
 };
 
 const factsCache = new WeakMap<SharedInput, Facts>();
@@ -188,31 +193,52 @@ function readUses(input: SharedInput) {
   if (known) return known;
   const targets = input.files.filter((f) => (inModules(f) && isSharedPath(f)) || CORE_EXITS.includes(f));
   const users = input.files.filter((f) => inModules(f) && (isSharedPath(f) || MAY_COMPUTE.test(input.read(f)) || /shared|core\//.test(input.read(f))));
-  const read = { ...exitUses({ files: users, read: input.read }, targets, (f, t) => f !== t), found: declarations(input) };
+  const found = declarations(input);
+  const read = { ...exitUses({ files: users, read: input.read, source: found.source }, targets, (f, t) => f !== t), found };
   readCache.set(input, read);
   return read;
 }
 
+/** 目标文件（各模块共用层、基础三个出口）各导出的名字、在哪一行：readUses 解析时顺带取了，不再解析一遍 */
+const namesOf = (input: SharedInput, files: string[]) => new Map(files.map((f) => [f, readUses(input).names.get(f) ?? []] as const));
+
 /**
- * isTarget 的文件（被用的）被 isUser 的文件用的事实。withMembers：合成件按成员算——export * as 合成的命名空间，或每个成员都是
- * 别的声明、函数的对象常量（数据对照表不算）；import { X } 进来的顺着 X.a、X['a']、解构认成员（module-exports.ts 的
- * membersRead），整个传出去、看不出取了什么的算全部成员。命名空间的成员落到声明，对象常量的成员记成“对象的键.成员”
+ * 按成员算时怎么认：taken 是 file 从 target 引的合成件 name 认得的成员（undefined 算全部成员）；counts 为假的那一行引用不算用量；
+ * problems 是认不出的写法（module-core-forms.ts）
  */
-function useFacts(input: SharedInput, isTarget: (f: string) => boolean, isUser: (f: string) => boolean, withMembers: boolean): Facts {
+type MemberRead = {
+  taken: (file: string, target: string, name: string) => Set<string> | undefined;
+  counts: (file: string, line: number) => boolean;
+  problems: Violation[];
+};
+
+/**
+ * isTarget 的文件（被用的）被 isUser 的文件用的事实。给了 reader 的合成件按成员算——export * as 合成的命名空间，或每个成员都是
+ * 别的声明、函数的对象常量（数据对照表不算），成员按 reader 认（reader 拿到认合成件的办法）。命名空间的成员落到声明，
+ * 对象常量的成员记成“对象的键.成员”
+ */
+function useFacts(
+  input: SharedInput,
+  isTarget: (f: string) => boolean,
+  isUser: (f: string) => boolean,
+  reader?: (isComposite: (target: string, name: string) => boolean) => MemberRead,
+): Facts {
   const all = readUses(input);
   const { exported, source } = all.found;
   const declaredIn = new Map<string, string>();
-  const keys = new Map<string, string[]>();
-  const keysOf = (target: string, name: string) => {
+  const decls = new Map<string, Decl[]>();
+  const declsOf = (target: string, name: string) => {
     const at = target + ' ' + name;
-    const found = keys.get(at) ?? exported(target, name).map((d) => {
+    const found = decls.get(at) ?? exported(target, name);
+    decls.set(at, found);
+    return found;
+  };
+  const keysOf = (target: string, name: string) =>
+    declsOf(target, name).map((d) => {
       const key = declKey(d.file, d.node);
       declaredIn.set(key, d.file);
       return key;
     });
-    keys.set(at, found);
-    return found;
-  };
   const composites = new Map<string, Map<string, string[]> | undefined>();
   const compositeOf = ({ file, node }: Decl): Map<string, string[]> | undefined => {
     if (ts.isNamespaceExport(node)) {
@@ -229,29 +255,20 @@ function useFacts(input: SharedInput, isTarget: (f: string) => boolean, isUser: 
     return new Map(names.map((m) => [m ?? '', [base + '.' + m]]));
   };
   const membersOf = (target: string, name: string) => {
+    if (!reader) return undefined;
     const at = target + ' ' + name;
     if (!composites.has(at)) {
-      const decls = exported(target, name);
-      composites.set(at, withMembers && decls.length === 1 ? compositeOf(decls[0]) : undefined);
+      const found = declsOf(target, name);
+      composites.set(at, found.length === 1 ? compositeOf(found[0]) : undefined);
     }
     return composites.get(at);
   };
-  /** file 从 target 按名字引进来的 name 取了哪些成员；找不到 import { name } 的（动态引入等）算全部 */
-  const membersTaken = (file: string, target: string, name: string) => {
-    const at = source(file);
-    const bindings = at.statements.filter(ts.isImportDeclaration).flatMap((n) => {
-      const spec = ts.isStringLiteral(n.moduleSpecifier) ? n.moduleSpecifier.text : '';
-      const imports = spec.startsWith('.') && input.resolve(file, spec) === target ? n.importClause?.namedBindings : undefined;
-      return imports && ts.isNamedImports(imports) ? imports.elements.filter((e) => (e.propertyName ?? e.name).text === name) : [];
-    });
-    const read = bindings.map((e) => membersRead(e.name, at));
-    return !read.length || read.some((r) => r.whole) ? undefined : new Set(read.flatMap((r) => r.members));
-  };
-  const wanted = (u: { file: string; target: string }) => isUser(u.file) && isTarget(u.target);
+  const read = reader?.((target, name) => membersOf(target, name) !== undefined);
+  const wanted = (u: { file: string; target: string; line: number }) => isUser(u.file) && isTarget(u.target) && (read?.counts(u.file, u.line) ?? true);
   const uses = all.uses.filter(wanted);
   const unclear = all.unclear.filter(wanted);
   // 看不出取了什么的按取了对方全部名字（和合成件的全部成员）算
-  const everything = exitNames([...new Set(unclear.map((u) => u.target))], input.read);
+  const everything = namesOf(input, [...new Set(unclear.map((u) => u.target))]);
   const taken = [
     ...uses.filter((u) => !u.forward).map((u) => ({ ...u, whole: false })),
     ...unclear.flatMap((u) => {
@@ -262,32 +279,37 @@ function useFacts(input: SharedInput, isTarget: (f: string) => boolean, isUser: 
   const memberKeys = (u: (typeof taken)[number], name: string) => {
     const members = membersOf(u.target, name);
     if (!members) return [];
-    const read = u.whole ? undefined : membersTaken(u.file, u.target, name);
-    return [...members].flatMap(([m, at]) => (!read || read.has(m) ? at : []));
+    const got = u.whole ? undefined : read?.taken(u.file, u.target, name);
+    return [...members].flatMap(([m, at]) => (!got || got.has(m) ? at : []));
   };
-  // 要顺着认成员的文件一起装一个类型程序
-  primeCheckers([...new Set(taken.filter((u) => !u.whole && u.names.some((n) => membersOf(u.target, n))).map((u) => u.file))].map(source));
   const inFile = input.files.filter((f) => isTarget(f) && isSharedPath(f)).flatMap((f) => usedInFile(f, source(f)));
   for (const { user, key } of inFile) declaredIn.set(key, user);
   const symbols = taken.flatMap((u) =>
     u.names.flatMap((name) => [...keysOf(u.target, name), ...memberKeys(u, name)].map((key) => ({ user: u.file, key }))),
   );
-  return { symbols: [...symbols, ...inFile], loads: taken.map((u) => ({ user: u.file, file: u.target })), keysOf, membersOf, declaredIn };
+  const loads = taken.map((u) => ({ user: u.file, file: u.target }));
+  return { symbols: [...symbols, ...inFile], loads, keysOf, membersOf, declaredIn, problems: read?.problems ?? [] };
 }
 
 function sharedFacts(input: SharedInput): Facts {
   const known = factsCache.get(input);
   if (known) return known;
-  const facts = useFacts(input, (f) => inModules(f) && isSharedPath(f), () => true, false);
+  const facts = useFacts(input, (f) => inModules(f) && isSharedPath(f), () => true);
   factsCache.set(input, facts);
   return facts;
 }
+
+type Spread = { ofKeys: (keys: string[]) => Set<string>; ofFile: (file: string) => Set<string> };
+/** 同一份事实、同一种算法只传一遍（报名字和查登记过期都要） */
+const spreadCache = new WeakMap<Facts, Map<(file: string) => string[] | undefined, Spread>>();
 
 /**
  * 每个声明用在哪些地方（哪一端、哪一家），每个共用层文件被哪些地方引。direct(文件)：直接算的；undefined 是要顺着它自己
  * 被谁用来算的共用层文件
  */
-function spread(facts: Facts, direct: (file: string) => string[] | undefined) {
+function spread(facts: Facts, direct: (file: string) => string[] | undefined): Spread {
+  const known = spreadCache.get(facts)?.get(direct);
+  if (known) return known;
   const labels = new Map<string, Set<string>>();
   const loaded = new Map<string, Set<string>>();
   const keysIn = new Map<string, string[]>();
@@ -307,10 +329,12 @@ function spread(facts: Facts, direct: (file: string) => string[] | undefined) {
     for (const { user, key } of facts.symbols) add(labels, key, direct(user) ?? fileLabels(user));
     for (const { user, file } of facts.loads) add(loaded, file, direct(user) ?? fileLabels(user));
   }
-  return {
+  const result = {
     ofKeys: (keys: string[]) => new Set(keys.flatMap((k) => [...(labels.get(k) ?? [])])),
     ofFile: (file: string) => new Set(fileLabels(file)),
   };
+  spreadCache.set(facts, (spreadCache.get(facts) ?? new Map<(file: string) => string[] | undefined, Spread>()).set(direct, result));
+  return result;
 }
 
 const SERVER = '服务端';
@@ -324,7 +348,7 @@ const sideOf = (f: string) => (isServerPath(f) ? [SERVER] : isWebPath(f) ? [WEB]
 export function oneSideViolations(input: SharedInput, contracts = socketContracts): Violation[] {
   const facts = sharedFacts(input);
   const { ofKeys, ofFile } = spread(facts, sideOf);
-  const exits = [...exitNames(input.files.filter(isModuleSharedExit), input.read)];
+  const exits = [...namesOf(input, input.files.filter(isModuleSharedExit))];
   const names = exits.flatMap(([exit, names]) =>
     names.flatMap(([name, line]) => {
       const sides = ofKeys(facts.keysOf(exit, name));
@@ -334,7 +358,7 @@ export function oneSideViolations(input: SharedInput, contracts = socketContract
   // 出口以外的共用层文件一律按名字查（经出口的名字已在上面查过，同一个声明只报一次）；没有导出名字、只靠加载时执行的按文件查
   const seen = new Set(exits.flatMap(([exit, names]) => names.flatMap(([name]) => facts.keysOf(exit, name))));
   const inner = input.files.filter((f) => isModuleShared(f) && !isExit(f) && !contracts.some((c) => c.file === f));
-  const innerExports = exitNames(inner, input.read);
+  const innerExports = namesOf(input, inner);
   const innerNames = [...innerExports].flatMap(([file, names]) =>
     names.flatMap(([name, line]) => {
       const keys = facts.keysOf(file, name);
@@ -377,19 +401,41 @@ const familyOf = (f: string) => {
 };
 
 const coreCache = new WeakMap<SharedInput, Facts>();
+const isCoreTarget = (f: string) => CORE_EXITS.includes(f) || isCoreShared(f);
 
-/** 基础三个出口和基础共用层被基础以外（连同基础共用层自己转用）用的事实，合成件按成员算 */
+/**
+ * 基础三个出口和基础共用层被基础以外（连同基础共用层自己转用）用的事实，合成件按成员算。业务模块的文件只有认得的写法算用量
+ * （module-core-forms.ts：认得的 import { } 那几行、认得的成员），认不出的记进 problems；装配、测试不算家，成员照全部算
+ */
 function coreFacts(input: SharedInput): Facts {
   const known = coreCache.get(input);
   if (known) return known;
-  const isTarget = (f: string) => CORE_EXITS.includes(f) || isCoreShared(f);
-  const facts = useFacts(input, isTarget, (f) => !f.startsWith('modules/core/') || isCoreShared(f), true);
+  const { uses, unclear, found } = readUses(input);
+  const files = [...new Set([...uses, ...unclear].filter((u) => isCoreTarget(u.target) && familyOf(u.file)?.length).map((u) => u.file))];
+  const kinds = new Map<string, { constant: boolean; type: boolean }>();
+  const kindOf = (target: string, name: string) => {
+    const at = target + ' ' + name;
+    const decls = kinds.has(at) ? [] : found.exported(target, name);
+    const kind = kinds.get(at) ?? {
+      constant: decls.some((d) => isConstantDecl(d.node)),
+      type: decls.length > 0 && decls.every((d) => ts.isInterfaceDeclaration(d.node) || ts.isTypeAliasDeclaration(d.node)),
+    };
+    kinds.set(at, kind);
+    return kind;
+  };
+  const isConstant = (target: string, name: string) => kindOf(target, name).constant;
+  const isType = (target: string, name: string) => kindOf(target, name).type;
+  const facts = useFacts(input, isCoreTarget, (f) => !f.startsWith('modules/core/') || isCoreShared(f), (isComposite) => {
+    const rules = { isCore: isCoreTarget, isComposite, isConstant, isType, owner: (f: string) => familyOf(f)?.[0] ?? '' };
+    const forms = coreForms(input, files, rules);
+    return { taken: forms.members, counts: (f, line) => !forms.covers(f) || forms.plainAt(f, line), problems: forms.problems };
+  });
   coreCache.set(input, facts);
   return facts;
 }
 
-/** 一个名字或合成件的一个成员（name 写成 X.a）：基础以外有哪几家在用；whole 是成员所在合成件整个的 */
-type CoreName = { exit: string; line: number; name: string; families: string[]; whole?: string[] };
+/** 一个名字或合成件的一个成员（name 写成 X.a）：基础以外有哪几家在用；composite：是合成件（只按成员报、按成员登记） */
+type CoreName = { exit: string; line: number; name: string; families: string[]; composite?: boolean };
 
 /** 基础三个出口的每个名字，合成件再加每个成员 */
 function coreFamilies(input: SharedInput): CoreName[] {
@@ -397,30 +443,34 @@ function coreFamilies(input: SharedInput): CoreName[] {
   const { ofKeys } = spread(facts, familyOf);
   const familiesOf = (keys: string[]) => [...ofKeys(keys)].sort();
   const exits = CORE_EXITS.filter((e) => input.files.includes(e));
-  return [...exitNames(exits, input.read)].flatMap(([exit, names]) =>
+  return [...namesOf(input, exits)].flatMap(([exit, names]) =>
     names.flatMap(([name, line]): CoreName[] => {
-      const members = [...(facts.membersOf(exit, name) ?? [])].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-      const families = familiesOf([...facts.keysOf(exit, name), ...members.flatMap(([, keys]) => keys)]);
-      const each = members.map(([m, keys]) => ({ exit, line, name: name + '.' + m, families: familiesOf(keys), whole: families }));
-      return [{ exit, line, name, families }, ...each];
+      const found = facts.membersOf(exit, name);
+      const members = [...(found ?? [])].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+      const each = members.map(([m, keys]) => ({ exit, line, name: name + '.' + m, families: familiesOf(keys) }));
+      return [{ exit, line, name, families: familiesOf(facts.keysOf(exit, name)), composite: found !== undefined }, ...each];
     }),
   );
 }
 
 /**
- * core-shared-owner：基础三个出口里基础以外只有一家在用的名字，和几家在用的合成件里只有一家在用的成员（登记在 standards 的
- * 不报），module 记那一家
+ * core-shared-owner：基础三个出口里基础以外只有一家在用的名字、合成件成员（登记在 standards 的不报），module 记那一家；
+ * 业务模块里认不出的基础名字写法（含转出基础的名字），module 记写的那一家
  */
 export function coreOwnerViolations(input: SharedInput, standards = coreStandards): Violation[] {
-  return coreFamilies(input)
-    .filter(({ name, families, whole }) => families.length === 1 && (whole?.length ?? 2) > 1 && !standards.some((s) => s.name === name))
+  const names = coreFamilies(input)
+    .filter(({ name, families, composite }) => families.length === 1 && !composite && !standards.some((s) => s.name === name))
     .map(({ exit, name, line, families: [owner] }) => ({ module: owner, file: exit, line, what: '基础以外只有 ' + owner + ' 在用 ' + name }));
+  return [...names, ...coreFacts(input).problems];
 }
 
-/** 登记了却已不是“只有一家在用”（或出口里没了）的全站标准 */
+/** 登记了却已不是“只有一家在用”（或出口里没了）的全站标准，和整个登记的合成件 */
 export function staleStandards(input: SharedInput, standards = coreStandards): string[] {
-  const found = new Map(coreFamilies(input).map((n) => [n.name, n.families]));
-  return standards
-    .filter((s) => found.get(s.name)?.length !== 1)
-    .map((s) => s.name + '：' + (found.has(s.name) ? '已经不是只有一家在用' : '基础的出口已经不导出它') + '，从 coreStandards 删掉这条登记');
+  const found = new Map(coreFamilies(input).map((n) => [n.name, n]));
+  return standards.flatMap(({ name }) => {
+    const at = found.get(name);
+    if (at?.composite) return [name + '：是合成件，整个登记会盖住以后新加进来的成员，改成按成员登记（' + name + '.成员）'];
+    if (at?.families.length === 1) return [];
+    return [name + '：' + (at ? '已经不是只有一家在用' : '基础的出口已经不导出它') + '，从 coreStandards 删掉这条登记'];
+  });
 }

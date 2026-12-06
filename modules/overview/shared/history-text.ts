@@ -1,6 +1,6 @@
 import { fieldTitle, FINISHED_UNIT, RAW_UNIT } from '../../core/shared/index.js';
 import { flowSharedForOverview, flowStatusText, isFlowKind, purchaseReturnStatuses } from '../../flow/shared/index.js';
-import { centsText, isRecord, plainPrice, shownTaxRate } from '../../core/shared/index.js';
+import { centsText, currencyNames, isRecord, plainPrice, priceBasisNames, shownTaxRate } from '../../core/shared/index.js';
 import { orderDisplayStatus, salesTaxRead } from '../../sales/shared/index.js';
 import {
   codeNames, purchaseDisplay, sizeText, priceText, UNPRICED_TEXT,
@@ -172,9 +172,11 @@ function refValueText(ctx: Ctx, key: string, value: unknown, row: HistoryRow | u
   }
   return typeof value === 'number' ? refName(ctx, key, value, row) : null;
 }
+/** 存代码的字段显示的字：采购库存的 codeNames 并上基础的计价方式、币种（和数据管理的下拉同一套） */
+const codeTables: Record<string, Readonly<Record<string, string>>> = { ...codeNames, priceBasis: priceBasisNames, currency: currencyNames };
 /** 存代码的字段、税率和普通的文字、数、是否 */
 function plainValueText(key: string, value: unknown) {
-  if (Object.hasOwn(codeNames, key)) return codeNames[key][String(value)] ?? null;
+  if (Object.hasOwn(codeTables, key)) return codeTables[key][String(value)] ?? null;
   if (key === field('taxRate') && typeof value === 'number') return shownTaxRate(value);
   if (key === field('taxRate')) return /^\d+(\.\d+)?$/.test(String(value)) ? String(value) + '%' : String(value);
   if (typeof value === 'boolean') return value ? '是' : '否';

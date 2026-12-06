@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { pageHref, fieldRegistry } from '../../../core/shared/index';
 import {
-  FormMessage, DetailPanel, Hint, PageHeading, yuan, loadingText, DataTable, col, mon, prefersReducedMotion,
+  FormMessage, DetailPanel, Hint, PageHeading, yuan, loadingText, DataTable, prefersReducedMotion,
   pageKit,
 } from '../../../core/web/index';
 import { SourceDetail, SourceActions, sourceHeader } from '../SourceDetail';
@@ -11,7 +11,7 @@ import DrillSection, { type Drill, type DrillRow } from './DrillSection';
 import TrendSection from './TrendSection';
 import AccountingSection from './AccountingSection';
 import { FinSection, PeriodInput } from '../layout';
-import { FIN_TABLE } from '../table';
+import { FIN_TABLE, col, mon } from '../table';
 import { exportHref, useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { UnsyncedNotice } from '../reports/unsynced';
 import { metricNames, sourceMonthName } from '../labels';

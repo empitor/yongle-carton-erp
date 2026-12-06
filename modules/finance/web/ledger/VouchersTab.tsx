@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { pageParams } from '../../../core/shared/index';
 import { voucherStatusName } from '../../shared/index';
-import { FormMessage, useConfirm, notify, stepper, useAction, col, type Col } from '../../../core/web/index';
+import { FormMessage, useConfirm, notify, stepper, useAction, type Col } from '../../../core/web/index';
 import VoucherEditor from './VoucherEditor';
 import VoucherPanel, { VoucherStatus } from './VoucherPanel';
 import { PeriodInput, type HeadFn } from '../layout';
-import { FinList } from '../table';
+import { FinList, col } from '../table';
 import { useFinPerms, type FinData } from '../fin-api';
 import { listVouchers, voucherStep } from './ledger-api';
 import { usePeriod } from '../page-state';

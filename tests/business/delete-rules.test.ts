@@ -6,11 +6,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   Store,
   localAdministratorActor,
-  resetClear,
   resetParticipants,
   AppError,
 } from '../../modules/core/server/index.js';
 import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
+import { resetClear } from '../../modules/admin/tests/admin-services-fixture.js';
 import { requireRecordDeletionHook } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { sales } from '../../modules/sales/server/index.js';
 import { customerSiteRows, markFileRows, orderLineRows, MarkService } from '../../modules/sales/tests/sales-support-fixture.js';

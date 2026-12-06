@@ -9,11 +9,11 @@ import { PurchaseReturns } from '../arrival/returns.js';
 import { documentVersions, pendingCompletionVersions } from '../documents/document-lookups.js';
 import { FlowService } from '../rules/service.js';
 import { correctionCardLines } from './corrections.js';
-import type { ToolContext } from './context.js';
 import { stockReads } from '../documents/stock-window.js';
 
 type Row = Record<string, unknown>;
 type Line = toolKit.CardLine;
+type ToolContext = toolKit.ToolContext;
 type CardKind = toolKit.RecordCardKind<ToolContext>;
 
 /** 不定形的值按名字取字段、当数组用：不是对象、不是数组都当没有 */

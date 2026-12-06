@@ -6,9 +6,9 @@ import type { Actor } from '../../../core/server/index.js';
 import { AppError, rehearse, toolKit } from '../../../core/server/index.js';
 import { operationsSharedForAdmin } from '../../shared/index.js';
 import { OperationsService } from '../service.js';
-import type { OperationsToolContext as ToolContext } from '../sockets/operations-for-assistant.js';
 const { idAndInput, positive } = toolKit;
 type ToolPlan = toolKit.ToolPlan;
+type ToolContext = toolKit.ToolContext;
 const { planTool } = toolKit.makers<ToolContext>();
 
 /** 盘点、手工出入库：和人工出入库同一份写法，版本、请求编号出方案时补 */

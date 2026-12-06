@@ -4,7 +4,8 @@
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { inSavepoint, many, resetClear, resetCounts, resetParticipants, type Store } from '../../core/server/index.js';
+import { inSavepoint, many, resetParticipants, type Store } from '../../core/server/index.js';
+import { resetClear, resetCounts } from '../../admin/tests/admin-services-fixture.js';
 import { quantityUnits } from '../../core/shared/index.js';
 import { failConfirmAudit } from '../../core/tests/core-support-fixture.js';
 import { documentCorrections } from '../server/index.js';

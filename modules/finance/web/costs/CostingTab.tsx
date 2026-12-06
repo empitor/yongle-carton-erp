@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { UNITS_PER_QUANTITY, fieldRegistry } from '../../../core/shared/index';
 import CostingDialog from './CostingDialog';
-import { col, mon, type Col } from '../../../core/web/index';
-import { FinList } from '../table';
+import { type Col } from '../../../core/web/index';
+import { FinList, col, mon } from '../table';
 import { PeriodInput, FinSection, type HeadFn } from '../layout';
 import { useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { usePeriod } from '../page-state';

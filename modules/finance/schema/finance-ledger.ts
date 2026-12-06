@@ -18,7 +18,7 @@ const { isDate, isJsonArray, isJsonObject, isPeriod, isPeriodOrNull } = schemaTo
 const finSettingsSql = `
 -- - 金额都是整数分；能为负的（红冲、冲减后的往来、成本、跨期调整、分期）不加非负约束。
 -- - 状态、种类的取值在 modules/finance/server/base/stored-values.ts，测试逐个和建表 CHECK 比对；页面下拉也要的收付方式、账期方式在 modules/finance/shared/finance.ts。
--- - 含税口径只用 orderTaxModes 一份；fin_party_terms.tax_mode 另认旧写法“不含税”（等于未税）。
+-- - 含税口径只用 taxModes 一份（modules/core/shared/tax-rate.ts）；fin_party_terms.tax_mode 另认旧写法“不含税”（等于未税）。
 -- - 新库预置财务设置一行、科目 95 个、凭证模板 11 个（modules/finance/schema/seed.ts，要改先写升级步骤，seed.ts 同时改成升级后的样子）。
 -- - 凭证、财务事件、往来、收付款单、发票的编号连财务一起初始化后也不从头来。
 

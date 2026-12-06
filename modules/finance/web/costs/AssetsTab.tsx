@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { FormMessage, useConfirm, notify, useAction, col, mon, type Col } from '../../../core/web/index';
+import { FormMessage, useConfirm, notify, useAction, type Col } from '../../../core/web/index';
 import { today, fieldRegistry } from '../../../core/shared/index';
 import { FinSection, PeriodInput, type HeadFn } from '../layout';
-import { FinList } from '../table';
+import { FinList, col, mon } from '../table';
 import { useDetailRow } from '../detail';
 import { exportHref, useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { Status } from '../status';

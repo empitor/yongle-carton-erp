@@ -2,9 +2,9 @@
 // 单据流转的服务按业务库现建（无状态，和页面路由同一个）。
 import { toolKit } from '../../../core/server/index.js';
 import { FlowService } from '../rules/service.js';
-import type { FlowToolContext } from '../sockets/flow-for-assistant.js';
 
-export type ToolContext = FlowToolContext;
+/** 单据流转的工具不要用工具的一方给的服务：业务库和外壳就够，服务按库现建 */
+type ToolContext = toolKit.ToolContext;
 export const { readTool, planTool } = toolKit.makers<ToolContext>();
 /** 这个业务库上的单据流转服务 */
 export const flowOf = (ctx: ToolContext) => new FlowService(ctx.store);

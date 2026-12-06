@@ -1,5 +1,5 @@
 // 订单和订单明细的含税口径只收三项（含税、未税、未明确）：页面保存、数据管理、识别导入同一条录入规则
-// （modules/core/shared/domain.ts 的 orderTaxModes）。库里的规范值受约束，原件写法单独保留。
+// （modules/core/shared/tax-rate.ts 的 taxModes）。库里的规范值受约束，原件写法单独保留。
 import { salesWrites } from '../support/sales-writes.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

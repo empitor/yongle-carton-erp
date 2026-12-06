@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import VoucherPanel from './VoucherPanel';
 import { pageParams, fieldRegistry } from '../../../core/shared/index';
-import { col, mon, type Col } from '../../../core/web/index';
-import { FinList } from '../table';
+import { type Col } from '../../../core/web/index';
+import { FinList, col, mon } from '../table';
 import { PeriodInput, type HeadFn } from '../layout';
 import { exportHref } from '../fin-api';
 import { usePeriod } from '../page-state';
