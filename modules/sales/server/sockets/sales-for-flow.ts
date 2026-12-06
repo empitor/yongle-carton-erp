@@ -7,7 +7,7 @@
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/sales/tests/sockets/。
  */
 import type { DeletionGraph, Store } from '../../../core/server/index.js';
-import type { Customer, Product, TrackedOrder } from '../../shared/index.js';
+import type { TrackedOrder } from '../../shared/index.js';
 import type { shippingProgresses } from '../../shared/fulfillment.js';
 import type { CustomerNames, DeletionIds, FulfillmentSummary, SalesRecords } from './shared-reads.js';
 
@@ -35,10 +35,6 @@ export type SalesForFlow = {
   lineShippingProgress: (
     quantity: number, shipped: number,
   ) => { shippedQuantity: number; remainingQuantity: number; shippingStatus: ShippingProgress };
-  /** 全部没归档的产品 */
-  products: (store: Store) => Product[];
-  /** 按编号读客户（归档的也读） */
-  customers: (store: Store, ids: readonly number[]) => Customer[];
   /** 按编号读订单并补上送货、订料进度（和订单列表同一份） */
   trackedOrders: (store: Store, ids: readonly number[]) => TrackedOrder[];
   /** 写回由单据派生的订单状态（已确认、生产中、待发货、已发货；单据撤掉后退回已确认），版本加一；不查别的 */

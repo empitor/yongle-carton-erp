@@ -41,8 +41,6 @@ import { priceEdit, productPricePatch } from './price-edit.js';
  */
 export const salesForFlow: SalesForFlow = {
   records, customerNames, deletionIds, fulfillmentSummary,
-  products: (store) => records(store).products(),
-  customers: (store, ids) => records(store).customers(true, ids),
   trackedOrders: (store, ids) => trackOrders(store, records(store).ordersByIds(ids)),
   setDerivedOrderStatus: (store, id, status) => setDerivedOrderStatus(store, id, status),
   recomputeOrderTotals: (store) => recomputeOrderTotals(store),

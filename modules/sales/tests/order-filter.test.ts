@@ -14,7 +14,8 @@ import { toolsOf } from '../../../tests/support/assistant-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
 
 import { orderMatches, orderStatusMatches } from '../server/order-filter.js';
-import { displayOrderStatuses } from '../shared/index.js';
+import { filterOrders } from '../server/order-list.js';
+import { displayOrderStatuses, orderQuerySchema } from '../shared/index.js';
 
 test('发了一部分、还在生产的订单：按“部分发货”筛得到，按存的状态“生产中”筛不到', () => {
   const partly: Parameters<typeof orderStatusMatches>[0] = { status: '生产中', shippingProgress: '部分发货' };
@@ -37,6 +38,33 @@ test('订单筛选：客户、产品、关键字和状态一起判断', (t) => {
   assert.equal(matches({ productId: product.id + 1 }), false);
   assert.equal(matches({ q: '没有的字' }), false);
   assert.equal(matches({ status: '待确认' }), false);
+});
+
+test('filterOrders：按地址里的筛选（客户、状态）圈已读出的订单', (t) => {
+  const base = businessBase(actor);
+  t.after(() => base.store.close());
+  const customer = base.customer({ name: '虚构圈单客户' });
+  base.order(customer, [base.line(base.product({ name: '虚构圈单纸箱' }), 100)]);
+  const tracked = trackOrders(base.store, sales.records(base.store).orders());
+  const filter = (query: Record<string, string>) => filterOrders(orderQuerySchema.parse(query), tracked).length;
+  assert.equal(filter({ customerId: String(customer.id) }), 1);
+  assert.equal(filter({ customerId: String(customer.id + 99) }), 0);
+  assert.equal(filter({ status: '已发货' }), 0);
+});
+
+test('filterOrders：开始晚于结束就报错；retainPending 只有 1 才把起始日前没办完的留着', (t) => {
+  const base = businessBase(actor);
+  t.after(() => base.store.close());
+  const customer = base.customer(),
+    product = base.product();
+  const open = base.order(customer, [base.line(product, 10)], { status: '生产中', orderDate: '2026-01-05', deliveryDate: '2026-01-20' });
+  base.order(customer, [base.line(product, 10)], { status: '已发货', orderDate: '2026-01-06', deliveryDate: '2026-01-20' });
+  const tracked = trackOrders(base.store, sales.records(base.store).orders());
+  const ids = (query: Record<string, string>) => filterOrders(orderQuerySchema.parse(query), tracked).map((o) => o.id);
+  assert.throws(() => ids({ start: '2026-02-01', end: '2026-01-01' }), /开始日期不能晚于结束日期/);
+  assert.deepEqual(ids({ view: 'current', start: '2026-02-01', retainPending: '1' }), [open.id], '没办完的留着，已发货的不留');
+  assert.deepEqual(ids({ view: 'current', start: '2026-02-01', retainPending: '0' }), []);
+  assert.deepEqual(ids({ view: 'current', start: '2026-02-01' }), []);
 });
 
 test('页面订单列表和助手查订单按每个页面状态筛出同样的订单', (t) => {

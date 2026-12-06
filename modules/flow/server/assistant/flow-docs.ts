@@ -115,7 +115,7 @@ export const flowDocTools = [
           tasks: flow.list('task'),
           productions: flow.list('production'),
           items: operationsForFlow.stockItems(ctx.store),
-          products: salesForFlow.products(ctx.store),
+          products: salesForFlow.records(ctx.store).products(),
         };
       },
     },

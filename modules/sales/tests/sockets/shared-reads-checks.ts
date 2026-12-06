@@ -43,6 +43,7 @@ export function checkRecords(records: SalesRecords) {
     assert.deepEqual(read.customers().map((c) => c.id), [f.customer.id]);
     assert.deepEqual(read.customers(true).map((c) => c.id), [other.id, f.customer.id], '新建的排前面');
     assert.deepEqual(read.customers(true, [other.id]).map((c) => c.name), ['虚构归档客户']);
+    assert.deepEqual(read.customers(true, []), []);
     assert.equal(read.customer(other.id), undefined);
     assert.equal(read.customer(other.id, true)?.name, '虚构归档客户');
     assert.deepEqual(read.products().map((p) => [p.name, p.customerName]), [['虚构没定客户纸箱', undefined], ['虚构读法纸箱', '虚构读法客户']]);

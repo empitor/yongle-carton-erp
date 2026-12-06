@@ -62,7 +62,7 @@ function planDelivery(ctx: ToolContext, v: z.output<typeof deliveryPlanSchema>, 
   requireSignedIn(who);
   const { items, orders } = deliverySources(ctx, v);
   const customerIds = [...new Set(orders.map((o) => o.customerId).filter((id): id is number => id != null))];
-  const customers = salesForFlow.customers(ctx.store, customerIds);
+  const customers = salesForFlow.records(ctx.store).customers(true, customerIds);
   const nameOf = new Map(customers.map((c) => [c.id, c.name]));
   const owners = Object.fromEntries((v.owners || []).map((o) => [o.stockId, o.customerId]));
   // 已经排在待送货单上的数量要从“还要排多少”里扣掉（可用库存已经扣过它）。只读待送货的送货单，按主键批量组装。

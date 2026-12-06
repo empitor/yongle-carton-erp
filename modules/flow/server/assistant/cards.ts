@@ -27,7 +27,7 @@ function documentRow(store: Store, id: number): Row {
   const doc = new FlowService(store).get(id);
   return {
     ...doc,
-    customerName: doc.kind === 'delivery' ? doc.customerName || salesForFlow.customers(store, [doc.customerId])[0]?.name : undefined,
+    customerName: doc.kind === 'delivery' ? doc.customerName || salesForFlow.records(store).customers(true, [doc.customerId])[0]?.name : undefined,
     supplierName: doc.kind === 'arrival' ? doc.supplierName || operationsForFlow.supplierName(store, doc.supplierId) : undefined,
   };
 }
