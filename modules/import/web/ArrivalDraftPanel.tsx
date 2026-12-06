@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Save, ShieldCheck, Undo2 } from 'lucide-react';
 import type { ImportWorkspaceView as Workspace } from '../shared/index';
 import { ConfirmDialog, loadingText } from '../../core/web/index';
-import { flowParts } from '../../flow/web/index';
+import { flowParts } from './flow-window.js';
 import { DraftEmpty, DraftFooter, DraftNotice, Figure } from './DraftUI';
 import { SEND_NOTE } from './ImportDialog';
 import ReviewIssues from './ReviewIssues';

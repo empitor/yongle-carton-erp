@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FlowDocView } from '../shared/index.js';
 import { RecordKit, useLoad } from '../../core/web/index';
 import { salesCatalogReads } from './sales-window.js';
-import { operationsCatalogReads } from '../../operations/web/index';
+import { operationsCatalogReads } from './operations-window.js';
 import { readFlow, readFlowCatalog } from './flow-api';
 import type { DeskData } from './lookups-api';
 

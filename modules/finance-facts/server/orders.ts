@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { salesForFinanceFacts } from '../../sales/server/index.js';
+import { salesForFinanceFacts } from './sales-window.js';
 import type { FinanceFacts } from './sockets/finance-facts.js';
 
 /** 月度台账只显示订单的状态文字；哪些订单计入接单由销售判定。 */

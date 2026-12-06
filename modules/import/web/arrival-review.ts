@@ -2,7 +2,7 @@ import { flowSharedForImport, flowInput, type FlowDocView } from '../../flow/sha
 import { quantityString, quantityUnits } from '../../core/shared/index';
 
 import type { ComponentProps } from 'react';
-import type { flowParts } from '../../flow/web/index';
+import type { flowParts } from './flow-window.js';
 
 /**
  * 到货识别结果核对的几条规则：比较改没改过、能不能改、挂订货单时交给服务端的行。只算不渲染，不依赖 React。

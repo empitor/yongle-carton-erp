@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 import { X } from 'lucide-react';
 import { lifecycleReads } from '../../lifecycle/shared/index.js';
 import type { PlanCard } from '../shared/index';
-import { lifecycleParts } from '../../lifecycle/web/index';
+import { lifecycleParts } from './lifecycle-window.js';
 import { planConfirmButton, reviewNotes } from './plan-card';
 import { reviewView, type ReviewView } from './review-view';
 

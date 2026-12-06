@@ -3,7 +3,7 @@ import { flowLists, flowStatusText, type ArrivalDaily, type DeliveryDaily, type 
 import type { DeskData } from './lookups-api';
 import { RecordKit } from '../../core/web/index';
 import { flowStatusTone as toneForFlowStatus } from './status-tone';
-import { salesParts } from '../../sales/web/index';
+import { salesParts } from './sales-window.js';
 import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import { Facts, Hint, Progress, Section, StatusChip, type Tone } from '../../core/web/index';
 import { MaterialsTable, TaskProduction } from './FlowTaskSections';

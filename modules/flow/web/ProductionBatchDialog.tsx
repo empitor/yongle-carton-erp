@@ -5,7 +5,7 @@ import { EditorFooter, FormField, FormMessage, FormSection } from '../../core/we
 import { fieldRegistry, today } from '../../core/shared/index';
 import '../../sales/shared/index.js';
 import type { CatalogLists } from './lookups-api';
-import { operationsParts } from '../../operations/web/index';
+import { operationsParts } from './operations-window.js';
 import {
   CompletionDistribution,
   CompletionMaterials,

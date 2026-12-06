@@ -4,6 +4,9 @@ import { inboxForAssistant as inboxForAssistantSocket } from '../../inbox/server
 import { operationsForAssistant as operationsForAssistantSocket } from '../../operations/server/index.js';
 import { overviewForAssistant as overviewForAssistantSocket } from '../../overview/server/index.js';
 import { salesForAssistant as salesForAssistantSocket } from '../../sales/server/index.js';
+import { financeForAssistant as financeForAssistantSocket } from '../../finance/server/index.js';
+import { systemForAssistant as systemForAssistantSocket } from '../../system/server/index.js';
+import { documentsForAssistant as documentsForAssistantSocket } from '../../documents/server/index.js';
 
 /*
  * 业务模块窗口：助手用各业务模块交来的插座（flowForAssistant、importForAssistant、inboxForAssistant、
@@ -27,3 +30,11 @@ export const operationsForAssistant: Pick<typeof operationsForAssistantSocket,
 export const overviewForAssistant: Pick<typeof overviewForAssistantSocket, 'historyRefs' | 'recordContext' | 'tools'> = overviewForAssistantSocket;
 
 export const salesForAssistant: Pick<typeof salesForAssistantSocket, 'cards' | 'tools' | 'unassignedProducts'> = salesForAssistantSocket;
+
+export const financeForAssistant: Pick<typeof financeForAssistantSocket,
+  | 'inventoryBook' | 'sourceScan' | 'tools' | 'unreadableSources'
+> = financeForAssistantSocket;
+
+export const systemForAssistant: Pick<typeof systemForAssistantSocket, 'tools'> = systemForAssistantSocket;
+
+export const documentsForAssistant: Pick<typeof documentsForAssistantSocket, 'exports' | 'tools'> = documentsForAssistantSocket;

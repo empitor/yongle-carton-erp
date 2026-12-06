@@ -1,7 +1,7 @@
 import { RecordKit, useBusinessRevision, useLoad } from '../../core/web/index';
 import { RECENT_DAYS } from '../shared/index.js';
 import { readFlowDaily, readFlowPage, type FlowPageQuery } from './flow-api';
-import { operationsOrderBatches } from '../../operations/web/index';
+import { operationsOrderBatches } from './operations-window.js';
 import type { OrderBatchView } from '../../operations/shared/index.js';
 import { isWarehouseDoc, type WarehouseKind } from './warehouse-list';
 

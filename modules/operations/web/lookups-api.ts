@@ -1,5 +1,5 @@
 import { readCatalog as read, type CatalogOptions } from '../../core/web/index';
-import { salesCatalogReads } from '../../sales/web/index';
+import { salesCatalogReads } from './sales-window.js';
 import { operationsCatalog } from './catalog-api';
 
 const readers = { ...salesCatalogReads.catalog, ...operationsCatalog };

@@ -1,6 +1,6 @@
 import { orderSchema, type Order, type OrderInput } from '../shared/index.js';
 import { AppError, ConflictError, InputError, audit, inSavepoint, isLocalAdministrator, notFound, type Actor, type Store } from '../../core/server/index.js';
-import { lifecycleForSales } from '../../lifecycle/server/index.js';
+import { lifecycleForSales } from './lifecycle-window.js';
 import { carryOrderProducts, sales, writeOrder } from './records.js';
 import { requireFlowHooks, requireOperationsHooks } from './registry.js';
 import type { FlowSalesHooks } from './sockets/sales-registry.js';

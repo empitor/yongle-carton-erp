@@ -8,8 +8,7 @@ import type { Actor } from '../../../core/server/index.js';
 import { AppError, count as countRows, currentSchemaVersion, many, readBackupManifest, resetParticipants } from '../../../core/server/index.js';
 import { toolSpec, workflowTool } from './context.js';
 import { audit } from '../../../core/server/index.js';
-import { operationsForAssistant, flowForAssistant, salesForAssistant } from '../modules-window.js';
-import { financeForAssistant } from '../../../finance/server/index.js';
+import { operationsForAssistant, flowForAssistant, salesForAssistant, financeForAssistant } from '../modules-window.js';
 import { createFullBackup } from '../../../core/server/index.js';
 import { APP_VERSION, MIB, UNITS_PER_QUANTITY } from '../../../core/shared/index.js';
 
