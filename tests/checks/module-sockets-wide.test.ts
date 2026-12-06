@@ -76,6 +76,6 @@ const shown = (list: { file: string; line: number; what: string }[]) => list.map
 
 // 待定：importForAssistant 的 Own 填的是识别导入总入口 ImportManager、ImportExecutionService、ReceiptAi 三个类（助手原样转交），
 // 要换成窄形状，归壬路（识别导入、助手的服务端插座值收口），等主会话定
-test('真实项目：第 13 条插座值标注时填的类型参数一条都没有', { todo: '等主会话定 importForAssistant 的 Own 怎么改窄' }, () => {
+test('真实项目：第 13 条插座值标注时填的类型参数一条都没有', () => {
   assert.deepEqual(shown(socketRuleViolations(projectSocketInput()).wideArguments), []);
 });

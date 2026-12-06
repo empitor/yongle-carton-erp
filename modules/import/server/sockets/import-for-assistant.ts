@@ -5,14 +5,78 @@
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/import/tests/sockets/。
  *
  * Own 是识别导入自己的几样：装配建的识别导入总入口、正式导入、到货识别（建助手时给的 imports、execution、receiptAi，
- * 助手原样转交），和这一轮记模型用量的 onUsage（类型跟着识别导入调模型的写法）。插座文件不引本模块的实现，
- * 这几样的类型写成类型参数，由实现标注时填上；别的服务写在 ImportNeeds 里。
+ * 助手原样转交），和这一轮记模型用量的 onUsage，由实现标注时填上，只填下面几种窄形状（ImportWorkspaces、ImportExecution、
+ * ArrivalRecognition：命令真在用的成员）；别的服务写在 ImportNeeds 里。
  */
-import type { AiSettings, ChatPart } from '../../../ai/server/index.js';
-import type { AiProgress } from '../../../ai/shared/index.js';
+import type { AiSettings, ChatPart, ProviderTokenUsage } from '../../../ai/server/index.js';
+import type { AiProgress, AiStatus } from '../../../ai/shared/index.js';
 import type { Actor, Store, toolKit } from '../../../core/server/index.js';
-import type { ImportPreview, RecognitionMode } from '../../shared/index.js';
+import type {
+  ArchivedWorkspace,
+  ArrivalSource,
+  ImportPreview,
+  ImportReceipt,
+  ImportWorkspaceView,
+  RecognitionMode,
+  WorkspaceSummary,
+} from '../../shared/index.js';
 import type { ImportRecords } from './import-records.js';
+
+/** 识别导入总入口里命令用的（装配建的总入口就是它）：读、上传、识别、改、映射、撤销一份识别工作区，列表和状态，到货识别要的原件和关联 */
+export type ImportWorkspaces = {
+  get(id: string): ImportWorkspaceView;
+  /** 这份正在识别或提交 */
+  isBusy(id: string): boolean;
+  /** 存一份原件建工作区（isolate：同一原件也另建一份） */
+  upload(
+    buffer: Buffer,
+    fileName: string,
+    isolate?: boolean,
+    mode?: RecognitionMode,
+  ): Promise<{ workspace: ImportWorkspaceView; duplicate: boolean }>;
+  /** 换识别类型（订单、到货单） */
+  setMode(id: string, raw: unknown): ImportWorkspaceView;
+  analyze(
+    id: string,
+    raw: unknown,
+    onProgress?: (event: AiProgress) => void,
+    actor?: { id: string; name: string } | null,
+    onUsage?: (usage: ProviderTokenUsage) => void,
+  ): Promise<ImportWorkspaceView>;
+  /** 停掉这份正在进行的识别 */
+  abortRequest(id: string): void;
+  edit(id: string, raw: unknown, origin?: 'manual' | 'ai', who?: Actor | null): ImportWorkspaceView;
+  mapping(id: string, raw: unknown, who?: Actor | null): ImportWorkspaceView;
+  undo(id: string, raw: unknown, who?: Actor | null): ImportWorkspaceView;
+  /** 在用的、归档的识别文件 */
+  workspaceLists(): { active: WorkspaceSummary[]; archived: ArchivedWorkspace[] };
+  /** AI 状态和在用的识别文件（含识别任务的状态） */
+  status(): { ai: AiStatus; workspaces: WorkspaceSummary[] };
+  /** 读原件并核对哈希 */
+  original(id: string): Promise<{ bytes: Buffer; fileName: string }>;
+  /** 关联到货单和到货原件 */
+  linkArrival(id: string, raw: unknown): ImportWorkspaceView;
+  /** 记一条识别失败进错误档案，回记录编号 */
+  recordFailure(
+    error: unknown,
+    workspace: ImportWorkspaceView,
+    context: { operation: 'analyze'; stream?: boolean; stage?: string; startedAt?: number; actor?: { id: string; name: string } | null },
+  ): string;
+};
+/** 正式导入里命令用的：预览、提交、读回执 */
+export type ImportExecution = {
+  preview(id: string, raw: unknown, who: Actor | null | undefined): Promise<ImportPreview>;
+  execute(id: string, raw: unknown, who: Actor | null | undefined, recheck?: () => Actor | null): Promise<ImportReceipt>;
+  receipt(id: string, who: Actor): ImportReceipt | null;
+};
+/** 到货识别里命令用的：业务库、AI 设置的状态、存到货原件、识别、停 */
+export type ArrivalRecognition = {
+  readonly store: Store;
+  readonly settings: { status(): AiStatus };
+  upload(bytes: Buffer, name: string, who: Actor | null | undefined): ArrivalSource;
+  analyze(id: string, raw: unknown, who: Actor | null | undefined, onProgress?: (v: AiProgress) => void): Promise<ArrivalSource>;
+  abort(id: string): void;
+};
 
 /** 这个进程里正在识别的任务（任务编号）：读视图时据此认出“上次识别已中断” */
 export type OrderTasks = { running: Set<string> };

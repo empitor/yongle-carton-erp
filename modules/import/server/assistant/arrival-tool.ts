@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { toolKit } from '../../../core/server/index.js';
 import { pageHref } from '../../../core/shared/index.js';
 import { prepareArrivalRecognition } from '../arrival-recognition.js';
-import type { ImportManager } from '../manager.js';
+import type { ImportWorkspaces } from '../sockets/import-for-assistant.js';
 import { workflowTool, type ImportWorkflowContext } from './context.js';
 const { uuid } = toolKit;
 
@@ -16,7 +16,7 @@ const recognizeSchema = z.strictObject({
 });
 
 /** 会话里的附件存成到货识别的工作区，返回工作区编号 */
-async function uploadArrival(manager: ImportManager, ctx: toolKit.ToolConversation, attachmentId?: string) {
+async function uploadArrival(manager: ImportWorkspaces, ctx: toolKit.ToolConversation, attachmentId?: string) {
   const original = ctx.open(attachmentId);
   return (await manager.upload(original.bytes, original.meta.name, true, 'arrival')).workspace.id;
 }

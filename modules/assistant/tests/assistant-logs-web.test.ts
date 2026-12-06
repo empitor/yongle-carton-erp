@@ -14,7 +14,7 @@ import { RunLog } from '../../system/tests/system-support-fixture.js';
 import { ctxOf, systemDeps, toolsOf } from '../../../tests/support/assistant-fixture.js';
 import { AssistantToolRegistry } from '../server/tool-registry.js';
 import { systemStatus } from '../server/tools/system.js';
-import type { ToolContext, ToolServices } from '../server/tools/context.js';
+import type { ToolContext } from '../server/tools/context.js';
 import { field } from '../server/chat/result-fields.js';
 import { businessBase, manualWrite } from '../../../tests/support/business-base-fixture.js';
 import { fakeAiSettings, fakeKey } from '../../../tests/support/fake-deepseek.js';
@@ -23,7 +23,7 @@ import { readAs } from '../../../tests/support/read-result.js';
 const staff = pageActor({ id: 'logs-staff', name: '虚构业务员乙', permissions: ['business:edit'], role: 'admin' });
 const boss = pageActor({ id: 'logs-boss', name: '虚构老板', permissions: [], role: 'super_admin' });
 const hex64 = 'cd34'.repeat(16);
-function directReader(store: Store, services: Partial<ToolServices> = {}) {
+function directReader(store: Store, services: Parameters<typeof ctxOf>[1] = {}) {
   const ctx: ToolContext = ctxOf(store, services);
   // 网址来源（用户给的、搜索返回的）由聊天那一层判断；这里只测读取本身。
   return (name: string, raw: unknown, who: Actor | null) => ctx.tools.read(name, raw, who, { allowedUrl: (url) => url });
@@ -162,7 +162,7 @@ test('机密一律不返回：每个排查工具（和系统状态、联网）�
     auth.event(null, 'login-failed-unknown');
     const runLog = new RunLog(join(base, 'run.log'));
     runLog.append('Authorization: Bearer ' + hex64 + '\nsession=' + hex64 + '\n', 'err');
-    const services: Partial<ToolServices> = {
+    const services: Parameters<typeof ctxOf>[1] = {
       problems,
       runLog,
       source: scope,

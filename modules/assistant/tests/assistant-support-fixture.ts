@@ -33,12 +33,16 @@ export const secret = fakeKey;
 const unusedDir = () => join(tmpdir(), 'erp-test-unused-' + randomUUID());
 /** 空的运行日志：都指向临时目录里同一个不写的文件 */
 const emptyRunLog = () => new RunLog(join(tmpdir(), 'erp-test-empty-run-log', 'run.log'));
+/** 测试现建的识别导入总入口：助手的服务里按窄形状交，测试要拿它本身（建正式导入、关库） */
+type TestImports = ReturnType<typeof testImports>;
+/** 换掉只读工具的几样服务：识别导入给测试现建的总入口 */
+type ServicesOverride = Partial<Omit<ToolServices, 'imports'>> & { imports?: TestImports };
 /**
  * 助手只读工具要的服务（ToolServices 都必填）：只测业务工具时用这一套虚构的——AI 设置、出错记录、识别导入在内存里
  * （识别导入的目录用到才建；正式导入、到货识别跟着它），账号、机器人是空的，读登录记录会报错，本机运行，运行日志是空的，
  * 读代码限在程序目录，没有正在识别的任务，收件箱和助手建的一样。要测哪一样就在 over 里给真的。
  */
-export function toolServices(store: Store, over: Partial<ToolServices> = {}): ToolServices {
+export function toolServices(store: Store, over: ServicesOverride = {}): ToolServices {
   const ai = over.ai ?? makeSettings();
   const imports = over.imports ?? testImports({ store, directory: unusedDir(), settings: ai, database: ':memory:' });
   const accounts = over.accounts ?? { listAccounts: () => [] };
@@ -63,14 +67,14 @@ export function toolServices(store: Store, over: Partial<ToolServices> = {}): To
   };
 }
 /** 只测业务工具的工具外壳（AssistantTools），服务见 toolServices */
-export const toolsOf = (store: Store, over: Partial<ToolServices> = {}) => new AssistantTools(store, toolServices(store, over));
+export const toolsOf = (store: Store, over: ServicesOverride = {}) => new AssistantTools(store, toolServices(store, over));
 /** 直接调系统维护工具（tools/system.ts）时给的：业务库、一个还没有备份的备份目录 */
 export function systemDeps(store: Store): SystemDeps {
   const dir = unusedDir();
   return { store, backingUp: false, backup: { dataDir: dir, backupRoot: join(dir, 'backups') } };
 }
 /** 直接调各业务域读写函数时的上下文 */
-export function ctxOf(store: Store, over: Partial<ToolServices> = {}): ToolContext {
+export function ctxOf(store: Store, over: ServicesOverride = {}): ToolContext {
   const services = toolServices(store, over),
     tools = new AssistantTools(store, services);
   return { store, services: tools.services, tools };
@@ -89,7 +93,11 @@ export function promptTable(given: Partial<Record<PromptModuleId, PromptPresetMa
 }
 
 /** 换掉建助手的几样依赖：提示词模块给管理器本身（测试要关库、挂设置页地址） */
-type DepsOverride = Omit<Partial<AssistantDeps>, 'prompts'> & { prompts?: Record<PromptModuleId, PromptPresetManager> };
+type DepsOverride = Omit<Partial<AssistantDeps>, 'prompts' | 'imports' | 'execution' | 'receiptAi'> & {
+  prompts?: Record<PromptModuleId, PromptPresetManager>;
+  imports?: TestImports;
+  receiptAi?: ReturnType<typeof importForApp.receiptAi>;
+};
 
 /**
  * 建助手要的全套依赖（AssistantDeps 都必填）：业务库、AI 设置给定，三个提示词模块、到货识别、识别导入和正式导入现建在内存里，
@@ -103,12 +111,13 @@ export function assistantDeps(store: Store, ai: AiSettingsManager, over: DepsOve
     over.imports ?? testImports({ store, directory: unusedDir(), settings: ai, promptPresets: prompts['sales-order'], receiptAi, database: ':memory:' });
   const { registry: _registry, orderTasks: _tasks, fromInbox: _inbox, ...services } = toolServices(store, { ai, imports });
   const dir = unusedDir();
+  const execution = importForApp.execution(store, imports);
   const deps: AssistantDeps = {
     ...services,
     store,
     prompts,
     receiptAi,
-    execution: importForApp.execution(store, imports),
+    execution,
     backup: { dataDir: dir, backupRoot: join(dir, 'backups') },
     toolSettingsFile: ':memory:',
     ...over,
@@ -116,6 +125,9 @@ export function assistantDeps(store: Store, ai: AiSettingsManager, over: DepsOve
   return {
     deps,
     prompts,
+    /** 现建（或给）的识别导入总入口、正式导入本身（deps 里按助手要的窄形状交） */
+    imports,
+    execution,
     close() {
       if (!over.imports) imports.close();
       if (!over.prompts) for (const manager of Object.values(prompts)) manager.close();
@@ -193,6 +205,9 @@ export function assistantFixture(replies: unknown[] = [], options: FixtureOption
     prompts,
     /** 建助手用的全套依赖（三个提示词模块的表、识别导入……） */
     deps: built.deps,
+    /** 识别导入总入口、正式导入本身（deps 里按助手要的窄形状交；挂识别导入的地址要它们） */
+    imports: built.imports,
+    execution: built.execution,
     /** 三个提示词模块的管理器本身（挂设置页地址用；deps.prompts 是同一张表按助手要的形状给的） */
     promptModules: built.prompts,
     fake,

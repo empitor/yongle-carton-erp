@@ -1,13 +1,12 @@
 import type { Actor } from '../../core/server/index.js';
-import type { ImportManager } from './manager.js';
-import type { ReceiptAi } from './receipt-ai.js';
+import type { ArrivalRecognition, ImportWorkspaces } from './sockets/import-for-assistant.js';
 import { flowForImport } from '../../flow/server/index.js';
 import { AppError } from '../../core/server/index.js';
 
-/** 到货识别前的检查和原件准备。页面和助手走同一套，只有已确认的到货单不能再识别覆盖。 */
+/** 到货识别前的检查和原件准备。页面和助手走同一套（参数按助手拿到的窄形状写），只有已确认的到货单不能再识别覆盖。 */
 export async function prepareArrivalRecognition(
-  manager: ImportManager,
-  receiptAi: ReceiptAi,
+  manager: Pick<ImportWorkspaces, 'get' | 'original' | 'linkArrival'>,
+  receiptAi: Pick<ArrivalRecognition, 'store' | 'settings' | 'upload'>,
   id: string,
   actor: Actor,
 ) {

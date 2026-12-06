@@ -179,7 +179,7 @@ export function createOrderWorkflowFixture(
   const model: ModelStandIn = { requests: [], replies: [], recognitionCalls: 0, broken: false };
   const settings = options.settings || standInSettings(model, options.wrap);
   const { prompts, imports, built } = workflowDeps(store, dir, settings, options.receiptSettings ?? settings),
-    { execution } = built.deps,
+    { execution } = built,
     manager = new AssistantManager(built.deps, { agent: options.agent });
   businessBase(actor, store).customer({ name: '聊天验收客户' });
   const thread = manager.create(actor),

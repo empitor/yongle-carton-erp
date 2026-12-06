@@ -5,20 +5,24 @@ import { toolKit } from '../../../core/server/index.js';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { pageParams } from '../../../core/shared/index.js';
 import { recognitionModes } from '../../shared/index.js';
-import type { ImportExecutionService } from '../import-execution.js';
-import type { ImportManager } from '../manager.js';
-import type { ReceiptAi } from '../receipt-ai.js';
-import type { ImportEvents, ImportNeeds, InboxForImport } from '../sockets/import-for-assistant.js';
+import type {
+  ArrivalRecognition,
+  ImportEvents,
+  ImportExecution,
+  ImportNeeds,
+  ImportWorkspaces,
+  InboxForImport,
+} from '../sockets/import-for-assistant.js';
 
 /**
- * 识别导入自己的几样（插座类型的 Own）：识别导入总入口、正式导入、到货识别（建助手时给的，助手原样转交），
+ * 识别导入自己的几样（插座类型的 Own，按插座文件的窄形状）：识别导入总入口、正式导入、到货识别（建助手时给的，助手原样转交），
  * 这一轮记模型用量的（对话里才有）
  */
 export type ImportOwn = {
-  imports: ImportManager;
-  execution: ImportExecutionService;
-  receiptAi: ReceiptAi;
-  onUsage?: Parameters<ImportManager['analyze']>[4];
+  imports: ImportWorkspaces;
+  execution: ImportExecution;
+  receiptAi: ArrivalRecognition;
+  onUsage?: Parameters<ImportWorkspaces['analyze']>[4];
 };
 /** 命令拿到的服务：上面几样，加正在识别的任务、收件箱 */
 export type ImportServices = ImportNeeds<ImportOwn>;
@@ -41,8 +45,8 @@ export const fromInboxArgs = z.strictObject({
 /** 订单导入各步要的服务：业务库、识别导入总入口、正式导入、这个进程里正在识别的任务、收件箱 */
 export type OrderDeps = {
   store: Store;
-  imports: ImportManager;
-  execution: ImportExecutionService;
+  imports: ImportWorkspaces;
+  execution: ImportExecution;
   running: Set<string>;
   inbox: InboxForImport;
 };
