@@ -68,19 +68,18 @@ const structuralTests: ModuleTests[] = [
       { file: 'tests/checks/schema-constraints.test.ts', why: '比对建表的财务枚举和 base/stored-values 的常量清单，入口不导出' },
     ],
   },
-  {
-    module: '共用-业务',
-    dir: 'shared/business/',
-    own: [],
-  },
+  { module: '共用-删除归档', dir: 'modules/lifecycle/shared/', own: [] },
+  { module: '共用-客户产品订单', dir: 'modules/sales/shared/', own: [] },
+  { module: '共用-采购库存', dir: 'modules/operations/shared/', own: [] },
+  { module: '共用-单据流转', dir: 'modules/flow/shared/', own: [] },
+  { module: '共用-业务总览', dir: 'modules/overview/shared/', own: [] },
+  { module: '前端-装配', dir: 'shared/business-management/', own: [] },
 ];
 
-/** 模块目录的最后一段（如 operations）：文字里出现它才可能引到这个模块 */
-const dirName = (dir: string) => dir.split('/').filter(Boolean)[1] ?? dir;
-const businessDirs = ['sales', 'operations', 'flow', 'lifecycle', 'overview'].map((name) => 'modules/' + name + '/shared/');
-const matchesDir = (file: string, dir: string) => dir === 'shared/business/'
-  ? [...businessDirs, 'shared/business-management/'].some((path) => file.startsWith(path))
-  : file.startsWith(dir) || dir.endsWith('/server/') && file.startsWith(dir.replace(/server\/$/, 'schema/'));
+/** 模块目录第二段的头一截（如 operations、shared/business-management/ 的 business）：文字里出现它才可能引到这个模块 */
+const dirName = (dir: string) => (dir.split('/').filter(Boolean)[1] ?? dir).split('-')[0];
+const matchesDir = (file: string, dir: string) =>
+  file.startsWith(dir) || dir.endsWith('/server/') && file.startsWith(dir.replace(/server\/$/, 'schema/'));
 
 /**
  * 测试文件 f（内容 text，不给就读文件）里绕过入口直接引模块内部的地方。
@@ -107,7 +106,7 @@ const dynamicLoad = /\b(?:import|require)\s*\(\s*(?!(['"])[^'"`]*\1\s*\))/;
  * 要解析的文件（全量解析 tests/ 太慢）：文字里出现模块路径且指向非入口文件（如 modules/core/server/storage），
  * 或者有看不出目标的动态加载并出现模块目录名。只引 index.js 或 modules/core/shared/ 的文件跳过。
  */
-const moduleMatchers = structuralTests.flatMap(({ dir }) => dir === 'shared/business/' ? [...businessDirs, 'shared/business-management/'] : [dir]).map((dir) => ({ dir, name: dirName(dir), inner: new RegExp(dir + '(?!index\\.)') }));
+const moduleMatchers = structuralTests.map(({ dir }) => ({ dir, name: dirName(dir), inner: new RegExp(dir + '(?!index\\.)') }));
 const mayRefer = (text: string) => {
   const hasDynamic = dynamicLoad.test(text);
   return moduleMatchers.some(({ dir, name, inner }) => (text.includes(dir) && inner.test(text)) || (hasDynamic && text.includes(name)));

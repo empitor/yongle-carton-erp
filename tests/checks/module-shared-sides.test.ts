@@ -62,13 +62,13 @@ test('shared-one-side：只有一端用的报，顺着共用层别的文件转�
   assert.deepEqual(
     found.map((v) => [v.module, v.file, v.what]),
     [
-      ['共用-业务', SALES, '只有服务端用 cycleA'],
-      ['共用-业务', SALES, '只有服务端用 serverOnly'],
+      ['共用-客户产品订单', SALES, '只有服务端用 cycleA'],
+      ['共用-客户产品订单', SALES, '只有服务端用 serverOnly'],
       // selfUsed 只有服务端引，但同文件的 usesSelf 用它、usesSelf 前端在用，算两端
-      ['共用-业务', SALES, '只有前端用 usesSelf'],
-      ['共用-业务', SALES, '只有前端用 webHelper'],
-      ['共用-业务', SALES, '只有前端用 webOnly'],
-      ['共用-业务', SALES, '只有前端用 webThrough'],
+      ['共用-客户产品订单', SALES, '只有前端用 usesSelf'],
+      ['共用-客户产品订单', SALES, '只有前端用 webHelper'],
+      ['共用-客户产品订单', SALES, '只有前端用 webOnly'],
+      ['共用-客户产品订单', SALES, '只有前端用 webThrough'],
     ],
   );
   assert.deepEqual(found.map((v) => v.line), [5, 2, 2, 4, 2, 2]);
