@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../../shared/business-pages/index.js';
 import { pageRegistry } from '../../modules/core/shared/index.js';
-import { linkCallsOf, routesOf, serverLinkCalls, strayPageRegistrations } from './page-links.js';
+import { linkCallsOf, registrationProblemsOf, routesOf, serverLinkCalls, strayPageRegistrations } from './page-links.js';
 
 const file = 'modules/sample/server/sample.ts';
 const routes = 'modules/sample/shared/page-routes.ts';
@@ -22,6 +22,7 @@ test('递出链接的调用：写死的页面和参数扫出来，变量页面�
       "export const d = pageHref('orders', { ...pageParams('orders', href), q });",
       "export const e = flowDocHref('delivery', id, row.archived);",
       'export const f = flowDocHref(kind, id);',
+      "export const h = flowDocHref('arrival', id, true);",
       "export const g = pageRegistry.recordHref('task', id);",
     ].join('\n'),
   );
@@ -33,19 +34,26 @@ test('递出链接的调用：写死的页面和参数扫出来，变量页面�
       ['pageHref', 'purchases', '', false],
       ['pageHref', '不定', '', true],
       ['pageHref', 'orders', 'q', true],
-      ['flowDocHref', 'delivery', true, false],
-      ['flowDocHref', '不定', false, true],
-      ['recordHref', 'task', false, false],
+      ['flowDocHref', 'delivery', 'variable', false],
+      ['flowDocHref', '不定', 'none', true],
+      ['flowDocHref', 'arrival', 'fixed', false],
+      ['recordHref', 'task', 'none', false],
     ],
   );
 });
 
-test('把链接函数当值传、换个名字调用：扫不准直接报错', () => {
+test('把链接函数当值传、换名引入或换个名字调用：扫不准直接报错', () => {
   for (const code of [
     "const make = pageHref;\nexport const x = make('orders');",
     "export const xs = ['orders'].map(pageHref);",
     'const reg = pageRegistry;\nexport const y = reg.recordHref(kind, 1);',
     "export const z = pageRegistry['recordHref']('task', 1);",
+    // 复审：换名引入后调用原来静默漏掉（交回 []、不报错）
+    "import { pageHref as href } from '../../core/shared/index.js';\nexport const a = href('orders', { order: 1 });",
+    "import { flowDocHref as doc } from '../../flow/shared/index.js';\nexport const b = doc('task', 1);",
+    "import { pageRegistry as reg } from '../../core/shared/index.js';\nexport const c = reg.recordHref('task', 1);",
+    "export { pageHref as href } from '../../core/shared/index.js';",
+    "import * as core from '../../core/shared/index.js';\nexport const d = core.pageHref('orders');",
   ])
     assert.throws(() => linkCallsOf(file, code), /页面表扫不出/, code);
 });
@@ -70,6 +78,26 @@ test('页面只在各模块 shared/page-routes.ts 登记（web/pages.ts 是按�
   assert.deepEqual(strayPageRegistrations(), [], '把页面登记挪进所属模块的 shared/page-routes.ts');
 });
 
+test('页面登记的回归样例：别处登记、换名、解构、当值传都报出来（原来只按文字找 pageRegistry.register，换名的漏掉）', () => {
+  const web = 'modules/sample/web/Sample.tsx';
+  for (const code of [
+    'pageRegistry.register({ a: spec });',
+    "import { pageRegistry as reg } from '../../core/shared/index.js';\nreg.register({ a: spec });",
+    'const { register } = pageRegistry;\nregister({ a: spec });',
+    'const reg = pageRegistry.register;\nreg({ a: spec });',
+    "import * as core from '../../core/shared/index.js';\ncore.pageRegistry.register({ a: spec });",
+    'useRegistry(pageRegistry);',
+  ])
+    assert.equal(registrationProblemsOf(web, code).length, 1, code);
+  assert.equal(registrationProblemsOf(routes, 'const reg = pageRegistry.register;\nreg({ a: spec });').length, 1);
+  for (const [where, code] of [
+    [routes, "import { pageRegistry } from '../../core/shared/index.js';\nconst { flag } = pageRegistry.params;\npageRegistry.register({ a: spec });"],
+    [web, "import { pageRegistry } from '../../core/shared/index.js';\nconst href = pageRegistry.recordHref('task', 1);"],
+    ['modules/sample/shared/index.ts', "export { pageRegistry } from './pages.js';"],
+  ])
+    assert.deepEqual(registrationProblemsOf(where, code), [], code);
+});
+
 test('页面引擎说得出每页每个参数收什么；真实的服务端链接全扫得出', () => {
   const orders = pageRegistry.describe().pages.find((p) => p.id === 'orders');
   assert.deepEqual(orders?.params.order, { kind: 'number' });
@@ -78,7 +106,6 @@ test('页面引擎说得出每页每个参数收什么；真实的服务端链�
 });
 
 test('页面读参数没经 pageRegistry.params 的解析器：describe 报错，不静默漏掉', async () => {
-  // 另加载一份页面引擎登记虚构页面，不碰全站共用的那份登记表（同组测试共用一个进程）
   // 只说明虚构页面、不登记：不碰全站共用的那张登记表（同组测试共用一个进程）
   const { text, flag } = pageRegistry.params;
   const spec = { title: '虚构', group: '系统', rank: 999 } as const;

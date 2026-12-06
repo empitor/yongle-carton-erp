@@ -1,7 +1,7 @@
 // 生成 docs/生成/页面表.md：前端有哪些页面、各收什么查询参数，记录链接种类，服务端往前端递哪些页面链接。
 // 页面和参数从各模块 shared/page-routes.ts 真登记进页面引擎的取（经各模块 shared/index.ts 加载，再 pageRegistry.describe()；
 // 下面少引了哪个模块，静态扫出的登记和真登记上的对不上，生成时报错），
-// 页面归哪份登记文件、服务端递出的链接照 tests/checks/page-links.ts 静态扫；flowDocHref、记录链接真拼一次得出页面和参数。
+// 页面归哪份登记文件、服务端递出的链接照 tests/checks/page-links.ts 静态扫；flowDocHref、记录链接真拼两次得出页面和参数。
 // 不加载 server/ 的代码。输出是确定的：页面按导航先后，记录链接按种类，服务端链接按文件、页面排。
 import '../../shared/business-pages/index.js';
 import '../../modules/ai/shared/index.js';
@@ -12,7 +12,7 @@ import '../../modules/system/shared/index.js';
 import { flowDocHref, isFlowKind } from '../../modules/flow/shared/index.js';
 import { isPageId, pageIdOf, pageParams, pageRegistry } from '../../modules/core/shared/index.js';
 import { finalModuleOf } from '../../tests/checks/module-map.js';
-import { pageRoutes, serverLinkCalls, type PageLinkCall } from '../../tests/checks/page-links.js';
+import { pageRoutes, serverLinkCalls, type ArchivedArg, type PageLinkCall } from '../../tests/checks/page-links.js';
 import { code, docHeader, table } from './markdown.js';
 
 export const PAGE_DOC = 'docs/生成/页面表.md';
@@ -72,9 +72,12 @@ function paramsCell(params: Described['pages'][number]['params']) {
 /** 一个参数值写成文字（和地址里一样：true 写 1，列表逗号隔开） */
 const valueText = (v: unknown) => (v === true ? '1' : Array.isArray(v) ? v.join(',') : String(v));
 
-/** 真拼两次（编号 1 带归档、编号 2 不带）：两次一样的是写死的值，记 参数=值；不一样或只出现一次的是变量，只记参数名 */
-function resolved(make: (id: number, archived?: boolean) => string | null, archived: boolean) {
-  const [a, b] = [make(1, archived || undefined), make(2)];
+/**
+ * 真拼两次（编号 1 和 2；归档传变量的一次带一次不带，写死 true 的两次都带）：两次一样的是写死的值，记 参数=值；
+ * 不一样或只出现一次的是变量，只记参数名
+ */
+function resolved(make: (id: number, archived?: boolean) => string | null, archived: ArchivedArg) {
+  const [a, b] = [make(1, archived === 'none' ? undefined : true), make(2, archived === 'fixed' ? true : undefined)];
   const page = a ? pageIdOf(a) : null;
   if (!a || !b || !page) throw new Error('链接拼不出：' + a);
   const read = (href: string) =>
@@ -139,7 +142,7 @@ export function pageDoc() {
     .sort((x, y) => x.kind.localeCompare(y.kind))
     .map((r) => {
       const file = homeOf(routes, r.kind, 'records');
-      const { page, params } = resolved((id) => pageRegistry.recordHref(r.kind, id), false);
+      const { page, params } = resolved((id) => pageRegistry.recordHref(r.kind, id), 'none');
       return [code(r.kind), r.name, code(page), params.map(code).join('、') || '—', moduleOf(file), code(file)];
     });
   const lines = [

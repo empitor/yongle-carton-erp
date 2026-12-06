@@ -1,7 +1,7 @@
 // 页面表（docs/生成/页面表.md）要的两样静态扫描，只解析语法树、不加载代码：
 // 1) 各模块 shared/page-routes.ts 经 pageRegistry.register 登记了哪些页面编号、记录链接种类（页面编号归哪份文件、哪个模块）；
 // 2) 服务端和共用层的源码经 pageHref、flowDocHref、pageRegistry.recordHref / recordLink 递出哪些页面、带哪些参数。
-// 页面或参数是变量的记“不定”（照原样写出那次调用）；扫不准的写法（把这几样当值传、登记的不是本文件里写出的对象）直接报错，不静默漏掉。
+// 页面或参数是变量的记“不定”（照原样写出那次调用）；扫不准的写法（把这几样换名引入、当值传，登记的不是本文件里写出的对象）直接报错，不静默漏掉。
 // 给 scripts/docs-gen/page-doc.ts 生成页面表；回归样例在 tests/checks/page-links.test.ts。
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
@@ -80,14 +80,42 @@ export function routesOf(file: string, text = readFileSync(file, 'utf8')) {
 /** 全部登记文件登记的页面和记录链接种类（登记写到别的共用文件里的，页面表生成时和真登记上的对不上而报错） */
 export const pageRoutes = () => pageRoutesFiles().map((file) => routesOf(file));
 
-/** 页面登记写在 shared/page-routes.ts 以外的代码文件（含 const reg = pageRegistry.register 这种）：page-links.test.ts 查全站 */
-export const strayPageRegistrations = (code = all) =>
-  code.filter((f) => f !== PAGE_ENGINE && !isPageRoutesFile(f) && readFileSync(f, 'utf8').includes('pageRegistry.register'));
+/** 引入、转出时没换名（import { x as y } 换了名，后面的用法就认不出） */
+const plainSpecifier = (node: ts.Node) => (ts.isImportSpecifier(node) || ts.isExportSpecifier(node)) && !node.propertyName;
 
-/** 递出页面链接的一次调用：pageHref 写明页面和参数；flowDocHref、记录链接写明种类（链接由页面表生成时真拼一次得出） */
+/**
+ * 一份代码里登记页面认不出、或登记在别处的写法：pageRegistry 只许不换名地引入转出、写成 pageRegistry.<成员>；
+ * .register 只许在 shared/page-routes.ts 里直接调用。换名引入、解构、当值传、经整个模块对象取（core.pageRegistry）都算。
+ */
+export function registrationProblemsOf(file: string, text = readFileSync(file, 'utf8')): string[] {
+  if (file === PAGE_ENGINE || !text.includes('pageRegistry')) return [];
+  const source = parse(file, text);
+  const found: string[] = [];
+  const visit = (n: ts.Node) => {
+    if (ts.isIdentifier(n) && n.text === 'pageRegistry' && !plainSpecifier(n.parent)) {
+      const access = ts.isPropertyAccessExpression(n.parent) && n.parent.expression === n ? n.parent : undefined;
+      const register = access?.name.text === 'register';
+      const directCall = !!access && ts.isCallExpression(access.parent) && access.parent.expression === access;
+      if (!access) found.push(`${at(source, n)} pageRegistry 换名、解构或当值用了，认不出登没登记页面：不换名，写成 pageRegistry.<成员>`);
+      else if (register && !(isPageRoutesFile(file) && directCall))
+        found.push(`${at(source, n)} 页面只在所属模块的 shared/page-routes.ts 里直接调 pageRegistry.register 登记`);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(source);
+  return found;
+}
+
+/** 全站代码里登记页面认不出、或登记在 shared/page-routes.ts 以外的地方：page-links.test.ts 查 */
+export const strayPageRegistrations = (code = all) => code.flatMap((f) => registrationProblemsOf(f));
+
+/** 归档参数：没传、写死 true、传变量 */
+export type ArchivedArg = 'none' | 'fixed' | 'variable';
+
+/** 递出页面链接的一次调用：pageHref 写明页面和参数；flowDocHref、记录链接写明种类（链接由页面表生成时真拼两次得出） */
 export type PageLinkCall =
   | { file: string; via: 'pageHref'; page?: string; params: string[]; unclear?: string }
-  | { file: string; via: 'flowDocHref' | 'recordHref' | 'recordLink'; kind?: string; archived: boolean; unclear?: string };
+  | { file: string; via: 'flowDocHref' | 'recordHref' | 'recordLink'; kind?: string; archived: ArchivedArg; unclear?: string };
 
 /** 写死的字符串（含 a ? 'x' : 'y' 两头都写死的，取两个） */
 function literals(e: ts.Expression | undefined): string[] | undefined {
@@ -126,10 +154,10 @@ function hrefParams(e: ts.Expression | undefined): { params: string[]; unclear: 
 const LINK_FUNCTIONS = new Set(['pageHref', 'flowDocHref']);
 const RECORD_METHODS = new Set(['recordHref', 'recordLink']);
 
-/** 这个名字出现在认得的位置：被直接调用、引入或转出；pageRegistry 只认 .recordHref(…)、.recordLink(…) */
+/** 这个名字出现在认得的位置：被直接调用、不换名地引入或转出；pageRegistry 只认 .recordHref(…)、.recordLink(…) */
 function knownUse(id: ts.Identifier) {
   const parent = id.parent;
-  if (ts.isImportSpecifier(parent) || ts.isExportSpecifier(parent)) return true;
+  if (ts.isImportSpecifier(parent) || ts.isExportSpecifier(parent)) return plainSpecifier(parent);
   if (id.text !== 'pageRegistry') return ts.isCallExpression(parent) && parent.expression === id;
   return (
     ts.isPropertyAccessExpression(parent) &&
@@ -148,6 +176,13 @@ function viaOf(callee: ts.Expression): PageLinkCall['via'] | undefined {
   return name === 'recordHref' || name === 'recordLink' ? name : undefined;
 }
 
+/** flowDocHref 第三个参数：没传或写死 false/undefined 是没传，写死 true，别的是变量 */
+function archivedArg(e: ts.Expression | undefined): ArchivedArg {
+  const x = e && unwrap(e);
+  if (!x || x.kind === ts.SyntaxKind.FalseKeyword || (ts.isIdentifier(x) && x.text === 'undefined')) return 'none';
+  return x.kind === ts.SyntaxKind.TrueKeyword ? 'fixed' : 'variable';
+}
+
 /** 一次调用落成几条：页面或种类写成 a ? 'x' : 'y' 的各记一条，是变量的记一条不定 */
 function callsOf(file: string, source: ts.SourceFile, call: ts.CallExpression): PageLinkCall[] {
   const via = viaOf(call.expression);
@@ -160,7 +195,7 @@ function callsOf(file: string, source: ts.SourceFile, call: ts.CallExpression): 
     if (!targets) return [{ file, via, params, unclear }];
     return targets.map((page) => ({ file, via, page, params, ...(dynamic ? { unclear } : {}) }));
   }
-  const archived = via === 'flowDocHref' && third !== undefined;
+  const archived = via !== 'flowDocHref' ? 'none' : archivedArg(third);
   if (!targets) return [{ file, via, archived, unclear }];
   return targets.map((kind) => ({ file, via, kind, archived }));
 }
