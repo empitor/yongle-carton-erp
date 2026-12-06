@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import type { FlowDocView } from '../shared/index.js';
 import { Combobox, FormField, FormSection, RowDelete } from '../../core/web/index';
-import { sumByUnit } from '../../core/web/index';
+import { sumByUnit } from './quantity-sum';
 import { FINISHED_UNIT } from '../../core/shared/index';
 import { remainingText as remaining, waitingText } from './task-progress';
 

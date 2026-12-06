@@ -1,9 +1,11 @@
 // 共用层放什么（判定在 module-shared-sides.ts，规则见 docs/架构/插座.md“共用层放什么”）。
 // - 拦什么：shared-one-side：各模块 shared/ 里只有服务端或只有前端用的名字（算上经共用层别的文件转用的，出口里外都算），
 //   没有导出名字、只有一端引的共用层文件；
-//   core-shared-owner：modules/core/shared/ 出口里基础以外只有一家业务模块在用的名字。都带基线，只许变少。
+//   core-shared-owner：基础三个出口（modules/core/{shared,server,web}/index.ts）里基础以外只有一家业务模块在用的名字，几家在用的
+//   合成件（export * as 合成的、成员都是别的声明或函数的对象常量）里只有一家在用的成员。都带基线，只许变少（core-shared-owner 清零了，不许再有）。
 // - 为什么：共用层只放两端都要的插座和全站标准，一家的东西放回那一家，重写一个模块才不牵动别人。
-// - 被拦了先想什么办法：只有一端用的放回那个模块的 server/ 或 web/；只有一家用的基础共用名字搬进那一家。
+// - 被拦了先想什么办法：只有一端用的放回那个模块的 server/ 或 web/；只有一家用的基础名字、合成件成员搬进那一家（服务端到 server/、
+//   前端到 web/，两端都用才进 shared/）。
 // - 例外登记在哪：确实是只有一家在用的全站标准登记在 module-shared-sides.ts 的 coreStandards 写理由（登记了却已不是
 //   “只有一家在用”的报过期）；插座类型要 typeof 的只有一端用的值登记在 socketContracts（不合条件的报过期）；别的没有例外清单，现在就有的记在 module-baseline/shared-one-side.json、core-shared-owner.json。
 import assert from 'node:assert/strict';
@@ -209,7 +211,85 @@ test('core-shared-owner：登记了却已不是只有一家在用、或出口里
   ];
   assert.deepEqual(staleStandards(project(coreShared), standards), [
     'money：已经不是只有一家在用，从 coreStandards 删掉这条登记',
-    'gone：' + CORE + ' 已经不导出它，从 coreStandards 删掉这条登记',
+    'gone：基础的出口已经不导出它，从 coreStandards 删掉这条登记',
+  ]);
+});
+
+// 基础服务端、前端出口和合成件的成员（原来只查基础共用层、按整个名字算，下面这些都查不出）
+const CORE_SERVER = 'modules/core/server/index.ts';
+const CORE_WEB = 'modules/core/web/index.ts';
+const coreSides = {
+  [CORE]: '',
+  [CORE_SERVER]: [
+    "export { serverOne, serverTwo, assemblyOnly } from './http/route.js';",
+    "export { deletedRecords, dataTable } from './records/audit.js';",
+    "export * as nameKeys from './http/name-keys.js';",
+  ].join('\n'),
+  'modules/core/server/http/route.ts': 'export const serverOne = 1, serverTwo = 2, assemblyOnly = 3;',
+  // 每个成员都是别的声明、函数的对象常量是合成件；数据对照表（dataTable）按整个名字算
+  'modules/core/server/records/audit.ts': [
+    'const remember = () => 1;',
+    'export const deletedRecords = { remember, has: () => true, among() { return 1; } };',
+    "export const dataTable = { admin: '管理员', staff: '职员' };",
+  ].join('\n'),
+  'modules/core/server/http/name-keys.ts': 'export const looseKey = 1;\nexport const duplicateKey = 2;',
+  [CORE_WEB]: "export * as moneyKit from './money-kit';\nexport { RecordKit } from './record-kit';",
+  'modules/core/web/money-kit.ts': 'export const costYuan = 1, amountText = 2, linePrice = 3;',
+  'modules/core/web/record-kit.ts': 'const useCatalog = 1, BusinessRecords = 2;\nexport const RecordKit = { useCatalog, BusinessRecords };',
+  'modules/sales/server/sample.ts': [
+    "import { serverOne, serverTwo, deletedRecords, dataTable, nameKeys } from '../../core/server/index.js';",
+    'deletedRecords.has();',
+    'dataTable.admin;',
+    'const { looseKey } = nameKeys;',
+  ].join('\n'),
+  // 整个传出去的（看不出取了哪个成员）算全部成员都用了
+  'modules/flow/server/sample.ts': [
+    "import { serverTwo, deletedRecords, dataTable, nameKeys } from '../../core/server/index.js';",
+    'deletedRecords.among();',
+    'dataTable.staff;',
+    'keep(nameKeys);',
+  ].join('\n'),
+  'modules/lifecycle/server/sample.ts': "import { deletedRecords } from '../../core/server/index.js';\ndeletedRecords['remember']();",
+  'modules/sales/web/Sample.tsx': [
+    "import { moneyKit, RecordKit } from '../../core/web/index';",
+    'moneyKit.costYuan;',
+    'export const A = () => <RecordKit.BusinessRecords />;',
+  ].join('\n'),
+  'modules/flow/web/Sample.tsx': "import { moneyKit, RecordKit } from '../../core/web/index';\nmoneyKit.amountText;\nconst { useCatalog } = RecordKit;",
+  'modules/operations/web/Sample.tsx': "import { moneyKit, RecordKit } from '../../core/web/index';\nmoneyKit.amountText;\nRecordKit.BusinessRecords;",
+  // 装配、基础自己、测试不算家
+  'src/Sample.tsx': "import { moneyKit } from '../modules/core/web/index';\nimport { assemblyOnly } from '../modules/core/server/index.js';\nmoneyKit.linePrice;",
+  'modules/core/web/Sample.tsx': "import { moneyKit } from './index';\nmoneyKit.linePrice;",
+  'tests/business/sample.test.ts': "import { moneyKit } from '../../modules/core/web/index';\nmoneyKit.linePrice;",
+};
+
+test('core-shared-owner：基础服务端、前端出口也查；合成件按成员算（X.a、X[\'a\']、解构，整个传出去算全部），只有一家在用的成员报', () => {
+  const found = coreOwnerViolations(project(coreSides), []);
+  assert.deepEqual(
+    found.map((v) => [v.module, v.file, v.what]),
+    [
+      ['单据流转', CORE_SERVER, '基础以外只有 单据流转 在用 deletedRecords.among'],
+      ['客户产品订单', CORE_SERVER, '基础以外只有 客户产品订单 在用 deletedRecords.has'],
+      ['删除归档', CORE_SERVER, '基础以外只有 删除归档 在用 deletedRecords.remember'],
+      ['单据流转', CORE_SERVER, '基础以外只有 单据流转 在用 nameKeys.duplicateKey'],
+      ['客户产品订单', CORE_SERVER, '基础以外只有 客户产品订单 在用 serverOne'],
+      ['单据流转', CORE_WEB, '基础以外只有 单据流转 在用 RecordKit.useCatalog'],
+      ['客户产品订单', CORE_WEB, '基础以外只有 客户产品订单 在用 moneyKit.costYuan'],
+    ],
+  );
+  assert.deepEqual(found.map((v) => v.line), [2, 2, 2, 3, 1, 2, 1]);
+});
+
+test('core-shared-owner：成员也能登记成全站标准；登记的成员已不是只有一家在用的报过期', () => {
+  const standards = [
+    { name: 'moneyKit.costYuan', why: '样例' },
+    { name: 'moneyKit.amountText', why: '样例' },
+    { name: 'RecordKit.gone', why: '样例' },
+  ];
+  assert.ok(!coreOwnerViolations(project(coreSides), standards).some((v) => v.what.endsWith('moneyKit.costYuan')));
+  assert.deepEqual(staleStandards(project(coreSides), standards), [
+    'moneyKit.amountText：已经不是只有一家在用，从 coreStandards 删掉这条登记',
+    'RecordKit.gone：基础的出口已经不导出它，从 coreStandards 删掉这条登记',
   ]);
 });
 
@@ -221,7 +301,7 @@ test('真实项目：共用层里只有一端用的名字、只有一端引的�
   assert.deepEqual(staleContracts(real), [], HOW);
 });
 
-test('真实项目：基础共用层里只有一家在用的名字和基线比只许变少，登记的全站标准没过期', () => {
+test('真实项目：基础三个出口里只有一家在用的名字和合成件成员和基线比只许变少，登记的全站标准没过期', () => {
   const found = coreOwnerViolations(real);
   assert.deepEqual(baselineProblems(followupBaseline.coreSharedOwner, found), [], HOW);
   assert.deepEqual(staleStandards(real), []);

@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { errorMessage } from '../../core/shared/index';
 import type { UserManual } from '../shared/index';
 import { readGuide } from './guide-api';
-import { EmptyState, Markdown } from '../../core/web/index';
+import { EmptyState } from '../../core/web/index';
+import { Markdown } from './Markdown';
 
 export default function GuidePage() {
   const [manual, setManual] = useState<UserManual | null>(null);

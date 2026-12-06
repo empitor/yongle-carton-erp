@@ -160,14 +160,17 @@ function indexedType(type: ts.Node): Taken {
 
 const checkers = new WeakMap<ts.SourceFile, ts.TypeChecker>();
 
-/** 只装这一个文件的类型程序，用来按 TypeScript 自己的规则认一个标识符指的是哪个绑定（同名遮蔽不会认错） */
-function checkerFor(source: ts.SourceFile) {
+/**
+ * 只装这个文件（batch：连同这几个文件一起装）的类型程序，不解析引用，用来按 TypeScript 自己的规则认一个标识符指的是哪个绑定
+ * （同名遮蔽不会认错）；要认很多文件的先用 primeCheckers 一起装，省得一个文件建一个
+ */
+function checkerFor(source: ts.SourceFile, batch = [source]) {
   const known = checkers.get(source);
   if (known) return known;
-  const own = (f: string) => f === source.fileName;
+  const byName = new Map(batch.map((s) => [s.fileName, s]));
   const host: ts.CompilerHost = {
-    getSourceFile: (f) => (own(f) ? source : undefined),
-    fileExists: own,
+    getSourceFile: (f) => byName.get(f),
+    fileExists: (f) => byName.has(f),
     readFile: () => undefined,
     writeFile: () => undefined,
     getDefaultLibFileName: () => 'lib.d.ts',
@@ -176,9 +179,13 @@ function checkerFor(source: ts.SourceFile) {
     useCaseSensitiveFileNames: () => true,
     getNewLine: () => '\n',
   };
-  const checker = ts.createProgram([source.fileName], { noLib: true, noResolve: true, allowJs: true }, host).getTypeChecker();
-  checkers.set(source, checker);
+  const checker = ts.createProgram([...byName.keys()], { noLib: true, noResolve: true, allowJs: true }, host).getTypeChecker();
+  for (const s of batch) checkers.set(s, checker);
   return checker;
+}
+export function primeCheckers(sources: ts.SourceFile[]) {
+  const fresh = sources.filter((s) => !checkers.has(s));
+  if (fresh.length) checkerFor(fresh[0], fresh);
 }
 
 /** 标识符读的是哪个绑定；{ x }、export { x } 写法要另问，不然拿到的是属性、导出本身（module-sockets-members.ts 认别名也用它） */
@@ -223,6 +230,12 @@ function followName(binding: ts.Identifier, scope: ts.Node): Taken {
   };
   visit(scope);
   return merged(out);
+}
+
+/** import { X } 进来的合成件在 scope 里取了哪些成员（和 import * as 同一套认法）；whole：有看不出取了哪个的用法（module-shared-sides 用） */
+export function membersRead(binding: ts.Identifier, scope: ts.Node) {
+  const { names, unclear } = followName(binding, scope);
+  return { members: names.filter((n) => typeof n === 'string'), whole: unclear.length > 0 };
 }
 
 /** const { a, b: c } = …、(m) => …：解构直接取名字（带 ...rest 的看不出），单个名字顺着用法认 */
