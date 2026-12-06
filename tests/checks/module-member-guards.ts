@@ -30,16 +30,62 @@ type Scan = {
 type Guarded = ReadonlyMap<string, readonly MemberGuard[]>;
 const flat = (guarded: Guarded) => new Set([...guarded.values()].flat());
 
-/** 文字里所有 . 开头、写在引号里的路径（含注释、普通字符串里的，只用来先筛） */
-function* quotedPaths(text: string) {
-  for (const m of text.matchAll(/['"`](\.[^'"`\r\n]*)['"`]/g)) yield m[1];
+/**
+ * 先筛用的路径：每种引号各切一遍，切出的每一段都可能是一个字符串的内容。没写反斜杠的字符串里不会有自己那种引号，
+ * 它的内容一定是其中一段，所以 . 开头的段是真路径的超集（注释、正则、别的字符串里的引号只会多切出段，不会让真路径漏掉）。
+ * 写了反斜杠的路径切不准：段以 . 开头又含反斜杠，或以“反斜杠 + 能转出点或续行的字符”开头，算 escaped，整份交给语法树。
+ * 文字里有 \u 的也整份交给语法树：名字写成转义（\u0072equire）时，下面按文字找动态加载的正则认不出
+ */
+function pathLikeSegments(text: string) {
+  const paths = new Set<string>();
+  let escaped = text.includes('\\u');
+  for (const quote of ["'", '"', '`']) {
+    const parts = text.split(quote);
+    for (let i = 1; i < parts.length; i++) {
+      const part = parts[i];
+      if (part.startsWith('.')) {
+        if (part.includes('\\')) escaped = true;
+        else if (!/[\r\n]/.test(part)) paths.add(part);
+      } else if (/^\\[xu.0-7\r\n\u2028\u2029]/.test(part)) escaped = true;
+    }
+  }
+  return { paths, escaped };
 }
 
+/** 动态加载的写法：import 关键字或名叫 require 的调用 */
+const isLoad = (node: ts.CallExpression) =>
+  node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require');
+
 /**
- * 认得的引用路径写法只有一种：from、import、require 后面（可隔空白、一个左括号）紧跟引号，引号里没有反斜杠、换行、模板插值，
- * 引号成对。这几个字后面跟着引号却不是这种写法的（转义、续行、模板、夹注释），整份文件交给 preProcessFile 解出真路径再筛
+ * 语法树上的引用路径：import、export … from（含 export * as）、import x = require()、
+ * 字面量的 import()、require()、类型里的 import()、declare module；computed 是路径算出来的动态加载（交给绑定后的 AST 确认目标）
  */
-const UNPLAIN_SPEC = /\b(?:from|import|require)\s*(?:\(\s*)?(?:['"`](?![^'"`\\\r\n$]*['"`])|\/[/*])/;
+function moduleSpecs(source: ts.SourceFile) {
+  const specs: string[] = [];
+  let loads = false;
+  let computed = false;
+  const literal = (node: ts.Node | undefined) => {
+    if (!node || !ts.isStringLiteralLike(node)) return false;
+    specs.push(node.text);
+    return true;
+  };
+  const visit = (node: ts.Node) => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) literal(node.moduleSpecifier);
+    else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) literal(node.moduleReference.expression);
+    else if (ts.isModuleDeclaration(node)) literal(node.name);
+    else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) literal(node.argument.literal);
+    else if (ts.isCallExpression(node) && isLoad(node)) {
+      loads = true;
+      if (!literal(node.arguments[0])) computed = true;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return { specs, loads, computed };
+}
+
+/** 没交给语法树的文件（文字里没有转义）按文字找动态加载：括号里不是单个字面量、夹注释的都当算出来的 */
+const COMPUTED_LOAD = /\b(?:import|require)\s*\(\s*(?!['"][^'"`\\\r\n]*['"]\s*\))|\b(?:import|require)\s*\/[/*]/;
 
 function guardedProgram(files: readonly string[], read: (file: string) => string, rules: readonly MemberGuard[]) {
   const known = new Set(files);
@@ -53,19 +99,25 @@ function guardedProgram(files: readonly string[], read: (file: string) => string
     return false;
   };
   // 只绑定定义、合法转出口及直接引用者。非法转出口在第一次转发处就会报错。
-  // 引用路径一定是 . 开头的字面量：先按文字挑出写了指向登记文件的字面量的，再用 preProcessFile 确认是引用
-  // （逐个文件跑 preProcessFile 太慢）；路径里写了转义的直接用 preProcessFile 解出来的
+  // 引用路径一定是 . 开头的字面量：先按文字挑出可能指到登记文件的（pathLikeSegments，逐个解析太慢），
+  // 再用语法树取真路径定准；动态加载路径写成常量表达式的，交给绑定后的 AST 确认目标
   const bound = new Set(watched);
-  const loaders: { file: string; paths: string[] }[] = [];
+  const loaders: { file: string; paths: Iterable<string> }[] = [];
   const texts = new Map(files.map((file) => [file, read(file)]));
-  const specsOf = (text: string) => ts.preProcessFile(text, true, true).importedFiles.map((f) => f.fileName);
+  const parsed = new Map<string, ts.SourceFile>();
+  const parse = (file: string) => {
+    const options = { languageVersion: ts.ScriptTarget.Latest, jsDocParsingMode: ts.JSDocParsingMode.ParseNone };
+    const source = parsed.get(file) ?? ts.createSourceFile(file, texts.get(file) ?? '', options, true, scriptKind(file));
+    parsed.set(file, source);
+    return source;
+  };
   for (const [file, text] of texts) {
-    const quoted = [...quotedPaths(text)];
-    const escaped = quoted.some((p) => p.includes('\\')) || UNPLAIN_SPEC.test(text);
-    const paths = escaped ? specsOf(text) : quoted;
-    if (hits(file, paths, watched) && (escaped || hits(file, specsOf(text), watched))) bound.add(file);
-    // 动态加载路径可能写成常量表达式，交给绑定后的 AST 确认目标；注释夹在中间、路径写成转义的也当算出来的
-    else if (/\b(?:import|require)\s*\(\s*(?!['"][^'"`\\\r\n]*['"]\s*\))|\b(?:import|require)\s*\/[/*]/.test(text)) bound.add(file);
+    const { paths, escaped } = pathLikeSegments(text);
+    if (escaped || hits(file, paths, watched)) {
+      const { specs, loads, computed } = moduleSpecs(parse(file));
+      if (computed || hits(file, specs, watched)) bound.add(file);
+      else if (loads) loaders.push({ file, paths: specs });
+    } else if (COMPUTED_LOAD.test(text)) bound.add(file);
     else if (/\b(?:import|require)\s*\(/.test(text)) loaders.push({ file, paths });
   }
   // 动态加载写成字面量的：引到（静态、动态都算）已绑定的文件才可能碰到受限声明，绑进来以后别的文件可能经它引到，绑到不再变多为止
@@ -74,11 +126,7 @@ function guardedProgram(files: readonly string[], read: (file: string) => string
     for (const loader of loaders)
       if (!bound.has(loader.file) && hits(loader.file, loader.paths, bound)) grew = !!bound.add(loader.file);
   }
-  const sources = new Map<string, ts.SourceFile>();
-  for (const file of files.filter((f) => bound.has(f))) {
-    const options = { languageVersion: ts.ScriptTarget.Latest, jsDocParsingMode: ts.JSDocParsingMode.ParseNone };
-    sources.set(file, ts.createSourceFile(file, texts.get(file) ?? '', options, true, scriptKind(file)));
-  }
+  const sources = new Map(files.filter((f) => bound.has(f)).map((file) => [file, parse(file)]));
   const host: ts.CompilerHost = {
     getSourceFile: (file, options) => {
       const source = sources.get(file);

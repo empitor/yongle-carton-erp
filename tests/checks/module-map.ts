@@ -202,6 +202,7 @@ export const moduleChecks: { file: string; blocks: string }[] = [
   { file: 'tests/checks/module-sockets.test.ts', blocks: '模块之间只经插座沟通：业务模块和装配从别的模块 `server/`、`schema/`、`web/` 出口只取插座（基线只许变小）；插座文件只写类型、只引许可的目标，一个文件一个插座，分了层的模块放最下一层；类型名、文件名照值名起，同一个模块不同层的插座值不同名，出口不转出插座值的类型；每个插座值有 `modules/<模块>/tests/sockets/` 验收测试，只经出口引本模块，插座的每个成员都测到' },
   { file: 'tests/checks/module-sockets-names.test.ts', blocks: '前端插座值的名字看得出给谁用（`<提供方>WebFor<使用方>`、几家共用的 `Parts`、`CatalogReads`，按需加载入口的 `PagesFor`），插槽形状文件只在本模块 `web/sockets/<模块>-slots.ts`' },
   { file: 'tests/checks/module-sockets-wide.test.ts', blocks: '插座不露出整个服务：插座文件里没有 `InstanceType`、整个模块、共用层的类，插座值标注时填的类型参数不落到实现里的类、实现里的值、整个模块（给装配的不查）' },
+  { file: 'tests/checks/module-sockets-wide-bypass.test.ts', blocks: '插座露出整个服务的绕法：typeof 局部插座值、换名转出给装配的、共用层的值和函数落到类、类型参数作用范围以外的同名都报；业务模块 `shared/` 里不写类；给装配的插座值（`…ForApp`）业务模块源码不引' },
   { file: 'tests/checks/module-shared-sides.test.ts', blocks: '共用层放什么：各模块 `shared/` 出口里只有服务端或只有前端用的名字（算上经共用层转用的），基础共用层里基础以外只有一家在用的名字（全站标准登记在 `coreStandards`），都带基线只许变小' },
   { file: 'tests/checks/module-registries.test.ts', blocks: '下层留的登记口子全部登记在清单、定义和写法核对清楚、没人用或过期报错，自动生成进 `docs/生成/模块表.md`' },
   { file: 'tests/checks/module-baseline.test.ts', blocks: '基线工具自己：新出现的、修好没改小的都报，更新只改小，已有的基线缺了不重建' },

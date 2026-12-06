@@ -7,7 +7,8 @@
 //   11. 同一个模块不同层（server、schema、web、共用层）的插座值同名，名字里标层的词和层对不上（服务端带 Server，
 //   前端不标 Web，共用层不标 Shared）；12. 前端插座值的名字看不出给谁用（不带 For、For 前插了别的词，按需加载入口不叫 …PagesFor…），
 //   插槽形状文件不在本模块 web/sockets/<模块>-slots.ts；13. 插座成员的类型落到类、整个服务对象、整个模块（插座文件里，
-//   和插座值标注时填的类型参数里，给装配的不查）（2–13 没有基线，一条都不许有）。
+//   和插座值标注时填的类型参数里，给装配的不查）；14. 业务模块 shared/ 里写了类；15. 业务模块源码引了别家给装配的
+//   插座值（标注的插座类型叫 …ForApp，只有装配 server/、src/ 和测试引）（2–15 没有基线，一条都不许有）。
 // - 为什么：删掉一个模块重写只动它自己的目录，靠的是别的模块只认插座、插座有一套插上去必须过的验收测试。
 // - 被拦了先想什么办法：1. 用的东西包进提供方 sockets/ 的插座类型，实现用类型标注对上，用的一方只取插座值；
 //   2. 实现搬回模块，插座文件只留类型；3. 照插座文件名补验收测试；4. 改经模块出口拿插座值；5. 补测那个成员；
@@ -15,7 +16,8 @@
 //   9. 在模块表把 sockets/ 登记进最下一层；10. 换成那家的插座类型、插座值（typeof 值名）或它 shared/ 里的形状，
 //   那家还没有就先让它加插座；11. 服务端的用原名，前端的改叫 <提供方>WebFor<使用方>，
 //   共用层的改叫 <提供方>SharedFor<使用方>；12. 照报错里的写法改名，几家共用的读法拆进各家插座、成员引同一份纯形状；
-//   13. 插座里写窄形状（只列使用方真在用的成员），类型参数填插座文件里的窄形状。
+//   13. 插座里写窄形状（只列使用方真在用的成员），类型参数填插座文件里的窄形状；14. 类搬到 server/ 或 web/，
+//   shared/ 只留形状、常量和纯函数；15. 改用提供方给你这一家的插座（没有就先让它加）。
 // - 例外登记在哪：没有例外清单；第 1 条现在就有的记在 module-baseline/sockets.json，只许变小。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -414,8 +416,10 @@ test('第 11 条：共用层的值和本模块前端的插座值同名，两个�
 
 const shown = (list: { file: string; line: number; what: string }[]) => list.map((v) => v.file + ':' + v.line + ' ' + v.what);
 
-test('真实项目：第 2–11 条（插座文件的写法、验收测试、出口、起名、一个文件一个、分层、露出别家实现、各层不同名）和第 13 条插座文件里的一条都没有', () => {
-  // 第 12 条、第 13 条类型参数那组各在自己的测试文件里算，这里不算
-  const found = socketRuleViolations(projectSocketInput(), ['files', 'exposed', 'place', 'references', 'members', 'exported', 'naming', 'single', 'layer', 'sameName', 'wide']);
+test('真实项目：第 2–11 条（插座文件的写法、验收测试、出口、起名、一个文件一个、分层、露出别家实现、各层不同名）、第 13 条插座文件里的、第 14 条一条都没有', () => {
+  // 第 12 条、第 13 条类型参数那组、第 15 条各在自己的测试文件里算，这里不算
+  const found = socketRuleViolations(projectSocketInput(), [
+    'files', 'exposed', 'place', 'references', 'members', 'exported', 'naming', 'single', 'layer', 'sameName', 'wide', 'sharedClasses',
+  ]);
   assert.deepEqual(shown(Object.values(found).flat()), []);
 });

@@ -1,16 +1,21 @@
 // 插座露出整个服务（module-sockets 第 13 条，docs/架构/插座.md“插座：模块之间只经插座沟通”）：插座只露使用方真在用的成员，
 // 成员（含函数返回值）的类型落到类、整个服务对象或整个模块上，使用方经插座就拿到了提供方的整个实现。
 // 认得的才放行：类型里写到的每个名字（类型引用、typeof 名字、import('…').名字，a.b.c 按最左边的 a 找声明）都要落到下面一种，
-// 落不到的一律报“认不出”：
-// - 插座文件里的 type、interface（本模块、别家的都算；各插座文件自己另查）；基础（modules/core/）里的任何声明；
-// - shared/ 里的 type、interface：展开再查（套一层别名的也查得到），shared/ 里的值、函数、枚举（typeof 它）；
-// - 插座值（标注了插座类型的值，typeof 它、点它的成员），给装配的（…ForApp）除外；枚举；
-// - 这个类型自己或外层写的类型参数（含 infer）；登记过的全局类型（GLOBAL_TYPES）和包（PACKAGES）。
+// 落不到的一律报“认不出”。每种放行的叶子靠什么保证是窄的写在后面：
+// - 插座文件里的 type、interface（本模块、别家的都算）：各插座文件自己也照这条查；
+// - 基础（modules/core/）里的任何声明：基础不是业务服务，模块表只许往下用它；
+// - shared/ 里的 type、interface：展开再查（套几层别名都查得到）；
+// - shared/ 里的值、函数（typeof 它）：业务模块 shared/ 里不写类（本文件 sharedClassViolations），shared/ 又引不到 server/、web/，
+//   值和函数的类型落不到服务类上；
+// - 插座值（标注的类型是插座文件里的 type、interface 的 const，typeof 它、点它的成员）：顺着它的标注接着查（标注里填的类型参数
+//   照实现里的写法展开），标注的插座类型叫 …ForApp 的（给装配的）直接报；
+// - 枚举；这个名字所在作用域里的类型参数：泛型声明的 <T>、映射类型的键（只在约束以外）、infer（只在条件类型的真分支）；
+// - 登记过的全局类型（GLOBAL_TYPES，都是数据和容器）和包（PACKAGES，zod 的形状、node: 内置模块）。
 // 报的：类、InstanceType、typeof 整个模块或命名空间、给装配的插座值、实现里的值和函数，和上面认不出的。两处查：
 // - 插座文件里每个 type、interface（实现里的类型插座文件引不到，第 2 条；这里也报认不出）。
 // - 插座值标注时填的类型参数（financeFacts: X<这里>）：写在实现里，第 2、10 条管不到；实现里的 type、interface 顺着展开查。
-//   给装配的（<提供方>ForApp）自己的类型参数不查：装配要拿的实例由类型参数 Own 填（插座.md“服务端插座”），
-//   只限装配那一个插座的直接 Own；经它转给别家插座的（typeof xxxForApp）照报。
+//   标注的插座类型叫 <提供方>ForApp 的（给装配的）自己的类型参数不查：装配要拿的实例由类型参数 Own 填（插座.md“服务端插座”），
+//   只限装配那一个插座的直接 Own；经它转给别家插座的（typeof 它）照报，给装配的插座值也只许装配引（module-sockets.ts forAppUseViolations）。
 import ts from 'typescript';
 import type { Violation } from './module-baseline.js';
 import { isSocketPath } from './module-sockets-files.js';
@@ -30,8 +35,8 @@ const PACKAGES = (spec: string) => spec === 'zod' || spec.startsWith('node:');
 const isCore = (f: string) => f.startsWith('modules/core/');
 const isShared = (f: string) => /^modules\/[^/]+\/shared\//.test(f);
 const isTypeDecl = (n: ts.Node) => typeNameOf(n) !== undefined;
-/** 给装配的插座值：照起名规矩叫 <提供方>ForApp（前端的 <提供方>WebForApp 也是） */
-const isForApp = (name: string) => /ForApp$/.test(name);
+/** 给装配的插座类型：照起名规矩叫 <提供方>ForApp（前端的 <提供方>WebForApp 也是），按声明的名字认，引进来换名也认得 */
+export const isForAppType = (d: Decl) => /ForApp$/.test(typeNameOf(d.node) ?? '');
 const nodeLine = (n: ts.Node) => n.getSourceFile().getLineAndCharacterOfPosition(n.getStart()).line + 1;
 
 /** 名字最左边的那个标识符（a.b.c → a） */
@@ -41,15 +46,18 @@ function leftmost(name: ts.EntityName | ts.Expression): ts.Identifier | undefine
   return ts.isPropertyAccessExpression(name) ? leftmost(name.expression) : undefined;
 }
 
-/** 名字是不是写到它的地方外层（到文件为止）声明的类型参数：泛型的 <T>、映射类型的 [K in …]、条件类型里的 infer */
+/**
+ * 名字是不是写到它的地方所在作用域里的类型参数：外层泛型声明的 <T>；映射类型 [K in …] 的 K，只在约束以外；
+ * 条件类型里 infer 出来的，只在真分支（假分支、被查的类型、映射的约束里同名的是外面的名字）
+ */
 function isTypeParameter(at: ts.Node, name: string) {
   const named = (list: readonly ts.TypeParameterDeclaration[] | undefined) => !!list?.some((p) => p.name.text === name);
   const infers = (node: ts.Node): boolean => (ts.isInferTypeNode(node) && node.typeParameter.name.text === name) || !!ts.forEachChild(node, infers);
-  for (let n: ts.Node | undefined = at.parent; n && !ts.isSourceFile(n); n = n.parent) {
+  for (let child: ts.Node = at, n: ts.Node | undefined = at.parent; n && !ts.isSourceFile(n); child = n, n = n.parent) {
     const own = ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n) || ts.isClassLike(n) || ts.isFunctionLike(n) ? n.typeParameters : undefined;
     if (named(own)) return true;
-    if (ts.isMappedTypeNode(n) && n.typeParameter.name.text === name) return true;
-    if (ts.isConditionalTypeNode(n) && infers(n.extendsType)) return true;
+    if (ts.isMappedTypeNode(n) && n.typeParameter.name.text === name && child !== n.typeParameter) return true;
+    if (ts.isConditionalTypeNode(n) && child === n.trueType && infers(n.extendsType)) return true;
   }
   return false;
 }
@@ -77,35 +85,46 @@ const finder = (input: SourceInput & { files: string[] }): Finder => {
 type Finder = ReturnType<typeof declarations> & SourceInput;
 /** 一处露出整个服务：在哪个节点、露出了什么 */
 type Wide = { at: ts.Node; what: string };
-/** shared/ 里展开过的 type、interface 查出的（同一次判定里记着，不重复展开） */
-type SharedCache = Map<ts.Node, Wide[]>;
+/**
+ * 另外展开过的节点查出的（shared/ 的 type、interface，插座值的标注；同一次判定里记着，不重复展开）。
+ * 实现里的类型展不展开（implementation）结果不同，分开记
+ */
+type Expanded = { implementation: Map<ts.Node, Wide[]>; socket: Map<ts.Node, Wide[]> };
+const newExpanded = (): Expanded => ({ implementation: new Map(), socket: new Map() });
 
-/** 判一个找到的声明要的：expand 就地展开（实现里的、在 shared/ 里时 shared/ 的），viaShared 另外展开 shared/ 的再报在引用处 */
+/**
+ * 判一个找到的声明要的：expand 就地展开（实现里的、在 shared/ 里时 shared/ 的）；
+ * via 另外展开一个节点（shared/ 的类型、插座值的标注），查出的报在引用处、前面加上 prefix
+ */
 type JudgeContext = {
   found: Finder;
   implementation: boolean;
   out: Wide[];
   unknown: (at: ts.Node, text: string) => void;
-  isSocketValue: (d: Decl) => boolean;
   inShared: boolean;
   expand: (d: Decl) => void;
-  viaShared: (d: Decl, at: ts.Node, text: string) => void;
+  via: (node: ts.Node, file: string, implementation: boolean, at: ts.Node, prefix: string) => void;
 };
 
-/** 找到的一个声明认不认得：基础的、枚举、插座文件里的类型、不是给装配的插座值、shared/ 的值认；shared/ 和实现里的类型展开；别的报 */
+/**
+ * 找到的一个声明认不认得：基础的、枚举、插座文件里的类型、shared/ 的值认；shared/ 和实现里的类型展开；
+ * 插座值顺着标注查（给装配的报）；别的报
+ */
 function judge(c: JudgeContext) {
   const judgeType = (d: Decl, at: ts.Node, text: string) => {
     if (isSocketPath(d.file)) return;
     if (isShared(d.file)) {
       if (c.inShared) c.expand(d);
-      else c.viaShared(d, at, text);
+      else c.via(d.node, d.file, c.implementation, at, 'shared/ 的 ' + text + ' 里的');
     } else if (c.implementation) c.expand(d);
     else c.out.push({ at, what: '实现里的类型 ' + text });
   };
   const judgeValue = (d: Decl, at: ts.Node, text: string) => {
-    if (c.isSocketValue(d)) {
-      if (ts.isVariableDeclaration(d.node) && ts.isIdentifier(d.node.name) && isForApp(d.node.name.text)) c.out.push({ at, what: '给装配的插座值 ' + text });
-    } else if (!isShared(d.file)) c.out.push({ at, what: '实现里的 ' + text });
+    const type = ts.isVariableDeclaration(d.node) ? d.node.type : undefined;
+    const sockets = type ? c.found.annotated(d.file, type).filter((t) => isTypeDecl(t.node) && isSocketPath(t.file)) : [];
+    if (sockets.some(isForAppType)) c.out.push({ at, what: '给装配的插座值 ' + text });
+    else if (type && sockets.length) c.via(type, d.file, true, at, '插座值 ' + text + ' 的标注里的');
+    else if (!isShared(d.file)) c.out.push({ at, what: '实现里的 ' + text });
   };
   return (d: Decl, at: ts.Node, text: string) => {
     const n = d.node;
@@ -124,28 +143,27 @@ function judge(c: JudgeContext) {
  * 一个类型节点里认不出或露出整个服务的写法。implementation 为 true 时（插座值的类型参数）实现里的 type、interface 顺着展开；
  * 为 false 时（插座文件）实现里的类型报认不出。shared/ 里的 type、interface 单独展开（记在 cache），报在引用它的地方
  */
-function wideIn(root: ts.Node, file: string, found: Finder, implementation: boolean, cache: SharedCache): Wide[] {
+function wideIn(root: ts.Node, file: string, found: Finder, implementation: boolean, cache: Expanded): Wide[] {
   const out: Wide[] = [];
   const seen = new Set<ts.Node>();
   const inShared = isShared(file);
-  const isSocketValue = (d: Decl) =>
-    ts.isVariableDeclaration(d.node) && !!d.node.type && found.annotated(d.file, d.node.type).some((t) => isTypeDecl(t.node) && isSocketPath(t.file));
   const expand = (d: Decl) => {
     if (seen.has(d.node)) return;
     seen.add(d.node);
     visit(d.node, d.file);
   };
-  const viaShared = (d: Decl, at: ts.Node, text: string) => {
-    let inner = cache.get(d.node);
+  const via = (node: ts.Node, from: string, impl: boolean, at: ts.Node, prefix: string) => {
+    const done = impl ? cache.implementation : cache.socket;
+    let inner = done.get(node);
     if (!inner) {
-      cache.set(d.node, []);
-      inner = wideIn(d.node, d.file, found, implementation, cache);
-      cache.set(d.node, inner);
+      done.set(node, []);
+      inner = wideIn(node, from, found, impl, cache);
+      done.set(node, inner);
     }
-    for (const w of inner) out.push({ at, what: 'shared/ 的 ' + text + ' 里的' + w.what });
+    for (const w of inner) out.push({ at, what: prefix + w.what });
   };
   const unknown = (at: ts.Node, text: string) => out.push({ at, what: '认不出的 ' + text });
-  const judgeOne = judge({ found, implementation, out, unknown, isSocketValue, inShared, expand, viaShared });
+  const judgeOne = judge({ found, implementation, out, unknown, inShared, expand, via });
   /** 一个名字：先认类型参数和全局类型，再找声明；找不到的报认不出 */
   const resolve = (decls: () => Decl[], first: ts.Identifier, at: ts.Node, text: string) => {
     if (isTypeParameter(at, first.text) || importedFromCore(found, at.getSourceFile().fileName, first.text)) return;
@@ -212,7 +230,7 @@ function wideIn(root: ts.Node, file: string, found: Finder, implementation: bool
 /** 插座文件里每个 type、interface 声明里认不出、露出整个服务的写法 */
 export function wideSocketFileViolations(input: SourceInput & { files: string[] }, familyOf: (f: string) => string): Violation[] {
   const found = finder(input);
-  const cache: SharedCache = new Map();
+  const cache = newExpanded();
   return input.files.filter(isSocketPath).flatMap((file) =>
     found.source(file).statements.filter(isTypeDecl).flatMap((n) => wideIn(n, file, found, false, cache).map((w) => ({
       module: familyOf(file), file, line: nodeLine(w.at),
@@ -221,11 +239,11 @@ export function wideSocketFileViolations(input: SourceInput & { files: string[] 
     }))));
 }
 
-/** 插座值标注时填的类型参数里认不出、露出整个服务的写法（给装配的自己的类型参数不查） */
+/** 插座值标注时填的类型参数里认不出、露出整个服务的写法（标注的插座类型是给装配的，自己的类型参数不查） */
 export function wideTypeArgumentViolations(input: SourceInput & { files: string[] }, values: SocketValueAt[], familyOf: (f: string) => string): Violation[] {
   const found = finder(input);
-  const cache: SharedCache = new Map();
-  return values.filter((v) => !isForApp(v.name)).flatMap((v) =>
+  const cache = newExpanded();
+  return values.filter((v) => !isForAppType(v.type)).flatMap((v) =>
     found.exported(v.exit, v.name).flatMap((d) => {
       const type = ts.isVariableDeclaration(d.node) ? d.node.type : undefined;
       const args = type && ts.isTypeReferenceNode(type) ? type.typeArguments ?? [] : [];
@@ -235,4 +253,26 @@ export function wideTypeArgumentViolations(input: SourceInput & { files: string[
           '）；类型参数只填插座文件、shared/、基础里的窄形状或别家的插座值（不是给装配的），只露使用方真在用的成员' + SEE,
       }));
     }));
+}
+
+/**
+ * 业务模块（基础以外）shared/ 里不写类（类声明、类表达式都算）：上面认 shared/ 的值和函数靠这条，
+ * 共用层只放形状、常量和纯函数，类放 server/ 或 web/。没写 class 字样的文件不解析（关键字写成转义的过不了类型检查，有 \u 的也解析）
+ */
+export function sharedClassViolations(input: SourceInput & { files: string[] }, familyOf: (f: string) => string): Violation[] {
+  const found = finder(input);
+  return input.files.filter((f) => isShared(f) && !isCore(f) && /\bclass\b|\\u/.test(input.read(f))).flatMap((file) => {
+    const out: Violation[] = [];
+    const visit = (n: ts.Node) => {
+      if (ts.isClassDeclaration(n) || ts.isClassExpression(n))
+        out.push({
+          module: familyOf(file), file, line: nodeLine(n),
+          what: '业务模块 shared/ 里写了类 ' + (n.name?.text ?? '（类表达式）') + '：共用层只放形状、常量和纯函数，类放 server/ 或 web/' +
+            '（插座检查认 shared/ 的值和函数，靠的就是这里没有类）' + SEE,
+        });
+      ts.forEachChild(n, visit);
+    };
+    visit(found.source(file));
+    return out;
+  });
 }

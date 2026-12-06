@@ -334,6 +334,35 @@ test('回归：先按文字筛文件不漏：路径写转义、动态加载转�
   assert.deepEqual(inspect({ [loader]: "// './records.js'\nconst load = () => import('./elsewhere.js');" }), []);
 });
 
+test('回归：粗筛按每种引号各切一遍，注释、字符串、正则里的引号骗不过；preProcessFile 不认的写法照样认', () => {
+  const x = 'modules/sales/server/x.ts';
+  const use = "import { updateProduct as w } from './records.js'; w();";
+  const samples = [
+    // 注释、字符串、模板、正则里先写一个引号接点，把后面真路径的引号错开
+    "/* '. */ " + use,
+    "/* from '. */ " + use,
+    'const s = "\'."; ' + use,
+    'const t = `\'.`; ' + use,
+    "const r = /'./; " + use,
+    "/* '. */ export { updateProduct } from './records.js';",
+    "/* '. */ const { updateProduct } = require('./records.js'); updateProduct();",
+    "const s = \"'.\"; async function f() { (await import('./records.js')).updateProduct(); }",
+    // 双引号路径里夹单引号，再写转义
+    'import { updateProduct as w } from "./x\'/../records.js"; w();',
+    'import { updateProduct as w } from "./x\'/../rec\\x6frds.js"; w();',
+    // 行分隔符续行
+    "import { updateProduct as w } from '\\\u2028./records.js'; w();",
+    // 正则字面量里的引号（preProcessFile 会读错，旧判定也漏）
+    'const r = /`/;\n' + use + '\nconst t = `x`;',
+    "const r = /'/; " + use,
+    // export * as（preProcessFile 不认，旧判定也漏）
+    "export * as r from './records.js';",
+    // require 写成转义的名字，路径算出来
+    "\\u0072equire('./rec' + 'ords.js').updateProduct();",
+  ];
+  for (const text of samples) assert.ok(inspect({ [x]: text }).some((e) => e.startsWith(x + ':') && e.includes(' 的 updateProduct：')), text);
+});
+
 // 插座值上按成员登记守卫：别的成员哪里都能用，登记的成员只许登记的文件直接调；引用不拦，每一处用法都查。
 const salesSocket = "import { salesForFlow } from '../../../sales/server/index.js';\n";
 
