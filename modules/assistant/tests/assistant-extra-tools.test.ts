@@ -1,79 +1,27 @@
-// 助手的系统维护（状态、体检、备份、清空预览）、收件箱手动添加和读取、唛头挂上和移除这几个工具本身（extra-tools.ts、tools/system.ts、
-// tools/documents-inbox.ts）。
+// 助手的系统维护（状态、体检、备份、清空预览）这几个工具本身（extra-tools.ts、tools/system.ts），和目录里的归组。
+// 唛头、收件箱的工具归各自模块，验收在 modules/sales/tests/sockets/、modules/inbox/tests/sockets/。
 // 内存库或临时目录、虚构数据。
-import { MarkService } from '../../sales/server/index.js';
-import { salesWrites } from '../../../tests/support/sales-writes.js';
-import { businessBase } from '../../../tests/support/business-base-fixture.js';
-import { inboxItemRows, seedConvertedItem } from '../../inbox/tests/inbox-support-fixture.js';
-import { seedWorkspaceImport } from '../../import/tests/import-support-fixture.js';
 import { tamperReceivedUnits } from '../../operations/tests/stock-changes-fixture.js';
 import { flowChanges } from '../../flow/tests/flow-changes-fixture.js';
 import { operationsReads } from '../../operations/server/index.js';
 import { z } from 'zod';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assistantDeps, assistantFixture, confirmCard, makeSettings, systemDeps } from '../../../tests/support/assistant-fixture.js';
-import { Store, type Actor, localAdministratorActor } from '../../core/server/index.js';
+import { assistantFixture, confirmCard, systemDeps } from '../../../tests/support/assistant-fixture.js';
+import { Store, localAdministratorActor } from '../../core/server/index.js';
 import { toolCatalog } from '../server/tool-catalog.js';
 import { builtinPluginFor } from '../server/plugins.js';
-import { AssistantExtraTools } from '../server/extra-tools.js';
-import { AssistantAttachments } from '../server/attachments.js';
-import type { ToolContext, ToolServices } from '../server/tools/context.js';
-import { toolServices } from './assistant-support-fixture.js';
-import type { WorkflowContext } from '../server/order-import-state.js';
-import { field } from '../server/chat/result-fields.js';
-import { documentInboxTools } from '../server/tools/documents-inbox.js';
 import { resetPreview, systemBackup, systemCheck, systemStatus } from '../server/tools/system.js';
-import { orderSchema } from '../../sales/shared/index.js';
-import type { AssistantAttachment } from '../shared/index.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { clerk, flowFixture } from '../../../tests/support/flow-fixture.js';
 import { orderedPurchase } from '../../../tests/support/receive-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
 
-const png = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEAQH/7yMK/gAAAABJRU5ErkJggg==',
-  'base64',
-);
 const admin = localAdministratorActor({ ...actor, role: 'super_admin' });
-/** 流程类工具这一轮的会话：读附件和对话里一样，从这一轮的附件里取（attachments：读原件的那一份） */
-function ctx(attachments: AssistantAttachments, files: AssistantAttachment[] = []): WorkflowContext {
-  const check = () => admin;
-  return {
-    threadId: files[0]?.threadId ?? randomUUID(),
-    actor: admin,
-    requestId: randomUUID(),
-    files,
-    open: (attachmentId) => attachments.pick(files, attachmentId, check),
-    check,
-    signal: new AbortController().signal,
-    emit: () => {},
-  };
-}
-
-function attachedFile(store: Store, file: Pick<AssistantAttachment, 'name' | 'mime' | 'kind' | 'transfer'>) {
-  const meta: AssistantAttachment = {
-    ...file,
-    id: randomUUID(),
-    threadId: randomUUID(),
-    size: png.byteLength,
-    sha256: createHash('sha256').update(png).digest('hex'),
-    createdAt: '2026-11-13T08:00:00.000Z',
-    deleted: false,
-  };
-  const attachments = new AssistantAttachments(store);
-  attachments.file = () => ({ meta, bytes: png });
-  const { deps } = assistantDeps(store, makeSettings());
-  const tools = new AssistantExtraTools({ store, receiptAi: deps.receiptAi, imports: deps.imports, backup: deps.backup, accounts: deps.accounts });
-  return { tools, context: ctx(attachments, [meta]) };
-}
-
-const pngInfo = { mime: 'image/png', kind: 'image', transfer: 'image' } as const;
-const inboxListShape = { rows: z.array(z.looseObject({ id: z.number() })) };
 
 test('系统维护、唛头、收件箱、到货识别这些工具都在目录里，归到对的插件', () => {
   const names = toolCatalog.map((t) => t.name);
@@ -108,109 +56,6 @@ test('聊天里让助手备份：只出确认卡片，写明会多出一份什�
   } finally {
     f.close();
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
-  }
-});
-
-/** 读收件箱只给库和账号读法（处理人的名字，和收件箱页面同一个）：外壳、业务服务、AI 导入和别的服务一碰就报错 */
-const untouched = (what: string): never => {
-  throw new Error('读收件箱不该碰 ' + what);
-};
-function inboxReadContext(store: Store): ToolContext {
-  const accounts: ToolServices['accounts'] = { listAccounts: () => [] };
-  return {
-    store,
-    services: new Proxy(toolServices(store, { accounts }), {
-      get: (all, key) => (key === 'accounts' ? all.accounts : untouched('ctx.services.' + String(key))),
-    }),
-    get ops() {
-      return untouched('ctx.ops');
-    },
-    get flow() {
-      return untouched('ctx.flow');
-    },
-    get imports() {
-      return untouched('ctx.imports');
-    },
-    get tools() {
-      return untouched('ctx.tools');
-    },
-  };
-}
-
-test('收件箱：手动添加文字和附件，不给内容就报错；列表里正文只给前 200 个字，按编号读全文；没登录不给读', async () => {
-  const store = new Store(':memory:');
-  try {
-    const { tools, context } = attachedFile(store, { name: '虚构.png', ...pngInfo });
-    const none = ctx(new AssistantAttachments(store));
-    const text = readAs(tools.addToInbox({ text: '虚构客户说月底对账' }, none), {});
-    assert.equal(text.status, 'pending');
-    const attached = readAs(tools.addToInbox({}, context), {});
-    assert.ok(attached.id);
-    assert.throws(() => tools.addToInbox({}, none));
-    assert.equal(inboxItemRows(store).length, 2);
-    const long = '虚'.repeat(250);
-    const added = readAs(tools.addToInbox({ text: long }, none), { id: z.number() });
-    const readCtx = inboxReadContext(store);
-    // 直接调收件箱的定义（不经外壳：这个现场里外壳一碰就报错）
-    const inboxList = documentInboxTools.find((d) => d.name === 'inbox.list');
-    const read = (args: unknown, who: Actor | null = actor) => inboxList?.check(args).read?.(readCtx, who);
-    const listed = readAs(read({ limit: 5 }), inboxListShape);
-    assert.equal(listed.rows.find((r) => r.id === added.id)?.text, '虚'.repeat(200));
-    assert.equal(field(read({ id: added.id }), 'text'), long);
-    for (const args of [{ id: added.id }, {}]) assert.throws(() => read(args, null), (e: unknown) => field(e, 'status') === 401);
-  } finally {
-    store.close();
-  }
-});
-
-test('收件箱：转订单（AI）导入出的订单，助手读一条、读列表都看得到单号（和页面同一个读法，按导入记录查）', () => {
-  const store = new Store(':memory:');
-  try {
-    const base = businessBase(actor, store);
-    const customer = base.customer({ name: '虚构客户' }),
-      product = base.product({ name: '虚构纸箱' });
-    const order = salesWrites(store).saveOrder(
-      orderSchema.parse({
-        customerId: customer.id,
-        orderDate: '2026-12-04',
-        deliveryDate: '2026-12-11',
-        status: '待确认',
-        lines: [{ productId: product.id, productName: product.name, quantity: 100, unit: '只', unitPriceCents: 100 }],
-      }),
-    );
-    // 转进 AI 导入的收件，和那份工作区正式导入时写下的导入记录（只造读的人要的几项）
-    const mail = seedConvertedItem(store, 'order', 'ws-fictional', '虚构客户要纸箱');
-    seedWorkspaceImport(store, 'ws-fictional', order);
-    const inboxList = documentInboxTools.find((d) => d.name === 'inbox.list');
-    const read = (args: unknown) => inboxList?.check(args).read?.(inboxReadContext(store), actor);
-    const expected = { id: order.id, number: order.number, archived: false, deleted: false };
-    assert.deepEqual(field(read({ id: mail }), 'order'), expected);
-    assert.deepEqual(readAs(read({}), { rows: z.array(z.looseObject({ order: z.unknown() })) }).rows[0]?.order, expected);
-  } finally {
-    store.close();
-  }
-});
-
-test('唛头：挂到产品、从产品上移除；只影响唛头（聊天里这两件事都先出确认卡片，见 assistant-boundaries）', async () => {
-  const store = new Store(':memory:');
-  try {
-    const product = businessBase(actor, store).product({ name: '虚构箱' });
-    const { tools, context } = attachedFile(store, { name: '虚构唛头.png', ...pngInfo });
-    const added = readAs(tools.addMark({ productId: product.id }, context), { id: z.number() });
-    const service = new MarkService(store);
-    assert.equal(service.list(product.id).length, 1);
-    assert.equal(service.list(product.id)[0].fileName, '虚构唛头.png');
-    const args = { id: added.id, expectedVersion: service.get(added.id).version };
-    const none = ctx(new AssistantAttachments(store));
-    const removed = tools.removeMark(args, none);
-    assert.equal(field(removed, 'verified'), true);
-    assert.equal(service.list(product.id).length, 0);
-    assert.ok(salesWrites(store).product(product.id), '产品还在');
-    assert.throws(() => tools.addMark({ productId: product.id }, none), /哪一份附件/);
-    const bad = attachedFile(store, { name: '虚构.docx', mime: 'application/msword', kind: 'office', transfer: 'file' });
-    assert.throws(() => bad.tools.addMark({ productId: product.id }, bad.context), /只支持/);
-  } finally {
-    store.close();
   }
 });
 

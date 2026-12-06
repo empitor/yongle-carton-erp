@@ -1,4 +1,4 @@
-// 只管：助手这边的工具上下文和几种工具写法。上下文是基础 toolKit 的形状（业务库、建助手时给的服务 ToolServices、外壳）
+// 只管：助手这边的工具上下文和几种工具写法。上下文是基础 toolKit 的形状（业务库、建助手时给的服务 ToolServices 加上助手自己配的收件箱那两样、外壳）
 // 加上采购库存、单据流转、识别导入三个服务；流程类工具另带这一轮的会话（WorkflowContext）和对话层的部件（own）。
 // 写法（readTool、planTool、toolSpec、workflowTool）是基础的 makers 绑上这两种上下文；另有只有助手用的几个小件（收件箱服务、本机或超级管理员）。
 import type { Store } from '../../../core/server/index.js';
@@ -9,17 +9,19 @@ import type { AiSettingsManager } from '../../../ai/server/index.js';
 import type { OperationsService } from '../../../operations/server/index.js';
 import type { FlowService } from '../../../flow/server/index.js';
 import { ImportManager } from '../../../import/server/index.js';
-import { InboxService } from '../../../inbox/server/index.js';
+import { InboxService, type inboxForAssistant } from '../../../inbox/server/index.js';
 import type { BotState } from '../../../inbox/shared/index.js';
 import type { WorkflowContext } from '../order-import-state.js';
 import type { ChatServices } from '../chat/run-state.js';
 
+/** 收件箱的导入记录读法：和页面的路由一样用识别导入的，转订单（AI）的收件也看得到建出的订单 */
+export const inboxRecords = (store: Store) => ImportManager.importRecords(store);
 /**
- * 助手读写收件箱都用它建：和页面的路由一样带上识别导入的导入记录读法，转订单（AI）的收件也看得到建出的订单；
+ * 订单导入和卡片读一条收件时用它建（收件箱的工具在收件箱模块）：带上导入记录读法；
  * 账号读法必须给，处理人的编号由 InboxService 换成名字（和 server/app.ts 给收件箱路由的是同一个账号对象）。
  */
 export const inboxService = (store: Store, accounts: ToolServices['accounts']) =>
-  new InboxService(store, ImportManager.importRecords(store), accounts);
+  new InboxService(store, inboxRecords(store), accounts);
 /** 失败原因、出错原因最多给几个字 */
 export const REASON_CHARS = 300;
 /** 按字段名读的记录（各模块字段不同，没有的字段是 undefined） */
@@ -56,8 +58,12 @@ export type ToolServices = SystemNeeds & {
 type SystemNeeds = Parameters<
   NonNullable<ReturnType<(typeof systemForAssistant)['tools'][number]['check']>['read']>
 >[0]['services'];
+/** 收件箱工具要的服务（插座 inboxForAssistant 写的） */
+type InboxNeeds = Parameters<NonNullable<(typeof inboxForAssistant)['tools'][number]['commit']>>[0]['services'];
+/** 工具拿到的服务：建助手时给的，加上助手拼上下文时自己配的收件箱那两样（导入记录读法、从收件新建订单；tools.ts 配） */
+export type ContextServices = ToolServices & Pick<InboxNeeds, 'inbox'>;
 /** 助手这边读、写工具拿到的东西 */
-export type ToolContext = toolKit.ToolContext<ToolServices> & {
+export type ToolContext = toolKit.ToolContext<ContextServices> & {
   ops: OperationsService;
   flow: FlowService;
   imports: ImportManager;

@@ -10,7 +10,8 @@ import { financeOnlyAccount } from '../../core/shared/index.js';
 import { financeOnlyToolAllowed } from './tool-registry.js';
 import { localOnlyMessage, localOnlyPlan } from './plan-rules.js';
 import { planStamp } from './card-stamp.js';
-import type { ToolContext, ToolServices, CheckedCall, WorkflowToolContext } from './tools/context.js';
+import { inboxRecords, type ContextServices, type ToolContext, type ToolServices, type CheckedCall, type WorkflowToolContext } from './tools/context.js';
+import { newOrderInput, reviewedSave } from './tools/records-save.js';
 import type { WorkflowContext } from './order-import-state.js';
 import type { ChatServices } from './chat/run-state.js';
 import { requireSignedIn } from '../../core/server/index.js';
@@ -34,6 +35,8 @@ type PrepareContext = { proxy?: boolean };
 export class AssistantTools {
   readonly ops: OperationsService;
   readonly flow: FlowService;
+  /** 工具拿到的服务：建助手时给的，加上这里配的收件箱那两样（tools/context.ts 的 ContextServices） */
+  readonly services: ContextServices;
   /** 各业务域读写函数拿到的东西（tools/context.ts 的 ToolContext） */
   private readonly ctx: ToolContext;
   /** services：排查问题、看设置要读的服务和识别导入，建助手时一次给全（tools/context.ts 的 ToolServices） */
@@ -43,7 +46,16 @@ export class AssistantTools {
   ) {
     this.ops = new OperationsService(store);
     this.flow = new FlowService(store);
-    this.ctx = { store, ops: this.ops, flow: this.flow, imports: services.imports, services, tools: this };
+    // 收件箱的工具要的（插座 inboxForAssistant）：导入记录读法；从收件新建订单和 records.propose_save 新建订单同一套整理和保存
+    const inbox = {
+      records: inboxRecords(store),
+      orders: {
+        input: newOrderInput,
+        create: (order: Record<string, unknown>, actor: Actor) => reviewedSave(this.ctx, { entity: 'orders', action: 'create', input: order }, actor),
+      },
+    };
+    this.services = { ...services, inbox };
+    this.ctx = { store, ops: this.ops, flow: this.flow, imports: services.imports, services: this.services, tools: this };
   }
   /** 流程类卡片写“动的是哪条、每行多少、库存怎么变”，和业务类卡片同一份写法（tools/card-summary.ts 的 recordCard） */
   recordCard(module: string, id: number, actor: Actor, rehearsal?: () => unknown) {

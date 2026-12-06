@@ -7,7 +7,9 @@ import { overviewForAssistant } from '../../overview/server/index.js';
 import { systemForAssistant } from '../../system/server/index.js';
 import { promptTools } from './prompt-edit.js';
 import { extraToolDefinitions } from './extra-tools.js';
-import { documentInboxTools } from './tools/documents-inbox.js';
+import { salesForAssistant } from '../../sales/server/index.js';
+import { inboxForAssistant } from '../../inbox/server/index.js';
+import { documentsForAssistant } from '../../documents/server/index.js';
 import { managementTools } from './tools/management.js';
 import { orderImportTools } from './tools/order-import.js';
 import { uiOpenTools } from './tools/ui-open.js';
@@ -64,7 +66,9 @@ const all: ToolDefinition[] = [
   ...operationsForAssistant.tools,
   ...overviewForAssistant.tools,
   ...uiOpenTools,
-  ...documentInboxTools,
+  ...salesForAssistant.tools,
+  ...inboxForAssistant.tools,
+  ...documentsForAssistant.tools,
   ...managementTools,
   ...recordReadTools,
   ...recordSaveTools,

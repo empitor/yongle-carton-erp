@@ -261,7 +261,8 @@ test('流程类卡片执行还没回来时再点确认：不再执行，告诉�
   try {
     let runs = 0;
     let finish!: (value: unknown) => void, fail!: (error: Error) => void;
-    t.mock.method(f.manager.extras, 'addToInbox', () => {
+    // 放进收件箱的执行（工具定义上的 confirmed）换成测试控制什么时候回来
+    t.mock.method(f.manager.tools, 'confirmed', () => () => {
       runs++;
       return new Promise((resolve, reject) => {
         finish = resolve;
@@ -307,7 +308,7 @@ test('流程类卡片执行到一半进程断了：重启后再点确认不再�
   const f = setup([calls(['inbox.add', { text: '虚构收件三' }]), answer('出了卡片。')]);
   try {
     let runs = 0;
-    t.mock.method(f.manager.extras, 'addToInbox', () => {
+    t.mock.method(f.manager.tools, 'confirmed', () => () => {
       runs++;
       return new Promise(() => {});
     });
@@ -316,7 +317,7 @@ test('流程类卡片执行到一半进程断了：重启后再点确认不再�
     await new Promise((r) => setImmediate(r));
     assert.equal(runs, 1);
     f.restart();
-    t.mock.method(f.manager.extras, 'addToInbox', () => void runs++);
+    t.mock.method(f.manager.tools, 'confirmed', () => () => void runs++);
     assert.throws(() => f.manager.execute(card.id, { acknowledged: true }, actor, 's'), /结果不明/);
     assert.equal(runs, 1);
     assert.equal(f.view().messages.at(-1)?.plans?.[0].state, 'unknown');

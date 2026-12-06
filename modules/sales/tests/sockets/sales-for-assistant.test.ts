@@ -1,0 +1,97 @@
+// 插座 salesForAssistant 的工具（marks.*）：助手拿它们拼工具目录。查产品下的唛头；挂唛头、移除唛头出的卡片写明产品和文件，
+// 人点确认后按卡片存的参数挂上、拿掉，只影响唛头。重写客户产品订单时靠这些测试判断插座有没有接对。内存库、虚构数据。
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { test } from 'node:test';
+import { Store, type Actor, type toolKit } from '../../../core/server/index.js';
+import { salesForAssistant } from '../../server/index.js';
+import { actor } from '../../../../tests/support/actor-fixture.js';
+import { businessBase } from '../../../../tests/support/business-base-fixture.js';
+import { readAs } from '../../../../tests/support/read-result.js';
+import { salesWrites } from '../../../../tests/support/sales-writes.js';
+import { z } from 'zod';
+
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEAQH/7yMK/gAAAABJRU5ErkJggg==', 'base64');
+const unused = () => {
+  throw new Error('唛头工具不该回外壳调用');
+};
+const shell: toolKit.ToolShell = { read: unused, prepare: unused, commit: unused, recordCard: unused };
+/** 这一轮会话：附件就是给的这几份（没说编号且只有一份时用那一份） */
+function talk(store: Store, files: { name: string; mime: string }[] = [], who: Actor = actor) {
+  const metas = files.map((f) => ({ ...f, id: randomUUID(), size: png.byteLength, sha256: 'x'.repeat(64) }));
+  const conversation: toolKit.ToolConversation = {
+    threadId: randomUUID(),
+    requestId: randomUUID(),
+    files: metas,
+    open: (id) => {
+      const meta = id ? metas.find((m) => m.id === id) : metas.length === 1 ? metas[0] : undefined;
+      if (!meta) throw new Error('说清是哪一份附件');
+      return { meta, bytes: png };
+    },
+    check: () => who,
+    signal: new AbortController().signal,
+    emit: () => {},
+  };
+  return { store, services: {}, tools: shell, conversation };
+}
+const tool = (name: string) => {
+  const found = salesForAssistant.tools.find((t) => t.name === name);
+  if (!found) throw new Error('没有这个工具：' + name);
+  return found;
+};
+const listMarks = (store: Store, productId: number, who: Actor | null = actor) =>
+  readAs({ rows: tool('marks.list').check({ productId }).read?.(talk(store), who) }, { rows: z.array(z.looseObject({ id: z.number(), fileName: z.string(), version: z.number() })) }).rows;
+
+function withStore(work: (store: Store) => Promise<void> | void) {
+  const store = new Store(':memory:');
+  return Promise.resolve(work(store)).finally(() => store.close());
+}
+
+test('三条唛头工具：查是只读，挂和移除是流程类（只出卡片、确认后执行，不直接执行）', () => {
+  const { tools } = salesForAssistant;
+  assert.deepEqual(tools.map((t) => t.name).sort(), ['marks.add', 'marks.list', 'marks.remove']);
+  assert.equal(tool('marks.list').risk, 'read');
+  for (const name of ['marks.add', 'marks.remove']) {
+    assert.equal(tool(name).risk, 'workflow');
+    assert.deepEqual(tool(name).offers, { run: false, card: true });
+    assert.ok(tool(name).confirmed);
+  }
+  assert.throws(() => tool('marks.add').check({ productId: 1, title: 'x'.repeat(201) }), '标题最多 200 字');
+  assert.throws(() => tool('marks.remove').check({ id: 1 }), '要带版本');
+});
+
+test('挂唛头：卡片写产品名、文件名、标题，定下是哪份附件；确认后原文件挂到产品下；不是 PDF 和图片的拒绝', () =>
+  withStore(async (store) => {
+    const product = businessBase(actor, store).product({ name: '虚构箱' });
+    const ctx = talk(store, [{ name: '虚构唛头.png', mime: 'image/png' }]);
+    const card = await tool('marks.add').check({ productId: product.id, title: '虚构正面' }).card?.(ctx);
+    assert.equal(card?.label, '给产品挂唛头：虚构箱');
+    assert.deepEqual(card?.summary, [
+      { label: '产品', value: '虚构箱' },
+      { label: '文件', value: '虚构唛头.png' },
+      { label: '标题', value: '虚构正面' },
+    ]);
+    assert.equal(card?.args.attachmentId, ctx.conversation.files[0].id);
+    const added = readAs(tool('marks.add').confirmed?.(ctx, card?.args), { id: z.number(), verified: z.literal(true) });
+    assert.deepEqual(listMarks(store, product.id).map((m) => [m.id, m.fileName]), [[added.id, '虚构唛头.png']]);
+    const word = talk(store, [{ name: '虚构.docx', mime: 'application/msword' }]);
+    assert.throws(() => tool('marks.add').confirmed?.(word, { productId: product.id }), /只支持/);
+    const gone = await tool('marks.add').check({ productId: 999 }).card?.(ctx);
+    assert.equal(gone?.label, '给产品挂唛头：编号 999', '查不到的产品写编号');
+  }));
+
+test('移除唛头：卡片写产品和文件；确认后只拿掉这份，产品还在；没登录不给查', () =>
+  withStore(async (store) => {
+    const product = businessBase(actor, store).product({ name: '虚构箱' });
+    const ctx = talk(store, [{ name: '虚构唛头.pdf', mime: 'application/pdf' }]);
+    tool('marks.add').confirmed?.(ctx, { productId: product.id });
+    const [mark] = listMarks(store, product.id);
+    const card = await tool('marks.remove').check({ id: mark.id, expectedVersion: mark.version }).card?.(ctx);
+    assert.equal(card?.label, '移除唛头：虚构唛头.pdf');
+    assert.deepEqual(card?.warnings, ['只从产品上拿掉这份唛头，产品和订单不变。']);
+    const removed = readAs(tool('marks.remove').confirmed?.(talk(store), card?.args), { productId: z.number(), message: z.string() });
+    assert.equal(removed.productId, product.id);
+    assert.deepEqual(listMarks(store, product.id), []);
+    assert.ok(salesWrites(store).product(product.id), '产品还在');
+    assert.throws(() => listMarks(store, product.id, null), (e: unknown) => e instanceof Error && 'status' in e && e.status === 401);
+  }));

@@ -88,7 +88,7 @@ test('ai.status（tools/ai-status.ts）：密钥和上次检查结果；余额�
   }
 });
 
-test('exports.list 和 jobs.status（tools/documents-inbox.ts、tools/jobs.ts）：普通账号只看自己导出的，超级管理员看全部；没交付完的进后台事项', async () => {
+test('exports.list 和 jobs.status（单据导出插座 documentsForAssistant、tools/jobs.ts）：普通账号只看自己导出的，超级管理员看全部；没交付完的进后台事项', async () => {
   const store = new Store(':memory:');
   const { settings } = fakeAiSettings();
   try {

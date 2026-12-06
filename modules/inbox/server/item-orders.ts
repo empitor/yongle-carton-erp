@@ -5,19 +5,11 @@
  */
 import { deletedRecords, type Store } from '../../core/server/index.js';
 import type { InboxOrderRef } from '../shared/inbox.js';
+import type { InboxImportLinks } from './sockets/inbox-for-assistant.js';
 
 /** 订单在归档标记和永久删除墓碑里的记录种类（客户产品订单登记的） */
 const ORDER_ENTITY = 'orders';
 
-/** 一份识别工作区导入出的订单（识别导入的导入记录；订单永久删除了只剩单号） */
-export type ImportedOrder = { orderId: number; orderNumber: string; archived: boolean; permanentlyDeleted?: boolean };
-/** 转订单（AI）的收件和订单之间的关联，由识别导入按导入记录给（只读） */
-export type InboxImportLinks = {
-  /** 这几份工作区导入出的订单，按工作区编号；没导入过的不在里面 */
-  importedOrders(workspaceIds: readonly string[]): ReadonlyMap<string, ImportedOrder>;
-  /** 导入出这张订单的工作区编号 */
-  importSources(orderId: number): readonly string[];
-};
 /** 读订单关联要用的收件几列 */
 type LinkColumns = { id: number; converted_ref: string | null; order_id: number | null; order_number: string | null };
 
