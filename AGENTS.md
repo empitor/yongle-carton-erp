@@ -5,7 +5,7 @@
 ## 常用命令
 
 - 点名跑测试 `npm test -- <文件>`，全部体检 `npm run check`，类型检查 `npx tsc --noEmit`，构建检查 `npx vite build --outDir <临时目录> --emptyOutDir`。
-- 改了建表（含注释）、配置库规格、接口表、`tests/checks/module-map.ts`：跑 `npm run docs:gen`。
+- 改了建表（含注释）、配置库规格、接口表、页面登记（各模块的 `page-routes.ts`）、`tests/checks/module-map.ts`：跑 `npm run docs:gen`。
 
 ## 碰不得的
 
