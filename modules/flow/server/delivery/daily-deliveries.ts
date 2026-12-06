@@ -15,7 +15,7 @@ import { FlowService } from '../rules/service.js';
  */
 
 type MovementRow = ReturnType<typeof operationsReads.sourceMovements>[number];
-type StockItem = ReturnType<FlowService['ops']['repo']['items']>[number];
+type StockItem = ReturnType<FlowService['ops']['items']>[number];
 
 /**
  * 送货单详情的出库流水按行挂（和到货的 FlowService.arrivalRecords 同一个做法）：同一成品库存几行时，

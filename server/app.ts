@@ -5,7 +5,7 @@ import { createOrder, salesRouters } from '../modules/sales/server/index.js';
 import express, { type Express, type Request, type Response, type NextFunction } from 'express';
 import { pageProblemRouter, proxyIngress, registries, requirePermission, requireSuperAdminAccount, requireSuperModeFor, route, type Deployment, type ProblemLog, type Store } from '../modules/core/server/index.js';
 import { userManualRouter } from '../modules/system/server/index.js';
-import { operationsRouter } from '../modules/operations/server/index.js';
+import { operationsForApp } from '../modules/operations/server/index.js';
 import { workbenchRouter } from '../modules/overview/server/index.js';
 import { installRequestGuards } from './http-guards.js';
 import { apiErrorHandler } from './http-errors.js';
@@ -21,7 +21,7 @@ import type { PromptPresetManager } from '../modules/ai/server/index.js';
 import type { PromptModuleId } from '../modules/ai/shared/index.js';
 import type { ImportExecutionService } from '../modules/import/server/index.js';
 import { inboxRouter, type BotManager } from '../modules/inbox/server/index.js';
-import { flowRouter } from '../modules/flow/server/index.js';
+import { flowServerForApp } from '../modules/flow/server/index.js';
 import { financeRouter } from '../modules/finance/server/index.js';
 import { documentsRouter } from '../modules/documents/server/index.js';
 import { receiptSourceRouter } from '../modules/import/server/index.js';
@@ -142,10 +142,10 @@ export function createApp(store: Store, options: AppOptions) {
     }),
   );
   // 供应商、采购单、库存品和流水、订货单（含登记到货）归采购库存；单据事实与登记到货由单据流转经 operationsRegistry 登记
-  app.use('/api', operationsRouter(store, options.auth));
+  app.use('/api', operationsForApp.router(store, options.auth));
   // 送货单原件和 AI 识别属于识别导入（到货识别用识别导入装配时给的那一个），先挂，免得被单据的 /:id 路由接走
   if (options.imports) app.use('/api/flow', receiptSourceRouter(options.auth, options.imports.options.receiptAi));
-  app.use('/api/flow', flowRouter(store, options.auth));
+  app.use('/api/flow', flowServerForApp.router(store, options.auth));
   app.use('/api/finance', financeRouter(store, options.auth, options.problems));
   app.use('/api/documents', documentsRouter(store, options.auth));
   if (options.auth && options.promptModules) promptRoutes(app, options.auth, options.promptModules);

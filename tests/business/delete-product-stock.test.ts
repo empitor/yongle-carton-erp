@@ -1,5 +1,6 @@
 // 删产品连带成品库存（modules/core/server/records/deletion-rules.ts 登记的规则，经 /deletions 接口）：成品一定关联产品，不留没有产品的成品；
 // 流水和引用它的单据按删库存品的规则处理；删客户不动成品库存；初始化照常清空。内存库、虚构数据，起真实服务。
+import { OperationsService } from '../../modules/operations/server/index.js';
 import { sales } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,7 +39,7 @@ async function deletionServer() {
   const base = businessBase(actor, store),
     { flow, ops } = base;
   const move = (item: { id: number }, action: string, quantity: string) =>
-    flow.ops.move(
+    new OperationsService(flow.store).move(
       item.id,
       { action, quantity, date: '2026-11-09', notes: '虚构', acknowledged: true, requestId: randomUUID(), expectedVersion: ops.items(true, item.id)[0].version },
       actor,

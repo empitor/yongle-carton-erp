@@ -4,7 +4,8 @@ import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import { AppError, many, parseStoredJson } from '../../../core/server/index.js';
-import { purchaseLineDocumentSchema, MAX_STOCK_UNITS, type StockItemBaseView } from '../../shared/index.js';
+import { purchaseLineDocumentSchema, MAX_STOCK_UNITS } from '../../shared/index.js';
+import type { MovementInput, StockLedger, StockLineContent } from '../sockets/stock-ledger.js';
 import { movementsOfPurchaseLine } from './movements.js';
 
 /**
@@ -19,23 +20,6 @@ import { movementsOfPurchaseLine } from './movements.js';
 export const stockMovementActions = ['in', 'out', 'adjust', 'purchase'] as const;
 const COLUMNS =
   'id,item_id,action,delta_units,before_units,after_units,source_kind,source_id,purchase_line_id,customer_order_id,date,notes,actor_id,actor_name,created_at';
-
-type MovementInput = {
-  stockId: number;
-  /** in、out、purchase、adjust 等 */
-  action: string;
-  /** 以千分之一为单位的整数 */
-  delta: number;
-  before: number;
-  after: number;
-  sourceKind: string;
-  sourceId: string | null;
-  purchaseLineId?: number | null;
-  orderId?: number | null;
-  date: string;
-  notes: string;
-  actor: Actor;
-};
 
 /** 写一笔库存流水，返回流水号。库存品版本号由调用方用 touchStockItems 换。 */
 export function insertMovement(store: Store, m: MovementInput): string {
@@ -202,10 +186,6 @@ export function updatePurchaseLineDocument(store: Store, purchaseLineId: number,
     .run(purchaseLineDocument(document, '采购明细 ' + purchaseLineId), purchaseLineId);
 }
 
-type StockLineContent = Pick<
-  StockItemBaseView, 'name' | 'unit' | 'specification' | 'length' | 'width' | 'height' | 'dimensionUnit' | 'material' | 'flute' | 'notes'
->;
-
 /** 管理员改了库存品档案时，对齐采购明细里的库存品快照。 */
 function alignPurchaseLinesForStock(store: Store, stockId: number, content: StockLineContent): void {
   for (const line of many(
@@ -279,9 +259,9 @@ export function recordMovementRevision(
 
 /**
  * 别的模块（单据流转写到货、送货、生产、退货、更正和管理员连带，业务总览改订单连带）要改流水、库存品和采购单版本号、
- * 采购明细时用的写函数，收成一个对象从入口给出去；采购库存自己的文件直接引上面的函数。
+ * 采购明细时用的写函数，收成一个对象从入口给出去（插座 sockets/stock-ledger.ts）；采购库存自己的文件直接引上面的函数。
  */
-export const stockLedger = {
+export const stockLedger: StockLedger = {
   insertMovement,
   rebalanceMovements,
   recordMovementRevision,
@@ -295,5 +275,4 @@ export const stockLedger = {
   setPurchaseLineReceived,
   resetPurchaseLineReceived,
   readPurchaseLineDocument,
-  updatePurchaseLineDocument,
 };

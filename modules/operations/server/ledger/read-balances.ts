@@ -3,11 +3,9 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { stockKind } from '../../shared/index.js';
 import { many } from '../../../core/server/index.js';
-import { excludingSources, recordingArgs, sourceExclusionArgs, throughRecording, type Cutoff, type SourceExclusion } from './read-movements.js';
+import { excludingSources, recordingArgs, sourceExclusionArgs, throughRecording } from './read-movements.js';
+import type { EligibleBalanceQuery, NonzeroBalanceQuery } from '../sockets/operations-reads.js';
 
-type BalanceScope = { before: string; cutoff?: Cutoff; excludeSources?: SourceExclusion };
-type EligibleBalanceQuery = BalanceScope & { eligibleThrough: string; nonzeroOnly?: never };
-type NonzeroBalanceQuery = BalanceScope & { nonzeroOnly: true; eligibleThrough?: never };
 type BalanceQuery = EligibleBalanceQuery | NonzeroBalanceQuery;
 
 const stock = rows.stock_items;

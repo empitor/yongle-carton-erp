@@ -1,5 +1,6 @@
 // 跨期数量差异：已结账月份的流水被改、被删以后，下个月期初结存和上月月末数量对不上。上月已结账的按上月均价记差异、
 // 对方科目待处理财产损溢 1901，记进执行明细 drifts；上月没结账的照旧提示先重做上月（虚构数据、内存库）
+import { OperationsService } from '../../operations/server/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -15,7 +16,7 @@ function countedFeb(f: ReturnType<typeof fixture>, item: ReturnType<ReturnType<t
   f.receive(item);
   const flow = new FlowService(f.s);
   const version = flow.ops.items(true, item.id)[0].version;
-  const counted = flow.ops.move(
+  const counted = new OperationsService(flow.store).move(
     item.id,
     { action: 'adjust', quantity: '4', date: '2026-02-20', notes: '虚构盘点', expectedVersion: version, acknowledged: true, requestId: randomUUID() },
     maker,

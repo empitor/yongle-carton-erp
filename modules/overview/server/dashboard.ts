@@ -10,7 +10,7 @@ import { displayOrderStatuses, orderDisplayStatus, type TrackedOrder, deliverabl
 import type { Dashboard } from '../shared/index.js';
 import { sumMoney } from '../../operations/shared/index.js';
 import { quantityString } from '../../core/shared/index.js';
-import { OperationsService } from '../../operations/server/index.js';
+import { operationsForOverview } from '../../operations/server/index.js';
 import type { MovementView, PurchaseView, StockItemView } from '../../operations/shared/index.js';
 import type { UnitBalance } from '../shared/index.js';
 import { orderMetrics, productMetrics } from '../../sales/shared/index.js';
@@ -75,7 +75,7 @@ function unitBalances<T extends { unit: string }>(list: readonly T[], quantity: 
  * 最近的库存流水，取 RECENT_MOVEMENTS 条：内容读不出来的库存品的流水不列（记出错记录），照样列满。
  * 已知读不出来的库存品在 SQL 里排除；这一回又碰上新的，按新名单重取（core 的 storedData.readablePage）
  */
-function recentMovements(ops: OperationsService, range: DateRange) {
+function recentMovements(ops: ReturnType<typeof operationsForOverview.stock>, range: DateRange) {
   const query = { start: range.start, end: range.end };
   return storedData.readablePage(
     () => ops.views.skippedItems(),
@@ -221,7 +221,7 @@ export function buildDashboard(
 ): Dashboard {
   const archivedOrders = options.archivedOrders ?? store.archivedIds('orders'),
     archived = (o: TrackedOrder) => archivedOrders.has(o.id);
-  const ops = new OperationsService(store),
+  const ops = operationsForOverview.stock(store),
     periodPurchase = periodPurchases(store, range);
   const inRange = (value: string) => (!range.start || value >= range.start) && (!range.end || value <= range.end);
   const currentPurchases = periodPurchase.current.filter((p) => inRange(p.orderDate)),

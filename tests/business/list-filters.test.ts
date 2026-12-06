@@ -292,7 +292,7 @@ test('HTTP 分页：统计按完整筛选结果，不带页码的调用方仍拿
     ),
   );
   for (let n = 0, version = stock.version; n < 3; n++, version++)
-    flow.ops.move(
+    new OperationsService(flow.store).move(
       stock.id,
       { action: 'in', quantity: '1', date: '2026-10-01', notes: '虚构', acknowledged: true, requestId: randomUUID(), expectedVersion: version },
       actor,

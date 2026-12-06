@@ -1,7 +1,7 @@
 import type { Store } from '../../core/server/index.js';
 import { flowReads } from '../../flow/server/index.js';
 import { flowEntity, type FlowDocView } from '../../flow/shared/index.js';
-import { finishedIdsOfProducts, type operationsReads } from '../../operations/server/index.js';
+import { operationsForOverview, type operationsReads } from '../../operations/server/index.js';
 import type { PurchaseView, StockItemView } from '../../operations/shared/index.js';
 import type { TrackedOrder } from '../../sales/shared/index.js';
 
@@ -50,7 +50,7 @@ export function ordersWithSkipped(store: Store, read: TodayReads): Set<number> {
   const stocks = new Set(skipped(read.finishedIds, read.items, 'stock_items'));
   if (stocks.size)
     for (const productId of new Set(read.active.flatMap((o) => o.lines.map((l) => l.productId))))
-      if (finishedIdsOfProducts(store, [productId]).some((id) => stocks.has(id))) products.add(productId);
+      if (operationsForOverview.finishedIdsOfProducts(store, [productId]).some((id) => stocks.has(id))) products.add(productId);
   for (const o of read.active) if (o.lines.some((l) => products.has(l.productId))) orders.add(o.id);
   return orders;
 }

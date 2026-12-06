@@ -5,7 +5,7 @@ import { audit, onceByRequest, operationRequest, requirePermission } from '../..
 import { errorMessage, quantityString, quantityUnits } from '../../../core/shared/index.js';
 import { operationsSharedForFlow, batchRows, type PurchaseView } from '../../../operations/shared/index.js';
 import { flowViewSchema } from '../../shared/index.js';
-import { OrderBatchService, operationsForFlow as operationsRules } from '../../../operations/server/index.js';
+import { operationsForFlow as operationsRules } from '../../../operations/server/index.js';
 import { FlowService } from '../rules/service.js';
 import { fail } from '../documents/base.js';
 import { viewOfKind } from '../documents/read.js';
@@ -19,6 +19,8 @@ export type ArrivalTarget = { batchId: number } | { purchaseId: number };
 type ReceiveInput = z.output<typeof operationsSharedForFlow.batchReceiveSchema>;
 type BatchRow = ReturnType<typeof batchRows>[number];
 type Allocation = ReturnType<typeof operationsSharedForFlow.allocateReceipt>[number];
+/** 订货单的读法和补建（采购库存的插座） */
+type OrderBatches = ReturnType<typeof operationsRules.batches>;
 
 /** 没填送货单号时，内部批次号里取请求号的前几位 */
 const REFERENCE_REQUEST_CHARS = 6;
@@ -32,14 +34,14 @@ const registeredResult = z.object({
 type RegisteredArrival = z.output<typeof registeredResult>;
 
 /** 按编号读订货单那一行（刚补建的一定读得到，读不到是程序出错） */
-function batchRow(batches: OrderBatchService, id: number) {
+function batchRow(batches: OrderBatches, id: number) {
   const row = batches.head(id);
   if (!row) throw new Error('订货单 ' + id + ' 刚建好却读不出来');
   return row;
 }
 
 /** 已有的订货单：核对它还在、版本和打开时一样 */
-function checkedBatch(batches: OrderBatchService, id: number, expectedVersion: number | undefined) {
+function checkedBatch(batches: OrderBatches, id: number, expectedVersion: number | undefined) {
   const row = batches.head(id);
   if (!row) return fail('订货单不存在。', 404);
   if (expectedVersion === undefined) return fail('请带上订货单的版本：先刷新订货单再登记到货。');
@@ -48,7 +50,7 @@ function checkedBatch(batches: OrderBatchService, id: number, expectedVersion: n
 }
 
 /** 订货单：给了采购单、它还没有订货单（功能上线前订的）就在同一个事务里补建，登记失败一起撤回 */
-function targetBatch(batches: OrderBatchService, target: ArrivalTarget, expectedVersion: number | undefined, actor: Actor) {
+function targetBatch(batches: OrderBatches, target: ArrivalTarget, expectedVersion: number | undefined, actor: Actor) {
   if ('batchId' in target) return checkedBatch(batches, target.batchId, expectedVersion);
   const existing = batches.batchIdOf(target.purchaseId);
   return existing === null ? batchRow(batches, batches.ensureFor(target.purchaseId, actor).id) : checkedBatch(batches, existing, expectedVersion);
@@ -138,7 +140,7 @@ export function registerArrival(store: Store, target: ArrivalTarget, raw: unknow
   const actor = requirePermission(who, 'business:edit'),
     v = operationsSharedForFlow.batchReceiveSchema.parse(raw);
   if (v.arrival && !v.pending) fail('只有待入库的到货单能改存，当场入库的请重新登记。');
-  const batches = new OrderBatchService(store),
+  const batches = operationsRules.batches(store),
     flow = new FlowService(store);
   return onceByRequest(store, operationRequest('batch-receive', v.requestId, actor, { target, v }), (): RegisteredArrival => {
     const batch = targetBatch(batches, target, v.expectedVersion, actor),

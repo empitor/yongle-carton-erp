@@ -9,7 +9,7 @@ import { flowKinds, isFlowKind, recordKinds } from '../../flow/shared/index.js';
 import { flowReads, FlowService } from '../../flow/server/index.js';
 import { flowEntity, flowStatus } from '../../flow/shared/index.js';
 import { recordEntities } from '../../operations/shared/index.js';
-import { finishedIdsOfProducts, operationsReads, OperationsService } from '../../operations/server/index.js';
+import { operationsForOverview, operationsReads } from '../../operations/server/index.js';
 import { historyRefs } from './history-refs.js';
 
 /** 记录上的修改历史最多列几条（新的在前） */
@@ -137,7 +137,7 @@ function relatedPurchases(store: Store, module: string, id: number, orderIds: nu
     supplierId: module === 'suppliers' ? id : undefined,
     stockId: module === 'stock_items' ? id : undefined,
   });
-  return new OperationsService(store).views.purchases(true, ids);
+  return operationsForOverview.stock(store).views.purchases(true, ids);
 }
 
 /** 单据的上游列（flow_refs）和对应的记录类别 */
@@ -218,7 +218,7 @@ export function recordContext(store: Store, module: string, id: number, who: Act
       if (order) add('orders', order);
     }
   if (module === 'products')
-    for (const s of new OperationsService(store).views.items(true, finishedIdsOfProducts(store, [id])))
+    for (const s of operationsForOverview.stock(store).views.items(true, operationsForOverview.finishedIdsOfProducts(store, [id])))
       add('stock_items', s);
   // 单据的审计记在 flow_<模块> 上，别的记录记在表名上（走 (entity,record_id) 索引）
   const history = registries.auditHistory.forRecord(store, entity, id, RECORD_HISTORY_LIMIT).map(historyEntry);

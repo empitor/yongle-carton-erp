@@ -1,5 +1,6 @@
 // 库存流水列表（modules/operations/server/router.ts 的 movementList）没有排序参数：流水只按业务日期倒序，
 // 地址上带了 sort 也不认、不校验，和别的不认识的参数一样不管。内存库、虚构数据。
+import { OperationsService } from '../../modules/operations/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -17,7 +18,7 @@ test('流水列表带了 sort（哪怕是不认识的值）也照常回答，仍
   const item = base.raw({ name: '虚构纸板' });
   for (const [date, notes] of [['2026-10-05', '虚构早'], ['2026-10-07', '虚构晚']]) {
     const current = ops.items(true, item.id)[0];
-    flow.ops.move(item.id, { expectedVersion: current.version, requestId: randomUUID(), action: 'in', quantity: '1', date, notes, acknowledged: true }, actor);
+    new OperationsService(flow.store).move(item.id, { expectedVersion: current.version, requestId: randomUUID(), action: 'in', quantity: '1', date, notes, acknowledged: true }, actor);
   }
   const server = await listen(createApp(store, { problems: testProblems() }));
   try {

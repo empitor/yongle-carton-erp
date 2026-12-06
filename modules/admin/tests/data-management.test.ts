@@ -126,7 +126,7 @@ test('数据管理改库存品：原材料单位只有张，本机管理员也�
 
 /** 登记一笔盘点（和库存页“出入库 / 盘点”同一个服务） */
 const adjust = (flow: FlowService, item: { id: number; version: number }, who: Actor) =>
-  flow.ops.move(item.id, { action: 'adjust', quantity: '5', date: '2026-11-13', notes: '虚构', acknowledged: true, requestId: randomUUID(), expectedVersion: item.version }, who);
+  new OperationsService(flow.store).move(item.id, { action: 'adjust', quantity: '5', date: '2026-11-13', notes: '虚构', acknowledged: true, requestId: randomUUID(), expectedVersion: item.version }, who);
 
 test('数据管理里的库存品：读的时候带上用没用过（只补显示用的 record），用过的改种类、改关联产品在编辑窗里是只读的', () => {
   const f = basics();
@@ -189,7 +189,7 @@ test('库存品用没用过：数据管理列表、单据流转的 usage（Stock
     );
     const ids = [unused, moved, purchased, referenced, finished].map((i) => i.id);
     assert.deepEqual(
-      ids.map((id) => flow.ops.views.usage(id)),
+      ids.map((id) => new OperationsService(flow.store).views.usage(id)),
       [null, 'moved', 'referenced', 'referenced', null],
       '有流水优先算 moved；只被采购明细或单据引用算 referenced',
     );
@@ -206,15 +206,15 @@ test('库存品用没用过：数据管理列表、单据流转的 usage（Stock
       statements++;
       return prepare(sql);
     };
-    const batch = flow.ops.views.usages([...ids, ids[1], 999999]);
+    const batch = new OperationsService(flow.store).views.usages([...ids, ids[1], 999999]);
     db.prepare = prepare;
     assert.equal(statements, 2, '不逐条查');
-    for (const id of [...ids, 999999]) assert.equal(batch.get(id) ?? null, flow.ops.views.usage(id), '库存品 ' + id);
+    for (const id of [...ids, 999999]) assert.equal(batch.get(id) ?? null, new OperationsService(flow.store).views.usage(id), '库存品 ' + id);
     assert.deepEqual([...batch.keys()].sort((a, b) => a - b), [moved.id, purchased.id, referenced.id].sort((a, b) => a - b));
-    assert.equal(flow.ops.views.usages([]).size, 0);
+    assert.equal(new OperationsService(flow.store).views.usages([]).size, 0);
     // 数据管理列表给编辑窗的 usage 用的就是它，结论一样
     const listed = new Map(f.service.list('stock_items', f.who).records.map((r) => [r.record.id, r.record.usage]));
-    for (const id of ids) assert.equal(listed.get(id), flow.ops.views.usage(id), '数据管理列表里库存品 ' + id);
+    for (const id of ids) assert.equal(listed.get(id), new OperationsService(flow.store).views.usage(id), '数据管理列表里库存品 ' + id);
   } finally {
     f.store.close();
   }

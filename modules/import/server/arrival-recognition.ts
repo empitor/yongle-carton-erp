@@ -1,7 +1,7 @@
 import type { Actor } from '../../core/server/index.js';
 import type { ImportManager } from './manager.js';
 import type { ReceiptAi } from './receipt-ai.js';
-import { FlowService } from '../../flow/server/index.js';
+import { flowServerForImport } from '../../flow/server/index.js';
 import { AppError } from '../../core/server/index.js';
 
 /** 到货识别前的检查和原件准备。页面和助手走同一套，只有已确认的到货单不能再识别覆盖。 */
@@ -16,7 +16,7 @@ export async function prepareArrivalRecognition(
   if (
     workspace.arrivalDocId &&
     receiptAi.store &&
-    new FlowService(receiptAi.store).get(workspace.arrivalDocId).status !== 'draft'
+    flowServerForImport.document(receiptAi.store, workspace.arrivalDocId).status !== 'draft'
   )
     throw new AppError('已确认或取消的到货单不能重新识别覆盖。', 409);
   const ai = receiptAi.settings.status();

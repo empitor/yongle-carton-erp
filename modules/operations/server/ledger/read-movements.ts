@@ -1,21 +1,9 @@
 import { rows } from '../../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { movementSource, movementSourceKinds, stockKind } from '../../shared/index.js';
+import { movementSource, stockKind } from '../../shared/index.js';
 import { count, many } from '../../../core/server/index.js';
-
-type MovementOrigin = (typeof movementSourceKinds)[number];
-type MovementSign = 'in' | 'out';
-export type Cutoff = { ranAt: string; maxRowid: number };
-export type SourceExclusion = { kinds: readonly MovementOrigin[]; ids: readonly string[] };
-type MovementExclusion = { origin: MovementOrigin; sign?: MovementSign; stockKind?: (typeof stockKind.values)[number] };
-type MovementQuery = ({ dateRange: { from: string; to: string }; before?: never } | { before: string; dateRange?: never }) & {
-  after?: Cutoff;
-  cutoff?: Cutoff;
-  extraIds?: readonly string[];
-  excludeSources?: SourceExclusion;
-  exclude?: readonly MovementExclusion[];
-};
+import type { Cutoff, MovementQuery, OriginalMovementKey, SourceExclusion } from '../sockets/operations-reads.js';
 
 const recordedBy = '(m.created_at<=? AND m.rowid<=?)';
 export const throughRecording = '(? IS NULL OR ' + recordedBy + ')';
@@ -97,7 +85,6 @@ export function movements(db: DatabaseSync, q: MovementQuery): MovementRow[] {
   );
 }
 
-type OriginalMovementKey = { sourceId: string; itemId: number; origin: MovementOrigin; sign: MovementSign };
 const keyedMovement = movementRow.extend({ i: z.number() });
 
 export function originalMovements(db: DatabaseSync, keys: readonly OriginalMovementKey[]): MovementRow[][] {

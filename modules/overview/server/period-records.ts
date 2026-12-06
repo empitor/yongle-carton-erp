@@ -1,7 +1,7 @@
 import { salesReads } from '../../sales/server/index.js';
 import { orderQuerySchema } from '../../sales/shared/index.js';
 import type { Store } from '../../core/server/index.js';
-import { operationsReads, OperationsService } from '../../operations/server/index.js';
+import { operationsForOverview, operationsReads } from '../../operations/server/index.js';
 
 /*
  * 经营概况、助手的经营概况要组装的订单和采购单：只组装这段时间的和实时数要看的那几张，不把全部记录读出来再筛。
@@ -19,7 +19,7 @@ export function periodOrders(store: Store, query: Record<string, unknown>) {
 
 /** 采购单：current 是没归档的、这段时间下单的和可能还没到齐的，archived 是这段时间里已归档的 */
 export function periodPurchases(store: Store, range: DateRange) {
-  const views = new OperationsService(store).views,
+  const views = operationsForOverview.stock(store).views,
     ids = operationsReads.periodPurchaseIds(store, range);
   return { current: views.purchases(false, ids.current), archived: views.purchases(true, ids.archived) };
 }

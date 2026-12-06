@@ -1,7 +1,7 @@
 import { sales, salesReads, trackOrders } from '../../sales/server/index.js';
 import { storedData, type Store } from '../../core/server/index.js';
 import { flowReads, FlowService, WarehouseDaily } from '../../flow/server/index.js';
-import { finishedIdsOfProducts, operationsReads, OperationsService, OrderBatchService } from '../../operations/server/index.js';
+import { operationsForOverview, operationsReads } from '../../operations/server/index.js';
 import { dueSegments, sumMoney, type PurchaseView, type StockItemView } from '../../operations/shared/index.js';
 import { type FlowDocView } from '../../flow/shared/index.js';
 import { movementSource } from '../../operations/shared/index.js';
@@ -18,7 +18,7 @@ import { ordersWithSkipped } from './today-skipped.js';
  */
 export function buildWorkbench(store: Store, date: string) {
   const daily = new WarehouseDaily(store),
-    ops = new OperationsService(store);
+    ops = operationsForOverview.stock(store);
   const tasks = new FlowService(store).openTaskCounts(date);
   return {
     date,
@@ -331,13 +331,13 @@ export function buildToday(store: Store, date: string) {
 function todayPage(store: Store, date: string) {
   const flow = new FlowService(store),
     daily = new WarehouseDaily(store),
-    views = new OperationsService(store).views;
+    views = operationsForOverview.stock(store).views;
   const { orders, active } = todayOrders(store, date),
     activeIds = active.map((o) => o.id),
     productIds = [...new Set(active.flatMap((o) => o.lines.map((l) => l.productId)))];
   const links = operationsReads.purchaseOrderLinks(store.db, { orderIds: activeIds }),
     purchases = views.purchases(false, [...new Set([...links.map((l) => l.purchase_id), ...operationsReads.openPurchaseIds(store, date)])]),
-    finishedIds = finishedIdsOfProducts(store, productIds),
+    finishedIds = operationsForOverview.finishedIdsOfProducts(store, productIds),
     items = views.items(false, [...finishedIds, ...operationsReads.emptyRawIds(store)]),
     tasks = daily.tasksFor(date, activeIds),
     draftIds = flow.draftIds('delivery'),
@@ -345,7 +345,7 @@ function todayPage(store: Store, date: string) {
     allDeliveries = daily.records('delivery', date, { includeArchived: true }),
     deliveryRecords = allDeliveries.filter((d) => !d.archived),
     // 今天要到的按订货单的到货安排：截止日是今天、还没到齐的段，逾期没到齐的排在前面（只用安排，不读订货单的到货单）
-    dueArrivals = dueSegments(new OrderBatchService(store).open(), date);
+    dueArrivals = dueSegments(operationsForOverview.openBatches(store), date);
   const finished = items.filter((i) => i.kind === 'finished');
   const unsure = ordersWithSkipped(store, { active, links, purchases, finishedIds, items, tasks, draftIds, pendingDeliveries });
   const facts = orderFacts({ active, tasks, links, purchases, finished, pendingDeliveries, unsure });

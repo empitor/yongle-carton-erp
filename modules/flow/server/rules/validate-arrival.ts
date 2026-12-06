@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { RAW_UNIT, UNITS_PER_QUANTITY, errorMessage, priceBases, today, quantityUnits } from '../../../core/shared/index.js';
 import { arrivalQuantities, type FlowDocument } from '../../shared/index.js';
 import { operationsSharedForFlow, sameRawSpec, stockItemSchema, type PurchaseView } from '../../../operations/shared/index.js';
-import { operationsForFlow as operationsRules, operationsReads, OrderBatchService } from '../../../operations/server/index.js';
+import { operationsForFlow as operationsRules, operationsReads } from '../../../operations/server/index.js';
 import { one, type Store } from '../../../core/server/index.js';
 import { fail, type ArrivalLine, type LineCheck } from '../documents/base.js';
 /*
@@ -56,7 +56,7 @@ function checkHead(ctx: ArrivalCheck, v: Arrival) {
   if (confirm && v.date > today()) fail('到货日期不能晚于今天。');
   if (flow.ops.supplierName(v.supplierId, maintenance) === undefined) fail('供应商不存在或已归档。');
   // 订货单（order_batches）是外键：订货单不在了先说清楚，不等数据库报外键错误
-  if (v.orderBatchId != null && !new OrderBatchService(flow.store).has(v.orderBatchId))
+  if (v.orderBatchId != null && !operationsRules.batches(flow.store).has(v.orderBatchId))
     fail('订货单不存在或已删除，请刷新后重新登记到货。', 409);
   if (v.sourceId) checkSource(flow.store, v.sourceId);
 }

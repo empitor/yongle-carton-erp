@@ -1,5 +1,6 @@
 // 反结账以后的成本重算：结账的月份重做不了，反结账后改了流水，结账检查提示成本要重做，重做撤回以后月份算过的成本
 // （全部是虚构数据，只用内存库）。反结账后改工资、税费的见 finance-closing.test.ts
+import { OperationsService } from '../../operations/server/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -16,7 +17,7 @@ test('反结账后改了已算成本月份的盘点数量：结账检查提示�
     f.receive(item);
     const flow = new FlowService(f.s);
     const version = flow.ops.items(true, item.id)[0].version;
-    const counted = flow.ops.move(
+    const counted = new OperationsService(flow.store).move(
       item.id,
       { action: 'adjust', quantity: '4', date: '2026-02-20', notes: '虚构盘点', expectedVersion: version, acknowledged: true, requestId: randomUUID() },
       maker,

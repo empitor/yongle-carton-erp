@@ -1,3 +1,4 @@
+import { OperationsService } from '../../operations/server/index.js';
 import { rows } from '../../../tests/support/table-rows.js';
 // 算成本前要人填的、已算成本月份的改动、跨期补登、结账核对（全部是虚构数据，只用内存库）
 import assert from 'node:assert/strict';
@@ -37,7 +38,7 @@ test('算成本前列出要人填的期初和手工入库，填完才能算，�
     const base = businessBase(maker, s);
     const item = base.raw({ length: 1000, width: 800, dimensionUnit: 'mm' });
     const move = (date: string, quantity: string, version: number) =>
-      flow.ops.move(
+      new OperationsService(flow.store).move(
         item.id,
         { action: 'in', quantity, date, notes: '虚构手工入库', expectedVersion: version, acknowledged: true, requestId: randomUUID() },
         maker,
@@ -102,7 +103,7 @@ test('已算成本的月份：完工单冲销、管理员改盘点流水，事�
     f.receive(item);
     const made = f.produce(item, '2026-02-08', '5');
     const version = flow.ops.items(true, item.id)[0].version;
-    const counted = flow.ops.move(
+    const counted = new OperationsService(flow.store).move(
       item.id,
       { action: 'adjust', quantity: '4', date: '2026-02-20', notes: '虚构盘点', expectedVersion: version, acknowledged: true, requestId: randomUUID() },
       maker,
@@ -176,7 +177,7 @@ test('补登日期在已算成本月份的流水：计入第一个还没算成�
     f.receive(item);
     f.cost('2026-02');
     const version = flow.ops.items(true, item.id)[0].version;
-    const late = flow.ops.move(
+    const late = new OperationsService(flow.store).move(
       item.id,
       { action: 'in', quantity: '5', date: '2026-02-20', notes: '虚构补登', expectedVersion: version, acknowledged: true, requestId: randomUUID() },
       maker,

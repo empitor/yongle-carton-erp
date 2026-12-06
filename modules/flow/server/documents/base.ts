@@ -1,7 +1,7 @@
 import type { FlowKind } from '../../shared/index.js';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
-import type { OperationsService } from '../../../operations/server/index.js';
+import type { operationsForFlow } from '../../../operations/server/index.js';
 import type { FlowDocument, FlowDocuments, FlowDocView, FlowPreview } from '../../shared/index.js';
 import type { StockItemBaseView } from '../../../operations/shared/index.js';
 
@@ -42,7 +42,8 @@ export type FinishedStockInput = { productId: number; taskId?: number | null; fi
 /** 拆出去的文件要用的单据能力：读单据、保存、核对、确认、事务、成品和原材料库存品的对应 */
 export type FlowCommands = {
   readonly store: Store;
-  readonly ops: OperationsService;
+  /** 库存读法（采购库存的插座 operationsForFlow.stock） */
+  readonly ops: ReturnType<typeof operationsForFlow.stock>;
   /** 给了 kind 就只认这一种（视图按种类收窄，种类不对按不存在报） */
   get<K extends FlowKind = FlowKind>(id: number, kind?: K): FlowDocView<K>;
   /** 给了 kind 只读这一种（视图按种类收窄） */

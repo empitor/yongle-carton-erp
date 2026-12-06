@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { type Store, type Actor, AppError } from '../../modules/core/server/index.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
-import { operationsReads, type OperationsService } from '../../modules/operations/server/index.js';
+import { operationsReads, OperationsService } from '../../modules/operations/server/index.js';
 import type { FlowService } from '../../modules/flow/server/index.js';
 import { quantityString, quantityUnits } from '../../modules/core/shared/index.js';
 import { clerk } from '../support/flow-fixture.js';
@@ -120,7 +120,7 @@ export function useStock(flow: FlowService, stockId: number, q: number, used: Ma
     take = Math.min(q * 1000, item.balanceUnits);
   if (!take) return;
   const input = { expectedVersion: item.version, requestId: randomUUID(), action: 'out', quantity: quantityString(take), date: '2026-10-20', notes: '虚构领用', acknowledged: true };
-  flow.ops.move(stockId, input, clerk);
+  new OperationsService(flow.store).move(stockId, input, clerk);
   addTo(used, stockId, take);
 }
 

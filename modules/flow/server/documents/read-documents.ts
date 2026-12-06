@@ -4,8 +4,8 @@ import { z } from 'zod';
 import { documentValueCents, flowEntity, flowKinds, flowStatus, type FlowKind } from '../../shared/index.js';
 import { count, many, storedData, type Store } from '../../../core/server/index.js';
 import { listedRecord, storedContent } from './read.js';
+import type { DateRange, FlowStatus, RelatedScope } from '../sockets/flow-reads.js';
 
-type FlowStatus = (typeof flowStatus)[keyof typeof flowStatus];
 const document = rows.flow_documents;
 const documentHead = document.pick({ version: true, date: true }).extend({
   id: z.string(),
@@ -94,13 +94,7 @@ export function reversedArrivalLinks(db: DatabaseSync, scope?: { ids: readonly s
   );
 }
 
-type DateRange = { start?: string; end?: string };
 type ValueKind = 'arrival' | 'delivery';
-type RelatedScope = {
-  orderIds: readonly number[];
-  purchaseIds: readonly number[];
-  record?: { module: string; id: number };
-};
 const valueRow = document.pick({ id: true, number: true, document: true });
 const documentIdRow = rows.flow_refs.pick({ document_id: true });
 

@@ -1,6 +1,7 @@
 // 库存流水的查询（modules/operations/server/ledger/movements.ts、router.ts 的流水列表，modules/overview/server/dashboard.ts 的最近流水）：
 // 关键词查名称、算出来的规格、材质、备注（不分大小写）、采购单号；日期范围、分页、计数、汇总；接口的统计带上有匹配流水的库存品。
 // 期望值都按下面的虚构数据手算写死。内存库、虚构数据。
+import { OperationsService } from '../../modules/operations/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -36,7 +37,7 @@ function world() {
   const arrival = receiveLines(store, purchase.id, { date: '2026-10-05', items: [{ lineId: purchase.lines[0].id, quantity: '10' }] }, actor).arrival;
   const move = (id: number, action: 'in' | 'out', quantity: string, date: string, notes: string) => {
     const item = ops.items(true, id)[0];
-    return flow.ops.move(id, { expectedVersion: item.version, requestId: randomUUID(), action, quantity, date, notes, acknowledged: true }, actor).movementId;
+    return new OperationsService(flow.store).move(id, { expectedVersion: item.version, requestId: randomUUID(), action, quantity, date, notes, acknowledged: true }, actor).movementId;
   };
   const gain = move(b.id, 'in', '7', '2026-10-06', '虚构盘盈 Ａ');
   move(a.id, 'out', '3', '2026-10-07', '虚构领用');

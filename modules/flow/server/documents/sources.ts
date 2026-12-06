@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { many, one, parseStoredJson, type Store } from '../../../core/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import { arrivalSourceDocument } from '../../shared/arrival-source-document.js';
+import type { ArrivalSourceScope } from '../sockets/flow-reads.js';
 
 /**
  * AI 识别用的原件（供应商送货单）存在单据流转的原件表（flow_sources）里：
@@ -47,7 +48,6 @@ export function updateSourceDocument(store: Store, id: string, document: SourceD
   store.db.prepare('UPDATE flow_sources SET document=? WHERE id=?').run(documentText(id, document), id);
 }
 
-type ArrivalSourceScope = { ids: readonly string[] } | { hash: string } | { all: true };
 const sourceRow = rows.flow_sources.pick({ id: true, hash: true, format: true, document: true })
   .extend({ fileName: rows.flow_sources.shape.file_name, createdAt: rows.flow_sources.shape.created_at });
 const columns = 'SELECT id,file_name AS fileName,hash,format,document,created_at AS createdAt FROM flow_sources WHERE kind=?';

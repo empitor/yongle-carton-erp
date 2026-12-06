@@ -26,17 +26,22 @@ import { unreadableRecords } from './stock-views.js';
 import { operationsCards } from './assistant/cards.js';
 import { orderBatchTools } from './assistant/order-batch.js';
 import { stockMovementTools } from './assistant/stock-movement.js';
-import { OperationsService } from './service.js';
+import { OperationsService, OrderBatchService } from './service.js';
 import { stockItemBatches } from './stock/stock-batches.js';
 import { readBatchSchedule } from './batches/batch-schedule.js';
 import type { OperationsForAssistant } from './sockets/operations-for-assistant.js';
 import type { OperationsForFlow } from './sockets/operations-for-flow.js';
 import type { OperationsForAdmin } from './sockets/operations-for-admin.js';
+import type { OperationsForApp } from './sockets/operations-for-app.js';
+import type { OperationsForOverview } from './sockets/operations-for-overview.js';
+import type { OperationsReads } from './sockets/operations-reads.js';
+import { operationsRouter } from './router.js';
 
-export const operationsReads = {
+/** 几家共用的只读窗口（插座 sockets/operations-reads.ts）：单据流转、财务取数、数据管理、业务总览 */
+export const operationsReads: OperationsReads = {
   supplierNames, supplierOptions, purchaseLines, adjustmentHeads, adjustmentTexts, latestReversalDates, movements,
   balances, originalMovements, reversalsThrough, adjustmentIdsThrough, maxMovementRowid, deliverySourceIds,
-  deliveryTotals, suppliersOfPurchaseLines, purchaseOrderLinks, relatedPurchaseIds, countPurchases, openPurchaseIds,
+  deliveryTotals, purchaseOrderLinks, relatedPurchaseIds, countPurchases, openPurchaseIds,
   purchaseIdsBySupplierName, periodPurchaseIds,
   purchaseLineDocuments, purchaseLineLinks, purchaseLineReceived, batchMembers, stockDigestRows, stockVersionForRaw, versionsFor,
   recentOutboundNotes, sourceMovements, sourceTotals, sourceMovementTotals, kindMovementTotals, orphanMovementTotals,
@@ -66,9 +71,18 @@ export const operationsForFlow: OperationsForFlow = {
   stockBatches: (store, stockId, options) => stockItemBatches(store, stockId, options),
   finishedStockOfProduct: (store, productId) => new OperationsService(store).finishedStockOfProduct(productId),
   finishedIdsOfProducts, orderIdsOfProducts,
+  stock: (store) => new OperationsService(store),
+  batches: (store) => new OrderBatchService(store),
+};
+/** 交给装配的（插座 sockets/operations-for-app.ts）：挂在 /api 下的采购库存接口 */
+export const operationsForApp: OperationsForApp = { router: operationsRouter };
+/** 交给业务总览服务端的（插座 sockets/operations-for-overview.ts）：首页和工作台的库存、流水、采购单，没到齐的订货单，产品的成品库存 */
+export const operationsForOverview: OperationsForOverview = {
+  stock: (store) => new OperationsService(store),
+  openBatches: (store) => new OrderBatchService(store).open(),
+  finishedIdsOfProducts,
 };
 export { stockLedger } from './ledger/ledger.js';
 export { operationsRegistry, registerBatchExports } from './registry.js';
-export { batchNumbers, finishedIdsOfProducts } from './ledger/lookups.js';
-export { operationsRouter } from './router.js';
+export { batchNumbers } from './ledger/lookups.js';
 export { OperationsService, OrderBatchService } from './service.js';

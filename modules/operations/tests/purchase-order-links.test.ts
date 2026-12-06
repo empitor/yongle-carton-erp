@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { localAdministratorActor, one, parseStoredJson, type Store } from '../../core/server/index.js';
-import { OrderBatchService, stockLedger } from '../server/index.js';
+import { OrderBatchService } from '../server/index.js';
+import { updatePurchaseLineDocument } from '../server/ledger/ledger.js';
 import { purchaseOrderLinkSql } from '../server/ledger/purchase-rows.js';
 import { purchaseLineDocumentSchema } from '../shared/index.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
@@ -37,7 +38,7 @@ test('采购明细关联的订单是真外键列：JSON 里再存一份、指向
   const stored = one(db, rows.purchase_lines.pick({ document: true }), 'SELECT document FROM purchase_lines WHERE id=?', line.id);
   assert.ok(stored, '采购明细在库里');
   const document = parseStoredJson(purchaseLineDocumentSchema, stored.document, 'purchase_lines.document 第 ' + line.id + ' 行');
-  stockLedger.updatePurchaseLineDocument(f.store, line.id, { ...document, customerOrderId: f.b.id, notes: '虚构对齐' });
+  updatePurchaseLineDocument(f.store, line.id, { ...document, customerOrderId: f.b.id, notes: '虚构对齐' });
   assert.deepEqual(storedLinks(f.store, f.purchase.id), [[f.a.id, null], [f.b.id, null]]);
   assert.equal(f.ops.views.purchases(true, f.purchase.id)[0].lines[0].notes, '虚构对齐');
   const plan = db

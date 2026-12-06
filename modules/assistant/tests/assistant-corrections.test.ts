@@ -78,7 +78,7 @@ test('助手更正送货单：出卡片后库存被人动过，确认被拒、�
   f.replies.push(call('delivery.correct', { id: doc.id, expectedVersion: doc.version, reason: '虚构：点错', lines: [{ index: 0, quantity: '550' }] }));
   const v = await f.say(thread, '送货单改成 550 只');
   const it = ops.items(true, item.id)[0];
-  flow.ops.move(item.id, { action: 'in', quantity: '10', date: '2026-11-03', notes: '虚构补入库', acknowledged: true, requestId: randomUUID(), expectedVersion: it.version }, actor);
+  ops.move(item.id, { action: 'in', quantity: '10', date: '2026-11-03', notes: '虚构补入库', acknowledged: true, requestId: randomUUID(), expectedVersion: it.version }, actor);
   await assert.rejects(async () => confirmCard(f, v, 0, actor, 's'));
   assert.equal(flow.get(doc.id).status, 'confirmed');
   assert.equal(flow.get(doc.id).replacedBy ?? null, null);

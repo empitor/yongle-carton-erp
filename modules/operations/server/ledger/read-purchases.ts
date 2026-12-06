@@ -7,6 +7,7 @@ import { quantityString } from '../../../core/shared/index.js';
 import { count, many, type Store } from '../../../core/server/index.js';
 import { readPurchaseLineDocument } from './ledger.js';
 import { purchaseOrderLinkSql } from './purchase-rows.js';
+import type { DateRange, LinkScope, RelatedScope } from '../sockets/operations-reads.js';
 
 const purchaseLine = rows.purchase_lines.pick({ id: true, purchase_id: true, quantity_units: true, document: true })
   .extend({ number: rows.purchases.shape.number });
@@ -50,9 +51,6 @@ const purchaseIdRow = rows.purchases.pick({ id: true });
 const lineLink = rows.purchase_lines.pick({ id: true, stock_item_id: true, purchase_id: true, customer_order_id: true });
 const purchaseLink = z.object({ purchase_id: z.number(), order_id: z.number() });
 
-type DateRange = { start?: string; end?: string };
-type LinkScope = { orderIds?: readonly number[]; purchaseIds?: readonly number[] };
-type RelatedScope = { orderIds: readonly number[]; purchaseId?: number; supplierId?: number; stockId?: number };
 type PurchaseStatus = (typeof purchaseBusinessStatuses)[number];
 
 export function purchaseOrderLinks(db: DatabaseSync, { orderIds, purchaseIds }: LinkScope = {}) {

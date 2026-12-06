@@ -1,3 +1,4 @@
+import { OperationsService } from '../server/index.js';
 import { rows as tableRows } from '../../../tests/support/table-rows.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { test } from 'node:test';
@@ -127,7 +128,7 @@ function world() {
   const move = (id: number, action: 'in' | 'out' | 'adjust', quantity: string, date: string, notes: string) => {
     const item = ops.items(true, id)[0];
     assert.ok(item);
-    return flow.ops.move(
+    return new OperationsService(flow.store).move(
       id,
       { expectedVersion: item.version, requestId: randomUUID(), action, quantity, date, notes, acknowledged: true },
       actor,

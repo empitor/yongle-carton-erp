@@ -196,7 +196,7 @@ export function dropFlowDocument(store: Store, id: number) {
 
 /**
  * 直接往库里放一份到货原件（给识别导入测原件的各种状态）：内容不按原件结构核对、登记时间可指定，
- * 区别于出口 flowSources.insertSource（核对内容、登记时间按现在）。
+ * 区别于出口 flowServerForImport.insertSource（核对内容、登记时间按现在）。
  */
 export function rawSource(
   store: Store,

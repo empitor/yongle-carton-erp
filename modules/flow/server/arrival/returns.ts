@@ -5,7 +5,7 @@ import { AppError, audit, inSavepoint, many, nextAutoId, one, onceByRequest, ope
 import { purchaseReturnSchema, purchaseReturnViewSchema, returnReversalSchema, type ReturnableLine } from '../../shared/index.js';
 import { UNITS_PER_QUANTITY, quantityString, quantityUnits, today } from '../../../core/shared/index.js';
 import { MAX_STOCK_UNITS } from '../../../operations/shared/index.js';
-import { OperationsService, operationsReads, stockLedger } from '../../../operations/server/index.js';
+import { operationsReads, operationsForFlow, stockLedger } from '../../../operations/server/index.js';
 import {
   arrivalPurchaseIds,
   effectiveReceiptUnits,
@@ -34,9 +34,9 @@ type ReturnMovement = { stockId: number; delta: number; sourceId: number; date: 
  * 从采购明细的有效到货里扣除；金额以供应商到票或红字发票为准，退货单本身不记金额。
  */
 export class PurchaseReturns {
-  private ops: OperationsService;
+  private ops: ReturnType<typeof operationsForFlow.stock>;
   constructor(private store: Store) {
-    this.ops = new OperationsService(store);
+    this.ops = operationsForFlow.stock(store);
   }
 
   /** 按主键读一张退货单的行；没有是 undefined */
