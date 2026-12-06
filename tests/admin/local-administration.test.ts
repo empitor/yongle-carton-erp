@@ -2,7 +2,6 @@ import { OperationsService } from '../../modules/operations/server/index.js';
 // 本机管理员（在服务器本机登录的超级管理员）和数据管理：谁算本机管理员、数据管理直接改业务数据的规矩、
 // AI 工作区的管理服务。助手的数据管理命令在 assistant-management-tools.test.ts。虚构数据。
 import { salesWrites } from '../support/sales-writes.js';
-import { trackedOrder } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -28,7 +27,7 @@ import { superActor } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { auditRows, failAuditInsert } from '../../modules/core/tests/core-support-fixture.js';
 import { addAccount, authEventRows } from '../../modules/accounts/tests/accounts-support-fixture.js';
-import { failOrderDelete, orderLineRows } from '../../modules/sales/tests/sales-support-fixture.js';
+import { failOrderDelete, orderLineRows, trackedOrder } from '../../modules/sales/tests/sales-support-fixture.js';
 
 const password = 'Fictional-local-admin-123';
 const jsonObject = z.record(z.string(), z.unknown());

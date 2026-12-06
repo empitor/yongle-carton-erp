@@ -1,14 +1,13 @@
 import { OperationsService, operationsReads } from '../../modules/operations/server/index.js';
 // 删除引擎删记录、归档和恢复、管理员直接改已确认的单据：原表、流水、归档标记、外键都对得上。
 import { salesWrites } from '../support/sales-writes.js';
-import { trackedOrder } from '../../modules/sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { archivedIdsIn, exists, one } from '../../modules/core/server/index.js';
 import { MarkService } from '../../modules/sales/server/index.js';
-import { forceOrderStatus, markFileRows } from '../../modules/sales/tests/sales-support-fixture.js';
+import { forceOrderStatus, markFileRows, trackedOrder } from '../../modules/sales/tests/sales-support-fixture.js';
 import { movementRows, revisionRows, stockItemRow, tamperPlannedUnits } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { flowDocumentRow } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { attachmentRows, previewRows, seedAttachment, seedThread } from '../../modules/assistant/tests/assistant-support-fixture.js';

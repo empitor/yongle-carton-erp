@@ -5,11 +5,11 @@ import { rows } from '../../schema/rows.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AppError, exists, inSavepoint, one, parseStoredJson } from '../../../core/server/index.js';
-import type { Actor } from '../../../core/server/index.js';
+import type { Actor, toolKit } from '../../../core/server/index.js';
 import type { AssistantAttachment } from '../../shared/index.js';
-import { financeOnlyAccount, pageParams } from '../../../core/shared/index.js';
+import { financeOnlyAccount } from '../../../core/shared/index.js';
 import { AgentExecutionBudget } from '../budget.js';
-import type { WorkflowContext } from '../order-import-state.js';
+import { conversationSlot } from '../conversation-slots.js';
 import { parseChatInput, type ChatInput } from './input.js';
 import { ATTACHMENT_ONLY_TEXT, buildModelMessages } from './model-context.js';
 import { chooseThinking } from './thinking.js';
@@ -156,9 +156,6 @@ function startRunRecord(svc: ChatServices, id: string, actor: Actor, input: Chat
   });
 }
 
-/** 从识别导入页进来时，那份工作区的编号 */
-const sourceWorkspaceId = (input: ChatInput) => pageParams('ai-import', input.context?.page ?? '').workspace;
-
 /** 出纳只看财务：页面上选中的业务记录不预读进提示词（页面报的记录种类都是业务记录）。 */
 function selectedRecord(svc: ChatServices, input: ChatInput, actor: Actor): unknown {
   const context = input.context;
@@ -175,7 +172,7 @@ export function openRun(svc: ChatServices, args: OpenRunArgs): { replayed: Threa
   if (svc.conversations.busy.has(id)) throw new AppError('本会话正在生成，请等待或停止。', 409);
   if (!svc.settings.status().ready) throw new AppError(svc.settings.status().message, 400, 'key_required');
   const files = svc.attachments.select(id, input.attachmentIds, input.usePreviousAttachments, actor),
-    workflow = svc.orderWorkflow.view(id, actor);
+    workflow = svc.workflowView(id, actor);
   const card = input.card ? cardTurn(svc, id, actor, input.card) : undefined;
   if (!card && !input.text && !files.length) throw new AppError('请输入消息或选择附件。');
   const selected = selectedRecord(svc, input, actor);
@@ -196,15 +193,14 @@ export function openRun(svc: ChatServices, args: OpenRunArgs): { replayed: Threa
     cardNote: card?.note,
   });
   const budget = startRunRecord(svc, id, actor, input, controller);
-  const workflowContext: WorkflowContext = {
+  const workflowContext: toolKit.ToolConversation = {
     consumeModel: () => budget.count('modelCalls'),
-    onUsage: (usage) => budget.providerUsage(usage),
-    sourceWorkspaceId: sourceWorkspaceId(input),
     threadId: id,
-    actor,
     requestId: input.requestId,
+    page: input.context?.page ?? '',
     files,
     open: (attachmentId) => svc.attachments.pick(files, attachmentId, check),
+    slot: conversationSlot(svc.store, id, actor, check),
     check,
     signal: controller.signal,
     emit,

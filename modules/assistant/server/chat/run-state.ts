@@ -2,7 +2,7 @@
 // chat/ 下各阶段都只引这个文件，不引 manager.ts：AssistantManager 本身就满足 ChatServices，由它把自己传进来。
 // 对话层只做四件事：把话和工具发给模型、执行它调的工具、把结果原样还给它、把它的回答原样给人。
 // 服务器不猜用户的意思，不按字眼放行或拦截，不改写模型的回答；安全靠权限、写入一律出确认卡片、联网网址限制、步数上限。
-import type { Actor, Store } from '../../../core/server/index.js';
+import type { Actor, Store, toolKit } from '../../../core/server/index.js';
 import type { AiSettingsManager, ChatTool, PromptPresetManager, ToolChatMessage } from '../../../ai/server/index.js';
 import type { DeepSeekThinking } from '../../../ai/shared/index.js';
 import type { AssistantAttachment } from '../../shared/index.js';
@@ -12,8 +12,6 @@ import type { AssistantTools } from '../tools.js';
 import type { AssistantToolRegistry } from '../tool-registry.js';
 import type { AssistantAttachments } from '../attachments.js';
 import type { AssistantPromptEdit } from '../prompt-edit.js';
-import type { AssistantOrderWorkflow } from '../order-workflow.js';
-import type { WorkflowContext } from '../order-import-state.js';
 import type { AssistantExtraTools } from '../extra-tools.js';
 import type { AssistantConversations } from '../conversation.js';
 import type { AssistantPreviews } from '../previews.js';
@@ -35,7 +33,6 @@ export interface ChatServices {
   readonly registry: AssistantToolRegistry;
   readonly attachments: AssistantAttachments;
   readonly promptEdit: AssistantPromptEdit;
-  readonly orderWorkflow: AssistantOrderWorkflow;
   readonly extras: AssistantExtraTools;
   readonly conversations: AssistantConversations;
   readonly previews: AssistantPreviews;
@@ -44,6 +41,8 @@ export interface ChatServices {
   readonly accounts: ToolServices['accounts'];
   /** 会话给页面看的样子（回复结束、同一请求重发时返回）。 */
   view(id: string, who: Actor | null | undefined): ThreadView;
+  /** 这个会话里的识别任务（识别导入的 taskView，读会话里存的那一格）。 */
+  workflowView(id: string, actor: Actor): NonNullable<ThreadView['orderWorkflow']>;
   /** 测试用的自动确认、命令怎么发给模型、会话上下文的数（agent-config.ts）。 */
   readonly agent: AgentConfig;
 }
@@ -81,7 +80,7 @@ export type ChatRun = {
   /** 核对没有被停止、登录身份和权限没变，返回当前身份。 */
   readonly check: () => Actor;
   /** 流程类工具（识别、导出、唛头、收件箱……）要的这一轮的上下文 */
-  readonly workflow: WorkflowContext;
+  readonly workflow: toolKit.ToolConversation;
   /** 发给模型的对话；各阶段往里追加，压缩是原地换掉前面一段。 */
   readonly messages: ToolChatMessage[];
   readonly turn: TurnState;

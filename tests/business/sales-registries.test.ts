@@ -57,9 +57,10 @@ async function loadIsolatedSales() {
       sales: isoSales,
       salesRegistry: isoRegistry,
       saveBusinessRecord: isoSave,
-      trackedOrder: isoTrackedOrder,
       trackOrders: isoTrackOrders,
     } = await import('../../modules/sales/server/index.js');
+    // trackedOrder 不在出口：经客户产品订单的测试夹具拿（夹具先加载出口，和上面是同一份隔离的模块）
+    const { trackedOrder: isoTrackedOrder } = await import('../../modules/sales/tests/sales-support-fixture.js');
     return { IsoAppError, IsoStore, isoSales, isoRegistry, isoSave, isoTrackedOrder, isoTrackOrders };
   } finally {
     hooks.deregister();

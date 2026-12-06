@@ -1,5 +1,6 @@
 // 从订单、关联记录核对采购明细按行区分订单（删订单的连带、订货单合并见 tests/business/purchase-order-links.test.ts）。
-import { sales, trackedOrder, trackOrders } from '../../sales/server/index.js';
+import { sales, trackOrders } from '../../sales/server/index.js';
+import { trackedOrder } from '../../sales/tests/sales-support-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { relatedBusiness } from '../server/related-business.js';

@@ -10,7 +10,7 @@ import { Store } from '../../core/server/index.js';
 import { customerSchema, productSchema } from '../../sales/shared/index.js';
 import { blankField, draftLineFieldsSchema, lineFields, type LineField, type OrderDraft } from '../shared/order-draft.js';
 import { draftFromForm, orderFormSchema } from '../shared/index.js';
-import { resolveImportCustomer } from '../server/index.js';
+import { resolveImportCustomer } from '../server/customer-resolution.js';
 import { autoMapProducts } from '../server/import-automap.js';
 import { projectOrder, standardOrderDraft } from '../server/standard-order.js';
 import { salesForImport } from '../../sales/shared/index.js';

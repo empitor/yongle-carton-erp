@@ -1,6 +1,7 @@
 // 助手出的库存类卡片（核对到货、完工、送货、冲销、删除、出入库、登记到货、采购退货）：人点了确认才写，
 // 走的是和页面同一个事务服务，权限、库存不足、幂等照旧。内存库、虚构数据。
-import { sales, trackedOrder } from '../../modules/sales/server/index.js';
+import { sales } from '../../modules/sales/server/index.js';
+import { trackedOrder } from '../../modules/sales/tests/sales-support-fixture.js';
 
 import { z } from 'zod';
 import { test } from 'node:test';

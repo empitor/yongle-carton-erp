@@ -2,16 +2,15 @@
 // 业务模块的工具经各自出口的插座值（<模块>ForAssistant）拿来，助手自己的在 tools/ 等处。
 import { financeForAssistant } from '../../finance/server/index.js';
 import { flowForAssistant } from '../../flow/server/index.js';
+import { importForAssistant } from '../../import/server/index.js';
 import { operationsForAssistant } from '../../operations/server/index.js';
 import { overviewForAssistant } from '../../overview/server/index.js';
 import { systemForAssistant } from '../../system/server/index.js';
 import { promptTools } from './prompt-edit.js';
-import { extraToolDefinitions } from './extra-tools.js';
 import { salesForAssistant } from '../../sales/server/index.js';
 import { inboxForAssistant } from '../../inbox/server/index.js';
 import { documentsForAssistant } from '../../documents/server/index.js';
 import { managementTools } from './tools/management.js';
-import { orderImportTools } from './tools/order-import.js';
 import { uiOpenTools } from './tools/ui-open.js';
 import { pageToolDefinitions } from './tools/page.js';
 import { recordLifecycleTools } from './tools/records-lifecycle.js';
@@ -74,9 +73,8 @@ const all: ToolDefinition[] = [
   ...recordSaveTools,
   ...recordLifecycleTools,
   ...sessionTools,
-  ...orderImportTools,
+  ...importForAssistant.tools,
   ...systemTools,
-  ...extraToolDefinitions,
   ...promptTools,
   ...pageToolDefinitions,
   ...aiStatusTools,

@@ -1,6 +1,6 @@
 // 送货单（modules/flow/server/）：预览和会话、版本绑定，超订单数量，多订单送货，改期，管理员改已出库的送货单。内存库、虚构数据。
 import { salesWrites } from '../support/sales-writes.js';
-import { trackedOrder } from '../../modules/sales/server/index.js';
+import { trackedOrder } from '../../modules/sales/tests/sales-support-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

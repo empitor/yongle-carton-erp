@@ -1,19 +1,20 @@
 // 订单导入的入口工具：列出工作区、从收件箱转入、关联已有工作区、从聊天附件开始识别。
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { AppError, StoredDataError, failureMessage, isLocalAdministrator } from '../../core/server/index.js';
-import type { AssistantAttachment } from '../shared/index.js';
-import { recognize } from './order-import-prepare.js';
-import { MAX_ORDER_ATTACHMENTS, fromInboxArgs } from './tools/order-import.js';
-import { inboxService } from './tools/context.js';
+import { AppError, StoredDataError, failureMessage, isLocalAdministrator, type toolKit } from '../../../core/server/index.js';
+import { MAX_ORDER_ATTACHMENTS, fromInboxArgs, type OrderCall, type OrderDeps } from './context.js';
+import { recognize } from './order-prepare.js';
 import {
+  notifyTask,
+  readTasks,
+  saveTasks,
+  taskResult,
   taskStates,
-  type OrderImportState,
+  tasksWhere,
   type Task,
   type TaskState,
-  type WorkflowContext,
   type WorkflowState,
-} from './order-import-state.js';
+} from './order-tasks.js';
 
 /** 一个会话里最多几份订单任务 */
 const MAX_TASKS = 50;
@@ -30,7 +31,7 @@ const startStates: Record<TaskState, string> = {
 };
 
 /** order_import.list */
-export async function list(wf: OrderImportState, _args: Record<string, unknown>, ctx: WorkflowContext) {
+export async function list(wf: OrderDeps, _args: Record<string, unknown>, ctx: OrderCall) {
   const { active, archived } = wf.imports.workspaceLists();
   return {
     active,
@@ -40,13 +41,13 @@ export async function list(wf: OrderImportState, _args: Record<string, unknown>,
   };
 }
 /** order_import.from_inbox */
-export async function fromInbox(wf: OrderImportState, args: Record<string, unknown>, ctx: WorkflowContext) {
+export async function fromInbox(wf: OrderDeps, args: Record<string, unknown>, ctx: OrderCall) {
   const v = fromInboxArgs.parse(args);
-  const converted = await inboxService(wf.store, wf.accounts).toImport(
+  const converted = await wf.inbox.toImport(
+    wf.store,
     v.inboxId,
     { kind: v.recognitionType, expectedVersion: v.expectedVersion },
     ctx.check(),
-    wf.imports,
   );
   if (v.recognitionType !== 'order')
     return {
@@ -54,22 +55,22 @@ export async function fromInbox(wf: OrderImportState, args: Record<string, unkno
       message: '已转入AI导入并设为到货单，尚未识别。',
     };
   const attached = await attach(wf, { workspaceId: converted.workspaceId }, ctx);
-  // 记下这份是从收件箱转进这次对话的：改它的识别结果不用再出卡片（order-import-state.ts 的 ownTask）
-  const state = wf.state(ctx.threadId, ctx.actor);
+  // 记下这份是从收件箱转进这次对话的：改它的识别结果不用再出卡片（order-tasks.ts 的 ownTask）
+  const state = readTasks(ctx.slot);
   const task = state.tasks.find((t) => t.workspaceId === converted.workspaceId);
   if (!task) throw new AppError('这份订单没有关联进当前会话，请重新转入。', 409);
   task.fromInbox = true;
-  wf.save(ctx, state);
+  saveTasks(ctx, state);
   return attached;
 }
 /** order_import.attach */
-export async function attach(wf: OrderImportState, args: Record<string, unknown>, ctx: WorkflowContext) {
+export async function attach(wf: OrderDeps, args: Record<string, unknown>, ctx: OrderCall) {
   const workspaceId = z.uuid().parse(args.workspaceId);
   // 归档的工作区也在库里，直接打开
   const w = wf.imports.get(workspaceId);
   if ((w.mode && w.mode !== 'order'))
     throw new AppError('该工作区是供应商到货单，不能作为销售订单导入。', 409);
-  const state = wf.state(ctx.threadId, ctx.actor);
+  const state = readTasks(ctx.slot);
   let task = state.tasks.find((t) => t.workspaceId === w.id);
   if (!task) {
     if (state.tasks.length >= MAX_TASKS) throw tooManyTasks();
@@ -84,14 +85,14 @@ export async function attach(wf: OrderImportState, args: Record<string, unknown>
     state.tasks.push(task);
   }
   state.activeId = task.id;
-  wf.save(ctx, state);
+  saveTasks(ctx, state);
   return {
-    ...wf.result(ctx, task),
+    ...taskResult(wf, ctx, task),
     message: '已关联原工作区，未上传、复制或调用识别。请读取识别结果核验后按用户要求预览或导入。',
   };
 }
 /** 这份附件能不能当订单识别：当前工作区已选了到货单的同一份文件不行，格式不对的不行 */
-function assertOrderFile(wf: OrderImportState, ctx: WorkflowContext, file: AssistantAttachment) {
+function assertOrderFile(wf: OrderDeps, ctx: OrderCall, file: toolKit.ToolFile) {
   if (ctx.sourceWorkspaceId) {
     const selected = wf.imports.get(ctx.sourceWorkspaceId);
     if (selected.fileHash === file.sha256 && (selected.mode && selected.mode !== 'order'))
@@ -107,11 +108,11 @@ function assertOrderFile(wf: OrderImportState, ctx: WorkflowContext, file: Assis
     );
 }
 /** 这份附件的识别任务：同一份文件（按哈希）复用原任务；没有就上传成新的工作区、建任务并设为当前任务 */
-async function taskFor(wf: OrderImportState, ctx: WorkflowContext, state: ReturnType<OrderImportState['state']>, file: AssistantAttachment) {
+async function taskFor(wf: OrderDeps, ctx: OrderCall, state: WorkflowState, file: toolKit.ToolFile) {
   const found = state.tasks.find((t) => t.fileHash === file.sha256);
   if (found) return found;
   if (state.tasks.length >= MAX_TASKS) throw tooManyTasks();
-  const original = wf.attachments.file(file.id, ctx.check());
+  const original = ctx.open(file.id);
   const upload = await wf.imports.upload(original.bytes, original.meta.name, true);
   const task: Task = {
     id: randomUUID(),
@@ -124,30 +125,30 @@ async function taskFor(wf: OrderImportState, ctx: WorkflowContext, state: Return
   };
   state.tasks.push(task);
   state.activeId = task.id;
-  wf.save(ctx, state);
+  saveTasks(ctx, state);
   return task;
 }
 const idList = z.array(z.uuid()).max(MAX_ORDER_ATTACHMENTS).optional();
 /** 存下来的任务状态的中文说法；不是那几种的说明会话里存的东西坏了 */
-function stateLabel(state: string) {
+function stateLabel(ctx: OrderCall, state: string) {
   const known = taskStates.find((s) => s === state);
-  if (!known) throw new StoredDataError('assistant_threads.document 的 orderWorkflow 里有不认识的任务状态：' + state);
+  if (!known) throw new StoredDataError(tasksWhere(ctx.slot) + ' 里有不认识的任务状态：' + state);
   return startStates[known];
 }
 /** 去掉句末的句号，拼进回执时不和分隔符连成“。。”“。；” */
 const clause = (text: string) => text.replace(/。$/, '');
 /** 单份文件在 start 回执里的状态说明：优先写本次报错；没调模型且已有识别结果的写明没有重新识别 */
-function targetSummary(t: Task, recognized: ReadonlySet<string>, errors: ReadonlyMap<string, string>) {
+function targetSummary(ctx: OrderCall, t: Task, recognized: ReadonlySet<string>, errors: ReadonlyMap<string, string>) {
   const err = errors.get(t.id);
   if (err) return clause(err);
-  const label = stateLabel(t.state),
+  const label = stateLabel(ctx, t.state),
     status = t.error ? `${label}：${clause(t.error)}` : label;
   if (!recognized.has(t.id) && (t.state === 'awaiting_confirmation' || t.state === 'needs_review'))
     return `已有识别结果，没有重新识别（${status}）`;
   return status;
 }
-function startMessage(targets: Task[], recognized: ReadonlySet<string>, errors: ReadonlyMap<string, string>) {
-  const head = targets.map((t) => `${t.fileName}：${targetSummary(t, recognized, errors)}`).join('；');
+function startMessage(ctx: OrderCall, targets: Task[], recognized: ReadonlySet<string>, errors: ReadonlyMap<string, string>) {
+  const head = targets.map((t) => `${t.fileName}：${targetSummary(ctx, t, recognized, errors)}`).join('；');
   const tail = !recognized.size
     ? `本批共 ${targets.length} 份订单文件，本次没有重新识别；核对方案后再确认导入。`
     : recognized.size === targets.length
@@ -156,12 +157,7 @@ function startMessage(targets: Task[], recognized: ReadonlySet<string>, errors: 
   return `${head}。${tail}`;
 }
 /** 按参数或当前会话状态选出这次要识别的文件任务：点名了附件或任务就只认点名的；都没点名时先用当前消息附件，没有就用当前任务 */
-async function selectTargets(
-  wf: OrderImportState,
-  args: Record<string, unknown>,
-  ctx: WorkflowContext,
-  state: ReturnType<OrderImportState['state']>,
-) {
+async function selectTargets(wf: OrderDeps, args: Record<string, unknown>, ctx: OrderCall, state: WorkflowState) {
   const attachmentIds = idList.parse(args.attachmentIds),
     taskIds = idList.parse(args.taskIds),
     named = Boolean(attachmentIds?.length || taskIds?.length);
@@ -198,32 +194,32 @@ async function selectTargets(
   return [...new Map(collected.map((t) => [t.id, t])).values()];
 }
 /** order_import.start */
-export async function start(wf: OrderImportState, args: Record<string, unknown>, ctx: WorkflowContext) {
+export async function start(wf: OrderDeps, args: Record<string, unknown>, ctx: OrderCall) {
   if (args.recognitionType === 'arrival')
     throw new AppError(
       '这是供应商到货单，请改用 arrival.recognize 识别；不会作为销售订单处理。',
       409,
     );
-  const state = wf.state(ctx.threadId, ctx.actor),
+  const state = readTasks(ctx.slot),
     targets = await selectTargets(wf, args, ctx, state),
     outcome: Outcome = { recognized: new Set(), errors: new Map(), rejected: new Map() };
   await Promise.all(targets.map((task) => recognizeOne(wf, ctx, state, task, outcome)));
   const main = targets.find((t) => !outcome.rejected.has(t.id));
   if (!main) throw outcome.rejected.get(targets[0].id);
   state.activeId = main.id;
-  wf.save(ctx, state);
-  wf.notify(ctx, main, true);
+  saveTasks(ctx, state);
+  notifyTask(ctx, main, true);
   return {
-    ...wf.result(ctx, main),
+    ...taskResult(wf, ctx, main),
     tasks: state.tasks,
     recognizedCount: outcome.recognized.size,
-    message: startMessage(targets, outcome.recognized, outcome.errors),
+    message: startMessage(ctx, targets, outcome.recognized, outcome.errors),
   };
 }
 /** 这次 start 各份的结果：真调了模型的、要在回执里写明的原因、还没调模型就被拒的（原错误） */
 type Outcome = { recognized: Set<string>; errors: Map<string, string>; rejected: Map<string, unknown> };
 /** 识别一份并记下结果。本次请求号记上了才算真识别；工作区正被别处识别（busy）是在调模型之前拒的，不算 */
-async function recognizeOne(wf: OrderImportState, ctx: WorkflowContext, state: WorkflowState, task: Task, outcome: Outcome) {
+async function recognizeOne(wf: OrderDeps, ctx: OrderCall, state: WorkflowState, task: Task, outcome: Outcome) {
   const before = task.recognitionRequest;
   const started = () => task.recognitionRequest === ctx.requestId && before !== ctx.requestId;
   try {

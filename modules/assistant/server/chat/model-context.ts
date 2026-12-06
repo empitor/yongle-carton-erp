@@ -9,7 +9,6 @@ import type { DeepSeekThinking } from '../../../ai/shared/index.js';
 import type { AssistantAttachment } from '../../shared/index.js';
 import { today } from '../../../core/shared/index.js';
 import { accountPrompt, assistantSystemPrompt, datePrompt } from '../system-prompt.js';
-import type { AssistantOrderWorkflow } from '../order-workflow.js';
 import type { ChatInput } from './input.js';
 import type { ChatServices } from './run-state.js';
 import { directoryMessage, requestTools } from './command-tools.js';
@@ -29,7 +28,7 @@ export function buildModelMessages(
     actor: Actor;
     input: ChatInput;
     files: AssistantAttachment[];
-    workflow: ReturnType<AssistantOrderWorkflow['view']>;
+    workflow: ReturnType<ChatServices['workflowView']>;
     /** 页面上选中的那条记录（预读好的） */
     selectedRecord: unknown;
     thinking: DeepSeekThinking;

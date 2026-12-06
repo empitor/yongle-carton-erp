@@ -18,4 +18,3 @@ export { evaluateDraft } from './draft-evaluation.js';
 export { DRAFT_NOTE_MAX, DRAFT_VALUE_MAX, fieldLabels, headerFields, importStillOpen, lineFields, orderDraftSchema, taskStillRunning } from './order-draft.js';
 export { doubtColumns, draftFromForm, formCell, orderFormSchema, orderFormTool, toolParameters } from './order-form.js';
 export type { DraftChange, DraftEvaluation, DraftField, DraftOperation, ImportWorkspaceView, LineField, OrderDraft, ParsedFile } from './order-draft.js';
-export { importForAssistant } from './import-for-assistant.js';

@@ -4,11 +4,7 @@ import '../../../shared/business-pages/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AssistantOrderWorkflow } from '../server/order-workflow.js';
 import { AssistantPageBridge } from '../server/page-bridge.js';
-import { recognize } from '../server/order-import-prepare.js';
-import { attach } from '../server/order-import-intake.js';
-import { onTask } from '../server/order-import-edits.js';
 import { importedOrderOf, previewPlanOf } from '../web/order-task-view.js';
 import { executePageCommand } from '../web/assistant-page.js';
 import { createOrderWorkflowFixture, importOrders, importer } from '../../../tests/support/assistant-workflow-fixture.js';
@@ -32,13 +28,10 @@ test('订单任务卡：识别好、生成导入预览后，页面认得出预�
       expectedRevision: w.revision,
       operations: [{ op: 'set-header', field: 'taxRate', value: '0%', reason: '虚构核对税率' }],
     }, 'manual', importer);
-    const wf = new AssistantOrderWorkflow(f.store, f.imports, f.execution, f.manager.attachments, f.manager.accounts);
-    await attach(wf, { workspaceId: w.id }, f.ctx());
+    await f.call('order_import.attach', { workspaceId: w.id });
     // 第 2 行建新产品：预览里有一份新建产品的资料
-    await onTask(wf, 'order_import.match', { line: 2, createNew: true }, f.ctx());
-    const c = f.ctx();
-    const { state, task } = wf.selected(c);
-    await recognize(wf, c, state, task);
+    await f.call('order_import.match', { line: 2, createNew: true });
+    await f.call('order_import.preview', {});
 
     const shown = activeTask(f);
     assert.equal(importedOrderOf(shown.result), undefined, '还没导入');
@@ -54,7 +47,7 @@ test('订单任务卡：识别好、生成导入预览后，页面认得出预�
     assert.equal(plan.products[1]?.mode, 'new');
     assert.ok(plan.total);
 
-    await importOrders(wf, f.ctx());
+    await importOrders(f.manager, f.ctx());
     const imported = importedOrderOf(activeTask(f).result);
     assert.ok(imported, '导入结果认得出');
     assert.match(imported.orderNumber, /\S/);

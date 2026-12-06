@@ -1,5 +1,5 @@
 // 订单跟着单据走（modules/overview/shared/order-next-step.ts、trackedOrder）：从采购到货到送货完成的一整条，撤回和编辑的限制，待发数的整数算法。
-import { trackedOrder } from '../../modules/sales/server/index.js';
+import { trackedOrder } from '../../modules/sales/tests/sales-support-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { manualWrite } from '../support/business-base-fixture.js';

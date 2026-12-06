@@ -1,6 +1,6 @@
 // 已生效单据的说明编辑（modules/flow/server/correction/document-info.ts）：到货改备注、到货时间，送货改备注、地址联系人、实际时间，
 // 完工改批次备注、操作人；不出替代单，库存、流水、金额、财务指纹和财务事件都不动。内存库、虚构数据。
-import { trackedOrder } from '../../modules/sales/server/index.js';
+import { trackedOrder } from '../../modules/sales/tests/sales-support-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flowFixture, clerk } from '../support/flow-fixture.js';

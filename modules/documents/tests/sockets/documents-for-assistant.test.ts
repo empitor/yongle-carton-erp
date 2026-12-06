@@ -34,9 +34,13 @@ function context(store: Store, onEmit: (data: unknown) => void = () => {}) {
   const conversation: toolKit.ToolConversation = {
     threadId: randomUUID(),
     requestId: randomUUID(),
+    page: '',
     files: [],
     open: () => {
       throw new Error('单据导出不读附件');
+    },
+    slot: () => {
+      throw new Error('单据导出不用会话里的格子');
     },
     check: () => actor,
     signal: new AbortController().signal,

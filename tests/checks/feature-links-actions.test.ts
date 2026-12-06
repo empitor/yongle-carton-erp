@@ -43,20 +43,20 @@ const toolVia: { tool: string; via: string; file: string; why: string }[] = [
   {
     tool: 'order_import.from_inbox',
     via: 'fromInbox',
-    file: 'modules/assistant/server/order-import-intake.ts',
-    why: '命令表在 order-workflow.ts，实现 fromInbox 在 order-import-intake.ts，调和页面“转订单”同一个 InboxService.toImport',
+    file: 'modules/import/server/assistant/order-intake.ts',
+    why: '命令表在识别导入的 assistant/order-tools.ts，实现 fromInbox 在 order-intake.ts，经助手给的收件箱调和页面“转订单”同一个 InboxService.toImport',
   },
   {
     tool: 'order_import.start',
     via: 'start',
-    file: 'modules/assistant/server/order-import-prepare.ts',
-    why: '命令表在 order-workflow.ts，start（order-import-intake.ts）→ recognize（order-import-prepare.ts）调和页面“重新识别”同一个 ImportManager.analyze',
+    file: 'modules/import/server/assistant/order-prepare.ts',
+    why: '命令表在识别导入的 assistant/order-tools.ts，start（order-intake.ts）→ recognize（order-prepare.ts）调和页面“重新识别”同一个 ImportManager.analyze',
   },
   {
     tool: 'order_import.retry',
     via: 'recognize',
-    file: 'modules/assistant/server/order-import-prepare.ts',
-    why: '同上：retry 在 order-import-edits.ts 调 recognize，再调 ImportManager.analyze',
+    file: 'modules/import/server/assistant/order-prepare.ts',
+    why: '同上：retry 在 order-edits.ts 调 recognize，再调 ImportManager.analyze',
   },
 ];
 

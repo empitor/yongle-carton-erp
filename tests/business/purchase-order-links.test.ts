@@ -1,5 +1,6 @@
 // 采购明细按行区分订单：删除订单后的连带、合并导出订货单和到货入库（订单、关联记录两头看见见 modules/overview/tests/related-purchase-links.test.ts）。
-import { sales, trackedOrder } from '../../modules/sales/server/index.js';
+import { sales } from '../../modules/sales/server/index.js';
+import { trackedOrder } from '../../modules/sales/tests/sales-support-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

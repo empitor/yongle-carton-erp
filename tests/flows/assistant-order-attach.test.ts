@@ -7,15 +7,14 @@ import { randomUUID } from 'node:crypto';
 import { createOrderWorkflowFixture, importOrders, importer as who } from '../support/assistant-workflow-fixture.js';
 import { xlsxFixture } from '../support/import-fixtures.js';
 import { AssistantManager } from '../../modules/assistant/server/index.js';
-import { resolveImportCustomer } from '../../modules/import/server/index.js';
 import { customerSchema } from '../../modules/sales/shared/index.js';
 import { isRecord } from '../../modules/core/shared/index.js';
 import { markArchived } from '../../modules/core/tests/core-support-fixture.js';
-import { importExecutionRows } from '../../modules/import/tests/import-support-fixture.js';
+import { importExecutionRows, resolveImportCustomer } from '../../modules/import/tests/import-support-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 const field = (v: unknown, k: string) => (isRecord(v) ? v[k] : undefined);
-/** 工作流 call() 交回的结果（各命令不同）按路径取一项 */
+/** 命令交回的结果（各命令不同）按路径取一项 */
 const at = (value: unknown, ...path: (string | number)[]) =>
   path.reduce<unknown>((v, k) => (typeof k === 'number' ? (Array.isArray(v) ? v : [])[k] : field(v, k)), value);
 
@@ -61,8 +60,8 @@ test('两份页面上核对过的：查列表、关联、一张卡片正式导�
     const freshManager = new AssistantManager(f.deps);
     try {
       const ctx = f.ctx({ threadId: fresh.id });
-      const attached = await freshManager.orderWorkflow.call('order_import.attach', { workspaceId: a.id }, ctx);
-      const result = await freshManager.orderWorkflow.call('order_import.get', { taskId: at(attached, 'task', 'id') }, ctx);
+      const attached = await f.call('order_import.attach', { workspaceId: a.id }, ctx, freshManager);
+      const result = await f.call('order_import.get', { taskId: at(attached, 'task', 'id') }, ctx, freshManager);
       assert.equal(at(result, 'executionReceipt', 'orderId'), at(result, 'order', 'id'));
       assert(at(result, 'executionReceipt', 'executionId'));
       assert.equal(at(result, 'executionReceipt', 'sourcePath'), undefined);
@@ -108,11 +107,9 @@ test('一批里有过不了的（单位不对、客户已归档）：不出卡�
     }
     assert.equal(salesWrites(f.store).orders().length, 2, v.messages.at(-1)?.text);
     assert.equal(f.recognitionCalls(), 3);
-    const wf = f.manager.orderWorkflow;
-    assert.ok(wf, '订单导入接上了');
-    await assert.rejects(() => wf.call('order_import.attach', { workspaceId: randomUUID() }, f.ctx()));
-    await assert.rejects(() => wf.call('order_import.attach', { workspaceId: a.id }, f.ctx({ check: () => ({ ...who, permissions: [] }) })), /权限/);
-    await assert.rejects(() => importOrders(wf, f.ctx({ check: () => actor }), { workspaceIds: [a.id] }), /权限/);
+    await assert.rejects(() => f.call('order_import.attach', { workspaceId: randomUUID() }));
+    await assert.rejects(() => f.call('order_import.attach', { workspaceId: a.id }, f.ctx({ check: () => ({ ...who, permissions: [] }) })), /权限/);
+    await assert.rejects(() => importOrders(f.manager, f.ctx({ check: () => actor }), { workspaceIds: [a.id] }), /权限/);
   } finally {
     f.close();
   }
@@ -201,13 +198,11 @@ test('关联页面上核对过的那份：改数量、匹配客户和产品都�
   const f = fixture();
   try {
     const original = await f.reviewedWorkspace({ poNumber: 'FICTION-A' });
-    const wf = f.manager.orderWorkflow;
-    assert.ok(wf, '订单导入接上了');
     const ctx = f.ctx();
-    const taskId = at(await wf.call('order_import.attach', { workspaceId: original.id }, ctx), 'task', 'id');
+    const taskId = at(await f.call('order_import.attach', { workspaceId: original.id }, ctx), 'task', 'id');
     assert.ok(original.draft, '工作区有识别内容');
     const lineId = original.draft.lines[0].id;
-    let result = await wf.call(
+    let result = await f.call(
       'order_import.edit',
       {
         taskId,
@@ -218,8 +213,8 @@ test('关联页面上核对过的那份：改数量、匹配客户和产品都�
     );
     assert.equal(at(result, 'workspace', 'draft', 'lines', 0, 'id'), lineId);
     assert.equal(at(result, 'workspace', 'draft', 'lines', 0, 'fields', 'quantity', 'value'), '150');
-    await wf.call('order_import.match', { taskId, customerId: salesWrites(f.store).customers()[0].id }, ctx);
-    result = await wf.call('order_import.match', { taskId, line: 1, productId: salesWrites(f.store).products()[0].id }, ctx);
+    await f.call('order_import.match', { taskId, customerId: salesWrites(f.store).customers()[0].id }, ctx);
+    result = await f.call('order_import.match', { taskId, line: 1, productId: salesWrites(f.store).products()[0].id }, ctx);
     assert.equal(at(result, 'workspace', 'id'), original.id);
     assert.equal(f.recognitionCalls(), 1);
     assert.equal(f.imports.status().workspaces.length, 1);

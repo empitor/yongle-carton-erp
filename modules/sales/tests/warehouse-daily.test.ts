@@ -1,5 +1,5 @@
 // 仓库每日记录（modules/flow/server/daily.ts）：到货、送货按日期归属，待入库、待送货和完成分开算。内存库、虚构数据。
-import { trackedOrder } from '../server/index.js';
+import { trackedOrder } from '../server/tracked-orders.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

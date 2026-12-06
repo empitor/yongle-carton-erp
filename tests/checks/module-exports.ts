@@ -27,10 +27,12 @@ import { all, inModules, isModuleTestPath, refsOf, resolve, scriptKind, testFile
  *   进助手前端、另五个进共用-助手（67 → 72，名字不合并）；共用-基础另去掉附件校验结果的形状和出纳能用哪些助手工具的判断
  *   （149 → 141）。合计 348 → 346。
  * 助手工具归属第 3 步（各业务模块交给助手的工具搬回模块，经插座给）：单据流转加 flowForAssistant（8 → 9）；
- *   客户产品订单加 salesForFlow、salesForAssistant（23 → 25）；收件箱加 inboxForAssistant（7 → 8）；采购库存把
+ *   客户产品订单加 salesForFlow、salesForAssistant、salesForImport，去掉只剩测试在用的 trackedOrder（23 → 25）；
+ *   收件箱加 inboxForAssistant（7 → 8）；采购库存把
  *   orderIdsOfProducts、readBatchSchedule 并进 operationsForFlow（17 → 15）；单据导出加 documentsForAssistant，去掉
  *   listExports 和只剩测试在用的 BusinessDocuments、DocumentTemplateSettings（9 → 7）。合计 64 → 64；和第 1 步模块不重，
- *   分两条各算合计。同一步业务总览（6 → 3）、系统资料（11 → 6）只变小，不用登记。
+ *   分两条各算合计。同一步业务总览（6 → 3）、系统资料（11 → 6）、识别导入（加 importForAssistant，去掉只剩本模块用的
+ *   matchDraft、reuseBatchProducts、formatZodIssues、resolveImportCustomer，12 → 9）只变小，不用登记。
  */
 export const exportMigrations: readonly ExportMigration[] = [
   {

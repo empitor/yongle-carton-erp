@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { orderList } from '../server/record-lists.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
-import { trackedOrder } from '../server/index.js';
+import { trackedOrder } from '../server/tracked-orders.js';
 
 const actor = pageActor({ id: 'fictional-lookup-user', name: '虚构下拉操作员', permissions: ['business:edit'], role: 'admin' as const });
 const ids = (rows: { id: number }[]) => rows.map((r) => r.id).sort((a, b) => a - b);

@@ -1,6 +1,6 @@
 // 保存采购单和供应商（modules/operations/server/purchases/purchase-save.ts、suppliers）：明细规则、已登记到货后锁定、采购进度、归档供应商的修改。
 // 页面、助手、数据管理共用这一份保存。内存库、虚构数据。
-import { trackedOrder } from '../../sales/server/index.js';
+import { trackedOrder } from '../../sales/tests/sales-support-fixture.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

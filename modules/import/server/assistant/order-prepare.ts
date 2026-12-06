@@ -1,18 +1,19 @@
 // 生成正式导入预览（先按已建档的客户、产品复用档案）和调用识别；两件事都改任务状态并保存。
-import { sales } from '../../sales/server/index.js';
 import { ZodError } from 'zod';
-import { AppError, failureMessage } from '../../core/server/index.js';
-import { formatZodIssues } from '../../import/server/index.js';
-import { resolveImportCustomer } from '../../import/server/index.js';
-import { reuseBatchProducts } from '../../import/server/index.js';
-import type { ImportMapping, ImportWorkspaceView } from '../../import/shared/index.js';
-import type { ImportPreview, OrderImportState, Task, TaskState, WorkflowContext, WorkflowState } from './order-import-state.js';
+import { AppError, failureMessage } from '../../../core/server/index.js';
+import { salesForImport } from '../../../sales/server/index.js';
+import type { ImportMapping, ImportPreview, ImportWorkspaceView } from '../../shared/index.js';
+import { resolveImportCustomer } from '../customer-resolution.js';
+import { reuseBatchProducts } from '../import-automap.js';
+import { formatZodIssues } from '../zod-issues.js';
+import type { OrderCall, OrderDeps } from './context.js';
+import { notifyTask, readTasks, saveTasks, type Task, type TaskState, type WorkflowState } from './order-tasks.js';
 
 type PlanRef = ImportPreview['plan']['customer'] | ImportPreview['plan']['products'][number];
 
 /** 会话里各份导入已经正式建出来的产品（按回执） */
-function createdProducts(wf: OrderImportState, ctx: WorkflowContext) {
-  return wf.state(ctx.threadId, ctx.actor).tasks.flatMap((t) => {
+function createdProducts(wf: OrderDeps, ctx: OrderCall) {
+  return readTasks(ctx.slot).tasks.flatMap((t) => {
     const receipt = wf.execution.receipt(t.workspaceId, ctx.check());
     return (receipt?.created || []).filter((r) => r.entity === 'products').map((r) => r.id);
   });
@@ -21,7 +22,7 @@ function createdProducts(wf: OrderImportState, ctx: WorkflowContext) {
  * 客户还没选定已有档案的：按名称找唯一的那位（同一批一起导入的几份，前面已经建好的客户后面直接复用）。
  * 每份执行前重新读取正式回执及真实档案，首份新建后后续立即复用。改了返回 true。
  */
-function reuseCustomer(wf: OrderImportState, ctx: WorkflowContext, state: WorkflowState, w: ImportWorkspaceView, mapping: ImportMapping) {
+function reuseCustomer(wf: OrderDeps, ctx: OrderCall, state: WorkflowState, w: ImportWorkspaceView, mapping: ImportMapping) {
   if (mapping.customer.mode === 'existing') return false;
   const batch = ctx.batchWorkspaceIds ?? [];
   const confirmedIds = batch.length
@@ -29,7 +30,7 @@ function reuseCustomer(wf: OrderImportState, ctx: WorkflowContext, state: Workfl
         .filter((t) => batch.includes(t.workspaceId))
         .flatMap((t) => {
           const receipt = wf.execution.receipt(t.workspaceId, ctx.check());
-          const order = receipt?.orderId ? sales(wf.store).order(receipt.orderId, true) : undefined;
+          const order = receipt?.orderId ? salesForImport.records(wf.store).order(receipt.orderId, true) : undefined;
           return order ? [order.customerId] : [];
         })
     : [];
@@ -44,15 +45,15 @@ function reuseCustomer(wf: OrderImportState, ctx: WorkflowContext, state: Workfl
  * 要新建或还没选的产品：同任务已正式建档的产品里算同一个产品的只有一个就用它，和页面批量导入同一条规则
  * （reuseBatchProducts；相似、不完整又不完全一样的仍询问）。改了返回 true
  */
-function reuseProducts(wf: OrderImportState, w: ImportWorkspaceView, mapping: ImportMapping, created: number[]) {
+function reuseProducts(wf: OrderDeps, w: ImportWorkspaceView, mapping: ImportMapping, created: number[]) {
   if (!w.draft) return false;
   const customerId = mapping.customer.mode === 'existing' ? mapping.customer.id : null;
-  const batch = sales(wf.store).products().filter((p) => created.includes(p.id));
+  const batch = salesForImport.records(wf.store).products().filter((p) => created.includes(p.id));
   return reuseBatchProducts(w.draft, mapping, batch, customerId);
 }
 const choice = (ref: PlanRef) => (ref.mode === 'existing' ? { mode: 'existing', id: ref.id, version: ref.version } : { mode: 'new' });
 /** 按预览定下来的客户、产品回写到识别结果的对应关系；和原来不一样就写回去再出一次预览 */
-async function settlePreview(wf: OrderImportState, ctx: WorkflowContext, w: ImportWorkspaceView, preview: ImportPreview) {
+async function settlePreview(wf: OrderDeps, ctx: OrderCall, w: ImportWorkspaceView, preview: ImportPreview) {
   if (!w.draft) throw new AppError('请先识别订单。');
   const refreshedMapping = {
     customer: choice(preview.plan.customer),
@@ -63,7 +64,7 @@ async function settlePreview(wf: OrderImportState, ctx: WorkflowContext, w: Impo
   const next = wf.imports.mapping(w.id, { expectedRevision: w.revision, mapping: refreshedMapping }, ctx.actor);
   return wf.execution.preview(next.id, { expectedRevision: next.revision }, ctx.check());
 }
-export async function prepare(wf: OrderImportState, ctx: WorkflowContext, state: WorkflowState, task: Task) {
+export async function prepare(wf: OrderDeps, ctx: OrderCall, state: WorkflowState, task: Task) {
   task.preview = undefined;
   task.previewRequest = undefined;
   try {
@@ -86,11 +87,11 @@ export async function prepare(wf: OrderImportState, ctx: WorkflowContext, state:
   }
   task.previewRevision = wf.imports.get(task.workspaceId).revision;
   task.updatedAt = new Date().toISOString();
-  wf.save(ctx, state);
+  saveTasks(ctx, state);
 }
 export async function recognize(
-  wf: OrderImportState,
-  ctx: WorkflowContext,
+  wf: OrderDeps,
+  ctx: OrderCall,
   state: WorkflowState,
   task: Task,
   force = false,
@@ -103,7 +104,7 @@ export async function recognize(
     );
   if (w.imported && !w.imported.historical) {
     task.state = 'imported';
-    wf.save(ctx, state);
+    saveTasks(ctx, state);
     return;
   }
   if (w.draft && !force) {
@@ -121,8 +122,8 @@ export async function recognize(
   task.recognitionRequest = ctx.requestId;
   task.error = undefined;
   wf.running.add(task.id);
-  wf.save(ctx, state);
-  wf.notify(ctx, task, true);
+  saveTasks(ctx, state);
+  notifyTask(ctx, task, true);
   const abort = () => wf.imports.abortRequest(task.workspaceId);
   ctx.signal.addEventListener('abort', abort, { once: true });
   try {
@@ -146,11 +147,11 @@ export async function recognize(
       e instanceof ZodError
         ? formatZodIssues(e, '识别结果字段不完整')
         : failureMessage(e, '助手订单识别 ' + task.workspaceId, '识别失败');
-    wf.save(ctx, state);
+    saveTasks(ctx, state);
     throw e;
   } finally {
     wf.running.delete(task.id);
     ctx.signal.removeEventListener('abort', abort);
-    wf.notify(ctx, task);
+    notifyTask(ctx, task);
   }
 }

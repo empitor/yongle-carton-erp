@@ -12,7 +12,6 @@ import { AssistantToolRegistry, financeOnlyToolAllowed, superAdminTools } from '
 import { toolCatalog, toolDefinitions } from '../server/tool-catalog.js';
 import { pageToolDefinitions } from '../server/tools/page.js';
 import { sessionTools } from '../server/tools/session.js';
-import { orderImportTools } from '../server/tools/order-import.js';
 import { Store, localAdministratorActor, one } from '../../core/server/index.js';
 import { isPageHref, isPageId, pages } from '../../core/shared/index.js';
 import { pageLink } from '../shared/assistant-navigation.js';
@@ -47,8 +46,6 @@ test('工具定义只写一处：目录和定义一一对应、每个都带参�
   const deleteChat = named(sessionTools, 'chat.delete').schema;
   assert.equal(deleteChat.safeParse({ all: true }).success, true);
   assert.equal(deleteChat.safeParse({ threadIds: ['不是UUID'] }).success, false);
-  assert.deepEqual(named(orderImportTools, 'order_import.start').schema.parse({}), { recognitionType: 'order' });
-  assert.equal(named(orderImportTools, 'order_import.get').schema.safeParse({ taskId: randomUUID(), extra: 1 }).success, false);
   const registry = new AssistantToolRegistry(new Store(':memory:'));
   try {
     assert.deepEqual(registry.view().tools.map((t) => t.name), toolCatalog.map((t) => t.name));

@@ -3,7 +3,8 @@
 // 有效送货之和、订单状态由有效送货派生；会出负库存、超订单、没改、重复明细、挂到已发完订单的被拒（且只因为这些），
 // 被拒库里不变；预览和执行一致、防重复、旧版本被拒（property-corrections-fixture.ts）；原样留下的行沿用出库时的
 // 材质楞型，新加、换挂的行按产品现在的。改成别的样子再改回原样，一切回到第一次更正之前。内存库、虚构数据。
-import { sales, trackedOrder } from '../../modules/sales/server/index.js';
+import { sales } from '../../modules/sales/server/index.js';
+import { trackedOrder } from '../../modules/sales/tests/sales-support-fixture.js';
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -3,7 +3,7 @@ import { salesWrites } from '../support/sales-writes.js';
 import { databaseSnapshot } from '../../modules/core/tests/core-support-fixture.js';
 import { failSecondReversalMovement, movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { flowDocumentRows } from '../../modules/flow/tests/flow-changes-fixture.js';
-import { trackedOrder } from '../../modules/sales/server/index.js';
+import { trackedOrder } from '../../modules/sales/tests/sales-support-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

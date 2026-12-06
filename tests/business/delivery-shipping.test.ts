@@ -1,7 +1,7 @@
 // 送货出库和送达（modules/flow/server/、modules/documents/server/）：导出送货单就是出库，确认送达只记送达，撤销送货加回库存。
 // 出库日期的规则见 delivery-ship-date.test.ts。
 import { salesWrites } from '../support/sales-writes.js';
-import { trackedOrder } from '../../modules/sales/server/index.js';
+import { trackedOrder } from '../../modules/sales/tests/sales-support-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

@@ -1,21 +1,38 @@
-// 只管：AI 导入（order_import.*）的工具定义和卡片。执行交给订单导入工作流（order-workflow.ts 和 order-import-*.ts）。
-// 哪几条、什么情况出卡片由助手的名单定（chat/workflow-cards.ts、workflow-direct.ts）。
-import { DRAFT_NOTE_MAX, DRAFT_VALUE_MAX, headerFields, lineFields, importForAssistant, recognitionModes } from '../../../import/shared/index.js';
-import { inboxService, type WorkflowToolContext, workflowTool } from './context.js';
-import { INBOX_TEXT_CHARS, fieldNames } from '../chat/workflow-args.js';
-import { customerName, productName } from './card-targets.js';
+// 只管：AI 导入（order_import.*）交给助手的命令定义和卡片，和按命令名分派到订单导入各步（order-*.ts）。
+// 哪几条、什么情况出卡片由助手的名单定（助手的 chat/workflow-cards.ts、workflow-direct.ts）。
 import { z } from 'zod';
-import { toolKit } from '../../../core/server/index.js';
+import { requirePermission, toolKit } from '../../../core/server/index.js';
+import type { Store } from '../../../core/server/index.js';
+import { salesForImport } from '../../../sales/server/index.js';
+import { DRAFT_NOTE_MAX, DRAFT_VALUE_MAX, fieldLabels, headerFields, lineFields, workspaceEditSchema } from '../../shared/index.js';
+import {
+  MAX_ORDER_ATTACHMENTS,
+  fromInboxArgs,
+  orderCall,
+  orderDeps,
+  recognitionType,
+  workflowTool,
+  type ImportWorkflowContext,
+  type OrderCall,
+  type OrderDeps,
+} from './context.js';
+import { executeImports, importCard } from './order-card.js';
+import { onTask } from './order-edits.js';
+import { attach, fromInbox, list, start } from './order-intake.js';
+import { selectedTask } from './order-tasks.js';
 const { positive, uuid } = toolKit;
 type CardLine = toolKit.CardLine;
 type WorkflowCard = toolKit.WorkflowCard;
+
 /** 表头、明细的字段合在一起（重复的只留一个，先后照旧），给 z.enum 用 */
 const [firstField, ...otherFields] = [...new Set([...headerFields, ...lineFields])];
-/** 一次识别最多几份订单文件 */
-export const MAX_ORDER_ATTACHMENTS = 6;
+/** 识别结果字段的中文名（按字段名查，查不到写字段名） */
+const fieldNames: Record<string, string> = fieldLabels;
+/** 收件箱条目的文字在卡片上最多写几个字 */
+const INBOX_TEXT_CHARS = 200;
 /**
  * 给模型看的修改写法：改表头、改明细合成一个对象（set-line 才带 lineId，field 按 op 用表头或明细的字段），
- * 省掉两份重复结构；每条再按 patchOperationSchema 校验，接受的写法和原来一样。
+ * 省掉两份重复结构；每条再按识别结果修改的结构校验，接受的写法和原来一样。
  */
 const editOperation = z
   .strictObject({
@@ -25,30 +42,45 @@ const editOperation = z
     value: z.string().max(DRAFT_VALUE_MAX).nullable(),
     reason: z.string().max(DRAFT_NOTE_MAX),
   })
-  .refine((v) => importForAssistant.patchOperationSchema.safeParse(v).success, '改表头不带 lineId、field 用表头字段；改明细要带 lineId、field 用明细字段');
+  .refine((v) => workspaceEditSchema.shape.operations.element.safeParse(v).success, '改表头不带 lineId、field 用表头字段；改明细要带 lineId、field 用明细字段');
 const task = { taskId: uuid.optional() };
-/** 识别成哪一类：客户订单或供应商到货单，省略是客户订单 */
-const recognitionType = z.enum(recognitionModes).default('order');
-/** order_import.from_inbox 的参数；执行时（order-import-intake.ts 的 fromInbox）按同一份结构取值 */
-export const fromInboxArgs = z.strictObject({ inboxId: positive, expectedVersion: positive, recognitionType });
 /** 一张导入卡片最多几份订单 */
 const MAX_IMPORTS_PER_CARD = 6;
 
-/** 交给订单导入工作流（order-workflow.ts 的 call）：直接执行拿校验过的参数，人点确认后拿卡片存下来的参数 */
-const viaWorkflow = (name: string) => (ctx: WorkflowToolContext, args: unknown) => ctx.own.orderWorkflow.call(name, args, ctx.conversation);
-/** 只交给工作流、不出卡片的几条 */
+/** 卡片上写的产品名、客户名：查不到写编号 */
+const productName = (store: Store, id: number | undefined) =>
+  (id === undefined ? undefined : salesForImport.records(store).products(true, [id])[0]?.name) ?? '编号 ' + id;
+const customerName = (store: Store, id: number) => salesForImport.records(store).customer(id)?.name ?? '编号 ' + id;
+
+/** 入口工具：不需要先有当前任务。 */
+const intake = new Map<string, (wf: OrderDeps, args: Record<string, unknown>, ctx: OrderCall) => Promise<unknown>>([
+  ['order_import.list', list],
+  ['order_import.from_inbox', fromInbox],
+  ['order_import.attach', attach],
+  ['order_import.start', start],
+]);
+/** 持久任务只引用原工作区，不另建订单、库存或识别引擎。直接执行拿校验过的参数，人点确认后拿卡片存下来的参数 */
+async function call(name: string, raw: unknown, ctx: ImportWorkflowContext): Promise<unknown> {
+  const actor = ctx.conversation.check();
+  requirePermission(actor, 'business:edit');
+  const args = z.record(z.string(), z.unknown()).parse(raw);
+  const handler = intake.get(name);
+  if (handler) return handler(orderDeps(ctx), args, orderCall(ctx, actor));
+  return onTask(orderDeps(ctx), name, args, orderCall(ctx, actor));
+}
+const viaWorkflow = (name: string) => (ctx: ImportWorkflowContext, args: unknown) => call(name, args, ctx);
+/** 只直接执行、不出卡片的几条 */
 const direct = <S extends z.ZodType<Record<string, unknown>>>(info: { name: string; description: string; schema: S }) =>
   workflowTool(info, { run: viaWorkflow(info.name) });
 
 /** 动的不是这次对话里交来的识别结果时那张卡片：写明是哪份文件、要改成什么（rowOf：识别结果里这一行是第几行） */
 function draftEditCard(
-  ctx: WorkflowToolContext,
+  ctx: ImportWorkflowContext,
   title: string,
   taskId: string | undefined,
   changes: (rowOf: (lineId: string | undefined) => number) => CardLine[],
 ): WorkflowCard {
-  const wf = ctx.own.orderWorkflow;
-  const w = wf.imports.get(wf.selected(ctx.conversation, taskId).task.workspaceId);
+  const w = ctx.services.imports.get(selectedTask(ctx.conversation, taskId).task.workspaceId);
   const rowOf = (lineId: string | undefined) => (w.draft?.lines.findIndex((l) => l.id === lineId) ?? -1) + 1;
   return {
     label: title + '：' + w.fileName,
@@ -56,10 +88,10 @@ function draftEditCard(
     warnings: ['这份识别结果全员共用，改了别人也会看到。'],
   };
 }
-/** 改识别结果、匹配档案、撤回修改：直接执行和确认后都交给工作流；卡片只在动别的识别结果时出（chat/workflow-cards.ts 的 draftEdit） */
+/** 改识别结果、匹配档案、撤回修改：直接执行和确认后都走同一个分派；卡片只在动别的识别结果时出（助手的 chat/workflow-cards.ts 的 draftEdit） */
 function draftEdit<S extends z.ZodType<Record<string, unknown>>>(
   info: { name: string; description: string; schema: S },
-  card: (ctx: WorkflowToolContext, args: z.output<S>) => WorkflowCard,
+  card: (ctx: ImportWorkflowContext, args: z.output<S>) => WorkflowCard,
 ) {
   const run = viaWorkflow(info.name);
   return workflowTool(info, { run, card, confirmed: run });
@@ -82,7 +114,7 @@ export const orderImportTools = [
     {
       card: (ctx, a) => {
         ctx.conversation.check();
-        const item = inboxService(ctx.store, ctx.services.accounts).get(a.inboxId);
+        const item = ctx.services.fromInbox.item(ctx.store, a.inboxId);
         return {
           label: '把收件箱第 ' + a.inboxId + ' 条转进 AI 导入',
           summary: [
@@ -161,7 +193,7 @@ export const orderImportTools = [
     description: '生成导入预览：正式导入前要看完整预览时用，含匹配、新档案、数量金额、税费，不写业务表。',
     schema: z.strictObject(task),
   }),
-  // 正式导入：一份或几份，一张卡片列全（order-import-card.ts）
+  // 正式导入：一份或几份，一张卡片列全（order-card.ts）
   workflowTool(
     {
       name: 'order_import.execute',
@@ -170,8 +202,8 @@ export const orderImportTools = [
       schema: z.strictObject({ ...task, workspaceIds: z.array(uuid).min(1).max(MAX_IMPORTS_PER_CARD).optional() }),
     },
     {
-      card: (ctx, a) => ctx.own.orderWorkflow.importCard(ctx.conversation, a),
-      confirmed: (ctx, stored) => ctx.own.orderWorkflow.executeImports(ctx.conversation, stored),
+      card: (ctx, a) => importCard(orderDeps(ctx), orderCall(ctx, ctx.conversation.check()), a),
+      confirmed: (ctx, stored) => executeImports(orderDeps(ctx), orderCall(ctx, ctx.conversation.check()), stored),
     },
   ),
   direct({

@@ -1,7 +1,7 @@
 // 只做合计的几处读法：订单明细已发（modules/flow/server/documents/shipped.ts）、生产任务的完工进度（modules/flow/server/documents/read.ts）。
 // 守的是结果：送货单、完工单各种状态混在一起时，每条订单明细已发多少、每张任务完工到哪，一个数都不能变。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
-import { trackedOrder } from '../../sales/server/index.js';
+import { trackedOrder } from '../../sales/tests/sales-support-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { orderSchema } from '../../sales/shared/index.js';

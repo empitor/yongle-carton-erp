@@ -1,6 +1,6 @@
 // 更正送货单测试的底子（delivery-correction*.test.ts）：内存库、虚构数据。
 // 一个客户、一个产品（成品库存期初 stock 只），订单 A 两行同一个产品（各 1000 只），订单 B 一行（1000 只，下单晚 19 天）。
-import { trackedOrder } from '../../modules/sales/server/index.js';
+import { trackedOrder } from '../../modules/sales/tests/sales-support-fixture.js';
 import { randomUUID } from 'node:crypto';
 import type { TestContext } from 'node:test';
 import type { Actor } from '../../modules/core/server/index.js';

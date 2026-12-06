@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { today } from '../../core/shared/index.js';
-import { trackedOrder } from '../../sales/server/index.js';
+import { trackedOrder } from '../../sales/tests/sales-support-fixture.js';
 import { orderSchema } from '../../sales/shared/index.js';
 import { buildToday } from '../server/workbench.js';
 import { orderNextSteps } from '../shared/index.js';

@@ -1,17 +1,17 @@
 // 聊天里识别导入订单的夹具：文件库（临时目录）、导入管理器、助手，模型替身按用户这句话调识别或正式导入。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
-import { executeImports, importCard } from '../server/order-import-card.js';
-import type { OrderImportState, WorkflowContext } from '../server/order-import-state.js';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { Store, type Actor } from '../../core/server/index.js';
+import { Store, type Actor, type toolKit } from '../../core/server/index.js';
 import { AssistantManager } from '../server/index.js';
 import type { AgentOptions } from '../server/chat/agent-config.js';
 import type { ImportManager } from '../../import/server/index.js';
-import { ReceiptAi } from '../../import/server/index.js';
+import { ReceiptAi, importForAssistant } from '../../import/server/index.js';
+import { conversationSlot } from '../server/conversation-slots.js';
+import type { AssistantAttachment } from '../shared/index.js';
 import { assistantDeps, eventData, promptTable } from './assistant-support-fixture.js';
 import { testImports } from '../../../tests/support/order-import-fixture.js';
 import { fakeAiSettings, freshUserText, httpError, turnFailure, type AiTransport } from '../../../tests/support/fake-deepseek.js';
@@ -45,11 +45,40 @@ export const workflowAnalysis = () => ({
   })),
   warnings: [],
 });
-/** 正式导入：出卡片、确认两步合在一起，给直接调流程函数的测试用（聊天里是助手出卡片、人点确认） */
-export async function importOrders(wf: OrderImportState, ctx: WorkflowContext, args: { taskId?: string; workspaceIds?: string[] } = {}) {
-  const card = await importCard(wf, ctx, args);
-  return executeImports(wf, ctx, card.args.imports);
+/** 识别导入交给助手的命令，按名字找 */
+function importTool(name: string) {
+  const tool = importForAssistant.tools.find((t) => t.name === name);
+  if (!tool) throw new Error('识别导入没有交出这条命令：' + name);
+  return tool;
 }
+/**
+ * 直接调识别导入交给助手的命令（和对话里同一个上下文：这个助手的服务、给的这一轮会话），不经模型和助手的卡片名单：
+ * 能直接执行的就执行；只出卡片的（从收件箱转入）当人已经点了确认，按给的参数执行
+ */
+export async function callImportTool(manager: AssistantManager, name: string, args: unknown, conversation: toolKit.ToolConversation) {
+  const tool = importTool(name),
+    checked = tool.check(args),
+    ctx = manager.tools.inConversation(manager, conversation);
+  if (checked.run) return checked.run(ctx);
+  if (!tool.confirmed) throw new Error(name + ' 不能直接执行，也没有确认后的执行');
+  return tool.confirmed(ctx, checked.args);
+}
+/** 正式导入：出卡片、确认两步合在一起，给直接调命令的测试用（聊天里是助手出卡片、人点确认） */
+export async function importOrders(
+  manager: AssistantManager,
+  conversation: toolKit.ToolConversation,
+  args: { taskId?: string; workspaceIds?: string[] } = {},
+) {
+  const tool = importTool('order_import.execute'),
+    ctx = manager.tools.inConversation(manager, conversation);
+  const card = await tool.check(args).card?.(ctx);
+  if (!card || !tool.confirmed) throw new Error('正式导入应当出卡片、确认后执行');
+  return tool.confirmed(ctx, card.args);
+}
+/** 直接调命令时这一轮会话里换掉的几样（别的会话、换了的身份、这一轮的附件、推给页面的） */
+type ConversationOver = Partial<Pick<toolKit.ToolConversation, 'threadId' | 'requestId' | 'check' | 'signal' | 'emit'>> & {
+  files?: AssistantAttachment[];
+};
 /** 模型替身的状态：记下的请求、排队的回答（可以是现算回答的函数）、识别调用次数、识别是否故障 */
 type ModelStandIn = { requests: ChatCall[]; replies: unknown[]; recognitionCalls: number; broken: boolean };
 const isThunk = (v: unknown): v is () => unknown => typeof v === 'function';
@@ -160,21 +189,28 @@ export function createOrderWorkflowFixture(
     if (!task) throw new Error('这个会话里还没有正在识别的订单');
     return imports.get(task.workspaceId);
   };
-  /** 直接调流程函数时的上下文（默认这个会话、能导入的账号）；读附件和对话里一样，从这一轮的附件里取 */
-  const ctx = (over: Partial<WorkflowContext> = {}): WorkflowContext => {
-    const files = over.files ?? [];
+  /**
+   * 直接调命令时这一轮的会话（默认这个会话、能导入的账号）：读附件和对话里一样，从这一轮的附件里取；
+   * 会话里的格子和对话里一样存在会话里（owner：会话的主人）
+   */
+  const ctx = (over: ConversationOver = {}, owner: Actor = actor): toolKit.ToolConversation => {
+    const files = over.files ?? [],
+      check = over.check ?? (() => owner),
+      threadId = over.threadId ?? thread.id;
     return {
-      threadId: thread.id,
-      actor,
-      requestId: randomUUID(),
+      threadId,
+      requestId: over.requestId ?? randomUUID(),
+      page: '',
       files,
-      open: (attachmentId) => manager.attachments.pick(files, attachmentId, () => actor),
-      check: () => actor,
-      signal: new AbortController().signal,
-      emit: () => {},
-      ...over,
+      open: (attachmentId) => manager.attachments.pick(files, attachmentId, check),
+      slot: conversationSlot(store, threadId, owner, check),
+      check,
+      signal: over.signal ?? new AbortController().signal,
+      emit: over.emit ?? (() => {}),
     };
   };
+  /** 直接调识别导入的一条命令（callImportTool）：默认这个助手、这个会话 */
+  const call = (name: string, args: unknown, conversation = ctx(), on = manager) => callImportTool(on, name, args, conversation);
   const reviewedWorkspace = (o: Reviewed) => reviewWorkspace(store, imports, o);
   const { replies, requests } = model;
   return {
@@ -193,6 +229,7 @@ export function createOrderWorkflowFixture(
     send,
     current,
     ctx,
+    call,
     reviewedWorkspace,
     recognitionCalls: () => model.recognitionCalls,
     broken: (v: boolean) => (model.broken = v),

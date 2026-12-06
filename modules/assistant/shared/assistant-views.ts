@@ -121,23 +121,18 @@ export type MessageView = z.output<typeof shownMessage> & {
   attachments: AssistantAttachment[];
 };
 
-/** 会话里的一份识别任务（modules/assistant/server/order-import-state.ts 的 Task，去掉只给服务器用的 observed） */
+/**
+ * 会话里的一份识别任务：全样子是识别导入插座 importForAssistant 的 OrderTaskView（taskView 交出，原样到页面），
+ * 这里只写页面和模型上下文读的几项。导入预览、导入结果是 JSON 原样，页面按要显示的几项自己认（web/order-task-view.ts）
+ */
 export type WorkflowTaskView = {
   id: string;
   workspaceId: string;
   fileName: string;
-  fileHash: string;
   state: string;
-  updatedAt: string;
   error?: string;
-  attachmentId?: string;
-  fromInbox?: true;
-  recognitionRequest?: string;
   focusLine?: number;
-  /** 正式导入的预览、识别或导入的结果：各种任务样子不同 */
   preview?: JsonView;
-  previewRequest?: string;
-  previewRevision?: number;
   result?: JsonView;
 };
 /** 这个会话里的识别任务和当前是哪一份 */

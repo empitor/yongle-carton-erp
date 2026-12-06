@@ -8,7 +8,7 @@ import { Store, ProblemLog, count, many } from '../../core/server/index.js';
 import { rows as tableRows } from '../schema/rows.js';
 import { RunLog } from '../../system/server/index.js';
 import { PromptPresetManager } from '../../ai/server/index.js';
-import { AssistantManager, type AssistantDeps } from '../server/manager.js';
+import { AssistantManager, inboxForImport, type AssistantDeps } from '../server/manager.js';
 import { AssistantTools } from '../server/tools.js';
 import type { ToolContext, ToolServices } from '../server/tools/context.js';
 import type { SystemDeps } from '../server/tools/system.js';
@@ -34,21 +34,27 @@ const unusedDir = () => join(tmpdir(), 'erp-test-unused-' + randomUUID());
 const emptyRunLog = () => new RunLog(join(tmpdir(), 'erp-test-empty-run-log', 'run.log'));
 /**
  * 助手只读工具要的服务（ToolServices 都必填）：只测业务工具时用这一套虚构的——AI 设置、出错记录、识别导入在内存里
- * （识别导入的目录用到才建），账号、机器人是空的，读登录记录会报错，本机运行，运行日志是空的，读代码限在程序目录。
- * 要测哪一样就在 over 里给真的。
+ * （识别导入的目录用到才建；正式导入、到货识别跟着它），账号、机器人是空的，读登录记录会报错，本机运行，运行日志是空的，
+ * 读代码限在程序目录，没有正在识别的任务，收件箱和助手建的一样。要测哪一样就在 over 里给真的。
  */
 export function toolServices(store: Store, over: Partial<ToolServices> = {}): ToolServices {
   const ai = over.ai ?? makeSettings();
+  const imports = over.imports ?? testImports({ store, directory: unusedDir(), settings: ai, database: ':memory:' });
+  const accounts = over.accounts ?? { listAccounts: () => [] };
   return {
     ai,
-    accounts: { listAccounts: () => [] },
+    accounts,
     loginRecords: () => {
       throw new Error('这个测试没给登录记录');
     },
     bots: { views: () => [] },
     deployment: null,
     registry: { view: () => ({ tools: [] }) },
-    imports: over.imports ?? testImports({ store, directory: unusedDir(), settings: ai, database: ':memory:' }),
+    imports,
+    execution: new ImportExecutionService(store, imports),
+    receiptAi: imports.options.receiptAi,
+    orderTasks: { running: new Set() },
+    fromInbox: inboxForImport({ accounts, imports }),
     problems: new ProblemLog(),
     runLog: emptyRunLog(),
     source: { root: process.cwd(), denied: [] },
@@ -90,7 +96,7 @@ export function assistantDeps(store: Store, ai: AiSettingsManager, over: Partial
   const receiptAi = over.receiptAi ?? new ReceiptAi(store, ai, prompts['supplier-delivery']);
   const imports =
     over.imports ?? testImports({ store, directory: unusedDir(), settings: ai, promptPresets: prompts['sales-order'], receiptAi, database: ':memory:' });
-  const { registry: _registry, ...services } = toolServices(store, { ai, imports });
+  const { registry: _registry, orderTasks: _tasks, fromInbox: _inbox, ...services } = toolServices(store, { ai, imports });
   const dir = unusedDir();
   const deps: AssistantDeps = {
     ...services,

@@ -22,11 +22,15 @@ function talk(store: Store, files: { name: string; mime: string }[] = [], who: A
   const conversation: toolKit.ToolConversation = {
     threadId: randomUUID(),
     requestId: randomUUID(),
+    page: '',
     files: metas,
     open: (id) => {
       const meta = id ? metas.find((m) => m.id === id) : metas.length === 1 ? metas[0] : undefined;
       if (!meta) throw new Error('说清是哪一份附件');
       return { meta, bytes: png };
+    },
+    slot: () => {
+      throw new Error('唛头不用会话里的格子');
     },
     check: () => who,
     signal: new AbortController().signal,

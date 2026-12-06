@@ -1,14 +1,14 @@
-// 当前订单任务上的工具：读取、重试识别、改识别结果、匹配档案、撤销、刷新预览。正式导入在 order-import-card.ts（出确认卡片）。
-import { sales } from '../../sales/server/index.js';
+// 当前订单任务上的工具：读取、重试识别、改识别结果、匹配档案、撤销、刷新预览。正式导入在 order-card.ts（出确认卡片）。
 import { z } from 'zod';
 import { isDeepStrictEqual } from 'node:util';
-import { AppError } from '../../core/server/index.js';
-import { isLocalAdministrator } from '../../core/server/index.js';
-import { resolveImportCustomer } from '../../import/server/index.js';
-import { productCustomerIssue, productsForCustomer } from '../../sales/shared/index.js';
-import { importForAssistant, type DraftOperation, type ImportMapping, type ImportWorkspaceView, type OrderDraft } from '../../import/shared/index.js';
-import { prepare, recognize } from './order-import-prepare.js';
-import type { OrderImportState, Task, TaskState, WorkflowContext } from './order-import-state.js';
+import { AppError, isLocalAdministrator } from '../../../core/server/index.js';
+import { salesForImport } from '../../../sales/server/index.js';
+import { productCustomerIssue, productsForCustomer } from '../../../sales/shared/index.js';
+import { workspaceEditSchema, type DraftOperation, type ImportMapping, type ImportWorkspaceView, type OrderDraft } from '../../shared/index.js';
+import { resolveImportCustomer } from '../customer-resolution.js';
+import type { OrderCall, OrderDeps } from './context.js';
+import { prepare, recognize } from './order-prepare.js';
+import { notifyTask, saveTasks, selectedTask, taskResult, type Task, type TaskState } from './order-tasks.js';
 
 /** 料号最多几个字 */
 const PRODUCT_CODE_MAX = 100;
@@ -20,12 +20,9 @@ const fieldValue = (draft: OrderDraft | null | undefined, op: DraftOperation) =>
 const lineEdit = (op: DraftOperation): op is Extract<DraftOperation, { op: 'set-line' }> => op.op === 'set-line';
 
 /** 改识别结果：助手读过以后别人改过的，只有它要改的那几处没被别人动过（或已经是它要改成的值）才接着改 */
-function editDraft(wf: OrderImportState, args: Record<string, unknown>, ctx: WorkflowContext, task: Task, w: ImportWorkspaceView) {
+function editDraft(wf: OrderDeps, args: Record<string, unknown>, ctx: OrderCall, task: Task, w: ImportWorkspaceView) {
   const input = z
-    .object({
-      expectedRevision: z.number().int(),
-      operations: z.array(importForAssistant.patchOperationSchema).min(1).max(importForAssistant.MAX_DRAFT_OPERATIONS),
-    })
+    .object({ expectedRevision: z.number().int(), operations: workspaceEditSchema.shape.operations })
     .parse(args);
   if (!w.draft) throw new AppError('请先识别订单。');
   const lines = w.draft.lines;
@@ -61,7 +58,7 @@ const matchInput = z.object({
   createNew: z.boolean().default(false),
 });
 /** 这一行产品用哪个档案：说了新建就新建；按编号按主键读并核对客户归属；按料号在当前客户与未定客户的产品里找 */
-function matchLine(wf: OrderImportState, w: ImportWorkspaceView, task: Task, mapping: ImportMapping, input: z.output<typeof matchInput> & { line: number }) {
+function matchLine(wf: OrderDeps, w: ImportWorkspaceView, task: Task, mapping: ImportMapping, input: z.output<typeof matchInput> & { line: number }) {
   const line = w.draft?.lines[input.line - 1];
   if (!line) throw new AppError('识别结果里没有这一行。');
   task.focusLine = input.line;
@@ -69,22 +66,23 @@ function matchLine(wf: OrderImportState, w: ImportWorkspaceView, task: Task, map
     mapping.products[line.id] = { mode: 'new' };
     return;
   }
+  const records = salesForImport.records(wf.store);
   const customerId = mapping.customer.mode === 'existing' ? mapping.customer.id : null;
   const matches = input.productCode
-    ? productsForCustomer(sales(wf.store).products(), customerId).filter((p) => p.customerProductCode === input.productCode)
+    ? productsForCustomer(records.products(), customerId).filter((p) => p.customerProductCode === input.productCode)
     : input.productId
-      ? sales(wf.store).products(false, [input.productId])
+      ? records.products(false, [input.productId])
       : [];
   if (matches.length !== 1)
     throw new AppError('产品未唯一匹配，请明确选择档案编号，不能合并相似型号。');
   const p = matches[0];
-  const target = customerId ? sales(wf.store).customer(customerId)?.name : w.draft?.header.buyerName.value;
+  const target = customerId ? records.customer(customerId)?.name : w.draft?.header.buyerName.value;
   const issue = productCustomerIssue(p, { id: customerId, name: target });
   if (issue) throw new AppError(issue, 409);
   mapping.products[line.id] = { mode: 'existing', id: p.id, version: p.version };
 }
 /** 没指定客户、也没说新建：按名称和历史订单找唯一的那位，模糊的说明差异 */
-function resolvedCustomer(wf: OrderImportState, w: ImportWorkspaceView): ImportMapping['customer'] {
+function resolvedCustomer(wf: OrderDeps, w: ImportWorkspaceView): ImportMapping['customer'] {
   const resolved = resolveImportCustomer(wf.store, w.draft?.header.buyerName.value || '');
   if (resolved.state !== 'resolved')
     throw new AppError(
@@ -97,11 +95,11 @@ function resolvedCustomer(wf: OrderImportState, w: ImportWorkspaceView): ImportM
   return { mode: 'existing', id: c.id, version: c.version };
 }
 /** 给识别结果对应客户和产品档案 */
-function matchArchives(wf: OrderImportState, args: Record<string, unknown>, ctx: WorkflowContext, task: Task, w: ImportWorkspaceView) {
+function matchArchives(wf: OrderDeps, args: Record<string, unknown>, ctx: OrderCall, task: Task, w: ImportWorkspaceView) {
   const input = matchInput.parse(args);
   const mapping = structuredClone(w.mapping ?? emptyMapping());
   if (input.customerId) {
-    const c = sales(wf.store).customer(input.customerId);
+    const c = salesForImport.records(wf.store).customer(input.customerId);
     if (!c) throw new AppError('客户不存在或不可用。');
     mapping.customer = { mode: 'existing', id: c.id, version: c.version };
   } else if (input.line) {
@@ -112,7 +110,7 @@ function matchArchives(wf: OrderImportState, args: Record<string, unknown>, ctx:
   return wf.imports.mapping(w.id, { expectedRevision: w.revision, mapping }, ctx.actor);
 }
 /** 改识别结果、匹配档案、撤销、刷新预览：改完返回最新的工作区 */
-function applyChange(wf: OrderImportState, name: string, args: Record<string, unknown>, ctx: WorkflowContext, task: Task) {
+function applyChange(wf: OrderDeps, name: string, args: Record<string, unknown>, ctx: OrderCall, task: Task) {
   const w = wf.imports.get(task.workspaceId);
   if ((w.mode && w.mode !== 'order'))
     throw new AppError('该文件当前是到货单模式，不能修改或导入为客户订单。', 409);
@@ -125,17 +123,17 @@ function applyChange(wf: OrderImportState, name: string, args: Record<string, un
   return w;
 }
 
-/** 除五个入口工具以外的 order_import.*：都先取当前（或指定的）任务，原来 call() 的后半段。 */
-export async function onTask(wf: OrderImportState, name: string, args: Record<string, unknown>, ctx: WorkflowContext) {
-  const { state, task } = wf.selected(ctx, typeof args.taskId === 'string' ? args.taskId : undefined);
+/** 除四个入口工具以外的 order_import.*：都先取当前（或指定的）任务。 */
+export async function onTask(wf: OrderDeps, name: string, args: Record<string, unknown>, ctx: OrderCall) {
+  const { state, task } = selectedTask(ctx, typeof args.taskId === 'string' ? args.taskId : undefined);
   state.activeId = task.id;
-  if (name === 'order_import.get') return wf.result(ctx, task);
+  if (name === 'order_import.get') return taskResult(wf, ctx, task);
   if (name === 'order_import.retry') {
     const retryable: readonly TaskState[] = ['failed', 'recognizing'];
     if (!retryable.some((s) => s === task.state))
       throw new AppError('当前任务没有失败，不会自动重复收费识别。', 409);
     await recognize(wf, ctx, state, task, true);
-    return wf.result(ctx, task);
+    return taskResult(wf, ctx, task);
   }
   const w = applyChange(wf, name, args, ctx, task);
   if (w.imported && !w.imported.historical) {
@@ -143,18 +141,18 @@ export async function onTask(wf: OrderImportState, name: string, args: Record<st
     task.preview = undefined;
     task.previewRequest = undefined;
     task.error = undefined;
-    wf.save(ctx, state);
-    wf.notify(ctx, task, true);
+    saveTasks(ctx, state);
+    notifyTask(ctx, task, true);
     return {
-      ...wf.result(ctx, task),
+      ...taskResult(wf, ctx, task),
       message:
         '工作区识别结果已保存并重新计算；原正式订单及导入回执保留，没有再次执行导入。修改正式订单请调用业务记录编辑工具。',
     };
   }
   await prepare(wf, ctx, state, task);
-  wf.notify(ctx, task, true);
+  notifyTask(ctx, task, true);
   return {
-    ...wf.result(ctx, task),
+    ...taskResult(wf, ctx, task),
     message:
       (name === 'order_import.edit'
         ? '识别结果已修改，后端已重新计算数量和金额。'
