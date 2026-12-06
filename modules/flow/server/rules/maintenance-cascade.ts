@@ -1,10 +1,10 @@
 import { rows } from '../../schema/rows.js';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { audit, many, requireLocalAdministrator } from '../../../core/server/index.js';
-import { keepSnapshot } from '../../shared/index.js';
-import { operationsSharedForFlow, type StockItemBaseView } from '../../../operations/shared/index.js';
+import { keepSnapshot } from './flow-snapshot.js';
+import { operationsSharedForFlow } from '../../../operations/shared/index.js';
 import { stockLedger } from '../../../operations/server/index.js';
-import type { ArrivalLine } from '../documents/base.js';
+import type { ArrivalLine, StockItemRow } from '../documents/base.js';
 import { writeFlowDocument } from '../documents/document-store.js';
 import { storedDocuments } from '../documents/read.js';
 import { rewriteRefs } from '../documents/refs.js';
@@ -15,7 +15,7 @@ import { readReturnDocument, returnDocumentText } from '../documents/return-docu
 // 抄下来的快照按 keepSnapshot 对照原单：引用没变的照留，换了纸板资料、采购明细的按改好的取。
 
 /** 库存品里存进采购明细、到货明细的那份内容（名称、单位、规格、尺寸、材质、楞型、备注） */
-function stockContent(s: StockItemBaseView) {
+function stockContent(s: StockItemRow) {
   return {
     name: s.name,
     unit: s.unit,
@@ -61,7 +61,7 @@ function alignedLine(l: ArrivalLine, content: ReturnType<typeof stockContent>): 
  * （OperationsService.saveItem 拦，本机管理员也一样），单位又跟着种类走（原材料“张”、成品“只”，数据库约束）。
  * 所以这里只对齐内容，不改数量、不动流水，也不碰完工单、送货单和生产任务的关联。
  */
-export function alignStock(store: Store, before: StockItemBaseView, after: StockItemBaseView, actor: Actor) {
+export function alignStock(store: Store, before: StockItemRow, after: StockItemRow, actor: Actor) {
   requireLocalAdministrator(actor);
   const content = stockContent(after);
   stockLedger.alignPurchaseLinesForStock(store, after.id, content);

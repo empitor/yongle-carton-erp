@@ -3,3 +3,5 @@
 import '../server/index.js';
 export { BusinessDocuments } from '../server/service.js';
 export { DocumentTemplateSettings } from '../server/settings.js';
+// 单据上一格的键（别的模块的测试按它找印出来的字段）
+export { docFieldKey } from '../server/apply-template.js';

@@ -25,12 +25,15 @@ import { test } from 'node:test';
 import { z } from 'zod';
 import { upgradeSchema, upgradeSteps, type UpgradeStep } from '../schema/index.js';
 import { openVersionedSqlite, type VersionedSqliteSpec } from '../server/index.js';
-import { customerSchema, orderTaxModes, orderTaxSnapshot } from '../../sales/shared/index.js';
+import { customerSchema, orderTaxModes } from '../../sales/shared/index.js';
+import { salesForFlow } from '../../sales/server/index.js';
 import { looseKey, percentFromTaxRateBp, readTaxRate } from '../shared/index.js';
 import { legacyTaxMode } from '../../finance/shared/index.js';
 import { rowsOf, versions } from '../../../tests/support/schema-fixture.js';
 import { CONFIG_BASELINE_DIRECTORY, configDatabases, configDbKeys } from '../../../scripts/config-db-dump.js';
 import { configWorkspace, notesBaseline, notesSpec, quietLog, runSql } from '../../../tests/support/config-db-fixture.js';
+
+const { orderTaxSnapshot } = salesForFlow;
 
 const SAMPLE_DIR = 'tests/fixtures/upgrade-samples';
 /** 收货厂区一行的校验（客户结构里 sites 的一项） */

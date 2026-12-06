@@ -71,3 +71,14 @@ test('订货单来源导出：单据导出启动时已登记过（测试运行�
       error.message === '单据导出模块已登记订货批次的来源导出。',
   );
 });
+
+test('订货单的行和默认到货安排：明细带上采购单号，日期一样才写；导出窗口的安排换成千分整数', () => {
+  const f = flowFixture();
+  const p = orderedPurchase(f, actor, ['1000']);
+  const purchase = sockets.stock(f.store).views.purchases(true, p.purchase.id)[0];
+  const lines = sockets.purchaseLinesOf([purchase]);
+  assert.deepEqual(lines.map((l) => [l.purchaseId, l.purchaseNumber, l.quantityUnits]), [[purchase.id, purchase.number, 1_000_000]]);
+  assert.deepEqual(sockets.defaultSchedule(lines, () => '2026-11-05').map((s) => [s.quantityUnits, s.dueDate]), [[1_000_000, '2026-11-05']]);
+  assert.deepEqual(sockets.defaultSchedule(lines, () => null), []);
+  assert.deepEqual(sockets.toScheduleEntries([{ rowKey: 'k', quantity: '1.5', dueDate: null }]), [{ rowKey: 'k', quantityUnits: 1500, dueDate: null }]);
+});

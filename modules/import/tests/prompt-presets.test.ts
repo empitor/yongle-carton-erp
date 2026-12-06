@@ -11,7 +11,7 @@ import { defaultPromptPreset } from '../server/default-prompts/sales-order.js';
 import { contentParts, fakeAiSettings, messageText } from '../../../tests/support/fake-deepseek.js';
 import type { ChatCall } from '../../../tests/support/fake-deepseek-wire.js';
 import { analysisPrompt, fixedRules } from '../server/prompts.js';
-import { orderFormTool } from '../shared/index.js';
+import { orderFormTool } from '../server/order-form.js';
 import { testImports } from '../../../tests/support/order-import-fixture.js';
 import type { PromptPreset } from '../../ai/shared/index.js';
 import { docxFixture } from '../../../tests/support/import-fixtures.js';

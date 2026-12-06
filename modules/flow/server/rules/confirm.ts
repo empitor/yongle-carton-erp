@@ -3,7 +3,6 @@ import { salesReads } from '../../../sales/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import { assertPreviewCurrent, audit, exists, onceByRequest, one, operationRequest, requirePermission } from '../../../core/server/index.js';
 import { today } from '../../../core/shared/index.js';
-import { MAX_STOCK_UNITS } from '../../../operations/shared/index.js';
 import { flowEntity, type FlowKind } from '../../shared/index.js';
 import { flowConfirmSchema, flowViewSchema, type FlowDocument, type FlowDocView } from '../../shared/index.js';
 import { stockLedger } from '../../../operations/server/index.js';
@@ -44,7 +43,7 @@ export function movement(flow: FlowCommands, m: MovementInput) {
   const { stockId, delta, doc } = m,
     before = flow.ops.balance(stockId),
     after = before + delta;
-  if (after < 0 || !Number.isSafeInteger(after) || after > MAX_STOCK_UNITS)
+  if (after < 0 || !Number.isSafeInteger(after) || after > stockLedger.maxUnits)
     fail('库存不足或数量超限，整张单据未提交。', 409);
   const id = insertMovement(flow.store, {
     stockId,

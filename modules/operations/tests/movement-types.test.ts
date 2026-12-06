@@ -12,8 +12,8 @@ import { startTestApp } from '../../../tests/support/http-fixture.js';
 import { flowActions } from '../../flow/server/index.js';
 import {
   type MovementView, matchesMovement, movementFilterSchema, movementLabels, movementTypeOf,
-  movementListFilters,
 } from '../shared/index.js';
+import { movementListFilters } from '../web/movement-range.js';
 import type {
   MovementType,
 } from '../shared/movement-filters.js';

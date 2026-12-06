@@ -3,7 +3,7 @@ import { isNetworkError, type Tone } from '../../core/web/index';
 
 /* AI 设置页的叫法：错误类别、密钥状态、余额和并发的写法，出错时给人看的一句话。 */
 
-/** 接的是哪家（只接 DeepSeek 官方接口，地址和模型见 modules/ai/shared/deepseek.ts） */
+/** 接的是哪家（只接 DeepSeek 官方接口，地址和模型见 modules/ai/server/deepseek.ts） */
 export const DEEPSEEK_NAME = 'DeepSeek 官方接口';
 /** 去哪里申请密钥 */
 export const DEEPSEEK_KEY_PAGE = 'https://platform.deepseek.com/api_keys';

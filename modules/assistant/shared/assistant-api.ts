@@ -25,7 +25,7 @@ import type { ReadAloudRequest, SpeechResult } from './speech.js';
 type Acknowledged = z.input<typeof acknowledgedBody>;
 /** 发一句话（或卡片确认、拒绝的结果）的正文：规则每次请求现建（服务端 chat/input.ts），这里写成 JSON 对象，服务端先校验 */
 type ChatBody = { readonly [key: string]: ApiJson | undefined };
-/** 导出好的一份文件（单据导出的导出状态里页面要用的几项，结构同 exportFileSchema；别的键原样带着） */
+/** 导出好的一份文件（单据导出的导出状态里页面要用的几项，结构同 web/chat-events.ts 的 exportFileSchema；别的键原样带着） */
 type ExportedFile = { exportId: string; url: string; sha256: string; filename: string; markOrdered: boolean; markShipped: boolean };
 /**
  * 一轮回复边办边推的事件（服务端 chat/、page-bridge.ts、order-import-*.ts 发，发的时候不按这里查）：

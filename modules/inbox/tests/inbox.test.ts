@@ -8,7 +8,7 @@ import { InboxService } from '../server/service.js';
 import { ImportManager } from '../../import/server/index.js';
 import { INBOX_KEEP_DAYS, purgeOldInbox } from '../server/retention.js';
 import { startHttp } from '../../../tests/support/http-fixture.js';
-import type { InboxIncoming } from '../shared/index.js';
+import type { InboxIncoming } from '../server/incoming.js';
 import { z } from 'zod';
 import { auditRows } from '../../core/tests/core-support-fixture.js';
 const actor = pageActor({ id: 'tester', name: '虚构测试', permissions: ['business:edit'] });

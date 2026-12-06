@@ -3,7 +3,7 @@ import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
 import type { operationsForFlow } from '../../../operations/server/index.js';
 import type { FlowDocument, FlowDocuments, FlowDocView, FlowPreview } from '../../shared/index.js';
-import type { StockItemBaseView } from '../../../operations/shared/index.js';
+import type { previewHead } from '../../shared/flow-correction-views.js';
 
 /*
  * 单据流转最底下的一层：各文件共用的 fail、FlowCommands 和核对用的类型。这个文件不引用单据流转的任何别的文件。
@@ -16,10 +16,12 @@ export function fail(message: string, status = 422): never {
 }
 
 /** 到货、送货的一行明细（库里存的样子：核对时补全的字段都在） */
+/** 更正预览里这种单据自己的内容（服务端方案的 view）：去掉每种都有的那几项 */
+export type CorrectionDetail<V> = Omit<V, keyof ReturnType<typeof previewHead>>;
 export type ArrivalLine = FlowDocuments['arrival']['lines'][number];
 export type DeliveryLine = FlowDocuments['delivery']['lines'][number];
 /** 库存品（采购库存读出来的基本视图：结余、在途） */
-export type StockItemRow = StockItemBaseView;
+export type StockItemRow = NonNullable<ReturnType<typeof operationsForFlow.stockItem>>;
 
 /**
  * 一笔库存变化（单据核对 validateFlow 算出来的 changes）：到货新加的行还没有库存品时 stockId 是 null、带 newItem；

@@ -1,9 +1,8 @@
 import type { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
-import { operationsReads } from '../../../operations/server/index.js';
+import { operationsReads, stockLedger } from '../../../operations/server/index.js';
 import type { FlowDocument, FlowDocuments, FlowDocView, stockImpactSchema } from '../../shared/index.js';
 import { quantityString, today } from '../../../core/shared/index.js';
-import { MAX_STOCK_UNITS } from '../../../operations/shared/index.js';
 import { flowEntity, type FlowKind } from '../../shared/index.js';
 import { fail, type FlowCommands, type StockChange } from '../documents/base.js';
 import { movement } from './confirm.js';
@@ -40,7 +39,7 @@ export function commitInput<T extends { requestId: string; previewDigest: string
 /** 一种单据的更正方案（只读）：替代单内容、它的库存变化、预览里种类自己的内容 */
 export type KindPlan<K extends CorrectableKind, V extends object, D> = {
   /**
-   * 替代单内容：按单据格式规整、明细补全，抄下来的快照引用没变的换回原单的（modules/flow/shared/flow-snapshot.ts 的 keepSnapshot）；
+   * 替代单内容：按单据格式规整、明细补全，抄下来的快照引用没变的换回原单的（modules/flow/server/rules/flow-snapshot.ts 的 keepSnapshot）；
    * 更正关系和沿用的生命周期记录由核心加
    */
   document: FlowDocument<K>;
@@ -144,7 +143,7 @@ export function netStockImpact(flow: FlowCommands, totals: Map<number, number>, 
     const deltaUnits = (wanted.get(id) || 0) - (totals.get(id) || 0),
       afterUnits = it.balanceUnits + deltaUnits;
     if (afterUnits < 0) stockShortage(flow, id, -deltaUnits, '本次需扣减');
-    if (!Number.isSafeInteger(afterUnits) || afterUnits > MAX_STOCK_UNITS) fail('更正后库存数量超限。');
+    if (!Number.isSafeInteger(afterUnits) || afterUnits > stockLedger.maxUnits) fail('更正后库存数量超限。');
     return {
       stockId: id,
       name: it.name,

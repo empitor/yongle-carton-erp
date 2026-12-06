@@ -3,7 +3,8 @@ import type { FlowKind } from '../../shared/index.js';
 import { z } from 'zod';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError, nextAutoId, one } from '../../../core/server/index.js';
-import { flowDocNames, flowDocumentContent, flowDocumentOfView, flowStatus, type FlowDocument, type FlowDocView } from '../../shared/index.js';
+import { flowDocNames, flowStatus, type FlowDocument, type FlowDocuments, type FlowDocView } from '../../shared/index.js';
+import { contentOf, flowDocumentOfView } from '../../shared/flow-document.js';
 import { refreshTaskProgress } from './task-progress.js';
 
 /*
@@ -23,6 +24,12 @@ import { refreshTaskProgress } from './task-progress.js';
  * 写生产任务、完工单以后，在同一事务里跟着重算受影响的生产任务的完工进度缓存（task-progress.ts）：
  * 任务是它自己，完工单是它写之前、写之后挂的任务。
  */
+
+/** 写单据：按同一份结构核对后的内容（种类不在里面），document 列存它的 JSON 文字 */
+export function flowDocumentContent(doc: FlowDocument): FlowDocuments[FlowKind] {
+  const { kind, ...content } = doc;
+  return contentOf[kind](content);
+}
 
 /**
  * 写之前的核对（库里的单据结构）：用户输入先过录入规则，带不进多余的键，核对不过是服务端自己拼错了内容。
@@ -177,4 +184,3 @@ export function clearHistoricalDeliverySites(store: Store, siteIds: readonly num
       AND document_id IN (SELECT id FROM flow_documents WHERE kind='delivery' AND status<>?)
   `).run(ids, flowStatus.draft);
 }
-

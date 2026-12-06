@@ -1,4 +1,5 @@
-import { factoryName, spacedTitle, totalLine } from '../shared/index.js';
+import { spacedTitle, totalLine } from '../shared/index.js';
+import { factoryName } from './settings.js';
 import { AppError } from '../../core/server/index.js';
 import type { BusinessForm } from '../shared/index.js';
 import { planLayout } from './layout.js';

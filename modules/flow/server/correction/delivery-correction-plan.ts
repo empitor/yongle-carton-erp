@@ -2,12 +2,13 @@ import { salesReads } from '../../../sales/server/index.js';
 import type { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { AppError, isLocalAdministrator } from '../../../core/server/index.js';
-import { correctionCommit, deliveryCorrectionExtraSchema, type deliveryCorrectionViewSchema, flowDocNames, keepSnapshot, type CorrectionDetail, type FlowDocument, type FlowDocView } from '../../shared/index.js';
+import { correctionCommit, deliveryCorrectionExtraSchema, type deliveryCorrectionViewSchema, flowDocNames, type FlowDocument, type FlowDocView } from '../../shared/index.js';
 import { deliveryCorrectionPreviewSchema } from '../../shared/flow-correction.js';
 import { sumMoney } from '../../../operations/shared/index.js';
 import { deliverableOrder } from '../../../sales/shared/index.js';
 import { quantityString, quantityUnits, today } from '../../../core/shared/index.js';
-import { fail, type DeliveryLine, type FlowCommands } from '../documents/base.js';
+import { fail, type CorrectionDetail, type DeliveryLine, type FlowCommands } from '../documents/base.js';
+import { keepSnapshot } from '../rules/flow-snapshot.js';
 import { commitInput, type CorrectionContext, type CorrectionKind } from '../rules/correction-movements.js';
 import { shippedAtOf } from '../rules/confirm.js';
 import {

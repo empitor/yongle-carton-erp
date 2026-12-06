@@ -1,7 +1,7 @@
 import { rows } from '../../schema/rows.js';
-import type { z } from 'zod';
-import { quantityString, quantityUnits } from '../../../core/shared/index.js';
-import { arrivalQuerySchema, type ArrivalRecord, type ReceiptEvent } from '../../shared/index.js';
+import { z } from 'zod';
+import { dateSchema, quantityString, quantityUnits } from '../../../core/shared/index.js';
+import type { ArrivalRecord, ReceiptEvent } from '../../shared/index.js';
 import { movementSource, type PurchaseView } from '../../../operations/shared/index.js';
 import { many } from '../../../core/server/index.js';
 import { operationsReads } from '../../../operations/server/index.js';
@@ -9,6 +9,18 @@ import { receiptEvents } from './receipt-events.js';
 import type { FlowCommands } from '../documents/base.js';
 
 /* 到货记录的查询（回答的结构在 modules/flow/shared/flow-views.ts）。到货单本身的保存、核对、确认在 FlowService，登记到货在 register-arrival.ts。 */
+
+/** 到货单的收货编号最多多少字 */
+const RECEIPT_ID_MAX_LENGTH = 150;
+const id = z.number().int().positive();
+/** 到货记录的查询条件（助手的到货记录工具也按它收） */
+export const arrivalQuerySchema = z.strictObject({
+  date: dateSchema.optional(),
+  purchaseId: id.optional(),
+  supplierId: id.optional(),
+  receiptId: z.string().max(RECEIPT_ID_MAX_LENGTH).optional(),
+  includeInactive: z.boolean().default(true),
+});
 
 type MovementRow = ReturnType<typeof operationsReads.sourceMovements>[number];
 type ReceiptLine = ReceiptEvent['lines'][number];

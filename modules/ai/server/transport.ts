@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { DEEPSEEK_BASE_URL } from '../shared/index.js';
+import { DEEPSEEK_BASE_URL } from './deepseek.js';
 import { SseParser, type SseEvent } from '../../core/shared/index.js';
 import {
   AiConnectionError,

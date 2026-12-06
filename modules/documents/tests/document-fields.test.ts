@@ -5,8 +5,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../../sales/shared/index.js';
 import {
-  docField,
-  docFieldKey,
   documentFields,
   optionalDocumentFields,
   packInfo,
@@ -14,6 +12,7 @@ import {
   splitFields,
   templateInfoFields,
 } from '../shared/index.js';
+import { docField, docFieldKey } from '../server/apply-template.js';
 
 /** 用 splitFields 拆单条字段，返回它实际落进的唯一区域 */
 function actualZoneOf(key: string) {

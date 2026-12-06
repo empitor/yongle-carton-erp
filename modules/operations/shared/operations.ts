@@ -82,7 +82,6 @@ export const arrivalItemSchema = z
   .object(stockItemSchema.shape)
   .omit({ kind: true, productId: true })
   .extend({ unit: z.string().trim().max(UNIT_MAX_LENGTH).default(RAW_UNIT) });
-export type ArrivalItem = z.output<typeof arrivalItemSchema>;
 /** 到货明细的计价方式：没选是 null（到货单录入时默认按平方米，见 physical-flow.ts 的 arrivalLineSchema） */
 export const arrivalPriceBasisSchema = z.enum(priceBases, { error: '计价方式只能选按平方米或按张' }).nullable();
 /**

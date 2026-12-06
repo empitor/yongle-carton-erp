@@ -3,7 +3,6 @@ import { errorMessage } from '../../core/shared/index';
 import { productFitsCustomer, productsForCustomer } from '../../sales/shared/index.js';
 import {
   blocksNewProduct,
-  emptyImportMapping,
   importNameKey,
   invalidateImportMapping,
   productCandidatesForLine,
@@ -16,6 +15,7 @@ import {
   type OrderDraft,
 } from '../shared/index';
 import { readMatches } from './workspace-api';
+import { emptyImportMapping } from './empty-mapping';
 
 /**
  * 订单识别结果里客户、产品对哪个档案：读候选档案，按名字唯一对上的客户、唯一推荐的产品直接选中，人改的先留在页面上，

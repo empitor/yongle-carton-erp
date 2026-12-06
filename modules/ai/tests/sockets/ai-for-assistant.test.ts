@@ -28,3 +28,9 @@ test('prompts.register：助手登记的模块在目录里；同一编号再登�
   );
   assert.deepEqual(aiForApp.prompts.modules().map((m) => m.id), ids);
 });
+
+test('limits：朗读的计费字符上限、搜索词的字数上限是正整数，朗读的比搜索词的大', () => {
+  const { ttsBillingChars, searchQueryChars } = aiForAssistant.limits;
+  for (const n of [ttsBillingChars, searchQueryChars]) assert.ok(Number.isInteger(n) && n > 0);
+  assert.ok(ttsBillingChars > searchQueryChars);
+});

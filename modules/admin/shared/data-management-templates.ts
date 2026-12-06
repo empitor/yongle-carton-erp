@@ -108,7 +108,7 @@ const arrivalTemplate = (today: string) => ({
       purchaseLineId: null,
       item: sheetTemplate(),
       quantity,
-      // 验收合格、拒收、入库空着照旧：合格等于实到、拒收 0、入库等于合格（modules/flow/shared/arrival.ts 的 arrivalQuantities）
+      // 验收合格、拒收、入库空着照旧：合格等于实到、拒收 0、入库等于合格（modules/flow/server/rules/validate-arrival.ts 的 arrivalQuantities）
       acceptedQuantity: null,
       rejectedQuantity: null,
       stockedQuantity: null,

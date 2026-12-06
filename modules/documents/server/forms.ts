@@ -3,8 +3,8 @@ import { AppError } from '../../core/server/index.js';
 import type { FlowDocView } from '../../flow/shared/index.js';
 import type { OrderBatchView, PurchaseView, ScheduleEntry } from '../../operations/shared/index.js';
 import { sameSpecification } from '../../sales/shared/index.js';
-import type { BusinessForm, DocumentKind, TemplatedForm } from '../shared/index.js';
-import { applyDocumentTemplate } from './apply-template.js';
+import type { BusinessForm, DocumentKind } from '../shared/index.js';
+import { applyDocumentTemplate, type TemplatedForm } from './apply-template.js';
 import { DocumentTemplateSettings } from './settings.js';
 // 从业务数据拼出要印的单据内容（只读，不写库）：送货单在 delivery-form.ts、订货单在 purchase-form.ts，这里套上模板。
 // 导出记录的生成和交付在 service.ts。

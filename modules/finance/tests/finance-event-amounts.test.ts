@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Store, count } from '../../core/server/index.js';
-import { orderTaxSnapshot } from '../../sales/shared/index.js';
+import { salesForFlow } from '../../sales/server/index.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { FinanceReports } from '../server/reports/reports.js';
 import { FinanceMonthly } from '../server/reports/monthly.js';
@@ -15,6 +15,8 @@ import { businessChanges } from '../../../tests/support/business-changes-fixture
 import { readSnapshot } from '../server/events/source-snapshot.js';
 import { monthlyWorkbook } from '../server/reports/export-monthly.js';
 import { workbook } from './finance-http-fixture.js';
+
+const { orderTaxSnapshot } = salesForFlow;
 
 test('启用前的单据启用后被改（补价格、编辑、冲销）：仍算启用前，不生成事件，结账不卡', () => {
   const s = new Store(':memory:');

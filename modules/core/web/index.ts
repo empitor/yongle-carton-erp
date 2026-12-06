@@ -11,6 +11,7 @@ export { default as ConfirmDialog, useConfirm } from './ConfirmDialog';
 export { DataRow, DataTable, SelectAll, SelectRow, col, mon } from './DataTable';
 export type { Col, RowKey } from './DataTable';
 export { default as DateFilter } from './DateFilter';
+export { presetRange } from './date-range';
 export { default as DetailPanel } from './DetailPanel';
 export { EditorFooter, FormField, FormGroup, FormSection, RowDelete } from './Editor';
 export * as FieldKit from './FieldKit';

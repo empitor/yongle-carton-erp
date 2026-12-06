@@ -1,8 +1,8 @@
 // 单价规则的边界（只看非负数）：报错文字、导入预览的单价写法、同价判断、改价补丁的默认参数和非文字的值。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { linePrice, priceEdit, priceToE4, samePrice } from '../../core/shared/index.js';
-import { productPricePatch } from '../shared/index.js';
+import { linePrice, priceToE4, samePrice } from '../../core/shared/index.js';
+import { priceEdit, productPricePatch } from '../server/price-edit.js';
 
 const keys = { exact: 'priceExact', cents: 'priceCents' };
 const priced = { priceCents: 123, priceExact: '1.2345' };

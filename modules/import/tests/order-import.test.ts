@@ -451,7 +451,7 @@ test('数量/日期非法修改不保存', async () => {
 });
 test('提示词带版本号、讲清甲方乙方；整单交期一栏写明原件只写了各行交期就留空，不让模型自己挑一行填', async () => {
   const p = await import('../server/prompts.js');
-  const { orderFormTool } = await import('../shared/order-form.js');
+  const { orderFormTool } = await import('../server/order-form.js');
   assert.ok(p.PROMPT_VERSION);
   assert.match(p.analysisPrompt(), /甲方/);
   assert.match(JSON.stringify(orderFormTool()), /原件只写了各行交期就留空/);

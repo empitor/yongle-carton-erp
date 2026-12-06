@@ -94,7 +94,7 @@ function editableProduct(value: JsonObject): JsonObject {
 /**
  * 放进编辑窗的内容（金额都换成元，保存时 submittedInput 换回去，库里怎么存不变）：
  * - 产品的参考单价、订单明细的单价只给一个“元”的格子：有精确价按精确价，没有按分换成元；没定价的产品是空的，
- *   填了就按它定价（保存规则见 modules/core/shared/precision.ts 的 priceEdit，空着保存还是没定价）；
+ *   填了就按它定价（保存规则见 modules/sales/server/price-edit.ts 的 priceEdit，空着保存还是没定价）；
  * - 没有预估成本的订单（新建模板里也是 null）摊开成空的几项成本，和有成本的订单一样填，不显示成一个文本框；
  *   有成本的几项从分换成元；
  * - 采购单、到货单明细的单价按全站单价写法显示（2.7600 → 2.76），保存时数值没改的还原原文（submittedInput）。

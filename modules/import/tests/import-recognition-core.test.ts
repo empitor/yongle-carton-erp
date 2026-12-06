@@ -13,7 +13,7 @@ import { docxFixture, imageFixture, pdfFixture, workspaceRecord, xlsxFixture, zi
 import { SOURCE_DELIVERY, sourceDelivery, withSourceFile } from '../server/source-file.js';
 import { usableAnalysis } from '../server/order-recognition.js';
 import { formatZodIssues } from '../server/zod-issues.js';
-import { orderFormSchema } from '../shared/order-form.js';
+import { orderFormSchema } from '../server/order-form.js';
 import { applyDraftOperations, applyMapping, undoDraftEdit, type EditableWorkspace } from '../server/order-draft-edits.js';
 import { repairWorkspaceFiles } from '../server/workspace-files.js';
 import { ImportRepository } from '../server/repository.js';

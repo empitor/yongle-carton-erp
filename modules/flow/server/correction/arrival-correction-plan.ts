@@ -2,13 +2,14 @@ import { rows } from '../../schema/rows.js';
 import type { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { AppError, isLocalAdministrator, one } from '../../../core/server/index.js';
-import { keepSnapshot, type arrivalCorrectionViewSchema, type CorrectionDetail, type FlowDocument, type FlowDocView, type ReceiptEvent } from '../../shared/index.js';
+import { type arrivalCorrectionViewSchema, type FlowDocument, type FlowDocView, type ReceiptEvent } from '../../shared/index.js';
 import { arrivalCorrectionPreviewSchema } from '../../shared/flow-correction.js';
 import { sumMoney, type PurchaseView, arrivalLineStatus } from '../../../operations/shared/index.js';
-import { fulfillmentSummary } from '../../../sales/shared/index.js';
+import { salesReads } from '../../../sales/server/index.js';
 import { quantityString, quantityUnits } from '../../../core/shared/index.js';
-import { fail, type ArrivalLine, type FlowCheck, type FlowCommands } from '../documents/base.js';
+import { fail, type ArrivalLine, type CorrectionDetail, type FlowCheck, type FlowCommands } from '../documents/base.js';
 import { receiptEvents } from '../rules/receipt-events.js';
+import { keepSnapshot } from '../rules/flow-snapshot.js';
 import { receiptKey } from '../documents/refs.js';
 import { assertNoActiveReturns } from '../rules/undo.js';
 import { documentInput, validateFlow } from '../rules/validate.js';
@@ -174,7 +175,7 @@ function purchaseImpactOf(flow: FlowCommands, original: ReceiptEvent, checked: C
     const p = purchases.find((x) => x.id === id);
     if (!p) return [];
     const lines = p.lines.map((pl) => purchaseLineImpact(pl, (newReceived.get(pl.id) || 0) - (oldReceived.get(pl.id) || 0)));
-    const progress = fulfillmentSummary(lines.map((l) => l.arrivalStatus), '已到齐', '部分到货', '未到货').progress;
+    const progress = salesReads.fulfillmentSummary(lines.map((l) => l.arrivalStatus), '已到齐', '部分到货', '未到货').progress;
     return [
       {
         id,

@@ -29,6 +29,7 @@ import { stockMovementTools } from './assistant/stock-movement.js';
 import { OperationsService, OrderBatchService } from './service.js';
 import { stockItemBatches } from './stock/stock-batches.js';
 import { readBatchSchedule } from './batches/batch-schedule.js';
+import { defaultSchedule, dueSegments, purchaseLinesOf, toScheduleEntries } from './batches/schedule.js';
 import type { OperationsForAssistant } from './sockets/operations-for-assistant.js';
 import type { OperationsForFlow } from './sockets/operations-for-flow.js';
 import type { OperationsForAdmin } from './sockets/operations-for-admin.js';
@@ -83,6 +84,7 @@ export const operationsForApp: OperationsForApp = { router: operationsRouter };
 export const operationsForOverview: OperationsForOverview = {
   stock: (store) => new OperationsService(store),
   openBatches: (store) => new OrderBatchService(store).open(),
+  dueSegments,
   finishedIdsOfProducts,
 };
 export { stockLedger } from './ledger/ledger.js';
@@ -94,6 +96,9 @@ export { operationsRegistry } from './registry.js';
 export const operationsForDocuments: OperationsForDocuments = {
   stock: (store) => new OperationsService(store),
   batches: (store) => new OrderBatchService(store),
+  purchaseLinesOf,
+  defaultSchedule,
+  toScheduleEntries,
   batchNumbers,
   registerBatchExports: (hooks) => registerBatchExports(hooks),
 };

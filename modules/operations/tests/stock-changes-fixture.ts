@@ -8,6 +8,12 @@ import { count, deletionOps, many, one } from '../../core/server/index.js';
 import { rows } from '../schema/rows.js';
 import { stockLedger } from '../server/index.js';
 
+// 别的模块的测试要用的、只在采购库存一端的东西：库存品单位、库存品基本视图，流水页的筛选、采购单的下一步
+export { stockUnit } from '../server/stock/stock-items.js';
+export type { StockItemBaseView } from '../shared/operations-views.js';
+export { movementListFilters } from '../web/movement-range.js';
+export { purchaseNextSteps } from '../web/purchase-step.js';
+
 const deletionContext = (who: Actor): DeletionContext => ({ actor: who, at: new Date().toISOString(), mark: {}, updated: () => [] });
 
 function tableRow(store: Store, table: 'stock_movements' | 'stock_items', id: SQLOutputValue) {

@@ -24,11 +24,11 @@ export const botCredentialLabels: Record<BotChannel, { appId: string; secret: st
   feishu_bot: { appId: 'App ID', secret: 'App Secret' },
   dingtalk_bot: { appId: 'Client ID', secret: 'Client Secret' },
 };
+/** 收件箱一个文件最多多少字节：手动上传、机器人收文件、入库都按它（服务端）。 */
 const INBOX_MAX_FILE_MB = 20;
-/** 收件箱一个文件最多多少字节：手动上传、机器人收文件、入库都按它。 */
 export const INBOX_MAX_FILE = INBOX_MAX_FILE_MB * MIB;
-/** 上限给人看的写法（20MB），提示和注意事项都引它。 */
-export const INBOX_MAX_FILE_TEXT = INBOX_MAX_FILE_MB + 'MB';
+/** 上限给人看的写法（20MB），按 INBOX_MAX_FILE 换算，提示和注意事项（页面、机器人回话）都引它。 */
+export const INBOX_MAX_FILE_TEXT = INBOX_MAX_FILE / MIB + 'MB';
 /** 机器人长连接的状态：kicked 只有企业微信会有（同一机器人只能连一处，新连接会顶掉旧的）。 */
 export type BotState = 'off' | 'connecting' | 'connected' | 'retrying' | 'auth_failed' | 'kicked';
 export const botStateLabels: Record<BotState, string> = {
@@ -89,17 +89,6 @@ export type InboxItem = {
   createdAt: string;
   /** 建出的订单，没有是 null */
   order: InboxOrderRef | null;
-};
-export type InboxIncoming = {
-  channel: InboxChannel;
-  externalId: string;
-  senderId?: string;
-  senderName?: string;
-  conversation?: string;
-  kind: InboxKind;
-  text?: string;
-  file?: { name: string; mime: string; bytes: Uint8Array };
-  receivedAt: string;
 };
 
 /*

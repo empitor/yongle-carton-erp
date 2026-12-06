@@ -1,4 +1,5 @@
-import { defaultDocumentTemplates, type DocumentTemplate } from '../shared/index.js';
+import type { DocumentTemplate } from '../shared/index.js';
+import { defaultDocumentTemplates } from './settings.js';
 /**
  * 排版自检用的几种纸张和模板（scripts/linux/verify-layout.mjs、verify-runtime.mjs 用）：
  * 默认的送货单、订货单，加上换纸张、换方向的几种；rowsPerPage 是这种版式每张该放几行明细。

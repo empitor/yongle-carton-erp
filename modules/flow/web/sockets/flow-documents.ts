@@ -1,4 +1,6 @@
 import type { FlowApi, FlowKind, FlowPreview } from '../../shared/index.js';
+import type { deliverySites } from '../../shared/delivery-plan.js';
+import type { flowFieldReferences } from '../../shared/field-references.js';
 import type { Tone } from '../../../core/web/index';
 
 /** 能更正、能改说明的已生效单据 */
@@ -37,4 +39,15 @@ export type FlowDocuments = {
   infoSavedMessage(kind: CorrectableKind, result: { number: string; changed: boolean }): string;
   /** 单据状态的颜色 */
   statusTone(status: string | null | undefined): Tone;
+  /**
+   * 数据管理页面改单据用的：送货单换客户时厂区和联系方式怎么跟着变（deliverySites）、单据存的状态和叫法（flowStates）、
+   * 待核对按单据的叫法（pendingLabels）、存的状态按单据种类一个词说清（storedFlowStatusName）、单据字段引用哪张表（references）
+   */
+  dataManagement: {
+    deliverySites: typeof deliverySites;
+    flowStates: Readonly<Record<string, string>>;
+    pendingLabels: Readonly<Partial<Record<FlowKind, string>>>;
+    storedFlowStatusName: (kind: FlowKind, status: string) => string;
+    references: typeof flowFieldReferences;
+  };
 };

@@ -1,10 +1,13 @@
-import { derivedOrderStatuses, orderSchema, type Order, type OrderInput } from '../shared/index.js';
+import { orderSchema, type Order, type OrderInput } from '../shared/index.js';
 import { AppError, ConflictError, InputError, audit, inSavepoint, isLocalAdministrator, notFound, type Actor, type Store } from '../../core/server/index.js';
 import { lifecycleForSales } from '../../lifecycle/server/index.js';
 import { carryOrderProducts, sales, writeOrder } from './records.js';
 import { requireFlowHooks, requireOperationsHooks } from './registry.js';
 import type { FlowSalesHooks } from './sockets/sales-registry.js';
 import { ORDER_NOT_FOUND, requireTrackedOrder, trackOrders } from './tracked-orders.js';
+
+/** 由生产任务和送货单推进，普通录入只选择待确认、已确认或已取消。 */
+export const derivedOrderStatuses: readonly string[] = ['生产中', '待发货', '已发货'];
 
 type OrderEdit = { id: number; version: number; includeArchived?: boolean; actor?: Actor };
 

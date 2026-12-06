@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { MONTH_DAY_START, dateSchema } from '../../core/shared/index.js';
 import type { SpecFields } from '../../sales/shared/index.js';
 import { noteText, sumMoney } from './operations.js';
-import { priceFromE4, priceToE4, quantityString, quantityUnits, quantityText, type PriceBasis } from '../../core/shared/index.js';
+import { priceFromE4, priceToE4, quantityString, quantityText, type PriceBasis } from '../../core/shared/index.js';
 import { specLine } from './display-text.js';
 import { NO_DUE_DATE, arrivalTimeSchema } from './schedule.js';
 import { MAX_RECEIVE_ROWS, MAX_SCHEDULE_ENTRIES } from './limits.js';
@@ -32,28 +32,13 @@ export type BatchSourceLine = SpecFields & {
   receivedUnits: number;
   amount?: string | null;
 };
-/**
- * 采购单的明细带上采购单号、下单日期，数量换成数字：订货单的预览、详情、导出、到货登记都从这里取行。
- * 哪些采购单算进去（已订货的、没取消的）由调用方先挑好。
- */
 /** 采购单视图的一行：订购、已到的千分整数可能是数字或文字，这里统一换成数字 */
-type PurchaseLineView = Omit<BatchSourceLine, 'purchaseId' | 'purchaseNumber' | 'purchaseOrderDate' | 'quantityUnits' | 'receivedUnits'> & {
+type PurchaseLineFields = Omit<BatchSourceLine, 'purchaseId' | 'purchaseNumber' | 'purchaseOrderDate' | 'quantityUnits' | 'receivedUnits'> & {
   quantityUnits?: unknown;
   receivedUnits?: unknown;
 };
-export const purchaseLinesOf = (
-  purchases: readonly { id: number; number: string; orderDate: string; lines: readonly PurchaseLineView[] }[],
-): BatchSourceLine[] =>
-  purchases.flatMap((p) =>
-    p.lines.map((l) => ({
-      ...l,
-      purchaseId: p.id,
-      purchaseNumber: p.number,
-      purchaseOrderDate: p.orderDate,
-      quantityUnits: Number(l.quantityUnits),
-      receivedUnits: Number(l.receivedUnits),
-    })),
-  );
+/** 取订货单行要的采购单：单号、下单日期、明细（服务端 purchaseLinesOf 按它取行；插座按它写参数） */
+export type PurchaseLinesSource = { id: number; number: string; orderDate: string; lines: readonly PurchaseLineFields[] };
 export type ScheduleEntry = { rowKey: string; quantityUnits: number; dueDate: string | null };
 type ScheduleView = ScheduleEntry & {
   /** 这段已经到了多少（按截止日期先后扣） */
@@ -300,8 +285,6 @@ export const batchReceiveSchema = z.strictObject({
     .min(1)
     .max(MAX_RECEIVE_ROWS),
 });
-export const toScheduleEntries = (schedule: z.infer<typeof scheduleEntrySchema>[]): ScheduleEntry[] =>
-  schedule.map((s) => ({ rowKey: s.rowKey, quantityUnits: quantityUnits(s.quantity), dueDate: s.dueDate }));
 /** 订货单上“交货安排”一栏的文字 */
 export function scheduleText(row: BatchRow) {
   const parts = row.schedule.filter((s) => !s.implicit || row.schedule.length > 1);
@@ -309,49 +292,4 @@ export function scheduleText(row: BatchRow) {
   return parts
     .map((s) => (s.dueDate ? s.dueDate.slice(MONTH_DAY_START) + ' 前 ' : '其余 ') + quantityString(s.quantityUnits))
     .join('；');
-}
-/** 还没写到货安排时按采购单上的预计到货日期排：一行里各采购单的日期都一样才写上。 */
-export function defaultSchedule(lines: BatchSourceLine[], expectedDate: (purchaseId: number) => string | null | undefined): ScheduleEntry[] {
-  return batchRows(lines).flatMap((r) => {
-    const dates = new Set(r.lines.map((l) => expectedDate(l.purchaseId) || null));
-    const date = dates.size === 1 ? [...dates][0] : null;
-    return date ? [{ rowKey: r.key, quantityUnits: r.orderedUnits, dueDate: date }] : [];
-  });
-}
-
-/**
- * 今日页“今天要到”：截止日是这天、还没到齐的段，加上已过截止日还没到齐的（逾期，排在前面，再按截止日先后）。
- * batches 是还没到齐的订货单（OrderBatchService.open）；逾期按传进来的 date 算。
- */
-export function dueSegments(
-  batches: {
-    id: number;
-    number: string;
-    supplierName: string;
-    rows: { name: string; unit: string; schedule: { dueDate: string | null; remainingUnits: number }[] }[];
-  }[],
-  date: string,
-) {
-  return batches
-    .flatMap((b) =>
-      b.rows.flatMap((r) =>
-        r.schedule.flatMap((s) =>
-          s.remainingUnits > 0 && s.dueDate && s.dueDate <= date
-            ? [
-                {
-                  batchId: b.id,
-                  batchNumber: b.number,
-                  supplierName: b.supplierName,
-                  name: r.name,
-                  unit: r.unit,
-                  dueDate: s.dueDate,
-                  remainingUnits: s.remainingUnits,
-                  overdue: s.dueDate < date,
-                },
-              ]
-            : [],
-        ),
-      ),
-    )
-    .sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.dueDate.localeCompare(b.dueDate) || a.batchId - b.batchId);
 }

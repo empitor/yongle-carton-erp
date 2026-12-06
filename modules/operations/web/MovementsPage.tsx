@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import {
   matchesMovement, movementLabels, type MovementSummary, type MovementView, type StockItemView,
-  stockKind, movementListFilters,
+  stockKind,
 } from '../shared/index.js';
-import { DEFAULT_PAGE_SIZE, pageParams, presetRange, type DatePreset } from '../../core/shared/index';
-import { PageHeading, useResettingPage, DateFilter, ListToolbar, FilterRow } from '../../core/web/index';
+import { movementListFilters } from './movement-range';
+import { DEFAULT_PAGE_SIZE, pageParams, type DatePreset } from '../../core/shared/index';
+import { PageHeading, useResettingPage, DateFilter, ListToolbar, FilterRow, presetRange } from '../../core/web/index';
 import MovementRecords from './MovementRecords';
 import { loadMovements, loadStockItems } from './list-api';
 import { recordRange } from './page-state';

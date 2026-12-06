@@ -9,13 +9,14 @@ import type { Store } from '../../core/server/index.js';
 import type { Actor } from '../../core/server/index.js';
 import { AppError, exists, inSavepoint, many, one, parseStoredJson } from '../../core/server/index.js';
 import { snapshotBeforeDestructive } from '../../core/server/index.js';
-import { DEFAULT_SPEAKER, readSpeaker, type AssistantSpeaker } from '../shared/index.js';
+import { readSpeaker, type AssistantSpeaker } from '../shared/index.js';
+import { DEFAULT_SPEAKER } from './personas.js';
 import { errorMessage } from '../../core/shared/index.js';
 import type { AssistantAttachments } from './attachments.js';
 import type { chatDeleteArgs } from './tools/session.js';
-import { storedMessageSchema } from '../shared/index.js';
+import { storedMessageSchema } from './message-document.js';
 
-/** 消息 document 的结构在 modules/assistant/shared/assistant-views.ts（写入、读出、给页面都按它） */
+/** 消息 document 的结构在 message-document.ts（写入、读出、给页面都按它） */
 type MessageDocument = z.input<typeof storedMessageSchema>;
 
 /** 消息是谁说的（assistant_messages.role）、一次运行的状态（assistant_runs.state）能存的全部值，和建表里的 CHECK 一致（tests/checks/schema-constraints.test.ts 比对） */

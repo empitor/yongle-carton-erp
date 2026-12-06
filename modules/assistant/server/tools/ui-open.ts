@@ -4,7 +4,8 @@ import { requirePermission, requireSuperAdminAccount } from '../../../core/serve
 import { AppError } from '../../../core/server/index.js';
 import { financeOnlyAccount, financeOnlyPageAllowed } from '../../../core/shared/index.js';
 import { isFinancePage } from '../../../finance/shared/index.js';
-import { adminSettingsLink, navigationTargets, pageLink } from '../../shared/index.js';
+// 页面说明、别名和地址只有这里用，不在出口（为什么留在共用文件见那份开头）
+import { adminSettingsLink, navigationTargets, pageLink } from '../../shared/assistant-navigation.js';
 // 这些页面所属模块由助手使用，独立构造工具时也要登记各自的地址。
 import '../../../ai/shared/index.js';
 import '../../../import/shared/index.js';

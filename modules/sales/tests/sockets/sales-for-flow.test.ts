@@ -75,3 +75,9 @@ test('合计重算：按明细算回对不上的合计，对得上的不动', ()
     f.store.close();
   }
 });
+
+test('送货单抄订单税费：规范的照写，空着的只抄认不出的原话，都没有的不写', () => {
+  assert.deepEqual(salesForFlow.orderTaxSnapshot({ taxRate: 13, taxMode: '含税' }), { taxRate: '13', taxMode: '含税' });
+  assert.deepEqual(salesForFlow.orderTaxSnapshot({}), { taxRate: undefined, taxMode: undefined });
+  assert.equal(salesForFlow.orderTaxSnapshot({ taxText: '口径：含运费' }).taxMode?.endsWith('含运费'), true);
+});

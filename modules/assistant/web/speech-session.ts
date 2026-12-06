@@ -1,16 +1,14 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import {
-  SPEECH_SAMPLE_RATE,
-  SPEECH_MAX_SECONDS,
-  SPEECH_MIN_SECONDS,
-  SPEECH_REQUEST_TIMEOUT_MS,
-} from '../shared/index';
+import { SPEECH_SAMPLE_RATE, SPEECH_MAX_SECONDS, SPEECH_MIN_SECONDS } from '../shared/index';
 import { errorMessage } from '../../core/shared/index';
 import { browserAudioContext } from './audio-context';
 import { MicrophoneCapture } from './capture';
 import { browserCapture } from './capture-graph';
 import { speechToken, transcribe } from './assistant-api';
 import { mergeAudioChunks, resampleAudio, encodePcm16LE } from './audio';
+
+/** 浏览器等识别结果的上限 */
+const SPEECH_REQUEST_TIMEOUT_MS = 90000;
 
 /*
  * 语音输入的一次录音和识别（useAssistantSpeech 用）：开始录音、到时自动停、停下交给 DeepSeek 识别、取消。

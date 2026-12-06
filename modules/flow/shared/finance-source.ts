@@ -10,7 +10,7 @@ import { documentInfoSchema } from './flow-requests.js';
  * - 财务口径（financeSourceSchemas）：送货、到货、完工单和盘点流水里财务点名读的几项，每项的结构从业务的严格结构里取。
  *   财务事件快照的 doc 只存它（加上单号），读快照、生成凭证、“改了什么”、成本和发票都只读这几项。
  * - 栏目归类（financeFieldClasses）：单据每一层（表头、明细、到货明细的纸板资料、完工领料）的每个栏目都归一类，
- *   业务多一个栏目缺键、改名多键，都编译不过。归“说明”的是“编辑”能改的说明和备注（documentInfoFields 从这里取），改了不动财务。
+ *   业务多一个栏目缺键、改名多键，都编译不过。归“说明”的是“编辑”能改的说明和备注（modules/flow/server/correction/document-info.ts 的 documentInfoFields 从这里取），改了不动财务。
  * - 算进来源指纹的内容（fingerprintRules、financeFingerprint）：归“算”的栏目，按财务口径的名字取出来。
  *   改名表的键是业务的栏目名、值是财务口径的名字，键必须正好是归类表里归“算”的那些（多了、少了都编译不过）；
  *   业务改栏目名只改这张表的键，财务口径的名字不变，库里存的来源指纹也不变。
@@ -177,18 +177,6 @@ export const financeFieldClasses = {
   arrival: { doc: DocClasses<FlowDocuments['arrival']>; lines: Classes<Line<'arrival'>>; item: Classes<Line<'arrival'>['item']> };
   production: { doc: DocClasses<FlowDocuments['production']>; materials: Classes<FlowDocuments['production']['materials'][number]> };
   stock: { doc: Classes<FinanceSource<'stock'>> };
-};
-
-type Layer = Readonly<Record<string, FieldClass>>;
-const keysWhere = (layer: Layer, keep: (c: FieldClass) => boolean) => Object.keys(layer).filter((key) => keep(layer[key]));
-
-const isInfoField = (key: string): key is InfoField => key !== 'expectedVersion' && Object.hasOwn(documentInfoSchema.shape, key);
-const infoFieldsOf = (layer: Layer) => keysWhere(layer, (c) => c === 'info').filter(isInfoField);
-/** 每种已生效单据能改的说明字段：表头归“说明”的那些（说明编辑和数据管理按它判断一次修改是不是只改说明） */
-export const documentInfoFields = {
-  arrival: infoFieldsOf(financeFieldClasses.arrival.doc),
-  delivery: infoFieldsOf(financeFieldClasses.delivery.doc),
-  production: infoFieldsOf(financeFieldClasses.production.doc),
 };
 
 /** 一层归“算”的栏目的改名表：键是业务的栏目名（正好是归类表这一层归“算”的那些，多了少了都编译不过），值是财务口径的名字 */

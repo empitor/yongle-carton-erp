@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { orderSchema } from '../../modules/sales/shared/index.js';
 import { today } from '../../modules/core/shared/index.js';
-import { flowDocumentSchema, flowStatusText, selectedStockUnits } from '../../modules/flow/shared/index.js';
+import { flowDocumentSchema, flowStatusText } from '../../modules/flow/shared/index.js';
 import { Store, parseStoredJson } from '../../modules/core/server/index.js';
 import { databaseSnapshot } from '../../modules/core/tests/core-support-fixture.js';
 import { flowDocumentRow } from '../../modules/flow/tests/flow-changes-fixture.js';
@@ -279,9 +279,4 @@ test('库存不够、同一种成品几张订单合计超过库存时预览就�
   } finally {
     f.store.close();
   }
-});
-
-test('送货单里选的同一个库存品按数量合计；数量写错的算不出', () => {
-  assert.equal(selectedStockUnits([{ stockId: 1, quantity: '1.5' }, { stockId: 1, quantity: '2' }], 1), 3500);
-  assert.equal(selectedStockUnits([{ stockId: 1, quantity: 'abc' }], 1), null);
 });

@@ -15,9 +15,13 @@ import { AssistantAccountSettings } from './account-settings.js';
 import { AssistantMemory } from './memory-store.js';
 import { moveMemoriesIntoStore } from './memory-move.js';
 import { asJson } from './json-view.js';
-import { pluginSettingBody, toolParametersSchema, toolSettingBody, type PluginsView, type ToolsView } from '../shared/index.js';
+import { pluginSettingBody, toolSettingBody, type PluginsView, type ToolsView } from '../shared/index.js';
+import { toolParametersShape, type ToolParameters } from '../shared/assistant-views.js';
 import { memoryExecutors } from './tools/memory.js';
 import type { CheckedCall } from './tools/context.js';
+
+/** 校验用 toolParametersShape，交出去的是原来那个对象：字段先后不变，发给模型的工具定义逐字节不变 */
+const toolParametersSchema = z.custom<ToolParameters>((v) => toolParametersShape.safeParse(v).success, '不是参数结构');
 
 export type ToolKind = 'read' | 'business' | 'workflow';
 /** 按类别执行工具的函数（对话层给的）：拿到的调用已经按工具的结构校验过（基础 toolKit 的 CheckedCall，助手绑好上下文的在 tools/context.ts） */

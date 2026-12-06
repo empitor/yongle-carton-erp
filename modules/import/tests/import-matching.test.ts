@@ -1,14 +1,15 @@
 // 识别导入的对应和正式导入走流程：编辑后选择按项失效、刷新保留、预览只复用已有档案、相近产品要人确认、归档的不能导。
 // 候选规则本身在 import-candidates.test.ts。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
-import { emptyImportMapping, productCandidatesForLine } from '../shared/index.js';
+import { productCandidatesForLine } from '../shared/index.js';
+import { emptyImportMapping } from '../web/empty-mapping.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { customerSchema, productSchema } from '../../sales/shared/index.js';
 import { lineFields, type LineField, type OrderDraft } from '../shared/index.js';
-import { draftFromForm, orderFormSchema } from '../shared/index.js';
+import { draftFromForm, orderFormSchema } from '../server/order-form.js';
 import { matchDraft } from '../server/matching.js';
 import { standardOrderDraft } from '../server/standard-order.js';
 import { testImports } from '../../../tests/support/order-import-fixture.js';

@@ -16,8 +16,9 @@ import { orderSchema } from '../../modules/sales/shared/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { monthsBefore } from '../../modules/core/shared/index.js';
 import {
-  movementFilterSchema, type StockItemBaseView, movementListFilters,
+  movementFilterSchema,
 } from '../../modules/operations/shared/index.js';
+import { movementListFilters, type StockItemBaseView } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { Pagination, TableRegion } from '../../modules/core/web/index.js';
 import { toolsOf } from '../support/assistant-fixture.js';
 import { operationsForAdmin } from '../../modules/operations/server/index.js';

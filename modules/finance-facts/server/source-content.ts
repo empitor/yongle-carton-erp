@@ -4,7 +4,7 @@ import {
   arrivalLineValue, deliveryLineValue, financeFingerprint, financeSourceSchemas, flowDocumentSchema, toFinanceSource,
 } from '../../flow/shared/index.js';
 import { priceText, sizeText } from '../../operations/shared/index.js';
-import { financeSources } from '../shared/index.js';
+import { financeSources } from '../shared/source-kinds.js';
 import { parseStoredJson } from '../../core/server/index.js';
 import type { PricedSourceKind, RawSource, SnapshotDocument, SnapshotLine } from './sockets/finance-facts.js';
 

@@ -1,11 +1,23 @@
 import { deliveryCandidates, type FlowDocView } from '../shared/index.js';
 import { sizeText } from '../../operations/shared/index.js';
-import { quantityString } from '../../core/shared/index';
+import { quantityString, quantityUnits } from '../../core/shared/index';
 import type { CatalogLists } from './lookups-api';
 
 /* 送货单“送哪些货”里一种成品的说法和新加一行：勾选列表和明细行共用。 */
 
 type DeliveryDoc = FlowDocView<'delivery'>;
+/** 送货单里选的同一个库存品一共送多少（千分整数）；有一行数量写错就算不出，回 null */
+export function selectedStockUnits(lines: readonly { stockId?: number | null; quantity?: unknown }[], stockId: number) {
+  let total = 0;
+  for (const line of lines.filter((l) => l.stockId === stockId)) {
+    try {
+      total += quantityUnits(String(line.quantity));
+    } catch {
+      return null;
+    }
+  }
+  return total;
+}
 /** 编辑窗里送货单的一行：换了客户、新勾的成品还没挂上订单明细时订单是 null */
 export type DeliveryEditLine = Omit<DeliveryDoc['lines'][number], 'orderId' | 'orderLineId'> & {
   orderId: number | null;

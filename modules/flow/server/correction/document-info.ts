@@ -3,7 +3,8 @@ import { flowEntity, flowKinds, type FlowKind } from '../../shared/index.js';
 import { z } from 'zod';
 import { type Actor, type Store } from '../../../core/server/index.js';
 import { AppError, audit, inSavepoint, one, requirePermission } from '../../../core/server/index.js';
-import { documentInfoFields, documentInfoSchema, flowDocNames } from '../../shared/index.js';
+import { documentInfoSchema, flowDocNames } from '../../shared/index.js';
+import { financeFieldClasses } from '../../shared/finance-source.js';
 import { pendingLabels } from '../../shared/physical-flow.js';
 import { writeFlowDocument } from '../documents/document-store.js';
 import { get, storedDocument } from '../documents/read.js';
@@ -22,7 +23,17 @@ const infoFields = documentInfoSchema.keyof().options.filter((k): k is Field => 
 /** 这张单据现在的种类、单号、状态、版本 */
 const headRow = rows.flow_documents.pick({ number: true, status: true, version: true }).extend({ kind: z.enum(flowKinds) });
 
-/** 每种已生效单据能改的说明字段：单据表头归“说明”的那些（modules/flow/shared/finance-source.ts），生产任务没有 */
+const isInfoField = (key: string): key is Field => key !== 'expectedVersion' && Object.hasOwn(documentInfoSchema.shape, key);
+const infoFieldsOf = (layer: Readonly<Record<string, string>>) => Object.keys(layer).filter((key) => layer[key] === 'info').filter(isInfoField);
+/**
+ * 每种已生效单据能改的说明字段：单据表头归“说明”的那些（栏目归类在 modules/flow/shared/finance-source.ts），生产任务没有；
+ * 说明编辑和数据管理（经插座 flowForAdmin）按它判断一次修改是不是只改说明
+ */
+export const documentInfoFields = {
+  arrival: infoFieldsOf(financeFieldClasses.arrival.doc),
+  delivery: infoFieldsOf(financeFieldClasses.delivery.doc),
+  production: infoFieldsOf(financeFieldClasses.production.doc),
+};
 const editable: Partial<Record<FlowKind, readonly Field[]>> = documentInfoFields;
 const labels: Record<Field, string> = { notes: '备注', actualTime: '时间', address: '地址', contact: '联系人', phone: '联系方式', operator: '操作人' };
 /** 库里没写过的说明按空算：时间是 null，别的是空字符串 */

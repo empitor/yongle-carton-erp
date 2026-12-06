@@ -1,6 +1,5 @@
 import { useEffect, useRef, type ComponentProps } from 'react';
-import { pageHref, pageTitle } from '../../core/shared/index';
-import { financePageIds } from '../shared/index';
+import { pageHref, pageTitle, pagesInGroup } from '../../core/shared/index';
 import { ErrorBoundary } from '../../core/web/index';
 import OverviewPage from './overview/OverviewPage';
 import FlowLedgerPage from './flow/FlowLedgerPage';
@@ -27,7 +26,7 @@ function FinanceNav({ page }: { page: string }) {
   return (
     <nav className="fin-nav" aria-label="财务页面">
       <div className="fin-nav-track" ref={track}>
-        {financePageIds.map((key) => (
+        {pagesInGroup('财务').map((key) => (
           <a
             key={key}
             href={pageHref(key)}

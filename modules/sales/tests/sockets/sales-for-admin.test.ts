@@ -89,3 +89,14 @@ test('按发货进度、范围、状态筛订单：取值和判断与页面订�
   assert.equal(salesForAdmin.orderInRange(cancelled, { start: '2026-02-01' }), false, '早于起始日');
   assert.equal(salesForAdmin.orderInRange({ orderDate: '2026-01-05', status: '生产中' } as const, { view: 'current', start: '2026-02-01', retainPending: true }), true, '没办完的留着');
 });
+
+test('改产品价格的补丁：清空精确价存成没定价，按分改去掉旧精确价，没动价格不带', () => {
+  const priced = { priceCents: 150, priceExact: '1.5' };
+  assert.deepEqual(salesForAdmin.productPricePatch({ priceExact: null }, priced), { priceExact: undefined, priceCents: 0 });
+  assert.deepEqual(salesForAdmin.productPricePatch({ priceCents: 200 }, priced), { priceExact: undefined });
+  assert.deepEqual(salesForAdmin.productPricePatch({ name: '虚构纸箱' }, priced), {});
+  const keys = { exact: 'priceExact', cents: 'priceCents' };
+  assert.equal(salesForAdmin.priceEdit({ priceExact: '' }, priced, keys), 'clear');
+  assert.equal(salesForAdmin.priceEdit({ priceCents: 200 }, priced, keys), 'cents');
+  assert.equal(salesForAdmin.priceEdit({ priceExact: '2' }, priced, keys), 'keep');
+});

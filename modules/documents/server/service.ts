@@ -5,12 +5,9 @@ import { AppError, audit, inSavepoint, requirePermission } from '../../core/serv
 import { flowForDocuments } from '../../flow/server/index.js';
 import { operationsForDocuments } from '../../operations/server/index.js';
 import { flowEntity } from '../../flow/shared/index.js';
-import { toScheduleEntries } from '../../operations/shared/index.js';
 import { today } from '../../core/shared/index.js';
 import {
   batchPreviewSchema,
-  docField,
-  docFieldKey,
   documentExportSchema,
   previewFileSchema,
   type BusinessForm,
@@ -18,6 +15,7 @@ import {
   type DocumentExportStatus,
   type DocumentKind,
 } from '../shared/index.js';
+import { docField, docFieldKey } from './apply-template.js';
 import { deliveryForm } from './delivery-form.js';
 import {
   checkBeforeRender,
@@ -88,7 +86,7 @@ export class BusinessDocuments {
     return templated(
       this.store,
       'purchase',
-      purchaseForm(this.store, v.purchaseIds, v.schedule ? toScheduleEntries(v.schedule) : undefined),
+      purchaseForm(this.store, v.purchaseIds, v.schedule ? operationsForDocuments.toScheduleEntries(v.schedule) : undefined),
       v.templateId,
     ).form;
   }
@@ -133,7 +131,7 @@ export class BusinessDocuments {
     if (v.kind === 'delivery')
       return { kind: 'delivery', ...this.form('delivery', v.id, v.templateId, { shipping: v.markShipped, shipDate }) };
     const ids = requestedPurchases(v).map((p) => p.id),
-      raw = purchaseForm(this.store, ids, v.schedule ? toScheduleEntries(v.schedule) : undefined);
+      raw = purchaseForm(this.store, ids, v.schedule ? operationsForDocuments.toScheduleEntries(v.schedule) : undefined);
     return { kind: 'purchase', ...templated(this.store, 'purchase', raw, v.templateId) };
   }
   /** 存导出记录、占订货单号、记审计（一个保存点里） */

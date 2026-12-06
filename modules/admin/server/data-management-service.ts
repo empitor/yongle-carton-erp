@@ -4,7 +4,7 @@ import type { Store } from '../../core/server/index.js';
 import type { Actor } from '../../core/server/index.js';
 import { requireLocalAdministrator, registries } from '../../core/server/index.js';
 import { flowEntity } from '../../flow/shared/index.js';
-import { productPricePatch } from '../../sales/shared/index.js';
+import { salesForAdmin } from '../../sales/server/index.js';
 import { isRecord, today } from '../../core/shared/index.js';
 import { dataManagementTemplate, managementSchemas } from '../shared/index.js';
 import { audit, viaEntry } from '../../core/server/index.js';
@@ -228,7 +228,7 @@ export class DataManagementService {
     }
     throw new AppError('该模块不支持此操作。');
   }
-  /** 改一条：补丁盖到编辑窗内容上；改价先按 modules/core/shared/precision.ts 的 priceEdit 判断补丁的意思，再交给保存（chosenExact 同一套规则） */
+  /** 改一条：补丁盖到编辑窗内容上；改价先按 modules/sales/server/price-edit.ts 的 priceEdit 判断补丁的意思，再交给保存（chosenExact 同一套规则） */
   private update({ v, actor, origin }: Run, item: Item, selected: Selected) {
     const before = selected.record,
       input = selected.input;
@@ -236,7 +236,7 @@ export class DataManagementService {
     // 产品的记录才有参考单价（priceCents）
     const price =
       v.module === 'products' && 'priceCents' in before
-        ? productPricePatch(patch, before, wholeRecordWithout(patch, input, 'priceExact'))
+        ? salesForAdmin.productPricePatch(patch, before, wholeRecordWithout(patch, input, 'priceExact'))
         : {};
     const lines =
       v.module === 'orders' && Array.isArray(patch.lines)

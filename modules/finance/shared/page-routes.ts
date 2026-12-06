@@ -53,5 +53,3 @@ pageRegistry.register(financePages);
 
 export type FinancePageId = keyof typeof financePages;
 export const isFinancePage = (id: string): id is FinancePageId => Object.hasOwn(financePages, id);
-/** 财务的几页：导航和财务页签按登记表顺序派生，只定义一处 */
-export const financePageIds: readonly FinancePageId[] = Object.keys(financePages).filter(isFinancePage);

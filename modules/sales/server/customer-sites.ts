@@ -1,7 +1,10 @@
 import { rows } from '../schema/rows.js';
 import { looseKey } from '../../core/shared/index.js';
-import { DEFAULT_SITE_NAME, type CustomerInput, type CustomerSite, type CustomerSiteInput } from '../shared/index.js';
+import type { CustomerInput, CustomerSite, CustomerSiteInput } from '../shared/index.js';
 import { InputError, many, type Store } from '../../core/server/index.js';
+
+/** 老客户只有一套联系信息、没建厂区时，补出来的那个默认厂区的名字 */
+export const DEFAULT_SITE_NAME = '默认厂区';
 
 /** 一批客户的厂区，一次查齐。非默认厂区保持建档顺序。 */
 export function customerSites(store: Store, customerIds: readonly number[]) {

@@ -4,7 +4,6 @@ import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError, audit, inSavepoint, many, nextAutoId, one, onceByRequest, operationRequest, requirePermission, requireSuperModeFor } from '../../../core/server/index.js';
 import { purchaseReturnSchema, purchaseReturnViewSchema, returnReversalSchema, type ReturnableLine } from '../../shared/index.js';
 import { UNITS_PER_QUANTITY, quantityString, quantityUnits, today } from '../../../core/shared/index.js';
-import { MAX_STOCK_UNITS } from '../../../operations/shared/index.js';
 import { operationsReads, operationsForFlow, stockLedger } from '../../../operations/server/index.js';
 import {
   arrivalPurchaseIds,
@@ -127,7 +126,7 @@ export class PurchaseReturns {
     const before = this.ops.balance(m.stockId),
       after = before + m.delta;
     if (after < 0) fail('库存不足，不能退这么多：退货会让库存变成负数。', 409);
-    if (!Number.isSafeInteger(after) || after > MAX_STOCK_UNITS) fail('库存数量超出可保存范围。', 409);
+    if (!Number.isSafeInteger(after) || after > stockLedger.maxUnits) fail('库存数量超出可保存范围。', 409);
     insertMovement(this.store, {
       stockId: m.stockId,
       action: m.delta < 0 ? 'out' : 'in',

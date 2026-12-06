@@ -1,6 +1,6 @@
-import { docField, type BusinessForm, type DocumentTemplate } from '../shared/index.js';
+import type { BusinessForm, DocumentTemplate } from '../shared/index.js';
 import { displayAmount } from '../../core/shared/index.js';
-import { applyDocumentTemplate } from './apply-template.js';
+import { applyDocumentTemplate, docField } from './apply-template.js';
 /** 纯展示样张，无业务ID、不创建订单、不使用真实库记录。 */
 export function sampleDocument(template: DocumentTemplate): BusinessForm {
   const purchase = template.kind === 'purchase';

@@ -7,8 +7,11 @@ import { AppError } from '../../../core/server/index.js';
 import { peekSequence, takeSequence } from '../../../core/server/index.js';
 import { quantityString } from '../../../core/shared/index.js';
 import { today } from '../../../core/shared/index.js';
-import { batchProgress, batchRowKey, batchRows, batchScheduleSchema, defaultSchedule, purchaseLinesOf, toScheduleEntries, type BatchSourceLine, type ScheduleEntry } from '../../shared/index.js';
-import type { OrderBatchBaseView, OrderBatchDraft, PurchaseRowView, purchaseBusinessStatuses } from '../../shared/index.js';
+import { batchProgress, batchRowKey, batchRows, batchScheduleSchema, type BatchSourceLine, type ScheduleEntry } from '../../shared/index.js';
+import type { OrderBatchDraft, PurchaseRowView, purchaseBusinessStatuses } from '../../shared/index.js';
+import type { OrderBatchBaseView } from '../../shared/operations-views.js';
+import type { PurchaseLinesSource } from '../../shared/order-batch.js';
+import { defaultSchedule, purchaseLinesOf, toScheduleEntries } from './schedule.js';
 import { OperationsRepository } from '../ledger/repository.js';
 import { batchScheduleText, readBatchSchedule } from './batch-schedule.js';
 import { readPurchaseLineDocument } from '../ledger/ledger.js';
@@ -19,7 +22,7 @@ const fail = (message: string, status = 400): never => {
 };
 
 /** 订货单上的行从哪些采购单取：采购单号、下单日期、明细，加上算不算待到货要看的状态和归档 */
-type SourcePurchase = Parameters<typeof purchaseLinesOf>[0][number] & { baseStatus: string; archived: boolean };
+type SourcePurchase = PurchaseLinesSource & { baseStatus: string; archived: boolean };
 
 const memberRow = rows.order_batch_purchases.pick({ batch_id: true, purchase_id: true });
 /** 还没到齐的订货单（open）：编号、单号和到货安排（先核对读得出来再组装） */

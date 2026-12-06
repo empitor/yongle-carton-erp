@@ -13,8 +13,6 @@ export const roundingPolicyLabels: Record<(typeof roundingPolicies)[number], str
   'half-up-cent': '明确采用整单四舍五入到分',
 };
 export const statuses = ['待确认', '已确认', '生产中', '待发货', '已发货', '已取消'] as const;
-/** 由生产任务和送货单推进，普通录入只选择待确认、已确认或已取消。 */
-export const derivedOrderStatuses: readonly string[] = ['生产中', '待发货', '已发货'];
 /** 页面上看到和筛选用的状态。“部分发货”不存库，由发货进度派生。 */
 export const displayOrderStatuses = ['待确认', '已确认', '生产中', '待发货', '部分发货', '已发货', '已取消'] as const;
 type OrderStatus = (typeof statuses)[number];
@@ -86,7 +84,6 @@ const optionalDate = z.preprocess(
 );
 /** 客户名称最多多少字（schema 和客户编辑窗共用） */
 export const CUSTOMER_NAME_MAX = 100;
-export const DEFAULT_SITE_NAME = '默认厂区';
 export const customerSiteInputSchema = z.object({
   id: chosenId('厂区').optional(),
   name: textRules.text(CUSTOMER_NAME_MAX).min(1, '请填写厂区名称'),
@@ -251,5 +248,4 @@ export type Product = ProductInput & {
   createdAt: string;
   updatedAt: string;
 };
-export const totalCost = (cost: Cost | null) =>
-  cost === null ? null : cost.material + cost.processing + cost.waste + cost.other;
+

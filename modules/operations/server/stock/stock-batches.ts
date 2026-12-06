@@ -2,7 +2,9 @@ import { rows } from '../../schema/rows.js';
 import { AppError, many, one, parseStoredJson, type Store } from '../../../core/server/index.js';
 import { salesReads } from '../../../sales/server/index.js';
 import { quantityString, quantityUnits } from '../../../core/shared/index.js';
-import { isFlowMovementSource, movementSource, stockBatches, type StockBatchesResponse, type StockBatchView } from '../../shared/index.js';
+import { movementSource, type StockBatchesResponse, type StockBatchView } from '../../shared/index.js';
+import { isFlowMovementSource } from './flow-source.js';
+import { stockBatches } from './batch-split.js';
 import { readStockDocument } from '../ledger/stock-document.js';
 import { requireFlowHooks, type ProductionFact } from '../registry.js';
 
@@ -14,7 +16,7 @@ import { requireFlowHooks, type ProductionFact } from '../registry.js';
 const RECENT_DEPLETED = 20;
 
 type Entry = ReturnType<typeof stockBatches>['entries'][number];
-/** 推算批次用的一笔流水（modules/operations/shared/stock-batches.ts 的 BatchMovement），加上其他入库显示的备注和登记人 */
+/** 推算批次用的一笔流水（batch-split.ts 的 BatchMovement），加上其他入库显示的备注和登记人 */
 type Movement = {
   id: string;
   seq: number;
@@ -71,7 +73,7 @@ function movementsOf(store: Store, stockId: number) {
 
 /**
  * 删单据选“库存不动”时流水来源被改成系统维护（modules/flow/server/deletion.ts），改写前的来源在修订记录的 before_document 里。
- * 只在有这种流水时查一次，按编号集合取，每条取最后一次“改写前还挂着单据”的那条修订。只用来配对冲销，见 modules/operations/shared/stock-batches.ts
+ * 只在有这种流水时查一次，按编号集合取，每条取最后一次“改写前还挂着单据”的那条修订。只用来配对冲销，见 batch-split.ts
  */
 function restoreSources(store: Store, movements: Movement[]) {
   const maintained = movements.filter((m) => m.sourceKind === movementSource.maintenance);

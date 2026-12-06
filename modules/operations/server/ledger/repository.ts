@@ -5,9 +5,10 @@ import { salesReads } from '../../../sales/server/index.js';
 import { type Store } from '../../../core/server/index.js';
 import { AppError, many, one, storedData } from '../../../core/server/index.js';
 import {
-  type MovementFilters, type PurchaseRowView, type StockItemBaseView, type Supplier,
+  type MovementFilters, type PurchaseRowView, type Supplier,
   type SupplierView, type purchaseBusinessStatuses, stockKind,
 } from '../../shared/index.js';
+import type { StockItemBaseView } from '../../shared/operations-views.js';
 import { quantityString } from '../../../core/shared/index.js';
 import { MovementQueries, type MovementSlice } from './movements.js';
 import { assemblePurchases, purchaseHeads, purchaseScope } from './purchase-rows.js';

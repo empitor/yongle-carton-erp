@@ -1,7 +1,8 @@
 // 一轮对话里给页面看的过程（照 DeepSeek Harness 的体验）：状态行上正在跑的命令叫什么（tool 事件的 label）、
 // 模型调命令前先说的那段话（said 事件，收尾存进回复的 interim）、联网搜到和读过的网页（收尾存进回复的 sources）。
 // 只记下、只给页面看：不改发给模型的对话，也不改模型的话。
-import { isWebLink, speakerForTools, type InterimSaid, type WebSource } from '../../shared/index.js';
+import { isWebLink, type InterimSaid, type WebSource } from '../../shared/index.js';
+import { speakerForTools } from '../personas.js';
 import { WEB_SEARCH } from '../tools/web.js';
 import { searchHits, withoutFragment } from './external-content.js';
 import { field } from './result-fields.js';

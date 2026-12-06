@@ -1,4 +1,4 @@
-// 成品库存按“每次完工”分批（modules/operations/server/stock/stock-batches.ts、modules/operations/shared/stock-batches.ts）：批次怎么算、估计还剩多少、批量取数。
+// 成品库存按“每次完工”分批（modules/operations/server/stock/stock-batches.ts、modules/operations/server/stock/batch-split.ts）：批次怎么算、估计还剩多少、批量取数。
 // 批次备注、批次接口在 document-info.test.ts。数据全是虚构的，库在内存里。
 import { sales, saveBusinessRecord } from '../../sales/server/index.js';
 import { mock, test } from 'node:test';
@@ -6,8 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { flowFixture, clerk, localAdmin } from '../../../tests/support/flow-fixture.js';
 import { documentCorrections } from '../../flow/server/index.js';
-import { stockBatches } from '../shared/index.js';
-import type { BatchMovement } from '../shared/stock-batches.js';
+import { stockBatches, type BatchMovement } from '../server/stock/batch-split.js';
 import { DatabaseMaintenanceService } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 
 import type { Order } from '../../sales/shared/index.js';

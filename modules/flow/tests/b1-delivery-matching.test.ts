@@ -1,9 +1,10 @@
-// 按库存排送货（modules/flow/shared/warehouse-delivery.ts）与领用净量计算（modules/flow/web/quantity.ts）。
+// 按库存排送货（modules/flow/shared/warehouse-delivery.ts）、送货单里同一库存品的合计（modules/flow/web/delivery-stock.ts）与领用净量计算（modules/flow/web/quantity.ts）。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { trackOrders } from '../../sales/tests/sales-support-fixture.js';
 import { deliveryBlockers, deliveryCandidates } from '../shared/index.js';
 import { planStockDelivery } from '../shared/warehouse-delivery.js';
+import { selectedStockUnits } from '../web/delivery-stock.js';
 import { netQuantity } from '../web/quantity.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
@@ -38,6 +39,11 @@ test('订单没写单位就是“只”：读出来是只，直接能排送货�
   } finally {
     store.close();
   }
+});
+
+test('送货单里选的同一个库存品按数量合计；数量写错的算不出', () => {
+  assert.equal(selectedStockUnits([{ stockId: 1, quantity: '1.5' }, { stockId: 1, quantity: '2' }], 1), 3500);
+  assert.equal(selectedStockUnits([{ stockId: 1, quantity: 'abc' }], 1), null);
 });
 
 test('领用减退料：直接调用', () => {

@@ -1,5 +1,5 @@
 import { stockByProduct, operationsSharedForFlow } from '../../operations/shared/index.js';
-import { quantityString, quantityUnits, safeUnits } from '../../core/shared/index.js';
+import { quantityString, safeUnits } from '../../core/shared/index.js';
 import {
   type TrackedOrder, normalizeDimensionUnit, effectiveOrder, deliverableOrder, closedOrder,
   salesSharedForFlow, sameSpecification,
@@ -89,17 +89,6 @@ export function deliveryCandidates<L extends OrderLineFacts>(
         )
         .map((line) => ({ orderId: o.id, orderLineId: line.id, orderNumber: o.number, ...line })),
     );
-}
-export function selectedStockUnits(lines: readonly { stockId?: number | null; quantity?: unknown }[], stockId: number) {
-  let total = 0;
-  for (const line of lines.filter((l) => l.stockId === stockId)) {
-    try {
-      total += quantityUnits(String(line.quantity));
-    } catch {
-      return null;
-    }
-  }
-  return total;
 }
 /**
  * 每条订单明细已经排在待送货单上的数量（千分整数）。可用库存已经扣掉了待送货单占的货，

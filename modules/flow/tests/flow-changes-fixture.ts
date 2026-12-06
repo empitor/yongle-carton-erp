@@ -6,9 +6,13 @@ import { z } from 'zod';
 import type { Actor, DeletionContext, Store } from '../../core/server/index.js';
 import { deletionOps, many, nextAutoId, one } from '../../core/server/index.js';
 import '../server/index.js';
-import { flowColumns, syncTaskProgress, writeFlowDocument } from '../server/documents/document-store.js';
+import { flowColumns, flowDocumentContent, syncTaskProgress, writeFlowDocument } from '../server/documents/document-store.js';
+/** 按视图改好的单据取回单据内容（只有服务端用，不在出口）：别的模块的测试按它算财务来源指纹 */
+export { flowDocumentOfView } from '../shared/flow-document.js';
 import { documentOf, storedDocument } from '../server/documents/read.js';
-import { flowDocumentContent, flowDocumentSchema, type FlowKind } from '../shared/index.js';
+import { flowDocumentSchema, type FlowKind } from '../shared/index.js';
+// 写进库里的单据内容（别的模块的测试按它算财务来源指纹）
+export { flowDocumentContent } from '../server/documents/document-store.js';
 import { rows } from '../../../tests/support/table-rows.js';
 
 /** 造单据时内容里决定镜像列的几项（计划日、送达、订货单、更正关系；单据表的镜像列由 flowColumns 从这些算） */

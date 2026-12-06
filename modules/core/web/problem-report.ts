@@ -1,6 +1,8 @@
 import { listen, readNotice } from './events';
 import { textField } from './read-body';
-import { MINUTE_MS } from '../shared/index';
+import { MINUTE_MS, PROBLEM_TEXT, type DiagnosticsApi, type pageProblemsSchema } from '../shared/index';
+import { apiMethods } from '../shared/api-table.js';
+import type { z } from 'zod';
 
 /**
  * 页面上的问题上报给服务端（POST /api/diagnostics/page-problems，存进最近出错，标明来自页面），助手和管理员排查时能看到：
@@ -16,13 +18,15 @@ export type PageProblem = {
   method?: string;
   path?: string;
 };
-type Sent = PageProblem & { page: string };
+/** 发给服务端的一条（形状和上限照接口表 modules/core/shared/diagnostics-api.ts） */
+type Sent = z.input<typeof pageProblemsSchema>['problems'][number];
+type Method = (typeof apiMethods)[number];
+const isMethod = (m: string): m is Method => apiMethods.some((a) => a === m);
 
 const ENDPOINT = '/api/diagnostics/page-problems';
 const BATCH = 10;
 const PER_MINUTE = 20;
 const SAME_WITHIN = MINUTE_MS;
-const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 const firstLine = (text: string, max: number) => {
   const line = String(text ?? '').split('\n')[0].trim();
   return line.length > max ? line.slice(0, max - 1) + '…' : line;
@@ -62,13 +66,14 @@ export function createProblemReporter(options: {
   return (problem: PageProblem) => {
     if (problem.path?.startsWith(ENDPOINT) || problem.status === 401) return;
     const t = now(),
+      method = problem.method?.toUpperCase(),
       item: Sent = {
         kind: problem.kind,
-        message: firstLine(problem.message, 500),
+        message: firstLine(problem.message, PROBLEM_TEXT.message),
         ...(problem.status !== undefined ? { status: problem.status } : {}),
-        ...(problem.method && methods.includes(problem.method.toUpperCase()) ? { method: problem.method.toUpperCase() } : {}),
-        ...(problem.path ? { path: firstLine(problem.path.split('?')[0], 300) } : {}),
-        page: firstLine(page(), 200),
+        ...(method && isMethod(method) ? { method } : {}),
+        ...(problem.path ? { path: firstLine(problem.path.split('?')[0], PROBLEM_TEXT.path) } : {}),
+        page: firstLine(page(), PROBLEM_TEXT.page),
       };
     const key = [item.kind, item.status, item.path, item.message].join('|');
     if (t - (recent.get(key) ?? -Infinity) < SAME_WITHIN) return;
@@ -110,7 +115,7 @@ export function startProblemReports(token: () => string | null) {
         method: 'POST',
         keepalive: true,
         headers: { 'Content-Type': 'application/json', 'X-ERP-Auth-Token': credential },
-        body: JSON.stringify({ problems }),
+        body: JSON.stringify({ problems } satisfies DiagnosticsApi['POST /diagnostics/page-problems']['body']),
       }).catch(() => {
         // 上报自己失败了什么都不做（见文件开头）：不重试、不提示、不再上报，绝不影响页面
       });

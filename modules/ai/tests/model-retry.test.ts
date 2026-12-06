@@ -1,7 +1,7 @@
 // 模型输出不合格时的重试策略（modules/ai/server/model-retry.ts）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { orderFormSchema } from '../../import/shared/index.js';
+import { orderFormSchema } from '../../import/tests/import-support-fixture.js';
 import { isBadModelOutput, retryBadModelOutput } from '../server/model-retry.js';
 import { AiConnectionError } from '../server/errors.js';
 import { AppError } from '../../core/server/index.js';

@@ -5,12 +5,11 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { ImportManager, importForApp } from '../../modules/import/server/index.js';
 import { PromptPresetManager } from '../../modules/ai/tests/ai-support-fixture.js';
-import { defaultPromptPreset, supplierDefaultPreset } from '../../modules/import/tests/import-support-fixture.js';
+import { defaultPromptPreset, draftFromForm, orderFormSchema, supplierDefaultPreset } from '../../modules/import/tests/import-support-fixture.js';
 type WorkspaceOptions = ConstructorParameters<typeof ImportManager>[0];
 import { Store } from '../../modules/core/server/index.js';
 import type { AiSettingsManager } from '../../modules/ai/tests/ai-support-fixture.js';
 import type { OrderDraft } from '../../modules/import/shared/index.js';
-import { draftFromForm, orderFormSchema } from '../../modules/import/shared/index.js';
 import { xlsxFixture } from './import-fixtures.js';
 import { fakeAiSettings, type FakeChat } from './fake-deepseek.js';
 

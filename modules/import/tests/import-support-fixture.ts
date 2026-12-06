@@ -10,6 +10,10 @@ export { defaultPromptPreset } from '../server/default-prompts/sales-order.js';
 export { supplierDefaultPreset } from '../server/default-prompts/supplier-delivery.js';
 /** 识别导入按客户名找客户（只剩本模块用，不在出口）：跨模块测试核对“认得出哪位客户”用 */
 export { resolveImportCustomer } from '../server/customer-resolution.js';
+/** 订单识别的表（只有服务端用，不在出口）：跨模块测试拿它造识别结果、造模型交回不合格的表 */
+export { draftFromForm, orderFormSchema } from '../server/order-form.js';
+/** 识别结果页的对照起点（只有页面用，不在出口）：跨模块测试拿它造客户、产品对照 */
+export { emptyImportMapping } from '../web/empty-mapping.js';
 
 /** 导入记录里删除测试要看的：永久删除时记下的是哪次删除、谁删的（别的键原样留着） */
 const markedReceipt = z.looseObject({

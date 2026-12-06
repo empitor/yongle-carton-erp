@@ -1,5 +1,6 @@
 import { operationsSharedForFlow } from '../../../operations/shared/index.js';
-import { orderTaxSnapshot, type Order, type Product } from '../../../sales/shared/index.js';
+import type { Order, Product } from '../../../sales/shared/index.js';
+import { salesForFlow } from '../../../sales/server/index.js';
 import type { DeliveryLine, StockItemRow } from '../documents/base.js';
 
 type OrderLine = Order['lines'][number];
@@ -24,7 +25,7 @@ export function completeDeliveryLine(
 ): DeliveryLine {
   const { order, line } = target;
   const dimensions = stock.length != null || stock.width != null ? stock : product;
-  const lineTax = orderTaxSnapshot(line), orderTax = orderTaxSnapshot(order);
+  const lineTax = salesForFlow.orderTaxSnapshot(line), orderTax = salesForFlow.orderTaxSnapshot(order);
   return {
     ...input,
     ...orderFacts(target),

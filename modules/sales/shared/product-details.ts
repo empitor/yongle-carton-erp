@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { plainPrice, priceEdit, priceFromCents } from '../../core/shared/index.js';
+import { plainPrice, priceFromCents } from '../../core/shared/index.js';
 import { fieldRegistry } from '../../core/shared/index.js';
 import './field-names.js';
 export type DimensionUnit = 'mm' | 'cm';
@@ -209,22 +209,6 @@ export function productIdentityParts(p: ProductIdentity) {
     key(p.requirements || ''),
     key(p.customerProductCode || ''),
   ];
-}
-/**
- * 改产品的补丁要盖到候选记录上的价格字段（见 priceEdit）：清空价格是“分”给 0、不带精确价（存成没定价），
- * 按分存是去掉旧精确价。
- */
-export function productPricePatch(
-  patch: Record<string, unknown>,
-  before: { priceCents?: number; priceExact?: string } | null | undefined,
-  exactDropped = false,
-): { priceExact?: undefined; priceCents?: number } {
-  const edit = priceEdit(patch, before, { exact: 'priceExact', cents: 'priceCents' }, exactDropped);
-  return edit === 'clear'
-    ? { priceExact: undefined, priceCents: 0 }
-    : edit === 'cents'
-      ? { priceExact: undefined }
-      : {};
 }
 /**
  * 产品参考单价给人看的写法（不带“元”）：产品列表和详情、产品编辑窗、订单从产品带出单价都用这一个。

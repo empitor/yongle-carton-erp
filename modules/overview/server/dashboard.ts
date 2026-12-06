@@ -45,7 +45,7 @@ const ACTIVITY_LIMIT = 12;
 
 /**
  * 区间内有效送货单、到货单的金额，按单据日期：只算已确认的（撤销的、被更正替代的不算），按单据上的单价、不另加税；
- * 和财务月度台账的理论收入、理论支出同一处算（documentValueCents）。算不出金额的（缺单价、数量或尺寸）不计入合计，只计张数。
+ * 和财务月度台账的理论收入、理论支出同一处算（单据流转的 documentValueCents）。算不出金额的（缺单价、数量或尺寸）不计入合计，只计张数。
  */
 function documentAmounts(store: Store, kind: 'delivery' | 'arrival', range: DateRange) {
   let cents = 0,

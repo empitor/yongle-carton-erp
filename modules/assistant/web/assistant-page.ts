@@ -3,10 +3,12 @@ import { isPageHref, pageHref } from '../../core/shared/index';
 import {
   pageObserveSchema,
   pageResultBody,
-  type PageObserveOptions,
   type PageSnapshot,
 } from '../shared/index';
 import { sendPageResult } from './assistant-api';
+
+/** 看一眼的选项（没写的按默认：摘要、第一张表、从头读） */
+type PageObserveOptions = z.input<typeof pageObserveSchema>;
 
 /**
  * 看用户眼前的页面，交给助手：标题、正文、表格、弹窗、提示、选中的项、当前打开的记录。只看不动。

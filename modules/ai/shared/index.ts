@@ -6,16 +6,8 @@ export type { AiBalance, AiFailureCode, AiKeyCheck, AiKeyState, AiSettingsView, 
 export { aiSettingsInput, CONCURRENCY, concurrencySchema } from './ai-settings-input.js';
 export type { AiSettingsApi } from './ai-settings-api.js';
 export type { PromptApi } from './prompt-api.js';
-export {
-  DEEPSEEK_BASE_URL,
-  DEEPSEEK_DEFAULT_VOICE,
-  DEEPSEEK_LIMITS,
-  DEEPSEEK_MODEL,
-  DEEPSEEK_THINKING_LEVELS,
-  DEEPSEEK_TTS_SAMPLE_RATE,
-  uploadPurposes,
-} from './deepseek.js';
-export type { DeepSeekThinking, DeepSeekVoice, UploadPurpose } from './deepseek.js';
+export { DEEPSEEK_THINKING_LEVELS, DEEPSEEK_TTS_SAMPLE_RATE, uploadPurposes } from './deepseek.js';
+export type { DeepSeekThinking } from './deepseek.js';
 export { promptModules } from './prompt-modules.js';
 export type { PromptModuleId } from './prompt-modules.js';
 export { promptActions, promptPresetSchema, promptRevisionSchema, promptSaveSchema, promptStateSchema, promptTargetSchema } from './prompt-presets.js';

@@ -1,6 +1,6 @@
 import { isPageHref } from '../../core/shared/index';
 import { documentsWebForAssistant } from '../../documents/web/index';
-import { exportFileSchema, readSpeaker, speakerNames, type JsonView } from '../shared/index';
+import { readSpeaker, speakerNames, type JsonView } from '../shared/index';
 import { AttachmentCards } from './AttachmentCards';
 import { attachmentSlots, remoteCopyNote } from './attachment-slots';
 import { InterimParts, SourceList } from './AssistantTrail';
@@ -9,7 +9,7 @@ import { SpeakerAvatar } from './YlSpirits';
 import AssistantExecuted from './AssistantExecuted';
 import { factLines, planCardButton, planCardNote } from './plan-card';
 import ReasoningFold from './ReasoningFold';
-import { exportFileMismatch } from './chat-events';
+import { exportFileMismatch, exportFileSchema } from './chat-events';
 import { ReadAloudButton } from './ReadAloudButton';
 import type { ReadAloud } from './useReadAloud';
 import type { ChatMessage, ChatThread } from './thread-view';

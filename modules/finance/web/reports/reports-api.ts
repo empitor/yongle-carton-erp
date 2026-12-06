@@ -1,4 +1,5 @@
 import { call } from '../../../core/web/index';
+import type { reportKinds } from '../../shared/index';
 import { finRead, finWritten, requestId, type FinanceWrites, type FinQuery, type FinRequest } from '../fin-api';
 import { accruePayroll, depreciate, type PeriodJobExtra } from '../costs/costs-api';
 import type { SubmitValues } from '../form-values';
@@ -24,7 +25,7 @@ export const readinessOf = (period: string): FinRequest<'GET /finance/reports/re
 ];
 /** 一张报表（试算平衡、资产负债、利润、现金流量），给 useFinRead */
 export const reportOf = (
-  kind: 'trial' | 'balance' | 'profit' | 'cashflow',
+  kind: (typeof reportKinds)[number],
   period: string,
 ): FinRequest<'GET /finance/reports/:kind'> => ['GET /finance/reports/:kind', { params: { kind }, query: { period } }];
 

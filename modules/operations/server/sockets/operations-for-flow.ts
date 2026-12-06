@@ -5,10 +5,13 @@
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
 import type { Actor, DeletionGraph, DeletionRow, Store } from '../../../core/server/index.js';
+import type { z } from 'zod';
 import type {
-  ArrivalItem, BatchSourceLine, OrderBatchBaseView, OrderBatchView, PurchaseRowView, PurchaseView, ScheduleEntry, StockBatchesResponse,
-  StockItemBaseView, StockItemView, purchaseLinesOf,
+  BatchSourceLine, OrderBatchView, PurchaseRowView, PurchaseView, ScheduleEntry, StockBatchesResponse, StockItemView,
 } from '../../shared/index.js';
+import type { arrivalItemSchema } from '../../shared/operations.js';
+import type { OrderBatchBaseView, StockItemBaseView } from '../../shared/operations-views.js';
+import type { PurchaseLinesSource } from '../../shared/order-batch.js';
 import type { Ids } from './ids.js';
 
 /** 删除图里一张表这次删掉的编号 */
@@ -31,7 +34,9 @@ type BatchHead = {
   updated_at: string;
 };
 /** 合并订货单行要的采购单：明细加基础状态、归档没有（完整视图就是） */
-type SourcePurchase = Parameters<typeof purchaseLinesOf>[0][number] & { baseStatus: string; archived: boolean };
+type SourcePurchase = PurchaseLinesSource & { baseStatus: string; archived: boolean };
+/** 到货明细里的原材料内容（没选库存品时按它认已有的或新建） */
+type ArrivalItem = z.output<typeof arrivalItemSchema>;
 
 export type OperationsForFlow = {
   /** 单据核对、确认、撤销要读的库存（store 是这次的业务库，读法和库存页同一份） */

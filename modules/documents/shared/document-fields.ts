@@ -35,7 +35,7 @@ type RawFieldDef = {
  * 采购订货单（purchase）和送货单（delivery）的全部单据字段登记表（抬头单号日期、我方资料、信息格、条款）。
  * key 是 fields 元组的键及模板 hiddenFields 的存储键；label 是纸面和设置页印出来的名字（默认同 key）。
  */
-const fieldDefs = {
+export const fieldDefs = {
   purchaseNumber: { key: '采购单号', kinds: ['purchase'], zone: 'number' },
   deliveryNumber: { key: '送货单号', kinds: ['delivery'], zone: 'number' },
   // 订货单是给供应商看的，日期照旧写“下单日期”
@@ -106,7 +106,3 @@ export const numberKeys = keysOfZone('number'),
   termKeys = keysOfZone('term'),
   wideKeys: readonly string[] = documentFields.filter((f) => f.wide).map((f) => f.key);
 
-/** 登记表里这一格的键（存在模板隐藏清单里、也是单据上这一格的名字） */
-export const docFieldKey = (id: DocumentFieldId): string => fieldDefs[id].key;
-/** 按登记表标识构造一条单据字段 [key, value]，避免各处手写裸字符串键。 */
-export const docField = (id: DocumentFieldId, value: string): [string, string] => [docFieldKey(id), value];

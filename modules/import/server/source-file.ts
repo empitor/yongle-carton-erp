@@ -1,6 +1,5 @@
 import { extname } from 'node:path';
 import type { AiSettings, ChatMessage, ChatPart } from '../../ai/server/index.js';
-import type { UploadPurpose } from '../../ai/shared/index.js';
 import { AppError, validateAttachment } from '../../core/server/index.js';
 import { MIB } from '../../core/shared/index.js';
 import { ORIGINAL_MAX_MB } from '../shared/index.js';
@@ -18,6 +17,7 @@ const SOURCE_SIZE = { maxBytes: ORIGINAL_MAX_MB * MIB, message: '每份附件须
  * 每种格式怎么交：只这一处。表格按数据上传（服务端转成表格文字）；PDF、Word 按带版式的文档解析上传
  * （文档里的图也交给模型）；图片原图内联，不上传。冒烟后要换用途只改这里。
  */
+type UploadPurpose = Parameters<AiSettings['uploadFile']>[0]['purpose'];
 export const SOURCE_DELIVERY: Record<string, { purpose: UploadPurpose } | { inline: string }> = {
   '.xls': { purpose: 'user_data' },
   '.xlsx': { purpose: 'user_data' },

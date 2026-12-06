@@ -32,7 +32,7 @@ const flowDocumentsSql = `
 -- | 送货收货信息 | siteId 可空，siteName、address、contact、phone 是快照 | 保存待送货单取选中的厂区，空时取客户默认厂区；更正沿用快照；改单换客户时待送货单取新客户默认厂区，已出库、已取消、已撤销的只清 siteId、留着收货信息；删除历史单据引用的厂区只清 siteId |
 -- | 送货明细 | productName、specification、unit、orderNumber、externalPurchaseOrder、customerProductCode、unitPriceExact、amountExact、taxRate、taxMode、material、flute、productId、length、width、height、dimensionUnit | 核对补全 |
 --
--- 快照怎么留：每一项跟着哪个引用登记在 modules/flow/shared/flow-snapshot.ts（缺一项编译不过）。重新保存单据（更正、改已下达的
+-- 快照怎么留：每一项跟着哪个引用登记在 modules/flow/server/rules/flow-snapshot.ts（缺一项编译不过）。重新保存单据（更正、改已下达的
 -- 生产任务、管理员改订单和库存品、解除采购明细）都过 keepSnapshot(原单, 新单)：
 --
 -- 1. 新单每一行按顺序对上原单一行：送货认同一条订单明细，到货认同一条采购明细和库存品；对过的不再用。

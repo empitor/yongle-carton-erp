@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { draftFromForm, orderFormSchema, orderFormTool } from '../shared/index.js';
+import { draftFromForm, orderFormSchema, orderFormTool } from '../server/order-form.js';
 import { receiptFormTool, receiptFromForm } from '../server/receipt-form.js';
 import { sameSpecification } from '../../sales/shared/index.js';
 

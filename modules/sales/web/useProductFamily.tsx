@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { readCatalog } from './catalog-api';
-import { nestByFamily, type FamilyProduct, type NestedRow } from '../shared/index.js';
+import { nestByFamily, type FamilyProduct, type NestedRow } from './product-family';
 import { listen, type BusinessSlotTypes } from '../../core/web/index';
 import type { FamilyRow } from './sockets/sales-parts';
 

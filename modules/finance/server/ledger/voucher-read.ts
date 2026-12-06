@@ -2,7 +2,8 @@ import { rows } from '../../schema/rows.js';
 /** 凭证的读：凭证和分录、凭证详情（来源单据、红冲关系、来源记录的叫法）、凭证列表、分录转回输入格式。 */
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { auxiliaryKinds, financeRecordNames, periodSchema, type FinanceEntry } from '../../shared/index.js';
+import { auxiliaryKinds, financeRecordNames, periodSchema } from '../../shared/index.js';
+import type { FinanceEntry } from '../base/query.js';
 import { clampPage, count, many, one, parsePaging, parseStoredJson } from '../../../core/server/index.js';
 import { financeError } from '../base/core.js';
 import { voucherStatuses } from '../base/stored-values.js';

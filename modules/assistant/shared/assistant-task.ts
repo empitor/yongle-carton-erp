@@ -1,5 +1,5 @@
-// 助手一轮对话里前后端共用的几种数据：这一轮服务器实际做了什么（TurnFacts）、先说的话和联网来源（InterimSaid、WebSource、isWebLink）、
-// 用量记账（AgentBudgetView）。
+// 助手一轮对话里前后端共用的几种数据：这一轮服务器实际做了什么（TurnFacts）、先说的话和联网来源（InterimSaid、WebSource、isWebLink）。
+// 用量记账只有服务端用，在 server/budget.ts。
 import type { AssistantSpeaker } from './assistant-personas.js';
 
 /** 这一轮服务器实际做了什么：页面在回复下面固定一行显示，不改模型的话。 */
@@ -41,20 +41,3 @@ export function isWebLink(url: unknown): url is string {
   }
 }
 
-/** 一轮的上限和用量（modules/assistant/server/budget.ts），存进运行记录。 */
-export type AgentBudgetView = {
-  requestId: string;
-  limits: { timeoutMs: number; maxSteps: number };
-  used: { modelCalls: number; toolCalls: number };
-  elapsedMs: number;
-  providerUsage: {
-    inputTokens: number;
-    outputTokens: number;
-    totalTokens: number;
-    requests: number;
-    cachedInputTokens: number;
-    reasoningTokens: number;
-    /** 每次请求的输入 token、其中命中上下文缓存的、输出和思考 token（按先后），看缓存打没打中 */
-    calls: { inputTokens?: number; cachedInputTokens?: number; outputTokens?: number; reasoningTokens?: number }[];
-  };
-};

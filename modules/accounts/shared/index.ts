@@ -7,7 +7,6 @@ export {
   accountCreateSchema,
   accountRequestKinds,
   accountUpdateSchema,
-  emptyBodySchema,
   loginSchema,
   passwordChangeSchema,
   passwordForgotSchema,

@@ -2,7 +2,7 @@
 // 人设和业务口径在 modules/assistant/server/default-prompt.ts（用户可以在“设置 → 提示词”里改），排在最前面；
 // 这里的界限排在它后面、写明不能被覆盖。命令怎么用不写在提示词里：在各命令自己的说明里，用到再查（命令目录）。
 import { financeOnlyAccount } from '../../core/shared/index.js';
-import { speakerPairName } from '../shared/index.js';
+import { speakerPairName } from './personas.js';
 import { canEnterSuperMode, isLocalAdministrator, isSuperMode, type Actor } from '../../core/server/index.js';
 
 const REPLY = `## 回复

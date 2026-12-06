@@ -32,6 +32,25 @@ export type SalesForAdmin = {
   ) => Saved[E];
   /** 改客户交给保存入口的内容：补丁里没写收货厂区的，不带厂区（保存时原样保留），写了的照写 */
   customerPatchInput: (merged: Record<string, unknown>, patch: object) => Record<string, unknown>;
+  /**
+   * 改价时补丁的意思（产品参考价、订单明细单价同一条规则，和保存时的判断是一套）：clear 是精确价点名清空、分没动；
+   * cents 是按分存、旧精确价作废；keep 是照提交的存。keys 是精确价、分两个字段名；exactDropped 是整条记录带回来、只少了精确价
+   */
+  priceEdit: (
+    patch: Record<string, unknown>,
+    before: Record<string, unknown> | null | undefined,
+    keys: { exact: string; cents: string },
+    exactDropped?: boolean,
+  ) => 'clear' | 'cents' | 'keep';
+  /**
+   * 改产品的补丁要盖到候选记录上的价格字段：清空价格是“分”给 0、不带精确价（存成没定价），按分存是去掉旧精确价；
+   * exactDropped 是候选记录里精确价被整条替换掉了
+   */
+  productPricePatch: (
+    patch: Record<string, unknown>,
+    before: { priceCents?: number; priceExact?: string } | null | undefined,
+    exactDropped?: boolean,
+  ) => { priceExact?: undefined; priceCents?: number };
   /** 订单的发货进度有哪几种（助手按发货进度筛订单的取值） */
   shippingProgresses: readonly TrackedOrder['shippingProgress'][];
   /** 订单列表的范围有哪几种：当前、待处理、历史（助手按范围筛订单的取值） */

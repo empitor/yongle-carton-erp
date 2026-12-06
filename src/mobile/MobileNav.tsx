@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { pageHref, pageShortTitle, type PageId } from '../../modules/core/shared/index';
-import { flowForNavigation } from '../../modules/flow/shared/index.js';
+import { flowWebForApp } from '../../modules/flow/web/index';
 import { assistantWebForApp } from '../../modules/assistant/web/index';
 import { useIsPhone } from '../../modules/core/web/index';
 import { emit } from '../../modules/core/web/index';
@@ -149,7 +149,7 @@ export function MobileSubNav({
   route: string;
   navigate: (target: string) => void;
 }) {
-  const { productionViews, warehouseViews } = flowForNavigation;
+  const { productionViews, warehouseViews } = flowWebForApp.navigation;
   const views = page === 'warehouse' ? warehouseViews : page === 'production' ? productionViews : null;
   if (!views) return null;
   return (

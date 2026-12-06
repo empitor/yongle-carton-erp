@@ -5,14 +5,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../../modules/core/server/index.js';
 import { orderSchema, productSchema } from '../../modules/sales/shared/index.js';
-import { costCents, costYuan, plainPrice, precisionTotal, exactText, priceEdit, priceFromE4, priceToE4 } from '../../modules/core/shared/index.js';
-import { productPricePatch } from '../../modules/sales/shared/index.js';
+import { costCents, costYuan, plainPrice, precisionTotal, exactText, priceFromE4, priceToE4 } from '../../modules/core/shared/index.js';
+import { salesForAdmin } from '../../modules/sales/server/index.js';
 import { userError } from '../../modules/core/shared/index.js';
 import { errorMessage } from '../../modules/core/shared/index.js';
 import { z } from 'zod';
 import { flowInput } from '../../modules/flow/shared/index.js';
 import { operationsSharedForFlow, stockItemSchema } from '../../modules/operations/shared/index.js';
 import { positiveQuantity, quantityText, quantityString, quantityUnits, safeUnits } from '../../modules/core/shared/index.js';
+
+const { priceEdit, productPricePatch } = salesForAdmin;
 
 test('不足一分的尾数不静默舍入，必须明确结算规则', () => {
   const base = {

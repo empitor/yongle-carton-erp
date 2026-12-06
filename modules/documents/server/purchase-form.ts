@@ -1,10 +1,11 @@
 import type { Store } from '../../core/server/index.js';
 import { AppError } from '../../core/server/index.js';
 import { operationsForDocuments } from '../../operations/server/index.js';
-import { batchRows, defaultSchedule, formatStockSize, priceText, purchaseLinesOf, operationsSharedForDocuments, sumMoney, type OrderBatchView, type PurchaseView, type ScheduleEntry, UNPRICED_TEXT } from '../../operations/shared/index.js';
+import { batchRows, formatStockSize, priceText, operationsSharedForDocuments, sumMoney, type OrderBatchView, type PurchaseView, type ScheduleEntry, UNPRICED_TEXT } from '../../operations/shared/index.js';
 import '../../sales/shared/index.js';
 import { fieldRegistry, displayAmount, quantityString, today } from '../../core/shared/index.js';
-import { docField, documentColumns } from '../shared/index.js';
+import { documentColumns } from '../shared/index.js';
+import { docField } from './apply-template.js';
 import { joinSpecification, type RawForm } from './forms.js';
 
 /** 采购库存交给单据导出的读法、订货单 */
@@ -115,10 +116,10 @@ export function purchaseForm(store: Store, ids: number[], schedule?: ScheduleEnt
   const purchases = purchasesOf(ops, batches, batch ? batch.purchases.map((p) => p.id) : [...new Set(ids)]);
   const record = purchases[0],
     supplier = ops.suppliers(true, record.supplierId)[0];
-  const lines = purchaseLinesOf(purchases.filter((p) => p.baseStatus !== '已取消'));
+  const lines = operationsForDocuments.purchaseLinesOf(purchases.filter((p) => p.baseStatus !== '已取消'));
   // 没给到货安排时按采购单上的预计到货日期排：一行里各采购单的日期相同才写上
   const expected = new Map(purchases.map((p) => [p.id, p.expectedDate || null]));
-  const entries = schedule ?? batch?.schedule ?? defaultSchedule(lines, (id) => expected.get(id));
+  const entries = schedule ?? batch?.schedule ?? operationsForDocuments.defaultSchedule(lines, (id) => expected.get(id));
   const rows = batchRows(lines, entries, today());
   const number = batch?.number ?? (purchases.length === 1 ? record.number : batches.nextNumber());
   // 备注格只有两行：只放采购单自己的备注，相同的只写一次，连成一段

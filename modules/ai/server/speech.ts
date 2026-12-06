@@ -1,15 +1,11 @@
-import {
-  DEEPSEEK_DEFAULT_VOICE,
-  DEEPSEEK_LIMITS,
-  DEEPSEEK_TTS_SAMPLE_RATE,
-  type DeepSeekVoice,
-} from '../shared/index.js';
+import { DEEPSEEK_TTS_SAMPLE_RATE } from '../shared/index.js';
+import { DEEPSEEK_DEFAULT_VOICE, DEEPSEEK_LIMITS } from './deepseek.js';
 import { z } from 'zod';
 import { MIB } from '../../core/shared/index.js';
 import { AiConnectionError, badResponse } from './errors.js';
 import { DEEPSEEK_TIMEOUT_MS, closeAfter, openDeepSeek, readShaped, type AiTransport } from './transport.js';
 import { fileBlob } from './file-types.js';
-import type { SpeechAudio } from './sockets/ai-settings.js';
+import type { DeepSeekVoice, SpeechAudio } from './sockets/ai-settings.js';
 
 // DeepSeek 语音：语音转文字（/v1/tools/asr，整段 WAV 进、文字出）和文字转语音（/v1/tools/tts，边合成边流回，
 // 合成好的语音的形状在 sockets/ai-settings.ts）。

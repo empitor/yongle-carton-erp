@@ -3,7 +3,7 @@ import type { Store } from '../../core/server/index.js';
 import type { Actor } from '../../core/server/index.js';
 import { AppError, reviewedAssistantGrant } from '../../core/server/index.js';
 import { dataManagementNoCreate } from '../shared/managed-fields.js';
-import { documentInfoFields, flowDocNames, flowInput } from '../../flow/shared/index.js';
+import { flowDocNames, flowInput } from '../../flow/shared/index.js';
 import { salesForAdmin, salesReads } from '../../sales/server/index.js';
 import { flowForAdmin } from '../../flow/server/index.js';
 import type { AdminDocuments, AdminEntries } from './managed-records.js';
@@ -72,7 +72,7 @@ export class ManagedSaves {
     patch: Record<string, unknown>,
   ) {
     const schema = inputSchemas[module];
-    const fields: readonly string[] = isFlowModule(module) && module !== 'task' ? documentInfoFields[module] : [];
+    const fields: readonly string[] = isFlowModule(module) && module !== 'task' ? flowForAdmin.documentInfoFields[module] : [];
     const extra = new Set(unknownFields(patch, schema).flatMap((p) => (p.length === 1 ? [p[0]] : [])));
     const edits = editedKeys(patch, current).filter((key) => !extra.has(key) || fields.includes(key));
     const infoEdit = isFlowModule(module) && id ? this.infoEditOnly(module, id, edits, fields) : false;

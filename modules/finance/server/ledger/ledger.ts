@@ -2,7 +2,7 @@ import { rows } from '../../schema/rows.js';
 /** 凭证：制单、修改、提交审核记账作废、红字冲销，别的功能生成凭证的入口，开会计期间。读凭证见 voucher-read.ts。 */
 import { z } from 'zod';
 import { voucherChangeSchema, voucherEditSchema, voucherReversalSchema, voucherSchema } from '../../shared/index.js';
-import type { FinanceEntry, VoucherTransition } from '../../shared/index.js';
+import type { VoucherTransition } from '../../shared/index.js';
 import { type FinancePermission } from '../../../core/shared/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import type { Store } from '../../../core/server/index.js';
@@ -11,7 +11,7 @@ import { FinanceSettings } from '../base/settings.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { periodOf } from '../base/days.js';
 import { finishAllocationReversal, releaseEventOnVoid } from '../events/event-status.js';
-import { id as idSchema } from '../base/query.js';
+import { id as idSchema, type FinanceEntry } from '../base/query.js';
 import {
   voucherDetail,
   voucherEntries,

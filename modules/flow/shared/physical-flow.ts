@@ -17,7 +17,7 @@ type FlowStatus = (typeof flowStatus)[keyof typeof flowStatus];
  * 前缀常量 flowEntityPrefix 定义在 operations/movement-filters.ts。
  */
 export const flowEntity = <K extends FlowKind>(kind: K): `${typeof flowEntityPrefix}${K}` => `${flowEntityPrefix}${kind}`;
-/** 单据存的状态的叫法（建表的枚举，tests/checks/schema-constraints.test.ts 比对）；给人看的叫法按单据种类，见 storedFlowStatusName */
+/** 单据存的状态的叫法（键就是 flowStatus 的值，建表的枚举按 flowStatus 比对）；给人看的叫法按单据种类，见 storedFlowStatusName */
 export const flowStates: Record<string, string> = {
   draft: '待核对',
   confirmed: '已确认',

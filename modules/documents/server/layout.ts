@@ -1,5 +1,4 @@
 import {
-  factoryName,
   splitFields,
   packInfo,
   totalParts,
@@ -10,6 +9,7 @@ import {
 import { AppError } from '../../core/server/index.js';
 import type { BusinessForm } from '../shared/index.js';
 import { MIN_PT, fitPt, lineMm, linesFor, textMm } from './measure.js';
+import { factoryName } from './settings.js';
 import {
   CELL_SIDE_PAD_MM,
   CELL_TEXT_INSET_MM,

@@ -3,11 +3,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { MAX_STOCK_UNITS } from '../../modules/operations/shared/index.js';
+import { stockLedger } from '../../modules/operations/server/index.js';
 import { UNITS_PER_QUANTITY, quantityString, quantityUnits, safeUnits } from '../../modules/core/shared/index.js';
 import { FINISHED_UNIT, RAW_UNIT } from '../../modules/core/shared/index.js';
-import { stockUnit } from '../../modules/operations/shared/index.js';
+import { stockUnit } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { clerk, flowFixture } from '../support/flow-fixture.js';
+
+const MAX_STOCK_UNITS = stockLedger.maxUnits;
 
 const RUNS = { numRuns: 300 };
 /** 只和张的各种写法，加上一些别的单位 */

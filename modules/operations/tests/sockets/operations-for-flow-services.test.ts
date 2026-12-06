@@ -3,11 +3,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { operationsForFlow } from '../../server/index.js';
-import type { ArrivalItem } from '../../shared/index.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
 import { flowFixture } from '../../../../tests/support/flow-fixture.js';
 import { orderedPurchase } from '../../../../tests/support/receive-fixture.js';
 import { must } from '../../../../tests/support/read-result.js';
+
+/** 到货明细里的原材料内容（rawStockFor 收的） */
+type ArrivalItem = Parameters<ReturnType<typeof operationsForFlow.stock>['rawStockFor']>[0];
 
 test('stock：库存品、结余、采购单、供应商名，成品库存按产品找或建，原材料按内容找或建', () => {
   const f = flowFixture();

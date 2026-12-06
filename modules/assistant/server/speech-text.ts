@@ -1,7 +1,7 @@
 import { rows } from '../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { AppError, one, parseStoredJson } from '../../core/server/index.js';
-import { DEEPSEEK_LIMITS } from '../../ai/shared/index.js';
+import { aiForAssistant } from '../../ai/server/index.js';
 import { z } from 'zod';
 import { field } from './chat/result-fields.js';
 
@@ -43,7 +43,7 @@ const billingChars = (ch: string) => (ch.charCodeAt(0) < ASCII_END ? 1 : 2);
 const sentenceEnd = /[。！？；.!?;\n]/;
 
 /** 超过朗读上限的截到上限以内最后一个句末；整段没有句末就硬截。 */
-export function clipForSpeech(text: string, limit: number = DEEPSEEK_LIMITS.ttsBillingChars): string {
+export function clipForSpeech(text: string, limit: number = aiForAssistant.limits.ttsBillingChars): string {
   let used = 0,
     cut = -1,
     lastEnd = -1;

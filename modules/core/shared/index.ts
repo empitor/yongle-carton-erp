@@ -8,7 +8,7 @@ export type { DiagnosticsApi } from './diagnostics-api.js';
 export { AUDIT_SOURCE } from './audit-sources.js';
 export type { AuditSource } from './audit-sources.js';
 export { currencyName, currencyNames, inspectCurrency } from './currency.js';
-export { monthsBefore, presetRange } from './date-ranges.js';
+export { monthsBefore } from './date-ranges.js';
 export type { DatePreset } from './date-ranges.js';
 export { isPageHref, isPageId, pageHref, pageIdOf, pageParams, pageRegistry, pageShortTitle, pageTitle, pages, pagesInGroup, withPageQuery, withPageTab } from './pages.js';
 export type { PageGroup, PageId, PageTab, TabbedPageId } from './pages.js';
@@ -17,7 +17,7 @@ export { BUSINESS_TIME_ZONE, ISO_DATE_LENGTH, MONTH_DAY_START, chosenId, contact
 export { MAX_TAX_PERCENT, TAX_PERCENT_STEP, hasUnrecognizedTax, percentFromTaxRateBp, readTaxRate, shownTaxRate, taxModes, taxRateToBp, taxTextHelpers } from './tax-rate.js';
 export { errorMessage } from './error-message.js';
 export { isRecord } from './is-record.js';
-export { CENTS_PER_YUAN, MAX_PRICE_UNITS, MAX_PRICE_YUAN, PRICE_DECIMALS, UNITS_PER_YUAN, costCents, costYuan, exactText, legacyCents, linePrice, linePriceExact, plainPrice, precisionTotal, priceEdit, priceFromCents, priceFromE4, priceToE4, roundedQuotient, samePrice } from './precision.js';
+export { CENTS_PER_YUAN, MAX_PRICE_UNITS, MAX_PRICE_YUAN, PRICE_DECIMALS, UNITS_PER_YUAN, costCents, costYuan, exactText, legacyCents, linePrice, linePriceExact, plainPrice, precisionTotal, priceFromCents, priceFromE4, priceToE4, roundedQuotient, samePrice } from './precision.js';
 export { DAY_MS, HOUR_MS, KIB, MIB, MINUTE_MS } from './measures.js';
 export { duplicateKey, looseKey, nameKey } from './name-keys.js';
 export { PREVIEW_CHANGED_CODE, previewDigestSchema } from './preview-digest.js';

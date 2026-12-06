@@ -1,6 +1,7 @@
 import type { Actor } from '../../../core/server/index.js';
 import { AppError, inSavepoint, requirePermission } from '../../../core/server/index.js';
-import type { OrderBatchBaseView, PurchaseView, ScheduleEntry } from '../../shared/index.js';
+import type { PurchaseView, ScheduleEntry } from '../../shared/index.js';
+import type { OrderBatchBaseView } from '../../shared/operations-views.js';
 import type { OrderBatchService } from './batches.js';
 
 type ExportMember = { id: number; version: number };

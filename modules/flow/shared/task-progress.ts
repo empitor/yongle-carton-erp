@@ -1,21 +1,12 @@
-import { quantityString, quantityUnits } from '../../core/shared/index.js';
+import { quantityUnits } from '../../core/shared/index.js';
 
 /*
  * 生产任务完工了多少：计划、已核对入库（completed）、已登记待入库（pendingCompleted），都按千分整数算。
- * 服务端组装任务视图（modules/flow/server/documents/read.ts）、登记完工的剩余量（modules/flow/server/production/completion-plan.ts），
- * 前端的“还差”、能不能登记完工都用这里，只此一份。
+ * 登记完工的剩余量（modules/flow/server/production/completion-plan.ts）、前端的“还差”、能不能登记完工都用这里，只此一份；
+ * 任务视图里的进度在服务端组装（modules/flow/server/documents/read.ts 的 taskProgress）。
  */
 
 type TaskCounts = { quantity: string; completed?: string; pendingCompleted?: string };
-
-/** 任务视图里的进度：已核对入库、已登记待入库的数量文本和百分比（先乘后除、整数运算：29/100 不能因浮点算成 28%） */
-export function taskProgress(quantity: string, completedUnits: number, waitingUnits: number) {
-  return {
-    completed: quantityString(completedUnits),
-    pendingCompleted: quantityString(waitingUnits),
-    progress: Math.min(100, Math.floor((completedUnits * 100) / quantityUnits(quantity))),
-  };
-}
 
 /** 还能登记的数量（千分整数）= 计划 − 已核对入库 − 已登记待入库；预填的合格数不会被服务端拒 */
 export const taskLeftUnits = (t: TaskCounts) =>

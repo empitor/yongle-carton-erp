@@ -1,7 +1,6 @@
 import { fieldRegistry } from '../../core/shared/index.js';
 import {
   defaultTemplateColumns,
-  docField,
   documentColumns,
   documentFields,
   templatePaper,
@@ -9,10 +8,17 @@ import {
   type BusinessForm,
   type DocumentFieldId,
   type DocumentTemplate,
-  type TemplatedForm,
 } from '../shared/index.js';
 import '../../sales/shared/index.js';
+import { fieldDefs } from '../shared/document-fields.js';
 import { documentRowsPerPage } from './layout.js';
+
+/** 套上模板以后的单据内容：一定带模板编号、修订号和模板快照（导出记录要存） */
+export type TemplatedForm = BusinessForm & Required<Pick<BusinessForm, 'templateId' | 'templateRevision' | 'templateSnapshot'>>;
+/** 登记表里这一格的键（存在模板隐藏清单里、也是单据上这一格的名字） */
+export const docFieldKey = (id: DocumentFieldId): string => fieldDefs[id].key;
+/** 按登记表标识构造一条单据字段 [key, value]，避免各处手写裸字符串键。 */
+export const docField = (id: DocumentFieldId, value: string): [string, string] => [docFieldKey(id), value];
 
 const TAX_TERMS_TEXT = '本单未记录独立税费约定；如有约定，以本单备注为准，不自动推算税额。';
 

@@ -8,7 +8,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
 import type { Customer } from '../../../sales/shared/index.js';
-import type { FlowDocuments, FlowDocView, FlowKind, documentValueCents, flowStatus, purchaseReturnStatuses } from '../../shared/index.js';
+import type { FlowDocuments, FlowDocView, FlowKind, flowStatus, purchaseReturnStatuses } from '../../shared/index.js';
 import type { arrivalSourceDocument } from '../../shared/arrival-source-document.js';
 
 /** 单据存的状态：待核对、已生效、已取消、已撤销 */
@@ -61,7 +61,7 @@ export type FlowReads = {
   /** 这段日期里已生效的到货单或送货单的金额（缺数量、单价的说缺什么），归档照算 */
   confirmedFacts: (
     store: Store, kind: 'arrival' | 'delivery', range: DateRange,
-  ) => { id: number; number: string; value: ReturnType<typeof documentValueCents> }[];
+  ) => { id: number; number: string; value: { cents: number } | { lacking: 'quantity' | 'price' } }[];
   /** 这天已生效的这种单据有几张；includeArchived 是含归档的 */
   countConfirmed: (store: Store, kind: FlowKind, date: string, includeArchived: boolean) => number;
   /** 一张单据引用的记录 */

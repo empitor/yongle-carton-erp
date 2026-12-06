@@ -6,11 +6,11 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { Store } from '../../../core/server/index.js';
-import type { movementSourceKinds, purchaseBusinessStatuses, stockKind } from '../../shared/index.js';
+import type { movementSource, purchaseBusinessStatuses, stockKind } from '../../shared/index.js';
 import type { MovementBaseView } from '../../shared/operations-views.js';
 
 /** 流水来源种类（manual、flow_arrival……） */
-export type MovementOrigin = (typeof movementSourceKinds)[number];
+export type MovementOrigin = (typeof movementSource)[keyof typeof movementSource];
 type MovementSign = 'in' | 'out';
 type StockKind = (typeof stockKind.values)[number];
 /** 截止点：这个时间、这个行号以前登记的流水（财务补扫开始时记下，补扫期间新登记的不算） */

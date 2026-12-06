@@ -1,5 +1,19 @@
 import { z } from 'zod';
-import { exportFileSchema, interimSaid, readSpeaker, type AssistantSpeaker, type InterimSaid } from '../shared/index';
+import { interimSaid, readSpeaker, type AssistantSpeaker, type InterimSaid } from '../shared/index';
+
+/**
+ * 助手导出的一份文件：单据导出交回的导出状态（modules/documents/shared 的 DocumentExportStatus）里页面下载、显示要用的几项。
+ * 回复事件流的下载（effect 的 file）、消息里的导出文件（exports 的每一项）、导出卡片执行结果的 file 都是它，页面按这份结构认。
+ * 前端-助手引不到 modules/documents/shared，照那边的样子写在这里；别的键原样留着。
+ */
+export const exportFileSchema = z.looseObject({
+  exportId: z.string(),
+  url: z.string(),
+  sha256: z.string(),
+  filename: z.string(),
+  markOrdered: z.boolean(),
+  markShipped: z.boolean(),
+});
 
 /*
  * 一次回复的事件流里各种事件带的内容（服务端 modules/assistant/server/chat/、page-bridge.ts，识别导入的 modules/import/server/assistant/order-tasks.ts 发的）。

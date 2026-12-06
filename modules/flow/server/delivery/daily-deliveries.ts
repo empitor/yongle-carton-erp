@@ -1,6 +1,6 @@
 import { salesReads } from '../../../sales/server/index.js';
 import { quantityUnits } from '../../../core/shared/index.js';
-import { lineShippingProgress, type Order } from '../../../sales/shared/index.js';
+import type { Order } from '../../../sales/shared/index.js';
 import { movementSource } from '../../../operations/shared/index.js';
 import type { DeliveryDaily } from '../../shared/index.js';
 import type { Store } from '../../../core/server/index.js';
@@ -65,7 +65,7 @@ function movementGroups(store: Store, deliveryIds: readonly number[]) {
 /** 一行送货明细带上订单明细（品名、规格、订购和已发）、库存品（没快照时的品名规格）和挂的出库流水 */
 function lineView(l: DeliveryLine, o: Order | undefined, stock: StockItem | undefined, movements: MovementRow[], shipped: ReadonlyMap<number, number>) {
   const ol = o?.lines.find((x) => x.id === l.orderLineId);
-  const progress = ol && lineShippingProgress(ol.quantity, shipped.get(ol.id) ?? 0);
+  const progress = ol && salesReads.lineShippingProgress(ol.quantity, shipped.get(ol.id) ?? 0);
   const { taxRate: _rate, taxMode: _mode, taxText: _text, ...orderDetails } = ol ?? {};
   return {
     ...orderDetails,

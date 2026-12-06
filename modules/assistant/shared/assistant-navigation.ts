@@ -1,3 +1,6 @@
+// 两端都用的设置页签地址（assistantManagementHash、businessSettingsTab）经出口给；页面说明、别名、地址和超级管理员页签的判断
+// 只有助手打开页面（server/tools/ui-open.ts）用，不在出口。它们留在这里不搬服务端：搬过去基础的地址拼法 withPageQuery
+// 就只剩服务端用，而基础的服务端出口个数已到上限，搬不进去。
 import {
   isPageId,
   pageHref,

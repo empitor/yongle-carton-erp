@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { StoredDataError } from '../../core/server/index.js';
 import { importWorkspaceViewSchema, type Workspace } from '../server/workspace-document.js';
-import { emptyImportMapping } from '../shared/index.js';
+import { emptyImportMapping } from '../web/empty-mapping.js';
 import { workspaceRecord } from '../../../tests/support/import-fixtures.js';
 import { asDraft, importWorkspace } from '../../../tests/support/order-import-fixture.js';
 

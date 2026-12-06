@@ -16,8 +16,8 @@ import '../../modules/ai/shared/index.js';
 import '../../modules/import/shared/index.js';
 import '../../modules/inbox/shared/index.js';
 import '../../modules/system/shared/index.js';
-import { financePageIds, isFinancePage } from '../../modules/finance/shared/index.js';
-import { flowDocHref, isFlowKind, flowForNavigation } from '../../modules/flow/shared/index.js';
+import { isFinancePage } from '../../modules/finance/shared/index.js';
+import { flowDocHref, isFlowKind } from '../../modules/flow/shared/index.js';
 import { isPageHref, isPageId, pageHref, pageIdOf, pageParams, pageShortTitle, pageTitle, pages, pagesInGroup, withPageQuery, withPageTab } from '../../modules/core/shared/index.js';
 import { files, isCode } from './module-refs.js';
 
@@ -323,17 +323,13 @@ test('flowDocHref 生成四类单据地址，与 isPageHref、pageIdOf、分组�
   assert.equal(pageIdOf('#missing'), null);
   assert.ok(isPageId('dashboard') && !isPageId('missing'));
   assert.ok(isFinancePage('finance-ar') && !isFinancePage('orders'));
-  assert.ok(financePageIds.every((id) => pages[id].group === '财务'));
-  assert.deepEqual(pagesInGroup('财务'), financePageIds);
+  assert.deepEqual(pagesInGroup('财务'), ['finance', 'finance-flow', 'finance-ar', 'finance-cash', 'finance-costs', 'finance-ledger', 'finance-reports', 'finance-settings']);
+  assert.ok(pagesInGroup('财务').every(isFinancePage));
   assert.equal(pageTitle('production'), '生产管理');
   assert.equal(pageShortTitle('production'), '生产');
   assert.equal(pageShortTitle('orders'), '订单');
   assert.ok(isPageHref('#orders?order=1') && !isPageHref('#unknown') && !isPageHref('https://example.com'));
 
-  assert.ok(flowForNavigation.productionViews[0].active('#production') && !flowForNavigation.productionViews[0].active('#production?view=production'));
-  assert.ok(flowForNavigation.productionViews[1].active('#production?view=production'));
-  assert.ok(flowForNavigation.warehouseViews[0].active('#warehouse') && flowForNavigation.warehouseViews[1].active('#warehouse?arrivals=1'));
-  assert.ok(flowForNavigation.warehouseViews[2].active('#warehouse?deliveries=1&kind=finished') && flowForNavigation.warehouseViews[3].active('#warehouse?flow=1'));
 });
 
 // 编译期类型守卫（仅由 tsc 核对，不写恒成立的运行时断言）

@@ -13,11 +13,11 @@ import {
   type HeaderField,
   type LineField,
   type OrderDraft,
-} from './order-draft.js';
+} from '../shared/order-draft.js';
 
 /*
  * 订单识别的“表”：交给模型填的就是这张表（一个工具的参数），栏目、中文叫法和识别结果页的录入表同一份
- * （order-draft.ts 的 headerFields、lineFields、fieldLabels）。每栏只填原件上的字，没写的留空；
+ * （shared/order-draft.ts 的 headerFields、lineFields、fieldLabels）。每栏只填原件上的字，没写的留空；
  * 拿不准的列进“拿不准”。哪些栏缺、哪些要核对，由程序按空着和拿不准算（evaluateDraft），不让模型填状态。
  */
 

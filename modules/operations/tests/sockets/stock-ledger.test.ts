@@ -10,6 +10,10 @@ import { businessChanges } from '../../../../tests/support/business-changes-fixt
 import { must } from '../../../../tests/support/read-result.js';
 
 
+test('库存数量上限：和流水表的 CHECK 一致', () => {
+  assert.equal(ledger.maxUnits, 999999999999);
+});
+
 /** 一张已订货的采购单（1000 张纸板）按订货单到货 400 张 */
 function world() {
   const f = flowFixture();

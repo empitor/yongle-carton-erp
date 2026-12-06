@@ -6,7 +6,7 @@ import {
   quantityString,
 } from '../../../core/shared/index.js';
 import { deliverableOrder } from '../../../sales/shared/index.js';
-import { MAX_STOCK_UNITS } from '../../../operations/shared/index.js';
+import { stockLedger } from '../../../operations/server/index.js';
 import { type FlowKind } from '../../shared/index.js';
 import { arrivalSchema, flowInput, type FlowDocument, type FlowDocView } from '../../shared/index.js';
 import { deliverySites } from '../../shared/delivery-plan.js';
@@ -140,7 +140,7 @@ function checkBalances(changes: StockChange[], stockOf: (id: number) => StockIte
     if (!it) return fail('库存品不存在，请刷新后重新核对。', 409);
     const after = it.balanceUnits + delta;
     if (after < 0) fail(it.name + '库存不足，不能确认。', 409);
-    if (!Number.isSafeInteger(after) || after > MAX_STOCK_UNITS) fail('库存数量超出可保存范围。');
+    if (!Number.isSafeInteger(after) || after > stockLedger.maxUnits) fail('库存数量超出可保存范围。');
   }
 }
 

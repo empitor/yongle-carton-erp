@@ -3,7 +3,7 @@ import { Store, InputError, ConflictError, many, notFound, one, onceByRequest, o
 import { fileRow, itemRow, itemView, listInbox } from './item-list.js';
 import { inboxOrders } from './item-orders.js';
 import type { InboxAccounts, InboxImportLinks, InboxImportUpload, InboxOrderTarget } from './sockets/inbox-needs.js';
-import { storeIncoming } from './incoming.js';
+import { storeIncoming, type InboxIncoming } from './incoming.js';
 import type { Actor } from '../../core/server/index.js';
 import { audit, inSavepoint, requirePermission } from '../../core/server/index.js';
 import { AppError } from '../../core/server/index.js';
@@ -12,7 +12,6 @@ import {
   inboxFilterSchema,
   inboxStatusSchema,
   type ConvertedKind,
-  type InboxIncoming,
   type InboxItem,
 } from '../shared/index.js';
 import { inboxOrderSchema } from '../shared/inbox.js';

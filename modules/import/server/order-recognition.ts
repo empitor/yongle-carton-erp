@@ -1,11 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import {
-  DRAFT_NOTE_MAX,
-  draftFromForm,
-  orderFormSchema,
-  orderFormTool,
-  workspaceEnqueueSchema,
-} from '../shared/index.js';
+import { DRAFT_NOTE_MAX, workspaceEnqueueSchema } from '../shared/index.js';
+import { draftFromForm, orderFormSchema, orderFormTool } from './order-form.js';
 import { workspaceAnalyzeSchema } from '../shared/workspace-inputs.js';
 import type { AiProgress } from '../../ai/shared/index.js';
 import { aiForImport } from '../../ai/server/index.js';

@@ -1,10 +1,10 @@
-import { pageIdOf, presetRange } from '../../core/shared/index';
+import { pageIdOf } from '../../core/shared/index';
 import { displayOrderStatuses } from '../shared/index.js';
 import type { DatePreset, RecordSort } from '../../core/shared/index';
 import type { OrderView } from '../shared/index.js';
 import type { CustomerListQuery, OrderListQuery, ProductListQuery } from './list-api';
 
-import { RecordKit } from '../../core/web/index';
+import { RecordKit, presetRange } from '../../core/web/index';
 
 /**
  * 订单、客户、产品、归档几页的列表条件：从地址读筛选、拼读列表的查询参数。只算数据，不引 React、不发请求。

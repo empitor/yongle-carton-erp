@@ -16,5 +16,3 @@ export const MAX_RECEIVE_ROWS = 200;
 export const MONEY_DECIMALS = QUANTITY_DECIMALS + PRICE_DECIMALS;
 /** 长 × 宽按平方毫米、平方厘米算出来，换成平方米要往左挪几位小数 */
 export const SQUARE_METRE_SHIFT = { mm: 6, cm: 4 } as const;
-/** 库存数量（千分整数）能存的上限，和流水表 delta_units 的 CHECK 一致；结余超过它不许记 */
-export const MAX_STOCK_UNITS = 999999999999;

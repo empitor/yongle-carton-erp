@@ -6,7 +6,20 @@ import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { InputError, exists, inSavepoint, one, type Store } from '../../core/server/index.js';
 import { itemRow } from './item-list.js';
-import { INBOX_MAX_FILE, INBOX_MAX_FILE_TEXT, inboxChannels, inboxKinds, type InboxIncoming } from '../shared/index.js';
+import { INBOX_MAX_FILE, INBOX_MAX_FILE_TEXT, inboxChannels, inboxKinds, type InboxChannel, type InboxKind } from '../shared/index.js';
+
+/** 收进来的一条消息（手动添加、三家机器人都按这个形状交来） */
+export type InboxIncoming = {
+  channel: InboxChannel;
+  externalId: string;
+  senderId?: string;
+  senderName?: string;
+  conversation?: string;
+  kind: InboxKind;
+  text?: string;
+  file?: { name: string; mime: string; bytes: Uint8Array };
+  receivedAt: string;
+};
 
 const incomingSchema = z.object({
   channel: z.enum(inboxChannels),

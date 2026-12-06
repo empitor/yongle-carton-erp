@@ -5,7 +5,8 @@
  */
 import { failureMessage, isConstraintError } from '../../../core/server/index.js';
 import { errorMessage } from '../../../core/shared/index.js';
-import { INBOX_MAX_FILE_TEXT, type InboxChannel, type InboxIncoming } from '../../shared/index.js';
+import { INBOX_MAX_FILE_TEXT, type InboxChannel } from '../../shared/index.js';
+import type { InboxIncoming } from '../incoming.js';
 import { FileTooLarge, NoRetry, imageExtension, mimeOf, safeFileName } from './media.js';
 import { BotFailure, ID_TAIL, type BotMessage } from './protocol.js';
 

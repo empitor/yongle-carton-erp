@@ -2,8 +2,6 @@ import { fieldTitle, fieldRegistry } from '../../core/shared/index.js';
 import { z } from 'zod';
 import '../../sales/shared/index.js';
 import { optionalDocumentFields } from './document-fields.js';
-/** 单据抬头里的我方公司名（模板没填公司名时也印它）。 */
-export const factoryName = '宁波甬勒包装制品有限公司';
 /** 模板的单据种类：采购订货单、送货单。 */
 export const documentKinds = ['purchase', 'delivery'] as const;
 export type DocumentKind = (typeof documentKinds)[number];
@@ -196,36 +194,3 @@ export type DocumentTemplateState = {
   templates: DocumentTemplate[];
   defaults: { purchase: string; delivery: string };
 };
-/** 出厂默认：两类单据各一套标准模板，没填的项按模板结构的默认值补上。 */
-const factoryTemplates: z.input<typeof templateSchema>[] = [
-  {
-    id: 'purchase-default',
-    kind: 'purchase',
-    orientation: 'portrait',
-    name: '标准采购订货单',
-    companyName: factoryName,
-    title: '采购订货单',
-    footerNotes: '',
-    color: 'E8EEF0',
-    fontSize: 10,
-    defaultFormat: 'docx',
-    signatures: ['制单人', '审核人', '供应商确认'],
-  },
-  {
-    id: 'delivery-default',
-    kind: 'delivery',
-    name: '标准送货单',
-    companyName: factoryName,
-    title: '送货单',
-    footerNotes: '',
-    color: 'E8EEF0',
-    fontSize: 10,
-    defaultFormat: 'docx',
-    signatures: ['送货人签字', '收货人签字'],
-  },
-];
-export const defaultDocumentTemplates = (): DocumentTemplateState => ({
-  revision: 0,
-  templates: factoryTemplates.map((t) => templateSchema.parse(t)),
-  defaults: { purchase: 'purchase-default', delivery: 'delivery-default' },
-});

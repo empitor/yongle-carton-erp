@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { dateSchema } from '../../core/shared/index.js';
 import { stockKind } from './stock-kinds.js';
-import { presetRange, type DatePreset } from '../../core/shared/index.js';
 import { salesSearch, type MaybeText } from '../../sales/shared/index.js';
 /**
  * 库存流水的来源编码（stock_movements.source_kind），按名字引用（如 movementSource.reversal）：
@@ -22,19 +21,7 @@ export const movementSource = {
  * SQL 里按单据种类列拼的写 '${flowEntityPrefix}'||kind。
  */
 export const flowEntityPrefix = 'flow_';
-/** 流水来源是否挂着流转单据，含历史的 flow_ 来源编码。 */
-export const isFlowMovementSource = (source: string): boolean => source.startsWith(flowEntityPrefix);
 
-/** 流水来源能存的全部值，和建表里的 CHECK 一致（tests/checks/schema-constraints.test.ts 比对） */
-export const movementSourceKinds = [
-  movementSource.manual,
-  movementSource.arrival,
-  movementSource.production,
-  movementSource.delivery,
-  movementSource.reversal,
-  movementSource.purchaseReturn,
-  movementSource.maintenance,
-] as const;
 /**
  * 流水类型。有来源单据的按来源（stock_movements.source_kind）分：
  * - flow_arrival：采购到货
@@ -47,7 +34,7 @@ export const movementSourceKinds = [
  * 服务端 SQL 里的 movementTypeSql（modules/operations/server/ledger/repository.ts）必须与 movementTypeOf 一一对应。
  * 顺序就是筛选下拉的顺序：常用的业务单据在前，手工的在后。
  */
-const movementTypes = [
+export const movementTypes = [
   'purchase',
   'production_issue',
   'production_return',
@@ -157,17 +144,3 @@ export function matchesMovement(row: MovementMatchRow, query: MovementFilters) {
         .includes(query.q.toLowerCase()))
   );
 }
-/** 流水页地址上 range 能给的取值；不给或不认识时看最近两个月 */
-const movementRangePresets: readonly DatePreset[] = ['1', '2', '3', 'all', 'custom'];
-const DEFAULT_MOVEMENT_RANGE: DatePreset = '2';
-function initialMovementRange(route: { range?: DatePreset; start?: string; end?: string }, date?: string) {
-  const preset = movementRangePresets.find((p) => p === route.range) ?? DEFAULT_MOVEMENT_RANGE;
-  const range = presetRange(preset, date);
-  return {
-    preset,
-    start: preset === 'custom' ? route.start || '' : range.start,
-    end: preset === 'custom' ? route.end || '' : range.end,
-  };
-}
-
-export const movementListFilters = { initialMovementRange, movementTypes };

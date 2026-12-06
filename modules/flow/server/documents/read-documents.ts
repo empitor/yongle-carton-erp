@@ -1,10 +1,42 @@
 import { rows } from '../../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { documentValueCents, flowEntity, flowKinds, flowStatus, type FlowKind } from '../../shared/index.js';
+import { arrivalLineValue, deliveryLineValue, flowEntity, flowKinds, flowStatus, type FlowKind } from '../../shared/index.js';
+import { CENTS_PER_YUAN, roundedQuotient } from '../../../core/shared/index.js';
 import { count, many, storedData, type Store } from '../../../core/server/index.js';
 import { listedRecord, storedContent } from './read.js';
 import type { DateRange, FlowStatus, RelatedScope } from '../sockets/flow-reads.js';
+
+/** 几行精确金额（非负的元）合计后四舍五入到分 */
+function exactSumCents(exacts: string[]) {
+  const parts = exacts.map((value) => {
+    const match = /^(\d+)(?:\.(\d+))?$/.exec(value);
+    if (!match) throw new Error('金额格式无效：' + value);
+    return { whole: match[1], fraction: match[2] ?? '' };
+  });
+  const scale = Math.max(0, ...parts.map((p) => p.fraction.length));
+  const sum = parts.reduce((n, p) => n + BigInt(p.whole + p.fraction.padEnd(scale, '0')), 0n);
+  const unit = 10n ** BigInt(scale);
+  return Number(roundedQuotient(sum * CENTS_PER_YUAN, unit));
+}
+
+/**
+ * 一张送货单或到货单的理论金额（分，按单据上的单价、不另加税）：逐行按 modules/flow/shared/document-value.ts 精确算，
+ * 整张合计后四舍五入到分；有一行算不出来，整张就算不出来
+ */
+function documentValueCents(
+  kind: 'delivery' | 'arrival',
+  lines: readonly (Parameters<typeof deliveryLineValue>[0] & Parameters<typeof arrivalLineValue>[0])[],
+): { cents: number } | { lacking: 'quantity' | 'price' } {
+  if (!lines.length) return { lacking: 'quantity' };
+  const exacts: string[] = [];
+  for (const line of lines) {
+    const value = kind === 'delivery' ? deliveryLineValue(line) : arrivalLineValue(line);
+    if ('lacking' in value) return { lacking: value.lacking };
+    exacts.push(value.exact);
+  }
+  return { cents: exactSumCents(exacts) };
+}
 
 const document = rows.flow_documents;
 const documentHead = document.pick({ version: true, date: true }).extend({

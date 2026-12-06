@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { exportFileSchema } from '../shared/index.js';
+import { exportFileSchema } from '../web/chat-events.js';
 import { orderSchema } from '../../sales/shared/index.js';
 import { routeChatEvent, type ChatEventHandlers } from '../web/chat-stream.js';
 import { readExportFile } from '../web/chat-events.js';

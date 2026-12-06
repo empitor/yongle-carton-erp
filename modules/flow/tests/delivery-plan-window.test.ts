@@ -3,15 +3,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { today } from '../../core/shared/index.js';
-import { flowForDataManagement } from '../shared/index.js';
+import { deliverySites } from '../shared/delivery-plan.js';
 import { deliveryBody, emptyText, planLookups, planProblem, shownGroups } from '../web/delivery-plan.js';
 
 const planLine = (orderLineId: number, stockId: number, quantity: string) => ({ orderId: 1, orderLineId, stockId, quantity, notes: '' });
 const site = { id: 7, name: '虚构一厂', address: '虚构路1号', contact: '虚构甲', phone: '000-1', notes: '', isDefault: true };
 const plan = {
   groups: [
-    { customerId: 1, sites: [site], ...flowForDataManagement.deliverySites.snapshot(site), lines: [planLine(11, 7, '30'), planLine(12, 8, '5')] },
-    { customerId: 2, sites: [], ...flowForDataManagement.deliverySites.snapshot(undefined), lines: [planLine(21, 7, '10')] },
+    { customerId: 1, sites: [site], ...deliverySites.snapshot(site), lines: [planLine(11, 7, '30'), planLine(12, 8, '5')] },
+    { customerId: 2, sites: [], ...deliverySites.snapshot(undefined), lines: [planLine(21, 7, '10')] },
   ],
 };
 

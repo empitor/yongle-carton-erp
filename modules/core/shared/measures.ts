@@ -5,4 +5,5 @@ export const KIB = 1024;
 export const MIB = KIB * KIB;
 export const MINUTE_MS = 60_000;
 export const HOUR_MS = 3_600_000;
-export const DAY_MS = 86_400_000;
+const HOURS_PER_DAY = 24;
+export const DAY_MS = HOURS_PER_DAY * HOUR_MS;

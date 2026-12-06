@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store, many } from '../../core/server/index.js';
 import { operationsReads, stockLedger } from '../server/index.js';
-import { MAX_STOCK_UNITS } from '../shared/index.js';
+import { MAX_STOCK_UNITS } from '../server/ledger/ledger.js';
 import { rawInput, stackActor } from '../../../tests/support/stack-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 

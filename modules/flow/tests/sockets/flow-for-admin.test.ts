@@ -39,6 +39,13 @@ test('documents.arrivalRecords：到货记录按到货单编号只组装这几�
   }
 });
 
+test('documentInfoFields：已生效单据只改说明时能改的栏目', () => {
+  const { documentInfoFields } = flowForAdmin;
+  assert.deepEqual([...documentInfoFields.arrival].sort(), ['actualTime', 'notes']);
+  assert.deepEqual([...documentInfoFields.delivery].sort(), ['actualTime', 'address', 'contact', 'notes', 'phone']);
+  assert.deepEqual([...documentInfoFields.production].sort(), ['notes', 'operator']);
+});
+
 test('按界面叫法筛状态：对上的算、对不上的不算，没给状态都算', () => {
   const { matchesFlowStatus } = flowForAdmin;
   assert.equal(matchesFlowStatus({ status: 'confirmed' }, 'arrival', '已入库'), true);

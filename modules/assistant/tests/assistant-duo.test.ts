@@ -11,9 +11,9 @@ import { actor } from '../../../tests/support/actor-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
 import {
   readSpeaker,
-  speakerForTools,
   speakerNames,
 } from '../shared/assistant-personas.js';
+import { speakerForTools } from '../server/personas.js';
 
 const say = async (f: ReturnType<typeof assistantFixture>, thread: string, text: string) => {
   const events: { event: string; data: unknown }[] = [];

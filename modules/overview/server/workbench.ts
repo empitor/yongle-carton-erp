@@ -2,7 +2,7 @@ import { salesReads } from '../../sales/server/index.js';
 import { storedData, type Store } from '../../core/server/index.js';
 import { flowForOverview, flowReads } from '../../flow/server/index.js';
 import { operationsForOverview, operationsReads } from '../../operations/server/index.js';
-import { dueSegments, sumMoney, type PurchaseView, type StockItemView } from '../../operations/shared/index.js';
+import { sumMoney, type PurchaseView, type StockItemView } from '../../operations/shared/index.js';
 import { type FlowDocView } from '../../flow/shared/index.js';
 import { movementSource } from '../../operations/shared/index.js';
 import { DAY_MS, UNITS_PER_QUANTITY, quantityString } from '../../core/shared/index.js';
@@ -277,7 +277,7 @@ function monthSummary(orders: TrackedOrder[], deliveryRecords: DeliveryRecord[],
   };
 }
 
-type Schedule = { store: Store; dueArrivals: ReturnType<typeof dueSegments>; tasks: Task[]; deliveryRecords: DeliveryRecord[]; date: string };
+type Schedule = { store: Store; dueArrivals: ReturnType<typeof operationsForOverview.dueSegments>; tasks: Task[]; deliveryRecords: DeliveryRecord[]; date: string };
 /** 今天的日程：要到的到货安排、计划在今天的生产任务、今天要送或今天送出的送货单 */
 function daySchedule({ store, dueArrivals, tasks, deliveryRecords, date }: Schedule) {
   return {
@@ -345,7 +345,7 @@ function todayPage(store: Store, date: string) {
     allDeliveries = daily.records('delivery', date, { includeArchived: true }),
     deliveryRecords = allDeliveries.filter((d) => !d.archived),
     // 今天要到的按订货单的到货安排：截止日是今天、还没到齐的段，逾期没到齐的排在前面（只用安排，不读订货单的到货单）
-    dueArrivals = dueSegments(operationsForOverview.openBatches(store), date);
+    dueArrivals = operationsForOverview.dueSegments(operationsForOverview.openBatches(store), date);
   const finished = items.filter((i) => i.kind === 'finished');
   const unsure = ordersWithSkipped(store, { active, links, purchases, finishedIds, items, tasks, draftIds, pendingDeliveries });
   const facts = orderFacts({ active, tasks, links, purchases, finished, pendingDeliveries, unsure });

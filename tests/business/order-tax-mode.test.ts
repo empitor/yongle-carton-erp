@@ -5,11 +5,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
-import { sales } from '../../modules/sales/server/index.js';
+import { sales, salesForFlow } from '../../modules/sales/server/index.js';
 import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
 import { changeOrderStatus, orderLineRows, orderRow, storeOrderTax } from '../../modules/sales/tests/sales-support-fixture.js';
 import { fieldNamer, hasUnrecognizedTax, userError } from '../../modules/core/shared/index.js';
-import { orderSchema, orderTaxSnapshot, salesTaxRead } from '../../modules/sales/shared/index.js';
+import { orderSchema, salesTaxRead } from '../../modules/sales/shared/index.js';
 const { orderTaxOriginal } = salesTaxRead;
 import { DRAFT_VALUE_MAX, evaluateDraft } from '../../modules/import/shared/index.js';
 import { actor } from '../support/actor-fixture.js';
@@ -18,6 +18,8 @@ import { basics, command, shownError } from '../support/data-management-fixture.
 import { flowFixture } from '../support/flow-fixture.js';
 import { shipOnDocDate } from '../support/ship-date.js';
 import { asDraft } from '../support/order-import-fixture.js';
+
+const { orderTaxSnapshot } = salesForFlow;
 
 const order = (fields: Record<string, unknown> = {}, line: Record<string, unknown> = {}) => ({
   customerId: 1,

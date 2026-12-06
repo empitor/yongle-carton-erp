@@ -4,10 +4,10 @@ import type { Store } from '../../../core/server/index.js';
 import { many, one, storedData } from '../../../core/server/index.js';
 import { salesReads } from '../../../sales/server/index.js';
 import { operationsSharedForFlow, purchaseBusinessStatuses, sumMoney } from '../../shared/index.js';
-import type { PurchaseLineView, PurchaseRowView } from '../../shared/index.js';
+import type { PurchaseRowView } from '../../shared/index.js';
+import type { PurchaseLineView } from '../../shared/operations-views.js';
 import { quantityString } from '../../../core/shared/index.js';
 import { arrivalLineStatus } from '../../shared/index.js';
-import { fulfillmentSummary } from '../../../sales/shared/index.js';
 import { readPurchaseLineDocument } from './ledger.js';
 import { recordScopeJson, type RecordIds } from './record-scope.js';
 
@@ -296,7 +296,7 @@ function arrivalOf(
   status: HeadRow['status'],
   lineStatuses: PurchaseLineView['arrivalStatus'][],
 ): Pick<PurchaseRowView, 'arrivalProgress' | 'arrivalSummary' | 'status'> {
-  const summary = fulfillmentSummary(lineStatuses, '已到齐', '部分到货', '未到货'),
+  const summary = salesReads.fulfillmentSummary(lineStatuses, '已到齐', '部分到货', '未到货'),
     arrivalProgress = summary.progress === '已到齐' ? '全部到货' : summary.progress;
   return {
     arrivalProgress,

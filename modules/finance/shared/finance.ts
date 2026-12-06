@@ -171,4 +171,3 @@ export const accountChangeSchema = z.strictObject({
 /** 凭证往前推一步（提交、审核、记账）或作废：一个动作一个地址 */
 export const voucherTransitions = ['submit', 'approve', 'post', 'void'] as const;
 export type VoucherTransition = (typeof voucherTransitions)[number];
-export type FinanceEntry = z.infer<typeof entrySchema>;

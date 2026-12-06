@@ -34,9 +34,9 @@ import '../modules/ai/shared/index';
 import '../modules/import/shared/index';
 import '../modules/inbox/shared/index';
 import '../modules/system/shared/index';
-import { financePageIds, isFinancePage } from '../modules/finance/shared/index';
+import { isFinancePage } from '../modules/finance/shared/index';
 import { pageHref, pageTitle, pagesInGroup, type PageGroup, type PageId } from '../modules/core/shared/index';
-import { flowForNavigation } from '../modules/flow/shared/index.js';
+import { flowWebForApp } from '../modules/flow/web/index';
 
 type NavEntry = {
   page: PageId;
@@ -71,7 +71,7 @@ const pageIcons: Record<PageId, LucideIcon> = {
   trash: Archive,
   guide: CircleHelp,
 };
-const { productionViews, warehouseViews } = flowForNavigation;
+const { productionViews, warehouseViews } = flowWebForApp.navigation;
 const productionIcons: Record<(typeof productionViews)[number]['id'], LucideIcon> = {
   task: Factory,
   production: CheckSquare,
@@ -119,7 +119,7 @@ const groups: { title?: string; items: NavEntry[] }[] = [
 /** 只给有财务权限的账号看。 */
 const financeGroup: { title: string; items: NavEntry[] } = {
   title: '财务',
-  items: financePageIds.map(pageEntry),
+  items: pagesInGroup('财务').map(pageEntry),
 };
 /** 有财务权限的业务账号：侧栏只放一个“财务”，进去用页签切换。 */
 const financeEntry: NavEntry = { page: 'finance', label: '财务', href: pageHref('finance'), icon: Landmark };

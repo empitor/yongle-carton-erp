@@ -7,17 +7,21 @@ import type { Actor } from '../../../core/server/index.js';
 import { audit, inSavepoint, isLocalAdministrator, onceByRequest, one, operationRequest, requirePermission } from '../../../core/server/index.js';
 import { quantityUnits, today } from '../../../core/shared/index.js';
 import { flowEntity, type FlowKind } from '../../shared/index.js';
-import { flowDeliveredSchema, flowSaveMetaSchema, flowScheduledSchema, flowScheduleSchema, flowViewSchema, keepSnapshot, type FlowDocument, type FlowDocView } from '../../shared/index.js';
+import { flowDeliveredSchema, flowSaveRequestSchema, flowScheduledSchema, flowScheduleSchema, flowViewSchema, type FlowDocument, type FlowDocView } from '../../shared/index.js';
 import { rawStockKey } from '../../../operations/shared/index.js';
 import { operationsForFlow } from '../../../operations/server/index.js';
 import { fail, type FinishedStockInput, type FlowCommands, type NewRawItem } from '../documents/base.js';
 import { insertFlowDocument, writeFlowDocument } from '../documents/document-store.js';
 import { rewriteRefs } from '../documents/refs.js';
 import { documentInput, validateFlow } from './validate.js';
+import { keepSnapshot } from './flow-snapshot.js';
 import { savedDestination } from './validate-delivery.js';
 import { arrivalRecords } from './arrivals.js';
 import { recomputeAfterMaintenance, refreshOrderProgress, updateOrders } from './order-progress.js';
 import { draftIds, get, list, storedDocument, taskUntouched, viewOfKind, waitingGood } from '../documents/read.js';
+
+/** 服务端保存（FlowService.save）读的同两项：服务器内部直接保存的（数据管理、助手、改订单连带、登记到货、登记完工）在外层请求的防重复里面，可以不带请求号 */
+const flowSaveMetaSchema = flowSaveRequestSchema.partial({ requestId: true });
 import { openTaskCounts } from '../documents/list-ids.js';
 import { preview } from './preview.js';
 import { confirm } from './confirm.js';

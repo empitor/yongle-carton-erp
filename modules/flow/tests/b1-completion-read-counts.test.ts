@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import type { Actor } from '../../core/server/index.js';
-import type { StockItemBaseView } from '../../operations/shared/index.js';
+import type { StockItemBaseView } from '../../operations/tests/stock-changes-fixture.js';
 import { ManualProductionCompletion } from '../server/production/production-completion.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';

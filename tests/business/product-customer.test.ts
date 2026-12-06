@@ -13,7 +13,8 @@ import { DataManagementService } from '../../modules/admin/tests/admin-services-
 import { auditTrail } from '../../modules/overview/tests/overview-reads-fixture.js';
 import { createApp } from '../../server/app.js';
 import { nameWithCustomer, orderSchema, productSchema } from '../../modules/sales/shared/index.js';
-import { emptyImportMapping, type ImportWorkspaceView } from '../../modules/import/shared/index.js';
+import type { ImportWorkspaceView } from '../../modules/import/shared/index.js';
+import { emptyImportMapping } from '../../modules/import/tests/import-support-fixture.js';
 import { lifecycleParts } from '../../modules/lifecycle/web/index.js';
 import { pageActor, actor as baseActor, grant, superActor } from '../support/actor-fixture.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';

@@ -1,10 +1,10 @@
 import { AppError } from '../../../core/server/index.js';
-import {
-  SPEECH_MAX_SAMPLES,
-  SPEECH_MIN_SAMPLES,
-  SPEECH_SAMPLE_RATE,
-  SPEECH_WAV_HEADER_BYTES,
-} from '../../shared/index.js';
+import { SPEECH_MAX_SECONDS, SPEECH_MIN_SECONDS, SPEECH_SAMPLE_RATE } from '../../shared/index.js';
+
+export const SPEECH_MAX_SAMPLES = SPEECH_SAMPLE_RATE * SPEECH_MAX_SECONDS;
+const SPEECH_MIN_SAMPLES = Math.ceil(SPEECH_SAMPLE_RATE * SPEECH_MIN_SECONDS);
+/** WAV 文件头（RIFF、fmt、data 三段）固定 44 字节 */
+const SPEECH_WAV_HEADER_BYTES = 44;
 
 /**
  * 录音数据：浏览器传来的裸 PCM（16 位小端、单声道）先核对长度，再包成 WAV。

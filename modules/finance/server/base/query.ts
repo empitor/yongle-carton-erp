@@ -2,7 +2,7 @@ import { rows as tableRows } from '../../schema/rows.js';
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../../core/shared/index.js';
-import type { FinanceEntry } from '../../shared/index.js';
+import type { voucherSchema } from '../../shared/index.js';
 import { clampPage, one, storedData } from '../../../core/server/index.js';
 import { financeError } from './core.js';
 
@@ -73,6 +73,8 @@ export function row(db: DatabaseSync, table: FinanceIdTable, key: number) {
   if (found === undefined) financeError('财务记录不存在。', 404);
   return found;
 }
+/** 凭证上的一条分录（校验后的样子） */
+export type FinanceEntry = z.output<typeof voucherSchema>['entries'][number];
 /** 一条分录（摘要空着；要写摘要的 { ...entry(…), description }） */
 export function entry(
   accountCode: string,

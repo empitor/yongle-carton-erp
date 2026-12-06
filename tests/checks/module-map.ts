@@ -37,7 +37,7 @@ export const modules: ModuleRule[] = [
   { name: '账号', paths: ['modules/accounts/server/', 'modules/accounts/schema/'], allow: ['基础', '共用-基础', '共用-账号'],
     what: '登录、会话、账号管理、账号申请和登录记录；地址 `/api/auth`。账号规则和接口表在 `modules/accounts/shared/`；登录页和账号菜单在前端-装配，账号请求和管理页在前端-账号' },
   { name: 'AI接入', paths: ['modules/ai/server/', 'modules/ai/schema/'], allow: ['基础', '共用-基础', '共用-AI'],
-    what: '发给 DeepSeek 的唯一出口：地址 `https://api.deepseek.com`、模型 `deepseek-flash` 写死在 `modules/ai/shared/deepseek.ts`，界面不能改。对话和识别用 `/chat/completions`（流式、工具调用，思考档位关、低、高、最高），联网 `/v1/tools/search`、`/v1/tools/fetch`，语音 `/v1/tools/asr`、`/v1/tools/tts`，另有文件接口。回来的 JSON 都经 `transport.ts` 的 `readShaped` 按结构核对，不合报“格式不对”。另管密钥设置、提示词库（`promptPresets`；默认内容由用它的模块给：识别的在 `modules/import/server/default-prompts/`，助手的在 `modules/assistant/server/default-prompt.ts`）。设置页在前端-AI' },
+    what: '发给 DeepSeek 的唯一出口：地址 `https://api.deepseek.com`、模型 `deepseek-flash` 写死在 `modules/ai/server/deepseek.ts`，界面不能改。对话和识别用 `/chat/completions`（流式、工具调用，思考档位关、低、高、最高），联网 `/v1/tools/search`、`/v1/tools/fetch`，语音 `/v1/tools/asr`、`/v1/tools/tts`，另有文件接口。回来的 JSON 都经 `transport.ts` 的 `readShaped` 按结构核对，不合报“格式不对”。另管密钥设置、提示词库（`promptPresets`；默认内容由用它的模块给：识别的在 `modules/import/server/default-prompts/`，助手的在 `modules/assistant/server/default-prompt.ts`）。设置页在前端-AI' },
   { name: '系统资料', paths: ['modules/system/server/'], allow: ['基础', '共用-基础', '共用-系统资料'],
     what: '给助手和管理员查的只读资料：运行日志、读程序代码、使用手册（`GET /api/guide`）；只有助手和装配在用（出错记录是请求关卡和页面上报写的，留在基础）' },
   { name: '删除归档', paths: ['modules/lifecycle/server/'], allow: ['基础', '共用-基础', '共用-删除归档'],
@@ -81,7 +81,7 @@ export const modules: ModuleRule[] = [
     what: '今日和经营概况、关联记录和修改历史，经业务模块的只读出口和基础审计登记取数；档案的版本和关联记录的上游档案经删除归档的 `businessRecords` 批读' },
   { name: '财务取数', paths: ['modules/finance-facts/server/'], allow: ['基础', '共用-基础', '共用-财务取数', '共用-采购库存', '共用-单据流转', '客户产品订单', '采购库存', '单据流转'],
     what: '经三家业务模块的只读出口批量取数，把单据状态、种类和流水来源转成财务口径；仅向财务提供 `financeFacts`，无表、无地址' },
-  { name: '财务', paths: ['modules/finance/server/', 'modules/finance/schema/'], allow: ['基础', '财务取数', '共用-财务取数', '共用-基础', '共用-财务'],
+  { name: '财务', paths: ['modules/finance/server/', 'modules/finance/schema/'], allow: ['基础', '财务取数', '共用-基础', '共用-财务'],
     what: '财务事件、凭证账簿、往来、资金发票、费用资产工资、成本、结账报表。业务数据经财务取数的 `financeFacts`；业务模块直接依赖由模块检查拦住' },
   {
     name: '单据导出',

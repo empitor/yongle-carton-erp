@@ -93,6 +93,7 @@ const calls: Calls = {
     deliveryOutflows: (w) => financeFacts.stock.deliveryOutflows(w.db, '2026-02'),
   },
   sources: {
+    kinds: () => financeFacts.sources.kinds(),
     heads: (w) => financeFacts.sources.heads(w.db),
     changes: (w) => financeFacts.sources.changes(w.db, 0),
     texts: (w) => financeFacts.sources.texts(w.db, [{ kind: 'delivery', id: '1' }]),

@@ -5,10 +5,13 @@
  * 共用层给单据导出的是 operationsSharedForDocuments（modules/operations/shared/）。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
+import type { z } from 'zod';
 import type { Actor, Store } from '../../../core/server/index.js';
 import type {
-  OrderBatchBaseView, OrderBatchDraft, OrderBatchView, PurchaseView, ScheduleEntry, SupplierView,
+  BatchSourceLine, OrderBatchDraft, OrderBatchView, PurchaseView, ScheduleEntry, SupplierView,
 } from '../../shared/index.js';
+import type { OrderBatchBaseView } from '../../shared/operations-views.js';
+import type { PurchaseLinesSource, scheduleEntrySchema } from '../../shared/order-batch.js';
 import type { Ids } from './ids.js';
 
 /** 按编号读：一个编号或几个；不给是全部 */
@@ -51,6 +54,12 @@ export type OperationsForDocuments = {
       who: Actor | null | undefined,
     ) => OrderBatchBaseView;
   };
+  /** 采购单的明细带上采购单号、下单日期，数量换成数字（订货单的行从这里取；哪些采购单算进去由调用方先挑好） */
+  purchaseLinesOf: (purchases: readonly PurchaseLinesSource[]) => BatchSourceLine[];
+  /** 还没写到货安排时按采购单上的预计到货日期排：一行里各采购单的日期都一样才写上 */
+  defaultSchedule: (lines: BatchSourceLine[], expectedDate: (purchaseId: number) => string | null | undefined) => ScheduleEntry[];
+  /** 导出窗口传来的到货安排换成千分整数 */
+  toScheduleEntries: (schedule: z.infer<typeof scheduleEntrySchema>[]) => ScheduleEntry[];
   /** 订货单号：订货单编号 → 单号（含归档的）；编号给空列表回空的 */
   batchNumbers: (store: Store, ids: readonly number[]) => Map<number, string>;
   /** 单据导出启动时登记一次订货单来源导出；登记第二次报 500，不覆盖 */

@@ -1,8 +1,7 @@
 import { Plus } from 'lucide-react';
-import { selectedStockUnits } from '../shared/index.js';
 import { quantityString } from '../../core/shared/index';
 import { FormGroup, RowDelete } from '../../core/web/index';
-import { stockText, type DeliveryEditLine, type DeliveryPick, type StockItem } from './delivery-stock';
+import { selectedStockUnits, stockText, type DeliveryEditLine, type DeliveryPick, type StockItem } from './delivery-stock';
 
 /**
  * 送货单“送哪些货”下半“本次送货”：勾上的每种成品一行或几行（分配到几张订单），每行选订单明细、填本次数量和备注。

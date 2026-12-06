@@ -16,7 +16,6 @@ import { exactPriceSchema } from '../../../core/shared/index.js';
 import { purchaseSchema, operationsSharedForAdmin, stockItemSchema, supplierSchema } from '../../../operations/shared/index.js';
 import { flowInput } from '../../../flow/shared/index.js';
 import { legacyCents } from '../../../core/shared/index.js';
-import { productPricePatch } from '../../../sales/shared/index.js';
 import { fieldList, isFields, type Fields, type AdminContext, planTool } from './context.js';
 import { rehearse } from '../../../core/server/index.js';
 import { flowKindOfModule, moduleName, stockKindOf } from '../../shared/record-modules.js';
@@ -241,8 +240,8 @@ function candidateFor(module: Module, patch: Record<string, unknown>, before: Mo
     ...before,
     ...patch,
     // 产品改了“分”、精确价没点名或没动：旧的精确价作废，不然它会把新改的分盖掉（精确价优先）；
-    // 精确价点名清空、分没动：清空价格，存成没定价（规则见 modules/core/shared/precision.ts 的 priceEdit）
-    ...(module === 'products' ? productPricePatch(patch, before && 'priceCents' in before ? before : null) : {}),
+    // 精确价点名清空、分没动：清空价格，存成没定价（规则见 modules/sales/server/price-edit.ts 的 priceEdit）
+    ...(module === 'products' ? salesForAdmin.productPricePatch(patch, before && 'priceCents' in before ? before : null) : {}),
     ...(before ? { version: recordVersion(before) } : {}),
   };
   // 到货状态由明细派生；编辑备注不能把“部分到货”误送入只接受基础状态的表单契约。

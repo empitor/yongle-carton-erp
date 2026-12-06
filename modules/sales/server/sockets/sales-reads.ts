@@ -7,6 +7,7 @@ import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import type { z } from 'zod';
 import type { DeletionGraph, Store } from '../../../core/server/index.js';
 import type { Customer, Order, Product, TrackedOrder, orderQuerySchema } from '../../shared/index.js';
+import type { ShippingProgress } from '../../shared/fulfillment.js';
 
 /** 订单列表的筛选（地址里的那套，校验过的） */
 type OrderQuery = z.output<typeof orderQuerySchema>;
@@ -97,4 +98,12 @@ export type SalesReads = {
   deletedSiteIds: (graph: Pick<DeletionGraph, 'ids'>) => DeletedIds;
   /** 删除计算里这张订单的单号（不在里面是 undefined） */
   orderNumberForDeletion: (graph: Pick<DeletionGraph, 'byId'>, id: SQLOutputValue) => SQLOutputValue | undefined;
+  /** 一行订单明细的送货进度：quantity 是订购数，shipped 是已送的千分整数；按千分整数算剩余，不用小数相减 */
+  lineShippingProgress: (
+    quantity: number, shipped: number,
+  ) => { shippedQuantity: number; remainingQuantity: number; shippingStatus: ShippingProgress };
+  /** 按每行的状态汇总整张单的进度：全是 complete 是 complete，有不是 empty 的是 partial，否则 empty；带完成行数和总行数 */
+  fulfillmentSummary: <S extends string>(
+    states: readonly NoInfer<S>[], complete: S, partial: S, empty: S,
+  ) => { progress: S; completedLines: number; totalLines: number };
 };

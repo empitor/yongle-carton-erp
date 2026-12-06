@@ -1,5 +1,5 @@
 // 插座 flowDocuments 的验收测试（插座在 modules/flow/web/sockets/flow-documents.ts）：只经 modules/flow/web/index.ts 拿插座值。
-// 单据的读、建、改、核对和确认（核对期间被改过时换成最新的再报一句），和单据的几句叫法、状态颜色。替身 fetch，虚构数据。
+// 单据的读、建、改、核对和确认（核对期间被改过时换成最新的再报一句），单据的几句叫法、状态颜色，数据管理改单据用的几样。替身 fetch，虚构数据。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { json, signedIn, stubBrowser } from '../../../../tests/support/browser-fixture.js';
@@ -106,4 +106,17 @@ test('叫法和颜色：确认以后的一句、能不能更正、更正按钮�
   assert.equal(flowDocuments.infoSavedMessage('arrival', { number: 'DH-虚构-1', changed: false }), '内容没有变化。');
   assert.equal(flowDocuments.statusTone('已入库'), 'success');
   assert.equal(flowDocuments.statusTone('已撤销'), 'danger');
+});
+
+test('数据管理改单据用的：换了客户厂区清空、没换不动；存的状态四种；待核对和已确认按单据种类叫；引用单据和原件的栏目', () => {
+  const { deliverySites, flowStates, pendingLabels, storedFlowStatusName, references } = flowDocuments.dataManagement;
+  assert.deepEqual(deliverySites.changeCustomer(1, 2), { siteId: null });
+  assert.deepEqual(deliverySites.changeCustomer(1, 1), {});
+  assert.deepEqual(Object.keys(flowStates).sort(), ['cancelled', 'confirmed', 'draft', 'reversed']);
+  assert.equal(pendingLabels.delivery, '待送货');
+  assert.equal(storedFlowStatusName('delivery', 'draft'), '待送货');
+  assert.equal(storedFlowStatusName('delivery', 'confirmed'), '已出库');
+  assert.equal(storedFlowStatusName('arrival', 'reversed'), '已撤销');
+  assert.equal(references.taskId.table, 'flow_documents');
+  assert.equal(references.sourceId.table, 'flow_sources');
 });

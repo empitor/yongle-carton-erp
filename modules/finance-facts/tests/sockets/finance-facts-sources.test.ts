@@ -41,6 +41,10 @@ function world() {
   return { f, shipped, voided, pending, arrived, other, counted: adjust('58') };
 }
 
+test('来源种类：送货、到货、完工和盘点流水四种', () => {
+  assert.deepEqual([...financeFacts.sources.kinds()], ['delivery', 'arrival', 'production', 'stock']);
+});
+
 test('来源一览：只给已确认、已撤销的送货、到货、完工单和盘点流水，单据按种类、状态、日期排，盘点流水排最后', () => {
   const w = world();
   const production = businessChanges(w.f.store).confirmed('production', '2026-10-27', {

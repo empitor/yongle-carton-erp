@@ -1,6 +1,6 @@
 import type { PromptPreset } from '../../../ai/shared/index.js';
 
-// 订单识别的默认规则：只放表上放不下的——本公司是谁、各家原件的写法习惯。栏目怎么填写在表上（modules/import/shared/order-form.ts）。
+// 订单识别的默认规则：只放表上放不下的——本公司是谁、各家原件的写法习惯。栏目怎么填写在表上（modules/import/server/order-form.ts）。
 const rules: [string, string][] = [
   [
     '买卖双方',

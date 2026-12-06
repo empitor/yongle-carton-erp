@@ -5,7 +5,6 @@ import { rows } from '../../schema/rows.js';
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import type { FinanceEntry } from '../../shared/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import type { Store } from '../../../core/server/index.js';
 import { exists, many, one } from '../../../core/server/index.js';
@@ -14,7 +13,7 @@ import { lapsedStatuses, sourceIs } from '../events/source-scan.js';
 import { assertSourcesCaughtUp } from '../base/sync-health.js';
 import type { FinanceLedger } from '../ledger/ledger.js';
 import { allocationReversalMessage, allocationSum, obligationBaseDate } from '../parties/obligation-sql.js';
-import { entry, row } from '../base/query.js';
+import { entry, row, type FinanceEntry } from '../base/query.js';
 import { isReversed } from '../base/reversal-pairs.js';
 import { financeTemplate } from '../base/template.js';
 import type { allocationInput } from '../../shared/finance-bodies-cash.js';

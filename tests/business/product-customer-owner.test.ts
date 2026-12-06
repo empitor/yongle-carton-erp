@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { salesWrites } from '../support/sales-writes.js';
 import { salesForDataManagement, orderSchema, productCustomerIssue, productSchema } from '../../modules/sales/shared/index.js';
-import { emptyImportMapping } from '../../modules/import/shared/index.js';
+import { emptyImportMapping } from '../../modules/import/tests/import-support-fixture.js';
 import { createOrderWorkflowFixture, importer } from '../support/assistant-workflow-fixture.js';
 import { startTestApp } from '../support/http-fixture.js';
 import { imageFixture } from '../support/import-fixtures.js';

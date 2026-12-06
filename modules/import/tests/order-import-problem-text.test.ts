@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Store } from '../../core/server/index.js';
 import { projectOrder } from '../server/standard-order.js';
-import { draftFromForm, orderFormSchema } from '../shared/index.js';
+import { draftFromForm, orderFormSchema } from '../server/order-form.js';
 
 test('订单校验没过：明细按“明细第N项的栏目：提示”说，和全站报错一个写法，不再是“第N项栏目”', () => {
   const store = new Store(':memory:');

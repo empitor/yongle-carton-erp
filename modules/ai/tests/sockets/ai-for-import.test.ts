@@ -87,3 +87,9 @@ test('prompts.register：识别导入登记的两个模块在目录里；同一�
   );
   assert.deepEqual(aiForApp.prompts.modules().map((m) => m.id), ids);
 });
+
+test('provider：接口地址是 https 的网址，模型名不空', () => {
+  const { endpoint, model } = aiForImport.provider;
+  assert.equal(new URL(endpoint).protocol, 'https:');
+  assert.ok(model.trim().length > 0);
+});

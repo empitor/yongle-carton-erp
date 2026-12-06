@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AppError, FILE_NAME_MAX, audit, requirePermission, type Store, type Actor } from '../../core/server/index.js';
 import type { AiSettings, ChatMessage, PromptPresets } from '../../ai/server/index.js';
 import { aiForImport } from '../../ai/server/index.js';
-import { DEEPSEEK_MODEL, type AiProgress } from '../../ai/shared/index.js';
+import type { AiProgress } from '../../ai/shared/index.js';
 import { flowReads, flowForImport } from '../../flow/server/index.js';
 import { detectFormat } from './file-store.js';
 import { withSourceFile } from './source-file.js';
@@ -112,7 +112,7 @@ export class ReceiptAi {
         action: 'recognize',
         entity: 'flow_source',
         id: null,
-        document: { id, hash: source.hash, promptUsage: preset.usage, model: DEEPSEEK_MODEL },
+        document: { id, hash: source.hash, promptUsage: preset.usage, model: aiForImport.provider.model },
       });
       return this.source(id);
     } catch (error) {

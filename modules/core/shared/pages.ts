@@ -1,5 +1,5 @@
 import { dateSchema } from './domain.js';
-import { datePresets } from './date-ranges.js';
+import { datePresets, type DatePreset } from './date-ranges.js';
 
 /**
  * 全站页面地址引擎：各模块通过 registerPages 登记自己页面的编号、中文名、所在分组、顺序和查询参数解析规则，
@@ -49,7 +49,8 @@ const oneOf =
   <const T extends readonly string[]>(values: T) =>
   (v: string | null): T[number] | undefined =>
     values.find((x) => x === v);
-const readDatePreset = oneOf(datePresets);
+/** 地址上的日期范围（range=1、2、3、all、custom），不认识的当没给 */
+const readDatePreset: (v: string | null) => DatePreset | undefined = oneOf(datePresets);
 const readOnly = (p: URLSearchParams) => ({ q: text(p.get('q')) });
 
 /** 各模块登记页面查询参数解析规则时共用的基础解析器 */

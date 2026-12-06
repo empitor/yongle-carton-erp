@@ -4,7 +4,7 @@ import { formatStockSize } from '../../operations/shared/index.js';
 import { type Customer } from '../../sales/shared/index.js';
 import { type FlowDocView } from '../../flow/shared/index.js';
 import { displayAmount, plainPrice } from '../../core/shared/index.js';
-import { docField } from '../shared/index.js';
+import { docField } from './apply-template.js';
 import { joinSpecification, type RawForm } from './forms.js';
 // 送货单要印的内容（只读，不写库）：单据视图加上客户、关联订单补全的字段。
 

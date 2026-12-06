@@ -1,4 +1,4 @@
-import { ISO_DATE_LENGTH, today } from './domain.js';
+import { ISO_DATE_LENGTH } from './domain.js';
 export const datePresets = ['1', '2', '3', 'all', 'custom'] as const;
 export type DatePreset = (typeof datePresets)[number];
 // 按自然月回退；月末夹取目标月最后一天，使用UTC避免本机时区/夏令时偏移。
@@ -10,9 +10,4 @@ export function monthsBefore(date: string, months: number) {
   ).getUTCDate();
   target.setUTCDate(Math.min(day, last));
   return target.toISOString().slice(0, ISO_DATE_LENGTH);
-}
-export function presetRange(preset: DatePreset, date = today()) {
-  return ['1', '2', '3'].includes(preset)
-    ? { start: monthsBefore(date, Number(preset)), end: date }
-    : { start: '', end: '' };
 }

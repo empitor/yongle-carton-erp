@@ -3,7 +3,8 @@ import '../../modules/operations/server/index.js';
 import type { Store } from '../../modules/core/server/index.js';
 import { sales, salesForFlow, saveBusinessRecord } from '../../modules/sales/server/index.js';
 import { must } from './read-result.js';
-import { derivedOrderStatuses, type CustomerInput, type OrderInput, type ProductInput } from '../../modules/sales/shared/index.js';
+import type { CustomerInput, OrderInput, ProductInput } from '../../modules/sales/shared/index.js';
+import { derivedOrderStatuses } from '../../modules/sales/tests/sales-support-fixture.js';
 
 const manual = { source: 'manual-ui' as const, operatorId: null };
 const adminManual = { source: 'manual-ui' as const, operatorId: null, superAdminMode: true };

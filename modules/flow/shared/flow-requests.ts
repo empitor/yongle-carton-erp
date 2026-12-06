@@ -79,8 +79,6 @@ export const returnReversalSchema = z.strictObject({
  * 修改时带打开那会儿的版本（服务端只比对是不是同一个，新建没有）。
  */
 export const flowSaveRequestSchema = z.object({ requestId: z.uuid(), version: z.unknown().optional() });
-/** 服务端保存（FlowService.save）读的同两项：服务器内部直接保存的（数据管理、助手、改订单连带、登记到货、登记完工）在外层请求的防重复里面，可以不带请求号 */
-export const flowSaveMetaSchema = flowSaveRequestSchema.partial({ requestId: true });
 
 /**
  * 已生效单据的说明编辑（POST /flow/:id/info）：只传要改的那几项（空字符串是清空）；expectedVersion 是打开时的版本。

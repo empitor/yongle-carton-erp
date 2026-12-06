@@ -22,7 +22,6 @@ import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecy
 import { OrderBatchService } from '../../modules/operations/server/index.js';
 import { InboxService } from '../../modules/inbox/server/index.js';
 import { ImportManager } from '../../modules/import/server/index.js';
-import type { InboxIncoming } from '../../modules/inbox/shared/index.js';
 import { listingFixture, mergeIntoBatch, orderWithImports, setup } from '../support/delete-fixture.js';
 import { z } from 'zod';
 import { actor, superActor, noAccounts } from '../support/actor-fixture.js';
@@ -191,7 +190,7 @@ test('收件箱清空以后，新消息的编号接着往上走，不回到 1', 
   const store = new Store(':memory:'),
     inbox = new InboxService(store, ImportManager.importRecords(store), noAccounts);
   try {
-    const incoming = (externalId: string): InboxIncoming => ({
+    const incoming = (externalId: string): Parameters<InboxService['ingest']>[0] => ({
       channel: 'manual',
       externalId,
       kind: 'text',

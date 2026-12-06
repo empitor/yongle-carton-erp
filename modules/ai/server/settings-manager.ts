@@ -4,16 +4,23 @@ import { errorMessage } from '../../core/shared/index.js';
 import {
   aiSettingsInput,
   CONCURRENCY,
-  DEEPSEEK_MODEL,
   type AiBalance,
   type AiKeyCheck,
   type AiSettingsView,
   type AiStatus,
-  type DeepSeekVoice,
 } from '../shared/index.js';
+import { DEEPSEEK_MODEL } from './deepseek.js';
 import { AiConnectionError, keyRequiredError } from './errors.js';
 import type { ChatMessage, ChatTool, FormOptions, FormTool, ToolChatMessage, ToolChatOptions, ToolChatResult } from './sockets/ai-chat.js';
-import type { FilePart, QueueState, SpeechAudio, UploadedFile, UploadInput, WebSearchResult } from './sockets/ai-settings.js';
+import type {
+  DeepSeekVoice,
+  FilePart,
+  QueueState,
+  SpeechAudio,
+  UploadedFile,
+  UploadInput,
+  WebSearchResult,
+} from './sockets/ai-settings.js';
 import { CHAT_FIRST_CONTENT_TIMEOUT_MS, CHAT_IDLE_TIMEOUT_MS, withChatRetry } from './chat-retry.js';
 import { completeChatForm, completeChatTools } from './chat-tools.js';
 import { deleteFile, uploadFile, withUploadedFiles } from './files.js';

@@ -10,7 +10,7 @@ import { orderViews } from './orders.js';
 import { orderedProductIds } from './products.js';
 import { withSalesFunctions } from './sql-functions.js';
 import { sales } from './records.js';
-import { trackOrders } from './tracked-orders.js';
+import { fulfillmentSummary, lineShippingProgress, trackOrders } from './tracked-orders.js';
 import type { SalesReads } from './sockets/sales-reads.js';
 
 const orderHead = rows.orders.pick({
@@ -213,5 +213,5 @@ export const salesReads: SalesReads = {
   records: sales, trackOrders, ordersBetween, customerNames, customerOptions, orderCustomers, filterOrders, periodOrders, openOrderCounts, todayOrderIds, orderIdsFor,
   duplicateOrderCandidates, ordersWithPurchaseOrder, historyCustomerIds, customerPatchInput, orderNumbers, orderIdsByStoredNames,
   productOwners, productIdsForCustomer, orderedProductIds, orderLinesByIds, versionsFor, namedVersions, numberedVersions,
-  referenceSnapshots, deletionIds, deletedSiteIds, orderNumberForDeletion,
+  referenceSnapshots, deletionIds, deletedSiteIds, orderNumberForDeletion, lineShippingProgress, fulfillmentSummary,
 };

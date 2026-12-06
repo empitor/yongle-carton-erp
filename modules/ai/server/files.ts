@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DEEPSEEK_LIMITS } from '../shared/index.js';
+import { DEEPSEEK_LIMITS } from './deepseek.js';
 import { AiConnectionError } from './errors.js';
 import {
   DEEPSEEK_TIMEOUT_MS,

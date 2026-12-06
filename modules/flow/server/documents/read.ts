@@ -2,10 +2,19 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { type Store } from '../../../core/server/index.js';
 import { exists, many, one, parseStoredJson, storedData } from '../../../core/server/index.js';
-import { quantityText, quantityUnits } from '../../../core/shared/index.js';
+import { quantityString, quantityText, quantityUnits } from '../../../core/shared/index.js';
 import { flowKinds, type FlowKind } from '../../shared/index.js';
-import { flowDocNames, flowDocumentSchema, flowEntity, taskProgress, type FlowDocument, type FlowDocView, type FlowRow } from '../../shared/index.js';
+import { flowDocNames, flowDocumentSchema, flowEntity, type FlowDocument, type FlowDocView, type FlowRow } from '../../shared/index.js';
 import { fail } from './base.js';
+
+/** 任务视图里的进度：已核对入库、已登记待入库的数量文本和百分比（先乘后除、整数运算：29/100 不能因浮点算成 28%） */
+function taskProgress(quantity: string, completedUnits: number, waitingUnits: number) {
+  return {
+    completed: quantityString(completedUnits),
+    pendingCompleted: quantityString(waitingUnits),
+    progress: Math.min(100, Math.floor((completedUnits * 100) / quantityUnits(quantity))),
+  };
+}
 
 /*
  * 读单据：把 flow_documents 的一行组装成单据视图（生产任务带上完工进度），

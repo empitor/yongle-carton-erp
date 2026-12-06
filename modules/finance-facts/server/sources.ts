@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { flowStatus, type FlowKind } from '../../flow/shared/index.js';
-import { financeSources, type FinanceSourceKind } from '../shared/index.js';
+import { financeSources, type FinanceSourceKind } from '../shared/source-kinds.js';
 import { flowReads } from '../../flow/server/index.js';
 import { operationsReads } from '../../operations/server/index.js';
 import type { SourceRef, SourceStatus } from './sockets/finance-facts.js';
@@ -33,6 +33,9 @@ const isAdjustment = (ref: SourceRef) => ref.kind === financeSources.stock;
  * 先按原顺序交单据，最后交按登记顺序排列的盘点流水。表头扫描不读原文。
  * 给了 only 只交这几条来源（各主人按编号找，先后和不给时一样）。
  */
+/** 全部来源种类（插座 financeFacts.sources.kinds） */
+export const allSourceKinds = () => financeSources.kinds;
+
 export function heads(db: DatabaseSync, only?: readonly SourceRef[]) {
   const ids = (refs: readonly SourceRef[]) => [...new Set(refs.map((r) => r.id))];
   const documentIds = only && ids(only.filter((r) => !isAdjustment(r))),

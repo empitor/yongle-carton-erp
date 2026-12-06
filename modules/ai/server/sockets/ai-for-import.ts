@@ -1,6 +1,6 @@
 /**
  * 插座 aiForImport：AI 接入交给识别导入的。连 DeepSeek 出错时抛的错（形状在 ai-failure.ts）、模型交回不合格的表时重试、
- * AI 页面的关卡、登记识别导入的两个提示词模块（形状在 ai-prompt-modules.ts）。实现（server/index.ts）标注这个类型；
+ * AI 页面的关卡、登记识别导入的两个提示词模块（形状在 ai-prompt-modules.ts）、连的接口地址和模型。实现（server/index.ts）标注这个类型；
  * 验收测试在 modules/ai/tests/sockets/。
  */
 import type { route } from '../../../core/server/index.js';
@@ -27,4 +27,6 @@ export type AiForImport = {
   pageGuard: (token: string, page: string) => Middleware;
   /** 登记识别导入的提示词模块（订单识别、送货单识别） */
   prompts: PromptModuleRegistry;
+  /** 连的是哪个接口地址、哪个模型（只接 DeepSeek 官方接口，写死的）：记进识别结果和失败记录 */
+  provider: { readonly endpoint: string; readonly model: string };
 };

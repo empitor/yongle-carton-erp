@@ -6,7 +6,7 @@ import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
-import type { StockItemBaseView } from '../../modules/operations/shared/index.js';
+import type { StockItemBaseView } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { OperationsService } from '../../modules/operations/server/index.js';
 import { FlowService, flowActions } from '../../modules/flow/server/index.js';
 import { seedBulkDeliveries } from '../../modules/flow/tests/flow-changes-fixture.js';

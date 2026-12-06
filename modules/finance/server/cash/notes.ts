@@ -1,11 +1,10 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { dateSchema, today } from '../../../core/shared/index.js';
-import type { FinanceEntry } from '../../shared/index.js';
 import { count, exists, many, type Actor } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite, requirePartyName } from '../base/core.js';
 import { financeTemplate } from '../base/template.js';
-import { entry, id, pageQuery, partyKind, row } from '../base/query.js';
+import { entry, id, pageQuery, partyKind, row, type FinanceEntry } from '../base/query.js';
 import { FinanceService } from '../ledger/finance-service.js';
 import { DAYS_PER_YEAR, shiftDays } from '../base/days.js';
 import { noteStatuses } from '../base/stored-values.js';

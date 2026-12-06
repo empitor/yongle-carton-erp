@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DEEPSEEK_MODEL } from '../shared/index.js';
+import { DEEPSEEK_MODEL } from './deepseek.js';
 import type { ChatReply, ReplyChoice } from './chat-reply.js';
 import type { ProviderDiagnostic } from './sockets/ai-chat.js';
 

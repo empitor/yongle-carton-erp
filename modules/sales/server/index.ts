@@ -27,6 +27,8 @@ export { salesReads } from './read-lookups.js';
 import { recomputeOrderTotals, sales, setDerivedOrderStatus } from './records.js';
 import { trackOrders, trackedOrder } from './tracked-orders.js';
 import type { SalesForFlow } from './sockets/sales-for-flow.js';
+import { orderTaxSnapshot } from './order-tax-snapshot.js';
+import { priceEdit, productPricePatch } from './price-edit.js';
 /**
  * 给单据流转服务端的（插座 sockets/sales-for-flow.ts）：读的给交给助手的送货、生产试算和完工卡片版本戳用；
  * 订单状态写回、合计重算只给订单进度调
@@ -37,6 +39,7 @@ export const salesForFlow: SalesForFlow = {
   trackedOrders: (store, ids) => trackOrders(store, sales(store).ordersByIds(ids)),
   setDerivedOrderStatus: (store, id, status) => setDerivedOrderStatus(store, id, status),
   recomputeOrderTotals: (store) => recomputeOrderTotals(store),
+  orderTaxSnapshot,
 };
 /** 给助手用的（插座 sockets/sales-for-assistant.ts）：唛头的三条工具（marks.*），卡片上的客户、产品、订单，体检读没定客户的产品 */
 export const salesForAssistant: SalesForAssistant = { tools: markTools, cards: salesCards, unassignedProducts };
@@ -62,6 +65,8 @@ export const salesForAdmin: SalesForAdmin = {
   changeOrderStatus,
   saveBusinessRecord,
   customerPatchInput: salesReads.customerPatchInput,
+  priceEdit,
+  productPricePatch,
   ...orderFilterForAdmin,
 };
 /** 交给业务总览服务端的（插座 sockets/sales-for-overview.ts）：订单关联记录里的唛头，经营概况读地址参数 */

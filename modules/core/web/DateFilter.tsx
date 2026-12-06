@@ -1,4 +1,5 @@
-import { presetRange, type DatePreset } from '../shared/index';
+import type { DatePreset } from '../shared/index';
+import { presetRange } from './date-range';
 
 /** 下拉里的几档范围，按显示的先后；“全部日期”排第一（bounded 时去掉第一项） */
 const presets: { value: DatePreset; label: string }[] = [

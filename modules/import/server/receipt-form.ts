@@ -1,6 +1,10 @@
 import { z } from 'zod';
-import { DRAFT_VALUE_MAX, doubtColumns, formCell as cell, toolParameters, type ReceiptResult } from '../shared/index.js';
+import { DRAFT_VALUE_MAX } from '../shared/index.js';
 import { flowSharedForImport } from '../../flow/shared/index.js';
+import { doubtColumns, formCell as cell, toolParameters } from './order-form.js';
+
+/** 到货原件记录里存的识别结果 */
+type ReceiptResult = NonNullable<z.output<typeof flowSharedForImport.arrivalSourceDocument>['result']>;
 
 /*
  * 到货识别的“表”：交给模型填的就是这张表（一个工具的参数）。每栏只填原件上的字，没写的留空；

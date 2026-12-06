@@ -16,7 +16,7 @@ import { applyCorrection, previewCorrection, saveDoc } from '../../../tests/supp
 import { bill, event, maker, newSettings, obligation, obligationRow, postDrafts as postAll, supervisor } from './finance-fixture.js';
 import { many, one } from '../../core/server/index.js';
 import { readCostingDetails } from '../server/costing/costing-details.js';
-import type { StockItemBaseView } from '../../operations/shared/index.js';
+import type { StockItemBaseView } from '../../operations/tests/stock-changes-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
 import { movementRows } from '../../operations/tests/stock-changes-fixture.js';

@@ -32,3 +32,15 @@ test('没到齐的订货单：部分到货的在，到齐就不在了；产品�
   assert.deepEqual(operationsForOverview.finishedIdsOfProducts(f.store, [f.product.id]), [f.finished.id]);
   assert.deepEqual(operationsForOverview.finishedIdsOfProducts(f.store, []), []);
 });
+
+test('今天要到：截止日到了还没到齐的段，逾期的在前；到齐的、日期待定的、以后的不列', () => {
+  const seg = (dueDate: string | null, remainingUnits: number) => ({ dueDate, remainingUnits });
+  const batches = [
+    { id: 2, number: 'DG-乙', supplierName: '虚构乙', rows: [{ name: '纸板乙', unit: '张', schedule: [seg('2026-11-05', 100_000), seg('2026-11-20', 50_000)] }] },
+    { id: 1, number: 'DG-甲', supplierName: '虚构甲', rows: [{ name: '纸板甲', unit: '张', schedule: [seg('2026-11-01', 0), seg('2026-11-03', 30_000), seg(null, 10_000)] }] },
+  ];
+  assert.deepEqual(
+    operationsForOverview.dueSegments(batches, '2026-11-05').map((s) => [s.batchId, s.dueDate, s.overdue]),
+    [[1, '2026-11-03', true], [2, '2026-11-05', false]],
+  );
+});

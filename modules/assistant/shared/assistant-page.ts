@@ -35,7 +35,6 @@ export const pageObserveSchema = z.strictObject({
   offset: z.number().int().min(0).max(PAGE_LIMITS.offset).default(0),
   limit: z.number().int().min(1).max(PAGE_LIMITS.tableRows).optional(),
 });
-export type PageObserveOptions = z.input<typeof pageObserveSchema>;
 export const pageSnapshotSchema = z.strictObject({
   route: z.string().max(PAGE_LIMITS.routeChars).refine(isPageHref),
   capturedAt: z.string().max(PAGE_LIMITS.capturedAtChars),

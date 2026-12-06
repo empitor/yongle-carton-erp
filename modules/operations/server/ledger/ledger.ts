@@ -4,9 +4,12 @@ import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import { AppError, many, parseStoredJson } from '../../../core/server/index.js';
-import { purchaseLineDocumentSchema, MAX_STOCK_UNITS } from '../../shared/index.js';
+import { purchaseLineDocumentSchema } from '../../shared/index.js';
 import type { MovementInput, StockLedger, StockLineContent } from '../sockets/stock-ledger.js';
 import { movementsOfPurchaseLine } from './movements.js';
+
+/** 库存数量（千分整数）能存的上限，和流水表 delta_units 的 CHECK 一致；结余超过它不许记（单据流转经插座 stockLedger.maxUnits 用） */
+export const MAX_STOCK_UNITS = 999999999999;
 
 /**
  * 库存流水、库存品和采购单的版本号、采购明细（内容、关联的库存品和客户订单、已到货），只由采购库存写，都在这个文件里。
@@ -275,4 +278,5 @@ export const stockLedger: StockLedger = {
   setPurchaseLineReceived,
   resetPurchaseLineReceived,
   readPurchaseLineDocument,
+  maxUnits: MAX_STOCK_UNITS,
 };

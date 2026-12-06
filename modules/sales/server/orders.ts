@@ -1,15 +1,20 @@
 import { rows } from '../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Customer, Order, OrderInput, Product } from '../shared/index.js';
+import type { Cost } from '../shared/domain.js';
 import {
   FINISHED_UNIT, finishedUnit, finishedUnitMessage, legacyCents, percentFromTaxRateBp,
   precisionTotal, priceFromE4, priceToE4, taxRateToBp, taxTextHelpers,
 } from '../../core/shared/index.js';
-import { orderSchema, productCustomerIssue, salesForDataManagement, totalCost } from '../shared/index.js';
+import { orderSchema, productCustomerIssue, salesForDataManagement } from '../shared/index.js';
 import { z } from 'zod';
 import { ConflictError, InputError, inSavepoint, many, nextAutoId, parseStoredJson, type Store } from '../../core/server/index.js';
 import { chosenExact, given, readBack, type ExistingRecord } from './record-fields.js';
 import type { OrderEditCheck } from './sockets/sales-registry.js';
+
+/** 成本合计（分）：材料、加工、损耗、其他相加；没填成本是 null */
+const totalCost = (cost: Cost | null) =>
+  cost === null ? null : cost.material + cost.processing + cost.waste + cost.other;
 /*
  * 订单的读和存：组装普通订单视图，保存订单和明细。
  * 读取的归档标记和保存时用的档案从调用方传入。

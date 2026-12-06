@@ -13,6 +13,10 @@ export { manualWrite } from '../server/save-record.js';
 export { trackOrders, trackedOrder } from '../server/tracked-orders.js';
 export { changeOrderStatus } from '../server/order-status.js';
 export { MarkService } from '../server/product-marks.js';
+// 只在一端的：补出来的默认厂区名、由单据推进的订单状态，产品附属关系的归组（前端）
+export { DEFAULT_SITE_NAME } from '../server/customer-sites.js';
+export { derivedOrderStatuses } from '../server/save-order.js';
+export { descendantIds, nestByFamily } from '../web/product-family.js';
 
 /** 模拟只在组装订单时才会发现的坏数据，用来验证查询没有组装无关订单。 */
 export function damageOrderCost(store: Store, id: number) {

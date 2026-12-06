@@ -7,7 +7,8 @@ import { applyCorrection, ofKind, previewCorrection } from '../../modules/flow/t
 import { assignPurchaseToBatch, listArrivalMovements, purchaseIdsOfLines } from '../../modules/operations/tests/stock-changes-fixture.js';
 import type { FlowKind } from '../../modules/flow/shared/index.js';
 import { flowViewSchema, type FlowApi, type FlowDocView } from '../../modules/flow/shared/index.js';
-import { type StockItemBaseView, batchRowKey } from '../../modules/operations/shared/index.js';
+import { batchRowKey } from '../../modules/operations/shared/index.js';
+import type { StockItemBaseView } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { z } from 'zod';
 import { quantityString, quantityUnits } from '../../modules/core/shared/index.js';
 

@@ -1,11 +1,11 @@
-// 快照登记（modules/flow/shared/flow-snapshot.ts 的 keepSnapshot），纯数据、虚构值：快照字段从单据结构派生（snapshot-fixture.ts），
+// 快照登记（modules/flow/server/rules/flow-snapshot.ts 的 keepSnapshot），纯数据、虚构值：快照字段从单据结构派生（snapshot-fixture.ts），
 // 每种单据每个快照字段都要登记了引用；引用没变换回原单的，换了用新单的，送货金额按留下的单价重算。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flowDocumentSchema, type FlowDocument, keepSnapshot } from '../../modules/flow/shared/index.js';
+import { flowDocumentSchema, type FlowDocument } from '../../modules/flow/shared/index.js';
 import { operationsSharedForFlow } from '../../modules/operations/shared/index.js';
 import { flowKinds, type FlowKind } from '../../modules/flow/shared/index.js';
-import { assertSnapshots, markedContent, snapshotFields } from '../../modules/flow/tests/snapshot-fixture.js';
+import { assertSnapshots, keepSnapshot, markedContent, snapshotFields } from '../../modules/flow/tests/snapshot-fixture.js';
 
 const date = '2026-11-01';
 /** 每种单据最少的内容（库里的单据结构补上默认值），快照字段都还没有 */

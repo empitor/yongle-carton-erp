@@ -18,4 +18,11 @@ export type SalesForFlow = {
   setDerivedOrderStatus: (store: Store, id: number, status: string) => void;
   /** 按明细重算订单合计，只改对不上的（删了记录以后） */
   recomputeOrderTotals: (store: Store) => void;
+  /**
+   * 送货单抄订单（或订单明细）这一层的税费，没有的项不写：税率是规范税率的写法，空着只抄认不出的税率原话；
+   * 含税口径是规范口径，空着、原话里有“口径：…”的连“口径：”一起抄
+   */
+  orderTaxSnapshot: (
+    tax: { taxRate?: number | null; taxMode?: string | null; taxText?: string | null },
+  ) => { taxRate: string | undefined; taxMode: string | undefined };
 };

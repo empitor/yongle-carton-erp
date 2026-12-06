@@ -31,6 +31,8 @@ import { all, inModules, isModuleTestPath, refsOf, resolve, scriptKind, testFile
  *   并进插座（→ 24）；采购库存加 operationsForAdmin、negativeStock 和 stockIdsOfParty 并进插座（→ 14）。合计 64 → 63。
  * 助手工具归属第 4 步（记录和本机数据管理的工具搬进数据管理，数据管理、业务总览只变小）：删除归档加 lifecycleForAdmin
  *   （9 → 10）、记录模块对照从共用-助手（67 → 64）搬到共用-管理（只出 modulePages，15 → 16）。连同第 1 步的基础合计 223 → 223。
+ * 共用层只放两端都用的：日期筛选的预设范围 presetRange 只有页面用，从共用-基础搬进前端-基础（119 → 120）；共用-基础同时
+ *   搬走改价补丁的判断 priceEdit（进客户产品订单服务端，136 → 134）。合计 255 → 254。
  */
 export const exportMigrations: readonly ExportMigration[] = [
   {
@@ -44,6 +46,10 @@ export const exportMigrations: readonly ExportMigration[] = [
   {
     from: { 基础: 132, 删除归档: 9, '共用-管理': 15, '共用-助手': 67 },
     to: { 基础: 133, 删除归档: 10, '共用-管理': 16, '共用-助手': 64 },
+  },
+  {
+    from: { '共用-基础': 136, '前端-基础': 119 },
+    to: { '共用-基础': 134, '前端-基础': 120 },
   },
 ];
 

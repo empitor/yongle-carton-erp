@@ -12,9 +12,9 @@ import { listen, testProblems } from '../support/http-fixture.js';
 import { assistantMessageRoles, assistantRunStates } from '../../modules/assistant/server/conversation.js';
 import { memorySources } from '../../modules/assistant/shared/index.js';
 import { markSourceKinds } from '../../modules/sales/shared/index.js';
-import { purchaseReturnStatuses, flowForDataManagement } from '../../modules/flow/shared/index.js';
+import { purchaseReturnStatuses, flowStatus } from '../../modules/flow/shared/index.js';
 import {
-  movementSourceKinds, purchaseBusinessStatuses, stockKind,
+  movementSource, purchaseBusinessStatuses, stockKind,
 } from '../../modules/operations/shared/index.js';
 import {
   Store,
@@ -132,10 +132,10 @@ function enumOwners(): Record<string, readonly string[]> {
     'stock_items.kind': stockKind.values,
     'purchases.status': purchaseBusinessStatuses,
     'stock_movements.action': stockMovementActions,
-    'stock_movements.source_kind': movementSourceKinds,
+    'stock_movements.source_kind': Object.values(movementSource),
     // 单据流转
     'flow_documents.kind': flowKinds,
-    'flow_documents.status': Object.keys(flowForDataManagement.flowStates),
+    'flow_documents.status': Object.values(flowStatus),
     'flow_sources.kind': flowSourceKinds,
     'purchase_returns.status': purchaseReturnStatuses,
     // 单据导出

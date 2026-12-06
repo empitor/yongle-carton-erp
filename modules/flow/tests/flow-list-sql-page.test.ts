@@ -5,7 +5,8 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pageRows } from '../../core/server/index.js';
 import { isWholeArchivedRead } from '../../core/tests/core-support-fixture.js';
-import { flowForDataManagement, flowLists, flowStatus, type FlowDocView, type FlowKind } from '../shared/index.js';
+import { flowLists, flowStatus, type FlowDocView, type FlowKind } from '../shared/index.js';
+import { flowStates } from '../shared/physical-flow.js';
 import { writeFlowDocument } from '../server/documents/document-store.js';
 import { storedDocument } from '../server/documents/read.js';
 import { flowFixture, clerk } from '../../../tests/support/flow-fixture.js';
@@ -157,7 +158,7 @@ const archivedOnce = (plan: string) => plan.split('MATERIALIZE archived').length
 
 test('没另圈的一档（全部、已归档、连已归档的全部）取一页编号按每种单据、每个状态分段归并：走 (kind,status,date) 索引，不扫表、不把整档排一遍', async () => {
   // 分段用的状态就是建表枚举的那几个，少一个那种状态的单据就进不了这一页
-  assert.deepEqual(Object.values(flowStatus).sort(), Object.keys(flowForDataManagement.flowStates).sort());
+  assert.deepEqual(Object.values(flowStatus).sort(), Object.keys(flowStates).sort());
   const queries: Query[] = [{ kind: 'task' }, { kind: 'production', archived: '1' }, { kind: 'production', archived: 'all' }, {}];
   for (const query of queries) {
     const plan = await pagePlan(query);

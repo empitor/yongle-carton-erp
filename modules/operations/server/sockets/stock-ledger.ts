@@ -4,7 +4,7 @@
  * 实现（server/ledger/ledger.ts）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
 import type { Actor, Store } from '../../../core/server/index.js';
-import type { StockItemBaseView } from '../../shared/index.js';
+import type { StockItemBaseView } from '../../shared/operations-views.js';
 
 /** 要写的一笔流水：数量都是千分之一的整数；action 是 in、out、purchase、adjust 等 */
 export type MovementInput = {
@@ -27,6 +27,8 @@ export type StockLineContent = Pick<
 >;
 
 export type StockLedger = {
+  /** 库存数量（千分整数）能存的上限，和流水表的 CHECK 一致；结余超过它不许记 */
+  maxUnits: number;
   /** 写一笔流水，返回流水号；库存品版本号由调用方另换 */
   insertMovement: (store: Store, m: MovementInput) => string;
   /** 按入账顺序重算每个库存品流水的前后结余，只改对不上的；会变负时调 negative 报错 */

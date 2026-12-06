@@ -11,7 +11,7 @@ import { ImportExecutionService } from '../server/import-execution.js';
 import { projectOrder, standardOrderDraft } from '../server/standard-order.js';
 import { z } from 'zod';
 import { evaluateDraft } from '../shared/index.js';
-import { draftFromForm, orderFormSchema } from '../shared/index.js';
+import { draftFromForm, orderFormSchema } from '../server/order-form.js';
 import { orderSchema, customerSchema, productSchema } from '../../sales/shared/index.js';
 import { inspectCurrency } from '../../core/shared/index.js';
 import { docxFixture } from '../../../tests/support/import-fixtures.js';

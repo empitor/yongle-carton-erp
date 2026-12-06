@@ -2,8 +2,25 @@
 // 步数到了，对话主流程再问模型一次、不许调工具，让它自己说明做到哪；超时了这一轮按出错结束。
 // 用量（每次请求的输入、命中缓存、输出、思考 token）只记不限，存进运行记录给排查和测试看。
 import { z } from 'zod';
-import type { AgentBudgetView } from '../shared/index.js';
 import type { ProviderTokenUsage } from '../../ai/server/index.js';
+
+/** 一轮的上限和用量，存进运行记录。 */
+export type AgentBudgetView = {
+  requestId: string;
+  limits: { timeoutMs: number; maxSteps: number };
+  used: { modelCalls: number; toolCalls: number };
+  elapsedMs: number;
+  providerUsage: {
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+    requests: number;
+    cachedInputTokens: number;
+    reasoningTokens: number;
+    /** 每次请求的输入 token、其中命中上下文缓存的、输出和思考 token（按先后），看缓存打没打中 */
+    calls: { inputTokens?: number; cachedInputTokens?: number; outputTokens?: number; reasoningTokens?: number }[];
+  };
+};
 
 /** 整轮默认最长 2 小时；一句话默认最多 30 步 */
 const DEFAULT_TIMEOUT_MS = 7_200_000;

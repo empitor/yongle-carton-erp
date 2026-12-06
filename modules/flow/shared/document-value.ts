@@ -1,9 +1,10 @@
 /**
  * 送货单、到货单的理论金额（按单据上的单价，不另加税）：逐行按单据上的数量和单价精确算，整张单子合计后四舍五入到分。
- * 经营概况的“送货金额”“到货金额”和财务的理论收入、理论支出都用这里，同一处算。
+ * 财务的理论收入、理论支出逐行按这里算；整张合计（documentValueCents，经营概况的“送货金额”“到货金额”）在
+ * modules/flow/server/documents/read-documents.ts，也按这里逐行算。
  * 算不出来的（缺数量、缺价格、单位换算不了）报出缺的是哪一样，不拿别的数顶替。
  */
-import { CENTS_PER_YUAN, QUANTITY_DECIMALS, errorMessage, exactText, precisionTotal, quantityUnits, roundedQuotient } from '../../core/shared/index.js';
+import { QUANTITY_DECIMALS, errorMessage, exactText, precisionTotal, quantityUnits } from '../../core/shared/index.js';
 import { operationsSharedForFlow } from '../../operations/shared/index.js';
 
 type SheetItem = Parameters<typeof operationsSharedForFlow.sheetArea>[0];
@@ -76,30 +77,3 @@ export function arrivalLineValue(line: ArrivalValueLine): LineValue {
   return exact === null ? lack('quantity', '到货数量单位无法换算。') : { exact };
 }
 
-/** 几行精确金额（非负的元）合计后四舍五入到分 */
-export function exactSumCents(exacts: string[]) {
-  const parts = exacts.map((value) => {
-    const match = /^(\d+)(?:\.(\d+))?$/.exec(value);
-    if (!match) throw new Error('金额格式无效：' + value);
-    return { whole: match[1], fraction: match[2] ?? '' };
-  });
-  const scale = Math.max(0, ...parts.map((p) => p.fraction.length));
-  const sum = parts.reduce((n, p) => n + BigInt(p.whole + p.fraction.padEnd(scale, '0')), 0n);
-  const unit = 10n ** BigInt(scale);
-  return Number(roundedQuotient(sum * CENTS_PER_YUAN, unit));
-}
-
-/** 一张送货单或到货单的理论金额（分）；有一行算不出来，整张就算不出来 */
-export function documentValueCents(
-  kind: 'delivery' | 'arrival',
-  lines: readonly (DeliveryValueLine & ArrivalValueLine)[],
-): { cents: number } | { lacking: 'quantity' | 'price' } {
-  if (!lines.length) return { lacking: 'quantity' };
-  const exacts: string[] = [];
-  for (const line of lines) {
-    const value = kind === 'delivery' ? deliveryLineValue(line) : arrivalLineValue(line);
-    if ('lacking' in value) return { lacking: value.lacking };
-    exacts.push(value.exact);
-  }
-  return { cents: exactSumCents(exacts) };
-}

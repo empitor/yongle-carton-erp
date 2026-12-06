@@ -1,4 +1,5 @@
-import { purchaseStatuses, type OperationsApi, stockKind, movementListFilters } from '../shared/index.js';
+import { purchaseStatuses, type OperationsApi, stockKind } from '../shared/index.js';
+import { movementListFilters } from './movement-range';
 import type { RecordSort } from '../../core/shared/index';
 import { call } from '../../core/web/index';
 

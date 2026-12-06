@@ -8,7 +8,7 @@ import type {
   FinanceSource, deliveryLineValue, financeSourceSchemas, purchaseReturnDocumentSchema, purchaseReturnStatuses,
 } from '../../../flow/shared/index.js';
 import type { movementSource, purchaseLineDocumentSchema } from '../../../operations/shared/index.js';
-import type { FinanceSourceKind, financeSources } from '../../shared/index.js';
+import type { FinanceSourceKind } from '../../shared/index.js';
 
 export type PartyKind = 'customer' | 'supplier';
 
@@ -68,7 +68,7 @@ export type SnapshotDocument = Partial<
     { number: string; lines: SnapshotLine[] }
   >
 >;
-export type PricedSourceKind = typeof financeSources.delivery | typeof financeSources.arrival;
+export type PricedSourceKind = Extract<FinanceSourceKind, 'delivery' | 'arrival'>;
 /** 逐行理论金额：算得出给精确金额，缺数量或单价时说缺什么 */
 type LineValue = ReturnType<typeof deliveryLineValue>;
 
@@ -142,6 +142,8 @@ export type FinanceFacts = {
     hasConfirmedReturn: (db: DatabaseSync, arrivalId: number) => boolean;
   };
   sources: {
+    /** 全部来源种类：送货单、到货单、完工单、盘点调整流水（财务事件、观察记录的 source_kind 只收这几种） */
+    kinds: () => readonly FinanceSourceKind[];
     /** 已确认、已撤销的单据和盘点流水的表头；给了 only 只交这几条 */
     heads: (db: DatabaseSync, only?: readonly SourceRef[]) => SourceHead[];
     /** 游标以后改过的来源；答不上是 null */

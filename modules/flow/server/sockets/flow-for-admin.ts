@@ -31,6 +31,8 @@ export type FlowForAdmin = {
   archiveFlowDocuments: (store: Store, raw: unknown, who: Actor | null | undefined) => ArchiveResult<number>;
   /** 已生效的单据只改说明这类栏目（raw 带期望版本），返回改后的单据和有没有真改 */
   updateDocumentInfo: (store: Store, id: number, raw: unknown, who: Actor | null | undefined) => FlowDocView & { changed: boolean };
+  /** 每种已生效单据能改的说明字段（数据管理按它判断一次修改是不是只改说明，只改说明的走 updateDocumentInfo） */
+  documentInfoFields: { readonly [K in Exclude<FlowKind, 'task'>]: readonly string[] };
   /** 单据按界面叫法筛状态（和列表的状态筛选同一个比法）；没给状态都算对上 */
   matchesFlowStatus: (row: Omit<Parameters<typeof flowStatusText>[0], 'kind'>, kind: FlowKind, status: string) => boolean;
   /** 人说的旧叫法（已确认收货、已冲销这类）按存的状态认；不是这些旧叫法是 undefined */

@@ -355,13 +355,6 @@ export function productCandidatesForLine(
   );
 }
 
-export function emptyImportMapping(draft: OrderDraft): ImportMapping {
-  return {
-    customer: { mode: 'pending' },
-    products: Object.fromEntries(draft.lines.map((l) => [l.id, { mode: 'pending' }])),
-    roundingPolicy: 'exact-cents',
-  };
-}
 export function productMatchKey(line: Line) {
   const f = line.fields,
     dims = lineDimensions(line);

@@ -2,4 +2,4 @@
 import './page-routes.js';
 export { INBOX_MAX_FILE, INBOX_MAX_FILE_TEXT, botChannels, botCredentialLabels, botSettingsSchema, botStateLabels, convertedKinds, inboxChannelLabels, inboxChannels, inboxConvertSchema, inboxFilterSchema, inboxKinds, inboxStatusSchema, inboxStatuses, inboxTextSchema } from './inbox.js';
 export type { InboxApi, InboxChannelOption, InboxList } from './inbox-api.js';
-export type { BotChannel, BotState, BotStatus, BotView, ConvertedKind, InboxChannel, InboxIncoming, InboxItem, InboxKind, InboxStatus } from './inbox.js';
+export type { BotChannel, BotState, BotStatus, BotView, ConvertedKind, InboxChannel, InboxItem, InboxKind, InboxStatus } from './inbox.js';

@@ -1,4 +1,5 @@
-// 助手接口回给页面的几种样子（接口表 assistant-api.ts 用），和消息 document 列的结构（服务端写入、读出、给页面都按它）。
+// 助手接口回给页面的几种样子（接口表 assistant-api.ts 用），和消息 document 列里给页面看的字段
+// （整份结构 storedMessageSchema 在 server/message-document.ts，服务端写入、读出都按它）。
 // 只能是 JSON 原样来回的值：各命令自己的结果、卡片上改之前改之后的样子这类不定形的部分写成 JsonView。
 import { z } from 'zod';
 import type { AiStatus, DeepSeekThinking } from '../../ai/shared/index.js';
@@ -26,20 +27,6 @@ export type AssistantAttachment = {
 export type JsonView = string | number | boolean | null | readonly JsonView[] | { readonly [key: string]: JsonView | undefined };
 /** 校验一个值是 JSON（zod 的 json：没有 undefined、函数、日期这类） */
 export const jsonValue = z.json();
-
-/**
- * 助手导出的一份文件：单据导出交回的导出状态（modules/documents/shared 的 DocumentExportStatus）里页面下载、显示要用的几项。
- * 回复事件流的下载（effect 的 file）、消息里的导出文件（exports 的每一项）、导出卡片执行结果的 file 都是它，页面按这份结构认。
- * 共用-助手引不到 modules/documents/shared，照那边的样子写在这里；别的键原样留着。
- */
-export const exportFileSchema = z.looseObject({
-  exportId: z.string(),
-  url: z.string(),
-  sha256: z.string(),
-  filename: z.string(),
-  markOrdered: z.boolean(),
-  markShipped: z.boolean(),
-});
 
 const speaker = z.enum(assistantSpeakers);
 const turnFacts: z.ZodType<TurnFacts, TurnFacts> = z.object({
@@ -69,8 +56,8 @@ export const planCardSchema = z
   .catchall(jsonValue);
 export type PlanCard = z.output<typeof planCardSchema>;
 
-/** 消息 document 里原样给页面看的字段 */
-const shownFields = {
+/** 消息 document 里原样给页面看的字段（整份结构 storedMessageSchema 在 server/message-document.ts） */
+export const shownFields = {
   /** 谁说的：模型可能写代号或中文名，读的时候由 readSpeaker 认 */
   speaker: jsonValue.optional(),
   relay: z.array(z.object({ speaker, text: z.string() })).optional(),
@@ -78,7 +65,7 @@ const shownFields = {
   sources: z.array(webSource).optional(),
   facts: turnFacts.optional(),
   links: z.array(z.object({ url: z.string(), label: z.string() })).optional(),
-  /** 直接导出的文件（单据导出的导出状态，页面按 exportFileSchema 认），页面放下载卡片 */
+  /** 直接导出的文件（单据导出的导出状态，页面按 web/chat-events.ts 的 exportFileSchema 认），页面放下载卡片 */
   exports: z.array(jsonValue).optional(),
   promptUsage: z.object({ id: z.string(), name: z.string(), revision: z.number(), hash: z.string() }).optional(),
   requestId: z.string().optional(),
@@ -90,19 +77,6 @@ const shownFields = {
   context: z.object({ page: z.string(), module: z.string().optional(), id: z.number().optional() }).optional(),
 };
 const shownMessage = z.object(shownFields);
-
-/**
- * 消息的 document 列（assistant_messages.document）：服务端 conversation.ts 的 message 写（参数类型是 z.input），
- * 读出来给页面看（thread-view.ts）。hidden 的不显示；turn 是这一轮的原样记录，chat/session-history.ts 写、只给模型回放，
- * 结构在那里，这里不校验、不给页面。
- */
-export const storedMessageSchema = z.object({
-  ...shownFields,
-  plans: z.array(planCardSchema).optional(),
-  /** 卡片确认、拒绝后的“接着办”：不显示 */
-  hidden: z.literal(true).optional(),
-  turn: z.unknown().optional(),
-});
 
 /**
  * 卡片现在的状态（服务端 chat/card-changes.ts 的 cardStates 算，存进一轮记录的也是它们）：
@@ -150,13 +124,11 @@ export type ThreadView = {
   ai: AiStatus;
 };
 
-/** 工具的参数结构（zod 生成的 JSON Schema）：最外层是对象，字段表、必填项看得出来，别的原样 */
-const toolParametersShape = z
+/** 工具的参数结构（zod 生成的 JSON Schema）：最外层是对象，字段表、必填项看得出来，别的原样（服务端按它校验：tool-registry.ts） */
+export const toolParametersShape = z
   .object({ properties: z.record(z.string(), jsonValue).optional(), required: z.array(z.string()).optional() })
   .catchall(jsonValue);
-type ToolParameters = z.output<typeof toolParametersShape>;
-/** 校验用 toolParametersShape，交出去的是原来那个对象：字段先后不变，发给模型的工具定义逐字节不变 */
-export const toolParametersSchema = z.custom<ToolParameters>((v) => toolParametersShape.safeParse(v).success, '不是参数结构');
+export type ToolParameters = z.output<typeof toolParametersShape>;
 
 /** 工具清单里的一条（modules/assistant/server/tool-registry.ts 的 view） */
 export type ToolView = {

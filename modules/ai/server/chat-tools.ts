@@ -1,4 +1,4 @@
-import { DEEPSEEK_MODEL } from '../shared/index.js';
+import { DEEPSEEK_MODEL } from './deepseek.js';
 import type { AiTransport } from './transport.js';
 import type {
   ChatMessage, ChatTool, FormOptions, FormTool, ToolChatMessage, ToolChatOptions, ToolChatResult,

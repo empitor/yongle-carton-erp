@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { quantityString, quantityUnits, rawUnit } from '../../core/shared/index.js';
-import { stockUnit } from '../shared/index.js';
+import { stockUnit } from '../server/stock/stock-items.js';
 
 test('数量前后带空格应该照样换算成千分整数', () => {
   assert.equal(quantityUnits(' 1.5 '), 1500);

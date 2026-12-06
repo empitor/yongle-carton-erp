@@ -10,7 +10,7 @@
  * 税率口径 fin_party_terms.tax_mode）放在
  * modules/finance/shared/finance.ts，前后端共用。
  */
-import { financeSources } from '../../../finance-facts/shared/index.js';
+import { financeFacts } from '../../../finance-facts/server/index.js';
 
 // 写接口正文也要认的几组定义在 modules/finance/shared/finance.ts，这里转出，清单照旧全在这一份
 export {
@@ -58,7 +58,7 @@ export const voucherModuleSources = [
 ] as const;
 
 /** fin_events.source_kind、fin_source_observations.source_kind：送货单、到货单、完工单、盘点调整流水（种类只定义在 modules/finance-facts/shared/index.ts） */
-export const eventSourceKinds = financeSources.kinds;
+export const eventSourceKinds = financeFacts.sources.kinds();
 
 /** fin_events.event_type */
 export const eventTypes = [

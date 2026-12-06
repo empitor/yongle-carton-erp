@@ -4,7 +4,6 @@ import { z } from 'zod';
 import {
   accountCreateSchema,
   accountUpdateSchema,
-  emptyBodySchema,
   requestApproveSchema,
 } from '../shared/index.js';
 import { superAdminAccount, type AccountLevel } from '../../core/shared/index.js';
@@ -12,7 +11,7 @@ import { accountRows, levelGrant } from './account-db.js';
 import {
   AppError, exists, isLocalAdministrator, notFound, one, requireSignedIn, splitPassword,
 } from '../../core/server/index.js';
-import { authRoute, type AuthRoute, type AuthRoutesHost } from './auth-router.js';
+import { authRoute, emptyBodySchema, type AuthRoute, type AuthRoutesHost } from './auth-router.js';
 import { signedInLane } from './hash-queue.js';
 
 /*

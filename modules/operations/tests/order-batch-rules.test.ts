@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { operationsSharedForFlow, batchRowKey, batchRows, dueSegments, purchaseLinesOf, type BatchSourceLine } from '../shared/index.js';
+import { operationsSharedForFlow, batchRowKey, batchRows, type BatchSourceLine } from '../shared/index.js';
+import { dueSegments, purchaseLinesOf } from '../server/batches/schedule.js';
 import { scheduleView } from '../shared/order-batch.js';
 
 /** 合并依据（JSON 文字）拆回各段：名称、规格、尺寸、材质、楞型、单位、计价方式、单价 */

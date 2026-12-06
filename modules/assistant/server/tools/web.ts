@@ -4,8 +4,7 @@
 // 没填密钥、网址不合规矩、接口报错时，AI 接入给的中文原因原样抛给模型。
 import { z } from 'zod';
 import { AppError, type Actor } from '../../../core/server/index.js';
-import type { AiSettings } from '../../../ai/server/index.js';
-import { DEEPSEEK_LIMITS } from '../../../ai/shared/index.js';
+import { aiForAssistant, type AiSettings } from '../../../ai/server/index.js';
 import { type ToolContext, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
 import type { toolKit } from '../../../core/server/index.js';
@@ -18,7 +17,7 @@ type WebSearchResult = Awaited<ReturnType<AiSettings['webSearch']>>[number];
 export const WEB_SEARCH = { maxQueries: 10, maxResults: 10, summaryChars: 800, titleChars: 200 } as const;
 
 const searchSchema = z.strictObject({
-  queries: z.array(z.string().trim().min(1).max(DEEPSEEK_LIMITS.searchQueryChars)).min(1).max(WEB_SEARCH.maxQueries),
+  queries: z.array(z.string().trim().min(1).max(aiForAssistant.limits.searchQueryChars)).min(1).max(WEB_SEARCH.maxQueries),
 });
 /** 网址最多几个字 */
 const URL_MAX_CHARS = 2000;

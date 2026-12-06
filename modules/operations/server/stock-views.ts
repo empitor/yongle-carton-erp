@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { many, storedData, type Store } from '../../core/server/index.js';
-import { isFlowMovementSource } from '../shared/index.js';
-import type { MovementBaseView, MovementFilters, MovementView, OrderBatchBaseView, OrderBatchView, PurchaseView, StockItemBaseView, StockItemView } from '../shared/index.js';
+import { isFlowMovementSource } from './stock/flow-source.js';
+import type { MovementBaseView, MovementFilters, MovementView, OrderBatchView, PurchaseView, StockItemView } from '../shared/index.js';
+import type { OrderBatchBaseView, StockItemBaseView } from '../shared/operations-views.js';
 import { quantityString } from '../../core/shared/index.js';
 import { rows } from '../schema/rows.js';
 import { readBatchSchedule } from './batches/batch-schedule.js';

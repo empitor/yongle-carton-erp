@@ -19,7 +19,7 @@ const id = z.number().int().positive();
 const by = { reason: z.string(), by: z.string(), at: z.string() };
 /*
  * 单据内容的字段分三类：录入的（physical-flow.ts 的录入结构）、生命周期记录（下面这几组）、服务端抄下来的快照
- * （名称、单价税率、材质楞型、面积金额……，严格结构减去前两类，登记在 flow-snapshot.ts）。
+ * （名称、单价税率、材质楞型、面积金额……，严格结构减去前两类，登记在 modules/flow/server/rules/flow-snapshot.ts）。
  */
 /** 经办记录，每种单据都可能有：确认（modules/flow/server/rules/confirm.ts）、取消和撤销（undo.ts）写进去的 */
 const records = {
@@ -55,7 +55,7 @@ const receiptCorrection = { correctionOfReceiptId: z.string().optional() };
 const keysOf = <T extends object>(shape: T) => Object.keys(shape).filter((k): k is Extract<keyof T, string> => Object.hasOwn(shape, k));
 /**
  * 生命周期字段（四种单据合在一起）：经办记录（确认、取消撤销、送货的出库送达）和更正关系。
- * 快照登记（flow-snapshot.ts）按“严格结构减录入结构再减这些”认快照字段；拆送货单（modules/flow/server/rules/order-edit-cascade.ts）照带经办记录
+ * 快照登记（modules/flow/server/rules/flow-snapshot.ts）按“严格结构减录入结构再减这些”认快照字段；拆送货单（modules/flow/server/rules/order-edit-cascade.ts）照带经办记录
  */
 export const lifecycleFields = { records: keysOf({ ...records, ...shipping }), correction: keysOf({ ...correction, ...receiptCorrection }) };
 export type LifecycleField = (typeof lifecycleFields)[keyof typeof lifecycleFields][number];
@@ -145,7 +145,8 @@ type Documents = { [P in FlowKind]: FlowDocuments[P] & { kind: P } }[FlowKind];
 /** 一张单据的内容带上种类（读的时候从行上的 kind 列来，写的时候不进 JSON），按 kind 区分 */
 export type FlowDocument<K extends FlowKind = FlowKind> = Extract<Documents, { kind: K }>;
 
-const contentOf: { [K in FlowKind]: (raw: unknown) => FlowDocuments[K] } = {
+/** 每种单据的内容按库里的结构核对（服务端写单据前用，modules/flow/server/documents/document-store.ts） */
+export const contentOf: { [K in FlowKind]: (raw: unknown) => FlowDocuments[K] } = {
   arrival: (raw) => arrivalDocument.parse(raw),
   task: (raw) => taskDocument.parse(raw),
   production: (raw) => productionDocument.parse(raw),
@@ -190,12 +191,6 @@ const contentSchemas = {
  */
 export function flowContentSchema<K extends FlowKind>(kind: K): (typeof contentSchemas)[K] {
   return contentSchemas[kind];
-}
-
-/** 写单据：按同一份结构核对后的内容（种类不在里面），document 列存它的 JSON 文字 */
-export function flowDocumentContent(doc: FlowDocument): FlowDocuments[FlowKind] {
-  const { kind, ...content } = doc;
-  return contentOf[kind](content);
 }
 
 /** 单据行上的列（编号、单号、日期、状态、版本、经手人、时间）和归档标记 */
@@ -278,7 +273,10 @@ const viewOnly: Record<Exclude<keyof FlowRow | keyof TaskDerived, 'date'>, true>
   pendingCompleted: true,
   progress: true,
 };
-/** 按视图改好的单据取回单据内容：去掉行上的列和派生字段，按库里的单据结构核对（本机管理员连带改单据时用） */
+/**
+ * 按视图改好的单据取回单据内容：去掉行上的列和派生字段，按库里的单据结构核对（本机管理员连带改单据时用）。
+ * 只有服务端（document-store.ts）用，不在出口；和视图结构放在一起
+ */
 export function flowDocumentOfView(view: FlowDocView): FlowDocument {
   const content: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(view)) if (key !== 'kind' && !Object.hasOwn(viewOnly, key)) content[key] = value;

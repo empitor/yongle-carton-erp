@@ -1,16 +1,22 @@
 import { rows } from '../../schema/rows.js';
 import { salesReads } from '../../../sales/server/index.js';
 import { z } from 'zod';
-import { FINISHED_UNIT, RAW_UNIT, finishedUnitMessage, rawUnitMessage } from '../../../core/shared/index.js';
-import { stockUnit } from '../../shared/index.js';
+import { FINISHED_UNIT, RAW_UNIT, finishedUnit, finishedUnitMessage, rawUnit, rawUnitMessage } from '../../../core/shared/index.js';
 import { normalizedDimensions, normalizeDimensionUnit, salesForOperations, type Product } from '../../../sales/shared/index.js';
 import type { Store } from '../../../core/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import { AppError, audit, exists, inSavepoint, isLocalAdministrator, isSuperMode, many, one } from '../../../core/server/index.js';
-import { stockItemSchema, rawStockKey, type ArrivalItem, type StockItemBaseView } from '../../shared/index.js';
+import { stockItemSchema, rawStockKey, stockKind } from '../../shared/index.js';
+import type { arrivalItemSchema } from '../../shared/operations.js';
+import type { StockItemBaseView } from '../../shared/operations-views.js';
 import type { OperationsRepository } from '../ledger/repository.js';
 import { stockDocumentText } from '../ledger/stock-document.js';
 import { businessActor, priorRecord } from '../ledger/write-base.js';
+
+/** 库存品的数量单位：原材料是“张”，成品是“只”（写法见 modules/core/shared/units.ts） */
+export function stockUnit(kind: string, unit: unknown): string {
+  return kind === stockKind.raw ? rawUnit(unit) : finishedUnit(unit);
+}
 
 /** 库存品用过没有：有出入库记录是 moved，没有流水但被单据或采购明细引用是 referenced */
 const stockUsages = ['moved', 'referenced'] as const;
@@ -28,7 +34,7 @@ export type ItemEdit = {
 /** 要保存的库存品：录入规则核对过、单位按种类定好的 */
 type ItemValues = z.output<typeof stockItemSchema>;
 /** 原材料的内容（到货明细的 item）：到货没选库存品时按它对上已有的原材料，没有就按它新建 */
-export type RawItem = ArrivalItem;
+export type RawItem = z.output<typeof arrivalItemSchema>;
 /** 认原材料只看名称、规格、尺寸、材质、楞型（查重键 rawStockKey） */
 type RawIdentity = Parameters<typeof rawStockKey>[0];
 

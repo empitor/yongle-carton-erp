@@ -98,3 +98,14 @@ test('删除计算：要删的客户、订单、明细、产品、厂区的编�
   assert.equal(salesReads.orderNumberForDeletion(byId, 7), 'DD-虚构-7');
   assert.equal(salesReads.orderNumberForDeletion(byId, 8), undefined);
 });
+
+test('送货进度：按千分整数算已送、剩余和状态；整张单按每行状态汇总', () => {
+  assert.deepEqual(salesReads.lineShippingProgress(10, 4000), { shippedQuantity: 4, remainingQuantity: 6, shippingStatus: '部分发货' });
+  assert.deepEqual(salesReads.lineShippingProgress(10, 12000), { shippedQuantity: 12, remainingQuantity: 0, shippingStatus: '已发完' });
+  assert.equal(salesReads.lineShippingProgress(10, 0).shippingStatus, '未发货');
+  const sum = (states: ('已到齐' | '部分到货' | '未到货')[]) => salesReads.fulfillmentSummary(states, '已到齐', '部分到货', '未到货');
+  assert.deepEqual(sum(['已到齐', '已到齐']), { progress: '已到齐', completedLines: 2, totalLines: 2 });
+  assert.deepEqual(sum(['已到齐', '未到货']), { progress: '部分到货', completedLines: 1, totalLines: 2 });
+  assert.deepEqual(sum(['未到货']), { progress: '未到货', completedLines: 0, totalLines: 1 });
+  assert.deepEqual(sum([]), { progress: '未到货', completedLines: 0, totalLines: 0 });
+});

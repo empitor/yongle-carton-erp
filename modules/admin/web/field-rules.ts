@@ -1,4 +1,5 @@
-import { flowForDataManagement, isFlowKind } from '../../flow/shared/index.js';
+import { isFlowKind } from '../../flow/shared/index.js';
+import { flowDocuments } from '../../flow/web/index';
 import { orderTaxModes, productsForCustomer, salesFields, salesForDataManagement } from '../../sales/shared/index.js';
 import { codeNames, operationsFieldReferences, purchaseBusinessStatuses, purchaseDisplay } from '../../operations/shared/index.js';
 import { FINISHED_UNIT, MAX_TAX_PERCENT, RAW_UNIT, TAX_PERCENT_STEP, type ApiJson } from '../../core/shared/index';
@@ -34,7 +35,7 @@ const timeFields = new Set(['plannedTime', 'actualTime']);
 type RefKind = keyof RecordRefs | 'source' | 'batch';
 /** 各模块为自己的关联字段提供候选类别。 */
 const fieldReferences: Readonly<Record<string, { table: string; picker?: RefKind }>> = {
-  ...salesFields.references, ...operationsFieldReferences, ...flowForDataManagement.references,
+  ...salesFields.references, ...operationsFieldReferences, ...flowDocuments.dataManagement.references,
 };
 /** 关联字段：显示名称或单号的可搜索选择器，不让人填编号；不是关联字段的是 undefined */
 export function refKind(key: string): RefKind | undefined {
@@ -65,9 +66,9 @@ function stockFilter(module: string, key: string): string | null {
 // 订单状态直接用共用的清单，免得两处再分叉
 const orderStatuses: string[] = [...salesForDataManagement.statuses],
   purchaseStatuses: string[] = [...purchaseBusinessStatuses],
-  flowStatuses = Object.keys(flowForDataManagement.flowStates);
+  flowStatuses = Object.keys(flowDocuments.dataManagement.flowStates);
 /** 单据“待核对”的叫法按单据种类查（生产任务没有）；按模块名查，不是单据的查不到 */
-const pendingNames: Partial<Record<string, string>> = flowForDataManagement.pendingLabels;
+const pendingNames: Partial<Record<string, string>> = flowDocuments.dataManagement.pendingLabels;
 /** 含税口径：值就是叫法 */
 const taxModeNames: Record<string, string> = Object.fromEntries(orderTaxModes.map((m) => [m, m]));
 /** 存代码的字段下拉里显示的字：和修改历史同一张（modules/operations/shared/record-choice-names.ts 的 codeNames），另加含税口径 */
@@ -80,7 +81,7 @@ function statusChoices(module: string): { values: string[]; label: (v: string) =
     return {
       // 生产任务没有待核对（安排即下达，建表也拦）
       values: flowStatuses.filter((s) => s !== 'draft' || pendingNames[module]),
-      label: (v) => flowForDataManagement.storedFlowStatusName(module, v),
+      label: (v) => flowDocuments.dataManagement.storedFlowStatusName(module, v),
     };
   if (module === 'orders') return { values: orderStatuses, label: (v) => v };
   const values =

@@ -5,7 +5,7 @@ import { trackedOrder } from '../../sales/tests/sales-support-fixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { orderNextSteps } from '../shared/index.js';
-import { purchaseNextSteps } from '../../operations/shared/index.js';
+import { purchaseNextSteps } from '../../operations/tests/stock-changes-fixture.js';
 import { planOrderDelivery, pendingByOrderLine } from '../../flow/shared/index.js';
 import { readFlow } from '../../flow/tests/sockets/flow-for-assistant-run.js';
 import { readAs } from '../../../tests/support/read-result.js';

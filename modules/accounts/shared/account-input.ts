@@ -25,8 +25,6 @@ const enteredPassword = z.string().min(1).max(PASSWORD_MAX_LENGTH);
 /** 申请账号时的说明最多几个字（填错时的提示也说这个数） */
 export const ACCOUNT_NOTE_MAX = 200;
 
-/** 不收任何字段的正文（退出超级管理员模式、发临时密码、拒绝申请） */
-export const emptyBodySchema = z.strictObject({});
 /** 建首个管理员 */
 export const setupSchema = z.strictObject({ name: accountName, password: newPassword });
 /**

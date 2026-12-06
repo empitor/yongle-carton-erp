@@ -34,5 +34,3 @@ export type BusinessForm = {
   total?: string | null;
   signatures: string[];
 };
-/** 套上模板以后的单据内容：一定带模板编号、修订号和模板快照（导出记录要存） */
-export type TemplatedForm = BusinessForm & Required<Pick<BusinessForm, 'templateId' | 'templateRevision' | 'templateSnapshot'>>;

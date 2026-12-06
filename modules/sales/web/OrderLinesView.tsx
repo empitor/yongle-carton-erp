@@ -1,5 +1,6 @@
 import { plainPrice, precisionTotal, priceFromCents } from '../../core/shared/index';
-import { effectiveOrder, type TrackedOrder, nestByFamily, salesTaxRead } from '../shared/index.js';
+import { effectiveOrder, type TrackedOrder, salesTaxRead } from '../shared/index.js';
+import { nestByFamily } from './product-family';
 import { displayAmount } from '../../core/shared/index';
 import { finishedUnit } from '../../core/shared/index';
 import type { LineExtra } from './sockets/sales-parts';

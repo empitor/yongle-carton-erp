@@ -1,9 +1,39 @@
 import { sales } from './records.js';
-import { fulfillmentSummary, lineShippingProgress, type Order, type TrackedOrder } from '../shared/index.js';
+import type { Order, TrackedOrder } from '../shared/index.js';
+import type { ShippingProgress } from '../shared/fulfillment.js';
+import { quantityString, UNITS_PER_QUANTITY } from '../../core/shared/index.js';
 import { notFound, type Store } from '../../core/server/index.js';
 import { requireFlowHooks, requireOperationsHooks } from './registry.js';
 
 export const ORDER_NOT_FOUND = '订单不存在';
+
+function shippingLineStatus(planned: number, shipped: number): ShippingProgress {
+  return shipped >= planned ? '已发完' : shipped > 0 ? '部分发货' : '未发货';
+}
+/** 按千分整数计算剩余数，避免用小数直接相减。 */
+export function lineShippingProgress(quantity: number, shipped: number) {
+  const planned = Math.round(quantity * UNITS_PER_QUANTITY);
+  return {
+    shippedQuantity: Number(quantityString(shipped)),
+    remainingQuantity: Number(quantityString(Math.max(0, planned - shipped))),
+    shippingStatus: shippingLineStatus(planned, shipped),
+  };
+}
+// 仅由后端在读取真实有效单据后调用；界面、报表及工具直接使用返回结果。
+/** 进度的取值就是传进来的三种说法（S 按这三个推，不按 states 推，states 是 any 时进度也不会变成 any） */
+export function fulfillmentSummary<S extends string>(states: readonly NoInfer<S>[], complete: S, partial: S, empty: S) {
+  const completedLines = states.filter((s) => s === complete).length;
+  return {
+    progress:
+      states.length && completedLines === states.length
+        ? complete
+        : states.some((s) => s !== empty)
+          ? partial
+          : empty,
+    completedLines,
+    totalLines: states.length,
+  };
+}
 
 /** 为已经读出的订单补进度：送货和订料分别按订单编号一次读齐。 */
 export function trackOrders(store: Store, orders: readonly Order[]): TrackedOrder[] {

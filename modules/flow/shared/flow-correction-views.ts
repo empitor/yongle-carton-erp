@@ -39,7 +39,7 @@ export const stockImpactSchema = z.strictObject({
 });
 
 /** 每种更正的预览都有的：原单编号、种类、单号，每个库存品前后、提示、预览摘要（提交时带回，核对影响没变） */
-const previewHead = <K extends Correctable>(kind: K) => ({
+export const previewHead = <K extends Correctable>(kind: K) => ({
   id: z.number(),
   kind: z.literal(kind),
   number: z.string(),
@@ -47,8 +47,6 @@ const previewHead = <K extends Correctable>(kind: K) => ({
   warnings: z.array(z.string()),
   previewDigest: z.string(),
 });
-/** 预览里这种单据自己的内容（服务端方案的 view）：去掉每种都有的那几项 */
-export type CorrectionDetail<V> = Omit<V, keyof ReturnType<typeof previewHead>>;
 
 /** 采购明细的到货情况：取值和 modules/core/shared 的 arrivalLineStatus 一样（少写、多写了，服务端拼预览的地方就编译不过） */
 const arrivalLineStatuses = ['未到货', '部分到货', '已到齐'] as const satisfies readonly ReturnType<typeof arrivalLineStatus>[];

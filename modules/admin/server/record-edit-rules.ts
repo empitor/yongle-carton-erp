@@ -1,7 +1,8 @@
 import { z, type ZodError } from 'zod';
 import { dataManagementFieldName } from '../shared/managed-fields.js';
-import { priceEdit, userError } from '../../core/shared/index.js';
+import { userError } from '../../core/shared/index.js';
 import { AppError } from '../../core/server/index.js';
+import { salesForAdmin } from '../../sales/server/index.js';
 // 数据管理改一条记录时的几条规则：校验没过怎么说、改价的补丁是什么意思（DataManagementService.execute 用）
 
 /**
@@ -56,7 +57,7 @@ const linesOf = (holder: unknown) => {
 };
 const textOf = (value: unknown) => (typeof value === 'string' ? value : '');
 /**
- * 数据管理改订单明细的单价：每一行先按 priceEdit（modules/core/shared/precision.ts）判断，把保存时 chosenExact
+ * 数据管理改订单明细的单价：每一行先按客户产品订单的 priceEdit（modules/sales/server/price-edit.ts，经插座 salesForAdmin）判断，把保存时 chosenExact
  * 会得出的结论先套用到提交的明细上，订单校验（不足一分的尾数等）就按实际要存的价格算：
  * - 按“分”存的行去掉带回来的旧精确价（分改了、精确价还是原来的）。不去掉的话尾数校验按旧精确价算，
  *   改了数量和分的明细会被误拦成“精确金额包含不足一分的尾数”；
@@ -73,7 +74,7 @@ export function orderLinesPriceEdit(lines: readonly unknown[], before: unknown, 
     const old = oldLines.find((x) => x.id === line.id && x.productId === line.productId);
     if (!old) return line;
     const oldInput = oldInputs.find((x) => x.id === line.id);
-    const edit = priceEdit(
+    const edit = salesForAdmin.priceEdit(
       line,
       old,
       { exact: 'unitPriceExact', cents: 'unitPriceCents' },

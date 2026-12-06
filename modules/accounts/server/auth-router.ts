@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { Router, type Request } from 'express';
+import { z } from 'zod';
 import {
-  emptyBodySchema,
   passwordChangeSchema,
   superModeEnterSchema,
   type AccountApi,
@@ -27,6 +27,9 @@ export type SessionActor = Actor &
  * 登录相关的接口（/api/auth，接口表 modules/accounts/shared/account-api.ts）：登录状态、退出、改密码、进出超级管理员模式；登录和首个管理员在 login-route.ts。
  * 申请账号和忘记密码在 account-request-router.ts，管理员管理账号和处理申请在 account-router.ts。只管请求和回答，账号、密码的读写在 auth.ts 的 AuthManager（以参数传进来），会话在它持有的 sessions.ts。
  */
+
+/** 不收任何字段的正文（退出超级管理员模式、发临时密码、拒绝申请）；接口表里这几个的正文写 Empty */
+export const emptyBodySchema = z.strictObject({});
 
 /** 新的临时密码：明文（只给调用方这一次）和排队算好的盐、哈希（AuthManager.newTemporaryPassword） */
 export type TemporaryPassword = { password: string; salt: string; hash: string };

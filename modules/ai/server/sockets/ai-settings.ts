@@ -4,7 +4,8 @@
  * （importForApp）和助手（assistantForApp）；两家只用这里写的成员。实现是 settings-manager.ts 的 AiSettingsManager，
  * 插座 aiForApp 的 Own 限定它对得上这里。对话的消息、选项和结果在 ai-chat.ts，出错时抛的错在 ai-failure.ts。
  */
-import type { AiBalance, AiSettingsView, AiStatus, aiQueueStates, DeepSeekVoice, UploadPurpose } from '../../shared/index.js';
+import type { AiBalance, AiSettingsView, AiStatus, aiQueueStates } from '../../shared/index.js';
+import type { UploadPurpose } from '../../shared/deepseek.js';
 import type { ChatMessage, ChatTool, FormOptions, FormTool, ToolChatMessage, ToolChatOptions, ToolChatResult } from './ai-chat.js';
 import type { AiConnectionFailure } from './ai-failure.js';
 
@@ -15,6 +16,8 @@ export type QueueState = {
   limit: number;
   attempt: number;
 };
+/** 文字转语音的音色：stella 女声（默认），tide 男声 */
+export type DeepSeekVoice = 'stella' | 'tide';
 /** 要上传给 DeepSeek 的一份文件 */
 export type UploadInput = { name: string; data: Buffer; purpose: UploadPurpose };
 /** 上传好的一份文件：对话里按 id 引用 */

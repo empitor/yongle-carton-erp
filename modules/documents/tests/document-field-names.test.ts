@@ -12,7 +12,6 @@ import { deliveryForm } from '../server/delivery-form.js';
 import { purchaseForm } from '../server/purchase-form.js';
 import { sampleDocument } from '../server/sample.js';
 import {
-  defaultDocumentTemplates,
   documentFields,
   optionalDocumentFields,
   splitFields,
@@ -20,6 +19,7 @@ import {
   type BusinessForm,
   type DocumentKind,
 } from '../shared/index.js';
+import { defaultDocumentTemplates } from '../server/settings.js';
 import { setup } from '../../../tests/support/document-fixture.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';

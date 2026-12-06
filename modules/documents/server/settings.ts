@@ -5,12 +5,46 @@ import type { Actor } from '../../core/server/index.js';
 import { audit, inSavepoint, one, parseStoredJson, requirePermission } from '../../core/server/index.js';
 import { AppError } from '../../core/server/index.js';
 import {
-  defaultDocumentTemplates,
   templateSchema,
   templateSettingsSchema,
   type DocumentTemplate,
   type DocumentTemplateState,
 } from '../shared/index.js';
+/** 单据抬头里的我方公司名（模板没填公司名时也印它）。 */
+export const factoryName = '宁波甬勒包装制品有限公司';
+/** 出厂默认：两类单据各一套标准模板，没填的项按模板结构的默认值补上。 */
+const factoryTemplates: z.input<typeof templateSchema>[] = [
+  {
+    id: 'purchase-default',
+    kind: 'purchase',
+    orientation: 'portrait',
+    name: '标准采购订货单',
+    companyName: factoryName,
+    title: '采购订货单',
+    footerNotes: '',
+    color: 'E8EEF0',
+    fontSize: 10,
+    defaultFormat: 'docx',
+    signatures: ['制单人', '审核人', '供应商确认'],
+  },
+  {
+    id: 'delivery-default',
+    kind: 'delivery',
+    name: '标准送货单',
+    companyName: factoryName,
+    title: '送货单',
+    footerNotes: '',
+    color: 'E8EEF0',
+    fontSize: 10,
+    defaultFormat: 'docx',
+    signatures: ['送货人签字', '收货人签字'],
+  },
+];
+export const defaultDocumentTemplates = (): DocumentTemplateState => ({
+  revision: 0,
+  templates: factoryTemplates.map((t) => templateSchema.parse(t)),
+  defaults: { purchase: 'purchase-default', delivery: 'delivery-default' },
+});
 /** document 列存的内容：模板和两类单据各自的默认模板。写入和读出用同一份结构。 */
 const storedTemplates = z.strictObject({
   templates: z.array(templateSchema),

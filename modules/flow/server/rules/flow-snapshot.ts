@@ -1,11 +1,11 @@
 import type { z } from 'zod';
-import { operationsSharedForFlow } from '../../operations/shared/index.js';
-import type { FlowDocument, FlowDocuments, LifecycleField } from './flow-document.js';
-import type { arrivalLineSchema, arrivalSchema, deliverySchema, productionSchema, taskSchema } from './physical-flow.js';
+import { operationsSharedForFlow } from '../../../operations/shared/index.js';
+import type { FlowDocument, FlowDocuments, LifecycleField } from '../../shared/flow-document.js';
+import type { arrivalLineSchema, arrivalSchema, deliverySchema, productionSchema, taskSchema } from '../../shared/physical-flow.js';
 
 /*
- * 单据里服务端抄下来的快照（名称、单价税率、材质楞型、尺寸、面积金额……）：库里的单据结构（flow-document.ts）比录入结构
- * （physical-flow.ts）多出来、又不是生命周期记录（确认、取消撤销、出库送达、更正关系）的字段。清单由类型从两份结构派生：
+ * 单据里服务端抄下来的快照（名称、单价税率、材质楞型、尺寸、面积金额……）：库里的单据结构（modules/flow/shared/flow-document.ts）比录入结构
+ * （modules/flow/shared/physical-flow.ts）多出来、又不是生命周期记录（确认、取消撤销、出库送达、更正关系）的字段。清单由类型从两份结构派生：
  * 单据结构多一个这样的字段，这里的登记缺一项就编译不过（tests/business/flow-snapshot.test.ts 另按运行时的结构比一遍）。
  *
  * 每一项登记它跟着哪个引用（ref）：重新保存一张单据时（更正出替代单、改已下达的任务、管理员改订单和库存品连带改单据），
