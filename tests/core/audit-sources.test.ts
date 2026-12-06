@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { DataManagementService } from '../../modules/admin/server/index.js';
 import { recordContext } from '../../modules/overview/server/index.js';
 import { localAdministratorActor } from '../../modules/core/server/index.js';
-import { AUDIT_SOURCE, auditSourceNames } from '../../modules/core/shared/index.js';
+import { AUDIT_SOURCE } from '../../modules/core/shared/index.js';
 import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { assistantFixture, confirmCard } from '../support/assistant-fixture.js';
@@ -49,9 +49,9 @@ test('归档客户：页面、助手、数据管理三个入口各做一次，�
     assert.deepEqual(sources(c.id), [AUDIT_SOURCE.dataManagement], '归档服务记的和数据管理补记带原因的那条都是数据管理');
     // 修改历史只给中文叫法
     const labels = (id: number) => recordContext(f.store, 'customers', id, superActor()).history.map((e) => e.sourceLabel);
-    assert.deepEqual(labels(a.id), [auditSourceNames.page]);
-    assert.deepEqual(labels(b.id), [auditSourceNames.assistant]);
-    assert.deepEqual(labels(c.id), [auditSourceNames['data-management'], auditSourceNames['data-management']]);
+    assert.deepEqual(labels(a.id), ['页面']);
+    assert.deepEqual(labels(b.id), ['助手']);
+    assert.deepEqual(labels(c.id), ['数据管理', '数据管理']);
   } finally {
     await h.close();
     f.close();

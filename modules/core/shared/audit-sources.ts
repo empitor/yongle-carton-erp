@@ -15,10 +15,3 @@ export const AUDIT_SOURCE = {
 } as const;
 export type AuditSource = (typeof AUDIT_SOURCE)[keyof typeof AUDIT_SOURCE];
 export const auditSources = Object.values(AUDIT_SOURCE);
-/** 界面和助手看到的叫法 */
-export const auditSourceNames: Record<AuditSource, string> = {
-  page: '页面',
-  assistant: '助手',
-  'data-management': '数据管理',
-  system: '系统',
-};

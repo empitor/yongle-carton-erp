@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { MAX_PRICE_YUAN, chosenId, contactFields, dateSchema, exactPriceSchema, inspectCurrency, precisionTotal, taxModes, taxRateSchema, textRules } from '../../core/shared/index.js';
+import {
+  MAX_PRICE_YUAN, MAX_TAX_PERCENT, chosenId, contactFields, dateSchema, exactPriceSchema, inspectCurrency, percentFromTaxRateBp,
+  precisionTotal, taxModes, taxRateToBp, textRules,
+} from '../../core/shared/index.js';
 import { cmLimitIssue, dimensionUnitSchema, dimensionValueSchema, withinCmLimit } from './product-details.js';
 
 /** 订单金额怎么到分：按精确金额（不能有不足一分的尾数）、整单四舍五入到分 */
@@ -52,6 +55,10 @@ const taxModeSchema = textRules.blankText(textRules.limits.taxMode)
   })
   .transform((v) => v || null)
   .optional();
+const rateMessage = '请填写 0 到 100 之间、最多两位小数的税率';
+/** 订单和明细的税率（百分数）：0 到 100、最多两位小数，存库换成万分比不丢精度 */
+const taxRateSchema = z.number({ error: rateMessage }).min(0, rateMessage).max(MAX_TAX_PERCENT, rateMessage)
+  .refine((rate) => percentFromTaxRateBp(taxRateToBp(rate)) === rate, rateMessage);
 const orderTaxFields = {
   taxRate: taxRateSchema.nullish().describe('税率写数字，如 13 表示 13%，最多两位小数'),
   taxMode: taxModeSchema,

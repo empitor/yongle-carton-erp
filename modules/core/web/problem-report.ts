@@ -1,5 +1,6 @@
 import { listen, readNotice } from './events';
 import { textField } from './read-body';
+import { MINUTE_MS } from '../shared/index';
 
 /**
  * 页面上的问题上报给服务端（POST /api/diagnostics/page-problems，存进最近出错，标明来自页面），助手和管理员排查时能看到：
@@ -20,7 +21,7 @@ type Sent = PageProblem & { page: string };
 const ENDPOINT = '/api/diagnostics/page-problems';
 const BATCH = 10;
 const PER_MINUTE = 20;
-const SAME_WITHIN = 60_000;
+const SAME_WITHIN = MINUTE_MS;
 const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 const firstLine = (text: string, max: number) => {
   const line = String(text ?? '').split('\n')[0].trim();
@@ -71,7 +72,7 @@ export function createProblemReporter(options: {
       };
     const key = [item.kind, item.status, item.path, item.message].join('|');
     if (t - (recent.get(key) ?? -Infinity) < SAME_WITHIN) return;
-    sentTimes = sentTimes.filter((s) => t - s < 60_000);
+    sentTimes = sentTimes.filter((s) => t - s < MINUTE_MS);
     if (sentTimes.length >= PER_MINUTE) return;
     recent.set(key, t);
     const oldest = recent.keys().next();

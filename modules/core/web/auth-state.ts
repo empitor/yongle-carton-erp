@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { financeViewer } from '../shared/index';
+import { MINUTE_MS, financeViewer } from '../shared/index';
 import { emit, listen } from './events';
 import { readJson } from './read-body';
 import { parseSessionState, readSessionResponse } from './slots';
@@ -28,7 +28,7 @@ export function authChanged() {
  * 登录状态一变（authChanged）就作废，最多用一分钟。页面凭证在服务重启后会换，旧凭证被拒时重读一次（见 http.ts 的 sendWithAuth）。
  */
 let knownAuth: { state: AuthState; at: number } | null = null;
-const KNOWN_AUTH_FOR = 60_000;
+const KNOWN_AUTH_FOR = MINUTE_MS;
 /** at 是记下的时间（毫秒），默认现在 */
 export function rememberAuthState(state: AuthState, at = Date.now()) {
   knownAuth = { state, at };

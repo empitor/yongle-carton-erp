@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MINUTE_MS } from '../modules/core/shared/index';
 
 /*
  * 安卓 App 里保存文件（通道在 src/app-bridge.ts，消息约定见 docs/架构/外壳和网页.md“安卓 App 通道”）：
@@ -9,7 +10,7 @@ import { z } from 'zod';
  */
 
 /** 等 App 回保存结果最多多久（存进“下载”在 App 后台做，20MB 也用不了几秒） */
-export const APP_SAVE_TIMEOUT_MS = 60_000;
+export const APP_SAVE_TIMEOUT_MS = MINUTE_MS;
 
 const resultMessage = z
   .object({ type: z.literal('save-result'), id: z.number(), ok: z.boolean(), message: z.string().optional() })

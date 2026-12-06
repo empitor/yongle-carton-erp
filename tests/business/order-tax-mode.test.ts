@@ -8,7 +8,7 @@ import { ZodError } from 'zod';
 import { changeOrderStatus, sales } from '../../modules/sales/server/index.js';
 import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
 import { orderLineRows, orderRow, storeOrderTax } from '../../modules/sales/tests/sales-support-fixture.js';
-import { clearRecognizedTaxText, fieldNamer, hasUnrecognizedTax, userError } from '../../modules/core/shared/index.js';
+import { fieldNamer, hasUnrecognizedTax, userError } from '../../modules/core/shared/index.js';
 import { orderSchema, orderTaxSnapshot, salesTaxRead } from '../../modules/sales/shared/index.js';
 const { orderTaxOriginal } = salesTaxRead;
 import { DRAFT_VALUE_MAX, evaluateDraft } from '../../modules/import/shared/index.js';
@@ -95,16 +95,16 @@ test('升级来的税率原话首尾带空白（如“ 13 % ”）：编辑窗�
   try {
     const created = base.order(customer, [{ productId: product.id, quantity: 10, unitPriceCents: 100, taxRate: 13 }], { taxRate: 13 });
     // 第 24 步逐字照存原话，首尾空白也留着
-    storeOrderTax(base.store, created.id, { tax_text: ' 13 % ' }, '　13%\n口径：按约定　');
+    storeOrderTax(base.store, created.id, { tax_text: ' 13 % ' }, '　13%\n口径：按约定\n价　');
     const stored = salesWrites(base.store).order(created.id) ?? assert.fail('订单读不到');
     // 编辑窗把读到的原话原样交回（orderPayload），只把税率清空
     const cleared = salesWrites(base.store).saveOrder(orderSchema.parse({
       ...stored, taxRate: null, lines: stored.lines.map((l) => ({ ...l, taxRate: null })),
     }), stored.id, stored.version);
-    // 认得出的“13 %”“13%”清掉；口径那段是原话，逐字留着（末尾的全角空格也是原样）
+    // 认得出的“13 %”“13%”清掉；口径那段是原话，带换行也整段逐字留着（末尾的全角空格也是原样）
     assert.deepEqual(
       [cleared.taxRate, cleared.taxText, cleared.lines[0].taxRate, cleared.lines[0].taxText],
-      [undefined, undefined, undefined, '口径：按约定　'],
+      [undefined, undefined, undefined, '口径：按约定\n价　'],
     );
   } finally {
     base.store.close();
@@ -206,7 +206,6 @@ test('原话里的“口径：…”：口径没选时新送货单照“口径�
     // “口径：…”是第 24 步接在税率原话后面的，逐字照存：从那一行读到末尾，口径原话里带换行也整段读出来
     assert.deepEqual(orderTaxSnapshot({ taxText: '13%\n口径：含税\n价' }), { taxRate: undefined, taxMode: '口径：含税\n价' });
     assert.deepEqual(orderTaxSnapshot({ taxText: '\n13个点\n口径：\n含税价' }), { taxRate: '13个点', taxMode: '口径：含税价' });
-    assert.equal(clearRecognizedTaxText('13%\n口径：含税\n价'), '口径：含税\n价', '清掉认得出的税率，口径原话整段留着');
     // 一行写完的（订单详情、卡片、修改历史，都是只读的）只说没认出来、原件写的是什么，不叫人去选
     assert.equal(orderTaxOriginal('口径：按约定', ''), '含税口径没认出来，原件写的是“按约定”。');
     assert.equal(orderTaxOriginal('口径：按约定', '', '未税'), '原件写法：口径：按约定');

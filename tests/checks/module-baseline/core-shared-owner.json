@@ -6,13 +6,6 @@
     {"module":"助手","file":"modules/core/shared/index.ts","line":8,"what":"基础以外只有 助手 在用 attachmentLimitMb"},
     {"module":"助手","file":"modules/core/shared/index.ts","line":8,"what":"基础以外只有 助手 在用 attachmentLimits"},
     {"module":"助手","file":"modules/core/shared/index.ts","line":8,"what":"基础以外只有 助手 在用 attachmentSizeMessage"},
-    {"module":"助手","file":"modules/core/shared/index.ts","line":8,"what":"基础以外只有 助手 在用 attachmentTransfers"},
-    {"module":"业务总览","file":"modules/core/shared/index.ts","line":10,"what":"基础以外只有 业务总览 在用 auditSourceNames"},
-    {"module":"单据导出","file":"modules/core/shared/index.ts","line":17,"what":"基础以外只有 单据导出 在用 uppercaseAmount"},
-    {"module":"财务","file":"modules/core/shared/index.ts","line":19,"what":"基础以外只有 财务 在用 snapshotModeOriginal"},
-    {"module":"客户产品订单","file":"modules/core/shared/index.ts","line":19,"what":"基础以外只有 客户产品订单 在用 clearRecognizedTaxText"},
-    {"module":"客户产品订单","file":"modules/core/shared/index.ts","line":19,"what":"基础以外只有 客户产品订单 在用 taxRateSchema"},
-    {"module":"客户产品订单","file":"modules/core/shared/index.ts","line":19,"what":"基础以外只有 客户产品订单 在用 taxTextHelpers"},
-    {"module":"账号","file":"modules/core/shared/index.ts","line":23,"what":"基础以外只有 账号 在用 MINUTE_MS"}
+    {"module":"助手","file":"modules/core/shared/index.ts","line":8,"what":"基础以外只有 助手 在用 attachmentTransfers"}
   ]
 }
