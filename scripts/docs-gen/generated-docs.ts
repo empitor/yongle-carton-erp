@@ -3,6 +3,7 @@
 import { API_DOC, apiDoc } from './api-doc.js';
 import { EXPORT_DOC, exportDoc } from './export-doc.js';
 import { MODULE_DOC, moduleDoc } from './module-doc.js';
+import { PAGE_DOC, pageDoc } from './page-doc.js';
 import { SCHEMA_DOC, schemaDoc } from './schema-doc.js';
 
 export const generatedDocs = () => [
@@ -10,4 +11,5 @@ export const generatedDocs = () => [
   { path: MODULE_DOC, text: moduleDoc },
   { path: EXPORT_DOC, text: exportDoc },
   { path: API_DOC, text: apiDoc },
+  { path: PAGE_DOC, text: pageDoc },
 ];

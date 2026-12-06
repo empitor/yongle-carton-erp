@@ -2,8 +2,9 @@ import { isWebPath } from './module-refs.js';
 import '../../shared/business-pages/index.js';
 /**
  * 页面地址一本册子（modules/core/shared/pages.ts）：
- * 1) 全站代码（server/、shared/、src/）里 `#页面`、`#页面?参数`、未登记 `#slug`、模板或拼接出的页面地址只许出现在 modules/core/shared/pages.ts，
- *    别处一律调 pageHref / flowDocHref / withPageQuery / withPageTab（跳过测试文件与文档）；
+ * 1) 全站代码（server/、shared/、src/、modules/ 含各模块服务端）里 `#页面`、`#页面?参数`、未登记 `#slug`、模板或拼接出的页面地址只许出现在
+ *    modules/core/shared/pages.ts，别处一律调 pageHref / flowDocHref / 记录链接 / withPageQuery / withPageTab（跳过测试文件与文档）；
+ *    拼好的链接后面也不许再接 ?参数、&参数（服务端递给前端的链接因此只带页面登记表里的参数，见 docs/生成/页面表.md）；
  * 2) 地址参数只用 pageParams 读：别处不许手工读（hashParams、split('?')[1]、URLSearchParams(location.hash…)）；
  * 3) 核对 pageHref、pageParams、withPageQuery、withPageTab、flowDocHref、isPageHref、pageIdOf、分组与短名的行为。
  */
@@ -97,6 +98,94 @@ function literalViolations(file: string, text: string = readFileSync(file, 'utf8
   visit(source);
   return found;
 }
+
+/** 在 pageHref 等拼好的链接后面再接 ?参数、&参数（服务端递给前端的链接也一样），参数就绕过了页面登记表 */
+const APPENDED_SAMPLES = [
+  "const a = pageHref('orders') + '?order=' + id;",
+  "const b = flowDocHref('task', id) + '&edit=1';",
+  'const c = `${pageHref(\'warehouse\', { arrivals: true })}&doc=${id}`;',
+  "const url = pageHref('orders');\nconst d = url + '?order=' + id;",
+  "let href = flowDocHref('delivery', id);\nhref += '&export=1';",
+  "const e = (pageRegistry.recordHref('task', id) ?? '') + '&edit=1';",
+  "const f = pageRegistry.recordLink('task', id)!.href + '&edit=1';",
+  "const g = withPageQuery(link, q).concat('&scope=all');",
+  "const h = '打开 ' + pageHref('orders') + '?order=' + id;",
+];
+
+/** 拼页面链接的函数：结果就是一条页面链接（recordLink 的 .href 也是） */
+const LINK_MAKERS = new Set(['pageHref', 'flowDocHref', 'withPageQuery', 'withPageTab', 'recordHref']);
+/** 拼进去的这段以 ? 或 & 开头，就是在链接后面接参数 */
+const startsQuery = (text: string) => /^[?&]/.test(text);
+
+/** 链接后面再接 ?参数、&参数（+、+=、模板、concat 都算）：参数只经 pageHref 等按页面登记表拼 */
+function appendedViolations(file: string, text: string = readFileSync(file, 'utf8')): string[] {
+  if (file === PAGES_FILE || !/pageHref|flowDocHref|withPageQuery|withPageTab|recordHref|recordLink/.test(text)) return [];
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const links = new Set<string>();
+  const calleeName = (e: ts.Expression) => (ts.isIdentifier(e) ? e.text : ts.isPropertyAccessExpression(e) ? e.name.text : '');
+  /** 这个表达式的值是（或末尾是）一条页面链接：拆开括号、as、!、??、||，拼接看最后一段 */
+  const isLink = (node: ts.Expression): boolean => {
+    if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node)) return isLink(node.expression);
+    if (ts.isBinaryExpression(node) && [ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.BarBarToken].includes(node.operatorToken.kind))
+      return isLink(node.left);
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) return isLink(node.right);
+    if (ts.isIdentifier(node)) return links.has(node.text);
+    if (ts.isCallExpression(node)) return LINK_MAKERS.has(calleeName(node.expression));
+    return (
+      ts.isPropertyAccessExpression(node) &&
+      node.name.text === 'href' &&
+      isNonNullCall(node.expression, 'recordLink')
+    );
+  };
+  const isNonNullCall = (node: ts.Expression, name: string): boolean =>
+    ts.isNonNullExpression(node) || ts.isParenthesizedExpression(node)
+      ? isNonNullCall(node.expression, name)
+      : ts.isCallExpression(node) && calleeName(node.expression) === name;
+  const queryText = (node: ts.Expression) => ts.isStringLiteralLike(node) && startsQuery(node.text);
+  const found: string[] = [];
+  const report = (node: ts.Node) =>
+    found.push(
+      `${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1} 在页面链接后面再接参数：` +
+        '参数写进 pageHref 的参数对象（页面没登记这个参数就先在它的 shared/page-routes.ts 登记）',
+    );
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && isLink(node.initializer)) links.add(node.name.text);
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken && isLink(node.left) && queryText(node.right)) report(node);
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusEqualsToken && isLink(node.left) && queryText(node.right)) report(node);
+    if (ts.isTemplateExpression(node) && node.templateSpans.some((s) => isLink(s.expression) && startsQuery(s.literal.text))) report(node);
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === 'concat' &&
+      isLink(node.expression.expression) &&
+      node.arguments.some(queryText)
+    )
+      report(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+test('回归：链接后面再接参数，原来的字面检查漏掉、现在拦下；拼 Markdown 链接、写说明不误报', () => {
+  for (const code of APPENDED_SAMPLES) {
+    assert.equal(literalViolations('server/虚构样例.ts', code).length, 0, '原来的字面检查：' + code);
+    assert.equal(appendedViolations('server/虚构样例.ts', code).length, 1, code);
+  }
+  for (const code of [
+    "const md = '[订单](' + pageHref('orders', { order: id }) + ')';",
+    "const say = '打开 ' + pageHref('orders') + ' 看看';",
+    'const t = `详情：${flowDocHref(\'task\', id)}。`;',
+    "const api = base + '?access_token=' + token;",
+    "const url = pageHref('orders', { order: id, q });",
+  ])
+    assert.equal(appendedViolations('server/虚构样例.ts', code).length, 0, code);
+});
+
+test('页面链接后面不再接参数：服务端递给前端的、前端自己拼的都只经 pageHref 等按登记表拼', () => {
+  const code = ['server', 'shared', 'src', 'modules'].flatMap((dir) => files(dir)).filter((file) => isCode(file) && !/^modules\/[^/]+\/tests\//.test(file));
+  assert.deepEqual(code.flatMap((file) => appendedViolations(file)), []);
+});
 
 test('页面链接字面（#页面、#页面?参数、未登记 #slug 及拼接写法）只许出现在 modules/core/shared/pages.ts', () => {
   const dirs = ['server', 'shared', 'src', 'modules'];

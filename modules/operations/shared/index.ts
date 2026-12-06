@@ -1,6 +1,6 @@
 // 对外接口：别的模块只能从这里引用这个模块
 import './field-names.js';
-import './pages.js';
+import './page-routes.js';
 export { arrivalLineStatus, stockKind } from './stock-kinds.js';
 export { pendingPurchase, summarizeMovements } from './business-metrics.js';
 export type { MovementSummary } from './business-metrics.js';

@@ -108,7 +108,7 @@ test('回归：共用层识别层表内的其他模块，装配的静态引用�
   const check = (file: string, spec: string) => sharedEntryViolations(file, refsOf(file, `import type { T } from '${spec}';`));
   const flow = 'modules/flow/shared/sample.ts';
   assert.equal(check(flow, '../../operations/shared/operations.js').length, 1);
-  assert.equal(check('shared/business-pages/index.ts', '../../modules/operations/shared/pages.js').length, 1);
+  assert.equal(check('shared/business-pages/index.ts', '../../modules/operations/shared/page-routes.js').length, 1);
   assert.deepEqual(check(flow, '../../operations/shared/index.js'), []);
   assert.deepEqual(check(flow, './flow-document.js'), []);
 });
