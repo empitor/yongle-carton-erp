@@ -1,6 +1,6 @@
-import { dateSchema, FINISHED_UNIT, finishedUnit, inspectCurrency, MAX_PRICE_UNITS, MAX_PRICE_YUAN, PRICE_DECIMALS, readTaxRate } from '../../core/shared/index.js';
+import { dateSchema, FINISHED_UNIT, finishedUnit, inspectCurrency, MAX_PRICE_UNITS, MAX_PRICE_YUAN, PRICE_DECIMALS, readTaxRate, taxModes } from '../../core/shared/index.js';
 import {
-  salesSharedForImport, normalizeDimensionUnit, orderTaxModes, salesDimensions,
+  salesSharedForImport, normalizeDimensionUnit, salesDimensions,
 } from '../../sales/shared/index.js';
 import { fieldLabels, headerFields, lineFields } from './order-draft.js';
 import type { DraftEvaluation, DraftField, DraftIssue, HeaderField, LineField, OrderDraft } from './order-draft.js';
@@ -98,8 +98,8 @@ function taxRateIssue(value: string | null, path: string, issue: Issue) {
 /** 含税口径只收含税、未税、未明确：原件写的别的说法（如“不含税”）不猜着归并，要人在识别结果里改选 */
 function taxModeIssue(value: string | null, path: string, issue: Issue) {
   const v = value?.trim();
-  if (v && !orderTaxModes.some((m) => m === v))
-    issue(path, fieldLabels.taxMode + '原件写的是“' + v + '”，请改选' + orderTaxModes.join('、') + '之一。', 'error');
+  if (v && !taxModes.some((m) => m === v))
+    issue(path, fieldLabels.taxMode + '原件写的是“' + v + '”，请改选' + taxModes.join('、') + '之一。', 'error');
 }
 function quantityIssues(q: Decimal | null, prefix: string, issue: Issue) {
   if (!q || q.value === 0n) issue(prefix + 'quantity', '数量缺失或不是有效正数。', 'error');

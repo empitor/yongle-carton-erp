@@ -1,4 +1,4 @@
-import { centsInput, toCents } from '../../core/web/index';
+import { centsInput, toCents } from './money-input';
 import type { ReactNode } from 'react';
 import type { Span } from './fields';
 

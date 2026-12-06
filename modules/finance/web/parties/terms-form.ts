@@ -1,4 +1,4 @@
-import { centsInput, toCents } from '../../../core/web/index';
+import { centsInput, toCents } from '../money-input';
 import { storedTaxModes, type termTypes } from '../../shared/index';
 import type { FinData } from '../fin-api';
 

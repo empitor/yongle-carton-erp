@@ -5,20 +5,18 @@
  */
 import type { Store, toolKit } from '../../../core/server/index.js';
 
-/** 单据流转的工具不要用工具的一方给的服务：业务库和外壳就够，服务按库现建 */
-export type FlowToolContext = toolKit.ToolContext;
-
 export type FlowForAssistant = {
   /**
    * 18 条：到货记录和采购退货（arrival.records、purchase_return.*）、三种更正（arrival/delivery/production.correct）、
-   * 仓库日台账和单据办事（flow.*、delivery.mark_delivered）、成品批次（inventory.batches）、送货和生产试算（delivery.plan、production.plan）
+   * 仓库日台账和单据办事（flow.*、delivery.mark_delivered）、成品批次（inventory.batches）、送货和生产试算（delivery.plan、production.plan）。
+   * 不要用工具的一方给的服务：业务库和外壳就够，服务按库现建
    */
-  tools: readonly toolKit.ToolDefinition<FlowToolContext>[];
+  tools: readonly toolKit.ToolDefinition<toolKit.ToolContext>[];
   /**
    * 确认卡片上的单据：到货、生产任务、完工、送货（kind 是单据种类）和采购退货（purchase_return）。
    * 四种单据按种类认没写模块的方案，排在前面
    */
-  cards: readonly toolKit.RecordCardKind<FlowToolContext>[];
+  cards: readonly toolKit.RecordCardKind<toolKit.ToolContext>[];
   /** 全部单据的编号、版本号、单号和归档标记，按编号排（没写模块的方案的卡片绑定这些，确认时再比） */
   documentVersions: (store: Store) => { id: number; version: number; number: string; archived: number }[];
   /** 这种单据里还没核对的编号；不是单据种类的是空的。删的全是这种单据时不用输密码 */

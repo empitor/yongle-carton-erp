@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ComponentProps, type ComponentType } from 'react';
-import { canViewFinance, useAuthState } from '../modules/core/web/index';
+import { financeViewer } from '../modules/core/shared/index';
+import { useAuthState, type AuthState } from '../modules/core/web/index';
 
 const FinanceSection = lazy(() => import('../modules/finance/web/related-pages').then((m) => ({ default: m.financeRelatedForApp.FinanceRelated })));
 type Props = ComponentProps<typeof FinanceSection>;
@@ -10,8 +11,8 @@ export function FinanceRelatedSlot(props: Props) {
 }
 
 export function FinanceRelatedFor({ auth, section: Section, ...props }: Props & {
-  auth: Parameters<typeof canViewFinance>[0];
+  auth: Pick<AuthState, 'actor'> | null | undefined;
   section: ComponentType<Props>;
 }) {
-  return canViewFinance(auth) ? <Suspense fallback={null}><Section {...props} /></Suspense> : null;
+  return financeViewer(auth?.actor) ? <Suspense fallback={null}><Section {...props} /></Suspense> : null;
 }

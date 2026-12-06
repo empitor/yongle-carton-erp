@@ -6,13 +6,12 @@ import {
   FormMessage,
   FormSection,
   Loading,
-  centsInput,
-  toCents,
   yuan,
   notify,
   FormField,
   useAction,
 } from '../../../core/web/index';
+import { centsInput, toCents } from '../money-input';
 import { obligationSource, type Kind } from './shared';
 import { today } from '../../../core/shared/index';
 import { UnitInput } from '../fields';

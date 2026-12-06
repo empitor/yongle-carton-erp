@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ListSummary, yuan, col, mon, type Col } from '../../../core/web/index';
+import { ListSummary, yuan, type Col } from '../../../core/web/index';
 import { describeTerm, type Kind, kindWord, advanceWord } from './shared';
 import { today, fieldRegistry } from '../../../core/shared/index';
-import { FinList } from '../table';
+import { FinList, col, mon } from '../table';
 import { FinSection } from '../layout';
 import type { FinData } from '../fin-api';
 import { listAging, listHeld } from './parties-api';

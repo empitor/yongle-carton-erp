@@ -105,7 +105,7 @@ export class FinanceBank {
       const insert = this.db
         .prepare(`INSERT OR IGNORE INTO fin_bank_rows(account_id,date,amount_cents,reference,party_name,description,fingerprint)
         VALUES(?,?,?,?,?,?,?)`);
-      let count = 0;
+      let added = 0;
       for (const line of v.rows) {
         if (!line.reference && !line.description) financeError('流水号和摘要至少填写一项。');
         const identity = line.reference || createHash('sha256').update(line.description).digest('hex');
@@ -114,7 +114,7 @@ export class FinanceBank {
           .digest('hex');
         const result = insert.run(v.accountId, line.date, line.amount, line.reference || null, line.party, line.description, key);
         if (result.changes) {
-          count++;
+          added++;
           financeAudit(this.store, user, {
             action: 'import',
             entity: 'fin_bank_rows',
@@ -124,7 +124,7 @@ export class FinanceBank {
           });
         }
       }
-      return { imported: count, duplicates: v.rows.length - count };
+      return { imported: added, duplicates: v.rows.length - added };
     });
   }
 

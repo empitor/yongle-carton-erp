@@ -32,9 +32,6 @@ export type ManagedSave = { actor: Actor; confirmDistinct?: boolean } & (
 /** 人确认过的助手卡片那一种（助手 records.* 的保存只交这一种） */
 export type ReviewedSave = Extract<ManagedSave, { origin: 'management-assistant' }>;
 
-export type IndexEntry = toolKit.IndexEntry;
-export type Specific = toolKit.Specific;
-
 /** 数据管理页的一种记录：Row 是读出来的一条，Input 是编辑窗的内容，Listed 是列表上另补了显示几项的一条 */
 type Managed<Row, Input, Listed> = toolKit.ManagedAdapter<Row, Input, Saved, ManagedSave, Listed, Parties>;
 /** 表里的一种记录：档案、订单、采购单、库存品没给 read、archive 的，由数据管理接上删除归档按类型读、归档恢复的那一份 */

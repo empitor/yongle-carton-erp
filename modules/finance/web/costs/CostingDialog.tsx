@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { FormMessage, FormSection, centsInput, toCents, Loading } from '../../../core/web/index';
+import { FormMessage, FormSection, Loading } from '../../../core/web/index';
+import { centsInput, toCents } from '../money-input';
 import { UNITS_PER_QUANTITY } from '../../../core/shared/index';
 import { EditorShell } from '../editor';
 import { useAccounts, useFinRead, type FinData } from '../fin-api';

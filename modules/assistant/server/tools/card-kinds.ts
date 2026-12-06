@@ -7,7 +7,7 @@ import type { Obj } from '../plan-rules.js';
 import type { ToolContext } from './context.js';
 
 type CardKind = toolKit.RecordCardKind<ToolContext>;
-export type Line = toolKit.CardLine;
+type Line = toolKit.CardLine;
 
 /** 目录：先后就是没写模块的方案按记录认种类的先后（单据在前，采购单在订单前） */
 const catalog: readonly CardKind[] = [

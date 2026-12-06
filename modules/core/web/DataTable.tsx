@@ -39,13 +39,6 @@ export type Col<R = AnyRow> = {
   render?: (row: R) => ReactNode;
 };
 
-export const col = <R = AnyRow,>(key: string, label: ReactNode, extra: Partial<Col<R>> = {}): Col<R> => ({
-  key,
-  label,
-  ...extra,
-});
-export const mon = <R = AnyRow,>(key: string, label: string): Col<R> => ({ key, label, money: true });
-
 /** 拼类名（没有就不写 class） */
 const classes = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ') || undefined;
 /** 列按行定的格子类名 */

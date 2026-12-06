@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { ManagementDialog, EditorFooter, FormMessage, FormSection, centsInput, toCents, yuan, notify, FormField, useAction, useLoad, loadingText } from '../../../core/web/index';
+import { ManagementDialog, EditorFooter, FormMessage, FormSection, yuan, notify, FormField, useAction, useLoad, loadingText } from '../../../core/web/index';
+import { centsInput, toCents } from '../money-input';
 import { kindName } from './shared';
 import { today, fieldRegistry } from '../../../core/shared/index';
 import type { FinData } from '../fin-api';

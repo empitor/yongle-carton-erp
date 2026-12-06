@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { FormMessage, DetailPanel, ActionBar, Facts, Hint, Section, yuan, stepper, loadingText, DataTable, col, mon, type Col, type RecordAction } from '../../../core/web/index';
+import { FormMessage, DetailPanel, ActionBar, Facts, Hint, Section, yuan, stepper, loadingText, DataTable, type Col, type RecordAction } from '../../../core/web/index';
 import BankSection, { type BankDialog } from './BankSection';
 import { MAX_PAGE_SIZE, today, fieldRegistry } from '../../../core/shared/index';
 import { FinSection, type HeadFn } from '../layout';
-import { FIN_TABLE } from '../table';
+import { FIN_TABLE, col, mon } from '../table';
 import { FormDialog } from '../FormDialog';
 import { ALL_CASH_ACCOUNTS, useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { saveCashAccount } from './cash-api';

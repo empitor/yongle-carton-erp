@@ -11,10 +11,11 @@ import { planModule, type Obj } from '../plan-rules.js';
 import type { ToolContext } from './context.js';
 import { refuseAsync, rehearseChanges, type Touched } from './card-rehearsal.js';
 import { readTarget, targets, type Target } from './card-targets.js';
-import { briefOf, cardKind, countsQuantities, newTitle, quantityLines, recordLines, recordTitle, type Line } from './card-kinds.js';
+import { briefOf, cardKind, countsQuantities, newTitle, quantityLines, recordLines, recordTitle } from './card-kinds.js';
 import { asList, field } from '../chat/result-fields.js';
 import type { toolKit } from '../../../core/server/index.js';
 type ToolPlan = toolKit.ToolPlan;
+type Line = toolKit.CardLine;
 /** 修改历史、卡片里引用到的记录换成名称（业务总览经插座给） */
 const { historyRefs } = overviewForAssistant;
 

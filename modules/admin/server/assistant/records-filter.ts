@@ -7,11 +7,11 @@ import { ISO_DATE_LENGTH, dateSchema } from '../../../core/shared/index.js';
 import type { Store } from '../../../core/server/index.js';
 import { recordModules } from '../../shared/record-modules.js';
 import { filterValues, recordAdapters } from '../record-adapters.js';
-import type { Specific } from '../record-adapter-types.js';
 import { fieldList, isFields, type Fields } from './context.js';
 import { recordRows, type Module } from './record-rows.js';
 import { toolKit } from '../../../core/server/index.js';
 const { MONTHS_MAX, positive } = toolKit;
+type Specific = toolKit.Specific;
 
 /** 状态叫法最多几个字（按单号、名称、规格找的字和列表筛选同一个上限 SEARCH_MAX_LENGTH） */
 const STATUS_MAX_CHARS = 40;

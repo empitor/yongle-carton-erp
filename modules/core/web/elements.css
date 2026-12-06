@@ -1,4 +1,4 @@
-/* 其余公共件：标题、链接、页脚、提示、状态标签、Markdown 等 */
+/* 其余公共件：标题、链接、页脚、提示、状态标签等 */
 a {
   -webkit-tap-highlight-color: transparent;
   color: inherit;
@@ -74,23 +74,6 @@ footer {
 }
 footer span {
   font-size: var(--text-xs);
-}
-.markdown-table {
-  overflow-x: auto;
-  margin-bottom: var(--space-md);
-}
-.markdown-table table {
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-  min-width: 100%;
-}
-.markdown-table th,
-.markdown-table td {
-  text-align: left;
-  vertical-align: top;
-  padding: var(--space-sm) var(--space-md);
-  border-bottom: 1px solid var(--border);
-  line-height: 1.6;
 }
 
 @media (min-width: 1600px) {

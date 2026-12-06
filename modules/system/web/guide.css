@@ -1,5 +1,5 @@
 /* 使用说明页 */
-/* 使用说明页：左边章节目录，右边这一节的正文（src/system/GuidePage.tsx） */
+/* 使用说明页：左边章节目录，右边这一节的正文（modules/system/web/GuidePage.tsx），正文由 Markdown.tsx 显示 */
 .guide-grid {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
@@ -75,6 +75,24 @@
   padding: var(--space-3xs) var(--space-2xs);
   border-radius: var(--r-small);
   background: var(--surface-muted);
+}
+/* 正文里的表格（Markdown.tsx 包一层，窄屏能横着滚） */
+.markdown-table {
+  overflow-x: auto;
+  margin-bottom: var(--space-md);
+}
+.markdown-table table {
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  min-width: 100%;
+}
+.markdown-table th,
+.markdown-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--border);
+  line-height: 1.6;
 }
 
 @media (max-width: 950px) {

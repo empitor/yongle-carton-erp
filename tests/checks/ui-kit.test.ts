@@ -1,4 +1,4 @@
-// 公共件：金额写法、数量角标、字号和圆角档位、间距档位、“放按钮的地方”名单、可搜索下拉、疑点清单、概览说明、Markdown、
+// 公共件：金额写法、数量角标、字号和圆角档位、间距档位、“放按钮的地方”名单、可搜索下拉、疑点清单、概览说明、
 // 提示词编辑区、出错和正在读取的提示、列表表格、切回页面重新取数。手写公共件已经管的东西由代码检查 local/use-ui-kit 拦。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -227,28 +227,6 @@ test('提示词编辑区：不是超级管理员账号时只读，编辑框不�
   assert.doesNotMatch(edit, /readOnly/);
   for (const shown of ['保存并启用', '添加条目', '预设更多操作'])
     assert.match(edit, new RegExp(shown), '超级管理员能看到：' + shown);
-});
-
-test('使用说明页的 Markdown 显示（modules/core/web/Markdown.tsx）：使用手册每一节都显示成标题、段落、列表、表格，不留 ** 和表格竖线，站内 .md 链接只显示文字', async () => {
-  const { Markdown } = await import('../../modules/core/web/Markdown.js');
-  const { readUserManual } = await import('../../modules/system/server/user-manual.js');
-  const manual = readUserManual();
-  let tables = 0;
-  for (const section of manual.sections) {
-    const html = renderToStaticMarkup(h(Markdown, { source: section.body }));
-    assert.doesNotMatch(html, /\*\*/, section.title + ' 还有没转成加粗的 **');
-    assert.doesNotMatch(html, /<p>\|/, section.title + ' 有表格没认出来');
-    assert.doesNotMatch(html, /href="[^"#h][^"]*"/, section.title + ' 站内文件链接不该成为链接');
-    tables += (html.match(/<table>/g) || []).length;
-  }
-  assert.ok(tables > 0, '使用手册里的表格显示成表格');
-  const sample = renderToStaticMarkup(
-    h(Markdown, { source: '### 小标题\n1. **第一步：** 点`保存`\n   - 子项\n2. 见[说明](运维/部署.md)和[订单](#orders)\n\n| 列 | 值 |\n|---|---|\n| 甲 | 乙 |' }),
-  );
-  assert.equal(
-    sample,
-    '<h3>小标题</h3><ol><li><strong>第一步：</strong> 点<code>保存</code><ul><li>子项</li></ul></li><li>见说明和<a href="#orders">订单</a></li></ol><div class="markdown-table"><table><thead><tr><th>列</th><th>值</th></tr></thead><tbody><tr><td>甲</td><td>乙</td></tr></tbody></table></div>',
-  );
 });
 
 test('出错提示：红色一块、读屏立刻念；给了关闭就带“关闭提示”按钮，给了动作就排在右边；没有内容不显示', async () => {

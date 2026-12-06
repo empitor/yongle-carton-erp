@@ -1,10 +1,10 @@
-// 财务写接口的金额：页面把“元”的文字换成分（modules/core/web/money.ts 的 toCents），正文里是分的整数，服务端只认整数分。
+// 财务写接口的金额：页面把“元”的文字换成分（modules/finance/web/money-input.ts 的 toCents），正文里是分的整数，服务端只认整数分。
 // 正文改成只收数字（编号不再收文字）前后跑同一份，结果要一样：0.1+0.2、负数、超长小数、最大金额。虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ZodError } from 'zod';
 import { Store } from '../../core/server/index.js';
-import { toCents } from '../../core/web/index.js';
+import { toCents } from '../web/money-input.js';
 import { FinanceSettlements } from '../server/cash/settlements.js';
 import { maker, newSettings } from './finance-fixture.js';
 

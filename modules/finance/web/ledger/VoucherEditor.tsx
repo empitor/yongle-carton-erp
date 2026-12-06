@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
-import { FormSection, toCents, yuan, FormField } from '../../../core/web/index';
+import { FormSection, yuan, FormField } from '../../../core/web/index';
+import { toCents } from '../money-input';
 import { EditorShell } from '../editor';
 import { today } from '../../../core/shared/index';
 import { useAccounts } from '../fin-api';

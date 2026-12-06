@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { FormMessage, useConfirm, notify, useAction, col, mon, type Col } from '../../../core/web/index';
+import { FormMessage, useConfirm, notify, useAction, type Col } from '../../../core/web/index';
 import { pageParams, today } from '../../../core/shared/index';
 import { financeStatusName } from '../../shared/labels';
 import { useFinPerms } from '../fin-api';
 import { UnsyncedNotice } from '../reports/unsynced';
 import { type HeadFn } from '../layout';
-import { FinList } from '../table';
+import { FinList, col, mon } from '../table';
 import { useDetailRow } from '../detail';
 import { Status } from '../status';
 import EventPanel, { canGenerate, problemOf, sourceName, statusOf, type EventRow } from './EventPanel';

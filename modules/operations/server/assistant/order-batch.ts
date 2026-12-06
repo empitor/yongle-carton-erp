@@ -11,9 +11,9 @@ import {
 import type { Store } from '../../../core/server/index.js';
 import { toolKit } from '../../../core/server/index.js';
 import { OperationsService, OrderBatchService } from '../service.js';
-import type { OperationsToolContext as ToolContext } from '../sockets/operations-for-assistant.js';
 const { uuid, fail, idAndInput, planInput, positive } = toolKit;
 type ToolPlan = toolKit.ToolPlan;
+type ToolContext = toolKit.ToolContext;
 const { readTool, planTool } = toolKit.makers<ToolContext>();
 /** 这个业务库上的采购库存服务（无状态，和页面路由同一个） */
 const opsOf = (ctx: ToolContext) => new OperationsService(ctx.store);

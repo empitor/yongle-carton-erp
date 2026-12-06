@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { FormMessage, DetailPanel, ActionBar, Facts, Section, stepper, DataTable, col, type Col } from '../../../core/web/index';
+import { FormMessage, DetailPanel, ActionBar, Facts, Section, stepper, DataTable, type Col } from '../../../core/web/index';
 import { FinSection, type HeadFn } from '../layout';
-import { FIN_TABLE } from '../table';
+import { FIN_TABLE, col } from '../table';
 import { useFinPerms, useFinRead } from '../fin-api';
 import { saveSubject } from './settings-api';
 import { auxiliaries, cashKinds, categories, directions, subjectBody, type AccountRow } from './settings-forms';

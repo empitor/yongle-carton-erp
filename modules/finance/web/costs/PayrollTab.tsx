@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
-import { ManagementDialog, FormMessage, FormSection, useConfirm, Hint, yuan, notify, useAction, FormField, Loading, col, mon, type Col } from '../../../core/web/index';
+import { ManagementDialog, FormMessage, FormSection, useConfirm, Hint, yuan, notify, useAction, FormField, Loading, type Col } from '../../../core/web/index';
 import { EditorShell, Stats } from '../editor';
 import { today, fieldRegistry } from '../../../core/shared/index';
 import { PeriodInput, FinSection, type HeadFn } from '../layout';
-import { FinList } from '../table';
+import { FinList, col, mon } from '../table';
 import { useFinPerms, useFinRead, type FinData } from '../fin-api';
 import {
   accrualNotice,

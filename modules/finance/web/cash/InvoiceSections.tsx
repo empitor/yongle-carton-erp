@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { fieldRegistry } from '../../../core/shared/index';
-import { FormMessage, Facts, Hint, Section, yuan, col, mon, type Col } from '../../../core/web/index';
+import { FormMessage, Facts, Hint, Section, yuan, type Col } from '../../../core/web/index';
 import { FinSection } from '../layout';
-import { FinList } from '../table';
+import { FinList, col, mon } from '../table';
 import { useFinRead, type FinData } from '../fin-api';
 import { listInvoiceMatching } from './cash-api';
 

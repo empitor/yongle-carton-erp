@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { FormMessage, ListSummary, yuan, notify, useAction, col, mon, type Col } from '../../../core/web/index';
+import { FormMessage, ListSummary, yuan, notify, useAction, type Col } from '../../../core/web/index';
 import { fieldRegistry, today } from '../../../core/shared/index';
 import { FinSection } from '../layout';
-import { FinList } from '../table';
+import { FinList, col, mon } from '../table';
 import { useDetailRow } from '../detail';
 import { FormDialog } from '../FormDialog';
 import type { FinData } from '../fin-api';

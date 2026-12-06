@@ -1,5 +1,6 @@
 import { pageHref } from '../../core/shared/index';
-import { toCents, yuan, pageKit } from '../../core/web/index';
+import { yuan, pageKit } from '../../core/web/index';
+import { toCents } from './money-input';
 import type { FinData } from './fin-api';
 import { costsTabNames } from './costs/costs-tabs';
 

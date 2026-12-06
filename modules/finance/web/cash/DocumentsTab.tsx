@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { pageParams, fieldRegistry } from '../../../core/shared/index';
-import { Hint, yuan, notify, stepper, useAction, col, mon, type Col } from '../../../core/web/index';
+import { Hint, yuan, notify, stepper, useAction, type Col } from '../../../core/web/index';
 import { AccountDialog } from './AccountsTab';
 import CashPanel, { type CashDialog, type CashListRow, type RevokeRow } from './CashPanel';
 import { CashDocDialogs, RevokeAllocationDialog } from './CashDialogs';
 import { cashKinds, isPartyKind, kindName, monthEnd } from './shared';
 import { confirmCashDocument, listCashDocuments } from './cash-api';
 import { PeriodInput, type HeadFn } from '../layout';
-import { FinList } from '../table';
+import { FinList, col, mon } from '../table';
 import { Status } from '../status';
 import { ALL_CASH_ACCOUNTS, useCashAccounts, useFinPerms, useFinRead } from '../fin-api';
 import { usePeriod } from '../page-state';
