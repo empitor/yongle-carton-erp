@@ -12,6 +12,7 @@ prefix_rule(pattern = [["gh", "gh.cmd", "gh.exe"], "release", "delete"], decisio
 prefix_rule(pattern = [["npm", "npm.cmd", "npm.exe"], "install"], decision = "prompt", justification = "加依赖要用户同意")
 prefix_rule(pattern = [["npm", "npm.cmd", "npm.exe"], "i"], decision = "prompt", justification = "加依赖要用户同意")
 prefix_rule(pattern = [["npm", "npm.cmd", "npm.exe"], "add"], decision = "prompt", justification = "加依赖要用户同意")
+prefix_rule(pattern = [["npm", "npm.cmd", "npm.exe"], "ci"], decision = "prompt", justification = "装依赖要用户同意")
 prefix_rule(pattern = [["cargo", "cargo.cmd", "cargo.exe"], "add"], decision = "prompt", justification = "加依赖要用户同意")
 prefix_rule(pattern = [["npm", "npm.cmd", "npm.exe"], "stop"], decision = "prompt", justification = "停止正式实例要用户同意")
 prefix_rule(pattern = [["npm", "npm.cmd", "npm.exe"], "run", "stop"], decision = "prompt", justification = "停止正式实例要用户同意")
