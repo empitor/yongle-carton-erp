@@ -23,7 +23,7 @@
 | 第一次接触这个项目 | `docs/架构/总览.md` |
 | 在本机跑命令、写脚本、搜代码、复制或改文件 | 技能 `.claude/skills/local-commands/` |
 | 改业务代码（modules/、server/、shared/、src/） | `docs/业务规则.md`，再加下面对应那块 |
-| 写任何代码 / 加文件、目录、跨模块引用 | 通用技能 code-discipline、`docs/架构/模块规则.md`“写代码的本项目补充” / 通用技能 module-boundaries、模块规则整份、`docs/架构/插座.md`、`docs/生成/模块表.md` |
+| 写任何代码 / 加文件、目录、跨模块引用 | 通用技能 code-discipline、`docs/架构/模块规则.md`“写代码的本项目补充” / 通用技能 module-boundaries、模块规则整份、`docs/架构/插座.md`、`docs/架构/插座检查.md`、`docs/生成/模块表.md` |
 | 写服务端代码 / 前端代码 | `docs/架构/服务端写法.md` / `docs/架构/前端约定.md` |
 | 动表、字段、约束、配置库，读写业务库、每日清理、取号；库打不开、升级报错 | `docs/架构/数据库约定.md`、`docs/架构/数据库升级.md`、`docs/架构/业务库升级步骤.md`；改结构照技能 `.claude/skills/schema-change/`，查 `docs/生成/表结构.md` |
 | 加页面、写地址、助手工具；查功能链路 | 技能 `.claude/skills/add-feature/`，接口照通用技能 api-contract、`docs/生成/接口表.md`，页面和地址参数查 `docs/生成/页面表.md`；链路按块：`docs/功能/功能链路-档案和订单.md`、`docs/功能/功能链路-库存和单据.md`、`docs/功能/功能链路-识别导入.md`、`docs/功能/功能链路-财务.md`、`docs/功能/功能链路-账号设置系统.md`、`docs/功能/功能链路-助手.md` |
