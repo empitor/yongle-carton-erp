@@ -10,7 +10,7 @@ import { operationsForFlow } from '../../../operations/server/index.js';
 type Stock = ReturnType<typeof operationsForFlow.stock>;
 
 /** 读库存：库存品基本视图和结余、产品的成品库存、采购单、供应商名、到货原材料会入哪个、成品分批，订货单、库存品、采购单的完整视图 */
-export type StockReads = Pick<
+type StockReads = Pick<
   Stock, 'items' | 'balance' | 'productStock' | 'purchases' | 'supplierName' | 'rawStockMatch' | 'stockItemBatches' | 'views'
 >;
 /** 按这次的业务库读库存（读法和库存页同一份） */
