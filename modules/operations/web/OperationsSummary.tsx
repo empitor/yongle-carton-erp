@@ -1,18 +1,18 @@
-import type { operationsForAssistant } from '../shared/index.js';
+import type { operationsSharedForAssistant } from '../shared/index.js';
 import { ListSummary } from '../../core/web/index';
 
-type InventoryMetrics = ReturnType<typeof operationsForAssistant.inventoryMetrics>;
+type InventoryMetrics = ReturnType<typeof operationsSharedForAssistant.inventoryMetrics>;
 type Common = { kind: string; flowTab: boolean; error: string; busy: boolean; metricsPending: boolean; zeroOnly?: boolean };
 /** 各页给的数据：供应商页是供应商列表，采购单页是采购统计，库存页是原材料、成品两份库存统计 */
 type Props = Common &
   (
     | { mode: 'suppliers'; data: { suppliers: readonly unknown[] } }
-    | { mode: 'purchases'; data: { purchaseMetrics: ReturnType<typeof operationsForAssistant.purchaseMetrics> } }
+    | { mode: 'purchases'; data: { purchaseMetrics: ReturnType<typeof operationsSharedForAssistant.purchaseMetrics> } }
     | { mode: 'warehouse'; data: { inventoryMetrics: { raw: InventoryMetrics; finished: InventoryMetrics } } }
   );
 
 /** 采购单页：当前范围的采购单、待到货、逾期 */
-function PurchaseSummary({ metrics, pending }: { metrics: ReturnType<typeof operationsForAssistant.purchaseMetrics>; pending: boolean }) {
+function PurchaseSummary({ metrics, pending }: { metrics: ReturnType<typeof operationsSharedForAssistant.purchaseMetrics>; pending: boolean }) {
   return (
     <ListSummary
       items={[

@@ -53,7 +53,7 @@ function documentNames(flow: FlowService, docs: readonly FlowDocView[]) {
   return {
     products: named(products.length ? sales(flow.store).products(true, products) : []),
     customers: named(customers.length ? sales(flow.store).customers(true, customers) : []),
-    suppliers: named(suppliers.length ? flow.ops.suppliers(true, suppliers) : []),
+    suppliers: operationsReads.supplierNames(flow.store.db, suppliers),
     batches: batchNumbers(flow.store, batches),
     sources: flowReads.sourceFileNames(flow.store, sources),
     purchaseLines: operationsReads.purchaseLines(flow.store.db, lines),

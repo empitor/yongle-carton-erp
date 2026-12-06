@@ -19,8 +19,7 @@ import { cardStates } from './chat/card-changes.js';
 import { staleMessage } from './stale-card.js';
 import { planCard } from './json-view.js';
 import { asList, field } from './chat/result-fields.js';
-import { toolKit } from '../../core/server/index.js';
-const { storedToolPlan } = toolKit;
+import type { toolKit } from '../../core/server/index.js';
 type ToolPlan = toolKit.ToolPlan;
 
 const hash = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -35,6 +34,17 @@ export type CardToSave = { id: string; threadId: string; actor: Actor; binding: 
 export type CardReview = { proxy?: boolean; passwordVerified?: boolean; automatic?: boolean };
 
 type PreviewRow = z.output<typeof rows.assistant_previews>;
+/** 存下来的方案：核对它是一份方案（形状是基础 toolKit 的 ToolPlan），交出去的是存的那个对象本身（摘要按它算，不能改动） */
+const planShape = z.looseObject({
+  tool: z.string(),
+  args: z.record(z.string(), z.unknown()),
+  label: z.string(),
+  highRisk: z.boolean(),
+  warnings: z.array(z.string()),
+  workflow: z.literal(true).optional(),
+  summary: z.array(z.object({ label: z.string(), value: z.string() })).optional(),
+});
+const storedToolPlan = z.custom<ToolPlan>((value) => planShape.safeParse(value).success, '不是助手方案');
 /**
  * 存下来的卡片（assistant_previews.document）：方案和出卡片时的数据版本；执行出过错（failed）、发出去了（started）、
  * 数据变了作废（stale）时各记一笔。方案原样交出（摘要按存的方案算）；别的键原样留着。

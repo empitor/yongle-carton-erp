@@ -3,7 +3,7 @@
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/sales/tests/sockets/。
  */
 import type { Actor, Store } from '../../../core/server/index.js';
-import type { Customer, Order, Product, RecordStatusAction, TrackedOrder } from '../../shared/index.js';
+import type { Customer, Order, OrderView, Product, RecordStatusAction, TrackedOrder } from '../../shared/index.js';
 
 /** 保存哪一种、新建还是改哪条（输入由保存入口自己核对） */
 type SaveCommand<E extends keyof Saved> =
@@ -30,4 +30,15 @@ export type SalesForAdmin = {
   ) => Saved[E];
   /** 改客户交给保存入口的内容：补丁里没写收货厂区的，不带厂区（保存时原样保留），写了的照写 */
   customerPatchInput: (merged: Record<string, unknown>, patch: object) => Record<string, unknown>;
+  /** 订单的发货进度有哪几种（助手按发货进度筛订单的取值） */
+  shippingProgresses: readonly TrackedOrder['shippingProgress'][];
+  /** 订单列表的范围有哪几种：当前、待处理、历史（助手按范围筛订单的取值） */
+  orderViews: readonly OrderView[];
+  /** 订单的显示状态是不是这个（没给状态就都算），和页面订单列表同一份判断 */
+  orderStatusMatches: (order: Pick<TrackedOrder, 'status' | 'shippingProgress'>, status: string | undefined) => boolean;
+  /** 订单在不在这个范围里（范围、下单日期起止、历史里是否留着没办完的），和页面订单列表同一份判断 */
+  orderInRange: (
+    order: Pick<Order, 'orderDate' | 'status'>,
+    range: { view?: OrderView; start?: string; end?: string; retainPending?: boolean },
+  ) => boolean;
 };

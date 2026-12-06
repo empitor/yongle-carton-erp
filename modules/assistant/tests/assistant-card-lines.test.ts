@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { SQLOutputValue } from 'node:sqlite';
 import { localAdministratorActor } from '../../core/server/index.js';
-import { overviewForAssistant } from '../../overview/shared/index.js';
+import { overviewSharedForAssistant } from '../../overview/shared/index.js';
 import type { HistoryRefs } from '../../overview/shared/index.js';
 import type { toolKit } from '../../core/server/index.js';
 import type { ToolContext } from '../server/tools/context.js';
@@ -198,14 +198,14 @@ test('兜底：订单、明细、产品、客户、供应商、采购单、库�
     assert.ok(editable.top.size > 0, module);
     for (const key of editable.top) {
       if (skip.has(key)) continue;
-      const lines = overviewForAssistant.cardChanges(module, { [key]: valueOf(key, 0) }, { [key]: valueOf(key, 1) }, refs, editable);
+      const lines = overviewSharedForAssistant.cardChanges(module, { [key]: valueOf(key, 0) }, { [key]: valueOf(key, 1) }, refs, editable);
       assert.ok(lines.length, module + '.' + key + ' 改了没有列出');
       assert.ok(lines.every((l) => l.label !== key), module + '.' + key + ' 没有中文叫法');
     }
     for (const key of editable.lines) {
       if (skip.has(key)) continue;
       const field = module === 'customers' ? 'sites' : 'lines';
-      const lines = overviewForAssistant.cardChanges(module, { [field]: [{ [key]: valueOf(key, 0) }] }, { [field]: [{ [key]: valueOf(key, 1) }] }, refs, editable);
+      const lines = overviewSharedForAssistant.cardChanges(module, { [field]: [{ [key]: valueOf(key, 0) }] }, { [field]: [{ [key]: valueOf(key, 1) }] }, refs, editable);
       assert.ok(lines.length, module + ' 明细.' + key + ' 改了没有列出');
       assert.ok(lines.every((l) => !l.value.includes(key + '：')), module + ' 明细.' + key + ' 没有中文叫法：' + JSON.stringify(lines));
     }

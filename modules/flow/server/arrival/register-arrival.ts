@@ -3,7 +3,7 @@ import type { Store } from '../../../core/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import { audit, onceByRequest, operationRequest, requirePermission } from '../../../core/server/index.js';
 import { errorMessage, quantityString, quantityUnits } from '../../../core/shared/index.js';
-import { operationsForFlow, batchRows, type PurchaseView } from '../../../operations/shared/index.js';
+import { operationsSharedForFlow, batchRows, type PurchaseView } from '../../../operations/shared/index.js';
 import { flowViewSchema } from '../../shared/index.js';
 import { OrderBatchService, operationsForFlow as operationsRules } from '../../../operations/server/index.js';
 import { FlowService } from '../rules/service.js';
@@ -16,16 +16,16 @@ import { viewOfKind } from '../documents/read.js';
  * 采购库存经登记钩子交给单据流转处理，单据流转经采购库存读订货单和采购单。
  */
 export type ArrivalTarget = { batchId: number } | { purchaseId: number };
-type ReceiveInput = z.output<typeof operationsForFlow.batchReceiveSchema>;
+type ReceiveInput = z.output<typeof operationsSharedForFlow.batchReceiveSchema>;
 type BatchRow = ReturnType<typeof batchRows>[number];
-type Allocation = ReturnType<typeof operationsForFlow.allocateReceipt>[number];
+type Allocation = ReturnType<typeof operationsSharedForFlow.allocateReceipt>[number];
 
 /** 没填送货单号时，内部批次号里取请求号的前几位 */
 const REFERENCE_REQUEST_CHARS = 6;
 /** 登记到货的结果（同一请求号再交时按它核对上次存下的结果） */
 const registeredResult = z.object({
   arrival: flowViewSchema('arrival'),
-  batch: operationsForFlow.orderBatchViewSchema,
+  batch: operationsSharedForFlow.orderBatchViewSchema,
   verified: z.literal(true),
   summary: z.string(),
 });
@@ -58,7 +58,7 @@ function targetBatch(batches: OrderBatchService, target: ArrivalTarget, expected
 function allocation(rowsOfBatch: BatchRow[], v: ReceiveInput) {
   let allocated: Allocation[];
   try {
-    allocated = operationsForFlow.allocateReceipt(
+    allocated = operationsSharedForFlow.allocateReceipt(
       rowsOfBatch,
       v.rows.map((r) => ({
         key: r.key,
@@ -136,7 +136,7 @@ function receiveNow(flow: FlowService, ids: { draftId: number; batchId: number }
  */
 export function registerArrival(store: Store, target: ArrivalTarget, raw: unknown, who: Actor | null | undefined) {
   const actor = requirePermission(who, 'business:edit'),
-    v = operationsForFlow.batchReceiveSchema.parse(raw);
+    v = operationsSharedForFlow.batchReceiveSchema.parse(raw);
   if (v.arrival && !v.pending) fail('只有待入库的到货单能改存，当场入库的请重新登记。');
   const batches = new OrderBatchService(store),
     flow = new FlowService(store);

@@ -2,7 +2,7 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
 import { quantityText, quantityUnits } from '../../../core/shared/index.js';
-import { operationsForFlow } from '../../../operations/shared/index.js';
+import { operationsSharedForFlow } from '../../../operations/shared/index.js';
 import { type ReceiptEvent } from '../../shared/index.js';
 import { many } from '../../../core/server/index.js';
 import { storedContent, storedDocuments } from '../documents/read.js';
@@ -73,7 +73,7 @@ export function receiptEvents(
           item: l.item,
           unitPrice: l.unitPrice ?? null,
           priceBasis: l.priceBasis ?? null,
-          amount: operationsForFlow.purchaseLineAmount({
+          amount: operationsSharedForFlow.purchaseLineAmount({
             ...l.item,
             quantity: l.quantity,
             unitPrice: l.unitPrice ?? null,

@@ -8,6 +8,7 @@ import { AUDIT_SOURCE } from '../../core/shared/index.js';
 import type { AiSettingsManager, PromptPresetManager } from '../../ai/server/index.js';
 import { importForAssistant } from '../../import/server/index.js';
 import type { PromptModuleId } from '../../ai/shared/index.js';
+import { inboxForAssistant } from '../../inbox/server/index.js';
 import { inboxService, type ToolServices } from './tools/context.js';
 import { conversationSlot } from './conversation-slots.js';
 import { agentBudgetConfig, type AgentBudgetLimits } from './budget.js';
@@ -55,9 +56,15 @@ export type AssistantDeps = Omit<ToolServices, 'registry' | 'orderTasks' | 'from
   toolSettingsFile: string;
 };
 
-/** 识别导入的命令用的收件箱（转进 AI 导入、卡片上写的那条）：和助手自己的收件箱命令同一个建法（tools/context.ts 的 inboxService） */
+/**
+ * 识别导入的命令用的收件箱（转进 AI 导入、卡片上写的那条）：和助手自己的收件箱命令同一个建法（tools/context.ts 的 inboxService）；
+ * 卡片上的文字由收件箱截（inboxForAssistant.excerpt）
+ */
 export const inboxForImport = (services: Pick<ToolServices, 'accounts' | 'imports'>): ToolServices['fromInbox'] => ({
-  item: (store, id) => inboxService(store, services.accounts).get(id),
+  item: (store, id) => {
+    const { fileName, text } = inboxService(store, services.accounts).get(id);
+    return { fileName, excerpt: inboxForAssistant.excerpt(text) };
+  },
   toImport: (store, id, raw, actor) => inboxService(store, services.accounts).toImport(id, raw, actor, services.imports),
 });
 

@@ -1,5 +1,5 @@
 import { fieldRegistry } from '../../core/shared/index.js';
-import { operationsForFlow } from '../../operations/shared/index.js';
+import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import '../../sales/shared/index.js';
 import { DataTable, StatusChip, type Col } from '../../core/web/index';
 import { flowLists } from '../shared/index.js';
@@ -102,7 +102,7 @@ function warehouseCols(kind: WarehouseKind, partyName: Props['partyName'], open:
             // 计划日：没写计划日的按单据日期，和详情、生产页同一个 planDate
             render: (r) => (
               <>
-                {operationsForFlow.planDate(r) || '—'}
+                {operationsSharedForFlow.planDate(r) || '—'}
                 {'plannedTime' in r && r.plannedTime && <span className="sub">{r.plannedTime}</span>}
               </>
             ),

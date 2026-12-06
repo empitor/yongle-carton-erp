@@ -4,7 +4,7 @@ import { AppError } from '../../modules/core/server/index.js';
 import { sales } from '../../modules/sales/server/index.js';
 import { DEFAULT_SITE_NAME, type Customer } from '../../modules/sales/shared/index.js';
 import { today } from '../../modules/core/shared/index.js';
-import { overviewForAssistant } from '../../modules/overview/shared/index.js';
+import { overviewSharedForAssistant } from '../../modules/overview/shared/index.js';
 import { financeFingerprint, flowDocumentContent, flowDocumentOfView, type FlowDocView } from '../../modules/flow/shared/index.js';
 import { dropSiteRefs, flowChanges, stripFlowDocumentKey } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { actor } from '../support/actor-fixture.js';
@@ -169,9 +169,9 @@ test('删掉厂区后已取消、已撤销的送货单只解除厂区引用，�
 
 test('已解除厂区引用的历史送货单在摘要和变更比对中保留厂区快照名称且不漏报清空', () => {
   const detached = { siteId: null, siteName: east.name, address: east.address, contact: east.contact, phone: east.phone };
-  assert.ok(overviewForAssistant.cardContents('delivery', detached, {}).some((item) => item.label === '收货厂区' && item.value === east.name));
+  assert.ok(overviewSharedForAssistant.cardContents('delivery', detached, {}).some((item) => item.label === '收货厂区' && item.value === east.name));
   assert.deepEqual(
-    overviewForAssistant.cardChanges(
+    overviewSharedForAssistant.cardChanges(
       'delivery',
       { siteId: 1, siteName: east.name },
       { siteId: null, siteName: east.name },
@@ -181,7 +181,7 @@ test('已解除厂区引用的历史送货单在摘要和变更比对中保留�
     [],
   );
   assert.deepEqual(
-    overviewForAssistant.cardChanges(
+    overviewSharedForAssistant.cardChanges(
       'delivery',
       { siteId: null, siteName: east.name },
       { siteId: null, siteName: '' },
@@ -196,14 +196,14 @@ test('厂区改了名、编号没变：确认卡片和修改历史都写“旧�
   const before = { siteId: 7, siteName: '虚构东厂旧名' }, after = { siteId: 7, siteName: '虚构东厂新名' };
   const refs = { customer_sites: { 7: { name: '虚构东厂新名' } } };
   const expected = [{ label: '收货厂区', value: '虚构东厂旧名 → 虚构东厂新名' }];
-  assert.deepEqual(overviewForAssistant.cardChanges('delivery', before, after, refs, { top: new Set(['siteId']), lines: new Set() }), expected);
-  const history = overviewForAssistant.historyView({ module: 'delivery', action: 'update-draft', detail: { before, after } }, refs);
+  assert.deepEqual(overviewSharedForAssistant.cardChanges('delivery', before, after, refs, { top: new Set(['siteId']), lines: new Set() }), expected);
+  const history = overviewSharedForAssistant.historyView({ module: 'delivery', action: 'update-draft', detail: { before, after } }, refs);
   assert.deepEqual(history.items.filter((i) => i.label === '收货厂区'), expected);
 });
 
 test('客户原来没有厂区、后来加了：修改历史写“没有厂区 → …”，不写“没有明细”', () => {
   const site = { id: 7, ...east };
-  const history = overviewForAssistant.historyView({ module: 'customers', action: 'update', detail: { before: { id: 1, sites: [] }, after: { id: 1, sites: [site] } } }, {});
+  const history = overviewSharedForAssistant.historyView({ module: 'customers', action: 'update', detail: { before: { id: 1, sites: [] }, after: { id: 1, sites: [site] } } }, {});
   const row = history.items.find((i) => i.label === '厂区');
   assert.match(row?.value ?? '', /^没有厂区 → 虚构东厂/);
 });

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { operationsForAssistant, type StockItemView } from '../shared/index.js';
+import { operationsSharedForAssistant, type StockItemView } from '../shared/index.js';
 import { salesForOperations } from '../../sales/shared/index.js';
 import { pageHref } from '../../core/shared/index';
 import { FilterRow, ListToolbar, PageHeading, useLoad, type RecordAction } from '../../core/web/index';
@@ -16,10 +16,10 @@ import RecordPageBody from './RecordPageBody';
 const emptyStock: { items: StockItemView[]; itemTotal: number; inventoryMetrics: { raw: InventoryMetrics; finished: InventoryMetrics } } = {
   items: [],
   itemTotal: 0,
-  inventoryMetrics: { raw: operationsForAssistant.inventoryMetrics([], 'raw'), finished: operationsForAssistant.inventoryMetrics([], 'finished') },
+  inventoryMetrics: { raw: operationsSharedForAssistant.inventoryMetrics([], 'raw'), finished: operationsSharedForAssistant.inventoryMetrics([], 'finished') },
 };
 
-type InventoryMetrics = ReturnType<typeof operationsForAssistant.inventoryMetrics>;
+type InventoryMetrics = ReturnType<typeof operationsSharedForAssistant.inventoryMetrics>;
 /** 筛选下拉要的供应商、客户（档案清单） */
 type Parties = { suppliers: readonly { id: number; name: string }[]; customers: readonly { id: number; name: string }[] };
 

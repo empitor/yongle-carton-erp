@@ -1,7 +1,7 @@
 import type { Store } from '../../core/server/index.js';
 import { isFlowKind, type FlowKind, type recordKinds } from '../../flow/shared/index.js';
 import { flowReads } from '../../flow/server/index.js';
-import { operationsForAssistant, operationsReads } from '../../operations/server/index.js';
+import { operationsForAdmin, operationsReads } from '../../operations/server/index.js';
 import type { RecordEntity } from '../../operations/shared/index.js';
 import { salesReads } from '../../sales/server/index.js';
 
@@ -20,12 +20,12 @@ const named = (found: readonly { id: number; name: string }[]) => found.map((r) 
 const numbered = (found: readonly { id: number; number: string }[]) => found.map((r) => ({ id: r.id, label: r.number }));
 /** 档案、订单、采购单、库存品各按什么读 */
 const entityIndex: { [E in RecordEntity]: (store: Store) => IndexEntry[] } = {
-  customers: (store) => named(operationsForAssistant.namedVersions(store, 'customers')),
-  products: (store) => named(operationsForAssistant.namedVersions(store, 'products')),
-  suppliers: (store) => named(operationsForAssistant.namedVersions(store, 'suppliers')),
-  stock_items: (store) => named(operationsForAssistant.namedVersions(store, 'stock_items')),
-  orders: (store) => numbered(operationsForAssistant.numberedVersions(store, 'orders')),
-  purchases: (store) => numbered(operationsForAssistant.numberedVersions(store, 'purchases')),
+  customers: (store) => named(operationsForAdmin.namedVersions(store, 'customers')),
+  products: (store) => named(operationsForAdmin.namedVersions(store, 'products')),
+  suppliers: (store) => named(operationsForAdmin.namedVersions(store, 'suppliers')),
+  stock_items: (store) => named(operationsForAdmin.namedVersions(store, 'stock_items')),
+  orders: (store) => numbered(operationsForAdmin.numberedVersions(store, 'orders')),
+  purchases: (store) => numbered(operationsForAdmin.numberedVersions(store, 'purchases')),
 };
 const documentIndex = (store: Store, kind: FlowKind) => numbered(flowReads.documentVersions(store, kind));
 
@@ -100,8 +100,8 @@ export function searchIndex(store: Store, module: IndexModule, all: IndexEntry[]
   const matched = (found: readonly { id: number; name: string }[]) => new Set(found.filter((r) => has(r.name)).map((r) => r.id));
   const find = byParty[module];
   const parties = find && {
-    customers: matched(operationsForAssistant.namedVersions(store, 'customers')),
-    suppliers: matched(operationsForAssistant.namedVersions(store, 'suppliers')),
+    customers: matched(operationsForAdmin.namedVersions(store, 'customers')),
+    suppliers: matched(operationsForAdmin.namedVersions(store, 'suppliers')),
   };
   const viaParty = new Set([
     ...(find && parties && (parties.customers.size || parties.suppliers.size) ? find(store, parties, all.map((r) => r.id)) : []),

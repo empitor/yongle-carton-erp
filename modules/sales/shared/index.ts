@@ -23,9 +23,8 @@ export { customerQuerySchema, orderQuerySchema, productQuerySchema } from './rec
 export { orderMatches } from './order-filter.js';
 export { markRemoveSchema, markSourceKinds, markUpdateSchema } from './mark-inputs.js';
 export type { MarksApi } from './mark-api.js';
-export { salesForImport } from './sales-for-import.js';
-export { salesForAssistant } from './sales-for-assistant.js';
+export { salesSharedForImport } from './sales-shared-for-import.js';
 export { salesForOperations } from './sales-for-operations.js';
-export { salesForFlow } from './sales-for-flow.js';
+export { salesSharedForFlow } from './sales-shared-for-flow.js';
 export { salesForDataManagement } from './sales-for-data-management.js';
 export { salesRoundingForImport } from './sales-rounding-for-import.js';

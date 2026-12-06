@@ -15,7 +15,7 @@ type Shape = Record<string, z.ZodType>;
 /** 各编辑窗的源码和它的格子要过的校验（共用的联系方式格客户、供应商两边都要对得上） */
 const editors: Record<string, { shape: Shape }[]> = {
   'modules/sales/web/CustomerEditor.tsx': [sales.customerSchema],
-  'modules/sales/web/CustomerSites.tsx': [sales.salesForAssistant.customerSiteInputSchema],
+  'modules/sales/web/CustomerSites.tsx': [sales.customerSchema.shape.sites.unwrap().element],
   'modules/sales/web/party-fields.tsx': [sales.customerSchema, operations.supplierSchema],
   'modules/operations/web/SupplierEditor.tsx': [operations.supplierSchema],
   'modules/sales/web/ProductEditor.tsx': [sales.productSchema],

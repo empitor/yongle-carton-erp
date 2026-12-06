@@ -1,5 +1,6 @@
 import type { z } from 'zod';
-import type { flowForAssistant, FlowDocView } from '../shared/index.js';
+import type { FlowDocView } from '../shared/index.js';
+import type { deliveryCorrectionPreviewSchema } from '../shared/flow-correction.js';
 
 /**
  * 更正送货单的输入：整理成服务端 POST /api/flow/:id/correction-preview、/correct 要的格式
@@ -11,7 +12,7 @@ import type { flowForAssistant, FlowDocView } from '../shared/index.js';
  */
 
 /** 交给服务端的输入（核验、提交同一份；提交时另加请求号和预览摘要） */
-type DeliveryCorrectionBody = z.input<typeof flowForAssistant.deliveryCorrectionPreviewSchema>;
+type DeliveryCorrectionBody = z.input<typeof deliveryCorrectionPreviewSchema>;
 type BodyLine = DeliveryCorrectionBody['lines'][number];
 /** 送货单里用到的：版本、出库日期，每行的数量和挂的订单明细 */
 type DeliverySource = Pick<FlowDocView<'delivery'>, 'version' | 'date'> & {

@@ -18,7 +18,7 @@ import {
   ManagedRecords, isFlowModule, type Listed, type ListPage, type ListQuery, type ManagedModule, type Selected,
 } from './managed-records.js';
 import { ManagedSaves, type Origin } from './managed-save.js';
-import { convertedPatches, convertsDimensions } from './dimension-conversion.js';
+import { assistantCommand, convertedPatches, convertsDimensions } from './dimension-conversion.js';
 
 registries.operationLabels.register('数据管理', {
   actions: [
@@ -28,8 +28,8 @@ registries.operationLabels.register('数据管理', {
   resources: [['/management', '数据管理']],
 });
 
-/** 页面发来的命令多认一项 entry，助手的没有这一项。 */
-type Command = z.infer<typeof managementSchemas.pageCommand>;
+/** 页面发来的命令多认一项 entry，助手的多认一项 dimensionPolicy（dimension-conversion.ts 的 assistantCommand）。 */
+type Command = z.infer<typeof managementSchemas.pageCommand> & Pick<z.infer<typeof assistantCommand>, 'dimensionPolicy'>;
 /** 数据管理列表：模块、新建模板、这一页的记录（显示用的 record 和编辑窗用的 input）和条数 */
 type Managed<M extends ManagedModule = ManagedModule> = {
   module: M;
@@ -113,7 +113,7 @@ export class DataManagementService {
     const admin = requireLocalAdministrator(who);
     // 删除不在命令结构里：直接调接口带 delete 的，说一句中文告诉去哪删，不回英文的校验原文
     if (isRecord(raw) && raw.action === 'delete') throw new AppError(DELETE_ELSEWHERE);
-    const schema = origin === 'management-ui' ? managementSchemas.pageCommand : managementSchemas.command;
+    const schema = origin === 'management-ui' ? managementSchemas.pageCommand : assistantCommand;
     const v: Command = schema.parse(raw);
     // 从数据管理窗口发来的（只有页面发来的命令认这个标记，助手的命令里没有这一项，带了也被拒收）：
     // 数据管理这个入口在这里标上，下层服务（单据流转、归档……）记的审计也都是数据管理；助手发来的账号已由助手入口标好

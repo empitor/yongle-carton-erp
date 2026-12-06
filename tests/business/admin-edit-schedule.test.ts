@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { today } from '../../modules/core/shared/index.js';
-import { operationsForFlow } from '../../modules/operations/shared/index.js';
+import { operationsSharedForFlow } from '../../modules/operations/shared/index.js';
 import { flowInput } from '../../modules/flow/shared/index.js';
 import { saveDoc } from '../support/receive-fixture.js';
 import { flowFixture, localAdmin, clerk, trackedOrderOf } from '../support/flow-fixture.js';
@@ -170,11 +170,11 @@ test('生产与送货排程：未来计划独立于实际、部分生产可改�
 test('计划日期：时区跨日、闰年', () => {
   assert.equal(today(new Date('2026-10-28T16:30:00Z')), '2026-10-29');
   assert.equal(today(new Date('2026-10-29T15:59:59Z')), '2026-10-29');
-  assert.equal(operationsForFlow.shiftDate('2028-02-28', 1), '2028-02-29');
-  assert.equal(operationsForFlow.shiftDate('9999-12-31', 7), '9999-12-31');
-  assert.equal(operationsForFlow.shiftDate('0000-01-01', -7), '0000-01-01');
-  assert.equal(operationsForFlow.shiftDate('2026-12-31', 1), '2027-01-01');
-  assert.equal(operationsForFlow.planDate({ date: '2020-01-01' }), '2020-01-01');
+  assert.equal(operationsSharedForFlow.shiftDate('2028-02-28', 1), '2028-02-29');
+  assert.equal(operationsSharedForFlow.shiftDate('9999-12-31', 7), '9999-12-31');
+  assert.equal(operationsSharedForFlow.shiftDate('0000-01-01', -7), '0000-01-01');
+  assert.equal(operationsSharedForFlow.shiftDate('2026-12-31', 1), '2027-01-01');
+  assert.equal(operationsSharedForFlow.planDate({ date: '2020-01-01' }), '2020-01-01');
 });
 
 test('本机管理员改已出库、已撤销的送货单和已完工的生产任务的计划日期：按单据说清为什么不能改', async () => {

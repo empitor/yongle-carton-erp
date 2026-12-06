@@ -3,7 +3,6 @@
 // 只有形状和不带业务的小件；哪些算写入、谁能用、要不要密码是助手的界限，不在这里。
 export { makers } from './define.js';
 export type { CheckedCall, PlannedCard, ToolDefinition } from './define.js';
-export { storedToolPlan } from './plan.js';
 export type { CardLine, ToolPlan, WorkflowCard } from './plan.js';
 export type { InConversation, ReadExtra, ToolContext, ToolConversation, ToolFile, ToolShell, ToolSlot } from './context.js';
 export type { RecordCardKind } from './card.js';

@@ -1,7 +1,8 @@
 // 只管：确认卡片上客户、产品、订单怎么写（插座 salesForAssistant 的 cards）：读一条（和助手查记录读到的同一个样子，带归档标记）、
 // 标题（产品带所属客户，订单带客户）、新建订单的标题、版本号、人能改的字段。助手的卡片内核按 kind 找到它们来写卡片。
 import type { Store, toolKit } from '../../core/server/index.js';
-import { customerSchema, nameWithCustomer, orderSchema, productSchema, salesDeletion, salesForAssistant } from '../shared/index.js';
+import { customerSchema, nameWithCustomer, orderSchema, productSchema, salesDeletion } from '../shared/index.js';
+import { customerSiteInputSchema } from '../shared/domain.js';
 import { salesReads } from './read-lookups.js';
 import { sales } from './records.js';
 import { trackOrders } from './tracked-orders.js';
@@ -24,7 +25,7 @@ const customerCard: CardKind = {
   read: (ctx, id) => withArchived(ctx.store, 'customers', sales(ctx.store).customers(true, [id])[0]),
   title: (row) => names.customers + ' ' + (row.name || row.number || row.id),
   versions: (store) => salesReads.namedVersions(store, 'customers'),
-  editable: editable(customerSchema.shape, [salesForAssistant.customerSiteInputSchema.shape]),
+  editable: editable(customerSchema.shape, [customerSiteInputSchema.shape]),
 };
 
 const productCard: CardKind = {

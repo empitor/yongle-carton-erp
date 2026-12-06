@@ -2,7 +2,8 @@ import { rows } from '../../schema/rows.js';
 import type { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { AppError, isLocalAdministrator, one } from '../../../core/server/index.js';
-import { flowForAssistant, keepSnapshot, type arrivalCorrectionViewSchema, type CorrectionDetail, type FlowDocument, type FlowDocView, type ReceiptEvent } from '../../shared/index.js';
+import { keepSnapshot, type arrivalCorrectionViewSchema, type CorrectionDetail, type FlowDocument, type FlowDocView, type ReceiptEvent } from '../../shared/index.js';
+import { arrivalCorrectionPreviewSchema } from '../../shared/flow-correction.js';
 import { sumMoney, type PurchaseView, arrivalLineStatus } from '../../../operations/shared/index.js';
 import { fulfillmentSummary } from '../../../sales/shared/index.js';
 import { quantityString, quantityUnits } from '../../../core/shared/index.js';
@@ -17,7 +18,7 @@ import { inBatch, linkedPurchaseIds } from '../rules/validate-arrival.js';
  * 更正已入库到货单的方案（只读，不写库）：按原到货单和更正后的内容，算出替代单、每张采购单的已到货；
  * 超收、退货挂着、送货单号撞了都拦在这里。状态、版本、流水对账、库存净变化由更正的核心（correction.ts）查。
  */
-export type CorrectionInput = z.infer<typeof flowForAssistant.arrivalCorrectionPreviewSchema>;
+export type CorrectionInput = z.infer<typeof arrivalCorrectionPreviewSchema>;
 type Arrival = FlowDocument<'arrival'>;
 type Checked = FlowCheck<Arrival>;
 /** 采购单（采购库存读出来的样子）的一条明细 */

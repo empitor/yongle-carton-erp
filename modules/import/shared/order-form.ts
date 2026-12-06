@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { salesForImport } from '../../sales/shared/index.js';
+import { salesSharedForImport } from '../../sales/shared/index.js';
 import {
   blankField,
   DRAFT_NOTE_MAX,
@@ -96,9 +96,9 @@ export const orderFormSchema = z.object({
   lines: z
     .array(z.object(Object.fromEntries(lineFields.map((k) => [k, cell(describe(k, lineHints[k]))]))))
     .min(1)
-    .max(salesForImport.MAX_ORDER_LINES)
+    .max(salesSharedForImport.MAX_ORDER_LINES)
     .describe('订单明细，一行一个产品，照原件顺序'),
-  ...doubtColumns(allFields, salesForImport.MAX_ORDER_LINES),
+  ...doubtColumns(allFields, salesSharedForImport.MAX_ORDER_LINES),
 });
 export type OrderForm = z.infer<typeof orderFormSchema>;
 

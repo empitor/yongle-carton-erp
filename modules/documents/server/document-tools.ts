@@ -6,7 +6,7 @@ import { AppError, canEnterSuperMode, requireSignedIn, toolKit } from '../../cor
 import { dateSchema, quantityText } from '../../core/shared/index.js';
 import { MAX_SCHEDULE_ENTRIES } from '../../operations/shared/index.js';
 import { documentExportSchema, documentKinds, type DocumentExport } from '../shared/index.js';
-import { mergedOrderRows, rehearseShip } from './export-delivery.js';
+import { mergedOrderRows, shipDeliveryNow } from './export-delivery.js';
 import { listExports } from './export-records.js';
 import { BusinessDocuments } from './service.js';
 import { DocumentTemplateSettings } from './settings.js';
@@ -109,7 +109,7 @@ const documentsExport = workflowTool(
       // 动的是哪张、每行多少：和业务类卡片同一份写法；出库的在回滚点里按文件交付后同一个出库试一遍，写明库存从多少变成多少
       const actor = check();
       const cards = delivery
-        ? [ctx.tools.recordCard('delivery', a.id, actor, () => rehearseShip(ctx.store, a.id, a.expectedVersion, actor))]
+        ? [ctx.tools.recordCard('delivery', a.id, actor, () => shipDeliveryNow(ctx.store, a.id, a.expectedVersion, actor))]
         : ids.map((id) => ctx.tools.recordCard('purchases', id, actor));
       const titles = cards.map((c) => c.title);
       return {

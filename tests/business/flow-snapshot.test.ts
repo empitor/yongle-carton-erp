@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flowDocumentSchema, type FlowDocument, keepSnapshot } from '../../modules/flow/shared/index.js';
-import { operationsForFlow } from '../../modules/operations/shared/index.js';
+import { operationsSharedForFlow } from '../../modules/operations/shared/index.js';
 import { flowKinds, type FlowKind } from '../../modules/flow/shared/index.js';
 import { assertSnapshots, markedContent, snapshotFields } from '../../modules/flow/tests/snapshot-fixture.js';
 
@@ -46,7 +46,7 @@ test('送货单只改了数量：订单明细抄来的都留着原单的，金�
   const before = marked('delivery', docs.delivery),
     after = keepSnapshot(before, { ...docs.delivery, lines: [{ ...docs.delivery.lines[0], quantity: '20', unitPriceExact: '9.0000', amountExact: '180.00' }] });
   assertSnapshots(after, { lines: { 0: ['amountExact'] } });
-  assert.equal(after.lines[0].amountExact, operationsForFlow.lineMoney('20', before.lines[0].unitPriceExact ?? null));
+  assert.equal(after.lines[0].amountExact, operationsSharedForFlow.lineMoney('20', before.lines[0].unitPriceExact ?? null));
 });
 
 test('送货单换了客户、换挂到别的订单明细：客户名和这一行抄来的全用新单的，金额按新单价算', () => {
@@ -60,7 +60,7 @@ test('送货单换了客户、换挂到别的订单明细：客户名和这一�
   assertSnapshots(after, { doc: snapshotFields.delivery.doc?.keys, lines: { 0: snapshotFields.delivery.lines?.keys ?? [] } });
   const [l] = after.lines;
   assert.deepEqual([after.customerName, l.productName, l.unitPriceExact, l.taxRate, l.material, l.length], ['虚构新客户', '虚构现在的品名', '2.0000', '13', '虚构材质', 300]);
-  assert.equal(l.amountExact, operationsForFlow.lineMoney('10', '2.0000'));
+  assert.equal(l.amountExact, operationsSharedForFlow.lineMoney('10', '2.0000'));
 });
 
 test('原单两行挂同一条订单明细、单价不同：新单每行按顺序对上原单还没用过的一行，这一行的快照都从它取，对不上的用新单的', () => {
@@ -71,15 +71,15 @@ test('原单两行挂同一条订单明细、单价不同：新单每行按顺�
   const after = keepSnapshot(old, { ...docs.delivery, lines: [line('10', '3.0000', '30.00', '现在'), line('6', '3.0000', '18.00', '现在'), line('5', '3.0000', '15.00', '现在')] });
   assert.deepEqual(after.lines.map((l) => [l.quantity, l.unitPriceExact, l.amountExact, l.productName]), [
     ['10', '1.0000', '10.00', '虚构甲'],
-    ['6', '2.0000', operationsForFlow.lineMoney('6', '2.0000'), '虚构乙'],
-    ['5', '3.0000', operationsForFlow.lineMoney('5', '3.0000'), '现在'],
+    ['6', '2.0000', operationsSharedForFlow.lineMoney('6', '2.0000'), '虚构乙'],
+    ['5', '3.0000', operationsSharedForFlow.lineMoney('5', '3.0000'), '现在'],
   ]);
 });
 
 test('原单上没有的快照（待核对时还没抄）：用新单的', () => {
   assert.equal(keepSnapshot(docs.task, { ...docs.task, productName: '虚构现在的产品' }).productName, '虚构现在的产品');
   const [l] = keepSnapshot(docs.delivery, { ...docs.delivery, lines: [{ ...docs.delivery.lines[0], unitPriceExact: '2.0000', amountExact: '20.00' }] }).lines;
-  assert.deepEqual([l.unitPriceExact, l.amountExact], ['2.0000', operationsForFlow.lineMoney('10', '2.0000')]);
+  assert.deepEqual([l.unitPriceExact, l.amountExact], ['2.0000', operationsSharedForFlow.lineMoney('10', '2.0000')]);
 });
 
 test('到货明细的纸板资料、完工领料没有快照字段（要有的话 keepSnapshot 得先管到这一层）', () => {

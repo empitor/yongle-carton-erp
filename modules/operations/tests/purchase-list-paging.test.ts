@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { pageRows, Store } from '../../core/server/index.js';
 import { OperationsService } from '../server/index.js';
 import '../../flow/server/index.js';
-import { matchesPurchase, operationsForAssistant, purchaseFilterSchema, type PurchaseView } from '../shared/index.js';
+import { matchesPurchase, operationsSharedForAssistant, purchaseFilterSchema, type PurchaseView } from '../shared/index.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { startHttp } from '../../../tests/support/http-fixture.js';
@@ -99,7 +99,7 @@ function reference(full: PurchaseView[], query: Record<string, string>) {
   return {
     ...pageRows(rows, query, (row) => row.expectedDate),
     totalRecords: scoped.length,
-    metrics: operationsForAssistant.purchaseMetrics(rows),
+    metrics: operationsSharedForAssistant.purchaseMetrics(rows),
     suppliers: [...new Map(scoped.map((r) => [r.supplierId, { id: r.supplierId, name: r.supplierName }])).values()],
   };
 }

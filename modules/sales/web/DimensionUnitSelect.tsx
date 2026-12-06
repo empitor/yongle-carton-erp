@@ -1,4 +1,4 @@
-import { salesForFlow, normalizeDimensionUnit, type DimensionUnit } from '../shared/index.js';
+import { salesSharedForFlow, normalizeDimensionUnit, type DimensionUnit } from '../shared/index.js';
 import { useConfirm } from '../../core/web/index';
 import type { ComponentProps } from 'react';
 import type { SalesParts } from './sockets/sales-parts';
@@ -32,12 +32,12 @@ export default function DimensionUnitSelect({
             next &&
             hasValues &&
             !(await confirm({
-              title: '把尺寸认作' + salesForFlow.dimensionUnitNames[next],
+              title: '把尺寸认作' + salesSharedForFlow.dimensionUnitNames[next],
               message:
                 '原来的尺寸单位没有确认，系统没法换算。继续会把现在填的长宽高当成' +
-                salesForFlow.dimensionUnitNames[next] +
+                salesSharedForFlow.dimensionUnitNames[next] +
                 '，请先对照原文件看一眼。',
-              confirmLabel: '认作' + salesForFlow.dimensionUnitNames[next],
+              confirmLabel: '认作' + salesSharedForFlow.dimensionUnitNames[next],
             }))
           )
             return;
@@ -47,7 +47,7 @@ export default function DimensionUnitSelect({
         <option value="">单位待确认{raw && !known ? '（原文：' + raw + '）' : ''}</option>
         {dimensionUnits.map((u) => (
           <option key={u} value={u}>
-            {salesForFlow.dimensionUnitNames[u]}
+            {salesSharedForFlow.dimensionUnitNames[u]}
           </option>
         ))}
       </select>

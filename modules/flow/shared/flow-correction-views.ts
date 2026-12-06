@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  type arrivalLineStatus, purchaseBusinessStatuses, purchaseDisplay, operationsForFlow,
+  type arrivalLineStatus, purchaseBusinessStatuses, purchaseDisplay, operationsSharedForFlow,
   purchaseViewSchema, stockItemViewSchema,
 } from '../../operations/shared/index.js';
 import type { FlowKind } from './flow-kinds.js';
@@ -73,7 +73,7 @@ const purchaseImpact = z.strictObject({
   arrivalProgress: z.enum(purchaseDisplay.arrivalProgresses),
 });
 /** 到货预览里替代单的一行：和到货记录的行同一个样子，只是验收数、金额照替代单内容（没写就没有） */
-const arrivalLine = operationsForFlow.receiptLineSchema.extend({
+const arrivalLine = operationsSharedForFlow.receiptLineSchema.extend({
   acceptedQuantity: arrivalLineSchema.shape.acceptedQuantity,
   rejectedQuantity: arrivalLineSchema.shape.rejectedQuantity,
   stockedQuantity: arrivalLineSchema.shape.stockedQuantity,

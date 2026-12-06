@@ -2,7 +2,7 @@ import { useMemo, useState, type ComponentProps, type DragEvent, type ReactNode 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { today } from '../../core/shared/index';
 import { flowStatusText, type FlowDocView } from '../shared/index.js';
-import { operationsForFlow } from '../../operations/shared/index.js';
+import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import { mondayOf } from './useFlowList';
 
 const weekNames = ['一', '二', '三', '四', '五', '六', '日'];
@@ -28,7 +28,7 @@ export default function ProductionBoard({ tasks, start, setStart, products, canE
   const current = today();
   const [dragging, setDragging] = useState<number | null>(null),
     [over, setOver] = useState<string | null>(null);
-  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => operationsForFlow.shiftDate(start, i)), [start]);
+  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => operationsSharedForFlow.shiftDate(start, i)), [start]);
   const live = tasks.filter(liveTask);
   const productName = (id: number) =>
     products.find((p) => p.id === id)?.name || '产品 ' + id;
@@ -72,19 +72,19 @@ export default function ProductionBoard({ tasks, start, setStart, products, canE
       const task = live.find((t) => t.id === Number(e.dataTransfer.getData('text/plain')));
       setOver(null);
       setDragging(null);
-      if (task && operationsForFlow.planDate(task) !== date) reschedule(task, date);
+      if (task && operationsSharedForFlow.planDate(task) !== date) reschedule(task, date);
     },
   });
   return (
     <section className="production-board" aria-label="排产板">
       <div className="board-toolbar">
-        <button aria-label="上一周" onClick={() => setStart(operationsForFlow.shiftDate(start, -7))}>
+        <button aria-label="上一周" onClick={() => setStart(operationsSharedForFlow.shiftDate(start, -7))}>
           <ChevronLeft size={16} />
         </button>
         <strong>
           {days[0].slice(5)} – {days[6].slice(5)}
         </strong>
-        <button aria-label="下一周" onClick={() => setStart(operationsForFlow.shiftDate(start, 7))}>
+        <button aria-label="下一周" onClick={() => setStart(operationsSharedForFlow.shiftDate(start, 7))}>
           <ChevronRight size={16} />
         </button>
         <button onClick={() => setStart(mondayOf(current))}>本周</button>
@@ -103,7 +103,7 @@ function BoardColumns({ days, current, over, live, card, dropProps }: {
   card: (task: Task) => ReactNode;
   dropProps: (date: string) => Pick<ComponentProps<'div'>, 'onDragOver' | 'onDragLeave' | 'onDrop'>;
 }) {
-  const late = live.filter((task) => unfinished(task) && operationsForFlow.planDate(task) < days[0]);
+  const late = live.filter((task) => unfinished(task) && operationsSharedForFlow.planDate(task) < days[0]);
   return (
     <div className="board-columns">
       <div className="board-column late">
@@ -114,7 +114,7 @@ function BoardColumns({ days, current, over, live, card, dropProps }: {
         <div className="board-cards">{late.map(card)}</div>
       </div>
       {days.map((date, index) => {
-        const list = live.filter((t) => operationsForFlow.planDate(t) === date);
+        const list = live.filter((t) => operationsSharedForFlow.planDate(t) === date);
         return (
           <div
             key={date}

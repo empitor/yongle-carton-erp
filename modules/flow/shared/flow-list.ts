@@ -1,5 +1,5 @@
 import { today } from '../../core/shared/index.js';
-import { operationsForFlow } from '../../operations/shared/index.js';
+import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import type { FlowDocView } from './flow-document.js';
 import type { FlowKind } from './flow-kinds.js';
 import { flowListQuerySchema } from './flow-requests.js';
@@ -32,7 +32,7 @@ function flowOverdue(d: OpenState & { plannedDate?: string | null; date: string 
   const open =
     d.status === 'draft' ||
     (d.kind === 'task' && d.status === 'confirmed' && (d.progress ?? 0) < 100);
-  const plan = d.kind === 'task' || d.kind === 'delivery' ? operationsForFlow.planDate(d) : '';
+  const plan = d.kind === 'task' || d.kind === 'delivery' ? operationsSharedForFlow.planDate(d) : '';
   return open && !!plan && plan < today();
 }
 
@@ -43,7 +43,7 @@ const byDate = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 type FlowFilter = { archived: boolean; scope: 'open' | 'all'; q: string; state: string; from: string; to: string };
 /** 有计划日的单据（生产任务、送货单）按计划日筛、排，别的按单据日期 */
 const planned = (kind: string) => kind === 'task' || kind === 'delivery';
-const flowDateOf = (r: FlowDocView) => (planned(r.kind) ? operationsForFlow.planDate(r) : r.date);
+const flowDateOf = (r: FlowDocView) => (planned(r.kind) ? operationsSharedForFlow.planDate(r) : r.date);
 
 /**
  * 单据页的列表：按种类、待处理、搜索（整行文字）、状态、日期筛；待处理的按计划日先后排（最急的在上），

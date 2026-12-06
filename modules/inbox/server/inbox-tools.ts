@@ -12,8 +12,10 @@ const { positive, uuid } = toolKit;
 const { readTool, planTool, workflowTool } = toolKit.makers<InboxToolContext>();
 type ToolPlan = toolKit.ToolPlan;
 
-/** 收件箱条目的文字在收件箱列表里最多给几个字（和助手卡片上写的一样） */
+/** 收件箱条目的文字在收件箱列表里最多给几个字（转进 AI 导入的卡片也经 inboxExcerpt 用这一段） */
 const INBOX_TEXT_CHARS = 200;
+/** 收件文字给模型和卡片看的那一段：前 200 字 */
+export const inboxExcerpt = (text: string | null | undefined) => String(text || '').slice(0, INBOX_TEXT_CHARS);
 /** 收件箱列表：一次默认几条、最多几条 */
 const INBOX_LIST_DEFAULT = 20;
 const INBOX_LIST_MAX = 50;
@@ -59,7 +61,7 @@ function listInbox(ctx: InboxToolContext, { id, limit, ...filters }: z.output<ty
   const result = inboxOf(ctx).list(filters, { page: 1, pageSize: limit ?? INBOX_LIST_DEFAULT });
   return {
     ...result,
-    rows: result.rows.map((r) => ({ ...r, text: String(r.text || '').slice(0, INBOX_TEXT_CHARS) })),
+    rows: result.rows.map((r) => ({ ...r, text: inboxExcerpt(r.text) })),
   };
 }
 

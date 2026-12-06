@@ -38,8 +38,6 @@ export function localOnlyMessage(tool: string) {
     return '数据管理命令只能在服务器本机做（用最高管理员账号登录），请到服务器本机的维护入口处理。';
   return '这项操作只能在服务器本机用最高管理员账号做。';
 }
-/** 识别工作区（原件、识别结果）的删除 */
-const WORKSPACE_DELETES = ['delete'];
 /**
  * 删的是不是还没核对的到货、生产任务、完工、送货单（没动库存、没进账）。只用来判断要不要输密码：
  * 和人在页面上一样，这种单据有编辑权限就能删、不用密码；别的删除，本机最高管理员以外执行前都要核验本人密码
@@ -61,7 +59,8 @@ export function unconfirmedDeletion(store: Store, plan: PlanArgs) {
  */
 export function destructivePlan(plan: PlanArgs) {
   if (['records.delete', 'management.reset'].includes(plan.tool)) return true;
-  return plan.tool === 'management.workspaces' && WORKSPACE_DELETES.some((a) => a === field(plan.args, 'action'));
+  // 识别工作区（原件、识别结果）的哪几种动作算删除，由数据管理交出（插座 adminForAssistant 的 workspaceDeletes）
+  return plan.tool === 'management.workspaces' && adminForAssistant.workspaceDeletes.some((a) => a === field(plan.args, 'action'));
 }
 /**
  * 只能在服务器本机做的不可逆操作：一键清空，和识别工作区（management.workspaces）的删除。

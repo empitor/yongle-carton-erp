@@ -1,4 +1,4 @@
-import { operationsForFlow } from '../../../operations/shared/index.js';
+import { operationsSharedForFlow } from '../../../operations/shared/index.js';
 import { orderTaxSnapshot, type Order, type Product } from '../../../sales/shared/index.js';
 import type { DeliveryLine, StockItemRow } from '../documents/base.js';
 
@@ -31,7 +31,7 @@ export function completeDeliveryLine(
     externalPurchaseOrder: order.externalPurchaseOrder || '',
     customerProductCode: line.customerProductCode || '',
     unitPriceExact: line.unitPriceExact,
-    amountExact: operationsForFlow.lineMoney(input.quantity, line.unitPriceExact),
+    amountExact: operationsSharedForFlow.lineMoney(input.quantity, line.unitPriceExact),
     taxRate: lineTax.taxRate ?? orderTax.taxRate,
     taxMode: lineTax.taxMode ?? orderTax.taxMode ?? '',
     productId: line.productId,

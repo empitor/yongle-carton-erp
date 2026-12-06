@@ -1,4 +1,5 @@
-import { flowInput, type flowForAssistant } from '../shared/index.js';
+import { flowInput } from '../shared/index.js';
+import type { deliveryPlan } from '../shared/delivery-plan.js';
 import type { OrderFacts } from '../shared/warehouse-delivery.js';
 import { safeUnits, today } from '../../core/shared/index';
 import type { CatalogLists } from './lookups-api';
@@ -13,7 +14,7 @@ import type { GroupInput, PlanLine } from './DeliveryPlanGroup';
 /** 排送货要的：库存品、订单、客户，和每条订单明细已经排在待送货单上的数量 */
 export type PlanData = Pick<CatalogLists, 'items' | 'orders' | 'customers'> & { pending: Map<number, number> };
 /** 排出来的送货单，最初每个客户按默认厂区排一张。 */
-type Plan = Pick<ReturnType<typeof flowForAssistant.deliveryPlan>, 'groups'>;
+type Plan = Pick<ReturnType<typeof deliveryPlan>, 'groups'>;
 type PlanGroup = Plan['groups'][number];
 /** 窗口里的一行送货：排出来的一行加上它的键（客户、订单明细、库存品） */
 type KeyedLine = PlanLine & { key: string };

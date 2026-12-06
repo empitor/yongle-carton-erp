@@ -8,9 +8,10 @@ import { auditTrail, recordContext } from './record-context.js';
 import { DAY_MS, dateSchema } from '../../core/shared/index.js';
 import { flowEntityPrefix } from '../../operations/shared/index.js';
 import { flowStatusText, isFlowKind, recordKinds, recordNames } from '../../flow/shared/index.js';
-import { overviewForAssistant as historyTexts, type HistoryRefs } from '../shared/index.js';
+import { historyActionName } from '../shared/history-fields.js';
+import { historyView } from '../shared/record-history.js';
+import type { HistoryRefs } from '../shared/index.js';
 const { clip, paging, positive, SHORT_TEXT_CHARS } = toolKit;
-const { historyActionName, historyView } = historyTexts;
 type ToolContext = toolKit.ToolContext;
 const { readTool } = toolKit.makers<ToolContext>();
 

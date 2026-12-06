@@ -33,7 +33,6 @@ export { arrivalCorrectionViewSchema, deliveryCorrectionViewSchema, productionCo
 export type { CorrectionDetail } from './flow-correction-views.js';
 export { arrivalCorrectionExtraSchema, correctionResultSchema, deliveryCorrectionExtraSchema, productionCorrectionExtraSchema } from './flow-correction-views.js';
 export type { ArrivalDaily, ArrivalRecord, DailyResult, DayCount, DeliveryDaily, FlowPreview, ReceiptEvent, WarehouseDailyResult } from './flow-views.js';
-export { flowForAssistant } from './flow-for-assistant.js';
 export { flowForDataManagement } from './flow-for-data-management.js';
 export { flowForOverview } from './flow-for-overview.js';
 export { flowForImport } from './flow-for-import.js';

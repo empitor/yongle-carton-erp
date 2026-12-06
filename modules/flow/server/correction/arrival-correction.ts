@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import { AppError, audit } from '../../../core/server/index.js';
-import { arrivalCorrectionExtraSchema, flowForAssistant, correctionCommit, flowDocNames } from '../../shared/index.js';
+import { arrivalCorrectionExtraSchema, correctionCommit, flowDocNames } from '../../shared/index.js';
+import { arrivalCorrectionPreviewSchema } from '../../shared/flow-correction.js';
 import { type PurchaseView } from '../../../operations/shared/index.js';
 import { stockLedger } from '../../../operations/server/index.js';
 import { arrivalCorrectionPlan, arrivalStocked, type ArrivalPlan, type CorrectionInput } from './arrival-correction-plan.js';
@@ -123,8 +124,8 @@ export const arrivalCorrection: CorrectionKind<'arrival', CorrectionInput, Arriv
   kind: 'arrival',
   name: flowDocNames.arrival,
   effective: '已入库到货',
-  schema: flowForAssistant.arrivalCorrectionPreviewSchema,
-  commit: commitInput(correctionCommit(flowForAssistant.arrivalCorrectionPreviewSchema)),
+  schema: arrivalCorrectionPreviewSchema,
+  commit: commitInput(correctionCommit(arrivalCorrectionPreviewSchema)),
   result: arrivalCorrectionExtraSchema,
   allow: () => {},
   stocked: arrivalStocked,

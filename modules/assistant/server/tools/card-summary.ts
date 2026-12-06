@@ -4,8 +4,8 @@
 // 改后的样子、库存怎么变，都在回滚点里按确认时同一个执行函数试一遍再读出来，不另算一套。
 // 动的是哪几条在 card-targets.ts；每种记录的读法、标题、每行、人能改的字段由它的主人交（card-kinds.ts 拼的目录）。
 import type { Actor } from '../../../core/server/index.js';
-import { overviewForAssistant as overviewSocket } from '../../../overview/server/index.js';
-import { overviewForAssistant } from '../../../overview/shared/index.js';
+import { overviewForAssistant } from '../../../overview/server/index.js';
+import { overviewSharedForAssistant } from '../../../overview/shared/index.js';
 import { isRecord } from '../../../core/shared/index.js';
 import { planModule, type Obj } from '../plan-rules.js';
 import type { ToolContext } from './context.js';
@@ -16,7 +16,7 @@ import { asList, field } from '../chat/result-fields.js';
 import type { toolKit } from '../../../core/server/index.js';
 type ToolPlan = toolKit.ToolPlan;
 /** 修改历史、卡片里引用到的记录换成名称（业务总览经插座给） */
-const { historyRefs } = overviewSocket;
+const { historyRefs } = overviewForAssistant;
 
 /** 回滚点里试出来的：目标记录改后的样子、顺带动到的记录（改后）、库存净变化 */
 type Tried = { after: (Obj | undefined)[]; changes: (Touched & { after: Obj | undefined })[]; moves: { item: number; delta: number }[] };
@@ -133,7 +133,7 @@ function targetLines(ctx: ToolContext, plan: ToolPlan, card: { list: Target[]; b
     const kind = cardKind(t.module);
     // 改字段的命令按参数结构一个不漏；核对、撤销、取消这类动作只看状态和库存（核对时补上的验收数、尺寸快照不算人改的）
     const editing = plan.tool === 'records.propose_save' || plan.tool === 'management.execute';
-    const items = overviewForAssistant.cardChanges(t.module, before, after, historyRefs(ctx.store, [{ before, after }]), editing ? editableFields(t.module) : { top: new Set<string>(), lines: new Set<string>() });
+    const items = overviewSharedForAssistant.cardChanges(t.module, before, after, historyRefs(ctx.store, [{ before, after }]), editing ? editableFields(t.module) : { top: new Set<string>(), lines: new Set<string>() });
     for (const item of items) lines.push(list.length > 1 ? { label: titles[i] + ' ' + item.label, value: item.value } : item);
     // 目标记录也一样：改了、但一行都列不出来时明说，不出一张空卡片（测试拦着这句，看到就去补叫法）
     // 库存品的余额变化在“库存”那几行里写了
@@ -168,17 +168,17 @@ function createdLines(ctx: ToolContext, module: string, after: Obj, prefix: stri
   }
   // 单号确认建出来才定（试执行拿到的号不占住），内容里也不写
   const { number: _number, ...row } = after;
-  return [{ label: '新建', value: newTitle(ctx, module, after) }, ...overviewForAssistant.cardContents(module, row, historyRefs(ctx.store, [{ after: row }]))];
+  return [{ label: '新建', value: newTitle(ctx, module, after) }, ...overviewSharedForAssistant.cardContents(module, row, historyRefs(ctx.store, [{ after: row }]))];
 }
 /** 连带改了的记录：逐个字段列前后。只解除了引用的（删厂区后的历史送货单，别的都没变）不算要提醒的连带改动 */
 function changedLines(ctx: ToolContext, module: string, before: Obj, after: Obj): Line[] {
-  const detached = overviewForAssistant.withRefsDetached(before, after);
+  const detached = overviewSharedForAssistant.withRefsDetached(before, after);
   if (detached && stable(detached) === stable(after)) return [];
   // 主人另写了比法的（收件不在修改历史那套叫法里，写状态前后）用它的
   const changes = cardKind(module)?.changes;
   const items = changes
     ? changes(before, after)
-    : overviewForAssistant.cardChanges(module, before, after, historyRefs(ctx.store, [{ before, after }]), editableFields(module));
+    : overviewSharedForAssistant.cardChanges(module, before, after, historyRefs(ctx.store, [{ before, after }]), editableFields(module));
   const out = items.map((item) => ({ label: '连带：' + recordTitle(module, before) + ' ' + item.label, value: item.value }));
   // 兜底：改了、但修改历史那套写法列不出来的（派生的进度、合计这类），也要说一声动了哪条
   // 库存品的余额变化在“库存”那几行里写了

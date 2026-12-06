@@ -2,11 +2,11 @@
 // 照抄了一份（modules/lifecycle/shared/deletion-request.ts），这里核对两边一样。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lifecycleForAssistant } from '../../lifecycle/shared/index.js';
+import { lifecycleReads } from '../../lifecycle/shared/index.js';
 import { movementDirections } from '../shared/operations.js';
 
 test('删除影响清单里流水行的方向和采购库存的流水方向一样', () => {
-  const shape = lifecycleForAssistant.impactRowSchema.shape;
+  const shape = lifecycleReads.impactRowSchema.shape;
   assert.deepEqual(shape.direction.unwrap().options, [...movementDirections]);
   assert.deepEqual(shape.removedMovements.unwrap().options, [...movementDirections, 'both']);
 });

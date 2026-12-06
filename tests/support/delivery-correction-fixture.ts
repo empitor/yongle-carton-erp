@@ -10,13 +10,12 @@ import { viewAs } from './read-result.js';
 import { clerk } from './flow-fixture.js';
 import { businessBase } from './business-base-fixture.js';
 import { ofKind } from './receive-fixture.js';
-import { flowForAssistant } from '../../modules/flow/shared/index.js';
-import type { z } from 'zod';
+import type { FlowApi } from '../../modules/flow/shared/index.js';
 
 /** 订单：编号和各行编号（送哪一行、读哪一行的已发） */
 type OrderRef = { id: number; lines: { id: number }[] };
-/** 送货更正的一行（deliveryCorrectionPreviewSchema 收的样子） */
-type CorrectionLine = z.input<typeof flowForAssistant.deliveryCorrectionPreviewSchema>['lines'][number];
+/** 送货更正的一行（更正预览接口的正文里送货那一种，只有它带 allowOverdelivery） */
+type CorrectionLine = Extract<FlowApi['POST /flow/:id/correction-preview']['body'], { allowOverdelivery?: unknown }>['lines'][number];
 
 export function deliveryCorrectionSetup(t: TestContext, stock = '1000') {
   const base = businessBase(clerk),

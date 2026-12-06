@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { flowForAssistant } from '../shared/index.js';
+import { deliveryPlan } from '../shared/delivery-plan.js';
 import DeliveryPlanGroup from '../web/DeliveryPlanGroup.js';
 import { deliveryBody, planLookups, planProblem, shownGroups } from '../web/delivery-plan.js';
 
@@ -10,7 +10,7 @@ test('同客户明细初始按默认厂区合单，拆给别的厂区后每个�
   const east = { id: 51, name: '虚构东厂', isDefault: true, contact: '王工', phone: '0001', address: '虚构一路', notes: '' };
   const west = { ...east, id: 52, name: '虚构西厂', isDefault: false, address: '虚构二路' };
   const lines = [11, 12, 13].map((orderLineId) => ({ orderId: 1, orderLineId, stockId: 4, quantity: '20' }));
-  const plan = flowForAssistant.deliveryPlan({ customers: [{ id: 2, sites: [west, east] }], items: [], orders: [], pending: new Map() },
+  const plan = deliveryPlan({ customers: [{ id: 2, sites: [west, east] }], items: [], orders: [], pending: new Map() },
     { preset: { customerId: 2, lines } });
   assert.deepEqual(plan.groups.map((g) => [g.siteId, g.siteName, g.address]), [[east.id, east.name, east.address]]);
   const groups = shownGroups(plan, [], { '2|12|4': '8' }, { '2|12|4': west.id, '2|13|4': west.id });
@@ -27,7 +27,7 @@ test('同一客户拆成几张送货单时，名字、校验提示都带上厂�
   const east = { id: 51, name: '虚构东厂', isDefault: true, contact: '', phone: '', address: '', notes: '' };
   const west = { ...east, id: 52, name: '虚构西厂', isDefault: false };
   const lines = [11, 12].map((orderLineId) => ({ orderId: 1, orderLineId, stockId: 4, quantity: '20' }));
-  const plan = flowForAssistant.deliveryPlan({ customers: [{ id: 2, sites: [east, west] }], items: [], orders: [], pending: new Map() },
+  const plan = deliveryPlan({ customers: [{ id: 2, sites: [east, west] }], items: [], orders: [], pending: new Map() },
     { preset: { customerId: 2, lines } });
   const one = shownGroups(plan, [], {});
   const two = shownGroups(plan, [], {}, { '2|12|4': west.id });

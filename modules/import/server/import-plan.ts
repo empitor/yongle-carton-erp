@@ -15,7 +15,7 @@ import {
   type ProductPlanRef,
   type SameNameConfirmation,
 } from '../shared/index.js';
-import { customerSchema, salesForImport, productCustomerIssue, productSchema, type Order, type PlannedOrderInput, type Product } from '../../sales/shared/index.js';
+import { customerSchema, salesSharedForImport, productCustomerIssue, productSchema, type Order, type PlannedOrderInput, type Product } from '../../sales/shared/index.js';
 import { duplicateKey, linePriceExact, looseKey as compareKey } from '../../core/shared/index.js';
 import { autoMapCustomer, autoMapProducts, productKey, reuseBatchProducts } from './import-automap.js';
 import { projectOrder } from './standard-order.js';
@@ -272,7 +272,7 @@ export function importPlan(store: Store, w: ImportWorkspaceView, batch: Product[
   const refs = draft.lines.map((l) => productPlan(store, l, { mapping, projection, products, customerId }));
   const confirmations = sameNameConfirmations(refs, checkReferences(store, customer, refs));
   // 新客户、新产品尚未入库，编号留空（null），不填占位编号；正式编号在同一个数据库事务中先建客户、再建产品写入。
-  const order = salesForImport.plannedOrderSchema.parse({
+  const order = salesSharedForImport.plannedOrderSchema.parse({
     ...projection.fields,
     customerId: customer.mode === 'existing' ? customer.id : null,
     lines: projection.fields.lines.map((l, i) => {
@@ -297,7 +297,7 @@ export function importPlan(store: Store, w: ImportWorkspaceView, batch: Product[
     order,
     fingerprint: signature,
     total: evaluation.totalAmount,
-    warnings: salesForImport.uniqueMessages([...projection.notices, ...evaluation.issues.map((i) => i.message)]),
+    warnings: salesSharedForImport.uniqueMessages([...projection.notices, ...evaluation.issues.map((i) => i.message)]),
     confirmations,
   };
 }

@@ -1,10 +1,10 @@
 /**
  * 插座 operationsForFlow：采购库存交给单据流转服务端的。删除连带里的流水和编号、预览的引用快照、采购明细归哪张订单，
- * 订货单的到货安排，以及单据流转交给助手的工具要读的库存品和成品批次。
+ * 订货单的到货安排，以及单据流转交给助手的工具和卡片要读的库存品、供应商名和成品批次。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
 import type { DeletionGraph, DeletionRow, Store } from '../../../core/server/index.js';
-import type { ScheduleEntry, StockBatchesResponse, StockItemView } from '../../shared/index.js';
+import type { ScheduleEntry, StockBatchesResponse, StockItemBaseView, StockItemView } from '../../shared/index.js';
 
 /** 删除图里一张表这次删掉的编号 */
 type DeletedIds = ReturnType<DeletionGraph['ids']>;
@@ -39,6 +39,10 @@ export type OperationsForFlow = {
   readBatchSchedule: (text: string, batchId: number) => ScheduleEntry[];
   /** 没归档的库存品完整视图（带已占用、可用）；给了编号只读这几个 */
   stockItems: (store: Store, ids?: number | readonly number[]) => StockItemView[];
+  /** 按编号读一个库存品的基本视图（名称、单位等），含归档的；没有是 undefined */
+  stockItem: (store: Store, id: number) => StockItemBaseView | undefined;
+  /** 供应商的名称，含归档的；没有是 undefined */
+  supplierName: (store: Store, id: number) => string | undefined;
   /** 一种成品库存的分批（完工批次、估计还剩） */
   stockBatches: (store: Store, stockId: number, options: { allDepleted?: boolean }) => StockBatchesResponse;
   /** 产品对应的成品库存品编号（没有报 404） */

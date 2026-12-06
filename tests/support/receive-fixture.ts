@@ -6,7 +6,7 @@ import { archiveFlowDocuments, documentCorrections, FlowService } from '../../mo
 import { applyCorrection, ofKind, previewCorrection } from '../../modules/flow/tests/receive-support-fixture.js';
 import { assignPurchaseToBatch, listArrivalMovements, purchaseIdsOfLines } from '../../modules/operations/tests/stock-changes-fixture.js';
 import type { FlowKind } from '../../modules/flow/shared/index.js';
-import { flowForAssistant, flowViewSchema, type FlowDocView } from '../../modules/flow/shared/index.js';
+import { flowViewSchema, type FlowApi, type FlowDocView } from '../../modules/flow/shared/index.js';
 import { type StockItemBaseView, batchRowKey } from '../../modules/operations/shared/index.js';
 import { z } from 'zod';
 import { quantityString, quantityUnits } from '../../modules/core/shared/index.js';
@@ -115,8 +115,8 @@ function batchOwner(batches: OrderBatchService, purchaseId: number, who: Actor |
 type Rows = string | { quantity: string; rejectedQuantity?: string; stockedQuantity?: string }[];
 /** orderedPurchase、correctionFixture 要的那几样（flowFixture 的返回都有） */
 type PurchaseBase = { store: Store; ops: OperationsService; flow: FlowService; supplier: { id: number }; raw: StockItemBaseView };
-/** 到货更正的一行（arrivalCorrectionPreviewSchema 收的样子） */
-type CorrectionLine = z.input<typeof flowForAssistant.arrivalCorrectionPreviewSchema>['lines'][number];
+/** 到货更正的一行（更正预览接口的正文里到货那一种，只有它带 supplierId） */
+type CorrectionLine = Extract<FlowApi['POST /flow/:id/correction-preview']['body'], { supplierId?: unknown }>['lines'][number];
 /**
  * 一张已订货的采购单（f 是 flowFixture：它的供应商；每行 2 元/张，默认一行 1000 张 f.raw）和自动建好的订货单。
  * lines 每项是数量（买 f.raw），或 [库存品, 数量]（几行要不同的纸板，订货单才分成几行）。

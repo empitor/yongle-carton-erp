@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
 import { many, one, storedData } from '../../../core/server/index.js';
 import { salesReads } from '../../../sales/server/index.js';
-import { operationsForFlow, purchaseBusinessStatuses, sumMoney } from '../../shared/index.js';
+import { operationsSharedForFlow, purchaseBusinessStatuses, sumMoney } from '../../shared/index.js';
 import type { PurchaseLineView, PurchaseRowView } from '../../shared/index.js';
 import { quantityString } from '../../../core/shared/index.js';
 import { arrivalLineStatus } from '../../shared/index.js';
@@ -287,7 +287,7 @@ function lineView(
     receivedUnits,
     customerOrderNumber: orderNumberOf(orderNumbers, l.customer_order_id),
     amount:
-      document.priceBasis === 'area' ? operationsForFlow.purchaseLineAmount({ ...document, quantity }) : operationsForFlow.lineMoney(quantity, document.unitPrice),
+      document.priceBasis === 'area' ? operationsSharedForFlow.purchaseLineAmount({ ...document, quantity }) : operationsSharedForFlow.lineMoney(quantity, document.unitPrice),
   };
 }
 

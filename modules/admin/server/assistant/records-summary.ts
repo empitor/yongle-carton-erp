@@ -5,7 +5,7 @@ import { operationsForAdmin } from '../../../operations/server/index.js';
 import { z } from 'zod';
 import { AppError, type Store } from '../../../core/server/index.js';
 import { orderMetrics, productMetrics } from '../../../sales/shared/index.js';
-import { operationsForAssistant, summarizeMovements } from '../../../operations/shared/index.js';
+import { operationsSharedForAssistant, summarizeMovements } from '../../../operations/shared/index.js';
 import { sumMoney } from '../../../operations/shared/index.js';
 import { FINISHED_UNIT, quantityString } from '../../../core/shared/index.js';
 import { effectiveOrder } from '../../../sales/shared/index.js';
@@ -112,7 +112,7 @@ function orderSummary(rows: readonly OrderRow[]) {
 function purchaseSummary(rows: readonly PurchaseRow[]) {
   const priced = rows.filter((r) => r.status !== '已取消');
   return {
-    ...operationsForAssistant.purchaseMetrics([...rows]),
+    ...operationsSharedForAssistant.purchaseMetrics([...rows]),
     receivedAmount: sumMoney(rows.map((r) => r.receivedAmount)),
     byArrivalProgress: countBy(rows, (r) => r.arrivalProgress),
     amount: sumMoney(priced.filter((r) => r.totalAmount !== null).map((r) => r.totalAmount)),
@@ -158,9 +158,9 @@ function metricsOf(store: Store, matched: MatchedRows, f: RecordFilters, page: {
     case 'products':
       return productMetrics(matched.rows);
     case 'raw_inventory':
-      return operationsForAssistant.inventoryMetrics(matched.rows, 'raw');
+      return operationsSharedForAssistant.inventoryMetrics(matched.rows, 'raw');
     case 'finished_inventory':
-      return operationsForAssistant.inventoryMetrics(matched.rows, 'finished');
+      return operationsSharedForAssistant.inventoryMetrics(matched.rows, 'finished');
     case 'movements':
       return movementSummary(store, matched.rows, f, page);
     case 'customers':

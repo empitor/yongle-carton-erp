@@ -109,6 +109,8 @@ test('查收件箱：列表文字只给前 200 字，按编号读全文；没登
     const read = (args: unknown, who: Actor | null = actor) => tool('inbox.list').check(args).read?.(ctx, who);
     const listed = readAs(read({ limit: 5 }), { rows: z.array(item) });
     assert.equal(listed.rows.find((r) => r.id === added.id)?.text, '虚'.repeat(200));
+    assert.equal(inboxForAssistant.excerpt(long), listed.rows.find((r) => r.id === added.id)?.text, '给卡片截的那一段和列表里的一样');
+    assert.equal(inboxForAssistant.excerpt(null), '');
     assert.equal(item.parse(read({ id: added.id })).text, long);
     for (const args of [{ id: added.id }, {}]) assert.throws(() => read(args, null), unsigned);
   }));

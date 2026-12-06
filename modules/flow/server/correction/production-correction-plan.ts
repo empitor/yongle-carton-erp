@@ -2,7 +2,8 @@ import { sales } from '../../../sales/server/index.js';
 import type { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { AppError, isLocalAdministrator, requireSuperModeFor } from '../../../core/server/index.js';
-import { correctionCommit, flowDocNames, keepSnapshot, productionCorrectionExtraSchema, flowForAssistant, type productionCorrectionViewSchema, type CorrectionDetail, type FlowDocument, type FlowDocView } from '../../shared/index.js';
+import { correctionCommit, flowDocNames, keepSnapshot, productionCorrectionExtraSchema, type productionCorrectionViewSchema, type CorrectionDetail, type FlowDocument, type FlowDocView } from '../../shared/index.js';
+import { productionCorrectionPreviewSchema } from '../../shared/flow-correction.js';
 import { FINISHED_UNIT, quantityString, quantityUnits } from '../../../core/shared/index.js';
 import { fail, taskOf, type FlowCommands } from '../documents/base.js';
 import { commitInput, type CorrectionContext, type CorrectionKind } from '../rules/correction-movements.js';
@@ -15,7 +16,7 @@ import { documentInput, validateFlow } from '../rules/validate.js';
  * 和“撤销这次完工”同一级，要超级管理员模式；本机管理员另能改完工日期、产品（换成品库存）、挂哪张生产任务。
  * 撤销按整批扣回成品，货已经发出去一部分时撤不了；更正按净变化扣，替代单接手原单的成品批次（stock-batches 规则 1）。
  */
-type Input = z.infer<typeof flowForAssistant.productionCorrectionPreviewSchema>;
+type Input = z.infer<typeof productionCorrectionPreviewSchema>;
 type Stored = FlowDocument<'production'>;
 /** 一行领料的数量：领用、退料 */
 type Issue = Pick<Stored['materials'][number], 'issued' | 'returned'>;
@@ -201,8 +202,8 @@ export const productionCorrection: CorrectionKind<'production', Input, Productio
   kind: 'production',
   name: flowDocNames.production,
   effective: '已入库完工单',
-  schema: flowForAssistant.productionCorrectionPreviewSchema,
-  commit: commitInput(correctionCommit(flowForAssistant.productionCorrectionPreviewSchema)),
+  schema: productionCorrectionPreviewSchema,
+  commit: commitInput(correctionCommit(productionCorrectionPreviewSchema)),
   result: productionCorrectionExtraSchema,
   // 和“撤销这次完工”同一级；进不了模式的账号直接说没有权限
   allow: (actor) => void requireSuperModeFor(actor, '更正完工'),

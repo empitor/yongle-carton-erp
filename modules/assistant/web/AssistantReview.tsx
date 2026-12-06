@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { X } from 'lucide-react';
-import { lifecycleForAssistant } from '../../lifecycle/shared/index.js';
+import { lifecycleReads } from '../../lifecycle/shared/index.js';
 import type { PlanCard } from '../shared/index';
 import { lifecycleParts } from '../../lifecycle/web/index';
 import { planConfirmButton, reviewNotes } from './plan-card';
@@ -31,7 +31,7 @@ function ReviewPolicy({
   onPolicy: (inventoryPolicy: string) => void;
 }) {
   // 选项文字和页面删除窗口同一份：删单据说“这张单子”，删档案说“连带删掉的单据”“只删记录”
-  const options = lifecycleForAssistant.inventoryOptions(view.policyModule);
+  const options = lifecycleReads.inventoryOptions(view.policyModule);
   return (
     <label className="ga-review-policy">
       库存怎么处理

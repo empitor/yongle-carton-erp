@@ -1,3 +1,5 @@
+// 单据流转交给助手的安排送货、安排生产（delivery.plan、production.plan，server/assistant/planning.ts）：经助手夹具调工具，
+// 结果和人工“安排送货”窗口、全量算的同一份算法（shared/delivery-plan.ts、shared/production-plan.ts）一致，按编号批量读。内存库、虚构数据。
 import { sales, trackOrders } from '../../sales/server/index.js';
 
 import { z } from 'zod';
@@ -5,15 +7,15 @@ import { pageActor, actor } from '../../../tests/support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { businessBase, damageOrderCost } from '../../../tests/support/business-base-fixture.js';
-import { flowForAssistant } from '../../flow/shared/index.js';
+import { deliveryPlan } from '../shared/delivery-plan.js';
+import { planProductionForOrders } from '../shared/production-plan.js';
 import { assistantFixture, ctxOf, toolsOf } from '../../../tests/support/assistant-fixture.js';
 import type { Store as StoreType } from '../../core/server/index.js';
-import type { ToolContext } from '../server/tools/context.js';
 import { readAs } from '../../../tests/support/read-result.js';
 import { readsOf } from '../../../tests/support/sql-reads.js';
 import { quantityString } from '../../core/shared/index.js';
 import { OperationsService } from '../../operations/server/index.js';
-import { FlowService } from '../../flow/server/index.js';
+import { FlowService } from '../server/index.js';
 
 /** 试算结果里的行（各命令的键不同，按名字取） */
 const rows = z.array(z.looseObject({}));
@@ -72,7 +74,7 @@ test('按交期先后把成品排满：先给交期早的甲，剩下给乙；�
     // 和人工窗口同一份算法
     const items = f.base.ops.views.items().filter((i) => i.kind === 'finished');
     assert.deepEqual(
-      flowForAssistant.deliveryPlan(
+      deliveryPlan(
         { items, orders: trackOrders(fx.store, sales(fx.store).orders()), customers: [f.a, f.b], pending: new Map() },
         { stockIds: [f.stock.id] },
       ).groups.map((g) => g.lines),
@@ -166,7 +168,7 @@ test('production.plan 按编号批量读：只读这些订单产品的成品库�
           tasks: allTasks.filter((t) => t.orderIds.includes(o.id)),
           deliveries: allDeliveries.filter((d) => d.lines.some((l) => l.orderId === o.id)),
         })),
-        expected = flowForAssistant.planProductionForOrders(orders, related, new OperationsService(tools.store).views.items());
+        expected = planProductionForOrders(orders, related, new OperationsService(tools.store).views.items());
       const views = new OperationsService(tools.store).views,
         items = views.items.bind(views),
         seenItems: number[][] = [];
@@ -248,13 +250,13 @@ test('delivery.plan 选的成品送不了时和窗口说同样的原因：没可
   }
 });
 
-// 助手工具文件的直接测试
-test('安排送货、安排生产的试算（tools/planning.ts）：参数二选一；选的订单不存在时什么也不排', async () => {
+// 工具文件的直接测试
+test('安排送货、安排生产的试算（server/assistant/planning.ts）：参数二选一；选的订单不存在时什么也不排', async () => {
   const { Store } = await import('../../core/server/index.js');
   const store = new Store(':memory:'),
     who = pageActor({ id: 'tool-direct', name: '虚构直测', permissions: ['business:edit'] });
   try {
-    const ctx: ToolContext = ctxOf(store);
+    const ctx = ctxOf(store);
     assert.throws(() => ctx.tools.read('delivery.plan', {}, who), /传stockIds（成品库存）或orderIds（订单）其中一种/);
     const planned = z.looseObject({ groups: z.array(z.unknown()) });
     const delivery = planned.parse(ctx.tools.read('delivery.plan', { orderIds: [999] }, who));

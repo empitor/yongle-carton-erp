@@ -1,14 +1,14 @@
 import { salesParts } from '../../sales/web/index';
 import { FormField } from '../../core/web/index';
 import { normalizeDimensionUnit, type DimensionUnit, salesDimensions } from '../../sales/shared/index.js';
-import { operationsForFlow, sumMoney } from '../shared/index.js';
+import { operationsSharedForFlow, sumMoney } from '../shared/index.js';
 import { UNPRICED_TEXT } from '../shared/index.js';
 import { displayAmount } from '../../core/shared/index';
 
 /** 采购、库存编辑窗共用的小件：尺寸字段、金额计算。空白档案在 purchase-seed.ts。 */
 
 /** 一行采购算金额要的：数量、单价、计价方式，按面积时还要纸板的单位和尺寸 */
-type PricedLine = Parameters<typeof operationsForFlow.purchaseLineAmount>[0] & { unitPrice: string | null };
+type PricedLine = Parameters<typeof operationsSharedForFlow.purchaseLineAmount>[0] & { unitPrice: string | null };
 type DimensionKey = (typeof salesDimensions.dimensionKeys)[number];
 /** 尺寸字段读的：长、宽、高和尺寸单位（库存品编辑窗的表单里单位可能还是没认出来的原文） */
 type Sized = { length?: number | null; width?: number | null; height?: number | null; dimensionUnit?: string | null };
@@ -17,7 +17,7 @@ type SizePatch = { length?: number | null; width?: number | null; height?: numbe
 
 /** 一行采购的金额；按面积计价时尺寸或单价不全就是“待定”。 */
 function purchaseLineMoney(l: PricedLine): string | null {
-  return l.priceBasis === 'area' ? operationsForFlow.purchaseLineAmount(l) : operationsForFlow.lineMoney(l.quantity, l.unitPrice);
+  return l.priceBasis === 'area' ? operationsSharedForFlow.purchaseLineAmount(l) : operationsSharedForFlow.lineMoney(l.quantity, l.unitPrice);
 }
 
 export function lineAmountText(l: PricedLine) {

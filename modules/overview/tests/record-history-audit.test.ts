@@ -14,9 +14,9 @@ import { DataManagementService } from '../../admin/tests/admin-services-fixture.
 import { localAdministratorActor } from '../../core/server/index.js';
 import { businessBase, manualWrite } from '../../../tests/support/business-base-fixture.js';
 import { managementSchemas } from '../../admin/shared/index.js';
-import { operationsForAssistant } from '../../operations/shared/index.js';
+import { operationsSharedForAssistant } from '../../operations/shared/index.js';
 import { recordStatusActions } from '../../sales/shared/index.js';
-import { overviewForAssistant } from '../shared/index.js';
+import { overviewSharedForAssistant } from '../shared/index.js';
 import { AUDIT_SOURCE } from '../../core/shared/index.js';
 import { auditRows } from '../../core/tests/core-support-fixture.js';
 import { HISTORY_UNKNOWN, type HistoryView } from '../shared/record-history.js';
@@ -101,7 +101,7 @@ const dynamicActions: Record<string, string[]> = {
   // 归档 / 恢复（modules/lifecycle/server/lifecycle.ts）
   'input.action': ['archive', 'restore'],
   // 出入库（recordMovement）：手工的 in / out / adjust，到货更正补记的 purchase / out
-  'source.action': [...operationsForAssistant.movementSchema.shape.action.options, 'purchase'],
+  'source.action': [...operationsSharedForAssistant.movementSchema.shape.action.options, 'purchase'],
   // 页面上的客户、产品、订单保存（server/app.ts）
   'command.action': ['create', 'update'],
   // 订单的状态动作（modules/sales/server/order-status.ts）：确认、退回、取消、恢复
@@ -181,10 +181,10 @@ test('服务端写修改历史的每个动作都有中文名，内容都能逐�
   assert.deepEqual(unknownDynamic, [], '动作是变量的审计要在 dynamicActions 里登记可能的值');
   for (const action of actions) {
     assert.ok(historyActionNames[action], '动作 ' + action + ' 没有中文名（modules/overview/shared/history-fields.ts 的 historyActionNames）');
-    assertClean({ items: [{ label: overviewForAssistant.historyActionName(action), value: '' }] }, '动作名 ' + action);
+    assertClean({ items: [{ label: overviewSharedForAssistant.historyActionName(action), value: '' }] }, '动作名 ' + action);
     const sample = samples[action];
     assert.ok(sample, '动作 ' + action + ' 没有照服务端写法的样例，补进本文件的 samples');
-    const view = overviewForAssistant.historyView({ module: sample.module, action, detail: sample.detail, recordId: sample.module === 'stock_items' ? S : undefined }, refs);
+    const view = overviewSharedForAssistant.historyView({ module: sample.module, action, detail: sample.detail, recordId: sample.module === 'stock_items' ? S : undefined }, refs);
     assertClean(view, '动作 ' + action, [...ids.filter((n) => ![O].includes(n)), 4321]);
     assert.notEqual(view.note, HISTORY_UNKNOWN, '动作 ' + action + ' 的内容认不出');
     assert.ok(view.items.length, '动作 ' + action + ' 没有列出任何内容');
@@ -280,8 +280,8 @@ test('真实业务操作留下的修改历史：每条都能逐项显示，没�
       assert.ok(ctx.history.length, module + ' 没有修改历史');
       for (const entry of ctx.history as { action: string; detail: unknown }[]) {
         seen.add(entry.action);
-        assert.notEqual(overviewForAssistant.historyActionName(entry.action), '其他操作', module + ' 的动作 ' + entry.action + ' 没有中文名');
-        const view = overviewForAssistant.historyView({ module, action: entry.action, detail: entry.detail, recordId: id }, ctx.historyRefs);
+        assert.notEqual(overviewSharedForAssistant.historyActionName(entry.action), '其他操作', module + ' 的动作 ' + entry.action + ' 没有中文名');
+        const view = overviewSharedForAssistant.historyView({ module, action: entry.action, detail: entry.detail, recordId: id }, ctx.historyRefs);
         assertClean(view, module + ' ' + entry.action, internal);
         assert.notEqual(view.note, HISTORY_UNKNOWN, module + ' 的 ' + entry.action + ' 认不出：' + JSON.stringify(entry.detail).slice(0, 200));
       }
@@ -300,7 +300,7 @@ test('真实业务操作留下的修改历史：批次备注、送货单状态�
     const viewOf = (module: string, id: number, action: string) => {
       const ctx = recordContext(store, module, id, superActor());
       const entry = must(ctx.history.find((e) => e.action === action), module + ' 的 ' + action + ' 历史');
-      return overviewForAssistant.historyView({ module, action, detail: entry.detail, recordId: id }, ctx.historyRefs);
+      return overviewSharedForAssistant.historyView({ module, action, detail: entry.detail, recordId: id }, ctx.historyRefs);
     };
     assert.deepEqual(viewOf('production', done.id, 'edit-info').items, [{ label: '批次备注', value: '未填写 → 纸板受潮，已挑出' }]);
     assert.deepEqual(viewOf('delivery', delivery.id, 'confirm').items, [{ label: '状态', value: '待送货 → 送货中' }]);
@@ -334,7 +334,7 @@ test('送货单换收货厂区的修改历史写厂区名称、不露编号；�
     const siteRow = () => {
       const ctx = recordContext(store, 'delivery', d.id, superActor());
       const entry = must(ctx.history.find((e) => e.action === 'update-draft'), '改厂区那条历史');
-      const view = overviewForAssistant.historyView({ module: 'delivery', action: 'update-draft', detail: entry.detail, recordId: d.id }, ctx.historyRefs);
+      const view = overviewSharedForAssistant.historyView({ module: 'delivery', action: 'update-draft', detail: entry.detail, recordId: d.id }, ctx.historyRefs);
       // 厂区编号在内存库里是 1、2，和日期、数量里的数字分不开，不按编号查；不露编号由下面整句比对守着
       assertClean(view, '送货单换厂区');
       return row(view, L('siteId'));
@@ -402,7 +402,7 @@ test('数据管理改单据（新建、改内容、确认、撤销、取消、�
       const ctx = recordContext(store, 'task', id, superActor());
       const views = new Map<string, HistoryView>();
       for (const e of ctx.history as { sourceLabel?: string; action: string; detail: unknown }[]) {
-        const view = overviewForAssistant.historyView({ module: 'task', action: e.action, detail: e.detail, recordId: id }, ctx.historyRefs);
+        const view = overviewSharedForAssistant.historyView({ module: 'task', action: e.action, detail: e.detail, recordId: id }, ctx.historyRefs);
         assertClean(view, '数据管理 ' + e.action, [order.id, product.id, customer.id, id].filter((n) => n > 9));
         assert.notEqual(view.note, HISTORY_UNKNOWN, e.action + ' 认不出');
         if (e.sourceLabel === '数据管理' && !views.has(e.action)) views.set(e.action, view);

@@ -15,8 +15,8 @@ export type OrderTasks = { running: Set<string> };
 
 /** 收件箱：收件箱还没有给识别导入的插座，由助手拿建助手时给的账号读法建好收件箱服务再给 */
 export type InboxForImport = {
-  /** 卡片上写的那条收件：文件名、文字 */
-  item: (store: Store, id: number) => { fileName: string | null; text: string };
+  /** 卡片上写的那条收件：文件名、收件箱截好的那段文字（截多少由收件箱定，这边照写） */
+  item: (store: Store, id: number) => { fileName: string | null; excerpt: string };
   /** 转进 AI 导入（和页面“转订单”同一个服务，不识别），回识别工作区编号 */
   toImport: (
     store: Store,

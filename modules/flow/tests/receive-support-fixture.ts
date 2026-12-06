@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Actor, Store } from '../../core/server/index.js';
 import { documentCorrections } from '../server/index.js';
 import { receiptEvents } from '../server/rules/receipt-events.js';
-import { flowForAssistant } from '../shared/index.js';
+import { arrivalCorrectionPreviewSchema } from '../shared/flow-correction.js';
 
 /** 更正的预览、结果按单据种类收窄（planCorrection、correctDocument 按种类返回）：测试里知道更正的是哪种，对不上让测试失败 */
 export function ofKind<T extends { kind: string }, K extends T['kind']>(value: T, kind: K): Extract<T, { kind: K }> {
@@ -15,7 +15,7 @@ function isKind<T extends { kind: string }, K extends string>(value: T, kind: K)
 }
 
 /** 到货更正的一行（arrivalCorrectionPreviewSchema 收的样子） */
-type CorrectionLine = z.input<typeof flowForAssistant.arrivalCorrectionPreviewSchema>['lines'][number];
+type CorrectionLine = z.input<typeof arrivalCorrectionPreviewSchema>['lines'][number];
 
 /**
  * 测试里按“要改的几行”更正一张已入库的到货单：没列的行照原数量带上，直接调 modules/flow/server/correction/arrival-correction.ts。

@@ -11,7 +11,7 @@ import { Store, AppError, localAdministratorActor } from '../../modules/core/ser
 import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
 import { flowDocumentExists } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
-import { lifecycleForAssistant } from '../../modules/lifecycle/shared/index.js';
+import { lifecycleReads } from '../../modules/lifecycle/shared/index.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
 import { customerSchema } from '../../modules/sales/shared/index.js';
 import { today } from '../../modules/core/shared/index.js';
@@ -25,7 +25,7 @@ import { readsOf } from '../support/sql-reads.js';
 const local = () => localAdministratorActor(superActor());
 const noEffects = { read: () => {}, business: () => {}, workflow: () => {} };
 /** 删除卡片的 after 就是删除预览：选了哪些、影响清单 */
-const previewOf = z.object({ selection: lifecycleForAssistant.deletionSelection, impact: z.array(lifecycleForAssistant.impactRowSchema) });
+const previewOf = z.object({ selection: lifecycleReads.deletionSelection, impact: z.array(lifecycleReads.impactRowSchema) });
 /** 几个虚构客户（没有订单，删了不连带别的） */
 const customers = (f: { store: Store }, names: string[]) => names.map((name) => businessBase(actor, f.store).customer({ name }));
 const deletedCustomerAudits = (store: Store) =>
@@ -88,7 +88,7 @@ test('一次最多删的条数和页面批量删除同一个上限：多一条�
   try {
     const who = local(),
       [only] = customers(f, ['虚构单删客户']);
-    const tooMany = Array.from({ length: lifecycleForAssistant.DELETION_MAX_RECORDS + 1 }, (_, i) => i + 1);
+    const tooMany = Array.from({ length: lifecycleReads.DELETION_MAX_RECORDS + 1 }, (_, i) => i + 1);
     await assert.rejects(() => f.manager.registry.dispatch('records.delete', { module: 'customers', ids: tooMany }, who, noEffects), z.ZodError);
     await assert.rejects(() => f.manager.registry.dispatch('records.delete', { module: 'customers', id: only.id, ids: [only.id] }, who, noEffects), z.ZodError);
     const plan = f.manager.tools.prepare('records.delete', { module: 'customers', id: only.id }, who, 's');

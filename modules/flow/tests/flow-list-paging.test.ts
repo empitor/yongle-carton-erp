@@ -4,7 +4,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { operationsForFlow } from '../../operations/shared/index.js';
+import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import { flowStatusText, flowViewSchema, type FlowDocView } from '../shared/index.js';
 import { flowFixture, clerk } from '../../../tests/support/flow-fixture.js';
 import { archiveDoc, orderedPurchase } from '../../../tests/support/receive-fixture.js';
@@ -80,12 +80,12 @@ function beforeFilter(rows: FlowDocView[], o: { scope: 'open' | 'all'; q?: strin
         (o.scope === 'all' || open(r)) &&
         (!q || JSON.stringify(r).toLowerCase().includes(q)) &&
         (!o.state || flowStatusText(r) === o.state) &&
-        (!o.from || operationsForFlow.planDate(r) >= o.from) &&
-        (!o.to || operationsForFlow.planDate(r) <= o.to),
+        (!o.from || operationsSharedForFlow.planDate(r) >= o.from) &&
+        (!o.to || operationsSharedForFlow.planDate(r) <= o.to),
     )
     .sort((a, b) => {
       if (o.scope !== 'open') return 0;
-      const x = operationsForFlow.planDate(a), y = operationsForFlow.planDate(b);
+      const x = operationsSharedForFlow.planDate(a), y = operationsSharedForFlow.planDate(b);
       return x < y ? -1 : x > y ? 1 : 0;
     });
 }

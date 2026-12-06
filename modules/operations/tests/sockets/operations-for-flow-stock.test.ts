@@ -23,6 +23,20 @@ test('库存品：没归档的完整视图，给了编号只读这几个', () =>
   }
 });
 
+test('按编号读一个库存品、供应商名：归档的也读得到，没有是 undefined', () => {
+  const f = fixture();
+  try {
+    f.store.markArchived('stock_items', f.raw.id, actor.id);
+    f.store.markArchived('suppliers', f.supplier.id, actor.id);
+    assert.deepEqual([operationsForFlow.stockItem(f.store, f.raw.id)?.name, operationsForFlow.stockItem(f.store, f.raw.id)?.unit], [f.raw.name, f.raw.unit]);
+    assert.equal(operationsForFlow.stockItem(f.store, 999_999), undefined);
+    assert.equal(operationsForFlow.supplierName(f.store, f.supplier.id), f.supplier.name);
+    assert.equal(operationsForFlow.supplierName(f.store, 999_999), undefined);
+  } finally {
+    f.store.close();
+  }
+});
+
 test('成品批次和按产品找成品库存：没有成品库存的产品报 404', () => {
   const f = fixture();
   try {

@@ -13,6 +13,7 @@ import { unassignedProducts } from './products.js';
 import { changeOrderStatus } from './order-status.js';
 import { saveBusinessRecord } from './save-record.js';
 import { salesReads } from './read-lookups.js';
+import { orderFilterRules } from './record-lists.js';
 
 export { sales, setDerivedOrderStatus, recomputeOrderTotals } from './records.js';
 export { assertNewProductAllowed, assertPlannedProductsUnique, describeProduct, duplicateCustomers } from './duplicate-records.js';
@@ -39,10 +40,14 @@ export const salesForFlow: SalesForFlow = {
 export const salesForAssistant: SalesForAssistant = { tools: markTools, cards: salesCards, unassignedProducts };
 /** 交给识别导入服务端的读法（插座 sockets/sales-for-import.ts）：识别导入的订单导入命令读档案和导入出来的订单 */
 export const salesForImport: SalesForImport = { records: sales, trackedOrder };
-/** 交给数据管理服务端的（插座 sockets/sales-for-admin.ts）：助手的 records.* 读订单、改订单状态、经唯一保存入口存客户产品订单 */
+/**
+ * 交给数据管理服务端的（插座 sockets/sales-for-admin.ts）：助手的 records.* 读订单、改订单状态、经唯一保存入口存客户产品订单，
+ * 按发货进度、范围、状态筛订单
+ */
 export const salesForAdmin: SalesForAdmin = {
   orders: sales,
   changeOrderStatus,
   saveBusinessRecord,
   customerPatchInput: salesReads.customerPatchInput,
+  ...orderFilterRules,
 };

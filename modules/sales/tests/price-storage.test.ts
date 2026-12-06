@@ -5,7 +5,7 @@ import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store, count, one } from '../../core/server/index.js';
-import { salesForImport, orderSchema, productSchema } from '../shared/index.js';
+import { salesSharedForImport, orderSchema, productSchema } from '../shared/index.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { legacyCents, precisionTotal, priceFromE4, priceToE4 } from '../../core/shared/index.js';
@@ -362,7 +362,7 @@ test('订单明细单价的精确价和分都给了：只改了一头按改的�
     assert.throws(
       () =>
         salesWrites(s).saveOrder(
-          { ...order, lines: [...order.lines, salesForImport.lineSchema.parse({ productId: p.id, quantity: 1, unitPriceCents: 200, unitPriceExact: '1.5' })] },
+          { ...order, lines: [...order.lines, salesSharedForImport.lineSchema.parse({ productId: p.id, quantity: 1, unitPriceCents: 200, unitPriceExact: '1.5' })] },
           order.id,
           order.version,
         ),

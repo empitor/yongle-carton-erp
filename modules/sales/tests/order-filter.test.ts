@@ -12,15 +12,16 @@ import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { toolsOf } from '../../../tests/support/assistant-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
 
-import { orderMatches, salesForAssistant } from '../shared/index.js';
+import { orderMatches } from '../shared/index.js';
+import { orderStatusMatches } from '../shared/order-filter.js';
 import { displayOrderStatuses } from '../shared/index.js';
 
 test('发了一部分、还在生产的订单：按“部分发货”筛得到，按存的状态“生产中”筛不到', () => {
-  const partly: Parameters<typeof salesForAssistant.orderStatusMatches>[0] = { status: '生产中', shippingProgress: '部分发货' };
-  assert.equal(salesForAssistant.orderStatusMatches(partly, '部分发货'), true);
-  assert.equal(salesForAssistant.orderStatusMatches(partly, '生产中'), false);
-  assert.equal(salesForAssistant.orderStatusMatches({ status: '已发货', shippingProgress: '已发完' }, '已发货'), true);
-  assert.equal(salesForAssistant.orderStatusMatches({ status: '已发货', shippingProgress: '已发完' }, undefined), true, '没给状态都算');
+  const partly: Parameters<typeof orderStatusMatches>[0] = { status: '生产中', shippingProgress: '部分发货' };
+  assert.equal(orderStatusMatches(partly, '部分发货'), true);
+  assert.equal(orderStatusMatches(partly, '生产中'), false);
+  assert.equal(orderStatusMatches({ status: '已发货', shippingProgress: '已发完' }, '已发货'), true);
+  assert.equal(orderStatusMatches({ status: '已发货', shippingProgress: '已发完' }, undefined), true, '没给状态都算');
 });
 
 test('订单筛选：客户、产品、关键字和状态一起判断', (t) => {

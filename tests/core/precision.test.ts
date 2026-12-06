@@ -11,7 +11,7 @@ import { userError } from '../../modules/core/shared/index.js';
 import { errorMessage } from '../../modules/core/shared/index.js';
 import { z } from 'zod';
 import { flowInput } from '../../modules/flow/shared/index.js';
-import { operationsForFlow, stockItemSchema } from '../../modules/operations/shared/index.js';
+import { operationsSharedForFlow, stockItemSchema } from '../../modules/operations/shared/index.js';
 import { positiveQuantity, quantityText, quantityString, quantityUnits, safeUnits } from '../../modules/core/shared/index.js';
 
 test('不足一分的尾数不静默舍入，必须明确结算规则', () => {
@@ -219,14 +219,14 @@ function taskSchemaCheck(quantity: unknown): string[] {
 }
 
 test('面积计价精确处理 mm、cm 和小数张数，单位不明的不算面积；数量和金额按十进制精确换算', () => {
-  assert.equal(operationsForFlow.sheetArea({ unit: '张', length: 100, width: 80, dimensionUnit: 'cm' }, '100'), '80');
+  assert.equal(operationsSharedForFlow.sheetArea({ unit: '张', length: 100, width: 80, dimensionUnit: 'cm' }, '100'), '80');
   assert.equal(
-    operationsForFlow.sheetArea({ unit: '张', length: 1000, width: 800, dimensionUnit: 'mm' }, '100'),
+    operationsSharedForFlow.sheetArea({ unit: '张', length: 1000, width: 800, dimensionUnit: 'mm' }, '100'),
     '80',
   );
-  assert.equal(operationsForFlow.sheetArea({ unit: '张', length: 100, width: 80, dimensionUnit: null }, '100'), null);
+  assert.equal(operationsSharedForFlow.sheetArea({ unit: '张', length: 100, width: 80, dimensionUnit: null }, '100'), null);
   assert.equal(
-    operationsForFlow.purchaseLineAmount({
+    operationsSharedForFlow.purchaseLineAmount({
       unit: '张',
       length: 100,
       width: 80,
@@ -239,11 +239,11 @@ test('面积计价精确处理 mm、cm 和小数张数，单位不明的不算�
   );
   // 没写计价方式算不出金额，不当成按张或按平方米
   for (const priceBasis of [undefined, null])
-    assert.equal(operationsForFlow.purchaseLineAmount({ unit: '张', quantity: '200', unitPrice: '2.1234', priceBasis }), null, String(priceBasis));
+    assert.equal(operationsSharedForFlow.purchaseLineAmount({ unit: '张', quantity: '200', unitPrice: '2.1234', priceBasis }), null, String(priceBasis));
   assert.equal(quantityUnits('0.125'), 125);
   assert.equal(quantityString(1000000), '1000');
   assert.throws(() => quantityUnits('1.2345'));
-  assert.equal(operationsForFlow.lineMoney('0.125', '1.2345'), '0.1543125');
+  assert.equal(operationsSharedForFlow.lineMoney('0.125', '1.2345'), '0.1543125');
   // 库存品可选的资料空着就是 null
   assert.equal(stockItemSchema.parse({ name: '可选资料空白', kind: 'raw', unit: '张', length: ' ', productId: '' }).length, null);
 });

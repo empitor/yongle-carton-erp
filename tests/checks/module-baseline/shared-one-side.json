@@ -68,8 +68,8 @@
     {"module":"共用-单据流转","file":"modules/flow/shared/index.ts","line":23,"what":"只有前端用 selectedStockUnits"},
     {"module":"共用-单据流转","file":"modules/flow/shared/index.ts","line":27,"what":"只有服务端用 flowSaveMetaSchema"},
     {"module":"共用-单据流转","file":"modules/flow/shared/index.ts","line":33,"what":"只有服务端用 CorrectionDetail"},
-    {"module":"共用-单据流转","file":"modules/flow/shared/index.ts","line":37,"what":"只有前端用 flowForDataManagement"},
-    {"module":"共用-单据流转","file":"modules/flow/shared/index.ts","line":40,"what":"只有前端用 flowForNavigation"},
+    {"module":"共用-单据流转","file":"modules/flow/shared/index.ts","line":36,"what":"只有前端用 flowForDataManagement"},
+    {"module":"共用-单据流转","file":"modules/flow/shared/index.ts","line":39,"what":"只有前端用 flowForNavigation"},
     {"module":"共用-识别","file":"modules/import/shared/index.ts","line":7,"what":"只有前端用 emptyImportMapping"},
     {"module":"共用-识别","file":"modules/import/shared/index.ts","line":13,"what":"只有服务端用 ReceiptResult"},
     {"module":"共用-识别","file":"modules/import/shared/index.ts","line":19,"what":"只有服务端用 doubtColumns"},
@@ -107,7 +107,6 @@
     {"module":"共用-客户产品订单","file":"modules/sales/shared/index.ts","line":17,"what":"只有前端用 nestByFamily"},
     {"module":"共用-客户产品订单","file":"modules/sales/shared/index.ts","line":18,"what":"只有前端用 FamilyProduct"},
     {"module":"共用-客户产品订单","file":"modules/sales/shared/index.ts","line":18,"what":"只有前端用 NestedRow"},
-    {"module":"共用-客户产品订单","file":"modules/sales/shared/index.ts","line":23,"what":"只有服务端用 orderMatches"},
-    {"module":"共用-客户产品订单","file":"modules/sales/shared/index.ts","line":27,"what":"只有服务端用 salesForAssistant"}
+    {"module":"共用-客户产品订单","file":"modules/sales/shared/index.ts","line":23,"what":"只有服务端用 orderMatches"}
   ]
 }

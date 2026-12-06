@@ -43,10 +43,9 @@ export const operationsReads = {
   ledgerMismatches, emptyRawIds,
   changedAdjustments,
 };
-/** 给助手用的（插座 sockets/operations-for-assistant.ts）：订货单的 5 条和盘点出入库的工具、卡片上的记录、流水范围、体检；版本号给数据管理 */
+/** 给助手用的（插座 sockets/operations-for-assistant.ts）：订货单的 5 条和盘点出入库的工具、卡片上的记录、体检 */
 export const operationsForAssistant: OperationsForAssistant = {
-  tools: [...orderBatchTools, ...stockMovementTools], cards: operationsCards, movementScope, namedVersions, numberedVersions, unreadableRecords,
-  negativeStock,
+  tools: [...orderBatchTools, ...stockMovementTools], cards: operationsCards, unreadableRecords, negativeStock,
 };
 /** 交给数据管理服务端的（插座 sockets/operations-for-admin.ts）：助手的 records.* 读库存品、流水、采购单，存供应商、采购单、库存品 */
 export const operationsForAdmin: OperationsForAdmin = {
@@ -54,12 +53,16 @@ export const operationsForAdmin: OperationsForAdmin = {
   entries: (store) => new OperationsService(store),
   movementScope,
   suppliersOfPurchaseLines: (store, lineIds) => suppliersOfPurchaseLines(store.db, lineIds),
+  namedVersions,
+  numberedVersions,
   stockIdsOfParty,
 };
 /** 给单据流转服务端的（插座 sockets/operations-for-flow.ts）：删除连带、引用快照、明细归哪张订单，交给助手的工具读库存 */
 export const operationsForFlow: OperationsForFlow = {
   lineOrderId, movementDeletion, deletionIds, referenceSnapshots, readBatchSchedule,
   stockItems: (store, ids) => new OperationsService(store).views.items(false, ids),
+  stockItem: (store, id) => new OperationsService(store).items(true, id)[0],
+  supplierName: (store, id) => new OperationsService(store).supplierName(id, true),
   stockBatches: (store, stockId, options) => stockItemBatches(store, stockId, options),
   finishedStockOfProduct: (store, productId) => new OperationsService(store).finishedStockOfProduct(productId),
   finishedIdsOfProducts, orderIdsOfProducts,

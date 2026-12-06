@@ -164,6 +164,9 @@ export class AssistantAttachments {
       )
         throw new AppError('附件空间已达上限，请删除不再需要的聊天附件。', 413);
       const id = randomUUID();
+      // 基础检查回的种类、交给模型的方式按助手能存的类型接（attachmentKinds、transfers）：基础多认一种，这里编译不过，
+      // 不等到写库碰上 CHECK 才报
+      const storedKind: z.output<typeof kind> = metadata.kind;
       const stored: z.input<typeof attachmentMetadata> = { transfer: metadata.transfer, width: metadata.width, height: metadata.height };
       this.store.db
         .prepare(
@@ -177,7 +180,7 @@ export class AssistantAttachments {
           name,
           bytes.length,
           metadata.mime,
-          metadata.kind,
+          storedKind,
           sha,
           JSON.stringify(stored),
           bytes,

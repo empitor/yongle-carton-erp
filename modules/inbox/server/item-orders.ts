@@ -5,7 +5,7 @@
  */
 import { deletedRecords, type Store } from '../../core/server/index.js';
 import type { InboxOrderRef } from '../shared/inbox.js';
-import type { InboxImportLinks } from './sockets/inbox-for-assistant.js';
+import type { InboxImportLinks } from './sockets/inbox-needs.js';
 
 /** 订单在归档标记和永久删除墓碑里的记录种类（客户产品订单登记的） */
 const ORDER_ENTITY = 'orders';

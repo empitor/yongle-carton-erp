@@ -10,17 +10,16 @@ import { localAdministratorActor, type Store, type Actor } from '../../modules/c
 import { flowFixture, localAdmin } from '../support/flow-fixture.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
 import { deliverySetup, shift } from '../support/delivery-fixture.js';
-import type { z } from 'zod';
 import type { FlowService } from '../../modules/flow/server/index.js';
-import { flowForAssistant } from '../../modules/flow/shared/index.js';
+import type { FlowApi } from '../../modules/flow/shared/index.js';
 import type { BusinessForm } from '../../modules/documents/shared/index.js';
 import { actor } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 
 const owner = () => localAdministratorActor({ ...actor, role: 'super_admin', superAdminMode: true, superAdminUntil: Date.now() + 3600000 });
-/** 送货更正的一行（deliveryCorrectionPreviewSchema 收的样子） */
-type CorrectionLine = z.input<typeof flowForAssistant.deliveryCorrectionPreviewSchema>['lines'][number];
+/** 送货更正的一行（更正预览接口的正文里送货那一种，只有它带 allowOverdelivery） */
+type CorrectionLine = Extract<FlowApi['POST /flow/:id/correction-preview']['body'], { allowOverdelivery?: unknown }>['lines'][number];
 /** 更正一张已出库的送货单（modules/flow/server/correction/correction.ts），返回替代单 */
 const correct = (f: { store: Store; flow: FlowService }, id: number, lines: CorrectionLine[], who: Actor, extra: Record<string, unknown> = {}) => {
   const v = { expectedVersion: f.flow.get(id).version, reason: '虚构：数量错了', lines, ...extra };

@@ -2,7 +2,7 @@
 // 旧审计（完整视图）对新审计（基本视图）、旧对旧、新对新，列出来的几行都相同，不多出、不少掉这几项。纯数据。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { overviewForAssistant } from '../shared/index.js';
+import { overviewSharedForAssistant } from '../shared/index.js';
 
 const at = '2026-10-01T00:00:00.000Z';
 /** 库存品的基本视图（采购库存现在记进审计的样子） */
@@ -95,7 +95,7 @@ const purchaseFull = (notes: string, version: number) => {
 };
 
 const shown = (module: string, action: string, before: unknown, after: unknown) =>
-  overviewForAssistant.historyView({ module, action, detail: { before, after }, recordId: 7 });
+  overviewSharedForAssistant.historyView({ module, action, detail: { before, after }, recordId: 7 });
 
 test('库存品的修改历史：旧审计（带已安排、可用）对新审计，列出来的和新对新一样，不多出这几项', () => {
   const expected = shown('stock_items', 'update', stockBase('旧备注', 1), stockBase('新备注', 2));

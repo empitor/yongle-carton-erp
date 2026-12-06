@@ -8,7 +8,8 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ArrivalLines } from '../web/DocLines.js';
 import { lineRefs, partyChoices } from '../web/warehouse-list.js';
-import { flowLists, flowForAssistant } from '../shared/index.js';
+import { flowLists } from '../shared/index.js';
+import { matchesFlowStatus } from '../shared/physical-flow.js';
 import { flowStatusChoices } from '../web/flow-words.js';
 import { correctionHead, correctionInput, correctionRows, newCorrectionRow } from '../web/arrival-correction.js';
 
@@ -56,7 +57,7 @@ test('到货、送货列表：待处理只列还要办的，按日期先后；�
   assert.deepEqual(partyChoices(rows), [['c1', '虚构甲'], ['c2', '虚构乙']]);
   assert.deepEqual(ids({ scope: 'all', status: '待送货' }), [2, 3]);
   assert.deepEqual(ids({ scope: 'all', status: '已送达' }), [1]);
-  assert.equal(flowForAssistant.matchesFlowStatus({ status: 'reversed', replacedBy: 9 }, 'arrival', '已更正'), true);
+  assert.equal(matchesFlowStatus({ status: 'reversed', replacedBy: 9 }, 'arrival', '已更正'), true);
   assert.ok(flowStatusChoices.arrival.every((s) => !/计划/.test(s)));
 });
 

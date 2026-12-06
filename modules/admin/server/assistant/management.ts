@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { requireLocalAdministrator } from '../../../core/server/index.js';
-import { lifecycleForAssistant } from '../../../lifecycle/shared/index.js';
+import { lifecycleReads } from '../../../lifecycle/shared/index.js';
 import { lifecycleForAdmin } from '../../../lifecycle/server/index.js';
 import { businessResetSchema, businessResetScope, managementSchemas, workspaceCommandSchema } from '../../shared/index.js';
 import { importStateLabel, type ImportWorkspaceView } from '../../../import/shared/index.js';
@@ -11,6 +11,7 @@ import { recordKinds, recordNames } from '../../../flow/shared/index.js';
 import { rehearse } from '../../../core/server/index.js';
 import { toolKit } from '../../../core/server/index.js';
 import { DataManagementService } from '../data-management-service.js';
+import { assistantCommand } from '../dimension-conversion.js';
 import { BusinessReset } from '../business-reset.js';
 import { manageWorkspaces } from '../workspace-management.js';
 import { requireLocalOrSuperAdmin, type AdminContext, planTool, readTool } from './context.js';
@@ -21,6 +22,8 @@ type ToolPlan = toolKit.ToolPlan;
 const workspaceToolSchema = z.strictObject(workspaceCommandSchema.shape);
 const workspacesSchema = z.union([z.strictObject({ action: z.literal('list'), requestId: uuid.optional() }), workspaceToolSchema]);
 const resetPreviewSchema = z.strictObject({ scope: z.enum(businessResetScope) });
+/** 识别工作区的命令里哪几种动作是删除（原件、识别结果一起删，找不回）：卡片标高风险、写后果；助手的界限也按这一份认 */
+export const workspaceDeletes: readonly z.output<typeof workspaceCommandSchema>['action'][] = ['delete'];
 
 export const managementTools = [
   readTool(
@@ -28,7 +31,7 @@ export const managementTools = [
       name: 'management.delete_preview',
       description:
         '查删除影响：物理删除前用，看要级联删除的、要解除引用的、库存怎么处理。已确认、有库存的也能删；涉及别的独立记录时先把清单给用户看。',
-      schema: lifecycleForAssistant.deletionSelection,
+      schema: lifecycleReads.deletionSelection,
     },
     (ctx, v, who) => lifecycleForAdmin.deletions(ctx.store).preview(v, who),
   ),
@@ -60,7 +63,7 @@ export const managementTools = [
       description:
         '通用改数据：专门的工具做不了时用：一次改多条（items 列出编号和版本，patches 按编号给各自的改动）、改产品或库存品的尺寸单位（dimensionPolicy）。先 management.context 查影响；删除用 records.delete。要建几条互相引用的记录，一条建完拿到编号再建下一条。',
       risk: 'review',
-      schema: managementSchemas.command,
+      schema: assistantCommand,
     },
     {
       build: buildManagement,
@@ -165,7 +168,7 @@ const managementVerbs: Record<z.output<typeof managementSchemas.command>['action
 };
 
 /** 数据管理命令的方案：存的是校验过的命令（改尺寸单位的换算在执行时由 execute 按当时的记录做），试执行一遍得出改后的样子 */
-function buildManagement(ctx: AdminContext, tool: string, command: z.output<typeof managementSchemas.command>, actor: Actor, binding: string): ToolPlan {
+function buildManagement(ctx: AdminContext, tool: string, command: z.output<typeof assistantCommand>, actor: Actor, binding: string): ToolPlan {
   requireLocalAdministrator(actor);
   const service = new DataManagementService(ctx.store);
   const before = service
@@ -209,7 +212,7 @@ function buildWorkspaces(ctx: AdminContext, tool: string, args: z.output<typeof 
   const v = workspaceCommandSchema.parse({ ...args, items: loaded.map(({ i, w }) => ({ id: i.id, revision: i.revision ?? w.revision })) });
   const files = loaded.map(({ i, w }) => ({ id: i.id, fileName: w.fileName, state: workspaceState(w) }));
   // 删除（原件、识别结果一起删，找不回）卡片标成高风险、写明后果
-  const deletes = v.action === 'delete';
+  const deletes = workspaceDeletes.includes(v.action);
   return {
     tool,
     args: v,

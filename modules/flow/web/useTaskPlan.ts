@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { flowInput, type FlowDocView, type ProductionPlanGroup } from '../shared/index.js';
-import { flowForAssistant } from '../shared/index.js';
+import { planProductionForOrders } from '../shared/production-plan.js';
 import { errorMessage, today, userError } from '../../core/shared/index';
 import { emit, useSlots, type BusinessSlotTypes } from '../../core/web/index';
 import { readCatalog, type CatalogLists } from './lookups-api';
@@ -35,7 +35,7 @@ async function loadSource(ids: number[], readRelated: BusinessSlotTypes['ReadRel
   ]);
   // 关联单据读不到的订单按没有在做的任务算（planProductionForOrders 收 null）
   const related = readRelated ? await Promise.all(orders.map((o) => readRelated('orders', o.id).catch(() => null))) : [];
-  const plan = flowForAssistant.planProductionForOrders(orders, related, items);
+  const plan = planProductionForOrders(orders, related, items);
   return { groups: plan.groups, skipped: plan.skipped.map((x) => x.orderNumber + '：' + x.reason), orders, items, products: [] };
 }
 

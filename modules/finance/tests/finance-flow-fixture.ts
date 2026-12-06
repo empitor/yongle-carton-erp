@@ -14,7 +14,7 @@ import { maker, postDrafts, event } from './finance-fixture.js';
 import { receiveLines } from '../../../tests/support/receive-fixture.js';
 import { applyCorrection, previewCorrection } from '../../../tests/support/receive-fixture.js';
 import { documentCorrections } from '../../flow/server/index.js';
-import { operationsForFlow } from '../../operations/shared/index.js';
+import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
 import { flowDocumentRow } from '../../flow/tests/flow-changes-fixture.js';
 
@@ -124,7 +124,7 @@ function documentEdits(f: FlowBase, admin: Actor, newId: () => string) {
     const stored = flowDocumentRow(f.store, id);
     if (!stored) throw new Error('测试数据：没有单据 ' + id);
     const doc = parseStoredJson(pricedLines, stored.document, where);
-    const lines = doc.lines.map((l) => ({ ...l, quantity, amountExact: operationsForFlow.lineMoney(quantity, l.unitPriceExact) }));
+    const lines = doc.lines.map((l) => ({ ...l, quantity, amountExact: operationsSharedForFlow.lineMoney(quantity, l.unitPriceExact) }));
     businessChanges(f.store, admin).rewrite(id, { ...doc, lines });
   };
   return { info, correct, tamperQuantity };

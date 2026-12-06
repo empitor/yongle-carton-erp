@@ -4,7 +4,7 @@ import type { DeskData } from './lookups-api';
 import { RecordKit } from '../../core/web/index';
 import { flowStatusTone as toneForFlowStatus } from './status-tone';
 import { salesParts } from '../../sales/web/index';
-import { operationsForFlow } from '../../operations/shared/index.js';
+import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import { Facts, Hint, Progress, Section, StatusChip, type Tone } from '../../core/web/index';
 import { MaterialsTable, TaskProduction } from './FlowTaskSections';
 import { waitingText } from './task-progress';
@@ -107,7 +107,7 @@ export default function FlowDetails({ doc: d, data, record }: DetailProps) {
       )}
       {flowLists.overdue(d) && (
         <Hint tone="warning">
-          计划 {operationsForFlow.planDate(d)}
+          计划 {operationsSharedForFlow.planDate(d)}
           {d.kind === 'task' ? ' 生产，已经过了还没做完。' : ' 送货，已经过了还没出库。'}
         </Hint>
       )}
@@ -138,7 +138,7 @@ function TaskDetails({ d, data, person }: { d: FlowDocView<'task'>; data: Detail
       <Section title="基本信息">
         <Facts
           items={[
-            { label: '计划生产', value: [operationsForFlow.planDate(d), d.plannedTime].filter(Boolean).join(' ') },
+            { label: '计划生产', value: [operationsSharedForFlow.planDate(d), d.plannedTime].filter(Boolean).join(' ') },
             {
               label: '实际完工',
               value: d.actualCompletionDate || (d.actualStartDate ? d.actualStartDate + ' 开工，还没做完' : '还没开工'),

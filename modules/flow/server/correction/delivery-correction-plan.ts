@@ -2,7 +2,8 @@ import { sales } from '../../../sales/server/index.js';
 import type { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { AppError, isLocalAdministrator } from '../../../core/server/index.js';
-import { correctionCommit, deliveryCorrectionExtraSchema, flowForAssistant, type deliveryCorrectionViewSchema, flowDocNames, keepSnapshot, type CorrectionDetail, type FlowDocument, type FlowDocView } from '../../shared/index.js';
+import { correctionCommit, deliveryCorrectionExtraSchema, type deliveryCorrectionViewSchema, flowDocNames, keepSnapshot, type CorrectionDetail, type FlowDocument, type FlowDocView } from '../../shared/index.js';
+import { deliveryCorrectionPreviewSchema } from '../../shared/flow-correction.js';
 import { sumMoney } from '../../../operations/shared/index.js';
 import { deliverableOrder } from '../../../sales/shared/index.js';
 import { quantityString, quantityUnits, today } from '../../../core/shared/index.js';
@@ -153,8 +154,8 @@ export const deliveryCorrection: CorrectionKind<'delivery', DeliveryInput, Deliv
   kind: 'delivery',
   name: flowDocNames.delivery,
   effective: '已出库送货单',
-  schema: flowForAssistant.deliveryCorrectionPreviewSchema,
-  commit: commitInput(correctionCommit(flowForAssistant.deliveryCorrectionPreviewSchema)),
+  schema: deliveryCorrectionPreviewSchema,
+  commit: commitInput(correctionCommit(deliveryCorrectionPreviewSchema)),
   result: deliveryCorrectionExtraSchema,
   allow: () => {},
   stocked,

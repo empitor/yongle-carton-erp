@@ -6,7 +6,7 @@ import { requireSignedIn } from '../../../core/server/index.js';
 import { rehearse } from '../../../core/server/index.js';
 import {
   MAX_BATCH_PURCHASES, MAX_SCHEDULE_ENTRIES, type batchProgress, type batchRows, arrivalInput,
-  operationsForAssistant,
+  operationsSharedForAssistant,
 } from '../../shared/index.js';
 import type { Store } from '../../../core/server/index.js';
 import { toolKit } from '../../../core/server/index.js';
@@ -33,7 +33,7 @@ const receiveSchema = z.strictObject({
   reference: z.string().trim().max(100).optional(),
   notes: z.string().trim().max(arrivalInput.NOTE_MAX_LENGTH).optional(),
   // 拒收数量必须明确写（没有就是 0），不替用户猜全部合格；入库数量不写就等于合格数
-  rows: z.array(z.strictObject({ row: positive, quantity: quantityText, rejectedQuantity: quantityText, stockedQuantity: quantityText.optional() })).min(1).max(operationsForAssistant.MAX_RECEIVE_ROWS),
+  rows: z.array(z.strictObject({ row: positive, quantity: quantityText, rejectedQuantity: quantityText, stockedQuantity: quantityText.optional() })).min(1).max(operationsSharedForAssistant.MAX_RECEIVE_ROWS),
 });
 
 export const orderBatchTools = [

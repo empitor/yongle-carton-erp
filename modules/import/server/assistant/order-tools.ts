@@ -28,8 +28,6 @@ type WorkflowCard = toolKit.WorkflowCard;
 const [firstField, ...otherFields] = [...new Set([...headerFields, ...lineFields])];
 /** 识别结果字段的中文名（按字段名查，查不到写字段名） */
 const fieldNames: Record<string, string> = fieldLabels;
-/** 收件箱条目的文字在卡片上最多写几个字 */
-const INBOX_TEXT_CHARS = 200;
 /**
  * 给模型看的修改写法：改表头、改明细合成一个对象（set-line 才带 lineId，field 按 op 用表头或明细的字段），
  * 省掉两份重复结构；每条再按识别结果修改的结构校验，接受的写法和原来一样。
@@ -118,7 +116,7 @@ export const orderImportTools = [
         return {
           label: '把收件箱第 ' + a.inboxId + ' 条转进 AI 导入',
           summary: [
-            { label: '收件箱条目', value: item.fileName || String(item.text ?? '').slice(0, INBOX_TEXT_CHARS) || '第 ' + a.inboxId + ' 条' },
+            { label: '收件箱条目', value: item.fileName || item.excerpt || '第 ' + a.inboxId + ' 条' },
             { label: '转成', value: a.recognitionType === 'arrival' ? '到货单（还不识别）' : '客户订单（还不识别）' },
           ],
         };

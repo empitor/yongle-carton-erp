@@ -7,11 +7,17 @@ import { clampPage, pageRows, parsePaging, type Store } from '../../core/server/
 import { today } from '../../core/shared/index.js';
 import { orderListIds, orderListStats, orderSelection, orderSortKeys } from './order-list.js';
 import { customerQuerySchema, salesForOperations, matchesProduct, orderMetrics, orderQuerySchema, productIncomplete, productMetrics, productQuerySchema } from '../shared/index.js';
+import { shippingProgresses } from '../shared/fulfillment.js';
+import { orderViews } from '../shared/order-views.js';
+import { orderInRange, orderStatusMatches } from '../shared/order-filter.js';
 
 /*
  * 客户、产品、订单列表的读取：按请求参数筛选、分页、算统计。
  * 只读，参数是请求的 query，按 modules/sales/shared/record-queries.ts 的规则校验；带不带已归档的由调用方按权限判断好传进来。
  */
+
+/** 订单按发货进度、范围、状态筛的取值和判断，和订单列表同一份（数据管理给助手查记录经插座 salesForAdmin 用） */
+export const orderFilterRules = { shippingProgresses, orderViews, orderStatusMatches, orderInRange };
 
 /** 请求的查询参数（express 给的总是对象）：各字段再按列表的规则校验 */
 export const listFields = (query: unknown) => z.record(z.string(), z.unknown()).parse(query);

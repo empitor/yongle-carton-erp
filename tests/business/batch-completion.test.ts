@@ -8,11 +8,11 @@ import { z } from 'zod';
 import { Store, parseStoredJson } from '../../modules/core/server/index.js';
 import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
 import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
-import { flowActions } from '../../modules/flow/server/index.js';
+import { flowActions, flowForAssistant } from '../../modules/flow/server/index.js';
 import { today } from '../../modules/core/shared/index.js';
 import { AUDIT_SOURCE } from '../../modules/core/shared/index.js';
 import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
-import { flowForAssistant, type FlowDocView } from '../../modules/flow/shared/index.js';
+import type { FlowDocView } from '../../modules/flow/shared/index.js';
 import { AuthManager } from '../../modules/accounts/server/index.js';
 import { startHttp } from '../support/http-fixture.js';
 import { completionFixture as fixture } from '../../modules/flow/tests/completion-fixture.js';
@@ -347,7 +347,8 @@ test('不挂任务的完工和挂任务的同一个规则：废品数要明确�
     const run = (extra: object) => new flowActions.ProductionCompletion(f.store).execute({ ...base, requestId: randomUUID(), ...extra }, actor);
     // 废品数没写：不替人按 0 补（人工和助手同一份结构，助手那份另外要求日期）
     assert.throws(() => run({ untasked: [{ productId, goodQuantity: '2' }] }), /scrapQuantity|废品/);
-    assert.equal(flowForAssistant.assistantProductionCompletionSchema.safeParse({ ...base, untasked: [{ productId, goodQuantity: '2' }] }).success, false);
+    const completion = flowForAssistant.tools.find((t) => t.name === 'flow.propose_production_completion');
+    assert.throws(() => completion?.check({ ...base, untasked: [{ productId, goodQuantity: '2' }] }), z.ZodError);
     assert.throws(() => run({ goodRatePct: 100, untasked: [{ productId, goodQuantity: '2', scrapQuantity: '1' }] }), /良品率与实际良品\/废品数量不一致|100%良品与非零废品数量矛盾/);
     assert.throws(() => run({ goodRatePct: 50, untasked: [{ productId, goodQuantity: '3', scrapQuantity: '1' }] }), /良品率与实际良品\/废品数量不一致（按实际产量为75.00%）/);
     assert.equal(f.flow.list('production').length, 0, '拦下的什么都没写');

@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { Store, localAdministratorActor } from '../../modules/core/server/index.js';
 import { AuthManager } from '../../modules/accounts/server/index.js';
 import { BusinessReset } from '../../modules/admin/tests/admin-services-fixture.js';
-import { lifecycleForAssistant } from '../../modules/lifecycle/shared/index.js';
+import { lifecycleReads } from '../../modules/lifecycle/shared/index.js';
 import { saveDoc } from '../support/receive-fixture.js';
 import { startHttp } from '../support/http-fixture.js';
 import '../support/delete-fixture.js';
@@ -18,7 +18,7 @@ import { movementRows, revisionRows, stockItemRow } from '../../modules/operatio
 import { productRows } from '../../modules/sales/tests/sales-support-fixture.js';
 
 /** 删除预览的回答里测试要看的几项（影响清单按共用结构读） */
-const previewAnswer = z.looseObject({ digest: z.string(), inventoryChoice: z.number(), impact: z.array(lifecycleForAssistant.impactRowSchema) });
+const previewAnswer = z.looseObject({ digest: z.string(), inventoryChoice: z.number(), impact: z.array(lifecycleReads.impactRowSchema) });
 
 /** 起一个不在本机管理（要进超级管理员模式）的服务；post 要求 200 并交回正文 */
 async function deletionServer() {

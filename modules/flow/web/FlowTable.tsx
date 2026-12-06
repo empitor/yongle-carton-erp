@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { operationsForFlow } from '../../operations/shared/index.js';
+import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import { flowLists, type FlowDocView, type FlowKind } from '../shared/index.js';
 import '../../sales/shared/index.js';
 import { fieldRegistry, FINISHED_UNIT, RAW_UNIT, finishedUnit } from '../../core/shared/index';
@@ -84,7 +84,7 @@ function flowCols(
       key: 'date',
       label: planned ? '计划日期' : '日期',
       priority: kind === 'delivery' ? 'mid' : undefined,
-      render: (r) => (planned ? operationsForFlow.planDate(r) : r.date),
+      render: (r) => (planned ? operationsSharedForFlow.planDate(r) : r.date),
     },
     ...(planned
       ? [

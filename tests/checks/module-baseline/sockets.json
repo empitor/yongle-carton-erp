@@ -76,7 +76,7 @@
     {"module":"单据流转","file":"modules/flow/server/arrival/returns.ts","line":8,"what":"用了 采购库存 的 operationsReads，不是插座"},
     {"module":"单据流转","file":"modules/flow/server/arrival/returns.ts","line":8,"what":"用了 采购库存 的 OperationsService，不是插座"},
     {"module":"单据流转","file":"modules/flow/server/arrival/returns.ts","line":8,"what":"用了 采购库存 的 stockLedger，不是插座"},
-    {"module":"单据流转","file":"modules/flow/server/correction/arrival-correction.ts","line":5,"what":"用了 采购库存 的 stockLedger，不是插座"},
+    {"module":"单据流转","file":"modules/flow/server/correction/arrival-correction.ts","line":6,"what":"用了 采购库存 的 stockLedger，不是插座"},
     {"module":"单据流转","file":"modules/flow/server/correction/delivery-correction-lines.ts","line":3,"what":"用了 客户产品订单 的 salesReads，不是插座"},
     {"module":"单据流转","file":"modules/flow/server/correction/delivery-correction-plan.ts","line":1,"what":"用了 客户产品订单 的 sales，不是插座"},
     {"module":"单据流转","file":"modules/flow/server/correction/production-correction-plan.ts","line":1,"what":"用了 客户产品订单 的 sales，不是插座"},

@@ -18,7 +18,7 @@ import '../../modules/flow/server/index.js';
 import { recordContext } from '../../modules/overview/tests/overview-reads-fixture.js';
 import { orderSchema } from '../../modules/sales/shared/index.js';
 import { AUDIT_SOURCE } from '../../modules/core/shared/index.js';
-import { overviewForAssistant } from '../../modules/overview/shared/index.js';
+import { overviewSharedForAssistant } from '../../modules/overview/shared/index.js';
 import { arrivalAssistantFixture } from '../support/arrival-assistant-fixture.js';
 import { startHttp, stateActor } from '../support/http-fixture.js';
 import { fixture } from '../support/maintenance-fixture.js';
@@ -220,8 +220,8 @@ test('数据管理只改已生效单据的说明（备注、操作人、地址�
     assert.equal(f.ops.movements().length, before);
     const history = recordContext(f.store, 'production', production.id, superActor()).history;
     const labeled = history.filter((e) => e.sourceLabel === '数据管理');
-    assert.deepEqual(labeled.map((e) => overviewForAssistant.historyActionName(e.action)), ['修改', '编辑说明'], '数据管理记的和说明编辑自己记的都在，来源都是数据管理');
-    for (const e of history) assert.doesNotMatch(overviewForAssistant.historyActionName(e.action), /数据管理/, e.action);
+    assert.deepEqual(labeled.map((e) => overviewSharedForAssistant.historyActionName(e.action)), ['修改', '编辑说明'], '数据管理记的和说明编辑自己记的都在，来源都是数据管理');
+    for (const e of history) assert.doesNotMatch(overviewSharedForAssistant.historyActionName(e.action), /数据管理/, e.action);
     const raw = f.ops.items().find((s) => s.id === f.raw.id);
     assert.ok(raw);
     assert.throws(

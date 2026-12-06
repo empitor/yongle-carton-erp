@@ -2,7 +2,7 @@ import { sales } from '../../../sales/server/index.js';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { canEnterSuperMode, requireSuperModeFor } from '../../../core/server/index.js';
 import { quantityUnits, quantityString } from '../../../core/shared/index.js';
-import { salesForFlow, effectiveOrder, type Order } from '../../../sales/shared/index.js';
+import { salesSharedForFlow, effectiveOrder, type Order } from '../../../sales/shared/index.js';
 import { flowForOverview, type FlowDocView, type FlowDocument } from '../../shared/index.js';
 import { deliverySites } from '../../shared/delivery-plan.js';
 import { fail, type DeliveryLine, type LineCheck } from '../documents/base.js';
@@ -53,7 +53,7 @@ function deliveryCustomer(store: Store, id: number, includeArchived: boolean) {
 /** 保存待送货单、换客户时取当前档案的厂区资料。 */
 export function deliveryDestination(store: Store, input: Pick<Delivery, 'customerId' | 'siteId'>, includeArchived: boolean) {
   const { sites } = deliveryCustomer(store, input.customerId, includeArchived);
-  if (input.siteId === null) return deliverySites.snapshot(salesForFlow.defaultCustomerSite(sites));
+  if (input.siteId === null) return deliverySites.snapshot(salesSharedForFlow.defaultCustomerSite(sites));
   const site = sites.find((s) => s.id === input.siteId) ?? fail('所选收货厂区不属于这个客户。', 400);
   return deliverySites.snapshot(site);
 }

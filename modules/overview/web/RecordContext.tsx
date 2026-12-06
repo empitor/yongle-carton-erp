@@ -5,7 +5,7 @@ import { readRecordContext } from './overview-api';
 import { type WorkbenchApi } from '../shared/index.js';
 import { EditorFooter, FormMessage } from '../../core/web/index';
 import { Facts, Hint, Section, StatusChip } from '../../core/web/index';
-import { overviewForAssistant, type HistoryRefs } from '../shared/index.js';
+import { overviewSharedForAssistant, type HistoryRefs } from '../shared/index.js';
 import { flowDocuments } from '../../flow/web/index';
 import { operationsParts } from '../../operations/web/index';
 import { salesForOverview } from '../../sales/web/index';
@@ -61,7 +61,7 @@ function RelatedList({ related }: { related: RelatedRecord[] }) {
 
 /** 一条修改改了什么：一项一行“字段：改之前 → 改之后”，排版在 modules/overview/shared/record-history.ts，不显示原始数据 */
 function HistoryChanges({ module, id, entry, refs }: { module: string; id: number; entry: HistoryEntry; refs: HistoryRefs }) {
-  const view = overviewForAssistant.historyView({ module, action: entry.action, detail: entry.detail, recordId: id }, refs);
+  const view = overviewSharedForAssistant.historyView({ module, action: entry.action, detail: entry.detail, recordId: id }, refs);
   // 同一个字段名的几行（明细逐行改了几处）并成一项，一行一处
   const groups: { label: string; values: string[] }[] = [];
   for (const item of view.items) {
@@ -107,7 +107,7 @@ export function HistoryList({
         <li key={i}>
           <div>
             {/* 没登记中文名的动作不把英文代码露给用户 */}
-            <strong>{overviewForAssistant.historyActionName(r.action)}</strong>
+            <strong>{overviewSharedForAssistant.historyActionName(r.action)}</strong>
             <span>{r.actorName}</span>
             <StatusChip>{r.sourceLabel}</StatusChip>
             <small>{beijingTime(r.at)}</small>

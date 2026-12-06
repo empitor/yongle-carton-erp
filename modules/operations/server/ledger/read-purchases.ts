@@ -2,7 +2,7 @@ import { rows } from '../../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { purchaseBusinessStatuses } from '../../shared/index.js';
-import { operationsForFlow } from '../../shared/index.js';
+import { operationsSharedForFlow } from '../../shared/index.js';
 import { quantityString } from '../../../core/shared/index.js';
 import { count, many, type Store } from '../../../core/server/index.js';
 import { readPurchaseLineDocument } from './ledger.js';
@@ -17,7 +17,7 @@ type PurchaseLineFact = {
   purchaseNumber: string;
   quantityUnits: number;
   item: ReturnType<typeof readPurchaseLineDocument>;
-  amount: ReturnType<typeof operationsForFlow.purchaseLineAmount>;
+  amount: ReturnType<typeof operationsSharedForFlow.purchaseLineAmount>;
 };
 
 export function purchaseLines(db: DatabaseSync, ids: readonly number[]): Map<number, PurchaseLineFact> {
@@ -30,7 +30,7 @@ export function purchaseLines(db: DatabaseSync, ids: readonly number[]): Map<num
   );
   return new Map(found.map((line) => {
     const item = readPurchaseLineDocument(line.document, line.id);
-    const amount = operationsForFlow.purchaseLineAmount({ ...item, quantity: quantityString(line.quantity_units) });
+    const amount = operationsSharedForFlow.purchaseLineAmount({ ...item, quantity: quantityString(line.quantity_units) });
     return [line.id, { purchaseId: line.purchase_id, purchaseNumber: line.number, quantityUnits: line.quantity_units, item, amount }];
   }));
 }

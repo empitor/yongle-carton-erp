@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { documentInput } from '../server/rules/validate.js';
 import { arrivalDraftIssues } from '../shared/arrival-draft.js';
-import { flowForAssistant } from '../shared/index.js';
+import { arrivalCorrectionPreviewSchema } from '../shared/flow-correction.js';
 import { purchaseSchema } from '../../operations/shared/index.js';
 
 const arrival = (unitPrice: unknown) => ({
@@ -37,7 +37,7 @@ test('和采购明细同一个口径：只填空格都当没写', () => {
 });
 
 test('更正到货：单价只填空格是“没有单价”，不写是沿用原单', () => {
-  const lines = flowForAssistant.arrivalCorrectionPreviewSchema.parse({
+  const lines = arrivalCorrectionPreviewSchema.parse({
     expectedVersion: 1, reason: '虚构更正', lines: [{ index: 0, quantity: '5', unitPrice: '  ' }, { index: 1, quantity: '6' }],
   }).lines;
   assert.equal(lines[0].unitPrice, null);

@@ -19,11 +19,11 @@ import { startHttp, userList } from '../../../tests/support/http-fixture.js';
 import { HashQueue } from '../server/hash-queue.js';
 import { hashGate } from './hash-gate.js';
 import { customerSchema, orderSchema } from '../../sales/shared/index.js';
-import { lifecycleForAssistant } from '../../lifecycle/shared/index.js';
+import { lifecycleReads } from '../../lifecycle/shared/index.js';
 const password = 'Fictional-admin-password-123';
 
 /** 删除预览的回答：成功时有范围摘要和影响清单，被拒时只有提示，两项都没有 */
-const previewAnswer = z.object({ digest: z.string(), impact: z.array(lifecycleForAssistant.impactRowSchema) }).partial();
+const previewAnswer = z.object({ digest: z.string(), impact: z.array(lifecycleReads.impactRowSchema) }).partial();
 /** 归档、恢复（/<记录>/batch）回答里第一条成没成 */
 const batchAnswer = z.object({ results: z.array(z.object({ success: z.boolean() })).nonempty() });
 const firstSucceeded = async (r: Response) => batchAnswer.parse(await r.json()).results[0].success;

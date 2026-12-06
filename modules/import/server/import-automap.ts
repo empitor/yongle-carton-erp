@@ -3,7 +3,7 @@ import type { Store } from '../../core/server/index.js';
 import { AppError } from '../../core/server/index.js';
 import type { ImportMapping, OrderDraft } from '../shared/index.js';
 import { blocksNewProduct, productCandidatesForLine } from '../shared/index.js';
-import { salesForImport, productsForCustomer, type Product } from '../../sales/shared/index.js';
+import { salesSharedForImport, productsForCustomer, type Product } from '../../sales/shared/index.js';
 import { resolveImportCustomer } from './customer-resolution.js';
 import { productFieldsFromDraft } from './product-input.js';
 
@@ -13,8 +13,8 @@ import { productFieldsFromDraft } from './product-input.js';
  */
 
 /** 产品身份键：名称、尺寸、材质、楞型、要求、料号都一样才算同一个 */
-export const productKey = (p: Parameters<typeof salesForImport.productIdentityParts>[0]) =>
-  createHash('sha256').update(JSON.stringify(salesForImport.productIdentityParts(p))).digest('hex');
+export const productKey = (p: Parameters<typeof salesSharedForImport.productIdentityParts>[0]) =>
+  createHash('sha256').update(JSON.stringify(salesSharedForImport.productIdentityParts(p))).digest('hex');
 
 /** 客户没选（或选了新建）时按名字自动对应：唯一对上就用已有档案；有相近的又没选就停下问 */
 export function autoMapCustomer(store: Store, mapping: ImportMapping, name: string) {
@@ -45,7 +45,7 @@ function definitionOf(line: OrderDraft['lines'][number]) {
   }
   if (
     definition.dimensionUnit === 'cm' &&
-    [definition.length, definition.width, definition.height].some((n) => n !== null && n > salesForImport.MAX_CM_DIMENSION)
+    [definition.length, definition.width, definition.height].some((n) => n !== null && n > salesSharedForImport.MAX_CM_DIMENSION)
   )
     throw new AppError('产品“' + definition.name + '”厘米尺寸超过1000cm，请修正数值或单位。');
   return definition;
@@ -53,7 +53,7 @@ function definitionOf(line: OrderDraft['lines'][number]) {
 
 /**
  * 按批导入（页面批量导入窗和助手按批导入都走这里）：同一批前面几份刚建的产品（batch）里，
- * 和这一行算同一个产品（salesForImport.sameProductInBatch）、归属合得上的只有一个，就直接用它，没选和选了新建的都改成它。
+ * 和这一行算同一个产品（salesSharedForImport.sameProductInBatch）、归属合得上的只有一个，就直接用它，没选和选了新建的都改成它。
  * 这批之前就有的产品不在 batch 里，照旧按候选问人。改了返回 true。
  */
 export function reuseBatchProducts(draft: OrderDraft, mapping: ImportMapping, batch: Product[], customerId: number | null) {
@@ -62,7 +62,7 @@ export function reuseBatchProducts(draft: OrderDraft, mapping: ImportMapping, ba
   for (const l of draft.lines) {
     if (mapping.products[l.id]?.mode === 'existing') continue;
     const definition = definitionOf(l);
-    const same = eligible.filter((p) => salesForImport.sameProductInBatch(p, definition));
+    const same = eligible.filter((p) => salesSharedForImport.sameProductInBatch(p, definition));
     if (same.length !== 1) continue;
     mapping.products[l.id] = { mode: 'existing', id: same[0].id, version: same[0].version };
     changed = true;
@@ -86,8 +86,8 @@ export function autoMapProducts(
     const definition = definitionOf(l);
     const choice = mapping.products[l.id] ?? { mode: 'pending' };
     const exactProducts = () =>
-      salesForImport.hasCompleteProductIdentity(definition)
-        ? eligible.filter((p) => salesForImport.hasCompleteProductIdentity(p) && productKey(p) === productKey(definition))
+      salesSharedForImport.hasCompleteProductIdentity(definition)
+        ? eligible.filter((p) => salesSharedForImport.hasCompleteProductIdentity(p) && productKey(p) === productKey(definition))
         : [];
     if (choice.mode !== 'pending') continue;
     const exact = exactProducts(),

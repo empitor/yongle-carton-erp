@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { storedDocument } from '../server/documents/read.js';
 import { viewAs } from '../../../tests/support/read-result.js';
-import { operationsForFlow } from '../../operations/shared/index.js';
+import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import { fixture } from '../../../tests/support/maintenance-fixture.js';
 import { saveDoc } from '../../../tests/support/receive-fixture.js';
 import { assertSnapshots, correct, markSnapshots } from './snapshot-fixture.js';
@@ -56,7 +56,7 @@ test('更正送货单：沿用的行品名、规格、单价、税率、材质�
     const id = correct(f.store, d.id, { expectedVersion: f.flow.get(d.id).version, reason, lines: [{ index: 0, quantity: '80' }] }, f.who);
     const after = storedDocument(f.store, id, 'delivery');
     assertSnapshots(after, { lines: { 0: ['amountExact'] } });
-    assert.equal(after.lines[0].amountExact, operationsForFlow.lineMoney('80', after.lines[0].unitPriceExact ?? null));
+    assert.equal(after.lines[0].amountExact, operationsSharedForFlow.lineMoney('80', after.lines[0].unitPriceExact ?? null));
   } finally {
     f.store.close();
   }

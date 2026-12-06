@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { FlowDocView, FlowKind } from '../shared/index.js';
-import { operationsForFlow } from '../../operations/shared/index.js';
+import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import { DEFAULT_PAGE_SIZE, pageHref, pageIdOf, pageParams, today } from '../../core/shared/index';
 import { isPhoneNow, RecordKit, useBusinessRevision, useLoad, useResettingPage } from '../../core/web/index';
 import { readFlowPage, readProductionBoard, type FlowPageQuery } from './flow-api';
@@ -53,7 +53,7 @@ const routeScope = (route: FlowRoute, routeDate: string, kind: FlowKind): FlowSc
 /** 这一天所在那一周的周一（排产板按周看） */
 export function mondayOf(date: string) {
   const day = new Date(date + 'T00:00:00Z').getUTCDay();
-  return operationsForFlow.shiftDate(date, -((day + 6) % 7));
+  return operationsSharedForFlow.shiftDate(date, -((day + 6) % 7));
 }
 
 /** 还没读到时的空列表（同一个，免得每次渲染都像换了一份） */
@@ -73,7 +73,7 @@ function useFlowRows(o: { kind: FlowKind; filters: FlowFilter; showBoard: boolea
   const query = pageQuery(o.kind, o.filters, page);
   const list = useLoad(
     o.dialogOnly ? null : JSON.stringify(o.showBoard ? ['board', week] : query),
-    () => (o.showBoard ? readProductionBoard(week, operationsForFlow.shiftDate(week, 6)) : readFlowPage(query)),
+    () => (o.showBoard ? readProductionBoard(week, operationsSharedForFlow.shiftDate(week, 6)) : readFlowPage(query)),
     revision,
     RecordKit.READ_WAIT_MS,
   );

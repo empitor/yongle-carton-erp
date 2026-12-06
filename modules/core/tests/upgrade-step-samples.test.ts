@@ -25,7 +25,7 @@ import { test } from 'node:test';
 import { z } from 'zod';
 import { upgradeSchema, upgradeSteps, type UpgradeStep } from '../schema/index.js';
 import { openVersionedSqlite, type VersionedSqliteSpec } from '../server/index.js';
-import { salesForAssistant, orderTaxModes, orderTaxSnapshot } from '../../sales/shared/index.js';
+import { customerSchema, orderTaxModes, orderTaxSnapshot } from '../../sales/shared/index.js';
 import { looseKey, percentFromTaxRateBp, readTaxRate } from '../shared/index.js';
 import { legacyTaxMode } from '../../finance/shared/index.js';
 import { rowsOf, versions } from '../../../tests/support/schema-fixture.js';
@@ -33,6 +33,8 @@ import { CONFIG_BASELINE_DIRECTORY, configDatabases, configDbKeys } from '../../
 import { configWorkspace, notesBaseline, notesSpec, quietLog, runSql } from '../../../tests/support/config-db-fixture.js';
 
 const SAMPLE_DIR = 'tests/fixtures/upgrade-samples';
+/** 收货厂区一行的校验（客户结构里 sites 的一项） */
+const siteSchema = customerSchema.shape.sites.unwrap().element;
 const SNAPSHOT_FILE = 'tests/fixtures/schema-v20.sql';
 const SAMPLE_NAME = /^v([1-9]\d*)\.json$/;
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -208,7 +210,7 @@ function validSites(db: DatabaseSync) {
   const sites = rowsOf(db, 'customer_sites');
   for (const s of sites) {
     const site = { name: s.name, contact: s.contact, phone: s.phone, address: s.address, isDefault: s.is_default === 1, notes: s.notes };
-    assert.deepEqual(salesForAssistant.customerSiteInputSchema.parse(site), site, '厂区 ' + s.id);
+    assert.deepEqual(siteSchema.parse(site), site, '厂区 ' + s.id);
   }
   const keys = sites.map((s) => s.customer_id + ' ' + looseKey(String(s.name)));
   assert.equal(new Set(keys).size, keys.length, '同一客户有重名厂区');
@@ -260,7 +262,7 @@ test('第 25 步判超长：去首尾空白后按 JS 字符串长度（四字节
     cases.forEach(([contact, phone, address, attached], i) => {
       const fits = [contact, phone, address].every((v, k) => !v.includes('\u0000') && v.trim().length <= [60, 50, 300][k]);
       assert.equal(attached, fits, '第 ' + (i + 1) + ' 张');
-      if (attached) assert.ok(salesForAssistant.customerSiteInputSchema.safeParse({ name: '虚构厂区', contact, phone, address }).success, '第 ' + (i + 1) + ' 张');
+      if (attached) assert.ok(siteSchema.safeParse({ name: '虚构厂区', contact, phone, address }).success, '第 ' + (i + 1) + ' 张');
     });
     assert.equal(validSites(db).length, 1 + cases.filter((c) => c[3]).length);
   } finally {

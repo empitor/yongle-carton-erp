@@ -3,6 +3,7 @@
 // 版本号、人能改的字段。助手的卡片内核按 kind 找到它们来写卡片。
 import type { Store, toolKit } from '../../../core/server/index.js';
 import { fieldRegistry, isRecord } from '../../../core/shared/index.js';
+import { operationsForFlow } from '../../../operations/server/index.js';
 import { salesForFlow } from '../../../sales/server/index.js';
 import { arrivalSchema, deliverySchema, flowDocNames, flowEntity, productionSchema, taskSchema, type FlowKind } from '../../shared/index.js';
 import { PurchaseReturns } from '../arrival/returns.js';
@@ -23,19 +24,17 @@ const partyOf = (row: Row) => row.customerName || row.supplierName || '';
 
 /** 单据上带上客户、供应商的名称，卡片第一行写“送货单 SH-…（客户乙）” */
 function documentRow(store: Store, id: number): Row {
-  const flow = new FlowService(store),
-    doc = flow.get(id);
+  const doc = new FlowService(store).get(id);
   return {
     ...doc,
     customerName: doc.kind === 'delivery' ? doc.customerName || salesForFlow.customers(store, [doc.customerId])[0]?.name : undefined,
-    supplierName: doc.kind === 'arrival' ? doc.supplierName || flow.ops.supplierName(doc.supplierId, true) : undefined,
+    supplierName: doc.kind === 'arrival' ? doc.supplierName || operationsForFlow.supplierName(store, doc.supplierId) : undefined,
   };
 }
 
 /** 按编号读库存品的名称、单位（含归档的）；不是编号是 undefined */
 function stockReader(store: Store) {
-  const ops = new FlowService(store).ops;
-  return (id: unknown) => (typeof id === 'number' ? ops.items(true, id)[0] : undefined);
+  return (id: unknown) => (typeof id === 'number' ? operationsForFlow.stockItem(store, id) : undefined);
 }
 type StockOf = ReturnType<typeof stockReader>;
 /** 一行明细的品名：产品名、实物名、行上的名称，都没有就按库存品 */

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { operationsForFlow, batchRowKey, batchRows, dueSegments, purchaseLinesOf, type BatchSourceLine } from '../shared/index.js';
+import { operationsSharedForFlow, batchRowKey, batchRows, dueSegments, purchaseLinesOf, type BatchSourceLine } from '../shared/index.js';
 import { scheduleView } from '../shared/order-batch.js';
 
 /** 合并依据（JSON 文字）拆回各段：名称、规格、尺寸、材质、楞型、单位、计价方式、单价 */
@@ -122,18 +122,18 @@ test('登记到货按采购单先后分到各条明细，不合格也按顺序�
     line({ id: 1, purchaseId: 1, quantityUnits: 1000_000, receivedUnits: 400_000 }),
     line({ id: 2, purchaseId: 2, purchaseOrderDate: '2026-11-02', quantityUnits: 500_000 }),
   ]);
-  assert.deepEqual(operationsForFlow.allocateReceipt(rows, [{ key: rows[0].key, quantityUnits: 800_000, rejectedUnits: 700_000 }]), [
+  assert.deepEqual(operationsSharedForFlow.allocateReceipt(rows, [{ key: rows[0].key, quantityUnits: 800_000, rejectedUnits: 700_000 }]), [
     { lineId: 1, purchaseId: 1, quantityUnits: 600_000, rejectedUnits: 600_000, stockedUnits: 0 },
     { lineId: 2, purchaseId: 2, quantityUnits: 200_000, rejectedUnits: 100_000, stockedUnits: 100_000 },
   ]);
-  assert.throws(() => operationsForFlow.allocateReceipt(rows, [{ key: rows[0].key, quantityUnits: 1200_000, rejectedUnits: 0 }]), /比还没到的/);
+  assert.throws(() => operationsSharedForFlow.allocateReceipt(rows, [{ key: rows[0].key, quantityUnits: 1200_000, rejectedUnits: 0 }]), /比还没到的/);
   // 合格了没全部入库：少入的数按同样顺序从各条的合格数里扣
-  assert.deepEqual(operationsForFlow.allocateReceipt(rows, [{ key: rows[0].key, quantityUnits: 800_000, rejectedUnits: 100_000, stockedUnits: 300_000 }]), [
+  assert.deepEqual(operationsSharedForFlow.allocateReceipt(rows, [{ key: rows[0].key, quantityUnits: 800_000, rejectedUnits: 100_000, stockedUnits: 300_000 }]), [
     { lineId: 1, purchaseId: 1, quantityUnits: 600_000, rejectedUnits: 100_000, stockedUnits: 100_000 },
     { lineId: 2, purchaseId: 2, quantityUnits: 200_000, rejectedUnits: 0, stockedUnits: 200_000 },
   ]);
   assert.throws(
-    () => operationsForFlow.allocateReceipt(rows, [{ key: rows[0].key, quantityUnits: 800_000, rejectedUnits: 100_000, stockedUnits: 800_000 }]),
+    () => operationsSharedForFlow.allocateReceipt(rows, [{ key: rows[0].key, quantityUnits: 800_000, rejectedUnits: 100_000, stockedUnits: 800_000 }]),
     /入库数量不能超过验收合格数量/,
   );
 });

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { Store, InputError, ConflictError, many, notFound, one, onceByRequest, operationRequest } from '../../core/server/index.js';
 import { fileRow, itemRow, itemView, listInbox } from './item-list.js';
 import { inboxOrders } from './item-orders.js';
-import type { InboxAccounts, InboxImportLinks, InboxOrderTarget } from './sockets/inbox-for-assistant.js';
+import type { InboxAccounts, InboxImportLinks, InboxOrderTarget } from './sockets/inbox-needs.js';
 import { storeIncoming } from './incoming.js';
 import type { Actor } from '../../core/server/index.js';
 import { audit, inSavepoint, requirePermission } from '../../core/server/index.js';
@@ -44,7 +44,7 @@ function notPendingReason(row: ItemRow) {
 /** 处理人的账号删掉了：名字这样写（和账号模块的登录记录同一个说法） */
 const DELETED_ACCOUNT = '已删除的账号';
 /**
- * 收件箱的读写（页面的路由、助手、数据管理都用它）。records 是识别导入的导入记录读法（item-orders.ts 的 InboxImportLinks），
+ * 收件箱的读写（页面的路由、助手、数据管理都用它）。records 是识别导入的导入记录读法（sockets/inbox-needs.ts 的 InboxImportLinks），
  * 必须给：转订单（AI）导入出的订单靠它查，哪个入口读到的收件 order 都一样。
  * accounts 是账号的读法，也必须给：处理人的编号在这里换成名字，哪个入口读到的处理人都是名字。
  */

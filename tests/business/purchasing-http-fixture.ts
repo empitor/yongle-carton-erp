@@ -6,9 +6,9 @@ import { z } from 'zod';
 import { Store } from '../../modules/core/server/index.js';
 import { OperationsService } from '../../modules/operations/server/index.js';
 import '../../modules/flow/server/index.js';
-import { batchRowKey, operationsForFlow, purchaseViewSchema, stockItemViewSchema, type PurchaseView } from '../../modules/operations/shared/index.js';
+import { batchRowKey, operationsSharedForFlow, purchaseViewSchema, stockItemViewSchema, type PurchaseView } from '../../modules/operations/shared/index.js';
 import { flowViewSchema } from '../../modules/flow/shared/index.js';
-import { lifecycleForAssistant } from '../../modules/lifecycle/shared/index.js';
+import { lifecycleReads } from '../../modules/lifecycle/shared/index.js';
 import { startHttp } from '../support/http-fixture.js';
 import { readAs } from '../support/read-result.js';
 import { addAccount } from '../../modules/accounts/tests/accounts-support-fixture.js';
@@ -129,7 +129,7 @@ function purchasing(req: Req, good: Good, base: { supplier: { id: number }; orde
     reference = 'DN-' + randomUUID(),
     patch: { items?: { lineId: number; quantity: string }[] } = {},
   ): Promise<[string, unknown]> => {
-    const batch = operationsForFlow.orderBatchViewSchema.parse(await json(await req('/order-batches/by-purchase/' + p.id)));
+    const batch = operationsSharedForFlow.orderBatchViewSchema.parse(await json(await req('/order-batches/by-purchase/' + p.id)));
     const items = patch.items ?? [{ lineId: p.lines[0].id, quantity: qty }];
     return [
       '/order-batches/' + batch.id + '/receive',
@@ -173,7 +173,7 @@ function records(good: Good) {
     arrivalRecords: async (purchaseId: number) =>
       z.array(z.unknown()).parse(await good('/flow/arrival-records?purchaseId=' + purchaseId)),
     previewDeletion: async (selection: unknown) =>
-      readAs(await good('/deletions/preview', selection), { digest: z.string(), impact: z.array(lifecycleForAssistant.impactRowSchema) }),
+      readAs(await good('/deletions/preview', selection), { digest: z.string(), impact: z.array(lifecycleReads.impactRowSchema) }),
     /** 批量归档、恢复，回逐条的结果 */
     batch: async (entity: string, row: Row | Row[], action = 'archive') =>
       readAs(

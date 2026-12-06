@@ -1,4 +1,4 @@
-import { operationsForFlow } from '../../operations/shared/index.js';
+import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import { type MaybeText, type SpecFields } from '../../sales/shared/index.js';
 import { amountText, priceText, specLine } from '../../operations/shared/index.js';
 import { fieldRegistry, fieldTitle, finishedUnit, pageHref } from '../../core/shared/index';
@@ -65,7 +65,7 @@ type PricedArrivalLine = Pick<ArrivalLineRow, 'item' | 'quantity' | 'unitPrice' 
 /** 一行纸板的面积（m²）：尺寸或单位不知道时没有；数量还不是合法的数（正在填、核对前人填的）也没有 */
 export function lineArea(l: PricedArrivalLine) {
   try {
-    return operationsForFlow.sheetArea(l.item, l.quantity);
+    return operationsSharedForFlow.sheetArea(l.item, l.quantity);
   } catch {
     return null;
   }
@@ -73,7 +73,7 @@ export function lineArea(l: PricedArrivalLine) {
 /** 一行纸板按单价和计价方式算的金额：缺单价、计价方式，或数不合法时没有 */
 export function lineAmount(l: PricedArrivalLine) {
   try {
-    return operationsForFlow.purchaseLineAmount({ ...l.item, quantity: l.quantity, unitPrice: l.unitPrice, priceBasis: l.priceBasis });
+    return operationsSharedForFlow.purchaseLineAmount({ ...l.item, quantity: l.quantity, unitPrice: l.unitPrice, priceBasis: l.priceBasis });
   } catch {
     return null;
   }

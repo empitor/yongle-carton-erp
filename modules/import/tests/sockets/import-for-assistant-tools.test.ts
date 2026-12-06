@@ -104,7 +104,10 @@ test('收件箱转进来：卡片按收件箱给的条目写，点了才转（�
     assert.equal(attached.task.state, 'uploaded', '转进来还不识别');
     assert.equal(importForAssistant.ownTask(s.conversation()), true);
     const noFile = await s.card('order_import.from_inbox', { inboxId: 2, expectedVersion: 1 });
-    assert.deepEqual(noFile.summary?.[0], { label: '收件箱条目', value: '虚构收件文字' }, '没有文件名写文字');
+    assert.deepEqual(noFile.summary?.[0], { label: '收件箱条目', value: '虚构收件文字' }, '没有文件名写收件箱截好的文字');
+    s.services.fromInbox.item = () => ({ fileName: null, excerpt: '长'.repeat(300) });
+    const long = await s.card('order_import.from_inbox', { inboxId: 3, expectedVersion: 1 });
+    assert.equal(long.summary?.[0]?.value, '长'.repeat(300), '截多少归收件箱，识别导入不另截');
   } finally {
     s.close();
   }

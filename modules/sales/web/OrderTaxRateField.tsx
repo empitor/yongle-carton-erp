@@ -1,5 +1,5 @@
 import { fieldTitle, fieldRegistry, MAX_TAX_PERCENT, TAX_PERCENT_STEP } from '../../core/shared/index';
-import { salesForImport } from '../shared/index.js';
+import { salesSharedForImport } from '../shared/index.js';
 import { FormField } from '../../core/web/index';
 
 export default function OrderTaxRateField({ line, tax, change }: {
@@ -11,7 +11,7 @@ export default function OrderTaxRateField({ line, tax, change }: {
   const place = line === undefined ? undefined : { record: 'orders', parent: 'lines' };
   const name = fieldTitle('taxRate', place);
   return (
-    <FormField label={name} hint={salesForImport.orderTaxRateHint(tax.taxText, tax.taxRate)}>
+    <FormField label={name} hint={salesSharedForImport.orderTaxRateHint(tax.taxText, tax.taxRate)}>
       <input
         aria-label={line === undefined ? name : '第 ' + line + ' 行' + name}
         data-field={fieldRegistry.label('taxRate', place)}

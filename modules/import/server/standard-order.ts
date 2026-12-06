@@ -4,7 +4,7 @@ import type { Store } from '../../core/server/index.js';
 import { FINISHED_UNIT, fieldNamer, finishedUnit, percentFromTaxRateBp, readTaxRate } from '../../core/shared/index.js';
 import {
   type Product, type ProductInput, customerSchema, productCustomerIssue, productSchema,
-  salesForImport,
+  salesSharedForImport,
 } from '../../sales/shared/index.js';
 import { legacyCents, MAX_PRICE_YUAN, PRICE_DECIMALS } from '../../core/shared/index.js';
 import { evaluateDraft, fieldLabels, type ImportMapping, type ImportWorkspaceView, type OrderDraft } from '../shared/index.js';
@@ -209,15 +209,15 @@ export function projectOrder(store: Store, d: OrderDraft, m: Mapping) {
   const lines = d.lines.map((l) => projectLine(store, d, l, { m, customer, out }));
   const fields = { ...headerFields(d, m, customer.id, currency), lines };
   // 按待建订单结构（允许新客户/新产品编号留空）完成整单校验，不编造占位编号。
-  const parsed = salesForImport.plannedOrderSchema.safeParse(fields);
+  const parsed = salesSharedForImport.plannedOrderSchema.safeParse(fields);
   out.issues.push(...orderProblems(parsed.success ? [] : parsed.error.issues, currency.message, d));
   return {
     fields,
     newCustomerPlan: customer.newCustomerPlan,
     newProductPlans: out.newProducts,
-    issues: salesForImport.uniqueMessages(out.issues),
-    notices: salesForImport.uniqueMessages([
-      ...salesForImport.productNotices(out.optionalProducts),
+    issues: salesSharedForImport.uniqueMessages(out.issues),
+    notices: salesSharedForImport.uniqueMessages([
+      ...salesSharedForImport.productNotices(out.optionalProducts),
       ...(currency.defaulted && currency.message ? [currency.message] : []),
     ]),
   };

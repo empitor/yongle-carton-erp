@@ -1,5 +1,5 @@
 import {
-  matchesPurchase, operationsForAssistant, purchaseDisplay, pendingPurchase, purchaseBusinessStatuses, stockKind,
+  matchesPurchase, operationsSharedForAssistant, purchaseDisplay, pendingPurchase, purchaseBusinessStatuses, stockKind,
 } from '../../../operations/shared/index.js';
 // 只管：records.search、records.summarize 的筛选——能用的筛选键（给模型看的参数结构和执行时的校验同一份），
 // 和按筛选条件挑记录：各模块共用的条件读记录上的字段，订单、采购单、单据各自的状态、待办、日期范围用各自的类型。
@@ -7,8 +7,9 @@ import { z } from 'zod';
 import { type Actor } from '../../../core/server/index.js';
 import { ISO_DATE_LENGTH, dateSchema } from '../../../core/shared/index.js';
 import {
-  deliverableOrder, displayOrderStatuses, salesSearch, salesForAssistant,
+  deliverableOrder, displayOrderStatuses, salesSearch,
 } from '../../../sales/shared/index.js';
+import { salesForAdmin } from '../../../sales/server/index.js';
 import type { Store } from '../../../core/server/index.js';
 import type { FlowKind } from '../../../flow/shared/index.js';
 import { flowForAdmin } from '../../../flow/server/index.js';
@@ -43,16 +44,16 @@ const filterShape = {
     .describe('状态，用页面上的叫法。订单可选：' + displayOrderStatuses.join('、') + '；采购单可选：' + purchaseStatusLabels.join('、')),
   businessStatus: z.enum(purchaseBusinessStatuses).optional(),
   arrivalProgress: z.enum(purchaseDisplay.arrivalProgresses).optional(),
-  shippingProgress: z.enum(salesForAssistant.shippingProgresses).optional(),
+  shippingProgress: z.enum(salesForAdmin.shippingProgresses).optional(),
   pending: z.boolean().optional(),
   start: dateSchema.optional(),
   end: dateSchema.optional(),
   months: z.number().int().min(1).max(MONTHS_MAX).optional(),
   archived: z.boolean().optional(),
   lifecycle: z.enum(recordLifecycles).optional(),
-  view: z.enum([...salesForAssistant.orderViews, 'all']).optional(),
+  view: z.enum([...salesForAdmin.orderViews, 'all']).optional(),
   kind: z.enum(stockKind.values).optional(),
-  direction: z.enum(operationsForAssistant.movementDirections).optional(),
+  direction: z.enum(operationsSharedForAssistant.movementDirections).optional(),
 };
 export const FILTER_KEYS_HINT = '能用的筛选键：' + Object.keys(filterShape).join('、') + '；按单号、名称、规格找用 q，日期用 start、end。';
 export const filterSchema = z.strictObject(filterShape, {
@@ -154,9 +155,9 @@ function rowMatches(r: Fields, s: FilterScope, specific: Specific) {
  */
 function orderSpecific(r: ModuleRows['orders'][number], f: RecordFilters): Specific {
   return {
-    status: salesForAssistant.orderStatusMatches(r, f.status),
+    status: salesForAdmin.orderStatusMatches(r, f.status),
     pending: deliverableOrder(r),
-    inView: salesForAssistant.orderInRange(r, {
+    inView: salesForAdmin.orderInRange(r, {
       view: f.view === 'all' ? undefined : f.view,
       start: f.start,
       end: f.end,

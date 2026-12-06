@@ -2,7 +2,7 @@ import { rows } from '../schema/rows.js';
 import { flowEntity, isFlowKind } from '../shared/index.js';
 import { z } from 'zod';
 import { dailyQuerySchema, flowDocNames, type ArrivalDaily as ArrivalDailyOf, type DailyResult, type DayCount, type DeliveryDaily as DeliveryDailyOf, type FlowDocView, type WarehouseDailyResult } from '../shared/index.js';
-import { operationsForFlow } from '../../operations/shared/index.js';
+import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import { type Store } from '../../core/server/index.js';
 import { count, many, notFound, one } from '../../core/server/index.js';
 import { arrivalRecords } from './rules/arrivals.js';
@@ -203,7 +203,7 @@ export class WarehouseDaily {
   ): DailyResult<K, R> {
     const { date, scope, days } = q;
     if (scope === 'recent') {
-      const from = operationsForFlow.shiftDate(date, -days);
+      const from = operationsSharedForFlow.shiftDate(date, -days);
       const heads = this.heads(kind);
       const recent = (h: DailyHead) =>
         h.pending || h.inTransit || [h.actualDate, h.plannedDate, h.date].some((d) => typeof d === 'string' && d >= from);

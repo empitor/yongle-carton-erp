@@ -12,14 +12,13 @@ import { flowFixture, localAdmin, clerk } from '../support/flow-fixture.js';
 import { fixture, owner } from './admin-edit-fixture.js';
 import { dropFlowDocument, flowDocumentRows } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { movementRows, revisionRows } from '../../modules/operations/tests/stock-changes-fixture.js';
-import { arrivalCorrectionExtraSchema, arrivalCorrectionViewSchema, correctionResultSchema, flowScheduledSchema, type flowForAssistant } from '../../modules/flow/shared/index.js';
-import type { z } from 'zod';
+import { arrivalCorrectionExtraSchema, arrivalCorrectionViewSchema, correctionResultSchema, flowScheduledSchema, type FlowApi } from '../../modules/flow/shared/index.js';
 import { actor } from '../support/actor-fixture.js';
 
 const field = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined);
 
-/** 到货更正每行的输入（按原单的行号改数量，或加新行） */
-type CorrectionLines = z.input<typeof flowForAssistant.arrivalCorrectionPreviewSchema>['lines'];
+/** 到货更正每行的输入（按原单的行号改数量，或加新行；更正预览接口的正文里到货那一种，只有它带 supplierId） */
+type CorrectionLines = Extract<FlowApi['POST /flow/:id/correction-preview']['body'], { supplierId?: unknown }>['lines'];
 
 test('助手的到货更正（arrival.correct，id 是到货单编号，加每行新数量）：卡片就是预览，确认才改；停用后不能调', async () => {
   const f = fixture(),

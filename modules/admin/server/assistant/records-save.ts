@@ -13,7 +13,7 @@ import { isLocalAdministrator } from '../../../core/server/index.js';
 import { customerSchema, productSchema, orderSchema } from '../../../sales/shared/index.js';
 import { type FlowKind } from '../../../flow/shared/index.js';
 import { exactPriceSchema } from '../../../core/shared/index.js';
-import { purchaseSchema, operationsForAssistant, stockItemSchema, supplierSchema } from '../../../operations/shared/index.js';
+import { purchaseSchema, operationsSharedForAssistant, stockItemSchema, supplierSchema } from '../../../operations/shared/index.js';
 import { flowInput } from '../../../flow/shared/index.js';
 import { legacyCents } from '../../../core/shared/index.js';
 import { productPricePatch } from '../../../sales/shared/index.js';
@@ -93,7 +93,7 @@ function saveStatus(store: Store, job: SaveJob & { id: number }, actor: Actor, b
   if (!current || input.status === current.from) return null;
   const { from } = current,
     to = String(input.status);
-  const action = operationsForAssistant.statusActionFor(module, from, to);
+  const action = operationsSharedForAssistant.statusActionFor(module, from, to);
   if (!action)
     throw new AppError(
       moduleName(module) + '现在是“' + from + '”，不能直接改成“' + to + '”。生产中、待发货、已发货由生产和送货单据推进。',

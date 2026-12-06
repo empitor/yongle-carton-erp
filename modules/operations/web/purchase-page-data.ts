@@ -1,6 +1,6 @@
 import type { DatePreset, RecordSort } from '../../core/shared/index';
 import { DEFAULT_PAGE_SIZE } from '../../core/shared/index';
-import { operationsForAssistant, type PurchaseView, type StockItemView, type SupplierView } from '../shared/index.js';
+import { operationsSharedForAssistant, type PurchaseView, type StockItemView, type SupplierView } from '../shared/index.js';
 import { loadPurchaseLookups, loadPurchases } from './list-api';
 import { useRecordData, type useRecordPage } from './useRecordPage';
 
@@ -18,7 +18,7 @@ type PurchaseData = {
   purchasePage: number;
   /** 筛选范围里的全部供应商（当前页不一定都有） */
   purchaseSuppliers: SupplierOption[];
-  purchaseMetrics: ReturnType<typeof operationsForAssistant.purchaseMetrics>;
+  purchaseMetrics: ReturnType<typeof operationsSharedForAssistant.purchaseMetrics>;
   signature: string;
 };
 const emptyPurchases: PurchaseData = {
@@ -28,7 +28,7 @@ const emptyPurchases: PurchaseData = {
   purchaseFiltered: 0,
   purchasePage: 1,
   purchaseSuppliers: [],
-  purchaseMetrics: operationsForAssistant.purchaseMetrics([]),
+  purchaseMetrics: operationsSharedForAssistant.purchaseMetrics([]),
   signature: '',
 };
 

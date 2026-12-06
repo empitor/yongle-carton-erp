@@ -1,7 +1,8 @@
 import type { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { salesReads } from '../../../sales/server/index.js';
-import type { flowForAssistant, FlowDocument } from '../../shared/index.js';
+import type { FlowDocument } from '../../shared/index.js';
+import type { deliveryCorrectionPreviewSchema } from '../../shared/flow-correction.js';
 import type { Order } from '../../../sales/shared/index.js';
 import { quantityString, quantityUnits } from '../../../core/shared/index.js';
 import { fail, type DeliveryLine, type FlowCommands } from '../documents/base.js';
@@ -12,7 +13,7 @@ import { checkOverdelivery } from '../rules/validate-delivery.js';
  * 更正送货单的逐行部分（方案在 delivery-correction-plan.ts）：更正后的每一行从哪来、订单现价变了的提示、
  * 只查数量变多的行超没超订单、每条订单明细的已发前后、预览里逐行的前后。
  */
-export type DeliveryInput = z.infer<typeof flowForAssistant.deliveryCorrectionPreviewSchema>;
+export type DeliveryInput = z.infer<typeof deliveryCorrectionPreviewSchema>;
 type InputLine = DeliveryInput['lines'][number];
 type Stored = FlowDocument<'delivery'>;
 /** 方案里取到的订单（原单和更正后各行挂的），按编号 */

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Store } from '../../core/server/index.js';
-import { salesForImport } from '../../sales/shared/index.js';
+import { salesSharedForImport } from '../../sales/shared/index.js';
 import { evaluateDraft } from '../shared/index.js';
 import { standardOrderDraft } from '../server/standard-order.js';
 import { docxFixture } from '../../../tests/support/import-fixtures.js';
@@ -64,7 +64,7 @@ test('同名产品同类补充提醒合并一次且不是红色错误，真正�
     assert.ok(invalid.issues.length);
     assert.ok(evaluateDraft(draft).issues.some((i) => i.severity === 'error' && i.message.includes('长')));
     assert.equal(
-      salesForImport.productNotices([
+      salesSharedForImport.productNotices([
         { name: 'A', length: null },
         { name: 'A', length: null },
       ]).filter((s) => s.includes('可后续补充')).length,

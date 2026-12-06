@@ -19,7 +19,6 @@ import { correctDocument, planCorrection } from './correction/correction.js';
 import { updateDocumentInfo } from './correction/document-info.js';
 import { ProductionCompletion } from './production/batch-completion.js';
 import { PurchaseReturns } from './arrival/returns.js';
-import { inventoryConsistency } from './rules/inventory-check.js';
 import { forAssistant } from './assistant/for-assistant.js';
 import type { FlowForAssistant } from './sockets/flow-for-assistant.js';
 import { forAdmin } from './assistant/for-admin.js';
@@ -28,7 +27,7 @@ import type { FlowForAdmin } from './sockets/flow-for-admin.js';
 export const flowReads = {
   returnRows, hasConfirmedReturn, readReturnLines, documentHeads, documentTexts, reversedArrivalLinks, documentsByIds,
   confirmedFacts, countConfirmed, parentLinks, relatedDocumentIds, arrivalSources, arrivalSourceStates, arrivalSourceFile, deliveryForExport,
-  arrivalHeads, documentVersions, referencingDocuments, sourceFileNames, inventoryConsistency,
+  arrivalHeads, documentVersions, referencingDocuments, sourceFileNames,
   documentsByPartyName,
   orderDocuments, changedDocuments,
 };

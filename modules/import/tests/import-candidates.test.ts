@@ -13,7 +13,7 @@ import { draftFromForm, orderFormSchema } from '../shared/index.js';
 import { resolveImportCustomer } from '../server/customer-resolution.js';
 import { autoMapProducts } from '../server/import-automap.js';
 import { projectOrder, standardOrderDraft } from '../server/standard-order.js';
-import { salesForImport } from '../../sales/shared/index.js';
+import { salesSharedForImport } from '../../sales/shared/index.js';
 import { workflowAnalysis } from '../../../tests/support/assistant-workflow-fixture.js';
 import { workspaceRecord } from '../../../tests/support/import-fixtures.js';
 import { markArchived } from '../../core/tests/core-support-fixture.js';
@@ -347,7 +347,7 @@ test('名称相近的产品：同名同数字并入，名称包含并入，错�
 
 test('同一批导入里的两行：名称尺寸相同、其他不冲突才算同一个产品，加工要求不同不算冲突；缺单位、缺尺寸不猜', () => {
   const box = { name: '虚构邮购盒', length: 88, width: 15, height: 5.5, dimensionUnit: 'cm', material: '', flute: '', requirements: '', customerProductCode: '' };
-  const { sameProductInBatch } = salesForImport;
+  const { sameProductInBatch } = salesSharedForImport;
   assert.equal(sameProductInBatch(box, { ...box, requirements: '按虚构文件打印' }), true);
   assert.equal(sameProductInBatch(box, { ...box, material: 'K=A' }), true, '一边没写不算冲突');
   assert.equal(sameProductInBatch({ ...box, material: 'K=K' }, { ...box, material: 'K=A' }), false);
@@ -370,7 +370,7 @@ test('同一批导入里的两行都没写尺寸：品名、材质、楞型、�
     requirements: '虚构印刷',
     customerProductCode: 'XG-1',
   };
-  const { sameProductInBatch } = salesForImport;
+  const { sameProductInBatch } = salesSharedForImport;
   assert.equal(sameProductInBatch(box, { ...box }), true);
   assert.equal(sameProductInBatch(box, { ...box, name: ' 虚构无尺寸箱 ' }), true, '空格不算不同');
   for (const k of ['material', 'flute', 'requirements', 'customerProductCode'] as const) {

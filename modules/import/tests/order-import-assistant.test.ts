@@ -34,7 +34,7 @@ async function setup() {
     execution: f.execution,
     running: new Set(),
     inbox: {
-      item: (_store, id) => inbox.get(id),
+      item: (_store, id) => ({ fileName: inbox.get(id).fileName, excerpt: inbox.get(id).text }),
       toImport: (_store, id, raw, by) => inbox.toImport(id, raw, by, f.imports),
     },
   };

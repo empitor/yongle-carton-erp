@@ -2,7 +2,7 @@ import { rows } from '../../schema/rows.js';
 import { createHash } from 'node:crypto';
 import { RAW_UNIT, UNITS_PER_QUANTITY, errorMessage, priceBases, today, quantityUnits } from '../../../core/shared/index.js';
 import { arrivalQuantities, type FlowDocument } from '../../shared/index.js';
-import { operationsForFlow, sameRawSpec, stockItemSchema, type PurchaseView } from '../../../operations/shared/index.js';
+import { operationsSharedForFlow, sameRawSpec, stockItemSchema, type PurchaseView } from '../../../operations/shared/index.js';
 import { operationsForFlow as operationsRules, operationsReads, OrderBatchService } from '../../../operations/server/index.js';
 import { one, type Store } from '../../../core/server/index.js';
 import { fail, type ArrivalLine, type LineCheck } from '../documents/base.js';
@@ -149,8 +149,8 @@ function checkLine(ctx: ArrivalCheck, v: Arrival, l: ArrivalLine, purchases: Pur
   else if (!l.differenceReason) warnings.push('无采购单收货：' + l.item.name + '，请确认供应商与实际规格。');
   const it = l.stockId ? item(l.stockId, 'raw') : null;
   if (it && !sameBoard(it, l.item)) fail('所选库存品的尺寸、材质、楞型、规格或单位不一致，不允许合并。');
-  const area = operationsForFlow.sheetArea(l.item, l.quantity),
-    amount = operationsForFlow.purchaseLineAmount({ ...l.item, quantity: l.quantity, unitPrice: l.unitPrice, priceBasis: l.priceBasis });
+  const area = operationsSharedForFlow.sheetArea(l.item, l.quantity),
+    amount = operationsSharedForFlow.purchaseLineAmount({ ...l.item, quantity: l.quantity, unitPrice: l.unitPrice, priceBasis: l.priceBasis });
   if (area === null) warnings.push(l.item.name + '缺少可换算面积的尺寸/单位，面积和面积计价金额待补充。');
   if (l.statedArea !== null && area !== null && Number(l.statedArea) !== Number(area))
     warnings.push(l.item.name + '标注面积与计算面积不同，请核对。');

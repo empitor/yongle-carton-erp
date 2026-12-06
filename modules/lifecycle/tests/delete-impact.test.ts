@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Store, localAdministratorActor, type Actor } from '../../core/server/index.js';
 import { z } from 'zod';
 import { DatabaseMaintenanceService } from '../server/index.js';
-import { lifecycleForAssistant } from '../shared/index.js';
+import { lifecycleReads } from '../shared/index.js';
 import { deletionBusiness } from '../shared/deletion-business.js';
 import { FlowService } from '../../flow/server/index.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
@@ -186,7 +186,7 @@ test('删除影响清单（采购单、供应商）：顶部按类别汇总、�
     assert.equal(counted(view.summary, 1), view.kept.length);
     assert.equal(plan.inventoryEffect, '库存数量不变：1 张到货单和 1 笔入库流水都保留，只是不再挂这张采购单。');
     // 删档案时“库存怎么处理”的选项不说“这张单子”（页面窗口和助手卡片共用 modules/lifecycle/shared/deletion-words.ts 这一份）
-    assert.deepEqual(lifecycleForAssistant.inventoryOptions(plan.selection.module), { recalculate: '库存一起改回（当连带删掉的单据没发生过）', preserve: '库存数量不动，只删记录' });
+    assert.deepEqual(lifecycleReads.inventoryOptions(plan.selection.module), { recalculate: '库存一起改回（当连带删掉的单据没发生过）', preserve: '库存数量不动，只删记录' });
     assert.equal(deletionDoneMessage('purchases', [p], plan.impact), '已删除采购单 ' + p.number + '，连带 1 条记录一起删除');
   } finally {
     f.store.close();
@@ -271,7 +271,7 @@ test('删除影响清单（库存品、产品、待送货的送货单）：库�
     assert.equal(view.summary, '将删除 1 张送货单。');
     assert.equal(view.kept.length, 0);
     assert.equal(plan.inventoryEffect, '这张送货单没有动过库存，删了不影响库存。');
-    assert.deepEqual(lifecycleForAssistant.inventoryOptions(plan.selection.module), { recalculate: '库存一起改回（当这张单子没发生过）', preserve: '库存数量不动，只删单子' });
+    assert.deepEqual(lifecycleReads.inventoryOptions(plan.selection.module), { recalculate: '库存一起改回（当这张单子没发生过）', preserve: '库存数量不动，只删单子' });
     assert.equal(deletionDoneMessage('delivery', [f.draft], plan.impact), '已删除送货单 ' + f.draft.number);
   } finally {
     f.store.close();
@@ -286,7 +286,7 @@ test('删除确认的标题和按钮：写明连带删掉几张什么单据，�
     const supplier = f.ops.suppliers(true, f.supplier.id)[0];
     const plan = preview(f, 'suppliers', supplier);
     const view = deletionImpactView(plan);
-    const headline = lifecycleForAssistant.deletionHeadline('suppliers', [supplier], plan.impact);
+    const headline = lifecycleReads.deletionHeadline('suppliers', [supplier], plan.impact);
     const purchases = view.deleted.filter((r) => r.kind === '采购单').length,
       arrivals = view.deleted.filter((r) => r.kind === '到货单').length;
     assert.ok(purchases === 2 && arrivals === 1, JSON.stringify(view.deleted));
@@ -295,15 +295,15 @@ test('删除确认的标题和按钮：写明连带删掉几张什么单据，�
     assert.equal(headline.alarming, true);
     // 助手删除卡片的标题用同一个函数、同一份删除预览，再带上名字
     const card = toolsOf(f.store).prepare('records.delete', { module: 'suppliers', id: supplier.id }, owner(), 's');
-    assert.equal(card.label, lifecycleForAssistant.deletionHeadline('suppliers', [supplier], z.object({ impact: z.array(lifecycleForAssistant.impactRowSchema) }).parse(card.after).impact, supplier.name).title);
+    assert.equal(card.label, lifecycleReads.deletionHeadline('suppliers', [supplier], z.object({ impact: z.array(lifecycleReads.impactRowSchema) }).parse(card.after).impact, supplier.name).title);
     assert.match(card.label, new RegExp('^删除供应商 ' + supplier.name + '和它的 ' + purchases + ' 张采购单、' + arrivals + ' 张到货单'));
     // 采购单：明细和到货记录跟着删、到货单保留，标题只说删什么；没删到单据和流水，不用警示样式
     const p = f.ops.views.purchases(true, f.purchase.id)[0];
-    assert.deepEqual(lifecycleForAssistant.deletionHeadline('purchases', [p], preview(f, 'purchases', p).impact), { title: '删除采购单', alarming: false });
+    assert.deepEqual(lifecycleReads.deletionHeadline('purchases', [p], preview(f, 'purchases', p).impact), { title: '删除采购单', alarming: false });
     // 待送货的送货单只删它自己；已核对的单据用警示样式
-    const draft = lifecycleForAssistant.deletionHeadline('delivery', [f.draft], preview(f, 'delivery', f.draft, 'recalculate', actor).impact);
+    const draft = lifecycleReads.deletionHeadline('delivery', [f.draft], preview(f, 'delivery', f.draft, 'recalculate', actor).impact);
     assert.deepEqual(draft, { title: '删除送货单', alarming: false });
-    assert.equal(lifecycleForAssistant.deletionHeadline('delivery', [{ ...f.draft, status: 'confirmed' }], []).alarming, true);
+    assert.equal(lifecycleReads.deletionHeadline('delivery', [{ ...f.draft, status: 'confirmed' }], []).alarming, true);
   } finally {
     f.store.close();
   }

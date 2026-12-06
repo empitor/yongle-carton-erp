@@ -135,7 +135,7 @@ export const purchaseSchema = z
     path: ['expectedDate'],
   });
 /**
- * 库存流水的方向：入库、出库。唯一一份：手工出入库、删除窗里流水的说法、助手按方向筛流水都引它（助手经 operationsForAssistant）；
+ * 库存流水的方向：入库、出库。唯一一份：手工出入库、删除窗里流水的说法、助手按方向筛流水都引它（助手经 operationsSharedForAssistant）；
  * 删除归档的影响清单在共用-业务最底层引不到这里，照抄了一份（modules/lifecycle/shared/deletion-request.ts），
  * 由 modules/operations/tests/movement-directions.test.ts 核对两边一样。
  */

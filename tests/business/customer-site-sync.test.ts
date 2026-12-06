@@ -13,7 +13,7 @@ import { BusinessDocuments } from '../../modules/documents/tests/documents-servi
 import { docFieldKey } from '../../modules/documents/shared/index.js';
 import { today } from '../../modules/core/shared/index.js';
 import type { Customer } from '../../modules/sales/shared/index.js';
-import { overviewForAssistant } from '../../modules/overview/shared/index.js';
+import { overviewSharedForAssistant } from '../../modules/overview/shared/index.js';
 import { type FlowDocView } from '../../modules/flow/shared/index.js';
 import { actor, superActor } from '../support/actor-fixture.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
@@ -66,7 +66,7 @@ test('改厂区地址：挂着它的待送货单四项换新、版本加一，�
   const [entry, ...more] = f.history(d);
   assert.ok(entry, '有一条同步的修改历史');
   assert.equal(more.length, 0);
-  const view = overviewForAssistant.historyView({ module: 'delivery', action: SYNC, detail: entry.detail, recordId: d.id }, recordContext(f.store, 'delivery', d.id, superActor()).historyRefs);
+  const view = overviewSharedForAssistant.historyView({ module: 'delivery', action: SYNC, detail: entry.detail, recordId: d.id }, recordContext(f.store, 'delivery', d.id, superActor()).historyRefs);
   const text = view.items.map((i) => i.label + '：' + i.value);
   assert.ok(text.some((s) => s.includes('虚构一路 → 虚构新地址')), text.join('\n'));
   assert.ok(text.some((s) => s.startsWith('原因：') && s.includes('虚构同步客户') && s.includes('虚构东厂')), text.join('\n'));
@@ -205,7 +205,7 @@ test('客户改名：单上存了客户名的待送货单换新名、加一个�
   assert.deepEqual([after.customerName, after.version], ['虚构同步客户新名', named.version + 1]);
   const [entry, ...more] = f.history(named);
   assert.ok(entry && !more.length, '一条历史');
-  const view = overviewForAssistant.historyView({ module: 'delivery', action: SYNC, detail: entry.detail, recordId: named.id }, recordContext(f.store, 'delivery', named.id, superActor()).historyRefs);
+  const view = overviewSharedForAssistant.historyView({ module: 'delivery', action: SYNC, detail: entry.detail, recordId: named.id }, recordContext(f.store, 'delivery', named.id, superActor()).historyRefs);
   const text = view.items.map((i) => i.label + '：' + i.value);
   assert.ok(text.some((s) => s.startsWith('原因：') && s.includes('虚构同步客户新名') && s.includes('名称')), text.join('\n'));
   for (const d of kept) {

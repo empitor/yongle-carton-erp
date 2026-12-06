@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react
 import { ManagementDialog, Loading } from '../../core/web/index';
 import { EditorFooter, FormField, FormMessage, FormSection } from '../../core/web/index';
 import { createFlow } from './flow-api';
-import { flowForAssistant, openOrder, pendingByOrderLine } from '../shared/index.js';
+import { openOrder, pendingByOrderLine } from '../shared/index.js';
+import { deliveryPlan } from '../shared/delivery-plan.js';
 import { errorMessage, userError } from '../../core/shared/index';
 import { nameWithCustomer } from '../../sales/shared/index.js';
 import DeliveryBlockers from './DeliveryBlockers';
@@ -60,7 +61,7 @@ function useDeliveryPlan({ stockIds, orderIds, preset, done }: Omit<Props, 'clos
     created = useRef<Record<string, string>>({});
   const chooseCustomer = !stockIds && !orderIds && !preset;
   const plan = useMemo(
-    () => flowForAssistant.deliveryPlan(data || NO_DATA, { preset, stockIds, orderIds, customerId: pickedCustomer, owners }),
+    () => deliveryPlan(data || NO_DATA, { preset, stockIds, orderIds, customerId: pickedCustomer, owners }),
     [data, preset, stockIds, orderIds, pickedCustomer, owners],
   );
   const { blockers, contested } = plan;

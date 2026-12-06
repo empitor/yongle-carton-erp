@@ -4,10 +4,10 @@ import {
 } from '../../sales/shared/index.js';
 import { arrivalSchema } from './physical-flow.js';
 import {
-  sameRawSpec, rawStockKey, arrivalInput, operationsForFlow, sumMoney,
+  sameRawSpec, rawStockKey, arrivalInput, operationsSharedForFlow, sumMoney,
 } from '../../operations/shared/index.js';
 
-type SheetItem = Parameters<typeof operationsForFlow.sheetArea>[0];
+type SheetItem = Parameters<typeof operationsSharedForFlow.sheetArea>[0];
 
 /** 比是不是同一种纸板要看的几项（stock-identity.ts 的 sameRawSpec、rawStockKey） */
 type Board = Parameters<typeof sameRawSpec>[0];
@@ -195,7 +195,7 @@ function schemaIssues(draft: unknown): string[] {
 /** 一行纸板的面积（平方米）；数量还不是有效的数（核对时没填完、填错）算不出时为 null，记进“面积待定” */
 function lineArea(line: { item: SheetItem; quantity: string }) {
   try {
-    return operationsForFlow.sheetArea(line.item, line.quantity);
+    return operationsSharedForFlow.sheetArea(line.item, line.quantity);
   } catch {
     return null;
   }

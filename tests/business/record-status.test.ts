@@ -17,8 +17,8 @@ import { OrderBatchService } from '../../modules/operations/server/index.js';
 import { setDerivedOrderStatus } from '../../modules/sales/server/index.js';
 import { changeOrderStatus } from '../../modules/sales/tests/sales-support-fixture.js';
 import { recordContext } from '../../modules/overview/tests/overview-reads-fixture.js';
-import { overviewForAssistant } from '../../modules/overview/shared/index.js';
-import { operationsForAssistant } from '../../modules/operations/shared/index.js';
+import { overviewSharedForAssistant } from '../../modules/overview/shared/index.js';
+import { operationsSharedForAssistant } from '../../modules/operations/shared/index.js';
 import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { readAs, must } from '../support/read-result.js';
@@ -90,7 +90,7 @@ test('订单的确认、退回、取消、恢复各是一个动作：取消必�
     // 修改历史：动作有中文名，原因单独一行
     const ctx = recordContext(f.store, 'orders', o.id, actor);
     const cancel = must(ctx.history.find((h) => h.action === 'cancel'), '取消的修改历史');
-    const view = overviewForAssistant.historyView({ module: 'orders', action: 'cancel', detail: cancel.detail, recordId: o.id }, ctx.historyRefs);
+    const view = overviewSharedForAssistant.historyView({ module: 'orders', action: 'cancel', detail: cancel.detail, recordId: o.id }, ctx.historyRefs);
     assert.ok(view.items.some((i) => i.label === '原因' && i.value === '客户改单，虚构原因'), JSON.stringify(view));
   } finally {
     f.store.close();
@@ -116,7 +116,7 @@ test('订单状态动作：没权限、版本对不上、当前状态不对都�
     assert.throws(() => changeOrderStatus(f.store, f.order.id, 'cancel', { ...once, reason: '换了内容' }, actor), failsWith(409));
     // 没有动作能把订单改成生产中、待发货、已发货（由单据派生）
     for (const to of ['生产中', '待发货', '已发货'])
-      for (const from of ['待确认', '已确认', '已取消']) assert.equal(operationsForAssistant.statusActionFor('orders', from, to), null);
+      for (const from of ['待确认', '已确认', '已取消']) assert.equal(operationsSharedForAssistant.statusActionFor('orders', from, to), null);
   } finally {
     f.store.close();
   }

@@ -70,3 +70,16 @@ test('customerPatchInput：补丁没写收货厂区的不带厂区，写了的�
   assert.equal('sites' in salesForAdmin.customerPatchInput(merged, { name: '虚构客户' }), false);
   assert.deepEqual(salesForAdmin.customerPatchInput(merged, { sites: [] }).sites, [{ name: '虚构厂区' }]);
 });
+
+test('按发货进度、范围、状态筛订单：取值和判断与页面订单列表同一份', () => {
+  assert.deepEqual([...salesForAdmin.shippingProgresses], ['未发货', '部分发货', '已发完']);
+  assert.deepEqual([...salesForAdmin.orderViews], ['current', 'pending', 'history']);
+  const partly = { status: '生产中', shippingProgress: '部分发货' } as const;
+  assert.equal(salesForAdmin.orderStatusMatches(partly, '部分发货'), true, '按显示状态认');
+  assert.equal(salesForAdmin.orderStatusMatches(partly, '生产中'), false, '不认存的状态');
+  assert.equal(salesForAdmin.orderStatusMatches(partly, undefined), true, '没给状态都算');
+  const cancelled = { orderDate: '2026-01-05', status: '已取消' } as const;
+  assert.equal(salesForAdmin.orderInRange(cancelled, { view: 'pending' }), false, '已结束的不在待处理里');
+  assert.equal(salesForAdmin.orderInRange(cancelled, { start: '2026-02-01' }), false, '早于起始日');
+  assert.equal(salesForAdmin.orderInRange({ orderDate: '2026-01-05', status: '生产中' } as const, { view: 'current', start: '2026-02-01', retainPending: true }), true, '没办完的留着');
+});

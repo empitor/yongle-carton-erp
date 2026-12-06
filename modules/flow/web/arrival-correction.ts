@@ -1,5 +1,6 @@
 import type { z } from 'zod';
-import type { flowForAssistant, FlowDocView } from '../shared/index.js';
+import type { FlowDocView } from '../shared/index.js';
+import type { arrivalCorrectionPreviewSchema } from '../shared/flow-correction.js';
 
 /**
  * 更正到货单的输入：按到货单取数（不依赖采购单上的到货记录），整理成服务端
@@ -11,7 +12,7 @@ import type { flowForAssistant, FlowDocView } from '../shared/index.js';
  */
 
 /** 交给服务端的输入（核验、提交同一份；提交时另加请求号和预览摘要） */
-type ArrivalCorrectionBody = z.input<typeof flowForAssistant.arrivalCorrectionPreviewSchema>;
+type ArrivalCorrectionBody = z.input<typeof arrivalCorrectionPreviewSchema>;
 type BodyLine = ArrivalCorrectionBody['lines'][number];
 /** 一行的纸板：原单那一行的，或新加的行选库存品、采购明细带出来的。新加的行原样交给服务端；窗口里显示名称和规格说明 */
 type CorrectionItem = NonNullable<BodyLine['item']> & { specification?: string | null };

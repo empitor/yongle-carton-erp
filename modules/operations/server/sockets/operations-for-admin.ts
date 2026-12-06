@@ -1,6 +1,7 @@
 /**
  * 插座 operationsForAdmin：采购库存交给数据管理服务端的（数据管理里给助手的 records.* 查记录、改记录用）：
- * 库存品、流水、采购单的读法，供应商、采购单、库存品的保存和采购单状态动作，找流水和按往来单位筛库存品的几样。
+ * 库存品、流水、采购单的读法，供应商、采购单、库存品的保存和采购单状态动作，找流水和按往来单位筛库存品的几样，
+ * 挑记录、搜记录用的版本号和名称、单号（record-index.ts）。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
 import type { Actor, Store } from '../../../core/server/index.js';
@@ -9,6 +10,8 @@ import type { MovementFilters, MovementView, PurchaseView, StockItemView } from 
 
 /** 按编号读：一个编号或几个；不给是全部 */
 type Ids = number | readonly number[];
+/** 版本号的共同几列：编号、版本、归档了是 1 */
+type Version = { id: number; version: number; archived: number };
 
 export type OperationsForAdmin = {
   /** 和库存页同一份读法：库存品（带结余、已安排、可用、在途）、流水（带来源单据的单号）、采购单；include 是含归档的 */
@@ -28,6 +31,10 @@ export type OperationsForAdmin = {
   movementScope: (store: Store, id: string) => { itemId: number; start: string; end: string } | undefined;
   /** 采购明细各是哪家供应商的：明细编号 → 供应商编号 */
   suppliersOfPurchaseLines: (store: Store, lineIds: readonly number[]) => Map<number, number>;
+  /** 客户、供应商、产品、库存品的版本号和名称（含归档的），按编号排 */
+  namedVersions: (store: Store, table: 'customers' | 'suppliers' | 'products' | 'stock_items') => (Version & { name: string })[];
+  /** 订单、采购单的版本号和单号（含归档的），按编号排 */
+  numberedVersions: (store: Store, table: 'orders' | 'purchases') => (Version & { number: string })[];
   /** 库存品按往来单位筛（和库存列表同一套）：原材料看从这个供应商采购过的，成品看产品所属客户；没给条件是 null */
   stockIdsOfParty: (store: Store, party: { supplierId?: number | null; customerId?: number | null }) => Set<number> | null;
 };

@@ -3,14 +3,14 @@ import ContactSection from './ContactSection';
 import { RecordKit } from '../../core/web/index';
 import ProductMarks from './ProductMarks';
 import { fieldRegistry, pageHref } from '../../core/shared/index';
-import { normalizeDimensionUnit, salesForImport, salesDimensions } from '../shared/index.js';
+import { normalizeDimensionUnit, salesSharedForImport, salesDimensions } from '../shared/index.js';
 import { productPrice } from '../shared/product-details.js';
 import RelatedOrderList from './RelatedOrderList';
 import { loadCustomerProducts } from './list-api';
 import { useProductFamily } from './useProductFamily';
 import type { RecordRowOf } from './record-rows';
 
-type Sized = Parameters<typeof salesForImport.formatDimensions>[0];
+type Sized = Parameters<typeof salesSharedForImport.formatDimensions>[0];
 const PRODUCTS_SHOWN = 20;
 
 /** 客户详情里的“产品”一节：列出属于这家客户的产品，点开看详情，多的时候点“全部产品”跳产品页 */
@@ -99,7 +99,7 @@ export function CustomerDetail({ row }: { row: RecordRowOf['customers'] }) {
 export function productSize(row: Sized) {
   return salesDimensions.dimensionKeys.every((k) => row[k] == null) && !row.dimensionUnit
     ? ''
-    : salesForImport.formatDimensions(row);
+    : salesSharedForImport.formatDimensions(row);
 }
 
 /** 产品资料还缺哪几样（和“资料不全”的判断一致：尺寸和单位、材质、楞型）。 */

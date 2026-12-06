@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flowStatusTone } from '../web/FlowDetails.js';
-import { flowForOverview, flowLists, flowStatusText, flowForAssistant, completableTask, taskLeftUnits } from '../shared/index.js';
+import { flowForOverview, flowLists, flowStatusText, completableTask, taskLeftUnits } from '../shared/index.js';
+import { matchesFlowSaying, matchesFlowStatus } from '../shared/physical-flow.js';
 import { flowStatusTone as warehouseTone } from '../web/status-tone.js';
 import { sumByUnit } from '../../core/web/index.js';
 import { actionNotice, flowStatusChoices, previewChangedMessage, savedMessage } from '../web/flow-words.js';
@@ -26,37 +27,37 @@ test('送货的实际发货日就是出库那天；待送货不是灰字；业�
 
 test('单据状态筛选（matchesFlowStatus）：按界面叫法比，不认存的英文状态；没选状态全都算', () => {
   const task = { status: 'confirmed', quantity: '10', completed: '4' };
-  assert.equal(flowForAssistant.matchesFlowStatus(task, 'task', ''), true);
-  assert.equal(flowForAssistant.matchesFlowStatus(task, 'task', '生产中'), true);
-  assert.equal(flowForAssistant.matchesFlowStatus(task, 'task', '已完工'), false);
-  assert.equal(flowForAssistant.matchesFlowStatus({ status: 'confirmed', quantity: '10', completed: '10' }, 'task', '已完工'), true);
-  assert.equal(flowForAssistant.matchesFlowStatus({ status: 'confirmed', quantity: '10', completed: '0' }, 'task', '待生产'), true);
+  assert.equal(matchesFlowStatus(task, 'task', ''), true);
+  assert.equal(matchesFlowStatus(task, 'task', '生产中'), true);
+  assert.equal(matchesFlowStatus(task, 'task', '已完工'), false);
+  assert.equal(matchesFlowStatus({ status: 'confirmed', quantity: '10', completed: '10' }, 'task', '已完工'), true);
+  assert.equal(matchesFlowStatus({ status: 'confirmed', quantity: '10', completed: '0' }, 'task', '待生产'), true);
   // 存的英文状态、flowStatusLabel 的叫法（冲销、确认收货）都不算界面叫法
-  assert.equal(flowForAssistant.matchesFlowStatus(task, 'task', 'confirmed'), false);
-  assert.equal(flowForAssistant.matchesFlowStatus({ status: 'reversed' }, 'production', '已冲销'), false);
-  assert.equal(flowForAssistant.matchesFlowStatus({ status: 'reversed' }, 'production', '已撤销'), true);
-  assert.equal(flowForAssistant.matchesFlowStatus({ status: 'confirmed' }, 'arrival', '已确认收货'), false);
-  assert.equal(flowForAssistant.matchesFlowStatus({ status: 'confirmed' }, 'arrival', '已入库'), true);
+  assert.equal(matchesFlowStatus(task, 'task', 'confirmed'), false);
+  assert.equal(matchesFlowStatus({ status: 'reversed' }, 'production', '已冲销'), false);
+  assert.equal(matchesFlowStatus({ status: 'reversed' }, 'production', '已撤销'), true);
+  assert.equal(matchesFlowStatus({ status: 'confirmed' }, 'arrival', '已确认收货'), false);
+  assert.equal(matchesFlowStatus({ status: 'confirmed' }, 'arrival', '已入库'), true);
   // 到货、送货页的记录用 pending、cancelled 标记；到货被更正的叫已更正
-  assert.equal(flowForAssistant.matchesFlowStatus({ pending: true }, 'delivery', '待送货'), true);
-  assert.equal(flowForAssistant.matchesFlowStatus({ cancelled: true }, 'arrival', '已取消'), true);
-  assert.equal(flowForAssistant.matchesFlowStatus({ status: 'confirmed', effective: false }, 'arrival', '已更正'), true);
-  assert.equal(flowForAssistant.matchesFlowStatus({ status: 'confirmed', deliveredAt: '2026-11-04' }, 'delivery', '已送达'), true);
+  assert.equal(matchesFlowStatus({ pending: true }, 'delivery', '待送货'), true);
+  assert.equal(matchesFlowStatus({ cancelled: true }, 'arrival', '已取消'), true);
+  assert.equal(matchesFlowStatus({ status: 'confirmed', effective: false }, 'arrival', '已更正'), true);
+  assert.equal(matchesFlowStatus({ status: 'confirmed', deliveredAt: '2026-11-04' }, 'delivery', '已送达'), true);
   // 每个选项都有对得上的单据叫法，不出现“草稿”“冲销”
   for (const choices of Object.values(flowStatusChoices)) assert.ok(choices.every((s) => !/草稿|冲销/.test(s)));
 });
 
 test('人说的旧叫法（助手查记录）按存的状态认：已确认收货只算确认了的到货单，不算被更正掉的原单和完工单', () => {
-  assert.equal(flowForAssistant.matchesFlowSaying({ status: 'confirmed' }, 'arrival', '已确认收货'), true);
-  assert.equal(flowForAssistant.matchesFlowSaying({ status: 'reversed', replacedBy: 9 }, 'arrival', '已确认收货'), false);
-  assert.equal(flowForAssistant.matchesFlowSaying({ status: 'confirmed' }, 'production', '已确认收货'), false);
-  assert.equal(flowForAssistant.matchesFlowSaying({ status: 'confirmed' }, 'production', '已确认完工'), true);
-  assert.equal(flowForAssistant.matchesFlowSaying({ status: 'reversed', replacedBy: 9 }, 'production', '已确认完工'), false);
+  assert.equal(matchesFlowSaying({ status: 'confirmed' }, 'arrival', '已确认收货'), true);
+  assert.equal(matchesFlowSaying({ status: 'reversed', replacedBy: 9 }, 'arrival', '已确认收货'), false);
+  assert.equal(matchesFlowSaying({ status: 'confirmed' }, 'production', '已确认收货'), false);
+  assert.equal(matchesFlowSaying({ status: 'confirmed' }, 'production', '已确认完工'), true);
+  assert.equal(matchesFlowSaying({ status: 'reversed', replacedBy: 9 }, 'production', '已确认完工'), false);
   // 已冲销：撤销的和被更正替代的原单都算（以前就是这样）
-  assert.equal(flowForAssistant.matchesFlowSaying({ status: 'reversed', replacedBy: 9 }, 'arrival', '已冲销'), true);
-  assert.equal(flowForAssistant.matchesFlowSaying({ status: 'reversed' }, 'delivery', '已冲销'), true);
+  assert.equal(matchesFlowSaying({ status: 'reversed', replacedBy: 9 }, 'arrival', '已冲销'), true);
+  assert.equal(matchesFlowSaying({ status: 'reversed' }, 'delivery', '已冲销'), true);
   // 不是旧说法的交给界面叫法去比
-  assert.equal(flowForAssistant.matchesFlowSaying({ status: 'confirmed' }, 'arrival', '已入库'), undefined);
+  assert.equal(matchesFlowSaying({ status: 'confirmed' }, 'arrival', '已入库'), undefined);
 });
 
 test('单据有效（activeDoc）：没归档、没取消、没撤销；没写状态的算有效', () => {

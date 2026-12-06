@@ -1,6 +1,6 @@
 import { fieldRegistry } from '../../core/shared/index.js';
 import { deliverySites } from '../shared/delivery-plan.js';
-import { salesForFlow, type CustomerSite } from '../../sales/shared/index.js';
+import { salesSharedForFlow, type CustomerSite } from '../../sales/shared/index.js';
 import { FormField } from '../../core/web/index';
 
 const shownKeys = ['contact', 'phone', 'address'] as const;
@@ -24,7 +24,7 @@ export default function DeliverySiteFields({ sites, siteId, kept, change, disabl
   title?: string;
 }) {
   const own = siteId === null ? kept : null;
-  const selected = own ? undefined : siteId === null ? salesForFlow.defaultCustomerSite(sites) : sites.find((s) => s.id === siteId);
+  const selected = own ? undefined : siteId === null ? salesSharedForFlow.defaultCustomerSite(sites) : sites.find((s) => s.id === siteId);
   const info = own ?? deliverySites.snapshot(selected);
   const aria = (label: string) => title ? title + ' ' + label : label;
   const label = fieldRegistry.label('siteId');

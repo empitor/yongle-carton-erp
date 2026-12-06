@@ -1,5 +1,6 @@
 import type { z } from 'zod';
-import type { FlowDocView, flowForAssistant } from '../shared/index.js';
+import type { FlowDocView } from '../shared/index.js';
+import type { productionCorrectionPreviewSchema } from '../shared/flow-correction.js';
 
 /**
  * 更正完工单的输入：整理成服务端 POST /api/flow/:id/correction-preview、/correct 要的格式
@@ -11,7 +12,7 @@ import type { FlowDocView, flowForAssistant } from '../shared/index.js';
  */
 
 /** 交给服务端的输入（核验、提交同一份；提交时另加请求号和预览摘要） */
-type ProductionCorrectionBody = z.input<typeof flowForAssistant.productionCorrectionPreviewSchema>;
+type ProductionCorrectionBody = z.input<typeof productionCorrectionPreviewSchema>;
 type BodyMaterial = NonNullable<ProductionCorrectionBody['materials']>[number];
 type Production = FlowDocView<'production'>;
 /** 完工单里用到的：版本、日期、合格、报废、产品、生产任务，每种领料的纸板、领用、退料 */

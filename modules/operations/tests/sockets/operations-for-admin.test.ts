@@ -75,6 +75,21 @@ test('movementScope：一笔流水的库存品和日期，没有这笔是 undefi
   }
 });
 
+test('namedVersions、numberedVersions：档案的版本号和名称、订单和采购单的版本号和单号，含归档的，按编号排', () => {
+  const f = fixture();
+  try {
+    f.store.markArchived('suppliers', f.supplier.id, actor.id);
+    assert.deepEqual(operationsForAdmin.namedVersions(f.store, 'suppliers'), [{ id: f.supplier.id, version: f.supplier.version, name: f.supplier.name, archived: 1 }]);
+    assert.deepEqual(operationsForAdmin.namedVersions(f.store, 'stock_items').map((r) => r.id), [f.raw.id, f.finished.id]);
+    assert.deepEqual(operationsForAdmin.namedVersions(f.store, 'customers').map((r) => [r.id, r.archived]), [[f.customer.id, 0]]);
+    const order = f.base.order(f.customer, [f.base.line(f.product, 10)]);
+    assert.deepEqual(operationsForAdmin.numberedVersions(f.store, 'orders').map((r) => [r.id, r.number]), [[order.id, order.number]]);
+    assert.deepEqual(operationsForAdmin.numberedVersions(f.store, 'purchases').map((r) => [r.id, r.archived]), [[f.purchase.id, 0]]);
+  } finally {
+    f.store.close();
+  }
+});
+
 test('stockIdsOfParty：原材料看采购过的供应商，成品看产品所属客户；没给条件是 null', () => {
   const f = fixture();
   try {

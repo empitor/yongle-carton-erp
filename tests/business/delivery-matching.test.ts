@@ -5,11 +5,10 @@ import { trackedOrder } from '../../modules/sales/tests/sales-support-fixture.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { orderSchema, productSchema, sameSpecification, salesForOperations } from '../../modules/sales/shared/index.js';
-import { deliveryBlockers, deliveryCandidates, planOrderDelivery, flowForAssistant, flowForOverview } from '../../modules/flow/shared/index.js';
+import { deliveryBlockers, deliveryCandidates, planOrderDelivery, flowForOverview } from '../../modules/flow/shared/index.js';
 import { orderNextSteps } from '../../modules/overview/shared/index.js';
 import { formatStockSize } from '../../modules/operations/shared/index.js';
 import { operationsParts } from '../../modules/operations/web/index.js';
-import { quantityUnits } from '../../modules/core/shared/index.js';
 import { actor } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 
@@ -76,26 +75,6 @@ test('“个”就是“只”：订单、库存品、生产任务写“个”�
   );
   const task = f.flow.save('task', { date: '2026-11-10', plannedDate: '2026-11-11', productId: f.product.id, quantity: '100', unit: '个', orderIds: [f.order.id], notes: '' }, actor);
   assert.equal(task.unit, '只');
-});
-
-test('排产按“只”算，只扣这个产品的成品库存；已有任务在做的不再排', () => {
-  const order = { id: 1, number: '虚构单1', status: '已确认', lines: [{ id: 1, productId: 9, productName: '虚构箱', quantity: 1000, remainingQuantity: 1000, unit: '只' }] };
-  const items = [
-    { kind: 'finished', productId: 9, unit: '只', availableUnits: quantityUnits('300') },
-    { kind: 'finished', productId: 10, unit: '只', availableUnits: quantityUnits('50') },
-  ];
-  const plan = flowForAssistant.planProductionForOrders([order], [{ tasks: [] }], items);
-  assert.equal(plan.groups.length, 1);
-  assert.equal(plan.groups[0].unit, '只');
-  assert.equal(plan.groups[0].availableUnits, quantityUnits('300'), '只扣这个产品的库存，别的产品不相加');
-  assert.equal(plan.groups[0].suggested, '700');
-  const working = flowForAssistant.planProductionForOrders(
-    [order],
-    [{ tasks: [{ productId: 9, status: 'confirmed', quantity: '1000', completed: '0' }] }],
-    items,
-  );
-  assert.equal(working.groups.length, 0, '已有任务在做，不再排一张');
-  assert.match(working.skipped[0].reason, /已有生产任务在做/);
 });
 
 test('只有长宽的产品（隔板、垫片）也比规格：订单写的长宽不同被拦，相同放行；缺长、缺宽或没写尺寸单位的不比', () => {

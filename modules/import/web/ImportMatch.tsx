@@ -1,4 +1,4 @@
-import { productCustomerIssue, productFitsCustomer, salesForImport, type Product } from '../../sales/shared/index.js';
+import { productCustomerIssue, productFitsCustomer, salesSharedForImport, type Product } from '../../sales/shared/index.js';
 import { blocksNewProduct } from '../shared/index';
 import type { ImportMapping, ImportMatchData } from '../shared/index';
 import { StatusChip, type Tone, loadingText } from '../../core/web/index';
@@ -14,7 +14,7 @@ type Candidate = Match['candidates'][string][number];
 const productCandidateDetails = (p: Product) =>
   [
     p.name,
-    salesForImport.formatDimensions(p),
+    salesSharedForImport.formatDimensions(p),
     p.customerProductCode && '料号 ' + p.customerProductCode,
     p.material && '材质 ' + p.material,
     p.flute && '楞型 ' + p.flute,

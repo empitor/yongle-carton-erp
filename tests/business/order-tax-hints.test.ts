@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { salesEditorForImport } from '../../modules/sales/web/editor-pages.js';
-import { overviewForAssistant } from '../../modules/overview/shared/index.js';
+import { overviewSharedForAssistant } from '../../modules/overview/shared/index.js';
 import { trackedOrderViewSchema, salesTaxRead } from '../../modules/sales/shared/index.js';
 
 const { OrderEditor } = salesEditorForImport;
@@ -27,7 +27,7 @@ test('订单详情和卡片的税费：口径改选过了只列原件写法，�
 
 test('修改历史的原件写法：有要核对的才说（口径没选、税率没认出来），只读不叫人去选；口径改选过了照原样列', () => {
   const shown = (row: Record<string, unknown>) =>
-    overviewForAssistant.cardContents('orders', row, {}).find((item) => item.label === '原件写法')?.value;
+    overviewSharedForAssistant.cardContents('orders', row, {}).find((item) => item.label === '原件写法')?.value;
   assert.equal(shown({ taxMode: '含税', taxText: '口径：含税价' }), '口径：含税价');
   assert.equal(shown({ taxRate: 13, taxMode: '含税', taxText: '13\n口径：含税价' }), '13\n口径：含税价');
   assert.equal(shown({ taxText: '口径：含税价' }), '含税口径没认出来，原件写的是“含税价”。');

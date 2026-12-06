@@ -96,7 +96,7 @@ export function orderScene() {
     receiptAi: f.deps.receiptAi,
     orderTasks: importForAssistant.orderTasks(),
     fromInbox: {
-      item: (_store, id) => ({ fileName: id === 1 ? '虚构收件订单.png' : null, text: '虚构收件文字' }),
+      item: (_store, id) => ({ fileName: id === 1 ? '虚构收件订单.png' : null, excerpt: '虚构收件文字' }),
       toImport: async (_store, id, raw, by) => {
         inboxCalls.push([id, raw, by.id]);
         const bytes = Buffer.concat([imageFixture(), Buffer.from('虚构收件' + id)]);

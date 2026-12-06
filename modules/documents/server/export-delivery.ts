@@ -27,8 +27,11 @@ export function orderExported(store: Store, v: DocumentExport, exportId: string,
     actor,
   );
 }
-/** 出卡片时在回滚点里试一遍出库（助手的 documents.export）：和交付完成后同一个出库，不带出库日 */
-export function rehearseShip(store: Store, id: number, expectedVersion: number, actor: Actor) {
+/**
+ * 送货单真的出库（和交付完成后同一个出库，不带出库日）：会改库存、写流水。助手的 documents.export 出卡片时
+ * 只在 recordCard 的回滚点里调它看出库后的样子，别处直接调就是真出库。
+ */
+export function shipDeliveryNow(store: Store, id: number, expectedVersion: number, actor: Actor) {
   return new FlowService(store).shipDelivery(id, expectedVersion, actor);
 }
 /** 几张采购单合成一份订货单后的行（助手的 documents.export 按行号写到货安排，按它换成行键） */

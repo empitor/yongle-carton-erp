@@ -1,7 +1,7 @@
 import { useRef, useState, type RefObject } from 'react';
 import { ZodError } from 'zod';
 import { flowInput, type FlowDocView } from '../shared/index.js';
-import { operationsForFlow } from '../../operations/shared/index.js';
+import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import { errorMessage, userError } from '../../core/shared/index';
 import type { FlowKind } from '../shared/index.js';
 import { lifecycleParts } from '../../lifecycle/web/index';
@@ -222,7 +222,7 @@ function scheduleActions(d: DeskState) {
   const startScheduling = (doc: Scheduled) => {
     d.setError('');
     d.setScheduling(doc);
-    d.setNewPlanDate(operationsForFlow.planDate(doc));
+    d.setNewPlanDate(operationsSharedForFlow.planDate(doc));
     d.setNewPlanTime(doc.plannedTime || '');
     d.scheduleRequest.current = crypto.randomUUID();
   };

@@ -1,6 +1,6 @@
 // 只管：记录的去留——单条、批量归档和恢复，删除（records.delete，一次一条或几条），以及删除方案换“库存怎么处理”
 // （能不能换由助手先判断）。删除走删除归档的删除引擎（插座 lifecycleForAdmin），归档、恢复和数据管理命令同一份（archiveRecords）。
-import { lifecycleForAssistant, type DeletionImpactRow } from '../../../lifecycle/shared/index.js';
+import { lifecycleReads, type DeletionImpactRow } from '../../../lifecycle/shared/index.js';
 import { type RecordEntity } from '../../../operations/shared/index.js';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
@@ -31,7 +31,7 @@ const lifecycleArgs = z.object({ module: moduleSchema, id: positive, action: lif
 const deletionArgs = z.looseObject({
   module: z.string(),
   items: z.array(z.object({ id: positive, version: z.number().optional() })),
-  inventoryPolicy: z.enum(lifecycleForAssistant.inventoryPolicies).optional(),
+  inventoryPolicy: z.enum(lifecycleReads.inventoryPolicies).optional(),
 });
 const isRecordEntity = (e: string): e is RecordEntity => (recordEntities as readonly string[]).includes(e);
 /**
@@ -42,8 +42,8 @@ const deleteInput = z
   .strictObject({
     module: moduleSchema,
     id: positive.optional(),
-    ids: z.array(positive).min(1).max(lifecycleForAssistant.DELETION_MAX_RECORDS).optional(),
-    inventoryPolicy: z.enum(lifecycleForAssistant.inventoryPolicies).optional(),
+    ids: z.array(positive).min(1).max(lifecycleReads.DELETION_MAX_RECORDS).optional(),
+    inventoryPolicy: z.enum(lifecycleReads.inventoryPolicies).optional(),
   })
   .refine((v) => (v.id === undefined) !== (v.ids === undefined), {
     message: '删一条给 id，一次删几条给 ids，两样只给一样。',
@@ -59,7 +59,7 @@ export const recordLifecycleTools = [
       name: 'records.delete',
       description:
         '删除记录：物理删除一条或几条时用（用户说“永久删除”也是它），不是归档、取消或冲销，归档用 records.propose_lifecycle。删一条给 id，几条给 ids（同一种记录，最多 ' +
-        lifecycleForAssistant.DELETION_MAX_RECORDS +
+        lifecycleReads.DELETION_MAX_RECORDS +
         ' 条）。关联在事务里级联或解除，删前自动留快照；已有到货的采购单也能删，到货单和库存流水保留。服务器出一张“确认执行”卡片，人在卡片上确认后才删，回复说待确认，不要说已删除。',
       risk: 'review',
       schema: deleteInput,
@@ -176,12 +176,12 @@ function deletionLabel(module: string, before: unknown, impact: DeletionImpactRo
   const rows = shownRows.parse(before),
     only = rows.length === 1 ? rows[0] : undefined,
     named = (v: unknown) => (typeof v === 'string' ? v : '');
-  return lifecycleForAssistant.deletionHeadline(module, rows, impact, only ? named(only.number) || named(only.name) || undefined : undefined).title;
+  return lifecycleReads.deletionHeadline(module, rows, impact, only ? named(only.number) || named(only.name) || undefined : undefined).title;
 }
 
 /** 删除卡片核对用的：哪种记录、每条的编号和出卡片时的版本、库存怎么处理（方案里另有的摘要、请求编号不看） */
-const stampArgs = z.lazy(() => z.object(lifecycleForAssistant.deletionSelection.unwrap().shape));
-const previewRows = z.object({ impact: z.array(lifecycleForAssistant.impactRowSchema) });
+const stampArgs = z.lazy(() => z.object(lifecycleReads.deletionSelection.unwrap().shape));
+const previewRows = z.object({ impact: z.array(lifecycleReads.impactRowSchema) });
 /** 选中的那几条现在的版本号（按编号读：单据按种类、档案按删除归档按类型读的；不在了的没有） */
 function currentVersions(store: Store, module: string, ids: readonly number[]) {
   const kind = flowKinds.find((k) => k === module);
@@ -190,7 +190,7 @@ function currentVersions(store: Store, module: string, ids: readonly number[]) {
 }
 /** 删除预览里选中的那几条的叫法（单号或名称）：卡片作废时说出是哪一条变了 */
 function selectedNames(after: unknown, module: string) {
-  const table = lifecycleForAssistant.deletionModuleTable(module);
+  const table = lifecycleReads.deletionModuleTable(module);
   const own = previewRows
     .parse(after)
     .impact.filter((r) => r.table === table && r.action === 'delete' && (table !== flowDeletion.table || r.kind === module));
@@ -220,7 +220,7 @@ function deletionStamp(ctx: AdminContext, plan: ToolPlan, actor: Actor) {
 export function withInventoryPolicy(
   store: Store,
   plan: ToolPlan,
-  inventoryPolicy: (typeof lifecycleForAssistant.inventoryPolicies)[number],
+  inventoryPolicy: (typeof lifecycleReads.inventoryPolicies)[number],
   actor: Actor,
 ): ToolPlan {
   const { module, items } = deletionArgs.parse(plan.args),

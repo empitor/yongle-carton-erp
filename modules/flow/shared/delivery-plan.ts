@@ -1,5 +1,5 @@
 import {
-  type Customer, deliverableOrder, salesForFlow, type CustomerSite,
+  type Customer, deliverableOrder, salesSharedForFlow, type CustomerSite,
 } from '../../sales/shared/index.js';
 import { deliveryBlockers, planOrderDelivery, planStockDelivery, waitingCustomers, type OrderFacts } from './warehouse-delivery.js';
 
@@ -85,7 +85,7 @@ export function deliveryPlan<S extends PlanStock, O extends OrderFacts>(data: Pl
   return {
     groups: plan.groups.map((g) => {
       const sites = customers.get(g.customerId)?.sites ?? [];
-      return { ...g, sites, ...deliverySites.snapshot(salesForFlow.defaultCustomerSite(sites)) };
+      return { ...g, sites, ...deliverySites.snapshot(salesSharedForFlow.defaultCustomerSite(sites)) };
     }),
     missing: plan.missing,
     skipped: plan.skipped,

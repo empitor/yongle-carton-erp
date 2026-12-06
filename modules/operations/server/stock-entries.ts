@@ -3,7 +3,7 @@ import { sales } from '../../sales/server/index.js';
 import { RAW_UNIT, UNITS_PER_QUANTITY, quantityUnits, quantityString, today } from '../../core/shared/index.js';
 import type { Actor, Store } from '../../core/server/index.js';
 import { AppError, inSavepoint, onceByRequest, operationRequest, audit, isSuperMode, requirePermission } from '../../core/server/index.js';
-import { MAX_STOCK_UNITS, operationsForAssistant, movementSource, purchaseStatusRules, purchaseViewSchema, stockItemViewSchema, type StockItemBaseView } from '../shared/index.js';
+import { MAX_STOCK_UNITS, operationsSharedForAssistant, movementSource, purchaseStatusRules, purchaseViewSchema, stockItemViewSchema, type StockItemBaseView } from '../shared/index.js';
 import { recordStatusActionNames, recordStatusInputSchema, type RecordStatusAction } from '../../sales/shared/index.js';
 import type { OrderBatchService } from './batches/batches.js';
 import { insertMovement, touchStockItems } from './ledger/ledger.js';
@@ -102,7 +102,7 @@ export class StockEntries {
    */
   move(id: number, raw: unknown, who: Actor | null | undefined) {
     const actor = requirePermission(who, 'business:edit'),
-      v = operationsForAssistant.movementSchema.parse(raw);
+      v = operationsSharedForAssistant.movementSchema.parse(raw);
     return onceByRequest(this.store, operationRequest('movement', v.requestId, actor, { id, ...v }), () => {
       requireFlowHooks();
       const movementId = this.writeMovement(id, v, actor);
@@ -155,7 +155,7 @@ export class StockEntries {
     return id;
   }
   /** 手工入库、出库、盘点：核对库存品、版本、关联订单、数量和日期，再记流水。 */
-  private writeMovement(id: number, v: z.output<typeof operationsForAssistant.movementSchema>, who: Actor | null | undefined) {
+  private writeMovement(id: number, v: z.output<typeof operationsSharedForAssistant.movementSchema>, who: Actor | null | undefined) {
     const actor = businessActor(who);
     const item = this.repo.items(false, id)[0];
     if (!item) throw new AppError('库存品不存在或已归档。', 404);

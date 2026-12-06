@@ -1,5 +1,5 @@
 import { fieldTitle, fieldRegistry, RAW_UNIT, priceBases, priceBasisNames } from '../../core/shared/index';
-import { salesForFlow, type DimensionUnit, salesDimensions } from '../../sales/shared/index.js';
+import { salesSharedForFlow, type DimensionUnit, salesDimensions } from '../../sales/shared/index.js';
 import { specLine } from '../../operations/shared/index.js';
 import type { CatalogLists } from './lookups-api';
 import { FormField, RowDelete } from '../../core/web/index';
@@ -248,8 +248,8 @@ function BoardDimensions({ l, item }: { l: ArrivalEditLine; item(patch: Partial<
           }}
         >
           <option value="">未确认</option>
-          <option value="mm">{salesForFlow.dimensionUnitNames.mm}</option>
-          <option value="cm">{salesForFlow.dimensionUnitNames.cm}</option>
+          <option value="mm">{salesSharedForFlow.dimensionUnitNames.mm}</option>
+          <option value="cm">{salesSharedForFlow.dimensionUnitNames.cm}</option>
         </select>
       </FormField>
     </>

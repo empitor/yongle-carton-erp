@@ -1,4 +1,5 @@
-// 插座 adminForAssistant 除工具外的几样：记录模块对照（含页面报的记录换成记录模块）、记录链接、删除方案换库存处理、从收件新建订单。
+// 插座 adminForAssistant 除工具外的几样：记录模块对照（含页面报的记录换成记录模块）、记录链接、删除方案换库存处理、
+// 识别工作区哪几种动作算删除、从收件新建订单。
 // 重写数据管理时靠这些测试判断插座有没有接对。全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -13,7 +14,11 @@ import { readAs } from '../../../../tests/support/read-result.js';
 import { salesWrites } from '../../../../tests/support/sales-writes.js';
 import { adminTools } from './admin-for-assistant-run.js';
 
-const { recordModules, recordLink, withInventoryPolicy, newOrder } = adminForAssistant;
+const { recordModules, recordLink, withInventoryPolicy, workspaceDeletes, newOrder } = adminForAssistant;
+
+test('识别工作区的动作只有删除算删除（原件、识别结果一起删，找不回），归档、复制、打开、恢复不算', () => {
+  assert.deepEqual(workspaceDeletes, ['delete']);
+});
 
 test('记录模块对照只有一份：每个记录模块换成全站记录种类，页面会报的每种记录都换得回记录模块', () => {
   assert.equal(recordModules.names[0], 'customers', '顺序就是给模型看的顺序');

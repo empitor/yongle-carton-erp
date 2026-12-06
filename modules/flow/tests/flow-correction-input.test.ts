@@ -3,7 +3,7 @@
 // （modules/flow/web/correction-recover.ts、DocumentInfoDialog 的 mergeInfo）。只算数据，不发请求。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flowForAssistant } from '../shared/index.js';
+import { deliveryCorrectionPreviewSchema, productionCorrectionPreviewSchema } from '../shared/flow-correction.js';
 import { deliveryCorrectionInput, deliveryHead, deliveryRows, newDeliveryRow } from '../web/delivery-correction.js';
 import { keepRows, recoverCorrection } from '../web/correction-recover.js';
 import { mergeInfo } from '../web/DocumentInfoDialog.js';
@@ -33,7 +33,7 @@ test('更正送货单：改数量只写 index 和数量，删掉的行不列，�
       { index: 1, quantity: '300' },
     ],
   });
-  flowForAssistant.deliveryCorrectionPreviewSchema.parse(less.input);
+  deliveryCorrectionPreviewSchema.parse(less.input);
   // 第二行其实没发：删掉
   const removed = deliveryCorrectionInput(delivery, head, [rows[0]], 'x');
   assert.equal(removed.changed, true);
@@ -55,7 +55,7 @@ test('更正送货单：改数量只写 index 和数量，删掉的行不列，�
       { quantity: '20', orderLineId: 14 },
     ],
   });
-  flowForAssistant.deliveryCorrectionPreviewSchema.parse(admin.input);
+  deliveryCorrectionPreviewSchema.parse(admin.input);
   // 勾了超订单发货才带上，勾选本身不算改了内容
   const over = deliveryCorrectionInput(delivery, { ...head, allowOverdelivery: true, overdeliveryReason: ' 客户加订 ' }, rows, 'x');
   assert.equal(over.changed, false);
@@ -83,7 +83,7 @@ test('更正完工单：合格、报废改了才写，领料一处变了就写�
   assert.equal(productionCorrectionInput(production, head, rows, '虚构').changed, false, '没改不去核验');
   const good = productionCorrectionInput(production, { ...head, good: '900' }, rows, '多登了 100 只');
   assert.deepEqual(good.input, { expectedVersion: 2, reason: '多登了 100 只', goodQuantity: '900' });
-  flowForAssistant.productionCorrectionPreviewSchema.parse(good.input);
+  productionCorrectionPreviewSchema.parse(good.input);
   // 第一种纸板少领 10 张、第二种换成别的纸板、再加一种：写更正后的整张领料
   const materials = productionCorrectionInput(
     production,
@@ -96,7 +96,7 @@ test('更正完工单：合格、报废改了才写，领料一处变了就写�
     { index: 1, stockId: 23, issued: '50', returned: '5' },
     { stockId: 24, issued: '5', returned: '0' },
   ]);
-  flowForAssistant.productionCorrectionPreviewSchema.parse(materials.input);
+  productionCorrectionPreviewSchema.parse(materials.input);
   // 删掉一种纸板也是改了领料
   assert.deepEqual(productionCorrectionInput(production, head, [rows[0]], 'x').input.materials, [
     { index: 0, issued: '100', returned: '0' },
@@ -104,7 +104,7 @@ test('更正完工单：合格、报废改了才写，领料一处变了就写�
   // 本机管理员：改完工日期、产品，改成不挂任务（null）
   const admin = productionCorrectionInput(production, { ...head, date: '2026-11-07', productId: 6, taskId: null }, rows, 'x');
   assert.deepEqual(admin.input, { expectedVersion: 2, reason: 'x', date: '2026-11-07', productId: 6, taskId: null });
-  flowForAssistant.productionCorrectionPreviewSchema.parse(admin.input);
+  productionCorrectionPreviewSchema.parse(admin.input);
 });
 
 test('预览后单据被别人改了：提交被拒以后读回最新的、按新版本重新核验，窗口不卡住；人填的行和说明能留的留着', async () => {

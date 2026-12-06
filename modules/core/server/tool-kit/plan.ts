@@ -1,6 +1,5 @@
-// 只管：工具方案和卡片的形状——方案（ToolPlan）长什么样、存下来的方案怎么核对、卡片上的一行、流程类工具出的卡片。
-// 哪些方案不可逆、只能在本机做、确认时要不要输密码，是用工具的一方的界限，不在这里。
-import { z } from 'zod';
+// 只管：工具方案和卡片的形状——方案（ToolPlan）长什么样、卡片上的一行、流程类工具出的卡片。
+// 存下来的方案怎么核对、哪些方案不可逆、只能在本机做、确认时要不要输密码，是用工具的一方的事，不在这里。
 
 /** 卡片上给人看的一行 */
 export type CardLine = { label: string; value: string };
@@ -29,15 +28,3 @@ export type ToolPlan = {
   /** 卡片上逐行给人看的内容（流程类卡片用；写工具的卡片按 before、after 列改了什么） */
   summary?: CardLine[];
 };
-
-/** 存下来的方案：核对它是一份方案，交出去的是存的那个对象本身（摘要按它算，不能改动） */
-const planShape = z.looseObject({
-  tool: z.string(),
-  args: z.record(z.string(), z.unknown()),
-  label: z.string(),
-  highRisk: z.boolean(),
-  warnings: z.array(z.string()),
-  workflow: z.literal(true).optional(),
-  summary: z.array(z.object({ label: z.string(), value: z.string() })).optional(),
-});
-export const storedToolPlan = z.custom<ToolPlan>((value) => planShape.safeParse(value).success, '不是助手方案');

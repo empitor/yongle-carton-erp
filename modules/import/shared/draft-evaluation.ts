@@ -1,6 +1,6 @@
 import { dateSchema, FINISHED_UNIT, finishedUnit, inspectCurrency, MAX_PRICE_UNITS, MAX_PRICE_YUAN, PRICE_DECIMALS, readTaxRate } from '../../core/shared/index.js';
 import {
-  salesForImport, normalizeDimensionUnit, orderTaxModes, salesDimensions,
+  salesSharedForImport, normalizeDimensionUnit, orderTaxModes, salesDimensions,
 } from '../../sales/shared/index.js';
 import { fieldLabels, headerFields, lineFields } from './order-draft.js';
 import type { DraftEvaluation, DraftField, DraftIssue, HeaderField, LineField, OrderDraft } from './order-draft.js';
@@ -92,7 +92,7 @@ function headerIssues(h: OrderDraft['header'], issue: Issue) {
 }
 function taxRateIssue(value: string | null, path: string, issue: Issue) {
   // 识别结果是人要改的地方：和编辑窗税率格同一句，叫人填
-  const message = readTaxRate(value) === null ? salesForImport.orderTaxRateHint(value) : '';
+  const message = readTaxRate(value) === null ? salesSharedForImport.orderTaxRateHint(value) : '';
   if (message) issue(path, message);
 }
 /** 含税口径只收含税、未税、未明确：原件写的别的说法（如“不含税”）不猜着归并，要人在识别结果里改选 */
@@ -103,7 +103,7 @@ function taxModeIssue(value: string | null, path: string, issue: Issue) {
 }
 function quantityIssues(q: Decimal | null, prefix: string, issue: Issue) {
   if (!q || q.value === 0n) issue(prefix + 'quantity', '数量缺失或不是有效正数。', 'error');
-  else if (q.scale > 0 || !salesForImport.lineSchema.shape.quantity.safeParse(Number(q.value)).success)
+  else if (q.scale > 0 || !salesSharedForImport.lineSchema.shape.quantity.safeParse(Number(q.value)).success)
     issue(prefix + 'quantity', '当前 ERP 只支持不超过 1000000 的整数数量。');
 }
 function priceIssues(p: Decimal | null, prefix: string, issue: Issue) {
@@ -118,7 +118,7 @@ function priceIssues(p: Decimal | null, prefix: string, issue: Issue) {
 function dimensionAllowed(value: string, unit: string | null) {
   try {
     const n = salesDimensions.parseDimension(value);
-    return !(normalizeDimensionUnit(unit) === 'cm' && n !== null && n > salesForImport.MAX_CM_DIMENSION);
+    return !(normalizeDimensionUnit(unit) === 'cm' && n !== null && n > salesSharedForImport.MAX_CM_DIMENSION);
   } catch {
     // parseDimension 认不出数、超出范围时抛错，这里只要“不合格”这个结论，原因由下面统一说
     return false;

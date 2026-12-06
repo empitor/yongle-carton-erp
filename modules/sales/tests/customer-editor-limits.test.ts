@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { salesForAssistant } from '../shared/index.js';
+import { customerSiteInputSchema } from '../shared/domain.js';
 import CustomerEditor from '../web/CustomerEditor.js';
 
 const at = '2026-11-28T00:00:00.000Z';
@@ -27,7 +27,7 @@ test('客户编辑窗的厂区各格都有上限，和厂区校验收得下的�
   const cells = { name: '厂区 1 名称', contact: '厂区 1 联系人', phone: '厂区 1 联系方式', address: '厂区 1 地址', notes: '厂区 1 备注' };
   for (const [key, ariaLabel] of Object.entries(cells)) {
     const n = maxLengthOf(customerHtml, ariaLabel);
-    const parsed = (len: number) => salesForAssistant.customerSiteInputSchema.safeParse({ name: '虚构厂区', [key]: '箱'.repeat(len) }).success;
+    const parsed = (len: number) => customerSiteInputSchema.safeParse({ name: '虚构厂区', [key]: '箱'.repeat(len) }).success;
     assert.ok(parsed(n) && !parsed(n + 1), '“' + ariaLabel + '”页面上限 ' + n + ' 和校验对不上');
   }
 });

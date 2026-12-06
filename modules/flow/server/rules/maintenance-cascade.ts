@@ -2,7 +2,7 @@ import { rows } from '../../schema/rows.js';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { audit, many, requireLocalAdministrator } from '../../../core/server/index.js';
 import { keepSnapshot } from '../../shared/index.js';
-import { operationsForFlow, type StockItemBaseView } from '../../../operations/shared/index.js';
+import { operationsSharedForFlow, type StockItemBaseView } from '../../../operations/shared/index.js';
 import { stockLedger } from '../../../operations/server/index.js';
 import type { ArrivalLine } from '../documents/base.js';
 import { writeFlowDocument } from '../documents/document-store.js';
@@ -50,8 +50,8 @@ function alignedLine(l: ArrivalLine, content: ReturnType<typeof stockContent>): 
   return {
     ...l,
     item,
-    area: operationsForFlow.sheetArea(item, l.quantity),
-    amount: operationsForFlow.purchaseLineAmount({ ...item, quantity: l.quantity, unitPrice: l.unitPrice, priceBasis: l.priceBasis }),
+    area: operationsSharedForFlow.sheetArea(item, l.quantity),
+    amount: operationsSharedForFlow.purchaseLineAmount({ ...item, quantity: l.quantity, unitPrice: l.unitPrice, priceBasis: l.priceBasis }),
   };
 }
 

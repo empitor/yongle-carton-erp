@@ -10,11 +10,11 @@ import { documentCorrections } from '../server/index.js';
 import { AppError, type Actor } from '../../core/server/index.js';
 import { operationsReads } from '../../operations/server/index.js';
 import { assignPurchaseToBatch, movementRows, revisionRows } from '../../operations/tests/stock-changes-fixture.js';
-import type { flowForAssistant } from '../shared/index.js';
+import type { arrivalCorrectionPreviewSchema } from '../shared/flow-correction.js';
 import type { z } from 'zod';
 
 /** 到货更正每行的输入（按原单的行号改数量，或加新行） */
-type CorrectionLines = z.input<typeof flowForAssistant.arrivalCorrectionPreviewSchema>['lines'];
+type CorrectionLines = z.input<typeof arrivalCorrectionPreviewSchema>['lines'];
 /** 出错是不是给人看的业务错误、状态码对得上 */
 const failed = (e: unknown, status: number) => e instanceof AppError && e.status === status;
 

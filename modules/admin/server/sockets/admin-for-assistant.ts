@@ -1,15 +1,17 @@
 /**
  * 插座 adminForAssistant：数据管理交给助手的。助手拿 tools 拼工具目录（查记录、改记录的 records.* 7 条，
  * 本机数据管理的 management.* 5 条和清空预览 management.reset_preview）；记录模块对照、页面上正在看的记录、
- * 删除方案换“库存怎么处理”、从收件新建订单用另外几样。实现（server/index.ts）标注这个类型；验收测试在 modules/admin/tests/sockets/。
+ * 删除方案换“库存怎么处理”、识别工作区哪几种动作算删除、从收件新建订单用另外几样。实现（server/index.ts）标注这个类型；验收测试在 modules/admin/tests/sockets/。
  *
  * Own 是数据管理自己的几样（识别导入总入口 imports，识别工作区的命令和一键清空用；建助手时给的，助手原样转交）：
  * 插座文件不引本模块的实现，类型写成类型参数，由实现标注时填上。
  */
 import type { Actor, Store, toolKit } from '../../../core/server/index.js';
 import type { recordKinds } from '../../../flow/shared/index.js';
-import type { lifecycleForAssistant } from '../../../lifecycle/shared/index.js';
+import type { lifecycleReads } from '../../../lifecycle/shared/index.js';
 import type { TrackedOrder } from '../../../sales/shared/index.js';
+import type { z } from 'zod';
+import type { workspaceCommandSchema } from '../../shared/index.js';
 import type { RecordKind, RecordModule, recordModules, StockKind } from '../../shared/record-modules.js';
 
 /**
@@ -52,9 +54,14 @@ export type AdminForAssistant<Own> = {
   withInventoryPolicy: (
     store: Store,
     plan: toolKit.ToolPlan,
-    inventoryPolicy: (typeof lifecycleForAssistant.inventoryPolicies)[number],
+    inventoryPolicy: (typeof lifecycleReads.inventoryPolicies)[number],
     actor: Actor,
   ) => toolKit.ToolPlan;
+  /**
+   * 识别工作区的命令（management.workspaces）里哪几种动作是删除（原件、识别结果一起删，找不回）：叫法归数据管理；
+   * 删除要出卡片、要密码、只限本机这几条界限由助手按它判断
+   */
+  workspaceDeletes: readonly z.output<typeof workspaceCommandSchema>['action'][];
   /** 新建订单（从收件新建订单用）：和 records.propose_save 新建订单同一套核对和补全、同一个保存入口（来源记成人核对过的助手） */
   newOrder: {
     input: (patch: Record<string, unknown>) => Record<string, unknown>;

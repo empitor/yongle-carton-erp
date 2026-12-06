@@ -1,11 +1,18 @@
 // 数据管理命令（页面和助手的 management.execute 同一条，DataManagementService 的 execute）改产品、库存品的尺寸单位时：
 // 按原单位把每条记录的长宽高换算好，放进 patches 按记录给（补丁里写了的那一边照写，不换算）；原单位不知道就拒绝，不猜。
-// dimensionPolicy 是 relabel 的只改单位标签。没写 dimensionPolicy 时：页面发来的只改标签（编辑窗交的是整份内容），
-// 助手发来的按原单位换算。
+// 只有助手发来的命令收 dimensionPolicy（assistantCommand）：写 relabel 的只改单位标签，没写的按原单位换算。
+// 页面发来的命令不收这一项（带了回 400），只改标签（编辑窗交的是整份内容）。
+import { z } from 'zod';
 import { normalizeDimensionUnit, salesDimensions } from '../../sales/shared/index.js';
 import { isRecord } from '../../core/shared/index.js';
 import { AppError } from '../../core/server/index.js';
+import { managementSchemas } from '../shared/index.js';
 import type { Origin } from './managed-save.js';
+
+/** 助手发来的数据管理命令：比共用的命令多认一项 dimensionPolicy（convert 按原单位换算长宽高，relabel 只改单位标签） */
+export const assistantCommand = managementSchemas.command.extend({
+  dimensionPolicy: z.enum(['convert', 'relabel']).optional(),
+});
 
 type Command = {
   module: string;
@@ -25,14 +32,14 @@ function dimension(record: unknown, axis: string) {
   throw new Error('记录的尺寸不是数字：' + axis);
 }
 
-/** 这条命令要不要换算尺寸：改产品、库存品的尺寸单位，没说只改标签 */
+/** 这条命令要不要换算尺寸：助手发来的改产品、库存品的尺寸单位，没说只改标签 */
 export function convertsDimensions(command: Command, origin: Origin) {
-  const policy = command.dimensionPolicy ?? (origin === 'management-ui' ? 'relabel' : 'convert');
   return (
+    origin === 'management-assistant' &&
     command.action === 'update' &&
     !!command.patch.dimensionUnit &&
     ['products', 'stock_items'].includes(command.module) &&
-    policy !== 'relabel'
+    command.dimensionPolicy !== 'relabel'
   );
 }
 

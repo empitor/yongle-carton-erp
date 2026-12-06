@@ -1,6 +1,6 @@
 import { fieldRegistry, quantityString } from '../../core/shared/index';
 import '../../sales/shared/index.js';
-import { operationsForFlow } from '../../operations/shared/index.js';
+import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import { flowLists, type ArrivalDaily, type DeliveryDaily, type FlowDocView } from '../shared/index.js';
 import type { DeskData } from './lookups-api';
 import { Facts, Section } from '../../core/web/index';
@@ -168,7 +168,7 @@ export function DeliverySections({ d, record, data }: { d: FlowDocView<'delivery
       <Section title="基本信息">
         <Facts
           items={[
-            { label: fieldRegistry.short('plannedDate', { record: 'delivery' }), value: when(operationsForFlow.planDate(d), d.plannedTime) },
+            { label: fieldRegistry.short('plannedDate', { record: 'delivery' }), value: when(operationsSharedForFlow.planDate(d), d.plannedTime) },
             { label: fieldRegistry.label('date', { record: 'delivery' }), value: shipped ? shipped + undoneMark(d) : '还没出库' },
             { label: '送达', value: d.deliveredAt, hidden: !d.deliveredAt },
             { label: fieldRegistry.label('siteName'), value: d.siteName, hidden: !d.siteName },
