@@ -1,6 +1,8 @@
 import type { Actor } from './actor.js';
 import { AppError } from './errors.js';
 import { signedOutMessage, superAdminAccount, type Permission } from '../../shared/index.js';
+// 纯财务账号能用哪些接口：只有装配的请求关卡用（前端不用，不放共用层出口），定义和两端都用的账号范围规则放在一起
+export { financeOnlyApiAllowed } from '../../shared/account-scope.js';
 
 /** 没登录（会话失效、中途退出、账号没了）：全站一个说法，401、代码 authentication */
 const signedOutError = () => new AppError(signedOutMessage, 401, 'authentication');

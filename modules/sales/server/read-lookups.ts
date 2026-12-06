@@ -3,8 +3,8 @@ import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { z } from 'zod';
 import { uncountedOrderStatuses, type Order } from '../shared/index.js';
 import { shippedOrderStatus } from '../shared/domain.js';
-import { looseKey, nameKey } from '../../core/shared/index.js';
-import { archivedIdsIn, many, type DeletionGraph, type Store } from '../../core/server/index.js';
+import { nameKey } from '../../core/shared/index.js';
+import { archivedIdsIn, inputRules, many, type DeletionGraph, type Store } from '../../core/server/index.js';
 import { filterOrders, openOrderCounts, periodOrders } from './order-list.js';
 import { orderViews } from './orders.js';
 import { orderedProductIds } from './products.js';
@@ -12,6 +12,8 @@ import { withSalesFunctions } from './sql-functions.js';
 import { sales } from './records.js';
 import { fulfillmentSummary, lineShippingProgress, trackOrders } from './tracked-orders.js';
 import type { SalesReads } from './sockets/sales-reads.js';
+
+const { looseKey } = inputRules;
 
 const orderHead = rows.orders.pick({
   id: true, number: true, order_date: true, customer_name: true, total_cents: true, status: true,

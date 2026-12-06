@@ -1,9 +1,10 @@
-import { pageTitle } from '../../../core/shared/index';
-import { PageHeading, Segmented } from '../../../core/web/index';
+import { PageHeading, Segmented, pageKit } from '../../../core/web/index';
 import BasicTab from './BasicTab';
 import SubjectsTab from './SubjectsTab';
 import { SubBar, type HeadProps } from '../layout';
 import { useTab } from '../page-state';
+
+const { pageTitle } = pageKit;
 
 /** 财务设置：基本设置、科目两个页签。会计期间并进了报表结账的“结账”页签。 */
 const tabs = [

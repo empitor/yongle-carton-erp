@@ -16,7 +16,7 @@ import { entry } from '../server/base/query.js';
 import { documentMoney } from '../server/base/amounts.js';
 import { TAX_RATE_RANGE_MESSAGE } from '../shared/tax-rates.js';
 import { evidenceLine } from '../shared/finance-bodies-events.js';
-import { deliveryLineValue } from '../../flow/shared/index.js';
+import { deliveryLineValue } from '../../flow/tests/flow-changes-fixture.js';
 import { maker, post } from './finance-fixture.js';
 
 /** 换成元以后的结果按结构认：各项的值留给断言去比（没换的数字、换了的文字都原样拿到） */

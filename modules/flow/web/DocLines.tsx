@@ -1,8 +1,11 @@
 import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import { type MaybeText, type SpecFields } from '../../sales/shared/index.js';
-import { amountText, priceText, specLine } from '../../operations/shared/index.js';
+import { priceText, specLine } from '../../operations/shared/index.js';
+import { operationsTextReads } from '../../operations/web/index';
 import { fieldRegistry, fieldTitle, finishedUnit, pageHref } from '../../core/shared/index';
 import { Section } from '../../core/web/index';
+
+const { amountText } = operationsTextReads;
 
 /**
  * 到货单、送货单的明细表：到货页 / 送货页的详情和“核对入库”“核对出库”窗口都用这一份，

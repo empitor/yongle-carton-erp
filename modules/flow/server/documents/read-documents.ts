@@ -1,7 +1,8 @@
 import { rows } from '../../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { arrivalLineValue, deliveryLineValue, flowEntity, flowKinds, flowStatus, type FlowKind } from '../../shared/index.js';
+import { flowEntity, flowKinds, flowStatus, type FlowKind } from '../../shared/index.js';
+import { arrivalLineValue, deliveryLineValue } from './document-value.js';
 import { CENTS_PER_YUAN, roundedQuotient } from '../../../core/shared/index.js';
 import { count, many, storedData, type Store } from '../../../core/server/index.js';
 import { listedRecord, storedContent } from './read.js';
@@ -21,7 +22,7 @@ function exactSumCents(exacts: string[]) {
 }
 
 /**
- * 一张送货单或到货单的理论金额（分，按单据上的单价、不另加税）：逐行按 modules/flow/shared/document-value.ts 精确算，
+ * 一张送货单或到货单的理论金额（分，按单据上的单价、不另加税）：逐行按 modules/flow/server/documents/document-value.ts 精确算，
  * 整张合计后四舍五入到分；有一行算不出来，整张就算不出来
  */
 function documentValueCents(

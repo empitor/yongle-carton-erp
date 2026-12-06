@@ -1,10 +1,7 @@
 import { MINUTE_MS } from '../../shared/index.js';
 
-/** 提示里“几分钟后重试”的分钟数（retryAfter 的毫秒向上取整） */
-export const retryMinutes = (ms: number) => Math.ceil(ms / MINUTE_MS);
 /** 被拦、被限流时，同一个会话或账号名多久只往登录记录里记一笔：有人反复刷也不会把记录写满 */
 const LOG_ONCE_MINUTES = 5;
-export const LOG_ONCE_MS = LOG_ONCE_MINUTES * MINUTE_MS;
 /** 表超过上限时，清过期记录至多这么久扫一次全表（摊下来每次记一笔都是常数时间） */
 const PRUNE_INTERVAL = MINUTE_MS;
 
@@ -16,6 +13,10 @@ const PRUNE_INTERVAL = MINUTE_MS;
  * 所以失败计数和 hit 计数不能放在同一个实例里：否则刷 hit 能把还没过期的失败计数挤掉（登录分两个）。
  */
 export class Throttle {
+  /** 提示里“几分钟后重试”的分钟数（retryAfter 的毫秒向上取整） */
+  static readonly retryMinutes =(ms: number) => Math.ceil(ms / MINUTE_MS);
+  /** 被拦、被限流时同一个键只记一笔的间隔（hit 的窗口） */
+  static readonly LOG_ONCE_MS = LOG_ONCE_MINUTES * MINUTE_MS;
   private items = new Map<string, { count: number; until: number }>();
   private prunedAt = -Infinity;
   constructor(

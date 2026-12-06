@@ -11,7 +11,7 @@ import { assistantFixture } from '../../../tests/support/assistant-fixture.js';
 import { Store, count, localAdministratorActor } from '../../core/server/index.js';
 import { pageParams } from '../../core/shared/index.js';
 import { assistantManagementHash } from '../shared/index.js';
-import { pageLink } from '../shared/assistant-navigation.js';
+import { pageLink } from '../server/page-navigation.js';
 import { PluginManagementView } from '../web/AssistantPlugins.js';
 import { startHttp } from '../../../tests/support/http-fixture.js';
 import { AuthManager } from '../../accounts/server/index.js';

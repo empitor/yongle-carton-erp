@@ -8,6 +8,7 @@ import {
   documentHeads, documentTexts, documentsByIds, reversedArrivalLinks, confirmedFacts, countConfirmed, parentLinks, relatedDocumentIds,
 } from './documents/read-documents.js';
 import { changedDocuments } from './documents/source-changes.js';
+import { financeContract } from './documents/finance-source.js';
 import { deliveryForExport } from './delivery/line-facts.js';
 import { arrivalSourceFile, arrivalSources, arrivalSourceStates, insertSource, updateSourceDocument } from './documents/sources.js';
 import { hasConfirmedReturn, readReturnLines, returnRows } from './documents/read-returns.js';
@@ -38,6 +39,7 @@ export const flowReads: FlowReads = {
   arrivalHeads, documentVersions, referencingDocuments, sourceFileNames,
   documentsByPartyName,
   orderDocuments, changedDocuments,
+  financeSources: financeContract,
 };
 
 /** 交给识别导入服务端的（插座 sockets/flow-for-import.ts）：存原件、写识别结果、按编号读单据 */

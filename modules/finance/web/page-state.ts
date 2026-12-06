@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { pageParams, today, withPageTab, type PageTab, type TabbedPageId } from '../../core/shared/index';
+import { pageParams, today, type PageTab, type TabbedPageId } from '../../core/shared/index';
+import { pageKit } from '../../core/web/index';
+
+const { withPageTab } = pageKit;
 
 /* 财务各页的页面状态：看哪个月（这次打开里记住）、哪个页签（写进地址），和地址写的那一节滚到眼前。 */
 

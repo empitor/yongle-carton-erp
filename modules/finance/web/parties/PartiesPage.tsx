@@ -1,5 +1,4 @@
-import { pageTitle } from '../../../core/shared/index';
-import { PageHeading, Segmented } from '../../../core/web/index';
+import { PageHeading, Segmented, pageKit } from '../../../core/web/index';
 import { useState } from 'react';
 import { DueTab } from './DueTab';
 import ObligationsTab from './ObligationsTab';
@@ -8,6 +7,8 @@ import TermsTab from './TermsTab';
 import type { Kind } from './shared';
 import { SubBar, type HeadProps } from '../layout';
 import { useFocusSection, useTab } from '../page-state';
+
+const { pageTitle } = pageKit;
 
 /**
  * 应收应付：四个页签，各页签里分节（压货款、账龄、收付计划、现结优惠、保证金、压款利息）。

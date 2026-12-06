@@ -44,6 +44,8 @@ export type AdminForAssistant<Own> = {
      * 不认识的种类、已经不在的库存品是 undefined
      */
     moduleOfPage: (store: Store, record: string, id: number) => RecordModule | undefined;
+    /** 有专门页面的模块：模块名 → 页面地址（助手按模块名打开页面），没有专门页面的不在里面 */
+    pages: Readonly<Record<string, string>>;
   };
   /** 记录在页面上的链接：直接打开那一条（已归档的也一样）；供应商页按名称搜 */
   recordLink: (module: RecordModule, row: Linkable) => string;

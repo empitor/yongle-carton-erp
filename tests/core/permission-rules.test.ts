@@ -11,6 +11,7 @@ import '../../modules/import/shared/index.js';
 import '../../modules/inbox/shared/index.js';
 import '../../modules/system/shared/index.js';
 import {
+  financeOnlyApiAllowed,
   includeArchivedFor,
   isSuperMode,
   requirePermission,
@@ -19,7 +20,6 @@ import {
 } from '../../modules/core/server/index.js';
 import {
   financeOnlyAccount,
-  financeOnlyApiAllowed,
   financeOnlyPageAllowed,
 } from '../../modules/core/shared/index.js';
 import type { AuthState } from '../../modules/core/web/index.js';

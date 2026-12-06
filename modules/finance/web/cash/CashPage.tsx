@@ -1,11 +1,12 @@
-import { pageTitle } from '../../../core/shared/index';
-import { PageHeading, Segmented } from '../../../core/web/index';
+import { PageHeading, Segmented, pageKit } from '../../../core/web/index';
 import AccountsTab from './AccountsTab';
 import DocumentsTab from './DocumentsTab';
 import InvoicesTab from './InvoicesTab';
 import NotesTab from './NotesTab';
 import { SubBar, type HeadProps } from '../layout';
 import { useFocusSection, useTab } from '../page-state';
+
+const { pageTitle } = pageKit;
 
 /**
  * 资金发票：四个页签。银行流水并进“账户和流水”，开票对比、税务底稿并进“发票”。

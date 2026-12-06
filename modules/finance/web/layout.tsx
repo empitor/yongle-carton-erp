@@ -1,8 +1,10 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { Download } from 'lucide-react';
-import { pageTitle, type PageId } from '../../core/shared/index';
-import { PageHeading } from '../../core/web/index';
+import type { PageId } from '../../core/shared/index';
+import { PageHeading, pageKit } from '../../core/web/index';
 import { NeedEnable, type useEnable } from './enable';
+
+const { pageTitle } = pageKit;
 
 /* 财务各页的骨架：月份框、页签填页头的约定、分节、导出链接（出错提示用 modules/core/web 的 FormMessage）。月份和页签记在哪见 page-state.ts。 */
 

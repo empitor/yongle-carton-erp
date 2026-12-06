@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { pageHref, pageTitle, fieldRegistry } from '../../../core/shared/index';
+import { pageHref, fieldRegistry } from '../../../core/shared/index';
 import {
   FormMessage, DetailPanel, Hint, PageHeading, yuan, loadingText, DataTable, col, mon, prefersReducedMotion,
+  pageKit,
 } from '../../../core/web/index';
 import { SourceDetail, SourceActions, sourceHeader } from '../SourceDetail';
 import { useEnable } from '../enable';
@@ -15,6 +16,8 @@ import { exportHref, useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { UnsyncedNotice } from '../reports/unsynced';
 import { metricNames, sourceMonthName } from '../labels';
 import { usePeriod } from '../page-state';
+
+const { pageTitle } = pageKit;
 
 type Report = FinData<'GET /finance/monthly-report'>;
 /** 实收、实付来自哪个月的单子的一行 */

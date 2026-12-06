@@ -1,5 +1,4 @@
-import { pageTitle } from '../../../core/shared/index';
-import { PageHeading, Segmented } from '../../../core/web/index';
+import { PageHeading, Segmented, pageKit } from '../../../core/web/index';
 import { NeedEnable, useEnable } from '../enable';
 import ExpensesTab from './ExpensesTab';
 import AssetsTab from './AssetsTab';
@@ -8,6 +7,8 @@ import CostingTab from './CostingTab';
 import { SubBar, type HeadProps } from '../layout';
 import { useFocusSection, useTab } from '../page-state';
 import { costsTabs as tabs } from './costs-tabs';
+
+const { pageTitle } = pageKit;
 
 /* 费用资产工资：四个页签（叫法在 costs-tabs.ts）。 */
 /** 页签里某一节的名字 → 它所在的页签：地址写 tab=<节名> 时打开那个页签并滚到那一节（站内链接、界面检查脚本都这样跳） */

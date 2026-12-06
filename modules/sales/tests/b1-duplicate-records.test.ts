@@ -3,10 +3,12 @@
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Store, AppError } from '../../core/server/index.js';
+import { Store, AppError, inputRules } from '../../core/server/index.js';
 import { assertNewProductAllowed, duplicateCustomers, productDuplicates } from '../server/duplicate-records.js';
 import type { ProductLike } from '../server/sockets/sales-for-import.js';
-import { duplicateKey, looseKey, nameKey } from '../../core/shared/index.js';
+import { nameKey } from '../../core/shared/index.js';
+
+const { duplicateKey, looseKey } = inputRules;
 import { customerSchema, productSchema } from '../shared/index.js';
 
 test('名字键三档：宽松只去空白和大小写，名字键再统一全角半角，查重键再去分隔符号', () => {

@@ -1,26 +1,5 @@
 {
   "entries": [
-    {"module":"共用-基础","file":"modules/core/shared/index.ts","line":2,"what":"只有服务端用 financeOnlyApiAllowed"},
-    {"module":"共用-基础","file":"modules/core/shared/index.ts","line":3,"what":"只有服务端用 financePermissions"},
-    {"module":"共用-基础","file":"modules/core/shared/index.ts","line":10,"what":"只有前端用 currencyName"},
-    {"module":"共用-基础","file":"modules/core/shared/index.ts","line":13,"what":"只有前端用 pageShortTitle"},
-    {"module":"共用-基础","file":"modules/core/shared/index.ts","line":13,"what":"只有前端用 pagesInGroup"},
-    {"module":"共用-基础","file":"modules/core/shared/index.ts","line":13,"what":"只有前端用 pageTitle"},
-    {"module":"共用-基础","file":"modules/core/shared/index.ts","line":13,"what":"只有前端用 withPageTab"},
-    {"module":"共用-基础","file":"modules/core/shared/index.ts","line":17,"what":"只有前端用 TAX_PERCENT_STEP"},
-    {"module":"共用-基础","file":"modules/core/shared/index.ts","line":20,"what":"只有前端用 costCents"},
-    {"module":"共用-基础","file":"modules/core/shared/index.ts","line":20,"what":"只有前端用 costYuan"},
-    {"module":"共用-基础","file":"modules/core/shared/index.ts","line":20,"what":"只有前端用 linePrice"},
-    {"module":"共用-基础","file":"modules/core/shared/index.ts","line":22,"what":"只有服务端用 duplicateKey"},
-    {"module":"共用-基础","file":"modules/core/shared/index.ts","line":22,"what":"只有服务端用 looseKey"},
-    {"module":"共用-基础","file":"modules/core/shared/index.ts","line":33,"what":"只有服务端用 finishedUnitMessage"},
-    {"module":"共用-基础","file":"modules/core/shared/index.ts","line":33,"what":"只有服务端用 rawUnitMessage"},
-    {"module":"共用-单据流转","file":"modules/flow/shared/index.ts","line":8,"what":"只有服务端用 arrivalLineValue"},
-    {"module":"共用-单据流转","file":"modules/flow/shared/index.ts","line":8,"what":"只有服务端用 deliveryLineValue"},
-    {"module":"共用-单据流转","file":"modules/flow/shared/index.ts","line":12,"what":"只有服务端用 financeFingerprint"},
-    {"module":"共用-单据流转","file":"modules/flow/shared/index.ts","line":12,"what":"只有服务端用 financeSourceSchemas"},
-    {"module":"共用-单据流转","file":"modules/flow/shared/index.ts","line":12,"what":"只有服务端用 toFinanceSource"},
-    {"module":"共用-单据流转","file":"modules/flow/shared/index.ts","line":13,"what":"只有服务端用 FinanceSource"},
-    {"module":"共用-采购库存","file":"modules/operations/shared/index.ts","line":7,"what":"只有前端用 amountText"}
+    {"module":"共用-基础","file":"modules/core/shared/index.ts","line":3,"what":"只有服务端用 financePermissions"}
   ]
 }

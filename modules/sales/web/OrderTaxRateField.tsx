@@ -1,6 +1,8 @@
-import { fieldTitle, fieldRegistry, MAX_TAX_PERCENT, TAX_PERCENT_STEP } from '../../core/shared/index';
+import { fieldTitle, fieldRegistry, MAX_TAX_PERCENT } from '../../core/shared/index';
 import { salesSharedForImport } from '../shared/index.js';
-import { FormField } from '../../core/web/index';
+import { FormField, moneyKit } from '../../core/web/index';
+
+const { TAX_PERCENT_STEP } = moneyKit;
 
 export default function OrderTaxRateField({ line, tax, change }: {
   line?: number;

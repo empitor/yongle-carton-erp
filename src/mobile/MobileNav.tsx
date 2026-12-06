@@ -10,11 +10,13 @@ import {
   Warehouse,
   type LucideIcon,
 } from 'lucide-react';
-import { pageHref, pageShortTitle, type PageId } from '../../modules/core/shared/index';
+import { pageHref, type PageId } from '../../modules/core/shared/index';
 import { flowWebForApp } from '../../modules/flow/web/index';
 import { assistantWebForApp } from '../../modules/assistant/web/index';
-import { useIsPhone } from '../../modules/core/web/index';
+import { useIsPhone, pageKit } from '../../modules/core/web/index';
 import { emit } from '../../modules/core/web/index';
+
+const { pageShortTitle } = pageKit;
 
 /**
  * 手机上把表格变成卡片：给每个单元格写上列名，第一列当标题，空值不显示。

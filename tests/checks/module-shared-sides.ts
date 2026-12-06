@@ -19,10 +19,6 @@ export type SharedInput = SourceInput & { files: string[] };
 /** 只有一家在用、但确实是全站标准的基础共用名字：name 是 modules/core/shared/index.ts 导出的名字，why 写为什么不归那一家 */
 export const coreStandards: { name: string; why: string }[] = [
   { name: 'isPageHref', why: '页面地址：认站内页面地址是全站页面地址引擎的一部分' },
-  { name: 'withPageQuery', why: '页面地址：站内地址带查询参数的统一写法' },
-  { name: 'pageTitle', why: '页面地址：页面标题从全站页面登记取' },
-  { name: 'withPageTab', why: '页面地址：带页签的站内地址的统一写法' },
-  { name: 'pagesInGroup', why: '页面地址：按全站分组、登记顺序列出页面，装配的导航和财务的页签都从全站页面登记取，不各记一份' },
   { name: 'UserRole', why: '权限：账号角色是全站权限和级别的一部分' },
   { name: 'financePermissions', why: '权限：财务权限名单在全站权限登记里' },
   { name: 'financeOnlyPageAllowed', why: '权限：纯财务账号能开哪些页面，属全站权限规则' },

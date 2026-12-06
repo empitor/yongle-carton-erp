@@ -9,4 +9,3 @@ export { financeAuditActions, financeAuditEntities } from './audit-names.js';
 export { HUNDRED_PERCENT, PERCENT_SCALE, documentTaxRate, financeTaxRateReady, percent, percentage } from './tax-rates.js';
 export { templatePartyAccounts, templateTitles } from './templates.js';
 export { isFinancePage } from './page-routes.js';
-export type { FinancePageId } from './page-routes.js';

@@ -7,10 +7,16 @@ import type { Actor, DeletionContext, Store } from '../../core/server/index.js';
 import { deletionOps, many, nextAutoId, one } from '../../core/server/index.js';
 import '../server/index.js';
 import { flowColumns, flowDocumentContent, syncTaskProgress, writeFlowDocument } from '../server/documents/document-store.js';
-/** 按视图改好的单据取回单据内容（只有服务端用，不在出口）：别的模块的测试按它算财务来源指纹 */
-export { flowDocumentOfView } from '../shared/flow-document.js';
+/**
+ * 只有服务端用、不在出口的几样（别的模块经插座 flowReads 的 financeSources 拿）：别的模块的测试按它们核对单据内容、
+ * 按视图改好的单据取回内容、算财务来源指纹和逐行理论金额
+ */
+export { flowDocumentOfView, flowDocumentSchema } from '../server/documents/document-schema.js';
+export { financeFingerprint } from '../server/documents/finance-source.js';
+export { deliveryLineValue } from '../server/documents/document-value.js';
 import { documentOf, storedDocument } from '../server/documents/read.js';
-import { flowDocumentSchema, type FlowKind } from '../shared/index.js';
+import { flowDocumentSchema } from '../server/documents/document-schema.js';
+import type { FlowKind } from '../shared/index.js';
 // 写进库里的单据内容（别的模块的测试按它算财务来源指纹）
 export { flowDocumentContent } from '../server/documents/document-store.js';
 import { rows } from '../../../tests/support/table-rows.js';

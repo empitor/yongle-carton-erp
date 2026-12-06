@@ -1,9 +1,12 @@
 import { useEffect, useEffectEvent } from 'react';
-import { DataTable, FormMessage, Pagination, useResettingPage, loadingText, type Col, type RowKey } from '../../core/web/index';
+import { DataTable, FormMessage, Pagination, useResettingPage, loadingText, type Col } from '../../core/web/index';
 import { DEFAULT_PAGE_SIZE } from '../../core/shared/index';
 import { useFinLoad } from './fin-api';
 
 /* 财务各页带翻页的列表：自己按页读，表格用基础模块的 DataTable。 */
+
+/** 一行的键（基础 DataTable 的 selected 取值） */
+type RowKey = NonNullable<Parameters<typeof DataTable>[0]['selected']>;
 
 /** 财务表格的类名：金额、数字列右对齐不换行（finance.css） */
 export const FIN_TABLE = 'fin-table';

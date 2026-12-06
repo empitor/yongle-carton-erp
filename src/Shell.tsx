@@ -1,6 +1,6 @@
 import { Suspense, useMemo, useState } from 'react';
 import { AlertCircle, Check, Info } from 'lucide-react';
-import { APP_VERSION, financeOnlyAccount, pageHref, pageTitle, superAdminAccount } from '../modules/core/shared/index';
+import { APP_VERSION, financeOnlyAccount, pageHref, superAdminAccount } from '../modules/core/shared/index';
 import { isFinancePage } from '../modules/finance/shared/index';
 import {
   BrandLogo,
@@ -14,6 +14,7 @@ import {
   useBackLayer,
   useSlots,
   type AuthState,
+  pageKit,
 } from '../modules/core/web/index';
 import { withShellSlots } from './slots';
 import { useAppHome } from './app-bridge';
@@ -51,6 +52,8 @@ import {
   type Notice,
   type Page,
 } from './app-shell';
+
+const { pageTitle } = pageKit;
 
 type ShellProps = { auth: AuthState; actor: NonNullable<AuthState['actor']> };
 

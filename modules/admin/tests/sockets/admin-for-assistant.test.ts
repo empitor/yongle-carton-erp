@@ -28,6 +28,9 @@ test('记录模块对照只有一份：每个记录模块换成全站记录种�
   assert.equal(recordModules.isModule('raw_inventory'), true);
   assert.equal(recordModules.isModule('stock_items'), false);
   assert.equal(recordModules.isModule(1), false);
+  assert.equal(pageParams('warehouse', recordModules.pages.raw_inventory).kind, 'raw', '有专门页面的模块按模块名打开那一页');
+  assert.equal(recordModules.pages.customers, undefined, '没有专门页面的不在里面');
+  assert.ok(Object.keys(recordModules.pages).every(recordModules.isModule));
   const store = new Store(':memory:');
   try {
     for (const record of recordModules.pageKinds) {

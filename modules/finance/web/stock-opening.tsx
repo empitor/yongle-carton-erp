@@ -1,7 +1,9 @@
-import { pageHref, pageTitle } from '../../core/shared/index';
-import { toCents, yuan } from '../../core/web/index';
+import { pageHref } from '../../core/shared/index';
+import { toCents, yuan, pageKit } from '../../core/web/index';
 import type { FinData } from './fin-api';
 import { costsTabNames } from './costs/costs-tabs';
+
+const { pageTitle } = pageKit;
 
 /*
  * 存货期初和总账对不对得上（GET /finance/opening/stock-check）：结账清单（只在启用月）、财务设置-基本页、

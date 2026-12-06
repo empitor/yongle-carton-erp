@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { pageParams, pageTitle } from '../../../core/shared/index';
-import { PageHeading, SelectionBar, yuan, col, type Col } from '../../../core/web/index';
+import { pageParams } from '../../../core/shared/index';
+import { PageHeading, SelectionBar, yuan, col, type Col, pageKit } from '../../../core/web/index';
 import { missingAmountName } from '../../shared/index';
 import { useEnable } from '../enable';
 import TaxBatchDialog from './TaxBatchDialog';
@@ -23,6 +23,8 @@ import {
   pickColumn,
   type LedgerFilter,
 } from './FlowLedgerParts';
+
+const { pageTitle } = pageKit;
 
 /** 地址带 missing=1（从别处点“补税率”进来）时只看待补税率的 */
 const missingInHash = () => pageParams('finance-flow', location.hash).missing;

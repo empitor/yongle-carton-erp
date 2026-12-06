@@ -1,9 +1,12 @@
 // 数据管理表单的字段选项、锁定提示、普通的一格按键名猜出的控件（modules/admin/web/field-rules.ts）。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_TAX_PERCENT, TAX_PERCENT_STEP } from '../../core/shared/index.js';
+import { MAX_TAX_PERCENT } from '../../core/shared/index.js';
+import { moneyKit } from '../../core/web/index.js';
 import { salesForDataManagement } from '../../sales/shared/index.js';
 import { fieldChoices, lockedReason, plainControl } from '../web/field-rules.js';
+
+const { TAX_PERCENT_STEP } = moneyKit;
 
 test('数据管理的下拉：存的值不变，显示中文，不出现“草稿”和英文代码', () => {
   const texts = (key: string, current: unknown, module?: string) =>

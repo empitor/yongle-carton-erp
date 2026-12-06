@@ -1,11 +1,11 @@
 import { rows } from '../../schema/rows.js';
 import { salesReads } from '../../../sales/server/index.js';
 import { z } from 'zod';
-import { FINISHED_UNIT, RAW_UNIT, finishedUnit, finishedUnitMessage, rawUnit, rawUnitMessage } from '../../../core/shared/index.js';
+import { FINISHED_UNIT, RAW_UNIT, finishedUnit, rawUnit } from '../../../core/shared/index.js';
 import { normalizedDimensions, normalizeDimensionUnit, salesForOperations, type Product } from '../../../sales/shared/index.js';
 import type { Store } from '../../../core/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
-import { AppError, audit, exists, inSavepoint, isLocalAdministrator, isSuperMode, many, one } from '../../../core/server/index.js';
+import { AppError, audit, exists, inSavepoint, inputRules, isLocalAdministrator, isSuperMode, many, one } from '../../../core/server/index.js';
 import { stockItemSchema, rawStockKey, stockKind } from '../../shared/index.js';
 import type { arrivalItemSchema } from '../../shared/operations.js';
 import type { StockItemBaseView } from '../../shared/operations-views.js';
@@ -144,7 +144,7 @@ export class StockItems {
   private checkedValues(v: ItemValues, before: StockItemBaseView | null, actor: Actor): ItemValues {
     // 成品只有“只”、原材料只有“张”，别的单位拒收
     if (v.unit !== (v.kind === 'raw' ? RAW_UNIT : FINISHED_UNIT))
-      throw new AppError(v.kind === 'raw' ? rawUnitMessage : finishedUnitMessage);
+      throw new AppError(v.kind === 'raw' ? inputRules.rawUnitMessage : inputRules.finishedUnitMessage);
     if (v.kind === 'raw' && v.productId)
       throw new AppError('原材料不关联产品，只有成品库存关联产品；改成原材料时请同时清掉关联的产品。');
     if (v.kind === 'raw') return v;

@@ -6,8 +6,10 @@ import type { Customer } from '../../modules/sales/shared/index.js';
 import { DEFAULT_SITE_NAME } from '../../modules/sales/tests/sales-support-fixture.js';
 import { today } from '../../modules/core/shared/index.js';
 import { overviewSharedForAssistant } from '../../modules/overview/shared/index.js';
-import { financeFingerprint, type FlowDocView } from '../../modules/flow/shared/index.js';
-import { dropSiteRefs, flowChanges, flowDocumentContent, flowDocumentOfView, stripFlowDocumentKey } from '../../modules/flow/tests/flow-changes-fixture.js';
+import type { FlowDocView } from '../../modules/flow/shared/index.js';
+import {
+  dropSiteRefs, financeFingerprint, flowChanges, flowDocumentContent, flowDocumentOfView, stripFlowDocumentKey,
+} from '../../modules/flow/tests/flow-changes-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';
 import { deliveryCorrectionSetup } from '../support/delivery-correction-fixture.js';

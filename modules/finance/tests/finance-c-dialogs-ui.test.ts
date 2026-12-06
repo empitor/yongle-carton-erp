@@ -7,7 +7,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { AdvanceForm } from '../web/costs/ExpenseDialogs.js';
 import { StockOpeningAdvice } from '../web/stock-opening.js';
 import { costsTabNames } from '../web/costs/costs-tabs.js';
-import { pageTitle } from '../../core/shared/index.js';
+import { pageKit } from '../../core/web/index.js';
+
+const { pageTitle } = pageKit;
 
 test('员工借还款窗口：科目表还在读时开窗写“正在读”，读失败写原因，提交按钮不能点', () => {
   const close = () => {};

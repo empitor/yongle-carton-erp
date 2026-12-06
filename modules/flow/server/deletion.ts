@@ -8,7 +8,8 @@ import { count, exists, many, one, parseStoredJson, registerRecordKinds, registe
 import { lifecycleRegistry } from '../../lifecycle/server/index.js';
 import { operationsForFlow } from '../../operations/server/index.js';
 import { salesReads } from '../../sales/server/index.js';
-import { flowDocumentSchema, flowEntity, type FlowDocument, type FlowKind, flowKinds, flowStatus } from '../shared/index.js';
+import { flowEntity, type FlowDocument, type FlowKind, flowKinds, flowStatus } from '../shared/index.js';
+import { flowDocumentSchema } from './documents/document-schema.js';
 import type { RecordEntity } from '../../operations/shared/index.js';
 import { documentOf, storedDocuments } from './documents/read.js';
 import { flowDocumentContent } from './documents/document-store.js';

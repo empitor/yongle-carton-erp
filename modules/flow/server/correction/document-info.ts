@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { type Actor, type Store } from '../../../core/server/index.js';
 import { AppError, audit, inSavepoint, one, requirePermission } from '../../../core/server/index.js';
 import { documentInfoSchema, flowDocNames } from '../../shared/index.js';
-import { financeFieldClasses } from '../../shared/finance-source.js';
+import { financeFieldClasses } from '../documents/finance-source.js';
 import { pendingLabels } from '../../shared/physical-flow.js';
 import { writeFlowDocument } from '../documents/document-store.js';
 import { get, storedDocument } from '../documents/read.js';
@@ -26,7 +26,7 @@ const headRow = rows.flow_documents.pick({ number: true, status: true, version: 
 const isInfoField = (key: string): key is Field => key !== 'expectedVersion' && Object.hasOwn(documentInfoSchema.shape, key);
 const infoFieldsOf = (layer: Readonly<Record<string, string>>) => Object.keys(layer).filter((key) => layer[key] === 'info').filter(isInfoField);
 /**
- * 每种已生效单据能改的说明字段：单据表头归“说明”的那些（栏目归类在 modules/flow/shared/finance-source.ts），生产任务没有；
+ * 每种已生效单据能改的说明字段：单据表头归“说明”的那些（栏目归类在 modules/flow/server/documents/finance-source.ts），生产任务没有；
  * 说明编辑和数据管理（经插座 flowForAdmin）按它判断一次修改是不是只改说明
  */
 export const documentInfoFields = {

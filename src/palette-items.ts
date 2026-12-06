@@ -1,9 +1,11 @@
 import { orderDisplayStatus, salesSearch } from '../modules/sales/shared/index.js';
 import { purchaseDisplay } from '../modules/operations/shared/index.js';
-import { readCatalog } from '../modules/core/web/index';
+import { readCatalog, pageKit } from '../modules/core/web/index';
 import { salesCatalogReads } from '../modules/sales/web/index';
 import { operationsCatalogReads } from '../modules/operations/web/index';
-import { pageHref, pageTitle } from '../modules/core/shared/index';
+import { pageHref } from '../modules/core/shared/index';
+
+const { pageTitle } = pageKit;
 
 /** 顶栏搜索（CommandPalette）里的一条：分组、标题、提示、去哪、能搜的字 */
 export type PaletteItem = { group: string; label: string; hint?: string; target: string; keywords: string };

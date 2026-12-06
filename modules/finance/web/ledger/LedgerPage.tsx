@@ -1,5 +1,4 @@
-import { pageTitle } from '../../../core/shared/index';
-import { PageHeading, Segmented } from '../../../core/web/index';
+import { PageHeading, Segmented, pageKit } from '../../../core/web/index';
 import { useEnable } from '../enable';
 import EventsTab from './EventsTab';
 import VouchersTab from './VouchersTab';
@@ -9,6 +8,8 @@ import AuditTab from './AuditTab';
 import { NotEnabledPage, SubBar, type HeadProps } from '../layout';
 import { useFinPerms } from '../fin-api';
 import { useTab } from '../page-state';
+
+const { pageTitle } = pageKit;
 
 /** 凭证、业务单据、账簿三个页签；记账模板、修改记录不常用，在页头“更多”里打开。 */
 const tabs = [

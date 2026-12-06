@@ -3,10 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sourceHash } from '../server/events/source-fingerprint.js';
-import { financeFingerprint } from '../../flow/shared/index.js';
+import { financeFingerprint } from '../../flow/tests/flow-changes-fixture.js';
 
 const source = { status: 'confirmed', date: '2026-10-27' };
-/** 一张送货单算进指纹的内容（按约定取，见 modules/flow/shared/finance-source.ts） */
+/** 一张送货单算进指纹的内容（按约定取，见 modules/flow/server/documents/finance-source.ts） */
 const delivery = (line: Record<string, unknown>) =>
   financeFingerprint('delivery', {
     date: '2026-10-27',

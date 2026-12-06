@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { MIB } from '../../core/shared/index.js';
-import { isoTime, pageWindow, requireSuperAdminAccount, safeText, type Actor, type PageSize } from '../../core/server/index.js';
+import { isoTime, pageWindow, requireSuperAdminAccount, safeText, type Actor } from '../../core/server/index.js';
 import type { RunLogLine } from './sockets/system-for-assistant.js';
 
 /**
@@ -12,6 +12,8 @@ import type { RunLogLine } from './sockets/system-for-assistant.js';
 const DEFAULT_MAX_BYTES = 2 * MIB;
 /** 一行最多记几个字 */
 const LINE_MAX_CHARS = 2000;
+/** 一页给几行、最多几行（基础 pageWindow 的第三个参数） */
+type PageSize = NonNullable<Parameters<typeof pageWindow>[2]>;
 /** 看最近几行：默认 200，最多 1000；搜索给几行：默认 100，最多 500 */
 const TAIL_PAGE: PageSize = { size: 200, max: 1000 },
   SEARCH_PAGE: PageSize = { size: 100, max: 500 };

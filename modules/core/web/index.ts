@@ -2,14 +2,18 @@
 import type { AdminService, CompletionInfoProps, DocumentExportProps, ReadRelated, ReceiptHistoryProps, RecordDialog, RecordDialogProps, RecordLifecycleProps, Related, RelatedBusinessProps } from './slots';
 import type { RecordSlotData, RecordStep, RelatedData } from './record-slot-data';
 export { call } from './call';
+// 只有前端用的页面登记读法（标题、分组、页签地址）和金额写法（币种、单价、成本、税率步长）各合成一个出口：
+// 定义和两端都用的同一套规则放在共用层文件里
+export * as pageKit from './page-kit';
+export * as moneyKit from './money-kit';
 export { default as BrandLogo } from './BrandLogo';
 export { default as Combobox } from './Combobox';
 export { emit, listen, notify, readNotice } from './events';
 export { pageRefresh } from './page-refresh';
-export type { NoticeDetail, NoticeTone } from './events';
+export type { NoticeTone } from './events';
 export { default as ConfirmDialog, useConfirm } from './ConfirmDialog';
 export { DataRow, DataTable, SelectAll, SelectRow, col, mon } from './DataTable';
-export type { Col, RowKey } from './DataTable';
+export type { Col } from './DataTable';
 export { default as DateFilter } from './DateFilter';
 export { presetRange } from './date-range';
 export { default as DetailPanel } from './DetailPanel';

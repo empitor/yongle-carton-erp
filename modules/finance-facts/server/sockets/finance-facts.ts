@@ -4,9 +4,8 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { z } from 'zod';
-import type {
-  FinanceSource, deliveryLineValue, financeSourceSchemas, purchaseReturnDocumentSchema, purchaseReturnStatuses,
-} from '../../../flow/shared/index.js';
+import type { purchaseReturnDocumentSchema, purchaseReturnStatuses } from '../../../flow/shared/index.js';
+import type { flowReads } from '../../../flow/server/index.js';
 import type { movementSource, purchaseLineDocumentSchema } from '../../../operations/shared/index.js';
 import type { FinanceSourceKind } from '../../shared/index.js';
 
@@ -53,7 +52,9 @@ type SourceText =
 
 /** B 的栏目盖过 A 的同名栏目（对象展开的先后） */
 type Over<A, B> = Omit<A, keyof B> & B;
-type SourceOf<K extends FinanceSourceKind> = z.output<(typeof financeSourceSchemas)[K]>;
+/** 单据和财务之间的约定（业务管）：财务口径的结构、逐行理论金额都从单据流转的插座取 */
+type FinanceContract = (typeof flowReads)['financeSources'];
+type SourceOf<K extends FinanceSourceKind> = z.output<FinanceContract['schemas'][K]>;
 type DeliveryLine = SourceOf<'delivery'>['lines'][number];
 type ArrivalLine = SourceOf<'arrival'>['lines'][number];
 /** 来源快照的一行：送货、到货明细合并（到货的盖过送货的），纸板资料也可缺，只有数量必有 */
@@ -70,7 +71,7 @@ export type SnapshotDocument = Partial<
 >;
 export type PricedSourceKind = Extract<FinanceSourceKind, 'delivery' | 'arrival'>;
 /** 逐行理论金额：算得出给精确金额，缺数量或单价时说缺什么 */
-type LineValue = ReturnType<typeof deliveryLineValue>;
+type LineValue = ReturnType<FinanceContract['deliveryLineValue']>;
 
 export type StockKind = 'raw' | 'finished';
 export type StockOrigin = keyof typeof movementSource;
@@ -151,7 +152,7 @@ export type FinanceFacts = {
     texts: (db: DatabaseSync, refs: readonly SourceRef[]) => SourceText[];
     /** 原文转成财务快照内容和指纹投影，读不出来抛错 */
     read: (source: RawSource) => {
-      doc: FinanceSource;
+      doc: SourceOf<FinanceSourceKind>;
       counted: unknown;
     };
     checkSnapshotDocument: (raw: unknown) =>

@@ -1,9 +1,9 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
-import { APP_VERSION, APP_VERSION_HEADER, financeOnlyAccount, financeOnlyApiAllowed } from '../modules/core/shared/index.js';
+import { APP_VERSION, APP_VERSION_HEADER, financeOnlyAccount } from '../modules/core/shared/index.js';
 import type { accountsForApp } from '../modules/accounts/server/index.js';
 import {
-  forwardedClient, hasProxyHeaders, proxyIngress, recordFailedRequests, requireSignedIn,
+  financeOnlyApiAllowed, forwardedClient, hasProxyHeaders, proxyIngress, recordFailedRequests, requireSignedIn,
   type Deployment, type ProblemLog,
 } from '../modules/core/server/index.js';
 import { DEFAULT_PORT } from './local-service.js';

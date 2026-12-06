@@ -4,7 +4,8 @@ import { type Store } from '../../../core/server/index.js';
 import { exists, many, one, parseStoredJson, storedData } from '../../../core/server/index.js';
 import { quantityString, quantityText, quantityUnits } from '../../../core/shared/index.js';
 import { flowKinds, type FlowKind } from '../../shared/index.js';
-import { flowDocNames, flowDocumentSchema, flowEntity, type FlowDocument, type FlowDocView, type FlowRow } from '../../shared/index.js';
+import { flowDocNames, flowEntity, type FlowDocument, type FlowDocView, type FlowRow } from '../../shared/index.js';
+import { flowDocumentSchema } from './document-schema.js';
 import { fail } from './base.js';
 
 /** 任务视图里的进度：已核对入库、已登记待入库的数量文本和百分比（先乘后除、整数运算：29/100 不能因浮点算成 28%） */
@@ -44,7 +45,7 @@ const refsOnTasks = 'id IN (SELECT document_id FROM flow_refs WHERE task_id IN (
 const onTasks = ' AND ' + refsOnTasks;
 
 /**
- * 单据流转读库里单据内容只走这里：按种类核对（modules/flow/shared/flow-document.ts 的 flowDocumentSchema）。写入时核对过，正常不会对不上；
+ * 单据流转读库里单据内容只走这里：按种类核对（document-schema.ts 的 flowDocumentSchema，结构在 modules/flow/shared/flow-document.ts）。写入时核对过，正常不会对不上；
  * 对不上是库里的数据坏了，parseStoredJson 报服务端错误（500、记日志），说明里写明是哪张单据。
  */
 export function storedContent<K extends FlowKind>(kind: K, row: ContentRow): FlowDocument<K> {

@@ -14,7 +14,7 @@ import { pageToolDefinitions } from '../server/tools/page.js';
 import { sessionTools } from '../server/tools/session.js';
 import { Store, localAdministratorActor, one } from '../../core/server/index.js';
 import { isPageHref, isPageId, pages } from '../../core/shared/index.js';
-import { pageLink } from '../shared/assistant-navigation.js';
+import { pageLink } from '../server/page-navigation.js';
 import { assistantFixture } from '../../../tests/support/assistant-fixture.js';
 import { actor, grant, superActor } from '../../../tests/support/actor-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';

@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import {
-  AppError, pageWindow, requireSuperAdminAccount, safeCodeText, type Actor, type PageSize,
+  AppError, pageWindow, requireSuperAdminAccount, safeCodeText, type Actor,
 } from '../../core/server/index.js';
 import {
   existingSourceDirectories,
@@ -18,6 +18,8 @@ import type { SourceScope } from './sockets/system-for-assistant.js';
 
 const MAX_READ_LINES = 200;
 const MAX_MATCHES = 200;
+/** 一页给几条、最多几条（基础 pageWindow 的第三个参数） */
+type PageSize = NonNullable<Parameters<typeof pageWindow>[2]>;
 /** 搜索默认给几条、最多几条 */
 const MATCH_PAGE: PageSize = { size: 50, max: MAX_MATCHES };
 /** 交出去的一行最多几个字；搜索的文字最多几个字 */

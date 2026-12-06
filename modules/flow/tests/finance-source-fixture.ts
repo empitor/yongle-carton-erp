@@ -2,7 +2,8 @@
 // 内容是业务交给库里的单据内容（不带种类）。指纹底数（source-fingerprint-pinned）、约定（finance-source-contract）、
 // 改名不影响指纹（finance-fingerprint-rename）几条测试共用，都先走正式的读法（storedContent：按库里的单据结构解析，
 // 会补默认值，和窗口 sources.read 同一个结构）再算。全部虚构。
-import { financeSourceSchemas, flowDocumentSchema } from '../shared/index.js';
+import { financeSourceSchemas } from '../shared/finance-source.js';
+import { flowDocumentSchema } from '../server/documents/document-schema.js';
 
 const lifecycle = {
   confirmedBy: '虚构确认人',

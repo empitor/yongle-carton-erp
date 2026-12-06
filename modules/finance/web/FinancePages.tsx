@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ComponentProps } from 'react';
-import { pageHref, pageTitle, pagesInGroup } from '../../core/shared/index';
-import { ErrorBoundary } from '../../core/web/index';
+import { pageHref } from '../../core/shared/index';
+import { ErrorBoundary, pageKit } from '../../core/web/index';
 import OverviewPage from './overview/OverviewPage';
 import FlowLedgerPage from './flow/FlowLedgerPage';
 import PartiesPage from './parties/PartiesPage';
@@ -10,6 +10,8 @@ import LedgerPage from './ledger/LedgerPage';
 import ReportsPage from './reports/ReportsPage';
 import SettingsPage from './settings/SettingsPage';
 import type { FinancePagesForApp } from './sockets/finance-pages-for-app';
+
+const { pageTitle, pagesInGroup } = pageKit;
 
 
 /** 财务页面之间的页签：电脑一行排开，手机横向滑动、不折行，当前页自动滑到看得见的位置。 */

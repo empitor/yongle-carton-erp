@@ -12,12 +12,15 @@ import '../../modules/import/shared/index.js';
 import '../../modules/inbox/shared/index.js';
 import '../../modules/system/shared/index.js';
 import { isFinancePage } from '../../modules/finance/shared/index.js';
-import { isPageHref, isPageId, pageParams, pageShortTitle, pageTitle, pages } from '../../modules/core/shared/index.js';
-import { erpPages, pageLink } from '../../modules/assistant/shared/assistant-navigation.js';
+import { isPageHref, isPageId, pageParams, pages } from '../../modules/core/shared/index.js';
+import { pageKit } from '../../modules/core/web/index.js';
+import { erpPages, pageLink } from '../../modules/assistant/server/page-navigation.js';
 import { uiCapabilities } from './feature-capabilities.js';
 import Navigation from '../../src/Navigation.js';
 import { toolCatalog } from '../../modules/assistant/server/tool-catalog.js';
 import { hasRouteUnder } from './server-routes.js';
+
+const { pageShortTitle, pageTitle } = pageKit;
 
 test('导航入口渲染全部登记页面和财务页签', () => {
   const html = renderToStaticMarkup(

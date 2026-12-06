@@ -18,8 +18,12 @@ import '../../modules/inbox/shared/index.js';
 import '../../modules/system/shared/index.js';
 import { isFinancePage } from '../../modules/finance/shared/index.js';
 import { flowDocHref, isFlowKind } from '../../modules/flow/shared/index.js';
-import { isPageHref, isPageId, pageHref, pageIdOf, pageParams, pageShortTitle, pageTitle, pages, pagesInGroup, withPageQuery, withPageTab } from '../../modules/core/shared/index.js';
+import { isPageHref, isPageId, pageHref, pageIdOf, pageParams, pages } from '../../modules/core/shared/index.js';
+import { pageKit } from '../../modules/core/web/index.js';
+import { withPageQuery } from '../../modules/core/server/index.js';
 import { files, isCode } from './module-refs.js';
+
+const { pageShortTitle, pageTitle, pagesInGroup, withPageTab } = pageKit;
 
 const PAGES_FILE = 'modules/core/shared/pages.ts';
 const sortedIds = Object.keys(pages).filter(isPageId).sort((a, b) => b.length - a.length);

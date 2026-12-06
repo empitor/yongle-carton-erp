@@ -1,25 +1,14 @@
-// 两端都用的设置页签地址（assistantManagementHash、businessSettingsTab）经出口给；页面说明、别名、地址和超级管理员页签的判断
-// 只有助手打开页面（server/tools/ui-open.ts）用，不在出口。它们留在这里不搬服务端：搬过去基础的地址拼法 withPageQuery
-// 就只剩服务端用，而基础的服务端出口个数已到上限，搬不进去。
-import {
-  isPageId,
-  pageHref,
-  pageIdOf,
-  pageParams,
-  withPageQuery,
-  type PageId,
-} from '../../core/shared/index.js';
+// 助手打开页面（tools/ui-open.ts）用的页面说明、别名、地址和超级管理员页签的判断，只有服务端用。
+// 两端都用的设置页签地址（assistantManagementHash、businessSettingsTab）在 ../shared/assistant-navigation.ts，经共用层出口给前端。
+import { isPageId, pageHref, pageIdOf, pageParams, type PageId } from '../../core/shared/index.js';
+import { withPageQuery } from '../../core/server/index.js';
 import '../../ai/shared/index.js';
-import type { FinancePageId } from '../../finance/shared/index.js';
-import { modulePages } from '../../admin/shared/index.js';
+import type { isFinancePage } from '../../finance/shared/index.js';
+import { adminForAssistant } from '../../admin/server/index.js';
+import { assistantManagementHash, businessSettingsTab } from '../shared/assistant-navigation.js';
 
-export const assistantManagementHash = pageHref('ai-settings', { tab: 'tools' });
-/**
- * 设置里能改业务的账号都能看的页签（读模板要业务编辑权限，只读和出纳看不到）。其余（API 配置、提示词、消息接入、高级）
- * 只给超级管理员账号：别的能改业务的账号设置页里只有这一个页签（src/app-shell.ts 的 settingsTabsOf），
- * 助手也不替他们打开那几个（ui.open）。
- */
-export const businessSettingsTab = 'templates' as const;
+/** 财务的页面（从财务的 isFinancePage 取，少一页编译不过） */
+type FinancePageId = typeof isFinancePage extends (id: string) => id is (infer P extends string) ? P : never;
 /** 这个页面链接是不是设置里只给超级管理员账号的页签；没写页签的打开这个账号能看的那一页，不算 */
 export function adminSettingsLink(url: string) {
   const tab = pageParams('ai-settings', url).tab;
@@ -60,7 +49,7 @@ export const navigationAliases: Record<string, string> = {
   'ai-plugins': assistantManagementHash,
   'ai-prompts': pageHref('ai-settings', { tab: 'prompts' }),
   // 记录模块（原材料库存、到货、流水这些）打开各自的页面（数据管理的 record-modules.ts）
-  ...modulePages,
+  ...adminForAssistant.recordModules.pages,
   delivery_plans: pageHref('warehouse', { kind: 'finished', deliveries: true }),
 };
 /** 至少有一项的列表（给 z.enum 用） */

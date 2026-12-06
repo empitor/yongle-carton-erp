@@ -1,11 +1,12 @@
-import { pageTitle } from '../../../core/shared/index';
-import { PageHeading, Segmented } from '../../../core/web/index';
+import { PageHeading, Segmented, pageKit } from '../../../core/web/index';
 import { useEnable } from '../enable';
 import { ReportsTab } from './FormalReports';
 import ClosingPage from './ClosingPage';
 import BudgetTab from './BudgetTab';
 import { NotEnabledPage, SubBar, type HeadProps } from '../layout';
 import { useFocusSection, usePeriod, useTab } from '../page-state';
+
+const { pageTitle } = pageKit;
 
 /**
  * 报表结账：正式报表（三张表切换）、结账（试算平衡、会计期间并在这里）两个页签，预算不常用，在“更多”里打开。

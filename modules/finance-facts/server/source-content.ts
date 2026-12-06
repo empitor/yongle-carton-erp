@@ -1,14 +1,14 @@
 import { z } from 'zod';
 import { FINISHED_UNIT, RAW_UNIT, plainPrice } from '../../core/shared/index.js';
-import {
-  arrivalLineValue, deliveryLineValue, financeFingerprint, financeSourceSchemas, flowDocumentSchema, toFinanceSource,
-} from '../../flow/shared/index.js';
+import { flowReads } from '../../flow/server/index.js';
 import { priceText, sizeText } from '../../operations/shared/index.js';
 import { financeSources } from '../shared/source-kinds.js';
 import { parseStoredJson } from '../../core/server/index.js';
 import type { PricedSourceKind, RawSource, SnapshotDocument, SnapshotLine } from './sockets/finance-facts.js';
 
-const { delivery, arrival, production, stock } = financeSourceSchemas;
+/** 单据和财务之间的约定（业务管，插座 flowReads 的 financeSources） */
+const { schemas, documentSchema, toFinanceSource, fingerprint, deliveryLineValue, arrivalLineValue } = flowReads.financeSources;
+const { delivery, arrival, production, stock } = schemas;
 const deliveryLine = delivery.shape.lines.element.shape;
 const arrivalLine = arrival.shape.lines.element.shape;
 /** 标注成插座的形状，和插座里同样的拼法由编译对上 */
@@ -31,20 +31,20 @@ function read(source: RawSource) {
   const where = `flow_documents.document（单据 ${source.id}，单号 ${source.number ?? '—'}）`;
   switch (source.kind) {
     case financeSources.delivery: {
-      const { kind: _kind, ...content } = parseStoredJson(flowDocumentSchema('delivery'), source.text, where);
-      return { doc: toFinanceSource(financeSources.delivery, content), counted: financeFingerprint(financeSources.delivery, content) };
+      const { kind: _kind, ...content } = parseStoredJson(documentSchema('delivery'), source.text, where);
+      return { doc: toFinanceSource(financeSources.delivery, content), counted: fingerprint(financeSources.delivery, content) };
     }
     case financeSources.arrival: {
-      const { kind: _kind, ...content } = parseStoredJson(flowDocumentSchema('arrival'), source.text, where);
-      return { doc: toFinanceSource(financeSources.arrival, content), counted: financeFingerprint(financeSources.arrival, content) };
+      const { kind: _kind, ...content } = parseStoredJson(documentSchema('arrival'), source.text, where);
+      return { doc: toFinanceSource(financeSources.arrival, content), counted: fingerprint(financeSources.arrival, content) };
     }
     case financeSources.production: {
-      const { kind: _kind, ...content } = parseStoredJson(flowDocumentSchema('production'), source.text, where);
-      return { doc: toFinanceSource(financeSources.production, content), counted: financeFingerprint(financeSources.production, content) };
+      const { kind: _kind, ...content } = parseStoredJson(documentSchema('production'), source.text, where);
+      return { doc: toFinanceSource(financeSources.production, content), counted: fingerprint(financeSources.production, content) };
     }
     case financeSources.stock: {
-      const content = parseStoredJson(financeSourceSchemas.stock, source.text, `盘点流水 ${source.id} 拼出的来源内容`);
-      return { doc: content, counted: financeFingerprint(financeSources.stock, content) };
+      const content = parseStoredJson(stock, source.text, `盘点流水 ${source.id} 拼出的来源内容`);
+      return { doc: content, counted: fingerprint(financeSources.stock, content) };
     }
   }
 }

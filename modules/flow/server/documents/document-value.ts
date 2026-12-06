@@ -3,25 +3,12 @@
  * 财务的理论收入、理论支出逐行按这里算；整张合计（documentValueCents，经营概况的“送货金额”“到货金额”）在
  * modules/flow/server/documents/read-documents.ts，也按这里逐行算。
  * 算不出来的（缺数量、缺价格、单位换算不了）报出缺的是哪一样，不拿别的数顶替。
+ * 财务取数经插座 flowReads 的 financeSources 拿这两条；一行要用的几项和金额的形状写在插座里。
  */
-import { QUANTITY_DECIMALS, errorMessage, exactText, precisionTotal, quantityUnits } from '../../core/shared/index.js';
-import { operationsSharedForFlow } from '../../operations/shared/index.js';
+import { QUANTITY_DECIMALS, errorMessage, exactText, precisionTotal, quantityUnits } from '../../../core/shared/index.js';
+import { operationsSharedForFlow } from '../../../operations/shared/index.js';
+import type { ArrivalValueLine, DeliveryValueLine, LineValue } from '../sockets/flow-reads.js';
 
-type SheetItem = Parameters<typeof operationsSharedForFlow.sheetArea>[0];
-
-/** 一行的金额：算出来是精确金额文字（元），算不出来是缺的那一样和原因 */
-export type LineValue = { exact: string } | { lacking: 'quantity' | 'price'; message: string };
-
-/** 送货单一行算金额要用的：数量、单位、单价 */
-type DeliveryValueLine = { unit?: unknown; quantity?: unknown; unitPriceExact?: unknown };
-/** 到货单一行算金额要用的：实际入库数量、纸板资料、单价和计价方式 */
-type ArrivalValueLine = {
-  stockedQuantity?: unknown;
-  item?: SheetItem | null;
-  /** 单价文字；老的财务快照里可能是数字 */
-  unitPrice?: string | number | null;
-  priceBasis?: string | null;
-};
 /** 报错原样当原因（中文）：单价、数量格式校验抛出的都是中文 */
 const lack = (lacking: 'quantity' | 'price', message: string): LineValue => ({ lacking, message });
 

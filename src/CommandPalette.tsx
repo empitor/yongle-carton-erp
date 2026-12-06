@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import "../shared/business-pages/index.js";
 import '../modules/import/shared/index';
-import { pageHref, pageTitle } from '../modules/core/shared/index';
-import { imeKey, useBackLayer, loadingText } from '../modules/core/web/index';
+import { pageHref } from '../modules/core/shared/index';
+import { imeKey, useBackLayer, loadingText, pageKit } from '../modules/core/web/index';
 import type { PaletteItem as Item } from './palette-items';
+
+const { pageTitle } = pageKit;
+
 /**
  * 顶栏“新建”菜单和这里的“操作”用同一份清单、同一套叫法。
  * financeOnly：纯财务账号不显示。都要业务编辑权限，只读账号不显示。

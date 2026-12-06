@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError, nextAutoId, one } from '../../../core/server/index.js';
 import { flowDocNames, flowStatus, type FlowDocument, type FlowDocuments, type FlowDocView } from '../../shared/index.js';
-import { contentOf, flowDocumentOfView } from '../../shared/flow-document.js';
+import { contentOf, flowDocumentOfView } from './document-schema.js';
 import { refreshTaskProgress } from './task-progress.js';
 
 /*

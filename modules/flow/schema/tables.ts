@@ -12,7 +12,7 @@ const flowDocumentsSql = `
 -- 单据：到货单 arrival、生产任务 task、完工单 production、送货单 delivery。status：draft、confirmed、cancelled、reversed，
 -- 生产任务没有 draft；生产任务单位只有“只”；只由 modules/flow/server/documents/document-store.ts 写。
 --
--- 单据内容（document）的结构以 modules/flow/shared/flow-document.ts 的 flowDocumentSchema(种类) 为准：录入字段加服务端补的字段，
+-- 单据内容（document）的结构以 modules/flow/shared/flow-document.ts 为准（服务端按 documents/document-schema.ts 的 flowDocumentSchema(种类) 核对）：录入字段加服务端补的字段，
 -- 写和读都按它核对（多键、类型错、缺必填才报错，带默认值的缺了补上）。只存单据内容；行上的列（编号、种类、单号、状态、版本、
 -- 操作人、时间）和派生的（完工进度、实际日期）不存，种类在列上，读的时候带上。服务端补的字段分两类：生命周期记录
 -- （确认、取消撤销、出库送达、更正关系，lifecycleFields）和抄下来的快照（名称、单价税率、材质楞型、尺寸、面积金额：

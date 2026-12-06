@@ -2,7 +2,8 @@
 // 每种单据每个快照字段都要登记了引用；引用没变换回原单的，换了用新单的，送货金额按留下的单价重算。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flowDocumentSchema, type FlowDocument } from '../../modules/flow/shared/index.js';
+import type { FlowDocument } from '../../modules/flow/shared/index.js';
+import { flowDocumentSchema } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { operationsSharedForFlow } from '../../modules/operations/shared/index.js';
 import { flowKinds, type FlowKind } from '../../modules/flow/shared/index.js';
 import { assertSnapshots, keepSnapshot, markedContent, snapshotFields } from '../../modules/flow/tests/snapshot-fixture.js';

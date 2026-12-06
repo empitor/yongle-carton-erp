@@ -7,7 +7,7 @@ import { pageHref } from '../../core/shared/index.js';
  * 记录模块（助手查记录、改记录的 records.* 的 module，raw_inventory 这一套）和全站记录种类的对照：只在这里写一次。
  * 全站记录种类是修改历史、删除、数据管理、页面“正在看哪条记录”用的那一套（档案表名、stock_items、单据种类），
  * 页面只报全站记录种类，记录模块由服务器按这张表翻译（库存品按它是原材料还是成品分两个模块）。
- * 数据管理服务端直接用；助手经插座 adminForAssistant 的 recordModules 取，打开页面的别名（modulePages）从共用层出口取。
+ * 数据管理服务端直接用；助手经插座 adminForAssistant 的 recordModules 取（打开页面的别名 modulePages 是其中的 pages）。
  */
 
 /** 记录模块；顺序就是给模型看的顺序 */

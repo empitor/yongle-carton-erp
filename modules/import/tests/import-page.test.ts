@@ -9,7 +9,9 @@ import { taskPhase } from '../web/fileStatus.js';
 import type { FileItem } from '../web/sockets/import-web-for-app.js';
 import { arrivalEditable, arrivalValue, batchReceiveRows } from '../web/arrival-review.js';
 import { removalNotice, removalPlan } from '../web/workspace-removal.js';
-import { linePrice } from '../../core/shared/index.js';
+import { moneyKit } from '../../core/web/index.js';
+
+const { linePrice } = moneyKit;
 
 const LINE = '00000000-0000-4000-8000-000000000001';
 function draft(): OrderDraft {

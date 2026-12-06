@@ -1,97 +1,24 @@
-import { z } from 'zod';
-import { isRecord } from '../../core/shared/index.js';
-import { flowContentSchema, type FlowDocuments } from './flow-document.js';
-import { documentInfoSchema } from './flow-requests.js';
+import type { z } from 'zod';
+import { isRecord } from '../../../core/shared/index.js';
+import type { FlowDocuments } from '../../shared/flow-document.js';
+import { documentInfoSchema } from '../../shared/flow-requests.js';
+import { financeSourceSchemas, type FinanceSource, type FinanceSourceKind } from '../../shared/finance-source.js';
+import type { BusinessContents } from '../sockets/flow-reads.js';
+import { flowDocumentSchema } from './document-schema.js';
+import { arrivalLineValue, deliveryLineValue } from './document-value.js';
 
 /*
  * 单据和财务之间的约定，归业务管：财务读到的单据长什么样（财务口径），单据的每个栏目算不算进财务的来源指纹。
  * 业务改单据结构（modules/flow/shared/flow-document.ts）时在这里当场编译报错，财务代码不跟着改。
  *
- * - 财务口径（financeSourceSchemas）：送货、到货、完工单和盘点流水里财务点名读的几项，每项的结构从业务的严格结构里取。
- *   财务事件快照的 doc 只存它（加上单号），读快照、生成凭证、“改了什么”、成本和发票都只读这几项。
+ * - 财务口径（financeSourceSchemas，纯数据形状在 modules/flow/shared/finance-source.ts）：送货、到货、完工单和盘点流水里财务点名读的几项；
+ *   这里的 toFinanceSource 把业务的完整内容转成它。财务取数经插座 flowReads 的 financeSources 拿这一套。
  * - 栏目归类（financeFieldClasses）：单据每一层（表头、明细、到货明细的纸板资料、完工领料）的每个栏目都归一类，
  *   业务多一个栏目缺键、改名多键，都编译不过。归“说明”的是“编辑”能改的说明和备注（modules/flow/server/correction/document-info.ts 的 documentInfoFields 从这里取），改了不动财务。
  * - 算进来源指纹的内容（fingerprintRules、financeFingerprint）：归“算”的栏目，按财务口径的名字取出来。
  *   改名表的键是业务的栏目名、值是财务口径的名字，键必须正好是归类表里归“算”的那些（多了、少了都编译不过）；
  *   业务改栏目名只改这张表的键，财务口径的名字不变，库里存的来源指纹也不变。
  */
-
-const delivery = flowContentSchema('delivery').shape;
-const deliveryLine = delivery.lines.element.shape;
-const arrival = flowContentSchema('arrival').shape;
-const arrivalLine = arrival.lines.element.shape;
-const arrivalItem = arrivalLine.item.shape;
-const production = flowContentSchema('production').shape;
-
-/**
- * 每种来源的财务口径。库里的单据已经补过默认值，这里取业务结构时去掉默认值（unwrap）：
- * 快照不记种类，读快照时四种合在一起读（modules/finance/server/events/source-snapshot.ts），补了默认值别的种类会多出不相干的项。
- * 盘点流水没有单据，是库存流水的几项拼成的（modules/finance-facts/server/sources.ts 的 texts）。
- */
-export const financeSourceSchemas = {
-  delivery: z.object({
-    confirmedAt: delivery.confirmedAt,
-    customerId: delivery.customerId,
-    customerName: delivery.customerName,
-    correctionOf: delivery.correctionOf,
-    replacedBy: delivery.replacedBy,
-    lines: z.array(
-      z.object({
-        quantity: deliveryLine.quantity,
-        unit: deliveryLine.unit,
-        productName: deliveryLine.productName,
-        unitPriceExact: deliveryLine.unitPriceExact,
-        taxMode: deliveryLine.taxMode,
-        taxRate: deliveryLine.taxRate,
-        stockId: deliveryLine.stockId,
-        orderId: deliveryLine.orderId,
-        orderLineId: deliveryLine.orderLineId,
-        orderNumber: deliveryLine.orderNumber,
-        productId: deliveryLine.productId,
-      }),
-    ),
-  }),
-  arrival: z.object({
-    reference: arrival.reference.unwrap(),
-    confirmedAt: arrival.confirmedAt,
-    supplierId: arrival.supplierId,
-    supplierName: arrival.supplierName,
-    correctionOf: arrival.correctionOf,
-    correctionOfReceiptId: arrival.correctionOfReceiptId,
-    replacedBy: arrival.replacedBy,
-    lines: z.array(
-      z.object({
-        quantity: arrivalLine.quantity,
-        unitPrice: arrivalLine.unitPrice.unwrap(),
-        priceBasis: arrivalLine.priceBasis.unwrap(),
-        stockId: arrivalLine.stockId.unwrap(),
-        purchaseLineId: arrivalLine.purchaseLineId.unwrap(),
-        purchaseId: arrivalLine.purchaseId,
-        purchaseNumber: arrivalLine.purchaseNumber,
-        stockedQuantity: arrivalLine.stockedQuantity,
-        acceptedQuantity: arrivalLine.acceptedQuantity,
-        item: z.object({
-          name: arrivalItem.name,
-          unit: arrivalItem.unit.unwrap(),
-          length: arrivalItem.length,
-          width: arrivalItem.width,
-          dimensionUnit: arrivalItem.dimensionUnit.unwrap(),
-        }),
-      }),
-    ),
-  }),
-  production: z.object({
-    confirmedAt: production.confirmedAt,
-    correctionOf: production.correctionOf,
-    replacedBy: production.replacedBy,
-  }),
-  stock: z.object({ stockId: z.number(), deltaUnits: z.number(), reason: z.string().nullable(), createdAt: z.string() }),
-};
-type FinanceSourceKind = keyof typeof financeSourceSchemas;
-/** 一种来源的财务口径 */
-export type FinanceSource<K extends FinanceSourceKind = FinanceSourceKind> = z.output<(typeof financeSourceSchemas)[K]>;
-/** 业务交给财务的完整内容：单据是库里的内容（不带种类），盘点流水是拼出来的那几项 */
-type BusinessContents = Pick<FlowDocuments, 'delivery' | 'arrival' | 'production'> & { stock: FinanceSource<'stock'> };
 
 const pickers: { [K in FinanceSourceKind]: (content: BusinessContents[K]) => FinanceSource<K> } = {
   delivery: (content) => financeSourceSchemas.delivery.parse(content),
@@ -286,3 +213,13 @@ export function fingerprintOf(layer: FingerprintLayer, content: unknown): unknow
  * 窗口（modules/finance-facts/server/source-content.ts 的 read）交给财务，财务按它算 sha256（modules/finance/server/events/source-fingerprint.ts）。
  */
 export const financeFingerprint = (kind: FinanceSourceKind, content: unknown) => fingerprintOf(fingerprintRules[kind], content);
+
+/** 财务取数经插座 flowReads 拿的这一套：财务口径、单据结构、转换、来源指纹、送货到货一行的理论金额 */
+export const financeContract = {
+  schemas: financeSourceSchemas,
+  documentSchema: flowDocumentSchema,
+  toFinanceSource,
+  fingerprint: financeFingerprint,
+  deliveryLineValue,
+  arrivalLineValue,
+};

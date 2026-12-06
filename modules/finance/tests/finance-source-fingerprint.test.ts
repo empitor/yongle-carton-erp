@@ -9,9 +9,8 @@ import { FinanceEventVouchers } from '../server/events/event-voucher.js';
 import { maker, newSettings, postDrafts, physical, deliveryDoc, arrivalDoc, event, setDoc } from './finance-fixture.js';
 import { flowFinance } from './finance-flow-fixture.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
-import { flowDocumentContent, flowDocumentRow } from '../../flow/tests/flow-changes-fixture.js';
+import { financeFingerprint, flowDocumentContent, flowDocumentRow, flowDocumentSchema } from '../../flow/tests/flow-changes-fixture.js';
 import { sourceHash, withNumber } from '../server/events/source-fingerprint.js';
-import { flowDocumentSchema, financeFingerprint } from '../../flow/shared/index.js';
 
 /**
  * 财务不读的字段（[单据, 路径, 值]）：说明、经办记录、出库送达、对方单号、原文数量面积、抄来的订单和采购资料、

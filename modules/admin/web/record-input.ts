@@ -1,6 +1,10 @@
 import { dataManagementFieldName } from '../shared/managed-fields.js';
-import { costCents, costYuan, errorMessage, legacyCents, plainPrice, priceFromCents, samePrice, type ApiJson } from '../../core/shared/index';
+import { errorMessage, legacyCents, plainPrice, priceFromCents, samePrice, type ApiJson } from '../../core/shared/index';
+import { moneyKit } from '../../core/web/index';
 import { isJsonList, isJsonObject, type JsonObject } from './record-types';
+
+const { costCents, costYuan } = moneyKit;
+
 // 数据管理编辑窗里的金额换算：库里存分、编辑窗里按元填；采购、到货明细的单价没改就交回原文。
 /** 订单的预估成本：几项都没填就是没有预估成本（存 null） */
 const costKeys = ['material', 'processing', 'waste', 'other', 'basis'] as const;

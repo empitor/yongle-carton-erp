@@ -7,9 +7,9 @@ import { authRouter, type SessionActor, type TemporaryPassword } from './auth-ro
 import { accountRouter } from './account-router.js';
 import { accountRequestRouter } from './account-request-router.js';
 import {
-  AppError, LOG_ONCE_MS, Throttle, canEnterSuperMode, clientNetwork, count, exists,
+  AppError, Throttle, canEnterSuperMode, clientNetwork, count, exists,
   forwardedClient, hasProxyHeaders, isSuperMode, localAdministratorActor, many, one,
-  openVersionedSqlite, proxyIngress, requireSignedIn, requireSuperModeFor, retryMinutes,
+  openVersionedSqlite, proxyIngress, requireSignedIn, requireSuperModeFor,
   type Actor, type Deployment, type RequestAuth,
 } from '../../core/server/index.js';
 import { accountLevel, accountPermissions, accountRows, permissionList } from './account-db.js';
@@ -107,7 +107,7 @@ export class AuthManager implements RequestAuth {
     // 改账号要先进超级管理员模式（本机管理员一直算在模式里）：偷到登录状态的人没有密码就建不了管理员账号。
     // 超级管理员账号没进模式被拦的，在登录记录里记一笔：同一个会话 5 分钟只记一次（清理和登录记录一起，auth-router.ts）
     const actor = this.actor(req);
-    if (actor && canEnterSuperMode(actor) && !isSuperMode(actor) && !this.submissions.hit('logged:super-mode-denied:' + this.sessionBinding(req), 1, LOG_ONCE_MS))
+    if (actor && canEnterSuperMode(actor) && !isSuperMode(actor) && !this.submissions.hit('logged:super-mode-denied:' + this.sessionBinding(req), 1, Throttle.LOG_ONCE_MS))
       this.event(actor.id, 'super-mode-denied');
     return requireSuperModeFor(actor, '管理账号');
   }
@@ -294,8 +294,8 @@ export class AuthManager implements RequestAuth {
       wait = this.failures.retryAfter(attemptKey, STEP_UP_ATTEMPTS);
     if (wait) {
       // 被限流 5 分钟只记一次
-      if (!this.submissions.hit('logged:' + attemptKey, 1, LOG_ONCE_MS)) this.event(actor.id, 'step-up-throttled');
-      throw new AppError('密码验证次数过多，请' + retryMinutes(wait) + '分钟后重试。', 429);
+      if (!this.submissions.hit('logged:' + attemptKey, 1, Throttle.LOG_ONCE_MS)) this.event(actor.id, 'step-up-throttled');
+      throw new AppError('密码验证次数过多，请' + Throttle.retryMinutes(wait) + '分钟后重试。', 429);
     }
     if (this.failures.full(attemptKey)) throw new ServerBusyError();
     if (typeof password !== 'string' || !password || password.length > PASSWORD_MAX_LENGTH)

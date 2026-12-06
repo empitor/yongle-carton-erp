@@ -1,11 +1,12 @@
 import { RAW_UNIT } from '../../core/shared/index.js';
-import { displayAmount, plainPrice } from '../../core/shared/index.js';
+import { plainPrice } from '../../core/shared/index.js';
 import type { SpecFields } from '../../sales/shared/index.js';
 import { formatStockSize } from './operations.js';
 
 /**
  * 界面上几样东西的统一写法（列表、详情、弹窗、导出预览都用这里，不各自拼）：
- * 尺寸、纸板 / 成品的规格行、单价和计价方式、金额。以分存的金额用 modules/core/shared 的 centsText。
+ * 尺寸、纸板 / 成品的规格行、单价和计价方式。金额只有前端写，在 modules/operations/web/text-reads.ts（插座 operationsTextReads）；
+ * 以分存的金额用 modules/core/shared 的 centsText。
  */
 
 /** 尺寸：长宽高都不知道时返回空字符串，让调用处自己写“—”或“规格待补充”。 */
@@ -38,14 +39,4 @@ export function priceText(unitPrice: string | number | null | undefined, basis?:
     shown = /^-?\d+(\.\d+)?$/.test(text) ? plainPrice(text) : text;
   if (basis !== 'area' && basis !== 'quantity') return shown + ' 元（计价方式待确认）';
   return shown + ' 元/' + (basis === 'area' ? 'm²' : unit || RAW_UNIT);
-}
-
-/** 金额：千分位、两位小数起，多余尾零去掉；算不出来写“待定”。 */
-export function amountText(value: string | number | null | undefined) {
-  if (value == null || value === '') return '待定';
-  try {
-    return displayAmount(String(value));
-  } catch {
-    return '待定';
-  }
 }

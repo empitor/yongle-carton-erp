@@ -1,8 +1,8 @@
 import { salesReads } from '../../../sales/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
-import { AppError, isLocalAdministrator } from '../../../core/server/index.js';
+import { AppError, inputRules, isLocalAdministrator } from '../../../core/server/index.js';
 import {
-  FINISHED_UNIT, RAW_UNIT, UNITS_PER_QUANTITY, finishedUnitMessage, rawUnitMessage, today, quantityUnits,
+  FINISHED_UNIT, RAW_UNIT, UNITS_PER_QUANTITY, today, quantityUnits,
   quantityString,
 } from '../../../core/shared/index.js';
 import { deliverableOrder } from '../../../sales/shared/index.js';
@@ -15,6 +15,8 @@ import type { ArrivalLine, Check, DeliveryLine, FlowCheck, FlowCommands, StockCh
 import { checkArrival } from './validate-arrival.js';
 import { checkDelivery } from './validate-delivery.js';
 import { storedDocuments } from '../documents/read.js';
+
+const { finishedUnitMessage, rawUnitMessage } = inputRules;
 
 /*
  * 单据保存、核对、确认前的业务校验：按单据种类分开写，FlowService 和更正的方案（*-correction-plan.ts）都调 validateFlow。

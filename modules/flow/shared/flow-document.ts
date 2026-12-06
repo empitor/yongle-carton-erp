@@ -7,7 +7,7 @@ import { arrivalLineSchema, arrivalSchema, deliverySchema, productionSchema, tas
 /*
  * 库里的单据：flow_documents.document 这一列 JSON。等于录入规则（physical-flow.ts）整理出来的内容，加上服务端写进去的字段
  * （确认人、流水号、取消撤销记录、更正关系、出库送达记录、名称快照、到货和送货明细的补全）。单据流转读写单据内容只走这里：
- * 读的时候 modules/flow/server/documents/read.ts 的 storedContent 把 flowDocumentSchema 交给 parseStoredJson（modules/core/server，不合结构报服务端错误），
+ * 读的时候 modules/flow/server/documents/read.ts 的 storedContent 把 flowDocumentSchema（modules/flow/server/documents/document-schema.ts）交给 parseStoredJson（modules/core/server，不合结构报服务端错误），
  * 写之前 modules/flow/server/documents/document-store.ts 用 flowDocumentContent 按同一份结构再查一遍。
  *
  * 结构用 strictObject：库里有、这里没写的字段直接报错，不悄悄丢掉（z.object 会丢，读、改、写一圈就把字段弄丢了）。
@@ -145,38 +145,8 @@ type Documents = { [P in FlowKind]: FlowDocuments[P] & { kind: P } }[FlowKind];
 /** 一张单据的内容带上种类（读的时候从行上的 kind 列来，写的时候不进 JSON），按 kind 区分 */
 export type FlowDocument<K extends FlowKind = FlowKind> = Extract<Documents, { kind: K }>;
 
-/** 每种单据的内容按库里的结构核对（服务端写单据前用，modules/flow/server/documents/document-store.ts） */
-export const contentOf: { [K in FlowKind]: (raw: unknown) => FlowDocuments[K] } = {
-  arrival: (raw) => arrivalDocument.parse(raw),
-  task: (raw) => taskDocument.parse(raw),
-  production: (raw) => productionDocument.parse(raw),
-  delivery: (raw) => deliveryDocument.parse(raw),
-};
-
-/** 读出来带上种类的结构（种类不在 JSON 里，按行上的 kind 列补上） */
-const documentSchemas = {
-  arrival: arrivalDocument.transform((c) => ({ ...c, kind: 'arrival' as const })),
-  task: taskDocument.transform((c) => ({ ...c, kind: 'task' as const })),
-  production: productionDocument.transform((c) => ({ ...c, kind: 'production' as const })),
-  delivery: deliveryDocument.transform((c) => ({ ...c, kind: 'delivery' as const })),
-};
-/**
- * 一种单据库里内容的结构（纯结构，不读库）：核对 document 列解析出来的对象，带上种类。
- * 服务端读库时交给 parseStoredJson（modules/core/server），对不上报服务端错误，不当成“输入不对”。
- */
-export function flowDocumentSchema<K extends FlowKind>(kind: K): z.ZodType<FlowDocument<K>>;
-export function flowDocumentSchema(kind: FlowKind): z.ZodType<FlowDocument> {
-  switch (kind) {
-    case 'arrival':
-      return documentSchemas.arrival;
-    case 'task':
-      return documentSchemas.task;
-    case 'production':
-      return documentSchemas.production;
-    case 'delivery':
-      return documentSchemas.delivery;
-  }
-}
+/** 每种单据库里内容的结构（不带种类）：服务端读写单据时按它核对（modules/flow/server/documents/document-schema.ts） */
+export const documentContents = { arrival: arrivalDocument, task: taskDocument, production: productionDocument, delivery: deliveryDocument };
 
 /** 库里内容带上种类的结构：输入、输出都是 FlowDocument<K>（种类在对象里，不用 transform 补） */
 const contentSchemas = {
@@ -218,7 +188,7 @@ const taskDerived = z.object({
   pendingCompleted: z.string(),
   progress: z.number(),
 });
-type TaskDerived = z.output<typeof taskDerived>;
+export type TaskDerived = z.output<typeof taskDerived>;
 type Derived = { arrival: Record<never, never>; task: TaskDerived; production: Record<never, never>; delivery: Pick<TaskDerived, 'actualDate'> };
 type Views = { [P in FlowKind]: FlowDocuments[P] & { kind: P } & FlowRow & Derived[P] }[FlowKind];
 /** 每种单据都有的：行上的列、种类、确认取消撤销更正的记录（种类还没定的泛型代码里也能直接读） */
@@ -253,32 +223,4 @@ export function flowViewSchema(kind?: FlowKind): z.ZodType<FlowDocView> {
     case undefined:
       return anyView;
   }
-}
-
-/** 视图里不是单据内容的字段：行上的列和派生字段（单据日期两边都有，算内容） */
-const viewOnly: Record<Exclude<keyof FlowRow | keyof TaskDerived, 'date'>, true> = {
-  id: true,
-  number: true,
-  status: true,
-  version: true,
-  actorName: true,
-  createdAt: true,
-  updatedAt: true,
-  archived: true,
-  actualDate: true,
-  hasProduction: true,
-  actualStartDate: true,
-  actualCompletionDate: true,
-  completed: true,
-  pendingCompleted: true,
-  progress: true,
-};
-/**
- * 按视图改好的单据取回单据内容：去掉行上的列和派生字段，按库里的单据结构核对（本机管理员连带改单据时用）。
- * 只有服务端（document-store.ts）用，不在出口；和视图结构放在一起
- */
-export function flowDocumentOfView(view: FlowDocView): FlowDocument {
-  const content: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(view)) if (key !== 'kind' && !Object.hasOwn(viewOnly, key)) content[key] = value;
-  return flowDocumentSchema(view.kind).parse(content);
 }

@@ -4,7 +4,7 @@ import './pages.js';
 export { arrivalLineStatus, stockKind } from './stock-kinds.js';
 export { pendingPurchase, summarizeMovements } from './business-metrics.js';
 export type { MovementSummary } from './business-metrics.js';
-export { UNPRICED_TEXT, amountText, priceText, sizeText, specLine } from './display-text.js';
+export { UNPRICED_TEXT, priceText, sizeText, specLine } from './display-text.js';
 export { flowEntityPrefix, matchesMovement, movementFilterSchema, movementLabels, movementSource, movementTypeLabel, movementTypeOf } from './movement-filters.js';
 export type { MovementFilters } from './movement-filters.js';
 export { SUPPLIER_NAME_MAX, formatStockSize, purchaseBusinessStatuses, purchaseLineDocumentSchema, purchaseSchema, purchaseStatuses, requiredPurchaseSize, stockItemSchema, sumMoney, supplierSchema } from './operations.js';

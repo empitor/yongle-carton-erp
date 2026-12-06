@@ -26,6 +26,7 @@ export { acquireLock } from './storage/lock.js';
 export { clampPage, pageRows, parsePaging } from './http/paging.js';
 export {
   canEnterSuperMode,
+  financeOnlyApiAllowed,
   includeArchivedFor,
   includeArchivedForRecord,
   isSuperMode,
@@ -65,7 +66,6 @@ export { recordFailedRequests } from './diagnostics/request-recorder.js';
 export { pageProblemRouter } from './diagnostics/page-problems.js';
 export { defaultProblemLogPath, programRoot } from './diagnostics/paths.js';
 export { isoTime, pageWindow } from './diagnostics/reading.js';
-export type { PageSize } from './diagnostics/reading.js';
 export { safeCodeText, safeText } from './diagnostics/redact.js';
 // 各模块从自己的 schema/rows.ts 取行结构，在读库时用 one、many、exists、count 校验（sql.ts）
 export { count, exists, many, one } from './storage/sqlite/sql.js';
@@ -79,4 +79,8 @@ export { registeredVersionedSqlite } from './backup/versioned-sqlite-spec.js';
 export { schemaTools } from '../schema/tools.js';
 export { done, notFound, refuse, route } from './http/route.js';
 export type { RouteReply } from './http/route.js';
-export { LOG_ONCE_MS, retryMinutes, Throttle } from './http/throttle.js';
+export { Throttle } from './http/throttle.js';
+// 只有服务端用的录入口径（查重比名字的两档键、单位不对时的提示），合成一个出口
+export * as inputRules from './http/input-rules.js';
+// 页面地址带查询参数：只有助手打开页面用
+export { withPageQuery } from './http/page-links.js';

@@ -34,7 +34,7 @@ description: 改数据库结构时照着一步步做：业务库加表、加字�
 - 加镜像外键列时，三处一起加：`modules/flow/server/documents/document-store.ts` 的 `flowColumns`、建表的 CHECK、`modules/flow/server/deletion.ts` 的镜像登记；同一份里 `flow_documents` 的 `update` 要认得这一列连同 `document` 的各种组合，由 `tests/business/delete-rules-schema.test.ts` 守。
 - 服务端往单据内容里加字段：
   1. 加进 `modules/flow/shared/flow-document.ts` 的结构（没登记的字段写读都报错）。
-  2. 在 `modules/flow/shared/finance-source.ts` 的 `financeFieldClasses` 归类（算、说明、不算；漏了编译报错），财务要读的再加进 `financeSourceSchemas`。
+  2. 在 `modules/flow/server/documents/finance-source.ts` 的 `financeFieldClasses` 归类（算、说明、不算；漏了编译报错），财务要读的再加进 `modules/flow/shared/finance-source.ts` 的 `financeSourceSchemas`。
   3. 新字段在各改写路径都要原样保留，相关的见 `docs/业务规则.md`。
 
 ## 配置库改表或字段

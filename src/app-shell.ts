@@ -4,7 +4,7 @@ import { financeOnlyPageAllowed, pageHref, pageIdOf, superAdminAccount, type Pag
 import { isFinancePage } from '../modules/finance/shared/index';
 import { importWebForApp } from '../modules/import/web/index';
 import { inboxWebForApp } from '../modules/inbox/web/index';
-import { canEditBusiness, listen, pageRefresh, readNotice, type AuthState, type NoticeDetail, type NoticeTone } from '../modules/core/web/index';
+import { canEditBusiness, listen, pageRefresh, readNotice, type AuthState, type NoticeTone } from '../modules/core/web/index';
 import { setAutoReloadPage } from './app-start';
 
 /* 外壳（App）的几件事：地址栏上的页面、导航角标、底部提示、快捷键、换账号后重新加载。 */
@@ -156,7 +156,7 @@ export function useNotice() {
   }, [notice]);
   useEffect(
     () =>
-      listen('erp-notice', (detail: NoticeDetail) => {
+      listen('erp-notice', (detail) => {
         const next = readNotice(detail);
         if (next) setNotice(next);
       }),

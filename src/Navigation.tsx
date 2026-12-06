@@ -35,8 +35,11 @@ import '../modules/import/shared/index';
 import '../modules/inbox/shared/index';
 import '../modules/system/shared/index';
 import { isFinancePage } from '../modules/finance/shared/index';
-import { pageHref, pageTitle, pagesInGroup, type PageGroup, type PageId } from '../modules/core/shared/index';
+import { pageHref, type PageGroup, type PageId } from '../modules/core/shared/index';
+import { pageKit } from '../modules/core/web/index';
 import { flowWebForApp } from '../modules/flow/web/index';
+
+const { pageTitle, pagesInGroup } = pageKit;
 
 type NavEntry = {
   page: PageId;

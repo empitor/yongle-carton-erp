@@ -18,7 +18,7 @@ description: 加功能时照着一步步做：加页面、写地址（post、put
 页面地址与导航只从 `modules/core/shared/pages.ts` 出（检查守着）。一起改：
 
 - `modules/core/shared/pages.ts`：页面编号、中文名、分组、查询参数。
-- `modules/assistant/shared/assistant-navigation.ts`：助手页面说明，少一页编译不过。
+- `modules/assistant/server/page-navigation.ts`：助手页面说明，少一页编译不过。
 - `src/Navigation.tsx`：图标和权限条件。
 - `docs/使用手册.md`：“使用说明”页和助手的 `guide.read` 读的都是它。
 
