@@ -23,12 +23,10 @@ const narrowRefs: { from: string; to: string; allowed: () => string[]; how: stri
     allowed: () => ['financeFacts'],
     how: '财务业务数据只经 financeFacts 取得',
   },
-  {
-    from: '财务',
-    to: '共用-业务',
-    allowed: () => [],
+  ...['共用-删除归档', '共用-客户产品订单', '共用-采购库存', '共用-单据流转', '共用-业务总览'].map((to) => ({
+    from: '财务', to, allowed: () => [],
     how: '财务经 financeFacts 使用来源校验、金额计算和业务显示',
-  },
+  })),
 ];
 
 /** 表里管着的模块的文件（只解析这些，别的模块不受这张表管） */

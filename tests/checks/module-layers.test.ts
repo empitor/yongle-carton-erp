@@ -1,4 +1,4 @@
-// 分层引用检查：同一模块和共用业务都只往同层或下层用；经出口引用时追到实际定义。
+// 分层引用检查：分了层的模块内部只往同层或下层用，经自己的出口引用时追到实际定义；跨模块按终态的层只往下用。
 // 终态共用层只能经出口，服务端引用按 uses 登记。存量在基线里，只许减少。
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -27,8 +27,6 @@ function finalReferenceProblems(file: string, refs: Ref[] = refsOf(file)) {
 }
 
 const layerLabel = (rule: Rule, i: number) => rule.name + '·' + (rule.layers?.[i]?.name ?? '');
-const layerNames = new Set(modules.flatMap((module) => module.layers?.map(({ name }) => name) ?? []));
-const sourceLayer = (file: string, rule: Rule | undefined) => isWebPath(file) ? finalModuleOf(file)?.name : rule?.name;
 const entrySources = new Map<string, ReadonlyMap<string, string>>();
 /** 经入口引的名字落在哪些来源文件；没写名字（import * as、import(…)、只引副作用）或有名字在入口里查不到来源的，返回 null（看不出用了哪一层） */
 const sourcesVia = (r: Ref & { target: string }) => {
@@ -40,41 +38,35 @@ const sourcesVia = (r: Ref & { target: string }) => {
 };
 
 /**
- * 分层的越层引用（模块表的 layers）：
- * - 同一模块里，被引的文件所在的层不能比引用方高（同层、下层可以）；
- * - 共用业务的层对应服务端和前端模块（如采购库存），只能用对应层和下面的。
- * 引的是不在任何一层的入口，不管是别的模块还是模块自己的文件，都按引进来的名字的来源文件算；
+ * 分层的越层引用（模块表的 layers）：同一模块里，被引的文件所在的层不能比引用方高（同层、下层可以）。
+ * 跨模块的方向由模块表的 allow（module-boundaries）和终态的层（finalReferenceProblems）管，不在这里。
+ * 引的是本模块不在任何一层的入口，按引进来的名字的来源文件算；
  * 看不出名字的（import * as、import(…)）按违规报。返回 from → to（to 是被引的来源文件）和给人看的说明。
  */
 function layerBreaches(f: string, refs: Ref[] = refsOf(f)) {
   const from = moduleOf(f);
-  if (!from) return [];
-  const layerName = sourceLayer(f, from);
+  const limit = from?.layers ? layerOf(f, from) : undefined;
+  if (!from || limit === undefined) return [];
   const out: { from: string; to: string; text: string }[] = [];
   for (const r of refs) {
-    if (!r.target) continue;
-    const to = moduleOf(r.target);
-    if (!to?.layers) continue;
-    const limit = to === from ? layerOf(f, from) : to.layers.findIndex((l) => l.name === layerName);
-    if (limit === undefined || limit < 0) continue;
-    const viaEntry = isEntry(r.target) && layerOf(r.target, to) === undefined;
+    if (!r.target || moduleOf(r.target) !== from) continue;
+    const viaEntry = isEntry(r.target) && layerOf(r.target, from) === undefined;
     const sources = viaEntry ? sourcesVia({ ...r, target: r.target }) : [r.target];
     if (!sources) {
       out.push({
         from: f,
         to: r.target,
-        text: f + ':' + r.line + ' → ' + r.target + '：看不出用了' + to.name + '哪一层的东西，改成 import { 名字 } from 的写法（名字要是入口里 export { … } from 列出的）',
+        text: f + ':' + r.line + ' → ' + r.target + '：看不出用了' + from.name + '哪一层的东西，改成 import { 名字 } from 的写法（名字要是入口里 export { … } from 列出的）',
       });
       continue;
     }
     for (const s of sources) {
-      const l = layerOf(s, to);
+      const l = layerOf(s, from);
       if (l === undefined || l <= limit) continue;
-      const self = to === from ? layerLabel(from, limit) : from.name;
       out.push({
         from: f,
         to: s,
-        text: f + ':' + r.line + '（' + self + '）→ ' + s + '（' + layerLabel(to, l) + '）：只能用同层或下层的，把被引的东西挪到下层，或把引用方挪到上层',
+        text: f + ':' + r.line + '（' + layerLabel(from, limit) + '）→ ' + s + '（' + layerLabel(from, l) + '）：只能用同层或下层的，把被引的东西挪到下层，或把引用方挪到上层',
       });
     }
   }
@@ -95,11 +87,8 @@ function layerGaps(rule: Rule, files: string[], exists: (p: string) => boolean =
   ];
 }
 
-test('分了层的模块只往下用，服务端和前端用共用业务都按对应层限制', () => {
-  const layered = all.filter((file) => {
-    const from = moduleOf(file);
-    return from?.layers || layerNames.has(sourceLayer(file, from) ?? '');
-  });
+test('分了层的模块内部只往下用', () => {
+  const layered = all.filter((file) => moduleOf(file)?.layers);
   assert.deepEqual(layered.flatMap((f) => layerBreaches(f).map((b) => b.text)), []);
 });
 
@@ -142,58 +131,56 @@ test('回归：实际引用拦往上层和装配层，也拦前端使用未登�
   assert.deepEqual(problems(admin, '../../operations/shared/index.js'), []);
 });
 
+test('回归：业务主线各家共用代码按终态的层只往下用（删除归档 ← 客户产品订单 ← 采购库存 ← 单据流转 ← 业务总览）', () => {
+  const problems = (file: string, text: string) => finalReferenceProblems(file, refsOf(file, text));
+  const blocked: [file: string, text: string][] = [
+    ['modules/operations/shared/sample.ts', "import { noteText } from '../../flow/shared/physical-flow.js';"],
+    ['modules/operations/shared/operations.ts', "import type { FlowDocument } from '../../flow/shared/index.js';"],
+    ['modules/operations/server/sample.ts', "import { flowInput } from '../../flow/shared/index.js';"],
+    ['modules/operations/web/sample.tsx', "import { flowInput } from '../../flow/shared/index.js';"],
+    ['modules/operations/server/sample.ts', "import * as business from '../../flow/shared/index.js';"],
+    ['modules/operations/server/sample.ts', "export const load = () => import('../../flow/shared/index.js');"],
+    ['modules/operations/server/sample.ts', "export * from '../../flow/shared/index.js';"],
+    ['modules/operations/server/sample.ts', "export { flowInput } from '../../flow/shared/index.js';"],
+    ['modules/sales/shared/sample.ts', "import type { RecordEntity } from '../../operations/shared/index.js';"],
+    ['modules/lifecycle/shared/sample.ts', "import type { T } from '../../sales/shared/index.js';"],
+    ['modules/flow/shared/sample.ts', "import type { T } from '../../overview/shared/index.js';"],
+  ];
+  for (const [f, text] of blocked) assert.match(problems(f, text).join(), /只能往下用/, f + ' 应拦住：' + text);
+  const allowed: [file: string, text: string][] = [
+    ['modules/flow/shared/sample.ts', "import type { RecordEntity } from '../../operations/shared/index.js';"],
+    ['modules/flow/server/sample.ts', "import { operationsForFlow, sumMoney } from '../../operations/shared/index.js';"],
+    ['modules/overview/shared/sample.ts', "import type { T } from '../../flow/shared/index.js';"],
+    ['modules/sales/shared/sample.ts', "import type { T } from '../../lifecycle/shared/index.js';"],
+  ];
+  for (const [f, text] of allowed) assert.deepEqual(problems(f, text), [], f + ' 不该拦：' + text);
+});
+
 test('分了层的模块每个文件都登记进了某一层，层表里写的路径都还在', () => {
   assert.deepEqual(modules.flatMap((m) => layerGaps(m, all)), []);
-});
-
-/** 共用业务的层名要对上服务端模块名，才能应用对应的分层限制 */
-const unmatchedLayers = (rule: Rule | undefined, rules: Rule[]) =>
-  (rule?.layers ?? []).filter((l) => !rules.some((m) => m.name === l.name)).map((l) => l.name);
-
-test('共用业务的每个层名都对得上一个服务端模块（不然服务端用它的分层限制会悄悄失效）', () => {
-  const business = modules.find((m) => m.name === '共用-业务');
-  assert.ok(business?.layers?.length, 'tests/checks/module-map.ts 里找不到共用业务的分层');
-  const serverModules = modules.filter((m) => m.paths.some((p) => p.startsWith('server/') || p.startsWith('modules/') && p.endsWith('/server/')));
-  assert.deepEqual(unmatchedLayers(business, serverModules), [], '这几个层名对不上服务端模块名，改成和 server/ 下对应模块同名');
-  assert.deepEqual(unmatchedLayers({ name: '样例', paths: [], allow: [], layers: [{ name: '没有这个模块', paths: [] }] }, serverModules), ['没有这个模块']);
-});
-
-test('只管模块内部的层不用模块名（跨模块的分层限制按“层名 = 模块名”对，撞名会被当成跨模块的层）', () => {
-  const inner = modules.filter((m) => m.name !== '共用-业务');
-  const clash = inner.flatMap((m) => (m.layers ?? []).filter((l) => modules.some((x) => x.name === l.name)).map((l) => m.name + '·' + l.name));
-  assert.deepEqual(clash, [], '这几个层名和模块同名，换个名字');
 });
 
 test('回归：分层检查拦住往上引、没登记进层的文件，同层、下层、入口不误报', () => {
   const blocked: [file: string, text: string, to: string][] = [
     ['modules/operations/server/ledger/sample.ts', "import { OperationsService } from '../service.js';", 'modules/operations/server/service.ts'],
     ['modules/operations/server/stock/sample.ts', "import type { PurchaseSave } from '../purchases/purchase-save.js';", 'modules/operations/server/purchases/purchase-save.ts'],
-    ['modules/operations/shared/sample.ts', "import { noteText } from '../../flow/shared/physical-flow.js';", 'modules/flow/shared/physical-flow.ts'],
-    ['modules/operations/server/sample.ts', "import { flowInput } from '../../flow/shared/index.js';", 'modules/flow/shared/index.ts'],
-    ['modules/operations/web/sample.tsx', "import { flowInput } from '../../flow/shared/index.js';", 'modules/flow/shared/index.ts'],
     // 模块自己的文件经自己的入口引，也按名字的来源文件算层
-    ['modules/operations/shared/operations.ts', "import type { FlowDocument } from '../../flow/shared/index.js';", 'modules/flow/shared/index.ts'],
+    ['modules/operations/server/ledger/sample.ts', "import { OperationsService } from '../index.js';", 'modules/operations/server/service.ts'],
+    ['modules/operations/server/ledger/sample.ts', "export { OperationsService } from '../index.js';", 'modules/operations/server/service.ts'],
     // 看不出用了哪一层的：不写名字、动态加载、名字在入口里查不到
-    ['modules/operations/server/sample.ts', "import * as business from '../../flow/shared/index.js';", 'modules/flow/shared/index.ts'],
-    ['modules/operations/server/sample.ts', "export const load = () => import('../../flow/shared/index.js');", 'modules/flow/shared/index.ts'],
-    ['modules/operations/server/sample.ts', "import { flowInput, noSuchName } from '../../flow/shared/index.js';", 'modules/flow/shared/index.ts'],
-    ['modules/operations/server/sample.ts', "export * from '../../flow/shared/index.js';", 'modules/flow/shared/index.ts'],
-    // export { … } from 转出去的也按名字的来源文件算
-    ['modules/operations/server/sample.ts', "export { flowInput } from '../../flow/shared/index.js';", 'modules/flow/shared/index.ts'],
+    ['modules/operations/server/ledger/sample.ts', "import * as operations from '../index.js';", 'modules/operations/server/index.ts'],
+    ['modules/operations/server/ledger/sample.ts', "export const load = () => import('../index.js');", 'modules/operations/server/index.ts'],
+    ['modules/operations/server/ledger/sample.ts', "import { stockLedger, noSuchName } from '../index.js';", 'modules/operations/server/index.ts'],
+    ['modules/operations/server/ledger/sample.ts', "export * from '../index.js';", 'modules/operations/server/index.ts'],
   ];
   for (const [f, text, to] of blocked)
     assert.deepEqual(layerBreaches(f, refsOf(f, text)).map((b) => b.to), [to], f + ' 应拦住：' + text);
   const allowed: [file: string, text: string][] = [
     ['modules/operations/server/purchases/sample.ts', "import { stockLedger } from '../ledger/ledger.js';\nimport { StockItems } from '../stock/stock-items.js';"],
     ['modules/operations/server/stock/sample.ts', "import { OrderBatches } from '../batches/batches.js';"],
-    ['modules/flow/shared/physical-flow.ts', "import { sumMoney } from '../../operations/shared/operations.js';"],
-    ['modules/flow/shared/physical-flow.ts', "import type { RecordEntity } from '../../operations/shared/index.js';"],
-    ['modules/finance/server/sample.ts', "import * as business from '../../flow/shared/index.js';"],
-    ['modules/operations/server/sample.ts', "export { sumMoney, type RecordEntity } from '../../operations/shared/index.js';"],
-    ['modules/operations/web/sample.tsx', "import { sumMoney } from '../../operations/shared/index.js';"],
-    ['modules/overview/shared/index.ts', "export { overviewSchema } from './overview.js';"],
-    ['modules/flow/server/sample.ts', "import { operationsForFlow, sumMoney } from '../../operations/shared/index.js';"],
-    ['modules/finance/server/sample.ts', "import { flowDocumentSchema } from '../../flow/shared/index.js';"],
+    ['modules/operations/server/purchases/sample.ts', "import { stockLedger } from '../index.js';"],
+    // 跨模块不归这条管（由 allow 和终态的层管）
+    ['modules/flow/server/sample.ts', "import * as operations from '../../operations/server/index.js';"],
   ];
   for (const [f, text] of allowed) assert.deepEqual(layerBreaches(f, refsOf(f, text)), [], f + ' 不该拦：' + text);
   const sample: Rule = { name: '样例', paths: ['modules/flow/web/'], allow: [], layers: [{ name: '下', paths: ['modules/flow/web/a/', 'src/no-such/'] }] };

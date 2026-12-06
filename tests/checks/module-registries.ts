@@ -115,7 +115,7 @@ export const moduleRegistries: readonly RegistryEntry[] = [
   { owner: '删除归档', file: 'modules/lifecycle/server/records.ts', symbol: 'lifecycleRegistry.registerReader',
     what: '六类档案按类型读取函数',
     whenMissing: '读取未登记档案直接报 500' },
-  { owner: '共用-业务', file: 'modules/lifecycle/shared/deletion-business.ts', symbol: 'registerDeletionBusiness',
+  { owner: '共用-删除归档', file: 'modules/lifecycle/shared/deletion-business.ts', symbol: 'registerDeletionBusiness',
     what: '上层装配提供的删除范围、请求校验和展示规则',
     whenMissing: '读取或执行删除业务规则时直接报错' },
   { owner: '删除归档', file: 'modules/lifecycle/server/lifecycle.ts', symbol: 'lifecycleRegistry.registerArchiveBlocker',
