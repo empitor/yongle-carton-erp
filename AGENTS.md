@@ -40,7 +40,7 @@
 | 发布 | 技能 `.claude/skills/release/` |
 | 改外壳（安卓、Windows）和网页之间的接点 | `docs/架构/外壳和网页.md`；外壳自己的见 `apps/android/docs/`、`apps/desktop/docs/` |
 | 收尾 | 跑 `npm run check` → 业务代码由 `.claude/agents/erp-rules-reviewer.md` 审 → 修完重跑 → `.claude/agents/docs-updater.md` 更新文档 → 汇报。只改文档、测试或脚本免审 |
-| 看还剩什么没做 | `docs/计划/路线图.md`、`docs/计划/技术债.md`、`docs/计划/已知问题.md`、`docs/计划/小改进.md`、`docs/计划/Harness对比.md` |
+| 看还剩什么没做 | `docs/计划/路线图.md`、`docs/计划/技术债.md`、`docs/计划/已知问题.md`、`docs/计划/小改进.md` |
 | 收窄出口、搬或重写模块 | `docs/生成/出口表.md` |
 
 技能在 `.claude/skills/<名字>/SKILL.md`：Claude Code 自动发现，Antigravity 经 `.agents/skills.json`，Codex 照上表路径读。通用技能在用户目录（Claude Code、Antigravity 读 `~/.claude/skills/`，Codex 读 `~/.agents/skills/`），项目写得更具体的以项目为准。
