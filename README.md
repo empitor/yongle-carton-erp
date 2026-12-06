@@ -14,7 +14,7 @@
 - **员工怎么打开：** 浏览器，或两个应用外壳：安卓 App（`apps/android`）、Windows 客户端（`apps/desktop`）。外壳只是打开 ERP 网址的窗口，没有服务端和数据；安装包放在服务器的更新目录里，装好以后有新版会自己提示（见[打包和客户端更新](docs/运维/打包和客户端更新.md#客户端更新包)）。
 - **单机：** Windows x64 本机安装包也能单独用，数据存在本机。
 
-当前版本 **0.9.8**（`modules/core/shared/version.ts`）：1.0 之前的测试版，工厂从 2026-11-23 起在正式系统上用真实数据试用。
+当前版本 **0.9.9**（`modules/core/shared/version.ts`）：1.0 之前的测试版，工厂从 2026-11-23 起在正式系统上用真实数据试用。
 
 ## 技术栈
 
@@ -22,7 +22,7 @@ TypeScript，Node.js 24（24.15 或更高的 24.x，用 `tsx` 运行）。前端
 
 ## 安装使用
 
-到 [GitHub 发布页](https://github.com/empitor/yongle-carton-erp/releases) 下载 0.9.8 的完整安装包（Windows 用 `win-x64.zip`，附 sha256）。这次发布页先附 Windows 包；Linux 的 `linux-x64.tar.gz` 等上服务器时在 Linux 上打，再补到发布页。从 0.9.5～0.9.7 升到 0.9.8 只能整包，不能用补丁，见[升级](docs/运维/升级.md)“整包”。从 0.8.x 升级不能用补丁，只能装这个完整包，业务数据从新库开始，见[升级](docs/运维/升级.md)“0.9.0 以前的旧数据”。
+到 [GitHub 发布页](https://github.com/empitor/yongle-carton-erp/releases) 下载 0.9.8 的完整安装包（Windows 用 `win-x64.zip`，附 sha256；0.9.9 是内部整理，没附安装包和补丁）。这次发布页先附 Windows 包；Linux 的 `linux-x64.tar.gz` 等上服务器时在 Linux 上打，再补到发布页。从 0.9.5～0.9.7 升到 0.9.8 只能整包，不能用补丁，见[升级](docs/运维/升级.md)“整包”。从 0.8.x 升级不能用补丁，只能装这个完整包，业务数据从新库开始，见[升级](docs/运维/升级.md)“0.9.0 以前的旧数据”。
 
 **Windows：**
 
