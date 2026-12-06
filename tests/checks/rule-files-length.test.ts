@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 
 /** 上限 = 定下时的字数加一成左右的余量；调高算放宽检查，要用户同意（AGENTS.md“碰不得的”） */
 const limits: Record<string, number> = {
-  'AGENTS.md': 3760,
+  'AGENTS.md': 3700,
   'CLAUDE.md': 650,
 };
 
