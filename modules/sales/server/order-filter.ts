@@ -1,7 +1,6 @@
 import { monthsBefore, today } from '../../core/shared/index.js';
 import { closedOrder, orderDisplayStatus, type displayOrderStatuses } from '../shared/domain.js';
-import { shippingProgresses } from '../shared/fulfillment.js';
-import { orderViews, type OrderView } from '../shared/order-views.js';
+import type { OrderView } from '../shared/order-views.js';
 import type { Order, TrackedOrder } from '../shared/order-view.js';
 
 /*
@@ -50,6 +49,3 @@ export function orderMatches(order: TrackedOrder, f: OrderFilter) {
     (!f.q || orderText(order).includes(f.q.toLowerCase()))
   );
 }
-
-/** 交给数据管理的订单筛选（插座 salesForAdmin）：发货进度、范围的取值和上面两个判断，和订单列表同一份 */
-export const orderFilterForAdmin = { shippingProgresses, orderViews, orderStatusMatches, orderInRange };

@@ -13,7 +13,7 @@ import { deliveryForExport } from './delivery/line-facts.js';
 import { arrivalSourceFile, arrivalSources, arrivalSourceStates, insertSource, updateSourceDocument } from './documents/sources.js';
 import { hasConfirmedReturn, readReturnLines, returnRows } from './documents/read-returns.js';
 import {
-  arrivalHeads, documentsByPartyName, documentVersions, referencingDocuments, sourceFileNames,
+  arrivalHeads, referencingDocuments,
 } from './documents/document-lookups.js';
 import { orderDocuments } from './documents/order-documents.js';
 import { correctDocument, planCorrection } from './correction/correction.js';
@@ -21,7 +21,8 @@ import { ProductionCompletion } from './production/batch-completion.js';
 import { PurchaseReturns } from './arrival/returns.js';
 import { forAssistant } from './assistant/for-assistant.js';
 import type { FlowForAssistant } from './sockets/flow-for-assistant.js';
-import { forAdmin } from './assistant/for-admin.js';
+import { archiveDocuments, forAdmin } from './assistant/admin-records.js';
+import { updateDocumentInfo } from './correction/document-info.js';
 import type { FlowForAdmin } from './sockets/flow-for-admin.js';
 import type { FlowForApp } from './sockets/flow-for-app.js';
 import type { FlowForFinanceFacts } from './sockets/flow-for-finance-facts.js';
@@ -45,14 +46,20 @@ export const flowForImport: FlowForImport = {
   updateSourceDocument,
   arrivalSources, arrivalSourceStates, arrivalSourceFile, arrivalHeads,
 };
-export const documentCorrections = { planCorrection, correctDocument };
-export const flowActions = { ProductionCompletion, PurchaseReturns };
+/** 给测试和脚本的：更正单据、只改说明（业务模块不用这个，各经自己的插座拿） */
+export const documentCorrections = { planCorrection, correctDocument, updateDocumentInfo };
+/** 给测试和脚本的：登记完工、采购退货、单据归档恢复（和页面同一份做法） */
+export const flowActions = {
+  ProductionCompletion, PurchaseReturns,
+  archiveDocuments,
+};
 /** 给助手用的（插座 sockets/flow-for-assistant.ts）：单据流转的 18 条工具、卡片上的单据、全部单据的版本号、还没核对的单据、库存一致性核对 */
 export const flowForAssistant: FlowForAssistant = forAssistant;
-/** 交给数据管理服务端的（插座 sockets/flow-for-admin.ts）：读、存、核对撤销取消单据，归档、只改说明，按状态筛单据，记录搜索的读法 */
-export const flowForAdmin: FlowForAdmin = {
-  ...forAdmin, documentVersions, referencingDocuments, sourceFileNames, documentsByPartyName,
-};
+/**
+ * 交给数据管理服务端的（插座 sockets/flow-for-admin.ts）：四种单据的记录适配（assistant/admin-records.ts），流水来源单据上的客户、供应商，
+ * 全站记录种类和中文名
+ */
+export const flowForAdmin: FlowForAdmin = forAdmin;
 /** 交给装配的（插座 sockets/flow-for-app.ts）：挂在 /api/flow 下的单据接口 */
 export const flowForApp: FlowForApp = { router: flowRouter };
 

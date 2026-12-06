@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { AppError, type Actor } from '../../modules/core/server/index.js';
-import { documentCorrections, flowForAdmin } from '../../modules/flow/server/index.js';
+import { documentCorrections } from '../../modules/flow/server/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { clerk, flowFixture, localAdmin } from '../support/flow-fixture.js';
 import { shipOnDocDate } from '../support/ship-date.js';
@@ -133,7 +133,7 @@ const interference = [
     pattern: /版本已改变/,
     act: (f: World, kind: Kind) => {
       const doc = current(f, kind);
-      flowForAdmin.updateDocumentInfo(f.store, doc.id, { expectedVersion: doc.version, notes: '虚构备注' }, clerk);
+      documentCorrections.updateDocumentInfo(f.store, doc.id, { expectedVersion: doc.version, notes: '虚构备注' }, clerk);
     },
     again: true,
   },

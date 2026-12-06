@@ -13,7 +13,7 @@ import type { Actor } from '../../core/server/index.js';
 import { maker, postDrafts, event } from './finance-fixture.js';
 import { receiveLines } from '../../../tests/support/receive-fixture.js';
 import { applyCorrection, previewCorrection } from '../../../tests/support/receive-fixture.js';
-import { documentCorrections, flowForAdmin } from '../../flow/server/index.js';
+import { documentCorrections } from '../../flow/server/index.js';
 import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
 import { flowDocumentRow } from '../../flow/tests/flow-changes-fixture.js';
@@ -106,7 +106,7 @@ function arrivalPurchase(f: FlowBase, who: Actor) {
 function documentEdits(f: FlowBase, admin: Actor, newId: () => string) {
   /** 已生效的单据只改说明（备注这类，modules/flow/server/correction/document-info.ts） */
   const info = (id: number, patch: Record<string, unknown>) =>
-    flowForAdmin.updateDocumentInfo(f.store, id, { ...patch, expectedVersion: f.flow.get(id).version }, admin);
+    documentCorrections.updateDocumentInfo(f.store, id, { ...patch, expectedVersion: f.flow.get(id).version }, admin);
   /** 更正一张已生效的单据（modules/flow/server/correction/correction.ts，本机管理员），返回替代单 */
   const correct = (id: number, input: Record<string, unknown>) => {
     const v = { expectedVersion: f.flow.get(id).version, reason: '虚构：数量登记错了', ...input };

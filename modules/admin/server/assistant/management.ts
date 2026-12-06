@@ -7,7 +7,7 @@ import { lifecycleReads } from '../../../lifecycle/shared/index.js';
 import { lifecycleForAdmin } from '../../../lifecycle/server/index.js';
 import { businessResetSchema, businessResetScope, managementSchemas, workspaceCommandSchema } from '../../shared/index.js';
 import { importStateLabel, type ImportWorkspaceView } from '../../../import/shared/index.js';
-import { recordKinds, recordNames } from '../../../flow/shared/index.js';
+import { flowForAdmin } from '../../../flow/server/index.js';
 import { rehearse } from '../../../core/server/index.js';
 import { toolKit } from '../../../core/server/index.js';
 import { DataManagementService } from '../data-management-service.js';
@@ -16,6 +16,7 @@ import { BusinessReset } from '../business-reset.js';
 import { manageWorkspaces } from '../workspace-management.js';
 import { requireLocalOrSuperAdmin, type AdminContext, planTool, readTool } from './context.js';
 const { fail, uuid, planInput, positive } = toolKit;
+const { recordKinds, recordNames } = flowForAdmin;
 type ToolPlan = toolKit.ToolPlan;
 
 /** 给模型看的写法：版本可以不带（出卡片时补上当时的版本），其余和 workspaceCommandSchema 一样 */

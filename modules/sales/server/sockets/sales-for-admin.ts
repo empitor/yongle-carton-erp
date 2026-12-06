@@ -1,72 +1,50 @@
 /**
- * 插座 salesForAdmin：客户产品订单交给数据管理服务端的（数据管理里给助手的 records.* 查记录、改记录用，
- * 记录搜索按订单上存的名字找、产品下过单没有）；读客户、产品、订单和进度，客户名、订单的客户、产品归谁（几家都有的读法，形状在 shared-reads.ts）。
- * 实现（server/index.ts）标注这个类型；验收测试在 modules/sales/tests/sockets/。
+ * 插座 salesForAdmin：客户产品订单交给数据管理服务端的记录适配——客户、产品、订单在数据管理页（读、搜、存、改价、换算尺寸）
+ * 和助手 records.*（筛、改状态、补全、标高风险、汇总、按订单算用料张数）里怎么办。数据管理只按适配跑通用的读、筛、存、汇总；
+ * 形状照基础 toolKit 的 ManagedAdapter、RecordAdapter 填本模块的记录，和数据管理那边（modules/admin/server/sockets/record-adapters.ts）
+ * 对上，放进它的表时由类型核对。
+ * 实现（server/admin-records.ts，server/index.ts 交出）标注这个类型；验收测试在 modules/sales/tests/sockets/。
  */
-import type { DatabaseSync } from 'node:sqlite';
-import type { Actor, Store } from '../../../core/server/index.js';
-import type { Order, OrderView, RecordStatusAction, TrackedOrder } from '../../shared/index.js';
-import type { Saved } from './saved-records.js';
-import type { CustomerNames, OrderCustomers, ProductOwners, SalesRecords, TrackOrders } from './shared-reads.js';
+import type { z } from 'zod';
+import type { Store, toolKit } from '../../../core/server/index.js';
+import type { Customer, customerSchema, orderSchema, OrderView, Product, productSchema, TrackedOrder } from '../../shared/index.js';
 
-/** 保存哪一种、新建还是改哪条（输入由保存入口自己核对） */
-type SaveCommand<E extends keyof Saved> =
-  | { entity: E; action: 'create'; input: unknown }
-  | { entity: E; action: 'update'; id: number; input: unknown };
+/** 名称里有关键字的客户、供应商（含归档的） */
+type Parties = { customers: Set<number>; suppliers: Set<number> };
+/**
+ * 数据管理页的一种记录：Row 是读出来的一条，Input 是编辑窗的内容，Saved 是存好的一条，Listed 是列表上另补了显示几项的一条。
+ * 不给 read、archive，数据管理按删除归档按类型读、归档恢复（和页面同一份）
+ */
+type Managed<Row, Input, Saved, Listed = Row> = toolKit.ManagedAdapter<Row, Input, Saved, Listed, Parties>;
+
+/** 查记录、汇总的筛选条件里客户产品订单看的几项 */
+type Filters = { status?: string; view?: OrderView | 'all'; start?: string; end?: string; months?: number; unassigned?: boolean };
+type Wide<Row, Saved> = toolKit.RecordAdapter<Row, Filters, 'customers' | 'products' | 'orders', Saved>;
+/**
+ * 助手查记录、改记录的一个记录模块：Row 是一条（带归档标记），Saved 是存好的一条。不给读法，数据管理按类型读（和数据管理页同一份）
+ * 再补归档标记；都能存（人确认过的助手卡片，来源记成 reviewed-assistant）
+ */
+type Assistant<Row, Saved> = Omit<Wide<Row, Saved>, 'rows'> & Required<Pick<Wide<Row, Saved>, 'save'>>;
+type Archived<T> = T & { archived: boolean };
+/** 按订单算用料张数的参数：哪张订单、每张产出几只、各型号分开取整还是共用 */
+type Allocation = { orderId: number; unitsPerSheet: number; mode: 'per-product' | 'shared' };
 
 export type SalesForAdmin = {
-  records: SalesRecords;
-  trackOrders: TrackOrders;
-  customerNames: CustomerNames;
-  orderCustomers: OrderCustomers;
-  productOwners: ProductOwners;
-  /** 订单状态动作（确认、退回、取消、恢复），和订单详情里的按钮同一个服务；raw 是期望版本、请求编号和原因 */
-  changeOrderStatus: (store: Store, id: number, action: RecordStatusAction, raw: unknown, who: Actor | null | undefined) => unknown;
-  /**
-   * 客户、产品、订单的唯一保存入口。来源是人在确认卡片上核对过的助手（reviewed-assistant）时：operatorId 是确认的人，
-   * approval 是基础给的核对凭证（reviewedAssistantGrant），对不上就拒绝；数据管理页面上人改的记成 manual-ui
-   */
-  saveBusinessRecord: <E extends keyof Saved>(
-    store: Store,
-    command: SaveCommand<E>,
-    context:
-      | { source: 'reviewed-assistant'; operatorId: string; actor: Actor; approval: object; superAdminMode?: boolean }
-      | { source: 'manual-ui'; operatorId: string | null; actor?: Actor; superAdminMode?: boolean },
-  ) => Saved[E];
-  /** 改客户交给保存入口的内容：补丁里没写收货厂区的，不带厂区（保存时原样保留），写了的照写 */
-  customerPatchInput: <T extends Record<string, unknown>>(merged: T, patch: object) => Omit<T, 'sites'> & { sites?: T['sites'] };
-  /** 订单上存的客户名或供应方里有这段文字的订单编号（不分大小写，含归档） */
-  orderIdsByStoredNames: (db: DatabaseSync, text: string) => number[];
-  /** 这几个产品里下过单的 */
-  orderedProductIds: (store: Store, productIds: readonly number[]) => Set<number>;
-  /**
-   * 改价时补丁的意思（产品参考价、订单明细单价同一条规则，和保存时的判断是一套）：clear 是精确价点名清空、分没动；
-   * cents 是按分存、旧精确价作废；keep 是照提交的存。keys 是精确价、分两个字段名；exactDropped 是整条记录带回来、只少了精确价
-   */
-  priceEdit: (
-    patch: Record<string, unknown>,
-    before: Record<string, unknown> | null | undefined,
-    keys: { exact: string; cents: string },
-    exactDropped?: boolean,
-  ) => 'clear' | 'cents' | 'keep';
-  /**
-   * 改产品的补丁要盖到候选记录上的价格字段：清空价格是“分”给 0、不带精确价（存成没定价），按分存是去掉旧精确价；
-   * exactDropped 是候选记录里精确价被整条替换掉了
-   */
-  productPricePatch: (
-    patch: Record<string, unknown>,
-    before: { priceCents?: number; priceExact?: string } | null | undefined,
-    exactDropped?: boolean,
-  ) => { priceExact?: undefined; priceCents?: number };
-  /** 订单的发货进度有哪几种（助手按发货进度筛订单的取值） */
-  shippingProgresses: readonly TrackedOrder['shippingProgress'][];
-  /** 订单列表的范围有哪几种：当前、待处理、历史（助手按范围筛订单的取值） */
-  orderViews: readonly OrderView[];
-  /** 订单的显示状态是不是这个（没给状态就都算），和页面订单列表同一份判断 */
-  orderStatusMatches: (order: Pick<TrackedOrder, 'status' | 'shippingProgress'>, status: string | undefined) => boolean;
-  /** 订单在不在这个范围里（范围、下单日期起止、历史里是否留着没办完的），和页面订单列表同一份判断 */
-  orderInRange: (
-    order: Pick<Order, 'orderDate' | 'status'>,
-    range: { view?: OrderView; start?: string; end?: string; retainPending?: boolean },
-  ) => boolean;
+  /** 记录适配：needs 是数据管理给的金额合计（算法归采购库存，values 有一个没定价合计就是 null） */
+  recordAdapters: (needs: { sumMoney: (values: (string | null)[]) => string | null }) => {
+    managed: {
+      customers: Managed<Customer, z.output<typeof customerSchema>, Customer>;
+      products: Managed<Product, z.output<typeof productSchema>, Product, Product & { ordered: boolean }>;
+      orders: Managed<TrackedOrder, z.output<typeof orderSchema>, TrackedOrder>;
+    };
+    records: {
+      customers: Assistant<Archived<Customer>, Customer>;
+      products: Assistant<Archived<Product>, Product>;
+      orders: Assistant<Archived<TrackedOrder>, TrackedOrder>;
+    };
+    /** 筛选的取值：按单号名称找最多几个字、订单的发货进度、订单列表的范围 */
+    filters: { searchMax: number; shippingProgresses: readonly TrackedOrder['shippingProgress'][]; orderViews: readonly OrderView[] };
+    /** records.summarize 的 allocation：参数结构和按订单明细算各型号独立取整、共用最少要几张 */
+    allocation: { schema: z.ZodType<Allocation>; allocate(store: Store, allocation: Allocation): unknown };
+  };
 };

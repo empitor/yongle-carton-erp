@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { DEFAULT_PAGE_SIZE } from '../../core/shared/index.js';
 import { customerSchema } from '../../sales/shared/index.js';
 import { managementSchemas } from '../shared/index.js';
+import { FlowService } from '../../flow/server/index.js';
+import { OperationsService } from '../../operations/server/index.js';
 import { basics } from '../../../tests/support/data-management-fixture.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { salesWrites } from '../../../tests/support/sales-writes.js';
@@ -18,7 +20,7 @@ const addCustomers = (f: Fixture, names: string[]) =>
   names.map((name) => salesWrites(f.store).createCustomer(customerSchema.parse({ name })).id);
 /** 一张生产任务（只要能列出来、带单号） */
 const addTask = (f: Fixture) =>
-  f.service.flow.save('task', { date: '2026-10-20', productId: f.product.id, quantity: '10', unit: '只', orderIds: [], notes: '' }, actor);
+  new FlowService(f.store).save('task', { date: '2026-10-20', productId: f.product.id, quantity: '10', unit: '只', orderIds: [], notes: '' }, actor);
 
 test('数据管理列表按页读：从新到旧，页码超出落到最后一页，条数是筛出来的和这个模块一共的；不给页码是全部', () => {
   const f = basics();
@@ -67,7 +69,7 @@ test('数据管理按页读只组装这一页：单据只按这一页的编号�
   const f = basics();
   try {
     const tasks = Array.from({ length: 6 }, () => addTask(f));
-    const read = t.mock.method(f.service.flow, 'list');
+    const read = t.mock.method(FlowService.prototype, 'list');
     const paged = f.service.list('task', f.who, { page: 2, pageSize: 1 });
     assert.deepEqual(ids(paged.records), [tasks[4].id]);
     assert.deepEqual(read.mock.calls.map((c) => c.arguments[3]), [[tasks[4].id]], '只按这一页的编号组装单据');
@@ -97,7 +99,7 @@ test('关联候选：不给编号按单号搜、从新到旧最多一页；给�
 test('到货单补上明细挂的采购单（编辑窗按它补读当前选着的采购明细）', () => {
   const f = basics();
   try {
-    const ops = f.service.ops;
+    const ops = new OperationsService(f.store);
     const supplier = ops.saveSupplier({ name: '虚构供应商' }, actor),
       raw = ops.saveItem({ name: '虚构纸板', kind: 'raw', unit: '张' }, actor);
     const purchase = z

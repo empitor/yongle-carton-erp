@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { flowActions, flowForAdmin } from '../../flow/server/index.js';
+import { flowActions } from '../../flow/server/index.js';
 import { buildWorkbench } from '../server/workbench.js';
 import { workbenchFixture } from '../../../tests/support/flow-fixture.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
@@ -32,7 +32,7 @@ test('今日概览的进行中任务、今天计划的任务：只数不组装�
     const archived = task('10');
     complete(archived.id, '10');
     const [done] = productionOf(archived.id);
-    const result = flowForAdmin.archiveFlowDocuments(f.flow.store, { action: 'archive', items: [{ id: archived.id, version: f.flow.get(archived.id).version }] }, actor);
+    const result = flowActions.archiveDocuments(f.flow.store, { action: 'archive', items: [{ id: archived.id, version: f.flow.get(archived.id).version }] }, actor);
     assert.ok(result.results[0].success);
     businessChanges(f.store, actor).reverse(done);
     const cancelled = task('10');

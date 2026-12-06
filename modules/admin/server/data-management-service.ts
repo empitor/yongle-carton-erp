@@ -1,22 +1,16 @@
-import { randomUUID } from 'node:crypto';
 import { z, ZodError } from 'zod';
 import type { Store } from '../../core/server/index.js';
 import type { Actor } from '../../core/server/index.js';
 import { requireLocalAdministrator, registries } from '../../core/server/index.js';
-import { flowEntity } from '../../flow/shared/index.js';
-import { salesForAdmin } from '../../sales/server/index.js';
 import { isRecord, today } from '../../core/shared/index.js';
 import { dataManagementTemplate, managementSchemas } from '../shared/index.js';
 import { audit, viaEntry } from '../../core/server/index.js';
 import { lifecycleForAdmin } from '../../lifecycle/server/index.js';
-import { operationsForAdmin } from '../../operations/server/index.js';
-import { flowForAdmin } from '../../flow/server/index.js';
 import { AppError, failureMessage } from '../../core/server/index.js';
 import { inSavepoint, operationRequest, replayRequest, saveRequest } from '../../core/server/index.js';
-import { orderLinesPriceEdit, readableIssues, wholeRecordWithout } from './record-edit-rules.js';
-import {
-  ManagedRecords, isFlowModule, type AdminDocuments, type AdminEntries, type Listed, type ListPage, type ListQuery, type ManagedModule, type Selected,
-} from './managed-records.js';
+import { readableIssues } from './record-edit-rules.js';
+import { ManagedRecords, type Listed, type ListPage, type ListQuery, type Selected } from './managed-records.js';
+import { managedAdapters, type ManagedModule } from './record-adapters.js';
 import { ManagedSaves, type Origin } from './managed-save.js';
 import { assistantCommand, convertedPatches, convertsDimensions } from './dimension-conversion.js';
 
@@ -51,33 +45,28 @@ const priorResult = z.object({
 });
 /** 数据管理命令收到删除时的说法：删除只有删除功能一条路（页面的删除窗、助手的删除命令，都先看会一起处理的记录） */
 const DELETE_ELSEWHERE = '数据管理命令不办删除，删除请用删除功能（先看会一起处理的记录，再确认删除）。';
-/** 审计挂在哪张表上：单据记 flow_<模块>（和单据流转、删除记的一样，单据的修改历史按它查），别的模块就是表名 */
-const auditEntity = (module: ManagedModule) => (isFlowModule(module) ? flowEntity(module) : module);
+/** 审计挂在哪张表上：单据记 flow_<模块>（和单据流转、删除记的一样，单据的修改历史按它查；记录适配给），别的模块就是表名 */
+const auditEntity = (module: ManagedModule) => managedAdapters[module].auditEntity ?? module;
 /** 归档、恢复哪几条：编号和看到时的版本 */
 type ArchiveBody = { action: 'archive' | 'restore'; acknowledged: true; items: { id: number; version?: number }[] };
 
 /**
  * 归档、恢复（单据和档案同一份做法，modules/core/server/records/archive.ts），有一条没办成就 409：
- * 数据管理命令和助手的归档、恢复（records.propose_lifecycle）共用
+ * 数据管理命令和助手的归档、恢复（records.propose_lifecycle）共用。按记录适配的 archive 办：档案、订单、采购单、库存品是
+ * 删除归档的 changeLifecycle（record-adapters.ts 接上），单据是单据流转的 archiveFlowDocuments（和页面同一份）
  */
 export function archiveRecords(store: Store, module: ManagedModule, body: ArchiveBody, actor: Actor) {
-  return lifecycleForAdmin.archivedOrConflict(
-    isFlowModule(module) ? flowForAdmin.archiveFlowDocuments(store, body, actor) : lifecycleForAdmin.changeLifecycle(store, module, body, actor),
-  );
+  return lifecycleForAdmin.archivedOrConflict(managedAdapters[module].archive(store, body, actor));
 }
 
 export class DataManagementService {
-  readonly ops: AdminEntries;
-  readonly flow: AdminDocuments;
   /** 数据管理和助手共用的记录读取入口。 */
   readonly records: ManagedRecords;
   /** 保存一条（各模块自己的保存服务） */
   readonly saves: ManagedSaves;
   constructor(readonly store: Store) {
-    this.ops = operationsForAdmin.entries(store);
-    this.flow = flowForAdmin.documents(store);
-    this.records = new ManagedRecords(store, operationsForAdmin.stock(store), this.flow);
-    this.saves = new ManagedSaves(store, this.ops, this.flow);
+    this.records = new ManagedRecords(store);
+    this.saves = new ManagedSaves(store);
   }
   /**
    * 一个模块的新建模板和记录（含归档的）：给了页码只组装这一页，按关键字搜（名称、单号、客户名、供应商名、内部编号）；不给页码是全部筛出来的（助手读整个模块）。
@@ -203,49 +192,37 @@ export class DataManagementService {
     return failure;
   }
   /**
-   * 对选中的一条记录办这条命令（新建在 create 里）：改、单据的确认/撤销/取消/归档、档案的归档恢复。
+   * 对选中的一条记录办这条命令（新建在 create 里）：改、单据的确认/撤销/取消/归档（记录适配的 actions）、档案的归档恢复。
    * 出入库、盘点不在这里：数据管理打开和库存页同一个“出入库 / 盘点”窗口，走 /warehouse/items/:id/move。
    */
   private applyAction(run: Run, item: Item, selected: Selected) {
     const { v, actor } = run;
     if (v.action === 'update') return this.update(run, item, selected);
-    if (isFlowModule(v.module)) {
-      if (v.action === 'confirm') {
-        const preview = this.flow.preview(item.id, actor);
-        return this.flow.confirm(
-          item.id,
-          { previewDigest: preview.previewDigest, requestId: randomUUID(), acknowledged: true },
-          actor,
-        );
-      }
-      if (v.action === 'reverse')
-        return this.flow.reverse(item.id, { version: item.version, reason: v.reason, acknowledged: true }, actor);
-      if (v.action === 'cancel')
-        return this.flow.cancel(item.id, { version: item.version, reason: v.reason, acknowledged: true }, actor);
+    const { actions } = managedAdapters[v.module];
+    if (actions) {
+      if (v.action === 'confirm') return actions.confirm(this.store, item, actor);
+      if (v.action === 'reverse') return actions.reverse(this.store, item, v.reason, actor);
+      if (v.action === 'cancel') return actions.cancel(this.store, item, v.reason, actor);
     }
     if (v.action === 'archive' || v.action === 'restore') {
       return archiveRecords(this.store, v.module, { action: v.action, acknowledged: true, items: [item] }, actor);
     }
     throw new AppError('该模块不支持此操作。');
   }
-  /** 改一条：补丁盖到编辑窗内容上；改价先按 modules/sales/server/price-edit.ts 的 priceEdit 判断补丁的意思，再交给保存（chosenExact 同一套规则） */
+  /**
+   * 改一条：补丁盖到编辑窗内容上；改价先由记录适配的 edit 判断补丁的意思（产品、订单按 modules/sales/server/price-edit.ts 的 priceEdit，
+   * chosenExact 同一套规则），再交给保存
+   */
   private update({ v, actor, origin }: Run, item: Item, selected: Selected) {
     const before = selected.record,
       input = selected.input;
     const patch = { ...v.patch, ...v.patches?.[String(item.id)] };
-    // 产品的记录才有参考单价（priceCents）
-    const price =
-      v.module === 'products' && 'priceCents' in before
-        ? salesForAdmin.productPricePatch(patch, before, wholeRecordWithout(patch, input, 'priceExact'))
-        : {};
-    const lines =
-      v.module === 'orders' && Array.isArray(patch.lines)
-        ? { lines: orderLinesPriceEdit(patch.lines, before, input) }
-        : {};
+    const { edit } = managedAdapters[v.module];
+    const edited = edit ? edit(patch, before, input) : {};
     return this.saves.save(
       { module: v.module, actor, origin, current: { input, record: before }, confirmDistinct: v.confirmDistinct },
       item.id,
-      { ...input, ...patch, ...price, ...lines, version: item.version },
+      { ...input, ...patch, ...edited, version: item.version },
       patch,
     );
   }

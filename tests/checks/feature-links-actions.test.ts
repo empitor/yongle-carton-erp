@@ -62,7 +62,7 @@ const toolVia: { tool: string; via: string; file: string; why: string }[] = [
     tool: 'records.propose_lifecycle',
     via: 'archiveRecords',
     file: 'modules/admin/server/data-management-service.ts',
-    why: '命令在数据管理的 assistant/records-lifecycle.ts，归档、恢复调数据管理命令同一个 archiveRecords，它再调 changeLifecycle 或 archiveFlowDocuments',
+    why: '命令在数据管理的 assistant/records-lifecycle.ts，归档、恢复调数据管理命令同一个 archiveRecords，它按记录适配的 archive 调 changeLifecycle（数据管理的 record-adapters.ts 接上）或 archiveFlowDocuments（单据流转的适配）',
   },
   {
     tool: 'records.propose_batch_lifecycle',

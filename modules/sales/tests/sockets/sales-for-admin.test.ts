@@ -1,102 +1,100 @@
-// 插座 salesForAdmin：客户产品订单交给数据管理服务端的（数据管理里给助手的 records.* 查记录、改记录用）：按库读订单、
-// 订单状态动作、客户产品订单的唯一保存入口（来源记成人核对过的助手）、改客户时交给保存入口的内容。
-// 重写客户产品订单时靠这些测试判断插座有没有接对。内存库、虚构数据。
+// 插座 salesForAdmin 的数据管理页这一组：客户、产品、订单的记录适配（recordAdapters 的 managed）——按编号读带进度的订单、
+// 目录和按往来单位搜、列表补“下过单没有”、经唯一保存入口存（来源分页面和人核对过的助手）、改价补丁、换算尺寸。
+// 重写客户产品订单时靠这些测试判断插座有没有接对。只经出口拿插座值；内存库、虚构数据。
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { reviewedAssistantGrant } from '../../../core/server/index.js';
 import { salesForAdmin } from '../../server/index.js';
 import { businessBase } from '../../../../tests/support/business-base-fixture.js';
 import { markArchived } from '../../../core/tests/core-support-fixture.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
 
-const reviewed = { source: 'reviewed-assistant', operatorId: actor.id, actor, approval: reviewedAssistantGrant(actor.id) } as const;
+/** 金额合计归采购库存，数据管理接过来；这一组用不到，给个总说没定价的 */
+const { managed } = salesForAdmin.recordAdapters({ sumMoney: () => null });
 
-test('orders：按编号读一张、几张；归档的默认不读，说了含归档才读', () => {
+function fixture() {
   const base = businessBase(actor);
+  const customer = base.customer({ name: '虚构插座客户' });
+  const box = base.product({ name: '虚构插座纸箱', customerId: customer.id, length: 30, width: 20, height: 10, dimensionUnit: 'cm' });
+  const loose = base.product({ name: '虚构没定客户纸箱' });
+  const order = base.order(customer, [base.line(box, 100)], { supplierName: '虚构供应方' });
+  return { base, store: base.store, customer, box, loose, order };
+}
+
+test('orders：按编号读带进度的订单，归档的说了含归档才读；编辑窗内容按订单的保存规则整理', () => {
+  const f = fixture();
   try {
-    const customer = base.customer({ name: '虚构插座客户' });
-    const box = base.product({ name: '虚构插座纸箱', customerId: customer.id });
-    const first = base.order(customer, [base.line(box, 100)]);
-    const second = base.order(customer, [base.line(box, 20)]);
-    const read = salesForAdmin.records(base.store);
-    assert.equal(read.order(first.id)?.customerId, customer.id);
-    assert.equal(read.order(first.id + 100), undefined, '没有这张是 undefined');
-    assert.deepEqual(read.ordersByIds([second.id, first.id]).map((o) => o.id).sort(), [first.id, second.id].sort());
-    markArchived(base.store, 'orders', first.id, actor);
-    assert.equal(read.order(first.id), undefined, '归档的默认不读');
-    assert.equal(read.order(first.id, true)?.id, first.id);
-    assert.deepEqual(read.ordersByIds([first.id, second.id]).map((o) => o.id), [second.id]);
-    assert.deepEqual(read.ordersByIds([first.id], true).map((o) => o.id), [first.id]);
+    const [read] = managed.orders.read?.(f.store, false, [f.order.id]) ?? [];
+    assert.deepEqual([read.id, read.shippingProgress], [f.order.id, '未发货']);
+    assert.equal(managed.orders.input(read).lines.length, 1);
+    assert.equal(managed.orders.parse({ ...managed.orders.input(read) }).customerId, f.customer.id);
+    markArchived(f.store, 'orders', f.order.id, actor);
+    assert.deepEqual(managed.orders.read?.(f.store, false), []);
+    assert.deepEqual(managed.orders.read?.(f.store, true).map((o) => o.id), [f.order.id]);
   } finally {
-    base.store.close();
+    f.store.close();
   }
 });
 
-test('changeOrderStatus：和订单详情的按钮同一个状态动作，版本对不上拒绝', () => {
-  const base = businessBase(actor);
+test('目录和搜索：客户、产品按名称，订单按单号；按客户现在的名称、订单上存的客户名和供应方找；候选带客户现在的名称', () => {
+  const f = fixture();
   try {
-    const customer = base.customer({ name: '虚构状态客户' });
-    const order = base.order(customer, [base.line(base.product({ name: '虚构状态纸箱' }), 10)]);
-    assert.throws(() => salesForAdmin.changeOrderStatus(base.store, order.id, 'revert', { expectedVersion: order.version + 1, requestId: randomUUID() }, actor));
-    salesForAdmin.changeOrderStatus(base.store, order.id, 'revert', { expectedVersion: order.version, requestId: randomUUID() }, actor);
-    assert.equal(salesForAdmin.records(base.store).order(order.id)?.status, '待确认');
+    assert.deepEqual(managed.customers.index(f.store), [{ id: f.customer.id, label: '虚构插座客户' }]);
+    assert.deepEqual(managed.orders.index(f.store), [{ id: f.order.id, label: f.order.number }]);
+    const parties = { customers: new Set([f.customer.id]), suppliers: new Set<number>() };
+    assert.deepEqual(managed.products.byParty?.(f.store, parties, [f.box.id, f.loose.id]), [f.box.id]);
+    assert.deepEqual(managed.orders.byParty?.(f.store, parties, [f.order.id]), [f.order.id]);
+    assert.deepEqual(managed.orders.storedNames?.(f.store, '虚构供应方'), [f.order.id]);
+    assert.deepEqual(managed.orders.storedNames?.(f.store, '没有这家'), []);
+    const [read] = managed.orders.read?.(f.store, true, [f.order.id]) ?? [];
+    assert.equal(managed.orders.party?.of(read), f.customer.id);
+    assert.deepEqual([...(managed.orders.party?.names(f.store, [f.customer.id]) ?? [])], [[f.customer.id, '虚构插座客户']]);
   } finally {
-    base.store.close();
+    f.store.close();
   }
 });
 
-test('saveBusinessRecord：经唯一保存入口新建、修改；核对凭证对不上就拒绝', () => {
-  const base = businessBase(actor);
+test('products：列表补下过单没有；没定客户的编辑窗补上空的客户；改价补丁；尺寸单位怎么认、怎么换算', () => {
+  const f = fixture();
   try {
-    const created = salesForAdmin.saveBusinessRecord(base.store, { entity: 'customers', action: 'create', input: { name: '虚构核对客户' } }, reviewed);
-    assert.equal(created.name, '虚构核对客户');
-    const renamed = salesForAdmin.saveBusinessRecord(
-      base.store,
-      { entity: 'customers', action: 'update', id: created.id, input: { ...created, name: '虚构核对客户乙' } },
-      reviewed,
-    );
-    assert.equal(renamed.name, '虚构核对客户乙');
-    assert.throws(() =>
-      salesForAdmin.saveBusinessRecord(base.store, { entity: 'customers', action: 'create', input: { name: '虚构没凭证' } }, { ...reviewed, approval: {} }),
-    );
-    const manual = salesForAdmin.saveBusinessRecord(
-      base.store,
-      { entity: 'customers', action: 'create', input: { name: '虚构页面客户' } },
-      { source: 'manual-ui', operatorId: actor.id, actor, superAdminMode: true },
-    );
-    assert.equal(manual.name, '虚构页面客户', '数据管理页面上人改的记成 manual-ui');
+    const shown = managed.products.shown?.(f.store, [f.box, f.loose]) ?? [];
+    assert.deepEqual(shown.map((p) => [p.id, p.ordered]), [[f.box.id, true], [f.loose.id, false]]);
+    assert.equal(managed.products.input(f.loose).customerId, null);
+    const priced = { ...f.box, priceCents: 150, priceExact: '1.5' };
+    assert.deepEqual(managed.products.edit?.({ priceExact: null }, priced, managed.products.input(priced)), { priceExact: undefined, priceCents: 0 });
+    assert.deepEqual(managed.products.edit?.({ name: '虚构改名' }, priced, managed.products.input(priced)), {});
+    assert.equal(managed.products.dimensions?.unit('cm'), 'cm');
+    assert.equal(managed.products.dimensions?.unit('虚构单位'), null);
+    assert.equal(managed.products.dimensions?.convert(30, 'cm', 'mm'), 300);
   } finally {
-    base.store.close();
+    f.store.close();
   }
 });
 
-test('customerPatchInput：补丁没写收货厂区的不带厂区，写了的照写', () => {
-  const merged = { name: '虚构客户', sites: [{ name: '虚构厂区' }] };
-  assert.equal('sites' in salesForAdmin.customerPatchInput(merged, { name: '虚构客户' }), false);
-  assert.deepEqual(salesForAdmin.customerPatchInput(merged, { sites: [] }).sites, [{ name: '虚构厂区' }]);
+test('orders 改价：明细只改了分、精确价原样带回的按分存；没改明细不带', () => {
+  const f = fixture();
+  try {
+    const [read] = managed.orders.read?.(f.store, true, [f.order.id]) ?? [];
+    const input = managed.orders.input(read);
+    const lines = input.lines.map((l) => ({ ...l, unitPriceCents: 200, unitPriceExact: '1' }));
+    const edited = managed.orders.edit?.({ lines }, read, input) ?? {};
+    assert.ok(Array.isArray(edited.lines));
+    assert.deepEqual(managed.orders.edit?.({ notes: '虚构' }, read, input), {});
+  } finally {
+    f.store.close();
+  }
 });
 
-test('按发货进度、范围、状态筛订单：取值和判断与页面订单列表同一份', () => {
-  assert.deepEqual([...salesForAdmin.shippingProgresses], ['未发货', '部分发货', '已发完']);
-  assert.deepEqual([...salesForAdmin.orderViews], ['current', 'pending', 'history']);
-  const partly = { status: '生产中', shippingProgress: '部分发货' } as const;
-  assert.equal(salesForAdmin.orderStatusMatches(partly, '部分发货'), true, '按显示状态认');
-  assert.equal(salesForAdmin.orderStatusMatches(partly, '生产中'), false, '不认存的状态');
-  assert.equal(salesForAdmin.orderStatusMatches(partly, undefined), true, '没给状态都算');
-  const cancelled = { orderDate: '2026-01-05', status: '已取消' } as const;
-  assert.equal(salesForAdmin.orderInRange(cancelled, { view: 'pending' }), false, '已结束的不在待处理里');
-  assert.equal(salesForAdmin.orderInRange(cancelled, { start: '2026-02-01' }), false, '早于起始日');
-  assert.equal(salesForAdmin.orderInRange({ orderDate: '2026-01-05', status: '生产中' } as const, { view: 'current', start: '2026-02-01', retainPending: true }), true, '没办完的留着');
-});
-
-test('改产品价格的补丁：清空精确价存成没定价，按分改去掉旧精确价，没动价格不带', () => {
-  const priced = { priceCents: 150, priceExact: '1.5' };
-  assert.deepEqual(salesForAdmin.productPricePatch({ priceExact: null }, priced), { priceExact: undefined, priceCents: 0 });
-  assert.deepEqual(salesForAdmin.productPricePatch({ priceCents: 200 }, priced), { priceExact: undefined });
-  assert.deepEqual(salesForAdmin.productPricePatch({ name: '虚构纸箱' }, priced), {});
-  const keys = { exact: 'priceExact', cents: 'priceCents' };
-  assert.equal(salesForAdmin.priceEdit({ priceExact: '' }, priced, keys), 'clear');
-  assert.equal(salesForAdmin.priceEdit({ priceCents: 200 }, priced, keys), 'cents');
-  assert.equal(salesForAdmin.priceEdit({ priceExact: '2' }, priced, keys), 'keep');
+test('save：经唯一保存入口新建、修改；页面上人改的和人核对过的助手卡片都能存；改客户没写厂区的不带厂区', () => {
+  const f = fixture();
+  try {
+    const created = managed.customers.save(f.store, { actor, origin: 'management-ui' }, undefined, { name: '虚构页面客户' }, { name: '虚构页面客户' });
+    assert.equal(created.name, '虚构页面客户');
+    const input = { ...managed.customers.input(created), name: '虚构助手改名' };
+    const renamed = managed.customers.save(f.store, { actor, origin: 'management-assistant' }, created.id, { ...input, version: created.version }, { name: '虚构助手改名' });
+    assert.equal(renamed.name, '虚构助手改名');
+    const distinct = managed.products.save(f.store, { actor, origin: 'management-ui', confirmDistinct: true }, undefined, { name: '虚构插座纸箱' }, {});
+    assert.notEqual(distinct.id, f.box.id, '按“是另一个产品”提交的同名产品另建一个');
+  } finally {
+    f.store.close();
+  }
 });

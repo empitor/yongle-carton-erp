@@ -35,12 +35,12 @@ type Registry = {
 const real: Registry = { modules: finalModules, tables: tableOwners, prefixes: tablePrefixOwners, apis: apiOwners };
 const currentNames = modules.map((m) => m.name);
 
-test('厂区关联由单据流转管，按模块补全记录名称归数据管理', () => {
+test('厂区关联由单据流转管，各业务模块记录适配的接线归数据管理', () => {
   assert.equal(tableOwner('flow_refs', 'now'), '单据流转');
   assert.equal(tableOwner('flow_refs', 'final'), '单据流转');
   for (const [file, owner] of [
     ['modules/flow/schema/refs.ts', '单据流转'],
-    ['modules/admin/server/module-records.ts', '数据管理'],
+    ['modules/admin/server/record-adapters.ts', '数据管理'],
   ]) {
     assert.equal(moduleOf(file)?.name, owner);
     assert.equal(finalModuleOf(file)?.name, owner);

@@ -1,4 +1,4 @@
-import { type RecordStatusAction, orderStatusRules, recordStatusActions } from '../../sales/shared/index.js';
+import type { RecordStatusAction, orderStatusRules } from '../../sales/shared/index.js';
 
 type RecordStatusRule = (typeof orderStatusRules)[RecordStatusAction];
 
@@ -10,13 +10,3 @@ export const purchaseStatusRules: Record<RecordStatusAction, RecordStatusRule> =
   reinstate: { from: ['已取消'], to: '待订货' },
 };
 
-/** 从 from 改成 to 是哪个动作；不是这四个动作之一返回 null（比如改成生产中） */
-export function statusActionFor(entity: 'orders' | 'purchases', from: string, to: string): RecordStatusAction | null {
-  const rules = entity === 'orders' ? orderStatusRules : purchaseStatusRules;
-  for (const action of recordStatusActions) {
-    const rule = rules[action];
-    const target = entity === 'purchases' && action === 'reinstate' ? ['待订货', '已订货'] : [rule.to];
-    if (rule.from.includes(from) && target.includes(to)) return action;
-  }
-  return null;
-}

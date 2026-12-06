@@ -1,16 +1,16 @@
 // 几家插座都有的读法（形状在 modules/sales/server/sockets/shared-reads.ts）怎么验：各插座的验收测试把自己的成员传进来，
 // 每家都按同一套断言跑一遍。全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
-import type { salesForAdmin, salesForFlow, salesForImport, salesForOverview } from '../../server/index.js';
+import type { salesForFinanceFacts, salesForFlow, salesForImport, salesForOperations, salesForOverview } from '../../server/index.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
 import { businessBase } from '../../../../tests/support/business-base-fixture.js';
 
 // 共用读法的形状各家插座是同一份，这里经出口借几家插座的类型取
-type SalesRecords = (typeof salesForAdmin)['records'];
-type TrackOrders = (typeof salesForAdmin)['trackOrders'];
-type CustomerNames = (typeof salesForAdmin)['customerNames'];
-type OrderCustomers = (typeof salesForAdmin)['orderCustomers'];
-type ProductOwners = (typeof salesForAdmin)['productOwners'];
+type SalesRecords = (typeof salesForFlow)['records'];
+type TrackOrders = (typeof salesForOverview)['trackOrders'];
+type CustomerNames = (typeof salesForFlow)['customerNames'];
+type OrderCustomers = (typeof salesForFinanceFacts)['orderCustomers'];
+type ProductOwners = (typeof salesForOperations)['productOwners'];
 type DeletionIds = (typeof salesForFlow)['deletionIds'];
 type FulfillmentSummary = (typeof salesForFlow)['fulfillmentSummary'];
 type OrderIdsFor = (typeof salesForOverview)['orderIdsFor'];

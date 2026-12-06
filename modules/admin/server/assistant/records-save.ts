@@ -1,24 +1,16 @@
 // 只管：records.propose_save 新建、修改记录——生成方案时试算校验，执行时交给和人工同一个保存服务（executeSave）。
-import { salesForAdmin } from '../../../sales/server/index.js';
-import { operationsForAdmin } from '../../../operations/server/index.js';
-import { flowForAdmin } from '../../../flow/server/index.js';
+// 各模块的保存服务、改状态的动作、交给录入结构前怎么补全、什么算高风险、卡片提醒在各业务模块的记录适配里（../record-adapters.ts 的表）。
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { isSuperMode } from '../../../core/server/index.js';
-import { reviewedAssistantGrant } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
 import { DataManagementService } from '../data-management-service.js';
 import { isLocalAdministrator } from '../../../core/server/index.js';
-import { customerSchema, productSchema, orderSchema } from '../../../sales/shared/index.js';
-import { type FlowKind } from '../../../flow/shared/index.js';
-import { exactPriceSchema } from '../../../core/shared/index.js';
-import { purchaseSchema, operationsSharedForAdmin, stockItemSchema, supplierSchema } from '../../../operations/shared/index.js';
-import { flowInput } from '../../../flow/shared/index.js';
-import { legacyCents } from '../../../core/shared/index.js';
-import { fieldList, isFields, type Fields, type AdminContext, planTool } from './context.js';
+import { type AdminContext, planTool } from './context.js';
 import { rehearse } from '../../../core/server/index.js';
-import { flowKindOfModule, moduleName, stockKindOf } from './record-modules.js';
+import { isManagedModule, managedAdapters, orderRecords, recordAdapters } from '../record-adapters.js';
+import { moduleName, recordKindOf } from './record-modules.js';
 import { moduleSchema, type Module, type ModuleRecord, recordRow, recordVersion } from './record-rows.js';
 import { toolKit } from '../../../core/server/index.js';
 const { positive } = toolKit;
@@ -70,30 +62,20 @@ export const recordSaveTools = [
   }),
 ];
 
-/** 订单、采购单现在的状态和版本（采购单比的是基础状态） */
-function currentStatus(store: Store, module: 'orders' | 'purchases', id: number) {
-  if (module === 'orders') {
-    const order = salesForAdmin.records(store).order(id, true);
-    return order && { from: order.status, version: order.version };
-  }
-  const purchase = operationsForAdmin.stock(store).purchases(true, id)[0];
-  return purchase && { from: purchase.baseStatus, version: purchase.version };
-}
-
 /**
- * 订单、采购单的状态变了：改调状态动作（modules/sales/server/order-status.ts、modules/operations/server/stock-entries.ts 的 changePurchaseStatus），
- * 和页面详情里的“确认 / 退回 / 取消 / 恢复”同一个服务函数；同时改了别的内容的，先按原状态保存内容。
- * 状态没变返回 null，照常保存。
+ * 订单、采购单的状态变了：改调记录适配给的状态动作（和页面详情里的“确认 / 退回 / 取消 / 恢复”同一个服务函数；
+ * 采购单比的是基础状态）；同时改了别的内容的，先按原状态保存内容。状态没变返回 null，照常保存。
  */
 function saveStatus(store: Store, job: SaveJob & { id: number }, actor: Actor, binding: string) {
   const { module, id, input } = job;
-  if (module !== 'orders' && module !== 'purchases') return null;
-  const current = currentStatus(store, module, id);
+  const { status } = recordAdapters[module];
+  if (!status) return null;
+  const current = status.current(store, id);
   if (!current || input.status === current.from) return null;
   const { from } = current,
     to = String(input.status);
-  const action = operationsSharedForAdmin.statusActionFor(module, from, to);
-  if (!action)
+  const change = status.change(from, to);
+  if (!change)
     throw new AppError(
       moduleName(module) + '现在是“' + from + '”，不能直接改成“' + to + '”。生产中、待发货、已发货由生产和送货单据推进。',
     );
@@ -101,64 +83,35 @@ function saveStatus(store: Store, job: SaveJob & { id: number }, actor: Actor, b
     ? z.object({ version: z.number() }).parse(executeSave(store, { ...job, input: { ...input, status: from }, fields: [] }, actor, binding)).version
     : current.version;
   const statusInput = { expectedVersion: version, requestId: randomUUID(), reason: job.reason };
-  return module === 'orders'
-    ? salesForAdmin.changeOrderStatus(store, id, action, statusInput, actor)
-    : operationsForAdmin.entries(store).changePurchaseStatus(id, action, statusInput, actor);
+  return change(store, id, statusInput, actor);
 }
 
-const isWritable = (m: Module): m is 'customers' | 'products' | 'orders' => m === 'customers' || m === 'products' || m === 'orders';
-
-/** 单据：新的完工单只走登记完工；本机管理员改已有单据走数据管理；别的交给单据流转保存 */
-function saveFlow(store: Store, kind: FlowKind, job: SaveJob, actor: Actor, binding: string): unknown {
-  const { id, input } = job;
-  // 新的完工单只走登记完工那一个入口（不挂任务的写 untasked），这里只改已有的完工单
-  if (kind === 'production' && !id) throw new AppError('登记完工用 flow.propose_production_completion，不挂生产任务的写在 untasked 里。');
-  if (id && isLocalAdministrator(actor))
+/**
+ * 交给记录适配的保存（和人工同一个保存服务，客户产品订单的来源记成人核对过的助手）。
+ * 单据：本机管理员改已有单据走数据管理命令（和数据管理页同一个入口），别的交给单据流转保存
+ */
+function executeSave(store: Store, job: SaveJob, actor: Actor, binding: string): unknown {
+  const { module, id, input } = job;
+  const statusChanged = id ? saveStatus(store, { ...job, id }, actor, binding) : null;
+  if (statusChanged) return statusChanged;
+  const adapter = recordAdapters[module],
+    record = adapter.record;
+  if (adapter.managedUpdate && id && isLocalAdministrator(actor) && isManagedModule(record))
     return new DataManagementService(store).execute(
       {
         requestId: randomUUID(),
-        module: kind,
+        module: record,
         action: 'update',
         items: [{ id, version: input.version }],
-        patch: flowInput(kind, input),
+        patch: managedAdapters[record].parse(input),
         reason: '用户通过助手修改单据',
       },
       actor,
       binding,
       'management-assistant',
     ).results[0];
-  // 生产任务保存即下达（服务端），和页面上“安排生产”一样
-  return flowForAdmin.documents(store).save(kind, input, actor, id);
-}
-
-/** 客户、产品、订单的新建或修改（人点了确认以后）：和人工同一个保存服务，来源记成人核对过的助手 */
-type ReviewedCommand<E> = { entity: E; action: 'create'; input: unknown } | { entity: E; action: 'update'; id: number; input: unknown };
-export function reviewedSave<E extends 'customers' | 'products' | 'orders'>(store: Store, command: ReviewedCommand<E>, actor: Actor) {
-  return salesForAdmin.saveBusinessRecord(store, command, {
-    source: 'reviewed-assistant',
-    operatorId: actor.id,
-    approval: reviewedAssistantGrant(actor.id),
-    superAdminMode: isSuperMode(actor),
-    actor,
-  });
-}
-
-function executeSave(store: Store, job: SaveJob, actor: Actor, binding: string): unknown {
-  const { module, id, input } = job;
-  const statusChanged = id ? saveStatus(store, { ...job, id }, actor, binding) : null;
-  if (statusChanged) return statusChanged;
-  if (isWritable(module)) {
-    const body = module === 'products' && job.confirmDistinct ? { ...input, confirmDistinct: true } : input;
-    return reviewedSave(store, id ? { entity: module, action: 'update', id, input: body } : { entity: module, action: 'create', input: body }, actor);
-  }
-  if (module === 'suppliers') return operationsForAdmin.entries(store).saveSupplier(input, actor, id);
-  if (module === 'purchases') return operationsForAdmin.entries(store).savePurchase(input, actor, id);
-  const stockKind = stockKindOf(module);
-  if (stockKind)
-    return operationsForAdmin.entries(store).saveItem({ ...input, kind: stockKind }, actor, id);
-  const kind = flowKindOfModule(module);
-  if (kind) return saveFlow(store, kind, job, actor, binding);
-  throw new AppError('此模块不允许直接修改。', 403);
+  if (!adapter.save) throw new AppError('此模块不允许直接修改。', 403);
+  return adapter.save(store, id, input, actor, job.confirmDistinct);
 }
 
 /**
@@ -185,22 +138,11 @@ function buildMany(
   };
 }
 
-/** 人工表单同一份参数结构（单据走 flowInput） */
-const recordSchemas: Partial<Record<Module, z.ZodType<Record<string, unknown>>>> = {
-  customers: customerSchema,
-  products: productSchema,
-  orders: orderSchema,
-  suppliers: supplierSchema,
-  purchases: purchaseSchema,
-  raw_inventory: stockItemSchema,
-  finished_inventory: stockItemSchema,
-};
+/** 和人工表单同一份录入规则（数据管理页那种记录的 parse） */
 function parseInput(module: Module, candidate: Record<string, unknown>): Record<string, unknown> {
-  const kind = flowKindOfModule(module);
-  if (kind) return flowInput(kind, candidate);
-  const schema = recordSchemas[module];
-  if (!schema) throw new AppError('此模块不允许直接修改。', 403);
-  return schema.parse(candidate);
+  const record = recordKindOf(module);
+  if (!isManagedModule(record)) throw new AppError('此模块不允许直接修改。', 403);
+  return managedAdapters[record].parse(candidate);
 }
 /** 系统派生的字段：模型不能直接改（订单、采购单的 status 除外，走状态动作） */
 const derivedFields = [
@@ -217,7 +159,8 @@ const derivedFields = [
   'balanceUnits',
   'status',
 ];
-const withStatus = (module: Module) => module === 'orders' || module === 'purchases';
+/** 能在补丁里改状态的模块（订单、采购单） */
+const withStatus = (module: Module) => !!recordAdapters[module].status;
 /** 模型写了系统派生的字段：不收 */
 function refuseDerived(module: Module, patch: Record<string, unknown>) {
   if (Object.keys(patch).some((k) => derivedFields.includes(k) && !(k === 'status' && withStatus(module))))
@@ -229,29 +172,14 @@ function refuseUnknown(fields: readonly string[], parsed: Record<string, unknown
   if (unknown.length)
     throw new AppError('不支持的业务字段：' + unknown.join('、') + '。产品加工要求/备注使用requirements，不能写入不存在的字段。');
 }
-/** 订单明细只给了精确单价的，补上旧的“分” */
-const withLegacyCents = (line: unknown) =>
-  isFields(line) && line.unitPriceCents == null && typeof line.unitPriceExact === 'string'
-    ? { ...line, unitPriceCents: legacyCents(exactPriceSchema.parse(line.unitPriceExact.trim())) }
-    : line;
-/** 交给表单结构核对的样子：原记录 + 改的字段，再按模块补上价格、基础状态、明细的分、库存种类 */
+/**
+ * 交给表单结构核对的样子：原记录 + 改的字段 + 版本，再由记录适配补上各模块的（产品的价格、采购单的基础状态、
+ * 订单明细的分、客户的收货厂区、库存种类）
+ */
 function candidateFor(module: Module, patch: Record<string, unknown>, before: ModuleRecord | undefined) {
-  const candidate: Record<string, unknown> = {
-    ...before,
-    ...patch,
-    // 产品改了“分”、精确价没点名或没动：旧的精确价作废，不然它会把新改的分盖掉（精确价优先）；
-    // 精确价点名清空、分没动：清空价格，存成没定价（规则见 modules/sales/server/price-edit.ts 的 priceEdit）
-    ...(module === 'products' ? salesForAdmin.productPricePatch(patch, before && 'priceCents' in before ? before : null) : {}),
-    ...(before ? { version: recordVersion(before) } : {}),
-  };
-  // 到货状态由明细派生；编辑备注不能把“部分到货”误送入只接受基础状态的表单契约。
-  if (module === 'purchases' && before && 'baseStatus' in before && !Object.hasOwn(patch, 'status')) candidate.status = before.baseStatus;
-  // 明细原样交给订单结构核对：不是对象的行（null、文字）在那里被拒收，不在这里滤掉
-  if (module === 'orders' && Array.isArray(candidate.lines)) candidate.lines = candidate.lines.map(withLegacyCents);
-  if (module === 'customers') return salesForAdmin.customerPatchInput(candidate, patch);
-  const stockKind = stockKindOf(module);
-  if (stockKind) candidate.kind = stockKind;
-  return candidate;
+  const merged: Record<string, unknown> = { ...before, ...patch, ...(before ? { version: recordVersion(before) } : {}) };
+  const { candidate } = recordAdapters[module];
+  return candidate ? candidate(merged, patch, before) : merged;
 }
 /** 新建一张订单的内容（从收件新建订单用）：和 records.propose_save 新建订单同一套核对和补全 */
 export function newOrderInput(patch: Record<string, unknown>) {
@@ -260,24 +188,15 @@ export function newOrderInput(patch: Record<string, unknown>) {
   refuseUnknown(Object.keys(patch), parsed);
   return parsed;
 }
-/** 改归档的、或订单已发货（有发出的明细）的，卡片标成高风险 */
-function highRiskOf(module: Module, before: Fields | undefined, input: Record<string, unknown>) {
-  return (
-    !!before?.archived ||
-    (module === 'orders' &&
-      (fieldList(before?.lines).some((l) => Number(l.shippedQuantity) > 0) || before?.status === '已发货' || input.status === '已发货'))
-  );
+/** 改归档的，或记录适配说要标的（订单已发货），卡片标成高风险 */
+function highRiskOf(module: Module, before: ModuleRecord | undefined, input: Record<string, unknown>) {
+  const { highRisk } = recordAdapters[module];
+  return !!before?.archived || (!!highRisk && highRisk(before, input));
 }
+/** 卡片提醒：记录适配给的（单据什么时候动库存），按“是另一个产品”提交的另提醒核对 */
 function warningsOf(module: Module, confirmDistinct?: boolean) {
-  const kind = flowKindOfModule(module);
-  const base = !kind
-    ? []
-    : kind === 'delivery'
-      ? ['保存后是待送货，不扣库存；导出送货单或核对出库时才扣。']
-      : kind === 'task'
-        ? ['保存后直接下达，不动库存。']
-        : ['保存后是待入库，核对入库时才加库存。'];
-  return confirmDistinct ? [...base, '已按“是另一个产品”提交，请核对与现有同名产品的尺寸材质不同后再确认。'] : base;
+  const base = recordAdapters[module].warnings ?? [];
+  return confirmDistinct ? [...base, '已按“是另一个产品”提交，请核对与现有同名产品的尺寸材质不同后再确认。'] : [...base];
 }
 
 function buildSave(ctx: AdminContext, tool: string, asked: z.output<typeof saveSchema>, actor: Actor, binding: string): ToolPlan {
@@ -323,4 +242,9 @@ function buildSave(ctx: AdminContext, tool: string, asked: z.output<typeof saveS
     after,
     warnings: warningsOf(module, confirmDistinct),
   };
+}
+
+/** 新建一张订单（从收件新建订单用）：和 records.propose_save 新建订单同一个保存入口，来源记成人核对过的助手 */
+export function createOrder(store: Store, order: Record<string, unknown>, actor: Actor) {
+  return orderRecords.save(store, undefined, order, actor);
 }

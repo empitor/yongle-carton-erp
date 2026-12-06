@@ -1,12 +1,12 @@
 // 数据管理“新建”的空白模板（modules/admin/shared/data-management-templates.ts）和各模块的录入结构对得上：
 // 录入结构里有的栏目，模板里要有（不给新建时填的，在 notInTemplate 登记原因）；模板里的栏目，录入结构里要有
 // （没有的会在保存时被悄悄丢掉）。明细、纸板资料这类嵌套的一层层比。
-// 录入结构：数据管理保存时查栏目用的那一份（modules/admin/server/managed-records.ts 的 inputSchemas：档案、订单、采购单、
-// 库存品是各自的保存校验，单据是 modules/flow/shared/physical-flow.ts 的录入规则）。
+// 录入结构：数据管理保存时查栏目用的那一份（各业务模块记录适配的 inputSchema，modules/admin/server/record-adapters.ts 的表：
+// 档案、订单、采购单、库存品是各自的保存校验，单据是 modules/flow/shared/physical-flow.ts 的录入规则）。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { inputSchemas } from '../server/managed-records.js';
+import { managedAdapters } from '../server/record-adapters.js';
 import { objectShape } from '../../../tests/support/zod-fields.js';
 import { recordKinds } from '../../flow/shared/index.js';
 import { dataManagementNames } from '../web/data-management-names.js';
@@ -60,7 +60,7 @@ function gapProblems(found: ReadonlyMap<Gap, Side>, reasons: Partial<Record<Gap,
 const allGaps = () =>
   new Map(
     recordKinds.flatMap((module) =>
-      [...templateGaps(dataManagementTemplate(module, '2026-01-01'), inputSchemas[module])].map(
+      [...templateGaps(dataManagementTemplate(module, '2026-01-01'), managedAdapters[module].inputSchema)].map(
         ([path, side]): [Gap, Side] => [`${module}:${path}`, side],
       ),
     ),

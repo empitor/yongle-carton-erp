@@ -14,11 +14,11 @@ import { AuthManager } from '../../modules/accounts/server/index.js';
 import { z } from 'zod';
 import { cookieOf, startHttp } from '../support/http-fixture.js';
 import { OrderBatchService } from '../../modules/operations/server/index.js';
-import { salesForFlow } from '../../modules/sales/server/index.js';
+import { salesForAdmin, salesForFlow } from '../../modules/sales/server/index.js';
 import { changeOrderStatus } from '../../modules/sales/tests/sales-support-fixture.js';
 import { recordContext } from '../../modules/overview/tests/overview-reads-fixture.js';
 import { overviewSharedForAssistant } from '../../modules/overview/shared/index.js';
-import { operationsSharedForAdmin } from '../../modules/operations/shared/index.js';
+import { operationsForAdmin } from '../../modules/operations/server/index.js';
 import { changeLifecycle } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { readAs, must } from '../support/read-result.js';
@@ -114,9 +114,10 @@ test('订单状态动作：没权限、版本对不上、当前状态不对都�
     assert.deepEqual(again, first);
     assert.equal(f.audits('orders', f.order.id).length, 1, '重试不再记审计');
     assert.throws(() => changeOrderStatus(f.store, f.order.id, 'cancel', { ...once, reason: '换了内容' }, actor), failsWith(409));
-    // 没有动作能把订单改成生产中、待发货、已发货（由单据派生）
+    // 没有动作能把订单改成生产中、待发货、已发货（由单据派生；助手改订单状态按记录适配的 status.change 找动作）
+    const { status } = salesForAdmin.recordAdapters({ sumMoney: operationsForAdmin.sumMoney }).records.orders;
     for (const to of ['生产中', '待发货', '已发货'])
-      for (const from of ['待确认', '已确认', '已取消']) assert.equal(operationsSharedForAdmin.statusActionFor('orders', from, to), null);
+      for (const from of ['待确认', '已确认', '已取消']) assert.equal(status?.change(from, to), null);
   } finally {
     f.store.close();
   }

@@ -1,19 +1,15 @@
 // 只管：记录的去留——单条、批量归档和恢复，删除（records.delete，一次一条或几条），以及删除方案换“库存怎么处理”
 // （能不能换由助手先判断）。删除走删除归档的删除引擎（插座 lifecycleForAdmin），归档、恢复和数据管理命令同一份（archiveRecords）。
 import { lifecycleReads, type DeletionImpactRow } from '../../../lifecycle/shared/index.js';
-import { type RecordEntity } from '../../../operations/shared/index.js';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
 import { lifecycleForAdmin } from '../../../lifecycle/server/index.js';
-import { flowForAdmin } from '../../../flow/server/index.js';
-import { recordEntities } from '../../../operations/shared/index.js';
 import { moduleName, recordKindOf } from './record-modules.js';
-import { entityRecords } from '../module-records.js';
+import { isManagedModule, managedAdapters } from '../record-adapters.js';
 import { archiveRecords } from '../data-management-service.js';
 import { recordArchiveInputSchema } from '../../../core/shared/index.js';
-import { flowDeletion, flowKinds } from '../../../flow/shared/index.js';
 import { type AdminContext, planTool } from './context.js';
 import { inSavepoint, rehearse } from '../../../core/server/index.js';
 import { moduleSchema, recordRow, recordRowsByIds, recordVersion } from './record-rows.js';
@@ -33,7 +29,6 @@ const deletionArgs = z.looseObject({
   items: z.array(z.object({ id: positive, version: z.number().optional() })),
   inventoryPolicy: z.enum(lifecycleReads.inventoryPolicies).optional(),
 });
-const isRecordEntity = (e: string): e is RecordEntity => (recordEntities as readonly string[]).includes(e);
 /**
  * records.delete 收的参数：删一条给 id，一次删几条给 ids（同一种记录，上限和页面批量删除同一个），两样只给一样。
  * 一次几条和页面批量删除一样：一次删除预览、一张卡片、一次确认，交给删除引擎一次删。
@@ -182,18 +177,20 @@ function deletionLabel(module: string, before: unknown, impact: DeletionImpactRo
 /** 删除卡片核对用的：哪种记录、每条的编号和出卡片时的版本、库存怎么处理（方案里另有的摘要、请求编号不看） */
 const stampArgs = z.lazy(() => z.object(lifecycleReads.deletionSelection.unwrap().shape));
 const previewRows = z.object({ impact: z.array(lifecycleReads.impactRowSchema) });
-/** 选中的那几条现在的版本号（按编号读：单据按种类、档案按删除归档按类型读的；不在了的没有） */
+/** 选中的那几条现在的版本号（按编号读选中的那几条，和数据管理命令核对版本同一份；不在了的没有） */
 function currentVersions(store: Store, module: string, ids: readonly number[]) {
-  const kind = flowKinds.find((k) => k === module);
-  const found = kind ? flowForAdmin.documents(store).list(kind, true, undefined, ids) : isRecordEntity(module) ? entityRecords(store, module, true, ids) : [];
+  if (!isManagedModule(module)) return new Map<number, number>();
+  const adapter = managedAdapters[module];
+  const found = adapter.pick ? adapter.pick(store, ids) : adapter.read(store, true, ids);
   return new Map(found.map((r) => [r.id, r.version]));
 }
 /** 删除预览里选中的那几条的叫法（单号或名称）：卡片作废时说出是哪一条变了 */
 function selectedNames(after: unknown, module: string) {
   const table = lifecycleReads.deletionModuleTable(module);
+  // 单据都在单据表里，按种类分；别的种类表名就是种类
   const own = previewRows
     .parse(after)
-    .impact.filter((r) => r.table === table && r.action === 'delete' && (table !== flowDeletion.table || r.kind === module));
+    .impact.filter((r) => r.table === table && r.action === 'delete' && (table === module || r.kind === module));
   return new Map(own.map((r) => [Number(r.id), r.name]));
 }
 /**

@@ -1,4 +1,4 @@
-// 按模块读记录只有一份（modules/admin/server/module-records.ts）：数据管理的列表和助手查记录补的名称一样——
+// 按模块读记录只有一份（单据流转的记录适配 read，modules/flow/server/assistant/admin-records.ts）：数据管理的列表和助手查记录补的名称一样——
 // 单据上记了名字的用记的，没记的按档案补；到货单另补订货单号和原件文件名。记录模块和全站记录种类的对照只有一份
 // （modules/admin/server/assistant/record-modules.ts，验收在 modules/admin/tests/sockets/），页面报全站记录种类，助手换成记录模块。内存库、虚构数据。
 import '../../shared/business-pages/index.js';
@@ -32,10 +32,10 @@ test('没记名字的单据（待入库的到货单、生产任务）按档案�
   t.after(() => store.close());
   const arrival = flow.save('arrival', { date: '2026-10-20', supplierId: supplier.id, reference: '虚构样品', lines: [{ stockId: raw.id, item: { name: raw.name, unit: '张' }, quantity: '3' }] }, actor);
   const task = flow.save('task', { date: '2026-10-20', productId: product.id, quantity: '10', unit: '只', orderIds: [], notes: '' }, actor);
-  assert.equal(must(new DataManagementService(flow.store).records.documents('arrival', true, [arrival.id])[0], '到货单').supplierName, '虚构供应商甲');
+  assert.equal(must(new DataManagementService(flow.store).records.list('arrival', [arrival.id])[0], '到货单').record.supplierName, '虚构供应商甲');
   const listed = new DataManagementService(store).records.list('arrival').find((r) => r.record.id === arrival.id);
   assert.equal(must(listed, '数据管理里的到货单').record.supplierName, '虚构供应商甲');
-  const taskName = must(new DataManagementService(flow.store).records.documents('task', true, [task.id])[0], '生产任务').productName;
+  const taskName = must(new DataManagementService(flow.store).records.list('task', [task.id])[0], '生产任务').record.productName;
   assert.equal(taskName, '虚构纸箱甲');
   const viaAssistant = readAs(tools.read('records.get', { module: 'production_tasks', id: task.id }, actor), { record: z.looseObject({ productName: z.string() }) });
   assert.equal(viaAssistant.record.productName, taskName);
@@ -49,7 +49,7 @@ test('单据上记了名字的用记的：产品改名以后，生产任务在�
   assert.equal(flow.get(task.id, 'task').productName, '虚构纸箱甲', '生产任务下达时记下产品名');
   salesWrites(store).updateProduct(productSchema.parse({ name: '虚构改名后的纸箱' }), product.id, product.version);
   const expected = '虚构纸箱甲';
-  assert.equal(must(new DataManagementService(flow.store).records.documents('task', true, [task.id])[0], '生产任务').productName, expected);
+  assert.equal(must(new DataManagementService(flow.store).records.list('task', [task.id])[0], '生产任务').record.productName, expected);
   const viaAssistant = readAs(tools.read('records.get', { module: 'production_tasks', id: task.id }, actor), { record: z.looseObject({ productName: z.string() }) });
   assert.equal(viaAssistant.record.productName, expected);
 });

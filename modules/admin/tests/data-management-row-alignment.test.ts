@@ -5,7 +5,7 @@
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { ManagedModule } from '../server/managed-records.js';
+import type { ManagedModule } from '../server/record-adapters.js';
 import { orderSchema } from '../../sales/shared/index.js';
 import { fixture } from '../../../tests/support/maintenance-fixture.js';
 import { command } from '../../../tests/support/data-management-fixture.js';

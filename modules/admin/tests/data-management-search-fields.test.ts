@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import type { ManagedModule } from '../server/managed-records.js';
+import type { ManagedModule } from '../server/record-adapters.js';
 import { fixture } from '../../../tests/support/maintenance-fixture.js';
 import { saveDoc } from '../../../tests/support/receive-fixture.js';
 import { sales } from '../../sales/server/index.js';
