@@ -1,6 +1,6 @@
 // 登录页和账号菜单的请求：建第一个管理员、登录、申请账号、忘记密码、改自己的密码、退出登录。
 import type { AccountApi } from '../shared/index';
-import { parseSession } from '../shared/session-state.js';
+import { parseSession } from './session-parse';
 import { pageHref, userError } from '../../core/shared/index';
 import { call, readJson, request, retryWhenBusy, serviceUnavailable, textField } from '../../core/web/index';
 import type { AccountsWebForApp } from './sockets/accounts-web-for-app';

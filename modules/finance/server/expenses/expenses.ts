@@ -1,11 +1,13 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { dateSchema } from '../../../core/shared/index.js';
-import { OTHER_RECEIVABLE_ACCOUNT } from '../../shared/advance-accounts.js';
 import { count, isSuperMode, many, one, type Actor } from '../../../core/server/index.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { FinanceService } from '../ledger/finance-service.js';
 import { FinanceSettlements } from '../cash/settlements.js';
+
+/** 其他应收款：员工借还款的科目要在它下面（借还款窗口的默认科目在 modules/finance/web/costs/advance-account.ts） */
+const OTHER_RECEIVABLE_ACCOUNT = '1221';
 import { financeTemplate } from '../base/template.js';
 import { dateOrder, STATUS_FILTER_MAX, entry, id, pageQuery, row } from '../base/query.js';
 import { voucherRecordSchema } from '../ledger/voucher-read.js';

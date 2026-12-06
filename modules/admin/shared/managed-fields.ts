@@ -1,8 +1,6 @@
 import { fieldTitle } from '../../core/shared/index.js';
-import { recordKinds, recordNames } from '../../flow/shared/index.js';
+import type { recordKinds } from '../../flow/shared/index.js';
 import '../../sales/shared/index.js';
-
-export const dataManagementNames: Record<string, string> = { ...recordNames, workspaces: 'AI识别工作区' };
 
 /** 完工单只经生产页的“登记完工”入口产生。 */
 export const dataManagementNoCreate: Partial<Record<(typeof recordKinds)[number], string>> = {

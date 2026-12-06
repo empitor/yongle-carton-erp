@@ -7,8 +7,10 @@ import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import type { z } from 'zod';
 import type { DeletionGraph, Store } from '../../../core/server/index.js';
 import type { Customer, Order, Product, TrackedOrder, orderQuerySchema } from '../../shared/index.js';
-import type { ShippingProgress } from '../../shared/fulfillment.js';
+import type { shippingProgresses } from '../../shared/fulfillment.js';
 
+/** 一行明细的发货进度（说法在共用层 shippingProgresses，两端都用） */
+export type ShippingProgress = (typeof shippingProgresses)[number];
 /** 订单列表的筛选（地址里的那套，校验过的） */
 type OrderQuery = z.output<typeof orderQuerySchema>;
 /** 有版本号的档案表 */

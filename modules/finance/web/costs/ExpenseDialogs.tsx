@@ -3,7 +3,7 @@ import { FormMessage, Loading, yuan } from '../../../core/web/index';
 import { EditorShell } from '../editor';
 import { FormDialog } from '../FormDialog';
 import { useFinRead, type FinData } from '../fin-api';
-import { defaultAdvanceAccount } from '../../shared/advance-accounts';
+import { defaultAdvanceAccount } from './advance-account';
 import { listOptions, type Field } from '../form-values';
 import { advanceKinds } from '../../shared/finance-bodies-costs';
 import { moveExpense, saveEmployeeAdvance, saveExpense, type ExpenseRow } from './costs-api';

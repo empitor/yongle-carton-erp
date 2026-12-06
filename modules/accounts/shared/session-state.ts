@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { accountLevels, permissionNames, userRoles } from '../../core/shared/index.js';
 
-/** 客户端需要的会话字段。网关错误页或不认识的权限不当作有效会话。 */
-const sessionState = z.object({
+/** 客户端需要的会话字段（前端按它认登录状态，modules/accounts/web/session-parse.ts）。网关错误页或不认识的权限不当作有效会话。 */
+export const sessionState = z.object({
   configured: z.boolean(),
   deploymentMode: z.boolean().optional(),
   proxyAccess: z.boolean().optional(),
@@ -23,7 +23,3 @@ const sessionState = z.object({
 });
 
 export type SessionState = z.output<typeof sessionState>;
-export function parseSession(body: unknown): SessionState | null {
-  const parsed = sessionState.safeParse(body);
-  return parsed.success ? parsed.data : null;
-}

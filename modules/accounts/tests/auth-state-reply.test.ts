@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { AuthManager } from '../server/index.js';
 import { Store } from '../../core/server/index.js';
-import { parseSession } from '../shared/session-state.js';
+import { parseSession } from '../web/session-parse.js';
 import { startHttp, userList } from '../../../tests/support/http-fixture.js';
 
 const staffPassword = 'Fictional-staff-123';

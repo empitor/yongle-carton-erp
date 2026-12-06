@@ -1,6 +1,6 @@
 // 共用层放什么（判定在 module-shared-sides.ts，规则见 docs/架构/插座.md“共用层放什么”）。
-// - 拦什么：shared-one-side：各模块 shared/ 出口里只有服务端或只有前端用的名字（算上经共用层别的文件转用的），出口以外
-//   只有一端引的共用层文件；
+// - 拦什么：shared-one-side：各模块 shared/ 里只有服务端或只有前端用的名字（算上经共用层别的文件转用的，出口里外都算），
+//   没有导出名字、只有一端引的共用层文件；
 //   core-shared-owner：modules/core/shared/ 出口里基础以外只有一家业务模块在用的名字。都带基线，只许变少。
 // - 为什么：共用层只放两端都要的插座和全站标准，一家的东西放回那一家，重写一个模块才不牵动别人。
 // - 被拦了先想什么办法：只有一端用的放回那个模块的 server/ 或 web/；只有一家用的基础共用名字搬进那一家。
@@ -70,15 +70,15 @@ test('shared-one-side：只有一端用的报，顺着共用层别的文件转�
       ['共用-客户产品订单', SALES, '只有前端用 webHelper'],
       ['共用-客户产品订单', SALES, '只有前端用 webOnly'],
       ['共用-客户产品订单', SALES, '只有前端用 webThrough'],
-      // 不经出口、只被只有服务端用的 cycleA 转引
-      ['共用-客户产品订单', 'modules/sales/shared/order-views.ts', '只有服务端引这份共用层文件'],
+      // 不经出口、只被只有服务端用的 cycleA 转用
+      ['共用-客户产品订单', 'modules/sales/shared/order-views.ts', '只有服务端用 cycleB（不在出口）'],
     ],
   );
-  assert.deepEqual(found.map((v) => v.line), [5, 2, 2, 4, 2, 2, 1]);
+  assert.deepEqual(found.map((v) => v.line), [5, 2, 2, 4, 2, 2, 2]);
 });
 
 // 共用层文件用真有的路径（引用按真实项目解析），内容是样例给的：labels 两端都用、它转引 flow-kinds；
-// production-plan 只有服务端引；finance-source 是插座合同；flow-requests 登记成合同却没有插座引、别的模块也引
+// production-plan 只有服务端用；field-names 没有导出名字、只有服务端加载；finance-source 是插座合同；flow-requests 登记成合同却没有插座引、别的模块也引
 const FLOW_SHARED = 'modules/flow/shared/';
 const contractProject = {
   [FLOW_SHARED + 'index.ts']: "export { both } from './labels.js';",
@@ -87,12 +87,14 @@ const contractProject = {
   [FLOW_SHARED + 'production-plan.ts']: 'export const serverOnly = 1;',
   [FLOW_SHARED + 'finance-source.ts']: 'export const schema = 1;',
   [FLOW_SHARED + 'flow-requests.ts']: 'export const loose = 1;',
+  [FLOW_SHARED + 'field-names.ts']: 'register(1);',
   'modules/flow/server/sockets/flow-reads.ts': "import type { schema } from '../../shared/finance-source.js';\nexport type FlowReads = { s: typeof schema };",
   'modules/flow/server/impl.ts': [
     "import { schema } from '../shared/finance-source.js';",
     "import { serverOnly } from '../shared/production-plan.js';",
     "import { loose } from '../shared/flow-requests.js';",
     "import { both } from '../shared/index.js';",
+    "import '../shared/field-names.js';",
   ].join('\n'),
   'modules/flow/web/Page.tsx': "import { both } from '../shared/index.js';",
   'modules/sales/server/other.ts': "import { loose } from '../../flow/shared/flow-requests.js';",
@@ -103,11 +105,14 @@ const sampleContracts = [
   { file: FLOW_SHARED + 'gone.ts', why: '样例' },
 ];
 
-test('shared-one-side：出口以外只有一端引的共用层文件报（经两端都用的共用层文件转引的不报），登记的插座合同不报', () => {
+test('shared-one-side：出口以外只有一端用的名字报（经两端都用的共用层文件转用的不报），没有导出名字的文件按文件报，登记的插座合同不报', () => {
   const found = oneSideViolations(project(contractProject), sampleContracts);
   assert.deepEqual(
     found.map((v) => [v.module, v.file, v.what]),
-    [['共用-单据流转', FLOW_SHARED + 'production-plan.ts', '只有服务端引这份共用层文件']],
+    [
+      ['共用-单据流转', FLOW_SHARED + 'production-plan.ts', '只有服务端用 serverOnly（不在出口）'],
+      ['共用-单据流转', FLOW_SHARED + 'field-names.ts', '只有服务端引这份共用层文件'],
+    ],
   );
 });
 
@@ -127,6 +132,21 @@ test('shared-one-side：有名字经出口出去的共用层文件，同文件�
   assert.deepEqual(
     found.map((v) => [v.module, v.line, v.what]),
     [['共用-单据流转', 3, '只有服务端用 serverExtra（不在出口）']],
+  );
+});
+
+test('shared-one-side：没有名字经出口的共用层文件两端都引，里面只有一端用的名字照样按名字报', () => {
+  const texts = {
+    ...contractProject,
+    [FLOW_SHARED + 'labels.ts']: 'export const bothExtra = 3;\nexport const serverExtra = 2;',
+    [FLOW_SHARED + 'index.ts']: "export { helper } from './flow-kinds.js';",
+    'modules/flow/server/extra.ts': "import { serverExtra, bothExtra } from '../shared/labels.js';",
+    'modules/flow/web/Extra.tsx': "import { bothExtra } from '../shared/labels.js';",
+  };
+  const found = oneSideViolations(project(texts), sampleContracts).filter((v) => v.file === FLOW_SHARED + 'labels.ts');
+  assert.deepEqual(
+    found.map((v) => [v.module, v.line, v.what]),
+    [['共用-单据流转', 2, '只有服务端用 serverExtra（不在出口）']],
   );
 });
 

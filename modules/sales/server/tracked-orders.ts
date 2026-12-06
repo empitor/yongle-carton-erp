@@ -1,6 +1,6 @@
 import { sales } from './records.js';
 import type { Order, TrackedOrder } from '../shared/index.js';
-import type { ShippingProgress } from '../shared/fulfillment.js';
+import type { ShippingProgress } from './sockets/sales-reads.js';
 import { quantityString, UNITS_PER_QUANTITY } from '../../core/shared/index.js';
 import { notFound, type Store } from '../../core/server/index.js';
 import { requireFlowHooks, requireOperationsHooks } from './registry.js';

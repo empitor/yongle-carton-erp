@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { inputSchemas } from '../server/managed-records.js';
 import { objectShape } from '../../../tests/support/zod-fields.js';
 import { recordKinds } from '../../flow/shared/index.js';
-import { dataManagementNames } from '../shared/managed-fields.js';
+import { dataManagementNames } from '../web/data-management-names.js';
 import { dataManagementTemplate } from '../shared/index.js';
 import { isRecord } from '../../core/shared/index.js';
 

@@ -7,7 +7,7 @@ import { FinanceExpenses } from '../server/expenses/expenses.js';
 import { FinanceSettings } from '../server/base/settings.js';
 import { FinanceDepositsInterest } from '../server/parties/deposits-interest.js';
 import { employeeAdvanceStep } from '../schema/upgrade-employee-advances.js';
-import { defaultAdvanceAccount } from '../shared/advance-accounts.js';
+import { defaultAdvanceAccount } from '../web/costs/advance-account.js';
 import { maker, newSettings } from './finance-fixture.js';
 
 const entryRow = rows.fin_entries.pick({ account_code: true, auxiliary_kind: true, auxiliary_id: true, auxiliary_name: true, description: true });

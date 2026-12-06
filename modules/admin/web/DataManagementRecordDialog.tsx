@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Save } from 'lucide-react';
 import { ManagementDialog } from '../../core/web/index';
-import { dataManagementNames } from '../shared/managed-fields.js';
+import { dataManagementNames } from './data-management-names';
 import { EditorFooter, FormMessage } from '../../core/web/index';
 import DataManagementFields from './DataManagementFields';
 import type { RecordRefs } from './record-refs';

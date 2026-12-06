@@ -1,6 +1,6 @@
 // 共用层放什么的判定（检查在 module-shared-sides.test.ts，规则见 docs/架构/插座.md“共用层放什么”）。
 // - shared-one-side：各模块 shared/ 出口（含 modules/core/shared/）的每个名字只有服务端用或只有前端用的报；出口以外的
-//   共用层文件只有一端引（算上经共用层别的文件转引的）的也报，一份一条。服务端 = modules/*/server|schema/ 和 server/；
+//   共用层文件里的名字也一样按名字报，没有导出名字、只靠加载时执行的文件只有一端引（算上经共用层别的文件转引的）的一份一条。服务端 = modules/*/server|schema/ 和 server/；
 //   前端 = modules/*/web/ 和 src/；测试、脚本不算。插座合同（登记在 socketContracts）不报，登记了却不合条件的报过期。
 // - core-shared-owner：modules/core/shared/ 出口的名字，基础以外只有一家在用的报（按终态模块算家，装配不算）；
 //   确实是只有一家在用的全站标准登记在 coreStandards 写理由。
@@ -160,8 +160,8 @@ const WEB = '前端';
 const sideOf = (f: string) => (isServerPath(f) ? [SERVER] : isWebPath(f) ? [WEB] : isSharedPath(f) ? undefined : []);
 
 /**
- * shared-one-side：各模块 shared/ 出口里只有一端用的名字一个一条；有名字经出口出去的文件里，不进出口、只有一端用的名字
- * 一个一条；别的共用层文件只有一端引的（插座合同不算）一份一条
+ * shared-one-side：各模块 shared/ 出口里只有一端用的名字一个一条；出口以外的共用层文件里不进出口、只有一端用的名字
+ * 一个一条；没有导出名字的共用层文件只有一端引的一份一条（插座合同都不算）
  */
 export function oneSideViolations(input: SharedInput, contracts = socketContracts): Violation[] {
   const facts = sharedFacts(input);
@@ -173,20 +173,21 @@ export function oneSideViolations(input: SharedInput, contracts = socketContract
       return sides.size === 1 ? [{ module: ownerModule(exit).name, file: exit, line, what: '只有' + [...sides][0] + '用 ' + name }] : [];
     }),
   );
-  // 有名字经出口出去的文件按名字查：经出口的已在上面查过，同文件里不进出口的名字只有一端用的照样报；别的文件按文件报
-  const viaExit = new Set(exits.flatMap(([exit, names]) => names.flatMap(([name]) => facts.keysOf(exit, name))));
-  const throughExit = new Set([...viaExit].map((k) => facts.declaredIn.get(k)));
+  // 出口以外的共用层文件一律按名字查（经出口的名字已在上面查过，同一个声明只报一次）；没有导出名字、只靠加载时执行的按文件查
+  const seen = new Set(exits.flatMap(([exit, names]) => names.flatMap(([name]) => facts.keysOf(exit, name))));
   const inner = input.files.filter((f) => isModuleShared(f) && !isExit(f) && !contracts.some((c) => c.file === f));
-  const innerNames = [...exitNames(inner.filter((f) => throughExit.has(f)), input.read)].flatMap(([file, names]) =>
+  const innerExports = exitNames(inner, input.read);
+  const innerNames = [...innerExports].flatMap(([file, names]) =>
     names.flatMap(([name, line]) => {
       const keys = facts.keysOf(file, name);
-      if (keys.some((k) => viaExit.has(k))) return [];
+      if (keys.some((k) => seen.has(k))) return [];
+      keys.forEach((k) => seen.add(k));
       const sides = ofKeys(keys);
       return sides.size === 1 ? [{ module: ownerModule(file).name, file, line, what: '只有' + [...sides][0] + '用 ' + name + '（不在出口）' }] : [];
     }),
   );
   const files = inner
-    .filter((f) => !throughExit.has(f))
+    .filter((f) => !innerExports.get(f)?.length)
     .flatMap((file) => {
       const sides = ofFile(file);
       return sides.size === 1 ? [{ module: ownerModule(file).name, file, line: 1, what: '只有' + [...sides][0] + '引这份共用层文件' }] : [];

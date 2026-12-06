@@ -1,6 +1,7 @@
 import { Plus, RefreshCw } from 'lucide-react';
 import { recordKinds } from '../../flow/shared/index.js';
-import { dataManagementNames, dataManagementNoCreate } from '../shared/managed-fields.js';
+import { dataManagementNoCreate } from '../shared/managed-fields.js';
+import { dataManagementNames } from './data-management-names';
 import { ListToolbarParts, loadingText } from '../../core/web/index';
 
 const { ListSearch, ListToolbarFrame, ListToolbarKey } = ListToolbarParts;
