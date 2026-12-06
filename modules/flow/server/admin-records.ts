@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AppError, type Actor, type Store } from '../../core/server/index.js';
 import { pageHref } from '../../core/shared/index.js';
-import { salesForFlow } from '../../sales/server/index.js';
+import { salesForFlow } from './documents/sales-window.js';
 import {
   arrivalSchema, deliverySchema, flowDocHref, flowDocNames, flowEntity, flowInput, productionSchema, recordKinds, recordNames, taskSchema,
   type FlowDocView, type FlowKind,

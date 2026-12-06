@@ -3,7 +3,7 @@
 // 版本号、人能改的字段。助手的卡片内核按 kind 找到它们来写卡片。
 import type { Store, toolKit } from '../../../core/server/index.js';
 import { fieldRegistry, isRecord } from '../../../core/shared/index.js';
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../documents/sales-window.js';
 import { arrivalSchema, deliverySchema, flowDocNames, flowEntity, productionSchema, taskSchema, type FlowKind } from '../../shared/index.js';
 import { PurchaseReturns } from '../arrival/returns.js';
 import { documentVersions, pendingCompletionVersions } from '../documents/document-lookups.js';

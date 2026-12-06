@@ -1,5 +1,5 @@
 import { rows } from '../../schema/rows.js';
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../documents/sales-window.js';
 import type { Actor } from '../../../core/server/index.js';
 import { assertPreviewCurrent, audit, exists, onceByRequest, one, operationRequest, requirePermission } from '../../../core/server/index.js';
 import { today } from '../../../core/shared/index.js';

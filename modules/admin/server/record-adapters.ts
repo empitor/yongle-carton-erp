@@ -4,10 +4,10 @@
 // 档案、订单、采购单、库存品没给读法、归档的，接上删除归档按类型读、归档恢复的那一份；助手按记录模块读档案、订单、采购单时
 // 用同一份读法，再补上归档标记。
 import type { Actor, Store } from '../../core/server/index.js';
-import { lifecycleForAdmin } from '../../lifecycle/server/index.js';
+import { lifecycleForAdmin } from './lifecycle-window.js';
 import { salesForAdmin } from '../../sales/server/index.js';
 import { operationsForAdmin } from '../../operations/server/index.js';
-import { flowForAdmin } from '../../flow/server/index.js';
+import { flowForAdmin } from './flow-window.js';
 import type { DataManagementApi } from '../shared/index.js';
 import type { RecordKind, RecordModule } from '../shared/record-modules.js';
 import type { Fields, ManagedAdapter, RecordAdapter } from './record-adapter-types.js';

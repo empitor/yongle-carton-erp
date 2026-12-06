@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { pageHref, quantityString } from '../../../core/shared/index.js';
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../documents/sales-window.js';
 import { pendingByOrderLine } from '../../shared/index.js';
 import { deliveryPlan } from '../../shared/delivery-plan.js';
 import { planProductionForOrders } from '../../shared/production-plan.js';

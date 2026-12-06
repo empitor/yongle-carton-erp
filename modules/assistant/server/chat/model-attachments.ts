@@ -9,7 +9,7 @@ import type { AiSettings, ChatPart, ToolChatMessage } from '../../../ai/server/i
 import type { Actor } from '../../../core/server/index.js';
 import { HOUR_MS } from '../../../core/shared/index.js';
 import type { AssistantAttachment } from '../../shared/index.js';
-import { importForAssistant } from '../../../import/server/index.js';
+import { importForAssistant } from '../modules-window.js';
 import type { ChatServices } from './run-state.js';
 
 export const IMAGE_MARK = 'erp-attachment:';

@@ -4,7 +4,7 @@
 // 改后的样子、库存怎么变，都在回滚点里按确认时同一个执行函数试一遍再读出来，不另算一套。
 // 动的是哪几条在 card-targets.ts；每种记录的读法、标题、每行、人能改的字段由它的主人交（card-kinds.ts 拼的目录）。
 import type { Actor } from '../../../core/server/index.js';
-import { overviewForAssistant } from '../../../overview/server/index.js';
+import { overviewForAssistant } from '../modules-window.js';
 import { overviewSharedForAssistant } from '../../../overview/shared/index.js';
 import { isRecord } from '../../../core/shared/index.js';
 import { planModule, type Obj } from '../plan-rules.js';

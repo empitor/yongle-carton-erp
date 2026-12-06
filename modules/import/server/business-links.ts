@@ -1,6 +1,6 @@
-import { salesForImport } from '../../sales/server/index.js';
+import { salesForImport } from './sales-window.js';
 import { AppError, type Store } from '../../core/server/index.js';
-import { flowForImport } from '../../flow/server/index.js';
+import { flowForImport } from './flow-window.js';
 import type { ImportMapping } from '../shared/index.js';
 
 /**

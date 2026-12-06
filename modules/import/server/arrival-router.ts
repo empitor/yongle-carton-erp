@@ -1,5 +1,5 @@
 import { Router, type Request } from 'express';
-import { flowForImport } from '../../flow/server/index.js';
+import { flowForImport } from './flow-window.js';
 import { AppError, requirePermission, route, type Actor } from '../../core/server/index.js';
 import { arrivalLinkSchema, type ImportsApi } from '../shared/index.js';
 import { arrivalRecognizeSchema } from '../shared/workspace-inputs.js';

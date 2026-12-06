@@ -8,7 +8,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { quantityUnits } from '../../../core/shared/index.js';
 import { one } from '../../../core/server/index.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import type { ReversalOriginal, StockMovement as Movement } from '../base/finance-facts-types.js';
 import { bookedArrivalEvent, costedArrivalEvent, excludeArrivalMovements } from './costing-arrivals.js';
 import { adjustedSplit, adjustedTotals, clearedEstimate, clearedEstimates, spreadAdjustment } from './costing-invoice-adjust.js';

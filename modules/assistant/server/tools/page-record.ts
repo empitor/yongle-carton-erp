@@ -3,7 +3,7 @@
 // 交给模型的快照换成记录模块，模型让页面看哪条记录时换回全站种类。对照只在数据管理（插座 adminForAssistant 的 recordModules）。
 // 只换叫法，不改别的内容。
 import { AppError } from '../../../core/server/index.js';
-import { adminForAssistant } from '../../../admin/server/index.js';
+import { adminForAssistant } from '../admin-window.js';
 import { pageObserveSchema, type PageSnapshot } from '../../shared/index.js';
 import type { Module, ToolContext } from './context.js';
 

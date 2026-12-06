@@ -7,7 +7,7 @@ import { completionExecuteSchema, flowEntity, productionCompletionSchema, type C
 import { COMPLETION_REQUEST, ProductionCompletion } from './batch-completion.js';
 import type { CompletionInput } from './completion-plan.js';
 import { storedContent } from '../documents/read.js';
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../documents/sales-window.js';
 import { purchaseLineLinks, relatedPurchaseIds, stockDigestRows, versionsFor } from '../documents/stock-window.js';
 
 /** 编号去掉空值、去重，按升序排列。 */

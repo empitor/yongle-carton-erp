@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import type { Store } from '../../../core/server/index.js';
 import { one } from '../../../core/server/index.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import { financeAudit, financeError } from '../base/core.js';
 import { proportion } from '../base/amounts.js';
 import type { FinanceEvent } from '../events/event-shared.js';

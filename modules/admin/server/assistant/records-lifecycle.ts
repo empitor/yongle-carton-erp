@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
-import { lifecycleForAdmin } from '../../../lifecycle/server/index.js';
+import { lifecycleForAdmin } from '../lifecycle-window.js';
 import { moduleName, recordKindOf } from './record-modules.js';
 import { isManagedModule, managedAdapters } from '../record-adapters.js';
 import { archiveRecords } from '../data-management-service.js';

@@ -8,7 +8,7 @@ import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import type { Store } from '../../../core/server/index.js';
 import { exists, one } from '../../../core/server/index.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import type { SourceText } from '../base/finance-facts-types.js';
 import { financeAudit, financeError } from '../base/core.js';
 import { readSource } from './source-scan.js';

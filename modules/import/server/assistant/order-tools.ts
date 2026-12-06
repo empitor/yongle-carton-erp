@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { requirePermission, toolKit } from '../../../core/server/index.js';
 import type { Store } from '../../../core/server/index.js';
-import { salesForImport } from '../../../sales/server/index.js';
+import { salesForImport } from '../sales-window.js';
 import { DRAFT_NOTE_MAX, DRAFT_VALUE_MAX, fieldLabels, headerFields, lineFields, workspaceEditSchema } from '../../shared/index.js';
 import {
   MAX_ORDER_ATTACHMENTS,

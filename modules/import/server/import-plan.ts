@@ -1,4 +1,4 @@
-import { salesForImport } from '../../sales/server/index.js';
+import { salesForImport } from './sales-window.js';
 import { createHash } from 'node:crypto';
 import type { Store } from '../../core/server/index.js';
 import { AppError, nameKeys } from '../../core/server/index.js';

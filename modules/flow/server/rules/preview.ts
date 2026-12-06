@@ -1,6 +1,6 @@
 import { rows } from '../../schema/rows.js';
 import { createHash } from 'node:crypto';
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../documents/sales-window.js';
 import type { Actor } from '../../../core/server/index.js';
 import { many, one, previewDigest, rehearse, requirePermission } from '../../../core/server/index.js';
 import { rawStockKey } from '../../../operations/shared/index.js';

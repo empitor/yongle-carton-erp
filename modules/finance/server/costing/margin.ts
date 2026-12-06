@@ -2,7 +2,7 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { periodSchema } from '../../shared/index.js';
 import { count, many, type Actor, type Store } from '../../../core/server/index.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import { financeActor } from '../base/core.js';
 import { pageQuery } from '../base/query.js';
 import { proportion } from '../base/amounts.js';

@@ -1,5 +1,5 @@
 import type { Store } from '../../core/server/index.js';
-import { flowForDocuments } from '../../flow/server/index.js';
+import { flowForDocuments } from './flow-window.js';
 import { formatStockSize } from '../../operations/shared/index.js';
 import { type Customer } from '../../sales/shared/index.js';
 import { type FlowDocView } from '../../flow/shared/index.js';

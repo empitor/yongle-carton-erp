@@ -18,7 +18,7 @@ import type { Store } from '../../../core/server/index.js';
 import { count, exists, many, one, storedData } from '../../../core/server/index.js';
 import { centsText, quantityString } from '../../../core/shared/index.js';
 import { rows } from '../../schema/rows.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import { readFinanceSettings } from '../base/settings.js';
 import { financeTemplate } from '../base/template.js';
 import { adjacentPeriod, endOfMonth } from '../base/periods.js';

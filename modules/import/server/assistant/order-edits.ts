@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { isDeepStrictEqual } from 'node:util';
 import { AppError, isLocalAdministrator } from '../../../core/server/index.js';
-import { salesForImport } from '../../../sales/server/index.js';
+import { salesForImport } from '../sales-window.js';
 import { productCustomerIssue, productsForCustomer } from '../../../sales/shared/index.js';
 import { workspaceEditSchema, type DraftOperation, type ImportMapping, type ImportWorkspaceView, type OrderDraft } from '../../shared/index.js';
 import { resolveImportCustomer } from '../customer-resolution.js';

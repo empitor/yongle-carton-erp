@@ -1,4 +1,4 @@
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../documents/sales-window.js';
 import { quantityUnits } from '../../../core/shared/index.js';
 import type { Order } from '../../../sales/shared/index.js';
 import { movementSource } from '../../../operations/shared/index.js';

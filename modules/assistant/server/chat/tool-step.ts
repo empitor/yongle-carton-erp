@@ -19,7 +19,7 @@ import { workflowWrite } from './workflow-cards.js';
 import { selfBoundedResults } from '../tools/web.js';
 import { noteSources, stepLabel } from './turn-trail.js';
 import { WORKFLOW_DIRECT } from './workflow-direct.js';
-import { adminForAssistant } from '../../../admin/server/index.js';
+import { adminForAssistant } from '../admin-window.js';
 import { exportedFile } from '../../../documents/shared/index.js';
 import { observeForPage } from '../tools/page-record.js';
 import { field, firstText, listField } from './result-fields.js';

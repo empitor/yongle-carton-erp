@@ -2,10 +2,7 @@
 // 卡片内核（card-summary.ts、card-targets.ts、card-rehearsal.ts、../card-stamp.ts、../plan-rules.ts）按 kind 找；
 // 没交写法的记录按通用写法：标题写“记录 名称”，没有每行、没有摘要。
 import type { toolKit } from '../../../core/server/index.js';
-import { flowForAssistant } from '../../../flow/server/index.js';
-import { inboxForAssistant } from '../../../inbox/server/index.js';
-import { operationsForAssistant } from '../../../operations/server/index.js';
-import { salesForAssistant } from '../../../sales/server/index.js';
+import { flowForAssistant, inboxForAssistant, operationsForAssistant, salesForAssistant } from '../modules-window.js';
 import type { Obj } from '../plan-rules.js';
 import type { ToolContext } from './context.js';
 

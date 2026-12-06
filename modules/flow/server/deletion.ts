@@ -6,7 +6,7 @@ import { type Store } from '../../core/server/index.js';
 import type { DeletionGraph, DeletionRow } from '../../core/server/index.js';
 import { count, exists, many, one, parseStoredJson, registerRecordKinds, registerReset, registerTableDeletion, deletionOps } from '../../core/server/index.js';
 import { lifecycleRegistry } from '../../lifecycle/server/index.js';
-import { salesForFlow } from '../../sales/server/index.js';
+import { salesForFlow } from './documents/sales-window.js';
 import { flowEntity, type FlowDocument, type FlowKind, flowKinds, flowStatus } from '../shared/index.js';
 import { flowDocumentSchema } from './documents/document-schema.js';
 import type { RecordEntity } from '../../operations/shared/index.js';

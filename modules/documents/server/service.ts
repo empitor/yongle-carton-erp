@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { Actor, Store } from '../../core/server/index.js';
 import { AppError, audit, inSavepoint, requirePermission } from '../../core/server/index.js';
-import { flowForDocuments } from '../../flow/server/index.js';
-import { operationsForDocuments } from '../../operations/server/index.js';
+import { flowForDocuments } from './flow-window.js';
+import { operationsForDocuments } from './operations-window.js';
 import { flowEntity } from '../../flow/shared/index.js';
 import { today } from '../../core/shared/index.js';
 import {

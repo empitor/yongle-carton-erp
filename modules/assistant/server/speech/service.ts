@@ -1,6 +1,6 @@
 import type { ServerResponse } from 'node:http';
 import { AppError, pipeBytes, watchDisconnect } from '../../../core/server/index.js';
-import { aiForAssistant } from '../../../ai/server/index.js';
+import { aiForAssistant } from '../ai-window.js';
 import { SPEECH_SAMPLE_RATE, type SpeechResult } from '../../shared/index.js';
 import { checkPcm, pcmToWav } from './wav.js';
 

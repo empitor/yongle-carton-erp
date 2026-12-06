@@ -3,7 +3,7 @@ import { DRAFT_NOTE_MAX, workspaceEnqueueSchema } from '../shared/index.js';
 import { draftFromForm, orderFormSchema, orderFormTool } from './order-form.js';
 import { workspaceAnalyzeSchema } from '../shared/workspace-inputs.js';
 import type { AiProgress } from '../../ai/shared/index.js';
-import { aiForImport } from '../../ai/server/index.js';
+import { aiForImport } from './ai-window.js';
 import type { ProviderTokenUsage } from '../../ai/server/index.js';
 import { AppError } from '../../core/server/index.js';
 import { dateSchema } from '../../core/shared/index.js';

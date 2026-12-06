@@ -3,8 +3,8 @@
 // 只按版本号这几列取（各记录的主人交的轻量读函数：卡片目录里的 versions、单据流转插座的 documentVersions），不读单据内容、不组装记录。
 // 各命令自己有绑定的（tools/ 下写入表里的 stamp）不走这里。
 import { AppError, type Store } from '../../core/server/index.js';
-import { flowForAssistant } from '../../flow/server/index.js';
-import { adminForAssistant } from '../../admin/server/index.js';
+import { flowForAssistant } from './modules-window.js';
+import { adminForAssistant } from './admin-window.js';
 import type { Module } from './tools/context.js';
 import { cardKind } from './tools/card-kinds.js';
 import { field } from './chat/result-fields.js';

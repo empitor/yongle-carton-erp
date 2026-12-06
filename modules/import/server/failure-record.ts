@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
-import { aiForImport } from '../../ai/server/index.js';
+import { aiForImport } from './ai-window.js';
 import { AppError, FILE_NAME_MAX } from '../../core/server/index.js';
 import type { ImportFailureRecord } from '../shared/index.js';
 const { ConnectionError: AiConnectionError } = aiForImport;

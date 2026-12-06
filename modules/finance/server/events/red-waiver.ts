@@ -13,7 +13,7 @@ import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { assertPreviewCurrent, exists, many, previewDigest } from '../../../core/server/index.js';
 import { centsText } from '../../../core/shared/index.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import { financeActor, financeAudit, financeError, financeWrite } from '../base/core.js';
 import { assertSourcesCaughtUp } from '../base/sync-health.js';
 import { entry, id, request } from '../base/query.js';

@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { attachmentLimits, pageSnapshotSchema } from '../../shared/index.js';
 import { DEEPSEEK_THINKING_LEVELS } from '../../../ai/shared/index.js';
-import { adminForAssistant } from '../../../admin/server/index.js';
+import { adminForAssistant } from '../admin-window.js';
 
 export const CARD_DECISIONS = ['confirmed', 'rejected'] as const;
 /** 用户一句话最多多少字（输入框 modules/assistant/web/AssistantComposer.tsx 也是这么多） */

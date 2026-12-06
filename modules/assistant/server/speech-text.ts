@@ -1,7 +1,7 @@
 import { rows } from '../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { AppError, one, parseStoredJson } from '../../core/server/index.js';
-import { aiForAssistant } from '../../ai/server/index.js';
+import { aiForAssistant } from './ai-window.js';
 import { z } from 'zod';
 import { field } from './chat/result-fields.js';
 

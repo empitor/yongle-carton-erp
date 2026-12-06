@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AppError, requirePermission } from '../../../core/server/index.js';
 import type { toolKit } from '../../../core/server/index.js';
 import { pageHref } from '../../../core/shared/index.js';
-import { salesForImport } from '../../../sales/server/index.js';
+import { salesForImport } from '../sales-window.js';
 import { orderDraftSchema, type ImportPreview, type OrderDraft } from '../../shared/index.js';
 import { matchDraft } from '../matching.js';
 import type { OrderTaskView } from '../sockets/import-for-assistant.js';

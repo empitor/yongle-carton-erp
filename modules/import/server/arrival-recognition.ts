@@ -1,7 +1,7 @@
 import type { Actor } from '../../core/server/index.js';
 import type { ImportManager } from './manager.js';
 import type { ReceiptAi } from './receipt-ai.js';
-import { flowForImport } from '../../flow/server/index.js';
+import { flowForImport } from './flow-window.js';
 import { AppError } from '../../core/server/index.js';
 
 /** 到货识别前的检查和原件准备。页面和助手走同一套，只有已确认的到货单不能再识别覆盖。 */

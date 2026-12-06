@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { flowStatus } from '../../flow/shared/index.js';
-import { flowForFinanceFacts } from '../../flow/server/index.js';
-import { operationsForFinanceFacts } from '../../operations/server/index.js';
+import { flowForFinanceFacts } from './flow-window.js';
+import { operationsForFinanceFacts } from './operations-window.js';
 import { customersOf } from './orders.js';
 
 /** 本月有效送货的出库量，按订单、客户、产品、库存品合计。 */

@@ -1,7 +1,7 @@
 // 生成正式导入预览（先按已建档的客户、产品复用档案）和调用识别；两件事都改任务状态并保存。
 import { ZodError } from 'zod';
 import { AppError, failureMessage } from '../../../core/server/index.js';
-import { salesForImport } from '../../../sales/server/index.js';
+import { salesForImport } from '../sales-window.js';
 import type { ImportMapping, ImportPreview, ImportWorkspaceView } from '../../shared/index.js';
 import { resolveImportCustomer } from '../customer-resolution.js';
 import { reuseBatchProducts } from '../import-automap.js';

@@ -13,7 +13,7 @@ import { rows } from '../../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { many, one, registries, storedData } from '../../../core/server/index.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import type { SourceHead, SourceText } from '../base/finance-facts-types.js';
 import { sourceHash, withNumber } from './source-fingerprint.js';
 import type { FinanceSourceDocument } from './source-snapshot.js';

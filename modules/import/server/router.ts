@@ -1,7 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z, ZodError } from 'zod';
 import { AppError, constraintFailure, route, type Store } from '../../core/server/index.js';
-import { aiForImport } from '../../ai/server/index.js';
+import { aiForImport } from './ai-window.js';
 import type { ImportManager } from './manager.js';
 import type { ImportExecutionService } from './import-execution.js';
 import { matchDraft } from './matching.js';

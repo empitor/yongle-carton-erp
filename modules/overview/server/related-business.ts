@@ -1,7 +1,7 @@
-import { salesForOverview } from '../../sales/server/index.js';
+import { salesForOverview } from './sales-window.js';
 import type { Store } from '../../core/server/index.js';
-import { flowForOverview } from '../../flow/server/index.js';
-import { operationsForOverview } from '../../operations/server/index.js';
+import { flowForOverview } from './flow-window.js';
+import { operationsForOverview } from './operations-window.js';
 
 /** 采购单详情里的关联业务：到货记录、订的库存品、给哪几张订单订的料 */
 function purchaseRelated(store: Store, id: number) {

@@ -3,7 +3,7 @@ import { rows } from '../../schema/rows.js';
 // 可以跳转的链接；写运行记录，返回会话视图。出错结束（模型接口报错、被停止、超时）：模型说不了话，
 // 服务器只写一句出了什么事，这一轮已经做了的照样记在 facts 里。最后不管怎样都清定时器、存这一轮的原样记录、清“正在回复”。
 import { AppError, constraintFailure, inSavepoint, many, one, type Store } from '../../../core/server/index.js';
-import { aiForAssistant } from '../../../ai/server/index.js';
+import { aiForAssistant } from '../ai-window.js';
 import { speakerForTools } from '../personas.js';
 import { errorMessage } from '../../../core/shared/index.js';
 import { hash } from './open-run.js';

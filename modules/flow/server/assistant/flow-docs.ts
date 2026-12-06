@@ -2,7 +2,7 @@
 // 只读工具和确认后的执行。生成方案在 flow-doc-plans.ts；改数量的更正在 corrections.ts。
 import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../documents/sales-window.js';
 import { dailyQuerySchema } from '../../shared/index.js';
 import { assistantProductionCompletionSchema } from './completion-schema.js';
 import { WarehouseDaily } from '../daily.js';

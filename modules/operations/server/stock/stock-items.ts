@@ -1,5 +1,5 @@
 import { rows } from '../../schema/rows.js';
-import { salesForOperations } from '../../../sales/server/index.js';
+import { salesForOperations } from '../ledger/sales-window.js';
 import { z } from 'zod';
 import { FINISHED_UNIT, RAW_UNIT, finishedUnit, rawUnit } from '../../../core/shared/index.js';
 import { normalizedDimensions, normalizeDimensionUnit, salesSharedForOperations, type Product } from '../../../sales/shared/index.js';

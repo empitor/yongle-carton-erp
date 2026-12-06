@@ -1,5 +1,5 @@
 import { rows } from '../../schema/rows.js';
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../documents/sales-window.js';
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';

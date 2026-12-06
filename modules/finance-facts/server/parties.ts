@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { operationsForFinanceFacts } from '../../operations/server/index.js';
+import { operationsForFinanceFacts } from './operations-window.js';
 import { salesForFinanceFacts } from '../../sales/server/index.js';
 import type { PartyKind } from './sockets/finance-facts.js';
 

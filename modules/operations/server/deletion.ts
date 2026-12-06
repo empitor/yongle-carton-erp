@@ -3,7 +3,7 @@ import { rows } from '../schema/rows.js';
 // 供应商、采购单、库存品怎么读和库存品什么时候不能归档（登记到删除归档）。由本模块的 index.ts 引入。
 import { count, audit, exists, one, registerRecordKinds, registerReset, registerTableDeletion, deletionOps, many, textOf as storedText } from '../../core/server/index.js';
 import { lifecycleRegistry } from '../../lifecycle/server/index.js';
-import { salesForOperations } from '../../sales/server/index.js';
+import { salesForOperations } from './ledger/sales-window.js';
 import { quantityString } from '../../core/shared/index.js';
 import { batchRowKey, flowEntityPrefix, movementSource, type purchaseBusinessStatuses } from '../shared/index.js';
 import { batchScheduleText, readBatchSchedule } from './batches/batch-schedule.js';

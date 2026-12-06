@@ -1,7 +1,7 @@
-import { salesForOverview } from '../../sales/server/index.js';
+import { salesForOverview } from './sales-window.js';
 import { orderQuerySchema } from '../../sales/shared/index.js';
 import type { Store } from '../../core/server/index.js';
-import { operationsForOverview } from '../../operations/server/index.js';
+import { operationsForOverview } from './operations-window.js';
 
 /*
  * 经营概况、助手的经营概况要组装的订单和采购单：只组装这段时间的和实时数要看的那几张，不把全部记录读出来再筛。

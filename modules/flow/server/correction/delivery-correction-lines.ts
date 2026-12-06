@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../documents/sales-window.js';
 import type { FlowDocument } from '../../shared/index.js';
 import type { deliveryCorrectionPreviewSchema } from '../../shared/flow-correction.js';
 import type { Order } from '../../../sales/shared/index.js';

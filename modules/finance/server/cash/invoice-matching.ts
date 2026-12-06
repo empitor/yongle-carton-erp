@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { quantityUnits } from '../../../core/shared/index.js';
 import { count, many, type Actor, type Store } from '../../../core/server/index.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import { financeActor } from '../base/core.js';
 import { theoreticalMoney } from '../base/amounts.js';
 import { lapsedStatuses, sourceIs } from '../events/source-scan.js';

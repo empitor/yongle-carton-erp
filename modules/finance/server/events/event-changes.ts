@@ -1,5 +1,5 @@
 import { rows } from '../../schema/rows.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import type { FinanceSourceDocument, FinanceSourceLine } from './source-snapshot.js';
 import { readSnapshot } from './source-snapshot.js';
 import type { DatabaseSync } from 'node:sqlite';
