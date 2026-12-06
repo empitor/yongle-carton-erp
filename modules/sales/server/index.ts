@@ -13,7 +13,7 @@ import { unassignedProducts } from './products.js';
 import { changeOrderStatus } from './order-status.js';
 import { saveBusinessRecord } from './save-record.js';
 import { salesReads } from './read-lookups.js';
-import { orderFilterRules } from './record-lists.js';
+import { orderFilterForAdmin } from './order-filter.js';
 
 export { sales, setDerivedOrderStatus, recomputeOrderTotals } from './records.js';
 export { assertNewProductAllowed, assertPlannedProductsUnique, describeProduct, duplicateCustomers } from './duplicate-records.js';
@@ -49,5 +49,5 @@ export const salesForAdmin: SalesForAdmin = {
   changeOrderStatus,
   saveBusinessRecord,
   customerPatchInput: salesReads.customerPatchInput,
-  ...orderFilterRules,
+  ...orderFilterForAdmin,
 };

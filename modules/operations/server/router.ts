@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { AppError, includeArchivedFor, includeArchivedForRecord, notFound, pageRows, requirePermission, route, storedData } from '../../core/server/index.js';
 import { pagingSchema } from '../../core/shared/index.js';
 import type { Actor, RequestAuth, Store } from '../../core/server/index.js';
-import { archivedQuerySchema, operationsSharedForAssistant, matchesPurchase, movementFilterSchema, operationsListQuerySchema, orderBatchDraftSchema, purchaseFilterSchema, summarizeMovements, type MovementFilters, type MovementSummary, type MovementView, type OperationsApi } from '../shared/index.js';
+import { archivedQuerySchema, operationsSharedForAdmin, matchesPurchase, movementFilterSchema, operationsListQuerySchema, orderBatchDraftSchema, purchaseFilterSchema, summarizeMovements, type MovementFilters, type MovementSummary, type MovementView, type OperationsApi } from '../shared/index.js';
 import { salesForOperations, recordStatusActions, type ListResult } from '../../sales/shared/index.js';
 import { OrderBatchService } from './batches/batches.js';
 import { stockIdsOfParty } from './ledger/party-links.js';
@@ -73,7 +73,7 @@ function stockList({ store, service, include }: Routes, query: unknown, req: Req
       (!q.history || q.history === 'without'),
   );
   if (!metrics) return rows;
-  return { rows, totalRecords: scoped.length, metrics: { raw: operationsSharedForAssistant.inventoryMetrics(rows, 'raw'), finished: operationsSharedForAssistant.inventoryMetrics(rows, 'finished') } };
+  return { rows, totalRecords: scoped.length, metrics: { raw: operationsSharedForAdmin.inventoryMetrics(rows, 'raw'), finished: operationsSharedForAdmin.inventoryMetrics(rows, 'finished') } };
 }
 
 /**
@@ -94,7 +94,7 @@ function purchaseList({ service, include }: Routes, query: unknown, req: Request
       ...page,
       rows: service.views.purchasePage(scope, page.rows.map((r) => r.id)),
       totalRecords: scoped.length,
-      metrics: operationsSharedForAssistant.purchaseMetrics(rows),
+      metrics: operationsSharedForAdmin.purchaseMetrics(rows),
       // 分页后当前页不含全部供应商，筛选下拉要用完整范围。
       suppliers: [...new Map(scoped.map((r) => [r.supplierId, { id: r.supplierId, name: r.supplierName }])).values()],
     };

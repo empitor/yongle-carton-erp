@@ -3,7 +3,7 @@ import { many } from '../../core/server/index.js';
 import { rows } from '../schema/rows.js';
 
 /*
- * 订单列表的关键字在库里找（order-list.ts 用）：和 modules/sales/shared/order-filter.ts 的 orderMatches 一样，
+ * 订单列表的关键字在库里找（order-list.ts 用）：和 modules/sales/server/order-filter.ts 的 orderMatches 一样，
  * 单号、客户名、明细品名（按明细编号）用空格拼起来转小写，包含转小写后的关键字就算。
  * - 关键字里没有空格就落不到两栏之间，每栏单独找，不用拼整串（快一倍多）。空格前后断词，希腊字母词尾的 σ 两种找法转出来一样。
  * - SQLite 的 lower 只转 A～Z。别的字转小写后会得到的字（ｍ、σ、k……）记在 foldedChars，关键字里一个都没有时

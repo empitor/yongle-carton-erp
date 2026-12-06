@@ -6,7 +6,8 @@ import { rows } from '../schema/rows.js';
 import { closedOrder, deliverableOrder, orderDisplayStatus, statuses } from '../shared/domain.js';
 import { shippingProgresses } from '../shared/fulfillment.js';
 import { historyBefore } from '../shared/order-views.js';
-import { orderMatches, type orderQuerySchema, type TrackedOrder } from '../shared/index.js';
+import type { orderQuerySchema, TrackedOrder } from '../shared/index.js';
+import { orderMatches } from './order-filter.js';
 import { orderKeywordIds } from './order-keyword.js';
 import { sales } from './records.js';
 import { trackOrders } from './tracked-orders.js';
@@ -14,7 +15,7 @@ import { trackOrders } from './tracked-orders.js';
 /*
  * 订单列表在库里圈编号（record-lists.ts 的 orderList 用）：筛选、页头统计、这一页的编号都是 SQL，只组装这一页。
  * 经营概况这段时间的订单和实时的待办、逾期、历史张数也在这里圈和数（periodOrders、openOrderCounts）。
- * 条件和 modules/sales/shared/order-filter.ts 的 orderMatches 一一对应，状态的取值由那边的判断推出来，关键字见 order-keyword.ts；
+ * 条件和 modules/sales/server/order-filter.ts 的 orderMatches 一一对应，状态的取值由那边的判断推出来，关键字见 order-keyword.ts；
  * 两边一致由 modules/sales/tests/order-list-sql.test.ts 拿同一批订单比对。
  * 显示状态要看发货进度的（还在送的订单会显示成“部分发货”），SQL 只圈候选（exact 为 false），由调用方组装后再按 orderMatches 核对。
  */
