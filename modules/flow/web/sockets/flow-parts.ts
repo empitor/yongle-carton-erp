@@ -2,7 +2,7 @@ import type { FlowApi, FlowPreview } from '../../shared/index.js';
 import type { OperationsApi, OrderBatchView } from '../../../operations/shared/index.js';
 import type { DimensionUnit } from '../../../sales/shared/index.js';
 import type { UiComponent } from '../../../core/web/index';
-import type { CorrectableKind } from './flow-documents';
+import type { CorrectableKind } from './shared-documents';
 
 /** 编辑窗里到货单一行的纸板：名称、单位、规格、尺寸和尺寸单位、材质、楞型、纸板备注 */
 type ArrivalEditItem = {

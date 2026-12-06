@@ -24,7 +24,7 @@ import {
 } from '../tests/checks/module-baseline.js';
 import { movedBaseline, movedTrusted, movesProblems } from '../tests/checks/module-baseline-moves.js';
 import { coreCleanBaselines, projectCoreClean } from '../tests/checks/module-core-clean.js';
-import { exportCounts, exportFacts, exportMigrations, projectInput, unusedExports } from '../tests/checks/module-exports.js';
+import { approvedRaises, exportCounts, exportFacts, exportMigrations, projectInput, unusedExports } from '../tests/checks/module-exports.js';
 import { projectServerUseViolations, projectSharedEntryViolations } from '../tests/checks/module-final-references.js';
 import { scanOwnApis } from '../tests/checks/module-own-apis.js';
 import { projectOwnTableViolations } from '../tests/checks/module-own-tables.js';
@@ -66,8 +66,9 @@ function summary(results: Result[]) {
   return lines.join('\n');
 }
 
-/** 哪条检查的出口个数按拆并迁移表和主线比 */
+/** 哪条检查的出口个数按拆并迁移表、用户批准抬高的上限和主线比 */
 const migrationsFor = (check: string) => (check === 'exports' ? exportMigrations : []);
+const raisesFor = (check: string) => (check === 'exports' ? approvedRaises : []);
 
 /** 要写的新基线，全部算好再落盘；哪一份不许写就报错，一份都不写 */
 function runWrites(results: Result[], action: Exclude<BaselineAction, { mode: 'check' }>, trusted: Map<string, TrustedBaseline[]>): [string, Baseline][] {
@@ -80,6 +81,7 @@ function runWrites(results: Result[], action: Exclude<BaselineAction, { mode: 'c
       entries: r.entries,
       counts: r.counts,
       migrations: migrationsFor(r.check),
+      raises: raisesFor(r.check),
     })),
     action.mode,
     writeBaseline,
@@ -103,7 +105,7 @@ if (action.mode !== 'check') {
     const migrations = migrationsFor(r.check);
     return [
       ...baselineProblems(r.check, r.entries, r.counts),
-      ...trustedProblems(r.check, working, t, migrations),
+      ...trustedProblems(r.check, working, t, migrations, raisesFor(r.check)),
     ];
   })];
   for (const p of problems) console.log(p);

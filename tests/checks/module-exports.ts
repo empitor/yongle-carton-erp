@@ -4,11 +4,12 @@
 // - 为什么：重写一个模块要守住的就是它的出口，出口只放真有人用的，越少越容易换掉里面。
 // - 被拦了先想什么办法：没人用的从出口里删掉（模块自己的文件直接引来源文件）；个数变多的先看能不能用已有的名字、
 //   把几个只给一家用的合成一个。
-// - 例外登记在哪：没有例外清单。现在就有的记在 module-baseline/exports.json，只许变小。
+// - 例外登记在哪：没有例外清单。现在就有的记在 module-baseline/exports.json，只许变小；用户批准抬高的一家上限登记在下面的
+//   approvedRaises（写用户原话），合进主线后自动失效。
 // 出口文件是别的模块能引的那几个：各目录的 index.ts 和按需加载的入口。
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-import type { ExportMigration, Violation } from './module-baseline.js';
+import type { ApprovedRaise, ExportMigration, Violation } from './module-baseline.js';
 import { isEntry, isLazyEntry, modules, ownerModule } from './module-map.js';
 import { all, inModules, isModuleTestPath, refsOf, resolve, scriptKind, testFiles, tools } from './module-refs.js';
 
@@ -57,6 +58,14 @@ export const exportMigrations: readonly ExportMigration[] = [
     from: { '共用-基础': 136, '前端-基础': 119 },
     to: { '共用-基础': 117, '前端-基础': 120 },
   },
+];
+
+/**
+ * 用户批准抬高的出口上限（docs/架构/模块规则.md）：只在主线基线里这家还小于 to 时生效，合进主线后自动失效。
+ * 前端-单据流转 4 → 6：前端 flowDocuments 按使用方拆成 flowWebForImport、flowWebForAdmin、flowWebForOverview。
+ */
+export const approvedRaises: readonly ApprovedRaise[] = [
+  { module: '前端-单据流转', to: 6, approved: '用户 2026-12-06：可以，抬到 6' },
 ];
 
 export const TEST_USER = '测试';

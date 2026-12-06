@@ -1,9 +1,10 @@
-// 数据管理页面改单据用的几样（插座 flowDocuments 的 dataManagement），只有页面用
+// 交给数据管理前端的（插座 sockets/flow-web-for-admin.ts），经 index.ts 对外：数据管理页面改单据用的规则和叫法。只引文字和规则，不带窗口
 import { deliverySites } from '../shared/delivery-plan';
 import { flowFieldReferences } from '../shared/field-references';
 import { confirmedNames, flowStates, pendingLabels } from '../shared/physical-flow';
 import type { FlowKind } from '../shared/index';
-import type { FlowDocuments } from './sockets/flow-documents';
+import { correctLabel, infoSavedMessage, isCorrectable } from './flow-words';
+import type { FlowWebForAdmin } from './sockets/flow-web-for-admin';
 
 /**
  * 数据管理改单据状态的下拉、存的状态一个词说清（不看进度）：待核对按单据说（待入库、待送货），
@@ -15,7 +16,10 @@ function storedFlowStatusName(kind: FlowKind, status: string) {
   return flowStates[status] || status;
 }
 
-export const flowForDataManagement: FlowDocuments['dataManagement'] = {
+export const flowWebForAdmin: FlowWebForAdmin = {
+  isCorrectable,
+  correctLabel,
+  infoSavedMessage,
   deliverySites,
   flowStates,
   pendingLabels,
