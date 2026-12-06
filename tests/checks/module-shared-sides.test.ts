@@ -345,6 +345,7 @@ const FORMS = "import { helper, TABLE, kit, type Shape } from '../../core/server
 const ASIDE = '（要用的地方直接从基础的出口引）';
 const ONLY = '（基础的名字只认 import { X } from 基础的出口）';
 const WHOLE = '整个拿来用（只认 kit.成员 和 const { 成员 } = kit）';
+const SAME = ' 和从基础引进来的名字重名（本地另起的同名绑定分不清是不是基础的，换个名字）';
 const formSamples: Record<string, string> = {
   'ns.ts': "import * as core from '../../core/server/index.js';\ncore.helper();",
   'default.ts': "import core from '../../core/server/index.js';",
@@ -370,6 +371,14 @@ const formSamples: Record<string, string> = {
   'padded.ts': FORMS + 'export const padded: ' + 'T'.repeat(283) + ' = helper;',
   // 像注释的代码：行内块注释后面、字符串里的 //、以 * 开头的续行
   'comments.ts': FORMS + "/* 注 */ export const run = helper;\nconst note = 'a // b'; export const again = TABLE;\nexport const odd = 0\n  * 1 || helper;\n// 注释里的 helper、TABLE 不算",
+  // 本地另起和基础名字同名的绑定：局部变量（藏住合成件成员的用量）、参数、类型参数、catch
+  'shadow.ts': FORMS + 'function local() {\n  const kit = { a: 1 };\n  return kit.a;\n}\nexport const run = (helper: number) => helper + 1;\nfunction each<Shape>(x: Shape) {\n  return x;\n}\ntry {\n  helper();\n} catch (TABLE) {\n  keep(TABLE);\n}',
+  // 每处字样单看都像在用、按文字筛也得交给整份解析的：带类型的参数、没有函数体的签名、函数类型的类型参数、映射类型、索引签名
+  'shadow-param.ts': FORMS + 'export function twice(helper: number) {\n  return helper * 2;\n}\nkit.a();',
+  'shadow-sign.ts': FORMS + 'interface Api {\n  run(TABLE: number): void;\n}\nhelper(kit.a);',
+  'shadow-generic.ts': FORMS + 'type Make = <Shape>(x: Shape) => Shape;\nhelper(kit.a);',
+  'shadow-mapped.ts': FORMS + "type Flags = { [TABLE in 'a' | 'b']: boolean };\nhelper(kit.a);",
+  'shadow-index.ts': FORMS + 'type Counts = { [Shape: string]: number };\nhelper(kit.a);',
   // 认得的：调用、new、类型、取成员、按键取值、运算、当参数、本地换名和解构、常数、本类字段、本地对象、函数返回的新对象
   'allowed.ts': [
     "import { helper, TABLE, LIMIT, kit, type Shape } from '../../core/server/index.js';",
@@ -404,7 +413,7 @@ const formProject = {
   'modules/flow/server/ns.ts': "import * as core from '../../core/server/index.js';\ncore.helper();",
 };
 
-test('core-shared-owner：基础的名字只认 import { X } 后点名、点成员等几种写法；转出、换名或存进别处再转、合成件整个用和下标取都报“写法认不出”，也不算用量', () => {
+test('core-shared-owner：基础的名字只认 import { X } 后点名、点成员等几种写法；转出、换名或存进别处再转、合成件整个用和下标取、本地另起同名的绑定都报“写法认不出”，也不算用量', () => {
   const found = coreOwnerViolations(project(formProject), []);
   const forms = found.filter((v) => !v.what.startsWith('基础以外只有')).map((v) => [v.file.replace(/^modules\/\w+\/server\//, ''), v.line, v.what]);
   const pass = (label: string) => '写法认不出：' + label;
@@ -439,6 +448,15 @@ test('core-shared-owner：基础的名字只认 import { X } 后点名、点成�
     ['returns.ts', 2, pass('TABLE 由转出的函数原样交出去' + ASIDE)],
     ['returns.ts', 3, pass('helper 由转出的函数原样交出去' + ASIDE)],
     ['returns.ts', 3, pass('TABLE 由转出的函数原样交出去' + ASIDE)],
+    ['shadow-generic.ts', 2, pass('Shape' + SAME)],
+    ['shadow-index.ts', 2, pass('Shape' + SAME)],
+    ['shadow-mapped.ts', 2, pass('TABLE' + SAME)],
+    ['shadow-param.ts', 2, pass('helper' + SAME)],
+    ['shadow-sign.ts', 3, pass('TABLE' + SAME)],
+    ['shadow.ts', 3, pass('kit' + SAME)],
+    ['shadow.ts', 6, pass('helper' + SAME)],
+    ['shadow.ts', 7, pass('Shape' + SAME)],
+    ['shadow.ts', 12, pass('TABLE' + SAME)],
     ['static.ts', 3, pass('helper 换名或存进 Tools.run 再转出' + ASIDE)],
     ['unwrap.ts', 3, pass('TABLE 换名或存进 again 再转出' + ASIDE)],
     ['unwrap.ts', 4, pass('TABLE 由转出的函数原样交出去' + ASIDE)],

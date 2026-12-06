@@ -131,11 +131,11 @@ function candidateIds({ store, service }: FlowRoutes, p: ListPlan, open: number[
 
 /** 挂在这张生产任务上的（kind 不给是全部种类） */
 const taskIds = (store: Store, kind: FlowListQuery['kind'], task: number) =>
-  kindsOf(kind).flatMap((one) => referencingDocuments(store, one, 'task_id', [task]));
+  kindsOf(kind).flatMap((each) => referencingDocuments(store, each, 'task_id', [task]));
 /** 单号含这段文字的最近几张（kind 不给是全部种类：每种各取最近几张，合起来再取最近几张） */
 function numberIds(store: Store, kind: FlowListQuery['kind'], text: string) {
   return kindsOf(kind)
-    .flatMap((one) => documentsByNumber(store, one, text, NUMBER_SEARCH_LIMIT))
+    .flatMap((each) => documentsByNumber(store, each, text, NUMBER_SEARCH_LIMIT))
     .sort((a, b) => b - a)
     .slice(0, NUMBER_SEARCH_LIMIT);
 }

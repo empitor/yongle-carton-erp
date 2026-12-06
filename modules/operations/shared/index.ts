@@ -32,5 +32,5 @@ export { operationsSharedForFlow } from './operations-shared-for-flow.js';
 export { arrivalInput } from './arrival-input.js';
 export { operationsSharedForDocuments } from './operations-shared-for-documents.js';
 export { purchaseDisplay } from './purchase-display.js';
-export { codeNames } from './record-choice-names.js';
+export { recordCodes } from './record-choice-names.js';
 export { stockByProduct } from './stock-by-product.js';

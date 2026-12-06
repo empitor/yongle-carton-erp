@@ -38,6 +38,7 @@ export const coreStandards: { name: string; why: string }[] = [
   { name: 'pageRegistry.recordLink', why: '页面地址：按记录种类和编号拼记录的站内链接，和 recordHref 同属页面地址引擎' },
   { name: 'textRules.text', why: '文字字段写法：去首尾空白、限长的 zod 写法，基础的 blankText、联系方式字段 contactFields 都由它拼' },
   { name: 'textRules.blankText', why: '文字字段写法：null 当空串的可选文字，基础的联系方式字段 contactFields 也用它' },
+  { name: 'currencyNames', why: '金额：币种的叫法，和认币种写法的 inspectCurrency 同一份 currency.ts；助手、识别导入的页面经基础前端 moneyKit.currencyName 用，基础前端不算家' },
   // 基础服务端
   { name: 'ArchiveTarget', why: '归档：归档、恢复只有基础这一份做法（changeArchive），调用方用这个形状描述自己的记录' },
   { name: 'RouteReply', why: '路由写法：route 包的处理函数回什么的形状' },

@@ -14,14 +14,15 @@
 // export const y = t.X、Object.freeze(X)、new Map([[k, X]]) 这类原样装起来的、转出的类的静态字段 static x = X）；转出的函数、
 // 转出的对象和类里的方法原样交出 X（return、=>、yield、await：export const get = () => X、export const kit = { get: () => X }）；
 // 赋给（=、||=、&&=、??=）不是本文件自己声明的变量（转出去的、参数、全局：kit.a = X、globalThis.a = X）；合成件整个拿来用
-// （传参、存变量、展开、下标取）。
+// （传参、存变量、展开、下标取）；本地另起和引进来的基础名字同名的绑定（函数里的变量、参数、catch、类型参数……），同名的分不清
+// 读的是哪个，不按作用域细分，一律报。
 // 认得的边界：当参数传给函数算用了（函数拿去存哪儿不追）；调用本文件函数拿到的不追；类型只认原样换名（X & {} 这类新类型算用了）；
 // 普通名字按键取值 X[k] 算用了（普通名字不按成员数，看不出成员也不藏用量）。import x = require()、export = 由 tsc 拦（TS1202、1203）。
-// 先按文字筛：每处 X 前后的字样一看就在放行名单里（调用、取成员、JSX 标签、运算……）的不解析；有一处看不准的（含看着像注释、
-// 认不准是不是注释的）整份解析再认。同名遮蔽不分（本地同名变量当成基础的名字认，只会多报）。
+// 先按文字筛（module-core-forms-text.ts），看不准的整份解析再认（本文件）。
 import { posix } from 'node:path';
 import ts from 'typescript';
 import type { Violation } from './module-baseline.js';
+import { byText } from './module-core-forms-text.js';
 import { isWrapper } from './module-exports.js';
 import { scriptKind } from './module-refs.js';
 import type { SourceInput } from './module-sockets-names.js';
@@ -35,21 +36,11 @@ export type FormRules = {
   owner: (file: string) => string;
 };
 /** 一个业务模块文件的结果：members 是合成件（键“出口 名字”）认得的成员；plainLines 是认得的 import { } 在哪几行 */
-type FileForms = { problems: { line: number; what: string }[]; members: Map<string, Set<string>>; plainLines: Set<number> };
-type Binding = { local: string; target: string; name: string; composite: boolean; typeOnly: boolean };
+export type FileForms = { problems: { line: number; what: string }[]; members: Map<string, Set<string>>; plainLines: Set<number> };
 
 const ASIDE = '（要用的地方直接从基础的出口引）';
-const PLAIN = /\bimport\s+(type\s+)?\{([^}]*)\}\s*from\s*(['"])([^'"\n]+)\3/g;
-const SPECS = /(?:\bfrom|\bimport|\brequire)(?:\s*\()?\s*(['"])([^'"\n]+)\1/g;
-const LOCAL_EXPORT = /\bexport\s+(?:type\s+)?\{[^}]*\}(?!\s*from)|\bexport\s+default\s+(?!(?:async\s+)?function\b|(?:abstract\s+)?class\b)|\bexport\s*=/;
-/** X 后面跟着这些：调用、取成员、类型参数、模板标签、按键取值、运算和比较、当条件 */
-const USED_AFTER = /^(?:\(|\?\.|\.(?!\.)|<|`|\[|\+\+|--|[*%^]|\/(?![/*])|\+(?!=)|-(?!=)|[=!]==?|<=|>=|>|&(?![&=])|\|(?![|=])|\?(?![?:.])|(?:instanceof|in)\b)/;
-/** X 前面是这些：JSX 标签和类型参数、模板、关键字、运算和比较（return、=>、yield、await 不在里面：函数原样交出去要整份认） */
-const USED_BEFORE =
-  /(?:<\/?|\$\{|(?<![\w$.])(?:new|typeof|instanceof|keyof|extends|implements|as|satisfies|throw|void|case|delete|in)|[*%^~]|[+-]|(?<![/*])\/|[=!]==?|<=|>=|(?<![=-])>|(?<![!=<>])!|(?<!&)&|(?<!\|)\|)$/;
 /** 原样装起来的调用：出来的是装着参数的对象、数组（Object.freeze({ X })、new Map([[k, X]])），不算拿 X 来用 */
 const HOLDERS = new Set(['Object.freeze', 'Object.seal', 'Object.assign', 'Object.fromEntries', 'Array.of', 'Array.from', 'Map', 'Set', 'WeakMap']);
-const HOLDER_CALL = /(?<![\w$.])(?:Object\.(?:freeze|seal|assign|fromEntries)|Array\.(?:of|from)|Map|Set|WeakMap)(?:\s*<[^()]*>)?\s*\($/;
 const ARITHMETIC = new Set([ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken, ts.SyntaxKind.AsteriskToken, ts.SyntaxKind.SlashToken,
   ts.SyntaxKind.PercentToken, ts.SyntaxKind.AsteriskAsteriskToken]);
 /** 值原样留下的运算：a || x、a ?? x、a && x */
@@ -57,11 +48,6 @@ const KEEPS = new Set([ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestion
 /** 右边原样存进左边的赋值：=、||=、&&=、??= */
 const KEEPS_RIGHT = new Set([ts.SyntaxKind.EqualsToken, ts.SyntaxKind.BarBarEqualsToken, ts.SyntaxKind.AmpersandAmpersandEqualsToken,
   ts.SyntaxKind.QuestionQuestionEqualsToken]);
-const lineAt = (text: string, at: number) => {
-  let line = 1;
-  for (let i = text.indexOf('\n'); i !== -1 && i < at; i = text.indexOf('\n', i + 1)) line++;
-  return line;
-};
 const brief = (n: ts.Node) => n.getText().split(/\r?\n/)[0].trim().slice(0, 60);
 
 /** 常数的声明：const X = 数字、字符串、模板、算式（或标成 number、string、boolean） */
@@ -75,143 +61,6 @@ export function isConstantDecl(node: ts.Node) {
     (ts.isParenthesizedExpression(e) && plain(e.expression)) || (ts.isPrefixUnaryExpression(e) && ts.isNumericLiteral(e.operand)) ||
     (ts.isBinaryExpression(e) && ARITHMETIC.has(e.operatorToken.kind));
   return !!node.initializer && plain(node.initializer);
-}
-
-function plainImports(file: string, text: string, input: SourceInput, rules: FormRules) {
-  const bindings: Binding[] = [];
-  const spans: [number, number][] = [];
-  let odd = false;
-  for (const m of text.matchAll(PLAIN)) {
-    const target = m[4].startsWith('.') ? input.resolve(file, m[4]) : null;
-    if (!target || !rules.isCore(target)) continue;
-    spans.push([m.index, m.index + m[0].length]);
-    for (const part of m[2].split(',').filter((p) => p.trim())) {
-      const e = /^\s*(type\s+)?([\w$]+)(?:\s+as\s+([\w$]+))?\s*$/.exec(part);
-      if (!e) odd = true;
-      else if (!rules.isConstant(target, e[2])) {
-        const typeOnly = !!m[1] || !!e[1] || rules.isType(target, e[2]);
-        bindings.push({ local: e[3] ?? e[2], target, name: e[2], composite: rules.isComposite(target, e[2]), typeOnly });
-      }
-    }
-  }
-  return { bindings, spans, odd };
-}
-
-/** 一处 X（合成件是 X.成员，到 end 为止）前后的字样一看就在放行名单里 */
-function plainlyUsed(text: string, start: number, end: number, typeOnly: boolean) {
-  const near = text.slice(Math.max(0, start - 32), start).trimEnd();
-  const before = near.slice(-14);
-  const after = text.slice(end, end + 32).trimStart();
-  // 属性名、参数名、标签（{ X: 1 }、(X: T)），不是在读 X
-  if (/^\??:(?!:)/.test(after) && /[{,;(]$/.test(before)) return true;
-  if (/[\w$)\]>]\s*\($/.test(before) && after.startsWith(')') && !/(?<![\w$])return\s*\($/.test(before) && !HOLDER_CALL.test(near)) return true;
-  if (typeOnly && /(?:[:,<|&{[]|=>)$/.test(before)) return true;
-  return USED_AFTER.test(after) || USED_BEFORE.test(before);
-}
-
-/**
- * 写在注释里的，不是引用：整行 // 注释、行尾 // 后面（前面的引号都配对，不在字符串里）、块注释里（这行以 /* 或 * 开头、
- * 这行到它为止没收尾，往前最近的 /* 在最近的 *\/ 后面）。看不准的当代码，交给整份解析
- */
-function inComment(text: string, at: number) {
-  const head = text.slice(text.lastIndexOf('\n', at - 1) + 1, at);
-  if (/^\s*\/\//.test(head)) return true;
-  const line = /(?:^|\s)\/\/\s/.exec(head);
-  if (line && ["'", '"', '`'].every((q) => head.slice(0, line.index).split(q).length % 2 === 1)) return true;
-  return /^\s*\/?\*/.test(head) && !head.includes('*/') && text.lastIndexOf('/*', at) > text.lastIndexOf('*/', at);
-}
-
-/** 文字筛的一处不是在读这个名字：别的名字的一截、属性名（... 展开除外）、引入句里、注释里 */
-function notARead(text: string, at: number, inside: (at: number) => boolean) {
-  const prev = text[at - 1] ?? '';
-  return /[\w$]/.test(prev) || (prev === '.' && text.slice(at - 3, at) !== '...') || inside(at) || inComment(text, at);
-}
-
-/**
- * 本地换名、解构，整句就是它、前面不带 export：const A = X;、type A = X;、const { a, b: c } = X;（句首要看得见：
- * 前面是换行或 ; { }，从文件头起的前面补一个换行；截出来的一段从句子中间开头的不算）
- */
-const LOCAL_ALIAS = /[;{}\n]\s*(const|let|var|type)\s+([\w$]+|\{[^{}]*\})\s*(?::[^=;{}]*)?=$/d;
-/** 解构里点名的一项：a、b: c、d = 1 */
-const PICKED = /^\s*([\w$]+)(?:\s*:\s*([\w$]+))?(?:\s*=[^,]*|\s*)$/;
-
-/** X（到 end 为止）是不是整句本地换名、解构的右边：是的话给出种类、起的名字和名字在全文里的位置 */
-function localAlias(text: string, at: number, end: number) {
-  if (!/^\s*;/.test(text.slice(end, end + 20))) return undefined;
-  const lead = at > 300 ? '' : '\n';
-  const from = Math.max(0, at - 300) - lead.length;
-  const found = LOCAL_ALIAS.exec(lead + text.slice(from + lead.length, at).trimEnd());
-  const span = found?.indices?.[2];
-  return found && span ? { kind: found[1], name: found[2], span: [from + span[0], from + span[1]] as [number, number] } : undefined;
-}
-
-/** 解构点名的几项（键和本地名）；不是解构回 undefined，有认不出的一项回 null */
-function pickedOf(name: string | undefined) {
-  if (!name?.startsWith('{')) return undefined;
-  const out: { key: string; local: string }[] = [];
-  for (const part of name.slice(1, -1).split(',')) {
-    if (!part.trim()) continue;
-    const e = PICKED.exec(part);
-    if (!e) return null;
-    out.push({ key: e[1], local: e[2] ?? e[1] });
-  }
-  return out;
-}
-
-type TextScan = { out: FileForms; spans: [number, number][]; follow: (b: Binding) => void };
-/** 文字筛认一处 b（从 at 起）：合成件要 X.成员或点名解构，普通名字要本地换名或前后字样在放行名单里；认不出回 false */
-function readAt(text: string, at: number, b: Binding, scan: TextScan) {
-  let end = at + b.local.length;
-  const members = scan.out.members.get(b.target + ' ' + b.name);
-  const member = b.composite ? /^\??\.([A-Za-z_$][\w$]*)/.exec(text.slice(end, end + 80)) : null;
-  if (member) {
-    members?.add(member[1]);
-    end += member[0].length;
-  }
-  const local = localAlias(text, at, end);
-  // 换名、解构出来的名字在声明处出现的那一次不是在读它
-  if (local) scan.spans.push(local.span);
-  const picked = pickedOf(local?.name);
-  if (b.composite && !member) {
-    for (const p of picked ?? []) {
-      members?.add(p.key);
-      scan.follow({ local: p.local, target: b.target, name: b.name + '.' + p.key, composite: false, typeOnly: false });
-    }
-    return !!picked;
-  }
-  if (!local) return plainlyUsed(text, at, end, b.typeOnly && !b.composite);
-  const name = member ? b.name + '.' + member[1] : b.name;
-  if (picked === undefined) scan.follow({ ...b, local: local.name, name, composite: false, typeOnly: b.typeOnly || local.kind === 'type' });
-  return true;
-}
-
-/**
- * 文字上一看就认得：每处 X 前后都在放行名单里（合成件每处都是 X.成员或点名解构），引基础的都是 import { }；本地换名、解构出来的
- * 名字接着认。看不准的回 undefined
- */
-function byText(file: string, text: string, input: SourceInput, rules: FormRules): FileForms | undefined {
-  const { bindings, spans, odd } = plainImports(file, text, input, rules);
-  const inside = (at: number) => spans.some(([a, b]) => at >= a && at < b);
-  const coreSpecs = [...text.matchAll(SPECS)].filter((m) => m[2].startsWith('.') && rules.isCore(input.resolve(file, m[2]) ?? ''));
-  if (odd || LOCAL_EXPORT.test(text) || coreSpecs.some((m) => !inside(m.index))) return undefined;
-  const out: FileForms = { problems: [], members: new Map(), plainLines: new Set(spans.map(([a]) => lineAt(text, a))) };
-  for (const b of bindings) if (b.composite) out.members.set(b.target + ' ' + b.name, new Set());
-  const queue = [...bindings];
-  const seen = new Set(bindings.map((b) => b.local));
-  const follow = (b: Binding) => {
-    if (!seen.has(b.local)) queue.push(b);
-    seen.add(b.local);
-  };
-  for (let done = 0; done < queue.length; ) {
-    const byLocal = new Map(queue.slice(done).map((b) => [b.local, b]));
-    done = queue.length;
-    const names = [...byLocal.keys()].map((n) => n.replace(/\$/g, '\\$')).join('|');
-    for (const m of text.matchAll(new RegExp('(?:' + names + ')(?![\\w$])', 'g'))) {
-      const b = byLocal.get(m[0]);
-      if (b && !notARead(text, m.index, inside) && !readAt(text, m.index, b, { out, spans, follow })) return undefined;
-    }
-  }
-  return out;
 }
 
 /** 标识符是不是在读一个变量（不是属性名、声明的名字、引入引出的写法本身） */
@@ -285,6 +134,8 @@ type Tracked = { local: string; label: string; composite?: string; holds?: boole
 /** 一棵解析好的文件里认写法要的：跟着认的本地变量、记一条、转没转出去、本文件声明的变量 */
 type Reader = {
   tracked: Tracked[];
+  /** 从基础 import { } 引进来的本地名字（常数也在里面） */
+  imported: Set<string>;
   report: (n: ts.Node, what: string) => void;
   isOut: IsOut;
   variable: (name: string) => { decl: ts.VariableDeclaration; id: ts.Identifier } | undefined;
@@ -295,6 +146,7 @@ function treeReader(source: ts.SourceFile, out: FileForms): Reader {
   let variables: ReturnType<typeof declaredVariables> | undefined;
   return {
     tracked: [],
+    imported: new Set(),
     report: (n, what) => {
       out.problems.push({ line: source.getLineAndCharacterOfPosition(n.getStart()).line + 1, what });
     },
@@ -409,6 +261,7 @@ function entry(n: ts.Node, target: string, r: Reader, out: FileForms, rules: For
     out.plainLines.add(n.getSourceFile().getLineAndCharacterOfPosition(n.getStart()).line + 1);
     for (const e of clause.namedBindings.elements) {
       const name = (e.propertyName ?? e.name).text;
+      r.imported.add(e.name.text);
       const key = rules.isComposite(target, name) ? target + ' ' + name : undefined;
       if (key) out.members.set(key, out.members.get(key) ?? new Set());
       if (!rules.isConstant(target, name)) r.tracked.push({ local: e.name.text, label: name, composite: key });
@@ -419,20 +272,32 @@ function entry(n: ts.Node, target: string, r: Reader, out: FileForms, rules: For
   } else r.report(n, '写法认不出：' + brief(n) + '（基础的名字只认 import { X } from 基础的出口）');
 }
 
+/** 另起绑定的声明（变量、参数、解构、函数、类、接口、类型、枚举、命名空间、类型参数）；属性名、方法名不算 */
+const BINDS = new Set([ts.SyntaxKind.VariableDeclaration, ts.SyntaxKind.BindingElement, ts.SyntaxKind.Parameter,
+  ts.SyntaxKind.FunctionDeclaration, ts.SyntaxKind.FunctionExpression, ts.SyntaxKind.ClassDeclaration, ts.SyntaxKind.ClassExpression,
+  ts.SyntaxKind.InterfaceDeclaration, ts.SyntaxKind.TypeAliasDeclaration, ts.SyntaxKind.EnumDeclaration, ts.SyntaxKind.ModuleDeclaration,
+  ts.SyntaxKind.TypeParameter, ts.SyntaxKind.ImportEqualsDeclaration]);
+const binds = (id: ts.Identifier) => BINDS.has(id.parent.kind) && (id.parent as ts.Node & { name?: ts.Node }).name === id;
+
 /** 认不出写法的整份解析着认 */
 function byTree(file: string, text: string, input: SourceInput, rules: FormRules): FileForms {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(file));
   const out: FileForms = { problems: [], members: new Map(), plainLines: new Set() };
   const r = treeReader(source, out);
   const reads = new Map<string, ts.Identifier[]>();
+  const bound: ts.Identifier[] = [];
   const visit = (n: ts.Node) => {
     if (ts.isIdentifier(n) && isRead(n)) reads.set(n.text, [...(reads.get(n.text) ?? []), n]);
+    if (ts.isIdentifier(n) && binds(n)) bound.push(n);
     const spec = specOf(n);
     const target = spec && ts.isStringLiteralLike(spec) && spec.text.startsWith('.') ? input.resolve(file, spec.text) : null;
     if (target && rules.isCore(target)) entry(n, target, r, out, { ...rules, file });
     ts.forEachChild(n, visit);
   };
   visit(source);
+  // 本地另起的同名绑定（函数里的变量、参数……）分不清读的是不是基础的，一律报
+  for (const id of bound.filter((b) => r.imported.has(b.text)))
+    r.report(id, '写法认不出：' + id.text + ' 和从基础引进来的名字重名（本地另起的同名绑定分不清是不是基础的，换个名字）');
   const seen = new Set<string>();
   for (let i = 0; i < r.tracked.length; i++) {
     // 一个变量里可能装着几个基础名字，按名字分开认
