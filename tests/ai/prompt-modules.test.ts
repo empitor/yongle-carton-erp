@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { promptModules, type PromptPreset } from '../../modules/ai/shared/index.js';
-import { PromptPresetManager, promptPresets } from '../../modules/ai/server/index.js';
+import { PromptPresetManager, aiForApp } from '../../modules/ai/server/index.js';
 import '../../modules/import/server/index.js';
 import '../../modules/assistant/server/index.js';
 import { startHttp } from '../support/http-fixture.js';
@@ -48,10 +48,10 @@ test('提示词库比程序新：拒绝打开，文件不动', () => {
 
 test('提示词模块目录：只有会发给模型的三个模块（唛头不识别），各自独立标识和存储文件', () => {
   assert.deepEqual(
-    promptPresets.list().map((m) => m.id),
+    aiForApp.prompts.modules().map((m) => m.id),
     ['sales-order', 'supplier-delivery', 'assistant'],
   );
-  assert.deepEqual(promptPresets.list(), promptModules);
+  assert.deepEqual(aiForApp.prompts.modules(), promptModules);
   assert.equal(new Set(promptModules.map((m) => m.apiPath)).size, 3);
   assert.equal(new Set(promptModules.map((m) => m.storageFile)).size, 3);
   const storage = Object.fromEntries(promptModules.map((m) => [m.id, m.storageFile]));
@@ -67,7 +67,7 @@ test('提示词模块目录：只有会发给模型的三个模块（唛头不�
 test('每个模块独立提示词预设，修改一个模块不影响其他模块并可重开保留', () => {
   const dir = mkdtempSync(join(tmpdir(), 'erp-prompt-modules-'));
   try {
-    let managers = promptPresets.openAll(dir);
+    let managers = aiForApp.prompts.openAll(dir);
     try {
       assert.deepEqual(Object.keys(managers).sort(), promptModules.map((m) => m.id).sort());
       assert.match(managers['sales-order'].view().presets[0].name, /标准纸箱订单识别/);
@@ -82,7 +82,7 @@ test('每个模块独立提示词预设，修改一个模块不影响其他模�
     } finally {
       for (const manager of Object.values(managers)) manager.close();
     }
-    managers = promptPresets.openAll(dir);
+    managers = aiForApp.prompts.openAll(dir);
     try {
       assert.equal(managers['supplier-delivery'].view().presets[0].name, '虚构送货单自定义预设');
       assert.match(managers['sales-order'].view().presets[0].name, /标准纸箱订单识别/);
@@ -96,7 +96,7 @@ test('每个模块独立提示词预设，修改一个模块不影响其他模�
 
 test('提示词模块接口：列目录、读一个模块不带密钥；不带 AI 凭证或跨站 403；进了超级管理员模式五个动作都能用', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'erp-prompt-api-')),
-    managers = promptPresets.openAll(dir),
+    managers = aiForApp.prompts.openAll(dir),
     f = assistantFixture(),
     h = await startHttp(f.store, { aiSettings: f.settings, assistant: f.manager, promptModules: managers });
   try {

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { deliveryCandidates, flowViewSchema } from '../shared/index.js';
 import { detailLookups, editorLookups } from '../web/lookups.js';
 import { refIdsOf, withFound } from '../web/lookup-refs.js';
-import { trackOrders } from '../../sales/server/index.js';
+import { trackOrders } from '../../sales/tests/sales-support-fixture.js';
 import { closedOrder } from '../../sales/shared/index.js';
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { actor } from '../../../tests/support/actor-fixture.js';

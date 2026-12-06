@@ -2,7 +2,7 @@
 // 密码框的长度上限、服务器升级后这一页能不能自己刷新。登录后的外壳（src/Shell.tsx）按需加载，
 // 在这里给的插槽上补齐其余插槽（src/slots.ts），入口不用为这些把整个外壳下载下来。
 import { PASSWORD_MAX_LENGTH } from '../modules/accounts/shared/index';
-import { accountsForApp } from '../modules/accounts/web/index';
+import { accountsWebForApp } from '../modules/accounts/web/index';
 import { registerAccountSessionReader, type Slots } from '../modules/core/web/index';
 import { inAndroidApp, startAppBridge } from './app-bridge';
 import { APP_SAVE_TIMEOUT_MS, createAppSaver } from './app-save';
@@ -22,7 +22,7 @@ export function setAutoReloadPage(value: boolean) {
  * 不会假装存好；浏览器和 Windows 外壳不填，交给浏览器下载。
  */
 export function startApp(): Pick<Slots, EntrySlots> {
-  registerAccountSessionReader(accountsForApp.session);
+  registerAccountSessionReader(accountsWebForApp.session);
   const appSaver = createAppSaver(APP_SAVE_TIMEOUT_MS);
   startAppBridge(window, appSaver);
   const loginSlots = { passwordMaxLength: PASSWORD_MAX_LENGTH };

@@ -1,5 +1,5 @@
 import { rows } from '../schema/rows.js';
-import { sales, saveBusinessRecord } from '../../sales/server/index.js';
+import { salesForImport, salesReads } from '../../sales/server/index.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, open, rename } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -83,7 +83,7 @@ export class ImportExecutionService {
   private batchProducts(batch: string[]): Product[] {
     return batch.flatMap((sourceId) =>
       (this.stored(sourceId)?.created ?? []).flatMap((c) => {
-        const product = c.entity === 'products' ? sales(this.store).product(c.id) : undefined;
+        const product = c.entity === 'products' ? salesReads.records(this.store).product(c.id) : undefined;
         return product ? [product] : [];
       }),
     );
@@ -159,21 +159,21 @@ export class ImportExecutionService {
       customerId =
         plan.customer.mode === 'existing'
           ? plan.customer.id
-          : saveBusinessRecord(this.store, { entity: 'customers', action: 'create', input: plan.customer.input }, context).id;
+          : salesForImport.saveBusinessRecord(this.store, { entity: 'customers', action: 'create', input: plan.customer.input }, context).id;
     if (plan.customer.mode === 'new') created.push({ entity: 'customers', id: customerId });
     const cache = new Map<string, number>(),
       productIds = plan.products.map((p) => {
         if (p.mode === 'existing') return p.id;
         const cached = cache.get(p.key);
         if (cached !== undefined) return cached;
-        const product = saveBusinessRecord(this.store, { entity: 'products', action: 'create', input: { ...p.input, customerId, confirmDistinct: true } }, context);
+        const product = salesForImport.saveBusinessRecord(this.store, { entity: 'products', action: 'create', input: { ...p.input, customerId, confirmDistinct: true } }, context);
         cache.set(p.key, product.id);
         created.push({ entity: 'products', id: product.id });
         return product.id;
       });
     const orderInput = { ...plan.order, customerId, lines: plan.order.lines.map((l, i) => ({ ...l, productId: productIds[i] })) };
-    const savedOrder = saveBusinessRecord(this.store, { entity: 'orders', action: 'create', input: orderInput }, context);
-    const order = sales(this.store).order(savedOrder.id);
+    const savedOrder = salesForImport.saveBusinessRecord(this.store, { entity: 'orders', action: 'create', input: orderInput }, context);
+    const order = salesReads.records(this.store).order(savedOrder.id);
     if (!order) throw new AppError('订单 ' + savedOrder.id + ' 保存后读不到，事务未写入。', 500);
     const receipt = {
       executionId: randomUUID(),
@@ -205,7 +205,7 @@ export class ImportExecutionService {
         id: c.id,
         document: {
           before: null,
-          after: c.entity === 'customers' ? sales(this.store).customer(c.id) : sales(this.store).product(c.id),
+          after: c.entity === 'customers' ? salesReads.records(this.store).customer(c.id) : salesReads.records(this.store).product(c.id),
           executionId: receipt.executionId,
         },
       });

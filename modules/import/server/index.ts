@@ -6,14 +6,17 @@ import { arrivalTool } from './assistant/arrival-tool.js';
 import type { ImportOwn } from './assistant/context.js';
 import { orderImportTools } from './assistant/order-tools.js';
 import { ownTask, taskView } from './assistant/order-tasks.js';
+import { defaultWorkspaceDirectory } from '../schema/workspace.js';
+import { ImportExecutionService } from './import-execution.js';
+import { ImportManager } from './manager.js';
+import { ReceiptAi } from './receipt-ai.js';
+import { receiptSourceRouter } from './receipt-router.js';
+import { importRouter } from './router.js';
+import type { ImportForApp } from './sockets/import-for-app.js';
+import type { WorkspaceOptions } from './workspace-store.js';
 import type { ImportForAssistant } from './sockets/import-for-assistant.js';
 export { prepareArrivalRecognition } from './arrival-recognition.js';
-export { ImportExecutionService } from './import-execution.js';
 export { ImportManager } from './manager.js';
-export { ReceiptAi } from './receipt-ai.js';
-export { receiptSourceRouter } from './receipt-router.js';
-export { defaultWorkspaceDirectory } from '../schema/workspace.js';
-export { importRouter } from './router.js';
 export { withSourceParts } from './source-file.js';
 
 /**
@@ -25,4 +28,21 @@ export const importForAssistant: ImportForAssistant<ImportOwn> = {
   orderTasks: () => ({ running: new Set<string>() }),
   ownTask,
   taskView,
+};
+
+/** 交给装配的（插座 sockets/import-for-app.ts）：建总入口、正式导入、到货识别，AI 导入和送货单原件的地址，导入记录读法 */
+export const importForApp: ImportForApp<{
+  imports: ImportManager;
+  execution: ImportExecutionService;
+  receiptAi: ReceiptAi;
+  ai: WorkspaceOptions['settings'];
+  prompts: WorkspaceOptions['promptPresets'];
+}> = {
+  defaultDirectory: defaultWorkspaceDirectory,
+  receiptAi: (store, ai, prompts) => new ReceiptAi(store, ai, prompts),
+  open: (options) => new ImportManager(options),
+  execution: (store, imports) => new ImportExecutionService(store, imports),
+  router: importRouter,
+  receiptRouter: receiptSourceRouter,
+  importRecords: (store) => ImportManager.importRecords(store),
 };

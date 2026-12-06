@@ -12,8 +12,9 @@
  * 流水、库存品的叫法和“库存怎么处理”的选项文字只在 modules/lifecycle/shared/deletion-words.ts 写一份，页面窗口和助手卡片共用。
  */
 import { deletionBusiness } from '../shared/deletion-business.js';
+import type { InventoryFigures } from './sockets/lifecycle-registry.js';
 
-type Directions = Parameters<ReturnType<typeof deletionBusiness>['movementWord']>[0];
+type Directions = NonNullable<InventoryFigures['ownDirections']>;
 
 /**
  * 删的是什么：“这张采购单”“这家供应商”“这 3 张送货单”。删的是库存品时按仓库叫：“这个原材料库存”“这个成品库存”，
@@ -25,27 +26,13 @@ function deletionSubject(module: string, count: number, kinds: readonly string[]
   return count === 1 ? '这' + deletionBusiness().deletionMeasure(module) + name : '这 ' + count + ' ' + deletionBusiness().deletionMeasure(module) + name;
 }
 
-export type InventoryEffectInput = {
+/** 库存模块算的数（插座 sockets/lifecycle-registry.ts），加上删的是什么、几条、库存怎么处理，和按库存处理方式处理、原样保留的流水来自哪些单据 */
+export type InventoryEffectInput = InventoryFigures & {
   module: string;
   count: number;
   policy: 'preserve' | 'recalculate';
-  /** 删的是库存品时：选中的这几个是成品还是原材料（说明里按它叫“这个原材料库存”） */
-  subjectKinds?: string[];
-  /** 被删库存品自己的流水笔数（分入库、出库），和这些库存品有几个、是成品还是原材料 */
-  own: number;
-  ownDirections?: Directions;
-  ownItems: number;
-  ownItemKinds?: string[];
-  /** 按库存处理方式处理的流水笔数，和它们来自哪些被删的单据 */
-  choice: number;
-  choiceDirections?: Directions;
   choiceDocs: { selected: boolean; others: { name: string; count: number; measure: string }[] };
-  /** 只解除关联、原样保留的流水笔数，和一起保留下来的单据 */
-  kept: number;
-  keptDirections?: Directions;
   keptDocs: { name: string; count: number }[];
-  /** 被删的库存品里现在还有库存的（数量大于 0）：名称、成品还是原材料、现存数量和单位 */
-  stockLeft?: { name: string; kind: string; quantity: string; unit: string }[];
 };
 
 const both: Directions = { in: 1, out: 1 };

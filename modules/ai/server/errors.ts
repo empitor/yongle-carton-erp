@@ -1,7 +1,7 @@
 import type { AiFailureCode, ResponseFailureDetail } from '../shared/index.js';
-import type { AiConnectionFailure, AiResponseNote } from './sockets/ai-for-assistant.js';
+import type { AiConnectionFailure, AiResponseNote } from './sockets/ai-failure.js';
 
-/** 连 DeepSeek 出的错（形状和各项意思见插座 sockets/ai-for-assistant.ts 的 AiConnectionFailure） */
+/** 连 DeepSeek 出的错（形状和各项意思见 sockets/ai-failure.ts 的 AiConnectionFailure） */
 export class AiConnectionError extends Error implements AiConnectionFailure {
   diagnostic?: ResponseFailureDetail;
   upstreamStatus?: number;

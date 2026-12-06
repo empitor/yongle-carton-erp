@@ -131,7 +131,7 @@ function resetPreview(ctx: AdminContext, v: z.output<typeof resetPreviewSchema>,
       Object.entries(preview.tables).filter(([, n]) => n > 0),
     ),
     closedFinancePeriods: preview.finance?.closed?.length || 0,
-    workspaces: v.scope === 'business' ? undefined : ctx.services.imports.status().workspaces.length,
+    workspaces: v.scope === 'business' ? undefined : ctx.services.imports.workspaceLists().active.length,
     message: '这只是预览，什么都没删。',
   };
 }

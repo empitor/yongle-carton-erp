@@ -3,7 +3,7 @@ import type { Listed, Order } from '../../sales/shared/index.js';
 import { errorMessage } from '../../core/shared/index';
 import { canViewFinance, listen, useAuthState, useSlots, type Slots } from '../../core/web/index';
 import { TODAY_SHOWN } from './today-groups';
-import { salesForOverview } from '../../sales/web/index';
+import { salesWebForOverview } from '../../sales/web/index';
 import { loadToday } from './overview-api';
 
 type Today = Awaited<ReturnType<typeof loadToday>>;
@@ -31,7 +31,7 @@ export function useTodayData() {
         setError('');
       })
       .catch((e: unknown) => setError(errorMessage(e)));
-    salesForOverview.loadPendingConfirm(TODAY_SHOWN)
+    salesWebForOverview.loadPendingConfirm(TODAY_SHOWN)
       .then((v) => setPendingConfirm({ rows: v.rows, total: v.filteredRecords ?? v.rows.length }))
       .catch(() => setPendingConfirm(null));
     inbox

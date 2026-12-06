@@ -1,11 +1,16 @@
 import type { Store } from '../../core/server/index.js';
 import { AppError } from '../../core/server/index.js';
-import { OperationsService, OrderBatchService } from '../../operations/server/index.js';
+import { operationsServerForDocuments } from '../../operations/server/index.js';
 import { batchRows, defaultSchedule, formatStockSize, priceText, purchaseLinesOf, operationsForDocuments, sumMoney, type OrderBatchView, type PurchaseView, type ScheduleEntry, UNPRICED_TEXT } from '../../operations/shared/index.js';
 import '../../sales/shared/index.js';
 import { fieldRegistry, displayAmount, quantityString, today } from '../../core/shared/index.js';
 import { docField, documentColumns } from '../shared/index.js';
 import { joinSpecification, type RawForm } from './forms.js';
+
+/** 采购库存交给单据导出的读法、订货单 */
+type Stock = ReturnType<typeof operationsServerForDocuments.stock>;
+type Batches = ReturnType<typeof operationsServerForDocuments.batches>;
+
 // 采购订货单要印的内容（只读，不写库）：一张或几张同一家供应商的采购单合成一份。
 
 type Row = ReturnType<typeof batchRows>[number];
@@ -13,7 +18,7 @@ type Row = ReturnType<typeof batchRows>[number];
 const SPLIT_DUE = '分批，见交货安排';
 
 /** 已经在订货批次里的采购单按整个批次导出；不在同一份订货单里的不能合在一起 */
-function batchOf(ops: OperationsService, batches: OrderBatchService, ids: number[]): OrderBatchView | null {
+function batchOf(ops: Stock, batches: Batches, ids: number[]): OrderBatchView | null {
   const owners = [...new Set(ids.map((id) => batches.batchIdOf(id)))];
   if (owners.length > 1)
     throw new AppError('这些采购单不在同一份订货单里，已订货的只能按原来那份订货单重新导出。', 409);
@@ -25,7 +30,7 @@ function batchOf(ops: OperationsService, batches: OrderBatchService, ids: number
 }
 
 /** 要合的采购单（含归档的），按下单日期排；必须都在、都是同一家供应商 */
-function purchasesOf(ops: OperationsService, batches: OrderBatchService, memberIds: number[]): PurchaseView[] {
+function purchasesOf(ops: Stock, batches: Batches, memberIds: number[]): PurchaseView[] {
   const purchases = ops.views
     .purchases(true, memberIds)
     .sort((a, b) => a.orderDate.localeCompare(b.orderDate) || a.id - b.id);
@@ -104,8 +109,8 @@ const totalText = (rows: Row[]) => {
  * 到货安排写在明细备注和单据备注里。已经在订货批次里的采购单，按整个批次导出。
  */
 export function purchaseForm(store: Store, ids: number[], schedule?: ScheduleEntry[]): RawForm<'purchase'> {
-  const ops = new OperationsService(store),
-    batches = new OrderBatchService(store),
+  const ops = operationsServerForDocuments.stock(store),
+    batches = operationsServerForDocuments.batches(store),
     batch = batchOf(ops, batches, ids);
   const purchases = purchasesOf(ops, batches, batch ? batch.purchases.map((p) => p.id) : [...new Set(ids)]);
   const record = purchases[0],

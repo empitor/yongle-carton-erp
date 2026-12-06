@@ -3,7 +3,7 @@ import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { prepareArrivalRecognition } from '../server/index.js';
-import { ReceiptAi } from '../server/index.js';
+import { ReceiptAi } from '../server/receipt-ai.js';
 import { Store, localAdministratorActor } from '../../core/server/index.js';
 import { PromptPresetManager } from '../../ai/server/index.js';
 import { supplierDefaultPreset } from '../server/default-prompts/supplier-delivery.js';

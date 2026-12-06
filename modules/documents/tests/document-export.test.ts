@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { renderBusinessForm } from '../server/index.js';
 import { BusinessDocuments } from '../server/service.js';
 import { EXPORT_FILE_KEEP_DAYS, purgeExportFiles } from '../server/export-records.js';
-import { DatabaseMaintenanceService } from '../../lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 import { localAdministratorActor, AppError, count } from '../../core/server/index.js';
 import { z } from 'zod';
 import { setup } from '../../../tests/support/document-fixture.js';

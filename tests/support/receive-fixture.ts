@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Store, Actor } from '../../modules/core/server/index.js';
 import { OperationsService, OrderBatchService } from '../../modules/operations/server/index.js';
-import { archiveFlowDocuments, documentCorrections, FlowService } from '../../modules/flow/server/index.js';
+import { documentCorrections, flowForAdmin, FlowService } from '../../modules/flow/server/index.js';
 import { applyCorrection, ofKind, previewCorrection } from '../../modules/flow/tests/receive-support-fixture.js';
 import { assignPurchaseToBatch, listArrivalMovements, purchaseIdsOfLines } from '../../modules/operations/tests/stock-changes-fixture.js';
 import type { FlowKind } from '../../modules/flow/shared/index.js';
@@ -198,7 +198,7 @@ export function correctionFixture(f: PurchaseBase, who: Actor, received = '1000'
 
 /** 测试里归档、恢复一张单据：走批量地址同一份做法（archiveFlowDocuments），办不成就让测试失败，返回单据 */
 export function archiveDoc(flow: FlowService, id: number, restore: boolean, who: Actor | null | undefined, version: number) {
-  const [result] = archiveFlowDocuments(flow, { action: restore ? 'restore' : 'archive', items: [{ id, version }] }, who).results;
+  const [result] = flowForAdmin.archiveFlowDocuments(flow.store, { action: restore ? 'restore' : 'archive', items: [{ id, version }] }, who).results;
   if (!result.success) throw new Error(result.message);
   return flow.get(id);
 }

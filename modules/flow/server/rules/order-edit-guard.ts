@@ -1,10 +1,13 @@
-import { type OrderEditCheck } from '../../../sales/server/index.js';
+import type { salesRegistry } from '../../../sales/server/index.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { FINISHED_UNIT, quantityString, quantityUnits } from '../../../core/shared/index.js';
 import type { Order } from '../../../sales/shared/index.js';
 import { InputError, exists, many } from '../../../core/server/index.js';
 import { shippedByLine } from '../documents/shipped.js';
+
+/** 改订单前给客户产品订单的核对（登记口子 salesRegistry.registerFlow 的 orderEditGuard 交回的） */
+type OrderEditCheck = NonNullable<ReturnType<Parameters<(typeof salesRegistry)['registerFlow']>[0]['orderEditGuard']>>;
 
 /*
  * 客户产品订单保存订单前经登记的 orderEditGuard（sales-hooks.ts）按已有单据准备核对，保存时用补齐后的明细校验：

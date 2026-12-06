@@ -3,13 +3,13 @@
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/sales/tests/sockets/。
  */
 import type { Actor, Store } from '../../../core/server/index.js';
-import type { Customer, Order, OrderView, Product, RecordStatusAction, TrackedOrder } from '../../shared/index.js';
+import type { Order, OrderView, RecordStatusAction, TrackedOrder } from '../../shared/index.js';
+import type { Saved } from './saved-records.js';
 
 /** 保存哪一种、新建还是改哪条（输入由保存入口自己核对） */
 type SaveCommand<E extends keyof Saved> =
   | { entity: E; action: 'create'; input: unknown }
   | { entity: E; action: 'update'; id: number; input: unknown };
-type Saved = { customers: Customer; products: Product; orders: TrackedOrder };
 
 export type SalesForAdmin = {
   /** 按业务库读订单，和订单页同一份读法：一张、按编号几张；includeArchived 不给是不含归档的 */
@@ -20,13 +20,15 @@ export type SalesForAdmin = {
   /** 订单状态动作（确认、退回、取消、恢复），和订单详情里的按钮同一个服务；raw 是期望版本、请求编号和原因 */
   changeOrderStatus: (store: Store, id: number, action: RecordStatusAction, raw: unknown, who: Actor | null | undefined) => unknown;
   /**
-   * 客户、产品、订单的唯一保存入口，来源记成人在确认卡片上核对过的助手：operatorId 是确认的人，
-   * approval 是基础给的核对凭证（reviewedAssistantGrant），对不上就拒绝
+   * 客户、产品、订单的唯一保存入口。来源是人在确认卡片上核对过的助手（reviewed-assistant）时：operatorId 是确认的人，
+   * approval 是基础给的核对凭证（reviewedAssistantGrant），对不上就拒绝；数据管理页面上人改的记成 manual-ui
    */
   saveBusinessRecord: <E extends keyof Saved>(
     store: Store,
     command: SaveCommand<E>,
-    context: { source: 'reviewed-assistant'; operatorId: string; actor: Actor; approval: object; superAdminMode?: boolean },
+    context:
+      | { source: 'reviewed-assistant'; operatorId: string; actor: Actor; approval: object; superAdminMode?: boolean }
+      | { source: 'manual-ui'; operatorId: string | null; actor?: Actor; superAdminMode?: boolean },
   ) => Saved[E];
   /** 改客户交给保存入口的内容：补丁里没写收货厂区的，不带厂区（保存时原样保留），写了的照写 */
   customerPatchInput: (merged: Record<string, unknown>, patch: object) => Record<string, unknown>;

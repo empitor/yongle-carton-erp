@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { businessSettingsTab } from '../modules/assistant/shared/index';
 import { financeOnlyPageAllowed, pageHref, pageIdOf, superAdminAccount, type PageId, type PageTab } from '../modules/core/shared/index';
 import { isFinancePage } from '../modules/finance/shared/index';
-import { importForApp } from '../modules/import/web/index';
-import { inboxForApp } from '../modules/inbox/web/index';
+import { importWebForApp } from '../modules/import/web/index';
+import { inboxWebForApp } from '../modules/inbox/web/index';
 import { canEditBusiness, listen, pageRefresh, readNotice, type AuthState, type NoticeDetail, type NoticeTone } from '../modules/core/web/index';
 import { setAutoReloadPage } from './app-start';
 
@@ -118,11 +118,11 @@ export function useNavCounts(actorId: string | undefined, financeOnly: boolean) 
     if (!actorId || financeOnly) return;
     const load = () => {
       // 角标取不到（网断了、服务在重启）就留着上一次的数，下一轮再取，不打扰人
-      importForApp.aiFiles
+      importWebForApp.aiFiles
         .open()
         .then((open) => setImports(open.length))
         .catch(() => {});
-      inboxForApp.inbox
+      inboxWebForApp.inbox
         .pending(1)
         .then((v) => setInbox(v.total))
         .catch(() => {});

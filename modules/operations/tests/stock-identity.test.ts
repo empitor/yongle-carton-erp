@@ -10,7 +10,7 @@ import type { Actor } from '../../core/server/index.js';
 import { AUDIT_SOURCE } from '../../core/shared/index.js';
 import { rawStockKey, sameRawSpec } from '../shared/index.js';
 import { StockConflictError } from '../server/stock/stock-items.js';
-import { changeLifecycle } from '../../lifecycle/server/index.js';
+import { changeLifecycle } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 import { documentCorrections } from '../../flow/server/index.js';
 import { viewAs } from '../../../tests/support/read-result.js';
 import { businessFixture, clerk } from '../../../tests/support/flow-fixture.js';

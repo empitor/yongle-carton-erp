@@ -12,7 +12,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { Store, AppError, localAdministratorActor } from '../../modules/core/server/index.js';
 import { AuthManager } from '../../modules/accounts/server/index.js';
-import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { changeLifecycle } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { manageWorkspaces } from '../../modules/admin/tests/admin-services-fixture.js';
 import '../../modules/flow/server/index.js';
 import { recordContext } from '../../modules/overview/tests/overview-reads-fixture.js';

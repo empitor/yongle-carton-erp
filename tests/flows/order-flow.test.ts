@@ -3,7 +3,7 @@ import { trackedOrder } from '../../modules/sales/tests/sales-support-fixture.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { manualWrite } from '../support/business-base-fixture.js';
-import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { changeLifecycle } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { orderNextSteps } from '../../modules/overview/shared/index.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';

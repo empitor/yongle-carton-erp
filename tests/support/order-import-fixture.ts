@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { ImportManager, ReceiptAi } from '../../modules/import/server/index.js';
+import { ImportManager, importForApp } from '../../modules/import/server/index.js';
 import { PromptPresetManager } from '../../modules/ai/server/index.js';
 import { defaultPromptPreset, supplierDefaultPreset } from '../../modules/import/tests/import-support-fixture.js';
 type WorkspaceOptions = ConstructorParameters<typeof ImportManager>[0];
@@ -24,7 +24,8 @@ export function testImports(options: Pick<WorkspaceOptions, 'directory' | 'setti
   const store = options.store ?? own(new Store(':memory:'));
   const promptPresets = options.promptPresets ?? own(new PromptPresetManager(':memory:', defaultPromptPreset));
   const receiptAi =
-    options.receiptAi ?? new ReceiptAi(store, options.settings, own(new PromptPresetManager(':memory:', supplierDefaultPreset)));
+    options.receiptAi ??
+    importForApp.receiptAi(store, options.settings, own(new PromptPresetManager(':memory:', supplierDefaultPreset)));
   return new (class extends ImportManager {
     override close() {
       super.close();

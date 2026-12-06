@@ -1,6 +1,6 @@
 import type { WorkbenchApi } from '../shared/index.js';
 import { call } from '../../core/web/index';
-import type { RelatedOf } from './sockets/overview-for-app';
+import type { RelatedOf } from './sockets/overview-web-for-app';
 
 const workbench = call<WorkbenchApi>();
 

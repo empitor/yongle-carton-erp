@@ -1,7 +1,7 @@
 import type { Tone } from '../../core/web/index';
 import { aiQueueStates } from '../../ai/shared/index';
 import { importStateLabel, importStateLabels } from '../shared/index';
-import type { FileItem } from './sockets/import-for-app';
+import type { FileItem } from './sockets/import-web-for-app';
 
 export type FileMode = 'order' | 'arrival';
 export const modeLabels: Record<FileMode, string> = { order: '客户订单', arrival: '到货单' };

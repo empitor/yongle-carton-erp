@@ -1,7 +1,6 @@
 import { stockByProduct } from '../../modules/operations/shared/index.js';
 import { salesWrites } from '../support/sales-writes.js';
-import { trackOrders } from '../../modules/sales/server/index.js';
-import { trackedOrder } from '../../modules/sales/tests/sales-support-fixture.js';
+import { trackedOrder, trackOrders } from '../../modules/sales/tests/sales-support-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { orderSchema, productSchema, sameSpecification, salesForOperations } from '../../modules/sales/shared/index.js';

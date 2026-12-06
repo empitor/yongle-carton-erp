@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Store } from '../../core/server/index.js';
-import type { ImportManager } from '../../import/server/index.js';
+import type { AdminImports } from './sockets/admin-needs.js';
 import type { Actor } from '../../core/server/index.js';
 import { requireLocalAdministrator } from '../../core/server/index.js';
 import { audit } from '../../core/server/index.js';
@@ -28,7 +28,7 @@ const savedResult = z.union([
 ]);
 /** 一份识别文件办得怎样：打开、复制、归档、恢复给办完以后的识别文件，删除给编号；没办成的写原因 */
 type WorkspaceOutcome =
-  | { id: string; success: true; result: ReturnType<ImportManager['get']> | { id: string; deleted: true } }
+  | { id: string; success: true; result: ReturnType<AdminImports['get']> | { id: string; deleted: true } }
   | { id: string; success: false; message: string };
 /** 办完的说法（给助手和页面看的结果，不露动作代码） */
 const doneText: Record<WorkspaceCommand['action'], string> = {
@@ -41,7 +41,7 @@ const doneText: Record<WorkspaceCommand['action'], string> = {
 
 /** 对一份识别文件办这条命令：打开、复制直接办；归档、恢复、删除调识别导入同一套服务，按看到时的版本 */
 async function runOne(
-  imports: ImportManager,
+  imports: AdminImports,
   action: WorkspaceCommand['action'],
   item: WorkspaceCommand['items'][number],
   actor: Actor,
@@ -64,7 +64,7 @@ async function runOne(
  */
 export async function manageWorkspaces(
   store: Store,
-  imports: ImportManager,
+  imports: AdminImports,
   raw: unknown,
   who: Actor,
   binding: string,

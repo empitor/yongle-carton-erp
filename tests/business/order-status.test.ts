@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { saveBusinessRecord } from '../../modules/sales/server/index.js';
 import { localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
 import { closedOrder, deliverableOrder, effectiveOrder, salesForDataManagement, uncountedOrderStatuses } from '../../modules/sales/shared/index.js';

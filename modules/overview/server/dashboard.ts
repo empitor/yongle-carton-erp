@@ -1,6 +1,6 @@
 import { purchaseDisplay } from '../../operations/shared/index.js';
 import { registries } from '../../core/server/index.js';
-import { sales, salesReads } from '../../sales/server/index.js';
+import { salesReads } from '../../sales/server/index.js';
 import { z } from 'zod';
 import { storedData, type Store } from '../../core/server/index.js';
 import { flowReads } from '../../flow/server/index.js';
@@ -230,7 +230,7 @@ export function buildDashboard(
   const movements = recentMovements(ops, range);
   const recentOrders = newestFirst(rows.filter((o) => !archived(o)), RECENT_ORDERS),
     recentPurchases = newestFirst(currentPurchases, RECENT_PURCHASES);
-  const products = sales(store).products();
+  const products = salesReads.records(store).products();
   return {
     ...orderFigures(rows, date, archived),
     deliveredCents: deliveries.cents,

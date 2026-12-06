@@ -1,7 +1,7 @@
 // 按库存排送货（modules/flow/shared/warehouse-delivery.ts）与领用净量计算（modules/flow/web/quantity.ts）。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { trackOrders } from '../../sales/server/index.js';
+import { trackOrders } from '../../sales/tests/sales-support-fixture.js';
 import { deliveryBlockers, deliveryCandidates } from '../shared/index.js';
 import { planStockDelivery } from '../shared/warehouse-delivery.js';
 import { netQuantity } from '../web/quantity.js';

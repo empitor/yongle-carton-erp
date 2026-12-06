@@ -7,13 +7,18 @@ import { flowInput, type FlowDocView } from '../../flow/shared/index.js';
 import { arrivalSchema, deliverySchema, productionSchema, taskSchema } from '../../flow/shared/index.js';
 import type { RecordEntity } from '../../operations/shared/index.js';
 import { salesReads } from '../../sales/server/index.js';
-import type { OperationsService } from '../../operations/server/index.js';
-import type { FlowService } from '../../flow/server/index.js';
+import type { operationsForAdmin } from '../../operations/server/index.js';
+import type { flowForAdmin } from '../../flow/server/index.js';
 import { clampPage } from '../../core/server/index.js';
 import { DEFAULT_PAGE_SIZE } from '../../core/shared/index.js';
 import { entityRecords, namedDocuments, type EntityRecordOf } from './module-records.js';
 import { currentPartyNames, recordIndex, searchIndex } from './record-index.js';
 // 数据管理读记录：一个模块的全部记录或选中的几条，每条给列表显示用的 record 和编辑窗用的 input（补上名字、单号、用没用过）。
+
+/** 采购库存交给数据管理的读法、保存；单据流转交给数据管理的单据服务 */
+export type AdminStock = ReturnType<typeof operationsForAdmin.stock>;
+export type AdminEntries = ReturnType<typeof operationsForAdmin.entries>;
+export type AdminDocuments = ReturnType<typeof flowForAdmin.documents>;
 
 /** 数据管理的模块：档案、订单、采购单、库存品和四种单据 */
 export type ManagedModule = (typeof recordKinds)[number];
@@ -64,7 +69,7 @@ type RecordOf<M extends ManagedModule> = M extends RecordEntity
     : never;
 /** 选中的一条：按编号读的 record，和编辑窗用的 input */
 export type Selected<M extends ManagedModule = ManagedModule> = { record: RecordOf<M>; input: InputOf<M> };
-type Usage = NonNullable<ReturnType<OperationsService['views']['usage']>>;
+type Usage = 'moved' | 'referenced';
 /** 列表显示另补在 record 上的：产品下过单没有；库存品用没用过；到货单的订货单号、原件文件名和明细挂的采购单 */
 type Shown = {
   products: { ordered: boolean };
@@ -85,8 +90,8 @@ export type ListPage<T> = { records: T[]; filteredRecords: number; totalRecords:
 export class ManagedRecords {
   constructor(
     readonly store: Store,
-    readonly ops: OperationsService,
-    readonly flow: FlowService,
+    readonly ops: AdminStock,
+    readonly flow: AdminDocuments,
   ) {}
   /** 档案、带进度的订单、采购单、库存品。给编号时批量按主键读。 */
   entities<E extends RecordEntity>(entity: E, includeArchived: boolean, ids?: readonly number[]) {
@@ -94,7 +99,7 @@ export class ManagedRecords {
   }
   /** 单据按档案补齐尚未写入的名称，另补到货单的订货单号和原件文件名。 */
   documents<K extends FlowKind>(kind: K, includeArchived: boolean, ids?: readonly number[]) {
-    return namedDocuments(this.flow, kind, includeArchived, ids);
+    return namedDocuments(this.store, this.flow, kind, includeArchived, ids);
   }
   /** 一个模块的全部记录（含归档的）；给了编号只读这几条，照给的先后排 */
   list<M extends ManagedModule>(module: M, ids?: readonly number[]): Listed<M>[];
@@ -165,7 +170,7 @@ export class ManagedRecords {
    */
   private businessListed<E extends RecordEntity>(entity: E, ids?: readonly number[]) {
     const records = this.entities(entity, true, ids);
-    const usage = entity === 'stock_items' && records.length ? this.ops.views.usages(records.map((r) => r.id)) : undefined;
+    const usage = entity === 'stock_items' && records.length ? this.ops.usages(records.map((r) => r.id)) : undefined;
     const ordered = entity === 'products' && records.length ? salesReads.orderedProductIds(this.store, records.map((r) => r.id)) : undefined;
     return records.map((record) => ({
       record: usage

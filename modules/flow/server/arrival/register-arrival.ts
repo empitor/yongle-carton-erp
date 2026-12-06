@@ -5,7 +5,7 @@ import { audit, onceByRequest, operationRequest, requirePermission } from '../..
 import { errorMessage, quantityString, quantityUnits } from '../../../core/shared/index.js';
 import { operationsSharedForFlow, batchRows, type PurchaseView } from '../../../operations/shared/index.js';
 import { flowViewSchema } from '../../shared/index.js';
-import { operationsForFlow as operationsRules } from '../../../operations/server/index.js';
+import { operationsForFlow } from '../../../operations/server/index.js';
 import { FlowService } from '../rules/service.js';
 import { fail } from '../documents/base.js';
 import { viewOfKind } from '../documents/read.js';
@@ -20,7 +20,7 @@ type ReceiveInput = z.output<typeof operationsSharedForFlow.batchReceiveSchema>;
 type BatchRow = ReturnType<typeof batchRows>[number];
 type Allocation = ReturnType<typeof operationsSharedForFlow.allocateReceipt>[number];
 /** 订货单的读法和补建（采购库存的插座） */
-type OrderBatches = ReturnType<typeof operationsRules.batches>;
+type OrderBatches = ReturnType<typeof operationsForFlow.batches>;
 
 /** 没填送货单号时，内部批次号里取请求号的前几位 */
 const REFERENCE_REQUEST_CHARS = 6;
@@ -140,12 +140,12 @@ export function registerArrival(store: Store, target: ArrivalTarget, raw: unknow
   const actor = requirePermission(who, 'business:edit'),
     v = operationsSharedForFlow.batchReceiveSchema.parse(raw);
   if (v.arrival && !v.pending) fail('只有待入库的到货单能改存，当场入库的请重新登记。');
-  const batches = operationsRules.batches(store),
+  const batches = operationsForFlow.batches(store),
     flow = new FlowService(store);
   return onceByRequest(store, operationRequest('batch-receive', v.requestId, actor, { target, v }), (): RegisteredArrival => {
     const batch = targetBatch(batches, target, v.expectedVersion, actor),
       purchases = flow.ops.views.purchases(false, batches.memberIds(batch.id)),
-      rowsOfBatch = batchRows(batches.sourceLines(purchases), operationsRules.readBatchSchedule(batch.schedule, batch.id)),
+      rowsOfBatch = batchRows(batches.sourceLines(purchases), operationsForFlow.readBatchSchedule(batch.schedule, batch.id)),
       allocated = allocation(rowsOfBatch, v);
     const draft = flow.save(
       'arrival',

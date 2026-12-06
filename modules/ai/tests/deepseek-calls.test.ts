@@ -7,7 +7,7 @@ import { deleteFile, uploadFile, withUploadedFiles, type UploadInput } from '../
 import { speechToText, textToSpeech } from '../server/speech.js';
 import { webFetch, webSearch } from '../server/web.js';
 import { getBalance } from '../server/balance.js';
-import { AiConnectionError } from '../server/index.js';
+import { AiConnectionError } from '../server/errors.js';
 
 /** 造一段 16 位单声道 PCM WAV（纯测试用，避免跨模块引助手的语音工具） */
 function wavFixture(pcmBytes: number, sampleRate = 16000): Buffer {

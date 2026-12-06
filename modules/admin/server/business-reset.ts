@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Store } from '../../core/server/index.js';
 import type { Actor } from '../../core/server/index.js';
-import type { ImportManager } from '../../import/server/index.js';
+import type { AdminImports } from './sockets/admin-needs.js';
 import { requireLocalAdministrator } from '../../core/server/index.js';
 import { AppError, assertPreviewCurrent, previewDigest } from '../../core/server/index.js';
 import { audit, count, exists, inSavepoint } from '../../core/server/index.js';
@@ -26,8 +26,8 @@ type ResetRequest = z.output<typeof resetRequestSchema>;
  * 助手不做财务写入，财务里有记录就不替用户清业务，交回给页面。
  */
 export type ResetBy = 'page' | 'assistant';
-/** 初始化要用识别导入的两件事：清空工作区（先搬到一旁，办成了再真删）、删原件归档（装配传进来的 ImportManager） */
-type ResetImports = Pick<ImportManager, 'stageAllWorkspaces' | 'clearArchive'>;
+/** 初始化要用识别导入的两件事：清空工作区（先搬到一旁，办成了再真删）、删原件归档（装配传进来的识别导入总入口） */
+type ResetImports = Pick<AdminImports, 'stageAllWorkspaces' | 'clearArchive'>;
 /** 清业务数据必须有这几个模块各自清自己的表（modules/core/server/records/deletion-rules.ts 的 registerReset；别的模块登记了也一起清），连财务一起清再加财务 */
 const businessModules = [
   '客户产品订单',

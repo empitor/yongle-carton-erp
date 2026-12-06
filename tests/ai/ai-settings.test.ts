@@ -8,12 +8,11 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AiSettingsManager } from '../../modules/ai/server/index.js';
-import { defaultAiSettingsPath, defaultPromptSettingsPath } from '../../modules/ai/server/index.js';
+import { aiForApp } from '../../modules/ai/server/index.js';
 import { createApp } from '../../server/app.js';
 import { listen, startHttp, testProblems } from '../support/http-fixture.js';
 import { Store } from '../../modules/core/server/index.js';
 import { testImports } from '../support/order-import-fixture.js';
-import { promptPresets } from '../../modules/ai/server/index.js';
 import '../../modules/import/server/index.js';
 import '../../modules/assistant/server/index.js';
 import { fakeAiSettings, fakeDeepSeek, fakeKey, httpError } from '../support/fake-deepseek.js';
@@ -137,12 +136,12 @@ test('解密失败：调用 AI 报要重新填写、不降级成明文，存新�
 
 test('设置库和提示词库的默认位置不随工作目录变', () => {
   const original = process.cwd(),
-    home = defaultAiSettingsPath(),
-    prompts = defaultPromptSettingsPath();
+    home = aiForApp.settings.defaultPath(),
+    prompts = aiForApp.prompts.defaultDirectory();
   try {
     process.chdir(tmpdir());
-    assert.equal(defaultAiSettingsPath(), home);
-    assert.equal(defaultPromptSettingsPath(), prompts, '提示词库的默认位置也不随工作目录变');
+    assert.equal(aiForApp.settings.defaultPath(), home);
+    assert.equal(aiForApp.prompts.defaultDirectory(), prompts, '提示词库的默认位置也不随工作目录变');
   } finally {
     process.chdir(original);
   }
@@ -194,7 +193,7 @@ test('只读和业务账号不能改 AI 设置；只读账号不能动导入工�
   const dir = mkdtempSync(join(tmpdir(), 'erp-review-'));
   const store = new Store(':memory:'),
     { settings } = fakeAiSettings(),
-    promptModules = promptPresets.openAll(dir),
+    promptModules = aiForApp.prompts.openAll(dir),
     imports = testImports({
       directory: join(dir, 'imports'),
       settings,

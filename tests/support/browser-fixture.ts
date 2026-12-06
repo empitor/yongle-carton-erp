@@ -1,9 +1,9 @@
 // 前端请求入口（modules/core/web/http.ts、call.ts）的测试替身：不开浏览器、不连真实服务，fetch 和 window 换成替身。
 import { forgetAuthState } from '../../modules/core/tests/core-support-fixture.js';
 import { registerAccountSessionReader } from '../../modules/core/web/index.js';
-import { accountsForApp } from '../../modules/accounts/web/index.js';
+import { accountsWebForApp } from '../../modules/accounts/web/index.js';
 
-registerAccountSessionReader(accountsForApp.session);
+registerAccountSessionReader(accountsWebForApp.session);
 
 type SentRequest = { url: string; init?: RequestInit };
 

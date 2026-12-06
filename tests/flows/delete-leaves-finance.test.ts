@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { Store, many, localAdministratorActor } from '../../modules/core/server/index.js';
-import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { z } from 'zod';
 import { superActor } from '../support/actor-fixture.js';
 import { setup } from '../support/delete-fixture.js';

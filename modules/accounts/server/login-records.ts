@@ -1,6 +1,7 @@
 import { rows } from '../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { count, isoTime, many, pageWindow, requireSuperAdminAccount, type Actor } from '../../core/server/index.js';
+import type { LoginRecordFilter, LoginRecordPage } from './sockets/accounts-for-app.js';
 
 /** 一条登录记录：做事的账号名从 LEFT JOIN 来，账号删了是空 */
 const eventRow = rows.auth_events.pick({ at: true, action: true }).extend({ name: rows.users.shape.name.nullable() });
@@ -46,13 +47,16 @@ const targetOf = (kind: string, rest: string[]) =>
 /** 删除账号记的是“账号编号:名字”：账号已不在库里，对象就是记下的名字（名字里可能有冒号，取编号后面的全部） */
 const deletedName = (kind: string, rest: string[]) => (kind === 'account-deleted' ? rest.slice(1).join(':') : undefined);
 
-export type LoginRecordFilter = { from?: string; to?: string; account?: string; event?: string; limit?: number; offset?: number };
 
 /**
  * 读登录记录。accounts 是账号库（AuthManager 的 db）。筛选：时间段、账号名（做事的人）、事件叫法（如“登录失败”，含这几个字就算）；
  * 分页（默认 20，最多 50），新的在前。
  */
-export function readLoginRecords(accounts: DatabaseSync, actor: Actor | null | undefined, filter: LoginRecordFilter = {}) {
+export function readLoginRecords(
+  accounts: DatabaseSync,
+  actor: Actor | null | undefined,
+  filter: LoginRecordFilter = {},
+): LoginRecordPage {
   requireSuperAdminAccount(actor, '查看登录记录');
   const { account, event } = filter;
   const from = filter.from && isoTime(filter.from, '开始');

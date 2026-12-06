@@ -6,7 +6,7 @@
  */
 import type { Actor, Store } from '../../../core/server/index.js';
 import type { RecordStatusAction } from '../../../sales/shared/index.js';
-import type { MovementFilters, MovementView, PurchaseView, StockItemView } from '../../shared/index.js';
+import type { MovementFilters, MovementView, PurchaseView, StockItemView, SupplierView } from '../../shared/index.js';
 
 /** 按编号读：一个编号或几个；不给是全部 */
 type Ids = number | readonly number[];
@@ -19,16 +19,20 @@ export type OperationsForAdmin = {
     items: (include?: boolean, ids?: Ids) => StockItemView[];
     movements: (query?: MovementFilters) => MovementView[];
     purchases: (include?: boolean, ids?: Ids) => PurchaseView[];
+    /** 库存品用过没有：有出入库流水是 moved，没流水但被单据、采购明细引用是 referenced；只回用过的 */
+    usages: (ids: readonly number[]) => Map<number, 'moved' | 'referenced'>;
   };
   /** 和页面同一个保存服务：供应商、采购单、库存品（id 不给是新建），采购单状态动作（raw 是期望版本、请求编号和原因） */
   entries: (store: Store) => {
-    saveSupplier: (raw: unknown, who: Actor | null | undefined, id?: number) => unknown;
-    savePurchase: (raw: unknown, who: Actor | null | undefined, id?: number) => unknown;
-    saveItem: (raw: unknown, who: Actor | null | undefined, id?: number) => unknown;
+    saveSupplier: (raw: unknown, who: Actor | null | undefined, id?: number) => SupplierView;
+    savePurchase: (raw: unknown, who: Actor | null | undefined, id?: number) => PurchaseView;
+    saveItem: (raw: unknown, who: Actor | null | undefined, id?: number) => StockItemView;
     changePurchaseStatus: (id: number, action: RecordStatusAction, raw: unknown, who: Actor | null | undefined) => unknown;
   };
   /** 一条流水的库存品和日期（按它圈出那几笔，不读全部流水）；没有是 undefined */
   movementScope: (store: Store, id: string) => { itemId: number; start: string; end: string } | undefined;
+  /** 订货单号：订货单编号 → 单号（含归档的）；编号给空列表回空的 */
+  batchNumbers: (store: Store, ids: readonly number[]) => Map<number, string>;
   /** 采购明细各是哪家供应商的：明细编号 → 供应商编号 */
   suppliersOfPurchaseLines: (store: Store, lineIds: readonly number[]) => Map<number, number>;
   /** 客户、供应商、产品、库存品的版本号和名称（含归档的），按编号排 */

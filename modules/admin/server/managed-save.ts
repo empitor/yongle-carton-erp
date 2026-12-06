@@ -4,9 +4,9 @@ import type { Actor } from '../../core/server/index.js';
 import { AppError, reviewedAssistantGrant } from '../../core/server/index.js';
 import { dataManagementNoCreate } from '../shared/managed-fields.js';
 import { documentInfoFields, flowDocNames, flowInput } from '../../flow/shared/index.js';
-import { salesReads, saveBusinessRecord } from '../../sales/server/index.js';
-import type { OperationsService } from '../../operations/server/index.js';
-import { documentCorrections, type FlowService } from '../../flow/server/index.js';
+import { salesForAdmin, salesReads } from '../../sales/server/index.js';
+import { flowForAdmin } from '../../flow/server/index.js';
+import type { AdminDocuments, AdminEntries } from './managed-records.js';
 import { inputSchemas, isFlowModule, recordSchemas, type ManagedModule } from './managed-records.js';
 import { editedKeys, rejectedFields, unknownFields, type Current } from './input-fields.js';
 import { rejectionText } from './field-rejection.js';
@@ -30,8 +30,8 @@ const isBusinessWritable = (module: string): module is (typeof businessWritable)
 export class ManagedSaves {
   constructor(
     readonly store: Store,
-    readonly ops: OperationsService,
-    readonly flow: FlowService,
+    readonly ops: AdminEntries,
+    readonly flow: AdminDocuments,
   ) {}
   /**
    * 保存一条（新建时 id 为空）：先按这个模块的录入规则校验，再查补丁里有没有它不收的栏目（不管在第几层：
@@ -48,11 +48,11 @@ export class ManagedSaves {
     if (isFlowModule(module)) flowInput(module, input);
     else recordSchemas[module].parse(input);
     const info = this.checkedInfoPatch({ module, current }, id, patch);
-    if (info && id) return documentCorrections.updateDocumentInfo(this.store, id, { expectedVersion: input.version, ...info }, actor);
+    if (info && id) return flowForAdmin.updateDocumentInfo(this.store, id, { expectedVersion: input.version, ...info }, actor);
     if (isBusinessWritable(module)) {
       const body = module === 'customers' ? salesReads.customerPatchInput(input, patch) : { ...input };
       if (module === 'products' && confirmDistinct) body.confirmDistinct = true;
-      return saveBusinessRecord(
+      return salesForAdmin.saveBusinessRecord(
         this.store,
         id ? { entity: module, action: 'update', id, input: body } : { entity: module, action: 'create', input: body },
         origin === 'management-assistant'

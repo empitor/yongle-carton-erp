@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import type { Store } from '../../modules/core/server/index.js';
 import { OperationsService, OrderBatchService } from '../../modules/operations/server/index.js';
 import { documentCorrections, flowActions } from '../../modules/flow/server/index.js';
-import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { batchRows } from '../../modules/operations/shared/index.js';
 import { today } from '../../modules/core/shared/index.js';
 import { clerk, flowFixture, localAdmin } from '../support/flow-fixture.js';

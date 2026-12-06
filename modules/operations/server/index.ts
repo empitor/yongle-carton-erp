@@ -18,7 +18,7 @@ import {
   purchaseIdsBySupplierName, purchaseLines, purchaseOrderLinks, periodPurchaseIds, relatedPurchaseIds, suppliersOfPurchaseLines,
 } from './ledger/read-purchases.js';
 import {
-  batchMembers, emptyRawIds, finishedIdsOfProducts, movementScope, namedVersions, numberedVersions, referenceSnapshots, stockDigestRows,
+  batchMembers, batchNumbers, emptyRawIds, finishedIdsOfProducts, movementScope, namedVersions, numberedVersions, referenceSnapshots, stockDigestRows,
   orderIdsOfProducts, stockVersionForRaw, versionsFor, negativeStock,
 } from './ledger/lookups.js';
 import { stockIdsOfParty } from './ledger/party-links.js';
@@ -34,6 +34,7 @@ import type { OperationsForFlow } from './sockets/operations-for-flow.js';
 import type { OperationsForAdmin } from './sockets/operations-for-admin.js';
 import type { OperationsForApp } from './sockets/operations-for-app.js';
 import type { OperationsForOverview } from './sockets/operations-for-overview.js';
+import type { OperationsServerForDocuments } from './sockets/operations-server-for-documents.js';
 import type { OperationsReads } from './sockets/operations-reads.js';
 import { operationsRouter } from './router.js';
 
@@ -57,6 +58,7 @@ export const operationsForAdmin: OperationsForAdmin = {
   stock: (store) => new OperationsService(store).views,
   entries: (store) => new OperationsService(store),
   movementScope,
+  batchNumbers,
   suppliersOfPurchaseLines: (store, lineIds) => suppliersOfPurchaseLines(store.db, lineIds),
   namedVersions,
   numberedVersions,
@@ -84,5 +86,10 @@ export const operationsForOverview: OperationsForOverview = {
 };
 export { stockLedger } from './ledger/ledger.js';
 export { operationsRegistry, registerBatchExports } from './registry.js';
-export { batchNumbers } from './ledger/lookups.js';
+/** 交给单据导出服务端的（插座 sockets/operations-server-for-documents.ts）：导出订货单读采购单和订货单、合单、占号、交付完成 */
+export const operationsServerForDocuments: OperationsServerForDocuments = {
+  stock: (store) => new OperationsService(store),
+  batches: (store) => new OrderBatchService(store),
+  batchNumbers,
+};
 export { OperationsService, OrderBatchService } from './service.js';

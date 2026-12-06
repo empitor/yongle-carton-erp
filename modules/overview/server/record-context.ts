@@ -1,16 +1,19 @@
-import { sales, salesReads, trackOrders } from '../../sales/server/index.js';
+import { salesReads } from '../../sales/server/index.js';
 import { z } from 'zod';
 import {
   AppError, parseStoredJson, registries, requireSignedIn, type Actor, type Store,
 } from '../../core/server/index.js';
 import { financeOnlyAccount, type AuditSource } from '../../core/shared/index.js';
-import { businessRecords } from '../../lifecycle/server/index.js';
+import { lifecycleForOverview } from '../../lifecycle/server/index.js';
 import { flowKinds, isFlowKind, recordKinds } from '../../flow/shared/index.js';
-import { flowReads, FlowService } from '../../flow/server/index.js';
+import { flowServerForOverview, flowReads } from '../../flow/server/index.js';
 import { flowEntity, flowStatus } from '../../flow/shared/index.js';
 import { recordEntities } from '../../operations/shared/index.js';
 import { operationsForOverview, operationsReads } from '../../operations/server/index.js';
 import { historyRefs } from './history-refs.js';
+
+/** 单据流转交给业务总览的单据读法 */
+type FlowDocuments = ReturnType<typeof flowServerForOverview.documents>;
 
 /** 记录上的修改历史最多列几条（新的在前） */
 const RECORD_HISTORY_LIMIT = 50;
@@ -108,7 +111,7 @@ function relatedEntry(module: string, r: Linkable, direction: string) {
 }
 
 /** 这条记录的版本号；不存在（单据种类和模块对不上也算）报 404 */
-function recordVersion(store: Store, flow: FlowService, module: string, id: number) {
+function recordVersion(store: Store, flow: FlowDocuments, module: string, id: number) {
   const kind = flowKinds.find((k) => k === module);
   if (kind) {
     const doc = flow.get(id);
@@ -116,7 +119,7 @@ function recordVersion(store: Store, flow: FlowService, module: string, id: numb
     return doc.version;
   }
   const entity = recordEntities.find((e) => e === module);
-  const record = entity ? businessRecords(store, entity, [id], true).at(0) : undefined;
+  const record = entity ? lifecycleForOverview.businessRecords(store, entity, [id], true).at(0) : undefined;
   if (!record) throw new AppError('记录不存在。', 404);
   return record.version;
 }
@@ -151,7 +154,7 @@ const parentColumns = [
 ] as const;
 
 /** 单据的上游：它挂着的订单、客户、产品、供应商、库存品、采购单和生产任务 */
-function addUpstream(store: Store, flow: FlowService, id: number, add: (m: string, r: Linkable, direction: string) => void) {
+function addUpstream(store: Store, flow: FlowDocuments, id: number, add: (m: string, r: Linkable, direction: string) => void) {
   const parentRefs = flowReads.parentLinks(store, id);
   const valuesOf = (pick: (r: (typeof parentRefs)[number]) => number | null) => [
     ...new Set(
@@ -165,8 +168,8 @@ function addUpstream(store: Store, flow: FlowService, id: number, add: (m: strin
     parentColumns.map(([column, parent]) => {
       const ids = valuesOf((r) => r[column]);
       const records = parent === 'orders'
-        ? trackOrders(store, sales(store).ordersByIds(ids, true))
-        : businessRecords(store, parent, ids, true);
+        ? salesReads.trackOrders(store, salesReads.records(store).ordersByIds(ids, true))
+        : lifecycleForOverview.businessRecords(store, parent, ids, true);
       return [parent, new Map<number, Linkable>(records.map((r) => [r.id, r]))];
     }),
   );
@@ -183,7 +186,7 @@ function addUpstream(store: Store, flow: FlowService, id: number, add: (m: strin
 }
 
 /** 一张单据挂着的订单：生产任务的几张订单、送货单明细的订单 */
-function documentOrderIds(d: ReturnType<FlowService['list']>[number]) {
+function documentOrderIds(d: ReturnType<FlowDocuments['list']>[number]) {
   if (d.kind === 'task') return d.orderIds;
   if (d.kind === 'delivery') return d.lines.map((l) => l.orderId);
   return [];
@@ -193,14 +196,14 @@ function documentOrderIds(d: ReturnType<FlowService['list']>[number]) {
 export function recordContext(store: Store, module: string, id: number, who: Actor | null | undefined) {
   requireRecordReader(who);
   const recordModule = z.enum(recordKinds).parse(module);
-  const flow = new FlowService(store),
+  const flow = flowServerForOverview.documents(store),
     physical = isFlowKind(recordModule),
     entity = isFlowKind(recordModule) ? flowEntity(recordModule) : module,
     version = recordVersion(store, flow, recordModule, id);
   const { related, add } = relatedList(module, id);
   const orderIds = relatedOrderIds(store, module, id);
   if (module === 'customers' || module === 'products')
-    for (const order of trackOrders(store, sales(store).ordersByIds(orderIds, true))) add('orders', order);
+    for (const order of salesReads.trackOrders(store, salesReads.records(store).ordersByIds(orderIds, true))) add('orders', order);
   const purchases = relatedPurchases(store, module, id, orderIds);
   for (const p of purchases) add('purchases', p);
   const purchaseIds = purchases.map((p) => p.id);
@@ -210,8 +213,8 @@ export function recordContext(store: Store, module: string, id: number, who: Act
   for (const d of docs) add(d.kind, d);
   if (physical) addUpstream(store, flow, id, add);
   // 一个任务/送货单可包含多个订单；完整展示扩展影响，不能隐藏共同引用。
-  const orderRows = sales(store).ordersByIds([...new Set(docs.flatMap(documentOrderIds))], true);
-  const orders = new Map(trackOrders(store, orderRows).map((o) => [o.id, o]));
+  const orderRows = salesReads.records(store).ordersByIds([...new Set(docs.flatMap(documentOrderIds))], true);
+  const orders = new Map(salesReads.trackOrders(store, orderRows).map((o) => [o.id, o]));
   for (const d of docs)
     for (const orderId of documentOrderIds(d)) {
       const order = orders.get(orderId);

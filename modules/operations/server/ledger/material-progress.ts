@@ -1,10 +1,12 @@
-import type { MaterialProgress } from '../../../sales/server/index.js';
+import type { TrackedOrder } from '../../../sales/shared/index.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { purchaseBusinessStatuses } from '../../shared/index.js';
 import { many } from '../../../core/server/index.js';
 
 const CANCELLED: (typeof purchaseBusinessStatuses)[number] = '已取消';
+/** 有采购的订单的订料进度（没采购的 none 不记） */
+type MaterialProgress = Exclude<TrackedOrder['materialProgress'], 'none'>;
 
 /** 每张订单的采购明细里还没到齐的、到过货的行数 */
 const materialRow = z.object({ id: z.number(), open: z.number(), touched: z.number() });

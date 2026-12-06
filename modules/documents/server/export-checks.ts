@@ -1,8 +1,8 @@
 import type { z } from 'zod';
 import type { Actor, Store } from '../../core/server/index.js';
 import { AppError } from '../../core/server/index.js';
-import { FlowService } from '../../flow/server/index.js';
-import { batchNumbers, OrderBatchService } from '../../operations/server/index.js';
+import { flowForDocuments } from '../../flow/server/index.js';
+import { operationsServerForDocuments } from '../../operations/server/index.js';
 import type { DocumentExport, DocumentKind, ExportOptions, documentExportSchema } from '../shared/index.js';
 import type { FormResult, PurchaseRecord } from './forms.js';
 import { DocumentTemplateSettings } from './settings.js';
@@ -41,7 +41,7 @@ export function checkBeforeRender(store: Store, v: ExportRequest, built: Built, 
   if (v.markShipped && built.kind === 'delivery') {
     const status = built.record.status;
     if (status !== 'draft' && status !== 'confirmed') throw new AppError('取消或冲销的送货单不能导出出库。', 409);
-    if (status === 'draft') new FlowService(store).checkShippable(v.id, actor);
+    if (status === 'draft') flowForDocuments.documents(store).checkShippable(v.id, actor);
     built.form.draft = false;
   }
   if (v.templateId && v.templateId !== built.form.templateId) throw new AppError('模板与当前单据类型不一致。');
@@ -91,12 +91,12 @@ export function superseded(
   v: Pick<DocumentExport, 'kind' | 'id' | 'markOrdered' | 'completedAt' | 'members' | 'batchNumber'>,
 ): string | null {
   if (v.kind !== 'purchase' || !v.markOrdered || v.completedAt) return null;
-  const batches = new OrderBatchService(store),
+  const batches = operationsServerForDocuments.batches(store),
     ids = [...new Set((v.members ?? [{ id: v.id }]).map((m) => m.id))],
     owners = [...new Set(ids.map((id) => batches.batchIdOf(id)))],
     taken = owners.filter((o): o is number => o !== null);
   if (!taken.length) return null;
-  const byId = batchNumbers(store, taken);
+  const byId = operationsServerForDocuments.batchNumbers(store, taken);
   const numbers = taken.map((id) => {
     const number = byId.get(id);
     if (number === undefined) throw new Error('订货单 ' + id + ' 里挂着采购单，订货单却读不出来');

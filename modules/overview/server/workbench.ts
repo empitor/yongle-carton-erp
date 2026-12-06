@@ -1,6 +1,6 @@
-import { sales, salesReads, trackOrders } from '../../sales/server/index.js';
+import { salesReads } from '../../sales/server/index.js';
 import { storedData, type Store } from '../../core/server/index.js';
-import { flowReads, FlowService, WarehouseDaily } from '../../flow/server/index.js';
+import { flowServerForOverview, flowReads } from '../../flow/server/index.js';
 import { operationsForOverview, operationsReads } from '../../operations/server/index.js';
 import { dueSegments, sumMoney, type PurchaseView, type StockItemView } from '../../operations/shared/index.js';
 import { type FlowDocView } from '../../flow/shared/index.js';
@@ -17,9 +17,9 @@ import { ordersWithSkipped } from './today-skipped.js';
  * 到货、送货在 SQL 里按状态和这天数，不读表头、不组装明细；生产任务只数没归档、没做完的和其中计划在这天的，不组装视图。
  */
 export function buildWorkbench(store: Store, date: string) {
-  const daily = new WarehouseDaily(store),
+  const daily = flowServerForOverview.daily(store),
     ops = operationsForOverview.stock(store);
-  const tasks = new FlowService(store).openTaskCounts(date);
+  const tasks = flowServerForOverview.documents(store).openTaskCounts(date);
   return {
     date,
     toOrder: operationsReads.countPurchases(store, { status: '待订货', includeArchived: false }),
@@ -295,7 +295,7 @@ function daySchedule({ store, dueArrivals, tasks, deliveryRecords, date }: Sched
       .filter((t) => (t.plannedDate || t.date) === date && t.status === 'confirmed' && t.progress < 100)
       .map((t) => ({
         id: t.id,
-        label: (sales(store).product(t.productId, true)?.name || t.number) + ' ' + t.quantity + ' ' + t.unit,
+        label: (salesReads.records(store).product(t.productId, true)?.name || t.number) + ' ' + t.quantity + ' ' + t.unit,
       })),
     deliveries: deliveryRecords
       .filter((d) => !d.cancelled && (d.plannedDate === date || d.actualDate === date))
@@ -313,7 +313,7 @@ function daySchedule({ store, dueArrivals, tasks, deliveryRecords, date }: Sched
 function todayOrders(store: Store, date: string) {
   const ids = salesReads.todayOrderIds(store, monthStart(date)),
     archived = store.archivedAmong('orders', ids),
-    orders = trackOrders(store, sales(store).ordersByIds(ids, true));
+    orders = salesReads.trackOrders(store, salesReads.records(store).ordersByIds(ids, true));
   return { orders, active: orders.filter((o) => !archived.has(o.id) && deliverableOrder(o)) };
 }
 
@@ -329,8 +329,8 @@ export function buildToday(store: Store, date: string) {
   return storedData.skipUnreadable(store.db, () => todayPage(store, date));
 }
 function todayPage(store: Store, date: string) {
-  const flow = new FlowService(store),
-    daily = new WarehouseDaily(store),
+  const flow = flowServerForOverview.documents(store),
+    daily = flowServerForOverview.daily(store),
     views = operationsForOverview.stock(store).views;
   const { orders, active } = todayOrders(store, date),
     activeIds = active.map((o) => o.id),

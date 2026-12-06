@@ -23,8 +23,8 @@ import AppTopbar from './AppTopbar';
 import { MobileSubNav, MobileTabBar, useMobileTables } from './mobile/MobileNav';
 import { useAppContentStretch } from './mobile/content-stretch';
 import CommandPalette from './CommandPalette';
-import { importForApp } from '../modules/import/web/index';
-import { adminForApp } from '../modules/admin/web/index';
+import { importWebForApp } from '../modules/import/web/index';
+import { adminWebForApp } from '../modules/admin/web/index';
 import {
   AccountManagement,
   AiSettingsHub,
@@ -36,7 +36,7 @@ import {
   OrderImportPage,
 } from './lazy-pages';
 import RecordPages, { isRecordPage } from './RecordPages';
-import { systemForApp } from '../modules/system/web/index';
+import { systemWebForApp } from '../modules/system/web/index';
 import {
   homePage,
   ownHeading,
@@ -92,7 +92,7 @@ function Shell({ auth, actor }: ShellProps) {
   const home = homePage(financeOnly);
   useAppHome(page === home, () => navigate(pageHref(home)));
   // 安卓 App 分享来的文件：这个账号进不了 AI 导入就回绝
-  importForApp.useAppShareAccount(pageAllowed('ai-import', financeOnly));
+  importWebForApp.useAppShareAccount(pageAllowed('ai-import', financeOnly));
   return (
     <div className="shell">
       <aside className={menu ? 'sidebar open' : 'sidebar'}>
@@ -126,7 +126,7 @@ function Shell({ auth, actor }: ShellProps) {
           <MobileSubNav page={page} route={routeKey} navigate={navigate} />
           {/* 服务器升级了、这一页还没刷新时的常驻提示 */}
           <pageRefresh.UpgradeNotice />
-          {superMode && !actor.localAdministrator && <adminForApp.superModeViews.Banner until={actor.superAdminUntil} />}
+          {superMode && !actor.localAdministrator && <adminWebForApp.superModeViews.Banner until={actor.superAdminUntil} />}
           {/* 今日、订单、客户、产品、归档：一直挂着，换页后筛选和归档页选的类型还在 */}
           <RecordPages
             page={page}
@@ -215,6 +215,6 @@ function CurrentPage({
   if (page === 'suppliers' || page === 'purchases' || page === 'warehouse')
     return <OperationsPage key={page + routeKey} mode={page} />;
   if (page === 'production') return <FlowPage key={page + routeKey} mode="task" />;
-  if (page === 'guide') return <systemForApp.GuidePage />;
+  if (page === 'guide') return <systemWebForApp.GuidePage />;
   return null;
 }

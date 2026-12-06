@@ -1,49 +1,25 @@
-// 插座 adminForApp 的验收测试（插座在 modules/admin/web/sockets/admin-for-app.ts）：只经 modules/admin/web/index.ts 拿插座值。
-// “系统维护”窗、超级管理员模式横幅，和本机管理员复制识别文件的请求。渲染加替身 fetch，虚构数据。
+// 插座 adminForApp（服务端，插座在 modules/admin/server/sockets/admin-for-app.ts）：只经 modules/admin/server/index.ts 拿插座值。
+// 数据管理的地址挂在 /api/management 下：不是本机管理员回 403；没给识别导入总入口时识别文件的地址回 503。只用内存库和虚构账号。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createElement as h } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { json, signedIn, stubBrowser } from '../../../../tests/support/browser-fixture.js';
-import { adminForApp } from '../../web/index.js';
+import { Store, localAdministratorActor } from '../../../core/server/index.js';
+import { adminForApp } from '../../server/index.js';
+import { fixedAuth, mountRouter } from '../../../../tests/support/http-fixture.js';
+import { pageActor } from '../../../../tests/support/actor-fixture.js';
 
-const noop = () => {};
+const staff = pageActor({ id: 'admin-staff', name: '虚构业务员', permissions: ['business:edit'], role: 'admin' });
+const local = () =>
+  localAdministratorActor(pageActor({ id: 'admin-local', name: '虚构老板', permissions: ['business:edit'], role: 'super_admin' }));
 
-test('系统维护窗：没开超级管理员模式时要输本人密码', () => {
-  const html = renderToStaticMarkup(
-    h(adminForApp.superModeViews.Panel, {
-      session: { configured: true, csrf: 'csrf-test', actor: { id: 'u1', name: '虚构管理员', permissions: [] } },
-      busy: false,
-      setBusy: noop,
-      changeMode: () => Promise.resolve(),
-      close: noop,
-    }),
-  );
-  assert.match(html, /系统维护/);
-  assert.match(html, /未开启/);
-  assert.match(html, /aria-label="本人密码"/);
-});
-
-test('超级管理员模式横幅：说开着和有效到什么时候', () => {
-  const html = renderToStaticMarkup(h(adminForApp.superModeViews.Banner, { until: Date.UTC(2026, 11, 6, 4, 30) }));
-  assert.match(html, /超级管理员模式已开启/);
-  assert.match(html, /有效至/);
-});
-
-test('复制识别文件：发给数据管理的复制请求，带这份文件', async () => {
-  const browser = stubBrowser((url) =>
-    url.endsWith('/api/auth/state') ? signedIn() : json(200, { results: [{ id: 'w1', success: true, result: { id: 'w2' } }] }),
-  );
+test('数据管理的地址：不是本机管理员回 403，没给识别导入时识别文件的地址回 503', async () => {
+  const store = new Store(':memory:');
+  const asStaff = await mountRouter('/api/management', adminForApp.router(store, fixedAuth(staff)));
+  const asLocal = await mountRouter('/api/management', adminForApp.router(store, fixedAuth(local())));
   try {
-    const done = await adminForApp.admin.forkWorkspace('w1');
-    assert.deepEqual(done.results, [{ id: 'w1', success: true, result: { id: 'w2' } }]);
-    const call = browser.calls.find((c) => c.url === '/api/management/workspaces');
-    assert.equal(call?.init?.method, 'POST');
-    const body = String(call?.init?.body);
-    assert.match(body, /"action":"fork"/);
-    assert.match(body, /"items":\[\{"id":"w1"\}\]/);
-    assert.match(body, /"requestId":"[0-9a-f-]{36}"/);
+    assert.equal((await fetch(asStaff.api + '/management/workspaces')).status, 403);
+    assert.equal((await fetch(asLocal.api + '/management/workspaces')).status, 503);
   } finally {
-    browser.restore();
+    await Promise.all([asStaff.close(), asLocal.close()]);
+    store.close();
   }
 });

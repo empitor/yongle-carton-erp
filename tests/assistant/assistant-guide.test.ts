@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { z } from 'zod';
 import { Store, type Actor } from '../../modules/core/server/index.js';
-import { userManualRouter } from '../../modules/system/server/index.js';
+import { systemForApp } from '../../modules/system/server/index.js';
 import { readManualFor } from '../../modules/system/tests/manual-fixture.js';
 import { financePermissions, isRecord } from '../../modules/core/shared/index.js';
 import { ctxOf } from '../support/assistant-fixture.js';
@@ -167,7 +167,7 @@ test('guide.read：不传章节给目录；标题对不上按关键词找小节�
 });
 
 test('GET /api/guide 拿不到是谁（没接账号）时 401，不给整份手册', async () => {
-  const server = await listen(express().use('/api/guide', userManualRouter(undefined)));
+  const server = await listen(express().use('/api/guide', systemForApp.manualRouter(undefined)));
   try {
     assert.equal((await fetch(server.api + '/guide')).status, 401);
   } finally {

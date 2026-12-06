@@ -60,6 +60,12 @@ test('saveBusinessRecord：经唯一保存入口新建、修改；核对凭证�
     assert.throws(() =>
       salesForAdmin.saveBusinessRecord(base.store, { entity: 'customers', action: 'create', input: { name: '虚构没凭证' } }, { ...reviewed, approval: {} }),
     );
+    const manual = salesForAdmin.saveBusinessRecord(
+      base.store,
+      { entity: 'customers', action: 'create', input: { name: '虚构页面客户' } },
+      { source: 'manual-ui', operatorId: actor.id, actor, superAdminMode: true },
+    );
+    assert.equal(manual.name, '虚构页面客户', '数据管理页面上人改的记成 manual-ui');
   } finally {
     base.store.close();
   }

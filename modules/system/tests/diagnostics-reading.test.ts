@@ -17,12 +17,11 @@ import {
   readRecentProblems,
 } from '../../core/server/index.js';
 import { programSource } from '../server/paths.js';
-import { AuthManager } from '../../accounts/server/index.js';
+import { AuthManager, accountsForApp } from '../../accounts/server/index.js';
 import { RunLog, captureProcessOutput, readRunLog, searchRunLog } from '../server/run-log.js';
 import { readProgramSource, searchProgramSource } from '../server/source-reader.js';
 import { resolveSourcePath } from '../server/source-paths.js';
 import type { SourceScope } from '../server/sockets/system-for-assistant.js';
-import { readLoginRecords } from '../../accounts/server/index.js';
 
 const boss: Actor = pageActor({ id: 'a1', name: '虚构管理员', permissions: [], role: 'super_admin' });
 const clerk: Actor = pageActor({ id: 's1', name: '虚构业务员', permissions: ['business:edit'], role: 'admin' });
@@ -249,7 +248,7 @@ test('每个读取函数交出去的结果里没有机密字段名，也没有�
     run.append('Authorization: Bearer ' + hex64 + '\nsession=' + hex64 + '\npassword: Fictional-pass-1', 'err');
     const results = {
       最近出错: readRecentProblems(problems, boss),
-      登录记录: readLoginRecords(auth.db, boss),
+      登录记录: accountsForApp.loginRecords(auth, boss),
       最近运行日志: readRunLog(run, boss),
       查运行日志: searchRunLog(run, boss, { text: 'session' }),
       搜代码: searchProgramSource(scope, boss, { text: 'const' }),

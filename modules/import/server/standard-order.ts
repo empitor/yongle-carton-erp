@@ -1,4 +1,4 @@
-import { sales } from '../../sales/server/index.js';
+import { salesReads } from '../../sales/server/index.js';
 import type { z } from 'zod';
 import type { Store } from '../../core/server/index.js';
 import { FINISHED_UNIT, fieldNamer, finishedUnit, percentFromTaxRateBp, readTaxRate } from '../../core/shared/index.js';
@@ -92,7 +92,7 @@ function checkExistingProduct(
   customer: { id: number | null; name: string },
   out: Collected,
 ) {
-  const existing = sales(store).product(productId);
+  const existing = salesReads.records(store).product(productId);
   if (!existing) {
     out.issues.push('关联产品不存在');
     return;
@@ -190,7 +190,7 @@ export function standardOrderDraft(store: Store, w: ImportWorkspaceView) {
 /** 投影客户：已有的确认存在，新建的按客户结构校验 */
 function projectCustomer(store: Store, d: OrderDraft, m: Mapping, out: Collected) {
   const id = m?.customer.mode === 'existing' ? m.customer.id : null;
-  const existing = id ? sales(store).customer(id) : undefined;
+  const existing = id ? salesReads.records(store).customer(id) : undefined;
   if (id && !existing) out.issues.push('关联客户不存在');
   const created =
     m?.customer.mode === 'new'

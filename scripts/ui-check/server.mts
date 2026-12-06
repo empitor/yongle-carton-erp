@@ -55,7 +55,7 @@ process.env.PORT = String(port);
 await import('../../server/database.ts');
 const { salesReads, saveBusinessRecord } = await import('../../modules/sales/server/index.ts');
 const { createOrderWorkflowFixture } = await import('../../tests/support/assistant-workflow-fixture.ts');
-const { AuthManager, readLoginRecords } = await import('../../modules/accounts/server/index.ts');
+const { AuthManager, accountsForApp } = await import('../../modules/accounts/server/index.ts');
 const { createApp } = await import('../../server/app.ts');
 const { OperationsService, OrderBatchService } = await import('../../modules/operations/server/index.ts');
 const { FlowService } = await import('../../modules/flow/server/index.ts');
@@ -230,7 +230,7 @@ inbox.ingest({ channel: 'wecom_bot', externalId: 'v4', senderName: '张会计', 
 inbox.ingest({ channel: 'manual', externalId: 'v5', kind: 'text', text: '客户电话：月底对账单已发，请核对。', receivedAt: nowIso(600) });
 // 三家机器人连本机假服务端（modules/inbox/tests/bot-fakes.ts），不会连到真的企业微信、飞书、钉钉；
 // 填 tests/import/bot-fakes-http.ts 里的虚构凭据能看到“已连接”，填别的看“连接被拒绝”。Secret 只在这个临时目录里，不加密
-const { inboxBots, BotSettings } = await import('../../modules/inbox/server/index.ts');
+const { inboxBots, BotSettings } = await import('../../modules/inbox/tests/inbox-support-fixture.ts');
 const { startFakeBots } = await import('../../modules/inbox/tests/bot-fakes.ts');
 const fakeBots = await startFakeBots();
 const botSettings = new BotSettings(join(f.dir, 'bots.sqlite'), { protect: (v) => v, unprotect: (v) => v });
@@ -261,12 +261,12 @@ if (!real) {
 }
 // 出错记录和运行日志放在这个实例的临时目录里；助手的只读工具接法和 server/index.ts 一样
 const { ProblemLog } = await import('../../modules/core/server/index.ts');
-const { RunLog, captureProcessOutput, programSource } = await import('../../modules/system/server/index.ts');
+const { systemForApp } = await import('../../modules/system/server/index.ts');
 const problems = new ProblemLog(join(f.dir, 'logs', 'problems.sqlite'));
 closing.push(() => problems.close(), () => botSettings.close(), () => bots.stop());
-const runLog = new RunLog(join(f.dir, 'logs', 'run.log'));
+const runLog = systemForApp.runLog.capture(join(f.dir, 'logs', 'run.log'));
 // 最后登记、最先放开：关库时的报错照常打到终端，不再往要删的日志里写
-closing.push(captureProcessOutput(runLog));
+closing.push(runLog.stop);
 // 联网替身（只在模型替身实例）：搜索每个词回三条虚构结果（一条网址不是 http 的，来源里不该出现），读网页回一段虚构正文；
 // 各等一会儿，界面上看得到“正在联网搜索：……”
 if (!real) {
@@ -291,8 +291,8 @@ const { AssistantManager } = await import('../../modules/assistant/server/index.
 const promptModules = f.deps.prompts;
 const assistant = new AssistantManager({
   store: f.store, ai: f.settings, prompts: promptModules, imports: f.imports, execution: f.execution, receiptAi,
-  accounts: auth, loginRecords: (who, filter) => readLoginRecords(auth.db, who, filter), bots, deployment: deployment ?? null, problems, runLog,
-  source: programSource(), backup: { dataDir: f.dir, backupRoot }, toolSettingsFile: ':memory:',
+  accounts: auth, loginRecords: (who, filter) => accountsForApp.loginRecords(auth, who, filter), bots, deployment: deployment ?? null, problems, runLog,
+  source: systemForApp.programSource(), backup: { dataDir: f.dir, backupRoot }, toolSettingsFile: ':memory:',
 });
 const app = createApp(f.store, { auth, assistant, imports: f.imports, execution: f.execution, aiSettings: f.settings, problems, promptModules, bots, deployment });
 const smoke = real ? (await import('./real-model.mts')).realSmokeHandler(real, (req) => auth.actor(req), assistant.agent) : null;

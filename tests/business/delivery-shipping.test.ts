@@ -5,7 +5,7 @@ import { trackedOrder } from '../../modules/sales/tests/sales-support-fixture.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { WarehouseDaily } from '../../modules/flow/server/index.js';
+import { WarehouseDaily } from '../../modules/flow/tests/warehouse-daily-fixture.js';
 import { customerSchema, orderSchema } from '../../modules/sales/shared/index.js';
 import { today } from '../../modules/core/shared/index.js';
 import { AUDIT_SOURCE } from '../../modules/core/shared/index.js';

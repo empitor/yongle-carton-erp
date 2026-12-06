@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store, localAdministratorActor, type Actor } from '../../core/server/index.js';
 import { z } from 'zod';
-import { DatabaseMaintenanceService } from '../server/index.js';
+import { DatabaseMaintenanceService } from '../server/database-maintenance.js';
 import { lifecycleReads } from '../shared/index.js';
 import { deletionBusiness } from '../shared/deletion-business.js';
 import { FlowService } from '../../flow/server/index.js';

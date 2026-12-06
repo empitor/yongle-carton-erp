@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { ProblemLog, Store, type Actor, type toolKit } from '../../../core/server/index.js';
-import { RunLog, systemForAssistant } from '../../server/index.js';
+import { systemForAssistant } from '../../server/index.js';
 import { pageActor } from '../../../../tests/support/actor-fixture.js';
 import { readAs } from '../../../../tests/support/read-result.js';
 
@@ -35,9 +35,12 @@ function withScene(work: (read: (name: string, args: unknown, who: Actor | null)
     const root = join(base, 'program');
     mkdirSync(join(root, 'modules/core/server'), { recursive: true });
     writeFileSync(join(root, 'modules/core/server/receive.ts'), '// 虚构\nexport const 到货 = 1;\n// 虚构的出错原话\n');
-    const runLog = new RunLog(join(base, 'run.log'));
-    runLog.append('虚构启动完成\n', 'out');
-    runLog.append('虚构的出错：连不上\n', 'err');
+    // 替身运行日志：工具只读 lines()（运行日志本身怎么记、怎么读回来在 diagnostics-reading.test.ts 测）
+    const logged: { time: string; stream: '输出' | '错误'; text: string }[] = [
+      { time: '2026-12-01T08:00:00.000Z', stream: '输出', text: '虚构启动完成' },
+      { time: '2026-12-01T08:00:01.000Z', stream: '错误', text: '虚构的出错：连不上' },
+    ];
+    const runLog = { lines: () => logged };
     const problems = new ProblemLog();
     const services = { problems, runLog, source: { root, denied: [join(base, 'data')] } };
     work((name, args, who) => {

@@ -11,7 +11,7 @@ import { movementRows } from '../../modules/operations/tests/stock-changes-fixtu
 import { flowActions, flowForAssistant } from '../../modules/flow/server/index.js';
 import { today } from '../../modules/core/shared/index.js';
 import { AUDIT_SOURCE } from '../../modules/core/shared/index.js';
-import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { changeLifecycle } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import type { FlowDocView } from '../../modules/flow/shared/index.js';
 import { AuthManager } from '../../modules/accounts/server/index.js';
 import { startHttp } from '../support/http-fixture.js';

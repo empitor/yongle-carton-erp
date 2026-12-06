@@ -8,13 +8,13 @@ import { all, isServerPath } from '../../../tests/checks/module-refs.js';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { documentCorrections } from '../../flow/server/index.js';
-import { changeLifecycle } from '../../lifecycle/server/index.js';
+import { changeLifecycle } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 import { recordContext } from '../server/record-context.js';
 import { DataManagementService } from '../../admin/tests/admin-services-fixture.js';
 import { localAdministratorActor } from '../../core/server/index.js';
 import { businessBase, manualWrite } from '../../../tests/support/business-base-fixture.js';
 import { managementSchemas } from '../../admin/shared/index.js';
-import { operationsSharedForAssistant } from '../../operations/shared/index.js';
+import { operationsSharedForAdmin } from '../../operations/shared/index.js';
 import { recordStatusActions } from '../../sales/shared/index.js';
 import { overviewSharedForAssistant } from '../shared/index.js';
 import { AUDIT_SOURCE } from '../../core/shared/index.js';
@@ -101,7 +101,7 @@ const dynamicActions: Record<string, string[]> = {
   // 归档 / 恢复（modules/lifecycle/server/lifecycle.ts）
   'input.action': ['archive', 'restore'],
   // 出入库（recordMovement）：手工的 in / out / adjust，到货更正补记的 purchase / out
-  'source.action': [...operationsSharedForAssistant.movementSchema.shape.action.options, 'purchase'],
+  'source.action': [...operationsSharedForAdmin.movementSchema.shape.action.options, 'purchase'],
   // 页面上的客户、产品、订单保存（server/app.ts）
   'command.action': ['create', 'update'],
   // 订单的状态动作（modules/sales/server/order-status.ts）：确认、退回、取消、恢复

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { listen } from '../../../tests/support/http-fixture.js';
 import express from 'express';
 import { z } from 'zod';
-import { AuthManager } from '../../accounts/server/index.js';
+import { AuthManager, accountsForApp } from '../../accounts/server/index.js';
 import {
   type Actor,
   AppError,
@@ -20,7 +20,6 @@ import {
 } from '../server/index.js';
 import { errorReason, problemCategory, stackLines } from '../server/diagnostics/problem-kinds.js';
 import { operationName, routePath } from '../server/diagnostics/operation-names.js';
-import { readLoginRecords } from '../../accounts/server/index.js';
 import { installRequestGuards } from '../../../server/http-guards.js';
 import { apiErrorHandler } from '../../../server/http-errors.js';
 import { createProblemReporter } from '../web/problem-report.js';
@@ -288,7 +287,7 @@ test('登录记录：成功、失败、没有这个账号、被限流（只记�
     await s.send('/auth/setup', { name: '虚构管理员', password: 'Fictional-pass-1' });
     for (let i = 0; i < 7; i++) await s.send('/auth/login', { name: '虚构管理员', password: 'Fictional-wrong-' + i });
     await s.send('/auth/login', { name: 'Fictional-typed-password', password: 'x' });
-    const all = readLoginRecords(auth.db, boss, { limit: 50 });
+    const all = accountsForApp.loginRecords(auth, boss, { limit: 50 });
     const events = all.items.map((i) => i.event).reverse();
     assert.deepEqual(events.slice(0, 6), ['登录成功', ...Array<string>(5).fill('登录失败（密码不对）')]);
     assert.equal(events.filter((e) => e === '登录被限流（输错次数太多）').length, 1);
@@ -296,11 +295,11 @@ test('登录记录：成功、失败、没有这个账号、被限流（只记�
     assert.equal(all.items[0].account, '—');
     const text = JSON.stringify(all);
     assert.ok(!text.includes('Fictional-wrong') && !text.includes('Fictional-typed-password'));
-    assert.equal(readLoginRecords(auth.db, boss, { event: '登录失败' }).total, 6);
-    assert.equal(readLoginRecords(auth.db, boss, { event: '不存在的事件' }).total, 0);
-    assert.equal(readLoginRecords(auth.db, boss, { account: '虚构管理员', event: '成功' }).total, 1);
-    assert.throws(() => readLoginRecords(auth.db, clerk), (e: AppError) => e.status === 403);
-    assert.throws(() => readLoginRecords(auth.db, null), (e: AppError) => e.status === 401);
+    assert.equal(accountsForApp.loginRecords(auth, boss, { event: '登录失败' }).total, 6);
+    assert.equal(accountsForApp.loginRecords(auth, boss, { event: '不存在的事件' }).total, 0);
+    assert.equal(accountsForApp.loginRecords(auth, boss, { account: '虚构管理员', event: '成功' }).total, 1);
+    assert.throws(() => accountsForApp.loginRecords(auth, clerk), (e: AppError) => e.status === 403);
+    assert.throws(() => accountsForApp.loginRecords(auth, null), (e: AppError) => e.status === 401);
   } finally {
     await s.stop();
     auth.close();

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import type { Actor } from '../../core/server/index.js';
-import { changeLifecycle } from '../../lifecycle/server/index.js';
+import { changeLifecycle } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 import { OperationsService } from '../../operations/server/index.js';
 import { orderDashboard } from '../server/dashboard.js';
 import { buildToday } from '../server/workbench.js';

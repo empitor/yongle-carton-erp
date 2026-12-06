@@ -1,5 +1,6 @@
 // 客户产品订单模块主人夹具：向共享测试夹具暴露路由保存函数 manualWrite，并封装订单表的测试写入；
-// 别的模块的测试核对订单明细（order_lines）、读带送货和备料进度的订单（trackedOrder）、直接调订单状态动作（changeOrderStatus）时也经这里，这两样不在出口。
+// 别的模块的测试核对订单明细（order_lines）、读带送货和备料进度的订单（trackedOrder、trackOrders）、直接调订单状态动作（changeOrderStatus）、
+// 直接加删唛头（MarkService）时也经这里，这几样不在出口。
 import type { SQLInputValue } from 'node:sqlite';
 import { z } from 'zod';
 import { many, one, type Store } from '../../core/server/index.js';
@@ -9,8 +10,9 @@ import { rows } from '../schema/rows.js';
 import '../server/index.js';
 
 export { manualWrite } from '../server/save-record.js';
-export { trackedOrder } from '../server/tracked-orders.js';
+export { trackOrders, trackedOrder } from '../server/tracked-orders.js';
 export { changeOrderStatus } from '../server/order-status.js';
+export { MarkService } from '../server/product-marks.js';
 
 /** 模拟只在组装订单时才会发现的坏数据，用来验证查询没有组装无关订单。 */
 export function damageOrderCost(store: Store, id: number) {

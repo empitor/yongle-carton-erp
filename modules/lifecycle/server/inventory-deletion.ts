@@ -1,19 +1,5 @@
-import { AppError, type DeletionGraph, type DeletionRow } from '../../core/server/index.js';
-import type { InventoryEffectInput } from './deletion-summary.js';
-
-type PlannedRow = { table: string; row: DeletionRow };
-type Figures = Omit<InventoryEffectInput, 'module' | 'count' | 'policy' | 'choiceDocs' | 'keptDocs'>;
-
-type InventoryDeletion = {
-  digest(read: DeletionGraph['rows']): unknown[][];
-  figures(input: {
-    table: string;
-    selected: readonly number[];
-    deletions: readonly PlannedRow[];
-    updates: readonly (PlannedRow & { value: Record<string, unknown> })[];
-    graph: Pick<DeletionGraph, 'ids' | 'byId' | 'rows' | 'policy'>;
-  }): Figures & { choiceSources: { kind: string; id: number }[] };
-};
+import { AppError } from '../../core/server/index.js';
+import type { InventoryDeletion } from './sockets/lifecycle-registry.js';
 
 let registered: InventoryDeletion | undefined;
 

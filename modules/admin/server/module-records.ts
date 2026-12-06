@@ -1,8 +1,9 @@
-import { sales, trackOrders } from '../../sales/server/index.js';
+import { salesReads } from '../../sales/server/index.js';
 import type { Store } from '../../core/server/index.js';
-import { batchNumbers, operationsReads } from '../../operations/server/index.js';
-import { flowReads, type FlowService } from '../../flow/server/index.js';
-import { businessRecords } from '../../lifecycle/server/index.js';
+import { operationsForAdmin, operationsReads } from '../../operations/server/index.js';
+import { flowReads } from '../../flow/server/index.js';
+import type { AdminDocuments } from './managed-records.js';
+import { lifecycleForAdmin } from '../../lifecycle/server/index.js';
 import type { FlowDocView, FlowKind } from '../../flow/shared/index.js';
 import type { RecordEntity } from '../../operations/shared/index.js';
 import type { TrackedOrder } from '../../sales/shared/index.js';
@@ -13,16 +14,16 @@ import type { TrackedOrder } from '../../sales/shared/index.js';
  */
 
 export type EntityRecordOf = {
-  [E in RecordEntity]: E extends 'orders' ? TrackedOrder : ReturnType<typeof businessRecords<E>>[number];
+  [E in RecordEntity]: E extends 'orders' ? TrackedOrder : ReturnType<typeof lifecycleForAdmin.businessRecords<E>>[number];
 };
 /** 档案、带进度的订单、采购单、库存品：全部或按编号 */
 export function entityRecords<E extends RecordEntity>(store: Store, entity: E, includeArchived: boolean, ids?: readonly number[]): EntityRecordOf[E][];
 export function entityRecords(store: Store, entity: RecordEntity, includeArchived: boolean, ids?: readonly number[]) {
   if (entity === 'orders') {
-    const orders = ids ? sales(store).ordersByIds(ids, includeArchived) : sales(store).orders(includeArchived);
-    return trackOrders(store, orders);
+    const orders = ids ? salesReads.records(store).ordersByIds(ids, includeArchived) : salesReads.records(store).orders(includeArchived);
+    return salesReads.trackOrders(store, orders);
   }
-  return businessRecords(store, entity, ids, includeArchived);
+  return lifecycleForAdmin.businessRecords(store, entity, ids, includeArchived);
 }
 
 /**
@@ -43,7 +44,7 @@ const named = (records: readonly { id: number; name: string }[]) => new Map(reco
  * 按编号批量读出单据上要补的名称。单据上记了名字的用记的（核对、确认时写下的），没记的（待入库、待送货还没写）
  * 按现在的档案补，和页面详情同一个取法；订货单号、原件文件名给编辑窗显示单号和文件名，不露内部编号。
  */
-function documentNames(flow: FlowService, docs: readonly FlowDocView[]) {
+function documentNames(store: Store, docs: readonly FlowDocView[]) {
   const products = unique(docs.map((d) => (d.kind === 'task' || d.kind === 'production') && !d.productName ? d.productId : undefined)),
     customers = unique(docs.map((d) => (d.kind === 'delivery' && !d.customerName ? d.customerId : undefined))),
     suppliers = unique(docs.map((d) => (d.kind === 'arrival' && !d.supplierName ? d.supplierId : undefined))),
@@ -51,12 +52,12 @@ function documentNames(flow: FlowService, docs: readonly FlowDocView[]) {
     sources = unique(docs.map((d) => (d.kind === 'arrival' ? d.sourceId : undefined))),
     lines = unique(docs.flatMap((d) => (d.kind === 'arrival' ? d.lines.map((l) => l.purchaseLineId) : [])));
   return {
-    products: named(products.length ? sales(flow.store).products(true, products) : []),
-    customers: named(customers.length ? sales(flow.store).customers(true, customers) : []),
-    suppliers: operationsReads.supplierNames(flow.store.db, suppliers),
-    batches: batchNumbers(flow.store, batches),
-    sources: flowReads.sourceFileNames(flow.store, sources),
-    purchaseLines: operationsReads.purchaseLines(flow.store.db, lines),
+    products: named(products.length ? salesReads.records(store).products(true, products) : []),
+    customers: named(customers.length ? salesReads.records(store).customers(true, customers) : []),
+    suppliers: operationsReads.supplierNames(store.db, suppliers),
+    batches: operationsForAdmin.batchNumbers(store, batches),
+    sources: flowReads.sourceFileNames(store, sources),
+    purchaseLines: operationsReads.purchaseLines(store.db, lines),
   };
 }
 /** 一张单据要补的名称：记了的用记的，没记的取档案；取不到的不写 */
@@ -77,8 +78,10 @@ function namesOf(d: FlowDocView, names: ReturnType<typeof documentNames>): Docum
 }
 
 /** 单据：全部或按编号，补上关联的名称 */
-export function namedDocuments<K extends FlowKind>(flow: FlowService, kind: K, includeArchived: boolean, ids?: readonly number[]): NamedDocument<K>[] {
+export function namedDocuments<K extends FlowKind>(
+  store: Store, flow: Pick<AdminDocuments, 'list'>, kind: K, includeArchived: boolean, ids?: readonly number[],
+): NamedDocument<K>[] {
   const docs = flow.list(kind, includeArchived, undefined, ids);
-  const names = documentNames(flow, docs);
+  const names = documentNames(store, docs);
   return docs.map((d) => ({ ...d, ...namesOf(d, names) }));
 }

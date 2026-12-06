@@ -8,14 +8,14 @@ import { productPricePatch } from '../../sales/shared/index.js';
 import { isRecord, today } from '../../core/shared/index.js';
 import { dataManagementTemplate, managementSchemas } from '../shared/index.js';
 import { audit, viaEntry } from '../../core/server/index.js';
-import { archivedOrConflict, changeLifecycle } from '../../lifecycle/server/index.js';
-import { OperationsService } from '../../operations/server/index.js';
-import { FlowService, archiveFlowDocuments } from '../../flow/server/index.js';
+import { lifecycleForAdmin } from '../../lifecycle/server/index.js';
+import { operationsForAdmin } from '../../operations/server/index.js';
+import { flowForAdmin } from '../../flow/server/index.js';
 import { AppError, failureMessage } from '../../core/server/index.js';
 import { inSavepoint, operationRequest, replayRequest, saveRequest } from '../../core/server/index.js';
 import { orderLinesPriceEdit, readableIssues, wholeRecordWithout } from './record-edit-rules.js';
 import {
-  ManagedRecords, isFlowModule, type Listed, type ListPage, type ListQuery, type ManagedModule, type Selected,
+  ManagedRecords, isFlowModule, type AdminDocuments, type AdminEntries, type Listed, type ListPage, type ListQuery, type ManagedModule, type Selected,
 } from './managed-records.js';
 import { ManagedSaves, type Origin } from './managed-save.js';
 import { assistantCommand, convertedPatches, convertsDimensions } from './dimension-conversion.js';
@@ -61,22 +61,22 @@ type ArchiveBody = { action: 'archive' | 'restore'; acknowledged: true; items: {
  * 数据管理命令和助手的归档、恢复（records.propose_lifecycle）共用
  */
 export function archiveRecords(store: Store, module: ManagedModule, body: ArchiveBody, actor: Actor) {
-  return archivedOrConflict(
-    isFlowModule(module) ? archiveFlowDocuments(new FlowService(store), body, actor) : changeLifecycle(store, module, body, actor),
+  return lifecycleForAdmin.archivedOrConflict(
+    isFlowModule(module) ? flowForAdmin.archiveFlowDocuments(store, body, actor) : lifecycleForAdmin.changeLifecycle(store, module, body, actor),
   );
 }
 
 export class DataManagementService {
-  readonly ops: OperationsService;
-  readonly flow: FlowService;
+  readonly ops: AdminEntries;
+  readonly flow: AdminDocuments;
   /** 数据管理和助手共用的记录读取入口。 */
   readonly records: ManagedRecords;
   /** 保存一条（各模块自己的保存服务） */
   readonly saves: ManagedSaves;
   constructor(readonly store: Store) {
-    this.ops = new OperationsService(store);
-    this.flow = new FlowService(store);
-    this.records = new ManagedRecords(store, this.ops, this.flow);
+    this.ops = operationsForAdmin.entries(store);
+    this.flow = flowForAdmin.documents(store);
+    this.records = new ManagedRecords(store, operationsForAdmin.stock(store), this.flow);
     this.saves = new ManagedSaves(store, this.ops, this.flow);
   }
   /**

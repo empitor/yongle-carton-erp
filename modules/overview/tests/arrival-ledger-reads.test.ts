@@ -3,7 +3,7 @@
 // 期望值都按下面的虚构数据手算写死。内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WarehouseDaily } from '../../flow/server/index.js';
+import { WarehouseDaily } from '../../flow/tests/warehouse-daily-fixture.js';
 import { buildDashboard } from '../server/dashboard.js';
 import { relatedBusiness } from '../server/related-business.js';
 import type { WarehouseDailyResult } from '../../flow/shared/index.js';

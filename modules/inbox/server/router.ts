@@ -2,31 +2,19 @@ import { Router, type Request } from 'express';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Store } from '../../core/server/index.js';
-import type { RequestAuth } from '../../core/server/index.js';
 import { AppError, route } from '../../core/server/index.js';
 import { audit, requirePermission, requireSuperAdminAccount, requireSuperModeFor } from '../../core/server/index.js';
 import { INBOX_MAX_FILE, botChannels, inboxFilterSchema, inboxStatusSchema, inboxTextSchema, type InboxApi } from '../shared/index.js';
-import { InboxService, type InboxImportUpload } from './service.js';
-import type { InboxAccounts, InboxImportLinks, InboxOrderTarget } from './sockets/inbox-needs.js';
+import { InboxService } from './service.js';
+import type { InboxRouterDeps as Deps } from './sockets/inbox-for-app.js';
 import { inboxChannelList, type BotManager } from './bots/manager.js';
 
 /*
  * 收件箱的地址（挂在 /api/inbox 下，接口表 modules/inbox/shared/inbox-api.ts）。
  * 下载原件按文件（on.file）、上传文件按原始字节（on.upload，先认人再读正文）注册。
  */
-/**
- * 装配传进来的东西（收件箱不引识别导入、订单模块）：records 是导入记录的读法，必须给；
- * 上传（转入 AI 导入）、机器人、订单的新建没给时，对应的地址回 503。
- */
-type InboxRouterDeps = {
-  records: InboxImportLinks;
-  /** 账号的读法：处理人的编号换成名字（账号模块的出口给） */
-  accounts: InboxAccounts;
-  auth?: RequestAuth;
-  imports?: InboxImportUpload;
-  bots?: BotManager;
-  orders?: InboxOrderTarget;
-};
+/** 装配传进来的东西（插座 inboxForApp 写的，收件箱不引识别导入、订单、账号模块） */
+type InboxRouterDeps = Deps<BotManager>;
 type InboxRoutes = InboxRouterDeps & {
   router: Router;
   on: ReturnType<typeof route<InboxApi>>;

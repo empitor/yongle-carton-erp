@@ -12,13 +12,13 @@ import {
   AppError,
 } from '../../modules/core/server/index.js';
 import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
-import { MarkService, sales } from '../../modules/sales/server/index.js';
-import { customerSiteRows, markFileRows, orderLineRows } from '../../modules/sales/tests/sales-support-fixture.js';
+import { sales } from '../../modules/sales/server/index.js';
+import { customerSiteRows, markFileRows, orderLineRows, MarkService } from '../../modules/sales/tests/sales-support-fixture.js';
 import { batchRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { flowDocumentRows } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { inboxItemRows } from '../../modules/inbox/tests/inbox-support-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
-import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { OrderBatchService } from '../../modules/operations/server/index.js';
 import { InboxService } from '../../modules/inbox/server/index.js';
 import { ImportManager } from '../../modules/import/server/index.js';

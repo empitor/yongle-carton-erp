@@ -1,18 +1,7 @@
 import type { Store } from '../../core/server/index.js';
-import { AppError, type registerRecordKinds } from '../../core/server/index.js';
+import { AppError } from '../../core/server/index.js';
 import type { BusinessRecordOf, RecordEntity } from '../shared/record-types.js';
-
-/** 往基础登记时写的模块名（和登记删除规则、记录种类同一种） */
-export type ModuleName = Parameters<typeof registerRecordKinds>[0];
-
-export type { BusinessRecordOf } from '../shared/record-types.js';
-
-/** 一类记录怎么读：给了编号只读这几条，没给读全部 */
-export type RecordReader<E extends RecordEntity> = (
-  store: Store,
-  includeArchived: boolean,
-  ids?: readonly number[],
-) => BusinessRecordOf[E][];
+import type { ModuleName, RecordReader } from './sockets/lifecycle-registry.js';
 
 /** 各类记录的读法：由记录的主人加载时登记（各自的 deletion.ts），这里不引业务模块；没登记的两项都空着 */
 const readers: { [E in RecordEntity]: { module?: ModuleName; read?: RecordReader<E> } } = {

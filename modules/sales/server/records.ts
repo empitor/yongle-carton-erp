@@ -8,7 +8,7 @@ import { orderViews, saveOrder } from './orders.js';
 import { assertNewProductAllowed } from './duplicate-records.js';
 import { moveProductsWithOrder, productsOnlyInOrder, saveProductRecord } from './products.js';
 import { existingRecord, given, readBack } from './record-fields.js';
-import type { OrderEditCheck } from './registry.js';
+import type { OrderEditCheck } from './sockets/sales-registry.js';
 
 /** 客户：库里的一行 → 接口里的客户档案 */
 const customerView = (r: Rows['customers'], sites: CustomerSite[] = []): Customer => ({

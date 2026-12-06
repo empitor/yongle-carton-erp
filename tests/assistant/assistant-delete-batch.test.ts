@@ -12,7 +12,7 @@ import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
 import { flowDocumentExists } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { lifecycleReads } from '../../modules/lifecycle/shared/index.js';
-import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { customerSchema } from '../../modules/sales/shared/index.js';
 import { today } from '../../modules/core/shared/index.js';
 import { createElement } from 'react';

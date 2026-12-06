@@ -4,7 +4,7 @@ import { Combobox } from '../../core/web/index';
 import { EditorFooter, FormField, FormMessage, FormSection } from '../../core/web/index';
 import { useAction, useAuthState, useLoad } from '../../core/web/index';
 import { fieldRegistry, today } from '../../core/shared/index';
-import { operationsSharedForAssistant } from '../shared/index.js';
+import { operationsSharedForAdmin } from '../shared/index.js';
 import '../../sales/shared/index.js';
 import { readCatalog } from './lookups-api';
 import { moveStock } from './stock-api';
@@ -12,7 +12,7 @@ import type { OperationsParts } from './sockets/operations-parts';
 
 const FORM_ID = 'stock-movement-form';
 /** 操作类型：手动入库、手动出库、盘点调整（和服务端出入库规则同一组取值） */
-type MoveAction = (typeof operationsSharedForAssistant.movementSchema.shape.action.options)[number];
+type MoveAction = (typeof operationsSharedForAdmin.movementSchema.shape.action.options)[number];
 
 type Props = ComponentProps<OperationsParts['MovementDialog']>;
 
@@ -58,7 +58,7 @@ function MovementQuantityFields({ field, unit }: { field: ReturnType<typeof useM
           aria-label="操作类型"
           value={action}
           onChange={(e) => {
-            const picked = operationsSharedForAssistant.movementSchema.shape.action.safeParse(e.target.value);
+            const picked = operationsSharedForAdmin.movementSchema.shape.action.safeParse(e.target.value);
             if (picked.success) setAction(picked.data);
           }}
         >

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { OrderBatchService } from '../../modules/operations/server/index.js';
-import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 // 删订单要识别导入配合（给导入记录打标记），加载时登记
 import '../../modules/import/server/index.js';
 import { actor, superActor } from '../support/actor-fixture.js';

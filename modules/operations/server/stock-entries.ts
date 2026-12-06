@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { sales } from '../../sales/server/index.js';
+import { salesReads } from '../../sales/server/index.js';
 import { RAW_UNIT, UNITS_PER_QUANTITY, quantityUnits, quantityString, today } from '../../core/shared/index.js';
 import type { Actor, Store } from '../../core/server/index.js';
 import { AppError, inSavepoint, onceByRequest, operationRequest, audit, isSuperMode, requirePermission } from '../../core/server/index.js';
-import { MAX_STOCK_UNITS, operationsSharedForAssistant, movementSource, purchaseStatusRules, purchaseViewSchema, stockItemViewSchema, type StockItemBaseView } from '../shared/index.js';
+import { MAX_STOCK_UNITS, operationsSharedForAdmin, movementSource, purchaseStatusRules, purchaseViewSchema, stockItemViewSchema, type StockItemBaseView } from '../shared/index.js';
 import { recordStatusActionNames, recordStatusInputSchema, type RecordStatusAction } from '../../sales/shared/index.js';
 import type { OrderBatchService } from './batches/batches.js';
 import { insertMovement, touchStockItems } from './ledger/ledger.js';
@@ -102,7 +102,7 @@ export class StockEntries {
    */
   move(id: number, raw: unknown, who: Actor | null | undefined) {
     const actor = requirePermission(who, 'business:edit'),
-      v = operationsSharedForAssistant.movementSchema.parse(raw);
+      v = operationsSharedForAdmin.movementSchema.parse(raw);
     return onceByRequest(this.store, operationRequest('movement', v.requestId, actor, { id, ...v }), () => {
       requireFlowHooks();
       const movementId = this.writeMovement(id, v, actor);
@@ -155,13 +155,13 @@ export class StockEntries {
     return id;
   }
   /** 手工入库、出库、盘点：核对库存品、版本、关联订单、数量和日期，再记流水。 */
-  private writeMovement(id: number, v: z.output<typeof operationsSharedForAssistant.movementSchema>, who: Actor | null | undefined) {
+  private writeMovement(id: number, v: z.output<typeof operationsSharedForAdmin.movementSchema>, who: Actor | null | undefined) {
     const actor = businessActor(who);
     const item = this.repo.items(false, id)[0];
     if (!item) throw new AppError('库存品不存在或已归档。', 404);
     if (item.version !== v.expectedVersion)
       throw new AppError('库存已变化，请刷新数量后重新确认。', 409);
-    if (v.customerOrderId && !sales(this.store).order(v.customerOrderId, isSuperMode(actor)))
+    if (v.customerOrderId && !salesReads.records(this.store).order(v.customerOrderId, isSuperMode(actor)))
       throw new AppError('关联订单不存在或已归档。');
     const qty = quantityUnits(v.quantity);
     if (v.action !== 'adjust' && qty <= 0) throw new AppError('出入库数量必须大于零。');

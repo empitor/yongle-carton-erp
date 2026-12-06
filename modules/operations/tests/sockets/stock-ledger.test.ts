@@ -79,7 +79,7 @@ test('流水改挂、留修订、解除采购明细关联、重算结余', () =>
     sourceKind: 'manual', sourceId: null, date: '2026-10-11', notes: '虚构盘点', actor,
   });
   const revisions = () =>
-    w.db.prepare('SELECT movement_id AS id,reason FROM stock_movement_revisions ORDER BY id').all().map((r) => ({ ...r }));
+    w.db.prepare('SELECT movement_id AS id,reason FROM stock_movement_revisions ORDER BY rowid').all().map((r) => ({ ...r }));
   ledger.recordMovementRevision(w.f.store, actor, '虚构改原因', { id: counted, item_id: w.f.raw.id, notes: '虚构盘点' }, null);
   assert.deepEqual(revisions(), [{ id: counted, reason: '虚构改原因' }]);
   ledger.detachPurchaseLineMovements(w.f.store, w.lineId, actor);

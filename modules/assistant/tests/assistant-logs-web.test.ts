@@ -9,10 +9,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store, ProblemLog, type Actor } from '../../core/server/index.js';
-import { AuthManager } from '../../accounts/server/index.js';
-import { RunLog } from '../../system/server/index.js';
+import { AuthManager, accountsForApp } from '../../accounts/server/index.js';
+import { RunLog } from '../../system/tests/system-support-fixture.js';
 import { ctxOf, systemDeps, toolsOf } from '../../../tests/support/assistant-fixture.js';
-import { readLoginRecords } from '../../accounts/server/index.js';
 import { AssistantToolRegistry } from '../server/tool-registry.js';
 import { systemStatus } from '../server/tools/system.js';
 import type { ToolContext, ToolServices } from '../server/tools/context.js';
@@ -106,7 +105,7 @@ test('accounts.events（tools/admin-view.ts）：登录记录只给超级管理�
   const store = new Store(':memory:');
   try {
     auth.event(null, 'login-failed-unknown');
-    const call = directReader(store, { loginRecords: (who, filter) => readLoginRecords(auth.db, who, filter) });
+    const call = directReader(store, { loginRecords: (who, filter) => accountsForApp.loginRecords(auth, who, filter) });
     const r = readAs(call('accounts.events', {}, boss), { 列表: z.array(z.looseObject({ 事件: z.string() })) });
     assert.equal(r.共, 1);
     assert.match(r.列表[0].事件, /登录失败/);
@@ -167,7 +166,7 @@ test('机密一律不返回：每个排查工具（和系统状态、联网）�
       problems,
       runLog,
       source: scope,
-      loginRecords: (who, filter) => readLoginRecords(auth.db, who, filter),
+      loginRecords: (who, filter) => accountsForApp.loginRecords(auth, who, filter),
       ai: settings,
       registry,
       accounts: { listAccounts: () => [{ id: '1', name: '虚构', level: 'admin', disabled: false }] },

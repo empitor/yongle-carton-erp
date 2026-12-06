@@ -3,29 +3,24 @@ import { Store, defaultDbPath, type Deployment } from '../modules/core/server/in
 import { createApp } from './app.js';
 import { acquireLock } from '../modules/core/server/index.js';
 import { ProblemLog, defaultProblemLogPath } from '../modules/core/server/index.js';
-import { RunLog, captureProcessOutput, defaultRunLogPath, programSource } from '../modules/system/server/index.js';
-import { AiSettingsManager } from '../modules/ai/server/index.js';
+import { systemForApp } from '../modules/system/server/index.js';
+import { aiForApp } from '../modules/ai/server/index.js';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { SchemaError, VersionedSqliteError, precheckVersionedSqlite, scheduleDailyBackup } from '../modules/core/server/index.js';
 import { writeSync } from 'node:fs';
 import { purgeOperationRequests, scheduleDailyCleanup } from '../modules/core/server/index.js';
-import { defaultAiSettingsPath } from '../modules/ai/server/index.js';
-import { ImportExecutionService, ImportManager, defaultWorkspaceDirectory } from '../modules/import/server/index.js';
+import { importForApp } from '../modules/import/server/index.js';
 import { backupDirectory, credentialProtection } from '../modules/core/server/index.js';
-import { AuthManager, defaultAccountPath, readLoginRecords } from '../modules/accounts/server/index.js';
+import { accountsForApp } from '../modules/accounts/server/index.js';
 import { AI_HTTP_TIMEOUT_MS } from '../modules/ai/shared/index.js';
 import { DAY_MS, errorMessage } from '../modules/core/shared/index.js';
-import { defaultPromptSettingsPath } from '../modules/ai/server/index.js';
-import { promptPresets } from '../modules/ai/server/index.js';
-import { ReceiptAi } from '../modules/import/server/index.js';
-import { defaultAssistantToolsPath } from '../modules/assistant/server/index.js';
-import { AssistantManager } from '../modules/assistant/server/index.js';
+import { assistantForApp } from '../modules/assistant/server/index.js';
 import { createRuntimeControl } from '../scripts/runtime-control.mjs';
 import { createServer, type Server } from 'node:http';
-import { BotSettings, defaultBotSettingsPath, inboxBots, purgeOldInbox } from '../modules/inbox/server/index.js';
+import { inboxForApp } from '../modules/inbox/server/index.js';
 import { backupExtraFiles } from './backup-extras.js';
 import { readDeployment } from '../modules/core/server/index.js';
-import { checkDocumentFonts, purgeExportFiles } from '../modules/documents/server/index.js';
+import { documentsForApp } from '../modules/documents/server/index.js';
 import { DEFAULT_PORT } from './local-service.js';
 
 /**
@@ -60,25 +55,25 @@ function opening<T>(open: () => T): T {
 }
 
 /** 按真实目录打开各个库和服务；助手要用的一次给全 */
-function openServices(deployment: Deployment | undefined, runLog: RunLog) {
+function openServices(deployment: Deployment | undefined, runLog: ReturnType<(typeof systemForApp)['runLog']['capture']>) {
   // 配置库一定会被拒的（比程序新、上次升级没做完、不是数据库），在建业务库之前就拒绝，不留下一个新建的空业务库
   opening(() => precheckVersionedSqlite());
   const store = opening(() => new Store());
   const problems = opening(() => new ProblemLog(defaultProblemLogPath()));
   const auth = opening(
-    () => new AuthManager(defaultAccountPath(), Date.now, { localAdministration: true, deployment }),
+    () => accountsForApp.open(accountsForApp.defaultPath(), { localAdministration: true, deployment }),
   );
-  const aiSettings = new AiSettingsManager({ file: defaultAiSettingsPath() });
+  const aiSettings = aiForApp.settings.open(aiForApp.settings.defaultPath());
   const aiWarning = deployment && aiSettings.credentialWarning();
   if (aiWarning) console.warn(aiWarning);
   // 默认提示词由用它的模块提供：订单、送货单识别在识别导入，助手的人设在助手。
   // 这一张表交给识别导入、到货识别、助手和提示词设置页（server/app.ts），各处用的是同一个管理器
   const promptManagers = opening(() =>
-    promptPresets.openAll(dirname(defaultPromptSettingsPath())),
+    aiForApp.prompts.openAll(aiForApp.prompts.defaultDirectory()),
   );
-  const receiptAi = new ReceiptAi(store, aiSettings, promptManagers['supplier-delivery']);
-  const imports = opening(() => new ImportManager({
-    directory: defaultWorkspaceDirectory(),
+  const receiptAi = importForApp.receiptAi(store, aiSettings, promptManagers['supplier-delivery']);
+  const imports = opening(() => importForApp.open({
+    directory: importForApp.defaultDirectory(),
     // 原件归档跟随业务库目录：服务器上程序目录只读，数据在 DB_PATH 所在目录，备份也按这个目录打包。
     archiveDirectory: join(dirname(defaultDbPath), 'import-archive'),
     settings: aiSettings,
@@ -86,14 +81,14 @@ function openServices(deployment: Deployment | undefined, runLog: RunLog) {
     store,
     receiptAi,
   }));
-  const execution = new ImportExecutionService(store, imports);
-  const botSettings = opening(() => new BotSettings(defaultBotSettingsPath()));
+  const execution = importForApp.execution(store, imports);
+  const botSettings = opening(() => inboxForApp.bots.openSettings(inboxForApp.bots.defaultSettingsPath()));
   const botWarning = deployment && botSettings.credentialWarning();
   if (botWarning) console.warn(botWarning);
-  const bots = inboxBots(store, botSettings);
+  const bots = inboxForApp.bots.connect(store, botSettings);
   const assistant = opening(
     () =>
-      new AssistantManager({
+      assistantForApp.open({
         store,
         ai: aiSettings,
         prompts: promptManagers,
@@ -101,15 +96,15 @@ function openServices(deployment: Deployment | undefined, runLog: RunLog) {
         execution,
         receiptAi,
         accounts: auth,
-        loginRecords: (who, filter) => readLoginRecords(auth.db, who, filter),
+        loginRecords: (who, filter) => accountsForApp.loginRecords(auth, who, filter),
         bots,
         deployment: deployment ?? null,
         problems,
         runLog,
-        source: programSource(),
+        source: systemForApp.programSource(),
         // 助手做的完整备份和每日自动备份同一份目录和附带的配置文件
         backup: { dataDir: dirname(defaultDbPath), backupRoot: backupDirectory(), extraFiles: backupExtraFiles() },
-        toolSettingsFile: defaultAssistantToolsPath(),
+        toolSettingsFile: assistantForApp.toolSettingsPath(),
       }),
   );
   return { store, problems, auth, aiSettings, promptManagers, assistant, imports, execution, botSettings, bots };
@@ -118,7 +113,7 @@ type Services = ReturnType<typeof openServices>;
 type Listener = { server: Server; port: number };
 
 /** 每日清理和定期整理查询统计；返回停掉它们的办法 */
-function scheduleUpkeep(store: Store, assistant: AssistantManager) {
+function scheduleUpkeep(store: Store, assistant: ReturnType<(typeof assistantForApp)['open']>) {
   // 每日清理（启动五分钟后第一次，之后每小时看一次、满 24 小时再清，本机每天关机也能跑到）：
   // 清过期的防重复提交记录、导出文件内容（导出记录本身留着）和没转成单据的收件箱消息，保留天数是各清理函数自己的常量
   // OPERATION_REQUEST_KEEP_DAYS、EXPORT_FILE_KEEP_DAYS、INBOX_KEEP_DAYS；已删账号在助手里的对话、附件、记忆、设置；
@@ -126,8 +121,8 @@ function scheduleUpkeep(store: Store, assistant: AssistantManager) {
   // 库正开着事务时整轮跳过，下个小时再看
   const stopCleanup = scheduleDailyCleanup(store, [
     { name: '过期的防重复提交记录', run: () => purgeOperationRequests(store) },
-    { name: '过期的导出文件内容', run: () => purgeExportFiles(store) },
-    { name: '过期的收件箱消息', run: () => purgeOldInbox(store) },
+    { name: '过期的导出文件内容', run: () => documentsForApp.purgeExportFiles(store) },
+    { name: '过期的收件箱消息', run: () => inboxForApp.purgeOld(store) },
     { name: '已删账号的助手数据', run: () => assistant.purgeRemovedAccounts(), unit: '个账号' },
     { name: '业务库还给磁盘的空间', run: () => store.reclaimSpace(), unit: '页' },
   ]);
@@ -185,15 +180,14 @@ async function listenAll(listeners: Listener[]) {
 
 async function startServer() {
   credentialProtection.initialize();
-  checkDocumentFonts();
+  documentsForApp.checkFonts();
   const port = Number(process.env.PORT || DEFAULT_PORT);
   const deployment = readDeployment(process.env, port);
   checkBackupCopyDir(deployment);
   const unlock = acquireLock(defaultDbPath);
   process.on('exit', unlock);
   // 运行日志：从这里起服务的输出和报错都另存一份到 logs/run.log，助手和管理员排查时看
-  const runLog = new RunLog(defaultRunLogPath());
-  captureProcessOutput(runLog);
+  const runLog = systemForApp.runLog.capture(systemForApp.runLog.defaultPath());
   const services = openServices(deployment, runLog);
   const { assistant, bots } = services;
   const app = createApp(services.store, {

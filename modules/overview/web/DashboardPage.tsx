@@ -4,7 +4,7 @@ import { Segmented, DateFilter, FormMessage, Loading, useBusinessRevision, useLo
 import { loadDashboard } from './overview-api';
 import TodayQueue from './TodayQueue';
 import BusinessOverview from './BusinessOverview';
-import { salesForOverview } from '../../sales/web/index';
+import { salesWebForOverview } from '../../sales/web/index';
 
 const views = ['todo', 'overview'] as const;
 type View = (typeof views)[number];
@@ -46,7 +46,7 @@ export default function DashboardPage() {
 /** 经营概况的统计日期和数据：日期默认按地址（没写就是最近两个月），业务数据变了重读。 */
 function OverviewSection() {
   const [range, setRange] = useState(() => {
-    const f = salesForOverview.readListFilters();
+    const f = salesWebForOverview.readListFilters();
     return { preset: f.preset, start: f.start, end: f.end, customerId: f.customerId };
   });
   const [revision] = useBusinessRevision();

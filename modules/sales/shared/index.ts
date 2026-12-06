@@ -20,7 +20,6 @@ export { orderStatusRules, recordStatusActionNames, recordStatusActions, recordS
 export type { RecordStatusAction } from './record-status.js';
 export type { Listed, ProductDetailRecord, RecordsApi } from './records-api.js';
 export { customerQuerySchema, orderQuerySchema, productQuerySchema } from './record-queries.js';
-export { orderMatches } from './order-filter.js';
 export { markRemoveSchema, markSourceKinds, markUpdateSchema } from './mark-inputs.js';
 export type { MarksApi } from './mark-api.js';
 export { salesSharedForImport } from './sales-shared-for-import.js';

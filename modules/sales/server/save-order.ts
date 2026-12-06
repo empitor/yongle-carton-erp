@@ -1,8 +1,9 @@
 import { derivedOrderStatuses, orderSchema, type Order, type OrderInput } from '../shared/index.js';
 import { AppError, ConflictError, InputError, audit, inSavepoint, isLocalAdministrator, notFound, type Actor, type Store } from '../../core/server/index.js';
-import { TakenSnapshot } from '../../lifecycle/server/index.js';
+import { lifecycleForSales } from '../../lifecycle/server/index.js';
 import { carryOrderProducts, sales, writeOrder } from './records.js';
-import { requireFlowHooks, requireOperationsHooks, type FlowSalesHooks } from './registry.js';
+import { requireFlowHooks, requireOperationsHooks } from './registry.js';
+import type { FlowSalesHooks } from './sockets/sales-registry.js';
 import { ORDER_NOT_FOUND, requireTrackedOrder, trackOrders } from './tracked-orders.js';
 
 type OrderEdit = { id: number; version: number; includeArchived?: boolean; actor?: Actor };
@@ -50,7 +51,7 @@ function saveMaintenanceOrder(store: Store, input: OrderInput, edit: OrderEdit, 
   // 会连带才在改之前拍整库快照，连带删除整张送货单也用这一份；只改备注、数量这些不碰单据的不拍（一年量的库要拷一两秒）。
   const checkEdit = flow.orderEditGuard(store, before, 'maintenance');
   const plan = flow.planOrderEdit(store, before, input);
-  const snapshot = plan.touchesDocuments ? TakenSnapshot.take(store, 'order-maintenance-edit') : undefined;
+  const snapshot = plan.touchesDocuments ? lifecycleForSales.takeSnapshot(store, 'order-maintenance-edit') : undefined;
   return inSavepoint(store.db, () => {
     if (snapshot) plan.apply(actor, snapshot);
     carryProducts(store, before, input, actor, true);

@@ -4,11 +4,11 @@ import { ChevronDown, Database, Lock, LogOut, ShieldCheck, Wrench } from 'lucide
 import { accountLevelNames, errorMessage, superAdminAccount } from '../modules/core/shared/index';
 import { ManagementDialog, BusinessSlots } from '../modules/core/web/index';
 import { useAuthState, type AuthState } from '../modules/core/web/index';
-import { accountsForApp } from '../modules/accounts/web/index';
+import { accountsWebForApp } from '../modules/accounts/web/index';
 import ChangePasswordForm from './ChangePasswordForm';
 import { useBackLayer, useIsPhone } from '../modules/core/web/index';
 import { EditorFooter, FormMessage } from '../modules/core/web/index';
-import { adminForApp } from '../modules/admin/web/index';
+import { adminWebForApp } from '../modules/admin/web/index';
 import ThemeChoices from './ThemeChoices';
 import { listen, MenuItem, notify } from '../modules/core/web/index';
 
@@ -41,7 +41,7 @@ export default function AuthPanel() {
     setBusy(true);
     setError('');
     try {
-      await accountsForApp.signOut();
+      await accountsWebForApp.signOut();
     } catch (failure) {
       setError(errorMessage(failure));
       setBusy(false);
@@ -81,11 +81,11 @@ export default function AuthPanel() {
       {dialog === 'password' && <PasswordDialog name={actor.name} close={() => setDialog(null)} />}
       {dialog === 'maintenance' && (
         // 系统维护窗口自带外壳和底栏（只有超级管理员模式这一件事）
-        <adminForApp.superModeViews.Panel
+        <adminWebForApp.superModeViews.Panel
           session={session}
           busy={busy}
           setBusy={setBusy}
-          changeMode={accountsForApp.changeSuperMode}
+          changeMode={accountsWebForApp.changeSuperMode}
           close={() => setDialog(null)}
         />
       )}

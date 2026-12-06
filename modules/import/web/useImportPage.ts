@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { errorMessage, pageParams } from '../../core/shared/index';
 import { NO_KEY } from './ImportDialog';
 import { fileMode, modeLabels, type FileMode } from './fileStatus';
-import type { FileItem } from './sockets/import-for-app';
+import type { FileItem } from './sockets/import-web-for-app';
 import { recognizableOrders } from './page-state';
 import type { useOrderWorkspace } from './useOrderWorkspace';
 

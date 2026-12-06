@@ -1,5 +1,5 @@
 import { registries } from '../../core/server/index.js';
-import { addCustomerSites } from '../../sales/schema/index.js';
+import { salesSchemaForFlow } from '../../sales/schema/index.js';
 
 registries.schemaDefinitions.register('单据流转', { steps: [{
   version: 25,
@@ -10,7 +10,7 @@ registries.schemaDefinitions.register('单据流转', { steps: [{
       SELECT id, number, created_at, document
       FROM flow_documents
       WHERE kind='delivery' AND status='draft' AND json_extract(document,'$.siteId') IS NULL;`);
-    addCustomerSites(db);
+    salesSchemaForFlow.addCustomerSites(db);
     db.exec(`UPDATE flow_documents SET document=json_set(document,'$.siteId',p.site_id,'$.siteName',p.site_name)
       FROM pending_delivery_site_links p WHERE flow_documents.id=p.id;
       DROP TABLE pending_delivery_site_links;

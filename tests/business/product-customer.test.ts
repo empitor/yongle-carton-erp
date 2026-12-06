@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { z } from 'zod';
 import { salesWrites } from '../support/sales-writes.js';
 import { OperationsService } from '../../modules/operations/server/index.js';
-import { DatabaseMaintenanceService, changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { DatabaseMaintenanceService, changeLifecycle } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { DataManagementService } from '../../modules/admin/tests/admin-services-fixture.js';
 import { auditTrail } from '../../modules/overview/tests/overview-reads-fixture.js';
 import { createApp } from '../../server/app.js';

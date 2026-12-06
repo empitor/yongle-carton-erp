@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { copyFileSync, existsSync, renameSync, statSync, unlinkSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { errorMessage } from '../modules/core/shared/index.js';
-import { AuthManager, defaultAccountPath } from '../modules/accounts/server/index.js';
+import { accountsForApp } from '../modules/accounts/server/index.js';
 import {
   acquireLock,
   backupDirectory,
@@ -79,7 +79,7 @@ async function revertConfigs() {
       `${done.label}已从第 ${done.from} 版换回第 ${done.to} 版：${done.file}\n  换进去的升级前备份：${done.backup}\n  换下来的文件留在：${done.keptAs}`,
     );
   if (!reverted.length && !failed.length) console.log('没有比当前程序新的配置库，不用换回。');
-  if (reverted.some((done) => resolve(done.file) === resolve(defaultAccountPath()))) console.log('账号库换回以后没有登录会话，所有人要重新登录。');
+  if (reverted.some((done) => resolve(done.file) === resolve(accountsForApp.defaultPath()))) console.log('账号库换回以后没有登录会话，所有人要重新登录。');
   if (!failed.length) return;
   // file 是 null：这个库的默认位置算不出来（比如配置目录设错了），reason 已经写明了这一点和原因
   for (const failure of failed)
@@ -151,7 +151,7 @@ async function restore() {
 async function resetPassword() {
   const name = process.argv[3];
   if (!name) throw new Error('用法：npm run reset-password -- "用户名"');
-  const auth = new AuthManager(defaultAccountPath());
+  const auth = accountsForApp.open(accountsForApp.defaultPath());
   try {
     const password = await auth.resetPassword(name);
     console.log('临时密码（只显示这一次，24 小时内有效）：' + password + '\n登录后必须先改密码才能使用系统。');

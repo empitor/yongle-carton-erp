@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { z } from 'zod';
 import { AppError } from '../../core/server/index.js';
-import { AiConnectionError } from '../../ai/server/index.js';
+import { aiForAssistant } from '../../ai/server/index.js';
 import { checkPcm, pcmToWav } from '../server/speech/wav.js';
 import { transcribePcm } from '../server/index.js';
 import { SPEECH_MAX_SAMPLES } from '../shared/index.js';
@@ -53,7 +53,7 @@ test('识别：交给 DeepSeek 的是 WAV，时长按采样点算，空结果和
   assert.equal(got.length, 44 + 16000);
   const empty = { speechToText: async () => ({ text: ' ', durationMs: 0 }) };
   await assert.rejects(transcribePcm(empty, halfSecond(), 'a'), speechError(422, /没有识别到文字/));
-  const quota = { speechToText: async () => Promise.reject(new AiConnectionError('quota', 'DeepSeek 账户余额不足，请到 DeepSeek 开放平台充值后重试。', 422)) };
+  const quota = { speechToText: async () => Promise.reject(new aiForAssistant.ConnectionError('quota', 'DeepSeek 账户余额不足，请到 DeepSeek 开放平台充值后重试。', 422)) };
   await assert.rejects(transcribePcm(quota, halfSecond(), 'a'), (e) => e instanceof AppError && e.code === 'quota' && /余额不足/.test(e.message));
   const boom = { speechToText: async () => Promise.reject(new Error('secret upstream text')) };
   await assert.rejects(transcribePcm(boom, halfSecond(), 'a'), (e) => e instanceof AppError && !e.message.includes('secret') && /语音识别失败/.test(e.message));

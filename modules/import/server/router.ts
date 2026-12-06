@@ -1,7 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z, ZodError } from 'zod';
 import { AppError, constraintFailure, route, type Store } from '../../core/server/index.js';
-import { AiConnectionError, aiPageGuard } from '../../ai/server/index.js';
+import { aiForImport } from '../../ai/server/index.js';
 import type { ImportManager } from './manager.js';
 import type { ImportExecutionService } from './import-execution.js';
 import { matchDraft } from './matching.js';
@@ -11,6 +11,7 @@ import { recognitionModes, type ImportsApi } from '../shared/index.js';
 import { arrivalRouter } from './arrival-router.js';
 import { workspaceAdminRouter, type Operator } from './workspace-admin-router.js';
 import { aiFailureMessage, replyAi } from './ai-stream.js';
+const { ConnectionError: AiConnectionError } = aiForImport;
 
 /** express 解析请求体时文件太大（express.raw 的 limit） */
 const tooLarge = (error: unknown) =>
@@ -78,7 +79,7 @@ export function importRouter(
   const { receiptAi } = manager.options;
   const router = Router(),
     on = route<ImportsApi>(router, '/ai/imports');
-  router.use(aiPageGuard(manager.csrfToken, '导入工作区'));
+  router.use(aiForImport.pageGuard(manager.csrfToken, '导入工作区'));
   router.use(arrivalRouter(manager, who, receiptAi));
   router.use(workspaceAdminRouter(manager, who));
   on('GET /ai/imports', () => {

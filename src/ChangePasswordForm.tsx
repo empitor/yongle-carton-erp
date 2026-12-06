@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { PASSWORD_MAX_LENGTH, passwordHint, passwordPattern } from '../modules/accounts/shared/index';
 import { errorMessage } from '../modules/core/shared/index';
 import { LabeledPasswordField } from '../modules/core/web/index';
-import { accountsForApp } from '../modules/accounts/web/index';
+import { accountsWebForApp } from '../modules/accounts/web/index';
 
 /**
  * 右上角“修改密码”和临时密码登录后的强制改密共用。
@@ -41,7 +41,7 @@ export default function ChangePasswordForm({
         setBusy(true);
         setError('');
         try {
-          await accountsForApp.changePassword(current, next);
+          await accountsWebForApp.changePassword(current, next);
           onDone();
         } catch (failure) {
           setError(errorMessage(failure));

@@ -1,7 +1,8 @@
-// 订单筛选只有一份判断（modules/sales/shared/order-filter.ts）：页面订单列表和助手查订单按状态筛出同样的订单，
+// 订单筛选只有一份判断（modules/sales/server/order-filter.ts）：页面订单列表和助手查订单按状态筛出同样的订单，
 // 状态只认页面上的叫法。内存库、虚构数据。
 import '../../../shared/business-pages/index.js';
-import { sales, trackOrders } from '../server/index.js';
+import { sales } from '../server/index.js';
+import { trackOrders } from '../server/tracked-orders.js';
 import { orderList } from '../server/record-lists.js';
 
 import { test } from 'node:test';
@@ -12,8 +13,7 @@ import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { toolsOf } from '../../../tests/support/assistant-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
 
-import { orderMatches } from '../shared/index.js';
-import { orderStatusMatches } from '../shared/order-filter.js';
+import { orderMatches, orderStatusMatches } from '../server/order-filter.js';
 import { displayOrderStatuses } from '../shared/index.js';
 
 test('发了一部分、还在生产的订单：按“部分发货”筛得到，按存的状态“生产中”筛不到', () => {

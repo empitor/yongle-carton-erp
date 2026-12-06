@@ -2,7 +2,7 @@ import type { Store } from '../../core/server/index.js';
 import type { Actor } from '../../core/server/index.js';
 import { AppError, audit, registries } from '../../core/server/index.js';
 import { errorMessage } from '../../core/shared/index.js';
-import type { ImportManager } from '../../import/server/index.js';
+import type { StagedWorkspaces } from './sockets/admin-needs.js';
 import type { BusinessResetScope } from '../shared/index.js';
 // 初始化删文件（识别工作区、原件归档）：不在事务里就当场删；还在外层事务里就等外层提交了再删，外层回滚就留着。
 
@@ -11,8 +11,6 @@ const RETRY_MS = 200;
 /** 最多看几次（共 5 分钟）：外层事务一直不结束就放弃，文件留着，下次初始化时会清掉 */
 const MAX_TRIES = 1500;
 
-/** 初始化搬到一旁的 AI 工作区（识别导入的 stageAllWorkspaces）：搬好的、搬不动的；真删、搬回去 */
-type StagedWorkspaces = ReturnType<ImportManager['stageAllWorkspaces']>;
 /** 初始化清完业务表以后要删的文件：哪个库、谁办的、范围、初始化编号、搬到一旁的工作区、删原件归档的办法 */
 export type ResetFiles = {
   store: Store;

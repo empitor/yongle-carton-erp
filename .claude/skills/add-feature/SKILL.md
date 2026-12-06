@@ -32,9 +32,9 @@ description: 加功能时照着一步步做：加页面、写地址（post、put
 
 人能在界面上做的业务功能，助手同一轮也要能做。
 
-1. 在 `modules/assistant/server/tools/` 对应的领域文件里定义一次；名字加到 `modules/assistant/server/tool-catalog.ts` 顺序表末尾；在 `modules/assistant/server/plugins.ts` 的分组表补一行（查不到会报错）；在 `tests/checks/feature-capabilities.ts` 登记（每个工具只出现一次）。
+1. 在业务所属的模块里用基础的 `toolKit.makers` 定义一次（多放 `modules/<模块>/server/assistant/`；写法和各模块放哪相关的见 `docs/功能/助手命令.md`），经本模块插座 `<模块>ForAssistant` 的 `tools` 交出（插座文件、验收测试照 `docs/架构/插座.md`）；工具要用工具的一方给的服务，形状写在插座里，助手在 `modules/assistant/server/tools/context.ts` 拼上下文时给。只属于助手自己的（会话、记忆、联网、看页面）放 `modules/assistant/server/tools/`。再到助手登记：名字加到 `modules/assistant/server/tool-catalog.ts` 顺序表末尾（新插座的 `tools` 也在这里拼进来）；在 `modules/assistant/server/plugins.ts` 的分组表补一行（查不到会报错）；在 `tests/checks/feature-capabilities.ts` 登记（每个工具只出现一次）。
 2. 写说明，不超过 200 字：第一句写成“短名字：什么时候用”，后面一两句说办什么、参数各一句；命令怎么用只写在说明里，不写进提示词，权限和实现细节不写。短名字怎么用相关的见 `docs/功能/助手命令.md`。
-3. 登记写入方式：写入一律出确认卡片，写明动的是哪条记录、每个变了的字段；业务类有方案生成器就自动出，流程类在 `modules/assistant/server/chat/workflow-cards.ts` 或 `modules/assistant/server/chat/workflow-direct.ts` 登记一处。哪些算写入、卡片写什么相关的见 `docs/功能/助手卡片和界限.md`。
+3. 登记写入方式：写入一律出确认卡片，写明动的是哪条记录、每个变了的字段；业务类有方案生成器就自动出；流程类用 `workflowTool` 把卡片（`card`）和执行（`run`、`confirmed`）写在定义上，再在 `modules/assistant/server/chat/workflow-cards.ts` 或 `modules/assistant/server/chat/workflow-direct.ts` 登记一处。卡片上新的一种记录（读法、标题、每行、版本号、人能改的字段）由记录的主人经插座的 `cards` 交（`toolKit.RecordCardKind`），助手在 `modules/assistant/server/tools/card-kinds.ts` 拼进目录。哪些算写入、卡片写什么相关的见 `docs/功能/助手卡片和界限.md`。
 4. 放在哪：新命令默认进命令目录；要常驻成原生工具的才加进 `modules/assistant/server/command-directory.ts` 的 `commonCommands`（少加，每加一条每次请求多发它的参数结构）。只给超级管理员的加进 `modules/assistant/server/tool-registry.ts` 的 `superAdminTools`。
 5. 不给 `modules/assistant/server/chat/` 加猜用户意思、按字眼放行或拦截、改写模型回答的规则。
 6. 要在和人一样的前提下真能跑通（比如普通账号、订单已关联生产任务），不能只看文档或工具名；拿不准就在临时目录写探针、用 `:memory:` 加虚构数据试。

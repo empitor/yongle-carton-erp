@@ -4,7 +4,8 @@ import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store, AppError } from '../../core/server/index.js';
-import { assertNewProductAllowed, duplicateCustomers, productDuplicates, type ProductLike } from '../server/duplicate-records.js';
+import { assertNewProductAllowed, duplicateCustomers, productDuplicates } from '../server/duplicate-records.js';
+import type { ProductLike } from '../server/sockets/sales-for-import.js';
 import { duplicateKey, looseKey, nameKey } from '../../core/shared/index.js';
 import { customerSchema, productSchema } from '../shared/index.js';
 
