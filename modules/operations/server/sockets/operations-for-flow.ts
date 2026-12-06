@@ -9,13 +9,13 @@ import type {
   ArrivalItem, BatchSourceLine, OrderBatchBaseView, OrderBatchView, PurchaseRowView, PurchaseView, ScheduleEntry, StockBatchesResponse,
   StockItemBaseView, StockItemView, purchaseLinesOf,
 } from '../../shared/index.js';
+import type { Ids } from './ids.js';
 
 /** 删除图里一张表这次删掉的编号 */
 type DeletedIds = ReturnType<DeletionGraph['ids']>;
 /** 一条引用的快照：表、编号、版本、归档没有（预览摘要按它比引用的记录变没变） */
 type Snapshot = (store: Store, id: number) => readonly [table: string, id: number, version: number | undefined, archived: boolean];
 /** 按编号读：一个编号或几个；不给是全部 */
-type Ids = number | readonly number[];
 /** 订货单表的一行 */
 type BatchHead = {
   id: number;

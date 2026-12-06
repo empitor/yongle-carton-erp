@@ -12,7 +12,7 @@ import { databaseSnapshot } from '../../modules/core/tests/core-support-fixture.
 import { flowDocumentRow } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { flowFixture, clerk, clerk as actor, localAdmin } from '../support/flow-fixture.js';
-import { documentCorrections } from '../../modules/flow/server/index.js';
+import { flowForAdmin } from '../../modules/flow/server/index.js';
 import { viewAs } from '../support/read-result.js';
 
 /** 从库里重读订单：读不到就判失败 */
@@ -122,7 +122,7 @@ test('改已送达的送货单的说明（编辑只改备注）：出库、送�
     const shipped = viewAs(f.confirmId(f.delivery(order, '10', { plannedDate: '2026-10-25' }).id), 'delivery');
     assert.equal(shipped.plannedDate, '2026-10-25');
     const done = f.flow.markDelivered(shipped.id, { version: shipped.version }, clerk);
-    const edited = viewAs(documentCorrections.updateDocumentInfo(f.store, shipped.id, { notes: '虚构备注', expectedVersion: done.version }, clerk), 'delivery');
+    const edited = viewAs(flowForAdmin.updateDocumentInfo(f.store, shipped.id, { notes: '虚构备注', expectedVersion: done.version }, clerk), 'delivery');
     assert.deepEqual([edited.notes, edited.plannedDate], ['虚构备注', '2026-10-25']);
     for (const k of ['shippedAt', 'shippedBy', 'deliveredAt', 'deliveredBy'] as const) assert.equal(edited[k], done[k], k);
     assert.equal(flowStatusText(edited), '已送达');

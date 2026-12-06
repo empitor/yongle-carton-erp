@@ -17,7 +17,7 @@ import { testImports } from '../../../tests/support/order-import-fixture.js';
 import { promptTable } from '../../../tests/support/assistant-fixture.js';
 import { ImportExecutionService } from '../server/import-execution.js';
 import { OperationsService } from '../../operations/server/index.js';
-import { flowForImport } from '../../flow/shared/index.js';
+import { flowSharedForImport } from '../../flow/shared/index.js';
 import { SseParser, signedOutMessage } from '../../core/shared/index.js';
 import { z } from 'zod';
 import { contentParts, fakeAiSettings, fakeKey, replyCutOff, replyFinish, type FakeChat } from '../../../tests/support/fake-deepseek.js';
@@ -59,7 +59,7 @@ const analysis = () => ({
     },
   ],
 });
-const recognizedSource = z.looseObject({ id: z.string(), result: flowForImport.arrivalSourceDocument.shape.result.unwrap() });
+const recognizedSource = z.looseObject({ id: z.string(), result: flowSharedForImport.arrivalSourceDocument.shape.result.unwrap() });
 const sourceView = recognizedSource.extend({ fileName: z.string() });
 const uploadedWorkspace = z.looseObject({ workspace: z.looseObject({ id: z.string(), mode: z.string() }) });
 const promptState = z.looseObject({ presets: z.array(z.looseObject({ name: z.string() })) });
@@ -246,13 +246,13 @@ test('同一份识别原件只能入库一次，预览绑定原件哈希', async
 test('识别结果变成到货单草稿：不猜日期、单位和计价方式；重新识别沿用原来那张；尺寸换单位面积不变', () => {
   const valid = analysis();
   const result = { ...valid, date: null, lines: [{ ...valid.lines[0], dimensionUnit: '未知', unit: '件', priceBasis: null }] };
-  const r = flowForImport.recognizedArrivalDraft({ id: randomUUID(), result }, [], { id: 8, version: 2, status: 'draft' });
+  const r = flowSharedForImport.recognizedArrivalDraft({ id: randomUUID(), result }, [], { id: 8, version: 2, status: 'draft' });
   assert.deepEqual([r.draft.id, r.draft.version, r.draft.date, r.draft.lines[0].quantity], [8, 2, '', '']);
   assert.equal(r.draft.lines[0].item.dimensionUnit, null);
   assert.equal(r.draft.lines[0].priceBasis, null);
   assert(r.warnings.some((w) => w.includes('不会自动使用今天')));
-  const normal = flowForImport.recognizedArrivalDraft({ id: randomUUID(), result: analysis() }, []).draft;
-  assert.equal(flowForImport.arrivalTotals(normal.lines).area, '80');
+  const normal = flowSharedForImport.recognizedArrivalDraft({ id: randomUUID(), result: analysis() }, []).draft;
+  assert.equal(flowSharedForImport.arrivalTotals(normal.lines).area, '80');
 });
 
 /** 起服务：到货识别走 AI 导入的工作区（到货类型）；chat 换成坏回复用 broken(true) */
@@ -343,7 +343,7 @@ test('识别结果关联到货单：要登录、换别的原件被拒；核对�
     const base = businessBase(actor, f.store),
       { ops, flow } = base,
       supplier = base.supplier({ name: '虚构送货纸板厂' });
-    const doc = flow.save('arrival', { ...flowForImport.recognizedArrivalDraft(source, [supplier]).draft, requestId: randomUUID() }, actor);
+    const doc = flow.save('arrival', { ...flowSharedForImport.recognizedArrivalDraft(source, [supplier]).draft, requestId: randomUUID() }, actor);
     const link = (sourceId: string, login = true) =>
       f.post(path + '/arrival/link', { expectedRevision: f.imports.get(w.id).revision, docId: doc.id, sourceId }, login);
     assert.equal((await link(source.id, false)).status, 401);

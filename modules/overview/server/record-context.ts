@@ -6,14 +6,14 @@ import {
 import { financeOnlyAccount, type AuditSource } from '../../core/shared/index.js';
 import { lifecycleForOverview } from '../../lifecycle/server/index.js';
 import { flowKinds, isFlowKind, recordKinds } from '../../flow/shared/index.js';
-import { flowServerForOverview, flowReads } from '../../flow/server/index.js';
+import { flowForOverview, flowReads } from '../../flow/server/index.js';
 import { flowEntity, flowStatus } from '../../flow/shared/index.js';
 import { recordEntities } from '../../operations/shared/index.js';
 import { operationsForOverview, operationsReads } from '../../operations/server/index.js';
 import { historyRefs } from './history-refs.js';
 
 /** 单据流转交给业务总览的单据读法 */
-type FlowDocuments = ReturnType<typeof flowServerForOverview.documents>;
+type FlowDocuments = ReturnType<typeof flowForOverview.documents>;
 
 /** 记录上的修改历史最多列几条（新的在前） */
 const RECORD_HISTORY_LIMIT = 50;
@@ -196,7 +196,7 @@ function documentOrderIds(d: ReturnType<FlowDocuments['list']>[number]) {
 export function recordContext(store: Store, module: string, id: number, who: Actor | null | undefined) {
   requireRecordReader(who);
   const recordModule = z.enum(recordKinds).parse(module);
-  const flow = flowServerForOverview.documents(store),
+  const flow = flowForOverview.documents(store),
     physical = isFlowKind(recordModule),
     entity = isFlowKind(recordModule) ? flowEntity(recordModule) : module,
     version = recordVersion(store, flow, recordModule, id);

@@ -13,7 +13,7 @@ import { toolsOf } from '../support/assistant-fixture.js';
 import { readAs, must } from '../support/read-result.js';
 import { receiveLines } from '../support/receive-fixture.js';
 import { DataManagementService } from '../../modules/admin/tests/admin-services-fixture.js';
-import { flowServerForImport } from '../../modules/flow/server/index.js';
+import { flowForImport } from '../../modules/flow/server/index.js';
 import type { recordKinds } from '../../modules/flow/shared/index.js';
 import { productSchema } from '../../modules/sales/shared/index.js';
 
@@ -63,7 +63,7 @@ test('到货单补订货单号和原件文件名（编辑窗显示单号和文�
   receiveLines(store, purchase.id, { date: '2026-11-02', items: [{ lineId: purchase.lines[0].id, quantity: '10' }] }, actor);
   const sourceId = randomUUID();
   const bytes = new Uint8Array([1, 2, 3]);
-  flowServerForImport.insertSource(store, { id: sourceId, kind: 'arrival', fileName: '虚构送货单.png', hash: createHash('sha256').update(bytes).digest('hex'), format: 'png', bytes, document: { result: null, kind: 'arrival' }, actor });
+  flowForImport.insertSource(store, { id: sourceId, kind: 'arrival', fileName: '虚构送货单.png', hash: createHash('sha256').update(bytes).digest('hex'), format: 'png', bytes, document: { result: null, kind: 'arrival' }, actor });
   flow.save('arrival', { date: '2026-11-03', supplierId: supplier.id, reference: '虚构识别', sourceId, lines: [{ stockId: raw.id, item: { name: raw.name, unit: '张' }, quantity: '2' }] }, actor);
   const arrivals = new DataManagementService(store).records.list('arrival');
   const batched = must(arrivals.find((r) => r.record.orderBatchId != null), '登记到货的到货单');

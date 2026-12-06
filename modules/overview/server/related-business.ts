@@ -1,6 +1,6 @@
 import { salesForOverview, salesReads } from '../../sales/server/index.js';
 import type { Store } from '../../core/server/index.js';
-import { flowServerForOverview, flowReads } from '../../flow/server/index.js';
+import { flowForOverview, flowReads } from '../../flow/server/index.js';
 import { operationsForOverview, operationsReads } from '../../operations/server/index.js';
 
 /** 采购单详情里的关联业务：到货记录、订的库存品、给哪几张订单订的料 */
@@ -14,7 +14,7 @@ function purchaseRelated(store: Store, id: number) {
     l.purchaseId === id || lineIds.some((lineId) => lineId === l.lineId);
   // 只组装明细里出现这张采购单明细的到货单（关联表 flow_refs 的 purchase_line_id，单据每次保存都重写），已归档的不列
   const flowIds = flowReads.referencingDocuments(store, 'arrival', 'purchase_line_id', lineIds);
-  const arrivals = flowServerForOverview.daily(store)
+  const arrivals = flowForOverview.daily(store)
     .records('arrival', undefined, { flowIds })
     .filter((r) => r.lines.some(ofPurchase));
   return {
@@ -28,7 +28,7 @@ function purchaseRelated(store: Store, id: number) {
 function orderRelated(store: Store, id: number) {
   const order = salesReads.records(store).order(id, true);
   if (!order) return null;
-  const flow = flowServerForOverview.documents(store), ops = operationsForOverview.stock(store);
+  const flow = flowForOverview.documents(store), ops = operationsForOverview.stock(store);
   const [{ tasks, deliveries }] = flowReads.orderDocuments(store, [id]);
   const productions = flow
     .list('production', true, undefined, flowReads.referencingDocuments(store, 'production', 'task_id', tasks.map((t) => t.id)))

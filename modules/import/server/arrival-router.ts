@@ -1,5 +1,5 @@
 import { Router, type Request } from 'express';
-import { flowServerForImport } from '../../flow/server/index.js';
+import { flowForImport } from '../../flow/server/index.js';
 import { AppError, requirePermission, route, type Actor } from '../../core/server/index.js';
 import { arrivalLinkSchema, type ImportsApi } from '../shared/index.js';
 import { arrivalRecognizeSchema } from '../shared/workspace-inputs.js';
@@ -22,7 +22,7 @@ export function arrivalRouter(manager: ImportManager, operator: Operator, receip
     actor(req);
     const workspace = manager.get(param('id'));
     const input = arrivalLinkSchema.parse(body);
-    const document = input.docId ? flowServerForImport.document(receiptAi.store, input.docId) : null;
+    const document = input.docId ? flowForImport.document(receiptAi.store, input.docId) : null;
     if (document && document.kind !== 'arrival') throw new AppError('只能关联待入库的采购到货单。', 422);
     const sourceId = input.sourceId || document?.sourceId;
     if (document && (!sourceId || document.sourceId !== sourceId)) throw new AppError('到货单与送货单原件不一致。', 409);

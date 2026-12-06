@@ -8,7 +8,7 @@ import { one, Store, StoredDataError } from '../../core/server/index.js';
 import { insertFlowDocument, writeFlowDocument } from '../server/documents/document-store.js';
 import { replaceFlowDocument } from '../server/rules/maintenance-writes.js';
 import { storedDocument } from '../server/documents/read.js';
-import { flowReads, flowServerForImport } from '../server/index.js';
+import { flowReads, flowForImport } from '../server/index.js';
 import { randomUUID } from 'node:crypto';
 import { flowFixture, clerk as actor } from '../../../tests/support/flow-fixture.js';
 import { deleteBatchRow, mergeIntoBatch } from '../../operations/tests/stock-changes-fixture.js';
@@ -184,8 +184,8 @@ test('原件种类只存在 kind 列里：写入剥掉 JSON 里的 kind，库拒
     const fixtureActor = { ...actor, id: 'fixture' },
       bytes = new Uint8Array([1]);
     const id = randomUUID();
-    flowServerForImport.insertSource(store, { id, kind: 'arrival', fileName: '虚构.png', hash: 'a'.repeat(64), format: 'png', bytes, document: { result: null, kind: 'arrival' }, actor: fixtureActor });
-    flowServerForImport.updateSourceDocument(store, id, { result: null, recognizedAt: '2026-01-02T03:04:05.000Z', kind: 'arrival' });
+    flowForImport.insertSource(store, { id, kind: 'arrival', fileName: '虚构.png', hash: 'a'.repeat(64), format: 'png', bytes, document: { result: null, kind: 'arrival' }, actor: fixtureActor });
+    flowForImport.updateSourceDocument(store, id, { result: null, recognizedAt: '2026-01-02T03:04:05.000Z', kind: 'arrival' });
     const row = one(
       store.db,
       z.object({ kind: z.string(), jsonKind: z.string().nullable() }),

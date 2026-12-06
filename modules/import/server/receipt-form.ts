@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { DRAFT_VALUE_MAX, doubtColumns, formCell as cell, toolParameters, type ReceiptResult } from '../shared/index.js';
-import { flowForImport } from '../../flow/shared/index.js';
+import { flowSharedForImport } from '../../flow/shared/index.js';
 
 /*
  * 到货识别的“表”：交给模型填的就是这张表（一个工具的参数）。每栏只填原件上的字，没写的留空；
@@ -18,7 +18,7 @@ const lineColumns = {
   unit: cell('数量单位：照原文写'),
   area: cell('面积（m²）：只写数字'),
   unitPrice: cell('单价：照原文保留小数位'),
-  priceBasis: flowForImport.arrivalSourceDocument.shape.result.unwrap().shape.lines.element.shape.priceBasis
+  priceBasis: flowSharedForImport.arrivalSourceDocument.shape.result.unwrap().shape.lines.element.shape.priceBasis
     .optional()
     .describe('计价方式：area 按面积，quantity 按张；原件看不出就留空'),
   notes: cell('备注'),

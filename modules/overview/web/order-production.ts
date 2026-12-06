@@ -1,7 +1,7 @@
 import { stockByProduct } from '../../operations/shared/index.js';
 import { finishedUnit, quantityString, safeUnits } from '../../core/shared/index';
 import type { TrackedOrder } from '../../sales/shared/index.js';
-import { flowForOverview } from '../../flow/shared/index.js';
+import { flowSharedForOverview } from '../../flow/shared/index.js';
 
 /**
  * 订单还是“生产中”、它的生产任务却都做完了时，用大白话说清楚还差什么。
@@ -27,7 +27,7 @@ type ReasonTask = {
   orderIds: readonly number[];
 };
 /** 关联业务里的成品库存品：按产品取，比规格（采购库存的视图进共用以前，只写这里读的几项） */
-type ReasonStock = { productId?: number | null } & Parameters<typeof flowForOverview.specificationMismatch>[0];
+type ReasonStock = { productId?: number | null } & Parameters<typeof flowSharedForOverview.specificationMismatch>[0];
 /** 订单和明细只读这几项（状态只比“生产中”） */
 type ReasonLine = Pick<TrackedOrder['lines'][number], 'id' | 'productId' | 'productName' | 'specification' | 'quantity' | 'remainingQuantity' | 'unit'>;
 type ReasonOrder = { id: number; status: string; archived?: boolean; lines: readonly ReasonLine[] };
@@ -37,8 +37,8 @@ type LineGroup = { productId: number; name: string; unit: string; need: number; 
 /** 规格和产品现在的对不上时的那句话（送货、订单“下一步”、今日页同一个判断 specificationMismatch）；对得上是空的 */
 function mismatchText(stocks: Map<number, ReasonStock>, l: ReasonLine) {
   const own = stocks.get(l.productId),
-    stock = own && flowForOverview.specificationMismatch(own, l) ? own : undefined;
-  return stock ? l.productName + '：' + flowForOverview.specificationMismatchText(stock, l) + '，核对好之前送不了货' : '';
+    stock = own && flowSharedForOverview.specificationMismatch(own, l) ? own : undefined;
+  return stock ? l.productName + '：' + flowSharedForOverview.specificationMismatchText(stock, l) + '，核对好之前送不了货' : '';
 }
 
 /** 明细按产品合起来；规格对不上的明细单独成组，说法和订单详情“下一步”的黄色提示同一句，不说“还没排产” */
@@ -85,7 +85,7 @@ export function productionReasons(
   related: { tasks?: readonly ReasonTask[]; stocks?: readonly ReasonStock[] } | null | undefined,
 ): ProductionReason[] {
   if (!order || order.status !== '生产中' || order.archived || !related) return [];
-  const confirmed = (related.tasks || []).filter(flowForOverview.activeDoc).filter((t) => t.status === 'confirmed');
+  const confirmed = (related.tasks || []).filter(flowSharedForOverview.activeDoc).filter((t) => t.status === 'confirmed');
   if (!confirmed.length) return [];
   // 还有没做完的任务时原因一目了然（下一步里就是“登记完工”），这里不重复。
   if (confirmed.some((t) => safeUnits(t.completed) < safeUnits(t.quantity))) return [];

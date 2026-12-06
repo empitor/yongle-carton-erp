@@ -3,7 +3,7 @@ import type { Actor, Store } from '../../../core/server/index.js';
 import { canEnterSuperMode, requireSuperModeFor } from '../../../core/server/index.js';
 import { quantityUnits, quantityString } from '../../../core/shared/index.js';
 import { salesSharedForFlow, effectiveOrder, type Order } from '../../../sales/shared/index.js';
-import { flowForOverview, type FlowDocView, type FlowDocument } from '../../shared/index.js';
+import { flowSharedForOverview, type FlowDocView, type FlowDocument } from '../../shared/index.js';
 import { deliverySites } from '../../shared/delivery-plan.js';
 import { fail, type DeliveryLine, type LineCheck } from '../documents/base.js';
 import { completeDeliveryLine } from './delivery-line-facts.js';
@@ -35,7 +35,7 @@ function checkLine(ctx: LineCheck<DeliveryLine>, v: Delivery, l: DeliveryLine) {
   if (it.productId !== ol.productId) fail('成品库存的产品与订单明细不一致，请重新选择成品。');
   // 成品库存的规格说明就是产品现在的规格（跟着产品改），对不上只可能是订单明细还写着旧规格：让人核对订单。
   // 产品尺寸没填全的不比（规则见 specificationMismatch，页面排送货同一个判断）
-  if (flowForOverview.specificationMismatch(it, ol)) fail('订单 ' + o.number + ' 的“' + ol.productName + '”' + flowForOverview.specificationMismatchText(it, ol) + '。');
+  if (flowSharedForOverview.specificationMismatch(it, ol)) fail('订单 ' + o.number + ' 的“' + ol.productName + '”' + flowSharedForOverview.specificationMismatchText(it, ol) + '。');
   const qty = quantityUnits(l.quantity);
   if (!skipRemaining) {
     const over = checkOverdelivery(actor, v, { order: o, line: ol, quantity: qty, shipped: shippedUnits(flow.store.db, l.orderLineId) });

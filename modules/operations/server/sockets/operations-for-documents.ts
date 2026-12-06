@@ -1,18 +1,18 @@
 /**
- * 插座 operationsServerForDocuments：采购库存交给单据导出服务端的：采购单导出成订货单时读采购单、订货单和供应商，
+ * 插座 operationsForDocuments：采购库存交给单据导出服务端的：采购单导出成订货单时读采购单、订货单和供应商，
  * 合单预览、看号占号，交付完成时标已订货、建或沿用订货单；订货单号。
- * 共用层已有 operationsForDocuments（modules/operations/shared/），所以这里带 Server。
+ * 共用层给单据导出的是 operationsSharedForDocuments（modules/operations/shared/）。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
 import type { Actor, Store } from '../../../core/server/index.js';
 import type {
   OrderBatchBaseView, OrderBatchDraft, OrderBatchView, PurchaseView, ScheduleEntry, SupplierView,
 } from '../../shared/index.js';
+import type { Ids } from './ids.js';
 
 /** 按编号读：一个编号或几个；不给是全部 */
-type Ids = number | readonly number[];
 
-export type OperationsServerForDocuments = {
+export type OperationsForDocuments = {
   /** 采购单、订货单、供应商的读法（和采购页同一份） */
   stock: (store: Store) => {
     /** 供应商；include 是含归档的 */

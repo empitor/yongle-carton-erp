@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_BATCH_PURCHASES, MAX_SCHEDULE_ENTRIES, operationsForDocuments } from '../../operations/shared/index.js';
+import { MAX_BATCH_PURCHASES, MAX_SCHEDULE_ENTRIES, operationsSharedForDocuments } from '../../operations/shared/index.js';
 import { documentKinds, templateIdSchema, templateSchema } from './document-templates.js';
 /*
  * 单据导出收的请求（服务端 modules/documents/server 先按这里校验，接口表 documents-api.ts 照这里的输入写）。
@@ -12,7 +12,7 @@ export type DocumentFormat = (typeof documentFormats)[number];
 
 const recordId = z.number().int().positive();
 const mergedPurchaseIds = z.array(recordId).min(1).max(MAX_BATCH_PURCHASES);
-const exportSchedule = z.array(operationsForDocuments.scheduleEntrySchema).max(MAX_SCHEDULE_ENTRIES);
+const exportSchedule = z.array(operationsSharedForDocuments.scheduleEntrySchema).max(MAX_SCHEDULE_ENTRIES);
 const previewTemplateId = z.string().max(MAX_PREVIEW_TEMPLATE_ID);
 
 export const documentExportSchema = z

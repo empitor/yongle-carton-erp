@@ -1,5 +1,5 @@
 import { fieldTitle, FINISHED_UNIT, RAW_UNIT } from '../../core/shared/index.js';
-import { flowForOverview, flowStatusText, isFlowKind, purchaseReturnStatuses } from '../../flow/shared/index.js';
+import { flowSharedForOverview, flowStatusText, isFlowKind, purchaseReturnStatuses } from '../../flow/shared/index.js';
 import { centsText, hasUnrecognizedTax, isRecord, plainPrice, shownTaxRate } from '../../core/shared/index.js';
 import { orderDisplayStatus, salesTaxRead } from '../../sales/shared/index.js';
 import {
@@ -98,7 +98,7 @@ export function statusOf(module: string, row: HistoryRow | undefined) {
 /** 采购退货单的状态叫法（flow 定的 purchaseReturnStatusNames）；不是这几种状态的和别的模块一样不写 */
 function returnStatusName(status: unknown) {
   const known = purchaseReturnStatuses.find((s) => s === status);
-  return known ? flowForOverview.purchaseReturnStatusNames[known] : null;
+  return known ? flowSharedForOverview.purchaseReturnStatusNames[known] : null;
 }
 
 function money(cents: unknown) {

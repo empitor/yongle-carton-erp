@@ -1,6 +1,6 @@
 import { salesReads } from '../../sales/server/index.js';
 import { storedData, type Store } from '../../core/server/index.js';
-import { flowServerForOverview, flowReads } from '../../flow/server/index.js';
+import { flowForOverview, flowReads } from '../../flow/server/index.js';
 import { operationsForOverview, operationsReads } from '../../operations/server/index.js';
 import { dueSegments, sumMoney, type PurchaseView, type StockItemView } from '../../operations/shared/index.js';
 import { type FlowDocView } from '../../flow/shared/index.js';
@@ -8,7 +8,7 @@ import { movementSource } from '../../operations/shared/index.js';
 import { DAY_MS, UNITS_PER_QUANTITY, quantityString } from '../../core/shared/index.js';
 import { type TrackedOrder, deliverableOrder, effectiveOrder, orderDisplayStatus } from '../../sales/shared/index.js';
 import { orderNextSteps, type NextStep } from '../shared/index.js';
-import { pendingByOrderLine, flowForOverview } from '../../flow/shared/index.js';
+import { pendingByOrderLine, flowSharedForOverview } from '../../flow/shared/index.js';
 import { ordersWithSkipped } from './today-skipped.js';
 
 /**
@@ -17,9 +17,9 @@ import { ordersWithSkipped } from './today-skipped.js';
  * 到货、送货在 SQL 里按状态和这天数，不读表头、不组装明细；生产任务只数没归档、没做完的和其中计划在这天的，不组装视图。
  */
 export function buildWorkbench(store: Store, date: string) {
-  const daily = flowServerForOverview.daily(store),
+  const daily = flowForOverview.daily(store),
     ops = operationsForOverview.stock(store);
-  const tasks = flowServerForOverview.documents(store).openTaskCounts(date);
+  const tasks = flowForOverview.documents(store).openTaskCounts(date);
   return {
     date,
     toOrder: operationsReads.countPurchases(store, { status: '待订货', includeArchived: false }),
@@ -99,7 +99,7 @@ function allotOrder(o: TrackedOrder, { byProduct, left, pendingByLine }: Stock) 
     );
     for (const s of stocks) {
       give.set(s, give.get(s) || 0);
-      if (!need || flowForOverview.specificationMismatch(s, l)) continue;
+      if (!need || flowSharedForOverview.specificationMismatch(s, l)) continue;
       const g = Math.min(need, left.get(s.id) || 0);
       left.set(s.id, (left.get(s.id) || 0) - g);
       give.set(s, (give.get(s) || 0) + g);
@@ -329,8 +329,8 @@ export function buildToday(store: Store, date: string) {
   return storedData.skipUnreadable(store.db, () => todayPage(store, date));
 }
 function todayPage(store: Store, date: string) {
-  const flow = flowServerForOverview.documents(store),
-    daily = flowServerForOverview.daily(store),
+  const flow = flowForOverview.documents(store),
+    daily = flowForOverview.daily(store),
     views = operationsForOverview.stock(store).views;
   const { orders, active } = todayOrders(store, date),
     activeIds = active.map((o) => o.id),

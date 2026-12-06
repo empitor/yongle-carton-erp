@@ -13,7 +13,7 @@ import {
   type Actor,
 } from '../../modules/core/server/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
-import { flowActions, flowServerForApp } from '../../modules/flow/server/index.js';
+import { flowActions, flowForApp } from '../../modules/flow/server/index.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { today } from '../../modules/core/shared/index.js';
 import { saveDoc, applyCorrection, previewCorrection } from '../support/receive-fixture.js';
@@ -387,7 +387,7 @@ test('只读账号能看退货记录和可退数量，不能退货', async () =>
   const auth = new ViewerAuth(':memory:');
   const app = express();
   app.use(express.json());
-  app.use('/flow', flowServerForApp.router(f.s, auth));
+  app.use('/flow', flowForApp.router(f.s, auth));
   app.use((e: unknown, _req: Request, res: Response, _next: NextFunction) => {
     res.status(e instanceof AppError ? e.status : 500).json({ message: errorMessage(e) });
   });

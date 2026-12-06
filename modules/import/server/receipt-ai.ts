@@ -5,7 +5,7 @@ import { AppError, FILE_NAME_MAX, audit, requirePermission, type Store, type Act
 import type { AiSettingsManager, ChatMessage, PromptPresetManager } from '../../ai/server/index.js';
 import { aiForImport } from '../../ai/server/index.js';
 import { DEEPSEEK_MODEL, type AiProgress } from '../../ai/shared/index.js';
-import { flowReads, flowServerForImport } from '../../flow/server/index.js';
+import { flowReads, flowForImport } from '../../flow/server/index.js';
 import { detectFormat } from './file-store.js';
 import { withSourceFile } from './source-file.js';
 import type { ArrivalSource } from '../shared/index.js';
@@ -51,7 +51,7 @@ export class ReceiptAi {
       [prior] = flowReads.arrivalSources(this.store, { hash: fileHash });
     if (prior) return { ...prior, duplicate: true };
     const id = randomUUID();
-    flowServerForImport.insertSource(this.store, {
+    flowForImport.insertSource(this.store, {
       id,
       kind: 'arrival',
       fileName: name,
@@ -107,7 +107,7 @@ export class ReceiptAi {
       if (!result.lines.some((l) => l.name || l.quantity || l.specification))
         throw new AppError('没有识别到可用纸板明细，请核对原文件是否清楚、是不是送货单。', 422);
       result.warnings = [...new Set(result.warnings)];
-      flowServerForImport.updateSourceDocument(this.store, id, { result, promptUsage: preset.usage, recognizedAt: new Date().toISOString() });
+      flowForImport.updateSourceDocument(this.store, id, { result, promptUsage: preset.usage, recognizedAt: new Date().toISOString() });
       audit(this.store, actor, {
         action: 'recognize',
         entity: 'flow_source',
@@ -117,7 +117,7 @@ export class ReceiptAi {
       return this.source(id);
     } catch (error) {
       try {
-        flowServerForImport.updateSourceDocument(this.store, id, {
+        flowForImport.updateSourceDocument(this.store, id, {
           ...stored,
           lastError: {
             at: new Date().toISOString(),

@@ -6,7 +6,7 @@ import {
   movementLabels, operationsFieldReferences,
   type purchaseDisplay, type PurchaseView, type StockItemView, type SupplierView,
 } from '../../operations/shared/index.js';
-import { flowForOverview, type flowStatusText, type FlowDocument } from '../../flow/shared/index.js';
+import { flowSharedForOverview, type flowStatusText, type FlowDocument } from '../../flow/shared/index.js';
 
 /*
  * 修改历史的词表（record-history.ts 用）：字段引用哪张表、哪些是内部字段、数量和尺寸是哪几项、存代码的字段怎么叫、
@@ -32,7 +32,7 @@ export type HistoryField = FieldsOf<
 export type HistoryRow = { readonly [K in HistoryField]?: unknown };
 export const field = (name: HistoryField) => name;
 
-const references = { ...salesFields.references, ...operationsFieldReferences, ...flowForOverview.references };
+const references = { ...salesFields.references, ...operationsFieldReferences, ...flowSharedForOverview.references };
 type Reference = (typeof references)[keyof typeof references];
 type HistoryRefTable = Extract<Reference, { history: string }>['history'];
 export type HistoryRefs = Partial<Record<HistoryRefTable, Record<string, { name: string; unit?: string }>>>;

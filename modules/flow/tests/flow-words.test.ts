@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flowStatusTone } from '../web/FlowDetails.js';
-import { flowForOverview, flowLists, flowStatusText, completableTask, taskLeftUnits } from '../shared/index.js';
+import { flowSharedForOverview, flowLists, flowStatusText, completableTask, taskLeftUnits } from '../shared/index.js';
 import { matchesFlowSaying, matchesFlowStatus } from '../shared/physical-flow.js';
 import { flowStatusTone as warehouseTone } from '../web/status-tone.js';
 import { sumByUnit } from '../../core/web/index.js';
@@ -61,14 +61,14 @@ test('人说的旧叫法（助手查记录）按存的状态认：已确认收�
 });
 
 test('单据有效（activeDoc）：没归档、没取消、没撤销；没写状态的算有效', () => {
-  assert.equal(flowForOverview.activeDoc({ status: 'confirmed' }), true);
-  assert.equal(flowForOverview.activeDoc({ status: 'draft' }), true);
-  assert.equal(flowForOverview.activeDoc({}), true);
-  assert.equal(flowForOverview.activeDoc({ status: 'cancelled' }), false);
-  assert.equal(flowForOverview.activeDoc({ status: 'reversed' }), false);
-  assert.equal(flowForOverview.activeDoc({ status: 'confirmed', archived: true }), false);
-  assert.equal(flowForOverview.activeDoc({ status: 'confirmed', archived: 1 }), false);
-  assert.equal(flowForOverview.activeDoc({ status: 'confirmed', archived: 0 }), true);
+  assert.equal(flowSharedForOverview.activeDoc({ status: 'confirmed' }), true);
+  assert.equal(flowSharedForOverview.activeDoc({ status: 'draft' }), true);
+  assert.equal(flowSharedForOverview.activeDoc({}), true);
+  assert.equal(flowSharedForOverview.activeDoc({ status: 'cancelled' }), false);
+  assert.equal(flowSharedForOverview.activeDoc({ status: 'reversed' }), false);
+  assert.equal(flowSharedForOverview.activeDoc({ status: 'confirmed', archived: true }), false);
+  assert.equal(flowSharedForOverview.activeDoc({ status: 'confirmed', archived: 1 }), false);
+  assert.equal(flowSharedForOverview.activeDoc({ status: 'confirmed', archived: 0 }), true);
 });
 
 test('合计按单位分开写，不同单位不相加，千分整数相加没有浮点尾差', () => {

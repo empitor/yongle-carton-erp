@@ -4,7 +4,9 @@
 //    <提供方>For<使用方> 这类起名看不出意思，留给审查。
 // 8. 一个插座文件最多一个标注了出口值的插座类型。
 // 9. 分了层的模块（模块表的 layers），sockets/ 下的文件要落在最下一层（layers[0]）。
-// 11. 同一个模块不同层的插座值不同名：服务端的用原名，前端的叫 <提供方>WebFor<使用方>（documentsWebForAssistant）。
+// 11. 同一个模块不同层的插座值不同名：服务端的用原名，前端的叫 <提供方>WebFor<使用方>（documentsWebForAssistant），
+//     共用层（shared/index.ts 的值）的叫 <提供方>SharedFor<使用方>（salesSharedForFlow）。名字里标层的词要和层对上：
+//     服务端插座值不带 Server、Web、Shared，前端的只标 Web，共用层的只标 Shared。
 import type { Violation } from './module-baseline.js';
 import { layerOf, moduleOf } from './module-map.js';
 import { isSocketPath } from './module-sockets-files.js';
@@ -74,6 +76,40 @@ export function sameNameViolations(values: SocketValueAt[], familyOf: (f: string
       return at(v.type, familyOf, '插座值 ' + v.name + ' 和本模块别的层的插座值同名：服务端的用原名，' + rename +
         '（<提供方>WebFor<使用方>），文件、类型和验收测试跟着改');
     });
+  });
+}
+
+/** 共用层出口（shared/index.ts）里的值：哪个模块目录、哪个出口、名字、哪一行 */
+export type SharedValueAt = { dir: string; exit: string; name: string; line: number };
+
+/** 名字里标层的词：<提供方>WebFor<使用方>、<提供方>SharedFor<使用方>；服务端不标 */
+const LAYER_WORD = /(Server|Web|Shared)(?=For[A-Z])/;
+const plainName = (name: string) => name.replace(LAYER_WORD, '').replace('Server', '');
+/** salesForOverview → salesWebForOverview；没有 For 的插在最后一个词前：flowReads → flowSharedReads */
+const withWord = (name: string, word: string) => plainName(name).replace(/For(?=[A-Z])|[A-Z][a-z0-9]*$/, (m) => word + m);
+const NAMING = '服务端的用原名，前端的叫 <提供方>WebFor<使用方>，共用层的叫 <提供方>SharedFor<使用方>';
+
+/** 第 11 条（续）：服务端插座值带 Server 或别的层的词，前端插座值标的不是 Web */
+export function layerWordViolations(values: SocketValueAt[], familyOf: (f: string) => string): Violation[] {
+  return values.flatMap((v) => {
+    const word = LAYER_WORD.exec(v.name)?.[1];
+    if (sideOf(v.exit) === 'web') return word && word !== 'Web' ? [at(v.type, familyOf,
+      '前端插座值 ' + v.name + ' 改叫 ' + withWord(v.name, 'Web') + '：' + NAMING + '，文件、类型和验收测试跟着改')] : [];
+    return word || v.name.includes('Server') ? [at(v.type, familyOf,
+      '服务端插座值 ' + v.name + ' 改叫 ' + plainName(v.name) + '：' + NAMING + '，文件、类型和验收测试跟着改')] : [];
+  });
+}
+
+/** 第 11 条（续）：共用层的值和本模块服务端插座值同名，或标的不是 Shared */
+export function sharedNameViolations(values: SocketValueAt[], shared: SharedValueAt[], familyOf: (f: string) => string): Violation[] {
+  const serverNames = new Set(values.filter((v) => sideOf(v.exit) !== 'web').map((v) => v.dir + ' ' + v.name));
+  return shared.flatMap((s) => {
+    const word = LAYER_WORD.exec(s.name)?.[1];
+    const clash = serverNames.has(s.dir + ' ' + s.name);
+    if (!clash && (!word || word === 'Shared')) return [];
+    const what = (clash ? '共用层的值 ' + s.name + ' 和本模块服务端的插座值同名' : '共用层的值 ' + s.name + ' 标的层不对') +
+      '：改叫 ' + withWord(s.name, 'Shared') + '（' + NAMING + '），文件和用的地方跟着改';
+    return [{ module: familyOf(s.exit), file: s.exit, line: s.line, what: what + SEE }];
   });
 }
 

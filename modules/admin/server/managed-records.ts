@@ -69,7 +69,7 @@ type RecordOf<M extends ManagedModule> = M extends RecordEntity
     : never;
 /** 选中的一条：按编号读的 record，和编辑窗用的 input */
 export type Selected<M extends ManagedModule = ManagedModule> = { record: RecordOf<M>; input: InputOf<M> };
-type Usage = 'moved' | 'referenced';
+type Usage = ReturnType<AdminStock['usages']> extends Map<number, infer U> ? U : never;
 /** 列表显示另补在 record 上的：产品下过单没有；库存品用没用过；到货单的订货单号、原件文件名和明细挂的采购单 */
 type Shown = {
   products: { ordered: boolean };

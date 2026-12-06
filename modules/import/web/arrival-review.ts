@@ -1,4 +1,4 @@
-import { flowForImport, flowInput, type FlowDocView } from '../../flow/shared/index.js';
+import { flowSharedForImport, flowInput, type FlowDocView } from '../../flow/shared/index.js';
 import { quantityString, quantityUnits } from '../../core/shared/index';
 
 import type { ComponentProps } from 'react';
@@ -43,7 +43,7 @@ export function arrivalEditable(doc: { status?: string; archived?: boolean } | n
 }
 
 /** 到货的一行：纸板（对订货单的行）、实到、合格、不合格、实际入库（空着按默认算） */
-type ReceivedLine = Parameters<typeof flowForImport.batchKeysFor>[0][number] & {
+type ReceivedLine = Parameters<typeof flowSharedForImport.batchKeysFor>[0][number] & {
   quantity: string;
   acceptedQuantity?: string | null;
   rejectedQuantity?: string | null;
@@ -54,8 +54,8 @@ type ReceivedLine = Parameters<typeof flowForImport.batchKeysFor>[0][number] & {
  * 每行按订货单对上行键（batchKeysFor），同一行键的实到、不合格相加；有人填了实际入库的那一组才带入库数，
  * 没填的按合格数。有的行在订货单里对不上返回 null。
  */
-export function batchReceiveRows(lines: readonly ReceivedLine[], batch: Parameters<typeof flowForImport.batchKeysFor>[1]) {
-  const keys = flowForImport.batchKeysFor(lines, batch);
+export function batchReceiveRows(lines: readonly ReceivedLine[], batch: Parameters<typeof flowSharedForImport.batchKeysFor>[1]) {
+  const keys = flowSharedForImport.batchKeysFor(lines, batch);
   if (!keys) return null;
   const units = (v: string | null | undefined) => (v == null || v === '' ? null : quantityUnits(v));
   const sums = new Map<string, { quantity: number; rejected: number; stocked: number; stockedGiven: boolean }>();

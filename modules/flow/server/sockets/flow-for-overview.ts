@@ -1,6 +1,6 @@
 /**
- * 插座 flowServerForOverview：单据流转交给业务总览服务端的：记录详情、关联业务、工作台读单据，仓库日报的到货和送货记录、
- * 待办条数、当天要做的生产任务。共用层已有 flowForOverview（modules/flow/shared/），所以这里带 Server。
+ * 插座 flowForOverview：单据流转交给业务总览服务端的：记录详情、关联业务、工作台读单据，仓库日报的到货和送货记录、
+ * 待办条数、当天要做的生产任务。共用层给业务总览的是 flowSharedForOverview（modules/flow/shared/）。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/flow/tests/sockets/。
  */
 import type { Store } from '../../../core/server/index.js';
@@ -9,7 +9,7 @@ import type { ArrivalDaily, DeliveryDaily, FlowDocView, FlowKind } from '../../s
 /** 日报按哪几张单据组装：flowIds 只组装这几张，includeArchived 含归档的 */
 type DailySelection = { flowIds?: readonly number[]; includeArchived?: boolean };
 
-export type FlowServerForOverview = {
+export type FlowForOverview = {
   /** 单据的读法（和单据页同一份） */
   documents: (store: Store) => {
     /** 按编号读一张；kind 给了必须是这种；没有报 404 */

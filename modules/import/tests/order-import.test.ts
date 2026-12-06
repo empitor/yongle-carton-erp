@@ -18,7 +18,7 @@ import express from 'express';
 import { Store, AppError } from '../../core/server/index.js';
 import { errorMessage } from '../../core/shared/index.js';
 import { orderDraftSchema, type OrderDraft } from '../shared/index.js';
-import { flowForImport } from '../../flow/shared/index.js';
+import { flowSharedForImport } from '../../flow/shared/index.js';
 import { xlsxFixture } from '../../../tests/support/import-fixtures.js';
 import { fakeKey, messageText } from '../../../tests/support/fake-deepseek.js';
 import { filledForm, asDraft, fixture, recognized, testImports } from '../../../tests/support/order-import-fixture.js';
@@ -204,7 +204,7 @@ test('到货单识别接口复用供应商 AI 识别服务并读取原工作区�
       body: JSON.stringify({ stream: false }),
     });
     assert.equal(r.status, 200);
-    const data = z.object({ result: flowForImport.arrivalSourceDocument.shape.result.unwrap() }).parse(await r.json());
+    const data = z.object({ result: flowSharedForImport.arrivalSourceDocument.shape.result.unwrap() }).parse(await r.json());
     assert.equal(data.result.reference, 'SH-TEST-01');
     assert.equal(data.result.supplierName, '虚构到货供应商');
   } finally {

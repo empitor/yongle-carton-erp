@@ -15,7 +15,7 @@ import { aiForApp } from '../modules/ai/server/index.js';
 import { importForApp } from '../modules/import/server/index.js';
 import type { PromptModuleId } from '../modules/ai/shared/index.js';
 import { inboxForApp } from '../modules/inbox/server/index.js';
-import { flowServerForApp } from '../modules/flow/server/index.js';
+import { flowForApp } from '../modules/flow/server/index.js';
 import { financeForApp } from '../modules/finance/server/index.js';
 import { documentsForApp } from '../modules/documents/server/index.js';
 import { assistantForApp } from '../modules/assistant/server/index.js';
@@ -140,7 +140,7 @@ export function createApp(store: Store, options: AppOptions) {
   app.use('/api', operationsForApp.router(store, options.auth));
   // 送货单原件和 AI 识别属于识别导入（到货识别用识别导入装配时给的那一个），先挂，免得被单据的 /:id 路由接走
   if (options.imports) app.use('/api/flow', importForApp.receiptRouter(options.auth, options.imports.options.receiptAi));
-  app.use('/api/flow', flowServerForApp.router(store, options.auth));
+  app.use('/api/flow', flowForApp.router(store, options.auth));
   app.use('/api/finance', financeForApp.router(store, options.auth, options.problems));
   app.use('/api/documents', documentsForApp.router(store, options.auth));
   if (options.auth && options.promptModules) promptRoutes(app, options.auth, options.promptModules);

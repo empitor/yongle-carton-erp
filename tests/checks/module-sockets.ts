@@ -7,7 +7,7 @@
 // 第 2–11 条（没有基线）：插座文件的写法（module-sockets-files.ts），验收测试的位置、引用和成员覆盖（module-sockets-tests.ts），
 //   出口不转出插座值的类型、起名、一个文件一个插座、分层模块里放最下一层（module-sockets-shape.ts），
 //   插座文件从别家出口取的类型也只能是插座（第 10 条，本文件 socketExposedViolations），
-//   同一个模块不同层的插座值不同名（第 11 条，module-sockets-shape.ts）。
+//   同一个模块不同层的插座值不同名、名字里标层的词和层对上（第 11 条，module-sockets-shape.ts）。
 import { readFileSync } from 'node:fs';
 import type { Violation } from './module-baseline.js';
 import { exitNames, exitUses, isExit, MAY_COMPUTE } from './module-exports.js';
@@ -16,7 +16,8 @@ import { all, inModules, isModuleTestPath, resolve, testFiles } from './module-r
 import { isSocketPath, socketFileViolations } from './module-sockets-files.js';
 import { declarations, moduleDir, type SourceInput } from './module-sockets-names.js';
 import {
-  exportedTypeViolations, namingViolations, sameNameViolations, singleSocketViolations, socketLayerViolations, type SocketTypeAt,
+  exportedTypeViolations, layerWordViolations, namingViolations, sameNameViolations, sharedNameViolations, singleSocketViolations,
+  socketLayerViolations, type SharedValueAt, type SocketTypeAt,
 } from './module-sockets-shape.js';
 import { memberViolations, testPlaceViolations, testReferenceViolations, type SocketValueAt } from './module-sockets-tests.js';
 import { testOwner } from './module-test-refs.js';
@@ -90,7 +91,10 @@ export function socketExposedViolations(input: SocketInput): Violation[] {
   });
 }
 
-/** 有插座文件的模块的出口里：插座值（标注了本模块插座类型的值）、转出的插座类型 */
+/** 共用层出口 */
+const isSharedExit = (f: string) => /^modules\/(?!core\/)[^/]+\/shared\/index\.ts$/.test(f);
+
+/** 有插座文件的模块的出口里：插座值（标注了本模块插座类型的值）、转出的插座类型；同一批模块共用层出口里的值 */
 function socketExports(input: SocketInput) {
   const dirs = new Set(input.files.filter(isSocketPath).map((f) => moduleDir(f)));
   const exits = input.files.filter((f) => isProviderExit(f) && dirs.has(moduleDir(f)));
@@ -104,12 +108,15 @@ function socketExports(input: SocketInput) {
       if (socket?.kind === 'value' && dir) values.set(socket.type.file + ' ' + name, { dir, exit, name, type: socket.type });
       if (socket?.kind === 'type') types.push({ exit, name, line, decl: socket.decl });
     }
-  return { values: [...values.values()], types };
+  const shared: SharedValueAt[] = [];
+  for (const [exit, names] of exitNames(input.files.filter((f) => isSharedExit(f) && dirs.has(moduleDir(f))), input.read))
+    for (const [name, line] of names) if (/^[a-z]/.test(name)) shared.push({ dir: moduleDir(exit) ?? '', exit, name, line });
+  return { values: [...values.values()], types, shared };
 }
 
 /** 第 2–11 条，各一组 */
 export function socketRuleViolations(input: SocketInput) {
-  const { values, types } = socketExports(input);
+  const { values, types, shared } = socketExports(input);
   return {
     files: socketFileViolations(input, familyOf),
     exposed: socketExposedViolations(input),
@@ -120,7 +127,11 @@ export function socketRuleViolations(input: SocketInput) {
     naming: byPlace(namingViolations(values, familyOf)),
     single: byPlace(singleSocketViolations(values, familyOf)),
     layer: byPlace(socketLayerViolations(input.files, familyOf)),
-    sameName: byPlace(sameNameViolations(values, familyOf)),
+    sameName: byPlace([
+      ...sameNameViolations(values, familyOf),
+      ...layerWordViolations(values, familyOf),
+      ...sharedNameViolations(values, shared, familyOf),
+    ]),
   };
 }
 

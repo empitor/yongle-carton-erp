@@ -16,19 +16,18 @@ import {
 } from './documents/document-lookups.js';
 import { orderDocuments } from './documents/order-documents.js';
 import { correctDocument, planCorrection } from './correction/correction.js';
-import { updateDocumentInfo } from './correction/document-info.js';
 import { ProductionCompletion } from './production/batch-completion.js';
 import { PurchaseReturns } from './arrival/returns.js';
 import { forAssistant } from './assistant/for-assistant.js';
 import type { FlowForAssistant } from './sockets/flow-for-assistant.js';
 import { forAdmin } from './assistant/for-admin.js';
 import type { FlowForAdmin } from './sockets/flow-for-admin.js';
-import type { FlowServerForApp } from './sockets/flow-server-for-app.js';
+import type { FlowForApp } from './sockets/flow-for-app.js';
 import type { FlowReads } from './sockets/flow-reads.js';
-import type { FlowServerForImport } from './sockets/flow-server-for-import.js';
+import type { FlowForImport } from './sockets/flow-for-import.js';
 import { flowRouter } from './router.js';
 import { FlowService } from './rules/service.js';
-import type { FlowServerForOverview } from './sockets/flow-server-for-overview.js';
+import type { FlowForOverview } from './sockets/flow-for-overview.js';
 import type { FlowForDocuments } from './sockets/flow-for-documents.js';
 import { WarehouseDaily } from './daily.js';
 
@@ -41,23 +40,23 @@ export const flowReads: FlowReads = {
   orderDocuments, changedDocuments,
 };
 
-/** 交给识别导入服务端的（插座 sockets/flow-server-for-import.ts）：存原件、写识别结果、按编号读单据 */
-export const flowServerForImport: FlowServerForImport = {
+/** 交给识别导入服务端的（插座 sockets/flow-for-import.ts）：存原件、写识别结果、按编号读单据 */
+export const flowForImport: FlowForImport = {
   document: (store, id) => new FlowService(store).get(id),
   insertSource,
   updateSourceDocument,
 };
-export const documentCorrections = { planCorrection, correctDocument, updateDocumentInfo };
+export const documentCorrections = { planCorrection, correctDocument };
 export const flowActions = { ProductionCompletion, PurchaseReturns };
 /** 给助手用的（插座 sockets/flow-for-assistant.ts）：单据流转的 18 条工具、卡片上的单据、全部单据的版本号、还没核对的单据、库存一致性核对 */
 export const flowForAssistant: FlowForAssistant = forAssistant;
 /** 交给数据管理服务端的（插座 sockets/flow-for-admin.ts）：读、存、核对撤销取消单据，归档、只改说明，按状态筛单据 */
 export const flowForAdmin: FlowForAdmin = forAdmin;
-/** 交给装配的（插座 sockets/flow-server-for-app.ts）：挂在 /api/flow 下的单据接口 */
-export const flowServerForApp: FlowServerForApp = { router: flowRouter };
+/** 交给装配的（插座 sockets/flow-for-app.ts）：挂在 /api/flow 下的单据接口 */
+export const flowForApp: FlowForApp = { router: flowRouter };
 
-/** 交给业务总览服务端的（插座 sockets/flow-server-for-overview.ts）：读单据、仓库日报 */
-export const flowServerForOverview: FlowServerForOverview = {
+/** 交给业务总览服务端的（插座 sockets/flow-for-overview.ts）：读单据、仓库日报 */
+export const flowForOverview: FlowForOverview = {
   documents: (store) => new FlowService(store),
   daily: (store) => new WarehouseDaily(store),
 };

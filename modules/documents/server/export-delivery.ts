@@ -1,7 +1,7 @@
 import type { Store } from '../../core/server/index.js';
 import type { Actor } from '../../core/server/index.js';
 import { flowForDocuments } from '../../flow/server/index.js';
-import { operationsServerForDocuments } from '../../operations/server/index.js';
+import { operationsForDocuments } from '../../operations/server/index.js';
 import { today } from '../../core/shared/index.js';
 import type { DocumentExport } from '../shared/index.js';
 // 导出文件交付完成后改业务状态：送货单出库（变送货中），订货单的采购单标已订货、建订货批次。在交付完成的事务里调用（service.ts 的 complete）。
@@ -17,7 +17,7 @@ export function shipExported(store: Store, v: DocumentExport, actor: Actor) {
 }
 /** 订货单交付完成：这几张采购单标成已订货（已订货的不动），建订货批次（同一批重新导出时沿用原来的批次） */
 export function orderExported(store: Store, v: DocumentExport, exportId: string, actor: Actor) {
-  operationsServerForDocuments.batches(store).completeExport(
+  operationsForDocuments.batches(store).completeExport(
     {
       members: v.members ?? [{ id: v.id, version: v.expectedVersion }],
       ...(v.batchNumber ? { number: v.batchNumber } : {}),
@@ -36,5 +36,5 @@ export function shipDeliveryNow(store: Store, id: number, expectedVersion: numbe
 }
 /** 几张采购单合成一份订货单后的行（助手的 documents.export 按行号写到货安排，按它换成行键） */
 export function mergedOrderRows(store: Store, purchaseIds: number[], actor: Actor) {
-  return operationsServerForDocuments.batches(store).draft(purchaseIds, actor).rows;
+  return operationsForDocuments.batches(store).draft(purchaseIds, actor).rows;
 }

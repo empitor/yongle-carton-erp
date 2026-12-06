@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { flowActions, flowReads as reads, flowServerForImport } from '../../server/index.js';
+import { flowActions, flowReads as reads, flowForImport } from '../../server/index.js';
 import { flowFixture } from '../../../../tests/support/flow-fixture.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
 import { must } from '../../../../tests/support/read-result.js';
@@ -11,14 +11,14 @@ import { must } from '../../../../tests/support/read-result.js';
 test('到货原件：按编号、指纹、全部读，识别进度，文件和存的内容，文件名', () => {
   const f = flowFixture();
   const add = (id: string, hash: string, fileName: string) =>
-    flowServerForImport.insertSource(f.store, {
+    flowForImport.insertSource(f.store, {
       id, kind: 'arrival', fileName, hash, format: 'png', bytes: new Uint8Array([1, 2, 3]), document: { result: null }, actor,
     });
   const first = randomUUID(),
     second = randomUUID();
   add(first, 'a'.repeat(64), '虚构送货单一.png');
   add(second, 'b'.repeat(64), '虚构送货单二.png');
-  flowServerForImport.updateSourceDocument(f.store, second, { result: null, lastError: { at: '2026-10-27T00:00:00Z', state: 'failed', message: '虚构失败' } });
+  flowForImport.updateSourceDocument(f.store, second, { result: null, lastError: { at: '2026-10-27T00:00:00Z', state: 'failed', message: '虚构失败' } });
   assert.deepEqual(reads.arrivalSources(f.store, { ids: [first] }).map((s) => [s.id, s.fileName, s.format]), [[first, '虚构送货单一.png', 'png']]);
   assert.deepEqual(reads.arrivalSources(f.store, { hash: 'b'.repeat(64) }).map((s) => s.lastError?.state), ['failed']);
   assert.equal(reads.arrivalSources(f.store, { all: true }).length, 2);

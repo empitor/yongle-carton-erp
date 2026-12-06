@@ -5,9 +5,9 @@
  */
 import type { Store } from '../../../core/server/index.js';
 import type { MovementFilters, MovementView, OrderBatchBaseView, PurchaseView, StockItemView } from '../../shared/index.js';
+import type { Ids } from './ids.js';
 
 /** 按编号读：一个编号或几个；不给是全部 */
-type Ids = number | readonly number[];
 
 export type OperationsForOverview = {
   /** 库存和采购的读法 */

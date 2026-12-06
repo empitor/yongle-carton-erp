@@ -1,5 +1,5 @@
 import type { FlowDocView } from '../../flow/shared/index.js';
-import { flowInput, flowForImport } from '../../flow/shared/index.js';
+import { flowInput, flowSharedForImport } from '../../flow/shared/index.js';
 import type { ArrivalSource } from '../shared/index';
 import { arrivalDoc, batchReceiveRows, type ArrivalEditing } from './arrival-review';
 import { readOrderBatch, receiveOrderBatch, saveArrivalDoc, type ArrivalCatalog } from './arrival-api';
@@ -14,7 +14,7 @@ type Arrival = FlowDocView<'arrival'>;
 export function recognizedEditing(source: ArrivalSource, catalog: ArrivalCatalog, saved: Arrival | null) {
   const result = source.result;
   if (!result) return null;
-  const next = flowForImport.recognizedArrivalDraft({ id: source.id, result }, catalog.suppliers, saved, catalog.batches);
+  const next = flowSharedForImport.recognizedArrivalDraft({ id: source.id, result }, catalog.suppliers, saved, catalog.batches);
   // 原文数量：识别结果里没写是 null；modules/flow/shared/arrival-draft.ts 的 recognizedArrivalDraft 收的识别结果类型宽，推出来还可能是 undefined
   const lines = next.draft.lines.map((l) => ({ ...l, statedQuantity: l.statedQuantity ?? null }));
   const editing: ArrivalEditing = { kind: 'arrival', ...next.draft, lines };

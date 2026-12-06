@@ -32,7 +32,7 @@ export { movementColumnsSchema, stockDocumentSchema, storedScheduleEntrySchema }
 export { operationsSharedForAdmin } from './operations-shared-for-admin.js';
 export { operationsSharedForFlow } from './operations-shared-for-flow.js';
 export { arrivalInput } from './arrival-input.js';
-export { operationsForDocuments } from './operations-for-documents.js';
+export { operationsSharedForDocuments } from './operations-shared-for-documents.js';
 export { purchaseDisplay } from './purchase-display.js';
 export { codeNames } from './record-choice-names.js';
 export { stockByProduct } from './stock-by-product.js';

@@ -7,7 +7,7 @@ import { ReceiptAi } from '../server/receipt-ai.js';
 import { Store, localAdministratorActor } from '../../core/server/index.js';
 import { PromptPresetManager } from '../../ai/server/index.js';
 import { supplierDefaultPreset } from '../server/default-prompts/supplier-delivery.js';
-import { flowForImport } from '../../flow/shared/index.js';
+import { flowSharedForImport } from '../../flow/shared/index.js';
 import { fakeAiSettings } from '../../../tests/support/fake-deepseek.js';
 import { workspaceRecord } from '../../../tests/support/import-fixtures.js';
 import { tempDir, testImports } from '../../../tests/support/order-import-fixture.js';
@@ -78,10 +78,10 @@ test('到货单单位未知导致数量为空时，识别结果校验返回提�
       ],
     },
   };
-  const draft = flowForImport.recognizedArrivalDraft(source, []).draft;
-  assert.doesNotThrow(() => flowForImport.arrivalDraftIssues(draft));
+  const draft = flowSharedForImport.recognizedArrivalDraft(source, []).draft;
+  assert.doesNotThrow(() => flowSharedForImport.arrivalDraftIssues(draft));
   assert.ok(
-    flowForImport.arrivalDraftIssues(draft).some((issue) => issue.includes('数量')),
+    flowSharedForImport.arrivalDraftIssues(draft).some((issue) => issue.includes('数量')),
     '应提示数量格式待修正',
   );
 });
@@ -108,31 +108,31 @@ test('AI 识别的送货单挂订货单：同一家供应商只有一份每行�
     other = openBatch(3, 8, [['行甲2', board('虚构纸板甲', 1000, 800)]]);
   const source = recognized([{ name: '纸板（供应商叫法）', length: '1000', width: '800', quantity: '300' }]);
   // 规格一样就算对上（名称按供应商的叫法，不比），别家供应商的订货单不算
-  const draft = flowForImport.recognizedArrivalDraft(source, suppliers, undefined, [a, b, other]).draft;
+  const draft = flowSharedForImport.recognizedArrivalDraft(source, suppliers, undefined, [a, b, other]).draft;
   assert.equal(draft.orderBatchId, 1);
-  assert.deepEqual(flowForImport.batchKeysFor(draft.lines, a), ['行甲']);
-  assert.deepEqual(flowForImport.arrivalDraftIssues(draft, a), []);
+  assert.deepEqual(flowSharedForImport.batchKeysFor(draft.lines, a), ['行甲']);
+  assert.deepEqual(flowSharedForImport.arrivalDraftIssues(draft, a), []);
   // 两份订货单都对得上：不猜，留给人选
   const twin = openBatch(4, 7, [['行甲3', board('虚构纸板甲', 1000, 800)]]);
-  const unsure = flowForImport.recognizedArrivalDraft(source, suppliers, undefined, [a, twin]).draft;
+  const unsure = flowSharedForImport.recognizedArrivalDraft(source, suppliers, undefined, [a, twin]).draft;
   assert.equal('orderBatchId' in unsure, false);
-  assert.ok(flowForImport.arrivalDraftIssues(unsure).some((i) => i.startsWith('订货单：')), '要补：选哪份订货单');
+  assert.ok(flowSharedForImport.arrivalDraftIssues(unsure).some((i) => i.startsWith('订货单：')), '要补：选哪份订货单');
   // 有一行哪份都对不上
   const odd = recognized([
     { name: '虚构纸板甲', length: '1000', width: '800', quantity: '300' },
     { name: '没订过的纸板', length: '700', width: '700', quantity: '10' },
   ]);
-  assert.equal('orderBatchId' in flowForImport.recognizedArrivalDraft(odd, suppliers, undefined, [a, b]).draft, false);
+  assert.equal('orderBatchId' in flowSharedForImport.recognizedArrivalDraft(odd, suppliers, undefined, [a, b]).draft, false);
   // 人选了订货单，但有一行在这份订货单里没有
-  const chosen = { ...flowForImport.recognizedArrivalDraft(odd, suppliers, undefined, []).draft, orderBatchId: 1 };
+  const chosen = { ...flowSharedForImport.recognizedArrivalDraft(odd, suppliers, undefined, []).draft, orderBatchId: 1 };
   assert.deepEqual(
-    flowForImport.arrivalDraftIssues(chosen, a).filter((i) => i.includes('订货单')),
+    flowSharedForImport.arrivalDraftIssues(chosen, a).filter((i) => i.includes('订货单')),
     ['第2行：订货单 DG-虚构-1 里没有这种纸板，请改选订货单或选“不挂采购单”'],
   );
   // 选了“不挂采购单”（供应商多送、样品）：不再要求订货单
-  assert.deepEqual(flowForImport.arrivalDraftIssues({ ...unsure, withoutPurchase: true }).filter((i) => i.includes('订货单')), []);
+  assert.deepEqual(flowSharedForImport.arrivalDraftIssues({ ...unsure, withoutPurchase: true }).filter((i) => i.includes('订货单')), []);
   // 同规格两行时再比名称
   const same = openBatch(5, 7, [['行名甲', board('虚构纸板甲', 1000, 800)], ['行名乙', board('虚构纸板乙', 1000, 800)]]);
-  assert.deepEqual(flowForImport.batchKeysFor([{ item: board('虚构纸板乙', 1000, 800) }], same), ['行名乙']);
-  assert.equal(flowForImport.batchKeysFor([{ item: board('别的名字', 1000, 800) }], same), null);
+  assert.deepEqual(flowSharedForImport.batchKeysFor([{ item: board('虚构纸板乙', 1000, 800) }], same), ['行名乙']);
+  assert.equal(flowSharedForImport.batchKeysFor([{ item: board('别的名字', 1000, 800) }], same), null);
 });

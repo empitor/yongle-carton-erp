@@ -34,7 +34,7 @@ import type { OperationsForFlow } from './sockets/operations-for-flow.js';
 import type { OperationsForAdmin } from './sockets/operations-for-admin.js';
 import type { OperationsForApp } from './sockets/operations-for-app.js';
 import type { OperationsForOverview } from './sockets/operations-for-overview.js';
-import type { OperationsServerForDocuments } from './sockets/operations-server-for-documents.js';
+import type { OperationsForDocuments } from './sockets/operations-for-documents.js';
 import type { OperationsReads } from './sockets/operations-reads.js';
 import { operationsRouter } from './router.js';
 
@@ -86,8 +86,8 @@ export const operationsForOverview: OperationsForOverview = {
 };
 export { stockLedger } from './ledger/ledger.js';
 export { operationsRegistry, registerBatchExports } from './registry.js';
-/** 交给单据导出服务端的（插座 sockets/operations-server-for-documents.ts）：导出订货单读采购单和订货单、合单、占号、交付完成 */
-export const operationsServerForDocuments: OperationsServerForDocuments = {
+/** 交给单据导出服务端的（插座 sockets/operations-for-documents.ts）：导出订货单读采购单和订货单、合单、占号、交付完成 */
+export const operationsForDocuments: OperationsForDocuments = {
   stock: (store) => new OperationsService(store),
   batches: (store) => new OrderBatchService(store),
   batchNumbers,

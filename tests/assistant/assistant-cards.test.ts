@@ -11,7 +11,7 @@ import { messageText } from '../support/fake-deepseek.js';
 import type { ChatCall } from '../support/fake-deepseek-wire.js';
 import { AppError, localAdministratorActor } from '../../modules/core/server/index.js';
 import { customerSchema } from '../../modules/sales/shared/index.js';
-import { documentCorrections, FlowService } from '../../modules/flow/server/index.js';
+import { flowForAdmin, FlowService } from '../../modules/flow/server/index.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { correctionFixture } from '../support/receive-fixture.js';
 import { createOrderWorkflowFixture, importer } from '../support/assistant-workflow-fixture.js';
@@ -317,7 +317,7 @@ test('改已入库到货单的备注和到货时间（flow.edit_info）：卡片
     f.replies.push(call('flow.edit_info', { id: arrivalId, notes: '虚构：第二次改' }));
     const stale = await f.say(thread, '备注再改一下');
     const doc = flow.flow.get(arrivalId);
-    documentCorrections.updateDocumentInfo(flow.store, arrivalId, { notes: '虚构：页面上刚改的', expectedVersion: doc.version }, clerk);
+    flowForAdmin.updateDocumentInfo(flow.store, arrivalId, { notes: '虚构：页面上刚改的', expectedVersion: doc.version }, clerk);
     await assert.rejects(async () => confirmCard(f, stale, 0, actor, 's'));
     assert.equal(flow.flow.get(arrivalId).notes, '虚构：页面上刚改的');
   } finally {

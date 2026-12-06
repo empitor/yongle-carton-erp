@@ -7,7 +7,7 @@ import { importWebForApp } from '../modules/import/web/index';
 import { inboxWebForApp } from '../modules/inbox/web/index';
 import { lifecycleWebForApp } from '../modules/lifecycle/web/index';
 import { overviewWebForApp } from '../modules/overview/web/index';
-import { flowForApp } from '../modules/flow/web/index';
+import { flowWebForApp } from '../modules/flow/web/index';
 import type { RecordEntity } from '../modules/operations/shared/index';
 import type { salesFields, TrackedOrder } from '../modules/sales/shared/index';
 import { RecordDialogView, type RecordDialog } from './RecordDialogs';
@@ -32,7 +32,7 @@ declare module '../modules/core/web/record-slot-data' {
     exportProps: ComponentProps<typeof DocumentExport>;
     session: NonNullable<ReturnType<typeof accountsWebForApp.session.parse>>;
     providers: AppSlots;
-    batch: { StockBatch: Awaited<ReturnType<typeof flowForApp.stockBatchFacts.read>>['open'][number] };
+    batch: { StockBatch: Awaited<ReturnType<typeof flowWebForApp.stockBatchFacts.read>>['open'][number] };
   }
 }
 // 数据管理编辑窗：只有本机管理员用，按需加载
@@ -71,7 +71,7 @@ interface AppSlots {
   RecordDialog: SlotComponent<typeof RecordDialogView>;
   RelatedBusiness: SlotComponent<typeof RelatedBusiness>;
   DeleteRecords: SlotComponent<typeof DatabaseDeleteDialog>;
-  stockBatchFacts: typeof flowForApp.stockBatchFacts;
+  stockBatchFacts: typeof flowWebForApp.stockBatchFacts;
   related: typeof overviewWebForApp.related;
   recordLifecycle: typeof lifecycleWebForApp.recordLifecycle;
   FinanceRelated: SlotComponent<typeof FinanceRelatedSlot>;
@@ -107,7 +107,7 @@ const slots: Required<Omit<Slots, EntrySlots>> = {
   DocumentExport,
   related: overviewWebForApp.related,
   recordLifecycle: lifecycleWebForApp.recordLifecycle,
-  stockBatchFacts: flowForApp.stockBatchFacts,
+  stockBatchFacts: flowWebForApp.stockBatchFacts,
   RecordDialog: RecordDialogView,
   FinanceRelated: FinanceRelatedSlot,
   DataManagementEditor,

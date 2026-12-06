@@ -7,9 +7,9 @@
 import type { Actor, Store } from '../../../core/server/index.js';
 import type { RecordStatusAction } from '../../../sales/shared/index.js';
 import type { MovementFilters, MovementView, PurchaseView, StockItemView, SupplierView } from '../../shared/index.js';
+import type { Ids } from './ids.js';
 
 /** 按编号读：一个编号或几个；不给是全部 */
-type Ids = number | readonly number[];
 /** 版本号的共同几列：编号、版本、归档了是 1 */
 type Version = { id: number; version: number; archived: number };
 

@@ -1,8 +1,8 @@
-// 插座 operationsServerForDocuments：单据导出把采购单导出成订货单时读采购单、订货单、供应商，合单预览、看号占号、交付完成。
+// 插座 operationsForDocuments：单据导出把采购单导出成订货单时读采购单、订货单、供应商，合单预览、看号占号、交付完成。
 // 重写采购库存时靠这些测试判断插座有没有接对。只经出口拿插座值；全部是虚构数据、内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { operationsServerForDocuments as sockets } from '../../server/index.js';
+import { operationsForDocuments as sockets } from '../../server/index.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
 import { flowFixture } from '../../../../tests/support/flow-fixture.js';
 import { orderedPurchase } from '../../../../tests/support/receive-fixture.js';

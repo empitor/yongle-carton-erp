@@ -1,9 +1,9 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { many, one, parseStoredJson, type Store } from '../../../core/server/index.js';
-import type { Actor } from '../../../core/server/index.js';
 import { arrivalSourceDocument } from '../../shared/arrival-source-document.js';
 import type { ArrivalSourceScope } from '../sockets/flow-reads.js';
+import type { FlowForImport, FlowSourceDocument } from '../sockets/flow-for-import.js';
 
 /**
  * AI 识别用的原件（供应商送货单）存在单据流转的原件表（flow_sources）里：
@@ -14,12 +14,11 @@ import type { ArrivalSourceScope } from '../sockets/flow-reads.js';
 /** 原件的种类（flow_sources.kind）能存的全部值，和建表里的 CHECK 一致（tests/checks/schema-constraints.test.ts 比对） */
 export const flowSourceKinds = ['arrival'] as const;
 type SourceKind = (typeof flowSourceKinds)[number];
-type SourceDocument = z.input<typeof arrivalSourceDocument> & { kind?: SourceKind };
 
 const documentLocation = (id: string) => `flow_sources.document（${id}）`;
 
 /** 先校验，再写原对象。kind 归列负责，其余字段照原样保存。 */
-function documentText(id: string, document: SourceDocument) {
+function documentText(id: string, document: FlowSourceDocument) {
   const parsed = arrivalSourceDocument.safeParse(document);
   if (!parsed.success) {
     const rules = parsed.error.issues.map((i) => (i.path.length ? i.path.join('.') : '（整体）') + '：' + i.message);
@@ -36,7 +35,7 @@ function readDocument(id: string, document: string) {
 
 export function insertSource(
   store: Store,
-  s: { id: string; kind: SourceKind; fileName: string; hash: string; format: string; bytes: Uint8Array; document: SourceDocument; actor: Actor },
+  s: Parameters<FlowForImport['insertSource']>[1],
 ) {
   store.db
     .prepare('INSERT INTO flow_sources(id,kind,file_name,hash,format,bytes,document,actor_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
@@ -44,7 +43,7 @@ export function insertSource(
 }
 
 /** 保存识别结果或失败记录（document 是整份替换，不碰 kind 列） */
-export function updateSourceDocument(store: Store, id: string, document: SourceDocument) {
+export function updateSourceDocument(store: Store, id: string, document: FlowSourceDocument) {
   store.db.prepare('UPDATE flow_sources SET document=? WHERE id=?').run(documentText(id, document), id);
 }
 

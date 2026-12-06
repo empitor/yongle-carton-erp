@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AppError, localAdministratorActor } from '../../core/server/index.js';
-import { documentCorrections, FlowService } from '../../flow/server/index.js';
+import { flowForAdmin, FlowService } from '../../flow/server/index.js';
 import { planStamp } from '../server/card-stamp.js';
 import { customerSchema, orderSchema } from '../../sales/shared/index.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
@@ -67,7 +67,7 @@ test('出卡片以后单据被改：旧卡片确认被拒，说清是哪张单�
     const arrival = new FlowService(tools.store).save('arrival', { date: '2026-10-20', supplierId: supplier.id, reference: '虚构样品', lines: [{ stockId: raw.id, item: { name: raw.name, unit: '张' }, quantity: '30' }] }, who);
     tools.commit(tools.prepare('flow.propose_confirmation', { id: arrival.id }, who, 'other'), who, 'other');
     const edit = card('flow.edit_info', { id: arrival.id, notes: '虚构：卡片上改的' });
-    documentCorrections.updateDocumentInfo(f.store, arrival.id, { notes: '虚构：页面上刚改的', expectedVersion: new FlowService(tools.store).get(arrival.id).version }, who);
+    flowForAdmin.updateDocumentInfo(f.store, arrival.id, { notes: '虚构：页面上刚改的', expectedVersion: new FlowService(tools.store).get(arrival.id).version }, who);
     assert.throws(edit, stale(arrival.number));
     assert.equal(new FlowService(tools.store).get(arrival.id).notes, '虚构：页面上刚改的');
   } finally {

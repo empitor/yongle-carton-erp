@@ -4,7 +4,7 @@ import { trackedOrder, trackOrders } from '../../modules/sales/tests/sales-suppo
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { orderSchema, productSchema, sameSpecification, salesForOperations } from '../../modules/sales/shared/index.js';
-import { deliveryBlockers, deliveryCandidates, planOrderDelivery, flowForOverview } from '../../modules/flow/shared/index.js';
+import { deliveryBlockers, deliveryCandidates, planOrderDelivery, flowSharedForOverview } from '../../modules/flow/shared/index.js';
 import { orderNextSteps } from '../../modules/overview/shared/index.js';
 import { formatStockSize } from '../../modules/operations/shared/index.js';
 import { operationsParts } from '../../modules/operations/web/index.js';
@@ -77,13 +77,13 @@ test('“个”就是“只”：订单、库存品、生产任务写“个”�
 });
 
 test('只有长宽的产品（隔板、垫片）也比规格：订单写的长宽不同被拦，相同放行；缺长、缺宽或没写尺寸单位的不比', () => {
-  const stock = (patch: Partial<Parameters<typeof flowForOverview.specificationMismatch>[0]> = {}) => ({ productId: 1, length: 600, width: 400, height: null, dimensionUnit: 'mm', specification: '600 × 400 mm', ...patch });
+  const stock = (patch: Partial<Parameters<typeof flowSharedForOverview.specificationMismatch>[0]> = {}) => ({ productId: 1, length: 600, width: 400, height: null, dimensionUnit: 'mm', specification: '600 × 400 mm', ...patch });
   const line = (specification: string) => ({ specification, productName: '虚构隔板' });
-  assert.equal(flowForOverview.specificationMismatch(stock(), line('500x400')), true);
-  assert.equal(flowForOverview.specificationMismatch(stock(), line('600x400')), false);
-  assert.equal(flowForOverview.specificationMismatch(stock(), line('600*400mm')), false);
+  assert.equal(flowSharedForOverview.specificationMismatch(stock(), line('500x400')), true);
+  assert.equal(flowSharedForOverview.specificationMismatch(stock(), line('600x400')), false);
+  assert.equal(flowSharedForOverview.specificationMismatch(stock(), line('600*400mm')), false);
   for (const patch of [{ width: null }, { length: null }, { dimensionUnit: null }])
-    assert.equal(flowForOverview.specificationMismatch(stock(patch), line('500x400')), false, JSON.stringify(patch));
+    assert.equal(flowSharedForOverview.specificationMismatch(stock(patch), line('500x400')), false, JSON.stringify(patch));
   // 服务端出库、页面排送货是同一个判断：成品库存的尺寸和规格说明跟着产品
   const base = businessBase(actor),
     { store, flow } = base;

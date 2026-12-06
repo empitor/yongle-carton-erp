@@ -4,13 +4,15 @@
 //   4. 验收测试引了本模块内部文件；5. 插座类型的成员验收测试没从插座值点到；6. 出口转出了插座值标注的插座类型；
 //   7. 插座类型名、插座文件名和值名对不上；8. 一个插座文件里有两个插座；9. 分了层的模块里插座文件不在最下一层；
 //   10. 插座文件从别家 server/、schema/、web/ 出口取的类型不是那家的插座（露出别家的服务类、实现类型）；
-//   11. 同一个模块不同层（server、schema、web）的插座值同名（2–11 没有基线，一条都不许有）。
+//   11. 同一个模块不同层（server、schema、web、共用层）的插座值同名，名字里标层的词和层对不上（服务端带 Server，
+//   前端不标 Web，共用层不标 Shared）（2–11 没有基线，一条都不许有）。
 // - 为什么：删掉一个模块重写只动它自己的目录，靠的是别的模块只认插座、插座有一套插上去必须过的验收测试。
 // - 被拦了先想什么办法：1. 用的东西包进提供方 sockets/ 的插座类型，实现用类型标注对上，用的一方只取插座值；
 //   2. 实现搬回模块，插座文件只留类型；3. 照插座文件名补验收测试；4. 改经模块出口拿插座值；5. 补测那个成员；
 //   6. 出口删掉那个类型，用的一方写 typeof 值名；7. 照值名改类型名、文件名；8. 拆成一个插座一个文件；
 //   9. 在模块表把 sockets/ 登记进最下一层；10. 换成那家的插座类型、插座值（typeof 值名）或它 shared/ 里的形状，
-//   那家还没有就先让它加插座；11. 服务端的用原名，前端的改叫 <提供方>WebFor<使用方>。
+//   那家还没有就先让它加插座；11. 服务端的用原名，前端的改叫 <提供方>WebFor<使用方>，
+//   共用层的改叫 <提供方>SharedFor<使用方>。
 // - 例外登记在哪：没有例外清单；第 1 条现在就有的记在 module-baseline/sockets.json，只许变小。
 import assert from 'node:assert/strict';
 import { posix } from 'node:path';
@@ -387,6 +389,37 @@ test('第 11 条：同一个模块服务端和前端的插座值同名报前端�
       '前端的叫 salesWebForOverview（<提供方>WebFor<使用方>），文件、类型和验收测试跟着改',
   ]);
   assert.deepEqual(socketRuleViolations(project(sides('salesWebForOverview'))).sameName, []);
+});
+
+test('第 11 条：服务端插座值带 Server、前端的不标 Web、共用层的和服务端同名或不标 Shared 都报；照规矩起名放过', () => {
+  const kebab = (name: string) => name.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
+  const upper = (name: string) => name[0].toUpperCase() + name.slice(1);
+  const socket = (side: string, name: string) => ({
+    ['modules/flow/' + side + '/sockets/' + kebab(name) + '.ts']: 'export type ' + upper(name) + ' = { a: () => void };',
+  });
+  const exit = (side: string, names: string[]) => ({
+    ['modules/flow/' + side + '/index.ts']: names.map((n) => 'import type { ' + upper(n) + " } from './sockets/" + kebab(n) + ".js';").join('\n') +
+      '\n' + names.map((n) => 'export const ' + n + ': ' + upper(n) + ' = build();').join('\n'),
+  });
+  const named = (server: string, web: string, shared: string) => project({
+    ...socket('server', server), ...socket('server', 'flowForImport'), ...exit('server', [server, 'flowForImport']),
+    ...socket('web', web), ...exit('web', [web]),
+    'modules/flow/shared/index.ts': 'export const ' + shared + ' = {};\nexport const flowInput = {};',
+  });
+  const found = socketRuleViolations(named('flowServerForApp', 'flowWebForApp', 'flowForImport')).sameName;
+  assert.deepEqual(found.map((v) => v.file + ':' + v.line + ' ' + whats([v])[0]), [
+    'modules/flow/server/sockets/flow-server-for-app.ts:1 服务端插座值 flowServerForApp 改叫 flowForApp：服务端的用原名，' +
+      '前端的叫 <提供方>WebFor<使用方>，共用层的叫 <提供方>SharedFor<使用方>，文件、类型和验收测试跟着改',
+    'modules/flow/shared/index.ts:1 共用层的值 flowForImport 和本模块服务端的插座值同名：改叫 flowSharedForImport（服务端的用原名，' +
+      '前端的叫 <提供方>WebFor<使用方>，共用层的叫 <提供方>SharedFor<使用方>），文件和用的地方跟着改',
+  ]);
+  assert.deepEqual(whats(socketRuleViolations(named('flowForApp', 'flowSharedForApp', 'flowWebForImport')).sameName), [
+    '共用层的值 flowWebForImport 标的层不对：改叫 flowSharedForImport（服务端的用原名，前端的叫 <提供方>WebFor<使用方>，' +
+      '共用层的叫 <提供方>SharedFor<使用方>），文件和用的地方跟着改',
+    '前端插座值 flowSharedForApp 改叫 flowWebForApp：服务端的用原名，前端的叫 <提供方>WebFor<使用方>，' +
+      '共用层的叫 <提供方>SharedFor<使用方>，文件、类型和验收测试跟着改',
+  ]);
+  assert.deepEqual(socketRuleViolations(named('flowForApp', 'flowWebForApp', 'flowSharedForImport')).sameName, []);
 });
 
 test('真实项目：第 2–11 条（插座文件的写法、验收测试、出口、起名、一个文件一个、分层、露出别家实现、各层不同名）一条都没有', () => {

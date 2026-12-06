@@ -1,15 +1,15 @@
 import type { Store } from '../../core/server/index.js';
 import { AppError } from '../../core/server/index.js';
-import { operationsServerForDocuments } from '../../operations/server/index.js';
-import { batchRows, defaultSchedule, formatStockSize, priceText, purchaseLinesOf, operationsForDocuments, sumMoney, type OrderBatchView, type PurchaseView, type ScheduleEntry, UNPRICED_TEXT } from '../../operations/shared/index.js';
+import { operationsForDocuments } from '../../operations/server/index.js';
+import { batchRows, defaultSchedule, formatStockSize, priceText, purchaseLinesOf, operationsSharedForDocuments, sumMoney, type OrderBatchView, type PurchaseView, type ScheduleEntry, UNPRICED_TEXT } from '../../operations/shared/index.js';
 import '../../sales/shared/index.js';
 import { fieldRegistry, displayAmount, quantityString, today } from '../../core/shared/index.js';
 import { docField, documentColumns } from '../shared/index.js';
 import { joinSpecification, type RawForm } from './forms.js';
 
 /** 采购库存交给单据导出的读法、订货单 */
-type Stock = ReturnType<typeof operationsServerForDocuments.stock>;
-type Batches = ReturnType<typeof operationsServerForDocuments.batches>;
+type Stock = ReturnType<typeof operationsForDocuments.stock>;
+type Batches = ReturnType<typeof operationsForDocuments.batches>;
 
 // 采购订货单要印的内容（只读，不写库）：一张或几张同一家供应商的采购单合成一份。
 
@@ -59,7 +59,7 @@ type FieldSource = {
 function purchaseFields({ number, record, purchases, batch, supplier, rows }: FieldSource): [string, string][] {
   const due = dueText(rows),
     single = purchases.length === 1;
-  const schedulePlan = rows.filter((r) => r.schedule.some((x) => x.dueDate)).map((r) => r.name + '：' + operationsForDocuments.scheduleText(r));
+  const schedulePlan = rows.filter((r) => r.schedule.some((x) => x.dueDate)).map((r) => r.name + '：' + operationsSharedForDocuments.scheduleText(r));
   const fields: [string, string][] = [
     // 版式只认“采购单号”放在右上角；几张合并时这里是 DG- 开头的订货单号，对应的采购单写在备注里
     docField('purchaseNumber', number),
@@ -95,7 +95,7 @@ function purchaseLineData(r: Row) {
     material: l.material || '',
     flute: l.flute || '',
     dimensions: formatStockSize(l),
-    notes: [r.notes, r.schedule.some((x) => x.dueDate) ? operationsForDocuments.scheduleText(r) : ''].filter(Boolean).join('；'),
+    notes: [r.notes, r.schedule.some((x) => x.dueDate) ? operationsSharedForDocuments.scheduleText(r) : ''].filter(Boolean).join('；'),
     productCode: '',
   };
 }
@@ -109,8 +109,8 @@ const totalText = (rows: Row[]) => {
  * 到货安排写在明细备注和单据备注里。已经在订货批次里的采购单，按整个批次导出。
  */
 export function purchaseForm(store: Store, ids: number[], schedule?: ScheduleEntry[]): RawForm<'purchase'> {
-  const ops = operationsServerForDocuments.stock(store),
-    batches = operationsServerForDocuments.batches(store),
+  const ops = operationsForDocuments.stock(store),
+    batches = operationsForDocuments.batches(store),
     batch = batchOf(ops, batches, ids);
   const purchases = purchasesOf(ops, batches, batch ? batch.purchases.map((p) => p.id) : [...new Set(ids)]);
   const record = purchases[0],

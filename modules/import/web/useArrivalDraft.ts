@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { canEditBusiness, emit, listen, useAuthState } from '../../core/web/index';
-import { flowForImport, type FlowDocView } from '../../flow/shared/index.js';
+import { flowSharedForImport, type FlowDocView } from '../../flow/shared/index.js';
 import { errorMessage } from '../../core/shared/index';
 import type { ArrivalSource, ImportWorkspaceView as Workspace } from '../shared/index';
 import { flowDocuments } from '../../flow/web/index';
@@ -150,7 +150,7 @@ export function useArrivalDraft(api: Api, workspace: Workspace | undefined) {
   const batchOf = (v: ArrivalEditing) => data.batches.find((b) => b.id === v.orderBatchId);
   const editable = arrivalEditable(doc),
     dirty = !!editor && (!doc || arrivalValue(editor) !== arrivalValue(doc)),
-    issues = editor ? flowForImport.arrivalDraftIssues(editor, batchOf(editor)) : [];
+    issues = editor ? flowSharedForImport.arrivalDraftIssues(editor, batchOf(editor)) : [];
   const store = arrivalStorer({ api, s, mounted, requestId: saveRequest });
   /** 能不能开始识别；不能的话把原因写出来 */
   function canRecognize() {
@@ -172,7 +172,7 @@ export function useArrivalDraft(api: Api, workspace: Workspace | undefined) {
       s.setWarnings(next.warnings);
       setPreview(null);
       const draft: ArrivalEditing = doc ? { ...next.editing, id: doc.id, version: doc.version } : next.editing;
-      if (flowForImport.arrivalDraftIssues(draft, batchOf(draft)).length) {
+      if (flowSharedForImport.arrivalDraftIssues(draft, batchOf(draft)).length) {
         s.setEditor(draft);
         api.setNotice('识别完了，还有要补的地方；补齐后点“保存”登记成待入库的到货单。');
         return;
@@ -212,7 +212,7 @@ export function useArrivalDraft(api: Api, workspace: Workspace | undefined) {
     editable,
     dirty,
     issues,
-    totals: editor ? flowForImport.arrivalTotals(editor.lines) : null,
+    totals: editor ? flowSharedForImport.arrivalTotals(editor.lines) : null,
     canRecognize,
     recognize,
     save,

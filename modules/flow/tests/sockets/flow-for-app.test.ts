@@ -1,20 +1,29 @@
-// 插座 flowForApp 的验收测试（插座在 modules/flow/web/sockets/flow-for-app.ts）：只经 modules/flow/web/index.ts 拿插座值。
-// 装配填进插槽的成品库存批次：发哪个地址，要不要连发完的一起列。替身 fetch，虚构数据。
+// 插座 flowForApp 的验收测试（插座在 modules/flow/server/sockets/flow-for-app.ts）：只经出口拿插座值。
+// 装配把 router 挂在 /api/flow 下：单据接口都要认人，没有账号体系时读写都拒绝；地址不对的不接。虚构数据，内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { json, signedIn, stubBrowser } from '../../../../tests/support/browser-fixture.js';
-import { flowForApp } from '../../web/index.js';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import { AppError, Store } from '../../../core/server/index.js';
+import { errorMessage } from '../../../core/shared/index.js';
+import { flowForApp } from '../../server/index.js';
+import { listen } from '../../../../tests/support/http-fixture.js';
 
-test('库存批次：默认只读没发完的，all 为真连发完的一起读', async () => {
-  const browser = stubBrowser((url) => (url.endsWith('/api/auth/state') ? signedIn() : json(200, { open: [], depleted: [] })));
+test('单据接口：挂在 /api/flow 下，没有账号体系时读单据要登录', async () => {
+  const store = new Store(':memory:');
+  const app = express();
+  app.use(express.json());
+  app.use('/api/flow', flowForApp.router(store));
+  app.use((_req: Request, res: Response) => void res.status(404).json({ message: '接口不存在' }));
+  app.use((e: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    res.status(e instanceof AppError ? e.status : 500).json({ message: errorMessage(e) });
+  });
+  const server = await listen(app);
   try {
-    await flowForApp.stockBatchFacts.read(5, false);
-    await flowForApp.stockBatchFacts.read(5, true);
-    assert.deepEqual(
-      browser.calls.map((c) => c.url).filter((u) => !u.endsWith('/api/auth/state')),
-      ['/api/flow/stock-batches/5', '/api/flow/stock-batches/5?depleted=all'],
-    );
+    const list = await fetch(server.api + '/flow?kind=arrival');
+    assert.equal(list.status, 401);
+    assert.equal((await fetch(server.api + '/flow-unknown')).status, 404);
   } finally {
-    browser.restore();
+    await server.close();
+    store.close();
   }
 });

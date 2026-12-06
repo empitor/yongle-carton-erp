@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import '../../modules/import/server/index.js';
 import assert from 'node:assert/strict';
 import { salesWrites } from '../support/sales-writes.js';
-import { documentCorrections } from '../../modules/flow/server/index.js';
+import { flowForAdmin } from '../../modules/flow/server/index.js';
 import { customerSchema } from '../../modules/sales/shared/index.js';
 import type { FlowDocView } from '../../modules/flow/shared/index.js';
 import { splitDeliveryFixture } from '../support/maintenance-fixture.js';
@@ -35,7 +35,7 @@ test('订单换客户：已出库、已取消、已撤销的送货单留着当�
     const a = f.order([300, 300, 300, 300]);
     const shipped = f.ship([{ order: a }]);
     // 出库后用“编辑”改过收货地址、联系人、联系方式：改订单客户也要原样留着
-    documentCorrections.updateDocumentInfo(f.store, shipped.id, { expectedVersion: shipped.version, address: '虚构手写地址', contact: '虚构收货人', phone: '9999' }, f.who);
+    flowForAdmin.updateDocumentInfo(f.store, shipped.id, { expectedVersion: shipped.version, address: '虚构手写地址', contact: '虚构收货人', phone: '9999' }, f.who);
     const cancelled = f.pending([{ order: a, line: 1 }]);
     f.flow.cancel(cancelled.id, { version: cancelled.version, reason: '虚构：不送了', acknowledged: true }, f.who);
     const reversed = f.ship([{ order: a, line: 2 }]);
@@ -66,7 +66,7 @@ test('订单换客户拆合送单：拆出的已出库新单带原单的收货�
     const a = f.order([100, 100]),
       b = f.order([100, 100]);
     const shipped = f.ship([{ order: a }, { order: b }]);
-    documentCorrections.updateDocumentInfo(f.store, shipped.id, { expectedVersion: shipped.version, address: '虚构合送地址', contact: '虚构合送人', phone: '8888' }, f.who);
+    flowForAdmin.updateDocumentInfo(f.store, shipped.id, { expectedVersion: shipped.version, address: '虚构合送地址', contact: '虚构合送人', phone: '8888' }, f.who);
     f.pending([{ order: a, line: 1 }, { order: b, line: 1 }]);
     const original = destination(f.flow.get(shipped.id, 'delivery'));
     const other = f.base.customer({ name: '虚构拆单客户', address: '虚构拆单厂址' });

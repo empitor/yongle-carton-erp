@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Actor, Store } from '../../core/server/index.js';
 import { AppError, audit, inSavepoint, requirePermission } from '../../core/server/index.js';
 import { flowForDocuments } from '../../flow/server/index.js';
-import { operationsServerForDocuments } from '../../operations/server/index.js';
+import { operationsForDocuments } from '../../operations/server/index.js';
 import { flowEntity } from '../../flow/shared/index.js';
 import { toScheduleEntries } from '../../operations/shared/index.js';
 import { today } from '../../core/shared/index.js';
@@ -150,7 +150,7 @@ export class BusinessDocuments {
       if (saved) return saved;
       // 订货单号这时才真正占住（预览和排版期间只看不占）。排版期间号被别的导出占走就拒绝，这份文件不留，
       // 纸上不会印出重号；要放在插入之前，不然先撞上的是 batch_number 的唯一索引，报不出这句话
-      if (batchNumber) operationsServerForDocuments.batches(this.store).reserveNumber(batchNumber);
+      if (batchNumber) operationsForDocuments.batches(this.store).reserveNumber(batchNumber);
       insertExport(this.store, {
         id: v.requestId,
         digest: done.digest,

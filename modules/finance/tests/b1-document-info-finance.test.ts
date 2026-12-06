@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { financePermissions } from '../../core/shared/index.js';
-import { documentCorrections } from '../../flow/server/index.js';
+import { flowForAdmin } from '../../flow/server/index.js';
 import { FinanceSettings } from '../server/base/settings.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { pageActor } from '../../../tests/support/actor-fixture.js';
@@ -31,7 +31,7 @@ test('完工单改批次备注、操作人后财务事件不新增、不算“�
   try {
     sync();
     const first = snapshot();
-    documentCorrections.updateDocumentInfo(
+    flowForAdmin.updateDocumentInfo(
       f.store,
       production.id,
       { expectedVersion: f.flow.get(production.id).version, notes: '虚构：这批压线浅', operator: '虚构二号机长' },
