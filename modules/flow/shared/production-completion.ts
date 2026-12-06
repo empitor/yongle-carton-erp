@@ -7,7 +7,8 @@ import { arrivalInput } from '../../operations/shared/index.js';
 const MAX_UNTASKED_LINES = 20;
 const id = z.number().int().positive();
 /** 登记完工的内容。请求号必填（防重复提交）；助手出卡片时没给的由服务器补，见 assistantProductionCompletionSchema */
-const completionFields = z
+/** 登记完工的字段（人工和助手共用；助手的结构在 modules/flow/server/assistant/completion-schema.ts） */
+export const completionFields = z
   .strictObject({
     requestId: z.uuid(),
     taskIds: z.array(id).min(1).optional(),
@@ -63,30 +64,8 @@ const completionFields = z
   });
 type CompletionScope = { taskIds?: number[]; allActive?: boolean; untasked?: unknown[] };
 /** 选任务的两条规则：人工和助手共用 */
-const withScopeRules = <T extends z.ZodType<CompletionScope>>(schema: T) =>
+export const withScopeRules = <T extends z.ZodType<CompletionScope>>(schema: T) =>
   schema
     .refine((v) => !(v.taskIds?.length && v.allActive), '指定任务和全部待完工任务只能选一种')
     .refine((v) => !!v.taskIds?.length || !!v.allActive || !!v.untasked?.length, '请选生产任务，或者填不挂任务的完工');
 export const productionCompletionSchema = withScopeRules(completionFields);
-/**
- * 助手登记完工：实际完工日期和每个任务的实际良品、废品数量都必填，不悄悄按今天、按剩余任务量全部良品入库。
- * 用户说“今天”就传今天的日期；没说就先问用户。人工页面的批量完工仍用上面的结构。
- * 请求号模型可以不给：出卡片时服务器补一个（modules/assistant/server/tools/flow-docs.ts），执行时按上面的结构必填。
- */
-export const assistantProductionCompletionSchema = withScopeRules(
-  completionFields.extend({ requestId: z.uuid().optional() }),
-).superRefine((v, ctx) => {
-  if (!v.date)
-    ctx.addIssue({
-      code: 'custom',
-      path: ['date'],
-      message: '实际完工日期必填：用用户说的日期（说“今天”就传今天的日期），用户没说先问，不默认今天',
-    });
-  // 挂任务的才要逐个任务的数量；只登记不挂任务的（untasked）每行自己带良品、废品
-  if ((v.taskIds?.length || v.allActive) && !v.quantities?.length)
-    ctx.addIssue({
-      code: 'custom',
-      path: ['quantities'],
-      message: '每个任务的实际良品、废品数量必填：用户没说先问，不按剩余任务量默认全部良品',
-    });
-});

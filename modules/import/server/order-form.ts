@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { salesSharedForImport } from '../../sales/shared/index.js';
 import {
-  blankField,
   DRAFT_NOTE_MAX,
   DRAFT_VALUE_MAX,
   draftHeaderSchema,
@@ -20,6 +19,13 @@ import {
  * （shared/order-draft.ts 的 headerFields、lineFields、fieldLabels）。每栏只填原件上的字，没写的留空；
  * 拿不准的列进“拿不准”。哪些栏缺、哪些要核对，由程序按空着和拿不准算（evaluateDraft），不让模型填状态。
  */
+
+/** 空着的一格：原件没写或还没识别，要人核对 */
+export const blankField = (): DraftField => ({
+  value: null,
+  certainty: 'needs-review',
+  note: '原件未提供或尚未识别',
+});
 
 /** 每栏一句说明（叫法之外表里还要说清的），没有的只用叫法 */
 const hints: Partial<Record<HeaderField | LineField, string>> = {

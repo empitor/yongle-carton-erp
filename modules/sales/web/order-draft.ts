@@ -2,7 +2,7 @@ import { FINISHED_UNIT } from '../../core/shared/index';
 import { legacyCents, plainPrice, precisionTotal, priceFromCents } from '../../core/shared/index';
 import { moneyKit } from '../../core/web/index';
 import { salesForOperations, type Order, type OrderInput, type Product } from '../shared/index.js';
-import { productPrice } from '../shared/product-details.js';
+import { productPrice } from './product-price';
 
 const { costCents } = moneyKit;
 

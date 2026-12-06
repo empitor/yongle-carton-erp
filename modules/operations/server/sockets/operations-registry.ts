@@ -6,7 +6,7 @@
 import type { Actor, Store } from '../../../core/server/index.js';
 import type { ApiJson } from '../../../core/shared/index.js';
 import type { OperationsApi, OrderBatchView, PurchaseRowView, PurchaseView } from '../../shared/index.js';
-import type { StockItemBaseView } from '../../shared/operations-views.js';
+import type { StockItemBaseView } from './base-views.js';
 
 /** 推算成品批次用的已生效或已撤销完工单；没有可读的生产任务时 task 是 null */
 export type ProductionFact = {

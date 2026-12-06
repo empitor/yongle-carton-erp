@@ -7,7 +7,7 @@ import { AppError, rehearse } from '../../../core/server/index.js';
 import { dateSchema } from '../../../core/shared/index.js';
 import { documentInfoSchema, flowDocNames, flowScheduleSchema } from '../../shared/index.js';
 import { UNDO_REASON_MAX_LENGTH } from '../../shared/flow-requests.js';
-import { assistantProductionCompletionSchema } from '../../shared/production-completion.js';
+import { assistantProductionCompletionSchema } from './completion-schema.js';
 import { operationsForFlow } from '../../../operations/server/index.js';
 import { updateDocumentInfo } from '../correction/document-info.js';
 import { ProductionCompletion } from '../production/batch-completion.js';

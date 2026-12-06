@@ -97,11 +97,6 @@ const fieldSchema = z.strictObject({
   /** 这一格是助手改的（人在识别结果页上再改就去掉），之后打开的人看得出哪些格子助手动过 */
   editedBy: z.literal('assistant').optional(),
 });
-const missingField = () => ({
-  value: null,
-  certainty: 'needs-review' as const,
-  note: '原件未提供或尚未识别',
-});
 export type DraftField = z.infer<typeof fieldSchema>;
 /** 整单、一行明细的全部栏目（每栏都要有） */
 export const draftHeaderSchema = z.record(z.enum(headerFields), fieldSchema);
@@ -195,4 +190,3 @@ export type ImportWorkspaceView = {
   imported?: ImportedOrderRef;
   historyImport?: ImportedOrderRef;
 };
-export const blankField = (): DraftField => missingField();

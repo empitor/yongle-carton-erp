@@ -8,7 +8,7 @@ import {
   type MovementFilters, type PurchaseRowView, type Supplier,
   type SupplierView, type purchaseBusinessStatuses, stockKind,
 } from '../../shared/index.js';
-import type { StockItemBaseView } from '../../shared/operations-views.js';
+import type { StockItemBaseView } from '../sockets/base-views.js';
 import { quantityString } from '../../../core/shared/index.js';
 import { MovementQueries, type MovementSlice } from './movements.js';
 import { assemblePurchases, purchaseHeads, purchaseScope } from './purchase-rows.js';

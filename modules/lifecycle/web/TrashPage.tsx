@@ -1,6 +1,10 @@
-import { isFlowKind, isRecordEntity } from '../shared/deletion-business.js';
+import { deletionBusiness, type FlowKind, type RecordEntity } from '../shared/deletion-business.js';
 import type { ComponentProps } from 'react';
 import type { LifecyclePagesForApp } from './sockets/lifecycle-pages-for-app';
+
+/** 下拉选的是不是装配时登记的单据种类、档案种类 */
+const isFlowKind = (value: unknown): value is FlowKind => deletionBusiness().flowKinds.some((kind) => kind === value);
+const isRecordEntity = (value: string): value is RecordEntity => deletionBusiness().recordEntities.some((entity) => entity === value);
 
 /** 归档种类由装配层交给各业务页。 */
 export default function TrashPage({ selection, change }: ComponentProps<LifecyclePagesForApp['TrashPage']>) {

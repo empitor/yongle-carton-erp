@@ -5,7 +5,7 @@ import type { Actor } from '../../../core/server/index.js';
 import { salesForFlow } from '../../../sales/server/index.js';
 import { operationsForFlow } from '../../../operations/server/index.js';
 import { dailyQuerySchema } from '../../shared/index.js';
-import { assistantProductionCompletionSchema } from '../../shared/production-completion.js';
+import { assistantProductionCompletionSchema } from './completion-schema.js';
 import { WarehouseDaily } from '../daily.js';
 import { ProductionCompletion } from '../production/batch-completion.js';
 import { updateDocumentInfo } from '../correction/document-info.js';

@@ -1,4 +1,4 @@
-import { orderTaxModeHint } from '../shared/order-tax.js';
+import { orderTaxModeHint } from './order-tax-hint';
 import { ChevronDown, Plus } from 'lucide-react';
 import { orderLineAmount } from './OrderLinesView';
 import { fieldTitle, fieldRegistry, finishedUnit } from '../../core/shared/index';

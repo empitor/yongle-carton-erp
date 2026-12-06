@@ -1,7 +1,7 @@
 import { fieldTitle, fieldRegistry, textRules, errorMessage, legacyCents } from '../../core/shared/index';
 import { salesForDataManagement, normalizeDimensionUnit, salesForOperations, type Customer, type Product, type ProductInput, type ProductDetailRecord, salesDimensions } from '../shared/index.js';
 import { descendantIds } from './product-family';
-import { productPrice } from '../shared/product-details.js';
+import { productPrice } from './product-price';
 import { useEffect, useId, useState, type SubmitEvent } from 'react';
 import DimensionUnitSelect from './DimensionUnitSelect';
 import { ManagementDialog, notify, RecordKit } from '../../core/web/index';

@@ -1,8 +1,8 @@
-// 订单日期视图（modules/sales/shared/order-views.ts）：按自然月划分当前、待处理与历史视图，保留历史未完成，时间推移自动归入历史。
+// 订单日期视图（modules/sales/server/order-filter.ts 的 orderInView）：按自然月划分当前、待处理与历史视图，保留历史未完成，时间推移自动归入历史。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { monthsBefore } from '../../core/shared/index.js';
-import { orderInView } from '../shared/order-views.js';
+import { orderInView } from '../server/order-filter.js';
 
 test('订单日期视图：边界包含、保留历史未完成、关闭保留时截断、时间推移自动归入历史', () => {
   const range = {

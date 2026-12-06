@@ -13,7 +13,7 @@ import { auditRows } from '../../core/tests/core-support-fixture.js';
 import { orderSchema, salesForOperations, type Product } from '../../sales/shared/index.js';
 import type { Order } from '../../sales/shared/index.js';
 import { deliveryBlockers } from '../../flow/shared/index.js';
-import type { StockItemBaseView } from '../shared/operations-views.js';
+import type { StockItemBaseView } from '../server/sockets/base-views.js';
 import { changeLifecycle } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 
 import { stockLedger } from '../server/index.js';

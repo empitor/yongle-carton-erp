@@ -1,7 +1,18 @@
 import type { z } from 'zod';
 import { operationsSharedForFlow } from '../../../operations/shared/index.js';
-import type { FlowDocument, FlowDocuments, LifecycleField } from '../../shared/flow-document.js';
+import { lifecycleShapes, type FlowDocument, type FlowDocuments } from '../../shared/flow-document.js';
 import type { arrivalLineSchema, arrivalSchema, deliverySchema, productionSchema, taskSchema } from '../../shared/physical-flow.js';
+
+const keysOf = <R extends object>(r: R) => Object.keys(r).filter((k): k is Extract<keyof R, string> => Object.hasOwn(r, k));
+/**
+ * 生命周期字段（四种单据合在一起，按共用层的 lifecycleShapes 列）：经办记录（确认、取消撤销、送货的出库送达）和更正关系。
+ * 下面的快照登记按“严格结构减录入结构再减这些”认快照字段；拆送货单（order-edit-cascade.ts）照带经办记录
+ */
+export const lifecycleFields = {
+  records: keysOf({ ...lifecycleShapes.records, ...lifecycleShapes.shipping }),
+  correction: keysOf({ ...lifecycleShapes.correction, ...lifecycleShapes.receiptCorrection }),
+};
+type LifecycleField = (typeof lifecycleFields)[keyof typeof lifecycleFields][number];
 
 /*
  * 单据里服务端抄下来的快照（名称、单价税率、材质楞型、尺寸、面积金额……）：库里的单据结构（modules/flow/shared/flow-document.ts）比录入结构
@@ -93,7 +104,6 @@ const rules: {
 };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-const keysOf = <R extends object>(r: R) => Object.keys(r).filter((k): k is Extract<keyof R, string> => Object.hasOwn(r, k));
 
 /**
  * 一层（表头或一行）：from 是原单上对得上的那一层（对不上是 undefined）。引用和 from 一样、from 上有值的字段换回 from 的，

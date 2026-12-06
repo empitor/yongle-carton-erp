@@ -111,6 +111,25 @@ test('shared-one-side：出口以外只有一端引的共用层文件报（经�
   );
 });
 
+test('shared-one-side：有名字经出口出去的共用层文件，同文件里不进出口、只有一端用的名字照样按名字报', () => {
+  const texts = {
+    ...contractProject,
+    [FLOW_SHARED + 'labels.ts']: [
+      "import { helper } from './flow-kinds.js';",
+      'export const both = helper;',
+      'export const serverExtra = 2;',
+      'export const bothExtra = 3;',
+    ].join('\n'),
+    'modules/flow/server/extra.ts': "import { serverExtra, bothExtra } from '../shared/labels.js';",
+    'modules/flow/web/Extra.tsx': "import { bothExtra } from '../shared/labels.js';",
+  };
+  const found = oneSideViolations(project(texts), sampleContracts).filter((v) => v.file === FLOW_SHARED + 'labels.ts');
+  assert.deepEqual(
+    found.map((v) => [v.module, v.line, v.what]),
+    [['共用-单据流转', 3, '只有服务端用 serverExtra（不在出口）']],
+  );
+});
+
 test('插座合同：文件没了、本模块插座没引、别的模块也引、已经两端都引的报过期', () => {
   const texts = { ...contractProject, 'modules/flow/web/Other.tsx': "import { schema } from '../shared/finance-source.js';" };
   assert.deepEqual(staleContracts(project(texts), sampleContracts), [

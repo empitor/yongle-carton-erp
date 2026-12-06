@@ -10,8 +10,7 @@ import type {
   BatchSourceLine, OrderBatchView, PurchaseRowView, PurchaseView, ScheduleEntry, StockBatchesResponse, StockItemView,
 } from '../../shared/index.js';
 import type { arrivalItemSchema } from '../../shared/operations.js';
-import type { OrderBatchBaseView, StockItemBaseView } from '../../shared/operations-views.js';
-import type { PurchaseLinesSource } from '../../shared/order-batch.js';
+import type { OrderBatchBaseView, PurchaseLinesSource, StockItemBaseView } from './base-views.js';
 import type { Ids } from './ids.js';
 
 /** 删除图里一张表这次删掉的编号 */

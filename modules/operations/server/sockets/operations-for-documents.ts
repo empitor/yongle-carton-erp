@@ -10,8 +10,8 @@ import type { Actor, Store } from '../../../core/server/index.js';
 import type {
   BatchSourceLine, OrderBatchDraft, OrderBatchView, PurchaseView, ScheduleEntry, SupplierView,
 } from '../../shared/index.js';
-import type { OrderBatchBaseView } from '../../shared/operations-views.js';
-import type { PurchaseLinesSource, scheduleEntrySchema } from '../../shared/order-batch.js';
+import type { scheduleEntrySchema } from '../../shared/order-batch.js';
+import type { OrderBatchBaseView, PurchaseLinesSource } from './base-views.js';
 import type { Ids } from './ids.js';
 
 /** 单据导出登记的订货单来源导出：交付完成时把订货单挂到导出记录上，订货单删掉时一起删关联 */

@@ -11,8 +11,12 @@ import { textOf } from '../../core/server/index.js';
 import { planDeletion } from './deletion-plan.js';
 import { snapshotBeforeDestructive } from '../../core/server/index.js';
 import { onceByRequest, operationRequest, replayRequest, requestDone } from '../../core/server/index.js';
-import { deletionBusiness, type DeletionRequest, type DeletionResult } from '../shared/deletion-business.js';
+import { deletionBusiness } from '../shared/deletion-business.js';
 import type { TakenSnapshot as SnapshotToken } from './sockets/taken-snapshot.js';
+
+/** 删除的请求和结果：按装配时登记的业务规则（deletionBusiness）给出的结构 */
+type DeletionRequest = z.output<ReturnType<typeof deletionBusiness>['deletionRequestSchema']>;
+type DeletionResult = z.output<ReturnType<typeof deletionBusiness>['deletionResultSchema']>;
 
 const DELETE_REQUEST = 'database-delete';
 /** 删除的防重复提交：同一个人、同一会话、同一内容才原样返回 */

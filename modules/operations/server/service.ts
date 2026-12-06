@@ -1,7 +1,7 @@
 import type { Store } from '../../core/server/index.js';
 import type { Actor } from '../../core/server/index.js';
 import { audit, inSavepoint } from '../../core/server/index.js';
-import type { OrderBatchBaseView } from '../shared/operations-views.js';
+import type { OrderBatchBaseView } from './sockets/base-views.js';
 import { supplierSchema, type MovementFilters, type OrderBatchView, type PurchaseView, type StockBatchesResponse, type StockItemView } from '../shared/index.js';
 import { type RecordStatusAction } from '../../sales/shared/index.js';
 import { OperationsRepository } from './ledger/repository.js';

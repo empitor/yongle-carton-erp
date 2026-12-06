@@ -1,5 +1,5 @@
 import { fieldRegistry } from '../../core/shared/index.js';
-import { orderTaxModeHint } from '../shared/order-tax.js';
+import { orderTaxModeHint } from './order-tax-hint';
 import { salesRoundingForImport } from '../shared/index.js';
 import { FieldKit, FormField, FormSection } from '../../core/web/index';
 import OrderCosts from './OrderCosts';

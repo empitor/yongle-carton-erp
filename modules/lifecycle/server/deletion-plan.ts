@@ -4,7 +4,7 @@ import { type Store } from '../../core/server/index.js';
 import { AppError, many, previewDigest } from '../../core/server/index.js';
 import { deletionMirror, deletionOps, deletionPlanners, requireDeletionTables, requireRecordDeletionHook } from '../../core/server/index.js';
 import type { DeletionGraph, DeletionRow as Row } from '../../core/server/index.js';
-import { deletionBusiness, type DeletionSelection as Selection } from '../shared/deletion-business.js';
+import { deletionBusiness } from '../shared/deletion-business.js';
 import { impactList, inventoryFigures, type RelatedFields } from './deletion-impact.js';
 import { inventoryDeletion } from './inventory-deletion.js';
 
@@ -13,6 +13,8 @@ import { inventoryDeletion } from './inventory-deletion.js';
  * 算出连带删哪些行、解除哪些引用，带影响清单和范围摘要。真删在 database-maintenance.ts。
  */
 
+/** 选了哪些记录：按装配时登记的业务规则（deletionBusiness）给出的结构 */
+type Selection = z.output<ReturnType<typeof deletionBusiness>['deletionSelection']>;
 /** 删除时改一行要写的值（列 → 新值） */
 type DeletionValues = Parameters<DeletionGraph['patch']>[2];
 /** 数据库外键：子表 table 的 from 列引用父表 parent 的 to 列 */

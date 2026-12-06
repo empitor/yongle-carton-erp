@@ -6,7 +6,7 @@ export type { FlowKind } from './flow-kinds.js';
 export { recordKinds, recordNames } from './labels.js';
 export { flowDeletion } from './deletion-display.js';
 export { correctionCommit } from './flow-correction.js';
-export { flowViewSchema, lifecycleFields } from './flow-document.js';
+export { flowViewSchema } from './flow-document.js';
 export type { FlowDocument, FlowDocuments, FlowDocView, FlowRow } from './flow-document.js';
 export { arrivalSchema, deliverySchema, flowInput, flowScheduleSchema, flowStatusText, productionSchema, taskSchema } from './physical-flow.js';
 export { flowEntity, flowStatus } from './physical-flow.js';

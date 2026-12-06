@@ -8,7 +8,7 @@ import type { Actor } from '../../../core/server/index.js';
 import { AppError, audit, exists, inSavepoint, isLocalAdministrator, isSuperMode, many, one, unitMessages } from '../../../core/server/index.js';
 import { stockItemSchema, rawStockKey, stockKind } from '../../shared/index.js';
 import type { arrivalItemSchema } from '../../shared/operations.js';
-import type { StockItemBaseView } from '../../shared/operations-views.js';
+import type { StockItemBaseView } from '../sockets/base-views.js';
 import type { OperationsRepository } from '../ledger/repository.js';
 import { stockDocumentText } from '../ledger/stock-document.js';
 import { businessActor, priorRecord } from '../ledger/write-base.js';

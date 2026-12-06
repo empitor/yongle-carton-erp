@@ -4,7 +4,7 @@
  * 实现（server/ledger/ledger.ts）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
 import type { Actor, Store } from '../../../core/server/index.js';
-import type { StockItemBaseView } from '../../shared/operations-views.js';
+import type { StockItemBaseView } from './base-views.js';
 
 /** 要写的一笔流水：数量都是千分之一的整数；action 是 in、out、purchase、adjust 等 */
 export type MovementInput = {

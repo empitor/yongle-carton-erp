@@ -4,7 +4,7 @@ import { RecordKit } from '../../core/web/index';
 import ProductMarks from './ProductMarks';
 import { fieldRegistry, pageHref } from '../../core/shared/index';
 import { normalizeDimensionUnit, salesSharedForImport, salesDimensions } from '../shared/index.js';
-import { productPrice } from '../shared/product-details.js';
+import { productPrice } from './product-price';
 import RelatedOrderList from './RelatedOrderList';
 import { loadCustomerProducts } from './list-api';
 import { useProductFamily } from './useProductFamily';

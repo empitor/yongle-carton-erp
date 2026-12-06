@@ -4,7 +4,6 @@
 // UI_CHECK_FAKE_DEEPSEEK=1 时连假 DeepSeek（只给冒烟脚本自测），配置目录是临时目录。
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
-import { uploadPurposes } from '../../modules/ai/shared/index.ts';
 import { watchUpstream, type Cuts, type FileTraffic, type Traffic } from './real-model-traffic.mts';
 import { failureOf, toolCallScenarios } from './real-tool-calls.mts';
 
@@ -127,6 +126,9 @@ const withBody =
   (body) =>
     run(schema.parse(body));
 const scenarioBody = z.object({ scenario: z.coerce.string() });
+/** 上传用途逐个列（少一个编译不过；类型照 AI 设置的 uploadFile） */
+type UploadPurpose = Parameters<Settings['uploadFile']>[0]['purpose'];
+const uploadPurposes: { [P in UploadPurpose]: P } = { user_data: 'user_data', text_recognition: 'text_recognition', rich_layout_recognition: 'rich_layout_recognition' };
 const fileBody = z.object({ name: z.string(), data: z.unknown().optional(), purpose: z.enum(uploadPurposes), question: z.string() });
 const imageBody = z.object({ data: z.coerce.string(), question: z.string() });
 const dataBody = z.object({ data: z.unknown().optional() });
