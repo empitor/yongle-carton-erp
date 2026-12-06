@@ -109,6 +109,8 @@ const SCOPED_TIMERS = 'tests/support/scoped-timers.ts';
 const TIMERS_PENDING = {};
 /** 按语法树找开 mock.timers 的调用：`….timers.enable(…)`、可选链、换行写的、先解构出 timers 再 `timers.enable(…)` 都算，注释里写到的不算 */
 function opensGlobalTimers(file, text) {
+  // 不含 timers 和 enable 两个词的文件不可能开，先筛掉，省得每份都建语法树
+  if (!/\btimers\b/.test(text) || !/\benable\b/.test(text)) return false;
   let found = false;
   const visit = (node) => {
     if (found) return;
