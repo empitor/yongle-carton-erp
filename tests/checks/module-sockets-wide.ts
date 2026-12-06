@@ -1,22 +1,38 @@
 // 插座露出整个服务（module-sockets 第 13 条，docs/架构/插座.md“插座：模块之间只经插座沟通”）：插座只露使用方真在用的成员，
-// 成员（含函数返回值）的类型落到类、整个服务对象或整个模块上，使用方经插座就拿到了提供方的整个实现。两处查：
-// - 插座文件里：InstanceType<…>、typeof import('…')（不点名字）、typeof 整个命名空间、共用层（shared/）里的类。
-//   别家出口的服务类、实现类型归第 10 条；本模块的实现插座文件引不到（第 2 条）。
-// - 插座值标注时填的类型参数（financeFacts: X<这里>）：写在实现里，第 2、10 条管不到。只许用插座文件、shared/、基础里的形状，
-//   别家的插座值（typeof 值名）、包和全局类型；实现里的类型顺着展开查，落到类、InstanceType、typeof 实现里的值、整个模块就报。
-//   给装配的（<提供方>ForApp）不查：装配要拿的实例由类型参数 Own 填（插座.md“服务端插座”），装配交给别家时再换成窄形状。
+// 成员（含函数返回值）的类型落到类、整个服务对象或整个模块上，使用方经插座就拿到了提供方的整个实现。
+// 认得的才放行：类型里写到的每个名字（类型引用、typeof 名字、import('…').名字，a.b.c 按最左边的 a 找声明）都要落到下面一种，
+// 落不到的一律报“认不出”：
+// - 插座文件里的 type、interface（本模块、别家的都算；各插座文件自己另查）；基础（modules/core/）里的任何声明；
+// - shared/ 里的 type、interface：展开再查（套一层别名的也查得到），shared/ 里的值、函数、枚举（typeof 它）；
+// - 插座值（标注了插座类型的值，typeof 它、点它的成员），给装配的（…ForApp）除外；枚举；
+// - 这个类型自己或外层写的类型参数（含 infer）；登记过的全局类型（GLOBAL_TYPES）和包（PACKAGES）。
+// 报的：类、InstanceType、typeof 整个模块或命名空间、给装配的插座值、实现里的值和函数，和上面认不出的。两处查：
+// - 插座文件里每个 type、interface（实现里的类型插座文件引不到，第 2 条；这里也报认不出）。
+// - 插座值标注时填的类型参数（financeFacts: X<这里>）：写在实现里，第 2、10 条管不到；实现里的 type、interface 顺着展开查。
+//   给装配的（<提供方>ForApp）自己的类型参数不查：装配要拿的实例由类型参数 Own 填（插座.md“服务端插座”），
+//   只限装配那一个插座的直接 Own；经它转给别家插座的（typeof xxxForApp）照报。
 import ts from 'typescript';
 import type { Violation } from './module-baseline.js';
 import { isSocketPath } from './module-sockets-files.js';
-import { declarations, declaredName, lineOf, typeNameOf, type Decl, type SourceInput } from './module-sockets-names.js';
+import { declarations, lineOf, typeNameOf, type Decl, type SourceInput } from './module-sockets-names.js';
 import type { SocketValueAt } from './module-sockets-tests.js';
 
 const SEE = '（docs/架构/插座.md“插座：模块之间只经插座沟通”）';
+/** 认得的全局类型：TS 自带的工具类型、容器和浏览器、Node 里的数据类型（都不是服务对象） */
+export const GLOBAL_TYPES = new Set([
+  'Array', 'ReadonlyArray', 'Record', 'Partial', 'Required', 'Readonly', 'Pick', 'Omit', 'Exclude', 'Extract', 'NonNullable',
+  'ReturnType', 'Parameters', 'Awaited', 'Promise', 'PromiseLike', 'Map', 'ReadonlyMap', 'Set', 'ReadonlySet', 'Iterable',
+  'Date', 'Error', 'RegExp', 'Uint8Array', 'ArrayBuffer', 'Buffer', 'AbortSignal', 'Blob', 'File', 'URL', 'Response',
+  'Uppercase', 'Lowercase', 'Capitalize', 'Uncapitalize', 'NoInfer', 'ReadableStream',
+]);
+/** 认得的包：zod 的类型、Node 内置模块（第 2 条许插座文件引的就这两种） */
+const PACKAGES = (spec: string) => spec === 'zod' || spec.startsWith('node:');
 const isCore = (f: string) => f.startsWith('modules/core/');
 const isShared = (f: string) => /^modules\/[^/]+\/shared\//.test(f);
 const isTypeDecl = (n: ts.Node) => typeNameOf(n) !== undefined;
+/** 给装配的插座值：照起名规矩叫 <提供方>ForApp（前端的 <提供方>WebForApp 也是） */
+const isForApp = (name: string) => /ForApp$/.test(name);
 const nodeLine = (n: ts.Node) => n.getSourceFile().getLineAndCharacterOfPosition(n.getStart()).line + 1;
-const specOf = (n: ts.ImportDeclaration) => (ts.isStringLiteral(n.moduleSpecifier) ? n.moduleSpecifier.text : '');
 
 /** 名字最左边的那个标识符（a.b.c → a） */
 function leftmost(name: ts.EntityName | ts.Expression): ts.Identifier | undefined {
@@ -25,86 +41,167 @@ function leftmost(name: ts.EntityName | ts.Expression): ts.Identifier | undefine
   return ts.isPropertyAccessExpression(name) ? leftmost(name.expression) : undefined;
 }
 
+/** 名字是不是写到它的地方外层（到文件为止）声明的类型参数：泛型的 <T>、映射类型的 [K in …]、条件类型里的 infer */
+function isTypeParameter(at: ts.Node, name: string) {
+  const named = (list: readonly ts.TypeParameterDeclaration[] | undefined) => !!list?.some((p) => p.name.text === name);
+  const infers = (node: ts.Node): boolean => (ts.isInferTypeNode(node) && node.typeParameter.name.text === name) || !!ts.forEachChild(node, infers);
+  for (let n: ts.Node | undefined = at.parent; n && !ts.isSourceFile(n); n = n.parent) {
+    const own = ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n) || ts.isClassLike(n) || ts.isFunctionLike(n) ? n.typeParameters : undefined;
+    if (named(own)) return true;
+    if (ts.isMappedTypeNode(n) && n.typeParameter.name.text === name) return true;
+    if (ts.isConditionalTypeNode(n) && infers(n.extendsType)) return true;
+  }
+  return false;
+}
+
+/** 名字是从基础（modules/core/）引进来的：基础里的都认，不用再顺着找 */
+function importedFromCore(found: Finder, file: string, name: string) {
+  return found.source(file).statements.some((n) => {
+    const clause = ts.isImportDeclaration(n) ? n.importClause : undefined;
+    if (!clause || !ts.isImportDeclaration(n) || !ts.isStringLiteral(n.moduleSpecifier)) return false;
+    const b = clause.namedBindings;
+    const binds = clause.name?.text === name || (!!b && (ts.isNamespaceImport(b) ? b.name.text === name : b.elements.some((e) => e.name.text === name)));
+    const target = binds && n.moduleSpecifier.text.startsWith('.') ? found.resolve(file, n.moduleSpecifier.text) : null;
+    return !!target && isCore(target);
+  });
+}
+
+/** 判定只读参与的文件（别的文件当空的，里面的名字就认不出）；基础的不读，引进来就认 */
+const finder = (input: SourceInput & { files: string[] }): Finder => {
+  const known = new Set(input.files);
+  const limited = { read: (f: string) => (known.has(f) ? input.read(f) : ''), resolve: input.resolve };
+  return { ...declarations(limited), ...limited };
+};
+
 /** 找声明要的：读文件、解析路径，和同一个 input 共用的一份找声明的过程（解析过的文件记着） */
 type Finder = ReturnType<typeof declarations> & SourceInput;
 /** 一处露出整个服务：在哪个节点、露出了什么 */
 type Wide = { at: ts.Node; what: string };
-/** 文件里一个名字从哪来：本文件声明的（here）、引进来的（target 是解析到的文件，包是 null）、全局的（undefined）；namespace 是 import * as */
-type Origin = { here: true } | { here: false; target: string | null; namespace: boolean } | undefined;
+/** shared/ 里展开过的 type、interface 查出的（同一次判定里记着，不重复展开） */
+type SharedCache = Map<ts.Node, Wide[]>;
 
-function originOf(found: Finder, file: string, name: string): Origin {
-  for (const n of found.source(file).statements) {
-    if (declaredName(n).some(([declared]) => declared === name)) return { here: true };
-    const clause = ts.isImportDeclaration(n) ? n.importClause : undefined;
-    if (!clause || !ts.isImportDeclaration(n)) continue;
-    const bindings = clause.namedBindings;
-    const namespace = !!bindings && ts.isNamespaceImport(bindings) && bindings.name.text === name;
-    const named = !!bindings && ts.isNamedImports(bindings) && bindings.elements.some((e) => e.name.text === name);
-    if (clause.name?.text !== name && !namespace && !named) continue;
-    const spec = specOf(n);
-    return { here: false, target: spec.startsWith('.') ? found.resolve(file, spec) : null, namespace };
-  }
-  return undefined;
+/** 判一个找到的声明要的：expand 就地展开（实现里的、在 shared/ 里时 shared/ 的），viaShared 另外展开 shared/ 的再报在引用处 */
+type JudgeContext = {
+  found: Finder;
+  implementation: boolean;
+  out: Wide[];
+  unknown: (at: ts.Node, text: string) => void;
+  isSocketValue: (d: Decl) => boolean;
+  inShared: boolean;
+  expand: (d: Decl) => void;
+  viaShared: (d: Decl, at: ts.Node, text: string) => void;
+};
+
+/** 找到的一个声明认不认得：基础的、枚举、插座文件里的类型、不是给装配的插座值、shared/ 的值认；shared/ 和实现里的类型展开；别的报 */
+function judge(c: JudgeContext) {
+  const judgeType = (d: Decl, at: ts.Node, text: string) => {
+    if (isSocketPath(d.file)) return;
+    if (isShared(d.file)) {
+      if (c.inShared) c.expand(d);
+      else c.viaShared(d, at, text);
+    } else if (c.implementation) c.expand(d);
+    else c.out.push({ at, what: '实现里的类型 ' + text });
+  };
+  const judgeValue = (d: Decl, at: ts.Node, text: string) => {
+    if (c.isSocketValue(d)) {
+      if (ts.isVariableDeclaration(d.node) && ts.isIdentifier(d.node.name) && isForApp(d.node.name.text)) c.out.push({ at, what: '给装配的插座值 ' + text });
+    } else if (!isShared(d.file)) c.out.push({ at, what: '实现里的 ' + text });
+  };
+  return (d: Decl, at: ts.Node, text: string) => {
+    const n = d.node;
+    if (isCore(d.file) || ts.isEnumDeclaration(n)) return;
+    if (ts.isImportDeclaration(n)) {
+      if (!ts.isStringLiteral(n.moduleSpecifier) || !PACKAGES(n.moduleSpecifier.text)) c.unknown(at, text + '（包里的，只认 zod 和 node: 内置模块）');
+    } else if (ts.isClassDeclaration(n)) c.out.push({ at, what: '类 ' + text });
+    else if (ts.isNamespaceImport(n)) c.out.push({ at, what: '整个模块 ' + text });
+    else if (isTypeDecl(n)) judgeType(d, at, text);
+    else if (ts.isVariableDeclaration(n) || ts.isFunctionDeclaration(n)) judgeValue(d, at, text);
+    else c.unknown(at, text);
+  };
 }
 
 /**
- * 一个类型节点里露出整个服务的写法。implementation 为 true 时（插座值的类型参数）实现里的类型顺着展开、实现里的值也报；
- * 为 false 时（插座文件）只顺着本文件和 shared/ 找，只报类、InstanceType 和整个模块。基础、包、全局的不找
+ * 一个类型节点里认不出或露出整个服务的写法。implementation 为 true 时（插座值的类型参数）实现里的 type、interface 顺着展开；
+ * 为 false 时（插座文件）实现里的类型报认不出。shared/ 里的 type、interface 单独展开（记在 cache），报在引用它的地方
  */
-function wideIn(root: ts.Node, file: string, found: Finder, implementation: boolean): Wide[] {
+function wideIn(root: ts.Node, file: string, found: Finder, implementation: boolean, cache: SharedCache): Wide[] {
   const out: Wide[] = [];
   const seen = new Set<ts.Node>();
-  const follows = (o: Origin) =>
-    !!o && (o.here || (o.target !== null && !isCore(o.target) && (implementation || isShared(o.target))));
+  const inShared = isShared(file);
   const isSocketValue = (d: Decl) =>
     ts.isVariableDeclaration(d.node) && !!d.node.type && found.annotated(d.file, d.node.type).some((t) => isTypeDecl(t.node) && isSocketPath(t.file));
-  const judge = (decls: Decl[], at: ts.Node, text: string) => {
-    for (const d of decls) {
-      if (isCore(d.file) || ts.isImportDeclaration(d.node)) continue;
-      if (ts.isClassDeclaration(d.node)) {
-        if (implementation || isShared(d.file)) out.push({ at, what: '类 ' + text });
-      } else if (ts.isNamespaceImport(d.node)) {
-        out.push({ at, what: '整个模块 ' + text });
-      } else if (!implementation || isSocketPath(d.file) || isShared(d.file)) {
-        continue;
-      } else if (isTypeDecl(d.node)) {
-        if (!seen.has(d.node)) {
-          seen.add(d.node);
-          visit(d.node, d.file);
-        }
-      } else if (!isSocketValue(d)) {
-        out.push({ at, what: '实现里的 ' + text });
-      }
+  const expand = (d: Decl) => {
+    if (seen.has(d.node)) return;
+    seen.add(d.node);
+    visit(d.node, d.file);
+  };
+  const viaShared = (d: Decl, at: ts.Node, text: string) => {
+    let inner = cache.get(d.node);
+    if (!inner) {
+      cache.set(d.node, []);
+      inner = wideIn(d.node, d.file, found, implementation, cache);
+      cache.set(d.node, inner);
     }
+    for (const w of inner) out.push({ at, what: 'shared/ 的 ' + text + ' 里的' + w.what });
   };
-  /** 一个名字（a 或 a.b.c）：本文件声明的、该顺着找的引进来的，交给 judge */
-  const named = (name: ts.EntityName | ts.Expression, node: ts.Node, at: string, text: string) => {
-    const first = leftmost(name);
-    const origin = first && originOf(found, at, first.text);
-    if (!first || !follows(origin)) return;
-    const decls = ts.isIdentifier(name) || !ts.isTypeReferenceNode(node) ? found.local(at, first.text, new Set()) : found.annotated(at, node);
-    judge(decls, node, text);
+  const unknown = (at: ts.Node, text: string) => out.push({ at, what: '认不出的 ' + text });
+  const judgeOne = judge({ found, implementation, out, unknown, isSocketValue, inShared, expand, viaShared });
+  /** 一个名字：先认类型参数和全局类型，再找声明；找不到的报认不出 */
+  const resolve = (decls: () => Decl[], first: ts.Identifier, at: ts.Node, text: string) => {
+    if (isTypeParameter(at, first.text) || importedFromCore(found, at.getSourceFile().fileName, first.text)) return;
+    const list = decls();
+    if (list.length) for (const d of list) judgeOne(d, at, text);
+    else if (!GLOBAL_TYPES.has(text)) unknown(at, text);
   };
-  /** typeof 名字：引进来的整个命名空间（import * as）报整个模块，别的照名字查；typeof a.b 点了成员的不查 */
-  const typeQuery = (node: ts.TypeQueryNode, name: ts.Identifier, at: string) => {
-    const origin = originOf(found, at, name.text);
-    if (origin && !origin.here && origin.namespace && origin.target !== null) out.push({ at: node, what: '整个模块 ' + node.getText() });
-    else named(name, node, at, node.getText());
+  const reference = (node: ts.TypeReferenceNode, at: string) => {
+    const first = leftmost(node.typeName);
+    if (!first) return;
+    const text = node.typeName.getText();
+    if (first.text === 'InstanceType' && ts.isIdentifier(node.typeName) && !found.local(at, 'InstanceType', new Set()).length)
+      return out.push({ at: node, what: '类的实例 ' + node.getText() });
+    if (ts.isIdentifier(node.typeName)) return resolve(() => found.local(at, first.text, new Set()), first, node, text);
+    // a.B：a 是 import * as 的，找它出口里的 B；找不到时 a 是基础里的命名空间（toolKit）、认得的包（zod 的 z）才放过
+    if (importedFromCore(found, at, first.text)) return;
+    const member = found.annotated(at, node);
+    if (member.length) return resolve(() => member, first, node, text);
+    const left = found.local(at, first.text, new Set());
+    const known = (d: Decl) => isCore(d.file) || (ts.isImportDeclaration(d.node) && ts.isStringLiteral(d.node.moduleSpecifier) && PACKAGES(d.node.moduleSpecifier.text));
+    if (!left.length || !left.every(known)) unknown(node, text);
+  };
+  /** typeof 名字（含 typeof a.b.c，按最左边的 a 判）：import * as 的不点成员报整个模块，点了成员的找出口里的那个 */
+  const typeQuery = (node: ts.TypeQueryNode, at: string) => {
+    const first = leftmost(node.exprName);
+    if (!first) return unknown(node, node.getText());
+    const decls = found.local(at, first.text, new Set());
+    const namespace = decls.find((d) => ts.isNamespaceImport(d.node));
+    if (namespace && ts.isQualifiedName(node.exprName) && ts.isIdentifier(node.exprName.left)) {
+      const from = namespace.node.parent.parent;
+      const member = ts.isImportDeclaration(from) && ts.isStringLiteral(from.moduleSpecifier)
+        ? found.exported(found.resolve(at, from.moduleSpecifier.text) ?? '', node.exprName.right.text) : [];
+      return resolve(() => member, first, node, node.getText());
+    }
+    resolve(() => decls, first, node, node.getText());
+  };
+  const importType = (node: ts.ImportTypeNode, at: string) => {
+    const spec = ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal) ? node.argument.literal.text : '';
+    if (node.isTypeOf && !node.qualifier) return out.push({ at: node, what: '整个模块 ' + node.getText() });
+    if (!spec.startsWith('.')) return PACKAGES(spec) ? undefined : unknown(node, node.getText());
+    const decls = found.annotated(at, node);
+    if (!decls.length) return unknown(node, node.getText());
+    for (const d of decls) judgeOne(d, node, node.getText());
   };
   function visit(node: ts.Node, at: string) {
-    if (ts.isTypeReferenceNode(node)) {
-      const first = leftmost(node.typeName);
-      if (first?.text === 'InstanceType' && originOf(found, at, first.text) === undefined) out.push({ at: node, what: '类的实例 ' + node.getText() });
-      else named(node.typeName, node, at, node.typeName.getText());
-    } else if (ts.isTypeQueryNode(node) && ts.isIdentifier(node.exprName)) {
-      typeQuery(node, node.exprName, at);
-    } else if (ts.isImportTypeNode(node) && node.isTypeOf && !node.qualifier) {
-      out.push({ at: node, what: '整个模块 ' + node.getText() });
-    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
-      const target = found.resolve(at, node.argument.literal.text);
-      if (follows({ here: false, target, namespace: false })) judge(found.annotated(at, node), node, node.getText());
-    } else if (ts.isExpressionWithTypeArguments(node)) {
-      named(node.expression, node, at, node.expression.getText());
+    if (ts.isTypeReferenceNode(node)) reference(node, at);
+    else if (ts.isTypeQueryNode(node)) typeQuery(node, at);
+    else if (ts.isImportTypeNode(node)) importType(node, at);
+    else if (ts.isExpressionWithTypeArguments(node)) {
+      const first = leftmost(node.expression);
+      if (first) resolve(() => found.local(at, first.text, new Set()), first, node, node.expression.getText());
+    }
+    // 类型参数的名字、点出来的成员名不是引用；import('…').X 的 X 上面已经认过
+    if (ts.isTypeQueryNode(node) || ts.isImportTypeNode(node) || ts.isTypeReferenceNode(node)) {
+      for (const arg of node.typeArguments ?? []) visit(arg, at);
+      return;
     }
     ts.forEachChild(node, (child) => visit(child, at));
   }
@@ -112,27 +209,30 @@ function wideIn(root: ts.Node, file: string, found: Finder, implementation: bool
   return out;
 }
 
-/** 插座文件里每个 type、interface 声明里露出整个服务的写法 */
+/** 插座文件里每个 type、interface 声明里认不出、露出整个服务的写法 */
 export function wideSocketFileViolations(input: SourceInput & { files: string[] }, familyOf: (f: string) => string): Violation[] {
-  const found = { ...declarations(input), ...input };
+  const found = finder(input);
+  const cache: SharedCache = new Map();
   return input.files.filter(isSocketPath).flatMap((file) =>
-    found.source(file).statements.filter(isTypeDecl).flatMap((n) => wideIn(n, file, found, false).map((w) => ({
+    found.source(file).statements.filter(isTypeDecl).flatMap((n) => wideIn(n, file, found, false, cache).map((w) => ({
       module: familyOf(file), file, line: nodeLine(w.at),
-      what: '插座 ' + typeNameOf(n) + ' 露出了整个服务：' + w.what + '；插座类型写成窄形状，只露使用方真在用的成员' + SEE,
+      what: '插座 ' + typeNameOf(n) + ' 露出了整个服务：' + w.what + '；插座类型写成窄形状，只用插座文件、shared/、基础里的形状、' +
+        '别家的插座类型和插座值（不是给装配的）、登记过的全局类型和包（zod、node:），只露使用方真在用的成员' + SEE,
     }))));
 }
 
-/** 插座值标注时填的类型参数里露出整个服务的写法（给装配的不查） */
-export function wideTypeArgumentViolations(input: SourceInput, values: SocketValueAt[], familyOf: (f: string) => string): Violation[] {
-  const found = { ...declarations(input), ...input };
-  return values.filter((v) => !/ForApp$/.test(v.name)).flatMap((v) =>
+/** 插座值标注时填的类型参数里认不出、露出整个服务的写法（给装配的自己的类型参数不查） */
+export function wideTypeArgumentViolations(input: SourceInput & { files: string[] }, values: SocketValueAt[], familyOf: (f: string) => string): Violation[] {
+  const found = finder(input);
+  const cache: SharedCache = new Map();
+  return values.filter((v) => !isForApp(v.name)).flatMap((v) =>
     found.exported(v.exit, v.name).flatMap((d) => {
       const type = ts.isVariableDeclaration(d.node) ? d.node.type : undefined;
       const args = type && ts.isTypeReferenceNode(type) ? type.typeArguments ?? [] : [];
-      return args.flatMap((arg) => wideIn(arg, d.file, found, true)).map((w) => ({
+      return args.flatMap((arg) => wideIn(arg, d.file, found, true, cache)).map((w) => ({
         module: familyOf(d.file), file: d.file, line: lineOf(d),
         what: '插座值 ' + v.name + ' 标注时填的类型参数露出了整个服务：' + w.what + '（' + w.at.getSourceFile().fileName + ':' + nodeLine(w.at) +
-          '）；类型参数只填插座文件、shared/、基础里的窄形状或别家的插座值，只露使用方真在用的成员' + SEE,
+          '）；类型参数只填插座文件、shared/、基础里的窄形状或别家的插座值（不是给装配的），只露使用方真在用的成员' + SEE,
       }));
     }));
 }

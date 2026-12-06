@@ -8,13 +8,13 @@ import { operationsSharedForAdmin } from '../shared/index.js';
 import '../../sales/shared/index.js';
 import { readCatalog } from './lookups-api';
 import { moveStock } from './stock-api';
-import type { OperationsParts } from './sockets/operations-parts';
+import type { OperationsWebForAdmin } from './sockets/operations-web-for-admin';
 
 const FORM_ID = 'stock-movement-form';
 /** 操作类型：手动入库、手动出库、盘点调整（和服务端出入库规则同一组取值） */
 type MoveAction = (typeof operationsSharedForAdmin.movementSchema.shape.action.options)[number];
 
-type Props = ComponentProps<OperationsParts['MovementDialog']>;
+type Props = ComponentProps<OperationsWebForAdmin['MovementDialog']>;
 
 function useMovementForm({ item, saved }: Pick<Props, 'item' | 'saved'>) {
   const actor = useAuthState()?.actor;

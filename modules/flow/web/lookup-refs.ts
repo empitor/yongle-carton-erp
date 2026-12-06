@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FlowDocView } from '../shared/index.js';
 import { RecordKit, useLoad } from '../../core/web/index';
 import { salesCatalogReads } from '../../sales/web/index';
-import { operationsCatalogReads } from '../../operations/web/index';
+import { operationsWebForFlow } from '../../operations/web/index';
 import { readFlow, readFlowCatalog } from './flow-api';
 import type { DeskData } from './lookups-api';
 
@@ -57,7 +57,7 @@ const isProduction = (d: FlowDocView): d is FlowDocView<'production'> => d.kind 
 export async function readRefs(r: RefIds): Promise<RefLists> {
   const [orders, purchases, tasks, productions] = await Promise.all([
     Promise.all(r.orders.map((id) => salesCatalogReads.readOrder(id))),
-    Promise.all(r.purchases.map((id) => operationsCatalogReads.readPurchase(id))),
+    Promise.all(r.purchases.map((id) => operationsWebForFlow.readPurchase(id))),
     Promise.all(r.tasks.map(readFlow)),
     Promise.all(r.productions.map((task) => readFlowCatalog({ kind: 'production', task }))),
   ]);
@@ -123,7 +123,7 @@ export function usePurchaseSearch(supplierId: number | null) {
   const [text, setText] = useState('');
   const number = text.trim();
   const found = useFound(supplierId !== null && number ? { supplierId, number } : null, (where) =>
-    operationsCatalogReads.findPurchases({ ...where, limit: SEARCH_LIMIT }),
+    operationsWebForFlow.findPurchases({ ...where, limit: SEARCH_LIMIT }),
   );
   return { text, setText, ...found };
 }

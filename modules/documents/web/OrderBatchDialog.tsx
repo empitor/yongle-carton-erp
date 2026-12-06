@@ -9,7 +9,7 @@ import {
   type ExportBody,
   type ExportPreview,
 } from './ExportDialog';
-import { operationsOrderBatches, operationsParts } from '../../operations/web/index';
+import { operationsWebForDocuments } from '../../operations/web/index';
 import { afterSaved } from './export-file';
 import { previewDocumentBatch, previewWordFile } from './document-api';
 import { FileChoice, OrderActions, OrderRows, type OrderBatchDraft, type RowDrafts } from './OrderBatchParts';
@@ -17,7 +17,7 @@ import { FileChoice, OrderActions, OrderRows, type OrderBatchDraft, type RowDraf
 /** 预览、Word 排版都带的：这几张采购单、窗口里填的到货安排、选的模板（没选不带） */
 const batchBody = (draft: OrderBatchDraft, schedule: RowDrafts, templateId: string) => ({
   purchaseIds: draft.purchases.map((p) => p.id),
-  schedule: operationsParts.scheduleBody(schedule),
+  schedule: operationsWebForDocuments.scheduleBody(schedule),
   ...(templateId ? { templateId } : {}),
 });
 
@@ -35,7 +35,7 @@ function exportBody(
     markOrdered: o.markOrdered,
     expectedVersion: head.version,
     purchases: draft.purchases.map((p) => ({ id: p.id, version: p.version })),
-    ...(draft.batch ? {} : { schedule: operationsParts.scheduleBody(schedule) }),
+    ...(draft.batch ? {} : { schedule: operationsWebForDocuments.scheduleBody(schedule) }),
     ...(o.templateId ? { templateId: o.templateId } : {}),
     requestId: crypto.randomUUID(),
   };
@@ -62,16 +62,16 @@ function useOrderDraft(purchaseIds: number[]) {
   const initial = useRef('');
   // 换了采购单才重读；读的时候取这一组的编号
   const idsKey = purchaseIds.join(',');
-  const read = useEffectEvent(() => operationsOrderBatches.draftOrderBatch(purchaseIds));
+  const read = useEffectEvent(() => operationsWebForDocuments.draftOrderBatch(purchaseIds));
   useEffect(() => {
     let active = true;
     read()
       .then((d) => {
         if (!active) return;
         setDraft(d);
-        const drafts = operationsParts.rowDrafts(d.rows);
+        const drafts = operationsWebForDocuments.rowDrafts(d.rows);
         setSchedule(drafts);
-        initial.current = JSON.stringify(operationsParts.scheduleBody(drafts));
+        initial.current = JSON.stringify(operationsWebForDocuments.scheduleBody(drafts));
       })
       .catch((e: unknown) => active && setLoadError(errorMessage(e)))
       .finally(() => active && setLoading(false));
@@ -94,7 +94,7 @@ function useOrderExport(purchaseIds: number[], done: (message: string) => void) 
   // 读的时候和办事的时候都算忙；读不出来时按钮都不能点，两处的错误不会同时有
   const busy = order.loading || action.busy,
     error = order.loadError || action.error || templates.error;
-  const problem = draft ? operationsParts.scheduleProblem(draft.rows, schedule) : '';
+  const problem = draft ? operationsWebForDocuments.scheduleProblem(draft.rows, schedule) : '';
   // 按钮在读到订货单之前都不能点，下面几个都只在有订货单时办
   const showPreview = () =>
     void action.run(async () => {
@@ -116,13 +116,13 @@ function useOrderExport(purchaseIds: number[], done: (message: string) => void) 
       if (!draft) return;
       if (problem) throw new Error(problem);
       // 已经订过货的整份重新导出：先把改过的到货安排存进批次
-      const body = operationsParts.scheduleBody(schedule);
+      const body = operationsWebForDocuments.scheduleBody(schedule);
       if (draft.batch && JSON.stringify(body) !== initial.current) {
-        const saved = await operationsOrderBatches.scheduleOrderBatch(draft.batch, body);
+        const saved = await operationsWebForDocuments.scheduleOrderBatch(draft.batch, body);
         // 到货安排已经存进批次、批次版本变了：记下新版本和已存的安排，
         // 后面导出失败再点一次时不会拿旧版本去存（那样必然被当成“已被别人改过”拒绝）
         initial.current = JSON.stringify(body);
-        order.setDraft((d) => (d?.batch ? { ...d, batch: operationsOrderBatches.batchAfterSave(d.batch, saved) } : d));
+        order.setDraft((d) => (d?.batch ? { ...d, batch: operationsWebForDocuments.batchAfterSave(d.batch, saved) } : d));
       }
       await (await exportFile(exportBody(draft, schedule, { format, markOrdered, templateId }))).saved;
       emit('erp-business-changed');

@@ -1,6 +1,6 @@
 import { readCatalog as read, type CatalogOptions } from '../../core/web/index';
 import { salesCatalogReads } from '../../sales/web/index';
-import { operationsCatalogReads } from '../../operations/web/index';
+import { operationsWebForFlow } from '../../operations/web/index';
 import type { FlowDocView } from '../shared/index.js';
 import { flowCatalog } from './catalog-api';
 
@@ -10,10 +10,10 @@ import { flowCatalog } from './catalog-api';
  */
 const readers = {
   ...salesCatalogReads.catalog,
-  ...operationsCatalogReads.catalog,
+  ...operationsWebForFlow.catalog,
   ...flowCatalog,
   orders: salesCatalogReads.catalog.pendingOrders,
-  purchases: operationsCatalogReads.catalog.pendingPurchases,
+  purchases: operationsWebForFlow.catalog.pendingPurchases,
 };
 export const readCatalog = <K extends CatalogKey>(keys: readonly K[], options?: CatalogOptions) => read(readers, keys, options);
 export type CatalogKey = keyof typeof readers;

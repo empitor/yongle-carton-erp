@@ -1,5 +1,5 @@
-import type { OperationsApi, OrderBatchView, ScheduleEntry, StockItemView } from '../../shared/index.js';
-import type { Tone, UiComponent } from '../../../core/web/index';
+import type { OperationsApi, OrderBatchView, ScheduleEntry } from '../../shared/index.js';
+import type { UiComponent } from '../../../core/web/index';
 
 /** 到货安排的一段：数量（和库存一样的数量文本）+ 截止日期 */
 export type ScheduleDraft = { quantity: string; dueDate: string };
@@ -12,19 +12,20 @@ export type ScheduleRow = { key: string; name: string; orderedUnits: number; sch
 /** 订货单一行显示的：名称、规格、订购数量和单位（订货单详情、导出预览的行都有） */
 export type SheetRow = Pick<OrderBatchView['rows'][number], 'name' | 'specification' | 'orderedUnits' | 'unit'> &
   Partial<Pick<OperationsApi['POST /order-batches/draft']['response']['rows'][number], 'unitPrice' | 'priceBasis'>>;
+/** 已经订过货的那份订货单（重新导出时带着）：编号、单号、版本 */
+type DraftBatch = NonNullable<OperationsApi['POST /order-batches/draft']['response']['batch']>;
 
-/** 数据管理、业务总览、单据流转、单据导出嵌的采购库存小件 */
-export type OperationsParts = {
-  /** 出入库 / 盘点窗：库存页和数据管理都开它 */
-  MovementDialog: UiComponent<{
-    item: Pick<StockItemView, 'id' | 'version' | 'name' | 'quantity' | 'unit'>;
-    close: () => void;
-    saved: () => void;
-  }>;
-  /** “登记到货”按钮：按采购单或订货单开登记到货窗 */
-  BatchReceiveButton: UiComponent<{ purchaseId?: number; batchId?: number; primary?: boolean; label?: string }>;
-  /** “导出订货单”按钮：按几张采购单开导出窗 */
-  OrderBatchButton: UiComponent<{ purchaseIds: number[]; primary?: boolean; label?: string }>;
+/** 交给单据导出前端的：导出订货单窗排订货单、改到货安排，订货单的一行和排到货的草稿 */
+export type OperationsWebForDocuments = {
+  /** 导出订货单前按几张采购单排一份（已订过货的带着原批次） */
+  draftOrderBatch(purchaseIds: number[]): Promise<OperationsApi['POST /order-batches/draft']['response']>;
+  /** 改到货安排（分几次到、各到多少），带读到时的版本号 */
+  scheduleOrderBatch(
+    batch: { id: number; version: number },
+    schedule: OperationsApi['PUT /order-batches/:id/schedule']['body']['schedule'],
+  ): Promise<OperationsApi['PUT /order-batches/:id/schedule']['response']>;
+  /** 到货安排存进批次后，窗口里记着的批次换成服务端返回的新版本（没有返回时照旧） */
+  batchAfterSave<Saved extends Pick<OrderBatchView, 'version'>>(batch: DraftBatch, saved: Saved | null): DraftBatch;
   /** 订货单的一行纸板和它的分批到货安排 */
   OrderSheetRow: UiComponent<{ row: SheetRow; value: ScheduleDraft[]; disabled: boolean; onChange: (v: ScheduleDraft[]) => void }>;
   /** 从各行现有的到货安排取出可编辑的几段 */
@@ -33,8 +34,4 @@ export type OperationsParts = {
   scheduleBody(drafts: RowDrafts): { rowKey: string; quantity: string; dueDate: string }[];
   /** 到货安排填得不对时给人看的第一句；都对回空字 */
   scheduleProblem(rows: readonly ScheduleRow[], drafts: RowDrafts): string;
-  /** 采购单状态的颜色 */
-  statusTone(status: string | null | undefined): Tone;
-  /** 库存品里原材料、成品混着时：只取成品，再按产品取 */
-  finishedStockByProduct<T extends { kind?: string; productId?: number | null }>(items: readonly T[]): Map<number, T>;
 };

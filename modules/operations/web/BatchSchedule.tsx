@@ -1,7 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { safeUnits } from '../../core/shared/index';
 import { quantityString } from '../../core/shared/index';
-import type { RowDrafts, ScheduleDraft, ScheduleRow } from './sockets/operations-parts';
+import type { RowDrafts, ScheduleDraft, ScheduleRow } from './sockets/operations-web-for-documents';
 
 
 /** 读不出来的数是 NaN，后面的校验会拦下 */

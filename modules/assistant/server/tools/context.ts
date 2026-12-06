@@ -9,7 +9,6 @@ import { toolKit } from '../../../core/server/index.js';
 import type { adminForAssistant } from '../../../admin/server/index.js';
 import type { AiSettings } from '../../../ai/server/index.js';
 import { importForAssistant } from '../../../import/server/index.js';
-import type { ImportFailureRecord } from '../../../import/shared/index.js';
 import { inboxForAssistant } from '../../../inbox/server/index.js';
 import type { BotState } from '../../../inbox/shared/index.js';
 import type { AssistantApi } from '../../shared/index.js';
@@ -61,13 +60,11 @@ type SystemNeeds = Parameters<
   NonNullable<ReturnType<(typeof systemForAssistant)['tools'][number]['check']>['read']>
 >[0]['services'];
 /**
- * 识别导入的命令要的服务（插座 importForAssistant 定的）；识别导入总入口另要数据管理工具（插座 adminForAssistant）、
- * 收件箱转进 AI 导入（插座 inboxForAssistant）用的几样，和助手自己读识别失败记录的 failures（tools/ai-status.ts）
+ * 识别导入的命令要的服务（插座 importForAssistant 定的，含助手自己读识别失败记录的 failures）；识别导入总入口另要
+ * 数据管理工具（插座 adminForAssistant）、收件箱转进 AI 导入（插座 inboxForAssistant）用的几样
  */
 type ImportNeeds = Parameters<(typeof importForAssistant)['taskView']>[0] & {
-  imports: AdminNeeds['imports'] & InboxImportUpload & {
-    failures(workspaceId?: string, offset?: number): { items: ImportFailureRecord[]; total: number; offset: number; limit: number };
-  };
+  imports: AdminNeeds['imports'] & InboxImportUpload;
 };
 /** 收件箱转进 AI 导入要的识别导入总入口（插座 inboxForAssistant 的 toImport 写的） */
 type InboxImportUpload = Parameters<ReturnType<(typeof inboxForAssistant)['items']>['toImport']>[3];

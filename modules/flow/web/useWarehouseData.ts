@@ -1,7 +1,7 @@
 import { RecordKit, useBusinessRevision, useLoad } from '../../core/web/index';
 import { RECENT_DAYS } from '../shared/index.js';
 import { readFlowDaily, readFlowPage, type FlowPageQuery } from './flow-api';
-import { operationsOrderBatches } from '../../operations/web/index';
+import { operationsWebForFlow } from '../../operations/web/index';
 import type { OrderBatchView } from '../../operations/shared/index.js';
 import { isWarehouseDoc, type WarehouseKind } from './warehouse-list';
 
@@ -9,7 +9,7 @@ import { isWarehouseDoc, type WarehouseKind } from './warehouse-list';
 
 /** 到货页的待到货订货单：读不到时页头和待到货按没有订货单显示，不挡住到货记录 */
 const readBatches = (kind: WarehouseKind): Promise<OrderBatchView[]> =>
-  kind === 'arrival' ? operationsOrderBatches.readOrderBatches().catch(() => []) : Promise.resolve([]);
+  kind === 'arrival' ? operationsWebForFlow.readOrderBatches().catch(() => []) : Promise.resolve([]);
 
 /** 还没读到已归档的时的空列表（同一个，免得每次渲染都像换了一份） */
 const noDocs: never[] = [];

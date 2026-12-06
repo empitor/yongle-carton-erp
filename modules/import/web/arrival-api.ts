@@ -1,7 +1,7 @@
 import { call, readCatalog } from '../../core/web/index';
 import { flowWebForImport } from '../../flow/web/index';
 import { flowViewSchema } from '../../flow/shared/index.js';
-import { operationsCatalogReads, operationsOrderBatches } from '../../operations/web/index';
+import { operationsWebForImport } from '../../operations/web/index';
 import type { ImportsApi } from '../shared/index';
 
 /**
@@ -12,7 +12,7 @@ const imports = call<ImportsApi>();
 
 /** 到货识别要对照的档案：供应商、采购单、库存品、还没到齐的订货单 */
 export const readArrivalCatalog = () =>
-  Promise.all([readCatalog(operationsCatalogReads.catalog, ['suppliers', 'purchases', 'items']), operationsOrderBatches.readOrderBatches()]).then(
+  Promise.all([readCatalog(operationsWebForImport.catalog, ['suppliers', 'purchases', 'items']), operationsWebForImport.readOrderBatches()]).then(
     ([catalog, batches]) => ({ ...catalog, batches }),
   );
 /** 到货识别对照的档案（readArrivalCatalog 的回答） */
@@ -20,11 +20,11 @@ export type ArrivalCatalog = Awaited<ReturnType<typeof readArrivalCatalog>>;
 
 export const readArrivalDoc = (id: number) => flowWebForImport.readFlow(id);
 export const readArrivalSource = (sourceId: string) => imports('GET /flow/sources/:sourceId', { params: { sourceId } });
-export const readOrderBatch = (id: number) => operationsOrderBatches.readOrderBatch(id);
+export const readOrderBatch = (id: number) => operationsWebForImport.readOrderBatch(id);
 
 /** 按订货单登记到货（服务端按订货单分到各张采购单） */
-export async function receiveOrderBatch(batch: { id: number }, body: Parameters<typeof operationsOrderBatches.receiveOrderBatch>[1]) {
-  const received = await operationsOrderBatches.receiveOrderBatch(batch, body);
+export async function receiveOrderBatch(batch: { id: number }, body: Parameters<typeof operationsWebForImport.receiveOrderBatch>[1]) {
+  const received = await operationsWebForImport.receiveOrderBatch(batch, body);
   return { ...received, arrival: flowViewSchema('arrival').parse(received.arrival) };
 }
 

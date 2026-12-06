@@ -6,7 +6,7 @@ import { pageHref } from '../../core/shared/index';
 import type { FlowKind } from '../../flow/shared/index.js';
 import { StatusChip } from '../../core/web/index';
 import { flowWebForOverview } from '../../flow/web/index';
-import { operationsParts } from '../../operations/web/index';
+import { operationsWebForOverview } from '../../operations/web/index';
 import type { RelatedOf } from './sockets/overview-web-for-app';
 
 /**
@@ -112,7 +112,7 @@ export function OrderDocs({ data, open }: { data: OrderRelated; open: OpenDoc })
           return (
             <li key={p.id}>
               <a href={pageHref('purchases', { record: p.id })}>{p.number}</a>
-              <StatusChip tone={operationsParts.statusTone(state)}>{state}</StatusChip>
+              <StatusChip tone={operationsWebForOverview.statusTone(state)}>{state}</StatusChip>
               <span className="rb-doc-extra">{p.supplierName}</span>
               <small>{p.orderDate}</small>
             </li>

@@ -1,14 +1,14 @@
 import { isFlowKind } from '../../flow/shared/index.js';
 import type { ComponentProps } from 'react';
 import { flowWebForAdmin, flowParts } from '../../flow/web/index';
-import { operationsParts } from '../../operations/web/index';
+import { operationsWebForAdmin } from '../../operations/web/index';
 import { AdminSlot } from './slots';
 import { businessRows, isManagedModule, textOf, type ListedRecord, type ManagedModule, type ManagedRecord } from './record-types';
 
 /** 已生效的到货、送货、完工单“编辑”窗口要的内容；更正哪种单据；出入库 / 盘点窗口要的库存品 */
 type InfoDoc = ComponentProps<typeof flowParts.DocumentInfoDialog>['doc'];
 type CorrectableKind = ComponentProps<typeof flowParts.CorrectionDialog>['kind'];
-type MoveItem = ComponentProps<typeof operationsParts.MovementDialog>['item'];
+type MoveItem = ComponentProps<typeof operationsWebForAdmin.MovementDialog>['item'];
 /**
  * 数据管理里和业务页面打开同一个窗口的几样：删除业务记录（先看影响清单）、已生效的到货、送货、完工单的“编辑”
  * （只改说明）和“更正××单”（改数量这类）、库存品的“出入库 / 盘点”。
@@ -86,6 +86,6 @@ export default function LinkedDialogs({
     case 'correct':
       return <flowParts.CorrectionDialog id={linked.id} kind={linked.module} close={close} done={(result) => done(result.summary)} />;
     case 'move':
-      return <operationsParts.MovementDialog item={linked.item} close={close} saved={() => done('库存变动已登记，流水已保存。')} />;
+      return <operationsWebForAdmin.MovementDialog item={linked.item} close={close} saved={() => done('库存变动已登记，流水已保存。')} />;
   }
 }

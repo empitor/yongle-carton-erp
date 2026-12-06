@@ -9,7 +9,7 @@
 //     服务端插座值不带 Server、Web、Shared，前端的只标 Web，共用层的只标 Shared。
 // 12. 前端插座值的名字看得出给谁用（webNameViolations）；插槽形状文件 <模块>-slots.ts 只在本模块 web/sockets/ 下。
 import type { Violation } from './module-baseline.js';
-import { layerOf, moduleOf } from './module-map.js';
+import { finalModules, layerOf, moduleOf } from './module-map.js';
 import { isSocketPath } from './module-sockets-files.js';
 import { lineOf, typeNameOf, type Decl } from './module-sockets-names.js';
 import { stemOf, type SocketValueAt } from './module-sockets-tests.js';
@@ -126,30 +126,49 @@ export function sharedNameViolations(values: SocketValueAt[], shared: SharedValu
 const providerOf = (dir: string) => dir.slice(dir.lastIndexOf('/') + 1).replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** 起名里能写的使用方：模块表里各模块目录名的驼峰写法（首字母大写），和装配 App */
+const USERS = new Set([
+  'App',
+  ...finalModules.flatMap((m) => m.paths).flatMap((p) => {
+    const dir = /^modules\/([^/]+)\//.exec(p)?.[1];
+    return dir ? [providerOf(dir).replace(/^./, (c) => c.toUpperCase())] : [];
+  }),
+]);
+
 /**
  * 第 12 条：前端插座值照规矩起名，看得出给谁用。模块出口 web/index.ts 里的：<提供方>For<使用方>、<提供方>WebFor<使用方>，
  * 几家共用的组件包 <提供方>Parts、档案读法 <提供方>CatalogReads，整个模块只给一家用的用模块名；
  * 按需加载入口（web/ 下别的出口，pages.ts 这类）里的：<提供方>PagesFor<使用方>（同一家有两个入口的在 Pages 前加一个词），
- * 几家共用的 <提供方>Pages。换个说法起的名（xxxApi、xxxDocuments、xxxEditorFor…）看不出给谁用，各层同名也就查不出来
+ * 几家共用的 <提供方>Pages。<使用方> 只许是模块目录名的驼峰写法或 App。换个说法起的名（xxxApi、xxxDocuments、xxxEditorFor…、
+ * For 后面接的不是模块）看不出给谁用，各层同名也就查不出来
  */
-export function webNameViolations(values: SocketValueAt[], familyOf: (f: string) => string): Violation[] {
-  return values.filter((v) => sideOf(v.exit) === 'web').flatMap((v) => {
+export function webNameViolations(
+  values: SocketValueAt[],
+  others: { exit: string; name: string; line: number }[],
+  familyOf: (f: string) => string,
+): Violation[] {
+  const unknown = others.map((o) => ({
+    module: familyOf(o.exit), file: o.exit, line: o.line,
+    what: '前端出口转出的 ' + o.name + ' 认不出：前端出口只转出插座值（标注了本模块 web/sockets/ 里插座类型的值），类型、组件、函数都包进插座值' + SEE,
+  }));
+  return [...unknown, ...values.filter((v) => sideOf(v.exit) === 'web').flatMap((v) => {
     const p = providerOf(v.dir);
     const P = escapeRe(p);
     const lazy = !v.exit.endsWith('/web/index.ts');
-    const ok = lazy
-      ? new RegExp('^' + P + '(?:(?:[A-Z][a-z0-9]*)?PagesFor[A-Z][A-Za-z0-9]*|Pages)$')
-      : new RegExp('^' + P + '(?:(?:Web)?For[A-Z][A-Za-z0-9]*|Parts|CatalogReads)?$');
-    if (ok.test(v.name)) return [];
+    const shape = lazy
+      ? new RegExp('^' + P + '(?:(?:[A-Z][a-z0-9]*)?PagesFor([A-Z][A-Za-z0-9]*)|Pages)$')
+      : new RegExp('^' + P + '(?:(?:Web)?For([A-Z][A-Za-z0-9]*)|Parts|CatalogReads)?$');
+    const m = shape.exec(v.name);
+    if (m && (m[1] === undefined || USERS.has(m[1]))) return [];
+    const user = '<使用方> 是使用方模块目录名的驼峰写法或 App';
     const what = lazy
       ? '按需加载入口 ' + v.exit + ' 的插座值 ' + v.name + ' 起名看不出给谁用：叫 ' + p + 'PagesFor<使用方>（同一家有两个入口的在 Pages 前加一个词区分），' +
-        '几家共用的叫 ' + p + 'Pages'
-      : '前端插座值 ' + v.name + ' 起名看不出给谁用：每家使用方一个，叫 ' + p + 'WebFor<使用方>（' + NAMING + '）；几家共用的组件包叫 ' + p +
+        '几家共用的叫 ' + p + 'Pages；' + user
+      : '前端插座值 ' + v.name + ' 起名看不出给谁用：每家使用方一个，叫 ' + p + 'WebFor<使用方>（' + NAMING + '），' + user + '；几家共用的组件包叫 ' + p +
         'Parts、档案读法叫 ' + p + 'CatalogReads，几家共用的别的读法不另开插座（各家插座的成员引同一份纯形状）';
     return [at(v.type, familyOf, what + '，文件、类型和验收测试跟着改')];
-  });
+  })];
 }
-
 /** 插槽形状文件：<模块>-slots.ts 只放在本模块 web/sockets/ 下，文件名的模块就是所在模块 */
 export function slotFileViolations(files: string[], familyOf: (f: string) => string): Violation[] {
   return files.flatMap((f) => {

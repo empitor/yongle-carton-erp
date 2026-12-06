@@ -5,7 +5,7 @@ import { EditorFooter, FormField, FormMessage, FormSection } from '../../core/we
 import { fieldRegistry, today } from '../../core/shared/index';
 import '../../sales/shared/index.js';
 import type { CatalogLists } from './lookups-api';
-import { operationsParts } from '../../operations/web/index';
+import { operationsWebForFlow } from '../../operations/web/index';
 import {
   CompletionDistribution,
   CompletionMaterials,
@@ -23,7 +23,7 @@ type ProductChoice = Pick<CatalogLists['products'][number], 'id' | 'name' | 'arc
 /** 纸板、产品的叫法：纸板按编号找名称；任务单里没存产品名时用这个产品的成品库存品的名称（一个产品一个成品库存品）；不挂任务的按产品叫 */
 function batchNames(items: readonly StockItem[], products: readonly ProductChoice[]) {
   const raw = items.filter((s) => s.kind === 'raw' && !s.archived);
-  const finished = operationsParts.finishedStockByProduct(items);
+  const finished = operationsWebForFlow.finishedStockByProduct(items);
   return {
     raw,
     stockName: (id: string | number) =>

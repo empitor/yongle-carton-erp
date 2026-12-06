@@ -412,12 +412,10 @@ test('第 11 条：共用层的值和本模块前端的插座值同名，两个�
   assert.deepEqual(socketRuleViolations(layeredFlow('flowForApp', 'flowForOverview', 'flowSharedForImport')).sameName, []);
 });
 
-/** 真实项目第 2–12 条只算一遍（两条测试共用） */
-let realRules: ReturnType<typeof socketRuleViolations> | undefined;
-const realRuleViolations = () => (realRules ??= socketRuleViolations(projectSocketInput()));
 const shown = (list: { file: string; line: number; what: string }[]) => list.map((v) => v.file + ':' + v.line + ' ' + v.what);
 
 test('真实项目：第 2–11 条（插座文件的写法、验收测试、出口、起名、一个文件一个、分层、露出别家实现、各层不同名）和第 13 条插座文件里的一条都没有', () => {
-  const found = { ...realRuleViolations(), webNames: [], wideArguments: [] };
+  // 第 12 条、第 13 条类型参数那组各在自己的测试文件里算，这里不算
+  const found = socketRuleViolations(projectSocketInput(), ['files', 'exposed', 'place', 'references', 'members', 'exported', 'naming', 'single', 'layer', 'sameName', 'wide']);
   assert.deepEqual(shown(Object.values(found).flat()), []);
 });

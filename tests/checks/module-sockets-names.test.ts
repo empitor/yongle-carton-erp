@@ -27,20 +27,35 @@ test('第 12 条：前端插座值换个说法起名（不带 For、For 前插�
   });
   assert.deepEqual(good.webNames, []);
   const bad = webFlow({
-    'modules/flow/web/index.ts': ['flowApi', 'flowDocuments', 'flowEditorForImport', 'flowPagesForAdmin', 'flowSlots'],
-    'modules/flow/web/pages.ts': ['flowEditorForImport2', 'flowWebForOverview'],
+    // For 后面的使用方不是模块（Orders）也报：只许模块目录名的驼峰写法或 App
+    'modules/flow/web/index.ts': ['flowApi', 'flowDocuments', 'flowEditorForImport', 'flowPagesForAdmin', 'flowSlots', 'flowWebForOrders'],
+    'modules/flow/web/pages.ts': ['flowEditorForImport2', 'flowWebForOverview', 'flowPagesForOrders'],
   });
   // 别的几条（起名对文件、各层同名、标层的词）都查不出这些
   assert.deepEqual([...bad.naming, ...bad.sameName], []);
   assert.deepEqual(bad.webNames.map((v) => v.file.slice('modules/flow/web/sockets/'.length) + ' ' + /插座值 (\w+)/.exec(v.what)?.[1]), [
     'flow-api.ts flowApi', 'flow-documents.ts flowDocuments', 'flow-editor-for-import.ts flowEditorForImport',
-    'flow-editor-for-import2.ts flowEditorForImport2', 'flow-pages-for-admin.ts flowPagesForAdmin', 'flow-slots.ts flowSlots',
-    'flow-web-for-overview.ts flowWebForOverview',
+    'flow-editor-for-import2.ts flowEditorForImport2', 'flow-pages-for-admin.ts flowPagesForAdmin', 'flow-pages-for-orders.ts flowPagesForOrders',
+    'flow-slots.ts flowSlots', 'flow-web-for-orders.ts flowWebForOrders', 'flow-web-for-overview.ts flowWebForOverview',
   ]);
   assert.match(bad.webNames[0].what, /^前端插座值 flowApi 起名看不出给谁用：每家使用方一个，叫 flowWebFor<使用方>/);
   assert.match(bad.webNames[3].what, /^按需加载入口 modules\/flow\/web\/pages\.ts 的插座值 flowEditorForImport2 起名看不出给谁用：叫 flowPagesFor<使用方>/);
 });
 
+test('第 12 条认得的才放行：前端出口转出的不是插座值（函数、没标注插座类型的常量、类型）都报', () => {
+  const found = socketRuleViolations(project({
+    'modules/flow/web/sockets/flow-web-for-app.ts': 'export type FlowWebForApp = { a: () => void };',
+    'modules/flow/web/api.ts': 'export function flowApi() {}\nexport type FlowRow = { id: number };\nexport const loose = { a: () => {} };',
+    'modules/flow/web/index.ts': [
+      "import type { FlowWebForApp } from './sockets/flow-web-for-app';",
+      'export const flowWebForApp: FlowWebForApp = build();',
+      "export { flowApi, loose, type FlowRow } from './api';",
+    ].join('\n'),
+  }), ['webNames']);
+  assert.deepEqual(found.webNames.map((v) => v.file + ':' + v.line + ' ' + /转出的 (\w+) 认不出/.exec(v.what)?.[1]), [
+    'modules/flow/web/index.ts:3 flowApi', 'modules/flow/web/index.ts:3 FlowRow', 'modules/flow/web/index.ts:3 loose',
+  ]);
+});
 test('第 12 条：插槽形状文件 <模块>-slots.ts 只在本模块 web/sockets/ 下（纯形状文件，没有插座值的照放过）', () => {
   const shape = 'export type FlowSlots = { a?: () => void };';
   const found = webFlow({}, {
@@ -61,7 +76,6 @@ test('第 12 条：插槽形状文件 <模块>-slots.ts 只在本模块 web/sock
 
 const shown = (list: { file: string; line: number; what: string }[]) => list.map((v) => v.file + ':' + v.line + ' ' + v.what);
 
-// 待定：operationsOrderBatches（单据流转、识别导入、单据导出三家共用的订货单请求）照规矩要拆进各家插座，出口个数要 +2，等主会话定
-test('真实项目：第 12 条（前端插座值起名、插槽形状文件的位置）一条都没有', { todo: '等主会话定 operationsOrderBatches 怎么起名或拆' }, () => {
-  assert.deepEqual(shown(socketRuleViolations(projectSocketInput()).webNames), []);
+test('真实项目：第 12 条（前端插座值起名、插槽形状文件的位置）一条都没有', () => {
+  assert.deepEqual(shown(socketRuleViolations(projectSocketInput(), ['webNames']).webNames), []);
 });

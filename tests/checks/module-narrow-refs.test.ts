@@ -313,6 +313,16 @@ test('回归：先按文字筛文件不漏：路径写转义、动态加载转�
   // 反斜杠用普通字符串写：tsx 转译时会解开 String.raw 里的转义
   assertBlocked(saves, "import { updateProduct as write } from '.\\u002frecords.js'; write();", 'updateProduct');
   assertBlocked(saves, "import { updateProduct as write } from '\\x2e/records.js'; write();", 'updateProduct');
+  // 续行（反斜杠接换行）写在开头、写在中间，和 \. 这种不变的转义
+  assertBlocked(saves, "import { updateProduct as write } from '\\\n./records.js'; write();", 'updateProduct');
+  assertBlocked(saves, "import { updateProduct as write } from './rec\\\nords.js'; write();", 'updateProduct');
+  assertBlocked(saves, "import { updateProduct as write } from './rec\\\r\nords.js'; write();", 'updateProduct');
+  assertBlocked(saves, "import { updateProduct as write } from '\\./records.js'; write();", 'updateProduct');
+  // 只认一种写法（关键字后紧跟引号、引号里没有反斜杠）：夹注释、换行后再转义、转出、require 的照样解出真路径
+  assertBlocked(saves, "import { updateProduct as write } from /* 虚构 */ '\\x2e/records.js'; write();", 'updateProduct');
+  assertBlocked(saves, "import { updateProduct as write } from\n  '\\u{2e}/records.js'; write();", 'updateProduct');
+  assertBlocked(saves, "export { updateProduct } from '\\x2e/records.js';", 'updateProduct');
+  assertBlocked(saves, "import r = require('\\x2e/records.js'); r.updateProduct();", 'updateProduct');
   const relay = 'modules/sales/server/relay.ts';
   const loader = 'modules/sales/server/loader.ts';
   const found = inspect({

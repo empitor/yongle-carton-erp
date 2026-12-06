@@ -114,33 +114,50 @@ function socketExports(input: SocketInput) {
   const shared: SharedValueAt[] = [];
   for (const [exit, names] of exitNames(input.files.filter((f) => isSharedExit(f) && dirs.has(moduleDir(f))), input.read))
     for (const [name, line] of names) if (/^[a-z]/.test(name)) shared.push({ dir: moduleDir(exit) ?? '', exit, name, line });
-  return { values: [...values.values()], types, shared };
+  // 前端出口（不论有没有插座文件）转出的名字里不是插座值的：第 12 条报认不出
+  const webOthers: { exit: string; name: string; line: number }[] = [];
+  for (const [exit, names] of exitNames(input.files.filter((f) => isProviderExit(f) && /^modules\/[^/]+\/web\//.test(f)), input.read))
+    for (const [name, line] of names) if (socketName(exit, name)?.kind !== 'value') webOthers.push({ exit, name, line });
+  return { values: [...values.values()], types, shared, webOthers };
 }
 
-/** 第 2–13 条，各一组 */
-export function socketRuleViolations(input: SocketInput) {
-  const { values, types, shared } = socketExports(input);
+/** 第 2–13 条的组名 */
+const GROUPS = ['files', 'exposed', 'place', 'references', 'members', 'exported', 'naming', 'single', 'layer', 'sameName', 'webNames', 'wide', 'wideArguments'] as const;
+export type SocketRuleGroup = (typeof GROUPS)[number];
+type SocketExports = ReturnType<typeof socketExports>;
+
+/** 第 2–13 条各一组的算法（x 取出口里的插座值、插座类型和共用层的值，第一次取时才算） */
+const ruleGroups: Record<SocketRuleGroup, (input: SocketInput, x: () => SocketExports) => Violation[]> = {
+  files: (input) => socketFileViolations(input, familyOf),
+  exposed: (input) => socketExposedViolations(input),
+  place: (input, x) => testPlaceViolations(input, x().values, familyOf),
+  references: (input) => testReferenceViolations(input, familyOf),
+  members: (input, x) => memberViolations(input, x().values, familyOf),
+  exported: (_, x) => byPlace(exportedTypeViolations(x().values, x().types, familyOf)),
+  naming: (_, x) => byPlace(namingViolations(x().values, familyOf)),
+  single: (_, x) => byPlace(singleSocketViolations(x().values, familyOf)),
+  layer: (input) => byPlace(socketLayerViolations(input.files, familyOf)),
+  sameName: (_, x) => byPlace([
+    ...sameNameViolations(x().values, familyOf),
+    ...layerWordViolations(x().values, familyOf),
+    ...sharedNameViolations(x().values, x().shared, familyOf),
+  ]),
+  webNames: (input, x) => byPlace([...webNameViolations(x().values, x().webOthers, familyOf), ...slotFileViolations(input.files, familyOf)]),
+  wide: (input) => byPlace(wideSocketFileViolations(input, familyOf)),
+  wideArguments: (input, x) => byPlace(wideTypeArgumentViolations(input, x().values, familyOf)),
+};
+
+/** 第 2–13 条，各一组；给了 only 的只算这几组（别的组是空的，真实项目上各条测试只算自己那几组） */
+export function socketRuleViolations(input: SocketInput, only: readonly SocketRuleGroup[] = GROUPS) {
+  let exports: SocketExports | undefined;
+  const lazy = () => (exports ??= socketExports(input));
+  const run = (group: SocketRuleGroup) => (only.includes(group) ? ruleGroups[group](input, lazy) : []);
   return {
-    files: socketFileViolations(input, familyOf),
-    exposed: socketExposedViolations(input),
-    place: testPlaceViolations(input, values, familyOf),
-    references: testReferenceViolations(input, familyOf),
-    members: memberViolations(input, values, familyOf),
-    exported: byPlace(exportedTypeViolations(values, types, familyOf)),
-    naming: byPlace(namingViolations(values, familyOf)),
-    single: byPlace(singleSocketViolations(values, familyOf)),
-    layer: byPlace(socketLayerViolations(input.files, familyOf)),
-    sameName: byPlace([
-      ...sameNameViolations(values, familyOf),
-      ...layerWordViolations(values, familyOf),
-      ...sharedNameViolations(values, shared, familyOf),
-    ]),
-    webNames: byPlace([...webNameViolations(values, familyOf), ...slotFileViolations(input.files, familyOf)]),
-    wide: byPlace(wideSocketFileViolations(input, familyOf)),
-    wideArguments: byPlace(wideTypeArgumentViolations(input, values, familyOf)),
+    files: run('files'), exposed: run('exposed'), place: run('place'), references: run('references'), members: run('members'),
+    exported: run('exported'), naming: run('naming'), single: run('single'), layer: run('layer'), sameName: run('sameName'),
+    webNames: run('webNames'), wide: run('wide'), wideArguments: run('wideArguments'),
   };
 }
-
 /** 真实项目：模块源码和测试（读过的文件记着，筛文件和取名字只读一遍） */
 export function projectSocketInput(): SocketInput {
   const texts = new Map<string, string>();

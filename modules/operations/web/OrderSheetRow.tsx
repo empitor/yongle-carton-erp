@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { priceText } from '../shared/index.js';
 import { quantityString } from '../../core/shared/index';
 import BatchSchedule from './BatchSchedule';
-import type { ScheduleDraft, SheetRow } from './sockets/operations-parts';
+import type { ScheduleDraft, SheetRow } from './sockets/operations-web-for-documents';
 
 /**
  * 订货单的一行纸板：名称、规格、订购数量，右下角一句小字（导出窗写单价，采购单详情写已到多少），

@@ -16,13 +16,17 @@ import type {
   ArrivalSource,
   ImportPreview,
   ImportReceipt,
+  ImportsApi,
   ImportWorkspaceView,
   RecognitionMode,
   WorkspaceSummary,
 } from '../../shared/index.js';
 import type { ImportRecords } from './import-records.js';
 
-/** 识别导入总入口里命令用的（装配建的总入口就是它）：读、上传、识别、改、映射、撤销一份识别工作区，列表和状态，到货识别要的原件和关联 */
+/**
+ * 识别导入总入口里命令用的（装配建的总入口就是它）：读、上传、识别、改、映射、撤销一份识别工作区，列表和状态，到货识别要的原件和关联、记失败；
+ * 另有助手自己读失败记录用的 failures
+ */
 export type ImportWorkspaces = {
   get(id: string): ImportWorkspaceView;
   /** 这份正在识别或提交 */
@@ -56,6 +60,8 @@ export type ImportWorkspaces = {
   original(id: string): Promise<{ bytes: Buffer; fileName: string }>;
   /** 关联到货单和到货原件 */
   linkArrival(id: string, raw: unknown): ImportWorkspaceView;
+  /** 一页识别失败记录（和接口 GET /ai/imports/diagnostics 同一种）：命令不用，助手自己读失败记录的工具（ai-status）用 */
+  failures(workspaceId?: string, offset?: number): ImportsApi['GET /ai/imports/diagnostics']['response'];
   /** 记一条识别失败进错误档案，回记录编号 */
   recordFailure(
     error: unknown,

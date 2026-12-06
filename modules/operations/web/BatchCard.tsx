@@ -9,7 +9,8 @@ import type { OrderBatchView } from '../shared/index.js';
 import { quantityString } from '../../core/shared/index';
 import { batchOfPurchase, scheduleOrderBatch } from './order-batch-api';
 import { rowDrafts, scheduleBody, scheduleProblem } from './BatchSchedule';
-import type { OperationsParts, RowDrafts } from './sockets/operations-parts';
+import type { RowDrafts } from './sockets/operations-web-for-documents';
+import type { OperationsWebForOverview } from './sockets/operations-web-for-overview';
 // 两个窗口点了按钮才打开，按需加载（别处也都是 lazy 引用，这里静态引用会把它们拉进主包）
 
 const stateTone = (state: OrderBatchView['progress']['state']) =>
@@ -178,7 +179,7 @@ export function OrderBatchButton({
   purchaseIds,
   primary,
   label = '导出订货单',
-}: ComponentProps<OperationsParts['OrderBatchButton']>) {
+}: ComponentProps<OperationsWebForOverview['OrderBatchButton']>) {
   return (
     <DialogButton
       label={label}
@@ -194,7 +195,7 @@ export function BatchReceiveButton({
   batchId,
   primary = true,
   label = '登记到货',
-}: ComponentProps<OperationsParts['BatchReceiveButton']>) {
+}: ComponentProps<OperationsWebForOverview['BatchReceiveButton']>) {
   return (
     <DialogButton
       label={label}

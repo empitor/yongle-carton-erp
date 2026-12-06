@@ -2,7 +2,7 @@ import { purchaseDisplay } from '../../operations/shared/index.js';
 import { ArrowUpRight, ClipboardList, Truck, Warehouse, Package, AlertTriangle, Layers } from 'lucide-react';
 import { movementTypeLabel } from '../../operations/shared/index.js';
 import { displayOrderStatuses } from '../../sales/shared/index.js';
-import { operationsParts } from '../../operations/web/index';
+import { operationsWebForOverview } from '../../operations/web/index';
 import { UNPRICED_TEXT } from '../../operations/shared/index.js';
 import { StatusChip } from '../../core/web/index';
 import type { ReactNode } from 'react';
@@ -380,7 +380,7 @@ function RecentPurchases({ v }: { v: OverviewData }) {
               </td>
               <td>{p.orderDate}</td>
               <td>
-                <StatusChip tone={operationsParts.statusTone(purchaseDisplay.purchaseState(p))}>{purchaseDisplay.purchaseState(p)}</StatusChip>
+                <StatusChip tone={operationsWebForOverview.statusTone(purchaseDisplay.purchaseState(p))}>{purchaseDisplay.purchaseState(p)}</StatusChip>
               </td>
               <td>{p.totalAmount === null ? UNPRICED_TEXT : exactMoney(p.totalAmount)}</td>
             </tr>

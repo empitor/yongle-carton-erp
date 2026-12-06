@@ -8,7 +8,7 @@ import { quantityString } from '../../core/shared/index';
 import { today } from '../../core/shared/index';
 import { sumByUnit } from '../../core/web/index';
 import { emit } from '../../core/web/index';
-import { operationsOrderBatches } from '../../operations/web/index';
+import { operationsWebForFlow } from '../../operations/web/index';
 import type { OrderBatchView } from '../../operations/shared/index.js';
 import type { FlowPages } from './sockets/flow-pages';
 
@@ -41,8 +41,8 @@ function split(parts: BatchRow['parts'], quantity: number) {
 
 /** 按订货单读；只给了采购单的，读它所在的订货单（还没订过货的按这张采购单现排一份） */
 function loadBatch(batchId?: number, purchaseId?: number) {
-  if (batchId) return operationsOrderBatches.readOrderBatch(batchId);
-  if (purchaseId) return operationsOrderBatches.batchForPurchase(purchaseId);
+  if (batchId) return operationsWebForFlow.readOrderBatch(batchId);
+  if (purchaseId) return operationsWebForFlow.batchForPurchase(purchaseId);
   return Promise.reject(new Error('没有指定订货单或采购单，打不开登记到货。'));
 }
 
@@ -123,7 +123,7 @@ function useBatchReceipt({ batchId, purchaseId, done }: Omit<Props, 'close'>) {
       setBusy(true);
       setError('');
       try {
-        const result = await operationsOrderBatches.receiveOrderBatch(b, {
+        const result = await operationsWebForFlow.receiveOrderBatch(b, {
           expectedVersion: b.version,
           requestId: requestId.current,
           date,

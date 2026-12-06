@@ -35,6 +35,12 @@ function* quotedPaths(text: string) {
   for (const m of text.matchAll(/['"`](\.[^'"`\r\n]*)['"`]/g)) yield m[1];
 }
 
+/**
+ * 认得的引用路径写法只有一种：from、import、require 后面（可隔空白、一个左括号）紧跟引号，引号里没有反斜杠、换行、模板插值，
+ * 引号成对。这几个字后面跟着引号却不是这种写法的（转义、续行、模板、夹注释），整份文件交给 preProcessFile 解出真路径再筛
+ */
+const UNPLAIN_SPEC = /\b(?:from|import|require)\s*(?:\(\s*)?(?:['"`](?![^'"`\\\r\n$]*['"`])|\/[/*])/;
+
 function guardedProgram(files: readonly string[], read: (file: string) => string, rules: readonly MemberGuard[]) {
   const known = new Set(files);
   const resolve = (file: string, spec: string) => resolveIn(known, file, spec);
@@ -55,7 +61,7 @@ function guardedProgram(files: readonly string[], read: (file: string) => string
   const specsOf = (text: string) => ts.preProcessFile(text, true, true).importedFiles.map((f) => f.fileName);
   for (const [file, text] of texts) {
     const quoted = [...quotedPaths(text)];
-    const escaped = quoted.some((p) => p.includes('\\')) || /['"`]\\(?:u\{?0*2e|x2e)/i.test(text);
+    const escaped = quoted.some((p) => p.includes('\\')) || UNPLAIN_SPEC.test(text);
     const paths = escaped ? specsOf(text) : quoted;
     if (hits(file, paths, watched) && (escaped || hits(file, specsOf(text), watched))) bound.add(file);
     // 动态加载路径可能写成常量表达式，交给绑定后的 AST 确认目标；注释夹在中间、路径写成转义的也当算出来的

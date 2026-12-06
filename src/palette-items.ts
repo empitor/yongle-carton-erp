@@ -2,7 +2,7 @@ import { orderDisplayStatus, salesSearch } from '../modules/sales/shared/index.j
 import { purchaseDisplay } from '../modules/operations/shared/index.js';
 import { readCatalog, pageKit } from '../modules/core/web/index';
 import { salesCatalogReads } from '../modules/sales/web/index';
-import { operationsCatalogReads } from '../modules/operations/web/index';
+import { operationsWebForApp } from '../modules/operations/web/index';
 import { pageHref } from '../modules/core/shared/index';
 
 const { pageTitle } = pageKit;
@@ -12,7 +12,7 @@ export type PaletteItem = { group: string; label: string; hint?: string; target:
 
 /** 搜索面板要读的几份档案 */
 const searched = ['orders', 'customers', 'products', 'purchases', 'suppliers'] as const;
-const searchReaders = { ...salesCatalogReads.catalog, ...operationsCatalogReads.catalog };
+const searchReaders = { ...salesCatalogReads.catalog, ...operationsWebForApp.catalog };
 export const readSearchCatalog = () => readCatalog(searchReaders, searched);
 type Searched = Awaited<ReturnType<typeof readSearchCatalog>>;
 

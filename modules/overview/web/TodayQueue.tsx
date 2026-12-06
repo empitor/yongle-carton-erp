@@ -8,7 +8,7 @@ import type { Order } from '../../sales/shared/index.js';
 import { yuan, notify, beijingTime, canEditBusiness, useAuthState, useAction, ConfirmDialog, Facts, emit, FormMessage, Loading, type AuthState } from '../../core/web/index';
 import { OverviewSlot } from './slots';
 import type { OverviewSlots } from './sockets/overview-slots';
-import { operationsParts } from '../../operations/web/index';
+import { operationsWebForOverview } from '../../operations/web/index';
 import TodaySide from './TodaySide';
 import TodayRow from './TodayRow';
 import { todayGroups, TODAY_SHOWN, type TodayRowData } from './today-groups';
@@ -152,8 +152,8 @@ function useTodayActions(canEdit: boolean, reload: () => void) {
         </a>
       );
     if (!canEdit) return undefined;
-    if (a.kind === 'orderSheet') return <operationsParts.OrderBatchButton purchaseIds={[a.purchaseId]} label={a.label} />;
-    if (a.kind === 'receive') return <operationsParts.BatchReceiveButton purchaseId={a.purchaseId} primary={false} />;
+    if (a.kind === 'orderSheet') return <operationsWebForOverview.OrderBatchButton purchaseIds={[a.purchaseId]} label={a.label} />;
+    if (a.kind === 'receive') return <operationsWebForOverview.BatchReceiveButton purchaseId={a.purchaseId} primary={false} />;
     const run = () => {
       if (a.kind === 'confirm') setConfirming(a.order);
       else if (a.kind === 'step') openStep(a.orderId, a.step);

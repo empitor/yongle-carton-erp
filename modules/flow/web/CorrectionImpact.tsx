@@ -2,7 +2,7 @@ import { purchaseDisplay } from '../../operations/shared/index.js';
 import type { ReactNode } from 'react';
 import { displayAmount } from '../../core/shared/index';
 import { Hint, StatusChip } from '../../core/web/index';
-import { operationsParts } from '../../operations/web/index';
+import { operationsWebForFlow } from '../../operations/web/index';
 import type { CorrectionPreview } from './useCorrection';
 
 /*
@@ -97,7 +97,7 @@ function ArrivalImpact({ plan }: { plan: Preview<'arrival'> }) {
             sub={
               <>
                 {p.number}{' '}
-                <StatusChip tone={operationsParts.statusTone(purchaseDisplay.arrivalProgressText(p.arrivalProgress))}>
+                <StatusChip tone={operationsWebForFlow.statusTone(purchaseDisplay.arrivalProgressText(p.arrivalProgress))}>
                   {purchaseDisplay.arrivalProgressText(p.arrivalProgress)}
                 </StatusChip>
               </>

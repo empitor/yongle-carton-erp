@@ -6,7 +6,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { canEditBusiness, notify, readNotice, readOnlyNotice } from '../../modules/core/web/index.js';
 import CommandPalette, { paletteActions } from '../../src/CommandPalette.js';
-import { operationsOrderBatches } from '../../modules/operations/web/index.js';
+import { operationsWebForDocuments } from '../../modules/operations/web/index.js';
 
 test('窗口关了但没办成：底部提示用红色说原因；原来只给文字的提示照常是办成了', () => {
   assert.deepEqual(readNotice('已安排生产'), { message: '已安排生产', tone: 'done' });
@@ -48,8 +48,8 @@ test('只读账号：搜索面板不给新建、安排、登记这类操作，�
 
 test('重新导出订货单：到货安排存进批次后换成新版本，导出失败再点不会拿旧版本去存', () => {
   const batch = { id: 3, number: 'DH-虚构-3', version: 4 };
-  assert.deepEqual(operationsOrderBatches.batchAfterSave(batch, { id: 3, version: 5, rows: [] }), { ...batch, version: 5 });
-  assert.deepEqual(operationsOrderBatches.batchAfterSave(batch, null), batch);
+  assert.deepEqual(operationsWebForDocuments.batchAfterSave(batch, { id: 3, version: 5, rows: [] }), { ...batch, version: 5 });
+  assert.deepEqual(operationsWebForDocuments.batchAfterSave(batch, null), batch);
 });
 
 test('手机卡片只把地址、备注、加工要求这类长字段标成可隐藏', () => {
