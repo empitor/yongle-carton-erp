@@ -5,9 +5,9 @@ import { test } from 'node:test';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import '../../../../shared/business-management/index.js';
-import { SlotProvider, type BusinessSlotTypes, type Slots } from '../../../core/web/index.js';
+import { SlotProvider, type Slots } from '../../../core/web/index.js';
 import { stubBrowser } from '../../../../tests/support/browser-fixture.js';
-import { lifecycleParts } from '../../web/index.js';
+import { lifecycleParts, lifecycleWebForApp } from '../../web/index.js';
 
 type Hook = ReturnType<typeof lifecycleParts.useRecordLifecycle>;
 const rows = [{ id: 1, version: 2, name: '虚构客户甲' }];
@@ -38,7 +38,7 @@ test('列表的批量归档：交给插槽 recordLifecycle 办，按结果提示
   const changed: string[] = [];
   window.addEventListener('erp-business-changed', () => changed.push('changed'));
   try {
-    const asked: BusinessSlotTypes['RecordLifecycleProps'][] = [];
+    const asked: Parameters<typeof lifecycleWebForApp.recordLifecycle>[0][] = [];
     const { hook, calls } = lifecycleWith({
       recordLifecycle: async (props) => {
         asked.push(props);

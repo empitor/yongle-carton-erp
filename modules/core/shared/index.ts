@@ -14,7 +14,7 @@ export { isPageHref, isPageId, pageHref, pageIdOf, pageParams, pageRegistry, pag
 export type { PageGroup, PageId } from './pages.js';
 export { centsText, displayAmount } from './display-amount.js';
 export { BUSINESS_TIME_ZONE, ISO_DATE_LENGTH, MONTH_DAY_START, chosenId, contactFields, dateSchema, exactPriceSchema, textRules, today } from './domain.js';
-export { MAX_TAX_PERCENT, hasUnrecognizedTax, percentFromTaxRateBp, readTaxRate, shownTaxRate, taxModes, taxRateToBp, taxTextHelpers } from './tax-rate.js';
+export { MAX_TAX_PERCENT, TAX_MODE_NOTE, percentFromTaxRateBp, readTaxRate, shownTaxRate, taxModes, taxRateToBp } from './tax-rate.js';
 export { errorMessage } from './error-message.js';
 export { isRecord } from './is-record.js';
 export { CENTS_PER_YUAN, MAX_PRICE_UNITS, MAX_PRICE_YUAN, PRICE_DECIMALS, UNITS_PER_YUAN, exactText, legacyCents, linePriceExact, plainPrice, precisionTotal, priceFromCents, priceFromE4, priceToE4, roundedQuotient, samePrice } from './precision.js';

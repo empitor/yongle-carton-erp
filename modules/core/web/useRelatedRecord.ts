@@ -1,5 +1,11 @@
 import { useBusinessRevision, useLoad } from './data-hooks';
-import { useSlots } from './slots';
+
+/** 关联单据的读法：用的一方从自己的插槽给（没装上是 undefined，当作没有关联单据） */
+export type RelatedReader<E extends string, D> = {
+  /** 这类记录有没有关联单据可读 */
+  supports(entity: string): entity is E;
+  read(entity: E, id: number): Promise<D>;
+};
 
 export const relatedKey = (entity: string, id: unknown) => entity + '/' + String(id);
 /**
@@ -15,8 +21,12 @@ export function currentRelated<D>(read: { data: D | null; error: string; loading
  * 读关联单据：单据被生产、送货或确认改变后重读，读完之前留着这张单上一次读到的（单据版本和业务版本当 refresh）。
  * 能看这张单的账号都读（只读账号也看得到关联单据）。
  */
-export function useRelatedRecord(entity: string, row: { id: number; version: number }, enabled = true) {
-  const related = useSlots().related;
+export function useRelatedRecord<E extends string, D>(
+  related: RelatedReader<E, D> | undefined,
+  entity: string,
+  row: { id: number; version: number },
+  enabled = true,
+) {
   const [revision] = useBusinessRevision();
   const kind = enabled && related?.supports(entity) ? entity : null;
   const read = useLoad(

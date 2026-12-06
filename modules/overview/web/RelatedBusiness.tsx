@@ -1,15 +1,18 @@
 import { useState, lazy, Suspense } from 'react';
 import { Check } from 'lucide-react';
 import type { FlowKind } from '../../flow/shared/index.js';
-import { FormMessage, Hint, Section, Loading, type BusinessSlotTypes, BusinessSlots } from '../../core/web/index';
+import { FormMessage, Hint, Section, Loading } from '../../core/web/index';
 import { salesWebForOverview } from '../../sales/web/index';
 import { productionHint, productionReasons } from './order-production';
 import { stepSentence } from './step-sentence';
 import { OrderDocs, PurchaseDocs, StockList, orderHasDocs, purchaseHasDocs, type OpenDoc } from './RelatedLists';
+import { OverviewSlot } from './slots';
+import type { RelatedBusinessProps } from './sockets/overview-pages-for-app';
 const FlowPage = lazy(() => import('../../flow/web/pages').then((m) => ({ default: m.flowPages.FlowPage })));
 
 /** 最上面一句“下一步”（为什么是这一步；按钮在详情头部）和要注意的提示 */
-function NextStepSection(o: { plan: BusinessSlotTypes['Related']['plan']; error: string; canEdit: boolean; archived: boolean }) {
+type Related = RelatedBusinessProps['related'];
+function NextStepSection(o: { plan: Related['plan']; error: string; canEdit: boolean; archived: boolean }) {
   const { plan, error, canEdit } = o;
   const step = plan?.steps[0];
   return (
@@ -41,7 +44,7 @@ function NextStepSection(o: { plan: BusinessSlotTypes['Related']['plan']; error:
 }
 
 /** 有内容的关联单据、唛头、对应的库存品（订单的带唛头、生产送货，采购单的带到货记录） */
-function RelatedSections({ data, open }: { data: BusinessSlotTypes['RelatedData'][keyof BusinessSlotTypes['RelatedData']]; open: OpenDoc }) {
+function RelatedSections({ data, open }: { data: NonNullable<Related['data']>; open: OpenDoc }) {
   const order = 'marks' in data ? data : null,
     purchase = 'arrivals' in data ? data : null;
   const hasDocs = order ? orderHasDocs(order) : purchase ? purchaseHasDocs(purchase) : false;
@@ -73,7 +76,7 @@ export default function RelatedBusiness({
   row,
   children,
   related,
-}: BusinessSlotTypes['RelatedBusinessProps']) {
+}: RelatedBusinessProps) {
   const { data, error, plan, canEdit } = related;
   const orderDocs = data && 'marks' in data ? data : null;
   const hint = entity === 'orders' && canEdit ? productionHint(productionReasons(row, orderDocs)) : '';
@@ -86,7 +89,7 @@ export default function RelatedBusiness({
     <>
       <NextStepSection plan={plan} error={error} canEdit={canEdit} archived={!!row.archived} />
       {typeof children === 'function' ? children(hint) : children}
-      {entity === 'orders' && <BusinessSlots.FinanceRelated kind="orders" id={row.id} />}
+      {entity === 'orders' && <OverviewSlot.FinanceRelated kind="orders" id={row.id} />}
       {data && <RelatedSections data={data} open={open} />}
       {launch && (
         <Suspense fallback={<p role="status">正在打开单据…</p>}>

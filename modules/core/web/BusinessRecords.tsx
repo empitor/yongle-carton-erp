@@ -4,7 +4,6 @@ import { canEditBusiness, useAuthState } from './auth-state';
 import { FormMessage } from './Message';
 import { Hint } from './Record';
 import { Pagination } from './ListLayout';
-import { BusinessSlots } from './business-slots';
 import { useBulkActions, type BulkPlanner } from './bulk-actions';
 import type { RecordCellContext, SortRecordHead } from './record-cells';
 import RecordTable from './RecordTable';
@@ -18,8 +17,19 @@ import { recordLabel, useRecordSelection, type LifecycleOptions, type LifecycleS
 export type ListPanelProps<R> = {
   row: R; archived: boolean; canEdit: boolean; superMode: boolean; localAdmin: boolean; busy: boolean;
   onEdit(): void; onLifecycle(): void; onHistory(): void; onDelete(): void; onMove?: () => void;
-  correctReceipt?: (id: number) => void;
+  /** 列表给了更正窗（RecordListDialogs.correct）、能编辑时才有：打开它更正详情里挂着的某一张 */
+  correct?: (id: number) => void;
   close(): void; previous(): void; next(): void;
+};
+type DialogEnds = { close(): void; done(message: string): void };
+/**
+ * 列表里开的窗，由用的一方从自己的插槽给：修改历史（history）、永久删除（remove）；
+ * correct 只有详情里能更正别的单据的那类给（采购单详情更正到货单），打开前先关上详情。
+ */
+export type RecordListDialogs<E, R> = {
+  history: ComponentType<{ module: E; id: number; label: string; close(): void }>;
+  remove: ComponentType<{ module: E; rows: R[] } & DialogEnds>;
+  correct?: ComponentType<{ id: number } & DialogEnds>;
 };
 export type RecordListDefinition<R, D> = {
   noun: string;
@@ -46,14 +56,20 @@ export type BusinessRecordProps<R extends SelectRow> = {
   paging?: RecordPaging;
   empty?: { title: string; description: string };
 };
-type Props<R extends SelectRow, D> = BusinessRecordProps<R> & {
-  entity: import('./slots').RecordLifecycleProps['entity'];
+type Props<R extends SelectRow, D, E extends string> = BusinessRecordProps<R> & {
+  entity: E;
   definition: RecordListDefinition<R, D>;
+  dialogs: RecordListDialogs<E, R>;
   useFamily: (rows: R[], sorted: R[]) => Family<R>;
-  useLifecycle: (options: LifecycleOptions) => { busy: boolean; execute(selection: LifecycleSelection<R>): void };
+  useLifecycle: (options: LifecycleOptions<E>) => { busy: boolean; execute(selection: LifecycleSelection<R>): void };
 };
 
-function useRecordDialogs<R extends SelectRow>(entity: Props<R, never>['entity'], resetKey: string, s: RecordSelection<R>, changed: Props<R, never>['changed']) {
+function useRecordDialogs<R extends SelectRow, E extends string>(
+  o: Pick<Props<R, never, E>, 'entity' | 'dialogs' | 'changed'>,
+  resetKey: string,
+  s: RecordSelection<R>,
+) {
+  const { entity, changed, dialogs: { history: History, remove: Remove, correct: Correct } } = o;
   const [context, setContext] = useState<R | null>(null);
   const [permanent, setPermanent] = useState<R[] | null>(null);
   const [correction, setCorrection] = useState<number | null>(null);
@@ -69,20 +85,20 @@ function useRecordDialogs<R extends SelectRow>(entity: Props<R, never>['entity']
     changed(message);
   };
   const display = <>
-    {context && <BusinessSlots.RecordContext module={entity} id={context.id} label={recordLabel(context)} close={() => setContext(null)} />}
-    {permanent && <BusinessSlots.DeleteRecords module={entity} rows={permanent} close={() => setPermanent(null)} done={deleted} />}
-    {correction !== null && (
-      <BusinessSlots.ArrivalCorrection
+    {context && <History module={entity} id={context.id} label={recordLabel(context)} close={() => setContext(null)} />}
+    {permanent && <Remove module={entity} rows={permanent} close={() => setPermanent(null)} done={deleted} />}
+    {Correct && correction !== null && (
+      <Correct
         id={correction}
         close={() => setCorrection(null)}
         done={(message) => { setCorrection(null); changed(message); }}
       />
     )}
   </>;
-  return { history, correct, remove: setPermanent, display };
+  return { history, correct: Correct && correct, remove: setPermanent, display };
 }
 
-function useRecords<R extends SelectRow, D>(o: Props<R, D>) {
+function useRecords<R extends SelectRow, D, E extends string>(o: Props<R, D, E>) {
   const { definition: d, entity, paging, rows, archived, filterKey = '', allRecords = false } = o;
   const session = useAuthState();
   const canEdit = canEditBusiness(session);
@@ -95,7 +111,7 @@ function useRecords<R extends SelectRow, D>(o: Props<R, D>) {
   const s = useRecordSelection({ entity, rows, sortedRows, resetKey, paging, read: d.read,
     routeId: d.routeId, refreshDetail: d.refreshDetail });
   const lifecycle = o.useLifecycle({ entity, noun: d, changed: o.changed, setMessage: s.setMessage, setSelected: s.setSelected });
-  const dialogs = useRecordDialogs(entity, resetKey, s, o.changed);
+  const dialogs = useRecordDialogs(o, resetKey, s);
   const archivedView = archived || !!o.recycle;
   const picked = rows.filter((row) => s.selected.includes(row.id));
   const clear = () => s.setSelected([]);
@@ -121,7 +137,10 @@ function useRecords<R extends SelectRow, D>(o: Props<R, D>) {
     canEdit, superMode, localAdmin: !!session?.actor?.localAdministrator };
 }
 
-function OpenRecord<R extends SelectRow, D>({ options: o, state }: { options: Props<R, D>; state: ReturnType<typeof useRecords<R, D>> }) {
+function OpenRecord<R extends SelectRow, D, E extends string>({ options: o, state }: {
+  options: Props<R, D, E>;
+  state: ReturnType<typeof useRecords<R, D, E>>;
+}) {
   const { s, canEdit, superMode, localAdmin, dialogs, lifecycle, cell } = state;
   const { panel: Panel } = o.definition;
   const { view } = s;
@@ -132,13 +151,13 @@ function OpenRecord<R extends SelectRow, D>({ options: o, state }: { options: Pr
       onEdit={() => { o.edit(view); s.setView(null); }}
       onLifecycle={() => lifecycle.execute({ action: archived ? 'restore' : 'archive', rows: [view] })}
       onHistory={() => dialogs.history(view)} onDelete={() => dialogs.remove([view])}
-      onMove={o.onMove && (() => o.onMove?.(view))} correctReceipt={canEdit ? dialogs.correct : undefined}
+      onMove={o.onMove && (() => o.onMove?.(view))} correct={canEdit ? dialogs.correct : undefined}
       close={() => s.setView(null)} previous={() => s.stepView(-1)} next={() => s.stepView(1)}
     />
   );
 }
 
-export default function BusinessRecords<R extends SelectRow, D>(o: Props<R, D>) {
+export default function BusinessRecords<R extends SelectRow, D, E extends string>(o: Props<R, D, E>) {
   const { definition: d, entity, paging, rows } = o;
   const m = useRecords(o);
   const { s } = m;

@@ -1,10 +1,10 @@
 import type { z } from 'zod';
 import { type DeletionGraph, type DeletionRow as Row, textOf } from '../../core/server/index.js';
-import { deletionLabel, deletionOps } from '../../core/server/index.js';
 import { deletionBusiness } from '../shared/deletion-business.js';
 import { impactRowSchema } from '../shared/deletion-request.js';
 import type { InventoryEffectInput } from './deletion-summary.js';
 import { inventoryDeletion } from './inventory-deletion.js';
+import { deletionLabel, registeredDeletion } from './registered-deletion.js';
 import { impactDisplay } from './impact-display.js';
 
 /*
@@ -55,7 +55,7 @@ export function impactList(
   }
   const context = { ...g, deleted: (table: string) => deleted.get(table) ?? [] };
   return [
-    ...deletions.filter(({ table }) => deletionOps.listed(table)).map(({ table: t, row: r }): ImpactRow => ({
+    ...deletions.filter(({ table }) => registeredDeletion.listed(table)).map(({ table: t, row: r }): ImpactRow => ({
       table: t,
       id: rowId(r),
       name: label(t, r),
@@ -63,7 +63,7 @@ export function impactList(
       kind: textOf(r.kind),
       ...impactDisplay(t, r, 'delete', context),
     })),
-    ...updates.filter(({ table }) => deletionOps.listed(table)).map(({ table: t, row: r, value }): ImpactRow => {
+    ...updates.filter(({ table }) => registeredDeletion.listed(table)).map(({ table: t, row: r, value }): ImpactRow => {
       const byColumn = relatedFields.get(t)?.get(r.__rowid);
       return {
         table: t,

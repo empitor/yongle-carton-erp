@@ -1,9 +1,12 @@
 import { orderStatusRules, productIncomplete, type RecordStatusAction, type Order, type Product } from '../shared/index.js';
-import type { ActionContext, BusinessSlotTypes, RecordAction, RecordKitTypes } from '../../core/web/index';
+import type { ActionContext, RecordAction, RecordKitTypes } from '../../core/web/index';
 import { newOrderFrom } from './launch';
 import { orderStepDialog } from './order-step';
+import type { OrderPlan, SalesRecordDialog } from './sockets/sales-slots';
 
-type RecordStep = BusinessSlotTypes['RecordStep'];
+type RecordStep = OrderPlan['steps'][number];
+/** 订单、客户、产品详情头部动作的上下文：下一步是订单的，办理窗口是本模块定的那几种 */
+type Context<R> = ActionContext<R, RecordStatusAction, OrderPlan, SalesRecordDialog>;
 
 /** 订单下一步的按钮文字：几个都要登记完工、打开送货单时带上是哪一张 */
 const orderStepLabel = (s: RecordStep, n: number) => {
@@ -21,7 +24,7 @@ const orderStepLabel = (s: RecordStep, n: number) => {
 /** 订单的动作只看这几项 */
 type OrderRow = Pick<Order, 'id' | 'number' | 'status'>;
 
-export function orderActions(c: ActionContext<OrderRow, RecordStatusAction>): RecordKitTypes['ActionLists'] {
+export function orderActions(c: Context<OrderRow>): RecordKitTypes['ActionLists'] {
   const { row, working } = c;
   const run = (s: RecordStep) => {
     if (s.kind === 'confirm') c.saveStatus('confirm', '订单 ' + row.number + ' 已确认。');
@@ -63,7 +66,7 @@ export function orderActions(c: ActionContext<OrderRow, RecordStatusAction>): Re
 }
 
 /** 产品：“安排生产”是主操作，“新建订单”同样高亮；资料不全的主按钮是“补全资料” */
-export function productActions(c: ActionContext<Product, RecordStatusAction>): RecordKitTypes['ActionLists'] {
+export function productActions(c: Context<Product>): RecordKitTypes['ActionLists'] {
   const { row } = c;
   // 看到某个产品库存少了，没有订单也能先排生产备货；和“新建订单”并列高亮
   const produce = { label: '安排生产', onClick: () => c.setDialog({ type: 'task', products: [row] }) };
@@ -77,7 +80,7 @@ export function productActions(c: ActionContext<Product, RecordStatusAction>): R
     : { steps: [produce, order], extra: [], danger: [], leadEdit: true };
 }
 
-export const customerActions = (c: ActionContext<{ id: number }, RecordStatusAction>): RecordKitTypes['ActionLists'] => ({
+export const customerActions = (c: Context<{ id: number }>): RecordKitTypes['ActionLists'] => ({
   steps: [{ label: '新建订单', onClick: () => newOrderFrom({ customerId: c.row.id }) }],
   extra: [],
   danger: [],

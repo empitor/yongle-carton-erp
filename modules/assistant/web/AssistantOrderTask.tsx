@@ -4,8 +4,9 @@ import { specLine } from '../../operations/shared/index.js';
 import { salesTaxRead } from '../../sales/shared/index.js';
 import type { ThreadView } from '../shared/index';
 import { importedOrderOf, previewPlanOf, type PreviewPlan } from './order-task-view';
+import { useLinePrice } from './slots';
 
-const { amountText, currencyName, linePrice } = moneyKit;
+const { amountText, currencyName } = moneyKit;
 
 const labels: Record<string, string> = {
   uploaded: '已关联',
@@ -19,6 +20,7 @@ const labels: Record<string, string> = {
 
 /** 预览里的明细：品名、规格备注、数量单价和用哪个产品档案 */
 function PreviewLines({ plan }: { plan: PreviewPlan }) {
+  const linePrice = useLinePrice();
   return plan.order.lines.map((l, i) => (
     <article key={i}>
       <strong>

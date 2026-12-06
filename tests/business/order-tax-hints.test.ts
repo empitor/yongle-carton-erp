@@ -1,4 +1,4 @@
-// 订单税费“没认出来”的提示按现在填的税率、选的含税口径判断（modules/core/shared/tax-rate.ts 的 hasUnrecognizedTax、orderTaxOriginal）：
+// 订单税费“没认出来”的提示按现在填的税率、选的含税口径判断（modules/sales/shared/tax-text.ts 的 hasUnrecognizedTax、orderTaxOriginal）：
 // 编辑窗自动展开和税率框下的提示、订单详情和卡片的税费、修改历史的原件写法。升级记下的“口径：…”还留在原话里，
 // 口径改选过了就不再叫人改选，没选的照样提示。纯函数和渲染成 HTML，虚构数据。
 import { fieldTitle, fieldRegistry } from '../../modules/core/shared/index.js';

@@ -1,8 +1,9 @@
-import { shownTaxRate, taxTextHelpers } from '../../core/shared/index.js';
+import { shownTaxRate } from '../../core/shared/index.js';
+import { hasUnrecognizedTax, taxTextHelpers } from './tax-text.js';
 
 /*
  * 订单和订单明细的税费原件写法给人看、抄进送货单。taxText 的拆法（“口径：…”那一行起是口径原话）
- * 共用 modules/core/shared/tax-rate.ts 的 taxTextHelpers。
+ * 在 tax-text.ts。
  */
 type Text = string | null | undefined;
 /** 现在填的税率（页面里是文字，空着是空串） */
@@ -47,4 +48,5 @@ function orderTaxText({ taxRate, taxMode, taxText }: {
   return [rateAndMode, orderTaxOriginal(taxText, taxRate, taxMode)].filter(Boolean).join(' · ') || '未明确';
 }
 
-export const salesTaxRead = { orderTaxOriginal, orderTaxText };
+/** 给人看的税费写法；hasUnrecognizedTax 是税率或口径有没有没认出来（业务总览的修改历史按它决定要不要说原件写法） */
+export const salesTaxRead = { orderTaxOriginal, orderTaxText, hasUnrecognizedTax };

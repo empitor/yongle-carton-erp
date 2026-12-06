@@ -1,20 +1,20 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useState, type ComponentType } from 'react';
 import { Pencil } from 'lucide-react';
 import { emit, notify } from './events';
 import { useAction } from './data-hooks';
 import ConfirmDialog from './ConfirmDialog';
 import { FormField, FormSection } from './Editor';
-import type { RecordDialog } from './slots';
-import { BusinessSlots } from './business-slots';
 import type { RecordAction } from './Actions';
 import type { ListPanelProps } from './BusinessRecords';
-import type { RecordPlan } from './record-slot-data';
 import type { ActionContext, ActionLists } from './record-action-types';
 
 type Cancelling = { title: string; message: string; label: string; done: string };
-type Options<R, StatusAction extends string> = ListPanelProps<R> & {
-  plan: RecordPlan | null;
-  build: (context: ActionContext<R, StatusAction>, live: boolean) => ActionLists;
+/** 办理窗口：用的一方从自己的插槽给，dialog 是它定的那几种窗 */
+type DialogView<Dialog> = ComponentType<{ dialog: Dialog; close(): void; done(message: string): void }>;
+type Options<R, StatusAction extends string, Plan, Dialog> = ListPanelProps<R> & {
+  plan: Plan | null;
+  build: (context: ActionContext<R, StatusAction, Plan, Dialog>, live: boolean) => ActionLists;
+  dialogView: DialogView<Dialog>;
   change?: (row: R, action: NoInfer<StatusAction> | 'cancel', reason?: string) => Promise<unknown>;
   secondaryCount?: number;
 };
@@ -47,9 +47,9 @@ function CancelRecord({ cancelling, reason, setReason, working, error, cancel, c
   );
 }
 
-function useStatusActions<R extends { id: number }, StatusAction extends string>(options: Options<R, StatusAction>) {
-  const { row, canEdit, archived } = options;
-  const [dialog, setDialog] = useState<RecordDialog | null>(null),
+function useStatusActions<R extends { id: number }, StatusAction extends string, Plan, Dialog>(options: Options<R, StatusAction, Plan, Dialog>) {
+  const { row, canEdit, archived, dialogView: DialogWindow } = options;
+  const [dialog, setDialog] = useState<Dialog | null>(null),
     [cancelling, setCancelling] = useState<Cancelling | null>(null),
     [reason, setReason] = useState('');
   const status = useAction(),
@@ -81,13 +81,15 @@ function useStatusActions<R extends { id: number }, StatusAction extends string>
   const dialogs = (
     <>
       {cancelling && <CancelRecord {...{ cancelling, reason, setReason, working, cancel }} error={cancelAction.error} close={() => setCancelling(null)} />}
-      {dialog && <BusinessSlots.RecordDialog dialog={dialog} close={() => setDialog(null)} done={(message) => { setDialog(null); notify(message); }} />}
+      {dialog !== null && <DialogWindow dialog={dialog} close={() => setDialog(null)} done={(message) => { setDialog(null); notify(message); }} />}
     </>
   );
   return { working, saveStatus, ask, setDialog, dialogs, error: status.error, live: canEdit && !archived };
 }
 
-export function useBusinessRecordActions<R extends { id: number }, StatusAction extends string>(options: Options<R, StatusAction>) {
+export function useBusinessRecordActions<R extends { id: number }, StatusAction extends string, Plan, Dialog>(
+  options: Options<R, StatusAction, Plan, Dialog>,
+) {
   const { row, archived, canEdit, superMode, localAdmin, busy, onEdit, onLifecycle, onHistory, onDelete, onMove, plan } = options;
   const { dialogs, error, live, ...status } = useStatusActions(options);
   const edit: RecordAction = {
@@ -102,7 +104,7 @@ export function useBusinessRecordActions<R extends { id: number }, StatusAction 
     { label: '删除', danger: true, hidden: !(localAdmin || superMode), disabled: busy, onClick: onDelete },
   ];
 
-  const context: ActionContext<R, StatusAction> = { row, plan, ...status, localAdmin, onEdit, edit };
+  const context: ActionContext<R, StatusAction, Plan, Dialog> = { row, plan, ...status, localAdmin, onEdit, edit };
   const { steps, extra, danger, leadEdit } = options.build(context, live);
   const move: RecordAction | null = live && onMove ? { label: '出入库 / 盘点', onClick: onMove } : null;
   const keep = options.secondaryCount ?? 1;

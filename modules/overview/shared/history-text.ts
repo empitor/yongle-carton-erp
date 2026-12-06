@@ -1,6 +1,6 @@
 import { fieldTitle, FINISHED_UNIT, RAW_UNIT } from '../../core/shared/index.js';
 import { flowSharedForOverview, flowStatusText, isFlowKind, purchaseReturnStatuses } from '../../flow/shared/index.js';
-import { centsText, hasUnrecognizedTax, isRecord, plainPrice, shownTaxRate } from '../../core/shared/index.js';
+import { centsText, isRecord, plainPrice, shownTaxRate } from '../../core/shared/index.js';
 import { orderDisplayStatus, salesTaxRead } from '../../sales/shared/index.js';
 import {
   codeNames, purchaseDisplay, sizeText, priceText, UNPRICED_TEXT,
@@ -198,7 +198,7 @@ function filledValueText(ctx: Ctx, key: string, value: unknown, row: HistoryRow 
       rate = row?.taxRate,
       rateNumber = typeof rate === 'number' ? rate : null,
       mode = textOf(row?.taxMode);
-    return hasUnrecognizedTax(text, rateNumber, mode) ? salesTaxRead.orderTaxOriginal(text, rateNumber, mode) : String(value);
+    return salesTaxRead.hasUnrecognizedTax(text, rateNumber, mode) ? salesTaxRead.orderTaxOriginal(text, rateNumber, mode) : String(value);
   }
   return plainValueText(key, value);
 }

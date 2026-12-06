@@ -1,4 +1,5 @@
-import { ConfirmDialog, emit, BusinessSlots } from '../../core/web/index';
+import { ConfirmDialog, emit } from '../../core/web/index';
+import { ImportSlot } from './slots';
 import BatchImportDialog from './BatchImportDialog';
 import HistoryDialog from './HistoryDialog';
 import { DeleteFilesDialog } from './OrderDialogs';
@@ -64,7 +65,7 @@ export default function ImportPageDialogs({
         />
       )}
       {dialog?.kind === 'manage' && (
-        <BusinessSlots.DataManagementEditor
+        <ImportSlot.DataManagementEditor
           initialModule="workspaces"
           close={() => {
             close();

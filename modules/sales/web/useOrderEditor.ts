@@ -1,7 +1,9 @@
 import { useRef, useState, type SubmitEvent, type SyntheticEvent } from 'react';
-import { hasUnrecognizedTax, today } from '../../core/shared/index';
+import { today } from '../../core/shared/index';
+import { hasUnrecognizedTax } from '../shared/tax-text.js';
 import { productFitsCustomer, type Customer, type Order, type OrderInput, type Product } from '../shared/index.js';
-import { emit, useAction, useLoad, moneyKit } from '../../core/web/index';
+import { emit, useAction, useLoad } from '../../core/web/index';
+import { costYuan } from '../shared/order-cost.js';
 import { changeOrderStatus } from './record-api';
 import { saveOrder, soleOrderProducts } from './editor-api';
 import { clearedNotice, crossCustomerLine, customerChangeBlocked, keptLineProducts, movingNotice, pruneLinesForCustomer } from './order-customer-change';
@@ -17,7 +19,6 @@ import {
 } from './order-draft';
 import type { OrderEditorProps } from './sockets/sales-editor-for-import';
 
-const { costYuan } = moneyKit;
 
 const initialExtras = (value?: Order): OrderExtras => ({
   externalPurchaseOrder: value?.externalPurchaseOrder || '',

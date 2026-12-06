@@ -1,4 +1,5 @@
-import { MenuItem, useAdmin } from '../../core/web/index';
+import { MenuItem } from '../../core/web/index';
+import { useAdmin } from './slots';
 import { errorMessage } from '../../core/shared/index';
 import type { useOrderWorkspace } from './useOrderWorkspace';
 
@@ -24,7 +25,7 @@ export default function FileMenu({
   /** 归档（先弹确认窗） */
   remove: () => void;
 }) {
-  // 复制识别文件走数据管理提供的接口（modules/core/web/slots.tsx），不直接请求它的后端
+  // 复制识别文件走数据管理提供的接口（经插槽，modules/import/web/slots.ts），不直接请求它的后端
   const admin = useAdmin();
   const id = api.selected;
   async function fork() {

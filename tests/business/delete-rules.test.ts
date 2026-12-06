@@ -1,4 +1,4 @@
-// 删除时各模块按登记的规则配合（modules/core/server/records/deletion-rules.ts）：删除引擎只调登记的规则，表由它的主人写；
+// 删除时各模块按登记的规则配合（modules/core/server/records/deletion-rules.ts 登记，删除引擎 modules/lifecycle/server/registered-deletion.ts 按登记调）：表由它的主人写；
 // 没登记的表宁可拒绝。编号、单号删了不复用；合并订货单删一张时订货单跟着改。删产品连带成品库存在 delete-product-stock.test.ts。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,12 +6,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   Store,
   localAdministratorActor,
-  requireRecordDeletionHook,
   resetClear,
   resetParticipants,
   AppError,
 } from '../../modules/core/server/index.js';
 import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
+import { requireRecordDeletionHook } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { sales } from '../../modules/sales/server/index.js';
 import { customerSiteRows, markFileRows, orderLineRows, MarkService } from '../../modules/sales/tests/sales-support-fixture.js';
 import { batchRows } from '../../modules/operations/tests/stock-changes-fixture.js';

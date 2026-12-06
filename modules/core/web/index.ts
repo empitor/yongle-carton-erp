@@ -1,6 +1,4 @@
 // 对外接口：别的模块只能从这里引用这个模块
-import type { AdminService, CompletionInfoProps, DocumentExportProps, ReadRelated, ReceiptHistoryProps, RecordDialog, RecordDialogProps, RecordLifecycleProps, Related, RelatedBusinessProps } from './slots';
-import type { RecordSlotData, RecordStep, RelatedData } from './record-slot-data';
 export { call } from './call';
 // 只有前端用的页面登记读法（标题、分组、页签地址）和金额写法（币种、单价、成本、税率步长）各合成一个出口：
 // 定义和两端都用的同一套规则放在共用层文件里
@@ -45,8 +43,8 @@ export type { AuthState } from './auth-state';
 export { readJson, textField } from './read-body';
 export { readEventStream } from './event-stream';
 export { isConflict, isNetworkError, readAuthState, request, retryWhenBusy, serviceUnavailable, throwIfFailed } from './http';
-export { registerAccountSessionReader, SlotProvider, useAdmin, useSlots } from './slots';
-export type { FileSaver, Slots, UiComponent } from './slots';
+export { componentSlot, registerAccountSessionReader, SlotProvider, useSlots } from './slots';
+export type { FileSaver, Slots, UiComponent, UiNode } from './slots';
 export { useAction, useBusinessRevision, useLoad } from './data-hooks';
 export { afterBackLayersClosed, closeTopLayer, hasBackLayer, useBackLayer } from './back-layers';
 export { useSaveFile } from './save-file';
@@ -57,9 +55,8 @@ export { theme } from './theme';
 export { statusTone } from './status-tone';
 export { readCatalog } from './catalog';
 export type { CatalogOptions, CatalogReaders } from './catalog';
-export type { CatalogNeed } from './useCatalog';
 
-// 业务记录共用件和业务插槽各合成一个对象；带类型参数的类型单独转出
+// 业务记录共用件合成一个对象；带类型参数的类型单独转出
 export { RecordKit } from './record-kit';
 export type { RecordKitTypes } from './record-kit';
 export type { VersionedForm } from './versioned-form';
@@ -67,20 +64,3 @@ export type { BusinessRecordProps, ListPanelProps, RecordListDefinition } from '
 export type { BulkPlanner } from './bulk-actions';
 export type { CellProps } from './record-cells';
 export type { ActionContext } from './record-action-types';
-export { BusinessSlots } from './business-slots';
-
-/** 装配提供插槽的业务类型，基础模块提供各模块共用的引用。 */
-export type BusinessSlotTypes = RecordSlotData['batch'] & {
-  AdminService: AdminService;
-  CompletionInfoProps: CompletionInfoProps;
-  DocumentExportProps: DocumentExportProps;
-  ReadRelated: ReadRelated;
-  ReceiptHistoryProps: ReceiptHistoryProps;
-  RecordDialog: RecordDialog;
-  RecordDialogProps: RecordDialogProps;
-  RecordLifecycleProps: RecordLifecycleProps;
-  RecordStep: RecordStep;
-  Related: Related;
-  RelatedBusinessProps: RelatedBusinessProps;
-  RelatedData: RelatedData;
-};

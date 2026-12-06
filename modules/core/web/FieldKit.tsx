@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react';
 import { FormField } from './Editor';
-export { default as TaxModeSelect } from './TaxModeSelect';
 
 /*
  * 按字段描述画编辑窗的一格：财务的通用表单窗口（按字段表）和数据管理（按键名猜）共用。
  * 这里只画通用的下拉、多行框和各种输入框，值一律按框里的文字进出，转成金额、编号、空值由调用方做；
  * 业务自己的控件（选往来单位、科目、关联记录这类）由调用方画好、经 Cell 的 control 放进来，这里只包标签和说明。
- * 另放全站标准字段的下拉：含税口径 TaxModeSelect（口径定义在 modules/core/shared/tax-rate.ts 的 taxModes），订单编辑窗、导入核对共用。
  * 分节、勾选项各处样子不同，留在调用方。
  */
 

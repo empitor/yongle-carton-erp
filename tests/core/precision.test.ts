@@ -4,9 +4,8 @@ import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../../modules/core/server/index.js';
-import { orderSchema, productSchema } from '../../modules/sales/shared/index.js';
+import { orderSchema, productSchema, salesForDataManagement } from '../../modules/sales/shared/index.js';
 import { plainPrice, precisionTotal, exactText, priceFromE4, priceToE4 } from '../../modules/core/shared/index.js';
-import { moneyKit } from '../../modules/core/web/index.js';
 import { salesForAdmin } from '../../modules/sales/server/index.js';
 import { userError } from '../../modules/core/shared/index.js';
 import { errorMessage } from '../../modules/core/shared/index.js';
@@ -15,7 +14,7 @@ import { flowInput } from '../../modules/flow/shared/index.js';
 import { operationsSharedForFlow, stockItemSchema } from '../../modules/operations/shared/index.js';
 import { positiveQuantity, quantityText, quantityString, quantityUnits, safeUnits } from '../../modules/core/shared/index.js';
 
-const { costCents, costYuan } = moneyKit;
+const { costCents, costYuan } = salesForDataManagement;
 
 const { priceEdit, productPricePatch } = salesForAdmin;
 

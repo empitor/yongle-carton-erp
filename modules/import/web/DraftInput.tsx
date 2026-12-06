@@ -1,4 +1,3 @@
-import { FieldKit } from '../../core/web/index';
 import { salesParts } from '../../sales/web/index';
 import { normalizeDimensionUnit, salesDimensions } from '../../sales/shared/index.js';
 import { fieldLabels, type DraftField, type LineField, type OrderDraft, type headerFields } from '../shared/index';
@@ -95,7 +94,7 @@ export function DraftInput({
         <WrappedText label={label} field={field} locked={locked} change={(v) => change(k, v, lineId)} />
       ) : k === 'taxMode' ? (
         // 含税口径只收三项；原件写的别的说法照原样列出，要人改选（核对提示会说清楚）
-        <FieldKit.TaxModeSelect
+        <salesParts.TaxModeSelect
           label={label}
           blank="待确认"
           value={field.value || ''}

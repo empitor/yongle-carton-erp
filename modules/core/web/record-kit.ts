@@ -5,11 +5,10 @@ import type { ActionLists } from './record-action-types';
 import BusinessRecords from './BusinessRecords';
 import { InfoBlock, InfoBlocks, type InfoBlockRow } from './InfoBlocks';
 import { archivedTag, PartyCells, partyHead, type SortRecordHead } from './record-cells';
-import { useAgentRecord, useRecordContext } from './record-context';
-import { archivedRoute, recordRoute, routeDates, type RouteDates } from './record-route';
+import { useRecordContext } from './record-context';
+import { recordRoute, routeDates, type RouteDates } from './record-route';
 import { FixedValue, FormWarning, RecordContextKind, RecordContextLinks, RecordScopeCheck, RecordSectionHeading } from './RecordParts';
 import { useBusinessRecordActions } from './useBusinessRecordActions';
-import { useCatalog } from './useCatalog';
 import { READ_WAIT_MS } from './data-hooks';
 import { recordLabel, useFreshView, usePageEdge, type LifecycleOptions } from './useRecordSelection';
 import { useRelatedRecord } from './useRelatedRecord';
@@ -24,14 +23,11 @@ export const RecordKit = {
   PartyCells,
   partyHead,
   recordLabel,
-  archivedRoute,
   recordRoute,
   routeDates,
   edited,
-  useCatalog,
   useFreshView,
   usePageEdge,
-  useAgentRecord,
   useRecordContext,
   useBusinessRecordActions,
   useRelatedRecord,

@@ -1,5 +1,5 @@
 // 插座 importWebForApp 的验收测试（插座在 modules/import/web/sockets/import-web-for-app.ts）：只经 modules/import/web/index.ts 拿插座值。
-// 还要人处理的识别文件和一句状态、识别文件的归档和永久删除、安卓 App 分享进来的文件（没登录时登录页说一句）。替身 fetch，虚构数据。
+// 还要人处理的识别文件和一句状态、识别文件的归档和永久删除、明细单价的写法、安卓 App 分享进来的文件（没登录时登录页说一句）。替身 fetch，虚构数据。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createElement as h } from 'react';
@@ -68,4 +68,10 @@ test('安卓 App 的分享：不认识的消息不收；没登录时收下这批
   }
   renderToStaticMarkup(h(LoginNote));
   assert.equal(note, '收到 1 份分享的文件，进入系统后传进 AI 导入');
+});
+
+test('明细单价的写法（助手订单任务卡用，和导入预览同一个）：精确单价优先，只有分的按分换成元，都没有写“待定”', () => {
+  assert.equal(importWebForApp.linePrice({ unitPriceExact: '1.2000' }), '1.20');
+  assert.equal(importWebForApp.linePrice({ unitPriceCents: 123 }), '1.23');
+  assert.equal(importWebForApp.linePrice({}), '待定');
 });

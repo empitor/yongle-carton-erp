@@ -1,4 +1,4 @@
-import type { AuthState, BusinessSlotTypes, UiComponent } from '../../../core/web/index';
+import type { AuthState, UiComponent } from '../../../core/web/index';
 
 /** 订单、客户、产品页（归档页也用同一套读取和编辑窗） */
 export type SalesPagesProps = {
@@ -9,7 +9,7 @@ export type SalesPagesProps = {
   canCreate: boolean;
   title: string;
   /** 归档页正看哪类档案 */
-  trashEntity: BusinessSlotTypes['RecordLifecycleProps']['entity'];
+  trashEntity: string;
   /** 归档页换了选择就加一，清掉搜索 */
   archiveChange: number;
   showTrash: boolean;

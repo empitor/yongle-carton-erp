@@ -3,7 +3,7 @@ import { salesSharedForOperations, matchesProduct, orderMetrics, productIncomple
 import { salesRecordEntities } from '../shared/deletion-display.js';
 import type { RecordSort } from '../../core/shared/index';
 import { DEFAULT_PAGE_SIZE } from '../../core/shared/index';
-import { useResettingPage, useBusinessRevision, useLoad, RecordKit, type BusinessSlotTypes } from '../../core/web/index';
+import { useResettingPage, useBusinessRevision, useLoad, RecordKit } from '../../core/web/index';
 import { recordListQueries } from './record-filters';
 import { loadCustomers, loadOrders, loadProducts } from './list-api';
 import { useListFilters, type ListFilters } from './useListFilters';
@@ -15,7 +15,7 @@ type Props = {
   superMode: boolean;
   financeOnly: boolean;
   /** 归档页选的类型：采购库存那几类由它们自己的页面读 */
-  trashEntity: BusinessSlotTypes['RecordLifecycleProps']['entity'];
+  trashEntity: string;
 };
 
 /** 只有这几页读客户、产品、订单；今日页的经营概况自己读；归档页看采购库存的几类时由采购库存的页面自己读 */

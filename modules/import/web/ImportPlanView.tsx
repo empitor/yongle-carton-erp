@@ -5,7 +5,9 @@ import { specLine } from '../../operations/shared/index.js';
 import { Facts, Section, StatusChip, moneyKit } from '../../core/web/index';
 import type { Plan } from '../shared/index';
 
-const { amountText, currencyName, linePrice } = moneyKit;
+import { linePrice } from './line-price';
+
+const { amountText, currencyName } = moneyKit;
 
 /**
  * 正式导入前的预览：客户和订单、每行明细（数量、单价、程序算的金额、产品档案是已有还是新建）、核对提示。

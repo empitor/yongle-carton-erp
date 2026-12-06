@@ -5,10 +5,10 @@ import { test } from 'node:test';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { pageHref, pageParams, today } from '../../core/shared/index.js';
-import { RecordKit } from '../../core/web/index.js';
 import { productSchema, trackedOrderViewSchema } from '../shared/index.js';
 import KindRecords from '../web/KindRecords.js';
 import OrderEditor from '../web/OrderEditor.js';
+import { archivedRoute } from '../web/useListFilters.js';
 import { CustomerDetail } from '../web/PartyProductDetails.js';
 import { orderCreatePreset, waitsForProducts } from '../web/RecordEditors.js';
 import { blankLine, initialLines, orderPayload, orderTotals } from '../web/order-draft.js';
@@ -139,7 +139,8 @@ test('订单、客户、产品列表的条件：从地址读筛选、拼读列�
   );
   assert.equal(readListFilters('#orders?range=custom&start=bad&end=2026-11-30').preset, 'custom');
   assert.equal(readListFilters('#orders?range=custom&start=bad&end=2026-11-30').start, '');
-  assert.equal(RecordKit.archivedRoute('#customers?scope=archived'), true);
+  assert.equal(archivedRoute('#customers?scope=archived'), true);
+  assert.ok(archivedRoute('#products?archived=1') && archivedRoute('#orders?scope=archived') && !archivedRoute('#orders'));
   const base = {
     page: 'orders', search: '虚构', customerId: '7', status: '已确认', start: '2026-11-01', end: '2026-11-30',
     orderView: 'pending' as const, archivedView: false, allRecordsView: false, productAttention: false,

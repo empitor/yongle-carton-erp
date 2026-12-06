@@ -3,11 +3,15 @@ import { type RecordStatusAction } from '../../sales/shared/index.js';
 import { pageHref } from '../../core/shared/index';
 import type { ActionContext, RecordAction, RecordKitTypes } from '../../core/web/index';
 import { newPurchaseFrom } from './launch';
+import type { OperationsRecordDialog, PurchasePlan } from './sockets/operations-slots';
+
+/** 采购库存详情头部动作的上下文：下一步是采购单的，办理窗口是本模块定的那几种 */
+type Context<R> = ActionContext<R, RecordStatusAction, PurchasePlan, OperationsRecordDialog>;
 
 /** 采购单的动作只看这几项（采购单视图在modules/operations/shared/stock-flow-views.ts 的 PurchaseView） */
 type PurchaseRow = { id: number; number: string; businessStatus: string; arrivalProgress: string; receipts?: readonly unknown[] };
 
-export function purchaseActions(c: ActionContext<PurchaseRow, RecordStatusAction>): RecordKitTypes['ActionLists'] {
+export function purchaseActions(c: Context<PurchaseRow>): RecordKitTypes['ActionLists'] {
   const { row, working, localAdmin } = c;
   const status = row.businessStatus,
     received = !!row.receipts?.length;
@@ -58,7 +62,7 @@ export function purchaseActions(c: ActionContext<PurchaseRow, RecordStatusAction
 }
 
 /** 库存品：原材料安排订料、成品安排送货；“编辑”只改档案、用得少，收进更多 */
-export function stockActions(c: ActionContext<{ id: number; kind: string }, RecordStatusAction>, live: boolean): RecordKitTypes['ActionLists'] {
+export function stockActions(c: Context<{ id: number; kind: string }>, live: boolean): RecordKitTypes['ActionLists'] {
   const { row } = c;
   const steps: RecordAction[] = live
     ? [
@@ -70,7 +74,7 @@ export function stockActions(c: ActionContext<{ id: number; kind: string }, Reco
   return { steps, extra: [c.edit], danger: [], leadEdit: false };
 }
 
-export const supplierActions = (c: ActionContext<{ id: number }, RecordStatusAction>): RecordKitTypes['ActionLists'] => ({
+export const supplierActions = (c: Context<{ id: number }>): RecordKitTypes['ActionLists'] => ({
   steps: [{ label: '新建采购单', onClick: () => newPurchaseFrom({ supplierId: c.row.id }) }],
   extra: [],
   danger: [],

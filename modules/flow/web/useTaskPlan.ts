@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { flowInput, type FlowDocView, type ProductionPlanGroup } from '../shared/index.js';
 import { planProductionForOrders } from '../shared/production-plan.js';
 import { errorMessage, today, userError } from '../../core/shared/index';
-import { emit, useSlots, type BusinessSlotTypes } from '../../core/web/index';
+import { emit } from '../../core/web/index';
 import { readCatalog, type CatalogLists } from './lookups-api';
 import { salesCatalogReads } from '../../sales/web/index';
 import { createFlow } from './flow-api';
+import { useFlowRelated } from './slots';
+import type { FlowSlots } from './sockets/flow-slots';
 
 /* 安排生产窗口（TaskPlanDialog）的读和存：读排产资料、逐行建生产任务。 */
 
@@ -24,7 +26,7 @@ export type PlanRow = Group & { quantity: string; plannedDate: string };
 export type RowEdit = { quantity?: string; plannedDate?: string };
 
 /** 读排产要的资料：没给订单是按产品排（读成品库存和产品），给了订单就和助手 production.plan 同一份算法 */
-async function loadSource(ids: number[], readRelated: BusinessSlotTypes['ReadRelated'] | undefined): Promise<PlanSource> {
+async function loadSource(ids: number[], readRelated: FlowSlots['related']['read'] | undefined): Promise<PlanSource> {
   if (!ids.length) {
     const { finishedItems: items, products: all } = await readCatalog(['finishedItems', 'products']);
     return { groups: [], skipped: [], orders: [], items, products: all.filter((p) => !p.archived) };
@@ -41,7 +43,7 @@ async function loadSource(ids: number[], readRelated: BusinessSlotTypes['ReadRel
 
 /** 打开时读一次排产资料；订单换了再读 */
 export function usePlanSource(orderIds: number[]) {
-  const readRelated = useSlots().related?.read;
+  const readRelated = useFlowRelated()?.read;
   const orderKey = orderIds.join(',');
   const [source, setSource] = useState<PlanSource | null>(null),
     [error, setError] = useState('');

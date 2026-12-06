@@ -1,7 +1,8 @@
 import { fieldRegistry } from '../../core/shared/index.js';
 import { orderTaxModeHint } from './order-tax-hint';
 import { salesRoundingForImport } from '../shared/index.js';
-import { FieldKit, FormField, FormSection } from '../../core/web/index';
+import { FormField, FormSection } from '../../core/web/index';
+import TaxModeSelect from './TaxModeSelect';
 import OrderCosts from './OrderCosts';
 import OrderTaxRateField from './OrderTaxRateField';
 import type { CostDraft, OrderExtras } from './order-draft';
@@ -76,7 +77,7 @@ function OrderTerms({ extras, setExtras }: { extras: OrderExtras; setExtras(upda
       </FormField>
       <OrderTaxRateField tax={extras} change={(taxRate) => setExtras((v) => ({ ...v, taxRate }))} />
       <FormField label={fieldRegistry.label('taxMode')} hint={orderTaxModeHint(extras.taxText, extras.taxMode)}>
-        <FieldKit.TaxModeSelect
+        <TaxModeSelect
           label={fieldRegistry.label('taxMode')}
           blank="未填写"
           value={extras.taxMode}

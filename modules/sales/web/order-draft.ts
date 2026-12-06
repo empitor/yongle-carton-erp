@@ -1,10 +1,9 @@
 import { FINISHED_UNIT } from '../../core/shared/index';
 import { legacyCents, plainPrice, precisionTotal, priceFromCents } from '../../core/shared/index';
-import { moneyKit } from '../../core/web/index';
+import { costCents } from '../shared/order-cost.js';
 import { salesSharedForOperations, type Order, type OrderInput, type Product } from '../shared/index.js';
 import { productPrice } from './product-price';
 
-const { costCents } = moneyKit;
 
 /** 订单编辑窗里的数据：明细行的初始值、合计、提交的内容。只算数据，不碰界面。 */
 

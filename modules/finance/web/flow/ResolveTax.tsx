@@ -5,11 +5,10 @@ import { resolveEventTax, type ResolveLine } from './tax-api';
 import { taxModeOptions } from '../fields';
 import { definiteTaxModes, financeTaxRateReady, legacyTaxMode, UNSPECIFIED_TAX_MODE } from '../../shared/index';
 import { NO_TAX } from '../../shared/tax-rates';
-import { fieldRegistry, fieldTitle, plainPrice, taxTextHelpers } from '../../../core/shared/index';
+import { fieldRegistry, fieldTitle, plainPrice, TAX_MODE_NOTE as MODE_NOTE } from '../../../core/shared/index';
 import { readSourceDetail, type SourceLine, type SourceRow } from '../source-detail-view';
 import { unreadRateText } from '../SourceDetail';
 
-const { MODE_NOTE } = taxTextHelpers;
 /** 单据快照里含税口径的原写法给人看：orderTaxSnapshot 抄的“口径：…”去掉前缀和首尾空白，别的照原样（去首尾空白） */
 function snapshotModeOriginal(mode: string) {
   const shown = mode.trim();

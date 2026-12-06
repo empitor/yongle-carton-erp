@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { createPortal } from 'react-dom';
 import { ChevronDown, Database, Lock, LogOut, ShieldCheck, Wrench } from 'lucide-react';
 import { accountLevelNames, errorMessage, superAdminAccount } from '../modules/core/shared/index';
-import { ManagementDialog, BusinessSlots } from '../modules/core/web/index';
+import { ManagementDialog, componentSlot } from '../modules/core/web/index';
 import { useAuthState, type AuthState } from '../modules/core/web/index';
 import { accountsWebForApp } from '../modules/accounts/web/index';
 import ChangePasswordForm from './ChangePasswordForm';
@@ -14,6 +14,8 @@ import { listen, MenuItem, notify } from '../modules/core/web/index';
 
 type Dialog = 'password' | 'maintenance' | null;
 type Actor = NonNullable<AuthState['actor']>;
+/** 数据管理编辑窗（数据管理给，登录后的外壳才填）：按需加载时什么都不显示 */
+const DataManagementEditor = componentSlot((s) => s.DataManagementEditor, null);
 
 /**
  * 右上角账号菜单：改密码、外观（主题）、数据管理或系统维护、退出登录。
@@ -67,7 +69,7 @@ export default function AuthPanel() {
   return (
     <div className="account-menu-wrap" ref={root}>
       {dataManagementOpen && actor.localAdministrator && (
-        <BusinessSlots.DataManagementEditor close={() => setDataManagementEditor(false)} />
+        <DataManagementEditor close={() => setDataManagementEditor(false)} />
       )}
       <AccountButton
         actor={actor}

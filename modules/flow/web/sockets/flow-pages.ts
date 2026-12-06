@@ -1,6 +1,6 @@
 import type { FlowKind, PlanPreset } from '../../shared/index.js';
 import type { PurchaseView } from '../../../operations/shared/index.js';
-import type { BusinessSlotTypes, UiComponent } from '../../../core/web/index';
+import type { UiComponent } from '../../../core/web/index';
 
 /** 单据页（嵌在别的页面、只开窗口时也用它）；launch 是地址带来的要打开什么 */
 export type FlowPageProps = {
@@ -35,6 +35,15 @@ export type ReceiptHistoryProps = {
 };
 /** 窗口办完：关窗、给人看一句 */
 type Done = { close: () => void; done: (message: string) => void };
+/** 完工单的批次备注：单据编号、版本、经办人、备注，标题上的单号和日期 */
+export type CompletionInfoProps = Done & {
+  id: number;
+  version: number;
+  handler: string;
+  notes: string;
+  number?: string;
+  date?: string;
+};
 
 /** 装配和业务总览按需加载的单据页，和装配填进插槽的单据窗口 */
 export type FlowPages = {
@@ -50,6 +59,6 @@ export type FlowPages = {
   /** 更正到货单 */
   ArrivalCorrection: UiComponent<{ id: number } & Done>;
   /** 完工单的批次备注 */
-  CompletionInfoDialog: UiComponent<BusinessSlotTypes['CompletionInfoProps']>;
+  CompletionInfoDialog: UiComponent<CompletionInfoProps>;
   ReceiptHistory: UiComponent<ReceiptHistoryProps>;
 };

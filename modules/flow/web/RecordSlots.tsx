@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
-import { FormMessage, Loading, ManagementDialog, useLoad, type BusinessSlotTypes } from '../../core/web/index';
+import { FormMessage, Loading, ManagementDialog, useLoad } from '../../core/web/index';
+import type { CompletionInfoProps } from './sockets/flow-pages';
 import CorrectionDialog from './CorrectionDialog';
 import DocumentInfoDialog from './DocumentInfoDialog';
 import { infoSavedMessage } from './flow-words';
@@ -10,7 +11,7 @@ export function ArrivalCorrection({ id, close, done }: ComponentProps<FlowPages[
   return <CorrectionDialog kind="arrival" id={id} close={close} done={(result) => done(result.summary)} />;
 }
 
-export function CompletionInfoDialog({ id, version, handler, notes, number, date, close, done }: BusinessSlotTypes['CompletionInfoProps']) {
+export function CompletionInfoDialog({ id, version, handler, notes, number, date, close, done }: CompletionInfoProps) {
   const loaded = useLoad(number === undefined || date === undefined ? String(id) : null, () => readFlow(id));
   const info = number !== undefined && date !== undefined ? { number, date } : loaded.data;
   if (!info) {

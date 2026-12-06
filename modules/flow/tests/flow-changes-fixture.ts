@@ -4,7 +4,8 @@
 import type { SQLInputValue, SQLOutputValue } from 'node:sqlite';
 import { z } from 'zod';
 import type { Actor, DeletionContext, Store } from '../../core/server/index.js';
-import { deletionOps, many, nextAutoId, one } from '../../core/server/index.js';
+import { many, nextAutoId, one } from '../../core/server/index.js';
+import { registeredDeletion } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 import '../server/index.js';
 import { flowColumns, flowDocumentContent, syncTaskProgress, writeFlowDocument } from '../server/documents/document-store.js';
 /**
@@ -104,7 +105,7 @@ export function flowChanges(store: Store, who: Actor) {
     },
     /** 单据被物理删除：走删除规则登记的语句（只删这一张，不连带别的） */
     remove(id: number) {
-      deletionOps.remove(store, deletionContext(who), 'flow_documents', { __rowid: id });
+      registeredDeletion.remove(store, deletionContext(who), 'flow_documents', { __rowid: id });
     },
     /** 退货的撤销记在 at（撤销按现在记）：单据流转没有改退货更新时间的生产写法 */
     returnReversedAt(id: number, at: string) {

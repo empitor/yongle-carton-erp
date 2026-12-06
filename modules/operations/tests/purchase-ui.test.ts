@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { pageParams } from '../../core/shared/index.js';
-import { SlotProvider } from '../../core/web/index.js';
+import { SlotProvider, type Slots } from '../../core/web/index.js';
 import { flowPages } from '../../flow/web/pages.js';
 import { OperationsService } from '../server/index.js';
 import { purchaseBusinessStatuses } from '../shared/index.js';
@@ -89,7 +89,11 @@ test('采购单详情渲染：更正到货后标“已更正”不说“冲销�
     applyCorrection(store, receipt.id, { ...input, requestId: randomUUID(), previewDigest: preview.previewDigest }, actor);
     const p = readPurchase();
     const html = renderToStaticMarkup(
-      createElement(SlotProvider, { value: { ReceiptHistory: flowPages.ReceiptHistory } }, createElement(PurchaseDetails, { row: p })),
+      createElement(
+        SlotProvider,
+        { value: { ReceiptHistory: (props) => createElement(flowPages.ReceiptHistory, props) } satisfies Slots },
+        createElement(PurchaseDetails, { row: p }),
+      ),
     );
     assert.match(html, /待到/);
     assert.match(html, /5000/);

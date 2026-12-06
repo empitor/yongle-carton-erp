@@ -1,4 +1,4 @@
-import type { CatalogNeed } from '../../core/web/index';
+import type { CatalogNeed } from './useCatalog';
 import type { FlowDocView, FlowKind } from '../shared/index.js';
 
 /** 单据页（生产任务、完工、到货、送货）读档案的规则：列表只读当前单据，编辑窗、详情真正要用时才读。 */
@@ -9,7 +9,7 @@ export const title = (kind: FlowKind) =>
 const lookupKeys = ['suppliers', 'purchases', 'items', 'products', 'orders', 'customers', 'tasks'] as const;
 export type LookupKey = (typeof lookupKeys)[number];
 const isLookupKey = (key: string): key is LookupKey => lookupKeys.some((k) => k === key);
-/** [档案, 是否必须是本次刷新后读到的]。只显示名称和单号的地方用以前读过的就够了。读法和缓存在 ui/useCatalog.ts。 */
+/** [档案, 是否必须是本次刷新后读到的]。只显示名称和单号的地方用以前读过的就够了。读法和缓存在 useCatalog.ts。 */
 export type LookupNeed = CatalogNeed<LookupKey>;
 export const latest = (keys: LookupKey[]): LookupNeed[] => keys.map((key) => [key, true]);
 /**

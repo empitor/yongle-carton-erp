@@ -39,7 +39,7 @@ export {
 // 基础模块自己的表的删除、初始化规则（加载基础模块时登记）
 import './records/deletion-base.js';
 import './records/rehearsal-observation.js';
-export { beforeRecordDeleted, deletionLabel, deletionMirror, deletionOps, deletionPlanners, registerRecordDeletion, registerReset, registerTableDeletion, requireDeletionTables, requireRecordDeletionHook, resetClear, resetCounts, resetParticipants, textOf } from './records/deletion-rules.js';
+export { deletionOps, deletionRegistry, registerRecordDeletion, registerReset, registerTableDeletion, resetClear, resetCounts, resetParticipants, textOf } from './records/deletion-rules.js';
 // 归档标记、墓碑能记的记录种类：各模块登记自己的（modules/core/server/records/kinds/record-kinds.ts）
 export { registerRecordKinds } from './records/kinds/record-kinds.js';
 export type { DeletionContext, DeletionGraph, DeletionRow } from './records/deletion-rules.js';

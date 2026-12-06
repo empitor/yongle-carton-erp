@@ -73,7 +73,7 @@ export function samePrice(a: unknown, b: unknown) {
  * 给人看、放进输入框的单价，全站一个写法：至少两位小数、最多照原样（库里最多四位），第三、四位的尾零去掉，
  * 数值不变（2.7600 → 2.76，2.5000 → 2.50，10.7 → 10.70，2.0000 → 2.00，3.5425 不变）。
  * 列表、详情、编辑框、修改历史、印出来的单据都是这个样子；只算字符串，不经过浮点。
- * minDecimals 只给不是单价的地方用（预估成本按金额填，基础前端 moneyKit 的 costYuan 传 0：“100”“2.5”）。
+ * minDecimals 只给不是单价的地方用（预估成本按金额填，客户产品订单 order-cost.ts 的 costYuan 传 0：“100”“2.5”）。
  */
 export function plainPrice(value: string, minDecimals = 2) {
   const [integer, fraction = ''] = value.split('.');
