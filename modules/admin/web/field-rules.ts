@@ -3,11 +3,11 @@ import { flowWebForAdmin } from '../../flow/web/index';
 import { orderTaxModes, productsForCustomer, salesFields, salesForDataManagement } from '../../sales/shared/index.js';
 import { codeNames, operationsFieldReferences, purchaseBusinessStatuses, purchaseDisplay } from '../../operations/shared/index.js';
 import { FINISHED_UNIT, MAX_TAX_PERCENT, RAW_UNIT, type ApiJson } from '../../core/shared/index';
-import type { FieldKit } from '../../core/web/index';
+import { type FieldKit, moneyKit } from '../../core/web/index';
 import type { RecordRefs, RefOption } from './record-refs';
 import type { JsonObject, ManagedRecord } from './record-types';
 
-const { TAX_PERCENT_STEP } = salesForDataManagement;
+const { TAX_PERCENT_STEP } = moneyKit;
 
 // 数据管理编辑窗里每个字段怎么填：哪些不显示、下拉有哪些选项、关联字段列哪些候选、为什么锁住、
 // 普通的一格按键名猜成基础的通用控件（FieldKit，财务的通用表单窗口也用它）。
