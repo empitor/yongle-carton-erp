@@ -17,7 +17,7 @@ import { Store, count, one as oneRow, parseStoredJson } from '../../core/server/
 import { AuthManager } from '../../accounts/server/index.js';
 import { sales } from '../../sales/server/index.js';
 import { testImports } from '../../../tests/support/order-import-fixture.js';
-import { ImportExecutionService } from '../server/index.js';
+import { ImportExecutionService } from '../server/import-execution.js';
 import { customerSchema, productSchema } from '../../sales/shared/index.js';
 import { startHttp } from '../../../tests/support/http-fixture.js';
 import { imageFixture } from '../../../tests/support/import-fixtures.js';

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { orderFormSchema } from '../../import/shared/index.js';
 import { isBadModelOutput, retryBadModelOutput } from '../server/model-retry.js';
-import { AiConnectionError } from '../server/index.js';
+import { AiConnectionError } from '../server/errors.js';
 import { AppError } from '../../core/server/index.js';
 
 test('模型输出不合格时自动重试一次；网络类错误和取消不重试', async () => {

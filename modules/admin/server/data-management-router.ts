@@ -1,7 +1,7 @@
 import { Router, type Request } from 'express';
 import type { Store } from '../../core/server/index.js';
 import type { RequestAuth } from '../../core/server/index.js';
-import type { ImportManager } from '../../import/server/index.js';
+import type { AdminImports } from './sockets/admin-needs.js';
 import { AppError, requireLocalAdministrator, route, splitPassword, viaEntry } from '../../core/server/index.js';
 import { AUDIT_SOURCE } from '../../core/shared/index.js';
 import {
@@ -22,7 +22,7 @@ const MANAGEMENT_MOUNT = '/management';
  * 数据管理的接口（只给本机管理员，接口表 modules/admin/shared/data-management-api.ts）：列表、执行命令、初始化和它的预览、
  * 识别文件的列表和复制、打开。只取参数、认人、调服务；页面凭证由装配层对写接口统一检查。
  */
-export function dataManagementRouter(store: Store, auth: RequestAuth, imports?: ImportManager) {
+export function dataManagementRouter(store: Store, auth: RequestAuth, imports?: AdminImports) {
   const router = Router(),
     on = route<DataManagementApi>(router, MANAGEMENT_MOUNT),
     service = new DataManagementService(store);
@@ -71,7 +71,7 @@ export function dataManagementRouter(store: Store, auth: RequestAuth, imports?: 
   return router;
 }
 
-/** 装配没传识别导入（ImportManager）时，识别文件的两个地址回 503 */
+/** 装配没传识别导入总入口时，识别文件的两个地址回 503 */
 function workspacesMissing(): never {
   throw new AppError('工作区未配置。', 503);
 }

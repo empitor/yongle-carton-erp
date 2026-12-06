@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { Store, InputError, ConflictError, many, notFound, one, onceByRequest, operationRequest } from '../../core/server/index.js';
 import { fileRow, itemRow, itemView, listInbox } from './item-list.js';
 import { inboxOrders } from './item-orders.js';
-import type { InboxAccounts, InboxImportLinks, InboxOrderTarget } from './sockets/inbox-needs.js';
+import type { InboxAccounts, InboxImportLinks, InboxImportUpload, InboxOrderTarget } from './sockets/inbox-needs.js';
 import { storeIncoming } from './incoming.js';
 import type { Actor } from '../../core/server/index.js';
 import { audit, inSavepoint, requirePermission } from '../../core/server/index.js';
@@ -17,18 +17,6 @@ import {
 } from '../shared/index.js';
 import { inboxOrderSchema } from '../shared/inbox.js';
 
-/** 转入后拿到的识别任务：收件箱只看编号、版本和识别类型（类型只拿来和要转的比，不管有哪几种） */
-type ImportWorkspaceRef = { id: string; revision: number; mode: string };
-/** 转入 AI 导入只用上传和切换类型（装配传入，避免收件箱反向依赖整个导入模块） */
-export type InboxImportUpload = {
-  upload(
-    buffer: Buffer,
-    fileName: string,
-    isolate?: boolean,
-    mode?: ConvertedKind,
-  ): Promise<{ workspace: ImportWorkspaceRef; duplicate?: boolean }>;
-  setMode(id: string, raw: unknown): ImportWorkspaceRef;
-};
 /** 改成什么状态：手工改的不带转成了什么，转入 AI 导入（toImport）带上识别类型和任务编号 */
 type StatusChange = z.output<typeof inboxStatusSchema> & { convertedKind: ConvertedKind | null; convertedRef: string | null };
 /** 防重复记录里存的新订单（重试时按它回） */

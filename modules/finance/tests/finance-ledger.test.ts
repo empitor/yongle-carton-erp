@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
 import { cookieOf, startHttp, testProblems } from '../../../tests/support/http-fixture.js';
-import { financeRouter } from '../server/index.js';
+import { financeForApp } from '../server/index.js';
 import { Store, one } from '../../core/server/index.js';
 import { auditAt } from '../../core/tests/core-support-fixture.js';
 import { FinanceEvents } from '../server/events/events.js';
@@ -152,7 +152,7 @@ test('HTTP 财务路由拒绝无财务权限的账号和已记账凭证修改、
       password: 'Test-only-password',
     });
     const staffCookie = cookieOf(login);
-    const routes = routerLayers.parse(financeRouter(store, auth, testProblems()).stack);
+    const routes = routerLayers.parse(financeForApp.router(store, auth, testProblems()).stack);
     for (const { route } of routes) {
       if (!route) continue;
       const path = '/finance' + route.path.replace(/:kind/g, 'balance').replace(/:id/g, '1');

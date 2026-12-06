@@ -3,9 +3,13 @@
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { createServer, request, type IncomingHttpHeaders, type IncomingMessage, type RequestListener } from 'node:http';
+import express from 'express';
 import { createApp } from '../../server/app.js';
+import { apiErrorHandler } from '../../server/http-errors.js';
 import { AuthManager } from '../../modules/accounts/server/index.js';
-import { type Actor, type Store, readDeployment, type Deployment, ProblemLog } from '../../modules/core/server/index.js';
+import {
+  type Actor, type RequestAuth, type Store, readDeployment, requireSignedIn, type Deployment, ProblemLog,
+} from '../../modules/core/server/index.js';
 import { permissionNames, userRoles } from '../../modules/core/shared/index.js';
 import { pageActor } from './actor-fixture.js';
 
@@ -50,6 +54,28 @@ export async function listen(handler: RequestListener) {
     });
   return { server, port, origin, api: origin + '/api', close };
 }
+
+/**
+ * 只挂一个模块交出的路由（插座验收测试用）：和装配一样先解析 JSON、挂在 mount 下、出错交给全站的出错处理（apiErrorHandler），
+ * 随机端口起服务；mount 带 /api，回答的 origin 拼上 mount 后面的地址发请求。
+ */
+export async function mountRouter(mount: string, router: express.RequestHandler) {
+  const app = express();
+  app.use(express.json());
+  app.use(mount, router);
+  app.use(apiErrorHandler);
+  return listen(app);
+}
+
+/** 认定每个请求都是 who 的请求身份（不建账号库）：页面凭证、本人密码都放过；who 是 null 时当没登录 */
+export const fixedAuth = (who: Actor | null): RequestAuth => ({
+  csrf: 'fixed-csrf',
+  actor: () => who,
+  signedIn: () => requireSignedIn(who),
+  sessionBinding: () => 'fixed-binding',
+  requireCsrf: () => {},
+  verifyPassword: async () => requireSignedIn(who),
+});
 
 /** 起内存 ERP 服务，按给定选项装配，有认证服务才启用登录。 */
 export async function startTestApp(store: Store, options: AppOptions = {}) {

@@ -100,8 +100,8 @@ export const modules: ModuleRule[] = [
   {
     name: '数据管理',
     paths: ['modules/admin/server/'],
-    allow: ['基础', '客户产品订单', '采购库存', '单据流转', '删除归档', '识别导入', '共用-基础', '共用-客户产品订单', '共用-采购库存', '共用-单据流转', '共用-删除归档', '共用-识别', '共用-管理'],
-    what: '初始化、本机管理员改业务数据、工作区管理；没有自己的表。命令入口 `DataManagementService.execute`；读记录在 `managed-records.ts`（录入结构 `inputSchemas`），数据管理和助手共用的记录补名在 `modules/admin/server/module-records.ts`，保存在 `managed-save.ts`：补丁里录入结构不收的栏目拒收（明细、纸板资料也逐层查），照读出来原样带回的算出值（已发数量、金额）放过；已生效的单据只走说明编辑和更正。交给助手的 `records.*`、`management.*` 在 `modules/admin/server/assistant/`（插座 `adminForAssistant`）。用识别导入只引类型：识别导入的管理对象由装配传进来，交给助手的工具经助手给的服务拿',
+    allow: ['基础', '客户产品订单', '采购库存', '单据流转', '删除归档', '共用-基础', '共用-客户产品订单', '共用-采购库存', '共用-单据流转', '共用-删除归档', '共用-识别', '共用-管理'],
+    what: '初始化、本机管理员改业务数据、工作区管理；没有自己的表。命令入口 `DataManagementService.execute`；读记录在 `managed-records.ts`（录入结构 `inputSchemas`），数据管理和助手共用的记录补名在 `modules/admin/server/module-records.ts`，保存在 `managed-save.ts`：补丁里录入结构不收的栏目拒收（明细、纸板资料也逐层查），照读出来原样带回的算出值（已发数量、金额）放过；已生效的单据只走说明编辑和更正。交给助手的 `records.*`、`management.*` 在 `modules/admin/server/assistant/`（插座 `adminForAssistant`）。不引识别导入的服务端：要用的识别导入总入口的形状写在 `modules/admin/server/sockets/admin-needs.ts`（AdminImports），由装配传进来，交给助手的工具经助手给的服务拿',
   },
   {
     name: '助手',

@@ -20,7 +20,7 @@ import {
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { BusinessReset } from '../../modules/admin/tests/admin-services-fixture.js';
 // 初始化时各模块清自己的表，删除时各模块配合（modules/core/server/records/deletion-rules.ts）。
-import { financeRouter } from '../../modules/finance/server/index.js';
+import { financeForApp } from '../../modules/finance/server/index.js';
 import '../../modules/import/server/index.js';
 import '../../modules/inbox/server/index.js';
 import { financePermissions, isRecord } from '../../modules/core/shared/index.js';
@@ -68,7 +68,7 @@ async function financeFixture(period = '2026-01') {
   const problems = testProblems();
   const app = express();
   app.use(express.json());
-  app.use('/api/finance', financeRouter(store, financeAuth, problems));
+  app.use('/api/finance', financeForApp.router(store, financeAuth, problems));
   const served = await listen(app);
   const send = async (method: string, path: string, body?: unknown) => {
     const response = await fetch(served.api + '/finance' + path, {

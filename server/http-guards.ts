@@ -1,7 +1,7 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { APP_VERSION, APP_VERSION_HEADER, financeOnlyAccount, financeOnlyApiAllowed } from '../modules/core/shared/index.js';
-import type { AuthManager } from '../modules/accounts/server/index.js';
+import type { accountsForApp } from '../modules/accounts/server/index.js';
 import {
   forwardedClient, hasProxyHeaders, proxyIngress, recordFailedRequests, requireSignedIn,
   type Deployment, type ProblemLog,
@@ -82,7 +82,10 @@ const ingressGuard = (deployment: Deployment | undefined) => (req: Request, res:
 };
 
 /** 启用账号体系后：除健康检查与登录接口外的全部 API 都要有效会话（写入权限仍由各业务服务校验），写接口都要页面凭证 */
-function installSessionGuards(app: Express, auth: AuthManager) {
+/** 登录管理（账号模块打开的） */
+type Auth = ReturnType<(typeof accountsForApp)['open']>;
+
+function installSessionGuards(app: Express, auth: Auth) {
   app.use('/api', (req, res, next) => {
     const actor = auth.actor(req);
     // 登录了的回答带程序版本：开着不关的页面拿它发现服务器升级了、自己刷新（modules/core/web/server-upgrade.ts）。
@@ -92,7 +95,7 @@ function installSessionGuards(app: Express, auth: AuthManager) {
     requireSignedIn(actor);
     next();
   });
-  // 写接口都要页面凭证，全站在这里查一次（说法见 AuthManager.requireCsrf）。
+  // 写接口都要页面凭证，全站在这里查一次（说法见登录管理的 requireCsrf）。
   // 不查的：登录接口（登录页自己的凭证和说法）、AI 接入和识别导入的接口（/api/ai/，用 AI 页面自己的凭证）。
   app.use('/api', (req, _res, next) => {
     const path = normalized(req.path);
@@ -105,7 +108,7 @@ function installSessionGuards(app: Express, auth: AuthManager) {
 
 export function installRequestGuards(
   app: Express,
-  options: { auth?: AuthManager; deployment?: Deployment; problems?: ProblemLog },
+  options: { auth?: Auth; deployment?: Deployment; problems?: ProblemLog },
 ) {
   app.disable('x-powered-by');
   // 最先装：后面各道关卡、各模块路由回的失败都记进最近出错（modules/core/server/diagnostics/request-recorder.ts）

@@ -12,7 +12,7 @@ import { PromptPresetManager } from '../../ai/server/index.js';
 import { defaultPromptPreset } from '../server/default-prompts/sales-order.js';
 import { InboxService } from '../../inbox/server/index.js';
 import { ImportManager } from '../../import/server/index.js';
-import { ReceiptAi } from '../server/index.js';
+import { ReceiptAi } from '../server/receipt-ai.js';
 import { testProtector as protector } from '../../../tests/support/fake-deepseek.js';
 import { tempDir, testImports } from '../../../tests/support/order-import-fixture.js';
 import { flowChanges } from '../../flow/tests/flow-changes-fixture.js';

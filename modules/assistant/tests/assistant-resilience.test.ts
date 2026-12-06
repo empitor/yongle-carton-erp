@@ -5,7 +5,7 @@ import { sales } from '../../sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AiConnectionError } from '../../ai/server/index.js';
+import { aiForAssistant } from '../../ai/server/index.js';
 import { RESTARTED_TEXT } from '../server/chat/finish-run.js';
 import { INTERRUPTED, NOT_RUN_NOTE, SHOWN_NOTE } from '../server/chat/session-history.js';
 import type { AgentOptions } from '../server/chat/agent-config.js';
@@ -348,7 +348,7 @@ test('写入执行后模型接口断了：已经执行的照实记在这一轮�
     let n = 0;
     scriptModel(f.settings, () => {
       if (++n === 1) return calls(['records.propose_save', { module: 'customers', patch: { name: '中断测试客户' } }]);
-      throw new AiConnectionError('network', '虚构连接中断');
+      throw new aiForAssistant.ConnectionError('network', '虚构连接中断');
     });
     const input = f.input('创建中断测试客户', randomUUID());
     await assert.rejects(() => f.manager.chat(t.id, input, actor, 's', () => {}, () => actor), /虚构连接中断/);

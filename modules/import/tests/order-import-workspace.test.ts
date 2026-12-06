@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { localAdministratorActor, Store, AppError, count } from '../../core/server/index.js';
 import { docxFixture, imageFixture } from '../../../tests/support/import-fixtures.js';
-import { ImportExecutionService } from '../server/index.js';
+import { ImportExecutionService } from '../server/import-execution.js';
 import { filledForm, fixture, holdModel, importWorkspace, recognized, tempDir, testImports } from '../../../tests/support/order-import-fixture.js';
 import { httpError } from '../../../tests/support/fake-deepseek.js';
 

@@ -3,7 +3,7 @@ import { basename } from 'node:path';
 import { z } from 'zod';
 import { AppError, FILE_NAME_MAX, audit, requirePermission, type Store, type Actor } from '../../core/server/index.js';
 import type { AiSettingsManager, ChatMessage, PromptPresetManager } from '../../ai/server/index.js';
-import { retryBadModelOutput } from '../../ai/server/index.js';
+import { aiForImport } from '../../ai/server/index.js';
 import { DEEPSEEK_MODEL, type AiProgress } from '../../ai/shared/index.js';
 import { flowReads, flowSources } from '../../flow/server/index.js';
 import { detectFormat } from './file-store.js';
@@ -96,7 +96,7 @@ export class ReceiptAi {
         (message) => {
           if (controller.signal.aborted) throw new AppError('识别已取消。', 409);
           const messages: ChatMessage[] = [{ role: 'system', content: system }, message];
-          return retryBadModelOutput(
+          return aiForImport.retryBadModelOutput(
             async () => receiptFromForm(await this.settings.fillForm(messages, receiptFormTool(), controller.signal, { onProgress })),
             controller.signal,
           );

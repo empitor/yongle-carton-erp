@@ -10,8 +10,7 @@ import { Store } from '../../modules/core/server/index.js';
 import { apiErrorHandler } from '../../server/http-errors.js';
 import { orderDraftSchema } from '../../modules/import/shared/index.js';
 import '../../modules/flow/server/index.js';
-import { ImportExecutionService } from '../../modules/import/server/index.js';
-import { importRouter } from '../../modules/import/server/index.js';
+import { importForApp } from '../../modules/import/server/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { httpError } from '../support/fake-deepseek.js';
 import { listen } from '../support/http-fixture.js';
@@ -25,12 +24,12 @@ function startRouter(options: { chat?: () => unknown; withBusiness?: boolean } =
   const temp = tempDir('erp-import-router-');
   const store = options.withBusiness ? new Store(':memory:') : undefined;
   const f = importWorkspace(options.chat ?? (() => filledForm()), store ? { store, archiveDirectory: join(temp.dir, 'archive') } : {});
-  const execution = store ? new ImportExecutionService(store, f.manager) : undefined;
+  const execution = store ? importForApp.execution(store, f.manager) : undefined;
   const app = express();
   app.use(express.json());
   app.use(
     '/api/ai/imports',
-    importRouter(
+    importForApp.router(
       f.manager,
       () => editor,
       store ? { store, execution } : undefined,

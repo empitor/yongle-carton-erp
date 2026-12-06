@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
-import { AiConnectionError } from '../../ai/server/index.js';
+import { aiForImport } from '../../ai/server/index.js';
 import { DEEPSEEK_BASE_URL, DEEPSEEK_MODEL } from '../../ai/shared/index.js';
 import { AppError, FILE_NAME_MAX } from '../../core/server/index.js';
 import type { ImportFailureRecord } from '../shared/index.js';
+const { ConnectionError: AiConnectionError } = aiForImport;
 export type { ImportFailureRecord };
 export type FailureContext = {
   operation: 'analyze' | 'chat' | 'upload' | 'restart';

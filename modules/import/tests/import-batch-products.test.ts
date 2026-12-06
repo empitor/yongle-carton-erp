@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Store } from '../../core/server/index.js';
-import { ImportExecutionService } from '../server/index.js';
+import { ImportExecutionService } from '../server/import-execution.js';
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { testImports } from '../../../tests/support/order-import-fixture.js';
 import { imageFixture } from '../../../tests/support/import-fixtures.js';

@@ -16,7 +16,7 @@ import { Store, one, parseStoredJson } from '../../core/server/index.js';
 import { storedReceipt } from '../server/import-receipt.js';
 import { testImports } from '../../../tests/support/order-import-fixture.js';
 import { findImport } from '../server/import-records.js';
-import { ImportExecutionService } from '../server/index.js';
+import { ImportExecutionService } from '../server/import-execution.js';
 import { ImportRepository } from '../server/repository.js';
 import { orderSchema } from '../../sales/shared/index.js';
 import { docxFixture, workspaceRecord } from '../../../tests/support/import-fixtures.js';
