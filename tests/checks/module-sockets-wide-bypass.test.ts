@@ -3,7 +3,7 @@
 // 类型参数作用范围以外的同名、业务模块直接引给装配的插座值。拦什么、为什么、怎么改见 module-sockets.test.ts 开头。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { project } from './module-sockets-fixture.js';
+import { hiddenSalesUses, project } from './module-sockets-fixture.js';
 import { projectSocketInput, socketRuleViolations } from './module-sockets.js';
 
 const SVC = 'export class Service { x() {} }\n';
@@ -110,6 +110,11 @@ test('第 15 条：给装配的插座值（按标注的插座类型名认，换�
     'modules/flow/server/renamed.ts', 'modules/flow/server/use.ts', 'modules/flow/server/whole.ts',
   ], JSON.stringify(found));
   assert.match(found.find((v) => v.file === 'modules/flow/server/use.ts')?.what ?? '', /用了 .* 的 salesWiring：给装配的插座值只有装配/);
+  // 路径写转义、续行、正则里的引号在前、算出来的加载：按文字粗筛不能漏
+  for (const text of hiddenSalesUses('salesWiring')) {
+    const esc = socketRuleViolations(project({ ...files, 'modules/flow/server/esc.ts': text }), ['forAppUses']).forAppUses;
+    assert.ok(esc.some((v) => v.file === 'modules/flow/server/esc.ts'), text);
+  }
 });
 
 test('真实项目：第 15 条一条都没有（第 14 条和第 2–11 条一起在 module-sockets.test.ts 算）', () => {

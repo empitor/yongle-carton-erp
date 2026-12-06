@@ -40,6 +40,34 @@ export const resolve = (from: string, spec: string) => {
     ) ?? null
   );
 };
+
+/**
+ * 先筛用的路径：每种引号各切一遍，切出的每一段都可能是一个字符串的内容。没写反斜杠的字符串里不会有自己那种引号，
+ * 它的内容一定是其中一段，所以 . 开头的段是真路径的超集（注释、正则、别的字符串里的引号只会多切出段，不会让真路径漏掉）。
+ * end 是最靠后一个 . 开头的段的结束引号之后（没写反斜杠的相对路径都在它前面）。
+ * 写了反斜杠的路径切不准：段以 . 开头又含反斜杠，或以“反斜杠 + 能转出点或续行的字符”开头，算 escaped，整份交给语法树
+ * （模块检查的粗筛、取引用前的截短也用：escaped 的文件整份过一遍）。
+ * 文字里有 \u 的也整份交给语法树：名字写成转义（\u0072equire）时，按文字找动态加载、找引用的正则认不出
+ */
+export function pathLikeSegments(text: string) {
+  const paths = new Set<string>();
+  let escaped = text.includes('\\u');
+  let end = 0;
+  for (const quote of ["'", '"', '`']) {
+    const parts = text.split(quote);
+    let at = parts[0].length + 1;
+    for (let i = 1; i < parts.length; at += parts[i].length + 1, i++) {
+      const part = parts[i];
+      if (part.startsWith('.')) {
+        end = Math.max(end, at + part.length + 1);
+        if (part.includes('\\')) escaped = true;
+        else if (!/[\r\n]/.test(part)) paths.add(part);
+      } else if (/^\\[xu.0-7\r\n\u2028\u2029]/.test(part)) escaped = true;
+    }
+  }
+  return { paths, escaped, end };
+}
+
 export const scriptKind = (f: string) =>
   f.endsWith('.tsx') ? ts.ScriptKind.TSX : /\.(js|mjs|cjs|jsx)$/.test(f) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
 
@@ -246,9 +274,9 @@ const parseOptions: ts.CreateSourceFileOptions = {
 };
 /**
  * 文字里有这些的文件要整份解析、走整棵树：import(…)（含 import('x').类型）、require 和 createRequire、new URL(…)、
- * 引号开头的项目路径、declare module / global 块。别的文件的引用只可能是顶层的 import、export ... from，走 importStatementsOnly
+ * 引号开头的项目路径、declare module / global 块；import、URL 后夹注释、文字里有 \u（转义写的名字和路径）的也算。别的文件的引用只可能是顶层的 import、export ... from，走 importStatementsOnly
  */
-const needsFullParse = /import\s*\(|\brequire\b|createRequire|URL\s*\(|['"`](?:server|shared|src|modules)\/|declare\s+(?:module|global)/;
+const needsFullParse = /import\s*(?:\(|\/[/*])|\brequire\b|createRequire|URL\s*(?:\(|\/[/*])|['"`](?:server|shared|src|modules)\/|declare\s+(?:module|global)|\\u/;
 /** 行首的 import、export（引用语句的开头） */
 const statementStart = /^[ \t]*(?:import|export)\b/gm;
 /** 行首起的引用语句（import … from '…'、export … from '…'、import '…'）：和预扫描各数一遍，对不上就整份解析 */

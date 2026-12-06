@@ -12,7 +12,7 @@ import ts from 'typescript';
 import { z } from 'zod';
 import type { ApprovedRaise, ExportMigration, Violation } from './module-baseline.js';
 import { isEntry, isLazyEntry, modules, ownerModule } from './module-map.js';
-import { all, inModules, isModuleTestPath, refsOf, resolve, scriptKind, testFiles, tools } from './module-refs.js';
+import { all, inModules, isModuleTestPath, pathLikeSegments, refsOf, resolve, scriptKind, testFiles, tools } from './module-refs.js';
 
 /**
  * 本批相对 main 拆并或跨模块搬迁出口的精确迁移表（docs/架构/模块规则.md，数据在 module-baseline/export-registrations.json）：
@@ -160,14 +160,19 @@ function indexedType(type: ts.Node): Taken {
 
 const checkers = new WeakMap<ts.SourceFile, ts.TypeChecker>();
 
-/** 只装这一个文件的类型程序，用来按 TypeScript 自己的规则认一个标识符指的是哪个绑定（同名遮蔽不会认错） */
-function checkerFor(source: ts.SourceFile) {
-  const known = checkers.get(source);
-  if (known) return known;
-  const own = (f: string) => f === source.fileName;
+/**
+ * 只装这几个文件的类型程序，用来按 TypeScript 自己的规则认一个标识符指的是哪个绑定（同名遮蔽不会认错）。
+ * 每个文件都按模块算，名字互不相通，几个文件合用一个和各建一个认出的一样
+ */
+function checkerOf(sources: readonly ts.SourceFile[]) {
+  const byName = new Map(sources.map((s) => [s.fileName, s]));
   const host: ts.CompilerHost = {
-    getSourceFile: (f) => (own(f) ? source : undefined),
-    fileExists: own,
+    getSourceFile: (f, options) => {
+      const source = byName.get(f);
+      if (source && typeof options !== 'number') options.setExternalModuleIndicator?.(source);
+      return source;
+    },
+    fileExists: (f) => byName.has(f),
     readFile: () => undefined,
     writeFile: () => undefined,
     getDefaultLibFileName: () => 'lib.d.ts',
@@ -176,14 +181,21 @@ function checkerFor(source: ts.SourceFile) {
     useCaseSensitiveFileNames: () => true,
     getNewLine: () => '\n',
   };
-  const checker = ts.createProgram([source.fileName], { noLib: true, noResolve: true, allowJs: true }, host).getTypeChecker();
-  checkers.set(source, checker);
+  const options = { noLib: true, noResolve: true, allowJs: true, moduleDetection: ts.ModuleDetectionKind.Force };
+  const checker = ts.createProgram([...byName.keys()], options, host).getTypeChecker();
+  for (const source of sources) checkers.set(source, checker);
   return checker;
 }
 
+/** 要认很多文件时先合用一个类型程序（一个个建太慢），之后这些文件里的 symbolOf 都用它 */
+export function shareChecker(sources: readonly ts.SourceFile[]) {
+  const fresh = sources.filter((s) => !checkers.has(s));
+  if (fresh.length) checkerOf(fresh);
+}
 /** 标识符读的是哪个绑定；{ x }、export { x } 写法要另问，不然拿到的是属性、导出本身（module-sockets-members.ts 认别名也用它） */
 export function symbolOf(id: ts.Identifier) {
-  const checker = checkerFor(id.getSourceFile());
+  const source = id.getSourceFile();
+  const checker = checkers.get(source) ?? checkerOf([source]);
   const p = id.parent;
   if (ts.isShorthandPropertyAssignment(p)) return checker.getShorthandAssignmentValueSymbol(p);
   if (ts.isExportSpecifier(p)) return checker.getExportSpecifierLocalTargetSymbol(p);
@@ -332,13 +344,14 @@ type Found = { line: number; target: string; taken: Taken; forward: boolean };
 
 /**
  * 要解析的那一段：没有 import()、require、import.meta（MAY_COMPUTE），也没有要顺着用法认的 * as、要看整个文件自己导出
- * 哪些名字的 export * 时，引用只有顶层的 import、export { } from，取的名字都写在语句里，只解析到最后一句引用
- * （预扫描 preProcessFile 找位置，pos 是引号的位置）。位置和行号从文件开头算，截掉后面不影响；有那几样的整份解析
+ * 哪些名字的 export * 时，引用只有顶层的 import、export { } from，取的名字都写在语句里，只解析到最后一句引用。
+ * 截到 pathLikeSegments 的 end（真的相对路径都在它前面），路径可能写了转义的（escaped）不截。
+ * 位置和行号从文件开头算，截掉后面不影响；有那几样的整份解析
  */
 function referenceText(text: string) {
   if (MAY_COMPUTE.test(text) || /\*\s*as\b|export\s*\*/.test(text)) return text;
-  const specs = ts.preProcessFile(text, true, false).importedFiles;
-  return text.slice(0, Math.max(0, ...specs.map((s) => s.pos + s.fileName.length + 2)));
+  const { escaped, end } = pathLikeSegments(text);
+  return escaped ? text : text.slice(0, end);
 }
 
 /** 一个文件里写明目标的引用各取了什么，只看 wanted 的目标，按“行 + 目标”记（行号和 refsOf 的一样；同一行引同一个目标的合在一起） */
@@ -378,9 +391,10 @@ type Use = { target: string; line: number; names: Name[]; unclear: Unclear[]; fo
 
 /**
  * 目标可能不是直接写明的加载方式：有这些字样的文件再用 refsOf 过一遍（静态 import、export 的目标一定是字面量）。
+ * import 后夹注释、名字写成转义（文字里有 \u）的也算
  * module-sockets 筛文件也用它：没有这些字样的文件，引用目标都写在字面量里
  */
-export const MAY_COMPUTE = /\bimport\s*\(|\brequire\b|import\.meta/;
+export const MAY_COMPUTE = /\bimport\s*(?:\(|\/[/*])|\brequire\b|import\.meta|\\u/;
 
 /** 一个文件对 wanted 的出口的每处引用 */
 function usesBy(f: string, text: string, wanted: (target: string) => boolean): Use[] {

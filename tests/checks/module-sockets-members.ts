@@ -4,7 +4,6 @@
 //   经 const 别名（const s = v.stock）、解构（const { stock } = v，可以套几层）点出来的也算。
 import ts from 'typescript';
 import { isWrapper, symbolOf } from './module-exports.js';
-import { scriptKind } from './module-refs.js';
 
 /** 一个叶子成员：从插座值起的路径，和它在插座文件里的行号 */
 export type Leaf = { path: string[]; line: number };
@@ -83,15 +82,17 @@ function chainFrom(n: ts.Node, base: string[]) {
 
 /**
  * 验收测试里从插座值点出来的路径（都从模块出口的名字起：[插座值名, 成员, …]）。
- * roots：import 进来的哪些绑定指向插座值所在的出口；命名空间引入（import * as m）的路径从空开始
+ * isRoot：import 进来的哪些绑定指向插座值所在的出口；命名空间引入（import * as m）的路径从空开始。source 要带父节点解析
  */
-export function accessPaths(file: string, text: string, isRoot: (spec: string) => boolean): string[][] {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(file));
+export function accessPaths(source: ts.SourceFile, isRoot: (spec: string) => boolean): string[][] {
   const tracked = new Map<ts.Symbol, string[]>();
+  // 只有和记下的绑定同名的标识符才问绑定（问一次要建类型检查，逐个问是这一步最慢的）
+  const names = new Set<string>();
   const track = (name: ts.Identifier, path: string[]) => {
     const symbol = symbolOf(name);
     if (!symbol || tracked.has(symbol)) return false;
     tracked.set(symbol, path);
+    names.add(name.text);
     return true;
   };
   for (const n of source.statements) {
@@ -113,7 +114,7 @@ export function accessPaths(file: string, text: string, isRoot: (spec: string) =
     const paths: string[][] = [];
     let grew = false;
     const visit = (n: ts.Node) => {
-      const symbol = ts.isIdentifier(n) ? symbolOf(n) : undefined;
+      const symbol = ts.isIdentifier(n) && names.has(n.text) ? symbolOf(n) : undefined;
       const base = symbol && tracked.get(symbol);
       if (base) {
         const { path, at } = chainFrom(n, base);

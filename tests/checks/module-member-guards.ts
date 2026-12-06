@@ -7,7 +7,7 @@
 import { extname } from 'node:path';
 import ts from 'typescript';
 import { resolveIn, staticPropText, unwrapExpr } from './module-registries-calls.js';
-import { scriptKind } from './module-refs.js';
+import { pathLikeSegments, scriptKind } from './module-refs.js';
 
 export type MemberGuard = {
   name: string;
@@ -29,28 +29,6 @@ type Scan = {
 /** 名字 → 它身上的守卫（模块的出口名，或插座值的成员名） */
 type Guarded = ReadonlyMap<string, readonly MemberGuard[]>;
 const flat = (guarded: Guarded) => new Set([...guarded.values()].flat());
-
-/**
- * 先筛用的路径：每种引号各切一遍，切出的每一段都可能是一个字符串的内容。没写反斜杠的字符串里不会有自己那种引号，
- * 它的内容一定是其中一段，所以 . 开头的段是真路径的超集（注释、正则、别的字符串里的引号只会多切出段，不会让真路径漏掉）。
- * 写了反斜杠的路径切不准：段以 . 开头又含反斜杠，或以“反斜杠 + 能转出点或续行的字符”开头，算 escaped，整份交给语法树。
- * 文字里有 \u 的也整份交给语法树：名字写成转义（\u0072equire）时，下面按文字找动态加载的正则认不出
- */
-function pathLikeSegments(text: string) {
-  const paths = new Set<string>();
-  let escaped = text.includes('\\u');
-  for (const quote of ["'", '"', '`']) {
-    const parts = text.split(quote);
-    for (let i = 1; i < parts.length; i++) {
-      const part = parts[i];
-      if (part.startsWith('.')) {
-        if (part.includes('\\')) escaped = true;
-        else if (!/[\r\n]/.test(part)) paths.add(part);
-      } else if (/^\\[xu.0-7\r\n\u2028\u2029]/.test(part)) escaped = true;
-    }
-  }
-  return { paths, escaped };
-}
 
 /** 动态加载的写法：import 关键字或名叫 require 的调用 */
 const isLoad = (node: ts.CallExpression) =>

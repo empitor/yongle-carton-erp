@@ -19,7 +19,7 @@
 import ts from 'typescript';
 import type { Violation } from './module-baseline.js';
 import { isSocketPath } from './module-sockets-files.js';
-import { declarations, lineOf, typeNameOf, type Decl, type SourceInput } from './module-sockets-names.js';
+import { declarationsOf, lineOf, typeNameOf, type Decl, type Finder, type SourceInput } from './module-sockets-names.js';
 import type { SocketValueAt } from './module-sockets-tests.js';
 
 const SEE = '（docs/架构/插座.md“插座：模块之间只经插座沟通”）';
@@ -74,15 +74,9 @@ function importedFromCore(found: Finder, file: string, name: string) {
   });
 }
 
-/** 判定只读参与的文件（别的文件当空的，里面的名字就认不出）；基础的不读，引进来就认 */
-const finder = (input: SourceInput & { files: string[] }): Finder => {
-  const known = new Set(input.files);
-  const limited = { read: (f: string) => (known.has(f) ? input.read(f) : ''), resolve: input.resolve };
-  return { ...declarations(limited), ...limited };
-};
+/** 判定只读参与的文件（别的文件当空的，里面的名字就认不出）；基础的不读，引进来就认。和插座别的几条合用一份 */
+const finder = declarationsOf;
 
-/** 找声明要的：读文件、解析路径，和同一个 input 共用的一份找声明的过程（解析过的文件记着） */
-type Finder = ReturnType<typeof declarations> & SourceInput;
 /** 一处露出整个服务：在哪个节点、露出了什么 */
 type Wide = { at: ts.Node; what: string };
 /**

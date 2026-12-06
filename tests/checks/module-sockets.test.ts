@@ -22,7 +22,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { baselineProblems, compareEntries, followupBaseline } from './module-baseline.js';
-import { flowSide, project, SALES_SOCKET, whats } from './module-sockets-fixture.js';
+import { flowSide, hiddenSalesUses, project, SALES_SOCKET, whats } from './module-sockets-fixture.js';
 import { projectSocketInput, socketRuleViolations, socketUseViolations } from './module-sockets.js';
 
 const HOW = '改法见 docs/架构/插座.md“插座：模块之间只经插座沟通”。';
@@ -342,6 +342,14 @@ test('第 6–9 条：转出插座值的类型、名字对不上值名、一个�
   ]);
   assert.ok([...found.exported, ...found.naming, ...found.single].every((v) => v.module === '采购库存'));
   assert.ok(found.layer.every((v) => v.module === '基础'));
+});
+
+test('第 1 条：路径写转义、续行、正则里的引号在前、算出来的加载，按文字粗筛不漏', () => {
+  const exit = { 'modules/sales/server/impl.ts': 'export const hidden = 1;', 'modules/sales/server/index.ts': "export { hidden } from './impl.js';" };
+  for (const text of hiddenSalesUses('hidden')) {
+    const found = socketUseViolations(project({ ...exit, 'modules/flow/server/esc.ts': text }));
+    assert.ok(found.some((v) => v.file === 'modules/flow/server/esc.ts'), text);
+  }
 });
 
 test('真实项目：第 1 条只用插座，和基线比只许变少', () => {

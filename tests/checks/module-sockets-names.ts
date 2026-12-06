@@ -134,3 +134,20 @@ export function declarations({ read, resolve }: SourceInput) {
 
   return { socketName, exported, source, local, annotated };
 }
+
+/** 找声明要的：读文件、解析路径，和同一个 input 合用的一份找声明的过程 */
+export type Finder = ReturnType<typeof declarations> & SourceInput;
+const shared = new WeakMap<SourceInput, Finder>();
+/**
+ * 同一个 input 合用一份找声明的过程（解析过的文件记着，几条检查不重复解析）。只读参与的文件（input.files），
+ * 别的文件当空的：里面的名字找不到声明，各条检查按认不出报，不会顺着没参与的文件放行
+ */
+export function declarationsOf(input: SourceInput & { files: string[] }): Finder {
+  const cached = shared.get(input);
+  if (cached) return cached;
+  const known = new Set(input.files);
+  const limited = { read: (f: string) => (known.has(f) ? input.read(f) : ''), resolve: input.resolve };
+  const found = { ...declarations(limited), ...limited };
+  shared.set(input, found);
+  return found;
+}

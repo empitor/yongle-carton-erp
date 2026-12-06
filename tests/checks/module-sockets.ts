@@ -15,9 +15,9 @@ import { readFileSync } from 'node:fs';
 import type { Violation } from './module-baseline.js';
 import { exitNames, exitUses, isExit, MAY_COMPUTE } from './module-exports.js';
 import { finalModuleOf, ownerModule } from './module-map.js';
-import { all, inModules, isModuleTestPath, resolve, testFiles } from './module-refs.js';
+import { all, inModules, isModuleTestPath, pathLikeSegments, resolve, testFiles } from './module-refs.js';
 import { isSocketPath, socketFileViolations } from './module-sockets-files.js';
-import { declarations, moduleDir, type SourceInput } from './module-sockets-names.js';
+import { declarationsOf, moduleDir, type SourceInput } from './module-sockets-names.js';
 import {
   exportedTypeViolations, layerWordViolations, namingViolations, sameNameViolations, sharedNameViolations, singleSocketViolations,
   slotFileViolations, socketLayerViolations, webNameViolations, type SharedValueAt, type SocketTypeAt,
@@ -35,13 +35,14 @@ export const isProviderExit = (f: string) => /^modules\/(?!core\/)[^/]+\/(?:serv
 export const familyOf = (f: string) => (isModuleTestPath(f) ? testOwner(f) : finalModuleOf(f)?.name) ?? ownerModule(f).name;
 
 /**
- * 别的模块的文件引 modules/<模块>/<server|schema|web>/ 下的出口，静态引用的路径是字面量，一定先写 <模块>/ 再写那一段；
- * 没有这种字样、也没有算出来的加载（MAY_COMPUTE）的文件引不到，不用整份解析取名字
+ * 别的模块的文件引 modules/<模块>/<server|schema|web>/ 下的出口，静态引用的路径是字面量，没写转义时一定照字先写 <模块>/ 再写那一段；
+ * 路径可能写了转义的（pathLikeSegments 的 escaped：. 开头的字符串里有反斜杠、以能转出点的转义开头、文字里有 \u）整份过一遍；
+ * 这几样都没有、也没有算出来的加载（MAY_COMPUTE）的文件引不到，不用整份解析取名字
  */
 function mayUse(exits: string[]) {
   const dirs = [...new Set(exits.map((e) => e.split('/')[1]))];
   const hint = new RegExp('\\b(?:' + dirs.join('|') + ')\\/[^\'"`\\r\\n]*\\b(?:server|schema|web)\\b');
-  return (text: string) => MAY_COMPUTE.test(text) || hint.test(text);
+  return (text: string) => MAY_COMPUTE.test(text) || hint.test(text) || pathLikeSegments(text).escaped;
 }
 
 const byPlace = (list: Violation[]) => list.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.what.localeCompare(b.what));
@@ -52,7 +53,7 @@ type Wording = { taken: (provider: string, name: string) => string; unclear: (pr
 /** users 从别家出口 exits 取的名字：不是插座的同一个文件同一个名字一条（取最前一行），看不出取了哪些名字的一处一条 */
 function nonSocketUses(input: SocketInput, users: string[], exits: string[], say: Wording): Violation[] {
   const { uses, unclear } = exitUses({ files: users, read: input.read }, exits, (f, exit) => familyOf(f) !== familyOf(exit));
-  const { socketName } = declarations(input);
+  const { socketName } = declarationsOf(input);
   const found = new Map<string, Violation>();
   for (const use of uses)
     for (const name of use.names) {
@@ -92,7 +93,7 @@ export function forAppUseViolations(input: SocketInput): Violation[] {
   const hinted = mayUse(exits);
   const users = input.files.filter((f) => /^(?:modules|shared)\//.test(f) && !isModuleTestPath(f) && hinted(input.read(f)));
   const { uses, unclear } = exitUses({ files: users, read: input.read }, exits, (f, exit) => familyOf(f) !== familyOf(exit));
-  const { socketName } = declarations(input);
+  const { socketName } = declarationsOf(input);
   const forApp = (exit: string, name: string) => {
     const socket = socketName(exit, name);
     return socket?.kind === 'value' && isForAppType(socket.type);
@@ -129,7 +130,7 @@ const isSharedExit = (f: string) => /^modules\/(?!core\/)[^/]+\/shared\/index\.t
 function socketExports(input: SocketInput) {
   const dirs = new Set(input.files.filter(isSocketPath).map((f) => moduleDir(f)));
   const exits = input.files.filter((f) => isProviderExit(f) && dirs.has(moduleDir(f)));
-  const { socketName } = declarations(input);
+  const { socketName } = declarationsOf(input);
   const values = new Map<string, SocketValueAt>();
   const types: SocketTypeAt[] = [];
   for (const [exit, names] of exitNames(exits, input.read))

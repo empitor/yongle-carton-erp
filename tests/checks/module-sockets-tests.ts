@@ -4,9 +4,11 @@
 // 4. 引用：tests/sockets/ 下的文件引本模块只经出口，内部文件一个不引（含 import type、动态加载；
 //    本模块 tests/ 下 sockets/ 以外的辅助文件也算内部）。
 // 5. 成员覆盖：插座类型的每个叶子成员，这个插座的验收测试合起来都从插座值点出来过。
+import ts from 'typescript';
 import type { Violation } from './module-baseline.js';
+import { shareChecker } from './module-exports.js';
 import { isEntry } from './module-map.js';
-import { refsOf } from './module-refs.js';
+import { refsOf, scriptKind } from './module-refs.js';
 import { isSocketPath } from './module-sockets-files.js';
 import { accessPaths, covered, socketLeaves } from './module-sockets-members.js';
 import { lineOf, type Decl, type SourceInput } from './module-sockets-names.js';
@@ -79,14 +81,28 @@ export function testReferenceViolations(input: Input, moduleOf: (f: string) => s
 /** 第 5 条：插座类型里验收测试没从插座值点到的叶子成员，一个一条；没有验收测试的由第 3 条报 */
 export function memberViolations(input: Input, values: SocketValueAt[], moduleOf: (f: string) => string): Violation[] {
   const stems = stemsByDir(input.files);
-  return values.flatMap((value) => {
-    const tests = testsFor(value, input.files, stems.get(value.dir) ?? []);
-    if (!tests.some((f) => f.endsWith('.test.ts'))) return [];
-    const isRoot = (f: string) => (spec: string) => {
+  const testsOf = new Map(values.map((value) => [value, testsFor(value, input.files, stems.get(value.dir) ?? [])]));
+  // 要认的验收测试先一起解析、合用一个类型程序认绑定（一个个建太慢）
+  const sources = new Map([...new Set([...testsOf.values()].flat())].map((f) =>
+    [f, ts.createSourceFile(f, input.read(f), ts.ScriptTarget.Latest, true, scriptKind(f))]));
+  shareChecker([...sources.values()]);
+  // 验收测试都在提供方自己的 tests/sockets/ 下，根（提供方的出口）只看文件所在模块：同一个文件（几个插座共用的辅助文件）只算一遍
+  const known = new Map<string, string[][]>();
+  const pathsIn = (f: string) => {
+    const dir = dirOf(f);
+    const isRoot = (spec: string) => {
       const target = spec.startsWith('.') ? input.resolve(f, spec) : null;
-      return !!target && isEntry(target) && target.startsWith(value.dir + '/');
+      return !!target && isEntry(target) && target.startsWith(dir + '/');
     };
-    const paths = tests.flatMap((f) => accessPaths(f, input.read(f), isRoot(f)));
+    const source = sources.get(f);
+    const paths = known.get(f) ?? (source ? accessPaths(source, isRoot) : []);
+    known.set(f, paths);
+    return paths;
+  };
+  return values.flatMap((value) => {
+    const tests = testsOf.get(value) ?? [];
+    if (!tests.some((f) => f.endsWith('.test.ts'))) return [];
+    const paths = tests.flatMap(pathsIn);
     return socketLeaves(value.type.node)
       .filter((leaf) => !covered(leaf, value.name, paths))
       .map((leaf) => ({

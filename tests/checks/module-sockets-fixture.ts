@@ -20,7 +20,21 @@ export function project(texts: Record<string, string>): SocketInput {
 }
 export const whats = (list: { what: string }[]) => list.map((v) => v.what.replace(/（docs\/.*）$/, ''));
 
-export const SALES_SOCKET = 'modules/sales/server/sockets/sales-for-flow.ts';
+/**
+ * 单据流转一个文件引客户产品订单服务端出口里的 name，路径照字不写“sales/…server”的几种写法（Unicode、十六进制转义、续行，
+ * 正则里的引号在前、夹注释或名字写转义的算出来的加载）：按文字粗筛的检查不能漏（反斜杠用普通字符串写，tsx 会解开 String.raw）
+ */
+export const hiddenSalesUses = (name: string): string[] => [
+  "import { " + name + " } from '../../sales/\\u0073erver/index.js';\nexport const x = " + name + ';',
+  "import { " + name + " } from '../../\\u{73}ales/server/index.js';\nexport const x = " + name + ';',
+  "import { " + name + " } from '../../\\x73ales/server/index.js';\nexport const x = " + name + ';',
+  "import { " + name + " } from '../../sales/ser\\\nver/index.js';\nexport const x = " + name + ';',
+  "const r = /'/;\nimport { " + name + " } from '../../sales/server/index.js';\nexport const x = " + name + ';',
+  "export const x = async () => (await import/**/('../../sa' + 'les/server/index.js'))." + name + ';',
+  "export const x = () => \\u0072equire('../../sa' + 'les/server/index.js')." + name + ';',
+];
+
+export const SALES_SOCKET ='modules/sales/server/sockets/sales-for-flow.ts';
 /** 单据流转的出口：一个插座值、一个插座类型，和服务类、实现里的数据形状 */
 export const flowSide = {
   'modules/flow/server/sockets/flow-reads.ts': 'export type FlowReads = { list: () => number[] };\nexport type FlowRow = { id: number };',
