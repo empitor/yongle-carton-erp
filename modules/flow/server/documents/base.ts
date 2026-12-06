@@ -1,12 +1,12 @@
 import type { FlowKind } from '../../shared/index.js';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
-import type { operationsForFlow } from '../../../operations/server/index.js';
 import type { FlowDocument, FlowDocuments, FlowDocView, FlowPreview } from '../../shared/index.js';
 import type { previewHead } from '../../shared/flow-correction-views.js';
+import type { StockItemRow } from './stock-window.js';
 
 /*
- * 单据流转最底下的一层：各文件共用的 fail、FlowCommands 和核对用的类型。这个文件不引用单据流转的任何别的文件。
+ * 单据流转最底下的一层：各文件共用的 fail、FlowCommands 和核对用的类型。这个文件除了库存窗口的类型，不引用单据流转的任何别的文件。
  * 拆出去的核对、确认、撤销、更正等文件只认 FlowCommands（由 service.ts 的 FlowService 实现），不引用 service.ts。
  */
 
@@ -20,8 +20,6 @@ export function fail(message: string, status = 422): never {
 export type CorrectionDetail<V> = Omit<V, keyof ReturnType<typeof previewHead>>;
 export type ArrivalLine = FlowDocuments['arrival']['lines'][number];
 export type DeliveryLine = FlowDocuments['delivery']['lines'][number];
-/** 库存品（采购库存读出来的基本视图：结余、在途） */
-export type StockItemRow = NonNullable<ReturnType<typeof operationsForFlow.stockItem>>;
 
 /**
  * 一笔库存变化（单据核对 validateFlow 算出来的 changes）：到货新加的行还没有库存品时 stockId 是 null、带 newItem；
@@ -41,11 +39,9 @@ export type FlowCheck<D extends FlowDocument = FlowDocument> = Pick<FlowPreview,
 /** 完工入哪个成品库存要看的（完工单内容里的这几项） */
 export type FinishedStockInput = { productId: number; taskId?: number | null; finishedStockId: number | null };
 
-/** 拆出去的文件要用的单据能力：读单据、保存、核对、确认、事务、成品和原材料库存品的对应 */
+/** 拆出去的文件要用的单据能力：读单据、保存、核对、确认、事务、成品和原材料库存品的对应（库存的读写经库存窗口 stock-window.ts） */
 export type FlowCommands = {
   readonly store: Store;
-  /** 库存读法（采购库存的插座 operationsForFlow.stock） */
-  readonly ops: ReturnType<typeof operationsForFlow.stock>;
   /** 给了 kind 就只认这一种（视图按种类收窄，种类不对按不存在报） */
   get<K extends FlowKind = FlowKind>(id: number, kind?: K): FlowDocView<K>;
   /** 给了 kind 只读这一种（视图按种类收窄） */

@@ -3,11 +3,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { stockLedger } from '../../modules/operations/server/index.js';
+import { operationsForFlow } from '../../modules/operations/server/index.js';
 import { UNITS_PER_QUANTITY, quantityString, quantityUnits, safeUnits } from '../../modules/core/shared/index.js';
 import { FINISHED_UNIT, RAW_UNIT } from '../../modules/core/shared/index.js';
 import { stockUnit } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { clerk, flowFixture } from '../support/flow-fixture.js';
+
+/** 写流水、版本号的插座成员（operationsForFlow.ledger） */
+const stockLedger = operationsForFlow.ledger;
 
 const MAX_STOCK_UNITS = stockLedger.maxUnits;
 

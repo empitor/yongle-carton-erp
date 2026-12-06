@@ -4,18 +4,16 @@ import type { Order } from '../../../sales/shared/index.js';
 import { movementSource } from '../../../operations/shared/index.js';
 import type { DeliveryDaily } from '../../shared/index.js';
 import type { Store } from '../../../core/server/index.js';
-import { operationsForFlow } from '../../../operations/server/index.js';
 import type { DeliveryLine } from '../documents/base.js';
 import { shippedByLine } from '../documents/shipped.js';
 import { FlowService } from '../rules/service.js';
+import { sourceMovements, stockReads } from '../documents/stock-window.js';
+import type { SourceMovement as MovementRow, StockItemRow as StockItem } from '../documents/stock-window.js';
 
 /*
  * 仓库台账里的送货单：单据视图加上客户名、订单明细的品名规格和发货进度、每行挂的出库流水（daily.ts 用；结构在 modules/flow/shared/flow-views.ts）。
  * 订单、库存品、客户、流水都按这批送货单里出现的编号一次批量读，不逐张查。
  */
-
-type MovementRow = ReturnType<typeof operationsForFlow.sourceMovements>[number];
-type StockItem = ReturnType<FlowService['ops']['items']>[number];
 
 /**
  * 送货单详情的出库流水按行挂（和到货的 FlowService.arrivalRecords 同一个做法）：同一成品库存几行时，
@@ -51,7 +49,7 @@ export function deliveryLineMovements(
 /** 这批送货单的出库及冲销流水，一次取回，按“送货单:库存品”分组；同组按登记先后排 */
 function movementGroups(store: Store, deliveryIds: readonly number[]) {
   const groups = new Map<string, MovementRow[]>();
-  for (const m of operationsForFlow.sourceMovements(store.db, {
+  for (const m of sourceMovements(store.db, {
     kinds: [movementSource.delivery, movementSource.reversal], ids: deliveryIds.map(String),
   })) {
     const key = String(m.source_id) + ':' + m.item_id;
@@ -95,7 +93,7 @@ export function deliveryRecords(
   const orderIds = [...new Set(deliveries.flatMap((d) => d.lines.map((l) => l.orderId)))];
   const orders = new Map(salesForFlow.records(store).ordersByIds(orderIds, true).map((o) => [o.id, o]));
   const shipped = shippedByLine(store.db, orderIds);
-  const stocks = new Map(flow.ops.items(true, deliveries.flatMap((d) => d.lines.map((l) => l.stockId))).map((s) => [s.id, s]));
+  const stocks = new Map(stockReads(flow.store).items(true, deliveries.flatMap((d) => d.lines.map((l) => l.stockId))).map((s) => [s.id, s]));
   const customers = salesForFlow.customerNames(store.db, [...new Set(deliveries.map((d) => d.customerId))]);
   const groups = !workbenchDate && deliveries.length ? movementGroups(store, deliveries.map((d) => d.id)) : null;
   return deliveries.map((d) => {

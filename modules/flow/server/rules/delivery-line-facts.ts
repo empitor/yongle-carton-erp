@@ -1,7 +1,8 @@
 import { operationsSharedForFlow } from '../../../operations/shared/index.js';
 import type { Order, Product } from '../../../sales/shared/index.js';
 import { salesForFlow } from '../../../sales/server/index.js';
-import type { DeliveryLine, StockItemRow } from '../documents/base.js';
+import type { DeliveryLine } from '../documents/base.js';
+import type { StockItemRow } from '../documents/stock-window.js';
 
 type OrderLine = Order['lines'][number];
 type LineOrder = { order?: Order; line?: OrderLine };

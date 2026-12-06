@@ -136,7 +136,7 @@ export const moduleRegistries: readonly RegistryEntry[] = [
   { owner: '客户产品订单', file: 'modules/sales/server/registry.ts', symbol: 'salesRegistry.registerOperations',
     what: '更新产品时同保存点同步成品库存、订单订料进度',
     whenMissing: '更新产品、新建或修改订单、读订单进度时直接报 500，拒绝写入' },
-  { owner: '采购库存', file: 'modules/operations/server/registry.ts', symbol: 'operationsRegistry.registerFlow',
+  { owner: '采购库存', file: 'modules/operations/server/index.ts', symbol: 'operationsForFlow.registerFlow',
     what: '完整视图需要的单据事实、改采购单和库存品的连带、成品批次事实与登记到货',
     whenMissing: '依赖单据事实的读写直接报 500，拒绝写入' },
   { owner: '采购库存', file: 'modules/operations/server/index.ts', symbol: 'operationsForDocuments.registerBatchExports',

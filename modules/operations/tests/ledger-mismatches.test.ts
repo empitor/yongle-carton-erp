@@ -5,10 +5,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { Store, many } from '../../core/server/index.js';
-import { stockLedger, operationsForFlow } from '../server/index.js';
+import { operationsForFlow } from '../server/index.js';
 import { stackActor } from '../../../tests/support/stack-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { shiftMovementBalance } from './stock-changes-fixture.js';
+
+/** 写流水、版本号的插座成员（operationsForFlow.ledger） */
+const stockLedger = operationsForFlow.ledger;
 
 /** 改成整表读一遍以前的逐笔重算 SQL：按库存品分窗口、按 seq 排序累计 */
 const windowedSql = `WITH r AS (

@@ -6,7 +6,6 @@ import { type Store } from '../../core/server/index.js';
 import type { DeletionGraph, DeletionRow } from '../../core/server/index.js';
 import { count, exists, many, one, parseStoredJson, registerRecordKinds, registerReset, registerTableDeletion, deletionOps } from '../../core/server/index.js';
 import { lifecycleRegistry } from '../../lifecycle/server/index.js';
-import { operationsForFlow } from '../../operations/server/index.js';
 import { salesForFlow } from '../../sales/server/index.js';
 import { flowEntity, type FlowDocument, type FlowKind, flowKinds, flowStatus } from '../shared/index.js';
 import { flowDocumentSchema } from './documents/document-schema.js';
@@ -93,7 +92,7 @@ function updateRefsForDeletion(db: DatabaseSync, rowid: number, values: Paramete
 lifecycleRegistry.registerImpactDisplay({
   flow_documents(row, action, context) {
     if (action !== 'detach') return {};
-    const removedMovements = operationsForFlow.movementDeletion.removedForDocument(context, Number(row.id));
+    const removedMovements = movementDeletion.removedForDocument(context, Number(row.id));
     return removedMovements ? { removedMovements } : {};
   },
 });
@@ -205,7 +204,7 @@ registerTableDeletion({
       order: 10,
       run(g) {
         let progress = false;
-        const deleted = { ...salesForFlow.deletionIds(g), ...operationsForFlow.deletionIds(g) };
+        const deleted = { ...salesForFlow.deletionIds(g), ...deletionIds(g) };
         const deletedFlows = g.ids('flow_documents');
         for (const row of g.rows('flow_documents')) {
           if (g.gone('flow_documents', row)) continue;
@@ -273,7 +272,7 @@ registerTableDeletion({
       phase: 'cascade',
       order: 40,
       run(g) {
-        const { stocks: deletedStocks, purchaseLines: deletedPurchaseLines } = operationsForFlow.deletionIds(g);
+        const { stocks: deletedStocks, purchaseLines: deletedPurchaseLines } = deletionIds(g);
         for (const row of g.rows('purchase_returns')) {
           if (g.gone('purchase_returns', row)) continue;
           const changed = g.changed('purchase_returns', row),
@@ -300,7 +299,7 @@ registerTableDeletion({
       phase: 'after',
       order: 10,
       run(g) {
-        operationsForFlow.movementDeletion.unlinkSources(g, g.ids('flow_documents'), g.ids('purchase_returns'));
+        movementDeletion.unlinkSources(g, g.ids('flow_documents'), g.ids('purchase_returns'));
       },
     },
     {
@@ -308,7 +307,7 @@ registerTableDeletion({
       phase: 'after',
       order: 20,
       run(g) {
-        const deletedMovements = operationsForFlow.movementDeletion.ids(g);
+        const deletedMovements = movementDeletion.ids(g);
         if (!deletedMovements.size) return;
         for (const row of g.rows('flow_documents')) {
           if (g.gone('flow_documents', row)) continue;
@@ -430,3 +429,4 @@ registerReset({
   },
 });
 import type { DatabaseSync } from 'node:sqlite';
+import { deletionIds, movementDeletion } from './documents/stock-window.js';

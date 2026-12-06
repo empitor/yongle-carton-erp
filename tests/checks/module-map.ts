@@ -186,7 +186,7 @@ export const moduleChecks: { file: string; blocks: string }[] = [
   { file: 'tests/checks/module-api-owners.test.ts', blocks: '前端只请求能用的模块的地址；地址前缀归属 `apiOwners`（取现在的主人）' },
   { file: 'tests/checks/module-table-owners.test.ts', blocks: '表只由主人写，表的主人 `tableOwners`、`tablePrefixOwners`（取现在的主人）' },
   { file: 'tests/checks/css-modules.test.ts', blocks: '样式只用本模块和能用的模块的类名、本层和下层的' },
-  { file: 'tests/checks/module-narrow-refs.test.ts', blocks: '财务经 `financeFacts` 取得业务数据和口径。按符号来源查生产代码中的受限写入口，只允许登记位置直接调用。产品底层保存只由新建、更新产品函数调用，更新经 `saveUpdatedProduct` 同步成品库存。厂区替换只由新建、更新客户函数调用，更新经 `saveUpdatedCustomer` 核对待送货单。订单状态写回和合计重算只由 `modules/flow/server/rules/order-progress.ts` 调用。订货批次的来源导出钩子只由单据导出登记' },
+  { file: 'tests/checks/module-narrow-refs.test.ts', blocks: '财务经 `financeFacts` 取得业务数据和口径。按符号来源查生产代码中的受限写入口，只允许登记位置直接调用。产品底层保存只由新建、更新产品函数调用，更新经 `saveUpdatedProduct` 同步成品库存。厂区替换只由新建、更新客户函数调用，更新经 `saveUpdatedCustomer` 核对待送货单。订单状态写回和合计重算只由 `modules/flow/server/rules/order-progress.ts` 调用。订货批次的来源导出钩子只由单据导出登记，采购库存的单据钩子只由 `modules/flow/server/operations-hooks.ts` 登记。单据流转只经库存窗口 `modules/flow/server/documents/stock-window.ts` 用采购库存的服务端' },
   { file: 'tests/checks/module-test-entries.test.ts', blocks: '测试只经入口引模块' },
   { file: 'tests/checks/module-names.test.ts', blocks: '登记用的模块名和模块表一致' },
   { file: 'tests/checks/module-final-map.test.ts', blocks: '终态登记自己对得上：只往下用、没有循环、每张表和每个地址前缀一个主人、每个文件都落进终态的模块' },

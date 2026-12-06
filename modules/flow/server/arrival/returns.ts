@@ -4,7 +4,6 @@ import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError, audit, inSavepoint, many, nextAutoId, one, onceByRequest, operationRequest, requirePermission, requireSuperModeFor } from '../../../core/server/index.js';
 import { purchaseReturnSchema, purchaseReturnViewSchema, returnReversalSchema, type ReturnableLine } from '../../shared/index.js';
 import { UNITS_PER_QUANTITY, quantityString, quantityUnits, today } from '../../../core/shared/index.js';
-import { operationsForFlow, stockLedger } from '../../../operations/server/index.js';
 import {
   arrivalPurchaseIds,
   effectiveReceiptUnits,
@@ -14,8 +13,9 @@ import {
 } from '../rules/receipt-events.js';
 import { storedContent } from '../documents/read.js';
 import { readReturnDocument, returnDocumentText, returnRow, returnViewOf, type ReturnDocument } from '../documents/return-document.js';
-
-const { insertMovement, readPurchaseLineDocument, touchStockItems } = stockLedger;
+import {
+  insertMovement, maxStockUnits, purchaseLineDocuments, readPurchaseLineDocument, stockReads, touchStockItems, versionsFor,
+} from '../documents/stock-window.js';
 
 /** 采购退货的业务校验不通过：默认 400，库存、版本这类冲突传 409 */
 function fail(message: string, status = 400): never {
@@ -33,10 +33,7 @@ type ReturnMovement = { stockId: number; delta: number; sourceId: number; date: 
  * 从采购明细的有效到货里扣除；金额以供应商到票或红字发票为准，退货单本身不记金额。
  */
 export class PurchaseReturns {
-  private ops: ReturnType<typeof operationsForFlow.stock>;
-  constructor(private store: Store) {
-    this.ops = operationsForFlow.stock(store);
-  }
+  constructor(private store: Store) {}
 
   /** 按主键读一张退货单的行；没有是 undefined */
   private row(id: number) {
@@ -123,10 +120,10 @@ export class PurchaseReturns {
   }
 
   private movement(m: ReturnMovement, actor: Actor) {
-    const before = this.ops.balance(m.stockId),
+    const before = stockReads(this.store).balance(m.stockId),
       after = before + m.delta;
     if (after < 0) fail('库存不足，不能退这么多：退货会让库存变成负数。', 409);
-    if (!Number.isSafeInteger(after) || after > stockLedger.maxUnits) fail('库存数量超出可保存范围。', 409);
+    if (!Number.isSafeInteger(after) || after > maxStockUnits) fail('库存数量超出可保存范围。', 409);
     insertMovement(this.store, {
       stockId: m.stockId,
       action: m.delta < 0 ? 'out' : 'in',
@@ -213,7 +210,7 @@ export class PurchaseReturns {
   private assertReceiptRoom(returnId: number, lines: { purchaseLineId: number | null }[]) {
     const lineIds = [...new Set(lines.flatMap((l) => (l.purchaseLineId == null ? [] : [l.purchaseLineId])))];
     if (!lineIds.length) return;
-    const ordered = operationsForFlow.purchaseLineDocuments(this.store.db, lineIds);
+    const ordered = purchaseLineDocuments(this.store.db, lineIds);
     const events = receiptEvents(this.store, [...new Set(ordered.map((l) => l.purchase_id))]);
     const now = subtractReturnedUnits(this.store, effectiveReceiptUnits(events), events),
       after = subtractReturnedUnits(this.store, effectiveReceiptUnits(events), events, returnId);
@@ -239,7 +236,7 @@ export class PurchaseReturns {
   /** 撤销时要加回的几行：库存品还在，采购明细以到货单现在这一行为准 */
   private reversalLines(current: ReturnType<typeof returnViewOf>, event: { lines: { lineId: number | null }[] }) {
     const stockIds = current.lines.flatMap((l) => l.stockId == null ? [] : [l.stockId]);
-    const existing = new Set(operationsForFlow.versionsFor(this.store.db, 'stock_items', stockIds).map((r) => r.id));
+    const existing = new Set(versionsFor(this.store.db, 'stock_items', stockIds).map((r) => r.id));
     // 采购明细以到货单现在这一行为准：退货单里存的旧编号可能已被解除或被新明细重用。
     return current.lines.map((l) => {
       if (l.stockId == null || !existing.has(l.stockId))

@@ -1,11 +1,11 @@
 import type { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
-import { stockLedger, operationsForFlow } from '../../../operations/server/index.js';
 import type { FlowDocument, FlowDocuments, FlowDocView, stockImpactSchema } from '../../shared/index.js';
 import { quantityString, today } from '../../../core/shared/index.js';
 import { flowEntity, type FlowKind } from '../../shared/index.js';
 import { fail, type FlowCommands, type StockChange } from '../documents/base.js';
 import { movement } from './confirm.js';
+import { maxStockUnits, recentOutboundNotes, sourceTotals as storedSourceTotals, stockReads } from '../documents/stock-window.js';
 
 /*
  * 更正和撤销共用的库存部分：原单名下的流水按库存品合计、库存不够扣时的说法、更正的净影响和冲回流水的写法，
@@ -104,7 +104,7 @@ export const signed = (units: number) => (units < 0 ? '-' : '+') + quantityStrin
 
 /** 原单名下的库存流水按库存品合计（千分整数，入库为正）：撤销、更正冲回都按它，一个库存品一笔 */
 export function sourceTotals(flow: FlowCommands, kind: FlowKind, id: number) {
-  return operationsForFlow.sourceTotals(flow.store.db, flowEntity(kind), String(id));
+  return storedSourceTotals(flow.store.db, flowEntity(kind), String(id));
 }
 
 /** 两份按库存品的合计一样（0 和没有算一样） */
@@ -118,8 +118,8 @@ export function sameTotals(a: Map<number, number>, b: Map<number, number>) {
  * stockId 来自流水或核对过的库存变化，库存品一定在。
  */
 export function stockShortage(flow: FlowCommands, stockId: number, needUnits: number, action: string, hint = ''): never {
-  const stock = flow.ops.items(true, stockId)[0];
-  const recent = operationsForFlow.recentOutboundNotes(flow.store.db, stockId);
+  const stock = stockReads(flow.store).items(true, stockId)[0];
+  const recent = recentOutboundNotes(flow.store.db, stockId);
   return fail(
     stock.name + '库存不足：现有' + quantityString(stock.balanceUnits) + stock.unit + '，' + action + quantityString(needUnits) + stock.unit +
       '，不够扣。这批库存已经被后面的业务用掉了，请先撤销后面用掉它的单据' + hint +
@@ -136,14 +136,14 @@ export function netStockImpact(flow: FlowCommands, totals: Map<number, number>, 
   const wanted = new Map<number, number>();
   for (const c of changes) if (c.stockId) wanted.set(c.stockId, (wanted.get(c.stockId) || 0) + c.deltaUnits);
   const ids = [...new Set([...totals.keys(), ...wanted.keys()])],
-    items = new Map(flow.ops.items(true, ids).map((i) => [i.id, i]));
+    items = new Map(stockReads(flow.store).items(true, ids).map((i) => [i.id, i]));
   const impact: StockImpact[] = ids.map((id) => {
     const it = items.get(id);
     if (!it) return fail('原单关联的库存品已不存在，请先核对关联记录。', 409);
     const deltaUnits = (wanted.get(id) || 0) - (totals.get(id) || 0),
       afterUnits = it.balanceUnits + deltaUnits;
     if (afterUnits < 0) stockShortage(flow, id, -deltaUnits, '本次需扣减');
-    if (!Number.isSafeInteger(afterUnits) || afterUnits > stockLedger.maxUnits) fail('更正后库存数量超限。');
+    if (!Number.isSafeInteger(afterUnits) || afterUnits > maxStockUnits) fail('更正后库存数量超限。');
     return {
       stockId: id,
       name: it.name,

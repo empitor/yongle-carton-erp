@@ -17,6 +17,7 @@ import { isRecord, today } from '../../modules/core/shared/index.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';
 import { actor, superActor, noAccounts } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
+import { operationsForFlow } from '../../modules/operations/server/index.js';
 
 const field = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined);
 const asList = (value: unknown) => (Array.isArray(value) ? value : undefined);
@@ -350,7 +351,7 @@ test('助手用 records.delete 删已全部到货的采购单：不在本机的�
       },
       who,
     );
-    purchase = flow.ops.views.purchases(true, purchase.id)[0];
+    purchase = operationsForFlow.stock(flow.store).views.purchases(true, purchase.id)[0];
     assert.equal(purchase.status, '全部到货');
     const [arrivalRow] = flowDocumentRows(f.store, { kind: 'arrival' });
     assert.ok(arrivalRow, '收货生成了到货单');
@@ -383,9 +384,9 @@ test('助手用 records.delete 删已全部到货的采购单：不在本机的�
     assert.equal(impact('flow_documents', 'detach'), 1);
     assert.equal(impact('stock_movements', 'detach'), 1);
     assert.throws(() => f.manager.execute(plan.id, { acknowledged: true, deletionDigest: field(plan.args, 'deletionDigest') }, who, 'session'), /密码/);
-    assert.equal(flow.ops.views.purchases(true, purchase.id).length, 1, '没核验密码不删');
+    assert.equal(operationsForFlow.stock(flow.store).views.purchases(true, purchase.id).length, 1, '没核验密码不删');
     f.manager.execute(plan.id, { acknowledged: true, deletionDigest: field(plan.args, 'deletionDigest') }, who, 'session', { passwordVerified: true });
-    assert.equal(flow.ops.views.purchases(true, purchase.id).length, 0, '采购单删了');
+    assert.equal(operationsForFlow.stock(flow.store).views.purchases(true, purchase.id).length, 0, '采购单删了');
     // 到货单还在、仍是已入库，对采购单的关联解除
     const arrival = flow.get(arrivalId, 'arrival');
     assert.equal(arrival.status, 'confirmed');

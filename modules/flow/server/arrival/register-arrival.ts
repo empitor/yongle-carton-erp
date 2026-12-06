@@ -5,10 +5,10 @@ import { audit, onceByRequest, operationRequest, requirePermission } from '../..
 import { errorMessage, quantityString, quantityUnits } from '../../../core/shared/index.js';
 import { operationsSharedForFlow, batchRows, type PurchaseView } from '../../../operations/shared/index.js';
 import { flowViewSchema } from '../../shared/index.js';
-import { operationsForFlow } from '../../../operations/server/index.js';
 import { FlowService } from '../rules/service.js';
 import { fail } from '../documents/base.js';
 import { viewOfKind } from '../documents/read.js';
+import { orderBatches, readBatchSchedule, stockReads, type OrderBatches } from '../documents/stock-window.js';
 
 /*
  * 登记到货只有这一个入口：按订货单（或一张采购单）登记一张供应商送货单。页面“待到货 → 登记到货”、
@@ -19,8 +19,6 @@ export type ArrivalTarget = { batchId: number } | { purchaseId: number };
 type ReceiveInput = z.output<typeof operationsSharedForFlow.batchReceiveSchema>;
 type BatchRow = ReturnType<typeof batchRows>[number];
 type Allocation = ReturnType<typeof operationsSharedForFlow.allocateReceipt>[number];
-/** 订货单的读法和补建（采购库存的插座） */
-type OrderBatches = ReturnType<typeof operationsForFlow.batches>;
 
 /** 没填送货单号时，内部批次号里取请求号的前几位 */
 const REFERENCE_REQUEST_CHARS = 6;
@@ -140,12 +138,12 @@ export function registerArrival(store: Store, target: ArrivalTarget, raw: unknow
   const actor = requirePermission(who, 'business:edit'),
     v = operationsSharedForFlow.batchReceiveSchema.parse(raw);
   if (v.arrival && !v.pending) fail('只有待入库的到货单能改存，当场入库的请重新登记。');
-  const batches = operationsForFlow.batches(store),
+  const batches = orderBatches(store),
     flow = new FlowService(store);
   return onceByRequest(store, operationRequest('batch-receive', v.requestId, actor, { target, v }), (): RegisteredArrival => {
     const batch = targetBatch(batches, target, v.expectedVersion, actor),
-      purchases = flow.ops.views.purchases(false, batches.memberIds(batch.id)),
-      rowsOfBatch = batchRows(batches.sourceLines(purchases), operationsForFlow.readBatchSchedule(batch.schedule, batch.id)),
+      purchases = stockReads(flow.store).views.purchases(false, batches.memberIds(batch.id)),
+      rowsOfBatch = batchRows(batches.sourceLines(purchases), readBatchSchedule(batch.schedule, batch.id)),
       allocated = allocation(rowsOfBatch, v);
     const draft = flow.save(
       'arrival',
@@ -166,9 +164,9 @@ export function registerArrival(store: Store, target: ArrivalTarget, raw: unknow
       { registered: true },
     );
     if (v.pending)
-      return { arrival: draft, batch: flow.ops.views.batch(batch.id), verified: true, summary: '已存成待入库的到货单 ' + draft.number + '，核对后入库。' };
+      return { arrival: draft, batch: stockReads(flow.store).views.batch(batch.id), verified: true, summary: '已存成待入库的到货单 ' + draft.number + '，核对后入库。' };
     const arrival = receiveNow(flow, { draftId: draft.id, batchId: batch.id }, allocated, v, actor);
-    const view = flow.ops.views.batch(batch.id);
+    const view = stockReads(flow.store).views.batch(batch.id);
     return {
       arrival,
       batch: view,

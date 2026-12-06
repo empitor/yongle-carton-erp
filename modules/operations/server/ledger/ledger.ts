@@ -5,10 +5,10 @@ import type { Store } from '../../../core/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import { AppError, many, parseStoredJson } from '../../../core/server/index.js';
 import { purchaseLineDocumentSchema } from '../../shared/index.js';
-import type { MovementInput, StockLedger, StockLineContent } from '../sockets/stock-ledger.js';
+import type { MovementInput, OperationsForFlow, StockLineContent } from '../sockets/operations-for-flow.js';
 import { movementsOfPurchaseLine } from './movements.js';
 
-/** 库存数量（千分整数）能存的上限，和流水表 delta_units 的 CHECK 一致；结余超过它不许记（单据流转经插座 stockLedger.maxUnits 用） */
+/** 库存数量（千分整数）能存的上限，和流水表 delta_units 的 CHECK 一致；结余超过它不许记（单据流转经插座 operationsForFlow.ledger.maxUnits 用） */
 export const MAX_STOCK_UNITS = 999999999999;
 
 /**
@@ -262,9 +262,9 @@ export function recordMovementRevision(
 
 /**
  * 别的模块（单据流转写到货、送货、生产、退货、更正和管理员连带，业务总览改订单连带）要改流水、库存品和采购单版本号、
- * 采购明细时用的写函数，收成一个对象从入口给出去（插座 sockets/stock-ledger.ts）；采购库存自己的文件直接引上面的函数。
+ * 采购明细时用的写函数，收成一个对象从入口交给单据流转（插座成员 operationsForFlow.ledger，sockets/operations-for-flow.ts）；采购库存自己的文件直接引上面的函数。
  */
-export const stockLedger: StockLedger = {
+export const stockLedger: OperationsForFlow['ledger'] = {
   insertMovement,
   rebalanceMovements,
   recordMovementRevision,

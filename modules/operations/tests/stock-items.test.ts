@@ -16,9 +16,12 @@ import { deliveryBlockers } from '../../flow/shared/index.js';
 import type { StockItemBaseView } from '../server/sockets/base-views.js';
 import { changeLifecycle } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 
-import { stockLedger } from '../server/index.js';
+import { operationsForFlow } from '../server/index.js';
 import { businessFixture } from '../../../tests/support/flow-fixture.js';
 import { saveDoc } from '../../../tests/support/receive-fixture.js';
+
+/** 写流水、版本号的插座成员（operationsForFlow.ledger） */
+const stockLedger = operationsForFlow.ledger;
 
 /** businessFixture 加：item(编号) 读库存品，change(编号, 改的字段) 按现在的版本保存 */
 function fixture() {

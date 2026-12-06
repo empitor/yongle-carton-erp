@@ -1,5 +1,5 @@
 // 系统体检的库存和账面价值对比（inventoryBookCheck）：成本表和流水数量、成本表和总账存货科目金额、怪数（虚构数据、内存库）
-import { OperationsService } from '../../operations/server/index.js';
+import { operationsForFlow, OperationsService } from '../../operations/server/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -49,7 +49,7 @@ test('算完成本以后改了当月流水数量：报数量对不上，要重�
     const item = f.raw();
     f.receive(item);
     const flow = new FlowService(f.s);
-    const version = flow.ops.items(true, item.id)[0].version;
+    const version = operationsForFlow.stock(flow.store).items(true, item.id)[0].version;
     const counted = new OperationsService(flow.store).move(
       item.id,
       { action: 'adjust', quantity: '4', date: '2026-02-20', notes: '虚构盘点', expectedVersion: version, acknowledged: true, requestId: randomUUID() },

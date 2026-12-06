@@ -1,13 +1,15 @@
-// 插座 stockLedger 的写函数：单据流转写流水、版本号、采购明细都经它。重写采购库存时靠这些测试判断插座有没有接对。
+// 插座 operationsForFlow 的写函数（ledger）：单据流转写流水、版本号、采购明细都经它。重写采购库存时靠这些测试判断插座有没有接对。
 // 只经出口拿插座值；按订货单登记一张到货打底（虚构数据、内存库）。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { operationsForFinanceFacts, operationsForFlow, stockLedger as ledger } from '../../server/index.js';
+import { operationsForFinanceFacts, operationsForFlow } from '../../server/index.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
 import { flowFixture } from '../../../../tests/support/flow-fixture.js';
 import { orderedPurchase } from '../../../../tests/support/receive-fixture.js';
 import { businessChanges } from '../../../../tests/support/business-changes-fixture.js';
 import { must } from '../../../../tests/support/read-result.js';
+
+const ledger = operationsForFlow.ledger;
 
 
 test('库存数量上限：和流水表的 CHECK 一致', () => {

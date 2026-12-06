@@ -5,7 +5,6 @@ import { assertPreviewCurrent, audit, exists, onceByRequest, one, operationReque
 import { today } from '../../../core/shared/index.js';
 import { flowEntity, type FlowKind } from '../../shared/index.js';
 import { flowConfirmSchema, flowViewSchema, type FlowDocument, type FlowDocView } from '../../shared/index.js';
-import { stockLedger } from '../../../operations/server/index.js';
 import { fail, newItemOf, taskOf, type FlowCommands } from '../documents/base.js';
 import { touchFlowDocument, writeFlowDocument } from '../documents/document-store.js';
 import { storedDocument } from '../documents/read.js';
@@ -14,8 +13,9 @@ import { receiptKey, rewriteRefs, saveReceiptKey } from '../documents/refs.js';
 import { updateOrders } from './order-progress.js';
 import { examine, requireDraft } from './preview.js';
 import { validateFlow } from './validate.js';
-
-const { insertMovement, setPurchaseLineStock, touchOrderBatch, touchPurchases, touchStockItems } = stockLedger;
+import {
+  insertMovement, maxStockUnits, setPurchaseLineStock, stockReads, touchOrderBatch, touchPurchases, touchStockItems,
+} from '../documents/stock-window.js';
 
 /*
  * 确认单据（核对入库、出库、下达）：按当前数据重算核对内容、和预览摘要比对，按单据写库存流水、改状态、记审计，
@@ -41,9 +41,9 @@ type MovementInput = {
 
 export function movement(flow: FlowCommands, m: MovementInput) {
   const { stockId, delta, doc } = m,
-    before = flow.ops.balance(stockId),
+    before = stockReads(flow.store).balance(stockId),
     after = before + delta;
-  if (after < 0 || !Number.isSafeInteger(after) || after > stockLedger.maxUnits)
+  if (after < 0 || !Number.isSafeInteger(after) || after > maxStockUnits)
     fail('库存不足或数量超限，整张单据未提交。', 409);
   const id = insertMovement(flow.store, {
     stockId,
@@ -108,7 +108,7 @@ function confirmedDocument(
   const confirmed = { movements: done.movements, confirmedBy: done.by, confirmedAt: done.at };
   switch (doc.kind) {
     case 'arrival':
-      return { ...doc, supplierName: flow.ops.supplierName(doc.supplierId, true), ...confirmed };
+      return { ...doc, supplierName: stockReads(flow.store).supplierName(doc.supplierId, true), ...confirmed };
     case 'delivery':
       return {
         ...doc,

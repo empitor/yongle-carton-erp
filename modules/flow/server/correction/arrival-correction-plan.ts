@@ -14,6 +14,7 @@ import { receiptKey } from '../documents/refs.js';
 import { assertNoActiveReturns } from '../rules/undo.js';
 import { documentInput, validateFlow } from '../rules/validate.js';
 import { inBatch, linkedPurchaseIds } from '../rules/validate-arrival.js';
+import { stockReads } from '../documents/stock-window.js';
 
 /*
  * 更正已入库到货单的方案（只读，不写库）：按原到货单和更正后的内容，算出替代单、每张采购单的已到货；
@@ -125,11 +126,11 @@ function checkNewLinks(flow: FlowCommands, stored: Arrival, document: Arrival, a
     movedPurchases = linkedPurchaseIds(store, relinked);
   if (!inBatch(store, stored.orderBatchId, movedPurchases))
     fail('更正只能挂这张到货单的订货单里的采购明细；要挂到别的订货单，请撤销这次到货，再在“待到货”里按订货单重新登记。');
-  const live = flow.ops.views.purchases(false, movedPurchases);
+  const live = stockReads(flow.store).views.purchases(false, movedPurchases);
   if (movedPurchases.some((id) => live.find((p) => p.id === id)?.baseStatus !== '已订货'))
     fail('新挂上的采购明细要属于正常已订货的采购单（不能是已取消、待订货或已归档的）。');
   const newStock = [...new Set(document.lines.flatMap((l) => (l.stockId && !keptStock.has(l.stockId) ? [l.stockId] : [])))];
-  if (flow.ops.items(false, newStock).length !== newStock.length) fail('换上的库存品已归档或不存在，请选正常的原材料库存品。');
+  if (stockReads(flow.store).items(false, newStock).length !== newStock.length) fail('换上的库存品已归档或不存在，请选正常的原材料库存品。');
   const key = one(
     store.db,
     rows.flow_receipt_keys.pick({ document_id: true }),
@@ -170,7 +171,7 @@ function purchaseImpactOf(flow: FlowCommands, original: ReceiptEvent, checked: C
   const purchaseIds = [
     ...new Set([...original.lines.map((l) => l.purchaseId), ...checked.lines.map((l) => l.purchaseId)].filter((id): id is number => !!id)),
   ];
-  const purchases = flow.ops.views.purchases(true, purchaseIds);
+  const purchases = stockReads(flow.store).views.purchases(true, purchaseIds);
   return purchaseIds.flatMap((id) => {
     const p = purchases.find((x) => x.id === id);
     if (!p) return [];
@@ -236,7 +237,7 @@ export function arrivalCorrectionPlan(flow: FlowCommands, doc: FlowDocView<'arri
   // 采购剩余数量这里不让它查（原单的数量还算在已到货里），下面按净变化查；沿用的档案后来归档了也照样能更正
   const checked = validateFlow(flow, documentInput('arrival', { ...stored, ...header, lines: next.lines }, true), actor, true, { skipRemaining: true, maintenance: true });
   // 抄下来的快照（供应商名，明细的采购单号、供应商名、面积金额）引用没变的留着原单的，换了供应商、采购明细、数量的按新的取
-  const document = keepSnapshot(stored, { ...checked.document, supplierName: flow.ops.supplierName(checked.document.supplierId, true) });
+  const document = keepSnapshot(stored, { ...checked.document, supplierName: stockReads(flow.store).supplierName(checked.document.supplierId, true) });
   checkNewLinks(flow, stored, document, arrivalId);
   const purchaseImpact = purchaseImpactOf(flow, original, checked),
     corrections = correctionsOf(stored, input, document);
