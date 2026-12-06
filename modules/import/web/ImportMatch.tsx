@@ -1,5 +1,5 @@
-import { productCustomerIssue, productFitsCustomer } from '../../sales/shared/index.js';
-import { blocksNewProduct, productCandidateDetails } from '../shared/index';
+import { productCustomerIssue, productFitsCustomer, salesForImport, type Product } from '../../sales/shared/index.js';
+import { blocksNewProduct } from '../shared/index';
 import type { ImportMapping, ImportMatchData } from '../shared/index';
 import { StatusChip, type Tone, loadingText } from '../../core/web/index';
 import type { useImportMatching } from './useImportMatching';
@@ -9,6 +9,19 @@ type Choice = ImportMapping['products'][string];
 type CustomerChoice = ImportMapping['customer'];
 type ProductRecord = ImportMatchData['products'][number];
 type Candidate = Match['candidates'][string][number];
+
+/** 候选产品的一句说明：名称、尺寸、料号、材质、楞型、要求 */
+const productCandidateDetails = (p: Product) =>
+  [
+    p.name,
+    salesForImport.formatDimensions(p),
+    p.customerProductCode && '料号 ' + p.customerProductCode,
+    p.material && '材质 ' + p.material,
+    p.flute && '楞型 ' + p.flute,
+    p.requirements,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
 /** 下拉选的值变成选择：new 是新建，空是待确认，别的是档案编号（取下拉里那一份的版本号） */
 export const selectChoice = (value: string, items: { id: number; version: number }[]) => {

@@ -1,31 +1,16 @@
-import { lazy, Suspense, useEffect, useEffectEvent } from 'react';
-import { salesApi } from '../../sales/web/index';
-import { emit, notify, useLoad } from '../../core/web/index';
+import { lazy, Suspense, useEffect, useEffectEvent, type ComponentProps } from 'react';
+import { salesCatalogReads } from '../../sales/web/index';
+import { emit, notify, readCatalog, useLoad } from '../../core/web/index';
+import type { ImportPagesForApp } from './sockets/import-pages-for-app';
 
-type Row = {
-  id: number;
-  version: number;
-  status: string;
-  senderName: string;
-  conversation: string;
-  text: string;
-  fileName: string | null;
-};
+/** 新建订单并把这条收件标为已处理由收件箱给（一个请求办成，订单和已处理要么都成、要么都不成；别的窗口先建过会报错，错误留在窗里） */
+type Props = ComponentProps<ImportPagesForApp['InboxOrderDialog']>;
+type Row = Props['row'];
 /** 新建出的订单：编号和单号 */
-type NewOrder = { id: number; number: string };
-type Props = {
-  row: Row;
-  fileUrl: string | null;
-  /**
-   * 新建订单并把这条收件标为已处理（收件箱页给，一个请求办成：订单和已处理要么都成、要么都不成）。
-   * requestId 是这个窗口的防重复请求号；别的窗口先建过会报错，错误留在窗里。
-   */
-  createOrder(order: Record<string, unknown>, requestId: string): Promise<NewOrder>;
-  close(): void;
-};
+type NewOrder = Awaited<ReturnType<Props['createOrder']>>;
 
 // 订单编辑窗点了才下载，不进首屏
-const OrderEditor = lazy(() => import('../../sales/web/editor-pages').then((m) => ({ default: m.OrderEditor })));
+const OrderEditor = lazy(() => import('../../sales/web/editor-pages').then((m) => ({ default: m.salesEditorForImport.OrderEditor })));
 
 /** 收件箱一条转成订单编辑窗上方的对照原文；fileUrl 是原件的下载地址 */
 export function inboxOrderSource(
@@ -49,7 +34,7 @@ export const inboxOrderSaved = (savedMessage: string) => savedMessage.replace(/�
  * 保存走收件箱给的 createOrder（订单和已处理一起办成），人留在收件箱页
  */
 export default function InboxOrderDialog({ row, fileUrl, createOrder, close }: Props) {
-  const catalog = useLoad('inbox-order-' + row.id, () => salesApi.readCatalog(['customers', 'products']));
+  const catalog = useLoad('inbox-order-' + row.id, () => readCatalog(salesCatalogReads.catalog, ['customers', 'products']));
   const onLoadFailed = useEffectEvent((message: string) => {
     notify('没读到客户和产品档案：' + message, 'error');
     close();

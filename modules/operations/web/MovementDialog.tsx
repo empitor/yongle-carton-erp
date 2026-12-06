@@ -1,24 +1,20 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { ManagementDialog } from '../../core/web/index';
 import { Combobox } from '../../core/web/index';
 import { EditorFooter, FormField, FormMessage, FormSection } from '../../core/web/index';
 import { useAction, useAuthState, useLoad } from '../../core/web/index';
 import { fieldRegistry, today } from '../../core/shared/index';
-import { operationsForAssistant, type StockItemView } from '../shared/index.js';
+import { operationsForAssistant } from '../shared/index.js';
 import '../../sales/shared/index.js';
-import { salesApi } from '../../sales/web/index';
+import { readCatalog } from './lookups-api';
 import { moveStock } from './stock-api';
+import type { OperationsParts } from './sockets/operations-parts';
 
 const FORM_ID = 'stock-movement-form';
 /** 操作类型：手动入库、手动出库、盘点调整（和服务端出入库规则同一组取值） */
 type MoveAction = (typeof operationsForAssistant.movementSchema.shape.action.options)[number];
 
-type Props = {
-
-  item: Pick<StockItemView, 'id' | 'version' | 'name' | 'quantity' | 'unit'>;
-  close: () => void;
-  saved: () => void;
-};
+type Props = ComponentProps<OperationsParts['MovementDialog']>;
 
 function useMovementForm({ item, saved }: Pick<Props, 'item' | 'saved'>) {
   const actor = useAuthState()?.actor;
@@ -30,7 +26,7 @@ function useMovementForm({ item, saved }: Pick<Props, 'item' | 'saved'>) {
     [orderId, setOrderId] = useState(''),
     [agreed, setAgreed] = useState(false);
   const all = !!actor?.superAdminMode;
-  const ordersLoad = useLoad(String(all), () => salesApi.readCatalog(['orders'], { all }).then((lists) => lists.orders));
+  const ordersLoad = useLoad(String(all), () => readCatalog(['orders'], { all }).then((lists) => lists.orders));
   const orders = ordersLoad.data || [];
   const { busy, error, run } = useAction();
   const direct = !!actor?.localAdministrator;

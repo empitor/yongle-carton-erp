@@ -1,6 +1,8 @@
 import { EditorFooter, FormField, FormSection } from '../../core/web/index';
 import { fieldRegistry, textRules } from '../../core/shared/index';
 import '../shared/index.js';
+import type { ComponentProps } from 'react';
+import type { SalesParts } from './sockets/sales-parts';
 
 // 客户、供应商、产品档案编辑窗共用的两块：底栏（取消、保存）和“怎么联系”加备注。
 
@@ -11,13 +13,7 @@ export function ArchiveFooter({
   close,
   label,
   note = '只有名称必填，其余可以以后补。',
-}: {
-  formId: string;
-  saving: boolean;
-  close: () => void;
-  label: string;
-  note?: string;
-}) {
+}: ComponentProps<SalesParts['ArchiveFooter']>) {
   return (
     <EditorFooter note={note}>
       <button type="button" className="secondary" disabled={saving} onClick={close}>
@@ -35,11 +31,7 @@ export function ContactSection({
   noun,
   form,
   change,
-}: {
-  noun: string;
-  form: { contact: string; phone: string; address: string; notes: string };
-  change: (key: 'contact' | 'phone' | 'address' | 'notes', v: string) => void;
-}) {
+}: ComponentProps<SalesParts['ContactFields']>) {
   return (
     <>
       <FormSection title="怎么联系">

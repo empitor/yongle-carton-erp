@@ -1,4 +1,3 @@
-import { uppercaseAmount } from '../../core/shared/index.js';
 import { UNPRICED_TEXT } from '../../operations/shared/index.js';
 import {
   dateKeys,
@@ -9,6 +8,7 @@ import {
   wideKeys,
 } from './document-fields.js';
 import type { DocumentKind } from './document-templates.js';
+import { uppercaseAmount } from './uppercase-amount.js';
 /** Word、Excel 和页面预览共用的单据版式规则。只重排字段位置，不改字段内容。 */
 type LayoutForm = {
   number: string;

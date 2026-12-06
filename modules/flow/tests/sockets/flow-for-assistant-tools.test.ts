@@ -29,7 +29,7 @@ test('18 条工具：只读的和写的各是这几条，各有说明，写的�
 });
 
 test('参数收对的、拒错的：多给的键、缺的必填、写错的值都被拒', () => {
-  const good: Record<string, unknown> = {
+  const good: Record<string, Record<string, unknown>> = {
     'flow.daily': { kind: 'task' },
     'inventory.batches': { stockId: 1 },
     'delivery.plan': { orderIds: [1] },
@@ -49,7 +49,7 @@ test('参数收对的、拒错的：多给的键、缺的必填、写错的值�
   };
   for (const [name, args] of Object.entries(good)) {
     assert.doesNotThrow(() => flowTool(name).check(args), name);
-    assert.throws(() => flowTool(name).check({ ...(args as object), 虚构多余: 1 }), name + ' 多给的键');
+    assert.throws(() => flowTool(name).check({ ...args, 虚构多余: 1 }), name + ' 多给的键');
   }
   assert.throws(() => flowTool('inventory.batches').check({ stockId: 1, productId: 2 }), '库存品和产品只能给一个');
   assert.throws(() => flowTool('delivery.mark_delivered').check({ id: 1, version: 1 }), '送达日期必填');

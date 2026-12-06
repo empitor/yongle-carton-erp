@@ -1,18 +1,14 @@
 import { fieldRegistry } from '../../core/shared/index.js';
 import { Plus } from 'lucide-react';
-import { blankArrivalLine } from '../shared/index.js';
-import { type OrderBatchView } from '../../operations/shared/index.js';
+import { blankArrivalLine } from './flow-prefill';
 import '../../sales/shared/index.js';
-import type { CatalogLists } from './lookups-api';
 import { FormField, FormMessage, FormSection } from '../../core/web/index';
 import Select from './Select';
 import ArrivalLineCard from './ArrivalLineCard';
-import type { ArrivalEditing, ArrivalEditLine } from './flow-prefill';
+import type { ArrivalEditing, ArrivalEditLine, ArrivalFormData } from './sockets/flow-parts';
 import { dateInput as date, timeInput as time } from './form-inputs';
 import BatchChoice from './BatchChoice';
 
-/** 到货单表单要对照的档案：供应商、库存品；AI 识别的送货单另带还没到齐的订货单（batches） */
-export type ArrivalFormData = Pick<CatalogLists, 'items' | 'suppliers'> & { batches?: OrderBatchView[] };
 type Change = (patch: Partial<ArrivalEditing>) => void;
 
 /** 哪家供应商送来的：供应商、送货单号、挂哪份订货单（AI 识别的）、到货日期和时间 */

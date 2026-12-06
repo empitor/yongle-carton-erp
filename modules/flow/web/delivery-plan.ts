@@ -1,5 +1,6 @@
-import { flowInput, overOrderLines, type flowForAssistant } from '../shared/index.js';
-import { today } from '../../core/shared/index';
+import { flowInput, type flowForAssistant } from '../shared/index.js';
+import type { OrderFacts } from '../shared/warehouse-delivery.js';
+import { safeUnits, today } from '../../core/shared/index';
 import type { CatalogLists } from './lookups-api';
 import type { GroupInput, PlanLine } from './DeliveryPlanGroup';
 
@@ -17,6 +18,20 @@ type PlanGroup = Plan['groups'][number];
 /** 窗口里的一行送货：排出来的一行加上它的键（客户、订单明细、库存品） */
 type KeyedLine = PlanLine & { key: string };
 type ShownGroup = Pick<PlanGroup, 'customerId' | 'sites' | 'siteId'> & { key: string; lines: KeyedLine[] };
+
+/** 超过订单还没发的数量（扣掉已经排在别的待送货单上的）的行：要写原因。数量可以是人在窗口里改过的 */
+export function overOrderLines<L extends Pick<PlanLine, 'orderId' | 'orderLineId' | 'quantity'>>(
+  lines: L[],
+  orders: OrderFacts[],
+  pending: Map<number, number>,
+) {
+  const byId = new Map(orders.map((o) => [o.id, o]));
+  return lines.filter((l) => {
+    const line = byId.get(l.orderId)?.lines.find((x) => x.id === l.orderLineId);
+    const left = (line ? safeUnits(line.remainingQuantity) : 0) - (pending.get(l.orderLineId) || 0);
+    return safeUnits(l.quantity) > left;
+  });
+}
 
 const lineKey = (customerId: number, l: PlanLine) => customerId + '|' + l.orderLineId + '|' + l.stockId;
 export const planGroupKey = (customerId: number, siteId: number | null) => customerId + '/' + (siteId ?? '');

@@ -1,14 +1,14 @@
 import { FileUp } from 'lucide-react';
 import { pageHref } from '../../core/shared/index';
 import { ListSummary, PageHeading } from '../../core/web/index';
-import type { OperationsTypes } from '../../operations/web/index';
+import type { OrderBatchView } from '../../operations/shared/index.js';
 import { statusOf, warehouseOverdue, type WarehouseKind, type WarehouseRecord } from './warehouse-list';
 
 type Props = {
   kind: WarehouseKind;
   records: readonly WarehouseRecord[];
   /** 待到货的订货单（到货页） */
-  batches: readonly OperationsTypes['OrderBatch'][];
+  batches: readonly OrderBatchView[];
   canEdit: boolean;
   /** 正在为编辑窗读档案 */
   opening: boolean;

@@ -1,5 +1,5 @@
 // 对外接口：别的模块只能从这里引用这个模块
-import type { CompletionInfoProps, DocumentExportProps, ReadRelated, ReceiptHistoryProps, RecordDialog, RecordDialogProps, RecordLifecycleProps, Related, RelatedBusinessProps } from './slots';
+import type { AdminService, CompletionInfoProps, DocumentExportProps, ReadRelated, ReceiptHistoryProps, RecordDialog, RecordDialogProps, RecordLifecycleProps, Related, RelatedBusinessProps } from './slots';
 import type { RecordSlotData, RecordStep, RelatedData } from './record-slot-data';
 export { call } from './call';
 export { default as BrandLogo } from './BrandLogo';
@@ -41,7 +41,7 @@ export { readJson, textField } from './read-body';
 export { readEventStream } from './event-stream';
 export { isConflict, isNetworkError, readAuthState, request, retryWhenBusy, serviceUnavailable, throwIfFailed, uploadFile } from './http';
 export { registerAccountSessionReader, SlotProvider, useAdmin, useSlots } from './slots';
-export type { AdminService, FileSaver, Slots } from './slots';
+export type { FileSaver, Slots, UiComponent } from './slots';
 export { useAction, useBusinessRevision, useLoad } from './data-hooks';
 export { afterBackLayersClosed, closeTopLayer, hasBackLayer, useBackLayer } from './back-layers';
 export { useSaveFile } from './save-file';
@@ -66,6 +66,7 @@ export { BusinessSlots } from './business-slots';
 
 /** 装配提供插槽的业务类型，基础模块提供各模块共用的引用。 */
 export type BusinessSlotTypes = RecordSlotData['batch'] & {
+  AdminService: AdminService;
   CompletionInfoProps: CompletionInfoProps;
   DocumentExportProps: DocumentExportProps;
   ReadRelated: ReadRelated;

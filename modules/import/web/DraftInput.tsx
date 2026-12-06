@@ -1,4 +1,5 @@
-import { SalesParts } from '../../sales/web/index';
+import { FieldKit } from '../../core/web/index';
+import { salesParts } from '../../sales/web/index';
 import { normalizeDimensionUnit, salesDimensions } from '../../sales/shared/index.js';
 import { fieldLabels, type DraftField, type LineField, type OrderDraft, type headerFields } from '../shared/index';
 import { DraftText as WrappedText } from './DraftUI';
@@ -26,7 +27,7 @@ function DimensionInput({
   setError: (message: string) => void;
 }) {
   return (
-    <SalesParts.DimensionUnitSelect
+    <salesParts.DimensionUnitSelect
       label={'明细' + (index + 1) + ' 尺寸单位'}
       unit={field.value}
       disabled={locked}
@@ -94,7 +95,7 @@ export function DraftInput({
         <WrappedText label={label} field={field} locked={locked} change={(v) => change(k, v, lineId)} />
       ) : k === 'taxMode' ? (
         // 含税口径只收三项；原件写的别的说法照原样列出，要人改选（核对提示会说清楚）
-        <SalesParts.TaxModeSelect
+        <FieldKit.TaxModeSelect
           label={label}
           blank="待确认"
           value={field.value || ''}

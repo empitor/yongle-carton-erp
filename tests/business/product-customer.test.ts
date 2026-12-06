@@ -14,7 +14,7 @@ import { auditTrail } from '../../modules/overview/tests/overview-reads-fixture.
 import { createApp } from '../../server/app.js';
 import { nameWithCustomer, orderSchema, productSchema } from '../../modules/sales/shared/index.js';
 import { emptyImportMapping, type ImportWorkspaceView } from '../../modules/import/shared/index.js';
-import { LifecycleParts } from '../../modules/lifecycle/web/index.js';
+import { lifecycleParts } from '../../modules/lifecycle/web/index.js';
 import { pageActor, actor as baseActor, grant, superActor } from '../support/actor-fixture.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';
 import { createOrderWorkflowFixture } from '../support/assistant-workflow-fixture.js';
@@ -151,7 +151,7 @@ test('规则 2、5、7：成品库存带客户名；删客户置空产品并标�
     const delProd = base.product({ name: '待删客户产品', customerId: delCust.id });
     const maint = new DatabaseMaintenanceService(store);
     const preview = maint.preview({ module: 'customers', items: [{ id: delCust.id, version: delCust.version }] }, localAdmin);
-    const impactHtml = renderToStaticMarkup(h(LifecycleParts.DeletionImpact, { plan: preview }));
+    const impactHtml = renderToStaticMarkup(h(lifecycleParts.DeletionImpact, { plan: preview }));
     assert.match(impactHtml, /保留，只解除关联/);
     assert.match(impactHtml, /待删客户产品[\s\S]*变成没定客户/);
     maint.delete({ module: 'customers', items: [{ id: delCust.id, version: delCust.version }], deletionDigest: preview.digest, requestId: randomUUID() }, localAdmin, 'test-session');

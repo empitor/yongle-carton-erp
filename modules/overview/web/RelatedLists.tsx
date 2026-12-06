@@ -5,8 +5,8 @@ import { specLine } from '../../operations/shared/index.js';
 import { pageHref } from '../../core/shared/index';
 import type { FlowKind } from '../../flow/shared/index.js';
 import { StatusChip } from '../../core/web/index';
-import { flowApi } from '../../flow/web/index';
-import { operationsApi } from '../../operations/web/index';
+import { flowDocuments } from '../../flow/web/index';
+import { operationsParts } from '../../operations/web/index';
 import type { BusinessSlotTypes } from '../../core/web/index';
 
 /**
@@ -58,7 +58,7 @@ function DocGroup<D extends LinkDoc>(o: {
               <button type="button" className="link" onClick={() => o.open(o.mode, d)}>
                 {d.number || d.reference || '到货登记'}
               </button>
-              <StatusChip tone={flowApi.statusTone(label)}>{label}</StatusChip>
+              <StatusChip tone={flowDocuments.statusTone(label)}>{label}</StatusChip>
               {o.extra?.(d)}
               <small>{d.plannedDate || d.date}</small>
             </li>
@@ -112,7 +112,7 @@ export function OrderDocs({ data, open }: { data: OrderRelated; open: OpenDoc })
           return (
             <li key={p.id}>
               <a href={pageHref('purchases', { record: p.id })}>{p.number}</a>
-              <StatusChip tone={operationsApi.statusTone(state)}>{state}</StatusChip>
+              <StatusChip tone={operationsParts.statusTone(state)}>{state}</StatusChip>
               <span className="rb-doc-extra">{p.supplierName}</span>
               <small>{p.orderDate}</small>
             </li>

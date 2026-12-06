@@ -1,4 +1,4 @@
-import { SalesParts } from '../../sales/web/index';
+import { salesParts } from '../../sales/web/index';
 import { FormField } from '../../core/web/index';
 import { normalizeDimensionUnit, type DimensionUnit, salesDimensions } from '../../sales/shared/index.js';
 import { operationsForFlow, sumMoney } from '../shared/index.js';
@@ -94,7 +94,7 @@ export function DimensionFields({
         ))}
       <FormField label="尺寸单位" hint={value.dimensionUnit ? undefined : '不确定先不选，不会换算'}>
         <span className="pur-unit-select">
-          <SalesParts.DimensionUnitSelect
+          <salesParts.DimensionUnitSelect
             unit={value.dimensionUnit}
             label={prefix + '尺寸单位'}
             hasValues={savedUnknown}

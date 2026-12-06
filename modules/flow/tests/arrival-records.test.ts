@@ -8,7 +8,7 @@ import { dropMovements, movementRows } from '../../operations/tests/stock-change
 import { batchArrivals, batchHasArrivals, documentNumbers, purchaseArrivals, purchaseReferenced, referencedStock, reservedUnits } from '../server/rules/operations-facts.js';
 import { receiptEvents } from '../server/rules/receipt-events.js';
 import { DataManagementService } from '../../admin/tests/admin-services-fixture.js';
-import { blankArrivalLine } from '../shared/index.js';
+import { blankArrivalLine } from '../web/flow-prefill.js';
 import { dataManagementTemplate } from '../../admin/shared/index.js';
 import { command, firstResult, owner } from '../../../tests/support/data-management-fixture.js';
 

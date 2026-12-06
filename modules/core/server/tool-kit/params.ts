@@ -23,8 +23,10 @@ const TIME_MAX_CHARS = 30;
 export const timeText = z.string().trim().min(TIME_MIN_CHARS).max(TIME_MAX_CHARS);
 /** 账号名、操作叫法、章节名这类短的筛选字最多几个字 */
 export const SHORT_TEXT_CHARS = 60;
-/** 方案里存的“哪条记录 + 交给服务的输入”（确认后执行时取出来，输入仍由服务自己核对） */
-export const idAndInput = z.object({ id: positive, input: z.unknown() });
+/** 方案里存的交给服务的输入：一定是个对象，里面的字段仍由服务自己核对 */
+export const planInput = z.record(z.string(), z.unknown());
+/** 方案里存的“哪条记录 + 交给服务的输入”（确认后执行时取出来） */
+export const idAndInput = z.object({ id: positive, input: planInput });
 /** 给模型看的长文字截断，免得一条记录把整个回复撑爆。 */
 export const clip = (text: unknown, max = 500) => {
   const s = text == null ? '' : String(text);

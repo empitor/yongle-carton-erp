@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { DEFAULT_PAGE_SIZE, errorMessage, pageHref } from '../../core/shared/index';
 import { FormMessage, ManagementDialog, Pagination } from '../../core/web/index';
 import { RecordInputError, editableInput, submittedInput, valueAt } from './record-input';
@@ -14,6 +14,7 @@ import LinkedDialogs, { editable, linkedDelete, linkedEdit, linkedExtra, type Li
 import { useRecordList } from './useRecordList';
 import { useRecordRefs } from './useRecordRefs';
 import { useDataManagementActions } from './useDataManagementActions';
+import type { AdminPagesForApp } from './sockets/admin-pages-for-app';
 
 /**
  * 本机数据管理：上面选模块和搜索（按名称、单号、客户名、供应商名，到服务端搜），中间是记录列表，一页 DEFAULT_PAGE_SIZE 条、下面翻页
@@ -23,10 +24,7 @@ import { useDataManagementActions } from './useDataManagementActions';
 export default function DataManagementEditor({
   close,
   initialModule = 'orders',
-}: {
-  close: () => void;
-  initialModule?: string;
-}) {
+}: ComponentProps<AdminPagesForApp['DataManagementEditor']>) {
   const [module, setModule] = useState(initialModule),
     [selected, setSelected] = useState<(number | string)[]>([]),
     [editing, setEditing] = useState<BusinessRecord | null>(null),

@@ -1,5 +1,7 @@
 import { salesForFlow, normalizeDimensionUnit, type DimensionUnit } from '../shared/index.js';
 import { useConfirm } from '../../core/web/index';
+import type { ComponentProps } from 'react';
+import type { SalesParts } from './sockets/sales-parts';
 
 const dimensionUnits: readonly DimensionUnit[] = ['mm', 'cm'];
 
@@ -13,13 +15,7 @@ export default function DimensionUnitSelect({
   disabled,
   onChange,
   label = '尺寸单位',
-}: {
-  unit: unknown;
-  hasValues: boolean;
-  disabled?: boolean;
-  onChange: (unit: DimensionUnit | null) => void;
-  label?: string;
-}) {
+}: ComponentProps<SalesParts['DimensionUnitSelect']>) {
   const known = normalizeDimensionUnit(unit),
     raw = typeof unit === 'string' ? unit.trim() : '';
   const [confirmDialog, confirm] = useConfirm();

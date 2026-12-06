@@ -2,10 +2,10 @@ import type { FlowKind } from '../shared/index.js';
 import { FormField, FormSection } from '../../core/web/index';
 import TaskForm, { type TaskEditing, type TaskFormData } from './TaskForm';
 import ProductionForm, { type ProductionEditing, type ProductionFormData } from './ProductionForm';
-import ArrivalForm, { type ArrivalFormData } from './ArrivalForm';
+import ArrivalForm from './ArrivalForm';
 import DeliveryForm from './DeliveryForm';
 import type { DeliveryEditing, DeliveryFormData } from './delivery-stock';
-import type { ArrivalEditing } from './flow-prefill';
+import type { ArrivalEditing, ArrivalFormData } from './sockets/flow-parts';
 
 /** 一种单据的表单要的：编辑内容、改了的那几项交给谁、对照的档案（客户、产品、订单、库存品……） */
 type FormProps<K extends FlowKind, V, D> = { kind: K; value: V; change: (patch: Partial<V>) => void; data: D };

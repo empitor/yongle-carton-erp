@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 import { X } from 'lucide-react';
 import { lifecycleForAssistant } from '../../lifecycle/shared/index.js';
 import type { PlanCard } from '../shared/index';
-import { LifecycleParts } from '../../lifecycle/web/index';
+import { lifecycleParts } from '../../lifecycle/web/index';
 import { planConfirmButton, reviewNotes } from './plan-card';
 import { reviewView, type ReviewView } from './review-view';
 
@@ -72,7 +72,7 @@ function ReviewBody({ review, view, ...p }: Props & { view: ReviewView }) {
       )}
       {/* 删除方案：列出会一起删掉、解除引用的记录，不按字段对比（删除后每个字段都是空的） */}
       {view.impactPlan ? (
-        <LifecycleParts.DeletionImpact plan={view.impactPlan} />
+        <lifecycleParts.DeletionImpact plan={view.impactPlan} />
       ) : (
         // 卡片内容由服务器在出方案时写好（动的是哪条、会发生什么），页面不拿改前改后去猜
         <SummaryLines lines={view.summary} />

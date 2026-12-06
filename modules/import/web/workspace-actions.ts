@@ -3,13 +3,12 @@ import type { AiProgress } from '../../ai/shared/index';
 import { errorMessage } from '../../core/shared/index';
 import {
   importStateLabels,
-  taskStillRunning,
   type DraftOperation,
   type ImportList,
   type ImportMapping,
   type ImportWorkspaceView as Workspace,
 } from '../shared/index';
-import { taskPhase, type FileMode } from './fileStatus';
+import { taskPhase, taskStillRunning, type FileMode } from './fileStatus';
 import { analyzeWorkspace, readImports, readWorkspace, recognizeArrivalFile, workspaceAction } from './workspace-api';
 
 /**

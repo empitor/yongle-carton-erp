@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { pageHref, pageIdOf } from '../../core/shared/index';
 import { afterBackLayersClosed, hasBackLayer, notify, type NoticeTone } from '../../core/web/index';
 import { MAX_FILE_BYTES, NOT_READY, TOO_LARGE, type UploadReport } from './useUploadQueue';
+import type { ShareReply } from './sockets/import-for-app';
 
 /*
  * 安卓 App 分享进来的文件（只在安卓 App 里有；通道在 src/app-bridge.ts，消息约定见 docs/架构/外壳和网页.md“安卓 App 通道”）：
@@ -25,12 +26,6 @@ const fileMessage = z
 type Offer = z.infer<typeof offerMessage>;
 type FileHead = z.infer<typeof fileHead>;
 
-/** 回给 App 的话 */
-export type ShareReply =
-  | { type: 'share-ready'; shareId: string }
-  | { type: 'share-rejected'; shareId: string; message: string }
-  | { type: 'share-uploaded'; shareId: string; index: number; duplicate: boolean }
-  | { type: 'share-failed'; shareId: string; index: number; message: string };
 type Send = (reply: ShareReply) => void;
 
 /** AI 导入页交来的上传函数 */
@@ -218,7 +213,7 @@ export function useAppShareAccount(allowed: boolean | null): string | null {
     appShare.account(allowed);
     return () => appShare.account(null);
   }, [allowed]);
-  const count = useSyncExternalStore(appShare.subscribe, appShare.waiting);
+  const count = useSyncExternalStore(appShare.subscribe, appShare.waiting, appShare.waiting);
   return count ? waitForLogin(count) : null;
 }
 

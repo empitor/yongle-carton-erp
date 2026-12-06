@@ -1,15 +1,15 @@
 import { businessSettingsTab } from '../modules/assistant/shared/index';
 import { pageHref, pageParams } from '../modules/core/shared/index';
 import { lazy, useEffect, useState } from 'react';
-import { ChannelSettings } from '../modules/inbox/web/index';
+import { inboxForApp } from '../modules/inbox/web/index';
 import type { AuthState } from '../modules/core/web/index';
 import { promptModules } from '../modules/ai/shared/index';
 import { AssistantPlugins } from '../modules/assistant/web/index';
-import { DocumentTemplateSettings } from '../modules/documents/web/index';
+import { documentsForApp } from '../modules/documents/web/index';
 import { settingsTabsOf } from './app-shell';
 
-const AiSettingsPage = lazy(() => import('../modules/ai/web/pages').then((m) => ({ default: m.AiSettingsPage })));
-const PromptSettingsPage = lazy(() => import('../modules/ai/web/pages').then((m) => ({ default: m.PromptSettingsPage })));
+const AiSettingsPage = lazy(() => import('../modules/ai/web/pages').then((m) => ({ default: m.aiPagesForApp.AiSettingsPage })));
+const PromptSettingsPage = lazy(() => import('../modules/ai/web/pages').then((m) => ({ default: m.aiPagesForApp.PromptSettingsPage })));
 
 /**
  * 设置：页签和财务各页用同一套样式（record-view-tabs fin-tabs）。
@@ -63,12 +63,12 @@ export default function AiSettingsHub({ actor }: { actor: NonNullable<AuthState[
       )}
       {tab === 'channels' && (
         <section role={panel} aria-label="消息接入">
-          <ChannelSettings />
+          <inboxForApp.ChannelSettings />
         </section>
       )}
       {tab === 'templates' && (
         <section role={panel} aria-label="单据模板">
-          <DocumentTemplateSettings />
+          <documentsForApp.DocumentTemplateSettings />
         </section>
       )}
       {shown('api') && (

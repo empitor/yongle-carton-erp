@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, RotateCcw } from 'lucide-react';
-import { documentColumns, optionalDocumentFields, printedInfoName, requiredColumns, templateColumnsAreDefault, type DocumentColumn, type DocumentTemplate } from '../shared/index';
+import { documentColumns, optionalDocumentFields, printedInfoName, requiredColumns, type DocumentColumn, type DocumentTemplate } from '../shared/index';
+import { templateColumnsAreDefault } from './template-columns';
 import { FormGroup, FormSection } from '../../core/web/index';
 
 /** 明细里能印的全部列（照 documentColumns 的先后） */

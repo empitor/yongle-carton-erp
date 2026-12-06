@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { ManagementDialog, Loading } from '../../core/web/index';
 import { EditorFooter, FormField, FormMessage, FormSection } from '../../core/web/index';
 import { createFlow } from './flow-api';
-import { flowForAssistant, openOrder, pendingByOrderLine, type PlanPreset } from '../shared/index.js';
+import { flowForAssistant, openOrder, pendingByOrderLine } from '../shared/index.js';
 import { errorMessage, userError } from '../../core/shared/index';
 import { nameWithCustomer } from '../../sales/shared/index.js';
 import DeliveryBlockers from './DeliveryBlockers';
@@ -12,15 +12,9 @@ import { readRefs, withFound } from './lookup-refs';
 import DeliveryPlanGroup, { type GroupInput } from './DeliveryPlanGroup';
 import { StockOwners, Unplanned } from './DeliveryPlanNotes';
 import { deliveryBody, emptyText, planGroupKey, planLookups, planProblem, shownGroups, type PlanData } from './delivery-plan';
+import type { FlowPages } from './sockets/flow-pages';
 
-type Props = {
-  stockIds?: number[];
-  orderIds?: number[];
-  /** 可发货里勾好的：给哪个客户、哪几行多少 */
-  preset?: PlanPreset;
-  close: () => void;
-  done: (message: string) => void;
-};
+type Props = ComponentProps<FlowPages['DeliveryPlan']>;
 
 /** 还在读的时候按什么都没有排：没有送货单，也没有要提示的 */
 const NO_DATA: PlanData = { items: [], orders: [], customers: [], pending: new Map() };

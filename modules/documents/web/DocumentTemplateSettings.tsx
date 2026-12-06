@@ -5,7 +5,6 @@ import { documentTemplateSample, previewDocumentTemplate, readDocumentTemplates,
 import {
   defaultTemplateColumns,
   documentKinds,
-  resetTemplateColumns,
   type BusinessForm,
   type DocumentKind,
   type DocumentTemplate,
@@ -18,6 +17,7 @@ import { WordFilePreview, type WordFile } from './export-file';
 import { MenuItem, MoreMenu, Segmented } from '../../core/web/index';
 import { FormMessage } from '../../core/web/index';
 import TemplateForm from './TemplateForm';
+import { resetTemplateColumns } from './template-columns';
 
 /** 最多存几套模板 */
 const MAX_TEMPLATES = 12;

@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { purchaseDisplay } from '../../operations/shared/index.js';
 import { ManagementDialog, beijingTime, useBusinessRevision, useLoad, RecordKit } from '../../core/web/index';
 import { readRecordContext } from './overview-api';
@@ -5,12 +6,13 @@ import { type WorkbenchApi } from '../shared/index.js';
 import { EditorFooter, FormMessage } from '../../core/web/index';
 import { Facts, Hint, Section, StatusChip } from '../../core/web/index';
 import { overviewForAssistant, type HistoryRefs } from '../shared/index.js';
-import { flowApi } from '../../flow/web/index';
-import { operationsApi } from '../../operations/web/index';
-import { salesApi } from '../../sales/web/index';
+import { flowDocuments } from '../../flow/web/index';
+import { operationsParts } from '../../operations/web/index';
+import { salesForOverview } from '../../sales/web/index';
 import { orderDisplayStatus } from '../../sales/shared/index.js';
 import { flowKinds } from '../../flow/shared/index.js';
 import { flowStatusText, recordNames } from '../../flow/shared/index.js';
+import type { OverviewPagesForApp } from './sockets/overview-pages-for-app';
 
 type RecordContextView = WorkbenchApi['GET /business/:module/:id/context']['response'];
 type RelatedRecord = RecordContextView['related'][number];
@@ -47,7 +49,7 @@ function RelatedList({ related }: { related: RelatedRecord[] }) {
           <RecordKit.RecordContextKind>{recordNames[r.module] || r.module}</RecordKit.RecordContextKind>
           <span>{r.name}</span>
           <StatusChip
-            tone={r.status ? (r.module === 'orders' ? salesApi.statusTone : r.module === 'purchases' ? operationsApi.statusTone : flowApi.statusTone)(statusText(r)) : r.archived ? 'warning' : 'neutral'}
+            tone={r.status ? (r.module === 'orders' ? salesForOverview.statusTone : r.module === 'purchases' ? operationsParts.statusTone : flowDocuments.statusTone)(statusText(r)) : r.archived ? 'warning' : 'neutral'}
           >
             {statusText(r)}
           </StatusChip>
@@ -126,13 +128,7 @@ export default function RecordContextDialog({
   id,
   label,
   close,
-}: {
-  module: string;
-  id: number;
-  /** 编号或名称，显示在标题下面 */
-  label?: string;
-  close: () => void;
-}) {
+}: ComponentProps<OverviewPagesForApp['RecordContext']>) {
   const { data, error } = useRecordHistory(module, id);
   return (
     <ManagementDialog

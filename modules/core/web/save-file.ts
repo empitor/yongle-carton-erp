@@ -1,3 +1,4 @@
+import { MINUTE_MS } from '../shared/index';
 import { useSlots, type FileSaver } from './slots';
 
 /*
@@ -7,7 +8,7 @@ import { useSlots, type FileSaver } from './slots';
  */
 
 /** 临时下载地址留多久（毫秒） */
-const OBJECT_URL_LIFETIME_MS = 60000;
+const OBJECT_URL_LIFETIME_MS = MINUTE_MS;
 
 /** 交给浏览器下载；临时地址一分钟后释放 */
 const browserSave: FileSaver = (bytes, type, filename) => {

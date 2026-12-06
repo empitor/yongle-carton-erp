@@ -1,5 +1,5 @@
 import { isPageHref } from '../../core/shared/index';
-import { ExportFiles } from '../../documents/web/index';
+import { documentsWebForAssistant } from '../../documents/web/index';
 import { exportFileSchema, readSpeaker, speakerNames, type JsonView } from '../shared/index';
 import { AttachmentCards } from './AttachmentCards';
 import { attachmentSlots, remoteCopyNote } from './attachment-slots';
@@ -94,7 +94,7 @@ export function MessageItem(props: MessageItemProps) {
 function ExportedFile({ file }: { file: JsonView }) {
   const parsed = exportFileSchema.safeParse(file);
   if (!parsed.success) return <div className="ga-tool-result">{exportFileMismatch}</div>;
-  return <ExportFiles.ExportFileCard file={parsed.data} />;
+  return <documentsWebForAssistant.ExportFileCard file={parsed.data} />;
 }
 
 /** 这条消息带的附件：预览、带入下条、删除（删前问一句，删了重新载入这段会话） */

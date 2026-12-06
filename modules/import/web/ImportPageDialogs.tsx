@@ -2,7 +2,7 @@ import { ConfirmDialog, emit, BusinessSlots } from '../../core/web/index';
 import BatchImportDialog from './BatchImportDialog';
 import HistoryDialog from './HistoryDialog';
 import { DeleteFilesDialog } from './OrderDialogs';
-import type { FileItem } from './fileStatus';
+import type { FileItem } from './sockets/import-for-app';
 import type { Ask } from './useImportPage';
 import type { useOrderWorkspace } from './useOrderWorkspace';
 

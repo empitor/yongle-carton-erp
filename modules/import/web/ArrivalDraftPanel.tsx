@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Save, ShieldCheck, Undo2 } from 'lucide-react';
 import type { ImportWorkspaceView as Workspace } from '../shared/index';
 import { ConfirmDialog, loadingText } from '../../core/web/index';
-import { FlowDialogs } from '../../flow/web/index';
+import { flowParts } from '../../flow/web/index';
 import { DraftEmpty, DraftFooter, DraftNotice, Figure } from './DraftUI';
 import { SEND_NOTE } from './ImportDialog';
 import ReviewIssues from './ReviewIssues';
@@ -27,7 +27,7 @@ function ArrivalBody({ a, workspace }: { a: Arrival; workspace: Workspace | unde
       {!a.canEdit && a.authKnown && <DraftNotice>请使用有业务编辑权限的账号进行到货识别和入库。</DraftNotice>}
       {a.editor ? (
         <fieldset style={fieldset} disabled={locked} aria-label="到货单">
-          <FlowDialogs.FlowEditor kind="arrival" value={a.editor} data={a.data} change={a.change} />
+          <flowParts.FlowEditor kind="arrival" value={a.editor} data={a.data} change={a.change} />
         </fieldset>
       ) : (
         <DraftEmpty title={a.loading ? loadingText('已保存的识别结果') : workspace ? '还没有识别' : '先选一份文件'}>
@@ -174,7 +174,7 @@ export default function ArrivalDraftPanel({
         </ConfirmDialog>
       )}
       {correcting && a.doc && (
-        <FlowDialogs.CorrectionDialog
+        <flowParts.CorrectionDialog
           id={a.doc.id}
           kind="arrival"
           close={() => setCorrecting(false)}
@@ -185,7 +185,7 @@ export default function ArrivalDraftPanel({
         />
       )}
       {a.preview && (
-        <FlowDialogs.FlowReviewDialog
+        <flowParts.FlowReviewDialog
           kind="arrival"
           preview={a.preview}
           data={a.data}

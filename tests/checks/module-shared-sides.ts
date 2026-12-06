@@ -29,6 +29,7 @@ export const coreStandards: { name: string; why: string }[] = [
   { name: 'SseParser', why: '推送格式：全站流式推送的统一解析' },
   { name: 'serverBusy', why: '报错：服务器忙的全站统一报错' },
   { name: 'APP_VERSION', why: '程序版本号：基础自己的备份、库文件和前端升级提示两端都在用，搬不出基础' },
+  { name: 'taxRateToBp', why: '税率精度：百分数换成库里的万分比，和几家都用的 percentFromTaxRateBp、readTaxRate 是同一套换算，拆开就有两份' },
 ];
 
 const CORE_EXIT = 'modules/core/shared/index.ts';

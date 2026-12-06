@@ -1,1 +1,1 @@
-export { default as SalesPages } from './SalesPages';
+export { salesPagesForApp } from './SalesPages';

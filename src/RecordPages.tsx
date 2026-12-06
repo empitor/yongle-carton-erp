@@ -1,7 +1,8 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, type ComponentProps } from 'react';
 import { ErrorBoundary, PageHeading, type AuthState } from '../modules/core/web/index';
 import { DashboardPage, FlowPage, OperationsPage, SalesPages, TrashPage } from './lazy-pages';
-import type { TrashSelection } from '../modules/lifecycle/web/index';
+
+type TrashSelection = ComponentProps<typeof TrashPage>['selection'];
 
 const salesPages: readonly string[] = ['orders', 'customers', 'products'];
 export const isRecordPage = (page: string) => salesPages.includes(page) || page === 'dashboard' || page === 'trash';

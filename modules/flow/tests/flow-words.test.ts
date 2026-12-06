@@ -3,10 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flowStatusTone } from '../web/FlowDetails.js';
-import { flowForOverview, flowLists, flowStatusChoices, flowStatusText, flowForAssistant, completableTask, taskLeftUnits } from '../shared/index.js';
+import { flowForOverview, flowLists, flowStatusText, flowForAssistant, completableTask, taskLeftUnits } from '../shared/index.js';
 import { flowStatusTone as warehouseTone } from '../web/status-tone.js';
 import { sumByUnit } from '../../core/web/index.js';
-import { actionNotice, previewChangedMessage, savedMessage } from '../web/flow-words.js';
+import { actionNotice, flowStatusChoices, previewChangedMessage, savedMessage } from '../web/flow-words.js';
 import { flowDocumentFor } from '../web/flow-prefill.js';
 import { lookupNeedKey } from '../web/lookups.js';
 

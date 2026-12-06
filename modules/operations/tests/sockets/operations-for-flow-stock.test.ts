@@ -31,7 +31,7 @@ test('成品批次和按产品找成品库存：没有成品库存的产品报 4
     assert.equal(batches.stockItemId, f.finished.id);
     assert.deepEqual(batches.open, []);
     const lone = f.base.product({ name: '虚构没库存的纸箱' });
-    assert.throws(() => operationsForFlow.finishedStockOfProduct(f.store, lone.id), (e: unknown) => (e as { status?: number }).status === 404);
+    assert.throws(() => operationsForFlow.finishedStockOfProduct(f.store, lone.id), (e: unknown) => e instanceof Error && 'status' in e && e.status === 404);
   } finally {
     f.store.close();
   }

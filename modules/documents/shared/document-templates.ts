@@ -101,21 +101,6 @@ export const templateCopyLabels = (t: { kind: DocumentKind; copyLabels?: string 
 /** 这类单据默认的明细列和顺序。 */
 export const defaultTemplateColumns = (kind: DocumentKind): DocumentColumn[] =>
   kind === 'purchase' ? purchaseColumns : deliveryColumns;
-/** 明细列是否就是默认（没自定义过，或者和默认列、顺序完全一样）。 */
-export const templateColumnsAreDefault = (t: { kind: DocumentKind; columns?: DocumentColumn[] }) => {
-  const d = defaultTemplateColumns(t.kind);
-  return !t.columns || (t.columns.length === d.length && t.columns.every((c, i) => c === d[i]));
-};
-/**
- * 明细列恢复默认：去掉自定义列，回到这类单据的默认列和顺序。只动明细列，其他设置原样保留。
- * 去掉而不是复制一份默认数组，保存后和从没改过的模板一样，以后默认列调整也会跟着走。
- */
-export const resetTemplateColumns = <T extends { columns?: DocumentColumn[] }>(
-  t: T,
-): Omit<T, 'columns'> => {
-  const { columns: _removed, ...rest } = t;
-  return rest;
-};
 export const templateIdSchema = z.string().regex(/^(purchase|delivery)-[a-z0-9-]{1,60}$/);
 /** 模板各文字项的长度上限（字）和几项的个数上下限。 */
 const templateLimits = {

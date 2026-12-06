@@ -1,11 +1,13 @@
+import type { ComponentProps } from 'react';
 import { Section, RecordKit } from '../../core/web/index';
-import { deletionImpactView, type DeletionPlanView, type ImpactLine } from './deletion-impact';
+import { deletionImpactView, type ImpactLine } from './deletion-impact';
+import type { LifecycleParts } from './sockets/lifecycle-parts';
 
 /**
  * 删除会一起处理哪些记录：人工删除窗和助手的删除确认卡片共用。plan 是删除预览（impact 清单和选了什么）。
  * 顶部一句按类别汇总；逐条列会删除的、保留只解除关联的；内部关联只说一共几条。怎么排版见 deletion-impact.ts。
  */
-export default function DeletionImpact({ plan }: { plan: DeletionPlanView }) {
+export default function DeletionImpact({ plan }: ComponentProps<LifecycleParts['DeletionImpact']>) {
   const view = deletionImpactView(plan);
   const item = (r: ImpactLine, i: number) => (
     <li key={i}>

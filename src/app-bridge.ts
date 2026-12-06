@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { z } from 'zod';
 import { closeTopLayer } from '../modules/core/web/index';
-import { receiveAppShare } from '../modules/import/web/index';
+import { importForApp } from '../modules/import/web/index';
 import type { createAppSaver } from './app-save';
 
 /*
@@ -89,7 +89,7 @@ function answer(send: Send, saver: Saver, data: unknown) {
   const message = parse(data);
   const back = backMessage.safeParse(message);
   if (back.success) send({ type: 'back-result', id: back.data.id, result: backResult() });
-  else if (!saver.receive(message) && !receiveAppShare(message, send)) console.warn('安卓 App 通道上不认识的消息');
+  else if (!saver.receive(message) && !importForApp.receiveAppShare(message, send)) console.warn('安卓 App 通道上不认识的消息');
 }
 
 type HelloEvent = { data: unknown; source: unknown; ports: readonly MessagePort[] };

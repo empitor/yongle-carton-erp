@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { businessSettingsTab } from '../modules/assistant/shared/index';
-import type { SettingsTab } from '../modules/ai/shared/index';
-import { financeOnlyPageAllowed, pageHref, pageIdOf, superAdminAccount, type PageId } from '../modules/core/shared/index';
+import { financeOnlyPageAllowed, pageHref, pageIdOf, superAdminAccount, type PageId, type PageTab } from '../modules/core/shared/index';
 import { isFinancePage } from '../modules/finance/shared/index';
-import { importServices } from '../modules/import/web/index';
-import { inboxService } from '../modules/inbox/web/index';
+import { importForApp } from '../modules/import/web/index';
+import { inboxForApp } from '../modules/inbox/web/index';
 import { canEditBusiness, listen, pageRefresh, readNotice, type AuthState, type NoticeDetail, type NoticeTone } from '../modules/core/web/index';
 import { setAutoReloadPage } from './app-start';
 
@@ -62,7 +61,7 @@ export const homePage = (financeOnly: boolean): Page => (financeOnly ? 'finance'
 /** 这个账号能不能打开这一页：出纳这类纯财务账号只看财务页面 */
 export const pageAllowed = (page: Page, financeOnly: boolean) => !financeOnly || financeOnlyPageAllowed(page);
 
-const settingsTabs: readonly (readonly [SettingsTab, string])[] = [
+const settingsTabs: readonly (readonly [PageTab<'ai-settings'>, string])[] = [
   ['api', 'API 配置'],
   ['prompts', '提示词'],
   ['templates', '单据模板'],
@@ -119,11 +118,11 @@ export function useNavCounts(actorId: string | undefined, financeOnly: boolean) 
     if (!actorId || financeOnly) return;
     const load = () => {
       // 角标取不到（网断了、服务在重启）就留着上一次的数，下一轮再取，不打扰人
-      importServices.aiFiles
+      importForApp.aiFiles
         .open()
         .then((open) => setImports(open.length))
         .catch(() => {});
-      inboxService
+      inboxForApp.inbox
         .pending(1)
         .then((v) => setInbox(v.total))
         .catch(() => {});

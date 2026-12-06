@@ -5,7 +5,8 @@ import { blankField, headerFields, lineFields, orderDraftSchema, type OrderDraft
 import { workspaceRecord } from '../../../tests/support/import-fixtures.js';
 import { draftOperations, withFieldValue } from '../web/draft-edits.js';
 import { arrivalFlags, canReanalyze, fileCounts, headAction, recognizableOrders } from '../web/page-state.js';
-import { taskPhase, type FileItem } from '../web/fileStatus.js';
+import { taskPhase } from '../web/fileStatus.js';
+import type { FileItem } from '../web/sockets/import-for-app.js';
 import { arrivalEditable, arrivalValue, batchReceiveRows } from '../web/arrival-review.js';
 import { removalNotice, removalPlan } from '../web/workspace-removal.js';
 import { linePrice } from '../../core/shared/index.js';

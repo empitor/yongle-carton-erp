@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { MoreMenu } from '../../core/web/index';
 import { StatusChip } from '../../core/web/index';
-import type { FileItem } from './fileStatus';
+import type { FileItem } from './sockets/import-for-app';
 import { recognitionModes } from '../shared/index';
 import { fileChip, modeLabels, type FileMode } from './fileStatus';
 

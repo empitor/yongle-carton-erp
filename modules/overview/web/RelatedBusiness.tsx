@@ -2,11 +2,11 @@ import { useState, lazy, Suspense } from 'react';
 import { Check } from 'lucide-react';
 import type { FlowKind } from '../../flow/shared/index.js';
 import { FormMessage, Hint, Section, Loading, type BusinessSlotTypes, BusinessSlots } from '../../core/web/index';
-import { SalesParts } from '../../sales/web/index';
+import { salesForOverview } from '../../sales/web/index';
 import { productionHint, productionReasons } from './order-production';
 import { stepSentence } from './step-sentence';
 import { OrderDocs, PurchaseDocs, StockList, orderHasDocs, purchaseHasDocs, type OpenDoc } from './RelatedLists';
-const FlowPage = lazy(() => import('../../flow/web/pages').then((m) => ({ default: m.FlowPage })));
+const FlowPage = lazy(() => import('../../flow/web/pages').then((m) => ({ default: m.flowPages.FlowPage })));
 
 /** 最上面一句“下一步”（为什么是这一步；按钮在详情头部）和要注意的提示 */
 function NextStepSection(o: { plan: BusinessSlotTypes['Related']['plan']; error: string; canEdit: boolean; archived: boolean }) {
@@ -55,7 +55,7 @@ function RelatedSections({ data, open }: { data: BusinessSlotTypes['RelatedData'
       )}
       {order && order.marks.length > 0 && (
         <Section title={'产品唛头 · ' + order.marks.length}>
-          <SalesParts.MarkCards marks={order.marks} />
+          <salesForOverview.MarkCards marks={order.marks} />
         </Section>
       )}
       <StockList stocks={data.stocks} title={order ? '对应成品库存' : '对应原材料库存'} />

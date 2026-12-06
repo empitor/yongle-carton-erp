@@ -3,7 +3,7 @@ import type { PurchaseView, StockItemView, SupplierView } from '../shared/index.
 import type { Order, Product } from '../../sales/shared/index.js';
 import { errorMessage } from '../../core/shared/index';
 import { emit } from '../../core/web/index';
-import { salesApi } from '../../sales/web/index';
+import { readCatalog } from './lookups-api';
 import { PurchaseEditor } from './PurchaseEditor';
 import { StockEditor } from './StockEditor';
 import { MovementDialog } from './MovementDialog';
@@ -47,7 +47,7 @@ function useLookups(
     }
     let active = true;
     setError('');
-    salesApi.readCatalog(['orders', 'products'], { all: superMode })
+    readCatalog(['orders', 'products'], { all: superMode })
       .then(({ orders, products }: Lookups) => {
         if (active) setLookups({ orders, products });
       })

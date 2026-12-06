@@ -1,7 +1,7 @@
 import { FileText, RefreshCw, X } from 'lucide-react';
 import { SelectionBar } from '../../core/web/index';
 import type { UnreadableWorkspace } from '../shared/index';
-import type { FileItem } from './fileStatus';
+import type { FileItem } from './sockets/import-for-app';
 import { fileFailed, fileMode, fileStatus, taskRunning } from './fileStatus';
 import type { PageDialog } from './ImportPageDialogs';
 import type { useChecked } from './useImportPage';

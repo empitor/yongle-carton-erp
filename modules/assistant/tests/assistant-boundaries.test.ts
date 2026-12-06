@@ -133,6 +133,18 @@ test('界限 2 改数据必须人点确认：不管用户怎么说、模型怎�
   }
 });
 
+/** 名单只定走哪条，卡片和执行在工具定义上：登记成出卡片的有卡片和确认后的执行，登记成直接执行的有 run；反过来也一样 */
+function assertDefinitionsMatchLists() {
+  for (const t of toolDefinitions) {
+    const entry = Object.hasOwn(WORKFLOW_WRITES, t.name) ? WORKFLOW_WRITES[t.name] : undefined;
+    const carded = !!entry && !('planned' in entry);
+    assert.equal(!!t.offers?.card, carded, t.name + (carded ? ' 登记成出卡片，定义上却没有卡片' : ' 定义上有卡片却没登记成出卡片'));
+    assert.equal(!!t.confirmed, carded, t.name + (carded ? ' 登记成出卡片，定义上却没有确认后的执行' : ' 定义上有确认后的执行却没登记成出卡片'));
+    const direct = Object.hasOwn(WORKFLOW_DIRECT, t.name);
+    assert.equal(!!t.offers?.run, direct, t.name + (direct ? ' 登记成直接执行，定义上却没有 run' : ' 定义上有 run 却没登记成直接执行'));
+  }
+}
+
 test('界限 2 哪些工具算写入由固定的表决定：流程类工具要么登记成写入（出卡片），要么登记成直接执行并写明原因；业务类全部出卡片；生产代码不开自动确认', () => {
   const registry = new AssistantToolRegistry(new Store(':memory:'));
   const f = assistantFixture();
@@ -159,14 +171,7 @@ test('界限 2 哪些工具算写入由固定的表决定：流程类工具要�
     }
     // 名单只定走哪条，卡片和执行在工具定义上：登记成出卡片的有卡片和确认后的执行，登记成直接执行的有 run；
     // 反过来，定义上有卡片、确认后执行、直接执行的也都登记了（没登记的执行不到，留着就是死代码）
-    for (const t of toolDefinitions) {
-      const entry = Object.hasOwn(WORKFLOW_WRITES, t.name) ? WORKFLOW_WRITES[t.name] : undefined;
-      const carded = !!entry && !('planned' in entry);
-      assert.equal(!!t.offers?.card, carded, t.name + (carded ? ' 登记成出卡片，定义上却没有卡片' : ' 定义上有卡片却没登记成出卡片'));
-      assert.equal(!!t.confirmed, carded, t.name + (carded ? ' 登记成出卡片，定义上却没有确认后的执行' : ' 定义上有确认后的执行却没登记成出卡片'));
-      const direct = Object.hasOwn(WORKFLOW_DIRECT, t.name);
-      assert.equal(!!t.offers?.run, direct, t.name + (direct ? ' 登记成直接执行，定义上却没有 run' : ' 定义上有 run 却没登记成直接执行'));
-    }
+    assertDefinitionsMatchLists();
     for (const name of [...Object.keys(WORKFLOW_WRITES), ...Object.keys(WORKFLOW_DIRECT)]) assert.equal(kinds.get(name), 'workflow', name + ' 不是流程类工具');
     // 直接执行又会改东西的流程类命令只有这几种，各自在登记表里写明了原因；长期记忆是用户定的（照一般 AI 助手的做法自己记）。新加的要先想清楚再加进这里
     assert.deepEqual(

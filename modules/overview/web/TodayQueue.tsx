@@ -6,12 +6,12 @@ import type { FlowDocView } from '../../flow/shared/index.js';
 import type { NextStep } from '../shared/index.js';
 import type { Order } from '../../sales/shared/index.js';
 import { yuan, notify, beijingTime, canEditBusiness, useAuthState, useAction, ConfirmDialog, Facts, emit, FormMessage, Loading, type AuthState, type BusinessSlotTypes, BusinessSlots } from '../../core/web/index';
-import { OperationsParts } from '../../operations/web/index';
+import { operationsParts } from '../../operations/web/index';
 import TodaySide from './TodaySide';
 import TodayRow from './TodayRow';
 import { todayGroups, TODAY_SHOWN, type TodayRowData } from './today-groups';
-import { salesApi } from '../../sales/web/index';
-import { flowApi } from '../../flow/web/index';
+import { salesForOverview } from '../../sales/web/index';
+import { flowDocuments } from '../../flow/web/index';
 import { useTodayData } from './useTodayData';
 
 type TodayGroup = ReturnType<typeof todayGroups>[number];
@@ -70,7 +70,7 @@ function ConfirmOrderDialog({ order, close }: { order: Order; close: () => void 
       note="确认后才能安排生产和送货。"
       onConfirm={() =>
         void confirm.run(async () => {
-          await salesApi.changeOrderStatus(order, 'confirm');
+          await salesForOverview.changeOrderStatus(order, 'confirm');
           notify('订单 ' + order.number + ' 已确认。');
           close();
           emit('erp-business-changed');
@@ -123,7 +123,7 @@ function useTodayActions(canEdit: boolean, reload: () => void) {
    */
   const openStep = (orderId: number, step: { kind: NextStep['kind']; params?: Record<string, string> }) => {
     setActionError('');
-    const next = salesApi.orderStepDialog(orderId, step);
+    const next = salesForOverview.orderStepDialog(orderId, step);
     if (next) setDialog(next);
     else location.hash = pageHref('orders', { order: orderId });
   };
@@ -131,7 +131,7 @@ function useTodayActions(canEdit: boolean, reload: () => void) {
     setResolving(row.key);
     setActionError('');
     try {
-      setExporting(await flowApi.readFlow(id));
+      setExporting(await flowDocuments.readFlow(id));
     } catch (e) {
       setActionError(errorMessage(e));
     } finally {
@@ -150,8 +150,8 @@ function useTodayActions(canEdit: boolean, reload: () => void) {
         </a>
       );
     if (!canEdit) return undefined;
-    if (a.kind === 'orderSheet') return <OperationsParts.OrderBatchButton purchaseIds={[a.purchaseId]} label={a.label} />;
-    if (a.kind === 'receive') return <OperationsParts.BatchReceiveButton purchaseId={a.purchaseId} primary={false} />;
+    if (a.kind === 'orderSheet') return <operationsParts.OrderBatchButton purchaseIds={[a.purchaseId]} label={a.label} />;
+    if (a.kind === 'receive') return <operationsParts.BatchReceiveButton purchaseId={a.purchaseId} primary={false} />;
     const run = () => {
       if (a.kind === 'confirm') setConfirming(a.order);
       else if (a.kind === 'step') openStep(a.orderId, a.step);

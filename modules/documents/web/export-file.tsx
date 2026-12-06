@@ -1,13 +1,10 @@
 // 导出文件的下载和预览：导出窗口和订货单窗口共用（拆出来，两个窗口就不用互相引用）
 import { useEffect, useRef, useState } from 'react';
-import type { DocumentExportStatus } from '../shared/index';
 import { errorMessage } from '../../core/shared/index';
 import { completeExport, downloadExportFile } from './document-api';
 import { FormMessage } from '../../core/web/index';
 import { emit, useSaveFile, type FileSaver } from '../../core/web/index';
-
-/** 一份导出好的文件：下载地址、校验值、文件名、导出编号，交付后改不改状态 */
-type ExportedFile = Pick<DocumentExportStatus, 'url' | 'sha256' | 'filename' | 'exportId' | 'markOrdered' | 'markShipped'>;
+import type { ExportedFile } from './sockets/documents-web-for-assistant';
 /** 文件存好后单据状态怎么变（浏览器下载、安卓 App 存进手机“下载”都说得通）：导出窗、订货单窗、文件卡片共用 */
 export const afterSaved = {
   ordered: '文件存好后变成待到货',

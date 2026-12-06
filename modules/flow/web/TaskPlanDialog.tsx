@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { ManagementDialog, RowDelete, Loading } from '../../core/web/index';
 import { EditorFooter, FormMessage, FormSection } from '../../core/web/index';
 import { finishedAvailable, type ProductionPlanGroup } from '../shared/index.js';
 import { FINISHED_UNIT, quantityString, today } from '../../core/shared/index';
 import { usePlanSource, usePlanSubmit, type PlanRow, type RowEdit } from './useTaskPlan';
+import type { FlowPages } from './sockets/flow-pages';
 
 type Group = ProductionPlanGroup;
 
@@ -20,13 +21,7 @@ export default function TaskPlanDialog({
   products,
   close,
   done,
-}: {
-  orderIds?: number[];
-  /** 从产品发起（勾选的产品行或产品详情） */
-  products?: { id: number; name: string }[];
-  close: () => void;
-  done: (message: string) => void;
-}) {
+}: ComponentProps<FlowPages['TaskPlan']>) {
   const productMode = !orderIds.length;
   const { source: state, error: loadError } = usePlanSource(orderIds);
   // 按产品排的：这次排哪几种（页头进来是空的，自己加）

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { attachmentLimitMb, attachmentLimits, attachmentSizeMessage } from '../shared/index';
-import { errorMessage } from '../../core/shared/index';
+import { MINUTE_MS, errorMessage } from '../../core/shared/index';
 import { attachmentAccept, attachmentSlots, type AttachmentSlot } from './attachment-slots';
 import { readAuthState } from '../../core/web/index';
 import { cancelAttachmentUpload, deleteAttachment, uploadAttachment } from './assistant-api';
@@ -9,7 +9,7 @@ import type { ChatThread } from './thread-view';
 import { uploadQueue, type UploadJob } from './attachment-queue';
 
 /** 一份附件最多传多久（超时的提示里写的“60秒”就是它） */
-const UPLOAD_TIMEOUT_MS = 60_000;
+const UPLOAD_TIMEOUT_MS = MINUTE_MS;
 
 /** 待发附件的格子，和传附件要记住的：哪个账号、能停下的请求 */
 function useSlotList(userId: string | undefined) {

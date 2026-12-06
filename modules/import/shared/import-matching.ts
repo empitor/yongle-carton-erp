@@ -1,6 +1,6 @@
 import {
   type Customer, type Product, normalizeDimensionUnit, normalizedDimensions, productsForCustomer,
-  salesDimensions, salesForImport,
+  salesDimensions,
 } from '../../sales/shared/index.js';
 import type { ImportMapping, MappingInvalidations } from './import-mapping.js';
 import type { OrderDraft } from './order-draft.js';
@@ -415,14 +415,3 @@ export function invalidateImportMapping(
     }
   return { mapping: next, invalidated };
 }
-export const productCandidateDetails = (p: Product) =>
-  [
-    p.name,
-    salesForImport.formatDimensions(p),
-    p.customerProductCode && '料号 ' + p.customerProductCode,
-    p.material && '材质 ' + p.material,
-    p.flute && '楞型 ' + p.flute,
-    p.requirements,
-  ]
-    .filter(Boolean)
-    .join(' · ');

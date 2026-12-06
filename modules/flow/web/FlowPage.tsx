@@ -15,6 +15,7 @@ import { usePagedSteps } from './detail-follow';
 import { useFlowDesk, type FlowDesk } from './useFlowDesk';
 import { useFlowLaunch } from './useFlowLaunch';
 import { flowScopeHref, useFlowList, type FlowScope } from './useFlowList';
+import type { FlowPageProps } from './sockets/flow-pages';
 
 // 安排生产只有这一个窗口，点了才加载
 const TaskPlanDialog = lazy(() => import('./TaskPlanDialog'));
@@ -32,30 +33,7 @@ export default function FlowPage({
   dialogOnly = false,
   launch,
   onClose,
-}: {
-  mode: FlowKind;
-  recycle?: boolean;
-  /** 嵌在别的页面里：不显示页头 */
-  embedded?: boolean;
-  dialogOnly?: boolean;
-  launch?: {
-    order?: string;
-    product?: string;
-    stock?: string;
-    doc?: string;
-    plannedDate?: string;
-    /** 和 doc 一起：打开编辑窗 */
-    edit?: string;
-    /** 和 doc 一起：核对入库 / 不导出直接出库 */
-    review?: string;
-    lines?: string;
-    /** 完工：带着这张任务打开登记完工窗口 */
-    task?: string;
-    /** 和 doc 一起：送货单直接打开导出窗 */
-    export?: string;
-  };
-  onClose?: () => void;
-}) {
+}: FlowPageProps) {
   const list = useFlowList({ mode, recycle, dialogOnly });
   const { kind, rows, archived, showBoard, selected, setSelected } = list;
   const [notice, setNotice] = useState('');

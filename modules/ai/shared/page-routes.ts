@@ -1,7 +1,6 @@
 import { pageRegistry } from '../../core/shared/index.js';
 
 const settingsTabIds = ['api', 'prompts', 'templates', 'channels', 'tools'] as const;
-export type SettingsTab = (typeof settingsTabIds)[number];
 
 const { flag, text, oneOf } = pageRegistry.params;
 const readSettings = (p: URLSearchParams) => ({

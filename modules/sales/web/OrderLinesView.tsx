@@ -2,21 +2,12 @@ import { plainPrice, precisionTotal, priceFromCents } from '../../core/shared/in
 import { effectiveOrder, type TrackedOrder, nestByFamily, salesTaxRead } from '../shared/index.js';
 import { displayAmount } from '../../core/shared/index';
 import { finishedUnit } from '../../core/shared/index';
+import type { LineExtra } from './sockets/sales-parts';
 
 /** 订单明细在详情、编辑窗、导出里都叫这个名字。 */
 export const ORDER_LINES_TITLE = '订单明细';
 
 type OrderLine = TrackedOrder['lines'][number];
-/** 产品名下面那行小字要的几项（订单明细、导入核对的明细都有，可能空着） */
-type LineExtra = {
-  specification?: string | null;
-  customerProductCode?: string | null;
-  notes?: string | null;
-  deliveryDate?: string | null;
-  taxRate?: number | null;
-  taxMode?: string | null;
-  taxText?: string | null;
-};
 /** 只看的一行明细：产品名和数量一定有，别的按订单读出来的明细，可能没有（没算发货的、只带分的单价） */
 type ShownLine = Partial<OrderLine> & Pick<OrderLine, 'productName' | 'quantity'>;
 

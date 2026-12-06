@@ -26,7 +26,7 @@ import {
   scheduleSchema,
 } from './flow-doc-plans.js';
 import { toolKit } from '../../../core/server/index.js';
-const { fail, idAndInput, positive } = toolKit;
+const { fail, idAndInput, planInput, positive } = toolKit;
 type ToolPlan = toolKit.ToolPlan;
 
 /** 成品批次：库存品和产品二选一 */
@@ -108,7 +108,7 @@ export const flowDocTools = [
     {
       build: buildProductionCompletion,
       commit: (ctx, plan, actor) =>
-        new ProductionCompletion(ctx.store, { requireFacts: true }).execute(z.object({ input: z.unknown() }).parse(plan.args).input, actor),
+        new ProductionCompletion(ctx.store, { requireFacts: true }).execute(z.object({ input: planInput }).parse(plan.args).input, actor),
       stamp: (ctx) => {
         const flow = flowOf(ctx);
         return {

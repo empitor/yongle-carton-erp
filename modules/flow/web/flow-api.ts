@@ -1,5 +1,5 @@
 import type { FlowApi, FlowPreview, flowUndoActions, FlowKind } from '../shared/index.js';
-import type { LifecycleAction } from '../../lifecycle/web/index';
+import type { lifecycleParts } from '../../lifecycle/web/index';
 import { call } from '../../core/web/index';
 import { PREVIEW_CHANGED_CODE } from '../../core/shared/index';
 import { previewChangedMessage } from './flow-words';
@@ -74,6 +74,8 @@ export const undoFlow = (
 ) => flow(`POST /flow/:id/${action}`, { params: { id }, body });
 
 /** 批量归档、恢复（每张单独办，逐张回成没成）：和档案同一个样子、同一套说法（modules/lifecycle/web/lifecycle.ts 的 lifecycleOutcome） */
+type LifecycleAction = Parameters<(typeof lifecycleParts)['lifecycleOutcome']>[0];
+
 export const archiveFlows = (action: LifecycleAction, rows: readonly { id: number; version: number }[]) =>
   flow('POST /flow/batch', {
     body: { action, acknowledged: true, items: rows.map((r) => ({ id: r.id, version: r.version })) },

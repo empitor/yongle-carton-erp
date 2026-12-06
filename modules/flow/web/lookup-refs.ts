@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { FlowDocView } from '../shared/index.js';
 import { RecordKit, useLoad } from '../../core/web/index';
-import { salesApi } from '../../sales/web/index';
-import { operationsApi } from '../../operations/web/index';
+import { salesCatalogReads } from '../../sales/web/index';
+import { operationsCatalogReads } from '../../operations/web/index';
 import { readFlow, readFlowCatalog } from './flow-api';
 import type { DeskData } from './lookups-api';
 
@@ -56,8 +56,8 @@ const isProduction = (d: FlowDocView): d is FlowDocView<'production'> => d.kind 
 /** 按编号一张一张读（单据挂着的只有几张），完工记录按任务读；读不到的照常报错，不当作没挂 */
 export async function readRefs(r: RefIds): Promise<RefLists> {
   const [orders, purchases, tasks, productions] = await Promise.all([
-    Promise.all(r.orders.map((id) => salesApi.readRecord('orders', id))),
-    Promise.all(r.purchases.map((id) => operationsApi.readPurchase(id))),
+    Promise.all(r.orders.map((id) => salesCatalogReads.readOrder(id))),
+    Promise.all(r.purchases.map((id) => operationsCatalogReads.readPurchase(id))),
     Promise.all(r.tasks.map(readFlow)),
     Promise.all(r.productions.map((task) => readFlowCatalog({ kind: 'production', task }))),
   ]);
@@ -103,7 +103,7 @@ export function useOrderSearch(customerId: number | null) {
   const [text, setText] = useState('');
   const q = text.trim();
   const found = useFound(customerId !== null && q ? { customerId, q } : null, (where) =>
-    salesApi.findOrders({ ...where, limit: SEARCH_LIMIT }),
+    salesCatalogReads.findOrders({ ...where, limit: SEARCH_LIMIT }),
   );
   return { text, setText, ...found };
 }
@@ -123,7 +123,7 @@ export function usePurchaseSearch(supplierId: number | null) {
   const [text, setText] = useState('');
   const number = text.trim();
   const found = useFound(supplierId !== null && number ? { supplierId, number } : null, (where) =>
-    operationsApi.findPurchases({ ...where, limit: SEARCH_LIMIT }),
+    operationsCatalogReads.findPurchases({ ...where, limit: SEARCH_LIMIT }),
   );
   return { text, setText, ...found };
 }

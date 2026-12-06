@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { EditorFooter, FormField, FormMessage, FormSection, Hint, ManagementDialog } from '../../core/web/index';
 import { flowDocNames } from '../shared/index.js';
 import CorrectionImpact from './CorrectionImpact';
-import { correctLabel, type CorrectableKind } from './flow-words';
+import { correctLabel } from './flow-words';
+import type { CorrectableKind } from './sockets/flow-documents';
 import type { Correction } from './useCorrection';
 
 /**

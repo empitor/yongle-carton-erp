@@ -1,10 +1,21 @@
 import type { FlowKind } from '../shared/index.js';
 import { flowDocNames, flowNames } from '../shared/index.js';
+import type { CorrectableKind } from './sockets/flow-documents';
 
 /**
  * 单据（生产任务、完工、到货、送货）给人看的固定说法：单据页、仓库页、各处弹出的单据窗口共用这一份，
  * 改一句话只改这里。
  */
+
+/**
+ * 单据页、到货送货页“筛选”里状态下拉的选项：全站的状态叫法（flowStatusText），服务端按它比（matchesFlowStatus）。
+ */
+export const flowStatusChoices: Record<FlowKind, string[]> = {
+  task: ['待生产', '生产中', '已完工', '已取消', '已撤销'],
+  production: ['待入库', '已入库', '已更正', '已取消', '已撤销'],
+  arrival: ['待入库', '已入库', '已更正', '已取消', '已撤销'],
+  delivery: ['待送货', '送货中', '已送达', '已更正', '已取消', '已撤销'],
+};
 
 /** 单据的叫法：详情头部的小字、窗口标题都用它。 */
 export const docName = (d: { kind: FlowKind }) => flowNames[d.kind];
@@ -58,7 +69,6 @@ export const previewChangedMessage =
   '核对的时候单据、库存或关联档案有变化，下面已经换成最新的核对内容，请再看一遍再确认。';
 
 /** 已生效以后能更正、能编辑说明的三种单据（叫法用 shared 词表的 flowDocNames） */
-export type CorrectableKind = 'arrival' | 'delivery' | 'production';
 export const isCorrectable = (kind: unknown): kind is CorrectableKind =>
   kind === 'arrival' || kind === 'delivery' || kind === 'production';
 /** 更正已生效的单据：按钮、窗口标题都叫这个（改数量这类，撤销原单、另出一张替代单） */

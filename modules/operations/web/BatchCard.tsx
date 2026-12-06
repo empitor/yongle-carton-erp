@@ -1,4 +1,4 @@
-import { Suspense, useState, type ReactNode } from 'react';
+import { Suspense, useState, type ComponentProps, type ReactNode } from 'react';
 import OrderSheetRow from './OrderSheetRow';
 import { ManagementDialog, notify, useAction, useBusinessRevision, useLoad, BusinessSlots } from '../../core/web/index';
 import { canEditBusiness, useAuthState } from '../../core/web/index';
@@ -7,7 +7,8 @@ import { Section, StatusChip } from '../../core/web/index';
 import type { OrderBatchView } from '../shared/index.js';
 import { quantityString } from '../../core/shared/index';
 import { batchOfPurchase, scheduleOrderBatch } from './order-batch-api';
-import { rowDrafts, scheduleBody, scheduleProblem, type RowDrafts } from './BatchSchedule';
+import { rowDrafts, scheduleBody, scheduleProblem } from './BatchSchedule';
+import type { OperationsParts, RowDrafts } from './sockets/operations-parts';
 // 两个窗口点了按钮才打开，按需加载（别处也都是 lazy 引用，这里静态引用会把它们拉进主包）
 
 const stateTone = (state: OrderBatchView['progress']['state']) =>
@@ -176,11 +177,7 @@ export function OrderBatchButton({
   purchaseIds,
   primary,
   label = '导出订货单',
-}: {
-  purchaseIds: number[];
-  primary?: boolean;
-  label?: string;
-}) {
+}: ComponentProps<OperationsParts['OrderBatchButton']>) {
   return (
     <DialogButton
       label={label}
@@ -196,12 +193,7 @@ export function BatchReceiveButton({
   batchId,
   primary = true,
   label = '登记到货',
-}: {
-  purchaseId?: number;
-  batchId?: number;
-  primary?: boolean;
-  label?: string;
-}) {
+}: ComponentProps<OperationsParts['BatchReceiveButton']>) {
   return (
     <DialogButton
       label={label}

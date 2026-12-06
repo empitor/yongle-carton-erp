@@ -1,8 +1,8 @@
 import { orderDisplayStatus, salesSearch } from '../modules/sales/shared/index.js';
 import { purchaseDisplay } from '../modules/operations/shared/index.js';
 import { readCatalog } from '../modules/core/web/index';
-import { salesCatalog } from '../modules/sales/web/index';
-import { operationsCatalog } from '../modules/operations/web/index';
+import { salesCatalogReads } from '../modules/sales/web/index';
+import { operationsCatalogReads } from '../modules/operations/web/index';
 import { pageHref, pageTitle } from '../modules/core/shared/index';
 
 /** 顶栏搜索（CommandPalette）里的一条：分组、标题、提示、去哪、能搜的字 */
@@ -10,7 +10,7 @@ export type PaletteItem = { group: string; label: string; hint?: string; target:
 
 /** 搜索面板要读的几份档案 */
 const searched = ['orders', 'customers', 'products', 'purchases', 'suppliers'] as const;
-const searchReaders = { ...salesCatalog, ...operationsCatalog };
+const searchReaders = { ...salesCatalogReads.catalog, ...operationsCatalogReads.catalog };
 export const readSearchCatalog = () => readCatalog(searchReaders, searched);
 type Searched = Awaited<ReturnType<typeof readSearchCatalog>>;
 

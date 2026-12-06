@@ -1,4 +1,3 @@
-import { safeUnits } from '../../core/shared/index.js';
 import {
   type Customer, deliverableOrder, salesForFlow, type CustomerSite,
 } from '../../sales/shared/index.js';
@@ -135,17 +134,3 @@ function keptFor(original: (StoredDestination & { customerId: number | null }) |
 }
 
 export const deliverySites = { snapshot, changeCustomer, kept, keptFor };
-
-/** 超过订单还没发的数量（扣掉已经排在别的待送货单上的）的行：要写原因。数量可以是人在窗口里改过的 */
-export function overOrderLines<L extends Pick<PlanLine, 'orderId' | 'orderLineId' | 'quantity'>>(
-  lines: L[],
-  orders: OrderFacts[],
-  pending: Map<number, number>,
-) {
-  const byId = new Map(orders.map((o) => [o.id, o]));
-  return lines.filter((l) => {
-    const line = byId.get(l.orderId)?.lines.find((x) => x.id === l.orderLineId);
-    const left = (line ? safeUnits(line.remainingQuantity) : 0) - (pending.get(l.orderLineId) || 0);
-    return safeUnits(l.quantity) > left;
-  });
-}

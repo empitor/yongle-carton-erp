@@ -1,8 +1,10 @@
+import type { ComponentProps } from 'react';
 import { pageHref, fieldRegistry } from '../../core/shared/index';
 import { Section, StatusChip, yuan } from '../../core/web/index';
 import { useFinPerms, useFinRead, type FinData } from './fin-api';
 import { FinStatusChip, RedInk } from './status';
 import { reversalStateName } from './labels';
+import type { FinanceRelatedForApp } from './sockets/finance-related-for-app';
 
 /** 一张单据的一条财务记录：财务事件，和它挂的往来、已收付、冲销关系 */
 type RelatedRow = FinData<'GET /finance/related/:kind/:id'>['rows'][number];
@@ -28,10 +30,7 @@ const shownStatuses = new Set([
 export default function FinanceRelated({
   kind,
   id,
-}: {
-  kind: 'orders' | 'delivery' | 'arrival';
-  id: number;
-}) {
+}: ComponentProps<FinanceRelatedForApp['FinanceRelated']>) {
   const payable = kind === 'arrival';
   const can = useFinPerms().view;
   // 详情开着时确认、冲销了单据，财务这一段跟着重读（useFinRead 自己听业务数据变了）

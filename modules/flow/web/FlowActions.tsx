@@ -1,8 +1,12 @@
-import { pageHref } from '../../core/shared/index';
+import { pageHref, quantityUnits } from '../../core/shared/index';
 import { ActionBar, type RecordAction } from '../../core/web/index';
-import { allWaitingReview } from '../shared/index.js';
+import { completableTask } from '../shared/index.js';
 import { cancelLabel, correctLabel, isCorrectable, undoLabel } from './flow-words';
 import type { FlowAsk } from './flow-desk-actions';
+
+/** 生产任务剩下的数量都已登记成待入库：下一步是核对入库，不是再登记完工（能不能登记完工见 modules/flow/shared/task-progress.ts） */
+export const allWaitingReview = (t: Parameters<typeof completableTask>[0]) =>
+  quantityUnits(String(t.pendingCompleted || '0')) > 0 && !completableTask(t);
 
 type ActionBase = { id: number; status: string; archived?: boolean; replacedBy?: number; [field: string]: unknown };
 /** 操作条按单据的这些字段定有哪些按钮（单据的其余字段原样交给办理的函数） */

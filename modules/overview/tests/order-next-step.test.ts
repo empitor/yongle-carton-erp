@@ -1,11 +1,10 @@
-// 订单和采购单的“下一步”（modules/overview/shared/order-next-step.ts）、履约链（order-chain.ts）、订料预填（modules/operations/web/purchase-seed.ts）：
+// 订单和采购单的“下一步”（modules/overview/shared/order-next-step.ts）、订料预填（modules/operations/web/purchase-seed.ts）：
 // 只按已有单据和库存判断。前面是纯函数，后面几条按真实单据算（待送货单占的数量）。全部是虚构数据。
 import { trackedOrder } from '../../sales/tests/sales-support-fixture.js';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { orderNextSteps } from '../shared/index.js';
-import { orderChain } from '../../sales/shared/index.js';
 import { purchaseNextSteps } from '../../operations/shared/index.js';
 import { planOrderDelivery, pendingByOrderLine, flowForAssistant } from '../../flow/shared/index.js';
 import { relatedBusiness } from '../server/related-business.js';
@@ -128,19 +127,6 @@ test('多产品订单里，已经做好且库存够的产品不再提醒排产',
   });
   assert.equal(next.steps.some((s) => s.kind === 'schedule'), false, 'A 已做好够发，B 还在做');
   assert.ok(next.steps.some((s) => s.kind === 'delivery'));
-});
-
-test('履约链按事实表达进度，逾期标在卡住的环节，没有依据的环节不算完成', () => {
-  const states = (o: Parameters<typeof orderChain>[0]) => Object.fromEntries(orderChain(o, '2026-11-05').map((n) => [n.key, n.state]));
-  assert.deepEqual(states({ status: '待确认', deliveryDate: '2026-01-01' }), { order: 'active', material: 'na', production: 'todo', delivery: 'todo' });
-  assert.equal(states({ status: '已确认', deliveryDate: '2026-12-01' }).production, 'todo');
-  assert.equal(states({ status: '已确认', deliveryDate: '2026-11-01' }).production, 'blocked');
-  assert.equal(states({ status: '生产中', deliveryDate: '2026-12-01' }).production, 'active');
-  const shipping = states({ status: '待发货', deliveryDate: '2026-11-01', shippingProgress: '部分发货' });
-  assert.deepEqual([shipping.production, shipping.delivery], ['done', 'blocked']);
-  assert.equal(states({ status: '已发货', deliveryDate: '2026-11-01', shippingProgress: '已发完' }).delivery, 'done');
-  assert.equal(states({ status: '已取消', deliveryDate: '2026-11-01' }).production, 'na');
-  assert.equal(states({ status: '已确认', deliveryDate: '2026-12-01', materialProgress: 'partial' }).material, 'active');
 });
 
 test('批量安排送货、安排生产扣掉已经排在待送货单上的数量，和单张下一步一致', () => {

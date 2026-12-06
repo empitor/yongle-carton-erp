@@ -1,14 +1,14 @@
 import { isFlowKind } from '../../flow/shared/index.js';
 import type { ComponentProps } from 'react';
-import { FlowDialogs, flowApi } from '../../flow/web/index';
-import { OperationsParts } from '../../operations/web/index';
+import { flowDocuments, flowParts } from '../../flow/web/index';
+import { operationsParts } from '../../operations/web/index';
 import { BusinessSlots } from '../../core/web/index';
 import { businessRows, isManagedModule, textOf, type ListedRecord, type ManagedModule, type ManagedRecord } from './record-types';
 
 /** 已生效的到货、送货、完工单“编辑”窗口要的内容；更正哪种单据；出入库 / 盘点窗口要的库存品 */
-type InfoDoc = ComponentProps<typeof FlowDialogs.DocumentInfoDialog>['doc'];
-type CorrectableKind = ComponentProps<typeof FlowDialogs.CorrectionDialog>['kind'];
-type MoveItem = ComponentProps<typeof OperationsParts.MovementDialog>['item'];
+type InfoDoc = ComponentProps<typeof flowParts.DocumentInfoDialog>['doc'];
+type CorrectableKind = ComponentProps<typeof flowParts.CorrectionDialog>['kind'];
+type MoveItem = ComponentProps<typeof operationsParts.MovementDialog>['item'];
 /**
  * 数据管理里和业务页面打开同一个窗口的几样：删除业务记录（先看影响清单）、已生效的到货、送货、完工单的“编辑”
  * （只改说明）和“更正××单”（改数量这类）、库存品的“出入库 / 盘点”。
@@ -21,7 +21,7 @@ export type Linked =
 
 /** 已生效、没被更正替代的到货、送货、完工单：编辑只改说明，改数量用更正 */
 const effective = (module: string, r: ListedRecord) =>
-  flowApi.isCorrectable(module) && r.record.status === 'confirmed' && !r.record.replacedBy && !r.record.archived;
+  flowDocuments.isCorrectable(module) && r.record.status === 'confirmed' && !r.record.replacedBy && !r.record.archived;
 /** 已撤销、已取消、已被更正替代的单据不能再改，不出“编辑” */
 export const editable = (module: string, r: ListedRecord) =>
   !isFlowKind(module) ||
@@ -38,7 +38,7 @@ const moveItem = (record: ManagedRecord): MoveItem => ({
 });
 /** 这一行的“编辑”打开哪个窗口：已生效的到货、送货、完工单只改说明；null 是数据管理自己的编辑窗 */
 export const linkedEdit = (module: string, r: ListedRecord): Linked | null =>
-  flowApi.isCorrectable(module) && r.input && effective(module, r)
+  flowDocuments.isCorrectable(module) && r.input && effective(module, r)
     ? {
         kind: 'info',
         doc: { ...r.record, kind: module, number: textOf(r.record.number), date: textOf(r.record.date) },
@@ -52,8 +52,8 @@ export const linkedDelete = (module: string, rows: readonly ListedRecord[]): Lin
   isManagedModule(module) ? { kind: 'delete', module, rows: businessRows(rows).map((r) => r.record) } : null;
 /** 这一行“更多”里另有的窗口：已生效单据的更正、没归档的库存品的出入库 / 盘点 */
 export const linkedExtra = (module: string, r: ListedRecord): { label: string; linked: Linked }[] =>
-  flowApi.isCorrectable(module) && r.input && effective(module, r)
-    ? [{ label: flowApi.correctLabel(module), linked: { kind: 'correct', module, id: r.record.id } }]
+  flowDocuments.isCorrectable(module) && r.input && effective(module, r)
+    ? [{ label: flowDocuments.correctLabel(module), linked: { kind: 'correct', module, id: r.record.id } }]
     : module === 'stock_items' && r.input && !r.record.archived
       ? [{ label: '出入库 / 盘点', linked: { kind: 'move', item: moveItem(r.record) } }]
       : [];
@@ -77,15 +77,15 @@ export default function LinkedDialogs({
       return <BusinessSlots.DeleteRecords module={linked.module} rows={linked.rows} close={close} done={done} />;
     case 'info':
       return (
-        <FlowDialogs.DocumentInfoDialog
+        <flowParts.DocumentInfoDialog
           doc={linked.doc}
           close={close}
-          saved={(result) => done(flowApi.infoSavedMessage(linked.doc.kind, result))}
+          saved={(result) => done(flowDocuments.infoSavedMessage(linked.doc.kind, result))}
         />
       );
     case 'correct':
-      return <FlowDialogs.CorrectionDialog id={linked.id} kind={linked.module} close={close} done={(result) => done(result.summary)} />;
+      return <flowParts.CorrectionDialog id={linked.id} kind={linked.module} close={close} done={(result) => done(result.summary)} />;
     case 'move':
-      return <OperationsParts.MovementDialog item={linked.item} close={close} saved={() => done('库存变动已登记，流水已保存。')} />;
+      return <operationsParts.MovementDialog item={linked.item} close={close} saved={() => done('库存变动已登记，流水已保存。')} />;
   }
 }

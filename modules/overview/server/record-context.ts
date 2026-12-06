@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   AppError, parseStoredJson, registries, requireSignedIn, type Actor, type Store,
 } from '../../core/server/index.js';
-import { auditSourceNames, financeOnlyAccount } from '../../core/shared/index.js';
+import { financeOnlyAccount, type AuditSource } from '../../core/shared/index.js';
 import { businessRecords } from '../../lifecycle/server/index.js';
 import { flowKinds, isFlowKind, recordKinds } from '../../flow/shared/index.js';
 import { flowReads, FlowService } from '../../flow/server/index.js';
@@ -17,6 +17,13 @@ const RECORD_HISTORY_LIMIT = 50;
 /** 审计内容是写进去时 JSON.stringify 的，读出来一定是 JSON 值 */
 const auditDetail = z.json();
 const plainObject = z.record(z.string(), auditDetail);
+/** 审计来源在修改历史里的叫法（界面和助手看到的都是这几个字） */
+const auditSourceNames: Record<AuditSource, string> = {
+  page: '页面',
+  assistant: '助手',
+  'data-management': '数据管理',
+  system: '系统',
+};
 
 /** 审计的一行整理成修改历史的一条（记录上的修改历史和按人按时间查共用）。 */
 function historyEntry(r: ReturnType<typeof registries.auditHistory.forRecord>[number]) {

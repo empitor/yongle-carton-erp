@@ -1,6 +1,6 @@
 import { pageParams } from '../../core/shared/index';
 import { type BusinessRecordProps, type RecordListDefinition, RecordKit } from '../../core/web/index';
-import { LifecycleParts } from '../../lifecycle/web/index';
+import { lifecycleParts } from '../../lifecycle/web/index';
 import { customerBulk, orderBulk, productBulk, type SalesDialog } from './BulkActions';
 import { orderHead, productHead, OrderCells, ProductCells } from './record-columns';
 import RecordPanel from './RecordPanel';
@@ -53,7 +53,7 @@ export default function KindRecords<K extends ListKind>({ kind, lists, edit, ...
   return (
     <RecordKit.BusinessRecords {...rest} entity={kind} definition={definitions[kind]} rows={rowsOf[kind](lists)}
       edit={(value) => edit(editorOf[kind](value))}
-      useFamily={useFamily} useLifecycle={LifecycleParts.useRecordLifecycle}
+      useFamily={useFamily} useLifecycle={lifecycleParts.useRecordLifecycle}
     />
   );
 }

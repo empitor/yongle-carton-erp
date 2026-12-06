@@ -2,8 +2,8 @@ import { rows } from '../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Customer, Order, OrderInput, Product } from '../shared/index.js';
 import {
-  FINISHED_UNIT, clearRecognizedTaxText, finishedUnit, finishedUnitMessage, legacyCents, percentFromTaxRateBp,
-  precisionTotal, priceFromE4, priceToE4, taxRateToBp,
+  FINISHED_UNIT, finishedUnit, finishedUnitMessage, legacyCents, percentFromTaxRateBp,
+  precisionTotal, priceFromE4, priceToE4, taxRateToBp, taxTextHelpers,
 } from '../../core/shared/index.js';
 import { orderSchema, productCustomerIssue, salesForDataManagement, totalCost } from '../shared/index.js';
 import { z } from 'zod';
@@ -93,6 +93,11 @@ const ORDER_SEQUENCE_DIGITS = 4;
 /** 订单上可以不填的附加信息，顺序和保存订单时的列一一对应 */
 const orderExtraKeys = ['externalPurchaseOrder', 'supplierName', 'currency', 'terms', 'roundingPolicy'] as const;
 type OrderTax = Pick<OrderInput, 'taxRate' | 'taxMode' | 'taxText'>;
+/** 显式清空已有规范税率时，清掉原话里可识别的旧税率，保留认不出的税率原话和“口径：…”那一段。 */
+function clearRecognizedTaxText(text: string | null | undefined): string | null {
+  const { textParts, unrecognizedRate } = taxTextHelpers;
+  return [unrecognizedRate(text, null), textParts(text).note].filter(Boolean).join('\n') || null;
+}
 /** 省略税费栏目时沿用原值，显式清空已有规范税率时一并清掉可识别的旧原话（未识别原话与“口径：…”保留）。 */
 function carriedTax(next: OrderTax, old?: OrderTax): OrderTax {
   const clearingRecognized =

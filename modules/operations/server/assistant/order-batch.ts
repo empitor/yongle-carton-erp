@@ -12,7 +12,7 @@ import type { Store } from '../../../core/server/index.js';
 import { toolKit } from '../../../core/server/index.js';
 import { OperationsService, OrderBatchService } from '../service.js';
 import type { OperationsToolContext as ToolContext } from '../sockets/operations-for-assistant.js';
-const { uuid, fail, idAndInput, positive } = toolKit;
+const { uuid, fail, idAndInput, planInput, positive } = toolKit;
 type ToolPlan = toolKit.ToolPlan;
 const { readTool, planTool } = toolKit.makers<ToolContext>();
 /** 这个业务库上的采购库存服务（无状态，和页面路由同一个） */
@@ -270,6 +270,6 @@ function buildBatchReceive(ctx: ToolContext, tool: string, args: z.output<typeof
 
 /** 登记到货的方案里存的：订货单 id 和输入；以前订的采购单还没有订货单时 id 是 null、带着采购单 id */
 const receiveArgs = z.union([
-  z.object({ id: positive, input: z.unknown() }),
-  z.object({ id: z.null(), purchaseId: positive, input: z.unknown() }),
+  idAndInput,
+  z.object({ id: z.null(), purchaseId: positive, input: planInput }),
 ]);

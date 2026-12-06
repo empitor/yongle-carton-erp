@@ -223,7 +223,8 @@ test('凭证模板：送货、到货的往来科目只能是应收账款、应�
 });
 
 test('记账模板页不露英文：建库预置的每个模板和其中每个用途都有中文名，往来科目的限制只有送货、到货两张', async () => {
-  const { templateFieldTitles, templatePartyAccounts, templateTitles } = await import('../shared/index.js');
+  const { templatePartyAccounts, templateTitles } = await import('../shared/index.js');
+  const { templateFieldTitles } = await import('../web/ledger/template-field-titles.js');
   const store = new Store(':memory:');
   try {
     const templates = new FinanceTemplates(store).list(admin);

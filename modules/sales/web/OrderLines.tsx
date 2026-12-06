@@ -3,11 +3,10 @@ import { ChevronDown, Plus } from 'lucide-react';
 import { orderLineAmount } from './OrderLinesView';
 import { fieldTitle, fieldRegistry, finishedUnit } from '../../core/shared/index';
 import { productsForCustomer, type Product } from '../shared/index.js';
-import { Combobox, RowDelete, RecordKit } from '../../core/web/index';
+import { Combobox, FieldKit, RowDelete, RecordKit } from '../../core/web/index';
 import { FormField } from '../../core/web/index';
 
 import type { OrderLineDraft } from './order-draft';
-import TaxModeSelect from './TaxModeSelect';
 import OrderTaxRateField from './OrderTaxRateField';
 
 type FieldKey = Parameters<typeof fieldRegistry.label>[0];
@@ -150,7 +149,7 @@ function OrderLineExtras({ l, i, orderDate, expanded, change }: LineProps) {
           </FormField>
           <OrderTaxRateField line={n} tax={l} change={(v) => change(i, 'taxRate', v)} />
           <FormField label={lineName('taxMode')} hint={orderTaxModeHint(l.taxText, l.taxMode)}>
-            <TaxModeSelect
+            <FieldKit.TaxModeSelect
               label={'第 ' + n + ' 行' + lineName('taxMode')}
               blank="同整单"
               value={l.taxMode}

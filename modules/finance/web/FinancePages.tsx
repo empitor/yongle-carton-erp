@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ComponentProps } from 'react';
 import { pageHref, pageTitle } from '../../core/shared/index';
 import { financePageIds } from '../shared/index';
 import { ErrorBoundary } from '../../core/web/index';
@@ -10,6 +10,7 @@ import CostsPage from './costs/CostsPage';
 import LedgerPage from './ledger/LedgerPage';
 import ReportsPage from './reports/ReportsPage';
 import SettingsPage from './settings/SettingsPage';
+import type { FinancePagesForApp } from './sockets/finance-pages-for-app';
 
 
 /** 财务页面之间的页签：电脑一行排开，手机横向滑动、不折行，当前页自动滑到看得见的位置。 */
@@ -42,7 +43,7 @@ function FinanceNav({ page }: { page: string }) {
 }
 
 /** 财务页面单独打包，不用财务的账号不下载这部分代码。 */
-export default function FinancePages({ page }: { page: string }) {
+export default function FinancePages({ page }: ComponentProps<FinancePagesForApp['FinancePages']>) {
   return (
     <>
       <FinanceNav page={page} />

@@ -14,7 +14,7 @@ import { DataManagementService } from '../data-management-service.js';
 import { BusinessReset } from '../business-reset.js';
 import { manageWorkspaces } from '../workspace-management.js';
 import { requireLocalOrSuperAdmin, type AdminContext, planTool, readTool } from './context.js';
-const { fail, uuid, positive } = toolKit;
+const { fail, uuid, planInput, positive } = toolKit;
 type ToolPlan = toolKit.ToolPlan;
 
 /** 给模型看的写法：版本可以不带（出卡片时补上当时的版本），其余和 workspaceCommandSchema 一样 */
@@ -193,7 +193,7 @@ function buildManagement(ctx: AdminContext, tool: string, command: z.output<type
 }
 
 /** 方案里存的数据管理命令（确认后执行时取出来，命令仍由服务核对）；数据版本只用到它的模块 */
-const managementArgs = z.object({ input: z.unknown() });
+const managementArgs = z.object({ input: planInput });
 const managementModule = z.object({ input: z.object({ module: z.enum(recordKinds) }) });
 /** 卡片上每份工作区的识别状态（叫法和 AI 导入页文件列表同一份） */
 const workspaceState = (w: ImportWorkspaceView) => importStateLabel({ ...w, hasDraft: !!w.draft });

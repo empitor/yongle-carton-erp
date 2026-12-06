@@ -5,9 +5,8 @@ import { errorMessage } from '../../core/shared/index';
 import { previewWordFile, readDeliveryForm } from './document-api';
 import { DocumentExportDialog, TemplateSelect, useExportFile, useExportTemplates, type ExportPreview } from './ExportDialog';
 import { ExportButtons, ExportHeader, ExportOutcome, FormalExportRow } from './ExportControls';
+import type { DeliveryDoc } from './sockets/documents-pages-for-app';
 
-/** 送货单（要 id、number、version、status） */
-type DeliveryDoc = { id: number; number: string; version: number; status?: string };
 
 /** 窗口里原地显示的预览和它的标题（“送货单预览 · 还没出库”） */
 type DeliveryPreview = { paper: ExportPreview; title: string };

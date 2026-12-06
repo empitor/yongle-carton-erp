@@ -1,14 +1,14 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { EditorFooter, FormField, FormMessage, FormSection, ManagementDialog, useAction } from '../../core/web/index';
 import { readFlow, saveDocumentInfo } from './flow-api';
-import { correctLabel, infoChangedMessage, type CorrectableKind } from './flow-words';
+import { correctLabel, infoChangedMessage } from './flow-words';
+import type { CorrectableKind } from './sockets/flow-documents';
+import type { FlowParts, InfoValues } from './sockets/flow-parts';
 
-/** 说明里的文字项：清空存空串 */
-type TextKey = 'notes' | 'address' | 'contact' | 'phone' | 'operator';
 /** 能改的说明：文字项和时间（时间清空存 null） */
-type InfoKey = TextKey | 'actualTime';
-/** 单据上这几项现在的值（这种单据没有的项当空） */
-type InfoValues = Partial<Record<InfoKey, string | null>>;
+type InfoKey = keyof InfoValues;
+/** 说明里的文字项：清空存空串 */
+type TextKey = Exclude<InfoKey, 'actualTime'>;
 /** 交给服务端的：只放改了的那几项 */
 type InfoPatch = Partial<Record<TextKey, string>> & { actualTime?: string | null };
 
@@ -69,11 +69,7 @@ export default function DocumentInfoDialog({
   doc,
   close,
   saved,
-}: {
-  doc: InfoValues & { id: number; kind: CorrectableKind; number: string; version: number; date: string };
-  close: () => void;
-  saved: (result: { number: string; changed: boolean }) => void;
-}) {
+}: ComponentProps<FlowParts['DocumentInfoDialog']>) {
   const kind = doc.kind,
     list = fields[kind];
   // 比对和版本的基准：打开时的内容；保存时发现别人刚改过，换成读回的最新内容
