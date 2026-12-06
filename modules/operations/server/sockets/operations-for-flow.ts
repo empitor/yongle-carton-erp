@@ -17,7 +17,7 @@ import type { arrivalItemSchema } from '../../shared/operations.js';
 import type { MovementBaseView } from '../../shared/operations-views.js';
 import type { OrderBatchBaseView, PurchaseLinesSource, StockItemBaseView } from './base-views.js';
 import type { Ids } from './ids.js';
-import type { BatchNumbers, PurchaseLines, RelatedPurchaseIds, StockDigestRows, SupplierNames } from './shared-reads.js';
+import type { BatchNumbers, PurchaseLines, RelatedPurchaseIds, SupplierNames } from './shared-reads.js';
 
 /** 删除图里一张表这次删掉的编号 */
 type DeletedIds = ReturnType<DeletionGraph['ids']>;
@@ -238,8 +238,10 @@ export type OperationsForFlow = {
   batchNumbers: BatchNumbers;
   /** 有关的采购单编号 */
   relatedPurchaseIds: RelatedPurchaseIds;
-  /** 库存品摘要 */
-  stockDigestRows: StockDigestRows;
+  /** 库存品摘要：这几个库存品和这几种产品的成品库存的版本、种类、单位（预览摘要用），按编号排 */
+  stockDigestRows: (
+    db: DatabaseSync, stockIds: readonly number[], productIds: readonly number[],
+  ) => { id: number; version: number; kind: string; unit: string; product_id: number | null }[];
   /**
    * 写流水、重算结余、留修订、改挂，库存品、采购单、订货单的版本号，采购明细的关联、已到货和内容
    * （只有采购库存写这几张表；都在调用方的事务里）

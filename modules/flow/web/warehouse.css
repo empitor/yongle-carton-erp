@@ -57,13 +57,6 @@
 .arrival-table .sub {
   display: block;
 }
-.arrival-warehouse > .section-heading .sub {
-  display: none;
-}
-.flow-records .section-heading h3 {
-  margin: 0;
-  font-size: var(--text-md);
-}
 .arrival-warehouse {
   gap: var(--space-lg);
 }
@@ -82,14 +75,6 @@
     width: auto;
     min-width: 0;
   }
-}
-.arrival-warehouse .section-heading {
-  gap: var(--space-md);
-  flex-wrap: wrap;
-}
-.arrival-warehouse .section-heading p {
-  margin-top: var(--space-xs);
-  color: var(--text-secondary);
 }
 .ob-receive-line {
   display: flex;
@@ -246,13 +231,6 @@ button.wh-ready-more {
     grid-column: 2;
     grid-row: 1;
   }
-}
-.arrival-warehouse > .section-heading {
-  display: flex;
-  align-items: center;
-  padding: 0;
-  margin: 0 0 var(--space-sm);
-  min-height: 32px;
 }
 /* 到货明细里夹在小字中间的采购单链接：只靠颜色和周围的字分不开，加下划线 */
 .purchase-note-link {

@@ -46,10 +46,3 @@ export function checkRelatedPurchaseIds(relatedPurchaseIds: (typeof operationsFo
   assert.deepEqual(relatedPurchaseIds(f.store.db, { orderIds: [], purchaseId: f.purchase.id }), [f.purchase.id]);
   assert.deepEqual(relatedPurchaseIds(f.store.db, { orderIds: [], supplierId: 999 }), []);
 }
-
-/** 库存品摘要：这几个库存品和这几种产品的成品库存的版本、种类 */
-export function checkStockDigestRows(stockDigestRows: (typeof operationsForFlow)['stockDigestRows']) {
-  const f = flowFixture();
-  const digest = stockDigestRows(f.store.db, [f.raw.id], [f.product.id]);
-  assert.deepEqual(digest.map((r) => [r.id, r.kind, r.product_id]), [[f.raw.id, 'raw', null], [f.finished.id, 'finished', f.product.id]]);
-}

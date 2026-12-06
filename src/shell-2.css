@@ -1,6 +1,6 @@
 /* 外壳：侧栏、导航、主区域、提示条（第 2 份）：这几条要压过排在前面的别的文件里同特异性的写法，所以单独成份、排在后面。顺序见 src/main.tsx */
 /* —— 按钮：主按钮实心，其余灰色填充，图标按钮平时透明；按下轻微缩小 ——
-   “放按钮的地方”这份名单另抄在 src/ui/elements-2.css、src/ui/detail-2.css、src/flow/flow-list.css 的收窄里
+   “放按钮的地方”这份名单另抄在 modules/core/web/elements-2.css、modules/core/web/detail-2.css、modules/flow/web/flow-list.css 的收窄里
    （基础件、业务不能点名 .topbar-right，那几处少这一个），改这里要一起改；tests/checks/ui-kit.test.ts 比对着。 */
 :where(.page-actions, .topbar-right, .record-actions, .editor-footer-actions, .ed-section > header, .detail-panel-head, .modal-head, .list-filters, .management-dialog-body) button:where(:not(.erp-nav-item, .row-key, .record-view-tabs > button)) {
   min-height: 32px;

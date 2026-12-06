@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { flowForAdmin } from '../../server/index.js';
 import { documentsWorld } from './flow-for-overview-world.js';
 
-/** 补名称的读法这一组用不到，回空的 */
+/** 记录适配是插座上的值（补名称经采购库存的真实读法取，这一组不看） */
 const { managed } = flowForAdmin.recordAdapters;
 
 function world() {

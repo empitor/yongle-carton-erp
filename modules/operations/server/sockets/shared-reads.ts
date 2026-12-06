@@ -1,7 +1,7 @@
 /**
  * 形状（不是插座）：几家插座都有的读法，实现各一份，形状只写这里：
  * 供应商名（operationsForFinanceFacts、operationsForFlow）、采购明细（同这两家）、订货单号（operationsForDocuments、operationsForFlow）、
- * 有关的采购单（operationsForAdmin、operationsForFlow、operationsForOverview）、库存品摘要（operationsForAdmin、operationsForFlow）。
+ * 有关的采购单（operationsForFlow、operationsForOverview）。
  * 全是读，不改库；编号给空列表回空的。数量都是千分之一的整数（units）。
  */
 import type { DatabaseSync } from 'node:sqlite';
@@ -35,7 +35,3 @@ export type BatchNumbers = (store: Store, ids: readonly number[]) => Map<number,
 export type PurchaseLines = (db: DatabaseSync, ids: readonly number[]) => Map<number, PurchaseLineFact>;
 /** 有关的采购单编号，按编号排 */
 export type RelatedPurchaseIds = (db: DatabaseSync, scope: RelatedScope) => number[];
-/** 这几个库存品和这几种产品的成品库存的版本、种类、单位（预览摘要用），按编号排 */
-export type StockDigestRows = (
-  db: DatabaseSync, stockIds: readonly number[], productIds: readonly number[],
-) => { id: number; version: number; kind: string; unit: string; product_id: number | null }[];

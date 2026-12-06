@@ -246,6 +246,6 @@ const operationsRecordAdapters: OperationsForAdmin['recordAdapters'] = (needs) =
 });
 
 /**
- * 插座 operationsForAdmin 的值（server/index.ts 交出）：记录适配，和数据管理转交别家适配的金额合计、供应商名、采购明细、订货单号
+ * 插座 operationsForAdmin 的值（server/index.ts 交出）：记录适配，和数据管理转交客户产品订单适配的金额合计
  */
 export const forAdmin: OperationsForAdmin = { recordAdapters: operationsRecordAdapters, sumMoney };

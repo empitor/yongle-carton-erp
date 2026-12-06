@@ -20,16 +20,6 @@
   }
 }
 
-.flow-records .section-heading {
-  min-height: 36px;
-  padding: var(--space-3xs) var(--space-md);
-}
-.flow-records .section-heading h3 {
-  font-weight: 400;
-}
-.flow-records .section-heading > button {
-  margin-left: auto;
-}
 .arrival-warehouse {
   display: flex;
   flex-direction: column;

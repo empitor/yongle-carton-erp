@@ -9,14 +9,19 @@ import { actor } from '../../../../tests/support/actor-fixture.js';
 import { purchaseLinksFixture } from '../../../../tests/support/purchase-links-fixture.js';
 import { businessFixture, flowFixture } from '../../../../tests/support/flow-fixture.js';
 import { orderedPurchase } from '../../../../tests/support/receive-fixture.js';
-import { checkBatchNumbers, checkPurchaseLines, checkRelatedPurchaseIds, checkStockDigestRows, checkSupplierNames } from './shared-reads-checks.js';
+import { checkBatchNumbers, checkPurchaseLines, checkRelatedPurchaseIds, checkSupplierNames } from './shared-reads-checks.js';
 
-test('几家都有的读法：供应商名、采购明细、订货单号、有关的采购单、库存品摘要', () => {
+test('几家都有的读法：供应商名、采购明细、订货单号、有关的采购单', () => {
   checkSupplierNames(reads.supplierNames);
   checkPurchaseLines(reads.purchaseLines);
   checkBatchNumbers(reads.batchNumbers);
   checkRelatedPurchaseIds(reads.relatedPurchaseIds);
-  checkStockDigestRows(reads.stockDigestRows);
+});
+
+test('库存品摘要：这几个库存品和这几种产品的成品库存的版本、种类', () => {
+  const f = flowFixture();
+  const digest = reads.stockDigestRows(f.store.db, [f.raw.id], [f.product.id]);
+  assert.deepEqual(digest.map((r) => [r.id, r.kind, r.product_id]), [[f.raw.id, 'raw', null], [f.finished.id, 'finished', f.product.id]]);
 });
 
 test('采购明细的原文、挂的库存品和订单：按明细编号或按采购单', () => {
