@@ -125,12 +125,16 @@ test('改检查的配置和模块基线先问人，读不问', () => {
   assert.equal(decision(result), 'ask');
   assert.match(result.reason, /eslint\.config\.js/);
   assert.equal(decision(agy('edit_file', { Path: join(repo, 'knip.json') })), 'ask');
-  for (const name of ['own-tables', 'core-clean', 'own-apis', 'exports']) {
+  for (const name of ['own-tables', 'core-clean', 'own-apis', 'exports', 'export-registrations']) {
     const base = join(repo, 'tests', 'checks', 'module-baseline', name + '.json');
     assert.equal(decision(claude('Edit', { file_path: base }, repo)), 'ask', name);
     assert.equal(decision(claude('Read', { file_path: base }, repo)), 'allow', name);
   }
   assert.equal(decision(claude('Read', { file_path: join(repo, 'eslint.config.js') }, repo)), 'allow');
+  const registrations = join(repo, 'tests', 'checks', 'module-baseline', 'export-registrations.json');
+  assert.equal(decision(agy('edit_file', { Path: registrations })), 'ask');
+  assert.equal(decision(bash("sed -i 's/6/7/' tests/checks/module-baseline/export-registrations.json", repo)), 'ask');
+  assert.equal(decision(bash('cat tests/checks/module-baseline/export-registrations.json', repo)), 'allow');
   assert.equal(decision(claude('Edit', { file_path: join(repo, 'scripts', 'test-exemptions.mjs') }, repo)), 'allow');
 });
 

@@ -3,7 +3,7 @@ import { canEditBusiness, emit, listen, useAuthState } from '../../core/web/inde
 import { flowSharedForImport, type FlowDocView } from '../../flow/shared/index.js';
 import { errorMessage } from '../../core/shared/index';
 import type { ArrivalSource, ImportWorkspaceView as Workspace } from '../shared/index';
-import { flowDocuments } from '../../flow/web/index';
+import { flowWebForImport } from '../../flow/web/index';
 import {
   arrivalDoc,
   arrivalEditable,
@@ -17,7 +17,7 @@ import { NO_KEY } from './ImportDialog';
 import type { useOrderWorkspace } from './useOrderWorkspace';
 
 type Api = ReturnType<typeof useOrderWorkspace>;
-type Preview = Awaited<ReturnType<typeof flowDocuments.previewFlow>>;
+type Preview = Awaited<ReturnType<typeof flowWebForImport.previewFlow>>;
 type Arrival = FlowDocView<'arrival'>;
 const emptyCatalog: ArrivalCatalog = { suppliers: [], purchases: [], items: [], batches: [] };
 
@@ -236,7 +236,7 @@ function arrivalReview({ api, s, run, mounted, canEdit, dirty, save, preview, se
   async function review(target: Arrival | null = doc) {
     if (!target || (target === doc && dirty) || !canEdit) return;
     await run(async () => {
-      const result = await flowDocuments.previewFlow(target.id);
+      const result = await flowWebForImport.previewFlow(target.id);
       if (mounted.current) setPreview(result);
     });
   }
@@ -252,7 +252,7 @@ function arrivalReview({ api, s, run, mounted, canEdit, dirty, save, preview, se
     run(async () => {
       // 核对时单据、库存被别人改了：核对窗换成最新的内容再提示，和单据页同一套
       const result = arrivalDoc(
-        await flowDocuments.confirmPreview(preview, (next) => {
+        await flowWebForImport.confirmPreview(preview, (next) => {
           if (mounted.current) setPreview(next);
         }),
       );
@@ -260,7 +260,7 @@ function arrivalReview({ api, s, run, mounted, canEdit, dirty, save, preview, se
       setPreview(null);
       s.setDoc(result);
       s.setEditor(reopenArrival(result));
-      api.setNotice(flowDocuments.confirmedMessage('arrival'));
+      api.setNotice(flowWebForImport.confirmedMessage('arrival'));
       emit('erp-business-changed');
       await api.refresh();
     });

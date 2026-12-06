@@ -4,16 +4,18 @@
 // - 为什么：重写一个模块要守住的就是它的出口，出口只放真有人用的，越少越容易换掉里面。
 // - 被拦了先想什么办法：没人用的从出口里删掉（模块自己的文件直接引来源文件）；个数变多的先看能不能用已有的名字、
 //   把几个只给一家用的合成一个。
-// - 例外登记在哪：没有例外清单。现在就有的记在 module-baseline/exports.json，只许变小。
+// - 例外登记在哪：没有例外清单。现在就有的记在 module-baseline/exports.json，只许变小；用户批准抬高的一家上限登记在
+//   module-baseline/export-registrations.json 的 approvedRaises（写用户原话），合进主线后报过期、删掉。
 // 出口文件是别的模块能引的那几个：各目录的 index.ts 和按需加载的入口。
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-import type { ExportMigration, Violation } from './module-baseline.js';
+import { z } from 'zod';
+import type { ApprovedRaise, ExportMigration, Violation } from './module-baseline.js';
 import { isEntry, isLazyEntry, modules, ownerModule } from './module-map.js';
 import { all, inModules, isModuleTestPath, refsOf, resolve, scriptKind, testFiles, tools } from './module-refs.js';
 
 /**
- * 本批相对 main 拆并或跨模块搬迁出口的精确迁移表（docs/架构/模块规则.md）：
+ * 本批相对 main 拆并或跨模块搬迁出口的精确迁移表（docs/架构/模块规则.md，数据在 module-baseline/export-registrations.json）：
  * 仅在主线（main、origin/main 各算一遍）精确匹配 from 时换算为 to 并逐模块严卡，合进后自动失活，不长期放宽单模块棘轮。
  * 共用-业务按目录拆成共用-删除归档、共用-客户产品订单、共用-采购库存、共用-单据流转、共用-业务总览（279 → 3 + 78 + 88 + 102 + 8，
  *   个数不变）：只对 origin/main 还生效。和两条主线都对不上的（收件箱拆出、前端按模块拆等）删掉。
@@ -40,24 +42,21 @@ import { all, inModules, isModuleTestPath, refsOf, resolve, scriptKind, testFile
  *   分钟数和记一笔的间隔并进 Throttle，PageSize 由系统资料从 pageWindow 取，腾出的位置给 financeOnlyApiAllowed（133 → 133）。
  *   合计 255 → 237。
  */
-export const exportMigrations: readonly ExportMigration[] = [
-  {
-    from: { '共用-业务': 279 },
-    to: { '共用-删除归档': 3, '共用-客户产品订单': 78, '共用-采购库存': 88, '共用-单据流转': 102, '共用-业务总览': 8 },
-  },
-  {
-    from: { 单据流转: 8, 客户产品订单: 23, 采购库存: 17, 收件箱: 7, 单据导出: 9 },
-    to: { 单据流转: 10, 客户产品订单: 24, 采购库存: 14, 收件箱: 8, 单据导出: 7 },
-  },
-  {
-    from: { 基础: 132, 删除归档: 9, '共用-管理': 15, '共用-助手': 67 },
-    to: { 基础: 133, 删除归档: 10, '共用-管理': 16, '共用-助手': 64 },
-  },
-  {
-    from: { '共用-基础': 136, '前端-基础': 119 },
-    to: { '共用-基础': 117, '前端-基础': 120 },
-  },
-];
+/**
+ * 两份登记的数据在 module-baseline/export-registrations.json（检查配置，三家共用的挡板守着，改要用户同意）：
+ * exportMigrations 是上面说的拆并迁移；approvedRaises 是用户批准抬高的出口上限（approved 写用户原话和日期），
+ * 主线基线里这家还小于 to 时按 to 卡，每条主线都到了 to 就报过期、要删掉（docs/架构/模块规则.md）。
+ * 现有的一条：前端-单据流转 4 → 6，前端 flowDocuments 按使用方拆成 flowWebForImport、flowWebForAdmin、flowWebForOverview。
+ */
+const registrations = z
+  .object({
+    exportMigrations: z.array(z.object({ from: z.record(z.string(), z.number()), to: z.record(z.string(), z.number()) }).strict()),
+    approvedRaises: z.array(z.object({ module: z.string(), to: z.number().int().positive(), approved: z.string() }).strict()),
+  })
+  .strict()
+  .parse(JSON.parse(readFileSync(new URL('./module-baseline/export-registrations.json', import.meta.url), 'utf8')));
+export const exportMigrations: readonly ExportMigration[] = registrations.exportMigrations;
+export const approvedRaises: readonly ApprovedRaise[] = registrations.approvedRaises;
 
 export const TEST_USER = '测试';
 export const SCRIPT_USER = '脚本';
