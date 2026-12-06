@@ -20,7 +20,7 @@ description: 写测试、跑测试和交之前自查时照着做：点名跑哪�
 - **例外登记：** 快不了、测不到的登记在 `scripts/test-exemptions.mjs` 写原因。
 - **套件与目录：** `tests/release/` 发布检查（含要起构建、打包进程的，`npm run test:release`），`tests/serial/` 串行组（启动器验收），`tests/fixtures/` 只放数据（结构快照、配置库基线快照、公开格式样例、升级样例）。主套件：只测一个模块的放 `modules/<模块>/tests/`；跨模块的放 `tests/` 下按家族分的子目录，`tests/support/` 放共享准备代码和替身，`tests/checks/` 放结构检查，`tests/flows/` 放整条链路。运行器只认 `.test.ts`、`.test.mjs`。
 - **在哪台机器上跑：** 自己的检查不放在 GitHub 上跑（那边的机器慢，靠时间的测试会误报；GitHub 自带的代码扫描照常）。Windows 在开发机上跑 `npm run check`；Linux 在服务器的打包目录里、打包之前跑测试（相关的见 `docs/运维/打包和客户端更新.md`）。界面流程 `npm run test:ui` 只在开发机上跑，各组的流程登记在 `scripts/ui-check/run.mjs`。保护钩子的五份测试（`tests/checks/claude-hooks*.test.mjs`）只在 Windows 上跑，别的系统上整份跳过（钩子只在开发机上用、按 Windows 的路径写法判断）。红了先修，不接着发布。
-- **模块的入口：** `modules/<模块>/tests/` 可以直接测本模块内部；`tests/` 下的测试、夹具和别的模块的测试只经模块出口引用（`tests/checks/module-test-entries.test.ts` 查）。结构和发布检查要直接查内部的，在同一份的 `structuralTests` 写明理由。单据视图按种类收窄用 `tests/support/read-result.ts` 的 `viewAs`。测跨模块登记时加载负责登记的模块。客户、产品、订单只读测 `sales(store)`，写和连带走 `saveBusinessRecord`；造数用 `tests/support/sales-writes.ts` 的 `salesWrites`。数发出的语句、读出的行数和看查询计划用 `tests/support/sql-reads.ts` 的 `readsOf`（异步的 `readsOfAsync`）、`planOf`。
+- **模块的入口：** `modules/<模块>/tests/` 可以直接测本模块内部（`modules/<模块>/tests/sockets/` 下的插座验收测试除外，相关的见 `docs/架构/插座.md`）；`tests/` 下的测试、夹具和别的模块的测试只经模块出口引用（`tests/checks/module-test-entries.test.ts` 查）。结构和发布检查要直接查内部的，在同一份的 `structuralTests` 写明理由。单据视图按种类收窄用 `tests/support/read-result.ts` 的 `viewAs`。测跨模块登记时加载负责登记的模块。客户、产品、订单只读测 `sales(store)`，写和连带走 `saveBusinessRecord`；造数用 `tests/support/sales-writes.ts` 的 `salesWrites`。数发出的语句、读出的行数和看查询计划用 `tests/support/sql-reads.ts` 的 `readsOf`（异步的 `readsOfAsync`）、`planOf`。
 
 ## 测试怎么写
 
@@ -45,7 +45,7 @@ description: 写测试、跑测试和交之前自查时照着做：点名跑哪�
    | 改了什么 | 点名跑 |
    |---|---|
    | 文件变长 | `tests/checks/file-size.test.ts` |
-   | 加文件、目录、跨模块引用、地址、表、测试 | `tests/checks/module-boundaries.test.ts` 等模块检查 |
+   | 加文件、目录、跨模块引用、地址、表、测试，写插座、往 `shared/` 加东西 | `tests/checks/module-boundaries.test.ts`、`tests/checks/module-sockets.test.ts`、`tests/checks/module-shared-sides.test.ts` 等模块检查 |
    | 测试里写 SQL、改主人夹具 | `tests/checks/test-own-tables.test.ts` |
    | 改 `tests/checks/module-map.ts` 的终态登记；碰了模块基线 | `tests/checks/module-*.test.ts`；`npm run modules:baseline` 比对 |
    | 改样式 | `tests/checks/css-modules.test.ts`、`tests/checks/css-order.test.ts` |
@@ -60,7 +60,7 @@ description: 写测试、跑测试和交之前自查时照着做：点名跑哪�
    | 改 `scripts/eslint-local-rules.mjs`、`eslint.config.js` 的规则或报错 | `tests/checks/eslint-ui-kit.test.mjs`、`tests/checks/eslint-flow-literals.test.mjs`、`tests/checks/eslint-messages.test.mjs` |
    | 改给人看的文字 | `tests/checks/field-names.test.ts`、`tests/business/display-text.test.ts`、`modules/flow/tests/flow-words.test.ts`、`modules/admin/tests/data-management-form.test.ts`、`tests/checks/money-heads.test.ts`（全站金额列头）；财务页面另加 `modules/finance/tests/finance-web-wording.test.ts`、`modules/finance/tests/finance-web-structure.test.ts` |
    | 改单据字段、财务事件 | `modules/flow/tests/finance-source-contract.test.ts`、`modules/finance/tests/source-fingerprint-pinned.test.ts`、`modules/finance/tests/finance-event-columns.test.ts` |
-   | 改只读窗口、业务模块 | `tests/finance/finance-facts-<组>.test.ts`、`modules/finance-facts/tests/`、`modules/finance/tests/finance-read-counts-sources.test.ts`、`modules/finance/tests/finance-read-counts-costing.test.ts`、`modules/finance/tests/finance-unsynced-reversal.test.ts` |
+   | 改只读窗口、业务模块 | `modules/finance-facts/tests/sockets/`、`modules/finance/tests/finance-read-counts-sources.test.ts`、`modules/finance/tests/finance-read-counts-costing.test.ts`、`modules/finance/tests/finance-unsynced-reversal.test.ts` |
    | 改 `modules/core/web/FieldKit.tsx`（财务通用表单窗、数据管理编辑窗共用） | `modules/core/tests/field-kit.test.ts` |
    | 改数据管理模板、单据导出 | `modules/admin/tests/data-management-template-fields.test.ts`、`modules/documents/tests/document-field-names.test.ts` |
    | 改文档 | `tests/checks/doc-paths.test.ts`、`tests/checks/docs-structure.test.ts` |

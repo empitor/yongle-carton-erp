@@ -1,17 +1,19 @@
 // 财务从业务拿数据的只读窗口（modules/finance-facts/server/）：来源一组的口径。heads 只给已确认、已撤销的单据和盘点流水，
 // texts 按批读原文和单号，read 解析成财务口径和算进指纹的内容，被删的看不到，撤销（更正）那天按冲回流水的日期。
+// changes 交游标以后改过的来源；快照校验、逐行金额和显示沿用业务口径。
 // 业务重写模块时靠这些测试判断窗口有没有接对。全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { StoredDataError } from '../../modules/core/server/index.js';
-import { financeFacts } from '../../modules/finance-facts/server/index.js';
+import { StoredDataError, registries } from '../../../core/server/index.js';
+import { financeFacts } from '../../server/index.js';
 import { z } from 'zod';
-import { financeFingerprint, flowDocumentSchema, toFinanceSource } from '../../modules/flow/shared/index.js';
-import { businessChanges } from '../support/business-changes-fixture.js';
-import { clerk, flowFixture } from '../support/flow-fixture.js';
-import { applyCorrection, previewCorrection } from '../support/receive-fixture.js';
-import { shipOnDocDate } from '../support/ship-date.js';
+import { financeFingerprint, flowDocumentSchema, toFinanceSource } from '../../../flow/shared/index.js';
+import { businessChanges } from '../../../../tests/support/business-changes-fixture.js';
+import { clerk, flowFixture } from '../../../../tests/support/flow-fixture.js';
+import { applyCorrection, previewCorrection } from '../../../../tests/support/receive-fixture.js';
+import { shipOnDocDate } from '../../../../tests/support/ship-date.js';
 
 /** 送货（确认、撤销、待送货各一张）、到货两张、手工入库和盘点各一笔流水 */
 function world() {
@@ -142,4 +144,58 @@ test('到货撤销（更正）那天：已撤销的取冲回流水的日期，�
     [w.other]: { own: '2026-10-29', replaced: null },
     [w.shipped]: { own: null, replaced: null },
   });
+});
+
+test('游标以后改过的来源：单据按编号三种来源各交一条，盘点流水按编号；没改过的不交，没装改动记号的连接答不上', () => {
+  const w = world();
+  const db = w.f.store.db;
+  const cursor = registries.changeTrail.cursor(db);
+  assert.ok(cursor !== null);
+  assert.deepEqual(financeFacts.sources.changes(db, cursor), []);
+  const changes = businessChanges(w.f.store);
+  changes.reverse(w.shipped);
+  changes.reviseMovement(w.counted, { notes: '虚构：改了备注' });
+  const key = (r: { kind: string; id: string }) => r.kind + ':' + r.id;
+  assert.deepEqual(
+    financeFacts.sources.changes(db, cursor)?.map(key).sort(),
+    ['arrival:' + w.shipped, 'delivery:' + w.shipped, 'production:' + w.shipped, 'stock:' + w.counted].sort(),
+  );
+  assert.equal(financeFacts.sources.changes(new DatabaseSync(':memory:'), 0), null);
+});
+
+test('来源快照：四种来源的栏目合在一起读，旧快照多出的栏目忽略；类型不对的交出问题，不抛错', () => {
+  const ok = financeFacts.sources.checkSnapshotDocument({
+    number: '虚构送货单', customerId: 3, deltaUnits: -1000, retired: '虚构旧栏目',
+    lines: [{ quantity: '2', unit: '只', unitPriceExact: '1.5', priceBasis: 'area', item: { length: 1000 } }],
+  });
+  assert.deepEqual(ok, {
+    doc: {
+      number: '虚构送货单', customerId: 3, deltaUnits: -1000,
+      lines: [{ quantity: '2', unit: '只', unitPriceExact: '1.5', priceBasis: 'area', item: { length: 1000 } }],
+    },
+  });
+  assert.deepEqual(financeFacts.sources.checkSnapshotDocument({}), { doc: {} }, '启用前的空快照照读');
+  const bad = financeFacts.sources.checkSnapshotDocument({ number: 7, lines: [{ unit: '只' }] });
+  assert.equal(bad.doc, undefined);
+  assert.deepEqual(bad.issues?.map((i) => i.path.join('.')).sort(), ['lines.0.quantity', 'number']);
+});
+
+test('逐行理论金额和显示：送货按精确单价，到货按入库数量和计价方式（按面积带尺寸），缺价缺数量说缺什么', () => {
+  const sources = financeFacts.sources;
+  const sent = { quantity: '10', unit: '只', unitPriceExact: '2.35' };
+  assert.deepEqual(sources.lineValue('delivery', sent), { exact: '23.5000000' }, '精确到七位小数，整张合计后才取到分');
+  assert.deepEqual(sources.lineDisplay('delivery', sent), { quantity: '10', unit: '只', price: '2.35 元/只' });
+  const unpriced = sources.lineValue('delivery', { quantity: '10', unit: '只' });
+  assert.equal('lacking' in unpriced && unpriced.lacking, 'price');
+  assert.deepEqual(sources.lineDisplay('delivery', { quantity: '10', unit: '只' }), { quantity: '10', unit: '只', price: '—' });
+  const sheet = {
+    quantity: '12', stockedQuantity: '10', unitPrice: '1.25', priceBasis: 'area' as const,
+    item: { unit: '张', length: 1000, width: 800, dimensionUnit: 'mm' as const },
+  };
+  assert.deepEqual(sources.lineValue('arrival', sheet), { exact: '10' }, '1 m × 0.8 m × 入库 10 张 × 1.25 元');
+  assert.deepEqual(sources.lineDisplay('arrival', sheet), { quantity: '10', unit: '张', price: '1.25 元/m²' });
+  assert.equal(sources.arrivalSize(sheet), '1000 × 800 mm');
+  assert.equal(sources.arrivalSize({ ...sheet, priceBasis: 'quantity' }), null, '按张计价的不给尺寸');
+  const unstocked = sources.lineValue('arrival', { quantity: '12', unitPrice: '1.25', priceBasis: 'quantity' });
+  assert.equal('lacking' in unstocked && unstocked.lacking, 'quantity');
 });

@@ -28,6 +28,8 @@ import { exportCounts, exportFacts, exportMigrations, projectInput, unusedExport
 import { projectServerUseViolations, projectSharedEntryViolations } from '../tests/checks/module-final-references.js';
 import { scanOwnApis } from '../tests/checks/module-own-apis.js';
 import { projectOwnTableViolations } from '../tests/checks/module-own-tables.js';
+import { coreOwnerViolations, oneSideViolations } from '../tests/checks/module-shared-sides.js';
+import { projectSocketInput, socketUseViolations } from '../tests/checks/module-sockets.js';
 import { projectTableNames } from '../tests/checks/module-table-names.js';
 import { projectTestEntryViolations } from '../tests/checks/module-test-refs.js';
 
@@ -35,6 +37,8 @@ type Result = { check: string; entries: Violation[]; counts?: Record<string, num
 
 async function measure(): Promise<Result[]> {
   const facts = exportFacts(projectInput());
+  // 插座和共用层两组检查共用一份读过的源码
+  const sources = projectSocketInput();
   return [
     { check: 'own-tables', entries: projectOwnTableViolations() },
     ...coreCleanBaselines(projectCoreClean().violations),
@@ -44,6 +48,9 @@ async function measure(): Promise<Result[]> {
     { check: followupBaseline.serverUses, entries: projectServerUseViolations() },
     { check: followupBaseline.tableNames, entries: (await projectTableNames()).entries },
     { check: followupBaseline.testEntries, entries: projectTestEntryViolations() },
+    { check: followupBaseline.sockets, entries: socketUseViolations(sources) },
+    { check: followupBaseline.sharedOneSide, entries: oneSideViolations(sources) },
+    { check: followupBaseline.coreSharedOwner, entries: coreOwnerViolations(sources) },
   ];
 }
 

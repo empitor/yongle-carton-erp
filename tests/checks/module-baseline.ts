@@ -20,6 +20,9 @@ export const followupBaseline = {
   coreWeb: 'core-web-clean',
   tableNames: 'table-names',
   testEntries: 'test-entries',
+  sockets: 'sockets',
+  sharedOneSide: 'shared-one-side',
+  coreSharedOwner: 'core-shared-owner',
 } as const;
 const UPDATE = 'npm run modules:baseline -- --update';
 

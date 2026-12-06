@@ -2,9 +2,9 @@
 // 全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { financeFacts } from '../server/index.js';
-import { actor } from '../../../tests/support/actor-fixture.js';
-import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { financeFacts } from '../../server/index.js';
+import { actor } from '../../../../tests/support/actor-fixture.js';
+import { businessBase } from '../../../../tests/support/business-base-fixture.js';
 
 test('一段时间里接的订单：按下单日期含两头，待确认、已取消的不算，已归档的照样算', () => {
   const base = businessBase(actor);

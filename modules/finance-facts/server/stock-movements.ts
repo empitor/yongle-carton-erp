@@ -3,11 +3,11 @@ import { movementSource, stockKind } from '../../operations/shared/index.js';
 import { StoredDataError } from '../../core/server/index.js';
 import { operationsReads } from '../../operations/server/index.js';
 import { customersOf } from './orders.js';
+import type { MovementCode, MovementScope, SourceExclusion, StockKind, StockOrigin } from './sockets/finance-facts.js';
 
 type MovementRow = ReturnType<typeof operationsReads.movements>[number];
-const stockKinds = { raw: 'raw', finished: 'finished' } as const;
+const stockKinds = { raw: 'raw', finished: 'finished' } as const satisfies { [K in StockKind]: K };
 export const kinds = () => ({ ...stockKinds });
-type StockKind = (typeof stockKinds)[keyof typeof stockKinds];
 const operationsKinds = {
   [stockKinds.raw]: stockKind.raw,
   [stockKinds.finished]: stockKind.finished,
@@ -20,8 +20,6 @@ const financeKinds = {
 /** 库存种类映射到财务口径，单位仍用实存值核对成本输入。 */
 export const stockIdentity = ({ kind, unit }: Pick<MovementRow, 'kind' | 'unit'>) => ({ kind: financeKinds[kind], unit });
 
-type StockOrigin = keyof typeof movementSource;
-type MovementCode = (typeof movementSource)[StockOrigin];
 const origins = new Map<string, StockOrigin>(Object.entries({
   [movementSource.manual]: 'manual',
   [movementSource.arrival]: 'arrival',
@@ -38,21 +36,9 @@ function originOf(row: { id: string; source_kind: string }) {
   return origin;
 }
 
-export type RecordingCutoff = NonNullable<Parameters<typeof operationsReads.movements>[1]['cutoff']>;
-export type SourceExclusion = { origins: readonly StockOrigin[]; ids: readonly string[] };
-
 export function sourceExclusion(exclusion?: SourceExclusion) {
   return exclusion && { kinds: exclusion.origins.map((origin) => movementSource[origin]), ids: exclusion.ids };
 }
-
-type MovementScope = {
-  dates: { from: string; to: string } | { before: string };
-  after?: RecordingCutoff;
-  asOf?: RecordingCutoff;
-  extraIds?: readonly string[];
-  excludeSources?: SourceExclusion;
-  exclude?: readonly { origin: StockOrigin; sign?: 'in' | 'out'; stockKind?: StockKind }[];
-};
 
 export function movements(db: DatabaseSync, q: MovementScope) {
   const dates = 'before' in q.dates ? { before: q.dates.before } : { dateRange: q.dates };

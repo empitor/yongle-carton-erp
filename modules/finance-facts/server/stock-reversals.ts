@@ -3,9 +3,9 @@ import { flowStatus, type FlowKind } from '../../flow/shared/index.js';
 import { movementSource } from '../../operations/shared/index.js';
 import { flowReads } from '../../flow/server/index.js';
 import { operationsReads } from '../../operations/server/index.js';
-import { type RecordingCutoff, type SourceExclusion, withCustomers } from './stock-movements.js';
+import type { OriginalKey, ReversalScope } from './sockets/finance-facts.js';
+import { withCustomers } from './stock-movements.js';
 
-type OriginalKey = { sourceId: string; itemId: number };
 type OriginMatch = Pick<Parameters<typeof operationsReads.originalMovements>[1][number], 'origin' | 'sign'>;
 const reversalMatches = {
   arrival: { origin: movementSource.arrival, sign: 'in' },
@@ -47,8 +47,6 @@ export function completionOriginals(db: DatabaseSync, keys: readonly OriginalKey
     id, quantity: delta_units, date,
   })));
 }
-
-type ReversalScope = { stockIds: readonly number[]; end: string; asOf?: RecordingCutoff; excludeSources?: SourceExclusion };
 
 /** 在截止时点已冲回的到货，交出流水上记的来源编号和库存品编号。 */
 export function undoneArrivals(db: DatabaseSync, q: ReversalScope) {

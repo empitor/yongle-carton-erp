@@ -3,11 +3,12 @@ import { flowStatus, type FlowKind } from '../../flow/shared/index.js';
 import { financeSources, type FinanceSourceKind } from '../shared/index.js';
 import { flowReads } from '../../flow/server/index.js';
 import { operationsReads } from '../../operations/server/index.js';
+import type { SourceRef, SourceStatus } from './sockets/finance-facts.js';
 
 const sourceKinds = new Map<FlowKind, Exclude<FinanceSourceKind, 'stock'>>([
   ['arrival', financeSources.arrival], ['delivery', financeSources.delivery], ['production', financeSources.production],
 ]);
-const sourceStatuses = new Map<DocumentHead['status'], 'confirmed' | 'reversed'>([
+const sourceStatuses = new Map<DocumentHead['status'], SourceStatus>([
   [flowStatus.confirmed, 'confirmed'], [flowStatus.reversed, 'reversed'],
 ]);
 const documentKinds = [...sourceKinds.keys()];
@@ -25,7 +26,6 @@ function adjustmentHead(row: ReturnType<typeof operationsReads.adjustmentHeads>[
   return { kind: financeSources.stock, id: row.id, version: row.version, status: 'confirmed' as const, date: row.date };
 }
 
-type SourceRef = { kind: string; id: string };
 const refKey = (ref: SourceRef) => ref.kind + ':' + ref.id;
 const isAdjustment = (ref: SourceRef) => ref.kind === financeSources.stock;
 
@@ -61,7 +61,7 @@ export function changes(db: DatabaseSync, cursor: number): SourceRef[] | null {
 }
 
 /** 每个有引用的模块只读一批。单据内容仍由补扫逐张解析。 */
-export function texts(db: DatabaseSync, refs: readonly { kind: string; id: string }[]) {
+export function texts(db: DatabaseSync, refs: readonly SourceRef[]) {
   const documents: { kind: FlowKind; id: string }[] = [];
   const adjustments: string[] = [];
   for (const { kind, id } of refs) {

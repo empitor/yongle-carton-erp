@@ -2,25 +2,24 @@ import { z } from 'zod';
 import { FINISHED_UNIT, RAW_UNIT, plainPrice } from '../../core/shared/index.js';
 import {
   arrivalLineValue, deliveryLineValue, financeFingerprint, financeSourceSchemas, flowDocumentSchema, toFinanceSource,
-  type FinanceSource,
 } from '../../flow/shared/index.js';
 import { priceText, sizeText } from '../../operations/shared/index.js';
-import { financeSources, type FinanceSourceKind } from '../shared/index.js';
+import { financeSources } from '../shared/index.js';
 import { parseStoredJson } from '../../core/server/index.js';
+import type { PricedSourceKind, RawSource, SnapshotDocument, SnapshotLine } from './sockets/finance-facts.js';
 
 const { delivery, arrival, production, stock } = financeSourceSchemas;
 const deliveryLine = delivery.shape.lines.element.shape;
 const arrivalLine = arrival.shape.lines.element.shape;
-const snapshotLine = z
+/** 标注成插座的形状，和插座里同样的拼法由编译对上 */
+const snapshotLine: z.ZodType<SnapshotLine> = z
   .object({ ...deliveryLine, ...arrivalLine, item: arrivalLine.item.partial() })
   .partial()
   .extend({ quantity: arrivalLine.quantity });
 /** 来源快照不记种类，合并四种口径和单号；旧快照里的额外栏目读取时忽略。 */
-const snapshotDocument = z
+const snapshotDocument: z.ZodType<SnapshotDocument> = z
   .object({ ...production.shape, ...stock.shape, ...arrival.shape, ...delivery.shape, number: z.string(), lines: z.array(snapshotLine) })
   .partial();
-type SnapshotLine = z.output<typeof snapshotLine>;
-type PricedSourceKind = typeof financeSources.delivery | typeof financeSources.arrival;
 
 function checkSnapshotDocument(raw: unknown) {
   const checked = snapshotDocument.safeParse(raw);
@@ -28,9 +27,7 @@ function checkSnapshotDocument(raw: unknown) {
 }
 
 /** 解析成财务快照用的内容和计算指纹用的投影。坏原文交给调用方逐张处理。 */
-function read(source: { kind: FinanceSourceKind; id: string; number: string | null; text: string }): {
-  doc: FinanceSource; counted: unknown;
-} {
+function read(source: RawSource) {
   const where = `flow_documents.document（单据 ${source.id}，单号 ${source.number ?? '—'}）`;
   switch (source.kind) {
     case financeSources.delivery: {

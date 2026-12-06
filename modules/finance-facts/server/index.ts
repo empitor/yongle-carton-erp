@@ -8,8 +8,9 @@ import { balancesBefore } from './stock-balances.js';
 import { deliveryOutflows } from './stock-deliveries.js';
 import { adjustIds, kinds, maxRowid, movements, previewMovement } from './stock-movements.js';
 import { arrivalReversalDates, completionOriginals, reversalOriginals, reversedArrivals, undoneArrivals } from './stock-reversals.js';
+import type { FinanceFacts } from './sockets/finance-facts.js';
 
-export const financeFacts = {
+export const financeFacts: FinanceFacts = {
   parties,
   orders,
   purchases,

@@ -1,8 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { operationsReads } from '../../operations/server/index.js';
 import { salesReads } from '../../sales/server/index.js';
-
-type PartyKind = 'customer' | 'supplier';
+import type { PartyKind } from './sockets/finance-facts.js';
 
 /** 编号类型保留原样，归档的单位也能查到名称。 */
 function names<K extends number | string>(db: DatabaseSync, kind: PartyKind, ids: readonly K[]): Map<K, string> {

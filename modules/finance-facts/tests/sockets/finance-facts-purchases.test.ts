@@ -2,13 +2,13 @@
 // 全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
-import { StoredDataError } from '../../modules/core/server/index.js';
-import { financeFacts } from '../../modules/finance-facts/server/index.js';
-import { actor } from '../support/actor-fixture.js';
-import { businessBase } from '../support/business-base-fixture.js';
-import { businessChanges } from '../support/business-changes-fixture.js';
-import { returnFixture } from './finance-costing-fixture.js';
-import { maker, supervisor } from './finance-fixture.js';
+import { StoredDataError } from '../../../core/server/index.js';
+import { financeFacts } from '../../server/index.js';
+import { actor } from '../../../../tests/support/actor-fixture.js';
+import { businessBase } from '../../../../tests/support/business-base-fixture.js';
+import { businessChanges } from '../../../../tests/support/business-changes-fixture.js';
+import { returnFixture } from '../../../../tests/finance/finance-costing-fixture.js';
+import { maker, supervisor } from '../../../../tests/finance/finance-fixture.js';
 
 type Returns = ReturnType<typeof returnFixture>;
 /** 退 quantity 张这批到货 */

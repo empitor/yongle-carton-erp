@@ -1,8 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { operationsReads } from '../../operations/server/index.js';
-import { sourceExclusion, stockIdentity, type RecordingCutoff, type SourceExclusion } from './stock-movements.js';
-
-type BalanceScope = { start: string; end: string; asOf?: RecordingCutoff; excludeSources?: SourceExclusion };
+import type { BalanceScope } from './sockets/finance-facts.js';
+import { sourceExclusion, stockIdentity } from './stock-movements.js';
 
 /** 期末有过流水的库存品，连同期初数量。 */
 export function balancesBefore(db: DatabaseSync, q: BalanceScope) {

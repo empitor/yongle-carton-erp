@@ -3,10 +3,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { one } from '../../modules/core/server/index.js';
-import { financeFacts } from '../../modules/finance-facts/server/index.js';
-import { actor } from '../support/actor-fixture.js';
-import { businessBase } from '../support/business-base-fixture.js';
+import { one } from '../../../core/server/index.js';
+import { financeFacts } from '../../server/index.js';
+import { actor } from '../../../../tests/support/actor-fixture.js';
+import { businessBase } from '../../../../tests/support/business-base-fixture.js';
 
 /** 两个客户、两个供应商，各归档一个 */
 function world() {

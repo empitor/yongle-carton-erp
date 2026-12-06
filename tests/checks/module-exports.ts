@@ -101,8 +101,8 @@ function declared(n: ts.Statement): [string, ts.Node][] {
   return named && n.name && ts.isIdentifier(n.name) ? [[n.name.text, n]] : [];
 }
 
-/** 一条语句自己写出名字的导出（export * 不在这里） */
-function ownNames(n: ts.Statement): [string, ts.Node][] {
+/** 一条语句自己写出名字的导出（export * 不在这里）；module-sockets-names.ts 顺着它找名字的声明 */
+export function ownNames(n: ts.Statement): [string, ts.Node][] {
   if (ts.isExportAssignment(n)) return [[n.isExportEquals ? 'export=' : 'default', n]];
   if (!ts.isExportDeclaration(n)) return declared(n);
   const clause = n.exportClause;
@@ -184,8 +184,8 @@ function checkerFor(source: ts.SourceFile) {
   return checker;
 }
 
-/** 标识符读的是哪个绑定；{ x }、export { x } 写法要另问，不然拿到的是属性、导出本身 */
-function symbolOf(id: ts.Identifier) {
+/** 标识符读的是哪个绑定；{ x }、export { x } 写法要另问，不然拿到的是属性、导出本身（module-sockets-members.ts 认别名也用它） */
+export function symbolOf(id: ts.Identifier) {
   const checker = checkerFor(id.getSourceFile());
   const p = id.parent;
   if (ts.isShorthandPropertyAssignment(p)) return checker.getShorthandAssignmentValueSymbol(p);
@@ -195,7 +195,7 @@ function symbolOf(id: ts.Identifier) {
 
 type Wrapper = ts.ParenthesizedExpression | ts.AsExpression | ts.NonNullExpression | ts.SatisfiesExpression | ts.TypeAssertion;
 /** 包一层不改变值的写法：(x)、x as T、x!、x satisfies T、<T>x */
-const isWrapper = (n: ts.Node): n is Wrapper =>
+export const isWrapper = (n: ts.Node): n is Wrapper =>
   ts.isParenthesizedExpression(n) || ts.isAsExpression(n) || ts.isNonNullExpression(n) || ts.isSatisfiesExpression(n) ||
   ts.isTypeAssertionExpression(n);
 
@@ -330,7 +330,19 @@ function referenceAt(n: ts.Node): { spec: ts.Node | undefined; take: () => Taken
   return loads ? { spec: n.arguments[0], take: () => fromLoad(n) } : null;
 }
 
-type Found = { line: number; target: string; taken: Taken };
+/** forward：这一行对这个目标只有 export … from（转手，不是自己用） */
+type Found = { line: number; target: string; taken: Taken; forward: boolean };
+
+/**
+ * 要解析的那一段：没有 import()、require、import.meta（MAY_COMPUTE），也没有要顺着用法认的 * as、要看整个文件自己导出
+ * 哪些名字的 export * 时，引用只有顶层的 import、export { } from，取的名字都写在语句里，只解析到最后一句引用
+ * （预扫描 preProcessFile 找位置，pos 是引号的位置）。位置和行号从文件开头算，截掉后面不影响；有那几样的整份解析
+ */
+function referenceText(text: string) {
+  if (MAY_COMPUTE.test(text) || /\*\s*as\b|export\s*\*/.test(text)) return text;
+  const specs = ts.preProcessFile(text, true, false).importedFiles;
+  return text.slice(0, Math.max(0, ...specs.map((s) => s.pos + s.fileName.length + 2)));
+}
 
 /** 一个文件里写明目标的引用各取了什么，只看 wanted 的目标，按“行 + 目标”记（行号和 refsOf 的一样；同一行引同一个目标的合在一起） */
 function takenIn(f: string, text: string, wanted: (target: string) => boolean) {
@@ -341,12 +353,13 @@ function takenIn(f: string, text: string, wanted: (target: string) => boolean) {
     const target = spec.startsWith('.') ? resolve(f, spec) : null;
     if (ref && target && wanted(target)) {
       const line = lineOf(n);
-      const before = out.get(line + ' ' + target)?.taken ?? named();
-      out.set(line + ' ' + target, { line, target, taken: merged([before, ref.take()]) });
+      const before = out.get(line + ' ' + target);
+      const forward = (before?.forward ?? true) && ts.isExportDeclaration(n);
+      out.set(line + ' ' + target, { line, target, taken: merged([before?.taken ?? named(), ref.take()]), forward });
     }
     ts.forEachChild(n, visit);
   };
-  visit(parse(f, text));
+  visit(parse(f, referenceText(text)));
   return out;
 }
 
@@ -364,58 +377,95 @@ const userOf = (f: string) => {
 };
 const userOrder = [...modules.map((m) => m.name), TEST_USER, SCRIPT_USER];
 
-type Use = { target: string; names: Name[]; unclear: Unclear[] };
+type Use = { target: string; line: number; names: Name[]; unclear: Unclear[]; forward: boolean };
 
-/** 目标可能不是直接写明的加载方式：有这些字样的文件再用 refsOf 过一遍（静态 import、export 的目标一定是字面量） */
-const MAY_COMPUTE = /\bimport\s*\(|\brequire\b|import\.meta/;
+/**
+ * 目标可能不是直接写明的加载方式：有这些字样的文件再用 refsOf 过一遍（静态 import、export 的目标一定是字面量）。
+ * module-sockets 筛文件也用它：没有这些字样的文件，引用目标都写在字面量里
+ */
+export const MAY_COMPUTE = /\bimport\s*\(|\brequire\b|import\.meta/;
 
-/** 一个文件对别的模块出口的每处引用；自己模块经出口引自己的不算对外用 */
-function usesBy({ f, user, text }: { f: string; user: string; text: string }, exitModules: Map<string, string>): Use[] {
-  const others = (target: string) => exitModules.has(target) && exitModules.get(target) !== user;
-  const found = takenIn(f, text, others);
-  const out = [...found.values()].map(({ target, taken }) => {
+/** 一个文件对 wanted 的出口的每处引用 */
+function usesBy(f: string, text: string, wanted: (target: string) => boolean): Use[] {
+  const found = takenIn(f, text, wanted);
+  const out = [...found.values()].map(({ target, line, taken, forward }) => {
     const unclear = taken.unclear.map((n) => ({ file: f, line: lineOf(n), target, code: brief(n.getText()) }));
-    return { target, names: taken.names, unclear };
+    return { target, line, names: taken.names, unclear, forward };
   });
   if (!MAY_COMPUTE.test(text)) return out;
   const lines = text.split(/\r?\n/);
   // refsOf 认得、上面认不出写法的（目标是拼出来的、new URL）。path 是写着路径的文字，没有引用名字
   for (const { how, line, target } of refsOf(f, text)) {
-    if (how === 'path' || !target || !others(target) || found.has(line + ' ' + target)) continue;
-    out.push({ target, names: [], unclear: [{ file: f, line, target, code: brief(lines[line - 1]) }] });
+    if (how === 'path' || !target || !wanted(target) || found.has(line + ' ' + target)) continue;
+    out.push({ target, line, names: [], unclear: [{ file: f, line, target, code: brief(lines[line - 1]) }], forward: false });
   }
   return out;
 }
 
-export function exportFacts({ files, read }: ExportInput): ExportFacts {
-  const reading: Reading = { read, unclear: [], seen: new Set() };
-  const exits = files.filter(isExit).sort(order).map((file) => ({
-    file,
-    module: ownerModule(file).name,
-    lines: exportedNames(file, reading),
-    users: new Map<string, Set<string>>(),
-  }));
-  const byFile = new Map(exits.map((e) => [e.file, e]));
-  const exitModules = new Map(exits.map((e) => [e.file, e.module]));
+/** 一处引用：file 第 line 行从出口 target 取了 names（export * 已按出口的名字展开）；forward：只是 export … from 转手 */
+export type ExitUse = { file: string; line: number; target: string; names: string[]; forward: boolean };
+/** 出口文件 → 它导出的名字 → 导出那一行 */
+type ExitLines = Map<string, Map<string, number>>;
+
+/** 出口文件各导出哪些名字；展不开的 export * 记进 unclear */
+function linesOf(exits: string[], reading: Reading): ExitLines {
+  return new Map(exits.map((e) => [e, exportedNames(e, reading)]));
+}
+
+/** files 里每个文件对 exits 里出口的引用各取了哪些名字；wanted(文件, 出口) 为假的不算（看不出取了什么的也只记 wanted 的） */
+function usesOf({ files, read }: ExportInput, exits: ExitLines, wanted: (file: string, exit: string) => boolean) {
+  const uses: ExitUse[] = [];
+  const unclear: Unclear[] = [];
   for (const f of files) {
-    const user = userOf(f);
-    for (const use of usesBy({ f, user, text: read(f) }, exitModules)) {
-      reading.unclear.push(...use.unclear);
-      const exit = byFile.get(use.target);
-      if (!exit) continue;
-      const expand = (n: Name) => (typeof n === 'string' ? [n] : [...exit.lines.keys()].filter((name) => !n.except.has(name)));
-      for (const name of use.names.flatMap(expand)) exit.users.set(name, (exit.users.get(name) ?? new Set()).add(user));
+    for (const use of usesBy(f, read(f), (target) => exits.has(target) && wanted(f, target))) {
+      unclear.push(...use.unclear);
+      const names = exits.get(use.target) ?? new Map<string, number>();
+      const expand = (n: Name) => (typeof n === 'string' ? [n] : [...names.keys()].filter((name) => !n.except.has(name)));
+      uses.push({ file: f, line: use.line, target: use.target, names: [...new Set(use.names.flatMap(expand))], forward: use.forward });
     }
   }
+  return { uses, unclear };
+}
+
+const byPlace = (a: Unclear, b: Unclear) => order(a.file, b.file) || a.line - b.line || order(a.target, b.target);
+
+/**
+ * 按文件的用法（module-sockets 用）：files 里每处对 exits（出口文件）的引用取了哪些名字，wanted(文件, 出口) 为假的不算；
+ * unclear 是看不出取了哪些名字的引用和展不开的 export *，和 exportFacts 一样不算进用了的名字
+ */
+export function exitUses(input: ExportInput, exits: string[], wanted: (file: string, exit: string) => boolean) {
+  const reading: Reading = { read: input.read, unclear: [], seen: new Set() };
+  const found = usesOf(input, linesOf(exits, reading), wanted);
+  return { uses: found.uses, unclear: [...reading.unclear, ...found.unclear].sort(byPlace) };
+}
+
+/** 出口各导出哪些名字、各在哪一行（module-sockets 找插座值、module-shared-sides 报名字用） */
+export function exitNames(exits: string[], read: ExportInput['read']): Map<string, [name: string, line: number][]> {
+  const lines = linesOf(exits, { read, unclear: [], seen: new Set() });
+  return new Map([...lines].map(([exit, names]) => [exit, [...names].sort(([a], [b]) => order(a, b))]));
+}
+
+export function exportFacts(input: ExportInput): ExportFacts {
+  const reading: Reading = { read: input.read, unclear: [], seen: new Set() };
+  const exitFiles = input.files.filter(isExit).sort(order);
+  const lines = linesOf(exitFiles, reading);
+  const moduleOfExit = new Map(exitFiles.map((file) => [file, ownerModule(file).name]));
+  // 自己模块经出口引自己的不算对外用
+  const { uses, unclear } = usesOf(input, lines, (f, exit) => moduleOfExit.get(exit) !== userOf(f));
+  const users = new Map<string, Set<string>>();
+  for (const use of uses) {
+    const user = userOf(use.file);
+    for (const name of use.names) users.set(use.target + ' ' + name, (users.get(use.target + ' ' + name) ?? new Set()).add(user));
+  }
   return {
-    exits: exits.map((e) => ({
-      file: e.file,
-      module: e.module,
-      names: [...e.lines]
+    exits: exitFiles.map((file) => ({
+      file,
+      module: moduleOfExit.get(file) ?? '',
+      names: [...(lines.get(file) ?? [])]
         .sort(([a], [b]) => order(a, b))
-        .map(([name, line]) => ({ name, line, users: userOrder.filter((u) => e.users.get(name)?.has(u)) })),
+        .map(([name, line]) => ({ name, line, users: userOrder.filter((u) => users.get(file + ' ' + name)?.has(u)) })),
     })),
-    unclear: reading.unclear.sort((a, b) => order(a.file, b.file) || a.line - b.line || order(a.target, b.target)),
+    unclear: [...reading.unclear, ...unclear].sort(byPlace),
   };
 }
 

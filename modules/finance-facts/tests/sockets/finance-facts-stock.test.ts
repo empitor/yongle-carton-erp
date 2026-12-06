@@ -2,15 +2,15 @@
 // 真实单据服务造到货、撤销、领料完工、送货、盘点（虚构数据、内存库）；只读的通则在 finance-facts-parties.test.ts。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { sales } from '../../sales/server/index.js';
-import { movementRows, stockItemRow } from '../../operations/tests/stock-changes-fixture.js';
-import { flowDocumentRow } from '../../flow/tests/flow-changes-fixture.js';
-import { financeFacts } from '../server/index.js';
-import { quantityUnits } from '../../core/shared/index.js';
-import { businessBase } from '../../../tests/support/business-base-fixture.js';
-import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
-import { fixture, maker } from '../../../tests/finance/finance-costing-fixture.js';
-import { must } from '../../../tests/support/read-result.js';
+import { sales } from '../../../sales/server/index.js';
+import { movementRows, stockItemRow } from '../../../operations/tests/stock-changes-fixture.js';
+import { flowDocumentRow } from '../../../flow/tests/flow-changes-fixture.js';
+import { financeFacts } from '../../server/index.js';
+import { quantityUnits } from '../../../core/shared/index.js';
+import { businessBase } from '../../../../tests/support/business-base-fixture.js';
+import { businessChanges } from '../../../../tests/support/business-changes-fixture.js';
+import { fixture, maker } from '../../../../tests/finance/finance-costing-fixture.js';
+import { must } from '../../../../tests/support/read-result.js';
 
 const stock = financeFacts.stock;
 const u = (q: string) => quantityUnits(q);
@@ -71,6 +71,23 @@ test('流水：日期段含两头、某日以前不含当天，按日期、行�
   assert.equal(stock.balancesBefore(w.db, { start: '2026-03-01', end: '2026-02-28', excludeSources: excludedArrivals([String(w.unpriced.id)]) }).find((s) => s.stockId === w.a.id)?.quantity, u('6'));
   // 某日以前：不含当天
   assert.deepEqual(stock.movements(w.db, { dates: { before: '2026-02-06' } }).map((m) => m.date), ['2026-02-03', '2026-02-04']);
+});
+
+test('库存种类是财务口径的原材料、库存商品；成本试算还原流水原来的来源编码', () => {
+  assert.deepEqual(stock.kinds(), { raw: 'raw', finished: 'finished' });
+  const w = world();
+  const previews = stock.movements(w.db, { dates: feb }).map(stock.previewMovement);
+  assert.deepEqual(previews.map((p) => [p.date, p.source_kind, p.quantity]), [
+    ['2026-02-03', 'flow_arrival', u('10')],
+    ['2026-02-04', 'flow_arrival', u('10')],
+    ['2026-02-06', 'flow_reversal', -u('10')],
+    ['2026-02-08', 'flow_production', -u('4')],
+    ['2026-02-08', 'flow_production', u('4')],
+    ['2026-02-15', 'flow_delivery', -u('3')],
+    ['2026-02-20', 'manual', -u('1')],
+  ]);
+  const counted = must(previews.find((p) => p.id === 'fict-count'), '盘点流水');
+  assert.deepEqual(counted, { id: 'fict-count', date: '2026-02-20', name: w.a.name, unit: '张', quantity: -u('1'), source_kind: 'manual' });
 });
 
 test('流水：after 只要那个时间点以后才登记的（登记时间或行号有一个晚就算），asOf 只要以前登记的', () => {
