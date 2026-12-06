@@ -10,7 +10,7 @@ import { workbenchFixture } from '../../../tests/support/flow-fixture.js';
 import { shipOnDocDate } from '../../../tests/support/ship-date.js';
 import { BusinessDocuments } from '../server/service.js';
 import { DocumentTemplateSettings } from '../server/settings.js';
-import { salesForOperations } from '../../sales/shared/index.js';
+import { salesSharedForOperations } from '../../sales/shared/index.js';
 import { movementRows } from '../../operations/tests/stock-changes-fixture.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 
@@ -128,7 +128,7 @@ test('送货单的栏位：料号保留前导零、带订单号、规格里尺�
   try {
     const stock = f.base.finished(
       f.product,
-      { name: '虚构有料号成品', specification: salesForOperations.specification(f.product) },
+      { name: '虚构有料号成品', specification: salesSharedForOperations.specification(f.product) },
       { quantity: '100', date: f.order.orderDate },
     );
     const doc = f.flow.save(

@@ -4,7 +4,7 @@ import { fieldRegistry,
 } from '../../core/shared/index.js';
 import { stockKind } from './stock-kinds.js';
 import { textRules, chosenId, contactFields, dateSchema, exactPriceSchema } from '../../core/shared/index.js';
-import { salesForOperations, salesDimensions } from '../../sales/shared/index.js';
+import { salesSharedForOperations, salesDimensions } from '../../sales/shared/index.js';
 import { priceBases } from '../../core/shared/index.js';
 import { MONEY_DECIMALS, NOTE_MAX_LENGTH, SQUARE_METRE_SHIFT, UNIT_MAX_LENGTH } from './limits.js';
 /** 楞型最多多少字 */
@@ -65,13 +65,13 @@ export const stockItemSchema = z
     length: optionalSize,
     width: optionalSize,
     height: optionalSize,
-    dimensionUnit: salesForOperations.dimensionUnitSchema.nullable().default(null),
+    dimensionUnit: salesSharedForOperations.dimensionUnitSchema.nullable().default(null),
     material: txt(100),
     flute: txt(FLUTE_MAX_LENGTH),
     notes: txt(1000),
     productId: optionalId('产品'),
   })
-  .refine(salesForOperations.withinCmLimit, salesForOperations.cmLimitIssue);
+  .refine(salesSharedForOperations.withinCmLimit, salesSharedForOperations.cmLimitIssue);
 /** 单据的说明文字（备注、地址、联系人这类）：去掉首尾空白，最多 2000 字；说明编辑（modules/flow/server/correction/document-info.ts）也用它 */
 export const noteText = z.string().trim().max(NOTE_MAX_LENGTH);
 /**
@@ -111,7 +111,7 @@ export const purchaseLineSchema = z
     priceBasis: z.enum(priceBases, { error: '请选择按平方米还是按张' }),
     unitPrice: priceInputSchema.default(null),
   })
-  .refine(salesForOperations.withinCmLimit, salesForOperations.cmLimitIssue);
+  .refine(salesSharedForOperations.withinCmLimit, salesSharedForOperations.cmLimitIssue);
 /**
  * 采购明细存进 document 列的内容：名称、单位、规格说明、尺寸、材质、楞型、备注、计价方式、单价；
  * 库存品、数量、关联订单存在列里。多出的键算对不上。采购库存写读、财务按表读都按这一份。
@@ -157,7 +157,7 @@ export function formatStockSize(v: {
 }) {
   // 就是 specification() 里尺寸那一段，写法完全一样：单位规范成 mm / cm，没写单位的只写数字、不写“尺寸单位待确认”；
   // 末尾没填的不写，中间没填的写“—”；长宽高一项都没填时是空串，调用处显示“—”或不显示
-  return salesForOperations.specification({ length: v.length, width: v.width, height: v.height, dimensionUnit: v.dimensionUnit });
+  return salesSharedForOperations.specification({ length: v.length, width: v.width, height: v.height, dimensionUnit: v.dimensionUnit });
 }
 /** 十进制数里科学记数法的指数最多多大（再大就当无效数，不去算天文数字） */
 const MAX_DECIMAL_EXPONENT = 400;

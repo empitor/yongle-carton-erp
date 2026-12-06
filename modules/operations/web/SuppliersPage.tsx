@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
-import { salesForOperations } from '../../sales/shared/index.js';
+import { salesSharedForOperations } from '../../sales/shared/index.js';
 import { type SupplierView } from '../shared/index.js';
 import { pageHref } from '../../core/shared/index';
 import { FilterRow, ListToolbar, PageHeading } from '../../core/web/index';
@@ -39,7 +39,7 @@ function useSuppliersPage(recycle: boolean) {
   const ops = useOperationsEditor({ superMode: p.superMode, setNotice: p.setNotice });
   const rows = data.suppliers.filter(
     (r) =>
-      salesForOperations.matchesOperationalRecord(r, p.search) &&
+      salesSharedForOperations.matchesOperationalRecord(r, p.search) &&
       (!historyFilter || (historyFilter === 'with') === r.hasPurchases),
   );
   const changeScope = (next: string) => {

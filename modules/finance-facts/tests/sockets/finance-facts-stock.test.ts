@@ -205,7 +205,7 @@ test('盘点流水编号按日期截止；最大行号是现在流水的；成�
   assert.equal(stock.maxRowid(businessBase(maker).store.db), 0, '没有流水是 0');
   const outflow = (period: string) =>
     stock.deliveryOutflows(w.db, period).map((r) => [r.orderId, r.customerId, r.productId, r.itemId, r.unit, r.quantity]);
-  const order = must(sales(w.f.s).orders(true)[0], '订单').id;
+  const order = must(sales.records(w.f.s).orders(true)[0], '订单').id;
   const product = must(stockItemRow(w.f.s, w.f.finished.id)?.product_id, '产品');
   const finished = w.f.finished.id;
   assert.deepEqual(outflow('2026-02'), [[order, 1, product, finished, '只', u('3')]]);

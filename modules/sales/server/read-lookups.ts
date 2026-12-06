@@ -7,9 +7,6 @@ import { nameKey } from '../../core/shared/index.js';
 import { archivedIdsIn, many, nameKeys, type DeletionGraph, type Store } from '../../core/server/index.js';
 import { orderViews } from './orders.js';
 import { withSalesFunctions } from './sql-functions.js';
-import { sales } from './records.js';
-import { fulfillmentSummary, trackOrders } from './tracked-orders.js';
-import type { SalesReads } from './sockets/sales-reads.js';
 
 const { looseKey } = nameKeys;
 
@@ -20,7 +17,7 @@ const orderCustomer = rows.orders.pick({ id: true, customer_id: true });
 const customerOption = rows.customers.pick({ id: true, name: true });
 const matchedName = customerOption.pick({ name: true }).extend({ i: z.number() });
 
-function ordersBetween(db: DatabaseSync, from: string, to: string) {
+export function ordersBetween(db: DatabaseSync, from: string, to: string) {
   return many(
     db, orderHead,
     `SELECT id,number,order_date,customer_name,total_cents,status FROM orders
@@ -29,7 +26,7 @@ function ordersBetween(db: DatabaseSync, from: string, to: string) {
   );
 }
 
-function customerNames<K extends number | string>(db: DatabaseSync, ids: readonly K[]): Map<K, string> {
+export function customerNames<K extends number | string>(db: DatabaseSync, ids: readonly K[]): Map<K, string> {
   const names = new Map<K, string>();
   if (!ids.length) return names;
   // 整数主键按 SQLite 的比较规则查，按数组位置保留调用方原来的键。
@@ -38,7 +35,7 @@ function customerNames<K extends number | string>(db: DatabaseSync, ids: readonl
   return names;
 }
 
-function customerOptions(db: DatabaseSync) {
+export function customerOptions(db: DatabaseSync) {
   return many(
     db, customerOption,
     'SELECT id,name FROM customers WHERE id NOT IN (SELECT value FROM json_each(?)) ORDER BY id DESC',
@@ -46,7 +43,7 @@ function customerOptions(db: DatabaseSync) {
   );
 }
 
-function orderCustomers(db: DatabaseSync, ids: readonly number[]): Map<number, number | null> {
+export function orderCustomers(db: DatabaseSync, ids: readonly number[]): Map<number, number | null> {
   if (!ids.length) return new Map();
   const found = many(
     db, orderCustomer,
@@ -77,7 +74,7 @@ export function todayOrderIds(store: Store, from: string): number[] {
   ).map((r) => r.id);
 }
 
-function orderIdsFor(store: Store, { customerId, productIds }: OrderSelection): number[] {
+export function orderIdsFor(store: Store, { customerId, productIds }: OrderSelection): number[] {
   if (productIds === undefined) {
     return customerId === undefined
       ? many(store.db, idRow, 'SELECT id FROM orders').map((r) => r.id)
@@ -139,19 +136,19 @@ export function orderIdsByStoredNames(db: DatabaseSync, text: string): number[] 
 }
 
 /** 单号直接取订单本身，历史和归档订单也算。 */
-function orderNumbers(store: Store, ids: readonly number[]): Map<number, string> {
+export function orderNumbers(store: Store, ids: readonly number[]): Map<number, string> {
   if (!ids.length) return new Map();
   const found = many(store.db, orderNumber, 'SELECT id,number FROM orders WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(ids));
   return new Map(found.map((r) => [r.id, r.number]));
 }
 
-function productOwners(store: Store, ids: readonly number[]): Map<number, number | null> {
+export function productOwners(store: Store, ids: readonly number[]): Map<number, number | null> {
   if (!ids.length) return new Map();
   const found = many(store.db, productOwner, 'SELECT id,customer_id FROM products WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(ids));
   return new Map(found.map((r) => [r.id, r.customer_id]));
 }
 
-function productIdsForCustomer(store: Store, customerId: number): number[] {
+export function productIdsForCustomer(store: Store, customerId: number): number[] {
   return many(store.db, idRow, 'SELECT id FROM products WHERE customer_id=?', customerId).map((r) => r.id);
 }
 
@@ -174,7 +171,7 @@ export function versionsFor(store: Store, table: 'customers' | 'orders' | 'produ
   }
 }
 
-function namedVersions(store: Store, table: 'customers' | 'products') {
+export function namedVersions(store: Store, table: 'customers' | 'products') {
   const archived = store.archivedIds(table);
   const found = table === 'customers'
     ? many(store.db, rows.customers.pick({ id: true, version: true, name: true }), 'SELECT id,version,name FROM customers ORDER BY id')
@@ -182,7 +179,7 @@ function namedVersions(store: Store, table: 'customers' | 'products') {
   return found.map((r) => ({ ...r, archived: Number(archived.has(r.id)) }));
 }
 
-function numberedVersions(store: Store) {
+export function numberedVersions(store: Store) {
   const archived = store.archivedIds('orders');
   return many(store.db, orderNumber.extend({ version: rows.orders.shape.version }), 'SELECT id,version,number FROM orders ORDER BY id')
     .map((r) => ({ ...r, archived: Number(archived.has(r.id)) }));
@@ -198,7 +195,7 @@ export const referenceSnapshots = {
   order: snapshotFor('orders'),
 };
 
-const deletionIds = (graph: Pick<DeletionGraph, 'ids'>) => ({
+export const deletionIds = (graph: Pick<DeletionGraph, 'ids'>) => ({
   get customers() { return graph.ids('customers'); },
   get orders() { return graph.ids('orders'); },
   get lines() { return graph.ids('order_lines'); },
@@ -207,9 +204,3 @@ const deletionIds = (graph: Pick<DeletionGraph, 'ids'>) => ({
 export const deletedSiteIds = (graph: Pick<DeletionGraph, 'ids'>) => graph.ids('customer_sites');
 export const orderNumberForDeletion = (graph: Pick<DeletionGraph, 'byId'>, id: SQLOutputValue) =>
   graph.byId('orders').get(id)?.number;
-
-/** 几家共用的只读窗口（插座 sockets/sales-reads.ts） */
-export const salesReads: SalesReads = {
-  records: sales, trackOrders, ordersBetween, customerNames, customerOptions, orderCustomers, orderIdsFor, orderNumbers,
-  productOwners, productIdsForCustomer, namedVersions, numberedVersions, deletionIds, fulfillmentSummary,
-};

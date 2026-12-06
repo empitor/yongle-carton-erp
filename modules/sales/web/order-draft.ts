@@ -1,7 +1,7 @@
 import { FINISHED_UNIT } from '../../core/shared/index';
 import { legacyCents, plainPrice, precisionTotal, priceFromCents } from '../../core/shared/index';
 import { moneyKit } from '../../core/web/index';
-import { salesForOperations, type Order, type OrderInput, type Product } from '../shared/index.js';
+import { salesSharedForOperations, type Order, type OrderInput, type Product } from '../shared/index.js';
 import { productPrice } from './product-price';
 
 const { costCents } = moneyKit;
@@ -106,7 +106,7 @@ export function initialLines(
           productId: String(p.id),
           productName: p.name,
           customerProductCode: p.customerProductCode || '',
-          specification: salesForOperations.specification(p),
+          specification: salesSharedForOperations.specification(p),
           price: productPrice(p),
           quantity: '',
         }))
@@ -120,7 +120,7 @@ export const fillProduct = (l: OrderLineDraft, p: Product | undefined, id: strin
   productId: id,
   productName: p?.name || '',
   customerProductCode: p?.customerProductCode || '',
-  specification: p ? salesForOperations.specification(p) : '',
+  specification: p ? salesSharedForOperations.specification(p) : '',
   price: p ? productPrice(p) : '',
 });
 

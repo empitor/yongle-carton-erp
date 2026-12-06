@@ -27,6 +27,6 @@ test('一张采购单可以给几张订单订料：明细各自关联订单，�
   assert.deepEqual(fromPurchase?.orders.map((o) => o.id).sort(), [f.a.id, f.b.id].sort());
   assert.deepEqual(f.purchase.lines.map((l) => l.customerOrderId), [f.a.id, f.b.id]);
   // 订料进度：按一张订单、按几张订单、全部订单三种读法结果一样
-  assert.deepEqual(trackOrders(f.store, sales(f.store).ordersByIds([f.a.id, f.b.id], true)).map((o) => o.materialProgress), ['pending', 'pending']);
-  assert.deepEqual(trackOrders(f.store, sales(f.store).orders(true)).map((o) => o.materialProgress), ['pending', 'pending']);
+  assert.deepEqual(trackOrders(f.store, sales.records(f.store).ordersByIds([f.a.id, f.b.id], true)).map((o) => o.materialProgress), ['pending', 'pending']);
+  assert.deepEqual(trackOrders(f.store, sales.records(f.store).orders(true)).map((o) => o.materialProgress), ['pending', 'pending']);
 });

@@ -5,6 +5,11 @@ import { test } from 'node:test';
 import { operationsForOverview as reads } from '../../server/index.js';
 import { purchaseLinksFixture } from '../../../../tests/support/purchase-links-fixture.js';
 import { flowFixture } from '../../../../tests/support/flow-fixture.js';
+import { checkRelatedPurchaseIds } from './shared-reads-checks.js';
+
+test('有关的采购单：按订单、供应商、库存品、编号都找得到', () => {
+  checkRelatedPurchaseIds(reads.relatedPurchaseIds);
+});
 
 test('订单和采购单：明细挂的订单都算关联，按订单、采购单圈', () => {
   const f = purchaseLinksFixture();

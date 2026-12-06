@@ -3,7 +3,7 @@ import { salesWrites } from '../support/sales-writes.js';
 import { trackedOrder, trackOrders } from '../../modules/sales/tests/sales-support-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { orderSchema, productSchema, sameSpecification, salesForOperations } from '../../modules/sales/shared/index.js';
+import { orderSchema, productSchema, sameSpecification, salesSharedForOperations } from '../../modules/sales/shared/index.js';
 import { deliveryBlockers, deliveryCandidates, planOrderDelivery, flowSharedForOverview } from '../../modules/flow/shared/index.js';
 import { orderNextSteps } from '../../modules/overview/shared/index.js';
 import { formatStockSize } from '../../modules/operations/shared/index.js';
@@ -128,15 +128,15 @@ test('只有长宽的产品（隔板、垫片）也比规格：订单写的长�
 test('产品规格文字：没填的不写占位，整个都没有时是空的；规格相同、不同的判断不受影响；对不上时说清差在哪一项', () => {
   const p = (patch: Record<string, unknown>) => productSchema.parse({ name: '虚构纸箱', ...patch });
   // 尺寸一项都没填、单位也没写：不写尺寸那一段，也不写“尺寸单位待确认”
-  assert.equal(salesForOperations.specification(p({})), '');
-  assert.equal(salesForOperations.specification(p({ dimensionUnit: 'mm' })), '');
-  assert.equal(salesForOperations.specification(p({ material: 'K=A', flute: 'B' })), 'K=A / B');
+  assert.equal(salesSharedForOperations.specification(p({})), '');
+  assert.equal(salesSharedForOperations.specification(p({ dimensionUnit: 'mm' })), '');
+  assert.equal(salesSharedForOperations.specification(p({ material: 'K=A', flute: 'B' })), 'K=A / B');
   // 只填了部分的照实写：末尾没填的不写，中间没填的写“—”保住长 × 宽 × 高的位置；没写单位只写数字
-  assert.equal(salesForOperations.specification(p({ length: 600, width: 400, dimensionUnit: 'mm' })), '600 × 400 mm');
-  assert.equal(salesForOperations.specification(p({ length: 600, height: 240 })), '600 × — × 240');
-  assert.equal(salesForOperations.specification(p({ length: 30, width: 20, height: 10, dimensionUnit: 'cm', material: '配纸', flute: 'B', requirements: '四色' })), '30 × 20 × 10 cm / 配纸 / B / 四色');
+  assert.equal(salesSharedForOperations.specification(p({ length: 600, width: 400, dimensionUnit: 'mm' })), '600 × 400 mm');
+  assert.equal(salesSharedForOperations.specification(p({ length: 600, height: 240 })), '600 × — × 240');
+  assert.equal(salesSharedForOperations.specification(p({ length: 30, width: 20, height: 10, dimensionUnit: 'cm', material: '配纸', flute: 'B', requirements: '四色' })), '30 × 20 × 10 cm / 配纸 / B / 四色');
   // 规格相同、不同的判断照旧：只差排版的算相同，尺寸不同的算不同
-  const full = salesForOperations.specification(p({ length: 270, width: 110, height: 240, dimensionUnit: 'mm', material: 'W=A', flute: 'E' }));
+  const full = salesSharedForOperations.specification(p({ length: 270, width: 110, height: 240, dimensionUnit: 'mm', material: 'W=A', flute: 'E' }));
   assert.equal(sameSpecification(full, '270*110*240'), true);
   assert.equal(sameSpecification(full, '270×110×240mm W=A'), true);
   assert.equal(sameSpecification(full, '260*110*240'), false);
@@ -145,7 +145,7 @@ test('产品规格文字：没填的不写占位，整个都没有时是空的�
   // 比较两段规格时横线可能是编号的一部分，去掉会把不同规格算成同一个
   assert.equal(sameSpecification('1-12', '11-2'), false, '“1-12”和“11-2”不是同一规格');
   assert.equal(sameSpecification('A-11', 'A1-1'), false, '“A-11”和“A1-1”不是同一规格');
-  assert.equal(sameSpecification(salesForOperations.specification(p({ length: 600, width: 400, dimensionUnit: 'mm' })), '600x400'), true);
+  assert.equal(sameSpecification(salesSharedForOperations.specification(p({ length: 600, width: 400, dimensionUnit: 'mm' })), '600x400'), true);
 });
 
 test('按订单排送货：规格对不上被拦下的行只在“对不上”里说原因，不再算进“没有库存”', () => {
@@ -216,7 +216,7 @@ test('库存品尺寸文字和 specification() 的尺寸段完全一样：没写
     { length: 80, width: 60, dimensionUnit: 'cm' },
   ];
   // 两边是同一段写法（formatStockSize 直接调 specification）；产品资料只收 mm / cm，单位都用这两种写法比
-  for (const c of cases) assert.equal(formatStockSize(c), salesForOperations.specification(productSchema.parse({ name: '虚构纸板', ...c })), JSON.stringify(c));
+  for (const c of cases) assert.equal(formatStockSize(c), salesSharedForOperations.specification(productSchema.parse({ name: '虚构纸板', ...c })), JSON.stringify(c));
   assert.equal(formatStockSize({ length: 600, height: 240 }), '600 × — × 240');
   assert.equal(formatStockSize({ length: 800, width: 600 }), '800 × 600');
 });

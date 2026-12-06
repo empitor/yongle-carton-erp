@@ -1,6 +1,6 @@
 /**
  * 插座 operationsForOverview：采购库存交给业务总览服务端的：首页和工作台的库存品、流水、采购单视图，当天入库流水条数，
- * 还没到齐的订货单，产品对应的成品库存品；订单和采购单的关联、采购单张数、今日页和经营概况要的采购单编号、结余为 0 的原材料。
+ * 还没到齐的订货单，产品对应的成品库存品；订单和采购单的关联、采购单张数、今日页和经营概况要的采购单编号、结余为 0 的原材料，有关的采购单。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
 import type { DatabaseSync } from 'node:sqlite';
@@ -8,6 +8,7 @@ import type { Store } from '../../../core/server/index.js';
 import type { MovementFilters, MovementView, PurchaseView, StockItemView, purchaseBusinessStatuses } from '../../shared/index.js';
 import type { OrderBatchBaseView } from './base-views.js';
 import type { Ids } from './ids.js';
+import type { RelatedPurchaseIds } from './shared-reads.js';
 
 /** 订单和采购单的关联：给了哪样只看哪样，都不给是全部 */
 export type LinkScope = { orderIds?: readonly number[]; purchaseIds?: readonly number[] };
@@ -26,6 +27,8 @@ export type OperationsForOverview = {
   periodPurchaseIds: (store: Store, range: DateRange) => { current: number[]; archived: number[] };
   /** 结余为 0 的原材料编号（没有流水也算，含归档的） */
   emptyRawIds: (store: Store) => number[];
+  /** 有关的采购单编号（形状见 shared-reads.ts） */
+  relatedPurchaseIds: RelatedPurchaseIds;
   /** 库存和采购的读法 */
   stock: (store: Store) => {
     views: {

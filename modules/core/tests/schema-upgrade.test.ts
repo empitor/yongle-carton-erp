@@ -104,7 +104,7 @@ test('升级失败整体回滚：前面成功的步骤一起退回，版本、�
     // 回滚以后当前程序照常打开
     const store = new Store(w.path);
     try {
-      assert.equal(sales(store).customers()[0].name, '虚构升级客户');
+      assert.equal(sales.records(store).customers()[0].name, '虚构升级客户');
     } finally {
       store.close();
     }

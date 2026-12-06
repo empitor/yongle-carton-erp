@@ -239,8 +239,8 @@ test('业务删除保留独立收件及附件，业务初始化清理两张表�
       assert.equal(inbox.get(id).status, 'pending');
       assert.deepEqual(inbox.file(id).content, inboxFile.bytes);
     }
-    assert.equal(sales(store).customer(customer.id, true), undefined);
-    assert.equal(sales(store).product(product.id, true), undefined);
+    assert.equal(sales.records(store).customer(customer.id, true), undefined);
+    assert.equal(sales.records(store).product(product.id, true), undefined);
     // 识别导入用一个空的替身：只清工作区时什么都不删
     const none = { staged: [], failed: [], commit: () => ({ count: 0, failed: [] }), restore: () => {} };
     const reset = new BusinessReset(store, { stageAllWorkspaces: () => none, clearArchive: () => 0 }),
@@ -353,7 +353,7 @@ test('初始化后编号接着往上走，不再逐行写墓碑；单号里的�
       used = sequences();
     for (const [table, id] of Object.entries(before.ids)) assert.equal(used[table], id, table + ' 的编号水位');
     new BusinessReset(store).execute({ scope: 'business' }, actor);
-    assert.equal(sales(store).customers(true).length, 0);
+    assert.equal(sales.records(store).customers(true).length, 0);
     assert.equal(tombstones(), marks, '初始化不再逐行写墓碑');
     assert.deepEqual(sequences(), used, '初始化只清表，不动编号水位');
     const after = seed('丙');
@@ -382,7 +382,7 @@ test('清空全部数据同时删除AI识别工作区和原件', async () => {
     assert.ok(result.aiImports >= 1);
     assert.equal(f.imports.status().workspaces.length, 0);
     assert.equal(f.imports.archives().length, 0);
-    assert.equal(sales(f.store).customers().length, 0);
+    assert.equal(sales.records(f.store).customers().length, 0);
   } finally {
     f.close();
   }
@@ -402,7 +402,7 @@ test('助手执行一键清空时外层事务回滚：识别工作区的原件�
     f.manager.tools.commit(plan, who, 'binding');
     f.store.db.exec('ROLLBACK TO fictional_outer; RELEASE fictional_outer');
     await settle();
-    assert.equal(sales(f.store).customers().length, 1, '外层回滚后业务数据还在');
+    assert.equal(sales.records(f.store).customers().length, 1, '外层回滚后业务数据还在');
     assert.deepEqual(f.imports.status().workspaces.map((w) => w.id), [workspace.id], '工作区记录还在');
     assert.deepEqual((await f.imports.original(workspace.id)).bytes, imageFixture(true), '原件还在');
 

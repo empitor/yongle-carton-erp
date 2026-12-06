@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { stockKind } from '../../shared/index.js';
 import { many } from '../../../core/server/index.js';
 import { excludingSources, recordingArgs, sourceExclusionArgs, throughRecording } from './read-movements.js';
-import type { EligibleBalanceQuery, NonzeroBalanceQuery } from '../sockets/operations-reads.js';
+import type { EligibleBalanceQuery, NonzeroBalanceQuery } from '../sockets/operations-for-finance-facts.js';
 
 type BalanceQuery = EligibleBalanceQuery | NonzeroBalanceQuery;
 

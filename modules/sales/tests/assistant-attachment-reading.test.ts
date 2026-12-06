@@ -70,7 +70,7 @@ test('单图/多图/PDF/Word/Excel/CSV/TXT/WebP：图片发原图、文字发原
     }
     assert(fake.chatCalls().some((c) => JSON.stringify(c.body).includes('附件正文：虚构验收317')), '文字原文内联');
     assert(fake.calls.every((c) => c.method !== 'DELETE'), '上传的文件留着，后面几轮接着看');
-    assert.equal(sales(store).orders().length, 0);
+    assert.equal(sales.records(store).orders().length, 0);
     assert.equal(movementRows(store).length, 0);
   } finally {
     f.close();

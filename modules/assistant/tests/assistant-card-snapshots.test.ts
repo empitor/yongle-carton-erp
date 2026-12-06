@@ -121,7 +121,7 @@ test('改档案和订单、归档恢复、数据管理的改：卡片逐字不�
       '恢复客户：客户 虚构客户丙',
       '恢复：客户 虚构客户丙（恢复后照常使用）',
     ]);
-    const items = [{ id: ids[1], version: sales(f.store).customer(ids[1], true)?.version }];
+    const items = [{ id: ids[1], version: sales.records(f.store).customer(ids[1], true)?.version }];
     assert.deepEqual(shown(prepare('management.execute', { requestId: randomUUID(), module: 'customers', action: 'update', items, patch: { notes: '虚构' }, reason: '虚构维护' })), [
       '数据管理：修改客户 1 条：客户 虚构客户丁',
       '记录：客户 虚构客户丁',
@@ -294,7 +294,7 @@ test('送货出库、更正送货单、换订单、订单换客户：连带改�
       '连带：' + orderTitle + ' 状态：部分发货 → 已确认',
       '原因：虚构点错',
     ]);
-    const items = [{ id: oa.id, version: sales(f.store).order(oa.id, true)?.version }];
+    const items = [{ id: oa.id, version: sales.records(f.store).order(oa.id, true)?.version }];
     const patch = { customerId: customer('虚构客户乙').id };
     // 已生效的送货单换客户只清厂区编号、留着当时的收货信息（用户 2026-11-27 定），卡片上没有收货厂区那一行
     const changeCustomer = prepare('management.execute', { requestId: randomUUID(), module: 'orders', action: 'update', items, reason: '虚构维护', patch });

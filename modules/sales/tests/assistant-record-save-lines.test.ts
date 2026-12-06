@@ -25,7 +25,7 @@ test('助手新建客户照模板交了空的厂区、填了联系方式：确�
   const tools = toolsOf(f.store);
   const patch = { name: '虚构助手新客户', contact: '王工', phone: '0001', address: '', sites: [] };
   tools.commit(tools.prepare('records.propose_save', { module: 'customers', patch }, clerk, 'test'), clerk, 'test');
-  const created = sales(f.store).customers().find((c) => c.name === patch.name);
+  const created = sales.records(f.store).customers().find((c) => c.name === patch.name);
   assert.deepEqual(created?.sites.map(({ id: _id, ...s }) => s), [
     { name: DEFAULT_SITE_NAME, contact: '王工', phone: '0001', address: '', isDefault: true, notes: '' },
   ]);

@@ -84,7 +84,7 @@ async function removeProduct(s: Server, product: { id: number; name: string }, s
   const { store } = s;
   const movesOf = (id: number) => movementRows(store, { itemId: id }).length;
   const revisionsOf = (id: number) => revisionRows(store, { itemId: id }).length;
-  const current = sales(store).product(product.id, true);
+  const current = sales.records(store).product(product.id, true);
   assert.ok(current, '要删的产品还在');
   const selection = { module: 'products', items: [{ id: product.id, version: current.version }], ...(inventoryPolicy ? { inventoryPolicy } : {}) };
   const plan = await s.preview(selection);
@@ -97,7 +97,7 @@ async function removeProduct(s: Server, product: { id: number; name: string }, s
     revisions = revisionsOf(stockId);
   assert.equal(plan.impact.filter((r) => r.table === 'stock_movements' && String(r.name).startsWith(product.name)).length, moves);
   await s.execute(selection, plan.digest);
-  assert.equal(sales(store).product(product.id, true), undefined);
+  assert.equal(sales.records(store).product(product.id, true), undefined);
   assert.equal(stockItemRow(store, stockId), undefined);
   assert.equal(movesOf(stockId), 0);
   assert.equal(revisionsOf(stockId), revisions + moves, '删掉的流水都留了修订记录');

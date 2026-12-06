@@ -42,7 +42,7 @@ test('新建客户没交厂区或交空数组时都按非空联系方式建默�
   assert.deepEqual(c.sites.map(({ id: _id, ...s }) => s), [
     { name: DEFAULT_SITE_NAME, contact: '', phone: '', address: '虚构一路', isDefault: true, notes: '' },
   ]);
-  assert.deepEqual(sales(f.store).customers(true, [b.id, a.id]).map((r) => [r.id, r.sites]), [[b.id, []], [a.id, a.sites]]);
+  assert.deepEqual(sales.records(f.store).customers(true, [b.id, a.id]).map((r) => [r.id, r.sites]), [[b.id, []], [a.id, a.sites]]);
 });
 
 test('只改客户联系方式保留厂区，传整组可切换默认，传空数组清空', (t) => {
@@ -70,10 +70,10 @@ test('厂区重名、默认数量不对、编号重复或属于其他客户时�
     [[b.sites[0]], /不属于这个客户/],
   ] as const) {
     assert.throws(() => f.update(a, { name: '这次不应保存', sites }), message);
-    assert.deepEqual(sales(f.store).customer(a.id), a);
+    assert.deepEqual(sales.records(f.store).customer(a.id), a);
   }
   assert.throws(() => f.create({ name: '虚构不能新建', sites: [b.sites[0]] }), /不属于这个客户/);
-  assert.deepEqual(sales(f.store).customers().map((c) => c.name), [b.name, a.name]);
+  assert.deepEqual(sales.records(f.store).customers().map((c) => c.name), [b.name, a.name]);
 });
 
 function shipping(t: TestContext) {
@@ -131,7 +131,7 @@ test('待送货单占用厂区时列出全部单号并回滚客户修改', (t) =
   const drafts = [f.input(a), f.input(a)].map((input) => f.flow.save('delivery', { ...input, siteId: a.sites[1].id }, actor));
   assert.throws(() => f.update(a, { name: '这次不应改名', sites: [a.sites[0]] }),
     (e: unknown) => e instanceof AppError && e.status === 409 && drafts.every((d) => e.message.includes(d.number)));
-  assert.deepEqual(sales(f.store).customer(a.id), a);
+  assert.deepEqual(sales.records(f.store).customer(a.id), a);
   assert.deepEqual(drafts.map((d) => f.flow.get(d.id, 'delivery').siteId), [a.sites[1].id, a.sites[1].id]);
 });
 

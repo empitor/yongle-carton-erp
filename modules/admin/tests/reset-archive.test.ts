@@ -71,7 +71,7 @@ function seedBusiness(store: Store) {
   base.product({ name: '虚构初始化产品' });
 }
 
-const customerCount = (store: Store) => sales(store).customers(true).length;
+const customerCount = (store: Store) => sales.records(store).customers(true).length;
 
 const auditCount = (store: Store, action: string) => auditRows(store, { action }).length;
 

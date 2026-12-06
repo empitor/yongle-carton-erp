@@ -7,7 +7,7 @@ import { pageActor } from './actor-fixture.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Store, type Actor, localAdministratorActor } from '../../modules/core/server/index.js';
-import { salesForOperations } from '../../modules/sales/shared/index.js';
+import { salesSharedForOperations } from '../../modules/sales/shared/index.js';
 
 import { saveDoc } from './receive-fixture.js';
 import { businessBase, standardRecords } from './business-base-fixture.js';
@@ -26,7 +26,7 @@ export const localAdmin = (): Actor =>
   );
 
 export function orderOf(store: Store, id: number, includeArchived = false) {
-  const order = sales(store).order(id, includeArchived);
+  const order = sales.records(store).order(id, includeArchived);
   assert.ok(order, '测试数据：没有订单 ' + id);
   return order;
 }
@@ -132,7 +132,7 @@ export function workbenchFixture(who: Actor) {
     length: 300, width: 200, height: 150, dimensionUnit: 'mm', material: 'K=A', flute: 'BC',
     customerProductCode: '000123',
   });
-  const order = base.order(customer, [base.line(product, 100, { specification: salesForOperations.specification(product), customerProductCode: '000123' })], {
+  const order = base.order(customer, [base.line(product, 100, { specification: salesSharedForOperations.specification(product), customerProductCode: '000123' })], {
     orderDate: date,
     deliveryDate: date,
   });

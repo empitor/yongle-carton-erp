@@ -1,13 +1,14 @@
 /**
  * 插座 salesForImport：客户产品订单交给识别导入服务端的：读客户、产品和导入出来的订单（助手里的订单导入命令也按它读），
  * 正式导入的保存入口，和建客户、产品前的查重（人工新建、识别导入、助手同一套）；导入订单前找可能重复的订单、
- * 按客户订单号和历史客户名找，删除导入记录时读订单号。
+ * 按客户订单号和历史客户名找，删除导入记录时读订单号；按编号批量查单号（和读客户产品订单一样是几家都有的读法，形状在 shared-reads.ts）。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/sales/tests/sockets/。
  */
 import type { SQLOutputValue } from 'node:sqlite';
 import type { Actor, DeletionGraph, Store } from '../../../core/server/index.js';
-import type { Customer, Order, Product, SpecFields, TrackedOrder } from '../../shared/index.js';
+import type { Order, SpecFields, TrackedOrder } from '../../shared/index.js';
 import type { Saved } from './saved-records.js';
+import type { OrderNumbers, SalesRecords } from './shared-reads.js';
 
 /** 查重查到的一条：编号、名字、归没归档 */
 export type DuplicateRecord = { id: number; name: string; archived: boolean };
@@ -44,12 +45,8 @@ export type SalesForImport = {
   historyCustomerIds: (store: Store, name: string) => number[];
   /** 删除计算里这张订单的单号（不在里面是 undefined） */
   orderNumberForDeletion: (graph: Pick<DeletionGraph, 'byId'>, id: SQLOutputValue) => SQLOutputValue | undefined;
-  /** 按业务库读客户、产品、订单，和客户产品订单页面同一份读法；includeArchived 不给是不含归档的，ids 给了只读这几个产品 */
-  records: (store: Store) => {
-    products: (includeArchived?: boolean, ids?: readonly number[]) => Product[];
-    customer: (id: number, includeArchived?: boolean) => Customer | undefined;
-    order: (id: number, includeArchived?: boolean) => Order | undefined;
-  };
+  records: SalesRecords;
+  orderNumbers: OrderNumbers;
   /** 一张订单带上送货和备料进度（和订单页同一份）；没有这张是 undefined */
   trackedOrder: (store: Store, id: number, includeArchived?: boolean) => TrackedOrder | undefined;
   /**

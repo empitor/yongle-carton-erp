@@ -26,7 +26,7 @@ const item = z.looseObject({ id: z.number(), version: z.number(), status: z.stri
 const created = z.object({ item, order: z.looseObject({ id: z.number(), number: z.string() }) });
 const message = z.object({ message: z.string() });
 const json = async <S extends z.ZodType>(schema: S, r: Response) => schema.parse(await r.json());
-const orders = (store: Store) => sales(store).orders(true).length;
+const orders = (store: Store) => sales.records(store).orders(true).length;
 
 /** 起服务、建一条文字收件、一位客户和一个产品；body(n) 是一张订单的内容 */
 async function setup(options: Parameters<typeof startHttp>[1] = {}) {

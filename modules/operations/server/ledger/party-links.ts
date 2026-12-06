@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
 import { many } from '../../../core/server/index.js';
-import { salesReads } from '../../../sales/server/index.js';
+import { salesForOperations } from '../../../sales/server/index.js';
 
 /**
  * 库存品和往来单位的关联，库存列表按客户、供应商筛选用（页面和助手同一套）。
@@ -24,7 +24,7 @@ export function stockIdsOfParty(
     return new Set(many(
       store.db, idRow,
       'SELECT id FROM stock_items WHERE product_id IN (SELECT value FROM json_each(?))',
-      JSON.stringify(salesReads.productIdsForCustomer(store, party.customerId)),
+      JSON.stringify(salesForOperations.productIdsForCustomer(store, party.customerId)),
     ).map((r) => r.id));
   return null;
 }

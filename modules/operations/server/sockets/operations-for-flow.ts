@@ -2,7 +2,7 @@
  * 插座 operationsForFlow：采购库存交给单据流转服务端的。删除连带里的流水和编号、预览的引用快照、采购明细归哪张订单，
  * 订货单的到货安排，单据流转交给助手的工具和卡片要读的库存品、供应商名和成品批次；
  * 单据核对、确认、撤销、更正要的库存读法（stock）、订货单读法（batches），按库读的采购明细原文和关联、已到货缓存、订货单成员、
- * 版本号、来源流水和体检合计；写流水、版本号、采购明细的写函数另在 stockLedger。
+ * 版本号、来源流水和体检合计，供应商名、采购明细、有关的采购单、库存品摘要；写流水、版本号、采购明细的写函数另在 stockLedger。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
 import type { DatabaseSync } from 'node:sqlite';
@@ -15,6 +15,7 @@ import type { arrivalItemSchema } from '../../shared/operations.js';
 import type { MovementBaseView } from '../../shared/operations-views.js';
 import type { OrderBatchBaseView, PurchaseLinesSource, StockItemBaseView } from './base-views.js';
 import type { Ids } from './ids.js';
+import type { PurchaseLines, RelatedPurchaseIds, StockDigestRows, SupplierNames } from './shared-reads.js';
 
 /** 删除图里一张表这次删掉的编号 */
 type DeletedIds = ReturnType<DeletionGraph['ids']>;
@@ -169,4 +170,12 @@ export type OperationsForFlow = {
   ) => { name: string; unit: string; units: number; count: number }[];
   /** 逐笔重算前后结余对不上的库存品：对不上的笔数、按流水合计的库存、最后一笔记的结余，按名称排 */
   ledgerMismatches: (db: DatabaseSync) => { name: string; unit: string; wrong: number; units: number; recorded: number }[];
+  /** 供应商名称（形状见 shared-reads.ts，下同） */
+  supplierNames: SupplierNames;
+  /** 采购明细 */
+  purchaseLines: PurchaseLines;
+  /** 有关的采购单编号 */
+  relatedPurchaseIds: RelatedPurchaseIds;
+  /** 库存品摘要 */
+  stockDigestRows: StockDigestRows;
 };

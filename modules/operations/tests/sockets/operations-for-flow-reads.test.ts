@@ -9,6 +9,14 @@ import { actor } from '../../../../tests/support/actor-fixture.js';
 import { purchaseLinksFixture } from '../../../../tests/support/purchase-links-fixture.js';
 import { businessFixture, flowFixture } from '../../../../tests/support/flow-fixture.js';
 import { orderedPurchase } from '../../../../tests/support/receive-fixture.js';
+import { checkPurchaseLines, checkRelatedPurchaseIds, checkStockDigestRows, checkSupplierNames } from './shared-reads-checks.js';
+
+test('几家都有的读法：供应商名、采购明细、有关的采购单、库存品摘要', () => {
+  checkSupplierNames(reads.supplierNames);
+  checkPurchaseLines(reads.purchaseLines);
+  checkRelatedPurchaseIds(reads.relatedPurchaseIds);
+  checkStockDigestRows(reads.stockDigestRows);
+});
 
 test('采购明细的原文、挂的库存品和订单：按明细编号或按采购单', () => {
   const f = purchaseLinksFixture();

@@ -1,5 +1,5 @@
 import { fieldRegistry, FINISHED_UNIT, RAW_UNIT } from '../../core/shared/index';
-import { nameWithCustomer, salesForOperations, type Product } from '../../sales/shared/index.js';
+import { nameWithCustomer, salesSharedForOperations, type Product } from '../../sales/shared/index.js';
 import { sizeText, type StockItemView } from '../shared/index.js';
 import { Combobox, FormField, FormSection, RecordKit } from '../../core/web/index';
 import { DimensionFields } from './fields';
@@ -28,7 +28,7 @@ export const fromProduct = (p: Product): Partial<StockForm> => ({
   dimensionUnit: p.dimensionUnit ?? null,
   material: p.material ?? '',
   flute: p.flute ?? '',
-  specification: salesForOperations.specification(p),
+  specification: salesSharedForOperations.specification(p),
 });
 
 /** 成品的“是什么”：选产品（用过的不能换，只显示），库存品名称跟着产品，数量单位只有“只” */
@@ -113,7 +113,7 @@ export function FinishedSpec({
 }) {
   const shownProduct = product || (productId ? form : null);
   const customerName = product?.customerName || (productId ? fallbackCustomerName : undefined);
-  const rawSpec = product ? salesForOperations.specification(product) : productId ? form.specification : '';
+  const rawSpec = product ? salesSharedForOperations.specification(product) : productId ? form.specification : '';
   const specText = [customerName, rawSpec].filter(Boolean).join(' · ');
   return (
     <FormSection title="规格" columns={4}>

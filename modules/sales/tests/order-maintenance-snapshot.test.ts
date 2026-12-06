@@ -8,7 +8,7 @@ import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store, type Actor } from '../../core/server/index.js';
-import { sales, saveBusinessRecord } from '../server/index.js';
+import { sales } from '../server/index.js';
 import { orderSchema } from '../shared/index.js';
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { FlowService } from '../../flow/server/index.js';
@@ -47,9 +47,9 @@ const pending = (f: F, order: ReturnType<typeof twoLines>, line: number) =>
   );
 /** 本机管理员在页面上改订单（整张交回，补丁盖在现在的订单上） */
 function edit(f: F, id: number, patch: Record<string, unknown>, who: Actor = f.who) {
-  const current = sales(f.store).order(id);
+  const current = sales.records(f.store).order(id);
   assert.ok(current, '有这张订单');
-  return saveBusinessRecord(
+  return sales.save(
     f.store,
     { entity: 'orders', action: 'update', id, input: { ...current, ...patch } },
     { source: 'manual-ui', operatorId: who.id, superAdminMode: true, actor: who },
@@ -65,7 +65,7 @@ test('改订单不连带单据（改备注、改数量，送货单照旧挂着�
       delivery = pending(t.f, order, 0);
     const lines = order.lines.map((l, i) => ({ ...l, quantity: i ? 60 : 120 }));
     edit(t.f, order.id, { notes: '虚构备注', lines });
-    assert.equal(sales(t.f.store).order(order.id)?.notes, '虚构备注');
+    assert.equal(sales.records(t.f.store).order(order.id)?.notes, '虚构备注');
     assert.ok(hasDelivery(t.f.store, delivery.id), '送货单没动');
     assert.deepEqual(t.snapshots(), []);
   } finally {
@@ -88,7 +88,7 @@ test('改订单删掉一行、只送这一行的送货单整张删掉：改之�
     copyFileSync(snapshot, restoredFile);
     const restored = new Store(restoredFile);
     try {
-      assert.equal(sales(restored).order(order.id)?.lines.length, 2);
+      assert.equal(sales.records(restored).order(order.id)?.lines.length, 2);
       assert.ok(hasDelivery(restored, dropped.id), '恢复出来的库里送货单还在');
     } finally {
       restored.close();
@@ -104,7 +104,7 @@ test('改订单去掉一种产品、只有生产任务挂着它（没有送货�
     const other = t.f.base.product({ name: '虚构二号箱', customerId: t.f.customer.id });
     const order = t.f.base.order(t.f.customer, [t.f.base.line(t.f.product, 100), t.f.base.line(other, 50)]);
     const task = t.f.flow.save('task', { date: '2026-10-27', productId: other.id, quantity: '50', unit: '只', orderIds: [order.id] }, t.f.who);
-    const current = sales(t.f.store).order(order.id);
+    const current = sales.records(t.f.store).order(order.id);
     assert.ok(current);
     edit(t.f, order.id, { lines: [current.lines[0]] });
     assert.deepEqual(t.f.flow.get(task.id, 'task').orderIds, []);
@@ -142,7 +142,7 @@ test('改订单换客户、送货单要跟着搬：也是改之前拍一份', ()
     pending(t.f, order, 0);
     const other = t.f.base.customer({ name: '虚构另一家客户' });
     edit(t.f, order.id, { customerId: other.id });
-    assert.equal(sales(t.f.store).order(order.id)?.customerId, other.id);
+    assert.equal(sales.records(t.f.store).order(order.id)?.customerId, other.id);
     assert.equal(t.snapshots().length, 1);
   } finally {
     t.close();

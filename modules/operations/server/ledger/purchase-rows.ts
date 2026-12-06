@@ -2,7 +2,7 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
 import { many, one, storedData } from '../../../core/server/index.js';
-import { salesReads } from '../../../sales/server/index.js';
+import { salesForOperations } from '../../../sales/server/index.js';
 import { operationsSharedForFlow, purchaseBusinessStatuses, sumMoney } from '../../shared/index.js';
 import type { PurchaseRowView } from '../../shared/index.js';
 import type { purchaseLineViewSchema } from '../../shared/operations-views.js';
@@ -95,7 +95,7 @@ export function assemblePurchases(
     ...read.heads.flatMap((h) => h.customer_order_id === null ? [] : [h.customer_order_id]),
     ...lineRows.flatMap((l) => l.customer_order_id === null ? [] : [l.customer_order_id]),
   ];
-  const orderNumbers = salesReads.orderNumbers(store, [...new Set(orderIds)]);
+  const orderNumbers = salesForOperations.orderNumbers(store, [...new Set(orderIds)]);
   const numbers = new Map(read.heads.map((h) => [h.id, h.number]));
   const linesByPurchase = new Map<number, PurchaseLineView[]>(),
     unreadable = new Set<number>();
@@ -299,7 +299,7 @@ function arrivalOf(
   status: HeadRow['status'],
   lineStatuses: PurchaseLineView['arrivalStatus'][],
 ): Pick<PurchaseRowView, 'arrivalProgress' | 'arrivalSummary' | 'status'> {
-  const summary = salesReads.fulfillmentSummary(lineStatuses, '已到齐', '部分到货', '未到货'),
+  const summary = salesForOperations.fulfillmentSummary(lineStatuses, '已到齐', '部分到货', '未到货'),
     arrivalProgress = summary.progress === '已到齐' ? '全部到货' : summary.progress;
   return {
     arrivalProgress,

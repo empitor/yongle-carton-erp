@@ -1,7 +1,7 @@
 // 订单改单核对（modules/flow/server/rules/order-edit-guard.ts）：有生产、送货记录时拦普通修改。内存库、虚构数据。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { saveBusinessRecord } from '../../sales/server/index.js';
+import { sales } from '../../sales/server/index.js';
 import { orderEditGuard } from '../server/rules/order-edit-guard.js';
 import { businessFixture, orderOf, trackedOrderOf } from '../../../tests/support/flow-fixture.js';
 
@@ -33,7 +33,7 @@ test('已发数量、订料进度、改单核对：按有效单据算，改单�
     assert.throws(() => guard(next({ status: '已确认' })), /状态由实际交付进度维护/);
     assert.doesNotThrow(() => guard(next({})));
     // 本机管理员把已出库的订单改成待确认：保存后按全部单据重算（做了 600、要 1000，还在生产中），不停在待确认
-    saveBusinessRecord(
+    sales.save(
       f.store,
       { entity: 'orders', action: 'update', id: f.order.id, input: { ...now, status: '待确认' } },
       { source: 'manual-ui', operatorId: f.actor.id, superAdminMode: true, actor: f.actor },

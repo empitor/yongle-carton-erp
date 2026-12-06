@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { ManagedModule } from '../server/managed-records.js';
 import { fixture } from '../../../tests/support/maintenance-fixture.js';
 import { saveDoc } from '../../../tests/support/receive-fixture.js';
-import { sales, saveBusinessRecord } from '../../sales/server/index.js';
+import { sales } from '../../sales/server/index.js';
 import { buildRefs } from '../web/record-refs.js';
 
 type F = ReturnType<typeof fixture>;
@@ -47,8 +47,8 @@ function parties(f: F, names = { customer: '甬北包装', supplier: '东港纸�
 
 /** 客户改名（本机管理员改档案，和数据管理保存同一条路） */
 function renameCustomer(f: F, id: number, name: string) {
-  const current = sales(f.store).customers(true, [id])[0];
-  saveBusinessRecord(f.store, { entity: 'customers', action: 'update', id, input: { ...current, name } }, {
+  const current = sales.records(f.store).customers(true, [id])[0];
+  sales.save(f.store, { entity: 'customers', action: 'update', id, input: { ...current, name } }, {
     source: 'manual-ui', operatorId: f.who.id, superAdminMode: true, actor: f.who,
   });
 }

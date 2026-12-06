@@ -44,7 +44,7 @@ export const modules: ModuleRule[] = [
     what: '通用删除引擎（`/deletions`）、六类档案批量归档恢复（`/<档案>/batch`）与按类型读档案（`records.ts`）；档案读取、归档拦截、删草稿判断与删后重算由各模块登记；没有自己的表' },
   // 业务主线只能往下：客户产品订单 ← 采购库存 ← 单据流转 ← 业务总览
   { name: '客户产品订单', paths: ['modules/sales/server/', 'modules/sales/schema/'], allow: ['基础', '删除归档', '共用-基础', '共用-客户产品订单'],
-    what: '客户和收货厂区、产品和订单唯一保存入口（`saveBusinessRecord`）、只读查询（`sales(store)`）、列表筛选、带进度的订单视图、订单状态动作、查重、唛头资料；上层连带与进度经 `salesRegistry` 登记；地址 `/customers`、`/products`、`/orders`、`/marks`、`/products/:id/marks`' },
+    what: '客户和收货厂区、产品和订单唯一保存入口（`saveBusinessRecord`）、只读查询（测试和脚本经 `sales.records(store)`）、列表筛选、带进度的订单视图、订单状态动作、查重、唛头资料；上层连带与进度经 `salesRegistry` 登记；地址 `/customers`、`/products`、`/orders`、`/marks`、`/products/:id/marks`' },
   {
     name: '采购库存',
     paths: ['modules/operations/server/', 'modules/operations/schema/'],

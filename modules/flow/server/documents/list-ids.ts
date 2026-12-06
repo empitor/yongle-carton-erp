@@ -1,7 +1,7 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { clampPage, count, many, type Store } from '../../../core/server/index.js';
-import { operationsReads } from '../../../operations/server/index.js';
+import { operationsForFlow } from '../../../operations/server/index.js';
 import { flowEntity, flowKinds, flowLists, flowStatus, type FlowDocView, type FlowKind } from '../../shared/index.js';
 import { shipTimeReadable } from '../../shared/flow-document.js';
 import { draftIds, listOrder, readableDocumentIds, skippedDocumentIds } from './read.js';
@@ -222,7 +222,7 @@ export function withPurchaseRefs(store: Store, docs: readonly WarehouseDoc[]): W
     l.purchaseLineId != null && (l.purchaseId == null || !l.purchaseNumber);
   const lineIds = docs.flatMap((d) => (d.kind === 'arrival' ? d.lines.filter(missing).map((l) => Number(l.purchaseLineId)) : []));
   if (!lineIds.length) return [...docs];
-  const found = operationsReads.purchaseLines(store.db, [...new Set(lineIds)]);
+  const found = operationsForFlow.purchaseLines(store.db, [...new Set(lineIds)]);
   return docs.map((d) => {
     if (d.kind !== 'arrival') return d;
     const lines = d.lines.map((l) => {

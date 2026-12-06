@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { AppError, many } from '../../../core/server/index.js';
 import { productionCompletionSchema, taskLeftUnits, type FlowDocView } from '../../shared/index.js';
 import { UNITS_PER_QUANTITY, quantityUnits, quantityString } from '../../../core/shared/index.js';
-import { operationsReads } from '../../../operations/server/index.js';
+import { operationsForFlow } from '../../../operations/server/index.js';
 import type { FlowCommands } from '../documents/base.js';
 
 /*
@@ -158,7 +158,7 @@ export function taskRows(options: CompletionOptions, v: CompletionInput, tasks: 
  */
 function linkedStock(flow: FlowCommands, tasks: readonly Task[]) {
   const orderIds = new Set(tasks.flatMap((t) => t.orderIds));
-  const purchases = flow.ops.purchases(false, operationsReads.relatedPurchaseIds(flow.store.db, { orderIds: [...orderIds] }));
+  const purchases = flow.ops.purchases(false, operationsForFlow.relatedPurchaseIds(flow.store.db, { orderIds: [...orderIds] }));
   return new Set(
     purchases.filter((p) => p.orderIds.some((id) => orderIds.has(id))).flatMap((p) => p.lines.map((l) => l.stockItemId)),
   );

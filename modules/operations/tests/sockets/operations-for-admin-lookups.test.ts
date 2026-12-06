@@ -7,6 +7,7 @@ import { actor } from '../../../../tests/support/actor-fixture.js';
 import { flowFixture } from '../../../../tests/support/flow-fixture.js';
 import { orderedPurchase } from '../../../../tests/support/receive-fixture.js';
 import { purchaseLinksFixture } from '../../../../tests/support/purchase-links-fixture.js';
+import { checkPurchaseLines, checkRelatedPurchaseIds, checkStockDigestRows, checkSupplierNames } from './shared-reads-checks.js';
 
 test('usages：有流水的是 moved，只被采购明细引用的是 referenced，没用过的不回', () => {
   const f = flowFixture();
@@ -31,4 +32,11 @@ test('purchaseIdsBySupplierName：采购单上存的供应商名有这段文字�
   const f = purchaseLinksFixture();
   assert.deepEqual(operationsForAdmin.purchaseIdsBySupplierName(f.store.db, '春芳'), [f.purchase.id]);
   assert.deepEqual(operationsForAdmin.purchaseIdsBySupplierName(f.store.db, '没有这家'), []);
+});
+
+test('几家都有的读法：供应商名、采购明细、有关的采购单、库存品摘要', () => {
+  checkSupplierNames(operationsForAdmin.supplierNames);
+  checkPurchaseLines(operationsForAdmin.purchaseLines);
+  checkRelatedPurchaseIds(operationsForAdmin.relatedPurchaseIds);
+  checkStockDigestRows(operationsForAdmin.stockDigestRows);
 });

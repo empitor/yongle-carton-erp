@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { type Store, type Actor, AppError } from '../../modules/core/server/index.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
-import { operationsReads, OperationsService } from '../../modules/operations/server/index.js';
+import { operationsForFinanceFacts, OperationsService } from '../../modules/operations/server/index.js';
 import type { FlowService } from '../../modules/flow/server/index.js';
 import { quantityString, quantityUnits } from '../../modules/core/shared/index.js';
 import { clerk } from '../support/flow-fixture.js';
@@ -71,7 +71,7 @@ function movementsAfter(store: Store, rowid: number) {
   for (const r of movementRows(store)) if (r.seq > rowid) addTo(m, r.item_id, r.delta_units);
   return m;
 }
-const lastRowid = (store: Store) => operationsReads.maxMovementRowid(store.db);
+const lastRowid = (store: Store) => operationsForFinanceFacts.maxMovementRowid(store.db);
 
 /**
  * 试一次更正：预览或提交被拒（说法要在 refusable 里）时库里和之前完全一样，返回拒绝的话；

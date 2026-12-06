@@ -53,7 +53,7 @@ const domainPort = await listen(domainEntrance(proxyPort), Number(process.env.UI
 process.env.PORT = String(port);
 // 先设好端口等环境变量再加载服务端代码，所以用 import()；引用模块只走公开入口
 await import('../../server/database.ts');
-const { salesReads, saveBusinessRecord } = await import('../../modules/sales/server/index.ts');
+const { sales } = await import('../../modules/sales/server/index.ts');
 const { createOrderWorkflowFixture } = await import('../../tests/support/assistant-workflow-fixture.ts');
 const { AuthManager, accountsForApp } = await import('../../modules/accounts/server/index.ts');
 const { createApp } = await import('../../server/app.ts');
@@ -113,9 +113,9 @@ const { pageActor } = await import('../../tests/support/actor-fixture.ts');
 const actor: Actor = pageActor({ id: 'seed', name: '虚构初始化', permissions: ['business:edit', 'import:execute'], role: 'admin' });
 const { store } = f, ops = new OperationsService(store), flow = new FlowService(store);
 const seedWrite = { source: 'manual-ui' as const, operatorId: actor.id, actor };
-const seedCustomer = (input: unknown) => saveBusinessRecord(store, { entity: 'customers', action: 'create', input }, seedWrite);
-const seedProduct = (input: unknown) => saveBusinessRecord(store, { entity: 'products', action: 'create', input }, seedWrite);
-const seedOrder = (input: unknown) => saveBusinessRecord(store, { entity: 'orders', action: 'create', input }, seedWrite);
+const seedCustomer = (input: unknown) => sales.save(store, { entity: 'customers', action: 'create', input }, seedWrite);
+const seedProduct = (input: unknown) => sales.save(store, { entity: 'products', action: 'create', input }, seedWrite);
+const seedOrder = (input: unknown) => sales.save(store, { entity: 'orders', action: 'create', input }, seedWrite);
 const shift = (d: number) => { const t = new Date(today() + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); };
 // 这些已生效单据用于本月启用后的财务检查，月初也要有本月业务。
 const thisMonth = (d: number) => shift(Math.max(d, 1 - Number(today().slice(8, 10))));
@@ -249,7 +249,7 @@ const { receiptAi } = f.deps;
 if (!real) {
   const { imageFixture } = await import('../../tests/support/import-fixtures.ts');
   const { prepareArrivalRecognition } = await import('../../modules/import/server/index.ts');
-  const buyer = salesReads.namedVersions(store, 'customers').find(({ name }) => name === '聊天验收客户');
+  const buyer = sales.records(store).customers(true).find(({ name }) => name === '聊天验收客户');
   if (!buyer) throw new Error('助手夹具里没有“聊天验收客户”');
   const old = seedProduct(productSchema.parse({ name: '聊天纸箱甲', length: 300, width: 200, height: 150, dimensionUnit: 'mm', material: 'K=A', flute: 'B', priceCents: 0, customerId: buyer.id }));
   seedOrder(orderSchema.parse({ customerId: buyer.id, orderDate: shift(-90), deliveryDate: shift(-80), status: '已取消', notes: '虚构老订单', costs: null, externalPurchaseOrder: 'PO-虚构老单', taxRate: 13, taxMode: '含税', roundingPolicy: 'half-up-cent', lines: [{ productId: old.id, productName: old.name, specification: '300×200×150', quantity: 100, unit: '只', unitPriceCents: 123, notes: '', customerProductCode: '' }] }));

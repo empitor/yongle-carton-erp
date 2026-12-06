@@ -13,7 +13,7 @@ import { test } from 'node:test';
 import { AppError, Store, localAdministratorActor } from '../../modules/core/server/index.js';
 import '../../modules/flow/server/index.js';
 import '../../modules/operations/server/index.js';
-import { sales, salesRegistry, saveBusinessRecord } from '../../modules/sales/server/index.js';
+import { sales, salesRegistry } from '../../modules/sales/server/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { fixture } from '../support/maintenance-fixture.js';
@@ -56,20 +56,19 @@ async function loadIsolatedSales() {
     const {
       sales: isoSales,
       salesRegistry: isoRegistry,
-      saveBusinessRecord: isoSave,
     } = await import('../../modules/sales/server/index.js');
     // trackedOrder、trackOrders 不在出口：经客户产品订单的测试夹具拿（夹具先加载出口，和上面是同一份隔离的模块）
     const { trackedOrder: isoTrackedOrder, trackOrders: isoTrackOrders } = await import(
       '../../modules/sales/tests/sales-support-fixture.js'
     );
-    return { IsoAppError, IsoStore, isoSales, isoRegistry, isoSave, isoTrackedOrder, isoTrackOrders };
+    return { IsoAppError, IsoStore, isoSales, isoRegistry, isoTrackedOrder, isoTrackOrders };
   } finally {
     hooks.deregister();
   }
 }
 
 test('上层未加载或只加载一半：改客户、改产品、保存订单和读订单进度都直接报 500 且零写入', async () => {
-  const { IsoAppError, IsoStore, isoSales, isoRegistry, isoSave, isoTrackedOrder, isoTrackOrders } = await loadIsolatedSales();
+  const { IsoAppError, IsoStore, isoSales, isoRegistry, isoTrackedOrder, isoTrackOrders } = await loadIsolatedSales();
   const manual = { source: 'manual-ui' as const, operatorId: null };
   const is500 = (pattern: RegExp) => (e: unknown) => e instanceof IsoAppError && e.status === 500 && pattern.test(e.message);
   // 两个模块都没登记时读订单进度：订单要先有（没登记建不了单），用正式装配在临时库里建一张，再用隔离的一份打开
@@ -78,15 +77,15 @@ test('上层未加载或只加载一半：改客户、改产品、保存订单�
   const seed = new Store(file);
   let seededId: number;
   try {
-    const c = saveBusinessRecord(seed, { entity: 'customers', action: 'create', input: { name: '虚构已有订单客户' } }, manual);
-    const p = saveBusinessRecord(seed, { entity: 'products', action: 'create', input: { name: '虚构已有订单纸箱', customerId: c.id } }, manual);
-    seededId = saveBusinessRecord(seed, { entity: 'orders', action: 'create', input: orderInputOf(c.id, p) }, manual).id;
+    const c = sales.save(seed, { entity: 'customers', action: 'create', input: { name: '虚构已有订单客户' } }, manual);
+    const p = sales.save(seed, { entity: 'products', action: 'create', input: { name: '虚构已有订单纸箱', customerId: c.id } }, manual);
+    seededId = sales.save(seed, { entity: 'orders', action: 'create', input: orderInputOf(c.id, p) }, manual).id;
   } finally {
     seed.close();
   }
   const seeded = new IsoStore(file);
   try {
-    assert.ok(isoSales(seeded).order(seededId), '隔离的一份读得到订单本身');
+    assert.ok(isoSales.records(seeded).order(seededId), '隔离的一份读得到订单本身');
     assert.throws(() => isoTrackedOrder(seeded, seededId), is500(/单据流转/), '都没登记时读单条订单进度报 500');
     assert.throws(() => isoTrackOrders(seeded, []), is500(/单据流转/), '都没登记时批量补进度报 500');
   } finally {
@@ -96,26 +95,26 @@ test('上层未加载或只加载一半：改客户、改产品、保存订单�
   const store = new IsoStore(':memory:');
   try {
     // 纯新建客户、新建产品不依赖上层钩子
-    const customer = isoSave(store, { entity: 'customers', action: 'create', input: { name: '虚构独立客户' } }, manual);
-    const product = isoSave(store, { entity: 'products', action: 'create', input: { name: '虚构独立纸箱', customerId: customer.id } }, manual);
+    const customer = isoSales.save(store, { entity: 'customers', action: 'create', input: { name: '虚构独立客户' } }, manual);
+    const product = isoSales.save(store, { entity: 'products', action: 'create', input: { name: '虚构独立纸箱', customerId: customer.id } }, manual);
 
     // 缺单据流转：改客户、建订单、读进度都报 500 且不改库
     assert.throws(
-      () => isoSave(store, { entity: 'customers', action: 'update', id: customer.id, input: { name: '不应写入', version: customer.version } }, manual),
+      () => isoSales.save(store, { entity: 'customers', action: 'update', id: customer.id, input: { name: '不应写入', version: customer.version } }, manual),
       is500(/单据流转/),
     );
-    assert.equal(isoSales(store).customer(customer.id)?.name, '虚构独立客户');
+    assert.equal(isoSales.records(store).customer(customer.id)?.name, '虚构独立客户');
 
     // 缺采购库存：改产品报 500 且不改库
     assert.throws(
-      () => isoSave(store, { entity: 'products', action: 'update', id: product.id, input: { name: '不应写入', version: product.version } }, manual),
+      () => isoSales.save(store, { entity: 'products', action: 'update', id: product.id, input: { name: '不应写入', version: product.version } }, manual),
       is500(/采购库存/),
     );
-    assert.equal(isoSales(store).product(product.id)?.name, '虚构独立纸箱');
+    assert.equal(isoSales.records(store).product(product.id)?.name, '虚构独立纸箱');
 
     const orderInput = orderInputOf(customer.id, product);
-    assert.throws(() => isoSave(store, { entity: 'orders', action: 'create', input: orderInput }, manual), is500(/单据流转/));
-    assert.equal(isoSales(store).orders().length, 0);
+    assert.throws(() => isoSales.save(store, { entity: 'orders', action: 'create', input: orderInput }, manual), is500(/单据流转/));
+    assert.equal(isoSales.records(store).orders().length, 0);
 
     // 只登记单据流转、仍缺采购库存：新建订单与读进度仍报 500
     const flowStub = {
@@ -130,7 +129,7 @@ test('上层未加载或只加载一半：改客户、改产品、保存订单�
     };
     isoRegistry.registerFlow(flowStub);
     assert.throws(() => isoRegistry.registerFlow(flowStub), is500(/已登记/), '重复登记单据流转报 500');
-    assert.throws(() => isoSave(store, { entity: 'orders', action: 'create', input: orderInput }, manual), is500(/采购库存/));
+    assert.throws(() => isoSales.save(store, { entity: 'orders', action: 'create', input: orderInput }, manual), is500(/采购库存/));
     assert.throws(() => isoTrackOrders(store, []), is500(/采购库存/));
 
     // 补齐采购库存后，建单与读进度恢复正常；再重复登记采购库存报 500 且不覆盖原回调
@@ -142,9 +141,9 @@ test('上层未加载或只加载一半：改客户、改产品、保存订单�
     isoRegistry.registerOperations(opsStub);
     assert.throws(() => isoRegistry.registerOperations(opsStub), is500(/已登记/), '重复登记采购库存报 500');
 
-    const saved = isoSave(store, { entity: 'orders', action: 'create', input: orderInput }, manual);
+    const saved = isoSales.save(store, { entity: 'orders', action: 'create', input: orderInput }, manual);
     assert.equal(isoTrackedOrder(store, saved.id)?.id, saved.id);
-    isoSave(store, { entity: 'products', action: 'update', id: product.id, input: { name: '虚构更新后纸箱', version: product.version } }, manual);
+    isoSales.save(store, { entity: 'products', action: 'update', id: product.id, input: { name: '虚构更新后纸箱', version: product.version } }, manual);
     assert.equal(synced, 1, '首份采购库存回调保持生效');
   } finally {
     store.close();
@@ -178,48 +177,48 @@ test('正式导入来源守卫：只允许事务内新建且必须具备 busines
     const noImport = pageActor({ id: 'u1', name: '无导入权', permissions: ['business:edit'], role: 'admin' });
     const full = pageActor({ id: 'u2', name: '导入员', permissions: ['business:edit', 'import:execute'], role: 'admin' });
     assert.throws(
-      () => saveBusinessRecord(store, { entity: 'customers', action: 'update', id: 1, input: { name: '改' } }, { source: 'formal-import', actor: full }),
+      () => sales.save(store, { entity: 'customers', action: 'update', id: 1, input: { name: '改' } }, { source: 'formal-import', actor: full }),
       forbiddenError(/只能新建/),
     );
     assert.throws(
-      () => saveBusinessRecord(store, { entity: 'customers', action: 'create', input: { name: '无权客户' } }, { source: 'formal-import', actor: noImport }),
+      () => sales.save(store, { entity: 'customers', action: 'create', input: { name: '无权客户' } }, { source: 'formal-import', actor: noImport }),
       forbiddenError(/权限/),
     );
     assert.throws(
-      () => saveBusinessRecord(store, { entity: 'customers', action: 'create', input: { name: '事务外客户' } }, { source: 'formal-import', actor: full }),
+      () => sales.save(store, { entity: 'customers', action: 'create', input: { name: '事务外客户' } }, { source: 'formal-import', actor: full }),
       serverError(/事务/),
     );
     // 外层事务里新建客户和产品后，订单写入失败时整批回滚：先是校验拒收（没明细），再是订单头已落库、明细落库时出故障
     const imported = { source: 'formal-import' as const, actor: full };
     store.db.exec('BEGIN IMMEDIATE');
     try {
-      const c = saveBusinessRecord(store, { entity: 'customers', action: 'create', input: { name: '虚构导入客户' } }, imported);
-      const p = saveBusinessRecord(
+      const c = sales.save(store, { entity: 'customers', action: 'create', input: { name: '虚构导入客户' } }, imported);
+      const p = sales.save(
         store,
         { entity: 'products', action: 'create', input: { name: '虚构导入纸箱', customerId: c.id, confirmDistinct: true } },
         imported,
       );
       assert.throws(
-        () => saveBusinessRecord(store, { entity: 'orders', action: 'create', input: { ...orderInputOf(c.id, p), lines: [] } }, imported),
+        () => sales.save(store, { entity: 'orders', action: 'create', input: { ...orderInputOf(c.id, p), lines: [] } }, imported),
         (e: unknown) => e instanceof Error && e.message.includes('至少要有一行明细'),
       );
       const restoreLines = failOrderLineInsert(store);
       assert.throws(
-        () => saveBusinessRecord(store, { entity: 'orders', action: 'create', input: orderInputOf(c.id, p) }, imported),
+        () => sales.save(store, { entity: 'orders', action: 'create', input: orderInputOf(c.id, p) }, imported),
         /虚构：写订单明细失败/,
       );
       restoreLines();
       assert.ok(store.db.isTransaction, '保存入口出错不替外层收事务');
-      assert.equal(sales(store).orders().length, 0, '订单头随保存点退回');
-      assert.equal(sales(store).customers().length, 1, '外层回滚前客户还在事务里');
+      assert.equal(sales.records(store).orders().length, 0, '订单头随保存点退回');
+      assert.equal(sales.records(store).customers().length, 1, '外层回滚前客户还在事务里');
       store.db.exec('ROLLBACK');
     } catch (e) {
       if (store.db.isTransaction) store.db.exec('ROLLBACK');
       throw e;
     }
-    assert.equal(sales(store).customers().length, 0);
-    assert.equal(sales(store).products().length, 0);
-    assert.equal(sales(store).orders().length, 0);
+    assert.equal(sales.records(store).customers().length, 0);
+    assert.equal(sales.records(store).products().length, 0);
+    assert.equal(sales.records(store).orders().length, 0);
   } finally {
     store.close();
   }
@@ -250,7 +249,7 @@ test('归档待送货单也拦删厂区；删厂区与改名同时改只同步�
     f.store.markArchived('flow_delivery', pending.id, admin.id);
     const adminCtx = { source: 'manual-ui' as const, operatorId: admin.id, actor: admin, superAdminMode: true };
     assert.throws(
-      () => saveBusinessRecord(f.store, { entity: 'customers', action: 'update', id: cust.id, input: { ...cust, sites: [cust.sites[0]], version: cust.version } }, adminCtx),
+      () => sales.save(f.store, { entity: 'customers', action: 'update', id: cust.id, input: { ...cust, sites: [cust.sites[0]], version: cust.version } }, adminCtx),
       (e: unknown) => e instanceof AppError && e.status === 409 && e.message.includes(pending.number),
     );
     f.store.unarchive('flow_delivery', pending.id);
@@ -258,9 +257,9 @@ test('归档待送货单也拦删厂区；删厂区与改名同时改只同步�
     base.check(pending);
     const open = saveDoc(f.flow, 'delivery', { date: '2026-10-28', customerId: cust.id, siteId: cust.sites[0].id, lines: [{ orderId: ord.id, orderLineId: ord.lines[0].id, stockId: stock.id, quantity: '50' }] }, admin);
     const openBeforeVersion = open.version;
-    const latestCust = sales(f.store).customer(cust.id);
+    const latestCust = sales.records(f.store).customer(cust.id);
     assert.ok(latestCust);
-    saveBusinessRecord(
+    sales.save(
       f.store,
       { entity: 'customers', action: 'update', id: cust.id, input: { ...latestCust, name: '虚构改名客户', sites: [{ ...latestCust.sites[0], address: '虚构一路（新地址）' }], version: latestCust.version } },
       { source: 'manual-ui', operatorId: admin.id, actor: admin },
@@ -270,15 +269,15 @@ test('归档待送货单也拦删厂区；删厂区与改名同时改只同步�
 
     // 管理员改单连带拆单过程中注入数据库故障：订单和单据全部回滚不变
     const other = base.customer({ name: '虚构转入客户' });
-    const ordBefore = sales(f.store).order(ord.id);
+    const ordBefore = sales.records(f.store).order(ord.id);
     assert.ok(ordBefore);
     const restoreDocuments = failFlowDocumentUpdate(f.store);
     assert.throws(
-      () => saveBusinessRecord(f.store, { entity: 'orders', action: 'update', id: ord.id, input: { ...ordBefore, customerId: other.id, version: ordBefore.version } }, adminCtx),
+      () => sales.save(f.store, { entity: 'orders', action: 'update', id: ord.id, input: { ...ordBefore, customerId: other.id, version: ordBefore.version } }, adminCtx),
       /虚构：改单据失败/,
     );
     restoreDocuments();
-    assert.equal(sales(f.store).order(ord.id)?.customerId, cust.id);
+    assert.equal(sales.records(f.store).order(ord.id)?.customerId, cust.id);
     assert.equal(viewAs(f.flow.get(open.id), 'delivery').customerId, cust.id);
   } finally {
     f.store.close();

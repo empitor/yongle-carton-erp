@@ -2,7 +2,7 @@ import { rows as tableRows } from '../../../tests/support/table-rows.js';
 // 库存品（modules/operations/server/stock/stock-items.ts、product-stock.ts、ledger.ts）：用过的不能改种类和关联产品，成品跟着产品，0 数量不记流水。
 // 内存库、虚构数据。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
-import { saveBusinessRecord } from '../../sales/server/index.js';
+import { sales } from '../../sales/server/index.js';
 import { trackedOrder } from '../../sales/tests/sales-support-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { count, many, one } from '../../core/server/index.js';
 import { auditRows } from '../../core/tests/core-support-fixture.js';
-import { orderSchema, salesForOperations, type Product } from '../../sales/shared/index.js';
+import { orderSchema, salesSharedForOperations, type Product } from '../../sales/shared/index.js';
 import type { Order } from '../../sales/shared/index.js';
 import { deliveryBlockers } from '../../flow/shared/index.js';
 import type { StockItemBaseView } from '../server/sockets/base-views.js';
@@ -179,7 +179,7 @@ test('成品已有出入库记录或被单据引用时不能改关联的产品�
     assert.deepEqual(snapshot(), before, '被拒绝后完工单还挂着任务，订单状态不变');
     // 成品的名称、规格说明跟着产品，传别的不算数；备注照常能改
     const renamed = change(f.finished.id, { name: '虚构成品改名', specification: '虚构规格说明', notes: '虚构备注' });
-    assert.deepEqual([renamed.name, renamed.specification, renamed.notes], ['虚构纸箱', salesForOperations.specification(f.product), '虚构备注']);
+    assert.deepEqual([renamed.name, renamed.specification, renamed.notes], ['虚构纸箱', salesSharedForOperations.specification(f.product), '虚构备注']);
     assert.deepEqual(snapshot(), before);
 
     // 没有流水、只被待送货的送货单引用的成品：同样拒绝（另一个产品、另一张订单，一个产品只有一个成品库存）
@@ -301,7 +301,7 @@ test('成品的名称、尺寸、材质、楞型、规格说明按产品；产�
     assert.deepEqual(pick(stock), ['虚构彩箱', 300, 200, 150, 'mm', 'K=K', 'BE', '300 × 200 × 150 mm / K=K / BE', '虚构备注']);
     const update = (patch: Partial<Product>) => {
       const p = f.productRow(box.id);
-      return saveBusinessRecord(f.store,
+      return sales.save(f.store,
         { entity: 'products', action: 'update', id: box.id, input: { ...p, ...patch, version: p.version } },
         { source: 'manual-ui', operatorId: f.actor.id, actor: f.actor },
       );
@@ -361,17 +361,17 @@ test('产品改了尺寸，成品库存的规格说明跟着改；按新规格�
           lines: [{ productId: box.id, productName: box.name, specification: spec, quantity: 100, unit: '只', unitPriceCents: 100 }],
         }),
       );
-    const old = orderFor(salesForOperations.specification(box));
+    const old = orderFor(salesSharedForOperations.specification(box));
     // 改产品的长：成品库存的规格说明同一事务里跟着变
     const p = f.productRow(box.id);
-    saveBusinessRecord(f.store,
+    sales.save(f.store,
       { entity: 'products', action: 'update', id: box.id, input: { ...p, length: 310, version: p.version } },
       { source: 'manual-ui', operatorId: f.actor.id, actor: f.actor },
     );
     const now = f.ops.items(true, stock.id)[0];
     assert.equal(now.specification, '310 × 200 × 150 mm / K=A / B');
-    assert.equal(now.specification, salesForOperations.specification(f.productRow(box.id)));
-    const fresh = orderFor(salesForOperations.specification(f.productRow(box.id)));
+    assert.equal(now.specification, salesSharedForOperations.specification(f.productRow(box.id)));
+    const fresh = orderFor(salesSharedForOperations.specification(f.productRow(box.id)));
     const deliver = (order: Order) =>
       saveDoc(f.flow, 
         'delivery',

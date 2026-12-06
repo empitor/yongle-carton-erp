@@ -1,5 +1,5 @@
 import { rows } from '../../schema/rows.js';
-import { salesForFlow, salesReads } from '../../../sales/server/index.js';
+import { salesForFlow } from '../../../sales/server/index.js';
 import { z } from 'zod';
 import { AppError, many } from '../../../core/server/index.js';
 import { shippedByLine } from '../documents/shipped.js';
@@ -26,7 +26,7 @@ const MAX_LINKED_ORDERS = 50;
  */
 export function updateOrders(flow: FlowCommands, ids: number[], onlyChanged = false) {
   for (const id of new Set(ids)) {
-    const order = salesReads.records(flow.store).order(id, true);
+    const order = salesForFlow.records(flow.store).order(id, true);
     if (!order) continue;
     // 每条明细已发多少：这张单的有效送货单一次读齐
     const shipped = shippedByLine(flow.store.db, [id]),
@@ -100,7 +100,7 @@ function producedEnough(flow: FlowCommands, orderId: number, productId: number, 
   const { orders, tasks } = linkedTasks(flow, orderId, productId, own);
   let need = 0;
   for (const oid of orders) {
-    const o = salesReads.records(flow.store).order(oid, true);
+    const o = salesForFlow.records(flow.store).order(oid, true);
     // 同挂的别的订单是待确认、已取消的不算数，不算进要做的数；正在重算的这张照算
     // （走到这里的已经要按单据重算，比如本机管理员把出过库的订单改成待确认）
     if (!o || (oid !== orderId && !effectiveOrder(o))) continue;

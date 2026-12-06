@@ -1,10 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { salesReads } from '../../sales/server/index.js';
+import { salesForFinanceFacts } from '../../sales/server/index.js';
 import type { FinanceFacts } from './sockets/finance-facts.js';
 
 /** 月度台账只显示订单的状态文字；哪些订单计入接单由销售判定。 */
 function between(db: DatabaseSync, from: string, to: string) {
-  return salesReads.ordersBetween(db, from, to).map((row) => ({
+  return salesForFinanceFacts.ordersBetween(db, from, to).map((row) => ({
     id: row.id,
     number: row.number,
     date: row.order_date,
@@ -20,5 +20,5 @@ export const orders: FinanceFacts['orders'] = { between };
 export function customersOf(db: DatabaseSync, orderIds: Iterable<number | null>) {
   const ids = new Set<number>();
   for (const id of orderIds) if (id !== null) ids.add(id);
-  return salesReads.orderCustomers(db, [...ids]);
+  return salesForFinanceFacts.orderCustomers(db, [...ids]);
 }

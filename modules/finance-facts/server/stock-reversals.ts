@@ -2,11 +2,11 @@ import type { DatabaseSync } from 'node:sqlite';
 import { flowStatus, type FlowKind } from '../../flow/shared/index.js';
 import { movementSource } from '../../operations/shared/index.js';
 import { flowForFinanceFacts } from '../../flow/server/index.js';
-import { operationsReads } from '../../operations/server/index.js';
+import { operationsForFinanceFacts } from '../../operations/server/index.js';
 import type { OriginalKey, ReversalScope } from './sockets/finance-facts.js';
 import { withCustomers } from './stock-movements.js';
 
-type OriginMatch = Pick<Parameters<typeof operationsReads.originalMovements>[1][number], 'origin' | 'sign'>;
+type OriginMatch = Pick<Parameters<typeof operationsForFinanceFacts.originalMovements>[1][number], 'origin' | 'sign'>;
 const reversalMatches = {
   arrival: { origin: movementSource.arrival, sign: 'in' },
   delivery: { origin: movementSource.delivery, sign: 'out' },
@@ -26,8 +26,8 @@ function originalRows(db: DatabaseSync, keys: readonly OriginalKey[], matches: P
     positions.push(i);
     return [{ ...key, ...match }];
   });
-  const groups: ReturnType<typeof operationsReads.originalMovements> = keys.map(() => []);
-  operationsReads.originalMovements(db, wanted).forEach((rows, i) => { groups[positions[i]] = rows; });
+  const groups: ReturnType<typeof operationsForFinanceFacts.originalMovements> = keys.map(() => []);
+  operationsForFinanceFacts.originalMovements(db, wanted).forEach((rows, i) => { groups[positions[i]] = rows; });
   return groups;
 }
 
@@ -51,7 +51,7 @@ export function completionOriginals(db: DatabaseSync, keys: readonly OriginalKey
 /** 在截止时点已冲回的到货，交出流水上记的来源编号和库存品编号。 */
 export function undoneArrivals(db: DatabaseSync, q: ReversalScope) {
   const excluded = new Set(q.excludeSources?.origins.includes('reversal') ? q.excludeSources.ids : []);
-  const reversals = operationsReads.reversalsThrough(db, { stockIds: q.stockIds, end: q.end, cutoff: q.asOf })
+  const reversals = operationsForFinanceFacts.reversalsThrough(db, { stockIds: q.stockIds, end: q.end, cutoff: q.asOf })
     .filter((row) => !excluded.has(row.sourceId));
   const sources = [...new Set(reversals.map((row) => row.sourceId))];
   const reversed = new Set(flowForFinanceFacts.documentsByIds(db, sources)
@@ -83,7 +83,7 @@ export function arrivalReversalDates(db: DatabaseSync, ids: readonly string[]) {
     return documentId !== undefined && reversed.has(documentId);
   }));
   const replacedLinks = links.filter(({ replacedBy }) => replacedBy !== null && requested.has(replacedBy));
-  const dates = operationsReads.latestReversalDates(db, [...new Set([...own, ...replacedLinks.map(({ id }) => id)])]);
+  const dates = operationsForFinanceFacts.latestReversalDates(db, [...new Set([...own, ...replacedLinks.map(({ id }) => id)])]);
   const replaced = new Map<string, string>();
   for (const { id, replacedBy } of replacedLinks) {
     const date = dates.get(id);

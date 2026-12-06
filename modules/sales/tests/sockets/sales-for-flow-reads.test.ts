@@ -1,10 +1,12 @@
-// 插座 salesForFlow 的验收测试：单据核对、更正、删除要的订单明细、版本号和引用快照、删掉的厂区，一行的发货进度这一组
+// 插座 salesForFlow 的验收测试：读客户产品订单、客户名，单据核对、更正、删除要的订单明细、版本号和引用快照、删掉的厂区和要删的编号，
+// 一行和整张单的进度这一组
 // （插座在 modules/sales/server/sockets/sales-for-flow.ts）。只经出口拿插座值；全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { salesForFlow } from '../../server/index.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
 import { businessBase } from '../../../../tests/support/business-base-fixture.js';
+import { checkCustomerNames, checkDeletionIds, checkFulfillmentSummary, checkRecords } from './shared-reads-checks.js';
 
 function fixture() {
   const base = businessBase(actor);
@@ -14,6 +16,13 @@ function fixture() {
   const order = base.order(customer, [base.line(product, 100)]);
   return { store: base.store, customer, product, loose, order };
 }
+
+test('几家都有的读法：客户产品订单、客户名、删除计算里的编号、整张单的进度', () => {
+  checkRecords(salesForFlow.records);
+  checkCustomerNames(salesForFlow.customerNames);
+  checkDeletionIds(salesForFlow.deletionIds);
+  checkFulfillmentSummary(salesForFlow.fulfillmentSummary);
+});
 
 test('订单明细：按编号读订单、产品、数量', () => {
   const f = fixture();

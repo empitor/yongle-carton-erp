@@ -19,7 +19,7 @@ test('orders：按编号读一张、几张；归档的默认不读，说了含�
     const box = base.product({ name: '虚构插座纸箱', customerId: customer.id });
     const first = base.order(customer, [base.line(box, 100)]);
     const second = base.order(customer, [base.line(box, 20)]);
-    const read = salesForAdmin.orders(base.store);
+    const read = salesForAdmin.records(base.store);
     assert.equal(read.order(first.id)?.customerId, customer.id);
     assert.equal(read.order(first.id + 100), undefined, '没有这张是 undefined');
     assert.deepEqual(read.ordersByIds([second.id, first.id]).map((o) => o.id).sort(), [first.id, second.id].sort());
@@ -40,7 +40,7 @@ test('changeOrderStatus：和订单详情的按钮同一个状态动作，版本
     const order = base.order(customer, [base.line(base.product({ name: '虚构状态纸箱' }), 10)]);
     assert.throws(() => salesForAdmin.changeOrderStatus(base.store, order.id, 'revert', { expectedVersion: order.version + 1, requestId: randomUUID() }, actor));
     salesForAdmin.changeOrderStatus(base.store, order.id, 'revert', { expectedVersion: order.version, requestId: randomUUID() }, actor);
-    assert.equal(salesForAdmin.orders(base.store).order(order.id)?.status, '待确认');
+    assert.equal(salesForAdmin.records(base.store).order(order.id)?.status, '待确认');
   } finally {
     base.store.close();
   }

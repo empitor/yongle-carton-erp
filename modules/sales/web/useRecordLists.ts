@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { salesForOperations, matchesProduct, orderMetrics, productIncomplete, productMetrics } from '../shared/index.js';
+import { salesSharedForOperations, matchesProduct, orderMetrics, productIncomplete, productMetrics } from '../shared/index.js';
 import { salesRecordEntities } from '../shared/deletion-display.js';
 import type { RecordSort } from '../../core/shared/index';
 import { DEFAULT_PAGE_SIZE } from '../../core/shared/index';
@@ -120,7 +120,7 @@ export function useRecordLists(props: Props) {
     page === 'trash' ? r.archived : superMode && allRecordsView ? true : r.archived === archivedView;
   const words = search.toLowerCase();
   const customerRows = data.customers.filter(
-    (c) => visibleRecord(c) && salesForOperations.matchesOperationalRecord(c, words),
+    (c) => visibleRecord(c) && salesSharedForOperations.matchesOperationalRecord(c, words),
   );
   const productRows = data.products.filter(
     (p) =>

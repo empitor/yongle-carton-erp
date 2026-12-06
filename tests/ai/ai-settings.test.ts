@@ -181,7 +181,7 @@ test('HTTP 设置接口：要 CSRF、密钥不回显、删除要确认；业务�
     assert.equal(settingsAnswer.parse(await removed.json()).hasKey, false);
     const later = settingsAnswer.parse(await (await post('/key/save', { apiKey: fakeKey, expectedRevision: saved.revision + 2 })).json());
     assert.equal(later.check.state, 'saved');
-    assert.deepEqual([sales(store).customers().length, sales(store).products().length, sales(store).orders().length], [0, 0, 0]);
+    assert.deepEqual([sales.records(store).customers().length, sales.records(store).products().length, sales.records(store).orders().length], [0, 0, 0]);
   } finally {
     await server.close();
     m.close();

@@ -3,7 +3,7 @@ import { flowStatus, type FlowKind } from '../../flow/shared/index.js';
 import type { FinanceSourceKind } from '../shared/source-kinds.js';
 import { financeSources } from './source-kinds.js';
 import { flowForFinanceFacts } from '../../flow/server/index.js';
-import { operationsReads } from '../../operations/server/index.js';
+import { operationsForFinanceFacts } from '../../operations/server/index.js';
 import type { SourceRef, SourceStatus } from './sockets/finance-facts.js';
 
 const sourceKinds = new Map<FlowKind, Exclude<FinanceSourceKind, 'stock'>>([
@@ -23,7 +23,7 @@ function documentHead(row: DocumentHead) {
   return { kind, id: row.id, version: row.version, status, date: row.date };
 }
 
-function adjustmentHead(row: ReturnType<typeof operationsReads.adjustmentHeads>[number]) {
+function adjustmentHead(row: ReturnType<typeof operationsForFinanceFacts.adjustmentHeads>[number]) {
   return { kind: financeSources.stock, id: row.id, version: row.version, status: 'confirmed' as const, date: row.date };
 }
 
@@ -43,7 +43,7 @@ export function heads(db: DatabaseSync, only?: readonly SourceRef[]) {
     adjustmentIds = only && ids(only.filter(isAdjustment));
   const found = [
     ...flowForFinanceFacts.documentHeads(db, documentKinds, documentStatuses, documentIds).map(documentHead),
-    ...operationsReads.adjustmentHeads(db, adjustmentIds).map(adjustmentHead),
+    ...operationsForFinanceFacts.adjustmentHeads(db, adjustmentIds).map(adjustmentHead),
   ];
   if (!only) return found;
   const wanted = new Set(only.map(refKey));
@@ -56,7 +56,7 @@ export function heads(db: DatabaseSync, only?: readonly SourceRef[]) {
  */
 export function changes(db: DatabaseSync, cursor: number): SourceRef[] | null {
   const documents = flowForFinanceFacts.changedDocuments(db, cursor),
-    adjustments = operationsReads.changedAdjustments(db, cursor);
+    adjustments = operationsForFinanceFacts.changedAdjustments(db, cursor);
   if (!documents || !adjustments) return null;
   return [
     ...documents.flatMap((id) => [...sourceKinds.values()].map((kind) => ({ kind, id }))),
@@ -78,7 +78,7 @@ export function texts(db: DatabaseSync, refs: readonly SourceRef[]) {
   const documentTexts = documents.length ? flowForFinanceFacts.documentTexts(db, documents, documentStatuses).map((row) => ({
     ...documentHead(row), number: row.number, at: row.at, text: row.text,
   })) : [];
-  const adjustmentTexts = adjustments.length ? operationsReads.adjustmentTexts(db, adjustments).map((row) => ({
+  const adjustmentTexts = adjustments.length ? operationsForFinanceFacts.adjustmentTexts(db, adjustments).map((row) => ({
     ...adjustmentHead(row), number: row.number, at: row.at, text: row.text,
   })) : [];
   return [...documentTexts, ...adjustmentTexts];

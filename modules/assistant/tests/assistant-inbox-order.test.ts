@@ -37,7 +37,7 @@ function setup() {
     message: '',
     toolCalls: [{ name: 'inbox.create_order', args: { id: mail.id, expectedVersion: mail.version, order, ...args } }],
   });
-  return { f, inbox, mail, order, call, orders: () => sales(f.store).orders() };
+  return { f, inbox, mail, order, call, orders: () => sales.records(f.store).orders() };
 }
 
 test('从收件新建订单：出确认卡片，列全订单内容、写明收件标为已处理；没点确认不建，点了才建、收件记下单号', async () => {

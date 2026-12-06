@@ -7,7 +7,7 @@ import { completionExecuteSchema, flowEntity, productionCompletionSchema, type C
 import { COMPLETION_REQUEST, ProductionCompletion } from './batch-completion.js';
 import type { CompletionInput } from './completion-plan.js';
 import { storedContent } from '../documents/read.js';
-import { operationsReads, operationsForFlow } from '../../../operations/server/index.js';
+import { operationsForFlow } from '../../../operations/server/index.js';
 import { salesForFlow } from '../../../sales/server/index.js';
 
 /** 编号去掉空值、去重，按升序排列。 */
@@ -45,7 +45,7 @@ function taskScope(db: DatabaseSync, input: CompletionInput) {
 
 /** 关联采购单及其明细，保持原摘要的字段和排序。 */
 function purchaseScope(db: DatabaseSync, orderIds: readonly number[]) {
-  const purchaseIds = operationsReads.relatedPurchaseIds(db, { orderIds }),
+  const purchaseIds = operationsForFlow.relatedPurchaseIds(db, { orderIds }),
     purchases = operationsForFlow.versionsFor(db, 'purchases', purchaseIds),
     lines = operationsForFlow.purchaseLineLinks(db, { purchaseIds });
   return { purchases, purchaseIds, lines };
@@ -87,7 +87,7 @@ export class ManualProductionCompletion {
       ...(input.distribution || []).flatMap((d) => d.materials.map((m) => m.stockId)),
       ...lines.map((l) => l.stock_item_id),
     ]);
-    const stockItems = operationsReads.stockDigestRows(db, stockIds, scope.productIds);
+    const stockItems = operationsForFlow.stockDigestRows(db, stockIds, scope.productIds);
     const archived = archivedScope(db, { ...scope, purchaseIds, stockIds: idList(stockItems.map((s) => s.id)) });
     // 任务连内容一起算（有的写法只改内容不换版本号），别的记录看版本号
     const related = { tasks: scope.tasks, productions: scope.productions, products, orders, purchases, lines, stockItems, archived };

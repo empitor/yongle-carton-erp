@@ -1,5 +1,5 @@
 import { fieldTitle, fieldRegistry, textRules, errorMessage, legacyCents } from '../../core/shared/index';
-import { salesForDataManagement, normalizeDimensionUnit, salesForOperations, type Customer, type Product, type ProductInput, type ProductDetailRecord, salesDimensions } from '../shared/index.js';
+import { salesForDataManagement, normalizeDimensionUnit, salesSharedForOperations, type Customer, type Product, type ProductInput, type ProductDetailRecord, salesDimensions } from '../shared/index.js';
 import { descendantIds } from './product-family';
 import { productPrice } from './product-price';
 import { useEffect, useId, useState, type SubmitEvent } from 'react';
@@ -298,7 +298,7 @@ function MaterialSection({ form, change, price, setPrice }: SectionProps & { pri
         />
       </FormField>
       <FormField label={fieldRegistry.label('specification')} span="full" hint="订单里选这个产品时，规格按这一行自动带出">
-        <output className="sales-output">{salesForOperations.specification(form) || '—'}</output>
+        <output className="sales-output">{salesSharedForOperations.specification(form) || '—'}</output>
       </FormField>
     </FormSection>
   );

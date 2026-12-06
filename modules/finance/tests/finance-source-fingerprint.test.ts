@@ -295,7 +295,7 @@ test('单据内容不经程序被直接改动（防篡改的保险）：来源�
 });
 
 test('单据在原处被程序改了（本机管理员改订单换客户，送货单跟着换）：照旧“单据内容改过了”；改两次由新的一条接手，原来那张凭证沿着链找回来', async () => {
-  const { saveBusinessRecord } = await import('../../sales/server/index.js');
+  const { sales } = await import('../../sales/server/index.js');
   const t = await flowFinance();
   try {
     const d = t.deliver('10');
@@ -305,7 +305,7 @@ test('单据在原处被程序改了（本机管理员改订单换客户，送�
       const other = t.f.base.customer({ name });
       const order = salesWrites(t.f.store).order(t.order.id);
       assert.ok(order, '订单还在');
-      saveBusinessRecord(
+      sales.save(
         t.f.store,
         { entity: 'orders', action: 'update', id: order.id, input: { ...order, customerId: other.id } },
         { source: 'manual-ui', operatorId: t.admin.id, superAdminMode: true, actor: t.admin },

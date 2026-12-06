@@ -1,4 +1,4 @@
-import { salesReads, salesForImport } from '../../sales/server/index.js';
+import { salesForImport } from '../../sales/server/index.js';
 import type { Store } from '../../core/server/index.js';
 import { resolveCustomerCandidates } from '../shared/index.js';
 
@@ -9,7 +9,7 @@ import { resolveCustomerCandidates } from '../shared/index.js';
 export function resolveImportCustomer(store: Store, name: string, confirmedCustomerIds: number[] = []) {
   const archived = store.archivedIds('customers');
   return resolveCustomerCandidates(
-    salesReads.records(store).customers(true).map((c) => ({ ...c, archived: archived.has(c.id) })),
+    salesForImport.records(store).customers(true).map((c) => ({ ...c, archived: archived.has(c.id) })),
     name,
     salesForImport.historyCustomerIds(store, name),
     confirmedCustomerIds,

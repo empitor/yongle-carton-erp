@@ -24,7 +24,7 @@ test('不在本机的超级管理员模式删订单：采购明细按行的关�
     '影响清单列出解除关联的采购明细',
   );
   service.delete({ ...selection, requestId: randomUUID(), deletionDigest: plan.digest }, who, 'session');
-  assert.equal(sales(f.store).order(f.a.id, true), undefined, '订单删了');
+  assert.equal(sales.records(f.store).order(f.a.id, true), undefined, '订单删了');
   const after = f.ops.views.purchases(true, f.purchase.id)[0];
   assert.deepEqual(after.lines.map((l) => l.customerOrderId), [null, f.b.id]);
   assert.deepEqual(after.lines.map((l) => l.quantity), before.lines.map((l) => l.quantity), '采购明细留着');

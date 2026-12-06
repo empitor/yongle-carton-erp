@@ -293,7 +293,7 @@ test('正常的备份照常恢复：换成备份里的文件（运行标记留�
     assert.equal(versionOf(join(f.target, 'misc', 'scraps.sqlite')), 7);
     const store = new Store(join(f.target, 'erp.sqlite'));
     try {
-      assert.deepEqual(sales(store).customers().map((customer) => customer.name), ['虚构配置库客户']);
+      assert.deepEqual(sales.records(store).customers().map((customer) => customer.name), ['虚构配置库客户']);
     } finally {
       store.close();
     }

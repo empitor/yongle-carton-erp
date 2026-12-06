@@ -1,4 +1,4 @@
-import { sales, saveBusinessRecord } from '../../modules/sales/server/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import type { FlowKind } from '../../modules/flow/shared/index.js';
 import { pageActor } from './actor-fixture.js';
 import { randomUUID } from 'node:crypto';
@@ -130,9 +130,9 @@ export function splitDeliveryFixture() {
   const ship = (lines: ShipLine[], extra: object = {}) => viewAs(f.base.check(pending(lines, extra)), 'delivery');
   const undo = (id: number) => f.flow.reverse(id, { version: f.flow.get(id).version, reason: '虚构：发错了', acknowledged: true }, f.who);
   const editOrder = (id: number, patch: Record<string, unknown>, who: Actor = f.who) => {
-    const current = sales(f.store).order(id);
+    const current = sales.records(f.store).order(id);
     if (!current) throw new Error('测试数据：没有订单 ' + id);
-    return saveBusinessRecord(f.store,
+    return sales.save(f.store,
       { entity: 'orders', action: 'update', id, input: { ...current, ...patch } },
       { source: 'manual-ui', operatorId: who.id, superAdminMode: true, actor: who },
     );

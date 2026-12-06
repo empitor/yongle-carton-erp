@@ -1,10 +1,11 @@
-// 插座 salesForOverview 的验收测试：经营概况读这段时间的订单、数待办逾期，今日页要读的订单编号这一组
+// 插座 salesForOverview 的验收测试：读客户产品订单和进度、按客户产品圈订单，经营概况读这段时间的订单、数待办逾期，今日页要读的订单编号这一组
 // （插座在 modules/sales/server/sockets/sales-for-overview.ts）。只经出口拿插座值；全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { salesForOverview } from '../../server/index.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
 import { businessBase } from '../../../../tests/support/business-base-fixture.js';
+import { checkOrderIdsFor, checkRecords, checkTrackOrders } from './shared-reads-checks.js';
 
 function fixture() {
   const base = businessBase(actor);
@@ -12,6 +13,12 @@ function fixture() {
   const order = base.order(customer, [base.line(base.product({ name: '虚构圈单纸箱' }), 100)]);
   return { store: base.store, order };
 }
+
+test('几家都有的读法：客户产品订单、送货进度、按客户产品圈订单', () => {
+  checkRecords(salesForOverview.records);
+  checkTrackOrders(salesForOverview.trackOrders, salesForOverview.records);
+  checkOrderIdsFor(salesForOverview.orderIdsFor);
+});
 
 test('periodOrders：按订单列表的筛选读这段时间带进度的订单和归档的编号', () => {
   const f = fixture();

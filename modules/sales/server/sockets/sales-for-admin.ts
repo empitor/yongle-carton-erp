@@ -1,12 +1,13 @@
 /**
  * 插座 salesForAdmin：客户产品订单交给数据管理服务端的（数据管理里给助手的 records.* 查记录、改记录用，
- * 记录搜索按订单上存的名字找、产品下过单没有）。
+ * 记录搜索按订单上存的名字找、产品下过单没有）；读客户、产品、订单和进度，客户名、订单的客户、产品归谁（几家都有的读法，形状在 shared-reads.ts）。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/sales/tests/sockets/。
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor, Store } from '../../../core/server/index.js';
 import type { Order, OrderView, RecordStatusAction, TrackedOrder } from '../../shared/index.js';
 import type { Saved } from './saved-records.js';
+import type { CustomerNames, OrderCustomers, ProductOwners, SalesRecords, TrackOrders } from './shared-reads.js';
 
 /** 保存哪一种、新建还是改哪条（输入由保存入口自己核对） */
 type SaveCommand<E extends keyof Saved> =
@@ -14,11 +15,11 @@ type SaveCommand<E extends keyof Saved> =
   | { entity: E; action: 'update'; id: number; input: unknown };
 
 export type SalesForAdmin = {
-  /** 按业务库读订单，和订单页同一份读法：一张、按编号几张；includeArchived 不给是不含归档的 */
-  orders: (store: Store) => {
-    order: (id: number, includeArchived?: boolean) => Order | undefined;
-    ordersByIds: (ids: readonly number[], includeArchived?: boolean) => Order[];
-  };
+  records: SalesRecords;
+  trackOrders: TrackOrders;
+  customerNames: CustomerNames;
+  orderCustomers: OrderCustomers;
+  productOwners: ProductOwners;
   /** 订单状态动作（确认、退回、取消、恢复），和订单详情里的按钮同一个服务；raw 是期望版本、请求编号和原因 */
   changeOrderStatus: (store: Store, id: number, action: RecordStatusAction, raw: unknown, who: Actor | null | undefined) => unknown;
   /**

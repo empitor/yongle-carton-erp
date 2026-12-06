@@ -56,7 +56,7 @@ test('页面保存订单：别的写法被拒、不落库不记审计；三项�
   const input = (taxMode: string) => order({ customerId: customer.id, taxMode }, { productId: product.id });
   const audits = () => auditRows(base.store).length;
   assert.throws(() => manualWrite(base.store, { entity: 'orders', action: 'create', input: input('不含税') }, actor), ZodError);
-  assert.equal(sales(base.store).orders(true).length, 0);
+  assert.equal(sales.records(base.store).orders(true).length, 0);
   assert.equal(audits(), 0);
   const saved = manualWrite(base.store, { entity: 'orders', action: 'create', input: input('含税') }, actor);
   assert.equal(salesWrites(base.store).order(saved.id)?.taxMode, '含税');

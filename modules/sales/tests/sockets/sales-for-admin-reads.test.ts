@@ -1,10 +1,11 @@
-// 插座 salesForAdmin 的验收测试：记录搜索按订单上存的名字找订单、产品下过单没有这一组
+// 插座 salesForAdmin 的验收测试：读客户产品订单和进度、客户名、订单的客户、产品归谁，记录搜索按订单上存的名字找订单、产品下过单没有这一组
 // （插座在 modules/sales/server/sockets/sales-for-admin.ts）。只经出口拿插座值；全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { salesForAdmin } from '../../server/index.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
 import { businessBase } from '../../../../tests/support/business-base-fixture.js';
+import { checkCustomerNames, checkOrderCustomers, checkProductOwners, checkRecords, checkTrackOrders } from './shared-reads-checks.js';
 
 function fixture() {
   const base = businessBase(actor);
@@ -14,6 +15,14 @@ function fixture() {
   const order = base.order(customer, [base.line(product, 100)], { supplierName: '虚构供应方' });
   return { store: base.store, product, loose, order };
 }
+
+test('几家都有的读法：客户产品订单、送货进度、客户名、订单的客户、产品归谁', () => {
+  checkRecords(salesForAdmin.records);
+  checkTrackOrders(salesForAdmin.trackOrders, salesForAdmin.records);
+  checkCustomerNames(salesForAdmin.customerNames);
+  checkOrderCustomers(salesForAdmin.orderCustomers);
+  checkProductOwners(salesForAdmin.productOwners);
+});
 
 test('orderIdsByStoredNames：订单上存的客户名或供应方有这段文字的', () => {
   const f = fixture();

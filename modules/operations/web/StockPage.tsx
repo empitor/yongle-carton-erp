@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { operationsSharedForAdmin, type StockItemView } from '../shared/index.js';
-import { salesForOperations } from '../../sales/shared/index.js';
+import { salesSharedForOperations } from '../../sales/shared/index.js';
 import { pageHref } from '../../core/shared/index';
 import { FilterRow, ListToolbar, PageHeading, useLoad, type RecordAction } from '../../core/web/index';
 import OperationRecords from './OperationRecords';
@@ -105,7 +105,7 @@ function useStockPage(recycle: boolean) {
   const parties = useLoad(recycle ? null : 'parties', () => readCatalog(['suppliers', 'customers'])).data;
   const ops = useOperationsEditor({ superMode: p.superMode, items: data.items, kind, setNotice: p.setNotice });
   const rows = data.items.filter(
-    (r) => salesForOperations.matchesOperationalRecord(r, p.search) && (zeroOnly || r.kind === kind) && (!zeroOnly || r.balanceUnits === 0),
+    (r) => salesSharedForOperations.matchesOperationalRecord(r, p.search) && (zeroOnly || r.kind === kind) && (!zeroOnly || r.balanceUnits === 0),
   );
   const changeKind = (next: 'raw' | 'finished') => {
     setKind(next);

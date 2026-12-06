@@ -1,8 +1,8 @@
 import { rows } from '../../schema/rows.js';
-import { salesReads } from '../../../sales/server/index.js';
+import { salesForOperations } from '../../../sales/server/index.js';
 import { z } from 'zod';
 import { FINISHED_UNIT, RAW_UNIT, finishedUnit, rawUnit } from '../../../core/shared/index.js';
-import { normalizedDimensions, normalizeDimensionUnit, salesForOperations, type Product } from '../../../sales/shared/index.js';
+import { normalizedDimensions, normalizeDimensionUnit, salesSharedForOperations, type Product } from '../../../sales/shared/index.js';
 import type { Store } from '../../../core/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import { AppError, audit, exists, inSavepoint, isLocalAdministrator, isSuperMode, many, one, unitMessages } from '../../../core/server/index.js';
@@ -65,7 +65,7 @@ export const finishedFromProduct = (product: Product) => ({
   dimensionUnit: product.dimensionUnit ?? null,
   material: product.material ?? '',
   flute: product.flute ?? '',
-  specification: salesForOperations.specification(product),
+  specification: salesSharedForOperations.specification(product),
 });
 const dimensionsKey = (v: Parameters<typeof normalizedDimensions>[0]) =>
   JSON.stringify([
@@ -151,7 +151,7 @@ export class StockItems {
     if (!v.productId)
       throw new AppError('成品库存要先选产品：一个产品对应一个成品库存，名称、尺寸、材质、楞型都按产品来。');
     // 已归档的产品不能新关联；原来就关联着它的成品照样能改备注
-    const product = salesReads.records(this.store).product(v.productId, isSuperMode(actor) || before?.productId === v.productId);
+    const product = salesForOperations.records(this.store).product(v.productId, isSuperMode(actor) || before?.productId === v.productId);
     if (!product) throw new AppError('关联产品不存在或已归档。');
     return { ...v, ...finishedFromProduct(product) };
   }
@@ -239,7 +239,7 @@ export class StockItems {
    */
   finishedStockFor(productId: number, who: Actor | null | undefined, expected?: number | null, document?: string) {
     const actor = businessActor(who),
-      product = salesReads.records(this.store).product(productId, true);
+      product = salesForOperations.records(this.store).product(productId, true);
     if (!product) throw new AppError('产品不存在。', 404);
     const row = one(this.store.db, rows.stock_items.pick({ id: true }), 'SELECT id FROM stock_items WHERE product_id=?', productId);
     if (expected != null && (!row || row.id !== expected))

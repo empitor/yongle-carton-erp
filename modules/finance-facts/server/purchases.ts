@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { purchaseReturnStatuses } from '../../flow/shared/index.js';
 import { flowForFinanceFacts } from '../../flow/server/index.js';
-import { operationsReads } from '../../operations/server/index.js';
+import { operationsForFinanceFacts } from '../../operations/server/index.js';
 
 const returnStatuses = {
   confirmed: 'confirmed',
@@ -19,7 +19,7 @@ function returns(
 }
 
 export const purchases = {
-  lines: operationsReads.purchaseLines,
+  lines: operationsForFinanceFacts.purchaseLines,
   returnsOfArrivals: (db: DatabaseSync, ids: readonly number[]) => returns(db, 'arrivalId', ids),
   /** 按编号读退货单（带原文）；给了 status 只读这个状态的 */
   returnRows: (db: DatabaseSync, ids: readonly number[], status?: keyof typeof returnStatuses) => returns(db, 'id', ids, status),

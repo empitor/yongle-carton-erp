@@ -1,6 +1,6 @@
-import { salesReads } from '../../sales/server/index.js';
+import { salesForAdmin } from '../../sales/server/index.js';
 import type { Store } from '../../core/server/index.js';
-import { operationsForAdmin, operationsReads } from '../../operations/server/index.js';
+import { operationsForAdmin } from '../../operations/server/index.js';
 import { flowForAdmin } from '../../flow/server/index.js';
 import type { AdminDocuments } from './managed-records.js';
 import { lifecycleForAdmin } from '../../lifecycle/server/index.js';
@@ -20,8 +20,8 @@ export type EntityRecordOf = {
 export function entityRecords<E extends RecordEntity>(store: Store, entity: E, includeArchived: boolean, ids?: readonly number[]): EntityRecordOf[E][];
 export function entityRecords(store: Store, entity: RecordEntity, includeArchived: boolean, ids?: readonly number[]) {
   if (entity === 'orders') {
-    const orders = ids ? salesReads.records(store).ordersByIds(ids, includeArchived) : salesReads.records(store).orders(includeArchived);
-    return salesReads.trackOrders(store, orders);
+    const orders = ids ? salesForAdmin.records(store).ordersByIds(ids, includeArchived) : salesForAdmin.records(store).orders(includeArchived);
+    return salesForAdmin.trackOrders(store, orders);
   }
   return lifecycleForAdmin.businessRecords(store, entity, ids, includeArchived);
 }
@@ -52,12 +52,12 @@ function documentNames(store: Store, docs: readonly FlowDocView[]) {
     sources = unique(docs.map((d) => (d.kind === 'arrival' ? d.sourceId : undefined))),
     lines = unique(docs.flatMap((d) => (d.kind === 'arrival' ? d.lines.map((l) => l.purchaseLineId) : [])));
   return {
-    products: named(products.length ? salesReads.records(store).products(true, products) : []),
-    customers: named(customers.length ? salesReads.records(store).customers(true, customers) : []),
-    suppliers: operationsReads.supplierNames(store.db, suppliers),
+    products: named(products.length ? salesForAdmin.records(store).products(true, products) : []),
+    customers: named(customers.length ? salesForAdmin.records(store).customers(true, customers) : []),
+    suppliers: operationsForAdmin.supplierNames(store.db, suppliers),
     batches: operationsForAdmin.batchNumbers(store, batches),
     sources: flowForAdmin.sourceFileNames(store, sources),
-    purchaseLines: operationsReads.purchaseLines(store.db, lines),
+    purchaseLines: operationsForAdmin.purchaseLines(store.db, lines),
   };
 }
 /** 一张单据要补的名称：记了的用记的，没记的取档案；取不到的不写 */

@@ -8,7 +8,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store, localAdministratorActor, rehearse } from '../../modules/core/server/index.js';
-import { saveBusinessRecord, sales } from '../../modules/sales/server/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { FlowService } from '../../modules/flow/server/index.js';
 
 import { customerSchema } from '../../modules/sales/shared/index.js';
@@ -32,14 +32,14 @@ test('本机管理员改订单、客户编辑里去掉厂区：试执行不拍�
     const task = new FlowService(store).save('task', { date: '2026-10-27', productId: dropped.id, quantity: '50', unit: '只', orderIds: [order.id] }, admin);
     const context = { source: 'manual-ui' as const, operatorId: admin.id, superAdminMode: true, actor: admin };
     const editOrder = () => {
-      const now = sales(store).order(order.id);
+      const now = sales.records(store).order(order.id);
       assert.ok(now);
-      return saveBusinessRecord(store, { entity: 'orders', action: 'update', id: order.id, input: { ...now, lines: [now.lines[0]] } }, context);
+      return sales.save(store, { entity: 'orders', action: 'update', id: order.id, input: { ...now, lines: [now.lines[0]] } }, context);
     };
     const dropSite = () => {
-      const now = sales(store).customer(a.id);
+      const now = sales.records(store).customer(a.id);
       assert.ok(now);
-      return saveBusinessRecord(store, { entity: 'customers', action: 'update', id: a.id, input: { ...customerSchema.parse({ ...now, sites: [now.sites[0]] }), version: now.version } }, context);
+      return sales.save(store, { entity: 'customers', action: 'update', id: a.id, input: { ...customerSchema.parse({ ...now, sites: [now.sites[0]] }), version: now.version } }, context);
     };
     const jobs: (() => unknown)[] = [editOrder, dropSite];
     for (const job of jobs) {
@@ -49,7 +49,7 @@ test('本机管理员改订单、客户编辑里去掉厂区：试执行不拍�
       job();
       assert.equal(snapshots().length, before + 1, job.name + ' 真执行拍一份');
     }
-    assert.equal(sales(store).order(order.id)?.lines.length, 1);
+    assert.equal(sales.records(store).order(order.id)?.lines.length, 1);
     assert.deepEqual(new FlowService(store).get(task.id, 'task').orderIds, [], '生产任务不再挂这张订单');
   } finally {
     store.close();

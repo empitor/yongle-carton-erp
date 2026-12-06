@@ -41,7 +41,7 @@ function world(t: TestContext, who: Actor = actor, base = businessBase(who)) {
     }, who);
   /** 客户现在的样子（含厂区） */
   const current = (): Customer => {
-    const c = sales(base.store).customer(customer.id, true);
+    const c = sales.records(base.store).customer(customer.id, true);
     assert.ok(c);
     return c;
   };
@@ -181,7 +181,7 @@ function namedPending(f: ReturnType<typeof world>) {
   const stock = f.finished(product, { name: '虚构换客户成品' }, { date: today(), quantity: '10' });
   const order = f.order(other, [f.line(product, 10)]);
   const d = f.flow.save('delivery', { date: today(), customerId: other.id, lines: [{ orderId: order.id, orderLineId: order.lines[0].id, stockId: stock.id, quantity: '1' }] }, f.who);
-  const current = sales(f.store).order(order.id);
+  const current = sales.records(f.store).order(order.id);
   assert.ok(current);
   manualWrite(f.store, { entity: 'orders', action: 'update', id: order.id, input: { ...current, customerId: f.customer.id } }, f.who);
   const moved = f.get(d);

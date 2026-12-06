@@ -233,7 +233,7 @@ test('只登记：库存够不够照单张待入库的规则（登记不拦、�
 test('只登记中途一张出错（产品归档了）：整批不写，失败记一条审计', () => {
   const f = fixture();
   try {
-    const product = sales(f.store).product(f.tasks[1].productId);
+    const product = sales.records(f.store).product(f.tasks[1].productId);
     assert.ok(product);
     assert.ok(changeLifecycle(f.store, 'products', { action: 'archive', items: [{ id: product.id, version: product.version }] }, actor).results[0].success);
     const movements = movementCount(f.store);

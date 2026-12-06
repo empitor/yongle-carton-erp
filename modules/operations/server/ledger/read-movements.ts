@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { movementSource, stockKind } from '../../shared/index.js';
 import { count, many } from '../../../core/server/index.js';
-import type { Cutoff, MovementQuery, OriginalMovementKey, SourceExclusion } from '../sockets/operations-reads.js';
+import type { Cutoff, MovementQuery, OriginalMovementKey, SourceExclusion } from '../sockets/operations-for-finance-facts.js';
 
 const recordedBy = '(m.created_at<=? AND m.rowid<=?)';
 export const throughRecording = '(? IS NULL OR ' + recordedBy + ')';

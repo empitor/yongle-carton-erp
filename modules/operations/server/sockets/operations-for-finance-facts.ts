@@ -1,11 +1,12 @@
 /**
- * 插座 operationsReads：采购库存给几家共用的只读窗口（单据流转、财务取数、数据管理、业务总览）：
- * 供应商名、采购明细、有关的采购单、库存品摘要；还有财务取数要的供应商选项、流水和结余（按日期段、截止点取）、盘点流水、送货出库。
+ * 插座 operationsForFinanceFacts：采购库存交给财务取数服务端的：供应商名和选项、采购明细，流水和结余（按日期段、截止点取）、
+ * 冲回、盘点流水、送货出库，游标以后改过的盘点流水。
  * 全是读，不改库；编号给空列表回空的。数量都是千分之一的整数（units）。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { movementSource, stockKind } from '../../shared/index.js';
+import type { PurchaseLines, SupplierNames } from './shared-reads.js';
 
 /** 流水来源种类（manual、flow_arrival……） */
 export type MovementOrigin = (typeof movementSource)[keyof typeof movementSource];
@@ -35,8 +36,6 @@ export type EligibleBalanceQuery = BalanceScope & { eligibleThrough: string; non
 export type NonzeroBalanceQuery = BalanceScope & { nonzeroOnly: true; eligibleThrough?: never };
 /** 找原来那几笔流水：哪张单据、哪个库存品、哪种来源、入库还是出库 */
 export type OriginalMovementKey = { sourceId: string; itemId: number; origin: MovementOrigin; sign: MovementSign };
-/** 有关的采购单：挂这几张订单的，或这一张、这家供应商的、采购过这个库存品的 */
-export type RelatedScope = { orderIds: readonly number[]; purchaseId?: number; supplierId?: number; stockId?: number };
 
 /** 一笔流水带库存品的名称、种类、单位、成品对应的产品 */
 type MovementRow = {
@@ -67,31 +66,14 @@ type EligibleBalance = {
   kind: StockKind;
   qty: number;
 };
-/** 采购明细存的内容（品名、规格、尺寸、材质、楞型、备注、单价和计价方式） */
-type PurchaseLineItem = {
-  name: string;
-  unit: string;
-  specification: string;
-  length: number | null;
-  width: number | null;
-  height: number | null;
-  dimensionUnit: 'mm' | 'cm' | null;
-  material: string;
-  flute: string;
-  notes: string;
-  unitPrice: string | null;
-  priceBasis: 'quantity' | 'area';
-};
-/** 一行采购明细：哪张采购单、数量、内容、算好的金额文字（没价时 null） */
-type PurchaseLineFact = { purchaseId: number; purchaseNumber: string; quantityUnits: number; item: PurchaseLineItem; amount: string | null };
 
-export type OperationsReads = {
-  /** 供应商名称（含归档的）：编号 → 名称，找不到的不在里面 */
-  supplierNames: <K extends number | string>(db: DatabaseSync, ids: readonly K[]) => Map<K, string>;
+export type OperationsForFinanceFacts = {
+  /** 供应商名称（形状见 shared-reads.ts） */
+  supplierNames: SupplierNames;
   /** 没归档的供应商，新的在前 */
   supplierOptions: (db: DatabaseSync) => { id: number; name: string }[];
-  /** 采购明细：明细编号 → 所在采购单、数量、内容、金额 */
-  purchaseLines: (db: DatabaseSync, ids: readonly number[]) => Map<number, PurchaseLineFact>;
+  /** 采购明细（形状见 shared-reads.ts） */
+  purchaseLines: PurchaseLines;
   /** 盘点流水的表头（版本是修订次数加 1），按登记顺序；给了 ids 只看这几条 */
   adjustmentHeads: (db: DatabaseSync, ids?: readonly string[]) => { id: string; version: number; date: string }[];
   /** 盘点流水的单号（品名、规格、增减、单位）和原文，按 ids 的先后 */
@@ -123,12 +105,6 @@ export type OperationsReads = {
   deliveryTotals: (
     db: DatabaseSync, month: string, sourceIds: readonly string[],
   ) => { orderId: number | null; productId: number | null; itemId: number; unit: string; quantity: number }[];
-  /** 有关的采购单编号，按编号排 */
-  relatedPurchaseIds: (db: DatabaseSync, scope: RelatedScope) => number[];
-  /** 这几个库存品和这几种产品的成品库存的版本、种类、单位（预览摘要用），按编号排 */
-  stockDigestRows: (
-    db: DatabaseSync, stockIds: readonly number[], productIds: readonly number[],
-  ) => { id: number; version: number; kind: string; unit: string; product_id: number | null }[];
   /** 这条连接在游标以后增删改过的盘点流水编号；这条连接没装上记号是 null */
   changedAdjustments: (db: DatabaseSync, cursor: number) => string[] | null;
 };

@@ -2,7 +2,7 @@
 // 只经出口拿插座值；按订货单登记一张到货打底（虚构数据、内存库）。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { operationsForFlow, operationsReads, stockLedger as ledger } from '../../server/index.js';
+import { operationsForFinanceFacts, operationsForFlow, stockLedger as ledger } from '../../server/index.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
 import { flowFixture } from '../../../../tests/support/flow-fixture.js';
 import { orderedPurchase } from '../../../../tests/support/receive-fixture.js';
@@ -76,7 +76,7 @@ test('采购明细：关联的库存品、已到货缓存和清零，内容按�
 test('流水改挂、留修订、解除采购明细关联、重算结余', () => {
   const w = world();
   ledger.relinkMovement(w.f.store, w.arrival.id, { sourceKind: 'database-maintenance', sourceId: null, orderId: null, notes: '虚构改挂' });
-  const moved = must(operationsReads.movements(w.db, { before: '2999-12-31' }).find((m) => m.id === w.arrival.id), '流水');
+  const moved = must(operationsForFinanceFacts.movements(w.db, { before: '2999-12-31' }).find((m) => m.id === w.arrival.id), '流水');
   assert.deepEqual([moved.source_kind, moved.source_id, moved.notes], ['database-maintenance', null, '虚构改挂']);
   const counted = ledger.insertMovement(w.f.store, {
     stockId: w.f.raw.id, action: 'adjust', delta: 0, before: 400000, after: 400000,

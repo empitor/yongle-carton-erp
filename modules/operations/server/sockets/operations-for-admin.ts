@@ -1,7 +1,7 @@
 /**
  * 插座 operationsForAdmin：采购库存交给数据管理服务端的（数据管理里给助手的 records.* 查记录、改记录用）：
  * 库存品、流水、采购单的读法，供应商、采购单、库存品的保存和采购单状态动作，找流水和按往来单位筛库存品的几样，
- * 挑记录、搜记录用的版本号和名称、单号，按供应商名搜采购单（record-index.ts）。
+ * 挑记录、搜记录用的版本号和名称、单号，按供应商名搜采购单（record-index.ts），供应商名、采购明细、有关的采购单、库存品摘要。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
 import type { DatabaseSync } from 'node:sqlite';
@@ -9,6 +9,7 @@ import type { Actor, Store } from '../../../core/server/index.js';
 import type { RecordStatusAction } from '../../../sales/shared/index.js';
 import type { MovementFilters, MovementView, PurchaseView, StockItemView, SupplierView } from '../../shared/index.js';
 import type { Ids } from './ids.js';
+import type { PurchaseLines, RelatedPurchaseIds, StockDigestRows, SupplierNames } from './shared-reads.js';
 
 /** 版本号的共同几列：编号、版本、归档了是 1 */
 type Version = { id: number; version: number; archived: number };
@@ -43,4 +44,12 @@ export type OperationsForAdmin = {
   stockIdsOfParty: (store: Store, party: { supplierId?: number | null; customerId?: number | null }) => Set<number> | null;
   /** 采购单上存的供应商名里有这段文字的采购单编号（含归档的，不分大小写） */
   purchaseIdsBySupplierName: (db: DatabaseSync, text: string) => number[];
+  /** 供应商名称（形状见 shared-reads.ts，下同） */
+  supplierNames: SupplierNames;
+  /** 采购明细 */
+  purchaseLines: PurchaseLines;
+  /** 有关的采购单编号 */
+  relatedPurchaseIds: RelatedPurchaseIds;
+  /** 库存品摘要 */
+  stockDigestRows: StockDigestRows;
 };

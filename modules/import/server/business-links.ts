@@ -1,4 +1,4 @@
-import { salesReads } from '../../sales/server/index.js';
+import { salesForImport } from '../../sales/server/index.js';
 import { AppError, type Store } from '../../core/server/index.js';
 import { flowForImport } from '../../flow/server/index.js';
 import type { ImportMapping } from '../shared/index.js';
@@ -20,12 +20,12 @@ export type ArrivalLinks = {
 /** 保存客户和产品选择前核对档案在不在、版本对不对 */
 export function validateMapping(store: Store, m: ImportMapping) {
   if (m.customer.mode === 'existing') {
-    const c = salesReads.records(store).customer(m.customer.id);
+    const c = salesForImport.records(store).customer(m.customer.id);
     if (!c || c.version !== m.customer.version) throw new AppError('客户不存在或版本已变化，请重新选择', 409);
   }
   for (const p of Object.values(m.products))
     if (p.mode === 'existing') {
-      const product = salesReads.records(store).product(p.id);
+      const product = salesForImport.records(store).product(p.id);
       if (!product || product.version !== p.version)
         throw new AppError('产品不存在或版本已变化，请重新选择', 409);
     }

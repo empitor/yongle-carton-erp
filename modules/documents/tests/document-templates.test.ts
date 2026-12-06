@@ -256,7 +256,7 @@ test('虚构样张按当前未保存配置生成，Excel保留前导零编码，
     assert.match(String(sheet.headerFooter.oddHeader), /测试样张 · 非正式/);
     assert.equal(requestRows(f.store).length, before);
     assert.equal(countRows(f.store.db, 'SELECT COUNT(*) n FROM document_exports'), exportsBefore, '样张不留导出记录');
-    assert.equal(sales(f.store).orders().length, 1);
+    assert.equal(sales.records(f.store).orders().length, 1);
     assert.equal(new OperationsService(f.store).views.purchases().length, 1);
   } finally {
     f.store.close();

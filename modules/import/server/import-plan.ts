@@ -1,4 +1,4 @@
-import { salesForImport, salesReads } from '../../sales/server/index.js';
+import { salesForImport } from '../../sales/server/index.js';
 import { createHash } from 'node:crypto';
 import type { Store } from '../../core/server/index.js';
 import { AppError, nameKeys } from '../../core/server/index.js';
@@ -135,7 +135,7 @@ const names = (rows: ReturnType<(typeof salesForImport)['duplicateCustomers']>) 
 export function checkReferences(store: Store, customer: CustomerPlanRef, products: ProductPlanRef[]) {
   const sameName = new Map<number, string[]>();
   if (customer.mode === 'existing') {
-    const c = salesReads.records(store).customer(customer.id);
+    const c = salesForImport.records(store).customer(customer.id);
     if (!c || c.version !== customer.version) throw new AppError(CUSTOMER_CHANGED, 409);
   } else {
     const same = salesForImport.duplicateCustomers(store, customer.name);
@@ -147,7 +147,7 @@ export function checkReferences(store: Store, customer: CustomerPlanRef, product
   for (let i = 0; i < products.length; i++) {
     const p = products[i];
     if (p.mode === 'existing') {
-      const found = salesReads.records(store).product(p.id);
+      const found = salesForImport.records(store).product(p.id);
       if (!found || found.version !== p.version) throw new AppError(PRODUCT_CHANGED, 409);
       const issue = productCustomerIssue(found, { id: customerId, name: customer.name });
       if (issue) throw new AppError(issue, 409);
@@ -211,7 +211,7 @@ type Projection = ReturnType<typeof projectOrder>;
 /** 客户用哪个档案：已有的带上名字，新建的带上相近的已有客户 */
 function customerPlan(store: Store, mapping: ImportMapping, name: string, projection: Projection): CustomerPlanRef {
   if (mapping.customer.mode === 'existing') {
-    const found = salesReads.records(store).customer(mapping.customer.id);
+    const found = salesForImport.records(store).customer(mapping.customer.id);
     if (!found) throw new AppError(CUSTOMER_CHANGED, 409);
     return { ...mapping.customer, name: found.name };
   }
@@ -231,7 +231,7 @@ function productPlan(
 ): ProductPlanRef {
   const choice = context.mapping.products[line.id];
   if (choice.mode === 'existing') {
-    const found = salesReads.records(store).product(choice.id);
+    const found = salesForImport.records(store).product(choice.id);
     if (!found) throw new AppError(PRODUCT_CHANGED, 409);
     return { ...choice, name: found.name };
   }
@@ -262,7 +262,7 @@ export function importPlan(store: Store, w: ImportWorkspaceView, batch: Product[
   const name = draft.header.buyerName.value || '';
   autoMapCustomer(store, mapping, name);
   const customerId = mapping.customer.mode === 'existing' ? mapping.customer.id : null;
-  const products = salesReads.records(store).products();
+  const products = salesForImport.records(store).products();
   reuseBatchProducts(draft, mapping, batch, customerId);
   autoMapProducts(draft, mapping, products, customerId);
   const projection = projectOrder(store, draft, mapping);

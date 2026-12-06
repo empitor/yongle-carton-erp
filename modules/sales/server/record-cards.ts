@@ -3,7 +3,7 @@
 import type { Store, toolKit } from '../../core/server/index.js';
 import { customerSchema, nameWithCustomer, orderSchema, productSchema, salesDeletion } from '../shared/index.js';
 import { customerSiteInputSchema } from '../shared/domain.js';
-import { salesReads } from './read-lookups.js';
+import { namedVersions, numberedVersions } from './read-lookups.js';
 import { sales } from './records.js';
 import { trackOrders } from './tracked-orders.js';
 
@@ -24,7 +24,7 @@ const customerCard: CardKind = {
   kind: 'customers',
   read: (ctx, id) => withArchived(ctx.store, 'customers', sales(ctx.store).customers(true, [id])[0]),
   title: (row) => names.customers + ' ' + (row.name || row.number || row.id),
-  versions: (store) => salesReads.namedVersions(store, 'customers'),
+  versions: (store) => namedVersions(store, 'customers'),
   editable: editable(customerSchema.shape, [customerSiteInputSchema.shape]),
 };
 
@@ -32,7 +32,7 @@ const productCard: CardKind = {
   kind: 'products',
   read: (ctx, id) => withArchived(ctx.store, 'products', sales(ctx.store).products(true, [id])[0]),
   title: (row) => names.products + ' ' + nameWithCustomer(String(row.name || row.id), customerText(row)),
-  versions: (store) => salesReads.namedVersions(store, 'products'),
+  versions: (store) => namedVersions(store, 'products'),
   editable: editable(productSchema.shape, []),
 };
 
@@ -43,7 +43,7 @@ const orderCard: CardKind = {
   read: (ctx, id) => withArchived(ctx.store, 'orders', trackOrders(ctx.store, sales(ctx.store).ordersByIds([id], true))[0]),
   title: (row) => names.orders + ' ' + row.number + inParens(partyOf(row)),
   fresh: (_ctx, row) => names.orders + inParens(partyOf(row)),
-  versions: (store) => salesReads.numberedVersions(store),
+  versions: (store) => numberedVersions(store),
   editable: editable(orderSchema.shape, [orderSchema.shape.lines.element.shape]),
 };
 

@@ -82,7 +82,7 @@ test('按交期先后把成品排满：先给交期早的甲，剩下给乙；�
     const items = f.base.ops.views.items().filter((i) => i.kind === 'finished');
     assert.deepEqual(
       deliveryPlan(
-        { items, orders: trackOrders(store, sales(store).orders()), customers: [f.a, f.b], pending: new Map() },
+        { items, orders: trackOrders(store, sales.records(store).orders()), customers: [f.a, f.b], pending: new Map() },
         { stockIds: [f.stock.id] },
       ).groups.map((g) => g.lines),
       plan.groups.map((g) => g.lines.map(({ orderNumber, productName, unit, ...l }) => l)),
@@ -168,7 +168,7 @@ test('production.plan 按编号批量读：只读这些订单产品的成品库�
       const more = Array.from({ length: n - 3 }, () => f.base.order(f.a, [f.base.line(f.box, 10)]).id),
         ids = [f.oa.id, f.ob.id, f.oc.id, ...more];
       // 全量算的：全部生产任务、送货单按单上记的订单分，全部库存品
-      const orders = trackOrders(store, sales(store).ordersByIds(ids)),
+      const orders = trackOrders(store, sales.records(store).ordersByIds(ids)),
         allTasks = new FlowService(tools.store).list('task', true),
         allDeliveries = new FlowService(tools.store).list('delivery', true),
         related = orders.map((o) => ({

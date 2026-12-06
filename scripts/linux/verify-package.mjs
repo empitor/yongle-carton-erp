@@ -35,13 +35,13 @@ const { Store } = await import('../../modules/core/server/index.ts');
 // 客户、产品、订单只走唯一保存入口 saveBusinessRecord；单据流转、采购库存加载时登记保存要用的钩子，先加载
 const { OperationsService } = await import('../../modules/operations/server/index.ts');
 const { FlowService } = await import('../../modules/flow/server/index.ts');
-const { saveBusinessRecord, sales } = await import('../../modules/sales/server/index.ts');
+const { sales } = await import('../../modules/sales/server/index.ts');
 const { customerSchema, productSchema, orderSchema } = await import('../../modules/sales/shared/index.ts');
 const store = new Store(), ops = new OperationsService(store), flow = new FlowService(store);
 // 审计照账号上的来源记（modules/core/server/http/actor.ts 的 source 必填），造数记成从页面来
 const actor = { source: 'page', id: 'fictional-package-check', name: '虚构安装包验收', role: 'admin', permissions: ['business:edit'] };
 const manual = { source: 'manual-ui', operatorId: actor.id, actor };
-const create = (entity, input) => saveBusinessRecord(store, { entity, action: 'create', input }, manual);
+const create = (entity, input) => sales.save(store, { entity, action: 'create', input }, manual);
 const supplier = ops.saveSupplier({ name: '虚构供应商', contact: '', phone: '', address: '' }, actor);
 const raw = ops.saveItem({ name: '虚构纸板', kind: 'raw', unit: '张', specification: '虚构规格' }, actor);
 const purchase = ops.savePurchase({ supplierId: supplier.id, orderDate: '2026-11-07', status: '待订货', lines: [{ ...raw, stockItemId: raw.id, quantity: '10', unitPrice: '1.2345', priceBasis: 'quantity' }] }, actor);
@@ -133,13 +133,13 @@ try {
   await stopService(first);
   // 备份以后再加一个客户：恢复以后它不见了、备份里的客户还在，才算真的恢复了
   const changed = new Store();
-  const extra = saveBusinessRecord(changed, { entity: 'customers', action: 'create', input: customerSchema.parse({ name: '虚构备份后客户' }) }, manual);
+  const extra = sales.save(changed, { entity: 'customers', action: 'create', input: customerSchema.parse({ name: '虚构备份后客户' }) }, manual);
   changed.close();
   const restore = run('restore', backupPath); assert.equal(restore.status, 0, restore.stderr);
   const restored = new Store();
   try {
-    assert.equal(sales(restored).customer(customer.id)?.name, '虚构客户', '恢复以后备份里的客户还在');
-    assert.equal(sales(restored).customer(extra.id), undefined, '恢复以后备份之后加的客户不见了');
+    assert.equal(sales.records(restored).customer(customer.id)?.name, '虚构客户', '恢复以后备份里的客户还在');
+    assert.equal(sales.records(restored).customer(extra.id), undefined, '恢复以后备份之后加的客户不见了');
   } finally { restored.close(); }
   // CLI 的一次性临时密码只留在内存里核对登录，不打印、不写日志
   const reset = run('reset-password', adminName); assert.equal(reset.status, 0, reset.stderr);

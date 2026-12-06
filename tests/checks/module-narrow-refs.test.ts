@@ -10,8 +10,8 @@ import { all, refsOf, tools, type Ref } from './module-refs.js';
 
 const narrowRefs: { from: string; to: string; allowed: () => string[]; how: string }[] = [
   ...[
-    ['客户产品订单', 'salesReads'],
-    ['采购库存', 'operationsReads'],
+    ['客户产品订单', 'salesForFinanceFacts'],
+    ['采购库存', 'operationsForFinanceFacts'],
     ['单据流转', 'flowForFinanceFacts'],
   ].map(([to, name]) => ({
     from: '财务取数', to, allowed: () => [name],
@@ -163,8 +163,8 @@ test('回归：财务走财务取数，取数走业务只读出口', () => {
   const facts = 'modules/finance-facts/server/sample.ts';
   for (const [dir, allowed, denied] of [
     ['flow', 'flowForFinanceFacts', 'FlowService'],
-    ['operations', 'operationsReads', 'OperationsService'],
-    ['sales', 'salesReads', 'saveBusinessRecord'],
+    ['operations', 'operationsForFinanceFacts', 'OperationsService'],
+    ['sales', 'salesForFinanceFacts', 'sales'],
   ]) {
     const refs = (name: string) => refsOf(facts, "import { " + name + " } from '../../" + dir + "/server/index.js';");
     assert.deepEqual(narrowViolations(facts, refs(allowed)), []);

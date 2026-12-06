@@ -10,7 +10,7 @@ import { BusinessDocuments, DocumentTemplateSettings } from '../../documents/tes
 import { documentCorrections } from '../server/index.js';
 import { storedDocument } from '../server/documents/read.js';
 import { defaultTemplateColumns } from '../../documents/shared/index.js';
-import { orderSchema, salesForOperations } from '../../sales/shared/index.js';
+import { orderSchema, salesSharedForOperations } from '../../sales/shared/index.js';
 import { localAdmin, workbenchFixture } from '../../../tests/support/flow-fixture.js';
 import { shipOnDocDate } from '../../../tests/support/ship-date.js';
 import { manualWrite } from '../../../tests/support/business-base-fixture.js';
@@ -35,8 +35,8 @@ function setup(t: TestContext) {
   );
   const stock = (productId: number, spec: string) =>
     f.base.finished({ id: productId }, { name: '虚构成品' + productId, specification: spec }, { quantity: '100', date: f.order.orderDate }).id;
-  const boxed = stock(f.product.id, salesForOperations.specification(f.product)),
-    bare = stock(plain.id, salesForOperations.specification(plain));
+  const boxed = stock(f.product.id, salesSharedForOperations.specification(f.product)),
+    bare = stock(plain.id, salesSharedForOperations.specification(plain));
   const draft = () =>
     f.flow.save(
       'delivery',

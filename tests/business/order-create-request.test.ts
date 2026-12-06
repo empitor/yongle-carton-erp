@@ -29,10 +29,10 @@ test('新建订单：同一个请求号重发只建一张、回同一张；同�
       again = await h.send('/orders', body, h.cookie);
     assert.deepEqual([first.status, again.status], [201, 201]);
     assert.equal(saved.parse(await again.json()).id, saved.parse(await first.json()).id);
-    assert.equal(sales(store).orders(true).length, 1);
+    assert.equal(sales.records(store).orders(true).length, 1);
     const changed = await h.send('/orders', { ...body, notes: '虚构改了内容' }, h.cookie);
     assert.equal(changed.status, 409);
-    assert.equal(sales(store).orders(true).length, 1);
+    assert.equal(sales.records(store).orders(true).length, 1);
   } finally {
     await h.close();
     store.close();
@@ -55,7 +55,7 @@ test('新建订单不带请求号（升级前就开着的页面、外壳里缓�
     const refused = await h.send('/orders', body, h.cookie);
     assert.equal(refused.status, 400);
     assert.equal(z.object({ message: z.string() }).parse(await refused.json()).message, '页面版本旧了，请刷新页面后重新保存（这张订单没有建）。');
-    assert.equal(sales(store).orders(true).length, 0);
+    assert.equal(sales.records(store).orders(true).length, 0);
   } finally {
     await h.close();
     store.close();

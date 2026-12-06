@@ -1,4 +1,4 @@
-import { salesReads, salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../../../sales/server/index.js';
 import { quantityUnits } from '../../../core/shared/index.js';
 import type { Order } from '../../../sales/shared/index.js';
 import { movementSource } from '../../../operations/shared/index.js';
@@ -93,10 +93,10 @@ export function deliveryRecords(
   const flow = new FlowService(store);
   const deliveries = flow.list('delivery', includeArchived, workbenchDate, flowIds);
   const orderIds = [...new Set(deliveries.flatMap((d) => d.lines.map((l) => l.orderId)))];
-  const orders = new Map(salesReads.records(store).ordersByIds(orderIds, true).map((o) => [o.id, o]));
+  const orders = new Map(salesForFlow.records(store).ordersByIds(orderIds, true).map((o) => [o.id, o]));
   const shipped = shippedByLine(store.db, orderIds);
   const stocks = new Map(flow.ops.items(true, deliveries.flatMap((d) => d.lines.map((l) => l.stockId))).map((s) => [s.id, s]));
-  const customers = salesReads.customerNames(store.db, [...new Set(deliveries.map((d) => d.customerId))]);
+  const customers = salesForFlow.customerNames(store.db, [...new Set(deliveries.map((d) => d.customerId))]);
   const groups = !workbenchDate && deliveries.length ? movementGroups(store, deliveries.map((d) => d.id)) : null;
   return deliveries.map((d) => {
     const perLine = groups && deliveryLineMovements(d.lines, (stockId) => [...(groups.get(d.id + ':' + stockId) || [])]);

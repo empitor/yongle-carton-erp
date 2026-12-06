@@ -1,7 +1,7 @@
 import '../../modules/flow/server/index.js';
 import '../../modules/operations/server/index.js';
 import type { Store } from '../../modules/core/server/index.js';
-import { sales, salesForFlow, saveBusinessRecord } from '../../modules/sales/server/index.js';
+import { sales, salesForFlow } from '../../modules/sales/server/index.js';
 import { must } from './read-result.js';
 import type { CustomerInput, OrderInput, ProductInput } from '../../modules/sales/shared/index.js';
 import { derivedOrderStatuses } from '../../modules/sales/tests/sales-support-fixture.js';
@@ -11,27 +11,27 @@ const adminManual = { source: 'manual-ui' as const, operatorId: null, superAdmin
 
 /** 测试造数用的销售写封装：全走唯一保存入口 saveBusinessRecord，并在单文件隔离运行时确保加载上层登记方 */
 export function salesWrites(store: Store) {
-  const read = sales(store);
+  const read = sales.records(store);
   return Object.assign(read, {
     createCustomer(input: CustomerInput) {
-      return saveBusinessRecord(store, { entity: 'customers', action: 'create', input }, manual);
+      return sales.save(store, { entity: 'customers', action: 'create', input }, manual);
     },
     updateCustomer(input: CustomerInput, id: number, version: number, includeArchived = false) {
-      return saveBusinessRecord(
+      return sales.save(
         store,
         { entity: 'customers', action: 'update', id, input: { ...input, version } },
         includeArchived ? adminManual : manual,
       );
     },
     createProduct(input: ProductInput & { confirmDistinct?: boolean }) {
-      return saveBusinessRecord(
+      return sales.save(
         store,
         { entity: 'products', action: 'create', input: { confirmDistinct: true, ...input } },
         manual,
       );
     },
     updateProduct(input: ProductInput & { confirmDistinct?: boolean }, id: number, version: number, includeArchived = false) {
-      return saveBusinessRecord(
+      return sales.save(
         store,
         { entity: 'products', action: 'update', id, input: { confirmDistinct: true, ...input, version } },
         includeArchived ? adminManual : manual,
@@ -39,11 +39,11 @@ export function salesWrites(store: Store) {
     },
     saveOrder(input: OrderInput, id?: number, version?: number, includeArchived = false) {
       if (id === undefined && derivedOrderStatuses.includes(input.status)) {
-        const saved = saveBusinessRecord(store, { entity: 'orders', action: 'create', input: { ...input, status: '已确认' } }, manual);
+        const saved = sales.save(store, { entity: 'orders', action: 'create', input: { ...input, status: '已确认' } }, manual);
         salesForFlow.setDerivedOrderStatus(store, saved.id, input.status);
         return must(read.order(saved.id, true), '刚保存的订单 ' + saved.id);
       }
-      const saved = saveBusinessRecord(
+      const saved = sales.save(
         store,
         id !== undefined
           ? { entity: 'orders', action: 'update', id, input: { ...input, version } }

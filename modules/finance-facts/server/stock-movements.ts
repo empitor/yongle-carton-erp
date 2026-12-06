@@ -1,11 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { movementSource, stockKind } from '../../operations/shared/index.js';
 import { StoredDataError } from '../../core/server/index.js';
-import { operationsReads } from '../../operations/server/index.js';
+import { operationsForFinanceFacts } from '../../operations/server/index.js';
 import { customersOf } from './orders.js';
 import type { MovementCode, MovementScope, SourceExclusion, StockKind, StockOrigin } from './sockets/finance-facts.js';
 
-type MovementRow = ReturnType<typeof operationsReads.movements>[number];
+type MovementRow = ReturnType<typeof operationsForFinanceFacts.movements>[number];
 const stockKinds = { raw: 'raw', finished: 'finished' } as const satisfies { [K in StockKind]: K };
 export const kinds = () => ({ ...stockKinds });
 const operationsKinds = {
@@ -45,7 +45,7 @@ export function movements(db: DatabaseSync, q: MovementScope) {
   const exclude = q.exclude?.map(({ origin, sign, stockKind }) => ({
     origin: movementSource[origin], sign, stockKind: stockKind === undefined ? undefined : operationsKinds[stockKind],
   }));
-  const rows = operationsReads.movements(db, {
+  const rows = operationsForFinanceFacts.movements(db, {
     ...dates, after: q.after, cutoff: q.asOf, extraIds: q.extraIds, excludeSources: sourceExclusion(q.excludeSources), exclude,
   });
   return withCustomers(db, rows);
@@ -75,5 +75,5 @@ export function previewMovement({ id, date, name, unit, quantity, origin }: Retu
   return { id, date, name, unit, quantity, source_kind: movementSource[origin] };
 }
 
-export const adjustIds = operationsReads.adjustmentIdsThrough;
-export const maxRowid = operationsReads.maxMovementRowid;
+export const adjustIds = operationsForFinanceFacts.adjustmentIdsThrough;
+export const maxRowid = operationsForFinanceFacts.maxMovementRowid;

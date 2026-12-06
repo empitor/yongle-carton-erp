@@ -1,6 +1,6 @@
 import { rows } from '../schema/rows.js';
 import { count, many, registries, type Store } from '../../core/server/index.js';
-import { salesReads } from './read-lookups.js';
+import { customerNames, orderNumbers } from './read-lookups.js';
 
 function customerSiteNames(store: Store, ids: readonly number[]) {
   const found = many(
@@ -29,8 +29,8 @@ registries.operationLabels.register('客户产品订单', {
 });
 
 registries.auditHistory.register('客户产品订单', {
-  customers: (store, ids) => new Map([...salesReads.customerNames(store.db, ids)].map(([id, name]) => [id, { name }])),
+  customers: (store, ids) => new Map([...customerNames(store.db, ids)].map(([id, name]) => [id, { name }])),
   customer_sites: customerSiteNames,
   products: productNames,
-  orders: (store, ids) => new Map([...salesReads.orderNumbers(store, ids)].map(([id, name]) => [id, { name }])),
+  orders: (store, ids) => new Map([...orderNumbers(store, ids)].map(([id, name]) => [id, { name }])),
 });

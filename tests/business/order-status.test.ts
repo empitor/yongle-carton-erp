@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
-import { saveBusinessRecord } from '../../modules/sales/server/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 import { localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
 import { closedOrder, deliverableOrder, effectiveOrder, salesForDataManagement, uncountedOrderStatuses } from '../../modules/sales/shared/index.js';
 import { businessFixture, flowFixture, clerk, localAdmin, orderOf, trackedOrderOf } from '../support/flow-fixture.js';
@@ -140,7 +140,7 @@ test('谁都不能手工设置派生状态（本机管理员也不能）；有�
     const o = f.order([f.line(f.pa)]),
       update = (status: string, who: Actor) => {
         const current = trackedOrderOf(f.store, o.id);
-        return saveBusinessRecord(
+        return sales.save(
           f.store,
           { entity: 'orders', action: 'update', id: String(o.id), input: { ...current, status, version: current.version } },
           { source: 'manual-ui', operatorId: who.id, actor: who },

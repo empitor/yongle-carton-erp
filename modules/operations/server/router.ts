@@ -4,7 +4,7 @@ import { AppError, includeArchivedFor, includeArchivedForRecord, notFound, pageR
 import { pagingSchema } from '../../core/shared/index.js';
 import type { Actor, RequestAuth, Store } from '../../core/server/index.js';
 import { archivedQuerySchema, operationsSharedForAdmin, matchesPurchase, movementFilterSchema, operationsListQuerySchema, orderBatchDraftSchema, purchaseFilterSchema, summarizeMovements, type MovementFilters, type MovementSummary, type MovementView, type OperationsApi } from '../shared/index.js';
-import { salesForOperations, recordStatusActions, type ListResult } from '../../sales/shared/index.js';
+import { salesSharedForOperations, recordStatusActions, type ListResult } from '../../sales/shared/index.js';
 import { OrderBatchService } from './batches/batches.js';
 import { stockIdsOfParty } from './ledger/party-links.js';
 import { OperationsService } from './service.js';
@@ -45,7 +45,7 @@ function supplierList({ service, include }: Routes, query: unknown, req: Request
   const scoped = service.suppliers(include(req, q.archived)).filter((r) => (q.archived !== '1' || r.archived) && !q.kind);
   const rows = scoped.filter(
     (r) =>
-      salesForOperations.matchesOperationalRecord(r, q.q) &&
+      salesSharedForOperations.matchesOperationalRecord(r, q.q) &&
       !q.supplierId &&
       !q.status &&
       q.zero !== '1' &&
@@ -66,7 +66,7 @@ function stockList({ store, service, include }: Routes, query: unknown, req: Req
   const linked = stockIdsOfParty(store, q);
   const rows = scoped.filter(
     (r) =>
-      salesForOperations.matchesOperationalRecord(r, q.q) &&
+      salesSharedForOperations.matchesOperationalRecord(r, q.q) &&
       (!linked || linked.has(r.id)) &&
       !q.status &&
       (q.zero !== '1' || r.balanceUnits === 0) &&
@@ -188,7 +188,7 @@ function movementList(service: OperationsService, query: unknown) {
       (i) =>
         (!q.kind || i.kind === q.kind) &&
         (!q.itemId || i.id === q.itemId) &&
-        (!q.q || salesForOperations.matchesOperationalRecord(i, q.q) || related.has(i.id)),
+        (!q.q || salesSharedForOperations.matchesOperationalRecord(i, q.q) || related.has(i.id)),
     );
   return { ...listing, totalRecords: service.movementCount(), metrics: summarizeMovements(totals, items) } satisfies ListResult<MovementView, MovementSummary>;
 }

@@ -204,7 +204,7 @@ test('HTTP订单日期分类保留历史未完成、归档可搜索、全部/自
       (await get('/orders?archived=1')).map((o) => o.id),
       [f.cancelled.id],
     );
-    assert.equal(sales(f.store).orders(true).length, 4, '回收站软删除与日期归档均保留业务记录');
+    assert.equal(sales.records(f.store).orders(true).length, 4, '回收站软删除与日期归档均保留业务记录');
   } finally {
     await f.close();
   }
@@ -263,7 +263,7 @@ test('经营概览来自订单/采购/流水：实时库存不截日期，不混
     assert.equal(v.inventory.raw.find((g) => g.unit === '张')?.quantity, '4');
     assert.deepEqual(v.inventory.raw.map((g) => g.unit), ['张'], '原材料只有“张”一个单位');
     assert.equal(v.inventory.zeroCount, 1);
-    assert.equal(v.products.total, sales(f.store).products().length);
+    assert.equal(v.products.total, sales.records(f.store).products().length);
     assert.equal(v.movements.length, 1);
     assert.equal(v.movements[0].action, 'purchase');
     assert.ok(v.activity.some((a) => a.category === '采购单'));

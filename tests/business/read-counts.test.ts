@@ -56,15 +56,15 @@ test('数据管理改一条记录只按编号读选中的那条；本机管理�
       wholeFlow = (sql: string) => /^SELECT \* FROM flow_documents( WHERE kind=\?)? ORDER BY/.test(sql),
       wholeProducts = (sql: string) => /FROM products ORDER BY/.test(sql);
     // 挂着它的任务安排时已下达，订单的生产状态变过（版本号加一），按现在的版本改
-    const order = must(sales(f.store).order(target.id, true), '订单');
+    const order = must(sales.records(f.store).order(target.id, true), '订单');
     let seen = record(() => service.execute(command('orders', order, { notes: '虚构改备注' }), who, 's'));
-    assert.equal(sales(f.store).order(target.id)?.notes, '虚构改备注');
+    assert.equal(sales.records(f.store).order(target.id)?.notes, '虚构改备注');
     assert.deepEqual(seen.filter(wholeOrders), [], '不组装全部订单');
     assert.deepEqual(seen.filter(wholeFlow), [], '不读全部送货单、生产任务');
     assert.ok(seen.some((sql) => sql.includes('flow_refs WHERE order_id=?')), '按单据关联圈出这张订单的单据');
-    const product = must(sales(f.store).product(f.pa.id), '产品');
+    const product = must(sales.records(f.store).product(f.pa.id), '产品');
     seen = record(() => service.execute(command('products', product, { name: '虚构箱A改名' }), who, 's'));
-    assert.equal(sales(f.store).product(f.pa.id)?.name, '虚构箱A改名');
+    assert.equal(sales.records(f.store).product(f.pa.id)?.name, '虚构箱A改名');
     assert.deepEqual(seen.filter(wholeProducts), [], '不组装全部产品');
     const task = must(f.flow.list('task').find((t) => t.orderIds.includes(target.id)), '生产任务');
     seen = record(() => service.execute(command('task', task, { notes: '虚构任务备注' }), who, 's'));
@@ -83,12 +83,12 @@ test('读一张订单、读全部订单：语句条数不随订单量增长，�
       seedBulkDeliveries(f.store, f.customer.id, f.fa.id, created.filter((item) => item.orderId % 2 === 1));
       const one = readsOf(f.store, () => assert.equal(trackedOrder(f.store, 1)?.lines[0].shippedQuantity, 1)).seen;
       for (const sql of one) assert.doesNotMatch(planOf(f.store, sql), /SCAN (flow_documents|flow_refs|order_lines)\b/, sql);
-      const ordinary = readsOf(f.store, () => sales(f.store).orders());
+      const ordinary = readsOf(f.store, () => sales.records(f.store).orders());
       assert.equal(ordinary.result.length, n);
       assert.equal(ordinary.seen.some((sql) => /flow_documents|purchases|purchase_lines/.test(sql)), false);
       const all = readsOf(f.store, () => assert.equal(trackOrders(f.store, ordinary.result).length, n)).seen;
       assert.equal(all.length, 2, '一批订单只查一次送货、一次订料');
-      assert.deepEqual(sales(f.store).ordersByIds([1, n], true).map((o) => o.id).sort((a, b) => a - b), [1, n]);
+      assert.deepEqual(sales.records(f.store).ordersByIds([1, n], true).map((o) => o.id).sort((a, b) => a - b), [1, n]);
       return [one.length, all.length];
     } finally {
       f.store.close();

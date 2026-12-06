@@ -26,7 +26,7 @@ test('数据管理用模板新建客户、只填联系方式：和编辑窗一�
   try {
     const t = f.service.list('customers', f.who).template;
     const res = f.service.execute(command('customers', 'create', [], { ...t, name: '虚构数据管理客户', contact: '王工', phone: '0001' }), f.who, 's');
-    const created = must(sales(f.store).customer(firstResult(res).id), '新建的客户');
+    const created = must(sales.records(f.store).customer(firstResult(res).id), '新建的客户');
     assert.deepEqual(created.sites.map(({ id: _id, ...s }) => s), [
       { name: DEFAULT_SITE_NAME, contact: '王工', phone: '0001', address: '', isDefault: true, notes: '' },
     ]);
@@ -39,7 +39,7 @@ test('数据管理用模板新建客户、只填联系方式：和编辑窗一�
 function sitesFixture() {
   const f = splitDeliveryFixture();
   const other = manualWrite(f.store, { entity: 'customers', action: 'create', input: { name: '虚构别家客户', sites: [east] } }, f.who);
-  const now = must(sales(f.store).customer(f.customer.id), '客户');
+  const now = must(sales.records(f.store).customer(f.customer.id), '客户');
   const customer = manualWrite(f.store, { entity: 'customers', action: 'update', id: now.id, input: { ...now, sites: [east, west] } }, f.who);
   const listed = (m: string, id: number) =>
     must(f.dataManagement.list(m, f.who).records.find((r) => r.record.id === id), m + ' ' + id).record;
@@ -50,7 +50,7 @@ test('数据管理里的厂区：只改客户名称厂区不动；待送货单�
   const f = sitesFixture(), dm = f.dataManagement, { customer } = f;
   try {
     dm.execute(command('customers', 'update', [f.listed('customers', customer.id)], { name: '虚构改名客户' }), f.who, 's');
-    assert.deepEqual(must(sales(f.store).customer(customer.id), '改名后的客户').sites, customer.sites);
+    assert.deepEqual(must(sales.records(f.store).customer(customer.id), '改名后的客户').sites, customer.sites);
     const order = f.order([300]);
     const tpl = dm.list('delivery', f.who).template;
     const input = (siteId: number) => ({

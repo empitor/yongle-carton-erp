@@ -190,9 +190,9 @@ test('正式导入写订单明细后报错时整批回滚，同一预览可以�
 
     assert.equal((await f.execute(w, confirmation)).status, 500);
     assert.equal(attemptedLines, 1, '已写入订单明细才报错');
-    assert.equal(sales(f.store).customers(true).length, 0);
-    assert.equal(sales(f.store).products(true).length, 0);
-    assert.equal(sales(f.store).orders(true).length, 0);
+    assert.equal(sales.records(f.store).customers(true).length, 0);
+    assert.equal(sales.records(f.store).products(true).length, 0);
+    assert.equal(sales.records(f.store).orders(true).length, 0);
     assert.equal(orderLineRows(f.store).length, 0);
     assert.equal(auditRows(f.store).length, 0);
     assert.equal(count(f.store.db, 'SELECT COUNT(*) n FROM import_executions'), 0);

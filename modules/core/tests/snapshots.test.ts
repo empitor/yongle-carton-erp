@@ -18,7 +18,7 @@ import {
   localAdministratorActor,
   snapshotBeforeDestructive,
 } from '../server/index.js';
-import { saveBusinessRecord } from '../../sales/server/index.js';
+import { sales } from '../../sales/server/index.js';
 import { businessBase, manualWrite } from '../../../tests/support/business-base-fixture.js';
 import { DatabaseMaintenanceService } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 import { BusinessReset, DataManagementService } from '../../admin/tests/admin-services-fixture.js';
@@ -218,7 +218,7 @@ for (const [who, viaAdmin] of [
           'session',
         );
       else
-        saveBusinessRecord(
+        sales.save(
           f.store,
           { entity: 'orders', action: 'update', id: order.id, input: { ...order, notes: '虚构备注', version: order.version } },
           { source: 'manual-ui', operatorId: 'audit-user' },

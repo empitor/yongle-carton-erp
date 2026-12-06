@@ -81,7 +81,7 @@ test('本机识别地址推送进度和最终结果；出错推 error、不带�
       assert.equal(text.includes('event: error'), fail);
       assert.equal(!!f.manager.get(w.id).draft, !fail);
     }
-    assert.equal(sales(store).orders().length, 0);
+    assert.equal(sales.records(store).orders().length, 0);
   } finally {
     // 关服务前断开保活连接，免得关不掉
     server.server.closeAllConnections();

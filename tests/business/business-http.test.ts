@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../../modules/core/server/index.js';
 import { createApp } from '../../server/app.js';
-import { salesForOperations } from '../../modules/sales/shared/index.js';
+import { salesSharedForOperations } from '../../modules/sales/shared/index.js';
 import { today } from '../../modules/core/shared/index.js';
 import { listen, testProblems } from '../support/http-fixture.js';
 import { z } from 'zod';
@@ -52,7 +52,7 @@ async function served(file = ':memory:') {
       status: '已确认',
       notes: '测试',
       lines: [
-        { productId: p.id, specification: salesForOperations.specification(p), quantity: 3, unitPriceCents: 123 },
+        { productId: p.id, specification: salesSharedForOperations.specification(p), quantity: 3, unitPriceCents: 123 },
         { productId: p.id, specification: '独立规格', quantity: 2, unitPriceCents: 101 },
       ],
       costs: null,
@@ -115,7 +115,7 @@ test('拒绝负数、小数数量、不存在的客户、无效日期及交期�
       { costs: { material: 0, processing: 0, waste: 0, other: 0, basis: '' } },
     ])
       assert.equal((await h.request('/orders', { ...o, ...bad, requestId: randomUUID() })).status, 400, JSON.stringify(bad));
-    assert.equal(sales(h.store).orders().length, 1);
+    assert.equal(sales.records(h.store).orders().length, 1);
   } finally {
     await h.close();
   }
@@ -130,7 +130,7 @@ test('改客户和产品不重写历史订单；编辑订单仍保留当时的�
     let historical = await h.json(orderView, '/orders/' + o.id);
     assert.deepEqual(
       [historical.customerName, historical.lines[0].productName, historical.lines[0].specification],
-      [c.name, p.name, salesForOperations.specification(p)],
+      [c.name, p.name, salesSharedForOperations.specification(p)],
     );
     // 生产中、待发货、已发货只由单据派生，手工只能在待确认、已确认、已取消之间改
     const r = await h.request('/orders/' + o.id, { ...o, status: '已确认', costs: h.costs }, 'PUT');
@@ -147,9 +147,9 @@ test('订单旧版本修改被拒，金额、明细、状态都不变', async ()
   try {
     const { o } = await h.seed();
     await h.request('/orders/' + o.id, { ...o, notes: '先改一次' }, 'PUT');
-    const before = sales(h.store).order(o.id);
+    const before = sales.records(h.store).order(o.id);
     assert.equal((await h.request('/orders/' + o.id, { ...o, lines: [{ ...o.lines[0], quantity: 999 }] }, 'PUT')).status, 409);
-    assert.deepEqual(sales(h.store).order(o.id), before);
+    assert.deepEqual(sales.records(h.store).order(o.id), before);
   } finally {
     await h.close();
   }
@@ -208,9 +208,9 @@ test('关闭数据库再打开，客户、订单和订单明细仍存在', async
     await h.close();
     const store = new Store(file);
     try {
-      assert.equal(sales(store).orders().length, 1);
-      assert.equal(sales(store).order(o.id)?.totalCents, 571);
-      assert.equal(sales(store).customer(c.id)?.name, customer.name);
+      assert.equal(sales.records(store).orders().length, 1);
+      assert.equal(sales.records(store).order(o.id)?.totalCents, 571);
+      assert.equal(sales.records(store).customer(c.id)?.name, customer.name);
     } finally {
       store.close();
     }

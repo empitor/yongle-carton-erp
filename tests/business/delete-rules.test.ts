@@ -42,7 +42,7 @@ for (const [where, actorOf] of [
       assert.ok(plan.impact.some((r) => r.table === 'import_executions' && r.action === 'detach'), '影响清单列出解除引用的导入记录');
       const requestId = randomUUID();
       service.delete({ ...selection, requestId, deletionDigest: plan.digest }, who, 'test-binding');
-      assert.equal(sales(f.store).order(f.target.id, true), undefined);
+      assert.equal(sales.records(f.store).order(f.target.id, true), undefined);
       assert.equal(orderLineRows(f.store).filter((l) => l.order_id === f.target.id).length, 0);
       const linked = f.execution('linked');
       assert.equal(linked.orderId, null);
@@ -59,7 +59,7 @@ for (const [where, actorOf] of [
 test('删除影响清单里唛头、唛头原文件、订单明细叫看得懂的名字，不显示内部编号；执行后没有唛头再用的原文件一起删', () => {
   const f = orderWithImports();
   try {
-    const product = must(sales(f.store).product(f.target.lines[0].productId), '产品'),
+    const product = must(sales.records(f.store).product(f.target.lines[0].productId), '产品'),
       marks = new MarkService(f.store);
     const mark = (productId: number, content: Buffer, name: string, title: string) =>
       marks.add({ productId, bytes: content, name, mime: 'image/png', title, sourceKind: 'manual' }, actor);
@@ -104,7 +104,7 @@ test('新加的表引用了要删的记录、却没登记删除规则：预览�
       () => service.delete({ ...selection, requestId: randomUUID() }, who, 'test-binding'),
       /fictional_customer_notes.*没有登记删除规则/,
     );
-    assert.ok(sales(f.store).customer(lonely.id, true), '客户还在');
+    assert.ok(sales.records(f.store).customer(lonely.id, true), '客户还在');
     assert.ok(f.store.db.prepare('SELECT 1 FROM fictional_customer_notes WHERE id=1').get(), '新表的行还在');
   } finally {
     f.store.close();
@@ -166,7 +166,7 @@ test('删客户连带删厂区，删掉最后一个客户或订单后新编号�
     const plan = service.preview(selection, admin);
     assert.ok(plan.impact.some((row) => row.table === 'customer_sites' && row.name === lonely.sites[0].name));
     service.delete({ ...selection, requestId: randomUUID(), deletionDigest: plan.digest }, admin, 'test-binding');
-    assert.equal(sales(f.store).customer(lonely.id, true), undefined, '客户删掉了');
+    assert.equal(sales.records(f.store).customer(lonely.id, true), undefined, '客户删掉了');
     assert.equal(customerSiteRows(f.store, lonely.id).length, 0);
     const fresh = base.customer({ name: '虚构再建客户' });
     assert.ok(fresh.id > lonely.id, '新客户不接上被删客户的编号');
@@ -175,8 +175,8 @@ test('删客户连带删厂区，删掉最后一个客户或订单后新编号�
       orderSelection = { module: 'orders', items: [{ id: f.other.id, version: f.other.version }] },
       p = service.preview(orderSelection, who);
     service.delete({ ...orderSelection, requestId: randomUUID(), deletionDigest: p.digest }, who, 'session');
-    assert.equal(sales(f.store).order(f.other.id, true), undefined, '订单删掉了');
-    const product = must(sales(f.store).products(true)[0], '产品');
+    assert.equal(sales.records(f.store).order(f.other.id, true), undefined, '订单删掉了');
+    const product = must(sales.records(f.store).products(true)[0], '产品');
     const order = base.order(f.customer, [base.line(product, 300)], { orderDate: '2026-11-01', deliveryDate: '2026-11-20' });
     assert.ok(order.id > f.other.id, '新订单不接上被删订单的编号');
     assert.notEqual(order.number, f.other.number, '不接上被删订单的订单号');

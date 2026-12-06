@@ -274,7 +274,7 @@ function shipped(s: ReturnType<typeof setup>) {
 }
 /** 订单读回来（换客户要带当前版本号）；读不到就让测试失败 */
 function storedOrder(s: ReturnType<typeof setup>, id: number) {
-  const order = sales(s.f.store).order(id, true);
+  const order = sales.records(s.f.store).order(id, true);
   assert.ok(order, '订单 ' + id + ' 不在库里');
   return order;
 }

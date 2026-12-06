@@ -1,5 +1,5 @@
 import { rows } from '../schema/rows.js';
-import { salesForImport, salesReads } from '../../sales/server/index.js';
+import { salesForImport } from '../../sales/server/index.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, open, rename } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -83,7 +83,7 @@ export class ImportExecutionService {
   private batchProducts(batch: string[]): Product[] {
     return batch.flatMap((sourceId) =>
       (this.stored(sourceId)?.created ?? []).flatMap((c) => {
-        const product = c.entity === 'products' ? salesReads.records(this.store).product(c.id) : undefined;
+        const product = c.entity === 'products' ? salesForImport.records(this.store).product(c.id) : undefined;
         return product ? [product] : [];
       }),
     );
@@ -173,7 +173,7 @@ export class ImportExecutionService {
       });
     const orderInput = { ...plan.order, customerId, lines: plan.order.lines.map((l, i) => ({ ...l, productId: productIds[i] })) };
     const savedOrder = salesForImport.saveBusinessRecord(this.store, { entity: 'orders', action: 'create', input: orderInput }, context);
-    const order = salesReads.records(this.store).order(savedOrder.id);
+    const order = salesForImport.records(this.store).order(savedOrder.id);
     if (!order) throw new AppError('订单 ' + savedOrder.id + ' 保存后读不到，事务未写入。', 500);
     const receipt = {
       executionId: randomUUID(),
@@ -205,7 +205,7 @@ export class ImportExecutionService {
         id: c.id,
         document: {
           before: null,
-          after: c.entity === 'customers' ? salesReads.records(this.store).customer(c.id) : salesReads.records(this.store).product(c.id),
+          after: c.entity === 'customers' ? salesForImport.records(this.store).customer(c.id) : salesForImport.records(this.store).product(c.id),
           executionId: receipt.executionId,
         },
       });

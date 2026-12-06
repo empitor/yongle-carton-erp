@@ -1,11 +1,11 @@
-// 插座 operationsReads 的验收测试：流水和结余、盘点、送货出库这一组（插座在 modules/operations/server/sockets/operations-reads.ts）。
+// 插座 operationsForFinanceFacts 的验收测试：流水和结余、盘点、送货出库这一组（插座在 modules/operations/server/sockets/operations-for-finance-facts.ts）。
 // 只经出口拿插座值；真实单据服务到货、领料完工、送货、撤销到货、盘点（虚构数据、内存库），按来源找流水经 operationsForFlow。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { registries } from '../../../core/server/index.js';
-import { operationsForFlow, operationsReads as reads } from '../../server/index.js';
+import { operationsForFinanceFacts as reads, operationsForFlow } from '../../server/index.js';
 import { businessFixture } from '../../../../tests/support/flow-fixture.js';
 import { businessChanges } from '../../../../tests/support/business-changes-fixture.js';
 import { must } from '../../../../tests/support/read-result.js';

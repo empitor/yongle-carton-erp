@@ -12,7 +12,7 @@ import { WarehouseDaily } from '../../flow/tests/warehouse-daily-fixture.js';
 import { withArrivalView } from '../../../tests/support/receive-fixture.js';
 import { buildWorkbench, buildToday } from '../server/workbench.js';
 import { relatedBusiness } from '../server/related-business.js';
-import { orderSchema, salesForOperations } from '../../sales/shared/index.js';
+import { orderSchema, salesSharedForOperations } from '../../sales/shared/index.js';
 import { deliveryCandidates } from '../../flow/shared/index.js';
 import { workbenchFixture } from '../../../tests/support/flow-fixture.js';
 import { shipOnDocDate } from '../../../tests/support/ship-date.js';
@@ -141,7 +141,7 @@ test('有客户料号的纸箱从整批完工到部分送货：成品规格按�
     new flowActions.ProductionCompletion(f.store).execute(input, actor);
     const stock = new OperationsService(f.store).items().find((s) => s.kind === 'finished');
     assert.ok(stock);
-    assert.equal(stock.specification, salesForOperations.specification(f.product));
+    assert.equal(stock.specification, salesSharedForOperations.specification(f.product));
     assert.notEqual(stock.specification, '000123');
     assert.equal(deliveryCandidates(stock, f.customer.id, trackOrders(f.store, salesWrites(f.store).orders())).length, 1);
     const doc = f.flow.save(

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { clampPage, pageRows, parsePaging, type Store } from '../../core/server/index.js';
 import { today } from '../../core/shared/index.js';
 import { filterOrders, orderListIds, orderListStats, orderSelection, orderSortKeys } from './order-list.js';
-import { customerQuerySchema, salesForOperations, matchesProduct, orderMetrics, orderQuerySchema, productIncomplete, productMetrics, productQuerySchema } from '../shared/index.js';
+import { customerQuerySchema, salesSharedForOperations, matchesProduct, orderMetrics, orderQuerySchema, productIncomplete, productMetrics, productQuerySchema } from '../shared/index.js';
 
 /*
  * 客户、产品、订单列表的读取：按请求参数筛选、分页、算统计。
@@ -28,7 +28,7 @@ function listed<T extends { id: number }>(rows: T[], archivedIds: Set<number>, a
 export function customerList(store: Store, query: Record<string, unknown>, includeArchived: boolean) {
   const f = customerQuerySchema.parse(query);
   const scoped = listed(sales(store).customers(includeArchived), store.archivedIds('customers'), f.archived);
-  const rows = scoped.filter((row) => salesForOperations.matchesOperationalRecord(row, f.q));
+  const rows = scoped.filter((row) => salesSharedForOperations.matchesOperationalRecord(row, f.q));
   return query.withMetrics === '1' ? { rows, totalRecords: scoped.length, metrics: null } : rows;
 }
 

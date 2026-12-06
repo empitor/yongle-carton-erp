@@ -1,6 +1,6 @@
 import { rows } from '../../schema/rows.js';
 import { AppError, many, one, parseStoredJson, type Store } from '../../../core/server/index.js';
-import { salesReads } from '../../../sales/server/index.js';
+import { salesForOperations } from '../../../sales/server/index.js';
 import { quantityString, quantityUnits } from '../../../core/shared/index.js';
 import { movementSource, type StockBatchesResponse, type StockBatchView } from '../../shared/index.js';
 import { isFlowMovementSource } from './flow-source.js';
@@ -110,7 +110,7 @@ function productionOf(store: Store, movements: Movement[]) {
 
 /** 只取要显示的批次用到的订单标签和原材料。 */
 function shownRefs(store: Store, shownDocs: ProductionFact[]) {
-  const orders = salesReads.records(store).orderLabels(positiveIds(shownDocs.flatMap((d) => d.task?.orderIds ?? [])));
+  const orders = salesForOperations.records(store).orderLabels(positiveIds(shownDocs.flatMap((d) => d.task?.orderIds ?? [])));
   const raws = new Map<number, { name: string; material: string; flute: string }>();
   for (const r of many(
     store.db,

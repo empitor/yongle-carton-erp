@@ -4,7 +4,7 @@ import type { Store } from '../../../core/server/index.js';
 import { StoredDataError, many, storedData } from '../../../core/server/index.js';
 import { FINISHED_UNIT, quantityString } from '../../../core/shared/index.js';
 import { movementSource } from '../../../operations/shared/index.js';
-import { operationsReads, stockLedger, operationsForFlow } from '../../../operations/server/index.js';
+import { operationsForFlow, stockLedger } from '../../../operations/server/index.js';
 import { flowDocNames, flowKinds, flowStatus, flowStatusText, purchaseReturnStatuses } from '../../shared/index.js';
 import { signed } from './correction-movements.js';
 import { currentReceivedUnits } from './receipt-events.js';
@@ -142,7 +142,7 @@ function ledgerMismatches(store: Store) {
 function receivedMismatches(store: Store) {
   const current = currentReceivedUnits(store);
   const wrong = operationsForFlow.purchaseLineReceived(store.db).filter((l) => l.received_units !== (current.get(l.id) || 0));
-  const lines = operationsReads.purchaseLines(store.db, wrong.map((l) => l.id));
+  const lines = operationsForFlow.purchaseLines(store.db, wrong.map((l) => l.id));
   const said = (units: number, unit: string) => quantityString(units) + (unit && ' ' + unit);
   return wrong.map((l) => {
     const line = lines.get(l.id),

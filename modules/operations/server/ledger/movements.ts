@@ -1,6 +1,6 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
-import { salesReads } from '../../../sales/server/index.js';
+import { salesForOperations } from '../../../sales/server/index.js';
 import { type Store } from '../../../core/server/index.js';
 import { clampPage, count, many, parseStoredJson, storedData } from '../../../core/server/index.js';
 import {
@@ -147,7 +147,7 @@ export class MovementQueries {
   }
   private withOrderNumbers<T extends { customer_order_id: number | null }>(found: T[]) {
     const ids = new Set(found.flatMap((r) => r.customer_order_id === null ? [] : [r.customer_order_id]));
-    const numbers = salesReads.orderNumbers(this.store, [...ids]);
+    const numbers = salesForOperations.orderNumbers(this.store, [...ids]);
     return found.map((r) => ({
       ...r,
       customerOrderNumber: r.customer_order_id === null ? null : numbers.get(r.customer_order_id) ?? null,

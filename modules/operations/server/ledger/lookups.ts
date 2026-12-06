@@ -1,6 +1,6 @@
 import { rows } from '../../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
-import { salesReads } from '../../../sales/server/index.js';
+import { salesForOperations } from '../../../sales/server/index.js';
 import { salesDeletion } from '../../../sales/shared/index.js';
 import type { stockKind } from '../../shared/index.js';
 import { z } from 'zod';
@@ -30,7 +30,7 @@ const numberedVersion = z.object({ ...version, number: z.string() });
 const stockVersion = namedVersion.extend({ balance: z.number() });
 /** 客户、供应商、产品、库存品的版本号（含归档的，带归档标记和名称），按编号排；库存品不算结余（要结余用 stockVersions） */
 export function namedVersions(store: Store, table: 'customers' | 'suppliers' | 'products' | 'stock_items') {
-  if (table !== 'suppliers' && table !== 'stock_items') return salesReads.namedVersions(store, table);
+  if (table !== 'suppliers' && table !== 'stock_items') return salesForOperations.namedVersions(store, table);
   const archived = store.archivedIds(table);
   const found =
     table === 'suppliers'
@@ -41,7 +41,7 @@ export function namedVersions(store: Store, table: 'customers' | 'suppliers' | '
 
 /** 订单、采购单的版本号（含归档的，带归档标记和单号），按编号排 */
 export function numberedVersions(store: Store, table: 'orders' | 'purchases') {
-  if (table === salesDeletion.orderTable) return salesReads.numberedVersions(store);
+  if (table === salesDeletion.orderTable) return salesForOperations.numberedVersions(store);
   const archived = store.archivedIds(table);
   return many(store.db, numberedVersion.omit({ archived: true }), 'SELECT id,version,number FROM purchases ORDER BY id')
     .map((r) => ({ ...r, archived: Number(archived.has(r.id)) }));
@@ -101,7 +101,7 @@ export function batchMembers(db: DatabaseSync, batchIds: readonly number[]) {
 const IN_IDS = ' IN (SELECT value FROM json_each(?))';
 /** 订了这几种产品的订单编号 */
 export function orderIdsOfProducts(store: Store, productIds: readonly number[]) {
-  return salesReads.orderIdsFor(store, { productIds });
+  return salesForOperations.orderIdsFor(store, { productIds });
 }
 /** 这几种产品的成品库存品编号 */
 export function finishedIdsOfProducts(store: Store, productIds: readonly number[]) {

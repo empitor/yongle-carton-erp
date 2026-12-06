@@ -1,5 +1,5 @@
 import { currencyNames, priceBasisNames } from '../../core/shared/index.js';
-import { salesForOperations } from '../../sales/shared/index.js';
+import { salesSharedForOperations } from '../../sales/shared/index.js';
 import { stockKind } from './stock-kinds.js';
 
 /**
@@ -8,8 +8,8 @@ import { stockKind } from './stock-kinds.js';
  */
 export const codeNames: Record<string, Readonly<Record<string, string>>> = {
   kind: stockKind.names,
-  dimensionUnit: salesForOperations.dimensionUnitNames,
+  dimensionUnit: salesSharedForOperations.dimensionUnitNames,
   priceBasis: priceBasisNames,
-  roundingPolicy: salesForOperations.roundingPolicyLabels,
+  roundingPolicy: salesSharedForOperations.roundingPolicyLabels,
   currency: currencyNames,
 };

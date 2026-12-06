@@ -30,7 +30,7 @@ test('助手照读到的记录原样带回明细、只改一格能存：订单�
   const f = fixture();
   try {
     resend(f, 'orders', f.order.id, 900);
-    assert.equal(sales(f.store).order(f.order.id, true)?.lines[0].quantity, 900);
+    assert.equal(sales.records(f.store).order(f.order.id, true)?.lines[0].quantity, 900);
     resend(f, 'purchases', f.purchase.id, '900');
     assert.equal(f.ops.views.purchases(true, [f.purchase.id])[0].lines[0].quantity, '900');
     const arrival = f.flow.save(
@@ -40,7 +40,7 @@ test('助手照读到的记录原样带回明细、只改一格能存：订单�
     );
     resend(f, 'arrival', arrival.id, '20');
     assert.equal(f.flow.get(arrival.id, 'arrival').lines[0].quantity, '20');
-    const orderLine = sales(f.store).order(f.order.id, true)?.lines[0];
+    const orderLine = sales.records(f.store).order(f.order.id, true)?.lines[0];
     assert.ok(orderLine);
     const delivery = f.flow.save(
       'delivery',
@@ -63,7 +63,7 @@ test('改了读出来才有的栏目：拒收，用中文说是哪一格，订�
       () => f.dataManagement.execute(command('orders', 'update', [r], { lines, totalCents: 1 }), f.who, 's', 'management-assistant'),
       (e: unknown) => e instanceof Error && /明细第1项的已发数量：是系统算出来的/.test(e.message) && /订单金额/.test(e.message) && !NO_LATIN.test(e.message),
     );
-    assert.equal(sales(f.store).order(f.order.id, true)?.version, r.version, '订单没改');
+    assert.equal(sales.records(f.store).order(f.order.id, true)?.version, r.version, '订单没改');
   } finally {
     f.store.close();
   }

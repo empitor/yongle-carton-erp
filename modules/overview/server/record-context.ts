@@ -1,4 +1,4 @@
-import { salesReads } from '../../sales/server/index.js';
+import { salesForOverview } from '../../sales/server/index.js';
 import { z } from 'zod';
 import {
   AppError, parseStoredJson, registries, requireSignedIn, type Actor, type Store,
@@ -9,7 +9,7 @@ import { flowKinds, isFlowKind, recordKinds } from '../../flow/shared/index.js';
 import { flowForOverview } from '../../flow/server/index.js';
 import { flowEntity, flowStatus } from '../../flow/shared/index.js';
 import { recordEntities } from '../../operations/shared/index.js';
-import { operationsForOverview, operationsReads } from '../../operations/server/index.js';
+import { operationsForOverview } from '../../operations/server/index.js';
 import { historyRefs } from './history-refs.js';
 
 /** 单据流转交给业务总览的单据读法 */
@@ -127,14 +127,14 @@ function recordVersion(store: Store, flow: FlowDocuments, module: string, id: nu
 /** 关联到的订单编号：订单自己；客户的订单、用到这个产品的订单 */
 function relatedOrderIds(store: Store, module: string, id: number) {
   if (module === 'orders') return [id];
-  if (module === 'customers') return salesReads.orderIdsFor(store, { customerId: id });
-  if (module === 'products') return salesReads.orderIdsFor(store, { productIds: [id] });
+  if (module === 'customers') return salesForOverview.orderIdsFor(store, { customerId: id });
+  if (module === 'products') return salesForOverview.orderIdsFor(store, { productIds: [id] });
   return [];
 }
 
 /** 关联到的采购单：给这些订单订料的，加上这张采购单自己、这家供应商的、订了这个库存品的 */
 function relatedPurchases(store: Store, module: string, id: number, orderIds: number[]) {
-  const ids = operationsReads.relatedPurchaseIds(store.db, {
+  const ids = operationsForOverview.relatedPurchaseIds(store.db, {
     orderIds,
     purchaseId: module === 'purchases' ? id : undefined,
     supplierId: module === 'suppliers' ? id : undefined,
@@ -168,7 +168,7 @@ function addUpstream(store: Store, flow: FlowDocuments, id: number, add: (m: str
     parentColumns.map(([column, parent]) => {
       const ids = valuesOf((r) => r[column]);
       const records = parent === 'orders'
-        ? salesReads.trackOrders(store, salesReads.records(store).ordersByIds(ids, true))
+        ? salesForOverview.trackOrders(store, salesForOverview.records(store).ordersByIds(ids, true))
         : lifecycleForOverview.businessRecords(store, parent, ids, true);
       return [parent, new Map<number, Linkable>(records.map((r) => [r.id, r]))];
     }),
@@ -203,7 +203,7 @@ export function recordContext(store: Store, module: string, id: number, who: Act
   const { related, add } = relatedList(module, id);
   const orderIds = relatedOrderIds(store, module, id);
   if (module === 'customers' || module === 'products')
-    for (const order of salesReads.trackOrders(store, salesReads.records(store).ordersByIds(orderIds, true))) add('orders', order);
+    for (const order of salesForOverview.trackOrders(store, salesForOverview.records(store).ordersByIds(orderIds, true))) add('orders', order);
   const purchases = relatedPurchases(store, module, id, orderIds);
   for (const p of purchases) add('purchases', p);
   const purchaseIds = purchases.map((p) => p.id);
@@ -213,8 +213,8 @@ export function recordContext(store: Store, module: string, id: number, who: Act
   for (const d of docs) add(d.kind, d);
   if (physical) addUpstream(store, flow, id, add);
   // 一个任务/送货单可包含多个订单；完整展示扩展影响，不能隐藏共同引用。
-  const orderRows = salesReads.records(store).ordersByIds([...new Set(docs.flatMap(documentOrderIds))], true);
-  const orders = new Map(salesReads.trackOrders(store, orderRows).map((o) => [o.id, o]));
+  const orderRows = salesForOverview.records(store).ordersByIds([...new Set(docs.flatMap(documentOrderIds))], true);
+  const orders = new Map(salesForOverview.trackOrders(store, orderRows).map((o) => [o.id, o]));
   for (const d of docs)
     for (const orderId of documentOrderIds(d)) {
       const order = orders.get(orderId);

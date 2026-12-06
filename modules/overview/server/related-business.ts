@@ -1,7 +1,7 @@
-import { salesForOverview, salesReads } from '../../sales/server/index.js';
+import { salesForOverview } from '../../sales/server/index.js';
 import type { Store } from '../../core/server/index.js';
 import { flowForOverview } from '../../flow/server/index.js';
-import { operationsForOverview, operationsReads } from '../../operations/server/index.js';
+import { operationsForOverview } from '../../operations/server/index.js';
 
 /** 采购单详情里的关联业务：到货记录、订的库存品、给哪几张订单订的料 */
 function purchaseRelated(store: Store, id: number) {
@@ -20,20 +20,20 @@ function purchaseRelated(store: Store, id: number) {
   return {
     arrivals,
     stocks: views.items(true, purchase.lines.flatMap((l) => (l.stockItemId ? [l.stockItemId] : []))),
-    orders: salesReads.trackOrders(store, salesReads.records(store).ordersByIds(purchase.orderIds, true)),
+    orders: salesForOverview.trackOrders(store, salesForOverview.records(store).ordersByIds(purchase.orderIds, true)),
   };
 }
 
 /** 订单详情里的关联业务：生产任务、完工、送货、采购、成品库存、唛头、生产进度 */
 function orderRelated(store: Store, id: number) {
-  const order = salesReads.records(store).order(id, true);
+  const order = salesForOverview.records(store).order(id, true);
   if (!order) return null;
   const flow = flowForOverview.documents(store), ops = operationsForOverview.stock(store);
   const [{ tasks, deliveries }] = flowForOverview.orderDocuments(store, [id]);
   const productions = flow
     .list('production', true, undefined, flowForOverview.referencingDocuments(store, 'production', 'task_id', tasks.map((t) => t.id)))
     .filter((p) => tasks.some((t) => t.id === p.taskId));
-  const purchaseIds = operationsReads.relatedPurchaseIds(store.db, { orderIds: [id] });
+  const purchaseIds = operationsForOverview.relatedPurchaseIds(store.db, { orderIds: [id] });
   const productIds = [...new Set(order.lines.map((l) => l.productId))];
   // 只读这几个产品的成品库存品，再按原规则核对。
   const stockIds = operationsForOverview.finishedIdsOfProducts(store, productIds);

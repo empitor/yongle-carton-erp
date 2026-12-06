@@ -4,7 +4,7 @@ import { dateSchema, quantityString, quantityUnits } from '../../../core/shared/
 import type { ArrivalRecord, ReceiptEvent } from '../../shared/index.js';
 import { movementSource, type PurchaseView } from '../../../operations/shared/index.js';
 import { many } from '../../../core/server/index.js';
-import { operationsReads, operationsForFlow } from '../../../operations/server/index.js';
+import { operationsForFlow } from '../../../operations/server/index.js';
 import { receiptEvents } from './receipt-events.js';
 import type { FlowCommands } from '../documents/base.js';
 
@@ -116,7 +116,7 @@ export function arrivalRecords(
     flow.ops.views.purchases(true, [...new Set(events.flatMap((e) => e.lines.map((l) => l.purchaseId)).filter((id): id is number => typeof id === 'number'))])
       .map((p) => [p.id, p]),
   );
-  const suppliers = operationsReads.supplierNames(flow.store.db, [...new Set(events.map((e) => e.supplierId))]);
+  const suppliers = operationsForFlow.supplierNames(flow.store.db, [...new Set(events.map((e) => e.supplierId))]);
   const numbers = new Map(
     many(flow.store.db, rows.flow_documents.pick({ id: true, number: true }), 'SELECT id,number FROM flow_documents WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(events.map((e) => e.flowId)))
       .map((r) => [r.id, r.number]),

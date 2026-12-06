@@ -1,6 +1,6 @@
 import { rows } from '../schema/rows.js';
 import { AppError, many, nameKeys, type Store } from '../../core/server/index.js';
-import { normalizeDimensionUnit, normalizedDimensions, salesForOperations } from '../shared/index.js';
+import { normalizeDimensionUnit, normalizedDimensions, salesSharedForOperations } from '../shared/index.js';
 import type { DuplicateRecord, ProductDuplicates, ProductLike, ProductRecord } from './sockets/sales-for-import.js';
 
 const { duplicateKey } = nameKeys;
@@ -93,7 +93,7 @@ export function productDuplicates(store: Store, input: ProductLike, exceptId?: n
 
 /** 给人看的一份产品：名称（规格，料号，已归档） */
 export function describeProduct(p: ProductRecord | (ProductLike & { archived?: boolean })) {
-  const parts = [salesForOperations.specification({ ...p, flute: p.flute || '', requirements: '' }) || '没写尺寸材质'];
+  const parts = [salesSharedForOperations.specification({ ...p, flute: p.flute || '', requirements: '' }) || '没写尺寸材质'];
   if (p.customerProductCode) parts.push('料号 ' + p.customerProductCode);
   if (p.archived) parts.push('已归档');
   return p.name + '（' + parts.join('，') + '）';

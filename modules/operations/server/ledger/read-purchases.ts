@@ -7,7 +7,7 @@ import { quantityString } from '../../../core/shared/index.js';
 import { count, many, type Store } from '../../../core/server/index.js';
 import { readPurchaseLineDocument } from './ledger.js';
 import { purchaseOrderLinkSql } from './purchase-rows.js';
-import type { RelatedScope } from '../sockets/operations-reads.js';
+import type { RelatedScope } from '../sockets/shared-reads.js';
 import type { DateRange, LinkScope } from '../sockets/operations-for-overview.js';
 
 const purchaseLine = rows.purchase_lines.pick({ id: true, purchase_id: true, quantity_units: true, document: true })

@@ -39,7 +39,7 @@ function inventoryRows(store: Store, module: InventoryModule, archived: boolean,
 /** 流水：补上产品、客户、供应商编号（筛选用）；库存品、订单、采购明细、来源单据只读流水用到的那几条 */
 function movementRows(store: Store, movements = operationsForAdmin.stock(store).movements()) {
   const items = new Map(operationsForAdmin.stock(store).items(true, ids(movements.map((r) => r.item_id))).map((i) => [i.id, i]));
-  const orders = new Map(salesForAdmin.orders(store).ordersByIds(ids(movements.map((r) => r.customer_order_id)), true).map((o) => [o.id, o]));
+  const orders = new Map(salesForAdmin.records(store).ordersByIds(ids(movements.map((r) => r.customer_order_id)), true).map((o) => [o.id, o]));
   const lineSuppliers = operationsForAdmin.suppliersOfPurchaseLines(store, ids(movements.map((r) => r.purchase_line_id)));
   const fromFlowDocument = (r: (typeof movements)[number]) => String(r.source_kind).startsWith(flowEntityPrefix); // 流水的单据来源是 flow_<种类>
   const documentIds = ids(movements.filter(fromFlowDocument).map((r) => r.source_id));
@@ -92,7 +92,7 @@ function flowRows<K extends FlowKind>(store: Store, kind: K, archived: boolean, 
   const docs = new DataManagementService(store).records.documents(kind, archived, only);
   const taskIds = ids(docs.map(taskOf));
   const tasks = new Map(flowForAdmin.documents(store).list('task', true, undefined, taskIds).map((t) => [t.id, t.orderIds]));
-  const orders = new Map(salesForAdmin.orders(store).ordersByIds(ids(docs.flatMap((d) => [...orderIdsOf(d, tasks)])), true).map((o) => [o.id, o.customerId]));
+  const orders = new Map(salesForAdmin.records(store).ordersByIds(ids(docs.flatMap((d) => [...orderIdsOf(d, tasks)])), true).map((o) => [o.id, o.customerId]));
   return docs.map((d) => ({
     ...d,
     customerIds: [...new Set([customerOf(d), ...orderIdsOf(d, tasks).map((id) => orders.get(id))].filter(Boolean))],

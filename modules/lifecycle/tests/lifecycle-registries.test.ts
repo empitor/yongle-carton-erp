@@ -161,12 +161,12 @@ test('表的主人没登记“是不是全没核对”“删后重算”：问�
 test('删了没挂单据的记录也照样删后重算：对不上的订单合计校正回来、版本号加一', () => {
   const f = fixture();
   try {
-    const order = () => must(sales(f.store).order(f.order.id, true), '订单');
+    const order = () => must(sales.records(f.store).order(f.order.id, true), '订单');
     const right = order();
     skewOrderTotal(f.store, f.order.id);
     const lonely = f.base.customer({ name: '虚构无关客户' });
     f.del('customers', lonely);
-    assert.equal(sales(f.store).customer(lonely.id, true), undefined);
+    assert.equal(sales.records(f.store).customer(lonely.id, true), undefined);
     assert.equal(order().totalCents, right.totalCents);
     assert.equal(order().version, right.version + 1);
   } finally {

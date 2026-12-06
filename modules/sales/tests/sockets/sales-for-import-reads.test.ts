@@ -1,4 +1,4 @@
-// 插座 salesForImport 的验收测试：导入订单前找可能重复的订单、按客户订单号和历史客户名找，删除时读订单号这一组
+// 插座 salesForImport 的验收测试：读客户产品订单、订单号，导入订单前找可能重复的订单、按客户订单号和历史客户名找，删除时读订单号这一组
 // （插座在 modules/sales/server/sockets/sales-for-import.ts）。只经出口拿插座值；全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -6,6 +6,7 @@ import type { DeletionRow } from '../../../core/server/index.js';
 import { salesForImport } from '../../server/index.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
 import { businessBase } from '../../../../tests/support/business-base-fixture.js';
+import { checkOrderNumbers, checkRecords } from './shared-reads-checks.js';
 
 function fixture() {
   const base = businessBase(actor);
@@ -14,6 +15,11 @@ function fixture() {
   const order = base.order(customer, [base.line(product, 100)], { externalPurchaseOrder: 'PO-虚构-1', supplierName: '虚构供应方' });
   return { store: base.store, customer, order };
 }
+
+test('几家都有的读法：客户产品订单、订单号', () => {
+  checkRecords(salesForImport.records);
+  checkOrderNumbers(salesForImport.orderNumbers);
+});
 
 test('duplicateOrderCandidates、ordersWithPurchaseOrder：同客户同客户订单号或同日期交期的，客户订单号找订单', () => {
   const f = fixture();

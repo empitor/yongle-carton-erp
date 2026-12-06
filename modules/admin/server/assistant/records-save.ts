@@ -73,7 +73,7 @@ export const recordSaveTools = [
 /** 订单、采购单现在的状态和版本（采购单比的是基础状态） */
 function currentStatus(store: Store, module: 'orders' | 'purchases', id: number) {
   if (module === 'orders') {
-    const order = salesForAdmin.orders(store).order(id, true);
+    const order = salesForAdmin.records(store).order(id, true);
     return order && { from: order.status, version: order.version };
   }
   const purchase = operationsForAdmin.stock(store).purchases(true, id)[0];

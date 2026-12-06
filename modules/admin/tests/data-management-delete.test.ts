@@ -21,13 +21,13 @@ const { DatabaseDeleteDialog } = lifecyclePagesForApp;
 test('数据管理命令收到删除：说一句中文“删除请用删除功能”，记录还在、不留删除审计', () => {
   const f = basics();
   try {
-    const row = sales(f.store).order(f.order.id, true);
+    const row = sales.records(f.store).order(f.order.id, true);
     assert.ok(row);
     assert.throws(
       () => f.service.execute({ ...command('orders', 'delete', [row]), entry: AUDIT_SOURCE.dataManagement }, f.who, 's'),
       (e: unknown) => e instanceof AppError && e.status === 400 && /删除请用删除功能/.test(e.message) && !/[A-Za-z]/.test(e.message),
     );
-    assert.ok(sales(f.store).order(row.id, true), '订单还在');
+    assert.ok(sales.records(f.store).order(row.id, true), '订单还在');
     assert.equal(auditRows(f.store, { action: 'delete' }).length, 0);
   } finally {
     f.store.close();

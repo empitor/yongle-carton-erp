@@ -51,7 +51,7 @@ test('待送货单已经占了的数量不算缺口：有待送货单的不再�
     const a = f.order([f.line(f.pa, 100)]),
       b = f.order([f.line(f.pa, 50)]);
     f.production(null, f.pa, f.fa, '150');
-    const arranged = sales(f.store).order(a.id);
+    const arranged = sales.records(f.store).order(a.id);
     assert.ok(arranged);
     // a 已经安排了一张待送货单，把 100 只占住了（可用库存只剩 50）
     f.flow.save(

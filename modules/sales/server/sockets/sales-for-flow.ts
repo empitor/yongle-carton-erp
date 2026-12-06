@@ -2,12 +2,14 @@
  * 插座 salesForFlow：客户产品订单交给单据流转服务端的。读的几样给单据流转交给助手的送货、生产试算和登记完工的卡片版本戳用；
  * 订单状态写回和合计重算只给订单进度（modules/flow/server/rules/order-progress.ts）按有效单据调用，
  * 别处调由窄引用守卫拦（tests/checks/module-narrow-refs.test.ts）。
- * 单据核对、更正、删除要的订单明细、版本号和引用快照、删掉的收货厂区，送货日报的一行发货进度。
+ * 单据核对、更正、删除要的订单明细、版本号和引用快照、删掉的收货厂区，送货日报的一行发货进度；
+ * 读客户、产品、订单，客户名，删除计算里要删的编号，整张单的进度（几家都有的读法，形状在 shared-reads.ts）。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/sales/tests/sockets/。
  */
 import type { DeletionGraph, Store } from '../../../core/server/index.js';
 import type { Customer, Product, TrackedOrder } from '../../shared/index.js';
 import type { shippingProgresses } from '../../shared/fulfillment.js';
+import type { CustomerNames, DeletionIds, FulfillmentSummary, SalesRecords } from './shared-reads.js';
 
 /** 一行明细的发货进度（说法在共用层 shippingProgresses，两端都用） */
 export type ShippingProgress = (typeof shippingProgresses)[number];
@@ -17,6 +19,10 @@ type VersionedTable = 'customers' | 'orders' | 'products';
 type ReferenceSnapshot = (store: Store, id: number) => readonly [VersionedTable, number, number | undefined, boolean];
 
 export type SalesForFlow = {
+  records: SalesRecords;
+  customerNames: CustomerNames;
+  deletionIds: DeletionIds;
+  fulfillmentSummary: FulfillmentSummary;
   /** 按编号读订单明细（订单、产品、数量） */
   orderLinesByIds: (store: Store, ids: readonly number[]) => { id: number; order_id: number; product_id: number; quantity: number }[];
   /** 这几条客户、订单或产品的版本号，按编号排 */

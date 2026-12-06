@@ -40,7 +40,7 @@ export const allocationSchema = z.strictObject({
 });
 /** records.summarize 带 allocation：按订单明细和每张产出几只，算各型号独立取整和共用时最少要几张。 */
 export function allocateSheets(store: Store, allocation: z.output<typeof allocationSchema>) {
-  const order = salesForAdmin.orders(store).order(allocation.orderId);
+  const order = salesForAdmin.records(store).order(allocation.orderId);
   if (!order) throw new AppError('客户订单不存在。', 404);
   // 订单明细单位只有“只”（数据库约束），按每张产出几只换算张数
   const rate = BigInt(allocation.unitsPerSheet),

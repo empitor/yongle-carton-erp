@@ -13,9 +13,9 @@ test('库里别处有一条无关的坏外键：数据管理照常保存这次�
     // 造一条和这次保存无关的坏外键：产品的“附属于”指向不存在的产品（只能先关外键再写）
     forceProductParent(f.store, f.product.id, 999999);
     assert.equal(f.store.db.prepare('PRAGMA foreign_key_check').all().length, 1, '库里确实有一条坏外键');
-    const customer = must(sales(f.store).customer(f.customer.id), '客户');
+    const customer = must(sales.records(f.store).customer(f.customer.id), '客户');
     f.service.execute(command('customers', 'update', [customer], { notes: '虚构维护备注' }), f.who, 's');
-    assert.equal(must(sales(f.store).customer(f.customer.id), '客户').notes, '虚构维护备注');
+    assert.equal(must(sales.records(f.store).customer(f.customer.id), '客户').notes, '虚构维护备注');
   } finally {
     f.store.close();
   }
@@ -24,9 +24,9 @@ test('库里别处有一条无关的坏外键：数据管理照常保存这次�
 test('这次保存引用不存在的记录：当场拦下，什么都不改', () => {
   const f = basics();
   try {
-    const product = must(sales(f.store).product(f.product.id), '产品');
+    const product = must(sales.records(f.store).product(f.product.id), '产品');
     assert.throws(() => f.service.execute(command('products', 'update', [product], { parentProductId: 999999 }), f.who, 's'));
-    assert.equal(must(sales(f.store).product(f.product.id), '产品').parentProductId ?? null, null);
+    assert.equal(must(sales.records(f.store).product(f.product.id), '产品').parentProductId ?? null, null);
     assert.deepEqual(f.store.db.prepare('PRAGMA foreign_key_check').all(), []);
   } finally {
     f.store.close();

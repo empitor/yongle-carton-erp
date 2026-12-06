@@ -132,7 +132,7 @@ test('不在本机的超级管理员模式删带唛头的产品，唛头和原�
       selection = { module: 'products', items: [{ id: product.id, version: product.version }] },
       { digest } = engine.preview(selection, superActor);
     engine.delete({ ...selection, requestId: randomUUID(), deletionDigest: digest }, superActor, 's');
-    assert.equal(sales(store).product(product.id, true), undefined);
+    assert.equal(sales.records(store).product(product.id, true), undefined);
     assert.equal(productMarkRows(store).length, 0);
     assert.equal(markFileRows(store).length, 0);
   } finally {

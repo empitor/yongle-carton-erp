@@ -129,7 +129,7 @@ test('到货连续更正两次、更正后又撤销替代单：入过账的那�
 });
 
 test('改订单把已撤销的送货单拆开：原单的事件就地更新，拆出来的新单直接已更正，不卡结账', async () => {
-  const { saveBusinessRecord } = await import('../../sales/server/index.js');
+  const { sales } = await import('../../sales/server/index.js');
   const t = await flowFinance();
   try {
     const second = t.f.order(100, { taxRate: 0, taxMode: '未税' });
@@ -142,7 +142,7 @@ test('改订单把已撤销的送货单拆开：原单的事件就地更新，�
     const other = t.f.base.customer({ name: '虚构拆单客户' });
     const current = salesWrites(t.f.store).order(t.order.id);
     assert.ok(current, '订单还在');
-    saveBusinessRecord(
+    sales.save(
       t.f.store,
       { entity: 'orders', action: 'update', id: current.id, input: { ...current, customerId: other.id } },
       { source: 'manual-ui', operatorId: t.admin.id, superAdminMode: true, actor: t.admin },

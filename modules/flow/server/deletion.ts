@@ -7,7 +7,7 @@ import type { DeletionGraph, DeletionRow } from '../../core/server/index.js';
 import { count, exists, many, one, parseStoredJson, registerRecordKinds, registerReset, registerTableDeletion, deletionOps } from '../../core/server/index.js';
 import { lifecycleRegistry } from '../../lifecycle/server/index.js';
 import { operationsForFlow } from '../../operations/server/index.js';
-import { salesReads, salesForFlow } from '../../sales/server/index.js';
+import { salesForFlow } from '../../sales/server/index.js';
 import { flowEntity, type FlowDocument, type FlowKind, flowKinds, flowStatus } from '../shared/index.js';
 import { flowDocumentSchema } from './documents/document-schema.js';
 import type { RecordEntity } from '../../operations/shared/index.js';
@@ -205,7 +205,7 @@ registerTableDeletion({
       order: 10,
       run(g) {
         let progress = false;
-        const deleted = { ...salesReads.deletionIds(g), ...operationsForFlow.deletionIds(g) };
+        const deleted = { ...salesForFlow.deletionIds(g), ...operationsForFlow.deletionIds(g) };
         const deletedFlows = g.ids('flow_documents');
         for (const row of g.rows('flow_documents')) {
           if (g.gone('flow_documents', row)) continue;

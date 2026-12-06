@@ -1,4 +1,4 @@
-import { salesReads, salesForOverview } from '../../sales/server/index.js';
+import { salesForOverview } from '../../sales/server/index.js';
 import { storedData, type Store } from '../../core/server/index.js';
 import { flowForOverview } from '../../flow/server/index.js';
 import { operationsForOverview } from '../../operations/server/index.js';
@@ -295,7 +295,7 @@ function daySchedule({ store, dueArrivals, tasks, deliveryRecords, date }: Sched
       .filter((t) => (t.plannedDate || t.date) === date && t.status === 'confirmed' && t.progress < 100)
       .map((t) => ({
         id: t.id,
-        label: (salesReads.records(store).product(t.productId, true)?.name || t.number) + ' ' + t.quantity + ' ' + t.unit,
+        label: (salesForOverview.records(store).product(t.productId, true)?.name || t.number) + ' ' + t.quantity + ' ' + t.unit,
       })),
     deliveries: deliveryRecords
       .filter((d) => !d.cancelled && (d.plannedDate === date || d.actualDate === date))
@@ -313,7 +313,7 @@ function daySchedule({ store, dueArrivals, tasks, deliveryRecords, date }: Sched
 function todayOrders(store: Store, date: string) {
   const ids = salesForOverview.todayOrderIds(store, monthStart(date)),
     archived = store.archivedAmong('orders', ids),
-    orders = salesReads.trackOrders(store, salesReads.records(store).ordersByIds(ids, true));
+    orders = salesForOverview.trackOrders(store, salesForOverview.records(store).ordersByIds(ids, true));
   return { orders, active: orders.filter((o) => !archived.has(o.id) && deliverableOrder(o)) };
 }
 

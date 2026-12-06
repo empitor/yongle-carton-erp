@@ -1,7 +1,7 @@
 import { type Rows } from '../../schema/rows.js';
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
-import { salesReads } from '../../../sales/server/index.js';
+import { salesForOperations } from '../../../sales/server/index.js';
 import { type Store } from '../../../core/server/index.js';
 import { AppError, many, one, storedData } from '../../../core/server/index.js';
 import {
@@ -167,8 +167,8 @@ export class OperationsRepository {
       ? many(this.store.db, stockRow, 'SELECT * FROM stock_items ORDER BY id DESC')
       : many(this.store.db, stockRow, 'SELECT * FROM stock_items WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id DESC', scope);
     const active = found.filter((r) => include || !archived.has(r.id));
-    const owners = salesReads.productOwners(this.store, [...new Set(active.flatMap((r) => r.product_id === null ? [] : [r.product_id]))]);
-    const customers = salesReads.customerNames(this.store.db, [...new Set([...owners.values()].filter((id) => id !== null))]);
+    const owners = salesForOperations.productOwners(this.store, [...new Set(active.flatMap((r) => r.product_id === null ? [] : [r.product_id]))]);
+    const customers = salesForOperations.customerNames(this.store.db, [...new Set([...owners.values()].filter((id) => id !== null))]);
     return active
       .map((r) => {
         const customer_id = r.product_id === null ? null : owners.get(r.product_id) ?? null;

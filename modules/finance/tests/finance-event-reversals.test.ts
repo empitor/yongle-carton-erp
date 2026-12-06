@@ -192,7 +192,6 @@ test('生成过凭证的送货单被撤销：草稿凭证、已记账凭证都�
 });
 
 test('暂估往来已被核销的送货单被撤销后，订单又换了客户（单据跟着改）：仍是同一条“待撤销核销”，撤销核销记账后自动已更正、放行', async () => {
-  const { saveBusinessRecord } = await import('../../sales/server/index.js');
   const t = await flowFinance();
   try {
     const service = new FinanceSettlements(t.f.store);
@@ -214,9 +213,9 @@ test('暂估往来已被核销的送货单被撤销后，订单又换了客户�
     // 本机管理员改订单换客户，已撤销的送货单跟着换（财务看的内容变了）：就地刷新那一条，不新建、不变成要人红冲的“有差异”
     const before = t.count();
     const other = businessBase(maker, t.f.store).customer({ name: '虚构换后客户' });
-    const order = sales(t.f.store).order(untaxed.id);
+    const order = sales.records(t.f.store).order(untaxed.id);
     assert.ok(order, '订单还在');
-    saveBusinessRecord(
+    sales.save(
       t.f.store,
       { entity: 'orders', action: 'update', id: order.id, input: { ...order, customerId: other.id } },
       { source: 'manual-ui', operatorId: t.admin.id, superAdminMode: true, actor: t.admin },

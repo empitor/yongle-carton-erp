@@ -1,5 +1,5 @@
 import { rows } from '../schema/rows.js';
-import { salesReads } from '../../sales/server/index.js';
+import { salesForImport } from '../../sales/server/index.js';
 import { z } from 'zod';
 import { many, one, parseStoredJson, type Store } from '../../core/server/index.js';
 import type { ImportWorkspaceView } from '../shared/index.js';
@@ -19,7 +19,7 @@ const receiptOrder = storedReceipt.pick({ orderId: true, orderNumber: true });
 /** 一批导入记录连同那张订单现在的单号、归没归档、删没删（订单按这一批一次查） */
 function refsFromRows(store: Store, found: readonly z.infer<typeof executionRow>[]): ImportedRef[] {
   const ids = found.flatMap((r) => (r.order_id === null ? [] : [r.order_id]));
-  const numbers = salesReads.orderNumbers(store, ids),
+  const numbers = salesForImport.orderNumbers(store, ids),
     archived = store.archivedAmong('orders', ids);
   return found.map((row) => {
     const receipt = parseStoredJson(receiptOrder, row.document, `import_executions.document（${row.id}）`);
@@ -77,7 +77,7 @@ export function fingerprintImported(store: Store, fingerprint: string) {
     z.object({ order_id: z.number() }),
     'SELECT order_id FROM import_executions WHERE fingerprint=? AND order_id IS NOT NULL',
     fingerprint,
-  ).some((row) => salesReads.records(store).order(row.order_id, true) !== undefined);
+  ).some((row) => salesForImport.records(store).order(row.order_id, true) !== undefined);
 }
 
 /** 这几份工作区各自的导入记录，按工作区编号；没导入过的不在里面（收件箱显示转订单的收件建出的订单） */
