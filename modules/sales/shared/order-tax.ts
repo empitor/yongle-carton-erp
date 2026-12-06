@@ -11,23 +11,18 @@ const { rateText, unrecognizedRate, unrecognizedMode } = taxTextHelpers;
 
 /** 没认出来的那项、原件写的是什么；能改的地方（编辑窗、识别结果）再接一句叫人填，只读的地方就到这为止 */
 const rateUnread = (raw: string) => `税率没认出来，原件写的是“${raw}”`;
-const modeUnread = (raw: string) => `含税口径没认出来，原件写的是“${raw}”`;
+/** 含税口径没认出来时的说法（编辑窗那句在 modules/sales/web/order-tax-hint.ts 的 orderTaxModeHint，接一句叫人选） */
+export const modeUnread = (raw: string) => `含税口径没认出来，原件写的是“${raw}”`;
 
 /**
  * 税率格下面的一句（编辑窗；识别结果的税率也用它），只说原话里税率那段：没认出来时叫人填，
- * 认得出就列出税率那段原话，没有税率那段不写。口径那段只在含税口径格说（orderTaxModeHint）。
+ * 认得出就列出税率那段原话，没有税率那段不写。口径那段只在含税口径格说（modules/sales/web/order-tax-hint.ts 的 orderTaxModeHint）。
  */
 export function orderTaxRateHint(text: Text, rate?: Filled) {
   const raw = rateText(text),
     bad = unrecognizedRate(text, rate);
   if (bad) return rateUnread(bad) + '，请选择或填写税率。';
   return raw ? `原件写法：${raw}` : '';
-}
-
-/** 编辑窗含税口径格下面的一句：口径没选、原话里有认不出的旧口径时说原件写的是什么、叫人选，否则没有 */
-export function orderTaxModeHint(text: Text, mode?: Text) {
-  const bad = unrecognizedMode(text, mode);
-  return bad ? modeUnread(bad) + '，请选择含税口径。' : '';
 }
 
 /**

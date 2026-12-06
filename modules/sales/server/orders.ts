@@ -1,7 +1,7 @@
 import { rows } from '../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Customer, Order, OrderInput, Product } from '../shared/index.js';
-import type { Cost } from '../shared/domain.js';
+import type { costSchema } from '../shared/domain.js';
 import {
   FINISHED_UNIT, finishedUnit, legacyCents, percentFromTaxRateBp,
   precisionTotal, priceFromE4, priceToE4, taxRateToBp, taxTextHelpers,
@@ -12,6 +12,8 @@ import { ConflictError, InputError, inSavepoint, many, nextAutoId, parseStoredJs
 import { chosenExact, given, readBack, type ExistingRecord } from './record-fields.js';
 import type { OrderEditCheck } from './sockets/sales-registry.js';
 
+/** 订单的成本（分）：材料、加工、损耗、其他 */
+type Cost = z.infer<typeof costSchema>;
 /** 成本合计（分）：材料、加工、损耗、其他相加；没填成本是 null */
 const totalCost = (cost: Cost | null) =>
   cost === null ? null : cost.material + cost.processing + cost.waste + cost.other;

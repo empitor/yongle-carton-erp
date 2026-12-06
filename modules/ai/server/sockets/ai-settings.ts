@@ -5,7 +5,6 @@
  * 插座 aiForApp 的 Own 限定它对得上这里。对话的消息、选项和结果在 ai-chat.ts，出错时抛的错在 ai-failure.ts。
  */
 import type { AiBalance, AiSettingsView, AiStatus, aiQueueStates } from '../../shared/index.js';
-import type { UploadPurpose } from '../../shared/deepseek.js';
 import type { ChatMessage, ChatTool, FormOptions, FormTool, ToolChatMessage, ToolChatOptions, ToolChatResult } from './ai-chat.js';
 import type { AiConnectionFailure } from './ai-failure.js';
 
@@ -18,6 +17,11 @@ export type QueueState = {
 };
 /** 文字转语音的音色：stella 女声（默认），tide 男声 */
 export type DeepSeekVoice = 'stella' | 'tide';
+/**
+ * 上传用途（DeepSeek 官方的 purpose）：表格、图片、纯文本用 user_data；PDF、Word 用 text_recognition（只解析文字）；
+ * 要看文档里图样的（唛头）用 rich_layout_recognition。
+ */
+export type UploadPurpose = 'user_data' | 'text_recognition' | 'rich_layout_recognition';
 /** 要上传给 DeepSeek 的一份文件 */
 export type UploadInput = { name: string; data: Buffer; purpose: UploadPurpose };
 /** 上传好的一份文件：对话里按 id 引用 */

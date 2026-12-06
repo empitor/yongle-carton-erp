@@ -239,7 +239,6 @@ export type CustomerInput = z.infer<typeof customerSchema>;
 export type ProductInput = z.infer<typeof productSchema>;
 export type OrderInput = z.infer<typeof orderSchema>;
 export type PlannedOrderInput = z.infer<typeof plannedOrderSchema>;
-export type Cost = z.infer<typeof costSchema>;
 export type Customer = Omit<CustomerInput, 'sites'> & { id: number; sites: CustomerSite[]; version: number; createdAt: string; updatedAt: string };
 export type Product = ProductInput & {
   id: number;

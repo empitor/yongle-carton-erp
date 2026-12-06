@@ -1,4 +1,3 @@
-import type { z } from 'zod';
 import type { FlowKind, RecordEntity } from './record-types.js';
 import type { DeletionApi as DeletionContract } from './deletion-api.js';
 import { deletionDisplay } from './deletion-headline.js';
@@ -41,15 +40,4 @@ export function deletionBusiness() {
   return registered;
 }
 
-export function isFlowKind(value: unknown): value is FlowKind {
-  return deletionBusiness().flowKinds.some((kind) => kind === value);
-}
-
-export function isRecordEntity(value: string): value is RecordEntity {
-  return deletionBusiness().recordEntities.some((entity) => entity === value);
-}
-
 type DeletionSchemas = ReturnType<typeof deletionSchemas<SelectionKinds>>;
-export type DeletionSelection = z.output<DeletionSchemas['deletionSelection']>;
-export type DeletionRequest = z.output<DeletionSchemas['deletionRequestSchema']>;
-export type DeletionResult = z.output<DeletionSchemas['deletionResultSchema']>;

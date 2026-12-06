@@ -2,8 +2,16 @@
 // （flowDocumentSchema，财务取数经插座 flowReads 的 financeContract 拿），按视图改好的单据取回内容（flowDocumentOfView）。
 // 结构本身在共用层 modules/flow/shared/flow-document.ts（视图结构两端都用，和它同一份字段）。
 import type { z } from 'zod';
-import { documentContents, type FlowDocument, type FlowDocuments, type FlowDocView, type FlowRow, type TaskDerived } from '../../shared/flow-document.js';
+import { flowContentSchema, type FlowDocument, type FlowDocuments, type FlowDocView, type FlowRow, type TaskDerived } from '../../shared/flow-document.js';
 import type { FlowKind } from '../../shared/index.js';
+
+/** 每种单据库里内容的结构（不带种类）：共用层带种类的结构去掉种类，字段只在共用层写一份 */
+const documentContents = {
+  arrival: flowContentSchema('arrival').omit({ kind: true }),
+  task: flowContentSchema('task').omit({ kind: true }),
+  production: flowContentSchema('production').omit({ kind: true }),
+  delivery: flowContentSchema('delivery').omit({ kind: true }),
+};
 
 /** 每种单据的内容按库里的结构核对（服务端写单据前用，modules/flow/server/documents/document-store.ts） */
 export const contentOf: { [K in FlowKind]: (raw: unknown) => FlowDocuments[K] } = {

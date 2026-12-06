@@ -26,7 +26,7 @@ export const flowStates: Record<string, string> = {
   reversed: '已撤销',
 } satisfies Record<FlowStatus, string>;
 /** 已确认的单据按种类叫：到货、完工“已入库”，送货“已出库”，生产任务“已下达”（页面和使用手册上的说法） */
-const confirmedNames: Record<FlowKind, string> = {
+export const confirmedNames: Record<FlowKind, string> = {
   arrival: '已入库',
   production: '已入库',
   delivery: '已出库',
@@ -65,29 +65,6 @@ export function flowStatusLabel(doc: {
     return planned > 0 && done >= planned ? '已完工' : done > 0 || waiting > 0 ? '生产中' : '待生产';
   }
   return confirmedNames.arrival;
-}
-/**
- * 数据管理改单据状态的下拉、存的状态一个词说清（不看进度）：待核对按单据说（待入库、待送货），
- * 已确认按种类（已入库、已出库、已下达），已取消，已撤销。用的都是页面上已有的词。
- */
-export function storedFlowStatusName(kind: FlowKind, status: string) {
-  if (status === 'draft') return pendingLabels[kind] || flowStates.draft;
-  if (status === 'confirmed') return confirmedNames[kind];
-  return flowStates[status] || status;
-}
-/**
- * 人说的旧叫法（以前界面上出现过、助手查记录时还会有人这么说）：只用来认，不再显示。按存的状态比，和以前一样：
- * “已冲销”是撤回的（撤销的、被更正替代的原单都算），“已确认收货”“已确认完工”只是确认了的到货单、完工单。
- */
-const flowStatusSayings: Record<string, { status: string; kind?: FlowKind }> = {
-  已冲销: { status: 'reversed' },
-  已确认收货: { status: 'confirmed', kind: 'arrival' },
-  已确认完工: { status: 'confirmed', kind: 'production' },
-};
-/** 按旧叫法认一张单据；说的不是旧叫法返回 undefined（交给界面叫法 matchesFlowStatus 去比） */
-export function matchesFlowSaying(row: { status?: string; replacedBy?: unknown }, kind: FlowKind, word: string) {
-  const saying = Object.hasOwn(flowStatusSayings, word) ? flowStatusSayings[word] : undefined;
-  return saying && row.status === saying.status && (!saying.kind || saying.kind === kind);
 }
 /**
  * 界面上的状态叫法（列表、详情、关联单据、排产板、导出、“关联与历史”都用这一个）：

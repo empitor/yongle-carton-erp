@@ -9,7 +9,8 @@ import { blocksNewProduct, invalidateImportMapping, productCandidatesForLine, re
 import { emptyImportMapping } from '../web/empty-mapping.js';
 import { Store } from '../../core/server/index.js';
 import { customerSchema, productSchema } from '../../sales/shared/index.js';
-import { blankField, draftLineFieldsSchema, lineFields, type LineField, type OrderDraft } from '../shared/order-draft.js';
+import { draftLineFieldsSchema, lineFields, type LineField, type OrderDraft } from '../shared/order-draft.js';
+import { blankField } from '../server/order-form.js';
 import { draftFromForm, orderFormSchema } from '../server/order-form.js';
 import { resolveImportCustomer } from '../server/customer-resolution.js';
 import { autoMapProducts } from '../server/import-automap.js';

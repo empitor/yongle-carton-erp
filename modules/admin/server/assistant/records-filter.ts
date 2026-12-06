@@ -182,7 +182,7 @@ function purchaseSpecific(r: ModuleRows['purchases'][number], f: RecordFilters):
 }
 /**
  * 单据：界面叫法（和列表的状态筛选同一个比法）；人说的旧叫法（已确认收货、已冲销这类）按存的状态认
- * （modules/flow/shared/physical-flow.ts 的 matchesFlowSaying），界面上不再显示这些词
+ * （modules/flow/server/assistant/flow-sayings.ts 的 matchesFlowSaying），界面上不再显示这些词
  */
 function flowSpecific(r: Parameters<typeof flowForAdmin.matchesFlowStatus>[0] & Fields, kind: FlowKind, f: RecordFilters): Specific {
   const wanted = f.status;

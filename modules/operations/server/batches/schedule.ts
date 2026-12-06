@@ -1,5 +1,6 @@
 import { quantityUnits } from '../../../core/shared/index.js';
-import { batchRows, scheduleEntrySchema, type BatchSourceLine, type PurchaseLinesSource, type ScheduleEntry } from '../../shared/order-batch.js';
+import { batchRows, scheduleEntrySchema, type BatchSourceLine, type ScheduleEntry } from '../../shared/order-batch.js';
+import type { PurchaseLinesSource } from '../sockets/base-views.js';
 import type { z } from 'zod';
 
 // 订货单服务端的几样算法：从采购单取订货单行、没写到货安排时的默认安排、改到货安排时的换算、今日页“今天要到”。

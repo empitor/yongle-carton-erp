@@ -159,7 +159,10 @@ const SERVER = '服务端';
 const WEB = '前端';
 const sideOf = (f: string) => (isServerPath(f) ? [SERVER] : isWebPath(f) ? [WEB] : isSharedPath(f) ? undefined : []);
 
-/** shared-one-side：各模块 shared/ 出口里只有一端用的名字一个一条；出口以外只有一端引的共用层文件（插座合同不算）一份一条 */
+/**
+ * shared-one-side：各模块 shared/ 出口里只有一端用的名字一个一条；有名字经出口出去的文件里，不进出口、只有一端用的名字
+ * 一个一条；别的共用层文件只有一端引的（插座合同不算）一份一条
+ */
 export function oneSideViolations(input: SharedInput, contracts = socketContracts): Violation[] {
   const facts = sharedFacts(input);
   const { ofKeys, ofFile } = spread(facts, sideOf);
@@ -170,17 +173,25 @@ export function oneSideViolations(input: SharedInput, contracts = socketContract
       return sides.size === 1 ? [{ module: ownerModule(exit).name, file: exit, line, what: '只有' + [...sides][0] + '用 ' + name }] : [];
     }),
   );
-  // 有名字经出口出去的文件已按名字查过，不再按文件报
-  const throughExit = new Set(
-    exits.flatMap(([exit, names]) => names.flatMap(([name]) => facts.keysOf(exit, name).map((k) => facts.declaredIn.get(k)))),
+  // 有名字经出口出去的文件按名字查：经出口的已在上面查过，同文件里不进出口的名字只有一端用的照样报；别的文件按文件报
+  const viaExit = new Set(exits.flatMap(([exit, names]) => names.flatMap(([name]) => facts.keysOf(exit, name))));
+  const throughExit = new Set([...viaExit].map((k) => facts.declaredIn.get(k)));
+  const inner = input.files.filter((f) => isModuleShared(f) && !isExit(f) && !contracts.some((c) => c.file === f));
+  const innerNames = [...exitNames(inner.filter((f) => throughExit.has(f)), input.read)].flatMap(([file, names]) =>
+    names.flatMap(([name, line]) => {
+      const keys = facts.keysOf(file, name);
+      if (keys.some((k) => viaExit.has(k))) return [];
+      const sides = ofKeys(keys);
+      return sides.size === 1 ? [{ module: ownerModule(file).name, file, line, what: '只有' + [...sides][0] + '用 ' + name + '（不在出口）' }] : [];
+    }),
   );
-  const files = input.files
-    .filter((f) => isModuleShared(f) && !isExit(f) && !throughExit.has(f) && !contracts.some((c) => c.file === f))
+  const files = inner
+    .filter((f) => !throughExit.has(f))
     .flatMap((file) => {
       const sides = ofFile(file);
       return sides.size === 1 ? [{ module: ownerModule(file).name, file, line: 1, what: '只有' + [...sides][0] + '引这份共用层文件' }] : [];
     });
-  return [...names, ...files];
+  return [...names, ...innerNames, ...files];
 }
 
 /** 登记了却不合插座合同条件的：文件没了、不再只有一端引、本模块插座没引它、别的模块也引它 */

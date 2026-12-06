@@ -34,9 +34,6 @@ export const stockItemTail = {
   onOrder: z.string(),
   archived: z.boolean(),
 };
-const stockItemBaseViewSchema = z.object({ ...stockItemHead, ...stockItemTail });
-/** 库存品的基本视图：没有已安排、可用（那是单据的内容） */
-export type StockItemBaseView = z.output<typeof stockItemBaseViewSchema>;
 
 /** 采购明细的到货情况：取值照 modules/core/shared 的 arrivalLineStatus（那边多了取值这里编译不过） */
 const arrivalLineStates = ['已到齐', '部分到货', '未到货'] as const satisfies readonly ReturnType<typeof arrivalLineStatus>[];
@@ -57,7 +54,6 @@ export const purchaseLineViewSchema = purchaseLineDocumentSchema.extend({
   customerOrderNumber: z.string(),
   amount: z.string().nullable(),
 });
-export type PurchaseLineView = z.output<typeof purchaseLineViewSchema>;
 
 /** 采购单的单头、到货进度和状态（明细另算） */
 export const purchaseHead = {
@@ -153,9 +149,6 @@ export const orderBatchHead = {
 export const orderBatchTail = {
   progress: z.object({ state: z.enum(batchProgressStates), overdue: z.boolean(), nextDue: z.string().nullable() }),
 };
-const orderBatchBaseViewSchema = z.object({ ...orderBatchHead, ...orderBatchTail });
-/** 订货单的基本视图：没有按它登记的到货单 */
-export type OrderBatchBaseView = z.output<typeof orderBatchBaseViewSchema>;
 
 /** 导出订货单前按几张采购单排的预览：合成的行（已订过货的按原订货单的到货安排），带着原订货单 */
 export type OrderBatchDraft = {

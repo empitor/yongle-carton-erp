@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { Store } from '../../core/server/index.js';
 import { importPlan } from '../server/import-plan.js';
 import { evaluateDraft } from '../shared/index.js';
-import { blankField, headerFields, lineFields, orderDraftSchema, type ImportWorkspaceView } from '../shared/order-draft.js';
+import { headerFields, lineFields, orderDraftSchema, type ImportWorkspaceView } from '../shared/order-draft.js';
+import { blankField } from '../server/order-form.js';
 
 test('同一张订单两行新建同名产品：资料完全一样的合成一个、不用确认；资料不一样的各自确认', () => {
   const store = new Store(':memory:');

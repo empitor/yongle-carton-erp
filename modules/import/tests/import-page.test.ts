@@ -1,7 +1,8 @@
 // AI 导入页的前端规则（不依赖 React、不发请求）：本地修改比对、页头状态、到货核对、批量归档和删除（读流见 stream-reply.test.ts）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blankField, headerFields, lineFields, orderDraftSchema, type OrderDraft } from '../shared/order-draft.js';
+import { headerFields, lineFields, orderDraftSchema, type OrderDraft } from '../shared/order-draft.js';
+import { blankField } from '../server/order-form.js';
 import { workspaceRecord } from '../../../tests/support/import-fixtures.js';
 import { draftOperations, withFieldValue } from '../web/draft-edits.js';
 import { arrivalFlags, canReanalyze, fileCounts, headAction, recognizableOrders } from '../web/page-state.js';

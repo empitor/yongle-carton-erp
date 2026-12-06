@@ -1,6 +1,7 @@
-import { orderDisplayStatus, type displayOrderStatuses } from '../shared/domain.js';
+import { monthsBefore, today } from '../../core/shared/index.js';
+import { closedOrder, orderDisplayStatus, type displayOrderStatuses } from '../shared/domain.js';
 import { shippingProgresses } from '../shared/fulfillment.js';
-import { orderInView, orderViews, type OrderView } from '../shared/order-views.js';
+import { orderViews, type OrderView } from '../shared/order-views.js';
 import type { Order, TrackedOrder } from '../shared/order-view.js';
 
 /*
@@ -20,6 +21,18 @@ type OrderFilter = OrderRange & { customerId?: number; productId?: number; statu
 /** 订单的显示状态是不是这个（没给状态就都算） */
 export const orderStatusMatches = (order: Pick<TrackedOrder, 'status' | 'shippingProgress'>, status: string | undefined) =>
   !status || orderDisplayStatus(order) === status;
+
+/** 已结束的订单下单早于这天才进历史（两个月前；订单列表在库里圈、经营概况的历史张数也用它） */
+export const historyBefore = (date: string) => monthsBefore(date, 2);
+
+/** 订单的视图规则：已结束的才进历史（下单早于两个月前），待处理不含已结束的，“全部”里可以留着没办完的 */
+export function orderInView(order: { orderDate: string; status: string }, query: OrderRange, date = today()) {
+  const closed = closedOrder(order);
+  if (query.view === 'history' && !(closed && order.orderDate < historyBefore(date))) return false;
+  if (query.view === 'pending' && closed) return false;
+  if (query.end && order.orderDate > query.end) return false;
+  return !query.start || order.orderDate >= query.start || (query.view === 'current' && !!query.retainPending && !closed);
+}
 
 /** 订单在不在这个范围里（按订单自己的视图规则：已结束的才进历史，待处理不含已结束的） */
 export const orderInRange = (order: Pick<Order, 'orderDate' | 'status'>, range: OrderRange) => orderInView(order, range);

@@ -21,44 +21,43 @@ const by = { reason: z.string(), by: z.string(), at: z.string() };
  * 单据内容的字段分三类：录入的（physical-flow.ts 的录入结构）、生命周期记录（下面这几组）、服务端抄下来的快照
  * （名称、单价税率、材质楞型、面积金额……，严格结构减去前两类，登记在 modules/flow/server/rules/flow-snapshot.ts）。
  */
-/** 经办记录，每种单据都可能有：确认（modules/flow/server/rules/confirm.ts）、取消和撤销（undo.ts）写进去的 */
-const records = {
-  confirmedBy: z.string().optional(),
-  confirmedAt: z.string().optional(),
-  movements: z.array(z.string()).optional(),
-  cancellation: z.strictObject(by).optional(),
-  reversal: operationsSharedForFlow.reversalRecordSchema.optional(),
-};
-/** 更正关系，每种单据都可能有：更正（modules/flow/server/correction/correction.ts）写进去的 */
-const correction = {
-  // 删除引擎删掉原单时写成 null（modules/flow/server/deletion.ts 的 mirrors）
-  correctionOf: id.nullable().optional(),
-  correctionReason: z.string().optional(),
-  correctedAt: z.string().optional(),
-  replacedBy: id.optional(),
-};
-const lifecycle = { ...records, ...correction };
 /**
  * 出库时间（confirm.ts 写的 ISO 时间）换算得出日期没有：列表按它算出库日（flow-list.ts 的 shipDate）。
  * 换算不出的算单据内容坏了（读的时候不合结构），列表、汇总里略过、体检报出来，不让整个列表报错
  */
 export const shipTimeReadable = (text: string) => !Number.isNaN(Date.parse(text));
-/** 送货单的出库（confirm.ts）、送达（FlowService.markDelivered）记录 */
-const shipping = {
-  shippedAt: z.string().refine(shipTimeReadable, '出库时间换算不出日期').optional(),
-  shippedBy: z.string().optional(),
-  deliveredAt: z.string().optional(),
-  deliveredBy: z.string().optional(),
-};
-/** 到货更正的替代单：原单的到货记录编号（flow-原单编号） */
-const receiptCorrection = { correctionOfReceiptId: z.string().optional() };
-const keysOf = <T extends object>(shape: T) => Object.keys(shape).filter((k): k is Extract<keyof T, string> => Object.hasOwn(shape, k));
 /**
- * 生命周期字段（四种单据合在一起）：经办记录（确认、取消撤销、送货的出库送达）和更正关系。
- * 快照登记（modules/flow/server/rules/flow-snapshot.ts）按“严格结构减录入结构再减这些”认快照字段；拆送货单（modules/flow/server/rules/order-edit-cascade.ts）照带经办记录
+ * 生命周期记录的字段，按组：下面的单据结构照这几组拼；服务端按组列出生命周期字段（modules/flow/server/rules/flow-snapshot.ts
+ * 的 lifecycleFields：快照登记按“严格结构减录入结构再减这些”认快照字段，拆送货单照带经办记录）
  */
-export const lifecycleFields = { records: keysOf({ ...records, ...shipping }), correction: keysOf({ ...correction, ...receiptCorrection }) };
-export type LifecycleField = (typeof lifecycleFields)[keyof typeof lifecycleFields][number];
+export const lifecycleShapes = {
+  /** 经办记录，每种单据都可能有：确认（modules/flow/server/rules/confirm.ts）、取消和撤销（undo.ts）写进去的 */
+  records: {
+    confirmedBy: z.string().optional(),
+    confirmedAt: z.string().optional(),
+    movements: z.array(z.string()).optional(),
+    cancellation: z.strictObject(by).optional(),
+    reversal: operationsSharedForFlow.reversalRecordSchema.optional(),
+  },
+  /** 更正关系，每种单据都可能有：更正（modules/flow/server/correction/correction.ts）写进去的 */
+  correction: {
+    // 删除引擎删掉原单时写成 null（modules/flow/server/deletion.ts 的 mirrors）
+    correctionOf: id.nullable().optional(),
+    correctionReason: z.string().optional(),
+    correctedAt: z.string().optional(),
+    replacedBy: id.optional(),
+  },
+  /** 送货单的出库（confirm.ts）、送达（FlowService.markDelivered）记录 */
+  shipping: {
+    shippedAt: z.string().refine(shipTimeReadable, '出库时间换算不出日期').optional(),
+    shippedBy: z.string().optional(),
+    deliveredAt: z.string().optional(),
+    deliveredBy: z.string().optional(),
+  },
+  /** 到货更正的替代单：原单的到货记录编号（flow-原单编号） */
+  receiptCorrection: { correctionOfReceiptId: z.string().optional() },
+};
+const lifecycle = { ...lifecycleShapes.records, ...lifecycleShapes.correction };
 
 /** 到货明细：核对入库（modules/flow/server/rules/validate-arrival.ts）补上面积、金额、采购单和供应商名 */
 const arrivalLine = z.strictObject({
@@ -78,7 +77,7 @@ const arrivalDocument = z.strictObject({
   lines: z.array(arrivalLine),
   ...lifecycle,
   supplierName: z.string().optional(),
-  ...receiptCorrection,
+  ...lifecycleShapes.receiptCorrection,
 });
 /** 生产任务、送货单的计划日：保存时没写就按单据日期补上（modules/flow/server），库里一定有 */
 const plannedDate = dateSchema;
@@ -131,7 +130,7 @@ const deliveryDocument = z.strictObject({
   lines: z.array(deliveryLine),
   ...lifecycle,
   customerName: z.string().optional(),
-  ...shipping,
+  ...lifecycleShapes.shipping,
 });
 
 /** 每种单据库里的内容（不含种类：种类是行上的 kind 列） */
@@ -144,9 +143,6 @@ export type FlowDocuments = {
 type Documents = { [P in FlowKind]: FlowDocuments[P] & { kind: P } }[FlowKind];
 /** 一张单据的内容带上种类（读的时候从行上的 kind 列来，写的时候不进 JSON），按 kind 区分 */
 export type FlowDocument<K extends FlowKind = FlowKind> = Extract<Documents, { kind: K }>;
-
-/** 每种单据库里内容的结构（不带种类）：服务端读写单据时按它核对（modules/flow/server/documents/document-schema.ts） */
-export const documentContents = { arrival: arrivalDocument, task: taskDocument, production: productionDocument, delivery: deliveryDocument };
 
 /** 库里内容带上种类的结构：输入、输出都是 FlowDocument<K>（种类在对象里，不用 transform 补） */
 const contentSchemas = {

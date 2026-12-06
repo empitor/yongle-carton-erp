@@ -32,13 +32,6 @@ export type BatchSourceLine = SpecFields & {
   receivedUnits: number;
   amount?: string | null;
 };
-/** 采购单视图的一行：订购、已到的千分整数可能是数字或文字，这里统一换成数字 */
-type PurchaseLineFields = Omit<BatchSourceLine, 'purchaseId' | 'purchaseNumber' | 'purchaseOrderDate' | 'quantityUnits' | 'receivedUnits'> & {
-  quantityUnits?: unknown;
-  receivedUnits?: unknown;
-};
-/** 取订货单行要的采购单：单号、下单日期、明细（服务端 purchaseLinesOf 按它取行；插座按它写参数） */
-export type PurchaseLinesSource = { id: number; number: string; orderDate: string; lines: readonly PurchaseLineFields[] };
 export type ScheduleEntry = { rowKey: string; quantityUnits: number; dueDate: string | null };
 type ScheduleView = ScheduleEntry & {
   /** 这段已经到了多少（按截止日期先后扣） */

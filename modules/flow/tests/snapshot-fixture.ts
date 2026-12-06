@@ -7,11 +7,12 @@ import type { z } from 'zod';
 import type { Actor, Store } from '../../core/server/index.js';
 import { documentCorrections } from '../server/index.js';
 import { storedDocument } from '../server/documents/read.js';
-import { lifecycleFields, type FlowDocument, arrivalSchema, deliverySchema, productionSchema, taskSchema } from '../shared/index.js';
+import { type FlowDocument, arrivalSchema, deliverySchema, productionSchema, taskSchema } from '../shared/index.js';
 import { flowContentSchema } from '../shared/flow-document.js';
 import { arrivalLineSchema } from '../shared/physical-flow.js';
 // 快照登记（别的模块的测试直接调 keepSnapshot 核对）
 export { keepSnapshot } from '../server/rules/flow-snapshot.js';
+import { lifecycleFields } from '../server/rules/flow-snapshot.js';
 import { isRecord } from '../../core/shared/index.js';
 import type { FlowKind } from '../shared/index.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';

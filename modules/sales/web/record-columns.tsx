@@ -3,7 +3,7 @@ import { deliverableOrder, orderDisplayStatus, productIncomplete, type TrackedOr
 import { StatusChip, type CellProps, type RecordKitTypes, RecordKit } from '../../core/web/index';
 import Chain from './Chain';
 import { productSize } from './PartyProductDetails';
-import { productPrice } from '../shared/product-details.js';
+import { productPrice } from './product-price';
 import { salesStatusTone } from './status-tone';
 import { orderAmount, type RecordRowOf } from './record-rows';
 

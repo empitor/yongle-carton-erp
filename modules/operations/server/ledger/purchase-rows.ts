@@ -5,11 +5,14 @@ import { many, one, storedData } from '../../../core/server/index.js';
 import { salesReads } from '../../../sales/server/index.js';
 import { operationsSharedForFlow, purchaseBusinessStatuses, sumMoney } from '../../shared/index.js';
 import type { PurchaseRowView } from '../../shared/index.js';
-import type { PurchaseLineView } from '../../shared/operations-views.js';
+import type { purchaseLineViewSchema } from '../../shared/operations-views.js';
 import { quantityString } from '../../../core/shared/index.js';
 import { arrivalLineStatus } from '../../shared/index.js';
 import { readPurchaseLineDocument } from './ledger.js';
 import { recordScopeJson, type RecordIds } from './record-scope.js';
+
+/** 采购明细的视图（采购单视图里的一行） */
+type PurchaseLineView = z.output<typeof purchaseLineViewSchema>;
 
 /*
  * 读采购单本身：单头、明细、已到货和到货进度，不读单据流转的表（OperationsRepository 的 purchases 用）。

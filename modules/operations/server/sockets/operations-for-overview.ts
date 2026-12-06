@@ -5,7 +5,7 @@
  */
 import type { Store } from '../../../core/server/index.js';
 import type { MovementFilters, MovementView, PurchaseView, StockItemView } from '../../shared/index.js';
-import type { OrderBatchBaseView } from '../../shared/operations-views.js';
+import type { OrderBatchBaseView } from './base-views.js';
 import type { Ids } from './ids.js';
 
 export type OperationsForOverview = {

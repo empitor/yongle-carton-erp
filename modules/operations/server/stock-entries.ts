@@ -4,7 +4,7 @@ import { RAW_UNIT, UNITS_PER_QUANTITY, quantityUnits, quantityString, today } fr
 import type { Actor, Store } from '../../core/server/index.js';
 import { AppError, inSavepoint, onceByRequest, operationRequest, audit, isSuperMode, requirePermission } from '../../core/server/index.js';
 import { operationsSharedForAdmin, movementSource, purchaseStatusRules, purchaseViewSchema, stockItemViewSchema } from '../shared/index.js';
-import type { StockItemBaseView } from '../shared/operations-views.js';
+import type { StockItemBaseView } from './sockets/base-views.js';
 import { MAX_STOCK_UNITS } from './ledger/ledger.js';
 import { recordStatusActionNames, recordStatusInputSchema, type RecordStatusAction } from '../../sales/shared/index.js';
 import type { OrderBatchService } from './batches/batches.js';
