@@ -6,8 +6,8 @@ import type { RequestAuth } from '../../core/server/index.js';
 import { AppError, route } from '../../core/server/index.js';
 import { audit, requirePermission, requireSuperAdminAccount, requireSuperModeFor } from '../../core/server/index.js';
 import { INBOX_MAX_FILE, botChannels, inboxFilterSchema, inboxStatusSchema, inboxTextSchema, type InboxApi } from '../shared/index.js';
-import { InboxService, type InboxAccounts, type InboxImportUpload, type InboxOrderTarget } from './service.js';
-import type { InboxImportLinks } from './item-orders.js';
+import { InboxService, type InboxImportUpload } from './service.js';
+import type { InboxAccounts, InboxImportLinks, InboxOrderTarget } from './sockets/inbox-for-assistant.js';
 import { inboxChannelList, type BotManager } from './bots/manager.js';
 
 /*

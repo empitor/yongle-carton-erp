@@ -1,11 +1,13 @@
 // 只管：把各处的工具定义按固定顺序拼成工具目录。顺序决定注册表视图和系统提示词里工具的先后，新工具加在末尾。
 // 业务模块的工具经各自出口的插座值（<模块>ForAssistant）拿来，助手自己的在 tools/ 等处。
 import { financeForAssistant } from '../../finance/server/index.js';
+import { salesForAssistant } from '../../sales/server/index.js';
+import { inboxForAssistant } from '../../inbox/server/index.js';
+import { documentsForAssistant } from '../../documents/server/index.js';
 import { promptTools } from './prompt-edit.js';
 import { extraToolDefinitions } from './extra-tools.js';
 import { arrivalTools } from './tools/arrivals.js';
 import { correctionTools } from './tools/corrections.js';
-import { documentInboxTools } from './tools/documents-inbox.js';
 import { flowDocTools } from './tools/flow-docs.js';
 import { managementTools } from './tools/management.js';
 import { orderBatchTools } from './tools/order-batch.js';
@@ -66,7 +68,9 @@ const order: string[] = [
 const all: ToolDefinition[] = [
   ...financeForAssistant.tools,
   ...overviewTools,
-  ...documentInboxTools,
+  ...salesForAssistant.tools,
+  ...inboxForAssistant.tools,
+  ...documentsForAssistant.tools,
   ...flowDocTools,
   ...planningTools,
   ...orderBatchTools,

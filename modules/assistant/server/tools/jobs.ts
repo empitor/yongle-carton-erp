@@ -1,11 +1,10 @@
 // 只管：后台在办的事（jobs.status）——识别排队和正在识别的文件、还没交付完的导出、自动备份最近有没有失败。
-// 用现成的：AI 设置的排队统计、识别导入的工作区列表、单据导出的 listExports、基础模块的 autoBackupFailure。
+// 用现成的：AI 设置的排队统计、识别导入的工作区列表、单据导出插座的最近导出、基础模块的 autoBackupFailure。
 import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
-import { autoBackupFailure, canEnterSuperMode, requirePermission } from '../../../core/server/index.js';
-import { listExports } from '../../../documents/server/index.js';
+import { autoBackupFailure, requirePermission } from '../../../core/server/index.js';
+import { documentsForAssistant } from '../../../documents/server/index.js';
 import { REASON_CHARS, type ToolContext, readTool } from './context.js';
-import { exportText } from './documents-inbox.js';
 import { toolKit } from '../../../core/server/index.js';
 const { clip } = toolKit;
 
@@ -21,18 +20,14 @@ function jobsStatus(ctx: ToolContext, who: Actor | null | undefined) {
     .workspaces.filter((w) => taskNames[w.task?.state])
     .slice(0, LIST_LIMIT)
     .map((w) => ({ 文件: w.fileName, 状态: taskNames[w.task.state], 开始时间: w.task.startedAt ?? '' }));
-  const exports = listExports(
-    ctx.store,
-    { pending: true, actorId: canEnterSuperMode(actor) ? undefined : actor.id },
-    { limit: LIST_LIMIT, offset: 0 },
-  );
+  const exports = documentsForAssistant.exports(ctx.store, actor, { pending: true, limit: LIST_LIMIT, offset: 0 });
   const backup = autoBackupFailure();
   return {
     识别: {
       排队: { 正在识别: queue.active, 排队: queue.waiting, 同时最多: queue.limit },
       进行中的文件: working,
     },
-    没交付完的导出: { 共: exports.total, 列表: exports.rows.map(exportText) },
+    没交付完的导出: { 共: exports.total, 列表: exports.rows },
     自动备份: backup ? { 最近一次失败: backup.at, 原因: clip(backup.message, REASON_CHARS) } : '最近没有失败',
   };
 }

@@ -97,7 +97,7 @@ export class AssistantManager {
     this.tools = new AssistantTools(store, { ...services, registry: this.registry });
     this.promptEdit = new AssistantPromptEdit(store, prompts);
     this.attachments = new AssistantAttachments(store);
-    this.extras = new AssistantExtraTools({ store, receiptAi, imports: services.imports, backup, accounts: services.accounts });
+    this.extras = new AssistantExtraTools({ store, receiptAi, imports: services.imports, backup });
     this.orderWorkflow = new AssistantOrderWorkflow(store, services.imports, execution, this.attachments, services.accounts);
     this.conversations = new AssistantConversations(store, this.attachments);
     // 流程类卡片确认后的执行（登记成出卡片的，工具定义上的 confirmed）：这时没有正在进行的对话，

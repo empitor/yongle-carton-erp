@@ -5,9 +5,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { AppError, ConflictError, Store } from '../../core/server/index.js';
-import { InboxService, type InboxOrderTarget } from '../server/service.js';
+import { InboxService } from '../server/service.js';
 import { auditRows, markDeleted, requestRows } from '../../core/tests/core-support-fixture.js';
-import type { ImportedOrder, InboxImportLinks } from '../server/item-orders.js';
+import type { ImportedOrder, InboxImportLinks, InboxOrderTarget } from '../server/sockets/inbox-for-assistant.js';
 
 const actor = pageActor({ id: 'tester', name: '虚构测试', permissions: ['business:edit'] });
 const order = { customerId: 1, lines: [{ productId: 1, quantity: 500 }] };

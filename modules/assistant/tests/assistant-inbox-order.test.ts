@@ -13,6 +13,8 @@ import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { actor, pageActor, noAccounts } from '../../../tests/support/actor-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
 import { assistantFixture, confirmCard, lastCard, toolsOf } from './assistant-support-fixture.js';
+import { seedConvertedItem } from '../../inbox/tests/inbox-support-fixture.js';
+import { seedWorkspaceImport } from '../../import/tests/import-support-fixture.js';
 
 type Line = { label: string; value: string };
 const shown = (plan: { label: string; summary?: Line[] }) => [plan.label, ...(plan.summary ?? []).map((l) => l.label + '：' + l.value)];
@@ -75,6 +77,23 @@ test('助手读到的收件写处理人的名字（和收件箱页面同一个�
     s.inbox.setStatus(s.mail.id, { status: 'converted', expectedVersion: s.mail.version }, actor);
     const tools = toolsOf(s.f.store, { accounts: { listAccounts: () => [{ id: actor.id, name: '虚构处理人', level: 'admin', disabled: false }] } });
     assert.equal(readAs(tools.read('inbox.list', { id: s.mail.id }, actor), { handledByName: z.string().nullable() }).handledByName, '虚构处理人');
+  } finally {
+    s.f.close();
+  }
+});
+
+test('转订单（AI）导入出的订单，助手读一条、读列表都看得到单号（助手给收件箱的是识别导入的导入记录读法，和页面同一个）', () => {
+  const s = setup();
+  try {
+    const made = s.f.manager.tools.commit(s.f.manager.tools.prepare('records.propose_save', { module: 'orders', patch: s.order }, actor, 'card'), actor, 'card');
+    const order = readAs(made, { id: z.number(), number: z.string() });
+    const mail = seedConvertedItem(s.f.store, 'order', 'ws-fictional', '虚构客户丙要纸箱');
+    seedWorkspaceImport(s.f.store, 'ws-fictional', order);
+    const read = (args: unknown) => toolsOf(s.f.store).read('inbox.list', args, actor);
+    const expected = { id: order.id, number: order.number, archived: false, deleted: false };
+    assert.deepEqual(readAs(read({ id: mail }), { order: z.unknown() }).order, expected);
+    const rows = readAs(read({}), { rows: z.array(z.looseObject({ id: z.number(), order: z.unknown() })) }).rows;
+    assert.deepEqual(rows.find((r) => r.id === mail)?.order, expected);
   } finally {
     s.f.close();
   }

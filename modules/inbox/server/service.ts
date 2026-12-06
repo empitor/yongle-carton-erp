@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { Store, InputError, ConflictError, many, notFound, one, onceByRequest, operationRequest } from '../../core/server/index.js';
 import { fileRow, itemRow, itemView, listInbox } from './item-list.js';
-import { inboxOrders, type InboxImportLinks } from './item-orders.js';
+import { inboxOrders } from './item-orders.js';
+import type { InboxAccounts, InboxImportLinks, InboxOrderTarget } from './sockets/inbox-for-assistant.js';
 import { storeIncoming } from './incoming.js';
 import type { Actor } from '../../core/server/index.js';
 import { audit, inSavepoint, requirePermission } from '../../core/server/index.js';
@@ -14,7 +15,7 @@ import {
   type InboxIncoming,
   type InboxItem,
 } from '../shared/index.js';
-import { inboxOrderSchema, type InboxNewOrder } from '../shared/inbox.js';
+import { inboxOrderSchema } from '../shared/inbox.js';
 
 /** 转入后拿到的识别任务：收件箱只看编号、版本和识别类型（类型只拿来和要转的比，不管有哪几种） */
 type ImportWorkspaceRef = { id: string; revision: number; mode: string };
@@ -28,13 +29,6 @@ export type InboxImportUpload = {
   ): Promise<{ workspace: ImportWorkspaceRef; duplicate?: boolean }>;
   setMode(id: string, raw: unknown): ImportWorkspaceRef;
 };
-/**
- * 从收件新建订单用的订单保存入口（装配传入，收件箱不引订单模块）。
- * 订单内容的校验、权限、请求号防重复和订单审计都归它管，收件箱只拿编号、单号和版本号。
- */
-export type InboxOrderTarget = {
-  create(order: Record<string, unknown>, actor: Actor): InboxNewOrder;
-};
 /** 改成什么状态：手工改的不带转成了什么，转入 AI 导入（toImport）带上识别类型和任务编号 */
 type StatusChange = z.output<typeof inboxStatusSchema> & { convertedKind: ConvertedKind | null; convertedRef: string | null };
 /** 防重复记录里存的新订单（重试时按它回） */
@@ -47,8 +41,6 @@ function notPendingReason(row: ItemRow) {
   // 以前先建单、后标记的收件也是这样（没记是哪张），所以不说有没有建过
   return '这条收件已标为已处理；要建订单请先恢复待处理。';
 }
-/** 账号的读法（账号模块出口的 AuthManager 就是它；装配传入，收件箱不引账号模块） */
-export type InboxAccounts = { listAccounts(): readonly { id: string; name: string }[] };
 /** 处理人的账号删掉了：名字这样写（和账号模块的登录记录同一个说法） */
 const DELETED_ACCOUNT = '已删除的账号';
 /**

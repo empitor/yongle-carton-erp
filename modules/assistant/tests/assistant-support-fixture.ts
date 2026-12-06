@@ -66,7 +66,7 @@ export function systemDeps(store: Store, workspaces: unknown[] = []): SystemDeps
 export function ctxOf(store: Store, over: Partial<ToolServices> = {}): ToolContext {
   const services = toolServices(store, over),
     tools = new AssistantTools(store, services);
-  return { store, services, tools, ops: tools.ops, flow: tools.flow, imports: services.imports };
+  return { store, services: tools.services, tools, ops: tools.ops, flow: tools.flow, imports: services.imports };
 }
 
 /**

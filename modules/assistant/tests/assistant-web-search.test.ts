@@ -23,7 +23,12 @@ const untouched = (what: string): never => {
 function ctxOf(ai: AiSettingsManager): ToolContext {
   return {
     // 只读 AI 设置；别的服务是虚构的空服务（toolServices 用的那个库不是这里的 ctx.store）
-    services: toolServices(new Store(':memory:'), { ai }),
+    services: {
+      ...toolServices(new Store(':memory:'), { ai }),
+      get inbox() {
+        return untouched('ctx.services.inbox');
+      },
+    },
     get store() {
       return untouched('ctx.store');
     },

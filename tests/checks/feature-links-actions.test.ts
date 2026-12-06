@@ -7,7 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 // 独立运行本文件时先加载全站页面登记（feature-capabilities.ts 顶层会调 pageHref）
 import '../../modules/accounts/shared/index.js';
 import '../../modules/ai/shared/index.js';
@@ -125,13 +125,18 @@ test('同一种记录上同一个动作只有一条（已知两套的除外，�
   assert.deepEqual([...known].filter((k) => (seen.get(k) ?? 0) < 2), [], '已知两套已经合掉了，删掉登记');
 });
 
-/** 实现一个命令的文件：modules/assistant/server 下写了 '命令名' 的文件（工具目录、分组、命令目录、注册表这几张名单不算） */
+/**
+ * 实现一个命令的文件：各模块 server/ 下写了 '命令名' 的文件（助手自己的工具在助手里，
+ * 业务模块交给助手的工具在各自模块里，经插座 <模块>ForAssistant）；助手的工具目录、分组、命令目录、注册表这几张名单不算
+ */
 const listFiles = new Set(['tool-catalog.ts', 'plugins.ts', 'command-directory.ts', 'tool-registry.ts']);
-const assistantFiles = (dir: string): string[] =>
+const serverFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? assistantFiles(dir + '/' + e.name) : /\.ts$/.test(e.name) && !listFiles.has(e.name) ? [dir + '/' + e.name] : [],
+    e.isDirectory() ? serverFiles(dir + '/' + e.name) : /\.ts$/.test(e.name) && !listFiles.has(e.name) ? [dir + '/' + e.name] : [],
   );
-const sources = assistantFiles('modules/assistant/server').map((f) => [f, readFileSync(f, 'utf8')] as const);
+const sources = readdirSync('modules')
+  .flatMap((m) => (existsSync('modules/' + m + '/server') ? serverFiles('modules/' + m + '/server') : []))
+  .map((f) => [f, readFileSync(f, 'utf8')] as const);
 const implementing = (tool: string) => sources.filter(([, text]) => text.includes("'" + tool + "'"));
 
 test('助手和界面同一个服务：会写库的助手命令都挂在动作上，命令的实现里调的是这条动作登记的服务', () => {
@@ -153,7 +158,7 @@ test('助手和界面同一个服务：会写库的助手命令都挂在动作�
       const files = implementing(t),
         name = methodName(a.service),
         via = toolVia.find((v) => v.tool === t);
-      if (!files.length) bad.push(t + '：server/assistant 下找不到实现它的文件');
+      if (!files.length) bad.push(t + '：各模块 server/ 下找不到实现它的文件');
       else if (via) {
         if (!files.some(([, text]) => word(via.via).test(text))) bad.push(t + '：实现里没有登记的 ' + via.via);
         if (!word(name).test(readFileSync(via.file, 'utf8'))) bad.push(t + '：' + via.file + ' 里没有 ' + name);
