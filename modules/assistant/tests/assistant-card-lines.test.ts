@@ -9,13 +9,14 @@ import type { SQLOutputValue } from 'node:sqlite';
 import { localAdministratorActor } from '../../core/server/index.js';
 import { overviewForAssistant } from '../../overview/shared/index.js';
 import type { HistoryRefs } from '../../overview/shared/index.js';
-import type { ToolPlan } from '../server/plan-rules.js';
+import type { toolKit } from '../../core/server/index.js';
 import type { ToolContext } from '../server/tools/context.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { editableFields, UNLISTED } from '../server/tools/card-summary.js';
 import { autoConfirmAssistant, ctxOf } from '../../../tests/support/assistant-fixture.js';
 import { superActor, noAccounts } from '../../../tests/support/actor-fixture.js';
 import { databaseSnapshot } from '../../core/tests/core-support-fixture.js';
+type ToolPlan = toolKit.ToolPlan;
 
 const owner = () => localAdministratorActor(superActor());
 /** 卡片上逐行给人看的内容；没有就让测试失败 */

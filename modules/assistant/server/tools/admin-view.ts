@@ -4,8 +4,9 @@ import { z } from 'zod';
 import { requireSuperAdminAccount, type Actor } from '../../../core/server/index.js';
 import { accountLevelNames } from '../../../core/shared/index.js';
 import { botStateLabels } from '../../../inbox/shared/index.js';
-import { paging, SHORT_TEXT_CHARS, timeText, type ToolContext } from './context.js';
-import { readTool } from './define.js';
+import { type ToolContext, readTool } from './context.js';
+import { toolKit } from '../../../core/server/index.js';
+const { paging, SHORT_TEXT_CHARS, timeText } = toolKit;
 
 /** 事件叫法最多几个字 */
 const EVENT_MAX_CHARS = 30;

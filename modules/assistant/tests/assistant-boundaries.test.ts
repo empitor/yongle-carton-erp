@@ -69,6 +69,7 @@ const noCtx: WorkflowContext = {
   get actor() { return untouched('ctx.actor'); },
   get requestId() { return untouched('ctx.requestId'); },
   get files() { return untouched('ctx.files'); },
+  open: () => untouched('ctx.open'),
   check: () => untouched('ctx.check'),
   consumeModel: () => untouched('ctx.consumeModel'),
   onUsage: () => untouched('ctx.onUsage'),
@@ -177,6 +178,16 @@ test('界限 2 哪些工具算写入由固定的表决定：流程类工具要�
       if (write && 'planned' in WORKFLOW_WRITES[t.name]) assert.ok(planner.plans(t.name), t.name + ' 登记成按方案出卡片却没有方案生成器');
       // 两边都登记的：只有按固定的情况区分的（导出带不带“交付后改状态”、工作区只列出、改的识别结果是不是这次对话带进来的）
       if (write && direct) assert.ok(WORKFLOW_WRITES[t.name].when, t.name + ' 两边都登记了却没写按什么参数区分');
+    }
+    // 名单只定走哪条，卡片和执行在工具定义上：登记成出卡片的有卡片和确认后的执行，登记成直接执行的有 run；
+    // 反过来，定义上有卡片、确认后执行、直接执行的也都登记了（没登记的执行不到，留着就是死代码）
+    for (const t of toolDefinitions) {
+      const entry = Object.hasOwn(WORKFLOW_WRITES, t.name) ? WORKFLOW_WRITES[t.name] : undefined;
+      const carded = !!entry && !('planned' in entry);
+      assert.equal(!!t.offers?.card, carded, t.name + (carded ? ' 登记成出卡片，定义上却没有卡片' : ' 定义上有卡片却没登记成出卡片'));
+      assert.equal(!!t.confirmed, carded, t.name + (carded ? ' 登记成出卡片，定义上却没有确认后的执行' : ' 定义上有确认后的执行却没登记成出卡片'));
+      const direct = Object.hasOwn(WORKFLOW_DIRECT, t.name);
+      assert.equal(!!t.offers?.run, direct, t.name + (direct ? ' 登记成直接执行，定义上却没有 run' : ' 定义上有 run 却没登记成直接执行'));
     }
     for (const name of [...Object.keys(WORKFLOW_WRITES), ...Object.keys(WORKFLOW_DIRECT)]) assert.equal(kinds.get(name), 'workflow', name + ' 不是流程类工具');
     // 直接执行又会改东西的流程类命令只有这几种，各自在登记表里写明了原因；长期记忆是用户定的（照一般 AI 助手的做法自己记）。新加的要先想清楚再加进这里

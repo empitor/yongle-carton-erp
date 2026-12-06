@@ -40,13 +40,16 @@ const png = Buffer.from(
   'base64',
 );
 const admin = localAdministratorActor({ ...actor, role: 'super_admin' });
-function ctx(files: AssistantAttachment[] = []): WorkflowContext {
+/** 流程类工具这一轮的会话：读附件和对话里一样，从这一轮的附件里取（attachments：读原件的那一份） */
+function ctx(attachments: AssistantAttachments, files: AssistantAttachment[] = []): WorkflowContext {
+  const check = () => admin;
   return {
     threadId: files[0]?.threadId ?? randomUUID(),
     actor: admin,
     requestId: randomUUID(),
     files,
-    check: () => admin,
+    open: (attachmentId) => attachments.pick(files, attachmentId, check),
+    check,
     signal: new AbortController().signal,
     emit: () => {},
   };
@@ -65,8 +68,8 @@ function attachedFile(store: Store, file: Pick<AssistantAttachment, 'name' | 'mi
   const attachments = new AssistantAttachments(store);
   attachments.file = () => ({ meta, bytes: png });
   const { deps } = assistantDeps(store, makeSettings());
-  const tools = new AssistantExtraTools({ store, attachments, receiptAi: deps.receiptAi, imports: deps.imports, backup: deps.backup, accounts: deps.accounts });
-  return { tools, context: ctx([meta]) };
+  const tools = new AssistantExtraTools({ store, receiptAi: deps.receiptAi, imports: deps.imports, backup: deps.backup, accounts: deps.accounts });
+  return { tools, context: ctx(attachments, [meta]) };
 }
 
 const pngInfo = { mime: 'image/png', kind: 'image', transfer: 'image' } as const;
@@ -138,14 +141,15 @@ test('收件箱：手动添加文字和附件，不给内容就报错；列表�
   const store = new Store(':memory:');
   try {
     const { tools, context } = attachedFile(store, { name: '虚构.png', ...pngInfo });
-    const text = readAs(await tools.call('inbox.add', { text: '虚构客户说月底对账' }, ctx()), {});
+    const none = ctx(new AssistantAttachments(store));
+    const text = readAs(tools.addToInbox({ text: '虚构客户说月底对账' }, none), {});
     assert.equal(text.status, 'pending');
-    const attached = readAs(await tools.call('inbox.add', {}, context), {});
+    const attached = readAs(tools.addToInbox({}, context), {});
     assert.ok(attached.id);
-    await assert.rejects(tools.call('inbox.add', {}, ctx()));
+    assert.throws(() => tools.addToInbox({}, none));
     assert.equal(inboxItemRows(store).length, 2);
     const long = '虚'.repeat(250);
-    const added = readAs(await tools.call('inbox.add', { text: long }, ctx()), { id: z.number() });
+    const added = readAs(tools.addToInbox({ text: long }, none), { id: z.number() });
     const readCtx = inboxReadContext(store);
     // 直接调收件箱的定义（不经外壳：这个现场里外壳一碰就报错）
     const inboxList = documentInboxTools.find((d) => d.name === 'inbox.list');
@@ -192,18 +196,19 @@ test('唛头：挂到产品、从产品上移除；只影响唛头（聊天里�
   try {
     const product = businessBase(actor, store).product({ name: '虚构箱' });
     const { tools, context } = attachedFile(store, { name: '虚构唛头.png', ...pngInfo });
-    const added = readAs(await tools.call('marks.add', { productId: product.id }, context), { id: z.number() });
+    const added = readAs(tools.addMark({ productId: product.id }, context), { id: z.number() });
     const service = new MarkService(store);
     assert.equal(service.list(product.id).length, 1);
     assert.equal(service.list(product.id)[0].fileName, '虚构唛头.png');
     const args = { id: added.id, expectedVersion: service.get(added.id).version };
-    const removed = await tools.call('marks.remove', args, ctx());
+    const none = ctx(new AssistantAttachments(store));
+    const removed = tools.removeMark(args, none);
     assert.equal(field(removed, 'verified'), true);
     assert.equal(service.list(product.id).length, 0);
     assert.ok(salesWrites(store).product(product.id), '产品还在');
-    await assert.rejects(tools.call('marks.add', { productId: product.id }, ctx()), /哪一份附件/);
+    assert.throws(() => tools.addMark({ productId: product.id }, none), /哪一份附件/);
     const bad = attachedFile(store, { name: '虚构.docx', mime: 'application/msword', kind: 'office', transfer: 'file' });
-    await assert.rejects(bad.tools.call('marks.add', { productId: product.id }, bad.context), /只支持/);
+    assert.throws(() => bad.tools.addMark({ productId: product.id }, bad.context), /只支持/);
   } finally {
     store.close();
   }

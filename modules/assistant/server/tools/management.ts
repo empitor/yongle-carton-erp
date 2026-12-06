@@ -11,10 +11,12 @@ import { BusinessReset } from '../../../admin/server/index.js';
 import { businessResetSchema, managementSchemas, workspaceCommandSchema } from '../../../admin/shared/index.js';
 import { importStateLabel, type ImportWorkspaceView } from '../../../import/shared/index.js';
 import { recordKinds, recordNames } from '../../../flow/shared/index.js';
-import { WORKSPACE_DELETES, type ToolPlan } from '../plan-rules.js';
-import { fail, requireLocalOrSuperAdmin, uuid, positive, type ToolContext } from './context.js';
-import { planTool, readTool } from './define.js';
+import { WORKSPACE_DELETES } from '../plan-rules.js';
+import { requireLocalOrSuperAdmin, type ToolContext, planTool, readTool } from './context.js';
 import { rehearse } from '../../../core/server/index.js';
+import { toolKit } from '../../../core/server/index.js';
+const { fail, uuid, positive } = toolKit;
+type ToolPlan = toolKit.ToolPlan;
 
 /** 尺寸单位改变时默认按原单位换算，relabel 只改单位标签。 */
 const assistantManagementSchema = managementSchemas.command.extend({
@@ -36,7 +38,7 @@ export const managementTools = [
     (ctx, v, who) => new DatabaseMaintenanceService(ctx.store).preview(v, who),
   ),
   // 识别工作区的归档、恢复、复制、打开、删除：都出确认卡片，卡片上写文件名；删除（原件、识别结果一起删，找不回）
-  // 按删除卡片画（plan-rules.ts 的 destructivePlan）。只列出（list）直接执行（chat/workflow-direct.ts）
+  // 按删除卡片画（plan-rules.ts 的 destructivePlan）。只列出（list）直接执行（run，chat/workflow-direct.ts 登记）
   planTool(
     {
       name: 'management.workspaces',
@@ -49,6 +51,12 @@ export const managementTools = [
       build: buildWorkspaces,
       commit: (ctx, plan, actor, binding) => manageWorkspaces(ctx.store, ctx.imports, plan.args, actor, binding),
       stamp: () => ({}),
+      // 在用的每份带写好的状态叫法（和 AI 导入页同一份），不带“有没有识别结果”的英文字段，免得模型照字段说成别的词
+      run: (ctx) => {
+        const lists = ctx.imports.workspaceLists();
+        const active = lists.active.map(({ hasDraft, ...w }) => ({ ...w, state: importStateLabel({ ...w, hasDraft }) }));
+        return { ...lists, active, message: '已查询实际识别工作区' };
+      },
     },
   ),
   planTool(

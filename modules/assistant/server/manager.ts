@@ -97,24 +97,28 @@ export class AssistantManager {
     this.tools = new AssistantTools(store, { ...services, registry: this.registry });
     this.promptEdit = new AssistantPromptEdit(store, prompts);
     this.attachments = new AssistantAttachments(store);
-    this.extras = new AssistantExtraTools({ store, attachments: this.attachments, receiptAi, imports: services.imports, backup, accounts: services.accounts });
+    this.extras = new AssistantExtraTools({ store, receiptAi, imports: services.imports, backup, accounts: services.accounts });
     this.orderWorkflow = new AssistantOrderWorkflow(store, services.imports, execution, this.attachments, services.accounts);
     this.conversations = new AssistantConversations(store, this.attachments);
-    // 流程类卡片确认后的执行：这时没有正在进行的对话，现建一份流程上下文（不发页面事件、不能中途停）
+    // 流程类卡片确认后的执行（登记成出卡片的，工具定义上的 confirmed）：这时没有正在进行的对话，
+    // 现建一份流程上下文（不发页面事件、不能中途停）
     this.previews = new AssistantPreviews(store, this.tools, this.registry, this.conversations, (plan, actor, _binding, threadId, previewId) => {
       const entry = WORKFLOW_WRITES[plan.tool];
-      if (!entry || !('run' in entry)) throw new AppError('这类方案不能这样执行。', 409);
-      return entry.run(
-        this,
-        {
+      const confirmed = entry && !('planned' in entry) ? this.tools.confirmed(plan.tool) : undefined;
+      if (!confirmed) throw new AppError('这类方案不能这样执行。', 409);
+      const files = this.attachments.select(threadId, [], true, actor);
+      const check = () => actor;
+      return confirmed(
+        this.tools.inConversation(this, {
           threadId,
           actor,
           requestId: previewId,
-          files: this.attachments.select(threadId, [], true, actor),
-          check: () => actor,
+          files,
+          open: (attachmentId) => this.attachments.pick(files, attachmentId, check),
+          check,
           signal: new AbortController().signal,
           emit: () => {},
-        },
+        }),
         plan.args,
       );
     });

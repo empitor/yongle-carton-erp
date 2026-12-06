@@ -217,7 +217,7 @@ test('回归：用户定留在基础的账号两份按名字放行，换个文�
     'modules/core/shared/accounts.ts':
       'FinancePermission financePermissions accountLevels AccountLevel accountLevelNames',
     'modules/core/shared/account-scope.ts':
-      'financeOnlyAccount financeOnlyApiAllowed financeOnlyToolAllowed financeOnlyPageAllowed financeViewer superAdminAccount',
+      'financeOnlyAccount financeOnlyApiAllowed financeOnlyPageAllowed financeViewer superAdminAccount',
     'modules/core/server/http/request-auth.ts': 'splitPassword',
   };
   for (const [file, names] of Object.entries(kept))

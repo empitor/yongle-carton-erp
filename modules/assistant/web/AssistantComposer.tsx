@@ -1,7 +1,7 @@
-import { remoteCopyNote } from './attachment-slots';
+import { attachmentAccept, remoteCopyNote } from './attachment-slots';
 import { useRef, type RefObject } from 'react';
 import { LoaderCircle, Mic, Plus, Send, Square, X } from 'lucide-react';
-import { attachmentAccept, attachmentLimitMb, attachmentLimits } from '../../core/shared/index';
+import { attachmentLimitMb, attachmentLimits } from '../shared/index';
 import type { DeepSeekThinking } from '../../ai/shared/index';
 import { ComposerInput } from './ComposerInput';
 import { AttachmentCards } from './AttachmentCards';

@@ -1,12 +1,10 @@
 // 对外接口：别的模块只能从这里引用这个模块
-export { financeOnlyAccount, financeOnlyApiAllowed, financeOnlyPageAllowed, financeOnlyToolAllowed, financeViewer, superAdminAccount } from './account-scope.js';
+export { financeOnlyAccount, financeOnlyApiAllowed, financeOnlyPageAllowed, financeViewer, superAdminAccount } from './account-scope.js';
 export { accountLevelNames, accountLevels, financePermissions, permissionNames, signedOutMessage, userRoles } from './accounts.js';
 export type { AccountLevel, FinancePermission, Permission, UserRole } from './accounts.js';
 export type { FilingRecords } from './filing.js';
 export { PROBLEM_TEXT, pageProblemsSchema } from './diagnostics-api.js';
 export type { DiagnosticsApi } from './diagnostics-api.js';
-export { attachmentAccept, attachmentKinds, attachmentLimitMb, attachmentLimits, attachmentSizeMessage, attachmentTransfers } from './assistant-attachments.js';
-export type { UploadedAttachmentCheck } from './assistant-attachments.js';
 export { AUDIT_SOURCE, auditSourceNames } from './audit-sources.js';
 export type { AuditSource } from './audit-sources.js';
 export { currencyName, currencyNames, inspectCurrency } from './currency.js';

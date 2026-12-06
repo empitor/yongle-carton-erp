@@ -2,7 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateAttachment } from '../server/index.js';
+import { MIB } from '../shared/index.js';
 import { imageFixture, docxFixture, pdfFixture, xlsxFixture, zipFixture } from '../../../tests/support/import-fixtures.js';
+
+/** 用的一方给的大小上限（这里按 10MB） */
+const size = { maxBytes: 10 * MIB, message: '每份附件须大于0且不超过10MB。' };
 
 test('附件名带路径、类型不支持、内容和扩展名对不上、损坏、二进制或非 UTF-8 当文字、超大、带 XML 实体、带脚本的 PDF 都拒收', async () => {
   const bad: [string, Buffer, RegExp][] = [
@@ -21,14 +25,14 @@ test('附件名带路径、类型不支持、内容和扩展名对不上、损�
       /XML实体/,
     ],
   ];
-  for (const [name, bytes, message] of bad) await assert.rejects(validateAttachment(bytes, name), message, name);
+  for (const [name, bytes, message] of bad) await assert.rejects(validateAttachment(bytes, name, size), message, name);
   for (const [name, bytes] of [
     ['虚构订单.docx', docxFixture()],
     ['虚构订单.xlsx', xlsxFixture()],
     ['虚构订单.pdf', await pdfFixture()],
     ['虚构图.png', imageFixture()],
   ] as [string, Buffer][])
-    await validateAttachment(bytes, name);
+    await validateAttachment(bytes, name, size);
 });
 
 test('宏：真有宏部件或宏主文档的拒收；普通表格只列了没用到的宏类型不误拦', async () => {
@@ -40,6 +44,7 @@ test('宏：真有宏部件或宏主文档的拒收；普通表格只列了没�
       'xl/workbook.xml': '<workbook/>',
     }),
     '普通.xlsx',
+    size,
   );
   const mainOverride = (prefix: string) =>
     `<${prefix}Override PartName="/xl/workbook.xml" ContentType="application/vnd.ms-excel.sheet.macroEnabled.main+xml"/>`;
@@ -57,7 +62,7 @@ test('宏：真有宏部件或宏主文档的拒收；普通表格只列了没�
       },
     ],
   ];
-  for (const [name, files] of macros) await assert.rejects(validateAttachment(zipFixture(files), name), /宏/, name);
+  for (const [name, files] of macros) await assert.rejects(validateAttachment(zipFixture(files), name, size), /宏/, name);
 });
 
 test('压缩包里任何 XML 部件（正文、工作表、关系文件）带 DOCTYPE 都拒收，前面垫空白、注释、处理指令也拦；正文里的文字不误拦', async () => {
@@ -71,23 +76,23 @@ test('压缩包里任何 XML 部件（正文、工作表、关系文件）带 DO
     ['UTF-16 工作簿.xlsx', { '[Content_Types].xml': types, 'xl/workbook.xml': Buffer.from('\uFEFF' + doctype + '<workbook/>', 'utf16le') }],
     ['关系文件.docx', { '[Content_Types].xml': types, 'word/document.xml': '<w:document/>', '_rels/.rels': doctype + '<Relationships/>' }],
   ];
-  for (const [name, files] of bad) await assert.rejects(validateAttachment(zipFixture(files), name), /XML实体/, name);
+  for (const [name, files] of bad) await assert.rejects(validateAttachment(zipFixture(files), name, size), /XML实体/, name);
   // 正文里写着这几个字（CDATA 里、注释里）的照常收
   const text = '<?xml version="1.0"?><!-- <!DOCTYPE 只是注释 --><w:document><w:t><![CDATA[<!DOCTYPE 写在正文里]]></w:t></w:document>';
-  await validateAttachment(zipFixture({ '[Content_Types].xml': types, 'word/document.xml': text }), '正文文字.docx');
+  await validateAttachment(zipFixture({ '[Content_Types].xml': types, 'word/document.xml': text }), '正文文字.docx', size);
 });
 
 test('扩展名是 constructor、__proto__ 这类对象自带的名字时按不支持的类型拒收，不当成老版 Office 收下', async () => {
   // 老版 Excel 的样子：复合文档签名加上 UTF-16 的 Workbook，只是扩展名改了
   const legacyXls = Buffer.concat([Buffer.from('d0cf11e0a1b11ae1', 'hex'), Buffer.from('Workbook', 'utf16le'), Buffer.alloc(512)]);
   for (const name of ['改名.constructor', '改名.__proto__'])
-    await assert.rejects(validateAttachment(legacyXls, name), (e: unknown) => e instanceof Error && 'status' in e && e.status === 415 && /不支持此附件类型/.test(e.message), name);
+    await assert.rejects(validateAttachment(legacyXls, name, size), (e: unknown) => e instanceof Error && 'status' in e && e.status === 415 && /不支持此附件类型/.test(e.message), name);
 });
 
 test('Office 类型表写了两个 Types 根的按类型信息无效拒收', async () => {
   const types = '<Types><Default Extension="xml" ContentType="application/xml"/></Types>';
   await assert.rejects(
-    validateAttachment(zipFixture({ '[Content_Types].xml': types + types, 'xl/workbook.xml': '<workbook/>' }), '两个类型表.xlsx'),
+    validateAttachment(zipFixture({ '[Content_Types].xml': types + types, 'xl/workbook.xml': '<workbook/>' }), '两个类型表.xlsx', size),
     /Office类型信息无效/,
   );
 });

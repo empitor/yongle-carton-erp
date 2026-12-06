@@ -20,7 +20,12 @@ function context(f: ReturnType<typeof autoConfirmAssistant>, commit: () => unkno
     ...ctxOf(f.store),
     ops: tools.ops,
     flow: tools.flow,
-    tools: { read: () => undefined, prepare: (tool, raw, who, binding) => tools.prepare(tool, raw, who, binding), commit },
+    tools: {
+      read: () => undefined,
+      prepare: (tool, raw, who, binding) => tools.prepare(tool, raw, who, binding),
+      commit,
+      recordCard: (module, id, actor, rehearsal) => tools.recordCard(module, id, actor, rehearsal),
+    },
   };
 }
 

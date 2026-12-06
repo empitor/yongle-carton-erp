@@ -1,4 +1,4 @@
-// 助手读财务的只读工具（modules/finance/server/assistant.ts）：说明、权限、不启用财务也能查盈亏、按日期查那个月（内存库、虚构数据）
+// 助手读财务的只读工具（modules/finance/server/assistant.ts、finance-tools.ts）：说明、权限、不启用财务也能查盈亏、按日期查那个月（内存库、虚构数据）
 import { pageActor } from '../../../tests/support/actor-fixture.js';
 import { quietLog } from './finance-catch-up-fixture.js';
 import { test } from 'node:test';
@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { Store } from '../../core/server/index.js';
 import { readFinanceTool } from '../server/assistant.js';
-import { financeReadTools, financeToolDescriptions } from '../shared/finance-tools.js';
+import { financeReadTools, financeToolDescriptions } from '../server/finance-tools.js';
 
 const reader = pageActor({ id: 'finance-reader', name: '虚构财务', permissions: ['finance:view'] });
 /** 月度台账读工具的结果里取期间 */

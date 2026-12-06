@@ -1,6 +1,5 @@
-// 助手方案的规则：方案长什么样，哪些方案只能由人在确认卡片上确认、哪些只能在服务器本机做、确认时要不要输本人密码。
+// 助手方案的规则（方案的形状在基础 toolKit 的 ToolPlan）：哪些方案只能由人在确认卡片上确认、哪些只能在服务器本机做、确认时要不要输本人密码。
 // 生成方案（tools.ts、chat/workflow-cards.ts）、出卡片（chat/tool-step.ts）、执行（previews.ts）、执行接口（preview-router.ts）、工具权限（tool-registry.ts）共用这一份。
-import { z } from 'zod';
 import { AppError, isLocalAdministrator, type Actor } from '../../core/server/index.js';
 import type { FlowService } from '../../flow/server/index.js';
 import { isAssistantModule, recordKindOf } from '../shared/index.js';
@@ -8,36 +7,8 @@ import { isRecord } from '../../core/shared/index.js';
 import { flowKinds } from '../../flow/shared/index.js';
 import { asList, field } from './chat/result-fields.js';
 
-export type ToolPlan = {
-  tool: string;
-  /** 各命令执行时要的参数（各命令自己的结构，执行时按它校验，比如 tools/context.ts 的 idAndInput） */
-  args: Record<string, unknown>;
-  label: string;
-  highRisk: boolean;
-  /** 改之前、试执行改之后的样子（各命令不同；卡片内容由服务器写进 summary） */
-  before: unknown;
-  after: unknown;
-  warnings: string[];
-  engine?: unknown;
-  /** 流程类工具的卡片（chat/workflow-cards.ts）：确认时交给流程类的执行函数，不走业务类的写入表 */
-  workflow?: true;
-  /** 服务器算好的、卡片上逐行给人看的内容（流程类卡片用；业务类卡片按 before、after 列改了什么） */
-  summary?: { label: string; value: string }[];
-};
 /** 判断方案用的几样：哪条命令和它的参数（参数按各自的读法取，不要求是哪种结构） */
 type PlanArgs = { tool: string; args: unknown };
-
-/** 存下来的方案（assistant_previews.document 的 plan）：核对它是一份方案，交出去的是存的那个对象本身（摘要按它算，不能改动） */
-const planShape = z.looseObject({
-  tool: z.string(),
-  args: z.record(z.string(), z.unknown()),
-  label: z.string(),
-  highRisk: z.boolean(),
-  warnings: z.array(z.string()),
-  workflow: z.literal(true).optional(),
-  summary: z.array(z.object({ label: z.string(), value: z.string() })).optional(),
-});
-export const storedToolPlan = z.custom<ToolPlan>((value) => planShape.safeParse(value).success, '不是助手方案');
 
 /** 方案参数、方案里的记录：各命令不同，按列名取（chat/result-fields.ts 的 field、modules/core/shared 的 isRecord） */
 export type Obj = Record<string, unknown>;

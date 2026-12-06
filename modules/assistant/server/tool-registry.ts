@@ -8,7 +8,7 @@ import {
   AppError, canEnterSuperMode, isLocalAdministrator, requirePermission, requireSignedIn, requireSuperModeFor,
   type Actor,
 } from '../../core/server/index.js';
-import { financeOnlyAccount, financeOnlyToolAllowed, type Permission } from '../../core/shared/index.js';
+import { financeOnlyAccount, type Permission } from '../../core/shared/index.js';
 import { toolDefinitions } from './tool-catalog.js';
 import { localOnlyMessage } from './plan-rules.js';
 import { AssistantAccountSettings } from './account-settings.js';
@@ -17,10 +17,10 @@ import { moveMemoriesIntoStore } from './memory-move.js';
 import { asJson } from './json-view.js';
 import { pluginSettingBody, toolParametersSchema, toolSettingBody, type PluginsView, type ToolsView } from '../shared/index.js';
 import { memoryExecutors } from './tools/memory.js';
-import type { CheckedCall } from './tools/define.js';
+import type { CheckedCall } from './tools/context.js';
 
 export type ToolKind = 'read' | 'business' | 'workflow';
-/** 按类别执行工具的函数（对话层给的）：拿到的调用已经按工具的结构校验过（tools/define.ts 的 CheckedCall） */
+/** 按类别执行工具的函数（对话层给的）：拿到的调用已经按工具的结构校验过（基础 toolKit 的 CheckedCall，助手绑好上下文的在 tools/context.ts） */
 export type ToolHandlers = Record<ToolKind, (name: string, call: CheckedCall) => unknown>;
 /** 分派时对话层给的：现在登录的是谁（中途换人、改权限就停）、这一轮的中止信号 */
 type DispatchContext = { check?: () => Actor; signal?: AbortSignal };
@@ -51,6 +51,16 @@ export const superAdminTools = new Set([
   // 更正完工单要超级管理员模式（和撤销这次完工同一级），别的账号看不到
   'production.correct',
 ]);
+/**
+ * 纯财务账号能用的助手工具：财务工具，以及页面浏览、聊天记录、
+ * 自己上传的聊天附件、打开页面、系统状态这些不涉及业务数据的通用工具；还有联网、使用说明、
+ * 自己的出错记录（diagnostics.errors 对非超级管理员只给本人的）。清单按它，外壳的内部调用（tools.ts）也按它拦。
+ */
+const financeOnlyToolPrefixes = ['finance.', 'page.', 'chat.', 'attachments.', 'ui.'];
+const financeOnlyTools = ['system.status', 'system.check', 'web.search', 'web.read', 'guide.read', 'diagnostics.errors'];
+export function financeOnlyToolAllowed(name: string) {
+  return financeOnlyTools.includes(name) || financeOnlyToolPrefixes.some((p) => name.startsWith(p));
+}
 const kindOf = (risk: string): ToolKind => (risk === 'workflow' ? 'workflow' : risk === 'read' ? 'read' : 'business');
 
 /**
@@ -237,7 +247,7 @@ export class AssistantToolRegistry {
     return this.view();
   }
   async dispatch(name: string, args: unknown, actor: Actor, handlers: ToolHandlers, context?: DispatchContext) {
-    // 参数只在这里按工具的结构校验一次：执行函数拿到的是校验过的（tools/define.ts）
+    // 参数只在这里按工具的结构校验一次：执行函数拿到的是校验过的（基础 toolKit 的写法）
     const t = this.assertAvailable(name),
       call = t.check(args);
     const supplied = context;

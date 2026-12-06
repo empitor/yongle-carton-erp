@@ -1,5 +1,6 @@
 // 只管：把各处的工具定义按固定顺序拼成工具目录。顺序决定注册表视图和系统提示词里工具的先后，新工具加在末尾。
-import { financeReadTools } from '../../finance/shared/index.js';
+// 业务模块的工具经各自出口的插座值（<模块>ForAssistant）拿来，助手自己的在 tools/ 等处。
+import { financeForAssistant } from '../../finance/server/index.js';
 import { promptTools } from './prompt-edit.js';
 import { extraToolDefinitions } from './extra-tools.js';
 import { arrivalTools } from './tools/arrivals.js';
@@ -26,10 +27,11 @@ import { diagnosticsTools } from './tools/diagnostics.js';
 import { sourceTools } from './tools/source.js';
 import { webTools } from './tools/web.js';
 import { memoryTools } from './tools/memory.js';
-import type { ToolDefinition } from './tools/define.js';
+import type { ToolDefinition } from './tools/context.js';
 
 const order: string[] = [
-  ...financeReadTools,
+  'finance.summary', 'finance.monthly', 'finance.receivables', 'finance.payables',
+  'finance.ledger', 'finance.reports', 'finance.invoices', 'finance.cash',
   'marks.list', 'inbox.list', 'inbox.set_status', 'documents.templates', 'flow.daily',
   'documents.preview', 'documents.status', 'documents.export', 'delivery.plan', 'production.plan',
   'order_batch.draft', 'order_batch.list', 'order_batch.get', 'order_batch.schedule', 'order_batch.receive',
@@ -62,6 +64,7 @@ const order: string[] = [
   'inbox.create_order',
 ];
 const all: ToolDefinition[] = [
+  ...financeForAssistant.tools,
   ...overviewTools,
   ...documentInboxTools,
   ...flowDocTools,

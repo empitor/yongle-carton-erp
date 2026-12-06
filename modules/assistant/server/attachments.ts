@@ -7,7 +7,7 @@ import type { Actor } from '../../core/server/index.js';
 import {
   AppError, count, exists, inSavepoint, many, one, parseStoredJson, requireSignedIn,
 } from '../../core/server/index.js';
-import { attachmentKinds, attachmentLimitMb, attachmentLimits } from '../../core/shared/index.js';
+import { attachmentKinds, attachmentLimitMb, attachmentLimits, attachmentSizeMessage } from '../shared/index.js';
 import type { AssistantAttachment } from '../shared/index.js';
 import { validateAttachment } from '../../core/server/index.js';
 /**
@@ -133,7 +133,7 @@ export class AssistantAttachments {
     const actor = this.owner(thread, who),
       epoch = this.threadDocument(thread);
     z.uuid().parse(uploadId);
-    const metadata = await validateAttachment(bytes, name),
+    const metadata = await validateAttachment(bytes, name, { maxBytes: attachmentLimits.fileBytes, message: attachmentSizeMessage }),
       sha = createHash('sha256').update(bytes).digest('hex');
     const live = recheck ? recheck() : who;
     if (live?.id !== actor.id) throw new AppError('登录身份已变化，附件未保存。', 403);
@@ -232,6 +232,15 @@ export class AssistantAttachments {
     if (createHash('sha256').update(bytes).digest('hex') !== r.sha256)
       throw new AppError('附件完整性校验失败。', 409);
     return { meta: this.descriptor(r), bytes };
+  }
+  /**
+   * 这一轮能用的附件里读一份原件（流程类工具的 conversation.open）：只有一份时可以不说编号；
+   * 找到了才核对身份（check：这一轮的身份核对）。
+   */
+  pick(files: readonly AssistantAttachment[], attachmentId: string | undefined, check: () => Actor) {
+    const file = attachmentId ? files.find((f) => f.id === attachmentId) : files.length === 1 ? files[0] : undefined;
+    if (!file) throw new AppError('请说明是当前会话里的哪一份附件。');
+    return this.file(file.id, check());
   }
   info(id: string, actor: Actor | null | undefined) {
     return this.descriptor(this.row(id, actor));

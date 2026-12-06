@@ -10,9 +10,11 @@ import {
   deliverableOrder, displayOrderStatuses, salesSearch, salesForAssistant,
 } from '../../../sales/shared/index.js';
 import { flowForAssistant, type FlowKind } from '../../../flow/shared/index.js';
-import { MONTHS_MAX, fieldList, isFields, positive, type Fields, type ToolContext } from './context.js';
+import { fieldList, isFields, type Fields, type ToolContext } from './context.js';
 import { stockKindOf } from '../../shared/index.js';
 import { recordRows, type Module, type ModuleRows } from './modules.js';
+import { toolKit } from '../../../core/server/index.js';
+const { MONTHS_MAX, positive } = toolKit;
 
 /** 状态叫法最多几个字（按单号、名称、规格找的字和列表筛选同一个上限 SEARCH_MAX_LENGTH） */
 const STATUS_MAX_CHARS = 40;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { attachmentAccept, attachmentLimitMb, attachmentLimits, attachmentSizeMessage, errorMessage } from '../../core/shared/index';
-import { attachmentSlots, type AttachmentSlot } from './attachment-slots';
+import { attachmentLimitMb, attachmentLimits, attachmentSizeMessage } from '../shared/index';
+import { errorMessage } from '../../core/shared/index';
+import { attachmentAccept, attachmentSlots, type AttachmentSlot } from './attachment-slots';
 import { readAuthState } from '../../core/web/index';
 import { cancelAttachmentUpload, deleteAttachment, uploadAttachment } from './assistant-api';
 import type { ChatAttachment } from './assistant-types';

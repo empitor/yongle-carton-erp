@@ -5,8 +5,9 @@ import type { Actor } from '../../../core/server/index.js';
 import { problemCategories, readRecentProblems } from '../../../core/server/index.js';
 import { superAdminAccount } from '../../../core/shared/index.js';
 import { readRunLog, searchRunLog } from '../../../system/server/index.js';
-import { paging, SHORT_TEXT_CHARS, timeText as time, type ToolContext } from './context.js';
-import { readTool } from './define.js';
+import { type ToolContext, readTool } from './context.js';
+import { toolKit } from '../../../core/server/index.js';
+const { paging, SHORT_TEXT_CHARS, timeText: time } = toolKit;
 
 /** 要找的字最多几个字；不按字找时默认给最后几行 */
 const TEXT_MAX_CHARS = 200;

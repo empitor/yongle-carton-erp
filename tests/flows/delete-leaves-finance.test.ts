@@ -35,9 +35,9 @@ test('不加载财务模块也能删已入库的到货单', () => {
 test('删除财务已经记过事件的送货单：财务的表一行都不变，补扫以后才标成来源已删除', async () => {
   // 第一条要在没加载财务时跑，财务的准备代码放到这里才加载
   const { maker, newSettings, physical, deliveryDoc } = await import('../finance/finance-fixture.js');
-  const readFinanceTool = (await import('../../modules/finance/server/index.js')).financeForAssistant.readTool;
+  const { readFinance } = await import('../../modules/finance/tests/sockets/finance-for-assistant-read.js');
   const s = new Store(':memory:');
-  const sync = () => readFinanceTool(s, maker, 'finance.summary', {}, { record: () => {} });
+  const sync = () => readFinance(s, maker, 'finance.summary');
   try {
     newSettings(s);
     physical(s, 1, 'delivery', '2026-01-20', deliveryDoc('1'));

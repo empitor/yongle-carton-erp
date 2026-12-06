@@ -6,9 +6,8 @@
 import { randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
 import { AppError, failureMessage } from '../../../core/server/index.js';
-import type { ToolPlan } from '../plan-rules.js';
+import type { CheckedCall } from '../tools/context.js';
 import type { ToolHandlers, ToolKind } from '../tool-registry.js';
-import type { CheckedCall } from '../tools/define.js';
 import { commandLabel } from '../command-directory.js';
 import { unwrapCommand, usageHint } from './command-tools.js';
 import { allowedUrl, noteSearchResult } from './external-content.js';
@@ -16,7 +15,7 @@ import type { ChatRun, ChatServices, ModelReply, ToolCall } from './run-state.js
 import { saveTurn } from './session-history.js';
 import { capToolResult, pageHint } from './tool-result-cap.js';
 import { plainExactValues } from './result-prices.js';
-import { workflowWrite, type WorkflowCard } from './workflow-cards.js';
+import { workflowWrite } from './workflow-cards.js';
 import { selfBoundedResults } from '../tools/web.js';
 import { noteSources, stepLabel } from './turn-trail.js';
 import { WORKFLOW_DIRECT } from './workflow-direct.js';
@@ -24,6 +23,9 @@ import { moduleSchema } from '../tools/modules.js';
 import { observeForPage } from '../tools/page-record.js';
 import { field, firstText, listField } from './result-fields.js';
 import { planCard } from '../json-view.js';
+import type { toolKit } from '../../../core/server/index.js';
+type ToolPlan = toolKit.ToolPlan;
+type PlannedCard = toolKit.PlannedCard;
 
 /** 确认卡片出了以后多久不点就过期：15 分钟（和导入预览的有效期一样长） */
 export const CARD_TTL_MS = 900_000;
@@ -69,8 +71,11 @@ async function proposeCard(svc: ChatServices, run: ChatRun, plan: ToolPlan, stam
   };
 }
 
-/** 流程类卡片（workflow-cards.ts 给的内容，args 是确认时原样执行的参数）变成存下来的方案 */
-const cardPlan = (tool: string, card: WorkflowCard & { args: Record<string, unknown> }): ToolPlan => ({
+/** 新加的流程类工具两张表都没登记、登记了定义上却没有对应的卡片或执行：不执行（测试也会拦） */
+const unregistered = () => new AppError('这个工具还没有登记是不是写入，不能执行。', 403, 'unknown-tool');
+
+/** 流程类卡片（工具定义上的 card 给的内容，args 是确认时原样执行的参数）变成存下来的方案 */
+const cardPlan = (tool: string, card: PlannedCard): ToolPlan => ({
   tool,
   args: card.args,
   label: card.label,
@@ -152,14 +157,18 @@ function handlers(svc: ChatServices, run: ChatRun, signal: AbortSignal): ToolHan
   };
   return {
     business: planned,
+    // 名单只定走哪条（出卡片还是直接执行），卡片和执行都在工具定义上（call.card、call.run）
     workflow: async (name, call) => {
       const write = workflowWrite(name, call.args, svc, workflow);
       if (write && 'planned' in write) return planned(name, call);
-      if (write) return proposeCard(svc, run, cardPlan(name, await write.card(svc, workflow, call)), null);
+      const ctx = svc.tools.inConversation(svc, workflow);
+      if (write) {
+        if (!call.card) throw unregistered();
+        return proposeCard(svc, run, cardPlan(name, await call.card(ctx)), null);
+      }
       const direct = Object.hasOwn(WORKFLOW_DIRECT, name) ? WORKFLOW_DIRECT[name] : undefined;
-      // 新加的流程类工具两张表都没登记：不执行（测试也会拦）
-      if (!direct) throw new AppError('这个工具还没有登记是不是写入，不能执行。', 403, 'unknown-tool');
-      const result = await direct.run(svc, workflow, call, name);
+      if (!direct || !call.run) throw unregistered();
+      const result = await call.run(ctx);
       noteDirectResult(run, name, typeof direct.does === 'function' ? direct.does(result) : direct.does, result);
       return result;
     },

@@ -6,8 +6,9 @@ import type { Actor, Store } from '../../../core/server/index.js';
 import { canEnterSuperMode, many, requirePermission } from '../../../core/server/index.js';
 import type { AiSettingsManager } from '../../../ai/server/index.js';
 import { BUSINESS_TIME_ZONE, DAY_MS, errorMessage } from '../../../core/shared/index.js';
-import { REASON_CHARS, clip, paging, uuid, type ToolContext } from './context.js';
-import { readTool } from './define.js';
+import { REASON_CHARS, type ToolContext, readTool } from './context.js';
+import { toolKit } from '../../../core/server/index.js';
+const { clip, paging, uuid } = toolKit;
 
 const aiStatusSchema = z.strictObject({ workspaceId: uuid.optional(), ...paging });
 

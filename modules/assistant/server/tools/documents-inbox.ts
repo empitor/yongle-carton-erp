@@ -1,4 +1,4 @@
-// 助手工具：唛头参考、收件箱（含从收件新建订单）、单据模板和单据预览、导出进度和最近的导出（documents.export 的执行在 chat/workflow-cards.ts 和 workflow-direct.ts）。
+// 助手工具：唛头参考、收件箱（含从收件新建订单）、单据模板和单据预览、导出单据（documents.export）、导出进度和最近的导出。
 import { MarkService } from '../../../sales/server/index.js';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
@@ -7,16 +7,18 @@ import type { Actor } from '../../../core/server/index.js';
 import { canEnterSuperMode } from '../../../core/server/index.js';
 import { BusinessDocuments, listExports } from '../../../documents/server/index.js';
 import { DocumentTemplateSettings } from '../../../documents/server/index.js';
-import type { ToolPlan } from '../plan-rules.js';
-import { inboxService, paging, uuid, positive, type ToolContext } from './context.js';
+import { inboxService, type ToolContext, planTool, readTool, workflowTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
-import { planTool, readTool, toolSpec } from './define.js';
 import { rehearse } from '../../../core/server/index.js';
 import { dateSchema, quantityText } from '../../../core/shared/index.js';
 import { documentExportSchema, documentKinds } from '../../../documents/shared/index.js';
 import { inboxChannels, inboxStatuses } from '../../../inbox/shared/index.js';
 import { MAX_SCHEDULE_ENTRIES } from '../../../operations/shared/index.js';
-import { INBOX_TEXT_CHARS } from '../chat/workflow-args.js';
+import { INBOX_TEXT_CHARS, exportArgs, mergedIds } from '../chat/workflow-args.js';
+import { field } from '../chat/result-fields.js';
+import { toolKit } from '../../../core/server/index.js';
+const { paging, uuid, positive } = toolKit;
+type ToolPlan = toolKit.ToolPlan;
 
 const exportsSchema = z.strictObject({ ...paging });
 /** 收件箱列表：一次默认几条、最多几条（文字只给前 INBOX_TEXT_CHARS 个字，和卡片上一样） */
@@ -47,26 +49,91 @@ const inboxOrderArgs = z.strictObject({
   inboxId: positive,
   input: z.strictObject({ expectedVersion: positive, requestId: uuid, order }),
 });
-/** documents.export：卡片和直接导出按 argsOf 取校验过的参数（chat/workflow-cards.ts、workflow-direct.ts） */
-export const documentsExport = toolSpec({
-  name: 'documents.export',
-  risk: 'workflow',
-  description:
-    '导出订货单或送货单：要出文件时用，先查最新 version。采购传 markOrdered=true，交付后标为已订货，不要另改采购单状态；送货单传 markShipped=true，交付后出库扣库存。同一供应商几张采购单合一份：先 order_batch.draft，再传 purchases，schedule 的 row 用 draft 行号，日期只写用户说的。重试沿用原 requestId。',
-  // 助手合并导出时到货安排按行号写（order_batch.draft 里的 row），服务端换成行键
-  schema: z
-    .strictObject({
-      ...documentExportSchema.shape,
-      schedule: z
-        .array(z.strictObject({ row: positive, quantity: quantityText, dueDate: dateSchema.nullable() }))
-        .max(MAX_SCHEDULE_ENTRIES)
-        .optional(),
-    })
-    .refine((v) => !v.markOrdered || v.kind === 'purchase', '只有采购订货单可以标记已订货')
-    .refine((v) => !v.markShipped || v.kind === 'delivery', '只有送货单可以导出出库'),
-});
+/** documents.export 的参数：助手合并导出时到货安排按行号写（order_batch.draft 里的 row），服务端换成行键 */
+const exportSchema = z
+  .strictObject({
+    ...documentExportSchema.shape,
+    schedule: z
+      .array(z.strictObject({ row: positive, quantity: quantityText, dueDate: dateSchema.nullable() }))
+      .max(MAX_SCHEDULE_ENTRIES)
+      .optional(),
+  })
+  .refine((v) => !v.markOrdered || v.kind === 'purchase', '只有采购订货单可以标记已订货')
+  .refine((v) => !v.markShipped || v.kind === 'delivery', '只有送货单可以导出出库');
 /** documents.export 校验过的参数 */
-export type ExportToolArgs = z.output<typeof documentsExport.schema>;
+export type ExportToolArgs = z.output<typeof exportSchema>;
+/** 等浏览器把导出的文件下载完、交回执：最多等这么多次，每次隔这么久 */
+const DELIVERY_POLLS = 60;
+const DELIVERY_POLL_MS = 100;
+
+/**
+ * 导出订货单、送货单。不带“交付后标记出库/已订货”的直接导出（run）：只生成文件给浏览器下载、等它交回执，单据状态不变；
+ * 带的出确认卡片（card，哪次出由 chat/workflow-cards.ts 定），人点确认后（confirmed）只生成文件，下载完成后单据状态才改。
+ */
+const documentsExport = workflowTool(
+  {
+    name: 'documents.export',
+    description:
+      '导出订货单或送货单：要出文件时用，先查最新 version。采购传 markOrdered=true，交付后标为已订货，不要另改采购单状态；送货单传 markShipped=true，交付后出库扣库存。同一供应商几张采购单合一份：先 order_batch.draft，再传 purchases，schedule 的 row 用 draft 行号，日期只写用户说的。重试沿用原 requestId。',
+    schema: exportSchema,
+  },
+  {
+    run: async (ctx, a) => {
+      const { conversation } = ctx;
+      const documents = new BusinessDocuments(ctx.store);
+      // 导出服务的回执（单据导出模块给的样子，这里只取导出编号）
+      const file: unknown = await documents.generate(exportArgs(ctx.store, a, conversation.check()), conversation.check());
+      conversation.emit('effect', { type: 'download', file });
+      const exportId = String(field(file, 'exportId'));
+      for (let i = 0; i < DELIVERY_POLLS; i++) {
+        const status: unknown = documents.status(exportId, conversation.check());
+        if (field(status, 'completedAt')) return status;
+        await new Promise((resolve) => setTimeout(resolve, DELIVERY_POLL_MS));
+      }
+      const last: unknown = documents.status(exportId, conversation.check());
+      return last;
+    },
+    card: async (ctx, a) => {
+      const check = ctx.conversation.check;
+      const delivery = a.kind === 'delivery';
+      const ids = mergedIds(a);
+      // 先按模板排一遍版（只看不落库）：排不下、单据不对的现在就把原因交给模型，不出一张确认了也办不成的卡片
+      const template = a.templateId ? { templateId: a.templateId } : {};
+      await new BusinessDocuments(ctx.store).previewFile(
+        delivery
+          ? { kind: 'delivery', id: a.id, shipping: true, ...template }
+          : { kind: 'purchase', purchaseIds: ids, schedule: field(exportArgs(ctx.store, a, check()), 'schedule'), ...template },
+        check(),
+      );
+      // 动的是哪张、每行多少：和业务类卡片同一份写法；出库的在回滚点里按文件交付后同一个出库函数试一遍，写明库存从多少变成多少
+      const actor = check();
+      const cards = delivery
+        ? [ctx.tools.recordCard('delivery', a.id, actor, () => ctx.flow.shipDelivery(a.id, a.expectedVersion, actor))]
+        : ids.map((id) => ctx.tools.recordCard('purchases', id, actor));
+      const titles = cards.map((c) => c.title);
+      return {
+        label: (delivery ? '导出送货单并出库：' : '导出订货单并标记已订货：') + titles.join('、'),
+        summary: [
+          { label: delivery ? '送货单' : '采购单', value: titles.join('、') },
+          { label: '文件下载完成后', value: delivery ? '送货单出库，扣成品库存' : '采购单标记为已订货（待到货）' },
+          ...cards.flatMap((c) => c.lines.map((l) => (cards.length > 1 ? { label: c.title + ' ' + l.label, value: l.value } : l))),
+          ...(a.schedule ?? []).map((s) => ({
+            label: '到货安排 第 ' + s.row + ' 行',
+            value: s.quantity + (s.dueDate ? '，' + s.dueDate : ''),
+          })),
+        ],
+      };
+    },
+    // 生成文件交给浏览器下载；下载完成后浏览器按和人工一样的接口交回执，单据状态那时才改。存下来的参数按命令的结构读回
+    confirmed: async (ctx, stored) => {
+      const a = exportSchema.parse(stored);
+      const check = ctx.conversation.check;
+      // 导出服务的回执（单据导出模块给的样子，这里只取导出编号）
+      const file: unknown = await new BusinessDocuments(ctx.store).generate(exportArgs(ctx.store, a, check()), check());
+      return { file, exportId: field(file, 'exportId'), message: '文件已生成，等浏览器下载完成后单据状态才会改。' };
+    },
+  },
+);
 
 export const documentInboxTools = [
   readTool({ name: 'marks.list', description: '查产品下挂的参考唛头：要看产品有哪些唛头时用。', schema: z.strictObject({ productId: positive }) }, (ctx, v, who) => {

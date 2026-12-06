@@ -8,9 +8,11 @@ import { operationsForAssistant, summarizeMovements } from '../../../operations/
 import { sumMoney } from '../../../operations/shared/index.js';
 import { FINISHED_UNIT, quantityString } from '../../../core/shared/index.js';
 import { effectiveOrder } from '../../../sales/shared/index.js';
-import { positive, type ToolContext } from './context.js';
+import type { ToolContext } from './context.js';
 import type { Module, ModuleRows } from './modules.js';
 import type { MatchedRows, RecordFilters } from './records-filter.js';
+import { toolKit } from '../../../core/server/index.js';
+const { positive } = toolKit;
 
 /** 向上取整：先加上“每张产出数 - 1” */
 const ROUND_UP = 1n;

@@ -8,8 +8,10 @@ import { dateSchema } from '../../../core/shared/index.js';
 import { flowForAssistant, documentInfoSchema, flowDocNames, flowScheduleSchema } from '../../../flow/shared/index.js';
 import { operationsForAssistant } from '../../../operations/shared/index.js';
 import { flowActions, documentCorrections } from '../../../flow/server/index.js';
-import type { ToolPlan } from '../plan-rules.js';
-import { positive, type ToolContext } from './context.js';
+import type { ToolContext } from './context.js';
+import { toolKit } from '../../../core/server/index.js';
+const { positive } = toolKit;
+type ToolPlan = toolKit.ToolPlan;
 
 /** 取消、冲销的原因最多几个字和页面取消、撤销同一个上限（UNDO_REASON_MAX_LENGTH） */
 export const reasonSchema = z.strictObject({ id: positive, reason: z.string().trim().min(1).max(flowForAssistant.UNDO_REASON_MAX_LENGTH) });

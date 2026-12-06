@@ -4,7 +4,7 @@
 // 新加、原地改写、删掉的流水都算进去（数据管理改已出库的单据会改写或删掉原来的流水）。
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { AppError, rehearse, registries, type Store } from '../../../core/server/index.js';
-import { type ToolContext } from './context.js';
+import type { ToolContext } from './context.js';
 import { isRecord } from '../../../core/shared/index.js';
 import { flowEntityPrefix } from '../../../operations/shared/index.js';
 

@@ -1,4 +1,4 @@
-// 助手工具：工作台概览（overview.get）、打开页面（ui.open）。财务只读工具在 tools.ts 的 read() 里直接转给财务模块。
+// 助手工具：工作台概览（overview.get）、打开页面（ui.open）。财务只读工具归财务，经插座 financeForAssistant 进工具目录。
 import { z } from 'zod';
 import { requirePermission, requireSuperAdminAccount, storedData } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
@@ -11,29 +11,15 @@ import '../../../ai/shared/index.js';
 import '../../../import/shared/index.js';
 import '../../../inbox/shared/index.js';
 import '../../../system/shared/index.js';
-import { MONTHS_MAX, positive } from './context.js';
+import { readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
-import { readTool, toolSpec } from './define.js';
 import { moduleSchema } from './modules.js';
-import { financeReadQuery, financeReadTools, financeToolDescriptions } from '../../../finance/shared/index.js';
+import { toolKit } from '../../../core/server/index.js';
+const { MONTHS_MAX, positive } = toolKit;
 
-/** 每个财务查询真正用到的参数（modules/finance/server/assistant.ts 的 readFinanceRaw），模型只看到这几项；写法照 financeReadQuery */
-const financeParams: Record<(typeof financeReadTools)[number], { [K in keyof typeof financeReadQuery.shape]?: true }> = {
-  'finance.summary': { date: true, limit: true },
-  'finance.monthly': { period: true, date: true },
-  'finance.receivables': { partyId: true, date: true, page: true, limit: true },
-  'finance.payables': { partyId: true, date: true, page: true, limit: true },
-  'finance.ledger': { period: true, account: true, page: true, limit: true },
-  'finance.reports': { kind: true, period: true, limit: true },
-  'finance.invoices': { period: true, page: true, limit: true },
-  'finance.cash': { date: true, page: true, limit: true },
-};
 /** 概览看最近几个自然月 */
 const months = z.number().int().min(1).max(MONTHS_MAX);
 export const overviewTools = [
-  ...financeReadTools.map((name) =>
-    toolSpec({ name, risk: 'read', description: financeToolDescriptions[name], schema: financeReadQuery.pick(financeParams[name]) }),
-  ),
   readTool(
     {
       name: 'ui.open',

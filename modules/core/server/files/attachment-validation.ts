@@ -2,10 +2,10 @@ import { extname } from 'node:path';
 import { AppError, unsupportedFile } from '../http/errors.js';
 import { imageSize, isImageExtension } from './image-size.js';
 import { validateOffice } from './office-validation.js';
-import { attachmentLimits, attachmentSizeMessage, type UploadedAttachmentCheck } from '../../shared/index.js';
 
 /*
- * 助手附件上传、外发前的安全检查：名字、类型、大小，再按种类看内容（图片文件头和解码、文本编码、PDF 脚本、Office 宏）。
+ * 上传、外发前的文件安全检查：名字、类型、大小，再按种类看内容（图片文件头和解码、文本编码、PDF 脚本、Office 宏）。
+ * 大小上限和超限时的那句话由用的一方给（各自的上限各自定）。
  * 新版 Office 的检查在 office-validation.ts，图片文件头在 image-size.ts。
  */
 
@@ -34,7 +34,16 @@ const PDF = { start: '%PDF-', end: '%%EOF', tailBytes: 2048 };
 /** 老版 Office（doc、xls）的复合文档：最小大小和 8 字节签名 */
 const OLE = { minBytes: 512, signature: 'd0cf11e0a1b11ae1' };
 
-type AttachmentCheck = UploadedAttachmentCheck;
+/** 检查的结果：类型、种类（图片、PDF、Office、文本）、交给模型的方式（图片、上传成文件、文字内联）；图片另带宽高 */
+type AttachmentCheck = {
+  mime: string;
+  kind: 'image' | 'pdf' | 'office' | 'text';
+  transfer: 'image' | 'file' | 'text';
+  width?: number;
+  height?: number;
+};
+/** 单份文件的大小上限（字节）和超限、空文件时的那句话 */
+type SizeLimit = { maxBytes: number; message: string };
 
 function attachmentText(bytes: Buffer) {
   try {
@@ -124,14 +133,14 @@ function checkLegacyOffice(bytes: Buffer, ext: string) {
     throw unsupportedFile('传统Office文件内容与扩展名不符。');
 }
 
-/** 附件的安全检查；loadDecoder 取得图片的解码函数（默认加载原生图片库） */
+/** 文件的安全检查；size 是用的一方的大小上限，loadDecoder 取得图片的解码函数（默认加载原生图片库） */
 export async function validateAttachment(
   bytes: Buffer,
   name: string,
+  size: SizeLimit,
   loadDecoder: DecoderLoader = canvasDecoder,
 ): Promise<AttachmentCheck> {
-  if (!bytes.length || bytes.length > attachmentLimits.fileBytes)
-    throw new AppError(attachmentSizeMessage, 413);
+  if (!bytes.length || bytes.length > size.maxBytes) throw new AppError(size.message, 413);
   checkName(name);
   const ext = extname(name).slice(1).toLowerCase();
   const mime = mimeTypes.get(ext);

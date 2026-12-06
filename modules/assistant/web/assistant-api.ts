@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { inventoryPolicyBody, type AssistantApi, type JsonView } from '../shared/index';
+import { attachmentKinds, attachmentTransfers, inventoryPolicyBody, type AssistantApi, type JsonView } from '../shared/index';
 import type { ReadAloudRequest } from '../shared/index';
-import { attachmentKinds, attachmentTransfers, isRecord } from '../../core/shared/index';
+import { isRecord } from '../../core/shared/index';
 import { call, readAuthState, request, throwIfFailed, uploadFile } from '../../core/web/index';
 import { attachmentUrl } from './attachment-slots';
 import type { ChatAttachment } from './assistant-types';

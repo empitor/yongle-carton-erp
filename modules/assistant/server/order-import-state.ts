@@ -1,7 +1,7 @@
 // 会话里的订单导入任务：任务记录的存取、对外视图、选中当前任务、通知页面、读回最新识别结果。
 import { z } from 'zod';
 import type { Store } from '../../core/server/index.js';
-import type { Actor } from '../../core/server/index.js';
+import type { Actor, toolKit } from '../../core/server/index.js';
 import type { ImportManager } from '../../import/server/index.js';
 import type { ImportExecutionService } from '../../import/server/index.js';
 import type { AssistantAttachments } from './attachments.js';
@@ -70,18 +70,16 @@ export type TaskState = (typeof taskStates)[number];
 export type WorkflowState = z.output<typeof storedWorkflow>;
 const workflowRow = z.object({ workflow: z.string().nullable() });
 
-export type WorkflowContext = {
+/**
+ * 流程类工具这一轮的会话：基础 toolKit 的 ToolConversation（会话、请求、附件、读附件、身份核对、中止、推给页面），
+ * 附件是助手的完整样子；另加订单导入要的几样：这次正式导入的几份工作区、页面上正在看的工作区、谁、模型用量。
+ */
+export type WorkflowContext = Omit<toolKit.ToolConversation, 'files'> & {
   batchWorkspaceIds?: string[];
   sourceWorkspaceId?: string;
-  threadId: string;
   actor: Actor;
-  requestId: string;
   files: AssistantAttachment[];
-  check: () => Actor;
-  consumeModel?: () => void;
   onUsage?: (usage: ProviderTokenUsage) => void;
-  signal: AbortSignal;
-  emit: (event: string, data: unknown) => void;
 };
 
 /**

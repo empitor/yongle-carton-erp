@@ -40,7 +40,7 @@ import * as finance from '../../modules/finance/server/base/stored-values.js';
 import { flowSourceKinds } from '../../modules/flow/server/documents/sources.js';
 import { stockMovementActions } from '../../modules/operations/server/ledger/ledger.js';
 import { flowKinds } from '../../modules/flow/shared/index.js';
-import { attachmentKinds } from '../../modules/core/shared/assistant-attachments.js';
+import { attachmentKinds } from '../../modules/assistant/shared/assistant-attachments.js';
 import { auditSources } from '../../modules/core/shared/audit-sources.js';
 import { orderSchema, orderTaxModes, productSchema, salesForDataManagement } from '../../modules/sales/shared/index.js';
 import { FINISHED_UNIT, RAW_UNIT } from '../../modules/core/shared/units.js';

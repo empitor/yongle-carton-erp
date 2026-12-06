@@ -9,8 +9,8 @@ import { randomUUID } from 'node:crypto';
 import { mergeSearchResults, webTools, WEB_READ_CHUNK, WEB_SEARCH } from '../server/tools/web.js';
 import { allowedUrl, noteSearchResult } from '../server/chat/external-content.js';
 import { field } from '../server/chat/result-fields.js';
-import type { ReadExtra, ToolContext } from '../server/tools/context.js';
-import { type Actor, Store } from '../../core/server/index.js';
+import type { ToolContext } from '../server/tools/context.js';
+import { type Actor, Store, type toolKit } from '../../core/server/index.js';
 import type { AiSettingsManager } from '../../ai/server/index.js';
 import { assistantFixture, toolServices } from '../../../tests/support/assistant-fixture.js';
 import { fakeAiSettings, toolResultSent } from '../../../tests/support/fake-deepseek.js';
@@ -48,7 +48,7 @@ const cashier = pageActor({ id: 'web-cashier', name: '虚构出纳乙', permissi
 const searched = z.looseObject({ 结果: z.array(z.looseObject({ 标题: z.string(), 摘要: z.string() })), 截掉了: z.string(), 说明: z.string() });
 const readPage = z.looseObject({ 正文: z.string() });
 /** 直接调联网工具的定义（不经外壳：外壳本身就是 ctx.tools，这里一碰就报错） */
-function readWeb(name: string, ctx: ToolContext, raw: unknown, who: Actor | null, extra: ReadExtra) {
+function readWeb(name: string, ctx: ToolContext, raw: unknown, who: Actor | null, extra: toolKit.ReadExtra) {
   const read = webTools.find((t) => t.name === name)?.check(raw).read;
   if (!read) throw new Error('没有这个联网工具：' + name);
   return read(ctx, who, extra);

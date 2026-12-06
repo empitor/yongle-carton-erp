@@ -1,5 +1,6 @@
+// 交给助手的读财务工具的名字、说明、参数和给模型看的叫法（工具定义在 assistant.ts，经插座 financeForAssistant 交出）。
 import { z } from 'zod';
-import { periodSchema, accountCodeSchema, reportKinds } from './finance.js';
+import { periodSchema, accountCodeSchema, reportKinds } from '../shared/index.js';
 import { dateSchema } from '../../core/shared/index.js';
 
 export const financeReadTools = [
@@ -67,3 +68,14 @@ export const financeReadQuery = z.strictObject({
   limit: z.number().int().min(1).max(READ_LIMIT_MAX).default(READ_LIMIT),
   kind: z.enum(reportKinds).optional(),
 });
+/** 每个财务查询真正用到的参数（assistant.ts 的 readFinanceRaw），模型只看到这几项；写法照 financeReadQuery */
+export const financeParams: Record<(typeof financeReadTools)[number], { [K in keyof typeof financeReadQuery.shape]?: true }> = {
+  'finance.summary': { date: true, limit: true },
+  'finance.monthly': { period: true, date: true },
+  'finance.receivables': { partyId: true, date: true, page: true, limit: true },
+  'finance.payables': { partyId: true, date: true, page: true, limit: true },
+  'finance.ledger': { period: true, account: true, page: true, limit: true },
+  'finance.reports': { kind: true, period: true, limit: true },
+  'finance.invoices': { period: true, page: true, limit: true },
+  'finance.cash': { date: true, page: true, limit: true },
+};

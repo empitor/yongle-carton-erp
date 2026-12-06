@@ -15,12 +15,13 @@ import { purchaseSchema, operationsForAssistant, stockItemSchema, supplierSchema
 import { flowInput } from '../../../flow/shared/index.js';
 import { legacyCents } from '../../../core/shared/index.js';
 import { productPricePatch } from '../../../sales/shared/index.js';
-import type { ToolPlan } from '../plan-rules.js';
-import { fieldList, isFields, positive, type Fields, type ToolContext } from './context.js';
-import { planTool } from './define.js';
+import { fieldList, isFields, type Fields, type ToolContext, planTool } from './context.js';
 import { rehearse } from '../../../core/server/index.js';
 import { flowKindOfModule, moduleName, stockKindOf } from '../../shared/index.js';
 import { moduleSchema, type Module, type ModuleRecord, recordRow, recordVersion } from './modules.js';
+import { toolKit } from '../../../core/server/index.js';
+const { positive } = toolKit;
+type ToolPlan = toolKit.ToolPlan;
 
 /** 一次新建几条最多 20 条 */
 const ITEMS_MAX = 20;

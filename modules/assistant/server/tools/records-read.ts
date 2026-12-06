@@ -12,13 +12,14 @@ import { arrivalSchema, taskSchema, productionSchema, deliverySchema } from '../
 import { dataManagementTemplate } from '../../../admin/shared/index.js';
 import { monthsBefore } from '../../../core/shared/index.js';
 import { stockIdsOfParty } from '../../../operations/server/index.js';
-import { OFFSET_MAX, uuid, positive, type ToolContext } from './context.js';
+import { type ToolContext, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
-import { readTool } from './define.js';
 import { recordKindOf, stockKindOf } from '../../shared/index.js';
 import { moduleSchema, recordRow, recordLink, type Module, type ModuleRecord } from './modules.js';
 import { filterSchema, matchingRows, purchaseStatusLabels, purchaseStatusValue, recordLifecycles, type RecordFilters } from './records-filter.js';
 import { allocateSheets, allocationSchema, summarizeRecords } from './records-summary.js';
+import { toolKit } from '../../../core/server/index.js';
+const { OFFSET_MAX, uuid, positive } = toolKit;
 
 /** 一页最多几条、默认几条；一页结果最多多少字（超出的从后面去掉）。跳过的条数和别的列表工具同一个上限 */
 const PAGE_MAX = 20;

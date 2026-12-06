@@ -99,7 +99,7 @@ export const notBusiness: NotBusiness[] = [
     why: '用户定：留在基础。accounts.ts 是权限和级别的叫法，基础判权限要用',
   })),
   ...[
-    'financeOnlyAccount', 'financeOnlyApiAllowed', 'financeOnlyToolAllowed', 'financeOnlyPageAllowed',
+    'financeOnlyAccount', 'financeOnlyApiAllowed', 'financeOnlyPageAllowed',
     'financeViewer', 'superAdminAccount',
   ].map((name) => ({
     file: 'modules/core/shared/account-scope.ts',

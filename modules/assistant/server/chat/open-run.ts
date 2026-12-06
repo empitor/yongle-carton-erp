@@ -204,6 +204,7 @@ export function openRun(svc: ChatServices, args: OpenRunArgs): { replayed: Threa
     actor,
     requestId: input.requestId,
     files,
+    open: (attachmentId) => svc.attachments.pick(files, attachmentId, check),
     check,
     signal: controller.signal,
     emit,

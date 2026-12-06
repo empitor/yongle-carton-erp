@@ -8,11 +8,12 @@ import { pageHref } from '../../../core/shared/index.js';
 import { arrivalQuerySchema } from '../../../flow/shared/index.js';
 import { flowActions } from '../../../flow/server/index.js';
 import { flowForAssistant, purchaseReturnSchema, returnReversalSchema } from '../../../flow/shared/index.js';
-import type { ToolPlan } from '../plan-rules.js';
-import { idAndInput, uuid, positive, type ToolContext } from './context.js';
+import { type ToolContext, planTool, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
-import { planTool, readTool } from './define.js';
 import { rehearse } from '../../../core/server/index.js';
+import { toolKit } from '../../../core/server/index.js';
+const { idAndInput, uuid, positive } = toolKit;
+type ToolPlan = toolKit.ToolPlan;
 
 /** 撤销退货：原因的写法和页面撤销退货同一份（returnReversalSchema） */
 const reversalSchema = z.strictObject({

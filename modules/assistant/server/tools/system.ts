@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import { AppError, count as countRows, currentSchemaVersion, many, readBackupManifest, resetParticipants } from '../../../core/server/index.js';
-import { toolSpec } from './define.js';
+import { toolSpec, workflowTool } from './context.js';
 import { audit } from '../../../core/server/index.js';
 import { BusinessReset } from '../../../admin/server/index.js';
 import { negativeStock, operationsForAssistant } from '../../../operations/server/index.js';
@@ -17,15 +17,29 @@ import { createFullBackup } from '../../../core/server/index.js';
 import { APP_VERSION, MIB, UNITS_PER_QUANTITY } from '../../../core/shared/index.js';
 
 const resetPreviewSchema = z.strictObject({ scope: z.enum(businessResetScope) });
-/** 备份出确认卡片（chat/workflow-cards.ts） */
-export const backupTool = toolSpec({
-  name: 'system.backup',
-  description:
-    '马上做一次完整备份：用户要求才做，和每日自动备份内容一样。恢复备份助手做不了，告诉用户停机后运行 npm run restore。',
-  risk: 'workflow',
-  schema: z.strictObject({}),
-});
-// 执行在 extra-tools.ts（AssistantExtraTools 的 read、call）
+/** 备份出确认卡片：每次多出一份完整备份，手动做的不会自动清理；人点确认后用 AssistantExtraTools（extra-tools.ts）备份 */
+const backupTool = workflowTool(
+  {
+    name: 'system.backup',
+    description:
+      '马上做一次完整备份：用户要求才做，和每日自动备份内容一样。恢复备份助手做不了，告诉用户停机后运行 npm run restore。',
+    schema: z.strictObject({}),
+  },
+  {
+    card: (ctx) => {
+      ctx.conversation.check();
+      return {
+        label: '马上做一次完整备份',
+        summary: [
+          { label: '会多出', value: '一份完整备份：整个数据目录（业务库、附件、识别文件、设置），和每日自动备份内容一样' },
+          { label: '放在', value: '备份目录；手动做的不会自动清理，多了要自己删' },
+        ],
+      };
+    },
+    confirmed: (ctx) => systemBackup(ctx.own.extras, ctx.conversation),
+  },
+);
+// 只读的三个执行在 extra-tools.ts（AssistantExtraTools 的 read）
 export const systemTools = [
   toolSpec({
     name: 'system.status',

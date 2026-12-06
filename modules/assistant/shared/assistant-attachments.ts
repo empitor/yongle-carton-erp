@@ -1,4 +1,4 @@
-import { MIB } from './measures.js';
+import { MIB } from '../../core/shared/index.js';
 
 /** 助手附件的大小上限（MB）：单个文件、一条消息合计、每个账号合计、全部合计（提示里的数字也从这里拼） */
 export const attachmentLimitMb = { file: 10, message: 30, user: 200, total: 1024 };
@@ -12,16 +12,7 @@ export const attachmentLimits = {
 };
 /** 单份附件太大或是空的：服务端拒收、页面选文件时都说这一句 */
 export const attachmentSizeMessage = '每份附件须大于0且不超过' + attachmentLimitMb.file + 'MB。';
-export const attachmentAccept = '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt';
 /** 助手附件的种类（assistant_attachments.kind）能存的全部值，和建表里的 CHECK 一致（tests/checks/schema-constraints.test.ts 比对） */
 export const attachmentKinds = ['image', 'pdf', 'office', 'text'] as const;
 /** 附件交给模型的方式：图片、上传成文件、文字内联 */
 export const attachmentTransfers = ['image', 'file', 'text'] as const;
-/** 基础层文件安全校验返回的结果形态（不含助手会话字段） */
-export type UploadedAttachmentCheck = {
-  mime: string;
-  kind: (typeof attachmentKinds)[number];
-  transfer: (typeof attachmentTransfers)[number];
-  width?: number;
-  height?: number;
-};

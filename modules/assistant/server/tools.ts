@@ -1,19 +1,19 @@
 // 只管：AssistantTools 外壳——按工具名把读取、生成方案、执行、方案绑定的版本交给工具定义里的执行函数（tool-catalog.ts 拼好的目录，
-// 写法见 tools/define.ts）。
+// 写法见基础的 toolKit，助手这边绑好上下文的在 tools/context.ts）；流程类工具的上下文也在这里拼。
 import type { Store } from '../../core/server/index.js';
 import type { Actor } from '../../core/server/index.js';
 import { requirePermission } from '../../core/server/index.js';
 import { OperationsService } from '../../operations/server/index.js';
 import { FlowService } from '../../flow/server/index.js';
 import { AppError } from '../../core/server/index.js';
-import { financeForAssistant } from '../../finance/server/index.js';
-import { financeForModel } from '../../finance/shared/index.js';
-import { financeOnlyAccount, financeOnlyToolAllowed } from '../../core/shared/index.js';
-import { localOnlyMessage, localOnlyPlan, type ToolPlan } from './plan-rules.js';
+import { financeOnlyAccount } from '../../core/shared/index.js';
+import { financeOnlyToolAllowed } from './tool-registry.js';
+import { localOnlyMessage, localOnlyPlan } from './plan-rules.js';
 import { planStamp } from './card-stamp.js';
-import type { ReadExtra, ToolContext, ToolServices } from './tools/context.js';
+import type { ToolContext, ToolServices, CheckedCall, WorkflowToolContext } from './tools/context.js';
+import type { WorkflowContext } from './order-import-state.js';
+import type { ChatServices } from './chat/run-state.js';
 import { requireSignedIn } from '../../core/server/index.js';
-import type { CheckedCall } from './tools/define.js';
 import { recordLink, type Module } from './tools/modules.js';
 import { moduleOfPageRecord, snapshotForModel } from './tools/page-record.js';
 import type { recordKinds } from '../../flow/shared/index.js';
@@ -22,6 +22,9 @@ import { recordCard, withCard } from './tools/card-summary.js';
 import { withInventoryPolicy } from './tools/records-lifecycle.js';
 import { toolDefinitions } from './tool-catalog.js';
 import { field } from './chat/result-fields.js';
+import type { toolKit } from '../../core/server/index.js';
+type ReadExtra = toolKit.ReadExtra;
+type ToolPlan = toolKit.ToolPlan;
 
 const definitions = new Map(toolDefinitions.map((t) => [t.name, t]));
 type Who = Actor | null | undefined;
@@ -45,6 +48,14 @@ export class AssistantTools {
   /** 流程类卡片写“动的是哪条、每行多少、库存怎么变”，和业务类卡片同一份写法（tools/card-summary.ts 的 recordCard） */
   recordCard(module: string, id: number, actor: Actor, rehearsal?: () => unknown) {
     return recordCard(this.ctx, module, id, actor, rehearsal);
+  }
+  /** 流程类工具拿到的上下文：读写工具的那份加上这一轮的会话，和对话层的部件 own（tools/context.ts 的 WorkflowToolContext） */
+  inConversation(own: ChatServices, conversation: WorkflowContext): WorkflowToolContext {
+    return { ...this.ctx, conversation, own };
+  }
+  /** 流程类卡片人点确认后的执行（工具定义上的 confirmed）；没有的是 undefined */
+  confirmed(tool: string) {
+    return definitions.get(tool)?.confirmed;
   }
   /** 执行结果那条记录在页面上的链接（自动确认时给页面带上）：结果是哪条记录的视图，按页面链接要用的几列取 */
   link(module: Module, row: unknown) {
@@ -71,18 +82,13 @@ export class AssistantTools {
   }
   /** 内部调用和直接调用（工具之间互相调、打开记录、预读上下文）：参数在这里按工具的结构校验。extra：这一轮的中止信号等，聊天里才给。 */
   read(name: string, raw: unknown, who: Who, extra?: ReadExtra): unknown {
-    if (name.startsWith('finance.')) return this.finance(name, raw, who);
     this.refuseFinanceOnly(name, who);
     return this.readWith(definitions.get(name)?.check(raw), who, extra);
   }
   /** 注册表分派来的调用：参数已经校验过（tool-registry.ts 的 dispatch） */
   readChecked(name: string, call: CheckedCall, who: Who, extra?: ReadExtra): unknown {
-    if (name.startsWith('finance.')) return this.finance(name, call.args, who);
     this.refuseFinanceOnly(name, who);
     return this.readWith(call, who, extra);
-  }
-  private finance(name: string, raw: unknown, who: Who) {
-    return financeForModel(name, financeForAssistant.readTool(this.store, who, name, raw, this.ctx.services.problems));
   }
   /**
    * 出纳这类纯财务账号只能读财务和白名单里不碰业务数据的（打开页面只能开财务页、联网、使用说明、自己的出错记录）。

@@ -2,11 +2,11 @@
 // 只能是 JSON 原样来回的值：各命令自己的结果、卡片上改之前改之后的样子这类不定形的部分写成 JsonView。
 import { z } from 'zod';
 import type { AiStatus, DeepSeekThinking } from '../../ai/shared/index.js';
-import type { attachmentKinds, attachmentTransfers } from '../../core/shared/index.js';
+import type { attachmentKinds, attachmentTransfers } from './assistant-attachments.js';
 import { assistantSpeakers } from './assistant-personas.js';
 import type { InterimSaid, TurnFacts, WebSource } from './assistant-task.js';
 
-/** 助手对话里的一份附件（种类、交给模型的方式的取值和大小上限在 modules/core/shared/assistant-attachments.ts） */
+/** 助手对话里的一份附件（种类、交给模型的方式的取值和大小上限在 assistant-attachments.ts） */
 export type AssistantAttachment = {
   id: string;
   threadId: string;

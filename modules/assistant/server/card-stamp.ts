@@ -5,8 +5,9 @@ import type { Store } from '../../core/server/index.js';
 import { operationsForAssistant } from '../../operations/server/index.js';
 import { flowReads } from '../../flow/server/index.js';
 import { isAssistantModule, recordKindOf, stockKindOf, type AssistantModule } from '../shared/index.js';
-import { type ToolPlan } from './plan-rules.js';
 import { field } from './chat/result-fields.js';
+import type { toolKit } from '../../core/server/index.js';
+type ToolPlan = toolKit.ToolPlan;
 
 const { namedVersions, numberedVersions, stockVersions } = operationsForAssistant;
 

@@ -1,9 +1,8 @@
 // 一次聊天请求的输入：用户这句话、选的附件、页面快照和当前选中的记录；
 // 或者是人在确认卡片上点了确认、拒绝之后的“接着办”（带 card，没有用户的话）。
 import { z } from 'zod';
-import { pageSnapshotSchema } from '../../shared/index.js';
+import { attachmentLimits, pageSnapshotSchema } from '../../shared/index.js';
 import { DEEPSEEK_THINKING_LEVELS } from '../../../ai/shared/index.js';
-import { attachmentLimits } from '../../../core/shared/index.js';
 import { recordKinds } from '../../../flow/shared/index.js';
 
 export const CARD_DECISIONS = ['confirmed', 'rejected'] as const;

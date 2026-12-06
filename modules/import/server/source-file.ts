@@ -2,6 +2,11 @@ import { extname } from 'node:path';
 import type { AiSettingsManager, ChatMessage, ChatPart } from '../../ai/server/index.js';
 import type { UploadPurpose } from '../../ai/shared/index.js';
 import { AppError, validateAttachment } from '../../core/server/index.js';
+import { MIB } from '../../core/shared/index.js';
+import { ORIGINAL_MAX_MB } from '../shared/index.js';
+
+/** 外发前安全检查用的大小上限：和识别原件的上限同一个（file-store.ts 收文件时先按它拦） */
+const SOURCE_SIZE = { maxBytes: ORIGINAL_MAX_MB * MIB, message: '每份附件须大于0且不超过' + ORIGINAL_MAX_MB + 'MB。' };
 
 /**
  * 把识别用的原文件交给 DeepSeek：图片原图内联；表格、PDF、Word 原样上传到它的文件接口
@@ -52,7 +57,7 @@ export async function withSourceParts<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   const plans = files.map((f) => sourceDelivery(f.name));
-  for (const f of files) await validateAttachment(f.data, f.name);
+  for (const f of files) await validateAttachment(f.data, f.name, SOURCE_SIZE);
   const uploads = files.flatMap((f, i) => {
     const plan = plans[i];
     return 'purpose' in plan ? [{ name: f.name, data: f.data, purpose: plan.purpose }] : [];

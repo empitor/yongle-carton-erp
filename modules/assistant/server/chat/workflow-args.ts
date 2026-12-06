@@ -1,5 +1,5 @@
-// 流程类卡片（workflow-cards.ts）和直接执行（workflow-direct.ts）共用的几样：导出参数换成导出服务要的样子、正式导入卡片存下来的内容。
-// 模型传的参数由注册表按 tools/ 下各自的结构校验过，卡片用 argsOf 取（tools/define.ts），这里不再校验。
+// 流程类工具的卡片和执行（tools/ 下各定义上的 card、run、confirmed）共用的几样：导出参数换成导出服务要的样子、
+// 正式导入卡片存下来的内容。模型传的参数由注册表按各自的结构校验过，这里不再校验。
 import { z } from 'zod';
 import { AppError } from '../../../core/server/index.js';
 import type { Actor, Store } from '../../../core/server/index.js';

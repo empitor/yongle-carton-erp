@@ -10,9 +10,10 @@ import type { FlowKind } from '../../../flow/shared/index.js';
 import { UNPRICED_TEXT } from '../../../operations/shared/index.js';
 import { flowForAssistant, deliveryCorrectionViewSchema, flowDocNames, productionCorrectionViewSchema } from '../../../flow/shared/index.js';
 import { documentCorrections } from '../../../flow/server/index.js';
-import type { ToolPlan } from '../plan-rules.js';
-import { idAndInput, positive, type ToolContext } from './context.js';
-import { planTool } from './define.js';
+import { type ToolContext, planTool } from './context.js';
+import { toolKit } from '../../../core/server/index.js';
+const { idAndInput, positive } = toolKit;
+type ToolPlan = toolKit.ToolPlan;
 
 type Line = { label: string; value: string };
 type Spec = { kind: FlowKind; name: string; warning: string };

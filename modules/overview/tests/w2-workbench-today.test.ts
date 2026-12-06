@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { financeForAssistant } from '../../finance/server/index.js';
+import type { Store } from '../../core/server/index.js';
+import { readFinance } from '../../finance/tests/sockets/finance-for-assistant-read.js';
 import { changeLifecycle } from '../../lifecycle/server/index.js';
 import { sales, trackedOrder } from '../../sales/server/index.js';
 import { orderDisplayStatus } from '../../sales/shared/index.js';
@@ -17,11 +18,9 @@ import { readAs } from '../../../tests/support/read-result.js';
 import { archiveDoc } from '../../../tests/support/receive-fixture.js';
 import { stackActor, stackFixture } from '../../../tests/support/stack-fixture.js';
 
-const readFinanceTool = financeForAssistant.readTool;
-
 const yuanToCents = (yuan: string) => Math.round(Number(yuan) * 100);
-const monthlyOrderedCents = (store: Parameters<typeof readFinanceTool>[0], period: string) =>
-  yuanToCents(readAs(readFinanceTool(store, maker, 'finance.monthly', { period }, { record: () => {} }), { ordered: z.string() }).ordered);
+const monthlyOrderedCents = (store: Store, period: string) =>
+  yuanToCents(readAs(readFinance(store, maker, 'finance.monthly', { period }), { ordered: z.string() }).ordered);
 
 /** flowFixture 加纸板 100 张；make(订单, 数量) 安排一张任务并全部完工入库 */
 function madeFixture() {

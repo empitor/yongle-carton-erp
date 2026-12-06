@@ -5,10 +5,8 @@ import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { flowForAssistant, dailyQuerySchema } from '../../../flow/shared/index.js';
 import { flowActions, WarehouseDaily, documentCorrections } from '../../../flow/server/index.js';
-import type { ToolPlan } from '../plan-rules.js';
-import { fail, idAndInput, positive, type ToolContext } from './context.js';
+import { type ToolContext, planTool, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
-import { planTool, readTool } from './define.js';
 import {
   buildCancel,
   buildConfirmation,
@@ -25,6 +23,9 @@ import {
   reasonSchema,
   scheduleSchema,
 } from './flow-doc-plans.js';
+import { toolKit } from '../../../core/server/index.js';
+const { fail, idAndInput, positive } = toolKit;
+type ToolPlan = toolKit.ToolPlan;
 
 /** 成品批次：库存品和产品二选一 */
 const PICK_ONE_STOCK = '传成品库存品stockId或产品productId其中一个';

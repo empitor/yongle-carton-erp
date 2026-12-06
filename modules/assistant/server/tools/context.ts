@@ -1,76 +1,33 @@
-// 只管：各业务域工具函数共用的上下文类型（ToolContext、外壳接口 ToolShell、建助手时给的服务 ToolServices、读取时的现场 ReadExtra）
-// 和几个小件（本机或超级管理员、试算回滚、报错、截断、正整数和 UUID 参数、分页、建收件箱服务）。tools/ 下最底层的文件，只引用别的模块的入口和 plan-rules 的类型。
-import { z } from 'zod';
+// 只管：助手这边的工具上下文和几种工具写法。上下文是基础 toolKit 的形状（业务库、建助手时给的服务 ToolServices、外壳）
+// 加上采购库存、单据流转、识别导入三个服务；流程类工具另带这一轮的会话（WorkflowContext）和对话层的部件（own）。
+// 写法（readTool、planTool、toolSpec、workflowTool）是基础的 makers 绑上这两种上下文；另有只有助手用的几个小件（收件箱服务、本机或超级管理员）。
 import type { Store } from '../../../core/server/index.js';
 import type { Actor, Deployment, ProblemLog } from '../../../core/server/index.js';
 import type { RunLog, SourceScope } from '../../../system/server/index.js';
-import { AppError, canEnterSuperMode, requireLocalAdministrator } from '../../../core/server/index.js';
+import { canEnterSuperMode, requireLocalAdministrator, toolKit } from '../../../core/server/index.js';
 import type { AiSettingsManager } from '../../../ai/server/index.js';
 import type { OperationsService } from '../../../operations/server/index.js';
 import type { FlowService } from '../../../flow/server/index.js';
 import { ImportManager } from '../../../import/server/index.js';
 import { InboxService } from '../../../inbox/server/index.js';
 import type { BotState } from '../../../inbox/shared/index.js';
-import type { ToolPlan } from '../plan-rules.js';
+import type { WorkflowContext } from '../order-import-state.js';
+import type { ChatServices } from '../chat/run-state.js';
 
-export const fail = (message: string): never => {
-  throw new AppError(message);
-};
-export const positive = z.number().int().positive();
 /**
  * 助手读写收件箱都用它建：和页面的路由一样带上识别导入的导入记录读法，转订单（AI）的收件也看得到建出的订单；
  * 账号读法必须给，处理人的编号由 InboxService 换成名字（和 server/app.ts 给收件箱路由的是同一个账号对象）。
  */
 export const inboxService = (store: Store, accounts: ToolServices['accounts']) =>
   new InboxService(store, ImportManager.importRecords(store), accounts);
-export const uuid = z.uuid();
-/** 列表工具共用的分页：默认 20 条，最多 50 条；跳过的条数最多 10 万（查记录一页的条数另定，跳过的条数也是它）。 */
-const PAGE_DEFAULT = 20;
-const PAGE_MAX = 50;
-export const OFFSET_MAX = 100_000;
-/** 按“最近几个月”查（概览、查记录）最多几个月 */
-export const MONTHS_MAX = 3;
 /** 失败原因、出错原因最多给几个字 */
 export const REASON_CHARS = 300;
-/** 查记录的时间参数：写法交给基础模块核对（2026-11-13 或 2026-11-13T08:00），最短一个日期、最多 30 字 */
-const TIME_MIN_CHARS = 10;
-const TIME_MAX_CHARS = 30;
-export const timeText = z.string().trim().min(TIME_MIN_CHARS).max(TIME_MAX_CHARS);
-/** 账号名、操作叫法、章节名这类短的筛选字最多几个字 */
-export const SHORT_TEXT_CHARS = 60;
-export const paging = {
-  limit: z.number().int().min(1).max(PAGE_MAX).default(PAGE_DEFAULT),
-  offset: z.number().int().min(0).max(OFFSET_MAX).default(0),
-};
-/** 方案里存的“哪条记录 + 交给服务的输入”（确认后执行时取出来，输入仍由服务自己核对） */
-export const idAndInput = z.object({ id: positive, input: z.unknown() });
 /** 按字段名读的记录（各模块字段不同，没有的字段是 undefined） */
 export type Fields = Readonly<Record<string, unknown>>;
 export const isFields = (v: unknown): v is Fields => typeof v === 'object' && v !== null;
 /** 明细这类对象列表：不是列表算空的 */
 export const fieldList = (v: unknown): Fields[] => (Array.isArray(v) ? v.filter(isFields) : []);
-/** 给模型看的长文字截断，免得一条记录把整个回复撑爆。 */
-export const clip = (text: unknown, max = 500) => {
-  const s = text == null ? '' : String(text);
-  return s.length > max ? s.slice(0, max) + '…（后面还有 ' + (s.length - max) + ' 字）' : s;
-};
 
-/**
- * 外壳 AssistantTools（tools.ts）对各业务域露出的三个方法。工具之间互相调用（打开页面带编号调 records.get、
- * 退货方案先读可退数量、批量归档逐条生成方案和逐条执行）都回到外壳，走同样的分派和检查。
- * 只写成接口，tools/ 下的文件就不用引用 tools.ts。
- */
-export type ToolShell = {
-  read(name: string, raw: unknown, who: Actor | null | undefined, extra?: ReadExtra): unknown;
-  prepare(
-    tool: string,
-    raw: unknown,
-    who: Actor | null | undefined,
-    binding: string,
-    context?: { proxy?: boolean },
-  ): ToolPlan;
-  commit(plan: ToolPlan, who: Actor | null | undefined, binding: string): unknown;
-};
 /** 装配传入账号模块的只读查询，助手只接收展示所需的字段。 */
 type LoginRecords = (
   who: Actor | null | undefined,
@@ -97,21 +54,21 @@ export type ToolServices = {
   runLog: RunLog;
   source: SourceScope;
 };
-/** 各业务域读写函数拿到的东西。 */
-export type ToolContext = {
-  store: Store;
+/** 助手这边读、写工具拿到的东西 */
+export type ToolContext = toolKit.ToolContext<ToolServices> & {
   ops: OperationsService;
   flow: FlowService;
   imports: ImportManager;
-  services: ToolServices;
-  tools: ToolShell;
 };
 /**
- * 读取时的现场（聊天里调用时给）：这一轮的中止信号（用户点停止时取消联网这类慢的读取）；
- * allowedUrl：模型要读的网址对上了哪条用户在这个会话里给过的、或搜索返回过的网址，返回那条原样（web.read 只开这些），对不上是 null；
- * question：用户这一轮的原话（web.search 一起发给搜索接口）。
+ * 流程类工具拿到的：再加这一轮的会话（识别导入的任务还要几样，见 order-import-state.ts 的 WorkflowContext）
+ * 和对话层的部件 own（订单导入、唛头收件箱、提示词、会话、记忆这些还在助手里的执行）。
  */
-export type ReadExtra = { signal?: AbortSignal; allowedUrl?: (url: string) => string | null; question?: string };
+export type WorkflowToolContext = ToolContext & { conversation: WorkflowContext; own: ChatServices };
+/** 助手目录里的一条工具、校验过的一次调用（基础的形状绑上助手的两种上下文） */
+export type ToolDefinition = toolKit.ToolDefinition<ToolContext, WorkflowToolContext>;
+export type CheckedCall = toolKit.CheckedCall<ToolContext, WorkflowToolContext>;
+export const { readTool, planTool, toolSpec, workflowTool } = toolKit.makers<ToolContext, WorkflowToolContext>();
 
 /** 本机专用的只读工具：本机最高管理员，或从域名访问的超级管理员账号（用户 2026-11-13 定：只读的放开，写入仍只限本机）。 */
 export function requireLocalOrSuperAdmin(who: Actor | null | undefined) {

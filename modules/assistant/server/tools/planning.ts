@@ -6,9 +6,10 @@ import { pageHref, quantityString } from '../../../core/shared/index.js';
 import { finishedIdsOfProducts, orderIdsOfProducts } from '../../../operations/server/index.js';
 import { flowForAssistant, pendingByOrderLine } from '../../../flow/shared/index.js';
 import { flowReads } from '../../../flow/server/index.js';
-import { fail, positive, type ToolContext } from './context.js';
+import { type ToolContext, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
-import { readTool } from './define.js';
+import { toolKit } from '../../../core/server/index.js';
+const { fail, positive } = toolKit;
 
 /** 一次安排生产最多几张订单 */
 const PRODUCTION_MAX_ORDERS = 50;

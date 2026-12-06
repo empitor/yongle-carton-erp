@@ -4,11 +4,13 @@ import { flowDocNames, recordNames } from '../../../flow/shared/index.js';
 import { nameWithCustomer } from '../../../sales/shared/index.js';
 import { flowKinds } from '../../../flow/shared/index.js';
 import { fieldRegistry, quantityString } from '../../../core/shared/index.js';
-import { type Obj, type ToolPlan } from '../plan-rules.js';
-import { type ToolContext } from './context.js';
+import { type Obj } from '../plan-rules.js';
+import type { ToolContext } from './context.js';
 import { assistantModules } from '../../shared/index.js';
 import type { Module } from './modules.js';
 import { asList, field } from '../chat/result-fields.js';
+import type { toolKit } from '../../../core/server/index.js';
+type ToolPlan = toolKit.ToolPlan;
 
 export type Line = { label: string; value: string };
 

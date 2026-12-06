@@ -11,7 +11,7 @@ import { displayAmount } from '../../core/shared/index.js';
 import { Store } from '../../core/server/index.js';
 import { FinanceSettings } from '../server/base/settings.js';
 import { FinanceLedger } from '../server/ledger/ledger.js';
-import { financeReadTools } from '../shared/index.js';
+import { financeReadTools } from '../server/finance-tools.js';
 import { entry } from '../server/base/query.js';
 import { documentMoney } from '../server/base/amounts.js';
 import { TAX_RATE_RANGE_MESSAGE } from '../shared/tax-rates.js';

@@ -8,8 +8,9 @@ import { DAY_MS, dateSchema } from '../../../core/shared/index.js';
 import { flowEntityPrefix } from '../../../operations/shared/index.js';
 import { flowStatusText, isFlowKind, recordKinds, recordNames } from '../../../flow/shared/index.js';
 import { overviewForAssistant, type HistoryRefs } from '../../../overview/shared/index.js';
-import { clip, paging, positive, SHORT_TEXT_CHARS, type ToolContext } from './context.js';
-import { readTool } from './define.js';
+import { type ToolContext, readTool } from './context.js';
+import { toolKit } from '../../../core/server/index.js';
+const { clip, paging, positive, SHORT_TEXT_CHARS } = toolKit;
 
 /** 两种查法：按记录，或按时间段（可加人） */
 const HOW_TO_QUERY = '按记录查传 module 和 id；按人、按时间查传 from 和 to（YYYY-MM-DD），可加 person';

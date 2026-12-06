@@ -21,7 +21,6 @@ import {
   financeOnlyAccount,
   financeOnlyApiAllowed,
   financeOnlyPageAllowed,
-  financeOnlyToolAllowed,
 } from '../../modules/core/shared/index.js';
 import type { AuthState } from '../../modules/core/web/index.js';
 import { grant, pageActor } from '../support/actor-fixture.js';
@@ -96,11 +95,8 @@ test('纯财务账号能访问的地址按小写单斜杠认，前缀要整段�
   for (const bad of ['/api/customers', '/API//Customers', '/api/financex', '/apix/finance']) assert.equal(financeOnlyApiAllowed(bad), false, bad);
 });
 
-test('纯财务账号能用的助手工具和页面', () => {
-  const general = ['system.status', 'system.check', 'web.search', 'web.read', 'guide.read', 'diagnostics.errors'];
-  for (const ok of ['finance.vouchers', 'page.read', 'chat.history', 'attachments.read', 'ui.open', ...general])
-    assert.equal(financeOnlyToolAllowed(ok), true, ok);
-  for (const bad of ['records.get', 'system.reset', 'financeX']) assert.equal(financeOnlyToolAllowed(bad), false, bad);
+// 纯财务账号能用的助手工具归助手自己判断，测试在 modules/assistant/tests/assistant-registry.test.ts
+test('纯财务账号能打开的页面', () => {
   assert.equal(financeOnlyPageAllowed('finance-cash'), true);
   assert.equal(financeOnlyPageAllowed('guide'), true);
   assert.equal(financeOnlyPageAllowed('orders'), false);

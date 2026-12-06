@@ -1,6 +1,6 @@
 // 只管：看页面（page.observe）的工具定义。参数结构在 shared（页面交回结果也按它），执行在 page-bridge.ts。
 import { pageObserveSchema } from '../../shared/index.js';
-import { toolSpec } from './define.js';
+import { toolSpec } from './context.js';
 
 export const pageToolDefinitions = [
   toolSpec({

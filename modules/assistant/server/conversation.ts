@@ -12,7 +12,7 @@ import { snapshotBeforeDestructive } from '../../core/server/index.js';
 import { DEFAULT_SPEAKER, readSpeaker, type AssistantSpeaker } from '../shared/index.js';
 import { errorMessage } from '../../core/shared/index.js';
 import type { AssistantAttachments } from './attachments.js';
-import type { chatDelete } from './tools/session.js';
+import type { chatDeleteArgs } from './tools/session.js';
 import { storedMessageSchema } from '../shared/index.js';
 
 /** 消息 document 的结构在 modules/assistant/shared/assistant-views.ts（写入、读出、给页面都按它） */
@@ -136,7 +136,7 @@ export class AssistantConversations {
     };
   }
   /** chat.delete 的确认卡片：把“全部”“指定的几个”“连当前会话”算成确定的会话编号和标题，确认时就删这几个。raw 是注册表校验过的参数。 */
-  deletionTargets(raw: z.output<typeof chatDelete.schema>, currentId: string, actor: Actor) {
+  deletionTargets(raw: z.output<typeof chatDeleteArgs>, currentId: string, actor: Actor) {
     const rows = this.threads(actor),
       known = new Map(rows.map((t) => [t.id, t]));
     const asked = raw.all ? rows.map((t) => t.id) : raw.threadIds || [];

@@ -6,9 +6,10 @@ import { z } from 'zod';
 import { AppError, type Actor } from '../../../core/server/index.js';
 import type { AiSettingsManager } from '../../../ai/server/index.js';
 import { DEEPSEEK_LIMITS } from '../../../ai/shared/index.js';
-import type { ReadExtra, ToolContext } from './context.js';
+import { type ToolContext, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
-import { readTool } from './define.js';
+import type { toolKit } from '../../../core/server/index.js';
+type ReadExtra = toolKit.ReadExtra;
 
 /** web.read 一次最多给的字数，超出的分几次接着读 */
 export const WEB_READ_CHUNK = 20000;

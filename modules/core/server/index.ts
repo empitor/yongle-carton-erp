@@ -55,6 +55,8 @@ export type { VersionedSqliteSpec } from './backup/versioned-sqlite-spec.js';
 export { revertConfigUpgrades } from './backup/versioned-sqlite-backup.js';
 export { nextAutoId } from './storage/ids.js';
 export * as registries from './registries.js';
+// 工具写法（tool-kit/）：各模块交给助手的工具怎么定义、方案和上下文的形状、共用的参数小件
+export * as toolKit from './tool-kit/index.js';
 // 出错记录（modules/core/server/diagnostics/）：请求关卡记失败的请求、页面上报，最近出错的读取。
 // 系统资料和账号也用这里的读取权限、分页、遮密钥等公共规则。
 export { ProblemLog, readRecentProblems } from './diagnostics/problem-log.js';

@@ -9,7 +9,7 @@ import type { Actor } from '../../core/server/index.js';
 import { AppError, failureMessage, inSavepoint, many, one, parseStoredJson } from '../../core/server/index.js';
 import { audit, requirePermission } from '../../core/server/index.js';
 import { isLocalAdministrator } from '../../core/server/index.js';
-import { assertCardCurrent, destructivePlan, localOnlyPlan, localOnlyMessage, passwordRequired, planModule, storedToolPlan, unconfirmedDeletion, type ToolPlan } from './plan-rules.js';
+import { assertCardCurrent, destructivePlan, localOnlyPlan, localOnlyMessage, passwordRequired, planModule, unconfirmedDeletion } from './plan-rules.js';
 import { executeCardBody, inventoryPolicyBody, type PlanCard } from '../shared/index.js';
 import { errorMessage } from '../../core/shared/index.js';
 import type { AssistantTools } from './tools.js';
@@ -19,12 +19,15 @@ import { cardStates } from './chat/card-changes.js';
 import { staleMessage } from './stale-card.js';
 import { planCard } from './json-view.js';
 import { asList, field } from './chat/result-fields.js';
+import { toolKit } from '../../core/server/index.js';
+const { storedToolPlan } = toolKit;
+type ToolPlan = toolKit.ToolPlan;
 
 const hash = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 /** 卡片已经发出去执行、没有记下结果（还在执行，或者中途断了）时，再点确认回的话 */
 export const CARD_UNKNOWN = '这一步上次已经发出去了，结果不明：可能已经做了，也可能没做。先查一下现在的情况再决定，这张卡片不会再执行。';
 
-/** 流程类方案的执行（manager.ts 接上 chat/workflow-cards.ts 的 run） */
+/** 流程类方案的执行（manager.ts 接上工具定义上的 confirmed，只限 chat/workflow-cards.ts 登记成出卡片的） */
 export type WorkflowRunner = (plan: ToolPlan, actor: Actor, binding: string, threadId: string, previewId: string) => unknown;
 /** 存一张卡片要的：卡片编号、哪个会话、谁、哪个登录会话、多久过期、方案、出卡片时的数据版本（stamp） */
 export type CardToSave = { id: string; threadId: string; actor: Actor; binding: string; expiresAt: number; plan: ToolPlan; stamp: unknown };

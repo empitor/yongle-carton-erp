@@ -6,8 +6,9 @@ import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
 import { readManualFor } from '../../../system/server/index.js';
-import { clip, SHORT_TEXT_CHARS } from './context.js';
-import { readTool } from './define.js';
+import { readTool } from './context.js';
+import { toolKit } from '../../../core/server/index.js';
+const { clip, SHORT_TEXT_CHARS } = toolKit;
 
 type ManualSection = ReturnType<typeof readManualFor>['sections'][number];
 /** 一章里的一块：第一个小标题之前的开头（heading 为空），或一个“### 小标题”的小节，body 不带小标题那行 */

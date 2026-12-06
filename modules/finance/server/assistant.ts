@@ -1,7 +1,10 @@
+// 助手查财务：交给助手的 8 条读财务工具（经插座 financeForAssistant）和它们的读法。
 import type { Actor } from '../../core/server/index.js';
 import type { Store } from '../../core/server/index.js';
+import { toolKit } from '../../core/server/index.js';
 import { today } from '../../core/shared/index.js';
-import { financeReadQuery, financeReadTools } from '../shared/index.js';
+import { financeForModel, financeParams, financeReadQuery, financeReadTools, financeToolDescriptions } from './finance-tools.js';
+import type { FinanceToolContext } from './sockets/finance-for-assistant.js';
 import { catchUp, type SkipLog } from './events/catch-up.js';
 import { financeActor, financeError } from './base/core.js';
 import { FinanceOverview } from './reports/overview.js';
@@ -112,6 +115,15 @@ export function readFinanceTool(
 ) {
   return { 金额单位: '元', ...fieldsInYuan(readFinanceRaw(store, actor, { name, raw, problems })) };
 }
+
+const { readTool } = toolKit.makers<FinanceToolContext>();
+/** 交给助手的读财务工具：模型只看到各自真正用到的参数；应收应付的按单位汇总换成中文叫法再给模型 */
+export const financeTools = financeReadTools.map((name) =>
+  readTool(
+    { name, description: financeToolDescriptions[name], schema: financeReadQuery.pick(financeParams[name]) },
+    (ctx, args, who) => financeForModel(name, readFinanceTool(ctx.store, who, name, args, ctx.services.problems)),
+  ),
+);
 function readFinanceRaw(
   store: Store,
   actor: Actor | null | undefined,

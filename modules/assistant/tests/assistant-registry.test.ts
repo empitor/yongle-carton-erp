@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { AssistantToolRegistry, superAdminTools } from '../server/tool-registry.js';
+import { AssistantToolRegistry, financeOnlyToolAllowed, superAdminTools } from '../server/tool-registry.js';
 import { toolCatalog, toolDefinitions } from '../server/tool-catalog.js';
 import { pageToolDefinitions } from '../server/tools/page.js';
 import { sessionTools } from '../server/tools/session.js';
@@ -143,6 +143,13 @@ test('只给超级管理员的工具：业务人员调每一个都 403，清单�
   } finally {
     registry.close();
   }
+});
+
+test('纯财务账号能用的助手工具：财务、页面、聊天记录、附件、打开页面，和几条不碰业务数据的通用工具', () => {
+  const general = ['system.status', 'system.check', 'web.search', 'web.read', 'guide.read', 'diagnostics.errors'];
+  for (const ok of ['finance.vouchers', 'page.read', 'chat.history', 'attachments.read', 'ui.open', ...general])
+    assert.equal(financeOnlyToolAllowed(ok), true, ok);
+  for (const bad of ['records.get', 'system.reset', 'financeX']) assert.equal(financeOnlyToolAllowed(bad), false, bad);
 });
 
 test('ui.open 能开全部页面（财务页要财务权限）；不是本系统页面的链接不认', () => {

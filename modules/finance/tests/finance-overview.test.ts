@@ -67,7 +67,7 @@ test('财务概览：按送货单、按订单都能找到它的应收和收款�
 });
 
 test('助手应收应付读工具：带按单位汇总，预收和还欠和页面“按单位”、对账单期末同一个数，金额换成元', async () => {
-  const { financeForModel, financeToolDescriptions } = await import('../shared/finance-tools.js');
+  const { financeForModel, financeToolDescriptions } = await import('../server/finance-tools.js');
   const s = new Store(':memory:');
   try {
     const cash = newSettings(s),

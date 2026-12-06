@@ -4,9 +4,10 @@ import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { autoBackupFailure, canEnterSuperMode, requirePermission } from '../../../core/server/index.js';
 import { listExports } from '../../../documents/server/index.js';
-import { REASON_CHARS, clip, type ToolContext } from './context.js';
-import { readTool } from './define.js';
+import { REASON_CHARS, type ToolContext, readTool } from './context.js';
 import { exportText } from './documents-inbox.js';
+import { toolKit } from '../../../core/server/index.js';
+const { clip } = toolKit;
 
 /** 进行中的文件、没交付完的导出最多列几条 */
 const LIST_LIMIT = 20;

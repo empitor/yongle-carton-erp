@@ -30,16 +30,20 @@ async function setup() {
   const wf = new AssistantOrderWorkflow(f.store, f.imports, f.execution, f.manager.attachments, f.manager.accounts);
   const thread = f.manager.create(who);
   const events: { event: string; data: unknown }[] = [];
-  const ctx = (over: Partial<WorkflowContext> = {}): WorkflowContext => ({
-    threadId: thread.id,
-    actor: who,
-    requestId: randomUUID(),
-    files: [],
-    check: () => who,
-    signal: new AbortController().signal,
-    emit: (event, data) => events.push({ event, data }),
-    ...over,
-  });
+  const ctx = (over: Partial<WorkflowContext> = {}): WorkflowContext => {
+    const files = over.files ?? [];
+    return {
+      threadId: thread.id,
+      actor: who,
+      requestId: randomUUID(),
+      files,
+      open: (attachmentId) => f.manager.attachments.pick(files, attachmentId, () => who),
+      check: () => who,
+      signal: new AbortController().signal,
+      emit: (event, data) => events.push({ event, data }),
+      ...over,
+    };
+  };
   return { f, w, wf, thread, ctx, events };
 }
 

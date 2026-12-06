@@ -6,7 +6,7 @@ import { promptModules, promptPresetSchema, type PromptModuleId } from '../../ai
 import type { PromptPresetManager } from '../../ai/server/index.js';
 import type { Actor, Store } from '../../core/server/index.js';
 import { AppError, audit, requireSuperAdminAccount, requireSuperModeFor } from '../../core/server/index.js';
-import { toolSpec } from './tools/define.js';
+import { toolSpec, workflowTool } from './tools/context.js';
 
 /** 提出修改时一条提示词最多多少字（和提示词预设单条的上限一样，modules/ai/shared/prompt-presets.ts） */
 const PROMPT_ENTRY_CHARS = 16000;
@@ -19,13 +19,6 @@ const proposal = z.strictObject({
 });
 const readArgs = z.strictObject({ module: z.string().optional(), presetId: z.uuid().optional() });
 
-/** 出确认卡片：卡片按 argsOf 取校验过的参数交给 propose（chat/workflow-cards.ts） */
-export const promptsPropose = toolSpec({
-  name: 'prompts.propose',
-  risk: 'workflow',
-  description: '提出修改一条提示词：先 prompts.get，content 传目标条目改完后的全文。出确认卡片（有前后对比），人确认后才保存。',
-  schema: proposal,
-});
 export const promptTools = [
   toolSpec({
     name: 'prompts.get',
@@ -33,7 +26,30 @@ export const promptTools = [
     description: '读提示词模块和预设：要看提示词时用，默认读活动预设。助手自己的是 assistant，订单识别是 sales-order，别混。',
     schema: readArgs,
   }),
-  promptsPropose,
+  // 出确认卡片：校验过的参数交给 propose，卡片存它算好的改动；人点确认后 save 按存的结构读回再保存
+  workflowTool(
+    {
+      name: 'prompts.propose',
+      description: '提出修改一条提示词：先 prompts.get，content 传目标条目改完后的全文。出确认卡片（有前后对比），人确认后才保存。',
+      schema: proposal,
+    },
+    {
+      card: (ctx, a) => {
+        const edit = ctx.own.promptEdit;
+        const change = edit.propose(a, ctx.conversation.check());
+        return {
+          label: '修改提示词：' + edit.moduleName(change.module) + ' → ' + change.presetName + ' → ' + change.entryName,
+          summary: [
+            { label: '改之前', value: change.before },
+            { label: '改之后', value: change.content },
+          ],
+          warnings: ['提示词全员共用，保存后所有人的助手都按新的来。'],
+          args: change,
+        };
+      },
+      confirmed: (ctx, stored) => ctx.own.promptEdit.save(stored, ctx.conversation.check()),
+    },
+  ),
 ];
 
 /** 确认卡片存下来、确认时原样执行的内容 */

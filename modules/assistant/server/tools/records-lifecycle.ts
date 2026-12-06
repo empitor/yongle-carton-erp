@@ -13,11 +13,12 @@ import { recordEntities } from '../../../operations/shared/index.js';
 import { flowKindOfModule, moduleName, recordKindOf } from '../../shared/index.js';
 import { recordArchiveInputSchema } from '../../../core/shared/index.js';
 import { flowDeletion, flowKinds } from '../../../flow/shared/index.js';
-import type { ToolPlan } from '../plan-rules.js';
-import { positive, type ToolContext } from './context.js';
-import { planTool } from './define.js';
+import { type ToolContext, planTool } from './context.js';
 import { inSavepoint, rehearse } from '../../../core/server/index.js';
 import { moduleSchema, recordRow, recordRowsByIds, recordVersion } from './modules.js';
+import { toolKit } from '../../../core/server/index.js';
+const { positive } = toolKit;
+type ToolPlan = toolKit.ToolPlan;
 
 /** 一次批量归档、恢复最多几条 */
 const BATCH_MAX = 100;

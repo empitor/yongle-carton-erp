@@ -160,17 +160,21 @@ export function createOrderWorkflowFixture(
     if (!task) throw new Error('这个会话里还没有正在识别的订单');
     return imports.get(task.workspaceId);
   };
-  /** 直接调流程函数时的上下文（默认这个会话、能导入的账号） */
-  const ctx = (over: Partial<WorkflowContext> = {}): WorkflowContext => ({
-    threadId: thread.id,
-    actor,
-    requestId: randomUUID(),
-    files: [],
-    check: () => actor,
-    signal: new AbortController().signal,
-    emit: () => {},
-    ...over,
-  });
+  /** 直接调流程函数时的上下文（默认这个会话、能导入的账号）；读附件和对话里一样，从这一轮的附件里取 */
+  const ctx = (over: Partial<WorkflowContext> = {}): WorkflowContext => {
+    const files = over.files ?? [];
+    return {
+      threadId: thread.id,
+      actor,
+      requestId: randomUUID(),
+      files,
+      open: (attachmentId) => manager.attachments.pick(files, attachmentId, () => actor),
+      check: () => actor,
+      signal: new AbortController().signal,
+      emit: () => {},
+      ...over,
+    };
+  };
   const reviewedWorkspace = (o: Reviewed) => reviewWorkspace(store, imports, o);
   const { replies, requests } = model;
   return {

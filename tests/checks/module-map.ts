@@ -27,6 +27,7 @@ export const modules: ModuleRule[] = [
       { name: '业务库结构', paths: ['modules/core/schema/', 'modules/core/server/records/kinds/module-names.ts'] },
       { name: '记录种类登记', paths: ['modules/core/server/records/kinds/'] },
       { name: '业务库存储', paths: ['modules/core/server/storage/'] },
+      { name: '工具写法', paths: ['modules/core/server/tool-kit/'] },
       { name: '记录维护', paths: ['modules/core/server/records/'] },
       { name: '备份和配置库', paths: ['modules/core/server/backup/'] },
       { name: '出错记录', paths: ['modules/core/server/diagnostics/'] },

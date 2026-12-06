@@ -1,6 +1,7 @@
 // 确认卡片动的是哪几条（card-summary.ts 用）：按工具的参数认，不看模型写的说法；再按各自的读法读出它现在的样子。
+// 另有流程类工具的卡片上写的产品、客户名称。
 import { sales } from '../../../sales/server/index.js';
-import type { Actor } from '../../../core/server/index.js';
+import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
 import { flowActions } from '../../../flow/server/index.js';
 import { planModule, type Obj } from '../plan-rules.js';
@@ -14,6 +15,11 @@ import { isRecord } from '../../../core/shared/index.js';
 import { asList, field } from '../chat/result-fields.js';
 
 export type Target = { module: string; id: number; assistant?: Module };
+
+/** 卡片上写的产品名、客户名：查不到写编号 */
+export const productName = (store: Store, id: number | undefined) =>
+  (id === undefined ? undefined : sales(store).products(true, [id])[0]?.name) ?? '编号 ' + id;
+export const customerName = (store: Store, id: number) => sales(store).customer(id)?.name ?? '编号 ' + id;
 
 /** 不在修改历史那套模块里的：采购退货、收件按各自模块的服务读（接口和助手看到的样子），没有按 404 报 */
 const otherReaders: Record<string, (ctx: ToolContext, id: number) => Obj> = {
