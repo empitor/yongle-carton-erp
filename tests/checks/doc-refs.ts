@@ -20,6 +20,8 @@ const notChecked = (token: string) =>
 /** 不进仓库的目录：依赖、构建产物（任何一层），和根目录下放数据、备份、打包结果的（.gitignore 挡着的；文档里写到的这些路径不查） */
 const SKIPPED_DIRS = new Set(['node_modules', '.git', 'build', 'target', 'gen', '.gradle', '.kotlin']);
 const SKIPPED_TOP = new Set(['data', 'backups', 'dist', 'output', 'coverage', '.cache']);
+/** 智能体的工作区副本（.gitignore 挡着，每份是整个仓库，走进去会多走十几遍） */
+const SKIPPED_PATHS = new Set(['.claude/worktrees']);
 type Tree = { files: Set<string>; dirs: Set<string>; byName: Map<string, string[]> };
 let tree: Tree | undefined;
 /** 项目里的文件、目录（/ 分隔、相对项目根目录），文件另按文件名归拢。走一遍目录：git ls-files 在这台机器上一次要一秒多 */
@@ -30,6 +32,7 @@ function projectTree(): Tree {
     for (const e of readdirSync(dir || '.', { withFileTypes: true })) {
       if (SKIPPED_DIRS.has(e.name) || (!dir && SKIPPED_TOP.has(e.name))) continue;
       const path = dir ? dir + '/' + e.name : e.name;
+      if (SKIPPED_PATHS.has(path)) continue;
       if (e.isDirectory()) {
         t.dirs.add(path);
         walk(path);
