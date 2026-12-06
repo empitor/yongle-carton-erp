@@ -7,6 +7,7 @@
 // 11. 同一个模块不同层的插座值不同名：服务端的用原名，前端的叫 <提供方>WebFor<使用方>（documentsWebForAssistant），
 //     共用层（shared/index.ts 的值）的叫 <提供方>SharedFor<使用方>（salesSharedForFlow）。名字里标层的词要和层对上：
 //     服务端插座值不带 Server、Web、Shared，前端的只标 Web，共用层的只标 Shared。
+// 12. 前端插座值的名字看得出给谁用（webNameViolations）；插槽形状文件 <模块>-slots.ts 只在本模块 web/sockets/ 下。
 import type { Violation } from './module-baseline.js';
 import { layerOf, moduleOf } from './module-map.js';
 import { isSocketPath } from './module-sockets-files.js';
@@ -119,6 +120,45 @@ export function sharedNameViolations(values: SocketValueAt[], shared: SharedValu
     .map((v) => at(v.type, familyOf, '前端插座值 ' + v.name + ' 和本模块共用层的值同名：改叫 ' + withWord(v.name, 'Web') +
       '（' + NAMING + '），文件、类型和验收测试跟着改'));
   return [...onShared, ...onWeb];
+}
+
+/** 提供方的名字：模块目录的驼峰写法（modules/finance-facts → financeFacts） */
+const providerOf = (dir: string) => dir.slice(dir.lastIndexOf('/') + 1).replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * 第 12 条：前端插座值照规矩起名，看得出给谁用。模块出口 web/index.ts 里的：<提供方>For<使用方>、<提供方>WebFor<使用方>，
+ * 几家共用的组件包 <提供方>Parts、档案读法 <提供方>CatalogReads，整个模块只给一家用的用模块名；
+ * 按需加载入口（web/ 下别的出口，pages.ts 这类）里的：<提供方>PagesFor<使用方>（同一家有两个入口的在 Pages 前加一个词），
+ * 几家共用的 <提供方>Pages。换个说法起的名（xxxApi、xxxDocuments、xxxEditorFor…）看不出给谁用，各层同名也就查不出来
+ */
+export function webNameViolations(values: SocketValueAt[], familyOf: (f: string) => string): Violation[] {
+  return values.filter((v) => sideOf(v.exit) === 'web').flatMap((v) => {
+    const p = providerOf(v.dir);
+    const P = escapeRe(p);
+    const lazy = !v.exit.endsWith('/web/index.ts');
+    const ok = lazy
+      ? new RegExp('^' + P + '(?:(?:[A-Z][a-z0-9]*)?PagesFor[A-Z][A-Za-z0-9]*|Pages)$')
+      : new RegExp('^' + P + '(?:(?:Web)?For[A-Z][A-Za-z0-9]*|Parts|CatalogReads)?$');
+    if (ok.test(v.name)) return [];
+    const what = lazy
+      ? '按需加载入口 ' + v.exit + ' 的插座值 ' + v.name + ' 起名看不出给谁用：叫 ' + p + 'PagesFor<使用方>（同一家有两个入口的在 Pages 前加一个词区分），' +
+        '几家共用的叫 ' + p + 'Pages'
+      : '前端插座值 ' + v.name + ' 起名看不出给谁用：每家使用方一个，叫 ' + p + 'WebFor<使用方>（' + NAMING + '）；几家共用的组件包叫 ' + p +
+        'Parts、档案读法叫 ' + p + 'CatalogReads，几家共用的别的读法不另开插座（各家插座的成员引同一份纯形状）';
+    return [at(v.type, familyOf, what + '，文件、类型和验收测试跟着改')];
+  });
+}
+
+/** 插槽形状文件：<模块>-slots.ts 只放在本模块 web/sockets/ 下，文件名的模块就是所在模块 */
+export function slotFileViolations(files: string[], familyOf: (f: string) => string): Violation[] {
+  return files.flatMap((f) => {
+    const m = /^modules\/([^/]+)\/(server|schema|web)\/sockets\/([a-z0-9-]+)-slots\.ts$/.exec(f);
+    if (!m || (m[2] === 'web' && m[3] === m[1])) return [];
+    const what = '插槽形状文件要叫 modules/' + m[1] + '/web/sockets/' + m[1] + '-slots.ts：插槽是前端的，' +
+      '要插槽的模块在自己的 web/sockets/<模块>-slots.ts 写要的形状（纯形状文件，没有插座值）';
+    return [{ module: familyOf(f), file: f, line: 1, what: what + SEE }];
+  });
 }
 
 /** 第 9 条：分了层的模块里，不在最下一层的插座文件 */

@@ -31,4 +31,4 @@ export type OrderEditorProps = {
 };
 
 /** 识别导入（收件箱转订单）按需加载的订单编辑窗 */
-export type SalesEditorForImport = { OrderEditor: UiComponent<OrderEditorProps> };
+export type SalesPagesForImport = { OrderEditor: UiComponent<OrderEditorProps> };

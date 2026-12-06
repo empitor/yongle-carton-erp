@@ -132,5 +132,5 @@ export function declarations({ read, resolve }: SourceInput) {
     return kinds.find((k) => k?.kind === 'value') ?? kinds[0];
   }
 
-  return { socketName, exported, source };
+  return { socketName, exported, source, local, annotated };
 }

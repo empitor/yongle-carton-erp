@@ -24,28 +24,54 @@ type Scan = {
   /** 一个声明上登记的守卫：函数一条（没有 member）；插座值每个受限成员一条 */
   guards: Map<ts.Declaration, readonly MemberGuard[]>;
   resolve: (file: string, spec: string) => string | null;
+  rules: readonly MemberGuard[];
 };
 /** 名字 → 它身上的守卫（模块的出口名，或插座值的成员名） */
 type Guarded = ReadonlyMap<string, readonly MemberGuard[]>;
 const flat = (guarded: Guarded) => new Set([...guarded.values()].flat());
 
+/** 文字里所有 . 开头、写在引号里的路径（含注释、普通字符串里的，只用来先筛） */
+function* quotedPaths(text: string) {
+  for (const m of text.matchAll(/['"`](\.[^'"`\r\n]*)['"`]/g)) yield m[1];
+}
+
 function guardedProgram(files: readonly string[], read: (file: string) => string, rules: readonly MemberGuard[]) {
   const known = new Set(files);
   const resolve = (file: string, spec: string) => resolveIn(known, file, spec);
   const watched = new Set(rules.flatMap((rule) => rule.reexportFrom ? [rule.definedIn, rule.reexportFrom] : [rule.definedIn]));
-  const sources = new Map<string, ts.SourceFile>();
-  for (const file of files) {
-    const text = read(file);
-    const direct = ts.preProcessFile(text, true, true).importedFiles.some(({ fileName }) => {
-      const target = resolve(file, fileName);
-      return target !== null && watched.has(target);
-    });
-    // 只绑定定义、合法转出口及直接引用者。非法转出口在第一次转发处就会报错。
-    // 动态加载路径可能写成常量表达式，交给绑定后的 AST 确认目标。
-    if (watched.has(file) || direct || /\b(?:import|require)\s*(?:\(|\/[/*])/.test(text)) {
-      const options = { languageVersion: ts.ScriptTarget.Latest, jsDocParsingMode: ts.JSDocParsingMode.ParseNone };
-      sources.set(file, ts.createSourceFile(file, text, options, true, scriptKind(file)));
+  const hits = (file: string, specs: Iterable<string>, into: ReadonlySet<string>) => {
+    for (const spec of specs) {
+      const target = resolve(file, spec);
+      if (target !== null && into.has(target)) return true;
     }
+    return false;
+  };
+  // 只绑定定义、合法转出口及直接引用者。非法转出口在第一次转发处就会报错。
+  // 引用路径一定是 . 开头的字面量：先按文字挑出写了指向登记文件的字面量的，再用 preProcessFile 确认是引用
+  // （逐个文件跑 preProcessFile 太慢）；路径里写了转义的直接用 preProcessFile 解出来的
+  const bound = new Set(watched);
+  const loaders: { file: string; paths: string[] }[] = [];
+  const texts = new Map(files.map((file) => [file, read(file)]));
+  const specsOf = (text: string) => ts.preProcessFile(text, true, true).importedFiles.map((f) => f.fileName);
+  for (const [file, text] of texts) {
+    const quoted = [...quotedPaths(text)];
+    const escaped = quoted.some((p) => p.includes('\\')) || /['"`]\\(?:u\{?0*2e|x2e)/i.test(text);
+    const paths = escaped ? specsOf(text) : quoted;
+    if (hits(file, paths, watched) && (escaped || hits(file, specsOf(text), watched))) bound.add(file);
+    // 动态加载路径可能写成常量表达式，交给绑定后的 AST 确认目标；注释夹在中间、路径写成转义的也当算出来的
+    else if (/\b(?:import|require)\s*\(\s*(?!['"][^'"`\\\r\n]*['"]\s*\))|\b(?:import|require)\s*\/[/*]/.test(text)) bound.add(file);
+    else if (/\b(?:import|require)\s*\(/.test(text)) loaders.push({ file, paths });
+  }
+  // 动态加载写成字面量的：引到（静态、动态都算）已绑定的文件才可能碰到受限声明，绑进来以后别的文件可能经它引到，绑到不再变多为止
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const loader of loaders)
+      if (!bound.has(loader.file) && hits(loader.file, loader.paths, bound)) grew = !!bound.add(loader.file);
+  }
+  const sources = new Map<string, ts.SourceFile>();
+  for (const file of files.filter((f) => bound.has(f))) {
+    const options = { languageVersion: ts.ScriptTarget.Latest, jsDocParsingMode: ts.JSDocParsingMode.ParseNone };
+    sources.set(file, ts.createSourceFile(file, texts.get(file) ?? '', options, true, scriptKind(file)));
   }
   const host: ts.CompilerHost = {
     getSourceFile: (file, options) => {
@@ -341,7 +367,25 @@ function checkDynamicImport(call: ts.CallExpression, scan: Scan, report: Report)
   else checkNamespace(call, guarded, scan, report);
 }
 
+/**
+ * 文件里可能指到受限声明、出口模块的名字：引进来的绑定（含 import x = require()）和登记的名字（定义文件里的本地引用）。
+ * 别的名字是本地声明的，落不到受限声明上，不用问 TypeChecker（问一次要做名字解析，逐个问是这条检查最慢的一步）
+ */
+function boundNames(source: ts.SourceFile, rules: readonly MemberGuard[]) {
+  const names = new Set(rules.map((rule) => rule.name));
+  for (const node of source.statements) {
+    if (ts.isImportEqualsDeclaration(node)) names.add(node.name.text);
+    const clause = ts.isImportDeclaration(node) ? node.importClause : undefined;
+    if (clause?.name) names.add(clause.name.text);
+    const bindings = clause?.namedBindings;
+    if (bindings && ts.isNamespaceImport(bindings)) names.add(bindings.name.text);
+    if (bindings && ts.isNamedImports(bindings)) for (const e of bindings.elements) names.add(e.name.text);
+  }
+  return names;
+}
+
 function scanFile(source: ts.SourceFile, scan: Scan) {
+  const names = boundNames(source, scan.rules);
   const violations: string[] = [];
   const report: Report = (node, guard) => {
     const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
@@ -352,7 +396,7 @@ function scanFile(source: ts.SourceFile, scan: Scan) {
     if (ts.isImportDeclaration(node)) return checkImport(node, scan, report);
     if (ts.isExportDeclaration(node)) return checkExport(node, scan, report);
     if (ts.isImportEqualsDeclaration(node)) return checkImportEquals(node, scan, report);
-    if (ts.isIdentifier(node)) checkIdentifier(node, scan, report);
+    if (ts.isIdentifier(node) && names.has(node.text)) checkIdentifier(node, scan, report);
     if (ts.isCallExpression(node)) checkDynamicImport(node, scan, report);
     ts.forEachChild(node, visit);
   };
@@ -379,5 +423,5 @@ export function memberViolations(files: readonly string[], read: (file: string) 
     if (declaration) guards.set(declaration, [...(guards.get(declaration) ?? []), rule]);
     else missing.push(`${rule.definedIn} 缺少受限声明 ${rule.name}，核对窄引用守卫登记`);
   }
-  return [...missing, ...program.getSourceFiles().flatMap((source) => scanFile(source, { program, checker, guards, resolve }))];
+  return [...missing, ...program.getSourceFiles().flatMap((source) => scanFile(source, { program, checker, guards, resolve, rules }))];
 }

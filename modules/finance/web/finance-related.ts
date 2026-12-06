@@ -1,4 +1,4 @@
 import FinanceRelated from './FinanceRelated';
-import type { FinanceRelatedForApp } from './sockets/finance-related-for-app';
+import type { FinanceRelatedPagesForApp } from './sockets/finance-related-pages-for-app';
 
-export const financeRelatedForApp: FinanceRelatedForApp = { FinanceRelated };
+export const financeRelatedPagesForApp: FinanceRelatedPagesForApp = { FinanceRelated };

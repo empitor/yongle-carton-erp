@@ -16,7 +16,7 @@ import {
   type OrderExtras,
   type OrderLineDraft,
 } from './order-draft';
-import type { OrderEditorProps } from './sockets/sales-editor-for-import';
+import type { OrderEditorProps } from './sockets/sales-pages-for-import';
 
 const { costYuan } = moneyKit;
 

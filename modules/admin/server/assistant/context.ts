@@ -4,10 +4,10 @@
 import type { Actor } from '../../../core/server/index.js';
 import { canEnterSuperMode, requireLocalAdministrator, toolKit } from '../../../core/server/index.js';
 import type { AdminNeeds } from '../sockets/admin-for-assistant.js';
-import type { manageWorkspaces } from '../workspace-management.js';
+import type { AdminImports } from '../sockets/admin-needs.js';
 
 /** 数据管理自己的那几样：识别导入总入口（识别工作区的命令、一键清空用；建助手时给的，助手原样转交） */
-export type AdminOwn = { imports: Parameters<typeof manageWorkspaces>[1] };
+export type AdminOwn = { imports: AdminImports };
 /** 读、写工具拿到的：业务库、外壳，和工具的一方给的服务 */
 export type AdminContext = toolKit.ToolContext<AdminNeeds<AdminOwn>>;
 export const { readTool, planTool } = toolKit.makers<AdminContext>();

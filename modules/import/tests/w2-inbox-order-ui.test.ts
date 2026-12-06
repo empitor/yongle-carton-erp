@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { salesEditorForImport } from '../../sales/web/editor-pages.js';
+import { salesPagesForImport } from '../../sales/web/editor-pages.js';
 import { inboxOrderSaved, inboxOrderSource } from '../web/InboxOrderDialog.js';
 
-const { OrderEditor } = salesEditorForImport;
+const { OrderEditor } = salesPagesForImport;
 
 test('订单编辑窗：不传对照原文时不显示原文区，传入后显示原文和下载链接', () => {
   const plain = renderToStaticMarkup(

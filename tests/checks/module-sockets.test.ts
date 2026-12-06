@@ -5,42 +5,27 @@
 //   7. 插座类型名、插座文件名和值名对不上；8. 一个插座文件里有两个插座；9. 分了层的模块里插座文件不在最下一层；
 //   10. 插座文件从别家 server/、schema/、web/ 出口取的类型不是那家的插座（露出别家的服务类、实现类型）；
 //   11. 同一个模块不同层（server、schema、web、共用层）的插座值同名，名字里标层的词和层对不上（服务端带 Server，
-//   前端不标 Web，共用层不标 Shared）（2–11 没有基线，一条都不许有）。
+//   前端不标 Web，共用层不标 Shared）；12. 前端插座值的名字看不出给谁用（不带 For、For 前插了别的词，按需加载入口不叫 …PagesFor…），
+//   插槽形状文件不在本模块 web/sockets/<模块>-slots.ts；13. 插座成员的类型落到类、整个服务对象、整个模块（插座文件里，
+//   和插座值标注时填的类型参数里，给装配的不查）（2–13 没有基线，一条都不许有）。
 // - 为什么：删掉一个模块重写只动它自己的目录，靠的是别的模块只认插座、插座有一套插上去必须过的验收测试。
 // - 被拦了先想什么办法：1. 用的东西包进提供方 sockets/ 的插座类型，实现用类型标注对上，用的一方只取插座值；
 //   2. 实现搬回模块，插座文件只留类型；3. 照插座文件名补验收测试；4. 改经模块出口拿插座值；5. 补测那个成员；
 //   6. 出口删掉那个类型，用的一方写 typeof 值名；7. 照值名改类型名、文件名；8. 拆成一个插座一个文件；
 //   9. 在模块表把 sockets/ 登记进最下一层；10. 换成那家的插座类型、插座值（typeof 值名）或它 shared/ 里的形状，
 //   那家还没有就先让它加插座；11. 服务端的用原名，前端的改叫 <提供方>WebFor<使用方>，
-//   共用层的改叫 <提供方>SharedFor<使用方>。
+//   共用层的改叫 <提供方>SharedFor<使用方>；12. 照报错里的写法改名，几家共用的读法拆进各家插座、成员引同一份纯形状；
+//   13. 插座里写窄形状（只列使用方真在用的成员），类型参数填插座文件里的窄形状。
 // - 例外登记在哪：没有例外清单；第 1 条现在就有的记在 module-baseline/sockets.json，只许变小。
 import assert from 'node:assert/strict';
-import { posix } from 'node:path';
 import { test } from 'node:test';
 import { baselineProblems, compareEntries, followupBaseline } from './module-baseline.js';
-import { resolve } from './module-refs.js';
-import { projectSocketInput, socketRuleViolations, socketUseViolations, type SocketInput } from './module-sockets.js';
+import { flowSide, project, SALES_SOCKET, whats } from './module-sockets-fixture.js';
+import { projectSocketInput, socketRuleViolations, socketUseViolations } from './module-sockets.js';
 
 const HOW = '改法见 docs/架构/插座.md“插座：模块之间只经插座沟通”。';
 
-/** 虚构的小项目：样例里给了的文件按样例认，别的照真实项目解析（真有的出口路径） */
-function project(texts: Record<string, string>): SocketInput {
-  return {
-    files: Object.keys(texts),
-    read: (f) => {
-      assert.ok(f in texts, '样例里没给这个文件的内容：' + f);
-      return texts[f];
-    },
-    resolve: (from, spec) => {
-      const raw = posix.normalize(posix.join(posix.dirname(from), spec)).replace(/\.js$/, '');
-      return [raw, raw + '.ts', raw + '.tsx', raw + '/index.ts'].find((c) => c in texts) ?? resolve(from, spec);
-    },
-  };
-}
-const whats = (list: { what: string }[]) => list.map((v) => v.what.replace(/（docs\/.*）$/, ''));
-
 const SALES = 'modules/sales/server/index.ts';
-const SALES_SOCKET = 'modules/sales/server/sockets/sales-for-flow.ts';
 /** 客户产品订单的出口和实现：插座值、插座类型，和几种不算插座的 */
 const salesSide = {
   [SALES_SOCKET]: 'export type SalesForFlow = { orders: { read: () => number } };\nexport type Shape = { id: number };',
@@ -124,22 +109,6 @@ test('第 1 条和基线比：新出现的被拦，修好的要改小基线', ()
   assert.equal(compareEntries(before, after).gone.length, 1);
 });
 
-/** 单据流转的出口：一个插座值、一个插座类型，和服务类、实现里的数据形状 */
-const flowSide = {
-  'modules/flow/server/sockets/flow-reads.ts': 'export type FlowReads = { list: () => number[] };\nexport type FlowRow = { id: number };',
-  'modules/flow/server/service.ts': [
-    "import type { FlowReads } from './sockets/flow-reads.js';",
-    'export class FlowService {}',
-    'export type FlowDraft = { id: number };',
-    'export const flowReads: FlowReads = build();',
-  ].join('\n'),
-  'modules/flow/server/index.ts': [
-    "export { FlowService, flowReads, type FlowDraft } from './service.js';",
-    "export type { FlowRow } from './sockets/flow-reads.js';",
-  ].join('\n'),
-  'modules/flow/shared/index.ts': 'export type Status = string;',
-};
-
 const goodSocket = [
   "import type { DatabaseSync } from 'node:sqlite';",
   "import type { z } from 'zod';",
@@ -151,7 +120,10 @@ const goodSocket = [
 ].join('\n');
 
 test('第 2 条：插座文件只有类型、只用 import type，引本模块 shared/、同目录、别的模块出口、node: 和 zod 都放过', () => {
-  const texts = { ...flowSide, [SALES_SOCKET]: goodSocket, 'modules/sales/server/sockets/sales-shapes.ts': 'export type Other = { id: number };' };
+  const texts = {
+    ...flowSide, [SALES_SOCKET]: goodSocket, 'modules/sales/server/sockets/sales-shapes.ts': 'export type Other = { id: number };',
+    'modules/sales/shared/index.ts': 'export type Status = string;',
+  };
   assert.deepEqual(socketRuleViolations(project(texts)).files, []);
 });
 
@@ -440,8 +412,12 @@ test('第 11 条：共用层的值和本模块前端的插座值同名，两个�
   assert.deepEqual(socketRuleViolations(layeredFlow('flowForApp', 'flowForOverview', 'flowSharedForImport')).sameName, []);
 });
 
-test('真实项目：第 2–11 条（插座文件的写法、验收测试、出口、起名、一个文件一个、分层、露出别家实现、各层不同名）一条都没有', () => {
-  const found = socketRuleViolations(projectSocketInput());
-  const lines = Object.values(found).flat().map((v) => v.file + ':' + v.line + ' ' + v.what);
-  assert.deepEqual(lines, []);
+/** 真实项目第 2–12 条只算一遍（两条测试共用） */
+let realRules: ReturnType<typeof socketRuleViolations> | undefined;
+const realRuleViolations = () => (realRules ??= socketRuleViolations(projectSocketInput()));
+const shown = (list: { file: string; line: number; what: string }[]) => list.map((v) => v.file + ':' + v.line + ' ' + v.what);
+
+test('真实项目：第 2–11 条（插座文件的写法、验收测试、出口、起名、一个文件一个、分层、露出别家实现、各层不同名）和第 13 条插座文件里的一条都没有', () => {
+  const found = { ...realRuleViolations(), webNames: [], wideArguments: [] };
+  assert.deepEqual(shown(Object.values(found).flat()), []);
 });

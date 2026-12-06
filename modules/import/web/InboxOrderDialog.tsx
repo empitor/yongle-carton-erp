@@ -10,7 +10,7 @@ type Row = Props['row'];
 type NewOrder = Awaited<ReturnType<Props['createOrder']>>;
 
 // 订单编辑窗点了才下载，不进首屏
-const OrderEditor = lazy(() => import('../../sales/web/editor-pages').then((m) => ({ default: m.salesEditorForImport.OrderEditor })));
+const OrderEditor = lazy(() => import('../../sales/web/editor-pages').then((m) => ({ default: m.salesPagesForImport.OrderEditor })));
 
 /** 收件箱一条转成订单编辑窗上方的对照原文；fileUrl 是原件的下载地址 */
 export function inboxOrderSource(

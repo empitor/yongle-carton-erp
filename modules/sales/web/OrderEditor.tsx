@@ -10,7 +10,7 @@ import OrderLines from './OrderLines';
 import OrderMoreInfo from './OrderMoreInfo';
 import { soleRetryButton } from './order-customer-change';
 import { useOrderEditor } from './useOrderEditor';
-import type { OrderEditorProps, OrderSource, SalesEditorForImport } from './sockets/sales-editor-for-import';
+import type { OrderEditorProps, OrderSource, SalesPagesForImport } from './sockets/sales-pages-for-import';
 
 type Editor = ReturnType<typeof useOrderEditor>;
 
@@ -237,4 +237,4 @@ export default function OrderEditor(props: OrderEditorProps) {
 }
 
 /** 识别导入（收件箱转订单）按需加载的订单编辑窗 */
-export const salesEditorForImport: SalesEditorForImport = { OrderEditor };
+export const salesPagesForImport: SalesPagesForImport = { OrderEditor };

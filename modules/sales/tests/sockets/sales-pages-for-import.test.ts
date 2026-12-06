@@ -1,14 +1,14 @@
-// 插座 salesEditorForImport 的验收测试（插座在 modules/sales/web/sockets/sales-editor-for-import.ts）：只经 modules/sales/web/editor-pages.ts 拿插座值。
+// 插座 salesPagesForImport 的验收测试（插座在 modules/sales/web/sockets/sales-pages-for-import.ts）：只经 modules/sales/web/editor-pages.ts 拿插座值。
 // 收件箱转订单按需加载的订单编辑窗：新建窗、对照原文和原文件链接。只渲染，不连服务，虚构数据。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { salesEditorForImport } from '../../web/editor-pages.js';
+import { salesPagesForImport } from '../../web/editor-pages.js';
 
 test('订单编辑窗：新建订单，上方对照收件原文和原文件下载链接', () => {
   const html = renderToStaticMarkup(
-    h(salesEditorForImport.OrderEditor, {
+    h(salesPagesForImport.OrderEditor, {
       customers: [],
       products: [],
       close: () => {},

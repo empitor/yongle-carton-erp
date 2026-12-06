@@ -7,7 +7,9 @@
 // 第 2–11 条（没有基线）：插座文件的写法（module-sockets-files.ts），验收测试的位置、引用和成员覆盖（module-sockets-tests.ts），
 //   出口不转出插座值的类型、起名、一个文件一个插座、分层模块里放最下一层（module-sockets-shape.ts），
 //   插座文件从别家出口取的类型也只能是插座（第 10 条，本文件 socketExposedViolations），
-//   同一个模块不同层的插座值不同名、名字里标层的词和层对上（第 11 条，module-sockets-shape.ts）。
+//   同一个模块不同层的插座值不同名、名字里标层的词和层对上（第 11 条，module-sockets-shape.ts），
+//   前端插座值起名看得出给谁用、插槽形状文件的位置（第 12 条，module-sockets-shape.ts），
+//   插座露出整个服务：插座文件里和插座值标注时填的类型参数（第 13 条，module-sockets-wide.ts）。
 import { readFileSync } from 'node:fs';
 import type { Violation } from './module-baseline.js';
 import { exitNames, exitUses, isExit, MAY_COMPUTE } from './module-exports.js';
@@ -17,9 +19,10 @@ import { isSocketPath, socketFileViolations } from './module-sockets-files.js';
 import { declarations, moduleDir, type SourceInput } from './module-sockets-names.js';
 import {
   exportedTypeViolations, layerWordViolations, namingViolations, sameNameViolations, sharedNameViolations, singleSocketViolations,
-  socketLayerViolations, type SharedValueAt, type SocketTypeAt,
+  slotFileViolations, socketLayerViolations, webNameViolations, type SharedValueAt, type SocketTypeAt,
 } from './module-sockets-shape.js';
 import { memberViolations, testPlaceViolations, testReferenceViolations, type SocketValueAt } from './module-sockets-tests.js';
+import { wideSocketFileViolations, wideTypeArgumentViolations } from './module-sockets-wide.js';
 import { testOwner } from './module-test-refs.js';
 
 /** 判定要的：参与的文件（模块源码、出口、插座文件、模块的测试）、读文件、解析相对路径 */
@@ -114,7 +117,7 @@ function socketExports(input: SocketInput) {
   return { values: [...values.values()], types, shared };
 }
 
-/** 第 2–11 条，各一组 */
+/** 第 2–13 条，各一组 */
 export function socketRuleViolations(input: SocketInput) {
   const { values, types, shared } = socketExports(input);
   return {
@@ -132,6 +135,9 @@ export function socketRuleViolations(input: SocketInput) {
       ...layerWordViolations(values, familyOf),
       ...sharedNameViolations(values, shared, familyOf),
     ]),
+    webNames: byPlace([...webNameViolations(values, familyOf), ...slotFileViolations(input.files, familyOf)]),
+    wide: byPlace(wideSocketFileViolations(input, familyOf)),
+    wideArguments: byPlace(wideTypeArgumentViolations(input, values, familyOf)),
   };
 }
 

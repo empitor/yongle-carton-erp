@@ -309,6 +309,21 @@ test('回归：不允许用下标、解构或转存逃出调用位置，也不�
   }), []);
 });
 
+test('回归：先按文字筛文件不漏：路径写转义、动态加载转出口的文件照查，只在注释里提到路径的不算引用', () => {
+  // 反斜杠用普通字符串写：tsx 转译时会解开 String.raw 里的转义
+  assertBlocked(saves, "import { updateProduct as write } from '.\\u002frecords.js'; write();", 'updateProduct');
+  assertBlocked(saves, "import { updateProduct as write } from '\\x2e/records.js'; write();", 'updateProduct');
+  const relay = 'modules/sales/server/relay.ts';
+  const loader = 'modules/sales/server/loader.ts';
+  const found = inspect({
+    [relay]: "export * from './records.js';",
+    [loader]: "async function other() { (await import('./relay.js')).updateProduct(); }",
+  });
+  assert.ok(found.some((e) => e.startsWith(relay + ':')), found.join('\n'));
+  assert.ok(found.some((e) => e.startsWith(loader + ':') && e.includes(' 的 updateProduct：')), found.join('\n'));
+  assert.deepEqual(inspect({ [loader]: "// './records.js'\nconst load = () => import('./elsewhere.js');" }), []);
+});
+
 // 插座值上按成员登记守卫：别的成员哪里都能用，登记的成员只许登记的文件直接调；引用不拦，每一处用法都查。
 const salesSocket = "import { salesForFlow } from '../../../sales/server/index.js';\n";
 

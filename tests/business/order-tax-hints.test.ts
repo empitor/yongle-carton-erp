@@ -6,11 +6,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { salesEditorForImport } from '../../modules/sales/web/editor-pages.js';
+import { salesPagesForImport } from '../../modules/sales/web/editor-pages.js';
 import { overviewSharedForAssistant } from '../../modules/overview/shared/index.js';
 import { trackedOrderViewSchema, salesTaxRead } from '../../modules/sales/shared/index.js';
 
-const { OrderEditor } = salesEditorForImport;
+const { OrderEditor } = salesPagesForImport;
 const MODE_PROMPT = /含税口径没认出来/;
 
 test('订单详情和卡片的税费：口径改选过了只列原件写法，没选的只说没认出来（只读的地方不叫人去选）', () => {
