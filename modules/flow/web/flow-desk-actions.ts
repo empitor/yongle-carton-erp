@@ -4,7 +4,7 @@ import { flowInput, type FlowDocView } from '../shared/index.js';
 import { operationsSharedForFlow } from '../../operations/shared/index.js';
 import { errorMessage, userError } from '../../core/shared/index';
 import type { FlowKind } from '../shared/index.js';
-import { lifecycleParts } from '../../lifecycle/web/index';
+import { lifecycleOutcome } from './lifecycle-window.js';
 import type { FlowUndoing } from './desk-windows';
 import {
   archiveFlows,
@@ -200,7 +200,7 @@ function batchActions(d: DeskState) {
       // 和档案同一个批量接口、同一套说法（modules/lifecycle/web/lifecycle.ts）；没办成的留着勾选，原因说一次
       void d.work(async () => {
         const results = await archiveFlows(type, r);
-        const outcome = lifecycleParts.lifecycleOutcome(type, results, (id) => r.find((x) => x.id === id)?.number || '单据', '张');
+        const outcome = lifecycleOutcome(type, results, (id) => r.find((x) => x.id === id)?.number || '单据', '张');
         d.setView(null);
         d.setSelected(outcome.failed.map((x) => x.id));
         d.refresh();

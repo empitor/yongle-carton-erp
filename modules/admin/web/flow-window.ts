@@ -1,4 +1,5 @@
 import { flowWebForAdmin as flowWebForAdminSocket } from '../../flow/web/index.js';
+import { flowParts as flowPartsSocket } from '../../flow/web/index.js';
 
 /*
  * 单据流转前端窗口：数据管理前端用插座 flowWebForAdmin 只经这个文件，别的文件从这里取；只露真在用的成员。
@@ -10,3 +11,5 @@ export const flowWebForAdmin: Pick<typeof flowWebForAdminSocket,
 > & {
   deliverySites: Pick<(typeof flowWebForAdminSocket)['deliverySites'], 'changeCustomer'>;
 } = flowWebForAdminSocket;
+
+export const flowParts: Pick<typeof flowPartsSocket, 'CorrectionDialog' | 'DocumentInfoDialog'> = flowPartsSocket;

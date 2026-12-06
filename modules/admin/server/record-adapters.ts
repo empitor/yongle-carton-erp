@@ -5,8 +5,8 @@
 // 用同一份读法，再补上归档标记。
 import type { Actor, Store } from '../../core/server/index.js';
 import { lifecycleForAdmin } from './lifecycle-window.js';
-import { salesForAdmin } from '../../sales/server/index.js';
-import { operationsForAdmin } from '../../operations/server/index.js';
+import { salesForAdmin } from './sales-window.js';
+import { operationsForAdmin } from './operations-window.js';
 import { flowForAdmin } from './flow-window.js';
 import type { DataManagementApi } from '../shared/index.js';
 import type { RecordKind, RecordModule } from '../shared/record-modules.js';

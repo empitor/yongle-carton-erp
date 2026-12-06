@@ -1,7 +1,7 @@
 import { call, readCatalog } from '../../core/web/index';
-import { flowWebForImport } from '../../flow/web/index';
+import { flowWebForImport } from './flow-window.js';
 import { flowViewSchema } from '../../flow/shared/index.js';
-import { operationsCatalogReads, operationsOrderBatches } from '../../operations/web/index';
+import { operationsOrderBatches, operationsCatalogReads } from './operations-window.js';
 import type { ImportsApi } from '../shared/index';
 
 /**

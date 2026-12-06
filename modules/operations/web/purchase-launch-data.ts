@@ -1,5 +1,5 @@
 import { readCatalog, type CatalogLists } from './lookups-api';
-import { salesCatalogReads } from '../../sales/web/index';
+import { salesCatalogReads } from './sales-window.js';
 import type { OperationsSlots } from './sockets/operations-slots';
 import {
   boardReference,

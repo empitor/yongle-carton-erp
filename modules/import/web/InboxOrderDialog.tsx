@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useEffectEvent, type ComponentProps } from 'react';
-import { salesCatalogReads } from '../../sales/web/index';
+import { salesCatalogReads } from './sales-window.js';
 import { emit, notify, readCatalog, useLoad } from '../../core/web/index';
 import type { ImportPagesForApp } from './sockets/import-pages-for-app';
 

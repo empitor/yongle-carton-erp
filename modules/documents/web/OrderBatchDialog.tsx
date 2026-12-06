@@ -9,7 +9,7 @@ import {
   type ExportBody,
   type ExportPreview,
 } from './ExportDialog';
-import { operationsOrderBatches, operationsParts } from '../../operations/web/index';
+import { operationsParts, operationsOrderBatches } from './operations-window.js';
 import { afterSaved } from './export-file';
 import { previewDocumentBatch, previewWordFile } from './document-api';
 import { FileChoice, OrderActions, OrderRows, type OrderBatchDraft, type RowDrafts } from './OrderBatchParts';

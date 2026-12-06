@@ -8,7 +8,7 @@ import { quantityString } from '../../core/shared/index';
 import { today } from '../../core/shared/index';
 import { sumByUnit } from './quantity-sum';
 import { emit } from '../../core/web/index';
-import { operationsOrderBatches } from '../../operations/web/index';
+import { operationsOrderBatches } from './operations-window.js';
 import type { OrderBatchView } from '../../operations/shared/index.js';
 import type { FlowPages } from './sockets/flow-pages';
 

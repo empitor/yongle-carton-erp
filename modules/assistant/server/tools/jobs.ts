@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { autoBackupFailure, requirePermission } from '../../../core/server/index.js';
-import { documentsForAssistant } from '../../../documents/server/index.js';
+import { documentsForAssistant } from '../modules-window.js';
 import { REASON_CHARS, type ToolContext, readTool } from './context.js';
 import { toolKit } from '../../../core/server/index.js';
 const { clip } = toolKit;

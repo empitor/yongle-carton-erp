@@ -4,7 +4,7 @@ import {
   AppError, parseStoredJson, registries, requireSignedIn, type Actor, type Store,
 } from '../../core/server/index.js';
 import { financeOnlyAccount, type AuditSource } from '../../core/shared/index.js';
-import { lifecycleForOverview } from '../../lifecycle/server/index.js';
+import { lifecycleForOverview } from './lifecycle-window.js';
 import { flowKinds, isFlowKind, recordKinds } from '../../flow/shared/index.js';
 import { flowForOverview } from './flow-window.js';
 import { flowEntity, flowStatus } from '../../flow/shared/index.js';

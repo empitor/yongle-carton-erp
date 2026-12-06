@@ -1,4 +1,4 @@
-import type { salesRegistry } from '../../../sales/server/index.js';
+import type { SalesRegistration } from './sales-registry-window.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { purchaseBusinessStatuses } from '../../shared/index.js';
@@ -6,7 +6,7 @@ import { many } from '../../../core/server/index.js';
 
 const CANCELLED: (typeof purchaseBusinessStatuses)[number] = '已取消';
 /** 有采购的订单的订料进度（没采购的 none 不记） */
-type MaterialProgress = ReturnType<Parameters<(typeof salesRegistry)['registerOperations']>[0]['materialByOrder']> extends ReadonlyMap<number, infer P>
+type MaterialProgress = ReturnType<SalesRegistration['materialByOrder']> extends ReadonlyMap<number, infer P>
   ? P
   : never;
 
