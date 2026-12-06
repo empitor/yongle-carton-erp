@@ -58,7 +58,36 @@ test('回归：登记了窗口的——别的文件直接引（值、类型、�
     head + 'export { socket as financeFacts };\n', "export { financeFacts } from '../../../finance-facts/server/index.js';\n"])
     assert.equal(count([src(factsWindow.window, text), fromWindow], [factsWindow]), 1, text);
   const extra = src(factsWindow.window, head + "export const financeFacts: Pick<typeof socket, 'stock' | 'purchases'> = socket;\n");
-  assert.match(socketWindowViolations([extra, fromWindow], [factsWindow]).join(), /交出的 purchases 本模块别处没人用/);
+  assert.match(socketWindowViolations([extra, fromWindow], [factsWindow]).join(), /交出的 financeFacts\.purchases 本模块别处没人用/);
+});
+
+test('回归：看似收窄实际全交的报——Pick 的键写 keyof、藏在类型别名里，类型字面量写索引签名、往里的 Pick 不收窄', () => {
+  const head = importOf(factsWindow.window, 'financeFacts as socket', 'finance-facts');
+  for (const type of ['Pick<typeof socket, keyof typeof socket>', 'Pick<typeof socket, K>', '{ [k: string]: any }',
+    "{ stock: Pick<(typeof socket)['stock'], keyof (typeof socket)['stock']> }", "Pick<typeof socket, 'stock'> & { [k: string]: any }"]) {
+    const text = head + "type K = 'stock';\nexport const financeFacts: " + type + ' = socket;\n';
+    assert.match(socketWindowViolations([src(factsWindow.window, text), fromWindow], [factsWindow]).join(), /要收窄/, type);
+  }
+  const nested = head + "export const financeFacts: { stock: Pick<(typeof socket)['stock'], 'kinds'> } = socket;\n";
+  assert.deepEqual(socketWindowViolations([src(factsWindow.window, nested), fromWindow], [factsWindow]), []);
+});
+
+test('回归：“窗口不许多交”按从窗口引进来的名字点的成员对，别处同名的变量、注释、别的窗口的同名成员不算', () => {
+  const head = importOf(factsWindow.window, 'financeFacts as socket', 'finance-facts');
+  const win = src(factsWindow.window, head + "export const financeFacts: Pick<typeof socket, 'orders' | 'stock'> = socket;\n");
+  const user = src(finance, "import { financeFacts } from './base/facts-window.js';\nfinanceFacts.orders.between(); const stock = 1; // stock\n" +
+    "import { other } from './other-window.js';\nother.stock;\n");
+  assert.match(socketWindowViolations([win, user], [factsWindow]).join(), /交出的 financeFacts\.stock 本模块别处没人用/);
+  const renamed = src(finance, "import { financeFacts as f } from './base/facts-window.js';\nf.orders.between(); const { stock } = f;\n");
+  assert.deepEqual(socketWindowViolations([win, renamed], [factsWindow]), []);
+});
+
+test('回归：没登记的文件拿插座值的成员当导出（export const { a } = x、export const a = x.a）也报', () => {
+  const pass = 'modules/admin/server/sales-pass.ts';
+  const head = importOf(pass, 'salesForAdmin', 'sales');
+  for (const text of ['export const { recordAdapters } = salesForAdmin;\n', 'export const recordAdapters = salesForAdmin.recordAdapters;\n'])
+    assert.equal(count([src(pass, head + text)]), 1, text);
+  assert.equal(count([src(pass, head + 'export const read = () => salesForAdmin.recordAdapters;\nconst { recordAdapters } = salesForAdmin;\n')]), 0);
 });
 
 test('回归：例外文件只许点登记的成员链——换名、解构、下标、点别的成员、整个交出都报', () => {
