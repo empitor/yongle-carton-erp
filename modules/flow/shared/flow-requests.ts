@@ -25,7 +25,7 @@ const FILTER_MAX_LENGTH = 200;
 /**
  * 单据列表（GET /flow）：哪种单据；status=draft 只读还没核对的（安排送货时扣掉已排的数量用）；scope=open 只读还没办完的；
  * 带不带已归档的由服务端按权限判断（includeArchivedFor），archived=1 只列已归档的。status、archived、scope 不认识的取值当没给。
- * 列表的筛选（规则在 flow-list.ts）：q 搜整行文字，state 是状态叫法（flowStatusChoices），from、to 是日期范围；
+ * 列表的筛选（规则在 flow-list.ts）：q 搜整行文字，state 是状态叫法（flowStatusText，页面上的选项见 web/flow-words.ts），from、to 是日期范围；
  * rules=warehouse 按到货、送货页的规则筛、排（另认 party 往来单位、purchase 采购单），不给按单据页的。
  */
 export const flowListQuerySchema = z.object({

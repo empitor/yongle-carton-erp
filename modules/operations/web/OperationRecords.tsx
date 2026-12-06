@@ -1,7 +1,7 @@
 import { pageParams } from '../../core/shared/index';
 import { type BusinessRecordProps, type RecordListDefinition, RecordKit } from '../../core/web/index';
-import { SalesParts } from '../../sales/web/index';
-import { LifecycleParts } from '../../lifecycle/web/index';
+import { salesParts } from '../../sales/web/index';
+import { lifecycleParts } from '../../lifecycle/web/index';
 import { purchaseBulk, stockBulk, supplierBulk, type OperationsDialog } from './BulkActions';
 import { purchaseHead, stockHead, PurchaseCells, StockCells } from './record-columns';
 import RecordPanel from './RecordPanel';
@@ -21,7 +21,7 @@ const definitions: { [K in Entity]: RecordListDefinition<RecordRowOf[K], Operati
 
 export default function OperationRecords<K extends Entity>({ entity, ...props }: BusinessRecordProps<RecordRowOf[K]> & { entity: K }) {
   function useFamily(rows: RecordRowOf[K][], sorted: RecordRowOf[K][]) {
-    return SalesParts.useRecordFamily(entity, rows, sorted);
+    return salesParts.useRecordFamily(entity, rows, sorted);
   }
-  return <RecordKit.BusinessRecords {...props} entity={entity} definition={definitions[entity]} useFamily={useFamily} useLifecycle={LifecycleParts.useRecordLifecycle} />;
+  return <RecordKit.BusinessRecords {...props} entity={entity} definition={definitions[entity]} useFamily={useFamily} useLifecycle={lifecycleParts.useRecordLifecycle} />;
 }

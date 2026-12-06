@@ -1,9 +1,9 @@
-import { isFlowKind, isRecordEntity, type FlowKind, type RecordEntity } from '../shared/deletion-business.js';
-
-export type TrashSelection = { entity: RecordEntity; flow: FlowKind | null };
+import { isFlowKind, isRecordEntity } from '../shared/deletion-business.js';
+import type { ComponentProps } from 'react';
+import type { LifecyclePagesForApp } from './sockets/lifecycle-pages-for-app';
 
 /** 归档种类由装配层交给各业务页。 */
-export default function TrashPage({ selection, change }: { selection: TrashSelection; change(value: TrashSelection): void }) {
+export default function TrashPage({ selection, change }: ComponentProps<LifecyclePagesForApp['TrashPage']>) {
   return (
   <div className="recycle-heading">
     <p>已归档的记录可以恢复、编辑或删除。</p>

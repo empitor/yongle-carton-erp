@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { flushSync } from 'react-dom';
 import { ManagementDialog } from '../../core/web/index';
 import { useAuthState } from '../../core/web/index';
-import { executeDeletion, previewDeletion, type DeletionModule } from './lifecycle-api';
+import { executeDeletion, previewDeletion } from './lifecycle-api';
+import type { DeletableRow, DeletionModule, LifecyclePagesForApp } from './sockets/lifecycle-pages-for-app';
 import { PasswordField } from '../../core/web/index';
 import DeletionImpact from './DeletionImpact';
 import { deletionDoneMessage } from './deletion-impact';
@@ -12,8 +13,6 @@ import { errorMessage } from '../../core/shared/index';
 import { EditorFooter, FormField, FormMessage, FormSection } from '../../core/web/index';
 import { emit } from '../../core/web/index';
 
-/** 要删的一条：编号和版本号；单据带状态（还没核对的不用再输密码），名字用单号或名称 */
-type DeletableRow = { id: number; version: number; status?: string; number?: string; name?: string };
 type Preview = DeletionApi['POST /deletions/preview']['response'];
 type InventoryPolicy = Preview['selection']['inventoryPolicy'];
 
@@ -163,7 +162,7 @@ const doneMessage = (o: { module: DeletionModule; rows: DeletableRow[]; impact: 
   (o.choice > 0 ? (o.policy === 'recalculate' ? '，库存已改回' : '，库存数量没动') : '') +
   '。';
 
-type Props = { module: DeletionModule; rows: DeletableRow[]; close(): void; done(message: string): void };
+type Props = ComponentProps<LifecyclePagesForApp['DatabaseDeleteDialog']>;
 
 function useDeleteRecord({ module, rows, done }: Omit<Props, 'close'>) {
   const [policy, setPolicy] = useState<InventoryPolicy>('recalculate'),

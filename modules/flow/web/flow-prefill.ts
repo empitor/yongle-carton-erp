@@ -1,10 +1,10 @@
-import { blankArrivalLine, type FlowDocView } from '../shared/index.js';
-import { today } from '../../core/shared/index';
-import type { DimensionUnit } from '../../sales/shared/index.js';
+import type { FlowDocView } from '../shared/index.js';
+import { RAW_UNIT, today } from '../../core/shared/index';
 import type { FlowKind } from '../shared/index.js';
 import type { DeliveryEditing } from './delivery-stock';
 import type { ProductionEditing } from './ProductionForm';
 import type { TaskEditing } from './TaskForm';
+import type { ArrivalEditing } from './sockets/flow-parts';
 
 /** 新建这几种单据各有自己的窗口，单据编辑窗只装已有的单据 */
 const ownWindow: Partial<Record<FlowKind, string>> = {
@@ -13,57 +13,36 @@ const ownWindow: Partial<Record<FlowKind, string>> = {
   delivery: '新建送货请用“安排送货”。',
 };
 
-/** 编辑窗里到货单一行的纸板：名称、单位、规格、尺寸和尺寸单位、材质、楞型、纸板备注 */
-type ArrivalEditItem = {
-  name: string;
-  unit: string;
-  specification: string;
-  material: string;
-  flute: string;
-  length: number | null;
-  width: number | null;
-  height: number | null;
-  dimensionUnit: DimensionUnit | null;
-  notes: string;
-};
-/** 编辑窗里到货单的一行：库存品、采购明细可能还没选；数量、单价是正在填的文字；合格、不合格、入库空着按默认算 */
-export type ArrivalEditLine = {
-  stockId: number | null;
-  purchaseLineId: number | null;
-  item: ArrivalEditItem;
-  quantity: string;
-  acceptedQuantity?: string | null;
-  rejectedQuantity?: string | null;
-  stockedQuantity?: string | null;
-  statedQuantity?: string | null;
-  statedArea: string | null;
-  unitPrice: string | null;
-  priceBasis: string | null;
-  differenceReason: string;
-};
-/**
- * 编辑窗里的到货单（ArrivalForm 改它）：已有到货单的副本，或新登记的空白单（没有编号、版本，供应商还没选）。
- * AI 识别的送货单带着原件（sourceId），挂哪份订货单（orderBatchId）或“不挂采购单”（withoutPurchase，只在核对窗里用、不存进单据）。
- */
-export type ArrivalEditing = {
-  kind: 'arrival';
-  id?: number;
-  version?: number;
-  sourceId: string | null;
-  supplierId: number | null;
-  orderBatchId?: number;
-  withoutPurchase?: boolean;
-  reference: string;
-  date: string;
-  actualTime?: string | null;
-  notes: string;
-  lines: ArrivalEditLine[];
-};
 /**
  * 单据编辑窗里正在改的单据（已有单据的副本，或新登记的空白到货单），按种类分，各是那种表单的编辑内容
  * （生产任务 TaskForm、完工 ProductionForm、送货 delivery-stock.ts）。保存时按这种单据的录入规则整理（flowInput）。
  */
 export type FlowEditing = ArrivalEditing | TaskEditing | ProductionEditing | DeliveryEditing;
+
+/** 到货单上新加的一行：空白纸板，数量没填 */
+export const blankArrivalLine = () => ({
+  stockId: null,
+  purchaseLineId: null,
+  item: {
+    name: '',
+    unit: RAW_UNIT,
+    specification: '',
+    material: '',
+    flute: '',
+    length: null,
+    width: null,
+    height: null,
+    dimensionUnit: null,
+    notes: '',
+  },
+  quantity: '',
+  statedQuantity: null,
+  unitPrice: null,
+  // 计价方式留空（显示“待确认”），和到货单的录入结构一样不猜按平方米；挂了采购明细的保存时跟采购明细走
+  priceBasis: null,
+  statedArea: null,
+  differenceReason: '',
+});
 
 /** 新登记的空白到货单：还没有编号和版本，不预填采购明细 */
 const blankArrival = (): ArrivalEditing => ({

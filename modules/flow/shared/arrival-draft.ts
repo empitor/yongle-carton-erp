@@ -8,29 +8,6 @@ import {
 } from '../../operations/shared/index.js';
 
 type SheetItem = Parameters<typeof operationsForFlow.sheetArea>[0];
-export const blankArrivalLine = () => ({
-  stockId: null,
-  purchaseLineId: null,
-  item: {
-    name: '',
-    unit: RAW_UNIT,
-    specification: '',
-    material: '',
-    flute: '',
-    length: null,
-    width: null,
-    height: null,
-    dimensionUnit: null,
-    notes: '',
-  },
-  quantity: '',
-  statedQuantity: null,
-  unitPrice: null,
-  // 计价方式留空（显示“待确认”），和到货单的录入结构一样不猜按平方米；挂了采购明细的保存时跟采购明细走
-  priceBasis: null,
-  statedArea: null,
-  differenceReason: '',
-});
 
 /** 比是不是同一种纸板要看的几项（stock-identity.ts 的 sameRawSpec、rawStockKey） */
 type Board = Parameters<typeof sameRawSpec>[0];

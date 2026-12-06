@@ -4,7 +4,7 @@ import { flowForAssistant } from '../shared/index.js';
 import { errorMessage, today, userError } from '../../core/shared/index';
 import { emit, useSlots, type BusinessSlotTypes } from '../../core/web/index';
 import { readCatalog, type CatalogLists } from './lookups-api';
-import { salesApi } from '../../sales/web/index';
+import { salesCatalogReads } from '../../sales/web/index';
 import { createFlow } from './flow-api';
 
 /* 安排生产窗口（TaskPlanDialog）的读和存：读排产资料、逐行建生产任务。 */
@@ -30,7 +30,7 @@ async function loadSource(ids: number[], readRelated: BusinessSlotTypes['ReadRel
     return { groups: [], skipped: [], orders: [], items, products: all.filter((p) => !p.archived) };
   }
   const [orders, items] = await Promise.all([
-    Promise.all(ids.map((id) => salesApi.readRecord('orders', id))),
+    Promise.all(ids.map((id) => salesCatalogReads.readOrder(id))),
     readCatalog(['finishedItems']).then((r) => r.finishedItems),
   ]);
   // 关联单据读不到的订单按没有在做的任务算（planProductionForOrders 收 null）

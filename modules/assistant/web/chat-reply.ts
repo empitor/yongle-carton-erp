@@ -1,5 +1,5 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import { ExportFiles } from '../../documents/web/index';
+import { documentsForAssistant } from '../../documents/web/index';
 import { emit, type FileSaver } from '../../core/web/index';
 import { errorMessage, isPageHref } from '../../core/shared/index';
 import { readSpeaker, type AssistantSpeaker, type InterimSaid } from '../shared/index';
@@ -47,7 +47,7 @@ export function chatRequestBody(o: {
 /** 服务器这一轮让页面跟着做的事：下载文件、通知各页面刷新、跳到某页 */
 function applyEffect(d: ChatEffect, v: Pick<ReplyView, 'setError' | 'saveFile'>) {
   if (d.type === 'download' && d.file)
-    void ExportFiles.deliverBusinessFile(d.file, v.saveFile).catch((e: unknown) => v.setError(errorMessage(e)));
+    void documentsForAssistant.deliverBusinessFile(d.file, v.saveFile).catch((e: unknown) => v.setError(errorMessage(e)));
   if (d.workspaceId) emit('erp-ai-workspace-changed', { workspaceId: d.workspaceId });
   if (d.type === 'business') emit('erp-business-changed');
   if (d.module === 'workspaces') emit('erp-ai-workspace-list-changed');

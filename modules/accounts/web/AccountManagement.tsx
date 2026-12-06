@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { Plus } from 'lucide-react';
 import { FormMessage, ListSummary, PageHeading, SuperModeNotice, useAuthState } from '../../core/web/index';
 import { AccountConfirm, ApproveDialog, CreateDialog, TemporaryPassword } from './AccountDialogs';
@@ -6,17 +6,14 @@ import type { AccountRequestView } from '../shared/index';
 import AccountDetail from './AccountDetail';
 import { AccountTable, RequestTable } from './AccountTables';
 import { useAccounts } from './useAccounts';
+import type { AccountsPagesForApp } from './sockets/accounts-pages-for-app';
 
 /** 账号管理：待处理申请、账号列表、右侧账号详情。数据和动作在 useAccounts。 */
 export default function AccountManagement({
   selfId,
   isAdmin,
   pending,
-}: {
-  selfId: string;
-  isAdmin: boolean;
-  pending: number;
-}) {
+}: ComponentProps<AccountsPagesForApp['AccountManagement']>) {
   const accounts = useAccounts(isAdmin, pending);
   const [selectedId, setSelectedId] = useState(''),
     [approving, setApproving] = useState<AccountRequestView | null>(null),

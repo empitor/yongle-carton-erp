@@ -1,5 +1,5 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import { ExportFiles } from '../../documents/web/index';
+import { documentsForAssistant } from '../../documents/web/index';
 import { emit, isConflict, isNetworkError, notify, textField, type FileSaver } from '../../core/web/index';
 import { errorMessage } from '../../core/shared/index';
 import type { JsonView, PlanCard, ThreadView } from '../shared/index';
@@ -82,7 +82,7 @@ export type ExecutedEffects = {
 };
 const pageEffects = (save: FileSaver): ExecutedEffects => ({
   // 导出类的卡片：文件保存好（浏览器下载，安卓 App 里存进手机“下载”）之后单据状态才改（和人工导出同一条路）
-  download: (file) => ExportFiles.deliverBusinessFile(readExportFile(file), save),
+  download: (file) => documentsForAssistant.deliverBusinessFile(readExportFile(file), save),
   // 助手接着办时会清掉输入框上方的出错说明，下载失败放在页面底部的提示里，看得到
   downloadFailed: (message) => notify(message, 'error'),
   announce: () => {

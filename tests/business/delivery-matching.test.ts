@@ -7,7 +7,7 @@ import { orderSchema, productSchema, sameSpecification, salesForOperations } fro
 import { deliveryBlockers, deliveryCandidates, planOrderDelivery, flowForAssistant, flowForOverview } from '../../modules/flow/shared/index.js';
 import { orderNextSteps } from '../../modules/overview/shared/index.js';
 import { formatStockSize } from '../../modules/operations/shared/index.js';
-import { operationsApi } from '../../modules/operations/web/index.js';
+import { operationsParts } from '../../modules/operations/web/index.js';
 import { quantityUnits } from '../../modules/core/shared/index.js';
 import { actor } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
@@ -249,7 +249,7 @@ test('按产品取成品库存品：直接调用', () => {
     { id: 3, kind: 'finished', productId: 5 },
   ];
   // 同一个产品万一有两条，取先出现的那条（和 find 一样）；原材料不算
-  assert.equal(operationsApi.finishedStockByProduct(items).get(5)?.id, 2);
-  assert.equal(operationsApi.finishedStockByProduct(items).size, 1);
+  assert.equal(operationsParts.finishedStockByProduct(items).get(5)?.id, 2);
+  assert.equal(operationsParts.finishedStockByProduct(items).size, 1);
   assert.equal(stockByProduct([{ id: 8, productId: 6 }]).get(6)?.id, 8);
 });

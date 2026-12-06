@@ -1,30 +1,14 @@
 import type { Tone } from '../../core/web/index';
-import {
-  importStateLabel,
-  importStateLabels,
-  taskStillRunning,
-  type ImportWorkspaceView as Workspace,
-} from '../shared/index';
-
-/** 文件列表里的一份文件（工作区列表接口返回的摘要）。 */
-export type FileItem = {
-  id: string;
-  fileName: string;
-  createdAt: string;
-  task?: Workspace['task'];
-  hasDraft?: boolean;
-  mode?: 'order' | 'arrival';
-  arrivalDocId?: number | null;
-  arrivalSourceId?: string | null;
-  arrivalStatus?: string;
-  arrivalNumber?: string | null;
-  imported?: Workspace['imported'];
-  historyImport?: Workspace['imported'];
-};
+import { aiQueueStates } from '../../ai/shared/index';
+import { importStateLabel, importStateLabels } from '../shared/index';
+import type { FileItem } from './sockets/import-for-app';
 
 export type FileMode = 'order' | 'arrival';
 export const modeLabels: Record<FileMode, string> = { order: '客户订单', arrival: '到货单' };
 export const fileMode = (f: Pick<FileItem, 'mode'>): FileMode => f.mode || 'order';
+/** 识别任务还没结束：排队、限流后等着重试、识别中（就是 AI 排队的几种状态） */
+export const taskStillRunning = (state: string | undefined): state is (typeof aiQueueStates)[number] =>
+  aiQueueStates.some((s) => s === state);
 /** 订单识别任务还在排队或进行中。 */
 export const taskRunning = (f: FileItem) => taskStillRunning(f.task?.state);
 /**

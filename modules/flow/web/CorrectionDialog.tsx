@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import type { FlowDocView } from '../shared/index.js';
 import { FormMessage, ManagementDialog, useLoad, Loading } from '../../core/web/index';
 import ArrivalCorrection from './ArrivalCorrection';
 import DeliveryCorrection from './DeliveryCorrection';
 import ProductionCorrection from './ProductionCorrection';
 import { readFlow } from './flow-api';
-import { correctLabel, type CorrectableKind } from './flow-words';
-import type { CorrectionResult } from './useCorrection';
+import { correctLabel } from './flow-words';
+import type { FlowParts } from './sockets/flow-parts';
 
 /**
  * 更正已生效的到货、送货、完工单：改数量这类只有这一条路，提交后撤销原单、另出一张更正后的单据，库存按净变化调整。
@@ -18,12 +18,7 @@ export default function CorrectionDialog({
   kind,
   close,
   done,
-}: {
-  id: number;
-  kind: CorrectableKind;
-  close: () => void;
-  done: (result: CorrectionResult) => void;
-}) {
+}: ComponentProps<FlowParts['CorrectionDialog']>) {
   const loaded = useLoad('flow:' + id, () => readFlow(id));
   // 核验、提交被拒（别人刚改过这张单）以后读回的最新内容
   const [latest, setLatest] = useState<FlowDocView | null>(null);

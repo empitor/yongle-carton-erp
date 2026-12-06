@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { fieldRegistry, UNITS_PER_QUANTITY, errorMessage, safeUnits } from '../../core/shared/index';
 import '../../sales/shared/index.js';
 import { ManagementDialog, loadingText } from '../../core/web/index';
@@ -8,10 +8,12 @@ import { quantityString } from '../../core/shared/index';
 import { today } from '../../core/shared/index';
 import { sumByUnit } from '../../core/web/index';
 import { emit } from '../../core/web/index';
-import { type OperationsTypes, operationsApi } from '../../operations/web/index';
+import { operationsOrderBatches } from '../../operations/web/index';
+import type { OrderBatchView } from '../../operations/shared/index.js';
+import type { FlowPages } from './sockets/flow-pages';
 
 /** 订货单上合成的一行 */
-type BatchRow = OperationsTypes['OrderBatch']['rows'][number];
+type BatchRow = OrderBatchView['rows'][number];
 /** 一行填的数：实到、其中拒收；入库数量平时收起（null，等于合格数），合格了没全部入库时才展开填 */
 type RowInput = { quantity: string; rejected: string; stocked: string | null };
 type Inputs = Record<string, RowInput>;
@@ -39,13 +41,13 @@ function split(parts: BatchRow['parts'], quantity: number) {
 
 /** 按订货单读；只给了采购单的，读它所在的订货单（还没订过货的按这张采购单现排一份） */
 function loadBatch(batchId?: number, purchaseId?: number) {
-  if (batchId) return operationsApi.readOrderBatch(batchId);
-  if (purchaseId) return operationsApi.batchForPurchase(purchaseId);
+  if (batchId) return operationsOrderBatches.readOrderBatch(batchId);
+  if (purchaseId) return operationsOrderBatches.batchForPurchase(purchaseId);
   return Promise.reject(new Error('没有指定订货单或采购单，打不开登记到货。'));
 }
 
 /** 还没到齐的行 */
-const openRows = (batch: OperationsTypes['OrderBatch'] | null) => (batch?.rows || []).filter((r) => r.remainingUnits > 0);
+const openRows = (batch: OrderBatchView | null) => (batch?.rows || []).filter((r) => r.remainingUnits > 0);
 
 /** 填的数有什么不对（第一处）；都对是空串，一行都没填数是 NOTHING_FILLED */
 function receiveProblem(pending: readonly BatchRow[], rows: Inputs) {
@@ -81,15 +83,10 @@ const receiveRows = (pending: readonly BatchRow[], rows: Inputs) =>
       };
     });
 
-type Props = {
-  batchId?: number;
-  purchaseId?: number;
-  close: () => void;
-  done: (message: string) => void;
-};
+type Props = ComponentProps<FlowPages['BatchReceive']>;
 
 function useBatchReceipt({ batchId, purchaseId, done }: Omit<Props, 'close'>) {
-  const [batch, setBatch] = useState<OperationsTypes['OrderBatch'] | null>(null),
+  const [batch, setBatch] = useState<OrderBatchView | null>(null),
     [date, setDate] = useState(today()),
     [time, setTime] = useState(''),
     [reference, setReference] = useState(''),
@@ -121,12 +118,12 @@ function useBatchReceipt({ batchId, purchaseId, done }: Omit<Props, 'close'>) {
   const problem = batch ? receiveProblem(pending, rows) : '';
   // 合计写成“N 张”（采购的纸板只有“张”，采购保存时拦别的单位）
   const total = sumByUnit(pending.map((r) => ({ value: rows[r.key]?.quantity || '', unit: r.unit || '' })));
-  const submit = (b: OperationsTypes['OrderBatch']) =>
+  const submit = (b: OrderBatchView) =>
     void (async () => {
       setBusy(true);
       setError('');
       try {
-        const result = await operationsApi.receiveOrderBatch(b, {
+        const result = await operationsOrderBatches.receiveOrderBatch(b, {
           expectedVersion: b.version,
           requestId: requestId.current,
           date,

@@ -1,14 +1,15 @@
 import { RecordKit, useBusinessRevision, useLoad } from '../../core/web/index';
 import { RECENT_DAYS } from '../shared/index.js';
 import { readFlowDaily, readFlowPage, type FlowPageQuery } from './flow-api';
-import { type OperationsTypes, operationsApi } from '../../operations/web/index';
+import { operationsOrderBatches } from '../../operations/web/index';
+import type { OrderBatchView } from '../../operations/shared/index.js';
 import { isWarehouseDoc, type WarehouseKind } from './warehouse-list';
 
 // 默认只读还要处理的加最近 RECENT_DAYS 天的（和服务端不给天数时一样）；搜索、筛到更早的日期、打开更早的单据时再读全部。
 
 /** 到货页的待到货订货单：读不到时页头和待到货按没有订货单显示，不挡住到货记录 */
-const readBatches = (kind: WarehouseKind): Promise<OperationsTypes['OrderBatch'][]> =>
-  kind === 'arrival' ? operationsApi.readOrderBatches().catch(() => []) : Promise.resolve([]);
+const readBatches = (kind: WarehouseKind): Promise<OrderBatchView[]> =>
+  kind === 'arrival' ? operationsOrderBatches.readOrderBatches().catch(() => []) : Promise.resolve([]);
 
 /** 还没读到已归档的时的空列表（同一个，免得每次渲染都像换了一份） */
 const noDocs: never[] = [];

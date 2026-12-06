@@ -1,6 +1,6 @@
 import { fieldTitle, fieldRegistry } from '../../core/shared/index.js';
 import { Fragment, useState, useEffect, useRef, type ReactNode } from 'react';
-import { salesApi } from '../../sales/web/index';
+import { salesParts } from '../../sales/web/index';
 import {
   fieldLabels,
   headerFields,
@@ -123,7 +123,7 @@ function OrderLines({
 }) {
   const imported = !!workspace.imported;
   return (
-    <FormSection title={salesApi.ORDER_LINES_TITLE} columns={1}>
+    <FormSection title={salesParts.ORDER_LINES_TITLE} columns={1}>
       <div className="aii-lines-wrap">
         <table className="aii-lines">
           <thead>

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import LinkedDialogs, { linkedDelete } from '../web/LinkedDialogs.js';
-import { DatabaseDeleteDialog } from '../../lifecycle/web/pages.js';
+import { lifecyclePagesForApp } from '../../lifecycle/web/pages.js';
 import { SlotProvider } from '../../core/web/index.js';
 import { AUDIT_SOURCE } from '../../core/shared/index.js';
 import { customerSchema } from '../../sales/shared/index.js';
@@ -16,6 +16,7 @@ import { basics, command } from '../../../tests/support/data-management-fixture.
 import { auditRows } from '../../core/tests/core-support-fixture.js';
 
 const noop = () => {};
+const { DatabaseDeleteDialog } = lifecyclePagesForApp;
 
 test('数据管理命令收到删除：说一句中文“删除请用删除功能”，记录还在、不留删除审计', () => {
   const f = basics();

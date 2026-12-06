@@ -1,7 +1,7 @@
 import { Bot, LoaderCircle, LockKeyhole } from 'lucide-react';
-import { DEEPSEEK_NAME, type AiKeyState, type AiSettingsView } from '../shared/index';
+import type { AiKeyState, AiSettingsView } from '../shared/index';
 import { MenuItem, MoreMenu, StatusChip } from '../../core/web/index';
-import { concurrencyLabel, stateNames, stateTone } from './ai-settings-words';
+import { concurrencyLabel, DEEPSEEK_NAME, stateNames, stateTone } from './ai-settings-words';
 import type { AiKeyActions } from './useAiSettings';
 
 /* AI 设置页的上下两段：顶上的“当前 AI 服务”，底栏的说明和按钮；中间“识别”一行。 */

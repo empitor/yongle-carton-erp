@@ -3,7 +3,8 @@
 // 纯数据，不读库；出库时间有落在业务日零点两边的、同一天好几张的，台账记录带待处理标记。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flowLists, flowStatusChoices } from '../shared/index.js';
+import { flowLists } from '../shared/index.js';
+import { flowStatusChoices } from '../web/flow-words.js';
 
 type Kind = Parameters<typeof flowLists.warehouseRows>[0];
 type Row = Parameters<typeof flowLists.warehouseRows>[1][number];

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { errorMessage, pageParams } from '../../core/shared/index';
 import { NO_KEY } from './ImportDialog';
-import { fileMode, modeLabels, type FileItem, type FileMode } from './fileStatus';
+import { fileMode, modeLabels, type FileMode } from './fileStatus';
+import type { FileItem } from './sockets/import-for-app';
 import { recognizableOrders } from './page-state';
 import type { useOrderWorkspace } from './useOrderWorkspace';
 

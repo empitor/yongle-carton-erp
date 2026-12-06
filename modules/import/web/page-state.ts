@@ -1,5 +1,6 @@
 import type { ImportWorkspaceView as Workspace } from '../shared/index';
-import { fileMode, taskRunning, type FileItem, type FileMode } from './fileStatus';
+import { fileMode, taskRunning, type FileMode } from './fileStatus';
+import type { FileItem } from './sockets/import-for-app';
 
 /**
  * AI 导入页上由文件列表推出来的东西：页头的几个数、当前文件能不能识别 / 重新识别、

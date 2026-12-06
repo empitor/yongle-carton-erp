@@ -1,5 +1,5 @@
 import { readCatalog, type CatalogLists } from './lookups-api';
-import { salesApi } from '../../sales/web/index';
+import { salesCatalogReads } from '../../sales/web/index';
 import type { BusinessSlotTypes } from '../../core/web/index';
 import {
   boardReference,
@@ -38,7 +38,7 @@ async function referenceOf(orderId: number, readRelated: BusinessSlotTypes['Read
  */
 export async function readSingleLaunch(orderId: number, productIds: number[], readRelated: BusinessSlotTypes['ReadRelated'] | undefined): Promise<LaunchData> {
   const [order, { orders, products, suppliers, rawItems: items }] = await Promise.all([
-    salesApi.readRecord('orders', orderId),
+    salesCatalogReads.readOrder(orderId),
     readCatalog(launchCatalog),
   ]);
   const ids = productIds.length ? productIds : [...new Set<number>(order.lines.map((l) => l.productId))];

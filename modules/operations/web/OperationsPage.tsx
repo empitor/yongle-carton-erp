@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import SuppliersPage from './SuppliersPage';
 import PurchasesPage from './PurchasesPage';
 import StockPage from './StockPage';
 import MovementsPage from './MovementsPage';
 import { pageParams } from '../../core/shared/index';
 import { notify, BusinessSlots } from '../../core/web/index';
+import type { OperationsPagesForApp } from './sockets/operations-pages-for-app';
 
 /** 地址里没带编号时不传（安排送货窗口按没带处理：先选客户） */
 const ids = (list: number[]) => (list.length ? list : undefined);
@@ -17,10 +18,7 @@ const ids = (list: number[]) => (list.length ? list : undefined);
 export default function OperationsPage({
   mode,
   recycle = false,
-}: {
-  mode: 'suppliers' | 'purchases' | 'warehouse';
-  recycle?: boolean;
-}) {
+}: ComponentProps<OperationsPagesForApp['OperationsPage']>) {
   // 进页面时读一次地址参数；换页面时外面换 key 重新挂载
   const [route] = useState(() => pageParams('warehouse', location.hash));
   // 带 createDelivery=1 进来：按地址里的订单（order）或成品库存（stock）打开安排送货窗口

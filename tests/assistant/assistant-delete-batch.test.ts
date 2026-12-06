@@ -17,7 +17,7 @@ import { customerSchema } from '../../modules/sales/shared/index.js';
 import { today } from '../../modules/core/shared/index.js';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { LifecycleParts } from '../../modules/lifecycle/web/index.js';
+import { lifecycleParts } from '../../modules/lifecycle/web/index.js';
 import { assistantFixture, cardDigest, lastCard } from '../support/assistant-fixture.js';
 import { actor, grant, superActor } from '../support/actor-fixture.js';
 import { readsOf } from '../support/sql-reads.js';
@@ -49,7 +49,7 @@ test('一次删三个客户：一张卡片，卡片上三条都在、写明删 3
       preview.impact.filter((r) => r.action === 'delete' && r.table === 'customers').map((r) => r.name),
       ['虚构批删甲', '虚构批删乙', '虚构批删丙'],
     );
-    const impactHtml = renderToStaticMarkup(createElement(LifecycleParts.DeletionImpact, { plan: preview }));
+    const impactHtml = renderToStaticMarkup(createElement(lifecycleParts.DeletionImpact, { plan: preview }));
     assert.match(impactHtml, /会删除 3/);
     for (const name of ['虚构批删甲', '虚构批删乙', '虚构批删丙']) assert.ok(impactHtml.includes(name));
     assert.equal(salesWrites(f.store).customers().length, 3, '没点确认不删');

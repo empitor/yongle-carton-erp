@@ -24,7 +24,3 @@ export const taskLeftUnits = (t: TaskCounts) =>
 /** 能登记完工的任务：已下达、没做完、没归档，而且剩下的还没全部登记成待入库 */
 export const completableTask = (t: TaskCounts & { archived?: boolean; status: string; progress?: number }) =>
   !t.archived && t.status === 'confirmed' && Number(t.progress ?? 0) < 100 && taskLeftUnits(t) > 0;
-
-/** 剩下的数量都已登记成待入库：下一步是核对入库，不是再登记完工 */
-export const allWaitingReview = (t: TaskCounts & { archived?: boolean; status: string; progress?: number }) =>
-  quantityUnits(String(t.pendingCompleted || '0')) > 0 && !completableTask(t);

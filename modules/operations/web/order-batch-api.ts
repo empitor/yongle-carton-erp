@@ -1,5 +1,6 @@
 import type { OperationsApi, OrderBatchView } from '../shared/index.js';
 import { call } from '../../core/web/index';
+import type { OperationsOrderBatches } from './sockets/operations-order-batches';
 
 /**
  * 订货单（一次向供应商订货的批次）的请求：仓库页、采购单详情、导出订货单、登记到货和 AI 导入的到货单都走这里。
@@ -8,8 +9,6 @@ import { call } from '../../core/web/index';
 
 const stock = call<OperationsApi>();
 
-/** 订货单详情 */
-export type OrderBatch = OperationsApi['GET /order-batches/:id']['response'];
 /** 改到货安排交上去的那几段 */
 type ScheduleInput = OperationsApi['PUT /order-batches/:id/schedule']['body']['schedule'];
 /** 登记到货：每行实到、不合格、实际入库，和请求号、到货日期这些 */
@@ -50,3 +49,14 @@ export function batchAfterSave<Saved extends Pick<OrderBatchView, 'version'>>(
 ): DraftBatch {
   return { ...batch, version: saved && Number.isInteger(saved.version) ? saved.version : batch.version };
 }
+
+/** 订货单的请求合成插座值经 index.ts 对外：单据流转、识别导入、单据导出用 */
+export const operationsOrderBatches: OperationsOrderBatches = {
+  readOrderBatches,
+  readOrderBatch,
+  batchForPurchase,
+  draftOrderBatch,
+  scheduleOrderBatch,
+  receiveOrderBatch,
+  batchAfterSave,
+};

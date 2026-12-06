@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { readCatalog } from './catalog-api';
 import { nestByFamily, type FamilyProduct, type NestedRow } from '../shared/index.js';
 import { listen, type BusinessSlotTypes } from '../../core/web/index';
+import type { FamilyRow } from './sockets/sales-parts';
 
 /**
  * 产品附属关系（谁挂在谁下面）：整个页面共用一份产品清单，读一次，业务数据变了再读。
@@ -52,9 +53,6 @@ export function useProductFamily(enabled = true) {
     childrenOf: (id: number) => rows.filter((p) => p.parentProductId === id),
   };
 }
-
-/** 列表里的一行：产品带它附属于谁，成品库存品带种类和对应的产品；别的记录只用编号 */
-type FamilyRow = { id: number; parentProductId?: number | null; kind?: string; productId?: number | null };
 
 /**
  * 产品、成品库存按附属关系排：附属品紧跟在它附属的产品下面，缩进一层（像主会话下面的子会话）。

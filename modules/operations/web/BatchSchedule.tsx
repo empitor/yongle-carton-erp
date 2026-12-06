@@ -1,16 +1,8 @@
 import { Plus, Trash2 } from 'lucide-react';
-import type { ScheduleEntry } from '../shared/index.js';
 import { safeUnits } from '../../core/shared/index';
 import { quantityString } from '../../core/shared/index';
+import type { RowDrafts, ScheduleDraft, ScheduleRow } from './sockets/operations-parts';
 
-/** 到货安排的一段：数量（和库存一样的数量文本）+ 截止日期。 */
-export type ScheduleDraft = { quantity: string; dueDate: string };
-/** 订货单视图、导出预览里一行的到货安排一段：系统补的“日期未定”那段带 implicit */
-type ScheduleSegment = Pick<ScheduleEntry, 'quantityUnits' | 'dueDate'> & { implicit?: boolean };
-/** 窗口里每行纸板正在填的到货安排，按行的合并依据（key）记 */
-export type RowDrafts = Record<string, ScheduleDraft[]>;
-/** 订货单、导出预览的一行里到货安排要用的：合并依据、名称、订购数、现有的到货安排 */
-type ScheduleRow = { key: string; name: string; orderedUnits: number; schedule: readonly ScheduleSegment[] };
 
 /** 读不出来的数是 NaN，后面的校验会拦下 */
 const units = (v: string) => safeUnits(v, NaN);
@@ -33,7 +25,7 @@ export const scheduleProblem = (rows: readonly ScheduleRow[], drafts: RowDrafts)
   rows.map((r) => scheduleError(r.name, r.orderedUnits, drafts[r.key] || [])).find(Boolean) || '';
 
 /** 从批次视图里的到货安排取出可编辑的几段（系统补的“日期未定”那段不算）。 */
-const scheduleDrafts = (schedule: readonly ScheduleSegment[]): ScheduleDraft[] =>
+const scheduleDrafts = (schedule: ScheduleRow['schedule']): ScheduleDraft[] =>
   schedule.flatMap((s) =>
     !s.implicit && s.dueDate ? [{ quantity: quantityString(s.quantityUnits), dueDate: s.dueDate }] : [],
   );

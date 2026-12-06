@@ -18,6 +18,9 @@ export type WorkspaceFileResult =
 /** 保存一份内存里的文件：type 是文件类型，filename 带扩展名；存好了才返回，没存成抛错（原因给人看） */
 export type FileSaver = (bytes: ArrayBuffer, type: string, filename: string) => Promise<void>;
 
+/** 别的模块交出来的界面组件（插座文件不引包，组件的类型经基础出口拿） */
+export type UiComponent<P> = ComponentType<P>;
+
 /** 本机管理员用的数据管理接口 */
 export type AdminService = {
   /** 复制一份 AI 识别文件（本机管理员用来改识别结果、重新识别） */

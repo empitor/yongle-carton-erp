@@ -1,6 +1,5 @@
 // 对外接口：别的模块只能从这里引用这个模块
 import './page-routes.js';
-export type { SettingsTab } from './page-routes.js';
 export { AI_HTTP_TIMEOUT_MS, AI_REQUEST_TIMEOUT_MS, aiQueueStates } from './ai-runtime.js';
 export type { AiProgress } from './ai-runtime.js';
 export type { AiBalance, AiFailureCode, AiKeyCheck, AiKeyState, AiSettingsView, AiStatus } from './ai-settings.js';
@@ -10,10 +9,8 @@ export type { PromptApi } from './prompt-api.js';
 export {
   DEEPSEEK_BASE_URL,
   DEEPSEEK_DEFAULT_VOICE,
-  DEEPSEEK_KEY_PAGE,
   DEEPSEEK_LIMITS,
   DEEPSEEK_MODEL,
-  DEEPSEEK_NAME,
   DEEPSEEK_THINKING_LEVELS,
   DEEPSEEK_TTS_SAMPLE_RATE,
   uploadPurposes,

@@ -12,7 +12,6 @@ export { trackedOrderViewSchema } from './order-view.js';
 export type { Order, TrackedOrder } from './order-view.js';
 export type { OrderView } from './order-views.js';
 export { orderTaxSnapshot, salesTaxRead } from './order-tax.js';
-export { orderChain } from './order-chain.js';
 export { matchesProduct, orderMetrics, productIncomplete, productMetrics, salesSearch } from './business-metrics.js';
 export type { ListResult, MaybeText } from './business-metrics.js';
 export { descendantIds, nestByFamily } from './product-family.js';

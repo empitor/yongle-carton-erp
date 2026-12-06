@@ -1,6 +1,6 @@
 import type { FlowKind } from '../shared/index.js';
 import type { ReactNode } from 'react';
-import { flowStatusChoices } from '../shared/index.js';
+import { flowStatusChoices } from './flow-words';
 import { FilterRow } from '../../core/web/index';
 
 /** 单据页、到货送货页“筛选”里的状态下拉：选项是这一类单据界面上的状态叫法。 */

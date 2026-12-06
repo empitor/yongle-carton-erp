@@ -1,7 +1,8 @@
 // 安卓 App 分享进来的文件（modules/import/web/app-share.ts）：先判账号、有弹层先等，导入页就绪才要文件，收到的每一份都回结果
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createAppShare, type ShareReply } from '../web/app-share.js';
+import { createAppShare } from '../web/app-share.js';
+import type { ShareReply } from '../web/sockets/import-for-app.js';
 import { MAX_FILE_BYTES, NOT_READY, TOO_LARGE, type UploadReport } from '../web/useUploadQueue.js';
 import type { NoticeTone } from '../../core/web/index.js';
 

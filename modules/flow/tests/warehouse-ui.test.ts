@@ -8,7 +8,8 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ArrivalLines } from '../web/DocLines.js';
 import { lineRefs, partyChoices } from '../web/warehouse-list.js';
-import { flowLists, flowStatusChoices, flowForAssistant } from '../shared/index.js';
+import { flowLists, flowForAssistant } from '../shared/index.js';
+import { flowStatusChoices } from '../web/flow-words.js';
 import { correctionHead, correctionInput, correctionRows, newCorrectionRow } from '../web/arrival-correction.js';
 
 test('到货明细：采购单和到货进度放在纸板下面一行，表格只有四列，详情窄时不横向撑出去', () => {

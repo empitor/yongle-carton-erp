@@ -1,10 +1,12 @@
+import type { ComponentProps } from 'react';
 import { FormMessage, Loading, ManagementDialog, useLoad, type BusinessSlotTypes } from '../../core/web/index';
 import CorrectionDialog from './CorrectionDialog';
 import DocumentInfoDialog from './DocumentInfoDialog';
 import { infoSavedMessage } from './flow-words';
 import { readFlow } from './flow-api';
+import type { FlowPages } from './sockets/flow-pages';
 
-export function ArrivalCorrection({ id, close, done }: { id: number; close(): void; done(message: string): void }) {
+export function ArrivalCorrection({ id, close, done }: ComponentProps<FlowPages['ArrivalCorrection']>) {
   return <CorrectionDialog kind="arrival" id={id} close={close} done={(result) => done(result.summary)} />;
 }
 

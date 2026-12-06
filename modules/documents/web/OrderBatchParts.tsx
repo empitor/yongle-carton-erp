@@ -1,7 +1,11 @@
 import type { DocumentFormat, DocumentTemplate } from '../shared/index';
 import { Hint, MenuItem, MoreMenu, Section } from '../../core/web/index';
 import { FormatSelect, TemplateSelect } from './ExportDialog';
-import { type OperationsTypes, OperationsParts } from '../../operations/web/index';
+import { operationsParts, type operationsOrderBatches } from '../../operations/web/index';
+
+/** 导出前按几张采购单排的订货单草稿，和窗口里每行正在填的到货安排（形状从采购库存的插座取） */
+export type OrderBatchDraft = Awaited<ReturnType<(typeof operationsOrderBatches)['draftOrderBatch']>>;
+export type RowDrafts = ReturnType<(typeof operationsParts)['rowDrafts']>;
 
 /**
  * 订货单导出窗口（OrderBatchDialog.tsx）自己的几块：底栏里订货单的按钮、订哪些纸板、文件格式和模板。
@@ -49,9 +53,9 @@ export function OrderActions(o: ActionProps) {
 
 /** 订哪些纸板：每行一种纸板和它的到货安排；几张合并时先说明合成一行的规矩 */
 export function OrderRows(o: {
-  draft: OperationsTypes['OrderBatchDraft'];
-  schedule: OperationsTypes['RowDrafts'];
-  setSchedule: (change: (s: OperationsTypes['RowDrafts']) => OperationsTypes['RowDrafts']) => void;
+  draft: OrderBatchDraft;
+  schedule: RowDrafts;
+  setSchedule: (change: (s: RowDrafts) => RowDrafts) => void;
   busy: boolean;
 }) {
   return (
@@ -62,7 +66,7 @@ export function OrderRows(o: {
       <Section title={'订哪些纸板 · ' + o.draft.rows.length + ' 行'}>
         <div className="ob-rows">
           {o.draft.rows.map((r) => (
-            <OperationsParts.OrderSheetRow
+            <operationsParts.OrderSheetRow
               key={r.key}
               row={r}
               value={o.schedule[r.key] || []}

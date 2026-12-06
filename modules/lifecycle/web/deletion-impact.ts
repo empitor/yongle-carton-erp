@@ -1,5 +1,6 @@
 import { deletionBusiness } from '../shared/deletion-business.js';
 import { type DeletionImpactRow } from '../shared/index.js';
+import type { DeletionPlanView } from './sockets/lifecycle-parts';
 
 /**
  * 删除影响清单怎么给人看（页面删除窗口和助手的删除确认卡片共用，组件在 DeletionImpact.tsx）。
@@ -13,10 +14,6 @@ import { type DeletionImpactRow } from '../shared/index.js';
  * - removedMovements：保留下来的单据去掉的是哪种流水（入库、出库、两种都有），右边按它说“去掉已删的入库流水”。
  */
 type ImpactRow = DeletionImpactRow;
-export type DeletionPlanView = {
-  impact?: ImpactRow[];
-  selection?: { module?: string; items?: readonly { id?: unknown }[] };
-};
 
 
 /**

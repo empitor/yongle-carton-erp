@@ -8,6 +8,6 @@ export type { FinanceApi } from './finance-api.js';
 export { cashKindNames, cashRecordText, documentName, financeMetricNames, financeRecordNames, financeRecordText, financeStatuses, missingAmountName, monthlyRowStatus, recordText, sourceMonthName, voucherStatusName } from './labels.js';
 export { financeAuditActions, financeAuditEntities } from './audit-names.js';
 export { HUNDRED_PERCENT, PERCENT_SCALE, documentTaxRate, financeTaxRateReady, percent, percentage } from './tax-rates.js';
-export { templateFieldTitles, templatePartyAccounts, templateTitles } from './templates.js';
+export { templatePartyAccounts, templateTitles } from './templates.js';
 export { financePageIds, isFinancePage } from './page-routes.js';
 export type { FinancePageId } from './page-routes.js';

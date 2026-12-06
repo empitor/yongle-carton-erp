@@ -5,7 +5,7 @@ import type { CatalogLists } from './lookups-api';
 import { FormField, RowDelete } from '../../core/web/index';
 import Select from './Select';
 import { lineAmount, lineArea } from './DocLines';
-import type { ArrivalEditLine } from './flow-prefill';
+import type { ArrivalEditLine } from './sockets/flow-parts';
 
 type FieldKey = Parameters<typeof fieldRegistry.label>[0];
 

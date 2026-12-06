@@ -4,14 +4,10 @@ import { purchaseDisplay, type PurchaseView } from '../../operations/shared/inde
 import { flowStatusTone } from './status-tone';
 import { Section, StatusChip } from '../../core/web/index';
 import { flowSourceFileUrl } from './flow-api';
+import type { ReceiptHistoryProps } from './sockets/flow-pages';
 
 /** 采购单的一条到货记录（一张到货单）：挂在这张采购单上的行、更正关系、原件 */
 type Receipt = PurchaseView['receipts'][number];
-type ReceiptHistoryProps = {
-  receipts: readonly Receipt[];
-  lineId?: number;
-  onCorrect?: (id: number) => void;
-};
 /** 状态叫法：和到货单本身同一套——已入库 / 已更正 / 已撤销 / 待入库 / 已取消 */
 const receiptStatus = (r: Receipt) =>
   r.effective ? '已入库' : r.replacedBy ? '已更正' : r.reversed ? '已撤销' : r.status === 'draft' ? '待入库' : '已取消';

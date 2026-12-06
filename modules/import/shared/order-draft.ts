@@ -115,9 +115,6 @@ export const orderDraftSchema = z.object({
 export type OrderDraft = z.infer<typeof orderDraftSchema>;
 /** 识别任务的状态：还没结束的几种就是 AI 排队的状态（aiQueueStates，排队时原样存进来） */
 export const importTaskStates = ['uploaded', ...aiQueueStates, 'ready', 'failed', 'cancelled'] as const;
-/** 识别任务还没结束：排队、限流后等着重试、识别中（程序关掉时这几种算中断） */
-export const taskStillRunning = (state: string | undefined): state is (typeof aiQueueStates)[number] =>
-  aiQueueStates.some((s) => s === state);
 export const patchOperationSchema = z.discriminatedUnion('op', [
   z.strictObject({
     op: z.literal('set-header'),
@@ -199,14 +196,3 @@ export type ImportWorkspaceView = {
   historyImport?: ImportedOrderRef;
 };
 export const blankField = (): DraftField => missingField();
-
-/** AI 导入里这份文件还要不要人处理。订单导入了、到货入库了，就算办完。 */
-export function importStillOpen(w: {
-  imported?: unknown;
-  mode?: string;
-  arrivalStatus?: string;
-}) {
-  if (w.imported) return false;
-  if (w.mode === 'arrival') return w.arrivalStatus !== 'confirmed';
-  return true;
-}

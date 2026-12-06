@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planOrderDelivery, flowForAssistant, overOrderLines } from '../shared/index.js';
+import { planOrderDelivery, flowForAssistant } from '../shared/index.js';
+import { overOrderLines } from '../web/delivery-plan.js';
 
 const line = (id: number, productId: number, quantity: number, extra: { specification?: string; remainingQuantity?: number } = {}) => ({
   id,

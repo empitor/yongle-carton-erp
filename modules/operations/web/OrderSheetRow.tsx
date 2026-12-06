@@ -1,12 +1,8 @@
 import type { ReactNode } from 'react';
-import { priceText, type OrderBatchView } from '../shared/index.js';
-import type { OrderBatchDraft } from './order-batch-api';
+import { priceText } from '../shared/index.js';
 import { quantityString } from '../../core/shared/index';
-import BatchSchedule, { type ScheduleDraft } from './BatchSchedule';
-
-/** 这一行显示的：名称、规格、订购数量和单位（订货单详情、导出预览的行都有） */
-type SheetRow = Pick<OrderBatchView['rows'][number], 'name' | 'specification' | 'orderedUnits' | 'unit'> &
-  Partial<Pick<OrderBatchDraft['rows'][number], 'unitPrice' | 'priceBasis'>>;
+import BatchSchedule from './BatchSchedule';
+import type { ScheduleDraft, SheetRow } from './sockets/operations-parts';
 
 /**
  * 订货单的一行纸板：名称、规格、订购数量，右下角一句小字（导出窗写单价，采购单详情写已到多少），

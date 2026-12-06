@@ -15,33 +15,7 @@ import {
   type OrderExtras,
   type OrderLineDraft,
 } from './order-draft';
-
-/** 表单上方对照的原文资料（从别处发起新建订单时传入，编辑窗只管显示） */
-export type OrderSource = {
-  title: string;
-  meta?: string;
-  hint?: string;
-  text?: string;
-  file?: { name: string; url: string };
-};
-
-export type OrderEditorProps = {
-  value?: Order;
-  loading?: boolean;
-  /** 表单上方对照的原文和原文件下载链接；只用于对照，不发给模型 */
-  source?: OrderSource;
-  /** 从客户或产品“新建订单”时带进来的内容；只用于新建 */
-  preset?: { customerId?: number; productIds?: number[] };
-  customers: Customer[];
-  products: Product[];
-  close: () => void;
-  /**
-   * 换掉新建订单的那一步（收件箱的从收件新建：订单和“已处理”一个请求办成），回新订单的编号和单号。
-   * 只用于新建；不给就走订单自己的新建接口。出错照常显示在窗里。
-   */
-  create?: (form: Parameters<typeof saveOrder>[1], requestId: string) => Promise<Pick<Order, 'id' | 'number'>>;
-  saved: (record: Pick<Order, 'id' | 'number'>, message: string) => void | Promise<void>;
-};
+import type { OrderEditorProps } from './sockets/sales-editor-for-import';
 
 const initialExtras = (value?: Order): OrderExtras => ({
   externalPurchaseOrder: value?.externalPurchaseOrder || '',

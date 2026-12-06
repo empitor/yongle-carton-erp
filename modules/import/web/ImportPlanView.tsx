@@ -1,4 +1,4 @@
-import { salesApi } from '../../sales/web/index';
+import { salesParts } from '../../sales/web/index';
 import { fieldTitle, fieldRegistry, finishedUnit, linePrice, currencyName } from '../../core/shared/index';
 import { salesTaxRead } from '../../sales/shared/index.js';
 import { amountText, specLine } from '../../operations/shared/index.js';
@@ -90,7 +90,7 @@ export default function ImportPlanView({ plan, confirmed, toggle }: Props) {
 function ImportLines({ plan }: { plan: Plan }) {
   const order = plan.order;
   return (
-    <Section title={salesApi.ORDER_LINES_TITLE}>
+    <Section title={salesParts.ORDER_LINES_TITLE}>
       <div className="table-wrap">
         <table className="aii-preview-lines">
           <thead>
@@ -109,13 +109,13 @@ function ImportLines({ plan }: { plan: Plan }) {
                 <tr key={i}>
                   <td>
                     {i + 1}. {line.productName}
-                    <small>{salesApi.orderLineExtra(line).join(' · ') || '—'}</small>
+                    <small>{salesParts.orderLineExtra(line).join(' · ') || '—'}</small>
                   </td>
                   <td className="num">
                     {line.quantity} {finishedUnit(line.unit)}
                   </td>
                   <td className="num">{linePrice(line)}</td>
-                  <td className="num">{salesApi.orderLineAmount(line)}</td>
+                  <td className="num">{salesParts.orderLineAmount(line)}</td>
                   <td>
                     <StatusChip tone={product.mode === 'new' ? 'accent' : 'neutral'}>
                       {product.mode === 'new' ? '新建' : '已有'}

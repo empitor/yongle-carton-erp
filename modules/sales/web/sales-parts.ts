@@ -1,18 +1,20 @@
-// 给别的模块嵌的订单、客户、产品小件：尺寸单位、含税方式、联系人、唛头、产品同族；合成一个对象经 index.ts 对外
+// 给单据流转、采购库存、识别导入嵌的订单、客户、产品小件，合成插座值经 index.ts 对外
 import ContactSection from './ContactSection';
 import DimensionUnitSelect from './DimensionUnitSelect';
 import { ArchiveFooter, ContactSection as ContactFields } from './party-fields';
-import ProductMarks, { MarkCards } from './ProductMarks';
-import TaxModeSelect from './TaxModeSelect';
+import ProductMarks from './ProductMarks';
+import { ORDER_LINES_TITLE, orderLineAmount, orderLineExtra } from './OrderLinesView';
+import type { SalesParts } from './sockets/sales-parts';
 import { useRecordFamily } from './useProductFamily';
 
-export const SalesParts = {
+export const salesParts: SalesParts = {
   DimensionUnitSelect,
-  TaxModeSelect,
   ContactSection,
   ContactFields,
   ArchiveFooter,
   ProductMarks,
-  MarkCards,
   useRecordFamily,
+  ORDER_LINES_TITLE,
+  orderLineAmount,
+  orderLineExtra,
 };

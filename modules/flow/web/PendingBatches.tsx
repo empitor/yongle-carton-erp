@@ -1,18 +1,18 @@
 import { Suspense, lazy, useState } from 'react';
 import { StatusChip, notify } from '../../core/web/index';
 import { quantityString } from '../../core/shared/index';
-import type { OperationsTypes } from '../../operations/web/index';
+import type { OrderBatchView } from '../../operations/shared/index.js';
 
 // 点了“登记到货”才打开，按需加载
 const BatchReceiveDialog = lazy(() => import('./BatchReceiveDialog'));
 
 /** 下一段要到的日期；日期都没定的排在最后 */
-const due = (b: OperationsTypes['OrderBatch']) => b.progress.nextDue || '9999-12-31';
+const due = (b: OrderBatchView) => b.progress.nextDue || '9999-12-31';
 /** 逾期的在前，其余按要到的日期先后 */
-const byUrgency = (a: OperationsTypes['OrderBatch'], b: OperationsTypes['OrderBatch']) =>
+const byUrgency = (a: OrderBatchView, b: OrderBatchView) =>
   a.progress.overdue !== b.progress.overdue ? (a.progress.overdue ? -1 : 1) : due(a) < due(b) ? -1 : due(a) > due(b) ? 1 : 0;
 
-type Props = { batches: readonly OperationsTypes['OrderBatch'][]; canEdit: boolean };
+type Props = { batches: readonly OrderBatchView[]; canEdit: boolean };
 
 /**
  * 到货页最上面的“待到货”：已经发给供应商、还没到齐的订货单，按要到的日期排，逾期的标红。

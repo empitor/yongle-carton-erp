@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { orderChain } from '../shared/index.js';
+import { orderChain } from './order-chain';
 import { today } from '../../core/shared/index';
 
 /** 所有页面表达订单进度都用这一个组件，保持同一种视觉语言。 */

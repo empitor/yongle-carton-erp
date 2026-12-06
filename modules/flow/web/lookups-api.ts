@@ -1,6 +1,6 @@
 import { readCatalog as read, type CatalogOptions } from '../../core/web/index';
-import { salesCatalog } from '../../sales/web/index';
-import { operationsCatalog } from '../../operations/web/index';
+import { salesCatalogReads } from '../../sales/web/index';
+import { operationsCatalogReads } from '../../operations/web/index';
 import type { FlowDocView } from '../shared/index.js';
 import { flowCatalog } from './catalog-api';
 
@@ -9,11 +9,11 @@ import { flowCatalog } from './catalog-api';
  * 同一个口径）：编辑窗、更正窗、安排送货、登记完工的下拉只要这些；单据挂着的已办完的按编号补读、补送和换挂按单号搜（lookup-refs.ts）。
  */
 const readers = {
-  ...salesCatalog,
-  ...operationsCatalog,
+  ...salesCatalogReads.catalog,
+  ...operationsCatalogReads.catalog,
   ...flowCatalog,
-  orders: salesCatalog.pendingOrders,
-  purchases: operationsCatalog.pendingPurchases,
+  orders: salesCatalogReads.catalog.pendingOrders,
+  purchases: operationsCatalogReads.catalog.pendingPurchases,
 };
 export const readCatalog = <K extends CatalogKey>(keys: readonly K[], options?: CatalogOptions) => read(readers, keys, options);
 export type CatalogKey = keyof typeof readers;

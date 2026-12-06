@@ -1,6 +1,6 @@
 import type { DeletionApi, LifecycleApi, RecordEntity } from '../shared/deletion-business.js';
 import { call } from '../../core/web/index';
-import type { LifecycleAction } from './lifecycle';
+import type { LifecycleAction } from './sockets/lifecycle-parts';
 
 const lifecycle = call<LifecycleApi>();
 const deletions = call<DeletionApi>();
@@ -19,8 +19,6 @@ export const requestLifecycle = (
   }).then((r) => r.results);
 
 type DeletionPreviewBody = DeletionApi['POST /deletions/preview']['body'];
-/** 能删的记录种类（和数据管理同一套模块名） */
-export type DeletionModule = DeletionPreviewBody['module'];
 
 /** 删除前查会一起处理的记录：哪类记录、哪几条（带版本号）、库存怎么处理 */
 export const previewDeletion = (selection: DeletionPreviewBody) => deletions('POST /deletions/preview', { body: selection });

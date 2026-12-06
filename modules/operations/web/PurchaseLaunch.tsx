@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 import type { PurchaseView } from '../shared/index.js';
 import { emit, FormMessage, ManagementDialog, notify, Segmented, useSlots, useLoad, Loading } from '../../core/web/index';
 import { PurchaseEditor } from './PurchaseEditor';
 import { readManyLaunch, readSingleLaunch } from './purchase-launch-data';
 import { savePurchase, type PurchaseBody } from './purchase-api';
+import type { OperationsPagesForApp } from './sockets/operations-pages-for-app';
 
 /** 几张订单时：合成一张采购单，还是每张订单一张 */
 const modeOptions = [
@@ -28,12 +29,7 @@ export default function PurchaseLaunch({
   productIds = [],
   close,
   done,
-}: {
-  orderIds: number[];
-  productIds?: number[];
-  close: () => void;
-  done?: (message: string) => void;
-}) {
+}: ComponentProps<OperationsPagesForApp['PurchaseLaunch']>) {
   const readRelated = useSlots().related?.read;
   const single = orderIds.length === 1;
   const loaded = useLoad(orderIds.join(',') + '|' + productIds.join(','), () =>

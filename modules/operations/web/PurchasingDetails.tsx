@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import StockBatches from './StockBatches';
-import { SalesParts } from '../../sales/web/index';
+import { salesParts } from '../../sales/web/index';
 import { movementTypeLabel, sizeText, type PurchaseView, type StockItemView, type SupplierView } from '../shared/index.js';
 import { purchaseDisplay } from '../shared/purchase-display.js';
 import { Facts, FormMessage, Hint, Loading, Section, StatusChip, useBusinessRevision, useLoad, RecordKit, type BusinessSlotTypes, type ListPanelProps, BusinessSlots } from '../../core/web/index';
@@ -27,7 +27,7 @@ function SupplierDetails({ row }: { row: SupplierView }) {
   const agent = RecordKit.useAgentRecord('suppliers', row);
   return (
     <div className="pur-details" {...agent}>
-      <SalesParts.ContactSection row={row} />
+      <salesParts.ContactSection row={row} />
       <Section
         title={'采购单' + (history ? ' · ' + history.length : '')}
         extra={

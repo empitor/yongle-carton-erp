@@ -1,7 +1,7 @@
 import { useId, useState, type SubmitEvent } from 'react';
 import { SUPPLIER_NAME_MAX, type Supplier } from '../shared/index.js';
 import { FormField, FormMessage, FormSection, ManagementDialog, notify, useAction } from '../../core/web/index';
-import { SalesParts } from '../../sales/web/index';
+import { salesParts } from '../../sales/web/index';
 import { saveSupplier, type SavedSupplier } from './supplier-api';
 
 /** 供应商表单：改的时候带着打开窗口时读到的版本号（保存靠它做版本校验） */
@@ -42,7 +42,7 @@ export default function SupplierEditor({
       size="md"
       busy={saving}
       close={close}
-      footer={<SalesParts.ArchiveFooter formId={formId} saving={saving} close={close} label="保存供应商" />}
+      footer={<salesParts.ArchiveFooter formId={formId} saving={saving} close={close} label="保存供应商" />}
     >
       <form
         id={formId}
@@ -64,7 +64,7 @@ export default function SupplierEditor({
             />
           </FormField>
         </FormSection>
-        <SalesParts.ContactFields noun="供应商" form={form} change={change} />
+        <salesParts.ContactFields noun="供应商" form={form} change={change} />
       </form>
     </ManagementDialog>
   );

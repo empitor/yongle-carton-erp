@@ -3,7 +3,7 @@ import { flowLists, flowStatusText, type ArrivalDaily, type DeliveryDaily, type 
 import type { DeskData } from './lookups-api';
 import { RecordKit } from '../../core/web/index';
 import { flowStatusTone as toneForFlowStatus } from './status-tone';
-import { SalesParts } from '../../sales/web/index';
+import { salesParts } from '../../sales/web/index';
 import { operationsForFlow } from '../../operations/shared/index.js';
 import { Facts, Hint, Progress, Section, StatusChip, type Tone } from '../../core/web/index';
 import { MaterialsTable, TaskProduction } from './FlowTaskSections';
@@ -152,7 +152,7 @@ function TaskDetails({ d, data, person }: { d: FlowDocView<'task'>; data: Detail
       <TaskProduction task={d} data={data} />
       {d.productId && (
         <div className="record-section">
-          <SalesParts.ProductMarks productId={d.productId} readOnly />
+          <salesParts.ProductMarks productId={d.productId} readOnly />
         </div>
       )}
     </>
@@ -191,7 +191,7 @@ function ProductionDetails({ d, data, person }: { d: FlowDocView<'production'>; 
       <MaterialsTable rows={d.materials} data={data} />
       {d.productId && (
         <div className="record-section">
-          <SalesParts.ProductMarks productId={d.productId} readOnly />
+          <salesParts.ProductMarks productId={d.productId} readOnly />
         </div>
       )}
     </>

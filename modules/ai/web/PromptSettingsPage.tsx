@@ -1,9 +1,10 @@
+import type { ComponentProps } from 'react';
 import { Plus, Check } from 'lucide-react';
 import PromptEditor from './PromptEditor';
 import { FormMessage } from '../../core/web/index';
 import { ConfirmDialog } from '../../core/web/index';
 import { SuperModeNotice } from '../../core/web/index';
-import type { PromptModuleId } from '../shared/index';
+import type { AiPagesForApp } from './sockets/ai-pages-for-app';
 import { usePromptPresets, type PromptPresets } from './usePromptPresets';
 
 /** 一个模块最多存几份预设 */
@@ -18,13 +19,7 @@ export default function PromptSettingsPage({
   module,
   purpose = 'recognition',
   editable = true,
-}: {
-  /** 提示词模块（地址 /api/ai/prompt-modules/模块） */
-  module: PromptModuleId;
-  purpose?: 'recognition' | 'assistant';
-  /** 能不能改：超级管理员模式里才能（判断在设置页 AiSettingsHub） */
-  editable?: boolean;
-}) {
+}: ComponentProps<AiPagesForApp['PromptSettingsPage']>) {
   const assistant = purpose === 'assistant';
   const presets = usePromptPresets(module, assistant);
   const { state, current, busy, error, guard } = presets;

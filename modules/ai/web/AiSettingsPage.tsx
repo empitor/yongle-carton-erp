@@ -1,4 +1,4 @@
-import { DEEPSEEK_KEY_PAGE } from '../shared/index';
+import { DEEPSEEK_KEY_PAGE } from './ai-settings-words';
 import { ConfirmDialog, FormField, FormMessage, FormSection } from '../../core/web/index';
 import { SuperModeNotice, useAuthState } from '../../core/web/index';
 import { BalanceLine, Feedback, KeyInput } from './AiKeyParts';

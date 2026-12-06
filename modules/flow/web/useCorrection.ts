@@ -4,7 +4,8 @@ import { errorMessage } from '../../core/shared/index';
 import { emit, useAction } from '../../core/web/index';
 import { keepRows, recoverCorrection } from './correction-recover';
 import { commitCorrection, previewCorrection } from './flow-api';
-import type { CorrectableKind } from './flow-words';
+import type { CorrectableKind } from './sockets/flow-documents';
+import type { CorrectionResult } from './sockets/flow-parts';
 
 /** 改完多久没再动就去核验（毫秒） */
 const PREVIEW_DELAY = 250;
@@ -13,8 +14,6 @@ const PREVIEW_DELAY = 250;
 type CorrectionBody = FlowApi['POST /flow/:id/correction-preview']['body'];
 /** 核验出来的更正影响：按原单的种类各一种（modules/flow/shared/flow-correction-views.ts） */
 export type CorrectionPreview = FlowApi['POST /flow/:id/correction-preview']['response'];
-/** 提交更正的结果（summary 是给页面提示的一句话） */
-export type CorrectionResult = FlowApi['POST /flow/:id/correct']['response'];
 
 /** 各种单据的更正内容（ArrivalCorrection 等）拿到的：最新的单据、关窗、办完 */
 export type CorrectionPartProps<K extends CorrectableKind> = {

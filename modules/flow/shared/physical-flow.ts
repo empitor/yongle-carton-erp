@@ -117,15 +117,10 @@ export function flowStatusText(d: {
   return label;
 }
 /**
- * 列表“状态”筛选：选项就是全站的状态叫法（flowStatusText），单据页、到货送货页、助手查记录同一个比法。
- * 行可以是单据（/api/flow），也可以是到货、送货页的记录（带 pending、cancelled 标记）；kind 按所在的页面给。
+ * 列表“状态”筛选：比的是全站的状态叫法（flowStatusText），单据页、到货送货页、助手查记录同一个比法（页面上的选项见
+ * modules/flow/web/flow-words.ts 的 flowStatusChoices）。行可以是单据（/api/flow），也可以是到货、送货页的记录
+ * （带 pending、cancelled 标记）；kind 按所在的页面给。
  */
-export const flowStatusChoices: Record<FlowKind, string[]> = {
-  task: ['待生产', '生产中', '已完工', '已取消', '已撤销'],
-  production: ['待入库', '已入库', '已更正', '已取消', '已撤销'],
-  arrival: ['待入库', '已入库', '已更正', '已取消', '已撤销'],
-  delivery: ['待送货', '送货中', '已送达', '已更正', '已取消', '已撤销'],
-};
 export const matchesFlowStatus = (row: Omit<Parameters<typeof flowStatusText>[0], 'kind'>, kind: FlowKind, status: string) =>
   !status || flowStatusText({ ...row, kind }) === status;
 // 要选的编号：没选、填了 0 或负数报“请选择××”（见 modules/core/shared/domain.ts 的 chosenId），可以不关联的留空是 null

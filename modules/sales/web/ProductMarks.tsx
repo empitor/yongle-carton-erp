@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 import { Upload } from 'lucide-react';
 import { canEditBusiness, FormMessage, useAuthState, useLoad } from '../../core/web/index';
 import { listMarks, markFileUrl as fileUrl, removeMark, renameMark, uploadMarks, type ProductMark } from './mark-api';
 import { errorMessage } from '../../core/shared/index';
 import { ManagementDialog, EditorFooter, useConfirm } from '../../core/web/index';
 import MarkPreview from './MarkPreview';
+import type { SalesParts } from './sockets/sales-parts';
 
 /**
  * 产品的唛头：像产品的备注一样，打开产品就看得到唛头的样子。
@@ -166,7 +167,7 @@ function useMarkActions(productId: number, list: { error: string; reload: () => 
 }
 
 /** 产品详情里的唛头区。readOnly（订单、生产任务里）只看，没有唛头就不显示。 */
-export default function ProductMarks({ productId, readOnly = false }: { productId: number; readOnly?: boolean }) {
+export default function ProductMarks({ productId, readOnly = false }: ComponentProps<SalesParts['ProductMarks']>) {
   const auth = useAuthState(),
     canEdit = !readOnly && canEditBusiness(auth);
   const list = useLoad(String(productId), () => listMarks(productId)),

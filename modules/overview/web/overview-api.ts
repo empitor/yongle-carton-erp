@@ -1,5 +1,6 @@
 import type { WorkbenchApi } from '../shared/index.js';
 import { call } from '../../core/web/index';
+import type { RelatedOf } from './sockets/overview-for-app';
 
 const workbench = call<WorkbenchApi>();
 
@@ -12,8 +13,6 @@ export const loadToday = () => workbench('GET /business/today');
 export const loadDashboard = (query: DashboardQuery) => workbench('GET /dashboard', { query });
 
 type Related = WorkbenchApi['GET /business/:entity/:id/related']['response'];
-/** 订单、采购单各自的关联单据：订单带唛头和生产送货，采购单带到货记录 */
-type RelatedOf = { orders: Extract<Related, { marks: unknown }>; purchases: Extract<Related, { arrivals: unknown }> };
 const relatedOf: { [E in keyof RelatedOf]: (related: Related) => RelatedOf[E] | null } = {
   orders: (related) => ('marks' in related ? related : null),
   purchases: (related) => ('arrivals' in related ? related : null),

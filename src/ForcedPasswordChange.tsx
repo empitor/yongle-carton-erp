@@ -2,7 +2,7 @@ import { useState } from 'react';
 import ChangePasswordForm from './ChangePasswordForm';
 import { LoginAlert, LoginCard } from './LoginCard';
 import { errorMessage } from '../modules/core/shared/index';
-import { accountActions } from '../modules/accounts/web/index';
+import { accountsForApp } from '../modules/accounts/web/index';
 
 /** 用临时密码登录后停在这里，改完才能进系统。服务端同样拒绝这种会话访问业务接口。 */
 export default function ForcedPasswordChange({ name }: { name: string }) {
@@ -14,7 +14,7 @@ export default function ForcedPasswordChange({ name }: { name: string }) {
       <button
         type="button"
         className="login-link login-link-center"
-        onClick={() => accountActions.signOut().catch((failure: unknown) => setError(errorMessage(failure)))}
+        onClick={() => accountsForApp.signOut().catch((failure: unknown) => setError(errorMessage(failure)))}
       >
         退出登录
       </button>

@@ -6,8 +6,6 @@ import { MIB } from '../../core/shared/index.js';
  */
 export const DEEPSEEK_BASE_URL = 'https://api.deepseek.com';
 export const DEEPSEEK_MODEL = 'deepseek-flash';
-export const DEEPSEEK_NAME = 'DeepSeek 官方接口';
-export const DEEPSEEK_KEY_PAGE = 'https://platform.deepseek.com/api_keys';
 /**
  * 思考档位：关，或官方 reasoning_effort 里有实际区别的三档（minimal 归 low，medium、xhigh 归 high，ultra 归 max）。
  * 官方不写时默认开、high。

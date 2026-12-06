@@ -1,9 +1,12 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { authChanged, type AuthState, beijingTime } from '../../core/web/index';
+import { authChanged, beijingTime } from '../../core/web/index';
 import { errorMessage } from '../../core/shared/index';
 import { EditorFooter, FormField, FormMessage, ManagementDialog } from '../../core/web/index';
 import { StatusChip } from '../../core/web/index';
+import type { AdminForApp } from './sockets/admin-for-app';
+
+type Views = AdminForApp['superModeViews'];
 
 /** 超级管理员模式能做什么：这个窗口和页面顶上的横幅说同一句 */
 const superModeScope =
@@ -11,7 +14,7 @@ const superModeScope =
 const validUntil = (until: unknown) => '有效至' + beijingTime(until, 'clock') + '。';
 
 /** 页面顶上的横幅：从域名访问的超级管理员进了模式时显示（本机管理员一直在模式里，不显示） */
-function SuperModeBanner({ until }: { until: unknown }) {
+export function SuperModeBanner({ until }: ComponentProps<Views['Banner']>) {
   return (
     <div className="super-mode-banner" role="status">
       <ShieldCheck size={19} />
@@ -23,20 +26,12 @@ function SuperModeBanner({ until }: { until: unknown }) {
   );
 }
 
-type MaintenanceProps = {
-  session: AuthState;
-  busy: boolean;
-  setBusy: (busy: boolean) => void;
-  changeMode: (enter: boolean, password: string) => Promise<unknown>;
-  close: () => void;
-};
-
 /**
  * 账号菜单里的“系统维护”窗口：只有超级管理员模式这一件事（不在服务器本机的管理员用；
  * 本机最高管理员的账号菜单直接是“数据管理”，不进这个窗口）。
  * 一个窗口只办一件事：一句说明、（没开启时）一个密码框，底栏“取消”和这一步的主按钮，办完就关。
  */
-function MaintenancePanel({ session, busy, setBusy, changeMode, close }: MaintenanceProps) {
+export function MaintenancePanel({ session, busy, setBusy, changeMode, close }: ComponentProps<Views['Panel']>) {
   const [password, setPassword] = useState(''),
     [error, setError] = useState(''),
     input = useRef<HTMLInputElement>(null);
@@ -139,5 +134,3 @@ function SuperModeFooter({ busy, superMode, hasPassword, close }: {
     </EditorFooter>
   );
 }
-
-export const superModeViews = { Panel: MaintenancePanel, Banner: SuperModeBanner };

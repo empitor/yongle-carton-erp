@@ -1,7 +1,8 @@
 import { flowForImport, flowInput, type FlowDocView } from '../../flow/shared/index.js';
 import { quantityString, quantityUnits } from '../../core/shared/index';
 
-import { FlowDialogs } from '../../flow/web/index';
+import type { ComponentProps } from 'react';
+import type { flowParts } from '../../flow/web/index';
 
 /**
  * 到货识别结果核对的几条规则：比较改没改过、能不能改、挂订货单时交给服务端的行。只算不渲染，不依赖 React。
@@ -12,7 +13,7 @@ import { FlowDialogs } from '../../flow/web/index';
  * 核对中的到货单：单据流转的到货表单（FlowEditor 的到货那一种）改的内容，加上挂哪份订货单、是不是“不挂采购单”
  * （withoutPurchase，只在核对时用，不存）。
  */
-export type ArrivalEditing = Extract<Parameters<typeof FlowDialogs.FlowEditor>[0], { kind: 'arrival' }>['value'];
+export type ArrivalEditing = ComponentProps<(typeof flowParts)['FlowEditor']>['value'];
 
 /** 打开已存的到货单核对：没挂订货单的就是不挂采购单的货，不再列“要补订货单” */
 export const reopenArrival = (saved: FlowDocView<'arrival'>): ArrivalEditing => ({

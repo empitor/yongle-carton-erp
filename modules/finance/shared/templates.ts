@@ -1,4 +1,4 @@
-/* 记账模板（fin_templates）给人看的叫法，送货、到货模板往来科目的限制，和改模板的正文规则：页面和服务端校验用同一份。 */
+/* 记账模板（fin_templates）的叫法（各用途的叫法只在页面上用，在 web/ledger/template-field-titles.ts），送货、到货模板往来科目的限制，和改模板的正文规则：页面和服务端校验用同一份。 */
 import { z } from 'zod';
 import { accountCodeSchema } from './finance.js';
 import { edit, label } from './finance-inputs.js';
@@ -23,21 +23,6 @@ export const templateTitles: Record<string, string> = {
   asset: '固定资产',
   payroll: '工资',
   inventory: '存货和成本',
-};
-
-/** 每个模板里各用途 → 叫法 */
-export const templateFieldTitles: Record<string, Record<string, string>> = {
-  'delivery.confirmed': { party: '往来（应收）', net: '收入', tax: '销项税额' },
-  'arrival.confirmed': { party: '往来（应付）', net: '入库成本' },
-  'settlement.discount': { fee: '优惠计入' },
-  deposit: { paid: '交出的保证金', received: '收到的保证金' },
-  interest: { fee: '利息计入' },
-  notes: { receivable: '收到的承兑汇票', payable: '开出的承兑汇票' },
-  bad_debt: { expense: '坏账损失' },
-  expense: { liability: '报销款' },
-  asset: { asset: '固定资产原值', depreciation: '累计折旧', disposal: '固定资产清理', gain: '处置收益', loss: '处置损失' },
-  payroll: { wages: '应发工资', social: '社保', housing: '公积金', tax: '个税' },
-  inventory: { raw: '原材料', finished: '库存商品', material: '生产领料', sales: '销售成本', adjustment: '盘点差异' },
 };
 
 /**

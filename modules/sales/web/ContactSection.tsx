@@ -1,9 +1,7 @@
 import { fieldRegistry } from '../../core/shared/index.js';
 import { Facts, Section } from '../../core/web/index';
 import '../shared/index.js';
-
-/** 客户、供应商档案里的联系方式几项 */
-type Contact = { contact: string; phone: string; address: string; notes: string };
+import type { Contact } from './sockets/sales-parts';
 
 /** 客户、供应商详情的“联系方式”：联系人、联系方式、地址、备注，两边同一份。 */
 export default function ContactSection({ row }: { row: Contact }) {

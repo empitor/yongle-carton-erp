@@ -1,10 +1,11 @@
 import { useEffect, useEffectEvent } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
-import { ErrorBoundary, FormMessage, ListSummary, PageHeading, type AuthState, type BusinessSlotTypes } from '../../core/web/index';
+import { ErrorBoundary, FormMessage, ListSummary, PageHeading } from '../../core/web/index';
 import KindRecords, { type ListKind } from './KindRecords';
 import RecordEditors, { useRecordEditor } from './RecordEditors';
 import RecordsToolbar from './RecordsToolbar';
 import { useRecordLists, type RecordLists } from './useRecordLists';
+import type { SalesPagesForApp, SalesPagesProps } from './sockets/sales-pages-for-app';
 
 /** 页头的统计：订单（范围内、待完成、逾期）、客户数、产品（范围内、资料不全，点一下只看这些） */
 function ListMeta({ page, lists }: { page: string; lists: RecordLists }) {
@@ -90,14 +91,8 @@ function SalesHeading({ kind, title, lists, canCreate, create }: SalesHeadingPro
     primary={canCreate && { label: createLabels[kind], icon: <Plus size={17} />, disabled: lists.busy || !!lists.error, onClick: create }} />;
 }
 
-type Props = {
-  page: string; routeKey: string; auth: AuthState; financeOnly: boolean; canCreate: boolean; title: string;
-  trashEntity: BusinessSlotTypes['RecordLifecycleProps']['entity']; archiveChange: number; showTrash: boolean;
-  notify: (message: string, tone?: 'done' | 'error') => void;
-};
-
 /** 销售页在首次打开后一直挂着，切页时保留筛选。归档页也用同一套读取和编辑窗。 */
-export default function SalesPages({ page, routeKey, auth, financeOnly, canCreate, title, trashEntity, archiveChange, showTrash, notify }: Props) {
+function SalesPages({ page, routeKey, auth, financeOnly, canCreate, title, trashEntity, archiveChange, showTrash, notify }: SalesPagesProps) {
   const superMode = !!auth.actor?.superAdminMode;
   const lists = useRecordLists({ page, signedIn: !!auth.actor, actorId: auth.actor?.id, superMode, financeOnly, trashEntity });
   const clearArchiveSearch = useEffectEvent(() => { if (page === 'trash') lists.setSearch(''); });
@@ -131,3 +126,6 @@ export default function SalesPages({ page, routeKey, auth, financeOnly, canCreat
     </>
   );
 }
+
+/** 装配按需加载的订单、客户、产品页 */
+export const salesPagesForApp: SalesPagesForApp = { SalesPages };
