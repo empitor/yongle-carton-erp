@@ -6,9 +6,11 @@
 // 别家插座值只许出现在登记给它的窗口文件和例外文件里（socketWindows，服务端 server/ schema/、前端 web/ 各登记各的），
 // 别的文件一引就报：开窗口（或并进本模块这一侧已有的窗口）、从窗口取，或只调登记口子的登记成例外（可以只有例外、没有窗口）。
 //
-// 第 1 步 引用写法（取数照 refsOf，不按文字筛）。引别家出口、引本模块窗口只认两种：
-//   import { 名字 [as 换名] } from（可以 import type、逐个 type）；import('按需加载入口')（module-map.ts 的 isLazyEntry）。
-//   默认引入、import * as、只为副作用、export … from、export *、别的 import()、require()、类型里 import('…') 都报。
+// 第 1 步 引用写法：refsOf 记下的每处引用，目标是别家插座侧出口、本模块窗口的，只放行这三种：
+//   import { 名字 [as 换名] } from（可以 import type、逐个 type）；只为副作用的 import '…'；
+//   import('按需加载入口')（字面量，module-map.ts 的 isLazyEntry）。别的（export … from、export *、默认引入、import * as、
+//   别的 import()、require()、createRequire 造的 require、类型里 import('…')……）都报“认不出”；加载目标算不出的也报。
+//   另外使用方文件里运行时求值（eval、Function，换名、属性、下标都算）和引 node:module 的一律报。
 // 第 2 步 本地名的全部引用：所有同名标识符（只除开 x.名 的名、对象键、解构的键、类型成员名、类成员名、JSX 属性名），
 //   同名的局部变量、参数也算，宁可报。
 // 第 3 步 每处引用对角色的放行名单，对不上就报：
@@ -22,14 +24,15 @@
 //     收窄类型只认：Pick<任意, 字符串字面量或它们的联合>；{ 名: 类型; … }（标识符名、写了类型的属性签名，类型是 Pick、
 //     类型字面量、交叉的往里照样认）；它们的交叉。别的（typeof、别名、Omit、映射类型、索引签名、泛型别名……）都报。
 //     窗口里插座值的每处引用要被上面某句认领（W1 的初始值、W2/W3 的解构源头、W4 的被调链头），或是 typeof。
-//   例外文件：每处引用只许直接调用登记的成员 x.成员(…)，或把它直接插进模板字符串 `${x.成员}`（建表引用的外键表名）
-//     （成员链和登记的一字不差、不套括号）；登记的成员都要还在用。
+//     交出、取用的成员名（收窄类型的键、解构的键、W3 的源头链、W4 的被调链）不许是对象、函数自带的（Object.prototype、
+//     Function.prototype 上的 valueOf、bind、call、constructor……），那会把整个值交出去。
+//   例外文件：每处引用只许直接调用登记的成员 x.成员(…)（new 不算）；登记成建表引用（interpolate）的例外只许把登记的成员
+//     直接插进不带标签的模板字符串 `${x.成员}`，不许调。成员链和登记的一字不差、不套括号；登记的成员都要还在用。
 //   窗口的使用方：从窗口引进来的名字只许点成员（值或 typeof）、平解构 const { a } = 名[.成员]；W1/W2 交出的（带成员路径）
 //     整个拿去用（传、存、展开、下标……）报，typeof 整个不报也不算用到。窗口交出的每条路径要有同模块同侧的文件用到它、
 //     它的前缀或后代，否则报“没人用”。
 //   登记过期：窗口、例外文件不在了或已不引，登记的例外成员已不用，都报。
-// 靠别的检查兜着的：加载目标算不出的动态引入由 module-boundaries.test.ts 报；插座文件只写类型由 module-sockets* 管；
-// import x = require() 由 tsc（TS1202）拦。
+// 靠别的检查兜着的：插座文件只写类型由 module-sockets* 管；import x = require() 由 tsc（TS1202）拦。
 import { socketWindowViolationsIn, type Source } from './module-socket-windows-judge.js';
 
 export type SocketWindow = {
@@ -39,8 +42,11 @@ export type SocketWindow = {
   socket: string;
   /** 唯一引它的窗口文件（服务端的管 server/、schema/，前端的管 web/）；只有例外、没有窗口的不写 */
   window?: string;
-  /** 另外许直接引的文件：只许直接调用 members 里的成员（可以写成员链 prompts.register），写明为什么 */
-  also?: { file: string; members: string[]; why: string }[];
+  /**
+   * 另外许直接引的文件：只许直接调用 members 里的成员（可以写成员链 prompts.register），写明为什么；
+   * interpolate：建表引用，成员只许直接插进不带标签的模板字符串（外键表名），不许调
+   */
+  also?: { file: string; members: string[]; why: string; interpolate?: true }[];
 };
 
 const registryCall = '登记口子要直接调（module-registries 按调用找登记方）';
@@ -133,26 +139,26 @@ export const socketWindows: SocketWindow[] = [
   // 建表引用：外键的表名要从表主人的结构出口直接取（module-table-names 不认转填），建表文件直接插进模板字符串
   {
     module: 'modules/documents', socket: 'operationsSchemaReferences',
-    also: [{ file: 'modules/documents/schema/tables.ts', members: ['batch'], why: schemaRefs }],
+    also: [{ file: 'modules/documents/schema/tables.ts', members: ['batch'], why: schemaRefs, interpolate: true }],
   },
   {
     module: 'modules/flow', socket: 'salesSchemaReferences',
-    also: [{ file: 'modules/flow/schema/refs.ts', members: ['site', 'customer', 'product', 'order', 'orderLine'], why: schemaRefs }],
+    also: [{ file: 'modules/flow/schema/refs.ts', members: ['site', 'customer', 'product', 'order', 'orderLine'], why: schemaRefs, interpolate: true }],
   },
   {
     module: 'modules/flow', socket: 'operationsSchemaReferences',
     also: [
-      { file: 'modules/flow/schema/refs.ts', members: ['supplier', 'purchase', 'purchaseLine', 'stock'], why: schemaRefs },
-      { file: 'modules/flow/schema/tables.ts', members: ['batch', 'supplier'], why: schemaRefs },
+      { file: 'modules/flow/schema/refs.ts', members: ['supplier', 'purchase', 'purchaseLine', 'stock'], why: schemaRefs, interpolate: true },
+      { file: 'modules/flow/schema/tables.ts', members: ['batch', 'supplier'], why: schemaRefs, interpolate: true },
     ],
   },
   {
     module: 'modules/import', socket: 'salesSchemaReferences',
-    also: [{ file: 'modules/import/schema/tables.ts', members: ['order'], why: schemaRefs }],
+    also: [{ file: 'modules/import/schema/tables.ts', members: ['order'], why: schemaRefs, interpolate: true }],
   },
   {
     module: 'modules/operations', socket: 'salesSchemaReferences',
-    also: [{ file: 'modules/operations/schema/tables.ts', members: ['product', 'order'], why: schemaRefs }],
+    also: [{ file: 'modules/operations/schema/tables.ts', members: ['product', 'order'], why: schemaRefs, interpolate: true }],
   },
   // 前端
   { module: 'modules/overview', socket: 'salesWebForOverview', window: 'modules/overview/web/sales-window.ts' },

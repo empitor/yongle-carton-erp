@@ -233,15 +233,23 @@ test('回归：例外文件只许直接调登记的成员、把它插进模板�
     { id: '成员链点别的', expect: '报', sources: locations('aiForImport.prompts.register(1); aiForImport.prompts.list();'), windows: [ai] },
     { id: '成员链已不调', expect: '报', sources: locations('aiForImport.prompts.list;'), windows: [ai], why: /已不用 aiForImport\.prompts\.register/ },
   ]);
-  // 建表引用：登记的成员直接插进模板字符串认得；存成值、套括号、插没登记的成员都报
+  // 建表引用（interpolate）：登记的成员直接插进不带标签的模板字符串认得；带标签、调用、存成值、套括号、插没登记的成员都报
   const refs = 'modules/flow/schema/refs.ts';
-  const schema = { module: 'modules/flow', socket: 'salesSchemaReferences', also: [{ file: refs, members: ['customer'], why: '外键' }] };
+  const schema: SocketWindow = { module: 'modules/flow', socket: 'salesSchemaReferences', also: [{ file: refs, members: ['customer'], why: '外键', interpolate: true }] };
   const table = (body: string) => [src(refs, "import { salesSchemaReferences } from '../../sales/schema/index.js';\n" + body)];
   check([
     { id: '插进模板字符串', expect: '合规', sources: table('export const t = `REFERENCES ${salesSchemaReferences.customer}`;\n'), windows: [schema] },
     { id: '插没登记的成员', expect: '报', sources: table('export const t = `${salesSchemaReferences.customer} ${salesSchemaReferences.product}`;\n'), windows: [schema] },
     { id: '存成值', expect: '报', sources: table('export const t = `${salesSchemaReferences.customer}`;\nexport const c = salesSchemaReferences.customer;\n'), windows: [schema] },
     { id: '套括号', expect: '报', sources: table('export const t = `${(salesSchemaReferences.customer)}`;\n'), windows: [schema] },
+    { id: '带标签的模板', expect: '报', sources: table('const take = (_s: unknown, f: unknown) => f;\nexport const t = take`${salesSchemaReferences.customer}`;\n'), windows: [schema] },
+    { id: '建表引用当函数调', expect: '报', sources: table('export const t = `${salesSchemaReferences.customer}`;\nsalesSchemaReferences.customer();\n'), windows: [schema] },
+  ]);
+  // 登记口子的例外（不带 interpolate）：插进模板字符串不认，也不算还在用；带标签的模板、new 都报
+  check([
+    { id: 'V2 带标签的模板交出登记的函数', expect: '报', sources: [swin, reader, src(hooks, hhead + 'operationsForFlow.registerFlow({});\nconst take = (_s: unknown, f: unknown) => f;\nexport const reg = take`${operationsForFlow.registerFlow}`;\n')], windows: [sw] },
+    { id: 'V9 登记口子只插进模板字符串', expect: '报', sources: [swin, reader, src(hooks, hhead + 'export const s = `${operationsForFlow.registerFlow}`;\n')], windows: [sw], why: /已不用 operationsForFlow\.registerFlow/ },
+    { id: 'V5 new 登记的成员', expect: '报', sources: [swin, reader, src(hooks, hhead + 'export const r = new operationsForFlow.registerFlow({});\n')], windows: [sw] },
   ]);
 });
 
@@ -256,4 +264,40 @@ test('回归：前端同样管（JSX 里点组件算用）；不归这条管的�
     ['本模块自己', 'modules/sales/server/', "import { salesForImport } from './index.js';\n"],
   ];
   check(quiet.map(([id, dir, text]): Sample => ({ id, expect: '合规', sources: [src(dir + 'sample.ts', text)] })));
+});
+
+// ---------- 第 1 步只认放行名单里的引入；运行时求值一律报；窗口取的成员不许是对象、函数自带的 ----------
+const loaded = (id: string, text: string): Sample => ({ id, expect: '报', sources: [src(pass, text)] });
+test('回归：引别家出口只认点名 import、只为副作用的 import、按需加载入口的 import()；造 require、运行时求值、算不出的加载都报', () => {
+  check([
+    loaded('V1 createRequire 造的 require', "import { createRequire } from 'node:module';\nconst load = createRequire(import.meta.url);\nconst s = load('../../sales/server/index.js');\nexport const all = s.salesForAdmin;\n"),
+    loaded('换名的 createRequire', "import { createRequire as cr } from 'node:module';\nconst load = cr(import.meta.url);\nexport const all = load('../../sales/server/index.js').salesForAdmin;\n"),
+    loaded('node:module 写成转义', "import * as m from 'node:\\u006dodule';\nexport const all = m.createRequire(import.meta.url)('../../sales/server/index.js');\n"),
+    loaded('import() 加载 node:module', "export const all = async () => (await import('module')).createRequire(import.meta.url)('../../sales/server/index.js');\n"),
+    loaded('getBuiltinModule', "export const all = () => process.getBuiltinModule('module');\n"),
+    loaded('eval', "export const all = () => eval('1');\n"),
+    loaded('换名的 eval', "const e = globalThis['eval'];\nexport const all = () => e('1');\n"),
+    loaded('Function', "export const all = new Function('return 1');\n"),
+    loaded('eval 写成转义', "export const all = () => ev\\u0061l('1');\n"),
+    loaded('import() 目标不是字面量', "const where = process.env.X ?? '';\nexport const all = () => import(where);\n"),
+    loaded('export type 以外的转出', "export { salesForAdmin as s } from '../../sales/server/index.js';\n"),
+    loaded('默认引入和点名一起', "import d, { salesForAdmin } from '../../sales/server/index.js';\nexport const all = () => [d, salesForAdmin];\n"),
+  ]);
+  check([
+    { id: '只引类型名、类型位置的 Function 不报', expect: '合规', sources: [src(pass, "import type { SalesRecord } from '../../sales/server/index.js';\nexport type F = Function | SalesRecord;\nexport const field = (args: Record<string, string>) => args['module'];\n")] },
+  ]);
+});
+
+test('回归：窗口交出、取用的成员不许是对象、函数自带的（valueOf、bind……）；W4 实参里不许再用插座值', () => {
+  const via = (name: string, body: string) => [user(body, 'import { ' + name + " } from './base/facts-window.js';\n")];
+  check(([
+    ['V3 W4 调 valueOf', '报', 'export const all = () => socket.valueOf();\n', via('all', 'export const x = () => all();\n')],
+    ['V4 W4 调里再套 bind', '报', 'export const st = () => socket.stock.bind(null);\n', via('st', 'export const x = () => st()(1);\n')],
+    ['W1 收窄出 valueOf', '报', "export const financeFacts: Pick<typeof socket, 'valueOf'> = socket;\n", via('financeFacts', 'export const x = () => financeFacts.valueOf();\n')],
+    ['W3 解构出 constructor', '报', 'export const { constructor } = socket;\n', via('constructor', 'export const x = () => constructor;\n')],
+    ['V7 W4 实参里用插座值成员', '报', 'export const st = () => socket.stock(socket.orders);\n', via('st', 'export const x = () => st();\n')],
+    ['V8 Pick 的第一个参数写 any（只交出写明的键）', '合规', "export const financeFacts: Pick<any, 'stock'> = socket;\n", [stockUser]],
+    ['V10 W3 从成员链解构', '合规', 'export const { kinds } = socket.stock;\n', via('kinds', 'export const x = () => kinds();\n')],
+  ] as const).map(([id, expect, body, users]): Sample => ({ id, expect, sources: [src(fw.window, fhead + body), ...users], windows: [fw] })));
+  check([{ id: 'V6 窗口值 as 后点成员', expect: '报', sources: [narrowWindow, user('export const x = () => financeFacts.stock.kinds();\nexport const y = () => (financeFacts as unknown as Record<string, unknown>).orders;\n')], windows: [fw] }]);
 });
