@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path';
 import { backupDirectory, configDirectory, defaultDbPath, programRoot } from '../../core/server/index.js';
-import type { SourceScope } from './source-paths.js';
+import type { SourceScope } from './sockets/system-for-assistant.js';
 
 /**
  * 运行日志的默认位置（装配时用）：跟着业务库目录放在 logs/ 下，和出错记录库（modules/core/server/diagnostics/paths.ts）同一目录。

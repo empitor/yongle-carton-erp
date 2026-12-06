@@ -11,7 +11,7 @@ import { listen, testProblems } from '../support/http-fixture.js';
 import { today } from '../../modules/core/shared/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { monthsBefore, presetRange } from '../../modules/core/shared/index.js';
-import { buildDashboard } from '../../modules/overview/server/index.js';
+import { buildDashboard } from '../../modules/overview/tests/overview-reads-fixture.js';
 import { displayAmount } from '../../modules/core/shared/index.js';
 import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
 import { receiveLines } from '../support/receive-fixture.js';

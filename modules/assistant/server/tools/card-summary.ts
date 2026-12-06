@@ -4,7 +4,7 @@
 // 改后的样子、库存怎么变，都在回滚点里按确认时同一个执行函数试一遍再读出来，不另算一套。
 // 动的是哪几条在 card-targets.ts，每一行怎么写在 card-lines.ts。
 import type { Actor } from '../../../core/server/index.js';
-import { historyRefs } from '../../../overview/server/index.js';
+import { overviewForAssistant as overviewSocket } from '../../../overview/server/index.js';
 import { arrivalSchema, deliverySchema, productionSchema, taskSchema } from '../../../flow/shared/index.js';
 import { flowForAssistant } from '../../../flow/server/index.js';
 import { customerSchema, orderSchema, productSchema, salesForAssistant } from '../../../sales/shared/index.js';
@@ -19,6 +19,8 @@ import { batchLines, briefOf, documentLines, flowKindOf, newTitle, recordTitle, 
 import { asList, field } from '../chat/result-fields.js';
 import type { toolKit } from '../../../core/server/index.js';
 type ToolPlan = toolKit.ToolPlan;
+/** 修改历史、卡片里引用到的记录换成名称（业务总览经插座给） */
+const { historyRefs } = overviewSocket;
 
 /** 回滚点里试出来的：目标记录改后的样子、顺带动到的记录（改后）、库存净变化 */
 type Tried = { after: (Obj | undefined)[]; changes: (Touched & { after: Obj | undefined })[]; moves: { item: number; delta: number }[] };

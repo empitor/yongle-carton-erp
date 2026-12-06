@@ -3,25 +3,23 @@
 import { financeForAssistant } from '../../finance/server/index.js';
 import { flowForAssistant } from '../../flow/server/index.js';
 import { operationsForAssistant } from '../../operations/server/index.js';
+import { overviewForAssistant } from '../../overview/server/index.js';
+import { systemForAssistant } from '../../system/server/index.js';
 import { promptTools } from './prompt-edit.js';
 import { extraToolDefinitions } from './extra-tools.js';
 import { documentInboxTools } from './tools/documents-inbox.js';
 import { managementTools } from './tools/management.js';
 import { orderImportTools } from './tools/order-import.js';
-import { overviewTools } from './tools/overview.js';
+import { uiOpenTools } from './tools/ui-open.js';
 import { pageToolDefinitions } from './tools/page.js';
 import { recordLifecycleTools } from './tools/records-lifecycle.js';
 import { recordReadTools } from './tools/records-read.js';
 import { recordSaveTools } from './tools/records-save.js';
 import { sessionTools } from './tools/session.js';
 import { systemTools } from './tools/system.js';
-import { historyTools } from './tools/history.js';
 import { aiStatusTools } from './tools/ai-status.js';
 import { jobsTools } from './tools/jobs.js';
 import { adminViewTools } from './tools/admin-view.js';
-import { guideTools } from './tools/guide.js';
-import { diagnosticsTools } from './tools/diagnostics.js';
-import { sourceTools } from './tools/source.js';
 import { webTools } from './tools/web.js';
 import { memoryTools } from './tools/memory.js';
 import type { ToolDefinition } from './tools/context.js';
@@ -64,7 +62,8 @@ const all: ToolDefinition[] = [
   ...financeForAssistant.tools,
   ...flowForAssistant.tools,
   ...operationsForAssistant.tools,
-  ...overviewTools,
+  ...overviewForAssistant.tools,
+  ...uiOpenTools,
   ...documentInboxTools,
   ...managementTools,
   ...recordReadTools,
@@ -76,13 +75,10 @@ const all: ToolDefinition[] = [
   ...extraToolDefinitions,
   ...promptTools,
   ...pageToolDefinitions,
-  ...historyTools,
   ...aiStatusTools,
   ...jobsTools,
   ...adminViewTools,
-  ...guideTools,
-  ...diagnosticsTools,
-  ...sourceTools,
+  ...systemForAssistant.tools,
   ...webTools,
   ...memoryTools,
 ];

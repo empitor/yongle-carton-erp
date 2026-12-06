@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { z } from 'zod';
 import { Store, type Actor } from '../../modules/core/server/index.js';
-import { readManualFor, userManualRouter } from '../../modules/system/server/index.js';
+import { userManualRouter } from '../../modules/system/server/index.js';
+import { readManualFor } from '../../modules/system/tests/manual-fixture.js';
 import { financePermissions, isRecord } from '../../modules/core/shared/index.js';
 import { ctxOf } from '../support/assistant-fixture.js';
 import { pageActor } from '../support/actor-fixture.js';
@@ -113,7 +114,7 @@ test('没权限的章对这个账号当不存在：按章名、“章 › 小节
   }
 });
 
-test('guide.read（tools/guide.ts）：每一章要么整章给得完、要么给开头和小节目录，每一小节按“章 › 小节”或小节名都取得到全文', () => {
+test('guide.read（系统资料插座 systemForAssistant）：每一章要么整章给得完、要么给开头和小节目录，每一小节按“章 › 小节”或小节名都取得到全文', () => {
   const store = new Store(':memory:');
   try {
     const tools = ctxOf(store).tools;

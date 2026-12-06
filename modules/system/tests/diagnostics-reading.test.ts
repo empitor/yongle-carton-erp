@@ -20,7 +20,8 @@ import { programSource } from '../server/paths.js';
 import { AuthManager } from '../../accounts/server/index.js';
 import { RunLog, captureProcessOutput, readRunLog, searchRunLog } from '../server/run-log.js';
 import { readProgramSource, searchProgramSource } from '../server/source-reader.js';
-import { resolveSourcePath, type SourceScope } from '../server/source-paths.js';
+import { resolveSourcePath } from '../server/source-paths.js';
+import type { SourceScope } from '../server/sockets/system-for-assistant.js';
 import { readLoginRecords } from '../../accounts/server/index.js';
 
 const boss: Actor = pageActor({ id: 'a1', name: '虚构管理员', permissions: [], role: 'super_admin' });

@@ -1,16 +1,18 @@
 // 只管：记录的修改历史和关联记录（history.records）。按记录查和界面“关联记录与修改历史”窗口是同一个函数（recordContext），
 // 按人、按时间段查用 auditTrail，只给超级管理员。返回的键都是中文，修改内容按修改历史那一套写成中文（historyView）。
+// 经插座 overviewForAssistant 交给助手。
 import { z } from 'zod';
-import { type Actor } from '../../../core/server/index.js';
-import { AppError, requireSuperAdminAccount } from '../../../core/server/index.js';
-import { auditTrail, recordContext } from '../../../overview/server/index.js';
-import { DAY_MS, dateSchema } from '../../../core/shared/index.js';
-import { flowEntityPrefix } from '../../../operations/shared/index.js';
-import { flowStatusText, isFlowKind, recordKinds, recordNames } from '../../../flow/shared/index.js';
-import { overviewForAssistant, type HistoryRefs } from '../../../overview/shared/index.js';
-import { type ToolContext, readTool } from './context.js';
-import { toolKit } from '../../../core/server/index.js';
+import { type Actor } from '../../core/server/index.js';
+import { AppError, requireSuperAdminAccount, toolKit } from '../../core/server/index.js';
+import { auditTrail, recordContext } from './record-context.js';
+import { DAY_MS, dateSchema } from '../../core/shared/index.js';
+import { flowEntityPrefix } from '../../operations/shared/index.js';
+import { flowStatusText, isFlowKind, recordKinds, recordNames } from '../../flow/shared/index.js';
+import { overviewForAssistant as historyTexts, type HistoryRefs } from '../shared/index.js';
 const { clip, paging, positive, SHORT_TEXT_CHARS } = toolKit;
+const { historyActionName, historyView } = historyTexts;
+type ToolContext = toolKit.ToolContext;
+const { readTool } = toolKit.makers<ToolContext>();
 
 /** 两种查法：按记录，或按时间段（可加人） */
 const HOW_TO_QUERY = '按记录查传 module 和 id；按人、按时间查传 from 和 to（YYYY-MM-DD），可加 person';
@@ -51,12 +53,12 @@ const dayStart = (date: string, plusDays = 0) =>
 
 type Entry = { at: unknown; actorName: unknown; action: unknown; sourceLabel: string; detail: unknown };
 function historyText(h: Entry, module: string, refs: HistoryRefs, recordId?: number) {
-  const view = overviewForAssistant.historyView({ module, action: String(h.action), detail: h.detail, recordId }, refs);
+  const view = historyView({ module, action: String(h.action), detail: h.detail, recordId }, refs);
   return {
     时间: String(h.at),
     谁: String(h.actorName),
     从哪改的: h.sourceLabel,
-    动作: overviewForAssistant.historyActionName(String(h.action)),
+    动作: historyActionName(String(h.action)),
     改了什么: view.items.map((i) => clip(i.label + '：' + i.value, CHANGE_CHARS)),
     ...(view.note ? { 说明: view.note } : {}),
   };

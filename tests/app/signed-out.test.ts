@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { z } from 'zod';
 import { AppError, Store } from '../../modules/core/server/index.js';
 import { signedOutMessage } from '../../modules/core/shared/index.js';
-import { readManualFor } from '../../modules/system/server/index.js';
+import { readManualFor } from '../../modules/system/tests/manual-fixture.js';
 import { startHttp } from '../support/http-fixture.js';
 
 const answerSchema = z.object({ message: z.string(), code: z.string().optional() });

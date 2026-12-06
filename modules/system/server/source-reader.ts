@@ -8,8 +8,8 @@ import {
   resolveSourcePath,
   walkSource,
   type SourcePath,
-  type SourceScope,
 } from './source-paths.js';
+import type { SourceScope } from './sockets/system-for-assistant.js';
 
 /**
  * 读程序代码（用户同意：只读、只给超级管理员）：按文字搜索、按文件和行号读。范围和拒绝规则在 source-paths.ts；

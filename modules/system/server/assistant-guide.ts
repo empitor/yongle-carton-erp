@@ -3,12 +3,13 @@
 // 不传章节给目录；传了先按章节名找，太长的章先给小节目录，再按“章 › 小节”或小节名给那一小节的全文；
 // 都对不上就按关键词在全文里找含这个词的小节（模型常按问题里的词猜章节名，猜错一次多一轮）。
 import { z } from 'zod';
-import type { Actor } from '../../../core/server/index.js';
-import { AppError } from '../../../core/server/index.js';
-import { readManualFor } from '../../../system/server/index.js';
-import { readTool } from './context.js';
-import { toolKit } from '../../../core/server/index.js';
+import type { Actor } from '../../core/server/index.js';
+import { AppError } from '../../core/server/index.js';
+import { readManualFor } from './user-manual.js';
+import type { SystemToolContext } from './sockets/system-for-assistant.js';
+import { toolKit } from '../../core/server/index.js';
 const { clip, SHORT_TEXT_CHARS } = toolKit;
+const { readTool } = toolKit.makers<SystemToolContext>();
 
 type ManualSection = ReturnType<typeof readManualFor>['sections'][number];
 /** 一章里的一块：第一个小标题之前的开头（heading 为空），或一个“### 小标题”的小节，body 不带小标题那行 */

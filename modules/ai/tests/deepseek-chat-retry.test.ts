@@ -7,8 +7,7 @@ import { FakeHttp, fakeAiSettings, fakeKey, httpError, replyCutOff, replyFinish,
 import { CHAT_FIRST_CONTENT_TIMEOUT_MS, CHAT_IDLE_TIMEOUT_MS, CHAT_RETRY, retryDelay } from '../server/chat-retry.js';
 import { AiConnectionError } from '../server/errors.js';
 import { scopedTimers } from '../../../tests/support/scoped-timers.js';
-import type { ChatTool, ToolChatMessage } from '../server/chat-tools.js';
-import type { ChatMessage } from '../server/chat.js';
+import type { ChatMessage, ChatTool, ToolChatMessage } from '../server/sockets/ai-chat.js';
 
 const tools: ChatTool[] = [
   { type: 'function', function: { name: 'records__search', description: '虚构查询', parameters: { type: 'object', properties: {} } } },

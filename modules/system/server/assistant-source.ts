@@ -1,10 +1,11 @@
 // 只管：读程序代码（source.search、source.read），只读、只给超级管理员（用户原话：“后台代码只读，只给超级管理员的ai助手看”）。
 // 范围、禁区、打码和权限都在系统资料模块的 searchProgramSource、readProgramSource 里，这里只接参数、换中文键。
 import { z } from 'zod';
-import { readProgramSource, searchProgramSource } from '../../../system/server/index.js';
-import { readTool } from './context.js';
-import { toolKit } from '../../../core/server/index.js';
+import { readProgramSource, searchProgramSource } from './source-reader.js';
+import type { SystemToolContext } from './sockets/system-for-assistant.js';
+import { toolKit } from '../../core/server/index.js';
 const { positive } = toolKit;
+const { readTool } = toolKit.makers<SystemToolContext>();
 
 /** 要找的字、限定的目录最多几个字；文件路径最多几个字 */
 const TEXT_MAX_CHARS = 200;

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { buildDashboard } from '../../modules/overview/server/index.js';
+import { buildDashboard } from '../../modules/overview/tests/overview-reads-fixture.js';
 import type { Store } from '../../modules/core/server/index.js';
 import { readFinance } from '../../modules/finance/tests/sockets/finance-for-assistant-read.js';
 import { flowActions } from '../../modules/flow/server/index.js';

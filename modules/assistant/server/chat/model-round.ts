@@ -4,7 +4,7 @@
 // 接口报上下文超长时强制压缩一次再问；报附件文件失效时，失效的那几份从本地原件重传后再问（每份一次请求里只重传一次）。final：步数到上限后的最后一次，不许调工具，让模型自己说明做到哪。
 // 断线、上游出错、长时间没有新内容、空回复由 AI 接入层自动原样重发（modules/ai/server/chat-retry.ts）：重发前这里把页面上那段没收全的字清掉。
 import { AppError } from '../../../core/server/index.js';
-import { AiConnectionError } from '../../../ai/server/index.js';
+import { aiForAssistant } from '../../../ai/server/index.js';
 import { compactRun } from './compact-run.js';
 import { readModelReply, readSpeakerMarks } from './model-reply.js';
 import { hydrateImages, requeueInvalid, uploadPending } from './model-attachments.js';
@@ -63,11 +63,11 @@ async function requestRecovering(svc: ChatServices, run: ChatRun, round: number,
       result = await request(svc, run, round, final);
     } catch (e) {
       if (controller.signal.aborted) throw new AppError('已停止回复。', 409);
-      if (!(e instanceof AiConnectionError)) throw e;
+      if (!(e instanceof aiForAssistant.ConnectionError)) throw e;
       if (e.invalidFileIds) {
         const r = requeueInvalid(messages, turn, e.invalidFileIds, reuploaded);
         if (!r.stuck) continue;
-        if (r.name) throw new AiConnectionError(e.code, `附件《${r.name}》在 DeepSeek 那边失效了，从原件重新上传以后还是用不了。`, e.status);
+        if (r.name) throw new aiForAssistant.ConnectionError(e.code, `附件《${r.name}》在 DeepSeek 那边失效了，从原件重新上传以后还是用不了。`, e.status);
         throw e;
       }
       // 接口说上下文超长（估算偏小，或者前面的压缩没做成）：强制压一次，对话确实变短了才再问，只做一次

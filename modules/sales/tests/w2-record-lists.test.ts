@@ -1,7 +1,7 @@
 // 客户、产品、订单列表服务与整张保存状态保护（modules/sales/server/record-lists.ts、save-order.ts）。内存库、虚构数据。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildDashboard, periodOrders } from '../../overview/server/index.js';
+import { buildDashboard, periodOrders } from '../../overview/tests/overview-reads-fixture.js';
 import { customerList, orderList, productList } from '../server/record-lists.js';
 import { assertOrderStatusKept } from '../server/save-order.js';
 import { salesSearch } from '../shared/index.js';

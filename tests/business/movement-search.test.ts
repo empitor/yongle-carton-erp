@@ -9,7 +9,7 @@ import { createApp } from '../../server/app.js';
 import { stockLedger } from '../../modules/operations/server/index.js';
 import { movementRow } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
-import { buildDashboard } from '../../modules/overview/server/index.js';
+import { buildDashboard } from '../../modules/overview/tests/overview-reads-fixture.js';
 import type { MovementFilters } from '../../modules/operations/shared/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { listen, testProblems } from '../support/http-fixture.js';

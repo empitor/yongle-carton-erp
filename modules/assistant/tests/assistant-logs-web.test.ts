@@ -52,7 +52,7 @@ function problemLog() {
   return log;
 }
 
-test('diagnostics.errors（tools/diagnostics.ts）：普通账号只看自己的，超级管理员看全部；没登录 401', () => {
+test('diagnostics.errors（系统资料插座 systemForAssistant）：普通账号只看自己的，超级管理员看全部；没登录 401', () => {
   const problems = problemLog();
   const store = new Store(':memory:');
   try {
@@ -79,7 +79,7 @@ test('diagnostics.errors（tools/diagnostics.ts）：普通账号只看自己的
   }
 });
 
-test('logs.read（tools/diagnostics.ts）：不传条件看最后几行，传 text 就是找；只给超级管理员', () => {
+test('logs.read（系统资料插座 systemForAssistant）：不传条件看最后几行，传 text 就是找；只给超级管理员', () => {
   const base = mkdtempSync(join(tmpdir(), 'erp-assistant-log-'));
   const store = new Store(':memory:');
   try {
@@ -118,7 +118,7 @@ test('accounts.events（tools/admin-view.ts）：登录记录只给超级管理�
   }
 });
 
-test('source.search、source.read（tools/source.ts）：只读、只给超级管理员；越出程序目录被拒', () => {
+test('source.search、source.read（系统资料插座 systemForAssistant）：只读、只给超级管理员；越出程序目录被拒', () => {
   const { base, scope } = fakeProgram();
   const store = new Store(':memory:');
   try {

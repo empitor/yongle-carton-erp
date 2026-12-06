@@ -1,9 +1,9 @@
 import { DEEPSEEK_MODEL, type DeepSeekThinking } from '../shared/index.js';
 import type { AiTransport } from './transport.js';
-import type { ChatMessage } from './chat.js';
+import type { AssistantToolMessage, ChatMessage, ChatTool, RawToolCall, ToolChatMessage } from './sockets/ai-chat.js';
 import { AiConnectionError } from './errors.js';
 import { exchangeChat, note, thinkingFields, userIdFor } from './chat-exchange.js';
-import type { ChatHandlers, RawToolCall } from './chat-receiver.js';
+import type { ChatHandlers } from './chat-receiver.js';
 
 /**
  * 原生工具调用的对话（助手用）：请求带 tools、tool_choice 和思考档位，回复是整条助手消息
@@ -18,20 +18,8 @@ import type { ChatHandlers, RawToolCall } from './chat-receiver.js';
  * - function.arguments 可能不是合法 JSON，也可能带没定义的参数，执行前必须校验。
  * - 对话中间不能插我们伪造的工具调用消息，可以插 system 消息。
  * - 每个工具调用都要回一条 role:'tool' 的结果（tool_call_id 对上），再请求下一次。
+ * 消息、工具的形状在插座 sockets/ai-chat.ts。
  */
-export type ChatTool = {
-  type: 'function';
-  function: { name: string; description: string; parameters: Record<string, unknown> };
-};
-/** 回传给模型的助手消息：原样保留思考内容和工具调用 */
-type AssistantToolMessage = {
-  role: 'assistant';
-  content: string | null;
-  reasoning_content?: string;
-  tool_calls?: RawToolCall[];
-};
-export type ToolResultMessage = { role: 'tool'; tool_call_id: string; content: string };
-export type ToolChatMessage = ChatMessage | AssistantToolMessage | ToolResultMessage;
 export type ToolChatOptions = ChatHandlers & {
   /** 默认 'high'（官方默认）；'off' 关思考 */
   thinking?: DeepSeekThinking;

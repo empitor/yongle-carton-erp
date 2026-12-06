@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync
 import { dirname } from 'node:path';
 import { MIB } from '../../core/shared/index.js';
 import { isoTime, pageWindow, requireSuperAdminAccount, safeText, type Actor, type PageSize } from '../../core/server/index.js';
+import type { RunLogLine } from './sockets/system-for-assistant.js';
 
 /**
  * 运行日志：程序自己把输出（console 写到标准输出、标准错误的）另存一份能读回来的，不靠命令行看系统日志。
@@ -16,8 +17,6 @@ const TAIL_PAGE: PageSize = { size: 200, max: 1000 },
   SEARCH_PAGE: PageSize = { size: 100, max: 500 };
 type WriteCallback = (error?: Error | null) => void;
 const LINE = /^(\d{4}-\d{2}-\d{2}T[\d:.]+Z) ([OE]) (.*)$/;
-
-export type RunLogLine = { time: string; stream: '输出' | '错误'; text: string };
 
 export class RunLog {
   private size: number;
@@ -89,7 +88,7 @@ export function captureProcessOutput(log: RunLog): () => void {
 }
 
 /** 看最近 N 行运行日志（默认 200，最多 1000）。只给超级管理员 */
-export function readRunLog(log: RunLog, actor: Actor | null | undefined, input: { lines?: number } = {}) {
+export function readRunLog(log: Pick<RunLog, 'lines'>, actor: Actor | null | undefined, input: { lines?: number } = {}) {
   requireSuperAdminAccount(actor, '查看运行日志');
   const count = pageWindow(input.lines, 0, TAIL_PAGE).limit;
   const all = log.lines();
@@ -100,7 +99,7 @@ export function readRunLog(log: RunLog, actor: Actor | null | undefined, input: 
  * 按文字（不分大小写）和时间段找运行日志，给最近的 limit 行（默认 100，最多 500）。只给超级管理员
  */
 export function searchRunLog(
-  log: RunLog,
+  log: Pick<RunLog, 'lines'>,
   actor: Actor | null | undefined,
   input: { text?: string; from?: string; to?: string; limit?: number } = {},
 ) {

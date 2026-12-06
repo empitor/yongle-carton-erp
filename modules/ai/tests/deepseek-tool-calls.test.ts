@@ -2,11 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeDeepSeek, fakeKey, nativeRequestError, replyNative } from '../../../tests/support/fake-deepseek.js';
-import { completeChatForm, completeChatTools, toolChatBody, type ChatTool, type ToolChatMessage } from '../server/chat-tools.js';
+import { completeChatForm, completeChatTools, toolChatBody } from '../server/chat-tools.js';
+import type { ChatTool, ProviderTokenUsage, ToolChatMessage } from '../server/sockets/ai-chat.js';
 import { AiConnectionError } from '../server/errors.js';
 import type { AiTransport } from '../server/transport.js';
 import type { ChatBody } from '../../../tests/support/fake-deepseek-wire.js';
-import type { ProviderTokenUsage } from '../server/usage.js';
 
 const tools: ChatTool[] = [
   { type: 'function', function: { name: 'records__search', description: '虚构查询', parameters: { type: 'object', properties: {} } } },

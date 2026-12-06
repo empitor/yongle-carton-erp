@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WarehouseDaily } from '../../flow/server/index.js';
-import { buildDashboard } from '../server/index.js';
+import { buildDashboard } from '../server/dashboard.js';
 import { relatedBusiness } from '../server/related-business.js';
 import type { WarehouseDailyResult } from '../../flow/shared/index.js';
 import { clerk, flowFixture } from '../../../tests/support/flow-fixture.js';

@@ -1,6 +1,6 @@
 import type { ServerResponse } from 'node:http';
 import { AppError, pipeBytes, watchDisconnect } from '../../../core/server/index.js';
-import { AiConnectionError } from '../../../ai/server/index.js';
+import { aiForAssistant } from '../../../ai/server/index.js';
 import { SPEECH_SAMPLE_RATE, type SpeechResult } from '../../shared/index.js';
 import { checkPcm, pcmToWav } from './wav.js';
 
@@ -23,7 +23,7 @@ export type TextToSpeech = {
 /** DeepSeek 的报错本来就是给人看的中文，换成 AppError 交给统一的出错处理；别的错误不透传原文。 */
 function speechError(error: unknown, what: string): AppError {
   if (error instanceof AppError) return error;
-  if (error instanceof AiConnectionError) return new AppError(error.message, error.status, error.code);
+  if (error instanceof aiForAssistant.ConnectionError) return new AppError(error.message, error.status, error.code);
   return new AppError(what + '失败，请稍后重试。', 502, 'speech');
 }
 
