@@ -72,8 +72,8 @@ const memberGuards: readonly MemberGuard[] = [
   {
     name: 'registerBatchExports',
     definedIn: operationsRegistryFile,
-    callers: [{ file: operationsEntry }],
-    how: '只经插座 operationsForDocuments.registerBatchExports（modules/operations/server/index.ts）登记，不另开转出口',
+    callers: [{ file: operationsEntry, functions: ['operationsForDocuments.registerBatchExports'] }],
+    how: '只经插座成员 operationsForDocuments.registerBatchExports（modules/operations/server/index.ts）登记，不另开转出口',
   },
   {
     name: 'operationsForDocuments',
@@ -122,8 +122,8 @@ const memberGuards: readonly MemberGuard[] = [
     {
       name,
       definedIn: records,
-      callers: [{ file: salesEntry }],
-      how: '只经插座 salesForFlow.' + name + '（modules/sales/server/index.ts）调用，不另开转出口',
+      callers: [{ file: salesEntry, functions: ['salesForFlow.' + name] }],
+      how: '只经插座成员 salesForFlow.' + name + '（modules/sales/server/index.ts）调用，不另开转出口',
     },
     {
       name: 'salesForFlow',
@@ -303,6 +303,43 @@ test('回归：订单状态和合计经插座 salesForFlow，只允许订单进�
     [other]: salesSocket + 'type Write = typeof salesForFlow.setDerivedOrderStatus;',
   }), []);
   assert.ok(![...all, ...tools].some((file) => file.startsWith('tests/')), '只扫生产代码和脚本');
+});
+
+test('回归：底层写函数钉在插座成员上，出口文件里另包一个值、另写函数去调都报', () => {
+  const sales = fixtures.get(salesEntry) ?? '';
+  for (const member of ['setDerivedOrderStatus', 'recomputeOrderTotals']) {
+    assertBlocked(salesEntry, sales + '\nexport const salesForAdmin = { write: () => ' + member + '() };', member);
+    assertBlocked(salesEntry, sales + '\nexport const salesForAdmin = { write() { ' + member + '(); } };', member);
+    assertBlocked(salesEntry, sales + '\nexport const salesForAdmin = { nested: { write: () => ' + member + '() } };', member);
+    assertBlocked(salesEntry, sales + '\nexport function write() { ' + member + '(); }', member);
+    // 同名的局部对象不算插座
+    assertBlocked(salesEntry, sales + '\nfunction local() { const salesForFlow = { ' + member + ': () => ' + member + '() }; }', member);
+  }
+  // 插座里别的成员去调也报
+  const swapped = sales.replace('recomputeOrderTotals: () => recomputeOrderTotals()', 'recomputeOrderTotals: () => setDerivedOrderStatus()');
+  assertBlocked(salesEntry, swapped, 'setDerivedOrderStatus');
+  const ops = fixtures.get(operationsEntry) ?? '';
+  assertBlocked(operationsEntry, ops + '\nexport const operationsForAdmin = { register: () => registerBatchExports() };', 'registerBatchExports');
+  // 照登记的成员写，方法写法也认
+  const method = sales.replace('setDerivedOrderStatus: () => setDerivedOrderStatus()', 'setDerivedOrderStatus() { setDerivedOrderStatus(); }');
+  assert.deepEqual(inspect({ [salesEntry]: method }), []);
+});
+
+test('回归：动态引入接 .then() 也按名字查，看不出取了什么的接法全报', () => {
+  const load = "import('../../../sales/server/index.js')";
+  const other = 'modules/flow/server/rules/other.ts';
+  const guard = 'salesForFlow.setDerivedOrderStatus';
+  assert.deepEqual(inspect({ [progress]: load + '.then((m) => m.salesForFlow.setDerivedOrderStatus());' }), []);
+  assert.deepEqual(inspect({ [other]: load + '.then((m) => m.salesForFlow.products());' }), []);
+  assertBlocked(other, load + '.then((m) => m.salesForFlow.setDerivedOrderStatus());', guard);
+  assertBlocked(other, load + '.then(function (m) { return m.salesForFlow.recomputeOrderTotals(); });', 'salesForFlow.recomputeOrderTotals');
+  assertBlocked(other, load + '.then(({ salesForFlow: s }) => s.setDerivedOrderStatus());', guard);
+  assertBlocked(other, load + '.then((m) => keep(m));', guard);
+  assertBlocked(other, load + '.then((m) => ({ m }));', guard);
+  assertBlocked(other, load + '.then(keep);', guard);
+  assertBlocked(other, load + '.catch(() => null).then((m) => m?.salesForFlow.setDerivedOrderStatus());', guard);
+  assertBlocked(other, 'async function f() { await ' + load + '.then((m) => m.salesForFlow.setDerivedOrderStatus()); }', guard);
+  assertBlocked('modules/sales/server/other.ts', "import('./records.js').then((m) => m.setDerivedOrderStatus());", 'setDerivedOrderStatus');
 });
 
 test('回归：同名参数、局部变量、对象属性和普通字符串不算受限入口', () => {

@@ -15,7 +15,6 @@ import type { Ids } from './ids.js';
 type DeletedIds = ReturnType<DeletionGraph['ids']>;
 /** 一条引用的快照：表、编号、版本、归档没有（预览摘要按它比引用的记录变没变） */
 type Snapshot = (store: Store, id: number) => readonly [table: string, id: number, version: number | undefined, archived: boolean];
-/** 按编号读：一个编号或几个；不给是全部 */
 /** 订货单表的一行 */
 type BatchHead = {
   id: number;

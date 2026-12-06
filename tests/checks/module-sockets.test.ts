@@ -391,7 +391,8 @@ test('第 11 条：同一个模块服务端和前端的插座值同名报前端�
   assert.deepEqual(socketRuleViolations(project(sides('salesWebForOverview'))).sameName, []);
 });
 
-test('第 11 条：服务端插座值带 Server、前端的不标 Web、共用层的和服务端同名或不标 Shared 都报；照规矩起名放过', () => {
+/** 单据流转的服务端插座值 server 和 flowForImport、前端插座值 web、共用层的值 shared 和 flowInput */
+function layeredFlow(server: string, web: string, shared: string) {
   const kebab = (name: string) => name.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
   const upper = (name: string) => name[0].toUpperCase() + name.slice(1);
   const socket = (side: string, name: string) => ({
@@ -401,11 +402,15 @@ test('第 11 条：服务端插座值带 Server、前端的不标 Web、共用�
     ['modules/flow/' + side + '/index.ts']: names.map((n) => 'import type { ' + upper(n) + " } from './sockets/" + kebab(n) + ".js';").join('\n') +
       '\n' + names.map((n) => 'export const ' + n + ': ' + upper(n) + ' = build();').join('\n'),
   });
-  const named = (server: string, web: string, shared: string) => project({
+  return project({
     ...socket('server', server), ...socket('server', 'flowForImport'), ...exit('server', [server, 'flowForImport']),
     ...socket('web', web), ...exit('web', [web]),
     'modules/flow/shared/index.ts': 'export const ' + shared + ' = {};\nexport const flowInput = {};',
   });
+}
+
+test('第 11 条：服务端插座值带 Server、前端的不标 Web、共用层的和服务端同名或不标 Shared 都报；照规矩起名放过', () => {
+  const named = layeredFlow;
   const found = socketRuleViolations(named('flowServerForApp', 'flowWebForApp', 'flowForImport')).sameName;
   assert.deepEqual(found.map((v) => v.file + ':' + v.line + ' ' + whats([v])[0]), [
     'modules/flow/server/sockets/flow-server-for-app.ts:1 服务端插座值 flowServerForApp 改叫 flowForApp：服务端的用原名，' +
@@ -420,6 +425,19 @@ test('第 11 条：服务端插座值带 Server、前端的不标 Web、共用�
       '共用层的叫 <提供方>SharedFor<使用方>，文件、类型和验收测试跟着改',
   ]);
   assert.deepEqual(socketRuleViolations(named('flowForApp', 'flowWebForApp', 'flowSharedForImport')).sameName, []);
+});
+
+test('第 11 条：共用层的值和本模块前端的插座值同名，两个都报（前端叫 WebFor、共用层叫 SharedFor）；照规矩起名放过', () => {
+  const found = socketRuleViolations(layeredFlow('flowForApp', 'flowForOverview', 'flowForOverview')).sameName;
+  assert.deepEqual(found.map((v) => v.file + ':' + v.line + ' ' + whats([v])[0]), [
+    'modules/flow/shared/index.ts:1 共用层的值 flowForOverview 和本模块前端的插座值同名：改叫 flowSharedForOverview（服务端的用原名，' +
+      '前端的叫 <提供方>WebFor<使用方>，共用层的叫 <提供方>SharedFor<使用方>），文件和用的地方跟着改',
+    'modules/flow/web/sockets/flow-for-overview.ts:1 前端插座值 flowForOverview 和本模块共用层的值同名：改叫 flowWebForOverview（服务端的用原名，' +
+      '前端的叫 <提供方>WebFor<使用方>，共用层的叫 <提供方>SharedFor<使用方>），文件、类型和验收测试跟着改',
+  ]);
+  assert.deepEqual(socketRuleViolations(layeredFlow('flowForApp', 'flowWebForOverview', 'flowSharedForOverview')).sameName, []);
+  // 前端不标 Web、共用层也没有同名的，不报
+  assert.deepEqual(socketRuleViolations(layeredFlow('flowForApp', 'flowForOverview', 'flowSharedForImport')).sameName, []);
 });
 
 test('真实项目：第 2–11 条（插座文件的写法、验收测试、出口、起名、一个文件一个、分层、露出别家实现、各层不同名）一条都没有', () => {

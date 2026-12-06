@@ -11,8 +11,6 @@ import type {
 } from '../../shared/index.js';
 import type { Ids } from './ids.js';
 
-/** 按编号读：一个编号或几个；不给是全部 */
-
 /** 单据导出登记的订货单来源导出：交付完成时把订货单挂到导出记录上，订货单删掉时一起删关联 */
 export type BatchExportHooks = {
   link(store: Store, batchId: number, exportId: string): void;

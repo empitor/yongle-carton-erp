@@ -14,7 +14,7 @@ export type SalesForFlow = {
   customers: (store: Store, ids: readonly number[]) => Customer[];
   /** 按编号读订单并补上送货、订料进度（和订单列表同一份） */
   trackedOrders: (store: Store, ids: readonly number[]) => TrackedOrder[];
-  /** 写回由单据派生的订单状态（生产中、待发货、已发货），版本加一；不查别的 */
+  /** 写回由单据派生的订单状态（已确认、生产中、待发货、已发货；单据撤掉后退回已确认），版本加一；不查别的 */
   setDerivedOrderStatus: (store: Store, id: number, status: string) => void;
   /** 按明细重算订单合计，只改对不上的（删了记录以后） */
   recomputeOrderTotals: (store: Store) => void;

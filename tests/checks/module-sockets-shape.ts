@@ -100,17 +100,25 @@ export function layerWordViolations(values: SocketValueAt[], familyOf: (f: strin
   });
 }
 
-/** 第 11 条（续）：共用层的值和本模块服务端插座值同名，或标的不是 Shared */
+/**
+ * 第 11 条（续）：共用层的值和本模块服务端或前端的插座值同名，或标的不是 Shared；
+ * 和共用层同名的前端插座值也报（前端的叫 WebFor）
+ */
 export function sharedNameViolations(values: SocketValueAt[], shared: SharedValueAt[], familyOf: (f: string) => string): Violation[] {
-  const serverNames = new Set(values.filter((v) => sideOf(v.exit) !== 'web').map((v) => v.dir + ' ' + v.name));
-  return shared.flatMap((s) => {
+  const sharedNames = new Set(shared.map((s) => s.dir + ' ' + s.name));
+  const onShared = shared.flatMap((s) => {
     const word = LAYER_WORD.exec(s.name)?.[1];
-    const clash = serverNames.has(s.dir + ' ' + s.name);
-    if (!clash && (!word || word === 'Shared')) return [];
-    const what = (clash ? '共用层的值 ' + s.name + ' 和本模块服务端的插座值同名' : '共用层的值 ' + s.name + ' 标的层不对') +
+    const clashes = new Set(values.filter((v) => v.dir === s.dir && v.name === s.name).map((v) => (sideOf(v.exit) === 'web' ? '前端' : '服务端')));
+    const sides = (['服务端', '前端'] as const).filter((side) => clashes.has(side));
+    if (!sides.length && (!word || word === 'Shared')) return [];
+    const what = (sides.length ? '共用层的值 ' + s.name + ' 和本模块' + sides.join('、') + '的插座值同名' : '共用层的值 ' + s.name + ' 标的层不对') +
       '：改叫 ' + withWord(s.name, 'Shared') + '（' + NAMING + '），文件和用的地方跟着改';
     return [{ module: familyOf(s.exit), file: s.exit, line: s.line, what: what + SEE }];
   });
+  const onWeb = values.filter((v) => sideOf(v.exit) === 'web' && sharedNames.has(v.dir + ' ' + v.name) && LAYER_WORD.exec(v.name)?.[1] !== 'Web')
+    .map((v) => at(v.type, familyOf, '前端插座值 ' + v.name + ' 和本模块共用层的值同名：改叫 ' + withWord(v.name, 'Web') +
+      '（' + NAMING + '），文件、类型和验收测试跟着改'));
+  return [...onShared, ...onWeb];
 }
 
 /** 第 9 条：分了层的模块里，不在最下一层的插座文件 */
