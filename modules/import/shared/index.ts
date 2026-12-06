@@ -7,7 +7,6 @@ export type { ImportMapping, MappingInvalidations } from './import-mapping.js';
 export { blocksNewProduct, importNameKey, invalidateImportMapping, productCandidatesForLine, productMatchKey, resolveCustomerCandidates } from './import-matching.js';
 export type { ImportMatchData } from './import-matching.js';
 export type { ImportsApi } from './imports-api.js';
-export { aiProgressSchema } from './ai-progress.js';
 export type { ArchivedWorkspace, ImportList, UnreadableWorkspace, WorkspaceSummary } from './workspace-list.js';
 export type { CustomerPlanRef, ImportPreview, ImportReceipt, Plan, ProductPlanRef, SameNameConfirmation } from './import-plan.js';
 export type { ArrivalSource } from './arrival-source.js';

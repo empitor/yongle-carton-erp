@@ -8,7 +8,7 @@ import { recognitionModes } from '../../shared/index.js';
 import type { ImportExecutionService } from '../import-execution.js';
 import type { ImportManager } from '../manager.js';
 import type { ReceiptAi } from '../receipt-ai.js';
-import type { ImportNeeds, InboxForImport } from '../sockets/import-for-assistant.js';
+import type { ImportEvents, ImportNeeds, InboxForImport } from '../sockets/import-for-assistant.js';
 
 /**
  * 识别导入自己的几样（插座类型的 Own）：识别导入总入口、正式导入、到货识别（建助手时给的，助手原样转交），
@@ -24,8 +24,8 @@ export type ImportOwn = {
 export type ImportServices = ImportNeeds<ImportOwn>;
 /** 命令拿到的上下文（基础 toolKit 的形状）；流程类另带这一轮的会话 */
 export type ImportToolContext = toolKit.ToolContext<ImportServices>;
-export type ImportWorkflowContext = toolKit.InConversation<ImportToolContext>;
-export const { workflowTool } = toolKit.makers<ImportToolContext>();
+export type ImportWorkflowContext = toolKit.InConversation<ImportToolContext, ImportEvents>;
+export const { workflowTool } = toolKit.makers<ImportToolContext, ImportWorkflowContext>();
 
 /** 一次识别最多几份订单文件 */
 export const MAX_ORDER_ATTACHMENTS = 6;
@@ -50,7 +50,7 @@ export type OrderDeps = {
  * 订单导入一次调用的现场：这一轮的会话，加上谁（开头核对身份时拿到的）、页面上正看着的识别工作区、
  * 这次一起导入的几份工作区、这一轮的模型用量
  */
-export type OrderCall = toolKit.ToolConversation & {
+export type OrderCall = toolKit.ToolConversation<ImportEvents> & {
   actor: Actor;
   sourceWorkspaceId?: string;
   batchWorkspaceIds?: string[];

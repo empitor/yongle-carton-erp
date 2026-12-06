@@ -20,6 +20,7 @@ import { selfBoundedResults } from '../tools/web.js';
 import { noteSources, stepLabel } from './turn-trail.js';
 import { WORKFLOW_DIRECT } from './workflow-direct.js';
 import { adminForAssistant } from '../../../admin/server/index.js';
+import { exportedFile } from '../../../documents/shared/index.js';
 import { observeForPage } from '../tools/page-record.js';
 import { field, firstText, listField } from './result-fields.js';
 import { planCard } from '../json-view.js';
@@ -52,9 +53,9 @@ async function proposeCard(svc: ChatServices, run: ChatRun, plan: ToolPlan, stam
     const module = field(planArgs, 'module');
     if (adminForAssistant.recordModules.isModule(module) && field(result, 'id'))
       links.push({ url: svc.tools.link(module, result), label: firstText([field(result, 'number'), field(result, 'name')], plan.label) });
-    emit('effect', { type: 'business', module });
+    emit('effect', { type: 'business', ...(module === undefined ? {} : { module: textOf(module, plan.label + '：方案里的模块') }) });
     // 导出类的卡片：文件交给页面下载（真人确认时由核对区下载，useAssistantReview.ts）
-    const file = field(result, 'file');
+    const file = downloadOf(result, plan.label);
     if (file) emit('effect', { type: 'download', file });
     return { state: 'executed', previewId, label: plan.label, result };
   }
@@ -68,6 +69,31 @@ async function proposeCard(svc: ChatServices, run: ChatRun, plan: ToolPlan, stam
     ...(plan.warnings.length ? { warnings: plan.warnings } : {}),
     note: WAITING_NOTE,
   };
+}
+
+/** 结果里本该是文字的一项：不是文字就说清是哪一项，不悄悄丢掉 */
+function textOf(value: unknown, what: string) {
+  if (typeof value === 'string') return value;
+  throw new AppError(what + '不是文字，没有交给页面。', 500, 'unexpected-result');
+}
+
+/**
+ * 自动确认的卡片执行结果里要交给页面下载的文件（单据导出的导出状态，按单据导出给的 exportedFile 认）：没有 file 是 undefined；
+ * 有但对不上就报出哪份导出、哪几项对不上（这时导出已经生成，只是没交给页面下载）
+ */
+export function downloadOf(result: unknown, label: string) {
+  const raw = field(result, 'file');
+  if (raw === undefined) return undefined;
+  const parsed = exportedFile.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  const items = [...new Set(parsed.error.issues.map((i) => i.path.join('.') || '整份'))].join('、');
+  const exportId = field(raw, 'exportId');
+  throw new AppError(
+    label + '已执行，但交回的导出文件（导出编号 ' + (typeof exportId === 'string' ? exportId : '没有') + '）信息对不上：' + items +
+      '。文件没有交给页面下载，单据状态等文件存好才改；请到单据导出里重新下载或导出。',
+    500,
+    'export-file-mismatch',
+  );
 }
 
 /** 新加的流程类工具两张表都没登记、登记了定义上却没有对应的卡片或执行：不执行（测试也会拦） */
@@ -138,7 +164,7 @@ function noteDirectResult(run: ChatRun, name: string, does: string | undefined, 
 /** 只读命令做完以后：打开页面、记下搜索到的网址和来源、结果里带的记录链接 */
 function noteReadResult(svc: ChatServices, run: ChatRun, name: string, result: unknown) {
   run.facts.reads++;
-  if (name === 'ui.open') run.emit('effect', { type: 'navigate', url: field(result, 'url') });
+  if (name === 'ui.open') run.emit('effect', { type: 'navigate', url: textOf(field(result, 'url'), '打开页面的地址') });
   if (name === 'web.search') noteSearchResult(svc.store, run.id, result);
   noteSources(run, name, result);
   for (const r of listField(result, 'results') ?? [result]) {

@@ -9,6 +9,7 @@
  * 这几样的类型写成类型参数，由实现标注时填上；别的服务写在 ImportNeeds 里。
  */
 import type { AiSettings, ChatPart } from '../../../ai/server/index.js';
+import type { AiProgress } from '../../../ai/shared/index.js';
 import type { Actor, Store, toolKit } from '../../../core/server/index.js';
 import type { ImportPreview, RecognitionMode } from '../../shared/index.js';
 import type { ImportRecords } from './import-records.js';
@@ -27,6 +28,17 @@ export type InboxForImport = {
     raw: { kind: RecognitionMode; expectedVersion: number },
     actor: Actor,
   ) => Promise<{ workspaceId: string }>;
+};
+
+/**
+ * 命令推给页面的事件（助手一轮回复的事件里的几种，emit 由助手给、按它的事件表收紧）：识别进度；
+ * 导入了订单（刷新、带上订单页地址），识别任务变了（跟着刷新识别工作区，开始识别时打开它）
+ */
+export type ImportEvents = {
+  progress: AiProgress;
+  effect:
+    | { type: 'business'; url: string; workspaceId: string }
+    | { type: 'navigate' | 'workspace'; url: string; workspaceId: string; taskId: string; state: string };
 };
 
 /** 命令要用工具的一方给的服务 */
@@ -56,7 +68,10 @@ export type OrderTaskView = {
 
 export type ImportForAssistant<Own> = {
   /** 12 条命令：订单导入按流程先后，最后是到货识别；都是流程类，哪次直接执行、哪次出卡片由助手的名单定 */
-  tools: readonly toolKit.ToolDefinition<toolKit.ToolContext<ImportNeeds<Own>>>[];
+  tools: readonly toolKit.ToolDefinition<
+    toolKit.ToolContext<ImportNeeds<Own>>,
+    toolKit.InConversation<toolKit.ToolContext<ImportNeeds<Own>>, ImportEvents>
+  >[];
   /** 建一份空的“正在识别的任务”：助手建一次，放进 services 的 orderTasks */
   orderTasks: () => OrderTasks;
   /**

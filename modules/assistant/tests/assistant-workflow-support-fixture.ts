@@ -5,9 +5,10 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { Store, type Actor, type toolKit } from '../../core/server/index.js';
+import { Store, type Actor } from '../../core/server/index.js';
 import { AssistantManager } from '../server/index.js';
 import type { AgentOptions } from '../server/chat/agent-config.js';
+import type { WorkflowToolContext } from '../server/tools/context.js';
 import type { ImportManager } from '../../import/server/index.js';
 import { importForApp, importForAssistant } from '../../import/server/index.js';
 import { conversationSlot } from '../server/conversation-slots.js';
@@ -55,7 +56,9 @@ function importTool(name: string) {
  * 直接调识别导入交给助手的命令（和对话里同一个上下文：这个助手的服务、给的这一轮会话），不经模型和助手的卡片名单：
  * 能直接执行的就执行；只出卡片的（从收件箱转入）当人已经点了确认，按给的参数执行
  */
-export async function callImportTool(manager: AssistantManager, name: string, args: unknown, conversation: toolKit.ToolConversation) {
+/** 对话里这一轮的会话（推给页面的是助手的回复事件） */
+type Conversation = WorkflowToolContext['conversation'];
+export async function callImportTool(manager: AssistantManager, name: string, args: unknown, conversation: Conversation) {
   const tool = importTool(name),
     checked = tool.check(args),
     ctx = manager.tools.inConversation(manager, conversation);
@@ -66,7 +69,7 @@ export async function callImportTool(manager: AssistantManager, name: string, ar
 /** 正式导入：出卡片、确认两步合在一起，给直接调命令的测试用（聊天里是助手出卡片、人点确认） */
 export async function importOrders(
   manager: AssistantManager,
-  conversation: toolKit.ToolConversation,
+  conversation: Conversation,
   args: { taskId?: string; workspaceIds?: string[] } = {},
 ) {
   const tool = importTool('order_import.execute'),
@@ -76,7 +79,7 @@ export async function importOrders(
   return tool.confirmed(ctx, card.args);
 }
 /** 直接调命令时这一轮会话里换掉的几样（别的会话、换了的身份、这一轮的附件、推给页面的） */
-type ConversationOver = Partial<Pick<toolKit.ToolConversation, 'threadId' | 'requestId' | 'check' | 'signal' | 'emit'>> & {
+type ConversationOver = Partial<Pick<Conversation, 'threadId' | 'requestId' | 'check' | 'signal' | 'emit'>> & {
   files?: AssistantAttachment[];
 };
 /** 模型替身的状态：记下的请求、排队的回答（可以是现算回答的函数）、识别调用次数、识别是否故障 */
@@ -193,7 +196,7 @@ export function createOrderWorkflowFixture(
    * 直接调命令时这一轮的会话（默认这个会话、能导入的账号）：读附件和对话里一样，从这一轮的附件里取；
    * 会话里的格子和对话里一样存在会话里（owner：会话的主人）
    */
-  const ctx = (over: ConversationOver = {}, owner: Actor = actor): toolKit.ToolConversation => {
+  const ctx = (over: ConversationOver = {}, owner: Actor = actor): Conversation => {
     const files = over.files ?? [],
       check = over.check ?? (() => owner),
       threadId = over.threadId ?? thread.id;

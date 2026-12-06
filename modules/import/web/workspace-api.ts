@@ -1,6 +1,6 @@
 import { call } from '../../core/web/index';
-import { AI_HTTP_TIMEOUT_MS, type AiProgress } from '../../ai/shared/index';
-import { aiProgressSchema, type ImportPreview, type ImportsApi } from '../shared/index';
+import { AI_HTTP_TIMEOUT_MS, aiProgressSchema, type AiProgress } from '../../ai/shared/index';
+import type { ImportPreview, ImportsApi } from '../shared/index';
 import type { FileMode } from './fileStatus';
 
 /**

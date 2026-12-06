@@ -9,7 +9,7 @@ import { SpeakerAvatar } from './YlSpirits';
 import AssistantExecuted from './AssistantExecuted';
 import { factLines, planCardButton, planCardNote } from './plan-card';
 import ReasoningFold from './ReasoningFold';
-import { exportFileMismatch, exportFileSchema } from './chat-events';
+import { exportFileMismatch } from './chat-events';
 import { ReadAloudButton } from './ReadAloudButton';
 import type { ReadAloud } from './useReadAloud';
 import type { ChatMessage, ChatThread } from './thread-view';
@@ -92,7 +92,7 @@ export function MessageItem(props: MessageItemProps) {
 
 /** 消息里的一份导出文件：放下载卡片；信息对不上时说清楚，不放下载 */
 function ExportedFile({ file }: { file: JsonView }) {
-  const parsed = exportFileSchema.safeParse(file);
+  const parsed = documentsWebForAssistant.exportedFile.safeParse(file);
   if (!parsed.success) return <div className="ga-tool-result">{exportFileMismatch}</div>;
   return <documentsWebForAssistant.ExportFileCard file={parsed.data} />;
 }

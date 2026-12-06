@@ -40,9 +40,9 @@ export type ToolSlot = {
 /**
  * 流程类工具这一轮的会话：哪个会话、哪次请求、用户正看着的页面地址（没有是空的）、能用的附件；
  * open 读一份附件原件（只有一份时可以不说编号）；slot 本会话的一格状态；
- * check 核对没被停止、身份没变并返回当前身份；signal 中止；emit 推给页面；consumeModel 调一次模型记一次。
+ * check 核对没被停止、身份没变并返回当前身份；signal 中止；emit 推给页面（E 见 ToolEmit）；consumeModel 调一次模型记一次。
  */
-export type ToolConversation = {
+export type ToolConversation<E = NoEvents> = {
   threadId: string;
   requestId: string;
   page: string;
@@ -51,8 +51,14 @@ export type ToolConversation = {
   slot: (name: string) => ToolSlot;
   check: () => Actor;
   signal: AbortSignal;
-  emit: (event: string, data: unknown) => void;
+  emit: ToolEmit<E>;
   consumeModel?: () => void;
 };
-/** 流程类工具拿到的：上下文加这一轮的会话 */
-export type InConversation<C> = C & { conversation: ToolConversation };
+/**
+ * 推给页面一条事件：E 是“事件名 → 数据”。全集由用工具的一方定（基础不知道有哪些），各模块在交给它的插座里写自己的工具推哪几种；
+ * 用工具的一方交来的 emit 要收得下写的每一种，名字或数据对不上编译报错。没写 E 的（NoEvents）一种也推不了。
+ */
+export type ToolEmit<E> = (...event: { [K in keyof E]: [name: K, data: E[K]] }[keyof E]) => void;
+type NoEvents = Record<never, never>;
+/** 流程类工具拿到的：上下文加这一轮的会话（E：这些工具推给页面的事件） */
+export type InConversation<C, E = NoEvents> = C & { conversation: ToolConversation<E> };

@@ -46,11 +46,13 @@ export function chatRequestBody(o: {
 
 /** 服务器这一轮让页面跟着做的事：下载文件、通知各页面刷新、跳到某页 */
 function applyEffect(d: ChatEffect, v: Pick<ReplyView, 'setError' | 'saveFile'>) {
-  if (d.type === 'download' && d.file)
+  if (d.type === 'download') {
     void documentsWebForAssistant.deliverBusinessFile(d.file, v.saveFile).catch((e: unknown) => v.setError(errorMessage(e)));
+    return;
+  }
   if (d.workspaceId) emit('erp-ai-workspace-changed', { workspaceId: d.workspaceId });
   if (d.type === 'business') emit('erp-business-changed');
-  if (d.module === 'workspaces') emit('erp-ai-workspace-list-changed');
+  if (d.type === 'business' && d.module === 'workspaces') emit('erp-ai-workspace-list-changed');
   if (d.type === 'navigate' && isPageHref(d.url)) location.hash = d.url;
 }
 

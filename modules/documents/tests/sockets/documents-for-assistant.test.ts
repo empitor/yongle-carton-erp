@@ -31,7 +31,7 @@ function context(store: Store, onEmit: (data: unknown) => void = () => {}) {
       return { title: module + ' ' + id, lines: [{ label: '虚构行', value: '虚构值' }] };
     },
   };
-  const conversation: toolKit.ToolConversation = {
+  const conversation: Parameters<NonNullable<(typeof documentsForAssistant)['tools'][number]['confirmed']>>[0]['conversation'] = {
     threadId: randomUUID(),
     requestId: randomUUID(),
     page: '',

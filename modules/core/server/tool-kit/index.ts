@@ -4,6 +4,6 @@
 export { makers } from './define.js';
 export type { CheckedCall, PlannedCard, ToolDefinition } from './define.js';
 export type { CardLine, ToolPlan, WorkflowCard } from './plan.js';
-export type { InConversation, ReadExtra, ToolContext, ToolConversation, ToolFile, ToolShell, ToolSlot } from './context.js';
+export type { InConversation, ReadExtra, ToolContext, ToolConversation, ToolFile, ToolEmit, ToolShell, ToolSlot } from './context.js';
 export type { RecordCardKind } from './card.js';
 export { MONTHS_MAX, OFFSET_MAX, SHORT_TEXT_CHARS, clip, fail, idAndInput, paging, planInput, positive, timeText, uuid } from './params.js';
