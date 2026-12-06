@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { Store, AppError, parseStoredJson, localAdministratorActor } from '../../modules/core/server/index.js';
 import { purchaseNextSteps, storedScheduleEntrySchema } from '../../modules/operations/shared/index.js';
 import { OrderBatchService } from '../../modules/operations/server/index.js';
-import { BusinessDocuments } from '../../modules/documents/server/index.js';
+import { BusinessDocuments } from '../../modules/documents/tests/documents-services-fixture.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
 import { quantityUnits } from '../../modules/core/shared/index.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { BusinessDocuments } from '../../documents/server/index.js';
+import { BusinessDocuments } from '../../documents/tests/documents-services-fixture.js';
 import { AssistantToolRegistry } from '../server/tool-registry.js';
 import { today } from '../../core/shared/index.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';

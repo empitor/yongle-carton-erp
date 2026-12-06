@@ -12,7 +12,7 @@ import { AssistantToolRegistry } from '../server/tool-registry.js';
 import type { ToolContext } from '../server/tools/context.js';
 import { field } from '../server/chat/result-fields.js';
 import { systemStatus } from '../server/tools/system.js';
-import { BusinessDocuments } from '../../documents/server/index.js';
+import { BusinessDocuments } from '../../documents/tests/documents-services-fixture.js';
 import { fakeAiSettings } from '../../../tests/support/fake-deepseek.js';
 import { ctxOf, systemDeps } from '../../../tests/support/assistant-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';

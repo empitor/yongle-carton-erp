@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Store, AppError } from '../../modules/core/server/index.js';
 import { OrderBatchService } from '../../modules/operations/server/index.js';
-import { BusinessDocuments } from '../../modules/documents/server/index.js';
+import { BusinessDocuments } from '../../modules/documents/tests/documents-services-fixture.js';
 import { quantityUnits } from '../../modules/core/shared/index.js';
 import { actor } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';

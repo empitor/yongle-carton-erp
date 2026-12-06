@@ -1,4 +1,4 @@
-// 只管：单据流转写工具的参数结构和生成方案（送达、计划日期、改说明、登记完工、取消、核对、出入库、冲销）。
+// 只管：单据流转写工具的参数结构和生成方案（送达、计划日期、改说明、登记完工、取消、核对、冲销）。
 // 定义、只读工具和确认后的执行在 flow-docs.ts；改数量的更正在 corrections.ts。
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
@@ -8,7 +8,6 @@ import { dateSchema } from '../../../core/shared/index.js';
 import { documentInfoSchema, flowDocNames, flowScheduleSchema } from '../../shared/index.js';
 import { UNDO_REASON_MAX_LENGTH } from '../../shared/flow-requests.js';
 import { assistantProductionCompletionSchema } from '../../shared/production-completion.js';
-import { operationsForAssistant } from '../../../operations/shared/index.js';
 import { operationsForFlow } from '../../../operations/server/index.js';
 import { updateDocumentInfo } from '../correction/document-info.js';
 import { ProductionCompletion } from '../production/batch-completion.js';
@@ -24,8 +23,6 @@ export const markDeliveredSchema = z.strictObject({ id: positive, version: posit
 export const scheduleSchema = flowScheduleSchema.extend({ id: positive });
 /** 改已生效单据的说明：服务的输入去掉版本号（出方案时按当时的版本填）加单据编号 */
 export const editInfoSchema = documentInfoSchema.omit({ expectedVersion: true }).extend({ id: positive });
-/** 盘点、手工出入库：和人工出入库同一份写法，版本、请求编号出方案时补 */
-export const movementToolSchema = operationsForAssistant.movementSchema.pick({ action: true, quantity: true, date: true, notes: true }).extend({ id: positive });
 export const confirmationSchema = z.strictObject({ id: positive });
 /** 冲销卡片的标题（和界面“撤销这次××”同一套叫法） */
 const reversalLabels: Record<string, string> = { delivery: '撤销这次送货', arrival: '撤销这次到货', production: '撤销完工', task: '撤销生产任务' };
@@ -137,22 +134,6 @@ export function buildConfirmation(ctx: ToolContext, tool: string, { id }: z.outp
     after: engine,
     warnings: engine.warnings,
     engine: { previewDigest: engine.previewDigest },
-  };
-}
-
-export function buildMovement(ctx: ToolContext, tool: string, { id, ...rest }: z.output<typeof movementToolSchema>, actor: Actor): ToolPlan {
-  const before = operationsForFlow.stockItems(ctx.store, id)[0];
-  if (!before) throw new AppError('库存品不存在。');
-  const input = { ...rest, expectedVersion: before.version, requestId: randomUUID(), acknowledged: true as const },
-    after = rehearse(ctx.store.db, () => operationsForFlow.moveStock(ctx.store, id, input, actor));
-  return {
-    tool,
-    args: { id, input },
-    label: input.action === 'adjust' ? '盘点调整' : input.action === 'in' ? '手工入库' : '手工出库',
-    highRisk: true,
-    before,
-    after,
-    warnings: ['会改变实际库存，记一笔出入库流水，以后不能改；不换算单位。'],
   };
 }
 

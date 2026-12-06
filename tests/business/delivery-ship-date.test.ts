@@ -4,7 +4,7 @@ import { scopedTimers } from '../support/scoped-timers.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { BusinessDocuments } from '../../modules/documents/server/index.js';
+import { BusinessDocuments } from '../../modules/documents/tests/documents-services-fixture.js';
 import { today } from '../../modules/core/shared/index.js';
 import { localAdministratorActor, type Store, type Actor } from '../../modules/core/server/index.js';
 import { flowFixture, localAdmin } from '../support/flow-fixture.js';

@@ -7,7 +7,7 @@ import yauzl, { type Entry } from 'yauzl';
 import { Store } from '../../modules/core/server/index.js';
 import type { FlowService } from '../../modules/flow/server/index.js';
 import { WarehouseDaily } from '../../modules/flow/server/index.js';
-import { BusinessDocuments } from '../../modules/documents/server/index.js';
+import { BusinessDocuments } from '../../modules/documents/tests/documents-services-fixture.js';
 import { OrderBatchService } from '../../modules/operations/server/index.js';
 import { shipOnDocDate } from './ship-date.js';
 import { receiveLines, withArrivalView } from './receive-fixture.js';

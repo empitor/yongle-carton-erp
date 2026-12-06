@@ -273,7 +273,7 @@ test('第 5 条：插座类型逐层展开出叶子，验收测试合起来经�
 });
 
 const OPS = 'modules/operations/server/';
-/** 采购库存（分了层）：一个起名对的插座、一个文件里两个插座，出口转出一个插座值的类型和一个纯数据形状 */
+/** 采购库存（分了层，sockets/ 登记在最下一层，第 9 条放过）：一个起名对的插座、一个文件里两个插座，出口转出一个插座值的类型和一个纯数据形状 */
 const opsSide = {
   [OPS + 'sockets/stock-reads.ts']: 'export type StockReads = { a: () => void };\nexport type Shape = { id: number };',
   [OPS + 'sockets/purchase-view.ts']: 'export interface PurchaseWindow { b(): void }\nexport type ArrivalReads = { c: () => void };',
@@ -291,8 +291,12 @@ const opsSide = {
   ].join('\n'),
 };
 
+/** 基础（分了层，sockets/ 没登记进最下一层）：只放一个纯数据形状，第 9 条要报 */
+const CORE_SOCKET = 'modules/core/server/sockets/clock-shape.ts';
+const coreSide = { [CORE_SOCKET]: 'export type ClockShape = { at: string };' };
+
 test('第 6–9 条：转出插座值的类型、名字对不上值名、一个文件两个插座、分层模块里不在最下一层的报；纯数据形状、最下一层、没分层的放过', () => {
-  const found = socketRuleViolations(project({ ...factsSide, ...opsSide }));
+  const found = socketRuleViolations(project({ ...factsSide, ...opsSide, ...coreSide }));
   const show = (list: { file: string; line: number; what: string }[]) => list.map((v) => v.file.slice(OPS.length) + ':' + v.line + ' ' + whats([v])[0]);
   assert.deepEqual(show(found.exported), [
     'index.ts:2 出口转出了插座值 stockReads 的类型 Reads：插座类型不进出口，用的一方写 typeof stockReads，要起名的形状在自己那边取；只有不挂在值上的纯数据形状才导出类型名',
@@ -305,10 +309,12 @@ test('第 6–9 条：转出插座值的类型、名字对不上值名、一个�
   assert.deepEqual(show(found.single), [
     'sockets/purchase-view.ts:2 这个插座文件已有插座 PurchaseWindow，ArrivalReads（插座值 arrivalReads）另放 sockets/arrival-reads.ts：一个插座文件只放一个插座',
   ]);
-  const layer = '分了层的模块 采购库存 的插座文件要落在最下一层“结构登记”：在 tests/checks/module-map.ts 把 ' + OPS +
-    'sockets/ 加进这个模块 layers 的第一层（模块里谁都能引插座）';
-  assert.deepEqual(show(found.layer), ['sockets/purchase-view.ts:1 ' + layer, 'sockets/stock-reads.ts:1 ' + layer]);
-  assert.ok([...found.exported, ...found.naming, ...found.single, ...found.layer].every((v) => v.module === '采购库存'));
+  assert.deepEqual(found.layer.map((v) => v.file + ':' + v.line + ' ' + whats([v])[0]), [
+    CORE_SOCKET + ':1 分了层的模块 基础 的插座文件要落在最下一层“请求和报错”：在 tests/checks/module-map.ts 把 ' +
+      'modules/core/server/sockets/ 加进这个模块 layers 的第一层（模块里谁都能引插座）',
+  ]);
+  assert.ok([...found.exported, ...found.naming, ...found.single].every((v) => v.module === '采购库存'));
+  assert.ok(found.layer.every((v) => v.module === '基础'));
 });
 
 test('真实项目：第 1 条只用插座，和基线比只许变少', () => {

@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { BusinessDocuments, renderBusinessForm } from '../server/index.js';
+import { renderBusinessForm } from '../server/index.js';
+import { BusinessDocuments } from '../server/service.js';
 import { EXPORT_FILE_KEEP_DAYS, purgeExportFiles } from '../server/export-records.js';
 import { DatabaseMaintenanceService } from '../../lifecycle/server/index.js';
 import { localAdministratorActor, AppError, count } from '../../core/server/index.js';

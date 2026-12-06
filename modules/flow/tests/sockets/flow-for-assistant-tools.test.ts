@@ -13,13 +13,13 @@ import { flowTool, planFlow, readFlow } from './flow-for-assistant-run.js';
 
 const reads = ['flow.daily', 'inventory.batches', 'delivery.plan', 'production.plan', 'arrival.records', 'purchase_return.returnable'];
 const writes = [
-  'delivery.mark_delivered', 'flow.schedule', 'flow.propose_cancel', 'inventory.propose_movement',
+  'delivery.mark_delivered', 'flow.schedule', 'flow.propose_cancel',
   'flow.propose_production_completion', 'flow.propose_confirmation', 'flow.propose_reversal', 'flow.edit_info',
   'purchase_return.create', 'purchase_return.reverse', 'arrival.correct', 'delivery.correct', 'production.correct',
 ];
 const list = z.array(z.looseObject({}));
 
-test('19 条工具：只读的和写的各是这几条，各有说明，写的不走流程类', () => {
+test('18 条工具：只读的和写的各是这几条，各有说明，写的不走流程类', () => {
   const { tools } = flowForAssistant;
   assert.deepEqual(tools.map((t) => t.name).sort(), [...reads, ...writes].sort());
   assert.deepEqual(tools.filter((t) => t.risk === 'read').map((t) => t.name).sort(), [...reads].sort());
@@ -39,7 +39,6 @@ test('参数收对的、拒错的：多给的键、缺的必填、写错的值�
     'delivery.mark_delivered': { id: 1, version: 1, date: '2026-10-28' },
     'flow.schedule': { id: 1, expectedVersion: 1, plannedDate: '2026-11-02', requestId: randomUUID() },
     'flow.propose_cancel': { id: 1, reason: '虚构取消' },
-    'inventory.propose_movement': { id: 1, action: 'in', quantity: '5', date: '2026-10-21', notes: '虚构' },
     'flow.propose_confirmation': { id: 1 },
     'flow.propose_reversal': { id: 1, reason: '虚构' },
     'flow.edit_info': { id: 1, notes: '虚构' },
@@ -84,7 +83,7 @@ test('读工具：到货记录、能退多少、某天的单据、成品批次�
   }
 });
 
-test('写工具：到货核对、改说明、更正、冲销，生产任务改计划和取消，盘点出入库，出方案时库里不变、执行后变了', () => {
+test('写工具：到货核对、改说明、更正、冲销，生产任务改计划和取消，出方案时库里不变、执行后变了', () => {
   const f = flowFixture();
   try {
     const draft = f.draft('arrival', { supplierId: f.supplier.id, reference: '虚构待核对', lines: [{ stockId: f.raw.id, item: { name: f.raw.name, unit: '张' }, quantity: '50' }] });
@@ -110,10 +109,6 @@ test('写工具：到货核对、改说明、更正、冲销，生产任务改�
     const scheduled = f.flow.get(task.id).version;
     planFlow(f.store, clerk, 'flow.propose_cancel', { id: task.id, reason: '虚构取消' }).commit();
     assert.ok(f.flow.get(task.id).version > scheduled, '取消了剩余计划');
-
-    const before = f.ops.items(false, f.raw.id)[0].balanceUnits;
-    planFlow(f.store, clerk, 'inventory.propose_movement', { id: f.raw.id, action: 'in', quantity: '5', date: '2026-10-21', notes: '虚构补入' }).commit();
-    assert.equal(f.ops.items(false, f.raw.id)[0].balanceUnits - before, 5000);
   } finally {
     f.store.close();
   }

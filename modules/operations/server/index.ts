@@ -23,6 +23,7 @@ import {
 } from './ledger/lookups.js';
 import { unreadableRecords } from './stock-views.js';
 import { orderBatchRow, orderBatchTools } from './assistant/order-batch.js';
+import { stockMovementTools } from './assistant/stock-movement.js';
 import { OperationsService } from './service.js';
 import { stockItemBatches } from './stock/stock-batches.js';
 import { readBatchSchedule } from './batches/batch-schedule.js';
@@ -39,15 +40,14 @@ export const operationsReads = {
   ledgerMismatches, emptyRawIds,
   changedAdjustments,
 };
-/** 给助手用的（插座 sockets/operations-for-assistant.ts）：订货单的 5 条工具、卡片读订货单、数据版本、流水范围、体检 */
+/** 给助手用的（插座 sockets/operations-for-assistant.ts）：订货单的 5 条和盘点出入库的工具、卡片读订货单、数据版本、流水范围、体检 */
 export const operationsForAssistant: OperationsForAssistant = {
-  tools: orderBatchTools, orderBatchRow, movementScope, namedVersions, numberedVersions, stockVersions, unreadableRecords,
+  tools: [...orderBatchTools, ...stockMovementTools], orderBatchRow, movementScope, namedVersions, numberedVersions, stockVersions, unreadableRecords,
 };
-/** 给单据流转服务端的（插座 sockets/operations-for-flow.ts）：删除连带、引用快照、明细归哪张订单，交给助手的工具读写库存 */
+/** 给单据流转服务端的（插座 sockets/operations-for-flow.ts）：删除连带、引用快照、明细归哪张订单，交给助手的工具读库存 */
 export const operationsForFlow: OperationsForFlow = {
   lineOrderId, movementDeletion, deletionIds, referenceSnapshots, readBatchSchedule,
   stockItems: (store, ids) => new OperationsService(store).views.items(false, ids),
-  moveStock: (store, id, raw, who) => new OperationsService(store).move(id, raw, who),
   stockBatches: (store, stockId, options) => stockItemBatches(store, stockId, options),
   finishedStockOfProduct: (store, productId) => new OperationsService(store).finishedStockOfProduct(productId),
   finishedIdsOfProducts, orderIdsOfProducts,

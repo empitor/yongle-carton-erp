@@ -13,7 +13,10 @@ export type OperationsToolContext = toolKit.ToolContext;
 type Version = { id: number; version: number; archived: number };
 
 export type OperationsForAssistant = {
-  /** 订货单的 5 条（order_batch.draft、list、get、schedule、receive）：合并预览、待到货、到货进度、改到货安排、登记到货 */
+  /**
+   * 6 条：订货单的 5 条（order_batch.draft、list、get、schedule、receive：合并预览、待到货、到货进度、改到货安排、登记到货），
+   * 盘点和手工出入库（inventory.propose_movement）
+   */
   tools: readonly toolKit.ToolDefinition<OperationsToolContext>[];
   /** 订货单按给模型看的样子读（行号、数量文本），每行另带行键，卡片按它比前后；没有了按 404 报 */
   orderBatchRow: (store: Store, id: number) => Record<string, unknown>;

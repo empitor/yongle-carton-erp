@@ -1,18 +1,18 @@
 // 经插座 operationsForAssistant 的工具读、出方案、执行，和助手调的是同一条路（参数照工具的结构校验）。
-// 订货单的工具不回外壳互相调用，外壳给的是一调就报错的。内存库、虚构账号用。
+// 采购库存的工具不回外壳互相调用，外壳给的是一调就报错的。内存库、虚构账号用。
 import type { Actor, Store, toolKit } from '../../../core/server/index.js';
 import { operationsForAssistant } from '../../server/index.js';
 
 const unused = () => {
-  throw new Error('订货单的工具不该回外壳调用');
+  throw new Error('采购库存的工具不该回外壳调用');
 };
 const shell: toolKit.ToolShell = { read: unused, prepare: unused, commit: unused, recordCard: unused };
 const contextOf = (store: Store) => ({ store, services: {}, tools: shell });
 
-/** 按名字找交给助手的订货单工具，找不到报错 */
+/** 按名字找采购库存交给助手的工具，找不到报错 */
 export function batchTool(name: string) {
   const tool = operationsForAssistant.tools.find((t) => t.name === name);
-  if (!tool) throw new Error('没有这个订货单工具：' + name);
+  if (!tool) throw new Error('没有这个采购库存工具：' + name);
   return tool;
 }
 

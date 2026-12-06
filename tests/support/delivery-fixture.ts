@@ -1,7 +1,7 @@
 // 送货出库、送达的测试共用（delivery-shipping、delivery-ship-date）：内存库、虚构数据，测试结束自动关库。
 import type { TestContext } from 'node:test';
 import { viewAs } from './read-result.js';
-import { BusinessDocuments } from '../../modules/documents/server/index.js';
+import { BusinessDocuments } from '../../modules/documents/tests/documents-services-fixture.js';
 import { today } from '../../modules/core/shared/index.js';
 import { businessBase } from './business-base-fixture.js';
 import type { Actor } from '../../modules/core/server/index.js';

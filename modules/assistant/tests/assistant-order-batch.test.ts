@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { OrderBatchService } from '../../operations/server/index.js';
-import { BusinessDocuments } from '../../documents/server/index.js';
+import { BusinessDocuments } from '../../documents/tests/documents-services-fixture.js';
 import { AssistantToolRegistry } from '../server/tool-registry.js';
 import { quantityUnits } from '../../core/shared/index.js';
 import { autoConfirmAssistant, toolsOf } from '../../../tests/support/assistant-fixture.js';

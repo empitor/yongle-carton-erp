@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { z } from 'zod';
 import { rehearse, Store, type Actor, type toolKit } from '../../../core/server/index.js';
-import { BusinessDocuments, documentsForAssistant } from '../../server/index.js';
+import { documentsForAssistant } from '../../server/index.js';
 import { actor, pageActor } from '../../../../tests/support/actor-fixture.js';
 import { setup } from '../../../../tests/support/document-fixture.js';
 import { readAs } from '../../../../tests/support/read-result.js';
@@ -70,7 +70,7 @@ test('只读的几条：模板、单据内容、导出进度和最近的导出�
     assert.ok(readAs(read(d.store, 'documents.templates', {}), {}));
     const form = readAs(read(d.store, 'documents.preview', { kind: 'purchase', id: d.purchase.id }), { rows: z.array(z.unknown()) });
     assert.ok(form.rows.length > 0);
-    const made = await new BusinessDocuments(d.store).generate(d.exp('purchase', d.purchase.id, { markOrdered: false }), actor);
+    const made = await d.docs.generate(d.exp('purchase', d.purchase.id, { markOrdered: false }), actor);
     assert.equal(readAs(read(d.store, 'documents.status', { exportId: made.exportId }), { exportId: z.string() }).exportId, made.exportId);
     const listed = readAs(read(d.store, 'exports.list', {}), { 共: z.literal(1), 列表: z.array(exportLine), 还有更多: z.literal(false) });
     assert.deepEqual(listed.列表[0].单据, '采购单 ' + d.purchase.id);
@@ -80,7 +80,7 @@ test('只读的几条：模板、单据内容、导出进度和最近的导出�
 
 test('最近的导出：写成中文，普通账号只看自己的，超级管理员看全部；pending 只列没交付完的', () =>
   withSetup(async (d) => {
-    const docs = new BusinessDocuments(d.store);
+    const { docs } = d;
     const add = async (who: Actor, completed = false) => {
       const made = await docs.generate(d.exp('purchase', d.purchase.id, { markOrdered: false, requestId: randomUUID() }), who);
       if (completed) {
@@ -102,7 +102,7 @@ test('最近的导出：写成中文，普通账号只看自己的，超级管�
 
 test('直接导出：生成文件推给页面下载，等浏览器交回执后回交付完成的进度；单据状态由交回执那一步改', () =>
   withSetup(async (d) => {
-    const docs = new BusinessDocuments(d.store);
+    const { docs } = d;
     // 页面收到文件就下载、交回执（和人工下载同一个接口）
     const { talk } = context(d.store, (data) => {
       const file = readAs(readAs(data, { file: z.unknown() }).file, { exportId: z.string(), sha256: z.string() });

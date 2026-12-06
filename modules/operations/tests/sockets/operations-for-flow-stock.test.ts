@@ -1,7 +1,6 @@
-// 插座 operationsForFlow 的库存读写：单据流转交给助手的工具读库存品、成品批次，手工出入库，按产品找成品库存和订单。
+// 插座 operationsForFlow 的库存读法：单据流转交给助手的工具读库存品、成品批次，按产品找成品库存和订单。
 // 重写采购库存时靠这些测试判断插座有没有接对。全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { operationsForFlow } from '../../server/index.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
@@ -19,19 +18,6 @@ test('库存品：没归档的完整视图，给了编号只读这几个', () =>
     assert.deepEqual(operationsForFlow.stockItems(f.store, f.raw.id).map((i) => i.name), [f.raw.name]);
     f.store.markArchived('stock_items', f.raw.id, actor.id);
     assert.deepEqual(operationsForFlow.stockItems(f.store, [f.raw.id, f.finished.id]).map((i) => i.id), [f.finished.id]);
-  } finally {
-    f.store.close();
-  }
-});
-
-test('手工出入库：按库存页同一个服务记一笔，版本对不上被拒', () => {
-  const f = fixture();
-  try {
-    const item = operationsForFlow.stockItems(f.store, f.raw.id)[0];
-    const input = { expectedVersion: item.version, requestId: randomUUID(), action: 'in', quantity: '5', date: '2026-10-21', notes: '虚构入库', acknowledged: true };
-    const moved = operationsForFlow.moveStock(f.store, f.raw.id, input, actor);
-    assert.equal(moved.item.balanceUnits, 5000);
-    assert.throws(() => operationsForFlow.moveStock(f.store, f.raw.id, { ...input, requestId: randomUUID() }, actor));
   } finally {
     f.store.close();
   }

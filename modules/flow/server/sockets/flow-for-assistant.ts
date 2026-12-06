@@ -10,8 +10,8 @@ export type FlowToolContext = toolKit.ToolContext;
 
 export type FlowForAssistant = {
   /**
-   * 19 条：到货记录和采购退货（arrival.records、purchase_return.*）、三种更正（arrival/delivery/production.correct）、
-   * 仓库日台账和单据办事（flow.*、delivery.mark_delivered）、成品批次和盘点出入库（inventory.*）、送货和生产试算（delivery.plan、production.plan）
+   * 18 条：到货记录和采购退货（arrival.records、purchase_return.*）、三种更正（arrival/delivery/production.correct）、
+   * 仓库日台账和单据办事（flow.*、delivery.mark_delivered）、成品批次（inventory.batches）、送货和生产试算（delivery.plan、production.plan）
    */
   tools: readonly toolKit.ToolDefinition<FlowToolContext>[];
   /** 单据按界面叫法筛状态（和列表的状态筛选同一个比法）；没给状态都算对上 */

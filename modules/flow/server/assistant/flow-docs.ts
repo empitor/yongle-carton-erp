@@ -1,4 +1,4 @@
-// 交给助手的工具：单据流转（仓库日台账、成品批次、计划日期、改已生效单据的说明、确认送达、出入库、取消、核对、冲销、批量完工）的定义、
+// 交给助手的工具：单据流转（仓库日台账、成品批次、计划日期、改已生效单据的说明、确认送达、取消、核对、冲销、批量完工）的定义、
 // 只读工具和确认后的执行。生成方案在 flow-doc-plans.ts；改数量的更正在 corrections.ts。
 import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
@@ -17,13 +17,11 @@ import {
   buildEditInfo,
   buildFlowSchedule,
   buildMarkDelivered,
-  buildMovement,
   buildProductionCompletion,
   buildReversal,
   confirmationSchema,
   editInfoSchema,
   markDeliveredSchema,
-  movementToolSchema,
   reasonSchema,
   scheduleSchema,
 } from './flow-doc-plans.js';
@@ -97,15 +95,6 @@ export const flowDocTools = [
       schema: reasonSchema,
     },
     { build: buildCancel, commit: byId((ctx, id, input, actor) => flowOf(ctx).cancel(id, input, actor)) },
-  ),
-  planTool(
-    {
-      name: 'inventory.propose_movement',
-      description: '盘点或手工出入库：盘点、手工出入库时用。quantity 用十进制字符串，notes 写原因；不能负库存，不换算单位。',
-      risk: 'high',
-      schema: movementToolSchema,
-    },
-    { build: buildMovement, commit: byId((ctx, id, input, actor) => operationsForFlow.moveStock(ctx.store, id, input, actor)) },
   ),
   planTool(
     {

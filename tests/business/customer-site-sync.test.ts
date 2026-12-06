@@ -9,7 +9,7 @@ import { financeFacts } from '../../modules/finance-facts/server/index.js';
 import { recordContext } from '../../modules/overview/server/index.js';
 import { DataManagementService } from '../../modules/admin/server/index.js';
 import { sales } from '../../modules/sales/server/index.js';
-import { BusinessDocuments } from '../../modules/documents/server/index.js';
+import { BusinessDocuments } from '../../modules/documents/tests/documents-services-fixture.js';
 import { docFieldKey } from '../../modules/documents/shared/index.js';
 import { today } from '../../modules/core/shared/index.js';
 import type { Customer } from '../../modules/sales/shared/index.js';
