@@ -3,7 +3,6 @@
 import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { salesForFlow } from '../../../sales/server/index.js';
-import { operationsForFlow } from '../../../operations/server/index.js';
 import { dailyQuerySchema } from '../../shared/index.js';
 import { assistantProductionCompletionSchema } from './completion-schema.js';
 import { WarehouseDaily } from '../daily.js';
@@ -26,6 +25,7 @@ import {
   scheduleSchema,
 } from './flow-doc-plans.js';
 import { toolKit } from '../../../core/server/index.js';
+import { finishedStockOfProduct, stockReads } from '../documents/stock-window.js';
 const { fail, idAndInput, planInput, positive } = toolKit;
 type ToolPlan = toolKit.ToolPlan;
 
@@ -83,8 +83,8 @@ export const flowDocTools = [
     (ctx, v, who) => {
       requireSignedIn(who);
       // 结构上的检查保证二者有一个；和人工接口同一份数据（modules/operations/server/stock/stock-batches.ts），不另写查询
-      const stockId = v.stockId ?? (v.productId ? operationsForFlow.finishedStockOfProduct(ctx.store, v.productId) : fail(PICK_ONE_STOCK));
-      return operationsForFlow.stockBatches(ctx.store, stockId, { allDepleted: v.allDepleted });
+      const stockId = v.stockId ?? (v.productId ? finishedStockOfProduct(ctx.store, v.productId) : fail(PICK_ONE_STOCK));
+      return stockReads(ctx.store).stockItemBatches(stockId, { allDepleted: v.allDepleted });
     },
   ),
   planTool(
@@ -114,7 +114,7 @@ export const flowDocTools = [
         return {
           tasks: flow.list('task'),
           productions: flow.list('production'),
-          items: operationsForFlow.stockItems(ctx.store),
+          items: stockReads(ctx.store).views.items(false),
           products: salesForFlow.records(ctx.store).products(),
         };
       },

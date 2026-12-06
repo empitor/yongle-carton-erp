@@ -23,11 +23,10 @@ import {
 } from './ledger/lookups.js';
 import { unreadableRecords } from './stock-views.js';
 import { operationsCards } from './assistant/cards.js';
-import { forAdmin } from './assistant/admin-records.js';
+import { forAdmin } from './admin-records.js';
 import { orderBatchTools } from './assistant/order-batch.js';
 import { stockMovementTools } from './assistant/stock-movement.js';
 import { OperationsService, OrderBatchService } from './service.js';
-import { stockItemBatches } from './stock/stock-batches.js';
 import { readBatchSchedule } from './batches/batch-schedule.js';
 import { defaultSchedule, dueSegments, purchaseLinesOf, toScheduleEntries } from './batches/schedule.js';
 import type { OperationsForAssistant } from './sockets/operations-for-assistant.js';
@@ -38,7 +37,8 @@ import type { OperationsForOverview } from './sockets/operations-for-overview.js
 import type { OperationsForDocuments } from './sockets/operations-for-documents.js';
 import type { OperationsForFinanceFacts } from './sockets/operations-for-finance-facts.js';
 import { operationsRouter } from './router.js';
-import { registerBatchExports } from './registry.js';
+import { registerBatchExports, registerFlow } from './registry.js';
+import { stockLedger } from './ledger/ledger.js';
 
 /** 交给财务取数服务端的（插座 sockets/operations-for-finance-facts.ts）：供应商、采购明细，流水和结余、冲回、盘点、送货出库 */
 export const operationsForFinanceFacts: OperationsForFinanceFacts = {
@@ -51,17 +51,16 @@ export const operationsForAssistant: OperationsForAssistant = {
   tools: [...orderBatchTools, ...stockMovementTools], cards: operationsCards, unreadableRecords, negativeStock,
 };
 /**
- * 交给数据管理服务端的（插座 sockets/operations-for-admin.ts）：供应商、采购单、库存品、流水的记录适配（assistant/admin-records.ts）；
+ * 交给数据管理服务端的（插座 sockets/operations-for-admin.ts）：供应商、采购单、库存品、流水的记录适配（admin-records.ts）；
  * 数据管理接给别家适配的金额合计、供应商名、采购明细、订货单号
  */
 export const operationsForAdmin: OperationsForAdmin = forAdmin;
-/** 给单据流转服务端的（插座 sockets/operations-for-flow.ts）：删除连带、引用快照、明细归哪张订单，交给助手的工具读库存，按库读采购明细、来源流水和体检合计 */
+/**
+ * 给单据流转服务端的（插座 sockets/operations-for-flow.ts）：删除连带、引用快照、明细归哪张订单，交给助手的工具读库存，
+ * 按库读采购明细、来源流水和体检合计，写流水和版本号；启动时登记单据事实和连带
+ */
 export const operationsForFlow: OperationsForFlow = {
   lineOrderId, movementDeletion, deletionIds, referenceSnapshots, readBatchSchedule,
-  stockItems: (store, ids) => new OperationsService(store).views.items(false, ids),
-  stockItem: (store, id) => new OperationsService(store).items(true, id)[0],
-  supplierName: (store, id) => new OperationsService(store).supplierName(id, true),
-  stockBatches: (store, stockId, options) => stockItemBatches(store, stockId, options),
   finishedStockOfProduct: (store, productId) => new OperationsService(store).finishedStockOfProduct(productId),
   finishedIdsOfProducts, orderIdsOfProducts,
   stock: (store) => new OperationsService(store),
@@ -70,6 +69,8 @@ export const operationsForFlow: OperationsForFlow = {
   recentOutboundNotes, sourceMovements, sourceTotals, sourceMovementTotals, kindMovementTotals, orphanMovementTotals,
   ledgerMismatches,
   supplierNames, purchaseLines, relatedPurchaseIds, stockDigestRows,
+  ledger: stockLedger,
+  registerFlow: (hooks) => registerFlow(hooks),
 };
 /** 交给装配的（插座 sockets/operations-for-app.ts）：挂在 /api 下的采购库存接口 */
 export const operationsForApp: OperationsForApp = { router: operationsRouter };
@@ -81,8 +82,6 @@ export const operationsForOverview: OperationsForOverview = {
   finishedIdsOfProducts,
   purchaseOrderLinks, countPurchases, openPurchaseIds, periodPurchaseIds, emptyRawIds, relatedPurchaseIds,
 };
-export { stockLedger } from './ledger/ledger.js';
-export { operationsRegistry } from './registry.js';
 /**
  * 交给单据导出服务端的（插座 sockets/operations-for-documents.ts）：导出订货单读采购单和订货单、合单、占号、交付完成；
  * 启动时登记订货单来源导出

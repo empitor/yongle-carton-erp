@@ -1,4 +1,4 @@
-// 按模块读记录只有一份（单据流转的记录适配 read，modules/flow/server/assistant/admin-records.ts）：数据管理的列表和助手查记录补的名称一样——
+// 按模块读记录只有一份（单据流转的记录适配 read，modules/flow/server/admin-records.ts）：数据管理的列表和助手查记录补的名称一样——
 // 单据上记了名字的用记的，没记的按档案补；到货单另补订货单号和原件文件名。记录模块和全站记录种类的对照只有一份
 // （modules/admin/server/assistant/record-modules.ts，验收在 modules/admin/tests/sockets/），页面报全站记录种类，助手换成记录模块。内存库、虚构数据。
 import '../../shared/business-pages/index.js';

@@ -1,5 +1,5 @@
 import type { DimensionUnit } from '../../shared/index.js';
-import type { BusinessSlotTypes, CellProps, UiComponent } from '../../../core/web/index';
+import type { CellProps, UiComponent } from '../../../core/web/index';
 
 /** 客户、供应商档案里的联系方式几项 */
 export type Contact = { contact: string; phone: string; address: string; notes: string };
@@ -36,7 +36,7 @@ export type SalesParts = {
   ProductMarks: UiComponent<{ productId: number; readOnly?: boolean }>;
   /** 产品、成品库存按附属关系排：排好的行，名称前的连接线和后面的“附属于 …” */
   useRecordFamily<T extends FamilyRow>(
-    entity: BusinessSlotTypes['RecordLifecycleProps']['entity'],
+    entity: string,
     rows: readonly T[],
     sortedBase: readonly T[],
   ): Pick<CellProps<T>['cell'], 'leading' | 'trailing'> & { sortedRows: T[] };
@@ -46,4 +46,9 @@ export type SalesParts = {
   orderLineAmount(line: { quantity: number | string; unitPriceExact?: string | null; unitPriceCents?: number }): string;
   /** 产品名下面那行小字的几段（规格、料号、备注、交期、税） */
   orderLineExtra(line: LineExtra): string[];
+  /**
+   * 含税口径下拉（固定含税、未税、未明确三项）：blank 是空着那一项的叫法，不给就没有空着这一项；
+   * 原来写的是别的说法照原样列一项“原来写的……（请改选）”，不猜着归并
+   */
+  TaxModeSelect: UiComponent<{ value: string; onChange: (value: string) => void; label: string; blank?: string; disabled?: boolean }>;
 };

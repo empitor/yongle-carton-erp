@@ -136,7 +136,7 @@ export function createApp(store: Store, options: AppOptions) {
       orders: { create: (order, actor) => salesForApp.createOrder(store, order, actor) },
     }),
   );
-  // 供应商、采购单、库存品和流水、订货单（含登记到货）归采购库存；单据事实与登记到货由单据流转经 operationsRegistry 登记
+  // 供应商、采购单、库存品和流水、订货单（含登记到货）归采购库存；单据事实与登记到货由单据流转经 operationsForFlow.registerFlow 登记
   app.use('/api', operationsForApp.router(store, options.auth));
   // 送货单原件和 AI 识别属于识别导入（到货识别用识别导入装配时给的那一个），先挂，免得被单据的 /:id 路由接走
   if (options.imports) app.use('/api/flow', importForApp.receiptRouter(options.auth, options.imports.options.receiptAi));

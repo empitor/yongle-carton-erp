@@ -1,6 +1,6 @@
 // 合并导出订货单（modules/documents/server/、modules/operations/server/batches/batches.ts）：订货单号按天取号、交错生成不重号、预览不占号、作废的文件拦下。
 // 内存库、虚构数据。
-import { OperationsService } from '../../modules/operations/server/index.js';
+import { operationsForFlow, OperationsService } from '../../modules/operations/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -37,7 +37,7 @@ function setup() {
   /** 把采购单改成已订货；skipBatch 时不自动建订货单（测试自己合并建） */
   const ordered = (ids: number[], options: { skipBatch?: boolean } = {}) => {
     for (const id of ids) {
-      const cur = flow.ops.views.purchases(true, id)[0];
+      const cur = operationsForFlow.stock(flow.store).views.purchases(true, id)[0];
       new OperationsService(flow.store).savePurchase({ ...cur, status: '已订货', version: cur.version }, actor, id, options);
     }
   };

@@ -5,17 +5,17 @@ import { specLine } from '../../operations/shared/index.js';
 import { pageHref } from '../../core/shared/index';
 import type { FlowKind } from '../../flow/shared/index.js';
 import { StatusChip } from '../../core/web/index';
-import { flowDocuments } from '../../flow/web/index';
+import { flowWebForOverview } from '../../flow/web/index';
 import { operationsParts } from '../../operations/web/index';
-import type { BusinessSlotTypes } from '../../core/web/index';
+import type { RelatedOf } from './sockets/overview-web-for-app';
 
 /**
  * 订单、采购单详情最后的关联单据：生产任务、完工、送货、采购单（订单的），到货单、关联订单（采购单的），对应的库存品。
  * 都能点开；单据在当前页面的单据窗口里打开（open）。
  */
 
-export type OrderRelated = BusinessSlotTypes['RelatedData']['orders'];
-export type PurchaseRelated = BusinessSlotTypes['RelatedData']['purchases'];
+export type OrderRelated = RelatedOf['orders'];
+export type PurchaseRelated = RelatedOf['purchases'];
 
 /** 能在单据窗口打开的一张：单据视图或台账里的到货单 */
 export type LinkDoc = {
@@ -58,7 +58,7 @@ function DocGroup<D extends LinkDoc>(o: {
               <button type="button" className="link" onClick={() => o.open(o.mode, d)}>
                 {d.number || d.reference || '到货登记'}
               </button>
-              <StatusChip tone={flowDocuments.statusTone(label)}>{label}</StatusChip>
+              <StatusChip tone={flowWebForOverview.statusTone(label)}>{label}</StatusChip>
               {o.extra?.(d)}
               <small>{d.plannedDate || d.date}</small>
             </li>

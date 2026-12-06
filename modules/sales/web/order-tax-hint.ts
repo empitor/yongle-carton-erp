@@ -1,4 +1,4 @@
-import { taxTextHelpers } from '../../core/shared/index';
+import { taxTextHelpers } from '../shared/tax-text.js';
 import { modeUnread } from '../shared/order-tax.js';
 
 /**

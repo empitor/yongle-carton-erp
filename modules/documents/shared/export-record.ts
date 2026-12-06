@@ -51,6 +51,12 @@ export type DocumentExport = ExportOptions & {
   /** 只有订货单有：几张合并且还没建批次时先记下的订货单号 */
   batchNumber?: string | null;
 };
+type ExportedFile = Pick<DocumentExportStatus, 'exportId' | 'url' | 'sha256' | 'filename' | 'markOrdered' | 'markShipped'>;
+/** A、B 是同一个类型（可选的键、每一层的键都算） */
+type Same<A, B> = (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;
+/** 导出文件那几项的结构：认出来的和导出状态里这几项一模一样（多写、少写、写错都编译报错），别的键原样留着 */
+const fileShape = <S extends z.ZodRawShape>(shape: S & (Same<z.output<z.ZodObject<S>>, ExportedFile> extends true ? unknown : never)) =>
+  z.looseObject(shape);
 /** 导出状态（导出、查状态、交付完成都回它）：导出记录加上单据现在的状态和交付进度，不含账号 */
 export type DocumentExportStatus = Omit<DocumentExport, 'actorId'> & {
   exportId: string;
@@ -61,3 +67,15 @@ export type DocumentExportStatus = Omit<DocumentExport, 'actorId'> & {
   verified: true;
   message: string;
 };
+/**
+ * 导出好的一份文件里页面下载、显示要用的几项（导出状态的一部分，别的键原样留着）。助手推给页面下载的、消息里的导出文件、
+ * 导出卡片执行结果里的 file 都按它认：助手服务端推之前核对，助手前端经插座 documentsWebForAssistant 的 exportedFile 认。
+ */
+export const exportedFile: z.ZodType<ExportedFile> = fileShape({
+  exportId: z.string(),
+  url: z.string(),
+  sha256: z.string(),
+  filename: z.string(),
+  markOrdered: z.boolean(),
+  markShipped: z.boolean(),
+});

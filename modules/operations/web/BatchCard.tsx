@@ -1,6 +1,7 @@
 import { Suspense, useState, type ComponentProps, type ReactNode } from 'react';
 import OrderSheetRow from './OrderSheetRow';
-import { ManagementDialog, notify, useAction, useBusinessRevision, useLoad, BusinessSlots } from '../../core/web/index';
+import { ManagementDialog, notify, useAction, useBusinessRevision, useLoad } from '../../core/web/index';
+import { OperationsSlot } from './slots';
 import { canEditBusiness, useAuthState } from '../../core/web/index';
 import { EditorFooter, FormMessage } from '../../core/web/index';
 import { Section, StatusChip } from '../../core/web/index';
@@ -182,7 +183,7 @@ export function OrderBatchButton({
     <DialogButton
       label={label}
       primary={primary}
-      dialog={(close, done) => <BusinessSlots.DocumentExport kind="purchase" purchaseIds={purchaseIds} close={close} done={done} />}
+      dialog={(close, done) => <OperationsSlot.DocumentExport kind="purchase" purchaseIds={purchaseIds} close={close} done={done} />}
     />
   );
 }
@@ -199,7 +200,7 @@ export function BatchReceiveButton({
       label={label}
       primary={primary}
       dialog={(close, done) => (
-        <BusinessSlots.BatchReceive purchaseId={purchaseId} batchId={batchId} close={close} done={done} />
+        <OperationsSlot.BatchReceive purchaseId={purchaseId} batchId={batchId} close={close} done={done} />
       )}
     />
   );

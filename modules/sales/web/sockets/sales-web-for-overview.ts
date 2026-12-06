@@ -1,6 +1,7 @@
 import type { MarksApi, RecordStatusAction, RecordsApi } from '../../shared/index.js';
-import type { BusinessSlotTypes, Tone, UiComponent } from '../../../core/web/index';
+import type { Tone, UiComponent } from '../../../core/web/index';
 import type { DatePreset } from '../../../core/shared/index';
+import type { SalesRecordDialog } from './sales-slots';
 
 /** 唛头卡片要的几项 */
 type MarkCardData = Pick<MarksApi['GET /products/:id/marks']['response'][number], 'id' | 'page' | 'title' | 'fileName'>;
@@ -17,11 +18,8 @@ export type SalesWebForOverview = {
     action: RecordStatusAction,
     reason?: string,
   ): Promise<RecordsApi[`POST /orders/:id/${RecordStatusAction}`]['response']>;
-  /** 订单“下一步”用哪个窗口打开；没有窗口的回 null（去订单页） */
-  orderStepDialog(
-    orderId: number,
-    step: Pick<BusinessSlotTypes['RecordStep'], 'kind' | 'params'>,
-  ): BusinessSlotTypes['RecordDialog'] | null;
+  /** 订单“下一步”（kind 是哪一步，params 是开窗带的参数）用哪个办理窗口打开；没有窗口的回 null（去订单页） */
+  orderStepDialog(orderId: number, step: { kind: string; params?: Record<string, string> }): SalesRecordDialog | null;
   /** 订单状态的颜色 */
   statusTone(status: string | null | undefined): Tone;
   /** 唛头卡片，只看 */

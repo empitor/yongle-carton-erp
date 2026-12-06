@@ -10,9 +10,6 @@ import { taskPhase } from '../web/fileStatus.js';
 import type { FileItem } from '../web/sockets/import-web-for-app.js';
 import { arrivalEditable, arrivalValue, batchReceiveRows } from '../web/arrival-review.js';
 import { removalNotice, removalPlan } from '../web/workspace-removal.js';
-import { moneyKit } from '../../core/web/index.js';
-
-const { linePrice } = moneyKit;
 
 const LINE = '00000000-0000-4000-8000-000000000001';
 function draft(): OrderDraft {
@@ -97,10 +94,4 @@ test('批量归档或永久删除：读不到版本的算没办成，结果说�
   const done = { id: 'a', success: true, message: '' };
   assert.equal(removalNotice([done], (id) => '文件' + id, false), '已归档1份文件，在“更多 → 历史与归档”里能恢复。');
   assert.equal(removalNotice([done, ...plan.unreadable], (id) => '文件' + id, true), '已永久删除1份文件；没办成1份：文件c：读不到');
-});
-
-test('导入预览的单价写法：精确单价优先，只有分的按分换成元', () => {
-  assert.equal(linePrice({ unitPriceExact: '1.2000' }), '1.20');
-  assert.equal(linePrice({ unitPriceCents: 123 }), '1.23');
-  assert.equal(linePrice({}), '待定');
 });

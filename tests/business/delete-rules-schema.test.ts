@@ -7,7 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { z } from 'zod';
-import { Store, deletionMirror, deletionOps, many, requireDeletionTables, type DeletionContext } from '../../modules/core/server/index.js';
+import { Store, many, type DeletionContext } from '../../modules/core/server/index.js';
+import { deletionMirror, registeredDeletion, requireDeletionTables } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 
 const FIX = '：到登记这张表删除规则的 modules/<模块>/server/deletion.ts（registerTableDeletion）里补';
@@ -59,7 +60,7 @@ function planColumns(db: DatabaseSync, table: string) {
       return typeof value === 'function' ? (...args: unknown[]): unknown => Reflect.apply(value, target, args) : value;
     },
   });
-  deletionOps.readPlan(watched, table);
+  registeredDeletion.readPlan(watched, table);
   return new Set(statements.flatMap((s) => s.columns().map((c) => c.name)));
 }
 
@@ -77,7 +78,7 @@ function tryUpdate(store: Store, table: string, values: Record<string, null | st
   const row = Object.fromEntries(columns.map((c) => [c.name, /INT|REAL/.test(c.type) ? 1 : '虚构']));
   store.db.exec('SAVEPOINT delete_rules_probe');
   try {
-    deletionOps.update(store, ctx, table, { ...row, __rowid: -1 }, values);
+    registeredDeletion.update(store, ctx, table, { ...row, __rowid: -1 }, values);
     return undefined;
   } catch (e) {
     return e instanceof Error ? e.message : String(e);

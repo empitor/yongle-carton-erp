@@ -1,6 +1,7 @@
 import { useRef, useState, type ComponentProps } from 'react';
 import type { PurchaseView } from '../shared/index.js';
-import { emit, FormMessage, ManagementDialog, notify, Segmented, useSlots, useLoad, Loading } from '../../core/web/index';
+import { emit, FormMessage, ManagementDialog, notify, Segmented, useLoad, Loading } from '../../core/web/index';
+import { useOperationsServices } from './slots';
 import { PurchaseEditor } from './PurchaseEditor';
 import { readManyLaunch, readSingleLaunch } from './purchase-launch-data';
 import { savePurchase, type PurchaseBody } from './purchase-api';
@@ -30,7 +31,7 @@ export default function PurchaseLaunch({
   close,
   done,
 }: ComponentProps<OperationsPagesForApp['PurchaseLaunch']>) {
-  const readRelated = useSlots().related?.read;
+  const readRelated = useOperationsServices().related?.read;
   const single = orderIds.length === 1;
   const loaded = useLoad(orderIds.join(',') + '|' + productIds.join(','), () =>
     single ? readSingleLaunch(orderIds[0], productIds, readRelated) : readManyLaunch(orderIds),

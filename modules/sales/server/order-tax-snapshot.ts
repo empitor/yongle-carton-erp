@@ -1,7 +1,8 @@
-import { taxTextHelpers } from '../../core/shared/index.js';
+import { TAX_MODE_NOTE as MODE_NOTE } from '../../core/shared/index.js';
+import { taxTextHelpers } from '../shared/tax-text.js';
 
 // 送货单抄订单税费的写法（单据流转经插座 salesForFlow 用）；原件写法给人看的提示在 modules/sales/shared/order-tax.ts。
-const { MODE_NOTE, modeText, unrecognizedRate, documentRate } = taxTextHelpers;
+const { modeText, unrecognizedRate, documentRate } = taxTextHelpers;
 
 /**
  * 送货单抄订单（或订单明细）这一层的税费，没有的项不写（送货按明细、整单的顺序各取第一个有的）：

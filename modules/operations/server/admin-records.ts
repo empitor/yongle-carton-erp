@@ -1,23 +1,23 @@
-import { AppError, toolKit, type Store } from '../../../core/server/index.js';
-import { pageHref, quantityString } from '../../../core/shared/index.js';
-import { normalizeDimensionUnit, recordStatusActions, salesDimensions, type RecordStatusAction } from '../../../sales/shared/index.js';
-import { salesForOperations } from '../../../sales/server/index.js';
+import { AppError, toolKit, type Store } from '../../core/server/index.js';
+import { pageHref, quantityString } from '../../core/shared/index.js';
+import { normalizeDimensionUnit, recordStatusActions, salesDimensions, type RecordStatusAction } from '../../sales/shared/index.js';
+import { salesForOperations } from '../../sales/server/index.js';
 import {
   flowEntityPrefix, matchesPurchase, operationsSharedForAdmin, pendingPurchase, purchaseBusinessStatuses, purchaseDisplay, purchaseSchema,
   purchaseStatusRules, stockItemSchema, stockKind, summarizeMovements, sumMoney, supplierSchema,
   type PurchaseView,
-} from '../../shared/index.js';
-import type { OperationsForAdmin } from '../sockets/operations-for-admin.js';
-import { OperationsService } from '../service.js';
-import { batchNumbers, namedVersions, numberedVersions, movementScope, stockDigestRows } from '../ledger/lookups.js';
-import { purchaseIdsBySupplierName, purchaseLines, relatedPurchaseIds, suppliersOfPurchaseLines } from '../ledger/read-purchases.js';
-import { supplierNames } from '../ledger/read-parties.js';
-import { stockIdsOfParty } from '../ledger/party-links.js';
+} from '../shared/index.js';
+import type { OperationsForAdmin } from './sockets/operations-for-admin.js';
+import { OperationsService } from './service.js';
+import { batchNumbers, namedVersions, numberedVersions, movementScope, stockDigestRows } from './ledger/lookups.js';
+import { purchaseIdsBySupplierName, purchaseLines, relatedPurchaseIds, suppliersOfPurchaseLines } from './ledger/read-purchases.js';
+import { supplierNames } from './ledger/read-parties.js';
+import { stockIdsOfParty } from './ledger/party-links.js';
 
 /*
  * 供应商、采购单、库存品和流水交给数据管理的记录适配（插座 operationsForAdmin 的 recordAdapters，形状见那里）：数据管理页怎么读、搜、存、
  * 换算尺寸，助手 records.* 怎么筛、改采购单状态、补全、汇总，流水补上产品、客户、供应商编号。数据管理只按适配跑通用的读、筛、存、汇总。
- * 助手的 'records.propose_save'（人确认过的卡片）存供应商、采购单、库存品和改采购单状态，调的就是这里 records 的 save、status：
+ * 助手的 records.propose_save（人确认过的卡片）存供应商、采购单、库存品和改采购单状态，调的就是这里 records 的 save、status：
  * 和页面同一个 saveSupplier、savePurchase、saveItem、changePurchaseStatus。
  */
 

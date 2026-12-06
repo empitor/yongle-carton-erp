@@ -1,6 +1,7 @@
 // 窄引用：财务的模块引用按 refsOf 记录的名字查，写入口按 TypeScript 声明来源和直接调用位置查。
 // 财务经财务取数使用业务数据和口径，财务取数只用各业务模块的只读出口（docs/功能/财务取数和补扫.md“财务从哪拿业务数据”）。
 // 客户、产品和订单派生字段的写入口只能在登记位置用，防止跳过库存同步、厂区核对和订单进度计算。
+// 单据流转用采购库存的服务端只经库存窗口一个文件，别的文件从窗口按用途取，单据流转对采购库存用了什么一眼看得出。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -57,15 +58,21 @@ const operationsRegistryFile = 'modules/operations/server/registry.ts';
 const operationsEntry = 'modules/operations/server/index.ts';
 const operationsHooks = 'modules/flow/server/operations-hooks.ts';
 const batchExportHooks = 'modules/documents/server/deletion.ts';
+const stockWindow = 'modules/flow/server/documents/stock-window.ts';
 const completeBatchExport = 'modules/operations/server/batches/complete-export.ts';
 const operationsService = 'modules/operations/server/service.ts';
 
 const memberGuards: readonly MemberGuard[] = [
   {
-    name: 'operationsRegistry',
-    member: 'registerFlow',
+    name: 'registerFlow',
     definedIn: operationsRegistryFile,
-    reexportFrom: operationsEntry,
+    callers: [{ file: operationsEntry, functions: ['operationsForFlow.registerFlow'] }],
+    how: '只经插座成员 operationsForFlow.registerFlow（modules/operations/server/index.ts）登记，不另开转出口',
+  },
+  {
+    name: 'operationsForFlow',
+    member: 'registerFlow',
+    definedIn: operationsEntry,
     callers: [{ file: operationsHooks }],
     how: '只有 modules/flow/server/operations-hooks.ts 直接登记采购库存的单据钩子',
   },
@@ -143,6 +150,41 @@ test('窄引用：生产代码在登记位置使用受限写入口和采购库�
   assert.deepEqual(memberViolations([...all, ...tools], (file) => readFileSync(file, 'utf8'), memberGuards), []);
 });
 
+/**
+ * 单据流转服务端一个文件引采购库存服务端出口的违规：只有库存窗口引插座 operationsForFlow；
+ * 启动时登记单据事实和连带的 operations-hooks.ts 也引它，但只点 registerFlow（守卫见上面 memberGuards）
+ */
+function stockWindowViolations(f: string, text = readFileSync(f, 'utf8')) {
+  if (!f.startsWith('modules/flow/server/')) return [];
+  const how = '：单据流转只经库存窗口 ' + stockWindow + ' 用采购库存的服务端（插座 operationsForFlow），别的文件从窗口按用途取';
+  const allowed = f === stockWindow || f === operationsHooks ? ['operationsForFlow'] : [];
+  const out = refsOf(f, text).filter((r) => r.target?.startsWith('modules/operations/server/')).flatMap((r) =>
+    (r.names ? r.names.filter((n) => !allowed.includes(n)) : ['（看不出引了哪些名字）']).map((n) => f + ':' + r.line + ' 的 ' + n + how));
+  if (f === operationsHooks && /\boperationsForFlow\b(?!\.registerFlow\()/.test(text.replace(/^import [^;]*;/gm, '')))
+    out.push(f + ' 只点 operationsForFlow.registerFlow' + how);
+  return out;
+}
+
+test('窄引用：单据流转只经库存窗口用采购库存的服务端', () => {
+  assert.deepEqual(all.flatMap((f) => stockWindowViolations(f)), []);
+});
+
+test('回归：单据流转别的文件引采购库存服务端出口、登记文件点别的成员都报，经窗口取、引共用层不报', () => {
+  const socket = "import { operationsForFlow } from '../../../operations/server/index.js';\n";
+  const other = 'modules/flow/server/rules/sample.ts';
+  for (const text of [socket, socket.replace('import {', 'import type {'), "import { OperationsService } from '../../../operations/server/index.js';",
+    "const load = () => import('../../../operations/server/index.js');"])
+    assert.equal(stockWindowViolations(other, text).length, 1, text);
+  assert.match(stockWindowViolations(stockWindow, "import { OperationsService } from '../../../operations/server/index.js';").join(), /的 OperationsService/);
+  const hooks = "import { operationsForFlow } from '../../operations/server/index.js';\n";
+  assert.deepEqual(stockWindowViolations(operationsHooks, hooks + 'operationsForFlow.registerFlow({});'), []);
+  assert.equal(stockWindowViolations(operationsHooks, hooks + 'operationsForFlow.registerFlow({}); operationsForFlow.stock(store);').length, 1);
+  assert.deepEqual(stockWindowViolations(stockWindow, socket + 'export const reads = operationsForFlow.stock;'), []);
+  assert.deepEqual(stockWindowViolations(other, "import { stockReads } from '../documents/stock-window.js';\n" +
+    "import { operationsSharedForFlow } from '../../../operations/shared/index.js';"), []);
+  assert.deepEqual(stockWindowViolations('modules/overview/server/sample.ts', socket), [], '别的模块不受这条管');
+});
+
 test('回归：财务走财务取数，取数走业务只读出口', () => {
   const blocked: [text: string, expect: string][] = [
     ["import * as facts from '../../finance-facts/server/index.js';", '看不出引了哪些名字'],
@@ -178,8 +220,9 @@ test('回归：财务走财务取数，取数走业务只读出口', () => {
 // 用虚构模块重建真实出口关系，TypeChecker 必须从每个片段实际解析符号。
 const fixtures = new Map([
   [completeBatchExport, 'export function completeExport() {}'],
-  [operationsRegistryFile, 'export const operationsRegistry = { registerFlow() {} }; export function registerBatchExports() {}'],
-  [operationsEntry, "import { registerBatchExports } from './registry.js';\nexport { operationsRegistry } from './registry.js';\n" +
+  [operationsRegistryFile, 'export function registerFlow() {} export function registerBatchExports() {}'],
+  [operationsEntry, "import { registerBatchExports, registerFlow } from './registry.js';\n" +
+    'export const operationsForFlow = { stock() {}, registerFlow: () => registerFlow() };\n' +
     'export const operationsForDocuments = { batches() {}, registerBatchExports: () => registerBatchExports() };'],
   [records, 'export function updateProduct() {} export function updateCustomer() {} ' +
     'export function setDerivedOrderStatus() {} export function recomputeOrderTotals() {} export function sales() {}'],
@@ -355,25 +398,31 @@ test('回归：同名参数、局部变量、对象属性和普通字符串不�
   }), []);
 });
 
-test('回归：采购库存的单据钩子只允许在单据流转装配文件直接登记', () => {
-  const guard = 'operationsRegistry.registerFlow';
+test('回归：采购库存的单据钩子经插座 operationsForFlow，只允许在单据流转装配文件直接登记', () => {
+  const guard = 'operationsForFlow.registerFlow';
   const other = 'modules/flow/server/other.ts';
-  const named = "import { operationsRegistry as registry } from '../../operations/server/index.js';\n";
+  const named = "import { operationsForFlow as socket } from '../../operations/server/index.js';\n";
   const namespace = "import * as ops from '../../operations/server/index.js';\n";
-  assert.deepEqual(inspect({ [operationsHooks]: named + 'registry.registerFlow();' }), []);
-  assert.deepEqual(inspect({ [operationsHooks]: namespace + "ops.operationsRegistry['registerFlow']();" }), []);
+  assert.deepEqual(inspect({ [operationsHooks]: named + 'socket.registerFlow();' }), []);
+  assert.deepEqual(inspect({ [operationsHooks]: namespace + "ops.operationsForFlow['registerFlow']();" }), []);
   assert.deepEqual(inspect({ [other]: 'const registry = { registerFlow() {} }; registry.registerFlow();' }), []);
+  const fromWindow = named.replace('../../operations', '../../../operations');
+  assert.deepEqual(inspect({ [stockWindow]: fromWindow + 'export const { stock } = socket; socket.stock();' }), []);
   assert.deepEqual(inspect({
-    [other]: "import type { operationsRegistry as registry } from '../../operations/server/index.js';" +
-      'type Hook = typeof registry.registerFlow;',
+    [other]: "import type { operationsForFlow as socket } from '../../operations/server/index.js';" +
+      'type Hook = typeof socket.registerFlow;',
   }), []);
-  assertBlocked(other, named + 'registry.registerFlow();', guard);
-  assertBlocked(other, namespace + "ops.operationsRegistry['register' + 'Flow']();", guard);
-  assertBlocked(other, "(await import('../../operations/server/index.js')).operationsRegistry.registerFlow();", guard);
-  assertBlocked(other, "export { operationsRegistry } from '../../operations/server/index.js';", guard);
-  assertBlocked(operationsHooks, named + 'const { registerFlow: register } = registry; register();', guard);
-  assertBlocked(operationsHooks, named + 'const copy = registry; copy.registerFlow();', guard);
-  assertBlocked(operationsHooks, named + 'registry.registerFlow.call(registry);', guard);
+  assertBlocked(other, named + 'socket.registerFlow();', guard);
+  assertBlocked(other, namespace + "ops.operationsForFlow['register' + 'Flow']();", guard);
+  assertBlocked(other, "(await import('../../operations/server/index.js')).operationsForFlow.registerFlow();", guard);
+  assertBlocked(other, "export { operationsForFlow } from '../../operations/server/index.js';", guard);
+  assertBlocked(stockWindow, fromWindow + 'export const { registerFlow } = socket;', guard);
+  assertBlocked(operationsHooks, named + 'const { registerFlow: register } = socket; register();', guard);
+  assertBlocked(operationsHooks, named + 'const copy = socket; copy.registerFlow();', guard);
+  assertBlocked(operationsHooks, named + 'socket.registerFlow.call(socket);', guard);
+  // 底层函数只由插座调，不另开转出口
+  assertBlocked(operationsEntry, (fixtures.get(operationsEntry) ?? '') + "\nexport { registerFlow } from './registry.js';", 'registerFlow');
+  assertBlocked('modules/operations/server/other.ts', "import { registerFlow } from './registry.js';\nregisterFlow();", 'registerFlow');
 });
 
 test('回归：订货批次的来源钩子经插座 operationsForDocuments，只由单据导出直接登记', () => {

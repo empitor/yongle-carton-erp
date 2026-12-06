@@ -4,7 +4,8 @@ import PurchasesPage from './PurchasesPage';
 import StockPage from './StockPage';
 import MovementsPage from './MovementsPage';
 import { pageParams } from '../../core/shared/index';
-import { notify, BusinessSlots } from '../../core/web/index';
+import { notify } from '../../core/web/index';
+import { OperationsSlot } from './slots';
 import type { OperationsPagesForApp } from './sockets/operations-pages-for-app';
 
 /** 地址里没带编号时不传（安排送货窗口按没带处理：先选客户） */
@@ -32,7 +33,7 @@ export default function OperationsPage({
   const records = (kind: 'arrival' | 'delivery') => (
     <div className="operations-workspace unified-business-page">
       <div>
-        <BusinessSlots.WarehouseDocuments key={kind} kind={kind} />
+        <OperationsSlot.WarehouseDocuments key={kind} kind={kind} />
       </div>
     </div>
   );
@@ -49,7 +50,7 @@ export default function OperationsPage({
     <>
       {warehouse}
       {deliveryLaunch && (
-        <BusinessSlots.DeliveryPlan
+        <OperationsSlot.DeliveryPlan
             {...deliveryLaunch}
             close={() => setDeliveryLaunch(null)}
             done={(message) => {

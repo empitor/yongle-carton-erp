@@ -4,7 +4,7 @@
 export { makers } from './define.js';
 export type { CheckedCall, PlannedCard, ToolDefinition } from './define.js';
 export type { CardLine, ToolPlan, WorkflowCard } from './plan.js';
-export type { InConversation, ReadExtra, ToolContext, ToolConversation, ToolFile, ToolShell, ToolSlot } from './context.js';
+export type { InConversation, ReadExtra, ToolContext, ToolConversation, ToolFile, ToolEmit, ToolShell, ToolSlot } from './context.js';
 export type { RecordCardKind } from './card.js';
 export type { IndexEntry, Linkable, ManagedAdapter, ManagedSave, RecordAdapter, Specific } from './record-adapter.js';
 export { countBy } from './record-adapter.js';

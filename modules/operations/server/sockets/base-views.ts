@@ -1,5 +1,5 @@
 // 库存品、订货单的基本视图和取订货单行要的采购单（纯形状，没有插座值）：插座 operationsForFlow、operationsForDocuments、
-// operationsForOverview、operationsRegistry、stockLedger 和本模块实现都从这里引。栏目在共用层（modules/operations/shared/operations-views.ts
+// operationsForOverview 和本模块实现都从这里引。栏目在共用层（modules/operations/shared/operations-views.ts
 // 的 stockItemHead、stockItemTail、orderBatchHead、orderBatchTail），接口回答的完整视图在两段中间再插几项。
 import type { z } from 'zod';
 import type { orderBatchHead, orderBatchTail, stockItemHead, stockItemTail } from '../../shared/operations-views.js';

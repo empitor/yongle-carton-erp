@@ -24,7 +24,7 @@ const { positive } = toolKit;
 /*
  * 客户、产品、订单交给数据管理的记录适配（插座 salesForAdmin 的 recordAdapters，形状见那里）：数据管理页怎么读、搜、存、改价，
  * 助手 records.* 怎么筛、改状态、补全、汇总、按订单算用料张数。数据管理只按适配跑通用的读、筛、存、汇总。
- * 助手的 'records.propose_save'（人确认过的卡片）存客户、产品、订单和改订单状态，调的就是这里 records 的 save、status：
+ * 助手的 records.propose_save（人确认过的卡片）存客户、产品、订单和改订单状态，调的就是这里 records 的 save、status：
  * 和页面同一个 saveBusinessRecord、changeOrderStatus。
  */
 

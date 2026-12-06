@@ -3,7 +3,7 @@
  * 搜、存、只改说明、核对撤销取消、归档，助手 records.* 怎么筛（状态叫法）、读到货记录、补关联客户；形状照基础 toolKit 的
  * ManagedAdapter、RecordAdapter 填本模块的单据，和数据管理那边（modules/admin/server/sockets/record-adapters.ts）对上，放进它的表时由类型核对。另交数据管理接给采购库存流水适配的
  * 来源单据上的客户、供应商，和全站记录种类、中文名（数据管理交给助手的记录上下文、修改历史、页面记录对照用）。
- * 实现（server/assistant/admin-records.ts，server/index.ts 交出）标注这个类型；验收测试在 modules/flow/tests/sockets/。
+ * 实现（server/admin-records.ts，server/index.ts 交出）标注这个类型；验收测试在 modules/flow/tests/sockets/。
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { Store, toolKit } from '../../../core/server/index.js';

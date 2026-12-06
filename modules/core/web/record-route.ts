@@ -25,9 +25,3 @@ export function recordRoute(hash = location.hash): RecordRoute {
   const page = pageIdOf(hash);
   return page ? pageParams(page, hash) : {};
 }
-
-/** 地址里要看已归档的（archived=1 或 scope=archived） */
-export const archivedRoute = (hash = location.hash) => {
-  const route = recordRoute(hash);
-  return route.archived === true || route.scope === 'archived';
-};

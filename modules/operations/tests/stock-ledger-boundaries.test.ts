@@ -5,10 +5,13 @@ import { rows } from '../../../tests/support/table-rows.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store, many } from '../../core/server/index.js';
-import { stockLedger, operationsForFlow } from '../server/index.js';
+import { operationsForFlow } from '../server/index.js';
 import { MAX_STOCK_UNITS } from '../server/ledger/ledger.js';
 import { rawInput, stackActor } from '../../../tests/support/stack-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
+
+/** 写流水、版本号的插座成员（operationsForFlow.ledger） */
+const stockLedger = operationsForFlow.ledger;
 
 function setup() {
   const store = new Store(':memory:');

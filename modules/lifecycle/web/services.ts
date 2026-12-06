@@ -1,9 +1,9 @@
-import type { BusinessSlotTypes } from '../../core/web/index';
 import { requestLifecycle } from './lifecycle-api';
 import { lifecycleOutcome } from './lifecycle';
+import type { RecordLifecycleRequest } from './sockets/lifecycle-parts';
 import type { LifecycleWebForApp } from './sockets/lifecycle-web-for-app';
 
-async function recordLifecycle({ entity, noun, action, rows }: BusinessSlotTypes['RecordLifecycleProps']) {
+async function recordLifecycle({ entity, noun, action, rows }: RecordLifecycleRequest) {
   const results = await requestLifecycle(entity, action, rows);
   const name = (id: number) => {
     const row = rows.find((r) => r.id === id);

@@ -4,7 +4,7 @@ import { errorMessage } from '../../core/shared/index';
 import { emit, useAction } from '../../core/web/index';
 import { keepRows, recoverCorrection } from './correction-recover';
 import { commitCorrection, previewCorrection } from './flow-api';
-import type { CorrectableKind } from './sockets/flow-documents';
+import type { CorrectableKind } from './sockets/shared-documents';
 import type { CorrectionResult } from './sockets/flow-parts';
 
 /** 改完多久没再动就去核验（毫秒） */

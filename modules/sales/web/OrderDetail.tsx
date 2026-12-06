@@ -1,10 +1,13 @@
 import { fieldRegistry } from '../../core/shared/index.js';
 import { salesTaxRead } from '../shared/index.js';
-import { Facts, Hint, Section, type BusinessSlotTypes, RecordKit, BusinessSlots } from '../../core/web/index';
+import type { ComponentProps } from 'react';
+import { Facts, Hint, Section, RecordKit } from '../../core/web/index';
 import { useBusinessRevision, useLoad, useSlots } from '../../core/web/index';
 import OrderLinesView, { ORDER_LINES_TITLE } from './OrderLinesView';
 import { useProductFamily } from './useProductFamily';
 import { orderAmount, type RecordRowOf } from './record-rows';
+import { SalesSlot } from './slots';
+import type { SalesSlots } from './sockets/sales-slots';
 
 type OrderRow = RecordRowOf['orders'];
 
@@ -42,11 +45,11 @@ function InboxSources({ orderId }: { orderId: number }) {
 }
 
 /** 订单详情正文：下一步、提示 → 明细和进度 → 基本信息 → 来源（从收件建的） → 关联单据。 */
-export default function OrderDetail({ row, related }: { row: OrderRow; related: BusinessSlotTypes['Related'] }) {
+export default function OrderDetail({ row, related }: { row: OrderRow; related: ComponentProps<SalesSlots['RelatedBusiness']>['related'] }) {
   RecordKit.useRecordContext('orders', row.id, row.number);
   const family = useProductFamily();
   return (
-    <BusinessSlots.RelatedBusiness entity="orders" row={row} related={related}>
+    <SalesSlot.RelatedBusiness entity="orders" row={row} related={related}>
       {(hint) => (
       <div
         className="sales-order-detail"
@@ -91,6 +94,6 @@ export default function OrderDetail({ row, related }: { row: OrderRow; related: 
         <InboxSources orderId={row.id} />
       </div>
       )}
-    </BusinessSlots.RelatedBusiness>
+    </SalesSlot.RelatedBusiness>
   );
 }

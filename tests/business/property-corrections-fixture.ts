@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { type Store, type Actor, AppError } from '../../modules/core/server/index.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
-import { operationsForFinanceFacts, OperationsService } from '../../modules/operations/server/index.js';
+import { operationsForFlow, operationsForFinanceFacts, OperationsService } from '../../modules/operations/server/index.js';
 import type { FlowService } from '../../modules/flow/server/index.js';
 import { quantityString, quantityUnits } from '../../modules/core/shared/index.js';
 import { clerk } from '../support/flow-fixture.js';
@@ -116,7 +116,7 @@ function previewOrRefusal(store: Store, a: Attempt) {
 
 /** 手工领用（出库）q 张或只，最多领到余额为止；领了多少记进 used（库存品 → 千分整数） */
 export function useStock(flow: FlowService, stockId: number, q: number, used: Map<number, number>) {
-  const item = flow.ops.items(true, stockId)[0],
+  const item = operationsForFlow.stock(flow.store).items(true, stockId)[0],
     take = Math.min(q * 1000, item.balanceUnits);
   if (!take) return;
   const input = { expectedVersion: item.version, requestId: randomUUID(), action: 'out', quantity: quantityString(take), date: '2026-10-20', notes: '虚构领用', acknowledged: true };

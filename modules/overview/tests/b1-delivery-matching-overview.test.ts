@@ -11,6 +11,7 @@ import { productionHint, productionReasons } from '../web/order-production.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { businessBase, manualWrite } from '../../../tests/support/business-base-fixture.js';
 import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { operationsForFlow } from '../../operations/server/index.js';
 
 test('订单详情“生产任务都已完工，订单还没做齐”：规格对不上的明细不说“还没排产”，说去核对订单明细，和“下一步”的黄色提示同一句', () => {
   const stock = { id: 7, productId: 1, length: 270, width: 110, height: 240, dimensionUnit: 'mm', specification: '270 × 110 × 240 mm / W=A / E', availableUnits: 0 };
@@ -114,7 +115,7 @@ test('今日页和订单下一步、送货同一个规格判断：规格对不�
       { name: product.name, specification: '300 × 200 × 150 mm / 虚构三层瓦楞纸板 / B楞' },
       { quantity: '1000', date: '2026-11-09' },
     );
-    const item = () => flow.ops.views.items(true, stock.id)[0];
+    const item = () => operationsForFlow.stock(flow.store).views.items(true, stock.id)[0];
     const wrong = salesWrites(store).saveOrder(
       orderSchema.parse({
         customerId: customer.id,

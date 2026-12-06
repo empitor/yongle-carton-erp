@@ -3,7 +3,9 @@ import { purchaseDisplay } from '../shared/purchase-display.js';
 import { UNPRICED_TEXT, formatStockSize, priceText, type PurchaseView } from '../shared/index.js';
 import { fieldRegistry, fieldTitle, displayAmount, pageHref, quantityString } from '../../core/shared/index';
 import '../../sales/shared/index.js';
-import { Facts, Progress, Section, RecordKit, BusinessSlots, type ListPanelProps } from '../../core/web/index';
+import { Facts, Progress, Section, type ListPanelProps } from '../../core/web/index';
+import { useAgentRecord } from './agent-record';
+import { OperationsSlot } from './slots';
 
 type PurchaseLine = PurchaseView['lines'][number];
 
@@ -89,13 +91,13 @@ function linkedOrders(row: PurchaseView) {
 /** 采购单正文：提示 → 到货进度 → 明细 → 订货单 → 基本信息 → 到货记录。操作都在头部。 */
 export function PurchaseDetails({
   row,
-  correctReceipt,
+  correct,
 }: {
   row: PurchaseView;
-  correctReceipt?: ListPanelProps<PurchaseView>['correctReceipt'];
+  correct?: ListPanelProps<PurchaseView>['correct'];
 }) {
   const totals = arrivalTotals(row.lines);
-  const agent = RecordKit.useAgentRecord('purchases', row);
+  const agent = useAgentRecord('purchases', row);
   const ordered = row.businessStatus !== '待订货' || row.receipts.length > 0;
   return (
     <div className="pur-details" {...agent}>
@@ -122,7 +124,7 @@ export function PurchaseDetails({
       {ordered && (
         <Section title={purchaseDisplay.ARRIVAL_HISTORY_TITLE}>
           {row.receipts.length ? (
-            <BusinessSlots.ReceiptHistory receipts={row.receipts} onCorrect={correctReceipt} />
+            <OperationsSlot.ReceiptHistory receipts={row.receipts} onCorrect={correct} />
           ) : (
             <p className="pur-empty">还没有到货。</p>
           )}

@@ -1,81 +1,89 @@
 import { z } from 'zod';
-import { interimSaid, readSpeaker, type AssistantSpeaker, type InterimSaid } from '../shared/index';
-
-/**
- * 助手导出的一份文件：单据导出交回的导出状态（modules/documents/shared 的 DocumentExportStatus）里页面下载、显示要用的几项。
- * 回复事件流的下载（effect 的 file）、消息里的导出文件（exports 的每一项）、导出卡片执行结果的 file 都是它，页面按这份结构认。
- * 前端-助手引不到 modules/documents/shared，照那边的样子写在这里；别的键原样留着。
- */
-export const exportFileSchema = z.looseObject({
-  exportId: z.string(),
-  url: z.string(),
-  sha256: z.string(),
-  filename: z.string(),
-  markOrdered: z.boolean(),
-  markShipped: z.boolean(),
-});
+import { aiProgressSchema, aiQueueStates } from '../../ai/shared/index';
+import { documentsWebForAssistant } from '../../documents/web/index';
+import { interimSaid, readSpeaker, type AssistantApi, type AssistantSpeaker } from '../shared/index';
 
 /*
- * 一次回复的事件流里各种事件带的内容（服务端 modules/assistant/server/chat/、page-bridge.ts，识别导入的 modules/import/server/assistant/order-tasks.ts 发的）。
- * 事件流不走接口表，读到的是 unknown，按事件种类在这里认：页面要看的项列出来，服务端不一定带的写可选，别的键不管。
- * 注意 zod 4 里对象的 z.unknown() 键也是必填的，可能没有的要写 .optional()（modules/assistant/tests/assistant-page-reads-server.test.ts 用服务端真实发的事件守着）。
+ * 一次回复的事件流里各种事件带的内容。形状只有接口表那一份（modules/assistant/shared/assistant-api.ts 的 ChatEvents），
+ * 服务端发的时候按它编译核对；事件流读到的是 unknown，页面在这里按同一份认：下面每种的结构认出来的和 ChatEvents 里写的
+ * 一模一样（exactly 编译时核对，多写、少写、写错都报），别的键不管。导出好的文件按单据导出给的结构认（documentsWebForAssistant）。
+ * modules/assistant/tests/assistant-page-reads-server.test.ts 用服务端真实发的事件守着。
  * 最后的 result（整份会话）由读事件流的 readEventStream 交回；page_command 的内容由执行它的 assistant-page.ts 认。
  */
+type ChatEvents = AssistantApi['POST /assistant/threads/:id/chat']['events'];
+/** 页面在这里认的几种 */
+type Read = Exclude<keyof ChatEvents, 'page_command'>;
+type Shapes = { [K in Read]: z.ZodType<ChatEvents[K]> };
 
-/** 模型进度（modules/ai/shared 的 AiProgress，加上重发第几次、第几轮） */
-const progressEvent = z.object({
-  stage: z.string().optional(),
-  attempt: z.number().optional(),
-  receivedChars: z.number().optional(),
-  reasoningChars: z.number().optional(),
-});
-/** 排队（modules/ai/server/work-queue.ts 的 QueueState） */
-const queueEvent = z.object({ state: z.string().optional(), position: z.number().optional() });
-/** 命令开始跑、跑完：叫法由服务器给（“联网搜索：……”） */
-const toolEvent = z.object({ state: z.string().optional(), label: z.string().optional() });
-/** 让页面跟着做的事：下载文件（导出好的文件，exportFileSchema）、刷新、跳到某页 */
-const effectEvent = z.object({
-  type: z.string().optional(),
-  file: exportFileSchema.optional(),
-  workspaceId: z.string().optional(),
-  module: z.unknown().optional(),
-  url: z.unknown().optional(),
-});
-const speakerEvent = z.object({ speaker: z.unknown().optional() });
-const draftEvent = z.object({ text: z.string() });
-const reasoningEvent = z.object({ round: z.number().optional(), text: z.string().optional() });
-const errorEvent = z.object({ message: z.string().optional() });
+/** A、B 是同一个类型（可选的键、每一层的键都算） */
+type Same<A, B> = (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;
+/** 各种事件的结构：认出来的类型和 ChatEvents 里这种事件的数据一模一样，多写、少写（可选的键也算）、写错都编译报错 */
+const exactly = <T extends Shapes>(shapes: T & { [K in Read]: Same<ChatEvents[K], z.output<T[K]>> extends true ? unknown : never }): Shapes =>
+  shapes;
 
-export type ChatProgress = z.output<typeof progressEvent>;
-export type ChatEffect = z.output<typeof effectEvent>;
-export type ExportFile = z.output<typeof exportFileSchema>;
+/** 说话人的代号（服务端发的已经认好了，不是中文名） */
+const speakerId = z.custom<AssistantSpeaker>((v) => typeof v === 'string' && readSpeaker(v) === v);
+
+const shapes = exactly({
+  progress: z.union([
+    aiProgressSchema,
+    z.object({ stage: z.literal('compacting') }),
+    z.object({ stage: z.literal('retrying'), attempt: z.number() }),
+    z.object({ stage: z.literal('model'), round: z.number() }),
+  ]),
+  queue: z.object({ state: z.enum(aiQueueStates), position: z.number(), limit: z.number(), attempt: z.number() }),
+  tool: z.object({ name: z.string(), state: z.enum(['running', 'completed', 'failed']), label: z.string() }),
+  effect: z.union([
+    z.object({
+      type: z.literal('business'),
+      module: z.string().optional(),
+      url: z.string().optional(),
+      workspaceId: z.string().optional(),
+    }),
+    z.object({ type: z.literal('download'), file: documentsWebForAssistant.exportedFile }),
+    z.object({
+      type: z.enum(['navigate', 'workspace']),
+      url: z.string(),
+      workspaceId: z.string().optional(),
+      taskId: z.string().optional(),
+      state: z.string().optional(),
+    }),
+  ]),
+  speaker: z.object({ speaker: speakerId }),
+  draft: z.object({ text: z.string() }),
+  said: interimSaid,
+  reasoning: z.object({ round: z.number(), text: z.string() }),
+  error: z.object({ message: z.string() }),
+});
+
+export type ChatProgress = ChatEvents['progress'];
+export type ChatEffect = ChatEvents['effect'];
 
 /** 认一条事件的内容。服务端和页面同版本发布，对不上就是出了错：说清楚、停下这次回复（读事件流的地方会重新载入核实） */
-function read<T>(schema: z.ZodType<T>, data: unknown): T {
-  const parsed = schema.safeParse(data);
+function read<K extends Read>(event: K, data: unknown): ChatEvents[K] {
+  const parsed = shapes[event].safeParse(data);
   if (!parsed.success) throw new Error('助手回复里有一条消息的内容对不上，请重新载入历史核实执行结果。');
   return parsed.data;
 }
 
 export const chatEvent = {
-  progress: (d: unknown): ChatProgress => read(progressEvent, d),
-  queue: (d: unknown) => read(queueEvent, d),
-  tool: (d: unknown) => read(toolEvent, d),
-  effect: (d: unknown): ChatEffect => read(effectEvent, d),
-  /** 谁在说：模型可能写代号或中文名，认不出是 undefined */
-  speaker: (d: unknown): AssistantSpeaker | undefined => readSpeaker(read(speakerEvent, d).speaker),
-  draft: (d: unknown) => read(draftEvent, d).text,
-  said: (d: unknown): InterimSaid => read(interimSaid, d),
-  reasoning: (d: unknown) => read(reasoningEvent, d),
-  error: (d: unknown) => read(errorEvent, d).message,
+  progress: (d: unknown) => read('progress', d),
+  queue: (d: unknown) => read('queue', d),
+  tool: (d: unknown) => read('tool', d),
+  effect: (d: unknown) => read('effect', d),
+  speaker: (d: unknown) => read('speaker', d).speaker,
+  draft: (d: unknown) => read('draft', d).text,
+  said: (d: unknown) => read('said', d),
+  reasoning: (d: unknown) => read('reasoning', d),
+  error: (d: unknown) => read('error', d).message,
 };
 
 /**
- * 认一份导出好的文件（消息里的导出文件、导出卡片执行结果里的 file，和事件流 effect 的 file 同一份结构）。
+ * 认一份导出好的文件（消息里的导出文件、导出卡片执行结果里的 file，和事件流 effect 的 file 同一份结构，由单据导出给）。
  * 对不上说清楚：文件没下载，单据状态也没改。
  */
-export function readExportFile(value: unknown): ExportFile {
-  const parsed = exportFileSchema.safeParse(value);
+export function readExportFile(value: unknown) {
+  const parsed = documentsWebForAssistant.exportedFile.safeParse(value);
   if (!parsed.success) throw new Error(exportFileMismatch);
   return parsed.data;
 }

@@ -10,6 +10,7 @@ import { closedOrder } from '../../sales/shared/index.js';
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { operationsForFlow } from '../../operations/server/index.js';
 
 test('单据挂着谁：任务的订单、送货明细的订单、完工的任务、到货明细的采购单，登记过完工的任务读它的完工；去重、从小到大，空的不算', () => {
   assert.deepEqual(
@@ -79,7 +80,7 @@ test('补送：已发完的订单不在下拉里，按单号搜到并进来后�
       product = base.product({ name: '虚构补送纸箱' });
     const shipped = base.order(customer, [base.line(product, 100)], { status: '已发货' });
     base.finished(product, {}, { quantity: '50', date: '2026-11-01' });
-    const item = base.flow.ops.views.items(true).find((i) => i.productId === product.id);
+    const item = operationsForFlow.stock(base.flow.store).views.items(true).find((i) => i.productId === product.id);
     assert.ok(item);
     // 下拉读的是订单“待处理”（服务端口径在 modules/sales/tests/order-lookups.test.ts），按单号搜到的是这张已发完的
     const all = trackOrders(base.store, salesWrites(base.store).orders());

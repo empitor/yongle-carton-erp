@@ -70,3 +70,13 @@ test('订单明细：叫法、金额按精确单价算、算不出写“—”�
     '交期 2026-12-31',
   ]);
 });
+
+test('含税口径下拉：固定三项，空着那项按给的叫法；原来写的别的说法照原样列出、叫人改选', () => {
+  const blank = renderToStaticMarkup(h(salesParts.TaxModeSelect, { value: '', onChange: noop, label: '含税口径', blank: '待确认' }));
+  assert.match(blank, /aria-label="含税口径"/);
+  assert.match(blank, /<option value="" selected="">待确认<\/option>/);
+  for (const mode of ['含税', '未税', '未明确']) assert.match(blank, new RegExp('>' + mode + '<'));
+  const other = renderToStaticMarkup(h(salesParts.TaxModeSelect, { value: '不含税', onChange: noop, label: '含税口径' }));
+  assert.match(other, /原来写的“不含税”（请改选）/);
+  assert.doesNotMatch(other, /请选择/);
+});

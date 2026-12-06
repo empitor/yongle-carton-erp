@@ -9,6 +9,10 @@ import { useRecordFamily } from './useProductFamily';
 import type { RecordEditor } from './RecordEditors';
 import type { RecordRowOf } from './record-rows';
 import type { RecordLists } from './useRecordLists';
+import { SalesSlot } from './slots';
+
+/** 列表里开的窗：修改历史、永久删除 */
+const dialogs = { history: SalesSlot.RecordContext, remove: SalesSlot.DeleteRecords };
 
 /** 订单、客户、产品三种列表：订单页、客户页、产品页和归档页里这三类用 */
 export type ListKind = 'orders' | 'customers' | 'products';
@@ -51,7 +55,7 @@ export default function KindRecords<K extends ListKind>({ kind, lists, edit, ...
     return useRecordFamily(kind, rows, sorted);
   }
   return (
-    <RecordKit.BusinessRecords {...rest} entity={kind} definition={definitions[kind]} rows={rowsOf[kind](lists)}
+    <RecordKit.BusinessRecords {...rest} entity={kind} definition={definitions[kind]} dialogs={dialogs} rows={rowsOf[kind](lists)}
       edit={(value) => edit(editorOf[kind](value))}
       useFamily={useFamily} useLifecycle={lifecycleParts.useRecordLifecycle}
     />

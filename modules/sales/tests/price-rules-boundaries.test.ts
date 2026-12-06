@@ -4,12 +4,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../../core/server/index.js';
 import { priceToE4, samePrice } from '../../core/shared/index.js';
-import { moneyKit } from '../../core/web/index.js';
+import { importWebForApp } from '../../import/web/index.js';
 import { productSchema } from '../shared/index.js';
 import { orderLinesPriceEdit, priceEdit, productPricePatch, wholeRecordWithout } from '../server/price-edit.js';
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 
-const { linePrice } = moneyKit;
+const { linePrice } = importWebForApp;
 
 const keys = { exact: 'priceExact', cents: 'priceCents' };
 const priced = { priceCents: 123, priceExact: '1.2345' };

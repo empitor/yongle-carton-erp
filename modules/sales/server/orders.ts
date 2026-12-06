@@ -4,8 +4,9 @@ import type { Customer, Order, OrderInput, Product } from '../shared/index.js';
 import type { costSchema } from '../shared/domain.js';
 import {
   FINISHED_UNIT, finishedUnit, legacyCents, percentFromTaxRateBp,
-  precisionTotal, priceFromE4, priceToE4, taxRateToBp, taxTextHelpers,
+  precisionTotal, priceFromE4, priceToE4, taxRateToBp,
 } from '../../core/shared/index.js';
+import { taxTextHelpers } from '../shared/tax-text.js';
 import { orderSchema, productCustomerIssue, salesForDataManagement } from '../shared/index.js';
 import { z } from 'zod';
 import { ConflictError, InputError, inSavepoint, many, nextAutoId, parseStoredJson, unitMessages, type Store } from '../../core/server/index.js';

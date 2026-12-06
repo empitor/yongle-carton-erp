@@ -1,18 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { AppError, type Actor, type Store } from '../../../core/server/index.js';
-import { pageHref } from '../../../core/shared/index.js';
-import { salesForFlow } from '../../../sales/server/index.js';
+import { AppError, type Actor, type Store } from '../../core/server/index.js';
+import { pageHref } from '../../core/shared/index.js';
+import { salesForFlow } from '../../sales/server/index.js';
 import {
   arrivalSchema, deliverySchema, flowDocHref, flowDocNames, flowEntity, flowInput, productionSchema, recordKinds, recordNames, taskSchema,
   type FlowDocView, type FlowKind,
-} from '../../shared/index.js';
-import { matchesFlowStatus } from '../../shared/physical-flow.js';
-import type { DocumentNames, FlowForAdmin, Managed } from '../sockets/flow-for-admin.js';
-import { matchesFlowSaying } from './flow-sayings.js';
-import { documentInfoFields, updateDocumentInfo } from '../correction/document-info.js';
-import { archiveFlowDocuments } from '../documents/archive.js';
-import { documentsByPartyName, documentVersions, referencingDocuments, sourceFileNames } from '../documents/document-lookups.js';
-import { FlowService } from '../rules/service.js';
+} from '../shared/index.js';
+import { matchesFlowStatus } from '../shared/physical-flow.js';
+import type { DocumentNames, FlowForAdmin, Managed } from './sockets/flow-for-admin.js';
+import { matchesFlowSaying } from './assistant/flow-sayings.js';
+import { documentInfoFields, updateDocumentInfo } from './correction/document-info.js';
+import { archiveFlowDocuments } from './documents/archive.js';
+import { documentsByPartyName, documentVersions, referencingDocuments, sourceFileNames } from './documents/document-lookups.js';
+import { FlowService } from './rules/service.js';
 
 /*
  * 四种单据交给数据管理的记录适配（插座 flowForAdmin 的 recordAdapters，形状见那里）：数据管理页怎么读（补上关联的名称）、搜、存、

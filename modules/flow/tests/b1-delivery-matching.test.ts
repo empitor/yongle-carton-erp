@@ -9,6 +9,7 @@ import { netQuantity } from '../web/quantity.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { salesWrites } from '../../../tests/support/sales-writes.js';
+import { operationsForFlow } from '../../operations/server/index.js';
 
 test('订单没写单位就是“只”：读出来是只，直接能排送货、能确认发货', () => {
   const base = businessBase(actor),
@@ -26,7 +27,7 @@ test('订单没写单位就是“只”：读出来是只，直接能排送货�
       { name: product.name, specification: '300 × 200 × 150 mm / 虚构三层瓦楞纸板 / B楞' },
       { quantity: '1000', date: '2026-11-09' },
     );
-    const item = () => flow.ops.views.items(true, stock.id)[0];
+    const item = () => operationsForFlow.stock(flow.store).views.items(true, stock.id)[0];
     assert.equal(salesWrites(store).order(order.id)?.lines[0].unit, '只', '老订单没写单位按“只”读');
     assert.equal(deliveryCandidates(item(), customer.id, trackOrders(store, salesWrites(store).orders())).length, 1);
     assert.equal(deliveryBlockers(item(), trackOrders(store, salesWrites(store).orders())).length, 0, '不再报“没写单位”');

@@ -1,6 +1,6 @@
 // 对外接口：别的模块只能从这里引用这个模块
 import './page-routes.js';
-export { AI_HTTP_TIMEOUT_MS, AI_REQUEST_TIMEOUT_MS, aiQueueStates } from './ai-runtime.js';
+export { AI_HTTP_TIMEOUT_MS, AI_REQUEST_TIMEOUT_MS, aiProgressSchema, aiQueueStates } from './ai-runtime.js';
 export type { AiProgress } from './ai-runtime.js';
 export type { AiBalance, AiFailureCode, AiKeyCheck, AiKeyState, AiSettingsView, AiStatus } from './ai-settings.js';
 export { aiSettingsInput, CONCURRENCY, concurrencySchema } from './ai-settings-input.js';

@@ -4,6 +4,12 @@ import type { OrderView } from '../shared/index.js';
 import { RecordKit } from '../../core/web/index';
 import { readListFilters } from './record-filters';
 
+/** 地址里要看已归档的（archived=1 或 scope=archived） */
+export const archivedRoute = (hash = location.hash) => {
+  const route = RecordKit.recordRoute(hash);
+  return route.archived === true || route.scope === 'archived';
+};
+
 /**
  * 订单、客户、产品、归档几页的列表筛选：随地址变，换页后还在（由 useRecordLists 一直挂着）。
  * 状态、客户编号存的是文字：工具栏的下拉框给的是文字，读列表时再按词表收窄（record-filters.ts）。
@@ -18,11 +24,11 @@ export function useListFilters(page: string, superMode: boolean) {
     [productAttention, setProductAttention] = useState(false),
     [datePreset, setDatePreset] = useState<DatePreset>(() => readListFilters().preset),
     [orderView, setOrderView] = useState<OrderView>(() => readListFilters().view),
-    [archivedView, setArchivedView] = useState(() => RecordKit.archivedRoute());
+    [archivedView, setArchivedView] = useState(() => archivedRoute());
   // 地址变了：列表筛选按新地址重读（换页由 App 处理）；setXxx 都是 React 给的、不会变
   useEffect(() => {
     const f = () => {
-      setArchivedView(RecordKit.archivedRoute());
+      setArchivedView(archivedRoute());
       const filters = readListFilters();
       setDatePreset(filters.preset);
       setStart(filters.start);

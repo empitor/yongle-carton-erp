@@ -8,7 +8,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import LinkedDialogs, { linkedDelete } from '../web/LinkedDialogs.js';
 import { lifecyclePagesForApp } from '../../lifecycle/web/pages.js';
-import { SlotProvider } from '../../core/web/index.js';
+import { SlotProvider, type Slots } from '../../core/web/index.js';
 import { AUDIT_SOURCE } from '../../core/shared/index.js';
 import { customerSchema } from '../../sales/shared/index.js';
 import { AppError } from '../../core/server/index.js';
@@ -39,7 +39,8 @@ test('数据管理页点删除：业务记录打开的就是业务页面的删�
   const linked = linkedDelete('customers', [customer]);
   assert.ok(linked);
   // 删除窗经插槽由装配填进来，这里照装配填同一个删除窗
-  const shown = renderToStaticMarkup(h(SlotProvider, { value: { DeleteRecords: DatabaseDeleteDialog } }, h(LinkedDialogs, { linked, close: noop, finished: noop })));
+  const slots: Slots = { DeleteRecords: (props) => h(DatabaseDeleteDialog, props) };
+  const shown = renderToStaticMarkup(h(SlotProvider, { value: slots }, h(LinkedDialogs, { linked, close: noop, finished: noop })));
   assert.equal(shown, renderToStaticMarkup(h(DatabaseDeleteDialog, { module: 'customers', rows: [customer.record], close: noop, done: noop })));
   assert.match(shown, /删除后不能恢复/);
   const file = { record: { id: '虚构识别文件', version: 1, archived: false, name: '虚构.png' }, input: undefined };

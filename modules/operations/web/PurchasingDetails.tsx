@@ -1,9 +1,12 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import StockBatches from './StockBatches';
 import { salesParts } from '../../sales/web/index';
 import { movementTypeLabel, sizeText, type PurchaseView, type StockItemView, type SupplierView } from '../shared/index.js';
 import { purchaseDisplay } from '../shared/purchase-display.js';
-import { Facts, FormMessage, Hint, Loading, Section, StatusChip, useBusinessRevision, useLoad, RecordKit, type BusinessSlotTypes, type ListPanelProps, BusinessSlots } from '../../core/web/index';
+import { Facts, FormMessage, Hint, Loading, Section, StatusChip, useBusinessRevision, useLoad, type ListPanelProps } from '../../core/web/index';
+import { useAgentRecord } from './agent-record';
+import { OperationsSlot } from './slots';
+import type { OperationsSlots } from './sockets/operations-slots';
 import { fieldRegistry, pageHref, quantityString } from '../../core/shared/index';
 import '../../sales/shared/index.js';
 import { loadMovements, loadSupplierPurchases } from './list-api';
@@ -24,7 +27,7 @@ function SupplierDetails({ row }: { row: SupplierView }) {
   const loaded = useLoad(String(row.id), () => loadSupplierPurchases(row.id), revision);
   // 换了一家供应商还在读时先说在读，不显示上一家的
   const history = loaded.loading || loaded.error ? null : loaded.data;
-  const agent = RecordKit.useAgentRecord('suppliers', row);
+  const agent = useAgentRecord('suppliers', row);
   return (
     <div className="pur-details" {...agent}>
       <salesParts.ContactSection row={row} />
@@ -113,7 +116,7 @@ function RecentMovements({ row }: { row: StockItemView }) {
 function StockItemDetails({ row }: { row: StockItemView }) {
   const reserved = row.reservedUnits > 0,
     onOrder = row.onOrderUnits > 0;
-  const agent = RecordKit.useAgentRecord('stock_items', row);
+  const agent = useAgentRecord('stock_items', row);
   return (
     <div className="pur-details" {...agent}>
       {row.balanceUnits === 0 && <Hint tone="info">当前零库存。</Hint>}
@@ -159,13 +162,16 @@ function StockItemDetails({ row }: { row: StockItemView }) {
 
 /** 采购区管的三类记录，各自的行 */
 type PurchasingRows = { purchases: PurchaseView; suppliers: SupplierView; stock_items: StockItemView };
-type DetailOptions = { correctReceipt?: ListPanelProps<PurchaseView>['correctReceipt']; related: BusinessSlotTypes['Related'] };
+type DetailOptions = {
+  correct?: ListPanelProps<PurchaseView>['correct'];
+  related: ComponentProps<OperationsSlots['RelatedBusiness']>['related'];
+};
 const details: { [E in keyof PurchasingRows]: (row: PurchasingRows[E], options: DetailOptions) => ReactNode } = {
   // 采购单外面套上 RelatedBusiness（下一步一句话和关联单据）
   purchases: (row, options) => (
-    <BusinessSlots.RelatedBusiness entity="purchases" row={row} related={options.related}>
-      <PurchaseDetails row={row} correctReceipt={options.correctReceipt} />
-    </BusinessSlots.RelatedBusiness>
+    <OperationsSlot.RelatedBusiness entity="purchases" row={row} related={options.related}>
+      <PurchaseDetails row={row} correct={options.correct} />
+    </OperationsSlot.RelatedBusiness>
   ),
   suppliers: (row) => <SupplierDetails row={row} />,
   stock_items: (row) => <StockItemDetails row={row} />,

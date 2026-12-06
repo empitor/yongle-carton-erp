@@ -8,11 +8,11 @@ import { dateSchema } from '../../../core/shared/index.js';
 import { documentInfoSchema, flowDocNames, flowScheduleSchema } from '../../shared/index.js';
 import { UNDO_REASON_MAX_LENGTH } from '../../shared/flow-requests.js';
 import { assistantProductionCompletionSchema } from './completion-schema.js';
-import { operationsForFlow } from '../../../operations/server/index.js';
 import { updateDocumentInfo } from '../correction/document-info.js';
 import { ProductionCompletion } from '../production/batch-completion.js';
 import { type ToolContext, flowOf } from './context.js';
 import { toolKit } from '../../../core/server/index.js';
+import { stockReads } from '../documents/stock-window.js';
 const { positive } = toolKit;
 type ToolPlan = toolKit.ToolPlan;
 
@@ -85,7 +85,7 @@ export function buildProductionCompletion(
 ): ToolPlan {
   // 完工日期和实际产量都必须是用户说的（结构里必填），不按今天、剩余任务量默认；请求编号没给就补一个
   const input = { ...args, requestId: args.requestId || randomUUID() };
-  const before = { tasks: flowOf(ctx).list('task'), stock: operationsForFlow.stockItems(ctx.store) };
+  const before = { tasks: flowOf(ctx).list('task'), stock: stockReads(ctx.store).views.items(false) };
   const after = rehearse(ctx.store.db, () => new ProductionCompletion(ctx.store, { requireFacts: true }).execute(input, actor));
   return {
     tool,

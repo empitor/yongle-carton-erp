@@ -21,7 +21,7 @@ import { ProductionCompletion } from './production/batch-completion.js';
 import { PurchaseReturns } from './arrival/returns.js';
 import { forAssistant } from './assistant/for-assistant.js';
 import type { FlowForAssistant } from './sockets/flow-for-assistant.js';
-import { archiveDocuments, forAdmin } from './assistant/admin-records.js';
+import { archiveDocuments, forAdmin } from './admin-records.js';
 import { updateDocumentInfo } from './correction/document-info.js';
 import type { FlowForAdmin } from './sockets/flow-for-admin.js';
 import type { FlowForApp } from './sockets/flow-for-app.js';
@@ -56,7 +56,7 @@ export const flowActions = {
 /** 给助手用的（插座 sockets/flow-for-assistant.ts）：单据流转的 18 条工具、卡片上的单据、全部单据的版本号、还没核对的单据、库存一致性核对 */
 export const flowForAssistant: FlowForAssistant = forAssistant;
 /**
- * 交给数据管理服务端的（插座 sockets/flow-for-admin.ts）：四种单据的记录适配（assistant/admin-records.ts），流水来源单据上的客户、供应商，
+ * 交给数据管理服务端的（插座 sockets/flow-for-admin.ts）：四种单据的记录适配（admin-records.ts），流水来源单据上的客户、供应商，
  * 全站记录种类和中文名
  */
 export const flowForAdmin: FlowForAdmin = forAdmin;

@@ -1,6 +1,7 @@
-// 识别导入给装配的：插槽 aiFiles、workspaceFiles（接口定义在 modules/core/web/slots.tsx），和安卓 App 分享进来的文件
+// 识别导入给装配的：插槽 aiFiles、workspaceFiles、linePrice（装配 src/slots.ts 填），和安卓 App 分享进来的文件
 import { receiveAppShare, useAppShareAccount } from './app-share';
 import { fileStatus } from './fileStatus';
+import { linePrice } from './line-price';
 import type { ImportWebForApp } from './sockets/import-web-for-app';
 import { changeWorkspaceFiles, readImports } from './workspace-api';
 
@@ -19,6 +20,7 @@ export const importWebForApp: ImportWebForApp = {
     note: fileStatus,
   },
   workspaceFiles: { change: changeWorkspaceFiles },
+  linePrice,
   receiveAppShare,
   useAppShareAccount,
 };

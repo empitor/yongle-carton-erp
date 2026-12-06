@@ -15,8 +15,9 @@ type Message = { text: string; tone: 'warning' | 'danger' } | null;
 /** 列表里的一条：这里只读编号、版本、单号或名称（行的类型由列表给） */
 export type SelectRow = { id: number; version: number; number?: string; name?: string; archived?: boolean };
 export type LifecycleSelection<R> = { action: 'archive' | 'restore'; rows: R[] };
-export type LifecycleOptions = {
-  entity: import('./slots').RecordLifecycleProps['entity'];
+/** E 是列表的记录种类（由用的一方定） */
+export type LifecycleOptions<E extends string = string> = {
+  entity: E;
   noun: { noun: string; unit: string };
   changed: (message?: string) => void;
   setMessage: (text: string, tone?: 'warning' | 'danger') => void;
@@ -148,7 +149,7 @@ function useFollowRows<R extends SelectRow>(o: { read: ReadRow<R>; rows: R[]; vi
 
 /**
  * 记录列表的选择和翻看：右侧详情看哪条、勾选、本地分页、面板上一条下一条（到页边先翻页）、
- * 批量归档恢复、采购单到货记录的“更正”。
+ * 批量归档恢复。
  */
 export function useRecordSelection<R extends SelectRow>(o: {
   entity: string;

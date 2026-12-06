@@ -1,8 +1,8 @@
 import { isFlowKind } from '../../flow/shared/index.js';
 import type { ComponentProps } from 'react';
-import { flowDocuments, flowParts } from '../../flow/web/index';
+import { flowWebForAdmin, flowParts } from '../../flow/web/index';
 import { operationsParts } from '../../operations/web/index';
-import { BusinessSlots } from '../../core/web/index';
+import { AdminSlot } from './slots';
 import { businessRows, isManagedModule, textOf, type ListedRecord, type ManagedModule, type ManagedRecord } from './record-types';
 
 /** 已生效的到货、送货、完工单“编辑”窗口要的内容；更正哪种单据；出入库 / 盘点窗口要的库存品 */
@@ -21,7 +21,7 @@ export type Linked =
 
 /** 已生效、没被更正替代的到货、送货、完工单：编辑只改说明，改数量用更正 */
 const effective = (module: string, r: ListedRecord) =>
-  flowDocuments.isCorrectable(module) && r.record.status === 'confirmed' && !r.record.replacedBy && !r.record.archived;
+  flowWebForAdmin.isCorrectable(module) && r.record.status === 'confirmed' && !r.record.replacedBy && !r.record.archived;
 /** 已撤销、已取消、已被更正替代的单据不能再改，不出“编辑” */
 export const editable = (module: string, r: ListedRecord) =>
   !isFlowKind(module) ||
@@ -38,7 +38,7 @@ const moveItem = (record: ManagedRecord): MoveItem => ({
 });
 /** 这一行的“编辑”打开哪个窗口：已生效的到货、送货、完工单只改说明；null 是数据管理自己的编辑窗 */
 export const linkedEdit = (module: string, r: ListedRecord): Linked | null =>
-  flowDocuments.isCorrectable(module) && r.input && effective(module, r)
+  flowWebForAdmin.isCorrectable(module) && r.input && effective(module, r)
     ? {
         kind: 'info',
         doc: { ...r.record, kind: module, number: textOf(r.record.number), date: textOf(r.record.date) },
@@ -52,8 +52,8 @@ export const linkedDelete = (module: string, rows: readonly ListedRecord[]): Lin
   isManagedModule(module) ? { kind: 'delete', module, rows: businessRows(rows).map((r) => r.record) } : null;
 /** 这一行“更多”里另有的窗口：已生效单据的更正、没归档的库存品的出入库 / 盘点 */
 export const linkedExtra = (module: string, r: ListedRecord): { label: string; linked: Linked }[] =>
-  flowDocuments.isCorrectable(module) && r.input && effective(module, r)
-    ? [{ label: flowDocuments.correctLabel(module), linked: { kind: 'correct', module, id: r.record.id } }]
+  flowWebForAdmin.isCorrectable(module) && r.input && effective(module, r)
+    ? [{ label: flowWebForAdmin.correctLabel(module), linked: { kind: 'correct', module, id: r.record.id } }]
     : module === 'stock_items' && r.input && !r.record.archived
       ? [{ label: '出入库 / 盘点', linked: { kind: 'move', item: moveItem(r.record) } }]
       : [];
@@ -74,13 +74,13 @@ export default function LinkedDialogs({
   };
   switch (linked.kind) {
     case 'delete':
-      return <BusinessSlots.DeleteRecords module={linked.module} rows={linked.rows} close={close} done={done} />;
+      return <AdminSlot.DeleteRecords module={linked.module} rows={linked.rows} close={close} done={done} />;
     case 'info':
       return (
         <flowParts.DocumentInfoDialog
           doc={linked.doc}
           close={close}
-          saved={(result) => done(flowDocuments.infoSavedMessage(linked.doc.kind, result))}
+          saved={(result) => done(flowWebForAdmin.infoSavedMessage(linked.doc.kind, result))}
         />
       );
     case 'correct':

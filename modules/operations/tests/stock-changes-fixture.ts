@@ -4,9 +4,13 @@
 import type { SQLInputValue, SQLOutputValue } from 'node:sqlite';
 import { z } from 'zod';
 import type { Actor, DeletionContext, Store } from '../../core/server/index.js';
-import { count, deletionOps, many, one } from '../../core/server/index.js';
+import { count, many, one } from '../../core/server/index.js';
+import { registeredDeletion } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 import { rows } from '../schema/rows.js';
-import { stockLedger } from '../server/index.js';
+import { operationsForFlow } from '../server/index.js';
+
+/** 写流水、版本号的插座成员（operationsForFlow.ledger） */
+const stockLedger = operationsForFlow.ledger;
 
 // 别的模块的测试要用的、只在采购库存一端的东西：库存品单位、库存品基本视图，流水页的筛选、采购单的下一步
 export { stockUnit } from '../server/stock/stock-items.js';
@@ -27,7 +31,7 @@ export function stockChanges(store: Store, who: Actor) {
   return {
     /** 库存流水被物理删除：走删除规则（留修订记录、库存品版本号加一） */
     removeMovements(ids: string[]) {
-      for (const id of ids) deletionOps.remove(store, deletionContext(who), 'stock_movements', tableRow(store, 'stock_movements', id));
+      for (const id of ids) registeredDeletion.remove(store, deletionContext(who), 'stock_movements', tableRow(store, 'stock_movements', id));
     },
     /** 把单据冲销或退货撤销的流水日期挪到指定 date，模拟“那天发生” */
     moveMovements(source: { kind: 'flow_reversal' | 'purchase_return'; id: number }, date: string, inbound = false) {

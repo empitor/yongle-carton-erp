@@ -3,7 +3,7 @@
  * 换算尺寸，助手 records.* 怎么筛、改采购单状态、补全、汇总（流水补上产品、客户、供应商编号）；形状照基础 toolKit 的 ManagedAdapter、
  * RecordAdapter 填本模块的记录，和数据管理那边（modules/admin/server/sockets/record-adapters.ts）对上，放进它的表时由类型核对。另交数据管理接给别家适配的几样：
  * 金额合计（客户产品订单的订单汇总要）、供应商名、订货单号、采购明细（单据流转给单据补名称要）。
- * 实现（server/assistant/admin-records.ts，server/index.ts 交出）标注这个类型；验收测试在 modules/operations/tests/sockets/。
+ * 实现（server/admin-records.ts，server/index.ts 交出）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
 import type { z } from 'zod';
 import type { Store, toolKit } from '../../../core/server/index.js';

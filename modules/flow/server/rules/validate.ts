@@ -6,15 +6,15 @@ import {
   quantityString,
 } from '../../../core/shared/index.js';
 import { deliverableOrder } from '../../../sales/shared/index.js';
-import { stockLedger } from '../../../operations/server/index.js';
 import { type FlowKind } from '../../shared/index.js';
 import { arrivalSchema, flowInput, type FlowDocument, type FlowDocView } from '../../shared/index.js';
 import { deliverySites } from '../../shared/delivery-plan.js';
 import { fail, taskOf } from '../documents/base.js';
-import type { ArrivalLine, Check, DeliveryLine, FlowCheck, FlowCommands, StockChange, StockItemRow } from '../documents/base.js';
+import type { ArrivalLine, Check, DeliveryLine, FlowCheck, FlowCommands, StockChange } from '../documents/base.js';
 import { checkArrival } from './validate-arrival.js';
 import { checkDelivery } from './validate-delivery.js';
 import { storedDocuments } from '../documents/read.js';
+import { maxStockUnits, stockReads, type StockItemRow } from '../documents/stock-window.js';
 
 const { finishedUnitMessage, rawUnitMessage } = unitMessages;
 
@@ -106,12 +106,12 @@ export function validateFlow(flow: FlowCommands, v: FlowDocument, actor: Actor, 
       : v.kind === 'task'
         ? []
         : v.lines.flatMap((l) => (l.stockId ? [l.stockId] : []));
-  const items = new Map(flow.ops.items(true, stockIds).map((i) => [i.id, i])),
+  const items = new Map(stockReads(flow.store).items(true, stockIds).map((i) => [i.id, i])),
     changes: StockChange[] = [],
     warnings: string[] = [];
   const item = (id: number | null, k: string) => {
     // 到货行没选库存品、按采购明细关联的补上时，开头没读到它，这里补读
-    if (id !== null && !items.has(id)) for (const found of flow.ops.items(true, [id])) items.set(found.id, found);
+    if (id !== null && !items.has(id)) for (const found of stockReads(flow.store).items(true, [id])) items.set(found.id, found);
     const it = id === null ? undefined : items.get(id);
     if (!it || it.kind !== k || (it.archived && !maintenance))
       fail('请选择正常的' + (k === 'raw' ? '原材料' : '成品') + '库存品。');
@@ -142,7 +142,7 @@ function checkBalances(changes: StockChange[], stockOf: (id: number) => StockIte
     if (!it) return fail('库存品不存在，请刷新后重新核对。', 409);
     const after = it.balanceUnits + delta;
     if (after < 0) fail(it.name + '库存不足，不能确认。', 409);
-    if (!Number.isSafeInteger(after) || after > stockLedger.maxUnits) fail('库存数量超出可保存范围。');
+    if (!Number.isSafeInteger(after) || after > maxStockUnits) fail('库存数量超出可保存范围。');
   }
 }
 

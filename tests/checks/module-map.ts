@@ -50,7 +50,7 @@ export const modules: ModuleRule[] = [
     paths: ['modules/operations/server/', 'modules/operations/schema/'],
     allow: ['基础', '删除归档', '客户产品订单', '共用-基础', '共用-客户产品订单', '共用-采购库存'],
     what: '供应商、采购单、库存品、流水、订货单和成品批次；完整视图与写入走 `OperationsService`，单据事实和连带由单据流转登记；轻量只读 `lookups.ts`；地址 `/suppliers`、`/purchases`、`/warehouse`、`/order-batches`',
-    layerNote: '`ledger/` 放写流水、采购明细和版本号的 `ledger.ts`，三类记录都要用的读取 `repository.ts`，库存品规格，写入共用的权限和版本核对；`stock/` 放库存品和成品批次。根目录放完整视图、写入入口、服务、路由和登记；`assistant/` 放交给助手的订货单工具，`sockets/` 放插座',
+    layerNote: '`ledger/` 放写流水、采购明细和版本号的 `ledger.ts`，三类记录都要用的读取 `repository.ts`，库存品规格，写入共用的权限和版本核对；`stock/` 放库存品和成品批次。根目录放完整视图、写入入口、服务、路由和登记；`assistant/` 放交给助手的订货单工具，交给数据管理的记录适配 `admin-records.ts` 在最上一层，`sockets/` 放插座',
     layers: [
       { name: '结构登记', paths: ['modules/operations/schema/', 'modules/operations/server/sockets/'] },
       { name: '账和读', paths: ['modules/operations/server/ledger/', 'modules/operations/server/registry.ts'] },
@@ -59,6 +59,7 @@ export const modules: ModuleRule[] = [
       { name: '完整视图和写入', paths: ['modules/operations/server/stock-views.ts', 'modules/operations/server/stock-entries.ts'] },
       { name: '服务和路由', paths: ['modules/operations/server/router.ts', 'modules/operations/server/deletion.ts', 'modules/operations/server/sales-hooks.ts', 'modules/operations/server/service.ts', 'modules/operations/server/core-hooks.ts'] },
       { name: '交给助手的工具', paths: ['modules/operations/server/assistant/'] },
+      { name: '交给数据管理的记录适配', paths: ['modules/operations/server/admin-records.ts'] },
     ],
   },
   {
@@ -66,7 +67,7 @@ export const modules: ModuleRule[] = [
     paths: ['modules/flow/server/', 'modules/flow/schema/'],
     allow: ['基础', '删除归档', '客户产品订单', '采购库存', '共用-基础', '共用-客户产品订单', '共用-采购库存', '共用-单据流转'],
     what: '到货、生产任务、完工、送货、采购退货、排程、订单状态和已发数量的派生、管理员改数据的连带；给采购库存登记单据事实与连带；地址 `/flow`；单据轻量只读 `document-lookups.ts`',
-    layerNote: '`documents/` 放单据的存取、读、关联。`rules/` 放核对、预览、确认、撤销、订单进度、管理员连带和 `FlowService`；按种类的核对 `FlowService` 要用，也放这里。`correction/` 放三种更正和编辑说明。根目录放路由、删除登记、客户产品订单与采购库存钩子登记和跨种类的仓库台账 `daily.ts`；`assistant/` 放交给助手的工具，`sockets/` 放插座',
+    layerNote: '`documents/` 放单据的存取、读、关联。`rules/` 放核对、预览、确认、撤销、订单进度、管理员连带和 `FlowService`；按种类的核对 `FlowService` 要用，也放这里。`correction/` 放三种更正和编辑说明。根目录放路由、删除登记、客户产品订单与采购库存钩子登记和跨种类的仓库台账 `daily.ts`；`assistant/` 放交给助手的工具，交给数据管理的记录适配 `admin-records.ts` 在最上一层，`sockets/` 放插座',
     layers: [
       { name: '结构登记', paths: ['modules/flow/schema/', 'modules/flow/server/sockets/'] },
       { name: '单据存取', paths: ['modules/flow/server/documents/'] },
@@ -75,6 +76,7 @@ export const modules: ModuleRule[] = [
       { name: '更正', paths: ['modules/flow/server/correction/'] },
       { name: '路由和台账', paths: ['modules/flow/server/daily.ts', 'modules/flow/server/deletion.ts', 'modules/flow/server/sales-hooks.ts', 'modules/flow/server/router.ts', 'modules/flow/server/operations-hooks.ts', 'modules/flow/server/core-hooks.ts'] },
       { name: '交给助手的工具', paths: ['modules/flow/server/assistant/'] },
+      { name: '交给数据管理的记录适配', paths: ['modules/flow/server/admin-records.ts'] },
     ],
   },
   { name: '业务总览', paths: ['modules/overview/server/'], allow: ['基础', '删除归档', '客户产品订单', '采购库存', '单据流转', '共用-基础', '共用-客户产品订单', '共用-采购库存', '共用-单据流转', '共用-业务总览'],
@@ -186,7 +188,7 @@ export const moduleChecks: { file: string; blocks: string }[] = [
   { file: 'tests/checks/module-api-owners.test.ts', blocks: '前端只请求能用的模块的地址；地址前缀归属 `apiOwners`（取现在的主人）' },
   { file: 'tests/checks/module-table-owners.test.ts', blocks: '表只由主人写，表的主人 `tableOwners`、`tablePrefixOwners`（取现在的主人）' },
   { file: 'tests/checks/css-modules.test.ts', blocks: '样式只用本模块和能用的模块的类名、本层和下层的' },
-  { file: 'tests/checks/module-narrow-refs.test.ts', blocks: '财务经 `financeFacts` 取得业务数据和口径。按符号来源查生产代码中的受限写入口，只允许登记位置直接调用。产品底层保存只由新建、更新产品函数调用，更新经 `saveUpdatedProduct` 同步成品库存。厂区替换只由新建、更新客户函数调用，更新经 `saveUpdatedCustomer` 核对待送货单。订单状态写回和合计重算只由 `modules/flow/server/rules/order-progress.ts` 调用。订货批次的来源导出钩子只由单据导出登记' },
+  { file: 'tests/checks/module-narrow-refs.test.ts', blocks: '财务经 `financeFacts` 取得业务数据和口径。按符号来源查生产代码中的受限写入口，只允许登记位置直接调用。产品底层保存只由新建、更新产品函数调用，更新经 `saveUpdatedProduct` 同步成品库存。厂区替换只由新建、更新客户函数调用，更新经 `saveUpdatedCustomer` 核对待送货单。订单状态写回和合计重算只由 `modules/flow/server/rules/order-progress.ts` 调用。订货批次的来源导出钩子只由单据导出登记，采购库存的单据钩子只由 `modules/flow/server/operations-hooks.ts` 登记。单据流转只经库存窗口 `modules/flow/server/documents/stock-window.ts` 用采购库存的服务端' },
   { file: 'tests/checks/module-test-entries.test.ts', blocks: '测试只经入口引模块' },
   { file: 'tests/checks/module-names.test.ts', blocks: '登记用的模块名和模块表一致' },
   { file: 'tests/checks/module-final-map.test.ts', blocks: '终态登记自己对得上：只往下用、没有循环、每张表和每个地址前缀一个主人、每个文件都落进终态的模块' },

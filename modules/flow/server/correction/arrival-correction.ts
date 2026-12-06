@@ -3,14 +3,12 @@ import { AppError, audit } from '../../../core/server/index.js';
 import { arrivalCorrectionExtraSchema, correctionCommit, flowDocNames } from '../../shared/index.js';
 import { arrivalCorrectionPreviewSchema } from '../../shared/flow-correction.js';
 import { type PurchaseView } from '../../../operations/shared/index.js';
-import { stockLedger } from '../../../operations/server/index.js';
 import { arrivalCorrectionPlan, arrivalStocked, type ArrivalPlan, type CorrectionInput } from './arrival-correction-plan.js';
 import { commitInput, type CorrectionContext, type CorrectionKind } from '../rules/correction-movements.js';
 import { newItemOf } from '../documents/base.js';
 import { arrivalPurchaseIds, receiptEvents, syncReceivedUnits } from '../rules/receipt-events.js';
 import { saveReceiptKey } from '../documents/refs.js';
-
-const { setPurchaseLineStock, touchOrderBatch, touchPurchases } = stockLedger;
+import { setPurchaseLineStock, stockReads, touchOrderBatch, touchPurchases } from '../documents/stock-window.js';
 
 /*
  * 更正到货单（更正的核心在 correction.ts，方案在 arrival-correction-plan.ts）：这里是到货自己的部分。
@@ -48,7 +46,7 @@ function syncPurchases(ctx: Context) {
 /** 读回核验：采购单的已到货要和预览说的一样，不一样整笔撤回；返回读回的采购单 */
 function verifiedPurchases(ctx: Context) {
   const { purchaseImpact } = ctx.plan.data,
-    purchases = ctx.flow.ops.views.purchases(true, purchaseImpact.map((p) => p.id));
+    purchases = stockReads(ctx.flow.store).views.purchases(true, purchaseImpact.map((p) => p.id));
   for (const p of purchaseImpact) {
     const saved = purchases.find((row) => row.id === p.id);
     if (!saved || saved.arrivalProgress !== p.arrivalProgress || p.lines.some((l) => saved.lines.find((sl) => sl.id === l.lineId)?.receivedQuantity !== l.after))
@@ -77,7 +75,7 @@ function finish(ctx: Context) {
   const purchases = verifiedPurchases(ctx);
   const stockImpact = plan.stockImpact,
     stockIds = [...plan.changes, ...stockImpact].flatMap((s) => (s.stockId ? [s.stockId] : [])),
-    stock = flow.ops.views.items(true, stockIds);
+    stock = stockReads(flow.store).views.items(true, stockIds);
   const summary =
     (corrections.length ? corrections.map((l) => correctionText(l, purchases)).join('；') : '到货数量没有变，已按更正后的内容另出一张到货单') +
     '。' +

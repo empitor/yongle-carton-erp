@@ -1,13 +1,12 @@
 // 库存流水的查询（modules/operations/server/ledger/movements.ts、router.ts 的流水列表，modules/overview/server/dashboard.ts 的最近流水）：
 // 关键词查名称、算出来的规格、材质、备注（不分大小写）、采购单号；日期范围、分页、计数、汇总；接口的统计带上有匹配流水的库存品。
 // 期望值都按下面的虚构数据手算写死。内存库、虚构数据。
-import { OperationsService } from '../../modules/operations/server/index.js';
+import { operationsForFlow, OperationsService } from '../../modules/operations/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { createApp } from '../../server/app.js';
-import { stockLedger } from '../../modules/operations/server/index.js';
 import { movementRow } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { buildDashboard } from '../../modules/overview/tests/overview-reads-fixture.js';
@@ -15,6 +14,9 @@ import type { MovementFilters } from '../../modules/operations/shared/index.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { listen, testProblems } from '../support/http-fixture.js';
 import { receiveLines } from '../support/receive-fixture.js';
+
+/** 写流水、版本号的插座成员（operationsForFlow.ledger） */
+const stockLedger = operationsForFlow.ledger;
 
 const actor = pageActor({ id: 'movement-search', name: '虚构仓管', permissions: ['business:edit'] });
 

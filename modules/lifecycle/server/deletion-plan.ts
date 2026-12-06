@@ -2,14 +2,14 @@ import { z } from 'zod';
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { type Store } from '../../core/server/index.js';
 import { AppError, many, previewDigest } from '../../core/server/index.js';
-import { deletionMirror, deletionOps, deletionPlanners, requireDeletionTables, requireRecordDeletionHook } from '../../core/server/index.js';
 import type { DeletionGraph, DeletionRow as Row } from '../../core/server/index.js';
 import { deletionBusiness } from '../shared/deletion-business.js';
 import { impactList, inventoryFigures, type RelatedFields } from './deletion-impact.js';
 import { inventoryDeletion } from './inventory-deletion.js';
+import { deletionMirror, deletionPlanners, registeredDeletion, requireDeletionTables, requireRecordDeletionHook } from './registered-deletion.js';
 
 /*
- * 删除范围（删除引擎的规划部分，只读）：选了哪些记录，按数据库外键和各模块登记的删除规则（modules/core/server/records/deletion-rules.ts）
+ * 删除范围（删除引擎的规划部分，只读）：选了哪些记录，按数据库外键和各模块登记的删除规则（registered-deletion.ts 按登记读）
  * 算出连带删哪些行、解除哪些引用，带影响清单和范围摘要。真删在 database-maintenance.ts。
  */
 
@@ -65,7 +65,7 @@ function referencedValue(row: Row, table: string, column: string) {
 
 /** 规划的过程：读过的整表、标成要删的行、要改的值、单据 JSON 里解除的是哪种关联；只标记，不写库 */
 function planState(db: DatabaseSync, policy: Selection['inventoryPolicy']) {
-  const rows = perTable((t) => deletionOps.readPlan(db, t));
+  const rows = perTable((t) => registeredDeletion.readPlan(db, t));
   const removed = new Map<string, Set<number>>(),
     patches = new Map<string, Map<number, DeletionValues>>(),
     relatedFields: RelatedFields = new Map();
@@ -181,7 +181,7 @@ function selectedRows(db: DatabaseSync, table: string, selection: Selection) {
   if (new Set(selection.items.map((r) => r.id)).size !== selection.items.length)
     throw new AppError('重复选择记录。');
   return selection.items.map((item) => {
-    const r = deletionOps.readSelected(db, table, item.id, selection.module);
+    const r = registeredDeletion.readSelected(db, table, item.id, selection.module);
     if (!r || r.version !== item.version)
       throw new AppError('记录不存在或版本已改变，请刷新。', 409);
     return r;
@@ -194,10 +194,10 @@ function independentImpact(table: string, selection: Selection, deletions: Delet
   return (
     deletions.some(
       ({ table: t, row: r }) =>
-        !!deletionOps.recordPolicy(t) && (t !== table || !selection.items.some((i) => i.id === r.id)),
+        !!registeredDeletion.recordPolicy(t) && (t !== table || !selection.items.some((i) => i.id === r.id)),
     ) ||
     updated > 0 ||
-    deletions.some((r) => deletionOps.independentImpact(r.table))
+    deletions.some((r) => registeredDeletion.independentImpact(r.table))
   );
 }
 
@@ -216,7 +216,7 @@ export function planDeletion(store: Store, raw: unknown) {
   // 预览时核对主人登记的删改方法，以及它要求的删前配合。
   requireDeletionTables(new Set([...deletions, ...updates].map((r) => r.table)));
   for (const deletedTable of new Set(deletions.map((r) => r.table)))
-    if (deletionOps.recordPolicy(deletedTable) === 'requires-hook') requireRecordDeletionHook(deletedTable);
+    if (registeredDeletion.recordPolicy(deletedTable) === 'requires-hook') requireRecordDeletionHook(deletedTable);
   const impact = impactList(state.g, deletions, updates, state.relatedFields);
   const digest = previewDigest({
     selection,

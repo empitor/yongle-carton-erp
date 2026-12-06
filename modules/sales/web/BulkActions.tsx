@@ -1,5 +1,6 @@
 import { deliverableOrder } from '../shared/index.js';
-import { type BulkPlanner, BusinessSlots } from '../../core/web/index';
+import type { BulkPlanner } from '../../core/web/index';
+import { SalesSlot } from './slots';
 import { newOrderFrom } from './launch';
 import type { RecordRowOf } from './record-rows';
 const notArchived = (row: { archived?: boolean }) => !row.archived;
@@ -18,11 +19,11 @@ export const orderBulk: BulkPlanner<RecordRowOf['orders'], SalesDialog> = (rows,
     more: [{ label: '安排订料', disabled: !live.length, onClick: () => open('purchase') }],
     dialog: (d, e) =>
       d === 'task' ? (
-        <BusinessSlots.TaskPlan orderIds={ids} {...e} />
+        <SalesSlot.TaskPlan orderIds={ids} {...e} />
       ) : d === 'delivery' ? (
-        <BusinessSlots.DeliveryPlan orderIds={ids} {...e} />
+        <SalesSlot.DeliveryPlan orderIds={ids} {...e} />
       ) : d === 'purchase' ? (
-        <BusinessSlots.PurchaseLaunch orderIds={ids} {...e} />
+        <SalesSlot.PurchaseLaunch orderIds={ids} {...e} />
       ) : null,
   };
 };
@@ -39,6 +40,6 @@ export const productBulk: BulkPlanner<RecordRowOf['products'], SalesDialog> = (r
       onClick: () => newOrderFrom({ productIds: live.map((r) => r.id) }),
     },
     more: [],
-    dialog: (d, e) => (d === 'product-task' ? <BusinessSlots.TaskPlan products={live} {...e} /> : null),
+    dialog: (d, e) => (d === 'product-task' ? <SalesSlot.TaskPlan products={live} {...e} /> : null),
   };
 };

@@ -1,10 +1,9 @@
 import { rows } from '../../schema/rows.js';
 import { flowStatus } from '../../shared/index.js';
 import { many, type Store } from '../../../core/server/index.js';
-import type { operationsRegistry } from '../../../operations/server/index.js';
+import type { ProductionFacts } from './stock-window.js';
 import { storedContent } from './read.js';
 
-type ProductionFacts = Parameters<typeof operationsRegistry.registerFlow>[0]['productionFacts'];
 type ProductionFact = ReturnType<ProductionFacts> extends ReadonlyMap<string, infer Fact> ? Fact : never;
 
 /** 只读这些完工单所挂的生产任务，一次查齐。 */

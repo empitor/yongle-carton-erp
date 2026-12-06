@@ -3,8 +3,8 @@
  * 一条识别失败记录（recognition_failures.document）。repository.ts 写入前按它认一遍，读出来用 parseStoredJson 按它校验。
  */
 import { z } from 'zod';
+import { aiProgressSchema } from '../../ai/shared/index.js';
 import {
-  aiProgressSchema,
   mappingSchema,
   orderDraftSchema,
   recognitionModes,

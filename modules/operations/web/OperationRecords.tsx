@@ -7,6 +7,10 @@ import { purchaseHead, stockHead, PurchaseCells, StockCells } from './record-col
 import RecordPanel from './RecordPanel';
 import { readPurchase, readStockItem } from './record-api';
 import type { RecordRowOf } from './record-rows';
+import { OperationsSlot } from './slots';
+
+/** 列表里开的窗：修改历史、永久删除，采购单详情里更正到货单 */
+const dialogs = { history: OperationsSlot.RecordContext, remove: OperationsSlot.DeleteRecords, correct: OperationsSlot.ArrivalCorrection };
 
 type Entity = keyof RecordRowOf;
 const definitions: { [K in Entity]: RecordListDefinition<RecordRowOf[K], OperationsDialog> } = {
@@ -23,5 +27,5 @@ export default function OperationRecords<K extends Entity>({ entity, ...props }:
   function useFamily(rows: RecordRowOf[K][], sorted: RecordRowOf[K][]) {
     return salesParts.useRecordFamily(entity, rows, sorted);
   }
-  return <RecordKit.BusinessRecords {...props} entity={entity} definition={definitions[entity]} useFamily={useFamily} useLifecycle={lifecycleParts.useRecordLifecycle} />;
+  return <RecordKit.BusinessRecords {...props} entity={entity} definition={definitions[entity]} dialogs={dialogs} useFamily={useFamily} useLifecycle={lifecycleParts.useRecordLifecycle} />;
 }

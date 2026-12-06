@@ -8,5 +8,5 @@ export type { DocumentFieldId } from './document-fields.js';
 export { draftText, packInfo, printedInfoName, spacedTitle, splitFields, templateInfoFields, totalLine, totalParts } from './document-layout.js';
 export { defaultTemplateColumns, documentColumns, documentKinds, documentPapers, requiredColumns, templateCopyLabels, templateHeaderText, templatePaper, templateSchema, templateSettingsSchema } from './document-templates.js';
 export type { DocumentColumn, DocumentKind, DocumentPaper, DocumentTemplate, DocumentTemplateState } from './document-templates.js';
-export { exportOptionsSchema, templateSnapshotSchema } from './export-record.js';
-export type { DocumentExport, DocumentExportStatus, ExportOptions } from './export-record.js';
+export { exportedFile, exportOptionsSchema, templateSnapshotSchema } from './export-record.js';
+export type { DocumentExport, DocumentExportStatus } from './export-record.js';

@@ -2,7 +2,7 @@
 // chat/ 下各阶段都只引这个文件，不引 manager.ts：AssistantManager 本身就满足 ChatServices，由它把自己传进来。
 // 对话层只做四件事：把话和工具发给模型、执行它调的工具、把结果原样还给它、把它的回答原样给人。
 // 服务器不猜用户的意思，不按字眼放行或拦截，不改写模型的回答；安全靠权限、写入一律出确认卡片、联网网址限制、步数上限。
-import type { Actor, Store, toolKit } from '../../../core/server/index.js';
+import type { Actor, Store } from '../../../core/server/index.js';
 import type { AiSettings, ChatTool, PromptPresets, ToolChatMessage } from '../../../ai/server/index.js';
 import type { DeepSeekThinking } from '../../../ai/shared/index.js';
 import type { AssistantAttachment } from '../../shared/index.js';
@@ -16,7 +16,7 @@ import type { AssistantExtraTools } from '../extra-tools.js';
 import type { AssistantConversations } from '../conversation.js';
 import type { AssistantPreviews } from '../previews.js';
 import type { AssistantPageBridge } from '../page-bridge.js';
-import type { ToolServices } from '../tools/context.js';
+import type { ChatEmit, ToolServices, WorkflowToolContext } from '../tools/context.js';
 import type { ChatInput } from './input.js';
 import type { UploadedFiles } from './model-attachments.js';
 import type { AgentConfig } from './agent-config.js';
@@ -67,7 +67,7 @@ export type ChatRun = {
   readonly id: string;
   readonly actor: Actor;
   readonly binding: string;
-  readonly emit: (event: string, data: unknown) => void;
+  readonly emit: ChatEmit;
   /** proxy：从公网域名进来。只能在服务器本机做的操作（一键清空）生成方案时就说明。 */
   readonly options: { proxy?: boolean };
   readonly input: ChatInput;
@@ -80,7 +80,7 @@ export type ChatRun = {
   /** 核对没有被停止、登录身份和权限没变，返回当前身份。 */
   readonly check: () => Actor;
   /** 流程类工具（识别、导出、唛头、收件箱……）要的这一轮的上下文 */
-  readonly workflow: toolKit.ToolConversation;
+  readonly workflow: WorkflowToolContext['conversation'];
   /** 发给模型的对话；各阶段往里追加，压缩是原地换掉前面一段。 */
   readonly messages: ToolChatMessage[];
   readonly turn: TurnState;
