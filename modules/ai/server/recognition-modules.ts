@@ -1,12 +1,11 @@
 import { join } from 'node:path';
-import type { PromptApi, PromptModuleId, PromptPreset } from '../shared/index.js';
+import type { PromptModuleId } from '../shared/index.js';
 import { AppError, type registerRecordKinds } from '../../core/server/index.js';
 import { PromptPresetManager } from './prompt-presets.js';
 import { registerPromptStore } from '../schema/prompts.js';
+import type { PromptModuleDefinition, PromptModuleRegistration as Registration } from './sockets/ai-prompt-modules.js';
 
 type ModuleName = Parameters<typeof registerRecordKinds>[0];
-type PromptModuleDefinition = PromptApi['GET /ai/prompt-modules']['response'][number] & { storageFile: string };
-type Registration = { definition: PromptModuleDefinition; defaultPreset: () => PromptPreset };
 
 export const promptModulesMount = '/ai/prompt-modules';
 const modules = new Map<PromptModuleId, { owner: ModuleName } & Registration>();

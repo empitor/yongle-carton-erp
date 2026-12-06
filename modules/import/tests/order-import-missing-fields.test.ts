@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../../core/server/index.js';
 import { startHttp } from '../../../tests/support/http-fixture.js';
-import { ImportExecutionService } from '../server/index.js';
+import { ImportExecutionService } from '../server/import-execution.js';
 import { projectOrder, standardOrderDraft } from '../server/standard-order.js';
 import { z } from 'zod';
 import { evaluateDraft } from '../shared/index.js';

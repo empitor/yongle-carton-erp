@@ -2,8 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'node:path';
 import { defaultDbPath, registerVersionedSqlite } from '../../core/server/index.js';
 
-const defaultPromptSettingsDirectory = () => join(dirname(defaultDbPath), 'ai-prompts');
-export const defaultPromptSettingsPath = () => join(defaultPromptSettingsDirectory(), 'presets.sqlite');
+export const defaultPromptSettingsDirectory = () => join(dirname(defaultDbPath), 'ai-prompts');
 /**
  * 提示词库（ai-prompts 下每个模块一个文件）：prompt_settings 一行 JSON，用 PRAGMA user_version 记结构版本。
  * 基线是 0.9.0 的第 2 版：比它旧的（0.8.4 留下的）打开时删掉、按当前默认重建；以后改结构在 steps 加一步，改过的提示词留着；

@@ -3,13 +3,25 @@ import './deletion.js';
 import './rehearsal-observation.js';
 import { inboxCard } from './inbox-card.js';
 import { inboxExcerpt, inboxTools } from './inbox-tools.js';
+import { defaultBotSettingsPath } from '../schema/bots.js';
+import { inboxBots, type BotManager } from './bots/manager.js';
+import { BotSettings } from './bots/settings.js';
+import { purgeOldInbox } from './retention.js';
+import { inboxRouter } from './router.js';
+import type { InboxForApp } from './sockets/inbox-for-app.js';
 import type { InboxForAssistant } from './sockets/inbox-for-assistant.js';
-export { inboxRouter } from './router.js';
 export { InboxService } from './service.js';
-export { purgeOldInbox } from './retention.js';
 export { inboxBots } from './bots/manager.js';
-export type { BotManager } from './bots/manager.js';
 export { BotSettings } from './bots/settings.js';
-export { defaultBotSettingsPath } from '../schema/bots.js';
 /** 给助手用的（插座 sockets/inbox-for-assistant.ts）：收件箱的四条工具（inbox.*）、卡片上的收件、收件文字截给卡片的那一段 */
 export const inboxForAssistant: InboxForAssistant = { tools: inboxTools, cards: [inboxCard], excerpt: inboxExcerpt };
+/** 交给装配的（插座 sockets/inbox-for-app.ts）：收件箱的地址、机器人的设置库和连接、每日清理旧收件 */
+export const inboxForApp: InboxForApp<{ botSettings: BotSettings; bots: BotManager }> = {
+  router: inboxRouter,
+  bots: {
+    defaultSettingsPath: defaultBotSettingsPath,
+    openSettings: (file) => new BotSettings(file),
+    connect: (store, settings) => inboxBots(store, settings),
+  },
+  purgeOld: (store) => purgeOldInbox(store),
+};

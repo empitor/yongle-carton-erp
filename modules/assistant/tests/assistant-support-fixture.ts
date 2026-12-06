@@ -13,7 +13,7 @@ import { AssistantTools } from '../server/tools.js';
 import type { ToolContext, ToolServices } from '../server/tools/context.js';
 import type { SystemDeps } from '../server/tools/system.js';
 import { assistantDefaultPreset } from '../server/default-prompt.js';
-import { ImportExecutionService, ReceiptAi } from '../../import/server/index.js';
+import { importForApp } from '../../import/server/index.js';
 import { defaultPromptPreset, supplierDefaultPreset } from '../../import/tests/import-support-fixture.js';
 import { testImports } from '../../../tests/support/order-import-fixture.js';
 import type { AgentOptions } from '../server/chat/agent-config.js';
@@ -51,7 +51,7 @@ export function toolServices(store: Store, over: Partial<ToolServices> = {}): To
     deployment: null,
     registry: { view: () => ({ tools: [] }) },
     imports,
-    execution: new ImportExecutionService(store, imports),
+    execution: importForApp.execution(store, imports),
     receiptAi: imports.options.receiptAi,
     orderTasks: { running: new Set() },
     fromInbox: inboxForImport({ accounts, imports }),
@@ -93,7 +93,7 @@ export function promptTable(given: Partial<Record<PromptModuleId, PromptPresetMa
  */
 export function assistantDeps(store: Store, ai: AiSettingsManager, over: Partial<AssistantDeps> = {}) {
   const prompts = over.prompts ?? promptTable();
-  const receiptAi = over.receiptAi ?? new ReceiptAi(store, ai, prompts['supplier-delivery']);
+  const receiptAi = over.receiptAi ?? importForApp.receiptAi(store, ai, prompts['supplier-delivery']);
   const imports =
     over.imports ?? testImports({ store, directory: unusedDir(), settings: ai, promptPresets: prompts['sales-order'], receiptAi, database: ':memory:' });
   const { registry: _registry, orderTasks: _tasks, fromInbox: _inbox, ...services } = toolServices(store, { ai, imports });
@@ -103,7 +103,7 @@ export function assistantDeps(store: Store, ai: AiSettingsManager, over: Partial
     store,
     prompts,
     receiptAi,
-    execution: new ImportExecutionService(store, imports),
+    execution: importForApp.execution(store, imports),
     backup: { dataDir: dir, backupRoot: join(dir, 'backups') },
     toolSettingsFile: ':memory:',
     ...over,

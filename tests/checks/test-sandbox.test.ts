@@ -10,12 +10,12 @@ import {
   configDirectory,
   defaultProblemLogPath,
 } from '../../modules/core/server/index.js';
-import { defaultAccountPath } from '../../modules/accounts/server/index.js';
-import { defaultAiSettingsPath, defaultPromptSettingsPath } from '../../modules/ai/server/index.js';
-import { defaultAssistantToolsPath } from '../../modules/assistant/server/index.js';
-import { defaultWorkspaceDirectory } from '../../modules/import/server/index.js';
-import { defaultBotSettingsPath } from '../../modules/inbox/server/index.js';
-import { defaultRunLogPath } from '../../modules/system/server/index.js';
+import { accountsForApp } from '../../modules/accounts/server/index.js';
+import { aiForApp, defaultAiSettingsPath } from '../../modules/ai/server/index.js';
+import { assistantForApp } from '../../modules/assistant/server/index.js';
+import { importForApp } from '../../modules/import/server/index.js';
+import { inboxForApp } from '../../modules/inbox/server/index.js';
+import { systemForApp } from '../../modules/system/server/index.js';
 
 const inTemp = (path: string) => {
   const rel = relative(tmpdir().toLowerCase(), path.toLowerCase());
@@ -27,14 +27,14 @@ test('业务库、备份、配置目录、本机数据目录和各个配置库�
     业务库: defaultDbPath,
     备份目录: backupDirectory(),
     配置目录: configDirectory(),
-    账号库: defaultAccountPath(),
+    账号库: accountsForApp.defaultPath(),
     出错记录库: defaultProblemLogPath(),
-    运行日志: defaultRunLogPath(),
+    运行日志: systemForApp.runLog.defaultPath(),
     AI设置库: defaultAiSettingsPath(),
-    提示词库: defaultPromptSettingsPath(),
-    助手工具设置库: defaultAssistantToolsPath(),
-    识别工作区: defaultWorkspaceDirectory(),
-    机器人设置库: defaultBotSettingsPath(),
+    提示词库: aiForApp.prompts.defaultDirectory(),
+    助手工具设置库: assistantForApp.toolSettingsPath(),
+    识别工作区: importForApp.defaultDirectory(),
+    机器人设置库: inboxForApp.bots.defaultSettingsPath(),
     ...(process.platform === 'win32' ? { 本机数据目录: String(process.env.LOCALAPPDATA) } : {}),
   };
   assert.deepEqual(Object.entries(places).filter(([, path]) => !inTemp(path)), []);

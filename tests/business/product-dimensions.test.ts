@@ -1,11 +1,11 @@
 // 产品尺寸可空、厘米毫米换算，识别导入时的尺寸（缺尺寸也能导、换单位不改实际大小、未知单位不猜、cm 档案对上 mm 草稿）。
-// 识别导入走服务层（ImportExecutionService）直调，接口那一层的登录和凭证由 order-import-execute 守着。假 DeepSeek、内存库、临时目录、虚构数据。
+// 识别导入走服务层（importForApp.execution 建的正式导入服务）直调，接口那一层的登录和凭证由 order-import-execute 守着。假 DeepSeek、内存库、临时目录、虚构数据。
 import { salesWrites } from '../support/sales-writes.js';
 import { pageActor } from '../support/actor-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../../modules/core/server/index.js';
-import { ImportExecutionService } from '../../modules/import/server/index.js';
+import { importForApp } from '../../modules/import/server/index.js';
 import {
   productSchema, normalizeDimensionUnit, normalizedDimensions, salesDimensions,
 } from '../../modules/sales/shared/index.js';
@@ -43,7 +43,7 @@ async function fixture(response = analysis()) {
   const store = new Store(':memory:'),
     archive = tempDir('erp-dimension-archive-'),
     f = importWorkspace(() => response, { store, archiveDirectory: archive.dir }),
-    service = new ImportExecutionService(store, f.manager);
+    service = importForApp.execution(store, f.manager);
   let w = await f.upload(docxFixture(), '可选资料测试.docx');
   w = await f.manager.analyze(w.id, { expectedRevision: w.revision, stream: false });
   const preview = () => service.preview(w.id, { expectedRevision: f.manager.get(w.id).revision }, importer);

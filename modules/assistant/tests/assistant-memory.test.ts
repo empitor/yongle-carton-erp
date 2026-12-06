@@ -15,7 +15,7 @@ import { field } from '../server/chat/result-fields.js';
 import { Store, one, type Actor } from '../../core/server/index.js';
 import { AuthManager } from '../../accounts/server/index.js';
 import { errorMessage } from '../../core/shared/index.js';
-import { assistantRouter } from '../server/index.js';
+import { assistantRouter } from '../server/router.js';
 import { memoryLimits, type ThreadView } from '../shared/index.js';
 import { longTermMemoryMessage } from '../server/chat/long-term-memory.js';
 import { z } from 'zod';

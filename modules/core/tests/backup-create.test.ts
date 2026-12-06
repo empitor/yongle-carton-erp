@@ -91,9 +91,9 @@ test('各配置库的主人模块加载时登记了默认位置：恢复备份�
       [join(dataDir, 'ai-imports', 'workspaces.sqlite'), 'AI 识别工作区'],
       ...promptModules.map((module): [string, string] => [join(dataDir, 'ai-prompts', module.storageFile), '提示词库']),
       [ai.defaultAiSettingsPath(), 'AI 设置库'],
-      [inbox.defaultBotSettingsPath(), '机器人设置库'],
+      [inbox.inboxForApp.bots.defaultSettingsPath(), '机器人设置库'],
     ];
-    assert.equal(assistant.defaultAssistantToolsPath(), homes[1][0]);
+    assert.equal(assistant.assistantForApp.toolSettingsPath(), homes[1][0]);
     assert.ok(promptModules.length > 0, '每个提示词模块一个文件，都要认得');
     for (const [home, label] of homes) {
       const seen = checkVersionedSqlite(candidate, home);

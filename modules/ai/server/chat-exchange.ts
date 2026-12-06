@@ -3,7 +3,7 @@ import { AI_REQUEST_TIMEOUT_MS, type DeepSeekThinking } from '../shared/index.js
 import { MIB } from '../../core/shared/index.js';
 import { usageCollector } from './usage.js';
 import { AiConnectionError } from './errors.js';
-import type { AiResponseNote } from './sockets/ai-for-assistant.js';
+import type { AiResponseNote } from './sockets/ai-failure.js';
 import type { ProviderTokenUsage, RawToolCall } from './sockets/ai-chat.js';
 import { openDeepSeek, readShaped, readSse, type AiTransport, type Deadline } from './transport.js';
 import { ProtocolDiagnostics } from './protocol-diagnostics.js';

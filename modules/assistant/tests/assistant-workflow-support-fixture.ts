@@ -9,7 +9,7 @@ import { Store, type Actor, type toolKit } from '../../core/server/index.js';
 import { AssistantManager } from '../server/index.js';
 import type { AgentOptions } from '../server/chat/agent-config.js';
 import type { ImportManager } from '../../import/server/index.js';
-import { ReceiptAi, importForAssistant } from '../../import/server/index.js';
+import { importForApp, importForAssistant } from '../../import/server/index.js';
 import { conversationSlot } from '../server/conversation-slots.js';
 import type { AssistantAttachment } from '../shared/index.js';
 import { assistantDeps, eventData, promptTable } from './assistant-support-fixture.js';
@@ -144,7 +144,7 @@ async function reviewWorkspace(store: Store, imports: ImportManager, o: Reviewed
 /** 助手的全套依赖：识别导入（原件在临时目录）、到货识别、三个提示词模块，彼此用的是同一份 */
 function workflowDeps(store: Store, dir: string, settings: AiSettingsManager, receiptSettings: AiSettingsManager) {
   const prompts = promptTable();
-  const receiptAi = new ReceiptAi(store, receiptSettings, prompts['supplier-delivery']);
+  const receiptAi = importForApp.receiptAi(store, receiptSettings, prompts['supplier-delivery']);
   const imports = testImports({
     store,
     directory: join(dir, 'imports'),

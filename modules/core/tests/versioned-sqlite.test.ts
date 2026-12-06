@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { defaultAccountPath } from '../../accounts/server/index.js';
+import { accountsForApp } from '../../accounts/server/index.js';
 import { openVersionedSqlite, VersionedSqliteError, type VersionedSqliteSpec } from '../server/index.js';
 import { SNAPSHOT_DIRECTORY, stamp } from '../schema/index.js';
 import { checkVersionedSqlite, precheckVersionedSqlite } from '../server/backup/versioned-sqlite.js';
@@ -353,7 +353,7 @@ test('配置库登记表：打开过的位置、主人模块登记的默认位�
     // 主人模块加载时登记的默认位置（账号库：业务库目录下的 security/users.sqlite）也认得；只看，不建文件。
     // 登记表是全进程共用的，测试不往里加条目（算位置的规则见下一条测试）
     make('PRAGMA user_version=0');
-    const home = defaultAccountPath();
+    const home = accountsForApp.defaultPath();
     const existed = existsSync(home);
     assert.deepEqual(checkVersionedSqlite(candidate, home), { label: '账号库', version: 0, baseline: 1, latest: accountsNow(), state: 'empty' });
     assert.equal(existsSync(home), existed, '认库不建文件');

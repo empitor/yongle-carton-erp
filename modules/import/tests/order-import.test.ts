@@ -13,7 +13,7 @@ import { detectFormat } from '../server/file-store.js';
 import { evaluateDraft } from '../shared/index.js';
 import { createApp } from '../../../server/app.js';
 import { listen, testProblems } from '../../../tests/support/http-fixture.js';
-import { importRouter } from '../server/index.js';
+import { importRouter } from '../server/router.js';
 import express from 'express';
 import { Store, AppError } from '../../core/server/index.js';
 import { errorMessage } from '../../core/shared/index.js';

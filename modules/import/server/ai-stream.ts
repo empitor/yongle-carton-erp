@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { AppError, openEventStream, watchDisconnect } from '../../core/server/index.js';
-import { AiConnectionError } from '../../ai/server/index.js';
+import { aiForImport } from '../../ai/server/index.js';
 import { AI_HTTP_TIMEOUT_MS, type AiProgress } from '../../ai/shared/index.js';
 
 /**
@@ -22,7 +22,7 @@ export type AiReply<T> = {
 
 /** 给人看的失败说明：自己的错误和接口错误原样说，结构不对说 schemaText，别的说 fallback */
 export function aiFailureMessage(error: unknown, schemaText: string, fallback: string) {
-  return error instanceof AppError || error instanceof AiConnectionError
+  return error instanceof AppError || error instanceof aiForImport.ConnectionError
     ? error.message
     : error instanceof ZodError
       ? schemaText

@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { z } from 'zod';
 import { pageHref } from '../../../core/shared/index.js';
-import { ImportExecutionService, importForAssistant } from '../../server/index.js';
+import { importForApp, importForAssistant } from '../../server/index.js';
 import { arrivalAssistantFixture } from '../../../../tests/support/arrival-assistant-fixture.js';
 import { imageFixture } from '../../../../tests/support/import-fixtures.js';
 import { importer } from '../../../../tests/support/assistant-workflow-fixture.js';
@@ -138,7 +138,7 @@ test('到货识别：点名的工作区出卡片写文件名；已识别过的�
     };
     const s = talk(a.store, {
       imports: a.manager,
-      execution: new ImportExecutionService(a.store, a.manager),
+      execution: importForApp.execution(a.store, a.manager),
       receiptAi: a.ai,
       orderTasks: importForAssistant.orderTasks(),
       fromInbox: { item: unusedInbox, toImport: unusedInbox },

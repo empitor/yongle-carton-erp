@@ -8,7 +8,7 @@ import {
 } from '../shared/index.js';
 import { workspaceAnalyzeSchema } from '../shared/workspace-inputs.js';
 import type { AiProgress } from '../../ai/shared/index.js';
-import { AiConnectionError, retryBadModelOutput } from '../../ai/server/index.js';
+import { aiForImport } from '../../ai/server/index.js';
 import type { ProviderTokenUsage } from '../../ai/server/index.js';
 import { AppError } from '../../core/server/index.js';
 import { dateSchema } from '../../core/shared/index.js';
@@ -17,6 +17,7 @@ import { withSourceFile } from './source-file.js';
 import type { FailureContext } from './failure-record.js';
 import type { WorkspaceStore, WorkspaceView } from './workspace-store.js';
 import type { Workspace } from './workspace-document.js';
+const { ConnectionError: AiConnectionError, retryBadModelOutput } = aiForImport;
 
 /** 模型交回的表按表的定义校验、转成识别结果；一行能用的明细都没有就当不合格 */
 export function usableAnalysis(filled: unknown) {

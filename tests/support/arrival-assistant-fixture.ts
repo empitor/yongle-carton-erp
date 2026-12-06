@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Store } from '../../modules/core/server/index.js';
-import { ImportManager, ReceiptAi } from '../../modules/import/server/index.js';
+import { ImportManager, importForApp } from '../../modules/import/server/index.js';
 import { PromptPresetManager } from '../../modules/ai/server/index.js';
 import { defaultPromptPreset, supplierDefaultPreset } from '../../modules/import/tests/import-support-fixture.js';
 import { setSourceDocument } from '../../modules/flow/tests/flow-changes-fixture.js';
@@ -69,7 +69,7 @@ export async function arrivalAssistantFixture(realSettings?: AiSettingsManager, 
   const settings = realSettings || standInSettings(replies, requests);
   const prompts = new PromptPresetManager(':memory:', supplierDefaultPreset),
     orderPrompts = new PromptPresetManager(':memory:', defaultPromptPreset),
-    ai = new ReceiptAi(store, settings, prompts),
+    ai = importForApp.receiptAi(store, settings, prompts),
     base = businessBase(actor, store),
     { ops } = base;
   const { supplier, raw } = seedRecords(base);
