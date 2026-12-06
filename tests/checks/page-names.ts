@@ -4,16 +4,20 @@
 //
 // 放行名单：
 // - 带这三样的文件（CARRIERS）：定义处 ENGINE、FLOW_ROUTES，转出处 RELAYS。别的文件拿到这三样只能引这几份。
-// - 第 1 步，引 CARRIERS 的写法只认：import { 名字 } from（这三样不换名，别的名字随意）；只为副作用的 import '…'；import type { … }；
-//   RELAYS 里不换名的 export { 名字 } from。默认引入、import * as、export *、换名、import()、require、import x = require、类型里 import('…') 都报。
+// - 第 1 步，值进文件的写法只认：静态引入（import、export … from）和 import()，路径是字面量、不是绝对路径或 file: 地址；
+//   引 CARRIERS 的再只认 import { 名字 } from（这三样不换名，别的名字随意）、只为副作用的 import '…'、import type、
+//   RELAYS 里不换名的 export { 名字 } from。名单外的一律报：路径不是字面量的 import()、绝对路径；引 CARRIERS 的默认引入、
+//   import * as、export *、换名、import()、import x = require、类型里 import('…')；eval、Function、require、createRequire
+//   这几个名字出现就报（含换名后的 require、同名的变量和属性），本项目代码不用它们。
 // - 第 2 步，每个叫这三样的标识符（已解码转义）只许是：从 CARRIERS 引入的 import 名；RELAYS 里不换名的 export 名；
 //   pageHref(…)、flowDocHref(…) 被直接调用；定义处的函数声明名 / 引擎顶层的 pageRegistry 声明名；
 //   pageRegistry.recordHref(…)、pageRegistry.recordLink(…)；登记文件里的 pageRegistry.params 和顶层整句 pageRegistry.register(…);。
 //   同名的局部变量、参数、属性、typeof 也算，宁可报（让人换个名字）。
 // - 第 3 步，登记文件和引擎里 pageHref、flowDocHref 的调用只许在 flowDocHref 的定义里、register(…) 的实参里；每个登记文件正好一次顶层 register。
 //
-// 靠别的检查兜着的：加载目标算不出的 import()、require 由 module-boundaries.test.ts 报；import x = require 本项目 tsc 报 TS1202（这里也报）。
-// 取数用 refsOf（引了 CARRIERS 的文件都整份看），文字里出现这三样名字的也看；只为多看，不按文字丢文件。
+// 靠别的检查兜着的：globalThis['ev' + 'al']、m['create' + 'Require'] 这类拼出来的名字 tsc 报隐式 any；
+// (() => {}).constructor(…) 这类 Function 类型的值被调用 ESLint no-unsafe-call 报；import x = require 本项目 tsc 报 TS1202（这里也报）。
+// 取数用 refsOf（引了 CARRIERS、有运行时加载或加载目标算不出的文件都整份看），文字里有 LOOK 的也看；只为多看，不按文字丢文件。
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { all, refsOf, resolve, scriptKind } from './module-refs.js';
@@ -35,53 +39,77 @@ export type PageNameUse = { via: 'pageHref' | 'flowDocHref' | 'recordHref' | 're
 type Verdict = PageNameUse | 'ok' | string;
 const HOW = '：这三样只许写 import { 名字 } from 出口（不换名）';
 
-/** 要不要整份解析：文字里提到这三样；引了 CARRIERS 而不是“点名引入且没点这三样”或只引类型；写了 import x = 的 */
+/** 运行时造加载、从字符串执行代码的名字：本项目代码不用，出现就认不出（拿到的是什么查不出来） */
+const LOADERS = new Set(['eval', 'Function', 'require', 'createRequire']);
+/** 文字里有这些就整份看：三样名字、LOADERS、标识符转义（\u）、import x = */
+const LOOK = /pageHref|flowDocHref|pageRegistry|\beval\b|\bFunction\b|\brequire\b|createRequire|\\u|\bimport\s+[^\s={},]+\s*=/;
+/** 绝对路径、file: 地址：认不出是项目里哪份文件（和 module-refs.ts 同一个判法） */
+const ABSOLUTE = /^(\/|file:|[a-zA-Z]:[\\/])/;
+
+/**
+ * 要不要整份解析：文字里有 LOOK；refsOf 里有运行时加载、加载目标算不出的，或引了 CARRIERS 而不是“点名引入且没点这三样”或只引类型；
+ * 引入路径是绝对路径或 file: 地址的（refsOf 当包名不记，这里用 TypeScript 的预扫描找，路径已解码）
+ */
 function needsLook(file: string, text: string, fromDisk: boolean) {
-  if (/pageHref|flowDocHref|pageRegistry|\bimport\s+[^\s={},]+\s*=/.test(text)) return true;
+  if (LOOK.test(text) || ts.preProcessFile(text, true, true).importedFiles.some((f) => ABSOLUTE.test(f.fileName))) return true;
   return (fromDisk ? refsOf(file) : refsOf(file, text)).some(
-    (r) => r.target !== null && CARRIERS.has(r.target) && !(r.how === 'import' && (r.typeOnly || (r.names && !r.names.some(isGuarded)))),
+    (r) =>
+      r.unresolved !== undefined ||
+      r.how === 'import()' ||
+      r.how === 'require' ||
+      (r.target !== null && CARRIERS.has(r.target) && !(r.how === 'import' && (r.typeOnly || (r.names && !r.names.some(isGuarded))))),
   );
 }
 
-/** 第 1 步：引 CARRIERS 的写法 */
-function referenceProblems(file: string, sf: ts.SourceFile, at: (n: ts.Node) => string): string[] {
+/** 引入的写法（import、export … from、import =、类型里的 import('…')、import()）写的路径；不是引入回 undefined */
+function specOf(n: ts.Node): ts.Node | undefined {
+  if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) return n.moduleSpecifier;
+  if (ts.isImportEqualsDeclaration(n)) return ts.isExternalModuleReference(n.moduleReference) ? n.moduleReference.expression : undefined;
+  if (ts.isImportTypeNode(n)) return ts.isLiteralTypeNode(n.argument) ? n.argument.literal : n.argument;
+  if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword) return n.arguments.at(0) ?? n;
+  return undefined;
+}
+
+const guardedSpecifier = (el: ts.ImportSpecifier | ts.ExportSpecifier) =>
+  isGuarded(el.name.text) || (!!el.propertyName && isGuarded(el.propertyName.text));
+
+/** import 语句引 CARRIERS：只认点名引入（这三样不换名）、只为副作用、import type */
+function carrierImport(n: ts.ImportDeclaration, sf: ts.SourceFile): string[] {
+  const clause = n.importClause;
+  if (!clause || clause.phaseModifier === ts.SyntaxKind.TypeKeyword) return [];
+  const bindings = clause.namedBindings;
+  if (clause.name || !bindings || !ts.isNamedImports(bindings)) return ['默认引入、整模块引入（import * as）页面引擎的出口'];
+  return bindings.elements.filter((e) => e.propertyName && guardedSpecifier(e)).map((e) => '换名引入 ' + e.getText(sf));
+}
+
+/** 引 CARRIERS 的一处：import 照 carrierImport；export … from 只认 RELAYS 里不换名的 export { 名字 } from；别的写法都认不出 */
+function carrierForm(file: string, n: ts.Node, sf: ts.SourceFile): string[] {
+  if (ts.isImportDeclaration(n)) return carrierImport(n, sf);
+  if (!ts.isExportDeclaration(n)) return [ts.isCallExpression(n) ? '运行时加载（import()）页面引擎的出口' : "import = require、类型里的 import('…') 引页面引擎的出口"];
+  const clause = n.exportClause;
+  if (!clause || !ts.isNamedExports(clause)) return ['export * 把页面引擎的出口整个转出'];
+  return clause.elements
+    .filter((el) => guardedSpecifier(el) && (!!el.propertyName || !RELAYS.has(file)))
+    .map((el) => (el.propertyName ? '换名转出 ' : '不是登记的出口（RELAYS）却转出 ') + el.getText(sf));
+}
+
+/** 一处引入：路径要是字面量、不是绝对路径；引的是 CARRIERS 就照 carrierForm */
+function intakeForm(file: string, n: ts.Node, sf: ts.SourceFile): string[] {
+  const spec = specOf(n);
+  if (!spec) return [];
+  if (!ts.isStringLiteralLike(spec)) return ['加载的路径不是字面量（' + spec.getText(sf) + '），查不出加载的是哪份'];
+  if (ABSOLUTE.test(spec.text)) return ['引入路径写成绝对路径或 file: 地址（' + spec.text + '），查不出是哪份'];
+  const target = spec.text.startsWith('.') ? resolve(file, spec.text) : null;
+  return target && CARRIERS.has(target) ? carrierForm(file, n, sf) : [];
+}
+
+/** 第 1 步：值进文件的写法只认名单里的，名单外的（LOADERS、路径不是字面量或是绝对路径、引出口的别的写法）一律认不出 */
+function intakeProblems(file: string, sf: ts.SourceFile, at: (n: ts.Node) => string): string[] {
   const out: string[] = [];
-  const carrier = (spec: ts.Node | undefined) => {
-    const target = spec && ts.isStringLiteralLike(spec) ? resolve(file, spec.text) : null;
-    return !!target && CARRIERS.has(target);
-  };
-  const guardedSpecifier = (el: ts.ImportSpecifier | ts.ExportSpecifier) =>
-    isGuarded(el.name.text) || (!!el.propertyName && isGuarded(el.propertyName.text));
-  const importProblems = (n: ts.ImportDeclaration) => {
-    const clause = n.importClause;
-    const bindings = clause?.namedBindings;
-    if (clause?.name) out.push(at(n) + ' 默认引入页面引擎的出口，认不出' + HOW);
-    if (bindings && ts.isNamespaceImport(bindings)) out.push(at(n) + ' 整模块引入（import * as）页面引擎的出口，认不出' + HOW);
-    if (bindings && ts.isNamedImports(bindings))
-      for (const el of bindings.elements.filter((e) => e.propertyName && guardedSpecifier(e)))
-        out.push(at(el) + ' 换名引入 ' + el.getText(sf) + '，认不出' + HOW);
-  };
-  const exportProblems = (n: ts.ExportDeclaration) => {
-    const clause = n.exportClause;
-    if (!clause || !ts.isNamedExports(clause)) {
-      out.push(at(n) + ' export * 把页面引擎的出口整个转出，认不出' + HOW);
-      return;
-    }
-    for (const el of clause.elements.filter(guardedSpecifier)) {
-      if (el.propertyName) out.push(at(el) + ' 换名转出 ' + el.getText(sf) + '，认不出' + HOW);
-      else if (!RELAYS.has(file)) out.push(at(el) + ' 转出 ' + el.name.text + '：只有登记的出口（RELAYS）许转出，别的文件直接从出口引');
-    }
-  };
-  const isLoad = (n: ts.CallExpression) =>
-    n.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(n.expression) && n.expression.text === 'require');
   const visit = (n: ts.Node): void => {
-    if (ts.isImportDeclaration(n) && carrier(n.moduleSpecifier)) importProblems(n);
-    else if (ts.isExportDeclaration(n) && carrier(n.moduleSpecifier)) exportProblems(n);
-    else if (ts.isCallExpression(n) && isLoad(n) && carrier(n.arguments[0])) out.push(at(n) + ' 运行时加载（import()、require）页面引擎的出口，认不出' + HOW);
-    else if (ts.isImportEqualsDeclaration(n) && ts.isExternalModuleReference(n.moduleReference) && carrier(n.moduleReference.expression))
-      out.push(at(n) + ' import = require 页面引擎的出口，认不出' + HOW);
-    else if (ts.isImportTypeNode(n) && ts.isLiteralTypeNode(n.argument) && carrier(n.argument.literal))
-      out.push(at(n) + " 类型里写 import('…') 引页面引擎的出口，认不出" + HOW);
+    if (ts.isIdentifier(n) && LOADERS.has(n.text))
+      out.push(at(n) + ' 写法认不出：' + n.text + ' 加载或执行的是什么查不出来，本项目代码不用 eval、Function、require、createRequire（同名的变量、属性也算）');
+    else for (const p of intakeForm(file, n, sf)) out.push(at(n) + ' 写法认不出：' + p + HOW);
     ts.forEachChild(n, visit);
   };
   visit(sf);
@@ -150,7 +178,7 @@ export function judgePageNames(file: string, text?: string): { problems: string[
   if (!needsLook(file, content, text === undefined)) return { problems: [], uses: [] };
   const sf = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true, scriptKind(file));
   const at = (n: ts.Node) => file + ':' + (sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1);
-  const problems = referenceProblems(file, sf, at);
+  const problems = intakeProblems(file, sf, at);
   const uses: PageNameUse[] = [];
   const visit = (n: ts.Node): void => {
     if (ts.isIdentifier(n) && isGuarded(n.text)) {

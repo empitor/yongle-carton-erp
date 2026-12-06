@@ -1,6 +1,6 @@
-// 页面引擎三样名字的放行名单（tests/checks/page-names.ts）：全站代码零问题；69 条样例该报的报、合规的不报。
+// 页面引擎三样名字的放行名单（tests/checks/page-names.ts）：全站代码零问题；84 条样例该报的报、合规的不报。
 // 样例来自检查收口的攻击清单：ok 认得的写法；a 换名、别名；b 转出再转入；c 整模块、运行时加载；d 存进对象或数组、解构、下标；
-// e 登记的位置；f 泛型、typeof、条件类型；g 同名的假象；w 前端。原来的检查漏的 21 条（a-6、b-2~b-6、c-4~c-11、e-2、e-5、e-7、w 组）都在里面。
+// e 登记的位置；f 泛型、typeof、条件类型；g 同名的假象；w 前端。原来的检查漏的 21 条（a-6、b-2~b-6、c-4~c-11、e-2、e-5、e-7、w 组）都在里面；c-13~c-24、ok-9~ok-11 是第 1 步改成放行名单时加的（createRequire、eval、Function、路径不是字面量的 import()、绝对路径）。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { all, isServerPath, isSharedPath, isWebPath } from './module-refs.js';
@@ -36,6 +36,9 @@ const samples: Sample[] = [
   ['ok-6 注释和字符串里提到', '合规', server, "// pageHref as href、pageRegistry['register']\nexport const say = 'const reg = pageRegistry; reg.register({})';"],
   ['ok-7 只为副作用引出口', '合规', server, 'import ' + flow + ';\nexport const a = 1;'],
   ['ok-8 同一句里引别的名字换名', '合规', server, imp('pageHref, pages as table') + "export const a = pageHref('orders') + table.orders.title;"],
+  ['ok-9 import() 字面量引别的文件', '合规', web, "export const load = () => import('./Other.js');"],
+  ['ok-10 import() 字面量引包', '合规', server, "export const load = () => import('node:fs');"],
+  ['ok-11 import type 整模块只拿类型', '合规', server, 'import type * as core from ' + core + ";\nexport type H = (typeof core)['page' + 'Href'];"],
   ['a-1 换名引入', '报', server, imp('pageHref as href') + "export const a = href('orders');"],
   ['a-2 换名引入 pageRegistry', '报', web, imp('pageRegistry as reg') + 'reg.register({ a: spec });'],
   ['a-3 别的名字换成这三样', '报', server, imp('pages as pageHref') + 'export const a = pageHref;'],
@@ -63,6 +66,18 @@ const samples: Sample[] = [
   ['c-10 默认引入', '报', server, 'import core from ' + core + ';\nexport const a = core;'],
   ['c-11 路径绕一下还是出口', '报', server, "import * as core from './../../core/shared/index.js';\nexport const a = Object.values(core);"],
   ["c-12 类型里 import('…')", '报', server, 'type H = typeof import(' + core + ").pageHref;\nexport const a = 1 as unknown as H;"],
+  ['c-13 createRequire 造的 require 换名', '报', server, "import { createRequire } from 'node:module';\nconst req = createRequire(import.meta.url);\nconst c = req(" + core + ");\nexport const a = c['page' + 'Href']('orders');"],
+  ['c-14 整模块引 node:module 再点 createRequire', '报', server, "import * as m from 'node:module';\nconst req = m.createRequire(import.meta.url);\nexport const a = req(" + core + ');'],
+  ['c-15 require 存成别的名字再调', '报', server, 'const r = require;\nexport const a = r(' + core + ');'],
+  ['c-16 直接 eval 取本地绑定', '报', server, imp('pageHref') + "export const a = eval('page' + 'Href')('orders');"],
+  ['c-17 globalThis.eval 里动态引入', '报', server, 'export const a = globalThis.eval("import(\'../../core/shared/index.js\')");'],
+  ['c-18 转义写的 eval', '报', server, imp('pageHref') + "export const a = ev\\u0061l('page' + 'Href')('orders');"],
+  ['c-19 new Function 里动态引入', '报', server, 'export const a = new Function("return import(\'../../core/shared/index.js\')")();'],
+  ['c-20 require.resolve 再 import()', '报', server, 'const p = require.resolve(' + core + ");\nexport const a = async () => (await import(p))['page' + 'Href']('x');"],
+  ['c-21 import() 路径是变量（指向别的文件也报）', '报', server, "const p = './other.js';\nexport const a = () => import(p);"],
+  ['c-22 import() 模板字符串', '报', server, "export const a = async () => (await import(`../../core/shared/index.js`))['page' + 'Href']('x');"],
+  ['c-23 绝对路径整模块引入', '报', server, "import * as core from '/repo/modules/core/shared/index.js';\nexport const a = Object.values(core);"],
+  ['c-24 file: 地址 import()', '报', server, "export const a = () => import('file:///repo/modules/core/shared/index.js');"],
   ['d-1 放进对象（简写）', '报', server, imp('pageHref') + 'export const kit = { pageHref };'],
   ['d-2 放进对象（写键）', '报', server, imp('pageHref') + 'export const kit = { href: pageHref };'],
   ['d-3 放进数组', '报', server, imp('pageHref, flowDocHref') + 'export const fns = [pageHref];'],
@@ -100,8 +115,8 @@ const samples: Sample[] = [
   ['w-4 前端存成别的名字', '报', web, imp('flowDocHref', flow) + "const doc = flowDocHref;\nexport const a = doc('task', 1) + '&edit=1';"],
 ];
 
-test('放行名单的样例：该报的报、合规的不报（69 条）', () => {
-  assert.equal(samples.length, 69);
+test('放行名单的样例：该报的报、合规的不报（84 条）', () => {
+  assert.equal(samples.length, 84);
   const wrong = samples.flatMap(([id, expect, file, code]) => {
     const got = judgePageNames(file, code).problems.length ? '报' : '合规';
     return got === expect ? [] : [`${id}：该${expect}，判成${got}`];
