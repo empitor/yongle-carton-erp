@@ -4,7 +4,7 @@ import { rows } from '../schema/rows.js';
 // 样子写在 modules/assistant/shared/assistant-views.ts（ThreadView、MessageView），接口表按它查。
 import { many, parseStoredJson } from '../../core/server/index.js';
 import type { Actor, Store } from '../../core/server/index.js';
-import type { AiSettingsManager } from '../../ai/server/index.js';
+import type { AiSettings } from '../../ai/server/index.js';
 import { storedMessageSchema, type MessageView, type ThreadView } from '../shared/index.js';
 import type { AssistantConversations } from './conversation.js';
 import type { AssistantPreviews } from './previews.js';
@@ -15,7 +15,7 @@ type ThreadViewParts = {
   conversations: AssistantConversations;
   previews: AssistantPreviews;
   attachments: AssistantAttachments;
-  settings: AiSettingsManager;
+  settings: AiSettings;
   /** 会话里的识别任务（manager.ts 的 workflowView） */
   workflowView(id: string, actor: Actor): ThreadView['orderWorkflow'];
 };

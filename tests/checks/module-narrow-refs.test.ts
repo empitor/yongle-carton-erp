@@ -72,7 +72,13 @@ const memberGuards: readonly MemberGuard[] = [
   {
     name: 'registerBatchExports',
     definedIn: operationsRegistryFile,
-    reexportFrom: operationsEntry,
+    callers: [{ file: operationsEntry }],
+    how: '只经插座 operationsForDocuments.registerBatchExports（modules/operations/server/index.ts）登记，不另开转出口',
+  },
+  {
+    name: 'operationsForDocuments',
+    member: 'registerBatchExports',
+    definedIn: operationsEntry,
     callers: [{ file: batchExportHooks }],
     how: '只有 modules/documents/server/deletion.ts 登记订货批次的来源导出钩子',
   },
@@ -112,13 +118,21 @@ const memberGuards: readonly MemberGuard[] = [
     callers: [{ file: records, functions: ['createCustomer', 'updateCustomer'] }],
     how: '只在 createCustomer、updateCustomer 中换厂区，更新客户先经 saveUpdatedCustomer 核对待送货单',
   },
-  ...['setDerivedOrderStatus', 'recomputeOrderTotals'].map((name) => ({
-    name,
-    definedIn: records,
-    reexportFrom: salesEntry,
-    callers: [{ file: progress }],
-    how: '订单状态写回和合计重算由 modules/flow/server/rules/order-progress.ts 按有效单据调用',
-  })),
+  ...['setDerivedOrderStatus', 'recomputeOrderTotals'].flatMap((name) => [
+    {
+      name,
+      definedIn: records,
+      callers: [{ file: salesEntry }],
+      how: '只经插座 salesForFlow.' + name + '（modules/sales/server/index.ts）调用，不另开转出口',
+    },
+    {
+      name: 'salesForFlow',
+      member: name,
+      definedIn: salesEntry,
+      callers: [{ file: progress }],
+      how: '订单状态写回和合计重算由 modules/flow/server/rules/order-progress.ts 按有效单据调用',
+    },
+  ]),
 ];
 
 test('窄引用：财务经只读窗口用业务数据和口径', () => {
@@ -165,12 +179,15 @@ test('回归：财务走财务取数，取数走业务只读出口', () => {
 const fixtures = new Map([
   [completeBatchExport, 'export function completeExport() {}'],
   [operationsRegistryFile, 'export const operationsRegistry = { registerFlow() {} }; export function registerBatchExports() {}'],
-  [operationsEntry, "export { operationsRegistry, registerBatchExports } from './registry.js';"],
+  [operationsEntry, "import { registerBatchExports } from './registry.js';\nexport { operationsRegistry } from './registry.js';\n" +
+    'export const operationsForDocuments = { batches() {}, registerBatchExports: () => registerBatchExports() };'],
   [records, 'export function updateProduct() {} export function updateCustomer() {} ' +
     'export function setDerivedOrderStatus() {} export function recomputeOrderTotals() {} export function sales() {}'],
   [products, 'function updateProduct() {} export function saveProductRecord() { updateProduct(); }'],
   [sites, 'export function replaceCustomerSites() {}'],
-  [salesEntry, "export { sales, setDerivedOrderStatus, recomputeOrderTotals } from './records.js';"],
+  [salesEntry, "import { setDerivedOrderStatus, recomputeOrderTotals } from './records.js';\nexport { sales } from './records.js';\n" +
+    'export const salesForFlow = { products() {}, setDerivedOrderStatus: () => setDerivedOrderStatus(), ' +
+    'recomputeOrderTotals: () => recomputeOrderTotals() };'],
 ]);
 
 function inspect(changes: Record<string, string>) {
@@ -226,7 +243,7 @@ test('回归：受限写入口不能改名或整包转出口', () => {
   assertBlocked(salesEntry, "export import raw = require('./records.js');", 'updateProduct');
   assertBlocked(saves, "import { updateProduct as write } from './records.js'; export { write as byName };", 'updateProduct');
   assertBlocked('modules/sales/server/other.ts', "export { saveProductRecord as save } from './products.js';", 'saveProductRecord');
-  assertBlocked('modules/flow/server/other.ts', "export * from '../../sales/server/index.js';", 'setDerivedOrderStatus');
+  assertBlocked('modules/flow/server/other.ts', "export * from '../../sales/server/index.js';", 'salesForFlow.setDerivedOrderStatus');
 });
 
 test('回归：不允许用下标、解构或转存逃出调用位置，也不允许间接调用', () => {
@@ -249,12 +266,42 @@ test('回归：不允许用下标、解构或转存逃出调用位置，也不�
   }), []);
 });
 
-test('回归：订单状态和合计只允许订单进度直接调用', () => {
-  for (const name of ['setDerivedOrderStatus', 'recomputeOrderTotals']) {
-    const body = "import { " + name + " as write } from '../../../sales/server/index.js'; function refresh() { write(); }";
-    assertBlocked('modules/flow/server/rules/other.ts', body, name);
-    assert.deepEqual(inspect({ [progress]: body }), []);
+// 插座值上按成员登记守卫：别的成员哪里都能用，登记的成员只许登记的文件直接调；引用不拦，每一处用法都查。
+const salesSocket = "import { salesForFlow } from '../../../sales/server/index.js';\n";
+
+test('回归：订单状态和合计经插座 salesForFlow，只允许订单进度直接调用', () => {
+  const other = 'modules/flow/server/rules/other.ts';
+  for (const member of ['setDerivedOrderStatus', 'recomputeOrderTotals']) {
+    const guard = 'salesForFlow.' + member;
+    assert.deepEqual(inspect({ [progress]: salesSocket + 'function refresh() { salesForFlow.' + member + '(); }' }), []);
+    assert.deepEqual(inspect({ [progress]: salesSocket + 'function refresh() { (salesForFlow).' + member + '?.(); }' }), []);
+    // 别的文件直接调
+    assertBlocked(other, salesSocket + 'function refresh() { salesForFlow.' + member + '(); }', guard);
+    assertBlocked(other, salesSocket + "salesForFlow['" + member + "']();", guard);
+    assertBlocked(other, "import * as sales from '../../../sales/server/index.js';\nsales.salesForFlow." + member + '();', guard);
+    assertBlocked(other, "async function refresh() { (await import('../../../sales/server/index.js')).salesForFlow." + member + '(); }', guard);
+    // 先存再调、解构、间接调：在订单进度里也不行
+    assertBlocked(progress, salesSocket + 'const copy = salesForFlow; copy.' + member + '();', guard);
+    assertBlocked(progress, salesSocket + 'const write = salesForFlow.' + member + '; write();', guard);
+    assertBlocked(progress, salesSocket + 'const { ' + member + ': write } = salesForFlow; write();', guard);
+    assertBlocked(progress, salesSocket + 'salesForFlow.' + member + '.call(null);', guard);
+    assertBlocked(progress, salesSocket + 'salesForFlow[key]();', guard);
+    // 整个插座值交出去、换个出口转出
+    assertBlocked(other, salesSocket + 'refresh(salesForFlow);', guard);
+    assertBlocked(other, "export { salesForFlow } from '../../../sales/server/index.js';", guard);
+    // 底层函数只由插座调：不另开转出口，客户产品订单里别的文件也不直接调
+    assertBlocked(salesEntry, (fixtures.get(salesEntry) ?? '') + "\nexport { " + member + " } from './records.js';", member);
+    assertBlocked('modules/sales/server/other.ts', "import { " + member + " } from './records.js';\n" + member + '();', member);
   }
+  // 一个插座值上的两条守卫各报各的
+  const both = inspect({ [other]: salesSocket + 'const copy = salesForFlow; copy.products();' }).join('\n');
+  assert.match(both, /的 salesForFlow\.setDerivedOrderStatus：/);
+  assert.match(both, /的 salesForFlow\.recomputeOrderTotals：/);
+  // 插座别的成员哪里都能用；只取类型不算用
+  assert.deepEqual(inspect({
+    'modules/flow/server/assistant/cards.ts': salesSocket + 'salesForFlow.products();',
+    [other]: salesSocket + 'type Write = typeof salesForFlow.setDerivedOrderStatus;',
+  }), []);
   assert.ok(![...all, ...tools].some((file) => file.startsWith('tests/')), '只扫生产代码和脚本');
 });
 
@@ -292,8 +339,20 @@ test('回归：采购库存的单据钩子只允许在单据流转装配文件�
   assertBlocked(operationsHooks, named + 'registry.registerFlow.call(registry);', guard);
 });
 
-test('回归：订货批次的来源钩子由单据导出直接登记', () => {
-  const use = "import { registerBatchExports } from '../../operations/server/index.js';\nregisterBatchExports();";
-  assert.deepEqual(inspect({ [batchExportHooks]: use }), []);
-  assertBlocked(operationsHooks, use, 'registerBatchExports');
+test('回归：订货批次的来源钩子经插座 operationsForDocuments，只由单据导出直接登记', () => {
+  const guard = 'operationsForDocuments.registerBatchExports';
+  const socket = "import { operationsForDocuments } from '../../operations/server/index.js';\n";
+  const other = 'modules/documents/server/other.ts';
+  assert.deepEqual(inspect({
+    [batchExportHooks]: socket + 'operationsForDocuments.registerBatchExports();',
+    [other]: socket + 'operationsForDocuments.batches();',
+  }), []);
+  assertBlocked(other, socket + 'operationsForDocuments.registerBatchExports();', guard);
+  assertBlocked(operationsHooks, socket + 'operationsForDocuments.registerBatchExports();', guard);
+  assertBlocked(batchExportHooks, socket + 'const copy = operationsForDocuments; copy.registerBatchExports();', guard);
+  assertBlocked(batchExportHooks, socket + 'const register = operationsForDocuments.registerBatchExports; register();', guard);
+  assertBlocked(batchExportHooks, socket + 'operationsForDocuments.registerBatchExports.bind(null)();', guard);
+  // 底层函数只由插座调，不另开转出口
+  assertBlocked(operationsEntry, (fixtures.get(operationsEntry) ?? '') + "\nexport { registerBatchExports } from './registry.js';", 'registerBatchExports');
+  assertBlocked('modules/operations/server/other.ts', "import { registerBatchExports } from './registry.js';\nregisterBatchExports();", 'registerBatchExports');
 });

@@ -3,18 +3,10 @@ import { DEEPSEEK_LIMITS } from '../shared/index.js';
 import { MIB } from '../../core/shared/index.js';
 import { AiConnectionError } from './errors.js';
 import { DEEPSEEK_TIMEOUT_MS, closeAfter, openDeepSeek, readShaped, type AiTransport } from './transport.js';
+import type { WebSearchResult } from './sockets/ai-settings.js';
 
-/** DeepSeek 联网：搜索（/v1/tools/search）和读网页（/v1/tools/fetch）。结果都是外部数据，由调用方标明来源。 */
-export type WebSearchResult = {
-  title: string;
-  url: string;
-  siteName: string | null;
-  date: string | null;
-  summary: string;
-  snippet: string;
-  score: number;
-  authority: number;
-};
+// DeepSeek 联网：搜索（/v1/tools/search）和读网页（/v1/tools/fetch）。结果都是外部数据，由调用方标明来源
+// （一条搜索结果的形状在 sockets/ai-settings.ts）。
 /** 搜索结果各栏最多留多少字 */
 const HIT_CHARS = { title: 500, url: 2000, siteName: 200, date: 40, summary: 4000, snippet: 1000 };
 /** 读网页的标题、正文最多留多少字 */

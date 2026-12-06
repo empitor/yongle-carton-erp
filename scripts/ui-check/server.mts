@@ -288,7 +288,7 @@ const backupRoot = join(own, 'backups');
 mkdirSync(backupRoot);
 // 页面用的助手和正式装配（server/index.ts）一样一次给全；提示词表同一张也挂设置页，备份目录在这个实例自己的临时目录里
 const { AssistantManager } = await import('../../modules/assistant/server/index.ts');
-const promptModules = f.deps.prompts;
+const promptModules = f.promptModules;
 const assistant = new AssistantManager({
   store: f.store, ai: f.settings, prompts: promptModules, imports: f.imports, execution: f.execution, receiptAi,
   accounts: auth, loginRecords: (who, filter) => accountsForApp.loginRecords(auth, who, filter), bots, deployment: deployment ?? null, problems, runLog,

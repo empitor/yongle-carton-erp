@@ -5,11 +5,11 @@
 // （requeueInvalid，做法借鉴 deepseek-ai/chat-demo）。用户删掉的附件，回放时不再带给模型（换成一句话），传上去的那份也跟着删（remote-files.ts）。
 // 文件里的字只算数据，写入照旧要确认。
 import { z } from 'zod';
-import type { AiSettingsManager, ChatPart, ToolChatMessage } from '../../../ai/server/index.js';
+import type { AiSettings, ChatPart, ToolChatMessage } from '../../../ai/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import { HOUR_MS } from '../../../core/shared/index.js';
 import type { AssistantAttachment } from '../../shared/index.js';
-import { withSourceParts } from '../../../import/server/index.js';
+import { importForAssistant } from '../../../import/server/index.js';
 import type { ChatServices } from './run-state.js';
 
 export const IMAGE_MARK = 'erp-attachment:';
@@ -120,7 +120,7 @@ export async function uploadPending(
       return { type: 'text', text: `[附件${name ? `《${name}》` : ` ${attachmentId} `}已经删掉了，看不到了]` };
     }
     // 上传了不删（同一会话后面几轮还要引用）：只借识别导入的做法决定怎么交给模型，上传换成这个留 7 天的版本
-    const keep: Pick<AiSettingsManager, 'withUploadedFiles'> = {
+    const keep: Pick<AiSettings, 'withUploadedFiles'> = {
       async withUploadedFiles(inputs, job) {
         const parts = [];
         for (const input of inputs) {
@@ -131,7 +131,7 @@ export async function uploadPending(
         return job(parts, []);
       },
     };
-    const [[part]] = await withSourceParts(keep, [{ name: file.name, data }], async (p) => p, signal);
+    const [[part]] = await importForAssistant.withSourceParts(keep, [{ name: file.name, data }], async (p) => p, signal);
     return part;
   };
   for (const [i, m] of messages.entries()) {

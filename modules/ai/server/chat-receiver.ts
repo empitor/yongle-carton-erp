@@ -1,21 +1,11 @@
+// 收一次对话回答：拼正文、思考、工具调用，记结束原因、请求编号、标题，边收边报进度（回调的形状 ChatHandlers 在 sockets/ai-chat.ts）。
 import type { AiProgress } from '../shared/index.js';
 import { MIB } from '../../core/shared/index.js';
 import { AiConnectionError } from './errors.js';
 import type { ChatReply, ReplyChoice, ReplyPart, ToolCallChunk } from './chat-reply.js';
-import type { ProtocolDiagnostics, ProviderDiagnostic } from './protocol-diagnostics.js';
+import type { ProtocolDiagnostics } from './protocol-diagnostics.js';
 import type { usageCollector } from './usage.js';
-import type { ProviderTokenUsage, RawToolCall } from './sockets/ai-chat.js';
-
-/** 收一次对话回答：拼正文、思考、工具调用，记结束原因、请求编号、标题，边收边报进度。 */
-export type ChatHandlers = {
-  onUsage?: (usage: ProviderTokenUsage) => void;
-  onDiagnostic?: (event: ProviderDiagnostic) => void;
-  onProgress?: (event: AiProgress) => void;
-  /** 正文增量（已扣住可能是密钥开头的尾巴） */
-  onTextDelta?: (text: string) => void;
-  /** 思考内容增量（同样扣住尾巴）；只有开了思考才有 */
-  onReasoningDelta?: (text: string) => void;
-};
+import type { ChatHandlers, RawToolCall } from './sockets/ai-chat.js';
 
 export const MAX_CONTENT_CHARS = MIB;
 const MAX_REASONING_CHARS = 2 * MIB;

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { Store, ProblemLog, count, many } from '../../core/server/index.js';
 import { rows as tableRows } from '../schema/rows.js';
 import { RunLog } from '../../system/tests/system-support-fixture.js';
-import { PromptPresetManager } from '../../ai/server/index.js';
+import { PromptPresetManager } from '../../ai/tests/ai-support-fixture.js';
 import { AssistantManager, inboxForImport, type AssistantDeps } from '../server/manager.js';
 import { AssistantTools } from '../server/tools.js';
 import type { ToolContext, ToolServices } from '../server/tools/context.js';
@@ -18,7 +18,8 @@ import { defaultPromptPreset, supplierDefaultPreset } from '../../import/tests/i
 import { testImports } from '../../../tests/support/order-import-fixture.js';
 import type { AgentOptions } from '../server/chat/agent-config.js';
 import type { AgentBudgetLimits } from '../server/budget.js';
-import type { AiSettingsManager, ToolChatMessage } from '../../ai/server/index.js';
+import type { ToolChatMessage } from '../../ai/server/index.js';
+import type { AiSettingsManager } from '../../ai/tests/ai-support-fixture.js';
 import type { PlanCard, ThreadView } from '../shared/index.js';
 import type { PromptModuleId } from '../../ai/shared/index.js';
 import { fakeAiSettings, fakeKey, scriptedResult, turnFailure, type AiTransport, type FakeChat } from '../../../tests/support/fake-deepseek.js';
@@ -87,11 +88,15 @@ export function promptTable(given: Partial<Record<PromptModuleId, PromptPresetMa
   };
 }
 
+/** 换掉建助手的几样依赖：提示词模块给管理器本身（测试要关库、挂设置页地址） */
+type DepsOverride = Omit<Partial<AssistantDeps>, 'prompts'> & { prompts?: Record<PromptModuleId, PromptPresetManager> };
+
 /**
  * 建助手要的全套依赖（AssistantDeps 都必填）：业务库、AI 设置给定，三个提示词模块、到货识别、识别导入和正式导入现建在内存里，
  * 只读工具的服务见 toolServices，备份目录、工具设置库都是用到才有的；over 换掉其中几样。close() 关掉现建的。
+ * prompts 是三个提示词模块的管理器本身（挂设置页地址、关库要用；deps 里按助手要的 PromptPresets 交）。
  */
-export function assistantDeps(store: Store, ai: AiSettingsManager, over: Partial<AssistantDeps> = {}) {
+export function assistantDeps(store: Store, ai: AiSettingsManager, over: DepsOverride = {}) {
   const prompts = over.prompts ?? promptTable();
   const receiptAi = over.receiptAi ?? importForApp.receiptAi(store, ai, prompts['supplier-delivery']);
   const imports =
@@ -110,6 +115,7 @@ export function assistantDeps(store: Store, ai: AiSettingsManager, over: Partial
   };
   return {
     deps,
+    prompts,
     close() {
       if (!over.imports) imports.close();
       if (!over.prompts) for (const manager of Object.values(prompts)) manager.close();
@@ -150,7 +156,7 @@ type FixtureOptions = {
   /** 假 DeepSeek 的联网搜索、读网页这类接口怎么回（对话和联网用的是同一个 AI 设置） */
   web?: Pick<FakeToolOptions, 'search' | 'pages'>;
   /** 换掉建助手的几样依赖（见 assistantDeps），比如要测的出错记录、备份目录 */
-  deps?: Partial<AssistantDeps>;
+  deps?: DepsOverride;
 };
 /**
  * 助手夹具：假 DeepSeek（fake）按 replies 依次回答，排完了说一句默认的话；内存库、内存提示词库。
@@ -173,7 +179,7 @@ export function assistantFixture(replies: unknown[] = [], options: FixtureOption
   });
   const store = options.store ?? new Store(':memory:'),
     built = assistantDeps(store, settings, options.deps),
-    prompts = built.deps.prompts.assistant,
+    prompts = built.prompts.assistant,
     opened: AssistantManager[] = [],
     open = () => {
       const opening = new AssistantManager(built.deps, { agent: options.agent, budget: options.budget });
@@ -187,6 +193,8 @@ export function assistantFixture(replies: unknown[] = [], options: FixtureOption
     prompts,
     /** 建助手用的全套依赖（三个提示词模块的表、识别导入……） */
     deps: built.deps,
+    /** 三个提示词模块的管理器本身（挂设置页地址用；deps.prompts 是同一张表按助手要的形状给的） */
+    promptModules: built.prompts,
     fake,
     replies,
     requests,

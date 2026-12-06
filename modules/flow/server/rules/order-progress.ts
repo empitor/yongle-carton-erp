@@ -1,5 +1,5 @@
 import { rows } from '../../schema/rows.js';
-import { recomputeOrderTotals, salesReads, setDerivedOrderStatus } from '../../../sales/server/index.js';
+import { salesForFlow, salesReads } from '../../../sales/server/index.js';
 import { z } from 'zod';
 import { AppError, many } from '../../../core/server/index.js';
 import { shippedByLine } from '../documents/shipped.js';
@@ -50,7 +50,7 @@ export function updateOrders(flow: FlowCommands, ids: number[], onlyChanged = fa
           ? '待发货'
           : '已确认';
     if (onlyChanged && status === order.status) continue;
-    setDerivedOrderStatus(flow.store, id, status);
+    salesForFlow.setDerivedOrderStatus(flow.store, id, status);
   }
 }
 function confirmedTasksOf(flow: FlowCommands, orderId: number): Task[] {
@@ -125,7 +125,7 @@ export function recomputeAfterMaintenance(flow: FlowCommands, affectedOrders?: n
       409,
     );
   });
-  recomputeOrderTotals(flow.store);
+  salesForFlow.recomputeOrderTotals(flow.store);
   refreshOrderProgress(flow, affectedOrders);
 }
 /** onlyChanged：状态没变就不动订单（不加版本号）。 */

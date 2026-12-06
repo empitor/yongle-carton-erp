@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
 import { z } from 'zod';
 import { AppError, FILE_NAME_MAX, audit, requirePermission, type Store, type Actor } from '../../core/server/index.js';
-import type { AiSettingsManager, ChatMessage, PromptPresetManager } from '../../ai/server/index.js';
+import type { AiSettings, ChatMessage, PromptPresets } from '../../ai/server/index.js';
 import { aiForImport } from '../../ai/server/index.js';
 import { DEEPSEEK_MODEL, type AiProgress } from '../../ai/shared/index.js';
 import { flowReads, flowForImport } from '../../flow/server/index.js';
@@ -23,8 +23,8 @@ export class ReceiptAi {
   protected busy = new Map<string, AbortController>();
   constructor(
     readonly store: Store,
-    readonly settings: AiSettingsManager,
-    readonly prompts: PromptPresetManager,
+    readonly settings: AiSettings,
+    readonly prompts: PromptPresets,
   ) {}
   isBusy(id: string) {
     return this.busy.has(id);

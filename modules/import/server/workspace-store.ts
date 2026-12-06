@@ -14,7 +14,7 @@ import {
   workspaceRevisionSchema,
   type RecognitionMode,
 } from '../shared/index.js';
-import type { AiSettingsManager, PromptPresetManager } from '../../ai/server/index.js';
+import type { AiSettings, PromptPresets } from '../../ai/server/index.js';
 import { AppError, FILE_NAME_MAX, StoredDataError, type Store } from '../../core/server/index.js';
 import { MIB } from '../../core/shared/index.js';
 import { storeOriginal, detectFormat } from './file-store.js';
@@ -42,10 +42,10 @@ export type WorkspaceOptions = {
   directory: string;
   /** 正式导入的原件归档目录（正式导入存原件、初始化时清它）。由启动入口明确传入，不回退到程序目录。 */
   archiveDirectory: string;
-  settings: AiSettingsManager;
+  settings: AiSettings;
   database?: string;
   /** 订单识别的提示词（和设置页、助手改提示词同一个管理器，由调用方开、调用方关） */
-  promptPresets: PromptPresetManager;
+  promptPresets: PromptPresets;
   /** 业务库：导入过哪张订单、选的客户和产品还在不在、关联的到货单在不在和锁没锁 */
   store: Store;
   /** 到货识别：识别导入的到货地址用它识别；取消任务、删工作区时停掉那份到货原件正在进行的识别 */
@@ -55,7 +55,7 @@ export type WorkspaceOptions = {
 export class WorkspaceStore {
   /** 到货单在不在、锁没锁、怎么停到货识别（business-links.ts） */
   private readonly arrivals: ArrivalLinks;
-  readonly promptPresets: PromptPresetManager;
+  readonly promptPresets: PromptPresets;
   /** 下面四个只给本模块的目录操作和订单识别用 */
   readonly repo: ImportRepository;
   readonly busy = new Map<string, AbortController>();

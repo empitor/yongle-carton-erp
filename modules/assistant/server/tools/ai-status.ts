@@ -4,7 +4,7 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { canEnterSuperMode, many, requirePermission } from '../../../core/server/index.js';
-import type { AiSettingsManager } from '../../../ai/server/index.js';
+import type { AiSettings } from '../../../ai/server/index.js';
 import { BUSINESS_TIME_ZONE, DAY_MS, errorMessage } from '../../../core/shared/index.js';
 import { REASON_CHARS, type ToolContext, readTool } from './context.js';
 import { toolKit } from '../../../core/server/index.js';
@@ -59,7 +59,7 @@ function assistantUsage(store: Store) {
   return [...days].sort(([a], [b]) => b.localeCompare(a)).map(([日期, d]) => ({ 日期, ...d }));
 }
 
-async function balanceText(ai: AiSettingsManager) {
+async function balanceText(ai: AiSettings) {
   try {
     const b = await ai.balance();
     return {

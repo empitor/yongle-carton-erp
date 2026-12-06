@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { promptModules, promptPresetSchema, type PromptModuleId } from '../../ai/shared/index.js';
-import type { PromptPresetManager } from '../../ai/server/index.js';
+import type { PromptPresets } from '../../ai/server/index.js';
 import type { Actor, Store } from '../../core/server/index.js';
 import { AppError, audit, requireSuperAdminAccount, requireSuperModeFor } from '../../core/server/index.js';
 import { toolSpec, workflowTool } from './tools/context.js';
@@ -60,7 +60,7 @@ export class AssistantPromptEdit {
   /** managers：三个提示词模块各自的管理器，建助手时给（和设置页挂地址用的同一张表，server/app.ts） */
   constructor(
     private readonly store: Store,
-    private readonly managers: Record<PromptModuleId, PromptPresetManager>,
+    private readonly managers: Record<PromptModuleId, PromptPresets>,
   ) {}
   private manager(module: string) {
     const id = promptModules.find((m) => m.id === module)?.id;

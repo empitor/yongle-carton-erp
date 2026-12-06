@@ -1,9 +1,10 @@
-import { DEEPSEEK_MODEL, type DeepSeekThinking } from '../shared/index.js';
+import { DEEPSEEK_MODEL } from '../shared/index.js';
 import type { AiTransport } from './transport.js';
-import type { AssistantToolMessage, ChatMessage, ChatTool, RawToolCall, ToolChatMessage } from './sockets/ai-chat.js';
+import type {
+  ChatMessage, ChatTool, FormOptions, FormTool, ToolChatMessage, ToolChatOptions, ToolChatResult,
+} from './sockets/ai-chat.js';
 import { AiConnectionError } from './errors.js';
 import { exchangeChat, note, thinkingFields, userIdFor } from './chat-exchange.js';
-import type { ChatHandlers } from './chat-receiver.js';
 
 /**
  * 原生工具调用的对话（助手用）：请求带 tools、tool_choice 和思考档位，回复是整条助手消息
@@ -18,34 +19,8 @@ import type { ChatHandlers } from './chat-receiver.js';
  * - function.arguments 可能不是合法 JSON，也可能带没定义的参数，执行前必须校验。
  * - 对话中间不能插我们伪造的工具调用消息，可以插 system 消息。
  * - 每个工具调用都要回一条 role:'tool' 的结果（tool_call_id 对上），再请求下一次。
- * 消息、工具的形状在插座 sockets/ai-chat.ts。
+ * 消息、工具、选项和结果的形状在 sockets/ai-chat.ts。
  */
-export type ToolChatOptions = ChatHandlers & {
-  /** 默认 'high'（官方默认）；'off' 关思考 */
-  thinking?: DeepSeekThinking;
-  /** 默认 auto；none 表示这次不许调工具 */
-  toolChoice?: 'auto' | 'none';
-  /** 不给就不传 max_tokens，用官方默认；给了夹在 1000～384K（官方上限 393216） */
-  maxOutputTokens?: number;
-  /** 流式回复这么久没有新内容就断开（助手对话用，见 chat-retry.ts） */
-  idleTimeoutMs?: number;
-  /** 第一个新内容到之前最长等多久（排队时只有保活行） */
-  firstContentTimeoutMs?: number;
-  /** 默认 true */
-  stream?: boolean;
-  userKey?: string;
-  title?: boolean;
-  onTitle?: (title: string) => void;
-};
-export type ToolChatResult = {
-  /** 原样追加回 messages 的那条助手消息 */
-  assistantMessage: AssistantToolMessage;
-  /** stop：答完了；tool_calls：要调工具 */
-  finishReason: 'stop' | 'tool_calls';
-  content: string;
-  reasoning: string;
-  toolCalls: RawToolCall[];
-};
 
 const MAX_OUTPUT_TOKENS = 393_216;
 /** 识别的表不用很长的输出：默认上限 16000 */
@@ -99,7 +74,7 @@ export async function completeChatTools(
       // 既没有正文也没有工具调用：空回复，按可以重发的失败报（chat-retry.ts）
       if (!turn.content.trim() && !turn.toolCalls.length)
         throw new AiConnectionError('response', 'DeepSeek 返回了空的回复。', 502, { kind: 'empty' });
-      const assistantMessage: AssistantToolMessage = {
+      const assistantMessage: ToolChatResult['assistantMessage'] = {
         role: 'assistant',
         content: turn.content || (turn.toolCalls.length ? null : ''),
         // 开了思考就总带上这个字段（空的也带），回传时不会因为缺字段被 400
@@ -121,9 +96,6 @@ export async function completeChatTools(
   );
 }
 
-/** 识别用的“表”：一个工具，参数就是要填的栏目 */
-export type FormTool = ChatTool['function'];
-export type FormOptions = ChatHandlers & { stream?: boolean; maxOutputTokens?: number };
 /**
  * 识别“填表”：只给这一个工具、指定必须调它、不开思考（思考模式下不能指定工具），
  * 交回来的参数解析成对象原样返回，合不合格由调用方按表的 Zod 定义校验。

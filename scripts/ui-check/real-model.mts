@@ -8,7 +8,8 @@ import { uploadPurposes } from '../../modules/ai/shared/index.ts';
 import { watchUpstream, type Cuts, type FileTraffic, type Traffic } from './real-model-traffic.mts';
 import { failureOf, toolCallScenarios } from './real-tool-calls.mts';
 
-const { AiSettingsManager, aiForApp } = await import('../../modules/ai/server/index.ts');
+const { aiForApp } = await import('../../modules/ai/server/index.ts');
+const { AiSettingsManager } = await import('../../modules/ai/tests/ai-support-fixture.ts');
 const { credentialProtection } = await import('../../modules/core/server/index.ts');
 type Settings = InstanceType<typeof AiSettingsManager>;
 type Protector = typeof credentialProtection.protector;

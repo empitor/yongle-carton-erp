@@ -13,7 +13,7 @@ import { businessBase } from '../../../tests/support/business-base-fixture.js';
 
 import { startHttp } from '../../../tests/support/http-fixture.js';
 import { Store } from '../../core/server/index.js';
-import { PromptPresetManager } from '../../ai/server/index.js';
+import { PromptPresetManager } from '../../ai/tests/ai-support-fixture.js';
 import { assistantDefaultPreset } from '../server/default-prompt.js';
 import { field } from '../server/chat/result-fields.js';
 import { planCardSchema } from '../shared/index.js';

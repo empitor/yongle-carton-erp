@@ -1,4 +1,5 @@
-// 插座 salesForFlow：客户产品订单交给单据流转服务端的只读（产品、按编号读客户、按编号读带进度的订单）。
+// 插座 salesForFlow：客户产品订单交给单据流转服务端的读法（产品、按编号读客户、按编号读带进度的订单），
+// 和只给订单进度用的订单状态写回、合计重算。
 // 重写客户产品订单时靠这些测试判断插座有没有接对。全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -41,6 +42,35 @@ test('订单：按编号读，补上送货进度；没有的编号不出', () =>
     assert.equal(tracked.id, f.order.id);
     assert.equal(tracked.lines[0].shippingStatus, '未发货');
     assert.equal(salesForFlow.trackedOrders(f.store, [f.order.id + 99]).length, 0);
+  } finally {
+    f.store.close();
+  }
+});
+
+test('订单状态写回：改成给的状态，版本加一', () => {
+  const f = fixture();
+  try {
+    const [before] = salesForFlow.trackedOrders(f.store, [f.order.id]);
+    salesForFlow.setDerivedOrderStatus(f.store, f.order.id, '生产中');
+    const [after] = salesForFlow.trackedOrders(f.store, [f.order.id]);
+    assert.equal(after.status, '生产中');
+    assert.equal(after.version, before.version + 1);
+  } finally {
+    f.store.close();
+  }
+});
+
+test('合计重算：按明细算回对不上的合计，对得上的不动', () => {
+  const f = fixture();
+  try {
+    const other = f.base.order(f.customer, [f.base.line(f.product, 30)]);
+    const read = (id: number) => salesForFlow.trackedOrders(f.store, [id])[0];
+    const [right, kept] = [read(f.order.id), read(other.id)];
+    f.store.db.prepare('UPDATE orders SET total_cents=1 WHERE id=?').run(f.order.id);
+    salesForFlow.recomputeOrderTotals(f.store);
+    assert.equal(read(f.order.id).totalCents, right.totalCents);
+    assert.equal(read(f.order.id).version, right.version + 1);
+    assert.deepEqual([read(other.id).totalCents, read(other.id).version], [kept.totalCents, kept.version]);
   } finally {
     f.store.close();
   }

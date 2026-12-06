@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { pageHref, pageShortTitle, type PageId } from '../../modules/core/shared/index';
 import { flowForNavigation } from '../../modules/flow/shared/index.js';
-import { YlSpirits } from '../../modules/assistant/web/index';
+import { assistantWebForApp } from '../../modules/assistant/web/index';
 import { useIsPhone } from '../../modules/core/web/index';
 import { emit } from '../../modules/core/web/index';
 
@@ -113,7 +113,7 @@ export function MobileTabBar({
       onClick={() => emit('erp-open-assistant')}
     >
       <span>
-        <YlSpirits still />
+        <assistantWebForApp.YlSpirits still />
       </span>
       助手
     </button>

@@ -1,30 +1,11 @@
 import { z } from 'zod';
 import { DEEPSEEK_MODEL } from '../shared/index.js';
 import type { ChatReply, ReplyChoice } from './chat-reply.js';
+import type { ProviderDiagnostic } from './sockets/ai-chat.js';
 
-/** 请求的形状：只有白名单参数和计数 */
-type RequestShape = {
-  stream: boolean;
-  maxOutputTokens?: number;
-  messageCount: number;
-  roles: string[];
-  toolCount?: number;
-  toolChoice?: string;
-  fileCount: number;
-  thinking: boolean;
-  reasoningEffort?: string;
-};
-/** 回答的形状：结束原因、有没有工具调用、命中缓存的 Token 数 */
-type ResponseShape = { finishReasons?: string[]; toolCalls?: boolean; cacheHitTokens?: number };
-export type ProviderDiagnostic = {
-  stage: string;
-  attempt: number;
-  model: string;
-  request: RequestShape;
-  response?: ResponseShape;
-  errorType?: string;
-  at: string;
-};
+/** 诊断里请求、回答的形状（ProviderDiagnostic 在 sockets/ai-chat.ts） */
+type RequestShape = ProviderDiagnostic['request'];
+type ResponseShape = NonNullable<ProviderDiagnostic['response']>;
 
 const finishReasons = ['stop', 'length', 'tool_calls', 'content_filter', 'insufficient_system_resource', 'aborted'];
 const roles = ['system', 'user', 'assistant', 'tool', 'latest_reminder'];

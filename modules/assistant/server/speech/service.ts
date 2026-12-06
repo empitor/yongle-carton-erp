@@ -8,7 +8,7 @@ import { checkPcm, pcmToWav } from './wav.js';
  * 语音的两件事都交给 DeepSeek：
  * - 识别：浏览器录的 PCM 包成 WAV 发过去，拿回文字。音频只在内存里，不落盘。
  * - 朗读：一段文字发过去合成，音频边收边写给浏览器；浏览器断开就取消上游。
- * 只要传进来的对象有对应的方法就行（正式是 AiSettingsManager），测试直接传假的。
+ * 只要传进来的对象有对应的方法就行（正式是 AI 设置，AI 接入的 AiSettings），测试直接传假的。
  */
 export type SpeechToText = {
   speechToText(wav: Buffer, signal?: AbortSignal): Promise<{ text: string; durationMs: number }>;

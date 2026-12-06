@@ -3,16 +3,19 @@
  * 打开的这几样装配原样交给识别导入、到货识别和助手。实现（server/index.ts）标注这个类型；验收测试在 modules/ai/tests/sockets/。
  *
  * Own 是 AI 接入自己的两样：AI 设置（settings，close() 关库、credentialWarning() 是部署时密钥保护的提醒）和
- * 一个提示词模块的管理器（prompts，close() 关库）。插座文件不引本模块的实现，类型写成类型参数，由实现标注时填上。
+ * 一个提示词模块的管理器（prompts，close() 关库）。插座文件不引本模块的实现，类型写成类型参数，由实现标注时填上；
+ * 装配按 AiSettings（ai-settings.ts）、PromptPresets（ai-prompt-presets.ts）交给识别导入和助手，这里限定两样对得上。
  */
 import type { IncomingMessage } from 'node:http';
 import type { Actor, route } from '../../../core/server/index.js';
 import type { PromptModuleId } from '../../shared/index.js';
+import type { PromptPresets } from './ai-prompt-presets.js';
+import type { AiSettings } from './ai-settings.js';
 
 /** 挂地址的路由（基础的 route 往里写的那种） */
 type Router = Parameters<typeof route>[0];
 
-export type AiForApp<Own extends { settings: unknown; prompts: unknown }> = {
+export type AiForApp<Own extends { settings: AiSettings; prompts: PromptPresets }> = {
   settings: {
     /** AI 设置库的默认位置：配置目录下 ai/settings.sqlite */
     defaultPath: () => string;

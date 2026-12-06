@@ -1,30 +1,4 @@
 {
   "entries": [
-    {"module":"助手","file":"modules/assistant/server/chat/model-attachments.ts","line":8,"what":"用了 AI接入 的 AiSettingsManager，不是插座"},
-    {"module":"助手","file":"modules/assistant/server/chat/model-attachments.ts","line":12,"what":"用了 识别导入 的 withSourceParts，不是插座"},
-    {"module":"助手","file":"modules/assistant/server/chat/run-state.ts","line":6,"what":"用了 AI接入 的 AiSettingsManager，不是插座"},
-    {"module":"助手","file":"modules/assistant/server/chat/run-state.ts","line":6,"what":"用了 AI接入 的 PromptPresetManager，不是插座"},
-    {"module":"助手","file":"modules/assistant/server/manager.ts","line":8,"what":"用了 AI接入 的 AiSettingsManager，不是插座"},
-    {"module":"助手","file":"modules/assistant/server/manager.ts","line":8,"what":"用了 AI接入 的 PromptPresetManager，不是插座"},
-    {"module":"助手","file":"modules/assistant/server/prompt-edit.ts","line":6,"what":"用了 AI接入 的 PromptPresetManager，不是插座"},
-    {"module":"助手","file":"modules/assistant/server/thread-view.ts","line":7,"what":"用了 AI接入 的 AiSettingsManager，不是插座"},
-    {"module":"助手","file":"modules/assistant/server/tools/ai-status.ts","line":7,"what":"用了 AI接入 的 AiSettingsManager，不是插座"},
-    {"module":"助手","file":"modules/assistant/server/tools/context.ts","line":10,"what":"用了 AI接入 的 AiSettingsManager，不是插座"},
-    {"module":"助手","file":"modules/assistant/server/tools/context.ts","line":11,"what":"用了 识别导入 的 ImportManager，不是插座"},
-    {"module":"助手","file":"modules/assistant/server/tools/context.ts","line":13,"what":"用了 收件箱 的 InboxService，不是插座"},
-    {"module":"助手","file":"modules/assistant/server/tools/web.ts","line":7,"what":"用了 AI接入 的 AiSettingsManager，不是插座"},
-    {"module":"单据导出","file":"modules/documents/server/deletion.ts","line":6,"what":"用了 采购库存 的 registerBatchExports，不是插座"},
-    {"module":"单据流转","file":"modules/flow/server/rules/order-progress.ts","line":2,"what":"用了 客户产品订单 的 recomputeOrderTotals，不是插座"},
-    {"module":"单据流转","file":"modules/flow/server/rules/order-progress.ts","line":2,"what":"用了 客户产品订单 的 setDerivedOrderStatus，不是插座"},
-    {"module":"识别导入","file":"modules/import/server/receipt-ai.ts","line":5,"what":"用了 AI接入 的 AiSettingsManager，不是插座"},
-    {"module":"识别导入","file":"modules/import/server/receipt-ai.ts","line":5,"what":"用了 AI接入 的 PromptPresetManager，不是插座"},
-    {"module":"识别导入","file":"modules/import/server/source-file.ts","line":2,"what":"用了 AI接入 的 AiSettingsManager，不是插座"},
-    {"module":"识别导入","file":"modules/import/server/workspace-store.ts","line":17,"what":"用了 AI接入 的 AiSettingsManager，不是插座"},
-    {"module":"识别导入","file":"modules/import/server/workspace-store.ts","line":17,"what":"用了 AI接入 的 PromptPresetManager，不是插座"},
-    {"module":"装配","file":"src/AiSettingsHub.tsx","line":7,"what":"用了 助手 的 AssistantPlugins，不是插座"},
-    {"module":"装配","file":"src/AppTopbar.tsx","line":5,"what":"用了 助手 的 assistantDisplayName，不是插座"},
-    {"module":"装配","file":"src/AppTopbar.tsx","line":5,"what":"用了 助手 的 useAssistantTopbarEntry，不是插座"},
-    {"module":"装配","file":"src/lazy-pages.ts","line":11,"what":"用了 助手 的 GlobalAssistant，不是插座"},
-    {"module":"装配","file":"src/mobile/MobileNav.tsx","line":15,"what":"用了 助手 的 YlSpirits，不是插座"}
   ]
 }

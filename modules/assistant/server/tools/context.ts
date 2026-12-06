@@ -7,24 +7,23 @@ import type { Actor, Deployment, ProblemLog } from '../../../core/server/index.j
 import type { systemForAssistant } from '../../../system/server/index.js';
 import { toolKit } from '../../../core/server/index.js';
 import type { adminForAssistant } from '../../../admin/server/index.js';
-import type { AiSettingsManager } from '../../../ai/server/index.js';
-import { ImportManager } from '../../../import/server/index.js';
-import type { importForAssistant } from '../../../import/server/index.js';
-import { InboxService, type inboxForAssistant } from '../../../inbox/server/index.js';
+import type { AiSettings } from '../../../ai/server/index.js';
+import { importForAssistant } from '../../../import/server/index.js';
+import { inboxForAssistant } from '../../../inbox/server/index.js';
 import type { BotState } from '../../../inbox/shared/index.js';
 import type { AssistantPromptEdit } from '../prompt-edit.js';
 import type { AssistantToolRegistry } from '../tool-registry.js';
 import type { AssistantConversations } from '../conversation.js';
 import type { AssistantExtraTools } from '../extra-tools.js';
 
-/** 收件箱的导入记录读法：和页面的路由一样用识别导入的，转订单（AI）的收件也看得到建出的订单 */
-export const inboxRecords = (store: Store) => ImportManager.importRecords(store);
+/** 收件箱的导入记录读法：和页面的路由一样用识别导入的（importForAssistant），转订单（AI）的收件也看得到建出的订单 */
+export const inboxRecords = (store: Store) => importForAssistant.importRecords(store);
 /**
- * 识别导入的命令读一条收件、转进 AI 导入时用它建（收件箱的工具在收件箱模块）：带上导入记录读法；
- * 账号读法必须给，处理人的编号由 InboxService 换成名字（和 server/app.ts 给收件箱路由的是同一个账号对象）。
+ * 识别导入的命令读一条收件、转进 AI 导入时用的收件（收件箱的工具在收件箱模块，经 inboxForAssistant.items）：带上导入记录读法；
+ * 账号读法必须给，处理人的编号由收件箱换成名字（和 server/app.ts 给收件箱路由的是同一个账号对象）。
  */
 export const inboxService = (store: Store, accounts: ToolServices['accounts']) =>
-  new InboxService(store, inboxRecords(store), accounts);
+  inboxForAssistant.items(store, { records: inboxRecords(store), accounts });
 /** 失败原因、出错原因最多给几个字 */
 export const REASON_CHARS = 300;
 /** 记录模块（records.* 的 module，raw_inventory 这一套；插座 adminForAssistant 的 recordModules） */
@@ -43,7 +42,7 @@ type LoginRecords = (
  * 这一轮的模型用量（对话里才有）、正在识别的任务和转进识别导入的收件（建助手时助手自己建）。
  */
 export type ToolServices = SystemNeeds & ImportNeeds & {
-  ai: AiSettingsManager;
+  ai: AiSettings;
   accounts: { listAccounts(): { id: string; name: string; level: string; disabled: boolean }[] };
   loginRecords: LoginRecords;
   bots: { views(): { label: string; hasSecret: boolean; enabled: boolean; status: { state: BotState } }[] };

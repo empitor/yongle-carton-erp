@@ -13,7 +13,7 @@
  */
 import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 import { z } from 'zod';
-import { AiSettingsManager } from '../../modules/ai/server/index.js';
+import { AiSettingsManager } from '../../modules/ai/tests/ai-support-fixture.js';
 import type { ToolChatResult } from '../../modules/ai/server/index.js';
 export type AiTransport = NonNullable<NonNullable<ConstructorParameters<typeof AiSettingsManager>[0]>['transport']>;
 import {

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { AuthManager } from '../../modules/accounts/server/index.js';
 import { Store, readDeployment } from '../../modules/core/server/index.js';
-import { AiSettingsManager } from '../../modules/ai/server/index.js';
+import { AiSettingsManager } from '../../modules/ai/tests/ai-support-fixture.js';
 import { AssistantManager } from '../../modules/assistant/server/index.js';
 import { KEEP_SIGNED_IN_DAYS } from '../../modules/accounts/shared/index.js';
 import { DAY_MS, HOUR_MS } from '../../modules/core/shared/index.js';

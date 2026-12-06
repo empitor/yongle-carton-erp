@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bot, Menu, Plus, Search } from 'lucide-react';
 import AuthPanel from './AuthPanel';
 import { createActions } from './CommandPalette';
-import { assistantDisplayName, useAssistantTopbarEntry } from '../modules/assistant/web/index';
+import { assistantWebForApp } from '../modules/assistant/web/index';
 import { emit, MenuItem, useBackLayer } from '../modules/core/web/index';
 import { useTopbarCollapse } from './mobile/topbar-collapse';
 
@@ -24,7 +24,7 @@ export default function AppTopbar({
   openPalette: () => void;
 }) {
   // 小甬小勒的顶栏入口：收起方式选了“放到顶栏”才显示，否则用悬浮小人，两者不同时出现
-  const topbarAssistant = useAssistantTopbarEntry();
+  const topbarAssistant = assistantWebForApp.useTopbarEntry();
   const [newMenu, setNewMenu] = useState(false),
     newMenuRef = useRef<HTMLDivElement>(null),
     bar = useRef<HTMLElement>(null);
@@ -88,13 +88,13 @@ export default function AppTopbar({
         {topbarAssistant && (
           <button
             className="assistant-topbar-button"
-            aria-label={'打开' + assistantDisplayName}
+            aria-label={'打开' + assistantWebForApp.displayName}
             aria-haspopup="dialog"
-            title={assistantDisplayName + '（Ctrl+J）'}
+            title={assistantWebForApp.displayName + '（Ctrl+J）'}
             onClick={() => emit('erp-open-assistant')}
           >
             <Bot size={16} />
-            {assistantDisplayName}
+            {assistantWebForApp.displayName}
           </button>
         )}
         <AuthPanel />

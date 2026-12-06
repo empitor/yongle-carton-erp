@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { PromptPresetManager } from '../../ai/server/index.js';
+import { PromptPresetManager } from '../../ai/tests/ai-support-fixture.js';
 import { defaultPromptPreset } from '../server/default-prompts/sales-order.js';
 import { contentParts, fakeAiSettings, messageText } from '../../../tests/support/fake-deepseek.js';
 import type { ChatCall } from '../../../tests/support/fake-deepseek-wire.js';

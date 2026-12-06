@@ -11,23 +11,25 @@ import { ImportExecutionService } from './import-execution.js';
 import { ImportManager } from './manager.js';
 import { ReceiptAi } from './receipt-ai.js';
 import { receiptSourceRouter } from './receipt-router.js';
+import { withSourceParts } from './source-file.js';
 import { importRouter } from './router.js';
 import type { ImportForApp } from './sockets/import-for-app.js';
 import type { WorkspaceOptions } from './workspace-store.js';
 import type { ImportForAssistant } from './sockets/import-for-assistant.js';
 export { prepareArrivalRecognition } from './arrival-recognition.js';
 export { ImportManager } from './manager.js';
-export { withSourceParts } from './source-file.js';
 
 /**
  * 交给助手的（插座 sockets/import-for-assistant.ts）：订单导入的 11 条命令和到货识别，会话页的识别任务视图、
- * 卡片名单判断“是不是这次对话交来的”，和这个进程里正在识别的任务
+ * 卡片名单判断“是不是这次对话交来的”，这个进程里正在识别的任务，导入记录读法，原文件变成对话内容块
  */
 export const importForAssistant: ImportForAssistant<ImportOwn> = {
   tools: [...orderImportTools, arrivalTool],
   orderTasks: () => ({ running: new Set<string>() }),
   ownTask,
   taskView,
+  importRecords: (store) => ImportManager.importRecords(store),
+  withSourceParts,
 };
 
 /** 交给装配的（插座 sockets/import-for-app.ts）：建总入口、正式导入、到货识别，AI 导入和送货单原件的地址，导入记录读法 */

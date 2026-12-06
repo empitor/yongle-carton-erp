@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { Store } from '../../core/server/index.js';
 import { ReceiptAi } from '../server/receipt-ai.js';
 import { supplierDefaultPreset } from '../server/default-prompts/supplier-delivery.js';
-import { PromptPresetManager } from '../../ai/server/index.js';
+import { PromptPresetManager } from '../../ai/tests/ai-support-fixture.js';
 import { defaultPromptPreset } from '../server/default-prompts/sales-order.js';
 import { testImports } from '../../../tests/support/order-import-fixture.js';
 import { promptTable } from '../../../tests/support/assistant-fixture.js';
@@ -260,8 +260,9 @@ async function served() {
   let broken = false;
   const f = fixture(() => (broken ? replyFinish('length', JSON.stringify(analysis()).slice(0, 20)) : analysis())),
     dir = mkdtempSync(join(tmpdir(), 'erp-receipt-http-')),
-    imports = testImports({ directory: join(dir, 'imports'), archiveDirectory: join(dir, 'archive'), settings: f.settings, store: f.store, receiptAi: f.ai }),
-    h = await startHttp(f.store, { aiSettings: f.settings, imports, promptModules: promptTable({ 'sales-order': imports.promptPresets, 'supplier-delivery': f.ai.prompts }) });
+    orderPrompts = new PromptPresetManager(':memory:', defaultPromptPreset),
+    imports = testImports({ directory: join(dir, 'imports'), archiveDirectory: join(dir, 'archive'), settings: f.settings, store: f.store, receiptAi: f.ai, promptPresets: orderPrompts }),
+    h = await startHttp(f.store, { aiSettings: f.settings, imports, promptModules: promptTable({ 'sales-order': orderPrompts, 'supplier-delivery': f.prompts }) });
   const headers = (login = true) => ({
     'Content-Type': 'application/json',
     'X-ERP-Auth-Token': h.auth.csrf,
@@ -279,6 +280,7 @@ async function served() {
     async close() {
       await h.close();
       imports.close();
+      orderPrompts.close();
       f.close();
       rmSync(dir, { recursive: true, force: true });
     },

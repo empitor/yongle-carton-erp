@@ -8,8 +8,7 @@ import { publicWebUrl } from '../server/web.js';
 import { userIdFor } from '../server/chat-exchange.js';
 import { SseParser } from '../../core/shared/index.js';
 import { z } from 'zod';
-import type { ProviderTokenUsage, ToolChatMessage } from '../server/sockets/ai-chat.js';
-import type { ProviderDiagnostic } from '../server/protocol-diagnostics.js';
+import type { ProviderDiagnostic, ProviderTokenUsage, ToolChatMessage } from '../server/sockets/ai-chat.js';
 
 const user = (text: string) => [{ role: 'user' as const, content: text }];
 /** 识别“填表”用的一张虚构的表 */

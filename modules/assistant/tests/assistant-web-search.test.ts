@@ -11,7 +11,7 @@ import { allowedUrl, noteSearchResult } from '../server/chat/external-content.js
 import { field } from '../server/chat/result-fields.js';
 import type { ToolContext } from '../server/tools/context.js';
 import { type Actor, Store, type toolKit } from '../../core/server/index.js';
-import type { AiSettingsManager } from '../../ai/server/index.js';
+import type { AiSettingsManager } from '../../ai/tests/ai-support-fixture.js';
 import { assistantFixture, toolServices } from '../../../tests/support/assistant-fixture.js';
 import { fakeAiSettings, toolResultSent } from '../../../tests/support/fake-deepseek.js';
 import { readAs } from '../../../tests/support/read-result.js';

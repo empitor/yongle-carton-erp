@@ -11,7 +11,7 @@ import { imageFixture, docxFixture, xlsxFixture } from '../../../tests/support/i
 import { Store, count, currentSchemaVersion, one } from '../../core/server/index.js';
 import { AssistantManager } from '../server/index.js';
 import { assistantDefaultPreset } from '../server/default-prompt.js';
-import { PromptPresetManager } from '../../ai/server/index.js';
+import { PromptPresetManager } from '../../ai/tests/ai-support-fixture.js';
 import { startHttp } from '../../../tests/support/http-fixture.js';
 import { actor, actor as assistantActor } from '../../../tests/support/actor-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
@@ -154,7 +154,7 @@ test('附件刷新及重开数据库后完整恢复，未发送附件也保留�
   const managers: AssistantManager[] = [],
     deps: ReturnType<typeof assistantDeps>[] = [];
   const open = () => {
-    const built = assistantDeps(store, f.settings, { prompts: { ...f.deps.prompts, assistant: prompts } });
+    const built = assistantDeps(store, f.settings, { prompts: { ...f.promptModules, assistant: prompts } });
     const manager = new AssistantManager(built.deps);
     deps.push(built);
     managers.push(manager);

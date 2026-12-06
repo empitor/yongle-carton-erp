@@ -62,3 +62,12 @@ test('已在订货单里的采购单：所在订货单、成员、详情和单�
   assert.deepEqual([...sockets.batchNumbers(f.store, [id])], [[id, batch.number]]);
   assert.equal(sockets.batchNumbers(f.store, []).size, 0);
 });
+
+test('订货单来源导出：单据导出启动时已登记过（测试运行器和正式入口一样先装上单据导出），再登记报 500、不覆盖', () => {
+  const hook = () => assert.fail('重复登记覆盖了原登记');
+  assert.throws(
+    () => sockets.registerBatchExports({ link: hook, remove: hook }),
+    (error: unknown) => error instanceof Error && 'status' in error && error.status === 500 &&
+      error.message === '单据导出模块已登记订货批次的来源导出。',
+  );
+});

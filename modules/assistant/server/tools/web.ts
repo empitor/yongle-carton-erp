@@ -4,7 +4,7 @@
 // 没填密钥、网址不合规矩、接口报错时，AI 接入给的中文原因原样抛给模型。
 import { z } from 'zod';
 import { AppError, type Actor } from '../../../core/server/index.js';
-import type { AiSettingsManager } from '../../../ai/server/index.js';
+import type { AiSettings } from '../../../ai/server/index.js';
 import { DEEPSEEK_LIMITS } from '../../../ai/shared/index.js';
 import { type ToolContext, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
@@ -13,7 +13,7 @@ type ReadExtra = toolKit.ReadExtra;
 
 /** web.read 一次最多给的字数，超出的分几次接着读 */
 export const WEB_READ_CHUNK = 20000;
-type WebSearchResult = Awaited<ReturnType<AiSettingsManager['webSearch']>>[number];
+type WebSearchResult = Awaited<ReturnType<AiSettings['webSearch']>>[number];
 /** 一次搜索最多几个搜索词、合起来最多给几条、每条摘要最多几个字（Harness 的三个数）；标题最多几个字（给模型和存来源都按它） */
 export const WEB_SEARCH = { maxQueries: 10, maxResults: 10, summaryChars: 800, titleChars: 200 } as const;
 

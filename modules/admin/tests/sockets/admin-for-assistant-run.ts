@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { requireSignedIn, type Actor, type Store, type toolKit } from '../../../core/server/index.js';
-import { AiSettingsManager } from '../../../ai/server/index.js';
+import { AiSettingsManager } from '../../../ai/tests/ai-support-fixture.js';
 import { testImports } from '../../../../tests/support/order-import-fixture.js';
 import { adminForAssistant } from '../../server/index.js';
 
