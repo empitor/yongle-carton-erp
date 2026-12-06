@@ -55,7 +55,7 @@ description: 写测试、跑测试和交之前自查时照着做：点名跑哪�
    | 加页面、写地址、助手工具、按钮 | `tests/checks/feature-links.test.ts`、`tests/checks/feature-links-actions.test.ts`、`tests/checks/feature-links-senders.test.ts`、`tests/checks/feature-links-status.test.ts`、`tests/checks/feature-links-labels.test.ts` |
    | 改 `docs/功能/功能链路-*.md`，加改页面、地址、助手工具 | `tests/checks/feature-links-doc.test.ts` |
    | 加改地址、接口表（含注释），加改 `use` 挂的中间件 | `tests/checks/api-tables.test.ts`；再 `npm run docs:gen`（重新生成 `docs/生成/接口表.md`）、跑 `tests/checks/docs-generated.test.ts` |
-   | 改页面地址、导航或新增页面链接 | `tests/checks/page-hrefs.test.ts` |
+   | 改页面地址、导航、页面登记或新增页面链接 | `tests/checks/page-hrefs.test.ts`、`tests/checks/page-links.test.ts`；再 `npm run docs:gen`（重新生成 `docs/生成/页面表.md`） |
    | 改助手工具、对话层 | `modules/assistant/tests/command-directory.test.ts`、`modules/assistant/tests/assistant-boundaries.test.ts` |
    | 改前端 | `modules/core/tests/frontend-request.test.ts`、`tests/checks/ui-kit.test.ts`、`tests/checks/back-layers-registered.test.ts`、`tests/checks/deletion-rules-loading.test.ts` |
    | 改 `scripts/eslint-local-rules.mjs`、`eslint.config.js` 的规则或报错 | `tests/checks/eslint-ui-kit.test.mjs`、`tests/checks/eslint-flow-literals.test.mjs`、`tests/checks/eslint-messages.test.mjs` |
