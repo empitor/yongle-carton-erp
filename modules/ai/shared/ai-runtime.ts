@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export const AI_REQUEST_TIMEOUT_MS = 600_000;
 // 浏览器和本机代理给模型超时清理、JSON校验及识别结果保存保留余量。
 const AI_HTTP_MARGIN_MS = 30_000;
@@ -15,3 +17,13 @@ export type AiProgress = {
   reasoningChars?: number;
   elapsedMs: number;
 };
+/**
+ * 模型进度的结构：页面读事件流时按它认（识别导入的识别进度、助手回复的 progress 事件），
+ * 识别导入存工作区时也按它认（modules/import/server/workspace-document.ts）。和类型对不上 tsc 会报。
+ */
+export const aiProgressSchema: z.ZodType<AiProgress> = z.object({
+  stage: z.enum(['connecting', 'processing', 'thinking', 'receiving', 'validating']),
+  receivedChars: z.number(),
+  reasoningChars: z.number().optional(),
+  elapsedMs: z.number(),
+});

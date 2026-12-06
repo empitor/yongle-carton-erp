@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { aiQueueStates } from '../../ai/shared/index';
+import { aiProgressSchema, aiQueueStates } from '../../ai/shared/index';
 import { documentsWebForAssistant } from '../../documents/web/index';
 import { interimSaid, readSpeaker, type AssistantApi, type AssistantSpeaker } from '../shared/index';
 
@@ -24,12 +24,7 @@ const speakerId = z.custom<AssistantSpeaker>((v) => typeof v === 'string' && rea
 
 const shapes = exactly({
   progress: z.union([
-    z.object({
-      stage: z.enum(['connecting', 'processing', 'thinking', 'receiving', 'validating']),
-      receivedChars: z.number(),
-      reasoningChars: z.number().optional(),
-      elapsedMs: z.number(),
-    }),
+    aiProgressSchema,
     z.object({ stage: z.literal('compacting') }),
     z.object({ stage: z.literal('retrying'), attempt: z.number() }),
     z.object({ stage: z.literal('model'), round: z.number() }),
