@@ -3,12 +3,12 @@ import { type Store } from '../../core/server/index.js';
 import type { Actor } from '../../core/server/index.js';
 import { exists, isLocalAdministrator } from '../../core/server/index.js';
 import { AppError, assertPreviewCurrent } from '../../core/server/index.js';
-import { beforeRecordDeleted, deletionOps } from '../../core/server/index.js';
 import type { DeletionContext, DeletionRow } from '../../core/server/index.js';
 import { audit, deletedRecords, isSuperMode, requireSignedIn, superModeDenied } from '../../core/server/index.js';
 import { inventoryEffectText } from './deletion-summary.js';
 import { textOf } from '../../core/server/index.js';
 import { planDeletion } from './deletion-plan.js';
+import { beforeRecordDeleted, registeredDeletion } from './registered-deletion.js';
 import { snapshotBeforeDestructive } from '../../core/server/index.js';
 import { onceByRequest, operationRequest, replayRequest, requestDone } from '../../core/server/index.js';
 import { deletionBusiness } from '../shared/deletion-business.js';
@@ -45,7 +45,7 @@ export class DatabaseMaintenanceService {
     const draftsOnly =
       !!chosen &&
       flowModule &&
-      deletionOps.isDraft(
+      registeredDeletion.isDraft(
         this.store,
         deletionBusiness().documentTable,
         chosen.module,
@@ -173,11 +173,11 @@ function applyDeletion(store: Store, v: DeletionRequest, actor: Actor): Deletion
     updated: (t) => p.updates.filter((u) => u.table === t).map((u) => u.row),
   };
   // 改、删都交给表的主人（修订记录、所属单据的版本号由主人处理）
-  for (const { table, row, value } of p.updates) deletionOps.update(store, ctx, table, row, value);
+  for (const { table, row, value } of p.updates) registeredDeletion.update(store, ctx, table, row, value);
   for (const { table, row } of p.deletions) removeRow(store, ctx, v, { table, row });
   // 删完重算派生状态（各模块登记的删后重算都调，没删到单据也调）：单据流转同步采购实收、重排库存流水结余、
   // 校正订单合计，再重算删掉、改过的单据挂着的订单的进度；单据表的删后重算一定要登记
-  deletionOps.after(store, [...p.deletions, ...p.updates], [deletionBusiness().documentTable]);
+  registeredDeletion.after(store, [...p.deletions, ...p.updates], [deletionBusiness().documentTable]);
   if (exists(store.db, 'PRAGMA foreign_key_check'))
     throw new AppError('外键重算校验失败，整个删除已回滚。', 409);
   return {
@@ -195,10 +195,10 @@ function applyDeletion(store: Store, v: DeletionRequest, actor: Actor): Deletion
  */
 function removeRow(store: Store, ctx: DeletionContext, v: DeletionRequest, { table, row }: { table: string; row: DeletionRow }) {
   const { actor } = ctx;
-  if (deletionOps.recordPolicy(table)) {
-    const entity = deletionOps.auditEntity(table, row);
+  if (registeredDeletion.recordPolicy(table)) {
+    const entity = registeredDeletion.auditEntity(table, row);
     // 影响范围只取了关联要用的列，审计要整行：按 rowid 再取一次（业务表没有大文件列）
-    const full = deletionOps.readAudit(store.db, table, row.__rowid);
+    const full = registeredDeletion.readAudit(store.db, table, row.__rowid);
     audit(store, actor, {
       action: 'delete',
       entity,
@@ -213,5 +213,5 @@ function removeRow(store: Store, ctx: DeletionContext, v: DeletionRequest, { tab
     store.unarchive(entity, Number(row.id));
     beforeRecordDeleted(store, ctx, entity, Number(row.id));
   }
-  deletionOps.remove(store, ctx, table, row);
+  registeredDeletion.remove(store, ctx, table, row);
 }

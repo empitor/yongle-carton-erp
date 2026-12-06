@@ -1,5 +1,6 @@
 import { flowStatusText, type FlowDocView as DocView } from '../shared/index.js';
-import { DetailPanel, FormMessage, ManagementDialog, useBusinessRevision, useLoad, Loading, BusinessSlots } from '../../core/web/index';
+import { DetailPanel, FormMessage, ManagementDialog, useBusinessRevision, useLoad, Loading } from '../../core/web/index';
+import { FlowSlot } from './slots';
 import FlowDetails, { FlowStatus, flowSubtitle } from './FlowDetails';
 import { FlowActionBar } from './FlowActions';
 import { ArrivalReturns } from './ArrivalReturns';
@@ -109,7 +110,7 @@ function FlowDocBody({ desk, view, dialog }: { desk: FlowDesk; view: DocView; di
         />
       )}
       {/* 财务段自己就是一节（Section），外面不再套一层卡片 */}
-      {kind && <BusinessSlots.FinanceRelated kind={kind} id={view.id} />}
+      {kind && <FlowSlot.FinanceRelated kind={kind} id={view.id} />}
     </>
   );
 }

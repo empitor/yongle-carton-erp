@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-import { AppError, deletionOps, deletionPlanners, registerTableDeletion, requireDeletionTables } from '../../core/server/index.js';
+import { AppError, registerTableDeletion } from '../../core/server/index.js';
 import type { Actor } from '../../core/server/index.js';
 import { lifecycleRegistry } from '../server/index.js';
 import { changeLifecycle } from '../server/lifecycle.js';
 import { businessRecord } from '../server/records.js';
+import { deletionPlanners, registeredDeletion, requireDeletionTables } from '../server/registered-deletion.js';
 import { sales } from '../../sales/server/index.js';
 import type { Order } from '../../sales/shared/index.js';
 import type { PurchaseView, RecordEntity } from '../../operations/shared/index.js';
@@ -40,20 +41,22 @@ async function loadIsolatedCoreAndLifecycle() {
     },
   });
   try {
-    const { AppError: IsoAppError, Store, deletionOps: isoDeletionOps, registerRecordKinds, registries: isolated } = await import('../../core/server/index.js');
+    const { AppError: IsoAppError, Store, registerRecordKinds, registries: isolated } = await import('../../core/server/index.js');
     // 只把已装配的结构交给隔离实例，业务模块的读法和归档钩子仍留空。
     copyDatabaseSchema(isolated.schemaDefinitions);
     const { lifecycleRegistry: isoLifecycleRegistry } = await import('../server/index.js');
     const { archivedOrConflict, changeLifecycle: isoChangeLifecycle } = await import('../server/lifecycle.js');
     const { businessRecord: isoBusinessRecord, businessRecords } = await import('../server/records.js');
+    const { registeredDeletion: isoRegisteredDeletion } = await import('../server/registered-deletion.js');
     return {
-      core: { AppError: IsoAppError, Store, deletionOps: isoDeletionOps, registerRecordKinds },
+      core: { AppError: IsoAppError, Store, registerRecordKinds },
       life: {
         archivedOrConflict,
         businessRecord: isoBusinessRecord,
         businessRecords,
         changeLifecycle: isoChangeLifecycle,
         lifecycleRegistry: isoLifecycleRegistry,
+        registeredDeletion: isoRegisteredDeletion,
       },
     };
   } finally {
@@ -120,15 +123,15 @@ test('业务模块没加载、少登记一条：读、归档（批量和一条�
     assert.equal(single('purchases'), 'ok');
     assert.equal(store.archived('purchases', 1), true);
     assert.match(
-      outcome(() => core.deletionOps.isDraft(store, 'flow_documents', 'delivery', [1])),
+      outcome(() => life.registeredDeletion.isDraft(store, 'flow_documents', 'delivery', [1])),
       /^500:判断“flow_documents”是否全是未核对记录前没有模块登记规则/,
     );
     assert.match(
-      outcome(() => core.deletionOps.after(store, [], ['flow_documents'])),
+      outcome(() => life.registeredDeletion.after(store, [], ['flow_documents'])),
       /^500:删除要改“flow_documents”表，但它所属的模块没有登记删除规则/,
     );
     assert.equal(
-      outcome(() => core.deletionOps.after(store, [{ table: 'flow_documents', row: { __rowid: 1 } }])),
+      outcome(() => life.registeredDeletion.after(store, [{ table: 'flow_documents', row: { __rowid: 1 } }])),
       'ok',
       '没说一定要的表没人登记删后重算就不调',
     );
@@ -140,19 +143,19 @@ test('业务模块没加载、少登记一条：读、归档（批量和一条�
 test('表的主人没登记“是不是全没核对”“删后重算”：问到、一定要它时报错', () => {
   const f = fixture();
   try {
-    assert.throws(() => deletionOps.isDraft(f.store, 'customers', 'delivery', [1]), /判断“customers”是否全是未核对记录前没有模块登记规则/);
+    assert.throws(() => registeredDeletion.isDraft(f.store, 'customers', 'delivery', [1]), /判断“customers”是否全是未核对记录前没有模块登记规则/);
     assert.throws(
-      () => deletionOps.after(f.store, [], ['customers']),
+      () => registeredDeletion.after(f.store, [], ['customers']),
       serverError(/删改“customers”后需要重算派生状态，但所属模块没有登记删后重算规则/),
     );
-    assert.doesNotThrow(() => deletionOps.after(f.store, [{ table: 'customers', row: { __rowid: 1 } }]));
+    assert.doesNotThrow(() => registeredDeletion.after(f.store, [{ table: 'customers', row: { __rowid: 1 } }]));
     // 单据流转登记的：全是这一种、还没核对的才算；选了不存在的、别的种类的、已核对的都不算
     const draft = f.flow.save('delivery', deliveryInput(f), f.who);
     const confirmed = f.task();
-    assert.equal(deletionOps.isDraft(f.store, 'flow_documents', 'delivery', [draft.id]), true);
-    assert.equal(deletionOps.isDraft(f.store, 'flow_documents', 'task', [draft.id]), false);
-    assert.equal(deletionOps.isDraft(f.store, 'flow_documents', 'task', [confirmed.id]), false);
-    assert.equal(deletionOps.isDraft(f.store, 'flow_documents', 'delivery', [draft.id, draft.id + 1000]), false);
+    assert.equal(registeredDeletion.isDraft(f.store, 'flow_documents', 'delivery', [draft.id]), true);
+    assert.equal(registeredDeletion.isDraft(f.store, 'flow_documents', 'task', [draft.id]), false);
+    assert.equal(registeredDeletion.isDraft(f.store, 'flow_documents', 'task', [confirmed.id]), false);
+    assert.equal(registeredDeletion.isDraft(f.store, 'flow_documents', 'delivery', [draft.id, draft.id + 1000]), false);
   } finally {
     f.store.close();
   }
@@ -209,8 +212,8 @@ test('同一类记录的读法、同一张表的删除规则、同一条归档�
   try {
     assert.equal(must(businessRecord(f.store, 'customers', f.customer.id), '客户').id, f.customer.id);
     const task = f.task();
-    assert.equal(deletionOps.isDraft(f.store, 'flow_documents', 'task', [task.id]), false, '原来的“是不是全没核对”照旧');
-    assert.doesNotThrow(() => deletionOps.after(f.store, [], ['flow_documents']), '原来的删后重算照旧');
+    assert.equal(registeredDeletion.isDraft(f.store, 'flow_documents', 'task', [task.id]), false, '原来的“是不是全没核对”照旧');
+    assert.doesNotThrow(() => registeredDeletion.after(f.store, [], ['flow_documents']), '原来的删后重算照旧');
     assert.equal(archiveMessage(f, 'customers', f.customer), '已归档，能在归档里恢复');
   } finally {
     f.store.close();

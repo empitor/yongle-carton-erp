@@ -1,11 +1,13 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
   displayAmount, errorMessage, finishedUnit, pageHref, superAdminAccount, today,
 } from '../../core/shared/index';
 import type { FlowDocView } from '../../flow/shared/index.js';
 import type { NextStep } from '../shared/index.js';
 import type { Order } from '../../sales/shared/index.js';
-import { yuan, notify, beijingTime, canEditBusiness, useAuthState, useAction, ConfirmDialog, Facts, emit, FormMessage, Loading, type AuthState, type BusinessSlotTypes, BusinessSlots } from '../../core/web/index';
+import { yuan, notify, beijingTime, canEditBusiness, useAuthState, useAction, ConfirmDialog, Facts, emit, FormMessage, Loading, type AuthState } from '../../core/web/index';
+import { OverviewSlot } from './slots';
+import type { OverviewSlots } from './sockets/overview-slots';
 import { operationsParts } from '../../operations/web/index';
 import TodaySide from './TodaySide';
 import TodayRow from './TodayRow';
@@ -113,7 +115,7 @@ function useTodayActions(canEdit: boolean, reload: () => void) {
   const [resolving, setResolving] = useState(''),
     [actionError, setActionError] = useState(''),
     // 订单下一步的办理窗口：和订单详情的“下一步”同一套（RecordDialogs.tsx）
-    [dialog, setDialog] = useState<BusinessSlotTypes['RecordDialog'] | null>(null),
+    [dialog, setDialog] = useState<ComponentProps<OverviewSlots['RecordDialog']>['dialog'] | null>(null),
     [confirming, setConfirming] = useState<Order | null>(null),
     [exporting, setExporting] = useState<FlowDocView | null>(null);
 
@@ -177,7 +179,7 @@ function TodayDialogs({ actions, reload }: { actions: ReturnType<typeof useToday
   return (
     <>
       {dialog && (
-        <BusinessSlots.RecordDialog
+        <OverviewSlot.RecordDialog
           dialog={dialog}
           close={() => {
             setDialog(null);
@@ -190,7 +192,7 @@ function TodayDialogs({ actions, reload }: { actions: ReturnType<typeof useToday
         />
       )}
       {exporting && (
-        <BusinessSlots.DocumentExport kind="delivery"
+        <OverviewSlot.DocumentExport kind="delivery"
             doc={exporting}
             close={() => setExporting(null)}
             done={(message: string) => {

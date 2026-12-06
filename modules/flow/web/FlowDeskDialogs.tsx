@@ -1,4 +1,3 @@
-import { BusinessSlots } from '../../core/web/index';
 import type { FlowApi } from '../shared/index.js';
 import CorrectionDialog from './CorrectionDialog';
 import DocumentInfoDialog from './DocumentInfoDialog';
@@ -10,6 +9,7 @@ import { PurchaseReturnDialog } from './PurchaseReturnDialog';
 import { infoSavedMessage } from './flow-words';
 import { detailLookups } from './lookups';
 import type { FlowDesk } from './useFlowDesk';
+import { FlowSlot } from './slots';
 
 /** 登记完工的结果 */
 type CompletionResult = FlowApi['POST /flow/production-completion/execute']['response'];
@@ -41,7 +41,7 @@ function DocumentDialogs({ desk }: { desk: FlowDesk }) {
         />
       )}
       {exporting && (
-        <BusinessSlots.DocumentExport kind="delivery"
+        <FlowSlot.DocumentExport kind="delivery"
           doc={exporting}
           close={() => desk.setExporting(null)}
           done={(message) => {
@@ -53,7 +53,7 @@ function DocumentDialogs({ desk }: { desk: FlowDesk }) {
         />
       )}
       {deleting && (
-        <BusinessSlots.DeleteRecords
+        <FlowSlot.DeleteRecords
           module={deleting.at(0)?.kind || kind}
           rows={deleting}
           close={() => desk.setDeleting(null)}
@@ -67,7 +67,7 @@ function DocumentDialogs({ desk }: { desk: FlowDesk }) {
         />
       )}
       {desk.contextId !== null && (
-        <BusinessSlots.RecordContext
+        <FlowSlot.RecordContext
           module={view?.kind || kind}
           id={desk.contextId}
           label={view?.number}

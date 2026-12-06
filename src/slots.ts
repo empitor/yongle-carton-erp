@@ -1,5 +1,5 @@
 // 登录后的外壳把业务模块的组件与服务接入基础插槽（登录前就要的在 src/app-start.ts）。
-import { lazy, type ComponentProps, type ComponentType } from 'react';
+import { lazy, type ComponentType, type ReactNode } from 'react';
 import type { FileSaver, Slots } from '../modules/core/web/index';
 import { accountsWebForApp } from '../modules/accounts/web/index';
 import { financeWebForApp } from '../modules/finance/web/index';
@@ -8,31 +8,17 @@ import { inboxWebForApp } from '../modules/inbox/web/index';
 import { lifecycleWebForApp } from '../modules/lifecycle/web/index';
 import { overviewWebForApp } from '../modules/overview/web/index';
 import { flowWebForApp } from '../modules/flow/web/index';
-import type { RecordEntity } from '../modules/operations/shared/index';
-import type { salesFields, TrackedOrder } from '../modules/sales/shared/index';
-import { RecordDialogView, type RecordDialog } from './RecordDialogs';
+import { RecordDialogView } from './RecordDialogs';
 import { adminWebForApp } from '../modules/admin/web/index';
 import { loadWithDeletionRules } from './deletion-rules';
 import { FinanceRelatedSlot } from './FinanceRelatedSlot';
 
-type Planner = Awaited<ReturnType<typeof overviewWebForApp.related.loadOrderPlanner>>;
-type RelatedViews = {
-  [K in Parameters<typeof overviewWebForApp.related.read>[0]]: Awaited<ReturnType<typeof overviewWebForApp.related.read<K>>>;
-};
-
+// 基础只知道有一包插槽和账号会话，形状由这里按提供方的插座值接上；各使用方在自己 web/sockets/ 里写要的形状，
+// 用 componentSlot 取的时候对上这里的（对不上编译不过）
 declare module '../modules/core/web/record-slot-data' {
   interface RecordSlotData {
-    entity: RecordEntity;
-    dialog: RecordDialog;
-    primaryRelated: typeof salesFields.references.orderId.table;
-    related: RelatedViews;
-    plan: ReturnType<Planner>;
-    hint: Pick<TrackedOrder, 'id' | 'status' | 'lines'> & { archived?: boolean };
-    receiptHistoryProps: ComponentProps<typeof ReceiptHistory>;
-    exportProps: ComponentProps<typeof DocumentExport>;
     session: NonNullable<ReturnType<typeof accountsWebForApp.session.parse>>;
     providers: AppSlots;
-    batch: { StockBatch: Awaited<ReturnType<typeof flowWebForApp.stockBatchFacts.read>>['open'][number] };
   }
 }
 // 数据管理编辑窗：只有本机管理员用，按需加载
@@ -55,8 +41,11 @@ const RecordContext = lazy(() => import('../modules/overview/web/pages').then((m
 const RelatedBusiness = lazy(() => import('../modules/overview/web/pages').then((m) => ({ default: m.overviewPagesForApp.RelatedBusiness })));
 const DocumentExport = lazy(() => import('../modules/documents/web/pages').then((m) => ({ default: m.documentsPagesForApp.DocumentExport })));
 
-/** 每个插槽以提供方的公开组件或服务确定类型。 */
-type SlotComponent<C> = C extends ComponentType<infer Props> ? ComponentType<Props> : never;
+/**
+ * 每个插槽以提供方的公开组件或服务确定类型。组件按“收这些属性、画出内容”的函数记（按需加载的组件也能这样调）：
+ * 用的一方按自己插座里写的形状取，只核对属性（它给的提供方都收），不连带类组件的默认属性一起比。
+ */
+type SlotComponent<C> = C extends ComponentType<infer Props> ? (props: Props) => ReactNode : never;
 interface AppSlots {
   WarehouseDocuments: SlotComponent<typeof WarehouseDocuments>;
   DeliveryPlan: SlotComponent<typeof DeliveryPlan>;
@@ -83,6 +72,7 @@ interface AppSlots {
   admin: typeof adminWebForApp.admin;
   saveFile: FileSaver;
   workspaceFiles: typeof importWebForApp.workspaceFiles;
+  linePrice: typeof importWebForApp.linePrice;
   passwordMaxLength: number;
 }
 
@@ -117,6 +107,7 @@ const slots: Required<Omit<Slots, EntrySlots>> = {
   finance: financeWebForApp.finance,
   admin: adminWebForApp.admin,
   workspaceFiles: importWebForApp.workspaceFiles,
+  linePrice: importWebForApp.linePrice,
 };
 
 /** 登录后的外壳（src/Shell.tsx）在入口给的插槽（EntrySlots）上补齐其余插槽 */

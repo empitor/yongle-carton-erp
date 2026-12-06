@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { readCatalog } from './catalog-api';
 import { nestByFamily, type FamilyProduct, type NestedRow } from './product-family';
-import { listen, type BusinessSlotTypes } from '../../core/web/index';
+import { listen } from '../../core/web/index';
 import type { FamilyRow } from './sockets/sales-parts';
 
 /**
@@ -59,7 +59,7 @@ export function useProductFamily(enabled = true) {
  * 给列表排好的行、名称前面的连接线（familyMark）和“附属于 …”标记（familyTag）；别的记录照 sortedBase 原样排。
  */
 export function useRecordFamily<T extends FamilyRow>(
-  entity: BusinessSlotTypes['RecordLifecycleProps']['entity'],
+  entity: string,
   rows: readonly T[],
   sortedBase: readonly T[],
 ) {

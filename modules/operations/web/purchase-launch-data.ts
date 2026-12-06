@@ -1,6 +1,6 @@
 import { readCatalog, type CatalogLists } from './lookups-api';
 import { salesCatalogReads } from '../../sales/web/index';
-import type { BusinessSlotTypes } from '../../core/web/index';
+import type { OperationsSlots } from './sockets/operations-slots';
 import {
   boardReference,
   previousSingleProductOrder,
@@ -22,7 +22,8 @@ export type LaunchData = {
 };
 
 /** 以前那张订单关联的采购单里的纸板规格；读不到当没有参考（参考信息不影响开单） */
-async function referenceOf(orderId: number, readRelated: BusinessSlotTypes['ReadRelated'] | undefined) {
+type ReadRelated = OperationsSlots['related']['read'];
+async function referenceOf(orderId: number, readRelated: ReadRelated | undefined) {
   if (!readRelated) return null;
   try {
     return boardReference((await readRelated('orders', orderId)).purchases);
@@ -36,7 +37,7 @@ async function referenceOf(orderId: number, readRelated: BusinessSlotTypes['Read
  * 一张订单：读这张订单（含明细），每种要生产的产品一行纸板。
  * 同一产品上次订过的纸板规格标成“参考上次”：每种产品最多看一张以前的订单，读不到就不带。
  */
-export async function readSingleLaunch(orderId: number, productIds: number[], readRelated: BusinessSlotTypes['ReadRelated'] | undefined): Promise<LaunchData> {
+export async function readSingleLaunch(orderId: number, productIds: number[], readRelated: ReadRelated | undefined): Promise<LaunchData> {
   const [order, { orders, products, suppliers, rawItems: items }] = await Promise.all([
     salesCatalogReads.readOrder(orderId),
     readCatalog(launchCatalog),

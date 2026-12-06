@@ -1,6 +1,7 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, type ComponentProps, type ReactNode } from 'react';
 import { orderDisplayStatus, productIncomplete } from '../shared/index.js';
-import { ActionBar, DetailPanel, FormMessage, StatusChip, type ListPanelProps, type BusinessSlotTypes, RecordKit } from '../../core/web/index';
+import { ActionBar, DetailPanel, FormMessage, StatusChip, type ListPanelProps, RecordKit } from '../../core/web/index';
+import type { SalesSlots } from './sockets/sales-slots';
 import { useRecordActions } from './useRecordActions';
 import { salesStatusTone } from './status-tone';
 import { CustomerDetail, ProductDetail, productSize } from './PartyProductDetails';
@@ -38,7 +39,8 @@ function status(text: string, archived: boolean) {
 }
 
 const OrderDetail = lazy(() => import('./OrderDetail'));
-const bodies: { [E in keyof RecordRowOf]: (row: RecordRowOf[E], related: BusinessSlotTypes['Related']) => ReactNode } = {
+type Related = ComponentProps<SalesSlots['RelatedBusiness']>['related'];
+const bodies: { [E in keyof RecordRowOf]: (row: RecordRowOf[E], related: Related) => ReactNode } = {
   orders: (row, related) => (
     <Suspense fallback={<p role="status">正在打开订单…</p>}>
       <OrderDetail row={row} related={related} />

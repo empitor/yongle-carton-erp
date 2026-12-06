@@ -1,26 +1,11 @@
 import type { PurchaseView } from '../shared/index.js';
-
-type PurchaseStep = {
-  key: string;
-  kind: 'arrival' | 'export';
-  title: string;
-  detail: string;
-  label: string;
-  params?: Record<string, string>;
-};
-
-type PurchaseSteps = {
-  done?: string;
-  steps: PurchaseStep[];
-  notes: [];
-  lines: [];
-};
+import type { PurchasePlan } from './sockets/operations-slots';
 
 type Purchase = { id: number; archived?: unknown; businessStatus?: string | null; arrivalProgress?: string | null };
 
 /** 采购单的下一步：下单给供应商、登记到货 */
-export function purchaseNextSteps(purchase: Purchase): PurchaseSteps {
-  const result: PurchaseSteps = { steps: [], notes: [], lines: [] };
+export function purchaseNextSteps(purchase: Purchase): PurchasePlan {
+  const result: PurchasePlan = { steps: [], notes: [], lines: [] };
   if (purchase.archived) return result;
   if (purchase.businessStatus === '已取消') {
     result.done = '采购已取消';

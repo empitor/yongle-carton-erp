@@ -10,7 +10,7 @@ import { isCorrectable } from './flow-words';
 import { editorLookups, latest, lookupNeedKey, needsOfKey, type NamedRow } from './lookups';
 import { emptyCatalog, readLookup, type CatalogLists, type DeskData } from './lookups-api';
 import { useRefs, withFound } from './lookup-refs';
-import { RecordKit } from '../../core/web/index';
+import { useCatalog } from './useCatalog';
 
 /** 从别处带来的链接参数（键和地址参数一样，开关写 '1'） */
 type Launch = Readonly<Record<string, string | undefined>>;
@@ -55,7 +55,7 @@ function useDeskLookups(o: DeskOptions, w: ReturnType<typeof useDeskWindows>, se
   const auth = useAuthState();
   // 连同已归档的一起读要超级管理员模式（服务端 includeArchivedFor，全站列表同一个判断）
   const lookupAll = !!auth?.actor?.superAdminMode;
-  const catalog = RecordKit.useCatalog({ all: lookupAll, revision, defaults: emptyCatalog, read: readLookup });
+  const catalog = useCatalog({ all: lookupAll, revision, defaults: emptyCatalog, read: readLookup });
   // 编辑窗的单据类型：编辑已有单据时跟着那张单据，新建时就是这个页面的类型
   const editorKind: FlowKind = w.editor?.kind || kind;
   const needKey = lookupNeedKey({

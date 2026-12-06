@@ -1,4 +1,5 @@
-import { notify, type BulkPlanner, BusinessSlots } from '../../core/web/index';
+import { notify, type BulkPlanner } from '../../core/web/index';
+import { OperationsSlot } from './slots';
 import { newPurchaseFrom } from './launch';
 import type { RecordRowOf } from './record-rows';
 const notArchived = (row: { archived?: boolean }) => !row.archived;
@@ -22,7 +23,7 @@ export const stockBulk: BulkPlanner<RecordRowOf['stock_items'], OperationsDialog
     primary: order || deliver,
     secondary: order ? deliver : undefined,
     more: [],
-    dialog: (d, e) => (d === 'stock-delivery' ? <BusinessSlots.DeliveryPlan stockIds={stockIds} {...e} /> : null),
+    dialog: (d, e) => (d === 'stock-delivery' ? <OperationsSlot.DeliveryPlan stockIds={stockIds} {...e} /> : null),
   };
 };
 
@@ -40,6 +41,6 @@ export const purchaseBulk: BulkPlanner<RecordRowOf['purchases'], OperationsDialo
       },
     },
     more: [],
-    dialog: (d, e) => (d === 'order-sheet' ? <BusinessSlots.DocumentExport kind="purchase" purchaseIds={exportable.map((r) => r.id)} {...e} /> : null),
+    dialog: (d, e) => (d === 'order-sheet' ? <OperationsSlot.DocumentExport kind="purchase" purchaseIds={exportable.map((r) => r.id)} {...e} /> : null),
   };
 };

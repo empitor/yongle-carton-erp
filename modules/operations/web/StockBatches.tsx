@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { pageHref, pageRegistry } from '../../core/shared/index';
 import { FormMessage, Hint, Loading, Section, StatusChip } from '../../core/web/index';
-import { canEditBusiness, emit, notify, useAuthState, useLoad, useSlots, type BusinessSlotTypes, type RecordKitTypes, RecordKit, BusinessSlots } from '../../core/web/index';
+import { canEditBusiness, emit, notify, useAuthState, useLoad, type RecordKitTypes, RecordKit } from '../../core/web/index';
+import { OperationsSlot, useOperationsServices } from './slots';
+import type { OperationsSlots } from './sockets/operations-slots';
 import type { StockItemView } from '../shared/index.js';
 
-type StockBatch = BusinessSlotTypes['StockBatch'];
+/** 一批成品入库（单据流转读给的） */
+type StockBatch = Awaited<ReturnType<OperationsSlots['stockBatchFacts']['read']>>['open'][number];
 
 /** 订单和客户：单号不拆开；客户名放不下时整个换到下一行，不和单号挤在一起断 */
 function BatchOrders({ orders }: { orders: StockBatch['orders'] }) {
@@ -196,7 +199,7 @@ export default function StockBatches({ row }: { row: BatchesOf }) {
     editNote = canEditBusiness(auth) ? (b: StockBatch) => setEditing(b) : undefined;
   const [all, setAll] = useState(false),
     [editing, setEditing] = useState<StockBatch | null>(null);
-  const { stockBatchFacts } = useSlots();
+  const { stockBatchFacts } = useOperationsServices();
   const loaded = useLoad([row.id, row.version, row.quantity, all].join('|'), () =>
     stockBatchFacts?.read(row.id, all) ?? Promise.reject(new Error('库存批次读取没有装上，请刷新页面后重试。')),
   );
@@ -251,7 +254,7 @@ export default function StockBatches({ row }: { row: BatchesOf }) {
       )}
       {/* 写备注的只有完工批次（有完工单）；其他入库没有单据，不出窗口 */}
       {editing && editing.documentId !== null && editing.number !== null && editing.documentVersion !== null && (
-        <BusinessSlots.CompletionInfoDialog
+        <OperationsSlot.CompletionInfoDialog
           id={editing.documentId}
           version={editing.documentVersion}
           handler={editing.operator}

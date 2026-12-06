@@ -2,7 +2,7 @@ import { isFlowKind } from '../../flow/shared/index.js';
 import type { ComponentProps } from 'react';
 import { flowWebForAdmin, flowParts } from '../../flow/web/index';
 import { operationsParts } from '../../operations/web/index';
-import { BusinessSlots } from '../../core/web/index';
+import { AdminSlot } from './slots';
 import { businessRows, isManagedModule, textOf, type ListedRecord, type ManagedModule, type ManagedRecord } from './record-types';
 
 /** 已生效的到货、送货、完工单“编辑”窗口要的内容；更正哪种单据；出入库 / 盘点窗口要的库存品 */
@@ -74,7 +74,7 @@ export default function LinkedDialogs({
   };
   switch (linked.kind) {
     case 'delete':
-      return <BusinessSlots.DeleteRecords module={linked.module} rows={linked.rows} close={close} done={done} />;
+      return <AdminSlot.DeleteRecords module={linked.module} rows={linked.rows} close={close} done={done} />;
     case 'info':
       return (
         <flowParts.DocumentInfoDialog

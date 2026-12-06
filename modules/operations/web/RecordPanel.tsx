@@ -67,7 +67,7 @@ export default function RecordPanel<E extends keyof RecordRowOf>({ entity, ...pr
       close={close} previous={previous} next={next}
     >
       {actions.related.error && entity !== 'purchases' && <FormMessage>{actions.related.error}</FormMessage>}
-      {purchasingDetails(entity, row, { correctReceipt: props.correctReceipt, related: actions.related })}
+      {purchasingDetails(entity, row, { correct: props.correct, related: actions.related })}
       {actions.dialogs}
     </DetailPanel>
   );

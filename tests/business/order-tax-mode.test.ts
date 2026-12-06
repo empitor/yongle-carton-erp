@@ -8,7 +8,7 @@ import { ZodError } from 'zod';
 import { sales, salesForFlow } from '../../modules/sales/server/index.js';
 import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
 import { changeOrderStatus, orderLineRows, orderRow, storeOrderTax } from '../../modules/sales/tests/sales-support-fixture.js';
-import { fieldNamer, hasUnrecognizedTax, userError } from '../../modules/core/shared/index.js';
+import { fieldNamer, userError } from '../../modules/core/shared/index.js';
 import { orderSchema, salesTaxRead } from '../../modules/sales/shared/index.js';
 const { orderTaxOriginal } = salesTaxRead;
 import { DRAFT_VALUE_MAX, evaluateDraft } from '../../modules/import/shared/index.js';
@@ -168,9 +168,9 @@ test('新送货单抄明细的规范税率或原话，明细没填时跟整单',
       assert.equal(f.flow.get(d.id, 'delivery').lines[0].taxRate, expected);
     }
     // 已识别的旧原话不误报“税率没认出来”
-    assert.equal(hasUnrecognizedTax('13%', ''), false);
+    assert.equal(salesTaxRead.hasUnrecognizedTax('13%', ''), false);
     assert.equal(orderTaxOriginal('13%', ''), '原件写法：13%');
-    assert.equal(hasUnrecognizedTax('13个点', ''), true);
+    assert.equal(salesTaxRead.hasUnrecognizedTax('13个点', ''), true);
     assert.match(orderTaxOriginal('13个点', ''), /税率没认出来/);
   } finally {
     f.store.close();
@@ -201,10 +201,10 @@ test('原话里的“口径：…”：口径没选时新送货单照“口径�
       const [shipped] = f.flow.get(d.id, 'delivery').lines;
       assert.deepEqual([shipped.taxRate, shipped.taxMode], expected, JSON.stringify({ head, line }));
     }
-    assert.equal(hasUnrecognizedTax('口径：按约定', ''), true, '口径没选：编辑窗要展开');
-    assert.equal(hasUnrecognizedTax('口径：按约定', '', '含税'), false, '口径改选过了不再提醒');
-    assert.equal(hasUnrecognizedTax('13\n口径：含13%', 13), true, '税率认出来了、口径没认出来也要提醒');
-    assert.equal(hasUnrecognizedTax('13\n个点', ''), true, '多行的税率原话按全文认');
+    assert.equal(salesTaxRead.hasUnrecognizedTax('口径：按约定', ''), true, '口径没选：编辑窗要展开');
+    assert.equal(salesTaxRead.hasUnrecognizedTax('口径：按约定', '', '含税'), false, '口径改选过了不再提醒');
+    assert.equal(salesTaxRead.hasUnrecognizedTax('13\n口径：含13%', 13), true, '税率认出来了、口径没认出来也要提醒');
+    assert.equal(salesTaxRead.hasUnrecognizedTax('13\n个点', ''), true, '多行的税率原话按全文认');
     // “口径：…”是第 24 步接在税率原话后面的，逐字照存：从那一行读到末尾，口径原话里带换行也整段读出来
     assert.deepEqual(orderTaxSnapshot({ taxText: '13%\n口径：含税\n价' }), { taxRate: undefined, taxMode: '口径：含税\n价' });
     assert.deepEqual(orderTaxSnapshot({ taxText: '\n13个点\n口径：\n含税价' }), { taxRate: '13个点', taxMode: '口径：含税价' });

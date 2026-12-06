@@ -3,6 +3,7 @@ import ContactSection from './ContactSection';
 import DimensionUnitSelect from './DimensionUnitSelect';
 import { ArchiveFooter, ContactSection as ContactFields } from './party-fields';
 import ProductMarks from './ProductMarks';
+import TaxModeSelect from './TaxModeSelect';
 import { ORDER_LINES_TITLE, orderLineAmount, orderLineExtra } from './OrderLinesView';
 import type { SalesParts } from './sockets/sales-parts';
 import { useRecordFamily } from './useProductFamily';
@@ -17,4 +18,5 @@ export const salesParts: SalesParts = {
   ORDER_LINES_TITLE,
   orderLineAmount,
   orderLineExtra,
+  TaxModeSelect,
 };

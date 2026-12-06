@@ -1,7 +1,7 @@
-import type { BusinessSlotTypes } from '../../core/web/index';
+import type { NextStep } from '../shared/index.js';
 
 /** “下一步”卡片里的一句话：为什么是这一步。按钮在详情头部。 */
-export function stepSentence(step: BusinessSlotTypes['RecordStep']): string {
+export function stepSentence(step: NextStep): string {
   switch (step.kind) {
     case 'confirm':
       return '订单还待确认，确认后才能安排生产和送货。';
