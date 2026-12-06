@@ -29,7 +29,7 @@ type PlannedCard = toolKit.PlannedCard;
 
 /** 确认卡片出了以后多久不点就过期：15 分钟（和导入预览的有效期一样长） */
 export const CARD_TTL_MS = 900_000;
-/** 识别任务没成的两种状态（order-import-state.ts 的 Task.state） */
+/** 识别任务没成的两种状态（识别导入交来的任务视图里的 state） */
 const FAILED_TASK_STATES: readonly unknown[] = ['failed', 'interrupted'];
 const TOOL_TIMEOUT_NOTE = '这一步太久没有做完，已经中止。它可能已经做了一部分：先查一下现在的情况再决定，不要直接重做。';
 /** 一句话里执行的命令到了步数上限以后，同一条回复里剩下的调用回给模型的话 */
@@ -159,9 +159,9 @@ function handlers(svc: ChatServices, run: ChatRun, signal: AbortSignal): ToolHan
     business: planned,
     // 名单只定走哪条（出卡片还是直接执行），卡片和执行都在工具定义上（call.card、call.run）
     workflow: async (name, call) => {
-      const write = workflowWrite(name, call.args, svc, workflow);
+      const write = workflowWrite(name, call.args, workflow);
       if (write && 'planned' in write) return planned(name, call);
-      const ctx = svc.tools.inConversation(svc, workflow);
+      const ctx = svc.tools.inConversation(svc, workflow, (usage) => run.budget.providerUsage(usage));
       if (write) {
         if (!call.card) throw unregistered();
         return proposeCard(svc, run, cardPlan(name, await call.card(ctx)), null);
@@ -188,11 +188,11 @@ function failureText(e: unknown, name: string) {
 }
 
 /** 这次调用是不是只出确认卡片：业务类全部是；流程类按 workflow-cards.ts 的登记（同一个判断，执行时也用它） */
-function carded(svc: ChatServices, run: ChatRun, name: string, args: unknown, kind: ToolKind | undefined) {
+function carded(run: ChatRun, name: string, args: unknown, kind: ToolKind | undefined) {
   if (kind === 'business') return true;
   if (kind !== 'workflow') return false;
   try {
-    return !!workflowWrite(name, args, svc, run.workflow);
+    return !!workflowWrite(name, args, run.workflow);
   } catch {
     // 判断不了（比如这个会话还没有要改的识别任务）：照普通命令写，执行时会把原因交给模型
     return false;
@@ -219,7 +219,7 @@ async function runCall(svc: ChatServices, run: ChatRun, asked: ToolCall, callId:
   const definition = svc.registry.definition(call.name);
   // 状态行上写正在做什么：“正在联网搜索：……”；只出确认卡片的写“正在准备确认卡片：……”，不让人以为已经在改
   const named = commandLabel(definition?.description, call.name);
-  const label = stepLabel(call, carded(svc, run, call.name, call.args, definition?.kind) ? '准备确认卡片：' + named : named);
+  const label = stepLabel(call, carded(run, call.name, call.args, definition?.kind) ? '准备确认卡片：' + named : named);
   emit('tool', { name: call.name, state: 'running', label });
   // 开始执行之前记下“这个调用发出去了”并存一次（模型的这条回复、前面几个调用的结果也在这时落盘）：
   // 中途断了，回放时它是“查询中断”或“结果不明”，后面没轮到的是“没有执行”

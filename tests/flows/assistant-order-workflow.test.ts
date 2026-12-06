@@ -96,10 +96,9 @@ test('聊天附件识别→跨轮改同一份→确认导入；用量计入这�
     // 重开（新建一个助手对象）还认得：导入过的读回真实订单，不再是预览
     const reloadedManager = new AssistantManager(f.deps);
     try {
-      const reloaded = reloadedManager.orderWorkflow;
-      assert.equal(reloaded.view(f.thread.id, actor).activeId, task.id);
-      assert.equal(reloaded.view(f.thread.id, actor).tasks[0].state, 'imported');
-      const real = await reloaded.call('order_import.get', {}, f.ctx());
+      assert.equal(reloadedManager.workflowView(f.thread.id, actor).activeId, task.id);
+      assert.equal(reloadedManager.workflowView(f.thread.id, actor).tasks[0].state, 'imported');
+      const real = await f.call('order_import.get', {}, f.ctx(), reloadedManager);
       assert.deepEqual(at(real, 'order', 'lines'), trackedOrderOf(f.store, order.id).lines);
       assert(at(real, 'previewIsHistorical'));
       assert.equal(at(real, 'task', 'preview'), undefined);
@@ -219,10 +218,8 @@ test('收件箱转进对话：出卡片，点了才转成工作区并关联；�
       receivedAt: '2026-11-05T10:00:00Z',
       file: { name: '收件订单.png', mime: 'image/png', bytes: new Uint8Array(imageFixture()) },
     });
-    const wf = f.manager.orderWorkflow;
-    assert.ok(wf, '订单导入接上了');
     await assert.rejects(
-      wf.call('order_import.from_inbox', { inboxId: item.id, expectedVersion: item.version + 1 }, f.ctx()),
+      f.call('order_import.from_inbox', { inboxId: item.id, expectedVersion: item.version + 1 }),
       /其他页面修改/,
     );
     f.replies.push(

@@ -121,7 +121,7 @@ export type MessageView = z.output<typeof shownMessage> & {
   attachments: AssistantAttachment[];
 };
 
-/** 会话里的一份识别任务（modules/assistant/server/order-import-state.ts 的 Task，去掉只给服务器用的 observed） */
+/** 会话里的一份识别任务（识别导入插座 importForAssistant 的 OrderTaskView：存下来的任务去掉只给服务器用的 observed） */
 export type WorkflowTaskView = {
   id: string;
   workspaceId: string;

@@ -6,9 +6,10 @@ import type { Actor, Store } from '../../core/server/index.js';
 import { AppError, many, requireSignedIn, viaEntry } from '../../core/server/index.js';
 import { AUDIT_SOURCE } from '../../core/shared/index.js';
 import type { AiSettingsManager, PromptPresetManager } from '../../ai/server/index.js';
-import type { ImportExecutionService, ReceiptAi } from '../../import/server/index.js';
+import { importForAssistant } from '../../import/server/index.js';
 import type { PromptModuleId } from '../../ai/shared/index.js';
-import type { ToolServices } from './tools/context.js';
+import { inboxService, type ToolServices } from './tools/context.js';
+import { conversationSlot } from './conversation-slots.js';
 import { agentBudgetConfig, type AgentBudgetLimits } from './budget.js';
 import { AssistantPromptEdit } from './prompt-edit.js';
 import { AssistantConversations } from './conversation.js';
@@ -19,7 +20,6 @@ import { AssistantPageBridge } from './page-bridge.js';
 import { AssistantTools } from './tools.js';
 import { AssistantAttachments } from './attachments.js';
 import { AssistantToolRegistry } from './tool-registry.js';
-import { AssistantOrderWorkflow } from './order-workflow.js';
 import { AssistantExtraTools } from './extra-tools.js';
 import type { BackupSettings } from './tools/system.js';
 import { openRun } from './chat/open-run.js';
@@ -44,18 +44,22 @@ type ChatLive = [emit: (event: string, data: unknown) => void, liveActor: () => 
 /**
  * 助手要用的别的模块的东西，建助手时一次给全（装配在 server/index.ts），缺一样编译不过：
  * 业务库、AI 设置、三个提示词模块的管理器（同一张表也用来挂提示词设置页的地址，助手自己的人设是 prompts.assistant）、
- * 识别导入和它的正式导入、到货识别、备份目录、助手工具设置库的文件，以及只读工具要看的服务（tools/context.ts 的 ToolServices：
- * 账号、登录记录、机器人、部署方式、出错记录、运行日志、读代码的范围；工具注册表是助手自己建的）。唛头服务助手自己建。
- * 账号清单另给每日清理认出已删的账号（purgeRemovedAccounts）。
+ * 备份目录、助手工具设置库的文件，以及工具要用的服务（tools/context.ts 的 ToolServices：账号、登录记录、机器人、部署方式、
+ * 出错记录、运行日志、读代码的范围，识别导入和它的正式导入、到货识别；工具注册表、正在识别的任务、给识别导入的收件箱是助手自己建的，
+ * 模型用量每一轮给）。唛头服务助手自己建。账号清单另给每日清理认出已删的账号（purgeRemovedAccounts）。
  */
-export type AssistantDeps = Omit<ToolServices, 'registry'> & {
+export type AssistantDeps = Omit<ToolServices, 'registry' | 'orderTasks' | 'fromInbox' | 'onUsage'> & {
   store: Store;
   prompts: Record<PromptModuleId, PromptPresetManager>;
-  execution: ImportExecutionService;
-  receiptAi: ReceiptAi;
   backup: BackupSettings;
   toolSettingsFile: string;
 };
+
+/** 识别导入的命令用的收件箱（转进 AI 导入、卡片上写的那条）：和助手自己的收件箱命令同一个建法（tools/context.ts 的 inboxService） */
+export const inboxForImport = (services: Pick<ToolServices, 'accounts' | 'imports'>): ToolServices['fromInbox'] => ({
+  item: (store, id) => inboxService(store, services.accounts).get(id),
+  toImport: (store, id, raw, actor) => inboxService(store, services.accounts).toImport(id, raw, actor, services.imports),
+});
 
 export class AssistantManager {
   readonly pageBridge = new AssistantPageBridge();
@@ -69,12 +73,13 @@ export class AssistantManager {
   readonly attachments: AssistantAttachments;
   readonly registry: AssistantToolRegistry;
   readonly promptEdit: AssistantPromptEdit;
-  readonly orderWorkflow: AssistantOrderWorkflow;
   readonly extras: AssistantExtraTools;
   readonly previews: AssistantPreviews;
   readonly conversations: AssistantConversations;
   /** 账号库里现有的账号（每日清理据此清掉已删账号在助手里的东西；读收件时处理人编号换成名字） */
   readonly accounts: AssistantDeps['accounts'];
+  /** 工具拿到的服务（tools/context.ts 的 ToolServices）：会话里的识别任务视图也按它读 */
+  private readonly services: ToolServices;
   isBusy(id: string) {
     return this.conversations.busy.has(id);
   }
@@ -86,7 +91,7 @@ export class AssistantManager {
       agent?: AgentOptions;
     } = {},
   ) {
-    const { store, prompts, execution, receiptAi, backup, toolSettingsFile, ...services } = deps;
+    const { store, prompts, backup, toolSettingsFile, ...services } = deps;
     this.store = store;
     this.settings = services.ai;
     this.prompts = prompts.assistant;
@@ -94,11 +99,16 @@ export class AssistantManager {
     this.budgetLimits = agentBudgetConfig(options.budget);
     this.accounts = services.accounts;
     this.registry = new AssistantToolRegistry(store, toolSettingsFile);
-    this.tools = new AssistantTools(store, { ...services, registry: this.registry });
+    this.services = {
+      ...services,
+      registry: this.registry,
+      orderTasks: importForAssistant.orderTasks(),
+      fromInbox: inboxForImport(services),
+    };
+    this.tools = new AssistantTools(store, this.services);
     this.promptEdit = new AssistantPromptEdit(store, prompts);
     this.attachments = new AssistantAttachments(store);
-    this.extras = new AssistantExtraTools({ store, receiptAi, imports: services.imports, backup, accounts: services.accounts });
-    this.orderWorkflow = new AssistantOrderWorkflow(store, services.imports, execution, this.attachments, services.accounts);
+    this.extras = new AssistantExtraTools({ store, imports: services.imports, backup, accounts: services.accounts });
     this.conversations = new AssistantConversations(store, this.attachments);
     // 流程类卡片确认后的执行（登记成出卡片的，工具定义上的 confirmed）：这时没有正在进行的对话，
     // 现建一份流程上下文（不发页面事件、不能中途停）
@@ -111,10 +121,11 @@ export class AssistantManager {
       return confirmed(
         this.tools.inConversation(this, {
           threadId,
-          actor,
           requestId: previewId,
+          page: '',
           files,
           open: (attachmentId) => this.attachments.pick(files, attachmentId, check),
+          slot: conversationSlot(store, threadId, actor, check),
           check,
           signal: new AbortController().signal,
           emit: () => {},
@@ -155,6 +166,10 @@ export class AssistantManager {
   }
   view(id: string, who: Actor | null | undefined): ThreadView {
     return threadView(this, id, requireSignedIn(who));
+  }
+  /** 会话里的识别任务（识别导入的 taskView，按会话的主人读会话里存的那一格；只读） */
+  workflowView(id: string, actor: Actor) {
+    return importForAssistant.taskView(this.services, conversationSlot(this.store, id, actor, () => actor));
   }
   clear(id: string, who: Actor | null | undefined) {
     const actor = requireSignedIn(who);

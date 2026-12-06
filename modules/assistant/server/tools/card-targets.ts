@@ -16,10 +16,9 @@ import { asList, field } from '../chat/result-fields.js';
 
 export type Target = { module: string; id: number; assistant?: Module };
 
-/** 卡片上写的产品名、客户名：查不到写编号 */
+/** 卡片上写的产品名：查不到写编号 */
 export const productName = (store: Store, id: number | undefined) =>
   (id === undefined ? undefined : sales(store).products(true, [id])[0]?.name) ?? '编号 ' + id;
-export const customerName = (store: Store, id: number) => sales(store).customer(id)?.name ?? '编号 ' + id;
 
 /** 不在修改历史那套模块里的：采购退货、收件按各自模块的服务读（接口和助手看到的样子），没有按 404 报 */
 const otherReaders: Record<string, (ctx: ToolContext, id: number) => Obj> = {

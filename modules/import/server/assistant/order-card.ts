@@ -4,20 +4,23 @@
 // 人点确认后逐份导入：每份导入前按当时的数据重新生成预览，和卡片上那一份核对——内容（客户、产品、明细、合计）必须一样，
 // 用已有档案的必须还是那一个；卡片上写“新建”的，只有同一张卡片里前面几份刚建出来的才可以改用（五份同一个新客户，只建一次）。
 // 对不上（识别结果、档案之后被改了）就拒绝，要重新出卡片。
-import { sales } from '../../sales/server/index.js';
 import { createHash } from 'node:crypto';
-import { AppError, failureMessage, requirePermission } from '../../core/server/index.js';
-import { fieldRegistry, FINISHED_UNIT, linePriceExact, pageHref, plainPrice } from '../../core/shared/index.js';
-import { salesTaxRead } from '../../sales/shared/index.js';
-import { prepare } from './order-import-prepare.js';
-import { attach } from './order-import-intake.js';
-import type { ImportPreview, OrderImportState, Task, WorkflowContext } from './order-import-state.js';
+import { z } from 'zod';
+import { AppError, failureMessage, requirePermission } from '../../../core/server/index.js';
+import { fieldRegistry, FINISHED_UNIT, linePriceExact, pageHref, plainPrice } from '../../../core/shared/index.js';
+import { salesForImport } from '../../../sales/server/index.js';
+import { salesTaxRead } from '../../../sales/shared/index.js';
+import type { ImportPreview } from '../../shared/index.js';
+import type { OrderCall, OrderDeps } from './context.js';
+import { attach } from './order-intake.js';
+import { prepare } from './order-prepare.js';
+import { saveTasks, selectedTask, type Task } from './order-tasks.js';
 
 type Plan = ImportPreview['plan'];
 /** 导入方案里一个客户或一行产品用哪个档案；新建的带相近的已有档案（similar） */
 type Ref = Plan['customer'] | Plan['products'][number];
 /** 卡片存下来、确认时用来核对的：这份文件导进去的内容摘要，客户和每个产品用哪个已有档案（null 是新建） */
-export type ImportCardItem = {
+type ImportCardItem = {
   taskId: string;
   workspaceId: string;
   fileName: string;
@@ -27,6 +30,17 @@ export type ImportCardItem = {
   /** 要新建、但已有同名产品的行：卡片上列出来了，确认即表示“是另一个产品” */
   sameNameLines: string[];
 };
+/** 正式导入卡片存下来的那几份（importCard 写），确认时按它读回 */
+const importCardItem: z.ZodType<ImportCardItem, ImportCardItem> = z.object({
+  taskId: z.string(),
+  workspaceId: z.string(),
+  fileName: z.string(),
+  content: z.string(),
+  customerId: z.number().nullable(),
+  productIds: z.array(z.number().nullable()),
+  sameNameLines: z.array(z.string()),
+});
+const storedImports = z.object({ imports: z.array(importCardItem) });
 type Line = { label: string; value: string };
 /** 预览通过、可以导入的一份 */
 type Ready = { task: Task; preview: ImportPreview };
@@ -96,8 +110,8 @@ function summary({ task, preview }: Ready, many: boolean): Line[] {
 }
 
 /** 要导的几份：workspaceIds 给了就先各自关联到这个会话（和 order_import.attach 一样先核对权限），没给就是当前（或指定的）任务 */
-async function pickTasks(wf: OrderImportState, ctx: WorkflowContext, ids: string[], taskId?: string) {
-  if (!ids.length) return [wf.selected(ctx, taskId).task];
+async function pickTasks(wf: OrderDeps, ctx: OrderCall, ids: string[], taskId?: string) {
+  if (!ids.length) return [selectedTask(ctx, taskId).task];
   const tasks: Task[] = [];
   for (const workspaceId of ids) {
     requirePermission(ctx.check(), 'business:edit');
@@ -106,7 +120,7 @@ async function pickTasks(wf: OrderImportState, ctx: WorkflowContext, ids: string
   return tasks;
 }
 /** 每份按最新识别结果出预览：过不了的、已经导入过的分开记下 */
-async function previewTasks(wf: OrderImportState, ctx: WorkflowContext, tasks: Task[]) {
+async function previewTasks(wf: OrderDeps, ctx: OrderCall, tasks: Task[]) {
   const ready: Ready[] = [],
     blocked: string[] = [],
     imported: string[] = [];
@@ -118,7 +132,7 @@ async function previewTasks(wf: OrderImportState, ctx: WorkflowContext, tasks: T
       imported.push(picked.fileName + '（订单 ' + w.imported.orderNumber + '）');
       continue;
     }
-    const { state, task } = wf.selected(ctx, picked.id);
+    const { state, task } = selectedTask(ctx, picked.id);
     await prepare(wf, ctx, state, task);
     if (!task.preview || task.error) blocked.push(task.fileName + '：' + (task.error || '导入预览没有通过'));
     else ready.push({ task, preview: task.preview });
@@ -128,8 +142,8 @@ async function previewTasks(wf: OrderImportState, ctx: WorkflowContext, tasks: T
 
 /** 出卡片：taskId 省略是当前识别任务；workspaceIds 是一次导入几份（先各自关联到这个会话）。 */
 export async function importCard(
-  wf: OrderImportState,
-  ctx: WorkflowContext,
+  wf: OrderDeps,
+  ctx: OrderCall,
   args: { taskId?: string; workspaceIds?: string[] },
 ): Promise<{ label: string; summary: Line[]; warnings: string[]; args: { imports: ImportCardItem[] } }> {
   requirePermission(ctx.check(), 'import:execute');
@@ -173,8 +187,8 @@ const sameRef = (carded: number | null, ref: Ref, justMade: Set<number>) =>
   ref.mode === 'new' ? carded === null : carded === ref.id || (carded === null && justMade.has(ref.id));
 
 /** 导一份：按当时的数据重出预览，和卡片上那一份核对，对上了才导 */
-async function importOne(wf: OrderImportState, ctx: WorkflowContext, item: ImportCardItem, made: JustMade): Promise<ImportResult> {
-  const { state, task } = wf.selected(ctx, item.taskId);
+async function importOne(wf: OrderDeps, ctx: OrderCall, item: ImportCardItem, made: JustMade): Promise<ImportResult> {
+  const { state, task } = selectedTask(ctx, item.taskId);
   await prepare(wf, ctx, state, task);
   if (!task.preview || task.error) throw new AppError(task.error || '导入预览没有通过', 409);
   const plan = task.preview.plan;
@@ -196,14 +210,14 @@ async function importOne(wf: OrderImportState, ctx: WorkflowContext, item: Impor
     ctx.check(),
     ctx.check,
   );
-  const order = sales(wf.store).order(receipt.orderId, true);
+  const order = salesForImport.records(wf.store).order(receipt.orderId, true);
   if (!order) throw new AppError('导入的订单 ' + receipt.orderNumber + ' 读不到了，请到订单列表核对。', 409);
   made.customers.add(order.customerId);
   for (const line of order.lines) made.products.add(line.productId);
   task.state = 'imported';
   task.result = { orderId: order.id, orderNumber: order.number };
   task.error = undefined;
-  wf.save(ctx, state);
+  saveTasks(ctx, state);
   const orderUrl = pageHref('orders', { order: order.id });
   ctx.emit('effect', { type: 'business', url: orderUrl, workspaceId: item.workspaceId });
   return {
@@ -216,8 +230,9 @@ async function importOne(wf: OrderImportState, ctx: WorkflowContext, item: Impor
   };
 }
 
-/** 人点了确认：逐份导入。一份的直接抛错；几份的各记各的结果，成功的不回滚。 */
-export async function executeImports(wf: OrderImportState, ctx: WorkflowContext, imports: ImportCardItem[]) {
+/** 人点了确认：卡片存下来的那几份按存的结构读回，逐份导入。一份的直接抛错；几份的各记各的结果，成功的不回滚。 */
+export async function executeImports(wf: OrderDeps, ctx: OrderCall, stored: unknown) {
+  const imports = storedImports.parse(stored).imports;
   requirePermission(ctx.check(), 'import:execute');
   ctx = { ...ctx, batchWorkspaceIds: imports.map((i) => i.workspaceId) };
   const made: JustMade = { customers: new Set<number>(), products: new Set<number>() };

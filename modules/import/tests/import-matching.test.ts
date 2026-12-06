@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { customerSchema, productSchema } from '../../sales/shared/index.js';
 import { lineFields, type LineField, type OrderDraft } from '../shared/index.js';
 import { draftFromForm, orderFormSchema } from '../shared/index.js';
-import { matchDraft } from '../server/index.js';
+import { matchDraft } from '../server/matching.js';
 import { standardOrderDraft } from '../server/standard-order.js';
 import { testImports } from '../../../tests/support/order-import-fixture.js';
 import { createOrderWorkflowFixture, workflowAnalysis } from '../../../tests/support/assistant-workflow-fixture.js';

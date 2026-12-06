@@ -1,5 +1,5 @@
 // 只管：助手这边的工具上下文和几种工具写法。上下文是基础 toolKit 的形状（业务库、建助手时给的服务 ToolServices、外壳）
-// 加上采购库存、单据流转、识别导入三个服务；流程类工具另带这一轮的会话（WorkflowContext）和对话层的部件（own）。
+// 加上采购库存、单据流转、识别导入三个服务；流程类工具另带这一轮的会话（基础的 ToolConversation）和对话层的部件（own）。
 // 写法（readTool、planTool、toolSpec、workflowTool）是基础的 makers 绑上这两种上下文；另有只有助手用的几个小件（收件箱服务、本机或超级管理员）。
 import type { Store } from '../../../core/server/index.js';
 import type { Actor, Deployment, ProblemLog } from '../../../core/server/index.js';
@@ -9,9 +9,9 @@ import type { AiSettingsManager } from '../../../ai/server/index.js';
 import type { OperationsService } from '../../../operations/server/index.js';
 import type { FlowService } from '../../../flow/server/index.js';
 import { ImportManager } from '../../../import/server/index.js';
+import type { importForAssistant } from '../../../import/server/index.js';
 import { InboxService } from '../../../inbox/server/index.js';
 import type { BotState } from '../../../inbox/shared/index.js';
-import type { WorkflowContext } from '../order-import-state.js';
 import type { ChatServices } from '../chat/run-state.js';
 
 /**
@@ -35,8 +35,10 @@ type LoginRecords = (
 ) => { total: number; more: boolean; items: { time: string; account: string; event: string; target?: string }[] };
 /**
  * 建助手时一次给全的只读服务（AssistantManager 的依赖对象，装配在 server/index.ts）：AI 设置、账号、登录记录、
- * 机器人设置和连接状态、部署方式（null 是本机运行）、助手自己的工具注册表、识别导入，
+ * 机器人设置和连接状态、部署方式（null 是本机运行）、助手自己的工具注册表，
  * 以及基础模块的出错记录，系统资料模块的运行日志、读代码的范围。都是别的模块现成的对象，这里只写用到的几个方法。
+ * 另有识别导入的命令要的（ImportNeeds，插座 importForAssistant 定的）：识别导入总入口、正式导入、到货识别（建助手时给），
+ * 这一轮的模型用量（对话里才有）、正在识别的任务和收件箱（建助手时助手自己建）。
  */
 export type ToolServices = {
   ai: AiSettingsManager;
@@ -49,11 +51,12 @@ export type ToolServices = {
       tools: { name: string; module: string; enabled: boolean; pluginEnabled: boolean; toolEnabled: boolean; status: string }[];
     };
   };
-  imports: ImportManager;
   problems: ProblemLog;
   runLog: RunLog;
   source: SourceScope;
-};
+} & ImportNeeds;
+/** 识别导入的命令要的服务（插座 importForAssistant 定的） */
+export type ImportNeeds = Parameters<(typeof importForAssistant)['taskView']>[0];
 /** 助手这边读、写工具拿到的东西 */
 export type ToolContext = toolKit.ToolContext<ToolServices> & {
   ops: OperationsService;
@@ -61,10 +64,10 @@ export type ToolContext = toolKit.ToolContext<ToolServices> & {
   imports: ImportManager;
 };
 /**
- * 流程类工具拿到的：再加这一轮的会话（识别导入的任务还要几样，见 order-import-state.ts 的 WorkflowContext）
- * 和对话层的部件 own（订单导入、唛头收件箱、提示词、会话、记忆这些还在助手里的执行）。
+ * 流程类工具拿到的：再加这一轮的会话（基础的 ToolConversation）
+ * 和对话层的部件 own（唛头收件箱、提示词、会话、记忆这些还在助手里的执行）。
  */
-export type WorkflowToolContext = ToolContext & { conversation: WorkflowContext; own: ChatServices };
+export type WorkflowToolContext = ToolContext & { conversation: toolKit.ToolConversation; own: ChatServices };
 /** 助手目录里的一条工具、校验过的一次调用（基础的形状绑上助手的两种上下文） */
 export type ToolDefinition = toolKit.ToolDefinition<ToolContext, WorkflowToolContext>;
 export type CheckedCall = toolKit.CheckedCall<ToolContext, WorkflowToolContext>;

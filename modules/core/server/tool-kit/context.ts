@@ -1,5 +1,6 @@
 // 只管：工具执行时拿到的上下文的形状。业务库、用工具的一方给的服务（S：各家在自己那边写要哪些）、回到外壳互相调用的口子；
-// 流程类工具另带这一轮的会话（附件、身份核对、中止、推给页面）。
+// 流程类工具另带这一轮的会话（附件、本会话的一格状态、身份核对、中止、推给页面）。
+import type { z } from 'zod';
 import type { Actor } from '../http/actor.js';
 import type { Store } from '../storage/db.js';
 import type { CardLine, ToolPlan } from './plan.js';
@@ -28,14 +29,26 @@ export type ToolContext<S = unknown> = { store: Store; services: S; tools: ToolS
 /** 会话里的一份附件（工具要的几项） */
 export type ToolFile = { id: string; name: string; mime: string; size: number; sha256: string };
 /**
- * 流程类工具这一轮的会话：哪个会话、哪次请求、能用的附件；open 读一份附件原件（只有一份时可以不说编号）；
+ * 本会话的一格状态（按名字存在会话里，这个会话以后接着用）：read 按给的结构核对后交出，没存过是 undefined；
+ * write 整格换掉（先核对身份）；where 说明存在哪，写进“库里的数据不对”的报错。
+ */
+export type ToolSlot = {
+  where: string;
+  read: <S extends z.ZodType>(schema: S) => z.output<S> | undefined;
+  write: (value: unknown) => void;
+};
+/**
+ * 流程类工具这一轮的会话：哪个会话、哪次请求、用户正看着的页面地址（没有是空的）、能用的附件；
+ * open 读一份附件原件（只有一份时可以不说编号）；slot 本会话的一格状态；
  * check 核对没被停止、身份没变并返回当前身份；signal 中止；emit 推给页面；consumeModel 调一次模型记一次。
  */
 export type ToolConversation = {
   threadId: string;
   requestId: string;
+  page: string;
   files: readonly ToolFile[];
   open: (attachmentId?: string) => { meta: ToolFile; bytes: Buffer };
+  slot: (name: string) => ToolSlot;
   check: () => Actor;
   signal: AbortSignal;
   emit: (event: string, data: unknown) => void;

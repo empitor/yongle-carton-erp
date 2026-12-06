@@ -54,11 +54,9 @@ test('产品属别家客户：订单、导入预览、标准订单、助手导�
     }
     await assert.rejects(f.execution.preview(w.id, { expectedRevision: w.revision }, importer), messageIs(expected), '导入预览');
 
-    const wf = f.manager.orderWorkflow;
-    assert.ok(wf, '订单导入接上了');
     const ctx = f.ctx();
-    await wf.call('order_import.attach', { workspaceId: w.id }, ctx);
-    await assert.rejects(wf.call('order_import.match', { line: 1, productId: foreign.id }, ctx), messageIs(expected), '助手导入匹配');
+    await f.call('order_import.attach', { workspaceId: w.id }, ctx);
+    await assert.rejects(f.call('order_import.match', { line: 1, productId: foreign.id }, ctx), messageIs(expected), '助手导入匹配');
   } finally {
     f.close();
   }

@@ -17,14 +17,13 @@ import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { assistantDeps, assistantFixture, confirmCard, makeSettings, systemDeps } from '../../../tests/support/assistant-fixture.js';
-import { Store, type Actor, localAdministratorActor } from '../../core/server/index.js';
+import { Store, type Actor, localAdministratorActor, type toolKit } from '../../core/server/index.js';
 import { toolCatalog } from '../server/tool-catalog.js';
 import { builtinPluginFor } from '../server/plugins.js';
 import { AssistantExtraTools } from '../server/extra-tools.js';
 import { AssistantAttachments } from '../server/attachments.js';
 import type { ToolContext, ToolServices } from '../server/tools/context.js';
 import { toolServices } from './assistant-support-fixture.js';
-import type { WorkflowContext } from '../server/order-import-state.js';
 import { field } from '../server/chat/result-fields.js';
 import { documentInboxTools } from '../server/tools/documents-inbox.js';
 import { resetPreview, systemBackup, systemCheck, systemStatus } from '../server/tools/system.js';
@@ -40,15 +39,18 @@ const png = Buffer.from(
   'base64',
 );
 const admin = localAdministratorActor({ ...actor, role: 'super_admin' });
-/** 流程类工具这一轮的会话：读附件和对话里一样，从这一轮的附件里取（attachments：读原件的那一份） */
-function ctx(attachments: AssistantAttachments, files: AssistantAttachment[] = []): WorkflowContext {
+/** 流程类工具这一轮的会话：读附件和对话里一样，从这一轮的附件里取（attachments：读原件的那一份）；这几条不用会话里的格子 */
+function ctx(attachments: AssistantAttachments, files: AssistantAttachment[] = []): toolKit.ToolConversation {
   const check = () => admin;
   return {
     threadId: files[0]?.threadId ?? randomUUID(),
-    actor: admin,
     requestId: randomUUID(),
+    page: '',
     files,
     open: (attachmentId) => attachments.pick(files, attachmentId, check),
+    slot: () => {
+      throw new Error('唛头、收件箱不用会话里的格子');
+    },
     check,
     signal: new AbortController().signal,
     emit: () => {},
@@ -68,7 +70,7 @@ function attachedFile(store: Store, file: Pick<AssistantAttachment, 'name' | 'mi
   const attachments = new AssistantAttachments(store);
   attachments.file = () => ({ meta, bytes: png });
   const { deps } = assistantDeps(store, makeSettings());
-  const tools = new AssistantExtraTools({ store, receiptAi: deps.receiptAi, imports: deps.imports, backup: deps.backup, accounts: deps.accounts });
+  const tools = new AssistantExtraTools({ store, imports: deps.imports, backup: deps.backup, accounts: deps.accounts });
   return { tools, context: ctx(attachments, [meta]) };
 }
 

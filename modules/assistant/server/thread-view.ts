@@ -9,7 +9,6 @@ import { storedMessageSchema, type MessageView, type ThreadView } from '../share
 import type { AssistantConversations } from './conversation.js';
 import type { AssistantPreviews } from './previews.js';
 import type { AssistantAttachments } from './attachments.js';
-import type { AssistantOrderWorkflow } from './order-workflow.js';
 
 type ThreadViewParts = {
   store: Store;
@@ -17,7 +16,8 @@ type ThreadViewParts = {
   previews: AssistantPreviews;
   attachments: AssistantAttachments;
   settings: AiSettingsManager;
-  orderWorkflow: AssistantOrderWorkflow;
+  /** 会话里的识别任务（manager.ts 的 workflowView） */
+  workflowView(id: string, actor: Actor): ThreadView['orderWorkflow'];
 };
 
 const shownMessage = rows.assistant_messages
@@ -46,7 +46,7 @@ export function threadView(parts: ThreadViewParts, id: string, actor: Actor): Th
   return {
     id,
     title: thread.title,
-    orderWorkflow: parts.orderWorkflow.view(id, actor),
+    orderWorkflow: parts.workflowView(id, actor),
     messages: messages(parts, id, actor),
     pendingAttachments: parts.attachments.pending(id, actor),
     previousAttachments: parts.attachments.previous(id, actor),

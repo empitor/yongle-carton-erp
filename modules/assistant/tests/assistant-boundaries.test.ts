@@ -17,11 +17,9 @@ import type { ChatBody } from '../../../tests/support/fake-deepseek-wire.js';
 import { AssistantToolRegistry } from '../server/tool-registry.js';
 import { toolDefinitions } from '../server/tool-catalog.js';
 import { WORKFLOW_WRITES, workflowWrite } from '../server/chat/workflow-cards.js';
-import type { ChatServices } from '../server/chat/run-state.js';
-import type { WorkflowContext } from '../server/order-import-state.js';
 import { WORKFLOW_DIRECT } from '../server/chat/workflow-direct.js';
 import { STEP_LIMIT_NOTE } from '../server/chat/model-round.js';
-import { Store, count, type Actor } from '../../core/server/index.js';
+import { Store, count, type Actor, type toolKit } from '../../core/server/index.js';
 import { InboxService } from '../../inbox/server/index.js';
 import { ImportManager } from '../../import/server/index.js';
 import { customerSchema } from '../../sales/shared/index.js';
@@ -44,35 +42,15 @@ const say = (f: ReturnType<typeof assistantFixture>, threadId: string, text: str
 const untouched = (what: string): never => {
   throw new Error('判断写入不该读 ' + what);
 };
-const noSvc: ChatServices = {
-  get store() { return untouched('svc.store'); },
-  get settings() { return untouched('svc.settings'); },
-  get prompts() { return untouched('svc.prompts'); },
-  get budgetLimits() { return untouched('svc.budgetLimits'); },
-  get tools() { return untouched('svc.tools'); },
-  get registry() { return untouched('svc.registry'); },
-  get attachments() { return untouched('svc.attachments'); },
-  get promptEdit() { return untouched('svc.promptEdit'); },
-  get orderWorkflow() { return untouched('svc.orderWorkflow'); },
-  get extras() { return untouched('svc.extras'); },
-  get conversations() { return untouched('svc.conversations'); },
-  get previews() { return untouched('svc.previews'); },
-  get pageBridge() { return untouched('svc.pageBridge'); },
-  get accounts() { return untouched('svc.accounts'); },
-  view: () => untouched('svc.view'),
-  get agent() { return untouched('svc.agent'); },
-};
-const noCtx: WorkflowContext = {
-  get batchWorkspaceIds() { return untouched('ctx.batchWorkspaceIds'); },
-  get sourceWorkspaceId() { return untouched('ctx.sourceWorkspaceId'); },
+const noCtx: toolKit.ToolConversation = {
   get threadId() { return untouched('ctx.threadId'); },
-  get actor() { return untouched('ctx.actor'); },
   get requestId() { return untouched('ctx.requestId'); },
+  get page() { return untouched('ctx.page'); },
   get files() { return untouched('ctx.files'); },
   open: () => untouched('ctx.open'),
+  slot: () => untouched('ctx.slot'),
   check: () => untouched('ctx.check'),
   consumeModel: () => untouched('ctx.consumeModel'),
-  onUsage: () => untouched('ctx.onUsage'),
   get signal() { return untouched('ctx.signal'); },
   emit: () => untouched('ctx.emit'),
 };
@@ -195,15 +173,15 @@ test('界限 2 哪些工具算写入由固定的表决定：流程类工具要�
       Object.keys(WORKFLOW_DIRECT).filter((name) => WORKFLOW_DIRECT[name].does).sort(),
       ['arrival.recognize', 'documents.export', 'memory.auto', 'memory.forget', 'memory.save', 'memory.update', 'order_import.edit', 'order_import.match', 'order_import.retry', 'order_import.start', 'order_import.undo'],
     );
-    // 和用户说了什么无关，只看工具和参数里的固定字段：服务和这一轮的上下文一碰就报错
-    assert.ok(workflowWrite('documents.export', { kind: 'purchase', id: 1, markOrdered: true }, noSvc, noCtx));
-    assert.equal(workflowWrite('documents.export', { kind: 'purchase', id: 1 }, noSvc, noCtx), undefined);
-    assert.ok(workflowWrite('management.workspaces', { action: 'archive' }, noSvc, noCtx));
-    assert.equal(workflowWrite('management.workspaces', { action: 'list' }, noSvc, noCtx), undefined);
-    assert.ok(workflowWrite('arrival.recognize', { workspaceId: 'x' }, noSvc, noCtx));
-    assert.equal(workflowWrite('arrival.recognize', { attachmentId: 'x' }, noSvc, noCtx), undefined);
+    // 和用户说了什么无关，只看工具和参数里的固定字段：这一轮的上下文一碰就报错
+    assert.ok(workflowWrite('documents.export', { kind: 'purchase', id: 1, markOrdered: true }, noCtx));
+    assert.equal(workflowWrite('documents.export', { kind: 'purchase', id: 1 }, noCtx), undefined);
+    assert.ok(workflowWrite('management.workspaces', { action: 'archive' }, noCtx));
+    assert.equal(workflowWrite('management.workspaces', { action: 'list' }, noCtx), undefined);
+    assert.ok(workflowWrite('arrival.recognize', { workspaceId: 'x' }, noCtx));
+    assert.equal(workflowWrite('arrival.recognize', { attachmentId: 'x' }, noCtx), undefined);
     for (const name of ['order_import.execute', 'chat.delete', 'prompts.propose', 'marks.add', 'marks.remove', 'inbox.add', 'order_import.from_inbox', 'system.backup'])
-      assert.ok(workflowWrite(name, {}, noSvc, noCtx), name);
+      assert.ok(workflowWrite(name, {}, noCtx), name);
   } finally {
     registry.close();
     f.close();
@@ -211,6 +189,14 @@ test('界限 2 哪些工具算写入由固定的表决定：流程类工具要�
   // 自动确认只有测试能开：产品代码（server、shared、src、各模块除 tests/ 外）和 scripts 里没有任何地方传它
   const hits = [...all, ...tools].filter((file) => /autoConfirm\s*:\s*true/.test(readFileSync(file, 'utf8')));
   assert.deepEqual(hits, []);
+});
+
+test('界限 2 直接执行的识别只按这次真识别的份数说“识别订单文件”：order_import.start 的 does 不看回执里的字', () => {
+  const does = WORKFLOW_DIRECT['order_import.start'].does;
+  assert.equal(typeof does, 'function');
+  if (typeof does !== 'function') return;
+  assert.equal(does({ recognizedCount: 0, message: '待提交识别订单.png：已有识别结果' }), '没有重新识别订单文件');
+  assert.equal(does({ recognizedCount: 1, message: '' }), '识别订单文件');
 });
 
 test('界限 3 不开放 SQL、命令行、改代码、财务写入：目录里没有这类工具，模型自己编名字也不执行；财务工具全是只读', async () => {

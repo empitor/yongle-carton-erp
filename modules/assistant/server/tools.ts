@@ -11,7 +11,6 @@ import { financeOnlyToolAllowed } from './tool-registry.js';
 import { localOnlyMessage, localOnlyPlan } from './plan-rules.js';
 import { planStamp } from './card-stamp.js';
 import type { ToolContext, ToolServices, CheckedCall, WorkflowToolContext } from './tools/context.js';
-import type { WorkflowContext } from './order-import-state.js';
 import type { ChatServices } from './chat/run-state.js';
 import { requireSignedIn } from '../../core/server/index.js';
 import { recordLink, type Module } from './tools/modules.js';
@@ -49,9 +48,12 @@ export class AssistantTools {
   recordCard(module: string, id: number, actor: Actor, rehearsal?: () => unknown) {
     return recordCard(this.ctx, module, id, actor, rehearsal);
   }
-  /** 流程类工具拿到的上下文：读写工具的那份加上这一轮的会话，和对话层的部件 own（tools/context.ts 的 WorkflowToolContext） */
-  inConversation(own: ChatServices, conversation: WorkflowContext): WorkflowToolContext {
-    return { ...this.ctx, conversation, own };
+  /**
+   * 流程类工具拿到的上下文：读写工具的那份加上这一轮的会话，和对话层的部件 own（tools/context.ts 的 WorkflowToolContext）；
+   * onUsage：这一轮记模型用量的（对话里才给），放进 services 交给识别导入的命令
+   */
+  inConversation(own: ChatServices, conversation: toolKit.ToolConversation, onUsage?: ToolServices['onUsage']): WorkflowToolContext {
+    return { ...this.ctx, ...(onUsage ? { services: { ...this.ctx.services, onUsage } } : {}), conversation, own };
   }
   /** 流程类卡片人点确认后的执行（工具定义上的 confirmed）；没有的是 undefined */
   confirmed(tool: string) {
