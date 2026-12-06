@@ -4,10 +4,10 @@ import { sales } from '../../../sales/server/index.js';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
 import { flowActions } from '../../../flow/server/index.js';
+import { operationsForAssistant } from '../../../operations/server/index.js';
 import { planModule, type Obj } from '../plan-rules.js';
 import { inboxService, type ToolContext } from './context.js';
 import type { Touched } from './card-rehearsal.js';
-import { aiBatch } from './order-batch.js';
 import { assistantModules } from '../../shared/index.js';
 import { recordRow, type Module } from './modules.js';
 import { flowKindOf, namedModule } from './card-lines.js';
@@ -45,19 +45,13 @@ export function readTarget(ctx: ToolContext, t: Target, actor: Actor) {
   }
 }
 function readRow(ctx: ToolContext, t: Target, actor: Actor): Obj | undefined {
-  if (t.module === 'order_batch') return batchRow(ctx, t.id);
+  if (t.module === 'order_batch') return operationsForAssistant.orderBatchRow(ctx.store, t.id);
   if (flowKindOf(t.module)) return flowRow(ctx, t.id);
   if (Object.hasOwn(otherReaders, t.module)) return otherReaders[t.module](ctx, t.id);
   if (t.module === 'stock_items') return ctx.ops.views.items(true, t.id)[0];
   if (!t.assistant) return undefined;
   const row: unknown = recordRow(ctx, t.assistant, actor, true, t.id);
   return isRecord(row) ? row : undefined;
-}
-/** 订货单按给助手看的那个样子读（每行订购、已到、到货安排），卡片按它比；没有了由 views.batch 按 404 报 */
-function batchRow(ctx: ToolContext, id: number): Obj {
-  const view = ctx.ops.views.batch(id),
-    batch = aiBatch(view);
-  return { ...batch, rows: batch.rows.map((r, i) => ({ ...r, key: view.rows[i]?.key })) };
 }
 /** 单据上带上客户、供应商的名称，卡片第一行写“送货单 SH-…（客户乙）” */
 function flowRow(ctx: ToolContext, id: number): Obj {

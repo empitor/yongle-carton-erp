@@ -1,18 +1,22 @@
-// 助手工具：订货单（order_batch.*）和它给模型看的样子、行号换行键。
+// 交给助手的工具：订货单（order_batch.*）和它给模型看的样子、行号换行键；确认卡片按同一个样子读订货单（orderBatchRow）。
 import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
-import { OrderBatchService } from '../../../operations/server/index.js';
 import { dateSchema, pageHref, quantityText, quantityString } from '../../../core/shared/index.js';
-import { type ToolContext, planTool, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
 import { rehearse } from '../../../core/server/index.js';
 import {
   MAX_BATCH_PURCHASES, MAX_SCHEDULE_ENTRIES, type batchProgress, type batchRows, arrivalInput,
   operationsForAssistant,
-} from '../../../operations/shared/index.js';
+} from '../../shared/index.js';
+import type { Store } from '../../../core/server/index.js';
 import { toolKit } from '../../../core/server/index.js';
+import { OperationsService, OrderBatchService } from '../service.js';
+import type { OperationsToolContext as ToolContext } from '../sockets/operations-for-assistant.js';
 const { uuid, fail, idAndInput, positive } = toolKit;
 type ToolPlan = toolKit.ToolPlan;
+const { readTool, planTool } = toolKit.makers<ToolContext>();
+/** 这个业务库上的采购库存服务（无状态，和页面路由同一个） */
+const opsOf = (ctx: ToolContext) => new OperationsService(ctx.store);
 
 const scheduleSchema = z.strictObject({
   id: positive,
@@ -51,7 +55,7 @@ export const orderBatchTools = [
     (ctx, v, who) => {
       requireSignedIn(who);
       // 和到货页“待到货”同一个口径（views.openBatches：先在库里按供应商、采购单和还没到齐圈出来再组装，带到货单）
-      return { batches: ctx.ops.views.openBatches(v).map(aiBatch), url: pageHref('warehouse', { arrivals: true }) };
+      return { batches: opsOf(ctx).views.openBatches(v).map(aiBatch), url: pageHref('warehouse', { arrivals: true }) };
     },
   ),
   readTool(
@@ -64,7 +68,7 @@ export const orderBatchTools = [
       requireSignedIn(who);
       const batches = new OrderBatchService(ctx.store);
       const id = v.id ?? (v.purchaseId ? batches.batchIdOf(v.purchaseId) : fail('请传订货单id或purchaseId。'));
-      return id === null ? null : aiBatch(ctx.ops.views.batch(id));
+      return id === null ? null : aiBatch(opsOf(ctx).views.batch(id));
     },
   ),
   planTool(
@@ -78,7 +82,7 @@ export const orderBatchTools = [
       build: buildBatchSchedule,
       commit: (ctx, plan, actor) => {
         const { id, input } = idAndInput.parse(plan.args);
-        return ctx.ops.saveBatchSchedule(id, input, actor);
+        return opsOf(ctx).saveBatchSchedule(id, input, actor);
       },
     },
   ),
@@ -94,7 +98,7 @@ export const orderBatchTools = [
       // 生成方案时还没有订货单的（a.id 为 null）：登记时在同一个事务里补建；同一个请求已经登记过就原样返回
       commit: (ctx, plan, actor) => {
         const a = receiveArgs.parse(plan.args);
-        return ctx.ops.registerArrival(a.id !== null ? { batchId: a.id } : { purchaseId: a.purchaseId }, a.input, actor);
+        return opsOf(ctx).registerArrival(a.id !== null ? { batchId: a.id } : { purchaseId: a.purchaseId }, a.input, actor);
       },
     },
   ),
@@ -155,6 +159,12 @@ export function aiBatch(b: BatchSource) {
     url: pageHref('warehouse', { arrivals: true }),
   };
 }
+/** 订货单按给模型看的那个样子读（每行订购、已到、到货安排），每行另带行键，确认卡片按它比前后；没有了由 views.batch 按 404 报 */
+export function orderBatchRow(store: Store, id: number): Record<string, unknown> {
+  const view = new OperationsService(store).views.batch(id),
+    batch = aiBatch(view);
+  return { ...batch, rows: batch.rows.map((r, i) => ({ ...r, key: view.rows[i]?.key })) };
+}
 /** 助手传的是行号：换成订货单里的行键，再交给和人工同一个服务。 */
 function batchScheduleInput(batches: OrderBatchService, v: z.output<typeof scheduleSchema>) {
   const view = batches.view(v.id);
@@ -185,7 +195,8 @@ function batchReceiveInput(ctx: ToolContext, batches: OrderBatchService, v: z.ou
   if (target.existing !== null && v.expectedVersion === undefined)
     fail('按订货单登记到货要带 expectedVersion：先用 order_batch.get 读这份订货单的最新 version。');
   // 订货单详情带按它登记的到货单（完整视图），卡片的“之前”给模型看的就是它
-  const view = target.existing === null ? ctx.ops.ensureBatchFor(target.purchaseId, actor) : ctx.ops.views.batch(target.existing);
+  const ops = opsOf(ctx);
+  const view = target.existing === null ? ops.ensureBatchFor(target.purchaseId, actor) : ops.views.batch(target.existing);
   const key = (n: number) => view.rows[n - 1]?.key ?? fail('订货单 ' + view.number + ' 没有第 ' + n + ' 行。');
   return {
     id: target.existing,
@@ -211,8 +222,9 @@ function batchReceiveInput(ctx: ToolContext, batches: OrderBatchService, v: z.ou
 function buildBatchSchedule(ctx: ToolContext, tool: string, args: z.output<typeof scheduleSchema>, actor: Actor): ToolPlan {
   const batches = new OrderBatchService(ctx.store);
   const { id, input } = batchScheduleInput(batches, args);
-  const before = aiBatch(ctx.ops.views.batch(id));
-  const after = rehearse(ctx.store.db, () => ctx.ops.saveBatchSchedule(id, input, actor));
+  const ops = opsOf(ctx);
+  const before = aiBatch(ops.views.batch(id));
+  const after = rehearse(ctx.store.db, () => ops.saveBatchSchedule(id, input, actor));
   return {
     tool,
     args: { id, input },
@@ -235,7 +247,7 @@ function buildBatchReceive(ctx: ToolContext, tool: string, args: z.output<typeof
       input: prepared.input,
       before: aiBatch(prepared.view),
       // 预演里订货单刚补建好：按它的版本登记
-      after: ctx.ops.registerArrival(
+      after: opsOf(ctx).registerArrival(
         { batchId: prepared.view.id },
         prepared.id === null ? { ...prepared.input, expectedVersion: prepared.view.version } : prepared.input,
         actor,

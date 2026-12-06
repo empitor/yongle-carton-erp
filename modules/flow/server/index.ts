@@ -20,6 +20,8 @@ import { updateDocumentInfo } from './correction/document-info.js';
 import { ProductionCompletion } from './production/batch-completion.js';
 import { PurchaseReturns } from './arrival/returns.js';
 import { inventoryConsistency } from './rules/inventory-check.js';
+import { forAssistant } from './assistant/for-assistant.js';
+import type { FlowForAssistant } from './sockets/flow-for-assistant.js';
 
 export const flowReads = {
   returnRows, hasConfirmedReturn, readReturnLines, documentHeads, documentTexts, reversedArrivalLinks, documentsByIds,
@@ -32,6 +34,8 @@ export const flowReads = {
 export const flowSources = { insertSource, updateSourceDocument };
 export const documentCorrections = { planCorrection, correctDocument, updateDocumentInfo };
 export const flowActions = { ProductionCompletion, PurchaseReturns };
+/** 给助手用的（插座 sockets/flow-for-assistant.ts）：单据流转的 19 条工具、按状态筛单据、更正卡片的几行 */
+export const flowForAssistant: FlowForAssistant = forAssistant;
 
 export { archiveFlowDocuments } from './documents/archive.js';
 export { WarehouseDaily } from './daily.js';

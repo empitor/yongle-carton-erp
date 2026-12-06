@@ -1,14 +1,14 @@
-// 助手工具：到货记录、采购退货。登记到货是订货单的 order_batch.receive（order-batch.ts），
+// 交给助手的工具：到货记录、采购退货。登记到货是采购库存订货单的 order_batch.receive，
 // 更正到货单在 corrections.ts，改已入库到货单的备注和时间是 flow.edit_info（flow-docs.ts）。
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import type { Actor } from '../../../core/server/index.js';
 import { AppError, requireSuperModeFor } from '../../../core/server/index.js';
 import { pageHref } from '../../../core/shared/index.js';
-import { arrivalQuerySchema } from '../../../flow/shared/index.js';
-import { flowActions } from '../../../flow/server/index.js';
-import { flowForAssistant, purchaseReturnSchema, returnReversalSchema } from '../../../flow/shared/index.js';
-import { type ToolContext, planTool, readTool } from './context.js';
+import { arrivalQuerySchema, purchaseReturnSchema, returnReversalSchema } from '../../shared/index.js';
+import { purchaseReturnStatusNames } from '../../shared/labels.js';
+import { PurchaseReturns } from '../arrival/returns.js';
+import { type ToolContext, flowOf, planTool, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
 import { rehearse } from '../../../core/server/index.js';
 import { toolKit } from '../../../core/server/index.js';
@@ -35,7 +35,7 @@ export const arrivalTools = [
     },
     (ctx, v, who) => {
       requireSignedIn(who);
-      return { records: ctx.flow.arrivalRecords(v), url: pageHref('warehouse', { arrivals: true }) };
+      return { records: flowOf(ctx).arrivalRecords(v), url: pageHref('warehouse', { arrivals: true }) };
     },
   ),
   readTool(
@@ -58,11 +58,11 @@ export const arrivalTools = [
     },
     {
       build: buildReturn,
-      commit: (ctx, plan, actor) => new flowActions.PurchaseReturns(ctx.store).create(actor, returnArgs.parse(plan.args).input),
+      commit: (ctx, plan, actor) => new PurchaseReturns(ctx.store).create(actor, returnArgs.parse(plan.args).input),
       // 采购退货要等人点卡片：只绑定这张到货单的可退数量和这张退货单的版本，别处库存在动不让卡片失效。
       // 退货服务自己还会核对可退数量、版本和请求凭据。
       stamp: (ctx, plan) => {
-        const returns = new flowActions.PurchaseReturns(ctx.store),
+        const returns = new PurchaseReturns(ctx.store),
           arrivalId = returnArgs.parse(plan.args).input.arrivalId;
         return {
           lines: returns.returnable(arrivalId).lines,
@@ -82,7 +82,7 @@ export const arrivalTools = [
       build: buildReturnReversal,
       commit: (ctx, plan, actor) => {
         const { id, input } = idAndInput.parse(plan.args);
-        return new flowActions.PurchaseReturns(ctx.store).reverse(actor, id, input);
+        return new PurchaseReturns(ctx.store).reverse(actor, id, input);
       },
       stamp: (ctx, plan) => {
         // 绑定这张退货单的状态和版本；退货单已经不在了是 null（和出卡片时不同，卡片按数据变了作废）
@@ -94,7 +94,7 @@ export const arrivalTools = [
 ];
 
 function returnable(ctx: ToolContext, arrivalId: number) {
-  const returns = new flowActions.PurchaseReturns(ctx.store),
+  const returns = new PurchaseReturns(ctx.store),
     r = returns.returnable(arrivalId);
   return {
     arrivalId,
@@ -108,7 +108,7 @@ function returnable(ctx: ToolContext, arrivalId: number) {
       id: x.id,
       number: x.number,
       date: x.date,
-      status: flowForAssistant.purchaseReturnStatusNames[x.status],
+      status: purchaseReturnStatusNames[x.status],
       version: x.version,
       reason: x.reason,
       lines: x.lines,
@@ -120,7 +120,7 @@ function returnable(ctx: ToolContext, arrivalId: number) {
 function buildReturn(ctx: ToolContext, tool: string, args: z.output<typeof returnSchema>, actor: Actor): ToolPlan {
   // 和人工同一个服务、同一个请求凭据幂等；方案阶段只在回滚预演里试一遍
   const input = { ...args, requestId: args.requestId || randomUUID() };
-  const returns = new flowActions.PurchaseReturns(ctx.store),
+  const returns = new PurchaseReturns(ctx.store),
     before = returnable(ctx, input.arrivalId),
     after = rehearse(ctx.store.db, () => returns.create(actor, input));
   return {
@@ -143,7 +143,7 @@ function buildReturnReversal(ctx: ToolContext, tool: string, v: z.output<typeof 
   // 进不了这个模式的账号直接说没有权限，和页面同一句（modules/flow/server/arrival/returns.ts 的 reverse）
   requireSuperModeFor(actor, '撤销采购退货');
   // 按主键读这张退货单（查不到 404），卡片上只列这几项
-  const returns = new flowActions.PurchaseReturns(ctx.store),
+  const returns = new PurchaseReturns(ctx.store),
     found = returns.get(v.id),
     before = {
       id: found.id,
@@ -171,7 +171,7 @@ function buildReturnReversal(ctx: ToolContext, tool: string, v: z.output<typeof 
 /** 按编号读一张退货单；不在了（找不到）是 undefined，别的错误照常往上抛 */
 function returnOrMissing(ctx: ToolContext, id: number) {
   try {
-    return new flowActions.PurchaseReturns(ctx.store).get(id);
+    return new PurchaseReturns(ctx.store).get(id);
   } catch (e: unknown) {
     if (e instanceof AppError && e.status === 404) return undefined;
     throw e;

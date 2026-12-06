@@ -19,3 +19,12 @@ export { salesReads } from './read-lookups.js';
 /** 装配挂的两组地址（server/app.ts，都挂在 /api 下）：档案和订单、产品唛头 */
 export const salesRouters = { recordsRouter, marksRouter };
 export { MarkService } from './product-marks.js';
+import { sales } from './records.js';
+import { trackOrders } from './tracked-orders.js';
+import type { SalesForFlow } from './sockets/sales-for-flow.js';
+/** 给单据流转服务端的只读（插座 sockets/sales-for-flow.ts）：交给助手的送货、生产试算和完工卡片版本戳用 */
+export const salesForFlow: SalesForFlow = {
+  products: (store) => sales(store).products(),
+  customers: (store, ids) => sales(store).customers(true, ids),
+  trackedOrders: (store, ids) => trackOrders(store, sales(store).ordersByIds(ids)),
+};

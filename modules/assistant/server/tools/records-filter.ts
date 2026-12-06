@@ -9,7 +9,8 @@ import { ISO_DATE_LENGTH, dateSchema } from '../../../core/shared/index.js';
 import {
   deliverableOrder, displayOrderStatuses, salesSearch, salesForAssistant,
 } from '../../../sales/shared/index.js';
-import { flowForAssistant, type FlowKind } from '../../../flow/shared/index.js';
+import type { FlowKind } from '../../../flow/shared/index.js';
+import { flowForAssistant } from '../../../flow/server/index.js';
 import { fieldList, isFields, type Fields, type ToolContext } from './context.js';
 import { stockKindOf } from '../../shared/index.js';
 import { recordRows, type Module, type ModuleRows } from './modules.js';

@@ -6,6 +6,7 @@
 import type { Actor } from '../../../core/server/index.js';
 import { historyRefs } from '../../../overview/server/index.js';
 import { arrivalSchema, deliverySchema, productionSchema, taskSchema } from '../../../flow/shared/index.js';
+import { flowForAssistant } from '../../../flow/server/index.js';
 import { customerSchema, orderSchema, productSchema, salesForAssistant } from '../../../sales/shared/index.js';
 import { overviewForAssistant } from '../../../overview/shared/index.js';
 import { purchaseSchema, stockItemSchema, supplierSchema } from '../../../operations/shared/index.js';
@@ -13,7 +14,6 @@ import { isRecord } from '../../../core/shared/index.js';
 import { planModule, type Obj } from '../plan-rules.js';
 import type { ToolContext } from './context.js';
 import { refuseAsync, rehearseChanges, type Touched } from './card-rehearsal.js';
-import { correctionCardLines } from './corrections.js';
 import { asTarget, readTarget, targets, type Target } from './card-targets.js';
 import { batchLines, briefOf, documentLines, flowKindOf, newTitle, recordTitle, stockLines, type Line } from './card-lines.js';
 import { asList, field } from '../chat/result-fields.js';
@@ -160,7 +160,7 @@ function targetLines(ctx: ToolContext, plan: ToolPlan, card: { list: Target[]; b
     const own = t.module === 'order_batch' || t.module === 'inbox';
     if (!items.length && !moved && !own && stable(before) !== stable(after)) lines.push({ label: titles[i] || '记录', value: UNLISTED });
     // 更正送货单、完工单逐行写更正前后（取自预览），别的单据列原单每行
-    if (flowKindOf(t.module)) lines.push(...(correctionCardLines(plan) ?? documentLines(ctx, before)));
+    if (flowKindOf(t.module)) lines.push(...(flowForAssistant.correctionCardLines(plan) ?? documentLines(ctx, before)));
     if (t.module === 'order_batch') lines.push(...batchLines(plan, before, after));
   });
   return lines;

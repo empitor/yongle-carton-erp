@@ -1,16 +1,19 @@
-// 助手工具：更正已生效的到货单、送货单、完工单（arrival.correct、delivery.correct、production.correct）。
-// 三种和页面上的更正窗走同一个服务（modules/flow/server 的 planCorrection、correctDocument）：撤销原单、另出一张替代单，流水只追加。
+// 交给助手的工具：更正已生效的到货单、送货单、完工单（arrival.correct、delivery.correct、production.correct）。
+// 三种和页面上的更正窗走同一个服务（correction/correction.ts 的 planCorrection、correctDocument）：撤销原单、另出一张替代单，流水只追加。
 // 卡片就是预览：方案里存着预览摘要，确认时服务按同一份方案核对，单据、库存或订单变了就拒绝。
 import type { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import type { Actor } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
 import { plainPrice } from '../../../core/shared/index.js';
-import type { FlowKind } from '../../../flow/shared/index.js';
+import type { FlowKind } from '../../shared/index.js';
 import { UNPRICED_TEXT } from '../../../operations/shared/index.js';
-import { flowForAssistant, deliveryCorrectionViewSchema, flowDocNames, productionCorrectionViewSchema } from '../../../flow/shared/index.js';
-import { documentCorrections } from '../../../flow/server/index.js';
-import { type ToolContext, planTool } from './context.js';
+import { deliveryCorrectionViewSchema, flowDocNames, productionCorrectionViewSchema } from '../../shared/index.js';
+import {
+  arrivalCorrectionPreviewSchema, deliveryCorrectionPreviewSchema, productionCorrectionPreviewSchema,
+} from '../../shared/flow-correction.js';
+import { correctDocument, planCorrection } from '../correction/correction.js';
+import { type ToolContext, flowOf, planTool } from './context.js';
 import { toolKit } from '../../../core/server/index.js';
 const { idAndInput, positive } = toolKit;
 type ToolPlan = toolKit.ToolPlan;
@@ -42,12 +45,12 @@ const commandOf = new Map(Object.entries(specs).map(([command, s]) => [s.kind, c
 /** 参数是预览输入加上单据编号（和页面更正窗的预览同一份结构） */
 function buildCorrection(ctx: ToolContext, tool: string, { id, ...input }: { id: number } & Record<string, unknown>, actor: Actor): ToolPlan {
   const spec = specs[tool];
-  const before = ctx.flow.get(id);
+  const before = flowOf(ctx).get(id);
   // 命令和单据种类对不上：直接说该用哪一个（生产任务不能更正，由服务说明原因）
   const right = commandOf.get(before.kind);
   if (before.kind !== spec.kind && right)
     throw new AppError('这是' + flowDocNames[before.kind] + '，请用' + specs[right].name + '（' + right + '）。', 409);
-  const after = documentCorrections.planCorrection(ctx.store, id, input, actor);
+  const after = planCorrection(ctx.store, id, input, actor);
   return {
     tool,
     args: { id, input: { ...input, requestId: randomUUID(), previewDigest: after.previewDigest } },
@@ -63,7 +66,7 @@ const correction = {
   build: buildCorrection,
   commit: (ctx: ToolContext, plan: ToolPlan, actor: Actor) => {
     const { id, input } = idAndInput.parse(plan.args);
-    return documentCorrections.correctDocument(ctx.store, id, input, actor);
+    return correctDocument(ctx.store, id, input, actor);
   },
 };
 
@@ -74,7 +77,7 @@ export const correctionTools = [
       risk: 'review',
       description:
         '更正到货单：到货数量或验收数登记错了时用；只想先看更正前后对比也用它，只出卡片不改数据，人确认后才改。先 records.get（arrivals）读到货单的行和 version；lines 列出原单每一行（index 是原单行号，从 0 起）和更正后的 quantity，可另写验收合格数量、拒收数量、入库数量；reason 写用户说的原因。撤销原单、另出一张替代单，原记录和更正链保留。',
-      schema: flowForAssistant.arrivalCorrectionPreviewSchema.extend({ id: positive }),
+      schema: arrivalCorrectionPreviewSchema.extend({ id: positive }),
     },
     correction,
   ),
@@ -84,7 +87,7 @@ export const correctionTools = [
       risk: 'review',
       description:
         '更正送货单：已出库的送货单数量登记错了、某一行其实没发时用；只想先看更正前后对比也用它，只出卡片不改数据，人确认后才改。先 records.get 读送货单的行和 version；lines 列出要留的原单行（index 从 0 起）和正确的 quantity，没列的行算没发；reason 写用户说的原因。撤销原单、另出一张替代单，出库日和送达记录照旧。',
-      schema: flowForAssistant.deliveryCorrectionPreviewSchema.extend({ id: positive }),
+      schema: deliveryCorrectionPreviewSchema.extend({ id: positive }),
     },
     correction,
   ),
@@ -94,7 +97,7 @@ export const correctionTools = [
       risk: 'review',
       description:
         '更正完工单：已入库的完工单合格数、报废数或领料登记错了时用；只想先看更正前后对比也用它，只出卡片不改数据，人确认后才改。先 records.get 读完工单和 version；只写要改的合格数、报废数，materials 写更正后的整张领料（index 是原单行号，新加的行带 stockId）；reason 写用户说的原因。撤销原单、另出一张替代单。',
-      schema: flowForAssistant.productionCorrectionPreviewSchema.extend({ id: positive }),
+      schema: productionCorrectionPreviewSchema.extend({ id: positive }),
     },
     correction,
   ),

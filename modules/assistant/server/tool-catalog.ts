@@ -1,18 +1,15 @@
 // 只管：把各处的工具定义按固定顺序拼成工具目录。顺序决定注册表视图和系统提示词里工具的先后，新工具加在末尾。
 // 业务模块的工具经各自出口的插座值（<模块>ForAssistant）拿来，助手自己的在 tools/ 等处。
 import { financeForAssistant } from '../../finance/server/index.js';
+import { flowForAssistant } from '../../flow/server/index.js';
+import { operationsForAssistant } from '../../operations/server/index.js';
 import { promptTools } from './prompt-edit.js';
 import { extraToolDefinitions } from './extra-tools.js';
-import { arrivalTools } from './tools/arrivals.js';
-import { correctionTools } from './tools/corrections.js';
 import { documentInboxTools } from './tools/documents-inbox.js';
-import { flowDocTools } from './tools/flow-docs.js';
 import { managementTools } from './tools/management.js';
-import { orderBatchTools } from './tools/order-batch.js';
 import { orderImportTools } from './tools/order-import.js';
 import { overviewTools } from './tools/overview.js';
 import { pageToolDefinitions } from './tools/page.js';
-import { planningTools } from './tools/planning.js';
 import { recordLifecycleTools } from './tools/records-lifecycle.js';
 import { recordReadTools } from './tools/records-read.js';
 import { recordSaveTools } from './tools/records-save.js';
@@ -65,13 +62,10 @@ const order: string[] = [
 ];
 const all: ToolDefinition[] = [
   ...financeForAssistant.tools,
+  ...flowForAssistant.tools,
+  ...operationsForAssistant.tools,
   ...overviewTools,
   ...documentInboxTools,
-  ...flowDocTools,
-  ...planningTools,
-  ...orderBatchTools,
-  ...arrivalTools,
-  ...correctionTools,
   ...managementTools,
   ...recordReadTools,
   ...recordSaveTools,

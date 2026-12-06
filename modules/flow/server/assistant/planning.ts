@@ -1,12 +1,14 @@
-import { sales, trackOrders } from '../../../sales/server/index.js';
-// 助手工具：安排送货、安排生产的只读试算（delivery.plan、production.plan）。
+// 交给助手的工具：安排送货、安排生产的只读试算（delivery.plan、production.plan）。
 import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { pageHref, quantityString } from '../../../core/shared/index.js';
-import { finishedIdsOfProducts, orderIdsOfProducts } from '../../../operations/server/index.js';
-import { flowForAssistant, pendingByOrderLine } from '../../../flow/shared/index.js';
-import { flowReads } from '../../../flow/server/index.js';
-import { type ToolContext, readTool } from './context.js';
+import { salesForFlow } from '../../../sales/server/index.js';
+import { operationsForFlow } from '../../../operations/server/index.js';
+import { pendingByOrderLine } from '../../shared/index.js';
+import { deliveryPlan } from '../../shared/delivery-plan.js';
+import { planProductionForOrders } from '../../shared/production-plan.js';
+import { orderDocuments } from '../documents/order-documents.js';
+import { type ToolContext, flowOf, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
 import { toolKit } from '../../../core/server/index.js';
 const { fail, positive } = toolKit;
@@ -43,15 +45,16 @@ export const planningTools = [
  */
 function deliverySources(ctx: ToolContext, v: z.output<typeof deliveryPlanSchema>) {
   if (v.stockIds) {
-    const items = ctx.ops.views.items(false, v.stockIds).filter((i) => i.kind === 'finished');
+    const items = operationsForFlow.stockItems(ctx.store, v.stockIds).filter((i) => i.kind === 'finished');
     const productIds = [...new Set(items.map((s) => Number(s.productId)).filter(Boolean))];
-    const orders = trackOrders(ctx.store, sales(ctx.store).ordersByIds(orderIdsOfProducts(ctx.store, productIds)));
+    const orders = salesForFlow.trackedOrders(ctx.store, operationsForFlow.orderIdsOfProducts(ctx.store, productIds));
     return { items, orders };
   }
   // 结构上的检查保证二者有一个
-  const orders = trackOrders(ctx.store, sales(ctx.store).ordersByIds(v.orderIds ?? fail(PICK_ONE)));
+  const orders = salesForFlow.trackedOrders(ctx.store, v.orderIds ?? fail(PICK_ONE));
   const productIds = [...new Set(orders.flatMap((o) => o.lines.map((l) => Number(l.productId))))];
-  return { items: ctx.ops.views.items(false, finishedIdsOfProducts(ctx.store, productIds)).filter((i) => i.kind === 'finished'), orders };
+  const finished = operationsForFlow.finishedIdsOfProducts(ctx.store, productIds);
+  return { items: operationsForFlow.stockItems(ctx.store, finished).filter((i) => i.kind === 'finished'), orders };
 }
 
 /** 按编号取库存品、订单、客户和待送货单，交给和人工“安排送货”窗口同一份的 deliveryPlan 算，再补上单号、名称给模型看 */
@@ -59,12 +62,13 @@ function planDelivery(ctx: ToolContext, v: z.output<typeof deliveryPlanSchema>, 
   requireSignedIn(who);
   const { items, orders } = deliverySources(ctx, v);
   const customerIds = [...new Set(orders.map((o) => o.customerId).filter((id): id is number => id != null))];
-  const customers = sales(ctx.store).customers(true, customerIds);
+  const customers = salesForFlow.customers(ctx.store, customerIds);
   const nameOf = new Map(customers.map((c) => [c.id, c.name]));
   const owners = Object.fromEntries((v.owners || []).map((o) => [o.stockId, o.customerId]));
   // 已经排在待送货单上的数量要从“还要排多少”里扣掉（可用库存已经扣过它）。只读待送货的送货单，按主键批量组装。
-  const pending = pendingByOrderLine(ctx.flow.list('delivery', false, undefined, ctx.flow.draftIds('delivery')));
-  const plan = flowForAssistant.deliveryPlan({ items, orders, customers, pending }, { stockIds: v.stockIds, orderIds: v.orderIds, owners });
+  const flow = flowOf(ctx);
+  const pending = pendingByOrderLine(flow.list('delivery', false, undefined, flow.draftIds('delivery')));
+  const plan = deliveryPlan({ items, orders, customers, pending }, { stockIds: v.stockIds, orderIds: v.orderIds, owners });
   const orderOf = new Map(orders.map((o) => [o.id, o]));
   return {
     groups: plan.groups.map(({ lines, ...g }) => ({
@@ -93,13 +97,13 @@ function planDelivery(ctx: ToolContext, v: z.output<typeof deliveryPlanSchema>, 
 
 function planProduction(ctx: ToolContext, v: z.output<typeof productionPlanSchema>, who: Actor | null | undefined) {
   requireSignedIn(who);
-  const orders = trackOrders(ctx.store, sales(ctx.store).ordersByIds(v.orderIds));
+  const orders = salesForFlow.trackedOrders(ctx.store, v.orderIds);
   // 算法只看这些订单产品的成品可用，只读这几种成品（和 delivery.plan 同一个读法）
   const productIds = [...new Set(orders.flatMap((o) => o.lines.map((l) => Number(l.productId))))];
-  const items = ctx.ops.views.items(false, finishedIdsOfProducts(ctx.store, productIds));
+  const items = operationsForFlow.stockItems(ctx.store, operationsForFlow.finishedIdsOfProducts(ctx.store, productIds));
   // 每张订单的生产任务和送货单一次读齐（和订单详情“关联业务”同一份圈法）
-  const related = flowReads.orderDocuments(ctx.store, orders.map((o) => o.id));
-  const plan = flowForAssistant.planProductionForOrders(orders, related, items);
+  const related = orderDocuments(ctx.store, orders.map((o) => o.id));
+  const plan = planProductionForOrders(orders, related, items);
   return {
     groups: plan.groups.map((g) => ({
       productId: g.productId,
