@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useAuthState, RecordKit } from '../../core/web/index';
+import { useAuthState } from '../../core/web/index';
 import { FormField, FormMessage } from '../../core/web/index';
 import { emit, notify } from '../../core/web/index';
 import { businessResetScope, type BusinessResetScope, type ResetPreview, type ResetResult } from '../shared/index';
@@ -162,9 +162,9 @@ export default function DataResetPanel({ cleared }: { cleared: () => void }) {
         <ResetConfirmation state={state} />
         <FormMessage>{error}</FormMessage>
         {warnings.map((w) => (
-          <RecordKit.FormWarning key={w} className="adm-reset-warning">
+          <p key={w} className="form-warning adm-reset-warning" role="alert">
             {w}
-          </RecordKit.FormWarning>
+          </p>
         ))}
       </div>
     </details>

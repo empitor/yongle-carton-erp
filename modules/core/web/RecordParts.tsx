@@ -9,10 +9,6 @@ export function RecordScopeCheck({ checked, change }: { checked: boolean; change
   );
 }
 
-export function RecordSectionHeading({ children }: { children: ReactNode }) {
-  return <div className="section-heading">{children}</div>;
-}
-
 export function RecordContextLinks({ children }: { children: ReactNode }) {
   return <ul className="record-links sales-context-links">{children}</ul>;
 }
@@ -23,8 +19,4 @@ export function RecordContextKind({ children }: { children: ReactNode }) {
 
 export function FixedValue({ children, label, as: Tag = 'span' }: { children: ReactNode; label: string; as?: 'span' | 'output' }) {
   return <Tag className="unit-fixed" aria-label={label}>{children}</Tag>;
-}
-
-export function FormWarning({ children, className }: { children: ReactNode; className: string }) {
-  return <p className={'form-warning ' + className} role="alert">{children}</p>;
 }

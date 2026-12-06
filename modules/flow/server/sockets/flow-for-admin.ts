@@ -5,7 +5,6 @@
  * 来源单据上的客户、供应商，和全站记录种类、中文名（数据管理交给助手的记录上下文、修改历史、页面记录对照用）。
  * 实现（server/admin-records.ts，server/index.ts 交出）标注这个类型；验收测试在 modules/flow/tests/sockets/。
  */
-import type { DatabaseSync } from 'node:sqlite';
 import type { Actor, Store, toolKit } from '../../../core/server/index.js';
 import type { ArrivalRecord, flowInput, FlowDocView, FlowKind, recordKinds, recordNames } from '../../shared/index.js';
 
@@ -48,12 +47,8 @@ type Assistant<Row> = WideAssistant<Row> &
   Required<Pick<WideAssistant<Row>, 'page' | 'specific' | 'save' | 'managedUpdate' | 'warnings'>>;
 
 export type FlowForAdmin = {
-  /** 记录适配：needs 是数据管理给的——补名称用的供应商名、订货单号、采购明细（各在哪张采购单上） */
-  recordAdapters: (needs: {
-    supplierNames: (db: DatabaseSync, ids: readonly number[]) => Map<number, string>;
-    batchNumbers: (store: Store, ids: readonly number[]) => Map<number, string>;
-    purchaseLines: (db: DatabaseSync, ids: readonly number[]) => Map<number, { purchaseId: number }>;
-  }) => {
+  /** 记录适配（补名称用的供应商名、订货单号、采购明细单据流转自己从采购库存取） */
+  recordAdapters: {
     managed: { arrival: Managed<'arrival'>; task: Managed<'task'>; production: Managed<'production'>; delivery: Managed<'delivery'> };
     records: {
       arrivals: Assistant<ArrivalRow>;

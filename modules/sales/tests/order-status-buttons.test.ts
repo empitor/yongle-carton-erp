@@ -1,7 +1,7 @@
 // 订单详情上的状态按钮（modules/sales/web/record-action-lists.ts）：什么状态出现哪些按钮。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { salesForDataManagement, type Order } from '../shared/index.js';
+import { salesSharedForAdmin, type Order } from '../shared/index.js';
 import { orderActions } from '../web/record-action-lists.js';
 
 function orderLabels(status: Order['status']) {
@@ -29,5 +29,5 @@ test('订单详情：已确认才有退回待确认，已取消才有恢复，�
     已发货: [],
     已取消: ['恢复为待确认'],
   };
-  for (const status of salesForDataManagement.statuses) assert.deepEqual(orderLabels(status), expected[status], status);
+  for (const status of salesSharedForAdmin.statuses) assert.deepEqual(orderLabels(status), expected[status], status);
 });

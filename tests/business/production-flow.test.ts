@@ -32,9 +32,8 @@ function fixture() {
   return { ...f, production, task, snapshot };
 }
 
-/** 助手 records.* 按状态筛生产任务：数据管理经插座拿的记录适配（只用状态筛选，补名称的 needs 用不到） */
-const tasks = flowForAdmin.recordAdapters({ supplierNames: () => new Map(), batchNumbers: () => new Map(), purchaseLines: () => new Map() })
-  .records.production_tasks;
+/** 助手 records.* 按状态筛生产任务：数据管理经插座拿的记录适配（只用状态筛选） */
+const tasks = flowForAdmin.recordAdapters.records.production_tasks;
 const matches = (task: FlowDocView<'task'>, status: string) =>
   tasks.specific({ ...task, customerIds: [] }, { status }, { status: false, pending: null, inView: null }).status;
 

@@ -1,6 +1,6 @@
 import { isFlowKind } from '../../flow/shared/index.js';
 import { flowWebForAdmin } from '../../flow/web/index';
-import { orderTaxModes, productsForCustomer, salesFields, salesForDataManagement } from '../../sales/shared/index.js';
+import { orderTaxModes, productsForCustomer, salesFields, salesSharedForAdmin } from '../../sales/shared/index.js';
 import { codeNames, operationsFieldReferences, purchaseBusinessStatuses, purchaseDisplay } from '../../operations/shared/index.js';
 import { FINISHED_UNIT, MAX_TAX_PERCENT, RAW_UNIT, type ApiJson } from '../../core/shared/index';
 import { type FieldKit, moneyKit } from '../../core/web/index';
@@ -67,7 +67,7 @@ function stockFilter(module: string, key: string): string | null {
 }
 
 // 订单状态直接用共用的清单，免得两处再分叉
-const orderStatuses: string[] = [...salesForDataManagement.statuses],
+const orderStatuses: string[] = [...salesSharedForAdmin.statuses],
   purchaseStatuses: string[] = [...purchaseBusinessStatuses],
   flowStatuses = Object.keys(flowWebForAdmin.flowStates);
 /** 单据“待核对”的叫法按单据种类查（生产任务没有）；按模块名查，不是单据的查不到 */
@@ -186,7 +186,7 @@ type ListWords = { item: (i: number) => string; add: string; remove: string; bla
  */
 export function listWords(path: string): ListWords {
   return path === 'sites'
-    ? { item: (i) => '厂区 ' + (i + 1), add: '新增厂区', remove: '删除厂区', blank: salesForDataManagement.blankCustomerSite }
+    ? { item: (i) => '厂区 ' + (i + 1), add: '新增厂区', remove: '删除厂区', blank: salesSharedForAdmin.blankCustomerSite }
     : { item: (i) => '第' + (i + 1) + '项', add: '增加明细', remove: '移除本项' };
 }
 
@@ -206,7 +206,7 @@ function stockLockedReason(key: string, value: JsonObject, record: ManagedRecord
 export function lockedReason(key: string, value: JsonObject, path: string, ctx: FieldContext): string | null {
   if (path) return null;
   if (ctx.module === 'products' && key === 'customerId' && ctx.record?.ordered && ctx.record?.customerId != null)
-    return salesForDataManagement.PRODUCT_CUSTOMER_LOCKED;
+    return salesSharedForAdmin.PRODUCT_CUSTOMER_LOCKED;
   if (ctx.module === 'stock_items') return stockLockedReason(key, value, ctx.record);
   return null;
 }

@@ -1,8 +1,8 @@
 /**
  * 插座 operationsForAdmin：采购库存交给数据管理服务端的——供应商、采购单、库存品和流水的记录适配：数据管理页怎么读、搜、存、
  * 换算尺寸，助手 records.* 怎么筛、改采购单状态、补全、汇总（流水补上产品、客户、供应商编号）；形状照基础 toolKit 的 ManagedAdapter、
- * RecordAdapter 填本模块的记录，和数据管理那边（modules/admin/server/record-adapter-types.ts）对上，放进它的表时由类型核对。另交数据管理接给别家适配的几样：
- * 金额合计（客户产品订单的订单汇总要）、供应商名、订货单号、采购明细（单据流转给单据补名称要）。
+ * RecordAdapter 填本模块的记录，和数据管理那边（modules/admin/server/record-adapter-types.ts）对上，放进它的表时由类型核对。另交数据管理接给别家适配的
+ * 金额合计（客户产品订单的订单汇总要）。
  * 实现（server/admin-records.ts，server/index.ts 交出）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
 import type { z } from 'zod';
@@ -11,7 +11,6 @@ import type {
   MovementView, operationsSharedForAdmin, PurchaseView, purchaseBusinessStatuses, purchaseDisplay, purchaseSchema, stockItemSchema,
   StockItemView, stockKind, SupplierView, supplierSchema,
 } from '../../shared/index.js';
-import type { PurchaseLines, SupplierNames } from './shared-reads.js';
 
 /** 名称里有关键字的客户、供应商（含归档的） */
 type Parties = { customers: Set<number>; suppliers: Set<number> };
@@ -65,10 +64,4 @@ export type OperationsForAdmin = {
   };
   /** 金额合计（精确到分以下的金额文字相加）；有一个没定价合计就是 null */
   sumMoney: (values: (string | null)[]) => string | null;
-  /** 供应商名称（形状见 shared-reads.ts，下同） */
-  supplierNames: SupplierNames;
-  /** 采购明细 */
-  purchaseLines: PurchaseLines;
-  /** 订货单号：订货单编号 → 单号（含归档的）；编号给空列表回空的 */
-  batchNumbers: (store: Store, ids: readonly number[]) => Map<number, string>;
 };

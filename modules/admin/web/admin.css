@@ -92,6 +92,14 @@
   font-size: var(--text-sm);
   line-height: 20px;
 }
+.form-warning {
+  padding: var(--space-md) var(--space-lg);
+  background: var(--warning-soft);
+  color: var(--warning);
+  border-left: 3px solid var(--warning-border);
+  border-radius: var(--r-small);
+  line-height: 1.8;
+}
 .adm-reset .adm-reset-warning {
   margin: 0;
   padding: var(--space-sm) var(--space-md);

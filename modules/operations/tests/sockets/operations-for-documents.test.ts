@@ -7,6 +7,7 @@ import { actor } from '../../../../tests/support/actor-fixture.js';
 import { flowFixture } from '../../../../tests/support/flow-fixture.js';
 import { orderedPurchase } from '../../../../tests/support/receive-fixture.js';
 import { must } from '../../../../tests/support/read-result.js';
+import { checkBatchNumbers } from './shared-reads-checks.js';
 
 function world() {
   const f = flowFixture();
@@ -59,8 +60,7 @@ test('已在订货单里的采购单：所在订货单、成员、详情和单�
   assert.deepEqual(batches.memberIds(id), [p.purchase.id]);
   const batch = sockets.stock(f.store).views.batch(id);
   assert.deepEqual(batch.purchases.map((x) => x.id), [p.purchase.id]);
-  assert.deepEqual([...sockets.batchNumbers(f.store, [id])], [[id, batch.number]]);
-  assert.equal(sockets.batchNumbers(f.store, []).size, 0);
+  checkBatchNumbers(sockets.batchNumbers);
 });
 
 test('订货单来源导出：单据导出启动时已登记过（测试运行器和正式入口一样先装上单据导出），再登记报 500、不覆盖', () => {

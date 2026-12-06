@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { salesWrites } from '../support/sales-writes.js';
-import { salesForDataManagement, orderSchema, productCustomerIssue, productSchema } from '../../modules/sales/shared/index.js';
+import { salesSharedForAdmin, orderSchema, productCustomerIssue, productSchema } from '../../modules/sales/shared/index.js';
 import { emptyImportMapping } from '../../modules/import/tests/import-support-fixture.js';
 import { createOrderWorkflowFixture, importer } from '../support/assistant-workflow-fixture.js';
 import { startTestApp } from '../support/http-fixture.js';
@@ -80,7 +80,7 @@ test('下过单的产品改所属客户：服务端和数据管理同一句话',
     );
     assert.throws(
       () => salesWrites(f.store).updateProduct(productSchema.parse({ ...p, customerId: other.id }), p.id, p.version),
-      messageIs(salesForDataManagement.PRODUCT_CUSTOMER_LOCKED),
+      messageIs(salesSharedForAdmin.PRODUCT_CUSTOMER_LOCKED),
     );
   } finally {
     f.close();

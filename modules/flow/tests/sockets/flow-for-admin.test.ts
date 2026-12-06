@@ -1,24 +1,24 @@
 // 插座 flowForAdmin 的数据管理页这一组：四种单据的记录适配（recordAdapters 的 managed）——按种类读并补上关联的名称
-// （单据上记了的用记的，没记的问数据管理给的供应商名，订货单号、采购明细同样；原件文件名单据流转自己查）、选中的几张是单据本身、
-// 目录按单号、按往来单位和单据上记的名称搜、存、编辑窗内容、审计挂的表。重写单据流转时靠这些测试判断插座有没有接对。
+// （单据上记了的用记的，没记的按采购库存现在的供应商名补，订货单号、采购明细在哪张采购单上也从采购库存取；原件文件名单据流转自己查）、
+// 选中的几张是单据本身、目录按单号、按往来单位和单据上记的名称搜、存、编辑窗内容、审计挂的表。重写单据流转时靠这些测试判断插座有没有接对。
 // 只经出口拿插座值；真实单据服务（虚构数据、内存库）。
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { flowForAdmin, flowForImport } from '../../server/index.js';
+import { actor } from '../../../../tests/support/actor-fixture.js';
+import { flowFixture } from '../../../../tests/support/flow-fixture.js';
+import { orderedPurchase } from '../../../../tests/support/receive-fixture.js';
 import { documentsWorld } from './flow-for-overview-world.js';
 
-/** 数据管理给的补名称读法（归采购库存）：这里回虚构的名称，看单据有没有按它补 */
-const { managed } = flowForAdmin.recordAdapters({
-  supplierNames: (_db, ids) => new Map(ids.map((id) => [id, '虚构现名供应商'])),
-  batchNumbers: (_store, ids) => new Map(ids.map((id) => [id, '虚构订货单' + id])),
-  purchaseLines: (_db, ids) => new Map(ids.map((id) => [id, { purchaseId: id + 1000 }])),
-});
+const { managed } = flowForAdmin.recordAdapters;
 
-test('read：按种类读、补名称——记了的用记的，没记的按数据管理给的读法补；pick 是单据本身；目录按单号', () => {
+test('read：按种类读、补名称——记了的用记的，没记的按现在的档案补；pick 是单据本身；目录按单号', () => {
   const w = documentsWorld();
   try {
     const { arrival } = managed;
+    const supplier = w.f.ops.suppliers(true, [w.f.supplier.id])[0];
+    w.f.ops.saveSupplier({ ...supplier, name: '虚构现名供应商' }, w.f.actor, supplier.id);
     const [draft] = arrival.read(w.store, false, [w.draft.id]);
     assert.equal(draft.supplierName, '虚构现名供应商', '待核对的没记供应商名，按现在的档案补');
     const [arrived] = arrival.read(w.store, false, [w.arrived.id]);
@@ -39,6 +39,18 @@ test('read：按种类读、补名称——记了的用记的，没记的按数�
     assert.equal(managed.delivery.input(managed.delivery.pick(w.store, [w.sent.id])[0]).customerId, w.f.customer.id);
   } finally {
     w.store.close();
+  }
+});
+
+test('挂采购明细的到货单补订货单号、明细所在的采购单（从采购库存取）', () => {
+  const f = flowFixture();
+  try {
+    const p = orderedPurchase(f, actor, ['1000']);
+    const { arrival: received } = p.receive('400', '虚构送货单-01');
+    const [read] = managed.arrival.read(f.store, false, [received.id]);
+    assert.deepEqual([read.orderBatchNumber, read.purchaseIds], [p.batch().number, [p.purchase.id]]);
+  } finally {
+    f.store.close();
   }
 });
 

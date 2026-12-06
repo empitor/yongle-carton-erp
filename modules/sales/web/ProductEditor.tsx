@@ -1,5 +1,5 @@
 import { fieldTitle, fieldRegistry, textRules, errorMessage, legacyCents } from '../../core/shared/index';
-import { salesForDataManagement, normalizeDimensionUnit, salesSharedForOperations, type Customer, type Product, type ProductInput, type ProductDetailRecord, salesDimensions } from '../shared/index.js';
+import { salesSharedForAdmin, normalizeDimensionUnit, salesSharedForOperations, type Customer, type Product, type ProductInput, type ProductDetailRecord, salesDimensions } from '../shared/index.js';
 import { descendantIds } from './product-family';
 import { productPrice } from './product-price';
 import { useEffect, useId, useState, type SubmitEvent } from 'react';
@@ -101,7 +101,7 @@ function customerFieldHint(
   form: ProductForm,
   detail: ProductDetailRecord | null,
 ) {
-  if (state.locked) return salesForDataManagement.PRODUCT_CUSTOMER_LOCKED;
+  if (state.locked) return salesSharedForAdmin.PRODUCT_CUSTOMER_LOCKED;
   if (state.checking) return '正在核对产品是否下过单，核对完成前暂不能更改所属客户。';
   if (state.blockedByError) return '未能确认产品是否下过单，已锁定所属客户，刷新后重试。';
   if (value && form.customerId == null && detail?.orderedCustomers?.length)

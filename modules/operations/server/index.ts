@@ -52,7 +52,7 @@ export const operationsForAssistant: OperationsForAssistant = {
 };
 /**
  * 交给数据管理服务端的（插座 sockets/operations-for-admin.ts）：供应商、采购单、库存品、流水的记录适配（admin-records.ts）；
- * 数据管理接给别家适配的金额合计、供应商名、采购明细、订货单号
+ * 数据管理接给客户产品订单适配的金额合计
  */
 export const operationsForAdmin: OperationsForAdmin = forAdmin;
 /**
@@ -68,7 +68,7 @@ export const operationsForFlow: OperationsForFlow = {
   purchaseLineDocuments, purchaseLineLinks, purchaseLineReceived, batchMembers, stockVersionForRaw, versionsFor,
   recentOutboundNotes, sourceMovements, sourceTotals, sourceMovementTotals, kindMovementTotals, orphanMovementTotals,
   ledgerMismatches,
-  supplierNames, purchaseLines, relatedPurchaseIds, stockDigestRows,
+  supplierNames, purchaseLines, batchNumbers, relatedPurchaseIds, stockDigestRows,
   ledger: stockLedger,
   registerFlow: (hooks) => registerFlow(hooks),
 };

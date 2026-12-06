@@ -48,10 +48,9 @@ import '../modules/flow/web/flow.css';
 // 排在 ../modules/flow/web/flow.css 之后
 import '../modules/flow/web/production.css';
 // 排在 ../modules/core/web/list-toolbar.css、../modules/core/web/record-kit.css 之后
-import '../modules/core/web/warehouse-layout.css';
 import '../modules/operations/web/warehouse.css';
 import '../modules/flow/web/warehouse.css';
-// 排在 ../modules/core/web/warehouse-layout.css、../modules/operations/web/warehouse.css、../modules/flow/web/warehouse.css 之后
+// 排在 ../modules/operations/web/warehouse.css、../modules/flow/web/warehouse.css 之后
 import '../modules/flow/web/flow-2.css';
 import '../modules/sales/web/marks.css';
 import '../modules/documents/web/paper.css';
@@ -107,7 +106,7 @@ import './cross-module.css';
 import '../modules/core/web/buttons-2.css';
 // 排在 ../modules/import/web/ai-import-lines.css、settings.css、../modules/core/web/buttons-2.css 之后
 import '../modules/core/web/detail.css';
-// 排在 ../modules/core/web/record-table.css、../modules/sales/web/records.css、../modules/operations/web/records.css、../modules/overview/web/related.css、../modules/lifecycle/web/trash.css、../modules/core/web/warehouse-layout.css、../modules/operations/web/warehouse.css、../modules/flow/web/warehouse.css、../modules/finance/web/finance.css 之后
+// 排在 ../modules/core/web/record-table.css、../modules/sales/web/records.css、../modules/operations/web/records.css、../modules/overview/web/related.css、../modules/lifecycle/web/trash.css、../modules/operations/web/warehouse.css、../modules/flow/web/warehouse.css、../modules/finance/web/finance.css 之后
 import '../modules/core/web/list-layout-2.css';
 // 排在 ../modules/flow/web/production.css、../modules/finance/web/books.css、../modules/ai/web/ai-settings.css、../modules/ai/web/prompts.css、../modules/admin/web/data-management.css、../modules/core/web/detail.css、../modules/core/web/list-layout-2.css 之后
 import '../modules/core/web/elements-2.css';
@@ -149,7 +148,6 @@ import '../modules/core/web/record-table-2.css';
 // 排在 ../modules/import/web/ai-import-lines.css、../modules/core/web/dialogs.css 之后
 import '../modules/import/web/ai-import-lines-2.css';
 // 排在 ../modules/core/web/dialogs.css 之后
-import '../modules/core/web/warehouse-layout-2.css';
 import '../modules/operations/web/warehouse-2.css';
 import '../modules/flow/web/warehouse-2.css';
 // 排在 ../modules/core/web/dialogs.css 之后
@@ -158,7 +156,7 @@ import '../modules/core/web/list-toolbar-3.css';
 import '../modules/sales/web/record-tree.css';
 // 排在 ../modules/core/web/dialogs.css 之后
 import '../modules/core/web/list-layout-4.css';
-// 排在 ../modules/core/web/forms-2.css、../modules/core/web/warehouse-layout-2.css、../modules/flow/web/warehouse-2.css、../modules/core/web/list-layout-4.css 之后
+// 排在 ../modules/core/web/forms-2.css、../modules/operations/web/warehouse-2.css、../modules/flow/web/warehouse-2.css、../modules/core/web/list-layout-4.css 之后
 import '../modules/core/web/detail-3.css';
 // 排在 ../modules/core/web/detail-3.css 之后
 import './shell-3.css';

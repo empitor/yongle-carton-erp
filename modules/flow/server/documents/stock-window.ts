@@ -24,8 +24,8 @@ export type StockItemRow = ReturnType<StockReads['items']>[number];
 export const orderBatches = (store: Store) => operationsForFlow.batches(store);
 /** 订货单的读法和补建 */
 export type OrderBatches = ReturnType<typeof orderBatches>;
-/** 订货单存的到货安排、订货单里有哪些采购单 */
-export const { readBatchSchedule, batchMembers } = operationsForFlow;
+/** 订货单存的到货安排、订货单里有哪些采购单、订货单号 */
+export const { readBatchSchedule, batchMembers, batchNumbers } = operationsForFlow;
 
 /** 采购明细：归哪张订单、原文、挂的库存品和订单、已到货缓存，明细本身，供应商名，有关的采购单 */
 export const {

@@ -146,7 +146,7 @@ test('“放按钮的地方”这份名单几处一致：以 src/shell-2.css 为
   const shell = lists.filter((l) => l.file === 'src/shell-2.css');
   assert.ok(shell.length >= 1, 'src/shell-2.css 里找不到“放按钮的地方”那份名单');
   for (const l of shell) assert.deepEqual(l.items, shell[0].items, 'src/shell-2.css 里几条的名单不一样');
-  const expected = shell[0].items.filter((s) => s !== '.topbar-right' && s !== '.section-heading');
+  const expected = shell[0].items.filter((s) => s !== '.topbar-right');
   const copies = lists.filter((l) => l.file !== 'src/shell-2.css');
   for (const l of copies) assert.deepEqual(l.items, expected, l.file + ' 抄的名单和 src/shell-2.css 对不上，一起改');
   assert.deepEqual(

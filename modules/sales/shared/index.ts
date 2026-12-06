@@ -22,5 +22,5 @@ export type { MarksApi } from './mark-api.js';
 export { salesSharedForImport } from './sales-shared-for-import.js';
 export { salesSharedForOperations } from './sales-shared-for-operations.js';
 export { salesSharedForFlow } from './sales-shared-for-flow.js';
-export { salesForDataManagement } from './sales-for-data-management.js';
+export { salesSharedForAdmin } from './sales-shared-for-admin.js';
 export { salesRoundingForImport } from './sales-rounding-for-import.js';

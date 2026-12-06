@@ -1,6 +1,6 @@
 // 记录适配的表：客户产品订单、采购库存、单据流转经各自插座交来的记录适配（形状见 record-adapter-types.ts），按全站记录种类
 // （数据管理页）和记录模块（助手 records.*）放好。数据管理的读、筛、存、汇总都按这张表跑，不认识各模块的记录。
-// 各家适配要别家的东西（金额合计、流水来源单据上的往来单位、单据补名称用的供应商名这些）由这里从别家插座接过去。
+// 各家适配要别家的东西（金额合计、流水来源单据上的往来单位）由这里从别家插座接过去。
 // 档案、订单、采购单、库存品没给读法、归档的，接上删除归档按类型读、归档恢复的那一份；助手按记录模块读档案、订单、采购单时
 // 用同一份读法，再补上归档标记。
 import type { Actor, Store } from '../../core/server/index.js';
@@ -15,11 +15,7 @@ import type { RecordFilters } from './assistant/records-filter.js';
 
 const sales = salesForAdmin.recordAdapters({ sumMoney: operationsForAdmin.sumMoney });
 const operations = operationsForAdmin.recordAdapters({ documentParties: flowForAdmin.documentParties });
-const flow = flowForAdmin.recordAdapters({
-  supplierNames: operationsForAdmin.supplierNames,
-  batchNumbers: operationsForAdmin.batchNumbers,
-  purchaseLines: operationsForAdmin.purchaseLines,
-});
+const flow = flowForAdmin.recordAdapters;
 
 type ManagedList = DataManagementApi['GET /management/records']['response'];
 /** 数据管理列表上的一条（显示用的 record）和编辑窗的内容（input），和接口表同一个形状 */

@@ -9,11 +9,12 @@ import { actor } from '../../../../tests/support/actor-fixture.js';
 import { purchaseLinksFixture } from '../../../../tests/support/purchase-links-fixture.js';
 import { businessFixture, flowFixture } from '../../../../tests/support/flow-fixture.js';
 import { orderedPurchase } from '../../../../tests/support/receive-fixture.js';
-import { checkPurchaseLines, checkRelatedPurchaseIds, checkStockDigestRows, checkSupplierNames } from './shared-reads-checks.js';
+import { checkBatchNumbers, checkPurchaseLines, checkRelatedPurchaseIds, checkStockDigestRows, checkSupplierNames } from './shared-reads-checks.js';
 
-test('几家都有的读法：供应商名、采购明细、有关的采购单、库存品摘要', () => {
+test('几家都有的读法：供应商名、采购明细、订货单号、有关的采购单、库存品摘要', () => {
   checkSupplierNames(reads.supplierNames);
   checkPurchaseLines(reads.purchaseLines);
+  checkBatchNumbers(reads.batchNumbers);
   checkRelatedPurchaseIds(reads.relatedPurchaseIds);
   checkStockDigestRows(reads.stockDigestRows);
 });

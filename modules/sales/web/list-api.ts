@@ -1,4 +1,4 @@
-import { salesForDataManagement, type RecordsApi } from '../shared/index.js';
+import { salesSharedForAdmin, type RecordsApi } from '../shared/index.js';
 import { call } from '../../core/web/index';
 
 const records = call<RecordsApi>();
@@ -12,7 +12,7 @@ export type OrdersWhere = { customerId: number } | { productId: number };
 
 /** 今日页“待确认订单”：按交期排的前 size 张 */
 export function loadPendingConfirm(size: number) {
-  const [status] = salesForDataManagement.statuses;
+  const [status] = salesSharedForAdmin.statuses;
   return records('GET /orders?withMetrics=1', { query: { status, page: 1, pageSize: size, sort: 'due' } });
 }
 

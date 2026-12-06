@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { fieldRegistry, textRules } from '../../core/shared/index';
-import { CUSTOMER_NAME_MAX, salesForDataManagement, type CustomerSiteInput } from '../shared/index.js';
+import { CUSTOMER_NAME_MAX, salesSharedForAdmin, type CustomerSiteInput } from '../shared/index.js';
 import { FormField, FormMessage, FormSection, RowDelete } from '../../core/web/index';
 
 const contactKeys = ['contact', 'phone', 'address', 'notes'] as const;
@@ -66,7 +66,7 @@ export default function CustomerSites({ sites, change }: {
       <div>
         <button
           type="button" className="secondary"
-          onClick={() => change([...sites, { ...salesForDataManagement.blankCustomerSite(), isDefault: sites.length === 0 }])}
+          onClick={() => change([...sites, { ...salesSharedForAdmin.blankCustomerSite(), isDefault: sites.length === 0 }])}
         >
           新增厂区
         </button>

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { flowForAdmin } from '../../server/index.js';
 import { documentsWorld } from './flow-for-overview-world.js';
 
-const { managed, records } = flowForAdmin.recordAdapters({ supplierNames: () => new Map(), batchNumbers: () => new Map(), purchaseLines: () => new Map() });
+const { managed, records } = flowForAdmin.recordAdapters;
 /** 通用的判断：状态没对上、待办和日期范围交给通用的 */
 const base = { status: false, pending: null, inView: null };
 

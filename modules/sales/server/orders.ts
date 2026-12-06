@@ -7,7 +7,7 @@ import {
   precisionTotal, priceFromE4, priceToE4, taxRateToBp,
 } from '../../core/shared/index.js';
 import { taxTextHelpers } from '../shared/tax-text.js';
-import { orderSchema, productCustomerIssue, salesForDataManagement } from '../shared/index.js';
+import { orderSchema, productCustomerIssue, salesSharedForAdmin } from '../shared/index.js';
 import { z } from 'zod';
 import { ConflictError, InputError, inSavepoint, many, nextAutoId, parseStoredJson, unitMessages, type Store } from '../../core/server/index.js';
 import { chosenExact, given, readBack, type ExistingRecord } from './record-fields.js';
@@ -35,7 +35,7 @@ type OrderSaveContext = {
 
 /** 订单头的一行：状态、金额结算、币种按订单录入规则的同一个取值校验（建表也有同样的 CHECK） */
 const orderRow = rows.orders.extend({
-  status: z.enum(salesForDataManagement.statuses),
+  status: z.enum(salesSharedForAdmin.statuses),
   rounding_policy: orderSchema.shape.roundingPolicy.unwrap().nullable(),
   currency: orderSchema.shape.currency,
 });

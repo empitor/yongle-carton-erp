@@ -13,6 +13,7 @@ import type {
 import type { scheduleEntrySchema } from '../../shared/order-batch.js';
 import type { OrderBatchBaseView, PurchaseLinesSource } from './base-views.js';
 import type { Ids } from './ids.js';
+import type { BatchNumbers } from './shared-reads.js';
 
 /** 单据导出登记的订货单来源导出：交付完成时把订货单挂到导出记录上，订货单删掉时一起删关联 */
 export type BatchExportHooks = {
@@ -58,8 +59,8 @@ export type OperationsForDocuments = {
   defaultSchedule: (lines: BatchSourceLine[], expectedDate: (purchaseId: number) => string | null | undefined) => ScheduleEntry[];
   /** 导出窗口传来的到货安排换成千分整数 */
   toScheduleEntries: (schedule: z.infer<typeof scheduleEntrySchema>[]) => ScheduleEntry[];
-  /** 订货单号：订货单编号 → 单号（含归档的）；编号给空列表回空的 */
-  batchNumbers: (store: Store, ids: readonly number[]) => Map<number, string>;
+  /** 订货单号（形状见 shared-reads.ts） */
+  batchNumbers: BatchNumbers;
   /** 单据导出启动时登记一次订货单来源导出；登记第二次报 500，不覆盖 */
   registerBatchExports: (hooks: BatchExportHooks) => void;
 };

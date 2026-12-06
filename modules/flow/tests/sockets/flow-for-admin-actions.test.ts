@@ -6,7 +6,7 @@ import { flowForAdmin } from '../../server/index.js';
 import { documentsWorld } from './flow-for-overview-world.js';
 
 /** 补名称的读法这一组用不到，回空的 */
-const { managed } = flowForAdmin.recordAdapters({ supplierNames: () => new Map(), batchNumbers: () => new Map(), purchaseLines: () => new Map() });
+const { managed } = flowForAdmin.recordAdapters;
 
 function world() {
   const w = documentsWorld();

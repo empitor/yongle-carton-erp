@@ -7,7 +7,7 @@ import { InfoBlock, InfoBlocks, type InfoBlockRow } from './InfoBlocks';
 import { archivedTag, PartyCells, partyHead, type SortRecordHead } from './record-cells';
 import { useRecordContext } from './record-context';
 import { recordRoute, routeDates, type RouteDates } from './record-route';
-import { FixedValue, FormWarning, RecordContextKind, RecordContextLinks, RecordScopeCheck, RecordSectionHeading } from './RecordParts';
+import { FixedValue, RecordContextKind, RecordContextLinks, RecordScopeCheck } from './RecordParts';
 import { useBusinessRecordActions } from './useBusinessRecordActions';
 import { READ_WAIT_MS } from './data-hooks';
 import { recordLabel, useFreshView, usePageEdge, type LifecycleOptions } from './useRecordSelection';
@@ -32,11 +32,9 @@ export const RecordKit = {
   useBusinessRecordActions,
   useRelatedRecord,
   FixedValue,
-  FormWarning,
   RecordContextKind,
   RecordContextLinks,
   RecordScopeCheck,
-  RecordSectionHeading,
 };
 
 export interface RecordKitTypes {

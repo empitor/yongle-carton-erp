@@ -2,7 +2,7 @@ import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { z } from 'zod';
 import type { Customer, Product, ProductInput } from '../shared/index.js';
 import { priceToE4 } from '../../core/shared/index.js';
-import { salesForDataManagement, productMovesWithOrder } from '../shared/index.js';
+import { salesSharedForAdmin, productMovesWithOrder } from '../shared/index.js';
 import { AppError, ConflictError, InputError, deletedRecords, exists, many, type Store } from '../../core/server/index.js';
 import { chosenExact, readBack, type ExistingRecord } from './record-fields.js';
 
@@ -65,7 +65,7 @@ function checkedCustomer(
 ) {
   const next = customerId ?? null;
   if (previous && previous.customerId != null && next !== previous.customerId && hasProductOrders(ctx.db, previous.id))
-    throw new InputError(salesForDataManagement.PRODUCT_CUSTOMER_LOCKED);
+    throw new InputError(salesSharedForAdmin.PRODUCT_CUSTOMER_LOCKED);
   if (next === null) return null;
   const keepArchived = previous?.customerId === next;
   if (!ctx.customer(next, keepArchived)) throw new InputError(CUSTOMER_UNAVAILABLE);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_TAX_PERCENT } from '../../core/shared/index.js';
 import { moneyKit } from '../../core/web/index.js';
-import { salesForDataManagement } from '../../sales/shared/index.js';
+import { salesSharedForAdmin } from '../../sales/shared/index.js';
 import { fieldChoices, lockedReason, plainControl } from '../web/field-rules.js';
 
 const { TAX_PERCENT_STEP } = moneyKit;
@@ -32,7 +32,7 @@ test('数据管理改已下单产品的所属客户：锁定提示与服务端�
   const record = { id: 1, version: 1, customerId: 2, ordered: true };
   assert.equal(
     lockedReason('customerId', {}, '', { module: 'products', record, refs: null }),
-    salesForDataManagement.PRODUCT_CUSTOMER_LOCKED,
+    salesSharedForAdmin.PRODUCT_CUSTOMER_LOCKED,
   );
   assert.ok(lockedReason('customerId', {}, '', { module: 'products', record, refs: null })?.includes('已经下过单'));
 });

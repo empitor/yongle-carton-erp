@@ -42,7 +42,7 @@ import { stockMovementActions } from '../../modules/operations/server/ledger/led
 import { flowKinds } from '../../modules/flow/shared/index.js';
 import { attachmentKinds } from '../../modules/assistant/shared/assistant-attachments.js';
 import { auditSources } from '../../modules/core/shared/audit-sources.js';
-import { orderSchema, orderTaxModes, productSchema, salesForDataManagement } from '../../modules/sales/shared/index.js';
+import { orderSchema, orderTaxModes, productSchema, salesSharedForAdmin } from '../../modules/sales/shared/index.js';
 import { FINISHED_UNIT, RAW_UNIT } from '../../modules/core/shared/units.js';
 import { documentExportSchema } from '../../modules/documents/shared/business-export.js';
 import {
@@ -121,7 +121,7 @@ function enumOwners(): Record<string, readonly string[]> {
   const revenue = settingsPatchSchema.shape.revenueRecognition.unwrap().options;
   return {
     // 基础
-    'orders.status': salesForDataManagement.statuses,
+    'orders.status': salesSharedForAdmin.statuses,
     'orders.tax_mode': orderTaxModes,
     'order_lines.tax_mode': orderTaxModes,
     'orders.rounding_policy': orderSchema.shape.roundingPolicy.unwrap().options,

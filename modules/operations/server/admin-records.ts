@@ -9,8 +9,8 @@ import {
 } from '../shared/index.js';
 import type { OperationsForAdmin } from './sockets/operations-for-admin.js';
 import { OperationsService } from './service.js';
-import { batchNumbers, namedVersions, numberedVersions, movementScope, stockDigestRows } from './ledger/lookups.js';
-import { purchaseIdsBySupplierName, purchaseLines, relatedPurchaseIds, suppliersOfPurchaseLines } from './ledger/read-purchases.js';
+import { namedVersions, numberedVersions, movementScope, stockDigestRows } from './ledger/lookups.js';
+import { purchaseIdsBySupplierName, relatedPurchaseIds, suppliersOfPurchaseLines } from './ledger/read-purchases.js';
 import { supplierNames } from './ledger/read-parties.js';
 import { stockIdsOfParty } from './ledger/party-links.js';
 
@@ -248,4 +248,4 @@ const operationsRecordAdapters: OperationsForAdmin['recordAdapters'] = (needs) =
 /**
  * 插座 operationsForAdmin 的值（server/index.ts 交出）：记录适配，和数据管理转交别家适配的金额合计、供应商名、采购明细、订货单号
  */
-export const forAdmin: OperationsForAdmin = { recordAdapters: operationsRecordAdapters, sumMoney, supplierNames, purchaseLines, batchNumbers };
+export const forAdmin: OperationsForAdmin = { recordAdapters: operationsRecordAdapters, sumMoney };

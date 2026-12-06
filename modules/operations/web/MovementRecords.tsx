@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DataTable, Pagination, StatusChip, type Col, RecordKit } from '../../core/web/index';
+import { DataTable, Pagination, StatusChip, type Col } from '../../core/web/index';
 import type { MovementSummary, MovementView } from '../shared/index.js';
 import { movementTypeLabel } from '../shared/index.js';
 import MovementDetail, { movementDocumentLink, movementTone } from './MovementDetail';
@@ -110,7 +110,7 @@ function MovementHeading({
 }: Props & { clearSelected: () => void }) {
   return (
     <>
-      <RecordKit.RecordSectionHeading>
+      <div className="section-heading">
         <div>
           <h2>出入库流水</h2>
           <span>
@@ -133,7 +133,7 @@ function MovementHeading({
             按产品汇总
           </button>
         </div>
-      </RecordKit.RecordSectionHeading>
+      </div>
       {item && (
         <div className="record-context">
           库存品：<strong>{item.name}</strong>

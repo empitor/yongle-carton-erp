@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { sales } from '../../modules/sales/server/index.js';
 import { localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
-import { closedOrder, deliverableOrder, effectiveOrder, salesForDataManagement, uncountedOrderStatuses } from '../../modules/sales/shared/index.js';
+import { closedOrder, deliverableOrder, effectiveOrder, salesSharedForAdmin, uncountedOrderStatuses } from '../../modules/sales/shared/index.js';
 import { businessFixture, flowFixture, clerk, localAdmin, orderOf, trackedOrderOf } from '../support/flow-fixture.js';
 import { rawInput, stackActor as actor, stackFixture } from '../support/stack-fixture.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
@@ -208,7 +208,7 @@ test('删掉订单唯一的送货单、或把它改挂到别的订单，原订�
 });
 
 test('订单的三个共用判断：待确认、已取消不算数；还能送的只有已确认、生产中、待发货；已发货、已取消算结束', () => {
-  const pick = (judge: (o: { status: string }) => boolean) => salesForDataManagement.statuses.filter((status) => judge({ status }));
+  const pick = (judge: (o: { status: string }) => boolean) => salesSharedForAdmin.statuses.filter((status) => judge({ status }));
   assert.deepEqual(pick(effectiveOrder), ['已确认', '生产中', '待发货', '已发货']);
   assert.deepEqual(pick(deliverableOrder), ['已确认', '生产中', '待发货']);
   assert.deepEqual(pick(closedOrder), ['已发货', '已取消']);
