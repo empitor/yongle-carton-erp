@@ -1,5 +1,5 @@
 import { call, readCatalog } from '../../core/web/index';
-import { flowDocuments } from '../../flow/web/index';
+import { flowWebForImport } from '../../flow/web/index';
 import { flowViewSchema } from '../../flow/shared/index.js';
 import { operationsCatalogReads, operationsOrderBatches } from '../../operations/web/index';
 import type { ImportsApi } from '../shared/index';
@@ -18,7 +18,7 @@ export const readArrivalCatalog = () =>
 /** 到货识别对照的档案（readArrivalCatalog 的回答） */
 export type ArrivalCatalog = Awaited<ReturnType<typeof readArrivalCatalog>>;
 
-export const readArrivalDoc = (id: number) => flowDocuments.readFlow(id);
+export const readArrivalDoc = (id: number) => flowWebForImport.readFlow(id);
 export const readArrivalSource = (sourceId: string) => imports('GET /flow/sources/:sourceId', { params: { sourceId } });
 export const readOrderBatch = (id: number) => operationsOrderBatches.readOrderBatch(id);
 
@@ -29,7 +29,7 @@ export async function receiveOrderBatch(batch: { id: number }, body: Parameters<
 }
 
 /** 不挂订货单的到货单的正文：到货的录入内容加请求号，改写时再带版本号 */
-type ArrivalDocBody = Parameters<typeof flowDocuments.createFlow>[1];
+type ArrivalDocBody = Parameters<typeof flowWebForImport.createFlow>[1];
 /** 不挂订货单的到货单：没有 id 是新登记，有 id 是改写这张 */
 export const saveArrivalDoc = (input: { id?: number }, body: ArrivalDocBody) =>
-  input.id ? flowDocuments.updateFlow(input.id, body) : flowDocuments.createFlow('arrival', body);
+  input.id ? flowWebForImport.updateFlow(input.id, body) : flowWebForImport.createFlow('arrival', body);

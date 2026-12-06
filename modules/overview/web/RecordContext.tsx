@@ -6,7 +6,7 @@ import { type WorkbenchApi } from '../shared/index.js';
 import { EditorFooter, FormMessage } from '../../core/web/index';
 import { Facts, Hint, Section, StatusChip } from '../../core/web/index';
 import { overviewSharedForAssistant, type HistoryRefs } from '../shared/index.js';
-import { flowDocuments } from '../../flow/web/index';
+import { flowWebForOverview } from '../../flow/web/index';
 import { operationsParts } from '../../operations/web/index';
 import { salesWebForOverview } from '../../sales/web/index';
 import { orderDisplayStatus } from '../../sales/shared/index.js';
@@ -49,7 +49,7 @@ function RelatedList({ related }: { related: RelatedRecord[] }) {
           <RecordKit.RecordContextKind>{recordNames[r.module] || r.module}</RecordKit.RecordContextKind>
           <span>{r.name}</span>
           <StatusChip
-            tone={r.status ? (r.module === 'orders' ? salesWebForOverview.statusTone : r.module === 'purchases' ? operationsParts.statusTone : flowDocuments.statusTone)(statusText(r)) : r.archived ? 'warning' : 'neutral'}
+            tone={r.status ? (r.module === 'orders' ? salesWebForOverview.statusTone : r.module === 'purchases' ? operationsParts.statusTone : flowWebForOverview.statusTone)(statusText(r)) : r.archived ? 'warning' : 'neutral'}
           >
             {statusText(r)}
           </StatusChip>

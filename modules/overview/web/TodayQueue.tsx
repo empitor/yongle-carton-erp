@@ -11,7 +11,7 @@ import TodaySide from './TodaySide';
 import TodayRow from './TodayRow';
 import { todayGroups, TODAY_SHOWN, type TodayRowData } from './today-groups';
 import { salesWebForOverview } from '../../sales/web/index';
-import { flowDocuments } from '../../flow/web/index';
+import { flowWebForOverview } from '../../flow/web/index';
 import { useTodayData } from './useTodayData';
 
 type TodayGroup = ReturnType<typeof todayGroups>[number];
@@ -131,7 +131,7 @@ function useTodayActions(canEdit: boolean, reload: () => void) {
     setResolving(row.key);
     setActionError('');
     try {
-      setExporting(await flowDocuments.readFlow(id));
+      setExporting(await flowWebForOverview.readFlow(id));
     } catch (e) {
       setActionError(errorMessage(e));
     } finally {

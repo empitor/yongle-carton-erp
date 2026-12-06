@@ -2,7 +2,7 @@ import { useState, type ComponentProps } from 'react';
 import { EditorFooter, FormField, FormMessage, FormSection, ManagementDialog, useAction } from '../../core/web/index';
 import { readFlow, saveDocumentInfo } from './flow-api';
 import { correctLabel, infoChangedMessage } from './flow-words';
-import type { CorrectableKind } from './sockets/flow-documents';
+import type { CorrectableKind } from './sockets/shared-documents';
 import type { FlowParts, InfoValues } from './sockets/flow-parts';
 
 /** 能改的说明：文字项和时间（时间清空存 null） */

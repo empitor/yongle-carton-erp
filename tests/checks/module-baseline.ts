@@ -7,6 +7,9 @@
 // 第一次登记一条新检查才用 --init <检查名> 按现在的生成：文件已经有了、或者这份基线已经进了 main（只是被删了）都报错；分支上做一批时，合进 main 之前还能重建。
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { staleRaises, validateRaises, type ApprovedRaise } from './module-baseline-raises.js';
+
+export type { ApprovedRaise } from './module-baseline-raises.js';
 
 /** 一条不合规：module 是按哪张模块表算出来的那个模块，what 写清违反什么（不带行号） */
 export type Violation = { module: string; file: string; line: number; what: string };
@@ -104,15 +107,32 @@ export function migratedCounts(
   return out;
 }
 
-/** 每个模块的数和基线逐模块比：grown 变大了或基线里没有的模块，shrunk 变小了的；migrations 仅在 base 精确匹配迁前快照时换算基线 */
+/** 主线基线换算成有效上限：先按迁移表换算，再按批准登记把还小于 to 的模块抬到 to */
+function effectiveCounts(
+  base: Readonly<Record<string, number>>,
+  migrations: readonly ExportMigration[],
+  raises: readonly ApprovedRaise[],
+): Record<string, number> {
+  const out = migratedCounts(base, migrations);
+  if (!raises.length) return out;
+  validateRaises(raises, migrations);
+  for (const r of raises) if ((base[r.module] ?? 0) < r.to) out[r.module] = r.to;
+  return out;
+}
+
+/**
+ * 每个模块的数和基线逐模块比：grown 变大了或基线里没有的模块，shrunk 变小了的；migrations 仅在 base 精确匹配迁前快照时换算基线，
+ * raises 只在 base 里那个模块还小于批准的上限时抬高
+ */
 export function compareCounts(
   now: Record<string, number>,
   base: Record<string, number>,
   migrations: readonly ExportMigration[] = [],
+  raises: readonly ApprovedRaise[] = [],
 ) {
   const grown: string[] = [];
   const shrunk: string[] = [];
-  const effective = migratedCounts(base, migrations);
+  const effective = effectiveCounts(base, migrations, raises);
   for (const m of new Set([...Object.keys(now), ...Object.keys(effective)])) {
     const a = now[m] ?? 0;
     const c = effective[m];
@@ -310,14 +330,15 @@ export function initProblems(check: string, trusted: TrustedBaseline[]): string[
   });
 }
 
-/** 由各条主线基线与精确迁移表算出更新时每个模块的允许上限（取各条主线换算结果中的最小值）；主线无已登记基线返回 undefined */
+/** 由各条主线基线、精确迁移表和批准登记算出更新时每个模块的允许上限（取各条主线换算结果中的最小值）；主线无已登记基线返回 undefined */
 export function migratedCeiling(
   trusted: TrustedBaseline[],
   migrations: readonly ExportMigration[] = [],
+  raises: readonly ApprovedRaise[] = [],
 ): Record<string, number> | undefined {
   const present = trusted.filter((t): t is Extract<TrustedBaseline, { state: 'present' }> => t.state === 'present' && !!t.baseline.counts);
   if (!present.length) return undefined;
-  const tables = present.map((t) => migratedCounts(t.baseline.counts ?? {}, migrations));
+  const tables = present.map((t) => effectiveCounts(t.baseline.counts ?? {}, migrations, raises));
   const out: Record<string, number> = {};
   for (const m of new Set(tables.flatMap((t) => Object.keys(t)))) {
     const min = Math.min(...tables.map((t) => t[m] ?? 0));
@@ -326,24 +347,26 @@ export function migratedCeiling(
   return out;
 }
 
-/** 工作区的基线不许比主线上登记过的宽：不加新键、同一个键条数不涨、出口个数不涨（防止连基线一起改大） */
+/** 工作区的基线不许比主线上登记过的宽：不加新键、同一个键条数不涨、出口个数不涨（防止连基线一起改大）；批准抬上限过期的也报 */
 export function trustedProblems(
   check: string,
   working: Baseline,
   trusted: TrustedBaseline[],
   migrations: readonly ExportMigration[] = [],
+  raises: readonly ApprovedRaise[] = [],
 ): string[] {
   if (!trusted.length) return [baselinePath(check) + '：找不到 main，没法和主线上登记的基线比'];
-  return trusted.flatMap((t) => {
+  const perMain = trusted.flatMap((t) => {
     if (t.state === 'absent') return [];
     if (t.state === 'unreadable') return [unreadable(check, t)];
     const fresh = compareEntries(working.entries, t.baseline.entries).fresh;
-    const grown = compareCounts(working.counts ?? {}, t.baseline.counts ?? {}, migrations).grown;
+    const grown = compareCounts(working.counts ?? {}, t.baseline.counts ?? {}, migrations, raises).grown;
     return [
       ...fresh.map((v) => '比 ' + t.ref + ' 里登记的多出：' + show(v) + '。基线只许变小，改代码，不改基线'),
       ...grown.map((s) => '出口个数比 ' + t.ref + ' 里登记的大：' + s + '。只许变小'),
     ];
   });
+  return [...perMain, ...staleRaises(trusted, raises)];
 }
 
 /** 只改小的新基线：每个键取现在和基线里条数少的那个（行号用现在的），不加新键；counts 逐模块取工作区已有上限、主线上限与现在三者中最小的，绝不把已收窄的调大 */
@@ -380,6 +403,7 @@ type BaselinePlanItem = {
   entries: Violation[];
   counts?: Record<string, number>;
   migrations?: readonly ExportMigration[];
+  raises?: readonly ApprovedRaise[];
 };
 
 /**
@@ -392,6 +416,7 @@ function planBaselineWrites(
 ): [string, Baseline][] {
   return items.map((item): [string, Baseline] => {
     const migrations = item.migrations ?? [];
+    const raises = item.raises ?? [];
     const problems =
       how === 'init'
         ? initProblems(item.check, item.trusted)
@@ -399,7 +424,7 @@ function planBaselineWrites(
           ? trustedProblems(item.check, { entries: item.base.entries }, item.trusted)
           : [];
     if (problems.length) throw new Error(problems.join('\n'));
-    const ceiling = item.counts ? migratedCeiling(item.trusted, migrations) : undefined;
+    const ceiling = item.counts ? migratedCeiling(item.trusted, migrations, raises) : undefined;
     const next = nextBaseline(item.check, item.base, how, item.entries, {
       counts: item.counts,
       migrations,
@@ -408,7 +433,7 @@ function planBaselineWrites(
     if (how === 'update') {
       const grown = item.counts ? compareCounts(item.counts, next.counts ?? {}).grown : [];
       const nextProblems = [
-        ...trustedProblems(item.check, next, item.trusted, migrations),
+        ...trustedProblems(item.check, next, item.trusted, migrations, raises),
         ...grown.map((s) => '出口个数变大：' + s + '。只许变小，改代码'),
       ];
       if (nextProblems.length) throw new Error(nextProblems.join('\n'));

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { FlowDocView, flowUndoActions } from '../shared/index.js';
 import type { FlowReview } from './flow-api';
 import type { FlowEditing } from './flow-prefill';
-import type { CorrectableKind } from './sockets/flow-documents';
+import type { CorrectableKind } from './sockets/shared-documents';
 
 /** 撤销、取消这类确认窗：做哪件事、哪几张 */
 export type FlowUndoing = { type: (typeof flowUndoActions)[number]; rows: FlowDocView[] };

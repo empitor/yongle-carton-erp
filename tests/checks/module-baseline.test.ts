@@ -23,6 +23,7 @@ import {
   trustedAt,
   trustedBaselines,
   trustedProblems,
+  type ApprovedRaise,
   type Baseline,
   type ExportMigration,
   type Violation,
@@ -254,4 +255,43 @@ test('基线命令行参数：缺检查名的 --init、未知参数、互斥或�
   assert.deepEqual(parseBaselineArgs(['--init', 'own-tables'], valid), { mode: 'init', check: 'own-tables' });
   for (const bad of [['--init'], ['--init', 'unknown'], ['--init', 'own-tables', '--update'], ['--update', 'extra'], ['--bad']])
     assert.throws(() => parseBaselineArgs(bad, valid), /--init|不认的参数/, bad.join(' '));
+});
+
+test('用户批准抬上限：主线还小于 to 时按 to 卡，超过 to 照报，主线已到 to 自动失效；原话空、重复、和迁移同一家都报错', () => {
+  const main = (counts: Record<string, number>) => [{ ref: 'main', state: 'present' as const, baseline: { entries: [], counts } }];
+  const raises: ApprovedRaise[] = [{ module: '前端-单据流转', to: 6, approved: '用户 2026-12-06：可以，抬到 6' }];
+  const working = (n: number): Baseline => ({ entries: [], counts: { '前端-单据流转': n, 财务: 2 } });
+  // 没登记：4 → 6 照报
+  assert.deepEqual(trustedProblems('exports', working(6), main({ '前端-单据流转': 4, 财务: 2 })), [
+    '出口个数比 main 里登记的大：前端-单据流转：4 → 6。只许变小',
+  ]);
+  // 登记了：到 6 不报，main、origin/main 各算（origin/main 上是 5 也一样）
+  const both = [...main({ '前端-单据流转': 4, 财务: 2 }), { ref: 'origin/main', state: 'present' as const, baseline: { entries: [], counts: { '前端-单据流转': 5, 财务: 2 } } }];
+  assert.deepEqual(trustedProblems('exports', working(6), both, [], raises), []);
+  // 登记了 to=6，实际 7 照报；别的模块涨了也照报
+  assert.deepEqual(compareCounts({ '前端-单据流转': 7, 财务: 2 }, { '前端-单据流转': 4, 财务: 2 }, [], raises).grown, ['前端-单据流转：6 → 7']);
+  assert.deepEqual(compareCounts({ '前端-单据流转': 6, 财务: 3 }, { '前端-单据流转': 4, 财务: 2 }, [], raises).grown, ['财务：2 → 3']);
+  // --update 的上限也按批准的算，不把 6 压回 4
+  assert.deepEqual(migratedCeiling(main({ '前端-单据流转': 4, 财务: 2 }), [], raises), { '前端-单据流转': 6, 财务: 2 });
+  // 主线已是 6：照主线卡，变小照常算变小（这时登记已过期，trustedProblems 报删掉，见下一条）
+  assert.deepEqual(compareCounts({ '前端-单据流转': 6 }, { '前端-单据流转': 6 }, [], raises).grown, []);
+  assert.deepEqual(compareCounts({ '前端-单据流转': 5 }, { '前端-单据流转': 6 }, [], raises).shrunk, ['前端-单据流转：6 → 5']);
+  assert.deepEqual(compareCounts({ '前端-单据流转': 7 }, { '前端-单据流转': 7 }, [], [{ ...raises[0], to: 6 }]).shrunk, [], '主线已超过 to 时不往下压');
+  // 登记本身不对
+  const base4 = { '前端-单据流转': 4 };
+  assert.throws(() => compareCounts(base4, base4, [], [{ ...raises[0], approved: ' ' }]), /approved 不能空/);
+  assert.throws(() => compareCounts(base4, base4, [], [raises[0], { ...raises[0], to: 7 }]), /出现了不止一次/);
+  assert.throws(() => compareCounts(base4, base4, [{ from: { '前端-单据流转': 4 }, to: { '前端-单据流转': 4 } }], raises), /也在出口迁移里/);
+});
+
+test('用户批准抬上限会过期：每条主线都已到 to 就报“已生效，删掉”，只有一条到了不报', () => {
+  const at = (ref: string, n: number) => ({ ref, state: 'present' as const, baseline: { entries: [], counts: { '前端-单据流转': n } } });
+  const raises: ApprovedRaise[] = [{ module: '前端-单据流转', to: 6, approved: '用户 2026-12-06：可以，抬到 6' }];
+  const working: Baseline = { entries: [], counts: { '前端-单据流转': 6 } };
+  assert.deepEqual(trustedProblems('exports', working, [at('main', 6), at('origin/main', 6)], [], raises), [
+    '用户批准抬上限的 前端-单据流转 → 6 已生效（main、origin/main 都已是 6 以上）：从 approvedRaises 删掉',
+  ]);
+  assert.deepEqual(trustedProblems('exports', working, [at('main', 6), at('origin/main', 5)], [], raises), []);
+  // 主线上没有的不算：只剩 main 且已到 6 也报
+  assert.equal(trustedProblems('exports', working, [at('main', 7), { ref: 'origin/main', state: 'absent' }], [], raises).length, 1);
 });

@@ -3,7 +3,7 @@ import { EditorFooter, FormField, FormMessage, FormSection, Hint, ManagementDial
 import { flowDocNames } from '../shared/index.js';
 import CorrectionImpact from './CorrectionImpact';
 import { correctLabel } from './flow-words';
-import type { CorrectableKind } from './sockets/flow-documents';
+import type { CorrectableKind } from './sockets/shared-documents';
 import type { Correction } from './useCorrection';
 
 /**

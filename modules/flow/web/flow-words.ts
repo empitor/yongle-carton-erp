@@ -1,6 +1,6 @@
 import type { FlowKind } from '../shared/index.js';
 import { flowDocNames, flowNames } from '../shared/index.js';
-import type { CorrectableKind } from './sockets/flow-documents';
+import type { CorrectableKind } from './sockets/shared-documents';
 
 /**
  * 单据（生产任务、完工、到货、送货）给人看的固定说法：单据页、仓库页、各处弹出的单据窗口共用这一份，

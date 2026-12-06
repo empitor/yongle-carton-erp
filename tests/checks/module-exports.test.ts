@@ -3,7 +3,7 @@
 // - 为什么：重写一个模块要守住的就是它的出口。
 // - 被拦了先想什么办法：没人用的从出口里删掉（模块自己的文件直接引来源文件）；要新给别的模块一个名字，先看能不能用
 //   已有的、或把几个只给一家用的合成一个。查谁在用什么看 docs/生成/出口表.md。
-// - 例外登记在哪：没有例外清单。
+// - 例外登记在哪：没有例外清单；用户批准抬高的上限登记在 module-exports.ts 的 approvedRaises。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -16,7 +16,7 @@ import {
   trustedAt,
   trustedProblems,
 } from './module-baseline.js';
-import { exportCounts, exportFacts, exportMigrations, isExit, projectInput, unusedExports, type ExportFacts } from './module-exports.js';
+import { approvedRaises, exportCounts, exportFacts, exportMigrations, isExit, projectInput, unusedExports, type ExportFacts } from './module-exports.js';
 
 const SALES = 'modules/sales/server/index.ts';
 const PAGES = 'modules/finance/web/pages.ts';
@@ -49,7 +49,7 @@ test('出口里没人用的名字和每个模块的出口个数只许变少（�
   const trusted = mainCommits().map((m) => trustedAt(m, baselinePath('exports')));
   const problems = [
     ...baselineProblems('exports', unusedExports(facts), exportCounts(facts)),
-    ...trustedProblems('exports', working, trusted, exportMigrations),
+    ...trustedProblems('exports', working, trusted, exportMigrations, approvedRaises),
   ];
   const unclear = facts.unclear.map((u) => u.file + ':' + u.line + ' → ' + u.target + '：' + u.code);
   assert.deepEqual(
