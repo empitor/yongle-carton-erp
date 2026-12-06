@@ -10,7 +10,7 @@ import { orderDocuments } from '../documents/order-documents.js';
 import { type ToolContext, flowOf, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
 import { toolKit } from '../../../core/server/index.js';
-import { finishedIdsOfProducts, orderIdsOfProducts, stockItems } from '../documents/stock-window.js';
+import { finishedIdsOfProducts, orderIdsOfProducts, stockReads } from '../documents/stock-window.js';
 const { fail, positive } = toolKit;
 
 /** 一次安排生产最多几张订单 */
@@ -45,7 +45,7 @@ export const planningTools = [
  */
 function deliverySources(ctx: ToolContext, v: z.output<typeof deliveryPlanSchema>) {
   if (v.stockIds) {
-    const items = stockItems(ctx.store, v.stockIds).filter((i) => i.kind === 'finished');
+    const items = stockReads(ctx.store).views.items(false, v.stockIds).filter((i) => i.kind === 'finished');
     const productIds = [...new Set(items.map((s) => Number(s.productId)).filter(Boolean))];
     const orders = salesForFlow.trackedOrders(ctx.store, orderIdsOfProducts(ctx.store, productIds));
     return { items, orders };
@@ -54,7 +54,7 @@ function deliverySources(ctx: ToolContext, v: z.output<typeof deliveryPlanSchema
   const orders = salesForFlow.trackedOrders(ctx.store, v.orderIds ?? fail(PICK_ONE));
   const productIds = [...new Set(orders.flatMap((o) => o.lines.map((l) => Number(l.productId))))];
   const finished = finishedIdsOfProducts(ctx.store, productIds);
-  return { items: stockItems(ctx.store, finished).filter((i) => i.kind === 'finished'), orders };
+  return { items: stockReads(ctx.store).views.items(false, finished).filter((i) => i.kind === 'finished'), orders };
 }
 
 /** 按编号取库存品、订单、客户和待送货单，交给和人工“安排送货”窗口同一份的 deliveryPlan 算，再补上单号、名称给模型看 */
@@ -100,7 +100,7 @@ function planProduction(ctx: ToolContext, v: z.output<typeof productionPlanSchem
   const orders = salesForFlow.trackedOrders(ctx.store, v.orderIds);
   // 算法只看这些订单产品的成品可用，只读这几种成品（和 delivery.plan 同一个读法）
   const productIds = [...new Set(orders.flatMap((o) => o.lines.map((l) => Number(l.productId))))];
-  const items = stockItems(ctx.store, finishedIdsOfProducts(ctx.store, productIds));
+  const items = stockReads(ctx.store).views.items(false, finishedIdsOfProducts(ctx.store, productIds));
   // 每张订单的生产任务和送货单一次读齐（和订单详情“关联业务”同一份圈法）
   const related = orderDocuments(ctx.store, orders.map((o) => o.id));
   const plan = planProductionForOrders(orders, related, items);

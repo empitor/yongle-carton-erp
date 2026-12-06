@@ -18,7 +18,7 @@ export const stockReads = (store: Store): StockReads => operationsForFlow.stock(
 /** 完工、到货没选库存品时入哪个：没有就建、归档了就恢复（写库存品档案和审计） */
 export const stockItemsToFill = (store: Store): Pick<Stock, 'finishedStockFor' | 'rawStockFor'> => operationsForFlow.stock(store);
 /** 库存品（采购库存读出来的基本视图：结余、在途） */
-export type StockItemRow = NonNullable<ReturnType<typeof operationsForFlow.stockItem>>;
+export type StockItemRow = ReturnType<StockReads['items']>[number];
 
 /** 登记到货、核对到货单要的订货单读法和补建 */
 export const orderBatches = (store: Store) => operationsForFlow.batches(store);
@@ -44,10 +44,8 @@ export const { referenceSnapshots, stockVersionForRaw, versionsFor } = operation
 /** 删单据时流水怎么连带、这次删掉的库存品、供应商、采购单、采购明细编号 */
 export const { movementDeletion, deletionIds } = operationsForFlow;
 
-/** 交给助手的工具和卡片：库存品、供应商名、成品分批、产品的成品库存、订了产品的订单、库存品摘要 */
-export const {
-  stockItems, stockItem, supplierName, stockBatches, finishedStockOfProduct, finishedIdsOfProducts, orderIdsOfProducts, stockDigestRows,
-} = operationsForFlow;
+/** 交给助手的工具（库存品、供应商名、成品分批经 stockReads 读）：产品的成品库存、订了产品的订单、库存品摘要 */
+export const { finishedStockOfProduct, finishedIdsOfProducts, orderIdsOfProducts, stockDigestRows } = operationsForFlow;
 
 /** 写库存：流水、结余、修订、改挂，库存品、采购单、订货单的版本号，采购明细的关联、已到货和内容（都在调用方的事务里） */
 export const {

@@ -10,7 +10,7 @@ import { documentVersions, pendingCompletionVersions } from '../documents/docume
 import { FlowService } from '../rules/service.js';
 import { correctionCardLines } from './corrections.js';
 import type { ToolContext } from './context.js';
-import { stockItem, supplierName } from '../documents/stock-window.js';
+import { stockReads } from '../documents/stock-window.js';
 
 type Row = Record<string, unknown>;
 type Line = toolKit.CardLine;
@@ -28,13 +28,13 @@ function documentRow(store: Store, id: number): Row {
   return {
     ...doc,
     customerName: doc.kind === 'delivery' ? doc.customerName || salesForFlow.records(store).customers(true, [doc.customerId])[0]?.name : undefined,
-    supplierName: doc.kind === 'arrival' ? doc.supplierName || supplierName(store, doc.supplierId) : undefined,
+    supplierName: doc.kind === 'arrival' ? doc.supplierName || stockReads(store).supplierName(doc.supplierId, true) : undefined,
   };
 }
 
 /** 按编号读库存品的名称、单位（含归档的）；不是编号是 undefined */
 function stockReader(store: Store) {
-  return (id: unknown) => (typeof id === 'number' ? stockItem(store, id) : undefined);
+  return (id: unknown) => (typeof id === 'number' ? stockReads(store).items(true, id)[0] : undefined);
 }
 type StockOf = ReturnType<typeof stockReader>;
 /** 一行明细的品名：产品名、实物名、行上的名称，都没有就按库存品 */

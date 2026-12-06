@@ -27,7 +27,6 @@ import { operationsCards } from './assistant/cards.js';
 import { orderBatchTools } from './assistant/order-batch.js';
 import { stockMovementTools } from './assistant/stock-movement.js';
 import { OperationsService, OrderBatchService } from './service.js';
-import { stockItemBatches } from './stock/stock-batches.js';
 import { readBatchSchedule } from './batches/batch-schedule.js';
 import { defaultSchedule, dueSegments, purchaseLinesOf, toScheduleEntries } from './batches/schedule.js';
 import type { OperationsForAssistant } from './sockets/operations-for-assistant.js';
@@ -70,10 +69,6 @@ export const operationsForAdmin: OperationsForAdmin = {
  */
 export const operationsForFlow: OperationsForFlow = {
   lineOrderId, movementDeletion, deletionIds, referenceSnapshots, readBatchSchedule,
-  stockItems: (store, ids) => new OperationsService(store).views.items(false, ids),
-  stockItem: (store, id) => new OperationsService(store).items(true, id)[0],
-  supplierName: (store, id) => new OperationsService(store).supplierName(id, true),
-  stockBatches: (store, stockId, options) => stockItemBatches(store, stockId, options),
   finishedStockOfProduct: (store, productId) => new OperationsService(store).finishedStockOfProduct(productId),
   finishedIdsOfProducts, orderIdsOfProducts,
   stock: (store) => new OperationsService(store),

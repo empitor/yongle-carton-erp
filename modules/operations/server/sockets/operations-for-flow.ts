@@ -1,6 +1,6 @@
 /**
  * 插座 operationsForFlow：采购库存交给单据流转服务端的。删除连带里的流水和编号、预览的引用快照、采购明细归哪张订单，
- * 订货单的到货安排，单据流转交给助手的工具和卡片要读的库存品、供应商名和成品批次；
+ * 订货单的到货安排，单据流转交给助手的工具要的产品成品库存和订单；
  * 单据核对、确认、撤销、更正要的库存读法（stock）、订货单读法（batches），按库读的采购明细原文和关联、已到货缓存、订货单成员、
  * 版本号、来源流水和体检合计，供应商名、采购明细、有关的采购单、库存品摘要；写流水、版本号、采购明细的写函数（ledger）；
  * 单据流转启动时登记一次的单据事实和连带（registerFlow）。单据流转只经这一个插座用采购库存的服务端。
@@ -192,14 +192,6 @@ export type OperationsForFlow = {
   referenceSnapshots: { supplier: Snapshot; purchase: Snapshot; stock: Snapshot; stockArchived: (store: Store, id: number) => boolean };
   /** 订货单存的到货安排读成一段段的安排（读不出来按坏数据报，说是哪份订货单） */
   readBatchSchedule: (text: string, batchId: number) => ScheduleEntry[];
-  /** 没归档的库存品完整视图（带已占用、可用）；给了编号只读这几个 */
-  stockItems: (store: Store, ids?: number | readonly number[]) => StockItemView[];
-  /** 按编号读一个库存品的基本视图（名称、单位等），含归档的；没有是 undefined */
-  stockItem: (store: Store, id: number) => StockItemBaseView | undefined;
-  /** 供应商的名称，含归档的；没有是 undefined */
-  supplierName: (store: Store, id: number) => string | undefined;
-  /** 一种成品库存的分批（完工批次、估计还剩） */
-  stockBatches: (store: Store, stockId: number, options: { allDepleted?: boolean }) => StockBatchesResponse;
   /** 产品对应的成品库存品编号（没有报 404） */
   finishedStockOfProduct: (store: Store, productId: number) => number;
   /** 这几种产品的成品库存品编号 */
