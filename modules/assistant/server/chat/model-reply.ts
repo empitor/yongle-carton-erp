@@ -1,11 +1,13 @@
 // 模型的一条助手消息（DeepSeek 工具调用格式）→ 回复对象（正文、是谁在说、要执行的调用）。
 // 名字反查回注册表名；名字没声明过、参数不是 JSON 对象的调用列在 rejected 里，绝不执行，
 // 进对话前从助手消息里拿掉（原样回传接口可能拒收），改用 system 消息告诉模型。
-import type { RawToolCall } from '../../../ai/server/index.js';
+import type { ToolChatMessage } from '../../../ai/server/index.js';
 import type { AssistantSpeaker } from '../../shared/index.js';
 import type { ModelReply } from './run-state.js';
 import { isRecord } from '../../../core/shared/index.js';
 
+/** 模型要调的一个工具（arguments 是原文）：从回传给模型的助手消息上取 */
+type RawToolCall = NonNullable<Extract<ToolChatMessage, { role: 'assistant'; content: string | null }>['tool_calls']>[number];
 const MARK: Record<string, AssistantSpeaker> = { 小甬: 'yong', 小勒: 'le' };
 export const speakerMark = (speaker: AssistantSpeaker) => (speaker === 'le' ? '【小勒】' : '【小甬】');
 /** 报错时工具名最多留几个字 */

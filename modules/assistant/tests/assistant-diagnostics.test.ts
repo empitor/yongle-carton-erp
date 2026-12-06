@@ -33,7 +33,7 @@ function renamedCustomer(store: Store, who = staff) {
   return c;
 }
 
-test('history.records（tools/history.ts）：按记录查给关联记录和中文的修改历史；能看记录的只读账号也能查，纯财务账号不能；按人按时间只给超级管理员', () => {
+test('history.records（业务总览插座 overviewForAssistant）：按记录查给关联记录和中文的修改历史；能看记录的只读账号也能查，纯财务账号不能；按人按时间只给超级管理员', () => {
   const store = new Store(':memory:');
   try {
     const c = renamedCustomer(store),

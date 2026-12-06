@@ -1,13 +1,14 @@
 // 只管：最近出错（diagnostics.errors）和运行日志（logs.read：看最后几行，或按字、按时间找）。数据和权限都在现成函数里
 // （出错记录 readRecentProblems 在基础，运行日志 readRunLog、searchRunLog 在系统资料，文字已打码、截断），这里只把参数接过去、把结果换成中文键。
 import { z } from 'zod';
-import type { Actor } from '../../../core/server/index.js';
-import { problemCategories, readRecentProblems } from '../../../core/server/index.js';
-import { superAdminAccount } from '../../../core/shared/index.js';
-import { readRunLog, searchRunLog } from '../../../system/server/index.js';
-import { type ToolContext, readTool } from './context.js';
-import { toolKit } from '../../../core/server/index.js';
+import type { Actor } from '../../core/server/index.js';
+import { problemCategories, readRecentProblems } from '../../core/server/index.js';
+import { superAdminAccount } from '../../core/shared/index.js';
+import { readRunLog, searchRunLog } from './run-log.js';
+import type { SystemToolContext } from './sockets/system-for-assistant.js';
+import { toolKit } from '../../core/server/index.js';
 const { paging, SHORT_TEXT_CHARS, timeText: time } = toolKit;
+const { readTool } = toolKit.makers<SystemToolContext>();
 
 /** 要找的字最多几个字；不按字找时默认给最后几行 */
 const TEXT_MAX_CHARS = 200;
@@ -56,7 +57,7 @@ function logLine(l: { time: string; stream: string; text: string }) {
   return { 时间: l.time, 输出: l.stream, 内容: l.text };
 }
 
-function recentErrors(ctx: ToolContext, filter: z.output<typeof errorsSchema>, who: Actor | null | undefined) {
+function recentErrors(ctx: SystemToolContext, filter: z.output<typeof errorsSchema>, who: Actor | null | undefined) {
   const log = ctx.services.problems;
   // 超级管理员默认只看服务端记的：页面上报的文字谁都能写，要看再明说 source: page
   const r = readRecentProblems(log, who, superAdminAccount(who) && !filter.source ? { ...filter, source: 'server' } : filter);
@@ -80,7 +81,7 @@ function recentErrors(ctx: ToolContext, filter: z.output<typeof errorsSchema>, w
   };
 }
 
-function readLog(ctx: ToolContext, { text, from, to, lines }: z.output<typeof logSchema>, who: Actor | null | undefined) {
+function readLog(ctx: SystemToolContext, { text, from, to, lines }: z.output<typeof logSchema>, who: Actor | null | undefined) {
   const log = ctx.services.runLog;
   if (!text && !from && !to) {
     const r = readRunLog(log, who, { lines });

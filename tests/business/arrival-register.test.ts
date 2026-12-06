@@ -13,7 +13,7 @@ import { orderedPurchase, saveDoc, withArrivalView } from '../support/receive-fi
 import type { Actor } from '../../modules/core/server/index.js';
 import type { StockItemView } from '../../modules/operations/shared/index.js';
 import { viewAs } from '../support/read-result.js';
-import { buildDashboard } from '../../modules/overview/server/index.js';
+import { buildDashboard } from '../../modules/overview/tests/overview-reads-fixture.js';
 
 function fixture(lines?: (string | [StockItemView, string])[]) {
   const f = flowFixture();

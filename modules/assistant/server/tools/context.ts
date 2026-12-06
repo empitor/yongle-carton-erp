@@ -3,7 +3,7 @@
 // 写法（readTool、planTool、toolSpec、workflowTool）是基础的 makers 绑上这两种上下文；另有只有助手用的几个小件（收件箱服务、本机或超级管理员）。
 import type { Store } from '../../../core/server/index.js';
 import type { Actor, Deployment, ProblemLog } from '../../../core/server/index.js';
-import type { RunLog, SourceScope } from '../../../system/server/index.js';
+import type { systemForAssistant } from '../../../system/server/index.js';
 import { canEnterSuperMode, requireLocalAdministrator, toolKit } from '../../../core/server/index.js';
 import type { AiSettingsManager } from '../../../ai/server/index.js';
 import type { OperationsService } from '../../../operations/server/index.js';
@@ -36,9 +36,9 @@ type LoginRecords = (
 /**
  * 建助手时一次给全的只读服务（AssistantManager 的依赖对象，装配在 server/index.ts）：AI 设置、账号、登录记录、
  * 机器人设置和连接状态、部署方式（null 是本机运行）、助手自己的工具注册表、识别导入，
- * 以及基础模块的出错记录，系统资料模块的运行日志、读代码的范围。都是别的模块现成的对象，这里只写用到的几个方法。
+ * 以及基础模块的出错记录，系统资料的工具要的运行日志、读代码的范围（从它的插座取）。都是别的模块现成的对象，这里只写用到的几个方法。
  */
-export type ToolServices = {
+export type ToolServices = SystemNeeds & {
   ai: AiSettingsManager;
   accounts: { listAccounts(): { id: string; name: string; level: string; disabled: boolean }[] };
   loginRecords: LoginRecords;
@@ -51,9 +51,11 @@ export type ToolServices = {
   };
   imports: ImportManager;
   problems: ProblemLog;
-  runLog: RunLog;
-  source: SourceScope;
 };
+/** 系统资料的工具要用工具的一方给的服务：从插座 systemForAssistant 的工具读法上取 */
+type SystemNeeds = Parameters<
+  NonNullable<ReturnType<(typeof systemForAssistant)['tools'][number]['check']>['read']>
+>[0]['services'];
 /** 助手这边读、写工具拿到的东西 */
 export type ToolContext = toolKit.ToolContext<ToolServices> & {
   ops: OperationsService;

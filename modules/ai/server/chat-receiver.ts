@@ -3,7 +3,8 @@ import { MIB } from '../../core/shared/index.js';
 import { AiConnectionError } from './errors.js';
 import type { ChatReply, ReplyChoice, ReplyPart, ToolCallChunk } from './chat-reply.js';
 import type { ProtocolDiagnostics, ProviderDiagnostic } from './protocol-diagnostics.js';
-import type { ProviderTokenUsage, usageCollector } from './usage.js';
+import type { usageCollector } from './usage.js';
+import type { ProviderTokenUsage, RawToolCall } from './sockets/ai-chat.js';
 
 /** 收一次对话回答：拼正文、思考、工具调用，记结束原因、请求编号、标题，边收边报进度。 */
 export type ChatHandlers = {
@@ -15,8 +16,6 @@ export type ChatHandlers = {
   /** 思考内容增量（同样扣住尾巴）；只有开了思考才有 */
   onReasoningDelta?: (text: string) => void;
 };
-/** 模型要调的一个工具：arguments 是模型生成的原文，可能不是合法 JSON，调用方先校验 */
-export type RawToolCall = { id: string; type: 'function'; function: { name: string; arguments: string } };
 
 export const MAX_CONTENT_CHARS = MIB;
 const MAX_REASONING_CHARS = 2 * MIB;

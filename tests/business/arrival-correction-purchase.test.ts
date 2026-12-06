@@ -9,7 +9,7 @@ import { localAdministratorActor } from '../../modules/core/server/index.js';
 import { databaseSnapshot } from '../../modules/core/tests/core-support-fixture.js';
 import { dropMovements, movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
-import { buildDashboard } from '../../modules/overview/server/index.js';
+import { buildDashboard } from '../../modules/overview/tests/overview-reads-fixture.js';
 import { toolsOf } from '../support/assistant-fixture.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
 import { DataManagementService } from '../../modules/admin/server/index.js';

@@ -3,7 +3,7 @@ import { rows } from '../../schema/rows.js';
 // 可以跳转的链接；写运行记录，返回会话视图。出错结束（模型接口报错、被停止、超时）：模型说不了话，
 // 服务器只写一句出了什么事，这一轮已经做了的照样记在 facts 里。最后不管怎样都清定时器、存这一轮的原样记录、清“正在回复”。
 import { AppError, constraintFailure, inSavepoint, many, one, type Store } from '../../../core/server/index.js';
-import { AiConnectionError } from '../../../ai/server/index.js';
+import { aiForAssistant } from '../../../ai/server/index.js';
 import { speakerForTools } from '../../shared/index.js';
 import { errorMessage } from '../../../core/shared/index.js';
 import { hash } from './open-run.js';
@@ -43,14 +43,14 @@ export function failRun(svc: ChatServices, run: ChatRun, e: unknown): never {
   const { id, actor, input, controller, plans, links, facts, budget, deadline } = run;
   let message: string;
   if (controller.signal.aborted) message = deadline.expired ? '这一轮超时了，已经停下。' : '已停止回复。';
-  else if (e instanceof AiConnectionError)
+  else if (e instanceof aiForAssistant.ConnectionError)
     message = e.code === 'response' ? 'AI 服务没有返回可用的回复。' + (e.message ? '\n' + e.message : '') : e.message;
   else if (e instanceof AppError) message = e.message;
   else message = constraintFailure(e, '助手回复') ?? '这一轮出错了，没有办完。';
   svc.conversations.log(actor, id, 'assistant.reply', 'failed', {
     error: e instanceof Error ? e.constructor.name : typeof e,
-    code: e instanceof AiConnectionError ? e.code : undefined,
-    noteKind: e instanceof AiConnectionError ? e.responseNote?.kind : undefined,
+    code: e instanceof aiForAssistant.ConnectionError ? e.code : undefined,
+    noteKind: e instanceof aiForAssistant.ConnectionError ? e.responseNote?.kind : undefined,
     messageChars: message.length,
   });
   svc.conversations.message(id, 'assistant', message, {

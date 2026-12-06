@@ -12,9 +12,9 @@ import {
   type DeepSeekVoice,
 } from '../shared/index.js';
 import { AiConnectionError, keyRequiredError } from './errors.js';
-import type { ChatMessage } from './chat.js';
+import type { ChatMessage, ChatTool, ToolChatMessage } from './sockets/ai-chat.js';
 import { CHAT_FIRST_CONTENT_TIMEOUT_MS, CHAT_IDLE_TIMEOUT_MS, withChatRetry } from './chat-retry.js';
-import { completeChatForm, completeChatTools, type ChatTool, type FormOptions, type FormTool, type ToolChatMessage, type ToolChatOptions, type ToolChatResult } from './chat-tools.js';
+import { completeChatForm, completeChatTools, type FormOptions, type FormTool, type ToolChatOptions, type ToolChatResult } from './chat-tools.js';
 import { deleteFile, uploadFile, withUploadedFiles, type FilePart, type UploadInput, type UploadedFile } from './files.js';
 import { speechToText, textToSpeech, type SpeechAudio } from './speech.js';
 import { requestWindow, SEARCH_REQUESTS_PER_SECOND, webFetch, webSearch, type WebSearchResult } from './web.js';

@@ -8,8 +8,7 @@ import { publicWebUrl } from '../server/web.js';
 import { userIdFor } from '../server/chat-exchange.js';
 import { SseParser } from '../../core/shared/index.js';
 import { z } from 'zod';
-import type { ToolChatMessage } from '../server/chat-tools.js';
-import type { ProviderTokenUsage } from '../server/usage.js';
+import type { ProviderTokenUsage, ToolChatMessage } from '../server/sockets/ai-chat.js';
 import type { ProviderDiagnostic } from '../server/protocol-diagnostics.js';
 
 const user = (text: string) => [{ role: 'user' as const, content: text }];

@@ -10,7 +10,7 @@ import { salesWrites } from '../support/sales-writes.js';
 import { OperationsService } from '../../modules/operations/server/index.js';
 import { DatabaseMaintenanceService, changeLifecycle } from '../../modules/lifecycle/server/index.js';
 import { DataManagementService } from '../../modules/admin/server/index.js';
-import { auditTrail } from '../../modules/overview/server/index.js';
+import { auditTrail } from '../../modules/overview/tests/overview-reads-fixture.js';
 import { createApp } from '../../server/app.js';
 import { nameWithCustomer, orderSchema, productSchema } from '../../modules/sales/shared/index.js';
 import { emptyImportMapping, type ImportWorkspaceView } from '../../modules/import/shared/index.js';

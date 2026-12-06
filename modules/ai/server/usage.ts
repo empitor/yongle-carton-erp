@@ -1,13 +1,6 @@
 import { z } from 'zod';
+import type { ProviderTokenUsage } from './sockets/ai-chat.js';
 
-export type ProviderTokenUsage = {
-  inputTokens?: number;
-  outputTokens?: number;
-  totalTokens?: number;
-  /** 命中上下文硬盘缓存的输入 Token（prompt_cache_hit_tokens） */
-  cachedInputTokens?: number;
-  reasoningTokens?: number;
-};
 /**
  * 上游给的 usage：各字段先原样收下（缺了也行），下面逐个认是不是 Token 数；两个明细不是对象的当作没有。
  * zod 4 里 z.unknown() 的栏缺了也报错，所以每栏都写 optional。
