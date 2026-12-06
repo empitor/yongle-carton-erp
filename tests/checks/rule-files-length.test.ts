@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-/** 上限 = 定下时的字数加一成左右的余量；调高算放宽检查，要用户同意（AGENTS.md“碰不得的”） */
+/** 上限 = 定下时的字数加一点余量（AGENTS.md 约 3%）；调高算放宽检查，要用户同意（AGENTS.md“碰不得的”） */
 const limits: Record<string, number> = {
-  'AGENTS.md': 3700,
+  'AGENTS.md': 3220,
   'CLAUDE.md': 650,
 };
 

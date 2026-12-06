@@ -1,5 +1,5 @@
 // 三家共用的 PreToolUse 挡板。认不出的输入或钩子自身出错时放行。拦什么、为什么写在 rules.mjs（开头列了各条分在哪个文件：
-// data-commands.mjs、instance.mjs、script-scan.mjs、file-feeds.mjs），被拦时的提示里有原因和改法。
+// data-commands.mjs、instance.mjs、script-scan.mjs、file-feeds.mjs、local-commands.mjs），被拦时的提示里有原因和改法。
 //
 // 三家怎么接（工具执行前都调本文件，取参数的写法在 hook-input.mjs）：
 // - Claude Code：.claude/settings.json，新会话生效。Bash、PowerShell 取 tool_input.command；Read、Edit、Write、MultiEdit、
@@ -37,7 +37,9 @@ import { globReason } from './data-commands.mjs';
 import { HOOK_ROOT, projectRoots, readStdinJson, readToolCall } from './hook-input.mjs';
 import { commandInstanceReason, officialInstanceReason } from './instance.mjs';
 import { longPath, normRoot } from './paths.mjs';
-import { readFeeds, scriptAskReason, scriptBuildReason, scriptReason, scriptWriteReason } from './script-scan.mjs';
+import {
+  readFeeds, scriptAskReason, scriptBuildReason, scriptReason, scriptWriteReason, serverLoadReason,
+} from './script-scan.mjs';
 import {
   askReason,
   checkCommand,
@@ -64,6 +66,7 @@ export function judge(call, roots) {
   const denied = checkCommand(call.command, normRoots, call.cwd)
     || scriptBuildReason(call.command, call.cwd, call.powershell)
     || scriptReason(fed(), normRoots, call.cwd)
+    || serverLoadReason(fed(), call.command)
     || first(call.paths, (path) => checkPath(path, normRoots, call.cwd))
     || first(call.globs ?? [], ({ base, pattern }) => globReason(base, pattern, normRoots, call.cwd))
     || first(writes, (path) => lockedReason(path, normRoots, call.cwd));

@@ -1,4 +1,4 @@
-# 先问人的命令（推送、打标签、发布、打补丁、打包、装依赖、停正式实例、连真实模型；AGENTS.md“碰不得的”）。
+# 先问人的命令（推送、打标签、发布、打补丁、打包、装依赖、停正式实例、连真实模型；这几条 AGENTS.md 不再写，由这里和挡板守）。
 # 源头是 .claude/settings.json 的 permissions.ask。改清单时照着改这里，tests/checks/claude-hooks.test.mjs 核对两边一致。
 
 prefix_rule(pattern = [["git", "git.cmd", "git.exe"], "push"], decision = "prompt", justification = "推送要用户同意")

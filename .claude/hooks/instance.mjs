@@ -46,7 +46,7 @@ export const mentionsInstance = (text) => OFFICIAL_SERVICE.test(text) || OFFICIA
 export function officialInstanceReason(text) {
   if (typeof text !== 'string') return '';
   if (OFFICIAL_SERVICE.test(text))
-    return '这是启停服务器上的正式实例，要用户同意才能做（AGENTS.md“碰不得的”），请用户确认。';
+    return '这是启停服务器上的正式实例，要用户同意才能做，请用户确认。';
   if (!OFFICIAL_INSTANCE.test(text)) return '';
   return '127.0.0.1:3001 是正式实例（真实数据），只在用户要求时只读查看，请用户确认；平时用测试实例（.claude/skills/ui-check/SKILL.md）。';
 }

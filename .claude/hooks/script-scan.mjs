@@ -2,7 +2,8 @@
 // - 跑的脚本、交给解释器的文件：shell 脚本（sh/bash x、powershell -File x.ps1、& ./x.ps1、cmd /c x.cmd、./x.sh、. x、
 //   cat x | sh、Get-Content x | iex）全文当命令文字，照命令行的规矩判（拦），另查连正式实例、启停正式服务、停本机正式实例、
 //   连真实模型、审批清单里的命令（问）；代码脚本（node/tsx/deno/bun/python 跑 .js/.mjs/.ts/.mts/.py）只看写死的：删、写、
-//   改名、复制文件的调用里写死的路径，exec/spawn/os.system 里写死的命令文字（拦、问），全文提到正式实例地址的（问）。
+//   改名、复制文件的调用里写死的路径，exec/spawn/os.system 里写死的命令文字（拦、问），全文提到正式实例地址的（问），
+//   加载 server/ 却没把四个数据目录指到临时目录的（拦，serverLoadReason）。
 //   拼出来的路径、import 进来的文件、动态拼的命令不看（要真跑才知道）。
 // - 交给别的程序当参数、地址的文件（xargs curl < f、curl -K f、cat f | xargs curl）：内容提到正式实例地址的问。
 // - 写进会被执行的文件（脚本、$PROFILE、.git/hooks/，同一条命令里写完又拿去跑的不看扩展名）的内容（含 heredoc 正文）
@@ -13,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { fileFeeds } from './file-feeds.mjs';
 import { EXECUTABLE_TARGET, commandInstanceReason, officialInstanceReason } from './instance.mjs';
+import { SERVER_LOAD_REASON, sandboxed, serverLoads, setsDataDirs } from './local-commands.mjs';
 import { DATA_RULE, dataReason, norm, normRoot, pathForms, protectedDataDir, resolveArg, sweepsData } from './paths.mjs';
 import { BUILD_REASON, askReason, buildsDist, checkCommand, commandAskReason, commandWriteTargets, lockedReason } from './rules.mjs';
 import { commandWrites } from './shell-words.mjs';
@@ -195,6 +197,22 @@ export function scriptReason(feeds, roots, cwd) {
     const reason = kind === 'code' ? codeReason(text, roots, cwd, /\.py$/i.test(path))
       : kind === 'data' ? '' : shellReason(text, roots, cwd);
     if (reason) return '脚本 ' + path + ' 里：' + reason;
+  }
+  return '';
+}
+
+/**
+ * 命令跑的代码脚本（readFeeds 读到的，python 除外）在代码里加载 server/，命令又没把四个数据目录都指到临时目录：拦下的理由。
+ * 脚本自己给四个都赋了值、只用 import()、require() 加载的放行（静态 import 先于赋值执行，不算）。
+ */
+export function serverLoadReason(feeds, command) {
+  if (sandboxed(norm(command))) return '';
+  for (const { path, kind, text } of feeds) {
+    if (kind !== 'code' || /\.py$/i.test(path)) continue;
+    const code = codePositions(text, false);
+    const loads = serverLoads(text).filter(({ index }) => code[index] === 1);
+    if (loads.length && (loads.some((load) => load.static) || !setsDataDirs(text)))
+      return '脚本 ' + path + ' 里：' + SERVER_LOAD_REASON;
   }
   return '';
 }

@@ -1,5 +1,6 @@
-// 挡板规则（三家共用）：把 AGENTS.md“碰不得的”里能机器判断的几条变成挡板。判断写在本文件、data-commands.mjs
-// （命令碰真实数据目录那几条）、instance.mjs（连正式实例）和 script-scan.mjs（写脚本、跑脚本、从文件读进来的）；
+// 挡板规则（三家共用）：能机器判断的规矩做成挡板，AGENTS.md 不再重写（它只留挡板判断不了的）。判断写在本文件、data-commands.mjs
+// （命令碰真实数据目录那几条）、instance.mjs（连正式实例）、script-scan.mjs（写脚本、跑脚本、从文件读进来的）和
+// local-commands.mjs（prettier、项目外的 npx、加载 server/ 没指临时目录）；
 // 路径怎么统一和比对在 paths.mjs，命令怎么拆成段和词在 shell-words.mjs。
 // 拦（deny）：读写真实数据和本机受保护目录（含连带整个 data/、backups/ 的删除、复制：根目录、通配、git clean -x、git stash -a、
 // find -delete、管道删除）、密钥和 .env（含 .env* 这类通配）、覆盖 dist 的构建（grep、echo 里提到的不算）、启动正式服务和动真实数据的维护命令、
@@ -12,6 +13,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dataCommandReason } from './data-commands.mjs';
 import { runningMention } from './instance.mjs';
+import { localCommandReason, sandboxed } from './local-commands.mjs';
 import { DATA_RULE, absolute, dataReason, longPath, norm, pathForms, protectedDataDir, segmentMatches } from './paths.mjs';
 import { commandSegments, commandName, commandSteps, commandWrites, programOf, shellTokens, unquote } from './shell-words.mjs';
 import { expand, unresolved, variableTail, variableValues } from './variables.mjs';
@@ -238,11 +240,11 @@ function commandReason(command, roots, cwd) {
   if (/(?:^|[\s"'=(;|&<>/])\.env(?:\.(?!example\b)[\w-]+)?(?=$|[\s"';|&)<>])/.test(text)) return ENV_REASON;
   if (envGlob(command)) return '通配写法会带上 .env。' + ENV_REASON;
   if (runningMention(command, buildsDist, cwd)) return BUILD_REASON;
-  return runReason(text, cwd);
+  return runReason(text, cwd) || localCommandReason(command, roots, cwd);
 }
 
 export const BUILD_REASON =
-  '正式实例可能在运行，这样构建会覆盖它正在用的 dist（AGENTS.md“碰不得的”）。构建检查输出到临时目录：npx vite build --outDir <临时目录> --emptyOutDir。';
+  '正式实例可能在运行，这样构建会覆盖它正在用的 dist。构建检查输出到临时目录：npx vite build --outDir <临时目录> --emptyOutDir。';
 
 /** 一段命令文字会构建到 dist：npm run build、scripts/build.mjs、没指定输出目录的 vite build（grep、echo 这类只读段里提到的不算，见 runningMention） */
 export function buildsDist(line) {
@@ -253,8 +255,9 @@ export function buildsDist(line) {
 }
 
 const SERVICE_RULE =
-  '会按真实目录启动正式服务（AGENTS.md“碰不得的”）。看代码能不能加载用 npx tsc --noEmit；要起实例用测试实例（.claude/skills/ui-check/SKILL.md）。';
-const MAINTENANCE_RULE = '是对真实数据的维护命令（AGENTS.md“碰不得的”），要做请用户自己操作。';
+  '会按真实目录启动正式服务。改完不用重启正式实例：改动留在项目文件里，下次启动自动生效。看代码能不能加载用 npx tsc --noEmit；' +
+  '要起实例用测试实例（.claude/skills/ui-check/SKILL.md）。';
+const MAINTENANCE_RULE = '是对真实数据的维护命令，要做请用户自己操作。';
 /** 一段命令里用 node、tsx 这类运行器跑脚本 */
 const RUNNER = /(?:^|[\s"'(/])(?:node|tsx|bun|deno|ts-node)(?:\.exe|\.cmd)?["']?(?=\s)/;
 /** 运行器后面跟着这些入口就拦：正式服务的入口、启动脚本、真实数据的维护脚本 */
@@ -272,11 +275,6 @@ const NPM_SCRIPT = new RegExp(
     '\\s+(start|restart|dev|backup|restore|reset-password|revert-config-upgrades))' + SCRIPT_END,
 );
 const NPM_STOP = new RegExp(NPM_RUN + '(?:stop|(?:run|run-script)' + NPM_OPTIONS + '\\s+stop)' + SCRIPT_END);
-/** 四个数据目录都指到临时目录才能直接跑 --test（AGENTS.md“常用命令”） */
-const TEST_DIRS = ['localappdata', 'erp_config_dir', 'db_path', 'erp_backup_dir'].map(
-  (name) => new RegExp('(?:^|[\\s;&|("\'])(?:\\$env:)?' + name + '\\s*='),
-);
-
 /** 启动正式服务、动真实数据的维护命令、不经 npm test 的测试、往代码检查里登记豁免 */
 function runReason(text, cwd) {
   const script = NPM_SCRIPT.exec(text);
@@ -291,25 +289,27 @@ function runReason(text, cwd) {
     const { name, word } = programOf(words);
     if (name === '启动系统' || /scripts\/(?:start|dev)-system\.mjs$/.test(word)) return '运行启动脚本' + SERVICE_RULE;
   }
-  const sandboxed = TEST_DIRS.every((dir) => dir.test(text));
+  // 四个数据目录都指到临时目录才能直接跑 --test
+  const isolated = sandboxed(text);
   for (const segment of text.split(/[;&|\r\n]+/)) {
     if (!RUNNER.test(segment)) continue;
     const entry = ENTRIES.find(([pattern]) => pattern.test(segment));
     if (entry) return entry[1];
     // 外壳 apps/ 的测试自成一体，不碰 ERP 的数据目录
-    const bareTest = /\s--test(?=$|[\s=])/.test(segment) && !sandboxed
+    const bareTest = /\s--test(?=$|[\s=])/.test(segment) && !isolated
       && !/(?:^|[\s"'/])apps\//.test(text) && !/\/apps\//.test(norm(cwd));
     if (bareTest)
-      return '直接跑 --test 没把 LOCALAPPDATA、ERP_CONFIG_DIR、DB_PATH、ERP_BACKUP_DIR 四个都指到临时目录，会碰到本机真实数据（AGENTS.md“碰不得的”）。用 npm test -- <测试文件>，它会把数据、配置、备份目录都指进临时目录。';
+      return '直接跑 --test 没把 LOCALAPPDATA、ERP_CONFIG_DIR、DB_PATH、ERP_BACKUP_DIR 四个都指到临时目录，会碰到本机真实数据。用 npm test -- <测试文件>，它会把数据、配置、备份目录都指进临时目录。';
   }
   if (/--suppress-(?:all|rule)\b/.test(text) && /eslint|npm(?:\.cmd)?\s+run\s+lint/.test(text))
     return 'eslint-suppressions.json 已清空，不许往里登记：报错就改代码（docs/架构/代码检查.md“检查是防火墙”）。';
   return '';
 }
 
-const STOP_REASON = '这会停掉本机的正式实例，要用户同意才能做（AGENTS.md“碰不得的”），请用户确认。';
+const STOP_REASON =
+  '这会停掉本机的正式实例，要用户同意才能做，请用户确认（改完代码不用重启：改动留在项目文件里，下次启动自动生效）。';
 const REAL_MODEL_REASON =
-  '这是连真实模型的脚本，会花钱，要用户同意才能跑（AGENTS.md“碰不得的”），请用户确认；自测用假模型（.claude/skills/ui-check/SKILL.md）。';
+  '这是连真实模型的脚本，会花钱，要用户同意才能跑，请用户确认；自测用假模型（.claude/skills/ui-check/SKILL.md）。';
 
 /** 跑脚本的运行器（npx tsx 跳过 npx 以后也是 tsx） */
 const RUNNER_PROGRAMS = new Set(['node', 'tsx', 'bun', 'deno', 'ts-node']);
@@ -352,7 +352,7 @@ export function askReason(command, root) {
     const line = [commandName(words[i]), ...words.slice(next)];
     const hit = rules.find(({ prefix }) => prefix.every((part, k) => line[k] === part));
     if (hit)
-      return '“' + hit.prefix.join(' ') + '”要用户同意才能做（AGENTS.md“碰不得的”），请用户确认。';
+      return '“' + hit.prefix.join(' ') + '”要用户同意才能做，请用户确认。';
   }
   return '';
 }

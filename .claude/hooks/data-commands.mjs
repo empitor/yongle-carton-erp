@@ -39,7 +39,7 @@ const OPTION_WORD = /^-|^\/[a-z]+(?::\S*)?$/i;
  * 新目录真存在才换（cd 失败时 ; 后面照样在原目录跑）。管道、||、& 和括号之后回到原目录；
  * cd -、popd、Pop-Location、目标是认不出的变量（$OLDPWD、$P、%CD%）的，也回到原目录。
  */
-function stepsWithDirs(cased, cwd) {
+export function stepsWithDirs(cased, cwd) {
   let here = cwd;
   let entered = true;
   let unknownDir = false;
@@ -193,7 +193,7 @@ const SWEEP_COPY = new Set(['cp', 'copy', 'copy-item', 'cpi', 'xcopy', 'robocopy
 const LISTERS = new Set(['ls', 'dir', 'gci', 'get-childitem', 'get-item', 'gi', 'find', 'fd']);
 const SWEEP_REASON =
   '会连带真实业务数据目录 data/、backups/ 一起删掉、搬走或复制出去（项目根目录、它的上级或通配写法）' + DATA_RULE +
-  '只点名要动的文件或目录；不以项目根目录为来源复制（AGENTS.md“常用命令”）。';
+  '只点名要动的文件或目录；不以项目根目录为来源复制（技能 .claude/skills/local-commands/SKILL.md）。';
 const GIT_SWEEP_REASON =
   'git clean -x/-X 和 git stash -a/--all 会连被忽略的 data/、backups/ 一起删掉' + DATA_RULE +
   '清没跟踪的文件用 git clean -fd（不带 x），先 git clean -n 看要删哪些。';
@@ -324,7 +324,7 @@ const DELETE_MOVE = new Set([
 ]);
 const UNKNOWN_REASON =
   '删除、搬走的目标认不出（变量不是在同一条命令里赋的值、命令替换或子表达式算出来的路径、cd 到认不出的目录后的相对路径），' +
-  '挡板判断不了会不会碰到真实数据（AGENTS.md“碰不得的”）。写成字面路径，或在同一条命令里先赋值再用' +
+  '挡板判断不了会不会碰到真实数据。写成字面路径，或在同一条命令里先赋值再用' +
   '（如 T="$(mktemp -d)"; …; rm -rf "$T"，$t = Join-Path $env:TEMP x; Remove-Item -Recurse $t）。';
 /** 管道里交过来的那一项（ForEach-Object { Remove-Item $_ }）：按管道前头列文件的那段判 */
 const PIPED_ITEM = /^\$(?:_|psitem)(?:$|\.)/;

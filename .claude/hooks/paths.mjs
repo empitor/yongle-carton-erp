@@ -4,7 +4,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { posix, resolve, win32 } from 'node:path';
 
-export const DATA_RULE = '（AGENTS.md“碰不得的”）。测试用 :memory: 或临时目录配虚构数据；确实要动真实数据请用户自己操作。';
+export const DATA_RULE = '。测试用 :memory: 或临时目录配虚构数据；确实要动真实数据请用户自己操作。';
 export const DATA_DIRS = ['data', 'backups'];
 
 /** 统一成正斜杠；Git Bash 的 /c/Users 转成 c:/Users；去掉 \\?\、\\.\ 前缀（Windows 的长路径写法）。cased 为真时不转小写。 */

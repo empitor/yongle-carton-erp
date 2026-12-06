@@ -21,7 +21,7 @@ const claude = (tool_name, tool_input, cwd = root) => verdict({ tool_name, tool_
 const bash = (command, cwd = root) => claude('Bash', { command }, cwd);
 const agy = (name, args) => verdict({ toolCall: { name, args }, cwd: repo }, repo);
 const decision = (result) => result?.decision ?? 'allow';
-/** 四个目录都指到临时目录（AGENTS.md“常用命令”） */
+/** 四个目录都指到临时目录（技能 .claude/skills/local-commands/SKILL.md） */
 const sandbox = 'LOCALAPPDATA=/tmp/erp-x ERP_CONFIG_DIR=/tmp/erp-x/cfg DB_PATH=/tmp/erp-x/x.sqlite ERP_BACKUP_DIR=/tmp/erp-x/bak';
 const decisions = (commands, run = bash) => commands.map((command) => [command, decision(run(command))]);
 const all = (commands, want) => commands.map((command) => [command, want]);
@@ -46,13 +46,13 @@ test('启动正式服务和真实数据维护的命令都拦', () => {
   assert.match(bash('npm run restore').reason, /真实数据/);
 });
 
-test('只是提到正式服务入口的命令和加载 server/app.ts 的不拦', () => {
+test('只是提到正式服务入口的命令和四个目录指到临时目录后加载 server/app.ts 的不拦', () => {
   for (const command of [
     'git diff -- server/index.ts',
     'cat server/index.ts',
     'npx eslint server/index.ts --quiet',
     'npx tsc --noEmit',
-    'node -e "import(\'./server/app.ts\')"',
+    sandbox + ' node -e "import(\'./server/app.ts\')"',
     'npm run test:ui -- production',
     'node scripts/ui-check/preview.mjs',
   ])
