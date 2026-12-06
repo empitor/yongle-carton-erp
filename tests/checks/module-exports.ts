@@ -50,8 +50,8 @@ import { all, inModules, isModuleTestPath, refsOf, resolve, scriptKind, testFile
  */
 const registrations = z
   .object({
-    exportMigrations: z.array(z.object({ from: z.record(z.string(), z.number()), to: z.record(z.string(), z.number()) })),
-    approvedRaises: z.array(z.object({ module: z.string(), to: z.number().int().positive(), approved: z.string() })),
+    exportMigrations: z.array(z.object({ from: z.record(z.string(), z.number()), to: z.record(z.string(), z.number()) }).strict()),
+    approvedRaises: z.array(z.object({ module: z.string(), to: z.number().int().positive(), approved: z.string() }).strict()),
   })
   .strict()
   .parse(JSON.parse(readFileSync(new URL('./module-baseline/export-registrations.json', import.meta.url), 'utf8')));
