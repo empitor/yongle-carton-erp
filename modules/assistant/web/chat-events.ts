@@ -15,8 +15,10 @@ type ChatEvents = AssistantApi['POST /assistant/threads/:id/chat']['events'];
 type Read = Exclude<keyof ChatEvents, 'page_command'>;
 type Shapes = { [K in Read]: z.ZodType<ChatEvents[K]> };
 
-/** 各种事件的结构：认出来的和 ChatEvents 里这种事件的数据互相放得进（就是一样），对不上编译报错 */
-const exactly = <T extends Shapes>(shapes: T & { [K in Read]: ChatEvents[K] extends z.output<T[K]> ? unknown : never }): Shapes =>
+/** A、B 是同一个类型（可选的键、每一层的键都算） */
+type Same<A, B> = (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;
+/** 各种事件的结构：认出来的类型和 ChatEvents 里这种事件的数据一模一样，多写、少写（可选的键也算）、写错都编译报错 */
+const exactly = <T extends Shapes>(shapes: T & { [K in Read]: Same<ChatEvents[K], z.output<T[K]>> extends true ? unknown : never }): Shapes =>
   shapes;
 
 /** 说话人的代号（服务端发的已经认好了，不是中文名） */

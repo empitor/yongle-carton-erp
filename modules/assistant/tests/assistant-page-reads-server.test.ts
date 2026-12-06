@@ -18,6 +18,7 @@ import { imageFixture } from '../../../tests/support/import-fixtures.js';
 import { startHttp } from '../../../tests/support/http-fixture.js';
 import { replyNative } from '../../../tests/support/fake-deepseek.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
+import { downloadOf } from '../server/chat/tool-step.js';
 
 /** 服务端推给页面的样子：经 JSON 来回（值是 undefined 的键丢掉），和页面从事件流读到的一样 */
 const wire = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
@@ -125,6 +126,17 @@ test('导出单据：直接导出的下载效果、消息里的导出文件、�
   } finally {
     a.close();
   }
+});
+
+test('自动确认的导出卡片：结果里没有文件不推下载；文件认得出照推；有文件但对不上就报出哪份导出、哪几项，不悄悄不推', () => {
+  const file = { exportId: 'e-虚构-1', url: '/api/documents/e-虚构-1/file', sha256: 'a'.repeat(64), filename: '虚构订货单.xlsx', markOrdered: true, markShipped: false };
+  assert.equal(downloadOf({ id: 3 }, '导出订货单'), undefined);
+  assert.deepEqual(downloadOf({ file: { ...file, message: '虚构说明' } }, '导出订货单'), { ...file, message: '虚构说明' });
+  assert.throws(
+    () => downloadOf({ file: { ...file, sha256: 1, markShipped: undefined } }, '导出订货单'),
+    (e: unknown) => e instanceof Error && /导出订货单已执行/.test(e.message) && /导出编号 e-虚构-1/.test(e.message) && /sha256、markShipped/.test(e.message),
+  );
+  assert.throws(() => downloadOf({ file: '不是对象' }, '导出送货单'), /导出编号 没有）信息对不上：整份/);
 });
 
 test('服务端说这一轮失败（error 事件）：页面读事件流时交给出错那一块，再按服务端的说法报错', async () => {

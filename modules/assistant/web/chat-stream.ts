@@ -15,8 +15,8 @@ export type ChatEventHandlers = {
   /** “看一眼页面”的命令：内容由执行它的 assistant-page.ts 认 */
   pageCommand: (d: unknown) => void;
   effect: (d: ChatEffect) => void;
-  /** 谁在说（认不出是 undefined） */
-  speaker: (who: AssistantSpeaker | undefined) => void;
+  /** 谁在说（服务端发的是代号，认不出时读事件那里就报“内容对不上”） */
+  speaker: (who: AssistantSpeaker) => void;
   draft: (text: string) => void;
   /** 模型调命令前先说的那段话（排在“正在处理”上面，正在生成的那段清掉） */
   said: (d: InterimSaid) => void;
