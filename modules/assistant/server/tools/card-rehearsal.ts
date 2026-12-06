@@ -6,7 +6,7 @@ import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { AppError, rehearse, registries, type Store } from '../../../core/server/index.js';
 import type { ToolContext } from './context.js';
 import { isRecord } from '../../../core/shared/index.js';
-import { flowEntityPrefix } from '../../../operations/shared/index.js';
+import { archivedKind } from './card-kinds.js';
 
 /** 一条被动到的业务记录：module 和卡片、修改历史用的模块名一致（单据用 kind） */
 export type Touched = { module: string; id: number };
@@ -67,8 +67,8 @@ function collect(rows: LogRow[]) {
     }
     for (const side of [before, after]) {
       if (!side || side.kind === 'quantity' || !Number.isSafeInteger(Number(side.id))) continue;
-      const module = side.kind === 'archive' && side.module.startsWith(flowEntityPrefix)
-        ? side.module.slice(flowEntityPrefix.length) : side.module;
+      // 归档标记按记录的主人登记的叫法换回卡片用的种类（单据记成 flow_<种类>）
+      const module = side.kind === 'archive' ? archivedKind(side.module) : side.module;
       touched.set(module + ':' + String(side.id), { module, id: Number(side.id) });
     }
   }

@@ -15,7 +15,7 @@ const taskNames: Record<string, string> = { queued: '排队中', running: '识�
 function jobsStatus(ctx: ToolContext, who: Actor | null | undefined) {
   const actor = requirePermission(who, 'business:edit');
   const queue = ctx.services.ai.workQueue.stats();
-  const working = ctx.imports
+  const working = ctx.services.imports
     .status()
     .workspaces.filter((w) => taskNames[w.task?.state])
     .slice(0, LIST_LIMIT)

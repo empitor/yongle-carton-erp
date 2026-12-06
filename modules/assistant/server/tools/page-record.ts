@@ -3,27 +3,19 @@
 // 交给模型的快照换成记录模块，模型让页面看哪条记录时换回全站种类。对照只在数据管理（插座 adminForAssistant 的 recordModules）。
 // 只换叫法，不改别的内容。
 import { AppError } from '../../../core/server/index.js';
-import { recordKinds } from '../../../flow/shared/index.js';
 import { adminForAssistant } from '../../../admin/server/index.js';
 import { pageObserveSchema, type PageSnapshot } from '../../shared/index.js';
 import type { Module, ToolContext } from './context.js';
 
-const { isModule, moduleOfRecord, recordKindOf } = adminForAssistant.recordModules;
-
-/** 页面报的记录种类换成记录模块：库存品按这一条是原材料还是成品分；不认识的种类、已经不在的库存品没有 */
-function pageModuleOf(ctx: ToolContext, record: string, id: number): Module | undefined {
-  const kind = recordKinds.find((k) => k === record);
-  if (kind !== 'stock_items') return kind && moduleOfRecord(kind);
-  const item = ctx.ops.items(true, id)[0];
-  return item && moduleOfRecord(kind, item.kind);
-}
+/** 页面报的记录种类换成记录模块（moduleOfPage）：库存品按这一条是原材料还是成品分；不认识的种类、已经不在的库存品没有 */
+const { isModule, moduleOfPage, recordKindOf } = adminForAssistant.recordModules;
 
 const notFound = (): never => {
   throw new AppError('记录不存在或已归档。', 404);
 };
 /** 预读页面上正在看的那条记录用：换不成（库存品不在了）按“记录不存在”报（和 records.get 读不到同一句） */
-export function moduleOfPageRecord(ctx: ToolContext, record: (typeof recordKinds)[number], id: number): Module {
-  return pageModuleOf(ctx, record, id) ?? notFound();
+export function moduleOfPageRecord(ctx: ToolContext, record: string, id: number): Module {
+  return moduleOfPage(ctx.store, record, id) ?? notFound();
 }
 
 /**
@@ -33,7 +25,7 @@ export function moduleOfPageRecord(ctx: ToolContext, record: (typeof recordKinds
 export function snapshotForModel(ctx: ToolContext, snapshot: PageSnapshot): PageSnapshot {
   const record = snapshot.record;
   if (!record) return snapshot;
-  return { ...snapshot, record: { ...record, module: pageModuleOf(ctx, record.module, record.id) ?? record.module } };
+  return { ...snapshot, record: { ...record, module: moduleOfPage(ctx.store, record.module, record.id) ?? record.module } };
 }
 
 /** 模型让页面看某条记录（page.observe 的 record）：记录模块换回页面上的全站记录种类，别的写法原样交给页面比对 */

@@ -4,8 +4,8 @@ import { AppError, isLocalAdministrator, type Actor, type Store } from '../../co
 import { flowForAssistant } from '../../flow/server/index.js';
 import { adminForAssistant } from '../../admin/server/index.js';
 import { isRecord } from '../../core/shared/index.js';
-import { flowKinds } from '../../flow/shared/index.js';
 import { asList, field } from './chat/result-fields.js';
+import { kindOfRow } from './tools/card-kinds.js';
 
 /** 判断方案用的几样：哪条命令和它的参数（参数按各自的读法取，不要求是哪种结构） */
 type PlanArgs = { tool: string; args: unknown };
@@ -16,20 +16,15 @@ export type Obj = Record<string, unknown>;
 /**
  * 这张卡片改的是哪个模块（修改历史用的全站记录种类，核对区按它用对字段的中文名和状态说法），随卡片交给页面，页面不猜。
  * 方案的参数里写了模块的用它（记录模块按对照表换成全站记录种类，插座 adminForAssistant 的 recordModules）；
- * 没写的（按单据办事的命令）看方案里记录本身：单据看 kind，采购单有供应商和明细，订单有客户和明细，库存品看原材料还是成品。
+ * 没写的（按单据办事的命令）看方案里记录本身：按各记录的主人交的认法（卡片目录 tools/card-kinds.ts 的 owns），
+ * 单据看 kind，采购单有供应商和明细，库存品看原材料还是成品，订单有客户和明细。
  */
 export function planModule(plan: { args: unknown; before: unknown; after: unknown }) {
   const named = field(plan.args, 'module');
   if (adminForAssistant.recordModules.isModule(named)) return adminForAssistant.recordModules.recordKindOf(named);
   if (typeof named === 'string' && named) return named;
   const row = [plan.after, plan.before].flatMap((v): unknown[] => (Array.isArray(v) ? v : [v])).find(isRecord);
-  if (!row) return '';
-  const kind = flowKinds.find((k) => k === row.kind);
-  if (kind) return kind;
-  if (row.supplierId != null && Array.isArray(row.lines)) return 'purchases';
-  if (row.customerId != null && Array.isArray(row.lines)) return 'orders';
-  if (row.kind === 'raw' || row.kind === 'finished') return 'stock_items';
-  return '';
+  return row ? kindOfRow(row) : '';
 }
 /**
  * 只能在服务器本机（最高管理员账号）做的操作被拒时给人看的话：从公网域名进来（localOnlyPlan），
@@ -52,11 +47,12 @@ const WORKSPACE_DELETES = ['delete'];
  * 执行时按库里的当前状态再判断一次（插座 flowForAssistant 的 draftIds：这种单据里还没核对的），预览之后单据被确认了就不再算。
  */
 export function unconfirmedDeletion(store: Store, plan: PlanArgs) {
-  // 方案里存的是删除服务的选择：module 是单据类型（arrival/task/production/delivery），items 是要删的单据
-  const kind = flowKinds.find((k) => k === field(plan.args, 'module')),
+  // 方案里存的是删除服务的选择：module 是单据类型（arrival/task/production/delivery），items 是要删的单据；
+  // 不是单据的模块没有还没核对的（draftIds 给空）
+  const module = field(plan.args, 'module'),
     items = asList(field(plan.args, 'items')) ?? [];
-  if (plan.tool !== 'records.delete' || !kind || !items.length) return false;
-  const drafts = new Set(flowForAssistant.draftIds(store, kind));
+  if (plan.tool !== 'records.delete' || typeof module !== 'string' || !items.length) return false;
+  const drafts = new Set(flowForAssistant.draftIds(store, module));
   return items.every((i) => drafts.has(Number(field(i, 'id'))));
 }
 /**

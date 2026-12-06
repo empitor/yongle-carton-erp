@@ -11,7 +11,7 @@ import { messageText } from '../support/fake-deepseek.js';
 import type { ChatCall } from '../support/fake-deepseek-wire.js';
 import { AppError, localAdministratorActor } from '../../modules/core/server/index.js';
 import { customerSchema } from '../../modules/sales/shared/index.js';
-import { documentCorrections } from '../../modules/flow/server/index.js';
+import { documentCorrections, FlowService } from '../../modules/flow/server/index.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { correctionFixture } from '../support/receive-fixture.js';
 import { createOrderWorkflowFixture, importer } from '../support/assistant-workflow-fixture.js';
@@ -183,9 +183,9 @@ test('一句话给两种产品安排生产：一条命令（items）一张卡片
     const lines = (plans[0].summary ?? []).map((l) => l.label + '：' + l.value).join('\n');
     assert.match(lines, /新建：生产任务：虚构排产甲 100 只/);
     assert.match(lines, /新建：生产任务：虚构排产乙 200 只/);
-    const before = f.manager.tools.flow.list('task').length;
+    const before = new FlowService(f.manager.tools.store).list('task').length;
     await confirmCard(f, v, 0, superActor(), 's');
-    assert.equal(f.manager.tools.flow.list('task').length, before + 2);
+    assert.equal(new FlowService(f.manager.tools.store).list('task').length, before + 2);
   } finally {
     f.close();
   }

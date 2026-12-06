@@ -154,3 +154,24 @@ test('从收件新建订单：方案里的订单正文按使用方的整理、�
     assert.equal(done.item.status, 'converted');
     assert.deepEqual(readAs(done.item.order, { number: z.string() }).number, 'ZX-虚构-7');
   }));
+
+test('卡片上的收件：按编号读，标题写文件名、发件人或正文开头；改状态的卡片写改成什么，连带改了写状态前后', () =>
+  withStore((store) => {
+    const parts = setup(store),
+      { ctx } = parts;
+    assert.deepEqual(inboxForAssistant.cards.map((c) => c.kind), ['inbox']);
+    const [card] = inboxForAssistant.cards;
+    const added = addText(parts, '虚构客户要五百只纸箱，下周三送到虚构地址，请安排');
+    const row = card.read(ctx, added.id, actor);
+    assert.ok(row);
+    assert.equal(card.title(row), '收件 虚构客户要五百只纸箱，下周三送到虚构地址');
+    assert.equal(card.title({ id: 3, fileName: '虚构.png', text: '虚构' }), '收件 虚构.png');
+    assert.equal(card.describesChanges, true);
+    const plan = tool('inbox.set_status').check({ id: added.id, status: 'ignored', expectedVersion: added.version }).build?.(ctx, actor, 'b');
+    assert.ok(plan);
+    assert.deepEqual(card.detail?.(ctx, plan, row, row), [{ label: '改成', value: '已忽略' }]);
+    assert.deepEqual(card.detail?.(ctx, { ...plan, tool: 'inbox.create_order' }, row, row), []);
+    assert.deepEqual(card.changes?.({ status: 'pending' }, { status: 'converted' }), [{ label: '状态', value: '待处理 → 已处理' }]);
+    assert.deepEqual(card.changes?.({ status: 'pending' }, { status: 'pending' }), []);
+    assert.throws(() => card.read(ctx, added.id + 99, actor), (e: unknown) => e instanceof Error && 'status' in e && e.status === 404);
+  }));

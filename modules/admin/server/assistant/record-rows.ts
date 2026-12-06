@@ -1,16 +1,17 @@
-// 只管：按记录模块读记录（助手的 records.* 用）——取列表 recordRows、按编号取一条 recordRow、记录在页面上的链接 recordLink。
+// 只管：按记录模块读记录（助手的 records.* 用）——取列表 recordRows、按编号取一条 recordRow、记录在页面上的链接 recordLink，
+// 页面报的记录种类换成记录模块 moduleOfPage。
 // 模块名单、中文名和全站记录种类的对照在 modules/admin/shared/record-modules.ts；档案、库存品和单据走数据管理的记录读口
 // （ManagedRecords），单据补好关联的名称，这里再补筛选用的归档标记、关联客户。别的模块的读法经它们交给数据管理的插座取。
 import { z } from 'zod';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { requireSignedIn } from '../../../core/server/index.js';
 import { pageHref } from '../../../core/shared/index.js';
-import { flowDocHref, type FlowDocView, type FlowKind } from '../../../flow/shared/index.js';
+import { flowDocHref, recordKinds, type FlowDocView, type FlowKind } from '../../../flow/shared/index.js';
 import { flowEntityPrefix, type StockItemView } from '../../../operations/shared/index.js';
 import { salesForAdmin } from '../../../sales/server/index.js';
 import { operationsForAdmin } from '../../../operations/server/index.js';
 import { flowForAdmin } from '../../../flow/server/index.js';
-import { recordModules, stockKindOf, type RecordModule } from '../../shared/record-modules.js';
+import { moduleOfRecord, recordModules, stockKindOf, type RecordModule } from '../../shared/record-modules.js';
 import { DataManagementService } from '../data-management-service.js';
 
 export type Module = RecordModule;
@@ -202,6 +203,16 @@ function numberedRows(store: Store, module: Exclude<Module, 'movements'>, archiv
     case 'deliveries':
       return flowRows(store, 'delivery', archived, only);
   }
+}
+/**
+ * 页面报的全站记录种类和编号换成记录模块（页面上正在看的那条记录）：库存品按这一条是原材料还是成品分；
+ * 不认识的种类、已经不在的库存品没有
+ */
+export function moduleOfPage(store: Store, record: string, id: number): Module | undefined {
+  const kind = recordKinds.find((k) => k === record);
+  if (kind !== 'stock_items') return kind && moduleOfRecord(kind);
+  const item = operationsForAdmin.stock(store).items(true, [id])[0];
+  return item && moduleOfRecord(kind, item.kind);
 }
 /** 记录在页面上的链接要用的几项 */
 type Linkable = { id: number | string; archived?: boolean; name?: string; number?: string };

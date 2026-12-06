@@ -12,14 +12,13 @@ import type { ToolContext } from '../server/tools/context.js';
 import { planCardSchema } from '../shared/index.js';
 import { autoConfirmAssistant, ctxOf } from '../../../tests/support/assistant-fixture.js';
 import { superActor } from '../../../tests/support/actor-fixture.js';
+import { FlowService } from '../../flow/server/index.js';
 
 /** 工具上下文：和外壳给的一样，执行函数换成测试给的 */
 function context(f: ReturnType<typeof autoConfirmAssistant>, commit: () => unknown): ToolContext {
   const tools = f.manager.tools;
   return {
     ...ctxOf(f.store),
-    ops: tools.ops,
-    flow: tools.flow,
     tools: {
       read: () => undefined,
       prepare: (tool, raw, who, binding) => tools.prepare(tool, raw, who, binding),
@@ -47,9 +46,9 @@ test('读目标记录：查不到的算没有；库里的单据内容对不上�
     who = localAdministratorActor(superActor());
   try {
     const ctx = context(f, () => undefined);
-    const task = f.manager.tools.flow.save('task', { date: '2026-10-20', productId: businessBase(who, f.store).product({ name: '虚构纸箱' }).id, quantity: '10', unit: '只', orderIds: [], notes: '' }, who);
+    const task = new FlowService(f.manager.tools.store).save('task', { date: '2026-10-20', productId: businessBase(who, f.store).product({ name: '虚构纸箱' }).id, quantity: '10', unit: '只', orderIds: [], notes: '' }, who);
     assert.equal(readTarget(ctx, { module: 'task', id: task.id + 1 }, who), undefined);
-    assert.equal(readTarget(ctx, { module: 'customers', id: 999, assistant: 'customers' }, who), undefined);
+    assert.equal(readTarget(ctx, { module: 'customers', id: 999 }, who), undefined);
     flowChanges(f.store, who).tamper('flow_documents', task.id, '$.quantity', '不是数量');
     assert.throws(() => readTarget(ctx, { module: 'task', id: task.id }, who), StoredDataError);
   } finally {

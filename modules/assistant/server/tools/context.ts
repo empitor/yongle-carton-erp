@@ -1,5 +1,6 @@
-// 只管：助手这边的工具上下文和几种工具写法。上下文是基础 toolKit 的形状（业务库、建助手时给的服务 ToolServices 加上助手自己配的收件箱那两样、外壳）
-// 加上采购库存、单据流转、识别导入三个服务；流程类工具另带这一轮的会话（基础的 ToolConversation）和对话层的部件（own）。
+// 只管：助手这边的工具上下文和几种工具写法。上下文就是基础 toolKit 的形状：业务库、服务（建助手时给的 ToolServices
+// 加上助手自己配的收件箱那两样和查删改影响）、外壳；流程类工具另带这一轮的会话（基础的 ToolConversation），
+// 服务里再加助手自己的部件（改提示词、记忆、会话、备份）。业务模块的服务不放进上下文，各模块的工具按库自己建。
 // 写法（readTool、planTool、toolSpec、workflowTool）是基础的 makers 绑上这两种上下文；另有只有助手用的几个小件（收件箱服务、记录模块）。
 import type { Store } from '../../../core/server/index.js';
 import type { Actor, Deployment, ProblemLog } from '../../../core/server/index.js';
@@ -7,18 +8,19 @@ import type { systemForAssistant } from '../../../system/server/index.js';
 import { toolKit } from '../../../core/server/index.js';
 import type { adminForAssistant } from '../../../admin/server/index.js';
 import type { AiSettingsManager } from '../../../ai/server/index.js';
-import type { OperationsService } from '../../../operations/server/index.js';
-import type { FlowService } from '../../../flow/server/index.js';
 import { ImportManager } from '../../../import/server/index.js';
 import type { importForAssistant } from '../../../import/server/index.js';
 import { InboxService, type inboxForAssistant } from '../../../inbox/server/index.js';
 import type { BotState } from '../../../inbox/shared/index.js';
-import type { ChatServices } from '../chat/run-state.js';
+import type { AssistantPromptEdit } from '../prompt-edit.js';
+import type { AssistantToolRegistry } from '../tool-registry.js';
+import type { AssistantConversations } from '../conversation.js';
+import type { AssistantExtraTools } from '../extra-tools.js';
 
 /** 收件箱的导入记录读法：和页面的路由一样用识别导入的，转订单（AI）的收件也看得到建出的订单 */
 export const inboxRecords = (store: Store) => ImportManager.importRecords(store);
 /**
- * 订单导入和卡片读一条收件时用它建（收件箱的工具在收件箱模块）：带上导入记录读法；
+ * 识别导入的命令读一条收件、转进 AI 导入时用它建（收件箱的工具在收件箱模块）：带上导入记录读法；
  * 账号读法必须给，处理人的编号由 InboxService 换成名字（和 server/app.ts 给收件箱路由的是同一个账号对象）。
  */
 export const inboxService = (store: Store, accounts: ToolServices['accounts']) =>
@@ -69,16 +71,19 @@ type AdminNeeds = Parameters<NonNullable<(typeof adminForAssistant)['tools'][num
  */
 export type ContextServices = ToolServices & Pick<InboxNeeds, 'inbox'> & Pick<AdminNeeds, 'recordContext'>;
 /** 助手这边读、写工具拿到的东西 */
-export type ToolContext = toolKit.ToolContext<ContextServices> & {
-  ops: OperationsService;
-  flow: FlowService;
-  imports: ImportManager;
-};
+export type ToolContext = toolKit.ToolContext<ContextServices>;
 /**
- * 流程类工具拿到的：再加这一轮的会话（基础的 ToolConversation）
- * 和对话层的部件 own（唛头收件箱、提示词、会话、记忆这些还在助手里的执行）。
+ * 助手自己的流程类命令（改提示词、记忆、删聊天记录、马上备份）要的部件：对话层这一轮给（AssistantManager 上的同名成员），
+ * 放进流程类工具拿到的服务的 assistant
  */
-export type WorkflowToolContext = ToolContext & { conversation: toolKit.ToolConversation; own: ChatServices };
+export type AssistantParts = {
+  readonly promptEdit: AssistantPromptEdit;
+  readonly registry: Pick<AssistantToolRegistry, 'memory'>;
+  readonly conversations: AssistantConversations;
+  readonly extras: AssistantExtraTools;
+};
+/** 流程类工具拿到的：服务再加助手自己的部件，外加这一轮的会话（基础的 ToolConversation） */
+export type WorkflowToolContext = toolKit.InConversation<toolKit.ToolContext<ContextServices & { assistant: AssistantParts }>>;
 /** 助手目录里的一条工具、校验过的一次调用（基础的形状绑上助手的两种上下文） */
 export type ToolDefinition = toolKit.ToolDefinition<ToolContext, WorkflowToolContext>;
 export type CheckedCall = toolKit.CheckedCall<ToolContext, WorkflowToolContext>;

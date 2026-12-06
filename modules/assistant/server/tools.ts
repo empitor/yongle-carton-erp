@@ -3,21 +3,17 @@
 import type { Store } from '../../core/server/index.js';
 import type { Actor } from '../../core/server/index.js';
 import { requirePermission } from '../../core/server/index.js';
-import { OperationsService } from '../../operations/server/index.js';
-import { FlowService } from '../../flow/server/index.js';
 import { AppError } from '../../core/server/index.js';
 import { financeOnlyAccount } from '../../core/shared/index.js';
 import { financeOnlyToolAllowed } from './tool-registry.js';
 import { localOnlyMessage, localOnlyPlan } from './plan-rules.js';
 import { planStamp } from './card-stamp.js';
-import { inboxRecords, type ContextServices, type ToolContext, type ToolServices, type CheckedCall, type WorkflowToolContext } from './tools/context.js';
+import { inboxRecords, type AssistantParts, type ContextServices, type ToolContext, type ToolServices, type CheckedCall, type WorkflowToolContext } from './tools/context.js';
 import { adminForAssistant } from '../../admin/server/index.js';
 import { overviewForAssistant } from '../../overview/server/index.js';
-import type { ChatServices } from './chat/run-state.js';
 import { requireSignedIn } from '../../core/server/index.js';
 import type { Module } from './tools/context.js';
 import { moduleOfPageRecord, snapshotForModel } from './tools/page-record.js';
-import type { recordKinds } from '../../flow/shared/index.js';
 import type { PageSnapshot } from '../shared/index.js';
 import { recordCard, withCard } from './tools/card-summary.js';
 import { toolDefinitions } from './tool-catalog.js';
@@ -32,8 +28,6 @@ type Who = Actor | null | undefined;
 type PrepareContext = { proxy?: boolean };
 
 export class AssistantTools {
-  readonly ops: OperationsService;
-  readonly flow: FlowService;
   /** 工具拿到的服务：建助手时给的，加上这里配的收件箱那两样和数据管理要的查删改影响（tools/context.ts 的 ContextServices） */
   readonly services: ContextServices;
   /** 各业务域读写函数拿到的东西（tools/context.ts 的 ToolContext） */
@@ -43,8 +37,6 @@ export class AssistantTools {
     readonly store: Store,
     services: ToolServices,
   ) {
-    this.ops = new OperationsService(store);
-    this.flow = new FlowService(store);
     // 收件箱的工具要的（插座 inboxForAssistant）：导入记录读法；从收件新建订单和 records.propose_save 新建订单同一套整理和保存
     // （插座 adminForAssistant 的 newOrder）
     const { newOrder } = adminForAssistant;
@@ -54,18 +46,18 @@ export class AssistantTools {
     };
     // 数据管理的 management.context 要的（插座 adminForAssistant 的 AdminNeeds）：业务总览的查删改影响
     this.services = { ...services, inbox, recordContext: overviewForAssistant.recordContext };
-    this.ctx = { store, ops: this.ops, flow: this.flow, imports: services.imports, services: this.services, tools: this };
+    this.ctx = { store, services: this.services, tools: this };
   }
   /** 流程类卡片写“动的是哪条、每行多少、库存怎么变”，和业务类卡片同一份写法（tools/card-summary.ts 的 recordCard） */
   recordCard(module: string, id: number, actor: Actor, rehearsal?: () => unknown) {
     return recordCard(this.ctx, module, id, actor, rehearsal);
   }
   /**
-   * 流程类工具拿到的上下文：读写工具的那份加上这一轮的会话，和对话层的部件 own（tools/context.ts 的 WorkflowToolContext）；
-   * onUsage：这一轮记模型用量的（对话里才给），放进 services 交给识别导入的命令
+   * 流程类工具拿到的上下文：读写工具的那份加上这一轮的会话，服务里再放上助手自己的部件 assistant（对话层给，
+   * tools/context.ts 的 WorkflowToolContext）；onUsage：这一轮记模型用量的（对话里才给），放进 services 交给识别导入的命令
    */
-  inConversation(own: ChatServices, conversation: toolKit.ToolConversation, onUsage?: ToolServices['onUsage']): WorkflowToolContext {
-    return { ...this.ctx, ...(onUsage ? { services: { ...this.ctx.services, onUsage } } : {}), conversation, own };
+  inConversation(assistant: AssistantParts, conversation: toolKit.ToolConversation, onUsage?: ToolServices['onUsage']): WorkflowToolContext {
+    return { ...this.ctx, services: { ...this.ctx.services, ...(onUsage ? { onUsage } : {}), assistant }, conversation };
   }
   /** 流程类卡片人点确认后的执行（工具定义上的 confirmed）；没有的是 undefined */
   confirmed(tool: string) {
@@ -87,7 +79,7 @@ export class AssistantTools {
    * 页面上正在看的那条记录（页面报全站记录种类和编号）：换成助手模块（tools/page-record.ts 的 moduleOfPageRecord）后按 records.get 读，
    * 预读进聊天的上下文。
    */
-  pageRecord(record: (typeof recordKinds)[number], id: number, who: Who): unknown {
+  pageRecord(record: string, id: number, who: Who): unknown {
     return this.read('records.get', { module: moduleOfPageRecord(this.ctx, record, id), id }, who);
   }
   /** 交给模型的页面快照（这一轮带来的、page.observe 看到的）：当前记录的种类换成助手模块名（tools/page-record.ts） */

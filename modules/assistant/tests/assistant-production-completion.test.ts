@@ -15,11 +15,13 @@ import { asList, field } from '../server/chat/result-fields.js';
 import type { AssistantManager } from '../server/manager.js';
 import { actor, superActor } from '../../../tests/support/actor-fixture.js';
 import { movementRows } from '../../operations/tests/stock-changes-fixture.js';
+import { FlowService } from '../../flow/server/index.js';
+import { OperationsService } from '../../operations/server/index.js';
 const request = (name: string, args: Record<string, unknown>) => ({ message: '', toolCalls: [{ name, args }] });
 /** 用户说了的完工事实：完工日期和每个任务的实际良品、废品（全部做完、100%良品）。助手登记完工这两项必填。 */
 const completionFacts = (f: { manager: AssistantManager }) => ({
   date: today(),
-  quantities: f.manager.tools.flow.list('task').map((t) => ({ taskId: t.id, goodQuantity: t.quantity, scrapQuantity: '0' })),
+  quantities: new FlowService(f.manager.tools.store).list('task').map((t) => ({ taskId: t.id, goodQuantity: t.quantity, scrapQuantity: '0' })),
 });
 /**
  * 一张六个型号的订单（共 1093 只），548 张共用原料已经到货入库，六个生产任务已安排。完工各用例自己登记。
@@ -28,7 +30,8 @@ const completionFacts = (f: { manager: AssistantManager }) => ({
 function setup() {
   const f = autoConfirmAssistant(),
     who = localAdministratorActor(superActor()),
-    { ops, flow } = f.manager.tools,
+    ops = new OperationsService(f.store),
+    flow = new FlowService(f.store),
     t = f.manager.create(who),
     base = businessBase(who, f.store);
   const customer = base.customer({ name: '虚构全链客户' });
@@ -66,7 +69,7 @@ test('所有生产任务100%良品，整批547张共享领料完工入库，自�
       { message: '已核验完工' },
     );
     const result = await f.send('今天所有生产任务全部做完，100%良品，领用547张原料并完工入库');
-    const productions = f.manager.tools.flow.list('production');
+    const productions = new FlowService(f.manager.tools.store).list('production');
     assert.equal(productions.length, 6, result.messages.at(-1)?.text);
     assert(
       productions.every(
@@ -83,18 +86,18 @@ test('所有生产任务100%良品，整批547张共享领料完工入库，自�
       productions.reduce((n, p) => n + Number(p.goodQuantity), 0),
       1093,
     );
-    assert.equal(f.manager.tools.ops.items().filter((i) => i.kind === 'finished').length, 6);
+    assert.equal(new OperationsService(f.manager.tools.store).items().filter((i) => i.kind === 'finished').length, 6);
     // 同一张卡片再确认一次：原样返回上次的结果，不重复登记
     const executed = f.store.db.prepare('SELECT id FROM assistant_previews WHERE result IS NOT NULL ORDER BY rowid DESC LIMIT 1').get();
     assert.ok(executed, '有执行过的卡片');
     const preview = String(executed.id);
     f.manager.execute(preview, { acknowledged: true }, f.who, 'real-session');
-    assert.equal(f.manager.tools.flow.list('production').length, 6);
+    assert.equal(new FlowService(f.manager.tools.store).list('production').length, 6);
     assert.equal(
-      f.manager.tools.ops
+      new OperationsService(f.manager.tools.store)
         .items()
         .filter((i) => i.kind === 'raw')
-        .reduce((n, i) => n + f.manager.tools.ops.balance(i.id), 0),
+        .reduce((n, i) => n + new OperationsService(f.manager.tools.store).balance(i.id), 0),
       1000,
     );
   } finally {
@@ -120,12 +123,12 @@ test('助手登记完工不传完工日期或实际产量就拒绝，不按今�
       () => prepare({ ...base, ...facts, quantities: facts.quantities.slice(0, 1) }),
       /缺少实际良品和废品数量/,
     );
-    assert.equal(f.manager.tools.flow.list('production').length, 0);
+    assert.equal(new FlowService(f.manager.tools.store).list('production').length, 0);
     const plan = prepare({ ...base, ...facts });
     const saved = completed.parse(f.manager.tools.commit(plan, f.who, 'real-session'));
     assert.equal(saved.results.length, 6);
-    assert.equal(f.manager.tools.flow.list('production').length, 6);
-    assert(f.manager.tools.flow.list('production').every((p) => p.date === facts.date));
+    assert.equal(new FlowService(f.manager.tools.store).list('production').length, 6);
+    assert(new FlowService(f.manager.tools.store).list('production').every((p) => p.date === facts.date));
   } finally {
     f.close();
   }
@@ -134,7 +137,7 @@ test('助手登记完工不传完工日期或实际产量就拒绝，不按今�
 test('完工良品率与实际良品/废品数量不一致时整批拒绝且不写库存', () => {
   const f = setup();
   try {
-    const tasks = f.manager.tools.flow.list('task');
+    const tasks = new FlowService(f.manager.tools.store).list('task');
     assert.throws(
       () =>
         f.manager.tools.prepare(
@@ -156,7 +159,7 @@ test('完工良品率与实际良品/废品数量不一致时整批拒绝且不�
         ),
       /良品率与实际良品/,
     );
-    assert.equal(f.manager.tools.flow.list('production').length, 0);
+    assert.equal(new FlowService(f.manager.tools.store).list('production').length, 0);
   } finally {
     f.close();
   }
@@ -176,9 +179,9 @@ test('无效完工分配、库存不足整批不写，成品入这个产品唯�
       () => f.manager.tools.prepare('flow.propose_production_completion', args, actor, 'ordinary'),
       /库存不足/,
     );
-    assert.equal(f.manager.tools.flow.list('production').length, 0);
-    assert.equal(f.manager.tools.ops.items().filter((i) => i.kind === 'finished').length, 0);
-    const task = f.manager.tools.flow.list('task')[0];
+    assert.equal(new FlowService(f.manager.tools.store).list('production').length, 0);
+    assert.equal(new OperationsService(f.manager.tools.store).items().filter((i) => i.kind === 'finished').length, 0);
+    const task = new FlowService(f.manager.tools.store).list('task')[0];
     const first = f.base.finished({ id: Number(task.productId) }, { name: '虚构待选成品A', unit: task.unit });
     const valid = { ...args, materials: [{ unit: '张', issued: '547' }] };
     // 入哪个成品库存由产品决定，工具参数里没有“指定成品库存”这一项
@@ -202,12 +205,12 @@ test('无效完工分配、库存不足整批不写，成品入这个产品唯�
       /分配必须完整/,
     );
     assert.equal(
-      f.manager.tools.ops.items().filter((i) => i.kind === 'finished').length,
+      new OperationsService(f.manager.tools.store).items().filter((i) => i.kind === 'finished').length,
       1,
       '失败预检不能留下后续档案',
     );
     const plan = f.manager.tools.prepare('flow.propose_production_completion', valid, actor, 'ordinary');
-    assert.equal(f.manager.tools.flow.list('production').length, 0);
+    assert.equal(new FlowService(f.manager.tools.store).list('production').length, 0);
     const saved = completed.parse(f.manager.tools.commit(plan, actor, 'ordinary'));
     assert.equal(saved.results.length, 6);
     assert.equal(saved.results.find((r) => r.taskId === task.id)?.finishedStockId, first.id, '这个产品的那一个成品库存');
@@ -234,7 +237,7 @@ test('助手登记完工可以只登记、稍后核对入库：和直接入库�
     const plan = f.manager.tools.prepare('flow.propose_production_completion', args, actor, 'ordinary');
     assert.match(plan.label, /^登记完工（待核对入库）：6 张完工单(：|$)/);
     assert.equal(field(plan.args.input, 'pending'), true);
-    assert.equal(f.manager.tools.flow.list('production').length, 0, '预检不写');
+    assert.equal(new FlowService(f.manager.tools.store).list('production').length, 0, '预检不写');
     // 同一组参数直接入库的预检（只预检不写）
     const direct = f.manager.tools.prepare(
       'flow.propose_production_completion',
@@ -245,7 +248,7 @@ test('助手登记完工可以只登记、稍后核对入库：和直接入库�
     const saved = completed.parse(f.manager.tools.commit(plan, actor, 'ordinary'));
     assert.equal(saved.pending, true);
     assert.equal(saved.results.length, 6);
-    const drafts = f.manager.tools.flow.list('production');
+    const drafts = new FlowService(f.manager.tools.store).list('production');
     assert.equal(drafts.length, 6);
     assert.ok(drafts.every((d) => d.status === 'draft'));
     assert.equal(count(), movements, '只登记不动库存');
@@ -272,7 +275,7 @@ test('助手登记完工可以只登记、稍后核对入库：和直接入库�
       const confirm = f.manager.tools.prepare('flow.propose_confirmation', { id: d.id }, actor, 'ordinary');
       f.manager.tools.commit(confirm, actor, 'ordinary');
     }
-    assert.ok(f.manager.tools.flow.list('production').every((d) => d.status === 'confirmed'));
+    assert.ok(new FlowService(f.manager.tools.store).list('production').every((d) => d.status === 'confirmed'));
     assert.ok(count() > movements);
   } finally {
     f.close();

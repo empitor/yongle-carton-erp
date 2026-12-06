@@ -2,20 +2,16 @@
 // 每张卡片固定两样：动的是哪条（模块叫法加单号或名称，订单带客户名；标题里也带上），
 // 和这一步会发生什么（修改类逐个列出变了的字段；动库存的写明每行品名数量和库存从多少变成多少；归档恢复写成一句）。
 // 改后的样子、库存怎么变，都在回滚点里按确认时同一个执行函数试一遍再读出来，不另算一套。
-// 动的是哪几条在 card-targets.ts，每一行怎么写在 card-lines.ts。
+// 动的是哪几条在 card-targets.ts；每种记录的读法、标题、每行、人能改的字段由它的主人交（card-kinds.ts 拼的目录）。
 import type { Actor } from '../../../core/server/index.js';
 import { overviewForAssistant as overviewSocket } from '../../../overview/server/index.js';
-import { arrivalSchema, deliverySchema, productionSchema, taskSchema } from '../../../flow/shared/index.js';
-import { flowForAssistant } from '../../../flow/server/index.js';
-import { customerSchema, orderSchema, productSchema, salesForAssistant } from '../../../sales/shared/index.js';
 import { overviewForAssistant } from '../../../overview/shared/index.js';
-import { purchaseSchema, stockItemSchema, supplierSchema } from '../../../operations/shared/index.js';
 import { isRecord } from '../../../core/shared/index.js';
 import { planModule, type Obj } from '../plan-rules.js';
 import type { ToolContext } from './context.js';
 import { refuseAsync, rehearseChanges, type Touched } from './card-rehearsal.js';
-import { asTarget, readTarget, targets, type Target } from './card-targets.js';
-import { batchLines, briefOf, documentLines, flowKindOf, newTitle, recordTitle, stockLines, type Line } from './card-lines.js';
+import { readTarget, targets, type Target } from './card-targets.js';
+import { briefOf, cardKind, countsQuantities, newTitle, quantityLines, recordLines, recordTitle, type Line } from './card-kinds.js';
 import { asList, field } from '../chat/result-fields.js';
 import type { toolKit } from '../../../core/server/index.js';
 type ToolPlan = toolKit.ToolPlan;
@@ -27,22 +23,10 @@ type Tried = { after: (Obj | undefined)[]; changes: (Touched & { after: Obj | un
 /** 顺带动到的记录，带上改前的样子（新建的没有改前，删掉的没有改后） */
 type Other = Touched & { before: Obj | undefined; after: Obj | undefined };
 
-/** 这个模块人能改的字段（卡片上一个都不能漏）：它的参数结构里的字段；明细（lines）和完工单的领料（materials）另列 */
-const editableShapes: Record<string, { top: object; lines: object[] }> = {
-  customers: { top: customerSchema.shape, lines: [salesForAssistant.customerSiteInputSchema.shape] },
-  suppliers: { top: supplierSchema.shape, lines: [] },
-  products: { top: productSchema.shape, lines: [] },
-  orders: { top: orderSchema.shape, lines: [orderSchema.shape.lines.element.shape] },
-  purchases: { top: purchaseSchema.shape, lines: [purchaseSchema.shape.lines.element.shape] },
-  stock_items: { top: stockItemSchema.shape, lines: [] },
-  arrival: { top: arrivalSchema.shape, lines: [arrivalSchema.shape.lines.element.shape] },
-  delivery: { top: deliverySchema.shape, lines: [deliverySchema.shape.lines.element.shape] },
-  production: { top: productionSchema.shape, lines: [productionSchema.shape.materials.element.shape] },
-  task: { top: taskSchema.shape, lines: [] },
-};
+/** 这种记录人能改的字段（卡片上一个都不能漏）：它的参数结构里的字段；明细（lines）和完工单的领料（materials）另列 */
 export function editableFields(module: string) {
-  const shapes = Object.hasOwn(editableShapes, module) ? editableShapes[module] : undefined;
-  return { top: new Set(shapes ? Object.keys(shapes.top) : []), lines: new Set(shapes ? shapes.lines.flatMap((s) => Object.keys(s)) : []) };
+  const shapes = cardKind(module)?.editable;
+  return { top: new Set(shapes?.top ?? []), lines: new Set(shapes?.lines ?? []) };
 }
 
 /** 按确认时同一个执行函数在回滚点里试一遍：读出改后的目标记录、顺带动到的记录和库存净变化（card-rehearsal.ts） */
@@ -54,7 +38,7 @@ function rehearse(ctx: ToolContext, plan: ToolPlan, actor: Actor, binding: strin
       refuseAsync(ctx.tools.commit(plan, actor, binding));
       return list.map((t) => readTarget(ctx, t, actor));
     },
-    (t) => readTarget(ctx, asTarget(t), actor),
+    (t) => readTarget(ctx, t, actor),
   );
   return { after: tried.result, changes: tried.changes, moves: tried.stock };
 }
@@ -64,9 +48,9 @@ function rehearse(ctx: ToolContext, plan: ToolPlan, actor: Actor, binding: strin
  * lines 是每行品名数量；给了 rehearsal 就在回滚点里按确认后同一个执行函数试一遍，接上库存从多少变成多少。
  */
 export function recordCard(ctx: ToolContext, module: string, id: number, actor: Actor, rehearsal?: () => unknown) {
-  const row = readTarget(ctx, asTarget({ module, id }), actor);
+  const row = readTarget(ctx, { module, id }, actor);
   const moves = rehearsal ? rehearseChanges(ctx, rehearsal, () => undefined).stock : [];
-  return { title: recordTitle(module, row), lines: [...documentLines(ctx, row), ...stockLines(ctx, moves)] };
+  return { title: recordTitle(module, row), lines: [...recordLines(ctx, module, row), ...quantityLines(ctx, moves)] };
 }
 
 /** 给方案写上卡片内容和带名称的标题。删除（records.delete，卡片按删除预览画）、清空、识别工作区有自己的卡片，不另试一遍 */
@@ -92,13 +76,6 @@ function ownCard(plan: ToolPlan): Line[] | undefined {
 const planAction = (plan: ToolPlan) => field(plan.args, 'action') ?? field(field(plan.args, 'input'), 'action');
 const archivingPlan = (plan: ToolPlan, action: unknown) =>
   plan.tool === 'records.propose_lifecycle' || plan.tool === 'records.propose_batch_lifecycle' || action === 'archive' || action === 'restore';
-/** 收件的状态叫法 */
-const inboxStatusNames: Record<string, string> = { pending: '待处理', converted: '已处理', ignored: '已忽略' };
-const inboxStatusName = (status: unknown) =>
-  (typeof status === 'string' && Object.hasOwn(inboxStatusNames, status) ? inboxStatusNames[status] : undefined) ?? String(status);
-/** 收件连带改了：写状态前后（收件不在修改历史那套叫法里；从收件新建订单时收件跟着标为已处理） */
-const inboxChanges = (before: Obj, after: Obj): Line[] =>
-  before.status === after.status ? [] : [{ label: '状态', value: inboxStatusName(before.status) + ' → ' + inboxStatusName(after.status) }];
 
 /** 改记录、单据、库存的卡片：在回滚点里试一遍，列出目标记录变了什么、顺带动到的记录和库存前后 */
 function changeCard(ctx: ToolContext, plan: ToolPlan, actor: Actor, binding: string): ToolPlan {
@@ -107,7 +84,7 @@ function changeCard(ctx: ToolContext, plan: ToolPlan, actor: Actor, binding: str
   const tried = rehearse(ctx, plan, actor, binding, list);
   const isTarget = (t: Touched) => list.some((x) => x.module === t.module && x.id === t.id);
   // 这一步新建的记录（不管从哪条命令来）：试执行前没有、试执行后有
-  const others: Other[] = tried.changes.filter((c) => !isTarget(c)).map((c) => ({ ...c, before: readTarget(ctx, asTarget(c), actor) }));
+  const others: Other[] = tried.changes.filter((c) => !isTarget(c)).map((c) => ({ ...c, before: readTarget(ctx, c, actor) }));
   const titles = cardTitles(ctx, plan, list, before, others);
   const lines: Line[] = [];
   const action = planAction(plan),
@@ -118,8 +95,7 @@ function changeCard(ctx: ToolContext, plan: ToolPlan, actor: Actor, binding: str
   if (archiving) lines.push(archiveLine(plan, action, titles));
   else lines.push(...targetLines(ctx, plan, { list, before, tried, titles }));
   lines.push(...sideLines(ctx, others, !list.length ? mainModule(plan) : ''));
-  if (plan.tool === 'inbox.set_status') lines.push({ label: '改成', value: inboxStatusName(field(field(plan.args, 'input'), 'status')) });
-  lines.push(...stockLines(ctx, tried.moves));
+  lines.push(...quantityLines(ctx, tried.moves));
   const reason = field(field(plan.args, 'input'), 'reason') ?? field(plan.args, 'reason');
   if (typeof reason === 'string' && reason.trim()) lines.push({ label: '原因', value: reason.trim() });
   const name = titles.length > 1 ? titles[0] + ' 等 ' + titles.length + ' 条' : titles[0];
@@ -143,7 +119,10 @@ function archiveLine(plan: ToolPlan, action: unknown, titles: string[]): Line {
   return { label: archive ? '归档' : '恢复', value: titles.join('、') + (archive ? '（不删除，可以恢复）' : '（恢复后照常使用）') };
 }
 
-/** 目标记录变了什么：改字段的命令按参数结构一个不漏；单据另列每行，订货单另列到货安排和已到 */
+/**
+ * 目标记录变了什么：改字段的命令按参数结构一个不漏；这种记录的主人另写的几行跟在后面
+ * （单据列原单每行或更正前后，订货单列到货安排和已到，收件写改成什么状态）
+ */
 function targetLines(ctx: ToolContext, plan: ToolPlan, card: { list: Target[]; before: (Obj | undefined)[]; tried: Tried; titles: string[] }): Line[] {
   const { list, tried, titles } = card;
   const lines: Line[] = [];
@@ -151,19 +130,17 @@ function targetLines(ctx: ToolContext, plan: ToolPlan, card: { list: Target[]; b
     const before = card.before[i],
       after = tried.after[i];
     if (!before || !after) return;
+    const kind = cardKind(t.module);
     // 改字段的命令按参数结构一个不漏；核对、撤销、取消这类动作只看状态和库存（核对时补上的验收数、尺寸快照不算人改的）
     const editing = plan.tool === 'records.propose_save' || plan.tool === 'management.execute';
     const items = overviewForAssistant.cardChanges(t.module, before, after, historyRefs(ctx.store, [{ before, after }]), editing ? editableFields(t.module) : { top: new Set<string>(), lines: new Set<string>() });
     for (const item of items) lines.push(list.length > 1 ? { label: titles[i] + ' ' + item.label, value: item.value } : item);
     // 目标记录也一样：改了、但一行都列不出来时明说，不出一张空卡片（测试拦着这句，看到就去补叫法）
     // 库存品的余额变化在“库存”那几行里写了
-    const moved = t.module === 'stock_items' && tried.moves.some((m) => m.item === t.id);
-    // 订货单、收件有自己专门的几行（到货安排和已到前后、改成什么状态）
-    const own = t.module === 'order_batch' || t.module === 'inbox';
-    if (!items.length && !moved && !own && stable(before) !== stable(after)) lines.push({ label: titles[i] || '记录', value: UNLISTED });
-    // 更正送货单、完工单逐行写更正前后（取自预览），别的单据列原单每行
-    if (flowKindOf(t.module)) lines.push(...(flowForAssistant.correctionCardLines(plan) ?? documentLines(ctx, before)));
-    if (t.module === 'order_batch') lines.push(...batchLines(plan, before, after));
+    const moved = countsQuantities(t.module) && tried.moves.some((m) => m.item === t.id);
+    // 主人另写的几行已经写清了改了什么（订货单的到货安排和已到前后、收件改成什么状态）
+    if (!items.length && !moved && !kind?.describesChanges && stable(before) !== stable(after)) lines.push({ label: titles[i] || '记录', value: UNLISTED });
+    lines.push(...(kind?.detail?.(ctx, plan, before, after) ?? []));
   });
   return lines;
 }
@@ -186,8 +163,8 @@ function sideLines(ctx: ToolContext, others: Other[], creating: string): Line[] 
 /** 新建的记录：这一步本身新建的列全内容；连带新建的一行摘要（哪种单据、单号、每行品名数量），不逐个字段罗列，免得盖住这一步的重点 */
 function createdLines(ctx: ToolContext, module: string, after: Obj, prefix: string): Line[] {
   if (prefix) {
-    const brief = briefOf(ctx, module, after);
-    return [{ label: prefix + '新建', value: newTitle(ctx, module, after) + (module === 'order_batch' && brief ? '：' + brief : '') }];
+    const brief = briefOf(module, after);
+    return [{ label: prefix + '新建', value: newTitle(ctx, module, after) + (brief ? '：' + brief : '') }];
   }
   // 单号确认建出来才定（试执行拿到的号不占住），内容里也不写
   const { number: _number, ...row } = after;
@@ -197,14 +174,15 @@ function createdLines(ctx: ToolContext, module: string, after: Obj, prefix: stri
 function changedLines(ctx: ToolContext, module: string, before: Obj, after: Obj): Line[] {
   const detached = overviewForAssistant.withRefsDetached(before, after);
   if (detached && stable(detached) === stable(after)) return [];
-  const items =
-    module === 'inbox'
-      ? inboxChanges(before, after)
-      : overviewForAssistant.cardChanges(module, before, after, historyRefs(ctx.store, [{ before, after }]), editableFields(module));
+  // 主人另写了比法的（收件不在修改历史那套叫法里，写状态前后）用它的
+  const changes = cardKind(module)?.changes;
+  const items = changes
+    ? changes(before, after)
+    : overviewForAssistant.cardChanges(module, before, after, historyRefs(ctx.store, [{ before, after }]), editableFields(module));
   const out = items.map((item) => ({ label: '连带：' + recordTitle(module, before) + ' ' + item.label, value: item.value }));
   // 兜底：改了、但修改历史那套写法列不出来的（派生的进度、合计这类），也要说一声动了哪条
   // 库存品的余额变化在“库存”那几行里写了
-  if (!items.length && module !== 'stock_items' && stable(before) !== stable(after))
+  if (!items.length && !countsQuantities(module) && stable(before) !== stable(after))
     out.push({ label: '连带：' + recordTitle(module, before), value: '跟着更新（进度、合计这类由单据算出的内容）' });
   return out;
 }

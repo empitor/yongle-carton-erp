@@ -32,7 +32,7 @@ export const sessionTools = [
     {
       card: (ctx, a) => {
         const { conversation } = ctx;
-        const targets = ctx.own.conversations.deletionTargets(a, conversation.threadId, conversation.check());
+        const targets = ctx.services.assistant.conversations.deletionTargets(a, conversation.threadId, conversation.check());
         return {
           label: '删除聊天记录：' + (targets.threadIds.length ? targets.threadIds.length + ' 个会话' : '') + (targets.includeCurrent ? (targets.threadIds.length ? '，并' : '') + '清空当前会话' : ''),
           summary: [
@@ -43,7 +43,7 @@ export const sessionTools = [
           args: { threadIds: targets.threadIds, includeCurrent: targets.includeCurrent },
         };
       },
-      confirmed: (ctx, stored) => ctx.own.conversations.deleteThreads(stored, ctx.conversation.threadId, ctx.conversation.check()),
+      confirmed: (ctx, stored) => ctx.services.assistant.conversations.deleteThreads(stored, ctx.conversation.threadId, ctx.conversation.check()),
     },
   ),
 ];

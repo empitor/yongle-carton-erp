@@ -11,7 +11,7 @@ import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { editableFields } from '../server/tools/card-summary.js';
 import { InboxService } from '../../inbox/server/index.js';
 import { ImportManager } from '../../import/server/index.js';
-import { OrderBatchService } from '../../operations/server/index.js';
+import { OrderBatchService, OperationsService } from '../../operations/server/index.js';
 import { FlowService } from '../../flow/server/index.js';
 import { autoConfirmAssistant } from '../../../tests/support/assistant-fixture.js';
 import { superActor, noAccounts } from '../../../tests/support/actor-fixture.js';
@@ -36,7 +36,7 @@ function setup() {
   // 采购库存的保存函数没有写返回类型，按用到的几列读出来
   const supplier = (name: string) => saved.parse(base.supplier({ name }));
   const rawItem = (name: string) => saved.parse(base.raw({ name }));
-  const purchase = (fields: Record<string, unknown>) => numbered.parse(tools.ops.savePurchase(fields, who));
+  const purchase = (fields: Record<string, unknown>) => numbered.parse(new OperationsService(tools.store).savePurchase(fields, who));
   return { f, who, tools, prepare, base, customer, product, order, supplier, rawItem, purchase };
 }
 
@@ -179,7 +179,7 @@ test('到货、库存、生产任务、收件的卡片：单据每行、库存�
     const supplierId = supplier('虚构供应商').id,
       raw = rawItem('虚构纸板');
     const save = (quantity: string) =>
-      tools.flow.save('arrival', { date: '2026-10-20', supplierId, reference: '虚构样品', lines: [{ stockId: raw.id, item: { name: raw.name, unit: '张' }, quantity }] }, who);
+      new FlowService(tools.store).save('arrival', { date: '2026-10-20', supplierId, reference: '虚构样品', lines: [{ stockId: raw.id, item: { name: raw.name, unit: '张' }, quantity }] }, who);
     const arrival = save('30'),
       title = '到货单 ' + arrival.number + '（虚构供应商）';
     const confirm = prepare('flow.propose_confirmation', { id: arrival.id });
@@ -220,7 +220,7 @@ test('到货、库存、生产任务、收件的卡片：单据每行、库存�
       '明细：第 1 行（虚构纸板）入库数量：未填写 → 40 张',
       '第 1 行：虚构纸板 50 张',
     ]);
-    const task = tools.flow.save('task', { date: '2026-10-20', productId: product('虚构纸箱甲').id, quantity: '10', unit: '只', orderIds: [], notes: '' }, who);
+    const task = new FlowService(tools.store).save('task', { date: '2026-10-20', productId: product('虚构纸箱甲').id, quantity: '10', unit: '只', orderIds: [], notes: '' }, who);
     assert.deepEqual(shown(prepare('flow.schedule', { id: task.id, expectedVersion: task.version, plannedDate: '2026-11-02', requestId: randomUUID() })), [
       '调整计划日期：生产任务 ' + task.number,
       '记录：生产任务 ' + task.number,
@@ -252,7 +252,7 @@ test('送货出库、更正送货单、换订单、订单换客户：连带改�
       ca = customer('虚构客户甲'),
       oa = order(ca.id, p.id);
     const stock = base.finished(p, { name: '虚构纸箱甲成品' }, { quantity: '500', date: '2026-10-20', notes: '虚构入库' });
-    const draft = tools.flow.save('delivery', { date: today(), customerId: ca.id, lines: [{ orderId: oa.id, orderLineId: oa.lines[0].id, stockId: stock.id, quantity: '10' }] }, who);
+    const draft = new FlowService(tools.store).save('delivery', { date: today(), customerId: ca.id, lines: [{ orderId: oa.id, orderLineId: oa.lines[0].id, stockId: stock.id, quantity: '10' }] }, who);
     const title = '送货单 ' + draft.number + '（虚构客户甲）',
       orderTitle = '订单 ' + oa.number + '（虚构客户甲）';
     const ship = () => new FlowService(f.store).shipDelivery(draft.id, draft.version, who);
@@ -267,7 +267,7 @@ test('送货出库、更正送货单、换订单、订单换客户：连带改�
       '库存：虚构纸箱甲：500 只 → 490 只（减 10 只）',
     ]);
     tools.commit(confirm, who, 'card');
-    const d = tools.flow.get(draft.id);
+    const d = new FlowService(tools.store).get(draft.id);
     const correct = (line: Record<string, unknown>) => shown(prepare('delivery.correct', { id: d.id, expectedVersion: d.version, reason: '虚构点错', lines: [line] }));
     assert.deepEqual(correct({ index: 0, quantity: '30' }), [
       '更正送货单：' + title,
@@ -305,11 +305,11 @@ test('送货出库、更正送货单、换订单、订单换客户：连带改�
       '连带：' + title + ' 客户：虚构客户甲 → 虚构客户乙',
       '原因：虚构维护',
     ]);
-    const shipped = tools.flow.get(draft.id, 'delivery');
+    const shipped = new FlowService(tools.store).get(draft.id, 'delivery');
     const receiving = (x: typeof shipped) => [x.siteId, x.siteName, x.address, x.contact, x.phone];
     assert.notEqual(shipped.siteId, null, '换客户之前这张已出库送货单挂着厂区');
     tools.commit(changeCustomer, who, 'card');
-    const moved = tools.flow.get(draft.id, 'delivery');
+    const moved = new FlowService(tools.store).get(draft.id, 'delivery');
     assert.equal(moved.customerId, patch.customerId);
     assert.deepEqual(receiving(moved), [null, ...receiving(shipped).slice(1)]);
     assert.equal(shipped.siteName, '默认厂区');
@@ -366,7 +366,7 @@ test('采购退货和撤销退货：卡片逐字不变', () => {
   const { f, who, tools, prepare, supplier, rawItem } = setup();
   try {
     const raw = rawItem('虚构退货纸板');
-    const arrival = tools.flow.save('arrival', { date: '2026-10-20', supplierId: supplier('虚构退货供应商').id, reference: '虚构退货', lines: [{ stockId: raw.id, item: { name: raw.name, unit: '张' }, quantity: '30' }] }, who);
+    const arrival = new FlowService(tools.store).save('arrival', { date: '2026-10-20', supplierId: supplier('虚构退货供应商').id, reference: '虚构退货', lines: [{ stockId: raw.id, item: { name: raw.name, unit: '张' }, quantity: '30' }] }, who);
     tools.commit(prepare('flow.propose_confirmation', { id: arrival.id }), who, 'card');
     const create = prepare('purchase_return.create', { arrivalId: arrival.id, date: '2026-10-22', reason: '虚构退货原因', lines: [{ lineIndex: 0, quantity: '5' }] });
     const title = '到货单 ' + arrival.number + '（虚构退货供应商）';

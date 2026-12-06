@@ -83,7 +83,7 @@ async function aiStatus(ctx: ToolContext, v: z.output<typeof aiStatusSchema>, wh
       ? await balanceText(ai)
       : '没有密钥，查不了余额';
   const s = ai.view();
-  const failures = ctx.imports.failures(v.workspaceId, v.offset);
+  const failures = ctx.services.imports.failures(v.workspaceId, v.offset);
   return {
     模型: s.model,
     密钥: s.hasKey ? '已保存' + (s.keySavedAt ? '（' + s.keySavedAt + ' 保存）' : '') : '还没保存',

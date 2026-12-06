@@ -16,6 +16,7 @@ import { purchaseReturnRows } from '../../modules/flow/tests/flow-changes-fixtur
 import type { Actor } from '../../modules/core/server/index.js';
 import { actor, superActor } from '../support/actor-fixture.js';
 import { readAs } from '../support/read-result.js';
+import { FlowService } from '../../modules/flow/server/index.js';
 
 const field = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined);
 const asList = (value: unknown) => (Array.isArray(value) ? value : undefined);
@@ -35,7 +36,7 @@ test('核对到货、完工、送货，冲销送货，删除空档案：点了�
   try {
     const base = businessBase(actor, f.store),
       { ops } = base,
-      flow = f.manager.tools.flow,
+      flow = new FlowService(f.manager.tools.store),
       supplier = base.supplier({ name: '虚构供应商' }),
       product = base.product({ name: '虚构纸箱' }),
       customer = base.customer({ name: '虚构客户' }),
@@ -141,7 +142,7 @@ test('采购退货：查可退数量；退货和撤销退货只出卡片，和�
   try {
     const base = businessBase(actor, f.store),
       { ops } = base,
-      flow = f.manager.tools.flow,
+      flow = new FlowService(f.manager.tools.store),
       supplier = base.supplier({ name: '虚构退货纸板厂' }),
       raw = base.raw({ name: '虚构退货纸板' });
     const purchase = ops.savePurchase(

@@ -12,7 +12,7 @@ import { deliveryForExport } from './delivery/line-facts.js';
 import { arrivalSourceFile, arrivalSources, arrivalSourceStates, insertSource, updateSourceDocument } from './documents/sources.js';
 import { hasConfirmedReturn, readReturnLines, returnRows } from './documents/read-returns.js';
 import {
-  arrivalHeads, documentsByPartyName, documentVersions, pendingCompletionVersions, referencingDocuments, sourceFileNames,
+  arrivalHeads, documentsByPartyName, documentVersions, referencingDocuments, sourceFileNames,
 } from './documents/document-lookups.js';
 import { orderDocuments } from './documents/order-documents.js';
 import { correctDocument, planCorrection } from './correction/correction.js';
@@ -28,7 +28,7 @@ import type { FlowForAdmin } from './sockets/flow-for-admin.js';
 export const flowReads = {
   returnRows, hasConfirmedReturn, readReturnLines, documentHeads, documentTexts, reversedArrivalLinks, documentsByIds,
   confirmedFacts, countConfirmed, parentLinks, relatedDocumentIds, arrivalSources, arrivalSourceStates, arrivalSourceFile, deliveryForExport,
-  arrivalHeads, documentVersions, pendingCompletionVersions, referencingDocuments, sourceFileNames, inventoryConsistency,
+  arrivalHeads, documentVersions, referencingDocuments, sourceFileNames, inventoryConsistency,
   documentsByPartyName,
   orderDocuments, changedDocuments,
 };
@@ -36,7 +36,7 @@ export const flowReads = {
 export const flowSources = { insertSource, updateSourceDocument };
 export const documentCorrections = { planCorrection, correctDocument, updateDocumentInfo };
 export const flowActions = { ProductionCompletion, PurchaseReturns };
-/** 给助手用的（插座 sockets/flow-for-assistant.ts）：单据流转的 18 条工具、更正卡片的几行、还没核对的单据、库存一致性核对 */
+/** 给助手用的（插座 sockets/flow-for-assistant.ts）：单据流转的 18 条工具、卡片上的单据、全部单据的版本号、还没核对的单据、库存一致性核对 */
 export const flowForAssistant: FlowForAssistant = forAssistant;
 /** 交给数据管理服务端的（插座 sockets/flow-for-admin.ts）：助手的 records.* 读、存单据，按状态筛单据 */
 export const flowForAdmin: FlowForAdmin = forAdmin;

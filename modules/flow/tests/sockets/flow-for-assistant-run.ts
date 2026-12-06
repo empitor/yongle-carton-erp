@@ -7,7 +7,8 @@ const unused = () => {
   throw new Error('单据流转的工具不该回外壳调用');
 };
 const shell: toolKit.ToolShell = { read: unused, prepare: unused, commit: unused, recordCard: unused };
-const contextOf = (store: Store) => ({ store, services: {}, tools: shell });
+/** 单据流转的工具、卡片拿到的上下文：业务库，没有服务，外壳一调就报错 */
+export const contextOf = (store: Store) => ({ store, services: {}, tools: shell });
 
 /** 按名字找交给助手的单据流转工具，找不到报错 */
 export function flowTool(name: string) {

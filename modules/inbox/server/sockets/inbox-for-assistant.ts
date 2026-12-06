@@ -1,5 +1,5 @@
 /**
- * 插座 inboxForAssistant：收件箱交给助手的。助手拿 tools 拼工具目录。
+ * 插座 inboxForAssistant：收件箱交给助手的。助手拿 tools 拼工具目录，cards 写确认卡片上的收件。
  * 收件箱只用基础：账号的读法、导入记录的读法、从收件新建订单都由助手拼目录时给（InboxToolNeeds），
  * 和页面的路由给的是同一种东西（router.ts 的 records、accounts、orders 也用这里的形状）。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/inbox/tests/sockets/。
@@ -45,4 +45,6 @@ export type InboxForAssistant = {
    * inbox.add 是流程类，出确认卡片，人点确认后按卡片存的参数执行（会话附件经这一轮会话的 open 读）
    */
   tools: readonly toolKit.ToolDefinition<InboxToolContext>[];
+  /** 确认卡片上的收件（inbox） */
+  cards: readonly toolKit.RecordCardKind<InboxToolContext>[];
 };

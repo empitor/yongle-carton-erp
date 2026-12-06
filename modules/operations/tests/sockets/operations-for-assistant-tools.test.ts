@@ -9,12 +9,14 @@ import { operationsForAssistant } from '../../server/index.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
 import { businessBase } from '../../../../tests/support/business-base-fixture.js';
 import { readAs } from '../../../../tests/support/read-result.js';
-import { batchTool, planBatch, readBatch } from './operations-for-assistant-run.js';
+import { batchTool, cardOf, contextOf, planBatch, readBatch } from './operations-for-assistant-run.js';
 
 const names = [
   'order_batch.draft', 'order_batch.list', 'order_batch.get', 'order_batch.schedule', 'order_batch.receive', 'inventory.propose_movement',
 ];
 const rows = z.array(z.looseObject({ row: z.number() }));
+/** 库存品的版本号带结余 */
+const balances = z.array(z.looseObject({ id: z.number(), balance: z.number() }));
 
 /** 一家供应商、一种纸板、一张已订货 1000 张的采购单（还没有订货单） */
 function fixture() {
@@ -79,10 +81,10 @@ test('登记到货：按订货单版本出方案、执行后入库；查得到�
     planBatch(f.store, actor, 'order_batch.schedule', {
       id: batch.id, expectedVersion: batch.version, schedule: [{ row: 1, quantity: '600', dueDate: '2026-11-20' }],
     }).commit();
-    const card = readAs(operationsForAssistant.orderBatchRow(f.store, batch.id), { rows: z.array(z.looseObject({ key: z.string(), schedule: z.array(z.looseObject({ dueDate: z.string().nullable() })) })) });
+    const card = readAs(cardOf('order_batch').read(contextOf(f.store), batch.id, actor), { rows: z.array(z.looseObject({ key: z.string(), schedule: z.array(z.looseObject({ dueDate: z.string().nullable() })) })) });
     assert.ok(card.rows[0].schedule.some((s) => s.dueDate === '2026-11-20'), '改的到货安排读得到');
     assert.ok(card.rows[0].key.length > 1, '卡片比前后要行键');
-    assert.throws(() => operationsForAssistant.orderBatchRow(f.store, batch.id + 99), (e: unknown) => (e as { status?: number }).status === 404);
+    assert.throws(() => cardOf('order_batch').read(contextOf(f.store), batch.id + 99, actor), (e: unknown) => e instanceof Error && 'status' in e && e.status === 404);
   } finally {
     f.store.close();
   }
@@ -91,7 +93,7 @@ test('登记到货：按订货单版本出方案、执行后入库；查得到�
 test('盘点和手工出入库：出方案时试一遍、库里不变，执行后记一笔；多给的键、没有的库存品被拒', () => {
   const f = fixture();
   try {
-    const balance = () => operationsForAssistant.stockVersions(f.store).find((s) => s.id === f.item.id)?.balance ?? 0;
+    const balance = () => balances.parse(cardOf('stock_items').versions?.(f.store)).find((s) => s.id === f.item.id)?.balance ?? 0;
     const args = { id: f.item.id, action: 'in', quantity: '5', date: '2026-10-21', notes: '虚构补入' };
     assert.throws(() => batchTool('inventory.propose_movement').check({ ...args, 虚构多余: 1 }), '多给的键');
     const before = balance();

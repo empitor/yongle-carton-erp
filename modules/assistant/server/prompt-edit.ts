@@ -35,7 +35,7 @@ export const promptTools = [
     },
     {
       card: (ctx, a) => {
-        const edit = ctx.own.promptEdit;
+        const edit = ctx.services.assistant.promptEdit;
         const change = edit.propose(a, ctx.conversation.check());
         return {
           label: '修改提示词：' + edit.moduleName(change.module) + ' → ' + change.presetName + ' → ' + change.entryName,
@@ -47,7 +47,7 @@ export const promptTools = [
           args: change,
         };
       },
-      confirmed: (ctx, stored) => ctx.own.promptEdit.save(stored, ctx.conversation.check()),
+      confirmed: (ctx, stored) => ctx.services.assistant.promptEdit.save(stored, ctx.conversation.check()),
     },
   ),
 ];

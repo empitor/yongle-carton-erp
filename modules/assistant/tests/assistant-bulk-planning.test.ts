@@ -12,6 +12,8 @@ import type { ToolContext } from '../server/tools/context.js';
 import { readAs } from '../../../tests/support/read-result.js';
 import { readsOf } from '../../../tests/support/sql-reads.js';
 import { quantityString } from '../../core/shared/index.js';
+import { OperationsService } from '../../operations/server/index.js';
+import { FlowService } from '../../flow/server/index.js';
 
 /** 试算结果里的行（各命令的键不同，按名字取） */
 const rows = z.array(z.looseObject({}));
@@ -115,7 +117,7 @@ test('delivery.plan 按主键批量读：不全量加载订单和库存品再筛
     const otherStock = f.base.finished(other, { name: '虚构无关纸箱' });
     const expectedByOrders = tools.read('delivery.plan', { orderIds: [f.oa.id, f.ob.id, f.oc.id] }, actor);
     const expectedByStock = tools.read('delivery.plan', { stockIds: [f.stock.id] }, actor);
-    const views = tools.ops.views,
+    const views = new OperationsService(tools.store).views,
       items = views.items.bind(views);
     const seenItems: number[][] = [];
     damageOrderCost(fx.store, unrelated.id);
@@ -147,8 +149,8 @@ test('production.plan 按编号批量读：只读这些订单产品的成品库�
         otherStock = f.base.finished(other, { name: '虚构无关纸箱' }, { quantity: '50', date: '2026-11-05' });
       f.base.order(f.base.customer({ name: '虚构无关客户' }), [f.base.line(other, 1)]);
       // 内托已有一张在做的任务；乙的外箱有 100 只排在待送货单上
-      tools.flow.save('task', { date: '2026-11-06', productId: f.tray.id, quantity: '50', unit: '只', orderIds: [f.oc.id] }, actor);
-      tools.flow.save(
+      new FlowService(tools.store).save('task', { date: '2026-11-06', productId: f.tray.id, quantity: '50', unit: '只', orderIds: [f.oc.id] }, actor);
+      new FlowService(tools.store).save(
         'delivery',
         { date: '2026-11-10', plannedDate: '2026-11-10', customerId: f.b.id, address: '虚构路2号', contact: '', phone: '', notes: '',
           lines: [{ orderId: f.ob.id, orderLineId: f.ob.lines[0].id, stockId: f.stock.id, quantity: '100', notes: '' }] },
@@ -158,14 +160,14 @@ test('production.plan 按编号批量读：只读这些订单产品的成品库�
         ids = [f.oa.id, f.ob.id, f.oc.id, ...more];
       // 全量算的：全部生产任务、送货单按单上记的订单分，全部库存品
       const orders = trackOrders(fx.store, sales(fx.store).ordersByIds(ids)),
-        allTasks = tools.flow.list('task', true),
-        allDeliveries = tools.flow.list('delivery', true),
+        allTasks = new FlowService(tools.store).list('task', true),
+        allDeliveries = new FlowService(tools.store).list('delivery', true),
         related = orders.map((o) => ({
           tasks: allTasks.filter((t) => t.orderIds.includes(o.id)),
           deliveries: allDeliveries.filter((d) => d.lines.some((l) => l.orderId === o.id)),
         })),
-        expected = flowForAssistant.planProductionForOrders(orders, related, tools.ops.views.items());
-      const views = tools.ops.views,
+        expected = flowForAssistant.planProductionForOrders(orders, related, new OperationsService(tools.store).views.items());
+      const views = new OperationsService(tools.store).views,
         items = views.items.bind(views),
         seenItems: number[][] = [];
       t.mock.method(views, 'items', (include: boolean, only?: Parameters<typeof views.items>[1]) => {
@@ -197,7 +199,7 @@ test('delivery.plan 扣掉已经排在待送货单上的数量，和人工“安
   try {
     const tools = toolsOf(fx.store);
     // 甲的 300 只已经排在一张待送货单上：可用库存剩 200，甲不用再排
-    tools.flow.save(
+    new FlowService(tools.store).save(
       'delivery',
       {
         date: '2026-11-10',

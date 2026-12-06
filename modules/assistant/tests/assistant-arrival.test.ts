@@ -9,6 +9,7 @@ import { autoConfirmAssistant, ctxOf, toolsOf } from '../../../tests/support/ass
 import { orderedPurchase } from '../../../tests/support/receive-fixture.js';
 import { actor, superActor } from '../../../tests/support/actor-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
+import { FlowService } from '../../flow/server/index.js';
 
 test('助手按订货单登记到货：查采购、登记入库、核对到货记录各一步，和页面同一个服务，不另要确认；停用了不能执行，没有权限被拒', async () => {
   const a = autoConfirmAssistant();
@@ -90,7 +91,7 @@ test('助手查到货：到货记录取单据流转服务的同一份数据，�
   const store = new Store(':memory:');
   try {
     const ctx = ctxOf(store),
-      flow = ctx.flow;
+      flow = new FlowService(store);
     assert.deepEqual(ctx.tools.read('arrival.records', {}, actor), {
       records: flow.arrivalRecords({}),
       url: '#warehouse?arrivals=1',

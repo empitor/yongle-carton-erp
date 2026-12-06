@@ -35,15 +35,6 @@ function ctxOf(ai: AiSettingsManager): ToolContext {
     get store() {
       return untouched('ctx.store');
     },
-    get ops() {
-      return untouched('ctx.ops');
-    },
-    get flow() {
-      return untouched('ctx.flow');
-    },
-    get imports() {
-      return untouched('ctx.imports');
-    },
     get tools() {
       return untouched('ctx.tools');
     },

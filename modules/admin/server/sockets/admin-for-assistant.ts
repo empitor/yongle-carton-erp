@@ -1,6 +1,6 @@
 /**
  * 插座 adminForAssistant：数据管理交给助手的。助手拿 tools 拼工具目录（查记录、改记录的 records.* 7 条，
- * 本机数据管理的 management.* 5 条和清空预览 management.reset_preview）；确认卡片、页面上正在看的记录、
+ * 本机数据管理的 management.* 5 条和清空预览 management.reset_preview）；记录模块对照、页面上正在看的记录、
  * 删除方案换“库存怎么处理”、从收件新建订单用另外几样。实现（server/index.ts）标注这个类型；验收测试在 modules/admin/tests/sockets/。
  *
  * Own 是数据管理自己的几样（识别导入总入口 imports，识别工作区的命令和一键清空用；建助手时给的，助手原样转交）：
@@ -35,11 +35,14 @@ export type AdminForAssistant<Own> = {
     recordKindOf: (module: RecordModule) => RecordKind;
     /** 库存品模块是原材料还是成品；别的模块没有 */
     stockKindOf: (module: RecordModule) => StockKind | undefined;
-    /** 全站记录种类（库存品再加种类）对应的记录模块；对不上是 undefined */
-    moduleOfRecord: (record: RecordKind, stockKind?: StockKind) => RecordModule | undefined;
+    /** 页面能报的全站记录种类（页面上正在看的那条记录） */
+    pageKinds: typeof recordKinds;
+    /**
+     * 页面报的全站记录种类和编号换成记录模块：库存品按这一条是原材料还是成品分；
+     * 不认识的种类、已经不在的库存品是 undefined
+     */
+    moduleOfPage: (store: Store, record: string, id: number) => RecordModule | undefined;
   };
-  /** 按编号读一条，和 records.get 读到的同一个样子（archived：含已归档的）；没有是 undefined；要登录 */
-  recordRow: (store: Store, module: RecordModule, actor: Actor, archived: boolean, id: number | string) => unknown;
   /** 记录在页面上的链接：直接打开那一条（已归档的也一样）；供应商页按名称搜 */
   recordLink: (module: RecordModule, row: Linkable) => string;
   /**

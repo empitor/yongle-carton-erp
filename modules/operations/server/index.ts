@@ -19,11 +19,12 @@ import {
 } from './ledger/read-purchases.js';
 import {
   batchMembers, emptyRawIds, finishedIdsOfProducts, movementScope, namedVersions, numberedVersions, referenceSnapshots, stockDigestRows,
-  orderIdsOfProducts, stockVersionForRaw, stockVersions, versionsFor, negativeStock,
+  orderIdsOfProducts, stockVersionForRaw, versionsFor, negativeStock,
 } from './ledger/lookups.js';
 import { stockIdsOfParty } from './ledger/party-links.js';
 import { unreadableRecords } from './stock-views.js';
-import { orderBatchRow, orderBatchTools } from './assistant/order-batch.js';
+import { operationsCards } from './assistant/cards.js';
+import { orderBatchTools } from './assistant/order-batch.js';
 import { stockMovementTools } from './assistant/stock-movement.js';
 import { OperationsService } from './service.js';
 import { stockItemBatches } from './stock/stock-batches.js';
@@ -42,9 +43,9 @@ export const operationsReads = {
   ledgerMismatches, emptyRawIds,
   changedAdjustments,
 };
-/** 给助手用的（插座 sockets/operations-for-assistant.ts）：订货单的 5 条和盘点出入库的工具、卡片读订货单、数据版本、流水范围、体检 */
+/** 给助手用的（插座 sockets/operations-for-assistant.ts）：订货单的 5 条和盘点出入库的工具、卡片上的记录、流水范围、体检；版本号给数据管理 */
 export const operationsForAssistant: OperationsForAssistant = {
-  tools: [...orderBatchTools, ...stockMovementTools], orderBatchRow, movementScope, namedVersions, numberedVersions, stockVersions, unreadableRecords,
+  tools: [...orderBatchTools, ...stockMovementTools], cards: operationsCards, movementScope, namedVersions, numberedVersions, unreadableRecords,
   negativeStock,
 };
 /** 交给数据管理服务端的（插座 sockets/operations-for-admin.ts）：助手的 records.* 读库存品、流水、采购单，存供应商、采购单、库存品 */

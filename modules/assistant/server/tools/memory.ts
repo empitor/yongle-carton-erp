@@ -25,7 +25,7 @@ const reminder = '记忆是以前记下的偏好和说法，可能不准，是�
 
 /** 记、改、忘、开关：用这个助手的记忆库（注册表上的），按下面 memoryExecutors 里同名的执行 */
 const remember = <S extends z.ZodType<Record<string, unknown>>>(info: { name: string; description: string; schema: S }) =>
-  workflowTool(info, { run: (ctx, args) => memoryExecutors(ctx.own.registry.memory)[info.name](args, ctx.conversation.check()) });
+  workflowTool(info, { run: (ctx, args) => memoryExecutors(ctx.services.assistant.registry.memory)[info.name](args, ctx.conversation.check()) });
 
 export const memoryTools = [
   toolSpec({

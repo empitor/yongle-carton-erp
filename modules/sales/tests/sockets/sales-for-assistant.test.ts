@@ -1,5 +1,6 @@
 // 插座 salesForAssistant 的工具（marks.*）：助手拿它们拼工具目录。查产品下的唛头；挂唛头、移除唛头出的卡片写明产品和文件，
-// 人点确认后按卡片存的参数挂上、拿掉，只影响唛头。重写客户产品订单时靠这些测试判断插座有没有接对。内存库、虚构数据。
+// 人点确认后按卡片存的参数挂上、拿掉，只影响唛头；确认卡片上的客户、产品、订单（cards）；没定客户的产品（unassignedProducts）。
+// 重写客户产品订单时靠这些测试判断插座有没有接对。内存库、虚构数据。
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
@@ -114,4 +115,44 @@ test('unassignedProducts：没定客户、没归档的产品，下过单的客�
     assert.equal(all.total, 2);
     assert.deepEqual(all.shown.map((p) => [p.id, p.orderedCustomers.length]), [[shared.id, 2], [lone.id, 0]]);
     assert.deepEqual(salesForAssistant.unassignedProducts(store, 1).shown.map((p) => p.name), ['虚构共用箱']);
+  }));
+
+/** 插座上的一种卡片（cards），找不到报错 */
+function cardOf(kind: string) {
+  const card = salesForAssistant.cards.find((c) => c.kind === kind);
+  if (!card) throw new Error('没有这种卡片：' + kind);
+  return card;
+}
+const versions = z.array(z.looseObject({ id: z.number(), archived: z.number() }));
+
+test('卡片上的客户、产品、订单：读出带归档标记，标题写名称或单号（产品带所属客户，订单带客户），新建订单不写单号；版本号、人能改的字段', () =>
+  withStore((store) => {
+    const base = businessBase(actor, store),
+      ctx = talk(store);
+    assert.deepEqual(salesForAssistant.cards.map((c) => c.kind), ['customers', 'products', 'orders']);
+    const customer = base.customer({ name: '虚构卡片客户' }),
+      product = base.product({ name: '虚构卡片纸箱', customerId: customer.id }),
+      order = base.order(customer, [base.line(product, 10)]);
+    store.markArchived('customers', customer.id, actor.id);
+    const c = cardOf('customers').read(ctx, customer.id, actor),
+      p = cardOf('products').read(ctx, product.id, actor),
+      o = cardOf('orders').read(ctx, order.id, actor);
+    assert.ok(c && p && o);
+    assert.equal(c.archived, true);
+    assert.equal(o.archived, false);
+    assert.equal(cardOf('customers').title(c), '客户 虚构卡片客户');
+    assert.equal(cardOf('products').title(p), '产品 虚构卡片纸箱（虚构卡片客户）');
+    assert.equal(cardOf('orders').title(o), '订单 ' + order.number + '（虚构卡片客户）');
+    assert.equal(cardOf('orders').fresh?.(ctx, o), '订单（虚构卡片客户）');
+    assert.equal(cardOf('orders').owns?.(o), true);
+    assert.equal(cardOf('orders').owns?.({ supplierId: 1, lines: [] }), false);
+    assert.equal(cardOf('customers').owns, undefined);
+    assert.deepEqual(versions.parse(cardOf('customers').versions?.(store)).map((r) => [r.id, r.archived]), [[customer.id, 1]]);
+    assert.deepEqual(versions.parse(cardOf('products').versions?.(store)).map((r) => r.id), [product.id]);
+    assert.deepEqual(versions.parse(cardOf('orders').versions?.(store)).map((r) => r.id), [order.id]);
+    assert.ok(cardOf('customers').editable?.top.includes('name'));
+    assert.ok((cardOf('customers').editable?.lines.length ?? 0) > 0, '厂区另列');
+    assert.ok(cardOf('orders').editable?.lines.includes('quantity'));
+    assert.deepEqual(cardOf('products').editable?.lines, []);
+    assert.equal(cardOf('customers').read(ctx, customer.id + 99, actor), undefined);
   }));

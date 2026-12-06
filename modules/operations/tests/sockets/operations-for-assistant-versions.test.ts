@@ -1,4 +1,4 @@
-// 插座 operationsForAssistant 的轻量只读：确认卡片的数据版本（名称、单号、库存结余）、流水的范围、体检里读不出来的记录和负库存。
+// 插座 operationsForAssistant 的轻量只读：确认卡片的数据版本（名称、单号、库存结余经 cards 里库存品的 versions）、流水的范围、体检里读不出来的记录和负库存。
 // 重写采购库存时靠这些测试判断插座有没有接对。全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -6,6 +6,11 @@ import { test } from 'node:test';
 import { operationsForAssistant } from '../../server/index.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
 import { businessBase, standardRecords } from '../../../../tests/support/business-base-fixture.js';
+import { z } from 'zod';
+import { cardOf } from './operations-for-assistant-run.js';
+
+/** 库存品的版本号带结余（插座 cards 里库存品的 versions） */
+const balances = z.array(z.looseObject({ id: z.number(), balance: z.number() }));
 
 function fixture() {
   const base = businessBase(actor);
@@ -39,8 +44,9 @@ test('库存品版本带结余，可按种类；流水的范围是库存品和�
   const f = fixture();
   try {
     const moved = f.base.stockIn(f.raw, { quantity: '5', date: '2026-10-20' });
-    assert.deepEqual(operationsForAssistant.stockVersions(f.store, 'raw').map((r) => [r.id, r.balance]), [[f.raw.id, 5000]]);
-    assert.equal(operationsForAssistant.stockVersions(f.store).length, 2);
+    const stock = (kind?: string) => balances.parse(cardOf('stock_items').versions?.(f.store, kind));
+    assert.deepEqual(stock('raw').map((r) => [r.id, r.balance]), [[f.raw.id, 5000]]);
+    assert.equal(stock().length, 2);
     assert.deepEqual(operationsForAssistant.movementScope(f.store, moved.movementId), { itemId: f.raw.id, start: '2026-10-20', end: '2026-10-20' });
     assert.equal(operationsForAssistant.movementScope(f.store, '虚构没有的流水'), undefined);
   } finally {

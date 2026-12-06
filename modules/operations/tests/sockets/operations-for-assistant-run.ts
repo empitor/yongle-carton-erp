@@ -7,7 +7,15 @@ const unused = () => {
   throw new Error('采购库存的工具不该回外壳调用');
 };
 const shell: toolKit.ToolShell = { read: unused, prepare: unused, commit: unused, recordCard: unused };
-const contextOf = (store: Store) => ({ store, services: {}, tools: shell });
+/** 采购库存的工具、卡片拿到的上下文：业务库，没有服务，外壳一调就报错 */
+export const contextOf = (store: Store) => ({ store, services: {}, tools: shell });
+
+/** 插座上的一种卡片（cards），找不到报错 */
+export function cardOf(kind: string) {
+  const card = operationsForAssistant.cards.find((c) => c.kind === kind);
+  if (!card) throw new Error('没有这种卡片：' + kind);
+  return card;
+}
 
 /** 按名字找采购库存交给助手的工具，找不到报错 */
 export function batchTool(name: string) {

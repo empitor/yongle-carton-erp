@@ -1,11 +1,11 @@
-// 插座 adminForAssistant 除工具外的几样：记录模块对照、按编号读一条、记录链接、删除方案换库存处理、从收件新建订单。
+// 插座 adminForAssistant 除工具外的几样：记录模块对照（含页面报的记录换成记录模块）、记录链接、删除方案换库存处理、从收件新建订单。
 // 重写数据管理时靠这些测试判断插座有没有接对。全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
 import { pageParams } from '../../../core/shared/index.js';
-import { flowDocHref, recordKinds } from '../../../flow/shared/index.js';
-import { stockKind } from '../../../operations/shared/index.js';
+import { flowDocHref } from '../../../flow/shared/index.js';
+import { Store } from '../../../core/server/index.js';
 import { adminForAssistant } from '../../server/index.js';
 import { businessBase } from '../../../../tests/support/business-base-fixture.js';
 import { owner } from '../../../../tests/support/data-management-fixture.js';
@@ -13,38 +13,40 @@ import { readAs } from '../../../../tests/support/read-result.js';
 import { salesWrites } from '../../../../tests/support/sales-writes.js';
 import { adminTools } from './admin-for-assistant-run.js';
 
-const { recordModules, recordRow, recordLink, withInventoryPolicy, newOrder } = adminForAssistant;
+const { recordModules, recordLink, withInventoryPolicy, newOrder } = adminForAssistant;
 
-test('记录模块对照只有一份：每个记录模块换成全站记录种类再换回来还是它，页面会报的每种记录都有记录模块', () => {
+test('记录模块对照只有一份：每个记录模块换成全站记录种类，页面会报的每种记录都换得回记录模块', () => {
   assert.equal(recordModules.names[0], 'customers', '顺序就是给模型看的顺序');
-  for (const m of recordModules.names) assert.equal(recordModules.moduleOfRecord(recordModules.recordKindOf(m), recordModules.stockKindOf(m)), m);
-  for (const record of recordKinds) {
-    const kinds = record === 'stock_items' ? stockKind.values : [undefined];
-    for (const kind of kinds) assert.ok(recordModules.moduleOfRecord(record, kind), record + (kind ?? ''));
-  }
   assert.equal(recordModules.recordKindOf('raw_inventory'), 'stock_items');
   assert.equal(recordModules.stockKindOf('finished_inventory'), 'finished');
   assert.equal(recordModules.stockKindOf('orders'), undefined);
-  assert.equal(recordModules.moduleOfRecord('stock_items'), undefined, '库存品不说种类对不上');
   assert.equal(recordModules.isModule('raw_inventory'), true);
   assert.equal(recordModules.isModule('stock_items'), false);
   assert.equal(recordModules.isModule(1), false);
+  const store = new Store(':memory:');
+  try {
+    for (const record of recordModules.pageKinds) {
+      if (record === 'stock_items') continue;
+      const module = recordModules.moduleOfPage(store, record, 1);
+      assert.ok(module, record);
+      assert.equal(recordModules.recordKindOf(module), record);
+    }
+  } finally {
+    store.close();
+  }
 });
 
-test('按编号读一条：和 records.get 同一个样子；没归档的里找不到已归档的，没有的是 undefined', () => {
-  const who = owner(),
-    base = businessBase(who),
-    t = adminTools(base.store);
+test('页面报的记录换成记录模块：库存品按这一条是原材料还是成品分；不认识的种类、已经不在的库存品没有', () => {
+  const base = businessBase(owner());
   try {
-    const c = base.customer({ name: '虚构读一条客户' });
-    const row = readAs(recordRow(base.store, 'customers', who, false, c.id), { id: z.number(), name: z.string() });
-    assert.deepEqual([row.id, row.name], [c.id, '虚构读一条客户']);
-    assert.equal(recordRow(base.store, 'customers', who, false, c.id + 999), undefined);
-    t.plan(who, 'records.propose_lifecycle', { module: 'customers', id: c.id, action: 'archive' }).commit();
-    assert.equal(recordRow(base.store, 'customers', who, false, c.id), undefined);
-    assert.equal(readAs(recordRow(base.store, 'customers', who, true, c.id), { archived: z.boolean() }).archived, true);
+    const raw = base.raw(),
+      finished = base.finished(base.product());
+    assert.equal(recordModules.moduleOfPage(base.store, 'stock_items', raw.id), 'raw_inventory');
+    assert.equal(recordModules.moduleOfPage(base.store, 'stock_items', finished.id), 'finished_inventory');
+    assert.equal(recordModules.moduleOfPage(base.store, 'stock_items', finished.id + 99), undefined);
+    assert.equal(recordModules.moduleOfPage(base.store, 'customers', 1), 'customers');
+    assert.equal(recordModules.moduleOfPage(base.store, '虚构种类', 1), undefined);
   } finally {
-    t.close();
     base.store.close();
   }
 });

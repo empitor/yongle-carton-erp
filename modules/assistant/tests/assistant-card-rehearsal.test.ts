@@ -10,7 +10,7 @@ test('试执行拒绝要等的函数：回滚之后它接着写的会真的落�
   const f = autoConfirmAssistant();
   try {
     const tools = f.manager.tools;
-    const ctx: ToolContext = { ...ctxOf(tools.store), ops: tools.ops, flow: tools.flow, tools };
+    const ctx: ToolContext = { ...ctxOf(tools.store), tools };
     assert.throws(() => rehearseChanges(ctx, async () => 1, () => undefined), (e: unknown) => e instanceof Error && e.message === PROMISE_REFUSED);
     assert.throws(() => rehearseChanges(ctx, () => Promise.resolve(1), () => undefined), (e: unknown) => e instanceof Error && e.message === PROMISE_REFUSED);
     // 同步的照常试，登记的每张表拦住三种操作，试完不留触发器。连接上常驻的改动记号触发器（trail_ 开头）不算。

@@ -34,7 +34,7 @@ const backupTool = workflowTool(
         ],
       };
     },
-    confirmed: (ctx) => systemBackup(ctx.own.extras, ctx.conversation),
+    confirmed: (ctx) => systemBackup(ctx.services.assistant.extras, ctx.conversation),
   },
 );
 // 只读的两个执行在 extra-tools.ts（AssistantExtraTools 的 read）
