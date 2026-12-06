@@ -54,8 +54,15 @@ test('把链接函数当值传、换名引入或换个名字调用：扫不准�
     "import { pageRegistry as reg } from '../../core/shared/index.js';\nexport const c = reg.recordHref('task', 1);",
     "export { pageHref as href } from '../../core/shared/index.js';",
     "import * as core from '../../core/shared/index.js';\nexport const d = core.pageHref('orders');",
+    // 复审 2：整模块引入后用字符串下标、算出来的下标取，原来静默交回 []
+    "import * as core from '../../core/shared/index.js';\nexport const e = core['pageHref']('orders');",
+    "import * as core from '../../core/shared/index.js';\nexport const f = core['pageRegistry'].recordHref('task', 1);",
+    "import * as flow from '../../flow/shared/index.js';\nconst key = 'flowDocHref';\nexport const g = flow[key]('task', 1);",
+    "export const h = (await import('../../core/shared/index.js'))['pageHref']('orders');",
   ])
     assert.throws(() => linkCallsOf(file, code), /页面表扫不出/, code);
+  // 和页面无关的整模块引入、下标不误报
+  assert.deepEqual(linkCallsOf(file, "import * as schema from './schema.js';\nexport const t = schema[name];\nexport const u = row['page'];"), []);
 });
 
 test('页面登记文件：认得直接写的对象和本文件的常量，登记别处的对象、调两次都报错', () => {
@@ -89,6 +96,13 @@ test('页面登记的回归样例：别处登记、换名、解构、当值传�
     'useRegistry(pageRegistry);',
   ])
     assert.equal(registrationProblemsOf(web, code).length, 1, code);
+  // 复审 2：用字符串下标、算出来的下标取，原来静默交回 []
+  for (const code of [
+    "import * as core from '../../core/shared/index.js';\ncore['pageRegistry'].register({ a: spec });",
+    "import * as core from '../../core/shared/index.js';\nconst key = 'pageRegistry';\ncore[key].register({ a: spec });",
+    "import { pageRegistry } from '../../core/shared/index.js';\npageRegistry['register']({ a: spec });",
+  ])
+    assert.ok(registrationProblemsOf(web, code).length >= 1, code);
   assert.equal(registrationProblemsOf(routes, 'const reg = pageRegistry.register;\nreg({ a: spec });').length, 1);
   for (const [where, code] of [
     [routes, "import { pageRegistry } from '../../core/shared/index.js';\nconst { flag } = pageRegistry.params;\npageRegistry.register({ a: spec });"],

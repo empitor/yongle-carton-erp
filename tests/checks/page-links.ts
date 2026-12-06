@@ -83,15 +83,43 @@ export const pageRoutes = () => pageRoutesFiles().map((file) => routesOf(file));
 /** 引入、转出时没换名（import { x as y } 换了名，后面的用法就认不出） */
 const plainSpecifier = (node: ts.Node) => (ts.isImportSpecifier(node) || ts.isExportSpecifier(node)) && !node.propertyName;
 
+/** 页面链接和登记用到的几样名字 */
+const PAGE_NAMES = new Set(['pageHref', 'flowDocHref', 'pageRegistry', 'register', 'recordHref', 'recordLink']);
+/** 出这几样的出口：基础共用层（页面引擎）和单据流转共用层（flowDocHref） */
+const PAGE_EXITS = /(?:^|\/)(?:core|flow)\/shared(?:\/index(?:\.js)?)?$/;
+/** 粗筛：文字里提到这几样，或整模块引入了出这几样的出口 */
+const mentionsPageNames = (text: string) => /pageHref|flowDocHref|pageRegistry|import\s*\*\s*as/.test(text);
+
+/** 文件里整模块引入（import * as x）出这几样的出口用的名字 */
+function pageNamespaces(source: ts.SourceFile) {
+  const names = new Set<string>();
+  for (const s of source.statements.filter(ts.isImportDeclaration)) {
+    const bindings = s.importClause?.namedBindings;
+    if (bindings && ts.isNamespaceImport(bindings) && ts.isStringLiteral(s.moduleSpecifier) && PAGE_EXITS.test(s.moduleSpecifier.text))
+      names.add(bindings.name.text);
+  }
+  return names;
+}
+
+/** 用下标取：字符串下标取这几样名字（x['pageHref']），或对整模块引入用算出来的下标（core[name]），都认不出 */
+function indirectAccess(n: ts.Node, namespaces: Set<string>) {
+  if (!ts.isElementAccessExpression(n)) return false;
+  const key = n.argumentExpression;
+  if (ts.isStringLiteralLike(key)) return PAGE_NAMES.has(key.text);
+  return ts.isIdentifier(n.expression) && namespaces.has(n.expression.text);
+}
+
 /**
  * 一份代码里登记页面认不出、或登记在别处的写法：pageRegistry 只许不换名地引入转出、写成 pageRegistry.<成员>；
- * .register 只许在 shared/page-routes.ts 里直接调用。换名引入、解构、当值传、经整个模块对象取（core.pageRegistry）都算。
+ * .register 只许在 shared/page-routes.ts 里直接调用。换名引入、解构、当值传、经整个模块对象取（core.pageRegistry）、用下标取都算。
  */
 export function registrationProblemsOf(file: string, text = readFileSync(file, 'utf8')): string[] {
-  if (file === PAGE_ENGINE || !text.includes('pageRegistry')) return [];
+  if (file === PAGE_ENGINE || !mentionsPageNames(text)) return [];
   const source = parse(file, text);
+  const namespaces = pageNamespaces(source);
   const found: string[] = [];
   const visit = (n: ts.Node) => {
+    if (indirectAccess(n, namespaces)) found.push(`${at(source, n)} 用下标取页面引擎的东西，认不出登没登记页面：写成 pageRegistry.<成员>`);
     if (ts.isIdentifier(n) && n.text === 'pageRegistry' && !plainSpecifier(n.parent)) {
       const access = ts.isPropertyAccessExpression(n.parent) && n.parent.expression === n ? n.parent : undefined;
       const register = access?.name.text === 'register';
@@ -202,10 +230,12 @@ function callsOf(file: string, source: ts.SourceFile, call: ts.CallExpression): 
 
 /** 一份源码里递出页面链接的调用 */
 export function linkCallsOf(file: string, text = readFileSync(file, 'utf8')): PageLinkCall[] {
-  if (!/pageHref|flowDocHref|pageRegistry/.test(text)) return [];
+  if (!mentionsPageNames(text)) return [];
   const source = parse(file, text);
+  const namespaces = pageNamespaces(source);
   const found: PageLinkCall[] = [];
   const visit = (n: ts.Node) => {
+    if (indirectAccess(n, namespaces)) throw new Error(`${at(source, n)} 用下标取页面链接的函数，页面表扫不出递出哪些页面：直接调用它`);
     if (ts.isIdentifier(n) && (LINK_FUNCTIONS.has(n.text) || n.text === 'pageRegistry') && !knownUse(n))
       throw new Error(`${at(source, n)} 把 ${n.text} 当值用，页面表扫不出递出哪些页面：直接调用它`);
     if (ts.isCallExpression(n)) found.push(...callsOf(file, source, n));
