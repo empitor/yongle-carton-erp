@@ -29,6 +29,8 @@ export type ManagedSave = { actor: Actor; confirmDistinct?: boolean } & (
   | { origin: 'management-ui' }
   | { origin: 'management-assistant'; approval: object }
 );
+/** 人确认过的助手卡片那一种（助手 records.* 的保存只交这一种） */
+export type ReviewedSave = Extract<ManagedSave, { origin: 'management-assistant' }>;
 
 export type IndexEntry = toolKit.IndexEntry;
 export type Specific = toolKit.Specific;
@@ -43,7 +45,7 @@ export type ManagedAdapter<Row extends Versioned, Input, Listed extends Row = Ro
  * 助手查记录、改记录（records.*）的一个记录模块。Row 是这个模块的一条（rows 和按编号读的一样），
  * Filters 是筛选条件（数据管理的 records-filter.ts 定，各模块只看自己要的几项）
  */
-export type RecordAdapter<Row extends Fields, Filters> = toolKit.RecordAdapter<Row, Filters, ManagedSave, RecordKind, unknown, Row> & {
+export type RecordAdapter<Row extends Fields, Filters> = toolKit.RecordAdapter<Row, Filters, ReviewedSave, RecordKind, unknown, Row> & {
   /** 库存品模块是原材料还是成品 */
   stockKind?: StockKind;
 };

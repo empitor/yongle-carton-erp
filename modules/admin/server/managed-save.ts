@@ -2,7 +2,7 @@ import type { Actor, Store } from '../../core/server/index.js';
 import { AppError, reviewedAssistantGrant } from '../../core/server/index.js';
 import { dataManagementNoCreate } from '../shared/managed-fields.js';
 import { managedAdapters, type ManagedModule } from './record-adapters.js';
-import type { ManagedSave } from './record-adapter-types.js';
+import type { ManagedSave, ReviewedSave } from './record-adapter-types.js';
 import { editedKeys, rejectedFields, unknownFields, type Current } from './input-fields.js';
 import { rejectionText } from './field-rejection.js';
 // 数据管理保存一条：先校验补丁里只有这个模块认得的字段，再交给各模块自己的保存服务（记录适配的 save，DataManagementService 用）。
@@ -10,13 +10,18 @@ import { rejectionText } from './field-rejection.js';
 /** 命令从哪来：数据管理窗口和借它的页面，或者人确认过的助手卡片 */
 export type Origin = ManagedSave['origin'];
 /**
- * 交给各模块保存的（ManagedSave）：人确认过的助手卡片由执行器在这里现发确认卡片凭据（助手的 records.propose_save、数据管理命令
- * 都经这里），客户产品订单只转交给保存服务核对；数据管理窗口来的不带。confirmDistinct 是产品按“是另一个产品”提交
+ * 人确认过的助手卡片交给各模块保存的：执行器在这里现发确认卡片凭据（助手的 records.propose_save、数据管理命令都经这里，
+ * 全仓只有这里发），客户产品订单只转交给保存服务核对。confirmDistinct 是产品按“是另一个产品”提交
  */
-export const saveHow = (actor: Actor, origin: Origin, confirmDistinct?: boolean): ManagedSave =>
-  origin === 'management-assistant'
-    ? { actor, origin, approval: reviewedAssistantGrant(actor.id), confirmDistinct }
-    : { actor, origin, confirmDistinct };
+export const reviewedHow = (actor: Actor, confirmDistinct?: boolean): ReviewedSave => ({
+  actor,
+  origin: 'management-assistant',
+  approval: reviewedAssistantGrant(actor.id),
+  confirmDistinct,
+});
+/** 数据管理命令交给各模块保存的（ManagedSave）：助手卡片来的见 reviewedHow，数据管理窗口来的不带凭据 */
+const saveHow = (actor: Actor, origin: Origin, confirmDistinct?: boolean): ManagedSave =>
+  origin === 'management-assistant' ? reviewedHow(actor, confirmDistinct) : { actor, origin, confirmDistinct };
 /** 保存一条要的：哪个模块、谁办的（数据管理窗口发来的已标上入口）、从哪来，改的时候还有手里的那条（新建没有） */
 type SaveContext = {
   module: ManagedModule;

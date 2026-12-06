@@ -100,7 +100,7 @@ test('save：经唯一保存入口新建、修改；页面上人改的和人核�
   }
 });
 
-test('save：助手来源只认数据管理（执行器）现发的凭据，记录适配自己不发；只说是助手卡片、凭据是假的或别人的都存不进', () => {
+test('save：助手来源只认数据管理（执行器）现发的凭据，记录适配自己不发；只说是助手卡片、凭据是假的或别人的都存不进；助手那条路不收数据管理窗口的来源', () => {
   const f = fixture();
   try {
     const input = { name: '虚构冒充客户' };
@@ -115,6 +115,9 @@ test('save：助手来源只认数据管理（执行器）现发的凭据，记�
     assert.throws(() => managed.customers.save(f.store, forged, undefined, input, input), denied);
     const others = { actor, origin: 'management-assistant', approval: reviewedAssistantGrant('虚构别人') } as const;
     assert.throws(() => records.customers.save(f.store, undefined, input, others), denied);
+    // @ts-expect-error 助手那条路只收人确认过的助手卡片，数据管理窗口的来源类型上就传不进
+    const asWindow = () => records.customers.save(f.store, undefined, input, { actor, origin: 'management-ui' });
+    assert.throws(asWindow, denied, '硬传进来也照助手卡片核对凭据，不记成人工改的');
     assert.equal(managed.customers.index(f.store).some((r) => r.label === input.name), false);
   } finally {
     f.store.close();

@@ -32,6 +32,7 @@ type Adapters = ReturnType<SalesForAdmin['recordAdapters']>;
 type Needs = Parameters<SalesForAdmin['recordAdapters']>[0];
 type Entity = 'customers' | 'products' | 'orders';
 type How = Parameters<Adapters['managed']['customers']['save']>[1];
+type Reviewed = Parameters<Adapters['records']['customers']['save']>[3];
 type OrderRow = TrackedOrder & { archived: boolean };
 
 /** 向上取整：先加上“每张产出数 - 1” */
@@ -43,22 +44,22 @@ const ownedBy = (owners: Map<number, number | null>, parties: Set<number>) =>
   [...owners].flatMap(([id, owner]) => (owner !== null && parties.has(owner) ? [id] : []));
 
 /**
- * 保存的来源：人确认过的助手卡片记成 reviewed-assistant，数据管理（执行器）现发的凭据原样转交给保存服务核对（这里不发，
- * 对不上保存服务拒绝）；数据管理窗口记成 manual-ui。superAdminMode：数据管理页总是，助手卡片看办的人
+ * 人确认过的助手卡片：记成 reviewed-assistant，数据管理（执行器）现发的凭据原样转交给保存服务核对（这里不发，对不上保存服务拒绝）
  */
-const saveContext = (how: How, superAdminMode: boolean) => {
-  const { actor } = how;
-  return how.origin === 'management-assistant'
-    ? { source: 'reviewed-assistant' as const, approval: how.approval, operatorId: actor.id, superAdminMode, actor }
-    : { source: 'manual-ui' as const, operatorId: actor.id, superAdminMode, actor };
-};
+const reviewedContext = ({ actor, approval }: Reviewed, superAdminMode: boolean) =>
+  ({ source: 'reviewed-assistant' as const, approval, operatorId: actor.id, superAdminMode, actor });
+/** 数据管理页保存的来源（superAdminMode 总是）：助手卡片同上，数据管理窗口记成 manual-ui */
+const saveContext = (how: How) =>
+  how.origin === 'management-assistant'
+    ? reviewedContext(how, true)
+    : { source: 'manual-ui' as const, operatorId: how.actor.id, superAdminMode: true, actor: how.actor };
 /** 新建（id 不给）还是改哪条 */
 const command = <E extends Entity>(entity: E, id: number | undefined, input: unknown) =>
   id ? { entity, action: 'update' as const, id, input } : { entity, action: 'create' as const, input };
 
-/** 客户、产品、订单的新建或修改（助手卡片，人点了确认以后）：和人工同一个保存服务 */
-const reviewedSave = <E extends Entity>(store: Store, entity: E, id: number | undefined, input: unknown, how: How) =>
-  saveBusinessRecord(store, command(entity, id, input), saveContext(how, isSuperMode(how.actor)));
+/** 客户、产品、订单的新建或修改（助手卡片，人点了确认以后）：和人工同一个保存服务，一律记 reviewed-assistant，superAdminMode 看办的人 */
+const reviewedSave = <E extends Entity>(store: Store, entity: E, id: number | undefined, input: unknown, how: Reviewed) =>
+  saveBusinessRecord(store, command(entity, id, input), reviewedContext(how, isSuperMode(how.actor)));
 
 /** 从 from 改成 to 是哪个订单状态动作；不是这四个动作之一返回 null（比如改成生产中） */
 function orderStatusAction(from: string, to: string): RecordStatusAction | null {
@@ -159,7 +160,7 @@ const managed: Adapters['managed'] = {
     input: (r) => customerSchema.parse(r),
     index: (store) => named(namedVersions(store, 'customers')),
     // 改客户：补丁里没写收货厂区的不带厂区（保存时原样保留）
-    save: (store, how, id, input, patch) => saveBusinessRecord(store, command('customers', id, customerPatchInput(input, patch)), saveContext(how, true)),
+    save: (store, how, id, input, patch) => saveBusinessRecord(store, command('customers', id, customerPatchInput(input, patch)), saveContext(how)),
   },
   products: {
     inputSchema: productSchema,
@@ -174,7 +175,7 @@ const managed: Adapters['managed'] = {
     index: (store) => named(namedVersions(store, 'products')),
     byParty: (store, p, all) => ownedBy(productOwners(store, all), p.customers),
     save: (store, how, id, input) =>
-      saveBusinessRecord(store, command('products', id, how.confirmDistinct ? { ...input, confirmDistinct: true } : { ...input }), saveContext(how, true)),
+      saveBusinessRecord(store, command('products', id, how.confirmDistinct ? { ...input, confirmDistinct: true } : { ...input }), saveContext(how)),
     // 改参考价：补丁的意思见 price-edit.ts 的 priceEdit（整条带回来、只少了精确价的算点名清空）
     edit: (patch, before, input) =>
       'priceCents' in before ? productPricePatch(patch, before, wholeRecordWithout(patch, input, 'priceExact')) : {},
@@ -191,7 +192,7 @@ const managed: Adapters['managed'] = {
     // 订单上存的客户名和供应方（客户改名后旧名也找得到）
     storedNames: (store, q) => orderIdsByStoredNames(store.db, q),
     party: { of: (r) => r.customerId, names: (store, ids) => customerNames(store.db, ids) },
-    save: (store, how, id, input) => saveBusinessRecord(store, command('orders', id, { ...input }), saveContext(how, true)),
+    save: (store, how, id, input) => saveBusinessRecord(store, command('orders', id, { ...input }), saveContext(how)),
     edit: (patch, before, input) => (Array.isArray(patch.lines) ? { lines: orderLinesPriceEdit(patch.lines, before, input) } : {}),
   },
 };

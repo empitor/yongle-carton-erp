@@ -1,7 +1,8 @@
 // 只管：一种记录交给用的一方（数据管理）的“记录适配”的形状——记录的主人按它交出这种记录在管理页（读、搜、存、只改说明、
 // 核对撤销取消、归档）和助手的查记录、改记录（筛、改状态、补全、汇总）里怎么办，用的一方按种类放进表里跑通用的读、筛、存、汇总。
 // 和 card.ts 一样只有形状（另有汇总时几家都用的 countBy），不带业务：记录长什么样、保存时带什么（How）、关联方怎么分由类型参数定，
-// 提供方的插座填本模块的、用的一方填自己的；收一条记录的成员写成方法，表里每种记录只拿到自己读出来的。
+// 提供方的插座填本模块的、用的一方填自己的。收一条记录（Row）的成员写成方法，表里每种记录只拿到自己读出来的；
+// 收 How、Parties 的成员写成属性（函数类型），放进用的一方的表时参数按严格的单向核对：用的一方给的不够提供方用就编译报错。
 import type { z } from 'zod';
 import type { ArchiveResult } from '../../shared/index.js';
 import type { Actor } from '../http/actor.js';
@@ -34,13 +35,13 @@ export type ManagedAdapter<Row, Input, Saved, How, Listed = Row, Parties = unkno
   /** 目录：全部记录（含归档的）的编号和单号或名称，按关键字搜、挑一页用 */
   index(store: Store): IndexEntry[];
   /** 记录上的关联方现在的名称有关键字的编号（all 是这个种类全部记录的编号） */
-  byParty?(store: Store, parties: Parties, all: readonly number[]): readonly number[];
+  byParty?: (store: Store, parties: Parties, all: readonly number[]) => readonly number[];
   /** 记录上存的关联方名称有这段文字的编号（关联方改名后旧名也找得到） */
   storedNames?(store: Store, q: string): readonly number[];
   /** 记录上的关联方（of 取编号）和它们现在的名称：编辑窗的关联候选带上，下拉本地筛时认得新名称 */
   party?: { of(record: Listed): unknown; names(store: Store, ids: readonly number[]): Map<number, string> };
   /** 交给本模块自己的保存（新建时 id 不给）：how 见上，input 是要存的整份，patch 是这次提交的补丁 */
-  save(store: Store, how: How, id: number | undefined, input: Record<string, unknown>, patch: Record<string, unknown>): Saved;
+  save: (store: Store, how: How, id: number | undefined, input: Record<string, unknown>, patch: Record<string, unknown>) => Saved;
   /**
    * 已生效的记录只改说明：fields 是能改的说明栏目；only 看这次改的录入栏目（照原样带回的不算）是不是只有说明
    * （待核对的、不能改的说清楚报错）；save 交给说明编辑（raw 带期望版本）
@@ -110,7 +111,7 @@ export type RecordAdapter<Row, Filters, How, Kind extends string = string, Saved
     change(from: string, to: string): ((store: Store, id: number, raw: unknown, actor: Actor) => unknown) | null;
   };
   /** 新建或修改一条（人确认过的助手卡片；how 见上）；不给是不许直接改的模块 */
-  save?(store: Store, id: number | undefined, input: Record<string, unknown>, how: How): Saved;
+  save?: (store: Store, id: number | undefined, input: Record<string, unknown>, how: How) => Saved;
   /** 改已有的一条不走 save，交给用的一方 ManagedAdapter 那条路（统一的命令入口）；用的一方定谁这样办 */
   managedUpdate?: true;
   /** 交给录入结构核对的样子：merged 是原记录盖上补丁和版本，按模块补全 */

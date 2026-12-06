@@ -16,6 +16,8 @@ type Parties = { customers: Set<number>; suppliers: Set<number> };
  * （基础的 reviewedAssistantGrant），只原样转交给保存服务核对、记成 reviewed-assistant，对不上拒绝。confirmDistinct 是产品按“是另一个产品”提交
  */
 type How = { actor: Actor; confirmDistinct?: boolean } & ({ origin: 'management-ui' } | { origin: 'management-assistant'; approval: object });
+/** 人确认过的助手卡片那一种：助手 records.* 的保存只收这一种 */
+type Reviewed = Extract<How, { origin: 'management-assistant' }>;
 /**
  * 数据管理页的一种记录：Row 是读出来的一条，Input 是编辑窗的内容，Saved 是存好的一条，Listed 是列表上另补了显示几项的一条。
  * 不给 read、archive，数据管理按删除归档按类型读、归档恢复（和页面同一份）
@@ -24,10 +26,10 @@ type Managed<Row, Input, Saved, Listed = Row> = toolKit.ManagedAdapter<Row, Inpu
 
 /** 查记录、汇总的筛选条件里客户产品订单看的几项 */
 type Filters = { status?: string; view?: OrderView | 'all'; start?: string; end?: string; months?: number; unassigned?: boolean };
-type Wide<Row, Saved> = toolKit.RecordAdapter<Row, Filters, How, 'customers' | 'products' | 'orders', Saved>;
+type Wide<Row, Saved> = toolKit.RecordAdapter<Row, Filters, Reviewed, 'customers' | 'products' | 'orders', Saved>;
 /**
  * 助手查记录、改记录的一个记录模块：Row 是一条（带归档标记），Saved 是存好的一条。不给读法，数据管理按类型读（和数据管理页同一份）
- * 再补归档标记；都能存（人确认过的助手卡片，how 带执行器发的凭据，来源记成 reviewed-assistant）
+ * 再补归档标记；都能存（只收人确认过的助手卡片，how 带执行器发的凭据，来源一律记成 reviewed-assistant）
  */
 type Assistant<Row, Saved> = Omit<Wide<Row, Saved>, 'rows'> & Required<Pick<Wide<Row, Saved>, 'save'>>;
 type Archived<T> = T & { archived: boolean };
