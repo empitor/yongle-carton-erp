@@ -1,5 +1,7 @@
 // 守住有连带校验的写入口。按真实声明查，受限函数只允许在登记位置直接调用，
 // 因此不能先把函数或整个模块取出来，再从别处间接调用。
+// 插座值（导出的对象常量）按成员登记，一个值可以登记几条：引用不拦（别的成员哪里都能用），
+// 每一处用法都查——登记的成员只许登记文件直接调；整个值转存、交出去、解构登记的成员、下标看不出是哪个成员都报。
 import { extname } from 'node:path';
 import ts from 'typescript';
 import { resolveIn, staticPropText, unwrapExpr } from './module-registries-calls.js';
@@ -17,9 +19,13 @@ export type MemberGuard = {
 type Scan = {
   program: ts.Program;
   checker: ts.TypeChecker;
-  guards: Map<ts.Declaration, MemberGuard>;
+  /** 一个声明上登记的守卫：函数一条（没有 member）；插座值每个受限成员一条 */
+  guards: Map<ts.Declaration, readonly MemberGuard[]>;
   resolve: (file: string, spec: string) => string | null;
 };
+/** 名字 → 它身上的守卫（模块的出口名，或插座值的成员名） */
+type Guarded = ReadonlyMap<string, readonly MemberGuard[]>;
+const flat = (guarded: Guarded) => new Set([...guarded.values()].flat());
 
 function guardedProgram(files: readonly string[], read: (file: string) => string, rules: readonly MemberGuard[]) {
   const known = new Set(files);
@@ -67,9 +73,9 @@ function resolveAlias(symbol: ts.Symbol | undefined, scan: Scan) {
   return symbol && (symbol.flags & ts.SymbolFlags.Alias) ? scan.checker.getAliasedSymbol(symbol) : symbol;
 }
 
-function guardOf(symbol: ts.Symbol | undefined, scan: Scan) {
+function guardsOf(symbol: ts.Symbol | undefined, scan: Scan): readonly MemberGuard[] {
   const declaration = resolveAlias(symbol, scan)?.valueDeclaration;
-  return declaration && scan.guards.get(declaration);
+  return (declaration && scan.guards.get(declaration)) || [];
 }
 
 function exportsOf(symbol: ts.Symbol | undefined, scan: Scan) {
@@ -78,10 +84,10 @@ function exportsOf(symbol: ts.Symbol | undefined, scan: Scan) {
 }
 
 function guardedExports(symbol: ts.Symbol | undefined, scan: Scan) {
-  const guarded = new Map<string, MemberGuard>();
+  const guarded = new Map<string, readonly MemberGuard[]>();
   for (const item of exportsOf(symbol, scan)) {
-    const guard = guardOf(item, scan);
-    if (guard) guarded.set(item.name, guard);
+    const guards = guardsOf(item, scan);
+    if (guards.length) guarded.set(item.name, guards);
   }
   return guarded;
 }
@@ -156,31 +162,36 @@ function bindingKey(binding: ts.BindingElement, scan: Scan) {
 
 type Report = (node: ts.Node, guard: MemberGuard) => void;
 
-function checkGuardedValue(node: ts.Expression, guard: MemberGuard, scan: Scan, report: Report) {
-  if (guard.member) checkNamespace(node, new Map([[guard.member, guard]]), scan, report, true);
-  else if (!allowedCall(node, guard)) report(node, guard);
+/** 用到一个登记了守卫的值：函数查这一处是不是登记位置的直接调用；插座值按成员查后面接的是什么 */
+function checkGuardedValue(node: ts.Expression, guards: readonly MemberGuard[], scan: Scan, report: Report) {
+  const members = new Map<string, MemberGuard[]>();
+  for (const guard of guards) {
+    if (guard.member) members.set(guard.member, [...(members.get(guard.member) ?? []), guard]);
+    else if (!allowedCall(node, guard)) report(node, guard);
+  }
+  checkNamespace(node, members, scan, report, true);
 }
 
-function checkNamespace(
-  node: ts.Expression, guarded: ReadonlyMap<string, MemberGuard>, scan: Scan, report: Report, member = false,
-) {
+/**
+ * node 是一个带名字的东西（模块对象，或 member 为 true 时的插座值），guarded 是它哪些名字受限：
+ * 点名字、静态下标按名字查，解构到受限名字报；看不出取了哪个名字的用法（转存、交出去、动态下标、解构剩余）把全部守卫都报
+ */
+function checkNamespace(node: ts.Expression, guarded: Guarded, scan: Scan, report: Report, member = false) {
   if (!guarded.size) return;
   const expr = outerExpression(node);
   const parent = expr.parent;
-  const opaque = (at: ts.Node) => new Set(guarded.values()).forEach((guard) => report(at, guard));
-  const check = (access: ts.Expression, guard: MemberGuard | undefined) => {
-    if (!guard) return;
-    if (!member) checkGuardedValue(access, guard, scan, report);
-    else if (!allowedCall(access, guard)) report(access, guard);
+  const opaque = (at: ts.Node) => flat(guarded).forEach((guard) => report(at, guard));
+  const check = (access: ts.Expression, guards: readonly MemberGuard[] | undefined) => {
+    if (!guards) return;
+    if (!member) checkGuardedValue(access, guards, scan, report);
+    else for (const guard of guards) if (!allowedCall(access, guard)) report(access, guard);
   };
   if (ts.isPropertyAccessExpression(parent) && parent.expression === expr) {
-    const guard = guarded.get(parent.name.text);
-    check(parent, guard);
+    check(parent, guarded.get(parent.name.text));
   } else if (ts.isElementAccessExpression(parent) && parent.expression === expr) {
     const key = staticString(parent.argumentExpression, scan);
     if (key === undefined) return opaque(parent);
-    const guard = guarded.get(key);
-    check(parent, guard);
+    check(parent, guarded.get(key));
   } else if (ts.isVariableDeclaration(parent) && parent.initializer === expr && ts.isObjectBindingPattern(parent.name)) {
     for (const binding of parent.name.elements) {
       const key = bindingKey(binding, scan);
@@ -188,8 +199,7 @@ function checkNamespace(
         opaque(binding);
         continue;
       }
-      const guard = guarded.get(key);
-      if (guard) report(binding, guard);
+      for (const guard of guarded.get(key) ?? []) report(binding, guard);
     }
   } else {
     opaque(node);
@@ -200,7 +210,7 @@ function checkExport(node: ts.ExportDeclaration, scan: Scan, report: Report) {
   const module = node.moduleSpecifier ? moduleAt(node.moduleSpecifier, scan) : undefined;
   const clause = node.exportClause;
   if (!clause || ts.isNamespaceExport(clause)) {
-    for (const guard of new Set(guardedExports(module, scan).values())) report(node, guard);
+    for (const guard of flat(guardedExports(module, scan))) report(node, guard);
     return;
   }
   const exports = exportsOf(module, scan);
@@ -208,36 +218,35 @@ function checkExport(node: ts.ExportDeclaration, scan: Scan, report: Report) {
     const original = (spec.propertyName ?? spec.name).text;
     const symbol = node.moduleSpecifier ? exports.find((item) => item.name === original)
       : scan.checker.getExportSpecifierLocalTargetSymbol(spec);
-    for (const guard of new Set(guardedExports(symbol, scan).values())) report(spec, guard);
-    const guard = guardOf(symbol, scan);
-    if (!guard) continue;
+    for (const guard of flat(guardedExports(symbol, scan))) report(spec, guard);
     const definition = resolveAlias(symbol, scan)?.valueDeclaration;
     const fromDefinition = module?.declarations?.some((decl) => definition?.getSourceFile() === decl);
-    if (guard.reexportFrom !== node.getSourceFile().fileName || spec.name.text !== guard.name || !fromDefinition)
-      report(spec, guard);
+    for (const guard of guardsOf(symbol, scan)) {
+      if (guard.reexportFrom !== node.getSourceFile().fileName || spec.name.text !== guard.name || !fromDefinition)
+        report(spec, guard);
+    }
   }
 }
 
+/** 受限函数只许登记调用的文件引用；插座值的引用不拦，用法在 checkIdentifier 按成员查 */
 function checkImport(node: ts.ImportDeclaration, scan: Scan, report: Report) {
   const clause = node.importClause;
   if (!clause) return;
   const bindings = clause.namedBindings;
-  const names = bindings && ts.isNamedImports(bindings)
-    ? bindings.elements.map(({ name, isTypeOnly }) => ({ name, isTypeOnly })) : [];
-  if (clause.name) names.push({ name: clause.name, isTypeOnly: false });
-  for (const { name, isTypeOnly } of names) {
-    const guard = guardOf(scan.checker.getSymbolAtLocation(name), scan);
-    if (guard?.member && (isTypeOnly || clause.phaseModifier === ts.SyntaxKind.TypeKeyword)) continue;
-    if (guard && !guard.callers.some(({ file }) => file === node.getSourceFile().fileName)) report(name, guard);
+  const names = bindings && ts.isNamedImports(bindings) ? bindings.elements.map(({ name }) => name) : [];
+  if (clause.name) names.push(clause.name);
+  for (const name of names) {
+    for (const guard of guardsOf(scan.checker.getSymbolAtLocation(name), scan)) {
+      if (!guard.member && !guard.callers.some(({ file }) => file === node.getSourceFile().fileName)) report(name, guard);
+    }
   }
 }
 
 function checkImportEquals(node: ts.ImportEqualsDeclaration, scan: Scan, report: Report) {
   const symbol = scan.checker.getSymbolAtLocation(node.name);
-  const guard = guardOf(symbol, scan);
-  if (guard) report(node, guard);
+  for (const guard of guardsOf(symbol, scan)) report(node, guard);
   if (node.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.ExportKeyword)) {
-    for (const item of new Set(guardedExports(symbol, scan).values())) report(node, item);
+    for (const guard of flat(guardedExports(symbol, scan))) report(node, guard);
   }
 }
 
@@ -252,11 +261,16 @@ function checkIdentifier(node: ts.Identifier, scan: Scan, report: Report) {
   if ((ts.isFunctionDeclaration(parent) || ts.isVariableDeclaration(parent) || ts.isPropertyAccessExpression(parent)) && parent.name === node) return;
   const symbol = ts.isShorthandPropertyAssignment(parent) ? scan.checker.getShorthandAssignmentValueSymbol(parent)
     : scan.checker.getSymbolAtLocation(node);
-  const guard = guardOf(symbol, scan);
+  // 只取类型（typeof 插座值.成员）不算用插座的成员；受限函数连类型也不许别处取
   const onlyType = inTypeQuery(node);
-  if (guard && (!guard.member || !onlyType)) checkGuardedValue(node, guard, scan, report);
-  const exported = guardedExports(symbol, scan);
-  if (onlyType) for (const [name, entry] of exported) if (entry.member) exported.delete(name);
+  const valueGuards = (guards: readonly MemberGuard[]) => (onlyType ? guards.filter((guard) => !guard.member) : guards);
+  const guards = valueGuards(guardsOf(symbol, scan));
+  if (guards.length) checkGuardedValue(node, guards, scan, report);
+  const exported = new Map<string, readonly MemberGuard[]>();
+  for (const [name, entry] of guardedExports(symbol, scan)) {
+    const kept = valueGuards(entry);
+    if (kept.length) exported.set(name, kept);
+  }
   checkNamespace(node, exported, scan, report);
 }
 
@@ -294,7 +308,7 @@ function scanFile(source: ts.SourceFile, scan: Scan) {
 export function memberViolations(files: readonly string[], read: (file: string) => string, rules: readonly MemberGuard[]) {
   const { program, resolve } = guardedProgram(files, read, rules);
   const checker = program.getTypeChecker();
-  const guards = new Map<ts.Declaration, MemberGuard>();
+  const guards = new Map<ts.Declaration, readonly MemberGuard[]>();
   const missing: string[] = [];
   for (const rule of rules) {
     const statements: readonly ts.Statement[] = program.getSourceFile(rule.definedIn)?.statements ?? [];
@@ -307,7 +321,7 @@ export function memberViolations(files: readonly string[], read: (file: string) 
             prop.name && staticPropText(prop.name) === rule.member);
         })
       : statements.filter(ts.isFunctionDeclaration).find((node) => node.name?.text === rule.name);
-    if (declaration) guards.set(declaration, rule);
+    if (declaration) guards.set(declaration, [...(guards.get(declaration) ?? []), rule]);
     else missing.push(`${rule.definedIn} 缺少受限声明 ${rule.name}，核对窄引用守卫登记`);
   }
   return [...missing, ...program.getSourceFiles().flatMap((source) => scanFile(source, { program, checker, guards, resolve }))];

@@ -28,7 +28,7 @@ import '../../import/server/index.js';
 import '../../inbox/server/index.js';
 import '../../documents/server/index.js';
 import { AUDIT_SOURCE } from '../../core/shared/index.js';
-import { AiSettingsManager } from '../../ai/server/index.js';
+import { AiSettingsManager } from '../../ai/tests/ai-support-fixture.js';
 import { testProtector as protector } from '../../../tests/support/fake-deepseek.js';
 
 const superActor = (): Actor => (pageActor({ id: 'p0', name: '虚构操作员', permissions: ['business:edit'], role: 'super_admin', superAdminMode: true, superAdminUntil: Date.now() + 60000 }));

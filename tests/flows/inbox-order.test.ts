@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { Store, localAdministratorActor } from '../../modules/core/server/index.js';
 import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
-import { AiSettingsManager } from '../../modules/ai/server/index.js';
+import { AiSettingsManager } from '../../modules/ai/tests/ai-support-fixture.js';
 import { InboxService } from '../../modules/inbox/server/index.js';
 import { ImportManager } from '../../modules/import/server/index.js';
 import { seedWorkspaceImport } from '../../modules/import/tests/import-support-fixture.js';

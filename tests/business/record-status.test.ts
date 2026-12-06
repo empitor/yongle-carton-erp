@@ -14,7 +14,7 @@ import { AuthManager } from '../../modules/accounts/server/index.js';
 import { z } from 'zod';
 import { cookieOf, startHttp } from '../support/http-fixture.js';
 import { OrderBatchService } from '../../modules/operations/server/index.js';
-import { setDerivedOrderStatus } from '../../modules/sales/server/index.js';
+import { salesForFlow } from '../../modules/sales/server/index.js';
 import { changeOrderStatus } from '../../modules/sales/tests/sales-support-fixture.js';
 import { recordContext } from '../../modules/overview/tests/overview-reads-fixture.js';
 import { overviewSharedForAssistant } from '../../modules/overview/shared/index.js';
@@ -158,7 +158,7 @@ test('归档：归档客户、产品不连带订单；没发完货的订单不�
     }
     const confirmed = changeOrderStatus(f.store, f.order.id, 'confirm', input(f.order), actor);
     assert.equal(change('orders', confirmed).success, false, '已确认、没发完货');
-    setDerivedOrderStatus(f.store, confirmed.id, '已发货');
+    salesForFlow.setDerivedOrderStatus(f.store, confirmed.id, '已发货');
     const shipped = must(salesWrites(f.store).order(confirmed.id), '已发货订单');
     assert.equal(change('orders', shipped).success, true);
     assert.deepEqual([salesWrites(f.store).orders().length, salesWrites(f.store).orders(true).length], [0, 1]);

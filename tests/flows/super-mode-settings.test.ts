@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { AuthManager } from '../../modules/accounts/server/index.js';
 import { Store } from '../../modules/core/server/index.js';
 import { addAuthEvent, authEventRows } from '../../modules/accounts/tests/accounts-support-fixture.js';
-import { AiSettingsManager } from '../../modules/ai/server/index.js';
+import { AiSettingsManager } from '../../modules/ai/tests/ai-support-fixture.js';
 import { assistantDeps } from '../support/assistant-fixture.js';
 import { AssistantManager } from '../../modules/assistant/server/index.js';
 import { promptModules } from '../../modules/ai/shared/index.js';
@@ -27,7 +27,7 @@ async function setup() {
     assistant = new AssistantManager(built.deps);
   const p = await startProxied(
     store,
-    { assistant, aiSettings: settings, promptModules: built.deps.prompts },
+    { assistant, aiSettings: settings, promptModules: built.prompts },
     { makeAuth: (deployment) => new AuthManager(':memory:', () => clock.now, { deployment, localAdministration: true }) },
   );
   const local = cookieOf(await p.call(p.localPort, '/auth/setup', { body: testAdmin }));

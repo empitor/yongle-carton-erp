@@ -4,11 +4,11 @@ import { MIB } from '../../core/shared/index.js';
 import { usageCollector } from './usage.js';
 import { AiConnectionError } from './errors.js';
 import type { AiResponseNote } from './sockets/ai-failure.js';
-import type { ProviderTokenUsage, RawToolCall } from './sockets/ai-chat.js';
+import type { ChatHandlers, ProviderTokenUsage, RawToolCall } from './sockets/ai-chat.js';
 import { openDeepSeek, readShaped, readSse, type AiTransport, type Deadline } from './transport.js';
 import { ProtocolDiagnostics } from './protocol-diagnostics.js';
 import { chatChunkSchema, chatReplySchema } from './chat-reply.js';
-import { ChatReceiver, unrequestedTools, type ChatHandlers } from './chat-receiver.js';
+import { ChatReceiver, unrequestedTools } from './chat-receiver.js';
 
 /**
  * 对话接口（/chat/completions）的一次往返：发请求、收流或整包、拼正文/思考/工具调用、认结束原因、

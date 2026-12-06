@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DEEPSEEK_LIMITS, type UploadPurpose } from '../shared/index.js';
+import { DEEPSEEK_LIMITS } from '../shared/index.js';
 import { AiConnectionError } from './errors.js';
 import {
   DEEPSEEK_TIMEOUT_MS,
@@ -11,14 +11,12 @@ import {
   type AiTransport,
 } from './transport.js';
 import { fileBlob, isImage, isTable, knownFile, safeName } from './file-types.js';
+import type { FilePart, UploadedFile, UploadInput } from './sockets/ai-settings.js';
 
 /**
  * DeepSeek 的文件接口：上传（带过期时间）、删除，以及“上传、用完、删除”的包装。
- * 对话里用 { type: 'file', file_id } 引用上传后的文件。
+ * 对话里用 { type: 'file', file_id } 引用上传后的文件；文件的形状在 sockets/ai-settings.ts。
  */
-export type UploadInput = { name: string; data: Buffer; purpose: UploadPurpose };
-export type UploadedFile = { id: string; name: string; purpose: UploadPurpose; bytes: number };
-export type FilePart = { type: 'file'; file_id: string };
 
 /** 上传前按官方上限核对，不对的直接拒，不发出去。 */
 function checkUpload(input: UploadInput) {

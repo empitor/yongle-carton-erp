@@ -115,7 +115,7 @@ function collect(): Recorded {
         aiSettings: f.settings,
         imports: f.deps.imports,
         execution: f.deps.execution,
-        promptModules: f.deps.prompts,
+        promptModules: f.promptModules,
         problems,
       }),
     );

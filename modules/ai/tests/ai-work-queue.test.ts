@@ -2,7 +2,8 @@
 // 别的错不重发、排队的能取消。退避用 1～2 毫秒，不真等。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AiWorkQueue, type QueueState } from '../server/work-queue.js';
+import { AiWorkQueue } from '../server/work-queue.js';
+import type { QueueState } from '../server/sockets/ai-settings.js';
 import { AiConnectionError } from '../server/errors.js';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const limited = () => new AiConnectionError('rate_limit', '限流', 429);

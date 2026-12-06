@@ -9,21 +9,13 @@
  */
 import type { IncomingMessage } from 'node:http';
 import type { Actor, RequestAuth, Store, route } from '../../../core/server/index.js';
-import type { ImportWorkspaceView } from '../../shared/index.js';
+import type { ImportRecords } from './import-records.js';
 
 /** 挂地址的路由（基础的 route 往里写的那种） */
 type Router = Parameters<typeof route>[0];
 
 /** 识别导入自己的几样和建它们要的 */
 type Own = { imports: unknown; execution: unknown; receiptAi: unknown; ai: unknown; prompts: unknown };
-
-/** 正式导入的记录读法（收件箱查转订单的收件建出的订单）：只读业务库，不用识别工作区 */
-export type ImportRecords = {
-  /** 这几份工作区导入出的订单，按工作区编号；没导入过的不在里面 */
-  importedOrders: (workspaceIds: readonly string[]) => ReadonlyMap<string, NonNullable<ImportWorkspaceView['imported']>>;
-  /** 导入出这张订单的工作区编号 */
-  importSources: (orderId: number) => readonly string[];
-};
 
 export type ImportForApp<O extends Own> = {
   /** 识别工作区的默认目录：业务库目录下 ai-imports */

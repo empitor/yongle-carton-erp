@@ -1,12 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { aiQueueStates } from '../shared/index.js';
 import { AiConnectionError } from './errors.js';
-export type QueueState = {
-  state: (typeof aiQueueStates)[number];
-  position: number;
-  limit: number;
-  attempt: number;
-};
+import type { QueueState } from './sockets/ai-settings.js';
 type Job = {
   id: string;
   /** 跑一次；成功时交回把结果交给调用方的函数（各个任务的结果类型不同，排队这一层不用知道） */

@@ -8,7 +8,7 @@ export const AccountManagement = lazy(() => import('../modules/accounts/web/page
 export const OperationsPage = lazy(() => import('../modules/operations/web/pages').then((m) => ({ default: m.operationsPagesForApp.OperationsPage })));
 export const FlowPage = lazy(() => import('../modules/flow/web/pages').then((m) => ({ default: m.flowPages.FlowPage })));
 export const GlobalAssistant = lazy(() =>
-  loadWithDeletionRules(() => import('../modules/assistant/web/pages').then((m) => ({ default: m.GlobalAssistant }))),
+  loadWithDeletionRules(() => import('../modules/assistant/web/pages').then((m) => ({ default: m.assistantPagesForApp.GlobalAssistant }))),
 );
 export const OrderImportPage = lazy(() => import('../modules/import/web/pages').then((m) => ({ default: m.importPagesForApp.OrderImportPage })));
 export const InboxPage = lazy(() => import('../modules/inbox/web/pages').then((m) => ({ default: m.inboxPagesForApp.InboxPage })));

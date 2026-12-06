@@ -3,7 +3,7 @@
 // 对话层只做四件事：把话和工具发给模型、执行它调的工具、把结果原样还给它、把它的回答原样给人。
 // 服务器不猜用户的意思，不按字眼放行或拦截，不改写模型的回答；安全靠权限、写入一律出确认卡片、联网网址限制、步数上限。
 import type { Actor, Store, toolKit } from '../../../core/server/index.js';
-import type { AiSettingsManager, ChatTool, PromptPresetManager, ToolChatMessage } from '../../../ai/server/index.js';
+import type { AiSettings, ChatTool, PromptPresets, ToolChatMessage } from '../../../ai/server/index.js';
 import type { DeepSeekThinking } from '../../../ai/shared/index.js';
 import type { AssistantAttachment } from '../../shared/index.js';
 import type { AssistantSpeaker, InterimSaid, PlanCard, TurnFacts, WebSource } from '../../shared/index.js';
@@ -26,8 +26,8 @@ import type { ThreadView } from '../../shared/index.js';
 /** 一轮对话要用的服务（AssistantManager 上的同名成员）。 */
 export interface ChatServices {
   readonly store: Store;
-  readonly settings: AiSettingsManager;
-  readonly prompts: PromptPresetManager;
+  readonly settings: AiSettings;
+  readonly prompts: PromptPresets;
   readonly budgetLimits: AgentBudgetLimits;
   readonly tools: AssistantTools;
   readonly registry: AssistantToolRegistry;
@@ -84,7 +84,7 @@ export type ChatRun = {
   /** 发给模型的对话；各阶段往里追加，压缩是原地换掉前面一段。 */
   readonly messages: ToolChatMessage[];
   readonly turn: TurnState;
-  readonly promptUsage: ReturnType<PromptPresetManager['snapshot']>['usage'];
+  readonly promptUsage: ReturnType<PromptPresets['snapshot']>['usage'];
   readonly budget: AgentExecutionBudget;
   /** 这一轮服务器实际做了什么（存进回复，页面固定位置显示） */
   readonly facts: TurnFacts;

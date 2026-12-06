@@ -14,6 +14,7 @@ import {
 } from '../shared/index.js';
 import { forgetEdited, initialPromptState, refreshDefaults, restoreDefault } from './prompt-defaults.js';
 import { AppError } from '../../core/server/index.js';
+import type { PromptPresets } from './sockets/ai-prompt-presets.js';
 
 /** 复制时名字留前 75 个字再接“ 副本”，不超过名称上限 80 字 */
 const COPY_NAME_CHARS = 75;
@@ -28,7 +29,7 @@ function activePreset(state: PromptState): PromptPreset {
 }
 /**
  * 一个模块的提示词库。默认内容由用它的模块给（defaultPreset：订单、送货单识别的在识别导入，助手的在助手），
- * AI 接入只管存取、跟着默认升级和恢复默认。
+ * AI 接入只管存取、跟着默认升级和恢复默认。装配交给识别导入、助手时按 sockets/ai-prompt-presets.ts 的 PromptPresets 交。
  */
 export class PromptPresetManager {
   private db: DatabaseSync;
@@ -54,7 +55,7 @@ export class PromptPresetManager {
     if (!row) throw new Error('提示词库里没有设置行');
     return parseStoredJson(promptStateSchema, row.document, 'prompt_settings.document');
   }
-  snapshot() {
+  snapshot(): ReturnType<PromptPresets['snapshot']> {
     const state = this.view(),
       preset = activePreset(state);
     return {

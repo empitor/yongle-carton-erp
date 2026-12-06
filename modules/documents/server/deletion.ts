@@ -3,14 +3,14 @@
 // 只在初始化（清空业务数据）时清。单据模板设置（document_template_settings）不登记，初始化后保留。
 import type { DatabaseSync } from 'node:sqlite';
 import { count, deletionOps, many, registerReset, registerTableDeletion } from '../../core/server/index.js';
-import { registerBatchExports } from '../../operations/server/index.js';
+import { operationsForDocuments } from '../../operations/server/index.js';
 import { linkOrderBatchExport } from './export-records.js';
 
 function removeOrderBatchExport(db: DatabaseSync, batchId: number) {
   db.prepare('DELETE FROM document_export_order_batches WHERE batch_id=?').run(batchId);
 }
 
-registerBatchExports({
+operationsForDocuments.registerBatchExports({
   link: linkOrderBatchExport,
   remove: (store, batchId) => removeOrderBatchExport(store.db, batchId),
 });

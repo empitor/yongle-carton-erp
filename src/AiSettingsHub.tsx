@@ -1,15 +1,19 @@
 import { businessSettingsTab } from '../modules/assistant/shared/index';
 import { pageHref, pageParams } from '../modules/core/shared/index';
-import { lazy, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { inboxWebForApp } from '../modules/inbox/web/index';
 import type { AuthState } from '../modules/core/web/index';
 import { promptModules } from '../modules/ai/shared/index';
-import { AssistantPlugins } from '../modules/assistant/web/index';
 import { documentsWebForApp } from '../modules/documents/web/index';
 import { settingsTabsOf } from './app-shell';
+import { loadWithDeletionRules } from './deletion-rules';
 
 const AiSettingsPage = lazy(() => import('../modules/ai/web/pages').then((m) => ({ default: m.aiPagesForApp.AiSettingsPage })));
 const PromptSettingsPage = lazy(() => import('../modules/ai/web/pages').then((m) => ({ default: m.aiPagesForApp.PromptSettingsPage })));
+// 和全局助手同一块（登录后外壳就加载了，那一块用到删除归档的业务规则，照它一样带上规则），不进首屏
+const AssistantPlugins = lazy(() =>
+  loadWithDeletionRules(() => import('../modules/assistant/web/pages').then((m) => ({ default: m.assistantPagesForApp.AssistantPlugins }))),
+);
 
 /**
  * 设置：页签和财务各页用同一套样式（record-view-tabs fin-tabs）。
@@ -78,7 +82,9 @@ export default function AiSettingsHub({ actor }: { actor: NonNullable<AuthState[
       )}
       {tab === 'tools' && (
         <section role={panel} aria-label="高级：插件与工具">
-          <AssistantPlugins />
+          <Suspense fallback={<p role="status">正在打开…</p>}>
+            <AssistantPlugins />
+          </Suspense>
         </section>
       )}
       {shown('prompts') && (

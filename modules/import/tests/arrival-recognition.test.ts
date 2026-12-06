@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { prepareArrivalRecognition } from '../server/index.js';
 import { ReceiptAi } from '../server/receipt-ai.js';
 import { Store, localAdministratorActor } from '../../core/server/index.js';
-import { PromptPresetManager } from '../../ai/server/index.js';
+import { PromptPresetManager } from '../../ai/tests/ai-support-fixture.js';
 import { supplierDefaultPreset } from '../server/default-prompts/supplier-delivery.js';
 import { flowSharedForImport } from '../../flow/shared/index.js';
 import { fakeAiSettings } from '../../../tests/support/fake-deepseek.js';

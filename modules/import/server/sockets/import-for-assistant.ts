@@ -1,14 +1,17 @@
 /**
  * 插座 importForAssistant：识别导入交给助手的 12 条命令（订单导入 order_import.* 和到货识别 arrival.recognize），
- * 和助手要用的识别任务读法（卡片名单判断“是不是这次对话交来的”、会话页的任务视图）、会话里正在识别的任务。
+ * 和助手要用的识别任务读法（卡片名单判断“是不是这次对话交来的”、会话页的任务视图）、会话里正在识别的任务，
+ * 正式导入的记录读法（形状在 import-records.ts）、读附件时把原文件变成对话内容块的做法。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/import/tests/sockets/。
  *
  * Own 是识别导入自己的几样：装配建的识别导入总入口、正式导入、到货识别（建助手时给的 imports、execution、receiptAi，
  * 助手原样转交），和这一轮记模型用量的 onUsage（类型跟着识别导入调模型的写法）。插座文件不引本模块的实现，
  * 这几样的类型写成类型参数，由实现标注时填上；别的服务写在 ImportNeeds 里。
  */
+import type { AiSettings, ChatPart } from '../../../ai/server/index.js';
 import type { Actor, Store, toolKit } from '../../../core/server/index.js';
 import type { ImportPreview, RecognitionMode } from '../../shared/index.js';
+import type { ImportRecords } from './import-records.js';
 
 /** 这个进程里正在识别的任务（任务编号）：读视图时据此认出“上次识别已中断” */
 export type OrderTasks = { running: Set<string> };
@@ -66,4 +69,16 @@ export type ImportForAssistant<Own> = {
     services: ImportNeeds<Own>,
     slot: (name: string) => Pick<toolKit.ToolSlot, 'where' | 'read'>,
   ) => { activeId?: string; tasks: OrderTaskView[] };
+  /** 正式导入的记录读法：助手交给收件箱的工具、建识别导入命令要的收件时用（和 importForApp 交给装配的同一种） */
+  importRecords: (store: Store) => ImportRecords;
+  /**
+   * 几份原文件变成对话里的内容块交给 job（每份一组，顺序和传进来的一样）：图片原图内联，别的按识别导入的规则经 ai 上传，
+   * 外发前每份先过安全检查；和识别导入自己读原件是同一处。助手读附件用（ai 换成自己留 7 天、不删的上传）
+   */
+  withSourceParts: <T>(
+    ai: Pick<AiSettings, 'withUploadedFiles'>,
+    files: { name: string; data: Buffer }[],
+    job: (parts: ChatPart[][]) => Promise<T>,
+    signal?: AbortSignal,
+  ) => Promise<T>;
 };

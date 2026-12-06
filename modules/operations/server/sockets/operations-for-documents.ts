@@ -1,6 +1,7 @@
 /**
  * 插座 operationsForDocuments：采购库存交给单据导出服务端的：采购单导出成订货单时读采购单、订货单和供应商，
- * 合单预览、看号占号，交付完成时标已订货、建或沿用订货单；订货单号。
+ * 合单预览、看号占号，交付完成时标已订货、建或沿用订货单；订货单号。还有单据导出启动时登记一次的订货单来源导出钩子
+ * （只许 modules/documents/server/deletion.ts 直接调，别处调由窄引用守卫拦，见 tests/checks/module-narrow-refs.test.ts）。
  * 共用层给单据导出的是 operationsSharedForDocuments（modules/operations/shared/）。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
@@ -11,6 +12,12 @@ import type {
 import type { Ids } from './ids.js';
 
 /** 按编号读：一个编号或几个；不给是全部 */
+
+/** 单据导出登记的订货单来源导出：交付完成时把订货单挂到导出记录上，订货单删掉时一起删关联 */
+export type BatchExportHooks = {
+  link(store: Store, batchId: number, exportId: string): void;
+  remove(store: Store, batchId: number): void;
+};
 
 export type OperationsForDocuments = {
   /** 采购单、订货单、供应商的读法（和采购页同一份） */
@@ -46,4 +53,6 @@ export type OperationsForDocuments = {
   };
   /** 订货单号：订货单编号 → 单号（含归档的）；编号给空列表回空的 */
   batchNumbers: (store: Store, ids: readonly number[]) => Map<number, string>;
+  /** 单据导出启动时登记一次订货单来源导出；登记第二次报 500，不覆盖 */
+  registerBatchExports: (hooks: BatchExportHooks) => void;
 };

@@ -1,5 +1,5 @@
 import { extname } from 'node:path';
-import type { AiSettingsManager, ChatMessage, ChatPart } from '../../ai/server/index.js';
+import type { AiSettings, ChatMessage, ChatPart } from '../../ai/server/index.js';
 import type { UploadPurpose } from '../../ai/shared/index.js';
 import { AppError, validateAttachment } from '../../core/server/index.js';
 import { MIB } from '../../core/shared/index.js';
@@ -51,7 +51,7 @@ const intro = (name: string): ChatPart => ({
  * 识别导入（一份）和助手读附件（几份）都走这一处。
  */
 export async function withSourceParts<T>(
-  ai: Pick<AiSettingsManager, 'withUploadedFiles'>,
+  ai: Pick<AiSettings, 'withUploadedFiles'>,
   files: { name: string; data: Buffer }[],
   job: (parts: ChatPart[][]) => Promise<T>,
   signal?: AbortSignal,
@@ -77,7 +77,7 @@ export async function withSourceParts<T>(
 
 /** 一份原文件：开头一句说明，后面接文件内容块，交给 job。 */
 export function withSourceFile<T>(
-  ai: Pick<AiSettingsManager, 'withUploadedFiles'>,
+  ai: Pick<AiSettings, 'withUploadedFiles'>,
   file: { name: string; data: Buffer },
   job: (message: ChatMessage) => Promise<T>,
   signal?: AbortSignal,

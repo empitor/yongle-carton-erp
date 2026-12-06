@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import type { Actor, Store } from '../../core/server/index.js';
 import { AppError, many, requireSignedIn, viaEntry } from '../../core/server/index.js';
 import { AUDIT_SOURCE } from '../../core/shared/index.js';
-import type { AiSettingsManager, PromptPresetManager } from '../../ai/server/index.js';
+import type { AiSettings, PromptPresets } from '../../ai/server/index.js';
 import { importForAssistant } from '../../import/server/index.js';
 import type { PromptModuleId } from '../../ai/shared/index.js';
 import { inboxForAssistant } from '../../inbox/server/index.js';
@@ -51,7 +51,7 @@ type ChatLive = [emit: (event: string, data: unknown) => void, liveActor: () => 
  */
 export type AssistantDeps = Omit<ToolServices, 'registry' | 'orderTasks' | 'fromInbox' | 'onUsage'> & {
   store: Store;
-  prompts: Record<PromptModuleId, PromptPresetManager>;
+  prompts: Record<PromptModuleId, PromptPresets>;
   backup: BackupSettings;
   toolSettingsFile: string;
 };
@@ -71,9 +71,9 @@ export const inboxForImport = (services: Pick<ToolServices, 'accounts' | 'import
 export class AssistantManager {
   readonly pageBridge = new AssistantPageBridge();
   readonly store: Store;
-  readonly settings: AiSettingsManager;
+  readonly settings: AiSettings;
   /** 助手自己的人设（提示词模块 assistant） */
-  readonly prompts: PromptPresetManager;
+  readonly prompts: PromptPresets;
   readonly budgetLimits: AgentBudgetLimits;
   readonly agent: AgentConfig;
   readonly tools: AssistantTools;

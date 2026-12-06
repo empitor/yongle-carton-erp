@@ -20,18 +20,23 @@ import { listFields } from './record-lists.js';
 import { assertNewProductAllowed, assertPlannedProductsUnique, describeProduct, duplicateCustomers } from './duplicate-records.js';
 import { MarkService } from './product-marks.js';
 
-export { sales, setDerivedOrderStatus, recomputeOrderTotals } from './records.js';
+export { sales } from './records.js';
 export { salesRegistry } from './registry.js';
 export { saveBusinessRecord } from './save-record.js';
 export { salesReads } from './read-lookups.js';
-import { sales } from './records.js';
+import { recomputeOrderTotals, sales, setDerivedOrderStatus } from './records.js';
 import { trackOrders, trackedOrder } from './tracked-orders.js';
 import type { SalesForFlow } from './sockets/sales-for-flow.js';
-/** 给单据流转服务端的只读（插座 sockets/sales-for-flow.ts）：交给助手的送货、生产试算和完工卡片版本戳用 */
+/**
+ * 给单据流转服务端的（插座 sockets/sales-for-flow.ts）：读的给交给助手的送货、生产试算和完工卡片版本戳用；
+ * 订单状态写回、合计重算只给订单进度调
+ */
 export const salesForFlow: SalesForFlow = {
   products: (store) => sales(store).products(),
   customers: (store, ids) => sales(store).customers(true, ids),
   trackedOrders: (store, ids) => trackOrders(store, sales(store).ordersByIds(ids)),
+  setDerivedOrderStatus: (store, id, status) => setDerivedOrderStatus(store, id, status),
+  recomputeOrderTotals: (store) => recomputeOrderTotals(store),
 };
 /** 给助手用的（插座 sockets/sales-for-assistant.ts）：唛头的三条工具（marks.*），卡片上的客户、产品、订单，体检读没定客户的产品 */
 export const salesForAssistant: SalesForAssistant = { tools: markTools, cards: salesCards, unassignedProducts };

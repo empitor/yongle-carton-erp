@@ -17,7 +17,7 @@ import { testImports } from '../../../tests/support/order-import-fixture.js';
 import { fakeAiSettings, freshUserText, httpError, turnFailure, type AiTransport } from '../../../tests/support/fake-deepseek.js';
 import type { ChatBody, ChatCall } from '../../../tests/support/fake-deepseek-wire.js';
 import { imageFixture } from '../../../tests/support/import-fixtures.js';
-import type { AiSettingsManager } from '../../ai/server/index.js';
+import type { AiSettingsManager } from '../../ai/tests/ai-support-fixture.js';
 import { today } from '../../core/shared/index.js';
 import { actor as baseActor, grant } from '../../../tests/support/actor-fixture.js';
 
@@ -220,6 +220,8 @@ export function createOrderWorkflowFixture(
     manager,
     /** 建助手用的全套依赖（三个提示词模块的表、到货识别……） */
     deps: built.deps,
+    /** 三个提示词模块的管理器本身（挂设置页地址用；deps.prompts 是同一张表按助手要的形状给的） */
+    promptModules: prompts,
     imports,
     execution,
     thread,

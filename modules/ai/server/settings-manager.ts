@@ -12,15 +12,16 @@ import {
   type DeepSeekVoice,
 } from '../shared/index.js';
 import { AiConnectionError, keyRequiredError } from './errors.js';
-import type { ChatMessage, ChatTool, ToolChatMessage } from './sockets/ai-chat.js';
+import type { ChatMessage, ChatTool, FormOptions, FormTool, ToolChatMessage, ToolChatOptions, ToolChatResult } from './sockets/ai-chat.js';
+import type { FilePart, QueueState, SpeechAudio, UploadedFile, UploadInput, WebSearchResult } from './sockets/ai-settings.js';
 import { CHAT_FIRST_CONTENT_TIMEOUT_MS, CHAT_IDLE_TIMEOUT_MS, withChatRetry } from './chat-retry.js';
-import { completeChatForm, completeChatTools, type FormOptions, type FormTool, type ToolChatOptions, type ToolChatResult } from './chat-tools.js';
-import { deleteFile, uploadFile, withUploadedFiles, type FilePart, type UploadInput, type UploadedFile } from './files.js';
-import { speechToText, textToSpeech, type SpeechAudio } from './speech.js';
-import { requestWindow, SEARCH_REQUESTS_PER_SECOND, webFetch, webSearch, type WebSearchResult } from './web.js';
+import { completeChatForm, completeChatTools } from './chat-tools.js';
+import { deleteFile, uploadFile, withUploadedFiles } from './files.js';
+import { speechToText, textToSpeech } from './speech.js';
+import { requestWindow, SEARCH_REQUESTS_PER_SECOND, webFetch, webSearch } from './web.js';
 import { getBalance } from './balance.js';
 import { deepSeekTransport, type AiTransport } from './transport.js';
-import { AiWorkQueue, type QueueState } from './work-queue.js';
+import { AiWorkQueue } from './work-queue.js';
 import { SettingsRepository, type SettingsDocument } from './settings-repository.js';
 
 const CSRF_TOKEN_BYTES = 32;
@@ -48,7 +49,7 @@ const savedCheck = (): AiKeyCheck => ({ state: 'saved', message: '密钥已加�
 
 /**
  * AI 接入的总入口：保存一个 DeepSeek 密钥（加密存储），对话、文件、语音、联网都从这里调。
- * 密钥始终留在这里面，不提供读取密钥的接口。
+ * 密钥始终留在这里面，不提供读取密钥的接口。装配交给识别导入、助手时按 sockets/ai-settings.ts 的 AiSettings 交。
  */
 export class AiSettingsManager {
   readonly workQueue = new AiWorkQueue(() => this.document.recognitionConcurrency);

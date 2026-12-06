@@ -139,7 +139,7 @@ export const moduleRegistries: readonly RegistryEntry[] = [
   { owner: '采购库存', file: 'modules/operations/server/registry.ts', symbol: 'operationsRegistry.registerFlow',
     what: '完整视图需要的单据事实、改采购单和库存品的连带、成品批次事实与登记到货',
     whenMissing: '依赖单据事实的读写直接报 500，拒绝写入' },
-  { owner: '采购库存', file: 'modules/operations/server/registry.ts', symbol: 'registerBatchExports',
+  { owner: '采购库存', file: 'modules/operations/server/index.ts', symbol: 'operationsForDocuments.registerBatchExports',
     what: '单据导出登记如何写入和移除订货批次的来源导出关联',
     whenMissing: '创建带来源的批次或撤掉最后一张采购单时直接报 500，回滚变更' },
 ];

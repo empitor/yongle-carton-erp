@@ -3,13 +3,13 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Store } from '../../modules/core/server/index.js';
 import { ImportManager, importForApp } from '../../modules/import/server/index.js';
-import { PromptPresetManager } from '../../modules/ai/server/index.js';
+import { PromptPresetManager } from '../../modules/ai/tests/ai-support-fixture.js';
 import { defaultPromptPreset, supplierDefaultPreset } from '../../modules/import/tests/import-support-fixture.js';
 import { setSourceDocument } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { makeSettings } from './assistant-fixture.js';
 import { businessBase } from './business-base-fixture.js';
 import { imageFixture } from './import-fixtures.js';
-import type { AiSettingsManager } from '../../modules/ai/server/index.js';
+import type { AiSettingsManager } from '../../modules/ai/tests/ai-support-fixture.js';
 import type { ChatCall } from './fake-deepseek-wire.js';
 import { actor } from './actor-fixture.js';
 const arrivalAnalysis = () => ({

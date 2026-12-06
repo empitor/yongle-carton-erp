@@ -1,7 +1,7 @@
 import '../../modules/flow/server/index.js';
 import '../../modules/operations/server/index.js';
 import type { Store } from '../../modules/core/server/index.js';
-import { recomputeOrderTotals, sales, saveBusinessRecord, setDerivedOrderStatus } from '../../modules/sales/server/index.js';
+import { sales, salesForFlow, saveBusinessRecord } from '../../modules/sales/server/index.js';
 import { must } from './read-result.js';
 import { derivedOrderStatuses, type CustomerInput, type OrderInput, type ProductInput } from '../../modules/sales/shared/index.js';
 
@@ -39,7 +39,7 @@ export function salesWrites(store: Store) {
     saveOrder(input: OrderInput, id?: number, version?: number, includeArchived = false) {
       if (id === undefined && derivedOrderStatuses.includes(input.status)) {
         const saved = saveBusinessRecord(store, { entity: 'orders', action: 'create', input: { ...input, status: '已确认' } }, manual);
-        setDerivedOrderStatus(store, saved.id, input.status);
+        salesForFlow.setDerivedOrderStatus(store, saved.id, input.status);
         return must(read.order(saved.id, true), '刚保存的订单 ' + saved.id);
       }
       const saved = saveBusinessRecord(
@@ -52,7 +52,7 @@ export function salesWrites(store: Store) {
       return must(read.order(saved.id, true), '刚保存的订单 ' + saved.id);
     },
     recomputeOrderTotals() {
-      return recomputeOrderTotals(store);
+      return salesForFlow.recomputeOrderTotals(store);
     },
   });
 }

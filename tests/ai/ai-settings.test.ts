@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { AiSettingsManager } from '../../modules/ai/server/index.js';
+import { AiSettingsManager } from '../../modules/ai/tests/ai-support-fixture.js';
 import { aiForApp } from '../../modules/ai/server/index.js';
 import { createApp } from '../../server/app.js';
 import { listen, startHttp, testProblems } from '../support/http-fixture.js';
