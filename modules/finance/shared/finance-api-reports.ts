@@ -3,6 +3,7 @@
 // 看板（reports/dashboard）是甲在第 1 批给概览写的（照 modules/finance/server/reports/reports.ts 的 dashboard）。
 import type { FinanceSourceKind } from '../../finance-facts/shared/index.js';
 import type { z } from 'zod';
+import type { ApiFile } from '../../core/shared/index.js';
 import type { Data, Page, Paging } from './finance-api-shapes.js';
 // 正文类型从 finance-bodies-reports.ts 的规则推出（服务端照同一份校验）
 import type {
@@ -279,6 +280,8 @@ export type ReportsApi = {
     query: { period: string };
     response: TrialReport | BalanceReport | ProfitReport | CashflowReport;
   };
+  /** 一张正式报表导出 Excel */
+  'GET /finance/reports/:kind/export': { query: { period: string }; response: ApiFile };
   'GET /finance/budgets': { query: { period: string } & Paging; response: Page<BudgetRow> };
   /** 新建或改一个科目这个月的预算（改要带版本） */
   'PUT /finance/budgets': { body: z.input<typeof budgetBody>; response: BudgetRecord };
@@ -297,4 +300,6 @@ export type ReportsApi = {
   /** 结账、反结账：回这个月改好的期间记录 */
   'POST /finance/closing/close': { body: z.input<typeof closeBody>; response: FinancePeriod };
   'POST /finance/closing/reopen': { body: z.input<typeof reopenBody>; response: FinancePeriod };
+  /** 一个月的归档包（zip，下载） */
+  'GET /finance/archive/download': { query: { period: string }; response: ApiFile };
 };

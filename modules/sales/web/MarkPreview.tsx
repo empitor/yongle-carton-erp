@@ -1,26 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { drawPdfPage, openPdf, type PdfDocument } from '../../core/web/index';
-import { readMarkFile } from './mark-api';
+import { markFileUrl, readMarkFile } from './mark-api';
 
 /** 最多记住几份读过的文件 */
 const CACHED_FILES = 8;
 /** 预览框量不出宽度时按多宽画 */
 const FALLBACK_WIDTH = 320;
-/** 同一文件被多款唛头引用时只下载一次，翻页和切换不重复请求。 */
-const documents = new Map<string, Promise<{ kind: 'pdf'; doc: PdfDocument } | { kind: 'image' }>>();
-function load(url: string) {
-  let task = documents.get(url);
+/** 同一文件被多款唛头引用时只下载一次，翻页和切换不重复请求。按唛头编号记。 */
+const documents = new Map<number, Promise<{ kind: 'pdf'; doc: PdfDocument } | { kind: 'image' }>>();
+function load(id: number) {
+  let task = documents.get(id);
   if (!task) {
     task = (async () => {
-      const response = await readMarkFile(url);
+      const response = await readMarkFile({ id });
       if (!response.ok) throw new Error('读取文件失败');
       const type = response.headers.get('content-type') || '';
       if (type.startsWith('image/')) return { kind: 'image' as const };
       const doc = await openPdf(await response.arrayBuffer()).promise;
       return { kind: 'pdf' as const, doc };
     })();
-    documents.set(url, task);
-    task.catch(() => documents.delete(url));
+    documents.set(id, task);
+    task.catch(() => documents.delete(id));
     // 超过上限丢掉最早读的那份
     const oldest = documents.keys().next();
     if (documents.size > CACHED_FILES && !oldest.done) documents.delete(oldest.value);
@@ -30,19 +30,20 @@ function load(url: string) {
 
 /** 显示图片或 PDF 的某一页。page 为 0 时显示第一页。 */
 export default function MarkPreview({
-  url,
+  mark,
   page = 0,
   alt = '唛头预览',
   pager = false,
 }: {
-  url: string;
+  mark: { id: number };
   page?: number;
   alt?: string;
   /** 大预览里可以翻看整份文件的每一页 */
   pager?: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null),
-    box = useRef<HTMLDivElement>(null);
+    box = useRef<HTMLDivElement>(null),
+    { id } = mark;
   const [kind, setKind] = useState<'pdf' | 'image' | ''>(''),
     [error, setError] = useState(''),
     [current, setCurrent] = useState(Math.max(page, 1)),
@@ -55,7 +56,7 @@ export default function MarkPreview({
     setError('');
     void (async () => {
       try {
-        const file = await load(url);
+        const file = await load(id);
         if (!live) return;
         setKind(file.kind);
         if (file.kind !== 'pdf') return;
@@ -75,13 +76,13 @@ export default function MarkPreview({
       live = false;
       stopDrawing?.();
     };
-  }, [url, current]);
+  }, [id, current]);
   return (
     <div className="mark-preview" ref={box}>
       {error ? (
         <p className="sub">{error}</p>
       ) : kind === 'image' ? (
-        <img src={url} alt={alt} />
+        <img src={markFileUrl(mark)} alt={alt} />
       ) : (
         <canvas ref={canvas} aria-label={alt} />
       )}

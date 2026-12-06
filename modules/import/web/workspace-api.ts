@@ -1,12 +1,6 @@
-import { z } from 'zod';
-import { call, uploadFile } from '../../core/web/index';
+import { call } from '../../core/web/index';
 import { AI_HTTP_TIMEOUT_MS, type AiProgress } from '../../ai/shared/index';
-import {
-  aiProgressSchema,
-  importWorkspaceViewSchema,
-  type ImportPreview,
-  type ImportsApi,
-} from '../shared/index';
+import { aiProgressSchema, type ImportPreview, type ImportsApi } from '../shared/index';
 import type { FileMode } from './fileStatus';
 
 /**
@@ -14,7 +8,7 @@ import type { FileMode } from './fileStatus';
  * 按接口表（modules/import/shared/imports-api.ts）经 call({ aiToken }) 发：写入带工作区自己的页面凭证
  * （列表回答里的 csrfToken，放在请求头 X-ERP-AI-Token），读不要凭证。
  * 识别边算边推进度：同样按表经 call({ aiToken, events }) 发，回的事件流由它读，progress 交给调用方给的 onProgress。
- * 每次请求等到 AI_HTTP_TIMEOUT_MS 为止。
+ * 上传原件（原始字节）经同一个调用器的 upload 发，凭证也放 X-ERP-AI-Token。每次请求等到 AI_HTTP_TIMEOUT_MS 为止。
  */
 
 type Options = {
@@ -50,14 +44,17 @@ function showProgress(event: string, data: unknown, onProgress: (p: AiProgress) 
   if (progress.success) onProgress(progress.data);
 }
 
-const base = '/api/ai/imports';
+/** 回文件的两条只拼地址（给 <a href>、<img src>，浏览器自己带登录 Cookie） */
+const files = call<ImportsApi>();
 
 /** 工作区列表：凭证、AI 状态、文件、归档、读不出来的、识别队列 */
 export const readImports = () => imports()('GET /ai/imports');
 export const readWorkspace = (id: string) => imports()('GET /ai/imports/:id', { params: { id } });
-/** 原件：下载，图片加 ?view=image 直接显示 */
-export const workspaceFileUrl = (id: string) => base + '/' + id + '/file';
-export const failureDownloadUrl = (id: string) => base + '/diagnostics/' + id + '?download=1';
+/** 原件：下载；图片给 view 'image' 直接显示 */
+export const workspaceFileUrl = (id: string, view?: 'image') =>
+  files.href('GET /ai/imports/:id/file', { params: { id }, query: { view } });
+export const failureDownloadUrl = (id: string) =>
+  files.href('GET /ai/imports/diagnostics/:failureId', { params: { failureId: id }, query: { download: '1' } });
 
 /** 对一份文件办的事（POST /ai/imports/:id/<办的事>）：改识别类型、排队识别、保存修改、撤回、保存对应、取消、关联到货单 */
 type WorkspaceAction = 'mode' | 'enqueue' | 'edit' | 'undo' | 'mapping' | 'cancel' | 'arrival/link';
@@ -110,21 +107,13 @@ export const readFailures = (offset: number, workspaceId: string) =>
     query: { offset, ...(workspaceId ? { workspaceId } : {}) },
   });
 
-/** 上传的回答（上传地址收原始字节，不在接口表里，按结构认）：这份工作区，撞上还没处理的同一份文件时带 duplicate */
-const uploaded = z.object({ duplicate: z.boolean().optional(), workspace: importWorkspaceViewSchema });
-/** 上传一份原件；mode 是新文件按哪种类型识别。回答：是不是撞上了还没处理的同一份文件、这份工作区 */
+/** 上传一份原件（原始字节）；mode 是新文件按哪种类型识别。回答：是不是撞上了还没处理的同一份文件、这份工作区 */
 export async function uploadWorkspaceFile(token: string, file: File, mode: FileMode) {
-  const reply = uploaded.safeParse(
-    await uploadFile(base + '/upload', file, {
-      token,
-      tokenHeader: 'X-ERP-AI-Token',
-      signal: AbortSignal.timeout(AI_HTTP_TIMEOUT_MS),
-      headers: { 'X-File-Name': encodeURIComponent(file.name), 'X-Import-Mode': mode },
-      failure: file.name + ' 上传失败',
-    }),
-  );
-  if (!reply.success) throw new Error(file.name + ' 已上传，但读不出结果，请刷新后查看。');
-  return { duplicate: reply.data.duplicate === true, workspace: reply.data.workspace };
+  const reply = await imports({ token, failure: file.name + ' 上传失败' }).upload('POST /ai/imports/upload', {
+    file,
+    headers: { 'X-File-Name': encodeURIComponent(file.name), 'X-Import-Mode': mode },
+  });
+  return { duplicate: reply.duplicate === true, workspace: reply.workspace };
 }
 
 /** 批量归档、恢复、永久删除的逐份结果 */

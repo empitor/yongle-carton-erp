@@ -39,7 +39,7 @@ export { authChanged, canEditBusiness, canViewFinance, readOnlyNotice, useAuthSt
 export type { AuthState } from './auth-state';
 export { readJson, textField } from './read-body';
 export { readEventStream } from './event-stream';
-export { isConflict, isNetworkError, readAuthState, request, retryWhenBusy, serviceUnavailable, throwIfFailed, uploadFile } from './http';
+export { isConflict, isNetworkError, readAuthState, request, retryWhenBusy, serviceUnavailable, throwIfFailed } from './http';
 export { registerAccountSessionReader, SlotProvider, useAdmin, useSlots } from './slots';
 export type { FileSaver, Slots, UiComponent } from './slots';
 export { useAction, useBusinessRevision, useLoad } from './data-hooks';

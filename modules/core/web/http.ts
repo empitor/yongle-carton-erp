@@ -177,7 +177,7 @@ export function tokenRequest(url: string, token: string, body?: unknown, signal?
   );
 }
 
-export type UploadOptions = {
+type UploadOptions = {
   /** 页面凭证。不给就现读登录状态；连续传多份时先读一次传进来。 */
   token?: string;
   /** 凭证放在哪个请求头。AI 导入工作区用自己的凭证头 X-ERP-AI-Token。 */
@@ -190,9 +190,9 @@ export type UploadOptions = {
 };
 /**
  * 原文件直传：带页面凭证，401 回到登录，错误说明转中文，非 JSON 响应不报语法错误。
- * 上传地址不在接口表里，回答如实是 unknown：要用回答的调用方自己按结构（zod）校验。
+ * 只由按接口表发的 call() 的 upload 经它发（call.ts）：地址、请求头按表拼好，回答的类型来自接口表，不做运行时校验。
  */
-export async function uploadFile(url: string, file: Blob, options: UploadOptions = {}): Promise<unknown> {
+export async function uploadFile<T>(url: string, file: Blob, options: UploadOptions = {}): Promise<T> {
   const init = (token: string): RequestInit => ({
     method: 'POST',
     ...(options.signal ? { signal: options.signal } : {}),
@@ -207,5 +207,5 @@ export async function uploadFile(url: string, file: Blob, options: UploadOptions
     options.token !== undefined
       ? await request(url, init(options.token))
       : await sendWithAuth(url, init);
-  return responseData<unknown>(r, options.failure || '上传失败，请稍后重试。');
+  return responseData<T>(r, options.failure || '上传失败，请稍后重试。');
 }

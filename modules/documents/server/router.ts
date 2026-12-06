@@ -18,7 +18,7 @@ import { renderBusinessForm } from './render.js';
 
 /*
  * 单据导出的地址（挂在 /api/documents 下，接口表 modules/documents/shared/documents-api.ts）。
- * 回文件内容的三个地址（预览 Word 排版、测试样张、导出文件）不是 JSON 来回，照旧用 express 注册。
+ * 回文件内容的三个地址（预览 Word 排版、测试样张、导出文件）按文件注册（on.file），文件头由 sendFile 写。
  * 注册顺序就是匹配顺序：/templates 要排在 /:id 前面。
  */
 const mime: Record<DocumentFormat, string> = {
@@ -39,7 +39,6 @@ function sendFile(res: Response, bytes: Buffer, format: DocumentFormat, filename
 const recordId = z.coerce.number().int().positive();
 
 type Routes = {
-  router: Router;
   on: ReturnType<typeof route<DocumentsApi>>;
   store: Store;
   service: BusinessDocuments;
@@ -48,7 +47,7 @@ type Routes = {
 };
 
 /** 单张、合并订货单的预览内容和 Word 排版预览 */
-function previewRoutes({ router, on, service, actor }: Routes) {
+function previewRoutes({ on, service, actor }: Routes) {
   on('GET /documents/preview/:kind/:id', ({ param, query, req }) => {
     actor(req);
     const q = documentPreviewQuerySchema.parse(query);
@@ -64,16 +63,16 @@ function previewRoutes({ router, on, service, actor }: Routes) {
   });
   // 预览 Word 排版：只排版给人看，直接回文件内容；不占订货单号、不写导出记录和审计、不改状态。
   // 权限和正式导出一样（要页面凭证和 business:edit）
-  router.post('/preview-file', async (req, res) => {
+  on.file('POST /documents/preview-file', async ({ body, req, res }) => {
     const who = actor(req, true),
-      bytes = await service.previewFile(req.body, who);
+      bytes = await service.previewFile(body, who);
     if (actor(req, true).id !== who.id) throw new AppError('登录身份已变化。', 403);
     sendFile(res, bytes, 'docx');
   });
 }
 
 /** 模板设置、测试样张 */
-function templateRoutes({ router, on, store, actor }: Routes) {
+function templateRoutes({ on, store, actor }: Routes) {
   on('GET /documents/templates', ({ req }) => {
     actor(req);
     return new DocumentTemplateSettings(store).get();
@@ -83,9 +82,9 @@ function templateRoutes({ router, on, store, actor }: Routes) {
     actor(req, true);
     return sampleDocument(templatePreviewSchema.parse(body).template);
   });
-  router.post('/templates/sample', async (req, res) => {
+  on.file('POST /documents/templates/sample', async ({ body, req, res }) => {
     const who = actor(req, true),
-      { template, format } = templateSampleSchema.parse(req.body);
+      { template, format } = templateSampleSchema.parse(body);
     const bytes = await renderBusinessForm(sampleDocument(template), format);
     if (actor(req, true).id !== who.id) throw new AppError('登录身份已变化。', 403);
     sendFile(res, bytes, format, '测试样张-' + template.title + '.' + format);
@@ -93,7 +92,7 @@ function templateRoutes({ router, on, store, actor }: Routes) {
 }
 
 /** 正式导出、查状态、下载文件、交付完成 */
-function exportRoutes({ router, on, service, actor }: Routes) {
+function exportRoutes({ on, service, actor }: Routes) {
   on('POST /documents', async ({ body, req }) => {
     const who = actor(req, true),
       result = await service.generate(body, who);
@@ -101,9 +100,9 @@ function exportRoutes({ router, on, service, actor }: Routes) {
     return result;
   });
   on('GET /documents/:id', ({ param, req }) => service.status(param('id'), actor(req)));
-  router.get('/:id/file', (req, res) => {
+  on.file('GET /documents/:id/file', ({ param, req, res }) => {
     const who = actor(req),
-      v = service.file(String(req.params.id), who);
+      v = service.file(param('id'), who);
     res.on('finish', () => {
       try {
         if (req.method === 'GET') service.delivered(v.requestId, who);
@@ -130,7 +129,7 @@ export function documentsRouter(store: Store, auth?: RequestAuth) {
     res.set('Cache-Control', 'no-store');
     next();
   });
-  const routes: Routes = { router, on: route<DocumentsApi>(router, '/documents'), store, service: new BusinessDocuments(store), actor };
+  const routes: Routes = { on: route<DocumentsApi>(router, '/documents'), store, service: new BusinessDocuments(store), actor };
   previewRoutes(routes);
   templateRoutes(routes);
   exportRoutes(routes);

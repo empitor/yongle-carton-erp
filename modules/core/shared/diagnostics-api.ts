@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { apiMethods } from './api-table.js';
 
 /*
- * 出错记录的各栏上限和页面上报的接口表（服务端 modules/core/server/diagnostics/：page-problems.ts 收上报，problem-log.ts 记的时候截断）。
+ * 出错记录的各栏上限，页面上报和健康检查的接口表（服务端 modules/core/server/diagnostics/：page-problems.ts 收上报，
+ * problem-log.ts 记的时候截断；健康检查由装配 server/app.ts 挂）。
  * 表的写法见 api-table.ts。
  */
 
@@ -37,7 +38,12 @@ const pageProblemSchema = z.strictObject({
 /** 页面一次上报的正文：1 到 10 条 */
 export const pageProblemsSchema = z.strictObject({ problems: z.array(pageProblemSchema).min(1).max(REPORTS_MAX) });
 
+/** 服务状态：从域名进来的只有 ok，本机端口进来的带上程序名、版本、进程号（停服务、启动、打补丁的脚本用） */
+type Health = { ok: true } | { ok: true; app: string; version: string; processId: number; mode: string; database: string };
+
 export type DiagnosticsApi = {
+  /** 健康检查（装配 server/app.ts 挂，不用登录） */
+  'GET /health': { response: Health };
   /** 收下回 202；内容不对只回 { message }（不带 code）。上报的成败不影响页面 */
   'POST /diagnostics/page-problems': { body: z.input<typeof pageProblemsSchema>; response: { ok: true } };
 };

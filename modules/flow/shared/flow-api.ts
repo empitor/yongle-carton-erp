@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { ArchiveResult, Empty, pagingSchema, recordArchiveInputSchema } from '../../core/shared/index.js';
+import type { ApiFile, ArchiveResult, Empty, pagingSchema, recordArchiveInputSchema } from '../../core/shared/index.js';
 import type { ListResult } from '../../sales/shared/index.js';
 import type { FlowKind } from './flow-kinds.js';
 import type {
@@ -44,7 +44,7 @@ import type { StockBatchesResponse } from '../../operations/shared/index.js';
 /*
  * 单据流转的接口表（服务端 modules/flow/server/router.ts 挂在 /api/flow 下）。采购单、库存品、订货单和登记到货的地址在 operations/operations-api.ts。
  * 表的写法见 modules/core/shared/api-table.ts。查询参数和正文照服务端的 zod 规则的输入写（flow-requests.ts 等），服务端照样先校验。
- * 不在表里、照旧用 express 注册的一条：看送货单原件（GET /flow/sources/:sourceId/file）回的是文件。
+ * 看送货单原件回的是文件（ApiFile）。
  */
 
 type ReturnView = z.output<typeof purchaseReturnViewSchema>;
@@ -108,6 +108,8 @@ type ReadApi = {
   'GET /flow/arrival-records': { query?: z.input<typeof arrivalRecordsQuerySchema>; response: ArrivalRecord[] };
   'GET /flow/daily': { query: z.input<typeof dailyQuerySchema>; response: WarehouseDailyResult };
   'GET /flow/:id': { response: FlowDocView };
+  /** 到货单关联的送货单原件（AI 识别时上传的）：直接显示 */
+  'GET /flow/sources/:sourceId/file': { response: ApiFile };
 };
 
 /** 办一张单据：更正（预览、提交）、核对、排期、编辑说明、确认、送达 */

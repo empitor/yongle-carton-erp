@@ -2,6 +2,7 @@
 // 回答照服务端各服务的返回值写（assets.ts、expenses.ts、payroll.ts、jobs.ts），服务端 route() 按它检查。
 // 正文类型从 finance-bodies-costs.ts 的规则推出（服务端照同一份校验）。
 import type { z } from 'zod';
+import type { ApiFile } from '../../core/shared/index.js';
 import type { Page, Paging } from './finance-api-shapes.js';
 import type {
   assetBody,
@@ -114,6 +115,8 @@ export type CostsApi = {
     response: AssetRecord & { disposalVoucherId: number };
   };
   'GET /finance/depreciation': { query: { period: string } & Paging; response: Page<DepreciationRow> };
+  /** 折旧明细导出 Excel */
+  'GET /finance/depreciation/export': { query: { period: string }; response: ApiFile };
   /** 计提折旧：这个月的折旧合计和按科目分的几行 */
   'POST /finance/depreciation': {
     body: z.input<typeof depreciationBody>;
@@ -123,6 +126,12 @@ export type CostsApi = {
   'GET /finance/payroll': { query: PayrollQuery & { detail?: '0' }; response: Page<PayrollByDepartment> };
   /** 工资的员工明细（要结账权限） */
   'GET /finance/payroll?detail=1': { query: PayrollQuery; response: Page<PayrollRow> };
+  /** 导入算好的工资表（CSV 或 Excel 的原始字节，整月替换）：回存好的员工明细 */
+  'POST /finance/payroll/upload': {
+    query: { requestId: string; period: string; format: 'csv' | 'xlsx' };
+    body: ApiFile;
+    response: { rows: PayrollRow[] };
+  };
   /** 计提工资：工资成本、实发、各项挂账的合计和科目 */
   'POST /finance/payroll/confirm': {
     body: z.input<typeof payrollConfirmBody>;

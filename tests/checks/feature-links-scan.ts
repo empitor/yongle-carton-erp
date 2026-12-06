@@ -126,7 +126,7 @@ function sendsBody(call: ts.CallExpression, via: string): boolean {
 export type Sender = { route: string; file: string; at: string };
 /**
  * 前端发写请求的地方：apiRefs 取出的每个地址先对上路由，路由有写方法的才看。
- * - 算在哪个文件：直接调请求入口（call() 建的函数、tokenRequest、uploadFile、fetch……）或本文件的函数的，算本文件；
+ * - 算在哪个文件：直接调请求入口（call() 建的函数和它的 open、upload，tokenRequest、fetch……）或本文件的函数的，算本文件；
  *   调别的文件里包好的函数（saveBot、requestLifecycle）的，算那个函数所在的文件。链接、组件属性、单独的字面量不算发请求。
  * - 调用带了要写的内容才算写（不带内容是 GET）：同一个地址既能读又能写（GET /customers、POST /customers）也分得开。
  *   按接口表的键发的（call()，键 'POST /customers'），方法就是键里写的，不看带没带内容。

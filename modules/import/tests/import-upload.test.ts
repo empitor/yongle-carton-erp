@@ -31,18 +31,22 @@ test('上传成功：只发上传这一个请求，交出回答里的工作区',
     const result = await uploadWorkspaceFile('ai-token', file(), 'order');
     assert.equal(browser.calls.length, 1);
     assert.equal(browser.calls[0].url, '/api/ai/imports/upload');
+    assert.deepEqual(browser.calls[0].init?.headers, {
+      'Content-Type': 'application/octet-stream',
+      'X-ERP-AI-Token': 'ai-token',
+      'X-File-Name': encodeURIComponent('虚构订单.xlsx'),
+      'X-Import-Mode': 'order',
+    });
     assert.deepEqual(result, { duplicate: true, workspace });
   } finally {
     browser.restore();
   }
 });
 
-test('上传的回答对不上工作区的样子：说已上传但读不出结果，不再发别的请求', async () => {
-  const browser = stubBrowser(() => json(201, { workspace: { id: workspace.id } }));
+test('上传失败：说哪份文件没传上，带服务端的说明和错误编号', async () => {
+  const browser = stubBrowser(() => json(413, { message: '文件超过10MB，上传已拒绝。', code: 'file-size', failureId: 'f1' }));
   try {
-    await assert.rejects(uploadWorkspaceFile('ai-token', file(), 'order'), {
-      message: '虚构订单.xlsx 已上传，但读不出结果，请刷新后查看。',
-    });
+    await assert.rejects(uploadWorkspaceFile('ai-token', file(), 'order'), { message: '文件超过10MB，上传已拒绝。' });
     assert.equal(browser.calls.length, 1);
   } finally {
     browser.restore();

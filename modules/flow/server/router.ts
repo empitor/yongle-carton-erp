@@ -18,7 +18,7 @@ import { correctDocument, planCorrection } from './correction/correction.js';
 
 /*
  * 单据流转的接口（挂在 /api/flow 下，接口表 modules/flow/shared/flow-api.ts）：只取参数、认人、调服务；查询参数和正文由服务（或这里）先用 zod 校验。
- * 页面凭证由装配层对写接口统一检查。看送货单原件回的是文件，不在接口表里，照旧用 express 注册。
+ * 页面凭证由装配层对写接口统一检查。看送货单原件回的是文件，按文件注册（on.file）。
  */
 
 /** 认人：改数据的要 business:edit，只看的登录就行 */
@@ -50,14 +50,14 @@ function requester(auth: RequestAuth | undefined): Who {
 }
 
 /** 到货单关联的送货单原件（AI 识别时上传的），到货详情、采购到货记录、AI 导入里都能点开看 */
-function sourceFileRoute(router: Router, store: Store, who: Who) {
-  router.get('/sources/:sourceId/file', (req, res) => {
+function sourceFileRoute({ on, store, who }: FlowRoutes) {
+  on.file('GET /flow/sources/:sourceId/file', ({ param, req, res }) => {
     who.editor(req, false);
     const s = one(
       store.db,
       rows.flow_sources.pick({ file_name: true, bytes: true, format: true }),
       'SELECT file_name,bytes,format FROM flow_sources WHERE id=?',
-      z.uuid().parse(req.params.sourceId),
+      z.uuid().parse(param('sourceId')),
     );
     if (!s) throw new AppError('原件不存在。', 404);
     res.set('Content-Type', SOURCE_TYPES[s.format] || 'application/octet-stream');
@@ -298,8 +298,8 @@ function documentRoutes({ on, store, service, who }: FlowRoutes) {
  * （送货单的地址叫“收货地址”，server/http-errors.ts 读 res.locals.fieldRecord）。编号不是数字的（returns、daily 这类）不管。
  */
 function documentKindForErrors(router: Router, store: Store) {
-  // 挂在 /api/flow 下，这里的地址不带 /flow
-  router.all(['/:id', '/:id/:action'], (req, res, next) => {
+  // 挂在 /api/flow 下，这里的地址不带 /flow；是中间件不是地址（带编号的地址只有 /:id、/:id/动作 两层）
+  router.use('/:id', (req, res, next) => {
     const id = Number(req.params.id);
     const row = Number.isSafeInteger(id) && id > 0
       ? one(store.db, rows.flow_documents.pick({ kind: true }), 'SELECT kind FROM flow_documents WHERE id=?', id)
@@ -319,7 +319,7 @@ export function flowRouter(store: Store, auth?: RequestAuth) {
   });
   documentKindForErrors(router, store);
   // 注册顺序要紧：固定地址（原件、退货、列表、台账、登记完工、批量）排在带 :id、:kind 的前面
-  sourceFileRoute(router, store, who);
+  sourceFileRoute(routes);
   returnRoutes(routes);
   readRoutes(routes);
   saveRoutes(routes);

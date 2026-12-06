@@ -220,7 +220,7 @@ export function ReportsTab({ head, period, setPeriod, initial }: TabProps & { in
           ? [
               {
                 label: '导出' + reportNames[kind],
-                href: exportHref('/reports/' + kind + '/export', { period }),
+                href: exportHref('GET /finance/reports/:kind/export', { params: { kind }, query: { period } }),
                 download: true,
               },
             ]

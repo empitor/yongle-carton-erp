@@ -31,7 +31,7 @@ function MarkCard({
   return (
     <article className="mark-card">
       <button className="mark-thumb" aria-label={'查看唛头 ' + markTitle(mark)} onClick={open}>
-        <MarkPreview url={fileUrl(mark)} page={mark.page || 1} alt={markTitle(mark)} />
+        <MarkPreview mark={mark} page={mark.page || 1} alt={markTitle(mark)} />
       </button>
       {editing !== null ? (
         <form
@@ -123,7 +123,7 @@ export function MarkCards<M extends MarkCardData>({
             </EditorFooter>
           }
         >
-          <MarkPreview url={fileUrl(open)} page={open.page || 1} alt={markTitle(open)} pager />
+          <MarkPreview mark={open} page={open.page || 1} alt={markTitle(open)} pager />
         </ManagementDialog>
       )}
     </>

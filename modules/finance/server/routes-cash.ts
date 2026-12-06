@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { financeError } from './base/core.js';
 import { range } from './base/query.js';
 import { bankWorkbook, statementWorkbook, taxWorkbook } from './reports/exports.js';
-import { exportSheet, upload, type FinanceRoutes } from './routes.js';
+import { exportSheet, uploaded, type FinanceRoutes } from './routes.js';
 import { FinanceAllocations } from './cash/allocations.js';
 import { FinanceAttachments } from './base/attachments.js';
 import { FinanceBank } from './cash/bank.js';
@@ -53,7 +53,7 @@ function partyRoutes(routes: FinanceRoutes) {
   on('GET /finance/discount-opportunities', ({ query, req }) => due.discounts(actor(req), query));
   on('GET /finance/statements', ({ query, req }) => statements.statement(actor(req), query));
   on('PUT /finance/statements', ({ body, req }) => statements.mark(actor(req), body));
-  exportSheet(routes, '/statements/export', (a, r) => {
+  exportSheet(routes, 'GET /finance/statements/export', (a, r) => {
     const { from, to, kind, party, data } = statements.statementForExport(a, r.query);
     return { filename: `往来对账单-${from}-至-${to}`, bytes: statementWorkbook(from, to, party, kind, data) };
   });
@@ -105,13 +105,18 @@ function bankRoutes(routes: FinanceRoutes) {
   const { on, store, actor } = routes;
   const bank = new FinanceBank(store);
   on('GET /finance/bank/rows', ({ query, req }) => bank.list(actor(req), query));
-  upload(routes, '/bank/upload', '10mb', (a, r, bytes) =>
-    bank.upload(a, { ...r.query, mapping: bankMapping(r.query.mapping) }, bytes),
+  on.upload(
+    'POST /finance/bank/upload',
+    ({ bytes, req }) => {
+      const file = uploaded(bytes);
+      return bank.upload(actor(req), { ...req.query, mapping: bankMapping(req.query.mapping) }, file);
+    },
+    { limit: '10mb' },
   );
   on('GET /finance/bank/rows/:id/suggestions', ({ param, req }) => bank.suggestions(actor(req), param('id')));
   on('PUT /finance/bank/rows/:id/match', ({ param, body, req }) => bank.match(actor(req), param('id'), body));
   on('GET /finance/bank/reconcile', ({ query, req }) => bank.reconcile(actor(req), query));
-  exportSheet(routes, '/bank/reconcile/export', (a, r) => {
+  exportSheet(routes, 'GET /finance/bank/reconcile/export', (a, r) => {
     const data = bank.reconcile(a, r.query);
     const { from, to } = range.parse(r.query);
     return { filename: `银行余额调节表-${from}-至-${to}`, bytes: bankWorkbook(from, to, data) };
@@ -120,7 +125,7 @@ function bankRoutes(routes: FinanceRoutes) {
 
 /** 发票、附件、税务底稿 */
 function invoiceRoutes(routes: FinanceRoutes) {
-  const { router, on, store, actor } = routes;
+  const { on, store, actor } = routes;
   const invoices = new FinanceInvoices(store),
     invoiceConfirm = new FinanceInvoiceConfirm(store),
     matching = new FinanceInvoiceMatching(store),
@@ -133,17 +138,23 @@ function invoiceRoutes(routes: FinanceRoutes) {
   on('PUT /finance/invoices/:id/links', ({ param, body, req }) => invoices.link(actor(req), param('id'), body));
   on('POST /finance/invoices/:id/confirm', ({ param, body, req }) => invoiceConfirm.confirm(actor(req), param('id'), body));
   on('POST /finance/invoices/:id/status', ({ param, body, req }) => invoices.status(actor(req), param('id'), body));
-  upload(routes, '/attachments/upload', '20mb', (a, r, bytes) => attachments.save(a, r.query, bytes));
-  // 原件：回文件内容，不进接口表
-  router.get('/attachments/:id', (req, res) => {
-    const file = attachments.get(actor(req), req.params.id);
+  on.upload(
+    'POST /finance/attachments/upload',
+    ({ bytes, req }) => {
+      const file = uploaded(bytes);
+      return attachments.save(actor(req), req.query, file);
+    },
+    { limit: '20mb' },
+  );
+  on.file('GET /finance/attachments/:id', ({ param, req, res }) => {
+    const file = attachments.get(actor(req), param('id'));
     const filename = path.basename(file.filename);
     if (file.media_type === 'application/octet-stream') res.attachment(filename);
     else res.type(file.media_type).set('Content-Disposition', "inline; filename*=UTF-8''" + encodeURIComponent(filename));
     res.send(Buffer.from(file.bytes));
   });
   on('GET /finance/tax', ({ query, req }) => tax.worksheet(actor(req), query));
-  exportSheet(routes, '/tax/export', (a, r) => {
+  exportSheet(routes, 'GET /finance/tax/export', (a, r) => {
     const data = tax.worksheet(a, r.query);
     return { filename: '税务底稿-' + data.period, bytes: taxWorkbook(data) };
   });

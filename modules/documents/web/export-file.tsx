@@ -29,8 +29,9 @@ export function wordPreviewFailed(e: unknown) {
  * 再告诉服务端交付完成（这时才改业务状态）；没存成就不改
  */
 export async function deliverBusinessFile(file: Pick<ExportedFile, 'url' | 'sha256' | 'filename' | 'exportId'>, save: FileSaver) {
-  if (!/^\/api\/documents\/[a-f0-9-]+\/file$/.test(file.url)) throw new Error('下载地址无效。');
-  const { bytes, type } = await downloadExportFile(file.url),
+  const id = /^\/api\/documents\/([a-f0-9-]+)\/file$/.exec(file.url)?.[1];
+  if (!id) throw new Error('下载地址无效。');
+  const { bytes, type } = await downloadExportFile(id),
     hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
       .map((v) => v.toString(16).padStart(2, '0'))
       .join('');

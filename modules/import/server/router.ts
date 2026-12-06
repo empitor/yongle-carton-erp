@@ -1,4 +1,4 @@
-import express, { Router, type Request, type Response, type NextFunction } from 'express';
+import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z, ZodError } from 'zod';
 import { AppError, constraintFailure, route, type Store } from '../../core/server/index.js';
 import { AiConnectionError, aiPageGuard } from '../../ai/server/index.js';
@@ -64,7 +64,7 @@ function failureHandler(manager: ImportManager, operator: Operator) {
 
 /**
  * AI 导入的地址（/api/ai/imports 下，接口表 modules/import/shared/imports-api.ts）：列表、上传、读、改识别类型、订单识别和修改、核对、取消、下载原件。
- * 不在接口表里的照旧用 express 注册：上传（原始字节）、下载原件（文件）、识别（边收边推进度）。
+ * 上传（原始字节）用 on.upload、下载原件（文件）用 on.file、识别（边收边推进度）用 on.stream 注册。
  * 到货的两条在 arrival-router.ts，归档和永久删除、错误档案在 workspace-admin-router.ts。路由里只取参数、鉴权、调服务。
  * 到货识别用 ImportManager 构造时给的那一个（WorkspaceOptions.receiptAi）。
  * business：业务库（对应档案、标准订单）和正式导入的预览、执行（不开正式导入时不给 execution，这两条地址就没有）。
@@ -86,20 +86,20 @@ export function importRouter(
     // 只按编号取列表里引用到的到货单（含归档）和到货原件，不把全部单据读出来再逐个找。
     return { ...status, workspaces: withArrivalStatus(receiptAi.store, status.workspaces, (id) => receiptAi.isBusy(id)) };
   });
-  router.post(
-    '/upload',
-    express.raw({ type: 'application/octet-stream', limit: '10mb' }),
-    async (req, res) => {
+  on.upload(
+    'POST /ai/imports/upload',
+    ({ bytes, req }) => {
       const name = fileName(req);
-      if (!name || !Buffer.isBuffer(req.body)) throw new AppError('请通过文件上传区域选择有效文件。', 415);
+      if (!name || !Buffer.isBuffer(bytes)) throw new AppError('请通过文件上传区域选择有效文件。', 415);
       // 页面可以说明新文件按哪种类型识别（从到货页过来的是到货单）
       const mode = z.enum(recognitionModes).default('order').parse(req.headers['x-import-mode'] || undefined);
-      res.status(201).json(await manager.upload(req.body, name, false, mode));
+      return manager.upload(bytes, name, false, mode);
     },
+    { limit: '10mb', status: 201 },
   );
   on('GET /ai/imports/:id', ({ param }) => manager.get(param('id')));
-  router.get('/:id/file', async (req, res) => {
-    const f = await manager.file(String(req.params.id));
+  on.file('GET /ai/imports/:id/file', async ({ param, req, res }) => {
+    const f = await manager.file(param('id'));
     const inline = req.query.view === 'image' && f.mime.startsWith('image/');
     res.type(f.mime);
     res.set('Content-Disposition', (inline ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(f.name));
@@ -107,9 +107,9 @@ export function importRouter(
   });
   on('POST /ai/imports/:id/mode', ({ param, body }) => manager.setMode(param('id'), body));
   on('POST /ai/imports/:id/enqueue', ({ param, body, req }) => manager.enqueue(param('id'), body, who(req)), { status: 202 });
-  router.post('/:id/analyze', async (req, res) => {
-    const id = String(req.params.id),
-      body = z.record(z.string(), z.unknown()).catch({}).parse(req.body),
+  on.stream('POST /ai/imports/:id/analyze', async ({ param, body: raw, req, res }) => {
+    const id = param('id'),
+      body = z.record(z.string(), z.unknown()).catch({}).parse(raw),
       stream = body.stream === true;
     await replyAi(req, res, {
       stream,

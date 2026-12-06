@@ -1,12 +1,12 @@
 import type { z } from 'zod';
 import type { DocumentTemplate, DocumentsApi, previewFileSchema } from '../shared/index';
-import { call, readAuthState, request, throwIfFailed } from '../../core/web/index';
+import { call, readAuthState, throwIfFailed } from '../../core/web/index';
 import { signedOutMessage } from '../../core/shared/index';
 
 /**
  * 单据导出的请求：预览内容、模板设置、正式导出、交付确认、导出文件本身。
  * 订货单窗口（operations/OrderBatchDialog）和详情里的“单据导出”都走这里。
- * 回 JSON 的按接口表（modules/documents/shared/documents-api.ts）发；回文件内容的三个（预览 Word 排版、测试样张、导出文件）照旧直接发。
+ * 都按接口表（modules/documents/shared/documents-api.ts）发；回文件内容的三个（预览 Word 排版、测试样张、导出文件）经 open 拿原始响应。
  */
 
 const documents = call<DocumentsApi>();
@@ -36,12 +36,8 @@ export const previewDocumentTemplate = (template: DocumentTemplate) =>
   documents('POST /documents/templates/preview', { body: { template } });
 
 /** 测试样张文件（Word 或 Excel），返回原始响应：要文件内容和类型 */
-export async function documentTemplateSample(token: string, template: DocumentTemplate | undefined, format: 'docx' | 'xlsx') {
-  const response = await request('/api/documents/templates/sample', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-ERP-Auth-Token': token },
-    body: JSON.stringify({ template, format }),
-  });
+export async function documentTemplateSample(token: string, template: DocumentTemplate, format: 'docx' | 'xlsx') {
+  const response = await documents.open('POST /documents/templates/sample', { body: { template, format } }, { token });
   await throwIfFailed(response, '样张生成失败');
   return response;
 }
@@ -54,11 +50,11 @@ export const completeExport = (exportId: string, sha256: string) =>
   documents('POST /documents/:id/complete', { params: { id: exportId }, body: { sha256 } });
 
 /**
- * 下载导出文件本身（地址由服务端给，调用方先核对只收 /api/documents/<编号>/file）：读失败统一读说明——
+ * 下载导出文件本身（编号由调用方从服务端给的地址里认出来）：读失败统一读说明——
  * 网关错误页不报语法错误，会话失效回登录页。交回文件内容和类型。
  */
-export async function downloadExportFile(url: string) {
-  const response = await request(url, { cache: 'no-store' });
+export async function downloadExportFile(id: string) {
+  const response = await documents.open('GET /documents/:id/file', { params: { id } }, { cache: 'no-store' });
   await throwIfFailed(response, '文件下载失败。');
   return { bytes: await response.arrayBuffer(), type: response.headers.get('Content-Type') || '' };
 }
@@ -70,12 +66,7 @@ export async function downloadExportFile(url: string) {
 export async function previewWordFile(body: z.input<typeof previewFileSchema>) {
   const auth = await readAuthState();
   if (!auth.actor) throw new Error(signedOutMessage);
-  const response = await request('/api/documents/preview-file', {
-    method: 'POST',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json', 'X-ERP-Auth-Token': auth.csrf },
-    body: JSON.stringify(body),
-  });
+  const response = await documents.open('POST /documents/preview-file', { body }, { token: auth.csrf, cache: 'no-store' });
   await throwIfFailed(response, 'Word 预览生成失败。');
   // exportId 只给预览组件当刷新的键，不是导出记录
   return { bytes: await response.arrayBuffer(), exportId: crypto.randomUUID() };

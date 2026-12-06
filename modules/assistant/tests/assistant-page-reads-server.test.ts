@@ -1,5 +1,6 @@
-// 助手页面按结构认服务端发来的数据（modules/assistant/web/chat-events.ts 的回复事件、assistant-api.ts 的上传和语音回答、
-// modules/assistant/shared 的导出文件结构）：喂的都是内存里的助手服务真实产生的（模型用替身），经 JSON 来回一次，和浏览器收到的一样。
+// 助手页面按结构认服务端发来的数据（modules/assistant/web/chat-events.ts 的回复事件、modules/assistant/shared 的导出文件结构）：
+// 喂的都是内存里的助手服务真实产生的（模型用替身），经 JSON 来回一次，和浏览器收到的一样。
+// 上传附件、语音识别的回答按接口表有类型（服务端的返回值编译时按表查），页面不再按结构认。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { test } from 'node:test';
@@ -8,10 +9,8 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { exportFileSchema } from '../shared/index.js';
 import { orderSchema } from '../../sales/shared/index.js';
-import { transcribePcm } from '../server/index.js';
 import { routeChatEvent, type ChatEventHandlers } from '../web/chat-stream.js';
 import { readExportFile } from '../web/chat-events.js';
-import { chatAttachmentSchema, speechReplySchema } from '../web/assistant-api.js';
 import { assistantFixture, confirmCard, autoConfirmAssistant } from '../../../tests/support/assistant-fixture.js';
 import { createOrderWorkflowFixture, importer } from '../../../tests/support/assistant-workflow-fixture.js';
 import { setup } from '../../../tests/support/document-fixture.js';
@@ -155,19 +154,6 @@ test('服务端说这一轮失败（error 事件）：页面读事件流时交�
     assert.equal(typeof got.error?.[0], 'string');
   } finally {
     await h.close();
-    f.close();
-  }
-});
-
-test('上传附件的回答、语音识别的回答：页面按结构认得服务端交回的', async () => {
-  const f = assistantFixture();
-  try {
-    const t = f.manager.create(actor);
-    const saved = await f.manager.attachments.upload(t.id, imageFixture(), '虚构订单.png', randomUUID(), actor);
-    assert.equal(chatAttachmentSchema.parse(wire(saved)).id, saved.id);
-    const speech = await transcribePcm({ speechToText: async () => ({ text: ' 虚构的话 ', durationMs: 500 }) }, Buffer.alloc(16000), actor.id);
-    assert.equal(speechReplySchema.parse(wire(speech)).text, '虚构的话');
-  } finally {
     f.close();
   }
 });

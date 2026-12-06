@@ -1,6 +1,6 @@
 import { yuan, col } from '../../../core/web/index';
 import { missingAmountName, type financeMetricNames } from '../../shared/index';
-import type { FinData } from '../fin-api';
+import { exportHref, type FinData } from '../fin-api';
 import { FinList } from '../table';
 import { listMonthlyDetail } from './overview-api';
 import { FinSection, ExportLink } from '../layout';
@@ -30,7 +30,7 @@ export default function DrillSection({
       title={metricNames[drill.metric] + '明细' + (drill.sourceMonth ? ' · ' + sourceMonthName(drill.sourceMonth) : '')}
       extra={
         <>
-          <ExportLink path="/monthly-ledger/export" query={query} />
+          <ExportLink href={exportHref('GET /finance/monthly-ledger/export', { query })} />
           <button type="button" className="secondary" onClick={onClose}>
             收起
           </button>

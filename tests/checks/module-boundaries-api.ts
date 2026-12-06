@@ -16,9 +16,8 @@ export type { ApiRef };
  *    求出来以 /api/ 开头或以登记过的根前缀（测试里的 apiOwners，经 apiScanner 传进来）开头的，都算一次地址，不管它是直接请求、先存变量、放对象属性还是当参数传。
  * 2. 请求函数不靠名单：fetch、<a href>、<img src>、x.href = 这些浏览器入口是起点，项目里的封装自动推出来——
  *    函数的参数（含解构出来的组件属性、JSX 里传进去的回调）拼进了请求地址，它就是请求函数，前缀跟着带上
- *    （authorizedRequest、tokenRequest → /api；ExportLink → /api/finance；exportHref 返回 /api/finance+参数，按“拼地址的函数”算；
- *    workspace-api.ts 里收地址的 importRequest → /api/ai/imports……）。地址在第几个参数都一样认（方法在前、地址第二个也算）。
- *    请求函数参数里的字面量按补好的前缀算（exportHref('/flow') 是 /finance/flow），开头没登记也报，不跳过。
+ *    （authorizedRequest、tokenRequest → /api……）。地址在第几个参数都一样认（方法在前、地址第二个也算）。
+ *    请求函数参数里的字面量按补好的前缀算，开头没登记也报，不跳过。
  *    按接口表发的（call<表>() 建出来的函数）不看函数名：第一个实参是“方法 /地址”的键就算一次请求，键里的地址就是地址。
  * 3. 不算：http(s)://、//、data:、blob: 等外部地址，# 开头的页面跳转，不以 / 开头的相对地址，
  *    没登记的根前缀下带扩展名的静态文件（/favicon.svg、/theme-init.js）或 /assets/、/vendor/ 等静态目录；注释和 CSS 文件本来就不在语法树里。

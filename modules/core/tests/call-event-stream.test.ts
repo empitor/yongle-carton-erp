@@ -3,10 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { call } from '../web/call.js';
-import { serviceUnavailable } from '../web/http.js';
 import { json, stubBrowser } from '../../../tests/support/browser-fixture.js';
 
-type Table = { 'POST /ai/things/:id/recognize': { body: { force: boolean }; response: { id: string; done: boolean } } };
+type Table = {
+  'POST /ai/things/:id/recognize': { body: { force: boolean }; events: { progress: { stage: string } }; response: { id: string; done: boolean } };
+};
 
 const stream = (wire: string) => new Response(wire, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
 const LOST = '虚构的中断说明';
@@ -88,14 +89,11 @@ test('事件流：服务端回的是 JSON（不推流）时照普通回答读', 
   }
 });
 
-test('没给 events 的 call 不读事件流：事件流当成读不出的回答', async () => {
-  const browser = stubBrowser(() => stream('event: result\ndata: {"id":"w1","done":true}\n\n'));
-  try {
-    const things = call<Table>({ aiToken: 'ai-token', failure: '虚构失败' });
-    await assert.rejects(things('POST /ai/things/:id/recognize', { params: { id: 'w1' }, body: { force: false } }), {
-      message: serviceUnavailable,
-    });
-  } finally {
-    browser.restore();
-  }
+/** 只给类型检查看的写法：不运行（哪天能编译了，tsc 报“没用上的 @ts-expect-error”） */
+const typeOnly = (_check: () => unknown) => undefined;
+typeOnly(() => {
+  // @ts-expect-error 没给 events 的 call 不收回事件流的键（读不了事件流）
+  void call<Table>({ aiToken: 'ai-token', failure: '虚构失败' })('POST /ai/things/:id/recognize', { params: { id: 'w1' }, body: { force: false } });
+  // @ts-expect-error 页面凭证的 call() 也不收：事件流用 open() 拿原始响应再读
+  void call<Table>()('POST /ai/things/:id/recognize', { params: { id: 'w1' }, body: { force: false } });
 });

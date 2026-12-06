@@ -1,4 +1,4 @@
-import express, { Router, type Request } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { AppError, requirePermission, route, type RequestAuth, type Store } from '../../core/server/index.js';
 import type { MarksApi } from '../shared/index.js';
@@ -10,7 +10,7 @@ const markId = (raw: unknown) => z.coerce.number().int().positive().parse(raw);
 
 /**
  * 产品唛头资料（挂在 /api 下，接口表 modules/sales/shared/mark-api.ts）：列出、上传、看原件、改、删（AI 识别唛头在识别导入，识别完也落到这里）。
- * 上传收原始字节、看原件回文件，不是 JSON，照旧用 express 注册。
+ * 上传收原始字节（on.upload，先认人再读正文）、看原件回文件（on.file）。
  */
 export function marksRouter(store: Store, auth?: RequestAuth) {
   const router = Router(),
@@ -22,33 +22,24 @@ export function marksRouter(store: Store, auth?: RequestAuth) {
     return requirePermission(auth.actor(req), 'business:edit');
   };
   on('GET /products/:id/marks', ({ param }) => service.list(markId(param('id'))));
-  router.post(
-    '/products/:id/marks/upload',
-    (req, _res, next) => {
-      actor(req);
-      next();
-    },
-    express.raw({ type: () => true, limit: MARK_MAX_MB + 'mb' }),
-    (req, res) => {
-      res
-        .status(201)
-        .json(
-          service.add(
-            {
-              productId: markId(req.params.id),
-              bytes: z.instanceof(Uint8Array).parse(req.body),
-              name: z.string().min(1).parse(req.query.name),
-              mime: req.get('Content-Type') || 'application/octet-stream',
-              title: z.string().optional().parse(req.query.title),
-              sourceKind: 'manual',
-            },
-            actor(req),
-          ),
-        );
-    },
+  on.upload(
+    'POST /products/:id/marks/upload',
+    ({ param, bytes, req }) =>
+      service.add(
+        {
+          productId: markId(param('id')),
+          bytes: z.instanceof(Uint8Array).parse(bytes),
+          name: z.string().min(1).parse(req.query.name),
+          mime: req.get('Content-Type') || 'application/octet-stream',
+          title: z.string().optional().parse(req.query.title),
+          sourceKind: 'manual',
+        },
+        actor(req),
+      ),
+    { limit: MARK_MAX_MB + 'mb', status: 201, anyType: true, beforeBody: actor },
   );
-  router.get('/marks/:id/file', (req, res) => {
-    const file = service.file(markId(req.params.id));
+  on.file('GET /marks/:id/file', ({ param, res }) => {
+    const file = service.file(markId(param('id')));
     // 类型来自上传方，只有不能执行脚本的格式才内联；SVG 等一律下载。
     const inline = /^(image\/(png|jpeg|webp)|application\/pdf)$/.test(file.mime);
     res.setHeader('X-Content-Type-Options', 'nosniff');

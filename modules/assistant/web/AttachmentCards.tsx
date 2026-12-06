@@ -1,6 +1,7 @@
 import { FileText, Image as ImageIcon, X, RotateCcw, Paperclip } from 'lucide-react';
 import type { ChatAttachment } from './assistant-types';
-import { attachmentUrl, fileSize, slotStatusText, type AttachmentSlot } from './attachment-slots';
+import { attachmentUrl } from './assistant-api';
+import { fileSize, slotStatusText, type AttachmentSlot } from './attachment-slots';
 
 /** 一排附件卡片（输入框上方的待发附件、聊天记录里的附件）：缩略图、名字、大小和状态，按给的动作带重试、带入下条、移除。 */
 export function AttachmentCards({

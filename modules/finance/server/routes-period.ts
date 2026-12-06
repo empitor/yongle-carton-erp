@@ -6,7 +6,7 @@ import { allPages } from './base/query.js';
 import { financeAttachment, type ExportRow } from './base/export-workbook.js';
 import { depreciationWorkbook } from './reports/exports.js';
 import { reportKind, reportNames, reportWorkbook } from './reports/export-reports.js';
-import { exportSheet, upload, type FinanceRoutes } from './routes.js';
+import { exportSheet, uploaded, type FinanceRoutes } from './routes.js';
 import { FinanceAssets } from './expenses/assets.js';
 import { FinanceClosing } from './reports/closing.js';
 import { FinanceArchive } from './reports/closing-archive.js';
@@ -33,13 +33,20 @@ function costRoutes(routes: FinanceRoutes) {
   on('POST /finance/assets/:id/dispose', ({ param, body, req }) => assets.dispose(actor(req), param('id'), body));
   on('GET /finance/depreciation', ({ query, req }) => assets.depreciation(actor(req), query));
   on('POST /finance/depreciation', ({ body, req }) => assets.depreciate(actor(req), body));
-  exportSheet(routes, '/depreciation/export', (a, r) => {
+  exportSheet(routes, 'GET /finance/depreciation/export', (a, r) => {
     const period = periodSchema.parse(r.query.period);
     const rows = allPages<ExportRow>((p) => assets.depreciation(a, { ...r.query, ...p }));
     return { filename: '折旧明细-' + period, bytes: depreciationWorkbook(period, rows) };
   });
   on('GET /finance/payroll', ({ query, req }) => payroll.list(actor(req), query));
-  upload(routes, '/payroll/upload', '10mb', (a, r, bytes) => payroll.upload(a, r.query, bytes));
+  on.upload(
+    'POST /finance/payroll/upload',
+    ({ bytes, req }) => {
+      const file = uploaded(bytes);
+      return payroll.upload(actor(req), req.query, file);
+    },
+    { limit: '10mb' },
+  );
   on('POST /finance/payroll/confirm', ({ body, req }) => payroll.confirm(actor(req), body));
   on('POST /finance/payroll/pay', ({ body, req }) => payroll.pay(actor(req), body));
   on('GET /finance/payroll/payment', ({ query, req }) => payroll.paymentStatus(actor(req), query));
@@ -47,7 +54,7 @@ function costRoutes(routes: FinanceRoutes) {
 
 /** 成本、毛利，正式报表、预算、结账和归档 */
 function periodRoutes(routes: FinanceRoutes) {
-  const { router, on, store, actor } = routes;
+  const { on, store, actor } = routes;
   const costing = new FinanceCosting(store),
     margin = new FinanceMargin(store),
     reports = new FinanceReports(store),
@@ -60,7 +67,7 @@ function periodRoutes(routes: FinanceRoutes) {
   on('GET /finance/reports/readiness', ({ query, req }) => reports.readiness(actor(req), query));
   on('GET /finance/reports/dashboard', ({ query, req }) => reports.dashboard(actor(req), query));
   on('GET /finance/reports/:kind', ({ param, query, req }) => reports.get(actor(req), param('kind'), query));
-  exportSheet(routes, '/reports/:kind/export', (a, r) => {
+  exportSheet(routes, 'GET /finance/reports/:kind/export', (a, r) => {
     // 报表种类和期间一起校验，报错按栏目说（“类型：不在可选范围内”）
     const { kind, period } = z
       .object({ kind: reportKind, period: periodSchema })
@@ -74,8 +81,8 @@ function periodRoutes(routes: FinanceRoutes) {
   on('POST /finance/closing/profit', ({ body, req }) => closing.settleProfit(actor(req), body));
   on('POST /finance/closing/close', ({ body, req }) => closing.close(actor(req), body));
   on('POST /finance/closing/reopen', ({ body, req }) => closing.reopen(actor(req), body));
-  // 归档包（zip）：回文件内容，不进接口表
-  router.get('/archive/download', async (req, res) => {
+  // 归档包（zip）：回文件内容
+  on.file('GET /finance/archive/download', async ({ req, res }) => {
     const { period, bytes } = await archive.downloadArchive(actor(req), req.query);
     financeAttachment(res, '财务归档-' + period, 'zip', bytes);
   });

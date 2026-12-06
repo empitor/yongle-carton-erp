@@ -16,12 +16,9 @@ export function receiptSourceRouter(auth: RequestAuth | undefined, receiptAi: Re
     if (!auth) throw new AppError('此业务需要登录身份验证。', 403);
     return requirePermission(auth.actor(req), 'business:edit');
   };
-  // 识别记录会被重新识别改掉：不让浏览器缓存（route() 不设响应头，先在这一条上设好）
-  router.get('/sources/:sourceId', (_req, res, next) => {
-    res.set('Cache-Control', 'no-store');
-    next();
-  });
-  route<ImportsApi>(router, '/flow')('GET /flow/sources/:sourceId', ({ param, req }) => {
+  route<ImportsApi>(router, '/flow')('GET /flow/sources/:sourceId', ({ param, req, reply }) => {
+    // 识别记录会被重新识别改掉：不让浏览器缓存
+    reply.cache('no-store');
     actor(req);
     return receiptAi.source(param('sourceId'));
   });

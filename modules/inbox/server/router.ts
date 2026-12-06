@@ -1,4 +1,4 @@
-import express, { Router, type Request } from 'express';
+import { Router, type Request } from 'express';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Store } from '../../core/server/index.js';
@@ -12,7 +12,7 @@ import { inboxChannelList, type BotManager } from './bots/manager.js';
 
 /*
  * 收件箱的地址（挂在 /api/inbox 下，接口表 modules/inbox/shared/inbox-api.ts）。
- * 下载原件（回文件）和上传文件（收原始字节，先过 express.raw）不是 JSON 来回，照旧用 express 注册。
+ * 下载原件按文件（on.file）、上传文件按原始字节（on.upload，先认人再读正文）注册。
  */
 /**
  * 装配传进来的东西（收件箱不引识别导入、订单模块）：records 是导入记录的读法，必须给；
@@ -85,7 +85,7 @@ function botRoutes({ router, on, store, auth, bots, actor }: InboxRoutes) {
 }
 
 /** 手动添加：一段文字，或上传一个文件（原样存，按类型分图片和文件） */
-function addRoutes({ router, on, service, actor }: InboxRoutes) {
+function addRoutes({ on, service, actor }: InboxRoutes) {
   on(
     'POST /inbox',
     ({ body, req }) => {
@@ -95,35 +95,29 @@ function addRoutes({ router, on, service, actor }: InboxRoutes) {
     },
     { status: 201 },
   );
-  router.post(
-    '/upload',
-    (req, _res, next) => {
-      actor(req);
-      next();
-    },
-    express.raw({ type: () => true, limit: INBOX_MAX_FILE }),
-    (req, res) => {
+  on.upload(
+    'POST /inbox/upload',
+    ({ bytes: raw, req }) => {
       const name = z.string().min(1).parse(req.query.name),
         mime = req.get('Content-Type') || 'application/octet-stream';
-      const bytes = z.instanceof(Uint8Array).parse(req.body);
-      res.status(201).json(
-        service.ingest({
-          channel: 'manual',
-          externalId: randomUUID(),
-          kind: mime.startsWith('image/') ? 'image' : 'file',
-          file: { name, mime, bytes },
-          receivedAt: new Date().toISOString(),
-        }),
-      );
+      const bytes = z.instanceof(Uint8Array).parse(raw);
+      return service.ingest({
+        channel: 'manual',
+        externalId: randomUUID(),
+        kind: mime.startsWith('image/') ? 'image' : 'file',
+        file: { name, mime, bytes },
+        receivedAt: new Date().toISOString(),
+      });
     },
+    { limit: INBOX_MAX_FILE, status: 201, anyType: true, beforeBody: actor },
   );
 }
 
 /** 一条收件：看、下载原件、转入 AI 导入、新建订单、改处理状态 */
-function itemRoutes({ router, on, service, imports, orders, actor, id }: InboxRoutes) {
+function itemRoutes({ on, service, imports, orders, actor, id }: InboxRoutes) {
   on('GET /inbox/:id', ({ param }) => service.get(id(param('id'))));
-  router.get('/:id/file', (req, res) => {
-    const file = service.file(id(String(req.params.id)));
+  on.file('GET /inbox/:id/file', ({ param, res }) => {
+    const file = service.file(id(param('id')));
     res.setHeader('Content-Disposition', contentDisposition(file.name));
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.type(file.mime).send(Buffer.from(file.content));

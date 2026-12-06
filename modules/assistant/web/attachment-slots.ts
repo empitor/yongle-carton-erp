@@ -6,11 +6,6 @@ import type { ChatAttachment } from './assistant-types';
 /** 聊天附件传到 DeepSeek 的那份留多久、什么时候删：输入框上方的说明、附件预览、删附件和清空、删除会话的确认窗都用这一句 */
 export const remoteCopyNote = '传到 DeepSeek 的那份最多留 7 天；你删掉附件、清空或删除会话时一起删。';
 
-export const attachmentUrl = (a: ChatAttachment, download = false) =>
-  '/api/assistant/attachments/' +
-  encodeURIComponent(a.id) +
-  '/file' +
-  (download ? '?download=1' : '');
 export const fileSize = (n: number) =>
   n < KIB
     ? `${n} B`

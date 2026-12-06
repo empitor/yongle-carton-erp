@@ -2,6 +2,7 @@
 // 资金账户、收付款和核销、承兑汇票、银行流水，发票、税务底稿（保证金和利息在应收应付那一块）。
 // 回答照服务端代码写（行是各表整行，金额是分）；正文类型从 finance-bodies-cash.ts 的规则推出（服务端照同一份校验）。
 import type { z } from 'zod';
+import type { ApiFile } from '../../core/shared/index.js';
 import type { Page, Paging } from './finance-api-shapes.js';
 import type {
   bankMatchBody,
@@ -167,6 +168,8 @@ type BankReconcile = {
   bankUnmatched: (BankRow & { unmatched_amount: number })[];
   bookUnmatched: CashEntry[];
 };
+/** 余额调节表的条件：一个账户 from 到 to，bankBalance 是银行对账单余额（分） */
+type BankReconcileQuery = { accountId: number; from: string; to: string; bankBalance: number };
 
 /** 发票（fin_invoices 整行，照 modules/finance/server/cash/invoices.ts）：direction 是 sale、purchase；rate 是百分数文字；红票的金额是负数 */
 type Invoice = {
@@ -329,11 +332,27 @@ export type CashApi = {
     body: z.input<typeof bankMatchBody>;
     response: BankRow & { entries: BankEntryRef[] };
   };
-  /** 余额调节表：一个账户 from 到 to，bankBalance 是银行对账单余额（分） */
-  'GET /finance/bank/reconcile': {
-    query: { accountId: number; from: string; to: string; bankBalance: number };
-    response: BankReconcile;
+  /** 余额调节表 */
+  'GET /finance/bank/reconcile': { query: BankReconcileQuery; response: BankReconcile };
+  /** 余额调节表导出 Excel */
+  'GET /finance/bank/reconcile/export': { query: BankReconcileQuery; response: ApiFile };
+  /**
+   * 导入银行流水（CSV 或 Excel 的原始字节）：导到哪个账户、文件格式、各项在第几列（JSON 文字）、第一行是不是表头；
+   * 回导入了几笔、跳过重复几笔
+   */
+  'POST /finance/bank/upload': {
+    query: { requestId: string; accountId: string; format: 'csv' | 'xlsx'; mapping: string; skipHeader: 0 | 1 };
+    body: ApiFile;
+    response: { imported: number; duplicates: number };
   };
+  /** 存一份发票原件（原始字节，按内容去重）：回存好的那一份 */
+  'POST /finance/attachments/upload': {
+    query: { requestId: string; filename: string };
+    body: ApiFile;
+    response: { id: number; sha256: string; filename: string; media_type: string; size: number };
+  };
+  /** 发票原件：能直接看的类型直接显示，别的下载 */
+  'GET /finance/attachments/:id': { response: ApiFile };
   /** 发票列表：每行加已关联的金额 linked */
   'GET /finance/invoices': {
     query?: { direction?: 'sale' | 'purchase'; period?: string; status?: string } & Paging;
@@ -347,4 +366,5 @@ export type CashApi = {
   'POST /finance/invoices/:id/confirm': { body: z.input<typeof invoiceConfirmBody>; response: InvoiceDetail };
   'POST /finance/invoices/:id/status': { body: z.input<typeof invoiceStatusBody>; response: Invoice };
   'GET /finance/tax': { query: { period: string }; response: TaxWorksheet };
+  'GET /finance/tax/export': { query: { period: string }; response: ApiFile };
 };

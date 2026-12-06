@@ -1,12 +1,13 @@
 // docs/生成/ 下的文档由 npm run docs:gen 从代码生成（每份从哪来见 scripts/docs-gen/generated-docs.ts）：
 // 这里重新生成一遍，和仓库里的逐字比（换行按 LF 算，和检出方式无关）。对不上就是改了建表注释、配置库规格、模块表却没重新生成，
 // 或者有人手改了生成的文档。只在内存里建库，不碰数据文件。
-// 出口表要解析全部源码算每个出口被谁用（约 2 秒），单独一条比，别的几份照旧在一条里比。
+// 出口表要解析全部源码算每个出口被谁用（约 2 秒）、接口表要为服务端建类型程序展开接口表（约 2.5 秒），各单独一条比，别的几份照旧在一条里比。
 // 另查模块表的服务端、共用、前端三节合起来正好是 module-map.ts 的全部模块（分节判断跟不上目录时不会悄悄变空）。
 // 另查 docs/生成/ 下只有登记了的那几份：这个目录不算字数、不比对没登记的，手写的文档、生成器删掉一份后留下的旧文件都不许放这里。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { API_DOC } from '../../scripts/docs-gen/api-doc.js';
 import { EXPORT_DOC } from '../../scripts/docs-gen/export-doc.js';
 import { generatedDocs } from '../../scripts/docs-gen/generated-docs.js';
 import { MODULE_DOC } from '../../scripts/docs-gen/module-doc.js';
@@ -34,12 +35,19 @@ function stale(docs: ReturnType<typeof generatedDocs>) {
 const STALE =
   '生成的文档和代码对不上：跑 npm run docs:gen 重新生成再一起提交。不要手改生成的文档，要改说明就改代码里的注释或说明字段';
 
+/** 慢的两份单独一条比 */
+const SLOW = [EXPORT_DOC, API_DOC];
+
 test('docs/生成/ 下的文档和代码重新生成的一字不差', () => {
-  assert.deepEqual(stale(generatedDocs().filter((doc) => doc.path !== EXPORT_DOC)), [], STALE);
+  assert.deepEqual(stale(generatedDocs().filter((doc) => !SLOW.includes(doc.path))), [], STALE);
 });
 
 test('docs/生成/出口表.md 和代码重新生成的一字不差', () => {
   assert.deepEqual(stale(generatedDocs().filter((doc) => doc.path === EXPORT_DOC)), [], STALE);
+});
+
+test('docs/生成/接口表.md 和代码重新生成的一字不差', () => {
+  assert.deepEqual(stale(generatedDocs().filter((doc) => doc.path === API_DOC)), [], STALE);
 });
 
 test('模块表的服务端、共用、前端三节合起来正好是 module-map.ts 登记的全部模块，一个不漏', () => {

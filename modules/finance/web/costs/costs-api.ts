@@ -1,10 +1,9 @@
-import { call, uploadFile } from '../../../core/web/index';
+import { call } from '../../../core/web/index';
 import {
   finRead,
   finWritten,
   requestId,
   uploadFailure,
-  uploadQuery,
   type FinData,
   type FinanceWrites,
   type FinRequest,
@@ -162,9 +161,9 @@ export const payrollPayment = (period: string): FinRequest<'GET /finance/payroll
 ];
 export const uploadPayroll = (period: string, file: File) =>
   finWritten(
-    uploadFile(
-      '/api/finance/payroll/upload' + uploadQuery({ period, format: /\.csv$/i.test(file.name) ? 'csv' : 'xlsx' }),
-      file,
+    send.upload(
+      'POST /finance/payroll/upload',
+      { query: { requestId: requestId(), period, format: /\.csv$/i.test(file.name) ? 'csv' : 'xlsx' }, file },
       uploadFailure(file),
     ),
   );
