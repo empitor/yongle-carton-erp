@@ -10,6 +10,7 @@ import { formatStockSize } from '../../modules/operations/shared/index.js';
 import { operationsParts } from '../../modules/operations/web/index.js';
 import { actor } from '../support/actor-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
+import { operationsForFlow } from '../../modules/operations/server/index.js';
 
 /**
  * 和用户本机遇到的一样：订单明细规格只写了产品名称、没写数量单位；成品库存按“只”，规格是尺寸+材质+楞型。
@@ -29,7 +30,7 @@ function setup(unit?: string, specification = '虚构纸箱A-300x200x150') {
     { name: product.name, specification: '300 × 200 × 150 mm / 虚构三层瓦楞纸板 / B楞' },
     { quantity: '1000', date: '2026-11-09' },
   );
-  const item = () => flow.ops.views.items(true, stock.id)[0];
+  const item = () => operationsForFlow.stock(flow.store).views.items(true, stock.id)[0];
   return { store, ops, flow, base, check: base.check, customer, product, order, item };
 }
 

@@ -1,4 +1,4 @@
-// 助手页面按结构认服务端发来的数据（modules/assistant/web/chat-events.ts 的回复事件、modules/assistant/shared 的导出文件结构）：
+// 助手页面按结构认服务端发来的数据（modules/assistant/web/chat-events.ts 的回复事件、单据导出给的导出文件结构 documentsWebForAssistant.exportedFile）：
 // 喂的都是内存里的助手服务真实产生的（模型用替身），经 JSON 来回一次，和浏览器收到的一样。
 // 上传附件、语音识别的回答按接口表有类型（服务端的返回值编译时按表查），页面不再按结构认。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { exportFileSchema } from '../web/chat-events.js';
+import { documentsWebForAssistant } from '../../documents/web/index.js';
 import { orderSchema } from '../../sales/shared/index.js';
 import { routeChatEvent, type ChatEventHandlers } from '../web/chat-stream.js';
 import { readExportFile } from '../web/chat-events.js';
@@ -18,6 +18,7 @@ import { imageFixture } from '../../../tests/support/import-fixtures.js';
 import { startHttp } from '../../../tests/support/http-fixture.js';
 import { replyNative } from '../../../tests/support/fake-deepseek.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
+import { downloadOf } from '../server/chat/tool-step.js';
 
 /** 服务端推给页面的样子：经 JSON 来回（值是 undefined 的键丢掉），和页面从事件流读到的一样 */
 const wire = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
@@ -108,7 +109,7 @@ test('导出单据：直接导出的下载效果、消息里的导出文件、�
     const events: [string, unknown][] = [];
     const view = await a.manager.chat(t.id, a.input('把这张采购单导出来', randomUUID()), actor, 'test', (event, data) => {
       events.push([event, data]);
-      const file = z.looseObject({ type: z.string().optional(), file: exportFileSchema.optional() }).parse(data).file;
+      const file = z.looseObject({ type: z.string().optional(), file: documentsWebForAssistant.exportedFile.optional() }).parse(data).file;
       if (event === 'effect' && file) {
         f.docs.delivered(file.exportId, actor);
         f.docs.complete(file.exportId, file.sha256, actor);
@@ -117,7 +118,7 @@ test('导出单据：直接导出的下载效果、消息里的导出文件、�
     assert.deepEqual(effectTypes(routeAll(events)), ['download']);
     const exported = view.messages.at(-1)?.exports ?? [];
     assert.equal(exported.length, 1);
-    assert.ok(exportFileSchema.safeParse(wire(exported[0])).success, '消息里的导出文件');
+    assert.ok(documentsWebForAssistant.exportedFile.safeParse(wire(exported[0])).success, '消息里的导出文件');
     a.replies.push(call('documents.export', f.exp('purchase', f.purchase.id)), { message: '请确认。', toolCalls: [] });
     const carded = await a.manager.chat(t.id, a.input('导出并标记已订货', randomUUID()), actor, 'test', () => {}, () => actor);
     const done = z.looseObject({ file: z.unknown() }).parse(await confirmCard(a, carded, 0, actor, 'test'));
@@ -125,6 +126,17 @@ test('导出单据：直接导出的下载效果、消息里的导出文件、�
   } finally {
     a.close();
   }
+});
+
+test('自动确认的导出卡片：结果里没有文件不推下载；文件认得出照推；有文件但对不上就报出哪份导出、哪几项，不悄悄不推', () => {
+  const file = { exportId: 'e-虚构-1', url: '/api/documents/e-虚构-1/file', sha256: 'a'.repeat(64), filename: '虚构订货单.xlsx', markOrdered: true, markShipped: false };
+  assert.equal(downloadOf({ id: 3 }, '导出订货单'), undefined);
+  assert.deepEqual(downloadOf({ file: { ...file, message: '虚构说明' } }, '导出订货单'), { ...file, message: '虚构说明' });
+  assert.throws(
+    () => downloadOf({ file: { ...file, sha256: 1, markShipped: undefined } }, '导出订货单'),
+    (e: unknown) => e instanceof Error && /导出订货单已执行/.test(e.message) && /导出编号 e-虚构-1/.test(e.message) && /sha256、markShipped/.test(e.message),
+  );
+  assert.throws(() => downloadOf({ file: '不是对象' }, '导出送货单'), /导出编号 没有）信息对不上：整份/);
 });
 
 test('服务端说这一轮失败（error 事件）：页面读事件流时交给出错那一块，再按服务端的说法报错', async () => {

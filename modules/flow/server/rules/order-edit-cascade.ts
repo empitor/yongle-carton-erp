@@ -6,12 +6,13 @@ import type { Order } from '../../../sales/shared/index.js';
 import { flowEntity, flowStatus, type FlowDocView } from '../../shared/index.js';
 import { deliverySites } from '../../shared/delivery-plan.js';
 import { movementSource } from '../../../operations/shared/index.js';
-import { stockLedger, operationsForFlow } from '../../../operations/server/index.js';
 import { referencingDocuments } from '../documents/document-lookups.js';
 import { lifecycleFields } from './flow-snapshot.js';
 import { carryOverFlowDocument, replaceFlowDocument } from './maintenance-writes.js';
 import { FlowService } from './service.js';
 import { deliveryDestination } from './validate-delivery.js';
+import { recordMovementRevision, relinkMovement, sourceMovements } from '../documents/stock-window.js';
+import type { SourceMovement as Movement } from '../documents/stock-window.js';
 
 /*
  * 本机管理员改订单时连带改单据：送货单、生产任务和它们的库存流水跟着订单的新明细、新客户走。
@@ -20,13 +21,12 @@ import { deliveryDestination } from './validate-delivery.js';
 
 type Delivery = FlowDocView<'delivery'>;
 type DeliveryLine = Delivery['lines'][number];
-type Movement = ReturnType<typeof operationsForFlow.sourceMovements>[number];
 /** 拿走的行的出库改挂到哪张新送货单；null 是改成独立的“系统维护”流水 */
 type MoveTo = { id: number; number: string } | null;
 
 /** 这张送货单名下的出库流水（按顺序号） */
 const ownMovements = (store: Store, d: Delivery) =>
-  operationsForFlow.sourceMovements(store.db, { kinds: [movementSource.delivery], ids: [String(d.id)] });
+  sourceMovements(store.db, { kinds: [movementSource.delivery], ids: [String(d.id)] });
 
 /**
  * 送货单只留下 lines 这几行（改订单时删了明细，或者订单换客户、把它的行拆到另一张送货单 moveTo）。
@@ -80,12 +80,12 @@ function detachMovements(store: Store, job: { d: Delivery; lines: DeliveryLine[]
   return leaving.map((m) => {
     // 改挂到新送货单：备注里的单号跟着换成新单的，和来源对得上；不是这个写法的备注原样留着
     const notes = moveTo && m.notes.startsWith(prefix) ? moveTo.number + ' · ' + m.notes.slice(prefix.length) : undefined;
-    stockLedger.recordMovementRevision(store, job.actor, reason, m, {
+    recordMovementRevision(store, job.actor, reason, m, {
       source_kind: sourceKind,
       source_id: sourceId,
       ...(notes === undefined ? {} : { notes }),
     });
-    stockLedger.relinkMovement(store, m.id, { sourceKind, sourceId, orderId: m.customer_order_id, notes });
+    relinkMovement(store, m.id, { sourceKind, sourceId, orderId: m.customer_order_id, notes });
     return m.id;
   });
 }

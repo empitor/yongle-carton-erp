@@ -9,7 +9,6 @@ import { quantityUnits, today } from '../../../core/shared/index.js';
 import { flowEntity, type FlowKind } from '../../shared/index.js';
 import { flowDeliveredSchema, flowSaveRequestSchema, flowScheduledSchema, flowScheduleSchema, flowViewSchema, type FlowDocument, type FlowDocView } from '../../shared/index.js';
 import { rawStockKey } from '../../../operations/shared/index.js';
-import { operationsForFlow } from '../../../operations/server/index.js';
 import { fail, type FinishedStockInput, type FlowCommands, type NewRawItem } from '../documents/base.js';
 import { insertFlowDocument, writeFlowDocument } from '../documents/document-store.js';
 import { rewriteRefs } from '../documents/refs.js';
@@ -26,6 +25,7 @@ import { openTaskCounts } from '../documents/list-ids.js';
 import { preview } from './preview.js';
 import { confirm } from './confirm.js';
 import { cancel, reverse } from './undo.js';
+import { stockItemsToFill } from '../documents/stock-window.js';
 
 /*
  * 单据流转的服务：保存、排期、送达、归档写在这里，读单据、核对预览、确认、取消撤销、到货
@@ -33,10 +33,7 @@ import { cancel, reverse } from './undo.js';
  * 拆出去的文件只认 base.ts 的 FlowCommands，不引用这个文件。
  */
 export class FlowService implements FlowCommands {
-  readonly ops: ReturnType<typeof operationsForFlow.stock>;
-  constructor(readonly store: Store) {
-    this.ops = operationsForFlow.stock(store);
-  }
+  constructor(readonly store: Store) {}
   // 读单据在 read.ts；核对预览、确认、取消和撤销在 preview.ts、confirm.ts、undo.ts，这里保留原来的调用方式
   waitingGood(taskIds?: readonly number[], excludeId?: number) {
     return waitingGood(this.store, taskIds, excludeId);
@@ -225,7 +222,7 @@ export class FlowService implements FlowCommands {
   finishedStockOf(v: FinishedStockInput, actor: Actor, document?: string) {
     if (!salesForFlow.records(this.store).product(v.productId, isLocalAdministrator(actor))) return v.finishedStockId;
     const task = !document && v.taskId ? one(this.store.db, rows.flow_documents.pick({ number: true }), 'SELECT number FROM flow_documents WHERE id=?', v.taskId) : null;
-    return this.ops.finishedStockFor(v.productId, actor, v.finishedStockId, document ?? (task ? '生产任务 ' + task.number : undefined)).item.id;
+    return stockItemsToFill(this.store).finishedStockFor(v.productId, actor, v.finishedStockId, document ?? (task ? '生产任务 ' + task.number : undefined)).item.id;
   }
   /**
    * 到货行没选库存品：同一种原材料只有一个库存品（rawStockKey 相同就是同一种，归档的也算），
@@ -233,7 +230,7 @@ export class FlowService implements FlowCommands {
    */
   createdItem(created: Map<string, number>, item: NewRawItem, actor: Actor, document: string) {
     const key = rawStockKey(item);
-    const id = created.get(key) ?? this.ops.rawStockFor(item, actor, document).id;
+    const id = created.get(key) ?? stockItemsToFill(this.store).rawStockFor(item, actor, document).id;
     created.set(key, id);
     return id;
   }

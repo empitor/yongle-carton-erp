@@ -7,6 +7,7 @@ import { applyCorrection, previewCorrection, saveDoc } from '../support/receive-
 import { businessBase } from '../support/business-base-fixture.js';
 import { actor } from '../support/actor-fixture.js';
 import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
+import { operationsForFlow } from '../../modules/operations/server/index.js';
 
 export const owner = () => localAdministratorActor({ ...actor, role: 'super_admin' });
 
@@ -27,7 +28,7 @@ export function fixture(store = new Store(':memory:')) {
     actor,
   );
   const current = () =>
-    flow.ops.views.purchases(true).find((p) => p.id === purchase.id) ?? assert.fail('采购单 ' + purchase.id + ' 读不到');
+    operationsForFlow.stock(flow.store).views.purchases(true).find((p) => p.id === purchase.id) ?? assert.fail('采购单 ' + purchase.id + ' 读不到');
   const confirm = (doc: { id: number }) => base.check(doc, shipOnDocDate(flow, doc.id));
   const receive = () =>
     confirm(

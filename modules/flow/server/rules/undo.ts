@@ -4,7 +4,6 @@ import { audit, exists, inSavepoint, requirePermission, requireSuperModeFor } fr
 import { today } from '../../../core/shared/index.js';
 import { flowEntity, type FlowKind } from '../../shared/index.js';
 import { flowUndoSchema, type FlowDocView } from '../../shared/index.js';
-import { stockLedger } from '../../../operations/server/index.js';
 import { fail, taskOf, type FlowCommands } from '../documents/base.js';
 import { sourceTotals, stockShortage } from './correction-movements.js';
 import { touchFlowDocument, writeFlowDocument } from '../documents/document-store.js';
@@ -12,8 +11,7 @@ import { storedDocument } from '../documents/read.js';
 import { arrivalPurchaseIds, syncReceivedUnits } from './receipt-events.js';
 import { updateOrders } from './order-progress.js';
 import { movement } from './confirm.js';
-
-const { touchOrderBatch, touchPurchases } = stockLedger;
+import { stockReads, touchOrderBatch, touchPurchases } from '../documents/stock-window.js';
 
 /*
  * 取消（还没核对的单据作废，不动库存）和撤销（已核对的单据撤回：反向流水，原单保留标已撤销）。
@@ -99,7 +97,7 @@ const shortageHint = (kind: FlowKind) =>
 function reverseMovements(flow: FlowCommands, doc: FlowDocView, actor: Actor, reason: string) {
   const totals = new Map([...sourceTotals(flow, doc.kind, doc.id)].map(([stockId, total]) => [stockId, -total]));
   for (const [stockId, delta] of totals)
-    if (flow.ops.balance(stockId) + delta < 0) stockShortage(flow, stockId, -delta, '撤销要扣回', shortageHint(doc.kind));
+    if (stockReads(flow.store).balance(stockId) + delta < 0) stockShortage(flow, stockId, -delta, '撤销要扣回', shortageHint(doc.kind));
   const source = { kind: doc.kind, id: doc.id, number: doc.number, date: today() },
     movements: string[] = [];
   for (const [stockId, delta] of totals)

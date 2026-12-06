@@ -6,7 +6,7 @@ import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import { AppError, type Store } from '../../modules/core/server/index.js';
 import type { FlowService } from '../../modules/flow/server/index.js';
-import { operationsRegistry, type OperationsService } from '../../modules/operations/server/index.js';
+import { operationsForFlow, type OperationsService } from '../../modules/operations/server/index.js';
 import { clerk, flowFixture } from '../support/flow-fixture.js';
 import { orderedPurchase, withArrivalView } from '../support/receive-fixture.js';
 import { databaseSnapshot } from '../../modules/core/tests/core-support-fixture.js';
@@ -107,7 +107,7 @@ test('缺单据流转登记时依赖单据事实的读写报 500，装配后可�
 test('重复登记单据事实报 500，凭原登记仍能读写库存', () => {
   const f = flowFixture();
   try {
-    const duplicate = () => operationsRegistry.registerFlow({
+    const duplicate = () => operationsForFlow.registerFlow({
       purchaseArrivals: () => assert.fail('重复登记覆盖原钩子'),
       reservedUnits: () => assert.fail('重复登记覆盖原钩子'),
       purchaseReferenced: () => false,

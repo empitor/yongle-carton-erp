@@ -5,7 +5,7 @@ import { specLine } from '../../operations/shared/index.js';
 import { pageHref } from '../../core/shared/index';
 import type { FlowKind } from '../../flow/shared/index.js';
 import { StatusChip } from '../../core/web/index';
-import { flowDocuments } from '../../flow/web/index';
+import { flowWebForOverview } from '../../flow/web/index';
 import { operationsParts } from '../../operations/web/index';
 import type { RelatedOf } from './sockets/overview-web-for-app';
 
@@ -58,7 +58,7 @@ function DocGroup<D extends LinkDoc>(o: {
               <button type="button" className="link" onClick={() => o.open(o.mode, d)}>
                 {d.number || d.reference || '到货登记'}
               </button>
-              <StatusChip tone={flowDocuments.statusTone(label)}>{label}</StatusChip>
+              <StatusChip tone={flowWebForOverview.statusTone(label)}>{label}</StatusChip>
               {o.extra?.(d)}
               <small>{d.plannedDate || d.date}</small>
             </li>

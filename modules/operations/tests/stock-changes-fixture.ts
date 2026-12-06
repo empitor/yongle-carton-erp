@@ -7,7 +7,10 @@ import type { Actor, DeletionContext, Store } from '../../core/server/index.js';
 import { count, many, one } from '../../core/server/index.js';
 import { registeredDeletion } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 import { rows } from '../schema/rows.js';
-import { stockLedger } from '../server/index.js';
+import { operationsForFlow } from '../server/index.js';
+
+/** 写流水、版本号的插座成员（operationsForFlow.ledger） */
+const stockLedger = operationsForFlow.ledger;
 
 // 别的模块的测试要用的、只在采购库存一端的东西：库存品单位、库存品基本视图，流水页的筛选、采购单的下一步
 export { stockUnit } from '../server/stock/stock-items.js';

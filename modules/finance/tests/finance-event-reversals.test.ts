@@ -1,4 +1,4 @@
-import { OperationsService } from '../../operations/server/index.js';
+import { operationsForFlow, OperationsService } from '../../operations/server/index.js';
 import { rows } from '../../../tests/support/table-rows.js';
 // 送货、盘点单据被撤销或改动后财务事件怎么记（全部是虚构数据，只用内存库）
 import { sales } from '../../sales/server/index.js';
@@ -69,7 +69,7 @@ test('盘点调整的事件单号显示库存品名、规格和调整量，不�
           quantity,
           date,
           notes: '虚构盘点',
-          expectedVersion: flow.ops.items(true, item.id)[0].version,
+          expectedVersion: operationsForFlow.stock(flow.store).items(true, item.id)[0].version,
           acknowledged: true,
           requestId: randomUUID(),
         },

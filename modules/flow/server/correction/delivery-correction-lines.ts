@@ -8,6 +8,7 @@ import { quantityString, quantityUnits } from '../../../core/shared/index.js';
 import { fail, type DeliveryLine, type FlowCommands } from '../documents/base.js';
 import { shippedByLine, shippedUnits } from '../documents/shipped.js';
 import { checkOverdelivery } from '../rules/validate-delivery.js';
+import { stockReads } from '../documents/stock-window.js';
 
 /*
  * 更正送货单的逐行部分（方案在 delivery-correction-plan.ts）：更正后的每一行从哪来、订单现价变了的提示、
@@ -33,7 +34,7 @@ const sumByLine = (lines: readonly Pick<DeliveryLine, 'orderLineId' | 'quantity'
 function lineTarget(flow: FlowCommands, orderLineId: number) {
   const row = salesForFlow.orderLinesByIds(flow.store, [orderLineId])[0];
   if (!row) return fail('订单明细不存在，请重新选择。');
-  const stock = flow.ops.productStock(row.product_id);
+  const stock = stockReads(flow.store).productStock(row.product_id);
   if (!stock) return fail('这条订单明细的产品还没有成品库存，不能发货。');
   return { orderId: row.order_id, stockId: stock.id };
 }

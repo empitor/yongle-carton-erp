@@ -5,7 +5,7 @@ import { rows } from '../../schema/rows.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AppError, exists, inSavepoint, one, parseStoredJson } from '../../../core/server/index.js';
-import type { Actor, toolKit } from '../../../core/server/index.js';
+import type { Actor } from '../../../core/server/index.js';
 import type { AssistantAttachment } from '../../shared/index.js';
 import { financeOnlyAccount } from '../../../core/shared/index.js';
 import { AgentExecutionBudget } from '../budget.js';
@@ -15,6 +15,7 @@ import { ATTACHMENT_ONLY_TEXT, buildModelMessages } from './model-context.js';
 import { chooseThinking } from './thinking.js';
 import { capToolResult } from './tool-result-cap.js';
 import type { ChatRun, ChatServices } from './run-state.js';
+import type { ChatEmit, WorkflowToolContext } from '../tools/context.js';
 import type { ThreadView } from '../../shared/index.js';
 
 export type OpenRunArgs = {
@@ -22,7 +23,7 @@ export type OpenRunArgs = {
   raw: unknown;
   actor: Actor;
   binding: string;
-  emit: (event: string, data: unknown) => void;
+  emit: ChatEmit;
   liveActor: () => Actor | null;
   options: { proxy?: boolean };
 };
@@ -193,7 +194,7 @@ export function openRun(svc: ChatServices, args: OpenRunArgs): { replayed: Threa
     cardNote: card?.note,
   });
   const budget = startRunRecord(svc, id, actor, input, controller);
-  const workflowContext: toolKit.ToolConversation = {
+  const workflowContext: WorkflowToolContext['conversation'] = {
     consumeModel: () => budget.count('modelCalls'),
     threadId: id,
     requestId: input.requestId,

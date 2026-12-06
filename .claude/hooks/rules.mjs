@@ -59,6 +59,7 @@ const CHECK_CONFIGS = [
   'tests/checks/module-baseline/core-clean.json',
   'tests/checks/module-baseline/own-apis.json',
   'tests/checks/module-baseline/exports.json',
+  'tests/checks/module-baseline/export-registrations.json',
 ];
 /** 本文件所在的项目（<根>/.claude/hooks/ 的上两级） */
 const HOOKS_HOME = fileURLToPath(new URL('../..', import.meta.url));

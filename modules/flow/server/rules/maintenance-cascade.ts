@@ -3,12 +3,13 @@ import type { Actor, Store } from '../../../core/server/index.js';
 import { audit, many, requireLocalAdministrator } from '../../../core/server/index.js';
 import { keepSnapshot } from './flow-snapshot.js';
 import { operationsSharedForFlow } from '../../../operations/shared/index.js';
-import { stockLedger } from '../../../operations/server/index.js';
-import type { ArrivalLine, StockItemRow } from '../documents/base.js';
+import type { ArrivalLine } from '../documents/base.js';
+import type { StockItemRow } from '../documents/stock-window.js';
 import { writeFlowDocument } from '../documents/document-store.js';
 import { storedDocuments } from '../documents/read.js';
 import { rewriteRefs } from '../documents/refs.js';
 import { readReturnDocument, returnDocumentText } from '../documents/return-document.js';
+import { alignPurchaseLinesForStock, detachPurchaseLineMovements, resetPurchaseLineReceived } from '../documents/stock-window.js';
 
 // 管理员改库存品或删采购明细时，采购库存通过登记钩子在同一保存点内连带更新已有单据。
 // 改单据和同模块别处一样：取库里那份内容（read.ts 的 storedDocuments）改好整份写回（document-store.ts）；
@@ -64,7 +65,7 @@ function alignedLine(l: ArrivalLine, content: ReturnType<typeof stockContent>): 
 export function alignStock(store: Store, before: StockItemRow, after: StockItemRow, actor: Actor) {
   requireLocalAdministrator(actor);
   const content = stockContent(after);
-  stockLedger.alignPurchaseLinesForStock(store, after.id, content);
+  alignPurchaseLinesForStock(store, after.id, content);
   // 明细里存着库存品内容的只有到货单；完工单、送货单只记库存品编号，没有要对齐的
   for (const { id, document } of linkedArrivals(store, 'stock', [after.id])) {
     if (!document.lines.some((l) => l.stockId === after.id)) continue;
@@ -118,10 +119,10 @@ export function detachPurchaseLines(store: Store, lineIds: number[], actor: Acto
   }
   detachReturns(store, detached, lineIds);
   for (const id of lineIds) {
-    stockLedger.detachPurchaseLineMovements(store, id, actor);
+    detachPurchaseLineMovements(store, id, actor);
     db.prepare(
       'UPDATE flow_refs SET purchase_line_id=NULL,purchase_id=NULL WHERE purchase_line_id=?',
     ).run(id);
-    stockLedger.resetPurchaseLineReceived(store, id);
+    resetPurchaseLineReceived(store, id);
   }
 }

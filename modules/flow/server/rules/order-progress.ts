@@ -6,12 +6,10 @@ import { shippedByLine } from '../documents/shipped.js';
 import { quantityUnits } from '../../../core/shared/index.js';
 import { effectiveOrder } from '../../../sales/shared/index.js';
 import type { FlowDocView } from '../../shared/index.js';
-import { stockLedger } from '../../../operations/server/index.js';
 import { syncReceivedUnits } from './receipt-events.js';
 import { rebuildTaskProgress } from '../documents/task-progress.js';
 import type { FlowCommands } from '../documents/base.js';
-
-const { rebalanceMovements } = stockLedger;
+import { rebalanceMovements } from '../documents/stock-window.js';
 
 /*
  * 订单的生产中、待发货、已发货由有效单据派生（docs/业务规则.md“派生的状态要重算”）：按生产任务、完工、送货重算订单状态，

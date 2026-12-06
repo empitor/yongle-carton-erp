@@ -6,9 +6,7 @@ import { operationsSharedForFlow } from '../../../operations/shared/index.js';
 import { type ReceiptEvent } from '../../shared/index.js';
 import { many } from '../../../core/server/index.js';
 import { storedContent, storedDocuments } from '../documents/read.js';
-import { stockLedger, operationsForFlow } from '../../../operations/server/index.js';
-
-const { setPurchaseLineReceived, touchPurchases } = stockLedger;
+import { purchaseLineLinks, purchaseLineReceived, setPurchaseLineReceived, touchPurchases } from '../documents/stock-window.js';
 
 /**
  * 到货事件：到货单（arrival）读成采购单能用的样子（结构在 modules/flow/shared/flow-views.ts），
@@ -41,7 +39,7 @@ export function receiptEvents(
   // 同一到货单可能跨采购单；保留该单的完整明细，不能截掉 correctionLines。
   const docs = new Map(flowRows.map((r) => [r, storedContent('arrival', r)]));
   const linkedLineIds = [...docs.values()].flatMap((d) => d.lines.flatMap((l) => (l.purchaseLineId == null ? [] : [l.purchaseLineId])));
-  const purchaseLines = new Map(operationsForFlow.purchaseLineLinks(db, { lineIds: linkedLineIds }).map((l) => [l.id, l]));
+  const purchaseLines = new Map(purchaseLineLinks(db, { lineIds: linkedLineIds }).map((l) => [l.id, l]));
   const events: ReceiptEvent[] = [];
   for (const [row, doc] of docs) {
     events.push({
@@ -145,7 +143,7 @@ export function syncReceivedUnits(store: Store, bumpVersion = false, purchaseIds
   if (purchaseIds && !purchaseIds.length) return;
   const units = currentReceivedUnits(store, purchaseIds),
     changed = new Set<number>();
-  for (const l of operationsForFlow.purchaseLineReceived(store.db, purchaseIds)) {
+  for (const l of purchaseLineReceived(store.db, purchaseIds)) {
     const received = units.get(l.id) || 0;
     if (received !== l.received_units) {
       setPurchaseLineReceived(store, l.id, received);
@@ -164,7 +162,7 @@ export function arrivalPurchaseIds(store: Store, arrivalIds: readonly (number | 
   const lineIds = storedDocuments(store, ids).flatMap(({ document }) =>
     document.kind === 'arrival' ? document.lines.flatMap((l) => (l.purchaseLineId == null ? [] : [l.purchaseLineId])) : [],
   );
-  const fromLines = operationsForFlow.purchaseLineLinks(store.db, { lineIds }).map((l) => l.purchase_id);
+  const fromLines = purchaseLineLinks(store.db, { lineIds }).map((l) => l.purchase_id);
   const fromRefs = many(
     store.db, rows.flow_refs.pick({ purchase_id: true }).extend({ purchase_id: z.number() }),
     'SELECT DISTINCT purchase_id FROM flow_refs WHERE purchase_id IS NOT NULL AND document_id IN (SELECT value FROM json_each(?))',

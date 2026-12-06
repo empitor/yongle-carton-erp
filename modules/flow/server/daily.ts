@@ -9,7 +9,7 @@ import { arrivalRecords } from './rules/arrivals.js';
 import { deliveryRecords } from './delivery/daily-deliveries.js';
 import { referencingDocuments } from './documents/document-lookups.js';
 import { FlowService } from './rules/service.js';
-import type { operationsForFlow } from '../../operations/server/index.js';
+import type { SourceMovement as MovementRow } from './documents/stock-window.js';
 
 /*
  * 仓库台账（到货、送货、生产任务按日期看）：同一批次按身份合并；计划日与真实完成日分别归属，未计划的实物流转也保留。
@@ -36,7 +36,6 @@ type DailyHead = {
  * includeArchived：点开一张时、今日页算本月发货时连已归档的也读（列表不带）
  */
 type DailySelection = { flowIds?: readonly number[]; includeArchived?: boolean };
-type MovementRow = ReturnType<typeof operationsForFlow.sourceMovements>[number];
 type ArrivalDaily = ArrivalDailyOf<MovementRow>;
 type DeliveryDaily = DeliveryDailyOf<MovementRow>;
 /** 台账查询按种类的结果 */

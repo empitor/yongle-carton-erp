@@ -24,6 +24,7 @@ import { purchaseReturnDocumentSchema, purchaseReturnViewSchema } from '../../mo
 import { errorMessage } from '../../modules/core/shared/index.js';
 import { flowChanges, forceReturnStatus, purchaseReturnRows, stripFlowDocumentKey } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { movementRows, stockChanges } from '../../modules/operations/tests/stock-changes-fixture.js';
+import { operationsForFlow } from '../../modules/operations/server/index.js';
 
 // 全部是虚构数据，只用内存库或临时目录。
 const maker = pageActor({
@@ -92,7 +93,7 @@ function fixture(quantities = ['10'], store = new Store(':memory:')) {
       requestId,
       lines: [{ lineIndex: 0, quantity }],
     });
-  const current = () => flow.ops.views.purchases(true, purchase.id)[0];
+  const current = () => operationsForFlow.stock(flow.store).views.purchases(true, purchase.id)[0];
   const received = (lineId = purchase.lines[0].id) =>
     Number(current().lines.find((l) => l.id === lineId)?.receivedUnits ?? 0);
   const balance = () => ops.balance(raw.id);

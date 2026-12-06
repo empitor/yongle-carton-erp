@@ -1,7 +1,7 @@
 import { salesForFlow } from '../../../sales/server/index.js';
 import type { Store } from '../../../core/server/index.js';
-import { operationsForFlow } from '../../../operations/server/index.js';
 import type { FlowDocument } from '../../shared/index.js';
+import { purchaseLineLinks } from './stock-window.js';
 
 /*
  * 单据的关联表（flow_refs）和到货的防重复凭据（flow_receipt_keys）的写法，各只写一处。
@@ -31,7 +31,7 @@ export function rewriteRefs(store: Store, id: number, doc: FlowDocument) {
   store.db.prepare('DELETE FROM flow_refs WHERE document_id=?').run(id);
   if (doc.kind === 'arrival') {
     const lineIds = doc.lines.flatMap((l) => l.purchaseLineId ? [l.purchaseLineId] : []);
-    const purchases = new Map(operationsForFlow.purchaseLineLinks(store.db, { lineIds }).map((line) => [line.id, line.purchase_id]));
+    const purchases = new Map(purchaseLineLinks(store.db, { lineIds }).map((line) => [line.id, line.purchase_id]));
     add({ supplierId: doc.supplierId });
     for (const { stockId, purchaseLineId } of doc.lines)
       add({ stockId, purchaseLineId, purchaseId: purchaseLineId ? purchases.get(purchaseLineId) : undefined });

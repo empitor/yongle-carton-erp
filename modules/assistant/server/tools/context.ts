@@ -11,6 +11,7 @@ import type { AiSettings } from '../../../ai/server/index.js';
 import { importForAssistant } from '../../../import/server/index.js';
 import { inboxForAssistant } from '../../../inbox/server/index.js';
 import type { BotState } from '../../../inbox/shared/index.js';
+import type { AssistantApi } from '../../shared/index.js';
 import type { AssistantPromptEdit } from '../prompt-edit.js';
 import type { AssistantToolRegistry } from '../tool-registry.js';
 import type { AssistantConversations } from '../conversation.js';
@@ -81,8 +82,15 @@ export type AssistantParts = {
   readonly conversations: AssistantConversations;
   readonly extras: AssistantExtraTools;
 };
-/** 流程类工具拿到的：服务再加助手自己的部件，外加这一轮的会话（基础的 ToolConversation） */
-export type WorkflowToolContext = toolKit.InConversation<toolKit.ToolContext<ContextServices & { assistant: AssistantParts }>>;
+/** 一轮回复推给页面的事件：只有接口表里的那一份（modules/assistant/shared/assistant-api.ts 的 ChatEvents） */
+type ChatEvents = AssistantApi['POST /assistant/threads/:id/chat']['events'];
+/**
+ * 推一条回复事件：按 ChatEvents 收紧，名字或数据对不上编译报错。对话层自己发的、交给工具的（会话的 emit）都是它；
+ * 业务模块的工具在各自插座里写推哪几种，拼工具目录时编译器核对这里收得下
+ */
+export type ChatEmit = toolKit.ToolEmit<ChatEvents>;
+/** 流程类工具拿到的：服务再加助手自己的部件，外加这一轮的会话（基础的 ToolConversation，emit 是 ChatEmit） */
+export type WorkflowToolContext = toolKit.InConversation<toolKit.ToolContext<ContextServices & { assistant: AssistantParts }>, ChatEvents>;
 /** 助手目录里的一条工具、校验过的一次调用（基础的形状绑上助手的两种上下文） */
 export type ToolDefinition = toolKit.ToolDefinition<ToolContext, WorkflowToolContext>;
 export type CheckedCall = toolKit.CheckedCall<ToolContext, WorkflowToolContext>;

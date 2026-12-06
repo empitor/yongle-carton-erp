@@ -22,6 +22,7 @@ import { FlowService } from '../rules/service.js';
 import { arrivalCorrection } from './arrival-correction.js';
 import { deliveryCorrection } from './delivery-correction-plan.js';
 import { productionCorrection } from './production-correction-plan.js';
+import { stockReads } from '../documents/stock-window.js';
 
 /*
  * 更正已生效的单据：到货、送货、完工改数量这类动库存或金额的，只有这一条路（界面、助手、数据管理都走它）。
@@ -178,7 +179,7 @@ function commit<K extends CorrectableKind, I extends CorrectionHead, V extends o
   const done = kind.finish({ flow, actor, at, requestId, reason, original, replacementId, replacementNumber, plan: { ...plan, stockImpact }, movements });
   // 读回核验：库存结余要和预览说的一样，不一样整笔撤回
   const stockIds = stockImpact.flatMap((s) => (s.stockId ? [s.stockId] : [])),
-    stock = flow.ops.items(true, stockIds);
+    stock = stockReads(flow.store).items(true, stockIds);
   if (stockImpact.some((s) => s.stockId && stock.find((it) => it.id === s.stockId)?.quantity !== s.after))
     throw new AppError('更正后库存核验不一致，事务已回滚。', 409);
   const result = {

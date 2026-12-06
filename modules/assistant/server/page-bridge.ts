@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { Actor } from '../../core/server/index.js';
 import { AppError } from '../../core/server/index.js';
 import { pageObserveSchema, pageResultBody, type pageResultSchema } from '../shared/index.js';
+import type { ChatEmit } from './tools/context.js';
 
 export type PageBridgeContext = {
   actor: Actor;
@@ -14,7 +15,7 @@ export type PageBridgeContext = {
   requestId: string;
   check: () => Actor;
   signal: AbortSignal;
-  emit: (event: string, data: unknown) => void;
+  emit: ChatEmit;
 };
 /** 页面交回的整份反馈最多多少字 */
 const PAGE_REPLY_CHARS = 160000;

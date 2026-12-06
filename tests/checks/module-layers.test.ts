@@ -170,7 +170,9 @@ test('回归：分层检查拦住往上引、没登记进层的文件，同层�
     // 看不出用了哪一层的：不写名字、动态加载、名字在入口里查不到
     ['modules/operations/server/ledger/sample.ts', "import * as operations from '../index.js';", 'modules/operations/server/index.ts'],
     ['modules/operations/server/ledger/sample.ts', "export const load = () => import('../index.js');", 'modules/operations/server/index.ts'],
-    ['modules/operations/server/ledger/sample.ts', "import { stockLedger, noSuchName } from '../index.js';", 'modules/operations/server/index.ts'],
+    ['modules/operations/server/ledger/sample.ts', "import { noSuchName } from '../index.js';", 'modules/operations/server/index.ts'],
+    // 能查到（单独引不拦）和查不到的名字混在一起，照样按看不出拦
+    ['modules/flow/server/correction/sample.ts', "import { FlowService, noSuchName } from '../index.js';", 'modules/flow/server/index.ts'],
     ['modules/operations/server/ledger/sample.ts', "export * from '../index.js';", 'modules/operations/server/index.ts'],
   ];
   for (const [f, text, to] of blocked)
@@ -178,7 +180,7 @@ test('回归：分层检查拦住往上引、没登记进层的文件，同层�
   const allowed: [file: string, text: string][] = [
     ['modules/operations/server/purchases/sample.ts', "import { stockLedger } from '../ledger/ledger.js';\nimport { StockItems } from '../stock/stock-items.js';"],
     ['modules/operations/server/stock/sample.ts', "import { OrderBatches } from '../batches/batches.js';"],
-    ['modules/operations/server/purchases/sample.ts', "import { stockLedger } from '../index.js';"],
+    ['modules/flow/server/correction/sample.ts', "import { FlowService } from '../index.js';"],
     // 跨模块不归这条管（由 allow 和终态的层管）
     ['modules/flow/server/sample.ts', "import * as operations from '../../operations/server/index.js';"],
   ];

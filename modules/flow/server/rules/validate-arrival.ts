@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto';
 import { RAW_UNIT, UNITS_PER_QUANTITY, errorMessage, priceBases, today, quantityString, quantityUnits } from '../../../core/shared/index.js';
 import type { FlowDocument } from '../../shared/index.js';
 import { operationsSharedForFlow, sameRawSpec, stockItemSchema, type PurchaseView } from '../../../operations/shared/index.js';
-import { operationsForFlow } from '../../../operations/server/index.js';
 import { one, type Store } from '../../../core/server/index.js';
 import { fail, type ArrivalLine, type LineCheck } from '../documents/base.js';
+import { batchMembers, lineOrderId, orderBatches, purchaseLineLinks, stockReads } from '../documents/stock-window.js';
 /*
  * 到货单的校验（validate.ts 的 validateFlow 按种类分派过来）：供应商、订货单、AI 识别原件、采购明细、规格、验收数量。
  */
@@ -58,13 +58,13 @@ const sameBoard = (a: Board, b: Board) => a.unit === b.unit && sameRawSpec(a, b)
 /** 到货明细挂的采购单（去重） */
 export function linkedPurchaseIds(store: Store, lines: readonly { purchaseLineId?: number | null }[]) {
   const lineIds = lines.flatMap((l) => (l.purchaseLineId ? [l.purchaseLineId] : []));
-  return [...new Set(operationsForFlow.purchaseLineLinks(store.db, { lineIds }).map((l) => l.purchase_id))];
+  return [...new Set(purchaseLineLinks(store.db, { lineIds }).map((l) => l.purchase_id))];
 }
 /** 这几张采购单是不是都在这份订货单里。登记、核对到货和到货更正的替代单守同一条：挂的采购明细必须属于到货单的订货单 */
 export function inBatch(store: Store, batchId: number | null | undefined, purchaseIds: number[]) {
   if (!purchaseIds.length) return true;
   if (batchId == null) return false;
-  const ids = new Set(operationsForFlow.batchMembers(store.db, [batchId]).map((r) => r.purchase_id));
+  const ids = new Set(batchMembers(store.db, [batchId]).map((r) => r.purchase_id));
   return purchaseIds.every((id) => ids.has(id));
 }
 
@@ -85,9 +85,9 @@ function checkHead(ctx: ArrivalCheck, v: Arrival) {
   const { flow, maintenance, confirm } = ctx;
   // 实收、完工、出库这些实际发生的日期不能填未来；计划日期不受限
   if (confirm && v.date > today()) fail('到货日期不能晚于今天。');
-  if (flow.ops.supplierName(v.supplierId, maintenance) === undefined) fail('供应商不存在或已归档。');
+  if (stockReads(flow.store).supplierName(v.supplierId, maintenance) === undefined) fail('供应商不存在或已归档。');
   // 订货单（order_batches）是外键：订货单不在了先说清楚，不等数据库报外键错误
-  if (v.orderBatchId != null && !operationsForFlow.batches(flow.store).has(v.orderBatchId))
+  if (v.orderBatchId != null && !orderBatches(flow.store).has(v.orderBatchId))
     fail('订货单不存在或已删除，请刷新后重新登记到货。', 409);
   if (v.sourceId) checkSource(flow.store, v.sourceId);
 }
@@ -193,7 +193,7 @@ function checkLine(ctx: ArrivalCheck, v: Arrival, l: ArrivalLine, purchases: Pur
     deltaUnits: quantityUnits(inspection.stockedQuantity),
     reason: '采购到货',
     purchaseLineId: l.purchaseLineId,
-    orderId: operationsForFlow.lineOrderId(purchase, l.purchaseLineId),
+    orderId: lineOrderId(purchase, l.purchaseLineId),
     newItem: it ? null : { ...l.item, kind: 'raw', productId: null },
   });
   lines.push({
@@ -203,13 +203,13 @@ function checkLine(ctx: ArrivalCheck, v: Arrival, l: ArrivalLine, purchases: Pur
     amount,
     purchaseId: purchase?.id || null,
     purchaseNumber: purchase?.number || '',
-    supplierName: flow.ops.supplierName(v.supplierId, false),
+    supplierName: stockReads(flow.store).supplierName(v.supplierId, false),
   });
 }
 
 /** 到货单：供应商、订货单、原件、采购明细（剩余数量、规格）、验收数量，入库变化按验收后实际入库数 */
 export function checkArrival(ctx: ArrivalCheck, v: Arrival) {
   checkHead(ctx, v);
-  const purchases = ctx.flow.ops.views.purchases(true, checkPurchaseLinks(ctx, v));
+  const purchases = stockReads(ctx.flow.store).views.purchases(true, checkPurchaseLinks(ctx, v));
   for (const l of v.lines) checkLine(ctx, v, l, purchases);
 }

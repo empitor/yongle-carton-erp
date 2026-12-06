@@ -1,13 +1,13 @@
 import { rows } from '../../schema/rows.js';
 import { createHash } from 'node:crypto';
 import { salesForFlow } from '../../../sales/server/index.js';
-import { operationsForFlow } from '../../../operations/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import { many, one, previewDigest, rehearse, requirePermission } from '../../../core/server/index.js';
 import { rawStockKey } from '../../../operations/shared/index.js';
 import { type FlowDocView, type FlowPreview } from '../../shared/index.js';
 import { fail, newItemOf, type FlowCommands, type StockChange } from '../documents/base.js';
 import { validateFlow } from './validate.js';
+import { purchaseLineLinks, referenceSnapshots, stockReads, stockVersionForRaw } from '../documents/stock-window.js';
 
 /*
  * 核对窗口：确认前先出一份预览（库存怎么变、提示）和预览摘要（modules/core/server/storage/preview-digest.ts）；
@@ -21,10 +21,10 @@ import { validateFlow } from './validate.js';
  */
 function lineStocks(flow: FlowCommands, doc: FlowDocView<'arrival'>) {
   const { store } = flow;
-  const { stock, stockArchived } = operationsForFlow.referenceSnapshots;
+  const { stock, stockArchived } = referenceSnapshots;
   const { db } = store,
     ids = doc.lines.flatMap((l) => l.purchaseLineId ? [l.purchaseLineId] : []),
-    links = new Map(operationsForFlow.purchaseLineLinks(db, { lineIds: ids }).map((l) => [l.id, l.stock_item_id])),
+    links = new Map(purchaseLineLinks(db, { lineIds: ids }).map((l) => [l.id, l.stock_item_id])),
     snap: unknown[] = [];
   for (const l of doc.lines) {
     const linked = l.purchaseLineId ? links.get(l.purchaseLineId) : null;
@@ -33,7 +33,7 @@ function lineStocks(flow: FlowCommands, doc: FlowDocView<'arrival'>) {
       snap.push(['line-stock', linked, version, archived]);
     } else if (!l.stockId) {
       const key = rawStockKey(l.item),
-        found = operationsForFlow.stockVersionForRaw(db, key);
+        found = stockVersionForRaw(db, key);
       snap.push(['line-raw', key, found ? found.id : null, found?.version ?? null, found ? stockArchived(store, found.id) : null]);
     }
   }
@@ -47,11 +47,11 @@ function taskSnapshot(store: FlowCommands['store'], id: number) {
 /** 单据关联表的哪一列指向哪张表（按这个先后放进摘要） */
 const referenceReads = [
   ['customer_id', salesForFlow.referenceSnapshots.customer],
-  ['supplier_id', operationsForFlow.referenceSnapshots.supplier],
+  ['supplier_id', referenceSnapshots.supplier],
   ['product_id', salesForFlow.referenceSnapshots.product],
   ['order_id', salesForFlow.referenceSnapshots.order],
-  ['purchase_id', operationsForFlow.referenceSnapshots.purchase],
-  ['stock_id', operationsForFlow.referenceSnapshots.stock],
+  ['purchase_id', referenceSnapshots.purchase],
+  ['stock_id', referenceSnapshots.stock],
   ['task_id', taskSnapshot],
 ] as const;
 /** 单据和它关联的档案：各自的版本号、归档标记，到货行要入的库存品，来源原件的哈希（摘要的依据之一） */
@@ -119,7 +119,7 @@ export function preview(flow: FlowCommands, id: number, who: Actor | null | unde
  */
 function describeChanges(flow: FlowCommands, changes: StockChange[]) {
   const ids = changes.flatMap((c) => (c.stockId ? [c.stockId] : []));
-  const balances = new Map<number, number>(flow.ops.items(true, ids).map((i) => [i.id, i.balanceUnits]));
+  const balances = new Map<number, number>(stockReads(flow.store).items(true, ids).map((i) => [i.id, i.balanceUnits]));
   const running = new Map<string, number>(),
     firstNew = new Map<string, number>();
   changes.forEach((c, index) => {
@@ -137,7 +137,7 @@ function describeChanges(flow: FlowCommands, changes: StockChange[]) {
  * （sameNewAs 记第几行）。返回累计用的键和“现在”的数
  */
 function newLineTarget(flow: FlowCommands, c: StockChange, index: number, firstNew: Map<string, number>) {
-  const match = flow.ops.rawStockMatch(newItemOf(c));
+  const match = stockReads(flow.store).rawStockMatch(newItemOf(c));
   if (match) {
     c.target = { id: match.id, name: match.name, archived: match.archived };
     return { key: 's' + match.id, current: match.balanceUnits };

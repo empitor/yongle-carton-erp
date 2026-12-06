@@ -56,7 +56,7 @@ export class AssistantTools {
    * 流程类工具拿到的上下文：读写工具的那份加上这一轮的会话，服务里再放上助手自己的部件 assistant（对话层给，
    * tools/context.ts 的 WorkflowToolContext）；onUsage：这一轮记模型用量的（对话里才给），放进 services 交给识别导入的命令
    */
-  inConversation(assistant: AssistantParts, conversation: toolKit.ToolConversation, onUsage?: ToolServices['onUsage']): WorkflowToolContext {
+  inConversation(assistant: AssistantParts, conversation: WorkflowToolContext['conversation'], onUsage?: ToolServices['onUsage']): WorkflowToolContext {
     return { ...this.ctx, services: { ...this.ctx.services, ...(onUsage ? { onUsage } : {}), assistant }, conversation };
   }
   /** 流程类卡片人点确认后的执行（工具定义上的 confirmed）；没有的是 undefined */

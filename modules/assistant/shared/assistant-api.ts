@@ -25,11 +25,15 @@ import type { ReadAloudRequest, SpeechResult } from './speech.js';
 type Acknowledged = z.input<typeof acknowledgedBody>;
 /** 发一句话（或卡片确认、拒绝的结果）的正文：规则每次请求现建（服务端 chat/input.ts），这里写成 JSON 对象，服务端先校验 */
 type ChatBody = { readonly [key: string]: ApiJson | undefined };
-/** 导出好的一份文件（单据导出的导出状态里页面要用的几项，结构同 web/chat-events.ts 的 exportFileSchema；别的键原样带着） */
+/**
+ * 导出好的一份文件：单据导出的导出状态里页面要用的几项，别的键原样带着。共用-助手引不到单据导出，这几项照写；
+ * 两头编译时对齐：单据导出插座写的推送数据要放得进这里，页面认它用单据导出给的 exportedFile，结构和这里对不上编译报错
+ */
 type ExportedFile = { exportId: string; url: string; sha256: string; filename: string; markOrdered: boolean; markShipped: boolean };
 /**
- * 一轮回复边办边推的事件（服务端 chat/、page-bridge.ts、order-import-*.ts 发，发的时候不按这里查）：
- * 页面按种类认（web/chat-events.ts，page_command 由 web/assistant-page.ts 认），失败最后推 error；最后的 result 是整份会话（response）。
+ * 一轮回复边办边推的事件，只在这里定义：服务端发的时候按它查（助手服务端的 ChatEmit：对话层、page-bridge.ts 直接发，
+ * 业务模块的工具经会话的 emit 发、在各自插座里写推哪几种）；页面按它认（web/chat-events.ts，page_command 由 web/assistant-page.ts 认）。
+ * 失败最后推 error；最后的 result 是整份会话（response）。
  */
 type ChatEvents = {
   /** 模型进度（AI 接入的 AiProgress），和这边加的几段：压缩历史、重发第几次、第几轮 */
@@ -38,9 +42,9 @@ type ChatEvents = {
   queue: { state: (typeof aiQueueStates)[number]; position: number; limit: number; attempt: number };
   /** 命令开始跑、跑完、失败：叫法由服务器给（“联网搜索：……”） */
   tool: { name: string; state: 'running' | 'completed' | 'failed'; label: string };
-  /** 让页面跟着做的事：业务数据变了（刷新）、下载导出好的文件、打开识别工作区或跳到某页 */
+  /** 让页面跟着做的事：业务数据变了（刷新；module 是卡片方案动的助手模块）、下载导出好的文件、打开识别工作区或跳到某页 */
   effect:
-    | { type: 'business'; module?: ApiJson; url?: string; workspaceId?: string }
+    | { type: 'business'; module?: string; url?: string; workspaceId?: string }
     | { type: 'download'; file: ExportedFile }
     | { type: 'navigate' | 'workspace'; url: string; workspaceId?: string; taskId?: string; state?: string };
   /** 这一轮谁在说 */

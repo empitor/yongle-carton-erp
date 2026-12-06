@@ -1,7 +1,8 @@
 /**
- * 插座 documentsWebForAssistant：助手交付导出文件用的文件卡片和保存（和人工导出同一条路：存好了才改单据状态）。
+ * 插座 documentsWebForAssistant：助手交付导出文件用的文件卡片和保存（和人工导出同一条路：存好了才改单据状态），和认导出文件的结构。
  * 实现在 export-files.ts 标注这个类型；验收测试在 modules/documents/tests/sockets/documents-web-for-assistant.test.ts。
  */
+import type { z } from 'zod';
 import type { FileSaver, UiComponent } from '../../../core/web/index';
 import type { DocumentExportStatus, DocumentsApi } from '../../shared/index';
 
@@ -16,4 +17,6 @@ export type DocumentsWebForAssistant = {
   ): Promise<DocumentsApi['POST /documents/:id/complete']['response']>;
   /** 一份导出文件的卡片：文件名、存好后单据怎么变、保存按钮 */
   ExportFileCard: UiComponent<{ file: ExportedFile }>;
+  /** 认一份导出好的文件（回复事件流的下载、消息里的导出文件、导出卡片执行结果里的 file）：别的键原样留着 */
+  exportedFile: z.ZodType<ExportedFile>;
 };

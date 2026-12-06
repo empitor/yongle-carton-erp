@@ -1,20 +1,18 @@
 import { AppError } from '../../core/server/index.js';
-import type { FlowOperationsHooks, OperationsRegistry } from './sockets/operations-registry.js';
+import type { FlowOperationsHooks } from './sockets/operations-for-flow.js';
 import type { BatchExportHooks } from './sockets/operations-for-documents.js';
 
-export type { FlowOperationsHooks, ProductionFact, ReceiveResult } from './sockets/operations-registry.js';
+export type { FlowOperationsHooks, ProductionFact, ReceiveResult } from './sockets/operations-for-flow.js';
 
 let flowHooks: FlowOperationsHooks | undefined;
 
 let batchExportHooks: BatchExportHooks | undefined;
 
-/** 单据流转登记单据事实和连带的口子（插座 sockets/operations-registry.ts） */
-export const operationsRegistry: OperationsRegistry = {
-  registerFlow(hooks: FlowOperationsHooks): void {
-    if (flowHooks) throw new AppError('单据流转模块已登记采购库存钩子。', 500);
-    flowHooks = hooks;
-  },
-};
+/** 单据流转登记单据事实和连带的口子：只经插座成员 operationsForFlow.registerFlow（server/index.ts） */
+export function registerFlow(hooks: FlowOperationsHooks): void {
+  if (flowHooks) throw new AppError('单据流转模块已登记采购库存钩子。', 500);
+  flowHooks = hooks;
+}
 
 /** 单据导出登记订货单来源导出的口子：只经插座 operationsForDocuments.registerBatchExports（server/index.ts） */
 export function registerBatchExports(hooks: BatchExportHooks): void {

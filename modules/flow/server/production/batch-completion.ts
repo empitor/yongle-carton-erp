@@ -20,6 +20,7 @@ import {
   type CompletionOptions,
   type CompletionRow,
 } from './completion-plan.js';
+import { stockItemsToFill } from '../documents/stock-window.js';
 
 /** 登记完工的防重复提交记录种类（人工预览后提交的 production-completion.ts 也按它查办过没有） */
 export const COMPLETION_REQUEST = 'production-completion';
@@ -114,7 +115,7 @@ export class ProductionCompletion {
     if (!product) throw new AppError(task ? '关联产品不可用。' : '产品不存在或已归档。', 409);
     // 成品库存由产品决定：一个产品只有一个（归档的也算），没有就按产品新建，已归档的自动恢复再入库。
     // 成品和生产任务的单位都只有“只”（数据库约束）
-    const stock = this.flow.ops.finishedStockFor(product.id, actor, undefined, task ? '生产任务 ' + task.number : '完工（不挂任务）'),
+    const stock = stockItemsToFill(this.flow.store).finishedStockFor(product.id, actor, undefined, task ? '生产任务 ' + task.number : '完工（不挂任务）'),
       finished = stock.item;
     let writes = stock.created || stock.restored ? 1 : 0;
     const draft = this.flow.save('production', productionInput(v, actor, row, { productId: product.id, finishedStockId: finished.id }), actor);

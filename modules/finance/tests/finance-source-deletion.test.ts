@@ -1,4 +1,4 @@
-import { OperationsService } from '../../operations/server/index.js';
+import { operationsForFlow, OperationsService } from '../../operations/server/index.js';
 import { rows } from '../../../tests/support/table-rows.js';
 // 业务单据、库存流水被物理删除后财务事件怎么记，结账卡不卡（全部是虚构数据，只用内存库）
 // 加载单据流转模块：建库存品要用它登记的读法
@@ -150,7 +150,7 @@ test('盘点流水被删除：核对前、核对后都直接已更正，不卡�
           quantity,
           date: '2026-01-20',
           notes: '虚构盘点',
-          expectedVersion: flow.ops.items(true, item.id)[0].version,
+          expectedVersion: operationsForFlow.stock(flow.store).items(true, item.id)[0].version,
           acknowledged: true,
           requestId: randomUUID(),
         },

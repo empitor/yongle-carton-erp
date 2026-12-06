@@ -4,9 +4,10 @@ import { dateSchema, quantityString, quantityUnits } from '../../../core/shared/
 import type { ArrivalRecord, ReceiptEvent } from '../../shared/index.js';
 import { movementSource, type PurchaseView } from '../../../operations/shared/index.js';
 import { many } from '../../../core/server/index.js';
-import { operationsForFlow } from '../../../operations/server/index.js';
 import { receiptEvents } from './receipt-events.js';
 import type { FlowCommands } from '../documents/base.js';
+import { sourceMovements, stockReads, supplierNames } from '../documents/stock-window.js';
+import type { SourceMovement as MovementRow } from '../documents/stock-window.js';
 
 /* 到货记录的查询（回答的结构在 modules/flow/shared/flow-views.ts）。到货单本身的保存、核对、确认在 FlowService，登记到货在 register-arrival.ts。 */
 
@@ -22,13 +23,12 @@ export const arrivalQuerySchema = z.strictObject({
   includeInactive: z.boolean().default(true),
 });
 
-type MovementRow = ReturnType<typeof operationsForFlow.sourceMovements>[number];
 type ReceiptLine = ReceiptEvent['lines'][number];
 
 /** 这批到货单的入库及冲销流水，一次批量取回，按到货单分组；同一张单按登记先后排。 */
 function movementGroups(flow: FlowCommands, flowIds: readonly number[]) {
   const groups = new Map<string, MovementRow[]>();
-  for (const m of operationsForFlow.sourceMovements(flow.store.db, {
+  for (const m of sourceMovements(flow.store.db, {
     kinds: [movementSource.arrival, movementSource.reversal], ids: [...new Set(flowIds.map(String))],
   })) {
     const key = String(m.source_id);
@@ -113,10 +113,10 @@ export function arrivalRecords(
     (!v.purchaseId || e.lines.some((l) => l.purchaseId === v.purchaseId)) && (v.includeInactive || e.effective) &&
     !archived?.has(e.flowId)).reverse();
   const purchases = new Map<number, PurchaseView>(
-    flow.ops.views.purchases(true, [...new Set(events.flatMap((e) => e.lines.map((l) => l.purchaseId)).filter((id): id is number => typeof id === 'number'))])
+    stockReads(flow.store).views.purchases(true, [...new Set(events.flatMap((e) => e.lines.map((l) => l.purchaseId)).filter((id): id is number => typeof id === 'number'))])
       .map((p) => [p.id, p]),
   );
-  const suppliers = operationsForFlow.supplierNames(flow.store.db, [...new Set(events.map((e) => e.supplierId))]);
+  const suppliers = supplierNames(flow.store.db, [...new Set(events.map((e) => e.supplierId))]);
   const numbers = new Map(
     many(flow.store.db, rows.flow_documents.pick({ id: true, number: true }), 'SELECT id,number FROM flow_documents WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(events.map((e) => e.flowId)))
       .map((r) => [r.id, r.number]),

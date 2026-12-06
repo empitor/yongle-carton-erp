@@ -15,6 +15,7 @@ import { documentsByNumber, referencingDocuments } from './documents/document-lo
 import { skippedDocumentIds } from './documents/read.js';
 import { updateDocumentInfo } from './correction/document-info.js';
 import { correctDocument, planCorrection } from './correction/correction.js';
+import { stockReads } from './documents/stock-window.js';
 
 /*
  * 单据流转的接口（挂在 /api/flow 下，接口表 modules/flow/shared/flow-api.ts）：只取参数、认人、调服务；查询参数和正文由服务（或这里）先用 zod 校验。
@@ -234,7 +235,7 @@ function readRoutes(routes: FlowRoutes) {
   // 成品库存按每次完工分批（只读）：和库存流水一样，登录就能看。depleted=all 取全部已发完的批次，默认只给最近 20 个
   on('GET /flow/stock-batches/:id', ({ param, query, req }) => {
     who.viewer(req);
-    return service.ops.stockItemBatches(recordId(param('id')), { allDepleted: stockBatchesQuerySchema.parse(query).depleted === 'all' });
+    return stockReads(service.store).stockItemBatches(recordId(param('id')), { allDepleted: stockBatchesQuerySchema.parse(query).depleted === 'all' });
   });
   on('GET /flow/arrival-records', ({ query, req }) => {
     who.viewer(req);

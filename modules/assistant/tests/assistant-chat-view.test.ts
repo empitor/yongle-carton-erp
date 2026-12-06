@@ -116,19 +116,23 @@ test('分事件和进度说法：每种事件只到对应的处理；思考内�
     modelProgress: record('modelProgress'),
   };
   routeChatEvent('draft', { text: '正在写' }, on);
-  routeChatEvent('queue', { state: 'waiting', position: 2 }, on);
+  routeChatEvent('queue', { state: 'queued', position: 2, limit: 2, attempt: 0 }, on);
   routeChatEvent('error', { message: '模型没响应' }, on);
   routeChatEvent('page_command', { id: 'c1' }, on);
   routeChatEvent('said', { speaker: 'le', text: '我先查一下。' }, on);
   routeChatEvent('unknown', {}, on);
   assert.deepEqual(calls, ['draft:"正在写"', 'progress:"等待AI空闲连接 · 排队 2"', 'error:"模型没响应"', 'pageCommand:{"id":"c1"}', 'said:{"speaker":"le","text":"我先查一下。"}']);
-  assert.equal(chatProgressText('queue', { state: 'running' }), '正在生成…');
-  assert.equal(chatProgressText('queue', { state: 'backoff' }), 'API限流，退避等待中…');
-  assert.equal(chatProgressText('progress', {}), '正在处理 · 0 字符');
-  assert.equal(chatProgressText('tool', { state: 'running', label: '联网搜索：虚构纸价' }), '正在联网搜索：虚构纸价…');
-  assert.equal(chatProgressText('tool', { state: 'completed', label: '联网搜索：虚构纸价' }), '正在整理结果…');
+  const queue = { position: 0, limit: 2, attempt: 0 };
+  assert.equal(chatProgressText('queue', { ...queue, state: 'running' }), '正在生成…');
+  assert.equal(chatProgressText('queue', { ...queue, state: 'backoff' }), 'API限流，退避等待中…');
+  assert.equal(chatProgressText('progress', { stage: 'connecting', receivedChars: 0, elapsedMs: 0 }), '正在处理 · 0 字符');
+  assert.equal(chatProgressText('progress', { stage: 'model', round: 1 }), '正在处理 · 0 字符');
+  assert.equal(chatProgressText('progress', { stage: 'receiving', receivedChars: 35, elapsedMs: 900 }), '正在处理 · 35 字符');
+  const search = { name: 'web.search', label: '联网搜索：虚构纸价' };
+  assert.equal(chatProgressText('tool', { ...search, state: 'running' }), '正在联网搜索：虚构纸价…');
+  assert.equal(chatProgressText('tool', { ...search, state: 'completed' }), '正在整理结果…');
   assert.equal(chatProgressText('task', {}), undefined);
-  assert.equal(chatProgressText('progress', { stage: 'thinking', reasoningChars: 120 }), '正在思考…');
+  assert.equal(chatProgressText('progress', { stage: 'thinking', receivedChars: 0, reasoningChars: 120, elapsedMs: 0 }), '正在思考…');
   assert.equal(chatProgressText('progress', { stage: 'retrying', attempt: 2 }), 'AI 连接中断，正在重发（第 2 次）…');
   // 思考内容（原生工具调用）：按轮交给 reasoning；增量同一轮接上、换轮另起一段，段间空一行
   const thought: string[] = [];
@@ -136,7 +140,8 @@ test('分事件和进度说法：每种事件只到对应的处理；思考内�
   assert.deepEqual(thought, ['2:想一下']);
   // 进度里的字数按轮计：新一轮（stage: model）开始时把上一轮的并进来
   let count = { done: 0, current: 0 };
-  for (const d of [{ stage: 'model', round: 1 }, { stage: 'thinking', reasoningChars: 11 }, { stage: 'thinking', reasoningChars: 21 }, { stage: 'model', round: 2 }, { stage: 'thinking', reasoningChars: 5 }, { stage: 'queue' }])
+  const thinking = (reasoningChars: number) => ({ stage: 'thinking' as const, receivedChars: 0, reasoningChars, elapsedMs: 0 });
+  for (const d of [{ stage: 'model' as const, round: 1 }, thinking(11), thinking(21), { stage: 'model' as const, round: 2 }, thinking(5), { stage: 'compacting' as const }])
     count = countThinking(count, d);
   assert.deepEqual(count, { done: 21, current: 5 });
   let parts = appendReasoning([], 1, '先查订单');
