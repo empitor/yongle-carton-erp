@@ -294,12 +294,12 @@ test('回归：订单状态和合计经插座 salesForFlow，只允许订单进�
     assertBlocked('modules/sales/server/other.ts', "import { " + member + " } from './records.js';\n" + member + '();', member);
   }
   // 一个插座值上的两条守卫各报各的
-  const both = inspect({ [other]: salesSocket + 'const copy = salesForFlow; copy.products();' }).join('\n');
+  const both = inspect({ [other]: salesSocket + 'const copy = salesForFlow; copy.records();' }).join('\n');
   assert.match(both, /的 salesForFlow\.setDerivedOrderStatus：/);
   assert.match(both, /的 salesForFlow\.recomputeOrderTotals：/);
   // 插座别的成员哪里都能用；只取类型不算用
   assert.deepEqual(inspect({
-    'modules/flow/server/assistant/cards.ts': salesSocket + 'salesForFlow.products();',
+    'modules/flow/server/assistant/cards.ts': salesSocket + 'salesForFlow.records();',
     [other]: salesSocket + 'type Write = typeof salesForFlow.setDerivedOrderStatus;',
   }), []);
   assert.ok(![...all, ...tools].some((file) => file.startsWith('tests/')), '只扫生产代码和脚本');
@@ -330,7 +330,7 @@ test('回归：动态引入接 .then() 也按名字查，看不出取了什么�
   const other = 'modules/flow/server/rules/other.ts';
   const guard = 'salesForFlow.setDerivedOrderStatus';
   assert.deepEqual(inspect({ [progress]: load + '.then((m) => m.salesForFlow.setDerivedOrderStatus());' }), []);
-  assert.deepEqual(inspect({ [other]: load + '.then((m) => m.salesForFlow.products());' }), []);
+  assert.deepEqual(inspect({ [other]: load + '.then((m) => m.salesForFlow.records());' }), []);
   assertBlocked(other, load + '.then((m) => m.salesForFlow.setDerivedOrderStatus());', guard);
   assertBlocked(other, load + '.then(function (m) { return m.salesForFlow.recomputeOrderTotals(); });', 'salesForFlow.recomputeOrderTotals');
   assertBlocked(other, load + '.then(({ salesForFlow: s }) => s.setDerivedOrderStatus());', guard);
