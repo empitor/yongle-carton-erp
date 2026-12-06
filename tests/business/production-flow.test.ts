@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Actor } from '../../modules/core/server/index.js';
-import { flowStatusText } from '../../modules/flow/shared/index.js';
+import { flowStatusText, type FlowDocView } from '../../modules/flow/shared/index.js';
 import { flowForAdmin } from '../../modules/flow/server/index.js';
 import { flowFixture, clerk, localAdmin } from '../support/flow-fixture.js';
 
@@ -32,20 +32,26 @@ function fixture() {
   return { ...f, production, task, snapshot };
 }
 
-test('生产进度到实际计划量才算完工：99.9% 还是生产中，状态筛选和叫法一致', () => {
+/** 助手 records.* 按状态筛生产任务：数据管理经插座拿的记录适配（只用状态筛选，补名称的 needs 用不到） */
+const tasks = flowForAdmin.recordAdapters({ supplierNames: () => new Map(), batchNumbers: () => new Map(), purchaseLines: () => new Map() })
+  .records.production_tasks;
+const matches = (task: FlowDocView<'task'>, status: string) =>
+  tasks.specific({ ...task, customerIds: [] }, { status }, { status: false, pending: null, inView: null }).status;
+
+test('生产进度到实际计划量才算完工：99.9% 还是生产中；助手按状态筛生产任务按同一个叫法比', () => {
   const f = fixture();
   try {
     const task = f.task('1000');
     assert.equal(flowStatusText(task), '待生产');
-    assert(flowForAdmin.matchesFlowStatus(task, 'task', '待生产'));
+    assert(matches(task, '待生产'));
     f.confirmId(f.production('999', { taskId: task.id }).id);
     const partial = f.flow.get(task.id, 'task');
     assert.deepEqual([partial.completed, partial.progress, flowStatusText(partial)], ['999', 99, '生产中']);
-    assert(!flowForAdmin.matchesFlowStatus(partial, 'task', '已完工'));
+    assert(!matches(partial, '已完工'));
     f.confirmId(f.production('1', { taskId: task.id, materials: [{ stockId: f.raw.id, issued: '1', returned: '0' }] }).id);
     const full = f.flow.get(task.id, 'task');
     assert.deepEqual([full.progress, flowStatusText(full)], [100, '已完工']);
-    assert(flowForAdmin.matchesFlowStatus(full, 'task', '已完工'));
+    assert(matches(full, '已完工'));
     assert.equal(flowStatusText({ kind: 'arrival', status: 'confirmed' }), '已入库');
     assert.equal(flowStatusText({ kind: 'delivery', status: 'confirmed' }), '送货中');
     assert.equal(flowStatusText({ kind: 'production', status: 'reversed' }), '已撤销');

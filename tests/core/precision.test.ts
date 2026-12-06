@@ -1,13 +1,10 @@
-// 精度规则（纯函数为主）：单价的写法、上限、改价补丁的意思，不足一分的尾数，数量的写法，面积和金额按十进制精确换算。
-// 单价和合计怎么存在 price-storage.test.ts。虚构数据。
-import { salesWrites } from '../support/sales-writes.js';
+// 精度规则（纯函数为主）：单价的写法、上限，不足一分的尾数，数量的写法，面积和金额按十进制精确换算。
+// 单价和合计怎么存在 price-storage.test.ts，改价补丁的意思在 modules/sales/tests/price-rules-boundaries.test.ts。虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Store } from '../../modules/core/server/index.js';
 import { orderSchema, productSchema } from '../../modules/sales/shared/index.js';
 import { plainPrice, precisionTotal, exactText, priceFromE4, priceToE4 } from '../../modules/core/shared/index.js';
 import { moneyKit } from '../../modules/core/web/index.js';
-import { salesForAdmin } from '../../modules/sales/server/index.js';
 import { userError } from '../../modules/core/shared/index.js';
 import { errorMessage } from '../../modules/core/shared/index.js';
 import { z } from 'zod';
@@ -16,8 +13,6 @@ import { operationsSharedForFlow, stockItemSchema } from '../../modules/operatio
 import { positiveQuantity, quantityText, quantityString, quantityUnits, safeUnits } from '../../modules/core/shared/index.js';
 
 const { costCents, costYuan } = moneyKit;
-
-const { priceEdit, productPricePatch } = salesForAdmin;
 
 test('不足一分的尾数不静默舍入，必须明确结算规则', () => {
   const base = {
@@ -100,42 +95,6 @@ test('单价上限一百万元：超了报中文“单价不能超过 1000000 �
   assert.equal(priceToE4('1000000'), 10_000_000_000);
   assert.throws(() => priceToE4('1000000.0001'), /单价不能超过 1000000 元/);
   assert.throws(() => priceToE4('9999999'), /单价不能超过 1000000 元/);
-});
-
-test('改价补丁的意思（priceEdit）：清空价格、按分存、照提交的存，各种组合和保存规则一致', () => {
-  const keys = { exact: 'priceExact', cents: 'priceCents' };
-  const priced = { priceCents: 123, priceExact: '1.2345' };
-  const cases: [string, Record<string, unknown>, Record<string, unknown> | undefined, boolean, string][] = [
-    ['精确价点名 null、分没给', { priceExact: null }, priced, false, 'clear'],
-    ['精确价点名空串、分没动', { priceExact: ' ', priceCents: 123 }, priced, false, 'clear'],
-    ['整条带回来删掉精确价、分没动', { priceCents: 123 }, priced, true, 'clear'],
-    ['精确价清空、分改了：按分', { priceExact: '', priceCents: 250 }, priced, false, 'cents'],
-    ['精确价清空、分改成 0：按分（产品就是没定价）', { priceExact: null, priceCents: 0 }, priced, false, 'cents'],
-    ['只点名分', { priceCents: 200 }, priced, false, 'cents'],
-    ['分改了、精确价还是原来的', { priceCents: 200, priceExact: '1.2345' }, priced, false, 'cents'],
-    ['分改了、精确价还是原来的（写法不同）', { priceCents: 200, priceExact: '1.5' }, { priceCents: 150, priceExact: '1.5000' }, false, 'cents'],
-    ['分没动、精确价改了', { priceCents: 123, priceExact: '1.2346' }, priced, false, 'keep'],
-    ['两头都改了：交给保存去核对', { priceCents: 999, priceExact: '4' }, priced, false, 'keep'],
-    ['都没动', { priceCents: 123, priceExact: '1.2345' }, priced, false, 'keep'],
-    ['只带别的字段的补丁没点名精确价：不算清空', { name: '虚构' }, priced, false, 'keep'],
-    ['原来就没定价：清空也没什么可清', { priceExact: null }, { priceCents: 0 }, false, 'keep'],
-    ['新建（没有原记录）', { priceExact: '1.5', priceCents: 150 }, undefined, false, 'keep'],
-  ];
-  for (const [name, patch, before, dropped, expected] of cases)
-    assert.equal(priceEdit(patch, before, keys, dropped), expected, name);
-  // 产品要盖到候选记录上的价格字段：清空价格是分给 0、不带精确价
-  assert.deepEqual(productPricePatch({ priceExact: null }, priced), { priceExact: undefined, priceCents: 0 });
-  assert.deepEqual(productPricePatch({ priceCents: 200 }, priced), { priceExact: undefined });
-  assert.deepEqual(productPricePatch({ priceExact: '2' }, priced), {});
-  // 盖上以后交给保存：清空的存成没定价（不是 0 元）
-  const s = new Store(':memory:');
-  try {
-    let p = salesWrites(s).createProduct(productSchema.parse({ name: '虚构清价纸箱', priceExact: '1.2345' }));
-    p = salesWrites(s).updateProduct(productSchema.parse({ ...p, ...productPricePatch({ priceExact: '' }, p) }), p.id, p.version);
-    assert.deepEqual([p.priceCents, p.priceExact], [0, undefined]);
-  } finally {
-    s.close();
-  }
 });
 
 test('订单预估成本元和分互换（costYuan、costCents）：BigInt 换算，小数位、上限分开说，订单编辑窗和数据管理同一套', () => {

@@ -40,7 +40,7 @@ const archive = (record: string, path: string): UiAction => ({
   service: 'changeLifecycle',
   tools: lifecycle,
 });
-/** 客户、产品、订单的新建和编辑：saveBusinessRecord（界面经 manualWrite，助手经 records-save.ts） */
+/** 客户、产品、订单的新建和编辑：saveBusinessRecord（界面经 manualWrite，助手经客户产品订单的记录适配 modules/sales/server/admin-records.ts） */
 const editable = (name: string, path: string): UiAction[] => [
   { capability: 'records', record: name, verb: '新建', labels: ['新建' + name], api: 'POST /' + path, service: 'saveBusinessRecord', tools: [save] },
   { capability: 'records', record: name, verb: '编辑', labels: ['编辑'], api: 'PUT /' + path + '/:id', service: 'saveBusinessRecord', tools: [save] },

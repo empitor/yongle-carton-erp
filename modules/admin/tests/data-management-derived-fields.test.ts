@@ -4,7 +4,7 @@
 import { sales } from '../../sales/server/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inputSchemas, type ManagedModule } from '../server/managed-records.js';
+import { managedAdapters, type ManagedModule } from '../server/record-adapters.js';
 import { unknownFields } from '../server/input-fields.js';
 import { rejectionText } from '../server/field-rejection.js';
 import { fixture } from '../../../tests/support/maintenance-fixture.js';
@@ -75,9 +75,9 @@ test('读出来的记录里录入不收的每一格都有中文说法：改了�
     f.arrival();
     f.production(f.task().id);
     f.delivery();
-    for (const module of Object.keys(inputSchemas).filter((m): m is ManagedModule => m in inputSchemas))
+    for (const module of Object.keys(managedAdapters).filter((m): m is ManagedModule => m in managedAdapters))
       for (const { record: r } of f.dataManagement.list(module, f.who).records) {
-        const paths = unknownFields(r, inputSchemas[module]);
+        const paths = unknownFields(r, managedAdapters[module].inputSchema);
         for (const text of [rejectionText(module, { changed: paths, unknown: [] }), rejectionText(module, { changed: [], unknown: paths })])
           assert.doesNotMatch(text, NO_LATIN, module + ' ' + r.id + '：' + text);
       }

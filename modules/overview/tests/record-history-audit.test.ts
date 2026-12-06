@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { all, isServerPath } from '../../../tests/checks/module-refs.js';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { flowForAdmin } from '../../flow/server/index.js';
+import { documentCorrections } from '../../flow/server/index.js';
 import { changeLifecycle } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 import { recordContext } from '../server/record-context.js';
 import { DataManagementService } from '../../admin/tests/admin-services-fixture.js';
@@ -237,7 +237,7 @@ function historyWorld() {
       actor,
     );
     confirm(done.id);
-    flowForAdmin.updateDocumentInfo(store, done.id, { notes: '纸板受潮，已挑出', expectedVersion: flow.get(done.id).version }, actor);
+    documentCorrections.updateDocumentInfo(store, done.id, { notes: '纸板受潮，已挑出', expectedVersion: flow.get(done.id).version }, actor);
     const deliveryInput = { date: '2026-11-07', customerId: customer.id, lines: [{ orderId: order.id, orderLineId: order.lines[0].id, stockId: finished.id, quantity: '10' }] };
     const delivery = flow.save('delivery', deliveryInput, actor);
     flow.save('delivery', { ...deliveryInput, notes: '先改个备注', version: delivery.version }, actor, delivery.id);

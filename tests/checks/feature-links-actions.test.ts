@@ -3,11 +3,13 @@
  * - 服务端每个写地址（POST、PUT、PATCH、DELETE，装一遍应用取出来的）正好属于一条动作（写地址或预览地址）；登记了却没有路由的也拦。
  * - 同一种记录上同一个动作只许一条：再长出第二个“登记到货”地址就失败。一时合不了的登记在 knownDuplicates，写明原因。
  * - 会写库的助手命令都挂在动作上，实现命令的文件里出现这条动作登记的服务函数名（界面和助手走同一个服务）。
+ *   命令名、服务名只认代码里写的，注释里提到的不算；命令经由别的文件办的登记在 toolVia（一个服务可以分在几个文件，在哪个的代码里都算）。
  * 前端只许一个文件发同一个写地址见 feature-links-senders.test.ts。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import ts from 'typescript';
 // 独立运行本文件时先加载全站页面登记（feature-capabilities.ts 顶层会调 pageHref）
 import '../../modules/accounts/shared/index.js';
 import '../../modules/ai/shared/index.js';
@@ -30,44 +32,51 @@ import { isWriteMethod, routeKey } from './route-key.js';
 const knownDuplicates: { record: string; verb: string; where: string; why: string }[] = [];
 
 /**
- * 写了命令名的文件里没有直接调登记的服务、而是调另一个文件里的函数：命令文件里出现 via，via 所在的 file 里出现服务函数名。
- * 只给“一次办几条、逐条调同一个服务”的包装和“命令表、实现分在两个文件”用，写明原因。
+ * 写了命令名的文件里没有直接调登记的服务、而是调另一个文件里的函数：命令文件的代码里出现 via，files 里至少一个文件的代码里出现服务函数名。
+ * 只给“一次办几条、逐条调同一个服务”的包装、“命令表、实现分在两个文件”和“按记录种类交给各模块的适配办”用，写明原因。
  */
-const toolVia: { tool: string; via: string; file: string; why: string }[] = [
+type Via = { tool: string; via: string; files: string[]; why: string };
+const toolVia: Via[] = [
   {
     tool: 'chat.delete',
     via: 'deleteThreads',
-    file: 'modules/assistant/server/conversation.ts',
+    files: ['modules/assistant/server/conversation.ts'],
     why: '助手一次删几个会话（可带上当前会话），逐个调和页面“删除会话”同一个 removeThread',
   },
   {
     tool: 'order_import.from_inbox',
     via: 'fromInbox',
-    file: 'modules/import/server/assistant/order-intake.ts',
+    files: ['modules/import/server/assistant/order-intake.ts'],
     why: '命令表在识别导入的 assistant/order-tools.ts，实现 fromInbox 在 order-intake.ts，经助手给的收件箱调和页面“转订单”同一个 InboxService.toImport',
   },
   {
     tool: 'order_import.start',
     via: 'start',
-    file: 'modules/import/server/assistant/order-prepare.ts',
+    files: ['modules/import/server/assistant/order-prepare.ts'],
     why: '命令表在识别导入的 assistant/order-tools.ts，start（order-intake.ts）→ recognize（order-prepare.ts）调和页面“重新识别”同一个 ImportManager.analyze',
   },
   {
     tool: 'order_import.retry',
     via: 'recognize',
-    file: 'modules/import/server/assistant/order-prepare.ts',
+    files: ['modules/import/server/assistant/order-prepare.ts'],
     why: '同上：retry 在 order-edits.ts 调 recognize，再调 ImportManager.analyze',
+  },
+  {
+    tool: 'records.propose_save',
+    via: 'recordAdapters',
+    files: ['modules/sales/server/admin-records.ts', 'modules/operations/server/admin-records.ts', 'modules/flow/server/admin-records.ts'],
+    why: '命令在数据管理的 assistant/records-save.ts，按记录模块调各家记录适配（recordAdapters）的 save、status：客户产品订单的适配调 saveBusinessRecord、changeOrderStatus，采购库存的调 saveSupplier、savePurchase、saveItem、changePurchaseStatus，单据流转的调 FlowService.save，和页面同一个服务',
   },
   {
     tool: 'records.propose_lifecycle',
     via: 'archiveRecords',
-    file: 'modules/admin/server/data-management-service.ts',
-    why: '命令在数据管理的 assistant/records-lifecycle.ts，归档、恢复调数据管理命令同一个 archiveRecords，它再调 changeLifecycle 或 archiveFlowDocuments',
+    files: ['modules/admin/server/record-adapters.ts', 'modules/flow/server/admin-records.ts'],
+    why: '命令在数据管理的 assistant/records-lifecycle.ts，归档、恢复调数据管理命令同一个 archiveRecords（data-management-service.ts），它按记录适配的 archive 办：档案、订单、采购单、库存品是数据管理 record-adapters.ts 接上的 changeLifecycle，单据是单据流转适配的 archiveFlowDocuments',
   },
   {
     tool: 'records.propose_batch_lifecycle',
     via: 'archiveRecords',
-    file: 'modules/admin/server/data-management-service.ts',
+    files: ['modules/admin/server/record-adapters.ts', 'modules/flow/server/admin-records.ts'],
     why: '同上：批量是每条一份 records.propose_lifecycle 的方案',
   },
 ];
@@ -146,10 +155,43 @@ const serverFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? serverFiles(dir + '/' + e.name) : /\.ts$/.test(e.name) && !listFiles.has(e.name) ? [dir + '/' + e.name] : [],
   );
-const sources = readdirSync('modules')
+type Source = readonly [file: string, text: string];
+const sources: Source[] = readdirSync('modules')
   .flatMap((m) => (existsSync('modules/' + m + '/server') ? serverFiles('modules/' + m + '/server') : []))
   .map((f) => [f, readFileSync(f, 'utf8')] as const);
-const implementing = (tool: string) => sources.filter(([, text]) => text.includes("'" + tool + "'"));
+
+/** 去掉注释的代码（同一份文字只算一次）：命令名、服务名只认代码里写的 */
+const codeCache = new Map<string, string>();
+const printer = ts.createPrinter({ removeComments: true });
+function codeOf([file, text]: Source) {
+  const key = file + '\0' + text;
+  const hit = codeCache.get(key);
+  if (hit !== undefined) return hit;
+  const code = printer.printFile(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS));
+  codeCache.set(key, code);
+  return code;
+}
+/** 实现一个命令的文件：代码里写了 '命令名' 的（注释里提到的不算） */
+const implementingIn = (list: readonly Source[], tool: string) =>
+  list.filter((s) => s[1].includes(tool) && ["'" + tool + "'", '"' + tool + '"'].some((q) => codeOf(s).includes(q)));
+
+/**
+ * 一条动作上的一个命令对不上登记的服务时的说法，对得上是 undefined：实现命令的文件的代码里要有服务函数名；
+ * 登记了经由的，实现的代码里要有 via，经由的几个文件里至少一个的代码里有服务函数名。read 按路径读经由的文件
+ */
+function serviceMismatch(a: UiAction, tool: string, list: readonly Source[], via: Via | undefined, read: (file: string) => string) {
+  const files = implementingIn(list, tool),
+    name = methodName(a.service);
+  if (!files.length) return tool + '：各模块 server/ 下找不到实现它的文件';
+  if (!via)
+    return files.some((s) => word(name).test(codeOf(s)))
+      ? undefined
+      : label(a) + '：' + tool + ' 的实现（' + files.map(([f]) => f).join('、') + '）的代码里没有 ' + a.service;
+  if (!files.some((s) => word(via.via).test(codeOf(s)))) return tool + '：实现的代码里没有登记的 ' + via.via;
+  return via.files.some((f) => word(name).test(codeOf([f, read(f)])))
+    ? undefined
+    : tool + '：' + via.files.join('、') + ' 的代码里都没有 ' + name;
+}
 
 test('助手和界面同一个服务：会写库的助手命令都挂在动作上，命令的实现里调的是这条动作登记的服务', () => {
   const registry = new AssistantToolRegistry(new Store(':memory:'));
@@ -167,18 +209,37 @@ test('助手和界面同一个服务：会写库的助手命令都挂在动作�
   for (const a of uiActions)
     for (const t of a.tools ?? []) {
       if (!writes.has(t)) bad.push(label(a) + '：' + t + ' 不写库，不挂在动作上');
-      const files = implementing(t),
-        name = methodName(a.service),
-        via = toolVia.find((v) => v.tool === t);
-      if (!files.length) bad.push(t + '：各模块 server/ 下找不到实现它的文件');
-      else if (via) {
-        if (!files.some(([, text]) => word(via.via).test(text))) bad.push(t + '：实现里没有登记的 ' + via.via);
-        if (!word(name).test(readFileSync(via.file, 'utf8'))) bad.push(t + '：' + via.file + ' 里没有 ' + name);
-      } else if (!files.some(([, text]) => word(name).test(text)))
-        bad.push(label(a) + '：' + t + ' 的实现（' + files.map(([f]) => f).join('、') + '）里没有 ' + a.service);
+      const problem = serviceMismatch(a, t, sources, toolVia.find((v) => v.tool === t), (f) => readFileSync(f, 'utf8'));
+      if (problem) bad.push(problem);
     }
-  for (const v of toolVia) if (!uiActions.some((a) => a.tools?.includes(v.tool))) bad.push('经由登记的 ' + v.tool + ' 已经不挂在动作上，删掉');
+  for (const v of toolVia) {
+    if (!uiActions.some((a) => a.tools?.includes(v.tool))) bad.push('经由登记的 ' + v.tool + ' 已经不挂在动作上，删掉');
+    for (const f of v.files) if (!existsSync(f)) bad.push('经由登记的 ' + v.tool + ' 写的 ' + f + ' 不在了');
+  }
   assert.deepEqual(bad, []);
+});
+
+test('样例：命令名、服务名只认代码，注释里写的不算；经由的服务分在几个文件，在哪个的代码里都算', () => {
+  const action = (service: string): UiAction => ({ capability: 'records', record: '虚构记录', verb: '保存', labels: [], api: null, service, tools: ['demo.save'] });
+  const command = "const tool = { name: 'demo.save' }; export const run = () => adapters.save();";
+  const files: Record<string, string> = {
+    'a.ts': '// saveDemo 只在注释里\nexport const a = () => saveOther();',
+    'b.ts': 'export const b = () => saveDemo();',
+  };
+  const read = (f: string) => files[f] ?? '';
+  // 命令名只在注释里：不算实现它的文件
+  assert.match(serviceMismatch(action('saveDemo'), 'demo.save', [['x.ts', "// 'demo.save' 的说明\nsaveDemo();"]], undefined, read) ?? '', /找不到实现它的文件/);
+  // 服务名只在注释里：不算调了
+  assert.match(serviceMismatch(action('saveDemo'), 'demo.save', [['x.ts', command + ' // saveDemo']], undefined, read) ?? '', /代码里没有 saveDemo/);
+  assert.equal(serviceMismatch(action('saveDemo'), 'demo.save', [['x.ts', command + ' saveDemo();']], undefined, read), undefined);
+  // 经由：实现里要有 via，服务在经由的哪个文件的代码里都算，都只在注释里不算
+  const via = (list: string[]): Via => ({ tool: 'demo.save', via: 'adapters', files: list, why: '样例' });
+  assert.equal(serviceMismatch(action('saveDemo'), 'demo.save', [['x.ts', command]], via(['a.ts', 'b.ts']), read), undefined);
+  assert.match(serviceMismatch(action('saveDemo'), 'demo.save', [['x.ts', command]], via(['a.ts']), read) ?? '', /a\.ts 的代码里都没有 saveDemo/);
+  assert.match(
+    serviceMismatch(action('saveDemo'), 'demo.save', [['x.ts', "const tool = { name: 'demo.save' }; // adapters"]], via(['b.ts']), read) ?? '',
+    /实现的代码里没有登记的 adapters/,
+  );
 });
 
 /** 文件所在的模块目录（modules/flow/server/rules/x.ts → server/flow，含子目录）；直接在 server/ 下的就是 server 本层 */

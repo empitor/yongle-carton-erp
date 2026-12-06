@@ -1,6 +1,5 @@
 import { fieldRegistry } from '../../core/shared/index.js';
 import { dataManagementFieldName } from '../shared/managed-fields.js';
-import '../../sales/shared/index.js';
 import type { FieldPath } from './input-fields.js';
 import { readableIssues } from './record-edit-rules.js';
 // 数据管理保存时补丁里有录入结构不收的栏目（input-fields.ts 的 rejectedFields 找出来的）：怎么说清是哪一格。

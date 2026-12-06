@@ -7,9 +7,9 @@
  * 插座文件不引本模块的实现，类型写成类型参数，由实现标注时填上。
  */
 import type { Actor, Store, toolKit } from '../../../core/server/index.js';
-import type { recordKinds } from '../../../flow/shared/index.js';
+import type { flowForAdmin } from '../../../flow/server/index.js';
 import type { lifecycleReads } from '../../../lifecycle/shared/index.js';
-import type { TrackedOrder } from '../../../sales/shared/index.js';
+import type { salesForAdmin } from '../../../sales/server/index.js';
 import type { z } from 'zod';
 import type { workspaceCommandSchema } from '../../shared/index.js';
 import type { RecordKind, RecordModule, recordModules, StockKind } from '../../shared/record-modules.js';
@@ -19,11 +19,13 @@ import type { RecordKind, RecordModule, recordModules, StockKind } from '../../s
  * 和记录详情的“关联和影响”同一份；助手从插座 overviewForAssistant 取来放进去）
  */
 export type AdminNeeds<Own> = Own & {
-  recordContext: (store: Store, module: (typeof recordKinds)[number], id: number, who: Actor) => unknown;
+  recordContext: (store: Store, module: RecordKinds[number], id: number, who: Actor) => unknown;
 };
 
-/** 记录在页面上的链接要用的几项 */
-type Linkable = { id: number | string; archived?: boolean; name?: string; number?: string };
+/** 全站记录种类（单据流转经插座 flowForAdmin 交来） */
+type RecordKinds = (typeof flowForAdmin)['recordKinds'];
+/** 存好的订单（带发货进度）：客户产品订单的记录适配存订单交回的那份（插座 salesForAdmin） */
+type SavedOrder = ReturnType<ReturnType<(typeof salesForAdmin)['recordAdapters']>['records']['orders']['save']>;
 
 export type AdminForAssistant<Own> = {
   /** 13 条：records.*（查、汇总、读一条、新建修改、删除、归档恢复单条和批量）、management.*（删除预览、识别工作区、通用改数据、一键清空、查删改影响）、清空预览 */
@@ -38,7 +40,7 @@ export type AdminForAssistant<Own> = {
     /** 库存品模块是原材料还是成品；别的模块没有 */
     stockKindOf: (module: RecordModule) => StockKind | undefined;
     /** 页面能报的全站记录种类（页面上正在看的那条记录） */
-    pageKinds: typeof recordKinds;
+    pageKinds: RecordKinds;
     /**
      * 页面报的全站记录种类和编号换成记录模块：库存品按这一条是原材料还是成品分；
      * 不认识的种类、已经不在的库存品是 undefined
@@ -48,7 +50,7 @@ export type AdminForAssistant<Own> = {
     pages: Readonly<Record<string, string>>;
   };
   /** 记录在页面上的链接：直接打开那一条（已归档的也一样）；供应商页按名称搜 */
-  recordLink: (module: RecordModule, row: Linkable) => string;
+  recordLink: (module: RecordModule, row: toolKit.Linkable) => string;
   /**
    * 删除方案（records.delete）换一种“库存怎么处理”：删的还是原方案那几条，按新选项重新预览，换上新的范围摘要、请求编号、
    * 标题和库存说法。能不能换（权限、是不是删除方案）由助手先判断
@@ -67,6 +69,6 @@ export type AdminForAssistant<Own> = {
   /** 新建订单（从收件新建订单用）：和 records.propose_save 新建订单同一套核对和补全、同一个保存入口（来源记成人核对过的助手） */
   newOrder: {
     input: (patch: Record<string, unknown>) => Record<string, unknown>;
-    create: (store: Store, order: Record<string, unknown>, actor: Actor) => TrackedOrder;
+    create: (store: Store, order: Record<string, unknown>, actor: Actor) => SavedOrder;
   };
 };

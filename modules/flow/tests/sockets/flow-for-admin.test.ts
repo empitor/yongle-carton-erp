@@ -1,61 +1,92 @@
-// 插座 flowForAdmin：单据流转交给数据管理服务端的（数据管理里给助手的 records.* 查记录、改记录用）：
-// 单据的读法和保存、到货记录，按状态筛单据的两个比法。重写单据流转时靠这些测试判断插座有没有接对。全部是虚构数据，只用内存库。
+// 插座 flowForAdmin 的数据管理页这一组：四种单据的记录适配（recordAdapters 的 managed）——按种类读并补上关联的名称
+// （单据上记了的用记的，没记的问数据管理给的供应商名，订货单号、采购明细同样；原件文件名单据流转自己查）、选中的几张是单据本身、
+// 目录按单号、按往来单位和单据上记的名称搜、存、编辑窗内容、审计挂的表。重写单据流转时靠这些测试判断插座有没有接对。
+// 只经出口拿插座值；真实单据服务（虚构数据、内存库）。
 import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { flowForAdmin } from '../../server/index.js';
-import { clerk, flowFixture } from '../../../../tests/support/flow-fixture.js';
-import { markArchived } from '../../../core/tests/core-support-fixture.js';
+import { flowForAdmin, flowForImport } from '../../server/index.js';
+import { documentsWorld } from './flow-for-overview-world.js';
 
-test('documents：按种类读单据（只读这几张、含归档的说明），存一张（生产任务保存即下达）', () => {
-  const f = flowFixture();
+/** 数据管理给的补名称读法（归采购库存）：这里回虚构的名称，看单据有没有按它补 */
+const { managed } = flowForAdmin.recordAdapters({
+  supplierNames: (_db, ids) => new Map(ids.map((id) => [id, '虚构现名供应商'])),
+  batchNumbers: (_store, ids) => new Map(ids.map((id) => [id, '虚构订货单' + id])),
+  purchaseLines: (_db, ids) => new Map(ids.map((id) => [id, { purchaseId: id + 1000 }])),
+});
+
+test('read：按种类读、补名称——记了的用记的，没记的按数据管理给的读法补；pick 是单据本身；目录按单号', () => {
+  const w = documentsWorld();
   try {
-    const docs = flowForAdmin.documents(f.store);
-    const task = docs.save('task', { date: '2026-10-27', productId: f.product.id, quantity: '10', unit: '只', orderIds: [] }, clerk);
-    assert.equal(task.kind, 'task');
-    assert.equal(task.status, 'confirmed', '保存即下达');
-    const other = docs.save('task', { date: '2026-10-28', productId: f.product.id, quantity: '5', unit: '只', orderIds: [] }, clerk);
-    assert.deepEqual(docs.list('task', false, undefined, [task.id]).map((d) => d.id), [task.id]);
-    assert.deepEqual(docs.list(undefined, false).map((d) => d.id).sort(), [task.id, other.id].sort());
-    markArchived(f.store, 'flow_task', other.id, clerk);
-    assert.deepEqual(docs.list('task').map((d) => d.id), [task.id], '归档的默认不读');
-    assert.deepEqual(docs.list('task', true, undefined, [other.id]).map((d) => d.id), [other.id]);
+    const { arrival } = managed;
+    const [draft] = arrival.read(w.store, false, [w.draft.id]);
+    assert.equal(draft.supplierName, '虚构现名供应商', '待核对的没记供应商名，按现在的档案补');
+    const [arrived] = arrival.read(w.store, false, [w.arrived.id]);
+    assert.equal(arrived.supplierName, w.f.supplier.name, '核对时记下的名字');
+    assert.deepEqual(arrival.read(w.store, true).map((d) => d.id).sort(), [w.arrived.id, w.undone.id, w.draft.id].sort());
+    const [picked] = arrival.pick(w.store, [w.draft.id]);
+    assert.deepEqual([picked.id, picked.supplierName], [w.draft.id, undefined], '选中的那几张不补名称');
+    const input = arrival.input(picked);
+    assert.equal(input.lines.length, 1);
+    assert.equal(arrival.parse({ ...input }).supplierId, w.f.supplier.id);
+    assert.deepEqual(
+      arrival.index(w.store).map((r) => [r.id, r.label]).sort(),
+      [w.arrived, w.undone, w.draft].map((d) => [d.id, d.number]).sort(),
+    );
+    const [task] = managed.task.read(w.store, false, [w.task.id]);
+    assert.equal(task.productName, w.f.product.name);
+    assert.equal(managed.production.read(w.store, false).length, 1);
+    assert.equal(managed.delivery.input(managed.delivery.pick(w.store, [w.sent.id])[0]).customerId, w.f.customer.id);
   } finally {
-    f.store.close();
+    w.store.close();
   }
 });
 
-test('documents.arrivalRecords：到货记录按到货单编号只组装这几张', () => {
-  const f = flowFixture();
+test('到货单补原件文件名（编辑窗显示文件名，不露内部编号）', () => {
+  const w = documentsWorld();
   try {
-    const first = f.arrive('虚构甲', '30');
-    f.arrive('虚构乙', '20');
-    const docs = flowForAdmin.documents(f.store);
-    assert.equal(docs.arrivalRecords().length, 2);
-    const only = docs.arrivalRecords({}, { flowIds: [first.id] });
-    assert.deepEqual(only.map((r) => r.flowId), [first.id]);
-    assert.equal(only[0].lines.length, 1);
+    const sourceId = randomUUID();
+    const bytes = new Uint8Array([1, 2, 3]);
+    flowForImport.insertSource(w.store, {
+      id: sourceId, kind: 'arrival', fileName: '虚构送货单.png', hash: createHash('sha256').update(bytes).digest('hex'), format: 'png', bytes,
+      document: { result: null, kind: 'arrival' }, actor: w.f.actor,
+    });
+    const saved = managed.arrival.save(w.store, { actor: w.f.actor }, undefined, {
+      date: '2026-10-28', supplierId: w.f.supplier.id, reference: '虚构识别', sourceId,
+      lines: [{ stockId: w.f.raw.id, item: { name: w.f.raw.name, unit: '张' }, quantity: '2' }],
+    }, {});
+    assert.equal(managed.arrival.read(w.store, false, [saved.id])[0].sourceFileName, '虚构送货单.png');
   } finally {
-    f.store.close();
+    w.store.close();
   }
 });
 
-test('documentInfoFields：已生效单据只改说明时能改的栏目', () => {
-  const { documentInfoFields } = flowForAdmin;
-  assert.deepEqual([...documentInfoFields.arrival].sort(), ['actualTime', 'notes']);
-  assert.deepEqual([...documentInfoFields.delivery].sort(), ['actualTime', 'address', 'contact', 'notes', 'phone']);
-  assert.deepEqual([...documentInfoFields.production].sort(), ['notes', 'operator']);
+test('搜索：到货单按供应商、送货单按客户（现在的名称）找，单据上记的名称也找；生产任务没有往来单位', () => {
+  const w = documentsWorld();
+  try {
+    const none = new Set<number>();
+    assert.ok(managed.arrival.byParty?.(w.store, { customers: none, suppliers: new Set([w.f.supplier.id]) }, []).includes(w.arrived.id));
+    assert.deepEqual(managed.delivery.byParty?.(w.store, { customers: new Set([w.f.customer.id]), suppliers: none }, []), [w.sent.id]);
+    assert.deepEqual(managed.delivery.storedNames?.(w.store, '虚构'), [w.sent.id]);
+    assert.deepEqual(managed.arrival.storedNames?.(w.store, '没有这家'), []);
+    assert.equal(managed.task.byParty, undefined);
+  } finally {
+    w.store.close();
+  }
 });
 
-test('按界面叫法筛状态：对上的算、对不上的不算，没给状态都算', () => {
-  const { matchesFlowStatus } = flowForAdmin;
-  assert.equal(matchesFlowStatus({ status: 'confirmed' }, 'arrival', '已入库'), true);
-  assert.equal(matchesFlowStatus({ status: 'confirmed' }, 'arrival', '已撤销'), false);
-  assert.equal(matchesFlowStatus({ status: 'reversed' }, 'production', ''), true);
-});
-
-test('人说的旧叫法按存的状态认，不是旧叫法的是 undefined', () => {
-  const { matchesFlowSaying } = flowForAdmin;
-  assert.equal(matchesFlowSaying({ status: 'confirmed' }, 'arrival', '已确认收货'), true);
-  assert.equal(matchesFlowSaying({ status: 'confirmed' }, 'production', '已确认收货'), false);
-  assert.equal(matchesFlowSaying({ status: 'confirmed' }, 'arrival', '已入库'), undefined);
+test('save：新建、改走单据保存（生产任务保存即下达）；审计挂 flow_<种类>；录入结构按种类', () => {
+  const w = documentsWorld();
+  try {
+    const how = { actor: w.f.actor };
+    const task = managed.task.save(w.store, how, undefined, { date: '2026-10-28', productId: w.f.product.id, quantity: '10', unit: '只', orderIds: [] }, {});
+    assert.deepEqual([task.kind, task.status], ['task', 'confirmed']);
+    const input = managed.task.input(task);
+    const changed = managed.task.save(w.store, how, task.id, { ...input, quantity: '12', version: task.version }, { quantity: '12' });
+    assert.equal(changed.id, task.id);
+    assert.deepEqual([managed.arrival.auditEntity, managed.task.auditEntity], ['flow_arrival', 'flow_task']);
+    assert.notEqual(managed.arrival.inputSchema, managed.delivery.inputSchema);
+  } finally {
+    w.store.close();
+  }
 });

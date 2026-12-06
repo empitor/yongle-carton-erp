@@ -15,15 +15,15 @@ import { supplierNames, supplierOptions } from './ledger/read-parties.js';
 import { lineOrderId } from './ledger/purchase-rows.js';
 import {
   countPurchases, openPurchaseIds, purchaseLineDocuments, purchaseLineLinks, purchaseLineReceived,
-  purchaseIdsBySupplierName, purchaseLines, purchaseOrderLinks, periodPurchaseIds, relatedPurchaseIds, suppliersOfPurchaseLines,
+  purchaseLines, purchaseOrderLinks, periodPurchaseIds, relatedPurchaseIds,
 } from './ledger/read-purchases.js';
 import {
-  batchMembers, batchNumbers, emptyRawIds, finishedIdsOfProducts, movementScope, namedVersions, numberedVersions, referenceSnapshots, stockDigestRows,
+  batchMembers, batchNumbers, emptyRawIds, finishedIdsOfProducts, referenceSnapshots, stockDigestRows,
   orderIdsOfProducts, stockVersionForRaw, versionsFor, negativeStock,
 } from './ledger/lookups.js';
-import { stockIdsOfParty } from './ledger/party-links.js';
 import { unreadableRecords } from './stock-views.js';
 import { operationsCards } from './assistant/cards.js';
+import { forAdmin } from './admin-records.js';
 import { orderBatchTools } from './assistant/order-batch.js';
 import { stockMovementTools } from './assistant/stock-movement.js';
 import { OperationsService, OrderBatchService } from './service.js';
@@ -50,19 +50,11 @@ export const operationsForFinanceFacts: OperationsForFinanceFacts = {
 export const operationsForAssistant: OperationsForAssistant = {
   tools: [...orderBatchTools, ...stockMovementTools], cards: operationsCards, unreadableRecords, negativeStock,
 };
-/** 交给数据管理服务端的（插座 sockets/operations-for-admin.ts）：助手的 records.* 读库存品、流水、采购单，存供应商、采购单、库存品，按供应商名搜采购单 */
-export const operationsForAdmin: OperationsForAdmin = {
-  stock: (store) => new OperationsService(store).views,
-  entries: (store) => new OperationsService(store),
-  movementScope,
-  batchNumbers,
-  suppliersOfPurchaseLines: (store, lineIds) => suppliersOfPurchaseLines(store.db, lineIds),
-  namedVersions,
-  numberedVersions,
-  stockIdsOfParty,
-  purchaseIdsBySupplierName,
-  supplierNames, purchaseLines, relatedPurchaseIds, stockDigestRows,
-};
+/**
+ * 交给数据管理服务端的（插座 sockets/operations-for-admin.ts）：供应商、采购单、库存品、流水的记录适配（admin-records.ts）；
+ * 数据管理接给别家适配的金额合计、供应商名、采购明细、订货单号
+ */
+export const operationsForAdmin: OperationsForAdmin = forAdmin;
 /**
  * 给单据流转服务端的（插座 sockets/operations-for-flow.ts）：删除连带、引用快照、明细归哪张订单，交给助手的工具读库存，
  * 按库读采购明细、来源流水和体检合计，写流水和版本号；启动时登记单据事实和连带

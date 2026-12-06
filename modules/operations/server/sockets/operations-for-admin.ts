@@ -1,55 +1,74 @@
 /**
- * 插座 operationsForAdmin：采购库存交给数据管理服务端的（数据管理里给助手的 records.* 查记录、改记录用）：
- * 库存品、流水、采购单的读法，供应商、采购单、库存品的保存和采购单状态动作，找流水和按往来单位筛库存品的几样，
- * 挑记录、搜记录用的版本号和名称、单号，按供应商名搜采购单（record-index.ts），供应商名、采购明细、有关的采购单、库存品摘要。
- * 实现（server/index.ts）标注这个类型；验收测试在 modules/operations/tests/sockets/。
+ * 插座 operationsForAdmin：采购库存交给数据管理服务端的——供应商、采购单、库存品和流水的记录适配：数据管理页怎么读、搜、存、
+ * 换算尺寸，助手 records.* 怎么筛、改采购单状态、补全、汇总（流水补上产品、客户、供应商编号）；形状照基础 toolKit 的 ManagedAdapter、
+ * RecordAdapter 填本模块的记录，和数据管理那边（modules/admin/server/record-adapter-types.ts）对上，放进它的表时由类型核对。另交数据管理接给别家适配的几样：
+ * 金额合计（客户产品订单的订单汇总要）、供应商名、订货单号、采购明细（单据流转给单据补名称要）。
+ * 实现（server/admin-records.ts，server/index.ts 交出）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
-import type { DatabaseSync } from 'node:sqlite';
-import type { Actor, Store } from '../../../core/server/index.js';
-import type { RecordStatusAction } from '../../../sales/shared/index.js';
-import type { MovementFilters, MovementView, PurchaseView, StockItemView, SupplierView } from '../../shared/index.js';
-import type { Ids } from './ids.js';
-import type { PurchaseLines, RelatedPurchaseIds, StockDigestRows, SupplierNames } from './shared-reads.js';
+import type { z } from 'zod';
+import type { Actor, Store, toolKit } from '../../../core/server/index.js';
+import type {
+  MovementView, operationsSharedForAdmin, PurchaseView, purchaseBusinessStatuses, purchaseDisplay, purchaseSchema, stockItemSchema,
+  StockItemView, stockKind, SupplierView, supplierSchema,
+} from '../../shared/index.js';
+import type { PurchaseLines, SupplierNames } from './shared-reads.js';
 
-/** 版本号的共同几列：编号、版本、归档了是 1 */
-type Version = { id: number; version: number; archived: number };
+/** 名称里有关键字的客户、供应商（含归档的） */
+type Parties = { customers: Set<number>; suppliers: Set<number> };
+/** 库存品是原材料还是成品 */
+type Kind = (typeof stockKind.values)[number];
+/** 数据管理保存时交来的：本模块只看谁办的 */
+type How = { actor: Actor };
+
+/**
+ * 数据管理页的一种记录：Row 是读出来的一条（存好的也交回这个样子），Input 是编辑窗的内容，Listed 是列表上另补了显示几项的一条。
+ * 不给 read、archive，数据管理按删除归档按类型读、归档恢复（和页面同一份）
+ */
+type Managed<Row, Input, Listed = Row> = toolKit.ManagedAdapter<Row, Input, Row, How, Listed, Parties>;
+
+/** 查记录、汇总的筛选条件里采购库存看的几项 */
+type Filters = {
+  status?: string; q?: string; kind?: Kind; stockId?: number; productId?: number; customerId?: number; supplierId?: number;
+};
+/** 流水补上的产品（库存品所属的）、客户（订单的或送货单的）、供应商（采购明细的或到货单的）编号 */
+type MovementRow = MovementView & { productId: number | null | undefined; customerId: number | undefined; supplierId: number | undefined };
+/** 助手查记录、改记录的一个记录模块：Row 是一条；库存品另带是原材料还是成品 */
+type Assistant<Row> = toolKit.RecordAdapter<Row, Filters, How, 'suppliers' | 'purchases' | 'stock_items' | 'movements'> & { stockKind?: Kind };
+type Archived<T> = T & { archived: boolean };
+/** 供应商、采购单：不给读法，数据管理按类型读（和数据管理页同一份）再补归档标记 */
+type Business<Row> = Omit<Assistant<Row>, 'rows'>;
 
 export type OperationsForAdmin = {
-  /** 和库存页同一份读法：库存品（带结余、已安排、可用、在途）、流水（带来源单据的单号）、采购单；include 是含归档的 */
-  stock: (store: Store) => {
-    items: (include?: boolean, ids?: Ids) => StockItemView[];
-    movements: (query?: MovementFilters) => MovementView[];
-    purchases: (include?: boolean, ids?: Ids) => PurchaseView[];
-    /** 库存品用过没有：有出入库流水是 moved，没流水但被单据、采购明细引用是 referenced；只回用过的 */
-    usages: (ids: readonly number[]) => Map<number, 'moved' | 'referenced'>;
+  /** 记录适配：needs 是数据管理给的——流水来源单据上的客户（送货单）、供应商（到货单），按单据编号 */
+  recordAdapters: (needs: {
+    documentParties: (store: Store, ids: readonly number[]) => Map<number, { customerId?: number; supplierId?: number }>;
+  }) => {
+    managed: {
+      suppliers: Managed<SupplierView, z.output<typeof supplierSchema>>;
+      purchases: Managed<PurchaseView, z.output<typeof purchaseSchema>>;
+      stock_items: Managed<StockItemView, z.output<typeof stockItemSchema>, StockItemView & { usage: 'moved' | 'referenced' | null }>;
+    };
+    records: {
+      suppliers: Business<Archived<SupplierView>>;
+      purchases: Business<Archived<PurchaseView>>;
+      raw_inventory: Assistant<StockItemView>;
+      finished_inventory: Assistant<StockItemView>;
+      movements: Assistant<MovementRow>;
+    };
+    /** 筛选的取值：采购业务状态、到货进度、库存品种类、流水方向 */
+    filters: {
+      businessStatuses: typeof purchaseBusinessStatuses;
+      arrivalProgresses: typeof purchaseDisplay.arrivalProgresses;
+      stockKinds: typeof stockKind.values;
+      movementDirections: (typeof operationsSharedForAdmin)['movementDirections'];
+    };
   };
-  /** 和页面同一个保存服务：供应商、采购单、库存品（id 不给是新建），采购单状态动作（raw 是期望版本、请求编号和原因） */
-  entries: (store: Store) => {
-    saveSupplier: (raw: unknown, who: Actor | null | undefined, id?: number) => SupplierView;
-    savePurchase: (raw: unknown, who: Actor | null | undefined, id?: number) => PurchaseView;
-    saveItem: (raw: unknown, who: Actor | null | undefined, id?: number) => StockItemView;
-    changePurchaseStatus: (id: number, action: RecordStatusAction, raw: unknown, who: Actor | null | undefined) => unknown;
-  };
-  /** 一条流水的库存品和日期（按它圈出那几笔，不读全部流水）；没有是 undefined */
-  movementScope: (store: Store, id: string) => { itemId: number; start: string; end: string } | undefined;
-  /** 订货单号：订货单编号 → 单号（含归档的）；编号给空列表回空的 */
-  batchNumbers: (store: Store, ids: readonly number[]) => Map<number, string>;
-  /** 采购明细各是哪家供应商的：明细编号 → 供应商编号 */
-  suppliersOfPurchaseLines: (store: Store, lineIds: readonly number[]) => Map<number, number>;
-  /** 客户、供应商、产品、库存品的版本号和名称（含归档的），按编号排 */
-  namedVersions: (store: Store, table: 'customers' | 'suppliers' | 'products' | 'stock_items') => (Version & { name: string })[];
-  /** 订单、采购单的版本号和单号（含归档的），按编号排 */
-  numberedVersions: (store: Store, table: 'orders' | 'purchases') => (Version & { number: string })[];
-  /** 库存品按往来单位筛（和库存列表同一套）：原材料看从这个供应商采购过的，成品看产品所属客户；没给条件是 null */
-  stockIdsOfParty: (store: Store, party: { supplierId?: number | null; customerId?: number | null }) => Set<number> | null;
-  /** 采购单上存的供应商名里有这段文字的采购单编号（含归档的，不分大小写） */
-  purchaseIdsBySupplierName: (db: DatabaseSync, text: string) => number[];
+  /** 金额合计（精确到分以下的金额文字相加）；有一个没定价合计就是 null */
+  sumMoney: (values: (string | null)[]) => string | null;
   /** 供应商名称（形状见 shared-reads.ts，下同） */
   supplierNames: SupplierNames;
   /** 采购明细 */
   purchaseLines: PurchaseLines;
-  /** 有关的采购单编号 */
-  relatedPurchaseIds: RelatedPurchaseIds;
-  /** 库存品摘要 */
-  stockDigestRows: StockDigestRows;
+  /** 订货单号：订货单编号 → 单号（含归档的）；编号给空列表回空的 */
+  batchNumbers: (store: Store, ids: readonly number[]) => Map<number, string>;
 };

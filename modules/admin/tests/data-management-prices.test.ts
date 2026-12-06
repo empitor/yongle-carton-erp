@@ -1,4 +1,5 @@
-// 数据管理改价：只改“分”时新价格生效、精确价不盖掉；清空精确价；改数量同时改价；没定价的产品；改价规则直接调用。
+// 数据管理改价：只改“分”时新价格生效、精确价不盖掉；清空精确价；改数量同时改价；没定价的产品；校验没过说成中文整句。
+// 改价补丁的规则本身（整条带回只少一个键、订单明细单价）在 modules/sales/tests/price-rules-boundaries.test.ts。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -277,24 +278,8 @@ test('数据管理里没定价的产品：编辑窗也有空的“精确价格�
   }
 });
 
-test('数据管理改价规则直接调用：整条带回只少一个键算点名清空；订单明细单价清空拒收、按分存去掉旧精确价；校验没过说成中文整句', async () => {
-  const { wholeRecordWithout, orderLinesPriceEdit, readableIssues } = await import('../server/record-edit-rules.js');
-  // 整条带回来、唯独少了 priceExact：点名清空；只带改的字段的补丁不算
-  assert.equal(wholeRecordWithout({ name: '虚构' }, { name: '虚构', priceExact: '1.5' }, 'priceExact'), true);
-  assert.equal(wholeRecordWithout({ priceCents: 200 }, { name: '虚构', priceExact: '1.5' }, 'priceExact'), false);
-  const before = { lines: [{ id: 7, productId: 3, productName: '虚构纸箱', unitPriceCents: 150, unitPriceExact: '1.5' }] };
-  // 只改了分、精确价原样带回：按分存，带回来的旧精确价去掉
-  const byCents = orderLinesPriceEdit([{ id: 7, productId: 3, unitPriceCents: 200, unitPriceExact: '1.5' }], before, before);
-  assert.ok(typeof byCents[0] === 'object' && byCents[0] !== null);
-  assert.equal('unitPriceExact' in byCents[0], false);
-  // 精确价点名清空、分没动：拒收并说清是哪一项
-  assert.throws(
-    () => orderLinesPriceEdit([{ id: 7, productId: 3, productName: '虚构纸箱', unitPriceCents: 150 }], before, before),
-    /第1项“虚构纸箱”：请填写单价/,
-  );
-  // 新加的明细照提交的存
-  const fresh = { productId: 9, unitPriceCents: 300 };
-  assert.deepEqual(orderLinesPriceEdit([fresh], before, before), [fresh]);
+test('数据管理校验没过直接调用：说成中文整句，不露英文字段名', async () => {
+  const { readableIssues } = await import('../server/record-edit-rules.js');
   const issue = orderSchema.safeParse({ customerId: 1, orderDate: '2026-10-01', lines: [] });
   assert.ok(!issue.success);
   assert.doesNotMatch(readableIssues(issue.error.issues, 'orders'), /[A-Za-z]{4,}/, '说法里不露英文字段名');

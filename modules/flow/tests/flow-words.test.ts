@@ -32,6 +32,9 @@ test('单据状态筛选（matchesFlowStatus）：按界面叫法比，不认存
   assert.equal(matchesFlowStatus(task, 'task', '生产中'), true);
   assert.equal(matchesFlowStatus(task, 'task', '已完工'), false);
   assert.equal(matchesFlowStatus({ status: 'confirmed', quantity: '10', completed: '10' }, 'task', '已完工'), true);
+  // 只差一点（99.9%）的还是生产中，不算已完工
+  assert.equal(matchesFlowStatus({ status: 'confirmed', quantity: '1000', completed: '999' }, 'task', '已完工'), false);
+  assert.equal(matchesFlowStatus({ status: 'confirmed', quantity: '1000', completed: '999' }, 'task', '生产中'), true);
   assert.equal(matchesFlowStatus({ status: 'confirmed', quantity: '10', completed: '0' }, 'task', '待生产'), true);
   // 存的英文状态、flowStatusLabel 的叫法（冲销、确认收货）都不算界面叫法
   assert.equal(matchesFlowStatus(task, 'task', 'confirmed'), false);

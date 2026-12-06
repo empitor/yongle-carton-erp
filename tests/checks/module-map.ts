@@ -50,7 +50,7 @@ export const modules: ModuleRule[] = [
     paths: ['modules/operations/server/', 'modules/operations/schema/'],
     allow: ['基础', '删除归档', '客户产品订单', '共用-基础', '共用-客户产品订单', '共用-采购库存'],
     what: '供应商、采购单、库存品、流水、订货单和成品批次；完整视图与写入走 `OperationsService`，单据事实和连带由单据流转登记；轻量只读 `lookups.ts`；地址 `/suppliers`、`/purchases`、`/warehouse`、`/order-batches`',
-    layerNote: '`ledger/` 放写流水、采购明细和版本号的 `ledger.ts`，三类记录都要用的读取 `repository.ts`，库存品规格，写入共用的权限和版本核对；`stock/` 放库存品和成品批次。根目录放完整视图、写入入口、服务、路由和登记；`assistant/` 放交给助手的订货单工具，`sockets/` 放插座',
+    layerNote: '`ledger/` 放写流水、采购明细和版本号的 `ledger.ts`，三类记录都要用的读取 `repository.ts`，库存品规格，写入共用的权限和版本核对；`stock/` 放库存品和成品批次。根目录放完整视图、写入入口、服务、路由和登记；`assistant/` 放交给助手的订货单工具，交给数据管理的记录适配 `admin-records.ts` 在最上一层，`sockets/` 放插座',
     layers: [
       { name: '结构登记', paths: ['modules/operations/schema/', 'modules/operations/server/sockets/'] },
       { name: '账和读', paths: ['modules/operations/server/ledger/', 'modules/operations/server/registry.ts'] },
@@ -59,6 +59,7 @@ export const modules: ModuleRule[] = [
       { name: '完整视图和写入', paths: ['modules/operations/server/stock-views.ts', 'modules/operations/server/stock-entries.ts'] },
       { name: '服务和路由', paths: ['modules/operations/server/router.ts', 'modules/operations/server/deletion.ts', 'modules/operations/server/sales-hooks.ts', 'modules/operations/server/service.ts', 'modules/operations/server/core-hooks.ts'] },
       { name: '交给助手的工具', paths: ['modules/operations/server/assistant/'] },
+      { name: '交给数据管理的记录适配', paths: ['modules/operations/server/admin-records.ts'] },
     ],
   },
   {
@@ -66,7 +67,7 @@ export const modules: ModuleRule[] = [
     paths: ['modules/flow/server/', 'modules/flow/schema/'],
     allow: ['基础', '删除归档', '客户产品订单', '采购库存', '共用-基础', '共用-客户产品订单', '共用-采购库存', '共用-单据流转'],
     what: '到货、生产任务、完工、送货、采购退货、排程、订单状态和已发数量的派生、管理员改数据的连带；给采购库存登记单据事实与连带；地址 `/flow`；单据轻量只读 `document-lookups.ts`',
-    layerNote: '`documents/` 放单据的存取、读、关联。`rules/` 放核对、预览、确认、撤销、订单进度、管理员连带和 `FlowService`；按种类的核对 `FlowService` 要用，也放这里。`correction/` 放三种更正和编辑说明。根目录放路由、删除登记、客户产品订单与采购库存钩子登记和跨种类的仓库台账 `daily.ts`；`assistant/` 放交给助手的工具，`sockets/` 放插座',
+    layerNote: '`documents/` 放单据的存取、读、关联。`rules/` 放核对、预览、确认、撤销、订单进度、管理员连带和 `FlowService`；按种类的核对 `FlowService` 要用，也放这里。`correction/` 放三种更正和编辑说明。根目录放路由、删除登记、客户产品订单与采购库存钩子登记和跨种类的仓库台账 `daily.ts`；`assistant/` 放交给助手的工具，交给数据管理的记录适配 `admin-records.ts` 在最上一层，`sockets/` 放插座',
     layers: [
       { name: '结构登记', paths: ['modules/flow/schema/', 'modules/flow/server/sockets/'] },
       { name: '单据存取', paths: ['modules/flow/server/documents/'] },
@@ -75,6 +76,7 @@ export const modules: ModuleRule[] = [
       { name: '更正', paths: ['modules/flow/server/correction/'] },
       { name: '路由和台账', paths: ['modules/flow/server/daily.ts', 'modules/flow/server/deletion.ts', 'modules/flow/server/sales-hooks.ts', 'modules/flow/server/router.ts', 'modules/flow/server/operations-hooks.ts', 'modules/flow/server/core-hooks.ts'] },
       { name: '交给助手的工具', paths: ['modules/flow/server/assistant/'] },
+      { name: '交给数据管理的记录适配', paths: ['modules/flow/server/admin-records.ts'] },
     ],
   },
   { name: '业务总览', paths: ['modules/overview/server/'], allow: ['基础', '删除归档', '客户产品订单', '采购库存', '单据流转', '共用-基础', '共用-客户产品订单', '共用-采购库存', '共用-单据流转', '共用-业务总览'],
@@ -100,8 +102,8 @@ export const modules: ModuleRule[] = [
   {
     name: '数据管理',
     paths: ['modules/admin/server/'],
-    allow: ['基础', '客户产品订单', '采购库存', '单据流转', '删除归档', '共用-基础', '共用-客户产品订单', '共用-采购库存', '共用-单据流转', '共用-删除归档', '共用-识别', '共用-管理'],
-    what: '初始化、本机管理员改业务数据、工作区管理；没有自己的表。命令入口 `DataManagementService.execute`；读记录在 `managed-records.ts`（录入结构 `inputSchemas`），数据管理和助手共用的记录补名在 `modules/admin/server/module-records.ts`，保存在 `managed-save.ts`：补丁里录入结构不收的栏目拒收（明细、纸板资料也逐层查），照读出来原样带回的算出值（已发数量、金额）放过；已生效的单据只走说明编辑和更正。交给助手的 `records.*`、`management.*` 在 `modules/admin/server/assistant/`（插座 `adminForAssistant`）。不引识别导入的服务端：要用的识别导入总入口的形状写在 `modules/admin/server/sockets/admin-needs.ts`（AdminImports），由装配传进来，交给助手的工具经助手给的服务拿',
+    allow: ['基础', '客户产品订单', '采购库存', '单据流转', '删除归档', '共用-基础', '共用-删除归档', '共用-识别', '共用-管理'],
+    what: '初始化、本机管理员改业务数据、工作区管理；没有自己的表。命令入口 `DataManagementService.execute`；各业务模块的记录规则（怎么读、补名称、搜、存、改价、筛状态、汇总）写在各自的记录适配，经插座 `salesForAdmin`、`operationsForAdmin`、`flowForAdmin` 交来，在 `modules/admin/server/record-adapters.ts` 接上（通用形状是基础 `toolKit` 的，数据管理这边填的在 `modules/admin/server/record-adapter-types.ts`），不引这三个模块的共用层；数据管理只留通用的读（`managed-records.ts`）和保存（`managed-save.ts`）：补丁里录入结构不收的栏目拒收（明细、纸板资料也逐层查），照读出来原样带回的算出值（已发数量、金额）放过；已生效的单据只走说明编辑和更正。交给助手的 `records.*`、`management.*` 在 `modules/admin/server/assistant/`（插座 `adminForAssistant`）。不引识别导入的服务端：要用的识别导入总入口的形状写在 `modules/admin/server/sockets/admin-needs.ts`（AdminImports），由装配传进来，交给助手的工具经助手给的服务拿',
   },
   {
     name: '助手',

@@ -1,12 +1,13 @@
 // 几家插座都有的读法（形状在 modules/operations/server/sockets/shared-reads.ts）怎么验：各插座的验收测试把自己的成员传进来，
 // 每家都按同一套断言跑一遍。真实服务建档、下采购单（虚构数据、内存库）。
 import assert from 'node:assert/strict';
-import type { operationsForAdmin } from '../../server/index.js';
+import type { operationsForAdmin, operationsForFlow, operationsForOverview } from '../../server/index.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
 import { purchaseLinksFixture } from '../../../../tests/support/purchase-links-fixture.js';
 import { flowFixture } from '../../../../tests/support/flow-fixture.js';
 import { must } from '../../../../tests/support/read-result.js';
 
+// 共用读法的形状各家插座是同一份，这里经出口借有它的插座的类型取
 type Reads = typeof operationsForAdmin;
 
 /** 供应商名称：按编号读（找不到的不在里面），键照给的 */
@@ -28,7 +29,7 @@ export function checkPurchaseLines(purchaseLines: Reads['purchaseLines']) {
 }
 
 /** 有关的采购单：按订单、供应商、库存品、编号都找得到 */
-export function checkRelatedPurchaseIds(relatedPurchaseIds: Reads['relatedPurchaseIds']) {
+export function checkRelatedPurchaseIds(relatedPurchaseIds: (typeof operationsForOverview)['relatedPurchaseIds']) {
   const f = purchaseLinksFixture();
   assert.deepEqual(relatedPurchaseIds(f.store.db, { orderIds: [f.a.id] }), [f.purchase.id]);
   assert.deepEqual(relatedPurchaseIds(f.store.db, { orderIds: [], supplierId: f.supplier.id }), [f.purchase.id]);
@@ -38,7 +39,7 @@ export function checkRelatedPurchaseIds(relatedPurchaseIds: Reads['relatedPurcha
 }
 
 /** 库存品摘要：这几个库存品和这几种产品的成品库存的版本、种类 */
-export function checkStockDigestRows(stockDigestRows: Reads['stockDigestRows']) {
+export function checkStockDigestRows(stockDigestRows: (typeof operationsForFlow)['stockDigestRows']) {
   const f = flowFixture();
   const digest = stockDigestRows(f.store.db, [f.raw.id], [f.product.id]);
   assert.deepEqual(digest.map((r) => [r.id, r.kind, r.product_id]), [[f.raw.id, 'raw', null], [f.finished.id, 'finished', f.product.id]]);

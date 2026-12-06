@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z, ZodError } from 'zod';
 import { AppError, isLocalAdministrator, type Actor } from '../../core/server/index.js';
-import { OperationsService, operationsForAdmin } from '../../operations/server/index.js';
-import { FlowService, flowForAdmin } from '../../flow/server/index.js';
+import { OperationsService } from '../../operations/server/index.js';
+import { FlowService } from '../../flow/server/index.js';
 import { recordStatus } from '../web/record-refs.js';
 import { basics, command, firstResult } from '../../../tests/support/data-management-fixture.js';
 import { superActor, actor } from '../../../tests/support/actor-fixture.js';
@@ -277,7 +277,7 @@ test('数据管理读记录直接调用：列表每条给显示用的 record 和
   const { ManagedRecords } = await import('../server/managed-records.js');
   const f = basics();
   try {
-    const reader = new ManagedRecords(f.store, operationsForAdmin.stock(f.store), flowForAdmin.documents(f.store));
+    const reader = new ManagedRecords(f.store);
     const listed = reader.list('customers');
     assert.equal(listed.length, 1);
     assert.equal(listed[0].record.name, '虚构开发客户');
