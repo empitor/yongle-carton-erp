@@ -1,1 +1,1 @@
-export { overviewForApp } from './useRelatedData';
+export { overviewWebForApp } from './useRelatedData';

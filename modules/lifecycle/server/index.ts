@@ -3,7 +3,6 @@
 import './operation-labels.js';
 
 export { lifecycleRegistry } from './lifecycle.js';
-export type { TakenSnapshot } from './sockets/lifecycle-for-sales.js';
 import { DatabaseMaintenanceService, TakenSnapshot, deleteAfterSnapshot } from './database-maintenance.js';
 import { deletionRouter } from './deletion-router.js';
 import { archivedOrConflict, changeLifecycle } from './lifecycle.js';

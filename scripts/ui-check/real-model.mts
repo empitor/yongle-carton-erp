@@ -8,7 +8,7 @@ import { uploadPurposes } from '../../modules/ai/shared/index.ts';
 import { watchUpstream, type Cuts, type FileTraffic, type Traffic } from './real-model-traffic.mts';
 import { failureOf, toolCallScenarios } from './real-tool-calls.mts';
 
-const { AiSettingsManager, defaultAiSettingsPath } = await import('../../modules/ai/server/index.ts');
+const { AiSettingsManager, aiForApp } = await import('../../modules/ai/server/index.ts');
 const { credentialProtection } = await import('../../modules/core/server/index.ts');
 type Settings = InstanceType<typeof AiSettingsManager>;
 type Protector = typeof credentialProtection.protector;
@@ -56,7 +56,7 @@ export async function createRealModelSettings() {
     settings.saveKey({ apiKey: deepseek.key, expectedRevision: settings.view().revision });
   } else {
     // 和程序正式用的一样直接 fetch，只多数一下发了几次
-    settings = new AiSettingsManager({ file: defaultAiSettingsPath(), protector: cachingProtector(credentialProtection.protector), transport: watchUpstream((request) => (calls++, fetch(request)), upstream, cuts, files) });
+    settings = new AiSettingsManager({ file: aiForApp.settings.defaultPath(), protector: cachingProtector(credentialProtection.protector), transport: watchUpstream((request) => (calls++, fetch(request)), upstream, cuts, files) });
   }
   return {
     settings,

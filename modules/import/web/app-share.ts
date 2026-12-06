@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { pageHref, pageIdOf } from '../../core/shared/index';
 import { afterBackLayersClosed, hasBackLayer, notify, type NoticeTone } from '../../core/web/index';
 import { MAX_FILE_BYTES, NOT_READY, TOO_LARGE, type UploadReport } from './useUploadQueue';
-import type { ShareReply } from './sockets/import-for-app';
+import type { ShareReply } from './sockets/import-web-for-app';
 
 /*
  * 安卓 App 分享进来的文件（只在安卓 App 里有；通道在 src/app-bridge.ts，消息约定见 docs/架构/外壳和网页.md“安卓 App 通道”）：

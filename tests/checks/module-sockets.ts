@@ -4,9 +4,10 @@
 //   提供方是基础的不查，shared/ 出口整份是插座区不查，测试和脚本不查；用的一方和提供方按终态模块算（同一个目录算一家）。
 //   谁用了出口的哪些名字和出口表同一套（module-exports.ts 的 exitUses）；看不出取了哪些名字的也算一条，改成写明名字的引用。
 //   插座文件不在这条里，归第 10 条。
-// 第 2–10 条（没有基线）：插座文件的写法（module-sockets-files.ts），验收测试的位置、引用和成员覆盖（module-sockets-tests.ts），
+// 第 2–11 条（没有基线）：插座文件的写法（module-sockets-files.ts），验收测试的位置、引用和成员覆盖（module-sockets-tests.ts），
 //   出口不转出插座值的类型、起名、一个文件一个插座、分层模块里放最下一层（module-sockets-shape.ts），
-//   插座文件从别家出口取的类型也只能是插座（第 10 条，本文件 socketExposedViolations）。
+//   插座文件从别家出口取的类型也只能是插座（第 10 条，本文件 socketExposedViolations），
+//   同一个模块不同层的插座值不同名（第 11 条，module-sockets-shape.ts）。
 import { readFileSync } from 'node:fs';
 import type { Violation } from './module-baseline.js';
 import { exitNames, exitUses, isExit, MAY_COMPUTE } from './module-exports.js';
@@ -15,7 +16,7 @@ import { all, inModules, isModuleTestPath, resolve, testFiles } from './module-r
 import { isSocketPath, socketFileViolations } from './module-sockets-files.js';
 import { declarations, moduleDir, type SourceInput } from './module-sockets-names.js';
 import {
-  exportedTypeViolations, namingViolations, singleSocketViolations, socketLayerViolations, type SocketTypeAt,
+  exportedTypeViolations, namingViolations, sameNameViolations, singleSocketViolations, socketLayerViolations, type SocketTypeAt,
 } from './module-sockets-shape.js';
 import { memberViolations, testPlaceViolations, testReferenceViolations, type SocketValueAt } from './module-sockets-tests.js';
 import { testOwner } from './module-test-refs.js';
@@ -106,7 +107,7 @@ function socketExports(input: SocketInput) {
   return { values: [...values.values()], types };
 }
 
-/** 第 2–10 条，各一组 */
+/** 第 2–11 条，各一组 */
 export function socketRuleViolations(input: SocketInput) {
   const { values, types } = socketExports(input);
   return {
@@ -119,6 +120,7 @@ export function socketRuleViolations(input: SocketInput) {
     naming: byPlace(namingViolations(values, familyOf)),
     single: byPlace(singleSocketViolations(values, familyOf)),
     layer: byPlace(socketLayerViolations(input.files, familyOf)),
+    sameName: byPlace(sameNameViolations(values, familyOf)),
   };
 }
 

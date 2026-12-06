@@ -11,8 +11,6 @@ import { inboxRouter } from './router.js';
 import type { InboxForApp } from './sockets/inbox-for-app.js';
 import type { InboxForAssistant } from './sockets/inbox-for-assistant.js';
 export { InboxService } from './service.js';
-export { inboxBots } from './bots/manager.js';
-export { BotSettings } from './bots/settings.js';
 /** 给助手用的（插座 sockets/inbox-for-assistant.ts）：收件箱的四条工具（inbox.*）、卡片上的收件、收件文字截给卡片的那一段 */
 export const inboxForAssistant: InboxForAssistant = { tools: inboxTools, cards: [inboxCard], excerpt: inboxExcerpt };
 /** 交给装配的（插座 sockets/inbox-for-app.ts）：收件箱的地址、机器人的设置库和连接、每日清理旧收件 */

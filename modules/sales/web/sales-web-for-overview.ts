@@ -4,10 +4,10 @@ import { orderStepDialog } from './order-step';
 import { MarkCards } from './ProductMarks';
 import { changeOrderStatus } from './record-api';
 import { readListFilters } from './record-filters';
-import type { SalesForOverview } from './sockets/sales-for-overview';
+import type { SalesWebForOverview } from './sockets/sales-web-for-overview';
 import { salesStatusTone } from './status-tone';
 
-export const salesForOverview: SalesForOverview = {
+export const salesWebForOverview: SalesWebForOverview = {
   readListFilters,
   loadPendingConfirm,
   changeOrderStatus,

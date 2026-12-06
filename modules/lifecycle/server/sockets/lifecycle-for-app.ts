@@ -1,5 +1,5 @@
 /**
- * 插座 lifecycleForApp（服务端）：删除归档交给装配（server/app.ts）挂的两组地址。前端同名插座在 web/sockets/，两边各管各的。
+ * 插座 lifecycleForApp（服务端）：删除归档交给装配（server/app.ts）挂的两组地址。前端的叫 lifecycleWebForApp，在 web/sockets/，两边各管各的。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/lifecycle/tests/sockets/。
  */
 import type { RequestAuth, Store, route } from '../../../core/server/index.js';

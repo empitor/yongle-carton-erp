@@ -121,7 +121,7 @@
     {"module":"业务总览","file":"modules/overview/server/workbench.ts","line":4,"what":"用了 采购库存 的 OperationsService，不是插座"},
     {"module":"业务总览","file":"modules/overview/server/workbench.ts","line":4,"what":"用了 采购库存 的 OrderBatchService，不是插座"},
     {"module":"装配","file":"server/app.ts","line":8,"what":"用了 采购库存 的 operationsRouter，不是插座"},
-    {"module":"装配","file":"server/app.ts","line":19,"what":"用了 单据流转 的 flowRouter，不是插座"},
+    {"module":"装配","file":"server/app.ts","line":18,"what":"用了 单据流转 的 flowRouter，不是插座"},
     {"module":"装配","file":"src/AiSettingsHub.tsx","line":7,"what":"用了 助手 的 AssistantPlugins，不是插座"},
     {"module":"装配","file":"src/AppTopbar.tsx","line":5,"what":"用了 助手 的 assistantDisplayName，不是插座"},
     {"module":"装配","file":"src/AppTopbar.tsx","line":5,"what":"用了 助手 的 useAssistantTopbarEntry，不是插座"},

@@ -4,9 +4,9 @@ import { authChanged, beijingTime } from '../../core/web/index';
 import { errorMessage } from '../../core/shared/index';
 import { EditorFooter, FormField, FormMessage, ManagementDialog } from '../../core/web/index';
 import { StatusChip } from '../../core/web/index';
-import type { AdminForApp } from './sockets/admin-for-app';
+import type { AdminWebForApp } from './sockets/admin-web-for-app';
 
-type Views = AdminForApp['superModeViews'];
+type Views = AdminWebForApp['superModeViews'];
 
 /** 超级管理员模式能做什么：这个窗口和页面顶上的横幅说同一句 */
 const superModeScope =

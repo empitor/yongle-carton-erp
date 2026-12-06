@@ -6,7 +6,7 @@ import type { DatePreset } from '../../../core/shared/index';
 type MarkCardData = Pick<MarksApi['GET /products/:id/marks']['response'][number], 'id' | 'page' | 'title' | 'fileName'>;
 
 /** 业务总览（今日页、总览、相关业务）用的订单件 */
-export type SalesForOverview = {
+export type SalesWebForOverview = {
   /** 订单列表的筛选从地址读：总览的日期范围、客户跟着订单页 */
   readListFilters(hash?: string): { preset: DatePreset; start: string; end: string; customerId: string };
   /** 待确认的订单，按交期排的前 size 张，带条数 */

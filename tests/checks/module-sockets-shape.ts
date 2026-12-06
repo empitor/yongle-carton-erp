@@ -4,6 +4,7 @@
 //    <提供方>For<使用方> 这类起名看不出意思，留给审查。
 // 8. 一个插座文件最多一个标注了出口值的插座类型。
 // 9. 分了层的模块（模块表的 layers），sockets/ 下的文件要落在最下一层（layers[0]）。
+// 11. 同一个模块不同层的插座值不同名：服务端的用原名，前端的叫 <提供方>WebFor<使用方>（documentsWebForAssistant）。
 import type { Violation } from './module-baseline.js';
 import { layerOf, moduleOf } from './module-map.js';
 import { isSocketPath } from './module-sockets-files.js';
@@ -56,6 +57,23 @@ export function singleSocketViolations(values: SocketValueAt[], familyOf: (f: st
     const [first, ...rest] = [...list].sort((a, b) => a.type.node.pos - b.type.node.pos);
     return rest.map((v) => at(v.type, familyOf, '这个插座文件已有插座 ' + typeNameOf(first.type.node) + '，' + typeNameOf(v.type.node) +
       '（插座值 ' + v.name + '）另放 sockets/' + fileNameFor(v.name) + '.ts：一个插座文件只放一个插座'));
+  });
+}
+
+/** 出口在哪一层：server、schema、web */
+const sideOf = (exit: string) => /^modules\/[^/]+\/(server|schema|web)\//.exec(exit)?.[1];
+
+/** 第 11 条：同一个模块不同层（server、schema、web）的插座值同名，服务端以外的每个一条 */
+export function sameNameViolations(values: SocketValueAt[], familyOf: (f: string) => string): Violation[] {
+  const byName = new Map<string, SocketValueAt[]>();
+  for (const v of values) byName.set(v.dir + ' ' + v.name, [...(byName.get(v.dir + ' ' + v.name) ?? []), v]);
+  return [...byName.values()].flatMap((list) => {
+    if (new Set(list.map((v) => sideOf(v.exit))).size < 2) return [];
+    return list.filter((v) => sideOf(v.exit) !== 'server').map((v) => {
+      const rename = sideOf(v.exit) === 'web' && v.name.includes('For') ? '前端的叫 ' + v.name.replace('For', 'WebFor') : '这一层的另起名';
+      return at(v.type, familyOf, '插座值 ' + v.name + ' 和本模块别的层的插座值同名：服务端的用原名，' + rename +
+        '（<提供方>WebFor<使用方>），文件、类型和验收测试跟着改');
+    });
   });
 }
 

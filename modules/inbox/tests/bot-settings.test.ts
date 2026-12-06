@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { Store, credentialProtection } from '../../core/server/index.js';
 import { AuthManager } from '../../accounts/server/index.js';
 import { startHttp } from '../../../tests/support/http-fixture.js';
-import { BotSettings } from '../server/index.js';
+import { BotSettings } from '../server/bots/settings.js';
 import { BotManager, inboxChannelList } from '../server/bots/manager.js';
 import { botChannels } from '../shared/index.js';
 import { auditRows } from '../../core/tests/core-support-fixture.js';

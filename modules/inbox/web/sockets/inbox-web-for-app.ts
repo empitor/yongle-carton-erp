@@ -2,7 +2,7 @@ import type { InboxApi } from '../../shared/index';
 import type { UiComponent } from '../../../core/web/index';
 
 /** 装配用的：设置里的“消息接入”页签，和插槽 inbox（今日页、导航角标、订单详情的“来源”） */
-export type InboxForApp = {
+export type InboxWebForApp = {
   ChannelSettings: UiComponent<object>;
   inbox: {
     /** 待处理的收件：最前面 limit 条和一共几条 */

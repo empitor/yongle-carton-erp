@@ -1,5 +1,5 @@
 /**
- * 插座 systemForApp：系统资料交给装配的（服务端；页面那边的同名插座在 web/sockets/）。使用手册的地址、运行日志、读程序代码的范围；
+ * 插座 systemForApp：系统资料交给装配的（服务端；页面那边的叫 systemWebForApp，在 web/sockets/）。使用手册的地址、运行日志、读程序代码的范围；
  * 运行日志和读代码的范围装配原样交给助手。实现（server/index.ts）标注这个类型；验收测试在 modules/system/tests/sockets/。
  */
 import type { RequestAuth, route } from '../../../core/server/index.js';

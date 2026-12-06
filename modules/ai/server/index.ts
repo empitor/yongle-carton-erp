@@ -16,7 +16,6 @@ import type { AiForImport } from './sockets/ai-for-import.js';
 
 export type { ChatMessage, ChatPart, ChatTool, ProviderTokenUsage, ToolChatMessage } from './sockets/ai-chat.js';
 export type { ToolChatResult } from './chat-tools.js';
-export { defaultAiSettingsPath } from '../schema/settings.js';
 export { PromptPresetManager } from './prompt-presets.js';
 export { AiSettingsManager } from './settings-manager.js';
 /** 给助手用的（插座 sockets/ai-for-assistant.ts）：连 DeepSeek 出错时抛的错、登记助手的提示词模块 */

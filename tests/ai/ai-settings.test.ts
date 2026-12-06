@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AiSettingsManager } from '../../modules/ai/server/index.js';
-import { aiForApp, defaultAiSettingsPath } from '../../modules/ai/server/index.js';
+import { aiForApp } from '../../modules/ai/server/index.js';
 import { createApp } from '../../server/app.js';
 import { listen, startHttp, testProblems } from '../support/http-fixture.js';
 import { Store } from '../../modules/core/server/index.js';
@@ -136,11 +136,11 @@ test('解密失败：调用 AI 报要重新填写、不降级成明文，存新�
 
 test('设置库和提示词库的默认位置不随工作目录变', () => {
   const original = process.cwd(),
-    home = defaultAiSettingsPath(),
+    home = aiForApp.settings.defaultPath(),
     prompts = aiForApp.prompts.defaultDirectory();
   try {
     process.chdir(tmpdir());
-    assert.equal(defaultAiSettingsPath(), home);
+    assert.equal(aiForApp.settings.defaultPath(), home);
     assert.equal(aiForApp.prompts.defaultDirectory(), prompts, '提示词库的默认位置也不随工作目录变');
   } finally {
     process.chdir(original);

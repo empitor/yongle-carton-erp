@@ -3,7 +3,7 @@ import type { AccountApi } from '../shared/index';
 import { parseSession } from '../shared/session-state.js';
 import { pageHref, userError } from '../../core/shared/index';
 import { call, readJson, request, retryWhenBusy, serviceUnavailable, textField } from '../../core/web/index';
-import type { AccountsForApp } from './sockets/accounts-for-app';
+import type { AccountsWebForApp } from './sockets/accounts-web-for-app';
 
 const account = call<AccountApi>();
 type LoginAction = 'setup' | 'login' | 'apply' | 'forgot';
@@ -49,7 +49,7 @@ const changeSuperMode = (enter: boolean, password: string) =>
 const readSession = ({ signal, quiet }: { signal?: AbortSignal; quiet?: boolean } = {}) =>
   request('/api/auth/state', { cache: 'no-store', ...(signal ? { signal } : {}) }, { quiet });
 
-export const accountsForApp: AccountsForApp = {
+export const accountsWebForApp: AccountsWebForApp = {
   setup: (csrf: string, body: LoginBody<'setup'>) => authPost('setup', csrf, body),
   login: (csrf: string, body: LoginBody<'login'>) => authPost('login', csrf, body),
   apply: (csrf: string, body: LoginBody<'apply'>) => authPost('apply', csrf, body),

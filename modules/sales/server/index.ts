@@ -22,7 +22,6 @@ import { MarkService } from './product-marks.js';
 
 export { sales, setDerivedOrderStatus, recomputeOrderTotals } from './records.js';
 export { salesRegistry } from './registry.js';
-export type { MaterialProgress, OrderEditCheck } from './sockets/sales-registry.js';
 export { saveBusinessRecord } from './save-record.js';
 export { salesReads } from './read-lookups.js';
 import { sales } from './records.js';

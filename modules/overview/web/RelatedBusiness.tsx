@@ -2,7 +2,7 @@ import { useState, lazy, Suspense } from 'react';
 import { Check } from 'lucide-react';
 import type { FlowKind } from '../../flow/shared/index.js';
 import { FormMessage, Hint, Section, Loading, type BusinessSlotTypes, BusinessSlots } from '../../core/web/index';
-import { salesForOverview } from '../../sales/web/index';
+import { salesWebForOverview } from '../../sales/web/index';
 import { productionHint, productionReasons } from './order-production';
 import { stepSentence } from './step-sentence';
 import { OrderDocs, PurchaseDocs, StockList, orderHasDocs, purchaseHasDocs, type OpenDoc } from './RelatedLists';
@@ -55,7 +55,7 @@ function RelatedSections({ data, open }: { data: BusinessSlotTypes['RelatedData'
       )}
       {order && order.marks.length > 0 && (
         <Section title={'产品唛头 · ' + order.marks.length}>
-          <salesForOverview.MarkCards marks={order.marks} />
+          <salesWebForOverview.MarkCards marks={order.marks} />
         </Section>
       )}
       <StockList stocks={data.stocks} title={order ? '对应成品库存' : '对应原材料库存'} />

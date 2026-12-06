@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store, ProblemLog, count, many } from '../../core/server/index.js';
 import { rows as tableRows } from '../schema/rows.js';
-import { RunLog } from '../../system/server/index.js';
+import { RunLog } from '../../system/tests/system-support-fixture.js';
 import { PromptPresetManager } from '../../ai/server/index.js';
 import { AssistantManager, inboxForImport, type AssistantDeps } from '../server/manager.js';
 import { AssistantTools } from '../server/tools.js';

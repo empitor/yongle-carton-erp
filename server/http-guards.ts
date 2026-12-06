@@ -8,6 +8,9 @@ import {
 } from '../modules/core/server/index.js';
 import { DEFAULT_PORT } from './local-service.js';
 
+/** 登录管理（账号模块打开的）；装配（server/app.ts）也用这一份 */
+export type Auth = ReturnType<(typeof accountsForApp)['open']>;
+
 /*
  * 请求进到各模块路由之前的关卡（原来写在 server/app.ts）：安全响应头、只许本机或登记的代理域名、
  * 来源和请求格式、出纳只看财务、要登录（登录了的回答带程序版本头）、写接口要页面凭证。
@@ -82,9 +85,6 @@ const ingressGuard = (deployment: Deployment | undefined) => (req: Request, res:
 };
 
 /** 启用账号体系后：除健康检查与登录接口外的全部 API 都要有效会话（写入权限仍由各业务服务校验），写接口都要页面凭证 */
-/** 登录管理（账号模块打开的） */
-type Auth = ReturnType<(typeof accountsForApp)['open']>;
-
 function installSessionGuards(app: Express, auth: Auth) {
   app.use('/api', (req, res, next) => {
     const actor = auth.actor(req);

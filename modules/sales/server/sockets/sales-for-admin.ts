@@ -3,13 +3,13 @@
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/sales/tests/sockets/。
  */
 import type { Actor, Store } from '../../../core/server/index.js';
-import type { Customer, Order, OrderView, Product, RecordStatusAction, TrackedOrder } from '../../shared/index.js';
+import type { Order, OrderView, RecordStatusAction, TrackedOrder } from '../../shared/index.js';
+import type { Saved } from './saved-records.js';
 
 /** 保存哪一种、新建还是改哪条（输入由保存入口自己核对） */
 type SaveCommand<E extends keyof Saved> =
   | { entity: E; action: 'create'; input: unknown }
   | { entity: E; action: 'update'; id: number; input: unknown };
-type Saved = { customers: Customer; products: Product; orders: TrackedOrder };
 
 export type SalesForAdmin = {
   /** 按业务库读订单，和订单页同一份读法：一张、按编号几张；includeArchived 不给是不含归档的 */

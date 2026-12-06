@@ -1,11 +1,11 @@
 import { businessSettingsTab } from '../modules/assistant/shared/index';
 import { pageHref, pageParams } from '../modules/core/shared/index';
 import { lazy, useEffect, useState } from 'react';
-import { inboxForApp } from '../modules/inbox/web/index';
+import { inboxWebForApp } from '../modules/inbox/web/index';
 import type { AuthState } from '../modules/core/web/index';
 import { promptModules } from '../modules/ai/shared/index';
 import { AssistantPlugins } from '../modules/assistant/web/index';
-import { documentsForApp } from '../modules/documents/web/index';
+import { documentsWebForApp } from '../modules/documents/web/index';
 import { settingsTabsOf } from './app-shell';
 
 const AiSettingsPage = lazy(() => import('../modules/ai/web/pages').then((m) => ({ default: m.aiPagesForApp.AiSettingsPage })));
@@ -63,12 +63,12 @@ export default function AiSettingsHub({ actor }: { actor: NonNullable<AuthState[
       )}
       {tab === 'channels' && (
         <section role={panel} aria-label="消息接入">
-          <inboxForApp.ChannelSettings />
+          <inboxWebForApp.ChannelSettings />
         </section>
       )}
       {tab === 'templates' && (
         <section role={panel} aria-label="单据模板">
-          <documentsForApp.DocumentTemplateSettings />
+          <documentsWebForApp.DocumentTemplateSettings />
         </section>
       )}
       {shown('api') && (

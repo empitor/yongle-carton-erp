@@ -1,23 +1,23 @@
 // 登录后的外壳把业务模块的组件与服务接入基础插槽（登录前就要的在 src/app-start.ts）。
 import { lazy, type ComponentProps, type ComponentType } from 'react';
 import type { FileSaver, Slots } from '../modules/core/web/index';
-import { accountsForApp } from '../modules/accounts/web/index';
-import { financeForApp } from '../modules/finance/web/index';
-import { importForApp } from '../modules/import/web/index';
-import { inboxForApp } from '../modules/inbox/web/index';
-import { lifecycleForApp } from '../modules/lifecycle/web/index';
-import { overviewForApp } from '../modules/overview/web/index';
+import { accountsWebForApp } from '../modules/accounts/web/index';
+import { financeWebForApp } from '../modules/finance/web/index';
+import { importWebForApp } from '../modules/import/web/index';
+import { inboxWebForApp } from '../modules/inbox/web/index';
+import { lifecycleWebForApp } from '../modules/lifecycle/web/index';
+import { overviewWebForApp } from '../modules/overview/web/index';
 import { flowForApp } from '../modules/flow/web/index';
 import type { RecordEntity } from '../modules/operations/shared/index';
 import type { salesFields, TrackedOrder } from '../modules/sales/shared/index';
 import { RecordDialogView, type RecordDialog } from './RecordDialogs';
-import { adminForApp } from '../modules/admin/web/index';
+import { adminWebForApp } from '../modules/admin/web/index';
 import { loadWithDeletionRules } from './deletion-rules';
 import { FinanceRelatedSlot } from './FinanceRelatedSlot';
 
-type Planner = Awaited<ReturnType<typeof overviewForApp.related.loadOrderPlanner>>;
+type Planner = Awaited<ReturnType<typeof overviewWebForApp.related.loadOrderPlanner>>;
 type RelatedViews = {
-  [K in Parameters<typeof overviewForApp.related.read>[0]]: Awaited<ReturnType<typeof overviewForApp.related.read<K>>>;
+  [K in Parameters<typeof overviewWebForApp.related.read>[0]]: Awaited<ReturnType<typeof overviewWebForApp.related.read<K>>>;
 };
 
 declare module '../modules/core/web/record-slot-data' {
@@ -30,7 +30,7 @@ declare module '../modules/core/web/record-slot-data' {
     hint: Pick<TrackedOrder, 'id' | 'status' | 'lines'> & { archived?: boolean };
     receiptHistoryProps: ComponentProps<typeof ReceiptHistory>;
     exportProps: ComponentProps<typeof DocumentExport>;
-    session: NonNullable<ReturnType<typeof accountsForApp.session.parse>>;
+    session: NonNullable<ReturnType<typeof accountsWebForApp.session.parse>>;
     providers: AppSlots;
     batch: { StockBatch: Awaited<ReturnType<typeof flowForApp.stockBatchFacts.read>>['open'][number] };
   }
@@ -72,17 +72,17 @@ interface AppSlots {
   RelatedBusiness: SlotComponent<typeof RelatedBusiness>;
   DeleteRecords: SlotComponent<typeof DatabaseDeleteDialog>;
   stockBatchFacts: typeof flowForApp.stockBatchFacts;
-  related: typeof overviewForApp.related;
-  recordLifecycle: typeof lifecycleForApp.recordLifecycle;
+  related: typeof overviewWebForApp.related;
+  recordLifecycle: typeof lifecycleWebForApp.recordLifecycle;
   FinanceRelated: SlotComponent<typeof FinanceRelatedSlot>;
   DataManagementEditor: SlotComponent<typeof DataManagementEditor>;
   InboxOrderDialog: SlotComponent<typeof InboxOrderDialog>;
-  aiFiles: typeof importForApp.aiFiles;
-  inbox: typeof inboxForApp.inbox;
-  finance: typeof financeForApp.finance;
-  admin: typeof adminForApp.admin;
+  aiFiles: typeof importWebForApp.aiFiles;
+  inbox: typeof inboxWebForApp.inbox;
+  finance: typeof financeWebForApp.finance;
+  admin: typeof adminWebForApp.admin;
   saveFile: FileSaver;
-  workspaceFiles: typeof importForApp.workspaceFiles;
+  workspaceFiles: typeof importWebForApp.workspaceFiles;
   passwordMaxLength: number;
 }
 
@@ -105,18 +105,18 @@ const slots: Required<Omit<Slots, EntrySlots>> = {
   RecordContext,
   RelatedBusiness,
   DocumentExport,
-  related: overviewForApp.related,
-  recordLifecycle: lifecycleForApp.recordLifecycle,
+  related: overviewWebForApp.related,
+  recordLifecycle: lifecycleWebForApp.recordLifecycle,
   stockBatchFacts: flowForApp.stockBatchFacts,
   RecordDialog: RecordDialogView,
   FinanceRelated: FinanceRelatedSlot,
   DataManagementEditor,
   InboxOrderDialog,
-  aiFiles: importForApp.aiFiles,
-  inbox: inboxForApp.inbox,
-  finance: financeForApp.finance,
-  admin: adminForApp.admin,
-  workspaceFiles: importForApp.workspaceFiles,
+  aiFiles: importWebForApp.aiFiles,
+  inbox: inboxWebForApp.inbox,
+  finance: financeWebForApp.finance,
+  admin: adminWebForApp.admin,
+  workspaceFiles: importWebForApp.workspaceFiles,
 };
 
 /** 登录后的外壳（src/Shell.tsx）在入口给的插槽（EntrySlots）上补齐其余插槽 */

@@ -1,5 +1,5 @@
 /**
- * 插座 overviewForApp：业务总览交给装配的（服务端；页面那边的同名插座在 web/sockets/）。今日、概况、关联记录和修改历史的地址。
+ * 插座 overviewForApp：业务总览交给装配的（服务端；页面那边的叫 overviewWebForApp，在 web/sockets/）。今日、概况、关联记录和修改历史的地址。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/overview/tests/sockets/。
  */
 import type { ProblemLog, RequestAuth, Store, route } from '../../../core/server/index.js';

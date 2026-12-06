@@ -1,5 +1,5 @@
 /**
- * 插座 inboxForApp：收件箱交给装配的（服务端；页面那边的同名插座在 web/sockets/）。收件箱的地址、三家机器人的设置库和连接、
+ * 插座 inboxForApp：收件箱交给装配的（服务端；页面那边的叫 inboxWebForApp，在 web/sockets/）。收件箱的地址、三家机器人的设置库和连接、
  * 每日清理旧收件。实现（server/index.ts）标注这个类型；验收测试在 modules/inbox/tests/sockets/。
  *
  * Own 是收件箱自己的两样：机器人设置库（botSettings，close() 关库、credentialWarning() 是部署时密钥保护的提醒）和

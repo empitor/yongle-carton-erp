@@ -3,7 +3,7 @@
  * 只是用客户产品订单改订单前拍好的快照，不再拍第二份。实现（server/index.ts）标注这个类型；验收测试在 modules/lifecycle/tests/sockets/。
  */
 import type { Actor, Store } from '../../../core/server/index.js';
-import type { TakenSnapshot } from './lifecycle-for-sales.js';
+import type { TakenSnapshot } from './taken-snapshot.js';
 
 export type LifecycleForFlow = {
   /**

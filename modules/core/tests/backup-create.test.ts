@@ -90,7 +90,7 @@ test('各配置库的主人模块加载时登记了默认位置：恢复备份�
       [join(dataDir, 'ai-tools', 'tools.sqlite'), '助手工具设置库'],
       [join(dataDir, 'ai-imports', 'workspaces.sqlite'), 'AI 识别工作区'],
       ...promptModules.map((module): [string, string] => [join(dataDir, 'ai-prompts', module.storageFile), '提示词库']),
-      [ai.defaultAiSettingsPath(), 'AI 设置库'],
+      [ai.aiForApp.settings.defaultPath(), 'AI 设置库'],
       [inbox.inboxForApp.bots.defaultSettingsPath(), '机器人设置库'],
     ];
     assert.equal(assistant.assistantForApp.toolSettingsPath(), homes[1][0]);

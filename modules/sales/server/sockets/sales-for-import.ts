@@ -5,6 +5,7 @@
  */
 import type { Actor, Store } from '../../../core/server/index.js';
 import type { Customer, Order, Product, SpecFields, TrackedOrder } from '../../shared/index.js';
+import type { Saved } from './saved-records.js';
 
 /** 查重查到的一条：编号、名字、归没归档 */
 export type DuplicateRecord = { id: number; name: string; archived: boolean };
@@ -24,7 +25,6 @@ export type ProductDuplicates = {
   /** 名称相同、尺寸或材质不同：确认是另一个产品才建 */
   sameName: ProductRecord[];
 };
-type Saved = { customers: Customer; products: Product; orders: TrackedOrder };
 
 export type SalesForImport = {
   /** 按业务库读客户、产品、订单，和客户产品订单页面同一份读法；includeArchived 不给是不含归档的，ids 给了只读这几个产品 */

@@ -8,7 +8,7 @@ export type RelatedOf = {
 };
 
 /** 装配填进插槽 related 的：详情、排产、订料按需读的关联单据，和算订单“下一步”的函数 */
-export type OverviewForApp = {
+export type OverviewWebForApp = {
   related: {
     /** 这类记录有没有关联单据可读 */
     supports(entity: string): entity is keyof RelatedOf;

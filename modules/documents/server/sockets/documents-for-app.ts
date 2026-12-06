@@ -1,5 +1,5 @@
 /**
- * 插座 documentsForApp：单据导出交给装配的（服务端；页面那边的同名插座在 web/sockets/）。导出的地址、启动前查字体、
+ * 插座 documentsForApp：单据导出交给装配的（服务端；页面那边的叫 documentsWebForApp，在 web/sockets/）。导出的地址、启动前查字体、
  * 每日清理过期的导出文件内容。实现（server/index.ts）标注这个类型；验收测试在 modules/documents/tests/sockets/。
  */
 import type { RequestAuth, Store, route } from '../../../core/server/index.js';

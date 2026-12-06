@@ -9,7 +9,7 @@ import { AppError, notFound, route, refuse } from '../../modules/core/server/ind
 import { apiErrorHandler } from '../../server/http-errors.js';
 import { call } from '../../modules/core/web/index.js';
 import { signedOutMessage } from '../../modules/core/shared/index.js';
-import type { accountsForApp } from '../../modules/accounts/web/index.js';
+import type { accountsWebForApp } from '../../modules/accounts/web/index.js';
 import { json, signedIn, stubBrowser } from '../support/browser-fixture.js';
 import { listen } from '../support/http-fixture.js';
 
@@ -240,7 +240,7 @@ typeOnly(async () => {
 });
 
 // 登录页的固定动作按接口表核对各自的正文。
-const typeOnlyAccountActions = (_check: (actions: typeof accountsForApp) => unknown) => undefined;
+const typeOnlyAccountActions = (_check: (actions: typeof accountsWebForApp) => unknown) => undefined;
 typeOnlyAccountActions(async (actions) => {
   await actions.login('csrf', { name: '虚构', password: 'x', keepSignedIn: true });
   // @ts-expect-error 登录正文字段名写错

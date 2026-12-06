@@ -29,7 +29,7 @@ import { assistantFixture, toolsOf } from '../support/assistant-fixture.js';
 import { listen, testProblems } from '../support/http-fixture.js';
 import { InboxService } from '../../modules/inbox/server/index.js';
 import { ImportManager } from '../../modules/import/server/index.js';
-import { BotSettings } from '../../modules/inbox/server/index.js';
+import { BotSettings } from '../../modules/inbox/tests/inbox-support-fixture.js';
 import { imageFixture } from '../support/import-fixtures.js';
 import { createOrderWorkflowFixture } from '../support/assistant-workflow-fixture.js';
 import { readAs } from '../support/read-result.js';

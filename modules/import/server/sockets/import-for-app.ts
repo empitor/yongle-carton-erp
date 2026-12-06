@@ -1,5 +1,5 @@
 /**
- * 插座 importForApp：识别导入交给装配的（服务端；页面那边的同名插座在 web/sockets/）。建识别导入总入口、正式导入、到货识别，
+ * 插座 importForApp：识别导入交给装配的（服务端；页面那边的叫 importWebForApp，在 web/sockets/）。建识别导入总入口、正式导入、到货识别，
  * AI 导入和送货单原件的地址，收件箱要的导入记录读法。建出来的几样装配原样交给数据管理、收件箱和助手。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/import/tests/sockets/。
  *

@@ -1,5 +1,5 @@
 /**
- * 插座 accountsForApp：账号交给装配的（服务端；页面那边的同名插座在 web/sockets/）。装配和维护命令行打开账号库建登录管理，
+ * 插座 accountsForApp：账号交给装配的（服务端；页面那边的叫 accountsWebForApp，在 web/sockets/）。装配和维护命令行打开账号库建登录管理，
  * 挂 /api/auth、请求关卡和各模块地址认人都用它；助手查登录记录经这里读。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/accounts/tests/sockets/。
  *

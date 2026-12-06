@@ -26,7 +26,7 @@ export type ShareReply =
  * 装配用的：插槽 aiFiles（今日页、导航角标的待处理识别文件）、workspaceFiles（数据管理归档、恢复、删除识别文件），
  * 和安卓 App 分享进来的文件
  */
-export type ImportForApp = {
+export type ImportWebForApp = {
   aiFiles: {
     /** 还要人处理的识别文件 */
     open(): Promise<ImportsApi['GET /ai/imports']['response']['workspaces']>;

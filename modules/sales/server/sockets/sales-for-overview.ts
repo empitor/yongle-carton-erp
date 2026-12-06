@@ -1,6 +1,6 @@
 /**
  * 插座 salesForOverview（服务端）：客户产品订单交给业务总览服务端的：订单关联记录里的唛头，经营概况按订单列表的筛选读地址参数。
- * 前端同名插座在 web/sockets/，两边各管各的。实现（server/index.ts）标注这个类型；验收测试在 modules/sales/tests/sockets/。
+ * 前端的叫 salesWebForOverview，在 web/sockets/，两边各管各的。实现（server/index.ts）标注这个类型；验收测试在 modules/sales/tests/sockets/。
  */
 import type { Store } from '../../../core/server/index.js';
 import type { ProductMark } from '../../shared/mark-api.js';

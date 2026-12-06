@@ -1,73 +1,34 @@
-// 插座 salesForOverview 的验收测试（插座在 modules/sales/web/sockets/sales-for-overview.ts）：只经 modules/sales/web/index.ts 拿插座值。
-// 业务总览用的订单件：地址里的筛选、待确认的订单、改状态、“下一步”开哪个窗口、状态颜色、唛头卡片。替身 fetch，虚构数据。
+// 插座 salesForOverview（服务端，插座在 modules/sales/server/sockets/sales-for-overview.ts）：订单关联记录里的唛头，
+// 经营概况读地址参数。前端 salesWebForOverview 的验收在 sales-web-for-overview.test.ts。
+// 重写客户产品订单时靠这些测试判断插座有没有接对。全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createElement as h } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { z } from 'zod';
-import { json, signedIn, stubBrowser } from '../../../../tests/support/browser-fixture.js';
-import { salesForOverview } from '../../web/index.js';
+import { salesForOverview } from '../../server/index.js';
+import { actor } from '../../../../tests/support/actor-fixture.js';
+import { businessBase } from '../../../../tests/support/business-base-fixture.js';
 
-test('地址里的订单筛选：认得的客户、日期带上，手改的乱值当没筛选', () => {
-  const f = salesForOverview.readListFilters('#orders?customerId=12&range=custom&start=2026-01-01&end=2026-01-31');
-  assert.deepEqual({ ...f }, { ...f, preset: 'custom', start: '2026-01-01', end: '2026-01-31', customerId: '12' });
-  const loose = salesForOverview.readListFilters('#orders?customerId=abc');
-  assert.equal(loose.customerId, '');
-  assert.equal(loose.preset, 'all');
-});
-
-test('待确认的订单：按交期排的前几张，带条数', async () => {
-  const browser = stubBrowser((url) =>
-    url.endsWith('/api/auth/state') ? signedIn() : json(200, { rows: [], filteredRecords: 0, metrics: null }),
-  );
+test('productMarks：这几个产品下挂的唛头（去重、按编号排），空的不读', () => {
+  const base = businessBase(actor);
   try {
-    const result = await salesForOverview.loadPendingConfirm(5);
-    assert.deepEqual(result.rows, []);
-    const url = new URL(browser.calls.filter((c) => !c.url.endsWith('/api/auth/state'))[0].url, 'http://虚构');
-    assert.equal(url.pathname, '/api/orders');
-    assert.deepEqual(Object.fromEntries(url.searchParams), { withMetrics: '1', status: '待确认', page: '1', pageSize: '5', sort: 'due' });
+    const box = base.product({ name: '虚构唛头纸箱甲' });
+    const other = base.product({ name: '虚构唛头纸箱乙' });
+    const at = '2026-10-01T00:00:00.000Z';
+    base.store.db.prepare('INSERT INTO mark_files(sha256,size,mime,file_name,content) VALUES(?,?,?,?,?)')
+      .run('a'.repeat(64), 4, 'application/pdf', '虚构唛头.pdf', new Uint8Array([37, 80, 68, 70]));
+    const add = base.store.db.prepare(`INSERT INTO product_marks(product_id,file_sha256,page,title,source_kind,source_ref,created_by,created_at,updated_at,version)
+      VALUES(?,?,1,?,'manual',NULL,?,?,?,1)`);
+    add.run(box.id, 'a'.repeat(64), '虚构正面', actor.id, at, at);
+    add.run(other.id, 'a'.repeat(64), '虚构侧面', actor.id, at, at);
+    const marks = salesForOverview.productMarks(base.store, [box.id, box.id]);
+    assert.deepEqual(marks.map((m) => [m.productId, m.title, m.fileName]), [[box.id, '虚构正面', '虚构唛头.pdf']]);
+    assert.equal(salesForOverview.productMarks(base.store, [other.id, box.id]).length, 2);
+    assert.deepEqual(salesForOverview.productMarks(base.store, []), []);
   } finally {
-    browser.restore();
+    base.store.close();
   }
 });
 
-test('改订单状态：POST /api/orders/<编号>/<动作> 带读到时的版本号，取消带原因', async () => {
-  const browser = stubBrowser((url) => (url.endsWith('/api/auth/state') ? signedIn() : json(200, { id: 4, status: '已取消' })));
-  try {
-    await salesForOverview.changeOrderStatus({ id: 4, version: 9 }, 'cancel', '虚构原因');
-    const sent = browser.calls.find((c) => c.url.endsWith('/api/orders/4/cancel'));
-    assert.ok(sent);
-    assert.equal(sent.init?.method, 'POST');
-    const body = z
-      .object({ expectedVersion: z.number(), reason: z.string(), requestId: z.string() })
-      .parse(JSON.parse(String(sent.init?.body)));
-    assert.equal(body.expectedVersion, 9);
-    assert.equal(body.reason, '虚构原因');
-    assert.ok(body.requestId);
-  } finally {
-    browser.restore();
-  }
-});
-
-test('订单“下一步”开哪个窗口：送货、排产、采购、完工各开各的，不认识的回 null', () => {
-  assert.deepEqual(salesForOverview.orderStepDialog(3, { kind: 'delivery' }), { type: 'delivery', orderIds: [3] });
-  assert.deepEqual(salesForOverview.orderStepDialog(3, { kind: 'purchase', params: { products: '5,0,6' } }), {
-    type: 'purchase',
-    orderId: 3,
-    productIds: [5, 6],
-  });
-  assert.deepEqual(salesForOverview.orderStepDialog(3, { kind: 'complete', params: { task: '8' } }), {
-    type: 'flow',
-    mode: 'production',
-    params: { task: '8' },
-  });
-  assert.equal(salesForOverview.orderStepDialog(3, { kind: 'confirm' }), null);
-});
-
-test('订单状态颜色和唛头卡片', () => {
-  assert.equal(salesForOverview.statusTone('已取消'), 'warning');
-  assert.equal(salesForOverview.statusTone('已发完'), 'success');
-  const html = renderToStaticMarkup(h(salesForOverview.MarkCards, { marks: [{ id: 1, page: 1, title: '虚构正唛', fileName: '虚构.pdf' }] }));
-  assert.match(html, /aria-label="查看唛头 虚构正唛"/);
-  assert.doesNotMatch(html, /编辑说明/);
+test('listFields：地址参数原样收成键值，不是对象就报错', () => {
+  assert.deepEqual(salesForOverview.listFields({ customerId: '12', range: 'custom' }), { customerId: '12', range: 'custom' });
+  assert.throws(() => salesForOverview.listFields('customerId=12'));
 });

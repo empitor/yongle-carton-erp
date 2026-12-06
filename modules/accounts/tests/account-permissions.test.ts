@@ -6,7 +6,7 @@ import { canEnterSuperMode, StoredDataError } from '../../core/server/index.js';
 import { accountLevels, financeViewer, superAdminAccount, type AccountLevel } from '../../core/shared/index.js';
 import { canViewFinance } from '../../core/web/index.js';
 import { accountPermissions, levelGrant } from '../server/account-db.js';
-import { accountsForApp } from '../web/index.js';
+import { accountsWebForApp } from '../web/index.js';
 import { grant, pageActor } from '../../../tests/support/actor-fixture.js';
 
 test('能进财务页（financeViewer）、是不是管理员（superAdminAccount）：五种级别建号后读出来的账号各对得上，前端和服务端进模式用的是同一条', () => {
@@ -32,5 +32,5 @@ test('库里和登录状态里的权限名不在名单里：读出时报错，�
   assert.throws(() => accountPermissions('admin', '["business:eidt"]'), StoredDataError);
   assert.deepEqual(accountPermissions('admin', '["business:edit"]'), ['business:edit']);
   const state = { configured: true, csrf: 'fictional', actor: { id: 'u', name: '虚构', permissions: ['business:eidt'] } };
-  assert.equal(accountsForApp.session.parse(state), null);
+  assert.equal(accountsWebForApp.session.parse(state), null);
 });

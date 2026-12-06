@@ -7,13 +7,12 @@ import { pageProblemRouter, proxyIngress, registries, requirePermission, require
 import { systemForApp } from '../modules/system/server/index.js';
 import { operationsRouter } from '../modules/operations/server/index.js';
 import { overviewForApp } from '../modules/overview/server/index.js';
-import { installRequestGuards } from './http-guards.js';
+import { installRequestGuards, type Auth } from './http-guards.js';
 import { apiErrorHandler } from './http-errors.js';
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { aiForApp } from '../modules/ai/server/index.js';
 import { importForApp } from '../modules/import/server/index.js';
-import type { accountsForApp } from '../modules/accounts/server/index.js';
 import type { PromptModuleId } from '../modules/ai/shared/index.js';
 import { inboxForApp } from '../modules/inbox/server/index.js';
 import { flowRouter } from '../modules/flow/server/index.js';
@@ -26,8 +25,6 @@ import { APP_VERSION, type DiagnosticsApi } from '../modules/core/shared/index.j
 import '../modules/system/shared/index.js';
 import { SERVICE_APP_NAME } from './local-service.js';
 
-/** 登录管理（账号模块打开的） */
-type Auth = ReturnType<(typeof accountsForApp)['open']>;
 /** 一个提示词模块的管理器（AI 接入打开的） */
 type PromptManager = ReturnType<(typeof aiForApp)['prompts']['openAll']>[PromptModuleId];
 

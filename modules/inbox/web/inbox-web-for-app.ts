@@ -4,9 +4,9 @@ import { beijingTime } from '../../core/web/index';
 import { inboxChannelLabels } from '../shared/index';
 import ChannelSettings from './ChannelSettings';
 import { readInbox, readOrderSources } from './inbox-api';
-import type { InboxForApp } from './sockets/inbox-for-app';
+import type { InboxWebForApp } from './sockets/inbox-web-for-app';
 
-export const inboxForApp: InboxForApp = {
+export const inboxWebForApp: InboxWebForApp = {
   ChannelSettings,
   inbox: {
     async pending(limit) {

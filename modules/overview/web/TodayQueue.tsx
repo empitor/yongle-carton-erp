@@ -10,7 +10,7 @@ import { operationsParts } from '../../operations/web/index';
 import TodaySide from './TodaySide';
 import TodayRow from './TodayRow';
 import { todayGroups, TODAY_SHOWN, type TodayRowData } from './today-groups';
-import { salesForOverview } from '../../sales/web/index';
+import { salesWebForOverview } from '../../sales/web/index';
 import { flowDocuments } from '../../flow/web/index';
 import { useTodayData } from './useTodayData';
 
@@ -70,7 +70,7 @@ function ConfirmOrderDialog({ order, close }: { order: Order; close: () => void 
       note="确认后才能安排生产和送货。"
       onConfirm={() =>
         void confirm.run(async () => {
-          await salesForOverview.changeOrderStatus(order, 'confirm');
+          await salesWebForOverview.changeOrderStatus(order, 'confirm');
           notify('订单 ' + order.number + ' 已确认。');
           close();
           emit('erp-business-changed');
@@ -123,7 +123,7 @@ function useTodayActions(canEdit: boolean, reload: () => void) {
    */
   const openStep = (orderId: number, step: { kind: NextStep['kind']; params?: Record<string, string> }) => {
     setActionError('');
-    const next = salesForOverview.orderStepDialog(orderId, step);
+    const next = salesWebForOverview.orderStepDialog(orderId, step);
     if (next) setDialog(next);
     else location.hash = pageHref('orders', { order: orderId });
   };

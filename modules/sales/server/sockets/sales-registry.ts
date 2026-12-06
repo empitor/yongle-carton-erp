@@ -5,8 +5,11 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor, Store } from '../../../core/server/index.js';
-import type { TakenSnapshot } from '../../../lifecycle/server/index.js';
+import type { lifecycleForSales } from '../../../lifecycle/server/index.js';
 import type { Customer, Order, OrderInput, Product, TrackedOrder } from '../../shared/index.js';
+
+/** 改订单前拍过快照的凭证（删除归档 lifecycleForSales.takeSnapshot 交出的） */
+type TakenSnapshot = ReturnType<(typeof lifecycleForSales)['takeSnapshot']>;
 
 /** 改订单前单据流转给的核对：订单要改成 next，不许改的直接报错 */
 export type OrderEditCheck = (next: Pick<OrderInput, 'customerId' | 'status' | 'lines'>) => void;

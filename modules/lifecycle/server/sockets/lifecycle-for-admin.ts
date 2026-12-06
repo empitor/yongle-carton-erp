@@ -5,11 +5,12 @@
 import type { Actor, Store } from '../../../core/server/index.js';
 import type { ArchiveResult } from '../../../core/shared/index.js';
 import type { DeletionImpactRow } from '../../shared/index.js';
-import type { BusinessRecordOf, RecordEntity } from '../../shared/record-types.js';
+import type { RecordEntity } from '../../shared/record-types.js';
+import type { BusinessRecordReads } from './business-record-reads.js';
 
 export type LifecycleForAdmin = {
-  /** 按类型读客户、产品、订单、供应商、采购单、库存品：给了编号只读这几条（空的不读），不给读全部；没登记读法就报错 */
-  businessRecords: <E extends RecordEntity>(store: Store, entity: E, ids?: readonly number[], includeArchived?: boolean) => BusinessRecordOf[E][];
+  /** 按类型读客户、产品、订单、供应商、采购单、库存品（形状见 business-record-reads.ts） */
+  businessRecords: BusinessRecordReads;
   /**
    * 批量归档、恢复这类档案（raw 是动作、确认和各条的编号版本），和页面档案批量归档同一份规则：
    * 归档前要的拦截没登记齐就整批报错，每条按登记的拦截查

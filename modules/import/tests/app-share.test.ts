@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAppShare } from '../web/app-share.js';
-import type { ShareReply } from '../web/sockets/import-for-app.js';
+import type { ShareReply } from '../web/sockets/import-web-for-app.js';
 import { MAX_FILE_BYTES, NOT_READY, TOO_LARGE, type UploadReport } from '../web/useUploadQueue.js';
 import type { NoticeTone } from '../../core/web/index.js';
 

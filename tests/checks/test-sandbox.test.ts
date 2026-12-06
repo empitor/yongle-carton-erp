@@ -11,7 +11,7 @@ import {
   defaultProblemLogPath,
 } from '../../modules/core/server/index.js';
 import { accountsForApp } from '../../modules/accounts/server/index.js';
-import { aiForApp, defaultAiSettingsPath } from '../../modules/ai/server/index.js';
+import { aiForApp } from '../../modules/ai/server/index.js';
 import { assistantForApp } from '../../modules/assistant/server/index.js';
 import { importForApp } from '../../modules/import/server/index.js';
 import { inboxForApp } from '../../modules/inbox/server/index.js';
@@ -30,7 +30,7 @@ test('业务库、备份、配置目录、本机数据目录和各个配置库�
     账号库: accountsForApp.defaultPath(),
     出错记录库: defaultProblemLogPath(),
     运行日志: systemForApp.runLog.defaultPath(),
-    AI设置库: defaultAiSettingsPath(),
+    AI设置库: aiForApp.settings.defaultPath(),
     提示词库: aiForApp.prompts.defaultDirectory(),
     助手工具设置库: assistantForApp.toolSettingsPath(),
     识别工作区: importForApp.defaultDirectory(),

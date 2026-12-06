@@ -8,7 +8,7 @@ type LoginBody<P extends 'setup' | 'login' | 'apply' | 'forgot'> = AccountApi[`P
  * 登录页、账号菜单和启动装配用的账号请求。还没登录的几个带登录页拿到的页面凭证 csrf；
  * 没办成的抛错，原因给人看
  */
-export type AccountsForApp = {
+export type AccountsWebForApp = {
   /** 建第一个管理员 */
   setup(csrf: string, body: LoginBody<'setup'>): Promise<void>;
   login(csrf: string, body: LoginBody<'login'>): Promise<void>;
