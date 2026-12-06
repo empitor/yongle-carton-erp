@@ -12,7 +12,7 @@ import { businessBase } from '../support/business-base-fixture.js';
 import { buildDashboard } from '../../modules/overview/tests/overview-reads-fixture.js';
 import { toolsOf } from '../support/assistant-fixture.js';
 import { documentCorrections } from '../../modules/flow/server/index.js';
-import { DataManagementService } from '../../modules/admin/server/index.js';
+import { DataManagementService } from '../../modules/admin/tests/admin-services-fixture.js';
 import { flowInput, arrivalCorrectionExtraSchema, correctionResultSchema } from '../../modules/flow/shared/index.js';
 import { matchesPurchase, type PurchaseView } from '../../modules/operations/shared/index.js';
 import { startHttp } from '../support/http-fixture.js';

@@ -28,6 +28,9 @@ function ctxOf(ai: AiSettingsManager): ToolContext {
       get inbox() {
         return untouched('ctx.services.inbox');
       },
+      get recordContext() {
+        return untouched('ctx.services.recordContext');
+      },
     },
     get store() {
       return untouched('ctx.store');

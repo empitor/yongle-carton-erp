@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z, ZodError } from 'zod';
 import { localAdministratorActor } from '../../modules/core/server/index.js';
-import { DataManagementService } from '../../modules/admin/server/index.js';
+import { DataManagementService } from '../../modules/admin/tests/admin-services-fixture.js';
 import { userError } from '../../modules/core/shared/index.js';
 import { errorMessage } from '../../modules/core/shared/index.js';
 import { superActor } from './actor-fixture.js';

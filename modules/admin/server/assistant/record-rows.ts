@@ -1,22 +1,20 @@
-// 只管：按业务模块读记录——取列表 recordRows、按编号取一条 recordRow、记录在页面上的链接 recordLink（页面报的记录种类和助手模块的换算在 page-record.ts）。
-// 模块名单、中文名和全站记录种类的对照在 modules/assistant/shared/assistant-modules.ts；档案、库存品和单据走数据管理的记录读口，
-// 单据补好关联的名称，这里再补助手筛选用的归档标记、关联客户。
-import { sales } from '../../../sales/server/index.js';
+// 只管：按记录模块读记录（助手的 records.* 用）——取列表 recordRows、按编号取一条 recordRow、记录在页面上的链接 recordLink。
+// 模块名单、中文名和全站记录种类的对照在 modules/admin/shared/record-modules.ts；档案、库存品和单据走数据管理的记录读口
+// （ManagedRecords），单据补好关联的名称，这里再补筛选用的归档标记、关联客户。别的模块的读法经它们交给数据管理的插座取。
 import { z } from 'zod';
-import type { Actor } from '../../../core/server/index.js';
-import { flowDocHref, type FlowKind } from '../../../flow/shared/index.js';
-import { pageHref } from '../../../core/shared/index.js';
-import type { FlowDocView } from '../../../flow/shared/index.js';
-import type { StockItemView } from '../../../operations/shared/index.js';
-import { flowEntityPrefix } from '../../../operations/shared/index.js';
-import { assistantModules, stockKindOf, type AssistantModule } from '../../shared/index.js';
-import { DataManagementService } from '../../../admin/server/index.js';
-import { operationsForAssistant, operationsReads } from '../../../operations/server/index.js';
-import type { ToolContext } from './context.js';
+import type { Actor, Store } from '../../../core/server/index.js';
 import { requireSignedIn } from '../../../core/server/index.js';
+import { pageHref } from '../../../core/shared/index.js';
+import { flowDocHref, type FlowDocView, type FlowKind } from '../../../flow/shared/index.js';
+import { flowEntityPrefix, type StockItemView } from '../../../operations/shared/index.js';
+import { salesForAdmin } from '../../../sales/server/index.js';
+import { operationsForAdmin } from '../../../operations/server/index.js';
+import { flowForAdmin } from '../../../flow/server/index.js';
+import { recordModules, stockKindOf, type RecordModule } from '../../shared/record-modules.js';
+import { DataManagementService } from '../data-management-service.js';
 
-export type Module = AssistantModule;
-export const moduleSchema = z.enum(assistantModules);
+export type Module = RecordModule;
+export const moduleSchema = z.enum(recordModules);
 
 /** 档案、订单、采购单这几个模块（直接是删除归档按类型读的记录） */
 type BusinessModule = 'customers' | 'products' | 'orders' | 'suppliers' | 'purchases';
@@ -27,24 +25,25 @@ type InventoryModule = 'raw_inventory' | 'finished_inventory';
 const ids = (list: unknown[]) => [...new Set(list.map(Number).filter((n) => Number.isSafeInteger(n) && n > 0))];
 
 /** 档案、订单、采购单：按模块读记录的那一份，补上归档标记（一次批量取） */
-function businessRows<E extends BusinessModule>(ctx: ToolContext, entity: E, archived: boolean, only?: readonly number[]) {
-  const archivedIds = ctx.store.archivedIds(entity);
-  return new DataManagementService(ctx.store).records.entities(entity, archived, only)
+function businessRows<E extends BusinessModule>(store: Store, entity: E, archived: boolean, only?: readonly number[]) {
+  const archivedIds = store.archivedIds(entity);
+  return new DataManagementService(store).records.entities(entity, archived, only)
     .map((r) => ({ ...r, archived: archivedIds.has(r.id) }));
 }
 /** 原材料、成品库存：库存品按种类分开 */
-function inventoryRows(ctx: ToolContext, module: InventoryModule, archived: boolean, only?: readonly number[]): StockItemView[] {
-  return ctx.ops.views.items(archived, only).filter((i) => i.kind === stockKindOf(module));
+function inventoryRows(store: Store, module: InventoryModule, archived: boolean, only?: readonly number[]): StockItemView[] {
+  return operationsForAdmin.stock(store).items(archived, only).filter((i) => i.kind === stockKindOf(module));
 }
 /** 流水：补上产品、客户、供应商编号（筛选用）；库存品、订单、采购明细、来源单据只读流水用到的那几条 */
-function movementRows(ctx: ToolContext, movements = ctx.ops.views.movements()) {
-  const items = new Map(ctx.ops.items(true, ids(movements.map((r) => r.item_id))).map((i) => [i.id, i]));
-  const orders = new Map(sales(ctx.store).ordersByIds(ids(movements.map((r) => r.customer_order_id)), true).map((o) => [o.id, o]));
-  const lineSuppliers = operationsReads.suppliersOfPurchaseLines(ctx.store.db, ids(movements.map((r) => r.purchase_line_id)));
+function movementRows(store: Store, movements = operationsForAdmin.stock(store).movements()) {
+  const items = new Map(operationsForAdmin.stock(store).items(true, ids(movements.map((r) => r.item_id))).map((i) => [i.id, i]));
+  const orders = new Map(salesForAdmin.orders(store).ordersByIds(ids(movements.map((r) => r.customer_order_id)), true).map((o) => [o.id, o]));
+  const lineSuppliers = operationsForAdmin.suppliersOfPurchaseLines(store, ids(movements.map((r) => r.purchase_line_id)));
   const fromFlowDocument = (r: (typeof movements)[number]) => String(r.source_kind).startsWith(flowEntityPrefix); // 流水的单据来源是 flow_<种类>
   const documentIds = ids(movements.filter(fromFlowDocument).map((r) => r.source_id));
   const documents = new Map(
-    ctx.flow
+    flowForAdmin
+      .documents(store)
       .list(undefined, true, undefined, documentIds)
       .map((d) => [d.id, { customerId: d.kind === 'delivery' ? d.customerId : undefined, supplierId: d.kind === 'arrival' ? d.supplierId : undefined }]),
   );
@@ -59,12 +58,12 @@ function movementRows(ctx: ToolContext, movements = ctx.ops.views.movements()) {
   });
 }
 /** 一笔流水：按它的库存品和日期圈出那几笔（采购库存的 movementScope），不读全部流水 */
-function movementRow(ctx: ToolContext, id: string) {
-  const scope = operationsForAssistant.movementScope(ctx.store, id);
-  return scope ? movementRows(ctx, ctx.ops.views.movements(scope)).find((r) => r.id === id) : undefined;
+function movementRow(store: Store, id: string) {
+  const scope = operationsForAdmin.movementScope(store, id);
+  return scope ? movementRows(store, operationsForAdmin.stock(store).movements(scope)).find((r) => r.id === id) : undefined;
 }
 /** 到货记录给助手看的样子（rows 和 row 共用）。 */
-function arrivalRows(records: ReturnType<ToolContext['flow']['arrivalRecords']>) {
+function arrivalRows(records: ReturnType<ReturnType<typeof flowForAdmin.documents>['arrivalRecords']>) {
   return records.map((r) => ({
     ...r.document,
     ...r,
@@ -87,11 +86,11 @@ const customerOf = (d: FlowDocView) => (d.kind === 'delivery' ? d.customerId : u
  * 生产任务、完工、送货、到货单：按模块读记录的那一份（补好了产品、客户、供应商名），再补上关联的客户编号
  * （送货单的客户、挂的订单的客户，按客户筛选用）。按单据里出现的编号批量读，不全量加载后再找。
  */
-function flowRows<K extends FlowKind>(ctx: ToolContext, kind: K, archived: boolean, only?: readonly number[]) {
-  const docs = new DataManagementService(ctx.store).records.documents(kind, archived, only);
+function flowRows<K extends FlowKind>(store: Store, kind: K, archived: boolean, only?: readonly number[]) {
+  const docs = new DataManagementService(store).records.documents(kind, archived, only);
   const taskIds = ids(docs.map(taskOf));
-  const tasks = new Map(ctx.flow.list('task', true, undefined, taskIds).map((t) => [t.id, t.orderIds]));
-  const orders = new Map(sales(ctx.store).ordersByIds(ids(docs.flatMap((d) => [...orderIdsOf(d, tasks)])), true).map((o) => [o.id, o.customerId]));
+  const tasks = new Map(flowForAdmin.documents(store).list('task', true, undefined, taskIds).map((t) => [t.id, t.orderIds]));
+  const orders = new Map(salesForAdmin.orders(store).ordersByIds(ids(docs.flatMap((d) => [...orderIdsOf(d, tasks)])), true).map((o) => [o.id, o.customerId]));
   return docs.map((d) => ({
     ...d,
     customerIds: [...new Set([customerOf(d), ...orderIdsOf(d, tasks).map((id) => orders.get(id))].filter(Boolean))],
@@ -118,39 +117,39 @@ export type ModuleRecord = ModuleRecords[Module];
 /** 记录的版本号（流水没有版本） */
 export const recordVersion = (r: ModuleRecord) => ('version' in r ? r.version : undefined);
 
-export function recordRows<M extends Module>(ctx: ToolContext, module: M, actor: Actor, archived?: boolean): ModuleRows[M];
-export function recordRows(ctx: ToolContext, module: Module, actor: Actor, archived = false): ModuleRows[Module] {
+export function recordRows<M extends Module>(store: Store, module: M, actor: Actor, archived?: boolean): ModuleRows[M];
+export function recordRows(store: Store, module: Module, actor: Actor, archived = false): ModuleRows[Module] {
   requireSignedIn(actor);
-  if (isBusinessModule(module)) return businessRowsOf(ctx, module, archived);
+  if (isBusinessModule(module)) return businessRowsOf(store, module, archived);
   switch (module) {
     case 'raw_inventory':
     case 'finished_inventory':
-      return inventoryRows(ctx, module, archived);
+      return inventoryRows(store, module, archived);
     case 'arrivals':
-      return arrivalRows(ctx.flow.arrivalRecords());
+      return arrivalRows(flowForAdmin.documents(store).arrivalRecords());
     case 'production_tasks':
-      return flowRows(ctx, 'task', archived);
+      return flowRows(store, 'task', archived);
     case 'production_records':
-      return flowRows(ctx, 'production', archived);
+      return flowRows(store, 'production', archived);
     case 'deliveries':
-      return flowRows(ctx, 'delivery', archived);
+      return flowRows(store, 'delivery', archived);
     case 'movements':
-      return movementRows(ctx);
+      return movementRows(store);
   }
 }
 /** 档案、订单、采购单按模块分开取（每个模块各自的记录类型） */
-function businessRowsOf(ctx: ToolContext, module: BusinessModule, archived: boolean, only?: readonly number[]): ModuleRows[BusinessModule] {
+function businessRowsOf(store: Store, module: BusinessModule, archived: boolean, only?: readonly number[]): ModuleRows[BusinessModule] {
   switch (module) {
     case 'customers':
-      return businessRows(ctx, module, archived, only);
+      return businessRows(store, module, archived, only);
     case 'products':
-      return businessRows(ctx, module, archived, only);
+      return businessRows(store, module, archived, only);
     case 'orders':
-      return businessRows(ctx, module, archived, only);
+      return businessRows(store, module, archived, only);
     case 'suppliers':
-      return businessRows(ctx, module, archived, only);
+      return businessRows(store, module, archived, only);
     case 'purchases':
-      return businessRows(ctx, module, archived, only);
+      return businessRows(store, module, archived, only);
   }
 }
 /** 单据的编号是正整数；流水是 UUID */
@@ -162,46 +161,46 @@ function numericId(id: number | string) {
  * 按主键取一条，结构和 rows() 里那条完全一样。档案、库存品、单据都按编号直接查，流水按它的库存品和日期圈出来，
  * 都不全量加载后再 find。
  */
-export function recordRow<M extends Module>(ctx: ToolContext, module: M, actor: Actor, archived: boolean, id: number | string): ModuleRecords[M] | undefined;
-export function recordRow(ctx: ToolContext, module: Module, actor: Actor, archived: boolean, id: number | string): ModuleRecord | undefined {
-  return recordRowsByIds(ctx, module, actor, archived, [id])[0];
+export function recordRow<M extends Module>(store: Store, module: M, actor: Actor, archived: boolean, id: number | string): ModuleRecords[M] | undefined;
+export function recordRow(store: Store, module: Module, actor: Actor, archived: boolean, id: number | string): ModuleRecord | undefined {
+  return recordRowsByIds(store, module, actor, archived, [id])[0];
 }
 /**
  * 按主键取几条，和给的编号一一对应（没有的是 undefined），每条和 rows() 里那条完全一样。档案、库存品、单据按编号一次批量读；
  * 流水的编号是 UUID，按它的库存品和日期逐条圈出来。
  */
-export function recordRowsByIds<M extends Module>(ctx: ToolContext, module: M, actor: Actor, archived: boolean, wanted: readonly (number | string)[]): (ModuleRecords[M] | undefined)[];
-export function recordRowsByIds(ctx: ToolContext, module: Module, actor: Actor, archived: boolean, wanted: readonly (number | string)[]): (ModuleRecord | undefined)[] {
+export function recordRowsByIds<M extends Module>(store: Store, module: M, actor: Actor, archived: boolean, wanted: readonly (number | string)[]): (ModuleRecords[M] | undefined)[];
+export function recordRowsByIds(store: Store, module: Module, actor: Actor, archived: boolean, wanted: readonly (number | string)[]): (ModuleRecord | undefined)[] {
   requireSignedIn(actor);
-  if (module === 'movements') return wanted.map((id) => movementRow(ctx, String(id)));
+  if (module === 'movements') return wanted.map((id) => movementRow(store, String(id)));
   const numbers = [...new Set(wanted.map(numericId).filter((n) => n !== null))];
   const found = new Map<number, ModuleRecord>();
-  for (const row of numbers.length ? numberedRows(ctx, module, archived, numbers) : []) if (!found.has(Number(row.id))) found.set(Number(row.id), row);
+  for (const row of numbers.length ? numberedRows(store, module, archived, numbers) : []) if (!found.has(Number(row.id))) found.set(Number(row.id), row);
   return wanted.map((id) => {
     const n = numericId(id);
     return n === null ? undefined : found.get(n);
   });
 }
 /** 按编号批量读（编号都是正整数），顺序不管、调用方按编号对上 */
-function numberedRows(ctx: ToolContext, module: Exclude<Module, 'movements'>, archived: boolean, only: readonly number[]): readonly ModuleRecord[] {
+function numberedRows(store: Store, module: Exclude<Module, 'movements'>, archived: boolean, only: readonly number[]): readonly ModuleRecord[] {
   // 到货：按到货单编号。到货记录里没有已归档的到货单，要读已归档的（比如恢复）按单据读
   if (module === 'arrivals') {
-    const rows = arrivalRows(ctx.flow.arrivalRecords({}, { flowIds: only })),
+    const rows = arrivalRows(flowForAdmin.documents(store).arrivalRecords({}, { flowIds: only })),
       listed = new Set(rows.map((r) => r.id)),
       missing = only.filter((n) => !listed.has(n));
-    return archived && missing.length ? [...rows, ...flowRows(ctx, 'arrival', true, missing)] : rows;
+    return archived && missing.length ? [...rows, ...flowRows(store, 'arrival', true, missing)] : rows;
   }
-  if (isBusinessModule(module)) return businessRowsOf(ctx, module, archived, only);
+  if (isBusinessModule(module)) return businessRowsOf(store, module, archived, only);
   switch (module) {
     case 'raw_inventory':
     case 'finished_inventory':
-      return inventoryRows(ctx, module, archived, only);
+      return inventoryRows(store, module, archived, only);
     case 'production_tasks':
-      return flowRows(ctx, 'task', archived, only);
+      return flowRows(store, 'task', archived, only);
     case 'production_records':
-      return flowRows(ctx, 'production', archived, only);
+      return flowRows(store, 'production', archived, only);
     case 'deliveries':
-      return flowRows(ctx, 'delivery', archived, only);
+      return flowRows(store, 'delivery', archived, only);
   }
 }
 /** 记录在页面上的链接要用的几项 */

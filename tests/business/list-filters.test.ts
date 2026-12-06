@@ -20,7 +20,7 @@ import {
 } from '../../modules/operations/shared/index.js';
 import { Pagination, TableRegion } from '../../modules/core/web/index.js';
 import { toolsOf } from '../support/assistant-fixture.js';
-import { stockIdsOfParty } from '../../modules/operations/server/index.js';
+import { operationsForAdmin } from '../../modules/operations/server/index.js';
 import { OperationsService } from '../../modules/operations/server/index.js';
 import { archiveMarks, auditRows } from '../../modules/core/tests/core-support-fixture.js';
 import { movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
@@ -338,9 +338,9 @@ test('HTTP 分页：统计按完整筛选结果，不带页码的调用方仍拿
 test('从供应商采购过的原材料、客户产品的成品库存', (t) => {
   const f = fixture();
   t.after(() => f.store.close());
-  assert.deepEqual([...(stockIdsOfParty(f.store, { customerId: f.b.id }) ?? [])], [f.finishedB.id]);
-  assert.deepEqual([...(stockIdsOfParty(f.store, { supplierId: f.s1.id }) ?? [])], [f.board1.id]);
-  assert.equal(stockIdsOfParty(f.store, {}), null, '没有筛选条件时不过滤');
+  assert.deepEqual([...(operationsForAdmin.stockIdsOfParty(f.store, { customerId: f.b.id }) ?? [])], [f.finishedB.id]);
+  assert.deepEqual([...(operationsForAdmin.stockIdsOfParty(f.store, { supplierId: f.s1.id }) ?? [])], [f.board1.id]);
+  assert.equal(operationsForAdmin.stockIdsOfParty(f.store, {}), null, '没有筛选条件时不过滤');
 });
 
 test('产品、库存列表接口按客户和供应商筛', async () => {

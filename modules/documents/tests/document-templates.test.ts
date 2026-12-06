@@ -17,7 +17,7 @@ import { workbenchFixture } from '../../../tests/support/flow-fixture.js';
 import { toolsOf } from '../../../tests/support/assistant-fixture.js';
 import { DocumentTemplateSettings } from '../server/settings.js';
 import { BusinessDocuments } from '../server/service.js';
-import { BusinessReset } from '../../admin/server/index.js';
+import { BusinessReset } from '../../admin/tests/admin-services-fixture.js';
 import '../../import/server/index.js';
 import '../../inbox/server/index.js';
 import '../../flow/server/index.js';

@@ -34,7 +34,7 @@ export const WORKFLOW_DIRECT: Record<string, Direct> = {
   'memory.forget': memory,
   'memory.auto': memory,
   // 只列出识别工作区（归档、恢复、复制、删除出卡片，见 workflow-cards.ts）。在用的每份带写好的状态叫法（和 AI 导入页同一份），
-  // 不带“有没有识别结果”的英文字段，免得模型照字段说成别的词（tools/management.ts）
+  // 不带“有没有识别结果”的英文字段，免得模型照字段说成别的词（数据管理的 modules/admin/server/assistant/management.ts）
   'management.workspaces': {},
   // 不带“交付后标记出库/已订货”的导出：只生成文件给浏览器下载，单据状态不变
   'documents.export': { does: '导出单据文件（单据状态不变）' },

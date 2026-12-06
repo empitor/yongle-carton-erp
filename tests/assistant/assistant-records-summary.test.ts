@@ -1,4 +1,4 @@
-// 助手问合计用的 records.summarize（tools/records-summary.ts）：订单金额和只数的口径、采购单没单价的不猜、
+// 助手问合计用的 records.summarize（数据管理给助手的，modules/admin/server/assistant/records-summary.ts）：订单金额和只数的口径、采购单没单价的不猜、
 // 未到数量按单位分、按每张产出几只算要几张纸。内存库、虚构数据。
 import { z } from 'zod';
 import { test } from 'node:test';

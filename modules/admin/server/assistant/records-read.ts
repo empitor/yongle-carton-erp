@@ -1,7 +1,7 @@
 // 只管：查记录——records.search（含 describe 给参数结构）、records.get，以及 records.summarize 的入口；
 // 筛选在 records-filter.ts，汇总数字和用料张数的计算在 records-summary.ts。
 import { z } from 'zod';
-import type { Actor } from '../../../core/server/index.js';
+import type { Actor, Store } from '../../../core/server/index.js';
 import { isSuperMode } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
 import { superModeDenied } from '../../../core/server/index.js';
@@ -9,13 +9,13 @@ import { customerSchema, productSchema, orderSchema, displayOrderStatuses } from
 import { today } from '../../../core/shared/index.js';
 import { purchaseSchema, stockItemSchema, supplierSchema } from '../../../operations/shared/index.js';
 import { arrivalSchema, taskSchema, productionSchema, deliverySchema } from '../../../flow/shared/index.js';
-import { dataManagementTemplate } from '../../../admin/shared/index.js';
+import { dataManagementTemplate } from '../../shared/index.js';
 import { monthsBefore } from '../../../core/shared/index.js';
-import { stockIdsOfParty } from '../../../operations/server/index.js';
-import { type ToolContext, readTool } from './context.js';
+import { operationsForAdmin } from '../../../operations/server/index.js';
+import { type AdminContext, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
-import { recordKindOf, stockKindOf } from '../../shared/index.js';
-import { moduleSchema, recordRow, recordLink, type Module, type ModuleRecord } from './modules.js';
+import { recordKindOf, stockKindOf } from '../../shared/record-modules.js';
+import { moduleSchema, recordRow, recordLink, type Module, type ModuleRecord } from './record-rows.js';
 import { filterSchema, matchingRows, purchaseStatusLabels, purchaseStatusValue, recordLifecycles, type RecordFilters } from './records-filter.js';
 import { allocateSheets, allocationSchema, summarizeRecords } from './records-summary.js';
 import { toolKit } from '../../../core/server/index.js';
@@ -50,9 +50,9 @@ export const recordReadTools = [
     },
     (ctx, v, who) => {
       const actor = requireSignedIn(who);
-      if (v.allocation) return allocateSheets(ctx, v.allocation);
-      const { f, matched } = matchRecords(ctx, actor, v.module, v.filters);
-      return summarizeRecords(ctx, { module: v.module, offset: 0, limit: PAGE_DEFAULT }, f, matched);
+      if (v.allocation) return allocateSheets(ctx.store, v.allocation);
+      const { f, matched } = matchRecords(ctx.store, actor, v.module, v.filters);
+      return summarizeRecords(ctx.store, { module: v.module, offset: 0, limit: PAGE_DEFAULT }, f, matched);
     },
   ),
   readTool(
@@ -157,20 +157,20 @@ function checkedFilters(module: Module, f: RecordFilters) {
 }
 
 /** 按筛选条件查出这个模块的记录（records.search 分页、records.summarize 汇总共用） */
-function matchRecords(ctx: ToolContext, actor: Actor, module: Module, filters: RecordFilters) {
+function matchRecords(store: Store, actor: Actor, module: Module, filters: RecordFilters) {
   const f = checkedFilters(module, filters);
   const includeArchived = f.archived || (!!f.lifecycle && f.lifecycle !== 'active');
   if (includeArchived && f.lifecycle !== 'archived' && !isSuperMode(actor)) throw allRecordsDenied(actor);
   // 库存品按采购单或所属产品关联到供应商、客户；产品直接按记录上的 customerId 筛
-  const partyIds = stockKindOf(module) ? stockIdsOfParty(ctx.store, f) : null;
-  return { f, matched: matchingRows(ctx, actor, includeArchived, { module, f, partyIds }) };
+  const partyIds = stockKindOf(module) ? operationsForAdmin.stockIdsOfParty(store, f) : null;
+  return { f, matched: matchingRows(store, actor, includeArchived, { module, f, partyIds }) };
 }
 
 /** records.search：describe 给参数结构，其余按筛选条件查记录再分页 */
-function searchRecords(ctx: ToolContext, v: z.output<typeof searchSchema>, who: Actor | null | undefined) {
+function searchRecords(ctx: AdminContext, v: z.output<typeof searchSchema>, who: Actor | null | undefined) {
   const actor = requireSignedIn(who);
   if (v.describe) return describeModule(v.module);
-  const { f, matched } = matchRecords(ctx, actor, v.module, v.filters);
+  const { f, matched } = matchRecords(ctx.store, actor, v.module, v.filters);
   const rows: readonly ModuleRecord[] = matched.rows;
   const results = rows.slice(v.offset, v.offset + v.limit).map((r) => ({ record: r, url: recordLink(v.module, r) }));
   while (JSON.stringify(results).length > RESULT_MAX_CHARS) results.pop();
@@ -184,11 +184,11 @@ function searchRecords(ctx: ToolContext, v: z.output<typeof searchSchema>, who: 
   };
 }
 
-function getRecord(ctx: ToolContext, v: z.output<typeof getSchema>, who: Actor | null | undefined) {
+function getRecord(ctx: AdminContext, v: z.output<typeof getSchema>, who: Actor | null | undefined) {
   const actor = requireSignedIn(who);
   const all = v.lifecycle === 'all' || (!v.lifecycle && isSuperMode(actor));
   if (all && !isSuperMode(actor)) throw allRecordsDenied(actor);
-  const found: ModuleRecord | undefined = recordRow(ctx, v.module, actor, all || v.lifecycle === 'archived', v.id),
+  const found: ModuleRecord | undefined = recordRow(ctx.store, v.module, actor, all || v.lifecycle === 'archived', v.id),
     r = found && (v.lifecycle !== 'archived' || ('archived' in found && found.archived)) ? found : undefined;
   if (!r) throw new AppError('记录不存在或已归档。', 404);
   return { record: r, url: recordLink(v.module, r) };

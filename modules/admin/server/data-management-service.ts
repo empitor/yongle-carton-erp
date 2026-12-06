@@ -18,6 +18,7 @@ import {
   ManagedRecords, isFlowModule, type Listed, type ListPage, type ListQuery, type ManagedModule, type Selected,
 } from './managed-records.js';
 import { ManagedSaves, type Origin } from './managed-save.js';
+import { convertedPatches, convertsDimensions } from './dimension-conversion.js';
 
 registries.operationLabels.register('数据管理', {
   actions: [
@@ -52,6 +53,18 @@ const priorResult = z.object({
 const DELETE_ELSEWHERE = '数据管理命令不办删除，删除请用删除功能（先看会一起处理的记录，再确认删除）。';
 /** 审计挂在哪张表上：单据记 flow_<模块>（和单据流转、删除记的一样，单据的修改历史按它查），别的模块就是表名 */
 const auditEntity = (module: ManagedModule) => (isFlowModule(module) ? flowEntity(module) : module);
+/** 归档、恢复哪几条：编号和看到时的版本 */
+type ArchiveBody = { action: 'archive' | 'restore'; acknowledged: true; items: { id: number; version?: number }[] };
+
+/**
+ * 归档、恢复（单据和档案同一份做法，modules/core/server/records/archive.ts），有一条没办成就 409：
+ * 数据管理命令和助手的归档、恢复（records.propose_lifecycle）共用
+ */
+export function archiveRecords(store: Store, module: ManagedModule, body: ArchiveBody, actor: Actor) {
+  return archivedOrConflict(
+    isFlowModule(module) ? archiveFlowDocuments(new FlowService(store), body, actor) : changeLifecycle(store, module, body, actor),
+  );
+}
 
 export class DataManagementService {
   readonly ops: OperationsService;
@@ -89,6 +102,7 @@ export class DataManagementService {
   /**
    * 执行一条数据管理命令：在一个事务里逐条办（create、applyAction），每条记审计，最后存防重放回执。
    * 同一请求编号再来原样返回。删除不在这里（命令结构里没有 delete），页面和助手都走删除引擎的 /deletions/execute。
+   * 改产品、库存品的尺寸单位先按原单位换算长宽高（dimension-conversion.ts；换算不了就拒绝，不算办失败）。
    */
   execute(
     raw: unknown,
@@ -112,7 +126,9 @@ export class DataManagementService {
     const request = operationRequest('data-management', v.requestId, actor, { origin, ...v }, binding);
     const prior = replayRequest(this.store, request, priorResult);
     if (prior !== undefined) return prior;
-    const run: Run = { v, actor, origin };
+    const ids = v.items.map((i) => i.id);
+    const converted = convertsDimensions(v, origin) ? { ...v, patches: convertedPatches(v, this.records.selected(v.module, ids)) } : v;
+    const run: Run = { v: converted, actor, origin };
     try {
       return inSavepoint(this.store.db, () => saveRequest(this.store, request, this.runCommand(run), priorResult));
     } catch (e) {
@@ -208,13 +224,7 @@ export class DataManagementService {
         return this.flow.cancel(item.id, { version: item.version, reason: v.reason, acknowledged: true }, actor);
     }
     if (v.action === 'archive' || v.action === 'restore') {
-      // 单据和档案归档同一份做法（modules/core/server/records/archive.ts），这一条没办成就 409
-      const body = { action: v.action, acknowledged: true, items: [item] };
-      return archivedOrConflict(
-        isFlowModule(v.module)
-          ? archiveFlowDocuments(this.flow, body, actor)
-          : changeLifecycle(this.store, v.module, body, actor),
-      );
+      return archiveRecords(this.store, v.module, { action: v.action, acknowledged: true, items: [item] }, actor);
     }
     throw new AppError('该模块不支持此操作。');
   }

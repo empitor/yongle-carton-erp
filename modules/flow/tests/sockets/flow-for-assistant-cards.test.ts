@@ -1,4 +1,4 @@
-// 插座 flowForAssistant 的筛选和卡片：助手按状态筛单据用的两个比法，更正卡片上原单那几行。
+// 插座 flowForAssistant 的卡片和读法：更正卡片上原单那几行，还没核对的单据（删除要不要密码），库存一致性核对（系统体检）。
 // 重写单据流转时靠这些测试判断插座有没有接对。全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -6,18 +6,31 @@ import { flowForAssistant } from '../../server/index.js';
 import { clerk, flowFixture } from '../../../../tests/support/flow-fixture.js';
 import { planFlow } from './flow-for-assistant-run.js';
 
-test('按界面叫法筛状态：对上的算、对不上的不算，没给状态都算', () => {
-  const { matchesFlowStatus } = flowForAssistant;
-  assert.equal(matchesFlowStatus({ status: 'confirmed' }, 'arrival', '已入库'), true);
-  assert.equal(matchesFlowStatus({ status: 'confirmed' }, 'arrival', '已撤销'), false);
-  assert.equal(matchesFlowStatus({ status: 'reversed' }, 'production', ''), true);
+test('还没核对的单据：按种类给编号，核对过的不算；不给种类是全部种类', () => {
+  const f = flowFixture();
+  try {
+    const arrival = f.draft('arrival', { supplierId: f.supplier.id, reference: '虚构草稿', lines: [{ stockId: f.raw.id, item: { name: f.raw.name, unit: '张' }, quantity: '5' }] });
+    const checked = f.arrive('虚构已核对', '3');
+    assert.deepEqual(flowForAssistant.draftIds(f.store, 'arrival'), [arrival.id]);
+    assert.deepEqual(flowForAssistant.draftIds(f.store, 'delivery'), []);
+    assert.deepEqual(flowForAssistant.draftIds(f.store), [arrival.id]);
+    assert.equal(flowForAssistant.draftIds(f.store).includes(checked.id), false);
+  } finally {
+    f.store.close();
+  }
 });
 
-test('人说的旧叫法按存的状态认，不是旧叫法的是 undefined', () => {
-  const { matchesFlowSaying } = flowForAssistant;
-  assert.equal(matchesFlowSaying({ status: 'confirmed' }, 'arrival', '已确认收货'), true);
-  assert.equal(matchesFlowSaying({ status: 'confirmed' }, 'production', '已确认收货'), false);
-  assert.equal(matchesFlowSaying({ status: 'confirmed' }, 'arrival', '已入库'), undefined);
+test('库存一致性核对：干净的库里每项都是空的', () => {
+  const f = flowFixture();
+  try {
+    f.arrive('虚构到货', '30');
+    assert.deepEqual(flowForAssistant.inventoryConsistency(f.store), {
+      reversedNotZero: [], pendingWithMovements: [], effectiveWithReversals: [], orphanMovements: [], ledgerMismatches: [],
+      receivedMismatches: [], taskProgressMismatches: [], unfinished: [], unreadableDocuments: [],
+    });
+  } finally {
+    f.store.close();
+  }
 });
 
 test('更正卡片：送货更正逐行写更正前后，别的方案是 null', () => {

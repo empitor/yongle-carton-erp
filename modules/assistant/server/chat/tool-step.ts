@@ -19,7 +19,7 @@ import { workflowWrite } from './workflow-cards.js';
 import { selfBoundedResults } from '../tools/web.js';
 import { noteSources, stepLabel } from './turn-trail.js';
 import { WORKFLOW_DIRECT } from './workflow-direct.js';
-import { moduleSchema } from '../tools/modules.js';
+import { adminForAssistant } from '../../../admin/server/index.js';
 import { observeForPage } from '../tools/page-record.js';
 import { field, firstText, listField } from './result-fields.js';
 import { planCard } from '../json-view.js';
@@ -50,9 +50,8 @@ async function proposeCard(svc: ChatServices, run: ChatRun, plan: ToolPlan, stam
     facts.executed.push({ label: plan.label });
     const planArgs: unknown = plan.args;
     const module = field(planArgs, 'module');
-    const linked = moduleSchema.safeParse(module);
-    if (linked.success && field(result, 'id'))
-      links.push({ url: svc.tools.link(linked.data, result), label: firstText([field(result, 'number'), field(result, 'name')], plan.label) });
+    if (adminForAssistant.recordModules.isModule(module) && field(result, 'id'))
+      links.push({ url: svc.tools.link(module, result), label: firstText([field(result, 'number'), field(result, 'name')], plan.label) });
     emit('effect', { type: 'business', module });
     // 导出类的卡片：文件交给页面下载（真人确认时由核对区下载，useAssistantReview.ts）
     const file = field(result, 'file');
@@ -106,7 +105,10 @@ function read(svc: ChatServices, run: ChatRun, name: string, call: CheckedCall, 
         emit,
       })
       .then((seen) => (seen.snapshot ? { ...seen, snapshot: svc.tools.pageSnapshot(seen.snapshot) } : seen));
-  if (svc.extras.handles(name)) return svc.extras.read(name, args, check());
+  if (svc.extras.handles(name)) {
+    check();
+    return svc.extras.read(name);
+  }
   return svc.tools.readChecked(name, call, check(), {
     signal,
     // 联网只开用户给的、或这个会话里搜索返回过的网址

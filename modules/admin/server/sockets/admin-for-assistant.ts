@@ -1,0 +1,60 @@
+/**
+ * 插座 adminForAssistant：数据管理交给助手的。助手拿 tools 拼工具目录（查记录、改记录的 records.* 7 条，
+ * 本机数据管理的 management.* 5 条和清空预览 management.reset_preview）；确认卡片、页面上正在看的记录、
+ * 删除方案换“库存怎么处理”、从收件新建订单用另外几样。实现（server/index.ts）标注这个类型；验收测试在 modules/admin/tests/sockets/。
+ *
+ * Own 是数据管理自己的几样（识别导入总入口 imports，识别工作区的命令和一键清空用；建助手时给的，助手原样转交）：
+ * 插座文件不引本模块的实现，类型写成类型参数，由实现标注时填上。
+ */
+import type { Actor, Store, toolKit } from '../../../core/server/index.js';
+import type { recordKinds } from '../../../flow/shared/index.js';
+import type { lifecycleForAssistant } from '../../../lifecycle/shared/index.js';
+import type { TrackedOrder } from '../../../sales/shared/index.js';
+import type { RecordKind, RecordModule, recordModules, StockKind } from '../../shared/record-modules.js';
+
+/**
+ * 命令要工具的一方给的服务：Own 加上业务总览的“查删改影响”（management.context 用，
+ * 和记录详情的“关联和影响”同一份；助手从插座 overviewForAssistant 取来放进去）
+ */
+export type AdminNeeds<Own> = Own & {
+  recordContext: (store: Store, module: (typeof recordKinds)[number], id: number, who: Actor) => unknown;
+};
+
+/** 记录在页面上的链接要用的几项 */
+type Linkable = { id: number | string; archived?: boolean; name?: string; number?: string };
+
+export type AdminForAssistant<Own> = {
+  /** 13 条：records.*（查、汇总、读一条、新建修改、删除、归档恢复单条和批量）、management.*（删除预览、识别工作区、通用改数据、一键清空、查删改影响）、清空预览 */
+  tools: readonly toolKit.ToolDefinition<toolKit.ToolContext<AdminNeeds<Own>>>[];
+  /** 记录模块（records.* 的 module）和全站记录种类的对照 */
+  recordModules: {
+    /** 全部记录模块，顺序就是给模型看的顺序 */
+    names: typeof recordModules;
+    isModule: (v: unknown) => v is RecordModule;
+    /** 模块对应的全站记录种类 */
+    recordKindOf: (module: RecordModule) => RecordKind;
+    /** 库存品模块是原材料还是成品；别的模块没有 */
+    stockKindOf: (module: RecordModule) => StockKind | undefined;
+    /** 全站记录种类（库存品再加种类）对应的记录模块；对不上是 undefined */
+    moduleOfRecord: (record: RecordKind, stockKind?: StockKind) => RecordModule | undefined;
+  };
+  /** 按编号读一条，和 records.get 读到的同一个样子（archived：含已归档的）；没有是 undefined；要登录 */
+  recordRow: (store: Store, module: RecordModule, actor: Actor, archived: boolean, id: number | string) => unknown;
+  /** 记录在页面上的链接：直接打开那一条（已归档的也一样）；供应商页按名称搜 */
+  recordLink: (module: RecordModule, row: Linkable) => string;
+  /**
+   * 删除方案（records.delete）换一种“库存怎么处理”：删的还是原方案那几条，按新选项重新预览，换上新的范围摘要、请求编号、
+   * 标题和库存说法。能不能换（权限、是不是删除方案）由助手先判断
+   */
+  withInventoryPolicy: (
+    store: Store,
+    plan: toolKit.ToolPlan,
+    inventoryPolicy: (typeof lifecycleForAssistant.inventoryPolicies)[number],
+    actor: Actor,
+  ) => toolKit.ToolPlan;
+  /** 新建订单（从收件新建订单用）：和 records.propose_save 新建订单同一套核对和补全、同一个保存入口（来源记成人核对过的助手） */
+  newOrder: {
+    input: (patch: Record<string, unknown>) => Record<string, unknown>;
+    create: (store: Store, order: Record<string, unknown>, actor: Actor) => TrackedOrder;
+  };
+};

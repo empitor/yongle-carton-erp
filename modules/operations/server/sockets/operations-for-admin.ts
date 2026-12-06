@@ -1,0 +1,33 @@
+/**
+ * 插座 operationsForAdmin：采购库存交给数据管理服务端的（数据管理里给助手的 records.* 查记录、改记录用）：
+ * 库存品、流水、采购单的读法，供应商、采购单、库存品的保存和采购单状态动作，找流水和按往来单位筛库存品的几样。
+ * 实现（server/index.ts）标注这个类型；验收测试在 modules/operations/tests/sockets/。
+ */
+import type { Actor, Store } from '../../../core/server/index.js';
+import type { RecordStatusAction } from '../../../sales/shared/index.js';
+import type { MovementFilters, MovementView, PurchaseView, StockItemView } from '../../shared/index.js';
+
+/** 按编号读：一个编号或几个；不给是全部 */
+type Ids = number | readonly number[];
+
+export type OperationsForAdmin = {
+  /** 和库存页同一份读法：库存品（带结余、已安排、可用、在途）、流水（带来源单据的单号）、采购单；include 是含归档的 */
+  stock: (store: Store) => {
+    items: (include?: boolean, ids?: Ids) => StockItemView[];
+    movements: (query?: MovementFilters) => MovementView[];
+    purchases: (include?: boolean, ids?: Ids) => PurchaseView[];
+  };
+  /** 和页面同一个保存服务：供应商、采购单、库存品（id 不给是新建），采购单状态动作（raw 是期望版本、请求编号和原因） */
+  entries: (store: Store) => {
+    saveSupplier: (raw: unknown, who: Actor | null | undefined, id?: number) => unknown;
+    savePurchase: (raw: unknown, who: Actor | null | undefined, id?: number) => unknown;
+    saveItem: (raw: unknown, who: Actor | null | undefined, id?: number) => unknown;
+    changePurchaseStatus: (id: number, action: RecordStatusAction, raw: unknown, who: Actor | null | undefined) => unknown;
+  };
+  /** 一条流水的库存品和日期（按它圈出那几笔，不读全部流水）；没有是 undefined */
+  movementScope: (store: Store, id: string) => { itemId: number; start: string; end: string } | undefined;
+  /** 采购明细各是哪家供应商的：明细编号 → 供应商编号 */
+  suppliersOfPurchaseLines: (store: Store, lineIds: readonly number[]) => Map<number, number>;
+  /** 库存品按往来单位筛（和库存列表同一套）：原材料看从这个供应商采购过的，成品看产品所属客户；没给条件是 null */
+  stockIdsOfParty: (store: Store, party: { supplierId?: number | null; customerId?: number | null }) => Set<number> | null;
+};

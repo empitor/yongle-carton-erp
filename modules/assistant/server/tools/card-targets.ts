@@ -5,10 +5,9 @@ import { AppError } from '../../../core/server/index.js';
 import { flowActions } from '../../../flow/server/index.js';
 import { operationsForAssistant } from '../../../operations/server/index.js';
 import { planModule, type Obj } from '../plan-rules.js';
-import { inboxService, type ToolContext } from './context.js';
+import { inboxService, type Module, type ToolContext } from './context.js';
 import type { Touched } from './card-rehearsal.js';
-import { assistantModules } from '../../shared/index.js';
-import { recordRow, type Module } from './modules.js';
+import { adminForAssistant } from '../../../admin/server/index.js';
 import { flowKindOf, namedModule } from './card-lines.js';
 import { isRecord } from '../../../core/shared/index.js';
 import { asList, field } from '../chat/result-fields.js';
@@ -44,7 +43,7 @@ function readRow(ctx: ToolContext, t: Target, actor: Actor): Obj | undefined {
   if (Object.hasOwn(otherReaders, t.module)) return otherReaders[t.module](ctx, t.id);
   if (t.module === 'stock_items') return ctx.ops.views.items(true, t.id)[0];
   if (!t.assistant) return undefined;
-  const row: unknown = recordRow(ctx, t.assistant, actor, true, t.id);
+  const row: unknown = adminForAssistant.recordRow(ctx.store, t.assistant, actor, true, t.id);
   return isRecord(row) ? row : undefined;
 }
 /** 单据上带上客户、供应商的名称，卡片第一行写“送货单 SH-…（客户乙）” */
@@ -66,7 +65,7 @@ const inputOf = (plan: PlanParts) => field(plan.args, 'input');
 const moduleOf = (plan: PlanParts) => planModule({ args: plan.args, before: plan.before, after: plan.after });
 /** 档案按编号改、归档：动的是参数里那条 */
 const recordTarget = (plan: PlanParts) =>
-  argId(plan) ? target(moduleOf(plan), argId(plan), assistantModules.find((m) => m === field(plan.args, 'module'))) : [];
+  argId(plan) ? target(moduleOf(plan), argId(plan), adminForAssistant.recordModules.names.find((m) => m === field(plan.args, 'module'))) : [];
 /** 按单据办事的命令：动的是那张单据（按它的种类） */
 const documentTarget = (plan: PlanParts) => target(String(field(plan.before, 'kind') || moduleOf(plan)), argId(plan));
 /** 订货单的两条命令：没有订货单的老采购单按采购单认 */

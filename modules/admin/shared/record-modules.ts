@@ -4,13 +4,14 @@ import { salesFields } from '../../sales/shared/index.js';
 import { pageHref } from '../../core/shared/index.js';
 
 /*
- * 助手的模块名（records.* 的 module，raw_inventory 这一套）和全站记录种类的对照：只在这里写一次。
+ * 记录模块（助手查记录、改记录的 records.* 的 module，raw_inventory 这一套）和全站记录种类的对照：只在这里写一次。
  * 全站记录种类是修改历史、删除、数据管理、页面“正在看哪条记录”用的那一套（档案表名、stock_items、单据种类），
- * 页面只报全站记录种类，助手模块名由服务器按这张表翻译（库存品按它是原材料还是成品分两个模块）。
+ * 页面只报全站记录种类，记录模块由服务器按这张表翻译（库存品按它是原材料还是成品分两个模块）。
+ * 数据管理服务端直接用；助手经插座 adminForAssistant 的 recordModules 取，打开页面的别名（modulePages）从共用层出口取。
  */
 
-/** 助手查记录、改记录用的模块；顺序就是给模型看的顺序 */
-export const assistantModules = [
+/** 记录模块；顺序就是给模型看的顺序 */
+export const recordModules = [
   'customers',
   'products',
   'orders',
@@ -24,14 +25,15 @@ export const assistantModules = [
   'deliveries',
   'movements',
 ] as const;
-export type AssistantModule = (typeof assistantModules)[number];
-/** 全站记录种类（流水不是能单独管的记录，助手单列一个 movements） */
+export type RecordModule = (typeof recordModules)[number];
+/** 全站记录种类（流水不是能单独管的记录，记录模块单列一个 movements） */
 export type RecordKind = (typeof recordKinds)[number] | 'movements';
-type StockKind = (typeof stockKind.values)[number];
+/** 库存品是原材料还是成品 */
+export type StockKind = (typeof stockKind.values)[number];
 
-/** 每个助手模块：中文名、全站记录种类、库存品是哪一种、有专门页面的打开哪一页（ui.open 的别名） */
+/** 每个记录模块：中文名、全站记录种类、库存品是哪一种、有专门页面的打开哪一页（助手 ui.open 的别名） */
 type ModuleEntry = { name: string; record: RecordKind; stockKind?: StockKind; page?: string };
-const moduleTable: Record<AssistantModule, ModuleEntry> = {
+const moduleTable: Record<RecordModule, ModuleEntry> = {
   [salesFields.references.customerId.table]: { name: '客户', record: salesFields.references.customerId.table },
   [salesFields.references.productId.table]: { name: '产品', record: salesFields.references.productId.table },
   [salesFields.references.orderId.table]: { name: '订单', record: salesFields.references.orderId.table },
@@ -46,21 +48,21 @@ const moduleTable: Record<AssistantModule, ModuleEntry> = {
   movements: { name: '流水', record: 'movements', page: pageHref('warehouse', { flow: true }) },
 };
 
-export const isAssistantModule = (v: unknown): v is AssistantModule => assistantModules.some((m) => m === v);
+export const isRecordModule = (v: unknown): v is RecordModule => recordModules.some((m) => m === v);
 /** 模块的中文名 */
-export const moduleName = (module: AssistantModule) => moduleTable[module].name;
+export const moduleName = (module: RecordModule) => moduleTable[module].name;
 /** 模块对应的全站记录种类 */
-export const recordKindOf = (module: AssistantModule) => moduleTable[module].record;
+export const recordKindOf = (module: RecordModule) => moduleTable[module].record;
 /** 库存品模块是原材料还是成品；别的模块没有 */
-export const stockKindOf = (module: AssistantModule) => moduleTable[module].stockKind;
+export const stockKindOf = (module: RecordModule) => moduleTable[module].stockKind;
 /** 单据模块的单据种类；别的模块没有 */
-export const flowKindOfModule = (module: AssistantModule): FlowKind | undefined => flowKinds.find((k) => k === recordKindOf(module));
-/** 全站记录种类（库存品再加种类）对应的助手模块；对不上是 undefined */
+export const flowKindOfModule = (module: RecordModule): FlowKind | undefined => flowKinds.find((k) => k === recordKindOf(module));
+/** 全站记录种类（库存品再加种类）对应的记录模块；对不上是 undefined */
 export const moduleOfRecord = (record: RecordKind, stockKind?: StockKind) =>
-  assistantModules.find((m) => moduleTable[m].record === record && moduleTable[m].stockKind === stockKind);
-/** 有专门页面的模块：模块名 → 页面地址（ui.open 按模块名打开） */
+  recordModules.find((m) => moduleTable[m].record === record && moduleTable[m].stockKind === stockKind);
+/** 有专门页面的模块：模块名 → 页面地址（助手的 ui.open 按模块名打开） */
 export const modulePages: Record<string, string> = Object.fromEntries(
-  assistantModules.flatMap((m) => {
+  recordModules.flatMap((m) => {
     const page = moduleTable[m].page;
     return page ? [[m, page]] : [];
   }),

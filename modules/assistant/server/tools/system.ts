@@ -1,4 +1,5 @@
-// 系统维护的助手工具：查看系统状态（含运行多久、磁盘）、数据库体检、一键清空的影响预览、马上做一次完整备份（只读的三个和备份的执行）。
+// 系统维护的助手工具：查看系统状态（含运行多久、磁盘）、数据库体检、马上做一次完整备份（只读的两个和备份的执行）。
+// 一键清空和它的影响预览归数据管理（插座 adminForAssistant）。
 import { existsSync, readdirSync, statSync, statfsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
@@ -7,16 +8,13 @@ import type { Actor } from '../../../core/server/index.js';
 import { AppError, count as countRows, currentSchemaVersion, many, readBackupManifest, resetParticipants } from '../../../core/server/index.js';
 import { toolSpec, workflowTool } from './context.js';
 import { audit } from '../../../core/server/index.js';
-import { BusinessReset } from '../../../admin/server/index.js';
-import { negativeStock, operationsForAssistant } from '../../../operations/server/index.js';
-import { flowReads } from '../../../flow/server/index.js';
+import { operationsForAssistant } from '../../../operations/server/index.js';
+import { flowForAssistant } from '../../../flow/server/index.js';
 import { financeForAssistant } from '../../../finance/server/index.js';
-import { unassignedProducts } from '../../../sales/server/index.js';
-import { businessResetScope } from '../../../admin/shared/index.js';
+import { salesForAssistant } from '../../../sales/server/index.js';
 import { createFullBackup } from '../../../core/server/index.js';
 import { APP_VERSION, MIB, UNITS_PER_QUANTITY } from '../../../core/shared/index.js';
 
-const resetPreviewSchema = z.strictObject({ scope: z.enum(businessResetScope) });
 /** 备份出确认卡片：每次多出一份完整备份，手动做的不会自动清理；人点确认后用 AssistantExtraTools（extra-tools.ts）备份 */
 const backupTool = workflowTool(
   {
@@ -39,7 +37,7 @@ const backupTool = workflowTool(
     confirmed: (ctx) => systemBackup(ctx.own.extras, ctx.conversation),
   },
 );
-// 只读的三个执行在 extra-tools.ts（AssistantExtraTools 的 read）
+// 只读的两个执行在 extra-tools.ts（AssistantExtraTools 的 read）
 export const systemTools = [
   toolSpec({
     name: 'system.status',
@@ -59,12 +57,6 @@ export const systemTools = [
     schema: z.strictObject({}),
   }),
   backupTool,
-  toolSpec({
-    name: 'management.reset_preview',
-    description: '查清空数量：一键清空前用，先把会删多少条数据告诉用户，不删东西。',
-    risk: 'read',
-    schema: resetPreviewSchema,
-  }),
 ];
 
 const GIGABYTE = 1e9;
@@ -85,34 +77,8 @@ export type BackupSettings = {
 export type SystemDeps = {
   store: Store;
   backup: BackupSettings;
-  imports: { status(): { workspaces: unknown[] } };
   backingUp: boolean;
 };
-/** management.reset_preview：args 是注册表按定义校验过的，这里按同一份结构取类型 */
-export function resetPreview(tools: SystemDeps, args: unknown, actor: Actor) {
-  const v = resetPreviewSchema.parse(args);
-  const reset = new BusinessReset(tools.store);
-  const preview = reset.preview(v.scope, actor);
-  const total = Object.values(preview.tables).reduce((a, b) => a + b, 0);
-  const financeRows = v.scope === 'ai-imports' ? 0 : reset.financeRows();
-  return {
-    scope: v.scope,
-    total,
-    ...(financeRows
-      ? {
-          financeRows,
-          blocked:
-            '财务里已有记录，助手不能执行这次清空，要到“系统维护”页面操作，那里会连财务一起清。',
-        }
-      : {}),
-    nonEmpty: Object.fromEntries(
-      Object.entries(preview.tables).filter(([, n]) => n > 0),
-    ),
-    closedFinancePeriods: preview.finance?.closed?.length || 0,
-    workspaces: v.scope === 'business' ? undefined : tools.imports.status().workspaces.length,
-    message: '这只是预览，什么都没删。',
-  };
-}
 const RECORD_MODULES = ['基础', '采购库存', '收件箱', '客户产品订单'] as const;
 /**
  * 主要记录数：由各模块登记显示顺序，沿用一键清空预览用的计数函数。
@@ -210,12 +176,12 @@ export function systemCheck(tools: SystemDeps) {
   const db = tools.store.db;
   const integrity = many(db, integrityRow, 'PRAGMA integrity_check').map((r) => r.integrity_check);
   const brokenLinks = countRows(db, 'SELECT COUNT(*) FROM pragma_foreign_key_check');
-  const negative = negativeStock(tools.store, NEGATIVE_SHOWN);
-  const unassigned = unassignedProducts(tools.store, UNASSIGNED_SHOWN);
+  const negative = operationsForAssistant.negativeStock(tools.store, NEGATIVE_SHOWN);
+  const unassigned = salesForAssistant.unassignedProducts(tools.store, UNASSIGNED_SHOWN);
   // 库存数量核对（单据流转）和账面价值对比（财务）各交出全部说法，这里每项只列前 INVENTORY_SHOWN 条、另给总数。
   // 账面价值那边没比全的原因（bookUnfinished，比如有没记账的存货凭证）只在说明里提一句，不算问题
   const { bookUnfinished, ...book } = financeForAssistant.inventoryBook(tools.store);
-  const { unreadableDocuments, ...flowInventory } = flowReads.inventoryConsistency(tools.store);
+  const { unreadableDocuments, ...flowInventory } = flowForAssistant.inventoryConsistency(tools.store);
   const inventory = Object.entries({ ...flowInventory, ...book }).map(
     ([key, items]): [string, Finding] => [key, { total: items.length, items: items.slice(0, INVENTORY_SHOWN) }],
   );

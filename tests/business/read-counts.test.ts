@@ -15,7 +15,7 @@ import { businessBase } from '../support/business-base-fixture.js';
 import { quantityUnits } from '../../modules/core/shared/index.js';
 import { saveDoc } from '../support/receive-fixture.js';
 import { stackActor as editorActor, stackFixture } from '../support/stack-fixture.js';
-import { DataManagementService } from '../../modules/admin/server/index.js';
+import { DataManagementService } from '../../modules/admin/tests/admin-services-fixture.js';
 import { must } from '../support/read-result.js';
 import { planOf, readsOf } from '../support/sql-reads.js';
 

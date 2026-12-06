@@ -1,21 +1,22 @@
-// 只管：记录的去留——单条、批量归档和恢复，删除（records.delete，一次一条或几条），以及删除方案换“库存怎么处理”。
+// 只管：记录的去留——单条、批量归档和恢复，删除（records.delete，一次一条或几条），以及删除方案换“库存怎么处理”
+// （能不能换由助手先判断）。删除走删除归档的删除引擎（插座 lifecycleForAdmin），归档、恢复和数据管理命令同一份（archiveRecords）。
 import { lifecycleForAssistant, type DeletionImpactRow } from '../../../lifecycle/shared/index.js';
 import { type RecordEntity } from '../../../operations/shared/index.js';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
-import { type Actor } from '../../../core/server/index.js';
-import { requirePermission } from '../../../core/server/index.js';
-import { archivedOrConflict, businessRecords, changeLifecycle } from '../../../lifecycle/server/index.js';
-import { archiveFlowDocuments } from '../../../flow/server/index.js';
+import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
-import { DatabaseMaintenanceService } from '../../../lifecycle/server/index.js';
+import { lifecycleForAdmin } from '../../../lifecycle/server/index.js';
+import { flowForAdmin } from '../../../flow/server/index.js';
 import { recordEntities } from '../../../operations/shared/index.js';
-import { flowKindOfModule, moduleName, recordKindOf } from '../../shared/index.js';
+import { moduleName, recordKindOf } from '../../shared/record-modules.js';
+import { entityRecords } from '../module-records.js';
+import { archiveRecords } from '../data-management-service.js';
 import { recordArchiveInputSchema } from '../../../core/shared/index.js';
 import { flowDeletion, flowKinds } from '../../../flow/shared/index.js';
-import { type ToolContext, planTool } from './context.js';
+import { type AdminContext, planTool } from './context.js';
 import { inSavepoint, rehearse } from '../../../core/server/index.js';
-import { moduleSchema, recordRow, recordRowsByIds, recordVersion } from './modules.js';
+import { moduleSchema, recordRow, recordRowsByIds, recordVersion } from './record-rows.js';
 import { toolKit } from '../../../core/server/index.js';
 const { positive } = toolKit;
 type ToolPlan = toolKit.ToolPlan;
@@ -66,7 +67,7 @@ export const recordLifecycleTools = [
     {
       build: buildDelete,
       // 一次几条也是交给删除引擎一次删（和页面批量删除同一个服务函数）：先拍快照、逐条记审计、同一请求编号只删一次
-      commit: (ctx, plan, actor, binding) => new DatabaseMaintenanceService(ctx.store).delete(plan.args, actor, binding),
+      commit: (ctx, plan, actor, binding) => lifecycleForAdmin.deletions(ctx.store).delete(plan.args, actor, binding),
       stamp: deletionStamp,
     },
   ),
@@ -82,7 +83,7 @@ export const recordLifecycleTools = [
       // 逐条按单条归档、恢复的同一个执行函数办，整批在一个事务里
       commit: (ctx, plan, actor) => {
         const { children } = z.object({ children: z.array(z.object({ args: lifecycleArgs })) }).parse(plan.args);
-        return inSavepoint(ctx.store.db, () => children.map((child) => commitLifecycle(ctx, child.args, actor)));
+        return inSavepoint(ctx.store.db, () => children.map((child) => commitLifecycle(ctx.store, child.args, actor)));
       },
     },
   ),
@@ -95,15 +96,15 @@ export const recordLifecycleTools = [
     },
     {
       build: buildLifecycle,
-      commit: (ctx, plan, actor) => commitLifecycle(ctx, lifecycleArgs.parse(plan.args), actor),
+      commit: (ctx, plan, actor) => commitLifecycle(ctx.store, lifecycleArgs.parse(plan.args), actor),
     },
   ),
 ];
 
-function buildDelete(ctx: ToolContext, tool: string, v: z.output<typeof deleteInput>, actor: Actor): ToolPlan {
+function buildDelete(ctx: AdminContext, tool: string, v: z.output<typeof deleteInput>, actor: Actor): ToolPlan {
   // 能删什么和人工一样由删除服务判断：草稿有编辑权限就能删，其余要超级管理员模式。选中的几条按编号一次读
   const ids = v.ids ?? (v.id === undefined ? [] : [v.id]),
-    rows = recordRowsByIds(ctx, v.module, actor, true, ids);
+    rows = recordRowsByIds(ctx.store, v.module, actor, true, ids);
   const before = ids.map((id, i) => {
     const row = rows[i];
     if (!row) throw new AppError('记录不存在：编号 ' + id + '。', 404);
@@ -115,7 +116,7 @@ function buildDelete(ctx: ToolContext, tool: string, v: z.output<typeof deleteIn
     items: before.map((row) => ({ id: row.id, version: recordVersion(row) })),
     inventoryPolicy: v.inventoryPolicy,
   };
-  const after = new DatabaseMaintenanceService(ctx.store).preview(selection, actor);
+  const after = lifecycleForAdmin.deletions(ctx.store).preview(selection, actor);
   return {
     tool,
     args: { ...selection, deletionDigest: after.digest, requestId: randomUUID() },
@@ -127,8 +128,8 @@ function buildDelete(ctx: ToolContext, tool: string, v: z.output<typeof deleteIn
   };
 }
 
-function buildLifecycle(ctx: ToolContext, tool: string, v: z.output<typeof lifecycleSchema>, actor: Actor, binding: string): ToolPlan {
-  const before = recordRow(ctx, v.module, actor, v.action === 'restore', v.id);
+function buildLifecycle(ctx: AdminContext, tool: string, v: z.output<typeof lifecycleSchema>, actor: Actor, binding: string): ToolPlan {
+  const before = recordRow(ctx.store, v.module, actor, v.action === 'restore', v.id);
   if (!before) throw new AppError('记录不存在。', 404);
   const plan: ToolPlan = {
     tool,
@@ -143,7 +144,7 @@ function buildLifecycle(ctx: ToolContext, tool: string, v: z.output<typeof lifec
   return plan;
 }
 
-function buildBatchLifecycle(ctx: ToolContext, tool: string, v: z.output<typeof batchLifecycleSchema>, actor: Actor, binding: string): ToolPlan {
+function buildBatchLifecycle(ctx: AdminContext, tool: string, v: z.output<typeof batchLifecycleSchema>, actor: Actor, binding: string): ToolPlan {
   if (new Set(v.ids).size !== v.ids.length || v.module === 'movements')
     throw new AppError('记录重复或模块不支持批量归档。');
   const children = v.ids.map((id) =>
@@ -182,9 +183,9 @@ function deletionLabel(module: string, before: unknown, impact: DeletionImpactRo
 const stampArgs = z.lazy(() => z.object(lifecycleForAssistant.deletionSelection.unwrap().shape));
 const previewRows = z.object({ impact: z.array(lifecycleForAssistant.impactRowSchema) });
 /** 选中的那几条现在的版本号（按编号读：单据按种类、档案按删除归档按类型读的；不在了的没有） */
-function currentVersions(ctx: ToolContext, module: string, ids: readonly number[]) {
+function currentVersions(store: Store, module: string, ids: readonly number[]) {
   const kind = flowKinds.find((k) => k === module);
-  const found = kind ? ctx.flow.list(kind, true, undefined, ids) : isRecordEntity(module) ? businessRecords(ctx.store, module, ids, true) : [];
+  const found = kind ? flowForAdmin.documents(store).list(kind, true, undefined, ids) : isRecordEntity(module) ? entityRecords(store, module, true, ids) : [];
   return new Map(found.map((r) => [r.id, r.version]));
 }
 /** 删除预览里选中的那几条的叫法（单号或名称）：卡片作废时说出是哪一条变了 */
@@ -201,29 +202,30 @@ function selectedNames(after: unknown, module: string) {
  * （删除引擎也会拒），和出卡片时记的对不上，整张卡片按“数据变了”作废，说出是哪几条（stale-card.ts）——
  * 和页面批量删除一样，有一条对不上整批都不删。
  */
-function deletionStamp(ctx: ToolContext, plan: ToolPlan, actor: Actor) {
+function deletionStamp(ctx: AdminContext, plan: ToolPlan, actor: Actor) {
   const selection = stampArgs.parse(plan.args),
-    service = new DatabaseMaintenanceService(ctx.store);
+    service = lifecycleForAdmin.deletions(ctx.store);
   service.deletionAccess(actor, selection);
-  const now = currentVersions(ctx, selection.module, selection.items.map((i) => i.id));
+  const now = currentVersions(ctx.store, selection.module, selection.items.map((i) => i.id));
   const names = selectedNames(plan.after, selection.module);
   const records = selection.items.map((i) => ({ id: i.id, name: names.get(i.id), version: now.get(i.id) ?? null }));
   if (selection.items.some((i) => now.get(i.id) !== i.version)) return { records };
   return { records, digest: service.preview(selection, actor).digest };
 }
 
-/** 删除方案换一种“库存怎么处理”（说明见 tools.ts 的 deletionWithPolicy）。 */
+/**
+ * 删除方案换一种“库存怎么处理”：删的还是原方案那几条（编号和版本都不变），由删除引擎按新选项重新预览（权限照删除引擎的规则重新核对），
+ * 换上新的范围摘要和请求编号。能不能换（编辑权限、是不是删除方案）由助手先判断（助手 tools.ts 的 deletionWithPolicy）。
+ */
 export function withInventoryPolicy(
-  ctx: ToolContext,
+  store: Store,
   plan: ToolPlan,
   inventoryPolicy: (typeof lifecycleForAssistant.inventoryPolicies)[number],
-  who: Actor | null | undefined,
+  actor: Actor,
 ): ToolPlan {
-  const actor = requirePermission(who, 'business:edit');
-  if (plan.tool !== 'records.delete') throw new AppError('只有删除方案能选库存怎么处理。');
   const { module, items } = deletionArgs.parse(plan.args),
     selection = { module, items, inventoryPolicy };
-  const after = new DatabaseMaintenanceService(ctx.store).preview(selection, actor);
+  const after = lifecycleForAdmin.deletions(store).preview(selection, actor);
   return {
     ...plan,
     args: { ...selection, deletionDigest: after.digest, requestId: randomUUID() },
@@ -233,11 +235,9 @@ export function withInventoryPolicy(
   };
 }
 
-/** 归档、恢复一条：档案和单据都是 modules/core/server/records/archive.ts 那一份做法，各模块只给“什么时候不能归档” */
-function commitLifecycle(ctx: ToolContext, a: z.output<typeof lifecycleArgs>, actor: Actor) {
-  const body = { action: a.action, acknowledged: true, items: [{ id: a.id, version: a.version }] };
+/** 归档、恢复一条：档案和单据都是 modules/core/server/records/archive.ts 那一份做法（和数据管理命令同一个 archiveRecords），各模块只给“什么时候不能归档” */
+function commitLifecycle(store: Store, a: z.output<typeof lifecycleArgs>, actor: Actor) {
   const entity = recordKindOf(a.module);
-  if (flowKindOfModule(a.module)) return archivedOrConflict(archiveFlowDocuments(ctx.flow, body, actor));
-  if (isRecordEntity(entity)) return archivedOrConflict(changeLifecycle(ctx.store, entity, body, actor));
-  throw new AppError('不支持归档此模块。');
+  if (entity === 'movements') throw new AppError('不支持归档此模块。');
+  return archiveRecords(store, entity, { action: a.action, acknowledged: true, items: [{ id: a.id, version: a.version }] }, actor);
 }

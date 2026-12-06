@@ -4,7 +4,7 @@ import { pageActor } from './actor-fixture.js';
 import { randomUUID } from 'node:crypto';
 import { Store, localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
-import { DataManagementService } from '../../modules/admin/server/index.js';
+import { DataManagementService } from '../../modules/admin/tests/admin-services-fixture.js';
 import { countMovementRevisions, listOrderedMovements } from '../../modules/operations/tests/stock-changes-fixture.js';
 
 import { saveDoc } from './receive-fixture.js';

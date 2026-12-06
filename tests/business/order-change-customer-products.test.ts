@@ -8,7 +8,7 @@ import { salesWrites } from '../support/sales-writes.js';
 import { z } from 'zod';
 import { localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
 import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
-import { DataManagementService } from '../../modules/admin/server/index.js';
+import { DataManagementService } from '../../modules/admin/tests/admin-services-fixture.js';
 import { orderSchema, productCustomerIssue } from '../../modules/sales/shared/index.js';
 import { actor as baseActor, pageActor, superActor } from '../support/actor-fixture.js';
 import { businessBase, manualWrite } from '../support/business-base-fixture.js';

@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { salesWrites } from '../support/sales-writes.js';
 import { OperationsService } from '../../modules/operations/server/index.js';
 import { DatabaseMaintenanceService, changeLifecycle } from '../../modules/lifecycle/server/index.js';
-import { DataManagementService } from '../../modules/admin/server/index.js';
+import { DataManagementService } from '../../modules/admin/tests/admin-services-fixture.js';
 import { auditTrail } from '../../modules/overview/tests/overview-reads-fixture.js';
 import { createApp } from '../../server/app.js';
 import { nameWithCustomer, orderSchema, productSchema } from '../../modules/sales/shared/index.js';
@@ -135,7 +135,7 @@ test('规则 2、5、7：成品库存带客户名；删客户置空产品并标�
     });
     assert.equal(detail.ordered, true);
     assert.deepEqual(detail.orderedCustomers, ['虚构东海包装', '虚构明远食品']);
-    const check = readAs(f.manager.extras.read('system.check', {}, editor), {
+    const check = readAs(f.manager.extras.read('system.check'), {
       healthy: z.boolean(),
       unassignedProducts: z.object({ total: z.number(), items: z.array(z.object({ orderedCustomers: z.array(z.string()) })) }),
     });

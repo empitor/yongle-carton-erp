@@ -99,3 +99,19 @@ test('移除唛头：卡片写产品和文件；确认后只拿掉这份，产�
     assert.ok(salesWrites(store).product(product.id), '产品还在');
     assert.throws(() => listMarks(store, product.id, null), (e: unknown) => e instanceof Error && 'status' in e && e.status === 401);
   }));
+
+test('unassignedProducts：没定客户、没归档的产品，下过单的客户多的排前面，最多给 limit 个', () =>
+  withStore((store) => {
+    const base = businessBase(actor, store);
+    const east = base.customer({ name: '虚构东海' }),
+      west = base.customer({ name: '虚构西山' });
+    const shared = base.product({ name: '虚构共用箱' }),
+      lone = base.product({ name: '虚构没下单箱' });
+    base.product({ name: '虚构有主箱', customerId: east.id });
+    base.order(east, [base.line(shared, 10)]);
+    base.order(west, [base.line(shared, 5)]);
+    const all = salesForAssistant.unassignedProducts(store, 10);
+    assert.equal(all.total, 2);
+    assert.deepEqual(all.shown.map((p) => [p.id, p.orderedCustomers.length]), [[shared.id, 2], [lone.id, 0]]);
+    assert.deepEqual(salesForAssistant.unassignedProducts(store, 1).shown.map((p) => p.name), ['虚构共用箱']);
+  }));

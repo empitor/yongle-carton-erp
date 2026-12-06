@@ -22,6 +22,8 @@ import { PurchaseReturns } from './arrival/returns.js';
 import { inventoryConsistency } from './rules/inventory-check.js';
 import { forAssistant } from './assistant/for-assistant.js';
 import type { FlowForAssistant } from './sockets/flow-for-assistant.js';
+import { forAdmin } from './assistant/for-admin.js';
+import type { FlowForAdmin } from './sockets/flow-for-admin.js';
 
 export const flowReads = {
   returnRows, hasConfirmedReturn, readReturnLines, documentHeads, documentTexts, reversedArrivalLinks, documentsByIds,
@@ -34,8 +36,10 @@ export const flowReads = {
 export const flowSources = { insertSource, updateSourceDocument };
 export const documentCorrections = { planCorrection, correctDocument, updateDocumentInfo };
 export const flowActions = { ProductionCompletion, PurchaseReturns };
-/** 给助手用的（插座 sockets/flow-for-assistant.ts）：单据流转的 19 条工具、按状态筛单据、更正卡片的几行 */
+/** 给助手用的（插座 sockets/flow-for-assistant.ts）：单据流转的 18 条工具、更正卡片的几行、还没核对的单据、库存一致性核对 */
 export const flowForAssistant: FlowForAssistant = forAssistant;
+/** 交给数据管理服务端的（插座 sockets/flow-for-admin.ts）：助手的 records.* 读、存单据，按状态筛单据 */
+export const flowForAdmin: FlowForAdmin = forAdmin;
 
 export { archiveFlowDocuments } from './documents/archive.js';
 export { WarehouseDaily } from './daily.js';

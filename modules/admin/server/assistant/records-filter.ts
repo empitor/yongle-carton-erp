@@ -9,11 +9,12 @@ import { ISO_DATE_LENGTH, dateSchema } from '../../../core/shared/index.js';
 import {
   deliverableOrder, displayOrderStatuses, salesSearch, salesForAssistant,
 } from '../../../sales/shared/index.js';
+import type { Store } from '../../../core/server/index.js';
 import type { FlowKind } from '../../../flow/shared/index.js';
-import { flowForAssistant } from '../../../flow/server/index.js';
-import { fieldList, isFields, type Fields, type ToolContext } from './context.js';
-import { stockKindOf } from '../../shared/index.js';
-import { recordRows, type Module, type ModuleRows } from './modules.js';
+import { flowForAdmin } from '../../../flow/server/index.js';
+import { fieldList, isFields, type Fields } from './context.js';
+import { stockKindOf } from '../../shared/record-modules.js';
+import { recordRows, type Module, type ModuleRows } from './record-rows.js';
 import { toolKit } from '../../../core/server/index.js';
 const { MONTHS_MAX, positive } = toolKit;
 
@@ -182,43 +183,43 @@ function purchaseSpecific(r: ModuleRows['purchases'][number], f: RecordFilters):
  * 单据：界面叫法（和列表的状态筛选同一个比法）；人说的旧叫法（已确认收货、已冲销这类）按存的状态认
  * （modules/flow/shared/physical-flow.ts 的 matchesFlowSaying），界面上不再显示这些词
  */
-function flowSpecific(r: Parameters<typeof flowForAssistant.matchesFlowStatus>[0] & Fields, kind: FlowKind, f: RecordFilters): Specific {
+function flowSpecific(r: Parameters<typeof flowForAdmin.matchesFlowStatus>[0] & Fields, kind: FlowKind, f: RecordFilters): Specific {
   const wanted = f.status;
   if (!wanted) return generic(r, f);
-  return { ...generic(r, f), status: statusFields(r, wanted) || (flowForAssistant.matchesFlowSaying(r, kind, wanted) ?? flowForAssistant.matchesFlowStatus(r, kind, wanted)) };
+  return { ...generic(r, f), status: statusFields(r, wanted) || (flowForAdmin.matchesFlowSaying(r, kind, wanted) ?? flowForAdmin.matchesFlowStatus(r, kind, wanted)) };
 }
 
 /** 筛出来的记录，带着模块（汇总按模块用各自的类型） */
 export type MatchedRows = { [M in Module]: { module: M; rows: ModuleRows[M] } }[Module];
 /** 按筛选条件挑记录：读这个模块的全部记录，逐条按共用条件和模块自己的判断筛 */
-export function matchingRows(ctx: ToolContext, actor: Actor, archived: boolean, s: FilterScope): MatchedRows {
+export function matchingRows(store: Store, actor: Actor, archived: boolean, s: FilterScope): MatchedRows {
   const pick = <R extends Fields>(rows: R[], specific: (r: R) => Specific) => rows.filter((r) => rowMatches(r, s, specific(r)));
   const { module, f } = s;
   const plain = (r: Fields) => generic(r, f);
   switch (module) {
     case 'orders':
-      return { module, rows: pick(recordRows(ctx, module, actor, archived), (r) => orderSpecific(r, f)) };
+      return { module, rows: pick(recordRows(store, module, actor, archived), (r) => orderSpecific(r, f)) };
     case 'purchases':
-      return { module, rows: pick(recordRows(ctx, module, actor, archived), (r) => purchaseSpecific(r, f)) };
+      return { module, rows: pick(recordRows(store, module, actor, archived), (r) => purchaseSpecific(r, f)) };
     case 'arrivals':
-      return { module, rows: pick(recordRows(ctx, module, actor, archived), (r) => flowSpecific(r, 'arrival', f)) };
+      return { module, rows: pick(recordRows(store, module, actor, archived), (r) => flowSpecific(r, 'arrival', f)) };
     case 'production_tasks':
-      return { module, rows: pick(recordRows(ctx, module, actor, archived), (r) => flowSpecific(r, 'task', f)) };
+      return { module, rows: pick(recordRows(store, module, actor, archived), (r) => flowSpecific(r, 'task', f)) };
     case 'production_records':
-      return { module, rows: pick(recordRows(ctx, module, actor, archived), (r) => flowSpecific(r, 'production', f)) };
+      return { module, rows: pick(recordRows(store, module, actor, archived), (r) => flowSpecific(r, 'production', f)) };
     case 'deliveries':
-      return { module, rows: pick(recordRows(ctx, module, actor, archived), (r) => flowSpecific(r, 'delivery', f)) };
+      return { module, rows: pick(recordRows(store, module, actor, archived), (r) => flowSpecific(r, 'delivery', f)) };
     case 'customers':
-      return { module, rows: pick(recordRows(ctx, module, actor, archived), plain) };
+      return { module, rows: pick(recordRows(store, module, actor, archived), plain) };
     case 'products':
-      return { module, rows: pick(recordRows(ctx, module, actor, archived), plain) };
+      return { module, rows: pick(recordRows(store, module, actor, archived), plain) };
     case 'suppliers':
-      return { module, rows: pick(recordRows(ctx, module, actor, archived), plain) };
+      return { module, rows: pick(recordRows(store, module, actor, archived), plain) };
     case 'raw_inventory':
-      return { module, rows: pick(recordRows(ctx, module, actor, archived), plain) };
+      return { module, rows: pick(recordRows(store, module, actor, archived), plain) };
     case 'finished_inventory':
-      return { module, rows: pick(recordRows(ctx, module, actor, archived), plain) };
+      return { module, rows: pick(recordRows(store, module, actor, archived), plain) };
     case 'movements':
-      return { module, rows: pick(recordRows(ctx, module, actor, archived), plain) };
+      return { module, rows: pick(recordRows(store, module, actor, archived), plain) };
   }
 }

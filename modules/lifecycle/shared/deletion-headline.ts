@@ -1,7 +1,7 @@
 /**
  * 删除确认的那一句话（“删除供应商和它的 2 张采购单、1 张到货单”）和它用到的清单规则，只写这一份：
  * 页面删除窗口、助手核对区的按钮（modules/lifecycle/web/deletion-impact.ts）和助手删除卡片的标题
- * （modules/assistant/server/tools/records-lifecycle.ts）都用这里，数字都是同一份删除预览列出的条数。叫法在 deletion-words.ts。
+ * （数据管理给助手的 modules/admin/server/assistant/records-lifecycle.ts）都用这里，数字都是同一份删除预览列出的条数。叫法在 deletion-words.ts。
  */
 import type { z } from 'zod';
 import type { impactRowSchema } from './deletion-request.js';

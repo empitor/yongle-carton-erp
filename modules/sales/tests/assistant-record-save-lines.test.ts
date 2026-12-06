@@ -1,4 +1,4 @@
-// 助手改订单（records.propose_save，modules/assistant/server/tools/records-save.ts）：明细原样交给订单的表单结构核对，
+// 助手改订单（records.propose_save，modules/admin/server/assistant/records-save.ts）：明细原样交给订单的表单结构核对，
 // 不是对象的明细（null、文字）被拒收，不悄悄丢掉再出卡片；新建客户交空厂区照样按联系方式建默认厂区。虚构数据、内存库。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

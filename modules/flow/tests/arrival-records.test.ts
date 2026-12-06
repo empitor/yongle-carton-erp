@@ -7,7 +7,7 @@ import { orderedPurchase, saveDoc } from '../../../tests/support/receive-fixture
 import { dropMovements, movementRows } from '../../operations/tests/stock-changes-fixture.js';
 import { batchArrivals, batchHasArrivals, documentNumbers, purchaseArrivals, purchaseReferenced, referencedStock, reservedUnits } from '../server/rules/operations-facts.js';
 import { receiptEvents } from '../server/rules/receipt-events.js';
-import { DataManagementService } from '../../admin/server/index.js';
+import { DataManagementService } from '../../admin/tests/admin-services-fixture.js';
 import { blankArrivalLine } from '../shared/index.js';
 import { dataManagementTemplate } from '../../admin/shared/index.js';
 import { command, firstResult, owner } from '../../../tests/support/data-management-fixture.js';

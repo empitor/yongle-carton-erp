@@ -1,6 +1,6 @@
 /**
  * 插座 operationsForAssistant：采购库存交给助手的。助手拿 tools 拼工具目录；确认卡片的数据版本、读订货单、
- * 找流水的范围和系统体检用另外几样（数据管理补记录名称也用版本号那两样）。
+ * 找流水的范围和系统体检（读不出来的记录、负库存）用另外几样（数据管理补记录名称也用版本号那两样）。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
 import type { Store, toolKit } from '../../../core/server/index.js';
@@ -30,4 +30,6 @@ export type OperationsForAssistant = {
   stockVersions: (store: Store, kind?: (typeof stockKind.values)[number]) => (Version & { name: string; balance: number })[];
   /** 内容读不出来的采购明细、库存品、订货单的到货安排，各一句说是哪条 */
   unreadableRecords: (store: Store) => string[];
+  /** 库存为负的库存品（体检用）：名称、单位、余额（千分之一的单位），最多 limit 个 */
+  negativeStock: (store: Store, limit: number) => { name: string; unit: string; units: number }[];
 };

@@ -1,19 +1,23 @@
-// 助手的数据管理命令（management.execute）交给原数据管理服务（DataManagementService）之前要补的一件事：
-// 改产品、库存品的尺寸单位时，按原单位把每条记录的长宽高换算好（dimensionPolicy 不是 relabel），
-// 放进 patches 按记录给；原单位不知道就拒绝，不猜。别的命令原样交过去。
+// 数据管理命令（页面和助手的 management.execute 同一条，DataManagementService 的 execute）改产品、库存品的尺寸单位时：
+// 按原单位把每条记录的长宽高换算好，放进 patches 按记录给（补丁里写了的那一边照写，不换算）；原单位不知道就拒绝，不猜。
+// dimensionPolicy 是 relabel 的只改单位标签。没写 dimensionPolicy 时：页面发来的只改标签（编辑窗交的是整份内容），
+// 助手发来的按原单位换算。
 import { normalizeDimensionUnit, salesDimensions } from '../../sales/shared/index.js';
+import { isRecord } from '../../core/shared/index.js';
 import { AppError } from '../../core/server/index.js';
-import { field } from './chat/result-fields.js';
+import type { Origin } from './managed-save.js';
 
 type Command = {
   module: string;
   action: string;
-  items: { id: number; version: number }[];
+  items: readonly { id: number }[];
   patch: Record<string, unknown>;
   patches?: Record<string, Record<string, unknown>>;
   dimensionPolicy?: 'convert' | 'relabel';
 };
 
+/** 按字段名读记录上的一项（各模块字段不同，没有的是 undefined） */
+const field = (record: unknown, key: string) => (isRecord(record) ? record[key] : undefined);
 /** 记录上一边的尺寸：数字或没填（null）；别的样子说明记录读错了 */
 function dimension(record: unknown, axis: string) {
   const value = field(record, axis);
@@ -21,19 +25,23 @@ function dimension(record: unknown, axis: string) {
   throw new Error('记录的尺寸不是数字：' + axis);
 }
 
-/** records 是这几条记录改之前的样子（按编号能找到） */
-export function withDimensionConversion<T extends Command>(command: T, records: readonly unknown[]): Omit<T, 'dimensionPolicy'> {
-  const { dimensionPolicy, ...input } = command;
-  const converts =
+/** 这条命令要不要换算尺寸：改产品、库存品的尺寸单位，没说只改标签 */
+export function convertsDimensions(command: Command, origin: Origin) {
+  const policy = command.dimensionPolicy ?? (origin === 'management-ui' ? 'relabel' : 'convert');
+  return (
     command.action === 'update' &&
     !!command.patch.dimensionUnit &&
     ['products', 'stock_items'].includes(command.module) &&
-    dimensionPolicy !== 'relabel';
-  if (!converts) return input;
+    policy !== 'relabel'
+  );
+}
+
+/** 换算好的 patches：records 是选中的这几条改之前的样子（按编号找，record 是读出来的那条） */
+export function convertedPatches(command: Command, records: ReadonlyMap<number, { record: unknown }>) {
   const to = normalizeDimensionUnit(command.patch.dimensionUnit);
   const patches: Record<string, Record<string, unknown>> = { ...command.patches };
   for (const item of command.items) {
-    const before = records.find((r) => field(r, 'id') === item.id);
+    const before = records.get(item.id)?.record;
     const from = normalizeDimensionUnit(field(before, 'dimensionUnit'));
     if (!before || !from || !to)
       throw new AppError('原尺寸单位未知，不能猜测换算；请明确仅更正标签或实际尺寸。', 409);
@@ -42,5 +50,5 @@ export function withDimensionConversion<T extends Command>(command: T, records: 
       if (!Object.hasOwn(command.patch, axis)) each[axis] = salesDimensions.convertDimension(dimension(before, axis), from, to);
     patches[String(item.id)] = each;
   }
-  return { ...input, patches };
+  return patches;
 }

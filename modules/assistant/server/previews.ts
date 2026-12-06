@@ -92,13 +92,13 @@ export class AssistantPreviews {
             destructive: true,
             highRisk: true,
             // 和人在页面上一样（passwordRequired）：删除本机最高管理员以外要再输一次密码、还没核对的单据不用；一键清空都要
-            requiresPassword: passwordRequired(this.tools.flow, plan, current),
+            requiresPassword: passwordRequired(this.tools.store, plan, current),
             // 要不要超级管理员模式（records.delete 删已核对的单据和档案，本机最高管理员不用）；
             // 是不是只能在服务器本机做（一键清空、识别工作区的删除）
             requiresSuperMode:
               plan.tool === 'records.delete' &&
               !isLocalAdministrator(current) &&
-              !unconfirmedDeletion(this.tools.flow, plan),
+              !unconfirmedDeletion(this.tools.store, plan),
             localOnly: localOnlyPlan(plan),
           }
         : {}),
@@ -192,7 +192,7 @@ export class AssistantPreviews {
     if (!destructivePlan(plan)) return;
     if (review.automatic) throw new AppError('删除和清空操作只能由人在确认卡片上确认后执行。', 403, 'review-required');
     if (review.proxy && localOnlyPlan(plan)) throw new AppError(localOnlyMessage(plan.tool), 403, 'proxy-deletion');
-    if (!review.passwordVerified && passwordRequired(this.tools.flow, plan, actor))
+    if (!review.passwordVerified && passwordRequired(this.tools.store, plan, actor))
       throw new AppError('删除和清空要输入当前账号密码确认。', 403, 'step-up');
   }
   /** 业务类方案：数据核对、执行、记回执在同一个事务里；要等的执行先提交同步的那一段，等结果出来再记回执 */

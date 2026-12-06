@@ -8,7 +8,7 @@ import {
 } from '../../core/shared/index.js';
 import '../../ai/shared/index.js';
 import type { FinancePageId } from '../../finance/shared/index.js';
-import { modulePages } from './assistant-modules.js';
+import { modulePages } from '../../admin/shared/index.js';
 
 export const assistantManagementHash = pageHref('ai-settings', { tab: 'tools' });
 /**
@@ -56,7 +56,7 @@ export const navigationAliases: Record<string, string> = {
   'document-templates': pageHref('ai-settings', { tab: 'templates' }),
   'ai-plugins': assistantManagementHash,
   'ai-prompts': pageHref('ai-settings', { tab: 'prompts' }),
-  // 助手的模块名（原材料库存、到货、流水这些）打开各自的页面（assistant-modules.ts）
+  // 记录模块（原材料库存、到货、流水这些）打开各自的页面（数据管理的 record-modules.ts）
   ...modulePages,
   delivery_plans: pageHref('warehouse', { kind: 'finished', deliveries: true }),
 };

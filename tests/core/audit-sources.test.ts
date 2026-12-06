@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { DataManagementService } from '../../modules/admin/server/index.js';
-import { recordContext } from '../../modules/overview/server/index.js';
+import { DataManagementService } from '../../modules/admin/tests/admin-services-fixture.js';
+import { recordContext } from '../../modules/overview/tests/overview-reads-fixture.js';
 import { localAdministratorActor } from '../../modules/core/server/index.js';
 import { AUDIT_SOURCE, auditSourceNames } from '../../modules/core/shared/index.js';
 import { auditRows } from '../../modules/core/tests/core-support-fixture.js';

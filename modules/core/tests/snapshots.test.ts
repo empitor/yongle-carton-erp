@@ -21,7 +21,7 @@ import {
 import { saveBusinessRecord } from '../../sales/server/index.js';
 import { businessBase, manualWrite } from '../../../tests/support/business-base-fixture.js';
 import { DatabaseMaintenanceService } from '../../lifecycle/server/index.js';
-import { BusinessReset, DataManagementService } from '../../admin/server/index.js';
+import { BusinessReset, DataManagementService } from '../../admin/tests/admin-services-fixture.js';
 import { pruneSnapshots, snapshotTime } from '../server/backup/snapshots.js';
 import { customerSchema, orderSchema, productSchema } from '../../sales/shared/index.js';
 import { syncBuiltinESMExports } from 'node:module';

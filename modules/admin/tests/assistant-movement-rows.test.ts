@@ -1,9 +1,8 @@
-// 助手按模块读流水（modules/assistant/server/tools/modules.ts）：流水行上补的客户、供应商编号取自订单、采购明细或来源单据，
+// 助手按模块读流水（数据管理给助手的 records.*，modules/admin/server/assistant/record-rows.ts）：流水行上补的客户、供应商编号取自订单、采购明细或来源单据，
 // 来源单据只读流水用到的那几张。虚构数据、内存库。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ctxOf } from '../../../tests/support/assistant-fixture.js';
-import { recordRows } from '../server/tools/modules.js';
+import { recordRows } from '../server/assistant/record-rows.js';
 import { clerk, flowFixture } from '../../../tests/support/flow-fixture.js';
 import { flowChanges } from '../../flow/tests/flow-changes-fixture.js';
 
@@ -23,8 +22,7 @@ test('流水行的客户、供应商编号照旧取自来源；没被流水用�
     lines: [{ orderId: waiting.id, orderLineId: waiting.lines[0].id, stockId: f.finished.id, quantity: '5' }],
   });
   flowChanges(f.store, clerk).tamper('flow_documents', idle.id, '$.虚构的坏内容', 1);
-  const ctx = { ...ctxOf(f.store), ops: f.ops, flow: f.flow };
-  const rows = recordRows(ctx, 'movements', clerk);
+  const rows = recordRows(f.store, 'movements', clerk);
   const parties = (id: number) => rows.filter((r) => Number(r.source_id) === id).map((r) => [r.customerId, r.supplierId]);
   assert.deepEqual(parties(arrival.id), [[undefined, f.supplier.id]], '到货：供应商取自到货单');
   assert.deepEqual(parties(delivery.id), [[f.customer.id, undefined]], '送货：客户取自订单');

@@ -11,7 +11,7 @@ import { existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store, createFullBackup, currentSchemaVersion, localAdministratorActor, registries, restoreFullBackup } from '../../core/server/index.js';
-import { BusinessReset } from '../../admin/server/index.js';
+import { BusinessReset } from '../../admin/tests/admin-services-fixture.js';
 import { FinanceAttachments } from '../server/base/attachments.js';
 import { maker, newSettings } from './finance-fixture.js';
 

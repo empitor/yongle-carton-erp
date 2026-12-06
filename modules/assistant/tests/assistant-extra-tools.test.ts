@@ -1,5 +1,6 @@
-// 助手的系统维护（状态、体检、备份、清空预览）这几个工具本身（extra-tools.ts、tools/system.ts），和目录里的归组。
-// 唛头、收件箱的工具归各自模块，验收在 modules/sales/tests/sockets/、modules/inbox/tests/sockets/。
+// 助手的系统维护（状态、体检、备份）这几个工具本身（extra-tools.ts、tools/system.ts），和目录里的归组。
+// 唛头、收件箱的工具归各自模块，验收在 modules/sales/tests/sockets/、modules/inbox/tests/sockets/；
+// 清空预览归数据管理，验收在 modules/admin/tests/sockets/。
 // 内存库或临时目录、虚构数据。
 import { tamperReceivedUnits } from '../../operations/tests/stock-changes-fixture.js';
 import { flowChanges } from '../../flow/tests/flow-changes-fixture.js';
@@ -15,7 +16,7 @@ import { assistantFixture, confirmCard, systemDeps } from '../../../tests/suppor
 import { Store, localAdministratorActor } from '../../core/server/index.js';
 import { toolCatalog } from '../server/tool-catalog.js';
 import { builtinPluginFor } from '../server/plugins.js';
-import { resetPreview, systemBackup, systemCheck, systemStatus } from '../server/tools/system.js';
+import { systemBackup, systemCheck, systemStatus } from '../server/tools/system.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { clerk, flowFixture } from '../../../tests/support/flow-fixture.js';
 import { orderedPurchase } from '../../../tests/support/receive-fixture.js';
@@ -59,11 +60,11 @@ test('聊天里让助手备份：只出确认卡片，写明会多出一份什�
   }
 });
 
-test('系统状态、体检、清空预览、备份如实（tools/system.ts 只要库和备份设置）：备份进行中拒绝第二个、结束后标记复原', async () => {
+test('系统状态、体检、备份如实（tools/system.ts 只要库和备份设置）：备份进行中拒绝第二个、结束后标记复原', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'erp-system-'));
   const store = new Store(':memory:');
   try {
-    const deps = { ...systemDeps(store, [1, 2]), backup: { dataDir: dir, backupRoot: join(dir, 'out') } };
+    const deps = { ...systemDeps(store), backup: { dataDir: dir, backupRoot: join(dir, 'out') } };
     const status = systemStatus(deps);
     assert.deepEqual(Object.keys(status.records), [
       'customers', 'products', 'orders', 'suppliers', 'purchases', 'stock_movements', 'inbox_items', 'product_marks', 'assistant_threads',
@@ -73,11 +74,6 @@ test('系统状态、体检、清空预览、备份如实（tools/system.ts 只�
     assert.equal(status.databaseMegabytes, null);
     assert.equal(status.backups.total, 0);
     assert.equal(systemCheck(deps).healthy, true);
-    const preview = resetPreview(deps, { scope: 'all' }, admin);
-    assert.equal(preview.workspaces, 2);
-    assert.equal(preview.message, '这只是预览，什么都没删。');
-    assert.equal(resetPreview(deps, { scope: 'business' }, admin).workspaces, undefined);
-    assert.throws(() => resetPreview(deps, { scope: 'nope' }, admin));
     deps.backingUp = true;
     await assert.rejects(systemBackup(deps, { check: () => admin }), /已经有一个备份在进行中/);
     deps.backingUp = false;

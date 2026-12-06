@@ -1,8 +1,8 @@
 // 助手方案的规则（方案的形状在基础 toolKit 的 ToolPlan）：哪些方案只能由人在确认卡片上确认、哪些只能在服务器本机做、确认时要不要输本人密码。
 // 生成方案（tools.ts、chat/workflow-cards.ts）、出卡片（chat/tool-step.ts）、执行（previews.ts）、执行接口（preview-router.ts）、工具权限（tool-registry.ts）共用这一份。
-import { AppError, isLocalAdministrator, type Actor } from '../../core/server/index.js';
-import type { FlowService } from '../../flow/server/index.js';
-import { isAssistantModule, recordKindOf } from '../shared/index.js';
+import { AppError, isLocalAdministrator, type Actor, type Store } from '../../core/server/index.js';
+import { flowForAssistant } from '../../flow/server/index.js';
+import { adminForAssistant } from '../../admin/server/index.js';
 import { isRecord } from '../../core/shared/index.js';
 import { flowKinds } from '../../flow/shared/index.js';
 import { asList, field } from './chat/result-fields.js';
@@ -15,12 +15,12 @@ export type Obj = Record<string, unknown>;
 
 /**
  * 这张卡片改的是哪个模块（修改历史用的全站记录种类，核对区按它用对字段的中文名和状态说法），随卡片交给页面，页面不猜。
- * 方案的参数里写了模块的用它（助手模块名按对照表换成全站记录种类）；
+ * 方案的参数里写了模块的用它（记录模块按对照表换成全站记录种类，插座 adminForAssistant 的 recordModules）；
  * 没写的（按单据办事的命令）看方案里记录本身：单据看 kind，采购单有供应商和明细，订单有客户和明细，库存品看原材料还是成品。
  */
 export function planModule(plan: { args: unknown; before: unknown; after: unknown }) {
   const named = field(plan.args, 'module');
-  if (isAssistantModule(named)) return recordKindOf(named);
+  if (adminForAssistant.recordModules.isModule(named)) return adminForAssistant.recordModules.recordKindOf(named);
   if (typeof named === 'string' && named) return named;
   const row = [plan.after, plan.before].flatMap((v): unknown[] => (Array.isArray(v) ? v : [v])).find(isRecord);
   if (!row) return '';
@@ -44,19 +44,19 @@ export function localOnlyMessage(tool: string) {
   return '这项操作只能在服务器本机用最高管理员账号做。';
 }
 /** 识别工作区（原件、识别结果）的删除 */
-export const WORKSPACE_DELETES = ['delete'];
+const WORKSPACE_DELETES = ['delete'];
 /**
  * 删的是不是还没核对的到货、生产任务、完工、送货单（没动库存、没进账）。只用来判断要不要输密码：
  * 和人在页面上一样，这种单据有编辑权限就能删、不用密码；别的删除，本机最高管理员以外执行前都要核验本人密码
  * （在服务器本机、从域名访问都一样）。仍然只出确认卡片，由人点确认。
- * 执行时按库里的当前状态再判断一次（单据流转的 draftIds：这种单据里还没核对的），预览之后单据被确认了就不再算。
+ * 执行时按库里的当前状态再判断一次（插座 flowForAssistant 的 draftIds：这种单据里还没核对的），预览之后单据被确认了就不再算。
  */
-export function unconfirmedDeletion(flow: Pick<FlowService, 'draftIds'>, plan: PlanArgs) {
+export function unconfirmedDeletion(store: Store, plan: PlanArgs) {
   // 方案里存的是删除服务的选择：module 是单据类型（arrival/task/production/delivery），items 是要删的单据
   const kind = flowKinds.find((k) => k === field(plan.args, 'module')),
     items = asList(field(plan.args, 'items')) ?? [];
   if (plan.tool !== 'records.delete' || !kind || !items.length) return false;
-  const drafts = new Set(flow.draftIds(kind));
+  const drafts = new Set(flowForAssistant.draftIds(store, kind));
   return items.every((i) => drafts.has(Number(field(i, 'id'))));
 }
 /**
@@ -80,10 +80,10 @@ export function localOnlyPlan(plan: PlanArgs) {
  * 一键清空谁确认都要输，和页面初始化业务数据同一条；别的删除和人在页面上删除一样，
  * 本机最高管理员不用，还没核对的单据（unconfirmedDeletion）不用。
  */
-export function passwordRequired(flow: Pick<FlowService, 'draftIds'>, plan: PlanArgs, actor: Actor | null | undefined) {
+export function passwordRequired(store: Store, plan: PlanArgs, actor: Actor | null | undefined) {
   if (!destructivePlan(plan)) return false;
   if (plan.tool === 'management.reset') return true;
-  return !isLocalAdministrator(actor) && !unconfirmedDeletion(flow, plan);
+  return !isLocalAdministrator(actor) && !unconfirmedDeletion(store, plan);
 }
 /**
  * 删除卡片上能改“库存怎么处理”，改了换新的范围摘要（args.deletionDigest）。执行请求要带上卡片上看到的那一版摘要；

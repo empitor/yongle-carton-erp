@@ -1,5 +1,6 @@
 // 只管：把各处的工具定义按固定顺序拼成工具目录。顺序决定注册表视图和系统提示词里工具的先后，新工具加在末尾。
 // 业务模块的工具经各自出口的插座值（<模块>ForAssistant）拿来，助手自己的在 tools/ 等处。
+import { adminForAssistant } from '../../admin/server/index.js';
 import { financeForAssistant } from '../../finance/server/index.js';
 import { flowForAssistant } from '../../flow/server/index.js';
 import { importForAssistant } from '../../import/server/index.js';
@@ -10,12 +11,8 @@ import { promptTools } from './prompt-edit.js';
 import { salesForAssistant } from '../../sales/server/index.js';
 import { inboxForAssistant } from '../../inbox/server/index.js';
 import { documentsForAssistant } from '../../documents/server/index.js';
-import { managementTools } from './tools/management.js';
 import { uiOpenTools } from './tools/ui-open.js';
 import { pageToolDefinitions } from './tools/page.js';
-import { recordLifecycleTools } from './tools/records-lifecycle.js';
-import { recordReadTools } from './tools/records-read.js';
-import { recordSaveTools } from './tools/records-save.js';
 import { sessionTools } from './tools/session.js';
 import { systemTools } from './tools/system.js';
 import { aiStatusTools } from './tools/ai-status.js';
@@ -68,10 +65,7 @@ const all: ToolDefinition[] = [
   ...salesForAssistant.tools,
   ...inboxForAssistant.tools,
   ...documentsForAssistant.tools,
-  ...managementTools,
-  ...recordReadTools,
-  ...recordSaveTools,
-  ...recordLifecycleTools,
+  ...adminForAssistant.tools,
   ...sessionTools,
   ...importForAssistant.tools,
   ...systemTools,

@@ -7,3 +7,7 @@ export { deletionRouter } from './deletion-router.js';
 export { archivedOrConflict, changeLifecycle, lifecycleRegistry } from './lifecycle.js';
 export { lifecycleRouter } from './lifecycle-router.js';
 export { businessRecords } from './records.js';
+import { DatabaseMaintenanceService } from './database-maintenance.js';
+import type { LifecycleForAdmin } from './sockets/lifecycle-for-admin.js';
+/** 交给数据管理服务端的（插座 sockets/lifecycle-for-admin.ts）：助手的删除命令和删除预览用的删除引擎 */
+export const lifecycleForAdmin: LifecycleForAdmin = { deletions: (store) => new DatabaseMaintenanceService(store) };

@@ -46,7 +46,7 @@ async function executeCard(manager: AssistantManager, auth: RequestAuth, req: Re
   assertCardCurrent(plan, input.deletionDigest);
   if (proxy && localOnlyPlan(plan)) throw new AppError(localOnlyMessage(plan.tool), 403, 'proxy-deletion');
   // 还没核对的单据和人在页面上一样：不用密码
-  if (passwordRequired(manager.tools.flow, plan, actor)) {
+  if (passwordRequired(manager.tools.store, plan, actor)) {
     await auth.verifyPassword(req, password);
     passwordVerified = true;
   }

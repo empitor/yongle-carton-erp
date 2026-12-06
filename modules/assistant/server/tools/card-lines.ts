@@ -5,9 +5,8 @@ import { nameWithCustomer } from '../../../sales/shared/index.js';
 import { flowKinds } from '../../../flow/shared/index.js';
 import { fieldRegistry, quantityString } from '../../../core/shared/index.js';
 import { type Obj } from '../plan-rules.js';
-import type { ToolContext } from './context.js';
-import { assistantModules } from '../../shared/index.js';
-import type { Module } from './modules.js';
+import type { Module, ToolContext } from './context.js';
+import { adminForAssistant } from '../../../admin/server/index.js';
 import { asList, field } from '../chat/result-fields.js';
 import type { toolKit } from '../../../core/server/index.js';
 type ToolPlan = toolKit.ToolPlan;
@@ -17,7 +16,7 @@ export type Line = { label: string; value: string };
 /** 卡片标题按名称或单号写、按助手的模块读（recordRow）的几种档案；叫法用全站那一份 */
 const namedRecords: readonly string[] = ['customers', 'suppliers', 'products', 'orders', 'purchases'];
 export const namedModule = (module: string): Module | undefined =>
-  namedRecords.includes(module) ? assistantModules.find((m) => m === module) : undefined;
+  namedRecords.includes(module) ? adminForAssistant.recordModules.names.find((m) => m === module) : undefined;
 /** 是哪种单据（到货、生产任务、完工、送货）；不是单据就没有 */
 export const flowKindOf = (module: string) => flowKinds.find((k) => k === module);
 

@@ -11,15 +11,15 @@ import { financeOnlyToolAllowed } from './tool-registry.js';
 import { localOnlyMessage, localOnlyPlan } from './plan-rules.js';
 import { planStamp } from './card-stamp.js';
 import { inboxRecords, type ContextServices, type ToolContext, type ToolServices, type CheckedCall, type WorkflowToolContext } from './tools/context.js';
-import { newOrderInput, reviewedSave } from './tools/records-save.js';
+import { adminForAssistant } from '../../admin/server/index.js';
+import { overviewForAssistant } from '../../overview/server/index.js';
 import type { ChatServices } from './chat/run-state.js';
 import { requireSignedIn } from '../../core/server/index.js';
-import { recordLink, type Module } from './tools/modules.js';
+import type { Module } from './tools/context.js';
 import { moduleOfPageRecord, snapshotForModel } from './tools/page-record.js';
 import type { recordKinds } from '../../flow/shared/index.js';
 import type { PageSnapshot } from '../shared/index.js';
 import { recordCard, withCard } from './tools/card-summary.js';
-import { withInventoryPolicy } from './tools/records-lifecycle.js';
 import { toolDefinitions } from './tool-catalog.js';
 import { field } from './chat/result-fields.js';
 import type { toolKit } from '../../core/server/index.js';
@@ -34,7 +34,7 @@ type PrepareContext = { proxy?: boolean };
 export class AssistantTools {
   readonly ops: OperationsService;
   readonly flow: FlowService;
-  /** 工具拿到的服务：建助手时给的，加上这里配的收件箱那两样（tools/context.ts 的 ContextServices） */
+  /** 工具拿到的服务：建助手时给的，加上这里配的收件箱那两样和数据管理要的查删改影响（tools/context.ts 的 ContextServices） */
   readonly services: ContextServices;
   /** 各业务域读写函数拿到的东西（tools/context.ts 的 ToolContext） */
   private readonly ctx: ToolContext;
@@ -46,14 +46,14 @@ export class AssistantTools {
     this.ops = new OperationsService(store);
     this.flow = new FlowService(store);
     // 收件箱的工具要的（插座 inboxForAssistant）：导入记录读法；从收件新建订单和 records.propose_save 新建订单同一套整理和保存
+    // （插座 adminForAssistant 的 newOrder）
+    const { newOrder } = adminForAssistant;
     const inbox = {
       records: inboxRecords(store),
-      orders: {
-        input: newOrderInput,
-        create: (order: Record<string, unknown>, actor: Actor) => reviewedSave(this.ctx, { entity: 'orders', action: 'create', input: order }, actor),
-      },
+      orders: { input: newOrder.input, create: (order: Record<string, unknown>, actor: Actor) => newOrder.create(store, order, actor) },
     };
-    this.services = { ...services, inbox };
+    // 数据管理的 management.context 要的（插座 adminForAssistant 的 AdminNeeds）：业务总览的查删改影响
+    this.services = { ...services, inbox, recordContext: overviewForAssistant.recordContext };
     this.ctx = { store, ops: this.ops, flow: this.flow, imports: services.imports, services: this.services, tools: this };
   }
   /** 流程类卡片写“动的是哪条、每行多少、库存怎么变”，和业务类卡片同一份写法（tools/card-summary.ts 的 recordCard） */
@@ -76,7 +76,7 @@ export class AssistantTools {
     const id = field(row, 'id'),
       name = field(row, 'name'),
       number = field(row, 'number');
-    return recordLink(module, {
+    return adminForAssistant.recordLink(module, {
       id: typeof id === 'number' ? id : String(id),
       archived: !!field(row, 'archived'),
       name: name === undefined ? undefined : String(name),
@@ -153,11 +153,14 @@ export class AssistantTools {
     throw new AppError('未注册的写入工具。', 403, 'unknown-tool');
   }
   /**
-   * 删除方案换一种“库存怎么处理”：删的还是原方案那几条（编号和版本都不变），由删除引擎按新选项重新预览，
-   * 换上新的范围摘要和请求编号。权限照删除引擎的规则重新核对（没进超级管理员模式的照样拒绝）。
+   * 删除方案换一种“库存怎么处理”：要编辑权限、只有删除方案能换；删的还是原方案那几条（编号和版本都不变），由数据管理
+   * 交给删除引擎按新选项重新预览，换上新的范围摘要和请求编号（插座 adminForAssistant 的 withInventoryPolicy）。
+   * 权限照删除引擎的规则重新核对（没进超级管理员模式的照样拒绝）。
    */
   deletionWithPolicy(plan: ToolPlan, inventoryPolicy: 'preserve' | 'recalculate', who: Who): ToolPlan {
-    return withInventoryPolicy(this.ctx, plan, inventoryPolicy, who);
+    const actor = requirePermission(who, 'business:edit');
+    if (plan.tool !== 'records.delete') throw new AppError('只有删除方案能选库存怎么处理。');
+    return adminForAssistant.withInventoryPolicy(this.store, plan, inventoryPolicy, actor);
   }
   /** 方案绑定的数据版本：命令自己有绑定的用它的，别的按相关记录的版本号取（card-stamp.ts） */
   stamp(plan: ToolPlan, actor: Actor) {

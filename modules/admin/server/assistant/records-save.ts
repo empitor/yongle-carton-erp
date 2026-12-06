@@ -1,12 +1,14 @@
 // 只管：records.propose_save 新建、修改记录——生成方案时试算校验，执行时交给和人工同一个保存服务（executeSave）。
-import { changeOrderStatus, sales, salesReads, saveBusinessRecord } from '../../../sales/server/index.js';
+import { salesForAdmin } from '../../../sales/server/index.js';
+import { operationsForAdmin } from '../../../operations/server/index.js';
+import { flowForAdmin } from '../../../flow/server/index.js';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
-import type { Actor } from '../../../core/server/index.js';
+import type { Actor, Store } from '../../../core/server/index.js';
 import { isSuperMode } from '../../../core/server/index.js';
 import { reviewedAssistantGrant } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
-import { DataManagementService } from '../../../admin/server/index.js';
+import { DataManagementService } from '../data-management-service.js';
 import { isLocalAdministrator } from '../../../core/server/index.js';
 import { customerSchema, productSchema, orderSchema } from '../../../sales/shared/index.js';
 import { type FlowKind } from '../../../flow/shared/index.js';
@@ -15,10 +17,10 @@ import { purchaseSchema, operationsForAssistant, stockItemSchema, supplierSchema
 import { flowInput } from '../../../flow/shared/index.js';
 import { legacyCents } from '../../../core/shared/index.js';
 import { productPricePatch } from '../../../sales/shared/index.js';
-import { fieldList, isFields, type Fields, type ToolContext, planTool } from './context.js';
+import { fieldList, isFields, type Fields, type AdminContext, planTool } from './context.js';
 import { rehearse } from '../../../core/server/index.js';
-import { flowKindOfModule, moduleName, stockKindOf } from '../../shared/index.js';
-import { moduleSchema, type Module, type ModuleRecord, recordRow, recordVersion } from './modules.js';
+import { flowKindOfModule, moduleName, stockKindOf } from '../../shared/record-modules.js';
+import { moduleSchema, type Module, type ModuleRecord, recordRow, recordVersion } from './record-rows.js';
 import { toolKit } from '../../../core/server/index.js';
 const { positive } = toolKit;
 type ToolPlan = toolKit.ToolPlan;
@@ -63,19 +65,19 @@ export const recordSaveTools = [
   }, {
     build: buildSave,
     commit: (ctx, plan, actor, binding) => {
-      const one = (a: z.output<typeof saveArgs>) => executeSave(ctx, { ...a, fields: a.fields || [] }, actor, binding);
+      const one = (a: z.output<typeof saveArgs>) => executeSave(ctx.store, { ...a, fields: a.fields || [] }, actor, binding);
       return plan.args.items ? { results: z.array(saveArgs).parse(plan.args.items).map(one) } : one(saveArgs.parse(plan.args));
     },
   }),
 ];
 
 /** 订单、采购单现在的状态和版本（采购单比的是基础状态） */
-function currentStatus(ctx: ToolContext, module: 'orders' | 'purchases', id: number) {
+function currentStatus(store: Store, module: 'orders' | 'purchases', id: number) {
   if (module === 'orders') {
-    const order = sales(ctx.store).order(id, true);
+    const order = salesForAdmin.orders(store).order(id, true);
     return order && { from: order.status, version: order.version };
   }
-  const purchase = ctx.ops.views.purchases(true, id)[0];
+  const purchase = operationsForAdmin.stock(store).purchases(true, id)[0];
   return purchase && { from: purchase.baseStatus, version: purchase.version };
 }
 
@@ -84,10 +86,10 @@ function currentStatus(ctx: ToolContext, module: 'orders' | 'purchases', id: num
  * 和页面详情里的“确认 / 退回 / 取消 / 恢复”同一个服务函数；同时改了别的内容的，先按原状态保存内容。
  * 状态没变返回 null，照常保存。
  */
-function saveStatus(ctx: ToolContext, job: SaveJob & { id: number }, actor: Actor, binding: string) {
+function saveStatus(store: Store, job: SaveJob & { id: number }, actor: Actor, binding: string) {
   const { module, id, input } = job;
   if (module !== 'orders' && module !== 'purchases') return null;
-  const current = currentStatus(ctx, module, id);
+  const current = currentStatus(store, module, id);
   if (!current || input.status === current.from) return null;
   const { from } = current,
     to = String(input.status);
@@ -97,23 +99,23 @@ function saveStatus(ctx: ToolContext, job: SaveJob & { id: number }, actor: Acto
       moduleName(module) + '现在是“' + from + '”，不能直接改成“' + to + '”。生产中、待发货、已发货由生产和送货单据推进。',
     );
   const version = job.fields.some((k) => k !== 'status')
-    ? z.object({ version: z.number() }).parse(executeSave(ctx, { ...job, input: { ...input, status: from }, fields: [] }, actor, binding)).version
+    ? z.object({ version: z.number() }).parse(executeSave(store, { ...job, input: { ...input, status: from }, fields: [] }, actor, binding)).version
     : current.version;
   const statusInput = { expectedVersion: version, requestId: randomUUID(), reason: job.reason };
   return module === 'orders'
-    ? changeOrderStatus(ctx.store, id, action, statusInput, actor)
-    : ctx.ops.changePurchaseStatus(id, action, statusInput, actor);
+    ? salesForAdmin.changeOrderStatus(store, id, action, statusInput, actor)
+    : operationsForAdmin.entries(store).changePurchaseStatus(id, action, statusInput, actor);
 }
 
 const isWritable = (m: Module): m is 'customers' | 'products' | 'orders' => m === 'customers' || m === 'products' || m === 'orders';
 
 /** 单据：新的完工单只走登记完工；本机管理员改已有单据走数据管理；别的交给单据流转保存 */
-function saveFlow(ctx: ToolContext, kind: FlowKind, job: SaveJob, actor: Actor, binding: string): unknown {
+function saveFlow(store: Store, kind: FlowKind, job: SaveJob, actor: Actor, binding: string): unknown {
   const { id, input } = job;
   // 新的完工单只走登记完工那一个入口（不挂任务的写 untasked），这里只改已有的完工单
   if (kind === 'production' && !id) throw new AppError('登记完工用 flow.propose_production_completion，不挂生产任务的写在 untasked 里。');
   if (id && isLocalAdministrator(actor))
-    return new DataManagementService(ctx.store).execute(
+    return new DataManagementService(store).execute(
       {
         requestId: randomUUID(),
         module: kind,
@@ -127,13 +129,13 @@ function saveFlow(ctx: ToolContext, kind: FlowKind, job: SaveJob, actor: Actor, 
       'management-assistant',
     ).results[0];
   // 生产任务保存即下达（服务端），和页面上“安排生产”一样
-  return ctx.flow.save(kind, input, actor, id);
+  return flowForAdmin.documents(store).save(kind, input, actor, id);
 }
 
 /** 客户、产品、订单的新建或修改（人点了确认以后）：和人工同一个保存服务，来源记成人核对过的助手 */
 type ReviewedCommand<E> = { entity: E; action: 'create'; input: unknown } | { entity: E; action: 'update'; id: number; input: unknown };
-export function reviewedSave<E extends 'customers' | 'products' | 'orders'>(ctx: ToolContext, command: ReviewedCommand<E>, actor: Actor) {
-  return saveBusinessRecord(ctx.store, command, {
+export function reviewedSave<E extends 'customers' | 'products' | 'orders'>(store: Store, command: ReviewedCommand<E>, actor: Actor) {
+  return salesForAdmin.saveBusinessRecord(store, command, {
     source: 'reviewed-assistant',
     operatorId: actor.id,
     approval: reviewedAssistantGrant(actor.id),
@@ -142,21 +144,21 @@ export function reviewedSave<E extends 'customers' | 'products' | 'orders'>(ctx:
   });
 }
 
-function executeSave(ctx: ToolContext, job: SaveJob, actor: Actor, binding: string): unknown {
+function executeSave(store: Store, job: SaveJob, actor: Actor, binding: string): unknown {
   const { module, id, input } = job;
-  const statusChanged = id ? saveStatus(ctx, { ...job, id }, actor, binding) : null;
+  const statusChanged = id ? saveStatus(store, { ...job, id }, actor, binding) : null;
   if (statusChanged) return statusChanged;
   if (isWritable(module)) {
     const body = module === 'products' && job.confirmDistinct ? { ...input, confirmDistinct: true } : input;
-    return reviewedSave(ctx, id ? { entity: module, action: 'update', id, input: body } : { entity: module, action: 'create', input: body }, actor);
+    return reviewedSave(store, id ? { entity: module, action: 'update', id, input: body } : { entity: module, action: 'create', input: body }, actor);
   }
-  if (module === 'suppliers') return ctx.ops.saveSupplier(input, actor, id);
-  if (module === 'purchases') return ctx.ops.savePurchase(input, actor, id);
+  if (module === 'suppliers') return operationsForAdmin.entries(store).saveSupplier(input, actor, id);
+  if (module === 'purchases') return operationsForAdmin.entries(store).savePurchase(input, actor, id);
   const stockKind = stockKindOf(module);
   if (stockKind)
-    return ctx.ops.saveItem({ ...input, kind: stockKind }, actor, id);
+    return operationsForAdmin.entries(store).saveItem({ ...input, kind: stockKind }, actor, id);
   const kind = flowKindOfModule(module);
-  if (kind) return saveFlow(ctx, kind, job, actor, binding);
+  if (kind) return saveFlow(store, kind, job, actor, binding);
   throw new AppError('此模块不允许直接修改。', 403);
 }
 
@@ -165,7 +167,7 @@ function executeSave(ctx: ToolContext, job: SaveJob, actor: Actor, binding: stri
  * （和页面“安排生产”窗口一次排几种产品一样，每条一张任务），整张卡片在一个事务里，有一条不成就都不建。
  */
 function buildMany(
-  ctx: ToolContext,
+  ctx: AdminContext,
   tool: string,
   asked: { module: Module; items: Record<string, unknown>[]; confirmDistinct?: boolean },
   actor: Actor,
@@ -247,7 +249,7 @@ function candidateFor(module: Module, patch: Record<string, unknown>, before: Mo
   if (module === 'purchases' && before && 'baseStatus' in before && !Object.hasOwn(patch, 'status')) candidate.status = before.baseStatus;
   // 明细原样交给订单结构核对：不是对象的行（null、文字）在那里被拒收，不在这里滤掉
   if (module === 'orders' && Array.isArray(candidate.lines)) candidate.lines = candidate.lines.map(withLegacyCents);
-  if (module === 'customers') return salesReads.customerPatchInput(candidate, patch);
+  if (module === 'customers') return salesForAdmin.customerPatchInput(candidate, patch);
   const stockKind = stockKindOf(module);
   if (stockKind) candidate.kind = stockKind;
   return candidate;
@@ -279,7 +281,7 @@ function warningsOf(module: Module, confirmDistinct?: boolean) {
   return confirmDistinct ? [...base, '已按“是另一个产品”提交，请核对与现有同名产品的尺寸材质不同后再确认。'] : base;
 }
 
-function buildSave(ctx: ToolContext, tool: string, asked: z.output<typeof saveSchema>, actor: Actor, binding: string): ToolPlan {
+function buildSave(ctx: AdminContext, tool: string, asked: z.output<typeof saveSchema>, actor: Actor, binding: string): ToolPlan {
   if (asked.items)
     return buildMany(
       ctx,
@@ -294,7 +296,7 @@ function buildSave(ctx: ToolContext, tool: string, asked: z.output<typeof saveSc
   const { reason: rawReason, ...patch } = asked.patch ?? {},
     statusReason = withStatus(module) && typeof rawReason === 'string' && rawReason.trim() ? rawReason.trim() : undefined;
   if (rawReason !== undefined && !withStatus(module)) patch.reason = rawReason;
-  const before = id ? recordRow(ctx, module, actor, isSuperMode(actor), id) : undefined;
+  const before = id ? recordRow(ctx.store, module, actor, isSuperMode(actor), id) : undefined;
   if (id && !before) throw new AppError('记录不存在或已归档。', 404);
   const candidate = candidateFor(module, patch, before);
   refuseDerived(module, patch);
@@ -304,7 +306,7 @@ function buildSave(ctx: ToolContext, tool: string, asked: z.output<typeof saveSc
     confirmDistinct = module === 'products' && asked.confirmDistinct === true ? true : undefined,
     after = rehearse(ctx.store.db, () => {
       refuseUnknown(fields, parsed);
-      return executeSave(ctx, { module, id, input, fields, reason: statusReason, confirmDistinct }, actor, binding);
+      return executeSave(ctx.store, { module, id, input, fields, reason: statusReason, confirmDistinct }, actor, binding);
     });
   return {
     tool,

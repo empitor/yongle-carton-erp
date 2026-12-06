@@ -1,10 +1,11 @@
 // 只管：助手这边的工具上下文和几种工具写法。上下文是基础 toolKit 的形状（业务库、建助手时给的服务 ToolServices 加上助手自己配的收件箱那两样、外壳）
 // 加上采购库存、单据流转、识别导入三个服务；流程类工具另带这一轮的会话（基础的 ToolConversation）和对话层的部件（own）。
-// 写法（readTool、planTool、toolSpec、workflowTool）是基础的 makers 绑上这两种上下文；另有只有助手用的几个小件（收件箱服务、本机或超级管理员）。
+// 写法（readTool、planTool、toolSpec、workflowTool）是基础的 makers 绑上这两种上下文；另有只有助手用的几个小件（收件箱服务、记录模块）。
 import type { Store } from '../../../core/server/index.js';
 import type { Actor, Deployment, ProblemLog } from '../../../core/server/index.js';
 import type { systemForAssistant } from '../../../system/server/index.js';
-import { canEnterSuperMode, requireLocalAdministrator, toolKit } from '../../../core/server/index.js';
+import { toolKit } from '../../../core/server/index.js';
+import type { adminForAssistant } from '../../../admin/server/index.js';
 import type { AiSettingsManager } from '../../../ai/server/index.js';
 import type { OperationsService } from '../../../operations/server/index.js';
 import type { FlowService } from '../../../flow/server/index.js';
@@ -24,11 +25,8 @@ export const inboxService = (store: Store, accounts: ToolServices['accounts']) =
   new InboxService(store, inboxRecords(store), accounts);
 /** 失败原因、出错原因最多给几个字 */
 export const REASON_CHARS = 300;
-/** 按字段名读的记录（各模块字段不同，没有的字段是 undefined） */
-export type Fields = Readonly<Record<string, unknown>>;
-export const isFields = (v: unknown): v is Fields => typeof v === 'object' && v !== null;
-/** 明细这类对象列表：不是列表算空的 */
-export const fieldList = (v: unknown): Fields[] => (Array.isArray(v) ? v.filter(isFields) : []);
+/** 记录模块（records.* 的 module，raw_inventory 这一套；插座 adminForAssistant 的 recordModules） */
+export type Module = (typeof adminForAssistant.recordModules.names)[number];
 
 /** 装配传入账号模块的只读查询，助手只接收展示所需的字段。 */
 type LoginRecords = (
@@ -63,8 +61,13 @@ type SystemNeeds = Parameters<
 type ImportNeeds = Parameters<(typeof importForAssistant)['taskView']>[0];
 /** 收件箱工具要的服务（插座 inboxForAssistant 写的） */
 type InboxNeeds = Parameters<NonNullable<(typeof inboxForAssistant)['tools'][number]['commit']>>[0]['services'];
-/** 工具拿到的服务：建助手时给的，加上助手拼上下文时自己配的收件箱那两样（导入记录读法、从收件新建订单；tools.ts 配） */
-export type ContextServices = ToolServices & Pick<InboxNeeds, 'inbox'>;
+/** 数据管理工具要的服务（插座 adminForAssistant 写的）：识别导入总入口（ToolServices 里有）和查删改影响 */
+type AdminNeeds = Parameters<NonNullable<(typeof adminForAssistant)['tools'][number]['commit']>>[0]['services'];
+/**
+ * 工具拿到的服务：建助手时给的，加上助手拼上下文时自己配的收件箱那两样（导入记录读法、从收件新建订单）
+ * 和数据管理要的查删改影响（业务总览的 recordContext；tools.ts 配）
+ */
+export type ContextServices = ToolServices & Pick<InboxNeeds, 'inbox'> & Pick<AdminNeeds, 'recordContext'>;
 /** 助手这边读、写工具拿到的东西 */
 export type ToolContext = toolKit.ToolContext<ContextServices> & {
   ops: OperationsService;
@@ -80,8 +83,3 @@ export type WorkflowToolContext = ToolContext & { conversation: toolKit.ToolConv
 export type ToolDefinition = toolKit.ToolDefinition<ToolContext, WorkflowToolContext>;
 export type CheckedCall = toolKit.CheckedCall<ToolContext, WorkflowToolContext>;
 export const { readTool, planTool, toolSpec, workflowTool } = toolKit.makers<ToolContext, WorkflowToolContext>();
-
-/** 本机专用的只读工具：本机最高管理员，或从域名访问的超级管理员账号（用户 2026-11-13 定：只读的放开，写入仍只限本机）。 */
-export function requireLocalOrSuperAdmin(who: Actor | null | undefined) {
-  return who && canEnterSuperMode(who) ? who : requireLocalAdministrator(who);
-}

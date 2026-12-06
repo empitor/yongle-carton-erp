@@ -1,4 +1,7 @@
+import { forAssistant } from './assistant/for-assistant.js';
+import type { AdminOwn } from './assistant/context.js';
+import type { AdminForAssistant } from './sockets/admin-for-assistant.js';
+
 export { dataManagementRouter } from './data-management-router.js';
-export { DataManagementService } from './data-management-service.js';
-export { BusinessReset } from './business-reset.js';
-export { manageWorkspaces } from './workspace-management.js';
+/** 交给助手的（插座 sockets/admin-for-assistant.ts）：查记录、改记录、本机数据管理的命令，记录模块对照和几样卡片、收件要用的 */
+export const adminForAssistant: AdminForAssistant<AdminOwn> = forAssistant;

@@ -17,7 +17,6 @@ import {
   findCommands,
   firstSentence,
 } from '../server/command-directory.js';
-import { FILTER_KEYS_HINT } from '../server/tools/records-filter.js';
 import { toolsOf } from '../../../tests/support/assistant-fixture.js';
 import { Store, type Actor } from '../../core/server/index.js';
 import { field } from '../server/chat/result-fields.js';
@@ -140,10 +139,11 @@ test('查记录的筛选键写在参数结构里；写错键时报错列出能�
       properties: z.looseObject({ filters: z.looseObject({ properties: z.looseObject({}) }) }),
     });
     assert.ok(shown.properties.filters.properties.customerId && shown.properties.filters.properties.q, name + ' 的参数结构里看得到筛选键');
+    const hint = '能用的筛选键：' + Object.keys(shown.properties.filters.properties).join('、');
     for (const wrong of ['orderId', 'name', 'keyword', 'number', 'orderDate', 'date']) {
       const r = schema.safeParse({ module: 'orders', filters: { [wrong]: 1 } });
       assert.equal(r.success, false, wrong + ' 不该被接受');
-      assert.ok(r.error.issues.some((i) => i.message.includes('没有“' + wrong + '”') && i.message.includes(FILTER_KEYS_HINT)), wrong + '：' + JSON.stringify(r.error.issues));
+      assert.ok(r.error.issues.some((i) => i.message.includes('没有“' + wrong + '”') && i.message.includes(hint)), wrong + '：' + JSON.stringify(r.error.issues));
     }
   }
 });

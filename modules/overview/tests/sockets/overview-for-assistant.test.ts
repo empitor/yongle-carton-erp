@@ -1,4 +1,4 @@
-// 插座 overviewForAssistant：业务总览交给助手的两条只读工具（history.records、overview.get）和卡片上把引用换成名称的 historyRefs。
+// 插座 overviewForAssistant：业务总览交给助手的两条只读工具（history.records、overview.get）、卡片上把引用换成名称的 historyRefs、查删改影响的 recordContext。
 // 名字、只读、参数校验、读出来的样子和权限；重写业务总览时靠这些测试判断插座有没有接对。全部是虚构数据，只用内存库。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -90,4 +90,21 @@ test('historyRefs：引用到的客户换成名称，查不到的不给', () =>
     const refs = overviewForAssistant.historyRefs(store, [{ after: { customerId: c.id } }, { after: { customerId: 9999 } }]);
     const named = Object.values(refs).flatMap((table) => Object.entries(table ?? {}));
     assert.deepEqual(named.map(([id, v]) => [id, v.name]), [[String(c.id), '虚构客户甲']]);
+  }));
+
+test('recordContext：一条记录的关联（客户下的订单）和最近修改；不认识的种类报错，没登录被拒', () =>
+  withStore((store) => {
+    const base = businessBase(staff, store);
+    const c = renamedCustomer(store);
+    const order = base.order(c, [base.line(base.product({ name: '虚构关联纸箱' }), 10)]);
+    const context = readAs(overviewForAssistant.recordContext(store, 'customers', c.id, staff), {
+      module: z.literal('customers'),
+      id: z.number(),
+      history: z.array(z.unknown()),
+    });
+    assert.equal(context.id, c.id);
+    assert.equal(context.history.length > 0, true, '带最近修改');
+    assert.match(JSON.stringify(context), new RegExp(order.number), '带客户下的订单');
+    assert.throws(() => overviewForAssistant.recordContext(store, '虚构种类', c.id, staff));
+    assert.throws(() => overviewForAssistant.recordContext(store, 'customers', c.id, null), (e: unknown) => z.looseObject({ status: z.literal(401) }).safeParse(e).success);
   }));

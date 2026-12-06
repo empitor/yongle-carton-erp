@@ -18,15 +18,14 @@ import {
   localAdministratorActor,
 } from '../../modules/core/server/index.js';
 import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
-import { BusinessReset } from '../../modules/admin/server/index.js';
-import { AssistantManager } from '../../modules/assistant/server/index.js';
+import { BusinessReset } from '../../modules/admin/tests/admin-services-fixture.js';
 // 初始化时各模块清自己的表，删除时各模块配合（modules/core/server/records/deletion-rules.ts）。
 import { financeRouter } from '../../modules/finance/server/index.js';
 import '../../modules/import/server/index.js';
 import '../../modules/inbox/server/index.js';
 import { financePermissions, isRecord } from '../../modules/core/shared/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
-import { assistantDeps, assistantFixture, makeSettings, toolsOf } from '../support/assistant-fixture.js';
+import { assistantFixture, toolsOf } from '../support/assistant-fixture.js';
 import { listen, testProblems } from '../support/http-fixture.js';
 import { InboxService } from '../../modules/inbox/server/index.js';
 import { ImportManager } from '../../modules/import/server/index.js';
@@ -37,20 +36,6 @@ import { readAs } from '../support/read-result.js';
 import { flowChanges } from '../../modules/flow/tests/flow-changes-fixture.js';
 
 const field = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined);
-
-/** 用助手总入口读一次只读扩展工具，用完关掉临时建的依赖（不关调用方的 store） */
-function readExtraTool<T>(store: Store, name: string, args: Record<string, unknown>, actor: Actor, read: (raw: unknown) => T): T {
-  const ai = makeSettings();
-  const built = assistantDeps(store, ai);
-  const manager = new AssistantManager(built.deps);
-  try {
-    return read(manager.extras.read(name, args, actor));
-  } finally {
-    manager.registry.close();
-    built.close();
-    ai.close();
-  }
-}
 
 const who = () =>
   localAdministratorActor(pageActor({
@@ -225,9 +210,7 @@ test('助手清空业务数据时，财务已有记录就拒绝，不留孤儿�
     );
     assert.ok(count(store.db, 'SELECT count(*) FROM customers'));
     // 预览时就说清楚，不等到执行才拒绝
-    const preview = readExtraTool(store, 'management.reset_preview', { scope: 'business' }, actor, (raw) =>
-      readAs(raw, { financeRows: z.number(), blocked: z.string() }),
-    );
+    const preview = readAs(tools.read('management.reset_preview', { scope: 'business' }, actor), { financeRows: z.number(), blocked: z.string() });
     assert.ok(preview.financeRows > 0);
     assert.match(preview.blocked, /系统维护/);
   } finally {

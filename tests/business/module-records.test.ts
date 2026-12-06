@@ -1,6 +1,6 @@
 // 按模块读记录只有一份（modules/admin/server/module-records.ts）：数据管理的列表和助手查记录补的名称一样——
-// 单据上记了名字的用记的，没记的按档案补；到货单另补订货单号和原件文件名。助手的模块名和全站记录种类的对照只有一份
-// （modules/assistant/shared/assistant-modules.ts），页面报全站记录种类，助手换成自己的模块。内存库、虚构数据。
+// 单据上记了名字的用记的，没记的按档案补；到货单另补订货单号和原件文件名。记录模块和全站记录种类的对照只有一份
+// （modules/admin/shared/record-modules.ts，验收在 modules/admin/tests/sockets/），页面报全站记录种类，助手换成记录模块。内存库、虚构数据。
 import '../../shared/business-pages/index.js';
 import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
@@ -12,12 +12,10 @@ import { businessBase } from '../support/business-base-fixture.js';
 import { toolsOf } from '../support/assistant-fixture.js';
 import { readAs, must } from '../support/read-result.js';
 import { receiveLines } from '../support/receive-fixture.js';
-import { DataManagementService } from '../../modules/admin/server/index.js';
+import { DataManagementService } from '../../modules/admin/tests/admin-services-fixture.js';
 import { flowSources } from '../../modules/flow/server/index.js';
-import { assistantModules, moduleOfRecord, recordKindOf, stockKindOf } from '../../modules/assistant/shared/index.js';
-import { recordKinds } from '../../modules/flow/shared/index.js';
+import type { recordKinds } from '../../modules/flow/shared/index.js';
 import { productSchema } from '../../modules/sales/shared/index.js';
-import { stockKind } from '../../modules/operations/shared/index.js';
 
 const got = { record: z.looseObject({}), url: z.string() };
 
@@ -97,15 +95,7 @@ test('页面报全站记录种类：库存品按这一条是原材料还是成�
   assert.match(urlOf('stock_items', raw.id), /^#warehouse\?kind=raw&/);
   assert.match(urlOf('stock_items', finished.id), /^#warehouse\?kind=finished&/);
   assert.equal(urlOf('task', task.id), '#production?doc=' + task.id);
-  // 没归档的产品按编号直接打开（已归档的仍在已归档列表里按名称搜，见 modules/assistant/tests/assistant-record-links.test.ts）
+  // 没归档的产品按编号直接打开（记录链接见 modules/admin/tests/sockets/admin-for-assistant.test.ts）
   assert.equal(urlOf('products', product.id), '#products?record=' + product.id);
   assert.throws(() => tools.pageRecord('stock_items', raw.id + 999, actor), /记录不存在/);
-});
-
-test('模块叫法对照只有一份：每个助手模块换成全站记录种类再换回来还是它，页面会报的每种记录都有助手模块', () => {
-  for (const m of assistantModules) assert.equal(moduleOfRecord(recordKindOf(m), stockKindOf(m)), m);
-  for (const record of recordKinds) {
-    const kinds = record === 'stock_items' ? stockKind.values : [undefined];
-    for (const kind of kinds) assert.ok(moduleOfRecord(record, kind), record + (kind ?? ''));
-  }
 });

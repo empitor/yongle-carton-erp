@@ -108,7 +108,7 @@ export class AssistantManager {
     this.tools = new AssistantTools(store, this.services);
     this.promptEdit = new AssistantPromptEdit(store, prompts);
     this.attachments = new AssistantAttachments(store);
-    this.extras = new AssistantExtraTools({ store, imports: services.imports, backup });
+    this.extras = new AssistantExtraTools({ store, backup });
     this.conversations = new AssistantConversations(store, this.attachments);
     // 流程类卡片确认后的执行（登记成出卡片的，工具定义上的 confirmed）：这时没有正在进行的对话，
     // 现建一份流程上下文（不发页面事件、不能中途停）

@@ -16,6 +16,8 @@ const command = z.strictObject({
   patches: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
   confirmDistinct: z.boolean().optional(),
   reason: z.string().trim().min(1).max(1000),
+  /** 改产品、库存品的尺寸单位：convert 按原单位换算长宽高，relabel 只改单位标签；不写时页面发来的只改标签、助手发来的换算 */
+  dimensionPolicy: z.enum(['convert', 'relabel']).optional(),
 });
 
 /**

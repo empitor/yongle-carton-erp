@@ -1,15 +1,15 @@
 // 只管：记录汇总的计算——records.summarize 按模块算的统计数字、采购单未到数量合计、
 // 按每张产出几只算订单要几张纸（allocation）。记录怎么筛在 records-filter.ts。
-import { sales } from '../../../sales/server/index.js';
+import { salesForAdmin } from '../../../sales/server/index.js';
+import { operationsForAdmin } from '../../../operations/server/index.js';
 import { z } from 'zod';
-import { AppError } from '../../../core/server/index.js';
+import { AppError, type Store } from '../../../core/server/index.js';
 import { orderMetrics, productMetrics } from '../../../sales/shared/index.js';
 import { operationsForAssistant, summarizeMovements } from '../../../operations/shared/index.js';
 import { sumMoney } from '../../../operations/shared/index.js';
 import { FINISHED_UNIT, quantityString } from '../../../core/shared/index.js';
 import { effectiveOrder } from '../../../sales/shared/index.js';
-import type { ToolContext } from './context.js';
-import type { Module, ModuleRows } from './modules.js';
+import type { Module, ModuleRows } from './record-rows.js';
 import type { MatchedRows, RecordFilters } from './records-filter.js';
 import { toolKit } from '../../../core/server/index.js';
 const { positive } = toolKit;
@@ -39,8 +39,8 @@ export const allocationSchema = z.strictObject({
   mode: z.enum(['per-product', 'shared']),
 });
 /** records.summarize 带 allocation：按订单明细和每张产出几只，算各型号独立取整和共用时最少要几张。 */
-export function allocateSheets(ctx: ToolContext, allocation: z.output<typeof allocationSchema>) {
-  const order = sales(ctx.store).order(allocation.orderId);
+export function allocateSheets(store: Store, allocation: z.output<typeof allocationSchema>) {
+  const order = salesForAdmin.orders(store).order(allocation.orderId);
   if (!order) throw new AppError('客户订单不存在。', 404);
   // 订单明细单位只有“只”（数据库约束），按每张产出几只换算张数
   const rate = BigInt(allocation.unitsPerSheet),
@@ -122,9 +122,9 @@ function purchaseSummary(rows: readonly PurchaseRow[]) {
 }
 type MovementFilters = Pick<RecordFilters, 'kind' | 'stockId' | 'productId' | 'q' | 'customerId' | 'supplierId'>;
 /** 流水按库存品汇总；库存品按同样的筛选条件挑（按名称规格找的，流水里出现过的也算） */
-function movementSummary(ctx: ToolContext, rows: ModuleRows['movements'], f: MovementFilters, page: { offset: number; limit: number }) {
+function movementSummary(store: Store, rows: ModuleRows['movements'], f: MovementFilters, page: { offset: number; limit: number }) {
   const ids = new Set(rows.map((r) => Number(r.item_id)));
-  const items = ctx.ops.views.items(true).filter(
+  const items = operationsForAdmin.stock(store).items(true).filter(
     (i) =>
       (!f.kind || i.kind === f.kind) &&
       (!f.stockId || i.id === f.stockId) &&
@@ -149,7 +149,7 @@ function statusSummary(rows: readonly Readonly<Record<string, unknown>>[]) {
     ),
   };
 }
-function metricsOf(ctx: ToolContext, matched: MatchedRows, f: RecordFilters, page: { offset: number; limit: number }) {
+function metricsOf(store: Store, matched: MatchedRows, f: RecordFilters, page: { offset: number; limit: number }) {
   switch (matched.module) {
     case 'orders':
       return orderSummary(matched.rows);
@@ -162,7 +162,7 @@ function metricsOf(ctx: ToolContext, matched: MatchedRows, f: RecordFilters, pag
     case 'finished_inventory':
       return operationsForAssistant.inventoryMetrics(matched.rows, 'finished');
     case 'movements':
-      return movementSummary(ctx, matched.rows, f, page);
+      return movementSummary(store, matched.rows, f, page);
     case 'customers':
     case 'suppliers':
     case 'arrivals':
@@ -174,6 +174,6 @@ function metricsOf(ctx: ToolContext, matched: MatchedRows, f: RecordFilters, pag
 }
 
 /** records.summarize：对已经筛好的记录按模块算统计数字。v、f 是 records-read.ts 解析好的参数和筛选条件。 */
-export function summarizeRecords(ctx: ToolContext, v: { module: Module; offset: number; limit: number }, f: RecordFilters, matched: MatchedRows) {
-  return { module: v.module, filters: f, total: matched.rows.length, metrics: metricsOf(ctx, matched, f, v) };
+export function summarizeRecords(store: Store, v: { module: Module; offset: number; limit: number }, f: RecordFilters, matched: MatchedRows) {
+  return { module: v.module, filters: f, total: matched.rows.length, metrics: metricsOf(store, matched, f, v) };
 }

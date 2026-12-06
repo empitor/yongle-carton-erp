@@ -1,5 +1,6 @@
 // 助手 records.search 按状态筛采购单，和采购单页面的筛选同一个口径（modules/operations/shared/purchase-filters.ts 的 matchesPurchase）：
-// 页面上的“待到货”只算已订货、还没到货的，待订货、已取消的不算。内存库、虚构数据。
+// 页面上的“待到货”只算已订货、还没到货的，待订货、已取消的不算。参数说明列全状态叫法见 modules/admin/tests/assistant-record-filters.test.ts。
+// 内存库、虚构数据。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -8,7 +9,6 @@ import { matchesPurchase, purchaseDisplay } from '../../operations/shared/index.
 import { clerk, flowFixture } from '../../../tests/support/flow-fixture.js';
 import { orderedPurchase } from '../../../tests/support/receive-fixture.js';
 import { readAs } from '../../../tests/support/read-result.js';
-import { filterSchema } from '../server/tools/records-filter.js';
 import { toolsOf } from './assistant-support-fixture.js';
 
 /** 六张采购单：待订货、待到货、部分到货、已到齐，没到货就取消的、到了一部分再取消的 */
@@ -62,9 +62,4 @@ test('records.search 采购状态写了页面上没有的叫法：说清楚、�
   } finally {
     f.store.close();
   }
-});
-
-test('给模型看的 status 参数说明列出采购单能用的每一种状态（和采购单页面同一份叫法），不用写错一次才知道', () => {
-  const said = filterSchema.shape.status.description ?? '';
-  for (const [, label] of purchaseDisplay.purchaseStatusOptions) assert.ok(said.includes(label), '说明里没有“' + label + '”：' + said);
 });

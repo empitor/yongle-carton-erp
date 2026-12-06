@@ -37,8 +37,6 @@ function probe(judge: (plan: { tool: string; args: Record<string, unknown> }) =>
     deleting = judge({ tool, args: { action: 'delete' } });
   return plain ? '总是' : deleting ? '删除时' : '';
 }
-/** 判断密码时单据流转只看“这些单据里哪些还没核对”：探测时一张都没有 */
-const noDrafts = { draftIds: () => [] };
 
 /** 流程类、业务类的写入怎么走：业务类出方案卡片；流程类按两张名单（出卡片的、直接执行的） */
 function writeWay(name: string, kind: string, plans: boolean) {
@@ -54,7 +52,9 @@ function writeWay(name: string, kind: string, plans: boolean) {
 
 /** 现在的界限：每条工具一行（按目录顺序），四种账号的命令目录指纹 */
 export function toolLimits() {
-  const registry = new AssistantToolRegistry(new Store(':memory:'));
+  // 判断密码时单据流转只看“这些单据里哪些还没核对”：探测用空库，一张都没有
+  const store = new Store(':memory:');
+  const registry = new AssistantToolRegistry(store);
   try {
     const shown = new Map(registry.view().tools.map((t) => [t.name, t]));
     const usable = Object.fromEntries(who.map((w) => [w, new Map(registry.view(accounts[w]).tools.map((t) => [t.name, t.permitted]))]));
@@ -75,7 +75,7 @@ export function toolLimits() {
         不可逆: probe(destructivePlan, t.name),
         只限本机: probe(localOnlyPlan, t.name),
         要密码: who
-          .map((w) => [w, probe((p) => passwordRequired(noDrafts, p, accounts[w]), t.name)])
+          .map((w) => [w, probe((p) => passwordRequired(store, p, accounts[w]), t.name)])
           .filter(([, when]) => when)
           .map(([w, when]) => w + when)
           .join('、'),
@@ -93,5 +93,6 @@ export function toolLimits() {
     return { 工具: tools, 命令目录: directories };
   } finally {
     registry.close();
+    store.close();
   }
 }
