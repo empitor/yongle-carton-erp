@@ -17,6 +17,8 @@ type Turn = { uploads?: Upload[]; who?: Actor; page?: string };
 const unused = () => {
   throw new Error('识别导入的命令不该回外壳调用');
 };
+/** 命令拿到的这一轮会话：推给页面的事件按插座写的那几种 */
+type Conversation = Parameters<NonNullable<(typeof importForAssistant)['tools'][number]['confirmed']>>[0]['conversation'];
 const shell: toolKit.ToolShell = { read: unused, prepare: unused, commit: unused, recordCard: unused };
 
 /** 按名字找交给助手的命令，找不到报错 */
@@ -39,7 +41,7 @@ export function talk(store: Store, services: Services) {
   });
   const events: { event: string; data: unknown }[] = [];
   const threadId = randomUUID();
-  const conversation = (turn: Turn = {}): toolKit.ToolConversation => {
+  const conversation = (turn: Turn = {}): Conversation => {
     const uploads = turn.uploads ?? [];
     const files = uploads.map((u) => ({
       id: randomUUID(),
@@ -64,7 +66,7 @@ export function talk(store: Store, services: Services) {
       emit: (event, data) => void events.push({ event, data }),
     };
   };
-  const ctx = (c: toolKit.ToolConversation) => ({ store, services, tools: shell, conversation: c });
+  const ctx = (c: Conversation) => ({ store, services, tools: shell, conversation: c });
   /** 直接执行（用工具的一方名单里直接执行的那几次） */
   const run = (name: string, args: unknown, c = conversation()) => {
     const call = importTool(name).check(args);

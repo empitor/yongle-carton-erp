@@ -1,4 +1,4 @@
-// 助手页面按结构认服务端发来的数据（modules/assistant/web/chat-events.ts 的回复事件、modules/assistant/shared 的导出文件结构）：
+// 助手页面按结构认服务端发来的数据（modules/assistant/web/chat-events.ts 的回复事件、单据导出给的导出文件结构 documentsWebForAssistant.exportedFile）：
 // 喂的都是内存里的助手服务真实产生的（模型用替身），经 JSON 来回一次，和浏览器收到的一样。
 // 上传附件、语音识别的回答按接口表有类型（服务端的返回值编译时按表查），页面不再按结构认。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { exportFileSchema } from '../web/chat-events.js';
+import { documentsWebForAssistant } from '../../documents/web/index.js';
 import { orderSchema } from '../../sales/shared/index.js';
 import { routeChatEvent, type ChatEventHandlers } from '../web/chat-stream.js';
 import { readExportFile } from '../web/chat-events.js';
@@ -108,7 +108,7 @@ test('导出单据：直接导出的下载效果、消息里的导出文件、�
     const events: [string, unknown][] = [];
     const view = await a.manager.chat(t.id, a.input('把这张采购单导出来', randomUUID()), actor, 'test', (event, data) => {
       events.push([event, data]);
-      const file = z.looseObject({ type: z.string().optional(), file: exportFileSchema.optional() }).parse(data).file;
+      const file = z.looseObject({ type: z.string().optional(), file: documentsWebForAssistant.exportedFile.optional() }).parse(data).file;
       if (event === 'effect' && file) {
         f.docs.delivered(file.exportId, actor);
         f.docs.complete(file.exportId, file.sha256, actor);
@@ -117,7 +117,7 @@ test('导出单据：直接导出的下载效果、消息里的导出文件、�
     assert.deepEqual(effectTypes(routeAll(events)), ['download']);
     const exported = view.messages.at(-1)?.exports ?? [];
     assert.equal(exported.length, 1);
-    assert.ok(exportFileSchema.safeParse(wire(exported[0])).success, '消息里的导出文件');
+    assert.ok(documentsWebForAssistant.exportedFile.safeParse(wire(exported[0])).success, '消息里的导出文件');
     a.replies.push(call('documents.export', f.exp('purchase', f.purchase.id)), { message: '请确认。', toolCalls: [] });
     const carded = await a.manager.chat(t.id, a.input('导出并标记已订货', randomUUID()), actor, 'test', () => {}, () => actor);
     const done = z.looseObject({ file: z.unknown() }).parse(await confirmCard(a, carded, 0, actor, 'test'));

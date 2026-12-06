@@ -9,7 +9,7 @@ import type { AiSettings, PromptPresets } from '../../ai/server/index.js';
 import { importForAssistant } from '../../import/server/index.js';
 import type { PromptModuleId } from '../../ai/shared/index.js';
 import { inboxForAssistant } from '../../inbox/server/index.js';
-import { inboxService, type ToolServices } from './tools/context.js';
+import { inboxService, type ChatEmit, type ToolServices } from './tools/context.js';
 import { conversationSlot } from './conversation-slots.js';
 import { agentBudgetConfig, type AgentBudgetLimits } from './budget.js';
 import { AssistantPromptEdit } from './prompt-edit.js';
@@ -40,7 +40,7 @@ const recentThread = rows.assistant_threads.pick({ id: true, title: true }).exte
  * 一轮对话这个请求自己的东西（chat 的最后几个参数）：推给页面的事件、现在登录的是谁（中途换了人、改了权限就停）、
  * proxy（从公网域名进来：只能在服务器本机做的操作，一键清空，生成方案时就说明）。
  */
-type ChatLive = [emit: (event: string, data: unknown) => void, liveActor: () => Actor | null, options?: { proxy?: boolean }];
+type ChatLive = [emit: ChatEmit, liveActor: () => Actor | null, options?: { proxy?: boolean }];
 
 /**
  * 助手要用的别的模块的东西，建助手时一次给全（装配在 server/index.ts），缺一样编译不过：

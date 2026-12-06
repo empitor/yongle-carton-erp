@@ -20,6 +20,7 @@ import { selfBoundedResults } from '../tools/web.js';
 import { noteSources, stepLabel } from './turn-trail.js';
 import { WORKFLOW_DIRECT } from './workflow-direct.js';
 import { adminForAssistant } from '../../../admin/server/index.js';
+import { exportedFile } from '../../../documents/shared/index.js';
 import { observeForPage } from '../tools/page-record.js';
 import { field, firstText, listField } from './result-fields.js';
 import { planCard } from '../json-view.js';
@@ -52,10 +53,10 @@ async function proposeCard(svc: ChatServices, run: ChatRun, plan: ToolPlan, stam
     const module = field(planArgs, 'module');
     if (adminForAssistant.recordModules.isModule(module) && field(result, 'id'))
       links.push({ url: svc.tools.link(module, result), label: firstText([field(result, 'number'), field(result, 'name')], plan.label) });
-    emit('effect', { type: 'business', module });
-    // 导出类的卡片：文件交给页面下载（真人确认时由核对区下载，useAssistantReview.ts）
-    const file = field(result, 'file');
-    if (file) emit('effect', { type: 'download', file });
+    emit('effect', { type: 'business', ...(typeof module === 'string' ? { module } : {}) });
+    // 导出类的卡片：文件交给页面下载（真人确认时由核对区下载，useAssistantReview.ts）；按单据导出给的导出文件结构认
+    const file = exportedFile.safeParse(field(result, 'file'));
+    if (file.success) emit('effect', { type: 'download', file: file.data });
     return { state: 'executed', previewId, label: plan.label, result };
   }
   plans.push(planCard(view));
@@ -138,7 +139,8 @@ function noteDirectResult(run: ChatRun, name: string, does: string | undefined, 
 /** 只读命令做完以后：打开页面、记下搜索到的网址和来源、结果里带的记录链接 */
 function noteReadResult(svc: ChatServices, run: ChatRun, name: string, result: unknown) {
   run.facts.reads++;
-  if (name === 'ui.open') run.emit('effect', { type: 'navigate', url: field(result, 'url') });
+  const url = field(result, 'url');
+  if (name === 'ui.open' && typeof url === 'string') run.emit('effect', { type: 'navigate', url });
   if (name === 'web.search') noteSearchResult(svc.store, run.id, result);
   noteSources(run, name, result);
   for (const r of listField(result, 'results') ?? [result]) {

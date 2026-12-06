@@ -61,3 +61,16 @@ export type DocumentExportStatus = Omit<DocumentExport, 'actorId'> & {
   verified: true;
   message: string;
 };
+/**
+ * 导出好的一份文件里页面下载、显示要用的几项（导出状态的一部分，别的键原样留着）。助手推给页面下载的、消息里的导出文件、
+ * 导出卡片执行结果里的 file 都按它认：助手服务端推之前核对，助手前端经插座 documentsWebForAssistant 的 exportedFile 认。
+ */
+export const exportedFile: z.ZodType<Pick<DocumentExportStatus, 'exportId' | 'url' | 'sha256' | 'filename' | 'markOrdered' | 'markShipped'>> =
+  z.looseObject({
+    exportId: z.string(),
+    url: z.string(),
+    sha256: z.string(),
+    filename: z.string(),
+    markOrdered: z.boolean(),
+    markShipped: z.boolean(),
+  });

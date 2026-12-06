@@ -3,7 +3,7 @@ import type { Actor, Store } from '../../core/server/index.js';
 import { AppError } from '../../core/server/index.js';
 import { flowForDocuments } from '../../flow/server/index.js';
 import { operationsForDocuments } from '../../operations/server/index.js';
-import type { DocumentExport, DocumentKind, ExportOptions, documentExportSchema } from '../shared/index.js';
+import type { DocumentExport, DocumentKind, documentExportSchema, exportOptionsSchema } from '../shared/index.js';
 import type { FormResult, PurchaseRecord } from './forms.js';
 import { DocumentTemplateSettings } from './settings.js';
 // 正式导出的核对（service.ts 的 generate、status、file、complete 用）：排版前单据能不能这样导出、排版期间有没有被改、
@@ -63,7 +63,7 @@ export function checkUnchanged(store: Store, built: Built, latest: Built) {
 }
 
 /** 不按列查的内容；已经有列的字段（单据、格式、文件、模板、订货单号、送货日期、三个时间）不在这里再存一份 */
-export function exportOptions(v: ExportRequest, built: Built): ExportOptions {
+export function exportOptions(v: ExportRequest, built: Built): z.output<typeof exportOptionsSchema> {
   return {
     markOrdered: v.markOrdered,
     markShipped: v.markShipped,

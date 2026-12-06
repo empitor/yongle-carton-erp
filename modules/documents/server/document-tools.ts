@@ -10,10 +10,10 @@ import { mergedOrderRows, shipDeliveryNow } from './export-delivery.js';
 import { listExports } from './export-records.js';
 import { BusinessDocuments } from './service.js';
 import { DocumentTemplateSettings } from './settings.js';
-import type { DocumentsForAssistant } from './sockets/documents-for-assistant.js';
+import type { DocumentsEvents, DocumentsForAssistant } from './sockets/documents-for-assistant.js';
 
 const { paging, uuid, positive } = toolKit;
-const { readTool, workflowTool } = toolKit.makers<toolKit.ToolContext>();
+const { readTool, workflowTool } = toolKit.makers<toolKit.ToolContext, toolKit.InConversation<toolKit.ToolContext, DocumentsEvents>>();
 
 const exportsSchema = z.strictObject({ ...paging });
 /** documents.export 的参数：助手合并导出时到货安排按行号写（order_batch.draft 里的 row），这里换成行键 */

@@ -62,3 +62,10 @@ test('文件卡片：文件名、存好后单据怎么变、保存按钮', () =>
   assert.match(html, /文件存好后出库、扣成品库存，送货单变“送货中”/);
   assert.match(html, /<button/);
 });
+
+test('认导出文件：页面要的几项都在才认，别的键原样留着', () => {
+  const full = { ...file, markOrdered: true, markShipped: false, businessStatus: '待到货' };
+  assert.deepEqual(documentsWebForAssistant.exportedFile.parse(full), full);
+  assert.equal(documentsWebForAssistant.exportedFile.safeParse({ ...file, markOrdered: true }).success, false, '少了 markShipped');
+  assert.equal(documentsWebForAssistant.exportedFile.safeParse({ ...full, sha256: 1 }).success, false, '校验值不是文字');
+});

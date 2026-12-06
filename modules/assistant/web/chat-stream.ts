@@ -39,7 +39,7 @@ export function chatProgressText(event: string, d: unknown): string | undefined 
   // 命令的叫法由服务器给（“联网搜索：……”“读网页：……”）
   if (event === 'tool') {
     const tool = chatEvent.tool(d);
-    return tool.state === 'running' ? '正在' + String(tool.label) + '…' : '正在整理结果…';
+    return tool.state === 'running' ? '正在' + tool.label + '…' : '正在整理结果…';
   }
   return undefined;
 }
@@ -51,7 +51,7 @@ function queueText(q: ReturnType<typeof chatEvent.queue>) {
 function progressText(p: ChatProgress) {
   if (p.stage === 'retrying') return 'AI 连接中断，正在重发（第 ' + String(p.attempt) + ' 次）…';
   if (p.stage === 'thinking') return '正在思考…';
-  return '正在处理 · ' + (p.receivedChars || 0) + ' 字符';
+  return '正在处理 · ' + ('receivedChars' in p ? p.receivedChars : 0) + ' 字符';
 }
 
 /** 把一条已解析的事件分给对应的处理（result 不在这里：readEventStream 读完交回整份会话） */
@@ -63,7 +63,7 @@ export function routeChatEvent(event: string, d: unknown, on: ChatEventHandlers)
   if (event === 'said') on.said(chatEvent.said(d));
   if (event === 'reasoning') {
     const r = chatEvent.reasoning(d);
-    on.reasoning(r.round || 1, r.text ?? '');
+    on.reasoning(r.round, r.text);
   }
   if (event === 'progress') on.modelProgress(chatEvent.progress(d));
   const progress = chatProgressText(event, d);
@@ -134,8 +134,8 @@ export const reasoningChars = (parts: ReasoningPart[]) =>
 
 /** 思考了多少字：进度事件里的 reasoningChars 是这一轮模型调用的字数，新一轮（stage: model）开始时把上一轮的并进 done */
 export type ThinkingCount = { done: number; current: number };
-export function countThinking(c: ThinkingCount, d: Pick<ChatProgress, 'stage' | 'reasoningChars'>): ThinkingCount {
+export function countThinking(c: ThinkingCount, d: ChatProgress): ThinkingCount {
   if (d.stage === 'model') return { done: c.done + c.current, current: 0 };
-  if (typeof d.reasoningChars === 'number') return { done: c.done, current: d.reasoningChars };
+  if ('receivedChars' in d && typeof d.reasoningChars === 'number') return { done: c.done, current: d.reasoningChars };
   return c;
 }

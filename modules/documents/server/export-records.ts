@@ -11,12 +11,13 @@ import {
   type DocumentFormat,
   type DocumentKind,
   type DocumentTemplate,
-  type ExportOptions,
 } from '../shared/index.js';
 import { DAY_MS } from '../../core/shared/index.js';
 // 导出记录表 document_exports 的读写：存一份导出（含文件内容）、按编号读回对外的导出记录、读文件内容、
 // 记已下载、已交付完成，过了保存期只清文件内容。权限、核对和改业务状态在 service.ts。
 
+/** document_exports.options 存的那几项 */
+type ExportOptions = z.output<typeof exportOptionsSchema>;
 /** 导出文件内容保留多少天：过期后只清文件内容，导出记录留着；还要这份文件就重新导出 */
 export const EXPORT_FILE_KEEP_DAYS = 180;
 /** 过了保存期的导出文件只清内容（bytes 置空），行、摘要、模板快照都留着。返回清了几份 */
