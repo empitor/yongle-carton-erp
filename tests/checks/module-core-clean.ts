@@ -40,7 +40,7 @@ export const notBusiness: NotBusiness[] = [
     file: 'modules/core/server/http/assistant-approval.ts',
     kind: '结构',
     name: 'reviewedAssistantGrant',
-    why: '确认卡片的凭据由基础签发，客户产品订单交给数据管理的记录适配（modules/sales/server/admin-records.ts，助手的记录命令和数据管理保存都走它）调它签发；业务模块不能往上用助手，只能放在基础',
+    why: '确认卡片的凭据由基础签发，执行器（数据管理 modules/admin/server/managed-save.ts 的 saveHow，助手的记录命令 records-save.ts 和数据管理命令都经它）调它签发，经记录适配保存的参数交给客户产品订单转交保存服务；业务模块不能往上用助手，只能放在基础',
   },
   {
     file: 'modules/core/server/http/assistant-approval.ts',

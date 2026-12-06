@@ -64,8 +64,8 @@ test('stock_items：列表补用没用过（有流水是 moved，只被采购明
     const finished = f.base.finished(owned, { name: '虚构客户成品' });
     const parties = { customers: new Set([f.customer.id]), suppliers: new Set<number>() };
     assert.deepEqual(managed.stock_items.byParty?.(f.store, parties, [f.raw.id, f.finished.id, finished.id]), [finished.id]);
-    assert.equal(managed.stock_items.dimensions?.unit('mm'), 'mm');
-    assert.equal(managed.stock_items.dimensions?.convert(2, 'cm', 'mm'), 20);
+    assert.equal(managed.stock_items.unitConversion?.unit('mm'), 'mm');
+    assert.equal(managed.stock_items.unitConversion?.convert(2, 'cm', 'mm'), 20);
   } finally {
     f.store.close();
   }
@@ -74,7 +74,7 @@ test('stock_items：列表补用没用过（有流水是 moved，只被采购明
 test('save：供应商、采购单、库存品交给采购库存自己的保存（新建不给编号，改给编号）', () => {
   const f = fixture();
   try {
-    const how = { actor, origin: 'management-ui' } as const;
+    const how = { actor };
     const supplier = managed.suppliers.save(f.store, how, undefined, { name: '虚构新供应商' }, {});
     const renamed = managed.suppliers.save(f.store, how, supplier.id, { name: '虚构改名供应商', version: supplier.version }, {});
     assert.deepEqual([renamed.id, renamed.name], [supplier.id, '虚构改名供应商']);

@@ -2,7 +2,7 @@
 // 按原单位把每条记录的长宽高换算好，放进 patches 按记录给（补丁里写了的那一边照写，不换算）；原单位不知道就拒绝，不猜。
 // 只有助手发来的命令收 dimensionPolicy（assistantCommand）：写 relabel 的只改单位标签，没写的按原单位换算。
 // 页面发来的命令不收这一项（带了回 400），只改标签（编辑窗交的是整份内容）。
-// 哪些模块有尺寸、单位怎么认、怎么换算由各业务模块的记录适配给（dimensions）。
+// 哪些模块有尺寸、单位怎么认、怎么换算由各业务模块的记录适配给（unitConversion）。
 import { z } from 'zod';
 import { isRecord } from '../../core/shared/index.js';
 import { AppError } from '../../core/server/index.js';
@@ -34,7 +34,7 @@ function dimension(record: unknown, axis: string) {
 }
 
 /** 有尺寸的模块（产品、库存品）怎么认单位、怎么换算；别的模块没有 */
-const dimensionsOf = (module: string) => (isManagedModule(module) ? managedAdapters[module].dimensions : undefined);
+const dimensionsOf = (module: string) => (isManagedModule(module) ? managedAdapters[module].unitConversion : undefined);
 
 /** 这条命令要不要换算尺寸：助手发来的改产品、库存品的尺寸单位，没说只改标签 */
 export function convertsDimensions(command: Command, origin: Origin) {

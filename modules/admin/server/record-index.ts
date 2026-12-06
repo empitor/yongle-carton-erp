@@ -1,6 +1,6 @@
 import type { Store } from '../../core/server/index.js';
 import { managedAdapters, type ManagedModule, type ManagedRecord } from './record-adapters.js';
-import type { IndexEntry } from './sockets/record-adapters.js';
+import type { IndexEntry } from './record-adapter-types.js';
 
 /*
  * 数据管理挑一页、按关键字搜用的目录：一个模块全部记录的编号和单号或名称，只读两三列、不组装视图。

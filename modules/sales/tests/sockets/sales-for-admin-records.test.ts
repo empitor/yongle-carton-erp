@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { salesForAdmin } from '../../server/index.js';
+import { reviewedAssistantGrant } from '../../../core/server/index.js';
 import { businessBase } from '../../../../tests/support/business-base-fixture.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
 
@@ -76,7 +77,9 @@ test('改订单状态：和订单详情的按钮同一个状态动作，版本�
 test('助手确认的保存记成人核对过的助手；交给录入结构前补全厂区、价格、明细的分；已发货的标高风险；链接直接打开那一条', () => {
   const f = fixture();
   try {
-    const created = records.customers.save(f.store, undefined, { name: '虚构助手客户' }, actor);
+    /** 数据管理（执行器）交来的：人确认过的助手卡片，带它现发的凭据 */
+    const how = { actor, origin: 'management-assistant', approval: reviewedAssistantGrant(actor.id) } as const;
+    const created = records.customers.save(f.store, undefined, { name: '虚构助手客户' }, how);
     assert.equal(created.name, '虚构助手客户');
     const { candidate } = records.customers;
     assert.ok(candidate);
@@ -92,8 +95,8 @@ test('助手确认的保存记成人核对过的助手；交给录入结构前�
     assert.equal(records.customers.link({ id: created.id, archived: true }), '#customers?record=' + created.id + '&archived=1');
     assert.deepEqual([records.customers.record, records.products.name, records.orders.name], ['customers', '产品', '订单']);
     assert.match(records.products.dependencies?.customerId ?? '', /所属客户/);
-    assert.ok(records.products.save(f.store, undefined, { name: '虚构另一个纸箱' }, actor).id > 0);
-    assert.equal(records.orders.save(f.store, f.order.id, { ...managed.orders.input(row), version: row.version, notes: '虚构备注' }, actor).notes, '虚构备注');
+    assert.ok(records.products.save(f.store, undefined, { name: '虚构另一个纸箱' }, how).id > 0);
+    assert.equal(records.orders.save(f.store, f.order.id, { ...managed.orders.input(row), version: row.version, notes: '虚构备注' }, how).notes, '虚构备注');
   } finally {
     f.store.close();
   }

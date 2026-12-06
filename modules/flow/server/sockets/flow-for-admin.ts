@@ -1,16 +1,18 @@
 /**
  * 插座 flowForAdmin：单据流转交给数据管理服务端的——到货、生产任务、完工、送货四种单据的记录适配：数据管理页怎么读（补上关联的名称）、
  * 搜、存、只改说明、核对撤销取消、归档，助手 records.* 怎么筛（状态叫法）、读到货记录、补关联客户；形状照基础 toolKit 的
- * ManagedAdapter、RecordAdapter 填本模块的单据，和数据管理那边（modules/admin/server/sockets/record-adapters.ts）对上，放进它的表时由类型核对。另交数据管理接给采购库存流水适配的
+ * ManagedAdapter、RecordAdapter 填本模块的单据，和数据管理那边（modules/admin/server/record-adapter-types.ts）对上，放进它的表时由类型核对。另交数据管理接给采购库存流水适配的
  * 来源单据上的客户、供应商，和全站记录种类、中文名（数据管理交给助手的记录上下文、修改历史、页面记录对照用）。
  * 实现（server/admin-records.ts，server/index.ts 交出）标注这个类型；验收测试在 modules/flow/tests/sockets/。
  */
 import type { DatabaseSync } from 'node:sqlite';
-import type { Store, toolKit } from '../../../core/server/index.js';
+import type { Actor, Store, toolKit } from '../../../core/server/index.js';
 import type { ArrivalRecord, flowInput, FlowDocView, FlowKind, recordKinds, recordNames } from '../../shared/index.js';
 
 /** 名称里有关键字的客户、供应商（含归档的） */
 type Parties = { customers: Set<number>; suppliers: Set<number> };
+/** 数据管理保存时交来的：本模块只看谁办的 */
+type How = { actor: Actor };
 
 /**
  * 单据上补的名称：产品名（生产任务、完工）、客户名（送货）、供应商名、订货单号和原件文件名（到货）；
@@ -25,7 +27,7 @@ type Named<K extends FlowKind> = FlowDocView<K> & DocumentNames;
 
 /** 单据办完交回的（只改说明的另带这次有没有改动） */
 type Done = FlowDocView & { changed?: boolean };
-type WideManaged<K extends FlowKind> = toolKit.ManagedAdapter<Named<K>, ReturnType<typeof flowInput<K>>, FlowDocView<K>, Named<K>, Parties, Done>;
+type WideManaged<K extends FlowKind> = toolKit.ManagedAdapter<Named<K>, ReturnType<typeof flowInput<K>>, FlowDocView<K>, How, Named<K>, Parties, Done>;
 /**
  * 数据管理页的一种单据：读出来的补上关联的名称（选中的是单据本身）。读、选中、只改说明（生产任务没有说明栏目）、核对撤销取消、
  * 归档恢复、审计表（flow_<种类>）都由单据流转给
@@ -37,7 +39,7 @@ export type Managed<K extends FlowKind> = WideManaged<K> &
 type DocumentRow<K extends FlowKind> = Named<K> & { customerIds: (number | undefined)[] };
 /** 到货记录给助手看的一条：编号是到货单编号，另带到货记录编号；已归档的到货单不在到货记录里，按单据读 */
 type ArrivalRow = (Omit<ArrivalRecord<unknown>, 'id'> & { id: number; receiptRecordId: string; kind: 'arrival'; archived: boolean }) | DocumentRow<'arrival'>;
-type WideAssistant<Row> = toolKit.RecordAdapter<Row, { status?: string }, FlowKind, FlowDocView>;
+type WideAssistant<Row> = toolKit.RecordAdapter<Row, { status?: string }, How, FlowKind, FlowDocView>;
 /**
  * 助手查记录、改记录的一个记录模块：Row 是一条。都有页面、按界面叫法和人说的旧叫法筛状态、能存（新的完工单只走登记完工）、
  * 本机管理员改已有的走数据管理命令、保存卡片上提醒什么时候动库存

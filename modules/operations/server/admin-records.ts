@@ -153,7 +153,7 @@ const managed: Adapters['managed'] = {
       return items.filter((s) => owned.has(Number(s.product_id))).map((s) => s.id);
     },
     save: (store, how, id, input) => entries(store).saveItem(input, how.actor, id),
-    dimensions: { unit: normalizeDimensionUnit, convert: salesDimensions.convertDimension },
+    unitConversion: { unit: normalizeDimensionUnit, convert: salesDimensions.convertDimension },
   },
 };
 
@@ -166,7 +166,7 @@ const inventory = (name: string, kind: Kind): Adapters['records']['raw_inventory
   rows: (store, archived, only) => stock(store).items(archived, only).filter((i) => i.kind === kind),
   link: (row) => pageHref('warehouse', { kind, record: Number(row.id), archived: row.archived }),
   partyIds: (store, f) => stockIdsOfParty(store, f),
-  save: (store, id, input, actor) => entries(store).saveItem({ ...input, kind }, actor, id),
+  save: (store, id, input, { actor }) => entries(store).saveItem({ ...input, kind }, actor, id),
   candidate: (merged) => ({ ...merged, kind }),
   metrics: (rows) => operationsSharedForAdmin.inventoryMetrics([...rows], kind),
 });
@@ -178,7 +178,7 @@ const assistantRecords = (needs: Needs): Adapters['records'] => ({
     record: 'suppliers',
     // 供应商页不从地址打开，按名称搜
     link: (row) => pageHref('suppliers', { q: String(row.name), archived: row.archived }),
-    save: (store, id, input, actor) => entries(store).saveSupplier(input, actor, id),
+    save: (store, id, input, { actor }) => entries(store).saveSupplier(input, actor, id),
   },
   purchases: {
     name: '采购单',
@@ -211,7 +211,7 @@ const assistantRecords = (needs: Needs): Adapters['records'] => ({
         return action && ((store, id, raw, actor) => entries(store).changePurchaseStatus(id, action, raw, actor));
       },
     },
-    save: (store, id, input, actor) => entries(store).savePurchase(input, actor, id),
+    save: (store, id, input, { actor }) => entries(store).savePurchase(input, actor, id),
     // 到货状态由明细派生；编辑备注不能把“部分到货”误送入只接受基础状态的表单契约
     candidate: (merged, patch, before) => (before && !Object.hasOwn(patch, 'status') ? { ...merged, status: before.baseStatus } : merged),
     metrics: (rows) => purchaseSummary(rows),

@@ -49,9 +49,9 @@ test('单据补上关联的客户（送货单的、挂的订单的）；状态�
 test('助手确认的保存：生产任务保存即下达；新的完工单只走登记完工；卡片提醒、关联档案怎么填、改已有的走数据管理命令', () => {
   const w = documentsWorld();
   try {
-    const task = records.production_tasks.save(w.store, undefined, { date: '2026-10-28', productId: w.f.product.id, quantity: '5', unit: '只', orderIds: [] }, w.f.actor);
+    const task = records.production_tasks.save(w.store, undefined, { date: '2026-10-28', productId: w.f.product.id, quantity: '5', unit: '只', orderIds: [] }, { actor: w.f.actor });
     assert.equal(task.status, 'confirmed');
-    assert.throws(() => records.production_records.save(w.store, undefined, {}, w.f.actor), /登记完工用 flow\.propose_production_completion/);
+    assert.throws(() => records.production_records.save(w.store, undefined, {}, { actor: w.f.actor }), /登记完工用 flow\.propose_production_completion/);
     for (const r of [records.arrivals, records.production_tasks, records.production_records, records.deliveries]) {
       assert.equal(r.managedUpdate, true);
       assert.ok(r.warnings.length > 0 && r.page.startsWith('#'));

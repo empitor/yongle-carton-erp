@@ -27,9 +27,6 @@ type RecordKinds = (typeof flowForAdmin)['recordKinds'];
 /** 存好的订单（带发货进度）：客户产品订单的记录适配存订单交回的那份（插座 salesForAdmin） */
 type SavedOrder = ReturnType<ReturnType<(typeof salesForAdmin)['recordAdapters']>['records']['orders']['save']>;
 
-/** 记录在页面上的链接要用的几项 */
-type Linkable = { id: number | string; archived?: boolean; name?: string; number?: string };
-
 export type AdminForAssistant<Own> = {
   /** 13 条：records.*（查、汇总、读一条、新建修改、删除、归档恢复单条和批量）、management.*（删除预览、识别工作区、通用改数据、一键清空、查删改影响）、清空预览 */
   tools: readonly toolKit.ToolDefinition<toolKit.ToolContext<AdminNeeds<Own>>>[];
@@ -53,7 +50,7 @@ export type AdminForAssistant<Own> = {
     pages: Readonly<Record<string, string>>;
   };
   /** 记录在页面上的链接：直接打开那一条（已归档的也一样）；供应商页按名称搜 */
-  recordLink: (module: RecordModule, row: Linkable) => string;
+  recordLink: (module: RecordModule, row: toolKit.Linkable) => string;
   /**
    * 删除方案（records.delete）换一种“库存怎么处理”：删的还是原方案那几条，按新选项重新预览，换上新的范围摘要、请求编号、
    * 标题和库存说法。能不能换（权限、是不是删除方案）由助手先判断

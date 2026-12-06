@@ -6,6 +6,7 @@ import type { Actor, Store } from '../../../core/server/index.js';
 import { isSuperMode } from '../../../core/server/index.js';
 import { AppError } from '../../../core/server/index.js';
 import { DataManagementService } from '../data-management-service.js';
+import { saveHow } from '../managed-save.js';
 import { isLocalAdministrator } from '../../../core/server/index.js';
 import { type AdminContext, planTool } from './context.js';
 import { rehearse } from '../../../core/server/index.js';
@@ -87,7 +88,7 @@ function saveStatus(store: Store, job: SaveJob & { id: number }, actor: Actor, b
 }
 
 /**
- * 交给记录适配的保存（和人工同一个保存服务，客户产品订单的来源记成人核对过的助手）。
+ * 交给记录适配的保存（和人工同一个保存服务）：执行器在这里现发确认卡片凭据（saveHow），客户产品订单转交给保存服务核对、来源记成人核对过的助手。
  * 单据：本机管理员改已有单据走数据管理命令（和数据管理页同一个入口），别的交给单据流转保存
  */
 function executeSave(store: Store, job: SaveJob, actor: Actor, binding: string): unknown {
@@ -111,7 +112,7 @@ function executeSave(store: Store, job: SaveJob, actor: Actor, binding: string):
       'management-assistant',
     ).results[0];
   if (!adapter.save) throw new AppError('此模块不允许直接修改。', 403);
-  return adapter.save(store, id, input, actor, job.confirmDistinct);
+  return adapter.save(store, id, input, saveHow(actor, 'management-assistant', job.confirmDistinct));
 }
 
 /**
@@ -244,7 +245,7 @@ function buildSave(ctx: AdminContext, tool: string, asked: z.output<typeof saveS
   };
 }
 
-/** 新建一张订单（从收件新建订单用）：和 records.propose_save 新建订单同一个保存入口，来源记成人核对过的助手 */
+/** 新建一张订单（从收件新建订单用）：和 records.propose_save 新建订单同一个保存入口，执行器现发凭据，来源记成人核对过的助手 */
 export function createOrder(store: Store, order: Record<string, unknown>, actor: Actor) {
-  return orderRecords.save(store, undefined, order, actor);
+  return orderRecords.save(store, undefined, order, saveHow(actor, 'management-assistant'));
 }

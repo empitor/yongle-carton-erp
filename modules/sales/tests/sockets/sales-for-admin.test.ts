@@ -7,9 +7,10 @@ import { salesForAdmin } from '../../server/index.js';
 import { businessBase } from '../../../../tests/support/business-base-fixture.js';
 import { markArchived } from '../../../core/tests/core-support-fixture.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
+import { reviewedAssistantGrant } from '../../../core/server/index.js';
 
 /** 金额合计归采购库存，数据管理接过来；这一组用不到，给个总说没定价的 */
-const { managed } = salesForAdmin.recordAdapters({ sumMoney: () => null });
+const { managed, records } = salesForAdmin.recordAdapters({ sumMoney: () => null });
 
 function fixture() {
   const base = businessBase(actor);
@@ -62,9 +63,9 @@ test('products：列表补下过单没有；没定客户的编辑窗补上空的
     const priced = { ...f.box, priceCents: 150, priceExact: '1.5' };
     assert.deepEqual(managed.products.edit?.({ priceExact: null }, priced, managed.products.input(priced)), { priceExact: undefined, priceCents: 0 });
     assert.deepEqual(managed.products.edit?.({ name: '虚构改名' }, priced, managed.products.input(priced)), {});
-    assert.equal(managed.products.dimensions?.unit('cm'), 'cm');
-    assert.equal(managed.products.dimensions?.unit('虚构单位'), null);
-    assert.equal(managed.products.dimensions?.convert(30, 'cm', 'mm'), 300);
+    assert.equal(managed.products.unitConversion?.unit('cm'), 'cm');
+    assert.equal(managed.products.unitConversion?.unit('虚构单位'), null);
+    assert.equal(managed.products.unitConversion?.convert(30, 'cm', 'mm'), 300);
   } finally {
     f.store.close();
   }
@@ -90,10 +91,31 @@ test('save：经唯一保存入口新建、修改；页面上人改的和人核�
     const created = managed.customers.save(f.store, { actor, origin: 'management-ui' }, undefined, { name: '虚构页面客户' }, { name: '虚构页面客户' });
     assert.equal(created.name, '虚构页面客户');
     const input = { ...managed.customers.input(created), name: '虚构助手改名' };
-    const renamed = managed.customers.save(f.store, { actor, origin: 'management-assistant' }, created.id, { ...input, version: created.version }, { name: '虚构助手改名' });
+    const renamed = managed.customers.save(f.store, { actor, origin: 'management-assistant', approval: reviewedAssistantGrant(actor.id) }, created.id, { ...input, version: created.version }, { name: '虚构助手改名' });
     assert.equal(renamed.name, '虚构助手改名');
     const distinct = managed.products.save(f.store, { actor, origin: 'management-ui', confirmDistinct: true }, undefined, { name: '虚构插座纸箱' }, {});
     assert.notEqual(distinct.id, f.box.id, '按“是另一个产品”提交的同名产品另建一个');
+  } finally {
+    f.store.close();
+  }
+});
+
+test('save：助手来源只认数据管理（执行器）现发的凭据，记录适配自己不发；只说是助手卡片、凭据是假的或别人的都存不进', () => {
+  const f = fixture();
+  try {
+    const input = { name: '虚构冒充客户' };
+    const denied = { status: 403, message: /AI 与批量导入写入尚未启用/ };
+    // 类型上就要带凭据；这里冒充不按类型来的调用方：只说是助手卡片，运行时拿掉凭据
+    const bare = { actor, origin: 'management-assistant', approval: {} } as const;
+    Reflect.deleteProperty(bare, 'approval');
+    assert.equal('approval' in bare, false);
+    assert.throws(() => managed.customers.save(f.store, bare, undefined, input, input), denied);
+    assert.throws(() => records.customers.save(f.store, undefined, input, bare), denied);
+    const forged = { actor, origin: 'management-assistant', approval: {} } as const;
+    assert.throws(() => managed.customers.save(f.store, forged, undefined, input, input), denied);
+    const others = { actor, origin: 'management-assistant', approval: reviewedAssistantGrant('虚构别人') } as const;
+    assert.throws(() => records.customers.save(f.store, undefined, input, others), denied);
+    assert.equal(managed.customers.index(f.store).some((r) => r.label === input.name), false);
   } finally {
     f.store.close();
   }

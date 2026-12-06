@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { requireSignedIn } from '../../../core/server/index.js';
 import { recordModules, type RecordModule } from '../../shared/record-modules.js';
-import type { Fields } from '../sockets/record-adapters.js';
+import type { Fields } from '../record-adapter-types.js';
 import { isManagedModule, managedAdapters, recordAdapters } from '../record-adapters.js';
 import { moduleOfRecord } from './record-modules.js';
 

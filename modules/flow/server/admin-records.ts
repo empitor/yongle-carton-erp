@@ -179,7 +179,7 @@ type StatusRow = Parameters<typeof matchesFlowStatus>[0] & Parameters<typeof mat
 const flowStatus = (kind: FlowKind) => (r: StatusRow, f: { status?: string }, base: Specific): Specific =>
   f.status ? { ...base, status: base.status || (matchesFlowSaying(r, kind, f.status) ?? matchesFlowStatus(r, kind, f.status)) } : base;
 /** 新建或改一条（人确认过的助手卡片）；新的完工单只走登记完工那一个入口（不挂任务的写 untasked），这里只改已有的完工单 */
-const flowSave = (kind: FlowKind): Records['deliveries']['save'] => (store, id, input, actor) => {
+const flowSave = (kind: FlowKind): Records['deliveries']['save'] => (store, id, input, { actor }) => {
   if (kind === 'production' && !id) throw new AppError('登记完工用 flow.propose_production_completion，不挂生产任务的写在 untasked 里。');
   // 生产任务保存即下达（服务端），和页面上“安排生产”一样
   return new FlowService(store).save(kind, input, actor, id);

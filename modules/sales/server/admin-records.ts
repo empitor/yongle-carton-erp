@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AppError, isSuperMode, reviewedAssistantGrant, toolKit, type Actor, type Store } from '../../core/server/index.js';
+import { AppError, isSuperMode, toolKit, type Store } from '../../core/server/index.js';
 import { exactPriceSchema, FINISHED_UNIT, legacyCents, pageHref } from '../../core/shared/index.js';
 import {
   customerSchema, deliverableOrder, displayOrderStatuses, effectiveOrder, normalizeDimensionUnit, orderMetrics, orderSchema,
@@ -25,13 +25,13 @@ const { positive } = toolKit;
  * 客户、产品、订单交给数据管理的记录适配（插座 salesForAdmin 的 recordAdapters，形状见那里）：数据管理页怎么读、搜、存、改价，
  * 助手 records.* 怎么筛、改状态、补全、汇总、按订单算用料张数。数据管理只按适配跑通用的读、筛、存、汇总。
  * 助手的 records.propose_save（人确认过的卡片）存客户、产品、订单和改订单状态，调的就是这里 records 的 save、status：
- * 和页面同一个 saveBusinessRecord、changeOrderStatus。
+ * 和页面同一个 saveBusinessRecord、changeOrderStatus。确认卡片凭据由数据管理（执行器）现发、经 save 的 how 交来，这里只转交给保存服务核对。
  */
 
 type Adapters = ReturnType<SalesForAdmin['recordAdapters']>;
 type Needs = Parameters<SalesForAdmin['recordAdapters']>[0];
 type Entity = 'customers' | 'products' | 'orders';
-type Origin = Parameters<Adapters['managed']['customers']['save']>[1];
+type How = Parameters<Adapters['managed']['customers']['save']>[1];
 type OrderRow = TrackedOrder & { archived: boolean };
 
 /** 向上取整：先加上“每张产出数 - 1” */
@@ -42,25 +42,23 @@ const named = (found: readonly { id: number; name: string }[]) => found.map((r) 
 const ownedBy = (owners: Map<number, number | null>, parties: Set<number>) =>
   [...owners].flatMap(([id, owner]) => (owner !== null && parties.has(owner) ? [id] : []));
 
-/** 数据管理保存的来源：人确认过的助手卡片记成 reviewed-assistant（基础给核对凭证），数据管理窗口记成 manual-ui */
-const saveContext = ({ actor, origin }: Origin) =>
-  origin === 'management-assistant'
-    ? { source: 'reviewed-assistant' as const, approval: reviewedAssistantGrant(actor.id), operatorId: actor.id, superAdminMode: true, actor }
-    : { source: 'manual-ui' as const, operatorId: actor.id, superAdminMode: true, actor };
+/**
+ * 保存的来源：人确认过的助手卡片记成 reviewed-assistant，数据管理（执行器）现发的凭据原样转交给保存服务核对（这里不发，
+ * 对不上保存服务拒绝）；数据管理窗口记成 manual-ui。superAdminMode：数据管理页总是，助手卡片看办的人
+ */
+const saveContext = (how: How, superAdminMode: boolean) => {
+  const { actor } = how;
+  return how.origin === 'management-assistant'
+    ? { source: 'reviewed-assistant' as const, approval: how.approval, operatorId: actor.id, superAdminMode, actor }
+    : { source: 'manual-ui' as const, operatorId: actor.id, superAdminMode, actor };
+};
 /** 新建（id 不给）还是改哪条 */
 const command = <E extends Entity>(entity: E, id: number | undefined, input: unknown) =>
   id ? { entity, action: 'update' as const, id, input } : { entity, action: 'create' as const, input };
 
-/** 客户、产品、订单的新建或修改（人点了确认以后）：和人工同一个保存服务，来源记成人核对过的助手 */
-function reviewedSave<E extends Entity>(store: Store, entity: E, id: number | undefined, input: unknown, actor: Actor) {
-  return saveBusinessRecord(store, command(entity, id, input), {
-    source: 'reviewed-assistant',
-    operatorId: actor.id,
-    approval: reviewedAssistantGrant(actor.id),
-    superAdminMode: isSuperMode(actor),
-    actor,
-  });
-}
+/** 客户、产品、订单的新建或修改（助手卡片，人点了确认以后）：和人工同一个保存服务 */
+const reviewedSave = <E extends Entity>(store: Store, entity: E, id: number | undefined, input: unknown, how: How) =>
+  saveBusinessRecord(store, command(entity, id, input), saveContext(how, isSuperMode(how.actor)));
 
 /** 从 from 改成 to 是哪个订单状态动作；不是这四个动作之一返回 null（比如改成生产中） */
 function orderStatusAction(from: string, to: string): RecordStatusAction | null {
@@ -161,7 +159,7 @@ const managed: Adapters['managed'] = {
     input: (r) => customerSchema.parse(r),
     index: (store) => named(namedVersions(store, 'customers')),
     // 改客户：补丁里没写收货厂区的不带厂区（保存时原样保留）
-    save: (store, how, id, input, patch) => saveBusinessRecord(store, command('customers', id, customerPatchInput(input, patch)), saveContext(how)),
+    save: (store, how, id, input, patch) => saveBusinessRecord(store, command('customers', id, customerPatchInput(input, patch)), saveContext(how, true)),
   },
   products: {
     inputSchema: productSchema,
@@ -176,11 +174,11 @@ const managed: Adapters['managed'] = {
     index: (store) => named(namedVersions(store, 'products')),
     byParty: (store, p, all) => ownedBy(productOwners(store, all), p.customers),
     save: (store, how, id, input) =>
-      saveBusinessRecord(store, command('products', id, how.confirmDistinct ? { ...input, confirmDistinct: true } : { ...input }), saveContext(how)),
+      saveBusinessRecord(store, command('products', id, how.confirmDistinct ? { ...input, confirmDistinct: true } : { ...input }), saveContext(how, true)),
     // 改参考价：补丁的意思见 price-edit.ts 的 priceEdit（整条带回来、只少了精确价的算点名清空）
     edit: (patch, before, input) =>
       'priceCents' in before ? productPricePatch(patch, before, wholeRecordWithout(patch, input, 'priceExact')) : {},
-    dimensions: { unit: normalizeDimensionUnit, convert: salesDimensions.convertDimension },
+    unitConversion: { unit: normalizeDimensionUnit, convert: salesDimensions.convertDimension },
   },
   orders: {
     inputSchema: orderSchema,
@@ -193,7 +191,7 @@ const managed: Adapters['managed'] = {
     // 订单上存的客户名和供应方（客户改名后旧名也找得到）
     storedNames: (store, q) => orderIdsByStoredNames(store.db, q),
     party: { of: (r) => r.customerId, names: (store, ids) => customerNames(store.db, ids) },
-    save: (store, how, id, input) => saveBusinessRecord(store, command('orders', id, { ...input }), saveContext(how)),
+    save: (store, how, id, input) => saveBusinessRecord(store, command('orders', id, { ...input }), saveContext(how, true)),
     edit: (patch, before, input) => (Array.isArray(patch.lines) ? { lines: orderLinesPriceEdit(patch.lines, before, input) } : {}),
   },
 };
@@ -204,7 +202,7 @@ const assistantRecords = (needs: Needs): Adapters['records'] => ({
     name: '客户',
     record: 'customers',
     link: (row) => pageHref('customers', { record: Number(row.id), archived: row.archived }),
-    save: (store, id, input, actor) => reviewedSave(store, 'customers', id, input, actor),
+    save: (store, id, input, how) => reviewedSave(store, 'customers', id, input, how),
     // 改客户：补丁里没写收货厂区的不带厂区
     candidate: (merged, patch) => customerPatchInput(merged, patch),
   },
@@ -218,8 +216,7 @@ const assistantRecords = (needs: Needs): Adapters['records'] => ({
       customerId:
         '所属客户（可留空作为通用产品）；从订单或客户语境新建产品时填该客户。下过单且已定客户的产品不能改给别的客户，要给别的客户用请新建一份',
     },
-    save: (store, id, input, actor, confirmDistinct) =>
-      reviewedSave(store, 'products', id, confirmDistinct ? { ...input, confirmDistinct: true } : input, actor),
+    save: (store, id, input, how) => reviewedSave(store, 'products', id, how.confirmDistinct ? { ...input, confirmDistinct: true } : input, how),
     // 产品改了“分”、精确价没点名或没动：旧的精确价作废，不然它会把新改的分盖掉（精确价优先）；
     // 精确价点名清空、分没动：清空价格，存成没定价（规则见 price-edit.ts 的 priceEdit）
     candidate: (merged, patch, before) => ({ ...merged, ...productPricePatch(patch, before && 'priceCents' in before ? before : null) }),
@@ -252,7 +249,7 @@ const assistantRecords = (needs: Needs): Adapters['records'] => ({
         return action && ((store, id, raw, actor) => changeOrderStatus(store, id, action, raw, actor));
       },
     },
-    save: (store, id, input, actor) => reviewedSave(store, 'orders', id, input, actor),
+    save: (store, id, input, how) => reviewedSave(store, 'orders', id, input, how),
     // 明细原样交给订单结构核对：不是对象的行（null、文字）在那里被拒收，不在这里滤掉
     candidate: (merged) => (Array.isArray(merged.lines) ? { ...merged, lines: merged.lines.map(withLegacyCents) } : merged),
     // 已发货（有发出的明细）的标高风险

@@ -51,7 +51,7 @@ test('到货单补原件文件名（编辑窗显示文件名，不露内部编�
       id: sourceId, kind: 'arrival', fileName: '虚构送货单.png', hash: createHash('sha256').update(bytes).digest('hex'), format: 'png', bytes,
       document: { result: null, kind: 'arrival' }, actor: w.f.actor,
     });
-    const saved = managed.arrival.save(w.store, { actor: w.f.actor, origin: 'management-ui' }, undefined, {
+    const saved = managed.arrival.save(w.store, { actor: w.f.actor }, undefined, {
       date: '2026-10-28', supplierId: w.f.supplier.id, reference: '虚构识别', sourceId,
       lines: [{ stockId: w.f.raw.id, item: { name: w.f.raw.name, unit: '张' }, quantity: '2' }],
     }, {});
@@ -78,7 +78,7 @@ test('搜索：到货单按供应商、送货单按客户（现在的名称）�
 test('save：新建、改走单据保存（生产任务保存即下达）；审计挂 flow_<种类>；录入结构按种类', () => {
   const w = documentsWorld();
   try {
-    const how = { actor: w.f.actor, origin: 'management-ui' } as const;
+    const how = { actor: w.f.actor };
     const task = managed.task.save(w.store, how, undefined, { date: '2026-10-28', productId: w.f.product.id, quantity: '10', unit: '只', orderIds: [] }, {});
     assert.deepEqual([task.kind, task.status], ['task', 'confirmed']);
     const input = managed.task.input(task);

@@ -61,11 +61,18 @@ test('采购单：按页面叫法筛、写错说清；改状态和采购单详�
     assert.throws(() => confirm(f.store, f.purchase.id, { expectedVersion: f.purchase.version, requestId: randomUUID() }, actor));
     assert.equal(status.change('待订货', '全部到货'), null, '到货状态由明细派生');
     assert.equal(purchases.link({ id: f.purchase.id }), '#purchases?record=' + f.purchase.id);
-    const saved = readAs(purchases.save?.(f.store, f.purchase.id, { ...row, status: '已订货', notes: '虚构', version: status.current(f.store, f.purchase.id)?.version }, actor), { notes: z.string() });
+    const saved = readAs(purchases.save?.(f.store, f.purchase.id, { ...row, status: '已订货', notes: '虚构', version: status.current(f.store, f.purchase.id)?.version }, { actor }), { notes: z.string() });
     assert.equal(saved.notes, '虚构');
+    const cancel = status.change('已订货', '已取消');
+    assert.ok(cancel);
+    cancel(f.store, f.purchase.id, { expectedVersion: status.current(f.store, f.purchase.id)?.version, requestId: randomUUID(), reason: '虚构原因' }, actor);
+    const reinstate = status.change('已取消', '已订货');
+    assert.ok(reinstate, '已取消改回已订货也是恢复（收过货的恢复成已订货）');
+    reinstate(f.store, f.purchase.id, { expectedVersion: status.current(f.store, f.purchase.id)?.version, requestId: randomUUID() }, actor);
+    assert.equal(status.current(f.store, f.purchase.id)?.from, '待订货', '没收过货的恢复成待订货');
     assert.deepEqual([records.suppliers.name, records.suppliers.record], ['供应商', 'suppliers']);
     assert.match(records.suppliers.link({ id: f.supplier.id, name: f.supplier.name }), /^#suppliers\?q=/);
-    assert.ok(readAs(records.suppliers.save?.(f.store, undefined, { name: '虚构助手供应商' }, actor), { id: z.number() }).id > 0);
+    assert.ok(readAs(records.suppliers.save?.(f.store, undefined, { name: '虚构助手供应商' }, { actor }), { id: z.number() }).id > 0);
   } finally {
     f.store.close();
   }
@@ -84,7 +91,7 @@ test('库存品：原材料、成品分开读；按往来单位筛（采购过�
     assert.deepEqual([...(raw.partyIds?.(f.store, { customerId: f.customer.id }) ?? [])], [], '产品没定客户');
     assert.equal(raw.partyIds?.(f.store, {}), null);
     assert.deepEqual(finished.candidate?.({ name: '虚构' }, {}, undefined), { name: '虚构', kind: 'finished' });
-    const item = readAs(raw.save?.(f.store, undefined, { name: '虚构助手纸板', unit: '张' }, actor), { kind: z.string() });
+    const item = readAs(raw.save?.(f.store, undefined, { name: '虚构助手纸板', unit: '张' }, { actor }), { kind: z.string() });
     assert.equal(item.kind, 'raw');
     assert.ok(raw.metrics?.(raw.rows(f.store, false), { store: f.store, filters: {}, page: { offset: 0, limit: 10 } }));
     assert.match(finished.link({ id: f.finished.id }), /^#warehouse\?kind=finished&/);
