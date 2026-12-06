@@ -1,5 +1,5 @@
 import { isPageHref } from '../../core/shared/index';
-import { documentsWebForAssistant } from '../../documents/web/index';
+import { documentsWebForAssistant } from './documents-window.js';
 import { readSpeaker, speakerNames, type JsonView } from '../shared/index';
 import { AttachmentCards } from './AttachmentCards';
 import { attachmentSlots, remoteCopyNote } from './attachment-slots';

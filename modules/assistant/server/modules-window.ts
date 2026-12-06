@@ -8,7 +8,7 @@ import { salesForAssistant as salesForAssistantSocket } from '../../sales/server
 /*
  * 业务模块窗口：助手用各业务模块交来的插座（flowForAssistant、importForAssistant、inboxForAssistant、
  * operationsForAssistant、overviewForAssistant、salesForAssistant）只经这个文件，别的文件从这里取；只露真在用的成员。
- * 检查 tests/checks/module-socket-windows.test.ts 守着（窗口登记在那里）。
+ * 检查 tests/checks/module-socket-windows.test.ts 守着（窗口登记在 module-socket-windows.ts 的 socketWindows）。
  */
 export const flowForAssistant: Pick<typeof flowForAssistantSocket,
   | 'cards' | 'documentVersions' | 'draftIds' | 'inventoryConsistency' | 'tools'

@@ -1,5 +1,5 @@
 import { isFlowKind } from '../../flow/shared/index.js';
-import { flowWebForAdmin } from '../../flow/web/index';
+import { flowWebForAdmin } from './flow-window.js';
 import { orderTaxModes, productsForCustomer, salesFields, salesSharedForAdmin } from '../../sales/shared/index.js';
 import { codeNames, operationsFieldReferences, purchaseBusinessStatuses, purchaseDisplay } from '../../operations/shared/index.js';
 import { FINISHED_UNIT, MAX_TAX_PERCENT, RAW_UNIT, type ApiJson } from '../../core/shared/index';

@@ -1,5 +1,5 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import { documentsWebForAssistant } from '../../documents/web/index';
+import { documentsWebForAssistant } from './documents-window.js';
 import { emit, type FileSaver } from '../../core/web/index';
 import { errorMessage, isPageHref } from '../../core/shared/index';
 import { readSpeaker, type AssistantSpeaker, type InterimSaid } from '../shared/index';

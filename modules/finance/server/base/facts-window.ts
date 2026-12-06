@@ -2,7 +2,7 @@ import { financeFacts as financeFactsSocket } from '../../../finance-facts/serve
 
 /*
  * 财务取数窗口：财务用插座 financeFacts 只经这个文件，别的文件从这里取；只露财务真在用的成员。
- * 检查 tests/checks/module-socket-windows.test.ts 守着（窗口登记在那里）。
+ * 检查 tests/checks/module-socket-windows.test.ts 守着（窗口登记在 module-socket-windows.ts 的 socketWindows）。
  */
 type Facts = typeof financeFactsSocket;
 export const financeFacts: {

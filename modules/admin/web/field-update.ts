@@ -1,4 +1,4 @@
-import { flowWebForAdmin } from '../../flow/web/index';
+import { flowWebForAdmin } from './flow-window.js';
 import type { ApiJson } from '../../core/shared/index';
 import type { JsonObject } from './record-types';
 

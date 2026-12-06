@@ -1,6 +1,6 @@
 import { pageParams } from '../../core/shared/index';
 import { type BusinessRecordProps, type RecordListDefinition, RecordKit } from '../../core/web/index';
-import { salesParts } from '../../sales/web/index';
+import { salesParts } from './sales-window.js';
 import { lifecycleParts } from '../../lifecycle/web/index';
 import { purchaseBulk, stockBulk, supplierBulk, type OperationsDialog } from './BulkActions';
 import { purchaseHead, stockHead, PurchaseCells, StockCells } from './record-columns';

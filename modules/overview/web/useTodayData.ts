@@ -3,7 +3,7 @@ import type { Listed, Order } from '../../sales/shared/index.js';
 import { errorMessage } from '../../core/shared/index';
 import { canViewFinance, listen, useAuthState, useSlots, type Slots } from '../../core/web/index';
 import { TODAY_SHOWN } from './today-groups';
-import { salesWebForOverview } from '../../sales/web/index';
+import { salesWebForOverview } from './sales-window.js';
 import { loadToday } from './overview-api';
 
 type Today = Awaited<ReturnType<typeof loadToday>>;

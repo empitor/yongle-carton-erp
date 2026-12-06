@@ -2,7 +2,7 @@ import { purchaseDisplay } from '../../operations/shared/index.js';
 import { ArrowUpRight, ClipboardList, Truck, Warehouse, Package, AlertTriangle, Layers } from 'lucide-react';
 import { movementTypeLabel } from '../../operations/shared/index.js';
 import { displayOrderStatuses } from '../../sales/shared/index.js';
-import { operationsParts } from '../../operations/web/index';
+import { operationsParts } from './operations-window.js';
 import { UNPRICED_TEXT } from '../../operations/shared/index.js';
 import { StatusChip } from '../../core/web/index';
 import type { ReactNode } from 'react';

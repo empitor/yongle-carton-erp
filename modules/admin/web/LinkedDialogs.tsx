@@ -1,6 +1,7 @@
 import { isFlowKind } from '../../flow/shared/index.js';
 import type { ComponentProps } from 'react';
-import { flowWebForAdmin, flowParts } from '../../flow/web/index';
+import { flowParts } from '../../flow/web/index';
+import { flowWebForAdmin } from './flow-window.js';
 import { operationsParts } from '../../operations/web/index';
 import { AdminSlot } from './slots';
 import { businessRows, isManagedModule, textOf, type ListedRecord, type ManagedModule, type ManagedRecord } from './record-types';

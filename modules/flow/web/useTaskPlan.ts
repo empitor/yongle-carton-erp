@@ -4,7 +4,7 @@ import { planProductionForOrders } from '../shared/production-plan.js';
 import { errorMessage, today, userError } from '../../core/shared/index';
 import { emit } from '../../core/web/index';
 import { readCatalog, type CatalogLists } from './lookups-api';
-import { salesCatalogReads } from '../../sales/web/index';
+import { salesCatalogReads } from './sales-window.js';
 import { createFlow } from './flow-api';
 import { useFlowRelated } from './slots';
 import type { FlowSlots } from './sockets/flow-slots';
