@@ -6,7 +6,7 @@
 
 - 点名跑测试：`npm test -- <文件>`；全部体检：`npm run check`。
 - 类型检查：`npx tsc --noEmit`；构建检查：`npx vite build --outDir <临时目录> --emptyOutDir`。
-- 改了建表（含注释）、配置库规格、`tests/checks/module-map.ts`：`npm run docs:gen` 重新生成 `docs/生成/`。
+- 改了建表（含注释）、配置库规格、接口表（各模块 `shared/*-api.ts`）、`tests/checks/module-map.ts`：`npm run docs:gen` 重新生成 `docs/生成/`。
 
 注意：
 

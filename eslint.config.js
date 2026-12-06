@@ -119,7 +119,7 @@ export default [
     },
   },
   {
-    // 前端发请求、读回答的函数只许在各模块的 *-api.ts 和 modules/core/web 里用（上传走 uploadFile，页面可以直接用）
+    // 前端发请求、读回答的函数只许在各模块的 *-api.ts 和 modules/core/web 里用（上传也一样：在 *-api.ts 里用 call() 建的 upload）
     files: ['src/**/*.{ts,tsx}', 'modules/*/web/**/*.{ts,tsx}'],
     ignores: ['modules/core/web/**', 'src/**/*-api.ts', 'modules/*/web/**/*-api.ts'],
     rules: {
@@ -132,7 +132,7 @@ export default [
               importNames: ['call', 'request', 'throwIfFailed', 'authorizedRequest', 'tokenRequest', 'retryWhenBusy'],
               message:
                 '页面和组件不直接发请求：地址、页面凭证、403 换凭证重发都收在 *-api.ts，一个写地址只由一个函数发。' +
-                '请求写进本模块的 *-api.ts（用 call() 建函数），页面调那里的函数；上传用 uploadFile' +
+                '请求写进本模块的 *-api.ts（用 call() 建函数），页面调那里的函数；上传也一样（call() 建的 upload）' +
                 '（见 docs/架构/前端约定.md“请求和取数”）。',
             },
           ],
