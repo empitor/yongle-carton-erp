@@ -4,7 +4,8 @@ import { datePresets, type DatePreset } from './date-ranges.js';
 /**
  * 全站页面地址引擎：各模块通过 registerPages 登记自己页面的编号、中文名、所在分组、顺序和查询参数解析规则，
  * 并通过 declare global { interface ErpPageParamRegistry } 扩充静态查询参数类型。
- * 页面链接只由 pageHref / withPageQuery / withPageTab（及单据流转的 flowDocHref）生成，读参数用 pageParams。
+ * 页面链接只由 pageHref（及单据流转的 flowDocHref）生成，读参数用 pageParams；带搜索词的 withPageQuery（助手服务端）、
+ * 切页签的 withPageTab（基础前端 pageKit）也只经这两样读写。
  */
 
 declare global {
@@ -16,9 +17,9 @@ declare global {
 export const pageGroups = ['工作台', '销售', '采购', '生产', '仓储', '财务', '系统'] as const;
 export type PageGroup = (typeof pageGroups)[number];
 
-export type PageMeta = { readonly title: string; readonly short?: string; readonly group: PageGroup };
+/** 页面登记的元数据：rank 是导航里的先后（小的在前） */
+export type PageMeta = { readonly title: string; readonly short?: string; readonly group: PageGroup; readonly rank: number };
 export type PageSpec = PageMeta & {
-  readonly rank: number;
   readonly read: (p: URLSearchParams) => Record<string, unknown>;
 };
 
@@ -27,10 +28,6 @@ export type PageParams<P extends PageId> = ErpPageParamRegistry[P];
 export type PageParamsInput<P extends PageId> = {
   [K in keyof PageParams<P>]?: PageParams<P>[K] extends number[] ? readonly number[] : PageParams<P>[K];
 };
-export type TabbedPageId = {
-  [K in PageId]: 'tab' extends keyof PageParams<K> ? K : never;
-}[PageId];
-export type PageTab<P extends TabbedPageId> = NonNullable<PageParams<P>['tab']>;
 
 const flag = (v: string | null): boolean => v === '1';
 const posInt = (v: string | null): number | undefined => {
@@ -61,7 +58,6 @@ const allowedParamKeys = new Map<string, ReadonlySet<string>>();
 type RecordPage = { name: string; href: (id: number) => string };
 const recordPages = new Map<string, RecordPage>();
 const metaTable: Record<string, PageMeta> = {};
-const orderedIds: PageId[] = [];
 
 /** 已登记的全部页面元数据（按模块加载时由 registerPages 填入） */
 export const pages: Readonly<Record<string, PageMeta>> = metaTable;
@@ -72,17 +68,12 @@ export const isPageId = (id: string): id is PageId => Object.hasOwn(metaTable, i
 function registerPages(entries: Record<string, PageSpec>, records?: Record<string, RecordPage>) {
   for (const [id, spec] of Object.entries(entries)) {
     registry.set(id, spec);
-    metaTable[id] = { title: spec.title, ...(spec.short ? { short: spec.short } : {}), group: spec.group };
+    metaTable[id] = { title: spec.title, ...(spec.short ? { short: spec.short } : {}), group: spec.group, rank: spec.rank };
     allowedParamKeys.set(id, new Set(Object.keys(spec.read(new URLSearchParams()))));
   }
   if (records) {
     for (const [kind, record] of Object.entries(records)) recordPages.set(kind, record);
   }
-  const next = [...registry.entries()]
-    .sort(([, a], [, b]) => a.rank - b.rank)
-    .map(([id]) => id)
-    .filter(isPageId);
-  orderedIds.splice(0, orderedIds.length, ...next);
 }
 
 /** 生成已登记记录种类的页面链接；未登记返回 null */
@@ -100,12 +91,6 @@ function recordLink(kind: string, id: number) {
 export const pageRegistry = { register: registerPages, params: pageParamHelpers, recordHref, recordLink };
 
 export const isPageInGroup = (id: string, group: PageGroup): boolean => isPageId(id) && pages[id].group === group;
-export const pageTitle = (id: PageId): string => pages[id].title;
-export const pageShortTitle = (id: PageId): string => {
-  const meta: PageMeta = pages[id];
-  return meta.short ?? meta.title;
-};
-export const pagesInGroup = (group: PageGroup): PageId[] => orderedIds.filter((id) => pages[id].group === group);
 
 /** 从 #页面?参数（或裸页面名）取页面编号，未登记返回 null */
 export function pageIdOf(hash: string): PageId | null {
@@ -181,15 +166,3 @@ export function pageParams(page: PageId, hashOrSearch = ''): Record<string, unkn
   return requireSpec(page).read(queryOf(page, hashOrSearch));
 }
 
-/** 保留地址里该页已登记的参数，替换或追加搜索词 q */
-export function withPageQuery(href: string, q?: string): string {
-  const id = pageIdOf(href);
-  if (!id) throw new Error('页面不存在。');
-  if (!q) return href;
-  return buildHref(id, { ...requireSpec(id).read(queryOf(id, href)), q });
-}
-
-/** 保留该页已登记的其他查询参数，切换到指定页签 tab */
-export function withPageTab<P extends TabbedPageId>(page: P, hash: string, tab: PageTab<P>): string {
-  return buildHref(page, { ...requireSpec(page).read(queryOf(page, hash)), tab });
-}

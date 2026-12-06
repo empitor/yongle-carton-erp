@@ -11,7 +11,7 @@ export { currencyNames, inspectCurrency } from './currency.js';
 export { monthsBefore } from './date-ranges.js';
 export type { DatePreset } from './date-ranges.js';
 export { isPageHref, isPageId, pageHref, pageIdOf, pageParams, pageRegistry, pages } from './pages.js';
-export type { PageGroup, PageId, PageTab, TabbedPageId } from './pages.js';
+export type { PageGroup, PageId } from './pages.js';
 export { centsText, displayAmount } from './display-amount.js';
 export { BUSINESS_TIME_ZONE, ISO_DATE_LENGTH, MONTH_DAY_START, chosenId, contactFields, dateSchema, exactPriceSchema, textRules, today } from './domain.js';
 export { MAX_TAX_PERCENT, hasUnrecognizedTax, percentFromTaxRateBp, readTaxRate, shownTaxRate, taxModes, taxRateToBp, taxTextHelpers } from './tax-rate.js';

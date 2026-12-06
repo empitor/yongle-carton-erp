@@ -1,4 +1,4 @@
-// 插座 flowReads 的验收测试：单据和财务之间的约定 financeSources 这一组（插座在 modules/flow/server/sockets/flow-reads.ts）。
+// 插座 flowReads 的验收测试：单据和财务之间的约定 financeContract 这一组（插座在 modules/flow/server/sockets/flow-reads.ts）。
 // 只经出口拿插座值；真实单据服务到货、送货（虚构数据、内存库）。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -7,7 +7,7 @@ import { flowReads } from '../../server/index.js';
 import { businessFixture } from '../../../../tests/support/flow-fixture.js';
 import { must } from '../../../../tests/support/read-result.js';
 
-const contract = flowReads.financeSources;
+const contract = flowReads.financeContract;
 
 /** 纸板到货 100 张，完工 20 只后送 5 只（都已生效），读出库里存的原文 */
 function stored() {

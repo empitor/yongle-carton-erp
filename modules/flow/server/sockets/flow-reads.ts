@@ -1,7 +1,7 @@
 /**
  * 插座 flowReads：单据流转给几家共用的只读窗口（财务取数、数据管理、单据导出、识别导入、业务总览）：
  * 单据表头和原文、关联编号、版本号、采购退货、AI 识别用的到货原件、送货单导出要的内容、订单挂的任务和送货单，
- * 还有单据和财务之间的约定（financeSources：财务口径、单据内容结构、转换、来源指纹、逐行理论金额）。
+ * 还有单据和财务之间的约定（financeContract：财务口径、单据内容结构、转换、来源指纹、逐行理论金额）。
  * 全是读，不改库；编号给空列表回空的。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/flow/tests/sockets/。
  */
@@ -120,7 +120,7 @@ export type FlowReads = {
    * 单据和财务之间的约定（归业务管，实现在 modules/flow/server/documents/finance-source.ts、documents/document-value.ts）：
    * 业务改单据结构时在业务这边编译报错，财务代码不跟着改
    */
-  financeSources: {
+  financeContract: {
     /** 每种来源（送货、到货、完工单、盘点流水）的财务口径：财务事件快照的 doc 只存它 */
     schemas: typeof financeSourceSchemas;
     /** 一种单据库里内容的结构：核对 document 列解析出来的对象，带上种类 */

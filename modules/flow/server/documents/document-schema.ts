@@ -1,5 +1,5 @@
 // 单据库里内容的结构怎么用（只有服务端用）：写之前按种类核对内容（contentOf），读库时核对 document 列并带上种类
-// （flowDocumentSchema，财务取数经插座 flowReads 的 financeSources 拿），按视图改好的单据取回内容（flowDocumentOfView）。
+// （flowDocumentSchema，财务取数经插座 flowReads 的 financeContract 拿），按视图改好的单据取回内容（flowDocumentOfView）。
 // 结构本身在共用层 modules/flow/shared/flow-document.ts（视图结构两端都用，和它同一份字段）。
 import type { z } from 'zod';
 import { documentContents, type FlowDocument, type FlowDocuments, type FlowDocView, type FlowRow, type TaskDerived } from '../../shared/flow-document.js';

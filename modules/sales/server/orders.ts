@@ -8,7 +8,7 @@ import {
 } from '../../core/shared/index.js';
 import { orderSchema, productCustomerIssue, salesForDataManagement } from '../shared/index.js';
 import { z } from 'zod';
-import { ConflictError, InputError, inSavepoint, inputRules, many, nextAutoId, parseStoredJson, type Store } from '../../core/server/index.js';
+import { ConflictError, InputError, inSavepoint, many, nextAutoId, parseStoredJson, unitMessages, type Store } from '../../core/server/index.js';
 import { chosenExact, given, readBack, type ExistingRecord } from './record-fields.js';
 import type { OrderEditCheck } from './sockets/sales-registry.js';
 
@@ -247,7 +247,7 @@ function savedLines(
     const productName = lineName(l, previous, old, p.name);
     // 产品数量单位只有“只”：“个”、没写、pcs 都存成“只”，别的一律拒收
     const unit = finishedUnit(l.unit ?? old?.unit);
-    if (unit !== FINISHED_UNIT) throw new InputError(inputRules.finishedUnitMessage);
+    if (unit !== FINISHED_UNIT) throw new InputError(unitMessages.finishedUnitMessage);
     const exact = lineExact(l, old, productName);
     return { ...l, unitPriceExact: exact, unitPriceCents: legacyCents(exact), ...carriedLineFields(l, old), unit, productName };
   });

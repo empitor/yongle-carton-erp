@@ -9,7 +9,7 @@ import { AppError } from '../../../core/server/index.js';
 import { lifecycleForAdmin } from '../../../lifecycle/server/index.js';
 import { flowForAdmin } from '../../../flow/server/index.js';
 import { recordEntities } from '../../../operations/shared/index.js';
-import { moduleName, recordKindOf } from '../../shared/record-modules.js';
+import { moduleName, recordKindOf } from './record-modules.js';
 import { entityRecords } from '../module-records.js';
 import { archiveRecords } from '../data-management-service.js';
 import { recordArchiveInputSchema } from '../../../core/shared/index.js';

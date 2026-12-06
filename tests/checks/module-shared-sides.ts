@@ -1,6 +1,7 @@
 // 共用层放什么的判定（检查在 module-shared-sides.test.ts，规则见 docs/架构/插座.md“共用层放什么”）。
-// - shared-one-side：各模块 shared/ 出口（含 modules/core/shared/）的每个名字，只有服务端用或只有前端用的报。
-//   服务端 = modules/*/server|schema/ 和 server/；前端 = modules/*/web/ 和 src/；测试、脚本不算。
+// - shared-one-side：各模块 shared/ 出口（含 modules/core/shared/）的每个名字只有服务端用或只有前端用的报；出口以外的
+//   共用层文件只有一端引（算上经共用层别的文件转引的）的也报，一份一条。服务端 = modules/*/server|schema/ 和 server/；
+//   前端 = modules/*/web/ 和 src/；测试、脚本不算。插座合同（登记在 socketContracts）不报，登记了却不合条件的报过期。
 // - core-shared-owner：modules/core/shared/ 出口的名字，基础以外只有一家在用的报（按终态模块算家，装配不算）；
 //   确实是只有一家在用的全站标准登记在 coreStandards 写理由。
 // 谁用了哪些名字复用 module-exports.ts 的 exitUses（目标是全部共用层文件：经出口、同模块内部路径都算；export … from 转手不算用，
@@ -26,12 +27,25 @@ export const coreStandards: { name: string; why: string }[] = [
   { name: 'SseParser', why: '推送格式：全站流式推送的统一解析' },
   { name: 'serverBusy', why: '报错：服务器忙的全站统一报错' },
   { name: 'APP_VERSION', why: '程序版本号：基础自己的备份、库文件和前端升级提示两端都在用，搬不出基础' },
+  { name: 'currencyNames', why: '币种叫法：全站的币种对照，几家页面经基础前端 moneyKit 的 currencyName 用（基础前端不算家，只数得到采购库存）' },
   { name: 'taxRateToBp', why: '税率精度：百分数换成库里的万分比，和几家都用的 percentFromTaxRateBp、readTaxRate 是同一套换算，拆开就有两份' },
+];
+
+/**
+ * 插座合同：插座的类型要 typeof 一个值（zod 结构、名单常量），值只有一端用、又放不进 server/ 或 web/（插座文件不许引本模块
+ * 实现），就留在共用层、不进出口（docs/架构/插座.md“共用层放什么”）。只许被本模块的插座文件和本模块实现引用。
+ * file 是共用层文件，why 写插座要它的什么。
+ */
+export const socketContracts: { file: string; why: string }[] = [
+  { file: 'modules/flow/shared/finance-source.ts', why: '插座 flowReads 的 financeContract 要 typeof financeSourceSchemas（财务口径的 zod 结构）' },
+  { file: 'modules/admin/shared/record-modules.ts', why: '插座 adminForAssistant 的 recordModules 要 typeof recordModules（记录模块名单）' },
 ];
 
 const CORE_EXIT = 'modules/core/shared/index.ts';
 const isCoreShared = (f: string) => f.startsWith('modules/core/shared/');
-const isModuleSharedExit = (f: string) => /^modules\/[^/]+\/shared\//.test(f) && isExit(f);
+const isModuleShared = (f: string) => /^modules\/[^/]+\/shared\//.test(f);
+const isModuleSharedExit = (f: string) => isModuleShared(f) && isExit(f);
+const moduleDir = (f: string) => f.split('/')[1];
 
 /** 共用层被用的事实：谁用了哪个声明（key 是“文件:位置”）、谁加载了哪个共用层文件 */
 type Facts = {
@@ -111,7 +125,10 @@ function sharedFacts(input: SharedInput): Facts {
   return facts;
 }
 
-/** 每个声明用在哪些地方（哪一端、哪一家）。direct(文件)：直接算的；undefined 是要顺着它自己被谁用来算的共用层文件 */
+/**
+ * 每个声明用在哪些地方（哪一端、哪一家），每个共用层文件被哪些地方引。direct(文件)：直接算的；undefined 是要顺着它自己
+ * 被谁用来算的共用层文件
+ */
 function spread(facts: Facts, direct: (file: string) => string[] | undefined) {
   const labels = new Map<string, Set<string>>();
   const loaded = new Map<string, Set<string>>();
@@ -132,23 +149,54 @@ function spread(facts: Facts, direct: (file: string) => string[] | undefined) {
     for (const { user, key } of facts.symbols) add(labels, key, direct(user) ?? fileLabels(user));
     for (const { user, file } of facts.loads) add(loaded, file, direct(user) ?? fileLabels(user));
   }
-  return (keys: string[]) => new Set(keys.flatMap((k) => [...(labels.get(k) ?? [])]));
+  return {
+    ofKeys: (keys: string[]) => new Set(keys.flatMap((k) => [...(labels.get(k) ?? [])])),
+    ofFile: (file: string) => new Set(fileLabels(file)),
+  };
 }
 
 const SERVER = '服务端';
 const WEB = '前端';
 const sideOf = (f: string) => (isServerPath(f) ? [SERVER] : isWebPath(f) ? [WEB] : isSharedPath(f) ? undefined : []);
 
-/** shared-one-side：各模块 shared/ 出口里只有一端用的名字，一个一条 */
-export function oneSideViolations(input: SharedInput): Violation[] {
+/** shared-one-side：各模块 shared/ 出口里只有一端用的名字一个一条；出口以外只有一端引的共用层文件（插座合同不算）一份一条 */
+export function oneSideViolations(input: SharedInput, contracts = socketContracts): Violation[] {
   const facts = sharedFacts(input);
-  const sidesOf = spread(facts, sideOf);
-  return [...exitNames(input.files.filter(isModuleSharedExit), input.read)].flatMap(([exit, names]) =>
+  const { ofKeys, ofFile } = spread(facts, sideOf);
+  const exits = [...exitNames(input.files.filter(isModuleSharedExit), input.read)];
+  const names = exits.flatMap(([exit, names]) =>
     names.flatMap(([name, line]) => {
-      const sides = sidesOf(facts.keysOf(exit, name));
+      const sides = ofKeys(facts.keysOf(exit, name));
       return sides.size === 1 ? [{ module: ownerModule(exit).name, file: exit, line, what: '只有' + [...sides][0] + '用 ' + name }] : [];
     }),
   );
+  // 有名字经出口出去的文件已按名字查过，不再按文件报
+  const throughExit = new Set(
+    exits.flatMap(([exit, names]) => names.flatMap(([name]) => facts.keysOf(exit, name).map((k) => facts.declaredIn.get(k)))),
+  );
+  const files = input.files
+    .filter((f) => isModuleShared(f) && !isExit(f) && !throughExit.has(f) && !contracts.some((c) => c.file === f))
+    .flatMap((file) => {
+      const sides = ofFile(file);
+      return sides.size === 1 ? [{ module: ownerModule(file).name, file, line: 1, what: '只有' + [...sides][0] + '引这份共用层文件' }] : [];
+    });
+  return [...names, ...files];
+}
+
+/** 登记了却不合插座合同条件的：文件没了、不再只有一端引、本模块插座没引它、别的模块也引它 */
+export function staleContracts(input: SharedInput, contracts = socketContracts): string[] {
+  const facts = sharedFacts(input);
+  const { ofFile } = spread(facts, sideOf);
+  return contracts.flatMap(({ file }) => {
+    if (!input.files.includes(file)) return [file + '：文件不在了，从 socketContracts 删掉这条登记'];
+    const users = facts.loads.filter((l) => l.file === file && !isModuleShared(l.user)).map((l) => l.user);
+    const problems = [
+      ...(ofFile(file).size === 1 ? [] : ['已经不是只有一端引（该进出口或删掉登记）']),
+      ...(users.some((u) => u.includes('/sockets/') && moduleDir(u) === moduleDir(file)) ? [] : ['本模块的插座没在引它']),
+      ...[...new Set(users.filter((u) => moduleDir(u) !== moduleDir(file)))].map((u) => u + ' 也在引它（插座合同只给本模块）'),
+    ];
+    return problems.map((p) => file + '：' + p);
+  });
 }
 
 /** 算家：基础的共用层顺着它自己被谁用算；基础别处、装配不算 */
@@ -161,7 +209,7 @@ const familyOf = (f: string) => {
 /** 基础共用层出口的每个名字：基础以外有哪几家在用 */
 function coreFamilies(input: SharedInput) {
   const facts = sharedFacts(input);
-  const familiesOf = spread(facts, familyOf);
+  const familiesOf = spread(facts, familyOf).ofKeys;
   const names = exitNames([CORE_EXIT], input.read).get(CORE_EXIT) ?? [];
   return names.map(([name, line]) => ({ name, line, families: [...familiesOf(facts.keysOf(CORE_EXIT, name))].sort() }));
 }

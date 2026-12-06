@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { nameKey } from '../../core/shared/index.js';
-import { inputRules } from '../../core/server/index.js';
+import { nameKeys } from '../../core/server/index.js';
 
-const { looseKey } = inputRules;
+const { looseKey } = nameKeys;
 
 // 查重（read-lookups.ts）比名称用的 SQL 函数，装在业务库连接上。
 

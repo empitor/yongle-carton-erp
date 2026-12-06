@@ -1,9 +1,9 @@
 import { rows } from '../schema/rows.js';
-import { AppError, inputRules, many, type Store } from '../../core/server/index.js';
+import { AppError, many, nameKeys, type Store } from '../../core/server/index.js';
 import { normalizeDimensionUnit, normalizedDimensions, salesForOperations } from '../shared/index.js';
 import type { DuplicateRecord, ProductDuplicates, ProductLike, ProductRecord } from './sockets/sales-for-import.js';
 
-const { duplicateKey } = inputRules;
+const { duplicateKey } = nameKeys;
 
 /**
  * 新建客户、产品前查重（人工新建、识别导入、助手都用这一处）。

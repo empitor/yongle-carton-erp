@@ -2,13 +2,10 @@ import { salesParts } from '../../sales/web/index';
 import { fieldTitle, fieldRegistry, finishedUnit } from '../../core/shared/index';
 import { salesTaxRead } from '../../sales/shared/index.js';
 import { specLine } from '../../operations/shared/index.js';
-import { operationsTextReads } from '../../operations/web/index';
 import { Facts, Section, StatusChip, moneyKit } from '../../core/web/index';
 import type { Plan } from '../shared/index';
 
-const { currencyName, linePrice } = moneyKit;
-
-const { amountText } = operationsTextReads;
+const { amountText, currencyName, linePrice } = moneyKit;
 
 /**
  * 正式导入前的预览：客户和订单、每行明细（数量、单价、程序算的金额、产品档案是已有还是新建）、核对提示。

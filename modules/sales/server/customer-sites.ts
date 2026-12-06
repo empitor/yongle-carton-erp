@@ -1,8 +1,8 @@
 import { rows } from '../schema/rows.js';
 import type { CustomerInput, CustomerSite, CustomerSiteInput } from '../shared/index.js';
-import { InputError, inputRules, many, type Store } from '../../core/server/index.js';
+import { InputError, many, nameKeys, type Store } from '../../core/server/index.js';
 
-const { looseKey } = inputRules;
+const { looseKey } = nameKeys;
 
 /** 老客户只有一套联系信息、没建厂区时，补出来的那个默认厂区的名字 */
 export const DEFAULT_SITE_NAME = '默认厂区';

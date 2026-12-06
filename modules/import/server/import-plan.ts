@@ -1,7 +1,7 @@
 import { salesForImport, salesReads } from '../../sales/server/index.js';
 import { createHash } from 'node:crypto';
 import type { Store } from '../../core/server/index.js';
-import { AppError, inputRules } from '../../core/server/index.js';
+import { AppError, nameKeys } from '../../core/server/index.js';
 import {
   evaluateDraft,
   type CustomerPlanRef,
@@ -20,7 +20,7 @@ import { findFileImports, findOwnImport } from './import-records.js';
 import { resolveImportCustomer } from './customer-resolution.js';
 import { blocksNewProduct, productCandidatesForLine } from '../shared/index.js';
 
-const { duplicateKey, looseKey: compareKey } = inputRules;
+const { duplicateKey, looseKey: compareKey } = nameKeys;
 
 /**
  * 正式导入的计划：能不能导（导过没有、类型对不对）、客户和产品没选的按规则自动对应、

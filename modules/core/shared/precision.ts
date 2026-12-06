@@ -41,16 +41,6 @@ export const priceFromCents = (cents: number) => exactText(BigInt(cents) * UNITS
 /** 明细的精确单价文字：有精确价用精确价，没有按分换算 */
 export const linePriceExact = (l: { unitPriceCents: number; unitPriceExact?: string }) =>
   l.unitPriceExact ?? priceFromCents(l.unitPriceCents);
-/**
- * 导入预览里明细单价给人看的写法（AI 导入页、助手的订单任务卡共用）：有精确单价按全站单价写法（plainPrice），
- * 只有分的按分换成元，都没有写“待定”。
- */
-export function linePrice(line: { unitPriceExact?: string | null; unitPriceCents?: number | null }) {
-  if (line.unitPriceExact != null) return plainPrice(line.unitPriceExact);
-  const cents = line.unitPriceCents;
-  if (typeof cents === 'number' && Number.isSafeInteger(cents)) return plainPrice(priceFromCents(cents));
-  return '待定';
-}
 export function precisionTotal(
   lines: { quantity: number; unitPriceCents: number; unitPriceExact?: string }[],
 ) {
@@ -83,7 +73,7 @@ export function samePrice(a: unknown, b: unknown) {
  * 给人看、放进输入框的单价，全站一个写法：至少两位小数、最多照原样（库里最多四位），第三、四位的尾零去掉，
  * 数值不变（2.7600 → 2.76，2.5000 → 2.50，10.7 → 10.70，2.0000 → 2.00，3.5425 不变）。
  * 列表、详情、编辑框、修改历史、印出来的单据都是这个样子；只算字符串，不经过浮点。
- * minDecimals 只给不是单价的地方用（预估成本按金额填，costYuan 传 0：“100”“2.5”）。
+ * minDecimals 只给不是单价的地方用（预估成本按金额填，基础前端 moneyKit 的 costYuan 传 0：“100”“2.5”）。
  */
 export function plainPrice(value: string, minDecimals = 2) {
   const [integer, fraction = ''] = value.split('.');
@@ -91,25 +81,3 @@ export function plainPrice(value: string, minDecimals = 2) {
   return shown ? integer + '.' + shown : integer;
 }
 
-/**
- * 订单预估成本（分）放进编辑框的元：100 → “1”、250 → “2.5”，整数乘 100 用 BigInt。
- * 没有值写空串；不是整数的原样写出来，留给保存校验去拦。订单编辑窗和数据管理都用它。
- */
-export function costYuan(cents: unknown) {
-  if (cents == null || cents === '') return '';
-  const n = Number(cents);
-  return Number.isSafeInteger(n) ? plainPrice(priceFromCents(n), 0) : String(cents);
-}
-/**
- * 订单预估成本填的元 → 分（legacyCents，BigInt，不用浮点乘）：非负、最多两位小数、不超过一百万元（MAX_PRICE_YUAN，
- * 和服务端金额上限同一个数）。空着、不是数、小数超过两位、超上限都抛出中文原因；空着算不算“没填”由调用方定。
- */
-export function costCents(value: string) {
-  const text = value.trim();
-  // 整数位不限长，先认出“是个数”，再分别看小数位和上限
-  const match = /^(0|[1-9]\d*)(?:\.(\d+))?$/.exec(text);
-  if (!match || (match[2] || '').length > 2) throw new Error('请填写金额（元），最多两位小数');
-  if (BigInt(match[1]) * CENTS_PER_YUAN + BigInt((match[2] || '').padEnd(2, '0')) > BigInt(MAX_PRICE_YUAN) * CENTS_PER_YUAN)
-    throw new Error('金额太大，不能超过 ' + MAX_PRICE_YUAN + ' 元');
-  return legacyCents(text);
-}

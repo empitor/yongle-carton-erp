@@ -12,7 +12,7 @@ import { arrivalLineValue, deliveryLineValue } from './document-value.js';
  * 业务改单据结构（modules/flow/shared/flow-document.ts）时在这里当场编译报错，财务代码不跟着改。
  *
  * - 财务口径（financeSourceSchemas，纯数据形状在 modules/flow/shared/finance-source.ts）：送货、到货、完工单和盘点流水里财务点名读的几项；
- *   这里的 toFinanceSource 把业务的完整内容转成它。财务取数经插座 flowReads 的 financeSources 拿这一套。
+ *   这里的 toFinanceSource 把业务的完整内容转成它。财务取数经插座 flowReads 的 financeContract 拿这一套。
  * - 栏目归类（financeFieldClasses）：单据每一层（表头、明细、到货明细的纸板资料、完工领料）的每个栏目都归一类，
  *   业务多一个栏目缺键、改名多键，都编译不过。归“说明”的是“编辑”能改的说明和备注（modules/flow/server/correction/document-info.ts 的 documentInfoFields 从这里取），改了不动财务。
  * - 算进来源指纹的内容（fingerprintRules、financeFingerprint）：归“算”的栏目，按财务口径的名字取出来。

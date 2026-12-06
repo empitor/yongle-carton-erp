@@ -80,7 +80,6 @@ export { schemaTools } from '../schema/tools.js';
 export { done, notFound, refuse, route } from './http/route.js';
 export type { RouteReply } from './http/route.js';
 export { Throttle } from './http/throttle.js';
-// 只有服务端用的录入口径（查重比名字的两档键、单位不对时的提示），合成一个出口
-export * as inputRules from './http/input-rules.js';
-// 页面地址带查询参数：只有助手打开页面用
-export { withPageQuery } from './http/page-links.js';
+// 只有服务端用的比名字的两档键（looseKey、duplicateKey）、单位不对时的提示，各合成一个出口
+export * as nameKeys from './http/name-keys.js';
+export * as unitMessages from './http/unit-messages.js';

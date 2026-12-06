@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { RAW_UNIT, rawUnit, quantityUnits, quantityString } from '../../../core/shared/index.js';
 import type { Store } from '../../../core/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
-import { AppError, audit, inSavepoint, inputRules, isLocalAdministrator, isSuperMode, nextAutoId } from '../../../core/server/index.js';
+import { AppError, audit, inSavepoint, isLocalAdministrator, isSuperMode, nextAutoId, unitMessages } from '../../../core/server/index.js';
 import { purchaseSchema, requiredPurchaseSize, sameRawSpec, type PurchaseRowView } from '../../shared/index.js';
 import type { OperationsRepository } from '../ledger/repository.js';
 import { deletePurchaseLines, insertPurchaseLine, setPurchaseLineOrder, updatePurchaseLine } from '../ledger/ledger.js';
@@ -111,7 +111,7 @@ export class PurchaseWriter {
   /** 单位、供应商、关联的订单能不能这样存；返回要记的供应商名称 */
   private checkParties(v: PurchaseInput, before: PurchaseRowView | null, actor: Actor) {
     // 纸板只有“张”，别的单位拒收
-    if (v.lines.some((l) => l.unit !== RAW_UNIT)) throw new AppError(inputRules.rawUnitMessage);
+    if (v.lines.some((l) => l.unit !== RAW_UNIT)) throw new AppError(unitMessages.rawUnitMessage);
     const supplierName = this.repo.supplierName(v.supplierId, isSuperMode(actor) || !!before);
     if (supplierName === undefined) throw new AppError('供应商不存在或已归档。');
     if (this.store.archived('suppliers', v.supplierId) && !isSuperMode(actor) && before?.supplierId !== v.supplierId)

@@ -14,7 +14,7 @@ import type { Store } from '../../../core/server/index.js';
 import type { FlowKind } from '../../../flow/shared/index.js';
 import { flowForAdmin } from '../../../flow/server/index.js';
 import { fieldList, isFields, type Fields } from './context.js';
-import { stockKindOf } from '../../shared/record-modules.js';
+import { stockKindOf } from './record-modules.js';
 import { recordRows, type Module, type ModuleRows } from './record-rows.js';
 import { toolKit } from '../../../core/server/index.js';
 const { MONTHS_MAX, positive } = toolKit;

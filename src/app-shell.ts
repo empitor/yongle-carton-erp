@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { businessSettingsTab } from '../modules/assistant/shared/index';
-import { financeOnlyPageAllowed, pageHref, pageIdOf, superAdminAccount, type PageId, type PageTab } from '../modules/core/shared/index';
+import { financeOnlyPageAllowed, pageHref, pageIdOf, superAdminAccount, type PageId } from '../modules/core/shared/index';
 import { isFinancePage } from '../modules/finance/shared/index';
 import { importWebForApp } from '../modules/import/web/index';
 import { inboxWebForApp } from '../modules/inbox/web/index';
-import { canEditBusiness, listen, pageRefresh, readNotice, type AuthState, type NoticeTone } from '../modules/core/web/index';
+import { canEditBusiness, listen, pageKit, pageRefresh, readNotice, type AuthState, type NoticeTone } from '../modules/core/web/index';
 import { setAutoReloadPage } from './app-start';
 
 /* 外壳（App）的几件事：地址栏上的页面、导航角标、底部提示、快捷键、换账号后重新加载。 */
@@ -61,7 +61,7 @@ export const homePage = (financeOnly: boolean): Page => (financeOnly ? 'finance'
 /** 这个账号能不能打开这一页：出纳这类纯财务账号只看财务页面 */
 export const pageAllowed = (page: Page, financeOnly: boolean) => !financeOnly || financeOnlyPageAllowed(page);
 
-const settingsTabs: readonly (readonly [PageTab<'ai-settings'>, string])[] = [
+const settingsTabs: readonly (readonly [pageKit.PageTab<'ai-settings'>, string])[] = [
   ['api', 'API 配置'],
   ['prompts', '提示词'],
   ['templates', '单据模板'],

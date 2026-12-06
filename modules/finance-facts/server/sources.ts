@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { flowStatus, type FlowKind } from '../../flow/shared/index.js';
-import { financeSources, type FinanceSourceKind } from '../shared/source-kinds.js';
+import type { FinanceSourceKind } from '../shared/source-kinds.js';
+import { financeSources } from './source-kinds.js';
 import { flowReads } from '../../flow/server/index.js';
 import { operationsReads } from '../../operations/server/index.js';
 import type { SourceRef, SourceStatus } from './sockets/finance-facts.js';

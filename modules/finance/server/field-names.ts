@@ -1,7 +1,7 @@
 import { fieldRegistry } from '../../core/shared/index.js';
 
 // 财务的栏目叫法：财务接口的输入没过校验时，全站的报错（server/http-errors.ts → userError）按它说是哪一项。
-// 只有服务端用，由财务服务端入口（server/index.ts）引，不经 shared/index.ts 进前端首屏。
+// 只有服务端用，由财务的路由（router.ts）引。
 // 别的模块没有的登记成全站栏目；别的模块同名、意思不同的（mode、account、from、to、entries）只登记在“财务”这种记录下，
 // 地址里有 /finance 的报错按它说（kind、date、amount 这些照全站的叫法）。
 const fields = {

@@ -4,7 +4,7 @@ import type { Store } from '../../core/server/index.js';
 import { route } from '../../core/server/index.js';
 import type { FinanceApi } from '../shared/index.js';
 // 财务的栏目叫法登记进全站叫法表：只有财务接口的报错用（server/http-errors.ts 的 userError），从路由引，前端首屏不带
-import '../shared/field-names.js';
+import './field-names.js';
 import { catchUp } from './events/catch-up.js';
 import { financeActor, financeError } from './base/core.js';
 import { ledgerPages, type FinanceRoutes } from './routes.js';
@@ -18,7 +18,7 @@ const FINANCE_MOUNT = '/finance';
  * 财务的接口（接口表 modules/finance/shared/finance-api.ts，地址按页面分在 routes.ts、routes-cash.ts、routes-period.ts，
  * 注册顺序就是匹配顺序）。每个请求先认人、要财务查看权限，不缓存，写操作要带页面凭证，再把还没记进财务的业务单据
  * 补扫进来（catch-up.ts，读不出来的单据记进出错记录 problems）。输入不合规则的交全站的出错回答
- * （server/http-errors.ts，按 shared/field-names.ts 登记的财务叫法说）。
+ * （server/http-errors.ts，按 field-names.ts 登记的财务叫法说）。
  */
 export function financeRouter(store: Store, auth: RequestAuth | undefined, problems: ProblemLog) {
   const router = Router();

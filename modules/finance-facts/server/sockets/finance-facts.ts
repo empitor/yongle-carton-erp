@@ -53,7 +53,7 @@ type SourceText =
 /** B 的栏目盖过 A 的同名栏目（对象展开的先后） */
 type Over<A, B> = Omit<A, keyof B> & B;
 /** 单据和财务之间的约定（业务管）：财务口径的结构、逐行理论金额都从单据流转的插座取 */
-type FinanceContract = (typeof flowReads)['financeSources'];
+type FinanceContract = (typeof flowReads)['financeContract'];
 type SourceOf<K extends FinanceSourceKind> = z.output<FinanceContract['schemas'][K]>;
 type DeliveryLine = SourceOf<'delivery'>['lines'][number];
 type ArrivalLine = SourceOf<'arrival'>['lines'][number];

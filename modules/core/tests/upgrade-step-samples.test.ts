@@ -28,7 +28,7 @@ import { openVersionedSqlite, type VersionedSqliteSpec } from '../server/index.j
 import { customerSchema, orderTaxModes } from '../../sales/shared/index.js';
 import { salesForFlow } from '../../sales/server/index.js';
 import { percentFromTaxRateBp, readTaxRate } from '../shared/index.js';
-import { looseKey } from '../shared/name-keys.js';
+import { looseKey } from '../server/http/name-keys.js';
 import { legacyTaxMode } from '../../finance/shared/index.js';
 import { rowsOf, versions } from '../../../tests/support/schema-fixture.js';
 import { CONFIG_BASELINE_DIRECTORY, configDatabases, configDbKeys } from '../../../scripts/config-db-dump.js';

@@ -4,7 +4,6 @@ export const taxModes = ['含税', '未税', '未明确'] as const;
 const BP_PER_PERCENT = 100;
 const FULLWIDTH_ASCII_OFFSET = 0xfee0;
 export const MAX_TAX_PERCENT = 100;
-export const TAX_PERCENT_STEP = 1 / BP_PER_PERCENT;
 
 export const taxRateToBp = (percent: number) => Math.round(percent * BP_PER_PERCENT);
 export const percentFromTaxRateBp = (bp: number) => bp / BP_PER_PERCENT;

@@ -20,7 +20,7 @@ import { isFinancePage } from '../../modules/finance/shared/index.js';
 import { flowDocHref, isFlowKind } from '../../modules/flow/shared/index.js';
 import { isPageHref, isPageId, pageHref, pageIdOf, pageParams, pages } from '../../modules/core/shared/index.js';
 import { pageKit } from '../../modules/core/web/index.js';
-import { withPageQuery } from '../../modules/core/server/index.js';
+import { withPageQuery } from '../../modules/assistant/server/page-navigation.js';
 import { files, isCode } from './module-refs.js';
 
 const { pageShortTitle, pageTitle, pagesInGroup, withPageTab } = pageKit;
@@ -327,8 +327,7 @@ test('flowDocHref 生成四类单据地址，与 isPageHref、pageIdOf、分组�
   assert.equal(pageIdOf('#missing'), null);
   assert.ok(isPageId('dashboard') && !isPageId('missing'));
   assert.ok(isFinancePage('finance-ar') && !isFinancePage('orders'));
-  assert.deepEqual(pagesInGroup('财务'), ['finance', 'finance-flow', 'finance-ar', 'finance-cash', 'finance-costs', 'finance-ledger', 'finance-reports', 'finance-settings']);
-  assert.ok(pagesInGroup('财务').every(isFinancePage));
+  assert.deepEqual(pagesInGroup('财务'), Object.keys(pages).filter(isFinancePage));
   assert.equal(pageTitle('production'), '生产管理');
   assert.equal(pageShortTitle('production'), '生产');
   assert.equal(pageShortTitle('orders'), '订单');

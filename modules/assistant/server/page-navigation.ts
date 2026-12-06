@@ -1,7 +1,6 @@
 // 助手打开页面（tools/ui-open.ts）用的页面说明、别名、地址和超级管理员页签的判断，只有服务端用。
 // 两端都用的设置页签地址（assistantManagementHash、businessSettingsTab）在 ../shared/assistant-navigation.ts，经共用层出口给前端。
 import { isPageId, pageHref, pageIdOf, pageParams, type PageId } from '../../core/shared/index.js';
-import { withPageQuery } from '../../core/server/index.js';
 import '../../ai/shared/index.js';
 import type { isFinancePage } from '../../finance/shared/index.js';
 import { adminForAssistant } from '../../admin/server/index.js';
@@ -48,7 +47,7 @@ export const navigationAliases: Record<string, string> = {
   'document-templates': pageHref('ai-settings', { tab: 'templates' }),
   'ai-plugins': assistantManagementHash,
   'ai-prompts': pageHref('ai-settings', { tab: 'prompts' }),
-  // 记录模块（原材料库存、到货、流水这些）打开各自的页面（数据管理的 record-modules.ts）
+  // 记录模块（原材料库存、到货、流水这些）打开各自的页面（数据管理的 server/assistant/record-modules.ts）
   ...adminForAssistant.recordModules.pages,
   delivery_plans: pageHref('warehouse', { kind: 'finished', deliveries: true }),
 };
@@ -60,6 +59,13 @@ function nonEmpty<T>(list: T[]): [T, ...T[]] {
 }
 /** 助手能打开的全部页面和别名（ui.open 的 module 取值） */
 export const navigationTargets = nonEmpty([...Object.keys(erpPages), ...Object.keys(navigationAliases)]);
+/** 保留地址里该页已登记的参数，替换或追加搜索词 q（只经页面引擎的 pageParams、pageHref 读写，不手拼地址） */
+export function withPageQuery(href: string, q?: string): string {
+  const id = pageIdOf(href);
+  if (!id) throw new Error('页面不存在。');
+  if (!q) return href;
+  return pageHref(id, { ...pageParams(id, href), q });
+}
 export function pageLink(page: string, q?: string) {
   if (isPageId(page)) return pageHref(page, q ? { q } : undefined);
   const url = navigationAliases[page];

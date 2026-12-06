@@ -1,6 +1,6 @@
 // 只管：按记录模块读记录（助手的 records.* 用）——取列表 recordRows、按编号取一条 recordRow、记录在页面上的链接 recordLink，
 // 页面报的记录种类换成记录模块 moduleOfPage。
-// 模块名单、中文名和全站记录种类的对照在 modules/admin/shared/record-modules.ts；档案、库存品和单据走数据管理的记录读口
+// 模块名单、中文名和全站记录种类的对照在 modules/admin/server/assistant/record-modules.ts；档案、库存品和单据走数据管理的记录读口
 // （ManagedRecords），单据补好关联的名称，这里再补筛选用的归档标记、关联客户。别的模块的读法经它们交给数据管理的插座取。
 import { z } from 'zod';
 import type { Actor, Store } from '../../../core/server/index.js';
@@ -11,7 +11,8 @@ import { flowEntityPrefix, type StockItemView } from '../../../operations/shared
 import { salesForAdmin } from '../../../sales/server/index.js';
 import { operationsForAdmin } from '../../../operations/server/index.js';
 import { flowForAdmin } from '../../../flow/server/index.js';
-import { moduleOfRecord, recordModules, stockKindOf, type RecordModule } from '../../shared/record-modules.js';
+import { recordModules, type RecordModule } from '../../shared/record-modules.js';
+import { moduleOfRecord, stockKindOf } from './record-modules.js';
 import { DataManagementService } from '../data-management-service.js';
 
 export type Module = RecordModule;

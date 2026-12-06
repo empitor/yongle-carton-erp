@@ -32,14 +32,13 @@ import { all, inModules, isModuleTestPath, refsOf, resolve, scriptKind, testFile
  * 助手工具归属第 4 步（记录和本机数据管理的工具搬进数据管理，数据管理、业务总览只变小）：删除归档加 lifecycleForAdmin
  *   （9 → 10）、记录模块对照从共用-助手（67 → 64）搬到共用-管理（只出 modulePages，15 → 16）。连同第 1 步的基础合计 223 → 223。
  * 共用层只放两端都用的：日期筛选的预设范围 presetRange 只有页面用，从共用-基础搬进前端-基础（119 → 120）。前端-基础在
- *   origin/main 上是 120，这条只对 main 生效，所以别的只有页面用的不再加个数：页面标题和页签地址合成 pageKit、币种单价成本
- *   税率步长合成 moneyKit，NoticeDetail、RowKey 由用的一方自己取，个数照样 120。共用-基础同时搬走改价补丁的判断 priceEdit
- *   （进客户产品订单服务端），只有服务端用的几样进基础服务端出口（136 → 119）。基础已在第 4 步那条里（只对 origin/main
- *   生效），每家只许进一条迁移，所以基础服务端那边也不加个数：查重的两档键和单位提示合成一个 inputRules，限流的提示分钟数
- *   和记一笔的间隔并进 Throttle，PageSize 由系统资料从 pageWindow 取，腾出的位置给 withPageQuery、financeOnlyApiAllowed
- *   （133 → 133）。
- *   金额写法 amountText 只有几家页面用，从共用-采购库存搬成采购库存前端的轻插座 operationsTextReads（前端-采购库存 4 → 5）；
- *   共用-采购库存已在第 1 条里，它少的那 1 个（88 起算）由这条的共用-基础一起抵。合计 259 → 244。
+ *   origin/main 上是 120，这条只对 main 生效，所以别的只有页面用的按职责合进已有的名字：页面登记读法（标题、分组、页签地址
+ *   和类型）合成 pageKit，金额写法（币种、单价、成本、税率步长、金额待定写法 amountText）合成 moneyKit，NoticeDetail、
+ *   RowKey 由用的一方自己取，个数照样 120。共用-基础同时搬走改价补丁的判断 priceEdit（进客户产品订单服务端），只有服务端用的
+ *   几样进基础服务端出口，页面带搜索词的 withPageQuery 进助手服务端（136 → 117）。基础已在第 4 步那条里（只对 origin/main
+ *   生效），每家只许进一条迁移，基础服务端照实不加个数：比名字的两档键合成 nameKeys、单位提示合成 unitMessages，限流的提示
+ *   分钟数和记一笔的间隔并进 Throttle，PageSize 由系统资料从 pageWindow 取，腾出的位置给 financeOnlyApiAllowed（133 → 133）。
+ *   合计 255 → 237。
  */
 export const exportMigrations: readonly ExportMigration[] = [
   {
@@ -55,8 +54,8 @@ export const exportMigrations: readonly ExportMigration[] = [
     to: { 基础: 133, 删除归档: 10, '共用-管理': 16, '共用-助手': 64 },
   },
   {
-    from: { '共用-基础': 136, '前端-基础': 119, '前端-采购库存': 4 },
-    to: { '共用-基础': 119, '前端-基础': 120, '前端-采购库存': 5 },
+    from: { '共用-基础': 136, '前端-基础': 119 },
+    to: { '共用-基础': 117, '前端-基础': 120 },
   },
 ];
 

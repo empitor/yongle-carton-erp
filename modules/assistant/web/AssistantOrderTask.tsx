@@ -1,14 +1,11 @@
 import { finishedUnit, pageHref } from '../../core/shared/index';
 import { moneyKit } from '../../core/web/index';
 import { specLine } from '../../operations/shared/index.js';
-import { operationsTextReads } from '../../operations/web/index';
 import { salesTaxRead } from '../../sales/shared/index.js';
 import type { ThreadView } from '../shared/index';
 import { importedOrderOf, previewPlanOf, type PreviewPlan } from './order-task-view';
 
-const { currencyName, linePrice } = moneyKit;
-
-const { amountText } = operationsTextReads;
+const { amountText, currencyName, linePrice } = moneyKit;
 
 const labels: Record<string, string> = {
   uploaded: '已关联',

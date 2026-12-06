@@ -18,7 +18,7 @@ import { flowInput } from '../../../flow/shared/index.js';
 import { legacyCents } from '../../../core/shared/index.js';
 import { fieldList, isFields, type Fields, type AdminContext, planTool } from './context.js';
 import { rehearse } from '../../../core/server/index.js';
-import { flowKindOfModule, moduleName, stockKindOf } from '../../shared/record-modules.js';
+import { flowKindOfModule, moduleName, stockKindOf } from './record-modules.js';
 import { moduleSchema, type Module, type ModuleRecord, recordRow, recordVersion } from './record-rows.js';
 import { toolKit } from '../../../core/server/index.js';
 const { positive } = toolKit;

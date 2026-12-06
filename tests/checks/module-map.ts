@@ -161,7 +161,7 @@ export const modules: ModuleRule[] = [
     name: '前端-识别',
     paths: ['modules/import/web/'],
     allow: ['前端-基础', '前端-客户产品订单', '前端-采购库存', '前端-单据流转', '共用-基础', '共用-客户产品订单', '共用-采购库存', '共用-单据流转', '共用-AI', '共用-识别'],
-    what: '识别导入的页面；收件箱页的转订单窗（`InboxOrderDialog`，经插槽填进收件箱页）。比服务端识别导入多用共用-采购库存：导入预览的规格写法（`specLine`）；金额写法 `amountText` 经前端-采购库存的轻插座 `operationsTextReads`',
+    what: '识别导入的页面；收件箱页的转订单窗（`InboxOrderDialog`，经插槽填进收件箱页）。比服务端识别导入多用共用-采购库存：导入预览的规格写法（`specLine`）',
   },
   {
     name: '前端-管理',
@@ -172,8 +172,8 @@ export const modules: ModuleRule[] = [
   {
     name: '前端-助手',
     paths: ['modules/assistant/web/'],
-    allow: ['前端-基础', '前端-删除归档', '前端-单据导出', '前端-采购库存', '共用-基础', '共用-删除归档', '共用-客户产品订单', '共用-采购库存', '共用-AI', '共用-助手'],
-    what: '助手的前端，直接用前端-单据导出；通过基础的会话读取核对录音账号；订单卡片的金额写法经前端-采购库存的轻插座 `operationsTextReads`',
+    allow: ['前端-基础', '前端-删除归档', '前端-单据导出', '共用-基础', '共用-删除归档', '共用-客户产品订单', '共用-采购库存', '共用-AI', '共用-助手'],
+    what: '助手的前端，直接用前端-单据导出；通过基础的会话读取核对录音账号',
   },
   { name: '前端-装配', paths: ['src/', 'src/mobile/', 'shared/business-pages/', 'shared/business-management/'], allow: ['前端-*', '*共用'],
     what: '`src/` 根目录和手机导航：入口、导航、登录、账号菜单、设置总页、插槽装配，把各模块的页面装起来' },

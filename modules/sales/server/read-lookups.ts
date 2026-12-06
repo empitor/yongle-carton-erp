@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { uncountedOrderStatuses, type Order } from '../shared/index.js';
 import { shippedOrderStatus } from '../shared/domain.js';
 import { nameKey } from '../../core/shared/index.js';
-import { archivedIdsIn, inputRules, many, type DeletionGraph, type Store } from '../../core/server/index.js';
+import { archivedIdsIn, many, nameKeys, type DeletionGraph, type Store } from '../../core/server/index.js';
 import { filterOrders, openOrderCounts, periodOrders } from './order-list.js';
 import { orderViews } from './orders.js';
 import { orderedProductIds } from './products.js';
@@ -13,7 +13,7 @@ import { sales } from './records.js';
 import { fulfillmentSummary, lineShippingProgress, trackOrders } from './tracked-orders.js';
 import type { SalesReads } from './sockets/sales-reads.js';
 
-const { looseKey } = inputRules;
+const { looseKey } = nameKeys;
 
 const orderHead = rows.orders.pick({
   id: true, number: true, order_date: true, customer_name: true, total_cents: true, status: true,

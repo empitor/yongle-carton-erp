@@ -23,7 +23,7 @@ function flatten({ unseen, missing }: Scan) {
   return out;
 }
 
-/** 来源种类给人看的叫法（种类见 finance-facts 的 financeSources），报读不出来、对不上又没单号的来源时用 */
+/** 来源种类给人看的叫法（种类见 modules/finance-facts/server/source-kinds.ts），报读不出来、对不上又没单号的来源时用 */
 const sourceNames: Record<string, string> = { delivery: '送货单', arrival: '到货单', production: '完工单', stock: '盘点调整' };
 
 const recordedNumber = z.object({ kind: z.string(), id: z.string(), number: rows.fin_events.shape.source_number });

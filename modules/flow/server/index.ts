@@ -39,7 +39,7 @@ export const flowReads: FlowReads = {
   arrivalHeads, documentVersions, referencingDocuments, sourceFileNames,
   documentsByPartyName,
   orderDocuments, changedDocuments,
-  financeSources: financeContract,
+  financeContract,
 };
 
 /** 交给识别导入服务端的（插座 sockets/flow-for-import.ts）：存原件、写识别结果、按编号读单据 */

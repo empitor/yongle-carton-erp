@@ -1,16 +1,17 @@
 // 共用层放什么（判定在 module-shared-sides.ts，规则见 docs/架构/插座.md“共用层放什么”）。
-// - 拦什么：shared-one-side：各模块 shared/ 出口里只有服务端或只有前端用的名字（算上经共用层别的文件转用的）；
+// - 拦什么：shared-one-side：各模块 shared/ 出口里只有服务端或只有前端用的名字（算上经共用层别的文件转用的），出口以外
+//   只有一端引的共用层文件；
 //   core-shared-owner：modules/core/shared/ 出口里基础以外只有一家业务模块在用的名字。都带基线，只许变少。
 // - 为什么：共用层只放两端都要的插座和全站标准，一家的东西放回那一家，重写一个模块才不牵动别人。
 // - 被拦了先想什么办法：只有一端用的放回那个模块的 server/ 或 web/；只有一家用的基础共用名字搬进那一家。
 // - 例外登记在哪：确实是只有一家在用的全站标准登记在 module-shared-sides.ts 的 coreStandards 写理由（登记了却已不是
-//   “只有一家在用”的报过期）；别的没有例外清单，现在就有的记在 module-baseline/shared-one-side.json、core-shared-owner.json。
+//   “只有一家在用”的报过期）；插座类型要 typeof 的只有一端用的值登记在 socketContracts（不合条件的报过期）；别的没有例外清单，现在就有的记在 module-baseline/shared-one-side.json、core-shared-owner.json。
 import assert from 'node:assert/strict';
 import { posix } from 'node:path';
 import { test } from 'node:test';
 import { baselineProblems, followupBaseline } from './module-baseline.js';
 import { resolve } from './module-refs.js';
-import { coreOwnerViolations, oneSideViolations, staleStandards, type SharedInput } from './module-shared-sides.js';
+import { coreOwnerViolations, oneSideViolations, staleContracts, staleStandards, type SharedInput } from './module-shared-sides.js';
 import { projectSocketInput } from './module-sockets.js';
 
 const HOW = '改法见 docs/架构/插座.md“共用层放什么”。';
@@ -69,9 +70,56 @@ test('shared-one-side：只有一端用的报，顺着共用层别的文件转�
       ['共用-客户产品订单', SALES, '只有前端用 webHelper'],
       ['共用-客户产品订单', SALES, '只有前端用 webOnly'],
       ['共用-客户产品订单', SALES, '只有前端用 webThrough'],
+      // 不经出口、只被只有服务端用的 cycleA 转引
+      ['共用-客户产品订单', 'modules/sales/shared/order-views.ts', '只有服务端引这份共用层文件'],
     ],
   );
-  assert.deepEqual(found.map((v) => v.line), [5, 2, 2, 4, 2, 2]);
+  assert.deepEqual(found.map((v) => v.line), [5, 2, 2, 4, 2, 2, 1]);
+});
+
+// 共用层文件用真有的路径（引用按真实项目解析），内容是样例给的：labels 两端都用、它转引 flow-kinds；
+// production-plan 只有服务端引；finance-source 是插座合同；flow-requests 登记成合同却没有插座引、别的模块也引
+const FLOW_SHARED = 'modules/flow/shared/';
+const contractProject = {
+  [FLOW_SHARED + 'index.ts']: "export { both } from './labels.js';",
+  [FLOW_SHARED + 'labels.ts']: "import { helper } from './flow-kinds.js';\nexport const both = helper;",
+  [FLOW_SHARED + 'flow-kinds.ts']: 'export const helper = 1;',
+  [FLOW_SHARED + 'production-plan.ts']: 'export const serverOnly = 1;',
+  [FLOW_SHARED + 'finance-source.ts']: 'export const schema = 1;',
+  [FLOW_SHARED + 'flow-requests.ts']: 'export const loose = 1;',
+  'modules/flow/server/sockets/flow-reads.ts': "import type { schema } from '../../shared/finance-source.js';\nexport type FlowReads = { s: typeof schema };",
+  'modules/flow/server/impl.ts': [
+    "import { schema } from '../shared/finance-source.js';",
+    "import { serverOnly } from '../shared/production-plan.js';",
+    "import { loose } from '../shared/flow-requests.js';",
+    "import { both } from '../shared/index.js';",
+  ].join('\n'),
+  'modules/flow/web/Page.tsx': "import { both } from '../shared/index.js';",
+  'modules/sales/server/other.ts': "import { loose } from '../../flow/shared/flow-requests.js';",
+};
+const sampleContracts = [
+  { file: FLOW_SHARED + 'finance-source.ts', why: '样例' },
+  { file: FLOW_SHARED + 'flow-requests.ts', why: '样例' },
+  { file: FLOW_SHARED + 'gone.ts', why: '样例' },
+];
+
+test('shared-one-side：出口以外只有一端引的共用层文件报（经两端都用的共用层文件转引的不报），登记的插座合同不报', () => {
+  const found = oneSideViolations(project(contractProject), sampleContracts);
+  assert.deepEqual(
+    found.map((v) => [v.module, v.file, v.what]),
+    [['共用-单据流转', FLOW_SHARED + 'production-plan.ts', '只有服务端引这份共用层文件']],
+  );
+});
+
+test('插座合同：文件没了、本模块插座没引、别的模块也引、已经两端都引的报过期', () => {
+  const texts = { ...contractProject, 'modules/flow/web/Other.tsx': "import { schema } from '../shared/finance-source.js';" };
+  assert.deepEqual(staleContracts(project(texts), sampleContracts), [
+    FLOW_SHARED + 'finance-source.ts：已经不是只有一端引（该进出口或删掉登记）',
+    FLOW_SHARED + 'flow-requests.ts：本模块的插座没在引它',
+    FLOW_SHARED + 'flow-requests.ts：modules/sales/server/other.ts 也在引它（插座合同只给本模块）',
+    FLOW_SHARED + 'gone.ts：文件不在了，从 socketContracts 删掉这条登记',
+  ]);
+  assert.deepEqual(staleContracts(project(contractProject), sampleContracts.slice(0, 1)), []);
 });
 
 test('shared-one-side：export … from 转手不算用，按名字落到的声明算', () => {
@@ -129,8 +177,9 @@ test('core-shared-owner：登记了却已不是只有一家在用、或出口里
 /** 两条共用一份真实项目的取数（最贵的是解析全部模块源码） */
 const real = projectSocketInput();
 
-test('真实项目：共用层出口里只有一端用的名字和基线比只许变少', () => {
+test('真实项目：共用层里只有一端用的名字、只有一端引的文件和基线比只许变少，登记的插座合同没过期', () => {
   assert.deepEqual(baselineProblems(followupBaseline.sharedOneSide, oneSideViolations(real)), [], HOW);
+  assert.deepEqual(staleContracts(real), [], HOW);
 });
 
 test('真实项目：基础共用层里只有一家在用的名字和基线比只许变少，登记的全站标准没过期', () => {

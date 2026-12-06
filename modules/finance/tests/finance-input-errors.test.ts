@@ -1,5 +1,5 @@
 // 财务接口的输入没过校验：和全站一个写法（server/http-errors.ts 的 apiErrorHandler → userError），按财务的栏目叫法
-// （shared/field-names.ts）说“会计期间：格式不对”，不漏英文、不出现“。；”。全部是虚构数据，只用内存库
+// （server/field-names.ts）说“会计期间：格式不对”，不漏英文、不出现“。；”。全部是虚构数据，只用内存库
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Store } from '../../core/server/index.js';

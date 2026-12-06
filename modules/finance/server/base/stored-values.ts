@@ -57,7 +57,7 @@ export const voucherModuleSources = [
   'red_waiver',
 ] as const;
 
-/** fin_events.source_kind、fin_source_observations.source_kind：送货单、到货单、完工单、盘点调整流水（种类只定义在 modules/finance-facts/shared/index.ts） */
+/** fin_events.source_kind、fin_source_observations.source_kind：送货单、到货单、完工单、盘点调整流水（种类只定义在 modules/finance-facts/server/source-kinds.ts，经插座 financeFacts.sources.kinds 取） */
 export const eventSourceKinds = financeFacts.sources.kinds();
 
 /** fin_events.event_type */

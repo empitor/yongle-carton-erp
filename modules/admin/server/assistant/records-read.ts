@@ -14,7 +14,7 @@ import { monthsBefore } from '../../../core/shared/index.js';
 import { operationsForAdmin } from '../../../operations/server/index.js';
 import { type AdminContext, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
-import { recordKindOf, stockKindOf } from '../../shared/record-modules.js';
+import { recordKindOf, stockKindOf } from './record-modules.js';
 import { moduleSchema, recordRow, recordLink, type Module, type ModuleRecord } from './record-rows.js';
 import { filterSchema, matchingRows, purchaseStatusLabels, purchaseStatusValue, recordLifecycles, type RecordFilters } from './records-filter.js';
 import { allocateSheets, allocationSchema, summarizeRecords } from './records-summary.js';
