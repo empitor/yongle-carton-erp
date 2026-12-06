@@ -1,5 +1,5 @@
 import {
-  matchesPurchase, operationsSharedForAssistant, purchaseDisplay, pendingPurchase, purchaseBusinessStatuses, stockKind,
+  matchesPurchase, operationsSharedForAdmin, purchaseDisplay, pendingPurchase, purchaseBusinessStatuses, stockKind,
 } from '../../../operations/shared/index.js';
 // 只管：records.search、records.summarize 的筛选——能用的筛选键（给模型看的参数结构和执行时的校验同一份），
 // 和按筛选条件挑记录：各模块共用的条件读记录上的字段，订单、采购单、单据各自的状态、待办、日期范围用各自的类型。
@@ -53,7 +53,7 @@ const filterShape = {
   lifecycle: z.enum(recordLifecycles).optional(),
   view: z.enum([...salesForAdmin.orderViews, 'all']).optional(),
   kind: z.enum(stockKind.values).optional(),
-  direction: z.enum(operationsSharedForAssistant.movementDirections).optional(),
+  direction: z.enum(operationsSharedForAdmin.movementDirections).optional(),
 };
 export const FILTER_KEYS_HINT = '能用的筛选键：' + Object.keys(filterShape).join('、') + '；按单号、名称、规格找用 q，日期用 start、end。';
 export const filterSchema = z.strictObject(filterShape, {
@@ -150,7 +150,7 @@ function rowMatches(r: Fields, s: FilterScope, specific: Specific) {
 }
 
 /**
- * 订单：状态和范围的判断和页面订单列表同一份（modules/sales/shared/order-filter.ts），状态只认页面上的叫法
+ * 订单：状态和范围的判断和页面订单列表同一份（modules/sales/server/order-filter.ts），状态只认页面上的叫法
  * （records-read.ts 先核对过）；待办是还能送的订单
  */
 function orderSpecific(r: ModuleRows['orders'][number], f: RecordFilters): Specific {

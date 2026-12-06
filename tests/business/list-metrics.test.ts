@@ -8,7 +8,7 @@ import { createApp } from '../../server/app.js';
 import { listen, testProblems } from '../support/http-fixture.js';
 import { changeLifecycle } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { orderMetrics, productMetrics, productIncomplete } from '../../modules/sales/shared/index.js';
-import { operationsSharedForAssistant, summarizeMovements } from '../../modules/operations/shared/index.js';
+import { operationsSharedForAdmin, summarizeMovements } from '../../modules/operations/shared/index.js';
 import { productSchema } from '../../modules/sales/shared/index.js';
 import { today } from '../../modules/core/shared/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
@@ -19,7 +19,7 @@ import { readAs } from '../support/read-result.js';
 import { databaseSnapshot } from '../../modules/core/tests/core-support-fixture.js';
 
 /** 库存统计收的一个库存品 */
-type InventoryRow = Parameters<typeof operationsSharedForAssistant.inventoryMetrics>[0][number];
+type InventoryRow = Parameters<typeof operationsSharedForAdmin.inventoryMetrics>[0][number];
 
 test('交付逾期和采购未收齐按真实状态/日期/收货量计算，空日期和取消不判逾期', () => {
   assert.deepEqual(
@@ -44,7 +44,7 @@ test('交付逾期和采购未收齐按真实状态/日期/收货量计算，空
     lines: [{ quantityUnits: 10000, receivedUnits: received }],
   });
   assert.deepEqual(
-    operationsSharedForAssistant.purchaseMetrics(
+    operationsSharedForAdmin.purchaseMetrics(
       [
         p('部分到货', 4000, '2026-10-24'),
         p('全部到货', 10000, '2026-10-24'),
@@ -57,7 +57,7 @@ test('交付逾期和采购未收齐按真实状态/日期/收货量计算，空
     { total: 5, pending: 3, overdue: 1 },
   );
   assert.deepEqual(orderMetrics([]), { total: 0, pending: 0, overdue: 0 });
-  assert.deepEqual(operationsSharedForAssistant.purchaseMetrics([]), { total: 0, pending: 0, overdue: 0 });
+  assert.deepEqual(operationsSharedForAdmin.purchaseMetrics([]), { total: 0, pending: 0, overdue: 0 });
 });
 test('纸板平方米换算精确，厘米/毫米同规格识别；尺寸单位不明的不算面积；成品按“只”合计', () => {
   const raw = (id: number, patch: Partial<InventoryRow> = {}): InventoryRow => ({
@@ -73,7 +73,7 @@ test('纸板平方米换算精确，厘米/毫米同规格识别；尺寸单位�
     balanceUnits: 10000,
     ...patch,
   });
-  const v = operationsSharedForAssistant.inventoryMetrics(
+  const v = operationsSharedForAdmin.inventoryMetrics(
     [
       raw(1),
       raw(2, { length: 100, width: 50, dimensionUnit: 'cm', balanceUnits: 500 }),
@@ -89,19 +89,19 @@ test('纸板平方米换算精确，厘米/毫米同规格识别；尺寸单位�
   assert.equal(v.lowStockConfigured, false);
   assert.equal(v.lowStockCount, null);
   assert.equal(
-    operationsSharedForAssistant.inventoryMetrics([raw(1, { length: 0.1, width: 0.2, balanceUnits: 3 })], 'raw')
+    operationsSharedForAdmin.inventoryMetrics([raw(1, { length: 0.1, width: 0.2, balanceUnits: 3 })], 'raw')
       .areaSquareMetres,
     '0.00000000006',
   );
-  assert.equal(operationsSharedForAssistant.inventoryMetrics([raw(1, { balanceUnits: 0 })], 'raw').varieties, 0);
-  const finished = operationsSharedForAssistant.inventoryMetrics(
+  assert.equal(operationsSharedForAdmin.inventoryMetrics([raw(1, { balanceUnits: 0 })], 'raw').varieties, 0);
+  const finished = operationsSharedForAdmin.inventoryMetrics(
     [0, 1, 2].map((i) => raw(i, { kind: 'finished', productId: i + 1, unit: '只', length: 1000 + i, balanceUnits: (i + 2) * 1000 })),
     'finished',
   );
   assert.equal(finished.varieties, 3);
   assert.deepEqual(finished.quantities, [{ unit: '只', quantity: '9' }]);
-  assert.deepEqual(operationsSharedForAssistant.inventoryMetrics([], 'raw').quantities, []);
-  assert.equal(operationsSharedForAssistant.inventoryMetrics([], 'raw').areaSquareMetres, '0');
+  assert.deepEqual(operationsSharedForAdmin.inventoryMetrics([], 'raw').quantities, []);
+  assert.equal(operationsSharedForAdmin.inventoryMetrics([], 'raw').areaSquareMetres, '0');
 });
 test('档案启用来自停用/归档状态，资料不足只提示；同名不同库存品汇总独立', () => {
   const complete = {

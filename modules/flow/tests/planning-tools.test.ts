@@ -1,5 +1,6 @@
-// 单据流转交给助手的安排送货、安排生产（delivery.plan、production.plan，server/assistant/planning.ts）：经助手夹具调工具，
-// 结果和人工“安排送货”窗口、全量算的同一份算法（shared/delivery-plan.ts、shared/production-plan.ts）一致，按编号批量读。内存库、虚构数据。
+// 单据流转交给助手的安排送货、安排生产（delivery.plan、production.plan，server/assistant/planning.ts）：
+// 经插座 flowForAssistant 的工具调（tests/sockets/flow-for-assistant-run.ts，不建助手），结果和人工“安排送货”窗口、
+// 全量算的同一份算法（shared/delivery-plan.ts、shared/production-plan.ts）一致，按编号批量读。内存库、虚构数据。
 import { sales } from '../../sales/server/index.js';
 import { trackOrders } from '../../sales/tests/sales-support-fixture.js';
 
@@ -10,14 +11,19 @@ import assert from 'node:assert/strict';
 import { businessBase, damageOrderCost } from '../../../tests/support/business-base-fixture.js';
 import { deliveryPlan } from '../shared/delivery-plan.js';
 import { planProductionForOrders } from '../shared/production-plan.js';
-import { assistantFixture, ctxOf, toolsOf } from '../../../tests/support/assistant-fixture.js';
-import type { Store as StoreType } from '../../core/server/index.js';
+import { readFlow } from './sockets/flow-for-assistant-run.js';
+import { Store, type Actor } from '../../core/server/index.js';
 import { readAs } from '../../../tests/support/read-result.js';
 import { readsOf } from '../../../tests/support/sql-reads.js';
 import { quantityString } from '../../core/shared/index.js';
 import { OperationsService } from '../../operations/server/index.js';
 import { FlowService } from '../server/index.js';
 
+/** 按名字调单据流转交给助手的只读工具（和助手调的是同一条路，不建助手） */
+const toolsOn = (store: Store) => ({
+  store,
+  read: (name: string, args: unknown, who: Actor) => readFlow(store, who, name, args),
+});
 /** 试算结果里的行（各命令的键不同，按名字取） */
 const rows = z.array(z.looseObject({}));
 /** 按客户或产品分的组，每组逐行 */
@@ -27,7 +33,7 @@ const groups = z.array(z.looseObject({ lines: rows }));
  * 两个虚构客户都在等同一种纸箱：甲 11-15 交 300 只，乙 11-20 交 400 只；成品库存 500 只。
  * 另一张甲的订单要 200 只另一种纸箱，没有库存。
  */
-function setup(store: StoreType) {
+function setup(store: Store) {
   const base = businessBase(actor, store),
     { ops } = base;
   const a = base.customer({
@@ -52,10 +58,10 @@ function setup(store: StoreType) {
 }
 
 test('按交期先后把成品排满：先给交期早的甲，剩下给乙；指定只给乙也行', () => {
-  const fx = assistantFixture();
+  const store = new Store(':memory:');
   try {
-    const f = setup(fx.store);
-    const tools = toolsOf(fx.store);
+    const f = setup(store);
+    const tools = toolsOn(store);
     const plan = readAs(tools.read('delivery.plan', { stockIds: [f.stock.id] }, actor), { groups, contested: z.array(z.unknown()) });
     assert.deepEqual(
       plan.groups.map((g) => [g.customerName, g.lines.map((l) => l.quantity)]),
@@ -76,21 +82,21 @@ test('按交期先后把成品排满：先给交期早的甲，剩下给乙；�
     const items = f.base.ops.views.items().filter((i) => i.kind === 'finished');
     assert.deepEqual(
       deliveryPlan(
-        { items, orders: trackOrders(fx.store, sales(fx.store).orders()), customers: [f.a, f.b], pending: new Map() },
+        { items, orders: trackOrders(store, sales(store).orders()), customers: [f.a, f.b], pending: new Map() },
         { stockIds: [f.stock.id] },
       ).groups.map((g) => g.lines),
       plan.groups.map((g) => g.lines.map(({ orderNumber, productName, unit, ...l }) => l)),
     );
   } finally {
-    fx.close();
+    store.close();
   }
 });
 
 test('多选订单合并送货：没库存的说明原因；安排生产合成一张任务，数量 = 合计待发 − 库存可用', () => {
-  const fx = assistantFixture();
+  const store = new Store(':memory:');
   try {
-    const f = setup(fx.store);
-    const tools = toolsOf(fx.store);
+    const f = setup(store);
+    const tools = toolsOn(store);
     const delivery = readAs(tools.read('delivery.plan', { orderIds: [f.oa.id, f.ob.id, f.oc.id] }, actor), { missing: rows });
     // 按交期先后：内托那张 11-18，乙的外箱 11-20
     assert.deepEqual(delivery.missing.map((m) => [m.productName, m.quantity]), [
@@ -105,15 +111,15 @@ test('多选订单合并送货：没库存的说明原因；安排生产合成�
     assert.equal(box.suggested, '200');
     assert.equal(readAs(production.groups.find((g) => g.productId === f.tray.id), {}).suggested, '200');
   } finally {
-    fx.close();
+    store.close();
   }
 });
 
 test('delivery.plan 按主键批量读：不全量加载订单和库存品再筛，结果和全量算的一致', (t) => {
-  const fx = assistantFixture(),
-    f = setup(fx.store);
+  const store = new Store(':memory:'),
+    f = setup(store);
   try {
-    const tools = toolsOf(fx.store);
+    const tools = toolsOn(store);
     // 另一个不相干的客户、产品和库存：不该被读进来，也不影响结果
     const other = f.base.product({ name: '虚构无关纸箱' });
     const unrelated = f.base.order(f.base.customer({ name: '虚构无关客户' }), [f.base.line(other, 1)]);
@@ -123,7 +129,7 @@ test('delivery.plan 按主键批量读：不全量加载订单和库存品再筛
     const views = new OperationsService(tools.store).views,
       items = views.items.bind(views);
     const seenItems: number[][] = [];
-    damageOrderCost(fx.store, unrelated.id);
+    damageOrderCost(store, unrelated.id);
     t.mock.method(views, 'items', (include: boolean, ids?: Parameters<typeof views.items>[1]) => {
       assert.ok(ids !== undefined, '库存品要按编号读');
       seenItems.push([ids].flat());
@@ -137,16 +143,16 @@ test('delivery.plan 按主键批量读：不全量加载订单和库存品再筛
     }
     assert.ok(seenItems.every((ids) => !ids.includes(otherStock.id)), '没读无关的库存品');
   } finally {
-    fx.close();
+    store.close();
   }
 });
 
 test('production.plan 按编号批量读：只读这些订单产品的成品库存，订单的生产任务、送货单一次读齐；3 张和 30 张订单发出的语句一样多，结果和全量算的一致', (t) => {
   const counts = [3, 30].map((n) => {
-    const fx = assistantFixture(),
-      f = setup(fx.store);
+    const store = new Store(':memory:'),
+      f = setup(store);
     try {
-      const tools = toolsOf(fx.store);
+      const tools = toolsOn(store);
       // 不相干的产品、有库存的成品和订单：不该被读进来，也不影响结果
       const other = f.base.product({ name: '虚构无关纸箱' }),
         otherStock = f.base.finished(other, { name: '虚构无关纸箱' }, { quantity: '50', date: '2026-11-05' });
@@ -162,7 +168,7 @@ test('production.plan 按编号批量读：只读这些订单产品的成品库�
       const more = Array.from({ length: n - 3 }, () => f.base.order(f.a, [f.base.line(f.box, 10)]).id),
         ids = [f.oa.id, f.ob.id, f.oc.id, ...more];
       // 全量算的：全部生产任务、送货单按单上记的订单分，全部库存品
-      const orders = trackOrders(fx.store, sales(fx.store).ordersByIds(ids)),
+      const orders = trackOrders(store, sales(store).ordersByIds(ids)),
         allTasks = new FlowService(tools.store).list('task', true),
         allDeliveries = new FlowService(tools.store).list('delivery', true),
         related = orders.map((o) => ({
@@ -179,7 +185,7 @@ test('production.plan 按编号批量读：只读这些订单产品的成品库�
         return items(include, only);
       });
       let plan: unknown;
-      const seen = readsOf(fx.store, () => (plan = tools.read('production.plan', { orderIds: ids }, actor))).seen;
+      const seen = readsOf(store, () => (plan = tools.read('production.plan', { orderIds: ids }, actor))).seen;
       t.mock.restoreAll();
       assert.ok(seenItems.every((only) => !only.includes(otherStock.id)), '没读无关的库存品');
       const shown = readAs(plan, { groups: rows, skipped: rows });
@@ -190,17 +196,17 @@ test('production.plan 按编号批量读：只读这些订单产品的成品库�
       );
       return seen.length;
     } finally {
-      fx.close();
+      store.close();
     }
   });
   assert.equal(counts[0], counts[1], '3 张和 30 张订单：' + JSON.stringify(counts));
 });
 
 test('delivery.plan 扣掉已经排在待送货单上的数量，和人工“安排送货”窗口一样', () => {
-  const fx = assistantFixture(),
-    f = setup(fx.store);
+  const store = new Store(':memory:'),
+    f = setup(store);
   try {
-    const tools = toolsOf(fx.store);
+    const tools = toolsOn(store);
     // 甲的 300 只已经排在一张待送货单上：可用库存剩 200，甲不用再排
     new FlowService(tools.store).save(
       'delivery',
@@ -228,15 +234,15 @@ test('delivery.plan 扣掉已经排在待送货单上的数量，和人工“安
     );
     assert.deepEqual(byOrders.missing.map((m) => [m.orderId, m.quantity]), [[f.ob.id, '200']]);
   } finally {
-    fx.close();
+    store.close();
   }
 });
 
 test('delivery.plan 选的成品送不了时和窗口说同样的原因：没可用库存、没有订单在等', () => {
-  const fx = assistantFixture(),
-    f = setup(fx.store);
+  const store = new Store(':memory:'),
+    f = setup(store);
   try {
-    const tools = toolsOf(fx.store);
+    const tools = toolsOn(store);
     const tray = readAs(f.base.ops.views.items().find((i) => i.productId === f.tray.id), { id: z.number() });
     const idle = f.base.finished(f.base.product({ name: '虚构无单纸箱' }), { name: '虚构无单纸箱' });
     f.base.stockIn(idle, { quantity: '10', date: '2026-11-05' });
@@ -247,17 +253,16 @@ test('delivery.plan 选的成品送不了时和窗口说同样的原因：没可
       [idle.id, '没有客户订单在等'],
     ]);
   } finally {
-    fx.close();
+    store.close();
   }
 });
 
 // 工具文件的直接测试
-test('安排送货、安排生产的试算（server/assistant/planning.ts）：参数二选一；选的订单不存在时什么也不排', async () => {
-  const { Store } = await import('../../core/server/index.js');
+test('安排送货、安排生产的试算（server/assistant/planning.ts）：参数二选一；选的订单不存在时什么也不排', () => {
   const store = new Store(':memory:'),
     who = pageActor({ id: 'tool-direct', name: '虚构直测', permissions: ['business:edit'] });
   try {
-    const ctx = ctxOf(store);
+    const ctx = { tools: toolsOn(store) };
     assert.throws(() => ctx.tools.read('delivery.plan', {}, who), /传stockIds（成品库存）或orderIds（订单）其中一种/);
     const planned = z.looseObject({ groups: z.array(z.unknown()) });
     const delivery = planned.parse(ctx.tools.read('delivery.plan', { orderIds: [999] }, who));

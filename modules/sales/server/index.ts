@@ -15,7 +15,8 @@ import { unassignedProducts } from './products.js';
 import { changeOrderStatus } from './order-status.js';
 import { createOrder, saveBusinessRecord } from './save-record.js';
 import { salesReads } from './read-lookups.js';
-import { listFields, orderFilterRules } from './record-lists.js';
+import { orderFilterForAdmin } from './order-filter.js';
+import { listFields } from './record-lists.js';
 import { assertNewProductAllowed, assertPlannedProductsUnique, describeProduct, duplicateCustomers } from './duplicate-records.js';
 import { MarkService } from './product-marks.js';
 
@@ -57,7 +58,7 @@ export const salesForAdmin: SalesForAdmin = {
   changeOrderStatus,
   saveBusinessRecord,
   customerPatchInput: salesReads.customerPatchInput,
-  ...orderFilterRules,
+  ...orderFilterForAdmin,
 };
 /** 交给业务总览服务端的（插座 sockets/sales-for-overview.ts）：订单关联记录里的唛头，经营概况读地址参数 */
 export const salesForOverview: SalesForOverview = {

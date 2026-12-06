@@ -1,6 +1,7 @@
-import { orderDisplayStatus, type displayOrderStatuses } from './domain.js';
-import { orderInView, type OrderView } from './order-views.js';
-import type { Order, TrackedOrder } from './order-view.js';
+import { orderDisplayStatus, type displayOrderStatuses } from '../shared/domain.js';
+import { shippingProgresses } from '../shared/fulfillment.js';
+import { orderInView, orderViews, type OrderView } from '../shared/order-views.js';
+import type { Order, TrackedOrder } from '../shared/order-view.js';
 
 /*
  * 页面订单列表和经营概况经 modules/sales/server/record-lists.ts 筛选；助手查订单（records.search、records.summarize）也用这里的判断。
@@ -36,3 +37,6 @@ export function orderMatches(order: TrackedOrder, f: OrderFilter) {
     (!f.q || orderText(order).includes(f.q.toLowerCase()))
   );
 }
+
+/** 交给数据管理的订单筛选（插座 salesForAdmin）：发货进度、范围的取值和上面两个判断，和订单列表同一份 */
+export const orderFilterForAdmin = { shippingProgresses, orderViews, orderStatusMatches, orderInRange };

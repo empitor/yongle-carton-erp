@@ -29,7 +29,7 @@ export { purchaseViewSchema, stockItemViewSchema } from './stock-flow-views.js';
 export type { MovementView, OrderBatchView, PurchaseView, StockItemView } from './stock-flow-views.js';
 export { MAX_BATCH_PURCHASES, archivedQuerySchema, operationsListQuerySchema, orderBatchDraftSchema } from './operations-requests.js';
 export { movementColumnsSchema, stockDocumentSchema, storedScheduleEntrySchema } from './operations-stored.js';
-export { operationsSharedForAssistant } from './operations-shared-for-assistant.js';
+export { operationsSharedForAdmin } from './operations-shared-for-admin.js';
 export { operationsSharedForFlow } from './operations-shared-for-flow.js';
 export { arrivalInput } from './arrival-input.js';
 export { operationsForDocuments } from './operations-for-documents.js';

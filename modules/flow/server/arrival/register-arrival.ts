@@ -5,7 +5,7 @@ import { audit, onceByRequest, operationRequest, requirePermission } from '../..
 import { errorMessage, quantityString, quantityUnits } from '../../../core/shared/index.js';
 import { operationsSharedForFlow, batchRows, type PurchaseView } from '../../../operations/shared/index.js';
 import { flowViewSchema } from '../../shared/index.js';
-import { OrderBatchService, operationsForFlow as operationsRules } from '../../../operations/server/index.js';
+import { OrderBatchService, operationsForFlow } from '../../../operations/server/index.js';
 import { FlowService } from '../rules/service.js';
 import { fail } from '../documents/base.js';
 import { viewOfKind } from '../documents/read.js';
@@ -143,7 +143,7 @@ export function registerArrival(store: Store, target: ArrivalTarget, raw: unknow
   return onceByRequest(store, operationRequest('batch-receive', v.requestId, actor, { target, v }), (): RegisteredArrival => {
     const batch = targetBatch(batches, target, v.expectedVersion, actor),
       purchases = flow.ops.views.purchases(false, batches.memberIds(batch.id)),
-      rowsOfBatch = batchRows(batches.sourceLines(purchases), operationsRules.readBatchSchedule(batch.schedule, batch.id)),
+      rowsOfBatch = batchRows(batches.sourceLines(purchases), operationsForFlow.readBatchSchedule(batch.schedule, batch.id)),
       allocated = allocation(rowsOfBatch, v);
     const draft = flow.save(
       'arrival',

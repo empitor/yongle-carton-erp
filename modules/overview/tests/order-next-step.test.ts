@@ -7,8 +7,7 @@ import assert from 'node:assert/strict';
 import { orderNextSteps } from '../shared/index.js';
 import { purchaseNextSteps } from '../../operations/shared/index.js';
 import { planOrderDelivery, pendingByOrderLine } from '../../flow/shared/index.js';
-import { flowForAssistant } from '../../flow/server/index.js';
-import type { toolKit } from '../../core/server/index.js';
+import { readFlow } from '../../flow/tests/sockets/flow-for-assistant-run.js';
 import { readAs } from '../../../tests/support/read-result.js';
 import { actor } from '../../../tests/support/actor-fixture.js';
 import { z } from 'zod';
@@ -144,12 +143,7 @@ test('批量安排送货、安排生产扣掉已经排在待送货单上的数�
     const ord = trackedOrder(f.store, o.id);
     assert.ok(ord);
     // 生产：订单 100、待送货 60、可用 0 → 还要做 40（批量“安排生产”和单据流转的 production.plan 同一份算法）
-    const unused = () => {
-      throw new Error('production.plan 只读，不回外壳');
-    };
-    const shell: toolKit.ToolShell = { read: unused, prepare: unused, commit: unused, recordCard: unused };
-    const productionPlan = flowForAssistant.tools.find((t) => t.name === 'production.plan');
-    const planned = readAs(productionPlan?.check({ orderIds: [o.id] }).read?.({ store: f.store, services: {}, tools: shell }, actor), {
+    const planned = readAs(readFlow(f.store, actor, 'production.plan', { orderIds: [o.id] }), {
       groups: z.array(z.object({ suggested: z.string() }).loose()),
     });
     assert.deepEqual(planned.groups.map((g) => g.suggested), ['40']);
