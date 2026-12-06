@@ -48,10 +48,50 @@ const oneOf =
     values.find((x) => x === v);
 /** 地址上的日期范围（range=1、2、3、all、custom），不认识的当没给 */
 const readDatePreset: (v: string | null) => DatePreset | undefined = oneOf(datePresets);
-const readOnly = (p: URLSearchParams) => ({ q: text(p.get('q')) });
 
+/** 一个查询参数收什么：开关、正整数、正整数列表、日期、文字、几个取值之一（页面表 docs/生成/页面表.md 照它写） */
+type PageParamShape =
+  | { readonly kind: 'flag' | 'number' | 'numbers' | 'date' | 'text' }
+  | { readonly kind: 'choice'; readonly values: readonly string[] };
+
+/** describePages 期间记下每个参数名配的解析器；平时是 null，解析器只读值 */
+let probe: { name?: string; shapes: Map<string, PageParamShape>; unclear: string[] } | null = null;
+
+/** 解析器带上它收什么：平时只读值，describePages 时顺带记下刚读的那个参数名收什么 */
+const described =
+  <T>(shape: PageParamShape, read: (v: string | null) => T) =>
+  (v: string | null): T => {
+    if (probe) {
+      if (probe.name === undefined || probe.shapes.has(probe.name)) probe.unclear.push('解析器前没读参数，或同一参数读了两次');
+      else probe.shapes.set(probe.name, shape);
+      probe.name = undefined;
+    }
+    return read(v);
+  };
+
+/** describePages 用的空参数：只记下页面要读哪个参数名 */
+class ProbeParams extends URLSearchParams {
+  override get(name: string): string | null {
+    if (probe) {
+      if (probe.name !== undefined) probe.unclear.push(`参数 ${probe.name} 读了却没交给解析器`);
+      probe.name = name;
+    }
+    return null;
+  }
+}
+
+const describedText = described({ kind: 'text' }, text);
 /** 各模块登记页面查询参数解析规则时共用的基础解析器 */
-const pageParamHelpers = { flag, posInt, posInts, text, isoDate, oneOf, readDatePreset, readOnly };
+const pageParamHelpers = {
+  flag: described({ kind: 'flag' }, flag),
+  posInt: described({ kind: 'number' }, posInt),
+  posInts: described({ kind: 'numbers' }, posInts),
+  text: describedText,
+  isoDate: described({ kind: 'date' }, isoDate),
+  oneOf: <const T extends readonly string[]>(values: T) => described({ kind: 'choice', values }, oneOf(values)),
+  readDatePreset: described({ kind: 'choice', values: datePresets }, readDatePreset),
+  readOnly: (p: URLSearchParams) => ({ q: describedText(p.get('q')) }),
+};
 
 const registry = new Map<string, PageSpec>();
 const allowedParamKeys = new Map<string, ReadonlySet<string>>();
@@ -87,8 +127,43 @@ function recordLink(kind: string, id: number) {
   return page ? { href: page.href(id), name: page.name } : null;
 }
 
+/** 一页的查询参数各收什么：参数名照页面读的名字；认不出（没用 params 的解析器、读的名字和交回的键对不上）交回问题 */
+function describeParams(id: string, spec: PageSpec): { params: Record<string, PageParamShape> } | { problem: string } {
+  const seen: NonNullable<typeof probe> = { shapes: new Map(), unclear: [] };
+  probe = seen;
+  let keys: string[];
+  try {
+    keys = Object.keys(spec.read(new ProbeParams()));
+  } finally {
+    probe = null;
+  }
+  if (seen.name !== undefined) seen.unclear.push(`参数 ${seen.name} 读了却没交给解析器`);
+  const read = [...seen.shapes.keys()];
+  const shapes = keys.flatMap((k) => seen.shapes.get(k) ?? []);
+  if (seen.unclear.length || read.length !== keys.length || shapes.length !== keys.length)
+    return { problem: `页面 ${id} 的查询参数认不出收什么（${[...seen.unclear, '交回 ' + keys.join(',') + '，读了 ' + read.join(',')].join('；')}）` };
+  return { params: Object.fromEntries(keys.map((k, i) => [k, shapes[i]])) };
+}
+
+/**
+ * 页面（默认是已登记的全部）的元数据和各参数收什么，加上记录链接种类（链接经 recordHref 拼），生成页面表用；
+ * 认不出的页面一次全报出来。传 entries 只说明这几页、不登记（测认不出的写法用）。
+ */
+function describePages(entries: Iterable<[string, PageSpec]> = registry) {
+  const pages = [...entries].map(([id, spec]) => {
+    const { title, short, group, rank } = spec;
+    return { id, title, ...(short ? { short } : {}), group, rank, ...describeParams(id, spec) };
+  });
+  const problems = pages.flatMap((p) => ('problem' in p ? [p.problem] : []));
+  if (problems.length) throw new Error(problems.join('\n') + '\n每个参数用 pageRegistry.params 的解析器读同名的那一个');
+  return {
+    pages: pages.flatMap((p) => ('params' in p ? [{ ...p, params: p.params }] : [])),
+    records: [...recordPages].map(([kind, record]) => ({ kind, name: record.name })),
+  };
+}
+
 /** 各模块登记页面、参数解析器和跨模块记录链接的统一入口 */
-export const pageRegistry = { register: registerPages, params: pageParamHelpers, recordHref, recordLink };
+export const pageRegistry = { register: registerPages, params: pageParamHelpers, recordHref, recordLink, describe: describePages };
 
 export const isPageInGroup = (id: string, group: PageGroup): boolean => isPageId(id) && pages[id].group === group;
 

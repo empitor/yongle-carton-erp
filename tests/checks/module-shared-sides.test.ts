@@ -34,7 +34,7 @@ function project(texts: Record<string, string>): SharedInput {
 const SALES = 'modules/sales/shared/index.ts';
 const salesShared = {
   [SALES]: [
-    "import './pages.js';",
+    "import './page-routes.js';",
     "export { serverOnly, webOnly, both, selfUsed, usesSelf, testOnly, throughBoth, webThrough } from './domain.js';",
     "export { bothHelper } from './specification.js';",
     "export { webHelper } from './field-names.js';",
@@ -48,7 +48,7 @@ const salesShared = {
   'modules/sales/shared/specification.ts': "import { throughBoth } from './domain.js';\nexport const bothHelper = () => throughBoth;",
   'modules/sales/shared/field-names.ts': "import { webThrough } from './domain.js';\nexport const webHelper = () => webThrough;",
   // 只为加载时登记：出口被两端加载，它用的也算两端
-  'modules/sales/shared/pages.ts': "import { loadedOnly } from './domain.js';\nregister(loadedOnly);",
+  'modules/sales/shared/page-routes.ts': "import { loadedOnly } from './domain.js';\nregister(loadedOnly);",
   // 互相引用的两份：要停得下
   'modules/sales/shared/order-view.ts': "import { cycleB } from './order-views.js';\nexport const cycleA = () => cycleB;",
   'modules/sales/shared/order-views.ts': "import { cycleA } from './order-view.js';\nexport const cycleB = () => cycleA;",
