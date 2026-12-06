@@ -1,7 +1,7 @@
 import { rows } from '../../schema/rows.js';
 import { createHash } from 'node:crypto';
-import { salesReads } from '../../../sales/server/index.js';
-import { operationsForFlow, operationsReads } from '../../../operations/server/index.js';
+import { salesForFlow } from '../../../sales/server/index.js';
+import { operationsForFlow } from '../../../operations/server/index.js';
 import type { Actor } from '../../../core/server/index.js';
 import { many, one, previewDigest, rehearse, requirePermission } from '../../../core/server/index.js';
 import { rawStockKey } from '../../../operations/shared/index.js';
@@ -24,7 +24,7 @@ function lineStocks(flow: FlowCommands, doc: FlowDocView<'arrival'>) {
   const { stock, stockArchived } = operationsForFlow.referenceSnapshots;
   const { db } = store,
     ids = doc.lines.flatMap((l) => l.purchaseLineId ? [l.purchaseLineId] : []),
-    links = new Map(operationsReads.purchaseLineLinks(db, { lineIds: ids }).map((l) => [l.id, l.stock_item_id])),
+    links = new Map(operationsForFlow.purchaseLineLinks(db, { lineIds: ids }).map((l) => [l.id, l.stock_item_id])),
     snap: unknown[] = [];
   for (const l of doc.lines) {
     const linked = l.purchaseLineId ? links.get(l.purchaseLineId) : null;
@@ -33,7 +33,7 @@ function lineStocks(flow: FlowCommands, doc: FlowDocView<'arrival'>) {
       snap.push(['line-stock', linked, version, archived]);
     } else if (!l.stockId) {
       const key = rawStockKey(l.item),
-        found = operationsReads.stockVersionForRaw(db, key);
+        found = operationsForFlow.stockVersionForRaw(db, key);
       snap.push(['line-raw', key, found ? found.id : null, found?.version ?? null, found ? stockArchived(store, found.id) : null]);
     }
   }
@@ -46,10 +46,10 @@ function taskSnapshot(store: FlowCommands['store'], id: number) {
 }
 /** 单据关联表的哪一列指向哪张表（按这个先后放进摘要） */
 const referenceReads = [
-  ['customer_id', salesReads.referenceSnapshots.customer],
+  ['customer_id', salesForFlow.referenceSnapshots.customer],
   ['supplier_id', operationsForFlow.referenceSnapshots.supplier],
-  ['product_id', salesReads.referenceSnapshots.product],
-  ['order_id', salesReads.referenceSnapshots.order],
+  ['product_id', salesForFlow.referenceSnapshots.product],
+  ['order_id', salesForFlow.referenceSnapshots.order],
   ['purchase_id', operationsForFlow.referenceSnapshots.purchase],
   ['stock_id', operationsForFlow.referenceSnapshots.stock],
   ['task_id', taskSnapshot],

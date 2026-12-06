@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
-import { operationsReads, stockLedger } from '../../../operations/server/index.js';
+import { stockLedger, operationsForFlow } from '../../../operations/server/index.js';
 import type { FlowDocument, FlowDocuments, FlowDocView, stockImpactSchema } from '../../shared/index.js';
 import { quantityString, today } from '../../../core/shared/index.js';
 import { flowEntity, type FlowKind } from '../../shared/index.js';
@@ -104,7 +104,7 @@ export const signed = (units: number) => (units < 0 ? '-' : '+') + quantityStrin
 
 /** 原单名下的库存流水按库存品合计（千分整数，入库为正）：撤销、更正冲回都按它，一个库存品一笔 */
 export function sourceTotals(flow: FlowCommands, kind: FlowKind, id: number) {
-  return operationsReads.sourceTotals(flow.store.db, flowEntity(kind), String(id));
+  return operationsForFlow.sourceTotals(flow.store.db, flowEntity(kind), String(id));
 }
 
 /** 两份按库存品的合计一样（0 和没有算一样） */
@@ -119,7 +119,7 @@ export function sameTotals(a: Map<number, number>, b: Map<number, number>) {
  */
 export function stockShortage(flow: FlowCommands, stockId: number, needUnits: number, action: string, hint = ''): never {
   const stock = flow.ops.items(true, stockId)[0];
-  const recent = operationsReads.recentOutboundNotes(flow.store.db, stockId);
+  const recent = operationsForFlow.recentOutboundNotes(flow.store.db, stockId);
   return fail(
     stock.name + '库存不足：现有' + quantityString(stock.balanceUnits) + stock.unit + '，' + action + quantityString(needUnits) + stock.unit +
       '，不够扣。这批库存已经被后面的业务用掉了，请先撤销后面用掉它的单据' + hint +

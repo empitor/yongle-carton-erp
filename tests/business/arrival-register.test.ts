@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { auditRows } from '../../modules/core/tests/core-support-fixture.js';
-import { operationsReads } from '../../modules/operations/server/index.js';
+import { operationsForFlow } from '../../modules/operations/server/index.js';
 import { failMovementInsert, failPurchaseUpdate, movementRows } from '../../modules/operations/tests/stock-changes-fixture.js';
 import { flowChanges, flowDocumentRow, receiptKeyRows } from '../../modules/flow/tests/flow-changes-fixture.js';
 import { flowFixture, clerk, localAdmin } from '../support/flow-fixture.js';
@@ -50,7 +50,7 @@ test('登记到货：给采购单就按它的订货单登记，当场入库；�
     assert.equal(done.batch.rows[0].remainingUnits, 600000);
     assert.deepEqual(f.flow.arrivalRecords({ purchaseId: f.purchase.id }).map((r) => r.flowId), [done.arrival.id]);
     // 登记到货同步写好的已到货缓存
-    const cached = operationsReads.purchaseLineReceived(f.store.db).find((l) => l.id === line.id);
+    const cached = operationsForFlow.purchaseLineReceived(f.store.db).find((l) => l.id === line.id);
     assert.ok(cached);
     assert.equal(cached.received_units, 400000);
   } finally {
@@ -332,7 +332,7 @@ test('撤销到货：料被领用了不够扣时拦下（超级管理员也一�
     const version = f.current().version;
     reverse(clerk);
     assert.equal(f.current().lines[0].receivedQuantity, '0');
-    const actual = operationsReads.purchaseLineReceived(f.store.db).find((l) => l.id === f.purchase.lines[0].id);
+    const actual = operationsForFlow.purchaseLineReceived(f.store.db).find((l) => l.id === f.purchase.lines[0].id);
     assert.ok(actual);
     assert.equal(Number(actual.received_units), 0);
     assert.ok(f.current().version > version);

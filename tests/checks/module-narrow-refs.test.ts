@@ -12,7 +12,7 @@ const narrowRefs: { from: string; to: string; allowed: () => string[]; how: stri
   ...[
     ['客户产品订单', 'salesReads'],
     ['采购库存', 'operationsReads'],
-    ['单据流转', 'flowReads'],
+    ['单据流转', 'flowForFinanceFacts'],
   ].map(([to, name]) => ({
     from: '财务取数', to, allowed: () => [name],
     how: '财务取数只用业务模块的只读出口 ' + name,
@@ -162,7 +162,7 @@ test('回归：财务走财务取数，取数走业务只读出口', () => {
   assert.deepEqual(narrowViolations(file, refsOf(file, "import { financeFacts } from '../../finance-facts/server/index.js';")), []);
   const facts = 'modules/finance-facts/server/sample.ts';
   for (const [dir, allowed, denied] of [
-    ['flow', 'flowReads', 'FlowService'],
+    ['flow', 'flowForFinanceFacts', 'FlowService'],
     ['operations', 'operationsReads', 'OperationsService'],
     ['sales', 'salesReads', 'saveBusinessRecord'],
   ]) {

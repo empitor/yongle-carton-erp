@@ -6,7 +6,7 @@ import type { Order } from '../../../sales/shared/index.js';
 import { flowEntity, flowStatus, type FlowDocView } from '../../shared/index.js';
 import { deliverySites } from '../../shared/delivery-plan.js';
 import { movementSource } from '../../../operations/shared/index.js';
-import { operationsReads, stockLedger } from '../../../operations/server/index.js';
+import { stockLedger, operationsForFlow } from '../../../operations/server/index.js';
 import { referencingDocuments } from '../documents/document-lookups.js';
 import { lifecycleFields } from './flow-snapshot.js';
 import { carryOverFlowDocument, replaceFlowDocument } from './maintenance-writes.js';
@@ -20,13 +20,13 @@ import { deliveryDestination } from './validate-delivery.js';
 
 type Delivery = FlowDocView<'delivery'>;
 type DeliveryLine = Delivery['lines'][number];
-type Movement = ReturnType<typeof operationsReads.sourceMovements>[number];
+type Movement = ReturnType<typeof operationsForFlow.sourceMovements>[number];
 /** 拿走的行的出库改挂到哪张新送货单；null 是改成独立的“系统维护”流水 */
 type MoveTo = { id: number; number: string } | null;
 
 /** 这张送货单名下的出库流水（按顺序号） */
 const ownMovements = (store: Store, d: Delivery) =>
-  operationsReads.sourceMovements(store.db, { kinds: [movementSource.delivery], ids: [String(d.id)] });
+  operationsForFlow.sourceMovements(store.db, { kinds: [movementSource.delivery], ids: [String(d.id)] });
 
 /**
  * 送货单只留下 lines 这几行（改订单时删了明细，或者订单换客户、把它的行拆到另一张送货单 moveTo）。

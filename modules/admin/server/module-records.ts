@@ -1,7 +1,7 @@
 import { salesReads } from '../../sales/server/index.js';
 import type { Store } from '../../core/server/index.js';
 import { operationsForAdmin, operationsReads } from '../../operations/server/index.js';
-import { flowReads } from '../../flow/server/index.js';
+import { flowForAdmin } from '../../flow/server/index.js';
 import type { AdminDocuments } from './managed-records.js';
 import { lifecycleForAdmin } from '../../lifecycle/server/index.js';
 import type { FlowDocView, FlowKind } from '../../flow/shared/index.js';
@@ -56,7 +56,7 @@ function documentNames(store: Store, docs: readonly FlowDocView[]) {
     customers: named(customers.length ? salesReads.records(store).customers(true, customers) : []),
     suppliers: operationsReads.supplierNames(store.db, suppliers),
     batches: operationsForAdmin.batchNumbers(store, batches),
-    sources: flowReads.sourceFileNames(store, sources),
+    sources: flowForAdmin.sourceFileNames(store, sources),
     purchaseLines: operationsReads.purchaseLines(store.db, lines),
   };
 }

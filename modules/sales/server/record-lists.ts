@@ -1,11 +1,10 @@
 import { orderedCustomersByProduct } from './products.js';
 import { sales } from './records.js';
 import { trackOrders } from './tracked-orders.js';
-import { salesReads } from './read-lookups.js';
 import { z } from 'zod';
 import { clampPage, pageRows, parsePaging, type Store } from '../../core/server/index.js';
 import { today } from '../../core/shared/index.js';
-import { orderListIds, orderListStats, orderSelection, orderSortKeys } from './order-list.js';
+import { filterOrders, orderListIds, orderListStats, orderSelection, orderSortKeys } from './order-list.js';
 import { customerQuerySchema, salesForOperations, matchesProduct, orderMetrics, orderQuerySchema, productIncomplete, productMetrics, productQuerySchema } from '../shared/index.js';
 
 /*
@@ -76,7 +75,7 @@ export function orderList(store: Store, query: Record<string, unknown>, includeA
   };
   const withMetrics = query.withMetrics === '1';
   if (!s.exact) {
-    const rows = salesReads.filterOrders(f, assemble(orderListIds(s, 'none')));
+    const rows = filterOrders(f, assemble(orderListIds(s, 'none')));
     if (!withMetrics) return rows;
     const page = pageRows(rows, query, (row) => row.deliveryDate);
     return { ...page, totalRecords: orderListStats(s, date).scoped, metrics: orderMetrics(rows) };

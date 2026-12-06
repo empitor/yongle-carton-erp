@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { AppError } from '../../../core/server/index.js';
-import { flowReads, flowForImport } from '../../server/index.js';
+import { flowForImport } from '../../server/index.js';
 import { flowFixture } from '../../../../tests/support/flow-fixture.js';
 import { actor } from '../../../../tests/support/actor-fixture.js';
 import { must } from '../../../../tests/support/read-result.js';
@@ -16,9 +16,9 @@ test('存原件、改写识别结果：读回来是存的文件和内容', () =>
     id, kind: 'arrival', fileName: '虚构送货单.png', hash: 'c'.repeat(64), format: 'png', bytes: new Uint8Array([7, 8]),
     document: { result: null }, actor,
   });
-  assert.deepEqual([...must(flowReads.arrivalSourceFile(f.store, id), '原件').bytes], [7, 8]);
+  assert.deepEqual([...must(flowForImport.arrivalSourceFile(f.store, id), '原件').bytes], [7, 8]);
   flowForImport.updateSourceDocument(f.store, id, { result: null, recognizedAt: '2026-10-27T00:00:00.000Z' });
-  assert.equal(must(flowReads.arrivalSourceFile(f.store, id), '原件').document.recognizedAt, '2026-10-27T00:00:00.000Z');
+  assert.equal(must(flowForImport.arrivalSourceFile(f.store, id), '原件').document.recognizedAt, '2026-10-27T00:00:00.000Z');
 });
 
 test('按编号读单据：种类和状态照存的；没有的编号报 404', () => {

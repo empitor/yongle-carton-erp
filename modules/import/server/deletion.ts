@@ -3,7 +3,7 @@ import { rows } from '../schema/rows.js';
 import { count, many, parseStoredJson, registerRecordDeletion, registerReset, registerTableDeletion, deletionOps } from '../../core/server/index.js';
 import { receiptForMarking } from './import-receipt.js';
 import { salesDeletion } from '../../sales/shared/index.js';
-import { salesReads } from '../../sales/server/index.js';
+import { salesForImport } from '../../sales/server/index.js';
 
 const receiptRow = rows.import_executions.pick({ id: true, document: true });
 
@@ -25,7 +25,7 @@ registerTableDeletion({
   // 影响清单里按导入出来的订单号称呼（表名“导入记录”由界面显示），不露导入记录的内部编号
   label(table, row, g) {
     if (table !== 'import_executions') return undefined;
-    const number = salesReads.orderNumberForDeletion(g, row.order_id);
+    const number = salesForImport.orderNumberForDeletion(g, row.order_id);
     return typeof number === 'string' && number ? number : '没有关联订单';
   },
 });

@@ -1,4 +1,4 @@
-import { salesReads } from '../../sales/server/index.js';
+import { salesReads, salesForImport } from '../../sales/server/index.js';
 import type { Store } from '../../core/server/index.js';
 import type { ImportWorkspaceView } from '../shared/index.js';
 import { productCandidatesForLine } from '../shared/index.js';
@@ -39,7 +39,7 @@ export function matchDraft(store: Store, w: ImportWorkspaceView) {
       ? Object.fromEntries(d.lines.map((l) => [l.id, productCandidatesForLine(l, products, customerId)]))
       : {},
     duplicateOrders: d?.header.purchaseOrderNumber.value
-      ? salesReads.ordersWithPurchaseOrder(store, d.header.purchaseOrderNumber.value)
+      ? salesForImport.ordersWithPurchaseOrder(store, d.header.purchaseOrderNumber.value)
           .map((o) => ({
             id: o.id,
             number: o.number,

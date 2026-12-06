@@ -7,8 +7,8 @@ import { completionExecuteSchema, flowEntity, productionCompletionSchema, type C
 import { COMPLETION_REQUEST, ProductionCompletion } from './batch-completion.js';
 import type { CompletionInput } from './completion-plan.js';
 import { storedContent } from '../documents/read.js';
-import { operationsReads } from '../../../operations/server/index.js';
-import { salesReads } from '../../../sales/server/index.js';
+import { operationsReads, operationsForFlow } from '../../../operations/server/index.js';
+import { salesForFlow } from '../../../sales/server/index.js';
 
 /** 编号去掉空值、去重，按升序排列。 */
 const idList = (values: readonly (number | null | undefined)[]) =>
@@ -46,8 +46,8 @@ function taskScope(db: DatabaseSync, input: CompletionInput) {
 /** 关联采购单及其明细，保持原摘要的字段和排序。 */
 function purchaseScope(db: DatabaseSync, orderIds: readonly number[]) {
   const purchaseIds = operationsReads.relatedPurchaseIds(db, { orderIds }),
-    purchases = operationsReads.versionsFor(db, 'purchases', purchaseIds),
-    lines = operationsReads.purchaseLineLinks(db, { purchaseIds });
+    purchases = operationsForFlow.versionsFor(db, 'purchases', purchaseIds),
+    lines = operationsForFlow.purchaseLineLinks(db, { purchaseIds });
   return { purchases, purchaseIds, lines };
 }
 
@@ -79,8 +79,8 @@ export class ManualProductionCompletion {
   private digest(input: CompletionInput) {
     const db = this.store.db,
       scope = taskScope(db, input);
-    const products = salesReads.versionsFor(this.store, 'products', scope.productIds);
-    const orders = salesReads.versionsFor(this.store, 'orders', scope.orderIds);
+    const products = salesForFlow.versionsFor(this.store, 'products', scope.productIds);
+    const orders = salesForFlow.versionsFor(this.store, 'orders', scope.orderIds);
     const { purchases, purchaseIds, lines } = purchaseScope(db, scope.orderIds);
     const stockIds = idList([
       ...input.materials.map((m) => m.stockId),

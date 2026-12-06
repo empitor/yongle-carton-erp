@@ -1,8 +1,8 @@
-// 插座 operationsReads 的验收测试：体检用的流水合计和结余核对这一组（插座在 modules/operations/server/sockets/operations-reads.ts）。
+// 插座 operationsForFlow 的验收测试：体检用的流水合计和结余核对这一组（插座在 modules/operations/server/sockets/operations-for-flow.ts）。
 // 只经出口拿插座值；真实单据服务到货、撤销到货（虚构数据、内存库），改坏一笔流水模拟结余对不上。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { operationsReads as reads } from '../../server/index.js';
+import { operationsForFlow as reads } from '../../server/index.js';
 import { businessFixture } from '../../../../tests/support/flow-fixture.js';
 import { businessChanges } from '../../../../tests/support/business-changes-fixture.js';
 import { must } from '../../../../tests/support/read-result.js';

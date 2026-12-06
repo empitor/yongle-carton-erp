@@ -1,7 +1,7 @@
-import { salesReads } from '../../sales/server/index.js';
+import { salesReads, salesForOverview } from '../../sales/server/index.js';
 import { storedData, type Store } from '../../core/server/index.js';
-import { flowForOverview, flowReads } from '../../flow/server/index.js';
-import { operationsForOverview, operationsReads } from '../../operations/server/index.js';
+import { flowForOverview } from '../../flow/server/index.js';
+import { operationsForOverview } from '../../operations/server/index.js';
 import { sumMoney, type PurchaseView, type StockItemView } from '../../operations/shared/index.js';
 import { type FlowDocView } from '../../flow/shared/index.js';
 import { movementSource } from '../../operations/shared/index.js';
@@ -22,9 +22,9 @@ export function buildWorkbench(store: Store, date: string) {
   const tasks = flowForOverview.documents(store).openTaskCounts(date);
   return {
     date,
-    toOrder: operationsReads.countPurchases(store, { status: '待订货', includeArchived: false }),
+    toOrder: operationsForOverview.countPurchases(store, { status: '待订货', includeArchived: false }),
     pendingArrivals: daily.pendingCount('arrival'),
-    arrivalsToday: flowReads.countConfirmed(store, 'arrival', date, false),
+    arrivalsToday: flowForOverview.countConfirmed(store, 'arrival', date, false),
     // 当天原材料的采购入库流水（数量为 0 的也按“+”方向计）。
     stockedToday: ops.movementCount({ start: date, end: date, kind: 'raw' }, {
       inbound: true,
@@ -32,8 +32,8 @@ export function buildWorkbench(store: Store, date: string) {
     }),
     activeTasks: tasks.active,
     tasksToday: tasks.planned,
-    productionToday: flowReads.countConfirmed(store, 'production', date, false),
-    deliveriesToday: flowReads.countConfirmed(store, 'delivery', date, false),
+    productionToday: flowForOverview.countConfirmed(store, 'production', date, false),
+    deliveriesToday: flowForOverview.countConfirmed(store, 'delivery', date, false),
     pendingDeliveries: daily.pendingCount('delivery'),
   };
 }
@@ -61,7 +61,7 @@ type DeliveryRecord = {
   lines: readonly { productName?: string; amountExact?: string | null }[];
 };
 
-type PurchaseLink = ReturnType<typeof operationsReads.purchaseOrderLinks>[number];
+type PurchaseLink = ReturnType<typeof operationsForOverview.purchaseOrderLinks>[number];
 /** 每张订单挂着的采购单（今日页判断还要不要订料）。只认 purchases 里有的（没归档的）。 */
 function purchasesByOrder(links: readonly PurchaseLink[], purchases: Purchase[]) {
   const purchasesById = new Map(purchases.map((p) => [p.id, p]));
@@ -311,7 +311,7 @@ function daySchedule({ store, dueArrivals, tasks, deliveryRecords, date }: Sched
  * active 是其中没归档、还在进行的（待办用）。先在 SQL 里圈编号再批量组装，不读全部历史。
  */
 function todayOrders(store: Store, date: string) {
-  const ids = salesReads.todayOrderIds(store, monthStart(date)),
+  const ids = salesForOverview.todayOrderIds(store, monthStart(date)),
     archived = store.archivedAmong('orders', ids),
     orders = salesReads.trackOrders(store, salesReads.records(store).ordersByIds(ids, true));
   return { orders, active: orders.filter((o) => !archived.has(o.id) && deliverableOrder(o)) };
@@ -335,10 +335,10 @@ function todayPage(store: Store, date: string) {
   const { orders, active } = todayOrders(store, date),
     activeIds = active.map((o) => o.id),
     productIds = [...new Set(active.flatMap((o) => o.lines.map((l) => l.productId)))];
-  const links = operationsReads.purchaseOrderLinks(store.db, { orderIds: activeIds }),
-    purchases = views.purchases(false, [...new Set([...links.map((l) => l.purchase_id), ...operationsReads.openPurchaseIds(store, date)])]),
+  const links = operationsForOverview.purchaseOrderLinks(store.db, { orderIds: activeIds }),
+    purchases = views.purchases(false, [...new Set([...links.map((l) => l.purchase_id), ...operationsForOverview.openPurchaseIds(store, date)])]),
     finishedIds = operationsForOverview.finishedIdsOfProducts(store, productIds),
-    items = views.items(false, [...finishedIds, ...operationsReads.emptyRawIds(store)]),
+    items = views.items(false, [...finishedIds, ...operationsForOverview.emptyRawIds(store)]),
     tasks = daily.tasksFor(date, activeIds),
     draftIds = flow.draftIds('delivery'),
     pendingDeliveries = flow.list('delivery', false, undefined, draftIds),

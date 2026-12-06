@@ -1,5 +1,5 @@
 import type { Store } from '../../core/server/index.js';
-import { flowReads } from '../../flow/server/index.js';
+import { flowForDocuments } from '../../flow/server/index.js';
 import { formatStockSize } from '../../operations/shared/index.js';
 import { type Customer } from '../../sales/shared/index.js';
 import { type FlowDocView } from '../../flow/shared/index.js';
@@ -77,7 +77,7 @@ function deliveryLineData(l: DeliveryLine) {
 
 /** 送货单：已取消、已冲销的不能导出成有效送货单。 */
 export function deliveryForm(store: Store, id: number): RawForm<'delivery'> {
-  const { record, customer, lines } = flowReads.deliveryForExport(store, id);
+  const { record, customer, lines } = flowForDocuments.deliveryForExport(store, id);
   return {
     record,
     form: {

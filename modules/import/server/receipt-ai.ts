@@ -5,7 +5,7 @@ import { AppError, FILE_NAME_MAX, audit, requirePermission, type Store, type Act
 import type { AiSettings, ChatMessage, PromptPresets } from '../../ai/server/index.js';
 import { aiForImport } from '../../ai/server/index.js';
 import type { AiProgress } from '../../ai/shared/index.js';
-import { flowReads, flowForImport } from '../../flow/server/index.js';
+import { flowForImport } from '../../flow/server/index.js';
 import { detectFormat } from './file-store.js';
 import { withSourceFile } from './source-file.js';
 import type { ArrivalSource } from '../shared/index.js';
@@ -33,10 +33,10 @@ export class ReceiptAi {
     this.busy.get(id)?.abort();
   }
   sources(): ArrivalSource[] {
-    return flowReads.arrivalSources(this.store, { all: true });
+    return flowForImport.arrivalSources(this.store, { all: true });
   }
   source(id: string): ArrivalSource {
-    const [row] = flowReads.arrivalSources(this.store, { ids: [z.uuid().parse(id)] });
+    const [row] = flowForImport.arrivalSources(this.store, { ids: [z.uuid().parse(id)] });
     if (!row) throw new AppError('供应商原件或识别结果不存在。', 404);
     return row;
   }
@@ -48,7 +48,7 @@ export class ReceiptAi {
     const format = detectFormat(bytes, name),
       fileHash = createHash('sha256').update(bytes).digest('hex'),
       // 只按哈希取同类最新的一条，不把全部原件记录读出来再找。
-      [prior] = flowReads.arrivalSources(this.store, { hash: fileHash });
+      [prior] = flowForImport.arrivalSources(this.store, { hash: fileHash });
     if (prior) return { ...prior, duplicate: true };
     const id = randomUUID();
     flowForImport.insertSource(this.store, {
@@ -73,7 +73,7 @@ export class ReceiptAi {
     const actor = requirePermission(who, 'business:edit'),
       input = z.object({ force: z.boolean().default(false) }).parse(raw);
     if (this.busy.has(id)) throw new AppError('此文件正在识别，请勿重复提交。', 409);
-    const source = flowReads.arrivalSourceFile(this.store, id);
+    const source = flowForImport.arrivalSourceFile(this.store, id);
     if (!source) throw new AppError('来源文件不存在。', 404);
     const stored = source.document;
     if (stored.result && !input.force)

@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
-import { salesReads } from '../../../sales/server/index.js';
+import { salesForFlow } from '../../../sales/server/index.js';
 import type { FlowDocument } from '../../shared/index.js';
 import type { deliveryCorrectionPreviewSchema } from '../../shared/flow-correction.js';
 import type { Order } from '../../../sales/shared/index.js';
@@ -31,7 +31,7 @@ const sumByLine = (lines: readonly Pick<DeliveryLine, 'orderLineId' | 'quantity'
 
 /** 订单明细在哪张订单上、出哪个成品库存（一个产品只有一个成品库存） */
 function lineTarget(flow: FlowCommands, orderLineId: number) {
-  const row = salesReads.orderLinesByIds(flow.store, [orderLineId])[0];
+  const row = salesForFlow.orderLinesByIds(flow.store, [orderLineId])[0];
   if (!row) return fail('订单明细不存在，请重新选择。');
   const stock = flow.ops.productStock(row.product_id);
   if (!stock) return fail('这条订单明细的产品还没有成品库存，不能发货。');

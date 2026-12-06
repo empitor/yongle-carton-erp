@@ -4,7 +4,7 @@
 // 内存库或临时目录、虚构数据。
 import { tamperReceivedUnits } from '../../operations/tests/stock-changes-fixture.js';
 import { flowChanges } from '../../flow/tests/flow-changes-fixture.js';
-import { operationsReads } from '../../operations/server/index.js';
+import { operationsForFlow } from '../../operations/server/index.js';
 import { z } from 'zod';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -96,7 +96,7 @@ test('体检带上库存一致性核对：照常到货不报；已到货缓存�
     const deps = systemDeps(f.store);
     assert.equal(systemCheck(deps).healthy, true);
     const lineId = p.purchase.lines[0].id;
-    const received = () => operationsReads.purchaseLineReceived(f.store.db, [p.purchase.id]).find((l) => l.id === lineId)?.received_units;
+    const received = () => operationsForFlow.purchaseLineReceived(f.store.db, [p.purchase.id]).find((l) => l.id === lineId)?.received_units;
     assert.equal(received(), 400_000);
     // 已到货缓存从 400 张改成 1 张（千分整数；这张采购单只有这一条明细）
     tamperReceivedUnits(f.store, [p.purchase.id], 1000 - 400_000);

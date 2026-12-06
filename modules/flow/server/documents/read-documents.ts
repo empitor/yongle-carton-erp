@@ -6,7 +6,8 @@ import { arrivalLineValue, deliveryLineValue } from './document-value.js';
 import { CENTS_PER_YUAN, roundedQuotient } from '../../../core/shared/index.js';
 import { count, many, storedData, type Store } from '../../../core/server/index.js';
 import { listedRecord, storedContent } from './read.js';
-import type { DateRange, FlowStatus, RelatedScope } from '../sockets/flow-reads.js';
+import type { FlowStatus } from '../sockets/flow-for-finance-facts.js';
+import type { DateRange, RelatedScope } from '../sockets/flow-for-overview.js';
 
 /** 几行精确金额（非负的元）合计后四舍五入到分 */
 function exactSumCents(exacts: string[]) {

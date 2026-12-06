@@ -1,4 +1,4 @@
-import { OperationsService, operationsReads } from '../../modules/operations/server/index.js';
+import { OperationsService, operationsForFlow } from '../../modules/operations/server/index.js';
 // 到货和更正到货单跟采购单走（modules/flow/server/correction/arrival-correction.ts、modules/operations/server/）：采购进度按有效到货算，
 // 多批次、多行、跨两张采购的更正，界面、概览、助手读到的一致，接口和输入的校验，改成 0 的行。内存库、虚构数据。
 import { z } from 'zod';
@@ -98,7 +98,7 @@ test('采购进度只算有效到货：多产品、多批次累加，待入库�
     f.flow.reverse(d.id, { version: d.version, reason: '虚构冲销', acknowledged: true }, superActor());
     assert.deepEqual([f.current().lines[0].receivedQuantity, f.current().lines[1].receivedQuantity], ['2000', '0']);
     assert.equal(
-      operationsReads.purchaseLineReceived(f.store.db).find((l) => l.id === p.lines[0].id)?.received_units,
+      operationsForFlow.purchaseLineReceived(f.store.db).find((l) => l.id === p.lines[0].id)?.received_units,
       2000000,
     );
   } finally {

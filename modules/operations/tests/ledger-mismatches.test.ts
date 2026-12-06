@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { Store, many } from '../../core/server/index.js';
-import { operationsReads, stockLedger } from '../server/index.js';
+import { stockLedger, operationsForFlow } from '../server/index.js';
 import { stackActor } from '../../../tests/support/stack-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
 import { shiftMovementBalance } from './stock-changes-fixture.js';
@@ -47,7 +47,7 @@ function setup() {
 test('逐笔重算按登记先后累计、几个库存品交错各算各的：结余按登记先后接上的不报，日期倒着也不报', () => {
   const { store } = setup();
   try {
-    assert.deepEqual(operationsReads.ledgerMismatches(store.db), []);
+    assert.deepEqual(operationsForFlow.ledgerMismatches(store.db), []);
     assert.deepEqual(many(store.db, windowedRow, windowedSql), []);
   } finally {
     store.close();
@@ -60,7 +60,7 @@ test('逐笔重算对不上：按名称报对不上的笔数、按流水合计�
     shiftMovementBalance(store, ids[1], 2000);
     shiftMovementBalance(store, ids[2], 1000);
     shiftMovementBalance(store, ids[4], 500);
-    const found = operationsReads.ledgerMismatches(store.db);
+    const found = operationsForFlow.ledgerMismatches(store.db);
     assert.deepEqual(found, [
       { name: '虚构纸板A', unit: '张', wrong: 1, units: 30000, recorded: 30000 },
       { name: '虚构纸板B', unit: '张', wrong: 2, units: 80000, recorded: 80500 },

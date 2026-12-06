@@ -2,7 +2,7 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import { many, one, parseStoredJson, type Store } from '../../../core/server/index.js';
 import { arrivalSourceDocument } from '../../shared/arrival-source-document.js';
-import type { ArrivalSourceScope } from '../sockets/flow-reads.js';
+import type { ArrivalSourceScope } from '../sockets/flow-for-import.js';
 import type { FlowForImport, FlowSourceDocument } from '../sockets/flow-for-import.js';
 
 /**

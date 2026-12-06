@@ -5,7 +5,7 @@ import { rows } from '../../../tests/support/table-rows.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store, many } from '../../core/server/index.js';
-import { operationsReads, stockLedger } from '../server/index.js';
+import { stockLedger, operationsForFlow } from '../server/index.js';
 import { MAX_STOCK_UNITS } from '../server/ledger/ledger.js';
 import { rawInput, stackActor } from '../../../tests/support/stack-fixture.js';
 import { businessBase } from '../../../tests/support/business-base-fixture.js';
@@ -103,7 +103,7 @@ test('写入时时钟回拨：逐笔核对和重算仍按登记先后，不误�
     move(100000, 0, 100000);
     move(-30000, 100000, 70000);
     clockBack(store);
-    assert.deepEqual(operationsReads.ledgerMismatches(store.db), []);
+    assert.deepEqual(operationsForFlow.ledgerMismatches(store.db), []);
     stockLedger.rebalanceMovements(store, () => assert.fail('按登记先后结余不会变负'));
     assert.deepEqual(balances(), [[0, 100000], [100000, 70000]]);
   } finally {
@@ -126,7 +126,7 @@ test('写入时时钟回拨：最近几次出库的备注仍是后登记的在�
     out('虚构先出', 5000);
     out('虚构后出', 4000);
     clockBack(store);
-    assert.deepEqual(operationsReads.recentOutboundNotes(store.db, item.id), ['虚构后出', '虚构先出']);
+    assert.deepEqual(operationsForFlow.recentOutboundNotes(store.db, item.id), ['虚构后出', '虚构先出']);
   } finally {
     store.close();
   }

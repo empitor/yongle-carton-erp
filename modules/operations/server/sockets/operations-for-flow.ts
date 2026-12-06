@@ -1,15 +1,18 @@
 /**
  * 插座 operationsForFlow：采购库存交给单据流转服务端的。删除连带里的流水和编号、预览的引用快照、采购明细归哪张订单，
  * 订货单的到货安排，单据流转交给助手的工具和卡片要读的库存品、供应商名和成品批次；
- * 单据核对、确认、撤销、更正要的库存读法（stock）、订货单读法（batches）；写流水、版本号、采购明细的写函数另在 stockLedger。
+ * 单据核对、确认、撤销、更正要的库存读法（stock）、订货单读法（batches），按库读的采购明细原文和关联、已到货缓存、订货单成员、
+ * 版本号、来源流水和体检合计；写流水、版本号、采购明细的写函数另在 stockLedger。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/operations/tests/sockets/。
  */
+import type { DatabaseSync } from 'node:sqlite';
 import type { Actor, DeletionGraph, DeletionRow, Store } from '../../../core/server/index.js';
 import type { z } from 'zod';
 import type {
   BatchSourceLine, OrderBatchView, PurchaseRowView, PurchaseView, ScheduleEntry, StockBatchesResponse, StockItemView,
 } from '../../shared/index.js';
 import type { arrivalItemSchema } from '../../shared/operations.js';
+import type { MovementBaseView } from '../../shared/operations-views.js';
 import type { OrderBatchBaseView, PurchaseLinesSource, StockItemBaseView } from './base-views.js';
 import type { Ids } from './ids.js';
 
@@ -35,6 +38,15 @@ type BatchHead = {
 type SourcePurchase = PurchaseLinesSource & { baseStatus: string; archived: boolean };
 /** 到货明细里的原材料内容（没选库存品时按它认已有的或新建） */
 type ArrivalItem = z.output<typeof arrivalItemSchema>;
+/** 流水表的一整行（列名是库里的；和流水列表基本视图的前半段同一份） */
+type StoredMovement = Pick<
+  MovementBaseView,
+  | 'seq' | 'id' | 'item_id' | 'action' | 'delta_units' | 'before_units' | 'after_units' | 'source_kind' | 'source_id'
+  | 'purchase_line_id' | 'customer_order_id' | 'date' | 'notes' | 'actor_id' | 'actor_name' | 'created_at'
+>;
+/** 按来源（和库存品）合计的流水：净额、笔数 */
+type SourceTotal = { name: string; unit: string; sourceId: string; units: number; count: number };
+type Versioned = { id: number; version: number };
 
 export type OperationsForFlow = {
   /** 单据核对、确认、撤销要读的库存（store 是这次的业务库，读法和库存页同一份） */
@@ -125,4 +137,36 @@ export type OperationsForFlow = {
   finishedIdsOfProducts: (store: Store, productIds: readonly number[]) => number[];
   /** 订了这几种产品的订单编号 */
   orderIdsOfProducts: (store: Store, productIds: readonly number[]) => number[];
+  /** 采购明细的原文（document 列）、所在采购单和数量，按编号排 */
+  purchaseLineDocuments: (
+    db: DatabaseSync, ids: readonly number[],
+  ) => { id: number; purchase_id: number; quantity_units: number; document: string }[];
+  /** 采购明细挂的库存品、订单：按明细编号或按采购单，按编号排 */
+  purchaseLineLinks: (
+    db: DatabaseSync, scope: { lineIds: readonly number[] } | { purchaseIds: readonly number[] },
+  ) => { id: number; stock_item_id: number | null; purchase_id: number; customer_order_id: number | null }[];
+  /** 采购明细存的已到货（缓存）；不给采购单是全部，按编号排 */
+  purchaseLineReceived: (db: DatabaseSync, purchaseIds?: readonly number[]) => { id: number; purchase_id: number; received_units: number }[];
+  /** 订货单里有哪些采购单 */
+  batchMembers: (db: DatabaseSync, batchIds: readonly number[]) => { batch_id: number; purchase_id: number }[];
+  /** 这种原材料（rawStockKey）的库存品编号和版本；没有是 undefined */
+  stockVersionForRaw: (db: DatabaseSync, rawKey: string) => Versioned | undefined;
+  /** 供应商、采购单、库存品的版本号，按编号排 */
+  versionsFor: (db: DatabaseSync, table: 'suppliers' | 'purchases' | 'stock_items', ids: readonly number[]) => Versioned[];
+  /** 这个库存品最近 5 次出库的备注（空的不算），新的在前 */
+  recentOutboundNotes: (db: DatabaseSync, stockId: number) => string[];
+  /** 这些来源（种类、编号）下的流水，按登记先后 */
+  sourceMovements: (db: DatabaseSync, q: { kinds: readonly string[]; ids: readonly string[] }) => StoredMovement[];
+  /** 一张单据的流水按库存品合计：库存品编号 → 净额，按首次出现的先后 */
+  sourceTotals: (db: DatabaseSync, kind: string, id: string) => Map<number, number>;
+  /** 这些来源下的流水按单据和库存品合计（体检核对冲平、没流水用） */
+  sourceMovementTotals: (db: DatabaseSync, q: { kinds: readonly string[]; ids: readonly string[] }) => SourceTotal[];
+  /** 这几种来源下挂了编号的全部流水，按单据和库存品合计 */
+  kindMovementTotals: (db: DatabaseSync, kinds: readonly string[]) => SourceTotal[];
+  /** 这些来源种类里挂的编号不在 ids 里（含没挂的）的流水，按库存品合计、按名称排 */
+  orphanMovementTotals: (
+    db: DatabaseSync, q: { kinds: readonly string[]; ids: readonly string[] },
+  ) => { name: string; unit: string; units: number; count: number }[];
+  /** 逐笔重算前后结余对不上的库存品：对不上的笔数、按流水合计的库存、最后一笔记的结余，按名称排 */
+  ledgerMismatches: (db: DatabaseSync) => { name: string; unit: string; wrong: number; units: number; recorded: number }[];
 };

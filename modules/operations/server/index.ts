@@ -44,18 +44,13 @@ import { registerBatchExports } from './registry.js';
 export const operationsReads: OperationsReads = {
   supplierNames, supplierOptions, purchaseLines, adjustmentHeads, adjustmentTexts, latestReversalDates, movements,
   balances, originalMovements, reversalsThrough, adjustmentIdsThrough, maxMovementRowid, deliverySourceIds,
-  deliveryTotals, purchaseOrderLinks, relatedPurchaseIds, countPurchases, openPurchaseIds,
-  purchaseIdsBySupplierName, periodPurchaseIds,
-  purchaseLineDocuments, purchaseLineLinks, purchaseLineReceived, batchMembers, stockDigestRows, stockVersionForRaw, versionsFor,
-  recentOutboundNotes, sourceMovements, sourceTotals, sourceMovementTotals, kindMovementTotals, orphanMovementTotals,
-  ledgerMismatches, emptyRawIds,
-  changedAdjustments,
+  deliveryTotals, relatedPurchaseIds, stockDigestRows, changedAdjustments,
 };
 /** 给助手用的（插座 sockets/operations-for-assistant.ts）：订货单的 5 条和盘点出入库的工具、卡片上的记录、体检 */
 export const operationsForAssistant: OperationsForAssistant = {
   tools: [...orderBatchTools, ...stockMovementTools], cards: operationsCards, unreadableRecords, negativeStock,
 };
-/** 交给数据管理服务端的（插座 sockets/operations-for-admin.ts）：助手的 records.* 读库存品、流水、采购单，存供应商、采购单、库存品 */
+/** 交给数据管理服务端的（插座 sockets/operations-for-admin.ts）：助手的 records.* 读库存品、流水、采购单，存供应商、采购单、库存品，按供应商名搜采购单 */
 export const operationsForAdmin: OperationsForAdmin = {
   stock: (store) => new OperationsService(store).views,
   entries: (store) => new OperationsService(store),
@@ -65,8 +60,9 @@ export const operationsForAdmin: OperationsForAdmin = {
   namedVersions,
   numberedVersions,
   stockIdsOfParty,
+  purchaseIdsBySupplierName,
 };
-/** 给单据流转服务端的（插座 sockets/operations-for-flow.ts）：删除连带、引用快照、明细归哪张订单，交给助手的工具读库存 */
+/** 给单据流转服务端的（插座 sockets/operations-for-flow.ts）：删除连带、引用快照、明细归哪张订单，交给助手的工具读库存，按库读采购明细、来源流水和体检合计 */
 export const operationsForFlow: OperationsForFlow = {
   lineOrderId, movementDeletion, deletionIds, referenceSnapshots, readBatchSchedule,
   stockItems: (store, ids) => new OperationsService(store).views.items(false, ids),
@@ -77,15 +73,19 @@ export const operationsForFlow: OperationsForFlow = {
   finishedIdsOfProducts, orderIdsOfProducts,
   stock: (store) => new OperationsService(store),
   batches: (store) => new OrderBatchService(store),
+  purchaseLineDocuments, purchaseLineLinks, purchaseLineReceived, batchMembers, stockVersionForRaw, versionsFor,
+  recentOutboundNotes, sourceMovements, sourceTotals, sourceMovementTotals, kindMovementTotals, orphanMovementTotals,
+  ledgerMismatches,
 };
 /** 交给装配的（插座 sockets/operations-for-app.ts）：挂在 /api 下的采购库存接口 */
 export const operationsForApp: OperationsForApp = { router: operationsRouter };
-/** 交给业务总览服务端的（插座 sockets/operations-for-overview.ts）：首页和工作台的库存、流水、采购单，没到齐的订货单，产品的成品库存 */
+/** 交给业务总览服务端的（插座 sockets/operations-for-overview.ts）：首页和工作台的库存、流水、采购单，没到齐的订货单，产品的成品库存，采购单张数和编号 */
 export const operationsForOverview: OperationsForOverview = {
   stock: (store) => new OperationsService(store),
   openBatches: (store) => new OrderBatchService(store).open(),
   dueSegments,
   finishedIdsOfProducts,
+  purchaseOrderLinks, countPurchases, openPurchaseIds, periodPurchaseIds, emptyRawIds,
 };
 export { stockLedger } from './ledger/ledger.js';
 export { operationsRegistry } from './registry.js';

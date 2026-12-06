@@ -4,7 +4,7 @@ import type { Store } from '../../../core/server/index.js';
 import { StoredDataError, many, storedData } from '../../../core/server/index.js';
 import { FINISHED_UNIT, quantityString } from '../../../core/shared/index.js';
 import { movementSource } from '../../../operations/shared/index.js';
-import { operationsReads, stockLedger } from '../../../operations/server/index.js';
+import { operationsReads, stockLedger, operationsForFlow } from '../../../operations/server/index.js';
 import { flowDocNames, flowKinds, flowStatus, flowStatusText, purchaseReturnStatuses } from '../../shared/index.js';
 import { signed } from './correction-movements.js';
 import { currentReceivedUnits } from './receipt-events.js';
@@ -36,8 +36,8 @@ const returnIdRow = rows.purchase_returns.pick({ id: true });
 const contentRow = rows.flow_documents.pick({ id: true, number: true, document: true });
 const returnContentRow = rows.purchase_returns.pick({ id: true, number: true, document: true });
 const REVERSED_RETURN: (typeof purchaseReturnStatuses)[number] = 'reversed';
-type SourceTotal = ReturnType<typeof operationsReads.sourceMovementTotals>[number];
-type OrphanTotal = ReturnType<typeof operationsReads.orphanMovementTotals>[number];
+type SourceTotal = ReturnType<typeof operationsForFlow.sourceMovementTotals>[number];
+type OrphanTotal = ReturnType<typeof operationsForFlow.orphanMovementTotals>[number];
 
 /**
  * 这几种状态的单据编号，写成流水 source_id 那样的文字。
@@ -73,14 +73,14 @@ const documentsOf = (store: Store, totals: readonly SourceTotal[]) =>
 function unbalancedReversals(store: Store) {
   const left = (totals: SourceTotal[], named: Named) =>
     totals.map((r) => named.get(r.sourceId)?.name + '名下的流水合计应为 0，现在' + r.name + ' ' + signed(r.units) + ' ' + r.unit);
-  const docs = operationsReads
+  const docs = operationsForFlow
     .sourceMovementTotals(store.db, { kinds: documentSources, ids: documentIds(store, [flowStatus.reversed]) })
     .filter((r) => r.units !== 0);
   const returns = new Map(
     many(store.db, returnRow, 'SELECT id,number FROM purchase_returns WHERE status=? ORDER BY id', REVERSED_RETURN)
       .map((r) => [String(r.id), { name: '采购退货 ' + r.number + '（已撤销）' }]),
   );
-  const returnTotals = operationsReads
+  const returnTotals = operationsForFlow
     .sourceMovementTotals(store.db, { kinds: [movementSource.purchaseReturn], ids: [...returns.keys()] })
     .filter((r) => r.units !== 0);
   return [...left(docs, documentsOf(store, docs)), ...left(returnTotals, returns)];
@@ -102,7 +102,7 @@ function unexpectedMovements(totals: readonly SourceTotal[], docs: Named, what: 
 /** 待核对、已取消的单据记了流水 */
 function pendingWithMovements(store: Store) {
   const ids = documentIds(store, [flowStatus.draft, flowStatus.cancelled]);
-  const totals = operationsReads.sourceMovementTotals(store.db, { kinds: documentSources, ids });
+  const totals = operationsForFlow.sourceMovementTotals(store.db, { kinds: documentSources, ids });
   return unexpectedMovements(totals, documentsOf(store, totals), '不该有流水');
 }
 
@@ -111,7 +111,7 @@ function pendingWithMovements(store: Store) {
  * 先合计全部冲回流水，再按这几张的编号查状态，只留已生效的（挂在已不存在的单据上的归 orphanMovements）。
  */
 function effectiveWithReversals(store: Store) {
-  const totals = operationsReads.kindMovementTotals(store.db, [movementSource.reversal]);
+  const totals = operationsForFlow.kindMovementTotals(store.db, [movementSource.reversal]);
   const docs = documentsOf(store, totals);
   const effective = totals.filter((r) => docs.get(r.sourceId)?.status === flowStatus.confirmed);
   return unexpectedMovements(effective, docs, '名下不该有冲回流水');
@@ -124,15 +124,15 @@ function orphanMovements(store: Store) {
   const said = (where: string) => (r: OrphanTotal) =>
     r.name + '有 ' + r.count + ' 笔流水挂在已不存在的' + where + '上（合计 ' + signed(r.units) + ' ' + r.unit + '）';
   return [
-    ...operationsReads.orphanMovementTotals(store.db, { kinds: documentSources, ids: docIds }).map(said('单据')),
-    ...operationsReads.orphanMovementTotals(store.db, { kinds: [movementSource.purchaseReturn], ids: returnIds }).map(said('采购退货')),
+    ...operationsForFlow.orphanMovementTotals(store.db, { kinds: documentSources, ids: docIds }).map(said('单据')),
+    ...operationsForFlow.orphanMovementTotals(store.db, { kinds: [movementSource.purchaseReturn], ids: returnIds }).map(said('采购退货')),
   ];
 }
 
 /** 流水逐笔重算前后结余对不上的库存品 */
 function ledgerMismatches(store: Store) {
   const text = (units: number, unit: string) => quantityString(units) + ' ' + unit;
-  return operationsReads.ledgerMismatches(store.db).map(
+  return operationsForFlow.ledgerMismatches(store.db).map(
     (r) => r.name + '有 ' + r.wrong + ' 笔流水的前后结余和逐笔重算对不上（按流水合计 ' + text(r.units, r.unit) +
       '，最后一笔记的结余 ' + text(r.recorded, r.unit) + '）',
   );
@@ -141,7 +141,7 @@ function ledgerMismatches(store: Store) {
 /** 采购明细的已到货缓存和按到货单现算的不一致 */
 function receivedMismatches(store: Store) {
   const current = currentReceivedUnits(store);
-  const wrong = operationsReads.purchaseLineReceived(store.db).filter((l) => l.received_units !== (current.get(l.id) || 0));
+  const wrong = operationsForFlow.purchaseLineReceived(store.db).filter((l) => l.received_units !== (current.get(l.id) || 0));
   const lines = operationsReads.purchaseLines(store.db, wrong.map((l) => l.id));
   const said = (units: number, unit: string) => quantityString(units) + (unit && ' ' + unit);
   return wrong.map((l) => {
@@ -165,8 +165,8 @@ function unreadableSources(store: Store) {
   const returns = many(store.db, returnContentRow, 'SELECT id,number,document FROM purchase_returns ORDER BY id')
     .filter((row) => storedData.unreadable(() => readReturnDocument(row)))
     .map((row) => unfinished('采购退货 ' + row.number + ' '));
-  const lineIds = operationsReads.purchaseLineReceived(store.db).map((l) => l.id);
-  const lines = operationsReads.purchaseLineDocuments(store.db, lineIds)
+  const lineIds = operationsForFlow.purchaseLineReceived(store.db).map((l) => l.id);
+  const lines = operationsForFlow.purchaseLineDocuments(store.db, lineIds)
     .filter((l) => storedData.unreadable(() => stockLedger.readPurchaseLineDocument(l.document, l.id))).length;
   return [...arrivals, ...returns, ...(lines ? [unfinished('有 ' + lines + ' 条采购明细')] : [])];
 }

@@ -1,9 +1,9 @@
 import type { Store } from '../../core/server/index.js';
 import { isFlowKind, type FlowKind, type recordKinds } from '../../flow/shared/index.js';
-import { flowReads } from '../../flow/server/index.js';
+import { flowForAdmin } from '../../flow/server/index.js';
 import { operationsForAdmin, operationsReads } from '../../operations/server/index.js';
 import type { RecordEntity } from '../../operations/shared/index.js';
-import { salesReads } from '../../sales/server/index.js';
+import { salesReads, salesForAdmin } from '../../sales/server/index.js';
 
 /*
  * 数据管理挑一页、按关键字搜用的目录：一个模块全部记录的编号和单号或名称，只读两三列、不组装视图。
@@ -27,7 +27,7 @@ const entityIndex: { [E in RecordEntity]: (store: Store) => IndexEntry[] } = {
   orders: (store) => numbered(operationsForAdmin.numberedVersions(store, 'orders')),
   purchases: (store) => numbered(operationsForAdmin.numberedVersions(store, 'purchases')),
 };
-const documentIndex = (store: Store, kind: FlowKind) => numbered(flowReads.documentVersions(store, kind));
+const documentIndex = (store: Store, kind: FlowKind) => numbered(flowForAdmin.documentVersions(store, kind));
 
 /** 一个模块的目录，按编号从新到旧（数据管理列表、关联候选同一个先后） */
 export function recordIndex(store: Store, module: IndexModule): IndexEntry[] {
@@ -53,8 +53,8 @@ const byParty: Partial<Record<IndexModule, (store: Store, p: Parties, all: reado
   },
   orders: (store, p, all) => ownedBy(salesReads.orderCustomers(store.db, all), p.customers),
   purchases: (store, p) => [...p.suppliers].flatMap((supplierId) => operationsReads.relatedPurchaseIds(store.db, { orderIds: [], supplierId })),
-  arrival: (store, p) => flowReads.referencingDocuments(store, 'arrival', 'supplier_id', [...p.suppliers]),
-  delivery: (store, p) => flowReads.referencingDocuments(store, 'delivery', 'customer_id', [...p.customers]),
+  arrival: (store, p) => flowForAdmin.referencingDocuments(store, 'arrival', 'supplier_id', [...p.suppliers]),
+  delivery: (store, p) => flowForAdmin.referencingDocuments(store, 'delivery', 'customer_id', [...p.customers]),
 };
 
 /**
@@ -62,10 +62,10 @@ const byParty: Partial<Record<IndexModule, (store: Store, p: Parties, all: reado
  * 到货单和送货单核对时记的供应商名、客户名。客户、供应商改名后，旧单据用改名前的名称也找得到（现在的名称见 byParty）。
  */
 const storedNames: Partial<Record<IndexModule, (store: Store, q: string) => readonly number[]>> = {
-  orders: (store, q) => salesReads.orderIdsByStoredNames(store.db, q),
-  purchases: (store, q) => operationsReads.purchaseIdsBySupplierName(store.db, q),
-  arrival: (store, q) => flowReads.documentsByPartyName(store, 'arrival', q),
-  delivery: (store, q) => flowReads.documentsByPartyName(store, 'delivery', q),
+  orders: (store, q) => salesForAdmin.orderIdsByStoredNames(store.db, q),
+  purchases: (store, q) => operationsForAdmin.purchaseIdsBySupplierName(store.db, q),
+  arrival: (store, q) => flowForAdmin.documentsByPartyName(store, 'arrival', q),
+  delivery: (store, q) => flowForAdmin.documentsByPartyName(store, 'delivery', q),
 };
 
 /** 候选上的往来单位：订单记的客户、采购单记的供应商（编号） */

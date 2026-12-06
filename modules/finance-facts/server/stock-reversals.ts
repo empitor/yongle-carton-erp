@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { flowStatus, type FlowKind } from '../../flow/shared/index.js';
 import { movementSource } from '../../operations/shared/index.js';
-import { flowReads } from '../../flow/server/index.js';
+import { flowForFinanceFacts } from '../../flow/server/index.js';
 import { operationsReads } from '../../operations/server/index.js';
 import type { OriginalKey, ReversalScope } from './sockets/finance-facts.js';
 import { withCustomers } from './stock-movements.js';
@@ -17,7 +17,7 @@ const completionMatches = { production: { origin: movementSource.production, sig
 /** 单据按 id 匹配，查流水仍用 requestedId 原文。结果与传入的键逐项对应。 */
 function originalRows(db: DatabaseSync, keys: readonly OriginalKey[], matches: Partial<Record<FlowKind, OriginMatch>>) {
   const sources = [...new Set(keys.map((key) => key.sourceId))];
-  const docs = new Map(flowReads.documentsByIds(db, sources).map((doc) => [doc.requestedId, doc.kind]));
+  const docs = new Map(flowForFinanceFacts.documentsByIds(db, sources).map((doc) => [doc.requestedId, doc.kind]));
   const positions: number[] = [];
   const wanted = keys.flatMap((key, i) => {
     const kind = docs.get(key.sourceId);
@@ -54,7 +54,7 @@ export function undoneArrivals(db: DatabaseSync, q: ReversalScope) {
   const reversals = operationsReads.reversalsThrough(db, { stockIds: q.stockIds, end: q.end, cutoff: q.asOf })
     .filter((row) => !excluded.has(row.sourceId));
   const sources = [...new Set(reversals.map((row) => row.sourceId))];
-  const reversed = new Set(flowReads.documentsByIds(db, sources)
+  const reversed = new Set(flowForFinanceFacts.documentsByIds(db, sources)
     .filter((doc) => doc.kind === 'arrival' && doc.status === flowStatus.reversed)
     .map((doc) => doc.requestedId));
   return reversals.filter((row) => reversed.has(row.sourceId)).map(({ sourceId, itemId }) => ({ sourceId, stockId: itemId }));
@@ -65,16 +65,16 @@ export function undoneArrivals(db: DatabaseSync, q: ReversalScope) {
  * 不给是全部（成本计算按月要整份）。
  */
 export function reversedArrivals(db: DatabaseSync, scope?: { ids: readonly string[] }) {
-  if (!scope) return flowReads.reversedArrivalLinks(db).map(({ id }) => id);
+  if (!scope) return flowForFinanceFacts.reversedArrivalLinks(db).map(({ id }) => id);
   // 底层按编号查时连带回“被这几张替代的原单”，那些不是要问的，筛掉
   const wanted = new Set(scope.ids);
-  return flowReads.reversedArrivalLinks(db, scope).map(({ id }) => id).filter((id) => wanted.has(id));
+  return flowForFinanceFacts.reversedArrivalLinks(db, scope).map(({ id }) => id).filter((id) => wanted.has(id));
 }
 
 /** 到货撤销日期分原单和替代单取。找不到冲回日期时交回 null。 */
 export function arrivalReversalDates(db: DatabaseSync, ids: readonly string[]) {
-  const links = flowReads.reversedArrivalLinks(db, { ids });
-  const docs = links.length ? flowReads.documentsByIds(db, ids) : [];
+  const links = flowForFinanceFacts.reversedArrivalLinks(db, { ids });
+  const docs = links.length ? flowForFinanceFacts.documentsByIds(db, ids) : [];
   const normalized = new Map(docs.map((doc) => [doc.requestedId, doc.id]));
   const requested = new Set(normalized.values());
   const reversed = new Set(links.map(({ id }) => id));

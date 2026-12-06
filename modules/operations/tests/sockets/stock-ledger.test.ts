@@ -22,7 +22,7 @@ function world() {
   const lineId = p.purchase.lines[0].id;
   const stock = operationsForFlow.stock(f.store);
   const arrival = must(
-    operationsReads.sourceMovements(f.store.db, { kinds: ['flow_arrival'], ids: [String(received.arrival.id)] })[0],
+    operationsForFlow.sourceMovements(f.store.db, { kinds: ['flow_arrival'], ids: [String(received.arrival.id)] })[0],
     '到货流水',
   );
   return { f, p, lineId, stock, arrival, db: f.store.db };
@@ -36,7 +36,7 @@ test('写流水、换版本号：流水按给的前后结余写下，库存品�
     sourceKind: 'manual', sourceId: null, date: '2026-10-11', notes: '虚构领用', actor,
   });
   assert.equal(w.stock.balance(w.f.raw.id), item.balanceUnits - 100000);
-  assert.ok(operationsReads.recentOutboundNotes(w.db, w.f.raw.id).includes('虚构领用'));
+  assert.ok(operationsForFlow.recentOutboundNotes(w.db, w.f.raw.id).includes('虚构领用'));
   ledger.touchStockItems(w.f.store, [w.f.raw.id]);
   assert.equal(w.stock.items(true, w.f.raw.id)[0].version, item.version + 1);
   const purchase = w.p.current();
@@ -52,8 +52,8 @@ test('写流水、换版本号：流水按给的前后结余写下，库存品�
 
 test('采购明细：关联的库存品、已到货缓存和清零，内容按库存品档案对齐，读内容', () => {
   const w = world();
-  const link = () => operationsReads.purchaseLineLinks(w.db, { lineIds: [w.lineId] })[0].stock_item_id;
-  const received = () => operationsReads.purchaseLineReceived(w.db, [w.p.purchase.id])[0].received_units;
+  const link = () => operationsForFlow.purchaseLineLinks(w.db, { lineIds: [w.lineId] })[0].stock_item_id;
+  const received = () => operationsForFlow.purchaseLineReceived(w.db, [w.p.purchase.id])[0].received_units;
   ledger.setPurchaseLineStock(w.f.store, w.lineId, null);
   assert.equal(link(), null);
   ledger.setPurchaseLineStock(w.f.store, w.lineId, w.f.raw.id);
@@ -68,7 +68,7 @@ test('采购明细：关联的库存品、已到货缓存和清零，内容按�
   ledger.alignPurchaseLinesForStock(w.f.store, w.f.raw.id, {
     name: '虚构改名纸板', unit, specification, length, width, height, dimensionUnit, material, flute, notes,
   });
-  const [doc] = operationsReads.purchaseLineDocuments(w.db, [w.lineId]);
+  const [doc] = operationsForFlow.purchaseLineDocuments(w.db, [w.lineId]);
   const content = ledger.readPurchaseLineDocument(doc.document, w.lineId);
   assert.deepEqual([content.name, content.unitPrice, content.priceBasis], ['虚构改名纸板', '2', 'quantity']);
 });
@@ -89,9 +89,9 @@ test('流水改挂、留修订、解除采购明细关联、重算结余', () =>
   ledger.detachPurchaseLineMovements(w.f.store, w.lineId, actor);
   assert.deepEqual(revisions().map((r) => r.reason), ['虚构改原因', '解除采购关联']);
   businessChanges(w.f.store).reviseMovement(w.arrival.id, { delta_units: 300000 });
-  assert.equal(operationsReads.ledgerMismatches(w.db).length, 1);
+  assert.equal(operationsForFlow.ledgerMismatches(w.db).length, 1);
   ledger.rebalanceMovements(w.f.store, (name) => assert.fail('不该变负：' + name));
-  assert.deepEqual(operationsReads.ledgerMismatches(w.db), []);
+  assert.deepEqual(operationsForFlow.ledgerMismatches(w.db), []);
   assert.throws(() => {
     businessChanges(w.f.store).reviseMovement(w.arrival.id, { delta_units: -900000 });
     ledger.rebalanceMovements(w.f.store, (name) => { throw new Error('会变负：' + name); });

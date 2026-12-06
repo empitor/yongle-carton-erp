@@ -1,4 +1,4 @@
-import { OperationsService, operationsReads } from '../../modules/operations/server/index.js';
+import { OperationsService, operationsForFlow } from '../../modules/operations/server/index.js';
 // 删除引擎删记录、归档和恢复、管理员直接改已确认的单据：原表、流水、归档标记、外键都对得上。
 import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
@@ -280,9 +280,9 @@ test('采购明细的计划数量可以改得比已到货少，已到货、库�
   try {
     f.arrival();
     const db = f.store.db,
-      [line] = operationsReads.purchaseLineReceived(db);
+      [line] = operationsForFlow.purchaseLineReceived(db);
     tamperPlannedUnits(f.store, line.id, 500000);
-    assert.equal(must(operationsReads.purchaseLineReceived(db)[0], '采购明细').received_units, 1000000);
+    assert.equal(must(operationsForFlow.purchaseLineReceived(db)[0], '采购明细').received_units, 1000000);
     assert.equal(f.ops.balance(f.raw.id), 1000000);
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
     assert.equal(must(one(db, z.object({ foreign_keys: z.number() }), 'PRAGMA foreign_keys'), '外键开关').foreign_keys, 1);
@@ -337,7 +337,7 @@ test('删除订单时解除采购明细按行关联的这张订单（列进影�
     const after = f.ops.views.purchases(true, purchase.id)[0];
     assert.equal(after.lines[0].customerOrderId ?? null, null, '明细上不再记着删掉的订单');
     assert.equal(
-      must(operationsReads.purchaseLineLinks(f.store.db, { lineIds: [after.lines[0].id] })[0], '采购明细').customer_order_id,
+      must(operationsForFlow.purchaseLineLinks(f.store.db, { lineIds: [after.lines[0].id] })[0], '采购明细').customer_order_id,
       null,
       '订单外键列已置空（由通用的外键规划解除，不再靠单独的规划规则）',
     );

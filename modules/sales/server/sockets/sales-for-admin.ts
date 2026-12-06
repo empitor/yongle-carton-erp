@@ -1,7 +1,9 @@
 /**
- * 插座 salesForAdmin：客户产品订单交给数据管理服务端的（数据管理里给助手的 records.* 查记录、改记录用）。
+ * 插座 salesForAdmin：客户产品订单交给数据管理服务端的（数据管理里给助手的 records.* 查记录、改记录用，
+ * 记录搜索按订单上存的名字找、产品下过单没有）。
  * 实现（server/index.ts）标注这个类型；验收测试在 modules/sales/tests/sockets/。
  */
+import type { DatabaseSync } from 'node:sqlite';
 import type { Actor, Store } from '../../../core/server/index.js';
 import type { Order, OrderView, RecordStatusAction, TrackedOrder } from '../../shared/index.js';
 import type { Saved } from './saved-records.js';
@@ -31,7 +33,11 @@ export type SalesForAdmin = {
       | { source: 'manual-ui'; operatorId: string | null; actor?: Actor; superAdminMode?: boolean },
   ) => Saved[E];
   /** 改客户交给保存入口的内容：补丁里没写收货厂区的，不带厂区（保存时原样保留），写了的照写 */
-  customerPatchInput: (merged: Record<string, unknown>, patch: object) => Record<string, unknown>;
+  customerPatchInput: <T extends Record<string, unknown>>(merged: T, patch: object) => Omit<T, 'sites'> & { sites?: T['sites'] };
+  /** 订单上存的客户名或供应方里有这段文字的订单编号（不分大小写，含归档） */
+  orderIdsByStoredNames: (db: DatabaseSync, text: string) => number[];
+  /** 这几个产品里下过单的 */
+  orderedProductIds: (store: Store, productIds: readonly number[]) => Set<number>;
   /**
    * 改价时补丁的意思（产品参考价、订单明细单价同一条规则，和保存时的判断是一套）：clear 是精确价点名清空、分没动；
    * cents 是按分存、旧精确价作废；keep 是照提交的存。keys 是精确价、分两个字段名；exactDropped 是整条记录带回来、只少了精确价

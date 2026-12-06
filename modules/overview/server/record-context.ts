@@ -6,7 +6,7 @@ import {
 import { financeOnlyAccount, type AuditSource } from '../../core/shared/index.js';
 import { lifecycleForOverview } from '../../lifecycle/server/index.js';
 import { flowKinds, isFlowKind, recordKinds } from '../../flow/shared/index.js';
-import { flowForOverview, flowReads } from '../../flow/server/index.js';
+import { flowForOverview } from '../../flow/server/index.js';
 import { flowEntity, flowStatus } from '../../flow/shared/index.js';
 import { recordEntities } from '../../operations/shared/index.js';
 import { operationsForOverview, operationsReads } from '../../operations/server/index.js';
@@ -155,7 +155,7 @@ const parentColumns = [
 
 /** 单据的上游：它挂着的订单、客户、产品、供应商、库存品、采购单和生产任务 */
 function addUpstream(store: Store, flow: FlowDocuments, id: number, add: (m: string, r: Linkable, direction: string) => void) {
-  const parentRefs = flowReads.parentLinks(store, id);
+  const parentRefs = flowForOverview.parentLinks(store, id);
   const valuesOf = (pick: (r: (typeof parentRefs)[number]) => number | null) => [
     ...new Set(
       parentRefs.flatMap((r) => {
@@ -208,7 +208,7 @@ export function recordContext(store: Store, module: string, id: number, who: Act
   for (const p of purchases) add('purchases', p);
   const purchaseIds = purchases.map((p) => p.id);
   // 关联单据按主键读、按列表同一口径组装（生产任务的完工数、进度和任务列表一致），顺序是日期新的在前
-  const docIds = flowReads.relatedDocumentIds(store, { orderIds, purchaseIds, record: { module, id } });
+  const docIds = flowForOverview.relatedDocumentIds(store, { orderIds, purchaseIds, record: { module, id } });
   const docs = flow.list(undefined, true, undefined, [...docIds]);
   for (const d of docs) add(d.kind, d);
   if (physical) addUpstream(store, flow, id, add);

@@ -4,7 +4,7 @@ import { dateSchema, quantityString, quantityUnits } from '../../../core/shared/
 import type { ArrivalRecord, ReceiptEvent } from '../../shared/index.js';
 import { movementSource, type PurchaseView } from '../../../operations/shared/index.js';
 import { many } from '../../../core/server/index.js';
-import { operationsReads } from '../../../operations/server/index.js';
+import { operationsReads, operationsForFlow } from '../../../operations/server/index.js';
 import { receiptEvents } from './receipt-events.js';
 import type { FlowCommands } from '../documents/base.js';
 
@@ -22,13 +22,13 @@ export const arrivalQuerySchema = z.strictObject({
   includeInactive: z.boolean().default(true),
 });
 
-type MovementRow = ReturnType<typeof operationsReads.sourceMovements>[number];
+type MovementRow = ReturnType<typeof operationsForFlow.sourceMovements>[number];
 type ReceiptLine = ReceiptEvent['lines'][number];
 
 /** 这批到货单的入库及冲销流水，一次批量取回，按到货单分组；同一张单按登记先后排。 */
 function movementGroups(flow: FlowCommands, flowIds: readonly number[]) {
   const groups = new Map<string, MovementRow[]>();
-  for (const m of operationsReads.sourceMovements(flow.store.db, {
+  for (const m of operationsForFlow.sourceMovements(flow.store.db, {
     kinds: [movementSource.arrival, movementSource.reversal], ids: [...new Set(flowIds.map(String))],
   })) {
     const key = String(m.source_id);

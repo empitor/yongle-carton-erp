@@ -4,7 +4,7 @@ import { flowContentSchema } from './flow-document.js';
 /*
  * 单据和财务之间约定的财务口径（纯数据形状）：财务读到的单据长什么样，每项的结构从业务的严格结构里取。
  * 财务事件快照的 doc 只存它（加上单号），读快照、生成凭证、“改了什么”、成本和发票都只读这几项。
- * 不在共用层出口：只有服务端用，财务取数经插座 flowReads 的 financeContract 拿（插座的类型从这里取）。
+ * 不在共用层出口：只有服务端用，财务取数经插座 flowForFinanceFacts 的 financeContract 拿（插座的类型从这里取）。
  * 转换、栏目归类和来源指纹在 modules/flow/server/documents/finance-source.ts。
  */
 

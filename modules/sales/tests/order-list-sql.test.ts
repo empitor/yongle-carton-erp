@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import { pageRows } from '../../core/server/index.js';
 import { monthsBefore, today } from '../../core/shared/index.js';
 import { orderList } from '../server/record-lists.js';
-import { salesReads } from '../server/read-lookups.js';
+import { filterOrders } from '../server/order-list.js';
 import { sales, setDerivedOrderStatus } from '../server/records.js';
 import { trackOrders } from '../server/tracked-orders.js';
 import { statuses } from '../shared/domain.js';
@@ -92,7 +92,7 @@ function reference(query: Query, includeArchived: boolean) {
   const key = `${includeArchived}/${f.archived}`;
   const scoped = scopes.get(key) ?? scopedOrders(includeArchived, f.archived);
   scopes.set(key, scoped);
-  const rows = salesReads.filterOrders(f, scoped);
+  const rows = filterOrders(f, scoped);
   return query.withMetrics === '1'
     ? { ...pageRows(rows, query, (row) => row.deliveryDate), totalRecords: scoped.length, metrics: orderMetrics(rows) }
     : rows;

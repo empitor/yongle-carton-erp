@@ -4,7 +4,7 @@ import type { Actor, Store } from '../../../core/server/index.js';
 import { AppError, audit, inSavepoint, many, nextAutoId, one, onceByRequest, operationRequest, requirePermission, requireSuperModeFor } from '../../../core/server/index.js';
 import { purchaseReturnSchema, purchaseReturnViewSchema, returnReversalSchema, type ReturnableLine } from '../../shared/index.js';
 import { UNITS_PER_QUANTITY, quantityString, quantityUnits, today } from '../../../core/shared/index.js';
-import { operationsReads, operationsForFlow, stockLedger } from '../../../operations/server/index.js';
+import { operationsForFlow, stockLedger } from '../../../operations/server/index.js';
 import {
   arrivalPurchaseIds,
   effectiveReceiptUnits,
@@ -213,7 +213,7 @@ export class PurchaseReturns {
   private assertReceiptRoom(returnId: number, lines: { purchaseLineId: number | null }[]) {
     const lineIds = [...new Set(lines.flatMap((l) => (l.purchaseLineId == null ? [] : [l.purchaseLineId])))];
     if (!lineIds.length) return;
-    const ordered = operationsReads.purchaseLineDocuments(this.store.db, lineIds);
+    const ordered = operationsForFlow.purchaseLineDocuments(this.store.db, lineIds);
     const events = receiptEvents(this.store, [...new Set(ordered.map((l) => l.purchase_id))]);
     const now = subtractReturnedUnits(this.store, effectiveReceiptUnits(events), events),
       after = subtractReturnedUnits(this.store, effectiveReceiptUnits(events), events, returnId);
@@ -239,7 +239,7 @@ export class PurchaseReturns {
   /** 撤销时要加回的几行：库存品还在，采购明细以到货单现在这一行为准 */
   private reversalLines(current: ReturnType<typeof returnViewOf>, event: { lines: { lineId: number | null }[] }) {
     const stockIds = current.lines.flatMap((l) => l.stockId == null ? [] : [l.stockId]);
-    const existing = new Set(operationsReads.versionsFor(this.store.db, 'stock_items', stockIds).map((r) => r.id));
+    const existing = new Set(operationsForFlow.versionsFor(this.store.db, 'stock_items', stockIds).map((r) => r.id));
     // 采购明细以到货单现在这一行为准：退货单里存的旧编号可能已被解除或被新明细重用。
     return current.lines.map((l) => {
       if (l.stockId == null || !existing.has(l.stockId))

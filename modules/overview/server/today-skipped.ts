@@ -1,11 +1,11 @@
 import type { Store } from '../../core/server/index.js';
-import { flowReads } from '../../flow/server/index.js';
+import { flowForOverview } from '../../flow/server/index.js';
 import { flowEntity, type FlowDocView } from '../../flow/shared/index.js';
-import { operationsForOverview, type operationsReads } from '../../operations/server/index.js';
+import { operationsForOverview } from '../../operations/server/index.js';
 import type { PurchaseView, StockItemView } from '../../operations/shared/index.js';
 import type { TrackedOrder } from '../../sales/shared/index.js';
 
-type PurchaseLink = ReturnType<typeof operationsReads.purchaseOrderLinks>[number];
+type PurchaseLink = ReturnType<typeof operationsForOverview.purchaseOrderLinks>[number];
 /** 今日页按编号要读的（asked）和读到的：生产任务、采购单、库存品、待送货单 */
 export type TodayReads = {
   active: TrackedOrder[];
@@ -37,13 +37,13 @@ export function ordersWithSkipped(store: Store, read: TodayReads): Set<number> {
     products = new Set<number>();
   const purchases = new Set(skipped(read.links.map((l) => l.purchase_id), read.purchases, 'purchases'));
   for (const l of read.links) if (purchases.has(l.purchase_id)) orders.add(l.order_id);
-  const taskIds = flowReads.referencingDocuments(store, 'task', 'order_id', read.active.map((o) => o.id));
+  const taskIds = flowForOverview.referencingDocuments(store, 'task', 'order_id', read.active.map((o) => o.id));
   const documents = [
     ...skipped(taskIds, read.tasks, flowEntity('task')).map((id) => ({ id, withProducts: false })),
     ...skipped(read.draftIds, read.pendingDeliveries, flowEntity('delivery')).map((id) => ({ id, withProducts: true })),
   ];
   for (const d of documents)
-    for (const ref of flowReads.parentLinks(store, d.id)) {
+    for (const ref of flowForOverview.parentLinks(store, d.id)) {
       if (ref.order_id !== null) orders.add(ref.order_id);
       if (d.withProducts && ref.product_id !== null) products.add(ref.product_id);
     }

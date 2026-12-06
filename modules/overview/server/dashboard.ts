@@ -1,9 +1,9 @@
 import { purchaseDisplay } from '../../operations/shared/index.js';
 import { registries } from '../../core/server/index.js';
-import { salesReads } from '../../sales/server/index.js';
+import { salesReads, salesForOverview } from '../../sales/server/index.js';
 import { z } from 'zod';
 import { storedData, type Store } from '../../core/server/index.js';
-import { flowReads } from '../../flow/server/index.js';
+import { flowForOverview } from '../../flow/server/index.js';
 import { buildWorkbench } from './workbench.js';
 import { dateSchema, pageHref, today } from '../../core/shared/index.js';
 import { displayOrderStatuses, orderDisplayStatus, type TrackedOrder, deliverableOrder, effectiveOrder } from '../../sales/shared/index.js';
@@ -50,7 +50,7 @@ const ACTIVITY_LIMIT = 12;
 function documentAmounts(store: Store, kind: 'delivery' | 'arrival', range: DateRange) {
   let cents = 0,
     uncomputed = 0;
-  for (const { value } of flowReads.confirmedFacts(store, kind, range)) {
+  for (const { value } of flowForOverview.confirmedFacts(store, kind, range)) {
     if ('cents' in value) cents += value.cents;
     else uncomputed++;
   }
@@ -127,7 +127,7 @@ function recentActivity(orders: TrackedOrder[], purchases: PurchaseView[], movem
     .map(({ recordedAt: _recordedAt, ...event }) => event);
 }
 
-/** 订单概况：区间里的（含几张已归档的）、全部没归档的待办和逾期，以及算作历史的（open 来自 salesReads.openOrderCounts） */
+/** 订单概况：区间里的（含几张已归档的）、全部没归档的待办和逾期，以及算作历史的（open 来自 salesForOverview.openOrderCounts） */
 function orderOverview(
   inRange: TrackedOrder[],
   open: { pending: number; overdue: number; history: number },
@@ -239,7 +239,7 @@ export function buildDashboard(
     overview: {
       ...(options.workbench === false ? {} : { workbench: buildWorkbench(store, date) }),
       range: { start: range.start || null, end: range.end || null },
-      orders: orderOverview(rows, salesReads.openOrderCounts(store, date, archivedOrders), date, rows.filter(archived).length),
+      orders: orderOverview(rows, salesForOverview.openOrderCounts(store, date, archivedOrders), date, rows.filter(archived).length),
       purchases: purchaseOverview(
         { current: periodPurchase.current, inRange: purchases, recent: recentPurchases },
         documentAmounts(store, 'arrival', range),

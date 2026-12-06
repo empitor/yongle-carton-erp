@@ -8,7 +8,7 @@ import { one, Store, StoredDataError } from '../../core/server/index.js';
 import { insertFlowDocument, writeFlowDocument } from '../server/documents/document-store.js';
 import { replaceFlowDocument } from '../server/rules/maintenance-writes.js';
 import { storedDocument } from '../server/documents/read.js';
-import { flowReads, flowForImport } from '../server/index.js';
+import { flowForImport } from '../server/index.js';
 import { randomUUID } from 'node:crypto';
 import { flowFixture, clerk as actor } from '../../../tests/support/flow-fixture.js';
 import { deleteBatchRow, mergeIntoBatch } from '../../operations/tests/stock-changes-fixture.js';
@@ -193,8 +193,8 @@ test('原件种类只存在 kind 列里：写入剥掉 JSON 里的 kind，库拒
       id,
     );
     assert.deepEqual(row, { kind: 'arrival', jsonKind: null }, '种类以列为准，整份替换 JSON 不改种类');
-    assert.equal(flowReads.arrivalSourceFile(store, id)?.document.recognizedAt, '2026-01-02T03:04:05.000Z');
-    assert.deepEqual(flowReads.arrivalSourceStates(store, [id]).get(id), { id, recognized: false, errorState: undefined });
+    assert.equal(flowForImport.arrivalSourceFile(store, id)?.document.recognizedAt, '2026-01-02T03:04:05.000Z');
+    assert.deepEqual(flowForImport.arrivalSourceStates(store, [id]).get(id), { id, recognized: false, errorState: undefined });
     const raw = (kind: string | null, document: string) =>
       store.db
         .prepare('INSERT INTO flow_sources(id,kind,file_name,hash,format,bytes,document,actor_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
@@ -208,10 +208,10 @@ test('原件种类只存在 kind 列里：写入剥掉 JSON 里的 kind，库拒
       result: { supplierName: null, reference: null, purchaseNumber: null, date: null, notes: null, warnings: [], lines: [] },
       lastError: { at: '2026-01-02T03:04:05.000Z', state: 'failed', message: '旧结果保留' },
     }));
-    const [existing] = flowReads.arrivalSources(store, { hash: 'b'.repeat(64) });
+    const [existing] = flowForImport.arrivalSources(store, { hash: 'b'.repeat(64) });
     assert.deepEqual(existing.result?.lines, []);
     assert.equal(existing.lastError?.message, '旧结果保留');
-    assert.deepEqual(flowReads.arrivalSourceStates(store, [existing.id]).get(existing.id), {
+    assert.deepEqual(flowForImport.arrivalSourceStates(store, [existing.id]).get(existing.id), {
       id: existing.id, recognized: true, errorState: 'failed',
     });
   } finally {

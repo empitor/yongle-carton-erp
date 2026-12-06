@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { RAW_UNIT, UNITS_PER_QUANTITY, errorMessage, priceBases, today, quantityString, quantityUnits } from '../../../core/shared/index.js';
 import type { FlowDocument } from '../../shared/index.js';
 import { operationsSharedForFlow, sameRawSpec, stockItemSchema, type PurchaseView } from '../../../operations/shared/index.js';
-import { operationsForFlow, operationsReads } from '../../../operations/server/index.js';
+import { operationsForFlow } from '../../../operations/server/index.js';
 import { one, type Store } from '../../../core/server/index.js';
 import { fail, type ArrivalLine, type LineCheck } from '../documents/base.js';
 /*
@@ -58,13 +58,13 @@ const sameBoard = (a: Board, b: Board) => a.unit === b.unit && sameRawSpec(a, b)
 /** 到货明细挂的采购单（去重） */
 export function linkedPurchaseIds(store: Store, lines: readonly { purchaseLineId?: number | null }[]) {
   const lineIds = lines.flatMap((l) => (l.purchaseLineId ? [l.purchaseLineId] : []));
-  return [...new Set(operationsReads.purchaseLineLinks(store.db, { lineIds }).map((l) => l.purchase_id))];
+  return [...new Set(operationsForFlow.purchaseLineLinks(store.db, { lineIds }).map((l) => l.purchase_id))];
 }
 /** 这几张采购单是不是都在这份订货单里。登记、核对到货和到货更正的替代单守同一条：挂的采购明细必须属于到货单的订货单 */
 export function inBatch(store: Store, batchId: number | null | undefined, purchaseIds: number[]) {
   if (!purchaseIds.length) return true;
   if (batchId == null) return false;
-  const ids = new Set(operationsReads.batchMembers(store.db, [batchId]).map((r) => r.purchase_id));
+  const ids = new Set(operationsForFlow.batchMembers(store.db, [batchId]).map((r) => r.purchase_id));
   return purchaseIds.every((id) => ids.has(id));
 }
 

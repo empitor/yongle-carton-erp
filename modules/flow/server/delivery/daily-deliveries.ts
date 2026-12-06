@@ -1,10 +1,10 @@
-import { salesReads } from '../../../sales/server/index.js';
+import { salesReads, salesForFlow } from '../../../sales/server/index.js';
 import { quantityUnits } from '../../../core/shared/index.js';
 import type { Order } from '../../../sales/shared/index.js';
 import { movementSource } from '../../../operations/shared/index.js';
 import type { DeliveryDaily } from '../../shared/index.js';
 import type { Store } from '../../../core/server/index.js';
-import { operationsReads } from '../../../operations/server/index.js';
+import { operationsForFlow } from '../../../operations/server/index.js';
 import type { DeliveryLine } from '../documents/base.js';
 import { shippedByLine } from '../documents/shipped.js';
 import { FlowService } from '../rules/service.js';
@@ -14,7 +14,7 @@ import { FlowService } from '../rules/service.js';
  * 订单、库存品、客户、流水都按这批送货单里出现的编号一次批量读，不逐张查。
  */
 
-type MovementRow = ReturnType<typeof operationsReads.sourceMovements>[number];
+type MovementRow = ReturnType<typeof operationsForFlow.sourceMovements>[number];
 type StockItem = ReturnType<FlowService['ops']['items']>[number];
 
 /**
@@ -51,7 +51,7 @@ export function deliveryLineMovements(
 /** 这批送货单的出库及冲销流水，一次取回，按“送货单:库存品”分组；同组按登记先后排 */
 function movementGroups(store: Store, deliveryIds: readonly number[]) {
   const groups = new Map<string, MovementRow[]>();
-  for (const m of operationsReads.sourceMovements(store.db, {
+  for (const m of operationsForFlow.sourceMovements(store.db, {
     kinds: [movementSource.delivery, movementSource.reversal], ids: deliveryIds.map(String),
   })) {
     const key = String(m.source_id) + ':' + m.item_id;
@@ -65,7 +65,7 @@ function movementGroups(store: Store, deliveryIds: readonly number[]) {
 /** 一行送货明细带上订单明细（品名、规格、订购和已发）、库存品（没快照时的品名规格）和挂的出库流水 */
 function lineView(l: DeliveryLine, o: Order | undefined, stock: StockItem | undefined, movements: MovementRow[], shipped: ReadonlyMap<number, number>) {
   const ol = o?.lines.find((x) => x.id === l.orderLineId);
-  const progress = ol && salesReads.lineShippingProgress(ol.quantity, shipped.get(ol.id) ?? 0);
+  const progress = ol && salesForFlow.lineShippingProgress(ol.quantity, shipped.get(ol.id) ?? 0);
   const { taxRate: _rate, taxMode: _mode, taxText: _text, ...orderDetails } = ol ?? {};
   return {
     ...orderDetails,

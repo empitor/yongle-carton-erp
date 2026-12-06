@@ -37,7 +37,7 @@ export const coreStandards: { name: string; why: string }[] = [
  * file 是共用层文件，why 写插座要它的什么。
  */
 export const socketContracts: { file: string; why: string }[] = [
-  { file: 'modules/flow/shared/finance-source.ts', why: '插座 flowReads 的 financeContract 要 typeof financeSourceSchemas（财务口径的 zod 结构）' },
+  { file: 'modules/flow/shared/finance-source.ts', why: '插座 flowForFinanceFacts 的 financeContract 要 typeof financeSourceSchemas（财务口径的 zod 结构）' },
   { file: 'modules/admin/shared/record-modules.ts', why: '插座 adminForAssistant 的 recordModules 要 typeof recordModules（记录模块名单）' },
 ];
 

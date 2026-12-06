@@ -70,7 +70,7 @@ function samePurchaseOrder(customer: CustomerPlanRef, order: FingerprintOrder, o
 }
 /** 已有订单里和这张重复的第一张（含归档）：同一采购单号，或者内容指纹相同 */
 function duplicateOrder(store: Store, customer: CustomerPlanRef, order: PlannedOrderInput, signature: string) {
-  return salesReads.duplicateOrderCandidates(store, customer, order).find(
+  return salesForImport.duplicateOrderCandidates(store, customer, order).find(
     (o) =>
       samePurchaseOrder(customer, order, o) ||
       fingerprint(customer.mode === 'existing' ? 'customer:' + o.customerId : o.customerName, o) === signature,
@@ -80,7 +80,7 @@ function duplicateOrder(store: Store, customer: CustomerPlanRef, order: PlannedO
 export function purchaseOrderTaken(store: Store, customer: CustomerPlanRef, order: PlannedOrderInput) {
   return (
     !!order.externalPurchaseOrder &&
-    salesReads.duplicateOrderCandidates(store, customer, order).some((o) =>
+    salesForImport.duplicateOrderCandidates(store, customer, order).some((o) =>
       samePurchaseOrder(customer, order, o),
     )
   );

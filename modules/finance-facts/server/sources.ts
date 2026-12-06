@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { flowStatus, type FlowKind } from '../../flow/shared/index.js';
 import type { FinanceSourceKind } from '../shared/source-kinds.js';
 import { financeSources } from './source-kinds.js';
-import { flowReads } from '../../flow/server/index.js';
+import { flowForFinanceFacts } from '../../flow/server/index.js';
 import { operationsReads } from '../../operations/server/index.js';
 import type { SourceRef, SourceStatus } from './sockets/finance-facts.js';
 
@@ -14,7 +14,7 @@ const sourceStatuses = new Map<DocumentHead['status'], SourceStatus>([
 ]);
 const documentKinds = [...sourceKinds.keys()];
 const documentStatuses = [...sourceStatuses.keys()];
-type DocumentHead = ReturnType<typeof flowReads.documentHeads>[number];
+type DocumentHead = ReturnType<typeof flowForFinanceFacts.documentHeads>[number];
 
 function documentHead(row: DocumentHead) {
   const kind = sourceKinds.get(row.kind);
@@ -42,7 +42,7 @@ export function heads(db: DatabaseSync, only?: readonly SourceRef[]) {
   const documentIds = only && ids(only.filter((r) => !isAdjustment(r))),
     adjustmentIds = only && ids(only.filter(isAdjustment));
   const found = [
-    ...flowReads.documentHeads(db, documentKinds, documentStatuses, documentIds).map(documentHead),
+    ...flowForFinanceFacts.documentHeads(db, documentKinds, documentStatuses, documentIds).map(documentHead),
     ...operationsReads.adjustmentHeads(db, adjustmentIds).map(adjustmentHead),
   ];
   if (!only) return found;
@@ -55,7 +55,7 @@ export function heads(db: DatabaseSync, only?: readonly SourceRef[]) {
  * 单据、盘点流水有一家这条连接没装上记号就是 null（调用方全量对照）。
  */
 export function changes(db: DatabaseSync, cursor: number): SourceRef[] | null {
-  const documents = flowReads.changedDocuments(db, cursor),
+  const documents = flowForFinanceFacts.changedDocuments(db, cursor),
     adjustments = operationsReads.changedAdjustments(db, cursor);
   if (!documents || !adjustments) return null;
   return [
@@ -75,7 +75,7 @@ export function texts(db: DatabaseSync, refs: readonly SourceRef[]) {
       if (match) documents.push({ kind: match, id });
     }
   }
-  const documentTexts = documents.length ? flowReads.documentTexts(db, documents, documentStatuses).map((row) => ({
+  const documentTexts = documents.length ? flowForFinanceFacts.documentTexts(db, documents, documentStatuses).map((row) => ({
     ...documentHead(row), number: row.number, at: row.at, text: row.text,
   })) : [];
   const adjustmentTexts = adjustments.length ? operationsReads.adjustmentTexts(db, adjustments).map((row) => ({

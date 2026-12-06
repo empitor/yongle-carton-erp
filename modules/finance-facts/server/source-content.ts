@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { FINISHED_UNIT, RAW_UNIT, plainPrice } from '../../core/shared/index.js';
-import { flowReads } from '../../flow/server/index.js';
+import { flowForFinanceFacts } from '../../flow/server/index.js';
 import { priceText, sizeText } from '../../operations/shared/index.js';
 import { financeSources } from './source-kinds.js';
 import { parseStoredJson } from '../../core/server/index.js';
 import type { PricedSourceKind, RawSource, SnapshotDocument, SnapshotLine } from './sockets/finance-facts.js';
 
-/** 单据和财务之间的约定（业务管，插座 flowReads 的 financeContract） */
-const { schemas, documentSchema, toFinanceSource, fingerprint, deliveryLineValue, arrivalLineValue } = flowReads.financeContract;
+/** 单据和财务之间的约定（业务管，插座 flowForFinanceFacts 的 financeContract） */
+const { schemas, documentSchema, toFinanceSource, fingerprint, deliveryLineValue, arrivalLineValue } = flowForFinanceFacts.financeContract;
 const { delivery, arrival, production, stock } = schemas;
 const deliveryLine = delivery.shape.lines.element.shape;
 const arrivalLine = arrival.shape.lines.element.shape;

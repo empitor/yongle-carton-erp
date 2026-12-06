@@ -5,12 +5,10 @@ import { uncountedOrderStatuses, type Order } from '../shared/index.js';
 import { shippedOrderStatus } from '../shared/domain.js';
 import { nameKey } from '../../core/shared/index.js';
 import { archivedIdsIn, many, nameKeys, type DeletionGraph, type Store } from '../../core/server/index.js';
-import { filterOrders, openOrderCounts, periodOrders } from './order-list.js';
 import { orderViews } from './orders.js';
-import { orderedProductIds } from './products.js';
 import { withSalesFunctions } from './sql-functions.js';
 import { sales } from './records.js';
-import { fulfillmentSummary, lineShippingProgress, trackOrders } from './tracked-orders.js';
+import { fulfillmentSummary, trackOrders } from './tracked-orders.js';
 import type { SalesReads } from './sockets/sales-reads.js';
 
 const { looseKey } = nameKeys;
@@ -70,7 +68,7 @@ const orderLine = rows.order_lines.pick({ id: true, order_id: true, product_id: 
 /** 送不了的订单状态：不算数的（待确认、已取消）和已发货的，和 deliverableOrder 同一口径 */
 const undeliverableStatuses = JSON.stringify([...uncountedOrderStatuses, shippedOrderStatus]);
 /** 今日页要读的订单编号：没归档、还能送的（进行中），和 from 起下单的（归档的也算，本月接单要算）；在 SQL 里圈，不读全部订单 */
-function todayOrderIds(store: Store, from: string): number[] {
+export function todayOrderIds(store: Store, from: string): number[] {
   return many(
     store.db, idRow,
     `SELECT id FROM orders WHERE order_date>=?
@@ -94,7 +92,7 @@ function orderIdsFor(store: Store, { customerId, productIds }: OrderSelection): 
 }
 
 /** 含归档，最后仍按订单列表的顺序读回。 */
-function duplicateOrderCandidates(store: Store, customer: CustomerRef, keys: OrderKeys): Order[] {
+export function duplicateOrderCandidates(store: Store, customer: CustomerRef, keys: OrderKeys): Order[] {
   const db = withSalesFunctions(store.db),
     external = keys.externalPurchaseOrder ? looseKey(keys.externalPurchaseOrder) : null,
     date = keys.orderDate ?? null,
@@ -109,12 +107,12 @@ function duplicateOrderCandidates(store: Store, customer: CustomerRef, keys: Ord
   return found.length ? orderViews(store, found.map((r) => r.id), true) : [];
 }
 
-function ordersWithPurchaseOrder(store: Store, number: string): Order[] {
+export function ordersWithPurchaseOrder(store: Store, number: string): Order[] {
   const ids = many(store.db, idRow, 'SELECT id FROM orders WHERE external_purchase_order=?', number).map((r) => r.id);
   return ids.length ? orderViews(store, ids, false) : [];
 }
 
-function historyCustomerIds(store: Store, name: string): number[] {
+export function historyCustomerIds(store: Store, name: string): number[] {
   return many(
     withSalesFunctions(store.db), z.object({ id: rows.orders.shape.customer_id }),
     'SELECT DISTINCT customer_id AS id FROM orders WHERE sales_name_key(customer_name)=?',
@@ -122,7 +120,7 @@ function historyCustomerIds(store: Store, name: string): number[] {
   ).map((r) => r.id);
 }
 
-function customerPatchInput<T extends Record<string, unknown>>(merged: T, patch: object): Omit<T, 'sites'> & { sites?: T['sites'] } {
+export function customerPatchInput<T extends Record<string, unknown>>(merged: T, patch: object): Omit<T, 'sites'> & { sites?: T['sites'] } {
   const input = { ...merged };
   if (!Object.hasOwn(patch, 'sites')) delete input.sites;
   return input;
@@ -132,7 +130,7 @@ function customerPatchInput<T extends Record<string, unknown>>(merged: T, patch:
  * 订单上存的客户名（下单、换客户时写下的，客户改名不回写）或供应方里有这段文字的订单编号（含归档的）：
  * 数据管理按客户改名前的名称、供应方找订单。不分大小写照 JS 的转小写（基础装的 unicode_lower，全角字母也算）。
  */
-function orderIdsByStoredNames(db: DatabaseSync, text: string): number[] {
+export function orderIdsByStoredNames(db: DatabaseSync, text: string): number[] {
   return many(
     db, idRow,
     "SELECT id FROM orders WHERE instr(unicode_lower(customer_name),?1)>0 OR instr(unicode_lower(COALESCE(supplier_name,'')),?1)>0",
@@ -157,12 +155,12 @@ function productIdsForCustomer(store: Store, customerId: number): number[] {
   return many(store.db, idRow, 'SELECT id FROM products WHERE customer_id=?', customerId).map((r) => r.id);
 }
 
-function orderLinesByIds(store: Store, ids: readonly number[]) {
+export function orderLinesByIds(store: Store, ids: readonly number[]) {
   if (!ids.length) return [];
   return many(store.db, orderLine, 'SELECT id,order_id,product_id,quantity FROM order_lines WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(ids));
 }
 
-function versionsFor(store: Store, table: 'customers' | 'orders' | 'products', ids: readonly number[]) {
+export function versionsFor(store: Store, table: 'customers' | 'orders' | 'products', ids: readonly number[]) {
   const version = rows.orders.pick({ id: true, version: true });
   if (!ids.length) return [];
   const idsJson = JSON.stringify(ids);
@@ -194,7 +192,7 @@ function snapshotFor(table: Parameters<typeof versionsFor>[1]) {
   return (store: Store, id: number) => [table, id, versionsFor(store, table, [id])[0]?.version, store.archived(table, id)] as const;
 }
 
-const referenceSnapshots = {
+export const referenceSnapshots = {
   customer: snapshotFor('customers'),
   product: snapshotFor('products'),
   order: snapshotFor('orders'),
@@ -206,14 +204,12 @@ const deletionIds = (graph: Pick<DeletionGraph, 'ids'>) => ({
   get lines() { return graph.ids('order_lines'); },
   get products() { return graph.ids('products'); },
 });
-const deletedSiteIds = (graph: Pick<DeletionGraph, 'ids'>) => graph.ids('customer_sites');
-const orderNumberForDeletion = (graph: Pick<DeletionGraph, 'byId'>, id: SQLOutputValue) =>
+export const deletedSiteIds = (graph: Pick<DeletionGraph, 'ids'>) => graph.ids('customer_sites');
+export const orderNumberForDeletion = (graph: Pick<DeletionGraph, 'byId'>, id: SQLOutputValue) =>
   graph.byId('orders').get(id)?.number;
 
 /** 几家共用的只读窗口（插座 sockets/sales-reads.ts） */
 export const salesReads: SalesReads = {
-  records: sales, trackOrders, ordersBetween, customerNames, customerOptions, orderCustomers, filterOrders, periodOrders, openOrderCounts, todayOrderIds, orderIdsFor,
-  duplicateOrderCandidates, ordersWithPurchaseOrder, historyCustomerIds, customerPatchInput, orderNumbers, orderIdsByStoredNames,
-  productOwners, productIdsForCustomer, orderedProductIds, orderLinesByIds, versionsFor, namedVersions, numberedVersions,
-  referenceSnapshots, deletionIds, deletedSiteIds, orderNumberForDeletion, lineShippingProgress, fulfillmentSummary,
+  records: sales, trackOrders, ordersBetween, customerNames, customerOptions, orderCustomers, orderIdsFor, orderNumbers,
+  productOwners, productIdsForCustomer, namedVersions, numberedVersions, deletionIds, fulfillmentSummary,
 };

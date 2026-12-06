@@ -7,7 +7,7 @@ import type { DeletionGraph, DeletionRow } from '../../core/server/index.js';
 import { count, exists, many, one, parseStoredJson, registerRecordKinds, registerReset, registerTableDeletion, deletionOps } from '../../core/server/index.js';
 import { lifecycleRegistry } from '../../lifecycle/server/index.js';
 import { operationsForFlow } from '../../operations/server/index.js';
-import { salesReads } from '../../sales/server/index.js';
+import { salesReads, salesForFlow } from '../../sales/server/index.js';
 import { flowEntity, type FlowDocument, type FlowKind, flowKinds, flowStatus } from '../shared/index.js';
 import { flowDocumentSchema } from './documents/document-schema.js';
 import type { RecordEntity } from '../../operations/shared/index.js';
@@ -253,7 +253,7 @@ registerTableDeletion({
       phase: 'cascade',
       order: 20,
       run(g) {
-        const sites = salesReads.deletedSiteIds(g);
+        const sites = salesForFlow.deletedSiteIds(g);
         if (!sites.size) return false;
         let progress = false;
         for (const ref of g.rows('flow_refs')) {

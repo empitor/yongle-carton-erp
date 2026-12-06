@@ -8,7 +8,7 @@ import { errorMessage } from '../../core/shared/index.js';
 import { correctionFixture, ofKind, orderedPurchase, saveDoc } from '../../../tests/support/receive-fixture.js';
 import { documentCorrections } from '../server/index.js';
 import { AppError, type Actor } from '../../core/server/index.js';
-import { operationsReads } from '../../operations/server/index.js';
+import { operationsForFlow } from '../../operations/server/index.js';
 import { assignPurchaseToBatch, movementRows, revisionRows } from '../../operations/tests/stock-changes-fixture.js';
 import type { arrivalCorrectionPreviewSchema } from '../shared/flow-correction.js';
 import type { z } from 'zod';
@@ -174,7 +174,7 @@ test('本机管理员删一行、换挂同一订货单里的采购明细：撤�
     const second = correct(replacement, [{ index: 0, quantity: '5', purchaseLineId: l0.id }], admin);
     assert.deepEqual(received(), ['5', '0']);
     assert.deepEqual(
-      operationsReads.purchaseLineReceived(f.store.db).map((r) => Number(r.received_units)),
+      operationsForFlow.purchaseLineReceived(f.store.db).map((r) => Number(r.received_units)),
       [5000, 0],
       '已到货缓存按有效单据重算',
     );

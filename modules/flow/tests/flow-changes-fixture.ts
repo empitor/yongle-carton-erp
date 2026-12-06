@@ -8,7 +8,7 @@ import { deletionOps, many, nextAutoId, one } from '../../core/server/index.js';
 import '../server/index.js';
 import { flowColumns, flowDocumentContent, syncTaskProgress, writeFlowDocument } from '../server/documents/document-store.js';
 /**
- * 只有服务端用、不在出口的几样（别的模块经插座 flowReads 的 financeContract 拿）：别的模块的测试按它们核对单据内容、
+ * 只有服务端用、不在出口的几样（别的模块经插座 flowForFinanceFacts 的 financeContract 拿）：别的模块的测试按它们核对单据内容、
  * 按视图改好的单据取回内容、算财务来源指纹和逐行理论金额
  */
 export { flowDocumentOfView, flowDocumentSchema } from '../server/documents/document-schema.js';

@@ -1,6 +1,6 @@
 import { salesReads } from '../../sales/server/index.js';
 import { AppError, type Store } from '../../core/server/index.js';
-import { flowReads } from '../../flow/server/index.js';
+import { flowForImport } from '../../flow/server/index.js';
 import type { ImportMapping } from '../shared/index.js';
 
 /**
@@ -33,13 +33,13 @@ export function validateMapping(store: Store, m: ImportMapping) {
 
 /** 按编号批量取到货单（含归档）的单号与状态，只取列表要用的列（单据流转的 arrivalHeads）。 */
 function arrivalDocuments(store: Store, ids: unknown[]) {
-  return flowReads.arrivalHeads(store, [...new Set(ids.filter((id): id is number => typeof id === 'number'))]);
+  return flowForImport.arrivalHeads(store, [...new Set(ids.filter((id): id is number => typeof id === 'number'))]);
 }
 
 export function arrivalLinks(store: Store, abort: (sourceId: string) => void): ArrivalLinks {
   return {
     exists: (ids) => new Set(arrivalDocuments(store, ids).keys()),
-    locked: (id) => flowReads.arrivalHeads(store, [id]).get(id)?.locked ?? false,
+    locked: (id) => flowForImport.arrivalHeads(store, [id]).get(id)?.locked ?? false,
     abort,
   };
 }
@@ -57,7 +57,7 @@ export function withArrivalStatus<T extends { arrivalDocId?: number | null; arri
   const sourceIds = files
     .map((f) => f.arrivalSourceId)
     .filter((id): id is string => typeof id === 'string');
-  const sources = flowReads.arrivalSourceStates(store, [...new Set(sourceIds)]);
+  const sources = flowForImport.arrivalSourceStates(store, [...new Set(sourceIds)]);
   return files.map((file) => {
     const source = file.arrivalSourceId ? sources.get(file.arrivalSourceId) : undefined,
       document = file.arrivalDocId ? documents.get(file.arrivalDocId) : undefined;

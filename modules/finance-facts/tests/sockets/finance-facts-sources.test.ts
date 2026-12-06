@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { StoredDataError, registries } from '../../../core/server/index.js';
 import { financeFacts } from '../../server/index.js';
 import { z } from 'zod';
-import { flowReads } from '../../../flow/server/index.js';
+import { flowForFinanceFacts } from '../../../flow/server/index.js';
 import { businessChanges } from '../../../../tests/support/business-changes-fixture.js';
 import { clerk, flowFixture } from '../../../../tests/support/flow-fixture.js';
 import { applyCorrection, previewCorrection } from '../../../../tests/support/receive-fixture.js';
@@ -85,7 +85,7 @@ test('按批读原文：一次读出单号和内容，解析成财务口径；�
   assert.equal(shipped.number, w.f.flow.get(w.shipped).number);
   const { kind: _kind, ...content } = z.record(z.string(), z.unknown()).parse(JSON.parse(shipped.text));
   const read = financeFacts.sources.read(shipped);
-  const contract = flowReads.financeContract;
+  const contract = flowForFinanceFacts.financeContract;
   assert.deepEqual(read.counted, contract.fingerprint('delivery', content), '指纹算的是约定里归“算”的栏目，财务口径的名字');
   assert.deepEqual(read.doc, contract.toFinanceSource('delivery', contract.documentSchema('delivery').parse(content)));
   assert.equal(read.doc.customerId, w.f.customer.id);

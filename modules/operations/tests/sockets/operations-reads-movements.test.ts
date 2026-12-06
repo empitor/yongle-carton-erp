@@ -1,11 +1,11 @@
-// 插座 operationsReads 的验收测试：流水和结余、盘点、送货出库、按来源读这一组（插座在 modules/operations/server/sockets/operations-reads.ts）。
-// 只经出口拿插座值；真实单据服务到货、领料完工、送货、撤销到货、盘点（虚构数据、内存库）。
+// 插座 operationsReads 的验收测试：流水和结余、盘点、送货出库这一组（插座在 modules/operations/server/sockets/operations-reads.ts）。
+// 只经出口拿插座值；真实单据服务到货、领料完工、送货、撤销到货、盘点（虚构数据、内存库），按来源找流水经 operationsForFlow。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { registries } from '../../../core/server/index.js';
-import { operationsReads as reads } from '../../server/index.js';
+import { operationsForFlow, operationsReads as reads } from '../../server/index.js';
 import { businessFixture } from '../../../../tests/support/flow-fixture.js';
 import { businessChanges } from '../../../../tests/support/business-changes-fixture.js';
 import { must } from '../../../../tests/support/read-result.js';
@@ -31,18 +31,9 @@ function world() {
   move('out', '2', '虚构领用');
   const counted = move('adjust', '80', '虚构盘点');
   const db = f.store.db;
-  const of = (kind: string, id: number) => reads.sourceMovements(db, { kinds: [kind], ids: [String(id)] });
+  const of = (kind: string, id: number) => operationsForFlow.sourceMovements(db, { kinds: [kind], ids: [String(id)] });
   return { f, db, arrived, made, sent, undone, counted, of };
 }
-
-test('按来源读流水、按库存品合计；最近的出库备注', () => {
-  const w = world();
-  const arrivals = w.of('flow_arrival', w.arrived.id);
-  assert.deepEqual(arrivals.map((m) => [m.item_id, m.delta_units, m.action]), [[w.f.raw.id, 100000, arrivals[0].action]]);
-  assert.deepEqual(reads.sourceMovements(w.db, { kinds: [], ids: [String(w.arrived.id)] }), []);
-  assert.deepEqual([...reads.sourceTotals(w.db, 'flow_production', String(w.made.id))], [[w.f.raw.id, -10000], [w.f.finished.id, 20000]]);
-  assert.deepEqual(reads.recentOutboundNotes(w.db, w.f.raw.id).slice(0, 2), ['虚构盘点', '虚构领用'], '盘亏也是出库，新的在前');
-});
 
 test('流水按日期段或某日以前读，截止点以后登记的不算；结余两种问法', () => {
   const w = world();

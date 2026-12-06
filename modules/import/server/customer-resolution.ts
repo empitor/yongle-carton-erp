@@ -1,4 +1,4 @@
-import { salesReads } from '../../sales/server/index.js';
+import { salesReads, salesForImport } from '../../sales/server/index.js';
 import type { Store } from '../../core/server/index.js';
 import { resolveCustomerCandidates } from '../shared/index.js';
 
@@ -11,7 +11,7 @@ export function resolveImportCustomer(store: Store, name: string, confirmedCusto
   return resolveCustomerCandidates(
     salesReads.records(store).customers(true).map((c) => ({ ...c, archived: archived.has(c.id) })),
     name,
-    salesReads.historyCustomerIds(store, name),
+    salesForImport.historyCustomerIds(store, name),
     confirmedCustomerIds,
   );
 }

@@ -1,13 +1,13 @@
-// 插座 flowReads 的验收测试：单据和财务之间的约定 financeContract 这一组（插座在 modules/flow/server/sockets/flow-reads.ts）。
+// 插座 flowForFinanceFacts 的验收测试：单据和财务之间的约定 financeContract 这一组（插座在 modules/flow/server/sockets/flow-for-finance-facts.ts）。
 // 只经出口拿插座值；真实单据服务到货、送货（虚构数据、内存库）。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isRecord } from '../../../core/shared/index.js';
-import { flowReads } from '../../server/index.js';
+import { flowForFinanceFacts } from '../../server/index.js';
 import { businessFixture } from '../../../../tests/support/flow-fixture.js';
 import { must } from '../../../../tests/support/read-result.js';
 
-const contract = flowReads.financeContract;
+const contract = flowForFinanceFacts.financeContract;
 
 /** 纸板到货 100 张，完工 20 只后送 5 只（都已生效），读出库里存的原文 */
 function stored() {
@@ -18,7 +18,7 @@ function stored() {
     customerId: f.customer.id,
     lines: [{ orderId: f.order.id, orderLineId: f.order.lines[0].id, stockId: f.finished.id, quantity: '5' }],
   });
-  const texts = flowReads.documentTexts(
+  const texts = flowForFinanceFacts.documentTexts(
     f.store.db, [{ kind: 'arrival', id: String(arrived.id) }, { kind: 'delivery', id: String(sent.id) }], ['confirmed'],
   );
   const raw = (kind: string) => {
