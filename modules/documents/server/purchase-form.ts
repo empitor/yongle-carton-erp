@@ -1,6 +1,6 @@
 import type { Store } from '../../core/server/index.js';
 import { AppError } from '../../core/server/index.js';
-import { operationsForDocuments } from '../../operations/server/index.js';
+import { operationsForDocuments } from './operations-window.js';
 import { batchRows, formatStockSize, priceText, operationsSharedForDocuments, sumMoney, type OrderBatchView, type PurchaseView, type ScheduleEntry, UNPRICED_TEXT } from '../../operations/shared/index.js';
 import '../../sales/shared/index.js';
 import { fieldRegistry, displayAmount, quantityString, today } from '../../core/shared/index.js';

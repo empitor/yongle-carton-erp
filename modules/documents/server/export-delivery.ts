@@ -1,7 +1,7 @@
 import type { Store } from '../../core/server/index.js';
 import type { Actor } from '../../core/server/index.js';
-import { flowForDocuments } from '../../flow/server/index.js';
-import { operationsForDocuments } from '../../operations/server/index.js';
+import { flowForDocuments } from './flow-window.js';
+import { operationsForDocuments } from './operations-window.js';
 import { today } from '../../core/shared/index.js';
 import type { DocumentExport } from '../shared/index.js';
 // 导出文件交付完成后改业务状态：送货单出库（变送货中），订货单的采购单标已订货、建订货批次。在交付完成的事务里调用（service.ts 的 complete）。

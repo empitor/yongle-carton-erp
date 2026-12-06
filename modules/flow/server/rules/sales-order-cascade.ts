@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { FlowDocView } from '../../shared/index.js';
 import type { Order, TrackedOrder } from '../../../sales/shared/index.js';
 import { exists, requireLocalAdministrator, type Actor, type Store } from '../../../core/server/index.js';
-import { lifecycleForFlow } from '../../../lifecycle/server/index.js';
+import { lifecycleForFlow } from './lifecycle-window.js';
 import { detachTasks, moveDeliveries, orderDeliveries, retainDeliveryLines, tasksToDetach } from './order-edit-cascade.js';
 import { FlowService } from './service.js';
 

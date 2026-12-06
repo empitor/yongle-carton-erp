@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
-import { Segmented, stepper, col, mon, type Col } from '../../../core/web/index';
+import { Segmented, stepper, type Col } from '../../../core/web/index';
 import { MatchingSection, TaxSection } from './InvoiceSections';
 import InvoicePanel from './InvoicePanel';
 import { invoiceStateName } from './shared';
 import { listInvoices, saveInvoice } from './cash-api';
 import { today, fieldRegistry } from '../../../core/shared/index';
 import { PeriodInput, type HeadFn } from '../layout';
-import { FinList } from '../table';
+import { FinList, col, mon } from '../table';
 import { FormDialog } from '../FormDialog';
 import { useFinPerms, exportHref, type FinData } from '../fin-api';
 import { usePeriod } from '../page-state';

@@ -1,6 +1,6 @@
 import { rows } from '../../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import { errorMessage, quantityUnits } from '../../../core/shared/index.js';
 import { one } from '../../../core/server/index.js';
 import { financeError } from '../base/core.js';

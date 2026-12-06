@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { purchaseReturnStatuses } from '../../flow/shared/index.js';
-import { flowForFinanceFacts } from '../../flow/server/index.js';
-import { operationsForFinanceFacts } from '../../operations/server/index.js';
+import { flowForFinanceFacts } from './flow-window.js';
+import { operationsForFinanceFacts } from './operations-window.js';
 
 const returnStatuses = {
   confirmed: 'confirmed',

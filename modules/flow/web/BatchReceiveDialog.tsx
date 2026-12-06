@@ -6,9 +6,9 @@ import { EditorFooter, FormField, FormMessage, FormSection } from '../../core/we
 import { Hint, Section, StatusChip } from '../../core/web/index';
 import { quantityString } from '../../core/shared/index';
 import { today } from '../../core/shared/index';
-import { sumByUnit } from '../../core/web/index';
+import { sumByUnit } from './quantity-sum';
 import { emit } from '../../core/web/index';
-import { operationsWebForFlow } from '../../operations/web/index';
+import { operationsWebForFlow } from './operations-window.js';
 import type { OrderBatchView } from '../../operations/shared/index.js';
 import type { FlowPages } from './sockets/flow-pages';
 

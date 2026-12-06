@@ -1,16 +1,8 @@
 // 只管：把各处的工具定义按固定顺序拼成工具目录。顺序决定注册表视图和系统提示词里工具的先后，新工具加在末尾。
 // 业务模块的工具经各自出口的插座值（<模块>ForAssistant）拿来，助手自己的在 tools/ 等处。
-import { adminForAssistant } from '../../admin/server/index.js';
-import { financeForAssistant } from '../../finance/server/index.js';
-import { flowForAssistant } from '../../flow/server/index.js';
-import { importForAssistant } from '../../import/server/index.js';
-import { operationsForAssistant } from '../../operations/server/index.js';
-import { overviewForAssistant } from '../../overview/server/index.js';
-import { systemForAssistant } from '../../system/server/index.js';
+import { adminForAssistant } from './admin-window.js';
+import { financeForAssistant, flowForAssistant, importForAssistant, operationsForAssistant, overviewForAssistant, salesForAssistant, inboxForAssistant, systemForAssistant, documentsForAssistant } from './modules-window.js';
 import { promptTools } from './prompt-edit.js';
-import { salesForAssistant } from '../../sales/server/index.js';
-import { inboxForAssistant } from '../../inbox/server/index.js';
-import { documentsForAssistant } from '../../documents/server/index.js';
 import { uiOpenTools } from './tools/ui-open.js';
 import { pageToolDefinitions } from './tools/page.js';
 import { sessionTools } from './tools/session.js';

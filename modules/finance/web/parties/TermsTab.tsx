@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { fieldRegistry } from '../../../core/shared/index';
-import { DetailPanel, ActionBar, Facts, Section, yuan, stepper, col, type Col } from '../../../core/web/index';
+import { DetailPanel, ActionBar, Facts, Section, yuan, stepper, type Col } from '../../../core/web/index';
 import TermsDialog from './TermsDialog';
 import DepositsSection from './DepositsSection';
 import InterestSection from './InterestSection';
 import { describeTerm, partyKindOf, type Kind } from './shared';
-import { FinList } from '../table';
+import { FinList, col } from '../table';
 import { FinSection, type HeadFn } from '../layout';
 import { useFinPerms, type FinData } from '../fin-api';
 import { listPartyTerms } from './parties-api';

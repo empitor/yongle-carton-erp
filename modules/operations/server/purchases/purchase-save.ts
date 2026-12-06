@@ -1,4 +1,4 @@
-import { salesForOperations } from '../../../sales/server/index.js';
+import { salesForOperations } from '../ledger/sales-window.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { RAW_UNIT, rawUnit, quantityUnits, quantityString } from '../../../core/shared/index.js';

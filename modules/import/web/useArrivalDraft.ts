@@ -3,7 +3,7 @@ import { canEditBusiness, emit, listen, useAuthState } from '../../core/web/inde
 import { flowSharedForImport, type FlowDocView } from '../../flow/shared/index.js';
 import { errorMessage } from '../../core/shared/index';
 import type { ArrivalSource, ImportWorkspaceView as Workspace } from '../shared/index';
-import { flowWebForImport } from '../../flow/web/index';
+import { flowWebForImport } from './flow-window.js';
 import {
   arrivalDoc,
   arrivalEditable,

@@ -1,6 +1,6 @@
 import { rows } from '../../schema/rows.js';
 import { AppError, many, one, parseStoredJson, type Store } from '../../../core/server/index.js';
-import { salesForOperations } from '../../../sales/server/index.js';
+import { salesForOperations } from '../ledger/sales-window.js';
 import { quantityString, quantityUnits } from '../../../core/shared/index.js';
 import { movementSource, type StockBatchesResponse, type StockBatchView } from '../../shared/index.js';
 import { isFlowMovementSource } from './flow-source.js';

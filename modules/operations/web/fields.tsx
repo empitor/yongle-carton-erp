@@ -1,4 +1,4 @@
-import { salesParts } from '../../sales/web/index';
+import { salesParts } from './sales-window.js';
 import { FormField } from '../../core/web/index';
 import { normalizeDimensionUnit, type DimensionUnit, salesDimensions } from '../../sales/shared/index.js';
 import { operationsSharedForFlow, sumMoney } from '../shared/index.js';

@@ -10,7 +10,7 @@
  * 税率口径 fin_party_terms.tax_mode）放在
  * modules/finance/shared/finance.ts，前后端共用。
  */
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from './facts-window.js';
 
 // 写接口正文也要认的几组定义在 modules/finance/shared/finance.ts，这里转出，清单照旧全在这一份
 export {

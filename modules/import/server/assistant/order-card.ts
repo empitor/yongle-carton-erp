@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AppError, failureMessage, requirePermission } from '../../../core/server/index.js';
 import { fieldRegistry, FINISHED_UNIT, linePriceExact, pageHref, plainPrice } from '../../../core/shared/index.js';
-import { salesForImport } from '../../../sales/server/index.js';
+import { salesForImport } from '../sales-window.js';
 import { salesTaxRead } from '../../../sales/shared/index.js';
 import type { ImportPreview } from '../../shared/index.js';
 import type { OrderCall, OrderDeps } from './context.js';

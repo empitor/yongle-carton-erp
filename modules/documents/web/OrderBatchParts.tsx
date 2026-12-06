@@ -1,7 +1,7 @@
 import type { DocumentFormat, DocumentTemplate } from '../shared/index';
 import { Hint, MenuItem, MoreMenu, Section } from '../../core/web/index';
 import { FormatSelect, TemplateSelect } from './ExportDialog';
-import { operationsWebForDocuments } from '../../operations/web/index';
+import { operationsWebForDocuments } from './operations-window.js';
 
 /** 导出前按几张采购单排的订货单草稿，和窗口里每行正在填的到货安排（形状从采购库存的插座取） */
 export type OrderBatchDraft = Awaited<ReturnType<(typeof operationsWebForDocuments)['draftOrderBatch']>>;

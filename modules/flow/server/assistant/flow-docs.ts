@@ -2,13 +2,13 @@
 // 只读工具和确认后的执行。生成方案在 flow-doc-plans.ts；改数量的更正在 corrections.ts。
 import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../documents/sales-window.js';
 import { dailyQuerySchema } from '../../shared/index.js';
 import { assistantProductionCompletionSchema } from './completion-schema.js';
 import { WarehouseDaily } from '../daily.js';
 import { ProductionCompletion } from '../production/batch-completion.js';
 import { updateDocumentInfo } from '../correction/document-info.js';
-import { type ToolContext, flowOf, planTool, readTool } from './context.js';
+import { flowOf, planTool, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
 import {
   buildCancel,
@@ -28,6 +28,7 @@ import { toolKit } from '../../../core/server/index.js';
 import { finishedStockOfProduct, stockReads } from '../documents/stock-window.js';
 const { fail, idAndInput, planInput, positive } = toolKit;
 type ToolPlan = toolKit.ToolPlan;
+type ToolContext = toolKit.ToolContext;
 
 /** 成品批次：库存品和产品二选一 */
 const PICK_ONE_STOCK = '传成品库存品stockId或产品productId其中一个';

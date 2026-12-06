@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { quantityUnits } from '../../../core/shared/index.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import { financeError } from '../base/core.js';
 import { proportion } from '../base/amounts.js';
 import { spreadAdjustment, type InvoiceAdjustments } from './costing-invoice-adjust.js';

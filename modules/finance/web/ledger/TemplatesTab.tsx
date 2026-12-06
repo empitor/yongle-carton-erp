@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { FormMessage, DetailPanel, Facts, FormSection, ActionBar, Section, stepper, FormField, DataTable, col } from '../../../core/web/index';
+import { FormMessage, DetailPanel, Facts, FormSection, ActionBar, Section, stepper, FormField, DataTable } from '../../../core/web/index';
 import { templatePartyAccounts, templateTitles } from '../../shared/index';
 import { templateFieldTitles } from './template-field-titles';
 import { AccountInput } from '../fields';
 import { EditorShell, useAccountNames } from '../editor';
 import { FinSection, type HeadFn } from '../layout';
-import { FIN_TABLE } from '../table';
+import { FIN_TABLE, col } from '../table';
 import { useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { saveTemplate } from './ledger-api';
 

@@ -4,7 +4,7 @@
 // 不算写入的流程类工具在 workflow-direct.ts；流程类工具两边都没登记、登记了定义上却没有对应的执行，
 // modules/assistant/tests/assistant-boundaries.test.ts 会拦。
 import type { toolKit } from '../../../core/server/index.js';
-import { importForAssistant } from '../../../import/server/index.js';
+import { importForAssistant } from '../modules-window.js';
 import { field } from './result-fields.js';
 import { taskIdOf } from './workflow-args.js';
 

@@ -1,6 +1,6 @@
 import { fieldTitle, fieldRegistry } from '../../core/shared/index.js';
 import { Fragment, useState, useEffect, useRef, type ReactNode } from 'react';
-import { salesParts } from '../../sales/web/index';
+import { salesParts } from './sales-window.js';
 import {
   fieldLabels,
   headerFields,

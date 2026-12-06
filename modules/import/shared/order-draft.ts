@@ -2,7 +2,6 @@ import { fieldRegistry } from '../../core/shared/index.js';
 import { z } from 'zod';
 import type { ImportMapping, MappingInvalidations } from './import-mapping.js';
 import { aiQueueStates, type PromptPresetUsage } from '../../ai/shared/index.js';
-import { salesSharedForImport } from '../../sales/shared/index.js';
 
 /** 原件的格式（按扩展名和文件头认出来的）；本机不解析文件内容 */
 export type ParsedFile = {
@@ -79,7 +78,7 @@ export const fieldLabels: Record<HeaderField | LineField, string> = {
   quantity: fieldRegistry.label('quantity'),
   unit: fieldRegistry.label('unit'),
   // 照原件抄，原件可能是外币（旁边有币种栏），不写“元”，免得模型先换算、人也看错
-  unitPrice: salesSharedForImport.unitLabel(fieldRegistry.label('unitPrice'), '原币'),
+  unitPrice: fieldRegistry.unitLabel(fieldRegistry.label('unitPrice'), '原币'),
   statedAmount: '原文行金额',
 };
 /** 识别结果一格最多多少字（识别表交回、改格子都按它截或拦） */

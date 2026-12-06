@@ -1,4 +1,4 @@
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../documents/sales-window.js';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { canEnterSuperMode, requireSuperModeFor } from '../../../core/server/index.js';
 import { quantityUnits, quantityString } from '../../../core/shared/index.js';

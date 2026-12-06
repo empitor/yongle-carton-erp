@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { operationsForFinanceFacts } from '../../operations/server/index.js';
-import { salesForFinanceFacts } from '../../sales/server/index.js';
+import { operationsForFinanceFacts } from './operations-window.js';
+import { salesForFinanceFacts } from './sales-window.js';
 import type { PartyKind } from './sockets/finance-facts.js';
 
 /** 编号类型保留原样，归档的单位也能查到名称。 */

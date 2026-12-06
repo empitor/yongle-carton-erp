@@ -2,7 +2,7 @@ import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
 import type { Store } from '../../../core/server/index.js';
 import { many, one, storedData } from '../../../core/server/index.js';
-import { salesForOperations } from '../../../sales/server/index.js';
+import { salesForOperations } from './sales-window.js';
 import { operationsSharedForFlow, purchaseBusinessStatuses, sumMoney } from '../../shared/index.js';
 import type { PurchaseRowView } from '../../shared/index.js';
 import type { purchaseLineViewSchema } from '../../shared/operations-views.js';

@@ -1,7 +1,7 @@
 import type { Store } from '../../core/server/index.js';
-import { flowForOverview } from '../../flow/server/index.js';
+import { flowForOverview } from './flow-window.js';
 import { flowEntity, type FlowDocView } from '../../flow/shared/index.js';
-import { operationsForOverview } from '../../operations/server/index.js';
+import { operationsForOverview } from './operations-window.js';
 import type { PurchaseView, StockItemView } from '../../operations/shared/index.js';
 import type { TrackedOrder } from '../../sales/shared/index.js';
 

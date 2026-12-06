@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { AppError, openEventStream, watchDisconnect } from '../../core/server/index.js';
-import { aiForImport } from '../../ai/server/index.js';
+import { aiForImport } from './ai-window.js';
 import { AI_HTTP_TIMEOUT_MS, type AiProgress } from '../../ai/shared/index.js';
 
 /**

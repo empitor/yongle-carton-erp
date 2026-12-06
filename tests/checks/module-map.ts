@@ -203,7 +203,8 @@ export const moduleChecks: { file: string; blocks: string }[] = [
   { file: 'tests/checks/module-sockets-names.test.ts', blocks: '前端插座值的名字看得出给谁用（`<提供方>WebFor<使用方>`、几家共用的 `Parts`、`CatalogReads`，按需加载入口的 `PagesFor`），插槽形状文件只在本模块 `web/sockets/<模块>-slots.ts`' },
   { file: 'tests/checks/module-sockets-wide.test.ts', blocks: '插座不露出整个服务：插座文件里没有 `InstanceType`、整个模块、共用层的类，插座值标注时填的类型参数不落到实现里的类、实现里的值、整个模块（给装配的不查）' },
   { file: 'tests/checks/module-sockets-wide-bypass.test.ts', blocks: '插座露出整个服务的绕法：typeof 局部插座值、换名转出给装配的、共用层的值和函数落到类、类型参数作用范围以外的同名都报；业务模块 `shared/` 里不写类；给装配的插座值（`…ForApp`）业务模块源码不引' },
-  { file: 'tests/checks/module-shared-sides.test.ts', blocks: '共用层放什么：各模块 `shared/` 出口里只有服务端或只有前端用的名字（算上经共用层转用的），基础共用层里基础以外只有一家在用的名字（全站标准登记在 `coreStandards`），都带基线只许变小' },
+  { file: 'tests/checks/module-socket-windows.test.ts', blocks: '插座值收口：别家插座值（服务端、前端各算）只许在登记的窗口或例外文件里引（`tests/checks/module-socket-windows.ts` 的 `socketWindows`），别的文件从窗口取；只认 import { 名字 } 和按需加载入口，每处引用对放行名单：窗口只许六种写法、交出收窄的值（Pick 字面量键、类型字面量）且交出的成员本模块同侧有人用，例外只许直接调登记的成员链；从窗口拿的带成员路径的值不许整个传；登记的窗口和例外会过期' },
+  { file: 'tests/checks/module-shared-sides.test.ts', blocks: '共用层放什么：各模块 `shared/` 出口里只有服务端或只有前端用的名字（算上经共用层转用的），基础三个出口里基础以外只有一家在用的名字和合成件成员（合成件一律按成员算；全站标准按成员登记在 `coreStandards`）、业务模块里认不出的基础名字写法（转出、换名或存进别处再转、合成件整个用和下标取，放行名单见 `tests/checks/module-core-forms.ts` 开头；认不出的不算用量），都带基线只许变小' },
   { file: 'tests/checks/module-registries.test.ts', blocks: '下层留的登记口子全部登记在清单、定义和写法核对清楚、没人用或过期报错，自动生成进 `docs/生成/模块表.md`' },
   { file: 'tests/checks/module-baseline.test.ts', blocks: '基线工具自己：新出现的、修好没改小的都报，更新只改小，已有的基线缺了不重建' },
 ];

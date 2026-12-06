@@ -1,6 +1,6 @@
 import { rows } from '../../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
-import { salesForOperations } from '../../../sales/server/index.js';
+import { salesForOperations } from './sales-window.js';
 import { salesDeletion } from '../../../sales/shared/index.js';
 import type { stockKind } from '../../shared/index.js';
 import { z } from 'zod';

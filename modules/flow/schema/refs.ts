@@ -2,7 +2,7 @@ import { rows } from './rows.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { many, one, registries } from '../../core/server/index.js';
-import { salesRegistry } from '../../sales/server/index.js';
+import { salesRegistry } from './sales-registry-window.js';
 import { salesSchemaReferences } from '../../sales/schema/index.js';
 import { operationsSchemaReferences } from '../../operations/schema/index.js';
 

@@ -5,8 +5,8 @@ import { specLine } from '../../operations/shared/index.js';
 import { pageHref } from '../../core/shared/index';
 import type { FlowKind } from '../../flow/shared/index.js';
 import { StatusChip } from '../../core/web/index';
-import { flowWebForOverview } from '../../flow/web/index';
-import { operationsWebForOverview } from '../../operations/web/index';
+import { flowWebForOverview } from './flow-window.js';
+import { operationsWebForOverview } from './operations-window.js';
 import type { RelatedOf } from './sockets/overview-web-for-app';
 
 /**

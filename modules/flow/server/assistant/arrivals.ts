@@ -9,12 +9,13 @@ import { purchaseReturnSchema, returnReversalSchema } from '../../shared/index.j
 import { arrivalQuerySchema } from '../rules/arrivals.js';
 import { purchaseReturnStatusNames } from '../../shared/labels.js';
 import { PurchaseReturns } from '../arrival/returns.js';
-import { type ToolContext, flowOf, planTool, readTool } from './context.js';
+import { flowOf, planTool, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
 import { rehearse } from '../../../core/server/index.js';
 import { toolKit } from '../../../core/server/index.js';
 const { idAndInput, uuid, positive } = toolKit;
 type ToolPlan = toolKit.ToolPlan;
+type ToolContext = toolKit.ToolContext;
 
 /** 撤销退货：原因的写法和页面撤销退货同一份（returnReversalSchema） */
 const reversalSchema = z.strictObject({

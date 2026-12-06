@@ -1,4 +1,4 @@
-import { salesForImport } from '../../sales/server/index.js';
+import { salesForImport } from './sales-window.js';
 import type { Store } from '../../core/server/index.js';
 import type { ImportWorkspaceView } from '../shared/index.js';
 import { productCandidatesForLine } from '../shared/index.js';

@@ -25,9 +25,9 @@ import { test } from 'node:test';
 import { z } from 'zod';
 import { upgradeSchema, upgradeSteps, type UpgradeStep } from '../schema/index.js';
 import { openVersionedSqlite, type VersionedSqliteSpec } from '../server/index.js';
-import { customerSchema, orderTaxModes } from '../../sales/shared/index.js';
+import { customerSchema } from '../../sales/shared/index.js';
 import { salesForFlow } from '../../sales/server/index.js';
-import { percentFromTaxRateBp, readTaxRate } from '../shared/index.js';
+import { percentFromTaxRateBp, readTaxRate, taxModes } from '../shared/index.js';
 import { looseKey } from '../server/http/name-keys.js';
 import { legacyTaxMode } from '../../finance/shared/index.js';
 import { rowsOf, versions } from '../../../tests/support/schema-fixture.js';
@@ -157,7 +157,7 @@ function runSample(steps: readonly UpgradeStep[], version: number, sample: Sampl
 /** 程序怎么认含税口径：去掉首尾空白（录入的 taxModeSchema 先 trim）后是三项之一就是它，旧写法“不含税”归“未税”，别的认不出 */
 function programTaxMode(mode: Cell) {
   const v = typeof mode === 'string' ? mode.trim() : '';
-  return v === legacyTaxMode.written ? legacyTaxMode.means : (orderTaxModes.find((m) => m === v) ?? null);
+  return v === legacyTaxMode.written ? legacyTaxMode.means : (taxModes.find((m) => m === v) ?? null);
 }
 const textCell = (cell: Cell) => {
   assert.ok(cell === null || typeof cell === 'string');

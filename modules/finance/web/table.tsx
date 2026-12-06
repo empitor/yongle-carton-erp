@@ -1,12 +1,21 @@
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, type ReactNode } from 'react';
 import { DataTable, FormMessage, Pagination, useResettingPage, loadingText, type Col } from '../../core/web/index';
 import { DEFAULT_PAGE_SIZE } from '../../core/shared/index';
 import { useFinLoad } from './fin-api';
 
-/* 财务各页带翻页的列表：自己按页读，表格用基础模块的 DataTable。 */
+/* 财务各页带翻页的列表：自己按页读，表格用基础模块的 DataTable；财务各表的列用 col、mon 两个简写。 */
 
 /** 一行的键（基础 DataTable 的 selected 取值） */
 type RowKey = NonNullable<Parameters<typeof DataTable>[0]['selected']>;
+/** 列没写行类型时的行：基础 Col 默认的那种（按列名取值） */
+type AnyRow = Parameters<NonNullable<Col['render']>>[0];
+
+export const col = <R = AnyRow,>(key: string, label: ReactNode, extra: Partial<Col<R>> = {}): Col<R> => ({
+  key,
+  label,
+  ...extra,
+});
+export const mon = <R = AnyRow,>(key: string, label: string): Col<R> => ({ key, label, money: true });
 
 /** 财务表格的类名：金额、数字列右对齐不换行（finance.css） */
 export const FIN_TABLE = 'fin-table';

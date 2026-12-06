@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { exists, one } from '../../../core/server/index.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import { financeActor } from '../base/core.js';
 import { readFinanceSettings } from '../base/settings.js';
 import { financeTemplate } from '../base/template.js';

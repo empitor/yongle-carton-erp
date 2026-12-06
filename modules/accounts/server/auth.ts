@@ -7,7 +7,7 @@ import { authRouter, type SessionActor, type TemporaryPassword } from './auth-ro
 import { accountRouter } from './account-router.js';
 import { accountRequestRouter } from './account-request-router.js';
 import {
-  AppError, Throttle, canEnterSuperMode, clientNetwork, count, exists,
+  AppError, Throttle, canEnterSuperMode, count, exists,
   forwardedClient, hasProxyHeaders, isSuperMode, localAdministratorActor, many, one,
   openVersionedSqlite, proxyIngress, requireSignedIn, requireSuperModeFor,
   type Actor, type Deployment, type RequestAuth,
@@ -16,6 +16,7 @@ import { accountLevel, accountPermissions, accountRows, permissionList } from '.
 import { sessionCookie } from './session-cookie.js';
 import { sessionKey, Sessions } from './sessions.js';
 import { hashMatches } from './password-hash.js';
+import { clientNetwork } from './client-network.js';
 import { HashQueue, ServerBusyError, signedInLane, type HashLane } from './hash-queue.js';
 import { PASSWORD_MAX_LENGTH } from '../shared/index.js';
 import { AUDIT_SOURCE, DAY_MS, HOUR_MS } from '../../core/shared/index.js';

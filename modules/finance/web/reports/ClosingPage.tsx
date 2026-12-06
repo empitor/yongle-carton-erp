@@ -1,9 +1,9 @@
-import { FormMessage, ListSummary, yuan, DataTable, col, mon, type Col } from '../../../core/web/index';
+import { FormMessage, ListSummary, yuan, DataTable, type Col } from '../../../core/web/index';
 import { fieldRegistry } from '../../../core/shared/index';
 import ClosingTab from './ClosingTab';
 import { Readiness, type TabProps } from './FormalReports';
 import { FinSection, PeriodInput, ExportLink } from '../layout';
-import { FIN_TABLE } from '../table';
+import { FIN_TABLE, col, mon } from '../table';
 import { Status } from '../status';
 import { exportHref, useFinRead, type FinData } from '../fin-api';
 import { reportOf } from './reports-api';

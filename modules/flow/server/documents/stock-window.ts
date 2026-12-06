@@ -4,7 +4,8 @@ import { operationsForFlow } from '../../../operations/server/index.js';
 /*
  * 库存窗口：单据流转用采购库存的服务端只经这个文件（插座 operationsForFlow），别的文件按用途从这里取。
  * 只露单据流转真在用的读写；启动时登记单据事实和连带的 operationsForFlow.registerFlow 只由 ../operations-hooks.ts 直接调。
- * 检查 tests/checks/module-narrow-refs.test.ts 守着：单据流转里只有这里和 operations-hooks.ts 引采购库存的服务端出口。
+ * 检查 tests/checks/module-socket-windows.test.ts 守着（窗口登记在 module-socket-windows.ts 的 socketWindows）：
+ * 单据流转里只有这里和 operations-hooks.ts 引采购库存的服务端出口。
  */
 
 type Stock = ReturnType<typeof operationsForFlow.stock>;

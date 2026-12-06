@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { operationsForFinanceFacts } from '../../operations/server/index.js';
+import { operationsForFinanceFacts } from './operations-window.js';
 import type { BalanceScope } from './sockets/finance-facts.js';
 import { sourceExclusion, stockIdentity } from './stock-movements.js';
 

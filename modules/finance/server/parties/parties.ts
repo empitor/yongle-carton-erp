@@ -8,7 +8,7 @@ import { dueDate, installments, partyTerms, readTermOptions, termsSnapshotText }
 import { badDebtBody, obligationBody, termsBody } from '../../shared/finance-bodies-parties.js';
 import { entry, id, pageQuery, readablePageQuery, row } from '../base/query.js';
 import { checkVersion, financeActor, financeAudit, financeError, financeWrite, requirePartyName } from '../base/core.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import { financeTemplate } from '../base/template.js';
 import { obligationKinds, partyKinds } from '../base/stored-values.js';
 import { isReversed } from '../base/reversal-pairs.js';

@@ -4,7 +4,8 @@
 // 没填密钥、网址不合规矩、接口报错时，AI 接入给的中文原因原样抛给模型。
 import { z } from 'zod';
 import { AppError, type Actor } from '../../../core/server/index.js';
-import { aiForAssistant, type AiSettings } from '../../../ai/server/index.js';
+import { type AiSettings } from '../../../ai/server/index.js';
+import { aiForAssistant } from '../ai-window.js';
 import { type ToolContext, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
 import type { toolKit } from '../../../core/server/index.js';

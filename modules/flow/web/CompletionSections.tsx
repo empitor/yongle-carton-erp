@@ -4,7 +4,7 @@ import { specLine } from '../../operations/shared/index.js';
 import { type CompletionPreview as CompletionPlan } from '../shared/index.js';
 import { Combobox, RowDelete } from '../../core/web/index';
 import { FormField, FormGroup, FormSection } from '../../core/web/index';
-import { sumByUnit } from '../../core/web/index';
+import { sumByUnit } from './quantity-sum';
 import type { CatalogLists } from './lookups-api';
 import { netQuantity as net } from './quantity';
 import type { CompletionRow, CompletionTask } from './CompletionTasks';

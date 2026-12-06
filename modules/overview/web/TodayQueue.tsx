@@ -8,12 +8,12 @@ import type { Order } from '../../sales/shared/index.js';
 import { yuan, notify, beijingTime, canEditBusiness, useAuthState, useAction, ConfirmDialog, Facts, emit, FormMessage, Loading, type AuthState } from '../../core/web/index';
 import { OverviewSlot } from './slots';
 import type { OverviewSlots } from './sockets/overview-slots';
-import { operationsWebForOverview } from '../../operations/web/index';
+import { operationsWebForOverview } from './operations-window.js';
 import TodaySide from './TodaySide';
 import TodayRow from './TodayRow';
 import { todayGroups, TODAY_SHOWN, type TodayRowData } from './today-groups';
-import { salesWebForOverview } from '../../sales/web/index';
-import { flowWebForOverview } from '../../flow/web/index';
+import { salesWebForOverview } from './sales-window.js';
+import { flowWebForOverview } from './flow-window.js';
 import { useTodayData } from './useTodayData';
 
 type TodayGroup = ReturnType<typeof todayGroups>[number];

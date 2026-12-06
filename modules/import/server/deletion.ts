@@ -3,7 +3,7 @@ import { rows } from '../schema/rows.js';
 import { count, many, parseStoredJson, registerRecordDeletion, registerReset, registerTableDeletion, deletionOps } from '../../core/server/index.js';
 import { receiptForMarking } from './import-receipt.js';
 import { salesDeletion } from '../../sales/shared/index.js';
-import { salesForImport } from '../../sales/server/index.js';
+import { salesForImport } from './sales-window.js';
 
 const receiptRow = rows.import_executions.pick({ id: true, document: true });
 

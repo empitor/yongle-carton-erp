@@ -14,7 +14,7 @@ import type { CostLink, Mark } from './costing-details.js';
 import type { manual, opening } from '../../shared/finance-bodies-reports.js';
 import { appliedKeys, invoiceAdjustments, spreadAdjustment, type InvoiceAdjustments } from './costing-invoice-adjust.js';
 import { isReturn, MonthCostBook, type CompletionOrigin, type Item, type ProductionJob, type ReversalOrigin } from './costing-month.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import type { StockMovement as Movement } from '../base/finance-facts-types.js';
 import { awaitingRed, awaitingReturnRed, lateMovements, originsOf } from './costing-origins.js';
 import { arrivalEvents, excludeArrivalMovements, unbookedVoidArrivals } from './costing-arrivals.js';

@@ -3,7 +3,7 @@
 import { isPageId, pageHref, pageIdOf, pageParams, type PageId } from '../../core/shared/index.js';
 import '../../ai/shared/index.js';
 import type { isFinancePage } from '../../finance/shared/index.js';
-import { adminForAssistant } from '../../admin/server/index.js';
+import { adminForAssistant } from './admin-window.js';
 import { assistantManagementHash, businessSettingsTab } from '../shared/assistant-navigation.js';
 
 /** 财务的页面（从财务的 isFinancePage 取，少一页编译不过） */

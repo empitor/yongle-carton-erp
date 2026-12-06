@@ -5,7 +5,7 @@ import { AppError, isLocalAdministrator, one } from '../../../core/server/index.
 import { type arrivalCorrectionViewSchema, type FlowDocument, type FlowDocView, type ReceiptEvent } from '../../shared/index.js';
 import { arrivalCorrectionPreviewSchema } from '../../shared/flow-correction.js';
 import { sumMoney, type PurchaseView, arrivalLineStatus } from '../../../operations/shared/index.js';
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../documents/sales-window.js';
 import { quantityString, quantityUnits } from '../../../core/shared/index.js';
 import { fail, type ArrivalLine, type CorrectionDetail, type FlowCheck, type FlowCommands } from '../documents/base.js';
 import { receiptEvents } from '../rules/receipt-events.js';

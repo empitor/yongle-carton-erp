@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { movementSource, stockKind } from '../../operations/shared/index.js';
 import { StoredDataError } from '../../core/server/index.js';
-import { operationsForFinanceFacts } from '../../operations/server/index.js';
+import { operationsForFinanceFacts } from './operations-window.js';
 import { customersOf } from './orders.js';
 import type { MovementCode, MovementScope, SourceExclusion, StockKind, StockOrigin } from './sockets/finance-facts.js';
 

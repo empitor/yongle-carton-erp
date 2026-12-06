@@ -1,4 +1,4 @@
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from './sales-window.js';
 import type { Store } from '../../../core/server/index.js';
 import type { FlowDocument } from '../../shared/index.js';
 import { purchaseLineLinks } from './stock-window.js';

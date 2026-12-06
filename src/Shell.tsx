@@ -1,11 +1,10 @@
 import { Suspense, useMemo, useState } from 'react';
 import { AlertCircle, Check, Info } from 'lucide-react';
-import { APP_VERSION, financeOnlyAccount, pageHref, superAdminAccount } from '../modules/core/shared/index';
+import { APP_VERSION, financeOnlyAccount, financeViewer, pageHref, superAdminAccount } from '../modules/core/shared/index';
 import { isFinancePage } from '../modules/finance/shared/index';
 import {
   BrandLogo,
   canEditBusiness,
-  canViewFinance,
   ErrorBoundary,
   FormMessage,
   PageHeading,
@@ -73,7 +72,7 @@ function Shell({ auth, actor }: ShellProps) {
   const superMode = !!actor.superAdminMode,
     // 出纳这类纯财务账号只看财务页面，业务数据也不加载（后端同样会拒绝）。
     financeOnly = financeOnlyAccount(actor),
-    finance = canViewFinance(auth),
+    finance = financeViewer(auth.actor),
     canCreate = canEditBusiness(auth);
   useReloadOnAccountSwitch(actor.id);
   useMobileTables();

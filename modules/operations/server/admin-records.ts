@@ -1,7 +1,7 @@
 import { AppError, toolKit, type Store } from '../../core/server/index.js';
 import { pageHref, quantityString } from '../../core/shared/index.js';
 import { normalizeDimensionUnit, recordStatusActions, salesDimensions, type RecordStatusAction } from '../../sales/shared/index.js';
-import { salesForOperations } from '../../sales/server/index.js';
+import { salesForOperations } from './ledger/sales-window.js';
 import {
   flowEntityPrefix, matchesPurchase, operationsSharedForAdmin, pendingPurchase, purchaseBusinessStatuses, purchaseDisplay, purchaseSchema,
   purchaseStatusRules, stockItemSchema, stockKind, summarizeMovements, sumMoney, supplierSchema,

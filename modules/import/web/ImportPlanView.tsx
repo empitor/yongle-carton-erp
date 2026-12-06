@@ -1,4 +1,4 @@
-import { salesParts } from '../../sales/web/index';
+import { salesParts } from './sales-window.js';
 import { fieldTitle, fieldRegistry, finishedUnit } from '../../core/shared/index';
 import { salesTaxRead } from '../../sales/shared/index.js';
 import { specLine } from '../../operations/shared/index.js';

@@ -1,5 +1,5 @@
 import { rows } from '../schema/rows.js';
-import { salesForImport } from '../../sales/server/index.js';
+import { salesForImport } from './sales-window.js';
 import { z } from 'zod';
 import { many, one, parseStoredJson, type Store } from '../../core/server/index.js';
 import type { ImportWorkspaceView } from '../shared/index.js';

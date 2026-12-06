@@ -1,7 +1,7 @@
-import { salesForOverview } from '../../sales/server/index.js';
+import { salesForOverview } from './sales-window.js';
 import { storedData, type Store } from '../../core/server/index.js';
-import { flowForOverview } from '../../flow/server/index.js';
-import { operationsForOverview } from '../../operations/server/index.js';
+import { flowForOverview } from './flow-window.js';
+import { operationsForOverview } from './operations-window.js';
 import { sumMoney, type PurchaseView, type StockItemView } from '../../operations/shared/index.js';
 import { type FlowDocView } from '../../flow/shared/index.js';
 import { movementSource } from '../../operations/shared/index.js';

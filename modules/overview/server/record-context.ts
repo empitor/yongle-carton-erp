@@ -1,15 +1,15 @@
-import { salesForOverview } from '../../sales/server/index.js';
+import { salesForOverview } from './sales-window.js';
 import { z } from 'zod';
 import {
   AppError, parseStoredJson, registries, requireSignedIn, type Actor, type Store,
 } from '../../core/server/index.js';
 import { financeOnlyAccount, type AuditSource } from '../../core/shared/index.js';
-import { lifecycleForOverview } from '../../lifecycle/server/index.js';
+import { lifecycleForOverview } from './lifecycle-window.js';
 import { flowKinds, isFlowKind, recordKinds } from '../../flow/shared/index.js';
-import { flowForOverview } from '../../flow/server/index.js';
+import { flowForOverview } from './flow-window.js';
 import { flowEntity, flowStatus } from '../../flow/shared/index.js';
 import { recordEntities } from '../../operations/shared/index.js';
-import { operationsForOverview } from '../../operations/server/index.js';
+import { operationsForOverview } from './operations-window.js';
 import { historyRefs } from './history-refs.js';
 
 /** 单据流转交给业务总览的单据读法 */

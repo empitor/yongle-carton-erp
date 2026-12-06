@@ -4,7 +4,7 @@ import { Segmented, DateFilter, FormMessage, Loading, presetRange, useBusinessRe
 import { loadDashboard } from './overview-api';
 import TodayQueue from './TodayQueue';
 import BusinessOverview from './BusinessOverview';
-import { salesWebForOverview } from '../../sales/web/index';
+import { salesWebForOverview } from './sales-window.js';
 
 const views = ['todo', 'overview'] as const;
 type View = (typeof views)[number];

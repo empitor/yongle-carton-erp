@@ -7,11 +7,11 @@ import { nameWithCustomer } from '../../../sales/shared/index.js';
 import { operationsDeletion, purchaseSchema, stockItemSchema, stockKind, supplierSchema } from '../../shared/index.js';
 import { namedVersions, numberedVersions, stockVersions } from '../ledger/lookups.js';
 import { OperationsService } from '../service.js';
-import type { OperationsToolContext as ToolContext } from '../sockets/operations-for-assistant.js';
 import { orderBatchRow } from './order-batch.js';
 
 type Row = Record<string, unknown>;
 type Line = toolKit.CardLine;
+type ToolContext = toolKit.ToolContext;
 type CardKind = toolKit.RecordCardKind<ToolContext>;
 
 const { operationsRecordNames: names } = operationsDeletion;

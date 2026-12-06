@@ -10,7 +10,7 @@ import { FinanceService } from '../ledger/finance-service.js';
 import { entryNet, jobVoucherNet, periodJob, periodJobResult, sameNet, withdrawJob } from '../base/jobs.js';
 import { costingBody, type manual, type opening } from '../../shared/finance-bodies-reports.js';
 import { id, pageQuery } from '../base/query.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import { excludeArrivalMovements, unbookedVoidArrivals } from './costing-arrivals.js';
 import { invoiceAdjustments } from './costing-invoice-adjust.js';
 import { computeCosting } from './costing-compute.js';

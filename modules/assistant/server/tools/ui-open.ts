@@ -12,7 +12,7 @@ import '../../../inbox/shared/index.js';
 import '../../../system/shared/index.js';
 import { readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
-import { adminForAssistant } from '../../../admin/server/index.js';
+import { adminForAssistant } from '../admin-window.js';
 import { toolKit } from '../../../core/server/index.js';
 const { positive } = toolKit;
 /** 带编号打开的是记录模块里的一条（插座 adminForAssistant 的 recordModules），按 records.get 读 */

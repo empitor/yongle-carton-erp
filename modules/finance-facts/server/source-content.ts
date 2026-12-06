@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { FINISHED_UNIT, RAW_UNIT, plainPrice } from '../../core/shared/index.js';
-import { flowForFinanceFacts } from '../../flow/server/index.js';
+import { flowForFinanceFacts } from './flow-window.js';
 import { priceText, sizeText } from '../../operations/shared/index.js';
 import { financeSources } from './source-kinds.js';
 import { parseStoredJson } from '../../core/server/index.js';

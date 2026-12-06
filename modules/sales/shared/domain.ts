@@ -41,15 +41,14 @@ export const MAX_ORDER_LINES = 50;
 /** 一张订单的金额上限（分）：十亿元 */
 const MAX_ORDER_CENTS = 100_000_000_000;
 const optionalText = (max: number) => textRules.blankText(max).optional();
-/** 订单和订单明细的含税口径：下拉固定三项，存的值就是叫法（与 modules/core/shared/tax-rate.ts 的 taxModes 同一份）。 */
-export const orderTaxModes = taxModes;
 /**
- * 含税口径空着存 NULL（明细空着跟整单走）；填了只能是三项之一。
+ * 订单和订单明细的含税口径：下拉固定三项，存的值就是叫法（基础 modules/core/shared/tax-rate.ts 的 taxModes）。
+ * 空着存 NULL（明细空着跟整单走）；填了只能是三项之一。
  */
 const taxModeSchema = textRules.blankText(textRules.limits.taxMode)
   .superRefine((v, ctx) => {
-    if (v && !orderTaxModes.some((m) => m === v))
-      ctx.addIssue({ code: 'custom', message: '只能选' + orderTaxModes.join('、') + '（现在写的是“' + v + '”），请改选' });
+    if (v && !taxModes.some((m) => m === v))
+      ctx.addIssue({ code: 'custom', message: '只能选' + taxModes.join('、') + '（现在写的是“' + v + '”），请改选' });
   })
   .transform((v) => v || null)
   .optional();

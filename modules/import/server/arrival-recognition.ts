@@ -1,6 +1,6 @@
 import type { Actor } from '../../core/server/index.js';
 import type { ArrivalRecognition, ImportWorkspaces } from './sockets/import-for-assistant.js';
-import { flowForImport } from '../../flow/server/index.js';
+import { flowForImport } from './flow-window.js';
 import { AppError } from '../../core/server/index.js';
 
 /** 到货识别前的检查和原件准备。页面和助手走同一套（参数按助手拿到的窄形状写），只有已确认的到货单不能再识别覆盖。 */

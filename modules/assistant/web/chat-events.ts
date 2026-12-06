@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { aiProgressSchema, aiQueueStates } from '../../ai/shared/index';
-import { documentsWebForAssistant } from '../../documents/web/index';
+import { documentsWebForAssistant } from './documents-window.js';
 import { interimSaid, readSpeaker, type AssistantApi, type AssistantSpeaker } from '../shared/index';
 
 /*

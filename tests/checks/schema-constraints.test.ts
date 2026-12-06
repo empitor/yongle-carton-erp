@@ -42,8 +42,9 @@ import { stockMovementActions } from '../../modules/operations/server/ledger/led
 import { flowKinds } from '../../modules/flow/shared/index.js';
 import { attachmentKinds } from '../../modules/assistant/shared/assistant-attachments.js';
 import { auditSources } from '../../modules/core/shared/audit-sources.js';
-import { orderSchema, orderTaxModes, productSchema, salesSharedForAdmin } from '../../modules/sales/shared/index.js';
+import { orderSchema, productSchema, salesSharedForAdmin } from '../../modules/sales/shared/index.js';
 import { FINISHED_UNIT, RAW_UNIT } from '../../modules/core/shared/units.js';
+import { taxModes } from '../../modules/core/shared/tax-rate.js';
 import { documentExportSchema } from '../../modules/documents/shared/business-export.js';
 import {
   accountCategories,
@@ -122,8 +123,8 @@ function enumOwners(): Record<string, readonly string[]> {
   return {
     // 基础
     'orders.status': salesSharedForAdmin.statuses,
-    'orders.tax_mode': orderTaxModes,
-    'order_lines.tax_mode': orderTaxModes,
+    'orders.tax_mode': taxModes,
+    'order_lines.tax_mode': taxModes,
     'orders.rounding_policy': orderSchema.shape.roundingPolicy.unwrap().options,
     'products.dimension_unit': productSchema.shape.dimensionUnit.unwrap().unwrap().options,
     // 归档标记、墓碑的记录种类不列枚举，由各模块登记（modules/core/server/records/kinds/record-kinds.ts，modules/core/tests/record-kinds.test.ts 守）

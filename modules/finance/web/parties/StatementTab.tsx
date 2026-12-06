@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { DateFilter, FormMessage, ListSummary, StatusChip, yuan, DataTable, col, type Col } from '../../../core/web/index';
+import { DateFilter, FormMessage, ListSummary, StatusChip, yuan, DataTable, type Col } from '../../../core/web/index';
 import { advanceWord, partyKindOf, type Kind } from './shared';
 import { today, fieldRegistry, type DatePreset } from '../../../core/shared/index';
 import { FinSection, type HeadFn } from '../layout';
-import { FIN_TABLE } from '../table';
+import { FIN_TABLE, col } from '../table';
 import { exportHref, useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { statementRequest } from './statement-request';
 import { markStatement } from './parties-api';

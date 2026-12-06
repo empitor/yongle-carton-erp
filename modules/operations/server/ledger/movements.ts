@@ -1,6 +1,6 @@
 import { rows } from '../../schema/rows.js';
 import { z } from 'zod';
-import { salesForOperations } from '../../../sales/server/index.js';
+import { salesForOperations } from './sales-window.js';
 import { type Store } from '../../../core/server/index.js';
 import { clampPage, count, many, parseStoredJson, storedData } from '../../../core/server/index.js';
 import {

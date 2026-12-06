@@ -17,7 +17,7 @@ export { backupDirectory, configDirectory } from './backup/config-paths.js';
 export { credentialProtection } from './backup/credential-store.js';
 export type { SecretProtector } from './backup/credential-store.js';
 export { Store, archivedAmongEach, archivedIdsIn, defaultDbPath } from './storage/db.js';
-export { clientNetwork, forwardedClient, hasProxyHeaders, proxyIngress, readDeployment } from './http/deployment.js';
+export { forwardedClient, hasProxyHeaders, proxyIngress, readDeployment } from './http/deployment.js';
 export type { Deployment } from './http/deployment.js';
 export { isLocalAdministrator, localAdministratorActor, requireLocalAdministrator } from './http/local-administrator.js';
 export { AppError, ConflictError, InputError, StoredDataError, constraintFailure, failureMessage, isConstraintError } from './http/errors.js';
@@ -39,7 +39,7 @@ export {
 // 基础模块自己的表的删除、初始化规则（加载基础模块时登记）
 import './records/deletion-base.js';
 import './records/rehearsal-observation.js';
-export { deletionOps, deletionRegistry, registerRecordDeletion, registerReset, registerTableDeletion, resetClear, resetCounts, resetParticipants, textOf } from './records/deletion-rules.js';
+export { deletionOps, deletionRegistry, registerRecordDeletion, registerReset, registerTableDeletion, resetParticipants, textOf } from './records/deletion-rules.js';
 // 归档标记、墓碑能记的记录种类：各模块登记自己的（modules/core/server/records/kinds/record-kinds.ts）
 export { registerRecordKinds } from './records/kinds/record-kinds.js';
 export type { DeletionContext, DeletionGraph, DeletionRow } from './records/deletion-rules.js';
@@ -48,7 +48,7 @@ export { inSavepoint, rehearse } from './storage/savepoint.js';
 export { assertPreviewCurrent, previewDigest } from './storage/preview-digest.js';
 export { peekSequence, takeSequence } from './storage/sequences.js';
 export { scheduleDailyCleanup } from './backup/cleanup.js';
-export { openEventStream, pipeBytes, watchDisconnect } from './http/stream.js';
+export { openEventStream, watchDisconnect } from './http/stream.js';
 export { openVersionedSqlite, precheckVersionedSqlite } from './backup/versioned-sqlite.js';
 export { VersionedSqliteError, registerVersionedSqlite } from './backup/versioned-sqlite-spec.js';
 export type { VersionedSqliteSpec } from './backup/versioned-sqlite-spec.js';

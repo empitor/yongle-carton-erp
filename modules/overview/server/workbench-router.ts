@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { autoBackupFailure, notFound, route, storedData, type ProblemLog, type RequestAuth, type Store } from '../../core/server/index.js';
 import { today } from '../../core/shared/index.js';
 import type { WorkbenchApi } from '../shared/index.js';
-import { salesForOverview } from '../../sales/server/index.js';
+import { salesForOverview } from './sales-window.js';
 import { orderDashboard } from './dashboard.js';
 import { relatedBusiness } from './related-business.js';
 import { recordContext, requireRecordReader } from './record-context.js';

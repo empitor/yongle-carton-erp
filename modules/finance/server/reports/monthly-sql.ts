@@ -5,7 +5,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import { isReversed } from '../base/reversal-pairs.js';
 import { allocationSum, voucherReversed } from '../parties/obligation-sql.js';
 import { lapsedStatuses, sourceIs } from '../events/source-scan.js';

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MINUTE_MS, financeViewer } from '../shared/index';
+import { MINUTE_MS } from '../shared/index';
 import { emit, listen } from './events';
 import { readJson } from './read-body';
 import { parseSessionState, readSessionResponse } from './slots';
@@ -11,10 +11,6 @@ export type AuthState = RecordSlotData['session'];
 /** 能不能新建、办理业务单据：有业务编辑权限，或开着超级管理员模式。还没读到登录状态时算不能。 */
 export function canEditBusiness(auth: Pick<AuthState, 'actor'> | null | undefined): boolean {
   return !!auth?.actor && (!!auth.actor.superAdminMode || auth.actor.permissions.includes('business:edit'));
-}
-/** 能不能看财务（财务页、详情里的财务段、到期应收应付）：规则在 modules/core/shared 的 financeViewer。还没读到登录状态时算不能。 */
-export function canViewFinance(auth: Pick<AuthState, 'actor'> | null | undefined): boolean {
-  return financeViewer(auth?.actor);
 }
 /** 只读账号从链接、搜索面板或别的页面点了新建、办理类入口时的提示。 */
 export const readOnlyNotice = '当前账号只能查看，新建和办理单据需要业务编辑权限。';

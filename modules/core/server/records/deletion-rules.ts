@@ -188,13 +188,3 @@ export function resetParticipants(required: readonly ModuleName[], excluded: rea
     .filter((r) => !excluded.includes(r.module))
     .sort((a, b) => a.priority - b.priority);
 }
-/** 各张表现在有多少条（按清空语句的同一个条件数） */
-export function resetCounts(store: Store, r: ResetRules, scope: 'all' | 'reported' = 'all'): Record<string, number> {
-  return Object.fromEntries(Object.entries(r.tables)
-    .filter(([, operation]) => scope === 'all' || !operation.internal)
-    .map(([table, operation]) => [table, operation.count(store.db)]));
-}
-export function resetClear(store: Store, r: ResetRules) {
-  for (const operation of Object.values(r.tables)) operation.clear(store.db);
-  r.after?.(store);
-}

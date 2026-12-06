@@ -4,7 +4,7 @@
 // 接口报上下文超长时强制压缩一次再问；报附件文件失效时，失效的那几份从本地原件重传后再问（每份一次请求里只重传一次）。final：步数到上限后的最后一次，不许调工具，让模型自己说明做到哪。
 // 断线、上游出错、长时间没有新内容、空回复由 AI 接入层自动原样重发（modules/ai/server/chat-retry.ts）：重发前这里把页面上那段没收全的字清掉。
 import { AppError } from '../../../core/server/index.js';
-import { aiForAssistant } from '../../../ai/server/index.js';
+import { aiForAssistant } from '../ai-window.js';
 import { compactRun } from './compact-run.js';
 import { readModelReply, readSpeakerMarks } from './model-reply.js';
 import { hydrateImages, requeueInvalid, uploadPending } from './model-attachments.js';

@@ -1,4 +1,4 @@
-import { quantityString, quantityUnits } from '../shared/index';
+import { quantityString, quantityUnits } from '../../core/shared/index';
 
 /**
  * 按单位分别合计（千分整数相加，不出浮点尾差）；不同单位不相加，各写各的，例如“1200 张”“300 只、5 箱”。

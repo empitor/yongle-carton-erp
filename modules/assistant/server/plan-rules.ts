@@ -1,8 +1,8 @@
 // 助手方案的规则（方案的形状在基础 toolKit 的 ToolPlan）：哪些方案只能由人在确认卡片上确认、哪些只能在服务器本机做、确认时要不要输本人密码。
 // 生成方案（tools.ts、chat/workflow-cards.ts）、出卡片（chat/tool-step.ts）、执行（previews.ts）、执行接口（preview-router.ts）、工具权限（tool-registry.ts）共用这一份。
 import { AppError, isLocalAdministrator, type Actor, type Store } from '../../core/server/index.js';
-import { flowForAssistant } from '../../flow/server/index.js';
-import { adminForAssistant } from '../../admin/server/index.js';
+import { flowForAssistant } from './modules-window.js';
+import { adminForAssistant } from './admin-window.js';
 import { isRecord } from '../../core/shared/index.js';
 import { asList, field } from './chat/result-fields.js';
 import { kindOfRow } from './tools/card-kinds.js';

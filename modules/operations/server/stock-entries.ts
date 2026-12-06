@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { salesForOperations } from '../../sales/server/index.js';
+import { salesForOperations } from './ledger/sales-window.js';
 import { RAW_UNIT, UNITS_PER_QUANTITY, quantityUnits, quantityString, today } from '../../core/shared/index.js';
 import type { Actor, Store } from '../../core/server/index.js';
 import { AppError, inSavepoint, onceByRequest, operationRequest, audit, isSuperMode, requirePermission } from '../../core/server/index.js';

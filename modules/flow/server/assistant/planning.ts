@@ -2,16 +2,17 @@
 import { z } from 'zod';
 import type { Actor } from '../../../core/server/index.js';
 import { pageHref, quantityString } from '../../../core/shared/index.js';
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../documents/sales-window.js';
 import { pendingByOrderLine } from '../../shared/index.js';
 import { deliveryPlan } from '../../shared/delivery-plan.js';
 import { planProductionForOrders } from '../../shared/production-plan.js';
 import { orderDocuments } from '../documents/order-documents.js';
-import { type ToolContext, flowOf, readTool } from './context.js';
+import { flowOf, readTool } from './context.js';
 import { requireSignedIn } from '../../../core/server/index.js';
 import { toolKit } from '../../../core/server/index.js';
 import { finishedIdsOfProducts, orderIdsOfProducts, stockReads } from '../documents/stock-window.js';
 const { fail, positive } = toolKit;
+type ToolContext = toolKit.ToolContext;
 
 /** 一次安排生产最多几张订单 */
 const PRODUCTION_MAX_ORDERS = 50;

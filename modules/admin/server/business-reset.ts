@@ -6,7 +6,7 @@ import { requireLocalAdministrator } from '../../core/server/index.js';
 import { AppError, assertPreviewCurrent, previewDigest } from '../../core/server/index.js';
 import { audit, count, exists, inSavepoint } from '../../core/server/index.js';
 import { snapshotBeforeDestructive } from '../../core/server/index.js';
-import { resetClear, resetCounts, resetParticipants } from '../../core/server/index.js';
+import { resetParticipants } from '../../core/server/index.js';
 import {
   clearArchiveNow,
   commitWorkspacesNow,
@@ -43,6 +43,18 @@ const businessParticipants = (includeFinance: boolean) => includeFinance
   ? resetParticipants([...businessModules, ...financeModules])
   : resetParticipants(businessModules, financeModules);
 const financeParticipants = () => resetParticipants(financeModules).filter((r) => r.module === '财务');
+/** 一个模块登记的一段初始化规则（基础的 registerReset 登记、resetParticipants 按顺序交出） */
+type ResetRules = ReturnType<typeof resetParticipants>[number];
+/** 各张表现在有多少条（按清空语句的同一个条件数） */
+export function resetCounts(store: Store, r: ResetRules, scope: 'all' | 'reported' = 'all'): Record<string, number> {
+  return Object.fromEntries(Object.entries(r.tables)
+    .filter(([, operation]) => scope === 'all' || !operation.internal)
+    .map(([table, operation]) => [table, operation.count(store.db)]));
+}
+export function resetClear(store: Store, r: ResetRules) {
+  for (const operation of Object.values(r.tables)) operation.clear(store.db);
+  r.after?.(store);
+}
 /** 真正清空时调用方给的：预览里勾选的结果和摘要，有识别导入时清工作区、删原件归档的办法 */
 type ResetOptions = {
   clearClosedFinance?: boolean;

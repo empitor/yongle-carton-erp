@@ -23,7 +23,7 @@ import { z } from 'zod';
 import { quantityUnits, today } from '../../../core/shared/index.js';
 import { financeRecordNames } from '../../shared/index.js';
 import { isSuperMode, many, one, storedData, type Actor, type Store } from '../../../core/server/index.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 import { financeAudit, financeError } from '../base/core.js';
 import { proportion } from '../base/amounts.js';
 import { FinanceLedger } from '../ledger/ledger.js';

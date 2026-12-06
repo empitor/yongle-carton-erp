@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
-import { FormMessage, FormSection, Hint, toCents, yuan, RowDelete, FormField, type RecordAction } from '../../core/web/index';
+import { FormMessage, FormSection, Hint, yuan, RowDelete, FormField, type RecordAction } from '../../core/web/index';
+import { toCents } from './money-input';
 import { fieldRegistry, today } from '../../core/shared/index';
 import { EditorShell } from './editor';
 import { AuxiliaryInput, auxiliaryRequired } from './ledger/AuxiliaryInput';

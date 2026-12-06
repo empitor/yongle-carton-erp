@@ -1,6 +1,6 @@
 import { rows } from '../../schema/rows.js';
 import { createHash } from 'node:crypto';
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../documents/sales-window.js';
 import type { Actor } from '../../../core/server/index.js';
 import { many, one, previewDigest, rehearse, requirePermission } from '../../../core/server/index.js';
 import { rawStockKey } from '../../../operations/shared/index.js';
@@ -103,11 +103,11 @@ export function preview(flow: FlowCommands, id: number, who: Actor | null | unde
   return rehearse(flow.store.db, () => {
     const doc = flow.get(id);
     requireDraft(doc);
-    const { snap, previewDigest } = examine(flow, doc),
+    const { snap, previewDigest: digest } = examine(flow, doc),
       plan = validateFlow(flow, doc, actor, true, { excludingId: id });
     describeChanges(flow, plan.changes);
     // plan.document 是补全明细后的单据视图（到货、送货的明细换成核对补全的）
-    return { previewDigest, ...plan, sourceHash: snap.sourceHash };
+    return { previewDigest: digest, ...plan, sourceHash: snap.sourceHash };
   });
 }
 /**

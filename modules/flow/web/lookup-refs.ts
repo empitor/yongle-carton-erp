@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { FlowDocView } from '../shared/index.js';
 import { RecordKit, useLoad } from '../../core/web/index';
-import { salesCatalogReads } from '../../sales/web/index';
-import { operationsWebForFlow } from '../../operations/web/index';
+import { salesCatalogReads } from './sales-window.js';
+import { operationsWebForFlow } from './operations-window.js';
 import { readFlow, readFlowCatalog } from './flow-api';
 import type { DeskData } from './lookups-api';
 

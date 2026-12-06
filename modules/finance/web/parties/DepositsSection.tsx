@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { FormMessage, yuan, stepper, loadingText, DataTable, col, mon, type Col } from '../../../core/web/index';
+import { FormMessage, yuan, stepper, loadingText, DataTable, type Col } from '../../../core/web/index';
 import { partyKindOf, type Kind } from './shared';
 import { today, fieldRegistry } from '../../../core/shared/index';
 import { voucherStateNames } from '../labels';
 import { FinSection } from '../layout';
-import { FIN_TABLE } from '../table';
+import { FIN_TABLE, col, mon } from '../table';
 import { FormDialog } from '../FormDialog';
 import { useFinPerms, useFinRead } from '../fin-api';
 import DepositPanel, { depositDirection } from './DepositPanel';

@@ -108,12 +108,6 @@ export const notBusiness: NotBusiness[] = [
     why: '用户定：留在基础。account-scope.ts 按权限和级别判断账号的范围（财务专用账号、能不能进财务页、是不是超级管理员），各模块都在用',
   })),
   // 同名通用界面部件。只登记单个名字或无数据载荷的事件。
-  {
-    file: 'modules/core/web/auth-state.ts',
-    kind: '结构',
-    name: 'canViewFinance',
-    why: '会话的权限判断直接复用基础的 financeViewer，不含财务单据或会计口径',
-  },
   ...['erp-open-assistant', 'erp-assistant-launcher-change'].map((field) => ({
     file: 'modules/core/web/events.ts',
     kind: '结构' as const,

@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 import StockBatches from './StockBatches';
-import { salesParts } from '../../sales/web/index';
+import { salesParts } from './sales-window.js';
 import { movementTypeLabel, sizeText, type PurchaseView, type StockItemView, type SupplierView } from '../shared/index.js';
 import { purchaseDisplay } from '../shared/purchase-display.js';
 import { Facts, FormMessage, Hint, Loading, Section, StatusChip, useBusinessRevision, useLoad, type ListPanelProps } from '../../core/web/index';

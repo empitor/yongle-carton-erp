@@ -1,6 +1,6 @@
 import { operationsSharedForFlow } from '../../../operations/shared/index.js';
 import type { Order, Product } from '../../../sales/shared/index.js';
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../documents/sales-window.js';
 import type { DeliveryLine } from '../documents/base.js';
 import type { StockItemRow } from '../documents/stock-window.js';
 

@@ -1,4 +1,4 @@
-import { salesForImport } from '../../sales/server/index.js';
+import { salesForImport } from './sales-window.js';
 import type { z } from 'zod';
 import type { Store } from '../../core/server/index.js';
 import { FINISHED_UNIT, fieldNamer, finishedUnit, percentFromTaxRateBp, readTaxRate } from '../../core/shared/index.js';

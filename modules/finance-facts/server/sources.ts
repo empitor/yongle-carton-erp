@@ -2,8 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { flowStatus, type FlowKind } from '../../flow/shared/index.js';
 import type { FinanceSourceKind } from '../shared/source-kinds.js';
 import { financeSources } from './source-kinds.js';
-import { flowForFinanceFacts } from '../../flow/server/index.js';
-import { operationsForFinanceFacts } from '../../operations/server/index.js';
+import { flowForFinanceFacts } from './flow-window.js';
+import { operationsForFinanceFacts } from './operations-window.js';
 import type { SourceRef, SourceStatus } from './sockets/finance-facts.js';
 
 const sourceKinds = new Map<FlowKind, Exclude<FinanceSourceKind, 'stock'>>([

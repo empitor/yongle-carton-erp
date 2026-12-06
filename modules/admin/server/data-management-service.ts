@@ -5,7 +5,7 @@ import { requireLocalAdministrator, registries } from '../../core/server/index.j
 import { isRecord, today } from '../../core/shared/index.js';
 import { dataManagementTemplate, managementSchemas } from '../shared/index.js';
 import { audit, viaEntry } from '../../core/server/index.js';
-import { lifecycleForAdmin } from '../../lifecycle/server/index.js';
+import { lifecycleForAdmin } from './lifecycle-window.js';
 import { AppError, failureMessage } from '../../core/server/index.js';
 import { inSavepoint, operationRequest, replayRequest, saveRequest } from '../../core/server/index.js';
 import { readableIssues } from './record-edit-rules.js';

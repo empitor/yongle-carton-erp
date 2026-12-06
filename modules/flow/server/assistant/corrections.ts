@@ -13,10 +13,11 @@ import {
   arrivalCorrectionPreviewSchema, deliveryCorrectionPreviewSchema, productionCorrectionPreviewSchema,
 } from '../../shared/flow-correction.js';
 import { correctDocument, planCorrection } from '../correction/correction.js';
-import { type ToolContext, flowOf, planTool } from './context.js';
+import { flowOf, planTool } from './context.js';
 import { toolKit } from '../../../core/server/index.js';
 const { idAndInput, positive } = toolKit;
 type ToolPlan = toolKit.ToolPlan;
+type ToolContext = toolKit.ToolContext;
 
 type Line = { label: string; value: string };
 type Spec = { kind: FlowKind; name: string; warning: string };

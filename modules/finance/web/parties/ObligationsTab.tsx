@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { FormMessage, StatusChip, yuan, col, mon, type Col } from '../../../core/web/index';
+import { FormMessage, StatusChip, yuan, type Col } from '../../../core/web/index';
 import { errorMessage, fieldRegistry } from '../../../core/shared/index';
 import { AgingSection, HeldSection } from './BalanceSections';
 import CreditTransferDialog from './CreditTransferDialog';
 import { kindWord, obligationSource, partyKindOf, type Kind } from './shared';
 import ObligationPanel, { type Dialog } from './ObligationPanel';
 import { FinSection, type HeadFn } from '../layout';
-import { FinList } from '../table';
+import { FinList, col, mon } from '../table';
 import { useDetailRow } from '../detail';
 import { reversalStateNames } from '../labels';
 import { PartyPicker } from '../fields';

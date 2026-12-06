@@ -67,7 +67,7 @@ export type Exit = { file: string; module: string; names: ExportedName[] };
 export type Unclear = { file: string; line: number; target: string; code: string };
 export type ExportFacts = { exits: Exit[]; unclear: Unclear[] };
 /** files：出口文件和可能引它们的全部文件；read 取文件内容（样例喂虚构的内容） */
-export type ExportInput = { files: string[]; read: (f: string) => string };
+export type ExportInput = { files: string[]; read: (f: string) => string; source?: (f: string) => ts.SourceFile };
 
 /**
  * 出口：各目录的 index.ts 和按需加载的入口。modules/core/shared/pages.ts 这种 isEntry 也认的（module-boundaries 照样查它转出什么、
@@ -108,7 +108,7 @@ export function ownNames(n: ts.Statement): [string, ts.Node][] {
   return clause.elements.map((e): [string, ts.Node] => [e.name.text, e]);
 }
 
-type Reading = { read: ExportInput['read']; unclear: Unclear[]; seen: Set<string> };
+type Reading = { read: ExportInput['read']; source?: ExportInput['source']; unclear: Unclear[]; seen: Set<string> };
 
 /** export * from 带来的名字（行号记这一句）；目标不是项目文件的展不开，记进 unclear */
 function starNames(file: string, n: ts.ExportDeclaration, reading: Reading): [string, number][] {
@@ -126,7 +126,7 @@ function starNames(file: string, n: ts.ExportDeclaration, reading: Reading): [st
 /** 一个文件导出的全部名字 → 导出它的那一行；自己写出名字的盖过 export * 带来的 */
 function exportedNames(file: string, reading: Reading): Map<string, number> {
   reading.seen.add(file);
-  const source = parse(file, reading.read(file));
+  const source = reading.source?.(file) ?? parse(file, reading.read(file));
   const out = new Map<string, number>();
   for (const n of source.statements) for (const [name, at] of ownNames(n)) if (!out.has(name)) out.set(name, lineOf(at));
   for (const n of source.statements) {
@@ -441,20 +441,20 @@ function usesOf({ files, read }: ExportInput, exits: ExitLines, wanted: (file: s
 const byPlace = (a: Unclear, b: Unclear) => order(a.file, b.file) || a.line - b.line || order(a.target, b.target);
 
 /**
- * 按文件的用法（module-sockets 用）：files 里每处对 exits（出口文件）的引用取了哪些名字，wanted(文件, 出口) 为假的不算；
- * unclear 是看不出取了哪些名字的引用和展不开的 export *，和 exportFacts 一样不算进用了的名字
+ * 按文件的用法（module-sockets、module-shared-sides 用）：files 里每处对 exits（出口文件）的引用取了哪些名字，wanted(文件, 出口) 为假的不算；unclear 是
+ * 看不出取了哪些名字的引用和展不开的 export *，不算进用了的名字；names 是 exits 各导出的名字（同 exitNames；给了 input.source 的出口按它解析好的读）
  */
 export function exitUses(input: ExportInput, exits: string[], wanted: (file: string, exit: string) => boolean) {
-  const reading: Reading = { read: input.read, unclear: [], seen: new Set() };
-  const found = usesOf(input, linesOf(exits, reading), wanted);
-  return { uses: found.uses, unclear: [...reading.unclear, ...found.unclear].sort(byPlace) };
+  const reading: Reading = { read: input.read, source: input.source, unclear: [], seen: new Set() };
+  const lines = linesOf(exits, reading);
+  const found = usesOf(input, lines, wanted);
+  return { uses: found.uses, unclear: [...reading.unclear, ...found.unclear].sort(byPlace), names: sortedNames(lines) };
 }
 
-/** 出口各导出哪些名字、各在哪一行（module-sockets 找插座值、module-shared-sides 报名字用） */
-export function exitNames(exits: string[], read: ExportInput['read']): Map<string, [name: string, line: number][]> {
-  const lines = linesOf(exits, { read, unclear: [], seen: new Set() });
-  return new Map([...lines].map(([exit, names]) => [exit, [...names].sort(([a], [b]) => order(a, b))]));
-}
+/** 出口各导出哪些名字、各在哪一行，按名字排（module-sockets 找插座值、module-shared-sides 报名字用） */
+const sortedNames = (lines: ExitLines): Map<string, [name: string, line: number][]> =>
+  new Map([...lines].map(([exit, names]) => [exit, [...names].sort(([a], [b]) => order(a, b))]));
+export const exitNames = (exits: string[], read: ExportInput['read']) => sortedNames(linesOf(exits, { read, unclear: [], seen: new Set() }));
 
 export function exportFacts(input: ExportInput): ExportFacts {
   const reading: Reading = { read: input.read, unclear: [], seen: new Set() };

@@ -1,8 +1,8 @@
 import { isFlowKind } from '../../flow/shared/index.js';
-import { flowWebForAdmin } from '../../flow/web/index';
-import { orderTaxModes, productsForCustomer, salesFields, salesSharedForAdmin } from '../../sales/shared/index.js';
-import { codeNames, operationsFieldReferences, purchaseBusinessStatuses, purchaseDisplay } from '../../operations/shared/index.js';
-import { FINISHED_UNIT, MAX_TAX_PERCENT, RAW_UNIT, type ApiJson } from '../../core/shared/index';
+import { flowWebForAdmin } from './flow-window.js';
+import { productsForCustomer, salesFields, salesSharedForAdmin } from '../../sales/shared/index.js';
+import { operationsFieldReferences, purchaseBusinessStatuses, purchaseDisplay, recordCodes } from '../../operations/shared/index.js';
+import { FINISHED_UNIT, MAX_TAX_PERCENT, RAW_UNIT, taxModes, type ApiJson } from '../../core/shared/index';
 import { type FieldKit, moneyKit } from '../../core/web/index';
 import type { RecordRefs, RefOption } from './record-refs';
 import type { JsonObject, ManagedRecord } from './record-types';
@@ -73,10 +73,14 @@ const orderStatuses: string[] = [...salesSharedForAdmin.statuses],
 /** 单据“待核对”的叫法按单据种类查（生产任务没有）；按模块名查，不是单据的查不到 */
 const pendingNames: Partial<Record<string, string>> = flowWebForAdmin.pendingLabels;
 /** 含税口径：值就是叫法 */
-const taxModeNames: Record<string, string> = Object.fromEntries(orderTaxModes.map((m) => [m, m]));
-/** 存代码的字段下拉里显示的字：和修改历史同一张（modules/operations/shared/record-choice-names.ts 的 codeNames），另加含税口径 */
-const choiceNames = (key: string): Readonly<Record<string, string>> | undefined =>
-  key === 'taxMode' ? taxModeNames : Object.hasOwn(codeNames, key) ? codeNames[key] : undefined;
+const taxModeNames: Record<string, string> = Object.fromEntries(taxModes.map((m) => [m, m]));
+/** 存代码的字段下拉：能存的代码和显示的字，和修改历史同一套（采购库存的 recordCodes），另加含税口径 */
+function codeChoices(key: string): { values: string[]; label: (v: string) => string } | undefined {
+  const shown = (name: string | null | undefined, v: string) => name || '原来写的“' + v + '”（请改选）';
+  if (key === 'taxMode') return { values: Object.keys(taxModeNames), label: (v) => shown(taxModeNames[v], v) };
+  const values = recordCodes.codesOf(key);
+  return values && { values, label: (v) => shown(recordCodes.nameOf(key, v), v) };
+}
 
 /** 状态下拉：订单原样，采购单用 purchaseStatusLabel，单据按单据种类叫（和页面上同一套词） */
 function statusChoices(module: string): { values: string[]; label: (v: string) => string } {
@@ -98,14 +102,9 @@ function statusChoices(module: string): { values: string[]; label: (v: string) =
  * 保存时由录入校验拦下、要人改选。没有下拉的字段返回 null。
  */
 export function fieldChoices(key: string, current: unknown, module = ''): [string, string][] | null {
-  const names = choiceNames(key);
-  const { values, label } =
-    key === 'status'
-      ? statusChoices(module)
-      : names
-        ? { values: Object.keys(names), label: (v: string) => names[v] || '原来写的“' + v + '”（请改选）' }
-        : { values: null, label: null };
-  if (!values || !label) return null;
+  const choices = key === 'status' ? statusChoices(module) : codeChoices(key);
+  if (!choices) return null;
+  const { values, label } = choices;
   const now = current == null ? '' : String(current);
   const list = now && !values.includes(now) ? [...values, now] : values;
   return list.map((v) => [v, label(v)]);

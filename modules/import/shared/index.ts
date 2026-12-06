@@ -4,7 +4,7 @@ export type { ImportFailureRecord } from './failure-record.js';
 export { importStateLabel, importStateLabels } from './import-words.js';
 export { mappingSchema } from './import-mapping.js';
 export type { ImportMapping, MappingInvalidations } from './import-mapping.js';
-export { blocksNewProduct, importNameKey, invalidateImportMapping, productCandidatesForLine, productMatchKey, resolveCustomerCandidates } from './import-matching.js';
+export { blocksNewProduct, invalidateImportMapping, productCandidatesForLine, productMatchKey, resolveCustomerCandidates } from './import-matching.js';
 export type { ImportMatchData } from './import-matching.js';
 export type { ImportsApi } from './imports-api.js';
 export type { ArchivedWorkspace, ImportList, UnreadableWorkspace, WorkspaceSummary } from './workspace-list.js';

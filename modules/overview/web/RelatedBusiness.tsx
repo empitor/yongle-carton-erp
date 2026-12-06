@@ -2,7 +2,7 @@ import { useState, lazy, Suspense } from 'react';
 import { Check } from 'lucide-react';
 import type { FlowKind } from '../../flow/shared/index.js';
 import { FormMessage, Hint, Section, Loading } from '../../core/web/index';
-import { salesWebForOverview } from '../../sales/web/index';
+import { salesWebForOverview } from './sales-window.js';
 import { productionHint, productionReasons } from './order-production';
 import { stepSentence } from './step-sentence';
 import { OrderDocs, PurchaseDocs, StockList, orderHasDocs, purchaseHasDocs, type OpenDoc } from './RelatedLists';

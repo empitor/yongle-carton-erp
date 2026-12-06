@@ -4,12 +4,11 @@
 // 写法（readTool、planTool、toolSpec、workflowTool）是基础的 makers 绑上这两种上下文；另有只有助手用的几个小件（收件箱服务、记录模块）。
 import type { Store } from '../../../core/server/index.js';
 import type { Actor, Deployment, ProblemLog } from '../../../core/server/index.js';
-import type { systemForAssistant } from '../../../system/server/index.js';
+import type { systemForAssistant } from '../modules-window.js';
 import { toolKit } from '../../../core/server/index.js';
-import type { adminForAssistant } from '../../../admin/server/index.js';
+import type { adminForAssistant } from '../admin-window.js';
 import type { AiSettings } from '../../../ai/server/index.js';
-import { importForAssistant } from '../../../import/server/index.js';
-import { inboxForAssistant } from '../../../inbox/server/index.js';
+import { importForAssistant, inboxForAssistant } from '../modules-window.js';
 import type { BotState } from '../../../inbox/shared/index.js';
 import type { AssistantApi } from '../../shared/index.js';
 import type { AssistantPromptEdit } from '../prompt-edit.js';

@@ -6,7 +6,7 @@ import { audit, inSavepoint, onceByRequest, operationRequest, requirePermission 
 import { AppError } from '../../../core/server/index.js';
 import type { FinancePermission } from '../../../core/shared/index.js';
 import type { financeAuditActions, financeAuditEntities } from '../../shared/index.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from './facts-window.js';
 
 /** 审计的动作、对象只能是中文名表里有的（修改记录页按表显示中文，类型检查保证每个取值都有名字） */
 type FinanceAuditAction = keyof typeof financeAuditActions;

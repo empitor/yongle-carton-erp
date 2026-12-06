@@ -1,4 +1,4 @@
-import { salesParts } from '../../sales/web/index';
+import { salesParts } from './sales-window.js';
 import { normalizeDimensionUnit, salesDimensions } from '../../sales/shared/index.js';
 import { fieldLabels, type DraftField, type LineField, type OrderDraft, type headerFields } from '../shared/index';
 import { DraftText as WrappedText } from './DraftUI';

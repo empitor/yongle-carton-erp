@@ -2,7 +2,7 @@ import { purchaseDisplay } from '../../operations/shared/index.js';
 import type { ReactNode } from 'react';
 import { displayAmount } from '../../core/shared/index';
 import { Hint, StatusChip } from '../../core/web/index';
-import { operationsWebForFlow } from '../../operations/web/index';
+import { operationsWebForFlow } from './operations-window.js';
 import type { CorrectionPreview } from './useCorrection';
 
 /*

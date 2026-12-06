@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
 import { parseStoredJson, storedData } from '../../../core/server/index.js';
-import { financeFacts } from '../../../finance-facts/server/index.js';
+import { financeFacts } from '../base/facts-window.js';
 
 /*
  * 财务事件存的来源单据快照（fin_events.snapshot）：同步时（events.ts）写，补财务资料、红字冲销并重做时

@@ -1,5 +1,5 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import { documentsWebForAssistant } from '../../documents/web/index';
+import { documentsWebForAssistant } from './documents-window.js';
 import { emit, isConflict, isNetworkError, notify, textField, type FileSaver } from '../../core/web/index';
 import { errorMessage } from '../../core/shared/index';
 import type { JsonView, PlanCard, ThreadView } from '../shared/index';

@@ -1,4 +1,4 @@
-// 单据页不渲染的纯函数（modules/flow/web/flow-words.ts、modules/flow/shared/flow-list.ts 的日期判断、flow-prefill.ts、lookups.ts、modules/core/web/quantity-sum.ts、modules/flow/shared/task-progress.ts）：
+// 单据页不渲染的纯函数（modules/flow/web/flow-words.ts、modules/flow/shared/flow-list.ts 的日期判断、flow-prefill.ts、lookups.ts、modules/flow/web/quantity-sum.ts、modules/flow/shared/task-progress.ts）：
 // 日期、状态叫法和色调、办完的提示、合计、新建走哪个窗口、要读哪些档案、任务还差多少。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { flowSharedForOverview, flowLists, flowStatusText, completableTask, task
 import { matchesFlowStatus } from '../shared/physical-flow.js';
 import { matchesFlowSaying } from '../server/assistant/flow-sayings.js';
 import { flowStatusTone as warehouseTone } from '../web/status-tone.js';
-import { sumByUnit } from '../../core/web/index.js';
+import { sumByUnit } from '../web/quantity-sum.js';
 import { actionNotice, flowStatusChoices, previewChangedMessage, savedMessage } from '../web/flow-words.js';
 import { flowDocumentFor } from '../web/flow-prefill.js';
 import { lookupNeedKey } from '../web/lookups.js';

@@ -1,5 +1,5 @@
 import { AppError, type Store } from '../../../core/server/index.js';
-import { salesForFlow } from '../../../sales/server/index.js';
+import { salesForFlow } from '../documents/sales-window.js';
 import { flowStatus, type FlowDocView } from '../../shared/index.js';
 import { type Customer } from '../../../sales/shared/index.js';
 import type { DeliveryLine } from '../documents/base.js';

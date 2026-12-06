@@ -1,6 +1,6 @@
 import { readCatalog as read, type CatalogOptions } from '../../core/web/index';
-import { salesCatalogReads } from '../../sales/web/index';
-import { operationsWebForFlow } from '../../operations/web/index';
+import { salesCatalogReads } from './sales-window.js';
+import { operationsWebForFlow } from './operations-window.js';
 import type { FlowDocView } from '../shared/index.js';
 import { flowCatalog } from './catalog-api';
 

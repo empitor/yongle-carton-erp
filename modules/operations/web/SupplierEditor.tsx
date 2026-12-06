@@ -1,7 +1,7 @@
 import { useId, useState, type SubmitEvent } from 'react';
 import { SUPPLIER_NAME_MAX, type Supplier } from '../shared/index.js';
 import { FormField, FormMessage, FormSection, ManagementDialog, notify, useAction } from '../../core/web/index';
-import { salesParts } from '../../sales/web/index';
+import { salesParts } from './sales-window.js';
 import { saveSupplier, type SavedSupplier } from './supplier-api';
 
 /** 供应商表单：改的时候带着打开窗口时读到的版本号（保存靠它做版本校验） */
