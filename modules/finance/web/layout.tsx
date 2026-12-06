@@ -2,7 +2,6 @@ import type { ComponentProps, ReactNode } from 'react';
 import { Download } from 'lucide-react';
 import { pageTitle, type PageId } from '../../core/shared/index';
 import { PageHeading } from '../../core/web/index';
-import { exportHref } from './fin-api';
 import { NeedEnable, type useEnable } from './enable';
 
 /* 财务各页的骨架：月份框、页签填页头的约定、分节、导出链接（出错提示用 modules/core/web 的 FormMessage）。月份和页签记在哪见 page-state.ts。 */
@@ -92,17 +91,10 @@ export function FinSection({
   );
 }
 
-export function ExportLink({
-  path,
-  query,
-  label = '导出',
-}: {
-  path: string;
-  query?: Record<string, unknown>;
-  label?: string;
-}) {
+/** 导出、下载文件的按钮；href 由 fin-api.ts 的 exportHref 按接口表拼 */
+export function ExportLink({ href, label = '导出' }: { href: string; label?: string }) {
   return (
-    <a className="button secondary fin-export" href={exportHref(path, query)} download>
+    <a className="button secondary fin-export" href={href} download>
       <Download size={14} aria-hidden="true" />
       {label}
     </a>

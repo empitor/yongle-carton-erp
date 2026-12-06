@@ -1,5 +1,5 @@
 // 前端请求：读响应、出错说中文、401 回登录、页面凭证、上传、断网。不开浏览器、不连真实服务：fetch 和 window 换成替身。
-// 另扫 src/：只有 modules/core/web 的请求入口直接调 fetch，上传只走 uploadFile。
+// 另扫 src/：只有 modules/core/web 的请求入口直接调 fetch，上传只经接口表调用器的 upload（它再经 uploadFile）发。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -227,21 +227,22 @@ test('只有 src/ui 的请求入口直接调浏览器的 fetch，别处都经入
     /\bfetch\s*\(|\b(?:globalThis|window|self)\.fetch\b/.test(readFileSync(file, 'utf8')),
   );
   const entries = Object.keys(fetchEntries);
-  assert.deepEqual(callers.filter((f) => !entries.includes(f)).map((f) => f + '：直接调了 fetch，改经 src/ui 的 request（或 call()、uploadFile）发'), []);
+  assert.deepEqual(callers.filter((f) => !entries.includes(f)).map((f) => f + '：直接调了 fetch，改在本模块 *-api.ts 里用 call() 建的函数发（上传用 call().upload）'), []);
   assert.deepEqual(entries.filter((f) => !callers.includes(f)).map((f) => f + '：已经不直接调 fetch 了，从 fetchEntries 删掉'), []);
 });
 
 const uploadAddress = /['"`][^'"`]*\/upload\b/;
-/** 一个文件里上传的写法不对的地方：自己拼文件正文发请求；写了上传地址（含接口表的键 'POST /inbox/upload'）却不调 uploadFile */
+const viaTable = '改用接口表调用器的 upload 发（call<表>().upload，表里这条写 body: ApiFile）';
+/** 一个文件里上传的写法不对的地方：自己拼文件正文发请求；写了上传地址（接口表的键 'POST /inbox/upload'）却不经调用器的 upload 发 */
 function uploadProblems(file: string, text: string): string[] {
   return [
-    ...(/application\/octet-stream|\bFormData\b|XMLHttpRequest/.test(text) ? [file + '：自己拼文件正文发请求，改用 src/ui 的 uploadFile 发'] : []),
-    ...(uploadAddress.test(text) && !/\buploadFile\b/.test(text) ? [file + '：发往上传地址却没调 uploadFile，改用 src/ui 的 uploadFile 发'] : []),
+    ...(/application\/octet-stream|\bFormData\b|XMLHttpRequest/.test(text) ? [file + '：自己拼文件正文发请求，' + viaTable] : []),
+    ...(uploadAddress.test(text) && !/\.upload\(/.test(text) ? [file + '：发往上传地址却没经 upload 发，' + viaTable] : []),
   ];
 }
 
 // 不写死文件名单：请求收进各模块的接口文件以后名单会变，所以扫 src 全部文件。
-test('上传只走 src/ui 的 uploadFile：别处不自己拼文件正文发请求，发往上传地址的文件都调 uploadFile', () => {
+test('上传只经接口表调用器的 upload：别处不自己拼文件正文发请求，发往上传地址的文件都经 upload 发', () => {
   const files = sourceFiles()
     .filter((file) => file !== 'modules/core/web/http.ts')
     .map((file) => ({ file, text: readFileSync(file, 'utf8') }));
@@ -255,7 +256,7 @@ test('上传检查认得接口表的写法：用 call() 发上传地址（正文
 const inbox = call<InboxApi>();
 export const upload = (body: { name: string }) => inbox('POST /inbox/upload', { body });`;
   assert.deepEqual(uploadProblems('modules/inbox/web/__upload_probe__.ts', sample), [
-    'modules/inbox/web/__upload_probe__.ts：发往上传地址却没调 uploadFile，改用 src/ui 的 uploadFile 发',
+    'modules/inbox/web/__upload_probe__.ts：发往上传地址却没经 upload 发，' + viaTable,
   ]);
 });
 

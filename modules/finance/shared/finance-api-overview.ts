@@ -1,7 +1,7 @@
 // 归前端财务-甲。财务接口表“概览和月度台账”一块（服务端 modules/finance/server/routes.ts 的 overviewRoutes）：概览、单据的财务记录、月度台账、经营报表。
 // 回答照服务端 modules/finance/server/reports/overview.ts、monthly.ts、monthly-sql.ts 写（金额都是分）；服务端返回值由 route() 的类型检查对上。
 import type { financeMetricNames } from './labels.js';
-import type { ApiJson } from '../../core/shared/index.js';
+import type { ApiFile, ApiJson } from '../../core/shared/index.js';
 import type { Page, Paging } from './finance-api-shapes.js';
 
 /** 月度台账、概览的金额类型：送货、到货、实收、实付、优惠、利息、保证金、接单（叫法在 labels.ts） */
@@ -119,7 +119,10 @@ export type OverviewApi = {
   /** kind 是 orders、delivery、arrival，按先后排（sort 不起作用） */
   'GET /finance/related/:kind/:id': { query?: Paging; response: Page<RelatedRow> };
   'GET /finance/monthly-ledger': { query: MonthlyQuery & Paging; response: MonthlyLedger };
+  /** 月度台账导出 Excel：台账页和概览下钻的条件照传 */
+  'GET /finance/monthly-ledger/export': { query: MonthlyQuery; response: ApiFile };
   'GET /finance/monthly-report': { query: { period: string }; response: MonthlyReport };
+  'GET /finance/monthly-report/export': { query: { period: string }; response: ApiFile };
   'GET /finance/monthly-report/detail': { query: MonthlyQuery & Paging; response: Page<MonthlyRow> };
   /** 到 period 为止最近 months 个月（默认这个月、12 个月，最多 24 个月），从早到晚 */
   'GET /finance/monthly-report/trend': { query?: { period?: string; months?: number }; response: MonthlyReport[] };

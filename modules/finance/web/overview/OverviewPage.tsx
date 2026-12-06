@@ -237,7 +237,7 @@ export default function OverviewPage() {
         more={[
           {
             label: '导出本月经营报表',
-            href: exportHref('/monthly-report/export', { period }),
+            href: exportHref('GET /finance/monthly-report/export', { query: { period } }),
             download: true,
           },
         ]}

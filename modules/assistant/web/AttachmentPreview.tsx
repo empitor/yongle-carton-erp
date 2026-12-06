@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { FileText, X, Download, Plus, Minus } from 'lucide-react';
 import type { ChatAttachment } from './assistant-types';
 import { useBackLayer, Loading } from '../../core/web/index';
-import { attachmentUrl, fileSize, remoteCopyNote } from './attachment-slots';
+import { attachmentUrl } from './assistant-api';
+import { fileSize, remoteCopyNote } from './attachment-slots';
 import { useAttachmentDocument } from './useAttachmentDocument';
 import { canZoom, usePreviewZoom } from './attachment-zoom';
 

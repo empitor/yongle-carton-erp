@@ -25,9 +25,15 @@ export const slowTests = {
     '出口里没人用的名字和每个模块的出口个数只许变少（和基线比）':
       '要读并解析 server/、shared/、src/、scripts/、tests/ 全部源码（约 1900 个文件）取每处引用用了出口的哪些名字，快不了',
   },
+  'tests/checks/api-tables.test.ts': {
+    '服务端挂的每个地址都经 route() 按接口表注册，方法和地址对得上表里的一个键':
+      '接口表的键要按类型展开（交叉、Pick、按种类映射出来的键），得为服务端全部用 route() 的文件建 TypeScript 类型程序（约 2.5 秒），同一文件后几条复用，快不了',
+  },
   'tests/checks/docs-generated.test.ts': {
     'docs/生成/出口表.md 和代码重新生成的一字不差':
       '要真生成一遍出口表（同上，解析全部源码算每个出口被谁用）再逐字比，快不了',
+    'docs/生成/接口表.md 和代码重新生成的一字不差':
+      '要真生成一遍接口表（同 api-tables.test.ts，为服务端用 route() 的文件建类型程序展开接口表）再逐字比，快不了',
   },
   'tests/core/backup-restore.test.ts': {
     '版本记录不完整、结构被改过的备份，即使清单哈希正确也拒绝恢复，不改目标目录；备份时不比结构':

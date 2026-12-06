@@ -39,7 +39,7 @@ type ApiSample = { name: string; file: string; code: string; expect: string[]; v
 let apiProbeCount = 0;
 /** 每条样例各用一个文件名，同一批里不能重名 */
 const apiProbe = (dir: string) => dir + '__api_probe_' + ++apiProbeCount + '__.tsx';
-const head = `import { call, uploadFile } from '../../core/web/index';
+const head = `import { call } from '../../core/web/index';
 import { authorizedRequest } from '../../core/web/http';
 import { exportHref } from './fin-api';
 import { ExportLink } from './layout';
@@ -83,7 +83,7 @@ const apiSamples: ApiSample[] = [
     '越界',
   ),
   fin('window.open 打开单据流转的打印页', `export const probe = () => window.open('/api/flow/' + id + '/print');`, ['/flow/:id/print'], '越界'),
-  fin('uploadFile 到别的模块', `export const probe = (f: File) => uploadFile('/api/inbox/upload', f);`, ['/inbox/upload'], '越界'),
+  fin('按接口表上传到别的模块（call().upload）', `export const probe = (f: File) => call().upload('POST /inbox/upload', { file: f });`, ['/inbox/upload'], '越界'),
   fin(
     '按接口表发（call()）：键里的地址照样算',
     `const records = call();
@@ -106,18 +106,23 @@ export const c = () => get('GET /products');`,
   fin('call() 的键开头没登记也报', `export const probe = () => call()('POST /unregistered-call/x', { body: {} });`, ['/unregistered-call/x'], '没登记'),
   // ---------- 不该误报 ----------
   fin(
-    "财务封装补 /finance：exportHref('/flow') 是 /finance/flow，不是单据流转",
-    `export const Probe = () => { exportHref('/flow', { period: '2026-01' }); return null; };`,
-    ['/finance/flow'],
+    "财务的导出地址按接口表的键算：exportHref('GET /finance/tax/export') 是 /finance/tax/export",
+    `export const Probe = () => { exportHref('GET /finance/tax/export', { query: { period: '2026-01' } }); return null; };`,
+    ['/finance/tax/export'],
   ),
-  fin('财务封装的参数先存进变量', `export const Probe = () => { const p = '/flow'; return <ExportLink path={p} />; };`, ['/finance/flow']),
   fin(
-    'exportHref、ExportLink 补 /finance：拼接的、带查询参数的都算',
-    `export const probe = () => exportHref('/vouchers/' + id + '/post');
-export const read = () => exportHref('/orders', { page: 1 });
-export const href = exportHref('/flow/export', { period: '2026-01' });
-export const Probe = () => <ExportLink path="/purchases/export" />;`,
-    ['/finance/flow/export', '/finance/orders', '/finance/purchases/export', '/finance/vouchers/:id/post'],
+    '导出的键先存进变量、交给 ExportLink 的都算',
+    `export const Probe = () => {
+  const k = 'GET /finance/archive/download' as const;
+  return <ExportLink href={exportHref(k, { query: { period: '2026-01' } })} />;
+};`,
+    ['/finance/archive/download'],
+  ),
+  fin(
+    '导出的键带路径参数、查询参数的都算',
+    `export const href = exportHref('GET /finance/books/:kind/export', { params: { kind: 'general' }, query: { period: '2026-01' } });
+export const file = exportHref('GET /finance/attachments/:id', { params: { id } });`,
+    ['/finance/attachments/:id', '/finance/books/:id/export'],
   ),
   fin(
     '地址是封装的第二个参数（第一个是方法）：照样补前缀；封装里写的前缀在它自己那行算一次',
@@ -214,7 +219,7 @@ test('登记的每个地址前缀在服务端都还挂着路由，前端模块�
 });
 
 test('采购库存拥有采购、仓储和订货单路由，归档和成品批次保留原挂载', () => {
-  const routes = serverRouteList();
+  const routes = serverRouteList().map(({ method, path, file }) => ({ method, path, file }));
   const archive = routes.filter(({ path }) => path === '/purchases/batch');
   assert.deepEqual(archive, [{ method: 'POST', path: '/purchases/batch', file: 'modules/lifecycle/server/lifecycle-router.ts' }]);
   const batches = routes.filter(({ path }) => path === '/flow/stock-batches/:id');

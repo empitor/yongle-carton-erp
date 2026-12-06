@@ -72,7 +72,7 @@ export default function BooksTab({ head }: { head: HeadFn }) {
         more: [
           {
             label: '导出' + (bookTypes.find(([k]) => k === kind)?.[1] ?? '账簿'),
-            href: exportHref('/books/' + kind + '/export', query),
+            href: exportHref('GET /finance/books/:kind/export', { params: { kind }, query }),
             download: true,
           },
         ],

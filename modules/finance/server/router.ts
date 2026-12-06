@@ -33,7 +33,7 @@ export function financeRouter(store: Store, auth: RequestAuth | undefined, probl
     catchUp(store, user, problems);
     next();
   });
-  const routes: FinanceRoutes = { router, on: route<FinanceApi>(router, FINANCE_MOUNT), store, actor };
+  const routes: FinanceRoutes = { on: route<FinanceApi>(router, FINANCE_MOUNT), store, actor };
   ledgerPages(routes);
   partyCashPages(routes);
   costPeriodPages(routes);

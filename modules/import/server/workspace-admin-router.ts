@@ -8,7 +8,7 @@ export type Operator = (req: Request) => Actor | null | undefined;
 /**
  * AI 导入的归档、永久删除和错误档案（/api/ai/imports/ 下，接口表 modules/import/shared/imports-api.ts）。
  * 软删除只有归档：有业务编辑权限就能归档、恢复；永久删除只给本机管理员；错误档案要业务编辑权限。
- * 一条错误档案带 ?download=1 时要加下载头，route() 设不了响应头，照旧用 express 注册。
+ * 一条错误档案按文件注册（on.file）：带 ?download=1 时加下载头。
  */
 export function workspaceAdminRouter(manager: ImportManager, operator: Operator) {
   const router = Router(),
@@ -26,10 +26,11 @@ export function workspaceAdminRouter(manager: ImportManager, operator: Operator)
     const q = diagnosticsQuerySchema.parse(query);
     return manager.failures(q.workspaceId, q.offset);
   });
-  router.get('/diagnostics/:failureId', (req, res) => {
+  on.file('GET /ai/imports/diagnostics/:failureId', ({ param, req, res }) => {
     diagnosticActor(req);
-    const record = manager.failure(String(req.params.failureId));
-    if (req.query.download === '1') res.set('Content-Disposition', 'attachment; filename="ai-failure-' + record.id + '.json"');
+    const record = manager.failure(param('failureId'));
+    if (req.query.download === '1')
+      res.set('Content-Disposition', 'attachment; filename="ai-failure-' + record.id + '.json"');
     res.json(record);
   });
   return router;

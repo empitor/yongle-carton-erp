@@ -1,6 +1,6 @@
 // 对外接口：别的模块只能从这里引用这个模块
 // 助手附件：大小上限、种类和交给模型的方式（服务端拒收、页面选文件、建表的 CHECK 都按这一份）
-export { attachmentKinds, attachmentLimitMb, attachmentLimits, attachmentSizeMessage, attachmentTransfers } from './assistant-attachments.js';
+export { attachmentKinds, attachmentLimitMb, attachmentLimits, attachmentSizeMessage } from './assistant-attachments.js';
 export { adminSettingsLink, assistantManagementHash, businessSettingsTab, navigationTargets, pageLink } from './assistant-navigation.js';
 export { pageObserveSchema, pageSnapshotSchema } from './assistant-page.js';
 export type { PageObserveOptions, PageSnapshot } from './assistant-page.js';

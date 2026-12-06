@@ -208,8 +208,8 @@ export function operationsRouter(store: Store, auth?: RequestAuth) {
     includeForRecord: (req) => includeArchivedForRecord(auth?.actor(req)),
   };
   // 登记到货（地址挂在订货单下面，唯一入口 registerArrival）；页面凭证由装配层对所有写接口统一检查
-  // 登记的是到货单：校验没过时报错按到货单的栏目叫法说（实到数量、供应商送货单号，server/http-errors.ts）
-  router.all('/order-batches/:id/receive', (_req, res, next) => {
+  // 登记的是到货单：校验没过时报错按到货单的栏目叫法说（实到数量、供应商送货单号，server/http-errors.ts）；是中间件不是地址
+  router.use('/order-batches/:id/receive', (_req, res, next) => {
     res.locals.fieldRecord = 'arrival';
     next();
   });

@@ -1,5 +1,5 @@
 import { DEFAULT_PAGE_SIZE } from '../../core/shared/index';
-import { call, readAuthState, uploadFile } from '../../core/web/index';
+import { call, readAuthState } from '../../core/web/index';
 import {
   inboxChannels,
   type BotChannel,
@@ -23,7 +23,7 @@ export function readInbox({ status, channel, q, page }: InboxFilter, pageSize = 
 export const readInboxItem = (id: number) => inbox('GET /inbox/:id', { params: { id } });
 /** 消息来源：手动和各家机器人，带连没连上 */
 export const readInboxChannels = () => inbox('GET /inbox/channels');
-export const inboxFileUrl = (id: number) => '/api/inbox/' + id + '/file';
+export const inboxFileUrl = (id: number) => inbox.href('GET /inbox/:id/file', { params: { id } });
 
 /** 改处理状态（标为已处理、忽略、恢复待处理）；从收件新建订单走 createInboxOrder */
 export const setInboxStatus = (row: { id: number; version: number }, status: InboxStatus) =>
@@ -51,11 +51,11 @@ export const addInboxText = (text: string) => inbox('POST /inbox', { body: { tex
 export async function uploadInboxFiles(files: File[]) {
   const { csrf } = await readAuthState();
   for (const file of files)
-    await uploadFile('/api/inbox/upload?name=' + encodeURIComponent(file.name), file, {
-      token: csrf,
-      contentType: file.type,
-      failure: file.name + ' 上传失败',
-    });
+    await inbox.upload(
+      'POST /inbox/upload',
+      { query: { name: file.name }, file },
+      { token: csrf, contentType: file.type, failure: file.name + ' 上传失败' },
+    );
 }
 
 /** 消息接入：各家机器人的设置和连接状态 */

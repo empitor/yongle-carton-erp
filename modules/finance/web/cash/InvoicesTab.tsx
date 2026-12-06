@@ -114,7 +114,9 @@ export default function InvoicesTab({ head }: { head: HeadFn }) {
       {head({
         children: <PeriodInput value={period} onChange={setPeriod} />,
         primary: perms.edit ? { label: '新建发票', onClick: () => setDialog(true) } : null,
-        more: [{ label: '导出税务底稿', href: exportHref('/tax/export', { period }), download: true }],
+        more: [
+          { label: '导出税务底稿', href: exportHref('GET /finance/tax/export', { query: { period } }), download: true },
+        ],
       })}
       <div className="fin-toolbar">
         <Segmented

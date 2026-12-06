@@ -45,7 +45,7 @@ export default function FilePreview({ workspace }: { workspace?: Workspace }) {
           <div className="oi-image-canvas">
             <img
               alt={workspace.fileName + ' 原图'}
-              src={url + '?view=image'}
+              src={workspaceFileUrl(workspace.id, 'image')}
               style={{
                 width: zoom === 1 ? '100%' : zoom * 100 + '%',
                 maxHeight: zoom === 1 ? '100%' : 'none',

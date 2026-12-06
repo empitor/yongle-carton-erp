@@ -8,11 +8,6 @@ export const remoteCopyNote = '传到 DeepSeek 的那份最多留 7 天；你删
 /** 选文件时收哪些类型：文件框的 accept、选好后的格式检查都按这一份 */
 export const attachmentAccept = '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt';
 
-export const attachmentUrl = (a: ChatAttachment, download = false) =>
-  '/api/assistant/attachments/' +
-  encodeURIComponent(a.id) +
-  '/file' +
-  (download ? '?download=1' : '');
 export const fileSize = (n: number) =>
   n < KIB
     ? `${n} B`

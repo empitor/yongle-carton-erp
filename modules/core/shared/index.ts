@@ -36,4 +36,4 @@ export { fieldRegistry, fieldTitle } from './field-names.js';
 export { fieldNamer, userError } from './user-errors.js';
 export { APP_VERSION, APP_VERSION_HEADER } from './version.js';
 export { splitApiKey } from './api-table.js';
-export type { ApiJson, ApiKey, ApiParamName, ApiQuery, ApiTable, Empty } from './api-table.js';
+export type { ApiFile, ApiJson, ApiKeyOf, ApiParamName, ApiTable, Empty } from './api-table.js';

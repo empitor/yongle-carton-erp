@@ -3,7 +3,7 @@ import '../shared/business-management/index.js';
 import './database.js';
 import { createOrder, salesRouters } from '../modules/sales/server/index.js';
 import express, { type Express, type Request, type Response, type NextFunction } from 'express';
-import { pageProblemRouter, proxyIngress, registries, requirePermission, requireSuperAdminAccount, requireSuperModeFor, type Deployment, type ProblemLog, type Store } from '../modules/core/server/index.js';
+import { pageProblemRouter, proxyIngress, registries, requirePermission, requireSuperAdminAccount, requireSuperModeFor, route, type Deployment, type ProblemLog, type Store } from '../modules/core/server/index.js';
 import { userManualRouter } from '../modules/system/server/index.js';
 import { operationsRouter } from '../modules/operations/server/index.js';
 import { workbenchRouter } from '../modules/overview/server/index.js';
@@ -29,7 +29,7 @@ import type { AssistantManager } from '../modules/assistant/server/index.js';
 import { assistantRouter } from '../modules/assistant/server/index.js';
 import { dataManagementRouter } from '../modules/admin/server/index.js';
 import { deletionRouter, lifecycleRouter } from '../modules/lifecycle/server/index.js';
-import { APP_VERSION } from '../modules/core/shared/index.js';
+import { APP_VERSION, type DiagnosticsApi } from '../modules/core/shared/index.js';
 import '../modules/system/shared/index.js';
 import { SERVICE_APP_NAME } from './local-service.js';
 
@@ -56,20 +56,20 @@ registries.operationLabels.register('装配', { resources: [['/health', '服务�
 
 /** 健康检查：从域名进来的只回 ok，版本号、进程号不对外（停服务、启动、打补丁的脚本都走本机端口） */
 function healthRoute(app: Express, deployment: Deployment | undefined) {
-  app.get('/api/health', (req, res) =>
-    res.json(
-      proxyIngress(req, deployment)
-        ? { ok: true }
-        : {
-            ok: true,
-            app: SERVICE_APP_NAME,
-            version: APP_VERSION,
-            processId: process.pid,
-            mode: deployment ? '服务器部署版' : '本机开发验收版',
-            database: 'SQLite',
-          },
-    ),
+  const health = express.Router();
+  route<DiagnosticsApi>(health)('GET /health', ({ req }): DiagnosticsApi['GET /health']['response'] =>
+    proxyIngress(req, deployment)
+      ? { ok: true }
+      : {
+          ok: true,
+          app: SERVICE_APP_NAME,
+          version: APP_VERSION,
+          processId: process.pid,
+          mode: deployment ? '服务器部署版' : '本机开发验收版',
+          database: 'SQLite',
+        },
   );
+  app.use('/api', health);
 }
 
 /** 提示词只有这一套地址：/api/ai/prompt-modules 列模块，每个模块挂在自己的 apiPath 下。 */

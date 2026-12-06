@@ -5,7 +5,7 @@ import { Readiness, type TabProps } from './FormalReports';
 import { FinSection, PeriodInput, ExportLink } from '../layout';
 import { FIN_TABLE } from '../table';
 import { Status } from '../status';
-import { useFinRead, type FinData } from '../fin-api';
+import { exportHref, useFinRead, type FinData } from '../fin-api';
 import { reportOf } from './reports-api';
 
 type Report = FinData<'GET /finance/reports/:kind'>;
@@ -35,7 +35,11 @@ function TrialBalance({ period }: { period: string }) {
       title="试算平衡"
       note={data ? (data.balanced ? '借贷平衡' : '借贷不平，结账前要查清') : undefined}
       collapsed
-      extra={<ExportLink path="/reports/trial/export" query={{ period }} />}
+      extra={
+        <ExportLink
+          href={exportHref('GET /finance/reports/:kind/export', { params: { kind: 'trial' }, query: { period } })}
+        />
+      }
     >
       <FormMessage>{error}</FormMessage>
       {data && (

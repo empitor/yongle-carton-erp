@@ -3,6 +3,7 @@
 // 到期提醒、现结优惠、账龄合计三种是甲在第 1 批给概览写的（照 modules/finance/server/parties/due.ts、parties.ts、finance-rows.ts、terms.ts）。
 // 正文类型从 finance-bodies-parties.ts 的规则推出（服务端照同一份校验）。
 import type { z } from 'zod';
+import type { ApiFile } from '../../core/shared/index.js';
 import type { Page, Paging } from './finance-api-shapes.js';
 import type {
   badDebtBody,
@@ -342,6 +343,8 @@ export type PartiesApi = {
   'GET /finance/statements': { query: StatementQuery; response: Statement };
   /** 标记对账状态，回对账记录 */
   'PUT /finance/statements': { body: z.input<typeof statementMarkBody>; response: StatementRecord };
+  /** 对账单导出 Excel */
+  'GET /finance/statements/export': { query: StatementQuery; response: ApiFile };
   /** 保证金列表：kind 只看付出（paid）或收到（received），partyId 只看一个单位 */
   'GET /finance/deposits': { query?: { kind?: 'paid' | 'received'; partyId?: number } & Paging; response: Page<DepositRow> };
   /** 新建保证金，回 fin_deposits 一行 */

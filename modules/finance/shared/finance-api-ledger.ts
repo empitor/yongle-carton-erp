@@ -1,6 +1,6 @@
 // 归前端财务-甲。财务接口表“凭证账簿”一块（服务端 modules/finance/server/routes.ts 的 ledgerRoutes）：凭证、来源页面生成的凭证、账簿、修改记录。
 import type { z } from 'zod';
-import type { ApiJson, pagingSchema } from '../../core/shared/index.js';
+import type { ApiFile, ApiJson, pagingSchema } from '../../core/shared/index.js';
 import type {
   auxiliaryKinds,
   voucherChangeSchema,
@@ -149,6 +149,11 @@ export type LedgerApi = {
   'GET /finance/books/:kind': {
     query: { period: string; account?: string; auxiliaryKind?: string; auxiliaryId?: string } & CorePaging;
     response: BookPage<BookBalanceRow> | BookPage<BookEntryRow>;
+  };
+  /** 一本账导出 Excel（同样的条件，全部行） */
+  'GET /finance/books/:kind/export': {
+    query: { period: string; account?: string; auxiliaryKind?: string; auxiliaryId?: string };
+    response: ApiFile;
   };
   /** 财务的修改记录，按北京时间的日期筛 */
   'GET /finance/audit': {

@@ -1,15 +1,14 @@
-import { z } from 'zod';
-import { attachmentKinds, attachmentTransfers, inventoryPolicyBody, type AssistantApi, type JsonView } from '../shared/index';
+import { inventoryPolicyBody, type AssistantApi, type JsonView } from '../shared/index';
 import type { ReadAloudRequest } from '../shared/index';
 import { isRecord } from '../../core/shared/index';
-import { call, readAuthState, request, throwIfFailed, uploadFile } from '../../core/web/index';
-import { attachmentUrl } from './attachment-slots';
+import { call, readAuthState, throwIfFailed } from '../../core/web/index';
 import type { ChatAttachment } from './assistant-types';
 
 /*
  * 助手前端的全部请求：会话、发一句话、核对卡片、附件、记忆、工具启停、朗读、语音。
  * 组件和 hook 只调这里的函数，不自己写地址；一个地址只在这里发一处。
- * JSON 的走接口表（modules/assistant/shared/assistant-api.ts）；录音识别、朗读的音频流、上传附件、读附件原件、回复的事件流不是 JSON，照旧手写。
+ * 都按接口表（modules/assistant/shared/assistant-api.ts）发：录音识别、上传附件用 upload，朗读的音频流、读附件原件、
+ * 回复的事件流用 open 拿原始响应，附件原件的地址用 href 拼。
  */
 const assistant = call<AssistantApi>();
 type Reply<K extends keyof AssistantApi> = AssistantApi[K]['response'];
@@ -29,14 +28,10 @@ export const deleteThread = (id: string) =>
 /** 停止回复：告诉服务器别再往下办 */
 export const cancelReply = (id: string) => assistant('POST /assistant/threads/:id/cancel', { params: { id }, body: {} });
 
+type ChatBody = AssistantApi['POST /assistant/threads/:id/chat']['body'];
 /** 发一句话（或卡片确认、拒绝的结果）：返回回复的事件流响应，由 readEventStream（modules/core/web）读 */
-export async function postChat(threadId: string, csrf: string, body: object, signal: AbortSignal): Promise<Response> {
-  const r = await request('/api/assistant/threads/' + threadId + '/chat', {
-    method: 'POST',
-    signal,
-    headers: { 'Content-Type': 'application/json', 'X-ERP-Auth-Token': csrf },
-    body: JSON.stringify(body),
-  });
+export async function postChat(threadId: string, csrf: string, body: ChatBody, signal: AbortSignal): Promise<Response> {
+  const r = await assistant.open('POST /assistant/threads/:id/chat', { params: { id: threadId }, body }, { token: csrf, signal });
   await throwIfFailed(r, '请求失败，请稍后重试。');
   return r;
 }
@@ -65,40 +60,17 @@ export const rejectPreview = (id: string) =>
 
 // ---- 附件 ----
 
-/**
- * 上传附件的回答（服务端 modules/assistant/server/router.ts 交回的 AssistantAttachment）。上传地址不在接口表里，回答按它核对；
- * kind、transfer 按 modules/core/shared 列的取值收，和会话里的附件（ChatAttachment）同一个类型。
- */
-export const chatAttachmentSchema: z.ZodType<ChatAttachment> = z.looseObject({
-  id: z.string(),
-  threadId: z.string(),
-  name: z.string(),
-  size: z.number(),
-  mime: z.string(),
-  kind: z.enum(attachmentKinds),
-  sha256: z.string(),
-  createdAt: z.string(),
-  deleted: z.boolean(),
-  transfer: z.enum(attachmentTransfers),
-  width: z.number().optional(),
-  height: z.number().optional(),
-});
 /** 传一份附件到这段会话；uploadId 相同的重传服务器不会重复保存 */
-export async function uploadAttachment(
+export const uploadAttachment = (
   threadId: string,
   file: File,
   o: { token: string; signal: AbortSignal; name: string; uploadId: string },
-): Promise<ChatAttachment> {
-  const reply = await uploadFile('/api/assistant/threads/' + threadId + '/attachments', file, {
-    token: o.token,
-    signal: o.signal,
-    headers: { 'X-File-Name': encodeURIComponent(o.name), 'X-Upload-Id': o.uploadId },
-    failure: o.name + ' 上传失败',
-  });
-  const parsed = chatAttachmentSchema.safeParse(reply);
-  if (!parsed.success) throw new Error(o.name + ' 上传后服务器回的内容不对，请重试。');
-  return parsed.data;
-}
+): Promise<ChatAttachment> =>
+  assistant.upload(
+    'POST /assistant/threads/:id/attachments',
+    { params: { id: threadId }, headers: { 'X-File-Name': encodeURIComponent(o.name), 'X-Upload-Id': o.uploadId }, file },
+    { token: o.token, signal: o.signal, failure: o.name + ' 上传失败' },
+  );
 export const deleteAttachment = (id: string) =>
   assistant('POST /assistant/attachments/:id/delete', { params: { id }, body: { acknowledged: true } });
 /** 还没传完的附件移除：告诉服务器这次上传不要了 */
@@ -107,9 +79,12 @@ export const cancelAttachmentUpload = (threadId: string, uploadId: string) =>
     params: { id: threadId },
     body: { uploadId, acknowledged: true },
   });
+/** 附件原件的地址（预览、缩略图、下载链接用）：download 时浏览器按下载处理 */
+export const attachmentUrl = (a: ChatAttachment, download = false) =>
+  assistant.href('GET /assistant/attachments/:id/file', { params: { id: a.id }, query: download ? { download: '1' } : {} });
 /** 预览用：读附件原文件的字节 */
 export async function readAttachmentBytes(file: ChatAttachment, signal: AbortSignal) {
-  const response = await request(attachmentUrl(file), { signal });
+  const response = await assistant.open('GET /assistant/attachments/:id/file', { params: { id: file.id } }, { signal });
   // 失败按统一方式读：网关错误页不报语法错误，会话失效回登录页
   await throwIfFailed(response, '附件无法读取');
   return response.arrayBuffer();
@@ -147,13 +122,7 @@ export const setToolEnabled = (name: string, enabled: boolean, expectedRevision:
 
 /** 朗读一条回复：返回音频流和服务器给的采样率（没给是 0），调用方边收边播 */
 export async function openReadAloud(csrf: string, body: ReadAloudRequest, signal: AbortSignal) {
-  const response = await request('/api/assistant/speak', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', 'X-ERP-Auth-Token': csrf },
-    body: JSON.stringify(body),
-    signal,
-  });
+  const response = await assistant.open('POST /assistant/speak', { body }, { token: csrf, signal });
   await throwIfFailed(response, '朗读失败，请重试。');
   if (!response.body) throw new Error('朗读失败，请重试。');
   return {
@@ -173,18 +142,13 @@ export async function speechToken(userId: string | undefined, signal: AbortSigna
   return auth.csrf;
 }
 
-/** 录音识别的回答（modules/assistant/shared 的 SpeechResult）：只用识别出的文字 */
-export const speechReplySchema = z.object({ text: z.string() });
 /** 录音交给 DeepSeek 识别，返回识别出的文字（去掉首尾空白） */
 export async function transcribe(csrf: string, pcm: ArrayBuffer, signal: AbortSignal) {
   // 和别的上传同一个入口：失败时统一读说明，会话失效回登录页，网关错误页说服务暂时不可用
-  const data = speechReplySchema.safeParse(
-    await uploadFile('/api/assistant/transcribe', new Blob([pcm]), {
-      token: csrf,
-      signal,
-      failure: '语音识别失败，请重试。',
-    }),
+  const reply = await assistant.upload(
+    'POST /assistant/transcribe',
+    { file: new Blob([pcm]) },
+    { token: csrf, signal, failure: '语音识别失败，请重试。' },
   );
-  if (!data.success) throw Error('语音识别的结果格式不对，请重试。');
-  return data.data.text.trim();
+  return reply.text.trim();
 }

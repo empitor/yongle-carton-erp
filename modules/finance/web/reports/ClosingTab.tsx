@@ -4,7 +4,7 @@ import { FormMessage, useConfirm, Hint, StatusChip, notify, useAction } from '..
 import OpeningChanges from './OpeningChanges';
 import { StockOpeningRows } from '../stock-opening';
 import { ExportLink } from '../layout';
-import { useFinPerms, useFinRead, type FinData } from '../fin-api';
+import { exportHref, useFinPerms, useFinRead, type FinData } from '../fin-api';
 import { closePeriod, reopenPeriod, runPeriodJob, type ClosingJob } from './reports-api';
 import { accrualNotice, type PeriodJobExtra } from '../costs/costs-api';
 import { FormDialog } from '../FormDialog';
@@ -341,7 +341,10 @@ export default function ClosingTab({ period }: { period: string }) {
               <button className="secondary" onClick={() => setDialog(true)}>
                 反结账
               </button>
-              <ExportLink path="/archive/download" query={{ period }} label="下载归档文件" />
+              <ExportLink
+                href={exportHref('GET /finance/archive/download', { query: { period } })}
+                label="下载归档文件"
+              />
               <span className="fb-closing-note" />
             </>
           )}

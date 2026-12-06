@@ -1,7 +1,7 @@
 // 财务的接口地址（挂在 /api/finance 下）：这里是设置、凭证账簿、业务单据进财务、概览和月度台账几页，
-// 和各页共用的下载、上传写法；应收应付和资金发票在 routes-cash.ts，费用资产工资和报表结账在 routes-period.ts。
+// 和各页共用的导出 Excel、读上传字节的写法；应收应付和资金发票在 routes-cash.ts，费用资产工资和报表结账在 routes-period.ts。
 // 登录、财务权限、页面凭证和出错处理在 router.ts。
-import express, { type Request, type Router } from 'express';
+import type { Request } from 'express';
 import { periodSchema, voucherTransitions, type FinanceApi } from '../shared/index.js';
 import type { Actor, Store, route } from '../../core/server/index.js';
 import { financeError } from './base/core.js';
@@ -22,38 +22,31 @@ import { FinanceSettings } from './base/settings.js';
 import { FinanceTemplates } from './base/template.js';
 import { readStockOpeningCheck } from './costing/costing-opening-check.js';
 
-/** 注册财务地址要用的：JSON 来回的走接口表（on），回文件、收原始字节的直接挂在 router 上 */
+/** 注册财务地址要用的：都按接口表注册（on；回文件 on.file、收原始字节 on.upload） */
 export type FinanceRoutes = {
-  router: Router;
   on: ReturnType<typeof route<FinanceApi>>;
   store: Store;
   /** 这次请求的操作人（要财务查看权限） */
   actor: (req: Request) => Actor;
 };
+type FileKey = Parameters<FinanceRoutes['on']['file']>[0];
 
-/** 下载 Excel：回文件内容，不是 JSON 来回，不进接口表。path 不带 /finance */
+/** 下载 Excel：按回文件的键注册（接口表里 response 是 ApiFile） */
 export function exportSheet(
-  { router, actor }: FinanceRoutes,
-  path: string,
+  { on, actor }: FinanceRoutes,
+  key: FileKey,
   build: (a: Actor, req: Request) => { filename: string; bytes: Promise<Buffer> },
 ) {
-  router.get(path, async (req, res) => {
+  on.file(key, async ({ req, res }) => {
     const { filename, bytes } = build(actor(req), req);
     financeAttachment(res, filename, 'xlsx', await bytes);
   });
 }
 
-/** 上传文件字节（application/octet-stream）：收的是原始字节，不是 JSON，不进接口表。path 不带 /finance */
-export function upload(
-  { router, actor }: FinanceRoutes,
-  path: string,
-  max: string,
-  save: (a: Actor, req: Request, bytes: Buffer) => unknown,
-) {
-  router.post(path, express.raw({ type: 'application/octet-stream', limit: max }), async (req, res) => {
-    if (!Buffer.isBuffer(req.body) || !req.body.length) financeError('请上传文件字节。');
-    res.json(await save(actor(req), req, req.body));
-  });
+/** 上传收到的文件字节（on.upload 只收 application/octet-stream）：没收到就报 */
+export function uploaded(bytes: unknown): Buffer {
+  if (!Buffer.isBuffer(bytes) || !bytes.length) return financeError('请上传文件字节。');
+  return bytes;
 }
 
 /** 财务设置：启用、科目、期间、凭证模板 */
@@ -74,7 +67,7 @@ function settingsRoutes({ on, store, actor }: FinanceRoutes) {
 
 /** 凭证和账簿 */
 function ledgerRoutes(routes: FinanceRoutes) {
-  const { router, on, store, actor } = routes;
+  const { on, store, actor } = routes;
   const ledger = new FinanceLedger(store),
     derived = new FinanceDerivedVouchers(store),
     books = new FinanceBooks(store),
@@ -90,8 +83,8 @@ function ledgerRoutes(routes: FinanceRoutes) {
   on('POST /finance/source-vouchers/:id/withdraw', ({ param, body, req }) => derived.withdraw(actor(req), param('id'), body));
   on('POST /finance/source-vouchers/:id/reverse', ({ param, body, req }) => derived.reverse(actor(req), param('id'), body));
   on('GET /finance/books/:kind', ({ param, query, req }) => books.read(actor(req), param('kind'), query));
-  router.get('/books/:kind/export', async (req, res) => {
-    const { title, period, bytes } = books.export(actor(req), req.params.kind, req.query);
+  on.file('GET /finance/books/:kind/export', async ({ param, req, res }) => {
+    const { title, period, bytes } = books.export(actor(req), param('kind'), req.query);
     financeAttachment(res, title + '-' + period, 'xlsx', await bytes);
   });
   on('GET /finance/audit', ({ query, req }) => auditLog.list(actor(req), query));
@@ -127,7 +120,7 @@ function overviewRoutes(routes: FinanceRoutes) {
   on('GET /finance/related/:kind/:id', ({ param, query, req }) => overview.related(actor(req), param('kind'), param('id'), query));
   on('GET /finance/monthly-ledger', ({ query, req }) => overview.monthlyLedger(actor(req), query));
   // 台账页和概览下钻都从这里导出，条件（类型、单据月份、待补税率）照传
-  exportSheet(routes, '/monthly-ledger/export', (a, r) => {
+  exportSheet(routes, 'GET /finance/monthly-ledger/export', (a, r) => {
     const period = periodSchema.parse(r.query.period);
     const rows = allPages<ExportRow>((p) => monthly.detail(a, { ...r.query, ...p }));
     return { filename: '月度台账-' + period, bytes: monthlyLedgerWorkbook(period, rows) };
@@ -135,7 +128,7 @@ function overviewRoutes(routes: FinanceRoutes) {
   on('GET /finance/monthly-report', ({ query, req }) => monthly.get(actor(req), query));
   on('GET /finance/monthly-report/detail', ({ query, req }) => monthly.detail(actor(req), query));
   on('GET /finance/monthly-report/trend', ({ query, req }) => monthly.trend(actor(req), query));
-  exportSheet(routes, '/monthly-report/export', (a, r) => {
+  exportSheet(routes, 'GET /finance/monthly-report/export', (a, r) => {
     const data = monthly.get(a, r.query);
     return { filename: '月度经营报表-' + data.period, bytes: monthlyWorkbook(data) };
   });

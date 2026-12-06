@@ -1,5 +1,4 @@
-import { z } from 'zod';
-import { call, isConflict, uploadFile } from '../../../core/web/index';
+import { call, isConflict } from '../../../core/web/index';
 import {
   ALL_CASH_ACCOUNTS,
   exportHref,
@@ -8,7 +7,6 @@ import {
   finWritten,
   requestId,
   uploadFailure,
-  uploadQuery,
   type FinanceWrites,
   type FinQuery,
 } from '../fin-api';
@@ -29,16 +27,6 @@ const send = call<FinanceWrites>();
 type Versioned = { id: number; version: number };
 /** 撤销收付款、撤销核销窗填的：哪天撤、为什么 */
 const datedReason = (v: SubmitValues) => ({ date: filled(v.date, '撤销日期'), reason: filled(v.reason, '原因') });
-/** 上传不在接口表里，回答按结构校验：发票原件存好后的编号（modules/finance/server/base/attachments.ts 的 save） */
-const savedAttachment = z.object({ id: z.number() });
-/** 银行流水导入了几笔、跳过重复几笔（modules/finance/server/cash/bank.ts 的 upload） */
-const bankImported = z.object({ imported: z.number(), duplicates: z.number() });
-/** 上传的回答对不上结构时报中文（不把英文的校验说明给人看） */
-function uploadedAs<T>(schema: z.ZodType<T>, value: unknown, what: string): T {
-  const checked = schema.safeParse(value);
-  if (!checked.success) throw new Error(what + '已上传，但读不出结果，请刷新后查看。');
-  return checked.data;
-}
 
 /* ---------- 列表（FinList 按它们翻页） ---------- */
 
@@ -159,12 +147,12 @@ export async function saveInvoice(values: SubmitValues, direction: string, file?
     originalId: optionalNumber(values.originalId),
   };
   const attachment = file
-    ? uploadedAs(
-        savedAttachment,
-        await finWritten(
-          uploadFile('/api/finance/attachments/upload' + uploadQuery({ filename: file.name }), file, uploadFailure(file)),
+    ? await finWritten(
+        send.upload(
+          'POST /finance/attachments/upload',
+          { query: { requestId: requestId(), filename: file.name }, file },
+          uploadFailure(file),
         ),
-        '发票原件',
       )
     : null;
   return finWritten(
@@ -173,7 +161,8 @@ export async function saveInvoice(values: SubmitValues, direction: string, file?
     }),
   );
 }
-export const invoiceAttachmentHref = (attachmentId: number) => exportHref('/attachments/' + attachmentId);
+export const invoiceAttachmentHref = (attachmentId: number) =>
+  exportHref('GET /finance/attachments/:id', { params: { id: attachmentId } });
 export const confirmInvoice = (inv: Versioned, counterAccount?: string) =>
   finWritten(
     send('POST /finance/invoices/:id/confirm', {
@@ -265,10 +254,10 @@ export const changeNoteStatus = (note: Versioned, v: SubmitValues) =>
 
 /* ---------- 银行流水 ---------- */
 /** 导入到哪个银行账户、文件格式、各项在第几列（JSON 文字）、第一行是不是表头 */
-type BankUpload = { accountId: string; format: 'csv' | 'xlsx'; mapping: string; skipHeader: 0 | 1 };
+type BankUpload = Omit<FinanceWrites['POST /finance/bank/upload']['query'], 'requestId'>;
 export const uploadBankStatement = (query: BankUpload, file: File) =>
-  finWritten(uploadFile('/api/finance/bank/upload' + uploadQuery(query), file, uploadFailure(file))).then((r) =>
-    uploadedAs(bankImported, r, '银行流水'),
+  finWritten(
+    send.upload('POST /finance/bank/upload', { query: { requestId: requestId(), ...query }, file }, uploadFailure(file)),
   );
 export const readBankReconcile = (query: FinQuery<'GET /finance/bank/reconcile'>) =>
   finRead('GET /finance/bank/reconcile', { query });

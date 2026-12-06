@@ -90,7 +90,7 @@ export default function AssetsTab({ head }: { head: HeadFn }) {
           needsDepreciation ? newAction : depAction,
           {
             label: '导出 ' + period + ' 折旧',
-            href: exportHref('/depreciation/export', { period }),
+            href: exportHref('GET /finance/depreciation/export', { query: { period } }),
             download: true,
           },
         ],

@@ -4,13 +4,81 @@
  */
 import { z } from 'zod';
 import {
-  importWorkspaceViewSchema,
+  aiProgressSchema,
+  mappingSchema,
   orderDraftSchema,
+  recognitionModes,
   type DraftChange,
   type ImportFailureRecord,
   type ImportWorkspaceView,
   type OrderDraft,
 } from '../shared/index.js';
+import { importTaskStates } from '../shared/order-draft.js';
+
+const importedSchema = z.object({
+  orderId: z.number(),
+  orderNumber: z.string(),
+  executionId: z.string(),
+  archived: z.boolean(),
+  permanentlyDeleted: z.boolean().optional(),
+  historical: z.boolean().optional(),
+  sourceId: z.string().optional(),
+});
+const taskSchema = z.object({
+  state: z.enum(importTaskStates),
+  startedAt: z.string().optional(),
+  error: z.string().optional(),
+  failureId: z.string().optional(),
+  diagnosticStorageError: z.string().optional(),
+  progress: aiProgressSchema.optional(),
+  position: z.number().optional(),
+  limit: z.number().optional(),
+  attempt: z.number().optional(),
+});
+const evaluationSchema = z.object({
+  issues: z.array(z.object({ path: z.string(), message: z.string(), severity: z.enum(['error', 'review']) })),
+  lineAmounts: z.record(z.string(), z.string().nullable()),
+  totalQuantity: z.string().nullable(),
+  totalAmount: z.string().nullable(),
+});
+const changeSchema = z.object({
+  path: z.string(),
+  label: z.string(),
+  before: z.string().nullable(),
+  after: z.string().nullable(),
+  reason: z.string(),
+  by: z.enum(['assistant', 'person']),
+});
+
+/**
+ * 发给页面的一份工作区视图（view() 交出来的那份，类型 ImportWorkspaceView）的结构：页面按接口表的类型用，不再按结构认；
+ * 库里存的那份在它上面扩展（下面的 workspaceObject）。和类型对不上 tsc 会报（satisfies）。
+ * 任务、识别规则版本、到货关联上传时就写，库里必有；视图的类型里这几栏可省略，这里照类型写。
+ */
+export const importWorkspaceViewSchema = z.object({
+  id: z.string(),
+  revision: z.number().int().nonnegative(),
+  fileName: z.string(),
+  fileHash: z.string(),
+  size: z.number(),
+  createdAt: z.string(),
+  parsed: z.object({ format: z.enum(['xls', 'xlsx', 'docx', 'doc', 'pdf', 'png', 'jpg']) }),
+  draft: orderDraftSchema.nullable(),
+  archived: z.boolean().optional(),
+  mode: z.enum(recognitionModes),
+  arrivalDocId: z.number().nullable().optional(),
+  arrivalSourceId: z.string().nullable().optional(),
+  evaluation: evaluationSchema.nullable(),
+  changes: z.array(changeSchema),
+  canUndo: z.boolean(),
+  mapping: mappingSchema.optional(),
+  mappingInvalidated: z.object({ customer: z.string().optional(), products: z.record(z.string(), z.string()) }).optional(),
+  task: taskSchema.optional(),
+  promptVersion: z.string().optional(),
+  promptPreset: z.object({ id: z.string(), name: z.string(), revision: z.number(), hash: z.string() }).optional(),
+  imported: importedSchema.optional(),
+  historyImport: importedSchema.optional(),
+}) satisfies z.ZodType<ImportWorkspaceView>;
 
 /** 库里存的一份工作区：页面看到的那些，加上改动历史（撤销用）和操作记录；上传时就写的几栏一定有 */
 export type Workspace = ImportWorkspaceView & {
@@ -25,7 +93,7 @@ export type Workspace = ImportWorkspaceView & {
 
 const view = importWorkspaceViewSchema.shape;
 /**
- * 一份识别工作区：在页面视图的结构（modules/import/shared/workspace-view.ts）上扩展，加上改动历史（撤销用）和操作记录。
+ * 一份识别工作区：在页面视图的结构（上面的 importWorkspaceViewSchema）上扩展，加上改动历史（撤销用）和操作记录。
  * 和现在的写入代码写出来的样子一一对应：上传时就写的栏目（任务、到货关联、识别规则版本）库里一定有，
  * 视图里这几栏可省略，这里改成必有；会写 null 的写成可空；对不上的读到就报 StoredDataError，不默认、不丢。
  */

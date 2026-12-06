@@ -108,11 +108,11 @@ const ownApiSamples: OwnApiSample[] = [
     [],
   ),
   sample(
-    '财务封装补 /finance：exportHref 和 ExportLink 不误报为其他模块',
+    '财务的导出地址按接口表的键算：exportHref 和 ExportLink 不误报为其他模块',
     probe('modules/finance/web/'),
     finHead +
-      `export const a = () => exportHref('/flow', { period: '2026-01' });\n` +
-      `export const Probe = () => <ExportLink path="/purchases/export" />;`,
+      `export const a = () => exportHref('GET /finance/tax/export', { query: { period: '2026-01' } });\n` +
+      `export const Probe = () => <ExportLink href={exportHref('GET /finance/archive/download', { query: { period: '2026-01' } })} />;`,
     [],
   ),
   sample(

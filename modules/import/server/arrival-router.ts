@@ -11,8 +11,8 @@ import { aiFailureMessage, replyAi } from './ai-stream.js';
 
 /**
  * AI 导入里到货单类型的两条地址（/api/ai/imports/:id/arrival/…）：识别送货单、把识别结果关联到登记好的到货单。
- * 识别结果不入库；登记到货、确认入库走单据流转。识别边收边推进度（replyAi），回的不一定是 JSON，照旧用 express 注册
- * （接口表里有它，前端经 call({ aiToken, events }) 读事件流）。
+ * 识别结果不入库；登记到货、确认入库走单据流转。识别边收边推进度（replyAi），按事件流注册（on.stream，
+ * 不带 stream 时回 JSON；前端经 call({ aiToken, events }) 读事件流）。
  */
 export function arrivalRouter(manager: ImportManager, operator: Operator, receiptAi: ReceiptAi) {
   const router = Router(),
@@ -30,29 +30,25 @@ export function arrivalRouter(manager: ImportManager, operator: Operator, receip
       throw new AppError('不能关联其他文件的到货记录。', 409);
     return manager.linkArrival(workspace.id, { ...input, ...(sourceId ? { sourceId } : {}) });
   });
-  router.post('/:id/arrival/recognize', async (req, res, next) => {
-    try {
-      const who = actor(req),
-        id = String(req.params.id);
-      const input = arrivalRecognizeSchema.parse(req.body);
-      const { workspace, source } = await prepareArrivalRecognition(manager, receiptAi, id, who);
-      const startedAt = Date.now();
-      const diagnose = (error: unknown) =>
-        manager.recordFailure(error, workspace, { operation: 'analyze', stream: input.stream, stage: 'supplier-arrival', startedAt, actor: who });
-      await replyAi(req, res, {
-        stream: input.stream,
-        abort: () => receiptAi.abort(source.id),
-        run: async (progress) =>
-          source.result && !input.force ? source : receiptAi.analyze(source.id, { force: input.force }, who, progress),
-        onError: diagnose,
-        failure: (error) => ({
-          message: aiFailureMessage(error, '到货识别格式不正确，未保存识别结果。', '到货识别失败，请查看错误档案。'),
-          failureId: diagnose(error),
-        }),
-      });
-    } catch (error) {
-      next(error);
-    }
+  on.stream('POST /ai/imports/:id/arrival/recognize', async ({ param, body, req, res }) => {
+    const who = actor(req),
+      id = param('id');
+    const input = arrivalRecognizeSchema.parse(body);
+    const { workspace, source } = await prepareArrivalRecognition(manager, receiptAi, id, who);
+    const startedAt = Date.now();
+    const diagnose = (error: unknown) =>
+      manager.recordFailure(error, workspace, { operation: 'analyze', stream: input.stream, stage: 'supplier-arrival', startedAt, actor: who });
+    await replyAi(req, res, {
+      stream: input.stream,
+      abort: () => receiptAi.abort(source.id),
+      run: async (progress) =>
+        source.result && !input.force ? source : receiptAi.analyze(source.id, { force: input.force }, who, progress),
+      onError: diagnose,
+      failure: (error) => ({
+        message: aiFailureMessage(error, '到货识别格式不正确，未保存识别结果。', '到货识别失败，请查看错误档案。'),
+        failureId: diagnose(error),
+      }),
+    });
   });
   return router;
 }

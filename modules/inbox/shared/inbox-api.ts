@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { pagingSchema } from '../../core/shared/index.js';
+import type { ApiFile, pagingSchema } from '../../core/shared/index.js';
 import type {
   BotState,
   BotView,
@@ -17,7 +17,7 @@ import type {
 
 /*
  * 收件箱的接口表（服务端 modules/inbox/server/router.ts，挂在 /api/inbox 下）。表的写法见 modules/core/shared/api-table.ts。
- * 下载原件（回文件）和上传文件（收原始字节）不是 JSON 来回，照旧由 express 直接注册。
+ * 上传文件收原始字节（正文按文件自己的类型，文件名放查询参数 name），下载原件回文件。
  */
 /** 列表：这一页的收件、筛出几条、各状态几条（页签数字），带了页码才有 page、pageSize */
 export type InboxList = {
@@ -37,7 +37,11 @@ export type InboxApi = {
   'GET /inbox/bots': { response: BotView[] };
   'POST /inbox/bots/:channel': { body: z.input<typeof botSettingsSchema>; response: BotView[] };
   'POST /inbox': { body: z.input<typeof inboxTextSchema>; response: InboxItem };
+  /** 手动添加一个文件（原样存，按类型分图片和文件） */
+  'POST /inbox/upload': { query: { name: string }; body: ApiFile; response: InboxItem };
   'GET /inbox/:id': { response: InboxItem };
+  /** 原件：一律下载 */
+  'GET /inbox/:id/file': { response: ApiFile };
   'POST /inbox/:id/convert': {
     body: z.input<typeof inboxConvertSchema>;
     response: { workspaceId: string; item: InboxItem; reused: boolean };

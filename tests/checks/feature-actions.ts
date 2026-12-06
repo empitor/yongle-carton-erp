@@ -345,7 +345,7 @@ const finance: UiAction[] = [
   { capability: 'finance-cash', record: '承兑票据', verb: '新建', labels: ['新建票据', '保存票据'], api: 'POST /finance/notes', service: 'FinanceNotes.add' },
   { capability: 'finance-cash', record: '承兑票据', verb: '变更状态', labels: ['变更状态', '确认变更'], api: 'POST /finance/notes/:id/status', service: 'FinanceNotes.change' },
   { capability: 'finance-cash', record: '承兑票据', verb: '核销到欠款', labels: ['核销到欠款'], api: 'POST /finance/notes/:id/allocate', service: 'FinanceNotes.allocate' },
-  { capability: 'finance-cash', record: '银行流水', verb: '导入', labels: ['导入银行流水', '导入流水'], api: 'POST /finance/bank/upload', service: 'FinanceBank.upload', note: '收原始字节，经 uploadFile' },
+  { capability: 'finance-cash', record: '银行流水', verb: '导入', labels: ['导入银行流水', '导入流水'], api: 'POST /finance/bank/upload', service: 'FinanceBank.upload', note: '收原始字节，经 call().upload' },
   {
     capability: 'finance-cash',
     record: '银行流水',
@@ -356,7 +356,7 @@ const finance: UiAction[] = [
     service: 'FinanceBank.match',
   },
   { capability: 'finance-cash', record: '发票', verb: '新建', labels: ['新建发票', '保存发票'], api: 'POST /finance/invoices', service: 'FinanceInvoices.create' },
-  { capability: 'finance-cash', record: '发票原件', verb: '上传', labels: ['保存发票'], api: 'POST /finance/attachments/upload', service: 'FinanceAttachments.save', note: '新建发票带了原件时先传，经 uploadFile' },
+  { capability: 'finance-cash', record: '发票原件', verb: '上传', labels: ['保存发票'], api: 'POST /finance/attachments/upload', service: 'FinanceAttachments.save', note: '新建发票带了原件时先传，经 call().upload' },
   { capability: 'finance-cash', record: '发票', verb: '关联单据', labels: ['关联单据'], api: 'PUT /finance/invoices/:id/links', service: 'FinanceInvoices.link', note: '窗口提交按钮是通用“保存”' },
   { capability: 'finance-cash', record: '发票', verb: '确认', labels: ['确认'], api: 'POST /finance/invoices/:id/confirm', service: 'FinanceInvoiceConfirm.confirm', note: '红字发票先选对方科目再确认' },
   { capability: 'finance-cash', record: '发票', verb: '变更状态', labels: ['变更状态'], api: 'POST /finance/invoices/:id/status', service: 'FinanceInvoices.status' },
@@ -375,7 +375,7 @@ const finance: UiAction[] = [
   { capability: 'finance-costs', record: '固定资产', verb: '调部门或科目', labels: ['调部门或科目', '保存调整'], api: 'PUT /finance/assets/:id', service: 'FinanceAssets.change' },
   { capability: 'finance-costs', record: '固定资产', verb: '处置', labels: ['处置', '确认处置'], api: 'POST /finance/assets/:id/dispose', service: 'FinanceAssets.dispose' },
   { capability: 'finance-costs', record: '折旧', verb: '计提', labels: ['计提折旧', '重做计提折旧'], api: 'POST /finance/depreciation', service: 'FinanceAssets.depreciate', note: '结账页经 runPeriodJob 也调它' },
-  { capability: 'finance-costs', record: '工资表', verb: '导入', labels: ['导入工资表', '重新导入工资表'], api: 'POST /finance/payroll/upload', service: 'FinancePayroll.upload', note: '收原始字节，经 uploadFile' },
+  { capability: 'finance-costs', record: '工资表', verb: '导入', labels: ['导入工资表', '重新导入工资表'], api: 'POST /finance/payroll/upload', service: 'FinancePayroll.upload', note: '收原始字节，经 call().upload' },
   { capability: 'finance-costs', record: '工资', verb: '计提', labels: ['计提工资', '本月没有工资，直接计提', '重做计提工资'], api: 'POST /finance/payroll/confirm', service: 'FinancePayroll.confirm' },
   { capability: 'finance-costs', record: '工资', verb: '发放', labels: ['发放工资', '确认发放'], api: 'POST /finance/payroll/pay', service: 'FinancePayroll.pay' },
   {

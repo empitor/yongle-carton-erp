@@ -4,19 +4,21 @@ import { financeViewer, MAX_PAGE_SIZE, superAdminAccount, type FinancePermission
 import type { FinanceApi } from '../shared/index';
 
 /*
- * 财务页面共用的取数、写入、上传、导出地址和权限（接口表 modules/finance/shared/finance-api.ts）。
+ * 财务页面共用的取数、写入、上传失败说法、导出地址和权限（接口表 modules/finance/shared/finance-api.ts）。
  * 读：页面用 useFinRead / useFinLoad，*-api.ts 和服务接口用 finRead。
  * 写：各页签的 *-api.ts 自己建 `const send = call<FinanceWrites>()` 发（一个写地址只由一个文件发，检查按调 call() 的文件算），
  * 发出去的交给 finWritten，写完让财务页面重读。
  */
 
 type FinKey = keyof FinanceApi & `${string} /${string}`;
-/** 财务的读地址（接口表的键，'GET /finance/…'） */
-type FinReadKey = Extract<FinKey, `GET ${string}`>;
-type FinWriteKey = Exclude<FinKey, FinReadKey>;
+type FinWriteKey = Exclude<FinKey, `GET ${string}`>;
 /** 财务的写地址：各页签 *-api.ts 用 call<FinanceWrites>() 发 */
 export type FinanceWrites = Pick<FinanceApi, FinWriteKey>;
-const reader = call<Pick<FinanceApi, FinReadKey>>();
+const reader = call<Pick<FinanceApi, Extract<FinKey, `GET ${string}`>>>();
+/** 财务的读地址（接口表里回 JSON 的 'GET /finance/…'，读调用器收的键；回文件的导出、原件另算，见 exportHref） */
+type FinReadKey = Parameters<typeof reader>[0];
+/** 回文件的读地址：导出 Excel、归档包、发票原件（拼地址收的键） */
+type FinFileKey = Parameters<typeof reader.href>[0];
 /** 一个地址的回答（类型来自接口表） */
 export type FinData<K extends FinKey> = FinanceApi[K]['response'];
 /** 地址键后面要给的：路径参数、查询参数（和 call() 的一样，按接口表检查） */
@@ -80,23 +82,23 @@ export function useFinRead<K extends FinReadKey>(request: FinRequest<K> | null) 
 
 /* ---------- 上传、导出 ---------- */
 
-/** 上传、导出地址上的查询参数：空的条件不带 */
-const qs = (query?: Record<string, unknown>) => {
-  const params = new URLSearchParams();
-  for (const [k, v] of Object.entries(query || {}))
-    if (v !== undefined && v !== null && v !== '') params.set(k, String(v));
-  const text = params.toString();
-  return text ? '?' + text : '';
-};
-
 /**
- * 上传走 modules/core/web 的 uploadFile，完整地址写在各子目录的接口文件里（cash-api.ts、costs-api.ts）；
- * 这里只补防重复编号（uploadQuery）、失败说法（uploadFailure），传完交给 finWritten 让财务页面重读。
+ * 上传按接口表经各子目录的写调用器发（send.upload，cash-api.ts、costs-api.ts），查询参数里带防重复的 requestId；
+ * 这里只给失败说法（uploadFailure），传完交给 finWritten 让财务页面重读。
  */
-export const uploadQuery = (query: Record<string, unknown>) => qs({ requestId: requestId(), ...query });
 export const uploadFailure = (file: File) => ({ failure: file.name + ' 上传失败' });
-export const exportHref = (path: string, query?: Record<string, unknown>) =>
-  '/api/finance' + path + qs(query);
+/** 回文件的地址后面要给的：路径参数、查询参数（按接口表检查） */
+type HrefInput<K extends FinFileKey> = typeof reader.href<K> extends (key: K, ...input: infer I) => string ? I : never;
+/**
+ * 导出 Excel、下载归档包、看发票原件的地址（给 <a href download>）：按接口表拼，
+ * 条件里的空串不带（日期框清空、没选的筛选），服务端按没给处理。
+ */
+export function exportHref<K extends FinFileKey>(key: K, ...input: HrefInput<K>) {
+  const [path, search = ''] = reader.href(key, ...input).split('?');
+  const query = new URLSearchParams([...new URLSearchParams(search)].filter(([, value]) => value !== ''));
+  const text = query.toString();
+  return path + (text ? '?' + text : '');
+}
 
 /* ---------- 权限、几处共用的选项 ---------- */
 

@@ -99,7 +99,9 @@ export default function FlowLedgerPage() {
       <PageHeading
         title={pageTitle('finance-flow')}
         primary={primary}
-        more={[{ label: '导出台账', href: exportHref('/monthly-ledger/export', query), download: true }]}
+        more={[
+          { label: '导出台账', href: exportHref('GET /finance/monthly-ledger/export', { query }), download: true },
+        ]}
       >
         <PeriodInput
           value={period}

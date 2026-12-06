@@ -1,12 +1,12 @@
-// 识别工作区的两份结构：库里存的（modules/import/server/workspace-document.ts）和发给页面的视图（modules/import/shared/workspace-view.ts）。
-// 各种状态的工作区读出来原样不丢、视图按页面的结构认过也原样不丢；对不上结构的读到就报错。
+// 识别工作区的两份结构（都在 modules/import/server/workspace-document.ts）：库里存的和发给页面的视图。
+// 各种状态的工作区读出来原样不丢、视图按视图的结构认过也原样不丢；对不上结构的读到就报错。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { StoredDataError } from '../../core/server/index.js';
-import type { Workspace } from '../server/workspace-document.js';
-import { emptyImportMapping, importWorkspaceViewSchema } from '../shared/index.js';
+import { importWorkspaceViewSchema, type Workspace } from '../server/workspace-document.js';
+import { emptyImportMapping } from '../shared/index.js';
 import { workspaceRecord } from '../../../tests/support/import-fixtures.js';
 import { asDraft, importWorkspace } from '../../../tests/support/order-import-fixture.js';
 

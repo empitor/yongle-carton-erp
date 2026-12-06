@@ -66,7 +66,7 @@ export default function StatementTab({ kind, head }: { kind: Kind; head: HeadFn 
       {head({
         primary: partyId && perms.edit ? { label: '标记对账状态', onClick: () => setDialog(true) } : null,
         more: partyId
-          ? [{ label: '导出对账单', href: exportHref('/statements/export', query), download: true }]
+          ? [{ label: '导出对账单', href: exportHref('GET /finance/statements/export', { query }), download: true }]
           : [],
       })}
       <div className="fin-toolbar">
