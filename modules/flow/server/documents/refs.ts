@@ -1,4 +1,4 @@
-import { sales } from '../../../sales/server/index.js';
+import { salesReads } from '../../../sales/server/index.js';
 import type { Store } from '../../../core/server/index.js';
 import { operationsReads } from '../../../operations/server/index.js';
 import type { FlowDocument } from '../../shared/index.js';
@@ -50,7 +50,7 @@ export function rewriteRefs(store: Store, id: number, doc: FlowDocument) {
     for (const { orderId, orderLineId, stockId } of doc.lines)
       add({
         orderId, orderLineId, stockId,
-        productId: sales(store).order(orderId, true)?.lines.find((line) => line.id === orderLineId)?.productId,
+        productId: salesReads.records(store).order(orderId, true)?.lines.find((line) => line.id === orderLineId)?.productId,
       });
   }
 }

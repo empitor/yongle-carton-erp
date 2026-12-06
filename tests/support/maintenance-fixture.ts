@@ -3,7 +3,7 @@ import type { FlowKind } from '../../modules/flow/shared/index.js';
 import { pageActor } from './actor-fixture.js';
 import { randomUUID } from 'node:crypto';
 import { Store, localAdministratorActor, type Actor } from '../../modules/core/server/index.js';
-import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { DataManagementService } from '../../modules/admin/tests/admin-services-fixture.js';
 import { countMovementRevisions, listOrderedMovements } from '../../modules/operations/tests/stock-changes-fixture.js';
 

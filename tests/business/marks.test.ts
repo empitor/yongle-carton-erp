@@ -1,6 +1,6 @@
 // 产品的唛头：像产品的备注一样挂在产品上（看、传、删、写一句说明）。唛头不识别。
-import { MarkService, sales } from '../../modules/sales/server/index.js';
-import { markFileRows, productMarkRows } from '../../modules/sales/tests/sales-support-fixture.js';
+import { sales } from '../../modules/sales/server/index.js';
+import { markFileRows, productMarkRows, MarkService } from '../../modules/sales/tests/sales-support-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { Store } from '../../modules/core/server/index.js';
 import { startHttp } from '../support/http-fixture.js';
 import { fixtureOwner } from '../support/flow-fixture.js';
-import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { superActor as fixtureSuperActor } from '../support/actor-fixture.js';
 
 async function fixture() {

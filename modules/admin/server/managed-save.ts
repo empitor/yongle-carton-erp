@@ -4,7 +4,7 @@ import type { Actor } from '../../core/server/index.js';
 import { AppError, reviewedAssistantGrant } from '../../core/server/index.js';
 import { dataManagementNoCreate } from '../shared/managed-fields.js';
 import { documentInfoFields, flowDocNames, flowInput } from '../../flow/shared/index.js';
-import { salesReads, saveBusinessRecord } from '../../sales/server/index.js';
+import { salesForAdmin, salesReads } from '../../sales/server/index.js';
 import type { OperationsService } from '../../operations/server/index.js';
 import { documentCorrections, type FlowService } from '../../flow/server/index.js';
 import { inputSchemas, isFlowModule, recordSchemas, type ManagedModule } from './managed-records.js';
@@ -52,7 +52,7 @@ export class ManagedSaves {
     if (isBusinessWritable(module)) {
       const body = module === 'customers' ? salesReads.customerPatchInput(input, patch) : { ...input };
       if (module === 'products' && confirmDistinct) body.confirmDistinct = true;
-      return saveBusinessRecord(
+      return salesForAdmin.saveBusinessRecord(
         this.store,
         id ? { entity: module, action: 'update', id, input: body } : { entity: module, action: 'create', input: body },
         origin === 'management-assistant'

@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { flowActions } from '../../modules/flow/server/index.js';
-import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { changeLifecycle } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { today } from '../../modules/core/shared/index.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { autoConfirmAssistant } from '../support/assistant-fixture.js';

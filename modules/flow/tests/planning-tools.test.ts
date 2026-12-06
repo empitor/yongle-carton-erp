@@ -1,6 +1,7 @@
 // 单据流转交给助手的安排送货、安排生产（delivery.plan、production.plan，server/assistant/planning.ts）：经助手夹具调工具，
 // 结果和人工“安排送货”窗口、全量算的同一份算法（shared/delivery-plan.ts、shared/production-plan.ts）一致，按编号批量读。内存库、虚构数据。
-import { sales, trackOrders } from '../../sales/server/index.js';
+import { sales } from '../../sales/server/index.js';
+import { trackOrders } from '../../sales/tests/sales-support-fixture.js';
 
 import { z } from 'zod';
 import { pageActor, actor } from '../../../tests/support/actor-fixture.js';

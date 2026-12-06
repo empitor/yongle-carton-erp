@@ -7,7 +7,7 @@ import { Store, localAdministratorActor } from '../../core/server/index.js';
 import { auditRows } from '../../core/tests/core-support-fixture.js';
 import { maker, newSettings, postDrafts, physical } from '../../../tests/finance/finance-fixture.js';
 import { businessChanges } from '../../../tests/support/business-changes-fixture.js';
-import { DatabaseMaintenanceService } from '../../lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { FinanceLedger } from '../server/ledger/ledger.js';
 import { FinanceParties } from '../server/parties/parties.js';

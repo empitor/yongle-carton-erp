@@ -14,7 +14,7 @@ import { orderSchema, salesForOperations, type Product } from '../../sales/share
 import type { Order } from '../../sales/shared/index.js';
 import { deliveryBlockers } from '../../flow/shared/index.js';
 import { type StockItemBaseView } from '../shared/index.js';
-import { changeLifecycle } from '../../lifecycle/server/index.js';
+import { changeLifecycle } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 
 import { stockLedger } from '../server/index.js';
 import { businessFixture } from '../../../tests/support/flow-fixture.js';

@@ -3,7 +3,7 @@
 // 内存库、虚构数据；历史按一份办完的样板在库里照抄（不经业务服务），只为把表撑大。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changeLifecycle } from '../../lifecycle/server/index.js';
+import { changeLifecycle } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 import { OrderBatchService } from '../../operations/server/index.js';
 import { copyPurchase, copyStockedRaw, forcePurchasePlan } from '../../operations/tests/stock-changes-fixture.js';
 import { copyFlowDocument, type CopiedLinks } from '../../flow/tests/flow-changes-fixture.js';

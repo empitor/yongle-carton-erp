@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { FlowDocView } from '../../shared/index.js';
 import type { Order, TrackedOrder } from '../../../sales/shared/index.js';
 import { exists, requireLocalAdministrator, type Actor, type Store } from '../../../core/server/index.js';
-import { DatabaseMaintenanceService, deleteAfterSnapshot, type TakenSnapshot } from '../../../lifecycle/server/index.js';
+import { lifecycleForFlow, type TakenSnapshot } from '../../../lifecycle/server/index.js';
 import { detachTasks, moveDeliveries, orderDeliveries, retainDeliveryLines, tasksToDetach } from './order-edit-cascade.js';
 import { FlowService } from './service.js';
 
@@ -39,7 +39,7 @@ export function planOrderEdit(
 /** 改订单前先从送货单拿走将删除的订单明细。整张都要拿走时，删除引擎复用销售保存入口拍好的快照。 */
 function prepareOrderEdit(store: Store, deliveries: readonly DeliveryChange[], actor: Actor, snapshot: TakenSnapshot) {
   requireLocalAdministrator(actor);
-  const engine = new DatabaseMaintenanceService(store);
+  const engine = lifecycleForFlow.deletions(store);
   for (const { delivery, lines } of deliveries) {
     if (lines.length) retainDeliveryLines(store, delivery, lines, actor);
     else deleteWholeDelivery(engine, delivery, actor, snapshot);
@@ -47,10 +47,10 @@ function prepareOrderEdit(store: Store, deliveries: readonly DeliveryChange[], a
 }
 
 /** 整张送货单删除后保留库存数量，原出入库流水改成独立的“系统维护”流水。 */
-function deleteWholeDelivery(engine: DatabaseMaintenanceService, d: Delivery, actor: Actor, snapshot: TakenSnapshot) {
+function deleteWholeDelivery(engine: ReturnType<(typeof lifecycleForFlow)['deletions']>, d: Delivery, actor: Actor, snapshot: TakenSnapshot) {
   const selection = { module: 'delivery', items: [{ id: d.id, version: d.version }], inventoryPolicy: 'preserve' },
     p = engine.preview(selection, actor);
-  deleteAfterSnapshot(engine, { ...selection, requestId: randomUUID(), deletionDigest: p.digest }, actor, 'order-edit', snapshot);
+  engine.deleteAfterSnapshot({ ...selection, requestId: randomUUID(), deletionDigest: p.digest }, actor, 'order-edit', snapshot);
 }
 
 /**

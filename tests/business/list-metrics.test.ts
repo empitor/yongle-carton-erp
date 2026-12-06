@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { Store } from '../../modules/core/server/index.js';
 import { createApp } from '../../server/app.js';
 import { listen, testProblems } from '../support/http-fixture.js';
-import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { changeLifecycle } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { orderMetrics, productMetrics, productIncomplete } from '../../modules/sales/shared/index.js';
 import { operationsSharedForAssistant, summarizeMovements } from '../../modules/operations/shared/index.js';
 import { productSchema } from '../../modules/sales/shared/index.js';

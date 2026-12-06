@@ -9,6 +9,9 @@ import { filterOrders, openOrderCounts, periodOrders } from './order-list.js';
 import { orderViews } from './orders.js';
 import { orderedProductIds } from './products.js';
 import { withSalesFunctions } from './sql-functions.js';
+import { sales } from './records.js';
+import { trackOrders } from './tracked-orders.js';
+import type { SalesReads } from './sockets/sales-reads.js';
 
 const orderHead = rows.orders.pick({
   id: true, number: true, order_date: true, customer_name: true, total_cents: true, status: true,
@@ -205,8 +208,9 @@ const deletedSiteIds = (graph: Pick<DeletionGraph, 'ids'>) => graph.ids('custome
 const orderNumberForDeletion = (graph: Pick<DeletionGraph, 'byId'>, id: SQLOutputValue) =>
   graph.byId('orders').get(id)?.number;
 
-export const salesReads = {
-  ordersBetween, customerNames, customerOptions, orderCustomers, filterOrders, periodOrders, openOrderCounts, todayOrderIds, orderIdsFor,
+/** 几家共用的只读窗口（插座 sockets/sales-reads.ts） */
+export const salesReads: SalesReads = {
+  records: sales, trackOrders, ordersBetween, customerNames, customerOptions, orderCustomers, filterOrders, periodOrders, openOrderCounts, todayOrderIds, orderIdsFor,
   duplicateOrderCandidates, ordersWithPurchaseOrder, historyCustomerIds, customerPatchInput, orderNumbers, orderIdsByStoredNames,
   productOwners, productIdsForCustomer, orderedProductIds, orderLinesByIds, versionsFor, namedVersions, numberedVersions,
   referenceSnapshots, deletionIds, deletedSiteIds, orderNumberForDeletion,

@@ -9,7 +9,7 @@ import { orderSchema, productCustomerIssue, salesForDataManagement, totalCost } 
 import { z } from 'zod';
 import { ConflictError, InputError, inSavepoint, many, nextAutoId, parseStoredJson, type Store } from '../../core/server/index.js';
 import { chosenExact, given, readBack, type ExistingRecord } from './record-fields.js';
-import type { OrderEditCheck } from './registry.js';
+import type { OrderEditCheck } from './sockets/sales-registry.js';
 /*
  * 订单的读和存：组装普通订单视图，保存订单和明细。
  * 读取的归档标记和保存时用的档案从调用方传入。

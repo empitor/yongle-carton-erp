@@ -1,22 +1,12 @@
 import type { Actor } from '../../core/server/index.js';
 import type { Store } from '../../core/server/index.js';
 import { AppError, changeArchive, recordArchiveTarget } from '../../core/server/index.js';
-import type { RecordEntity } from '../shared/record-types.js';
+import type { BusinessRecordOf, RecordEntity } from '../shared/record-types.js';
 import { type ArchiveResult } from '../../core/shared/index.js';
-import { businessRecord, registerRecordReader, type BusinessRecordOf, type ModuleName } from './records.js';
+import { businessRecord, registerRecordReader } from './records.js';
 import { registerInventoryDeletion } from './inventory-deletion.js';
 import { registerImpactDisplay } from './impact-display.js';
-
-/**
- * 一条“什么时候不能归档”：由知道这层关系的模块登记（各自的 deletion.ts）。同一类记录的几条按 order 从小到大查，
- * 第一条返回说明的就拦下，说明照原样给人看；返回 null 是这条不拦。
- */
-export type ArchiveBlocker<E extends RecordEntity = RecordEntity> = {
-  module: ModuleName;
-  entity: E;
-  order: number;
-  check(store: Store, id: number, row: BusinessRecordOf[E]): string | null;
-};
+import type { ArchiveBlocker, LifecycleRegistry, ModuleName } from './sockets/lifecycle-registry.js';
 
 /** 各类记录登记了的拦截，按 order 排好 */
 const blockers: { [E in RecordEntity]: ArchiveBlocker<E>[] } = {
@@ -37,8 +27,8 @@ export function registerArchiveBlocker<E extends RecordEntity>(blocker: ArchiveB
   list.sort((a, b) => a.order - b.order);
 }
 
-/** 业务模块往删除归档登记的口子。 */
-export const lifecycleRegistry = {
+/** 业务模块往删除归档登记的口子（插座 sockets/lifecycle-registry.ts） */
+export const lifecycleRegistry: LifecycleRegistry = {
   registerReader: registerRecordReader, registerArchiveBlocker, registerInventoryDeletion, registerImpactDisplay,
 };
 

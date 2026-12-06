@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { autoBackupFailure, notFound, route, storedData, type ProblemLog, type RequestAuth, type Store } from '../../core/server/index.js';
 import { today } from '../../core/shared/index.js';
 import type { WorkbenchApi } from '../shared/index.js';
-import { listFields } from '../../sales/server/index.js';
+import { salesForOverview } from '../../sales/server/index.js';
 import { orderDashboard } from './dashboard.js';
 import { relatedBusiness } from './related-business.js';
 import { recordContext, requireRecordReader } from './record-context.js';
@@ -45,6 +45,6 @@ export function workbenchRouter(store: Store, auth: RequestAuth | undefined, pro
       backupFailedAt: failure && actor?.permissions.includes('business:edit') ? failure.at : null,
     };
   });
-  on('GET /dashboard', ({ query, req }) => logSkips(req, () => orderDashboard(store, listFields(query))));
+  on('GET /dashboard', ({ query, req }) => logSkips(req, () => orderDashboard(store, salesForOverview.listFields(query))));
   return router;
 }

@@ -1,7 +1,4 @@
-import {
-  assertNewProductAllowed, assertPlannedProductsUnique, describeProduct, duplicateCustomers,
-  sales, salesReads, type DuplicateRecord,
-} from '../../sales/server/index.js';
+import { salesForImport, salesReads } from '../../sales/server/index.js';
 import { createHash } from 'node:crypto';
 import type { Store } from '../../core/server/index.js';
 import { AppError } from '../../core/server/index.js';
@@ -123,23 +120,23 @@ function assertImportable(store: Store, w: ImportWorkspaceView) {
     );
 }
 
-const names = (rows: DuplicateRecord[]) =>
+const names = (rows: ReturnType<(typeof salesForImport)['duplicateCustomers']>) =>
   rows
     .slice(0, NAMES_SHOWN)
     .map((r) => r.name + (r.archived ? '（已归档）' : ''))
     .join('、');
 /**
  * 预览前和执行前都核一次：选的档案还在、版本没变；要新建的客户没有同名的已有档案；
- * 要新建的产品过客户产品订单模块的 assertNewProductAllowed（料号相同、同名同尺寸材质的拦下，连已归档的一起比）。
+ * 要新建的产品过客户产品订单模块的 salesForImport.assertNewProductAllowed（料号相同、同名同尺寸材质的拦下，连已归档的一起比）。
  * 返回每行已有的同名不同尺寸材质的产品，要人确认是另一个产品。
  */
 export function checkReferences(store: Store, customer: CustomerPlanRef, products: ProductPlanRef[]) {
   const sameName = new Map<number, string[]>();
   if (customer.mode === 'existing') {
-    const c = sales(store).customer(customer.id);
+    const c = salesReads.records(store).customer(customer.id);
     if (!c || c.version !== customer.version) throw new AppError(CUSTOMER_CHANGED, 409);
   } else {
-    const same = duplicateCustomers(store, customer.name);
+    const same = salesForImport.duplicateCustomers(store, customer.name);
     if (same.length)
       throw new AppError('已有同名客户（' + names(same) + '），请选择已有档案或先恢复，不能再新建一份。', 409);
   }
@@ -148,7 +145,7 @@ export function checkReferences(store: Store, customer: CustomerPlanRef, product
   for (let i = 0; i < products.length; i++) {
     const p = products[i];
     if (p.mode === 'existing') {
-      const found = sales(store).product(p.id);
+      const found = salesReads.records(store).product(p.id);
       if (!found || found.version !== p.version) throw new AppError(PRODUCT_CHANGED, 409);
       const issue = productCustomerIssue(found, { id: customerId, name: customer.name });
       if (issue) throw new AppError(issue, 409);
@@ -156,13 +153,13 @@ export function checkReferences(store: Store, customer: CustomerPlanRef, product
       plannedNew.push({ key: p.key, line: i + 1, input: { ...p.input, customerId } });
       if (customerId !== null) {
         // 新建的产品归当前订单客户，只在这一家客户下查重；新客户还没入库，库里不会有属于它的旧产品
-        const found = assertNewProductAllowed(store, { ...p.input, customerId }, true);
-        if (found.sameName.length) sameName.set(i, found.sameName.map(describeProduct));
+        const found = salesForImport.assertNewProductAllowed(store, { ...p.input, customerId }, true);
+        if (found.sameName.length) sameName.set(i, found.sameName.map(salesForImport.describeProduct));
       }
     }
   }
   // 同一张订单里多行计划新建不同产品时，彼此之间也按同一查重规则核对（料号相同或同名同尺寸材质拦下；完全相同 key 的仍合并只建一次）
-  assertPlannedProductsUnique(plannedNew);
+  salesForImport.assertPlannedProductsUnique(plannedNew);
   return sameName;
 }
 
@@ -176,7 +173,7 @@ function sameNameConfirmations(refs: ProductPlanRef[], existing: Map<number, str
     if (r.mode !== 'new') return;
     const twins = refs.flatMap((o, j) =>
       o.mode === 'new' && j !== i && o.key !== r.key && duplicateKey(o.input.name) === duplicateKey(r.input.name)
-        ? ['本单第 ' + (j + 1) + ' 行：' + describeProduct(o.input)]
+        ? ['本单第 ' + (j + 1) + ' 行：' + salesForImport.describeProduct(o.input)]
         : [],
     );
     const list = [...(existing.get(i) || []), ...twins];
@@ -212,7 +209,7 @@ type Projection = ReturnType<typeof projectOrder>;
 /** 客户用哪个档案：已有的带上名字，新建的带上相近的已有客户 */
 function customerPlan(store: Store, mapping: ImportMapping, name: string, projection: Projection): CustomerPlanRef {
   if (mapping.customer.mode === 'existing') {
-    const found = sales(store).customer(mapping.customer.id);
+    const found = salesReads.records(store).customer(mapping.customer.id);
     if (!found) throw new AppError(CUSTOMER_CHANGED, 409);
     return { ...mapping.customer, name: found.name };
   }
@@ -232,7 +229,7 @@ function productPlan(
 ): ProductPlanRef {
   const choice = context.mapping.products[line.id];
   if (choice.mode === 'existing') {
-    const found = sales(store).product(choice.id);
+    const found = salesReads.records(store).product(choice.id);
     if (!found) throw new AppError(PRODUCT_CHANGED, 409);
     return { ...choice, name: found.name };
   }
@@ -247,7 +244,7 @@ function productPlan(
     lineId: line.id,
     similar: productCandidatesForLine(line, context.products, context.customerId)
       .filter(blocksNewProduct)
-      .flatMap((c) => context.products.filter((p) => p.id === c.id).map((p) => describeProduct(p))),
+      .flatMap((c) => context.products.filter((p) => p.id === c.id).map((p) => salesForImport.describeProduct(p))),
   };
 }
 /**
@@ -263,7 +260,7 @@ export function importPlan(store: Store, w: ImportWorkspaceView, batch: Product[
   const name = draft.header.buyerName.value || '';
   autoMapCustomer(store, mapping, name);
   const customerId = mapping.customer.mode === 'existing' ? mapping.customer.id : null;
-  const products = sales(store).products();
+  const products = salesReads.records(store).products();
   reuseBatchProducts(draft, mapping, batch, customerId);
   autoMapProducts(draft, mapping, products, customerId);
   const projection = projectOrder(store, draft, mapping);

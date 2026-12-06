@@ -1,7 +1,8 @@
 // 订单筛选只有一份判断（modules/sales/shared/order-filter.ts）：页面订单列表和助手查订单按状态筛出同样的订单，
 // 状态只认页面上的叫法。内存库、虚构数据。
 import '../../../shared/business-pages/index.js';
-import { sales, trackOrders } from '../server/index.js';
+import { sales } from '../server/index.js';
+import { trackOrders } from '../server/tracked-orders.js';
 import { orderList } from '../server/record-lists.js';
 
 import { test } from 'node:test';

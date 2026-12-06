@@ -1,8 +1,7 @@
 // 工作台和今日队列（modules/overview/server/workbench.ts）：读真实待办、跨日计划和当日实绩，把订单、采购分到逾期、未排产、
 // 待下单、到货待登记；有客户料号的纸箱从完工到部分送货走一遍。内存库、虚构数据。
 import { salesWrites } from '../../../tests/support/sales-writes.js';
-import { trackOrders } from '../../sales/server/index.js';
-import { trackedOrder } from '../../sales/tests/sales-support-fixture.js';
+import { trackedOrder, trackOrders } from '../../sales/tests/sales-support-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

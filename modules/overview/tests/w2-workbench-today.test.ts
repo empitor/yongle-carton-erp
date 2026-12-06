@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { z } from 'zod';
 import type { Store } from '../../core/server/index.js';
 import { readFinance } from '../../finance/tests/sockets/finance-for-assistant-read.js';
-import { changeLifecycle } from '../../lifecycle/server/index.js';
+import { changeLifecycle } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 import { sales } from '../../sales/server/index.js';
 import { trackedOrder } from '../../sales/tests/sales-support-fixture.js';
 import { orderDisplayStatus } from '../../sales/shared/index.js';

@@ -1,5 +1,6 @@
 // 经营概况的送货金额、到货金额和财务月度台账的理论收入、理论支出同一个口径、同一处算（虚构数据、内存库）
-import { sales, trackOrders } from '../../modules/sales/server/index.js';
+import { sales } from '../../modules/sales/server/index.js';
+import { trackOrders } from '../../modules/sales/tests/sales-support-fixture.js';
 
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

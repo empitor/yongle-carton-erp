@@ -1,6 +1,6 @@
 // 助手的确认卡片（界限 2“改数据必须人点确认”的展开）：一句话出几张卡片、一次动多条、流程类写入的卡片写明动的是什么、
 // 点了“不执行”就作废、确认或拒绝之后把结果交回模型接着办。六条界限各一组在 assistant-boundaries.test.ts。
-import { MarkService } from '../../modules/sales/server/index.js';
+import { MarkService } from '../../modules/sales/tests/sales-support-fixture.js';
 import { salesWrites } from '../support/sales-writes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

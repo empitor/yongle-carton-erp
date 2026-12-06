@@ -1,4 +1,4 @@
-import { sales } from '../../../sales/server/index.js';
+import { salesReads } from '../../../sales/server/index.js';
 import type { Actor, Store } from '../../../core/server/index.js';
 import { canEnterSuperMode, requireSuperModeFor } from '../../../core/server/index.js';
 import { quantityUnits, quantityString } from '../../../core/shared/index.js';
@@ -18,7 +18,7 @@ type OrderLine = Order['lines'][number];
 /** 这一行发的订单和订单明细：同一客户、正常已确认的订单（本机管理员不卡订单状态） */
 function orderLineOf(ctx: LineCheck<DeliveryLine>, v: Delivery, l: DeliveryLine): { order: Order; line: OrderLine } {
   const { flow, maintenance } = ctx;
-  const order = sales(flow.store).order(l.orderId, maintenance),
+  const order = salesReads.records(flow.store).order(l.orderId, maintenance),
     line = order?.lines.find((x) => x.id === l.orderLineId);
   if (!order || order.customerId !== v.customerId || !line || (!maintenance && !effectiveOrder(order)))
     return fail('请选择同一客户正常已确认订单的有效产品明细。');
@@ -42,12 +42,12 @@ function checkLine(ctx: LineCheck<DeliveryLine>, v: Delivery, l: DeliveryLine) {
     if (over) warnings.push(over);
   }
   change(it, -qty, '客户发货', undefined, o.id);
-  lines.push(completeDeliveryLine(l, target, sales(flow.store).product(ol.productId, true), it));
+  lines.push(completeDeliveryLine(l, target, salesReads.records(flow.store).product(ol.productId, true), it));
 }
 
 /** 送货单：客户、订单明细、成品对应的产品和规格、超订单发货（要超级管理员模式并写原因） */
 function deliveryCustomer(store: Store, id: number, includeArchived: boolean) {
-  return sales(store).customer(id, includeArchived) ?? fail('客户不存在或已归档。');
+  return salesReads.records(store).customer(id, includeArchived) ?? fail('客户不存在或已归档。');
 }
 
 /** 保存待送货单、换客户时取当前档案的厂区资料。 */

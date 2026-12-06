@@ -1,5 +1,5 @@
 import { rows } from '../schema/rows.js';
-import { sales, salesReads } from '../../sales/server/index.js';
+import { salesReads } from '../../sales/server/index.js';
 import { z } from 'zod';
 import { many, one, parseStoredJson, type Store } from '../../core/server/index.js';
 import type { ImportWorkspaceView } from '../shared/index.js';
@@ -77,7 +77,7 @@ export function fingerprintImported(store: Store, fingerprint: string) {
     z.object({ order_id: z.number() }),
     'SELECT order_id FROM import_executions WHERE fingerprint=? AND order_id IS NOT NULL',
     fingerprint,
-  ).some((row) => sales(store).order(row.order_id, true) !== undefined);
+  ).some((row) => salesReads.records(store).order(row.order_id, true) !== undefined);
 }
 
 /** 这几份工作区各自的导入记录，按工作区编号；没导入过的不在里面（收件箱显示转订单的收件建出的订单） */

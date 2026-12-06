@@ -25,7 +25,7 @@ import {
   failureMessage,
   isConstraintError,
 } from '../../modules/core/server/index.js';
-import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { changeLifecycle } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { CONSTRAINT_MESSAGE } from '../../modules/core/server/http/errors.js';
 import {
   isDate,

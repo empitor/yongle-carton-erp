@@ -1,5 +1,5 @@
 // 读取只读用到的记录：跨模块按编号读、语句条数不随数据量增长。单表索引执行计划已归入各自表主人测试。
-import { sales, trackOrders } from '../../modules/sales/server/index.js';
+import { sales } from '../../modules/sales/server/index.js';
 
 import { pageActor } from '../support/actor-fixture.js';
 import { mock, test } from 'node:test';
@@ -10,7 +10,7 @@ import type { StockItemBaseView } from '../../modules/operations/shared/index.js
 import { OperationsService } from '../../modules/operations/server/index.js';
 import { FlowService, flowActions } from '../../modules/flow/server/index.js';
 import { seedBulkDeliveries } from '../../modules/flow/tests/flow-changes-fixture.js';
-import { seedBulkOrders, trackedOrder } from '../../modules/sales/tests/sales-support-fixture.js';
+import { seedBulkOrders, trackedOrder, trackOrders } from '../../modules/sales/tests/sales-support-fixture.js';
 import { businessBase } from '../support/business-base-fixture.js';
 import { quantityUnits } from '../../modules/core/shared/index.js';
 import { saveDoc } from '../support/receive-fixture.js';

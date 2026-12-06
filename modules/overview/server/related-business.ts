@@ -1,4 +1,4 @@
-import { sales, MarkService, trackOrders } from '../../sales/server/index.js';
+import { salesForOverview, salesReads } from '../../sales/server/index.js';
 import type { Store } from '../../core/server/index.js';
 import { FlowService, flowReads, WarehouseDaily } from '../../flow/server/index.js';
 import { finishedIdsOfProducts, operationsReads, OperationsService } from '../../operations/server/index.js';
@@ -20,13 +20,13 @@ function purchaseRelated(store: Store, id: number) {
   return {
     arrivals,
     stocks: views.items(true, purchase.lines.flatMap((l) => (l.stockItemId ? [l.stockItemId] : []))),
-    orders: trackOrders(store, sales(store).ordersByIds(purchase.orderIds, true)),
+    orders: salesReads.trackOrders(store, salesReads.records(store).ordersByIds(purchase.orderIds, true)),
   };
 }
 
 /** 订单详情里的关联业务：生产任务、完工、送货、采购、成品库存、唛头、生产进度 */
 function orderRelated(store: Store, id: number) {
-  const order = sales(store).order(id, true);
+  const order = salesReads.records(store).order(id, true);
   if (!order) return null;
   const flow = new FlowService(store), ops = new OperationsService(store);
   const [{ tasks, deliveries }] = flowReads.orderDocuments(store, [id]);
@@ -38,7 +38,7 @@ function orderRelated(store: Store, id: number) {
   // 只读这几个产品的成品库存品，再按原规则核对。
   const stockIds = finishedIdsOfProducts(store, productIds);
   return {
-    marks: new MarkService(store).listForProducts(order.lines.map((l) => l.productId)),
+    marks: salesForOverview.productMarks(store, order.lines.map((l) => l.productId)),
     tasks,
     productions,
     deliveries,

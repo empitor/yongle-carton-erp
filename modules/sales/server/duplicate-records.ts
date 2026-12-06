@@ -1,7 +1,8 @@
 import { rows } from '../schema/rows.js';
 import { AppError, many, type Store } from '../../core/server/index.js';
 import { duplicateKey } from '../../core/shared/index.js';
-import { normalizeDimensionUnit, normalizedDimensions, salesForOperations, type SpecFields } from '../shared/index.js';
+import { normalizeDimensionUnit, normalizedDimensions, salesForOperations } from '../shared/index.js';
+import type { DuplicateRecord, ProductDuplicates, ProductLike, ProductRecord } from './sockets/sales-for-import.js';
 
 /**
  * 新建客户、产品前查重（人工新建、识别导入、助手都用这一处）。
@@ -21,7 +22,6 @@ function withKey(store: Store) {
   return store.db;
 }
 
-export type DuplicateRecord = { id: number; name: string; archived: boolean };
 const customerMatch = rows.customers.pick({ id: true, name: true });
 /** 查到的记录补上归档标记（Store 的归档读法，只读查到的这几条） */
 function withArchived<R extends { id: number }>(store: Store, entity: 'customers' | 'products', found: R[]) {
@@ -48,21 +48,6 @@ export function duplicateCustomers(store: Store, name: string): DuplicateRecord[
   return withArchived(store, 'customers', found);
 }
 
-/** 产品查重要用的资料：名称、料号、所属客户（只在同一个客户里查，两边都空算同一组），以及尺寸和材质 */
-export type ProductLike = Omit<SpecFields, 'specification'> & {
-  name: string;
-  customerId?: number | null;
-  customerProductCode?: string | null;
-};
-export type ProductRecord = DuplicateRecord & Omit<ProductLike, 'name'>;
-export type ProductDuplicates = {
-  /** 客户料号相同：一律不建 */
-  sameCode: ProductRecord[];
-  /** 名称相同、尺寸材质也相同：不建，选已有的或先恢复 */
-  sameProduct: ProductRecord[];
-  /** 名称相同、尺寸或材质不同：确认是另一个产品才建 */
-  sameName: ProductRecord[];
-};
 
 /** 尺寸（换成毫米）和材质：名称相同时用它分“同一个”和“同名的另一个”；长宽高、单位、材质没写全的是 null */
 export const sizeMaterialKey = (p: Omit<ProductLike, 'name'>) => {

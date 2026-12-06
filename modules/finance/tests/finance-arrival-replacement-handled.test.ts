@@ -9,7 +9,7 @@ import { FinanceCashAccounts } from '../server/cash/cash-accounts.js';
 import { FinanceSettlements } from '../server/cash/settlements.js';
 import { event, funds, obligationRow } from '../../../tests/finance/finance-fixture.js';
 import { maker, fixture } from '../../../tests/finance/finance-costing-fixture.js';
-import { DatabaseMaintenanceService } from '../../lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 import { localAdministratorActor } from '../../core/server/index.js';
 import { randomUUID } from 'node:crypto';
 import { handle, invoicedArrival, type Costing } from './finance-costing-invoiced-fixture.js';

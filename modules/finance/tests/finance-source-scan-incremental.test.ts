@@ -17,7 +17,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { Store } from '../../core/server/index.js';
 import { BusinessReset, DataManagementService } from '../../admin/tests/admin-services-fixture.js';
-import { DatabaseMaintenanceService } from '../../lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 import { documentCorrections } from '../../flow/server/index.js';
 import { FinanceEvents } from '../server/events/events.js';
 import { FinanceClosing } from '../server/reports/closing.js';

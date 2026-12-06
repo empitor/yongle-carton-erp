@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { localAdministratorActor } from '../../modules/core/server/index.js';
-import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { maker } from '../finance/finance-fixture.js';
 import { returnFixture } from '../finance/finance-costing-fixture.js';
 import { purchaseReturnRows } from '../../modules/flow/tests/flow-changes-fixture.js';

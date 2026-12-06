@@ -8,7 +8,7 @@ import { all, isServerPath } from '../../../tests/checks/module-refs.js';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { documentCorrections } from '../../flow/server/index.js';
-import { changeLifecycle } from '../../lifecycle/server/index.js';
+import { changeLifecycle } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 import { recordContext } from '../server/record-context.js';
 import { DataManagementService } from '../../admin/tests/admin-services-fixture.js';
 import { localAdministratorActor } from '../../core/server/index.js';

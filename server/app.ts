@@ -1,7 +1,7 @@
 import '../shared/business-pages/index.js';
 import '../shared/business-management/index.js';
 import './database.js';
-import { createOrder, salesRouters } from '../modules/sales/server/index.js';
+import { salesForApp } from '../modules/sales/server/index.js';
 import express, { type Express, type Request, type Response, type NextFunction } from 'express';
 import { pageProblemRouter, proxyIngress, registries, requirePermission, requireSuperAdminAccount, requireSuperModeFor, route, type Deployment, type ProblemLog, type Store } from '../modules/core/server/index.js';
 import { userManualRouter } from '../modules/system/server/index.js';
@@ -28,7 +28,7 @@ import { receiptSourceRouter } from '../modules/import/server/index.js';
 import type { AssistantManager } from '../modules/assistant/server/index.js';
 import { assistantRouter } from '../modules/assistant/server/index.js';
 import { dataManagementRouter } from '../modules/admin/server/index.js';
-import { deletionRouter, lifecycleRouter } from '../modules/lifecycle/server/index.js';
+import { lifecycleForApp } from '../modules/lifecycle/server/index.js';
 import { APP_VERSION, type DiagnosticsApi } from '../modules/core/shared/index.js';
 import '../modules/system/shared/index.js';
 import { SERVICE_APP_NAME } from './local-service.js';
@@ -118,7 +118,7 @@ export function createApp(store: Store, options: AppOptions) {
   if (options.auth) app.use('/api/auth', options.auth.router());
   // 使用手册（docs/使用手册.md），“使用说明”页显示它，助手的 guide.read 读同一份
   app.use('/api/guide', userManualRouter(options.auth));
-  if (options.auth) app.use('/api/deletions', deletionRouter(store, options.auth));
+  if (options.auth) app.use('/api/deletions', lifecycleForApp.deletionRouter(store, options.auth));
   if (options.auth)
     app.use(
       '/api/management',
@@ -127,7 +127,7 @@ export function createApp(store: Store, options: AppOptions) {
   if (options.assistant && options.auth) {
     app.use('/api/assistant', assistantRouter(options.assistant, options.auth));
   }
-  app.use('/api', salesRouters.marksRouter(store, options.auth));
+  app.use('/api', salesForApp.marksRouter(store, options.auth));
   // 收件箱不引识别导入、订单和账号模块：导入记录的读法、转入 AI 导入的上传、订单的新建（防重复请求号、校验、审计）、
   // 账号的读法（处理人的编号换成名字）从这里传进去
   app.use(
@@ -138,7 +138,7 @@ export function createApp(store: Store, options: AppOptions) {
       auth: options.auth,
       imports: options.imports,
       bots: options.bots,
-      orders: { create: (order, actor) => createOrder(store, order, actor) },
+      orders: { create: (order, actor) => salesForApp.createOrder(store, order, actor) },
     }),
   );
   // 供应商、采购单、库存品和流水、订货单（含登记到货）归采购库存；单据事实与登记到货由单据流转经 operationsRegistry 登记
@@ -156,8 +156,8 @@ export function createApp(store: Store, options: AppOptions) {
     next();
   };
   // 客户产品订单：客户、产品、订单的列表、单条、新建、修改；删除归档：六类档案的批量归档、恢复
-  app.use('/api', salesRouters.recordsRouter(store, options.auth));
-  app.use('/api', lifecycleRouter(store, options.auth));
+  app.use('/api', salesForApp.recordsRouter(store, options.auth));
+  app.use('/api', lifecycleForApp.lifecycleRouter(store, options.auth));
   const auth = options.auth;
   // AI 设置：改设置要超级管理员账号，权限关卡在 AI 接入的路由里
   app.use(

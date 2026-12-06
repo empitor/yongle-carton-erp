@@ -6,7 +6,8 @@ import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import { AppError, deletionOps, deletionPlanners, registerTableDeletion, requireDeletionTables } from '../../core/server/index.js';
 import type { Actor } from '../../core/server/index.js';
-import { changeLifecycle, lifecycleRegistry } from '../server/index.js';
+import { lifecycleRegistry } from '../server/index.js';
+import { changeLifecycle } from '../server/lifecycle.js';
 import { businessRecord } from '../server/records.js';
 import { sales } from '../../sales/server/index.js';
 import type { Order } from '../../sales/shared/index.js';
@@ -42,13 +43,9 @@ async function loadIsolatedCoreAndLifecycle() {
     const { AppError: IsoAppError, Store, deletionOps: isoDeletionOps, registerRecordKinds, registries: isolated } = await import('../../core/server/index.js');
     // 只把已装配的结构交给隔离实例，业务模块的读法和归档钩子仍留空。
     copyDatabaseSchema(isolated.schemaDefinitions);
-    const {
-      archivedOrConflict,
-      businessRecords,
-      changeLifecycle: isoChangeLifecycle,
-      lifecycleRegistry: isoLifecycleRegistry,
-    } = await import('../server/index.js');
-    const { businessRecord: isoBusinessRecord } = await import('../server/records.js');
+    const { lifecycleRegistry: isoLifecycleRegistry } = await import('../server/index.js');
+    const { archivedOrConflict, changeLifecycle: isoChangeLifecycle } = await import('../server/lifecycle.js');
+    const { businessRecord: isoBusinessRecord, businessRecords } = await import('../server/records.js');
     return {
       core: { AppError: IsoAppError, Store, deletionOps: isoDeletionOps, registerRecordKinds },
       life: {

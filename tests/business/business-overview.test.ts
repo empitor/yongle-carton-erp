@@ -13,7 +13,7 @@ import { businessBase } from '../support/business-base-fixture.js';
 import { monthsBefore, presetRange } from '../../modules/core/shared/index.js';
 import { buildDashboard } from '../../modules/overview/tests/overview-reads-fixture.js';
 import { displayAmount } from '../../modules/core/shared/index.js';
-import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { changeLifecycle } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { receiveLines } from '../support/receive-fixture.js';
 import { z } from 'zod';
 import { archiveMarks } from '../../modules/core/tests/core-support-fixture.js';

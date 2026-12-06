@@ -17,7 +17,7 @@ import {
   resetParticipants,
   localAdministratorActor,
 } from '../../modules/core/server/index.js';
-import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { BusinessReset } from '../../modules/admin/tests/admin-services-fixture.js';
 // 初始化时各模块清自己的表，删除时各模块配合（modules/core/server/records/deletion-rules.ts）。
 import { financeRouter } from '../../modules/finance/server/index.js';

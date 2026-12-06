@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { FlowService } from '../../modules/flow/server/index.js';
 import { localAdministratorActor } from '../../modules/core/server/index.js';
 import { arrivalAssistantFixture } from '../support/arrival-assistant-fixture.js';

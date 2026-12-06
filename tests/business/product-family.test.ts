@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Store, localAdministratorActor } from '../../modules/core/server/index.js';
-import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { productSchema } from '../../modules/sales/shared/index.js';
 import { descendantIds, nestByFamily } from '../../modules/sales/shared/index.js';
 import { businessBase } from '../support/business-base-fixture.js';

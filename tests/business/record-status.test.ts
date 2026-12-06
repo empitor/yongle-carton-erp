@@ -19,7 +19,7 @@ import { changeOrderStatus } from '../../modules/sales/tests/sales-support-fixtu
 import { recordContext } from '../../modules/overview/tests/overview-reads-fixture.js';
 import { overviewSharedForAssistant } from '../../modules/overview/shared/index.js';
 import { operationsSharedForAssistant } from '../../modules/operations/shared/index.js';
-import { changeLifecycle } from '../../modules/lifecycle/server/index.js';
+import { changeLifecycle } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { flowFixture, clerk } from '../support/flow-fixture.js';
 import { readAs, must } from '../support/read-result.js';
 import { businessBase } from '../support/business-base-fixture.js';

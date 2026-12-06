@@ -1,8 +1,8 @@
-import { sales, trackOrders } from '../../sales/server/index.js';
+import { salesReads } from '../../sales/server/index.js';
 import type { Store } from '../../core/server/index.js';
 import { batchNumbers, operationsReads } from '../../operations/server/index.js';
 import { flowReads, type FlowService } from '../../flow/server/index.js';
-import { businessRecords } from '../../lifecycle/server/index.js';
+import { lifecycleForAdmin } from '../../lifecycle/server/index.js';
 import type { FlowDocView, FlowKind } from '../../flow/shared/index.js';
 import type { RecordEntity } from '../../operations/shared/index.js';
 import type { TrackedOrder } from '../../sales/shared/index.js';
@@ -13,16 +13,16 @@ import type { TrackedOrder } from '../../sales/shared/index.js';
  */
 
 export type EntityRecordOf = {
-  [E in RecordEntity]: E extends 'orders' ? TrackedOrder : ReturnType<typeof businessRecords<E>>[number];
+  [E in RecordEntity]: E extends 'orders' ? TrackedOrder : ReturnType<typeof lifecycleForAdmin.businessRecords<E>>[number];
 };
 /** 档案、带进度的订单、采购单、库存品：全部或按编号 */
 export function entityRecords<E extends RecordEntity>(store: Store, entity: E, includeArchived: boolean, ids?: readonly number[]): EntityRecordOf[E][];
 export function entityRecords(store: Store, entity: RecordEntity, includeArchived: boolean, ids?: readonly number[]) {
   if (entity === 'orders') {
-    const orders = ids ? sales(store).ordersByIds(ids, includeArchived) : sales(store).orders(includeArchived);
-    return trackOrders(store, orders);
+    const orders = ids ? salesReads.records(store).ordersByIds(ids, includeArchived) : salesReads.records(store).orders(includeArchived);
+    return salesReads.trackOrders(store, orders);
   }
-  return businessRecords(store, entity, ids, includeArchived);
+  return lifecycleForAdmin.businessRecords(store, entity, ids, includeArchived);
 }
 
 /**
@@ -51,8 +51,8 @@ function documentNames(flow: FlowService, docs: readonly FlowDocView[]) {
     sources = unique(docs.map((d) => (d.kind === 'arrival' ? d.sourceId : undefined))),
     lines = unique(docs.flatMap((d) => (d.kind === 'arrival' ? d.lines.map((l) => l.purchaseLineId) : [])));
   return {
-    products: named(products.length ? sales(flow.store).products(true, products) : []),
-    customers: named(customers.length ? sales(flow.store).customers(true, customers) : []),
+    products: named(products.length ? salesReads.records(flow.store).products(true, products) : []),
+    customers: named(customers.length ? salesReads.records(flow.store).customers(true, customers) : []),
     suppliers: operationsReads.supplierNames(flow.store.db, suppliers),
     batches: batchNumbers(flow.store, batches),
     sources: flowReads.sourceFileNames(flow.store, sources),

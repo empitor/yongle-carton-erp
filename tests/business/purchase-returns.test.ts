@@ -15,7 +15,7 @@ import {
 import { businessBase } from '../support/business-base-fixture.js';
 import { flowActions } from '../../modules/flow/server/index.js';
 import { flowRouter } from '../../modules/flow/server/index.js';
-import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { today } from '../../modules/core/shared/index.js';
 import { saveDoc, applyCorrection, previewCorrection } from '../support/receive-fixture.js';
 import { z } from 'zod';

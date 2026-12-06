@@ -12,7 +12,7 @@ import { AiSettingsManager } from '../../modules/ai/server/index.js';
 import { InboxService } from '../../modules/inbox/server/index.js';
 import { ImportManager } from '../../modules/import/server/index.js';
 import { seedWorkspaceImport } from '../../modules/import/tests/import-support-fixture.js';
-import { DatabaseMaintenanceService } from '../../modules/lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../modules/lifecycle/tests/lifecycle-support-fixture.js';
 import { sales } from '../../modules/sales/server/index.js';
 import { startHttp } from '../support/http-fixture.js';
 import { superActor, noAccounts } from '../support/actor-fixture.js';

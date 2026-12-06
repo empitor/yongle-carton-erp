@@ -1,38 +1,13 @@
 import { rows } from '../schema/rows.js';
 import type { DatabaseSync } from 'node:sqlite';
-import { AppError, many, type Actor, type Store } from '../../core/server/index.js';
-import type { TakenSnapshot } from '../../lifecycle/server/index.js';
-import type { Customer, Order, OrderInput, Product, TrackedOrder } from '../shared/index.js';
-
-export type OrderEditCheck = (next: Pick<OrderInput, 'customerId' | 'status' | 'lines'>) => void;
-export type MaterialProgress = Exclude<TrackedOrder['materialProgress'], 'none'>;
-
-/**
- * 本机管理员改订单的连带方案（单据流转改之前算好）：touchesDocuments 是会不会删掉或改动送货单、生产任务；
- * 会的话改之前拍整库快照，再在保存点里 apply 照方案先动送货单（整张删的复用这份快照）
- */
-export type OrderEditPlan = { touchesDocuments: boolean; apply(actor: Actor, snapshot: TakenSnapshot): void };
-
-export type FlowSalesHooks = {
-  orderEditGuard(store: Store, before: Order, mode: 'normal' | 'maintenance'): OrderEditCheck | undefined;
-  planOrderEdit(store: Store, before: Order, next: Pick<OrderInput, 'customerId' | 'lines'>): OrderEditPlan;
-  finishOrderEdit(store: Store, before: TrackedOrder, after: Order, actor: Actor): void;
-  refreshSavedOrder(store: Store, orderId: number): boolean;
-  pendingDeliveryNumbers(store: Store, removedSiteIds: readonly number[]): readonly string[];
-  clearHistoricalDeliverySites(store: Store, siteIds: readonly number[]): void;
-  followCustomerEdits(store: Store, change: { before: Customer; customer: Customer }, actor?: Actor): void;
-  shippedByLine(store: Store, ids: readonly number[]): ReadonlyMap<number, number>;
-};
-
-export type OperationsSalesHooks = {
-  syncFinishedStock(store: Store, previous: Product, product: Product, actor?: Actor): void;
-  materialByOrder(store: Store, ids: readonly number[]): ReadonlyMap<number, MaterialProgress>;
-};
+import { AppError, many } from '../../core/server/index.js';
+import type { FlowSalesHooks, OperationsSalesHooks, SalesRegistry } from './sockets/sales-registry.js';
 
 let flowHooks: FlowSalesHooks | undefined;
 let operationsHooks: OperationsSalesHooks | undefined;
 
-export const salesRegistry = {
+/** 留给单据流转、采购库存的登记口子（插座 sockets/sales-registry.ts） */
+export const salesRegistry: SalesRegistry = {
   /** 含已归档客户的厂区，按厂区编号批量查所属客户。 */
   siteOwners(db: DatabaseSync, ids: readonly number[]) {
     if (!ids.length) return new Map<number, number | null>();

@@ -12,6 +12,7 @@ import { planDeletion } from './deletion-plan.js';
 import { snapshotBeforeDestructive } from '../../core/server/index.js';
 import { onceByRequest, operationRequest, replayRequest, requestDone } from '../../core/server/index.js';
 import { deletionBusiness, type DeletionRequest, type DeletionResult } from '../shared/deletion-business.js';
+import type { TakenSnapshot as SnapshotToken } from './sockets/lifecycle-for-sales.js';
 
 const DELETE_REQUEST = 'database-delete';
 /** 删除的防重复提交：同一个人、同一会话、同一内容才原样返回 */
@@ -109,9 +110,9 @@ export class DatabaseMaintenanceService {
 
 /**
  * 拍过破坏前快照的凭证：只有 take 真拍了快照才拿得到（构造函数和字段都是私有的，别处造不出来）。
- * 不另拍快照的删除（deleteAfterSnapshot）要它。
+ * 不另拍快照的删除（deleteAfterSnapshot）要它；别的模块经插座看到的是 sockets/lifecycle-for-sales.ts 的 TakenSnapshot。
  */
-export class TakenSnapshot {
+export class TakenSnapshot implements SnapshotToken {
   private constructor(private readonly store: Store) {}
   static take(store: Store, reason: string) {
     snapshotBeforeDestructive(store, reason);
@@ -125,16 +126,16 @@ export class TakenSnapshot {
 
 /**
  * 调用方在同一次操作里已经拍过破坏前快照时的删除（本机管理员改订单连带删整张送货单：客户产品订单的 save-order.ts 改订单前
- * 用 TakenSnapshot.take 拍了一份）：核对和删除跟 delete 一样，只是不再拍第二份。要本库的快照凭证，没拍过就调不了。
+ * 用 TakenSnapshot.take 拍了一份）：核对和删除跟 delete 一样，只是不再拍第二份。要本库的快照凭证，不是 take 交出的就不删。
  */
 export function deleteAfterSnapshot(
   engine: DatabaseMaintenanceService,
   raw: unknown,
   who: Actor | null | undefined,
   binding: string,
-  snapshot: TakenSnapshot,
+  snapshot: SnapshotToken,
 ) {
-  if (!snapshot.covers(engine.store)) throw new Error('删除前的快照不是这个业务库拍的，没有删除。');
+  if (!(snapshot instanceof TakenSnapshot) || !snapshot.covers(engine.store)) throw new Error('删除前的快照不是这个业务库拍的，没有删除。');
   const replayed = engine.replay(raw, who, binding);
   if (replayed) return replayed;
   return deleteOnce(engine.store, checkedRequest(engine, raw, who, binding));

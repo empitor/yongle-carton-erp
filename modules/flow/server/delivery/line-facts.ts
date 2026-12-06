@@ -1,5 +1,5 @@
 import { AppError, type Store } from '../../../core/server/index.js';
-import { sales } from '../../../sales/server/index.js';
+import { salesReads } from '../../../sales/server/index.js';
 import { flowStatus, type FlowDocView } from '../../shared/index.js';
 import { type Customer } from '../../../sales/shared/index.js';
 import type { DeliveryLine } from '../documents/base.js';
@@ -13,7 +13,7 @@ export function deliveryForExport(store: Store, id: number): DeliveryExport {
   if (record.kind !== 'delivery') throw new AppError('请选择送货记录。');
   if (record.status === flowStatus.cancelled || record.status === flowStatus.reversed)
     throw new AppError('取消或冲销的送货单不能导出为有效送货单。', 409);
-  const records = sales(store);
+  const records = salesReads.records(store);
   const customer = records.customer(record.customerId, true);
   const orders = new Map(records.ordersByIds(record.lines.map((l) => l.orderId), true).map((o) => [o.id, o]));
   const targets = record.lines.map((l) => {

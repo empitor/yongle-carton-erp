@@ -8,7 +8,7 @@ import { flowFixture, clerk, localAdmin } from '../../../tests/support/flow-fixt
 import { documentCorrections } from '../../flow/server/index.js';
 import { stockBatches } from '../shared/index.js';
 import type { BatchMovement } from '../shared/stock-batches.js';
-import { DatabaseMaintenanceService } from '../../lifecycle/server/index.js';
+import { DatabaseMaintenanceService } from '../../lifecycle/tests/lifecycle-support-fixture.js';
 
 import type { Order } from '../../sales/shared/index.js';
 import type { Actor } from '../../core/server/index.js';

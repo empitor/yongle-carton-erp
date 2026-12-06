@@ -8,7 +8,7 @@ import { productPricePatch } from '../../sales/shared/index.js';
 import { isRecord, today } from '../../core/shared/index.js';
 import { dataManagementTemplate, managementSchemas } from '../shared/index.js';
 import { audit, viaEntry } from '../../core/server/index.js';
-import { archivedOrConflict, changeLifecycle } from '../../lifecycle/server/index.js';
+import { lifecycleForAdmin } from '../../lifecycle/server/index.js';
 import { OperationsService } from '../../operations/server/index.js';
 import { FlowService, archiveFlowDocuments } from '../../flow/server/index.js';
 import { AppError, failureMessage } from '../../core/server/index.js';
@@ -61,8 +61,8 @@ type ArchiveBody = { action: 'archive' | 'restore'; acknowledged: true; items: {
  * 数据管理命令和助手的归档、恢复（records.propose_lifecycle）共用
  */
 export function archiveRecords(store: Store, module: ManagedModule, body: ArchiveBody, actor: Actor) {
-  return archivedOrConflict(
-    isFlowModule(module) ? archiveFlowDocuments(new FlowService(store), body, actor) : changeLifecycle(store, module, body, actor),
+  return lifecycleForAdmin.archivedOrConflict(
+    isFlowModule(module) ? archiveFlowDocuments(new FlowService(store), body, actor) : lifecycleForAdmin.changeLifecycle(store, module, body, actor),
   );
 }
 

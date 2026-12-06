@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { sales } from '../../sales/server/index.js';
+import { salesReads } from '../../sales/server/index.js';
 import { RAW_UNIT, UNITS_PER_QUANTITY, quantityUnits, quantityString, today } from '../../core/shared/index.js';
 import type { Actor, Store } from '../../core/server/index.js';
 import { AppError, inSavepoint, onceByRequest, operationRequest, audit, isSuperMode, requirePermission } from '../../core/server/index.js';
@@ -161,7 +161,7 @@ export class StockEntries {
     if (!item) throw new AppError('库存品不存在或已归档。', 404);
     if (item.version !== v.expectedVersion)
       throw new AppError('库存已变化，请刷新数量后重新确认。', 409);
-    if (v.customerOrderId && !sales(this.store).order(v.customerOrderId, isSuperMode(actor)))
+    if (v.customerOrderId && !salesReads.records(this.store).order(v.customerOrderId, isSuperMode(actor)))
       throw new AppError('关联订单不存在或已归档。');
     const qty = quantityUnits(v.quantity);
     if (v.action !== 'adjust' && qty <= 0) throw new AppError('出入库数量必须大于零。');
