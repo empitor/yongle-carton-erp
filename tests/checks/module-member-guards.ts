@@ -2,6 +2,8 @@
 // 因此不能先把函数或整个模块取出来，再从别处间接调用。
 // 插座值（导出的对象常量）按成员登记，一个值可以登记几条：引用不拦（别的成员哪里都能用），
 // 每一处用法都查——登记的成员只许登记文件直接调；整个值转存、交出去、解构登记的成员、下标看不出是哪个成员都报。
+// 底层函数交给插座时，调用位置写“值名.成员名”（callers 的 functions），钉在那一个成员上，同一文件里别的值、别的函数调都报。
+// 动态引入 await 或接 .then(回调) 时按模块对象查；别的接法看不出取了什么，全报。
 import { extname } from 'node:path';
 import ts from 'typescript';
 import { resolveIn, staticPropText, unwrapExpr } from './module-registries-calls.js';
@@ -131,6 +133,23 @@ function outerExpression(node: ts.Expression) {
   return expr;
 }
 
+/**
+ * 插座成员：文件顶层 const 的对象字面量里一个成员的函数（箭头函数、函数表达式或方法写法），叫“值名.成员名”；
+ * 嵌在里层对象、函数里的局部对象都不算
+ */
+function socketMemberOf(fn: ts.Node) {
+  const prop = ts.isMethodDeclaration(fn) ? fn
+    : (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && ts.isPropertyAssignment(fn.parent) && fn.parent.initializer === fn
+      ? fn.parent : undefined;
+  if (!prop || !ts.isObjectLiteralExpression(prop.parent)) return;
+  const decl = outerExpression(prop.parent).parent;
+  if (!ts.isVariableDeclaration(decl) || !decl.initializer || unwrapExpr(decl.initializer) !== prop.parent) return;
+  if (!ts.isIdentifier(decl.name) || !(ts.getCombinedNodeFlags(decl) & ts.NodeFlags.Const)) return;
+  if (!ts.isVariableStatement(decl.parent.parent) || !ts.isSourceFile(decl.parent.parent.parent)) return;
+  const member = staticPropText(prop.name);
+  return member === null ? undefined : decl.name.text + '.' + member;
+}
+
 function enclosingCaller(call: ts.CallExpression) {
   for (let node: ts.Node = call.parent; !ts.isSourceFile(node); node = node.parent) {
     if (ts.isFunctionDeclaration(node) && ts.isSourceFile(node.parent)) return node.name?.text;
@@ -139,7 +158,7 @@ function enclosingCaller(call: ts.CallExpression) {
     if (ts.isArrowFunction(node) && ts.isCallExpression(node.parent) &&
         ts.isIdentifier(node.parent.expression) && node.parent.expression.text === 'inSavepoint' &&
         node.parent.arguments.includes(node)) continue;
-    if (ts.isFunctionLike(node)) return undefined;
+    if (ts.isFunctionLike(node)) return socketMemberOf(node);
   }
 }
 
@@ -193,17 +212,51 @@ function checkNamespace(node: ts.Expression, guarded: Guarded, scan: Scan, repor
     if (key === undefined) return opaque(parent);
     check(parent, guarded.get(key));
   } else if (ts.isVariableDeclaration(parent) && parent.initializer === expr && ts.isObjectBindingPattern(parent.name)) {
-    for (const binding of parent.name.elements) {
-      const key = bindingKey(binding, scan);
-      if (binding.dotDotDotToken || key == null) {
-        opaque(binding);
-        continue;
-      }
-      for (const guard of guarded.get(key) ?? []) report(binding, guard);
-    }
+    checkBindings(parent.name, guarded, scan, report);
   } else {
     opaque(node);
   }
+}
+
+/** 解构：解到受限名字的报；剩余写法、看不出键名的把全部守卫都报 */
+function checkBindings(pattern: ts.ObjectBindingPattern, guarded: Guarded, scan: Scan, report: Report) {
+  for (const binding of pattern.elements) {
+    const key = bindingKey(binding, scan);
+    const guards = binding.dotDotDotToken || key == null ? flat(guarded) : guarded.get(key) ?? [];
+    for (const guard of guards) report(binding, guard);
+  }
+}
+
+/**
+ * import(…) 后面接 .then(回调)：回调的第一个参数就是模块对象，按名字查它在回调里的每一处用法（参数解构照解构查）；
+ * 别的接法（.catch、.finally、回调另外传进来、数组解构）看不出取了什么，全报
+ */
+function checkLoaded(access: ts.PropertyAccessExpression, guarded: Guarded, scan: Scan, report: Report) {
+  if (!guarded.size) return;
+  const call = access.parent;
+  const callback = access.name.text === 'then' && ts.isCallExpression(call) && call.expression === access && call.arguments[0]
+    ? unwrapExpr(call.arguments[0]) : undefined;
+  if (!callback || !(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))) {
+    for (const guard of flat(guarded)) report(access, guard);
+    return;
+  }
+  const param = callback.parameters[0]?.name;
+  if (!param) return;
+  if (ts.isObjectBindingPattern(param)) return checkBindings(param, guarded, scan, report);
+  if (!ts.isIdentifier(param)) {
+    for (const guard of flat(guarded)) report(param, guard);
+    return;
+  }
+  const module = scan.checker.getSymbolAtLocation(param);
+  const visit = (node: ts.Node) => {
+    if (ts.isIdentifier(node) && node !== param) {
+      const symbol = ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node
+        ? scan.checker.getShorthandAssignmentValueSymbol(node.parent) : scan.checker.getSymbolAtLocation(node);
+      if (symbol && symbol === module) checkNamespace(node, guarded, scan, report);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(callback.body);
 }
 
 function checkExport(node: ts.ExportDeclaration, scan: Scan, report: Report) {
@@ -281,8 +334,10 @@ function checkDynamicImport(call: ts.CallExpression, scan: Scan, report: Report)
     !scan.checker.getSymbolAtLocation(callee)?.valueDeclaration;
   if ((!dynamicImport && !require) || !call.arguments.length) return;
   const guarded = guardedExports(moduleAt(call.arguments[0], scan), scan);
-  const parent = outerExpression(call).parent;
+  const outer = outerExpression(call);
+  const parent = outer.parent;
   if (dynamicImport && ts.isAwaitExpression(parent)) checkNamespace(parent, guarded, scan, report);
+  else if (dynamicImport && ts.isPropertyAccessExpression(parent) && parent.expression === outer) checkLoaded(parent, guarded, scan, report);
   else checkNamespace(call, guarded, scan, report);
 }
 

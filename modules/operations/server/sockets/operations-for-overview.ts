@@ -8,8 +8,6 @@ import type { MovementFilters, MovementView, PurchaseView, StockItemView } from 
 import type { OrderBatchBaseView } from '../../shared/operations-views.js';
 import type { Ids } from './ids.js';
 
-/** 按编号读：一个编号或几个；不给是全部 */
-
 export type OperationsForOverview = {
   /** 库存和采购的读法 */
   stock: (store: Store) => {
